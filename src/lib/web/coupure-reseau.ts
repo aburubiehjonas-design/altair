@@ -33,3 +33,13 @@ export const gesteSansCoupure = <R extends { ok: boolean; message: string }>(env
     if (estCoupureReseau(e)) return { ok: false, message: GESTE_COUPURE };
     throw e;
   });
+
+/**
+ * Même garde pour une action qui renvoie son propre type d'erreur (`{ ok: false, error }`, `{ status: "error" }`…) :
+ * une coupure rend `siCoupure`, la saisie reste à l'écran (audit Achats du 23/12, signalé par le chantier RH).
+ */
+export const envoiSansCoupure = <R>(envoi: Promise<R>, siCoupure: R): Promise<R> =>
+  envoi.catch((e: unknown) => {
+    if (estCoupureReseau(e)) return siCoupure;
+    throw e;
+  });

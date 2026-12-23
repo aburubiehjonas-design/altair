@@ -3,8 +3,11 @@
  * Cartes du contrôle des commandes (audit vitesse du 21/12). Même rendu qu'avant, mais :
  * - la page n'envoie que les données (déjà mises en forme côté serveur), plus l'arbre complet de chaque carte ;
  * - le HTML ne contient que les 20 premières cartes, les autres arrivent juste après l'ouverture (useStaged).
+ * Audit Achats du 23/12 : 90 livraisons sur un mois = 38 000 px sur téléphone. Les cartes s'affichent par 30
+ * (bouton « Afficher les suivantes », rien n'est retiré) et chaque document tient sur une ligne au téléphone.
  */
 import Link from "next/link";
+import { useState } from "react";
 import { Badge, buttonClass } from "@/components/ui/primitives";
 import { useStaged } from "@/components/ui/use-staged";
 
@@ -62,14 +65,39 @@ function DocStatus({ status, gapCount }: { status: DocCheck; gapCount: number })
   );
 }
 
+const PAGE = 30;
+/** Sur téléphone : intitulé à gauche, contenu à droite (une ligne par document) ; côte à côte dès la tablette. */
+const DOC =
+  "rounded-lg bg-muted/5 p-3 max-md:flex max-md:items-baseline max-md:justify-between max-md:gap-3 max-md:py-2";
+const DOC_BODY = "max-md:text-right";
+
 export function OrderCards({ rows, canManage }: { rows: OrderControlView[]; canManage: boolean }) {
-  const n = useStaged(rows.length, 20, 100);
+  const [limit, setLimit] = useState(PAGE);
+  const n = useStaged(Math.min(rows.length, limit), 20, 100);
+  const rest = rows.length - limit;
   return (
-    <ul className="space-y-3">
-      {(n < rows.length ? rows.slice(0, n) : rows).map((r) => (
-        <OrderCard key={r.orderId} r={r} canManage={canManage} />
-      ))}
-    </ul>
+    <>
+      <ul className="space-y-3">
+        {rows.slice(0, n).map((r) => (
+          <OrderCard key={r.orderId} r={r} canManage={canManage} />
+        ))}
+      </ul>
+      {rest > 0 && (
+        <div className="mt-4 flex flex-col items-center gap-1 text-center">
+          <p className="text-xs text-muted" data-control-shown>
+            {limit} commandes affichées sur {rows.length}
+          </p>
+          <button
+            type="button"
+            className={buttonClass("secondary", "sm")}
+            onClick={() => setLimit((l) => l + PAGE)}
+            data-control-more
+          >
+            Afficher les {Math.min(PAGE, rest)} suivantes
+          </button>
+        </div>
+      )}
+    </>
   );
 }
 
@@ -105,44 +133,46 @@ function OrderCard({ r, canManage }: { r: OrderControlView; canManage: boolean }
         </div>
       </div>
       <div className="grid gap-3 md:grid-cols-3">
-        <div className="rounded-lg bg-muted/5 p-3">
+        <div className={DOC}>
           <p className="text-xs font-semibold uppercase tracking-wide text-muted">Commande</p>
-          <p className="num mt-1 text-sm">Commandé : {r.ordered} HT</p>
-          <p className="num text-sm">
-            Reçu : {r.received ? `${r.received} HT` : <span className="text-xs text-muted">réception à valider</span>}
-          </p>
+          <div className={DOC_BODY}>
+            <p className="num mt-1 text-sm">Commandé : {r.ordered} HT</p>
+            <p className="num text-sm">
+              Reçu : {r.received ? `${r.received} HT` : <span className="text-xs text-muted">réception à valider</span>}
+            </p>
+          </div>
         </div>
-        <div className="rounded-lg bg-muted/5 p-3">
+        <div className={DOC}>
           <p className="text-xs font-semibold uppercase tracking-wide text-muted">Bon de livraison</p>
           {r.bl.state === "absent" ? (
-            <p className="mt-1 text-sm">
+            <p className={`mt-1 text-sm ${DOC_BODY}`}>
               {MISSING}
               <span className="block text-xs text-muted">pas encore photographié</span>
             </p>
           ) : r.bl.state === "echec" ? (
-            <p className="mt-1 text-sm text-danger">Illisible, à reprendre en photo</p>
+            <p className={`mt-1 text-sm text-danger ${DOC_BODY}`}>Illisible, à reprendre en photo</p>
           ) : (
-            <div className="mt-1 space-y-1 text-sm">
+            <div className={`mt-1 space-y-1 text-sm ${DOC_BODY}`}>
               <p>{r.bl.number ? `BL n° ${r.bl.number}` : "BL lu"}</p>
               <DocStatus status={r.bl.check} gapCount={r.bl.gapCount} />
               {r.bl.gap && <p className="num text-xs text-warning">livré plus cher : +{r.bl.gap} HT</p>}
             </div>
           )}
         </div>
-        <div className="rounded-lg bg-muted/5 p-3">
+        <div className={DOC}>
           <p className="text-xs font-semibold uppercase tracking-wide text-muted">Facture Pennylane</p>
           {r.invoice.state === "non_connecte" ? (
-            <p className="mt-1 text-sm">
+            <p className={`mt-1 text-sm ${DOC_BODY}`}>
               {MISSING}
               <span className="block text-xs text-muted">Pennylane non connecté</span>
             </p>
           ) : r.invoice.state === "aucune_facture" ? (
-            <p className="mt-1 text-sm">
+            <p className={`mt-1 text-sm ${DOC_BODY}`}>
               {MISSING}
               <span className="block text-xs text-muted">facture pas encore reçue</span>
             </p>
           ) : (
-            <div className="mt-1 space-y-1 text-sm">
+            <div className={`mt-1 space-y-1 text-sm ${DOC_BODY}`}>
               <p>{r.invoice.title}</p>
               <p className="num">{r.invoice.amountTtc ? `${r.invoice.amountTtc} TTC` : MISSING}</p>
               {r.invoice.state === "lignes_absentes" ? (
