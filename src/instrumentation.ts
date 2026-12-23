@@ -3,6 +3,8 @@ import type { Instrumentation } from "next";
 /** Point d'entrée Next.js au démarrage du serveur : journal en lignes JSON, puis planificateur interne (rapports programmés…). */
 export async function register() {
   if (process.env.NEXT_RUNTIME !== "nodejs") return;
+  const { installerRefusEnFrancais } = await import("./lib/format/refus-saisie");
+  installerRefusEnFrancais();
   if (process.env.NODE_ENV === "production") {
     const { installStructuredConsole } = await import("./lib/log");
     const { signalerErreurJournal, sentryActif } = await import("./lib/monitoring/sentry");

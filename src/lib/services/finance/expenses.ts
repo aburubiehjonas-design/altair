@@ -33,6 +33,7 @@ import type { AltairPurchaseDoc } from "@/lib/pennylane/categories";
 import { assertPeriodOpen } from "@/lib/services/finance/period-guard";
 import { DomainError, NotFoundError } from "@/lib/errors";
 import { isCalendarDay } from "@/lib/format/date-heure";
+import { motifSaisi } from "@/lib/format/motif";
 
 const isoDate = z
   .string()
@@ -151,7 +152,7 @@ export async function createExpense(ctx: AccessContext, input: z.input<typeof ex
 /** Suppression logique tracée : la ligne reste en base avec motif, auteur et date. */
 export async function deleteExpense(ctx: AccessContext, input: { id: string; reason: string }, dbx: DB = defaultDb) {
   assertPermission(ctx, "expenses.delete");
-  const reason = input.reason.trim();
+  const reason = motifSaisi(input.reason);
   if (reason.length < 3) throw new DomainError("Un motif de suppression est obligatoire.");
   const [before] = await dbx
     .select()

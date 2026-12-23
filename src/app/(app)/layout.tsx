@@ -34,6 +34,7 @@ import { haccpPeople } from "@/lib/services/account/tablets";
 import { todayParis } from "@/lib/web/scope";
 import { DeviceLogout } from "@/components/shell/device-logout";
 import { Suspense } from "react";
+import { KeepSearch } from "@/components/shell/keep-search";
 import { KeepInput } from "@/components/shell/keep-input";
 import { SessionWatch } from "@/components/shell/session-watch";
 import { RestaurantWatch } from "@/components/shell/restaurant-watch";
@@ -52,7 +53,7 @@ import {
 } from "@/lib/web/establishment-choice";
 import { RestaurantSwitcher, type RestaurantGroup } from "@/components/shell/restaurant-switcher";
 import { Breadcrumbs } from "@/components/shell/breadcrumbs";
-import { AppPushBridge, PullToRefresh, StoreAppFiles } from "@/components/shell/store-app-only";
+import { DayWatch, AppPushBridge, PullToRefresh, StoreAppFiles } from "@/components/shell/store-app-only";
 import { StoreAppUpdate } from "@/components/shell/store-app-update";
 import { RefusalNotice } from "@/components/shell/refusal-notice";
 import { REFUSAL_COOKIE } from "@/lib/actions/refusal";
@@ -115,6 +116,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             <KeepScroll />
             <ScrollRegions />
             <KeepAwake />
+            <DayWatch />
             <NavProgress />
           </Suspense>
           {/* AP2-13 (v0.741) : la tablette ou la borne appairée dans une appli des stores voit aussi « Mettez à jour ». */}
@@ -460,6 +462,8 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             className="mx-auto w-full max-w-[1600px] flex-1 px-4 py-5 outline-none lg:px-8 lg:py-7"
           >
             <Suspense fallback={null}>
+              <DayWatch />
+              <KeepSearch />
               <KeepInput owner={`${s.user.id}:${s.org.id}`} />
               {/* Applis des stores : session de 30 à 90 jours, et pas d'onglet à côté pour se reconnecter. */}
               {!storeApp && <SessionWatch owner={`${s.user.id}:${s.org.id}`} />}

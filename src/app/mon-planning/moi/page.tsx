@@ -242,7 +242,13 @@ export default async function MyProfilePage() {
                 </div>
                 <div>
                   <Label htmlFor="me-pc">Code postal</Label>
-                  <Input id="me-pc" name="postalCode" defaultValue={e.postalCode ?? ""} autoComplete="postal-code" />
+                  <Input
+                    id="me-pc"
+                    name="postalCode"
+                    defaultValue={e.postalCode ?? ""}
+                    autoComplete="postal-code"
+                    inputMode="numeric"
+                  />
                 </div>
                 <div>
                   <Label htmlFor="me-city">Ville</Label>
