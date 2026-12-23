@@ -18,6 +18,7 @@ import { SpaceError } from "@/lib/services/team/employee-space";
 import { reviewReportPdf } from "@/lib/team/review-pdf";
 import type { ReviewKind } from "@/lib/team/development";
 import type { FormState } from "@/components/ui/action-form";
+import { asForm } from "@/lib/web/action-args";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "");
 const PATHS = ["/rh", "/rh/entretiens"];
@@ -51,6 +52,7 @@ const kindOf = (f: FormData): ReviewKind => (str(f, "kind") === "etat_des_lieux"
 
 /** Planifier un entretien à une date. */
 export async function planInterviewAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   return run(async (ctx) => {
     await planReview(ctx, {
       employeeId: str(f, "employeeId"),
@@ -63,6 +65,7 @@ export async function planInterviewAction(_p: FormState, f: FormData): Promise<F
 }
 
 export async function cancelInterviewAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   return run(async (ctx) => {
     await cancelReview(ctx, str(f, "id"));
     return "Entretien annulé.";
@@ -71,6 +74,7 @@ export async function cancelInterviewAction(_p: FormState, f: FormData): Promise
 
 /** Commencer l'entretien maintenant : ouvre la fiche à remplir et signer. */
 export async function startInterviewAction(f: FormData) {
+  f = asForm(f);
   const s = await requirePage("team.manage");
   const est = str(f, "e");
   let id: string;
@@ -105,6 +109,7 @@ function sheetOf(f: FormData): ReviewSheetInput {
 
 /** Fiche : « Enregistrer » (brouillon) ou « Signer et ranger » (bouton intent=sign). */
 export async function interviewSheetAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const id = str(f, "id");
   return run(
     async (ctx) => {

@@ -2,15 +2,18 @@
 import { redirect } from "next/navigation";
 import { requestMeta } from "@/lib/auth/session";
 import { ResetError, completePasswordReset, resetInfo } from "@/lib/services/account/password-reset";
+import { asForm, asText } from "@/lib/web/action-args";
 
 export type ResetState = { error: string | null };
 
 export async function resetInfoAction(token: string) {
+  token = asText(token);
   if (!token || token.length > 256) return null;
   return resetInfo(token);
 }
 
 export async function resetAction(_p: ResetState, f: FormData): Promise<ResetState> {
+  f = asForm(f);
   const token = String(f.get("token") ?? ""),
     password = String(f.get("password") ?? ""),
     confirm = String(f.get("confirm") ?? "");

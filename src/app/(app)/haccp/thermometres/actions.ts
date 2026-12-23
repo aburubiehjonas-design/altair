@@ -11,6 +11,7 @@ import {
   retireThermometer,
 } from "@/lib/services/haccp/haccp-thermometers";
 import type { FormState } from "@/components/ui/action-form";
+import { asForm } from "@/lib/web/action-args";
 
 export type ThermoCheckState = FormState & { conform?: boolean; deviation?: string; measured?: string };
 
@@ -26,6 +27,7 @@ const fmt = (v: string) => `${v.replace(".", ",").replace(/^-/, "−")} °C`;
 
 /** Vérification dans l'eau glacée. Sur la tablette partagée, la personne qui vérifie est obligatoire. */
 export async function checkThermometerAction(_p: ThermoCheckState, f: FormData): Promise<ThermoCheckState> {
+  f = asForm(f);
   const s = await requirePage("haccp.record");
   if (s.tablet && !str(f, "performedBy").trim())
     return { status: "error", message: "Touchez le prénom de la personne qui vérifie." };
@@ -57,6 +59,7 @@ export async function checkThermometerAction(_p: ThermoCheckState, f: FormData):
 }
 
 export async function addThermometerAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("haccp.manage");
   try {
     await addThermometer(s.ctx, {
@@ -72,6 +75,7 @@ export async function addThermometerAction(_p: FormState, f: FormData): Promise<
 }
 
 export async function retireThermometerAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("haccp.manage");
   try {
     await retireThermometer(s.ctx, str(f, "id"));
@@ -83,6 +87,7 @@ export async function retireThermometerAction(_p: FormState, f: FormData): Promi
 }
 
 export async function cancelThermometerCheckAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("haccp.manage");
   try {
     await cancelThermometerCheck(s.ctx, str(f, "id"), str(f, "reason"));

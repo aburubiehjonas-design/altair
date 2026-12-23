@@ -46,11 +46,13 @@ import {
 } from "@/lib/services/purchasing/supplier-package";
 import { readSupplierPackage } from "@/lib/purchasing/supplier-package";
 import { listEstablishments } from "@/lib/services/account/structure";
+import { asBoolean, asForm, asNumber, asOptionalText, asText, asTexts } from "@/lib/web/action-args";
 
 export type LookupState = { ok: true; results: SupplierSuggestion[] } | { ok: false; error: string };
 
 /** Suggestions de fiche (annuaire public) pendant la saisie du nom ou du SIRET d'un fournisseur. */
 export async function lookupSupplierAction(q: string): Promise<LookupState> {
+  q = asText(q);
   const s = await requirePage("purchases.manage");
   try {
     return { ok: true, results: await suggestSuppliers(s.ctx, String(q ?? "")) };
@@ -66,6 +68,7 @@ export async function lookupSupplierAddressAction(
   q: string,
   kind: AddressKind = "address",
 ): Promise<AddressLookupState> {
+  q = asText(q);
   await requirePage("purchases.manage");
   try {
     return {
@@ -82,6 +85,7 @@ export async function lookupSupplierAddressAction(
 export type LogoState = { status: "idle" | "success" | "error"; message: string | null };
 
 export async function supplierLogoAction(_p: LogoState, f: FormData): Promise<LogoState> {
+  f = asForm(f);
   const s = await requirePage("purchases.manage");
   const id = String(f.get("id") ?? "");
   const file = f.get("logo");
@@ -128,6 +132,7 @@ const importError = (e: unknown): CatalogueState => {
 
 /** Lit les fichiers déposés et montre ce qui sera créé ; rien n'est enregistré. */
 export async function previewCatalogueAction(f: FormData): Promise<CatalogueState> {
+  f = asForm(f);
   const s = await requirePage("purchases.manage");
   try {
     const files = await filesOf(f);
@@ -143,6 +148,7 @@ export async function previewCatalogueAction(f: FormData): Promise<CatalogueStat
 
 /** Crée les fournisseurs cochés, leurs produits et leurs prix, puis cherche leurs logos. */
 export async function importCatalogueAction(f: FormData): Promise<CatalogueState> {
+  f = asForm(f);
   const s = await requirePage("purchases.manage");
   try {
     const files = await filesOf(f);
@@ -187,6 +193,7 @@ const packageError = (e: unknown): PackageState => {
 
 /** « Depuis un autre établissement ALTAIR » (v0.517) : lit le paquet et montre ce qui sera repris ; rien n'est enregistré. */
 export async function previewPackageAction(f: FormData): Promise<PackageState> {
+  f = asForm(f);
   const s = await requirePage("purchases.manage");
   try {
     const { name, pkg } = await packageOf(f);
@@ -199,6 +206,7 @@ export async function previewPackageAction(f: FormData): Promise<PackageState> {
 
 /** Importe les fournisseurs cochés (fiche, planning, logo), la mercuriale si demandé et les numéros client saisis. */
 export async function importPackageAction(f: FormData): Promise<PackageState> {
+  f = asForm(f);
   const s = await requirePage("purchases.manage");
   try {
     const { name, pkg } = await packageOf(f);
@@ -224,6 +232,7 @@ export async function importPackageAction(f: FormData): Promise<PackageState> {
 
 /** Numéros client du restaurant chez ce fournisseur, un par établissement (v0.336 : le restaurant les gère lui-même). */
 export async function saveCustomerRefsAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("purchases.manage");
   const supplierId = String(f.get("supplierId") ?? "");
   const refs = f
@@ -251,6 +260,9 @@ export type DeliveryDayState = { ok: true; days: number[] } | { ok: false; error
 
 /** Planning à cocher (v0.351) : un jour de livraison coché ou décoché, enregistré tout de suite. */
 export async function toggleDeliveryDayAction(supplierId: string, day: number, on: boolean): Promise<DeliveryDayState> {
+  on = asBoolean(on);
+  day = asNumber(day);
+  supplierId = asText(supplierId);
   const s = await requirePage("purchases.manage");
   try {
     const days = await setSupplierDeliveryDay(s.ctx, String(supplierId), Number(day), on === true);
@@ -277,6 +289,7 @@ const deletionError = (e: unknown, what: string) => {
 
 /** Fenêtre de confirmation (v0.354) : ce qui sera supprimé pour les fournisseurs cochés ; rien n'est changé. */
 export async function previewSupplierDeletionAction(ids: string[]): Promise<SupplierDeletionState> {
+  ids = asTexts(ids);
   const s = await requirePage("purchases.manage");
   try {
     return { ok: true, preview: await previewSupplierDeletion(s.ctx, (ids ?? []).map(String)) };
@@ -287,6 +300,8 @@ export async function previewSupplierDeletionAction(ids: string[]): Promise<Supp
 
 /** Supprime définitivement les fournisseurs cochés et leurs données ; l'historique passé garde leur nom. */
 export async function deleteSuppliersAction(ids: string[], expectedPrices: number): Promise<SupplierDeletedState> {
+  expectedPrices = asNumber(expectedPrices);
+  ids = asTexts(ids);
   const s = await requirePage("purchases.manage");
   try {
     const r = await deleteSuppliers(s.ctx, (ids ?? []).map(String), {
@@ -307,6 +322,8 @@ export type FamilyChangeState = { ok: true; updated: number; family: string | nu
 
 /** « Changer de famille » sur les fournisseurs cochés (v0.362). Famille vide = retirer la famille. */
 export async function setSuppliersFamilyAction(ids: string[], family: string): Promise<FamilyChangeState> {
+  family = asText(family);
+  ids = asTexts(ids);
   const s = await requirePage("purchases.manage");
   try {
     const r = await setSuppliersFamily(s.ctx, (ids ?? []).map(String), String(family ?? ""));
@@ -338,6 +355,9 @@ export async function savePlanningTermsAction(
   value: string,
   minOrderUnit?: string,
 ): Promise<PlanningTermsState> {
+  minOrderUnit = asOptionalText(minOrderUnit);
+  value = asText(value);
+  supplierId = asText(supplierId);
   const s = await requirePage("purchases.manage");
   if (!["minOrderHt", "leadTimeDays", "orderCutoff", "orderNote"].includes(field))
     return { ok: false, error: "Champ inconnu." };

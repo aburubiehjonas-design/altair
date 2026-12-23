@@ -4,10 +4,12 @@ import { ZodError } from "zod";
 import { requestMeta } from "@/lib/auth/session";
 import { LoyaltyError } from "@/lib/services/marketing/loyalty";
 import { EXISTING_CUSTOMER_MESSAGE, publicSignup } from "@/lib/services/marketing/loyalty-cards";
+import { asForm } from "@/lib/web/action-args";
 
 export type SignupState = { message: string | null; done?: boolean };
 
 export async function signupAction(_p: SignupState, f: FormData): Promise<SignupState> {
+  f = asForm(f);
   const s = (k: string) => String(f.get(k) ?? "");
   let card: string | null;
   try {

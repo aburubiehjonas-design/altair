@@ -25,6 +25,7 @@ import { MAX_STATEMENT_BYTES } from "@/lib/bank/statement";
 import { CashError, saveCashSettings } from "@/lib/services/finance/cash-position";
 import type { FormState } from "@/components/ui/action-form";
 import { pluriel } from "@/lib/format/pluriel";
+import { asForm, asText } from "@/lib/web/action-args";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "");
 function fail(e: unknown): FormState {
@@ -45,6 +46,7 @@ const done = (message: string): FormState => {
 };
 
 export async function saveAccountAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("bank.manage");
   const id = str(f, "id") || null;
   try {
@@ -64,6 +66,7 @@ export async function saveAccountAction(_p: FormState, f: FormData): Promise<For
 }
 
 export async function archiveAccountAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("bank.manage");
   try {
     await setAccountArchived(s.ctx, str(f, "id"), str(f, "archived") === "1");
@@ -84,6 +87,7 @@ export type ImportResult = FormState & {
   };
 };
 export async function importAction(_p: ImportResult, f: FormData): Promise<ImportResult> {
+  f = asForm(f);
   const s = await requirePage("bank.manage");
   const file = f.get("file");
   if (!(file instanceof File) || file.size === 0)
@@ -119,6 +123,7 @@ export async function importAction(_p: ImportResult, f: FormData): Promise<Impor
 }
 
 export async function categoryAction(id: string, category: string | null) {
+  id = asText(id);
   const s = await requirePage("bank.manage");
   try {
     await setCategory(s.ctx, id, category);
@@ -129,6 +134,7 @@ export async function categoryAction(id: string, category: string | null) {
 }
 
 export async function noteAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("bank.manage");
   try {
     await setCategory(s.ctx, str(f, "id"), str(f, "category") || null, str(f, "note"));
@@ -139,6 +145,7 @@ export async function noteAction(_p: FormState, f: FormData): Promise<FormState>
 }
 
 export async function ruleAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("bank.manage");
   let r;
   try {
@@ -154,6 +161,7 @@ export async function ruleAction(_p: FormState, f: FormData): Promise<FormState>
 }
 
 export async function removeRuleAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("bank.manage");
   try {
     await removeRule(s.ctx, str(f, "id"));
@@ -175,6 +183,7 @@ export async function defaultRulesAction(_p: FormState): Promise<FormState> {
 }
 
 export async function matchAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("bank.manage");
   let inv;
   try {
@@ -186,6 +195,7 @@ export async function matchAction(_p: FormState, f: FormData): Promise<FormState
 }
 
 export async function unmatchAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("bank.manage");
   try {
     await unmatchInvoice(s.ctx, str(f, "id"));
@@ -196,6 +206,7 @@ export async function unmatchAction(_p: FormState, f: FormData): Promise<FormSta
 }
 
 export async function paidAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("bank.manage");
   try {
     await setInvoicePaid(s.ctx, str(f, "invoiceId"), str(f, "paidAt") || null);
@@ -206,6 +217,7 @@ export async function paidAction(_p: FormState, f: FormData): Promise<FormState>
 }
 
 export async function planAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("bank.manage");
   const id = str(f, "id") || null;
   try {
@@ -226,6 +238,7 @@ export async function planAction(_p: FormState, f: FormData): Promise<FormState>
 }
 
 export async function archivePlanAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("bank.manage");
   try {
     await archivePlanItem(s.ctx, str(f, "id"));
@@ -236,6 +249,7 @@ export async function archivePlanAction(_p: FormState, f: FormData): Promise<For
 }
 
 export async function deleteImportAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("bank.manage");
   let r: Awaited<ReturnType<typeof deleteImport>>;
   try {
@@ -251,6 +265,7 @@ export async function deleteImportAction(_p: FormState, f: FormData): Promise<Fo
 }
 
 export async function deleteAccountAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("bank.manage");
   let r: Awaited<ReturnType<typeof deleteAccount>>;
   try {
@@ -265,6 +280,7 @@ export async function deleteAccountAction(_p: FormState, f: FormData): Promise<F
 }
 
 export async function cashSettingsAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("bank.manage");
   try {
     await saveCashSettings(s.ctx, str(f, "establishmentId"), {

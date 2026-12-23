@@ -7,6 +7,7 @@ import { ComplianceError } from "@/lib/services/compliance/compliance";
 import { fillPostingFields, markPostingsPosted, savePosting } from "@/lib/services/compliance/compliance-postings";
 import { todayParis } from "@/lib/web/scope";
 import type { FormState } from "@/components/ui/action-form";
+import { asForm } from "@/lib/web/action-args";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "");
 
@@ -15,6 +16,7 @@ const scopeOf = (ctx: AccessContext) => ({ rh: !hasPermission(ctx, "compliance.m
 
 /** Administratif › Affichage obligatoire : enregistre les champs d'une affiche. */
 export async function saveRhPostingAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage();
   const model = postingByCode(str(f, "code"));
   const values = Object.fromEntries((model?.fields ?? []).map((x) => [x.key, str(f, `v_${x.key}`)]));
@@ -37,6 +39,7 @@ export async function saveRhPostingAction(_p: FormState, f: FormData): Promise<F
 
 /** « À compléter » : tous les champs manquants des affiches en un seul envoi (v0.409). Champs nommés p__<affiche>__<champ>. */
 export async function fillRhPostingsAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage();
   const entries = [...f.entries()].flatMap(([k, v]) => {
     const m = /^p__(\w+)__(\w+)$/.exec(k);
@@ -56,6 +59,7 @@ export async function fillRhPostingsAction(_p: FormState, f: FormData): Promise<
 
 /** REG-008 : « C'est au mur » pour une affiche (champ code) ou toutes les affiches prêtes. */
 export async function markRhPostedAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage();
   try {
     const n = await markPostingsPosted(

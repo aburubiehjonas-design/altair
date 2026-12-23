@@ -16,6 +16,7 @@ import { TeamError } from "@/lib/services/team/team";
 import { EmployeeFileError, saveMyAvailability } from "@/lib/services/team/employee-file";
 import type { FormState } from "@/components/ui/action-form";
 import { AddressDirectoryError, searchAddresses, type AddressKind } from "@/lib/structure/address-directory";
+import { asForm, asText } from "@/lib/web/action-args";
 
 /** Actions de « Mon espace » (v0.276) reprises de l'Espace salarié : absences et coordonnées. */
 async function run(fn: () => Promise<unknown>, ok: string, path: string): Promise<FormState> {
@@ -46,6 +47,7 @@ async function run(fn: () => Promise<unknown>, ok: string, path: string): Promis
 const str = (f: FormData, k: string) => String(f.get(k) ?? "");
 
 export async function requestMyAbsenceAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("self.view");
   deliverAfterResponse(s.ctx.organizationId);
   return run(
@@ -62,10 +64,12 @@ export async function requestMyAbsenceAction(_p: FormState, f: FormData): Promis
   );
 }
 export async function cancelMyRequestAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("self.view");
   return run(() => cancelAbsenceRequest(s.ctx, str(f, "id")), "Demande annulée.", "/mon-planning/absences");
 }
 export async function updateMyContactAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("self.view");
   return run(
     () =>
@@ -85,6 +89,7 @@ export async function updateMyContactAction(_p: FormState, f: FormData): Promise
 
 /** Audit ChatGPT PEO-14 : demande de correction d'une information de la fiche, envoyée aux responsables. */
 export async function requestCorrectionAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("self.view");
   return run(
     () => requestProfileCorrection(s.ctx, { field: str(f, "field"), message: str(f, "message") }),
@@ -95,6 +100,7 @@ export async function requestCorrectionAction(_p: FormState, f: FormData): Promi
 
 /** Audit RH R-13 : le salarié complète ce qui manque sur sa fiche (jamais d'écrasement). */
 export async function completeMyFileAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("self.view");
   return run(
     () =>
@@ -106,6 +112,7 @@ export async function completeMyFileAction(_p: FormState, f: FormData): Promise<
 
 /** A-15 (v0.559) : « Mes disponibilités », déclarées par le salarié lui-même. */
 export async function saveMyAvailabilityAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("self.view");
   const days = [1, 2, 3, 4, 5, 6, 7].map((w) => ({
     weekday: w,
@@ -126,6 +133,7 @@ export async function lookupMyAddressAction(
   q: string,
   kind: AddressKind = "address",
 ): Promise<{ ok: true; results: Awaited<ReturnType<typeof searchAddresses>> } | { ok: false; error: string }> {
+  q = asText(q);
   await requirePage("self.view");
   try {
     return {

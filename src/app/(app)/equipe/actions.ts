@@ -28,6 +28,7 @@ import {
   type AddressKind,
   type AddressSuggestion,
 } from "@/lib/structure/address-directory";
+import { asForm, asText } from "@/lib/web/action-args";
 
 export type ActionState = {
   status: "idle" | "success" | "error";
@@ -134,6 +135,7 @@ const contractValues = (f: FormData, prefix = "") =>
   Object.fromEntries(CONTRACT_FIELDS.map((k) => [k, str(f, prefix + k)])) as Record<string, string>;
 
 export async function createEmployeeAction(_p: ActionState, f: FormData): Promise<ActionState> {
+  f = asForm(f);
   const s = await requirePage("team.manage");
   let id: string;
   try {
@@ -158,6 +160,7 @@ export async function createEmployeeAction(_p: ActionState, f: FormData): Promis
 
 /** Embauche en quelques champs (audit RH R-13) : salarié + contrat, accès Mon planning si un e-mail est donné. */
 export async function quickHireAction(_p: ActionState, f: FormData): Promise<ActionState> {
+  f = asForm(f);
   const s = await requirePage("team.manage");
   let target: string;
   try {
@@ -197,6 +200,7 @@ export async function quickHireAction(_p: ActionState, f: FormData): Promise<Act
 }
 
 export async function updateEmployeeAction(_p: ActionState, f: FormData): Promise<ActionState> {
+  f = asForm(f);
   const s = await requirePage("team.manage");
   try {
     const other = await changedByOther(
@@ -214,6 +218,7 @@ export async function updateEmployeeAction(_p: ActionState, f: FormData): Promis
 }
 
 export async function addContractAction(_p: ActionState, f: FormData): Promise<ActionState> {
+  f = asForm(f);
   const s = await requirePage("team.manage");
   const employeeId = str(f, "employeeId");
   let impact = "";
@@ -235,6 +240,7 @@ export async function addContractAction(_p: ActionState, f: FormData): Promise<A
 
 /** Corriger un contrat ou un avenant saisi par erreur (v0.289) : dates comprises, tant qu'il n'est pas signé. */
 export async function correctContractAction(_p: ActionState, f: FormData): Promise<ActionState> {
+  f = asForm(f);
   const s = await requirePage("team.manage");
   const employeeId = str(f, "employeeId");
   try {
@@ -251,6 +257,7 @@ export async function correctContractAction(_p: ActionState, f: FormData): Promi
 
 /** Supprimer un contrat ou un avenant saisi par erreur (v0.289). */
 export async function deleteContractAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("team.manage");
   const employeeId = str(f, "employeeId");
   try {
@@ -283,6 +290,7 @@ function exitMessage(o: ExitOutcome): string {
 }
 
 export async function endContractAction(_p: ActionState, f: FormData): Promise<ActionState> {
+  f = asForm(f);
   const s = await requirePage("team.manage");
   try {
     const r = await endContract(s.ctx, str(f, "contractId"), {
@@ -301,6 +309,7 @@ export async function endContractAction(_p: ActionState, f: FormData): Promise<A
 }
 
 export async function archiveEmployeeAction(_p: ActionState, f: FormData): Promise<ActionState> {
+  f = asForm(f);
   const s = await requirePage("team.manage");
   try {
     const r = await setEmployeeArchived(s.ctx, str(f, "id"), f.get("archived") === "1");
@@ -318,6 +327,7 @@ export async function archiveEmployeeAction(_p: ActionState, f: FormData): Promi
 }
 
 export async function planningHiddenAction(_p: ActionState, f: FormData): Promise<ActionState> {
+  f = asForm(f);
   const s = await requirePage("team.manage");
   const hidden = f.get("hidden") === "1";
   try {
@@ -337,6 +347,7 @@ export async function planningHiddenAction(_p: ActionState, f: FormData): Promis
 }
 
 export async function deleteEmployeeAction(_p: ActionState, f: FormData): Promise<ActionState> {
+  f = asForm(f);
   const s = await requirePage("team.manage");
   try {
     await deleteEmployee(s.ctx, str(f, "id"));
@@ -350,6 +361,7 @@ export async function deleteEmployeeAction(_p: ActionState, f: FormData): Promis
 
 /** DPAE enregistrée sur le contrat initial (ADR-094) : date et n° d'accusé, déclaration « non concerné » avec motif, ou effacement. */
 export async function recordDpaeAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("team.manage");
   try {
     await recordDpae(s.ctx, str(f, "contractId"), {
@@ -372,6 +384,7 @@ export type AddressLookupState = { ok: true; results: AddressSuggestion[] } | { 
 
 /** Suggestions d'adresses (ou de communes de naissance) pendant la saisie de la fiche salarié. Seul le texte tapé est envoyé. */
 export async function lookupAddressAction(q: string, kind: AddressKind = "address"): Promise<AddressLookupState> {
+  q = asText(q);
   await requirePage("team.manage");
   try {
     return {

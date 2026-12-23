@@ -49,4 +49,21 @@ describe("Actions sans retour : une ressource introuvable n'est pas une panne", 
       }),
     ).rejects.toThrow();
   });
+  it("refus métier et identifiant mal formé (K-864, v0.873) : sans exception", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    await expect(
+      quietAction("test", async () => {
+        throw new DomainError("Un motif de suppression est obligatoire.");
+      }),
+    ).resolves.toBeUndefined();
+    expect(warn).toHaveBeenCalledWith("[action:test] refusée : Un motif de suppression est obligatoire.");
+    const pg = Object.assign(new Error("invalid input syntax for type uuid"), { code: "22P02" });
+    await expect(
+      quietAction("test", async () => {
+        throw new Error("Failed query: select …", { cause: pg });
+      }),
+    ).resolves.toBeUndefined();
+    expect(warn).toHaveBeenCalledWith("[action:test] refusée : ressource introuvable");
+    warn.mockRestore();
+  });
 });

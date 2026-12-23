@@ -5,6 +5,7 @@ import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { saveDayBudgets, savePlanningObjectives } from "@/lib/services/team/planning-strip";
 import type { FormState } from "@/components/ui/action-form";
+import { asForm, asText } from "@/lib/web/action-args";
 
 type Result = { ok: true } | { ok: false; message: string };
 const fail = (e: unknown, tag: string): Result => {
@@ -21,6 +22,8 @@ export async function saveDayBudgetValuesAction(
   week: string,
   values: Record<string, string>,
 ): Promise<Result> {
+  week = asText(week);
+  establishmentId = asText(establishmentId);
   const s = await requirePage("team.manage");
   try {
     await saveDayBudgets(s.ctx, establishmentId, week, values);
@@ -46,6 +49,8 @@ export async function savePlanningObjectivesAction(
     objectivePeriod?: "semaine" | "mois";
   },
 ): Promise<Result> {
+  week = asText(week);
+  establishmentId = asText(establishmentId);
   const s = await requirePage("team.manage");
   try {
     await savePlanningObjectives(s.ctx, establishmentId, week, input);
@@ -58,6 +63,7 @@ export async function savePlanningObjectivesAction(
 
 /** RH › Objectifs (v0.375) : formulaire des objectifs du planning, en vigueur à partir de la semaine choisie. */
 export async function saveObjectivesFormAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("team.manage");
   const g = (k: string) => String(f.get(k) ?? "");
   try {

@@ -16,6 +16,7 @@ import {
   reportCorrectiveAction,
 } from "@/lib/services/haccp/haccp-corrective";
 import type { FormState } from "@/components/ui/action-form";
+import { asForm } from "@/lib/web/action-args";
 
 function toError(e: unknown): FormState {
   if (e instanceof ZodError)
@@ -29,6 +30,7 @@ const TOKEN_LABEL =
   "Jeton de la sonde, montré une seule fois : à coller dans la passerelle de la sonde (en-tête Authorization: Bearer …).";
 
 export async function createSensorAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("haccp.manage");
   let r: Awaited<ReturnType<typeof createSensor>>;
   try {
@@ -45,6 +47,7 @@ export async function createSensorAction(_p: FormState, f: FormData): Promise<Fo
 }
 
 export async function rotateSensorAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("haccp.manage");
   let token: string;
   try {
@@ -62,6 +65,7 @@ export async function rotateSensorAction(_p: FormState, f: FormData): Promise<Fo
 }
 
 export async function archiveSensorAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("haccp.manage");
   const archived = f.get("archived") === "1";
   try {
@@ -74,6 +78,7 @@ export async function archiveSensorAction(_p: FormState, f: FormData): Promise<F
 }
 
 export async function simulateSensorAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("haccp.manage");
   let r: Awaited<ReturnType<typeof simulateSensorReading>>;
   try {
@@ -93,6 +98,7 @@ export async function simulateSensorAction(_p: FormState, f: FormData): Promise<
 }
 
 export async function closeCorrectiveActionAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("haccp.record");
   let closed = false;
   try {
@@ -111,6 +117,7 @@ export async function closeCorrectiveActionAction(_p: FormState, f: FormData): P
 }
 
 export async function decideCorrectiveActionAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("haccp.manage");
   const decision = str(f, "decision") === "refuser" ? "refuser" : "valider";
   try {
@@ -126,6 +133,7 @@ export async function decideCorrectiveActionAction(_p: FormState, f: FormData): 
 }
 
 export async function reportCorrectiveActionAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("haccp.record");
   try {
     await reportCorrectiveAction(s.ctx, {

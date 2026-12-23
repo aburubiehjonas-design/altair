@@ -7,6 +7,7 @@ import { AutofillError, importEmployeesFile } from "@/lib/services/account/setup
 import { SetupFileError } from "@/lib/imports/setup-files";
 import type { ImportState } from "./import-form";
 import { pluriel } from "@/lib/format/pluriel";
+import { asForm } from "@/lib/web/action-args";
 
 function message(e: unknown): string {
   if (e instanceof ZodError) return [...new Set(e.issues.map((i) => i.message))].slice(0, 3).join(" · ");
@@ -38,6 +39,7 @@ function done(r: Awaited<ReturnType<typeof importEmployeesFile>>, what: string):
 }
 
 export async function importEmployeesAction(_p: ImportState, f: FormData): Promise<ImportState> {
+  f = asForm(f);
   const s = await requirePage("team.manage");
   try {
     const r = await importEmployeesFile(s.ctx, {

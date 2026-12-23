@@ -14,6 +14,7 @@ import {
 } from "@/lib/services/purchasing/inventory-import";
 import { StockError } from "@/lib/services/purchasing/stock";
 import { ProductError } from "@/lib/services/purchasing/products";
+import { asForm } from "@/lib/web/action-args";
 
 export type ImportState =
   | { status: "idle" }
@@ -42,6 +43,7 @@ const fail = (e: unknown): string => {
 };
 
 export async function previewInventoryImportAction(_p: ImportState, f: FormData): Promise<ImportState> {
+  f = asForm(f);
   const s = await requirePage("stock.manage");
   const file = f.get("file");
   if (!(file instanceof File) || file.size === 0)
@@ -63,6 +65,7 @@ export async function previewInventoryImportAction(_p: ImportState, f: FormData)
 }
 
 export async function applyInventoryImportAction(_p: ApplyState, f: FormData): Promise<ApplyState> {
+  f = asForm(f);
   const s = await requirePage("stock.manage");
   let id: string;
   try {

@@ -6,6 +6,7 @@ import { isPlatformAdmin, PlatformAccessError, PlatformActionError } from "@/lib
 import { resetPublicSocialsCache, saveSocials, setActionDone } from "@/lib/services/platform/promotion";
 import { NETWORKS, type Network } from "@/lib/platform/promotion-kit";
 import type { FormState } from "@/components/ui/action-form";
+import { asForm } from "@/lib/web/action-args";
 
 /** « Faire connaître ALTAIR » : chaque action relit le droit d'administrateur ALTAIR en base. */
 async function admin() {
@@ -22,6 +23,7 @@ function fail(e: unknown): FormState {
 }
 
 export async function saveSocialsAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const a = await admin();
   const input: Partial<Record<Network, string>> = {};
   for (const n of NETWORKS) input[n.key] = String(f.get(n.key) ?? "").slice(0, 300);
@@ -40,6 +42,7 @@ export async function saveSocialsAction(_p: FormState, f: FormData): Promise<For
 }
 
 export async function setActionDoneAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const a = await admin();
   const done = f.get("done") === "1";
   try {

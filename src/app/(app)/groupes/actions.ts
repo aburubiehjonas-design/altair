@@ -5,6 +5,7 @@ import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { GroupBookingError, connectClub, disconnectClub, syncClub } from "@/lib/services/marketing/group-bookings";
 import type { FormState } from "@/components/ui/action-form";
 import { pluriel } from "@/lib/format/pluriel";
+import { asForm } from "@/lib/web/action-args";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "");
 // Le compte du Club se relie dans Réglages › Connexions (v0.634.2) ; la liste des groupes reste dans Groupes.
@@ -21,6 +22,7 @@ const done = (s: { created: number; updated: number; cancelled: number; skipped:
 
 /** Relie le compte du Club (identifiant chiffré, jamais réaffiché) et lance la première lecture. */
 export async function connectClubAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("reservations.settings");
   let r;
   try {
@@ -33,6 +35,7 @@ export async function connectClubAction(_p: FormState, f: FormData): Promise<For
 }
 
 export async function syncClubAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("reservations.manage");
   let r;
   try {
@@ -45,6 +48,7 @@ export async function syncClubAction(_p: FormState, f: FormData): Promise<FormSt
 }
 
 export async function disconnectClubAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("reservations.settings");
   try {
     await disconnectClub(s.ctx, str(f, "establishmentId"));

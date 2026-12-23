@@ -22,6 +22,7 @@ import {
   markCreditRequestSent,
   type CreditRequestInput,
 } from "@/lib/services/finance/credit-requests";
+import { asForm } from "@/lib/web/action-args";
 
 export type CreditState = { status: "idle" | "success" | "error"; message: string | null };
 
@@ -41,6 +42,7 @@ function toError(e: unknown): CreditState {
 const str = (f: FormData, k: string) => String(f.get(k) ?? "");
 
 export async function createCreditRequestAction(_p: CreditState, f: FormData): Promise<CreditState> {
+  f = asForm(f);
   const s = await requirePage("purchases.manage");
   let payload: CreditRequestInput;
   try {
@@ -59,6 +61,7 @@ export async function createCreditRequestAction(_p: CreditState, f: FormData): P
 }
 
 export async function markCreditSentAction(f: FormData): Promise<void> {
+  f = asForm(f);
   return quietAction("markCreditSentAction", async () => {
     const s = await requirePage("purchases.manage");
     await markCreditRequestSent(s.ctx, str(f, "id"));
@@ -67,6 +70,7 @@ export async function markCreditSentAction(f: FormData): Promise<void> {
 }
 
 export async function closeCreditRequestAction(_p: CreditState, f: FormData): Promise<CreditState> {
+  f = asForm(f);
   const s = await requirePage("purchases.manage");
   const outcome = str(f, "outcome") === "refused" ? "refused" : "cancelled";
   try {
@@ -79,6 +83,7 @@ export async function closeCreditRequestAction(_p: CreditState, f: FormData): Pr
 }
 
 export async function addCreditPhotoAction(_p: CreditState, f: FormData): Promise<CreditState> {
+  f = asForm(f);
   const s = await requirePage("purchases.manage");
   const id = str(f, "id");
   const file = f.get("photo");
@@ -93,6 +98,7 @@ export async function addCreditPhotoAction(_p: CreditState, f: FormData): Promis
 }
 
 export async function removeCreditPhotoAction(f: FormData): Promise<void> {
+  f = asForm(f);
   return quietAction("removeCreditPhotoAction", async () => {
     const s = await requirePage("purchases.manage");
     const { requestId } = await removeCreditPhoto(s.ctx, str(f, "photoId"));
@@ -102,6 +108,7 @@ export async function removeCreditPhotoAction(f: FormData): Promise<void> {
 
 /** Envoi de la demande au fournisseur depuis la boîte d'envoi du restaurant (v0.250), photo du BL jointe. */
 export async function emailCreditAction(f: FormData): Promise<void> {
+  f = asForm(f);
   const s = await requirePage("purchases.manage");
   const id = str(f, "id");
   let ok: string;
@@ -118,6 +125,7 @@ export async function emailCreditAction(f: FormData): Promise<void> {
 
 /** Avoir reçu du fournisseur noté sur la demande (audit Achats du 20/12/2026, AV-01) : soldée seulement si tout est couvert. */
 export async function recordCreditReceiptAction(_p: CreditState, f: FormData): Promise<CreditState> {
+  f = asForm(f);
   const s = await requirePage("purchases.manage");
   const id = str(f, "id");
   let status: string;
@@ -142,6 +150,7 @@ export async function recordCreditReceiptAction(_p: CreditState, f: FormData): P
 }
 
 export async function cancelCreditReceiptAction(_p: CreditState, f: FormData): Promise<CreditState> {
+  f = asForm(f);
   const s = await requirePage("purchases.manage");
   try {
     await cancelCreditReceipt(s.ctx, str(f, "receiptId"), str(f, "reason"));
@@ -154,6 +163,7 @@ export async function cancelCreditReceiptAction(_p: CreditState, f: FormData): P
 
 /** Le responsable accepte l'avoir partiel comme solde (le reste est abandonné, motif obligatoire). */
 export async function waiveCreditRemainderAction(_p: CreditState, f: FormData): Promise<CreditState> {
+  f = asForm(f);
   const s = await requirePage("purchases.manage");
   try {
     await waiveCreditRemainder(s.ctx, str(f, "id"), str(f, "reason"));

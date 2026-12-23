@@ -13,6 +13,7 @@ import {
   sendOrderGroup,
 } from "@/lib/services/purchasing/order-groups";
 import type { FormState } from "@/components/ui/action-form";
+import { asForm } from "@/lib/web/action-args";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "");
 function fail(e: unknown): FormState {
@@ -28,6 +29,7 @@ const refresh = () => {
 };
 
 export async function createGroupAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("purchases.manage");
   let id: string;
   try {
@@ -47,6 +49,7 @@ export async function createGroupAction(_p: FormState, f: FormData): Promise<For
 }
 
 export async function addEstablishmentAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("purchases.manage");
   try {
     await addGroupEstablishment(s.ctx, str(f, "id"), str(f, "establishmentId"));
@@ -58,6 +61,7 @@ export async function addEstablishmentAction(_p: FormState, f: FormData): Promis
 }
 
 export async function sendGroupAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("purchases.manage");
   let n: string;
   try {
@@ -73,6 +77,7 @@ export async function sendGroupAction(_p: FormState, f: FormData): Promise<FormS
 }
 
 export async function cancelGroupAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("purchases.manage");
   try {
     await cancelOrderGroup(s.ctx, str(f, "id"));

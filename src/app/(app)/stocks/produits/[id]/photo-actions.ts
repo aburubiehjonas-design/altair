@@ -4,9 +4,11 @@ import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError, hasPermission } from "@/lib/auth/permissions";
 import { MediaError, removeItemPhoto, setItemPhoto } from "@/lib/services/marketing/media";
 import type { FormState } from "@/components/ui/action-form";
+import { asForm } from "@/lib/web/action-args";
 
 /** Photo d'un produit déposée par le restaurant (v0.208) : remplace la photo trouvée automatiquement. */
 export async function setItemPhotoAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage();
   if (!hasPermission(s.ctx, "stock.manage") && !hasPermission(s.ctx, "purchases.manage"))
     return { status: "error", message: "Vous n'avez pas le droit de modifier ce produit." };

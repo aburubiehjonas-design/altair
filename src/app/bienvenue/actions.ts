@@ -2,15 +2,18 @@
 import { redirect } from "next/navigation";
 import { requestMeta, setSessionCookie } from "@/lib/auth/session";
 import { SpaceError, acceptInvite, inviteLinkStatus } from "@/lib/services/team/employee-space";
+import { asForm, asText } from "@/lib/web/action-args";
 
 export type WelcomeState = { error: string | null };
 
 export async function inviteInfoAction(token: string) {
+  token = asText(token);
   if (!token || token.length > 256) return { status: "invalid" as const };
   return inviteLinkStatus(token);
 }
 
 export async function acceptInviteAction(_p: WelcomeState, f: FormData): Promise<WelcomeState> {
+  f = asForm(f);
   const token = String(f.get("token") ?? ""),
     password = String(f.get("password") ?? ""),
     confirm = String(f.get("confirm") ?? "");
