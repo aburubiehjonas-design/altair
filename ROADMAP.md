@@ -1,6 +1,6 @@
 # Feuille de route
 
-**23/12/2026 (v0.834)** : Marketing, tour 3 : anonymiser un client efface aussi sa carte de fidélité ; saisie gardée en cas de coupure de réseau (Xiaohongshu, catégories Google, carte d'avis, réservation).
+**23/12/2026 (v0.846)** : Marketing, tour 3 : anonymiser un client efface aussi sa carte de fidélité ; saisie gardée en cas de coupure de réseau (Xiaohongshu, catégories Google, carte d'avis, réservation).
 
 **23/12/2026 (v0.840)** : Administratif et fiche employeur plus courts au téléphone.
 **23/12/2026 (v0.837)** : Achats et Finance, tour 8 : comparatif, bénéfice, établissements et masse salariale lisibles sur tablette.

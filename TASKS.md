@@ -2,7 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
-- [x] Marketing, tour 3 (v0.834) : carte de fidélité effacée avec le client, saisie gardée hors réseau sur 4 écrans ; formulaires, chiffres, charge 3 ans et appli vérifiés.
+- [x] Marketing, tour 3 (v0.846) : carte de fidélité effacée avec le client, saisie gardée hors réseau sur 4 écrans ; formulaires, chiffres, charge 3 ans et appli vérifiés.
 - [x] Chantier 5, tour 2 (v0.840) : pages Administratif et fiche employeur plus courtes au téléphone, « Contrôles » en double retiré.
 - [x] Audits jamais faits, tour 1 (v0.825) : actions simultanées, e-mails, PDF et exports.
 - [x] Audits jamais faits, tour 2 (v0.825) : sauvegarde restaurée sur un serveur vierge, RGPD en pratique, plusieurs établissements.
