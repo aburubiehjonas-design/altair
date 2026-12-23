@@ -2,6 +2,7 @@ import { SiteLink as Link } from "@/components/site/link";
 import { AltairWordmark } from "@/components/brand/logo";
 import { ALTAIR_COPYRIGHT, ALTAIR_ORIGIN } from "@/components/brand/origin";
 import { StoreBadges } from "@/components/site/stores";
+import { frNode } from "@/lib/site/typo";
 import { GUIDE_LINKS, MODULE_LINKS, PAGES, SITE_HOME } from "@/lib/site/nav";
 
 /** Pied de page du site public : plan complet, mentions de marque (© 2021, origine) (jamais le numéro de version). */
@@ -76,7 +77,7 @@ export function SiteFooter({
                       href={l.href}
                       className="inline-flex min-h-9 items-center pointer-coarse:min-h-11 text-sm text-white/75 hover:text-white"
                     >
-                      {l.label}
+                      {frNode(l.label)}
                     </Link>
                   </li>
                 ))}

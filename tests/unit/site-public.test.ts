@@ -6,7 +6,7 @@ import { ALL_SITE_PATHS } from "@/lib/site/nav";
 import { formatEuros } from "@/lib/site/format";
 import { PHONE_TWINS, phoneVariant } from "@/lib/site/shots";
 import { PACKS } from "@/lib/modules/packs";
-import { fr, frDeep } from "@/lib/site/typo";
+import { fr, frDeep, frShown } from "@/lib/site/typo";
 import { legalOutline } from "@/components/legal/legal-page";
 import { createElement } from "react";
 
@@ -434,6 +434,9 @@ describe("site public : audit 360° (chantier 09)", () => {
     expect(fr("Prêt ? Oui : « vite » !")).toBe("Prêt\u00a0? Oui\u00a0: «\u00a0vite\u00a0»\u00a0!");
     expect(fr("https://altair.paris")).toBe("https://altair.paris");
     expect(frDeep({ a: ["Un : deux"], n: 3 })).toEqual({ a: ["Un\u00a0: deux"], n: 3 });
+    // « e-mail » et « tout-en-un » ne se coupent pas en fin de ligne ; un long mot composé le peut encore.
+    expect(frShown("sans e-mail")).toBe("sans e\u2060-\u2060mail");
+    expect(frShown("multi-établissements")).toBe("multi-établissements");
     for (const f of FAQ) expect(f.q, f.q).not.toMatch(/ [?:;!]/);
   });
   it("l'accueil répond à cinq questions, toutes tirées de la page FAQ", () => {
@@ -461,6 +464,8 @@ describe("site public : audit 360° (chantier 09)", () => {
     const demo = read("src/components/site/demo.tsx");
     expect(demo).toContain("grid-cols-4");
     expect(demo).toContain("ArrowRight");
+    // Le haut de la fenêtre de démonstration passait sous le bandeau bleu nuit.
+    expect(read("src/app/decouvrir/demonstration/page.tsx")).toContain("relative z-10 -mt-10");
     expect(demo).toContain("aria-labelledby={`demo-tab-${tab}`}");
   });
   it("sur téléphone, l'explorateur de l'accueil montre la capture de téléphone de chaque module", () => {

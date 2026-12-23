@@ -15,10 +15,18 @@ export function frDeep<T>(v: T): T {
   return v;
 }
 
+/**
+ * Petits mots composés gardés d'un seul tenant à l'écran (« e-mail », « vous-même », « tout-en-un ») : un trait d'union
+ * est un point de coupure, et la ligne suivante commençait par « mail ». Réservé à l'affichage, jamais aux balises SEO.
+ */
+const WJ = "\u2060";
+export const frShown = (s: string): string =>
+  fr(s).replace(/(?<![\p{L}-])\p{L}{1,6}(?:-\p{L}{1,5}){1,2}(?![\p{L}-])/gu, (w) => w.replaceAll("-", `${WJ}-${WJ}`));
+
 /** Même règle dans un titre ou un chapeau écrit en JSX. */
 export function frNode(node: ReactNode): ReactNode {
   return Children.map(node, (c) => {
-    if (typeof c === "string") return fr(c);
+    if (typeof c === "string") return frShown(c);
     if (!isValidElement(c)) return c;
     const el = c as ReactElement<{ children?: ReactNode }>;
     return el.props.children === undefined ? el : cloneElement(el, undefined, frNode(el.props.children));
