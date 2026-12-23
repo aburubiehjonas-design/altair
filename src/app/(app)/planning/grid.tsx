@@ -8,6 +8,7 @@
  * Chaque action passe par une action serveur qui refait tous les contrôles (droits, établissement, mois clos, HCR),
  * puis la grille se met à jour sans remonter en haut de la page.
  */
+import { DialogKeyboard } from "@/components/ui/dialog-keyboard";
 import {
   createContext,
   useContext,
@@ -357,6 +358,7 @@ function Popover({
       className="fixed z-50 w-[300px] rounded-tile border border-border bg-surface p-3 text-meta text-fg shadow-pop"
       style={{ top: pos?.top ?? -9999, left: pos?.left ?? -9999 }}
     >
+      <DialogKeyboard escape={false} />
       <div className="mb-2 flex items-center justify-between gap-2">
         <p className="font-semibold">{label}</p>
         <button
@@ -682,6 +684,7 @@ function CreateDrawer({ cell, onClose, onType }: { cell: CellInfo; onClose: () =
         aria-label={tab === "shift" ? "Créer un shift" : "Créer une absence"}
         className="absolute inset-y-0 right-0 flex w-full max-w-[440px] flex-col border-l border-border bg-surface shadow-pop"
       >
+        <DialogKeyboard escape={false} />
         <header className="flex items-start justify-between gap-3 px-5 pt-5">
           <div>
             <h2 className="font-display text-xl font-semibold text-fg">

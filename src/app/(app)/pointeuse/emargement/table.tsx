@@ -1,4 +1,5 @@
 "use client";
+import { DialogKeyboard } from "@/components/ui/dialog-keyboard";
 import { Img } from "@/components/ui/img";
 import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
@@ -355,6 +356,7 @@ export function EmargementTable({ rows, canValidate }: { rows: EmargementRow[]; 
             if (e.target === e.currentTarget) setOpen(null);
           }}
         >
+          <DialogKeyboard />
           <div className="max-h-[90dvh] w-full max-w-2xl overflow-y-auto rounded-3xl bg-surface p-5 shadow-card">
             <div className="mb-3 flex items-start justify-between gap-3">
               <div>

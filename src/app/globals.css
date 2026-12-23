@@ -245,6 +245,8 @@ body { font-family: var(--font-sans); -webkit-font-smoothing: antialiased; -moz-
 h1, h2 { font-family: var(--font-display); letter-spacing: -0.018em; text-wrap: balance; }
 ::selection { background: var(--accent-soft); }
 :focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; border-radius: 8px; }
+/* Clavier (audit du 23/12/2026) : un champ atteint avec Tab ne reste pas sous une barre collée en haut ou en bas de l'écran. */
+:where(a, button, input, select, textarea, summary) { scroll-margin-block: 5.5rem; }
 .num { font-variant-numeric: tabular-nums; }
 details > summary { list-style: none; cursor: pointer; }
 details > summary::-webkit-details-marker { display: none; }
@@ -261,6 +263,8 @@ hr { border-color: var(--border); }
 :where(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"], [type="submit"], [type="button"], [type="image"]), select, textarea):hover:not(:disabled, :focus) { border-color: var(--border-strong); }
 :where(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"], [type="submit"], [type="button"], [type="image"]), select, textarea):focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--ring-soft); }
 :where(input, select, textarea)[aria-invalid="true"] { border-color: var(--danger); }
+/* Liste sans bordure (nom du restaurant en haut de page) : l'anneau pâle seul ne se voit pas au clavier. */
+select.border-0:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
 :where(input, select, textarea)[aria-invalid="true"]:focus { box-shadow: 0 0 0 3px color-mix(in srgb, var(--danger) 22%, transparent); }
 :where(input, select, textarea):disabled { cursor: not-allowed; opacity: 0.6; }
 :where(input, textarea)::placeholder { color: var(--text-muted); }
