@@ -17,7 +17,8 @@ export function IdeaLink() {
       className="ia-tap"
       data-idea-link
     >
-      <span className="ia-chip" aria-hidden>
+      {/* `key` : le logo se remet à tourner à chaque page. */}
+      <span key={path} className="ia-chip" aria-hidden>
         <span className="ia-stars" />
         <span className="ia-stars ia-near" />
         <span className="ia-word">
