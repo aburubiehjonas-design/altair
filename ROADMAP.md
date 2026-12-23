@@ -1,6 +1,6 @@
 # Feuille de route
 
-**23/12/2026 (v0.901)** : notifications, audit 360° : cloche en direct, silence de la nuit, plus de doublons, réglages lisibles au téléphone, cloche dans Mon espace.
+**23/12/2026 (v0.912)** : notifications, audit 360° : cloche en direct, silence de la nuit, plus de doublons, réglages lisibles au téléphone, cloche dans Mon espace.
 **23/12/2026 (v0.895)** : base de données : envois jamais enregistrés deux fois, données de deux restaurants impossibles à mélanger, tâches de nuit prêtes pour 1 000 restaurants.
 **23/12/2026 (v0.891)** : appli Planning (Mon espace) : planning gardé à l'écran sans réseau, envois jamais en double, liens plus grands au doigt.
 **23/12/2026 (v0.887)** : Achats et Finance, tour 18 : prix unitaire sur une ligne dans la fiche commande (tablette), « Donnée manquante » serré sous un grand chiffre.
