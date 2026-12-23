@@ -148,7 +148,7 @@ export async function recordOfferPriceUnchecked(
   tx: Tx | DB,
   ctx: AccessContext,
   offer: OfferRow,
-  source: "manual" | "import",
+  source: "manual" | "import" | "demande_prix",
   before?: Pick<OfferRow, "priceHt" | "contentQuantity" | "contentUnit"> | null,
   note: { priceKind?: PriceKind | null; reason?: string | null } = {},
 ) {
@@ -179,7 +179,7 @@ export async function recordOfferPriceUnchecked(
  * catalogue et un changement de prix est tracé (source « manual »), comme une mercuriale importée. Les hausses de prix
  * et leur alerte en tiennent compte (K-120). Offre d'un autre fournisseur ou contenu non convertible : rien.
  */
-async function syncCatalogFromOfferUnchecked(tx: Tx, ctx: AccessContext, offer: OfferRow) {
+export async function syncCatalogFromOfferUnchecked(tx: Tx, ctx: AccessContext, offer: OfferRow) {
   const [item] = await tx
     .select()
     .from(schema.purchaseItems)

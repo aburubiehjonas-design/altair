@@ -64,7 +64,7 @@ export async function applyPendingAction(_p: FormState, f: FormData): Promise<Fo
     refresh();
     return {
       status: "success",
-      message: `${r.applied} prix appliqué${r.applied > 1 ? "s" : ""}${r.left ? `, ${pluriel(r.left, "ligne")} encore à vérifier` : ""}.`,
+      message: `${r.applied} prix appliqué${r.applied > 1 ? "s" : ""}${r.left ? `, ${pluriel(r.left, "ligne")} encore à vérifier` : ""}.${r.outdated ? ` ${pluriel(r.outdated, "prix", "prix")} plus ancien${r.outdated > 1 ? "s" : ""} que le prix en cours : gardé${r.outdated > 1 ? "s" : ""} dans l'historique, sans le remplacer.` : ""}`,
     };
   } catch (e) {
     return fail(e);

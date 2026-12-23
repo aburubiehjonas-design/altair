@@ -21,7 +21,7 @@ import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { Money, type DocumentMatch, type Period } from "@/lib/finance";
 import {
   deliveryNoteControlUnchecked,
-  pennylaneInvoiceUnchecked,
+  invoicesByOrderUnchecked,
   prefetchLatestScans,
   prefetchPennylaneInvoices,
   type PennylaneInvoiceState,
@@ -200,10 +200,6 @@ export async function orderControlBoard(
         .where(and(eq(C.organizationId, ctx.organizationId), inArray(C.purchaseOrderId, ids)))
     : [];
 
-  // Facture Pennylane de chaque commande ; une même facture n'est rattachée qu'à une commande (la reçue, puis la plus
-  // proche en date) : les autres commandes du même fournisseur restent « facture pas encore dans Pennylane ».
-  const invoices = new Map<string, Awaited<ReturnType<typeof pennylaneInvoiceUnchecked>>>();
-  const owner = new Map<string, { orderId: string; received: boolean; dist: number }>();
   // Audit Finance F-22 + test de charge 20 restaurants (v0.468) : factures, lignes attendues et bons de livraison lus une fois pour tout le tableau.
   const [pre, scans] = await Promise.all([
     prefetchPennylaneInvoices(
@@ -213,19 +209,12 @@ export async function orderControlBoard(
     ),
     prefetchLatestScans(ctx, ids, dbx),
   ]);
-  for (const { order: o } of list) {
-    const pl = await pennylaneInvoiceUnchecked(ctx, o, dbx, pre);
-    invoices.set(o.id, pl);
-    if (!pl.invoice) continue;
-    const cand = {
-      orderId: o.id,
-      received: o.status === "received",
-      dist: Math.abs(Date.parse(pl.invoice.date ?? o.expectedDate) - Date.parse(o.receivedDate ?? o.expectedDate)),
-    };
-    const cur = owner.get(pl.invoice.id);
-    if (!cur || (cand.received && !cur.received) || (cand.received === cur.received && cand.dist < cur.dist))
-      owner.set(pl.invoice.id, cand);
-  }
+  const invoices = await invoicesByOrderUnchecked(
+    ctx,
+    list.map((x) => x.order),
+    dbx,
+    pre,
+  );
 
   const rows: OrderControlRow[] = [];
   for (const { order: o, supplierName, establishmentName } of list) {
@@ -261,11 +250,7 @@ export async function orderControlBoard(
       gapHt: blc.match ? overchargedHt(blc.match) : null,
     };
     // La facture se compare aux quantités reçues : avant réception, seule la présence de la facture compte.
-    const found = invoices.get(o.id)!;
-    const pl =
-      found.invoice && owner.get(found.invoice.id)?.orderId !== o.id
-        ? { state: "aucune_facture" as PennylaneInvoiceState, invoice: null, match: null, how: null }
-        : found;
+    const pl = invoices.get(o.id)!;
     const compared = pl.match && o.status === "received" ? pl.match : null;
     const invoice: OrderControlRow["invoice"] = {
       state: pl.state,

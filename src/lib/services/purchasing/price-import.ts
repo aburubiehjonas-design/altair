@@ -277,7 +277,8 @@ export async function applyPriceList(
   const now = parisToday();
   const threshold = await priceListThreshold(ctx, dbx);
   let up = 0,
-    strong = 0;
+    strong = 0,
+    outdated = 0;
   const offers: { itemId: string; offerId: string; created: boolean }[] = [];
   const fileRefs = new Set(data.lines.map((l) => (l.ref ?? "").trim().toLowerCase()).filter(Boolean));
   await dbx.transaction(async (tx) => {
@@ -316,10 +317,13 @@ export async function applyPriceList(
         (mine.length === 1 && !fileRefs.has((mine[0]!.ref ?? "").trim().toLowerCase()) ? mine[0] : undefined);
       if (existing) {
         const [before] = await tx.select().from(schema.supplierOffers).where(eq(schema.supplierOffers.id, existing.id));
+        // Mercuriale plus ancienne que le prix de l'offre : notée dans son historique, elle ne le remplace pas (C03-025).
+        const older = !!before!.priceDate && before!.priceDate > data.effectiveDate;
+        if (older) outdated++;
         const [o] = await tx
           .update(schema.supplierOffers)
           .set({
-            ...offer,
+            ...(older ? {} : offer),
             supplierRef:
               ref && (before!.supplierRef ?? "").trim().toLowerCase() !== ref.toLowerCase() ? ref : before!.supplierRef,
             source: "import",
@@ -328,7 +332,7 @@ export async function applyPriceList(
           })
           .where(eq(schema.supplierOffers.id, existing.id))
           .returning();
-        await recordOfferPriceUnchecked(tx, ctx, o!, "import", before);
+        await recordOfferPriceUnchecked(tx, ctx, older ? { ...o!, ...offer } : o!, "import", before);
         offers.push({ itemId: it.id, offerId: existing.id, created: false });
       } else {
         const [o] = await tx
@@ -415,7 +419,14 @@ export async function applyPriceList(
       },
     });
   });
-  return { applied: data.lines.length, increases: up, strongIncreases: strong, offerIds: offers.map((o) => o.offerId) };
+  return {
+    applied: data.lines.length,
+    increases: up,
+    strongIncreases: strong,
+    /** Lignes plus anciennes que le prix en cours : gardées dans l'historique seulement. */
+    outdated,
+    offerIds: offers.map((o) => o.offerId),
+  };
 }
 
 /** Changements de prix récents (alertes et historique). */

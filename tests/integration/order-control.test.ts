@@ -5,7 +5,11 @@ import { createCompany, createEstablishment } from "@/lib/services/account/struc
 import { createSupplier } from "@/lib/services/purchasing/purchases";
 import { createProduct } from "@/lib/services/purchasing/products";
 import { createOrder, getOrder, receiveOrder, saveOrderDraft, sendOrder } from "@/lib/services/purchasing/orders";
-import { createCreditRequest, markCreditRequestSent } from "@/lib/services/finance/credit-requests";
+import {
+  createCreditRequest,
+  markCreditRequestSent,
+  suggestionsFromOrder,
+} from "@/lib/services/finance/credit-requests";
 import { remindCreditRequest } from "@/lib/services/finance/credit-auto";
 import { recordCreditReceipt } from "@/lib/services/finance/credit-receipts";
 import { saveMailSettings } from "@/lib/services/core/mail";
@@ -16,6 +20,7 @@ import {
   pendingCredits,
   recoveredCredits,
 } from "@/lib/services/purchasing/order-control";
+import { pennylaneInvoiceControl, supplierGaps } from "@/lib/services/purchasing/supplier-control";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { addDays, Money } from "@/lib/finance";
 import { makeTenant, resetTestDatabase } from "./helpers";
@@ -225,6 +230,42 @@ describe("Contrôle des commandes : commande, bon de livraison, facture Pennylan
     expect((await mine()).map((p) => [p.status, p.totalHt.toFixed(), p.days >= 11 && p.days <= 13])).toEqual([
       ["partial", "25.00", true],
     ]);
+  });
+
+  it("deuxième livraison sans facture : ni l'avoir ni la facture de l'autre commande ne lui sont attribués (C03-027)", async () => {
+    const po3 = await order(TODAY, true);
+    const alerts = async () => (await supplierGaps(A.ctx, [est])).filter((g) => g.source === "pennylane");
+    expect((await pennylaneInvoiceControl(A.ctx, po1)).invoice?.number).toBe("MD-501");
+    expect((await pennylaneInvoiceControl(A.ctx, po3)).state).toBe("aucune_facture");
+    expect((await alerts()).map((g) => g.orderId)).toEqual([po1]);
+    const s = (await suggestionsFromOrder(A.ctx, po3))!;
+    expect(s.suggestions.filter((x) => x.reason === "erreur_prix")).toEqual([]);
+    const [cn] = await db
+      .insert(schema.pennylaneRecords)
+      .values({
+        organizationId: A.org.id,
+        establishmentId: est,
+        kind: "supplier_invoice",
+        externalId: "avoir-1",
+        number: "AV-9",
+        thirdParty: "MAREE DURAND",
+        date: TODAY,
+        amount: "-42.20",
+        lines: [
+          {
+            label: "Saumon frais",
+            reference: null,
+            quantity: "2",
+            unit: "kg",
+            unitPriceHt: "20",
+            lineHt: "40",
+            vatRate: "5.5",
+          },
+        ],
+      })
+      .returning();
+    expect((await pennylaneInvoiceControl(A.ctx, po3)).state).toBe("aucune_facture");
+    await db.delete(schema.pennylaneRecords).where(eq(schema.pennylaneRecords.id, cn!.id));
   });
 
   it("écart sur le bon de livraison mais facture conforme : rien à réclamer (C03-004)", () => {
