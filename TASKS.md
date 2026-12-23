@@ -2,6 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] Marketing, tour 4 (v0.853) : téléphone ralenti, iPad paysage, pages publiques sur petit iPhone, liens publics.
 - [x] Chantier HACCP, tour 4 (v0.850) : liens des notifications HACCP vérifiés, nouvelles alertes rangées dans « Hygiène », pluriel du PMS.
 - [x] Marketing, tour 3 (v0.846) : carte de fidélité effacée avec le client, saisie gardée hors réseau sur 4 écrans ; formulaires, chiffres, charge 3 ans et appli vérifiés.
 - [x] Chantier HACCP, tour 3 (v0.843) : saisie gardée en cas de coupure de réseau sur toutes les pages HACCP.

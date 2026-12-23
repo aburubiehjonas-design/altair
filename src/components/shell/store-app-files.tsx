@@ -147,7 +147,12 @@ export function StoreAppFiles() {
     const opened = appUrlListener((url) => {
       try {
         const u = new URL(url);
-        if (u.host === window.location.host && `${u.pathname}${u.search}` !== `${location.pathname}${location.search}`)
+        // Audit applis 23/12 (tour 6) : lien d'appli (universal link) suivi seulement en https vers ALTAIR lui-même.
+        if (
+          u.protocol === "https:" &&
+          u.host === window.location.host &&
+          `${u.pathname}${u.search}` !== `${location.pathname}${location.search}`
+        )
           window.location.assign(u.href);
       } catch {
         /* adresse illisible : on reste sur la page */
