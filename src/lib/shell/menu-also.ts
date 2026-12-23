@@ -17,6 +17,8 @@ export const MENU_ALSO: Record<string, readonly string[]> = {
     "/finance/clotures",
     "/finance/pre-bilan",
     "/finance/categories-pennylane",
+    // C19-009 : la saisie des charges appartient à Finance (l'en-tête du téléphone disait « Accueil »).
+    "/finance/charges",
   ],
   budget: ["/finance/previsions", "/finance/simulations", "/finance/abonnements"],
   clotures: ["/finance/pre-bilan", "/finance/categories-pennylane"],

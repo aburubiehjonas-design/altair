@@ -1,0 +1,251 @@
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { and, eq } from "drizzle-orm";
+import { db, pool, schema } from "@/lib/db/pool";
+import { createCompany, createEstablishment } from "@/lib/services/account/structure";
+import { addDocument } from "@/lib/services/finance/business-docs";
+import * as payablesService from "@/lib/services/finance/payables";
+import { homeFigures } from "@/lib/services/steering/home-figures";
+import { homeHidden, saveHomeVisible } from "@/lib/services/steering/home-prefs";
+import { homeTodo } from "@/lib/services/steering/home-todo";
+import { serviceBriefing } from "@/lib/services/steering/service-briefing";
+import { addDaysIso } from "@/lib/reports/period";
+import { HOME_ITEMS } from "@/lib/home/prefs";
+import { makeTenant, resetTestDatabase } from "./helpers";
+
+// Audit 360° du 23/12/2026, chantier 08 (Accueil). Données fictives, résultats attendus calculés à la main.
+const plain = (v: string | null) => v?.replace(/[\u00a0\u202f]/g, " ");
+const TODAY = "2026-12-23";
+const NOW = new Date(`${TODAY}T09:00:00Z`);
+const FINANCE = ["finance"] as const;
+let A: Awaited<ReturnType<typeof makeTenant>>, B: Awaited<ReturnType<typeof makeTenant>>;
+let cafe: string, bistrot: string, voisin: string;
+
+/** Une vente par jour, du premier au dernier jour compris. */
+async function sales(
+  { org: { id: org }, userId: user }: typeof A,
+  est: string,
+  from: string,
+  to: string,
+  amountHt: string,
+) {
+  const [batch] = await db
+    .insert(schema.salesImportBatches)
+    .values({
+      organizationId: org,
+      establishmentId: est,
+      source: "csv",
+      fileName: "t.csv",
+      fileSha256: `${est}-${from}`,
+      rowCount: 1,
+      totalHt: "0",
+      totalTtc: "0",
+      periodFrom: from,
+      periodTo: to,
+      status: "completed",
+      importedBy: user,
+    })
+    .returning();
+  const days: string[] = [];
+  for (let d = from; d <= to; d = addDaysIso(d, 1)) days.push(d);
+  await db.insert(schema.salesEntries).values(
+    days.map((d) => ({
+      organizationId: org,
+      establishmentId: est,
+      batchId: batch!.id,
+      businessDate: d,
+      ticketRef: d,
+      amountHt,
+      vatRate: "0.1000",
+      vatAmount: "0",
+      amountTtc: amountHt,
+      rowHash: `${est}-${d}`,
+    })),
+  );
+}
+
+beforeAll(async () => {
+  await resetTestDatabase();
+  A = await makeTenant("Accueil");
+  B = await makeTenant("Voisin");
+  const co = await createCompany(A.ctx, { legalName: "Accueil SAS" });
+  cafe = (await createEstablishment(A.ctx, { companyId: co.id, name: "Café" })).id;
+  bistrot = (await createEstablishment(A.ctx, { companyId: co.id, name: "Bistrot" })).id;
+  const cb = await createCompany(B.ctx, { legalName: "Voisin SAS" });
+  voisin = (await createEstablishment(B.ctx, { companyId: cb.id, name: "Voisin" })).id;
+  // Café : 1 000 € par jour cette année jusqu'à hier, 800 € l'an dernier. Bistrot : 500 € par jour, arrêté le 20.
+  await sales(A, cafe, "2026-11-01", "2026-12-22", "1000.00");
+  await sales(A, cafe, "2025-11-01", "2026-01-31", "800.00");
+  await sales(A, bistrot, "2026-12-01", "2026-12-20", "500.00");
+  await sales(B, voisin, "2026-12-01", "2026-12-22", "99999.00");
+  await db.insert(schema.monthlyBudgets).values({
+    organizationId: A.org.id,
+    establishmentId: cafe,
+    month: "2026-12-01",
+    revenueHt: "40000",
+  });
+});
+afterAll(async () => {
+  await pool.end();
+});
+
+const tiles = async (ids: string[], ctx = A.ctx) => {
+  const f = await homeFigures(ctx, FINANCE, ids, TODAY);
+  return { f, tile: (k: string) => f!.tiles.find((t) => t.key === k)! };
+};
+
+describe("Accueil › chiffres clés", () => {
+  it("un restaurant : jour, mois, prévision et objectif calculés à la main", async () => {
+    const { f, tile } = await tiles([cafe]);
+    expect(f).toMatchObject({
+      period: { from: "2026-12-01", to: "2026-12-22" },
+      monthName: "décembre",
+      noSales: false,
+    });
+    expect(tile("ca-jour")).toMatchObject({
+      label: "Ventes d'hier",
+      note: null,
+      change: { text: "+25,0 %", tone: "good" },
+    });
+    expect(tile("ca-jour").figure.value).toBe("1000.00");
+    // 22 jours × 1 000 € face à 22 × 800 €.
+    expect(Number(tile("ca-mois").figure.value)).toBe(22000);
+    expect(tile("ca-mois").change?.text).toBe("+25,0 %");
+    // Prévision d'un jour : moyenne de l'an dernier = 800 €. Fin de mois : 22 000 + 9 × 800 = 29 200 €, 73 % de 40 000.
+    expect(Number(tile("prevu-jour").figure.value)).toBe(800);
+    expect(tile("fin-mois").alert).toBe(true);
+    expect(plain(tile("fin-mois").note)).toBe("73 % de l'objectif (40 000 €)");
+    expect(Number(tile("fin-mois").figure.value)).toBe(29200);
+  });
+
+  it("données absentes : « manquantes », jamais 0", async () => {
+    const { tile } = await tiles([cafe]);
+    for (const k of ["salaires", "achats", "prime"])
+      expect(tile(k).figure).toMatchObject({ value: null, status: "missing" });
+  });
+
+  it("deux restaurants : jour comparé à restaurants égaux, objectif partiel non additionné", async () => {
+    const { tile } = await tiles([cafe, bistrot]);
+    expect(tile("ca-jour")).toMatchObject({ note: "1 restaurant sur 2", change: { text: "+25,0 %" } });
+    expect(Number(tile("ca-mois").figure.value)).toBe(32000);
+    expect(tile("fin-mois")).toMatchObject({ note: "pas d'objectif fixé", figure: { value: null, status: "missing" } });
+  });
+
+  it("restaurant dont les ventes n'arrivent plus : la date du dernier jour reçu est écrite", async () => {
+    const { tile } = await tiles([bistrot]);
+    expect(tile("ca-jour").label).toBe("Ventes du dimanche 20");
+    expect(tile("ca-mois")).toMatchObject({ note: "ventes reçues jusqu'au 20 déc.", alert: true });
+    // Vingt jours face à vingt-deux : aucune évolution ni alerte tirée d'un mois incomplet.
+    for (const k of ["ca-mois", "resultat", "salaires", "achats", "prime"]) expect(tile(k).change).toBeNull();
+    expect(tile("resultat")).toMatchObject({ note: "ventes incomplètes", alert: false });
+    const both = await tiles([cafe, bistrot]);
+    expect(both.tile("ca-mois").note).toBe("ventes en retard pour 1 restaurant sur 2");
+  });
+
+  it("aucune vente : une seule invitation à relier la caisse", async () => {
+    const co = await createCompany(B.ctx, { legalName: "Vide SAS" });
+    const vide = (await createEstablishment(B.ctx, { companyId: co.id, name: "Vide" })).id;
+    expect((await tiles([vide], B.ctx)).f?.noSales).toBe(true);
+  });
+
+  it("droits : ni sans le module, ni sans « finance.view », ni pour le restaurant d'un autre compte", async () => {
+    expect(await homeFigures(A.ctx, ["haccp"], [cafe], TODAY)).toBeNull();
+    expect(await homeFigures({ ...A.ctx, role: "chef" }, FINANCE, [cafe], TODAY)).toBeNull();
+    expect(await homeFigures(A.ctx, FINANCE, [], TODAY)).toBeNull();
+    await expect(homeFigures(A.ctx, FINANCE, [voisin], TODAY)).rejects.toThrow();
+    await expect(homeFigures({ ...A.ctx, establishmentIds: [bistrot] }, FINANCE, [cafe], TODAY)).rejects.toThrow();
+  });
+});
+
+describe("Accueil › À faire et Aujourd'hui", () => {
+  it("factures en retard et documents échus, dans le restaurant choisi seulement", async () => {
+    await db.insert(schema.pennylaneRecords).values(
+      (["2026-12-10", "2026-12-15", "2027-01-10"] as const).map((dueDate, i) => ({
+        organizationId: A.org.id,
+        establishmentId: cafe,
+        kind: "supplier_invoice",
+        paymentStatus: "unpaid",
+        externalId: `h${i}`,
+        thirdParty: "MAREE FICTIVE",
+        date: "2026-11-20",
+        dueDate,
+        amount: "100.50",
+        remaining: "100.50",
+        raw: { payment_status: "to_be_paid" },
+      })),
+    );
+    await addDocument(
+      A.ctx,
+      { establishmentId: cafe, category: "assurance", title: "Assurance fictive", expiresOn: "2026-12-01" } as never,
+      null,
+    );
+    const todo = await homeTodo(A.ctx, FINANCE, NOW, [cafe]);
+    expect(todo.tasks.map((t) => [t.module, t.level, t.title])).toEqual([
+      ["administratif", "urgent", "Document échu : Assurance fictive"],
+      ["finance", "semaine", "2 factures en retard de paiement"],
+    ]);
+    expect(plain(todo.tasks[1]!.detail)).toBe("201,00 € TTC · la plus ancienne était due le 10/12/2026");
+    expect(todo).toMatchObject({ covered: ["finance", "administratif"], failed: [], sites: { read: 1, total: 1 } });
+    expect((await homeTodo(A.ctx, FINANCE, NOW, [bistrot])).tasks).toEqual([]);
+  });
+
+  it("une lecture en échec est dite, les autres modules restent affichés", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    const spy = vi.spyOn(payablesService, "payables").mockRejectedValue(new Error("panne"));
+    const todo = await homeTodo(A.ctx, FINANCE, NOW, [cafe]);
+    expect(todo.failed).toEqual(["finance"]);
+    expect(todo.tasks.map((t) => t.module)).toEqual(["administratif"]);
+    spy.mockRestore();
+    log.mockRestore();
+  });
+
+  it("compte en lecture seule : aucun module annoncé « à jour », HACCP lu quand même", async () => {
+    const todo = await homeTodo({ ...A.ctx, role: "viewer" }, ["haccp", "finance"], NOW);
+    expect(todo.tasks).toEqual([]);
+    expect(todo.covered).toEqual([]);
+  });
+
+  it("réservations du jour : annulées exclues, rien d'affiché pour un restaurant qui n'en reçoit pas", async () => {
+    expect((await serviceBriefing(A.ctx, [], NOW)).bookings).toBeUndefined();
+    const base = {
+      organizationId: A.org.id,
+      establishmentId: cafe,
+      day: TODAY,
+      time: "20:00",
+      name: "Client fictif",
+      startsAt: NOW,
+      endsAt: new Date(NOW.getTime() + 3_600_000),
+      createdBy: A.userId,
+    };
+    await db.insert(schema.reservations).values([
+      { ...base, covers: 4, status: "confirmee" },
+      { ...base, covers: 2, status: "en_attente" },
+      { ...base, covers: 9, status: "annulee" },
+    ] as never);
+    expect((await serviceBriefing(A.ctx, [], NOW)).bookings).toEqual({ count: 2, covers: 6 });
+    expect((await serviceBriefing(A.ctx, [], NOW, undefined, [bistrot])).bookings).toBeUndefined();
+    expect((await serviceBriefing(B.ctx, [], NOW)).bookings).toBeUndefined();
+  });
+});
+
+describe("Accueil › Personnaliser", () => {
+  it("chacun son réglage, audité ; les blocs d'une autre origine sont gardés", async () => {
+    expect((await homeHidden(A.ctx)).size).toBe(0);
+    await saveHomeVisible(
+      A.ctx,
+      HOME_ITEMS.map((i) => i.key).filter((k) => k !== "pages"),
+    );
+    await saveHomeVisible(A.ctx, ["bref"]);
+    expect(await homeHidden(A.ctx)).toEqual(new Set(HOME_ITEMS.map((i) => i.key).filter((k) => k !== "bref")));
+    expect((await homeHidden(B.ctx)).size).toBe(0);
+    const L = schema.dashboardLayouts;
+    const rows = await db
+      .select()
+      .from(L)
+      .where(and(eq(L.userId, A.userId), eq(L.organizationId, A.org.id)));
+    expect(rows).toHaveLength(1);
+    expect(rows[0]!.preset).toBe("perso");
+    const audit = await db.select().from(schema.auditLog).where(eq(schema.auditLog.action, "dashboard.home.save"));
+    expect(audit).toHaveLength(2);
+    await expect(saveHomeVisible({ ...A.ctx, role: "staff" }, [])).rejects.toThrow();
+  });
+});

@@ -27,6 +27,7 @@ const KIND: Record<DueItem["kind"], { label: string; tone: "neutral" | "info" | 
   client: { label: "Client", tone: "success" },
   tva: { label: "TVA", tone: "warning" },
   prevu: { label: "Prévu", tone: "info" },
+  habituel: { label: "Habituel", tone: "neutral" },
 };
 
 /**
@@ -124,8 +125,24 @@ export async function CashView({
           <p className="mb-3 text-xs text-muted">
             Prévision, pas un résultat comptable : solde actuel + factures à payer et à encaisser à leur échéance + flux
             prévus + TVA estimée{p.salesTotal ? ` + ${eur(p.salesTotal)} d'encaissements de ventes estimés` : ""}.{" "}
+            {p.totals.habitual &&
+              `Sorties habituelles déduites (salaires, cotisations, loyer, achats à venir…) : ${eur(Money.of(p.totals.habitual).negate().toFixed())}. `}
             {p.salesNote}
           </p>
+          {p.missingOutflows.length > 0 && (
+            <div className="mb-3" data-missing-outflows>
+              <Alert tone="warning" title="Solde prévu trop optimiste">
+                Les ventes à venir sont comptées, mais pas ces sorties : {p.missingOutflows.join(", ")}. ALTAIR ne les
+                reconnaît ni dans la banque ni dans vos prévisions.{" "}
+                <Link
+                  href={`/banque/previsions?e=${est.id}`}
+                  className="font-medium text-accent underline underline-offset-2"
+                >
+                  Les ajouter dans Flux prévus
+                </Link>
+              </Alert>
+            </div>
+          )}
           <TreasuryChart series={p.series} threshold={p.threshold} />
         </Card>
       )}

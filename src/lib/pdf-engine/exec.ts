@@ -8,6 +8,8 @@
  *   d'arguments (droits 600) du dossier de travail, effacé avec lui à la fin du traitement.
  * - Chaque traitement a son propre dossier temporaire, toujours effacé (même en cas d'erreur).
  */
+import { AsyncLocalStorage } from "node:async_hooks";
+import { randomBytes } from "node:crypto";
 import { execFile, type ExecFileOptionsWithBufferEncoding, type ExecFileException } from "node:child_process";
 import { existsSync } from "node:fs";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
@@ -55,27 +57,47 @@ const ENGINE_NAME: Record<Engine, string> = {
   "fc-match": "fontconfig",
 };
 
-let busy = false;
-const waiting: (() => void)[] = [];
+/** Traitement en cours : arrêt demandé par l'utilisateur et étape affichée (« Lecture de la page 3 sur 12 »). */
+interface JobContext {
+  signal?: AbortSignal;
+  onStep?: (step: string) => void;
+}
+const jobContext = new AsyncLocalStorage<JobContext>();
+export const withJobContext = <T>(ctx: JobContext, fn: () => Promise<T>): Promise<T> => jobContext.run(ctx, fn);
+/** Étape réelle du traitement en cours, montrée à l'utilisateur ; sans effet hors d'un traitement suivi. */
+export const reportStep = (step: string) => jobContext.getStore()?.onStep?.(step);
 
-/** File d'attente des traitements lourds : un à la fois, MAX_WAITING_JOBS en attente au plus. */
-export async function oneJobAtATime<T>(job: () => Promise<T>): Promise<T> {
-  if (busy) {
-    if (waiting.length >= MAX_WAITING_JOBS)
+export const CANCELLED = "Traitement annulé.";
+const stopIfCancelled = () => {
+  if (jobContext.getStore()?.signal?.aborted) throw new PdfEngineError(CANCELLED);
+};
+
+type Lane = { busy: boolean; waiting: (() => void)[] };
+/** Deux files : les traitements, et les gestes courts (aperçu, lecture des pages) qui n'attendent pas un OCR. */
+const lanes: Record<"lourd" | "court", Lane> = {
+  lourd: { busy: false, waiting: [] },
+  court: { busy: false, waiting: [] },
+};
+
+/** File d'attente : un traitement à la fois par file, MAX_WAITING_JOBS en attente au plus. */
+export async function oneJobAtATime<T>(job: () => Promise<T>, kind: keyof typeof lanes = "lourd"): Promise<T> {
+  const lane = lanes[kind];
+  if (lane.busy) {
+    if (lane.waiting.length >= MAX_WAITING_JOBS)
       throw new PdfEngineError("Beaucoup de documents sont en cours de traitement : réessayez dans une minute.");
-    await new Promise<void>((resolve) => waiting.push(resolve));
+    reportStep("En attente d'un autre traitement");
+    await new Promise<void>((resolve) => lane.waiting.push(resolve));
   }
-  busy = true;
+  lane.busy = true;
   try {
+    stopIfCancelled();
     return await job();
   } finally {
-    const next = waiting.shift();
+    const next = lane.waiting.shift();
     if (next) next();
-    else busy = false;
+    else lane.busy = false;
   }
 }
-
-/** Nombre de traitements en attente (affiché à l'utilisateur, jamais une progression inventée). */
 
 const PRLIMIT = ["/usr/bin/prlimit", "/bin/prlimit"].find((p) => existsSync(p)) ?? null;
 
@@ -94,6 +116,8 @@ export function runEngine(
   args: string[],
   opts: { cwd: string; timeoutMs?: number; input?: Buffer; maxOutputBytes?: number },
 ): Promise<RunResult> {
+  const signal = jobContext.getStore()?.signal;
+  if (signal?.aborted) return Promise.reject(new PdfEngineError(CANCELLED));
   const cmd = PRLIMIT ?? engine;
   const finalArgs = PRLIMIT
     ? [`--as=${TOOL_MAX_MEMORY_BYTES}`, `--cpu=${TOOL_MAX_CPU_SECONDS}`, `--nofile=256`, "--", engine, ...args]
@@ -120,6 +144,7 @@ export function runEngine(
     const child = execFile(cmd, finalArgs, options, (err: ExecFileException | null, stdout: Buffer, stderr: Buffer) => {
       const errText = Buffer.isBuffer(stderr) ? stderr.toString("utf8") : String(stderr ?? "");
       if (err) {
+        if (signal?.aborted) return reject(new PdfEngineError(CANCELLED));
         const e = err as NodeJS.ErrnoException & { killed?: boolean; code?: unknown; signal?: string | null };
         if (e.code === "ENOENT")
           return reject(new PdfEngineError(`${ENGINE_NAME[engine]} n'est pas installé sur ce serveur.`));
@@ -142,8 +167,10 @@ export function runEngine(
       }
     };
     const timer = setTimeout(killGroup, opts.timeoutMs ?? TOOL_TIMEOUT_MS);
+    signal?.addEventListener("abort", killGroup, { once: true });
     child.on("exit", () => {
       clearTimeout(timer);
+      signal?.removeEventListener("abort", killGroup);
       // Un processus resté en arrière-plan dans le groupe (fils de LibreOffice) ne survit jamais au traitement.
       killGroup();
     });
@@ -169,7 +196,7 @@ export async function withWorkDir<T>(fn: (dir: string) => Promise<T>): Promise<T
 export async function qpdfArgFile(dir: string, args: string[]): Promise<string> {
   if (args.some((a) => a.includes("\n") || a.includes("\r")))
     throw new PdfEngineError("Mot de passe invalide : retours à la ligne interdits.");
-  const path = join(dir, `args-${Math.random().toString(36).slice(2)}.txt`);
+  const path = join(dir, `args-${randomBytes(8).toString("hex")}.txt`);
   await writeFile(path, args.join("\n") + "\n", { mode: 0o600 });
   return `@${path}`;
 }

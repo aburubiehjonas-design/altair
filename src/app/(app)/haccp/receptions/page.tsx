@@ -63,7 +63,7 @@ export default async function ReceptionsPage({
           </EmptyState>
         ) : (
           <div className="overflow-x-auto">
-            <table className={tableClass}>
+            <table data-cartes className={tableClass}>
               <thead>
                 <tr>
                   <th>Date et heure</th>
@@ -82,13 +82,13 @@ export default async function ReceptionsPage({
                       </Link>
                       {scope.establishments.length > 1 && <p className="text-xs text-muted">{establishmentName}</p>}
                     </td>
-                    <td>
+                    <td data-label="Fournisseur">
                       <Link href={`/haccp/receptions/${c.id}`} className="hover:text-accent">
                         {c.supplierName}
                       </Link>
                       {c.deliveryNote && <p className="text-xs text-muted">BL {c.deliveryNote}</p>}
                     </td>
-                    <td className="text-sm">
+                    <td data-label="Livré, contrôles" className="text-sm">
                       {c.goods.length ? c.goods.map(receptionGoodsLabel).join(", ") : `${pluriel(lines, "produit")}`}
                       {c.goods.length > 0 && lines > 0 && <span className="text-muted"> · {lines} T°</span>}
                       {nonConformLines > 0 && (
@@ -98,7 +98,7 @@ export default async function ReceptionsPage({
                         </span>
                       )}
                     </td>
-                    <td>
+                    <td data-label="Décision">
                       {c.cancelledAt ? (
                         <Badge>{c.cancelReason?.startsWith("Corrigé") ? "corrigé" : "annulé"}</Badge>
                       ) : (
@@ -109,7 +109,9 @@ export default async function ReceptionsPage({
                         </Badge>
                       )}
                     </td>
-                    <td className="text-xs">{by}</td>
+                    <td data-label="Fait par" className="text-xs">
+                      {by}
+                    </td>
                   </tr>
                 ))}
               </tbody>

@@ -22,6 +22,7 @@ import {
 } from "@/lib/finance";
 import { getOperatingResult } from "@/lib/services/steering/reporting";
 import { getOrganization } from "@/lib/services/account/structure";
+import { addDays } from "@/lib/reservations/rules";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { DomainError } from "@/lib/errors";
 
@@ -90,9 +91,10 @@ export async function revenueForecast(
   const r = schema.reservations,
     x = schema.reservationExceptions,
     b = schema.salesImportBatches;
-  const [org, history, reserved, closures, last] = await Promise.all([
+  const [org, history, recent, reserved, closures, last] = await Promise.all([
     getOrganization(ctx, dbx),
     dailyActuals(ctx, establishmentIds, historyWindow(period), dbx),
+    dailyActuals(ctx, establishmentIds, { from: addDays(period.from, -60), to: addDays(period.from, -1) }, dbx),
     establishmentIds.length
       ? dbx
           .select({
@@ -145,6 +147,7 @@ export async function revenueForecast(
     period,
     establishmentIds,
     history,
+    recent,
     reservations,
     closures: closures.map((c) => ({ establishmentId: c.establishmentId, date: String(c.date) })),
     lastSyncAt: last[0]?.at ? new Date(last[0].at).toISOString() : null,

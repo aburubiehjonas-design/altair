@@ -69,6 +69,8 @@ export function QuickSearchDialogs({
       for (const g of found.groups)
         for (const it of g.items) {
           if (g.key === "pages" && out.some((r) => r.href.split("?")[0] === it.href.split("?")[0])) continue;
+          // Un réglage garde son onglet (« ?onglet=employeur ») : seule la même adresse exacte est une répétition.
+          if (g.key === "reglages" && out.some((r) => r.href === it.href)) continue;
           out.push({
             id: `${g.key}-${it.id}`,
             href: it.href,
@@ -165,7 +167,7 @@ export function QuickSearchDialogs({
             aria-controls={listId}
             aria-activedescendant={rows[current] ? `${listId}-${rows[current]!.id}` : undefined}
             aria-autocomplete="list"
-            placeholder="Une page, un salarié, un fournisseur, un produit…"
+            placeholder="Une page, un réglage, un salarié, un produit…"
             aria-label="Rechercher"
             maxLength={60}
             className="h-14 min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-muted focus-visible:outline-none focus-visible:ring-0"

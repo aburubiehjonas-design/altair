@@ -14,6 +14,7 @@ import {
   type FormState,
 } from "./actions";
 import { Alert, Button, Input, Label } from "@/components/ui/primitives";
+import { PasswordInput } from "@/components/ui/password-input";
 import { useKeptSubmit } from "@/components/ui/kept-submit";
 
 const idle: FormState = { status: "idle", message: null };
@@ -43,16 +44,15 @@ export function PasswordForm() {
         <Label htmlFor="pw-cur" required>
           Mot de passe actuel
         </Label>
-        <Input id="pw-cur" name="current" type="password" autoComplete="current-password" required />
+        <PasswordInput id="pw-cur" name="current" autoComplete="current-password" required />
       </div>
       <div>
         <Label htmlFor="pw-new" required>
           Nouveau mot de passe
         </Label>
-        <Input
+        <PasswordInput
           id="pw-new"
           name="next"
-          type="password"
           autoComplete="new-password"
           required
           minLength={12}
@@ -66,7 +66,7 @@ export function PasswordForm() {
         <Label htmlFor="pw-conf" required>
           Confirmer le nouveau mot de passe
         </Label>
-        <Input id="pw-conf" name="confirm" type="password" autoComplete="new-password" required />
+        <PasswordInput id="pw-conf" name="confirm" autoComplete="new-password" required />
       </div>
       <Button type="submit" size="sm" disabled={p}>
         {p ? "Enregistrement…" : "Changer le mot de passe"}
@@ -112,7 +112,7 @@ export function LoginForm({ email, username }: { email: string; username: string
         <Label htmlFor="lg-cur" required>
           Mot de passe actuel
         </Label>
-        <Input id="lg-cur" name="current" type="password" autoComplete="current-password" required />
+        <PasswordInput id="lg-cur" name="current" autoComplete="current-password" required />
       </div>
       <Button type="submit" size="sm" disabled={p}>
         {p ? "Enregistrement…" : "Enregistrer l'identifiant"}
@@ -234,7 +234,7 @@ export function EnrollMfa({ pending }: { pending: { secret: string; qrSvg: strin
         <Label htmlFor="mfa-pw" required>
           Mot de passe actuel
         </Label>
-        <Input id="mfa-pw" name="password" type="password" autoComplete="current-password" required />
+        <PasswordInput id="mfa-pw" name="password" autoComplete="current-password" required />
       </div>
       <Button type="submit" size="sm" disabled={p}>
         {p ? "Préparation…" : "Configurer la double authentification"}
@@ -254,7 +254,7 @@ export function RegenerateCodes() {
         <Label htmlFor="rc-pw" required>
           Mot de passe actuel
         </Label>
-        <Input id="rc-pw" name="password" type="password" autoComplete="current-password" required />
+        <PasswordInput id="rc-pw" name="password" autoComplete="current-password" required />
       </div>
       <Button type="submit" size="sm" variant="secondary" disabled={p}>
         Générer de nouveaux codes
@@ -275,7 +275,7 @@ export function DisableMfa() {
         <Label htmlFor="dis-pw" required>
           Mot de passe actuel
         </Label>
-        <Input id="dis-pw" name="password" type="password" autoComplete="current-password" required />
+        <PasswordInput id="dis-pw" name="password" autoComplete="current-password" required />
       </div>
       <Button type="submit" size="sm" variant="danger" disabled={p}>
         Désactiver

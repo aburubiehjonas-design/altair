@@ -123,7 +123,7 @@ export default async function CoolingPage({
         <EmptyState title="Aucun établissement accessible" />
       ) : (
         <div className="grid grid-cols-1 gap-6 2xl:grid-cols-[minmax(0,30rem)_minmax(0,1fr)]">
-          <div className="min-w-0 max-w-2xl space-y-6 2xl:max-w-none">
+          <div className="min-w-0 space-y-6 lg:max-w-2xl 2xl:max-w-none">
             {running.length > 0 && (
               <Card className="min-w-0 border-warning/50">
                 <CardTitle hint="mesurez entre deux envois">En cours ({running.length})</CardTitle>
@@ -151,7 +151,7 @@ export default async function CoolingPage({
                           </p>
                           <Link
                             href={`/haccp/refroidissement/${p.id}${q}`}
-                            className="shrink-0 text-xs text-accent underline underline-offset-2"
+                            className="-my-3 -mr-2 inline-flex min-h-11 shrink-0 items-center px-2 text-xs text-accent underline underline-offset-2"
                           >
                             Détail
                           </Link>
@@ -249,7 +249,7 @@ export default async function CoolingPage({
               <EmptyState title="Aucun refroidissement terminé">Rien pour l&apos;instant.</EmptyState>
             ) : (
               <div className="overflow-x-auto">
-                <table className={tableClass} data-testid="cooling-register">
+                <table data-cartes className={tableClass} data-testid="cooling-register">
                   <thead>
                     <tr>
                       <th>Début</th>
@@ -268,11 +268,11 @@ export default async function CoolingPage({
                             {fmtDateTime(p.startAt)}
                           </Link>
                         </td>
-                        <td className="min-w-44">
+                        <td data-label="Produit, méthode" className="min-w-44">
                           {p.productLabel}
                           <p className="text-xs text-muted">{coolingSummaryText(p)}</p>
                         </td>
-                        <td className="min-w-28 text-xs leading-relaxed">
+                        <td data-label="Courbe mesurée" className="min-w-28 text-xs leading-relaxed">
                           {curve.map((x, i) => (
                             <span key={i} className="num block whitespace-nowrap">
                               {fmtTime(x.at)} · {x.temp.replace(".", ",")} °C
@@ -280,8 +280,10 @@ export default async function CoolingPage({
                             </span>
                           ))}
                         </td>
-                        <td className="min-w-36 text-xs font-medium">{dangerExitText(p)}</td>
-                        <td>
+                        <td data-label="Zone de danger quittée" className="min-w-36 text-xs font-medium">
+                          {dangerExitText(p)}
+                        </td>
+                        <td data-label="Conformité">
                           {p.conform === null ? (
                             <Badge>non terminé</Badge>
                           ) : p.conform ? (
@@ -296,7 +298,9 @@ export default async function CoolingPage({
                             </p>
                           )}
                         </td>
-                        <td className="text-xs">{by}</td>
+                        <td data-label="Par" className="text-xs">
+                          {by}
+                        </td>
                       </tr>
                     ))}
                   </tbody>

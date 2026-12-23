@@ -13,7 +13,8 @@ import { listCustomers } from "@/lib/services/reservations/customers";
 import { listEmployees } from "@/lib/services/team/team";
 import { resolveEstablishmentScope } from "@/lib/services/core/scope";
 import { normalizeBarcode } from "@/lib/stock/barcode";
-import { Money } from "@/lib/finance";
+import { Money, formatEUR } from "@/lib/finance";
+import { logged } from "@/lib/fallback";
 import { equipmentKindLabel } from "@/lib/haccp/rules";
 
 export const SEARCH_LIMIT = 6;
@@ -50,9 +51,9 @@ export async function globalSearch(
   rawQuery: string,
   today: string,
   dbx: DB = defaultDb,
-): Promise<{ q: string; groups: SearchGroup[] }> {
+): Promise<{ q: string; groups: SearchGroup[]; incomplete: boolean }> {
   const q = rawQuery.replace(/\s+/g, " ").trim().slice(0, 60);
-  if (q.length < 2) return { q, groups: [] };
+  if (q.length < 2) return { q, groups: [], incomplete: false };
   const like = likePattern(q);
   const can = (p: Parameters<typeof hasPermission>[1]) => hasPermission(ctx, p);
   const org = ctx.organizationId;
@@ -256,7 +257,7 @@ export async function globalSearch(
     const b = schema.businessDocuments;
     tasks.push(
       dbx
-        .select({ id: b.id, title: b.title, party: b.party, expiresOn: b.expiresOn })
+        .select({ id: b.id, est: b.establishmentId, title: b.title, party: b.party, expiresOn: b.expiresOn })
         .from(b)
         .where(
           and(
@@ -264,7 +265,12 @@ export async function globalSearch(
             estIn(b.establishmentId),
             isNull(b.archivedAt),
             inArray(b.sensitivity, readableLevels(ctx)),
-            or(contient(b.title, like), contient(b.party, like), contient(b.reference, like)),
+            or(
+              contient(b.title, like),
+              contient(b.party, like),
+              contient(b.reference, like),
+              contient(b.fileName, like),
+            ),
           ),
         )
         .orderBy(asc(b.title))
@@ -276,7 +282,7 @@ export async function globalSearch(
             id: x.id,
             title: x.title,
             detail: [x.party, x.expiresOn ? `échéance ${frDate(x.expiresOn)}` : ""].filter(Boolean).join(" · "),
-            href: `/documents/${x.id}`,
+            href: `/administratif/documents?e=${x.est}&doc=${x.id}`,
           })),
         })),
     );
@@ -305,7 +311,7 @@ export async function globalSearch(
           items: rows.map((x) => ({
             id: `${x.est}|${x.day}|${x.ref}`,
             title: `Ticket ${x.ref}`,
-            detail: `${frDate(x.day)} · ${pluriel(x.lines, "ligne")} · ${Money.of(x.ttc).toFixed().replace(".", ",")} € TTC`,
+            detail: `${frDate(x.day)} · ${pluriel(x.lines, "ligne")} · ${formatEUR(Money.of(x.ttc))} TTC`,
             href: `/ventes/tickets/detail?${new URLSearchParams({ e: x.est, d: x.day, ref: x.ref })}`,
           })),
         })),
@@ -337,11 +343,7 @@ export async function globalSearch(
           items: rows.map((x) => ({
             id: x.id,
             title: `Facture ${x.number}`,
-            detail: [
-              x.supplier,
-              frDate(String(x.date)),
-              x.ttc ? `${Money.of(x.ttc).toFixed().replace(".", ",")} € TTC` : "",
-            ]
+            detail: [x.supplier, frDate(String(x.date)), x.ttc ? `${formatEUR(Money.of(x.ttc))} TTC` : ""]
               .filter(Boolean)
               .join(" · "),
             href: `/achats/factures/${x.id}`,
@@ -409,6 +411,8 @@ export async function globalSearch(
       );
   }
 
-  const groups = (await Promise.all(tasks)).filter((g): g is SearchGroup => !!g && g.items.length > 0);
-  return { q, groups };
+  // Une famille en panne ne cache plus les autres : la page dit que la liste est incomplète.
+  const found = await Promise.all(tasks.map((t) => t.catch(logged("recherche", "error" as const))));
+  const groups = found.filter((g): g is SearchGroup => !!g && g !== "error" && g.items.length > 0);
+  return { q, groups, incomplete: found.includes("error") };
 }

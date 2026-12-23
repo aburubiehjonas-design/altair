@@ -150,13 +150,15 @@ function ReceptionTable({ rows, multi }: { rows: { o: ReceptionView; day: string
           {rows.map(({ o }) => (
             <tr
               key={o.id}
-              className="group relative border-b border-border last:border-0 hover:bg-surface-2/50"
+              className="group border-b border-border last:border-0 hover:bg-surface-2/50"
               data-reception={o.state}
             >
-              <td className="px-5 py-4">
+              {/* La ligne entière ouvre la commande. Le cadre est la cellule, jamais la ligne : Safari ignore ce cadre sur
+                  un <tr>, et le lien couvrait alors toute la page (iPad, Mac). Le tableau coupe ce qui dépasse. */}
+              <td className="relative w-2/5 max-w-0 px-5 py-4">
                 <Link
                   href={`/achats/commandes/${o.id}`}
-                  className="flex items-center gap-3 after:absolute after:inset-0"
+                  className="flex items-center gap-3 after:absolute after:inset-y-0 after:left-0 after:w-[200vw]"
                 >
                   <SupplierAvatar id={o.supplierId} name={o.supplierName} logo={o.logo} />
                   <span className="min-w-0">

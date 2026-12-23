@@ -6,6 +6,7 @@ import { dbOverview } from "@/lib/services/platform/db-explorer";
 import { DB_DOMAINS, domainLabel } from "@/lib/platform/db-catalog";
 import { Badge, Card, CardTitle, Input, Select, buttonClass, tableClass } from "@/components/ui/primitives";
 import { READ_ONLY_NOTE, bytes, num } from "./format";
+import { pageParam, param } from "@/lib/web/params";
 import { pluriel } from "@/lib/format/pluriel";
 import { Pager } from "@/components/ui/pager";
 import { platformMetadata } from "@/app/(app)/plateforme/metadata";
@@ -13,7 +14,7 @@ import { platformMetadata } from "@/app/(app)/plateforme/metadata";
 export const generateMetadata = platformMetadata("Administration ALTAIR · Base de données");
 export const dynamic = "force-dynamic";
 
-type Sp = { domaine?: string; perso?: string; q?: string; tri?: string; page?: string };
+const KEYS = ["domaine", "perso", "q", "tri", "page"] as const;
 
 const TABLES_PER_PAGE = 50;
 
@@ -21,13 +22,19 @@ const TABLES_PER_PAGE = 50;
  * Admin ALTAIR › Base de données (lot 4 du chantier Base de données, v0.491) : vue d'ensemble, carte des domaines et liste
  * des tables. Super-administrateur seulement (404 sinon), lecture seule.
  */
-export default async function DatabasePage({ searchParams }: { searchParams: Promise<Sp> }) {
+export default async function DatabasePage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
   const s = await requirePage();
   if (!(await isPlatformAdmin(s.user.id))) notFound();
-  const sp = await searchParams;
+  const raw = await searchParams;
+  // Paramètre répété (« ?q=a&q=b ») : le premier compte, plus d'erreur 500 (C14-002).
+  const sp = Object.fromEntries(KEYS.map((k) => [k, param(raw[k])])) as Record<(typeof KEYS)[number], string>;
   const o = await dbOverview(s.user.id);
   const maxBytes = Math.max(1, ...o.domains.map((d) => d.bytes));
-  const q = (sp.q ?? "").trim().toLowerCase();
+  const q = sp.q.trim().toLowerCase();
   const tri = sp.tri === "nom" || sp.tri === "lignes" ? sp.tri : "taille";
   const list = o.tables
     .filter((t) => !sp.domaine || t.domain === sp.domaine)
@@ -38,11 +45,11 @@ export default async function DatabasePage({ searchParams }: { searchParams: Pro
     );
   // Plus de 250 tables : 50 par page (refonte v0.660), les filtres sont gardés d'une page à l'autre.
   const pages = Math.max(1, Math.ceil(list.length / TABLES_PER_PAGE));
-  const page = Math.min(pages, Math.max(1, Number.parseInt(sp.page ?? "1", 10) || 1));
+  const page = Math.min(pages, pageParam(sp.page));
   const shown = list.slice((page - 1) * TABLES_PER_PAGE, page * TABLES_PER_PAGE);
   const pageHref = (n: number) => {
     const u = new URLSearchParams();
-    for (const k of ["domaine", "perso", "q", "tri"] as const) if (sp[k]) u.set(k, sp[k]!);
+    for (const k of ["domaine", "perso", "q", "tri"] as const) if (sp[k]) u.set(k, sp[k]);
     if (n > 1) u.set("page", String(n));
     const str = u.toString();
     return `/plateforme/base-de-donnees${str ? `?${str}` : ""}#tables`;
@@ -54,7 +61,7 @@ export default async function DatabasePage({ searchParams }: { searchParams: Pro
         {READ_ONLY_NOTE}
       </p>
       <div className="grid gap-6" data-db-overview>
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
           {[
             ["Taille de la base", bytes(o.bytes)],
             ["Tables", num(o.tables.length)],
@@ -103,7 +110,7 @@ export default async function DatabasePage({ searchParams }: { searchParams: Pro
           <ul className="flex flex-wrap gap-2" data-db-links>
             {o.links.slice(0, 16).map((l) => (
               <li key={`${l.a}-${l.b}`}>
-                <Badge tone="neutral">
+                <Badge tone="neutral" className="!whitespace-normal">
                   {domainLabel(l.a)} ↔ {domainLabel(l.b)} · {num(l.n)}
                 </Badge>
               </li>
@@ -118,7 +125,7 @@ export default async function DatabasePage({ searchParams }: { searchParams: Pro
           <form className="mb-4 flex flex-wrap items-end gap-2" method="get">
             <label className="grid gap-1 text-meta text-muted">
               Domaine
-              <Select name="domaine" defaultValue={sp.domaine ?? ""}>
+              <Select name="domaine" defaultValue={sp.domaine}>
                 <option value="">Tous les domaines</option>
                 {DB_DOMAINS.map((d) => (
                   <option key={d.key} value={d.key}>
@@ -137,7 +144,7 @@ export default async function DatabasePage({ searchParams }: { searchParams: Pro
             </label>
             <label className="grid gap-1 text-meta text-muted">
               Nom
-              <Input name="q" defaultValue={sp.q ?? ""} placeholder="ex. purchase" className="w-44" />
+              <Input name="q" defaultValue={sp.q} placeholder="ex. purchase" className="w-44" />
             </label>
             <label className="flex h-10 items-center gap-2 text-sm text-fg">
               <input type="checkbox" name="perso" value="1" defaultChecked={sp.perso === "1"} /> Données personnelles

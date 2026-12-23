@@ -124,7 +124,12 @@ function Hours({ o, estId, plan }: { o: ObjectiveMonth; estId: string; plan: boo
           />
         )}
       </div>
-      <table className={cn(tableClass, "border-t border-border max-sm:table! max-sm:[&_td]:min-w-0!")}>
+      <table
+        className={cn(
+          tableClass,
+          "border-t border-border max-sm:table! max-sm:[&_td]:min-w-0! max-[359px]:[&_td]:px-1.5! max-[359px]:[&_th]:px-1.5! max-[359px]:[&_th]:whitespace-normal!",
+        )}
+      >
         <caption className="sr-only">Semaine {weekLabel(monday, o.week[6]!.date)}</caption>
         <thead>
           <tr>

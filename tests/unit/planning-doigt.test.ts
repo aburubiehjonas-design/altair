@@ -7,7 +7,7 @@ const BLOCKED = "touch-" + "none";
 
 describe("planning au doigt (audit 360°, chantier 10)", () => {
   it("les bords d'un shift laissent défiler la page de haut en bas", () => {
-    const edge = read("src/app/globals.css")
+    const edge = read("src/app/(app)/planning/grille.css")
       .split("\n")
       .find((l) => l.includes(".pl-edge {"));
     expect(edge).toContain("touch-pan-y");

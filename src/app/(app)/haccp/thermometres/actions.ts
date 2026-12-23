@@ -1,4 +1,5 @@
 "use server";
+import { uneSeuleFois } from "@/lib/web/une-seule-fois";
 import { revalidatePath } from "next/cache";
 import { ZodError } from "zod";
 import { requirePage } from "@/lib/auth/session";
@@ -32,13 +33,15 @@ export async function checkThermometerAction(_p: ThermoCheckState, f: FormData):
   if (s.tablet && !str(f, "performedBy").trim())
     return { status: "error", message: "Touchez le prénom de la personne qui vérifie." };
   try {
-    const r = await recordThermometerCheck(s.ctx, {
-      thermometerId: str(f, "thermometerId"),
-      measured: str(f, "measured"),
-      action: str(f, "action"),
-      comment: str(f, "comment"),
-      performedBy: str(f, "performedBy"),
-    });
+    const r = await uneSeuleFois(f, s.ctx.userId, () =>
+      recordThermometerCheck(s.ctx, {
+        thermometerId: str(f, "thermometerId"),
+        measured: str(f, "measured"),
+        action: str(f, "action"),
+        comment: str(f, "comment"),
+        performedBy: str(f, "performedBy"),
+      }),
+    );
     revalidatePath("/haccp", "layout");
     return {
       status: "success",

@@ -64,7 +64,7 @@ export default async function PestPage({
           <div className="space-y-4">
             {!c && (
               <Alert tone="warning" title="Aucun contrat enregistré">
-                Ajoutez le contrat de votre prestataire (à droite) pour suivre les passages prévus.
+                Ajoutez le contrat de votre prestataire dans « Contrat du prestataire » pour suivre les passages prévus.
               </Alert>
             )}
             {o.late && (

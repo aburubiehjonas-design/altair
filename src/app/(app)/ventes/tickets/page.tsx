@@ -1,3 +1,4 @@
+import { PhoneTable } from "@/components/ui/phone-table";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
@@ -154,7 +155,7 @@ export default async function TicketsPage({
             </p>
             <PhoneMore count={res.rows.length}>
               <div className="overflow-x-auto">
-                <table className={`${tableClass} [&_th.text-right]:text-right`}>
+                <PhoneTable roomy className={`${tableClass} [&_th.text-right]:text-right`}>
                   <thead>
                     <tr>
                       <th>Date</th>
@@ -218,7 +219,7 @@ export default async function TicketsPage({
                       </tr>
                     ))}
                   </tbody>
-                </table>
+                </PhoneTable>
               </div>
             </PhoneMore>
             {res.pages > 1 && (

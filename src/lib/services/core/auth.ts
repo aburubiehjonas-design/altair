@@ -117,6 +117,9 @@ export function globalAccountKey(userId: string | null, normalizedLogin: string)
     : `acct-all:${createHash("sha256").update(normalizedLogin).digest("hex").slice(0, 32)}`;
 }
 
+/** Clé des essais du mot de passe actuel dans Mon compte (audit 360° C18-002). */
+export const passwordCheckKey = (userId: string) => `acct-pw:user:${userId}`;
+
 /** Remet à zéro le compteur « toutes IP » d'un compte (nouveau mot de passe choisi par le lien reçu par e-mail). */
 export async function clearAccountFailures(
   userId: string,
@@ -126,6 +129,9 @@ export async function clearAccountFailures(
   await dbx
     .delete(schema.authThrottle)
     .where(and(eq(schema.authThrottle.ip, globalAccountKey(userId, "")), eq(schema.authThrottle.kind, "login_global")));
+  await dbx
+    .delete(schema.authThrottle)
+    .where(and(eq(schema.authThrottle.ip, passwordCheckKey(userId)), eq(schema.authThrottle.kind, "account_password")));
   // Verrous par couple (identifiant, IP) de cet e-mail ou nom d'utilisateur : le titulaire qui vient de prouver qu'il
   // reçoit ses e-mails peut se reconnecter tout de suite.
   for (const l of logins) {
@@ -137,6 +143,45 @@ export async function clearAccountFailures(
         and(sql`starts_with(${schema.authThrottle.ip}, ${prefix})`, eq(schema.authThrottle.kind, "login_account")),
       );
   }
+}
+
+/**
+ * Connexion bloquée en ce moment, par compte (Admin ALTAIR › Comptes) : « verrou » après trop d'essais depuis une même
+ * connexion, « protection » quand le compte est visé depuis plusieurs adresses IP. Mêmes compteurs et seuils que `login`.
+ */
+export async function accountLocks(
+  users: { id: string; email: string; username: string | null }[],
+  dbx: DB = defaultDb,
+): Promise<Map<string, "verrou" | "protection">> {
+  const out = new Map<string, "verrou" | "protection">();
+  if (!users.length) return out;
+  const t = schema.authThrottle;
+  const rows = await dbx
+    .select({ key: t.ip, kind: t.kind, n: sql<number>`count(*)::int` })
+    .from(t)
+    .where(
+      sql`(${t.kind} = 'login_account' AND ${t.createdAt} > ${new Date(Date.now() - LOCK_MINUTES * 60_000)})
+        OR (${t.kind} = 'login_global' AND ${t.createdAt} > ${new Date(Date.now() - ACCOUNT_GLOBAL_WINDOW_MINUTES * 60_000)})`,
+    )
+    .groupBy(t.ip, t.kind)
+    .having(sql`count(*) >= ${Math.min(MAX_FAILED_LOGINS, ACCOUNT_GLOBAL_MAX_FAILURES)}`);
+  for (const u of users) {
+    const global = rows.find((r) => r.kind === "login_global" && r.key === globalAccountKey(u.id, ""));
+    if ((global?.n ?? 0) >= ACCOUNT_GLOBAL_MAX_FAILURES) {
+      out.set(u.id, "protection");
+      continue;
+    }
+    const prefixes = [u.email, u.username]
+      .filter((l): l is string => !!l)
+      .map((l) => accountKey(l.trim().toLowerCase(), null).replace(/\|\?$/, "|"));
+    if (
+      rows.some(
+        (r) => r.kind === "login_account" && r.n >= MAX_FAILED_LOGINS && prefixes.some((x) => r.key.startsWith(x)),
+      )
+    )
+      out.set(u.id, "verrou");
+  }
+  return out;
 }
 
 async function isKnownDevice(userId: string, token: string | null | undefined, dbx: DB): Promise<boolean> {
@@ -190,7 +235,8 @@ export type ThrottleKind =
   | "signup_resend"
   | "signup_siret"
   | "share"
-  | "tablet_pair";
+  | "tablet_pair"
+  | "account_password";
 /** Types comptés comme échecs par isThrottled. */
 const FAILURE_KINDS: ThrottleKind[] = ["login", "mfa"];
 
@@ -462,7 +508,7 @@ export async function login(email: string, password: string, meta: Meta, dbx: DB
   return createSession(user.id, meta, dbx);
 }
 
-/** Rythme d'écriture de l'activité d'une session d'administrateur (jamais une écriture par requête). */
+/** Rythme d'écriture de l'activité d'une session (jamais une écriture par requête). */
 export const SEEN_EVERY_MS = 5 * 60_000;
 
 export async function getSession(token: string, dbx: DB = defaultDb) {
@@ -477,6 +523,18 @@ export async function getSession(token: string, dbx: DB = defaultDb) {
       .limit(1),
   );
   if (!row || row.user.disabledAt) return null;
+  // Dernière activité, pour « Appareils connectés » : au plus une écriture toutes les 5 minutes par session, et jamais une page
+  // refusée si l'écriture échoue.
+  const stale = () => Date.now() - (row.session.lastSeenAt ?? row.session.createdAt).getTime() > SEEN_EVERY_MS;
+  const noteSeen = async (more: { expiresAt?: Date } = {}) => {
+    const set = { lastSeenAt: new Date(), ...more };
+    try {
+      await dbx.update(schema.sessions).set(set).where(eq(schema.sessions.id, row.session.id));
+      Object.assign(row.session, set);
+    } catch (e) {
+      console.error("[session] activité", e);
+    }
+  };
   // Session de l'administrateur ALTAIR (hors assistance) : 1 h de plus à chaque passage, jamais plus de 8 h après la connexion.
   // Écrite au plus une fois toutes les 5 minutes (pas une écriture par requête).
   // La dernière activité (page « Appareils connectés ») est notée au même rythme, assistance comprise.
@@ -495,15 +553,9 @@ export async function getSession(token: string, dbx: DB = defaultDb) {
   } else if (storeAppFromUserAgent(row.session.userAgent)) {
     // Session d'une application des stores : prolongée à l'usage (jamais une session d'assistance).
     const want = appSessionExpiry(row.session.createdAt, new Date());
-    if (want.getTime() - row.session.expiresAt.getTime() > DAY_MS) {
-      try {
-        await dbx.update(schema.sessions).set({ expiresAt: want }).where(eq(schema.sessions.id, row.session.id));
-        row.session.expiresAt = want;
-      } catch (e) {
-        console.error("[session] prolongation", e);
-      }
-    }
-  }
+    if (want.getTime() - row.session.expiresAt.getTime() > DAY_MS) await noteSeen({ expiresAt: want });
+    else if (stale()) await noteSeen();
+  } else if (stale()) await noteSeen();
   return row;
 }
 

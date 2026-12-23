@@ -47,6 +47,8 @@ export interface PayrollCostInputs {
   bonuses: PayrollBonusInput[];
   /** Jours des semaines entières qui touchent la période, hors période : seuils des heures supplémentaires seulement. */
   contextDays: PayrollDayInput[];
+  /** Congés payés posés dans ces mêmes semaines : comptés dans le seuil des heures supplémentaires (C02-001). */
+  leaveDays: { employeeId: string; date: string; part: string }[];
 }
 
 const fullName = (e: { firstName: string; lastName: string; birthName: string }) =>
@@ -136,7 +138,7 @@ async function payrollCostInputsUncached(
   dbx: DB = defaultDb,
 ): Promise<PayrollCostInputs> {
   if (!establishmentIds.length)
-    return { days: [], versions: [], notes: [], employeeNames: {}, bonuses: [], contextDays: [] };
+    return { days: [], versions: [], notes: [], employeeNames: {}, bonuses: [], contextDays: [], leaveDays: [] };
   const inPeriod = (d: string) => d >= period.from && d <= period.to;
   // Semaines entières (lundi → dimanche) qui touchent la période : une semaine coupée par la fin du mois garde ses heures
   // supplémentaires (FIN-011) ; les jours hors période ne sont jamais chiffrés.
@@ -253,7 +255,7 @@ async function payrollCostInputsUncached(
           ),
       ])
     : [[], []];
-  const [contracts, people] = ids.length
+  const [contracts, people, leaveDays] = ids.length
     ? await allFor(dbx, [
         () =>
           dbx
@@ -277,8 +279,25 @@ async function payrollCostInputsUncached(
             })
             .from(schema.employees)
             .where(and(eq(schema.employees.organizationId, ctx.organizationId), inArray(schema.employees.id, ids))),
+        () =>
+          dbx
+            .select({
+              employeeId: schema.planningAbsences.employeeId,
+              date: schema.planningAbsences.date,
+              part: schema.planningAbsences.part,
+            })
+            .from(schema.planningAbsences)
+            .where(
+              and(
+                eq(schema.planningAbsences.organizationId, ctx.organizationId),
+                inArray(schema.planningAbsences.employeeId, ids),
+                eq(schema.planningAbsences.kind, "conge_paye"),
+                gte(schema.planningAbsences.date, wide.from),
+                lte(schema.planningAbsences.date, wide.to),
+              ),
+            ),
       ])
-    : [[], []];
+    : [[], [], []];
 
   // Audit RH v0.631 (P1-6) : contrats rangés par salarié (dans l'ordre des dates de début) ; avant, chaque journée
   // reparcourait tous les contrats (22,9 s pour 3 000 salariés sur un mois, 63 000 journées).
@@ -427,6 +446,7 @@ async function payrollCostInputsUncached(
     })),
     employeeNames: Object.fromEntries(people.map((x) => [x.id, fullName(x)])),
     contextDays,
+    leaveDays,
     bonuses: [
       ...bonuses.map((x): PayrollBonusInput => ({
         establishmentId: x.establishmentId,

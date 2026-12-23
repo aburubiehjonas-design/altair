@@ -41,12 +41,12 @@ export function ActivityForm({
     >
       <summary className="flex min-h-12 cursor-pointer list-none flex-wrap items-center gap-x-2 px-4 py-2 text-sm">
         <span className="font-semibold">Mon activité</span>
-        <span className="min-w-0 flex-1 text-muted">{line}</span>
-        <span className="font-semibold text-accent group-open:hidden">Modifier</span>
+        <span className="min-w-0 flex-1 text-muted max-sm:order-last max-sm:basis-full">{line}</span>
+        <span className="font-semibold text-accent group-open:hidden max-sm:ml-auto">Modifier</span>
       </summary>
       <form action={action} className="border-t border-border p-4">
         <input type="hidden" name="establishmentId" value={establishmentId} />
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6">
           <label className="block text-meta font-medium">
             <span className="mb-1.5 block">Type</span>
             {kindEditable ? (

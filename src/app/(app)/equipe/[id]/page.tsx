@@ -35,12 +35,12 @@ export default async function EmployeePage({
   const smicCheck = tab === "contrats" && smic ? await legalRatesCheck() : null;
   return (
     <>
+      {/* Au téléphone, « ‹ Équipe » du fil d'Ariane suffit (audit 360°, C02-008). */}
       <Link
         href="/equipe"
-        className="mb-3 inline-flex items-center gap-2 text-body font-semibold text-fg hover:text-accent sm:mb-6"
+        className="mb-6 hidden items-center gap-2 text-body font-semibold text-fg hover:text-accent sm:inline-flex"
       >
-        <ArrowLeft className="h-4 w-4" aria-hidden /> Retour
-        <span className="hidden sm:inline"> à la liste des collaborateurs</span>
+        <ArrowLeft className="h-4 w-4" aria-hidden /> Retour à la liste des collaborateurs
       </Link>
       <FicheHeader v={v} />
       <FicheNotices v={v} />

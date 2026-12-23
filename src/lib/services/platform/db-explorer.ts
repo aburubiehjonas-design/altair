@@ -8,6 +8,7 @@
  * table est inscrite au journal de la plateforme (`platform.db_view`, une fois par heure et par table).
  */
 import { and, desc, eq, gt, sql, type SQL } from "drizzle-orm";
+import { ORG_KEYS, ORG_KEYS_BLOQUANTES } from "@/lib/db/org-keys";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { withoutTenant } from "@/lib/db/tenant";
 import { isPlatformAdmin } from "@/lib/services/platform/platform";
@@ -420,11 +421,12 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 /** Qui a fait quoi, toutes organisations (valeurs personnelles déjà masquées à l'écriture du journal). */
 export async function dbActivity(
   userId: string,
-  filter: { org?: string; q?: string; limit?: number } = {},
+  filter: { org?: string; q?: string; limit?: number; page?: number } = {},
   dbx: DB = defaultDb,
 ) {
   await assertDbAdmin(userId, dbx);
   const limit = Math.min(Math.max(filter.limit ?? 100, 1), 300);
+  const offset = (Math.max(1, Math.trunc(filter.page ?? 1) || 1) - 1) * limit;
   const conds: SQL[] = [];
   if (filter.org && UUID.test(filter.org)) conds.push(sql`l.organization_id = ${filter.org}::uuid`);
   const q = (filter.q ?? "").trim().slice(0, 60);
@@ -449,7 +451,7 @@ export async function dbActivity(
         o.name AS org, l.organization_id AS "orgId", l.source,
         (SELECT array_agg(k ORDER BY k) FROM jsonb_object_keys(CASE WHEN jsonb_typeof(l.after) = 'object' THEN l.after ELSE '{}'::jsonb END) k) AS changed
       FROM audit_log l LEFT JOIN users u ON u.id = l.user_id LEFT JOIN organizations o ON o.id = l.organization_id
-      ${where} ORDER BY l.created_at DESC LIMIT ${limit}`,
+      ${where} ORDER BY l.created_at DESC, l.id DESC LIMIT ${limit + 1} OFFSET ${offset}`,
     );
     const orgs = await rows<{ id: string; name: string }>(
       tx,
@@ -462,7 +464,9 @@ export async function dbActivity(
       ORDER BY c.organization_id, c.checked_at DESC`,
     );
     return {
-      events: events.map((e) => ({ ...e, who: whoLabel(e.who) })),
+      events: events.slice(0, limit).map((e) => ({ ...e, who: whoLabel(e.who) })),
+      /** Une ligne de plus a été lue : il y a une page suivante. */
+      more: events.length > limit,
       orgs,
       chains: {
         total: chains.length,
@@ -524,6 +528,16 @@ export async function dbHealth(userId: string, dbx: DB = defaultDb, now: Date = 
       SELECT c.relname AS x FROM pg_class c WHERE c.relnamespace = 'public'::regnamespace AND c.relkind = 'r' AND NOT c.relrowsecurity
         AND EXISTS (SELECT 1 FROM pg_attribute a WHERE a.attrelid = c.oid AND a.attname = 'organization_id' AND NOT a.attisdropped)`)
     ).filter((t) => !RLS_EXEMPT[t]);
+    // C12-007 et C12-013 : une clé « même restaurant » que la migration n'a pas pu poser ne laissait qu'une ligne de journal.
+    const orgKeys = new Set(
+      await list(
+        sql`SELECT conname AS x FROM pg_constraint WHERE contype = 'f' AND convalidated AND conname LIKE '%\\_org\\_fk'`,
+      ),
+    );
+    const orgKeysBad = [
+      ...ORG_KEYS.map(([t, c]) => `${t}_${c}_org_fk`).filter((k) => !orgKeys.has(k)),
+      ...(await list(sql.raw(ORG_KEYS_BLOQUANTES))),
+    ];
     const { tables, cols } = await tablesAndColumns(tx);
     const unclassified = tables.map((t) => t.t).filter((t) => !domainOf(t));
     const chains = await rows<{ ok: boolean; at: Date; org: string | null }>(
@@ -570,6 +584,13 @@ export async function dbHealth(userId: string, dbx: DB = defaultDb, now: Date = 
         "Chaque table d'un restaurant est cloisonnée",
         `Isolation dans la base (sauf ${Object.keys(RLS_EXEMPT).length} tables partagées, toujours filtrées).`,
         noRls,
+        "danger",
+      ),
+      rule(
+        "restaurants",
+        "Aucun lien possible entre deux restaurants",
+        `La base refuse une ligne qui cite celle d'un autre restaurant (${ORG_KEYS.length} liens surveillés).`,
+        orgKeysBad,
         "danger",
       ),
       rule("domaine", "Chaque table est rangée dans un domaine", "La carte de la base reste complète.", unclassified),

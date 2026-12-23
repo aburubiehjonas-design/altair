@@ -117,6 +117,10 @@ export async function setPushDeviceCookie(id: string) {
     maxAge: 400 * 86400,
   });
 }
+/** Identifiant du jeton de ce téléphone, sans l'effacer (« Déconnecter mes autres appareils » garde celui-ci). */
+export async function readPushDeviceCookie(): Promise<string | null> {
+  return (await cookies()).get(PUSH_DEVICE_COOKIE)?.value ?? null;
+}
 /** Lit puis efface le témoin : rend l'identifiant du jeton à oublier, ou null. */
 export async function takePushDeviceCookie(): Promise<string | null> {
   const c = await cookies();

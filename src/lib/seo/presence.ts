@@ -50,6 +50,14 @@ const FIELD_LABELS: Record<FieldCompare["field"], string> = {
   website: "Site internet",
   hours: "Horaires",
 };
+/** Accord de « différent » et « absent », et pronom de « Ajoutez-… ». */
+const ACCORD: Record<FieldCompare["field"], readonly [string, string]> = {
+  name: ["", "le"],
+  address: ["e", "la"],
+  phone: ["", "le"],
+  website: ["", "le"],
+  hours: ["s", "les"],
+};
 const FIELD_WEIGHT: Record<FieldCompare["field"], 1 | 2 | 3> = {
   name: 2,
   address: 3,
@@ -113,12 +121,12 @@ function napIssues(platform: PresencePlatform, fields: FieldCompare[], href: str
       kind: f.state === "different" ? "different" : "manquant",
       label:
         f.state === "different"
-          ? `${FIELD_LABELS[f.field]} différent sur ${name}`
-          : `${FIELD_LABELS[f.field]} absent de ${name}`,
+          ? `${FIELD_LABELS[f.field]} différent${ACCORD[f.field][0]} sur ${name}`
+          : `${FIELD_LABELS[f.field]} absent${ACCORD[f.field][0]} de ${name}`,
       advice:
         f.state === "different"
           ? `${name} affiche « ${f.site ?? ""} » au lieu de « ${f.reference ?? ""} ».`
-          : `Ajoutez-le : « ${f.reference ?? ""} ».`,
+          : `Ajoutez-${ACCORD[f.field][1]} : « ${f.reference ?? ""} ».`,
       weight: FIELD_WEIGHT[f.field],
       href,
     }));
