@@ -51,7 +51,7 @@ export interface AccountingView {
   sigPrevious: Sig | null;
   sigPrevious2: Sig | null;
   compare: AccountingCompare[];
-  /** Établissements comptés des deux côtés (reliés à Pennylane) ; les autres sont laissés hors de la comparaison. */
+  /** Établissements comptés des deux côtés (reliés à Pennylane et lus sans erreur) ; les autres sont laissés hors de la comparaison. */
   compareEstablishments: number;
   notLinked: number;
 }
@@ -70,22 +70,20 @@ export async function accountingView(
   const now = opts.now ?? Date.now();
 
   // Une société Pennylane = un identifiant de société (sinon l'établissement seul).
-  const groups = new Map<string, { name: string; secret: string; connId: string; establishments: number }>();
-  const linked: string[] = [];
+  const groups = new Map<string, { name: string; secret: string; connId: string; ids: string[] }>();
   for (const id of establishmentIds) {
     const c = await connection(ctx, id, dbx);
     if (!c?.secretEnc || c.status === "disabled") continue;
     const cfg = (c.publicConfig ?? {}) as Partial<PennylaneConfig>;
     const key = cfg.companyId ? `pl:${cfg.companyId}` : `est:${id}`;
-    linked.push(id);
     const g = groups.get(key);
-    if (g) g.establishments++;
+    if (g) g.ids.push(id);
     else
       groups.set(key, {
         name: cfg.companyName ?? "Société Pennylane",
         secret: c.secretEnc,
         connId: c.id,
-        establishments: 1,
+        ids: [id],
       });
   }
   if (!groups.size)
@@ -112,6 +110,8 @@ export async function accountingView(
     if (!opts.fetcher) cache.set(k, r.lines, now);
     return r.lines;
   };
+  // C19-004 : une société illisible sort des deux côtés de la comparaison, sinon ses ventes ALTAIR créent un faux écart.
+  const compared: string[] = [];
   const companies: AccountingCompany[] = [];
   const cur: TrialBalanceLine[] = [],
     prev: TrialBalanceLine[] = [],
@@ -122,10 +122,11 @@ export async function accountingView(
       cur.push(...a);
       prev.push(...b);
       prev2.push(...c);
-      companies.push({ name: g.name, establishments: g.establishments, error: null, accounts: a.length });
+      compared.push(...g.ids);
+      companies.push({ name: g.name, establishments: g.ids.length, error: null, accounts: a.length });
     } catch (e) {
       if (!(e instanceof PennylaneError)) throw e;
-      companies.push({ name: g.name, establishments: g.establishments, error: e.message, accounts: 0 });
+      companies.push({ name: g.name, establishments: g.ids.length, error: e.message, accounts: 0 });
     }
   }
   const okCount = companies.filter((c) => !c.error).length;
@@ -136,7 +137,7 @@ export async function accountingView(
   // Estimations ALTAIR des mêmes établissements, mêmes dates : seulement ceux reliés à Pennylane (audit Finance F-09).
   let compare: AccountingCompare[] = [];
   if (sig) {
-    const r = await getOperatingResult(ctx, linked, period, dbx, { withBooks: false });
+    const r = await getOperatingResult(ctx, compared, period, dbx, { withBooks: false });
     const val = (f: Figure) => f.value;
     const payroll = r.chargesByCategory.find((c) => c.category === "payroll")?.amountHt ?? null;
     const row = (key: string, label: string, accountant: string, altair: string | null): AccountingCompare => ({
@@ -163,7 +164,7 @@ export async function accountingView(
     sigPrevious,
     sigPrevious2,
     compare,
-    compareEstablishments: linked.length,
-    notLinked: establishmentIds.length - linked.length,
+    compareEstablishments: compared.length,
+    notLinked: establishmentIds.length - compared.length,
   };
 }

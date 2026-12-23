@@ -302,7 +302,9 @@ export default async function PrevisionsPage({
                     </td>
                     <td className="text-xs text-muted">
                       {d.closed
-                        ? "Fermeture exceptionnelle"
+                        ? d.byEstablishment.every((x) => x.closedByHabit)
+                          ? "Fermé d'habitude ce jour-là"
+                          : "Fermé"
                         : d.revenue.value === null
                           ? "Aucune vente de référence"
                           : `${pluriel(Number.isFinite(sample) ? sample : 0, "jour")} N-1${d.drivenByReservations ? " · suit les réservations" : ""}`}

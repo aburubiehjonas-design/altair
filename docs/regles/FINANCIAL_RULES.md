@@ -406,6 +406,17 @@ Toute valeur de ce chapitre est une prévision de gestion : statut « Donnée pr
 - Fermeture exceptionnelle d'une journée entière (exceptions de réservation) : prévision 0 € pour l'établissement.
 - Plusieurs établissements : somme ; un établissement sans jour de référence rend le jour « Donnée manquante ». Total de la période = somme des jours, « Donnée manquante » si un jour manque (la somme des jours connus est montrée à part) ; fourchette totale = somme des bornes (prudent, les écarts ne se compensent pas). Horizon : 92 jours au plus.
 
+- Fermeture habituelle (v0.899) : aucun jour de référence n'a de vente alors que chacun a des ventes à ±3 jours, aucune vente ce jour de semaine dans les 60 jours précédant la période et aucun couvert réservé → 0 €, signalé « Fermé d'habitude ». Sinon « Donnée manquante ».
+
+### FIN-CASH-001 — Trésorerie prévue (v0.899)
+
+- Solde prévu = solde + factures à leur échéance + flux prévus + TVA estimée + encaissements de ventes estimés + sorties habituelles. Les deux derniers vont ensemble : sans encaissements estimés, aucune sortie habituelle n'est ajoutée.
+- Encaissements d'un jour = moyenne du même jour de semaine sur les 4 à 8 dernières semaines entières.
+- Sortie mensuelle = moyenne des deux derniers mois complets, au même jour ; mois en cours : le reste à payer, nul à partir de 80 % payés. Salaires payés du 1er au 7 : rattachés au mois précédent. Trimestrielle : deux paiements à trois mois d'écart.
+- Achats à venir = achats payés sur 8 semaines ÷ 8, au prorata de la période, moins les factures non échues déjà connues.
+- TVA d'une période à venir ou commencée depuis moins de 7 jours = TVA estimée de la période précédente ÷ ses jours × jours de la période.
+- Statut « Donnée prévisionnelle », jamais un résultat comptable.
+
 ### FIN-FORECAST-002 — seuil de rentabilité et point mort
 - Sur une période passée (un mois), depuis le résultat opérationnel estimé (§7) : charges variables = achats alimentaires + boissons + frais bancaires et commissions CB ; charges fixes = toutes les autres catégories, masse salariale comprise (hypothèse de classement à valider avec l'expert-comptable, K-166).
 - Taux de marge sur coûts variables = (CA HT − variables) ÷ CA HT ; seuil = fixes ÷ taux ; marge de sécurité = (CA HT − seuil) ÷ CA HT. Taux nul ou négatif : seuil inatteignable, « Donnée manquante » avec avertissement.

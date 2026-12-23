@@ -3,6 +3,7 @@ import { eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { importSalesFile } from "@/lib/services/finance/sales";
+import { seal } from "@/lib/auth/secret-box";
 import { savePennylaneToken } from "@/lib/services/finance/pennylane";
 import { accountingView } from "@/lib/services/finance/accounting-balance";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
@@ -107,6 +108,31 @@ describe("Finance › Chiffres du comptable (SIG)", () => {
     expect([ca.accountant, ca.altair, ca.diff]).toEqual(["10000.00", "9500.00", "-500.00"]); // sans les 5 000 € de l'établissement non relié
     expect([v.compareEstablishments, v.notLinked]).toEqual([2, 1]);
     expect(v.compare.find((c) => c.key === "payroll")!.altair).toBeNull(); // aucune estimation : Donnée manquante, jamais 0
+  });
+
+  it("une société illisible sort des deux côtés de la comparaison (C19-004)", async () => {
+    // e3 reçoit un jeton refusé par Pennylane (401) : ses 5 000 € de ventes ne doivent pas créer un faux écart.
+    const [c1] = await db
+      .select()
+      .from(schema.integrationConnections)
+      .where(eq(schema.integrationConnections.establishmentId, e1));
+    const { id: _ignored, ...copy } = c1!;
+    void _ignored;
+    const [bad] = await db
+      .insert(schema.integrationConnections)
+      .values({
+        ...copy,
+        establishmentId: e3,
+        secretEnc: seal("pl_refuse_0123456789abcdef"),
+        publicConfig: { companyId: 8, companyName: "Autre SAS" },
+      })
+      .returning({ id: schema.integrationConnections.id });
+    const v = await accountingView(A.ctx, [e1, e2, e3], NOV, { fetcher: fake });
+    await db.delete(schema.integrationConnections).where(eq(schema.integrationConnections.id, bad!.id));
+    expect(v.companies.map((c) => !!c.error)).toEqual([false, true]);
+    expect([v.compareEstablishments, v.notLinked]).toEqual([2, 1]);
+    const ca = v.compare.find((c) => c.key === "revenue")!;
+    expect([ca.altair, ca.diff]).toEqual(["9500.00", "-500.00"]);
   });
 
   it("sans Pennylane : rien d'inventé ; droits et isolation", async () => {
