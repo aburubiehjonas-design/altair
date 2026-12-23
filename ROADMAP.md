@@ -1,6 +1,6 @@
 # Feuille de route
 
-**23/12/2026 (v0.814)** : Administratif et fiche employeur plus courts au téléphone.
+**23/12/2026 (v0.820)** : Administratif et fiche employeur plus courts au téléphone.
 **23/12/2026 (v0.813)** : Administratif, aide, Mon compte et Nouveautés sans lien refusé ni mort ; titre de travail sans copie plus proposé à l'ouverture.
 **23/12/2026 (v0.808)** : audit complet d'IA.LTAIR : ciel plus fluide, saisie gardée en cas de coupure de réseau (tous les formulaires), limite d'envois infaillible.
 **23/12/2026 (v0.807)** : HACCP, actions correctives vagues refusées aussi sur huiles, températures produit et refroidissements ; huile hors ligne 72 h pour un responsable ; lien des températures souligné, recherches par période plus rapides.
