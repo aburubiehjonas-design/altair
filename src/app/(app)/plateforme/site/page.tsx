@@ -7,6 +7,7 @@ import { ActionForm } from "@/components/ui/action-form";
 import { Alert, Badge, Card, CardTitle, Label, Select } from "@/components/ui/primitives";
 import { setPlatformMailAction, setSignupOpenAction } from "../actions";
 import { dateTimeFr as dateTime } from "../tabs";
+import { AdminCodeField } from "../admin-code-field";
 import { platformMetadata } from "@/app/(app)/plateforme/metadata";
 
 export const generateMetadata = platformMetadata("Administration ALTAIR · Site");
@@ -102,7 +103,9 @@ export default async function PlatformSitePage() {
                   ? "Fermer les inscriptions de nouveaux restaurants ?"
                   : "Ouvrir les inscriptions à tous les restaurants ?"
               }
-            />
+            >
+              <AdminCodeField id="pf-signup-code" />
+            </ActionForm>
           </Card>
           <Card>
             <CardTitle hint="E-mails envoyés par ALTAIR (mot de passe oublié…).">Boîte d&apos;envoi</CardTitle>
@@ -163,6 +166,7 @@ export default async function PlatformSitePage() {
                       </option>
                     ))}
                   </Select>
+                  <AdminCodeField id="pf-mail-code" />
                 </ActionForm>
               </>
             )}
