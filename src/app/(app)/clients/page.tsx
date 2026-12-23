@@ -136,7 +136,7 @@ export default async function CustomersPage({
                           Allergies
                         </Badge>
                       )}
-                      {c.noShows > 0 && <Badge tone="warning">{c.noShows} non venue(s)</Badge>}
+                      {c.noShows > 0 && <Badge tone="warning">{pluriel(c.noShows, "non-venue")}</Badge>}
                       {c.tags.slice(0, 4).map((t) => (
                         <Badge key={t} tone="neutral">
                           {t}
@@ -149,7 +149,8 @@ export default async function CustomersPage({
                   </span>
                   <span className="text-xs text-muted max-sm:flex max-sm:basis-full max-sm:flex-wrap max-sm:gap-x-3 sm:text-right">
                     <span className="block">
-                      <b className="text-fg num">{c.visits}</b> visite(s) · {c.bookings} rés.
+                      <b className="text-fg num">{c.visits}</b> {c.visits >= 2 ? "visites" : "visite"} · {c.bookings}{" "}
+                      rés.
                     </span>
                     <span className="block">
                       {c.nextBooking ? (

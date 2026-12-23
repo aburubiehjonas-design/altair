@@ -1828,7 +1828,7 @@ export async function generateAutoPosts(now = new Date(), dbx: DB = defaultDb): 
         await notify(dbx, st.organizationId, to, {
           kind: "social_a_valider",
           title: `${n} publication${n > 1 ? "s" : ""} Instagram / Facebook à valider`,
-          body: "Préparée(s) automatiquement par ALTAIR : relisez puis validez ou écartez.",
+          body: `${n > 1 ? "Préparées" : "Préparée"} automatiquement par ALTAIR : relisez puis validez ou écartez.`,
           href: "/instagram",
         });
       } catch (e) {
