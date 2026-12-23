@@ -512,7 +512,12 @@ export async function submitChecklistAction(_p: FormState, f: FormData): Promise
     id = (
       await submitChecklist(
         s.ctx,
-        { templateId: str(f, "templateId"), answers, comment: str(f, "comment") },
+        {
+          templateId: str(f, "templateId"),
+          answers,
+          comment: str(f, "comment"),
+          clientRef: str(f, "clientRef"),
+        },
         undefined,
         photos,
       )

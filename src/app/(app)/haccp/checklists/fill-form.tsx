@@ -1,14 +1,14 @@
 "use client";
 import { shrinkInputPhoto } from "@/lib/web/shrink-photo";
-import { useActionState, useState } from "react";
+import { useState } from "react";
 import { Camera } from "lucide-react";
 import { submitChecklistAction } from "../actions";
 import { Alert } from "@/components/ui/primitives";
 import type { FormState } from "@/components/ui/action-form";
 import { useKeptSubmit } from "@/components/ui/kept-submit";
 import { checklistFromForm } from "@/lib/haccp/offline-actions";
-import { isOffline, keepOffline, useOfflineSent } from "../offline-sync";
-import { sansCoupure } from "@/lib/web/coupure-reseau";
+import { TECHNICAL_FAILURE, haccpWait, isOffline, keepOffline, useEnvoiGarde, useOfflineSent } from "../offline-sync";
+import { MESSAGE_COUPURE, avecDelai, estCoupureReseau, sansCoupure } from "@/lib/web/coupure-reseau";
 
 const idle: FormState = { status: "idle", message: null };
 type A = "oui" | "non" | "na";
@@ -32,7 +32,32 @@ export function ChecklistFillForm({
   establishmentId?: string;
   name?: string;
 }) {
-  const [s, action, pending] = useActionState(sansCoupure(submitChecklistAction), idle);
+  // v0.892 : Wi-Fi sans Internet ou serveur injoignable, la liste est gardée sur l'appareil comme en mode avion. Le même
+  // identifiant sert à l'envoi et à la copie gardée : jamais comptée deux fois.
+  const [ref, setRef] = useState(() => crypto.randomUUID());
+  const [s, action, pending] = useEnvoiGarde(
+    sansCoupure(async (prev: FormState, fd: FormData): Promise<FormState> => {
+      const hasPhoto = [...fd.values()].some((v) => typeof v !== "string" && v.size > 0);
+      const keep = (): FormState => {
+        // Une photo n'est pas gardée sur l'appareil : la liste reste à l'écran avec ses photos, à renvoyer.
+        if (hasPhoto || photoItems.length) return { status: "error", message: MESSAGE_COUPURE };
+        const a = checklistFromForm(fd, establishmentId, name, () => ref, new Date());
+        if (!a || !keepOffline(a)) return { status: "error", message: MESSAGE_COUPURE };
+        setOfflineMsg("Envoi impossible : liste gardée sur l'appareil, envoi au retour du réseau.");
+        setAnswers(items.map(() => null));
+        setRef(crypto.randomUUID());
+        return { status: "idle", message: null };
+      };
+      try {
+        const r = await avecDelai(submitChecklistAction(prev, fd), haccpWait(fd));
+        return r?.status === "error" && r.message === TECHNICAL_FAILURE ? keep() : r;
+      } catch (e) {
+        if (estCoupureReseau(e)) return keep();
+        throw e;
+      }
+    }),
+    idle,
+  );
   const keptSubmit = useKeptSubmit(s, action);
   const [offlineMsg, setOfflineMsg] = useState<string | null>(null);
   useOfflineSent(() => setOfflineMsg(null));
@@ -48,13 +73,7 @@ export function ChecklistFillForm({
       );
       return;
     }
-    const a = checklistFromForm(
-      new FormData(e.currentTarget),
-      establishmentId,
-      name,
-      () => crypto.randomUUID(),
-      new Date(),
-    );
+    const a = checklistFromForm(new FormData(e.currentTarget), establishmentId, name, () => ref, new Date());
     if (!a) return;
     if (!keepOffline(a)) {
       setOfflineMsg("Pas de réseau et stockage indisponible : recommencez au retour du réseau.");
@@ -62,12 +81,14 @@ export function ChecklistFillForm({
     }
     setOfflineMsg("Pas de réseau : liste gardée sur l'appareil, envoi au retour du réseau.");
     setAnswers(items.map(() => null));
+    setRef(crypto.randomUUID());
   };
   const [answers, setAnswers] = useState<(A | null)[]>(items.map(() => null));
   const done = answers.filter(Boolean).length;
   return (
     <form action={action} onSubmit={actionSubmit} className="space-y-3">
       <input type="hidden" name="templateId" value={templateId} />
+      <input type="hidden" name="clientRef" value={ref} />
       <input type="hidden" name="count" value={items.length} />
       <button
         type="button"

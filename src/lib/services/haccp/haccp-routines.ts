@@ -1000,7 +1000,7 @@ export const checklistRunSchema = z.object({
  */
 export async function submitChecklist(
   ctx: AccessContext,
-  input: z.input<typeof checklistRunSchema> & { offline?: OfflineMark | null },
+  input: z.input<typeof checklistRunSchema> & { offline?: OfflineMark | null; clientRef?: string | null },
   dbx: DB = defaultDb,
   photos: Record<number, Uint8Array> = {},
   now: Date = new Date(),
@@ -1008,7 +1008,7 @@ export async function submitChecklist(
   assertPermission(ctx, "haccp.record");
   const data = checklistRunSchema.parse(input);
   const doneAt = input.offline ? offlineTime(input.offline, now, hasPermission(ctx, "haccp.manage")) : null;
-  const clientRef = input.offline?.clientRef ?? null;
+  const clientRef = input.offline?.clientRef ?? (input.clientRef && isUuid(input.clientRef) ? input.clientRef : null);
   if (clientRef) {
     const [known] = await dbx
       .select()
