@@ -7,7 +7,7 @@ import { RatingChart } from "./rating-chart";
 const frDay = (iso: string) => iso.split("-").reverse().join("/");
 
 /** Cellule : la Figure, ou « Donnée manquante » avec son motif. */
-function Cell({ f, suffix = "", estimate = true }: { f: Figure; suffix?: string; estimate?: boolean }) {
+function Cell({ f, suffix = "", estimate }: { f: Figure; suffix?: string; estimate?: boolean }) {
   if (f.value === null)
     return (
       <span className="text-xs text-muted" data-figure={f.key} title={f.warnings.join(" · ")}>
@@ -16,7 +16,8 @@ function Cell({ f, suffix = "", estimate = true }: { f: Figure; suffix?: string;
     );
   return (
     <>
-      <FigureInline figure={f} estimate={estimate} />
+      {/* « estim. » seulement pour une estimation : une note calculée sur les avis enregistrés n'en est pas une. */}
+      <FigureInline figure={f} estimate={estimate ?? ["estimated", "forecast", "provisional"].includes(f.status)} />
       {suffix}
     </>
   );

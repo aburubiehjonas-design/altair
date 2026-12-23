@@ -78,6 +78,25 @@ export function chooseDayMinutes(
 }
 
 /**
+ * Minutes d'une journée, restaurant par restaurant puis additionnées, comme la paie : pour un salarié prêté, un service
+ * pointé dans un restaurant n'efface pas celui déjà validé dans l'autre (v0.861).
+ */
+export function dayMinutesAcross(
+  shifts: readonly (DayShift & { establishmentId: string })[],
+  events: readonly (DayClockEvent & { establishmentId: string })[],
+  opts: { plannedFallback: "any" | "published"; published?: boolean },
+): number {
+  let total = 0;
+  for (const est of new Set([...shifts, ...events].map((x) => x.establishmentId)))
+    total += chooseDayMinutes(
+      shifts.filter((s) => s.establishmentId === est),
+      events.filter((e) => e.establishmentId === est),
+      opts,
+    ).minutes;
+  return total;
+}
+
+/**
  * Heures de nuit (audit RH du 21/12, RH-02) : période de nuit de la convention HCR, de 22 h à 7 h. Le fichier de la comptable
  * les donne pour les contreparties du travail de nuit (repos, majoration éventuelle) ; c'est le cabinet qui décide si le
  * salarié est « travailleur de nuit ». La place de la pause dans le service n'est pas connue : les minutes de nuit sont

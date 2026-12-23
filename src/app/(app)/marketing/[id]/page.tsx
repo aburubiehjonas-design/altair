@@ -13,6 +13,7 @@ import { ActionForm } from "@/components/ui/action-form";
 import { Alert, Badge, Card, Input, Label, PageHeader } from "@/components/ui/primitives";
 import { deleteCampaignAction, duplicateCampaignAction, sendCampaignAction, testCampaignAction } from "../actions";
 import { pluriel } from "@/lib/format/pluriel";
+import { nombre } from "@/lib/format/nombre";
 
 export const metadata: Metadata = { title: "Campagne" };
 const stamp = (d: Date) =>
@@ -114,7 +115,7 @@ export default async function CampaignPage({ params }: { params: Promise<{ id: s
                     <div className="flex justify-between">
                       <dt>Destinataires mesurés</dt>
                       <dd className="num">
-                        {c.results.measured} sur {c.recipientsCount}
+                        {nombre(c.results.measured)} sur {nombre(c.recipientsCount)}
                       </dd>
                     </div>
                     <div className="flex justify-between">
@@ -150,7 +151,7 @@ export default async function CampaignPage({ params }: { params: Promise<{ id: s
               <dl className="space-y-1">
                 <div className="flex justify-between">
                   <dt>Destinataires</dt>
-                  <dd className="num">{c.recipientsCount}</dd>
+                  <dd className="num">{nombre(c.recipientsCount)}</dd>
                 </div>
                 <div className="flex justify-between">
                   <dt>Réservations des destinataires ({RESULT_DAYS} jours)</dt>

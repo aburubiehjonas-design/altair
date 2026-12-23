@@ -1,3 +1,4 @@
+import { trouve } from "@/lib/format/sans-accent";
 import { Img } from "@/components/ui/img";
 import { notFound } from "next/navigation";
 import { Search } from "lucide-react";
@@ -170,7 +171,7 @@ export default async function PlatformPurchasingPage({
     a === NO_FAMILY ? 1 : b === NO_FAMILY ? -1 : a.localeCompare(b, "fr"),
   );
   const matching = items.filter(
-    (i) => (!q || `${i.name} ${i.family ?? ""}`.toLowerCase().includes(q)) && (sp.masques === "1" || !i.hiddenAt),
+    (i) => (!q || trouve(`${i.name} ${i.family ?? ""}`, q)) && (sp.masques === "1" || !i.hiddenAt),
   );
   const shown = matching.filter((i) => !sp.famille || (i.family ?? NO_FAMILY) === sp.famille);
   // Catégories (familles) avec leur nombre de produits, pour naviguer d'un clic (demande du porteur, 06/12/2026).

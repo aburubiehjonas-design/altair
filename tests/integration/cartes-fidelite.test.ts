@@ -102,6 +102,12 @@ describe("cartes de fidélité (v0.571)", () => {
       returning: 1,
       inWallet: 0,
     });
+    // Carte créée le 1er décembre à 0 h 30 (heure de Paris) : elle compte dans le mois de décembre (tour 6 Marketing).
+    await db
+      .update(schema.loyaltyCards)
+      .set({ createdAt: new Date("2026-11-30T23:30:00Z") })
+      .where(eq(schema.loyaltyCards.establishmentId, est));
+    expect((await cardKpis(A.ctx, p, TODAY)).newThisMonth).toBe(1);
   });
 
   it("carte créée depuis la fiche client, visible sur la fiche ; visite déjà comptée par la réservation", async () => {
