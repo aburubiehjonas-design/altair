@@ -40,6 +40,7 @@ import { computeTheoreticalUnchecked, coverageFigure } from "@/lib/services/purc
 import { closeLotsForLossUnchecked, reopenLotsForLossUnchecked } from "@/lib/services/haccp/stock-expiry-auto";
 import { DomainError } from "@/lib/errors";
 import { isCalendarDay } from "@/lib/format/date-heure";
+import { motifSaisi } from "@/lib/format/motif";
 
 export class ProductError extends DomainError {}
 
@@ -1236,7 +1237,7 @@ export async function recordLoss(ctx: AccessContext, input: LossInput, dbx: DB =
 export async function cancelLoss(ctx: AccessContext, id: string, reason: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "stock.manage");
   if (!isUuid(id)) throw new ProductError("Perte introuvable.", { code: "introuvable" });
-  const why = reason.trim();
+  const why = motifSaisi(reason);
   if (why.length < 3) throw new ProductError("Indiquez le motif de l'annulation.");
   const [loss] = await dbx
     .select()
