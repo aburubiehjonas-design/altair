@@ -411,7 +411,15 @@ export async function syncGoogleReviews(
             same.author !== g.author ||
             same.externalUpdatedAt?.getTime() !== g.externalUpdatedAt.getTime();
           const copyReply = !!g.reply && !same.replyText;
-          if (!changed && !copyReply) continue;
+          // Réponse changée directement sur Google depuis celle qu'ALTAIR connaît : la version en ligne fait foi.
+          const newerReply =
+            !!g.reply &&
+            !!same.replyText &&
+            (same.replyOrigin === "auto" || same.replyOrigin === "google") &&
+            same.replyText !== g.reply.text &&
+            (!same.repliedAt || g.reply.at > same.repliedAt);
+          const newPhotos = g.photos.length !== (same.photos?.length ?? 0);
+          if (!changed && !copyReply && !newerReply && !newPhotos) continue;
           await tx
             .update(V)
             .set({
@@ -420,7 +428,8 @@ export async function syncGoogleReviews(
               author: g.author,
               externalUpdatedAt: g.externalUpdatedAt,
               externalName: g.externalName ?? same.externalName,
-              ...(copyReply ? reply : {}),
+              photos: g.photos,
+              ...(copyReply || newerReply ? reply : {}),
             })
             .where(eq(V.id, same.id));
           if (copyReply) await cancelPending(tx, same.id, now);
@@ -486,6 +495,7 @@ export async function syncGoogleReviews(
               externalId: g.externalId,
               externalName: g.externalName,
               externalUpdatedAt: g.externalUpdatedAt,
+              photos: g.photos,
               ...(g.reply && !manual.replyText ? reply : {}),
             })
             .where(eq(V.id, manual.id));
@@ -507,6 +517,7 @@ export async function syncGoogleReviews(
             externalId: g.externalId,
             externalName: g.externalName,
             externalUpdatedAt: g.externalUpdatedAt,
+            photos: g.photos,
             createdBy: ctx.userId,
             ...reply,
           })

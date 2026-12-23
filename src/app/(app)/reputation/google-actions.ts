@@ -113,7 +113,7 @@ export async function publishReplyAction(_p: FormState, f: FormData): Promise<Fo
   f = asForm(f);
   const s = await requirePage("reviews.manage");
   try {
-    await publishReply(s.ctx, str(f, "id"), str(f, "reply"));
+    await publishReply(s.ctx, str(f, "id"), str(f, "reply"), undefined, undefined, str(f, "replaces") || null);
   } catch (e) {
     return fail(e);
   }

@@ -184,6 +184,7 @@ const GROUPS: { key: string; label: string; tables: Record<string, string> }[] =
       review_publications: "réponses publiées ou prévues sur Google",
       google_post_settings: "réglages des actualités Google",
       google_posts: "actualités Google prévues ou publiées",
+      google_listing_photos: "photos envoyées sur la fiche Google",
       leads: "contacts commerciaux",
       lead_activities: "suivis commerciaux",
       marketing_campaigns: "campagnes",
