@@ -7,6 +7,9 @@ import { cn } from "@/components/ui/cn";
 import { sansCoupure } from "@/lib/web/coupure-reseau";
 import { demanderAction } from "./actions";
 
+/** « ? » ne passe jamais seul à la ligne. */
+const insecable = (q: string) => q.replace(/ \?/g, "\u00a0?");
+
 export interface Exemple {
   sujet: string;
   question: string;
@@ -119,7 +122,7 @@ export function Saisie({
                 disabled={occupe}
                 className="min-h-9 shrink-0 rounded-full border border-border bg-surface px-3.5 text-left text-sm text-fg hover:border-accent/50 hover:bg-surface-2 disabled:opacity-60 pointer-coarse:min-h-11"
               >
-                {q}
+                {insecable(q)}
               </button>
             ))}
           </div>
@@ -177,7 +180,7 @@ export function Saisie({
               className="flex min-h-18 flex-col justify-center rounded-[var(--radius-card)] border border-border bg-surface px-4 py-3 text-left shadow-xs hover:border-accent/50 hover:bg-surface-2 disabled:opacity-60"
             >
               <span className="text-xs font-medium text-muted">{e.sujet}</span>
-              <span className="mt-0.5 text-sm font-semibold leading-snug text-fg">{e.question}</span>
+              <span className="mt-0.5 text-sm font-semibold leading-snug text-fg">{insecable(e.question)}</span>
             </button>
           ))}
         </div>

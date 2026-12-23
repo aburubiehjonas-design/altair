@@ -1066,3 +1066,9 @@ Conséquences : ALTAIR n'envoie rien sur WhatsApp ; le compteur montre seulement
 - Décision : ALTAIR prépare tout (texte chinois, traduction, hashtags, photos, contrôle, réponses) et sonne ; une personne publie. Tables propres (`xiaohongshu_profiles`, `xiaohongshu_posts`), séparées du programmateur Meta : rien ne peut partir seul par erreur.
 - Textes chinois écrits par des règles et un dictionnaire, sans IA payante. Un fait absent d'ALTAIR n'est pas écrit.
 - Écarté : API non officielles, extension ou robot de navigateur (risque de fermeture du compte du restaurant).
+
+## ADR-390 : IA.LTAIR répond par des règles et des calculs, sans service d'IA (v0.893, 23/12/2026)
+- **Contexte** : l'audit 360° demande un assistant de direction qui justifie ses chiffres. Le porteur ne paie aucune clé d'IA, et l'ancien assistant à clé a été retiré (v0.760).
+- **Décision** : la question est lue par des règles (sujets, périodes, établissement, fautes de frappe) ; chaque chiffre est un `Figure` rendu par le service du module. Le texte est écrit à partir des chiffres, jamais l'inverse. L'écran dit qu'aucune IA ne répond.
+- **Conséquences** : coût nul, réponse en 0,1 à 0,3 s, aucune donnée transmise, aucun chiffre inventé ; en échange, une tournure inconnue n'est pas comprise et le dit. Lecture seule : une demande d'action ouvre la page où la personne confirme.
+- **Retour arrière** : retirer la page et remettre le logo vers `/idees` ; aucune migration à défaire.

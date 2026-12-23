@@ -8,7 +8,7 @@ import { NotFoundError } from "@/lib/errors";
 import { safePagePath } from "@/lib/feedback/rules";
 import { frDate } from "@/lib/format/date-heure";
 import { peutDemander } from "@/lib/ialtair/droits";
-import { QUESTION_MAX } from "@/lib/ialtair/texte";
+import { QUESTION_MAX, majuscule } from "@/lib/ialtair/texte";
 import { viewOf } from "@/lib/modules/packs";
 import { exemples, lireConversation, listerConversations } from "@/lib/services/steering/ialtair";
 import { ActionForm } from "@/components/ui/action-form";
@@ -62,7 +62,7 @@ export default async function IaltairPage({
               c.id === ouverte?.id && "bg-accent-soft",
             )}
           >
-            <span className="block truncate text-sm font-medium text-fg">{c.titre}</span>
+            <span className="block truncate text-sm font-medium text-fg">{majuscule(c.titre)}</span>
             <span className="text-xs text-muted">{frDate(c.le)}</span>
           </Link>
         </li>
