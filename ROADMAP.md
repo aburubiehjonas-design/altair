@@ -1,5 +1,7 @@
 # Feuille de route
 
+**23/12/2026 (v0.853)** : Marketing, tour 4 : réservation en ligne lisible sur petit iPhone, carte de fidélité mieux lue, liens soulignés sur iPad, journal Apple Wallet protégé ; vitesse au téléphone et liens publics vérifiés.
+
 **23/12/2026 (v0.846)** : Marketing, tour 3 : anonymiser un client efface aussi sa carte de fidélité ; saisie gardée en cas de coupure de réseau (Xiaohongshu, catégories Google, carte d'avis, réservation).
 
 **23/12/2026 (v0.845)** : Achats et Finance, tours 9 et 10 : planning des fournisseurs, comptabilité et masse salariale lisibles sur iPad en paysage ; textes écrasés au téléphone corrigés (commandes récurrentes, factures Pennylane).
