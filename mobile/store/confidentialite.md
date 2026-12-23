@@ -10,6 +10,7 @@ n'affiche aucune publicité et ne suit pas les personnes d'une application à l'
 | Photos (au moment du pointage seulement) | POINTEUSE | Preuve de présence, selon le réglage du restaurant | Oui | Non |
 | Nom, adresse e-mail | toutes | Compte ALTAIR | Oui | Oui |
 | Identifiant de l'appareil (jeton de notification) | toutes | Notifications (planning publié, demandes) | Oui | Non |
+| Diagnostic : données de plantage (v0.806) | toutes | Corriger les pannes (Sentry, Allemagne, 30 jours ; ni compte, ni restaurant, ni adresse IP) | Non | Oui |
 | Autres contenus (planning, relevés HACCP, commandes) | selon l'application | Fonctionnement du service | Oui | Oui |
 
 La position n'est jamais lue en arrière-plan : seulement quand la personne appuie sur « Pointer ». Données chiffrées

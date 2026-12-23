@@ -14,8 +14,8 @@ export function PhoneMore({
   children,
 }: {
   count: number;
-  /** 20 par défaut ; 10 pour des lignes hautes (journal d'activité). Doit exister dans globals.css. */
-  step?: 10 | 20;
+  /** 20 par défaut ; 10 pour des lignes hautes (journal d'activité) ; 5 pour des cartes (affiches). Doit exister dans globals.css. */
+  step?: 5 | 10 | 20;
   children: React.ReactNode;
 }) {
   const [open, setOpen] = useState(false);
