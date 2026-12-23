@@ -47,8 +47,19 @@ export function formatLogLine(level: LogLevel, args: unknown[], now: Date = new 
 
 let installed = false;
 
-/** Branche console.error / warn / info / log du serveur sur le format JSON (une seule fois, production). */
-export function installStructuredConsole(): void {
+/** Erreur d'une ligne `console.error("[module] …", erreur)` : la première erreur et le module, pour le suivi des erreurs. */
+export function erreurDuJournal(args: unknown[]): { erreur: Error; module?: string } | null {
+  const erreur = args.find((a): a is Error => a instanceof Error);
+  if (!erreur) return null;
+  const scope = typeof args[0] === "string" ? /^\[([^\]]{1,60})\]/.exec(args[0])?.[1] : undefined;
+  return { erreur, module: scope };
+}
+
+/**
+ * Branche console.error / warn / info / log du serveur sur le format JSON (une seule fois, production).
+ * `surErreur` reçoit chaque erreur écrite par `console.error` (suivi Sentry, src/lib/monitoring/sentry.ts).
+ */
+export function installStructuredConsole(surErreur?: (erreur: Error, module?: string) => void): void {
   if (installed) return;
   installed = true;
   const write =
@@ -56,7 +67,12 @@ export function installStructuredConsole(): void {
     (...args: unknown[]) => {
       stream.write(formatLogLine(level, args) + "\n");
     };
-  console.error = write("error", process.stderr);
+  const ecrireErreur = write("error", process.stderr);
+  console.error = (...args: unknown[]) => {
+    ecrireErreur(...args);
+    const e = surErreur && erreurDuJournal(args);
+    if (e) surErreur(e.erreur, e.module);
+  };
   console.warn = write("warn", process.stderr);
   console.info = write("info", process.stdout);
   console.log = write("info", process.stdout);

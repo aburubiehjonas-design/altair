@@ -5,8 +5,17 @@
  */
 
 /** Version des textes juridiques : enregistrée dans le journal d'audit à chaque inscription. */
-export const LEGAL_VERSION = "2026-12-21";
-export const LEGAL_VERSION_LABEL = "21/12/2026";
+export const LEGAL_VERSION = "2026-12-23";
+export const LEGAL_VERSION_LABEL = "23/12/2026";
+
+/**
+ * Suivi des erreurs (Sentry) : nouveau prestataire, annoncé dans ALTAIR 30 jours avant (contrat de sous-traitance, § 3).
+ * Annonce le 23/12/2026 ; rien ne part avant cette date, même si la clé est déjà posée (v0.840.1).
+ */
+export const SUIVI_ERREURS_DEBUT = new Date("2027-01-22T00:00:00+01:00");
+export const SUIVI_ERREURS_DEBUT_LABEL = "22/01/2027";
+/** Témoin « annonce lue » du propriétaire (bandeau de l'application). */
+export const COOKIE_ANNONCE_ERREURS = "altair_annonce_erreurs";
 
 export type LegalEditor = {
   name: string;

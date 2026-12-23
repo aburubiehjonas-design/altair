@@ -78,7 +78,14 @@ export const companyKey = (name: string) =>
     .replace(/[^a-z0-9]+/g, " ")
     .trim();
 
-/** Codes APE → métier (nomenclature INSEE NAF rév. 2). Un code inconnu ne propose rien. */
+/**
+ * Codes APE → métier. Un code inconnu ne propose rien.
+ * Les deux listes cohabitent : NAF rév. 2 (dernière lettre A à F ou Z) jusqu'au 31/12/2026, puis NAF 2025 (G, H, J, K, L
+ * ou Y), que Sirene donne aux entreprises actives à partir du 5-6 janvier 2027 ; les entreprises en sommeil et les périodes
+ * passées gardent l'ancien code. Correspondance relue le 23/12/2026 dans la table officielle de l'Insee
+ * (Correspondances_NAFrev2-NAF2025.xlsx, édition janvier 2026), reprise par data.gouv (apistration, NAF2025_vers_NAFRev2.csv).
+ * Pour un ancien code qui se divise, seul le nouveau code du même métier est repris.
+ */
 const APE: readonly [prefix: string, trade: TradeCode][] = [
   ["43.22B", "froid"],
   ["33.12Z", "materiel"],
@@ -100,6 +107,30 @@ const APE: readonly [prefix: string, trade: TradeCode][] = [
   ["68.32A", "bailleur"],
   ["62.0", "informatique"],
   ["95.11Z", "informatique"],
+  // NAF 2025
+  ["43.22H", "froid"],
+  ["33.12Y", "materiel"],
+  ["43.22G", "plomberie"],
+  ["43.21G", "electricite"],
+  ["43.32H", "serrurerie"],
+  ["80.09Y", "alarme"],
+  ["81.23G", "nuisibles"],
+  ["81.21Y", "menage"],
+  ["81.22Y", "menage"],
+  ["96.10G", "linge"],
+  ["38.11Y", "dechets"],
+  ["71.20H", "laboratoire"],
+  ["69.20Y", "comptable"],
+  ["69.10Y", "avocat"],
+  ["65.12Y", "assurance"],
+  ["66.22Y", "assurance"],
+  ["64.19Y", "banque"],
+  ["68.32H", "bailleur"],
+  ["62.10Y", "informatique"],
+  ["62.20G", "informatique"],
+  ["62.20H", "informatique"],
+  ["62.90Y", "informatique"],
+  ["95.10Y", "informatique"],
 ];
 export const tradeFromApe = (ape: string | null | undefined): TradeCode | null =>
   (ape && APE.find(([p]) => ape.startsWith(p))?.[1]) || null;
