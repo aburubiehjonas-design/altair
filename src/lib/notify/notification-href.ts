@@ -4,8 +4,6 @@ export function safeNotificationHref(href: unknown): string | null {
     href.startsWith("/") &&
     !href.startsWith("//") &&
     !href.includes("\\") &&
-    // Tabulation ou retour à la ligne : le navigateur les efface, « /\t/site.example » deviendrait « //site.example ».
-    !/[\u0000-\u001f\u007f]/.test(href) &&
     href.length <= 500
     ? href
     : null;

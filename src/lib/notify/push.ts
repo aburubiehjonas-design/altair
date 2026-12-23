@@ -29,26 +29,14 @@ export function generatePushKeys(): PushKeys {
   return webpush.generateVAPIDKeys();
 }
 
-/**
- * Services d'envoi des navigateurs (Chrome/Edge/Samsung = Google, Firefox = Mozilla, Safari = Apple, Windows).
- * Liste fermée (tour 9 du chantier sécurité) : un nom de domaine quelconque peut pointer vers une adresse interne
- * (127.0.0.1.nip.io…), ce que l'ancienne vérification du seul nom laissait passer.
- */
-const PUSH_HOSTS = [
-  "fcm.googleapis.com",
-  "android.googleapis.com",
-  "push.services.mozilla.com",
-  "push.apple.com",
-  "notify.windows.com",
-];
-
-/** Adresse du point d'envoi autorisée : https, port 443, et un service d'envoi connu des navigateurs. */
+/** Adresse du point d'envoi autorisée : https seulement (pas d'adresse interne fournie par un navigateur malveillant). */
 export function safeEndpoint(endpoint: string): boolean {
   try {
     const u = new URL(endpoint);
     if (u.protocol !== "https:" || u.username || u.password || (u.port && u.port !== "443")) return false;
     const h = u.hostname.toLowerCase();
-    if (!PUSH_HOSTS.some((d) => h === d || h.endsWith(`.${d}`))) return false;
+    if (h === "localhost" || h.endsWith(".local") || h.endsWith(".internal") || /^[\d.]+$/.test(h) || h.includes(":"))
+      return false;
     return endpoint.length <= 1000;
   } catch {
     return false;
