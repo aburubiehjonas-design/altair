@@ -10,6 +10,7 @@
  * contenu (archive OOXML/ODF, fichier OLE, RTF, texte UTF-8), jamais dans l'extension seule.
  * Contrôle de chaque conversion : PDF valide, pages, mots et montants retrouvés par rapport au texte de la source.
  */
+import { pluriel } from "@/lib/format/pluriel";
 import { mkdir, readFile, readdir, writeFile } from "node:fs/promises";
 import { basename, join } from "node:path";
 import { unzipSync } from "fflate";
@@ -274,7 +275,7 @@ async function officeVersPdf(dir: string, inputs: InputFile[]): Promise<Run> {
         checks.push({
           label: "Diapositives",
           status: pages === fmt.slides ? "ok" : "echec",
-          detail: `${fmt.slides} diapositive(s), ${pages} page(s)`,
+          detail: `${pluriel(fmt.slides, "diapositive")}, ${pluriel(pages, "page")}`,
         });
       else
         checks.push({
@@ -309,7 +310,7 @@ async function reread(
   checks.push({
     label: target === "pptx" ? "Diapositives" : "Pages",
     status: target === "pptx" ? (backPages === sourcePages ? "ok" : "echec") : backPages ? "ok" : "echec",
-    detail: `${sourcePages} page(s) dans le PDF, ${backPages} ${target === "pptx" ? "diapositive(s)" : "page(s)"} produites`,
+    detail: `${pluriel(sourcePages, "page")} dans le PDF, ${pluriel(backPages, target === "pptx" ? "diapositive produite" : "page produite")}`,
   });
   checks.push(...contentChecks(sourceText, backText, 0.95));
   return checks;

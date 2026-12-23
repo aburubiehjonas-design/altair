@@ -85,7 +85,7 @@ export async function payrollMonth(ctx: AccessContext, establishmentId: string, 
   const estRow = await requireEstablishment(ctx, establishmentId, dbx);
   // v0.764 : Vendredi saint et 26 décembre fériés en Alsace-Moselle (département du code postal).
   const department = departmentOf(estRow.postalCode);
-  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) throw new PayrollError("Mois invalide.");
+  if (!/^(19|20|21)\d{2}-(0[1-9]|1[0-2])$/.test(month)) throw new PayrollError("Mois invalide.");
   const mondays = mondaysOfMonth(month);
   // Semaines entières rattachées au mois (lundi dans le mois) : du premier lundi au dimanche suivant le dernier.
   const from = mondays[0]!,

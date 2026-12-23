@@ -1,3 +1,4 @@
+import { pluriel } from "@/lib/format/pluriel";
 import type { Metadata } from "next";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
@@ -48,7 +49,7 @@ export default async function PeriodClosesPage({
         <div className="mb-4">
           <Alert
             tone="warning"
-            title={`${drifting.length} mois clôturé(s) dont le calcul du jour diffère des chiffres figés`}
+            title={`${pluriel(drifting.length, "mois clôturé")} dont le calcul du jour diffère des chiffres figés`}
           >
             <p className="mb-1 text-xs">
               Depuis la version 0.187, la masse salariale estimée comprend aussi les majorations d&apos;heures, les

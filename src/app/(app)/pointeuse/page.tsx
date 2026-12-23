@@ -244,8 +244,8 @@ export default async function ClockDayPage({
                     <Card className="p-3.5">
                       <div className="flex items-start justify-between gap-2">
                         <div className="min-w-0">
-                          <p className="truncate font-semibold">{r.employee.name}</p>
-                          <p className="truncate text-xs text-muted">{r.employee.team}</p>
+                          <p className="font-semibold [overflow-wrap:anywhere]">{r.employee.name}</p>
+                          <p className="text-xs text-muted [overflow-wrap:anywhere]">{r.employee.team}</p>
                         </div>
                         <Badge tone={STATE_TONE[r.state]}>{stateLabel(r.state)}</Badge>
                       </div>

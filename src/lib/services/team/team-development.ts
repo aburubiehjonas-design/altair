@@ -12,6 +12,7 @@ import {
   type TrainingState,
 } from "@/lib/team/development";
 import { writeAudit } from "@/lib/services/core/audit";
+import { dejaSaisi } from "@/lib/services/core/double-geste";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { listEmployees } from "@/lib/services/team/team";
 import { uploadEmployeeFile } from "@/lib/services/team/employee-space";
@@ -158,18 +159,18 @@ export async function planReview(ctx: AccessContext, input: z.input<typeof planR
   const e = await loadEmployee(ctx, d.employeeId, dbx);
   await checkReviewer(ctx, d.reviewerId, dbx);
   return dbx.transaction(async (tx) => {
-    const [row] = await tx
-      .insert(schema.employeeReviews)
-      .values({
-        organizationId: ctx.organizationId,
-        employeeId: e.id,
-        kind: d.kind,
-        status: "prevu",
-        scheduledOn: d.scheduledOn,
-        reviewerId: d.reviewerId ?? ctx.userId,
-        createdBy: ctx.userId,
-      })
-      .returning();
+    const saisie = {
+      organizationId: ctx.organizationId,
+      employeeId: e.id,
+      kind: d.kind,
+      status: "prevu",
+      scheduledOn: d.scheduledOn,
+      reviewerId: d.reviewerId ?? ctx.userId,
+      createdBy: ctx.userId,
+    };
+    const deja = await dejaSaisi(tx, schema.employeeReviews, `entretien:${e.id}`, saisie);
+    if (deja) return deja;
+    const [row] = await tx.insert(schema.employeeReviews).values(saisie).returning();
     await audit(tx, ctx, "review.plan", "employee_review", row!.id, d);
     return row!;
   });

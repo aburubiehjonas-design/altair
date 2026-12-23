@@ -9,6 +9,7 @@
  * hebdomadaire, l'indisponibilité, l'absence injustifiée et la récupération bande d'heures ne comptent pas.
  * Indicateur de gestion établi à partir du planning : le dispositif doit être prévu par un accord collectif.
  */
+import { isCalendarDay } from "@/lib/format/date-heure";
 import { and, asc, eq, gte, inArray, lte, ne } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
@@ -19,6 +20,7 @@ import { dayMinutesAcross } from "@/lib/team/day-hours";
 import { CONTRACT_EXEMPT_ABSENCE_KINDS, addDays, isoWeekNumber, mondayOf, weekDates } from "@/lib/team/planning";
 import { gridStyle } from "@/lib/team/planning-month-pdf";
 import { writeAudit } from "@/lib/services/core/audit";
+import { dejaSaisi, unSeulGeste } from "@/lib/services/core/double-geste";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { DomainError } from "@/lib/errors";
 
@@ -424,26 +426,25 @@ export async function addHourBankCorrection(
   dbx: DB = defaultDb,
 ) {
   assertPermission(ctx, "team.manage");
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(input.date)) throw new HourBankError("Date invalide.");
+  if (!isCalendarDay(input.date)) throw new HourBankError("Date invalide.");
   if (!Number.isInteger(input.minutes) || input.minutes === 0 || Math.abs(input.minutes) > 60000)
     throw new HourBankError("Nombre d'heures invalide (ex. +3, -1h30).");
   await employeeIn(ctx, input.establishmentId, input.employeeId, dbx);
   const reason = cleanReason(input.reason);
   await dbx.transaction(async (tx) => {
-    const [row] = await tx
-      .insert(schema.hourBankAdjustments)
-      .values({
-        organizationId: ctx.organizationId,
-        establishmentId: input.establishmentId,
-        employeeId: input.employeeId,
-        kind: "correction",
-        year: hourBankYear(input.date),
-        effectiveDate: input.date,
-        minutes: input.minutes,
-        reason,
-        createdBy: ctx.userId,
-      })
-      .returning();
+    const saisie = {
+      organizationId: ctx.organizationId,
+      establishmentId: input.establishmentId,
+      employeeId: input.employeeId,
+      kind: "correction",
+      year: hourBankYear(input.date),
+      effectiveDate: input.date,
+      minutes: input.minutes,
+      reason,
+      createdBy: ctx.userId,
+    };
+    if (await dejaSaisi(tx, schema.hourBankAdjustments, `bande_heures:${input.employeeId}`, saisie)) return;
+    const [row] = await tx.insert(schema.hourBankAdjustments).values(saisie).returning();
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
       userId: ctx.userId,
@@ -474,6 +475,7 @@ export async function reportHourBank(
   const reason = cleanReason(input.reason);
   const H = schema.hourBankAdjustments;
   await dbx.transaction(async (tx) => {
+    await unSeulGeste(tx, `bande_heures:${input.employeeId}`);
     const [before] = await tx
       .select()
       .from(H)

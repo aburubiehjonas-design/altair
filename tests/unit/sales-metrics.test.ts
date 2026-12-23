@@ -227,7 +227,7 @@ describe("Indicateurs de ventes enrichis (FIN-SALES-002 à 005)", () => {
       ["Non renseigné", "40.00"],
     ]);
     expect(r.byService.coverage.formula).toMatch(/déduit de l'heure selon les horaires configurés/);
-    expect(r.byService.coverage.warnings.join(" ")).toMatch(/2 ligne\(s\) : service déduit/);
+    expect(r.byService.coverage.warnings.join(" ")).toMatch(/2 lignes : service déduit/);
   });
 
   it("remises et offerts : TTC, HT au taux de la ligne, taux sur le CA avant remises", () => {
@@ -260,7 +260,7 @@ describe("Indicateurs de ventes enrichis (FIN-SALES-002 à 005)", () => {
   it("remises : couverture partielle (lignes v1) → fiabilité faible et total sous-estimé", () => {
     const r = runWith([v2({ discountTtc: "1.00", compTtc: "0.00" }), line({})]);
     expect(r.discountsTtc).toMatchObject({ value: "1.00", reliability: "low" });
-    expect(r.discountsTtc.warnings.join(" ")).toMatch(/1 ligne\(s\) \(format v1 ou colonne absente\).*sous-estimé/);
+    expect(r.discountsTtc.warnings.join(" ")).toMatch(/1 ligne \(format v1 ou colonne absente\).*sous-estimé/);
     expect(r.discountRatePct.reliability).toBe("low");
   });
 
@@ -271,7 +271,7 @@ describe("Indicateurs de ventes enrichis (FIN-SALES-002 à 005)", () => {
     expect(all.averageTicketTtc.reliability).toBe("high");
     const mixed = runWith([v2({ ticketRef: "A" }), line({ ticketRef: "B" })]);
     expect(mixed.tickets.reliability).toBe("medium");
-    expect(mixed.tickets.warnings[0]).toMatch(/^1 ligne\(s\) au format v1 sur 2/);
+    expect(mixed.tickets.warnings[0]).toMatch(/^1 ligne au format v1 sur 2/);
   });
 
   it("modes de paiement : un ticket CB + espèces réparti par ses lignes de paiement, parts = 100,00", () => {

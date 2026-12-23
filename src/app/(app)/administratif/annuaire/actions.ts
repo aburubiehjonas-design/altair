@@ -1,4 +1,5 @@
 "use server";
+import { uneSeuleFois } from "@/lib/web/une-seule-fois";
 import { revalidatePath } from "next/cache";
 import { ZodError } from "zod";
 import { requirePage } from "@/lib/auth/session";
@@ -23,31 +24,33 @@ function fail(e: unknown): FormState {
 
 export async function saveContactAction(_p: FormState, f: FormData): Promise<FormState> {
   const s = await requirePage("compliance.manage");
-  const id = str(f, "id") || null;
-  try {
-    await saveContact(
-      s.ctx,
-      {
-        establishmentId: str(f, "establishmentId"),
-        name: str(f, "name"),
-        trade: str(f, "trade") as ContactInput["trade"],
-        contactName: str(f, "contactName"),
-        phone: str(f, "phone"),
-        email: str(f, "email"),
-        siret: str(f, "siret"),
-        addressLine: str(f, "addressLine"),
-        postalCode: str(f, "postalCode"),
-        city: str(f, "city"),
-        note: str(f, "note"),
-        urgent: f.get("urgent") === "on",
-      },
-      id,
-    );
-  } catch (e) {
-    return fail(e);
-  }
-  revalidatePath("/administratif", "layout");
-  return { status: "success", message: id ? "Contact modifié." : "Contact ajouté." };
+  return uneSeuleFois(f, s.ctx.userId, async () => {
+    const id = str(f, "id") || null;
+    try {
+      await saveContact(
+        s.ctx,
+        {
+          establishmentId: str(f, "establishmentId"),
+          name: str(f, "name"),
+          trade: str(f, "trade") as ContactInput["trade"],
+          contactName: str(f, "contactName"),
+          phone: str(f, "phone"),
+          email: str(f, "email"),
+          siret: str(f, "siret"),
+          addressLine: str(f, "addressLine"),
+          postalCode: str(f, "postalCode"),
+          city: str(f, "city"),
+          note: str(f, "note"),
+          urgent: f.get("urgent") === "on",
+        },
+        id,
+      );
+    } catch (e) {
+      return fail(e);
+    }
+    revalidatePath("/administratif", "layout");
+    return { status: "success", message: id ? "Contact modifié." : "Contact ajouté." };
+  });
 }
 
 export async function archiveContactAction(_p: FormState, f: FormData): Promise<FormState> {

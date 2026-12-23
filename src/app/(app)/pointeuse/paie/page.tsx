@@ -48,7 +48,7 @@ export default async function PayrollPage({
     d.setUTCMonth(d.getUTCMonth() - (Number(today.slice(8, 10)) <= 10 ? 1 : 0));
     return d.toISOString().slice(0, 7);
   })();
-  const month = /^\d{4}-(0[1-9]|1[0-2])$/.test(raw) ? raw : defaultMonth;
+  const month = /^(19|20|21)\d{2}-(0[1-9]|1[0-2])$/.test(raw) ? raw : defaultMonth;
   const p = est ? await payrollMonth(s.ctx, est.id, month) : null;
   const label = `${MONTHS[Number(month.slice(5, 7)) - 1]} ${month.slice(0, 4)}`;
   const planned = p?.rows.reduce((t, r) => t + r.days.planned, 0) ?? 0;

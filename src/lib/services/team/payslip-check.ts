@@ -16,7 +16,7 @@ import type { VariableRow } from "@/lib/team/month-close";
 import { DomainError } from "@/lib/errors";
 
 export class PayslipCheckError extends DomainError {}
-const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
+const MONTH = /^(19|20|21)\d{2}-(0[1-9]|1[0-2])$/;
 /** Au-delà, le contrôle est découpé (temps de lecture des PDF). */
 export const MAX_CHECKED_PAYSLIPS = 120;
 

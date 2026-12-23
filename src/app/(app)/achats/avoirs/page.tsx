@@ -146,7 +146,10 @@ export default async function CreditRequestsPage({
                       {scope.establishments.length > 1 && <p className="text-xs text-muted">{establishmentName}</p>}
                     </td>
                     <td className="num">{day(r.requestDate)}</td>
-                    <td>{supplierName}</td>
+                    {/* Tour 13 (v0.865) : nom de fournisseur très long sur 2 lignes au plus (9 lignes et hors de l'écran avant). */}
+                    <td title={supplierName}>
+                      <span className="line-clamp-2 min-w-32 break-words">{supplierName}</span>
+                    </td>
                     <td className="whitespace-nowrap text-muted">{orderNumber ?? ""}</td>
                     <td className="num text-right">{formatEUR(Money.of(r.totalHt))}</td>
                     <td className="num text-right">{r.creditedHt ? formatEUR(Money.of(r.creditedHt)) : ""}</td>

@@ -2,6 +2,7 @@
 import { useActionState, useState } from "react";
 import { QUIZ_DAYS, QUIZ_SIZES, quizDaysLabel } from "@/lib/administratif/sales-steps";
 import { IDLE, type FormState } from "@/components/ui/action-form";
+import { sansCoupure } from "@/lib/web/coupure-reseau";
 import { useKeptSubmit } from "@/components/ui/kept-submit";
 import { Alert, buttonClass } from "@/components/ui/primitives";
 import { saveQuizAction } from "../actions";
@@ -28,7 +29,10 @@ export function SettingsForm({
   const [size, setSize] = useState(initial.size);
   const [days, setDays] = useState(initial.days);
   const [who, setWho] = useState(initial.positions);
-  const [s, a, pending] = useActionState((p: FormState, f: FormData) => saveQuizAction(p, f), IDLE);
+  const [s, a, pending] = useActionState(
+    sansCoupure((p: FormState, f: FormData) => saveQuizAction(p, f)),
+    IDLE,
+  );
   const submit = useKeptSubmit(s, a);
   return (
     <form onSubmit={submit} className="space-y-5" data-quiz-settings>

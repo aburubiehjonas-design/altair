@@ -208,7 +208,7 @@ export default async function PrevisionsPage({
             >
               <h3 className="text-xs font-medium text-muted">CA prévu sur la période (HT)</h3>
               <p className="num mt-2 text-h2 font-bold leading-none tracking-[-0.035em]">
-                {forecast.knownDays} jours sur {forecast.days.length} : {eur(forecast.knownTotal)}
+                {pluriel(forecast.knownDays, "jour")} sur {forecast.days.length} : {eur(forecast.knownTotal)}
               </p>
               <p className="mt-2 text-xs text-warning">
                 Sans base pour prévoir :{" "}

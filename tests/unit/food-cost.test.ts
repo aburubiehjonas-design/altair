@@ -91,7 +91,7 @@ describe("Ratio matière", () => {
     expect(isClosingIncomplete(0, 0)).toBe(false);
     expect(uncountedCloseWarning(0, "2026-12-06")).toEqual([]);
     const warn = uncountedCloseWarning(900, "2026-12-06");
-    expect(warn[0]).toMatch(/^900 produit\(s\) compté\(s\) .* le 06\/12\/2026 : stock final inconnu/);
+    expect(warn[0]).toMatch(/^900 produits comptés .* le 06\/12\/2026 : stock final inconnu/);
     const base = {
       rows: [row("food", "5.50", "4")],
       sales: { amountHt: Money.of("37530.45"), daysWithSales: 6, sources: ["Caisse"], lastSyncAt: null },

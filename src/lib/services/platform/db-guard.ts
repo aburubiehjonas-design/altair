@@ -11,6 +11,7 @@
  * Un problème de cloisonnement fait échouer l'étape du planificateur : le signal de vie extérieur (Healthchecks.io) passe en
  * échec et prévient le porteur par e-mail, la supervision de la plateforme l'affiche. La croissance n'est qu'un avertissement.
  */
+import { pluriel } from "@/lib/format/pluriel";
 import { desc, sql } from "drizzle-orm";
 import { db as defaultDb, poolLimits, schema, type DB } from "@/lib/db/pool";
 import { withoutTenant } from "@/lib/db/tenant";
@@ -150,7 +151,9 @@ export async function registryGuardProblems(dbx: DB = defaultDb): Promise<string
 export async function runRegistryGuardCheck(dbx: DB = defaultDb): Promise<number> {
   const problems = await withoutTenant(() => registryGuardProblems(dbx));
   if (problems.length)
-    throw new Error(`Gardes des registres : ${problems.length} problème(s) : ${problems.slice(0, 5).join(" ; ")}`);
+    throw new Error(
+      `Gardes des registres : ${pluriel(problems.length, "problème")} : ${problems.slice(0, 5).join(" ; ")}`,
+    );
   return GUARDED_REGISTRIES.length;
 }
 
@@ -235,7 +238,7 @@ export async function runDbGuard(
     });
     if (problems.length)
       throw new Error(
-        `Garde de la base : ${problems.length} problème(s) de cloisonnement : ${problems.slice(0, 5).join(" ; ")}`,
+        `Garde de la base : ${pluriel(problems.length, "problème")} de cloisonnement : ${problems.slice(0, 5).join(" ; ")}`,
       );
     return { problems, warnings, tables: sizes.length };
   });

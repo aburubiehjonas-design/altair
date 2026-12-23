@@ -184,6 +184,17 @@ export function CountForm({
     return { by, total, noPrice };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- totalOf lit rows et entries, déjà listés
   }, [rows, entries]);
+  const clearUnpriced = () => {
+    const ids = rows.filter((r) => !r.unitPrice && totalOf(r) !== null).map((r) => r.itemId);
+    if (!ids.length) return;
+    setTouched((t) => new Set([...t, ...ids]));
+    setEntries((v) => {
+      const next = { ...v };
+      for (const i of ids) next[i] = { packs: "", units: "" };
+      writeBackup(id, next);
+      return next;
+    });
+  };
   const eur = (d: D) => formatEUR(Money.of(d.toDecimalPlaces(2, D.ROUND_HALF_UP).toFixed(2)));
   const needle = q.trim().toLowerCase();
   const shown = rows.filter(
@@ -371,7 +382,7 @@ export function CountForm({
 
       <div className="grid grid-cols-2 gap-2 lg:grid-cols-4" data-count-estimate aria-label="Chiffrage estimé">
         <div className="rounded-xl border border-accent/30 bg-accent-soft px-3 py-2">
-          <p className="text-xs font-semibold uppercase tracking-wider text-accent">Inventaire complet</p>
+          <p className="text-xs font-semibold uppercase tracking-wider text-accent">Total de l&apos;inventaire</p>
           <p className="num text-sm font-bold">{eur(estimate.total)} HT</p>
         </div>
         {INVENTORY_GROUPS.map((g) => (
@@ -384,6 +395,22 @@ export function CountForm({
       <p className="text-xs text-muted">
         Estimation au dernier prix{estimate.noPrice ? ` · ${estimate.noPrice} sans prix` : ""}. Vide = non compté, 0 =
         absent.
+        {/* Tour 14 (v0.867) : la validation refuse les produits comptés sans prix d'achat et demande de vider leur quantité ;
+            avec 25 produits concernés, il fallait les vider un par un. Ce bouton le fait en un geste (ils seront comptés au
+            prochain inventaire). */}
+        {estimate.noPrice > 0 && (
+          <>
+            {" "}
+            <button
+              type="button"
+              onClick={clearUnpriced}
+              className="font-semibold text-accent underline underline-offset-2 touch-manipulation"
+              data-clear-unpriced
+            >
+              Vider {estimate.noPrice > 1 ? `ces ${estimate.noPrice} produits` : "ce produit"}
+            </button>
+          </>
+        )}
       </p>
 
       <div className="sticky bottom-[var(--tabbar-h)] z-10 -mx-4 border-t border-border bg-surface/95 px-4 py-2.5 backdrop-blur sm:-mx-6 sm:px-6 sm:py-3">

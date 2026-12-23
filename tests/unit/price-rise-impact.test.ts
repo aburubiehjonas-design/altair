@@ -22,7 +22,7 @@ describe("Alertes de hausse : calculs purs (v0.397)", () => {
     expect(t.value).toBe("120.33");
     expect(t.status).toBe("estimated");
     expect(t.reliability).toBe("medium");
-    expect(t.warnings[0]).toMatch(/1 produit\(s\) en hausse sans quantité/);
+    expect(t.warnings[0]).toMatch(/1 produit en hausse sans quantité/);
     expect(totalRiseImpact([], "2026-11-28", false)).toMatchObject({ value: null, status: "missing" });
   });
 

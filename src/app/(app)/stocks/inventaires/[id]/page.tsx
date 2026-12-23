@@ -164,7 +164,9 @@ export default async function InventoryPage({
                 <>
                   <div className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4" data-inventory-totals>
                     <div className="rounded-2xl border border-accent/30 bg-accent-soft px-4 py-3" data-total="complet">
-                      <p className="text-xs font-semibold uppercase tracking-wider text-accent">Inventaire complet</p>
+                      <p className="text-xs font-semibold uppercase tracking-wider text-accent">
+                        Total de l&apos;inventaire
+                      </p>
                       <p className="num mt-1 text-lg font-bold">{formatEUR(t.total)} HT</p>
                       <p className="text-xs text-muted">
                         {lines.length} produit{lines.length > 1 ? "s" : ""}

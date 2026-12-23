@@ -7,6 +7,7 @@
  * Arrêt d'urgence : tout s'arrête (signalements, brouillons, rapports programmés).
  * Droits : `automations.manage` (propriétaire, administrateur, direction).
  */
+import { pluriel } from "@/lib/format/pluriel";
 import { and, eq, gte, inArray, isNotNull, isNull, lte, ne, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
@@ -517,7 +518,7 @@ export async function runAutomations(
           await dispatchNotification(tx, organizationId, [uid], {
             category: "automatisations",
             kind: "automatisation",
-            title: `${rule.name} : ${fresh.length - shown.length} autre(s) situation(s)`,
+            title: `${rule.name} : ${pluriel(fresh.length - shown.length, "autre situation")}`,
             body: triggerLabel(rule.trigger),
             href: "/alertes",
           });
@@ -533,7 +534,7 @@ export async function runAutomations(
             // Un lien par établissement et par journée (l'URL ne contient ni nom ni salarié, seulement l'établissement et la date).
             const clockLinks = [...new Map(fresh.map((s) => [s.href, 0])).keys()].slice(0, 10);
             const lines = clock
-              ? `• ${fresh.length} pointage(s) à vérifier\n${clockLinks.map((h) => `  ${cfg.appUrl}${h}`).join("\n")}`
+              ? `• ${pluriel(fresh.length, "pointage")} à vérifier\n${clockLinks.map((h) => `  ${cfg.appUrl}${h}`).join("\n")}`
               : fresh.map((s) => `• ${s.title}\n  ${s.detail}\n  ${cfg.appUrl}${s.href}`).join("\n\n");
             const sent = await enqueueMail(
               tx,
@@ -542,8 +543,8 @@ export async function runAutomations(
                 kind: "automatisation",
                 to: u.email,
                 subject: clock
-                  ? `${rule.name} : ${fresh.length} pointage(s) à vérifier`
-                  : `${rule.name} : ${fresh.length} situation(s) à regarder`,
+                  ? `${rule.name} : ${pluriel(fresh.length, "pointage")} à vérifier`
+                  : `${rule.name} : ${pluriel(fresh.length, "situation")} à regarder`,
                 text: `Bonjour ${u.name.split(" ")[0] ?? u.name},\n\nLa règle « ${rule.name} » a repéré :\n\n${lines}\n\nCet e-mail est envoyé par une automatisation d'ALTAIR. Pour la modifier ou tout arrêter : ${cfg.appUrl}/automatisations\n\n${cfg.senderName}`,
               },
               cfg,
@@ -661,8 +662,8 @@ async function queueForApproval(
       await dispatchNotification(tx, organizationId, [approver.userId], {
         category: "validations",
         kind: "automatisation_a_valider",
-        title: `${rule.name} : ${added} situation(s) à valider`,
-        body: `Validez pour prévenir ${rule.recipientIds.length} personne(s), ou refusez avec un motif.`,
+        title: `${rule.name} : ${pluriel(added, "situation")} à valider`,
+        body: `Validez pour prévenir ${pluriel(rule.recipientIds.length, "personne")}, ou refusez avec un motif.`,
         href: "/automatisations/validations",
       });
     return added;

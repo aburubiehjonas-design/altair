@@ -57,7 +57,7 @@ export default async function RhMonthClosePage({
   const est = pickEstablishment(scope.establishments, scope.selection);
   if (!est) return <EmptyState title="Aucun établissement" />;
   const raw = typeof sp.mois === "string" ? sp.mois : "";
-  const month = /^\d{4}-(0[1-9]|1[0-2])$/.test(raw) ? raw : defaultCloseMonth(todayParis());
+  const month = /^(19|20|21)\d{2}-(0[1-9]|1[0-2])$/.test(raw) ? raw : defaultCloseMonth(todayParis());
   const [v, lock, follow] = await Promise.all([
     monthCloseView(s.ctx, est.id, month),
     // Audit RH v0.630 (RHA-P0-2) : verrou du mois, même sans le pack Finance.
@@ -374,7 +374,7 @@ export default async function RhMonthClosePage({
                   title: "Bulletins déposés",
                   detail: !slips?.missing.length
                     ? "Tous dans le dossier des salariés"
-                    : `Manque : ${slips.missing.slice(0, 3).join(", ")}${slips.missing.length > 3 ? ` et ${slips.missing.length - 3} autre(s)` : ""}`,
+                    : `Manque : ${slips.missing.slice(0, 3).join(", ")}${slips.missing.length > 3 ? ` et ${pluriel(slips.missing.length - 3, "autre")}` : ""}`,
                   href: `/rh/bulletins?${q}`,
                 },
                 {

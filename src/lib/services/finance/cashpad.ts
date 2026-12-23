@@ -6,6 +6,7 @@
  * Finance. Rien n'est jamais écrit chez Cashpad, et l'accès n'est jamais simulé : tant qu'un vrai appel n'a pas répondu,
  * l'écran dit « en attente ».
  */
+import { pluriel } from "@/lib/format/pluriel";
 import { and, eq } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
@@ -329,10 +330,10 @@ async function runLocked(
           note: null,
         };
         const notes: string[] = [];
-        if (conv.cancelled) notes.push(`${conv.cancelled} ticket(s) annulé(s) ignoré(s)`);
+        if (conv.cancelled) notes.push(`${pluriel(conv.cancelled, "ticket annulé ignoré")}`);
         if (conv.staff) notes.push(`${conv.staff} repas du personnel hors chiffre d'affaires`);
-        if (conv.spread) notes.push(`${conv.spread} ticket(s) avec formule ou remise répartie sur les plats`);
-        if (conv.summarized) notes.push(`${conv.summarized} ticket(s) sans détail des produits`);
+        if (conv.spread) notes.push(`${pluriel(conv.spread, "ticket")} avec formule ou remise répartie sur les plats`);
+        if (conv.summarized) notes.push(`${pluriel(conv.summarized, "ticket")} sans détail des produits`);
         if (conv.refused.length) notes.push(...conv.refused.slice(0, 5));
         res.refused += conv.refused.length;
         if (conv.csv) {
@@ -409,7 +410,11 @@ async function runLocked(
       finishedAt: finished,
       userId: by.userId,
       counts: { closures: res.closures, imported: res.imported, tickets: res.tickets },
-      errors: res.error ? { cashpad: res.error } : res.refused ? { tickets: `${res.refused} ticket(s) refusé(s)` } : {},
+      errors: res.error
+        ? { cashpad: res.error }
+        : res.refused
+          ? { tickets: `${pluriel(res.refused, "ticket refusé")}` }
+          : {},
     });
     await writeAudit(tx, {
       organizationId: c.organizationId,

@@ -1,4 +1,5 @@
 "use client";
+import { sansCoupureErreur } from "@/lib/web/coupure-reseau";
 import Link from "next/link";
 import { useActionState, useEffect, useState } from "react";
 import { hideUrlToken, useUrlToken } from "@/lib/react/use-url-token";
@@ -17,7 +18,9 @@ export function ResetForm() {
     hideUrlToken();
     void resetInfoAction(token).then(setInfo);
   }, [token]);
-  const [state, action, pending] = useActionState<ResetState, FormData>(resetAction, { error: null });
+  const [state, action, pending] = useActionState<ResetState, FormData>(sansCoupureErreur(resetAction), {
+    error: null,
+  });
   if (info === undefined)
     return (
       <p role="status" className="text-sm text-muted">

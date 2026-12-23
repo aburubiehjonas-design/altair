@@ -47,7 +47,7 @@ export async function TeamDirectoryScreen({ q = "" }: { q?: string }) {
                         {(p.firstName[0] ?? "") + (p.lastName[0] ?? "")}
                       </span>
                       <span className="min-w-0 flex-1">
-                        <span className="block truncate text-sm font-medium">
+                        <span className="block text-sm font-medium [overflow-wrap:anywhere]">
                           {p.firstName} {p.lastName}
                           {p.isMe && " (moi)"}
                         </span>
