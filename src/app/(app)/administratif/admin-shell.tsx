@@ -124,6 +124,9 @@ export function AdminShell({
 }) {
   return (
     <>
+      {/* Page de détail (un contrôle…) : au téléphone, « Contrôles ▾ » nomme déjà la page parente ; le lien « ‹ Contrôles »
+          du fil d'Ariane la répétait juste au-dessus (audit du 23/12). Même signal que SubNav quand il inscrit ses pages. */}
+      {menu && PAGES.some((p) => !p.exact && path.startsWith(`${p.href}/`)) && <span hidden data-subnav-active />}
       {menu && (
         <SubNav
           register={false}
