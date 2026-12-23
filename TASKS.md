@@ -2,6 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] Chantier HACCP, tour 4 (v0.850) : liens des notifications HACCP vérifiés, nouvelles alertes rangées dans « Hygiène », pluriel du PMS.
 - [x] Chantier HACCP, tour 3 (v0.843) : saisie gardée en cas de coupure de réseau sur toutes les pages HACCP.
 - [x] Chantier RH du 23/12 (v0.841) : alertes de planning pour un salarié prêté (K-816 clos).
 - [x] Chantier RH du 23/12, tour 1 (v0.824) : pointeuse par service, salariés prêtés, motifs d'absence privés, bulletins et signatures sans doublon.

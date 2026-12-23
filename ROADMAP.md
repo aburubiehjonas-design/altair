@@ -1,5 +1,6 @@
 # Feuille de route
 
+**23/12/2026 (v0.850)** : HACCP, notifications d'écarts rangées dans « Hygiène », pluriel juste dans le plan de maîtrise sanitaire.
 **23/12/2026 (v0.843)** : HACCP, la saisie reste à l'écran quand le réseau coupe pendant un envoi (toutes les pages HACCP).
 **23/12/2026 (v0.841)** : RH : un salarié prêté est prévenu des horaires publiés par le restaurant qui l'accueille.
 
