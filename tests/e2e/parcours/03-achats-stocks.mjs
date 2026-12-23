@@ -353,7 +353,7 @@ export default async function parcours({ step, shot, owner, state }) {
     await p.reload();
     await p
       .locator('[data-purchase-control="organisation"] [data-origin="riseThresholdPct"]')
-      .getByText("(cahier des charges)")
+      .getByText("(par défaut)")
       .waitFor();
     await p.goto(BASE + "/stocks/inventaires");
     await p.getByText("Coût moyen pondéré (CUMP)").click();

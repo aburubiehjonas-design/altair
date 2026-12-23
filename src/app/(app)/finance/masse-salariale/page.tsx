@@ -18,6 +18,8 @@ import { loadScope } from "../../scope-data";
 import { SubmitOnChange } from "@/components/ui/submit-on-change";
 
 export const metadata: Metadata = { title: "Masse salariale" };
+/** Tablette en portrait : colonnes resserrées, « % CA prévu » sortait de l'écran (audit 23/12). */
+const TABLET_TIGHT = "md:max-lg:[&_td]:px-1.5 md:max-lg:[&_th]:px-1.5";
 const fig = (f: Figure | undefined) => (!f || f.value === null ? "Donnée manquante" : formatFigure(f));
 
 export default async function PayrollSettingsPage({
@@ -164,7 +166,7 @@ export default async function PayrollSettingsPage({
           <CardTitle hint="Estimation par les heures : planning et pointeuse × taux horaire × (1 + charges patronales). Choisissez un établissement pour le détail jour par jour et le taux de charges.">
             Par établissement
           </CardTitle>
-          <table className={tableClass}>
+          <table className={`${tableClass} ${TABLET_TIGHT}`}>
             <thead>
               <tr>
                 <th>Établissement</th>
