@@ -1,4 +1,4 @@
-/** v0.893 : IA.LTAIR répond avec les chiffres des modules, dans les droits de chacun, et garde un historique privé. */
+/** v0.907 : IA.LTAIR répond avec les chiffres des modules, dans les droits de chacun, et garde un historique privé. */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { eq, sql } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";

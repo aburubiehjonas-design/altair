@@ -1,4 +1,4 @@
-/** Réponses d'IA.LTAIR sur les achats, le stock, la carte, l'équipe, l'hygiène, les avis et les documents (v0.893). Lecture seule. */
+/** Réponses d'IA.LTAIR sur les achats, le stock, la carte, l'équipe, l'hygiène, les avis et les documents (v0.907). Lecture seule. */
 import { and, asc, eq, isNull, sql } from "drizzle-orm";
 import { db, schema } from "@/lib/db/pool";
 import { D, Money, formatEUR, toDecimal } from "@/lib/finance";

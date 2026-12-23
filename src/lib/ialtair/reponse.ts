@@ -1,5 +1,5 @@
 /**
- * Réponse d'IA.LTAIR (v0.893) : des blocs, un par sujet. Chaque chiffre est un `Figure` déjà calculé par ALTAIR (source,
+ * Réponse d'IA.LTAIR (v0.907) : des blocs, un par sujet. Chaque chiffre est un `Figure` déjà calculé par ALTAIR (source,
  * formule, période, fiabilité) ; le texte est écrit par des règles à partir de ces chiffres, jamais l'inverse.
  * La réponse est enregistrée telle quelle dans l'historique : ce fichier fixe aussi sa forme.
  */

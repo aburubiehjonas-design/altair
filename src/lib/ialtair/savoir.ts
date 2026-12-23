@@ -1,5 +1,5 @@
 /**
- * Ce que IA.LTAIR explique et calcule sans lire aucune donnée (v0.893) : définitions de la restauration, règles HCR déjà
+ * Ce que IA.LTAIR explique et calcule sans lire aucune donnée (v0.907) : définitions de la restauration, règles HCR déjà
  * sourcées dans l'aide (`RULE_HELP`), conversions HT/TTC, pourcentages et prix de vente. Aucun flottant : `Money`/`D`.
  */
 import { D, Money, formatEUR, toDecimal } from "@/lib/finance";

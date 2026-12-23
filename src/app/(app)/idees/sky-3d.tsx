@@ -93,7 +93,7 @@ void main(){ vec3 q = rot*a; float k = 3.2/(3.2-q.z); vec2 px = at + q.xy*k*scal
   gl_Position = vec4(px/res*2.-1., 0., 1.); }`;
 const LINE_FS = `precision mediump float; varying float v; uniform float show; void main(){ gl_FragColor = vec4(vec3(.7,.84,1.)*v*show, 0.); }`;
 
-/** Compile et relie sans attendre : la carte graphique travaille pendant que la page répond (v0.893). */
+/** Compile et relie sans attendre : la carte graphique travaille pendant que la page répond (v0.907). */
 function build(gl: WebGLRenderingContext, vs: string, fs: string) {
   const p = gl.createProgram()!;
   for (const [type, src] of [
@@ -158,7 +158,7 @@ const node = (i: number): [number, number, number] => [
 ];
 
 /**
- * Prépare le ciel par petits morceaux (v0.893). Avant, contexte, quatre programmes, 2 400 étoiles et première image
+ * Prépare le ciel par petits morceaux (v0.907). Avant, contexte, quatre programmes, 2 400 étoiles et première image
  * partaient d'un seul bloc à l'ouverture : l'écran ne répondait plus pendant environ une seconde sur un téléphone lent.
  * Rend `null` si l'appareil ne sait dessiner qu'avec son processeur : le dessin fixe de `sky.tsx` reste affiché.
  */

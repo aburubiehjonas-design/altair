@@ -1,4 +1,4 @@
-/** Réponses d'IA.LTAIR sur les ventes, les coûts, le résultat, la banque et les prévisions (v0.893). Lecture seule. */
+/** Réponses d'IA.LTAIR sur les ventes, les coûts, le résultat, la banque et les prévisions (v0.907). Lecture seule. */
 import {
   BENCHMARKS,
   D,

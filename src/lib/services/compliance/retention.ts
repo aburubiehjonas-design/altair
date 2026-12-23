@@ -326,7 +326,7 @@ export async function runRetention(
     const old = new Date(now.getTime() - EXPIRED_SESSION_DAYS * DAY).toISOString();
     const ses = await dbx.execute(sql`DELETE FROM sessions WHERE expires_at < ${old}`);
     const mfa = await dbx.execute(sql`DELETE FROM mfa_challenges WHERE expires_at < ${old}`);
-    // Conversations avec IA.LTAIR : un an sans question (v0.893). Leur auteur peut les effacer avant.
+    // Conversations avec IA.LTAIR : un an sans question (v0.907). Leur auteur peut les effacer avant.
     const ia = await dbx.execute(
       sql`DELETE FROM ai_conversations WHERE updated_at < ${new Date(now.getTime() - CONVERSATION_DAYS * DAY).toISOString()}`,
     );

@@ -24,7 +24,7 @@ export const metadata: Metadata = { title: "IA.LTAIR" };
 
 const HONNETE = "Réponses calculées par ALTAIR avec vos données, sans service d'intelligence artificielle.";
 
-/** IA.LTAIR, l'assistant de direction (v0.893) : une question, une réponse chiffrée avec ses sources, l'historique. */
+/** IA.LTAIR, l'assistant de direction (v0.907) : une question, une réponse chiffrée avec ses sources, l'historique. */
 export default async function IaltairPage({
   searchParams,
 }: {

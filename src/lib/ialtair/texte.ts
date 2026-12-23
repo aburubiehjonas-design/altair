@@ -1,5 +1,5 @@
 /**
- * Lecture d'une question tapée (IA.LTAIR, v0.893) : règles pures, sans service d'IA.
+ * Lecture d'une question tapée (IA.LTAIR, v0.907) : règles pures, sans service d'IA.
  * Tout est comparé sans accents, sans majuscules et sans ponctuation ; une faute de frappe sur un mot connu est corrigée.
  */
 import { nearWord } from "@/lib/search/pages";

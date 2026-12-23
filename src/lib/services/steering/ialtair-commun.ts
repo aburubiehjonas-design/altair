@@ -1,5 +1,5 @@
 /**
- * Outils communs aux réponses d'IA.LTAIR (v0.893). Chaque sujet appelle le service qui fait déjà foi pour sa page : même
+ * Outils communs aux réponses d'IA.LTAIR (v0.907). Chaque sujet appelle le service qui fait déjà foi pour sa page : même
  * chiffre, mêmes droits (`assertPermission` et contrôle d'établissement sont dans ces services).
  */
 import { majuscule } from "@/lib/ialtair/texte";

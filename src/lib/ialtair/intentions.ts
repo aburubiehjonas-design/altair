@@ -1,5 +1,5 @@
 /**
- * Catalogue des questions comprises par IA.LTAIR (v0.893). Aucune réponse n'est inventée : chaque sujet correspond à un
+ * Catalogue des questions comprises par IA.LTAIR (v0.907). Aucune réponse n'est inventée : chaque sujet correspond à un
  * calcul déjà fait par ALTAIR, avec le droit et la page de ce calcul. Un sujet non reconnu est dit « non compris ».
  *
  * Un motif est une expression cherchée dans la question normalisée ; `poids` départage deux sujets proches (« masse

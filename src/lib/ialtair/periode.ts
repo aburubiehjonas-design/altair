@@ -1,5 +1,5 @@
 /**
- * Périodes dites en français (IA.LTAIR, v0.893) : « hier », « la semaine dernière », « du 1er au 15 novembre », « en 2025 ».
+ * Périodes dites en français (IA.LTAIR, v0.907) : « hier », « la semaine dernière », « du 1er au 15 novembre », « en 2025 ».
  * Règle pure sur un texte déjà passé par `normaliser`. Une période en cours s'arrête à hier (jours terminés), comme sur
  * l'accueil : une journée entamée ne se compare pas à une journée entière. Les comparaisons portent sur la même durée.
  */

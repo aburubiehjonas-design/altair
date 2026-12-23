@@ -1,5 +1,5 @@
 /**
- * Règles d'IA.LTAIR (v0.893, reprises de la v0.98) : jours de vente inhabituels, rythme du mois, prix d'un plat.
+ * Règles d'IA.LTAIR (v0.907, reprises de la v0.98) : jours de vente inhabituels, rythme du mois, prix d'un plat.
  * Fonctions pures, aucun flottant, aucun service d'IA. Moins de données que le minimum : aucune conclusion.
  */
 import { D, Money, addDays, type DecimalInput } from "@/lib/finance";

@@ -1,5 +1,5 @@
 /**
- * IA.LTAIR, l'assistant de direction (v0.893). Pas de service d'IA : la question est lue par des règles
+ * IA.LTAIR, l'assistant de direction (v0.907). Pas de service d'IA : la question est lue par des règles
  * (`src/lib/ialtair`), la réponse vient des calculs déjà faits par ALTAIR, avec leurs sources. Coût par question : zéro.
  *
  * - Lecture seule : aucune donnée du restaurant n'est modifiée ; une demande d'action ouvre la page où la personne confirme.

@@ -1,5 +1,5 @@
 /**
- * Réponses d'IA.LTAIR qui croisent plusieurs modules (v0.893) : points anormaux, pistes de rentabilité, compte rendu.
+ * Réponses d'IA.LTAIR qui croisent plusieurs modules (v0.907) : points anormaux, pistes de rentabilité, compte rendu.
  * Chaque point garde son constat, son origine et la page où agir. Un impact n'est chiffré que s'il se calcule ; les
  * hypothèses sont écrites. Rien n'est fait à la place de la personne. Un droit ou un module absent retire son point.
  */

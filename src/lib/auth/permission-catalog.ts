@@ -187,7 +187,7 @@ export const PERMISSION_GROUPS: PermissionGroup[] = [
         code: "ai.use",
         label: "Assistant IA (sur ses propres données)",
         retired: true,
-      } /* sans effet depuis IA.LTAIR (v0.893) : chacun interroge ce que ses autres droits lui montrent déjà */,
+      } /* sans effet depuis IA.LTAIR (v0.907) : chacun interroge ce que ses autres droits lui montrent déjà */,
       { code: "automations.manage", label: "Automatisations", modules: [] },
       {
         code: "feedback.use",

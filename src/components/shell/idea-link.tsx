@@ -3,7 +3,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 
 /** Petit logo IA.LTAIR en haut de chaque écran (ampoule jusqu'à la v0.800). `assistant` : il ouvre les questions sur les
-    chiffres (v0.893) ; sinon, une idée ou une demande à l'équipe ALTAIR. La page d'où l'on vient est gardée dans les deux cas.
+    chiffres (v0.907) ; sinon, une idée ou une demande à l'équipe ALTAIR. La page d'où l'on vient est gardée dans les deux cas.
     Relief et ciel animés en CSS seul (`.ia-chip`) : ce fichier est chargé sur tous les écrans. */
 export function IdeaLink({ assistant = false }: { assistant?: boolean }) {
   const path = usePathname() ?? "/";
