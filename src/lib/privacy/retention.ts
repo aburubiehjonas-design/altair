@@ -195,6 +195,8 @@ export const DEVICE_MONTHS = 12;
 export const THROTTLE_HOURS = 24;
 /** Sessions et codes de connexion : effacés 30 jours après leur expiration. */
 export const EXPIRED_SESSION_DAYS = 30;
+/** Conversations avec IA.LTAIR : effacées un an après la dernière question (v0.907). */
+export const CONVERSATION_DAYS = 365;
 /**
  * Adresse IP du journal « qui a fait quoi » : effacée 1 an après l'action (choix du porteur du 16/12/2026, v0.498).
  * Le reste de la ligne est gardé : le journal est une preuve. La durée est aussi inscrite en base (garde de `audit_log`).

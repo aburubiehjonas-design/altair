@@ -7,6 +7,8 @@
 - [x] Audit 360° Achats, lots 1 et 2 (v0.911) : une seule règle du colis de commande, produit non compté jamais annoncé en rupture, avoirs partiels relancés, reliquat dans le budget du poste.
 - [x] Audit 360°, chantier 16, notifications (v0.912) : cloche en direct, liste par jour, silence de la nuit, doublons, bonne application, réglages au téléphone, Mon espace.
 - [ ] Notifications : un téléphone rattaché à toutes les sociétés de la personne (migration, K-901).
+- [x] IA.LTAIR, assistant de direction (v0.913, chantier 15 de l'audit 360°) : questions, comptes rendus, points anormaux, pistes de rentabilité, historique privé ; ciel 3D allégé.
+- [ ] IA.LTAIR : enrichir les tournures comprises avec les questions réelles (K-915).
 - [x] Audit 360°, chantier 12, lots 2 et 3 (v0.895) : envois uniques sur tous les processus, vérification du journal bornée, 308 clés « même restaurant » de plus.
 - [x] Audit 360°, chantier 13 (v0.910) : cybersécurité, C13-001 à C13-006 (droits individuels, état civil, masse salariale du rôle RH, refus propre en Marketing, rafale de connexions).
 - [x] Appli POINTEUSE, tours 1 à 8 (v0.894) : écran toujours allumé, demandes indépendantes (route `/tablette/borne`), démarrage sans réseau, refus nommés, heure d'ALTAIR, tablette retirée expliquée ; pages du responsable en cartes, service en cours, pointages gardés acceptés depuis l'émargement, téléphone et QR code par la route `/moi/pointer/envoi`.

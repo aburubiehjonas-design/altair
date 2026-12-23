@@ -1,0 +1,107 @@
+/**
+ * Outils communs aux réponses d'IA.LTAIR (v0.907). Chaque sujet appelle le service qui fait déjà foi pour sa page : même
+ * chiffre, mêmes droits (`assertPermission` et contrôle d'établissement sont dans ces services).
+ */
+import { majuscule } from "@/lib/ialtair/texte";
+import type { AccessContext } from "@/lib/auth/permissions";
+import { D, toDecimal, type Figure } from "@/lib/finance";
+import { comparaisons, nbJours, periodeParDefaut, periodeTexte, type PeriodeLue } from "@/lib/ialtair/periode";
+import { INTENTION, type IntentionId } from "@/lib/ialtair/intentions";
+import { avertissements, certitudeDe, sourcesDe, type Bloc, type Chiffre, type Lien } from "@/lib/ialtair/reponse";
+import type { PackCode } from "@/lib/modules/packs";
+
+/** Établissements lus un par un (HACCP, planning, stock) : au-delà, la réponse dit lesquels ont été lus. */
+export const SITES_MAX = 6;
+/** Lignes d'un tableau de réponse. */
+export const LIGNES_MAX = 8;
+
+export interface Demande {
+  ctx: AccessContext;
+  sites: { id: string; name: string }[];
+  ids: string[];
+  /** Nombre d'établissements accessibles : la portée n'est écrite que s'il y en a plusieurs. */
+  total: number;
+  today: string;
+  now: Date;
+  /** Question normalisée et corrigée. */
+  texte: string;
+  /** Période écrite dans la question (ou reprise de la question d'avant) ; null = période habituelle du sujet. */
+  periode: PeriodeLue | null;
+  /** Comparaison demandée en toutes lettres (« novembre par rapport à octobre »). */
+  contre: PeriodeLue | null;
+  packs: readonly PackCode[];
+  isDemo: boolean;
+}
+export type Reponseur = (d: Demande) => Promise<Bloc>;
+
+export const periodeDe = (d: Demande, sujet: IntentionId): PeriodeLue =>
+  d.periode ?? periodeParDefaut(INTENTION[sujet].defaut ?? "mois", d.today);
+
+const sitesTexte = (d: Demande) =>
+  d.total <= 1 ? null : d.sites.length === d.total ? "tous les établissements" : d.sites.map((s) => s.name).join(", ");
+
+export const portee = (d: Demande, p: PeriodeLue | null, entiere = false): string | null =>
+  [p ? periodeTexte(entiere ? p.entiere : p.period) : null, sitesTexte(d)].filter(Boolean).join(" · ") || null;
+
+/** Lien vers la page du sujet, avec la même période et le même établissement. */
+export function lienPeriode(d: Demande, href: string, label: string, p: PeriodeLue | null): Lien {
+  const q = new URLSearchParams();
+  if (d.sites.length === 1 && d.total > 1) q.set("e", d.sites[0]!.id);
+  if (p) {
+    q.set("from", p.period.from);
+    q.set("to", p.period.to < d.today || p.period.to === p.period.from ? p.period.to : d.today);
+  }
+  return { href: q.size ? `${href}?${q}` : href, label };
+}
+export const lienSite = (d: Demande, href: string, label: string): Lien => lienPeriode(d, href, label, null);
+
+/** Une période entièrement à venir n'a pas de réalisé : le sujet « prévision » répond à sa place. */
+export const aVenir = (d: Demande, p: PeriodeLue) => p.period.from > d.today;
+
+/** Les deux périodes de comparaison ; celle écrite dans la question passe devant. */
+export function references(d: Demande, p: PeriodeLue) {
+  const c = comparaisons(p);
+  if (!d.contre) return { ...c, avantDit: majuscule(c.avantDit) };
+  return { avant: d.contre.period, avantDit: majuscule(d.contre.dit), an: c.an, anDit: c.anDit };
+}
+
+export function blocChiffres(
+  sujet: IntentionId,
+  d: Demande,
+  p: PeriodeLue | null,
+  b: { texte: string; chiffres: Chiffre[] } & Partial<Bloc>,
+): Bloc {
+  const figures = b.chiffres.map((c) => c.figure);
+  return {
+    sujet,
+    titre: INTENTION[sujet].label,
+    portee: portee(d, p),
+    sources: sourcesDe(figures),
+    certitude: certitudeDe(figures),
+    ...b,
+    aSavoir: [
+      ...(p?.parDefaut ? [`Pas de période dans votre question : j'ai pris ${p.dit}.`] : []),
+      ...(p?.enCours && nbJours(p.entiere) > 1 && p.period.to < d.today
+        ? ["Période en cours : calcul arrêté à hier soir, comparé à la même durée."]
+        : []),
+      ...(b.aSavoir ?? avertissements(figures)),
+    ],
+  };
+}
+
+/**
+ * Marchandises (nourriture et boissons) sous 12 % du CA : aucun restaurant ne tourne ainsi, des factures d'achat ne sont pas
+ * encore saisies. Sans ce contrôle, un mois en cours paraîtrait excellent alors qu'il est seulement incomplet.
+ */
+export const MARCHANDISES_PLANCHER = new D(12);
+export const ACHATS_INCOMPLETS =
+  "Le coût des marchandises est trop bas pour être vrai : des factures d'achat de la période ne sont sans doute pas encore enregistrées.";
+export const partMarchandises = (r: { costOfGoods: Figure; revenueHt: Figure }): D | null => {
+  if (r.revenueHt.value === null || r.costOfGoods.value === null) return null;
+  const ca = toDecimal(r.revenueHt.value);
+  return ca.gt(0) ? toDecimal(r.costOfGoods.value).div(ca).times(100) : null;
+};
+export const achatsIncomplets = (r: { costOfGoods: Figure; revenueHt: Figure }) =>
+  partMarchandises(r)?.lt(MARCHANDISES_PLANCHER) ?? false;
+
+export const absent = (f: Figure) => f.value === null;

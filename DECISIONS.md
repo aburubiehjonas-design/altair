@@ -1073,6 +1073,12 @@ Conséquences : ALTAIR n'envoie rien sur WhatsApp ; le compteur montre seulement
 - Décision : la personne le fait seule, mot de passe et mot à taper. Accès, e-mail, identifiant, mot de passe, appareils et réglages sont effacés. Son nom reste sur les relevés, signatures et le journal (obligation de traçabilité du restaurant, article 17.3 b) ; sa fiche salarié suit les durées légales de l'employeur (le nom du compte est effacé avec elle), et l'employeur peut lui rouvrir un accès. Le propriétaire et les administrateurs sont prévenus.
 - Le propriétaire ne se supprime pas : il transfère la direction ou ferme le compte du restaurant (délai de 30 jours). L'équipe ALTAIR non plus.
 - Mot de passe : 12 caractères au moins (ADR-320) inchangé. Pas de double authentification pour les comptes ordinaires (ADR-205).
+## ADR-390 : IA.LTAIR répond par des règles et des calculs, sans service d'IA (v0.913, 23/12/2026)
+- **Contexte** : l'audit 360° demande un assistant de direction qui justifie ses chiffres. Le porteur ne paie aucune clé d'IA, et l'ancien assistant à clé a été retiré (v0.760).
+- **Décision** : la question est lue par des règles (sujets, périodes, établissement, fautes de frappe) ; chaque chiffre est un `Figure` rendu par le service du module. Le texte est écrit à partir des chiffres, jamais l'inverse. L'écran dit qu'aucune IA ne répond.
+- **Conséquences** : coût nul, réponse en 0,1 à 0,3 s, aucune donnée transmise, aucun chiffre inventé ; en échange, une tournure inconnue n'est pas comprise et le dit. Lecture seule : une demande d'action ouvre la page où la personne confirme.
+- **Retour arrière** : retirer la page et remettre le logo vers `/idees` ; aucune migration à défaire.
+
 ## ADR-385 : protections valables pour plusieurs processus, liens entre restaurants verrouillés (v0.895, 23/12/2026)
 - Contexte : la production tourne avec deux processus (`scripts/cluster-server.cjs`), mais les gardes « déjà en cours », les clés d'envoi et l'oubli des caches étaient écrits en mémoire, donc pour un seul.
 - Décision : une protection qui doit tenir partout passe par PostgreSQL. `siLibre` (`src/lib/db/verrou.ts`, verrou consultatif sur une connexion à part) pour « une seule fois en même temps » ; la table `envois_uniques` pour « une seule fois tout court ». Un simple cache peut rester en mémoire s'il est vidé par `oublierPartout`.
