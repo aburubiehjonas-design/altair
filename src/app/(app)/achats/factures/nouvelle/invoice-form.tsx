@@ -10,6 +10,7 @@ import { computePurchaseTotals } from "@/lib/finance/purchase";
 import { Money, formatEUR } from "@/lib/finance/money";
 import { formatVatRate } from "@/lib/finance/format";
 import { useKeptSubmit } from "@/components/ui/kept-submit";
+import { sansCoupure } from "@/lib/web/coupure-reseau";
 
 type Supplier = { id: string; name: string; defaultCategory: string; paymentTermsDays: number | null };
 type Item = { name: string; unit: string; category: string };
@@ -80,7 +81,7 @@ export function InvoiceForm({
   defaults: { establishmentId: string; supplierId: string; invoiceDate: string };
   prefill?: InvoicePrefill;
 }) {
-  const [state, action, pending] = useActionState<ActionState, FormData>(createInvoiceAction, {
+  const [state, action, pending] = useActionState<ActionState, FormData>(sansCoupure(createInvoiceAction), {
     status: "idle",
     message: null,
     fieldErrors: {},

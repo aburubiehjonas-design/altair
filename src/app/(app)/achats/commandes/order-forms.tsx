@@ -44,7 +44,7 @@ export function NewOrderForm({
   suppliers: { id: string; name: string; cutoff: string | null; lead: number | null }[];
   defaults: { establishmentId: string; supplierId: string; expectedDate: string; today: string };
 }) {
-  const [s, a, p] = useActionState(createOrderAction, idle);
+  const [s, a, p] = useActionState(sansCoupure(createOrderAction), idle);
   const aSubmit = useKeptSubmit(s, a);
   const [sup, setSup] = useState(defaults.supplierId);
   const cur = suppliers.find((x) => x.id === sup);
@@ -207,7 +207,7 @@ export function OrderEditor({
     email?: string | null;
   };
 }) {
-  const [s, a, p] = useActionState(saveOrderAction, idle);
+  const [s, a, p] = useActionState(sansCoupure(saveOrderAction), idle);
   const aSubmit = useKeptSubmit(s, a);
   const [head, setHead] = useState({ expectedDate: initial.expectedDate, comment: initial.comment });
   const startRows = useMemo(() => {
@@ -598,7 +598,7 @@ export function ReceptionForm({
   prefill?: Record<string, { quantity: string; unitPriceHt: string | null }> | null;
   deliveryNoteNumber?: string | null;
 }) {
-  const [s, a, p] = useActionState(receiveOrderAction, idle);
+  const [s, a, p] = useActionState(sansCoupure(receiveOrderAction), idle);
   const offline = useOfflineQueue(`reception.${orderId}`, receiveOrderAction);
   const aSubmit = useKeptSubmit(s, a);
   const lines = rawLines.map(inPacks);
@@ -1047,7 +1047,7 @@ export function ReceptionForm({
 }
 
 export function CancelOrderForm({ id }: { id: string }) {
-  const [s, a, p] = useActionState(cancelOrderAction, idle);
+  const [s, a, p] = useActionState(sansCoupure(cancelOrderAction), idle);
   const aSubmit = useKeptSubmit(s, a);
   const [open, setOpen] = useState(false);
   if (!open)
@@ -1087,7 +1087,7 @@ export function PrintButton() {
 
 /** Commander à nouveau : mêmes produits et quantités, derniers prix connus, nouveau brouillon à vérifier avant validation. */
 export function ReorderForm({ id, defaultDate, today }: { id: string; defaultDate: string; today: string }) {
-  const [s, action, pending] = useActionState(reorderAction, idle);
+  const [s, action, pending] = useActionState(sansCoupure(reorderAction), idle);
   const actionSubmit = useKeptSubmit(s, action);
   return (
     <form action={action} onSubmit={actionSubmit} className="space-y-2" data-reorder-form>

@@ -27,6 +27,7 @@ import { ALLERGENS, allergenLabel, mergeAllergens } from "@/lib/recipes/allergen
 import { useKeptSubmit } from "@/components/ui/kept-submit";
 import { guessRecipeCategoryKey, recipeCategoryIconUrl } from "@/lib/recipes/categories";
 import { shrinkPhoto } from "@/lib/web/shrink-photo";
+import { sansCoupure } from "@/lib/web/coupure-reseau";
 
 export type RecipeCategoryOption = { id: string; key: string | null; name: string; icon: string };
 
@@ -99,7 +100,7 @@ export function RecipeForm({
   defaultMarginPct: string;
   categories?: RecipeCategoryOption[];
 }) {
-  const [state, action, pending] = useActionState<StockState, FormData>(saveRecipeAction, {
+  const [state, action, pending] = useActionState<StockState, FormData>(sansCoupure(saveRecipeAction), {
     status: "idle",
     message: null,
   });

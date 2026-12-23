@@ -158,7 +158,7 @@ export function IssueForm({
 }
 
 export function IssueStatusForm({ id, status }: { id: string; status: string }) {
-  const [s, action, pending] = useActionState(setIssueStatusAction, idle);
+  const [s, action, pending] = useActionState(sansCoupure(setIssueStatusAction), idle);
   const actionSubmit = useKeptSubmit(s, action);
   return (
     <div className="space-y-3">
@@ -210,7 +210,7 @@ export function InterventionForm({
   today: string;
   defaultKind?: string;
 }) {
-  const [s, action, pending] = useActionState(recordInterventionAction, idle);
+  const [s, action, pending] = useActionState(sansCoupure(recordInterventionAction), idle);
   const actionSubmit = useKeptSubmit(s, action);
   const ref = useRef<HTMLFormElement>(null);
   useEffect(() => {
@@ -316,7 +316,7 @@ export function QuoteForm({
   today: string;
   defaultRepairer?: string | null;
 }) {
-  const [s, action, pending] = useActionState(addQuoteAction, idle);
+  const [s, action, pending] = useActionState(sansCoupure(addQuoteAction), idle);
   const ref = useRef<HTMLFormElement>(null);
   useEffect(() => {
     if (s.status === "success") ref.current?.reset();
@@ -373,7 +373,7 @@ export function QuoteForm({
 
 /** Valider ou refuser un devis (direction). */
 export function DecideQuoteForm({ id }: { id: string }) {
-  const [s, action, pending] = useActionState(decideQuoteAction, idle);
+  const [s, action, pending] = useActionState(sansCoupure(decideQuoteAction), idle);
   const [refusing, setRefusing] = useState(false);
   return (
     <div className="space-y-2" data-decide-quote>
@@ -430,7 +430,7 @@ export function PickPennylaneInvoice({
   recordId: string;
   label: string;
 }) {
-  const [s, action, pending] = useActionState(attachInvoiceAction, idle);
+  const [s, action, pending] = useActionState(sansCoupure(attachInvoiceAction), idle);
   return (
     <form action={action} className="inline">
       <input type="hidden" name="issueId" value={issueId} />
@@ -455,7 +455,7 @@ export function InvoiceForm({
   today: string;
   withKind?: boolean;
 }) {
-  const [s, action, pending] = useActionState(attachInvoiceAction, idle);
+  const [s, action, pending] = useActionState(sansCoupure(attachInvoiceAction), idle);
   const ref = useRef<HTMLFormElement>(null);
   useEffect(() => {
     if (s.status === "success") ref.current?.reset();
@@ -519,7 +519,7 @@ export function InvoiceForm({
 }
 
 export function DetachInvoiceForm({ id }: { id: string }) {
-  const [s, action, pending] = useActionState(detachInvoiceAction, idle);
+  const [s, action, pending] = useActionState(sansCoupure(detachInvoiceAction), idle);
   const [open, setOpen] = useState(false);
   if (!open)
     return (

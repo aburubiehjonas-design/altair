@@ -105,7 +105,7 @@ export function CreditRequestForm({
   /** Prix mercuriale du fournisseur par produit (prix par unité de stock), pour préremplir une erreur de prix. */
   mercuriale?: Record<string, string>;
 }) {
-  const [s, a, p] = useActionState(createCreditRequestAction, idle);
+  const [s, a, p] = useActionState(sansCoupure(createCreditRequestAction), idle);
   const aSubmit = useKeptSubmit(s, a);
   const locked = !!(defaults.purchaseOrderId || defaults.invoiceId);
   const [head, setHead] = useState({
@@ -442,7 +442,7 @@ export function CreditRequestForm({
 }
 
 export function CloseCreditForm({ id, partial = false }: { id: string; partial?: boolean }) {
-  const [s, a, p] = useActionState(closeCreditRequestAction, idle);
+  const [s, a, p] = useActionState(sansCoupure(closeCreditRequestAction), idle);
   const aSubmit = useKeptSubmit(s, a);
   const [mode, setMode] = useState<"refused" | "cancelled" | null>(null);
   if (!mode)
@@ -561,7 +561,7 @@ export function CreditReceiptForm({
   /** Avoir lu dans Pennylane (lot 3) : numéro, date et montant HT proposés, à confirmer d'un clic. */
   prefill?: { key: string; number: string; date: string; amountHt: string | null };
 }) {
-  const [s, a, p] = useActionState(recordCreditReceiptAction, idle);
+  const [s, a, p] = useActionState(sansCoupure(recordCreditReceiptAction), idle);
   const aSubmit = useKeptSubmit(s, a);
   const fid = prefill ? `${id}-${prefill.key}` : id;
   // Audit Achats 21/12 (4 tours) : un montant au-delà de ce qui reste demandé (500 au lieu de 5,00) gonflait « l'argent
@@ -643,7 +643,7 @@ export function CreditReceiptForm({
 
 /** Retirer un avoir noté par erreur (motif obligatoire, l'avoir reste visible barré dans l'historique). */
 export function CancelReceiptForm({ receiptId }: { receiptId: string }) {
-  const [s, a, p] = useActionState(cancelCreditReceiptAction, idle);
+  const [s, a, p] = useActionState(sansCoupure(cancelCreditReceiptAction), idle);
   const aSubmit = useKeptSubmit(s, a);
   const [open, setOpen] = useState(false);
   if (!open)
@@ -666,7 +666,7 @@ export function CancelReceiptForm({ receiptId }: { receiptId: string }) {
 
 /** Accepter l'avoir partiel comme solde : décision d'un responsable, avec un motif. */
 export function WaiveRemainderForm({ id, remaining }: { id: string; remaining: string }) {
-  const [s, a, p] = useActionState(waiveCreditRemainderAction, idle);
+  const [s, a, p] = useActionState(sansCoupure(waiveCreditRemainderAction), idle);
   const aSubmit = useKeptSubmit(s, a);
   const [open, setOpen] = useState(false);
   if (!open)
