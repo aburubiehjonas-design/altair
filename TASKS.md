@@ -409,7 +409,7 @@
 - [ ] Rapprocher un export Cashpad réel et des pièces Pennylane pilote, puis valider le parcours anti-impayés.
 - [ ] Ajouter preuve de règlement, clôture financière et relance, puis brouillons et validation du Flash.
 
-## Terminé (23/12/2026, v0.814 « Applis store, nouveau tour d'audit »)
+## Terminé (23/12/2026, v0.819 « Applis store, nouveau tour d'audit »)
 - [x] Audit des 5 applis sur v0.805 : 0 erreur, 0 débordement ; borne POINTEUSE la nuit indique le service de la veille.
 - [ ] Avec Jonas : position demandée une fois sur iPhone (AP2-14), empreinte SHA-256 Google Play, texte MARKETING (AP2-18), essai notification Android.
 
