@@ -52,8 +52,8 @@ export async function getPayrollTracking(
     c = schema.clockEvents,
     p = schema.payrollParameters,
     se = schema.salesEntries;
-  const canSales = hasPermission(ctx.role, "sales.view");
-  const withDetail = hasPermission(ctx.role, "team.view");
+  const canSales = hasPermission(ctx, "sales.view");
+  const withDetail = hasPermission(ctx, "team.view");
   // Semaines entamées complètes : la position des heures dans la semaine fixe les majorations (FIN-PAYROLL-013).
   const wFrom = mondayOf(period.from),
     wTo = addDays(mondayOf(period.to), 6);

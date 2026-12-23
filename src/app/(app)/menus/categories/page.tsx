@@ -18,7 +18,7 @@ export default async function RecipeCategoriesPage() {
         eyebrow="Fiches techniques"
         title="Catégories"
         actions={
-          <Link href="/menus" className="text-sm text-muted hover:text-fg">
+          <Link href="/menus" className="text-sm text-muted hover:text-fg max-sm:hidden">
             ← Toutes les fiches
           </Link>
         }

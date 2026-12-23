@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { amountAt, fromSheet, proposedFor } from "@/lib/purchasing/cart-packs";
+import { amountAt, fromUnits, proposedFor } from "@/lib/purchasing/cart-packs";
 import { mergeCarts, sameCart, typedQuantity } from "@/lib/purchasing/cart-sync";
 import { isRedirect, keptSends } from "@/lib/purchasing/offline-send";
 import { parseReceptionDraft } from "@/lib/purchasing/reception-draft";
@@ -8,7 +8,7 @@ import { parseReceptionDraft } from "@/lib/purchasing/reception-draft";
 const it40 = {
   packSize: "40",
   packLabel: "Colis",
-  suggested: "2",
+  suggested: "80",
   offers: [
     { supplierId: "a", packSize: "40", packLabel: "Colis" },
     { supplierId: "b", packSize: "20", packLabel: "Carton" },
@@ -26,7 +26,7 @@ describe("Colis d'un fournisseur à l'autre", () => {
   });
   it("la quantité proposée est ramenée aux colis du fournisseur", () => {
     expect(proposedFor(it40, "b")).toBe("4");
-    expect(fromSheet(it40, "a", "2")).toBe("2");
+    expect(fromUnits(it40, "a", "80")).toBe("2");
     expect(proposedFor({ ...it40, suggested: null }, "b")).toBe("1");
   });
 });

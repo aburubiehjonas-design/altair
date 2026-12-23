@@ -154,7 +154,7 @@ export default async function MappingsPage({
       <PageHeader
         eyebrow="Fiches techniques"
         title="Ventes ↔ fiches"
-        description="Associez chaque produit vendu (libellé de caisse des ventes au format ALTAIR v2) à sa fiche technique. Ventes × fiches donnent la consommation théorique du stock et la matrice de menu engineering. La correspondance s'applique aussi aux ventes passées ; aucune vente n'est modifiée."
+        description="Associez chaque produit vendu (libellé de caisse) à sa fiche technique. Ventes × fiches donnent la consommation théorique du stock et la matrice de menu engineering. La correspondance s'applique aussi aux ventes passées ; aucune vente n'est modifiée."
       />
       {!canEdit && (
         <Alert tone="info" title="Votre rôle permet la consultation des correspondances, pas leur modification." />
@@ -228,7 +228,7 @@ export default async function MappingsPage({
           <p className="num mt-2 text-h2 font-bold leading-none tracking-[-0.035em]">
             {sold.hasV2 ? unmapped.length : "Donnée manquante"}
           </p>
-          <p className="mt-2 text-xs text-muted">Sur la période, ventes au format v2</p>
+          <p className="mt-2 text-xs text-muted">Sur la période, ventes détaillées par produit</p>
         </article>
         <article className="rounded-[var(--radius-card)] border border-border bg-surface p-5 shadow-xs">
           <h3 className="text-xs font-medium text-muted">Correspondances</h3>

@@ -21,7 +21,7 @@ import { registerCsv } from "@/lib/team/register-csv";
 import { complianceOverview, ComplianceError, type OverviewRow } from "@/lib/services/compliance/compliance";
 import { dossierPeriodError, haccpDossier } from "@/lib/services/haccp/haccp-dossier";
 import { duerpPdf, getDuerpVersion } from "@/lib/services/compliance/compliance-duerp";
-import { personnelRegister } from "@/lib/services/team/team";
+import { personnelRegister, seesCivilStatus } from "@/lib/services/team/team";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
 
@@ -273,7 +273,9 @@ export async function sosDossier(
     const name = safeZipName(["Personnel", `registre-du-personnel-${opts.today}.csv`], used);
     generated.push({
       name,
-      bytes: new TextEncoder().encode(registerCsv(rows, opts.external || !hasPermission(ctx, "team.sensitive"))),
+      bytes: new TextEncoder().encode(
+        registerCsv(rows, opts.external || !hasPermission(ctx, "team.sensitive"), !seesCivilStatus(ctx)),
+      ),
       compress: true,
     });
     included.push({

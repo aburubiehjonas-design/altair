@@ -4,7 +4,7 @@ import { deliverAllPending } from "@/lib/services/core/mail";
 import { runSupplierPaymentNotices } from "@/lib/services/purchasing/supplier-payment-notices";
 import { runPlanningNotices } from "@/lib/services/team/planning-notices";
 import { runMissedClockAlerts } from "@/lib/services/team/missed-clock";
-import { deliverPendingPush, purgeOldDeliveries } from "@/lib/services/core/notification-center";
+import { deliverPendingPush, purgeOldDeliveries, purgeOldNotifications } from "@/lib/services/core/notification-center";
 import { runPlanningSignatureAuto } from "@/lib/services/team/planning-signatures";
 import { runOrderTemplates } from "@/lib/services/purchasing/order-templates";
 import { runDeliveryAlerts } from "@/lib/services/purchasing/delivery-alerts";
@@ -589,6 +589,8 @@ export function schedulerSteps(now: Date): SchedulerStep[] {
       run: async () => {
         const pd = await purgeOldDeliveries(now);
         if (pd) info(`historique des notifications de plus de 180 jours effacé : ${pd}`);
+        const pn = await purgeOldNotifications(now);
+        if (pn) info(`notifications de plus d'un an effacées : ${pn}`);
       },
     },
     // Comptes dont le propriétaire a demandé la fermeture il y a 30 jours (AUTONOMIE-004) : tout est effacé.

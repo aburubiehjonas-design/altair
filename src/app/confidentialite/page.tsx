@@ -97,8 +97,13 @@ export default function PrivacyPage() {
           <li>
             <strong>Services reliés par le restaurant</strong>, seulement s&apos;il le fait : Pennylane (lecture, et les
             écritures que le restaurant demande lui-même : facture, catégorie, paiement, selon les droits de son jeton),
-            Google (fiche d&apos;établissement), Meta (Instagram, Facebook), et un assistant d&apos;IA si le restaurant
-            ajoute sa propre clé.
+            Google (fiche d&apos;établissement), Meta (Instagram, Facebook).
+          </li>
+          <li>
+            <strong>IA.LTAIR</strong> : les réponses sont calculées sur nos serveurs, par des règles, avec les données
+            que la personne a déjà le droit de voir. Aucune question ni aucun chiffre n&apos;est transmis à un service
+            d&apos;intelligence artificielle. Chaque personne voit et efface ses seules conversations ; elles sont
+            supprimées après douze mois sans question.
           </li>
           <li>
             <strong>Cartes de fidélité</strong> : si un client ajoute sa carte à Google Wallet, Google reçoit son

@@ -676,12 +676,21 @@ export async function applyPendingPriceLines(
   const pick = new Set(lines);
   const chosen = r.pending.filter((p) => pick.has(p.line) && p.itemId && p.newPrice);
   if (!chosen.length) throw new PriceListInboxError("Aucune ligne applicable cochée.");
+  // Prix datés du jour de réception, pas du jour de la vérification : une mercuriale vérifiée en retard ne remplace pas une plus
+  // récente (C03-028). En-tête de l'e-mail lu sans isolation (table de la plateforme), à partir du résultat de ce compte.
+  const [mail] = await withoutTenant(() =>
+    dbx
+      .select({ receivedAt: schema.priceListMails.receivedAt })
+      .from(schema.priceListMails)
+      .where(eq(schema.priceListMails.id, r.mailId)),
+  );
+  const now = new Date();
   const res = await applyPriceList(
     ctx,
     r.supplierId,
     {
       fileName: "Mercuriale reçue par e-mail (vérifiée)",
-      effectiveDate: todayParis(),
+      effectiveDate: todayParis(mail && mail.receivedAt < now ? mail.receivedAt : now),
       basis: "unit",
       lines: chosen.map((p) => ({ itemId: p.itemId!, priceHt: p.newPrice!, ref: p.ref })),
     },
@@ -708,7 +717,7 @@ export async function applyPendingPriceLines(
       after: { resultId: r.id, applied: res.applied, left: left.length },
     });
   });
-  return { applied: res.applied, left: left.length };
+  return { applied: res.applied, left: left.length, outdated: res.outdated };
 }
 
 /** Lignes restantes laissées de côté (rien n'est appliqué) : la mercuriale ne s'affiche plus comme à vérifier. */
