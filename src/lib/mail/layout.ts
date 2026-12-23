@@ -69,6 +69,19 @@ export function textToHtml(text: string): string {
         if (only && trimUrl(only[1]!).rest === "") {
           flush();
           parts.push(button(only[1]!));
+          continue;
+        }
+        // « Le planning est dans votre espace : https://… » : même bouton, une longue adresse est difficile à toucher.
+        const ending = /^(.*\S\s?:)\s+(https?:\/\/\S+)$/.exec(l);
+        const code = /^(.*\S\s?:)\s+(\d{6})$/.exec(l);
+        if (ending && !/https?:/.test(ending[1]!) && trimUrl(ending[2]!).rest === "") {
+          buf.push(inline(ending[1]!));
+          flush();
+          parts.push(button(ending[2]!));
+        } else if (code) {
+          buf.push(
+            `${inline(code[1]!)}<br><strong style="font-size:28px;line-height:1.5;letter-spacing:4px">${code[2]}</strong>`,
+          );
         } else buf.push(inline(l));
       }
       flush();
@@ -94,7 +107,7 @@ export function brandedHtml(text: string, o: LayoutOptions): string {
   const site = (o.site ?? siteUrl()).replace(/\/+$/, "");
   const host = site.replace(/^https?:\/\//, "");
   const header = o.platform
-    ? `<img src="${esc(site + LOGO_PATH)}" width="44" height="44" alt="ALTAIR" style="display:inline-block;vertical-align:middle;border:0;border-radius:10px">` +
+    ? `<img src="${esc(site + LOGO_PATH)}" width="44" height="44" alt="" style="display:inline-block;vertical-align:middle;border:0;border-radius:10px">` +
       `<span style="display:inline-block;vertical-align:middle;margin-left:12px;font-size:20px;font-weight:700;letter-spacing:2px;color:${NAVY}">${BRAND_NAME}</span>`
     : `<span style="font-size:18px;font-weight:700;color:${INK}">${esc(o.sender)}</span>`;
   return `<!DOCTYPE html>
