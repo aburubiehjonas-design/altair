@@ -426,6 +426,11 @@ button:not(:disabled), [role="button"], summary, label[for] { cursor: pointer; }
   :root:has([data-planning-grid]) .page-subnav { display: block; }
   :root:has([data-planning-grid]) .nav-item { justify-content: center; padding-left: 0; padding-right: 0; }
 }
+/* Aide de la page (audit 360°, chantier 17) : à l'ordinateur, la page laisse la place au volet. Le bouton dont parle le guide
+   n'est donc jamais caché derrière lui. */
+@media (min-width: 1280px) {
+  .app-grid:has(> dialog[data-page-help][open]) { padding-right: 396px; }
+}
 /* Un seul choix du restaurant (UX lot 2c, UX-10) : quand l'en-tête montre un restaurant précis, le choix répété dans la page
    disparaît (la page lit le même choix). Il reste quand l'en-tête est sur « Tous » et que la page veut un seul restaurant.
    Téléphone : pas de bouton dans l'en-tête (place du module) ; le choix fait dans une page vaut pour tous les modules. */

@@ -15,6 +15,8 @@
 **23/12/2026 (v0.925)** : Marketing, audit 360° (chantier 04), tour 3 : fiche client certaine à l'inscription fidélité et accessibilité.
 
 **23/12/2026 (v0.904)** : Marketing, audit 360° (chantier 04), tour 1 : publications vues par mois, idées qui préparent le texte et la photo, reprise d'un seul réseau, story modifiable, recherche des membres fidélité, doublons de clients justes.
+**23/12/2026 (v0.929.0)** : centre d'aide (audit 360°, chantier 17) : 94 guides pas à pas, 36 mots expliqués, aide sur chaque page, tablette et Mon espace compris. Règle : un bouton renommé doit l'être aussi dans `src/lib/help/` (un test le dit).
+
 **23/12/2026 (v0.902)** : base de données : effacer un client fonctionne aussi après la restauration d'une sauvegarde.
 **23/12/2026 (v0.895)** : base de données : envois jamais enregistrés deux fois, données de deux restaurants impossibles à mélanger, tâches de nuit prêtes pour 1 000 restaurants.
 **23/12/2026 (v0.910)** : audit 360°, chantier 13 (cybersécurité) : accès individuels appliqués partout, état civil réservé aux personnes qui gèrent les dossiers, limite d'essais de connexion tenue même sous une rafale.

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { CalendarCheck, ChevronRight, LayoutGrid, Lightbulb, PenLine, UserCog } from "lucide-react";
+import { CalendarCheck, ChevronRight, CircleHelp, LayoutGrid, Lightbulb, PenLine, UserCog } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { CORRECTION_FIELDS, myProfile } from "@/lib/services/team/employee-space";
 import { categoryLabel, contractKindLabel } from "@/lib/team/hr";
@@ -50,19 +50,35 @@ export default async function MyProfilePage() {
   );
   // Idées et demandes à l'équipe ALTAIR : aussi pour un compte « Mon planning » seul, même sans fiche salarié reliée.
   const ideas = (
-    <Link
-      href="/idees?depuis=/mon-planning/moi"
-      className="mb-4 flex items-center gap-3 rounded-2xl border border-border bg-surface px-4 py-3 shadow-xs hover:border-border-strong"
-      data-idee-link
-    >
-      <span className="flex-1 text-sm">
-        <span className="block font-semibold text-fg">
-          <Lightbulb aria-hidden className="inline h-4 w-4 -mt-0.5 shrink-0" /> IA.LTAIR
+    <>
+      {/* Audit 360° (chantier 17) : ce compte n'ouvre pas la page Aide d'ALTAIR, il a la sienne. */}
+      <Link
+        href="/mon-planning/aide"
+        className="mb-4 flex items-center gap-3 rounded-2xl border border-border bg-surface px-4 py-3 shadow-xs hover:border-border-strong"
+        data-mon-aide-link
+      >
+        <span className="flex-1 text-sm">
+          <span className="block font-semibold text-fg">
+            <CircleHelp aria-hidden className="inline h-4 w-4 -mt-0.5 shrink-0" /> Aide
+          </span>
+          <span className="block text-xs text-muted">Mes horaires, un congé, ma fiche de paie : comment faire</span>
         </span>
-        <span className="block text-xs text-muted">Une fonction qui manque, un écran à changer</span>
-      </span>
-      <ChevronRight className="h-4 w-4 text-muted" aria-hidden />
-    </Link>
+        <ChevronRight className="h-4 w-4 text-muted" aria-hidden />
+      </Link>
+      <Link
+        href="/idees?depuis=/mon-planning/moi"
+        className="mb-4 flex items-center gap-3 rounded-2xl border border-border bg-surface px-4 py-3 shadow-xs hover:border-border-strong"
+        data-idee-link
+      >
+        <span className="flex-1 text-sm">
+          <span className="block font-semibold text-fg">
+            <Lightbulb aria-hidden className="inline h-4 w-4 -mt-0.5 shrink-0" /> IA.LTAIR
+          </span>
+          <span className="block text-xs text-muted">Une fonction qui manque, un écran à changer</span>
+        </span>
+        <ChevronRight className="h-4 w-4 text-muted" aria-hidden />
+      </Link>
+    </>
   );
   // Audit 360° (C18-009) : identifiant, autres appareils, données et suppression du compte, aussi pour un salarié.
   const account = (
