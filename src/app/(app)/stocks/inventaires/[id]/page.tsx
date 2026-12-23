@@ -88,7 +88,7 @@ export default async function InventoryPage({
         actions={
           <div className="flex items-center gap-3">
             {draft ? <Badge tone="warning">Brouillon</Badge> : <Badge tone="success">Validé</Badge>}
-            <Link href="/stocks/inventaires" className="text-sm text-muted hover:text-fg">
+            <Link href="/stocks/inventaires" className="text-sm text-muted hover:text-fg max-sm:hidden">
               ← Inventaires
             </Link>
           </div>

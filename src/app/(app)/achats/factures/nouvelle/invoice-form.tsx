@@ -6,6 +6,7 @@ import { createInvoiceAction, type ActionState } from "../../actions";
 import { Alert, Button, Input, Label, Select } from "@/components/ui/primitives";
 import { EXPENSE_CATEGORIES } from "@/lib/finance/operating-result";
 import { FR_VAT_RATES } from "@/lib/finance/vat";
+import { totalsHint } from "@/lib/purchasing/invoice-preview";
 import { computePurchaseTotals } from "@/lib/finance/purchase";
 import { Money, formatEUR } from "@/lib/finance/money";
 import { formatVatRate } from "@/lib/finance/format";
@@ -129,7 +130,8 @@ export function InvoiceForm({
           : null;
       return { ok: true as const, t, lineHt: t.lines.map((l) => l.lineHt), gap };
     } catch (e) {
-      return { ok: false as const, error: (e as Error).message };
+      const hint = totalsHint(lines.map((l) => ({ quantity: norm(l.quantity), unitPriceHt: norm(l.unitPriceHt) })));
+      return { ok: false as const, error: hint ?? `Totaux : ${(e as Error).message}` };
     }
   }, [lines, head.printedTtc]);
 
@@ -418,7 +420,7 @@ export function InvoiceForm({
             </dl>
           ) : (
             <p className="rounded-xl border border-dashed border-border bg-surface-2/60 px-3 py-2.5 text-meta leading-snug text-muted">
-              Totaux : {preview.error}
+              {preview.error}
             </p>
           )}
           {preview.ok && preview.gap && !preview.gap.isZero() && (

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { phoneCardsClass } from "@/components/ui/phone-cards";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { OTHER, OtherEstablishment, unlessOtherEstablishment } from "@/components/purchasing/other-establishment";
@@ -95,7 +96,7 @@ export default async function OrderGroupPage({ params }: { params: Promise<{ id:
           Bons par établissement
         </CardTitle>
         <div className="overflow-x-auto">
-          <table className={tableClass}>
+          <table className={`${tableClass} ${phoneCardsClass}`}>
             <thead>
               <tr>
                 <th>Établissement</th>
@@ -110,10 +111,18 @@ export default async function OrderGroupPage({ params }: { params: Promise<{ id:
               {orders.map(({ order: o, establishment: e, lines }) => (
                 <tr key={o.id} data-group-order={e.name}>
                   <td className="font-medium">{e.name}</td>
-                  <td className="num text-right">{lines.length}</td>
-                  <td className="num text-right">{formatEUR(Money.of(o.linesHt))}</td>
-                  <td className="num text-right">{formatEUR(Money.of(o.deliveryFeeHt))}</td>
-                  <td className="num text-right font-medium">{formatEUR(Money.of(o.totalHt))}</td>
+                  <td data-label="Produits" className="num text-right">
+                    {lines.length}
+                  </td>
+                  <td data-label="Montant HT" className="num text-right">
+                    {formatEUR(Money.of(o.linesHt))}
+                  </td>
+                  <td data-label="Part de livraison" className="num text-right">
+                    {formatEUR(Money.of(o.deliveryFeeHt))}
+                  </td>
+                  <td data-label="Total HT" className="num text-right font-medium">
+                    {formatEUR(Money.of(o.totalHt))}
+                  </td>
                   <td>
                     <Link href={`/achats/commandes/${o.id}`} className="text-accent">
                       {o.number ?? (draft && manage ? "Compléter" : "Brouillon")}
@@ -125,9 +134,15 @@ export default async function OrderGroupPage({ params }: { params: Promise<{ id:
               <tr className="font-semibold">
                 <td>Total</td>
                 <td />
-                <td className="num text-right">{formatEUR(totals.linesHt)}</td>
-                <td className="num text-right">{formatEUR(totals.feeHt)}</td>
-                <td className="num text-right">{formatEUR(totals.totalHt)}</td>
+                <td data-label="Montant HT" className="num text-right">
+                  {formatEUR(totals.linesHt)}
+                </td>
+                <td data-label="Part de livraison" className="num text-right">
+                  {formatEUR(totals.feeHt)}
+                </td>
+                <td data-label="Total HT" className="num text-right">
+                  {formatEUR(totals.totalHt)}
+                </td>
                 <td />
               </tr>
             </tbody>

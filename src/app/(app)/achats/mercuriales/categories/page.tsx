@@ -46,7 +46,7 @@ export default async function CategoriesPage() {
         title="Catégories"
         description="Ajoutez, rangez, renommez ou supprimez vos catégories, changez leur icône ou importez votre propre image. Visible dans Commander et Mercuriales."
         actions={
-          <Link href="/achats/mercuriales" className={buttonClass("secondary", "sm") + " h-10"}>
+          <Link href="/achats/mercuriales" className={buttonClass("secondary", "sm") + " h-10 max-sm:hidden"}>
             <ArrowLeft className="h-4 w-4" /> Mercuriales
           </Link>
         }
