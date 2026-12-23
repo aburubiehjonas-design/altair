@@ -3,6 +3,7 @@ import { startTransition, useActionState, type FormEvent, type ReactNode } from 
 import { Alert, Badge, Input, Label, tableClass } from "@/components/ui/primitives";
 import type { ImportReport } from "@/lib/services/account/setup-autofill";
 import { pluriel } from "@/lib/format/pluriel";
+import { sansCoupure } from "@/lib/web/coupure-reseau";
 
 export type ImportState = {
   status: "idle" | "success" | "error" | "preview";
@@ -23,7 +24,7 @@ export function SetupImportForm({
   children?: ReactNode;
   hint: ReactNode;
 }) {
-  const [s, dispatch, pending] = useActionState(action, IDLE);
+  const [s, dispatch, pending] = useActionState(sansCoupure(action), IDLE);
   const submit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const submitter = (e.nativeEvent as SubmitEvent).submitter as HTMLElement | null;
@@ -72,7 +73,7 @@ export function SetupImportForm({
           disabled={pending || !r || !r.dryRun || (counts?.error ?? 0) > 0 || (counts?.new ?? 0) === 0}
           className="inline-flex h-10 items-center justify-center rounded-btn bg-accent px-4 text-sm font-semibold text-white shadow-accent hover:bg-accent-strong disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none"
         >
-          {pending ? "Import…" : `Importer${counts?.new ? ` ${pluriel(counts.new, "ligne")}` : ""}`}
+          {pending ? "Import…" : `Importer${counts?.new && r?.dryRun ? ` ${pluriel(counts.new, "ligne")}` : ""}`}
         </button>
       </div>
       <div aria-live="polite" className="space-y-3">
@@ -107,7 +108,9 @@ export function SetupImportForm({
                       <td className="num">{l.line}</td>
                       <td>{l.label}</td>
                       <td>
-                        <Badge tone={TONE[l.status]}>{LABEL[l.status]}</Badge>
+                        <Badge tone={TONE[l.status]}>
+                          {l.status === "new" && !r.dryRun ? "créé" : LABEL[l.status]}
+                        </Badge>
                       </td>
                       <td className="text-xs text-muted">{l.message ?? ""}</td>
                     </tr>

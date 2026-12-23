@@ -58,7 +58,7 @@ export function MySignatureForm({
           data-my-initials
         />
         <p className="mt-1 text-xs text-muted">
-          Laissé vide : {autoInitials}. Il figure en bas de chaque page de vos contrats et avenants.
+          Laissé vide : « {autoInitials} ». Il figure en bas de chaque page de vos contrats et avenants.
         </p>
       </div>
       {!redo && (

@@ -13,7 +13,8 @@ import { ContractTramesCard } from "@/components/team/contract-trames-card";
 import { getDpaeLogin, getDpaeMandate } from "@/lib/services/team/dpae-login";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { establishmentIdentityMissing, idccLabel, isValidSiret } from "@/lib/structure/identifiers";
-import { Alert, Card, CardTitle, PageHeader } from "@/components/ui/primitives";
+import { isOutdatedApe } from "@/lib/structure/naf";
+import { Alert, Card, CardTitle, PageHeader, buttonClass } from "@/components/ui/primitives";
 import { EstablishmentEditForm } from "../../forms";
 import { canDeleteStructure } from "@/lib/services/account/structure-deletion-rights";
 import { logged } from "@/lib/fallback";
@@ -128,7 +129,14 @@ export default async function EstablishmentPage({
                   : "Donnée manquante"}
               </dd>
               <dt className="text-muted">Code APE</dt>
-              <dd className="num">{e.apeCode ?? "Donnée manquante"}</dd>
+              <dd>
+                <span className="num">{e.apeCode ?? "Donnée manquante"}</span>
+                {isOutdatedApe(e.apeCode) && (
+                  <span className="block text-xs text-muted">
+                    Code d'avant 2027. ALTAIR reprend le nouveau chaque jour dans l'annuaire public, dès qu'il y paraît.
+                  </span>
+                )}
+              </dd>
               <dt className="text-muted">Convention</dt>
               <dd>
                 {idccLabel(e.idcc) ?? "Donnée manquante"}
@@ -154,6 +162,19 @@ export default async function EstablishmentPage({
               ))}
           </Card>
         </div>
+      )}
+      {/* Au téléphone, l'onglet fait cinq écrans : accès direct aux deux dernières parties. */}
+      {tab === "employeur" && employer && canTeam && (
+        <nav aria-label="Dans cet onglet" className="mb-4 flex flex-wrap gap-2 sm:hidden">
+          {dpaeLogin && dpaeMandate && (
+            <a href="#dpae-urssaf" className={buttonClass("secondary", "sm")}>
+              Envoi des DPAE
+            </a>
+          )}
+          <a href="#trames-contrat" className={buttonClass("secondary", "sm")}>
+            Trames de contrat
+          </a>
+        </nav>
       )}
       {tab === "employeur" && employer && (
         <Card className="max-w-3xl" id="mentions-employeur">

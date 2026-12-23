@@ -4,6 +4,7 @@
  * (`tests/fixtures/stripe-api.json`) : un paramètre inconnu, mal nommé ou d'une valeur impossible fait échouer le test.
  */
 import { readFileSync } from "node:fs";
+import { isValidSiren } from "@/lib/structure/identifiers";
 import { STRIPE_API_VERSION } from "@/lib/billing/stripe-client";
 
 type Operation = { required: string[]; params: Record<string, string | string[]> };
@@ -115,6 +116,13 @@ function check(method: string, path: string, form: URLSearchParams) {
       throw new Error(`${method} ${generic} : « ${k}=${v} » refusé par Stripe (attendu ${JSON.stringify(rule)})`);
     if (rule === "string" && v.length > (name.startsWith("metadata") ? 500 : 5000)) throw new Error(`${k} trop long`);
   }
+}
+
+let lastSiren = 10_000_000;
+/** SIREN inventé dont la clé de contrôle est juste, jamais donné deux fois. */
+export function nextSiren(): string {
+  const root = String(++lastSiren);
+  return [...Array(10).keys()].map((k) => `${root}${k}`).find(isValidSiren)!;
 }
 
 // Numéros jamais réutilisés d'un test à l'autre, comme chez Stripe.

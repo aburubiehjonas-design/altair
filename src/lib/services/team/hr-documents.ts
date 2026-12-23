@@ -2,7 +2,10 @@
  * Documents RH générés (lot 4, étape 4) : contrat, avenant, attestation employeur, certificat de travail.
  * Générés à la demande depuis la fiche salarié, sans saisie supplémentaire ; génération tracée dans l'audit.
  */
-import { and, desc, eq, gte, lte, ne } from "drizzle-orm";
+import { nomFichier } from "@/lib/format/sans-accent";
+import { typedNumber } from "@/lib/format/nombre-saisi";
+import { isCalendarDay } from "@/lib/format/date-heure";
+import { and, desc, eq, gte, lte, ne, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
@@ -25,7 +28,7 @@ import {
   warningDoc,
   workAttestationDoc,
 } from "@/lib/team/templates";
-import { categoryLabel, contractChains, contractKindLabel } from "@/lib/team/hr";
+import { categoryLabel, chainToday, contractChains, contractKindLabel, versionToday } from "@/lib/team/hr";
 import { monthDays, timesheetDays } from "@/lib/team/timesheet";
 import {
   HR_DOC_INPUTS,
@@ -510,9 +513,9 @@ export async function availableDocuments(
       label: HR_DOC_LABELS.attestation,
       detail: "datée du jour",
       missing: missingFor("attestation", employer, person, null),
-      blocked: null,
+      blocked: notStarted(chainToday(chains, t)!.root.startDate, t),
     });
-    const last = chains[0]!;
+    const last = chainToday(chains, t)!;
     const end = last.versions[last.versions.length - 1]!.endDate;
     // Départ prévu ou passé : reçu pour solde de tout compte (projet, montants du dernier bulletin).
     if (end)
@@ -580,6 +583,12 @@ export async function availableDocuments(
   return out;
 }
 
+/** Pas d'attestation d'emploi avant le premier jour : elle affirmerait un emploi qui n'a pas commencé. */
+const notStarted = (startDate: string, today: string) =>
+  startDate > today
+    ? `Le contrat commence le ${startDate.split("-").reverse().join("/")} : attestation possible à partir de cette date.`
+    : null;
+
 const toData = (c: typeof schema.employeeContracts.$inferSelect): ContractData => c;
 
 /** Saisies des documents qui en demandent (avertissement, fin d'essai, acompte) et durée de vacation d'un extra. */
@@ -627,7 +636,7 @@ export const DOC_OPTION_KEYS = [
   "noStamp",
 ] as const;
 const parseAmount = (raw: string | undefined, label: string): D | null => {
-  const v = (raw ?? "").replace(/[\s\u00a0\u202f€]/g, "").replace(",", ".");
+  const v = typedNumber(raw ?? "");
   if (!v) return null;
   if (!/^\d{1,7}(\.\d{1,2})?$/.test(v)) throw new HrDocumentError(`Montant invalide : ${label}.`);
   return new D(v);
@@ -660,13 +669,13 @@ export async function generateOwnDocument(
     .select({ id: schema.employees.id })
     .from(schema.employees)
     .where(and(eq(schema.employees.organizationId, ctx.organizationId), eq(schema.employees.userId, ctx.userId)))
-    .orderBy(desc(schema.employees.createdAt))
+    .orderBy(sql`${schema.employees.archivedAt} IS NULL DESC`, desc(schema.employees.createdAt))
     .limit(1);
   if (!me) throw new HrDocumentError("Votre compte n'est relié à aucune fiche salarié.");
   let contractId: string | null = null;
   if (kind === "certificat") {
     const { chains } = await load(ctx, me.id, dbx);
-    contractId = chains[0]?.root.id ?? null;
+    contractId = chainToday(chains, todayParis())?.root.id ?? null;
   }
   return generate(ctx, me.id, kind, contractId, dbx, options);
 }
@@ -682,18 +691,47 @@ export async function ownAttestationBlocker(ctx: AccessContext, dbx: DB = defaul
     .select({ id: schema.employees.id })
     .from(schema.employees)
     .where(and(eq(schema.employees.organizationId, ctx.organizationId), eq(schema.employees.userId, ctx.userId)))
-    .orderBy(desc(schema.employees.createdAt))
+    .orderBy(sql`${schema.employees.archivedAt} IS NULL DESC`, desc(schema.employees.createdAt))
     .limit(1);
   if (!me) return "Votre compte n'est relié à aucune fiche salarié.";
   const { employer, person, chains } = await load(ctx, me.id, dbx);
   const missing = missingFor("attestation", employer, person, null);
   if (missing.length)
     return `Votre responsable doit d'abord compléter les informations de l'établissement : ${missing.join(" ; ")}.`;
-  if (!chains[0]) return "Aucun contrat n'est encore enregistré sur votre fiche : votre responsable doit l'ajouter.";
-  return null;
+  const t = todayParis();
+  const chain = chainToday(chains, t);
+  if (!chain) return "Aucun contrat n'est encore enregistré sur votre fiche : votre responsable doit l'ajouter.";
+  return notStarted(chain.root.startDate, t);
 }
 
-const isoDay = /^\d{4}-\d{2}-\d{2}$/;
+/** Signature et tampon de l'employeur (enregistrés une fois) apposés sur le bloc « L'Employeur » d'un document. */
+export async function withCompanyMarks(
+  organizationId: string,
+  companyId: string,
+  blocks: Block[],
+  options: DocOptions = {},
+  dbx: DB = defaultDb,
+) {
+  const ES = schema.employerSignatures;
+  const [sig] = await dbx
+    .select({ png: ES.png, stamp: ES.stamp, stampMime: ES.stampMime, initials: ES.initials, signerName: ES.signerName })
+    .from(ES)
+    .where(and(eq(ES.companyId, companyId), eq(ES.organizationId, organizationId)));
+  // v0.286 : tampon de la société et emplacements glissés à l'écran avant « Signer et tamponner ».
+  const num = (v: string | undefined) => {
+    const n = Number(v);
+    return v && Number.isFinite(n) ? n : 0;
+  };
+  const marked = withEmployerSignature(blocks, sig?.png ? new Uint8Array(sig.png) : null, new Date(), {
+    stamp:
+      sig?.stamp && sig.stampMime && options.noStamp !== "1"
+        ? { bytes: new Uint8Array(sig.stamp), mime: sig.stampMime }
+        : null,
+    signatureOffset: { dx: num(options.sigDx), dy: num(options.sigDy) },
+    stampOffset: { dx: num(options.stampDx), dy: num(options.stampDy) },
+  });
+  return { blocks: marked, sig };
+}
 
 async function generate(
   ctx: AccessContext,
@@ -718,13 +756,13 @@ async function generate(
   if (HR_DOC_INPUTS[kind] || kind === "renouvellement_essai") {
     const missing = missingFor("attestation", employer, person, null);
     if (missing.length) throw new HrDocumentError(`Informations manquantes : ${missing.join(" ; ")}.`);
-    const chain = chains[0];
+    const chain = chainToday(chains, t);
     if (!chain) throw new HrDocumentError("Aucun contrat pour ce salarié.");
     const current =
       chain.versions.find((v) => v.startDate <= t && (!v.endDate || v.endDate >= t)) ??
       chain.versions[chain.versions.length - 1]!;
     if (kind === "releve_heures") {
-      const month = options.month && /^\d{4}-(0[1-9]|1[0-2])$/.test(options.month) ? options.month : null;
+      const month = options.month && /^(19|20|21)\d{2}-(0[1-9]|1[0-2])$/.test(options.month) ? options.month : null;
       if (!month || month > t.slice(0, 7)) throw new HrDocumentError("Choisissez un mois passé ou le mois en cours.");
       const from = `${month}-01`,
         to = monthDays(month).at(-1)!;
@@ -810,7 +848,7 @@ async function generate(
     } else if (kind === "avertissement") {
       const wk = WARNING_KINDS.find((w) => w.code === options.warningKind)?.code ?? "retard";
       const rank = options.rank === "2" ? 2 : options.rank === "3" ? 3 : 1;
-      if (!options.date || !isoDay.test(options.date) || options.date > t)
+      if (!options.date || !isCalendarDay(options.date) || options.date > t)
         throw new HrDocumentError("Date des faits obligatoire (passée ou du jour).");
       const detail = (options.detail ?? "").trim().slice(0, 1500);
       if (wk !== "retard" && detail.length < 10) throw new HrDocumentError("Décrivez précisément les faits constatés.");
@@ -822,7 +860,7 @@ async function generate(
       if (kind === "fin_essai") {
         if (
           !options.endDate ||
-          !isoDay.test(options.endDate) ||
+          !isCalendarDay(options.endDate) ||
           options.endDate < t ||
           options.endDate > root.trialEndDate
         )
@@ -830,9 +868,9 @@ async function generate(
         blocks = trialEndDoc(employer, person, toData(root), options.endDate, now);
       } else blocks = trialRenewalDoc(employer, person, toData(root), now);
     } else {
-      const amount = options.amount ? options.amount.replace(/[\s€]/g, "").replace(",", ".") : "";
+      const amount = options.amount ? typedNumber(options.amount) : "";
       if (amount && !/^\d{1,6}(\.\d{1,2})?$/.test(amount)) throw new HrDocumentError("Montant invalide.");
-      const month = options.month && /^\d{4}-(0[1-9]|1[0-2])$/.test(options.month) ? options.month : null;
+      const month = options.month && /^(19|20|21)\d{2}-(0[1-9]|1[0-2])$/.test(options.month) ? options.month : null;
       blocks = advanceRequestDoc(
         employer,
         person,
@@ -915,15 +953,18 @@ async function generate(
   } else {
     const missing = missingFor("attestation", employer, person, null);
     if (missing.length) throw new HrDocumentError(`Informations manquantes : ${missing.join(" ; ")}.`);
-    const chain = chains[0];
+    const chain = chainToday(chains, t);
     if (!chain) throw new HrDocumentError("Aucun contrat : impossible d'attester l'emploi.");
+    const early = notStarted(chain.root.startDate, t);
+    if (early) throw new HrDocumentError(early);
     const last = chain.versions[chain.versions.length - 1]!;
     blocks = workAttestationDoc(
       employer,
       person,
       {
         hiredOn: chain.root.startDate,
-        position: last.position,
+        // Un avenant qui prend effet plus tard ne change pas encore le poste attesté.
+        position: versionToday(chain.versions, t).position,
         trialEndDate: chain.root.trialEndDate,
         endDate: last.endDate,
       },
@@ -931,32 +972,10 @@ async function generate(
       now,
     );
   }
-  const slug = (s: string) =>
-    s
-      .normalize("NFD")
-      .replace(/[̀-ͯ]/g, "")
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, "-")
-      .replace(/^-|-$/g, "");
-  const fileName = `${slug(HR_DOC_LABELS[kind])}-${slug(`${e.firstName}-${e.lastName}`)}-${titleSuffix ? slug(titleSuffix) : t}.pdf`;
-  const ES = schema.employerSignatures;
-  const [sig] = await dbx
-    .select({ png: ES.png, stamp: ES.stamp, stampMime: ES.stampMime, initials: ES.initials, signerName: ES.signerName })
-    .from(ES)
-    .where(and(eq(ES.companyId, loaded.companyId), eq(ES.organizationId, ctx.organizationId)));
-  // v0.286 : tampon de la société et emplacements glissés à l'écran avant « Signer et tamponner ».
-  const num = (v: string | undefined) => {
-    const n = Number(v);
-    return v && Number.isFinite(n) ? n : 0;
-  };
-  blocks = withEmployerSignature(blocks, sig?.png ? new Uint8Array(sig.png) : null, new Date(), {
-    stamp:
-      sig?.stamp && sig.stampMime && options.noStamp !== "1"
-        ? { bytes: new Uint8Array(sig.stamp), mime: sig.stampMime }
-        : null,
-    signatureOffset: { dx: num(options.sigDx), dy: num(options.sigDy) },
-    stampOffset: { dx: num(options.stampDx), dy: num(options.stampDy) },
-  });
+  const fileName = `${nomFichier(HR_DOC_LABELS[kind])}-${nomFichier(`${e.firstName}-${e.lastName}`)}-${titleSuffix ? nomFichier(titleSuffix) : t}.pdf`;
+  const marked = await withCompanyMarks(ctx.organizationId, loaded.companyId, blocks, options, dbx);
+  blocks = marked.blocks;
+  const sig = marked.sig;
   // v0.286 : paraphes de l'employeur et du salarié en bas de chaque page des contrats et avenants.
   let initials: string | undefined;
   if (kind === "contrat" || kind === "avenant") {
@@ -1038,14 +1057,7 @@ export async function generateContractDocx(
     if (err instanceof TrameError) throw new HrDocumentError(err.message);
     throw err;
   }
-  const slug = (s: string) =>
-    s
-      .normalize("NFD")
-      .replace(/[̀-ͯ]/g, "")
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, "-")
-      .replace(/^-|-$/g, "");
-  const fileName = `contrat-${slug(`${e.firstName}-${e.lastName}`)}-${t}.docx`;
+  const fileName = `contrat-${nomFichier(`${e.firstName}-${e.lastName}`)}-${t}.docx`;
   await writeAudit(dbx, {
     organizationId: ctx.organizationId,
     userId: ctx.userId,

@@ -1,4 +1,5 @@
 "use server";
+import { uneSeuleFois } from "@/lib/web/une-seule-fois";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { headers } from "next/headers";
@@ -22,6 +23,7 @@ import { deliverAfterResponse } from "@/lib/web/mail-after";
 import { verifyAuditChain } from "@/lib/services/core/audit-chain";
 import type { FormState } from "@/components/ui/action-form";
 import { pluriel } from "@/lib/format/pluriel";
+import { asForm } from "@/lib/web/action-args";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "");
 function fail(e: unknown): FormState {
@@ -45,33 +47,37 @@ const scope = (f: FormData) => ({
 const LINK_LABEL = "Lien à transmettre (valable 7 jours, une seule utilisation) :";
 
 export async function inviteMemberAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("members.manage");
-  try {
-    const r = await inviteMember(s.ctx, { name: str(f, "name"), email: str(f, "email"), ...scope(f) });
-    revalidatePath("/administration", "layout");
-    if (!r.token)
+  return uneSeuleFois(f, s.ctx.userId, async () => {
+    try {
+      const r = await inviteMember(s.ctx, { name: str(f, "name"), email: str(f, "email"), ...scope(f) });
+      revalidatePath("/administration", "layout");
+      if (!r.token)
+        return {
+          status: "success",
+          message:
+            r.reason === "shared_pending"
+              ? "Membre ajouté. Ce compte n'est pas encore activé et a accès à une autre organisation : la personne choisit son mot de passe via « mot de passe oublié » sur la page de connexion."
+              : "Membre ajouté. Ce compte existe déjà : la personne se connecte avec son mot de passe habituel.",
+        };
+      if (r.emailed) deliverAfterResponse(s.ctx.organizationId);
       return {
         status: "success",
-        message:
-          r.reason === "shared_pending"
-            ? "Membre ajouté. Ce compte n'est pas encore activé et a accès à une autre organisation : la personne choisit son mot de passe via « mot de passe oublié » sur la page de connexion."
-            : "Membre ajouté. Ce compte existe déjà : la personne se connecte avec son mot de passe habituel.",
+        message: r.emailed
+          ? "Invitation envoyée par e-mail. Vous pouvez aussi transmettre le lien vous-même :"
+          : "Membre ajouté. Transmettez-lui ce lien pour choisir son mot de passe :",
+        link: `${await origin()}/bienvenue#jeton=${r.token}`,
+        linkLabel: LINK_LABEL,
       };
-    if (r.emailed) deliverAfterResponse(s.ctx.organizationId);
-    return {
-      status: "success",
-      message: r.emailed
-        ? "Invitation envoyée par e-mail. Vous pouvez aussi transmettre le lien vous-même :"
-        : "Membre ajouté. Transmettez-lui ce lien pour choisir son mot de passe :",
-      link: `${await origin()}/bienvenue#jeton=${r.token}`,
-      linkLabel: LINK_LABEL,
-    };
-  } catch (e) {
-    return fail(e);
-  }
+    } catch (e) {
+      return fail(e);
+    }
+  });
 }
 
 export async function updateMemberAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("members.manage");
   try {
     await updateMember(s.ctx, str(f, "id"), scope(f));
@@ -83,6 +89,7 @@ export async function updateMemberAction(_p: FormState, f: FormData): Promise<Fo
 }
 
 export async function resendInviteAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("members.manage");
   try {
     const r = await resendInvite(s.ctx, str(f, "id"));
@@ -102,6 +109,7 @@ export async function resendInviteAction(_p: FormState, f: FormData): Promise<Fo
 }
 
 export async function removeMemberAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("members.manage");
   try {
     await removeMember(s.ctx, str(f, "id"));
@@ -116,6 +124,7 @@ export async function removeMemberAction(_p: FormState, f: FormData): Promise<Fo
 
 /** Transférer la direction : les deux comptes sont déconnectés, la page de connexion s'ouvre. */
 export async function transferOwnershipAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("members.manage");
   try {
     await transferOwnership(s.ctx, str(f, "id"));
@@ -126,6 +135,7 @@ export async function transferOwnershipAction(_p: FormState, f: FormData): Promi
 }
 
 export async function resetLinkAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("members.manage");
   try {
     const r = await memberResetLink(s.ctx, str(f, "id"));
@@ -141,6 +151,7 @@ export async function resetLinkAction(_p: FormState, f: FormData): Promise<FormS
 }
 
 export async function setMemberPermissionsAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("members.manage");
   try {
     const r = await setMemberPermissions(s.ctx, str(f, "id"), f.getAll("permissions").map(String));
@@ -159,6 +170,7 @@ export async function setMemberPermissionsAction(_p: FormState, f: FormData): Pr
 }
 
 export async function applyJobProfileAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("members.manage");
   try {
     const r = await applyJobProfile(s.ctx, str(f, "id"), str(f, "profile"));
@@ -166,7 +178,7 @@ export async function applyJobProfileAction(_p: FormState, f: FormData): Promise
     revalidatePath(`/administration/membres/${str(f, "id")}`);
     return {
       status: "success",
-      message: `Profil appliqué : ${r.added.length} accès ajouté(s), ${pluriel(r.removed.length, "retiré")} par rapport au rôle.`,
+      message: `Profil appliqué : ${pluriel(r.added.length, "accès ajouté")}, ${pluriel(r.removed.length, "retiré")} par rapport au rôle.`,
     };
   } catch (e) {
     return fail(e);
@@ -174,6 +186,7 @@ export async function applyJobProfileAction(_p: FormState, f: FormData): Promise
 }
 
 export async function resetMemberPermissionsAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("members.manage");
   try {
     await resetMemberPermissions(s.ctx, str(f, "id"));

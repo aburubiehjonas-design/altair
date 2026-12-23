@@ -1,4 +1,5 @@
 "use client";
+import { sansCoupureErreur } from "@/lib/web/coupure-reseau";
 import Link from "next/link";
 import { useActionState } from "react";
 import { loginAction, type LoginState } from "./actions";
@@ -7,7 +8,10 @@ import { PasswordInput } from "@/components/ui/password-input";
 
 /** Connexion (refonte du 20/12/2026) : deux champs de 44 px, « Oublié ? » à côté du libellé, l'erreur sous les champs. */
 export function LoginForm({ suite }: { suite?: string | null }) {
-  const [state, action, pending] = useActionState<LoginState, FormData>(loginAction, { error: null, email: "" });
+  const [state, action, pending] = useActionState<LoginState, FormData>(
+    sansCoupureErreur(loginAction, (st, f) => ({ ...st, email: String(f.get("email") ?? "") })),
+    { error: null, email: "" },
+  );
   return (
     <form action={action} className="space-y-4" noValidate>
       {suite && <input type="hidden" name="suite" value={suite} />}
@@ -35,7 +39,7 @@ export function LoginForm({ suite }: { suite?: string | null }) {
           <Label htmlFor="password">Mot de passe</Label>
           <Link
             href="/mot-de-passe-oublie"
-            className="text-meta font-medium text-accent hover:underline"
+            className="text-meta font-medium text-accent hover:underline inline-flex min-h-6 items-center pointer-coarse:min-h-11"
             aria-label="Mot de passe oublié ?"
             data-forgot-link
           >

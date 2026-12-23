@@ -14,6 +14,7 @@
  *   même demande (index unique) ;
  * - un avoir noté par erreur est annulé avec un motif, jamais effacé.
  */
+import { typedNumber } from "@/lib/format/nombre-saisi";
 import { and, asc, eq, inArray, isNull, ne, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
@@ -48,7 +49,7 @@ export const creditReceiptSchema = z.object({
   amountHt: z
     .string()
     .trim()
-    .transform((v) => v.replace(/[\s €]/g, "").replace(",", "."))
+    .transform((v) => typedNumber(v))
     .refine((v) => /^\d{1,13}(\.\d{1,2})?$/.test(v), "Montant HT invalide (au centime)")
     .refine((v) => !/^\d/.test(v) || new D(v).gt(0), "Le montant doit être supérieur à 0"),
   note: z
@@ -190,10 +191,12 @@ export async function cancelCreditReceipt(ctx: AccessContext, receiptId: string,
       throw new CreditReceiptError("Cet avoir est une pièce d'achat : annulez-la depuis la page de l'avoir.");
     if (r.status === "refused" || r.status === "cancelled")
       throw new CreditReceiptError("Demande refusée ou annulée : son historique est figé.");
-    await tx
+    const [done] = await tx
       .update(R())
       .set({ cancelledAt: new Date(), cancelledBy: ctx.userId, cancelReason: why.slice(0, 300) })
-      .where(eq(R().id, x.id));
+      .where(and(eq(R().id, x.id), isNull(R().cancelledAt)))
+      .returning({ id: R().id });
+    if (!done) throw new CreditReceiptError("Avoir introuvable ou déjà retiré.", { code: "introuvable" });
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
       userId: ctx.userId,

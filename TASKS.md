@@ -2,15 +2,74 @@
 
 ## V2 · Préparation du restaurant pilote
 
-- [x] Offre payante (v0.886, migration 0299 seule) : places de lancement réelles, essai, tarifs, abonnement, factures, coupure, site et CGU (ADR-386) ; une facture par établissement et remise automatique ; dix audits avec corrections et un test par faille le 22/12 ; facture électronique par le Pennylane d'AJM, éteinte sans jeton.
+- [x] Offre payante (v0.886, migration 0304 seule) : places de lancement réelles, essai, tarifs, abonnement, factures, coupure, site et CGU (ADR-390) ; une facture par établissement et remise automatique ; dix audits avec corrections et un test par faille le 22/12 ; facture électronique par le Pennylane d'AJM, éteinte sans jeton.
 - [ ] Facture électronique : poser le jeton Pennylane, vérifier la première facture transmise avec l'expert-comptable (avant le 01/09/2027).
 - [ ] Offre payante : compte Stripe d'AJM, essai avec les clés de test, relecture des CGU, date d'ouverture (Jonas, K-790).
+- [x] Marketing, tour 10 (v0.884) : accessibilité axe des pages Marketing (QR Fidélité, graphique des notes).
+- [x] Chantier HACCP, tours 11 et 12 (v0.880) : délai `avecDelai` sur la tournée, le nettoyage, l'huile, le refroidissement et l'envoi des saisies gardées ; identifiant d'appareil aussi sur l'envoi en ligne de l'huile et du refroidissement ; `useEnvoiGarde`.
+- [x] Marketing, tour 9 (v0.877) : rôles et accès des pages Marketing, adresses publiques, Apple Wallet corps `null`.
+- [x] Chantier RH, tours 12 et 13 (v0.885) : 183 pages reparcourues sans défaut ; noms polonais, turcs, vietnamiens et chinois reconnus (bulletins, DPAE, import, signature, recherche).
+- [x] Chantier RH, tour 10 (v0.876) : durées « 35h30 » lues juste partout, taux et salaires invraisemblables refusés avec une explication ; tour 11 : pointage retardé jamais compté deux fois.
+- [x] Chantier HACCP, tours 9 et 10 (v0.871) : accès contrôleur et import de l'historique revérifiés en vrai, 142 vues sans erreur, cases de l'arbre CCP agrandies au doigt.
+- [x] Chantier RH, tour 6 (v0.869) : un geste répété (double appui, nouvel essai après coupure) n'enregistre qu'une ligne ; noms très longs lisibles sur toutes les pages RH et Planning ; tour 7 : dates impossibles refusées, plus de calcul sans fin ; tour 8 : départ d'un salarié relu de bout en bout, shifts restants signalés à la fin de contrat ; tour 9 : Wi-Fi sans internet à la borne et au téléphone.
+- [x] Marketing, tour 7 (v0.868) : vitesse de la page Avis (thèmes et dates calculés une fois) ; tour 8 : fuzz des adresses Marketing.
+- [x] Chantier HACCP, tours 6 à 8 (v0.863) : sécurité des fonctions HACCP (rien à corriger), vitesse tablette, PDF relus, refus du dossier affiché sur la page, températures des alertes à la française, résumé du lundi.
+- [x] Chantier RH, tour 4 (v0.861) : 183 pages mesurées avec 42 salariés et 3 ans de données, Fin de mois plus rapide, journée partagée entre deux restaurants comptée en entier ; tour 5 : bande d'heures prête pour le passage à 2027, cumul du planning avec les pointages (K-830), grille mesurée sur appareil lent (K-674).
+- [x] Marketing, tours 5 et 6 (v0.860) : cohérence des chiffres et textes ; droits, doubles envois, dates limites, Google/Meta en panne.
+- [x] Chantier HACCP, tour 5 (v0.857) : tablette et application HACCP passées page par page (80 pages), titre de l'accueil tablette, cibles au doigt, débordement du profil.
+- [x] Chantier RH, tour 3 (v0.855) : heures d'un salarié identiques entre paie, Mon espace, feuille de présence et planning du mois de la comptable.
+- [x] Marketing, tour 4 (v0.853) : téléphone ralenti, iPad paysage, pages publiques sur petit iPhone, liens publics.
+- [x] Chantier HACCP, tour 4 (v0.850) : liens des notifications HACCP vérifiés, nouvelles alertes rangées dans « Hygiène », pluriel du PMS.
+- [x] Marketing, tour 3 (v0.846) : carte de fidélité effacée avec le client, saisie gardée hors réseau sur 4 écrans ; formulaires, chiffres, charge 3 ans et appli vérifiés.
+- [x] Chantier HACCP, tour 3 (v0.843) : saisie gardée en cas de coupure de réseau sur toutes les pages HACCP.
+- [x] Chantier RH du 23/12 (v0.841) : alertes de planning pour un salarié prêté (K-816 clos).
+- [x] Chantier RH du 23/12, tour 1 (v0.824) : pointeuse par service, salariés prêtés, motifs d'absence privés, bulletins et signatures sans doublon.
+- [x] Suivi des erreurs dans Sentry (v0.840.1) : site, applis des stores et tâches de nuit, données personnelles masquées.
+- [ ] Sentry : poser le secret `SENTRY_DSN` et compléter la confidentialité des 5 applis dans les stores (Jonas), puis confirmer le premier envoi réel à partir du 22/01/2027 (activation automatique) (K-826).
+- [x] Chantier 5, tour 8 (v0.879) : lien de mot de passe ou d'invitation ouvert sans réseau (bouton Réessayer), préférences de notification sans page d'erreur sur coupure.
+- [x] Chantier 5, tour 7 (v0.870) : plus de doublon après un double toucher ou une coupure (Administratif, sociétés, établissements, invitations) ; parcours d'un nouveau restaurant vérifié.
+- [x] Chantier 5, tour 6 (v0.862) : textes et cas limites vérifiés ; résumé avant suppression en français, bandeau plus court au téléphone.
+- [x] Chantier 5, tour 5 (v0.856) : vitesse au téléphone ralenti, iPad paysage et sécurité vérifiés ; bandeau et Admin ALTAIR plus faciles à toucher.
+- [x] Chantier 5, tour 4 (v0.849) : liens des pages de connexion plus faciles à toucher, un seul titre sur « Supprimer un client ».
+- [x] Chantier 5, tour 2 (v0.840) : pages Administratif et fiche employeur plus courtes au téléphone, « Contrôles » en double retiré.
+- [x] Audits jamais faits, tour 1 (v0.825) : actions simultanées, e-mails, PDF et exports.
+- [x] Audits jamais faits, tour 2 (v0.825) : sauvegarde restaurée sur un serveur vierge, RGPD en pratique, plusieurs établissements.
+- [x] Audits jamais faits, tour 3, première partie (v0.825) : clavier (304 pages) et fenêtres, envoi gardé sans réseau d'Achats, noms très longs, inscription.
+- [x] Audits jamais faits, tours 4 à 11 (v0.825 et v0.844) : noms très longs, inscription, charge, hors réseau, chiffres entre pages, notifications, impression, liens publics abîmés, session expirée pendant une saisie, passage à 2027, deux personnes sur la même fiche.
+- [x] Audits jamais faits, tour 12 (v0.851) : fichiers vides, coupés, faux ou trop lourds sur toutes les pages avec un champ fichier.
+- [x] Audits jamais faits, tour 13 (v0.851) : listes longues coupées sans le dire (rappel de lot, à encaisser, immobilisations, acomptes).
+- [x] Audits jamais faits, tour 14 : nombres tapés à la française ; une charge « 1.200 » n'est plus enregistrée à 1,20 €.
+- [x] Audits jamais faits, tour 15 (v0.858) : recherches sans accent ni majuscule sur une vingtaine de pages.
+- [x] Audits jamais faits, tour 16 : code des exports CSV relu (accents, virgules, formules neutralisées), sans défaut à corriger. Limite connue : Excel retire les zéros au début d'un n° de lot en ouvrant un CSV.
+- [x] Audits jamais faits, tour 17 (v0.866) : 273 pages ouvertes depuis un appareil réglé sur un autre fuseau horaire, heure du pointage gardé hors réseau.
+- [x] Audits jamais faits, tour 18 (v0.866) : « facture(s) » remplacé par le mot accordé dans tout ALTAIR (environ 200 textes), test de garde.
+- [x] Audits jamais faits, tour 19 (v0.866) : services extérieurs qui ne répondent plus ; publications Meta et Google jamais en double, délai et message clair pour l'URSSAF et Google Wallet, alerte quand une publication n'est pas parue.
+- [x] Audits jamais faits, tour 20 (v0.866) : texte agrandi à 130 % (réglage Android) et 200 % sur 272 pages ; bandeau, blocs et boutons qui passent à la ligne. À 200 %, 11 pages débordent encore un peu (229 avant).
+- [x] Audits jamais faits, tour 21 (v0.866) : téléphone ou ordinateur partagé. Bouton Retour après déconnexion : aucune page privée ne revient. Corrigé : pointage gardé hors réseau rangé par compte (et plus perdu si un autre salarié se connecte pendant que la page est restée ouverte, essai réel avec deux comptes), copie hors réseau du planning effacée à la déconnexion.
+- [x] Audits jamais faits, tour 22 (v0.866) : HACCP hors réseau sur un appareil partagé (essai réel, 3 comptes). Corrigé : compte en lecture seule renvoyé vers « Accès refusé », saisie d'un autre restaurant marquée refusée, températures envoyées seulement depuis la page Relevés.
+- [x] Audits jamais faits, tour 23 (v0.874) : appareils restés sous iOS 15 ; construction visant iOS 15.4, `requestSubmit` ajouté, teintes pâles lisibles, 273 pages ouvertes sans erreur.
+- [x] Audits jamais faits, tour 24 (v0.874) : fiche supprimée ou modifiée par un collègue pendant qu'on l'a à l'écran ; les boutons simples affichent maintenant la raison du refus.
+- [x] Audits jamais faits, tour 25 (v0.874) : pages traduites par Chrome (plantage du catalogue Achats, chiffres figés) ; boutons « Copier » qui confirment toujours.
+- [x] Audits jamais faits, tour 26 : base de données coupée puis relancée en plein usage (page claire, reprise seule en 2,5 s), rien à corriger.
+- [x] Audits jamais faits, tour 27 (v0.882) : photos de téléphone réduites avant l'envoi, position GPS retirée, HEIC expliqué.
+- [x] Audits jamais faits, tour 28 (v0.882) : nombres tapés ou collés (« 12€50 », « 35h30 », « 1.234,50 ») lus par une seule fonction.
+- [x] Audits jamais faits, tour 29 (v0.882) : e-mails lus sur téléphone avec images bloquées ; bouton pour le lien du planning, code de signature en grand.
+- [x] Audits jamais faits, tour 30 (v0.882) : 27 fichiers exportés relus comme Excel les ouvre ; SIRET et codes-barres en entier, export du stock à la française.
+- [x] Audits jamais faits, tour 31 (v0.882) : deux restaurants dans deux onglets ; l'onglet dépassé prévient avant la saisie.
+- [ ] Audits jamais faits, suite : HACCP hors réseau sur une vraie tablette (matériel).
+- [x] Audit Marketing du 23/12 (v0.818) : 84 pages × 4 rôles et tailles propres ; pluriels, carte de fidélité par lien, droit du rapport mensuel. Reste : essais réels (K-776, App Review Meta).
+- [x] Chantier 5 du 23/12 (v0.813) : Administratif, pages communes, Admin ALTAIR, site ; 7 défauts corrigés (compteur « À faire », titre sans copie, liens refusés aide/profil, 117 liens morts des Nouveautés, tableau du site au clavier).
+- [x] Chantier HACCP du 23/12, lot 1 (v0.807) : actions correctives sérieuses sur huiles, températures produit, refroidissements ; huile hors ligne 72 h (responsable) ; lien souligné ; filtres de période indexés.
+- [x] Chantier HACCP, lot 2 (v0.826, migration 0302) : écart d'huile, de température produit ou de refroidissement → action corrective au registre + alerte au responsable (migration, K-808).
 - [x] Idées et demandes à ALTAIR (v0.800, migration 0298) : ampoule, page IA.LTAIR, suivi dans Admin ALTAIR › Demandes, 6 audits.
 - [x] Page vide après déconnexion puis connexion, corrigée en actualisant (v0.798.2).
 - [x] Assistance chez un client : déconnexion à l'enregistrement et « Accès refusé » au changement de restaurant (v0.798.1).
 - [x] Import de l'historique HACCP d'un autre logiciel (v0.798, migration 0297) : Excel, CSV, PDF ; aperçu, sans doublon, marqué « Importé » partout. Reste : traçabilité à essayer sur un vrai export (K-778).
 - [x] Module Administratif, lot 1 (v0.797, migration 0296, maquette validée par Jonas le 22/12) : documents, 13 dossiers de contrôle, affichage obligatoire déplacé de RH, pièces HACCP et RH lues en direct.
-- [ ] Module Administratif, suite : annuaire, fiches de poste, étapes de vente avec QCM, Objectif/Analyse, envois automatiques ; clôtures Z et factures reprises toutes seules (K-781).
+- [x] Module Administratif, lot 2 (v0.801, migration 0299) : annuaire et fiches de poste signées.
+- [x] Module Administratif, lot 3 (v0.804, migration 0300) : étapes de vente, QCM et résultats.
+- [x] Module Administratif, lot 4 (v0.805, migration 0301) : objectif et analyses, PDF, envois automatiques coupés par défaut.
+- [ ] Module Administratif, suite : page « Envois et accès », comparaison entre établissements ; clôtures Z et factures reprises toutes seules (K-781).
 - [x] Appareils connectés du compte administrateur ALTAIR (v0.796, migration 0295) : liste, déconnexion d’un appareil ou de tous les autres.
 - [x] Panier Achats (v0.793) : produit ajouté pendant le chargement du panier partagé gardé (e2e 05 `[data-cart-banner]`).
 - [x] DPAE par le compte concentrateur d'ALTAIR (v0.792) : autorisation par établissement, sans mot de passe client, bouton « Tester la connexion ».
@@ -405,6 +464,10 @@
 - [ ] Vérifier connexion, renouvellement et lecture avec une boîte Gmail pilote autorisée (K-269, K-270).
 - [ ] Rapprocher un export Cashpad réel et des pièces Pennylane pilote, puis valider le parcours anti-impayés.
 - [ ] Ajouter preuve de règlement, clôture financière et relance, puis brouillons et validation du Flash.
+
+## Terminé (23/12/2026, v0.839 « Applis store, nouveau tour d'audit »)
+- [x] Audit des 5 applis sur v0.805 : 0 erreur, 0 débordement ; borne POINTEUSE la nuit indique le service de la veille.
+- [ ] Avec Jonas : position demandée une fois sur iPhone (AP2-14), empreinte SHA-256 Google Play, texte MARKETING (AP2-18), essai notification Android.
 
 ## Terminé (21/12/2026, v0.775 « Mise en place d'un nouveau restaurant »)
 - [x] Audit des 4 parcours d'un nouveau membre (inscription et accueil, Achats, RH et Planning, HACCP) et corrections (carte « Mise en place », préréglages en un clic, retards HACCP, étape prix).

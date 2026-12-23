@@ -19,6 +19,7 @@ import { billingAccount, type BillingAccount } from "@/lib/services/billing/offe
 import { finishCheckout, recentInvoices } from "@/lib/services/billing/subscription";
 import { linesOf, payersOf, placesOf, uncovered } from "@/lib/services/billing/subscription-sync";
 import { db } from "@/lib/db/pool";
+import { isValidSiren } from "@/lib/structure/identifiers";
 import { logged } from "@/lib/fallback";
 import { pluriel } from "@/lib/format/pluriel";
 import { ActionForm } from "@/components/ui/action-form";
@@ -74,6 +75,9 @@ function paidMonth(a: BillingAccount, now: Date): PaidMonth | null {
   };
 }
 
+const sirenProblem = (p: { siren: string | null; company: string }) =>
+  p.siren ? `Le SIREN de ${p.company} n'est pas valide.` : `Il manque le SIREN de ${p.company}.`;
+
 /** Réglages › Abonnement : période gratuite, choix des modules et du paiement, factures, résiliation. */
 export default async function SubscriptionPage({
   searchParams,
@@ -128,7 +132,7 @@ export default async function SubscriptionPage({
   const toValidate = lines.some((l) => l.status === "incomplete");
   const missing = live ? uncovered(places, lines) : [];
   const next = missing.find((p) => !payers.some((x) => x.companyId === p.companyId && x.method));
-  const noSiren = (live ? missing : places).find((p) => !p.siren);
+  const noSiren = (live ? missing : places).find((p) => !isValidSiren(p.siren));
   const known = places.every((p) => payers.some((x) => x.companyId === p.companyId && x.method));
   // Modules retirés de la formule mais déjà payés pour le mois en cours.
   const leaving = live
@@ -152,10 +156,10 @@ export default async function SubscriptionPage({
         ) : (
           <div className="space-y-6">
             {noSiren && !live && (
-              <Alert tone="info" title={`Il manque le SIREN de ${noSiren.company}.`}>
+              <Alert tone="info" title={sirenProblem(noSiren)}>
                 Il est obligatoire sur vos factures.{" "}
                 <Link href="/administration" className="underline">
-                  Ajoutez-le dans Mes restaurants
+                  {noSiren.siren ? "Corrigez-le" : "Ajoutez-le"} dans Mes restaurants
                 </Link>
                 , puis revenez ici pour vous abonner.
               </Alert>
@@ -321,9 +325,9 @@ export default async function SubscriptionPage({
             !toValidate &&
             (noSiren ? (
               <p className="text-sm">
-                Il manque le SIREN de {noSiren.company}, obligatoire sur la facture.{" "}
+                {sirenProblem(noSiren)} Il est obligatoire sur la facture.{" "}
                 <Link href="/administration" className="underline">
-                  Ajoutez-le dans Mes restaurants
+                  {noSiren.siren ? "Corrigez-le" : "Ajoutez-le"} dans Mes restaurants
                 </Link>
                 .
               </p>

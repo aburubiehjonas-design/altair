@@ -74,6 +74,8 @@ CREATE TABLE "billing_trials" (
 	"key_hash" text PRIMARY KEY NOT NULL,
 	"account_ref" uuid NOT NULL,
 	"free_until" timestamp with time zone NOT NULL,
+	"debts" jsonb DEFAULT '{}'::jsonb NOT NULL,
+	"debt_at" timestamp with time zone,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL
 );
 --> statement-breakpoint

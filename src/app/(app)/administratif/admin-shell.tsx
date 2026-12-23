@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import {
+  BookUser,
   Calculator,
   CircleCheck,
   CircleSlash,
@@ -10,14 +11,17 @@ import {
   Flame,
   FolderOpen,
   HandCoins,
+  IdCard,
   Landmark,
   Leaf,
+  ListChecks,
   Lock,
   Music,
   ReceiptText,
   Scale,
   ShieldCheck,
   Sun,
+  Target,
   TriangleAlert,
   Utensils,
   Wine,
@@ -29,6 +33,7 @@ import { EstablishmentPicker } from "@/components/ui/establishment-picker";
 import { SubNav } from "@/components/shell/sub-nav";
 
 const ICONS: Record<string, LucideIcon> = {
+  BookUser,
   Calculator,
   ClipboardCheck,
   DoorOpen,
@@ -36,13 +41,16 @@ const ICONS: Record<string, LucideIcon> = {
   Flame,
   FolderOpen,
   HandCoins,
+  IdCard,
   Landmark,
   Leaf,
+  ListChecks,
   Music,
   ReceiptText,
   Scale,
   ShieldCheck,
   Sun,
+  Target,
   Utensils,
   Wine,
 };
@@ -87,6 +95,10 @@ const PAGES = [
   { href: "/administratif/controles", label: "Contrôles" },
   { href: "/administratif/documents", label: "Documents" },
   { href: "/administratif/affichage", label: "Affichage obligatoire" },
+  { href: "/administratif/annuaire", label: "Annuaire" },
+  { href: "/administratif/postes", label: "Fiches de poste" },
+  { href: "/administratif/ventes", label: "Étapes de vente" },
+  { href: "/administratif/objectif", label: "Objectif et analyses" },
 ];
 
 /** En-tête commun des pages Administratif : titre, choix du restaurant et liste des pages au téléphone. */
@@ -112,6 +124,9 @@ export function AdminShell({
 }) {
   return (
     <>
+      {/* Page de détail (un contrôle…) : au téléphone, « Contrôles ▾ » nomme déjà la page parente ; le lien « ‹ Contrôles »
+          du fil d'Ariane la répétait juste au-dessus (audit du 23/12). Même signal que SubNav quand il inscrit ses pages. */}
+      {menu && PAGES.some((p) => !p.exact && path.startsWith(`${p.href}/`)) && <span hidden data-subnav-active />}
       {menu && (
         <SubNav
           register={false}

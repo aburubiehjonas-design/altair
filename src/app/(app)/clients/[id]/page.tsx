@@ -1,3 +1,4 @@
+import { OpenedSince } from "@/components/ui/opened-since";
 import { channelProof } from "@/lib/reservations/consent-proof";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -215,6 +216,7 @@ export default async function CustomerPage({
                 submit="Enregistrer la fiche"
                 buttonClass={`${btn} w-full bg-accent text-white shadow-accent hover:bg-accent-strong sm:w-auto`}
               >
+                <OpenedSince />
                 <CustomerFields c={c} knownTags={known.map((t) => t.tag)} />
               </ActionForm>
             ) : (
@@ -495,7 +497,8 @@ export default async function CustomerPage({
               <h2 className="mb-1 text-lead font-semibold text-fg">Effacer les données (RGPD)</h2>
               <p className="mb-3 text-xs text-muted">
                 À la demande du client : nom, téléphone, e-mail, allergies, préférences et notes sont effacés de la
-                fiche et de ses réservations. Les réservations restent dans les chiffres, sans nom. Irréversible.
+                fiche, de ses réservations, des newsletters et des e-mails envoyés. Les réservations restent dans les
+                chiffres, sans nom ; un devis accepté est gardé 10 ans (pièce comptable). Irréversible.
               </p>
               <ActionForm
                 action={anonymizeAction}

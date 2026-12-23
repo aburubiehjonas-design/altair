@@ -3,8 +3,10 @@
  * une réservation, un devis, une demande commerciale, un document ou un ticket de caisse importé. Chaque famille n'est cherchée que si le rôle peut la
  * consulter ; tout est filtré par organisation et par établissements accessibles. Lecture seule, 6 résultats par famille.
  */
-import { and, asc, desc, eq, ilike, inArray, isNull, or, sql } from "drizzle-orm";
+import { pluriel } from "@/lib/format/pluriel";
+import { and, asc, desc, eq, inArray, isNull, or, sql } from "drizzle-orm";
 import { readableLevels } from "@/lib/business-docs/rules";
+import { contient } from "@/lib/db/contient";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { listCustomers } from "@/lib/services/reservations/customers";
@@ -72,7 +74,9 @@ export async function globalSearch(
         items: r.rows.slice(0, SEARCH_LIMIT).map((c) => ({
           id: c.id,
           title: [c.firstName, c.lastName].filter(Boolean).join(" "),
-          detail: [c.vip ? "VIP" : "", `${c.visits} visite(s)`, ...c.tags.slice(0, 3)].filter(Boolean).join(" · "),
+          detail: [c.vip ? "VIP" : "", `${pluriel(c.visits, "visite")}`, ...c.tags.slice(0, 3)]
+            .filter(Boolean)
+            .join(" · "),
           href: `/clients/${c.id}`,
         })),
       })),
@@ -100,7 +104,7 @@ export async function globalSearch(
       dbx
         .select({ id: s.id, name: s.name, contact: s.contactName, archived: s.archivedAt })
         .from(s)
-        .where(and(eq(s.organizationId, org), or(ilike(s.name, like), ilike(s.contactName, like))))
+        .where(and(eq(s.organizationId, org), or(contient(s.name, like), contient(s.contactName, like))))
         .orderBy(sql`${s.archivedAt} is not null`, asc(s.name))
         .limit(SEARCH_LIMIT)
         .then((rows) => ({
@@ -132,7 +136,7 @@ export async function globalSearch(
           and(
             eq(p.organizationId, org),
             isNull(p.archivedAt),
-            code ? or(ilike(p.name, like), eq(p.barcode, code)) : ilike(p.name, like),
+            code ? or(contient(p.name, like), eq(p.barcode, code)) : contient(p.name, like),
           ),
         )
         .orderBy(asc(p.name))
@@ -156,7 +160,7 @@ export async function globalSearch(
       dbx
         .select({ id: r.id, name: r.name, course: r.course })
         .from(r)
-        .where(and(eq(r.organizationId, org), isNull(r.archivedAt), ilike(r.name, like)))
+        .where(and(eq(r.organizationId, org), isNull(r.archivedAt), contient(r.name, like)))
         .orderBy(asc(r.name))
         .limit(SEARCH_LIMIT)
         .then((rows) => ({
@@ -174,7 +178,7 @@ export async function globalSearch(
       dbx
         .select({ id: r.id, name: r.name, day: r.day, time: r.time, covers: r.covers, status: r.status })
         .from(r)
-        .where(and(eq(r.organizationId, org), estIn(r.establishmentId), ilike(r.name, like)))
+        .where(and(eq(r.organizationId, org), estIn(r.establishmentId), contient(r.name, like)))
         .orderBy(sql`${r.day} < ${today}`, sql`case when ${r.day} >= ${today} then ${r.day} end asc`, desc(r.day))
         .limit(SEARCH_LIMIT)
         .then((rows) => ({
@@ -183,7 +187,7 @@ export async function globalSearch(
           items: rows.map((x) => ({
             id: x.id,
             title: x.name,
-            detail: `${frDate(x.day)} à ${x.time} · ${x.covers} couvert(s)`,
+            detail: `${frDate(x.day)} à ${x.time} · ${pluriel(x.covers, "couvert")}`,
             href: `/reservations/${x.id}`,
           })),
         })),
@@ -200,7 +204,12 @@ export async function globalSearch(
           and(
             eq(d.organizationId, org),
             estIn(d.establishmentId),
-            or(ilike(d.number, like), ilike(d.title, like), ilike(d.clientName, like), ilike(d.clientCompany, like)),
+            or(
+              contient(d.number, like),
+              contient(d.title, like),
+              contient(d.clientName, like),
+              contient(d.clientCompany, like),
+            ),
           ),
         )
         .orderBy(desc(d.issuedOn))
@@ -225,7 +234,7 @@ export async function globalSearch(
           and(
             eq(l.organizationId, org),
             estIn(l.establishmentId),
-            or(ilike(l.title, like), ilike(l.contactName, like), ilike(l.company, like)),
+            or(contient(l.title, like), contient(l.contactName, like), contient(l.company, like)),
           ),
         )
         .orderBy(desc(l.createdAt))
@@ -255,7 +264,7 @@ export async function globalSearch(
             estIn(b.establishmentId),
             isNull(b.archivedAt),
             inArray(b.sensitivity, readableLevels(ctx)),
-            or(ilike(b.title, like), ilike(b.party, like), ilike(b.reference, like)),
+            or(contient(b.title, like), contient(b.party, like), contient(b.reference, like)),
           ),
         )
         .orderBy(asc(b.title))
@@ -286,7 +295,7 @@ export async function globalSearch(
           lines: sql<number>`count(*)::int`,
         })
         .from(e)
-        .where(and(eq(e.organizationId, org), estIn(e.establishmentId), ilike(e.ticketRef, like)))
+        .where(and(eq(e.organizationId, org), estIn(e.establishmentId), contient(e.ticketRef, like)))
         .groupBy(e.establishmentId, e.businessDate, e.ticketRef)
         .orderBy(desc(e.businessDate), asc(e.ticketRef))
         .limit(SEARCH_LIMIT)
@@ -296,7 +305,7 @@ export async function globalSearch(
           items: rows.map((x) => ({
             id: `${x.est}|${x.day}|${x.ref}`,
             title: `Ticket ${x.ref}`,
-            detail: `${frDate(x.day)} · ${x.lines} ligne(s) · ${Money.of(x.ttc).toFixed().replace(".", ",")} € TTC`,
+            detail: `${frDate(x.day)} · ${pluriel(x.lines, "ligne")} · ${Money.of(x.ttc).toFixed().replace(".", ",")} € TTC`,
             href: `/ventes/tickets/detail?${new URLSearchParams({ e: x.est, d: x.day, ref: x.ref })}`,
           })),
         })),
@@ -317,7 +326,7 @@ export async function globalSearch(
             eq(P.organizationId, org),
             estIn(P.establishmentId),
             isNull(P.cancelledAt),
-            or(ilike(P.invoiceNumber, like), ilike(S.name, like)),
+            or(contient(P.invoiceNumber, like), contient(S.name, like)),
           ),
         )
         .orderBy(desc(P.invoiceDate))
@@ -364,8 +373,8 @@ export async function globalSearch(
             estIn(E.establishmentId),
             isNull(E.archivedAt),
             or(
-              ilike(E.name, like),
-              ilike(E.location, like),
+              contient(E.name, like),
+              contient(E.location, like),
               ...(kindLike.length ? [inArray(E.kind, kindLike as (typeof E.kind._.data)[])] : []),
             ),
           ),

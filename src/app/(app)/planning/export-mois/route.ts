@@ -17,7 +17,7 @@ export async function GET(req: Request) {
   const q = new URL(req.url).searchParams;
   const est = q.get("e") ?? "",
     month = q.get("mois") ?? "";
-  if (!/^[0-9a-f-]{36}$/i.test(est) || !/^\d{4}-(0[1-9]|1[0-2])$/.test(month))
+  if (!/^[0-9a-f-]{36}$/i.test(est) || !/^(19|20|21)\d{2}-(0[1-9]|1[0-2])$/.test(month))
     return new Response("Paramètres invalides", { status: 400 });
   const excel = q.get("format") === "xlsx";
   try {

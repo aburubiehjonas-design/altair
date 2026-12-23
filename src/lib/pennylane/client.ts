@@ -120,7 +120,7 @@ export async function pennylanePut(
 /**
  * Écriture dans Pennylane (PUT ou POST JSON, ou envoi d'un fichier) : une seule tentative, jamais rejouée toute seule,
  * appelée uniquement après un clic d'une personne dans ALTAIR (v0.540), sauf pour les factures d'abonnement déposées
- * dans le Pennylane d'AJM (ADR-386). Rend le JSON de la réponse (null si vide).
+ * dans le Pennylane d'AJM (ADR-390). Rend le JSON de la réponse (null si vide).
  */
 export async function pennylaneWrite(
   token: string,
@@ -142,7 +142,9 @@ export async function pennylaneWrite(
       ...(body === null ? {} : { body: isForm ? (body as FormData) : JSON.stringify(body) }),
     });
   } catch {
-    throw new PennylaneError("Pennylane injoignable depuis le serveur ALTAIR (réseau). Rien n'a été modifié.");
+    throw new PennylaneError(
+      "Pennylane injoignable depuis le serveur ALTAIR (réseau). Vérifiez dans Pennylane avant de recommencer.",
+    );
   }
   if (res.status === 403)
     throw new PennylaneError(

@@ -10,7 +10,7 @@ import {
   TRIAL_MONTHS,
   priceCents,
 } from "@/lib/billing/pricing";
-import { GRACE_DAYS } from "@/lib/billing/state";
+import { GRACE_DAYS, SHORT_GRACE_DAYS } from "@/lib/billing/state";
 import { EDITOR } from "@/lib/site/legal";
 
 export const metadata: Metadata = {
@@ -90,6 +90,7 @@ export default function CguPage() {
             abonnement, avec les mêmes modules, et sa facture au nom de sa société. Un établissement ajouté est abonné
             avec le moyen de paiement déjà enregistré pour sa société. Si elle n&apos;en a pas, le membre a {GRACE_DAYS}{" "}
             jours pour l&apos;ajouter ou pour supprimer cet établissement, puis l&apos;accès du compte s&apos;arrête.
+            Supprimer puis recréer un établissement ne fait pas repartir ce délai.
           </li>
           <li>
             <strong>Tarif groupe</strong> : dès que {GROUP_MIN_ESTABLISHMENTS} établissements d&apos;un même compte sont
@@ -119,10 +120,11 @@ export default function CguPage() {
           </li>
           <li>
             <strong>Retard</strong> : en cas de paiement refusé, le membre est prévenu et a {GRACE_DAYS} jours pour
-            régulariser, puis l&apos;accès s&apos;arrête. Les factures déjà émises restent dues : elles se règlent avant
-            de reprendre un abonnement. Toute somme en retard porte intérêt à trois fois le taux d&apos;intérêt légal,
-            et une indemnité forfaitaire de 40 € pour frais de recouvrement est due (Code de commerce, art. L441-10 et
-            D441-5).
+            régulariser, ou {SHORT_GRACE_DAYS} jours si c&apos;est son tout premier paiement, puis l&apos;accès
+            s&apos;arrête. Les factures déjà émises restent dues : elles se règlent avant de reprendre un abonnement,
+            même avec un nouveau compte de la même entreprise. Toute somme en retard porte intérêt à trois fois le taux
+            d&apos;intérêt légal, et une indemnité forfaitaire de 40 € pour frais de recouvrement est due (Code de
+            commerce, art. L441-10 et D441-5).
           </li>
           <li>
             <strong>Paiement contesté</strong> : un membre qui n&apos;est pas d&apos;accord avec une facture écrit

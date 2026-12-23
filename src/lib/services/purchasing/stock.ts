@@ -3,6 +3,7 @@
  * et consommation réelle entre deux inventaires validés. ALTAIR Menus : fiches techniques et coût matière.
  * Chaque fonction : permission, filtrage organization_id, contrôle d'établissement, audit pour toute écriture.
  */
+import { typedNumber } from "@/lib/format/nombre-saisi";
 import { anyUuid } from "@/lib/db/uuid-list";
 import { and, asc, desc, eq, gt, inArray, isNull, lt, lte, sql } from "drizzle-orm";
 import { z } from "zod";
@@ -36,7 +37,7 @@ const isoDate = z
 export const qtyStr = z
   .string()
   .trim()
-  .transform((v) => v.replace(/[\s ]/g, "").replace(",", "."))
+  .transform((v) => typedNumber(v, ""))
   .refine((v) => /^\d{1,13}(\.\d{1,4})?$/.test(v), "Quantité invalide (ex. 2,5)");
 
 export type PriceSource = "facture" | "reception" | "catalogue" | "transfert" | "pennylane";
@@ -549,7 +550,7 @@ export async function validateInventory(ctx: AccessContext, id: string, dbx: DB 
   const missing = data.lines.filter((l) => !prices.has(l.line.itemId)).map((l) => l.name);
   if (missing.length)
     throw new StockError(
-      `Prix d'achat inconnu à cette date pour : ${missing.slice(0, 5).join(", ")}${missing.length > 5 ? "…" : ""}. Leur prix vient de la première commande réceptionnée (ou de la fiche du produit) : videz leur quantité pour valider cet inventaire aujourd'hui, ils seront comptés au prochain.`, // AC-07 : la saisie de facture est réservée à l'administration
+      `Prix d'achat inconnu à cette date pour : ${missing.slice(0, 5).join(", ")}${missing.length > 5 ? ` et ${missing.length - 5} autre${missing.length - 5 > 1 ? "s" : ""}` : ""}. Leur prix vient de la première commande réceptionnée (ou de la fiche du produit) : videz leur quantité (bouton « Vider ces produits » sous le chiffrage) pour valider cet inventaire aujourd'hui, ils seront comptés au prochain.`, // AC-07 : la saisie de facture est réservée à l'administration
     );
   const method = await getValuationMethod(ctx, dbx);
   // Stock de départ du CUMP / FIFO : inventaire validé précédent du même établissement.

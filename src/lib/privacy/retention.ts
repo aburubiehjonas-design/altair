@@ -36,7 +36,7 @@ export const RETENTION_RULES: readonly RetentionRule[] = [
     months: 60,
     action: "anonymiser",
     effect:
-      "Nom, naissance, adresse, coordonnées, titre de séjour, santé et contact d'urgence retirés ; documents et signature effacés. Matricule, poste, dates et heures restent.",
+      "Nom, naissance, adresse, coordonnées, titre de séjour, santé et contact d'urgence retirés ; documents, contrats signés en ligne, candidature, entretiens, mutuelle et signature effacés ; compte de connexion anonymisé s'il ne sert plus ailleurs. Matricule, poste, dates et heures restent.",
     source: `${CNIL_RH} ; Code du travail R1221-26 (registre unique du personnel)`,
   },
   {
@@ -193,6 +193,8 @@ export const NOTICE_REPEAT_DAYS = 7;
 /** Hors organisation, sans préavis (traces techniques) : appareils connus 12 mois après la dernière utilisation, essais de connexion 24 h. */
 export const DEVICE_MONTHS = 12;
 export const THROTTLE_HOURS = 24;
+/** Sessions et codes de connexion : effacés 30 jours après leur expiration. */
+export const EXPIRED_SESSION_DAYS = 30;
 /**
  * Adresse IP du journal « qui a fait quoi » : effacée 1 an après l'action (choix du porteur du 16/12/2026, v0.498).
  * Le reste de la ligne est gardé : le journal est une preuve. La durée est aussi inscrite en base (garde de `audit_log`).

@@ -1,3 +1,4 @@
+import { FormPending } from "@/components/ui/form-pending";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -86,8 +87,8 @@ export default async function ControlePage({
     return q.toString();
   };
   const here = `/administratif/controles/${control.code}`;
-  const file = (list: string[]) =>
-    `/administratif/controles/dossier?${query({ pieces: list })}&c=${control.code}&p=${n}`;
+  // La période est déjà dans query() (sauf la période par défaut, que le dossier reprend) : un seul « p » (AD-04).
+  const file = (list: string[]) => `/administratif/controles/dossier?${query({ pieces: list })}&c=${control.code}`;
   const families = [...new Set([...b.pieces, ...b.others].map((x) => x.family))];
   return (
     <AdminShell
@@ -127,6 +128,7 @@ export default async function ControlePage({
       />
       {choosing && (
         <form method="get" action={here} className="mb-5" data-choose>
+          <FormPending />
           <input type="hidden" name="e" value={est.id} />
           <input type="hidden" name="p" value={n} />
           <Card>

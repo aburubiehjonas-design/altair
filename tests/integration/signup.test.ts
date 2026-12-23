@@ -413,7 +413,7 @@ describe("inscription : protections contre les abus", () => {
     expect((r as { error: string }).error).toMatch(/trop vite/);
     expect(checkStamp(formStamp(Date.now() - 10_000, "203.0.113.50"), Date.now(), "203.0.113.51")).toBe("expired");
     const r2 = await registerRestaurant(input("rapide@test.local"), META, { stamp: "", honeypot: "" });
-    expect((r2 as { error: string }).error).toMatch(/rechargez/);
+    expect(r2).toMatchObject({ ok: false, outcome: "expired", error: expect.stringMatching(/saisie est gardée/) });
   });
 
   it("champs obligatoires, longueurs maximales, conditions acceptées et règles du mot de passe", async () => {

@@ -1,9 +1,11 @@
 "use client";
+import { copyText } from "@/components/ui/copy-text";
 import { Img } from "@/components/ui/img";
 import { useActionState, useState } from "react";
 import { Alert } from "@/components/ui/primitives";
 import { createHaccpShareAction, revokeHaccpShareAction, type ShareFormState } from "./actions";
 import { confirmSubmit } from "@/components/ui/confirm-dialog";
+import { sansCoupure } from "@/lib/web/coupure-reseau";
 
 const idle: ShareFormState = { status: "idle", message: null };
 const input = "h-12 w-full rounded-btn border border-border bg-field px-3 text-base text-fg";
@@ -20,7 +22,7 @@ export function HaccpShareForm({
   today: string;
   durations: { hours: number; label: string }[];
 }) {
-  const [s, action, pending] = useActionState(createHaccpShareAction, idle);
+  const [s, action, pending] = useActionState(sansCoupure(createHaccpShareAction), idle);
   const [hours, setHours] = useState(4);
   return (
     <form action={action} className="space-y-4" data-testid="haccp-share-form">
@@ -102,7 +104,7 @@ export function HaccpShareForm({
                 <button
                   type="button"
                   className="h-9 rounded-md border border-border bg-surface px-3 hover:border-accent"
-                  onClick={() => void navigator.clipboard?.writeText(s.link!)}
+                  onClick={() => void copyText(s.link!, "Lien copié.")}
                 >
                   Copier
                 </button>
@@ -121,7 +123,7 @@ export function HaccpShareForm({
 
 /** Couper un accès encore actif. */
 export function RevokeShare({ establishmentId, id }: { establishmentId: string; id: string }) {
-  const [s, action, pending] = useActionState(revokeHaccpShareAction, idle);
+  const [s, action, pending] = useActionState(sansCoupure(revokeHaccpShareAction), idle);
   return (
     <form
       action={action}

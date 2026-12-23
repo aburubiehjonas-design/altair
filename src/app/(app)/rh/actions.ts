@@ -18,6 +18,7 @@ import { parseSignedHours } from "@/lib/team/rh";
 import { todayParis } from "@/lib/web/scope";
 import type { FormState } from "@/components/ui/action-form";
 import { pluriel } from "@/lib/format/pluriel";
+import { asForm } from "@/lib/web/action-args";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "");
 async function run(
@@ -56,6 +57,7 @@ const BANK = ["/rh", "/rh/bande-heures", "/planning", "/planning/bande-heures"];
 
 /** Corriger la bande d'heures : ajouter (+) ou retirer (−) des heures, motif obligatoire. */
 export async function correctBankAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   return run(
     "team.manage",
     async (ctx) => {
@@ -75,6 +77,7 @@ export async function correctBankAction(_p: FormState, f: FormData): Promise<For
 
 /** Reporter le solde sur l'année suivante. */
 export async function reportBankAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   return run(
     "team.manage",
     async (ctx) => {
@@ -94,6 +97,7 @@ export async function reportBankAction(_p: FormState, f: FormData): Promise<Form
 }
 
 export async function deleteBankAdjustmentAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   return run(
     "team.manage",
     async (ctx) => {
@@ -106,6 +110,7 @@ export async function deleteBankAdjustmentAction(_p: FormState, f: FormData): Pr
 
 const ADV = ["/rh", "/rh/acomptes", "/pointeuse/paie"];
 export async function decideAdvanceRhAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   return run(
     "team.sensitive",
     async (ctx) => {
@@ -117,6 +122,7 @@ export async function decideAdvanceRhAction(_p: FormState, f: FormData): Promise
   );
 }
 export async function markAdvancePaidAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   return run(
     "team.sensitive",
     async (ctx) => {
@@ -130,6 +136,7 @@ export async function markAdvancePaidAction(_p: FormState, f: FormData): Promise
 
 /** Fin de mois (v0.390) : enregistrer l'envoi à la comptable (nouvelle version, rien n'est verrouillé). */
 export async function closeMonthAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   return run(
     "team.sensitive",
     async (ctx) => {
@@ -147,6 +154,7 @@ export async function closeMonthAction(_p: FormState, f: FormData): Promise<Form
 const LOCK_PATHS = ["/rh/fin-de-mois", "/rh", "/planning", "/finance/clotures"];
 /** Fin de mois (audit RH v0.630) : verrouiller un mois terminé, plus aucune modification datée dans ce mois. */
 export async function lockRhMonthAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   return run(
     "team.sensitive",
     async (ctx) => {
@@ -163,6 +171,7 @@ export async function lockRhMonthAction(_p: FormState, f: FormData): Promise<For
 
 /** Fin de mois (audit RH v0.630) : déverrouiller, motif obligatoire (journal). */
 export async function unlockRhMonthAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   return run(
     "team.sensitive",
     async (ctx) => {
@@ -176,12 +185,13 @@ export async function unlockRhMonthAction(_p: FormState, f: FormData): Promise<F
 
 /** Fin de mois (audit RH R-17) : valider d'un coup les journées dont le pointage colle au planning (un quart d'heure près). */
 export async function validateMatchingAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   return run(
     "team.manage",
     async (ctx) => {
       const r = await validateMatching(ctx, str(f, "establishmentId"), str(f, "from"), str(f, "to"));
       if (!r.validated && !r.errors.length) return "Aucune journée à valider : tout est déjà fait.";
-      return `${pluriel(r.validated, "journée validée")} avec les heures pointées.${r.errors.length ? ` ${r.errors.length} non validée(s) : ${r.errors[0]}` : ""}`;
+      return `${pluriel(r.validated, "journée validée")} avec les heures pointées.${r.errors.length ? ` ${pluriel(r.errors.length, "non validée", "non validées")} : ${r.errors[0]}` : ""}`;
     },
     ["/rh/fin-de-mois", "/pointeuse/emargement", "/rh"],
   );

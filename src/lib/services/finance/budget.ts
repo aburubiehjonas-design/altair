@@ -4,7 +4,8 @@
  * Un objectif n'est jamais un chiffre réalisé ; le réalisé reste une estimation de gestion (Pennylane fait foi).
  * Mois en cours : l'objectif en montant est ramené au prorata des jours écoulés pour juger « à date ».
  */
-import { and, eq, gte, inArray, lte } from "drizzle-orm";
+import { typedNumber } from "@/lib/format/nombre-saisi";
+import { and, eq, gte, inArray, lte, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
@@ -27,6 +28,7 @@ import { historyTotalsFor } from "@/lib/services/finance/sales-history";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { revenueSplit } from "@/lib/services/team/my-money";
 import { DomainError } from "@/lib/errors";
+import { purchasesGap } from "@/lib/finance/purchases-check";
 
 export class BudgetError extends DomainError {}
 
@@ -36,7 +38,7 @@ const amount = (label: string) =>
     .trim()
     .optional()
     .nullable()
-    .transform((v) => (v ? v.replace(/[\s  €]/g, "").replace(",", ".") : null))
+    .transform((v) => (v ? typedNumber(v) : null))
     .refine(
       (v) => v === null || /^\d{1,12}(\.\d{1,2})?$/.test(v),
       `${label} : montant invalide (ex. 85000 ou 85 000,00)`,
@@ -47,7 +49,7 @@ const pct = (label: string) =>
     .trim()
     .optional()
     .nullable()
-    .transform((v) => (v ? v.replace(/[\s%]/g, "").replace(",", ".") : null))
+    .transform((v) => (v ? typedNumber(v, "%") : null))
     .refine(
       (v) => v === null || (/^\d{1,3}(\.\d{1,2})?$/.test(v) && Number(v) <= 100),
       `${label} : pourcentage entre 0 et 100`,
@@ -55,7 +57,7 @@ const pct = (label: string) =>
 
 export const budgetSchema = z.object({
   establishmentId: z.string().uuid("Établissement obligatoire"),
-  month: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, "Mois invalide"),
+  month: z.string().regex(/^(19|20|21)\d{2}-(0[1-9]|1[0-2])$/, "Mois invalide"),
   revenueHt: amount("CA HT"),
   covers: z
     .string()
@@ -74,6 +76,9 @@ export type BudgetInput = z.input<typeof budgetSchema>;
 
 const FIELDS = ["revenueHt", "covers", "chargesHt", "foodCostPct", "beverageCostPct", "laborCostPct"] as const;
 const first = (month: string) => `${month}-01`;
+/** Le montant TTC tapé dans Administratif › Objectif ne survit pas à un autre CA HT : les deux se contrediraient. */
+const keptTtc = (revenueHt: string | number | null | undefined) =>
+  sql`CASE WHEN ${schema.monthlyBudgets.revenueHt} IS NOT DISTINCT FROM ${revenueHt ?? null}::numeric THEN ${schema.monthlyBudgets.revenueTtc} END`;
 
 /** Les 12 mois d'une année pour un établissement (null quand aucun objectif n'est saisi). */
 export async function budgetYear(ctx: AccessContext, establishmentId: string, year: number, dbx: DB = defaultDb) {
@@ -162,7 +167,7 @@ export async function saveBudget(
           })
           .onConflictDoUpdate({
             target: [t.establishmentId, t.month],
-            set: { ...values, updatedBy: ctx.userId, updatedAt: new Date() },
+            set: { ...values, revenueTtc: keptTtc(values.revenueHt), updatedBy: ctx.userId, updatedAt: new Date() },
             where: eq(t.organizationId, ctx.organizationId),
           });
       }
@@ -177,6 +182,61 @@ export async function saveBudget(
     });
   });
   return { months: months.length, deleted: empty };
+}
+
+/**
+ * Objectif de vente d'un mois tapé dans Administratif › Objectif (v0.805) : même ligne que Finance › Budget, sans toucher aux
+ * autres objectifs du mois. `goal` null : retire l'objectif de vente.
+ */
+export async function saveSalesGoal(
+  ctx: AccessContext,
+  input: {
+    establishmentId: string;
+    month: string;
+    goal: { revenueTtc: string; revenueHt: string; covers: number | null } | null;
+  },
+  dbx: DB = defaultDb,
+) {
+  assertPermission(ctx, "budget.manage");
+  const est = await requireEstablishment(ctx, input.establishmentId, dbx);
+  if (!/^(19|20|21)\d{2}-(0[1-9]|1[0-2])$/.test(input.month)) throw new BudgetError("Mois invalide.");
+  const t = schema.monthlyBudgets;
+  const values = {
+    revenueHt: input.goal?.revenueHt ?? null,
+    revenueTtc: input.goal?.revenueTtc ?? null,
+    covers: input.goal?.covers ?? null,
+    updatedBy: ctx.userId,
+  };
+  const at = and(
+    eq(t.organizationId, ctx.organizationId),
+    eq(t.establishmentId, est.id),
+    eq(t.month, first(input.month)),
+  );
+  await dbx.transaction(async (tx) => {
+    const [before] = await tx
+      .select({ revenueHt: t.revenueHt, revenueTtc: t.revenueTtc, covers: t.covers })
+      .from(t)
+      .where(at)
+      .for("update");
+    if (before || input.goal)
+      await tx
+        .insert(t)
+        .values({ organizationId: ctx.organizationId, establishmentId: est.id, month: first(input.month), ...values })
+        .onConflictDoUpdate({
+          target: [t.establishmentId, t.month],
+          set: { ...values, updatedAt: new Date() },
+          where: eq(t.organizationId, ctx.organizationId),
+        });
+    await writeAudit(tx, {
+      organizationId: ctx.organizationId,
+      userId: ctx.userId,
+      action: "budget.sales_goal",
+      entityType: "establishment",
+      entityId: est.id,
+      before: before ?? null,
+      after: { month: input.month, ...input.goal },
+    });
+  });
 }
 
 export type BudgetLine = {
@@ -208,7 +268,7 @@ export async function budgetVsActual(
   dbx: DB = defaultDb,
 ) {
   assertPermission(ctx, "finance.view");
-  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) throw new BudgetError("Mois invalide.");
+  if (!/^(19|20|21)\d{2}-(0[1-9]|1[0-2])$/.test(month)) throw new BudgetError("Mois invalide.");
   const period = monthOf(first(month));
   const t = schema.monthlyBudgets;
   const rows = establishmentIds.length
@@ -229,9 +289,11 @@ export async function budgetVsActual(
   // Mois en cours : réalisé sur les jours écoulés, comme l'objectif au prorata ; sinon les charges mensuelles
   // (loyer, salaires) compteraient en entier face à un chiffre d'affaires partiel.
   const actualPeriod = current ? { from: period.from, to: today } : period;
-  const [r, split] = await Promise.all([
+  // Même période l'an dernier : repère de la part des achats (C-02, comme Mon argent et Bénéfice).
+  const [r, split, lastYear] = await Promise.all([
     getOperatingResult(ctx, establishmentIds, actualPeriod, dbx),
     revenueSplit(ctx, establishmentIds, actualPeriod, dbx),
+    getOperatingResult(ctx, establishmentIds, sameYearsBack(actualPeriod, 1), dbx),
   ]);
   // C-03 (audit 21/12) : même base que Mon argent. Coût nourriture en % du CA nourriture, boissons en % du CA boissons,
   // quand la caisse range les ventes ; sinon le CA total, comme avant.
@@ -323,9 +385,19 @@ export async function budgetVsActual(
     ratio("beverageCostPct", "Coût boissons", drinkRatio),
     ratio("laborCostPct", "Coût du personnel", r.laborCostRatio),
   ];
+  // Achats bien plus bas que d'habitude = factures sans doute pas encore arrivées : les coûts « tenus » sont trompeurs.
+  const goods = (x: typeof r) => {
+    const v = x.chargesByCategory.filter((c) => c.category === "food" || c.category === "beverage");
+    return v.length ? v.reduce<D>((a, c) => a.plus(toDecimal(c.amountHt, c.category)), new D(0)).toFixed(2) : null;
+  };
+  const gap = purchasesGap(
+    { purchasesHt: goods(r), revenueHt: r.revenueHt.value },
+    { purchasesHt: goods(lastYear), revenueHt: lastYear.revenueHt.value },
+  );
   return {
     month,
     period,
+    purchasesGap: gap,
     elapsed,
     daysInMonth,
     current,
@@ -412,7 +484,7 @@ export async function budgetFromHistory(
 ): Promise<HistoryPreview> {
   assertPermission(ctx, "finance.view");
   await requireEstablishment(ctx, establishmentId, dbx);
-  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) throw new BudgetError("Mois invalide.");
+  if (!/^(19|20|21)\d{2}-(0[1-9]|1[0-2])$/.test(month)) throw new BudgetError("Mois invalide.");
   const growthPct = checkGrowth(growthRaw);
   const target = monthOf(first(month));
   const bp = basisPeriod(month, basis);
@@ -457,7 +529,7 @@ export async function applyBudgetFromHistory(
 ) {
   assertPermission(ctx, "budget.manage");
   await requireEstablishment(ctx, input.establishmentId, dbx);
-  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(input.month)) throw new BudgetError("Mois invalide.");
+  if (!/^(19|20|21)\d{2}-(0[1-9]|1[0-2])$/.test(input.month)) throw new BudgetError("Mois invalide.");
   const growthPct = checkGrowth(input.growthPct);
   if (input.untilDecember && input.basis !== "last_year")
     throw new BudgetError("Jusqu'en décembre : seule la base « même mois de l'année précédente » est possible.");
@@ -508,7 +580,7 @@ export async function applyBudgetFromHistory(
         })
         .onConflictDoUpdate({
           target: [t.establishmentId, t.month],
-          set: { ...values, updatedBy: ctx.userId, updatedAt: new Date() },
+          set: { ...values, revenueTtc: keptTtc(values.revenueHt), updatedBy: ctx.userId, updatedAt: new Date() },
           where: eq(t.organizationId, ctx.organizationId),
         });
       written.push({ month, values });

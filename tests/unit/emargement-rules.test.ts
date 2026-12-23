@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { buildSessions } from "@/lib/team/clock";
 import {
   missedShift,
+  kioskEveLabel,
   assignSessions,
   emargementStatus,
   initials,
@@ -124,5 +125,35 @@ describe("Borne : service manqué (AP-12, audit applis v0.571)", () => {
         now: new Date("2026-12-18T15:30:00Z"),
       }),
     ).toBeNull();
+  });
+});
+
+describe("départ oublié (audit RH 23/12)", () => {
+  it("la veille : « à traiter » ; service de nuit encore ouvert ou journée en cours : « en cours »", () => {
+    const shift = { id: "a", startTime: "10:00", endTime: "15:00", breakMinutes: 0 };
+    const base = { shift, validated: false, noShow: false, day: "2026-11-28", today: "2026-11-29" };
+    const open = (at: string) => buildSessions([{ kind: "in" as const, at: new Date(at) }]).sessions;
+    const now = new Date("2026-11-29T09:00:00+01:00");
+    expect(emargementStatus({ ...base, sessions: open("2026-11-28T10:00:00+01:00"), now })).toBe("a_traiter");
+    expect(emargementStatus({ ...base, sessions: open("2026-11-28T22:00:00+01:00"), now })).toBe("en_cours");
+    expect(
+      emargementStatus({
+        ...base,
+        today: base.day,
+        sessions: open("2026-11-28T10:00:00+01:00"),
+        now: new Date("2026-11-28T12:00:00+01:00"),
+      }),
+    ).toBe("en_cours");
+  });
+});
+
+describe("kioskEveLabel (borne la nuit)", () => {
+  it("nomme la journée de service de la veille entre minuit et 5 h (heure de Paris)", () => {
+    expect(kioskEveLabel(new Date("2026-12-23T00:27:00Z"))).toBe("mardi 22 décembre");
+    expect(kioskEveLabel(new Date("2027-01-01T03:59:00Z"))).toBe("jeudi 31 décembre");
+  });
+  it("ne dit rien en journée", () => {
+    expect(kioskEveLabel(new Date("2026-12-23T04:00:00Z"))).toBeNull();
+    expect(kioskEveLabel(new Date("2026-12-23T22:30:00Z"))).toBeNull();
   });
 });

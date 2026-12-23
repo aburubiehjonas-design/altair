@@ -4,6 +4,7 @@ import { useChanged } from "@/lib/react/use-changed";
 import { bookAction, timesAction, type BookState } from "./actions";
 import { Button, Input, Label, Select } from "@/components/ui/primitives";
 import { useKeptSubmit } from "@/components/ui/kept-submit";
+import { estCoupureReseau, sansCoupure } from "@/lib/web/coupure-reseau";
 
 type Info = {
   restaurant: string;
@@ -27,12 +28,26 @@ export function PublicBooking({ token, info, via = null }: { token: string; info
   const [times, setTimes] = useState<{ time: string; service: string }[] | null>(null);
   const [time, setTime] = useState("");
   const [loading, start] = useTransition();
-  const [state, action, pending] = useActionState<BookState, FormData>(bookAction, { status: "idle", message: null });
+  const [offline, setOffline] = useState(false);
+  const [state, action, pending] = useActionState<BookState, FormData>(sansCoupure(bookAction), {
+    status: "idle",
+    message: null,
+  });
   const actionSubmit = useKeptSubmit(state, action);
   // Autre jour ou autre nombre de couverts : l'heure choisie n'est plus valable.
   if (useChanged(`${day}|${covers}`)) setTime("");
   useEffect(() => {
-    start(async () => setTimes(await timesAction(token, day, covers)));
+    start(async () => {
+      try {
+        setTimes(await timesAction(token, day, covers));
+        setOffline(false);
+      } catch (e) {
+        // Coupure de réseau : on le dit au lieu d'une page d'erreur ; le choix du jour et des couverts reste.
+        if (!estCoupureReseau(e)) throw e;
+        setOffline(true);
+        setTimes([]);
+      }
+    });
   }, [token, day, covers]);
   if (state.status === "done")
     return (
@@ -62,7 +77,7 @@ export function PublicBooking({ token, info, via = null }: { token: string; info
           <input name="website" tabIndex={-1} autoComplete="off" />
         </label>
       </div>
-      <div className="grid grid-cols-2 gap-3">
+      <div className="grid grid-cols-1 gap-3 min-[360px]:grid-cols-2">
         <div>
           <Label htmlFor="bk-day" required>
             Date
@@ -94,6 +109,11 @@ export function PublicBooking({ token, info, via = null }: { token: string; info
         <legend className="mb-2 text-meta font-medium text-fg">Heure</legend>
         {loading || times === null ? (
           <p className="text-sm text-muted">Recherche des disponibilités…</p>
+        ) : offline ? (
+          <p role="alert" className="text-sm text-danger" data-offline>
+            Pas de connexion : impossible de lire les disponibilités. Vérifiez le réseau, puis changez de jour ou
+            revenez.
+          </p>
         ) : !times.length ? (
           <p className="text-sm text-muted" data-no-times>
             Aucune disponibilité ce jour-là pour {covers} personne{covers > 1 ? "s" : ""}. Essayez une autre date ou
@@ -151,19 +171,19 @@ export function PublicBooking({ token, info, via = null }: { token: string; info
             <Label htmlFor="bk-req">Une demande particulière ?</Label>
             <Input id="bk-req" name="request" maxLength={300} placeholder="Anniversaire, chaise haute, allergie…" />
           </div>
-          <fieldset className="space-y-2" data-consents>
+          <fieldset className="space-y-1" data-consents>
             <legend className="mb-1 text-meta font-medium text-fg">
               Les nouvelles du restaurant (soirées, menus, événements)
             </legend>
-            <label className="flex items-center gap-2 text-sm">
+            <label className="flex min-h-11 items-center gap-2 text-sm">
               <input type="checkbox" name="consentEmail" value="1" className="h-5 w-5 shrink-0" />
               Par e-mail
             </label>
-            <label className="flex items-center gap-2 text-sm">
+            <label className="flex min-h-11 items-center gap-2 text-sm">
               <input type="checkbox" name="consentWhatsapp" value="1" className="h-5 w-5 shrink-0" />
               Par WhatsApp
             </label>
-            <label className="flex items-start gap-2 text-sm" data-consent-tracking>
+            <label className="flex min-h-11 items-start gap-2 py-1 text-sm" data-consent-tracking>
               <input type="checkbox" name="consentEmailTracking" value="1" className="mt-0.5 h-5 w-5 shrink-0" />
               <span>
                 J&apos;accepte que le restaurant mesure si j&apos;ouvre ses e-mails et clique sur leurs liens

@@ -1,0 +1,146 @@
+/**
+ * Annuaire de l'établissement (Administratif, v0.801) : métiers proposés, numéros nationaux, mise en forme du téléphone et
+ * métier déduit du code APE. Données pures : aucune société n'est proposée ni inventée par ALTAIR.
+ */
+export const TRADE_GROUPS = [
+  { code: "depannage", label: "Dépannage" },
+  { code: "entretien", label: "Entretien" },
+  { code: "conseil", label: "Conseil" },
+] as const;
+export type TradeGroup = (typeof TRADE_GROUPS)[number]["code"];
+
+export const CONTACT_TRADES = [
+  { code: "froid", label: "Froid et climatisation", short: "Froid", group: "depannage", urgent: true },
+  { code: "plomberie", label: "Plomberie", short: "Plombier", group: "depannage", urgent: true },
+  { code: "electricite", label: "Électricité", short: "Électricien", group: "depannage", urgent: true },
+  { code: "gaz", label: "Gaz et cuisson", short: "Gaz", group: "depannage", urgent: true },
+  { code: "caisse", label: "Caisse", short: "Caisse", group: "depannage", urgent: true },
+  { code: "serrurerie", label: "Serrurerie et vitrerie", short: "Serrurier", group: "depannage", urgent: true },
+  { code: "informatique", label: "Informatique et internet", short: "Internet", group: "depannage", urgent: false },
+  { code: "alarme", label: "Alarme et caméras", short: "Alarme", group: "depannage", urgent: true },
+  { code: "hotte", label: "Hotte et ramonage", short: "Hotte", group: "entretien", urgent: false },
+  { code: "nuisibles", label: "Nuisibles", short: "Nuisibles", group: "entretien", urgent: false },
+  {
+    code: "incendie",
+    label: "Extincteurs et sécurité incendie",
+    short: "Extincteurs",
+    group: "entretien",
+    urgent: false,
+  },
+  { code: "materiel", label: "Matériel de cuisine", short: "Matériel", group: "entretien", urgent: false },
+  { code: "menage", label: "Nettoyage des locaux", short: "Nettoyage", group: "entretien", urgent: false },
+  { code: "linge", label: "Linge", short: "Linge", group: "entretien", urgent: false },
+  { code: "dechets", label: "Déchets et huiles usagées", short: "Déchets", group: "entretien", urgent: false },
+  { code: "laboratoire", label: "Laboratoire d'analyses", short: "Laboratoire", group: "entretien", urgent: false },
+  { code: "comptable", label: "Expert-comptable", short: "Comptable", group: "conseil", urgent: false },
+  { code: "assurance", label: "Assurance", short: "Assurance", group: "conseil", urgent: true },
+  { code: "banque", label: "Banque", short: "Banque", group: "conseil", urgent: false },
+  { code: "avocat", label: "Avocat", short: "Avocat", group: "conseil", urgent: false },
+  { code: "bailleur", label: "Bailleur et syndic", short: "Bailleur", group: "conseil", urgent: false },
+  { code: "sante_travail", label: "Santé au travail", short: "Santé travail", group: "conseil", urgent: false },
+  { code: "administration", label: "Administration", short: "Administration", group: "conseil", urgent: false },
+  { code: "autre", label: "Autre", short: "Autre", group: "entretien", urgent: false },
+] as const satisfies readonly { code: string; label: string; short: string; group: TradeGroup; urgent: boolean }[];
+export type TradeCode = (typeof CONTACT_TRADES)[number]["code"];
+export const TRADE_CODES = CONTACT_TRADES.map((t) => t.code) as [TradeCode, ...TradeCode[]];
+const OTHER = CONTACT_TRADES[CONTACT_TRADES.length - 1]!;
+export const tradeOf = (code: string) => CONTACT_TRADES.find((t) => t.code === code) ?? OTHER;
+
+/** Numéros nationaux d'urgence (service-public.gouv.fr, fiche F33954, déjà cités par l'affichage obligatoire). */
+export const NATIONAL_EMERGENCY = [
+  { label: "Urgences (Europe)", phone: "112" },
+  { label: "Pompiers", phone: "18" },
+  { label: "SAMU", phone: "15" },
+  { label: "Police secours", phone: "17" },
+] as const;
+
+/** « 0199004510 » et « +33 1 99 00 45 10 » s'écrivent « 01 99 00 45 10 » ; un numéro étranger ou court reste tel que saisi. Null si illisible. */
+export function formatPhone(raw: string | null | undefined): string | null {
+  const text = (raw ?? "").trim();
+  if (!text) return null;
+  if (/[^\d+().\s/-]/.test(text)) return null;
+  const digits = text.replace(/\(0\)/, "").replace(/[^\d+]/g, "");
+  const national = digits.replace(/^(?:\+33|0033)/, "0");
+  if (/^0[1-9]\d{8}$/.test(national)) return national.replace(/(\d{2})(?=\d)/g, "$1 ");
+  // Numéros courts (3 à 6 chiffres) et numéros étrangers (indicatif obligatoire).
+  if (/^\d{2,6}$/.test(digits)) return digits;
+  return /^(?:\+|00)\d{7,15}$/.test(digits) ? text.replace(/\s+/g, " ") : null;
+}
+export const telHref = (phone: string) => `tel:${phone.replace(/\(0\)/, "").replace(/[^\d+]/g, "")}`;
+
+/** Clé de rapprochement d'un nom de société (accents, casse, forme juridique et ponctuation ignorés). */
+export const companyKey = (name: string) =>
+  name
+    .normalize("NFD")
+    .replace(/[̀-ͯ]/g, "")
+    .toLowerCase()
+    .replace(/\b(?:sarl|sas|sasu|eurl|sa|sci|ets|etablissements|societe)\b/g, " ")
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim();
+
+/**
+ * Codes APE → métier. Un code inconnu ne propose rien.
+ * Les deux listes cohabitent : NAF rév. 2 (dernière lettre A à F ou Z) jusqu'au 31/12/2026, puis NAF 2025 (G, H, J, K, L
+ * ou Y), que Sirene donne aux entreprises actives à partir du 5-6 janvier 2027 ; les entreprises en sommeil et les périodes
+ * passées gardent l'ancien code. Correspondance relue le 23/12/2026 dans la table officielle de l'Insee
+ * (Correspondances_NAFrev2-NAF2025.xlsx, édition janvier 2026), reprise par data.gouv (apistration, NAF2025_vers_NAFRev2.csv).
+ * Pour un ancien code qui se divise, seul le nouveau code du même métier est repris.
+ */
+const APE: readonly [prefix: string, trade: TradeCode][] = [
+  ["43.22B", "froid"],
+  ["33.12Z", "materiel"],
+  ["43.22A", "plomberie"],
+  ["43.21A", "electricite"],
+  ["43.32B", "serrurerie"],
+  ["80.20Z", "alarme"],
+  ["81.29A", "nuisibles"],
+  ["81.21Z", "menage"],
+  ["81.22Z", "menage"],
+  ["96.01A", "linge"],
+  ["38.11Z", "dechets"],
+  ["71.20B", "laboratoire"],
+  ["69.20Z", "comptable"],
+  ["69.10Z", "avocat"],
+  ["65.12Z", "assurance"],
+  ["66.22Z", "assurance"],
+  ["64.19Z", "banque"],
+  ["68.32A", "bailleur"],
+  ["62.0", "informatique"],
+  ["95.11Z", "informatique"],
+  // NAF 2025
+  ["43.22H", "froid"],
+  ["33.12Y", "materiel"],
+  ["43.22G", "plomberie"],
+  ["43.21G", "electricite"],
+  ["43.32H", "serrurerie"],
+  ["80.09Y", "alarme"],
+  ["81.23G", "nuisibles"],
+  ["81.21Y", "menage"],
+  ["81.22Y", "menage"],
+  ["96.10G", "linge"],
+  ["38.11Y", "dechets"],
+  ["71.20H", "laboratoire"],
+  ["69.20Y", "comptable"],
+  ["69.10Y", "avocat"],
+  ["65.12Y", "assurance"],
+  ["66.22Y", "assurance"],
+  ["64.19Y", "banque"],
+  ["68.32H", "bailleur"],
+  ["62.10Y", "informatique"],
+  ["62.20G", "informatique"],
+  ["62.20H", "informatique"],
+  ["62.90Y", "informatique"],
+  ["95.10Y", "informatique"],
+];
+export const tradeFromApe = (ape: string | null | undefined): TradeCode | null =>
+  (ape && APE.find(([p]) => ape.startsWith(p))?.[1]) || null;
+
+/** Catégorie d'un document déposé → métier du prestataire. */
+export const tradeFromDocument = (category: string): TradeCode =>
+  category === "assurance"
+    ? "assurance"
+    : category === "bail"
+      ? "bailleur"
+      : category === "banque"
+        ? "banque"
+        : "autre";

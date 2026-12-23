@@ -1,3 +1,4 @@
+import { typedNumber } from "@/lib/format/nombre-saisi";
 import { productVatField } from "@/lib/purchasing/product-vat";
 import { lossQuantityInStock } from "@/lib/purchasing/loss-units";
 import { assertStockPeriodOpen } from "@/lib/services/finance/period-guard";
@@ -60,7 +61,7 @@ const decimalStr = (label: string, scale: number) =>
     .string()
     .optional()
     .nullable()
-    .transform((v) => (v ? v.replace(/[\s €]/g, "").replace(",", ".") : null))
+    .transform((v) => (v ? typedNumber(v) : null))
     .refine((v) => v === null || new RegExp(`^\\d{1,13}(\\.\\d{1,${scale}})?$`).test(v), `${label} invalide`);
 
 export const LOSS_REASONS = [
@@ -95,7 +96,7 @@ export const productSchema = z
       .string()
       .optional()
       .nullable()
-      .transform((v) => (v === undefined ? undefined : v ? v.replace(/\s/g, "").replace(",", ".") : null))
+      .transform((v) => (v === undefined ? undefined : v ? typedNumber(v, "") : null))
       .refine(
         (v) => v == null || (/^\d{1,9}(\.\d{1,4})?$/.test(v) && new D(v).gt(0)),
         "Volume ou poids d'une unité invalide (ex. 75)",
@@ -442,7 +443,7 @@ export async function setProductContent(
 ) {
   assertPermission(ctx, "stock.manage");
   if (!isUuid(id)) throw new ProductError("Produit introuvable.", { code: "introuvable" });
-  const q = quantity.replace(/\s/g, "").replace(",", ".");
+  const q = typedNumber(quantity, "");
   const clear = !q;
   if (!clear && (!/^\d{1,9}(\.\d{1,4})?$/.test(q) || new D(q).lte(0)))
     throw new ProductError("Volume ou poids invalide (ex. 75).");
@@ -1172,7 +1173,7 @@ export const lossSchema = z.object({
   quantity: z
     .string()
     .trim()
-    .transform((v) => v.replace(/[\s ]/g, "").replace(",", "."))
+    .transform((v) => typedNumber(v, ""))
     .refine((v) => /^\d{1,13}(\.\d{1,4})?$/.test(v) && new D(v).gt(0), "Quantité invalide (ex. 1,5)"),
   unit: z.string().min(1),
   reason: z.enum(LOSS_REASONS.map((r) => r.code) as [string, ...string[]], { message: "Motif obligatoire" }),
@@ -1246,10 +1247,12 @@ export async function cancelLoss(ctx: AccessContext, id: string, reason: string,
   if (loss.cancelledAt) throw new ProductError("Perte déjà annulée.");
   await assertStockPeriodOpen(dbx, ctx.organizationId, loss.establishmentId, loss.lossDate, (m) => new ProductError(m));
   await dbx.transaction(async (tx) => {
-    await tx
+    const [done] = await tx
       .update(schema.stockLosses)
       .set({ cancelledAt: new Date(), cancelledBy: ctx.userId, cancelReason: why.slice(0, 300) })
-      .where(eq(schema.stockLosses.id, id));
+      .where(and(eq(schema.stockLosses.id, id), isNull(schema.stockLosses.cancelledAt)))
+      .returning({ id: schema.stockLosses.id });
+    if (!done) throw new ProductError("Perte déjà annulée.");
     const reopenedLots = await reopenLotsForLossUnchecked(tx, ctx, id);
     await writeAudit(tx, {
       organizationId: ctx.organizationId,

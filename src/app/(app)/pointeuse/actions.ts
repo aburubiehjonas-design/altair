@@ -25,9 +25,13 @@ import { CLOCK_KIND_LABEL, type ClockKind } from "@/lib/team/clock";
 import type { FormState } from "@/components/ui/action-form";
 import { publicOrigin } from "@/lib/http/public-origin";
 import { pluriel } from "@/lib/format/pluriel";
+import { asForm, asText } from "@/lib/web/action-args";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "");
 type Perm = "clock.kiosk" | "clock.manage";
+
+const isRefusal = (e: unknown) =>
+  e instanceof ZodError || e instanceof ClockError || e instanceof PlanningError || e instanceof PermissionDeniedError;
 
 function errorMessage(e: unknown, tag: string): string {
   if (e instanceof ZodError) return [...new Set(e.issues.map((i) => i.message))].slice(0, 3).join(" · ");
@@ -54,8 +58,10 @@ async function run(
 }
 
 export async function manualEventAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   return run("clock.manage", "manual", async (ctx) => {
     const r = await addManualEvent(ctx, {
+      establishmentId: str(f, "establishmentId") || undefined,
       employeeId: str(f, "employeeId"),
       kind: str(f, "kind") as ClockKind,
       day: str(f, "day"),
@@ -67,18 +73,21 @@ export async function manualEventAction(_p: FormState, f: FormData): Promise<For
   });
 }
 export async function cancelEventAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   return run("clock.manage", "cancel", async (ctx) => {
     await cancelEvent(ctx, str(f, "id"), str(f, "reason"));
     return "Pointage annulé (reste visible avec le motif).";
   });
 }
 export async function approveEventAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   return run("clock.manage", "approve", async (ctx) => {
     await approveEvent(ctx, str(f, "id"));
     return "Pointage validé.";
   });
 }
 export async function applyPlanningAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   return run("clock.manage", "apply", async (ctx) => {
     const r = await applyToPlanning(ctx, str(f, "establishmentId"), str(f, "day"));
     const head = r.applied ? `${pluriel(r.applied, "shift validé")} avec les heures pointées.` : "Aucun shift reporté.";
@@ -145,12 +154,21 @@ export async function kioskPhotoNeededAction(input: {
 }
 
 export async function kioskOfflineAction(
-  items: { establishmentId: string; employeeId: string; kind: ClockKind; at: string; signature?: string }[],
-): Promise<{ sent: number; rejected: string[] }> {
+  items: {
+    establishmentId: string;
+    employeeId: string;
+    kind: ClockKind;
+    at: string;
+    signature?: string;
+    mealTaken?: boolean;
+  }[],
+): Promise<{ sent: number; rejected: string[]; retry: number[] }> {
+  if (!Array.isArray(items)) items = [];
   const s = await requirePage("clock.kiosk");
   let sent = 0;
   const rejected: string[] = [];
-  for (const it of items.slice(0, 200)) {
+  const retry: number[] = [];
+  for (const [i, it] of items.slice(0, 200).entries()) {
     try {
       const { signature, ...punchInput } = it;
       const sign =
@@ -158,20 +176,26 @@ export async function kioskOfflineAction(
       await punchOffline(s.ctx, punchInput, new Date(), undefined, sign);
       sent++;
     } catch (e) {
-      rejected.push(errorMessage(e, "hors_ligne"));
+      const message = errorMessage(e, "hors_ligne");
+      // Refus motivé : le responsable saisit à la main. Panne passagère (base, serveur) : le pointage reste sur la
+      // tablette et repart à l'envoi suivant, il n'est jamais effacé sans avoir été enregistré.
+      if (isRefusal(e)) rejected.push(message);
+      else retry.push(i);
     }
   }
   if (sent) revalidatePath("/pointeuse");
-  return { sent, rejected };
+  return { sent, rejected, retry };
 }
 
 export async function kioskBoardAction(establishmentId: string) {
+  establishmentId = asText(establishmentId);
   const s = await requirePage("clock.kiosk");
   return kioskBoard(s.ctx, establishmentId);
 }
 
 /* Photo à la borne (v0.412, audit RH-002) */
 export async function setPhotoModeAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const mode = str(f, "photoMode");
   return run("clock.manage", "photo_mode", async (ctx) => {
     await setPhotoMode(ctx, str(f, "establishmentId"), mode, undefined, str(f, "photoReason"));
@@ -181,6 +205,7 @@ export async function setPhotoModeAction(_p: FormState, f: FormData): Promise<Fo
 
 /* Pointage par QR code */
 export async function setQrAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const enabled = str(f, "enabled") === "1";
   return run("clock.manage", "qr", async (ctx) => {
     await setQrEnabled(ctx, str(f, "establishmentId"), enabled);
@@ -194,6 +219,7 @@ export async function setQrAction(_p: FormState, f: FormData): Promise<FormState
 export async function kioskQrAction(
   establishmentId: string,
 ): Promise<{ svg: string; url: string; refreshInMs: number } | null> {
+  establishmentId = asText(establishmentId);
   const s = await requirePage("clock.kiosk");
   try {
     const t = await kioskQrToken(s.ctx, establishmentId);
@@ -213,6 +239,7 @@ export async function kioskQrAction(
 }
 
 export async function qrPunchAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("self.view");
   const kind = str(f, "kind") as ClockKind;
   try {
@@ -262,6 +289,7 @@ export async function validateEmargementAction(items: EmargementItem[]): Promise
   }
 }
 export async function reopenEmargementAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   return run("clock.manage", "emargement", async (ctx) => {
     await reopenEmargement(ctx, str(f, "shiftId"), str(f, "reason"));
     return "Shift rouvert : il repasse « à traiter ».";

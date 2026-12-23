@@ -19,8 +19,11 @@ import {
 import { HrDocumentError, DOC_OPTION_KEYS } from "@/lib/services/team/hr-documents";
 import { SpaceError } from "@/lib/services/team/employee-space";
 import { SignatureError, requestSignature } from "@/lib/services/team/signatures";
+import { sendSheetWithContract } from "@/lib/services/administratif/administratif-postes";
 import { deliverAfterResponse } from "@/lib/web/mail-after";
+import { logged } from "@/lib/fallback";
 import { HR_DOC_LABELS, type HrDocKind } from "@/lib/team/documents";
+import { asForm } from "@/lib/web/action-args";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "");
 function fail(e: unknown): FormState {
@@ -40,6 +43,7 @@ function fail(e: unknown): FormState {
 const back = (id: string, tab: string, extra = "") => `/equipe/${id}?onglet=${tab}${extra}`;
 
 export async function setManagerAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("team.manage");
   const id = str(f, "employeeId");
   try {
@@ -52,6 +56,7 @@ export async function setManagerAction(_p: FormState, f: FormData): Promise<Form
 }
 
 export async function saveAvailabilityAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("team.manage");
   const id = str(f, "employeeId");
   const days = [1, 2, 3, 4, 5, 6, 7].map((w) => ({
@@ -71,6 +76,7 @@ export async function saveAvailabilityAction(_p: FormState, f: FormData): Promis
 }
 
 export async function rectifyContractAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("team.manage");
   const id = str(f, "employeeId");
   try {
@@ -98,6 +104,7 @@ export async function rectifyContractAction(_p: FormState, f: FormData): Promise
 }
 
 export async function addCoverageAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("team.manage");
   const id = str(f, "employeeId");
   try {
@@ -120,6 +127,7 @@ export async function addCoverageAction(_p: FormState, f: FormData): Promise<For
 }
 
 export async function deleteCoverageAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("team.manage");
   let id: string;
   try {
@@ -132,6 +140,7 @@ export async function deleteCoverageAction(_p: FormState, f: FormData): Promise<
 }
 
 export async function addTransportAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("team.manage");
   const id = str(f, "employeeId");
   try {
@@ -150,6 +159,7 @@ export async function addTransportAction(_p: FormState, f: FormData): Promise<Fo
 }
 
 export async function deleteTransportAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("team.manage");
   let id: string;
   try {
@@ -163,6 +173,7 @@ export async function deleteTransportAction(_p: FormState, f: FormData): Promise
 
 /** « Générer un document » : modèle + contrat choisis, PDF rangé dans le dossier du salarié sous le nom indiqué. */
 export async function generateDocumentAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("team.manage");
   const id = str(f, "employeeId");
   const [kind, modelContract] = str(f, "model").split("~") as [HrDocKind, string | undefined];
@@ -175,6 +186,8 @@ export async function generateDocumentAction(_p: FormState, f: FormData): Promis
     } catch (e) {
       return fail(e);
     }
+    // À l'embauche, la fiche du poste part à signer avec le contrat (v0.801) ; sans fiche, rien ne change.
+    if (kind === "contrat") await sendSheetWithContract(s.ctx, id).catch(logged("fiche-de-poste-embauche", null));
     deliverAfterResponse(s.ctx.organizationId);
     revalidatePath(`/equipe/${id}`);
     redirect(back(id, "documents", "&signature=envoyee#signatures"));

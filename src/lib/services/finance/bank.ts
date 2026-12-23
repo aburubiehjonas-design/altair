@@ -6,8 +6,11 @@
  * - Prévision de trésorerie : solde actuel + factures fournisseurs à payer + flux prévus + encaissements estimés.
  *   Le solde vient des relevés (donnée réelle non validée) ; la prévision est toujours une donnée prévisionnelle.
  */
-import { type SQL, and, asc, desc, eq, gte, ilike, inArray, isNotNull, isNull, lte, sql } from "drizzle-orm";
+import { typedNumber } from "@/lib/format/nombre-saisi";
+import { pluriel } from "@/lib/format/pluriel";
+import { type SQL, and, asc, desc, eq, gte, inArray, isNotNull, isNull, lte, sql } from "drizzle-orm";
 import { z } from "zod";
+import { contient } from "@/lib/db/contient";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { Money, type Figure } from "@/lib/finance";
@@ -39,7 +42,7 @@ const amountStr = (signed: boolean) =>
   z
     .string()
     .trim()
-    .transform((v) => v.replace(/[\s  €]/g, "").replace(",", "."))
+    .transform((v) => typedNumber(v))
     .refine(
       (v) => (signed ? /^-?\d{1,13}(\.\d{1,2})?$/ : /^\d{1,13}(\.\d{1,2})?$/).test(v),
       signed ? "Montant invalide (ex. -1250,00)" : "Montant invalide (ex. 1250,00)",
@@ -638,7 +641,7 @@ export async function listTransactions(
     opts.from ? gte(t.bookingDate, opts.from) : undefined,
     opts.to ? lte(t.bookingDate, opts.to) : undefined,
     opts.category === "a_classer" ? isNull(t.category) : opts.category ? eq(t.category, opts.category) : undefined,
-    term.length >= 2 ? ilike(t.label, `%${term.replace(/[%_\\]/g, (c) => `\\${c}`)}%`) : undefined,
+    term.length >= 2 ? contient(t.label, `%${term.replace(/[%_\\]/g, (c) => `\\${c}`)}%`) : undefined,
   );
   const page = Math.max(1, Math.min(2000, Math.floor(opts.page ?? 1)));
   const [rows, [agg]] = await Promise.all([
@@ -1131,7 +1134,7 @@ export async function treasury(
       if (!avg.isZero())
         salesFlows.push({ date: d, amount: avg.toFixed(), label: "Encaissements de ventes estimés", kind: "ventes" });
     }
-    salesNote = `Moyenne par jour de la semaine des encaissements de ventes classés sur ${weeks} semaine(s).`;
+    salesNote = `Moyenne par jour de la semaine des encaissements de ventes classés sur ${pluriel(weeks, "semaine")}.`;
   } else if (opts.includeSales !== false)
     salesNote =
       "Pas assez d'historique (4 semaines de relevés classés « ventes ») pour estimer les encaissements : ils ne sont pas comptés.";
@@ -1181,7 +1184,10 @@ export async function treasury(
       ],
       {
         isDemo,
-        warnings: [...(salesNote ? [salesNote] : []), ...(toClassify ? [`${toClassify} opération(s) à classer.`] : [])],
+        warnings: [
+          ...(salesNote ? [salesNote] : []),
+          ...(toClassify ? [`${pluriel(toClassify, "opération")} à classer.`] : []),
+        ],
       },
     ),
     low: baseFigure(
@@ -1211,7 +1217,7 @@ export async function treasury(
         isDemo,
         warnings: invoiceFlows.some((f) => f.overdue)
           ? [
-              `${invoiceFlows.filter((f) => f.overdue).length} facture(s) en retard ou déjà payée(s) hors relevé : à vérifier.`,
+              `${pluriel(invoiceFlows.filter((f) => f.overdue).length, "facture en retard ou déjà payée", "factures en retard ou déjà payées")} hors relevé : à vérifier.`,
             ]
           : [],
       },

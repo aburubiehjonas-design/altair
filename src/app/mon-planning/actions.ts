@@ -10,9 +10,11 @@ import { PlanningSignatureError, saveMySignature, signMyPeriod } from "@/lib/ser
 import { SignatureError, signWithMySignature } from "@/lib/services/team/signatures";
 import { TransportError, declareNoPass, submitMyPass } from "@/lib/services/team/transport";
 import { readPassText } from "@/lib/team/transport";
+import { asForm } from "@/lib/web/action-args";
 
 /** Le salarié dépose un document sur sa fiche (arrêt maladie, pièce d'identité…). */
 export async function uploadMyFileAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("self.view");
   const file = f.get("file");
   if (!(file instanceof File) || !file.size)
@@ -35,6 +37,7 @@ export async function uploadMyFileAction(_p: FormState, f: FormData): Promise<Fo
 
 /** Demande d'acompte sur salaire (v0.268), envoyée à la direction de l'établissement. */
 export async function requestAdvanceAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("self.view");
   try {
     await requestAdvance(s.ctx, {
@@ -58,6 +61,7 @@ export async function requestAdvanceAction(_p: FormState, f: FormData): Promise<
  * ensuite d'un clic (signature gardée). Adresse IP et appareil sont gardés au journal de preuve.
  */
 export async function signMyPeriodAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("self.view");
   try {
     await signMyPeriod(
@@ -80,6 +84,7 @@ export async function signMyPeriodAction(_p: FormState, f: FormData): Promise<Fo
 
 /** Mon planning › Ma signature (v0.286) : tracer ou refaire sa signature, régler son paraphe. */
 export async function saveMySignatureAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("self.view");
   try {
     await saveMySignature(
@@ -99,6 +104,7 @@ export async function saveMySignatureAction(_p: FormState, f: FormData): Promise
 
 /** Signer un document de l'employeur avec sa signature enregistrée, depuis son compte (v0.286). */
 export async function signWithMySignatureAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("self.view");
   try {
     await signWithMySignature(s.ctx, String(f.get("id") ?? ""), await requestMeta());
@@ -120,6 +126,7 @@ export async function signWithMySignatureAction(_p: FormState, f: FormData): Pro
  * Mobilités, facture) pré-remplit le type, le prix et les dates laissés vides ; rien n'est validé sans la direction.
  */
 export async function submitMyPassAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("self.view");
   const file = f.get("file");
   if (!(file instanceof File) || !file.size)
@@ -167,6 +174,7 @@ export async function submitMyPassAction(_p: FormState, f: FormData): Promise<Fo
 
 /** « Je n'ai plus d'abonnement » : plus aucune demande jusqu'au prochain dépôt. */
 export async function declareNoPassAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("self.view");
   try {
     await declareNoPass(s.ctx, String(f.get("month") ?? ""));

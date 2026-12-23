@@ -1,4 +1,6 @@
 "use client";
+import { typedNumber } from "@/lib/format/nombre-saisi";
+import { OpenedSince } from "@/components/ui/opened-since";
 import { Img } from "@/components/ui/img";
 import { useActionState, useCallback, useMemo, useRef, useState } from "react";
 import { ArrowDown, ArrowUp, ImagePlus, Plus, Trash2 } from "lucide-react";
@@ -25,6 +27,7 @@ import { ALLERGENS, allergenLabel, mergeAllergens } from "@/lib/recipes/allergen
 import { useKeptSubmit } from "@/components/ui/kept-submit";
 import { guessRecipeCategoryKey, recipeCategoryIconUrl } from "@/lib/recipes/categories";
 import { shrinkPhoto } from "@/lib/web/shrink-photo";
+import { sansCoupure } from "@/lib/web/coupure-reseau";
 
 export type RecipeCategoryOption = { id: string; key: string | null; name: string; icon: string };
 
@@ -78,7 +81,7 @@ const COURSES = [
   ["preparation", "Préparation de base"],
 ] as const;
 const YIELD_UNITS = ["kg", "g", "L", "cl", "ml", "pièce"];
-const norm = (v: string) => v.replace(/[\s €%]/g, "").replace(",", ".");
+const norm = (v: string) => typedNumber(v, "€%");
 const isNum = (v: string) => /^\d+(\.\d+)?$/.test(norm(v));
 const pct = (d: D) => `${d.toString().replace(".", ",")} %`;
 let seq = 1;
@@ -97,7 +100,7 @@ export function RecipeForm({
   defaultMarginPct: string;
   categories?: RecipeCategoryOption[];
 }) {
-  const [state, action, pending] = useActionState<StockState, FormData>(saveRecipeAction, {
+  const [state, action, pending] = useActionState<StockState, FormData>(sansCoupure(saveRecipeAction), {
     status: "idle",
     message: null,
   });
@@ -288,6 +291,7 @@ export function RecipeForm({
   return (
     <form action={action} onSubmit={actionSubmit} className="space-y-8">
       {initial.id && <input type="hidden" name="id" value={initial.id} />}
+      {initial.id && <OpenedSince />}
       <input type="hidden" name="payload" value={payload} />
       {!initial.id && (
         <div className="flex items-center gap-4">

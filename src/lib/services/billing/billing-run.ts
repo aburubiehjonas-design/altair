@@ -34,7 +34,7 @@ import {
 import { paymentReady, stripeRequest } from "@/lib/billing/stripe-client";
 import { billingAccount, grantOffer, insertOffer, realAccount, type BillingAccount } from "./offer";
 import { endSubscriptionForErasure, pauseCollection, stopAll, syncEstablishments } from "./subscription";
-import { payersOf, reconcile, recordDispute, refreshService, withAccount } from "./subscription-sync";
+import { payersOf, raiseAlert, reconcile, recordDispute, refreshService, withAccount } from "./subscription-sync";
 import { earlierTrial, purgeOldTrials, rememberTrial } from "./trials";
 
 type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
@@ -47,6 +47,8 @@ const LAST_CALL_DAYS = 3;
 const CHECK_EVERY_MS = 20 * 3_600_000;
 /** Compte coupé pour impayé : l'abonnement s'arrête avant que Stripe n'émette la facture d'un mois inutilisable. */
 const STOP_BEFORE_MS = 2 * DAY;
+/** Compte que la vérification du jour n'arrive plus à relire : le fondateur est prévenu après deux jours. */
+const UNREAD_MS = 2 * DAY;
 /** Jours laissés à un membre qui n'a pas pu être prévenu avant la fin de sa période gratuite. */
 const NOTICE_DAYS = 7;
 export const BILLING_MAIL_KIND = "abonnement";
@@ -259,6 +261,20 @@ async function mailAlert(tx: Tx, box: Mailbox, a: BillingAccount, organization: 
   if (await enqueueMail(tx, box.organizationId, mail, box.cfg)) await mark(tx, a.organizationId, key, now);
 }
 
+/** Compte en erreur à chaque passe : sans cette alerte, un impayé pourrait passer inaperçu. */
+async function alertUnread(id: string, organization: string, box: Mailbox | null, now: Date, dbx: DB) {
+  await withAccount(id, dbx, async (tx, a) => {
+    if (now.getTime() - (a.checkedAt ?? a.createdAt).getTime() < UNREAD_MS) return;
+    await raiseAlert(
+      tx,
+      id,
+      "Ce compte n'a pas pu être vérifié auprès de Stripe depuis deux jours : un paiement manqué pourrait passer inaperçu. Demandez à Claude de regarder.",
+    );
+    const [fresh] = await tx.select().from(B).where(eq(B.organizationId, id));
+    if (box) await mailAlert(tx, box, fresh!, organization, now);
+  });
+}
+
 /**
  * Planificateur : vérification auprès de Stripe, établissements facturés, coupure et réouverture, rappels. Un compte en
  * erreur n'arrête pas les autres ; il est repris à la passe suivante.
@@ -296,7 +312,7 @@ export async function runBilling(now = new Date(), dbx: DB = defaultDb) {
           eq(schema.organizations.isDemo, false),
         ),
       );
-    for (const { id, organization, ...org } of rows)
+    for (const { id, organization, ...org } of rows) {
       await attempt(id, async () => {
         const before = await billingAccount(id, dbx);
         // Suppression décidée par ALTAIR (compte fermé à tous) : plus aucun prélèvement pendant les 30 jours d'attente.
@@ -324,6 +340,8 @@ export async function runBilling(now = new Date(), dbx: DB = defaultDb) {
           if (n && (await send(tx, box, to, n, now))) r.mails++;
         });
       });
+      await attempt(`${id} : relecture`, () => alertUnread(id, organization, box, now, dbx));
+    }
     return r;
   });
 }

@@ -8,12 +8,13 @@
  * Lecture seule : rien n'est modifié ici. Droit « team.view » ; photos et signatures de borne seulement avec
  * « clock.manage » (comme l'émargement).
  */
+import { isCalendarDay } from "@/lib/format/date-heure";
+import { pluriel } from "@/lib/format/pluriel";
 import { and, asc, eq, gte, inArray, lte, or } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { buildSessions, parisHHMM, serviceDay, type ClockKind } from "@/lib/team/clock";
-import { realDuration } from "@/lib/team/emargement";
-import { addDays, mondayOf, workedMinutes } from "@/lib/team/planning";
+import { addDays, mondayOf, realWorkedMinutes, workedMinutes } from "@/lib/team/planning";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { renderPresenceSheetPdf } from "@/lib/team/presence-sheet-pdf";
 import {
@@ -159,7 +160,7 @@ export async function presenceSheet(
 ): Promise<PresenceSheet> {
   assertPermission(ctx, "team.view");
   const est = await requireEstablishment(ctx, establishmentId, dbx);
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(anchor)) throw new Error("Date invalide");
+  if (!isCalendarDay(anchor)) throw new Error("Date invalide");
   const { start, end } = presenceBounds(view, anchor);
   const today = serviceDay(now);
   const canSeeProof = hasPermission(ctx, "clock.manage");
@@ -255,14 +256,9 @@ export async function presenceSheet(
       let workedMin: number | null = null,
         breakMin: number | null = null;
       if (validated && worked.length) {
-        const real = worked.filter((s) => s.actualStart && s.actualEnd);
-        if (real.length) {
-          workedMin = real.reduce(
-            (t, s) => t + realDuration(s.actualStart!, s.actualEnd!, s.actualBreakMinutes ?? 0),
-            0,
-          );
-          breakMin = real.reduce((t, s) => t + (s.actualBreakMinutes ?? 0), 0);
-        }
+        // Même calcul que la paie (nuit du changement d'heure comprise).
+        workedMin = worked.reduce((t, s) => t + (realWorkedMinutes(s) ?? 0), 0);
+        breakMin = worked.reduce((t, s) => t + (s.actualBreakMinutes ?? s.breakMinutes), 0);
       } else if (closed.length) {
         workedMin = closed.reduce((t, x) => t + (x.workedMinutes ?? 0), 0);
         breakMin = closed.reduce((t, x) => t + x.breakMinutes, 0);
@@ -330,7 +326,7 @@ async function signatureStates(
     for (const [id, s] of await monthSignatures(ctx, ids, start.slice(0, 7), dbx)) {
       const detail =
         s.status === "partiel"
-          ? `${s.weeksSigned} semaine(s) sur ${s.weeksTotal}`
+          ? `${pluriel(s.weeksSigned, "semaine")} sur ${s.weeksTotal}`
           : s.periods.map((x) => x.label).join(", ");
       out.set(id, { status: s.status, label: SIGN_LABELS[s.status], signedAt: s.signedAt, png: s.png, detail });
     }

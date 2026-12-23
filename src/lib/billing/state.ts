@@ -64,7 +64,30 @@ export const MARK = {
   confirmed: "offre-confirmee",
   /** Fin de période passée sans rappel possible (paiement ouvert après coup) : sept jours ajoutés, une seule fois. */
   extended: "prolongation",
+  /** Début du dernier délai accordé pour un établissement sans abonnement. */
+  missing: "delai-etablissement",
+  /** Abonnement refusé : la même entreprise doit de l'argent avec un ancien compte. */
+  debt: "ancienne-dette",
+  /** Le fondateur laisse ce compte s'abonner malgré cette ancienne dette (entreprise reconnue à tort). */
+  debtAllowed: "ancienne-dette-autorisee",
 } as const;
+
+/** Délai réduit : premier paiement jamais reçu, ou second délai demandé peu après le premier. */
+export const SHORT_GRACE_DAYS = 3;
+/** Un nouveau délai pour un établissement sans abonnement n'est complet qu'après ce temps. */
+const MISSING_MEMORY_DAYS = 60;
+/** Début d'un délai qui ne laisse plus que `SHORT_GRACE_DAYS` jours. */
+export const shortGraceStart = (now: Date) => new Date(now.getTime() - (GRACE_DAYS - SHORT_GRACE_DAYS) * DAY);
+
+/**
+ * Début du délai d'un établissement sans abonnement. Supprimer puis recréer l'établissement ne redonne pas quatorze jours :
+ * dans les deux mois, le délai déjà entamé continue, avec trois jours au moins pour s'abonner.
+ */
+export function missingStart(reminders: Readonly<Record<string, string>>, now: Date): { since: Date; first: boolean } {
+  const known = reminders[MARK.missing] ? new Date(reminders[MARK.missing]!) : null;
+  if (!known || now.getTime() - known.getTime() > MISSING_MEMORY_DAYS * DAY) return { since: now, first: true };
+  return { since: new Date(Math.max(known.getTime(), shortGraceStart(now).getTime())), first: false };
+}
 
 /** Le membre a été prévenu avant la coupure (rappel envoyé pour cette date, prolongation déjà donnée, ou essai déjà pris). */
 export const warnedOfEnd = (f: Pick<BillingFacts, "freeUntil" | "reminders">): boolean =>

@@ -8,6 +8,8 @@
  * que s'il n'y a aucun contrat à durée fixe), × (1 + charges patronales %). Majorations non comprises : c'est une estimation.
  * Moteur pur, sans flottant. Sans coefficient de charges, pas de coût chargé : heures et productivité restent à saisir.
  */
+import { typedNumber } from "@/lib/format/nombre-saisi";
+import { heuresSaisies } from "@/lib/format/heures-saisies";
 import { D, toDecimal } from "./decimal";
 
 export interface RateContract {
@@ -52,7 +54,7 @@ export interface DerivedObjectives {
 
 /** Lit un nombre saisi (« 15 000 », « 25,5 », « 25 % ») ; null si vide ou invalide. */
 export function parseObjectiveInput(v: string | null | undefined): string | null {
-  const s = (v ?? "").replace(/[\s  €%h/]/g, "").replace(",", ".");
+  const s = heuresSaisies(typedNumber(v ?? "", "€%/h"));
   return /^\d{1,10}(\.\d{1,2})?$/.test(s) && new D(s).gt(0) ? s : null;
 }
 

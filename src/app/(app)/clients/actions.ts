@@ -1,4 +1,5 @@
 "use server";
+import { changedByOther } from "@/lib/services/core/edit-conflict";
 import { TagError } from "@/lib/customers/tags";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -18,6 +19,7 @@ import { LoyaltyError, adjustLoyalty, redeemReward, saveProgram } from "@/lib/se
 import { createCardForCustomer, ensureSignupCode, isCode } from "@/lib/services/marketing/loyalty-cards";
 import { todayParis } from "@/lib/web/scope";
 import { pluriel } from "@/lib/format/pluriel";
+import { asForm } from "@/lib/web/action-args";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "");
 function fail(e: unknown): FormState {
@@ -48,8 +50,15 @@ const input = (f: FormData): CustomerInput => ({
 });
 
 export async function updateCustomerAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("customers.manage");
   try {
+    const other = await changedByOther(
+      s.ctx,
+      { entityType: "customer", entityId: str(f, "id"), action: "customer.update" },
+      f,
+    );
+    if (other) return { status: "error", message: other };
     await updateCustomer(s.ctx, str(f, "id"), input(f));
   } catch (e) {
     return fail(e);
@@ -60,6 +69,7 @@ export async function updateCustomerAction(_p: FormState, f: FormData): Promise<
 }
 
 export async function consentAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("customers.manage");
   try {
     await setConsent(s.ctx, str(f, "id"), {
@@ -77,6 +87,7 @@ export async function consentAction(_p: FormState, f: FormData): Promise<FormSta
 }
 
 export async function anonymizeAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("customers.manage");
   if (str(f, "confirm").trim().toUpperCase() !== "ANONYMISER")
     return { status: "error", message: "Tapez ANONYMISER pour confirmer." };
@@ -95,6 +106,7 @@ export async function anonymizeAction(_p: FormState, f: FormData): Promise<FormS
 }
 
 export async function mergeCustomerAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("customers.manage");
   let r;
   try {
@@ -111,6 +123,7 @@ export async function mergeCustomerAction(_p: FormState, f: FormData): Promise<F
 }
 
 export async function saveLoyaltyProgramAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("customers.manage");
   try {
     await saveProgram(s.ctx, {
@@ -129,6 +142,7 @@ export async function saveLoyaltyProgramAction(_p: FormState, f: FormData): Prom
 }
 
 export async function redeemRewardAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("customers.manage");
   let r;
   try {
@@ -148,6 +162,7 @@ export async function redeemRewardAction(_p: FormState, f: FormData): Promise<Fo
 }
 
 export async function adjustLoyaltyAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("customers.manage");
   try {
     await adjustLoyalty(
@@ -169,6 +184,7 @@ export async function adjustLoyaltyAction(_p: FormState, f: FormData): Promise<F
 
 /** Cartes de fidélité (v0.571) : QR d'inscription affiché au restaurant. */
 export async function signupLinkAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("customers.manage");
   try {
     await ensureSignupCode(s.ctx, str(f, "establishmentId"));
@@ -181,6 +197,7 @@ export async function signupLinkAction(_p: FormState, f: FormData): Promise<Form
 
 /** Ouvre une carte par son numéro (tampon, récompense). */
 export async function openCardAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   await requirePage("customers.manage");
   const code = str(f, "code")
     .toUpperCase()
@@ -191,6 +208,7 @@ export async function openCardAction(_p: FormState, f: FormData): Promise<FormSt
 
 /** Carte créée depuis la fiche client. */
 export async function createCardAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("customers.manage");
   let code: string;
   try {

@@ -20,7 +20,12 @@ import {
   suspendOrganization,
 } from "@/lib/services/platform/platform";
 import { setOrganizationSuppliers } from "@/lib/services/platform/platform-catalog";
-import { clearBillingAlert, setFreeUntil, settleDisputes } from "@/lib/services/billing/billing-admin";
+import {
+  allowDespiteDebt,
+  clearBillingAlert,
+  setFreeUntil,
+  settleDisputes,
+} from "@/lib/services/billing/billing-admin";
 import { openOfferToMembers } from "@/lib/services/billing/billing-run";
 import { pluriel } from "@/lib/format/pluriel";
 import { setCustomerRefs } from "@/lib/services/purchasing/supplier-customer-refs";
@@ -28,6 +33,7 @@ import { BASE_ACHATS_ACTIVE } from "@/lib/purchasing/central";
 import type { FormState } from "@/components/ui/action-form";
 import { adminCodeError } from "./admin-code";
 import { deliverAfterResponse } from "@/lib/web/mail-after";
+import { asForm } from "@/lib/web/action-args";
 
 /** Chaque action relit le droit en base ; un compte qui n'est pas administrateur de la plateforme reçoit « introuvable ». */
 async function admin() {
@@ -44,6 +50,7 @@ function fail(e: unknown): FormState {
 }
 
 export async function setSignupOpenAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const a = await admin();
   const refused = await adminCodeError(a.userId, f, a.meta);
   if (refused) return refused;
@@ -64,6 +71,7 @@ export async function setSignupOpenAction(_p: FormState, f: FormData): Promise<F
 
 /** Offre payante : les membres déjà inscrits reçoivent l'offre de lancement et un e-mail d'information. */
 export async function openOfferAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const a = await admin();
   const refused = await adminCodeError(a.userId, f, a.meta);
   if (refused) return refused;
@@ -98,6 +106,7 @@ async function billingGesture(
 
 /** Offre payante : fin de la période gratuite d'un membre, choisie par le fondateur. */
 export async function setFreeUntilAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const a = await admin();
   const refused = await adminCodeError(a.userId, f, a.meta);
   if (refused) return refused;
@@ -106,15 +115,23 @@ export async function setFreeUntilAction(_p: FormState, f: FormData): Promise<Fo
   );
 }
 
+export async function allowDespiteDebtAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
+  return billingGesture(f, "Ce compte peut maintenant s'abonner.", allowDespiteDebt);
+}
+
 export async function settleDisputesAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   return billingGesture(f, "Litige réglé : l'accès est rouvert.", settleDisputes);
 }
 
 export async function clearBillingAlertAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   return billingGesture(f, "Noté.", clearBillingAlert);
 }
 
 export async function suspendOrganizationAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const a = await admin();
   const refused = await adminCodeError(a.userId, f, a.meta);
   if (refused) return refused;
@@ -133,6 +150,7 @@ export async function suspendOrganizationAction(_p: FormState, f: FormData): Pro
 }
 
 export async function reactivateOrganizationAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const a = await admin();
   try {
     await reactivateOrganization(a.userId, String(f.get("organizationId") ?? ""), a.meta);
@@ -144,6 +162,7 @@ export async function reactivateOrganizationAction(_p: FormState, f: FormData): 
 }
 
 export async function setPlatformMailAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const a = await admin();
   const refused = await adminCodeError(a.userId, f, a.meta);
   if (refused) return refused;
@@ -167,6 +186,7 @@ export async function setPlatformMailAction(_p: FormState, f: FormData): Promise
  * la session d'assistance la remplace, puis ouverture de l'accueil du client. Bouton « Quitter » du bandeau pour revenir.
  */
 export async function startAssistanceAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const a = await admin();
   const own = await readSessionToken();
   const mine = own ? await getSession(own) : null;
@@ -197,6 +217,7 @@ export async function startAssistanceAction(_p: FormState, f: FormData): Promise
 }
 
 export async function deleteClientAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const a = await admin();
   const refused = await adminCodeError(a.userId, f, a.meta);
   if (refused) return refused;
@@ -215,6 +236,7 @@ export async function deleteClientAction(_p: FormState, f: FormData): Promise<Fo
 
 /** Annule la suppression programmée d'un client (AA-03) : rien n'a été effacé, le client reste suspendu. */
 export async function cancelClientDeletionAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const a = await admin();
   try {
     await cancelClientDeletion(a.userId, String(f.get("organizationId") ?? ""), a.meta);
@@ -229,6 +251,7 @@ export async function cancelClientDeletionAction(_p: FormState, f: FormData): Pr
 }
 
 export async function renameClientAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const a = await admin();
   try {
     await renameClient(
@@ -245,6 +268,7 @@ export async function renameClientAction(_p: FormState, f: FormData): Promise<Fo
 
 /** Fournisseurs de la base Achats attribués à un client (v0.230) : tous, ou seulement ceux cochés. */
 export async function setOrganizationSuppliersAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const a = await admin();
   if (!BASE_ACHATS_ACTIVE)
     return {
@@ -282,6 +306,7 @@ export async function setOrganizationSuppliersAction(_p: FormState, f: FormData)
 
 /** Numéros client par établissement (v0.296) : champs « ref:<établissement>:<fournisseur> », case vide = retiré. */
 export async function setCustomerRefsAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const a = await admin();
   if (!BASE_ACHATS_ACTIVE)
     return {
@@ -313,6 +338,7 @@ export async function setCustomerRefsAction(_p: FormState, f: FormData): Promise
 
 /** Type de restaurant d'un établissement (ton des actualités Google). */
 export async function setEstablishmentStyleAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const a = await admin();
   try {
     await setEstablishmentStyle(

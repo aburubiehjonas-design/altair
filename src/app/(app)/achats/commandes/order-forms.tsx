@@ -1,4 +1,7 @@
 "use client";
+import { trouve } from "@/lib/format/sans-accent";
+import { sansCoupure } from "@/lib/web/coupure-reseau";
+import { DialogKeyboard } from "@/components/ui/dialog-keyboard";
 import { inPacks, stockQuantity, stockUnitPrice, type PackedLine } from "@/lib/purchasing/reception-packs";
 import { francoAmount, francoStatus, type Franco } from "@/lib/purchasing/franco";
 import { startTransition, useActionState, useMemo, useRef, useState } from "react";
@@ -41,7 +44,7 @@ export function NewOrderForm({
   suppliers: { id: string; name: string; cutoff: string | null; lead: number | null }[];
   defaults: { establishmentId: string; supplierId: string; expectedDate: string; today: string };
 }) {
-  const [s, a, p] = useActionState(createOrderAction, idle);
+  const [s, a, p] = useActionState(sansCoupure(createOrderAction), idle);
   const aSubmit = useKeptSubmit(s, a);
   const [sup, setSup] = useState(defaults.supplierId);
   const cur = suppliers.find((x) => x.id === sup);
@@ -204,7 +207,7 @@ export function OrderEditor({
     email?: string | null;
   };
 }) {
-  const [s, a, p] = useActionState(saveOrderAction, idle);
+  const [s, a, p] = useActionState(sansCoupure(saveOrderAction), idle);
   const aSubmit = useKeptSubmit(s, a);
   const [head, setHead] = useState({ expectedDate: initial.expectedDate, comment: initial.comment });
   const startRows = useMemo(() => {
@@ -274,13 +277,7 @@ export function OrderEditor({
         unitPriceHt: norm(values[r.itemId]!.price || "0"),
       })),
   });
-  const shown = rows.filter(
-    (r) =>
-      (!q ||
-        r.name.toLowerCase().includes(q.toLowerCase()) ||
-        (r.supplierRef ?? "").toLowerCase().includes(q.toLowerCase())) &&
-      (!onlyFilled || lineHt(r)),
-  );
+  const shown = rows.filter((r) => (!q || trouve(r.name, q) || trouve(r.supplierRef, q)) && (!onlyFilled || lineHt(r)));
   const loadSuggestions = () =>
     setValues((v) => {
       const n = { ...v };
@@ -601,7 +598,7 @@ export function ReceptionForm({
   prefill?: Record<string, { quantity: string; unitPriceHt: string | null }> | null;
   deliveryNoteNumber?: string | null;
 }) {
-  const [s, a, p] = useActionState(receiveOrderAction, idle);
+  const [s, a, p] = useActionState(sansCoupure(receiveOrderAction), idle);
   const offline = useOfflineQueue(`reception.${orderId}`, receiveOrderAction);
   const aSubmit = useKeptSubmit(s, a);
   const lines = rawLines.map(inPacks);
@@ -673,7 +670,7 @@ export function ReceptionForm({
       }}
       className="space-y-4"
     >
-      <OfflineNotice waiting={offline.waiting} sent={offline.sent} what="la réception" />
+      <OfflineNotice queue={offline} what="la réception" />
       <input type="hidden" name="id" value={orderId} />
       {/* A-05 (audit Achats 14/12) : la réception commence par les produits ; date, heure et BL sont déjà remplis. */}
       <details className="rounded-xl border border-border px-4 py-2 text-sm" data-reception-details>
@@ -802,6 +799,7 @@ export function ReceptionForm({
                 if (e.target === e.currentTarget) setOpenId(null);
               }}
             >
+              <DialogKeyboard />
               <div className="max-h-[92vh] w-full max-w-md overflow-y-auto rounded-3xl bg-surface p-5 shadow-2xl">
                 <h3 className="text-lg font-bold">{l.name}</h3>
                 <p className="mb-4 text-xs text-muted">
@@ -958,7 +956,7 @@ export function ReceptionForm({
                   </div>
                 </details>
                 <div className="mt-4 grid grid-cols-2 gap-2">
-                  <Button type="button" variant="secondary" onClick={() => setOpenId(null)}>
+                  <Button type="button" variant="secondary" onClick={() => setOpenId(null)} data-dialog-close>
                     Annuler
                   </Button>
                   <Button
@@ -1049,7 +1047,7 @@ export function ReceptionForm({
 }
 
 export function CancelOrderForm({ id }: { id: string }) {
-  const [s, a, p] = useActionState(cancelOrderAction, idle);
+  const [s, a, p] = useActionState(sansCoupure(cancelOrderAction), idle);
   const aSubmit = useKeptSubmit(s, a);
   const [open, setOpen] = useState(false);
   if (!open)
@@ -1089,7 +1087,7 @@ export function PrintButton() {
 
 /** Commander à nouveau : mêmes produits et quantités, derniers prix connus, nouveau brouillon à vérifier avant validation. */
 export function ReorderForm({ id, defaultDate, today }: { id: string; defaultDate: string; today: string }) {
-  const [s, action, pending] = useActionState(reorderAction, idle);
+  const [s, action, pending] = useActionState(sansCoupure(reorderAction), idle);
   const actionSubmit = useKeptSubmit(s, action);
   return (
     <form action={action} onSubmit={actionSubmit} className="space-y-2" data-reorder-form>
@@ -1125,7 +1123,7 @@ async function shrink(file: File): Promise<Blob> {
 }
 
 export function DeliveryNoteForm({ orderId, hasScan }: { orderId: string; hasScan: boolean }) {
-  const [s, a, p] = useActionState(scanDeliveryNoteAction, idle);
+  const [s, a, p] = useActionState(sansCoupure(scanDeliveryNoteAction), idle);
   const [busy, setBusy] = useState(false);
   const input = useRef<HTMLInputElement>(null);
   const onFile = async (f: File | undefined) => {

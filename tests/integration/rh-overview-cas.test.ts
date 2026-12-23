@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { createEmployee } from "@/lib/services/team/team";
@@ -119,6 +120,15 @@ describe("suivi RH : cas limites", () => {
     const keys = w.items.map((i) => i.key);
     expect(keys.some((k) => k.includes(zoe))).toBe(true);
     expect(keys.some((k) => k.includes(omar))).toBe(false);
+  });
+
+  it("sortie du mois comptée même si la fiche est déjà archivée", async () => {
+    const archive = (at: Date | null) =>
+      db.update(schema.employees).set({ archivedAt: at }).where(eq(schema.employees.id, omar));
+    await archive(new Date("2026-12-09T10:00:00Z"));
+    const w = await rhWatch(A.ctx, est, TODAY);
+    await archive(null);
+    expect(w.kpis).toMatchObject({ entries: 2, exits: 1, inContract: 1 });
   });
 
   it("absences du mois par type, demi-journée comptée 0,5 jour (en demi-journées : 1 journée = 2)", async () => {

@@ -19,6 +19,7 @@ import { DomainError } from "@/lib/errors";
 import { Money } from "@/lib/finance/money";
 import { toDecimal } from "@/lib/finance";
 import { VAT_PERCENT } from "@/lib/billing/pricing";
+import { isValidSiren } from "@/lib/structure/identifiers";
 import { paymentReady, stripeRequest } from "@/lib/billing/stripe-client";
 import {
   PennylaneError,
@@ -80,7 +81,7 @@ const euros = (cents: number) => Money.fromMinor(cents).toFixed();
 function sirenOf(i: FullInvoice): string | null {
   const field = i.custom_fields?.find((f) => f.name === "SIREN")?.value;
   const vat = i.customer_tax_ids?.find((t) => t.type === "eu_vat" && t.value?.startsWith("FR"))?.value?.slice(4);
-  return [field, vat].map((v) => v?.replace(/\s/g, "")).find((v) => v && /^\d{9}$/.test(v)) ?? null;
+  return [field, vat].map((v) => v?.replace(/\s/g, "")).find((v) => isValidSiren(v)) ?? null;
 }
 
 function customerBody(i: FullInvoice) {

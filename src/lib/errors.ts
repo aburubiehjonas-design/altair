@@ -29,3 +29,13 @@ export class NotFoundError extends DomainError {
     super(message, { ...options, code: "introuvable" });
   }
 }
+
+/**
+ * Identifiant qui n'a pas la forme attendue (vide, texte au lieu d'un uuid : envoi fabriqué, K-864) : PostgreSQL refuse la
+ * requête (code 22P02). Rien ne peut correspondre, c'est une ressource introuvable, pas une panne.
+ */
+export function isMalformedId(e: unknown): boolean {
+  for (let x: unknown = e, i = 0; x && typeof x === "object" && i < 4; x = (x as { cause?: unknown }).cause, i++)
+    if ((x as { code?: unknown }).code === "22P02") return true;
+  return false;
+}

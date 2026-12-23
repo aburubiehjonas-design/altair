@@ -1,4 +1,5 @@
 "use client";
+import { GESTE_COUPURE, envoiSansCoupure, estCoupureReseau } from "@/lib/web/coupure-reseau";
 import { useEffect, useState, useTransition } from "react";
 import { useClientValue } from "@/lib/react/use-client-value";
 import { pushPublicKeyAction, savePushAction, togglePreferenceAction } from "../actions";
@@ -39,7 +40,10 @@ export function PrefToggle({
           setErr(null);
           setSaved(false);
           start(async () => {
-            const r = await togglePreferenceAction(category, channel, next);
+            const r = await envoiSansCoupure(togglePreferenceAction(category, channel, next), {
+              status: "error",
+              message: GESTE_COUPURE,
+            });
             if (r.status === "error") {
               setOn(!next);
               setErr(r.message);
@@ -139,7 +143,9 @@ export function PushActivate() {
         setMsg(r.message);
         if (r.status === "success") setState("on");
       } catch (e) {
-        setMsg(`Activation impossible : ${(e as Error).message ?? "erreur inconnue"}.`);
+        setMsg(
+          estCoupureReseau(e) ? GESTE_COUPURE : `Activation impossible : ${(e as Error).message ?? "erreur inconnue"}.`,
+        );
       }
     });
   if (state === "checking") return null;

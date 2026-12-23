@@ -3,11 +3,13 @@
  * heures travaillées par mois, disponibilités, rectification d'un contrat, mutuelle, indemnités de transport, documents générés
  * rangés dans le dossier. Chaque fonction : permission, filtrage organization_id, contrôle d'établissement, audit des écritures.
  */
+import { typedNumber } from "@/lib/format/nombre-saisi";
 import { and, asc, desc, eq, gte, isNull, lte, ne } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { writeAudit } from "@/lib/services/core/audit";
+import { dejaSaisi } from "@/lib/services/core/double-geste";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { assertEmployeePeriodOpen } from "@/lib/services/finance/period-guard";
 import { timesheetDays, timesheetTotals, monthDays } from "@/lib/team/timesheet";
@@ -529,7 +531,7 @@ const optMoney = (label: string) =>
     .string()
     .optional()
     .nullable()
-    .transform((v) => (v ? v.replace(/[\s€]/g, "").replace(",", ".") : null))
+    .transform((v) => (v ? typedNumber(v) : null))
     .refine((v) => v === null || /^\d{1,7}(\.\d{1,2})?$/.test(v), `${label} invalide`);
 const optIso = z
   .string()
@@ -618,23 +620,23 @@ export async function addCoverage(
     if (!c) throw new EmployeeFileError("Contrat introuvable.", { code: "introuvable" });
   }
   return dbx.transaction(async (tx) => {
-    const [row] = await tx
-      .insert(schema.employeeHealthCoverages)
-      .values({
-        organizationId: ctx.organizationId,
-        employeeId: e.id,
-        contractId: d.contractId,
-        kind: d.kind,
-        insurer: d.kind === "adhesion" ? d.insurer : null,
-        employerShare: d.kind === "adhesion" ? d.employerShare : null,
-        employeeShare: d.kind === "adhesion" ? d.employeeShare : null,
-        dispenseReason: d.kind === "dispense" ? d.dispenseReason : null,
-        startDate: d.startDate,
-        endDate: d.endDate,
-        note: d.note,
-        createdBy: ctx.userId,
-      })
-      .returning();
+    const saisie = {
+      organizationId: ctx.organizationId,
+      employeeId: e.id,
+      contractId: d.contractId,
+      kind: d.kind,
+      insurer: d.kind === "adhesion" ? d.insurer : null,
+      employerShare: d.kind === "adhesion" ? d.employerShare : null,
+      employeeShare: d.kind === "adhesion" ? d.employeeShare : null,
+      dispenseReason: d.kind === "dispense" ? d.dispenseReason : null,
+      startDate: d.startDate,
+      endDate: d.endDate,
+      note: d.note,
+      createdBy: ctx.userId,
+    };
+    const deja = await dejaSaisi(tx, schema.employeeHealthCoverages, `mutuelle:${e.id}`, saisie);
+    if (deja) return deja;
+    const [row] = await tx.insert(schema.employeeHealthCoverages).values(saisie).returning();
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
       userId: ctx.userId,
@@ -704,7 +706,7 @@ export const transportSchema = z
       .transform((v) => v || null),
     monthlyAmount: z
       .string()
-      .transform((v) => v.replace(/[\s€]/g, "").replace(",", "."))
+      .transform((v) => typedNumber(v))
       .refine((v) => /^\d{1,6}(\.\d{1,2})?$/.test(v), "Montant mensuel invalide"),
     startDate: z
       .string()

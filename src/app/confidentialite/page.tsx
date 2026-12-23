@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { LegalPage, Value } from "@/components/legal/legal-page";
-import { EDITOR, HOST } from "@/lib/site/legal";
+import { EDITOR, HOST, SUIVI_ERREURS_DEBUT_LABEL } from "@/lib/site/legal";
 
 export const metadata: Metadata = {
   title: "Politique de confidentialité",
@@ -82,6 +82,13 @@ export default function PrivacyPage() {
         <ul>
           <li>
             <strong>Hébergement</strong> : {HOST.name}, France{HOST.datacenter ? ` (${HOST.datacenter})` : ""}.
+          </li>
+          <li>
+            <strong>Suivi des pannes</strong> : à partir du {SUIVI_ERREURS_DEBUT_LABEL}, quand une erreur survient, son
+            détail technique (type d&apos;erreur, endroit du code, écran, version, type d&apos;appareil) est envoyé par
+            notre serveur à Sentry, qui le garde 30 jours en Allemagne. Sans compte, restaurant, adresse IP ni contenu
+            saisi ; les e-mails, numéros et textes cités dans le message sont masqués avant l&apos;envoi. Aucun
+            enregistrement d&apos;écran.
           </li>
           <li>
             <strong>E-mails</strong> : envoyés par Gmail (Google), depuis la boîte de la plateforme ALTAIR ou celle que
@@ -168,8 +175,8 @@ export default function PrivacyPage() {
           <li>Factures d&apos;abonnement : 10 ans (Code de commerce, art. L123-22).</li>
           <li>
             Empreintes servant à n&apos;accorder qu&apos;une période gratuite par entreprise (SIREN, e-mail, nom et code
-            postal du restaurant, transformés par un calcul à sens unique) : 3 ans, même si le compte est supprimé
-            (intérêt légitime de l&apos;éditeur).
+            postal du restaurant, transformés par un calcul à sens unique), avec la référence d&apos;une facture restée
+            impayée s&apos;il y en a une : tant que le compte existe, puis 3 ans (intérêt légitime de l&apos;éditeur).
           </li>
           <li>Copies des e-mails envoyés par ALTAIR : 12 mois.</li>
           <li>

@@ -14,6 +14,7 @@ import {
 import { ReputationPolicyError } from "@/lib/services/marketing/reputation-policy";
 import type { FormState } from "@/components/ui/action-form";
 import { redirect } from "next/navigation";
+import { asForm } from "@/lib/web/action-args";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "");
 function fail(e: unknown): FormState {
@@ -27,6 +28,7 @@ function fail(e: unknown): FormState {
 const refresh = () => revalidatePath("/reputation", "layout");
 
 export async function replyAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("reviews.manage");
   try {
     await saveReply(s.ctx, str(f, "id"), str(f, "reply"));
@@ -41,6 +43,7 @@ export async function replyAction(_p: FormState, f: FormData): Promise<FormState
 }
 
 export async function noteAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("reviews.manage");
   try {
     await saveNote(s.ctx, str(f, "id"), str(f, "note"));
@@ -52,6 +55,7 @@ export async function noteAction(_p: FormState, f: FormData): Promise<FormState>
 }
 
 export async function deleteReviewAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("reviews.manage");
   try {
     await deleteReview(s.ctx, str(f, "id"));
@@ -63,6 +67,7 @@ export async function deleteReviewAction(_p: FormState, f: FormData): Promise<Fo
 }
 
 export async function settingsAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("reviews.manage");
   try {
     await saveSettings(s.ctx, str(f, "establishmentId"), {
@@ -78,6 +83,7 @@ export async function settingsAction(_p: FormState, f: FormData): Promise<FormSt
 
 /** « Je m'en occupe », « Transmettre à… » ou retrait de la transmission. */
 export async function assignReviewAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("reviews.manage");
   const to = str(f, "to");
   // Retrait seulement sur demande explicite : « Transmettre » sans personne choisie ne doit rien effacer.

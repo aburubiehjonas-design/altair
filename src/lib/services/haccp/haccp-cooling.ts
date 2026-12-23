@@ -6,12 +6,15 @@
  * - À la fin, le serveur calcule la sortie de zone de danger (première mesure sous la cible) et la conformité ; un écart exige
  *   l'action corrective (contrainte en base).
  */
+import { typedNumber } from "@/lib/format/nombre-saisi";
 import { parisDayBetween } from "@/lib/db/paris-day";
 import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { HaccpError } from "@/lib/haccp/errors";
+import { correctiveTextProblem } from "@/lib/haccp/corrective-text";
+import { openRecordedNcTx } from "@/lib/services/haccp/haccp-corrective";
 import { parseTemperature } from "@/lib/haccp/rules";
 import {
   COOLING_LIMIT,
@@ -50,7 +53,7 @@ const methodCodes = COOLING_METHODS.map((m) => m.code) as [CoolingMethodKind, ..
 
 /** Quantité en kg (« 4,5 », « 12 ») : chaîne décimale positive, jamais de flottant. */
 function parseKg(raw: string | null | undefined): string | null {
-  const v = (raw ?? "").trim().replace(/\s/g, "").replace(",", ".").replace(/kg$/i, "");
+  const v = typedNumber((raw ?? "").trim().replace(/\s*kg$/i, ""), "");
   if (!v) return null;
   if (!/^\d{1,5}(\.\d{1,2})?$/.test(v)) throw new HaccpError(`Quantité illisible : « ${raw} » (en kg, ex. 4,5).`);
   const d = toDecimal(v);
@@ -325,21 +328,26 @@ function offlineCoolingTime(r: { startAt: Date }, o: OfflineMark, now: Date, can
 /** Ajoute un point intermédiaire (heure serveur, ou heure de l'appareil si la mesure a été faite sans réseau). */
 export async function addCoolingPoint(
   ctx: AccessContext,
-  input: { id: string; temperature: string; note?: string | null; offline?: OfflineMark | null },
+  input: {
+    id: string;
+    temperature: string;
+    note?: string | null;
+    offline?: OfflineMark | null;
+    clientRef?: string | null;
+  },
   now: Date = new Date(),
   dbx: DB = defaultDb,
 ) {
   assertPermission(ctx, "haccp.record");
-  if (input.offline) {
-    // Renvoi d'une mesure déjà reçue : rien de plus (jamais deux fois).
-    const ref = input.offline.clientRef;
-    if (isUuid(ref)) {
-      const [done] = await dbx
-        .select()
-        .from(PT)
-        .where(and(eq(PT.organizationId, ctx.organizationId), eq(PT.clientRef, ref)));
-      if (done) return done;
-    }
+  // Renvoi d'une mesure déjà reçue : rien de plus (jamais deux fois). Tour 12 HACCP (v0.880) : aussi pour l'envoi en
+  // ligne, qui porte l'identifiant d'appareil de la copie gardée si le délai est dépassé.
+  const ref = input.offline?.clientRef ?? input.clientRef ?? "";
+  if (isUuid(ref)) {
+    const [done] = await dbx
+      .select()
+      .from(PT)
+      .where(and(eq(PT.organizationId, ctx.organizationId), eq(PT.clientRef, ref)));
+    if (done) return done;
   }
   const r = await loadRunning(ctx, input.id, dbx);
   const t = temp(input.temperature);
@@ -357,7 +365,7 @@ export async function addCoolingPoint(
         temperature: t,
         note,
         recordedBy: ctx.userId,
-        clientRef: input.offline?.clientRef ?? null,
+        clientRef: isUuid(ref) ? ref : null,
       })
       .returning();
     await writeAudit(tx, {
@@ -437,6 +445,8 @@ export async function finishCooling(
     throw new HaccpError(
       `Non conforme (${a.problems.join(", ")}) : indiquez l'action corrective (produit jeté, consommé immédiatement…).`,
     );
+  if (!a.conform && correctiveTextProblem(action))
+    throw new HaccpError(`Action corrective : ${correctiveTextProblem(action)}`);
   const comment =
     [r.comment, input.comment?.trim(), input.offline ? `fin ${OFFLINE_NOTE}` : null].filter(Boolean).join(" · ") ||
     null;
@@ -454,8 +464,9 @@ export async function finishCooling(
         dangerExitAt: a.dangerExitAt,
         dangerMinutes: a.dangerMinutes,
       })
-      .where(eq(P.id, r.id))
+      .where(and(eq(P.id, r.id), eq(P.status, "en_cours"), isNull(P.cancelledAt)))
       .returning();
+    if (!row) throw new HaccpError("Ce contrôle est déjà terminé.");
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
       userId: ctx.userId,
@@ -465,6 +476,16 @@ export async function finishCooling(
       before: r,
       after: row,
     });
+    if (!a.conform)
+      await openRecordedNcTx(tx, ctx, {
+        establishmentId: r.establishmentId,
+        source: "refroidissement",
+        sourceId: r.id,
+        title: `Refroidissement « ${r.productLabel} » : ${a.problems.join(", ")}`,
+        action,
+        href: `/haccp/refroidissement?e=${r.establishmentId}`,
+        detectedAt: endAt,
+      });
     return { ...row!, minutes: a.elapsedMinutes, problems: a.problems, remarks: a.remarks };
   });
 }
@@ -489,8 +510,9 @@ export async function cancelCoolingPoint(ctx: AccessContext, pointId: string, re
     const [row] = await tx
       .update(PT)
       .set({ cancelledAt: new Date(), cancelledBy: ctx.userId, cancelReason: why.slice(0, 300) })
-      .where(eq(PT.id, pointId))
+      .where(and(eq(PT.id, pointId), isNull(PT.cancelledAt)))
       .returning();
+    if (!row) throw new HaccpError("Cette mesure est déjà annulée.");
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
       userId: ctx.userId,

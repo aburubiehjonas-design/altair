@@ -287,7 +287,7 @@ describe("Écart théorique / réel (FIN-STOCK-006)", () => {
     });
     expect(g.figures.actual.value).toBe("12.60");
     expect(g.figures.actual.warnings.join(" ")).toContain(
-      "1 produit(s) compté(s) à l'inventaire de début mais laissé(s) vide(s) le 15/11/2026",
+      "1 produit compté à l'inventaire de début mais laissé vide le 15/11/2026",
     );
     expect(g.figures.lost.value).toBe("0.00");
     expect(g.rows[0]!.item.id).toBe(beurre); // tri par écart valorisé

@@ -10,6 +10,7 @@
  * Les gardes « ajout seul » des pointages et des téléchargements ne sont levées que dans la transaction de la règle
  * (`altair.purge_organization`, comme la suppression d'un compte). Le journal d'audit n'est jamais effacé : seule son adresse IP part après 1 an (`altair_audit_erase_ips`, v0.498).
  */
+import { pluriel } from "@/lib/format/pluriel";
 import { sealPlainHealthData } from "@/lib/db/sealed-text-backfill";
 import { and, eq, sql, type SQL } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
@@ -17,6 +18,7 @@ import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/
 import {
   AUDIT_IP_BATCH,
   DEVICE_MONTHS,
+  EXPIRED_SESSION_DAYS,
   NOTICE_DAYS,
   NOTICE_REPEAT_DAYS,
   NOTICE_WINDOW_DAYS,
@@ -29,6 +31,7 @@ import {
 import { writeAudit } from "@/lib/services/core/audit";
 import { dispatchNotification, membersWith } from "@/lib/services/core/notification-center";
 import { DomainError } from "@/lib/errors";
+import { anonymizeAccounts } from "@/lib/services/account/account-erasure";
 
 type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
 const DAY = 86_400_000;
@@ -89,6 +92,22 @@ async function dueIds(dbx: DB | Tx, key: RetentionRuleKey, org: string, cutoff: 
   return rows.rows.map((r) => r.id);
 }
 
+/** Compte de connexion des salariés anonymisés : seulement s'il n'appartient plus à aucune société et n'a aucune autre fiche nominative. */
+async function eraseFormerAccounts(tx: Tx, org: string, list: SQL, now: Date): Promise<void> {
+  const { rows } = await tx.execute<{
+    id: string;
+  }>(sql`SELECT DISTINCT u.id FROM employees e JOIN users u ON u.id = e.user_id
+    WHERE e.organization_id = ${org} AND e.id IN (${list}) AND u.platform_admin = false AND u.platform_purchasing = false
+      AND NOT EXISTS (SELECT 1 FROM memberships m WHERE m.user_id = u.id)
+      AND NOT EXISTS (SELECT 1 FROM establishment_group_managers g WHERE g.user_id = u.id)
+      AND NOT EXISTS (SELECT 1 FROM employees o WHERE o.user_id = u.id AND o.anonymized_at IS NULL)`);
+  await anonymizeAccounts(
+    tx,
+    rows.map((r) => r.id),
+    now,
+  );
+}
+
 /** Effacement ou anonymisation d'une liste de fiches (déjà filtrées par organisation et par les fiches gardées). */
 async function apply(tx: Tx, key: RetentionRuleKey, org: string, ids: string[], now: Date): Promise<void> {
   const list = sql.join(
@@ -104,10 +123,36 @@ async function apply(tx: Tx, key: RetentionRuleKey, org: string, ids: string[], 
         address_line = NULL, postal_code = NULL, city = NULL, emergency_contact = NULL, emergency_phone = NULL, disability = false,
         medical_visit_date = NULL, medical_visit_next_due = NULL, reinforced_medical = false, notes = NULL, anonymized_at = ${n}, updated_at = ${n}
         WHERE organization_id = ${org} AND id IN (${list})`);
-      await tx.execute(sql`DELETE FROM employee_files WHERE organization_id = ${org} AND employee_id IN (${list})`);
+      // Documents et signature : contrats et avenants signés en ligne compris (PDF, nom saisi, e-mail, adresse IP du signataire),
+      // qui restaient jusqu'à l'audit du 23/12/2026, comme la candidature d'origine, les entretiens et la mutuelle.
+      for (const t of [
+        "signature_requests",
+        "employee_reviews",
+        "employee_health_coverages",
+        "employee_transport_passes",
+        "employee_transport_requests",
+        "employee_availabilities",
+        "sales_server_links",
+        "candidates",
+        "employee_files",
+      ])
+        await tx.execute(
+          sql`DELETE FROM ${sql.identifier(t)} WHERE organization_id = ${org} AND employee_id IN (${list})`,
+        );
+      // Textes libres écrits par ou sur la personne ; les dates, types et montants restent.
+      await tx.execute(
+        sql`UPDATE absence_requests SET comment = NULL, decision_note = NULL WHERE organization_id = ${org} AND employee_id IN (${list})`,
+      );
+      await tx.execute(
+        sql`UPDATE payroll_deductions SET creditor = NULL, note = NULL, decision_note = NULL WHERE organization_id = ${org} AND employee_id IN (${list})`,
+      );
+      await tx.execute(
+        sql`UPDATE privacy_requests SET subject_label = 'Ancien salarié' WHERE organization_id = ${org} AND employee_id IN (${list})`,
+      );
       await tx.execute(
         sql`DELETE FROM employee_signatures WHERE organization_id = ${org} AND employee_id IN (${list})`,
       );
+      await eraseFormerAccounts(tx, org, list, now);
       return;
     case "salarie_banque":
       await tx.execute(sql`UPDATE employees SET iban_enc = NULL, social_security_enc = NULL, bic = NULL, account_holder = NULL, updated_at = ${n}
@@ -204,7 +249,7 @@ export async function runRetentionRule(org: string, key: RetentionRuleKey, now: 
     await dispatchNotification(dbx, org, who, {
       category: "securite",
       kind: "conservation_preavis",
-      title: `Données personnelles : ${upcoming.length} fiche(s) arrivent au bout de leur durée de conservation`,
+      title: `Données personnelles : ${pluriel(upcoming.length, "fiche arrive", "fiches arrivent")} au bout de leur durée de conservation`,
       body: `${rule.label} : ${rule.action === "effacer" ? "effacement" : "anonymisation"} après ${durationLabel(rule.months)} (${rule.start.toLowerCase()}), dans ${NOTICE_DAYS} jours au plus tôt. Gardez une fiche avec un motif si besoin.`,
       href: `/administration/donnees/conservation#${key}`,
     });
@@ -268,7 +313,7 @@ export async function runRetention(
       }
     }
   }
-  // Traces techniques hors organisation, sans préavis : appareils connus et essais de connexion.
+  // Traces techniques hors organisation, sans préavis : appareils connus, essais de connexion, sessions et codes expirés.
   try {
     const dev = await dbx.execute(
       sql`DELETE FROM known_devices WHERE last_seen_at < ${monthsAgo(now, DEVICE_MONTHS).toISOString()}`,
@@ -276,7 +321,11 @@ export async function runRetention(
     const thr = await dbx.execute(
       sql`DELETE FROM auth_throttle WHERE created_at < ${new Date(now.getTime() - THROTTLE_HOURS * 3600_000).toISOString()}`,
     );
-    out.technical = (dev.rowCount ?? 0) + (thr.rowCount ?? 0);
+    // Une session expirée ne sert plus à rien, mais gardait l'adresse IP et l'appareil sans limite (audit du 23/12/2026).
+    const old = new Date(now.getTime() - EXPIRED_SESSION_DAYS * DAY).toISOString();
+    const ses = await dbx.execute(sql`DELETE FROM sessions WHERE expires_at < ${old}`);
+    const mfa = await dbx.execute(sql`DELETE FROM mfa_challenges WHERE expires_at < ${old}`);
+    out.technical = (dev.rowCount ?? 0) + (thr.rowCount ?? 0) + (ses.rowCount ?? 0) + (mfa.rowCount ?? 0);
   } catch (e) {
     console.error("[conservation] traces techniques", e);
   }
@@ -287,7 +336,7 @@ export async function runRetention(
     );
     out.auditIps = Number(r.rows[0]?.erased ?? 0);
     if (Number(r.rows[0]?.skipped ?? 0) > 0)
-      console.error(`[conservation] ${r.rows[0]?.skipped} ligne(s) du journal non intactes : IP gardée`);
+      console.error(`[conservation] ${pluriel(r.rows[0]?.skipped, "ligne")} du journal non intactes : IP gardée`);
   } catch (e) {
     console.error("[conservation] IP du journal", e);
   }

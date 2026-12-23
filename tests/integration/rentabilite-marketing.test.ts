@@ -322,7 +322,7 @@ describe("Commissions des plateformes et redevances dans les charges", () => {
     });
     const r = await getOperatingResult(A.ctx, [est], nov);
     expect(r.chargesByCategory.find((x) => x.category === "platform_commissions")?.amountHt).toBe("45.00");
-    expect(r.operatingResult.warnings.join(" ")).toMatch(/remplacée\(s\) par les charges réelles/);
+    expect(r.operatingResult.warnings.join(" ")).toMatch(/remplacées? par les charges réelles/);
     await expect(
       saveFeeRule(A.ctx, null, {
         establishmentId: est,
@@ -436,9 +436,9 @@ describe("Réseaux sociaux : horaires, idées et anti-répétition", () => {
     );
     const posts = await listPosts(A.ctx, [est], today(), addDaysIso(today(), 10));
     const w = (id: string) => posts.find((p) => p.id === id)!.warnings.join(" ");
-    expect(w(p1)).toMatch(/Même sujet publié à 3 jour\(s\) d'écart \(au moins 10/);
+    expect(w(p1)).toMatch(/Même sujet publié à 3 jours d'écart \(au moins 10/);
     expect(w(p3)).toMatch(/2 publications ce jour-là \(au plus 1/);
-    expect(w(p3)).toMatch(/0 jour\(s\) d'écart/);
+    expect(w(p3)).toMatch(/0 jour d'écart/);
     expect(w(p2)).toMatch(/2 publications ce jour-là/);
     const r = await socialInsights(A.ctx, est, NOW);
     expect(r.autoBestTimes).toBe(true);

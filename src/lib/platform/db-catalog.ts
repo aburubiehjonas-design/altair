@@ -35,7 +35,7 @@ export const DB_DOMAINS: { key: DomainKey; label: string; hint: string; match: R
     hint: "Salariés, contrats, planning, pointage, paie (export)",
     match: [
       /^employee/,
-      /^(employer_signatures|shifts?|shift_|planning_|absence_requests|leave_|hour_bank|clock_|payroll_|payslip_|skills|job_openings|candidates|onboarding_|signature_requests|staff_meals|establishment_contract_trames|platform_contract_trames)/,
+      /^(employer_signatures|shifts?|shift_|planning_|absence_requests|leave_|hour_bank|clock_|payroll_|payslip_|skills|job_openings|candidates|onboarding_|signature_requests|job_sheets|sales_guides|sales_quiz|staff_meals|establishment_contract_trames|platform_contract_trames)/,
       /^hygiene_rule_signatures$/,
     ],
   },
@@ -60,7 +60,7 @@ export const DB_DOMAINS: { key: DomainKey; label: string; hint: string; match: R
     label: "Finance et ventes",
     hint: "Ventes de la caisse, banque, Pennylane, budgets, bénéfice",
     match: [
-      /^(sales_|bank_|pennylane_|cash_|monthly_budgets|purchase_budgets|period_closes|expense_entries|fixed_assets|investment_|treasury_|waiter_closings|forecast_|weather_|context_|school_holiday|nearby_events|report_schedules)/,
+      /^(sales_|bank_|pennylane_|cash_|monthly_budgets|purchase_budgets|period_closes|expense_entries|fixed_assets|investment_|treasury_|waiter_closings|forecast_|weather_|context_|school_holiday|nearby_events|report_schedules|objective_sendings)/,
     ],
   },
   {
@@ -75,7 +75,7 @@ export const DB_DOMAINS: { key: DomainKey; label: string; hint: string; match: R
     key: "outils",
     label: "Outils et automatisations",
     hint: "Mail, automatisations, intelligence, intégrations, documents",
-    match: [/^(mail_|email_|automation_|ai_|integration_|business_document|feedback_)/],
+    match: [/^(mail_|email_|automation_|ai_|integration_|business_document|directory_contacts|feedback_)/],
   },
 ];
 

@@ -1,9 +1,11 @@
 "use client";
+import { copyText } from "@/components/ui/copy-text";
 import { useActionState, useEffect, useRef, type ReactNode } from "react";
 import { Alert } from "./primitives";
 import { cn } from "./cn";
 import { useKeptSubmit } from "@/components/ui/kept-submit";
 import { confirmSubmit } from "@/components/ui/confirm-dialog";
+import { sansCoupure } from "@/lib/web/coupure-reseau";
 import { inViewport, showToast } from "@/components/ui/toast";
 
 export type FormState = {
@@ -25,6 +27,7 @@ export function ActionForm({
   buttonClass,
   hidden,
   confirm,
+  uneFois,
 }: {
   action: (s: FormState, f: FormData) => Promise<FormState>;
   children?: ReactNode;
@@ -35,8 +38,10 @@ export function ActionForm({
   buttonClass?: string;
   hidden?: Record<string, string>;
   confirm?: string;
+  /** Création ou envoi : un renvoi après coupure ou un double toucher n'exécute l'action qu'une fois (`uneSeuleFois`). */
+  uneFois?: boolean;
 }) {
-  const [s, a, p] = useActionState(action, IDLE);
+  const [s, a, p] = useActionState(sansCoupure(action, { uneFois }), IDLE);
   const aSubmit = useKeptSubmit(s, a);
   const ref = useRef<HTMLFormElement>(null);
   const live = useRef<HTMLDivElement>(null);
@@ -95,7 +100,7 @@ function CopyLink({
         <button
           type="button"
           className="h-8 rounded-md border border-border px-2 hover:border-accent"
-          onClick={() => void navigator.clipboard?.writeText(url)}
+          onClick={() => void copyText(url, "Lien copié.")}
         >
           Copier
         </button>

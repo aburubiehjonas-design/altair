@@ -119,7 +119,7 @@ describe("accueil « À faire » : sources", () => {
       severity: "bleu",
       title: "Documents non signés",
       detail: "",
-      href: "/equipe/signatures",
+      href: "/equipe",
       action: "Voir",
     });
     expect(sig).toMatchObject({ level: "temps", minutes: 2 });

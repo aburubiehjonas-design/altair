@@ -1,4 +1,5 @@
 "use client";
+import { OpenedSince } from "@/components/ui/opened-since";
 import { WEEKDAYS } from "@/lib/purchasing/order-day";
 import { useActionState, useEffect, useRef, useState } from "react";
 import { createSupplierAction, updateSupplierAction, type ActionState } from "../achats/actions";
@@ -10,6 +11,7 @@ import { AddressField } from "../equipe/address-field";
 import { lookupSupplierAddressAction } from "./actions";
 import { FamilyPicker } from "./family-picker";
 import { FRANCO_UNITS, FRANCO_UNIT_LABELS } from "@/lib/purchasing/franco";
+import { sansCoupure } from "@/lib/web/coupure-reseau";
 
 type Values = Partial<
   Record<
@@ -235,11 +237,14 @@ function OrderConditions({ supplier }: { supplier?: Values }) {
 }
 
 export function SupplierForm({ supplier, families }: { supplier?: Values & { id: string }; families: string[] }) {
-  const [s, a, p] = useActionState<ActionState, FormData>(supplier ? updateSupplierAction : createSupplierAction, {
-    status: "idle",
-    message: null,
-    fieldErrors: {},
-  });
+  const [s, a, p] = useActionState<ActionState, FormData>(
+    sansCoupure(supplier ? updateSupplierAction : createSupplierAction),
+    {
+      status: "idle",
+      message: null,
+      fieldErrors: {},
+    },
+  );
   const aSubmit = useKeptSubmit(s, a);
   const v = (k: keyof Values) => (supplier?.[k] ?? "") as string;
   const fe = s.fieldErrors;
@@ -260,6 +265,7 @@ export function SupplierForm({ supplier, families }: { supplier?: Values & { id:
   );
   return (
     <form action={a} onSubmit={aSubmit} className="space-y-4">
+      {supplier && <OpenedSince />}
       {supplier && <input type="hidden" name="id" value={supplier.id} />}
       <div className="grid items-end gap-4 sm:grid-cols-2">
         <SupplierLookup />

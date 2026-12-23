@@ -1,9 +1,12 @@
 "use client";
+import { copyText } from "@/components/ui/copy-text";
 import { Img } from "@/components/ui/img";
 import { useActionState, useState } from "react";
 import { Alert } from "@/components/ui/primitives";
 import { createRhShareAction, revokeRhShareAction, type RhShareState } from "./actions";
 import { confirmSubmit } from "@/components/ui/confirm-dialog";
+import { sansCoupure } from "@/lib/web/coupure-reseau";
+import { useKeptSubmit } from "@/components/ui/kept-submit";
 
 const idle: RhShareState = { status: "idle", message: null };
 
@@ -21,10 +24,11 @@ export function RhShareForm({
   to: string;
   durations: { hours: number; label: string }[];
 }) {
-  const [s, action, pending] = useActionState(createRhShareAction, idle);
+  const [s, action, pending] = useActionState(sansCoupure(createRhShareAction), idle);
+  const submit = useKeptSubmit(s, action);
   const [hours, setHours] = useState(24);
   return (
-    <form action={action} className="space-y-3" data-testid="rh-share-form">
+    <form action={action} onSubmit={submit} className="space-y-3" data-testid="rh-share-form">
       <input type="hidden" name="establishmentId" value={establishmentId} />
       <input type="hidden" name="inspector" value={inspector} />
       <input type="hidden" name="from" value={from} />
@@ -79,7 +83,7 @@ export function RhShareForm({
                 <button
                   type="button"
                   className="h-9 rounded-md border border-border bg-surface px-3 hover:border-accent"
-                  onClick={() => void navigator.clipboard?.writeText(s.link!)}
+                  onClick={() => void copyText(s.link!, "Lien copié.")}
                 >
                   Copier
                 </button>
@@ -93,7 +97,7 @@ export function RhShareForm({
 }
 
 export function RevokeRhShare({ establishmentId, id }: { establishmentId: string; id: string }) {
-  const [s, action, pending] = useActionState(revokeRhShareAction, idle);
+  const [s, action, pending] = useActionState(sansCoupure(revokeRhShareAction), idle);
   return (
     <form action={action} onSubmit={(e) => confirmSubmit(e, "Couper ce lien ?")}>
       <input type="hidden" name="establishmentId" value={establishmentId} />

@@ -180,7 +180,10 @@ export default async function SendSignaturePage({
               return (
                 <li key={c.id}>
                   <label
-                    className={cn("flex items-center gap-3 px-3 py-2.5 text-sm", can ? "cursor-pointer" : "opacity-80")}
+                    className={cn(
+                      "flex flex-wrap items-center gap-3 px-3 py-2.5 text-sm",
+                      can ? "cursor-pointer" : "opacity-80",
+                    )}
                   >
                     <input
                       type="checkbox"
@@ -190,7 +193,7 @@ export default async function SendSignaturePage({
                       disabled={!can}
                       className="h-4 w-4 accent-[var(--accent)]"
                     />
-                    <span className="min-w-0 flex-1 font-medium text-fg">
+                    <span className="min-w-32 flex-1 font-medium text-fg">
                       {c.name}
                       {c.email && <span className="ml-2 text-xs font-normal text-muted">{c.email}</span>}
                     </span>

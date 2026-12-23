@@ -10,7 +10,16 @@ import { paymentReady } from "@/lib/billing/stripe-client";
 import { monthly } from "./billing-run";
 import { einvoiceFailed, einvoiceToken, einvoicesOf } from "./einvoices";
 import { billingAccount, type BillingAccount } from "./offer";
-import { linesOf, payersOf, placesOf, refreshService, uncovered, withAccount, type Tx } from "./subscription-sync";
+import {
+  linesOf,
+  payersOf,
+  placesOf,
+  refreshDebts,
+  refreshService,
+  uncovered,
+  withAccount,
+  type Tx,
+} from "./subscription-sync";
 
 const B = schema.billingAccounts;
 
@@ -66,6 +75,8 @@ export async function clientBilling(adminUserId: string, organizationId: string,
       state: billingState(account, new Date(), paymentReady()),
       quote: isLive(account.status) ? monthly(account) : null,
       disputed: !!disputedSince(account.disputes),
+      /** Abonnement refusé à cause d'une dette d'un ancien compte, pas encore autorisé. */
+      formerDebt: !!account.reminders[MARK.debt] && !isLive(account.status),
       payers: payers.map((p) => ({
         id: p.id,
         name: p.name,
@@ -105,6 +116,7 @@ async function act(
         .set({ ...set, updatedAt: now })
         .where(eq(B.organizationId, organizationId));
       await refreshService(tx, organizationId, now);
+      if (set.disputes) await refreshDebts(tx, organizationId, now);
       await writeAudit(tx, {
         organizationId,
         userId: adminUserId,
@@ -155,6 +167,16 @@ export const settleDisputes = (adminUserId: string, organizationId: string, meta
     },
     after: { disputes: Object.keys(a.disputes) },
   }));
+
+/** Entreprise reconnue à tort, ou ancienne dette abandonnée : ce compte peut s'abonner. */
+export const allowDespiteDebt = (adminUserId: string, organizationId: string, meta: Meta, dbx: DB = defaultDb) =>
+  act(adminUserId, organizationId, "platform.billing_debt_allowed", meta, dbx, async (_tx, a) => {
+    const { [MARK.debt]: refusedAt, ...reminders } = a.reminders;
+    return {
+      set: { reminders: { ...reminders, [MARK.debtAllowed]: new Date().toISOString() }, alert: null },
+      after: { refusedAt: refusedAt ?? null },
+    };
+  });
 
 /** Anomalie vue par le fondateur : elle disparaît de l'Admin. */
 export const clearBillingAlert = (adminUserId: string, organizationId: string, meta: Meta, dbx: DB = defaultDb) =>

@@ -4,6 +4,8 @@ import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { GroupBookingError, connectClub, disconnectClub, syncClub } from "@/lib/services/marketing/group-bookings";
 import type { FormState } from "@/components/ui/action-form";
+import { pluriel } from "@/lib/format/pluriel";
+import { asForm } from "@/lib/web/action-args";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "");
 // Le compte du Club se relie dans Réglages › Connexions (v0.634.2) ; la liste des groupes reste dans Groupes.
@@ -16,10 +18,11 @@ function fail(e: unknown): FormState {
   return { status: "error", message: "Erreur technique : rien n'a été changé." };
 }
 const done = (s: { created: number; updated: number; cancelled: number; skipped: { ref: string; reason: string }[] }) =>
-  `Lecture faite : ${s.created} nouveau(x), ${s.updated} modifié(s), ${s.cancelled} annulé(s).${s.skipped.length ? ` ${s.skipped.length} ligne(s) illisible(s) : ${[...new Set(s.skipped.map((x) => x.reason))].slice(0, 2).join(", ")}.` : ""}`;
+  `Lecture faite : ${pluriel(s.created, "nouveau", "nouveaux")}, ${pluriel(s.updated, "modifié")}, ${pluriel(s.cancelled, "annulé")}.${s.skipped.length ? ` ${pluriel(s.skipped.length, "ligne illisible")} : ${[...new Set(s.skipped.map((x) => x.reason))].slice(0, 2).join(", ")}.` : ""}`;
 
 /** Relie le compte du Club (identifiant chiffré, jamais réaffiché) et lance la première lecture. */
 export async function connectClubAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("reservations.settings");
   let r;
   try {
@@ -32,6 +35,7 @@ export async function connectClubAction(_p: FormState, f: FormData): Promise<For
 }
 
 export async function syncClubAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("reservations.manage");
   let r;
   try {
@@ -44,6 +48,7 @@ export async function syncClubAction(_p: FormState, f: FormData): Promise<FormSt
 }
 
 export async function disconnectClubAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("reservations.settings");
   try {
     await disconnectClub(s.ctx, str(f, "establishmentId"));

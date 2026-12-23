@@ -1,3 +1,4 @@
+import { FormPending } from "@/components/ui/form-pending";
 import type { Metadata } from "next";
 import { checklistDue } from "@/lib/haccp/rules";
 import { parisHHMM } from "@/lib/team/clock";
@@ -112,6 +113,7 @@ export default async function ChecklistsPage({
                     )}
                     {canManage && (
                       <form action={archiveChecklistTemplateAction} className="flex">
+                        <FormPending />
                         <input type="hidden" name="id" value={t.id} />
                         <input type="hidden" name="archived" value="1" />
                         <button className={buttonClass("ghost", "sm")}>Archiver</button>
@@ -129,9 +131,10 @@ export default async function ChecklistsPage({
                 .filter((t) => t.template.archivedAt)
                 .map((t) => (
                   <form key={t.template.id} action={archiveChecklistTemplateAction} className="mr-3 inline">
+                    <FormPending />
                     <input type="hidden" name="id" value={t.template.id} />
                     <input type="hidden" name="archived" value="0" />
-                    {t.template.name} <button className="text-accent hover:underline">réactiver</button>
+                    {t.template.name} <button className="text-accent underline underline-offset-2">réactiver</button>
                   </form>
                 ))}
             </p>

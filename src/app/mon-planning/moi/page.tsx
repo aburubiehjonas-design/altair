@@ -23,7 +23,9 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
   return (
     <div className="flex justify-between gap-3 py-1.5 text-sm">
       <dt className="text-muted">{label}</dt>
-      <dd className="text-right">{children ?? <span className="text-muted">Non renseigné</span>}</dd>
+      <dd className="min-w-0 text-right [overflow-wrap:anywhere]">
+        {children || <span className="text-muted">Non renseigné</span>}
+      </dd>
     </div>
   );
 }
@@ -36,7 +38,7 @@ export default async function MyProfilePage() {
   const password = (
     // v0.679 (« moins de texte ») : le formulaire s'ouvre d'un toucher, au lieu de trois champs vides toujours affichés.
     <details className={`${card} group`} id="mot-de-passe" data-password>
-      <summary className="flex cursor-pointer list-none items-center justify-between text-body font-bold text-fg">
+      <summary className="-my-3 flex min-h-12 cursor-pointer list-none items-center justify-between text-body font-bold text-fg">
         Mot de passe
         <span className="text-sm font-semibold text-accent group-open:hidden">Changer</span>
       </summary>
@@ -142,8 +144,7 @@ export default async function MyProfilePage() {
           <dl className="divide-y divide-border">
             <Row label="Civilité">{e.gender ? GENDER[e.gender] : null}</Row>
             <Row label="Né(e) le">
-              {day(e.birthDate)}
-              {e.birthPlace ? ` à ${e.birthPlace}` : ""}
+              {[day(e.birthDate), e.birthPlace && `à ${e.birthPlace}`].filter(Boolean).join(" ")}
             </Row>
             <Row label="Nationalité">{e.nationality}</Row>
             <Row label="Sécurité sociale">{p.socialSecurity}</Row>
@@ -151,7 +152,9 @@ export default async function MyProfilePage() {
             <Row label="Matricule">{String(e.registryNumber)}</Row>
           </dl>
           <details className="mt-3" data-correction>
-            <summary className="cursor-pointer text-sm font-semibold text-accent">Demander une correction</summary>
+            <summary className="-my-3 cursor-pointer py-3 text-sm font-semibold text-accent">
+              Demander une correction
+            </summary>
             <ActionForm action={requestCorrectionAction} submit="Envoyer à mon responsable" className="mt-3 space-y-3">
               <div>
                 <Label htmlFor="cor-field" required>
@@ -199,7 +202,9 @@ export default async function MyProfilePage() {
             </Row>
           </dl>
           <details className="mt-3" data-contact-edit>
-            <summary className="cursor-pointer text-sm font-semibold text-accent">Modifier mes coordonnées</summary>
+            <summary className="-my-3 cursor-pointer py-3 text-sm font-semibold text-accent">
+              Modifier mes coordonnées
+            </summary>
             <ActionForm action={updateMyContactAction} submit="Enregistrer" className="mt-3 space-y-3">
               <div className="grid grid-cols-2 gap-3">
                 <div className="col-span-2">

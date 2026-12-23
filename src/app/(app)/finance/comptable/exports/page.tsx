@@ -1,3 +1,4 @@
+import { FormPending } from "@/components/ui/form-pending";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
@@ -8,9 +9,10 @@ import { EXPORT_PERMISSION, exportStatus, type ExportKind } from "@/lib/services
 import { loadScope } from "../../../scope-data";
 import { exportAction } from "./actions";
 import { logged } from "@/lib/fallback";
+import { ownKey, param } from "@/lib/web/params";
 
 export const metadata: Metadata = { title: "Exports comptables" };
-const one = (v: string | string[] | undefined) => (typeof v === "string" ? v : "");
+const one = param;
 const ISO = /^\d{4}-\d{2}-\d{2}$/;
 const field = "h-10 w-full rounded-lg border border-border bg-surface px-2 text-sm text-fg";
 const NAMES: Record<ExportKind, string> = { fec: "FEC", gl: "Grand livre" };
@@ -44,7 +46,8 @@ export default async function ExportsPage({
   const kind: ExportKind = one(sp.k) === "gl" ? "gl" : "fec";
   const id = /^\d+$/.test(one(sp.id)) ? one(sp.id) : "";
   const st = id ? await exportStatus(s.ctx, est, kind, id).catch(logged("comptable/exports", null)) : null;
-  const pl = PL[one(sp.pl)] ?? null;
+  const plKey = ownKey(PL, sp.pl);
+  const pl = plKey ? PL[plKey] : null;
   const self = `/finance/comptable/exports?${new URLSearchParams({ e: est, du: from, au: to, k: kind, id })}`;
   return (
     <>
@@ -78,6 +81,7 @@ export default async function ExportsPage({
       )}
       <Card className="max-w-xl">
         <form action={exportAction} className="space-y-3">
+          <FormPending />
           <input type="hidden" name="e" value={est} />
           <div className="grid grid-cols-2 gap-3">
             <input name="du" type="date" defaultValue={from} aria-label="Du" required className={field} />

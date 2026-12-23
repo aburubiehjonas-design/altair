@@ -5,9 +5,11 @@ import { PermissionDeniedError } from "@/lib/auth/permissions";
 import type { FormState } from "@/components/ui/action-form";
 import { TheoreticalStockError, saveStockPreferences } from "@/lib/services/purchasing/theoretical-stock";
 import { pluriel } from "@/lib/format/pluriel";
+import { asForm } from "@/lib/web/action-args";
 
 /** Préférences de stock d'un établissement : base des états (K-118) et/ou préavis de péremption. */
 export async function saveStockPreferencesAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("stock.manage");
   try {
     const r = await saveStockPreferences(s.ctx, String(f.get("establishmentId") ?? ""), {

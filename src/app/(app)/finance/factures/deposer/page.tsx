@@ -1,3 +1,4 @@
+import { FormPending } from "@/components/ui/form-pending";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
@@ -11,6 +12,7 @@ import { Alert, Card, Input, Label, PageHeader } from "@/components/ui/primitive
 import { loadScope } from "../../../scope-data";
 import { depositAction } from "./actions";
 import { logged } from "@/lib/fallback";
+import { ownKey } from "@/lib/web/params";
 
 export const metadata: Metadata = { title: "Déposer une facture" };
 
@@ -43,7 +45,8 @@ export default async function DepositPage({
   const scope = await loadScope(s.ctx, sp, { allowAll: false });
   const est = scope.establishmentIds[0] ?? null;
   const suppliers = est ? await pennylaneSuppliers(s.ctx, est).catch(logged("factures/deposer", null)) : null;
-  const pl = typeof sp.pl === "string" ? (PL[sp.pl] ?? null) : null;
+  const plKey = ownKey(PL, sp.pl);
+  const pl = plKey ? PL[plKey] : null;
   const today = todayParis();
   // Justificatif d'une opération bancaire (lot 3) : montant et date repris de l'opération, puis rapprochement.
   const op =
@@ -101,6 +104,7 @@ export default async function DepositPage({
           </p>
         ) : (
           <form action={depositAction} className="space-y-4" data-form="deposit">
+            <FormPending />
             <input type="hidden" name="e" value={est} />
             {op && <input type="hidden" name="tx" value={op.record.id} />}
             <div>

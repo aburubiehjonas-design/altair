@@ -3,11 +3,12 @@
  * heures validées ou pointées). Les reprises de solde sont un secours, motivées et journalisées.
  * Direction : team.view (lecture), team.manage (réglages, reprises). Salarié : self.view, sa propre fiche seulement.
  */
+import { trouve } from "@/lib/format/sans-accent";
 import { and, asc, eq, gte, inArray, lte } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, canAccessEstablishment, type AccessContext } from "@/lib/auth/permissions";
-import { chooseDayMinutes } from "@/lib/team/day-hours";
+import { dayMinutesAcross } from "@/lib/team/day-hours";
 import { addDays, mondayOf } from "@/lib/team/planning";
 import {
   ADJUSTMENT_COUNTERS,
@@ -22,6 +23,7 @@ import {
   type RcWeek,
 } from "@/lib/team/leave";
 import { writeAudit } from "@/lib/services/core/audit";
+import { dejaSaisi } from "@/lib/services/core/double-geste";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { myEmployee } from "@/lib/services/team/employee-space";
 import { DomainError } from "@/lib/errors";
@@ -164,11 +166,11 @@ async function computeFor(
         let worked = 0;
         for (let i = 0; i < 7; i++) {
           const day = addDays(monday, i);
-          worked += chooseDayMinutes(
+          worked += dayMinutesAcross(
             mine.filter((s) => s.date === day),
             ev.filter((e) => e.day === day),
             { plannedFallback: "published", published: false },
-          ).minutes;
+          );
         }
         if (worked > 0) weeks.push({ monday, workedMin: worked });
       }
@@ -218,9 +220,7 @@ export async function leaveCounters(
       and(eq(schema.employees.organizationId, ctx.organizationId), inArray(schema.employees.establishmentId, allowed)),
     );
   const q = (input.search ?? "").trim().toLowerCase();
-  const found = q
-    ? people.filter((p) => `${p.firstName} ${p.lastName} ${p.birthName} ${p.team}`.toLowerCase().includes(q))
-    : people;
+  const found = q ? people.filter((p) => trouve(`${p.firstName} ${p.lastName} ${p.birthName} ${p.team}`, q)) : people;
   const rows = await computeFor(ctx, found, today, dbx);
   const filter = input.filter ?? "en_cours";
   return rows
@@ -388,18 +388,17 @@ export async function addLeaveAdjustment(
   if (!e) throw new LeaveError("Salarié introuvable.", { code: "introuvable" });
   await requireEstablishment(ctx, e.establishmentId, dbx);
   await dbx.transaction(async (tx) => {
-    const [row] = await tx
-      .insert(schema.leaveAdjustments)
-      .values({
-        organizationId: ctx.organizationId,
-        employeeId: e.id,
-        counter: v.counter,
-        effectiveDate: v.effectiveDate,
-        amount: v.amount,
-        reason: v.reason,
-        createdBy: ctx.userId,
-      })
-      .returning();
+    const saisie = {
+      organizationId: ctx.organizationId,
+      employeeId: e.id,
+      counter: v.counter,
+      effectiveDate: v.effectiveDate,
+      amount: v.amount,
+      reason: v.reason,
+      createdBy: ctx.userId,
+    };
+    if (await dejaSaisi(tx, schema.leaveAdjustments, `compteur:${e.id}`, saisie)) return;
+    const [row] = await tx.insert(schema.leaveAdjustments).values(saisie).returning();
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
       userId: ctx.userId,

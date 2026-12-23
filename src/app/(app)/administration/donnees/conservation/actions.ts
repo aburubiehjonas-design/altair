@@ -4,6 +4,7 @@ import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { RetentionError, holdRecord, releaseHold } from "@/lib/services/compliance/retention";
 import type { FormState } from "@/components/ui/action-form";
+import { asForm } from "@/lib/web/action-args";
 
 const PATH = "/administration/donnees/conservation";
 function fail(e: unknown): FormState {
@@ -13,6 +14,7 @@ function fail(e: unknown): FormState {
 }
 
 export async function holdRecordAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("privacy.manage", { arret: true });
   try {
     await holdRecord(s.ctx, {
@@ -28,6 +30,7 @@ export async function holdRecordAction(_p: FormState, f: FormData): Promise<Form
 }
 
 export async function releaseHoldAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("privacy.manage", { arret: true });
   try {
     await releaseHold(s.ctx, String(f.get("holdId") ?? ""));

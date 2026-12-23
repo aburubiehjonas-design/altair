@@ -2,6 +2,60 @@
 
 **22/12/2026 (v0.886)** : offre payante prête : 6 mois gratuits aux 10 premiers membres avec les vraies places restantes, 2 mois d'essai ensuite, tarifs sur le site, page Abonnement (prélèvement SEPA ou carte, une facture par établissement, remise automatique, résiliation), nouvelles conditions d'utilisation, facture électronique prête (éteinte sans jeton). Reste K-790.
 
+**23/12/2026 (v0.884)** : Marketing, tour 10 : accessibilité (axe) des 59 pages Marketing, 3 défauts corrigés (graphique des notes au clavier, QR Fidélité).
+**23/12/2026 (v0.881)** : Achats et Finance, tour 17 : demandes d'avoir, compte de résultat et paramètres de masse salariale en cartes au téléphone (plus de colonne hors de l'écran).
+**23/12/2026 (v0.880)** : HACCP, tablette sur Wi-Fi sans Internet : tournée, nettoyage, huile et refroidissement gardés sur l'appareil au bout de 15 s (plus de bouton bloqué), envoyés au retour du réseau sans doublon.
+
+**23/12/2026 (v0.877)** : Marketing, tour 9 : rôles et accès vérifiés (lecture seule, gérant d'un seul établissement), carte Apple Wallet sans erreur sur un appel mal formé.
+**23/12/2026 (v0.885)** : RH et Planning : noms étrangers reconnus partout (bulletins de paie, DPAE, import, recherche).
+
+**23/12/2026 (v0.876)** : RH et Planning : heures tapées en « 35h30 » lues juste, taux horaire invraisemblable refusé.
+
+**23/12/2026 (v0.875)** : Achats et Finance, tour 16 : 44 formulaires (Achats, Stocks, Fournisseurs, Menus, Maintenance, Finance, Banque) gardent la saisie et affichent « Pas de connexion » si le réseau coupe pendant l'envoi.
+**23/12/2026 (v0.872)** : Achats et Finance, tour 15 : une adresse modifiée à la main n'affiche plus d'erreur serveur (Banque, prévisions, budget, exports, avoirs, réceptions, mercuriale, fournisseurs).
+**23/12/2026 (v0.871)** : HACCP, cases de l'arbre de décision du plan sanitaire assez grandes au doigt ; import de l'historique et accès contrôleur revérifiés.
+
+**23/12/2026 (v0.869)** : RH et Planning : plus de doublon après un double appui ou une coupure ; noms très longs lisibles partout.
+
+**23/12/2026 (v0.868)** : Marketing, tour 7 : page Avis trois fois plus rapide avec beaucoup d'avis (0,8 s → 0,27 s), mêmes chiffres ; tour 8 : adresses modifiées à la main sans erreur 500.
+**23/12/2026 (v0.867)** : Achats et Finance, tour 14 : un bouton vide d'un geste les produits sans prix pour valider un inventaire.
+**23/12/2026 (v0.865)** : Achats et Finance, tour 13 : noms très longs de restaurant, fournisseur et produit sur 2 ou 3 lignes au téléphone (établissements, avoirs, comparatif, mercuriale).
+**23/12/2026 (v0.863)** : HACCP, sécurité de chaque fonction vérifiée ; aide « Qui êtes-vous ? » sur la tablette ; dossier PDF refusé affiché sur sa page ; températures des alertes écrites à la française.
+**23/12/2026 (v0.861)** : RH : Fin de mois plus rapide ; heures exactes d'un salarié qui travaille dans deux restaurants le même jour ; bande d'heures prête pour le passage à 2027.
+
+**23/12/2026 (v0.860)** : Marketing, tour 5 : chiffres d'avis, fidélité, newsletter et rapport vérifiés contre la base ; note « 3,0 » partout, espace des milliers, plus de codes internes ; tour 6 : plus d'actualité Google ni de publication Instagram/Facebook en double, note sur 90 jours exacte, fidélité à l'heure de Paris, accès Meta illisible sans erreur 500.
+**23/12/2026 (v0.859)** : Achats et Finance, tour 12 : chiffres lisibles sur petit téléphone, mercuriale Références au téléphone (boutons à l'écran).
+**23/12/2026 (v0.857)** : HACCP, tablette et téléphone passés page par page ; titre de l'accueil de la tablette, liens du suivi assez grands au doigt, profil sans débordement au téléphone.
+**23/12/2026 (v0.855)** : RH : les heures d'un salarié sont les mêmes sur toutes les pages et dans les exports (validées, sinon pointées, sinon prévues).
+
+**23/12/2026 (v0.853)** : Marketing, tour 4 : réservation en ligne lisible sur petit iPhone, carte de fidélité mieux lue, liens soulignés sur iPad, journal Apple Wallet protégé ; vitesse au téléphone et liens publics vérifiés.
+
+**23/12/2026 (v0.852)** : Achats et Finance, tour 11 : compteur des inventaires corrigé (« produits comptés »), numéro de commande et réceptions lisibles sur iPad.
+**23/12/2026 (v0.850)** : HACCP, notifications d'écarts rangées dans « Hygiène », pluriel juste dans le plan de maîtrise sanitaire.
+**23/12/2026 (v0.846)** : Marketing, tour 3 : anonymiser un client efface aussi sa carte de fidélité ; saisie gardée en cas de coupure de réseau (Xiaohongshu, catégories Google, carte d'avis, réservation).
+
+**23/12/2026 (v0.845)** : Achats et Finance, tours 9 et 10 : planning des fournisseurs, comptabilité et masse salariale lisibles sur iPad en paysage ; textes écrasés au téléphone corrigés (commandes récurrentes, factures Pennylane).
+**23/12/2026 (v0.843)** : HACCP, la saisie reste à l'écran quand le réseau coupe pendant un envoi (toutes les pages HACCP).
+**23/12/2026 (v0.841)** : RH : un salarié prêté est prévenu des horaires publiés par le restaurant qui l'accueille.
+
+**23/12/2026 (v0.840.1)** : suivi des erreurs dans Sentry (offre gratuite, Allemagne) : chaque panne arrive avec le fichier et la ligne, sans compte, restaurant ni contenu saisi (K-826).
+**23/12/2026 (v0.879)** : un lien reçu par e-mail ouvert sans réseau se vérifie à nouveau d'un bouton.
+
+**23/12/2026 (v0.870)** : plus de doublon après un double toucher ou une coupure de réseau (Administratif et réglages).
+**23/12/2026 (v0.862)** : résumé avant suppression en français, bandeau plus court au téléphone.
+**23/12/2026 (v0.856)** : bandeau et Admin ALTAIR plus faciles à toucher sur iPad.
+**23/12/2026 (v0.849)** : liens des pages de connexion plus faciles à toucher au téléphone.
+**23/12/2026 (v0.840)** : Administratif et fiche employeur plus courts au téléphone.
+**23/12/2026 (v0.837)** : Achats et Finance, tour 8 : comparatif, bénéfice, établissements et masse salariale lisibles sur tablette.
+**23/12/2026 (v0.829)** : Achats et Finance, tour 7 : mercuriale, demande d'avoir et opérations bancaires lisibles au téléphone ; réglages Achats sans jargon.
+**23/12/2026 (v0.827)** : Achats et Finance, audit du 23/12 : Commander lisible sur iPad panier ouvert, fiche fournisseur repliée au-delà de 20 produits, inventaire rapide avec 1 000 produits, contrôle des commandes par 30, alerte « achats incomplets » dans le Budget, libellé de tolérance corrigé, contenance « 33 cl x24 » lue, franco en litres avec le ml, réceptions « à transmettre » signalées.
+**23/12/2026 (v0.826)** : HACCP, une huile, une température produit ou un refroidissement non conforme ouvre une action corrective suivie et prévient les responsables (K-808).
+**23/12/2026 (v0.825)** : audits jamais faits, tours 1 à 3 : doubles clics, e-mails, PDF, exports, reprise après sinistre, effacement RGPD complet, plusieurs établissements, clavier (K-817, K-818).
+**23/12/2026 (v0.824)** : RH, tour 1 : pointeuse juste pour les services coupés, de nuit et en prêt ; motifs d'absence des collègues privés.
+**23/12/2026 (v0.813)** : Administratif, aide, Mon compte et Nouveautés sans lien refusé ni mort ; titre de travail sans copie plus proposé à l'ouverture.
+**23/12/2026 (v0.808)** : audit complet d'IA.LTAIR : ciel plus fluide, saisie gardée en cas de coupure de réseau (tous les formulaires), limite d'envois infaillible.
+**23/12/2026 (v0.807)** : HACCP, actions correctives vagues refusées aussi sur huiles, températures produit et refroidissements ; huile hors ligne 72 h pour un responsable ; lien des températures souligné, recherches par période plus rapides.
+**22/12/2026 (v0.803)** : IA.LTAIR en relief : petit logo animé dans la barre du haut, formulaire dans le ciel 3D.
 **22/12/2026 (v0.800)** : ampoule « idées et demandes » pour chaque compte, page IA.LTAIR, avancement et réponses, suivi dans Admin ALTAIR › Demandes (K-797).
 
 **22/12/2026 (v0.799)** : caisse Cashpad lue selon sa documentation officielle (montants, quantités et TVA × 1 000, repas du personnel hors CA) ; formules et remises réparties sur les plats (K-671).
@@ -11,6 +65,14 @@
 **22/12/2026 (v0.798.1)** : l'administrateur ALTAIR connecté chez un client n'est plus déconnecté en enregistrant, et revient sur ALTAIR sans « Accès refusé » (cloisonnement 0291) ; un gérant de plusieurs restaurants change à nouveau de restaurant.
 
 **22/12/2026 (v0.798)** : HACCP, chaque restaurant peut reprendre l'historique de son ancien logiciel (Excel, CSV, PDF), marqué « Importé » jusque dans le dossier du contrôleur (K-778).
+**23/12/2026 (v0.818)** : Marketing, audit du 23/12 (84 pages, 4 rôles et tailles, 0 erreur) : plus de « (s) » dans les textes, carte de fidélité ouverte depuis son lien complet, droit vérifié sur le réglage du rapport mensuel.
+
+**22/12/2026 (v0.805)** : Administratif, lot 4 : objectif du mois découpé tout seul, point de la semaine, bilan du mois, 3 PDF et envoi automatique au choix.
+
+**22/12/2026 (v0.804)** : Administratif, lot 3 : étapes de vente avec affiche A4, QCM de la semaine dans Mon espace, résultats pour la direction.
+
+**22/12/2026 (v0.801)** : Administratif, lot 2 : annuaire des prestataires avec fiche urgences A4, fiches de poste (modèles, PDF, signature suivie par version).
+
 **22/12/2026 (v0.797)** : nouveau module Administratif, lot 1 : tous les papiers du restaurant, un dossier par contrôle à donner par QR code, e-mail ou ZIP, affichage obligatoire ; relié à HACCP et RH. Suite : annuaire, fiches de poste, étapes de vente et QCM, Objectif/Analyse.
 **22/12/2026 (v0.793)** : Commander, un produit ajouté au panier pendant le chargement du panier partagé n'est plus effacé.
 **22/12/2026 (v0.792)** : DPAE transmises à l'URSSAF par le compte concentrateur d'ALTAIR, pour les établissements qui l'autorisent, sans mot de passe à confier. Mode essai jusqu'au feu vert de Jonas (K-777).

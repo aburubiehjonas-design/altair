@@ -258,7 +258,7 @@ describe("masse salariale estimée dans le résultat (FIN-PAYROLL-001, 002)", ()
     const both = await getOperatingResult(A.ctx, [estA, estB], nov);
     expect(both.payrollLoaded.value).toBe("401.59");
     expect(both.payrollLoaded.reliability).toBe("low");
-    expect(both.payrollLoaded.warnings.join(" ")).toMatch(/1 établissement\(s\) sans coefficient/);
+    expect(both.payrollLoaded.warnings.join(" ")).toMatch(/1 établissement sans coefficient/);
   });
 
   it("lecture seule : totaux sans détail par salarié ; chef sans droit Finance refusé", async () => {

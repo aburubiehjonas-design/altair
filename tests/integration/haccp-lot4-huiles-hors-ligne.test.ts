@@ -75,6 +75,31 @@ describe("HX-18 : contrôle d'huile hors ligne", () => {
       [A.org.id],
     );
     expect(audit[0].n).toBe(1);
+    // K-808 : l'écart ouvre une seule action corrective suivie, même envoyé deux fois.
+    const { rows: ca } = await pool.query(
+      `SELECT source, source_id, title FROM haccp_corrective_actions WHERE organization_id = $1`,
+      [A.org.id],
+    );
+    expect(ca).toHaveLength(1);
+    expect(ca[0]).toMatchObject({ source: "huile", source_id: first.id });
+    expect(ca[0].title).toContain("Friteuse 1");
+  });
+  it("tour 12 (v0.880) : envoi en ligne parti malgré le délai, puis copie gardée renvoyée : un seul contrôle", async () => {
+    const ref = "77777777-7777-4777-8777-777777777777";
+    const base = { establishmentId: est, equipmentId: fryer, kind: "changement" as const };
+    const online = await recordOilCheck(A.ctx, { ...base, clientRef: ref }, db, now);
+    const kept = await recordOilCheck(
+      A.ctx,
+      { ...base, offline: { at: "2026-12-15T14:59:00.000Z", clientRef: ref } },
+      db,
+      now,
+    );
+    expect(kept.id).toBe(online.id);
+    const { rows } = await pool.query(`SELECT count(*)::int AS n FROM oil_checks WHERE client_ref = $1`, [ref]);
+    expect(rows[0].n).toBe(1);
+    // Identifiant illisible : ignoré (contrôle enregistré sans identifiant d'appareil).
+    const bad = await recordOilCheck(A.ctx, { ...base, clientRef: "pas-un-uuid" }, db, now);
+    expect(bad.clientRef).toBeNull();
   });
   it("heure future refusée ; même identifiant d'appareil dans une autre organisation : refusé (établissement)", async () => {
     const base = { establishmentId: est, equipmentId: fryer, kind: "changement" as const };
@@ -94,6 +119,25 @@ describe("HX-18 : contrôle d'huile hors ligne", () => {
         now,
       ),
     ).rejects.toThrow();
+  });
+  it("chantier HACCP 23/12 : responsable jusqu'à 72 h comme les autres registres ; action « ok » refusée", async () => {
+    const base = { establishmentId: est, equipmentId: fryer, kind: "changement" as const };
+    const late = await recordOilCheck(
+      A.ctx,
+      { ...base, offline: { at: "2026-12-14T09:00:00.000Z", clientRef: "66666666-6666-4666-8666-666666666666" } },
+      db,
+      now,
+    );
+    expect(late.checkedAt.toISOString()).toBe("2026-12-14T09:00:00.000Z");
+    await expect(
+      recordOilCheck(A.ctx, {
+        establishmentId: est,
+        equipmentId: fryer,
+        kind: "controle",
+        polarPct: "28",
+        correctiveAction: "ok",
+      }),
+    ).rejects.toThrow(/Action corrective/);
   });
   it("en ligne, sans identifiant : comme avant", async () => {
     const r = await recordOilCheck(A.ctx, { establishmentId: est, equipmentId: fryer, kind: "filtrage" });

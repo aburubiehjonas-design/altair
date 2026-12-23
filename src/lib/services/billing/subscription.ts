@@ -16,11 +16,13 @@ import { writeAudit } from "@/lib/services/core/audit";
 import { assertNotAssistance } from "@/lib/services/core/assistance-guard";
 import { PACK_CODES, type PackCode } from "@/lib/modules/packs";
 import { groupEligible, priceLabel, quote } from "@/lib/billing/pricing";
-import { disputedSince, isLive } from "@/lib/billing/state";
+import { MARK, disputedSince, isLive } from "@/lib/billing/state";
 import { StripeError, paymentReady, stripeRequest } from "@/lib/billing/stripe-client";
 import { Money } from "@/lib/finance/money";
+import { isValidSiren } from "@/lib/structure/identifiers";
 import { einvoiceFailed, einvoicesOf } from "./einvoices";
 import type { BillingAccount } from "./offer";
+import { formerDebts, rememberTrial } from "./trials";
 import {
   ensurePayer,
   invoiceSubscription,
@@ -41,6 +43,7 @@ import {
   linesOf,
   payersOf,
   placesOf,
+  raiseAlert,
   reload,
   settleSession,
   summarize,
@@ -131,10 +134,22 @@ const PARTIAL = "Le service de paiement n'a pas répondu jusqu'au bout. Recharge
 /* ----------------------------------------------------- S'abonner ----------------------------------------------------- */
 
 const DEBT = "Une facture reste à régler : réglez-la d'abord avec le bouton « Régler la facture ».";
+const FORMER_DEBT =
+  "Une facture d'un ancien compte de votre entreprise reste à régler. Payez-la avec le lien reçu par e-mail, puis réessayez. Lien introuvable ou erreur : écrivez à l'assistance.";
 const DISPUTE = "Un paiement a été contesté auprès de votre banque : écrivez à l'assistance pour le régler.";
 const CANCELLED = "Une résiliation est prévue : annulez-la d'abord.";
 const day = (d: Date) =>
   d.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris", day: "numeric", month: "long", year: "numeric" });
+
+/** Client Stripe d'un ancien compte de la même entreprise qui doit encore de l'argent, relu chez Stripe ; sinon null. */
+async function formerDebt(tx: Tx, account: BillingAccount): Promise<string | null> {
+  if (account.reminders[MARK.debtAllowed]) return null;
+  const own = (await payersOf(tx, account.organizationId)).map((p) => p.stripeCustomerId);
+  const debts = await formerDebts(tx, account.organizationId, own);
+  for (const [customer, kind] of Object.entries(debts))
+    if (kind === "litige" || (await unpaidInvoices(customer)).length) return customer;
+  return null;
+}
 
 /**
  * Abonne tous les établissements du compte. Une société sans moyen de paiement passe d'abord par la page de Stripe (une
@@ -159,11 +174,29 @@ export async function startCheckout(
     const before = (await missing()).length;
     if (!before) throw new BillingError("Vous avez déjà un abonnement : modifiez-le ci-dessous.");
     if (first.cancelAt) throw new BillingError(CANCELLED);
-    const anonymous = uncovered(places, await linesOf(tx, org)).find((p) => !/^\d{9}$/.test(p.siren ?? ""));
+    const anonymous = uncovered(places, await linesOf(tx, org)).find((p) => !isValidSiren(p.siren));
     if (anonymous)
       throw new BillingError(
-        `Ajoutez d'abord le SIREN de ${anonymous.company} dans Mes restaurants : il est obligatoire sur la facture.`,
+        anonymous.siren
+          ? `Le SIREN de ${anonymous.company} n'est pas valide : corrigez-le dans Mes restaurants, il est obligatoire sur la facture.`
+          : `Ajoutez d'abord le SIREN de ${anonymous.company} dans Mes restaurants : il est obligatoire sur la facture.`,
       );
+
+    // Fermer son compte et en ouvrir un autre n'efface pas ce qui est dû.
+    const former = await formerDebt(tx, first);
+    if (former) {
+      await tx
+        .update(schema.billingAccounts)
+        .set({ reminders: { ...first.reminders, [MARK.debt]: now.toISOString() } })
+        .where(eq(schema.billingAccounts.organizationId, org));
+      await raiseAlert(
+        tx,
+        org,
+        `Abonnement refusé : cette entreprise doit encore de l'argent avec un ancien compte (${former}). Une facture réglée ou annulée dans Stripe débloque le compte toute seule ; sinon, cliquez sur « Autoriser l'abonnement ».`,
+      );
+      return { kind: "dette" as const };
+    }
+    await rememberTrial(tx, org, first.freeUntil);
 
     // Une seule page de paiement à la fois ; et rien de fait ailleurs qui n'aurait pas encore été enregistré.
     for (const p of await payersOf(tx, org)) {
@@ -251,6 +284,7 @@ export async function startCheckout(
     });
     return { kind: "ouvert" as const, url: s.url };
   });
+  if (r.kind === "dette") throw new BillingError(FORMER_DEBT);
   if (r.kind === "deja")
     throw new BillingError("Votre paiement est déjà enregistré : rechargez cette page pour voir votre abonnement.");
   return { url: r.url };

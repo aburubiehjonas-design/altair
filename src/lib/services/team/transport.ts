@@ -7,8 +7,9 @@
  * « Transmis » et « À régulariser » viennent de la dernière fin de mois envoyée (payroll_month_closings) : une validation
  * faite après l'envoi ne réécrit rien, elle apparaît comme une correction à transmettre.
  */
+import { typedNumber } from "@/lib/format/nombre-saisi";
 import { createHash } from "node:crypto";
-import { and, asc, desc, eq, gte, inArray, isNull, lte } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, isNull, lte, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
@@ -44,7 +45,7 @@ import { todayParis } from "@/lib/web/scope";
 export class TransportError extends DomainError {}
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
+const MONTH = /^(19|20|21)\d{2}-(0[1-9]|1[0-2])$/;
 const P = schema.employeeTransportPasses;
 const R = schema.employeeTransportRequests;
 
@@ -74,7 +75,7 @@ export const passInput = z.object({
   amount: z
     .string()
     .trim()
-    .transform((v) => v.replace(/\s/g, "").replace(",", "."))
+    .transform((v) => typedNumber(v, ""))
     .pipe(z.string().regex(/^\d{1,5}(\.\d{1,2})?$/, "Prix invalide.")),
   coverStart: z
     .string()
@@ -762,7 +763,10 @@ async function me(ctx: AccessContext, dbx: DB) {
   const [e] = await dbx
     .select()
     .from(schema.employees)
-    .where(and(eq(schema.employees.organizationId, ctx.organizationId), eq(schema.employees.userId, ctx.userId)));
+    .where(and(eq(schema.employees.organizationId, ctx.organizationId), eq(schema.employees.userId, ctx.userId)))
+    // Ancien contrat archivé puis réembauche : la fiche active, comme partout dans Mon espace.
+    .orderBy(sql`${schema.employees.archivedAt} IS NULL DESC`, desc(schema.employees.createdAt))
+    .limit(1);
   if (!e) throw new TransportError("Votre fiche salarié n'est pas reliée à ce compte.");
   return e;
 }

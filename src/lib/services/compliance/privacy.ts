@@ -33,6 +33,7 @@ import { requireEstablishment, resolveEstablishmentScope } from "@/lib/services/
 import { listEstablishments } from "@/lib/services/account/structure";
 import { MAX_ZIP_BYTES } from "@/lib/services/finance/business-docs";
 import { todayParis } from "@/lib/web/scope";
+import { markOf } from "@/lib/administratif/sales-steps";
 import { DomainError } from "@/lib/errors";
 import { isCalendarDay } from "@/lib/format/date-heure";
 
@@ -335,6 +336,7 @@ export const EMPLOYEE_EXPORT_TABLES: Record<
   employee_trainings: { included: true, file: "formations.csv (attestations dans fichiers/)" },
   employee_reviews: { included: true, file: "entretiens.csv (comptes rendus remis dans fichiers/)" },
   employee_skills: { included: true, file: "competences.csv" },
+  sales_quiz_answers: { included: true, file: "qcm.csv (note, questions posées et réponses données)" },
   staff_meals: { included: true, file: "repas_personnel.csv (plat, prix payé, valeur du repas)" },
   employee_availabilities: { included: true, file: "disponibilites.csv" },
   planning_rest_prefills: {
@@ -374,6 +376,8 @@ export const CUSTOMER_EXPORT_TABLES: Record<
 
 /** entries : tableau (petits exports) ou flux lu fichier par fichier (fichiers et PDF du salarié, jamais tous en mémoire). */
 export type PersonalExport = { fileName: string; entries: ZipEntry[] | AsyncIterable<ZipEntry>; count: number };
+/** Actions du journal remises au plus ; au-delà, LISEZMOI.txt le dit (avant, la coupe était muette et gardait les plus anciennes). */
+const JOURNAL_MAX = 10_000;
 const enc = new TextEncoder();
 const json = (name: string, v: unknown): ZipEntry => ({
   name,
@@ -632,6 +636,30 @@ export async function exportEmployeeData(
       "pointages.csv",
       ["Journée", "Heure", "Type", "Source", "Statut", "Motif", "Motif d'annulation"],
       clocks.map((k) => [k.day, iso(k.at), k.kind, k.source, k.status, k.reason, k.cancelReason]),
+    ),
+  );
+
+  const QA = schema.salesQuizAnswers,
+    QZ = schema.salesQuizzes;
+  const quizzes = await dbx
+    .select({ day: QZ.day, questions: QZ.questions, picks: QA.picks, correct: QA.correct, total: QA.total })
+    .from(QA)
+    .innerJoin(QZ, eq(QZ.id, QA.quizId))
+    .where(mine(QA))
+    .orderBy(asc(QZ.day));
+  entries.push(
+    csvEntry(
+      "qcm.csv",
+      ["Date", "Note sur 20", "Question", "Réponse donnée", "Bonne réponse"],
+      quizzes.flatMap((x) =>
+        x.questions.map((q, i) => [
+          x.day,
+          markOf(x.correct, x.total),
+          q.text,
+          q.answers[x.picks[i]!] ?? null,
+          q.answers[0]!,
+        ]),
+      ),
     ),
   );
 
@@ -1097,6 +1125,7 @@ export async function exportEmployeeData(
   );
 
   const extra: string[] = [];
+  let journalCount = 0;
   if (e.userId) {
     const [u] = await dbx
       .select({
@@ -1112,6 +1141,13 @@ export async function exportEmployeeData(
       .select({ role: schema.memberships.role, createdAt: schema.memberships.createdAt })
       .from(schema.memberships)
       .where(and(eq(schema.memberships.userId, e.userId), eq(schema.memberships.organizationId, org)));
+    // Appareils connus (adresse IP comprise) : ils sont conservés 12 mois, donc remis à la personne (audit du 23/12/2026).
+    const KD = schema.knownDevices;
+    const devices = await dbx
+      .select({ label: KD.label, ip: KD.lastIp, firstSeenAt: KD.firstSeenAt, lastSeenAt: KD.lastSeenAt })
+      .from(KD)
+      .where(eq(KD.userId, e.userId))
+      .orderBy(asc(KD.firstSeenAt));
     entries.push(
       json(
         "compte.json",
@@ -1124,6 +1160,12 @@ export async function exportEmployeeData(
               doubleAuthentification: !!u.totp,
               roleDansOrganisation: m ? ROLE_LABEL[m.role] : null,
               membreDepuis: m?.createdAt ?? null,
+              appareils: devices.map((d) => ({
+                appareil: d.label,
+                derniereAdresseIp: d.ip,
+                premiereConnexion: d.firstSeenAt,
+                derniereConnexion: d.lastSeenAt,
+              })),
             }
           : null,
       ),
@@ -1139,8 +1181,9 @@ export async function exportEmployeeData(
           or(eq(L.userId, e.userId), and(eq(L.entityType, "employee"), eq(L.entityId, e.id))),
         ),
       )
-      .orderBy(asc(L.createdAt))
-      .limit(10_000);
+      .orderBy(desc(L.createdAt))
+      .limit(JOURNAL_MAX);
+    journalCount = logs.length;
     entries.push(
       csvEntry(
         "journal.csv",
@@ -1155,8 +1198,9 @@ export async function exportEmployeeData(
       .select({ at: L.createdAt, action: L.action, entityType: L.entityType })
       .from(L)
       .where(and(eq(L.organizationId, org), eq(L.entityType, "employee"), eq(L.entityId, e.id)))
-      .orderBy(asc(L.createdAt))
-      .limit(10_000);
+      .orderBy(desc(L.createdAt))
+      .limit(JOURNAL_MAX);
+    journalCount = logs.length;
     entries.push(
       csvEntry(
         "journal.csv",
@@ -1165,9 +1209,13 @@ export async function exportEmployeeData(
       ),
     );
   }
+  if (journalCount === JOURNAL_MAX)
+    extra.push(
+      `journal.csv : seulement les ${JOURNAL_MAX.toLocaleString("fr-FR")} actions les plus récentes ; demandez les précédentes si la personne les réclame`,
+    );
   entries.push(await requestsCsv(ctx, eq(P.employeeId, e.id), dbx));
   extra.push(
-    "compte.json : e-mail, nom, rôle dans cette organisation (jamais le mot de passe ni le secret de double authentification)",
+    "compte.json : e-mail, nom, rôle dans cette organisation, appareils de connexion (jamais le mot de passe ni le secret de double authentification)",
     "journal.csv : date, action et type d'objet (le contenu avant/après est exclu : il peut concerner des tiers)",
   );
   entries.unshift(await readme(ctx, dbx, `salarié ${e.firstName} ${e.lastName}`.trim(), EMPLOYEE_EXPORT_TABLES, extra));

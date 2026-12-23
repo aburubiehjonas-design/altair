@@ -14,6 +14,7 @@ import {
   startCooling,
 } from "@/lib/services/haccp/haccp-cooling";
 import type { FormState } from "@/components/ui/action-form";
+import { asForm } from "@/lib/web/action-args";
 
 function toError(e: unknown): FormState {
   if (e instanceof ZodError)
@@ -40,6 +41,7 @@ async function run(
 }
 
 export async function startCoolingAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   return run("haccp.record", async (ctx) => {
     const methodId = str(f, "methodId");
     const r = await startCooling(ctx, {
@@ -58,6 +60,7 @@ export async function startCoolingAction(_p: FormState, f: FormData): Promise<Fo
 
 /** Un seul formulaire pour la mesure en cours : « Ajouter le point » ou « Terminer » (bouton pressé = `intent`). */
 export async function coolingMeasureAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const id = str(f, "id"),
     e = str(f, "e");
   if (str(f, "intent") === "fin") {
@@ -74,12 +77,18 @@ export async function coolingMeasureAction(_p: FormState, f: FormData): Promise<
     redirect(`/haccp/refroidissement?${new URLSearchParams({ ...(e ? { e } : {}), fin: id })}`);
   }
   return run("haccp.record", async (ctx) => {
-    const p = await addCoolingPoint(ctx, { id, temperature: str(f, "temperature"), note: str(f, "note") });
+    const p = await addCoolingPoint(ctx, {
+      id,
+      temperature: str(f, "temperature"),
+      note: str(f, "note"),
+      clientRef: str(f, "clientRef"),
+    });
     return `Point ajouté : ${p.temperature.replace(".", ",")} °C.`;
   });
 }
 
 export async function cancelCoolingPointAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   return run("haccp.manage", async (ctx) => {
     await cancelCoolingPoint(ctx, str(f, "id"), str(f, "reason"));
     return "Mesure annulée (elle reste visible avec le motif).";
@@ -87,6 +96,7 @@ export async function cancelCoolingPointAction(_p: FormState, f: FormData): Prom
 }
 
 export async function saveCoolingMethodAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   return run("haccp.manage", async (ctx) => {
     const id = str(f, "id");
     await saveCoolingMethod(ctx, {
@@ -107,6 +117,7 @@ export async function saveCoolingMethodAction(_p: FormState, f: FormData): Promi
 }
 
 export async function archiveCoolingMethodAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   return run("haccp.manage", async (ctx) => {
     const a = str(f, "archived") === "1";
     await archiveCoolingMethod(ctx, str(f, "id"), a);

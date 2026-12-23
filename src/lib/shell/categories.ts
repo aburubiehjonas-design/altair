@@ -239,13 +239,17 @@ export function categoriesFor(
   return out;
 }
 
-/** Menu Administratif (v0.797, maquette validée le 22/12/2026). Les pages suivantes (annuaire, fiches de poste…) s'y ajouteront. */
+/** Menu Administratif (v0.797, maquette validée le 22/12/2026). */
 export function administratifEntries(): NavEntry[] {
   return [
     { href: "/administratif", label: "Vue d'ensemble", icon: "LayoutDashboard", also: [], exact: true },
     { href: "/administratif/controles", label: "Contrôles", icon: "ShieldCheck", also: [] },
     { href: "/administratif/documents", label: "Documents", icon: "FolderOpen", also: [] },
     { href: "/administratif/affichage", label: "Affichage obligatoire", icon: "ClipboardCheck", also: [] },
+    { href: "/administratif/annuaire", label: "Annuaire", icon: "BookUser", also: [] },
+    { href: "/administratif/postes", label: "Fiches de poste", icon: "IdCard", also: [] },
+    { href: "/administratif/ventes", label: "Étapes de vente", icon: "ListChecks", also: [] },
+    { href: "/administratif/objectif", label: "Objectif et analyses", icon: "Target", also: [] },
   ];
 }
 

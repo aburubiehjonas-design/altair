@@ -4,6 +4,7 @@
  * déposée en PDF ou saisie, et tableau des coûts de réparation et d'entretien par mois, par équipement et par réparateur.
  * Montants en Decimal ; rien n'est jamais renvoyé vers Pennylane (comptabilité officielle).
  */
+import { pluriel } from "@/lib/format/pluriel";
 import { and, desc, eq, inArray, isNotNull, isNull, notInArray, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
@@ -634,10 +635,12 @@ export async function detachInvoice(ctx: AccessContext, id: string, reason: stri
   await requireEstablishment(ctx, r.establishmentId, dbx);
   if (r.cancelledAt) throw new MaintenanceError("Déjà détachée.");
   await dbx.transaction(async (tx) => {
-    await tx
+    const [done] = await tx
       .update(I)
       .set({ cancelledAt: new Date(), cancelledBy: ctx.userId, cancelReason: why.slice(0, 300) })
-      .where(eq(I.id, id));
+      .where(and(eq(I.id, id), isNull(I.cancelledAt)))
+      .returning({ id: I.id });
+    if (!done) throw new MaintenanceError("Déjà détachée.");
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
       userId: ctx.userId,
@@ -974,9 +977,7 @@ export async function maintenanceCostReport(
   const src = ["maintenance_invoices", "maintenance_interventions"];
   const ttcNote = (b: { ttcOnlyCount: number; ttcOnly: string }) =>
     b.ttcOnlyCount
-      ? [
-          `${b.ttcOnlyCount} facture(s) sans montant HT connu (${eur(b.ttcOnly)} TTC) : non comptée(s) dans ce total HT.`,
-        ]
+      ? [`${pluriel(b.ttcOnlyCount, "facture")} sans montant HT connu (${eur(b.ttcOnly)} TTC), hors de ce total HT.`]
       : [];
   const has = (b: { count: number }) => b.count > 0;
   const totalFigure = figure(

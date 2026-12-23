@@ -13,6 +13,7 @@ import {
 } from "@/lib/services/team/payslip-batches";
 import { todayParis } from "@/lib/web/scope";
 import type { FormState } from "@/components/ui/action-form";
+import { asForm } from "@/lib/web/action-args";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "");
 function fail(e: unknown): FormState {
@@ -26,6 +27,7 @@ function fail(e: unknown): FormState {
 
 /** Dépôt du PDF groupé : lecture des pages puis écran de vérification. */
 export async function uploadPayslipBatchAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("team.sensitive");
   const file = f.get("file");
   if (!(file instanceof File) || !file.size) return { status: "error", message: "Choisissez le PDF des bulletins." };
@@ -51,6 +53,7 @@ export async function uploadPayslipBatchAction(_p: FormState, f: FormData): Prom
 
 /** Distribution : un bulletin par salarié, d'après les choix de l'écran de vérification. */
 export async function distributePayslipBatchAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("team.sensitive");
   const id = str(f, "batchId");
   const assignments: Record<string, string> = {};
@@ -77,6 +80,7 @@ export async function distributePayslipBatchAction(_p: FormState, f: FormData): 
 }
 
 export async function cancelPayslipBatchAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("team.sensitive");
   try {
     await cancelPayslipBatch(s.ctx, str(f, "batchId"));

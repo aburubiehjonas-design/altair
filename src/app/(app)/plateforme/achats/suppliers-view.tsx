@@ -1,3 +1,4 @@
+import { trouve } from "@/lib/format/sans-accent";
 import Link from "next/link";
 import { D } from "@/lib/finance";
 import type { PSupplier } from "@/lib/services/platform/platform-catalog-suppliers";
@@ -209,7 +210,7 @@ export function SuppliersView({
     return `/plateforme/achats?${u.toString()}${id ? `#f-${id}` : ""}`;
   };
   const shown = suppliers.filter(
-    (s) => (!q || `${s.name} ${s.family ?? ""}`.toLowerCase().includes(q)) && (showHidden || !s.hiddenAt),
+    (s) => (!q || trouve(`${s.name} ${s.family ?? ""}`, q)) && (showHidden || !s.hiddenAt),
   );
   const families = [...new Set(shown.map((s) => s.family ?? NO_FAMILY))].sort((a, b) =>
     a === NO_FAMILY ? 1 : b === NO_FAMILY ? -1 : a.localeCompare(b, "fr"),

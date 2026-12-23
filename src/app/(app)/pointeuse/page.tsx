@@ -43,6 +43,9 @@ export default async function ClockDayPage({
   const today = serviceDay(new Date());
   const raw = typeof sp.d === "string" && isCalendarDay(sp.d) ? sp.d : today;
   const day = raw > today ? today : raw;
+  // Un jour passé, personne n'est « pas encore arrivé ».
+  const stateLabel = (st: keyof typeof CLOCK_STATE_LABEL) =>
+    st === "absent" && day < today ? "Pas pointé" : CLOCK_STATE_LABEL[st];
   const canManage = hasPermission(s.ctx, "clock.manage");
   const b = est ? await dayBoard(s.ctx, est.id, day) : null;
   const label = new Intl.DateTimeFormat("fr-FR", {
@@ -191,7 +194,7 @@ export default async function ClockDayPage({
                         <td>
                           <p className="font-medium">{r.employee.name}</p>
                           <p className="text-xs text-muted">{r.employee.team}</p>
-                          <Badge tone={STATE_TONE[r.state]}>{CLOCK_STATE_LABEL[r.state]}</Badge>
+                          <Badge tone={STATE_TONE[r.state]}>{stateLabel(r.state)}</Badge>
                         </td>
                         <td className="whitespace-nowrap text-xs">
                           {r.shifts.length ? (
@@ -241,10 +244,10 @@ export default async function ClockDayPage({
                     <Card className="p-3.5">
                       <div className="flex items-start justify-between gap-2">
                         <div className="min-w-0">
-                          <p className="truncate font-semibold">{r.employee.name}</p>
-                          <p className="truncate text-xs text-muted">{r.employee.team}</p>
+                          <p className="font-semibold [overflow-wrap:anywhere]">{r.employee.name}</p>
+                          <p className="text-xs text-muted [overflow-wrap:anywhere]">{r.employee.team}</p>
                         </div>
-                        <Badge tone={STATE_TONE[r.state]}>{CLOCK_STATE_LABEL[r.state]}</Badge>
+                        <Badge tone={STATE_TONE[r.state]}>{stateLabel(r.state)}</Badge>
                       </div>
                       <div className="mt-2 grid grid-cols-3 gap-2 text-xs">
                         <div className="min-w-0">
@@ -312,7 +315,12 @@ export default async function ClockDayPage({
                   Il est marqué « Saisie du responsable » avec votre nom et le motif.
                 </p>
                 {b.employees.length ? (
-                  <ActionForm action={manualEventAction} hidden={{ day }} submit="Ajouter" reset>
+                  <ActionForm
+                    action={manualEventAction}
+                    hidden={{ establishmentId: est.id, day }}
+                    submit="Ajouter"
+                    reset
+                  >
                     <div className="grid gap-2 sm:grid-cols-3">
                       <select
                         name="employeeId"

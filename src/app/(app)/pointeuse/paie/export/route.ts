@@ -1,3 +1,4 @@
+import { DomainError } from "@/lib/errors";
 import { routeSession } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { payrollMonth } from "@/lib/services/team/payroll";
@@ -18,7 +19,9 @@ export async function GET(req: Request) {
   let p: Awaited<ReturnType<typeof payrollMonth>>;
   try {
     p = await payrollMonth(s.ctx, est, month);
-  } catch {
+  } catch (e) {
+    // Un refus attendu seulement : une panne de base remonte au lieu de passer pour un manque de droits.
+    if (!(e instanceof DomainError)) throw e;
     return new Response("Accès refusé ou mois invalide", { status: 403 });
   }
   const kinds = p.absenceKinds;

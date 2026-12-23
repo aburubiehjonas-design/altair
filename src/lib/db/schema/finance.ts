@@ -839,6 +839,8 @@ export const monthlyBudgets = pgTable(
     /** Premier jour du mois. */
     month: date("month", { mode: "string" }).notNull(),
     revenueHt: money("revenue_ht"),
+    /** Montant TTC tapé dans Administratif › Objectif (v0.805) ; effacé quand le CA HT change ailleurs. */
+    revenueTtc: money("revenue_ttc"),
     covers: integer("covers"),
     chargesHt: money("charges_ht"),
     foodCostPct: numeric("food_cost_pct", { precision: 5, scale: 2 }),
@@ -854,7 +856,7 @@ export const monthlyBudgets = pgTable(
     check("monthly_budgets_month_ck", sql`extract(day from ${t.month}) = 1`),
     check(
       "monthly_budgets_values_ck",
-      sql`(${t.revenueHt} IS NULL OR ${t.revenueHt} >= 0) AND (${t.chargesHt} IS NULL OR ${t.chargesHt} >= 0) AND (${t.covers} IS NULL OR ${t.covers} >= 0)
+      sql`(${t.revenueHt} IS NULL OR ${t.revenueHt} >= 0) AND (${t.revenueTtc} IS NULL OR ${t.revenueTtc} >= 0) AND (${t.chargesHt} IS NULL OR ${t.chargesHt} >= 0) AND (${t.covers} IS NULL OR ${t.covers} >= 0)
     AND (${t.foodCostPct} IS NULL OR ${t.foodCostPct} BETWEEN 0 AND 100) AND (${t.beverageCostPct} IS NULL OR ${t.beverageCostPct} BETWEEN 0 AND 100) AND (${t.laborCostPct} IS NULL OR ${t.laborCostPct} BETWEEN 0 AND 100)`,
     ),
   ],

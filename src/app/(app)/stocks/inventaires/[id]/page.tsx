@@ -1,3 +1,4 @@
+import { FormPending } from "@/components/ui/form-pending";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -124,6 +125,7 @@ export default async function InventoryPage({
             <CountForm id={inv.id} rows={rows} zones={zones} />
           )}
           <form action={deleteDraftAction} className="mt-6 border-t border-border pt-4">
+            <FormPending />
             <input type="hidden" name="id" value={inv.id} />
             <Button type="submit" variant="ghost" size="sm">
               Supprimer ce brouillon
@@ -162,7 +164,9 @@ export default async function InventoryPage({
                 <>
                   <div className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4" data-inventory-totals>
                     <div className="rounded-2xl border border-accent/30 bg-accent-soft px-4 py-3" data-total="complet">
-                      <p className="text-xs font-semibold uppercase tracking-wider text-accent">Inventaire complet</p>
+                      <p className="text-xs font-semibold uppercase tracking-wider text-accent">
+                        Total de l&apos;inventaire
+                      </p>
                       <p className="num mt-1 text-lg font-bold">{formatEUR(t.total)} HT</p>
                       <p className="text-xs text-muted">
                         {lines.length} produit{lines.length > 1 ? "s" : ""}

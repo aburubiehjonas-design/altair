@@ -7,6 +7,7 @@ import { useKeptSubmit } from "@/components/ui/kept-submit";
 import { WEEKDAYS } from "@/lib/purchasing/order-day";
 import { frNum, isNum, normNum } from "@/lib/ui/quantity-input";
 import { saveTemplateAction } from "./actions";
+import { sansCoupure } from "@/lib/web/coupure-reseau";
 
 type Item = { id: string; name: string; unit: string; packSize: string | null; packLabel: string | null };
 
@@ -29,7 +30,7 @@ export function TemplateForm({
     lines: { itemId: string; amount: string }[];
   };
 }) {
-  const [s, a, p] = useActionState(saveTemplateAction, IDLE);
+  const [s, a, p] = useActionState(sansCoupure(saveTemplateAction), IDLE);
   const aSubmit = useKeptSubmit(s, a);
   const [head, setHead] = useState({
     establishmentId: initial.establishmentId,
@@ -119,7 +120,8 @@ export function TemplateForm({
           const it = byId.get(l.itemId);
           return (
             <li key={l.itemId} className="flex flex-wrap items-center gap-3 px-3 py-2.5">
-              <div className="min-w-0 flex-1">
+              {/* Nom sur toute la largeur au téléphone (il se coupait en « Prod uit », audit 23/12, tour 10). */}
+              <div className="min-w-0 max-sm:basis-full sm:flex-1">
                 <p className="font-medium">{it?.name ?? "Produit archivé"}</p>
                 <p className="text-xs text-muted">
                   {it?.packSize ? `${it.packLabel ?? "colis"} de ${frNum(it.packSize)} ${it.unit}` : it?.unit}

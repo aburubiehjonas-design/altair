@@ -7,6 +7,7 @@
  */
 import type { RuleCode } from "@/lib/help/rules";
 import { D } from "@/lib/finance";
+import { DomainError } from "@/lib/errors";
 import { paidMonthlyHours } from "./salary";
 
 export const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
@@ -63,8 +64,12 @@ export const fmtHours = (min: number) => {
 };
 
 const dayMs = 86_400_000;
-export const addDays = (iso: string, n: number) =>
-  new Date(Date.parse(`${iso}T00:00:00Z`) + n * dayMs).toISOString().slice(0, 10);
+export const addDays = (iso: string, n: number) => {
+  const t = Date.parse(`${iso}T00:00:00Z`) + n * dayMs;
+  // Date abîmée (lien modifié, envoi fabriqué) : refus lisible au lieu de « Invalid time value » (v0.883).
+  if (!Number.isFinite(t)) throw new DomainError("Date invalide.");
+  return new Date(t).toISOString().slice(0, 10);
+};
 /** Lundi de la semaine de `iso`. */
 export const mondayOf = (iso: string) => {
   const dow = new Date(`${iso}T00:00:00Z`).getUTCDay();
@@ -179,7 +184,9 @@ export function shiftMeals(shifts: { meals: number; noShow?: boolean | null }[])
   return shifts.reduce((n, s) => n + (s.noShow ? 0 : s.meals), 0);
 }
 export const absenceLabel = (k: string) => ABSENCE_KINDS.find((a) => a.code === k)?.label ?? k;
-export const absenceShort = (k: string) => ABSENCE_KINDS.find((a) => a.code === k)?.short ?? k;
+/** « absent » : absence d'un collègue vue par un salarié, sans le motif. */
+export const absenceShort = (k: string) =>
+  k === "absent" ? "Absent" : (ABSENCE_KINDS.find((a) => a.code === k)?.short ?? k);
 export const ABSENCE_PARTS = [
   { code: "journee", label: "Toute la journée" },
   { code: "matin", label: "Matin" },

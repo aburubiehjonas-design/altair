@@ -4,12 +4,13 @@
  * primes, transport et mutuelle ; contrôle avant l'envoi ; envoi enregistré en version (photo des variables) et
  * corrections faites après l'envoi montrées par comparaison. ALTAIR ne fait pas la paie et ne bloque rien.
  */
-import { and, asc, desc, eq, gte, inArray, isNull, lte, or } from "drizzle-orm";
+import { and, asc, desc, eq, exists, gte, inArray, isNull, lte, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPayrollRead, assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { contractKindLabel } from "@/lib/team/hr";
-import { absenceShort, addDays, mondayOf, realWorkedMinutes, workedMinutes } from "@/lib/team/planning";
+import { absenceShort, addDays, mondayOf } from "@/lib/team/planning";
+import { chooseDayMinutes } from "@/lib/team/day-hours";
 import { decimalHours } from "@/lib/team/payroll";
 import { SICKNESS_KINDS } from "@/lib/team/rh";
 import {
@@ -39,7 +40,7 @@ const previousMonthOf = (m: string) => {
 
 export class MonthCloseError extends DomainError {}
 
-const MONTH_RE = /^\d{4}-(0[1-9]|1[0-2])$/;
+const MONTH_RE = /^(19|20|21)\d{2}-(0[1-9]|1[0-2])$/;
 const fullName = (e: { firstName: string; lastName: string; birthName: string }) =>
   `${e.firstName} ${e.lastName || e.birthName}`.trim();
 const hh = (min: number) => (min ? decimalHours(min) : "");
@@ -125,7 +126,7 @@ export async function monthCloseView(ctx: AccessContext, establishmentId: string
  * le 1er janvier (salariés à temps plein), tous établissements de l'organisation. Shift validé : heures réelles ; sinon
  * prévues. Semaines du lundi au dimanche, rattachées à l'année de leur lundi.
  */
-async function yearCounters(
+export async function yearCounters(
   ctx: AccessContext,
   ids: string[],
   staff: { id: string; firstName: string; lastName: string | null; birthName: string | null }[],
@@ -140,12 +141,14 @@ async function yearCounters(
   dbx: DB,
 ) {
   if (!ids.length) return { extrasDays: [], overtimeYear: [] };
-  const year = last.slice(0, 4);
+  const year = last.slice(0, 4),
+    yearStart = `${year}-01-01`;
   const qStart = `${year}-${String(Math.floor((Number(last.slice(5, 7)) - 1) / 3) * 3 + 1).padStart(2, "0")}-01`;
   const S = schema.shifts;
   const shifts = await dbx
     .select({
       employeeId: S.employeeId,
+      establishmentId: S.establishmentId,
       date: S.date,
       startTime: S.startTime,
       endTime: S.endTime,
@@ -161,13 +164,53 @@ async function yearCounters(
       and(
         eq(S.organizationId, ctx.organizationId),
         inArray(S.employeeId, ids),
-        gte(
-          S.date,
-          mondayOf(`${year}-01-01`) < `${year}-01-01` ? addDays(mondayOf(`${year}-01-01`), 7) : `${year}-01-01`,
-        ),
-        lte(S.date, last),
+        gte(S.date, yearStart),
+        // Clôture de décembre : la semaine du 31 est lue jusqu'au dimanche, sinon ses heures de janvier ne comptent nulle part.
+        lte(S.date, last === `${year}-12-31` ? addDays(mondayOf(last), 6) : last),
       ),
     );
+  // Pointages des seules journées pas entièrement validées : ils passent avant les heures prévues, comme pour la paie.
+  const CE = schema.clockEvents;
+  const events = await dbx
+    .select({
+      employeeId: CE.employeeId,
+      establishmentId: CE.establishmentId,
+      day: CE.day,
+      kind: CE.kind,
+      at: CE.at,
+      status: CE.status,
+    })
+    .from(CE)
+    .where(
+      and(
+        eq(CE.organizationId, ctx.organizationId),
+        inArray(CE.employeeId, ids),
+        eq(CE.status, "ok"),
+        gte(CE.day, yearStart),
+        lte(CE.day, last === `${year}-12-31` ? addDays(mondayOf(last), 6) : last),
+        exists(
+          dbx
+            .select({ one: sql`1` })
+            .from(S)
+            .where(
+              and(
+                eq(S.organizationId, ctx.organizationId),
+                eq(S.employeeId, CE.employeeId),
+                eq(S.establishmentId, CE.establishmentId),
+                eq(S.date, CE.day),
+                isNull(S.validatedAt),
+              ),
+            ),
+        ),
+      ),
+    )
+    .orderBy(asc(CE.at));
+  const eventsBy = new Map<string, typeof events>();
+  for (const e of events) {
+    const k = `${e.employeeId}|${e.day}|${e.establishmentId}`;
+    eventsBy.set(k, [...(eventsBy.get(k) ?? []), e]);
+  }
+  const dayShifts = new Map<string, typeof shifts>();
   const nameOf = new Map(staff.map((e) => [e.id, `${e.firstName} ${e.lastName || e.birthName || ""}`.trim()]));
   const active = (id: string, d: string) =>
     contracts.filter((c) => c.employeeId === id && c.startDate <= d && (!c.endDate || c.endDate >= d)).at(-1) ?? null;
@@ -176,17 +219,22 @@ async function yearCounters(
   for (const x of shifts) {
     if (!x.employeeId || x.noShow) continue;
     const c = active(x.employeeId, x.date);
-    if (c?.kind === "extra" && x.date >= qStart) {
+    if (c?.kind === "extra" && x.date >= qStart && x.date <= last) {
       const set = extraDays.get(x.employeeId) ?? new Set<string>();
       set.add(x.date);
       extraDays.set(x.employeeId, set);
     }
     if (!c || c.kind === "extra" || !c.weeklyHours || Number(c.weeklyHours) < 35) continue;
-    const m = x.validatedAt ? (realWorkedMinutes(x) ?? workedMinutes(x)) : workedMinutes(x);
-    const w = weekly.get(x.employeeId) ?? new Map<string, number>();
-    const k = mondayOf(x.date);
-    w.set(k, (w.get(k) ?? 0) + m);
-    weekly.set(x.employeeId, w);
+    const day = `${x.employeeId}|${x.date}|${x.establishmentId}`;
+    dayShifts.set(day, [...(dayShifts.get(day) ?? []), x]);
+  }
+  for (const [key, list] of dayShifts) {
+    const [id, date] = key.split("|") as [string, string, string];
+    const k = mondayOf(date);
+    if (k < yearStart) continue;
+    const w = weekly.get(id) ?? new Map<string, number>();
+    w.set(k, (w.get(k) ?? 0) + chooseDayMinutes(list, eventsBy.get(key) ?? [], { plannedFallback: "any" }).minutes);
+    weekly.set(id, w);
   }
   return {
     extrasDays: [...extraDays].map(([id, set]) => ({ id, name: nameOf.get(id) ?? "Salarié", days: set.size })),

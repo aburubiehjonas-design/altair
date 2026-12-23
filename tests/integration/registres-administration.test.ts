@@ -22,6 +22,7 @@ import {
   listAssets,
   unlinkAssetDocument,
 } from "@/lib/services/finance/fixed-assets";
+import { listCustomerInvoices } from "@/lib/services/finance/customer-invoices";
 import { decidePennylaneMatch } from "@/lib/services/finance/pennylane-matches";
 import { closePeriod } from "@/lib/services/finance/period-close";
 import { getOperatingResult } from "@/lib/services/steering/reporting";
@@ -314,8 +315,29 @@ describe("registres de conformité", () => {
     expect(sum.vigilanceMissing).toEqual([]);
     const alerts = await listAlerts(A.ctx, [est], today);
     expect(alerts.filter((a) => a.kind === "registre").map((a) => a.title)).toEqual([
-      "Brasserie : 1 contrôle(s) réglementaire(s) échu(s)",
+      "Brasserie : 1 contrôle réglementaire échu",
     ]);
+  });
+});
+
+describe("factures client", () => {
+  it("liste coupée aux plus récentes : une facture ancienne encore à encaisser reste dans la liste et le total", async () => {
+    const row = (n: number, date: string, paymentStatus: "paid" | "unpaid") => ({
+      organizationId: A.ctx.organizationId,
+      establishmentId: est,
+      kind: "customer_invoice",
+      externalId: `cli-${n}`,
+      date,
+      amount: "100",
+      remaining: paymentStatus === "paid" ? "0" : "100",
+      paymentStatus,
+    });
+    await db
+      .insert(schema.pennylaneRecords)
+      .values([row(1, "2025-01-10", "unpaid"), row(2, "2025-01-11", "paid"), row(3, "2026-05-01", "paid")]);
+    const rows = await listCustomerInvoices(A.ctx, [est], db, 1);
+    expect(rows.map((r) => r.externalId)).toEqual(["cli-3", "cli-1"]);
+    await db.delete(schema.pennylaneRecords).where(eq(schema.pennylaneRecords.kind, "customer_invoice"));
   });
 });
 
@@ -496,7 +518,7 @@ describe("immobilisations et crédit-bail", () => {
     expect(cat(after, "rent")).toBe("2400.00");
     expect(cat(await getOperatingResult(A.ctx, [est], year), "rent")).toBe(rentYear);
     expect(after.chargesHt.warnings.join(" ")).toMatch(
-      /1 bien\(s\) du registre des immobilisations sans pièce d'achat liée \(Trancheuse\) : amorti\(s\)\. Si sa facture est aussi saisie en charge .* comptée deux fois : liez-la/,
+      /1 bien du registre des immobilisations sans pièce d'achat liée \(Trancheuse\), mais amorti\. Si la facture est aussi saisie en charge .* comptée deux fois : liez-la/,
     );
   });
 

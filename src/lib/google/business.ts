@@ -106,7 +106,7 @@ export async function call(
   f: GoogleFetcher,
   body?: unknown,
 ): Promise<Record<string, unknown>> {
-  let res;
+  let res, text;
   try {
     res = await f(url, {
       method,
@@ -117,10 +117,10 @@ export async function call(
       },
       body: body ? JSON.stringify(body) : undefined,
     });
+    text = await res.text();
   } catch {
     throw new GoogleError("Google injoignable depuis le serveur ALTAIR (réseau).", null, true);
   }
-  const text = await res.text();
   if (res.status < 200 || res.status >= 300) throw classifyError(res.status, text);
   try {
     return (text ? JSON.parse(text) : {}) as Record<string, unknown>;

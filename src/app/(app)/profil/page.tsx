@@ -126,7 +126,7 @@ export default async function ProfilePage({
             <p className="truncate text-sm text-muted">{st.email}</p>
             <p className="mt-1.5 flex flex-wrap items-center gap-1.5">
               {s.ctx.role !== "module" && <Badge tone="accent">{ROLE_LABEL[s.ctx.role]}</Badge>}
-              <Badge>{s.org.name}</Badge>
+              <Badge className="max-w-full !whitespace-normal">{s.org.name}</Badge>
               {s.user.platformAdmin && <Badge tone="info">Administrateur ALTAIR</Badge>}
             </p>
             {/* Audit rôles RO-09 (21/12) : chacun voit ce que son accès lui ouvre, module par module. */}
@@ -138,7 +138,7 @@ export default async function ProfilePage({
                   <span>Mes accès :</span>
                   {myModules.length ? (
                     myModules.map((m) => (
-                      <Badge key={m.code} tone={m.tone}>
+                      <Badge key={m.code} tone={m.tone} className="max-w-full !whitespace-normal">
                         {m.label} · {MODULE_ACCESS_LABEL[m.level].toLowerCase()}
                       </Badge>
                     ))
@@ -199,7 +199,8 @@ export default async function ProfilePage({
                 <div className="space-y-5">
                   <div>
                     <p className="mb-2 text-meta font-medium text-fg">
-                      Codes de secours : <span className="num">{st.recoveryCodesRemaining}</span> restant(s) sur 10
+                      Codes de secours : <span className="num">{st.recoveryCodesRemaining}</span> restant
+                      {st.recoveryCodesRemaining > 1 ? "s" : ""} sur 10
                     </p>
                     <RegenerateCodes />
                   </div>
@@ -271,12 +272,15 @@ export default async function ProfilePage({
                 hint="Qui se connecte, et à quoi"
               />
             )}
-            <SettingsLink
-              href="/administration/modules"
-              icon={LayoutGrid}
-              label="Modules"
-              hint={openPacks.length ? openPacks.join(", ") : "Réglages de chaque module"}
-            />
+            {/* Audit du 23/12 (CO-02) : la page Modules demande le droit de voir la structure. */}
+            {canStructure && (
+              <SettingsLink
+                href="/administration/modules"
+                icon={LayoutGrid}
+                label="Modules"
+                hint={openPacks.length ? openPacks.join(", ") : "Réglages de chaque module"}
+              />
+            )}
             <SettingsLink
               href="/administration/connexions"
               icon={Plug}

@@ -189,7 +189,7 @@ export default async function LossesPage({
       )}
       {losses.unvalued > 0 && (
         <p className="mt-3 text-xs text-warning">
-          {pluriel(losses.unvalued, "perte")} sans prix connu, non valorisée(s).
+          {pluriel(losses.unvalued, "perte")} sans prix connu, non valorisée{losses.unvalued > 1 ? "s" : ""}.
         </p>
       )}
       <p className="mt-3 text-xs text-muted">

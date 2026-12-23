@@ -1224,6 +1224,13 @@ export const billingTrials = pgTable("billing_trials", {
   /** Compte qui a reçu la période gratuite (sans lien : la ligne survit à la suppression du compte). */
   accountRef: uuid("account_ref").notNull(),
   freeUntil: timestamp("free_until", { withTimezone: true }).notNull(),
+  /** Dette laissée par cette entreprise : client Stripe → facture impayée ou paiement contesté. Survit au compte. */
+  debts: jsonb("debts")
+    .$type<Record<string, "facture" | "litige">>()
+    .notNull()
+    .default(sql`'{}'::jsonb`),
+  /** Dernière fois que cette dette a été constatée ; vide : aucune. */
+  debtAt: timestamp("debt_at", { withTimezone: true }),
   createdAt: createdAt(),
 });
 

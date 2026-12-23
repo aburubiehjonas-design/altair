@@ -5,7 +5,7 @@ import { Money } from "@/lib/finance/money";
 import type { Fetcher } from "@/lib/pennylane/client";
 import { runEinvoices } from "@/lib/services/billing/einvoices";
 import { finishCheckout, recentInvoices, startCheckout } from "@/lib/services/billing/subscription";
-import { StripeSimulator } from "./stripe-simulator";
+import { StripeSimulator, nextSiren } from "./stripe-simulator";
 import { connectPlatformMailbox, makeTenant, resetTestDatabase } from "./helpers";
 
 /** Factures électroniques des abonnements : Stripe et Pennylane simulés, aucun appel réseau. */
@@ -85,7 +85,6 @@ class PennylaneSimulator {
 
 let stripe: StripeSimulator;
 let pennylane: PennylaneSimulator;
-let siren = 200_000_000;
 // L'heure avance d'un test à l'autre : les factures de Stripe ne sont relues qu'une fois par heure.
 let clock = Date.now();
 const pdf = (async () => new Response("%PDF-1.7 facture")) as unknown as typeof fetch;
@@ -99,7 +98,7 @@ const alerts = async (org: string) => {
   return (await db.select({ alert: A.alert }).from(A).where(eq(A.organizationId, org)))[0]!.alert;
 };
 
-async function member(name: string, companySiren: string | null = String(++siren)) {
+async function member(name: string, companySiren: string | null = nextSiren()) {
   const t = await makeTenant(name);
   const [c] = await db
     .insert(schema.companies)

@@ -177,11 +177,17 @@ export const CATEGORIES: readonly Category[] = [
   },
   {
     code: "publications",
-    label: "Publications Xiaohongshu",
+    label: "Publications sur les réseaux",
     description:
-      "Publications préparées à valider, heure de publier, commentaires à regarder. Les rappels se coupent aussi dans Xiaohongshu › Automatique.",
-    kinds: ["xiaohongshu_a_valider", "xiaohongshu_publier", "xiaohongshu_commentaires"],
-    modules: ["xiaohongshu"],
+      "Publications à valider, publication Instagram ou Facebook qui n'est pas parue. Pour Xiaohongshu : heure de publier et commentaires à regarder, à couper aussi dans Xiaohongshu › Automatique.",
+    kinds: [
+      "social_a_valider",
+      "social_echec",
+      "xiaohongshu_a_valider",
+      "xiaohongshu_publier",
+      "xiaohongshu_commentaires",
+    ],
+    modules: ["xiaohongshu", "instagram", "facebook"],
     channels: { in_app: on, email: off, push: on, sms: none },
   },
   {
@@ -205,13 +211,17 @@ export const CATEGORIES: readonly Category[] = [
     code: "hygiene",
     label: "Hygiène : températures, tâches en retard, rappels de produits et nuisibles",
     description:
-      "Température relevée hors plage, tâche HACCP du jour en retard (relevé, nettoyage, liste de contrôle), produit acheté rappelé par l'État (RappelConso), nuisibles signalés lors d'un passage du prestataire, thermomètre à vérifier dans l'eau glacée, écart HACCP ouvert, à valider ou toujours ouvert.",
+      "Température relevée hors plage, tâche HACCP du jour en retard (relevé, nettoyage, liste de contrôle), produit acheté rappelé par l'État (RappelConso), nuisibles signalés lors d'un passage du prestataire, thermomètre à vérifier dans l'eau glacée, huile, température produit ou refroidissement non conforme, relevé saisi en retard, écart HACCP ouvert, à valider ou toujours ouvert.",
     kinds: [
       "temperature_hors_plage",
       "haccp_en_retard",
       "rappel_produit",
       "nuisibles_activite",
       "thermometre_a_verifier",
+      "releve_saisi_en_retard",
+      "huile_non_conforme",
+      "temperature_produit_non_conforme",
+      "refroidissement_non_conforme",
       "ecart_ouvert",
       "ecart_a_valider",
       "ecart_en_retard",

@@ -1,4 +1,5 @@
 "use server";
+import { pluriel } from "@/lib/format/pluriel";
 import { revalidatePath } from "next/cache";
 import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
@@ -11,6 +12,7 @@ import {
 } from "@/lib/services/finance/cashpad";
 import { cashpadSummary } from "@/lib/cashpad/summary";
 import type { FormState } from "@/components/ui/action-form";
+import { asForm } from "@/lib/web/action-args";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "");
 function fail(e: unknown): FormState {
@@ -28,12 +30,13 @@ const tested = (r: { ok: boolean; error: string | null; closures: number; sample
     ? { status: "error", message: `Accès enregistré, mais Cashpad ne répond pas : ${r.error}` }
     : {
         status: "success",
-        message: `Cashpad répond (${r.closures} clôture(s) trouvée(s)).${
+        message: `Cashpad répond (${pluriel(r.closures, "clôture trouvée")}).${
           r.sample ? ` ${r.sample} : vérifiez que ce chiffre est le même dans votre Cashpad.` : ""
         }`,
       };
 
 export async function saveCashpadAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("connect.manage");
   try {
     const r = await saveCashpadAccess(s.ctx, str(f, "establishmentId"), {
@@ -50,6 +53,7 @@ export async function saveCashpadAction(_p: FormState, f: FormData): Promise<For
 }
 
 export async function testCashpadAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("connect.manage");
   try {
     const r = await testCashpad(s.ctx, str(f, "establishmentId"));
@@ -61,6 +65,7 @@ export async function testCashpadAction(_p: FormState, f: FormData): Promise<For
 }
 
 export async function syncCashpadAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("sales.import");
   try {
     const r = await syncCashpad(s.ctx, str(f, "establishmentId"));
@@ -72,6 +77,7 @@ export async function syncCashpadAction(_p: FormState, f: FormData): Promise<For
 }
 
 export async function disconnectCashpadAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("connect.manage");
   try {
     await disconnectCashpad(s.ctx, str(f, "establishmentId"));

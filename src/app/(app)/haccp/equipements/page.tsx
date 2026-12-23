@@ -1,3 +1,4 @@
+import { FormPending } from "@/components/ui/form-pending";
 import { COLD_CONTENT_HINT } from "@/lib/haccp/rules";
 import { PhoneFold } from "@/components/ui/phone-fold";
 import type { Metadata } from "next";
@@ -135,6 +136,7 @@ export default async function EquipmentPage({
                               )}
                               {e.archivedAt ? (
                                 <form action={archiveEquipmentAction}>
+                                  <FormPending />
                                   <input type="hidden" name="id" value={e.id} />
                                   <input type="hidden" name="archived" value="0" />
                                   <button

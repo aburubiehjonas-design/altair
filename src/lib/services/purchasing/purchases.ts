@@ -3,6 +3,7 @@
  * Chaque fonction : permission, filtrage organization_id, contrôle d'établissement, audit pour toute écriture.
  * Les factures ne sont jamais modifiées : on annule (motif obligatoire, tracé) puis on ressaisit.
  */
+import { typedNumber } from "@/lib/format/nombre-saisi";
 import type { PURCHASE_UNIT_CODES } from "@/lib/db/value-lists";
 type PurchaseUnit = (typeof PURCHASE_UNIT_CODES)[number];
 import { FRANCO_UNITS } from "@/lib/purchasing/franco";
@@ -48,7 +49,7 @@ const decimal = (label: string, places: number) =>
   z
     .string()
     .trim()
-    .transform((v) => v.replace(/[\s ]/g, "").replace(",", "."))
+    .transform((v) => typedNumber(v, ""))
     .refine((v) => new RegExp(`^\\d{1,13}(\\.\\d{1,${places}})?$`).test(v), `${label} invalide (ex. 12,50)`);
 
 export const PURCHASE_UNITS = [
@@ -131,7 +132,7 @@ export const supplierSchema = z
       .string()
       .optional()
       .nullable()
-      .transform((v) => (v ? v.replace(/[\s €]/g, "").replace(",", ".") : null))
+      .transform((v) => (v ? typedNumber(v) : null))
       .refine((v) => v === null || /^\d{1,9}(\.\d{1,2})?$/.test(v), "Minimum de commande invalide (ex. 200)"),
     /** Unité du franco (v0.429) : « eur » (défaut), « bouteille » ou « L ». */
     minOrderUnit: z.enum(FRANCO_UNITS).optional().nullable(),
@@ -162,14 +163,14 @@ export const supplierSchema = z
       .string()
       .optional()
       .nullable()
-      .transform((v) => (v ? v.replace(/[\s €]/g, "").replace(",", ".") : null))
+      .transform((v) => (v ? typedNumber(v) : null))
       .refine((v) => v === null || /^\d{1,9}(\.\d{1,2})?$/.test(v), "Frais de livraison invalides"),
     /** Pourcentage saisi en % (ex. 3,5) et stocké en fraction (0.035). */
     deliveryFeePercent: z
       .string()
       .optional()
       .nullable()
-      .transform((v) => (v ? v.replace(/[\s%]/g, "").replace(",", ".") : null))
+      .transform((v) => (v ? typedNumber(v, "%") : null))
       .refine(
         (v) => v === null || (/^\d{1,3}(\.\d{1,2})?$/.test(v) && Number(v) <= 100),
         "Pourcentage invalide (ex. 3,5)",
@@ -182,8 +183,8 @@ export const supplierSchema = z
       .transform((ts) =>
         (ts ?? [])
           .map((t) => ({
-            from: t.from.replace(/[\s €]/g, "").replace(",", "."),
-            fee: t.fee.replace(/[\s €]/g, "").replace(",", "."),
+            from: typedNumber(t.from),
+            fee: typedNumber(t.fee),
           }))
           .filter((t) => t.from !== "" || t.fee !== ""),
       )
@@ -489,7 +490,7 @@ const planningTermsSchema = z.object({
   minOrderHt: z
     .string()
     .nullable()
-    .transform((v) => (v ? v.replace(/[\s €]/g, "").replace(",", ".") : null))
+    .transform((v) => (v ? typedNumber(v) : null))
     .refine((v) => v === null || /^\d{1,9}(\.\d{1,2})?$/.test(v), "Franco invalide (ex. 200 ou 150,50)")
     .optional(),
   leadTimeDays: z
@@ -617,7 +618,7 @@ export const invoiceSchema = z
     printedTtc: z
       .string()
       .optional()
-      .transform((v) => (v ? v.replace(/[\s €]/g, "").replace(",", ".") : null))
+      .transform((v) => (v ? typedNumber(v) : null))
       .refine((v) => v === null || /^\d{1,13}(\.\d{1,2})?$/.test(v), "TTC imprimé invalide (ex. 1 250,40)"),
     notes: optText(2000),
     /** Bon de commande reçu dont la facture est issue (facultatif). */
@@ -853,10 +854,12 @@ export async function cancelInvoice(ctx: AccessContext, input: { id: string; rea
     { cogs: cats.some((x) => (COGS_CATEGORIES as readonly string[]).includes(x.c)) },
   );
   await dbx.transaction(async (tx) => {
-    await tx
+    const [done] = await tx
       .update(schema.purchaseInvoices)
       .set({ cancelledAt: new Date(), cancelledBy: ctx.userId, cancellationReason: reason.slice(0, 300) })
-      .where(eq(schema.purchaseInvoices.id, input.id));
+      .where(and(eq(schema.purchaseInvoices.id, input.id), isNull(schema.purchaseInvoices.cancelledAt)))
+      .returning({ id: schema.purchaseInvoices.id });
+    if (!done) throw new PurchaseError("Facture introuvable ou déjà annulée.", { code: "introuvable" });
     if (before.creditRequestId) {
       // L'avoir annulé ne compte plus dans les avoirs reçus : la demande redevient partielle ou envoyée.
       await tx

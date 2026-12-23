@@ -238,6 +238,9 @@ export function missingFor(kind: HrDocKind, em: Employer, p: Person, c: Contract
   if (!em.representativeName) m.push("Nom du représentant de l'employeur (Administration › établissement)");
   if (!em.siret && !em.siren) m.push("SIRET de l'établissement ou SIREN de la société");
   if (!em.address) m.push("Adresse de l'établissement");
+  // Un nom en chinois, arabe ou cyrillique sortirait « ?? » dans le PDF (v0.885).
+  if (/(?!\p{Script=Latin})\p{L}/u.test(`${p.firstName}${p.lastName}${p.birthName}`))
+    m.push("Nom et prénom du salarié en lettres latines, comme sur sa pièce d'identité ou son titre de séjour");
   if (kind === "contrat" || kind === "avenant") {
     if (!em.city) m.push("Ville de l'établissement");
     if (!p.birthDate) m.push("Date de naissance du salarié");

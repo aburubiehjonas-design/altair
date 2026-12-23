@@ -1,4 +1,5 @@
 "use server";
+import { changedByOther } from "@/lib/services/core/edit-conflict";
 import { quietAction } from "@/lib/actions/quiet";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -24,6 +25,7 @@ import {
   saveOffer,
   setOfferHidden,
 } from "@/lib/services/purchasing/supplier-offers";
+import { asForm } from "@/lib/web/action-args";
 
 export type ActionState = {
   status: "idle" | "success" | "error";
@@ -85,6 +87,7 @@ const supplierValues = (f: FormData) => {
 };
 
 export async function createSupplierAction(_p: ActionState, f: FormData): Promise<ActionState> {
+  f = asForm(f);
   const s = await requirePage("purchases.manage");
   let id: string;
   try {
@@ -97,8 +100,15 @@ export async function createSupplierAction(_p: ActionState, f: FormData): Promis
 }
 
 export async function updateSupplierAction(_p: ActionState, f: FormData): Promise<ActionState> {
+  f = asForm(f);
   const s = await requirePage("purchases.manage");
   try {
+    const other = await changedByOther(
+      s.ctx,
+      { entityType: "supplier", entityId: String(f.get("id") ?? ""), action: "supplier.update" },
+      f,
+    );
+    if (other) return { ...idle, status: "error", message: other };
     await updateSupplier(s.ctx, String(f.get("id") ?? ""), supplierValues(f) as never);
     revalidatePath("/fournisseurs", "layout");
     return { ...idle, status: "success", message: "Fiche fournisseur enregistrée." };
@@ -108,6 +118,7 @@ export async function updateSupplierAction(_p: ActionState, f: FormData): Promis
 }
 
 export async function archiveSupplierAction(f: FormData): Promise<void> {
+  f = asForm(f);
   return quietAction("archiveSupplierAction", async () => {
     const s = await requirePage("purchases.manage");
     const id = String(f.get("id") ?? "");
@@ -117,6 +128,7 @@ export async function archiveSupplierAction(f: FormData): Promise<void> {
 }
 
 export async function createInvoiceAction(_p: ActionState, f: FormData): Promise<ActionState> {
+  f = asForm(f);
   const s = await requirePage("purchases.manage");
   let payload: InvoiceInput;
   try {
@@ -135,6 +147,7 @@ export async function createInvoiceAction(_p: ActionState, f: FormData): Promise
 }
 
 export async function cancelInvoiceAction(_p: ActionState, f: FormData): Promise<ActionState> {
+  f = asForm(f);
   const s = await requirePage("purchases.cancel");
   try {
     await cancelInvoice(s.ctx, { id: String(f.get("id") ?? ""), reason: String(f.get("reason") ?? "") });
@@ -161,6 +174,7 @@ const formError = (e: unknown, scope: string): FormState => {
 
 /** Seuils d'achat de l'organisation (establishmentId vide) ou d'un établissement. Champs vides = hériter. */
 export async function savePurchaseControlAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("purchases.manage");
   try {
     await savePurchaseControl(s.ctx, {
@@ -179,6 +193,7 @@ export async function savePurchaseControlAction(_p: FormState, f: FormData): Pro
 }
 
 export async function saveOfferAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("purchases.manage");
   const keys = [
     "id",
@@ -213,6 +228,7 @@ export async function saveOfferAction(_p: FormState, f: FormData): Promise<FormS
 }
 
 export async function archiveOfferAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("purchases.manage");
   try {
     await archiveOffer(s.ctx, String(f.get("id") ?? ""));
@@ -227,6 +243,7 @@ export async function archiveOfferAction(_p: FormState, f: FormData): Promise<Fo
 
 /** Supprime un produit (archivé avec ses offres, historique gardé) depuis Mercuriales ou la fiche fournisseur (20/12/2026). */
 export async function deleteProductAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("purchases.manage");
   let name = "";
   try {
@@ -245,6 +262,7 @@ export async function deleteProductAction(_p: FormState, f: FormData): Promise<F
 
 /** Masque (ou réaffiche) une ligne de mercuriale dans Commandes (v0.222) : le même produit reste commandable chez un autre fournisseur. */
 export async function setOfferHiddenAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("purchases.manage");
   const hidden = f.get("hidden") === "1";
   try {
@@ -260,6 +278,7 @@ export async function setOfferHiddenAction(_p: FormState, f: FormData): Promise<
 
 /** Supprime toute la mercuriale d'un fournisseur (offres archivées, historique conservé). */
 export async function archiveSupplierOffersAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("purchases.manage");
   let n = 0;
   try {

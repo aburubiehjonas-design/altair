@@ -17,17 +17,23 @@ import {
 } from "@/lib/services/billing/subscription";
 import { linesOf, payersOf, handleStripeEvent } from "@/lib/services/billing/subscription-sync";
 import { membersWithoutOffer, openOfferToMembers, runBilling } from "@/lib/services/billing/billing-run";
-import { billingOverview, clearBillingAlert, setFreeUntil, settleDisputes } from "@/lib/services/billing/billing-admin";
+import {
+  allowDespiteDebt,
+  billingOverview,
+  clearBillingAlert,
+  setFreeUntil,
+  settleDisputes,
+} from "@/lib/services/billing/billing-admin";
+import { purgeOldTrials } from "@/lib/services/billing/trials";
 import { PACK_CODES, type PackCode } from "@/lib/modules/packs";
 import { setModulePacks } from "@/lib/services/account/module-packs";
-import { requestAccountClosure } from "@/lib/services/account/account-closure";
+import { requestAccountClosure, runAccountClosures } from "@/lib/services/account/account-closure";
 import { POST } from "@/app/api/stripe/webhook/route";
-import { StripeSimulator, type Sub } from "./stripe-simulator";
+import { StripeSimulator, nextSiren, type Sub } from "./stripe-simulator";
 import { connectPlatformMailbox, makeTenant, markArchivesTaken, resetTestDatabase } from "./helpers";
 
 /** Offre payante de bout en bout avec un Stripe simulé (aucun appel réseau), contrôlé avec l'API officielle de Stripe. */
 const DAY = 86_400;
-let siren = 100_000_000;
 let stripe = new StripeSimulator();
 
 type Tenant = Awaited<ReturnType<typeof makeTenant>>;
@@ -40,7 +46,7 @@ async function tenant(name: string, establishments = 1, companies = false): Prom
       company = (
         await db
           .insert(schema.companies)
-          .values({ organizationId: t.org.id, legalName: `SAS ${name}${i ? ` ${i + 1}` : ""}`, siren: String(++siren) })
+          .values({ organizationId: t.org.id, legalName: `SAS ${name}${i ? ` ${i + 1}` : ""}`, siren: nextSiren() })
           .returning()
       )[0]!.id;
     await db.insert(schema.establishments).values({
@@ -472,14 +478,28 @@ describe("prélèvement SEPA", () => {
     expect((await recentInvoices(t.ctx))[0]).toMatchObject({ state: "payee" });
   });
 
-  it("rejeté par la banque : quatorze jours, facture à régler, puis coupé", async () => {
+  it("rejeté par la banque après un mois payé : quatorze jours, facture à régler, puis coupé", async () => {
     const t = await subscriber("SepaRejet", ["rh"], 1, "sepa_debit");
+    stripe.bank(t.sub, true);
+    stripe.renew(t.sub);
     stripe.bank(t.sub, false);
     await send(updated(t.sub));
     expect(await state(t)).toMatchObject({ kind: "impaye", why: "refus" });
+    expect((await state(t, new Date(Date.now() + 13 * DAY * 1000)))!.kind).toBe("impaye");
     expect((await recentInvoices(t.ctx))[0]).toMatchObject({ state: "a-regler" });
     expect((await openUnpaidInvoice(t.ctx))!.url).toContain("invoice.stripe.test");
     expect(await state(t, stripe.clock(15))).toEqual({ kind: "coupe", reason: "impaye" });
+  });
+
+  it("tout premier prélèvement rejeté : trois jours seulement, un IBAN vide n'offre pas quatorze jours", async () => {
+    const t = await subscriber("IbanVide", ["rh"], 1, "sepa_debit");
+    stripe.bank(t.sub, false);
+    await send(updated(t.sub));
+    const s = await state(t);
+    expect(s).toMatchObject({ kind: "impaye", why: "refus" });
+    const left = (s as { until: Date }).until.getTime() - Date.now();
+    expect(Math.round(left / (DAY * 1000))).toBe(3);
+    expect(await state(t, new Date(Date.now() + 3.1 * DAY * 1000))).toEqual({ kind: "coupe", reason: "impaye" });
   });
 
   it("réponse de la banque jamais reçue : une facture ouverte depuis plus de quinze jours devient une dette", async () => {
@@ -661,6 +681,146 @@ describe("audit 1 : payer moins que ce qu'on utilise", () => {
     expect((await billingOverview(P.userId)).toCheck.map((x) => x.id)).toContain(t.org.id);
     await settleDisputes(P.userId, t.org.id, { ip: null });
     await startCheckout(t.ctx, { packs: ["rh"] }, "https://x");
+  });
+});
+
+describe("audit du 23/12 : repartir de zéro pour ne pas payer", () => {
+  /** Fermeture de compte demandée il y a plus de trente jours : la vraie suppression, données comprises. */
+  const erase = async (t: Tenant) => {
+    await db
+      .update(schema.organizations)
+      .set({ closureRequestedAt: new Date(Date.now() - 40 * DAY * 1000), closureRequestedBy: t.userId })
+      .where(eq(schema.organizations.id, t.org.id));
+    expect(await runAccountClosures()).toEqual({ closed: 1, failed: 0 });
+    expect(await billingAccount(t.org.id)).toBeNull();
+  };
+  const sirenOf = async (t: Tenant) =>
+    (await db.select().from(schema.companies).where(eq(schema.companies.organizationId, t.org.id)))[0]!.siren!;
+  const rename = (t: Tenant, siren: string) =>
+    db.update(schema.companies).set({ siren }).where(eq(schema.companies.organizationId, t.org.id));
+
+  it("compte fermé sans payer, puis nouveau compte de la même société : l'ancienne facture se règle d'abord", async () => {
+    const t = await subscriber("Fuite", ["rh"], 1, "sepa_debit");
+    const siren = await sirenOf(t);
+    await erase(t);
+    const again = await tenant("Nouveau nom");
+    await rename(again, siren);
+    await expired(again);
+    const subscribe = () => startCheckout(again.ctx, { packs: ["rh"] }, "https://x");
+    // Sous l'isolation de son restaurant, comme sur le site.
+    await expect(withTenant(again.org.id, subscribe)).rejects.toThrow(/ancien compte/);
+    expect((await billingAccount(again.org.id))!.alert).toContain(t.sub.customer);
+    // Un autre restaurant n'est pas concerné.
+    const other = await tenant("Voisin");
+    await expired(other);
+    await startCheckout(other.ctx, { packs: ["rh"] }, "https://x");
+    // Facture réglée : le nouveau compte s'abonne sans rien demander à personne.
+    stripe.settle(t.sub);
+    expect((await subscribe()).url).toContain("checkout.stripe.test");
+  });
+
+  it("dette réglée dans l'ancien compte : elle ne bloque plus ; paiement contesté : le fondateur décide", async () => {
+    const t = await subscriber("Ancien", ["rh"]);
+    const again = await tenant("Second");
+    await rename(again, await sirenOf(t));
+    await expired(again);
+    const subscribe = () => startCheckout(again.ctx, { packs: ["rh"] }, "https://x");
+    const dispute = { created: stripe.now, charge: { customer: t.sub.customer } };
+    stripe.disputes.dp_2abc = { id: "dp_2abc", status: "needs_response", ...dispute };
+    await send({ type: "charge.dispute.created", data: { object: { id: "dp_2abc" } } });
+    await expect(subscribe()).rejects.toThrow(/ancien compte/);
+    await settleDisputes(P.userId, t.org.id, { ip: null });
+    await subscribe();
+    stripe.disputes.dp_3abc = { id: "dp_3abc", status: "needs_response", ...dispute };
+    await send({ type: "charge.dispute.created", data: { object: { id: "dp_3abc" } } });
+    await expect(subscribe()).rejects.toThrow(/ancien compte/);
+    await expect(allowDespiteDebt(again.userId, again.org.id, { ip: null })).rejects.toThrow();
+    await allowDespiteDebt(P.userId, again.org.id, { ip: null });
+    await subscribe();
+  });
+
+  it("SIREN ajouté juste avant de payer : il compte pour la période gratuite d'un compte suivant", async () => {
+    const t = await tenant("SansSiren");
+    const siren = await sirenOf(t);
+    await db.update(schema.companies).set({ siren: null }).where(eq(schema.companies.organizationId, t.org.id));
+    await grant(t.org.id, new Date("2026-06-01T10:00:00Z"));
+    await db
+      .update(schema.billingAccounts)
+      .set({ freeUntil: new Date(Date.now() - 60_000) })
+      .where(eq(schema.billingAccounts.organizationId, t.org.id));
+    await rename(t, siren);
+    await startCheckout(t.ctx, { packs: ["rh"] }, "https://x");
+    await erase(t);
+    const again = await tenant("Suivant");
+    await rename(again, siren);
+    await grant(again.org.id);
+    expect((await state(again))!.kind).toBe("coupe");
+  });
+
+  it("empreintes : gardées tant que le compte existe ou qu'une dette est récente, puis effacées après trois ans", async () => {
+    const T = schema.billingTrials;
+    const t = await tenant("Vivant");
+    const gone = "00000000-0000-4000-8000-000000000000";
+    const freeUntil = new Date("2020-01-01T00:00:00Z");
+    await db.insert(T).values([
+      { keyHash: "vivant", accountRef: t.org.id, freeUntil },
+      { keyHash: "efface", accountRef: gone, freeUntil },
+      { keyHash: "endette", accountRef: gone, freeUntil, debts: { cus_x: "facture" }, debtAt: new Date() },
+    ]);
+    await purgeOldTrials(db, new Date());
+    const left = await db.select().from(T).where(eq(T.freeUntil, freeUntil));
+    expect(left.map((r) => r.keyHash).sort()).toEqual(["endette", "vivant"]);
+  });
+
+  it("SIREN inventé : refusé par la clé de contrôle", async () => {
+    const t = await tenant("Invente");
+    await rename(t, "123456789");
+    await expired(t);
+    await expect(startCheckout(t.ctx, { packs: ["rh"] }, "https://x")).rejects.toThrow(/n'est pas valide/);
+  });
+
+  it("établissement supprimé puis recréé sans cesse : le délai continue au lieu de recommencer", async () => {
+    const t = await tenant("Yoyo", 2, true);
+    await expired(t);
+    await startCheckout(t.ctx, { packs: ["rh"], method: "card" }, "https://x");
+    await finishCheckout(t.ctx, stripe.pay("card"));
+    const [, second] = await db
+      .select()
+      .from(schema.companies)
+      .where(eq(schema.companies.organizationId, t.org.id))
+      .orderBy(schema.companies.createdAt);
+    const places = eq(schema.establishments.companyId, second!.id);
+    const at = (d: number) => new Date(Date.now() + d * DAY * 1000);
+    await db.delete(schema.establishments).where(places);
+    await reminded(t, new Date());
+    await runBilling(at(13));
+    expect((await billingAccount(t.org.id))!.missingSince).toBeNull();
+    const add = { organizationId: t.org.id, companyId: second!.id, name: "Recréé" };
+    await db.insert(schema.establishments).values(add);
+    await reminded(t, new Date());
+    await runBilling(at(13.1));
+    expect(await state(t, at(16))).toMatchObject({ kind: "impaye", why: "etablissement" });
+    expect(await state(t, at(16.2))).toEqual({ kind: "coupe", reason: "etablissement" });
+  });
+
+  it("facture restée en brouillon, ou compte illisible depuis deux jours : le fondateur est prévenu", async () => {
+    const t = await subscriber("Brouillon", ["rh"]);
+    const alert = async () => (await billingAccount(t.org.id))!.alert ?? "";
+    stripe.renew(t.sub);
+    const draft = stripe.invoices.at(-1)!;
+    Object.assign(draft, { status: "draft", amount_remaining: draft.total });
+    await reminded(t, new Date());
+    await runBilling(stripe.clock(1));
+    expect(await alert()).toBe("");
+    await reminded(t, new Date());
+    await runBilling(stripe.clock(3));
+    expect(await alert()).toContain(draft.id);
+    stripe.down = "GET /customers";
+    await runBilling(stripe.clock(4));
+    expect(await alert()).not.toContain("depuis deux jours");
+    expect((await runBilling(stripe.clock(6))).failed).toBe(1);
+    expect(await alert()).toContain("depuis deux jours");
+    expect((await mails()).filter((m) => m.subject.includes("à vérifier : Brouillon"))).toHaveLength(2);
   });
 });
 

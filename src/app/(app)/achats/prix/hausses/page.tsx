@@ -1,3 +1,4 @@
+import { pluriel } from "@/lib/format/pluriel";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
@@ -64,7 +65,9 @@ export default async function PriceRiseAlertsPage() {
           <div>
             <dt className="text-xs font-semibold text-muted">Plats touchés</dt>
             <dd className="num mt-1 text-xl font-semibold sm:text-2xl">{dishes.size}</dd>
-            {withCheaper > 0 && <dd className="text-xs text-muted">{withCheaper} moins cher(s) ailleurs</dd>}
+            {withCheaper > 0 && (
+              <dd className="text-xs text-muted">{pluriel(withCheaper, "moins cher", "moins chers")} ailleurs</dd>
+            )}
           </div>
         </dl>
       </Card>

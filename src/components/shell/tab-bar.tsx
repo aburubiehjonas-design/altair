@@ -1,4 +1,5 @@
 "use client";
+import { DialogKeyboard } from "@/components/ui/dialog-keyboard";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -409,6 +410,7 @@ function UnifiedTabBar({
             aria-label="Actions rapides"
             className="absolute inset-x-0 bottom-0 rounded-t-sheet border-t border-border bg-surface px-4 pb-[calc(env(safe-area-inset-bottom)+1rem)] pt-3 shadow-pop"
           >
+            <DialogKeyboard escape={false} />
             <div aria-hidden className="mx-auto mb-3 h-1 w-10 rounded-full bg-border" />
             <p className="mb-2 text-meta font-semibold text-muted">Ajouter</p>
             <ul className="divide-y divide-border">

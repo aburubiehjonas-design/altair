@@ -117,7 +117,10 @@ export default async function PlatformClientPage({ params }: { params: Promise<{
   );
   return (
     <>
-      <Link href="/plateforme" className="mb-3 inline-flex items-center gap-1.5 text-sm text-muted hover:text-fg">
+      <Link
+        href="/plateforme"
+        className="mb-3 inline-flex min-h-6 items-center gap-1.5 text-sm text-muted hover:text-fg pointer-coarse:min-h-11"
+      >
         <ArrowLeft className="h-4 w-4" aria-hidden />
         Tous les clients
       </Link>

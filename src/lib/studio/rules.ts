@@ -4,6 +4,7 @@
  * le navigateur les peint sur un <canvas> puis exporte un PNG. Aucun service externe, rien n'est publié par ALTAIR.
  * Les prix sont des chaînes décimales formatées par `Money` (jamais de flottant).
  */
+import { typedNumber } from "@/lib/format/nombre-saisi";
 import { z } from "zod";
 import { Money, formatEUR } from "@/lib/finance/money";
 
@@ -100,7 +101,7 @@ export const priceField = z
   .max(12)
   .optional()
   .nullable()
-  .transform((v) => (v ? v.replace(/\s|€/g, "").replace(",", ".") : null))
+  .transform((v) => (v ? typedNumber(v) : null))
   .refine((v) => v === null || /^\d{1,6}(\.\d{1,2})?$/.test(v), "Prix invalide (ex. 14,50)");
 
 /** Affichage d'un prix sur un visuel : « 14,50 € », « 18 € » pour un prix rond. */

@@ -1,5 +1,6 @@
 "use client";
-import { useActionState, useEffect, useMemo, useState } from "react";
+import { trouve } from "@/lib/format/sans-accent";
+import { memo, useActionState, useCallback, useEffect, useMemo, useState } from "react";
 import { useStored, writeStored } from "@/lib/react/use-stored";
 import { Search } from "lucide-react";
 import { saveCountsAction, type StockState } from "../../actions";
@@ -134,23 +135,27 @@ export function CountForm({
     if (s.status === "success") writeBackup(id, null);
   }, [s, id]);
 
-  const set = (itemId: string, patch: Partial<Entry>) => {
-    setTouched((t) => (t.has(itemId) ? t : new Set(t).add(itemId)));
-    setEntries((v) => {
-      const next = { ...v, [itemId]: { ...(v[itemId] ?? { packs: "", units: "" }), ...patch } };
-      writeBackup(id, next);
-      return next;
-    });
-  };
+  // Fonction stable : une ligne mémorisée (CountLine) ne se redessine que si SA saisie change. Avec 1 000 produits,
+  // redessiner toute la liste à chaque chiffre tapé prenait jusqu'à 0,9 s par touche sur un téléphone moyen (audit 23/12).
+  const set = useCallback(
+    (itemId: string, patch: Partial<Entry>) => {
+      setTouched((t) => (t.has(itemId) ? t : new Set(t).add(itemId)));
+      setEntries((v) => {
+        const next = { ...v, [itemId]: { ...(v[itemId] ?? { packs: "", units: "" }), ...patch } };
+        writeBackup(id, next);
+        return next;
+      });
+    },
+    [id],
+  );
 
-  const totalOf = (r: CountRow) => {
-    const e = entries[r.itemId];
-    return e ? packTotal(e.packs, e.units, r.packSize) : null;
-  };
-  const invalidOf = (r: CountRow) => {
-    const e = entries[r.itemId];
-    return !!e && ((e.packs.trim() !== "" && !isNum(e.packs)) || (e.units.trim() !== "" && !isNum(e.units)));
-  };
+  // Totaux calculés une fois par saisie (et non à chaque lecture : compteurs, puces, chiffrage, filtres).
+  const totals = useMemo(
+    () => new Map(rows.map((r) => [r.itemId, entryTotal(entries[r.itemId], r.packSize)] as const)),
+    [rows, entries],
+  );
+  const totalOf = (r: CountRow) => totals.get(r.itemId) ?? null;
+  const invalidOf = (r: CountRow) => entryInvalid(entries[r.itemId]);
   const counted = rows.filter((r) => totalOf(r) !== null).length;
   const invalid = rows.some(invalidOf);
 
@@ -179,13 +184,24 @@ export function CountForm({
     return { by, total, noPrice };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- totalOf lit rows et entries, déjà listés
   }, [rows, entries]);
+  const clearUnpriced = () => {
+    const ids = rows.filter((r) => !r.unitPrice && totalOf(r) !== null).map((r) => r.itemId);
+    if (!ids.length) return;
+    setTouched((t) => new Set([...t, ...ids]));
+    setEntries((v) => {
+      const next = { ...v };
+      for (const i of ids) next[i] = { packs: "", units: "" };
+      writeBackup(id, next);
+      return next;
+    });
+  };
   const eur = (d: D) => formatEUR(Money.of(d.toDecimalPlaces(2, D.ROUND_HALF_UP).toFixed(2)));
   const needle = q.trim().toLowerCase();
   const shown = rows.filter(
     (r) =>
       (!cat || chipOf(r) === cat) &&
       (!onlyTodo || totalOf(r) === null) &&
-      (!needle || r.name.toLowerCase().includes(needle) || (r.family ?? "").toLowerCase().includes(needle)),
+      (!needle || trouve(r.name, needle) || trouve(r.family, needle)),
   );
   const groups = new Map<string, CountRow[]>();
   for (const r of shown) {
@@ -209,7 +225,7 @@ export function CountForm({
       className="space-y-4"
     >
       <input type="hidden" name="id" value={id} />
-      <OfflineNotice waiting={offline.waiting} sent={offline.sent} what="le comptage" />
+      <OfflineNotice queue={offline} what="le comptage" />
       {rows
         .filter((r) => touched.has(r.itemId))
         .map((r) => {
@@ -356,14 +372,7 @@ export function CountForm({
               </header>
               <ul className="divide-y divide-border/70 overflow-hidden rounded-2xl border border-border bg-surface shadow-xs">
                 {list.map((r) => (
-                  <CountLine
-                    key={r.itemId}
-                    r={r}
-                    entry={entries[r.itemId] ?? { packs: "", units: "" }}
-                    total={totalOf(r)}
-                    invalid={invalidOf(r)}
-                    onChange={(patch) => set(r.itemId, patch)}
-                  />
+                  <CountLine key={r.itemId} r={r} entry={entries[r.itemId] ?? EMPTY_ENTRY} onChange={set} />
                 ))}
               </ul>
             </section>
@@ -373,7 +382,7 @@ export function CountForm({
 
       <div className="grid grid-cols-2 gap-2 lg:grid-cols-4" data-count-estimate aria-label="Chiffrage estimé">
         <div className="rounded-xl border border-accent/30 bg-accent-soft px-3 py-2">
-          <p className="text-xs font-semibold uppercase tracking-wider text-accent">Inventaire complet</p>
+          <p className="text-xs font-semibold uppercase tracking-wider text-accent">Total de l&apos;inventaire</p>
           <p className="num text-sm font-bold">{eur(estimate.total)} HT</p>
         </div>
         {INVENTORY_GROUPS.map((g) => (
@@ -386,12 +395,28 @@ export function CountForm({
       <p className="text-xs text-muted">
         Estimation au dernier prix{estimate.noPrice ? ` · ${estimate.noPrice} sans prix` : ""}. Vide = non compté, 0 =
         absent.
+        {/* Tour 14 (v0.867) : la validation refuse les produits comptés sans prix d'achat et demande de vider leur quantité ;
+            avec 25 produits concernés, il fallait les vider un par un. Ce bouton le fait en un geste (ils seront comptés au
+            prochain inventaire). */}
+        {estimate.noPrice > 0 && (
+          <>
+            {" "}
+            <button
+              type="button"
+              onClick={clearUnpriced}
+              className="font-semibold text-accent underline underline-offset-2 touch-manipulation"
+              data-clear-unpriced
+            >
+              Vider {estimate.noPrice > 1 ? `ces ${estimate.noPrice} produits` : "ce produit"}
+            </button>
+          </>
+        )}
       </p>
 
       <div className="sticky bottom-[var(--tabbar-h)] z-10 -mx-4 border-t border-border bg-surface/95 px-4 py-2.5 backdrop-blur sm:-mx-6 sm:px-6 sm:py-3">
         <div className="flex items-center justify-between gap-3">
           <div className="min-w-0 flex-1">
-            <p className="num truncate text-sm font-medium">
+            <p className="num text-sm font-medium leading-tight">
               {counted} / {rows.length} <span className="hidden min-[400px]:inline">produits </span>comptés
             </p>
             <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-surface-3" aria-hidden>
@@ -419,19 +444,24 @@ export function CountForm({
   );
 }
 
-function CountLine({
+const EMPTY_ENTRY: Entry = { packs: "", units: "" };
+const entryTotal = (e: Entry | undefined, packSize: string | null) =>
+  e ? packTotal(e.packs, e.units, packSize) : null;
+const entryInvalid = (e: Entry | undefined) =>
+  !!e && ((e.packs.trim() !== "" && !isNum(e.packs)) || (e.units.trim() !== "" && !isNum(e.units)));
+
+const CountLine = memo(function CountLine({
   r,
   entry,
-  total,
-  invalid,
-  onChange,
+  onChange: change,
 }: {
   r: CountRow;
   entry: Entry;
-  total: D | null;
-  invalid: boolean;
-  onChange: (p: Partial<Entry>) => void;
+  onChange: (itemId: string, p: Partial<Entry>) => void;
 }) {
+  const total = entryTotal(entry, r.packSize);
+  const invalid = entryInvalid(entry);
+  const onChange = (p: Partial<Entry>) => change(r.itemId, p);
   const ref = r.expected ?? r.theoretical;
   // Pas d'écart contre un théorique inconnu ou nul (stock jamais suivi) : il n'aurait aucun sens (A-08).
   const gap = total !== null && ref != null && !new D(ref).isZero() ? total.minus(ref) : null;
@@ -439,37 +469,33 @@ function CountLine({
   return (
     <li
       className={cn(
-        "flex flex-col gap-2 px-3 py-2.5 sm:flex-row sm:items-center sm:gap-4",
+        // Lignes hors écran non dessinées par le navigateur (content-visibility) : avec 1 000 produits, chaque chiffre
+        // tapé recalculait la mise en page des ~18 000 éléments de la page.
+        "flex flex-col gap-2 px-3 py-2.5 [contain-intrinsic-size:auto_7rem] [content-visibility:auto] sm:flex-row sm:items-center sm:gap-4",
         total !== null && "bg-success/5",
       )}
     >
       <div className="min-w-0 flex-1">
         <p className="font-medium leading-snug">{r.name}</p>
-        <p className="mt-0.5 text-xs text-muted">
+        {/* Séparateur « · » seulement ENTRE deux informations (avant : « · aucun prix » quand rien ne précédait). */}
+        <p className="mt-0.5 text-xs text-muted [&>span+span]:before:mx-1.5 [&>span+span]:before:content-['·']">
           {r.theoretical !== null && !new D(r.theoretical).isZero() && (
-            <>
+            <span>
               Théorique : {frNum(r.theoretical)} {r.unit}
-            </>
+            </span>
           )}
           {r.expected != null && (
-            <span
-              className="ml-1.5"
-              title="Stock théorique moins la consommation des ventes de caisse d'après les fiches (estimation)"
-            >
-              · attendu selon les ventes : {frNum(r.expected)} {r.unit}
+            <span title="Stock théorique moins la consommation des ventes de caisse d'après les fiches (estimation)">
+              attendu selon les ventes : {frNum(r.expected)} {r.unit}
             </span>
           )}
           {gap !== null && !gap.isZero() && (
-            <span className={cn("ml-1.5 font-medium", gap.lt(0) ? "text-warning" : "text-info")}>
+            <span className={cn("font-medium", gap.lt(0) ? "text-warning" : "text-info")}>
               écart {gap.gt(0) ? "+" : "−"}
               {frNum(gap.abs())} {r.unit}
             </span>
           )}
-          {r.lastPrice ? (
-            <span className="ml-1.5">· {r.lastPrice}</span>
-          ) : (
-            <span className="ml-1.5 text-muted">· aucun prix</span>
-          )}
+          <span data-count-price>{r.lastPrice ?? "aucun prix"}</span>
         </p>
       </div>
       <div className="flex flex-wrap items-end gap-3">
@@ -502,4 +528,4 @@ function CountLine({
       </div>
     </li>
   );
-}
+});

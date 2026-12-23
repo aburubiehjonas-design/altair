@@ -6,6 +6,7 @@ import { EXPENSE_CATEGORIES } from "@/lib/finance/operating-result";
 import { RECURRENCES, isPurchaseLikeCategory } from "@/lib/finance/recurrence";
 import { FR_VAT_RATES } from "@/lib/finance/vat";
 import { useKeptSubmit } from "@/components/ui/kept-submit";
+import { sansCoupure } from "@/lib/web/coupure-reseau";
 
 export function ExpenseForm({
   establishments,
@@ -14,7 +15,7 @@ export function ExpenseForm({
   establishments: { id: string; name: string }[];
   defaults: { establishmentId: string; periodStart: string; periodEnd: string };
 }) {
-  const [state, action, pending] = useActionState<ExpenseFormState, FormData>(createExpenseAction, {
+  const [state, action, pending] = useActionState<ExpenseFormState, FormData>(sansCoupure(createExpenseAction), {
     status: "idle",
     message: null,
     fieldErrors: {},

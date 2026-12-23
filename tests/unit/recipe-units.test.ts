@@ -77,6 +77,11 @@ describe("Fiches techniques : L, cl, ml et contenance (v0.327)", () => {
     expect(contentFromName("Sirop de canne 70 cl", "pièce")).toEqual({ quantity: "70", unit: "cl", detected: true });
     expect(contentFromName("Coca-Cola 6x33 cl", "bouteille")).toEqual({ quantity: "33", unit: "cl", detected: true });
     expect(contentFromName("Coca-Cola 6x33 cl", "carton")).toEqual({ quantity: "198", unit: "cl", detected: true });
+    // Audit 23/12 : multiplicateur après la contenance, courant dans les mercuriales (METRO, Promocash).
+    expect(contentFromName("Coca-Cola 33 cl x24", "carton")).toEqual({ quantity: "792", unit: "cl", detected: true });
+    expect(contentFromName("Lait 1L X 6", "colis")).toEqual({ quantity: "6", unit: "L", detected: true });
+    expect(contentFromName("Coca-Cola 33cl x24", "bouteille")).toEqual({ quantity: "33", unit: "cl", detected: true });
+    expect(contentFromName("Sirop 70 cl x 1 kg", "carton")).toEqual({ quantity: "70", unit: "cl", detected: true });
     expect(contentFromName("Crème 35% 1,5 kg", "pièce")).toEqual({ quantity: "1.5", unit: "kg", detected: true });
     expect(contentFromName("Citron vert", "pièce")).toBeNull();
     expect(contentFromName("Vin rouge 75cl", "L")).toBeNull();

@@ -88,7 +88,7 @@ describe("recherche globale", () => {
     expect(r.q).toBe("marinier");
     expect(r.groups.find((g) => g.key === "reservations")!.items[0]).toMatchObject({
       title: "Marinier",
-      detail: "05/12/2026 à 20:00 · 4 couvert(s)",
+      detail: "05/12/2026 à 20:00 · 4 couverts",
     });
     expect(r.groups.find((g) => g.key === "clients")!.items.map((i) => i.title)).toEqual(["Lou Marinier"]);
   });

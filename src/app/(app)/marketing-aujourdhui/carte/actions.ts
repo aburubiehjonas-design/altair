@@ -3,17 +3,20 @@ import { redirect } from "next/navigation";
 import { requirePage } from "@/lib/auth/session";
 import type { FormState } from "@/components/ui/action-form";
 import { canStampCards, isCode } from "@/lib/services/marketing/loyalty-cards";
+import { cardCodeFromQr } from "@/lib/loyalty/card-qr";
+import { asForm } from "@/lib/web/action-args";
 
 /**
  * Marketing › Scanner une carte (v0.654.2) : ouvre la carte de fidélité lue ou tapée. Le droit « Marketing » (modifier)
  * suffit, sans accès aux fiches clients.
  */
 export async function openLoyaltyCardAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage();
   if (!canStampCards(s.ctx)) return { status: "error", message: "Votre accès ne permet pas de tamponner les cartes." };
-  const code = String(f.get("code") ?? "")
-    .toUpperCase()
-    .replace(/[^A-Z0-9]/g, "");
+  // Lien complet de la carte collé ou tapé (audit Marketing 23/12) : on en reprend le numéro.
+  const typed = String(f.get("code") ?? "");
+  const code = cardCodeFromQr(typed) ?? typed.toUpperCase().replace(/[^A-Z0-9]/g, "");
   if (!isCode(code)) return { status: "error", message: "Numéro de carte incomplet." };
   redirect(`/carte/${code}`);
 }

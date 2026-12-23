@@ -169,7 +169,7 @@ export async function TeamPlanningScreen({
                         </span>
                         <span className="text-right">
                           {p.day.map((x) => `${x.startTime} – ${x.endTime}`).join(" · ")}
-                          {p.abs.map((a) => absenceShort(a.kind)).join(" · ")}
+                          {[...new Set(p.abs.map((a) => absenceShort(a.kind)))].join(" · ")}
                         </span>
                       </li>
                     ))}
@@ -212,13 +212,13 @@ export async function TeamPlanningScreen({
                                 {x.startTime}–{x.endTime}
                               </div>
                             ))}
-                          {p.absences
-                            .filter((a) => a.date === d)
-                            .map((a) => (
-                              <div key={a.kind + a.part} className="text-muted">
-                                {absenceShort(a.kind)}
+                          {[...new Set(p.absences.filter((a) => a.date === d).map((a) => absenceShort(a.kind)))].map(
+                            (label) => (
+                              <div key={label} className="text-muted">
+                                {label}
                               </div>
-                            ))}
+                            ),
+                          )}
                         </td>
                       ))}
                     </tr>

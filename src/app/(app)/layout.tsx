@@ -1,7 +1,8 @@
+import { pluriel } from "@/lib/format/pluriel";
 import "../globals.css";
 import Link from "next/link";
 import { closureDate } from "@/lib/services/account/account-closure";
-import { Bell, FlaskConical, LifeBuoy, Lightbulb, LogOut } from "lucide-react";
+import { Bell, FlaskConical, LifeBuoy, LogOut } from "lucide-react";
 import { AssistanceTimeLeft } from "@/components/shell/assistance-time-left";
 import { BillingBanner } from "@/components/shell/billing-banner";
 import { currentBilling, requestPath, requirePage } from "@/lib/auth/session";
@@ -22,7 +23,8 @@ import { SideTools } from "@/components/shell/side-tools";
 import { AltairMark } from "@/components/brand/logo";
 import { viewOf } from "@/lib/modules/packs";
 import { quickActionsFor } from "@/lib/shell/quick-actions";
-import { switchOrganizationAction } from "./actions";
+import { annonceErreursLueAction, switchOrganizationAction } from "./actions";
+import { COOKIE_ANNONCE_ERREURS, SUIVI_ERREURS_DEBUT, SUIVI_ERREURS_DEBUT_LABEL } from "@/lib/site/legal";
 import { OrgSwitcher } from "@/components/shell/org-switcher";
 import { organizationSwitchGroups } from "./switch-groups";
 import { logoutAction } from "../login/actions";
@@ -33,6 +35,9 @@ import { haccpPeople } from "@/lib/services/account/tablets";
 import { todayParis } from "@/lib/web/scope";
 import { DeviceLogout } from "@/components/shell/device-logout";
 import { Suspense } from "react";
+import { KeepInput } from "@/components/shell/keep-input";
+import { SessionWatch } from "@/components/shell/session-watch";
+import { RestaurantWatch } from "@/components/shell/restaurant-watch";
 import { KeepScroll } from "@/components/shell/keep-scroll";
 import { NavProgress } from "@/components/shell/nav-progress";
 import { TabletTabs } from "../tablette/tablet-tabs";
@@ -48,10 +53,10 @@ import {
 } from "@/lib/web/establishment-choice";
 import { RestaurantSwitcher, type RestaurantGroup } from "@/components/shell/restaurant-switcher";
 import { Breadcrumbs } from "@/components/shell/breadcrumbs";
-import { AppPushBridge } from "@/components/shell/app-push";
+import { AppPushBridge, PullToRefresh, StoreAppFiles } from "@/components/shell/store-app-only";
 import { StoreAppUpdate } from "@/components/shell/store-app-update";
-import { PullToRefresh } from "@/components/shell/pull-to-refresh";
-import { StoreAppFiles } from "@/components/shell/store-app-files";
+import { RefusalNotice } from "@/components/shell/refusal-notice";
+import { REFUSAL_COOKIE } from "@/lib/actions/refusal";
 import { isPlanningOnly } from "@/lib/team/access-parts";
 import { ScrollRegions } from "@/components/shell/scroll-regions";
 import { AccountMenu } from "@/components/shell/account-menu";
@@ -71,6 +76,8 @@ const initials = (name: string) =>
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const s = await requirePage(undefined, { arret: true });
+  const refusal = (await cookies()).get(REFUSAL_COOKIE)?.value ?? null;
+  const chosenRestaurant = (await cookies()).get(ESTABLISHMENT_COOKIE)?.value ?? "all";
   // Tablette ou téléphone appairé (HACCP ou Achats) : son module seul, sans menu ni compte.
   if (s.tablet) {
     const people = s.tablet.device.mode === "haccp" ? await haccpPeople(s.tablet, todayParis()) : [];
@@ -114,6 +121,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           {/* AP2-13 (v0.741) : la tablette ou la borne appairée dans une appli des stores voit aussi « Mettez à jour ». */}
           <StoreAppUpdate />
           <StoreAppFiles />
+          <RefusalNotice name={REFUSAL_COOKIE} value={refusal} />
           {/* AP2-11 (v0.776) : la tablette HACCP de l'appli des stores reçoit les alertes de sonde hors plage. */}
           {s.tablet.device.mode === "haccp" &&
             storeAppFromUserAgent((await headers()).get("user-agent"))?.code === "haccp" && <AppPushBridge tablette />}
@@ -214,15 +222,19 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       }
     />
   );
+  // Nouveau prestataire annoncé au propriétaire 30 jours avant (contrat de sous-traitance) ; disparaît seul à la date.
+  const annonceErreurs =
+    s.ctx.role === "owner" &&
+    !s.assistance &&
+    new Date() < SUIVI_ERREURS_DEBUT &&
+    !(await cookies()).has(COOKIE_ANNONCE_ERREURS);
   const planningOnly = isPlanningOnly(s.ctx);
   // Compte : la pastille seule, en haut à droite (demande du porteur, 05/12/2026) ; elle ouvre le menu du compte (UX-29).
   const account = (
     <div className="flex shrink-0 items-center gap-0.5">
       {/* Recherche discrète (UX-05, accord du porteur 15/12/2026) : loupe + Ctrl K, pages et fiches selon les droits ; rien pour un salarié ni dans une application des stores. */}
       {!storeApp && nav.search && <QuickSearch categories={categories} userId={s.user.id} />}
-      <IdeaLink>
-        <Lightbulb className="h-[18px] w-[18px]" aria-hidden />
-      </IdeaLink>
+      <IdeaLink />
       {/* Application Commande des stores : pas de cloche en haut à droite (demande du porteur, 12/12/2026, v0.381). */}
       {/* Compte « Mon planning » seul (audit des applis AP-09) : les notifications le renverraient à son pointage. */}
       {storeApp?.code !== "commande" && !planningOnly && (
@@ -230,7 +242,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           href="/notifications"
           className="relative grid h-9 w-9 place-items-center rounded-full text-muted hover:bg-surface/70 hover:text-fg pointer-coarse:h-11 pointer-coarse:w-11"
           title="Notifications"
-          aria-label={notes ? `Notifications : ${notes} non lue(s)` : "Notifications"}
+          aria-label={notes ? `Notifications : ${pluriel(notes, "non lue", "non lues")}` : "Notifications"}
         >
           <Bell className="h-[18px] w-[18px]" aria-hidden />
           {notes > 0 && (
@@ -362,6 +374,29 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         )}
         {/* Offre payante : fin proche de la période gratuite ou paiement refusé. Jamais dans une application des stores. */}
         {!storeApp && s.ctx.role === "owner" && billing && <BillingBanner state={billing} />}
+        {annonceErreurs && (
+          <div
+            role="status"
+            data-annonce-erreurs
+            className="print:hidden flex flex-wrap items-center justify-center gap-x-3 gap-y-1 bg-info/10 px-4 py-1.5 text-center text-xs font-medium text-fg max-sm:flex-nowrap max-sm:justify-between max-sm:text-left"
+          >
+            <span>
+              À partir du {SUIVI_ERREURS_DEBUT_LABEL}, le détail technique des pannes sera envoyé à Sentry (Allemagne),
+              sans compte ni restaurant.{" "}
+              <Link href="/sous-traitance" className="underline underline-offset-2">
+                En savoir plus
+              </Link>
+            </span>
+            <form action={annonceErreursLueAction} className="shrink-0">
+              <button
+                type="submit"
+                className="inline-flex min-h-6 shrink-0 items-center rounded-full border border-border bg-surface px-3 py-0.5 text-xs font-semibold pointer-coarse:min-h-11"
+              >
+                Compris
+              </button>
+            </form>
+          </div>
+        )}
         {s.org.isDemo && (
           <div
             role="status"
@@ -387,9 +422,12 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             <AltairMark className="h-8 w-8" title="" />
           </Link>
           {storeApp ? (
-            <div className="flex min-w-0 flex-1 items-center gap-2">
+            // Audit applis 23/12 (v0.839) : à 320 px (iPhone SE) ou en grand texte, pastille + sélecteur (6,5 rem mini)
+            // passaient sous le logo IA.LTAIR. La pastille se masque quand la zone fait moins de 11 rem (requête de conteneur,
+            // donc aussi en grand texte ; l'appli se reconnaît à son icône) et le sélecteur ne dépasse plus la zone.
+            <div className="@container flex min-w-0 flex-1 items-center gap-2">
               <span
-                className="shrink-0 rounded-full px-2.5 py-0.5 text-xs font-semibold text-white"
+                className="shrink-0 rounded-full px-2.5 py-0.5 text-xs font-semibold text-white @max-[11rem]:hidden"
                 style={{ background: storeApp.color }}
                 data-store-app={storeApp.code}
               >
@@ -427,6 +465,10 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             className="mx-auto w-full max-w-[1600px] flex-1 px-4 py-5 outline-none lg:px-8 lg:py-7"
           >
             <Suspense fallback={null}>
+              <KeepInput owner={`${s.user.id}:${s.org.id}`} />
+              {/* Applis des stores : session de 30 à 90 jours, et pas d'onglet à côté pour se reconnecter. */}
+              {!storeApp && <SessionWatch owner={`${s.user.id}:${s.org.id}`} />}
+              {!storeApp && <RestaurantWatch owner={`${s.user.id}:${s.org.id}`} chosen={chosenRestaurant} />}
               <KeepScroll />
               <ScrollRegions />
               <NavProgress />
@@ -436,6 +478,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             {storeApp && <AppPushBridge />}
             {storeApp && <StoreAppLinkGuard code={storeApp.code} />}
             {storeApp && <StoreAppFiles />}
+            <RefusalNotice name={REFUSAL_COOKIE} value={refusal} />
             <Breadcrumbs categories={categories} />
             {children}
           </main>

@@ -188,6 +188,25 @@ describe("trésorerie automatique depuis Pennylane", () => {
     expect(p.figures.end.value).toBeNull();
   });
 
+  it("ventes importées sans mode de paiement : la note dit que les encaissements futurs ne sont pas comptés", async () => {
+    const co = await createCompany(B.ctx, { legalName: "Sans paiement SAS" });
+    const e = (await createEstablishment(B.ctx, { companyId: co.id, name: "Sans paiement" })).id;
+    const r = await importSalesFile(B.ctx, {
+      establishmentId: e,
+      fileName: "ventes.csv",
+      today: TODAY,
+      content: [
+        "date;reference;categorie;montant_ttc;taux_tva;couverts",
+        "2026-10-10;T1;Cuisine;1000,00;10;20",
+        "2026-11-20;T2;Cuisine;1000,00;10;20",
+      ].join("\n"),
+    });
+    expect(r.ok).toBe(true);
+    const p = await cashPosition(B.ctx, e, TODAY, 30);
+    expect(p.salesTotal).toBeNull();
+    expect(p.salesNote).toMatch(/ne disent pas comment elles ont été payées/);
+  });
+
   it("droits : un autre client n'accède ni à la position ni aux réglages", async () => {
     await expect(cashPosition(B.ctx, est, TODAY, 30)).rejects.toThrow(PermissionDeniedError);
     await expect(saveCashSettings(B.ctx, est, { vatRegime: "monthly", vatDueDay: "19" })).rejects.toThrow(
@@ -247,8 +266,8 @@ describe("trésorerie automatique depuis Pennylane", () => {
     const alerts = cashAlertsOf(p, est);
     expect(alerts.map((a) => a.title)).toEqual([
       "Le Comptoir : trésorerie sous le seuil le 19/12/2026",
-      "Le Comptoir : 1 facture(s) fournisseur en retard de paiement",
-      "Le Comptoir : 1 facture(s) client non encaissée(s) après l'échéance",
+      "Le Comptoir : 1 facture fournisseur en retard de paiement",
+      "Le Comptoir : 1 facture client non encaissée après l'échéance",
     ]);
     expect(alerts[0]!.severity).toBe("warning");
     expect((await treasuryAlerts(A.ctx, [est], TODAY)).length).toBe(3);

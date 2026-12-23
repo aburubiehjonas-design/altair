@@ -4,7 +4,7 @@ import { GROUP_DISCOUNT_PERCENT, OFFER_LABEL, priceLabel } from "@/lib/billing/p
 import { pluriel } from "@/lib/format/pluriel";
 import type { BillingState } from "@/lib/billing/state";
 import type { clientBilling } from "@/lib/services/billing/billing-admin";
-import { clearBillingAlertAction, setFreeUntilAction, settleDisputesAction } from "../actions";
+import { allowDespiteDebtAction, clearBillingAlertAction, setFreeUntilAction, settleDisputesAction } from "../actions";
 import { AdminCodeField } from "../admin-code-field";
 import { AdminDialog } from "../admin-dialog";
 import { dateFr } from "../tabs";
@@ -84,7 +84,7 @@ export function BillingCard({
           <Alert tone="warning" title="À vérifier">
             <span className="whitespace-pre-line break-words">{a.alert}</span>
           </Alert>
-          {!b.disputed && (
+          {!b.disputed && !b.formerDebt && (
             <ActionForm
               action={clearBillingAlertAction}
               hidden={{ organizationId }}
@@ -103,6 +103,16 @@ export function BillingCard({
             submit="Litige réglé"
             pending="…"
             confirm="Le membre a bien payé la somme contestée ? Son accès rouvre."
+            buttonClass={button}
+          />
+        )}
+        {b.formerDebt && (
+          <ActionForm
+            action={allowDespiteDebtAction}
+            hidden={{ organizationId }}
+            submit="Autoriser l'abonnement"
+            pending="…"
+            confirm="Laisser ce compte s'abonner sans régler l'ancienne dette ?"
             buttonClass={button}
           />
         )}

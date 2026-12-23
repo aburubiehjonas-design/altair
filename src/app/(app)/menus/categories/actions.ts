@@ -9,6 +9,7 @@ import {
   saveRecipeCategory,
 } from "@/lib/services/purchasing/recipe-categories";
 import type { FormState } from "@/components/ui/action-form";
+import { asForm } from "@/lib/web/action-args";
 
 function fail(e: unknown): FormState {
   if (e instanceof RecipeCategoryError || e instanceof PermissionDeniedError)
@@ -23,6 +24,7 @@ const done = (message: string): FormState => {
 
 /** Ajoute ou modifie une catégorie (nom et icône). */
 export async function saveRecipeCategoryAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("recipes.manage");
   const id = String(f.get("id") ?? "") || null;
   try {
@@ -35,6 +37,7 @@ export async function saveRecipeCategoryAction(_p: FormState, f: FormData): Prom
 
 /** Monte, descend ou supprime une catégorie. */
 export async function changeRecipeCategoryAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("recipes.manage");
   const id = String(f.get("id") ?? "");
   const op = String(f.get("op") ?? "");

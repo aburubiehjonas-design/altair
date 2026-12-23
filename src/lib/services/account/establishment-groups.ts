@@ -543,7 +543,7 @@ async function addGroupManagerUnscoped(
       .from(schema.users)
       .where(sql`lower(${schema.users.email}) = ${d.email}`)
       .limit(1)
-      .for("update");
+      .for("no key update");
     if (u?.disabledAt) throw new PlatformActionError("Ce compte est désactivé.");
     if (u?.platformAdmin) throw new PlatformActionError("Le super-administrateur voit déjà tous les restaurants.");
     const created = !u;

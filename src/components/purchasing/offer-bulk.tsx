@@ -5,6 +5,7 @@ import { Check, Eye, EyeOff, ListChecks, Shapes, Tag, Trash2, X } from "lucide-r
 import { Button, Select, buttonClass } from "@/components/ui/primitives";
 import { cn } from "@/components/ui/cn";
 import { bulkOffersAction } from "@/app/(app)/achats/mercuriales/actions";
+import { envoiSansCoupure, GESTE_COUPURE } from "@/lib/web/coupure-reseau";
 
 /**
  * Références fournisseurs à cocher (v0.425, demande du porteur du 13/12/2026) : « Sélectionner », cocher des lignes
@@ -85,7 +86,10 @@ export function OfferBulkSelection({
     start(async () => {
       setError(null);
       setDone(null);
-      const r = await bulkOffersAction([...selected], kind, value);
+      const r = await envoiSansCoupure(bulkOffersAction([...selected], kind, value), {
+        ok: false as const,
+        error: GESTE_COUPURE,
+      });
       dialog.current?.close();
       if (!r.ok) {
         setError(r.error);

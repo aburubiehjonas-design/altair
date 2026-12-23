@@ -1,5 +1,6 @@
 "use client";
 import { useActionState, useState } from "react";
+import { sansCoupure } from "@/lib/web/coupure-reseau";
 import {
   createCompanyAction,
   createEstablishmentAction,
@@ -12,7 +13,8 @@ import {
 import { SiretAutofill } from "@/components/structure/siret-autofill";
 import { AddressField } from "@/app/(app)/equipe/address-field";
 import { lookupStructureAddressAction } from "./siret-actions";
-import { COMMON_APE, IDCC_DISCLAIMER, IDCC_OPTIONS } from "@/lib/structure/identifiers";
+import { IDCC_DISCLAIMER, IDCC_OPTIONS } from "@/lib/structure/identifiers";
+import { apeExample, commonApe } from "@/lib/structure/naf";
 import { Alert, Button, Input, Label, Select } from "@/components/ui/primitives";
 import { useKeptSubmit } from "@/components/ui/kept-submit";
 import { formatPhone } from "@/lib/contact";
@@ -137,7 +139,7 @@ function CompanyFields({ prefix, values = {} }: { prefix: string; values?: Compa
 }
 
 export function CompanyForm() {
-  const [s, a, p] = useActionState(createCompanyAction, init);
+  const [s, a, p] = useActionState(sansCoupure(createCompanyAction, { uneFois: true }), init);
   const aSubmit = useKeptSubmit(s, a);
   return (
     <form action={a} onSubmit={aSubmit} className="space-y-4">
@@ -155,7 +157,7 @@ export function CompanyForm() {
 
 /** Modifier une société existante (v0.282), dépliée sous sa ligne dans « Sociétés et participations ». */
 export function CompanyEditForm({ company }: { company: CompanyValues & { id: string } }) {
-  const [s, a, p] = useActionState(updateCompanyAction, init);
+  const [s, a, p] = useActionState(sansCoupure(updateCompanyAction), init);
   const aSubmit = useKeptSubmit(s, a);
   return (
     <form action={a} onSubmit={aSubmit} className="space-y-4" data-company-edit>
@@ -177,7 +179,7 @@ export function EstablishmentForm({
   /** Abonnement en cours : l'établissement ajouté sera facturé, on le dit avant. */
   billed?: boolean;
 }) {
-  const [s, a, p] = useActionState(createEstablishmentAction, init);
+  const [s, a, p] = useActionState(sansCoupure(createEstablishmentAction, { uneFois: true }), init);
   const aSubmit = useKeptSubmit(s, a);
   if (!companies.length) return <p className="text-sm text-muted">Créez d&apos;abord une société.</p>;
   return (
@@ -251,7 +253,7 @@ export function EstablishmentForm({
 }
 
 export function HoldingForm({ companies }: { companies: { id: string; legalName: string }[] }) {
-  const [s, a, p] = useActionState(createHoldingAction, init);
+  const [s, a, p] = useActionState(sansCoupure(createHoldingAction, { uneFois: true }), init);
   const aSubmit = useKeptSubmit(s, a);
   if (companies.length < 2) return <p className="text-sm text-muted">Au moins deux sociétés sont nécessaires.</p>;
   return (
@@ -298,7 +300,7 @@ export function HoldingForm({ companies }: { companies: { id: string; legalName:
 
 /** « Retirer » une participation : confirmation simple (aucune donnée métier ne dépend d'une participation). */
 export function DeleteHoldingButton({ id, label }: { id: string; label: string }) {
-  const [s, a, p] = useActionState(deleteHoldingAction, init);
+  const [s, a, p] = useActionState(sansCoupure(deleteHoldingAction), init);
   const aSubmit = useKeptSubmit(s, a);
   return (
     <form
@@ -346,18 +348,18 @@ export function IdentityFields({ prefix, values = {} }: { prefix: string; values
           <Input
             id={`${prefix}-ape`}
             name="apeCode"
-            placeholder="Ex. 56.10A"
+            placeholder={`Ex. ${apeExample()}`}
             list={`${prefix}-ape-list`}
             defaultValue={values.apeCode ?? ""}
           />
           <datalist id={`${prefix}-ape-list`}>
-            {COMMON_APE.map((a) => (
+            {commonApe().map((a) => (
               <option key={a.code} value={a.code}>
                 {a.label}
               </option>
             ))}
           </datalist>
-          <p className="mt-1 text-xs text-muted">Format NN.NNL (ex. 56.10A, restauration traditionnelle).</p>
+          <p className="mt-1 text-xs text-muted">Format NN.NNL (ex. {apeExample()}, restauration traditionnelle).</p>
         </div>
       </div>
       <div className="-mt-2">
@@ -427,7 +429,7 @@ type EstablishmentValues = Identity & {
 };
 
 export function EstablishmentEditForm({ establishment: e }: { establishment: EstablishmentValues }) {
-  const [s, a, p] = useActionState(updateEstablishmentAction, init);
+  const [s, a, p] = useActionState(sansCoupure(updateEstablishmentAction), init);
   const aSubmit = useKeptSubmit(s, a);
   return (
     <form action={a} onSubmit={aSubmit} className="space-y-4" data-establishment-edit>

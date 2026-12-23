@@ -3,7 +3,18 @@
  * Minutes entières, aucune base de données, aucun montant.
  * Une journée de service va de 5 h à 5 h le lendemain : une heure avant 5 h compte après minuit (fermetures tardives).
  */
-import { LATE_TOLERANCE_MINUTES, SERVICE_DAY_CUTOFF_HOUR, parisHHMM, type ClockKind, type ClockSession } from "./clock";
+import {
+  LATE_TOLERANCE_MINUTES,
+  NIGHT_SERVICE_MAX_MS,
+  SERVICE_DAY_CUTOFF_HOUR,
+  bestShift,
+  parisDate,
+  parisHHMM,
+  serviceDay,
+  sessionRange,
+  type ClockKind,
+  type ClockSession,
+} from "./clock";
 
 /** « HH:MM » → minutes depuis le début de la journée de service (avant 5 h : +24 h). */
 export function serviceMinutes(hhmm: string): number {
@@ -39,26 +50,13 @@ export function assignSessions(
   const byShift = new Map<string, ClockSession[]>(shifts.map((s) => [s.id, []]));
   const unassigned: ClockSession[] = [];
   const nowMin = instantMinutes(now);
+  const ranges = shifts.map(shiftRange);
   for (const se of sessions) {
     if (!shifts.length) {
       unassigned.push(se);
       continue;
     }
-    const a = instantMinutes(se.start);
-    const b = se.end ? Math.max(a, instantMinutes(se.end)) : Math.max(a, nowMin);
-    let best = shifts[0]!,
-      bestOverlap = -1,
-      bestGap = Infinity;
-    for (const s of shifts) {
-      const r = shiftRange(s);
-      const overlap = Math.max(0, Math.min(b, r.end) - Math.max(a, r.start));
-      const gap = Math.abs(a - r.start);
-      if (overlap > bestOverlap || (overlap === bestOverlap && gap < bestGap)) {
-        best = s;
-        bestOverlap = overlap;
-        bestGap = gap;
-      }
-    }
+    const best = shifts[bestShift(sessionRange(se, nowMin), ranges)]!;
     byShift.get(best.id)!.push(se);
   }
   return { byShift, unassigned };
@@ -177,7 +175,10 @@ export function emargementStatus(input: {
   const { shift, validated, noShow, sessions, day, today, now } = input;
   if (!shift) return "sans_shift";
   if (validated) return noShow ? "absent_valide" : "valide";
-  if (sessions.some((s) => !s.end)) return "en_cours";
+  // Journée passée restée sans départ : un oubli à traiter, pas un service « en cours » (hors service de nuit d'hier).
+  const openFrom = sessions.filter((s) => !s.end).map((s) => s.start.getTime());
+  if (openFrom.length && (day >= today || now.getTime() - Math.min(...openFrom) < NIGHT_SERVICE_MAX_MS))
+    return "en_cours";
   if (day > today) return "a_venir";
   if (day === today && !sessions.length && instantMinutes(now) < shiftRange(shift).end) {
     return instantMinutes(now) > shiftRange(shift).start + LATE_TOLERANCE_MINUTES ? "en_retard" : "a_venir";
@@ -226,4 +227,17 @@ export function missedClockDue(start: string, nowHHMM: string): boolean {
   };
   const late = svc(nowHHMM) - svc(start);
   return late >= MISSED_CLOCK_AFTER_MINUTES && late <= MISSED_CLOCK_WINDOW_MINUTES;
+}
+
+/**
+ * Audit applis 23/12 (v0.839) : entre minuit et 5 h, la borne montre encore les shifts de la veille (journée de
+ * service). Sans le dire, « Alex n'a pas pointé pour le service de 11 h 00 » à 1 h 30 se lisait comme une absence du
+ * jour. Renvoie « mardi 22 décembre » dans ce cas, sinon null.
+ */
+export function kioskEveLabel(now: Date): string | null {
+  const day = serviceDay(now);
+  if (day === parisDate(now)) return null;
+  return new Intl.DateTimeFormat("fr-FR", { timeZone: "UTC", weekday: "long", day: "numeric", month: "long" }).format(
+    new Date(`${day}T12:00:00Z`),
+  );
 }

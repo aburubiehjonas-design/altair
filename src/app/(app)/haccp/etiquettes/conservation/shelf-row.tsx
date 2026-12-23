@@ -2,6 +2,7 @@
 import { memo, startTransition, useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import type { FormState } from "@/components/ui/action-form";
 import { saveShelfLifeAction } from "../actions";
+import { sansCoupure } from "@/lib/web/coupure-reseau";
 
 const idle: FormState = { status: "idle", message: null };
 
@@ -47,7 +48,7 @@ export function ShelfList({ target, rows, canManage }: { target: Target; rows: S
     forms.current.set(id, f);
     setStates((m) => ({ ...m, [id]: { pending: true, s: m[id]?.s ?? idle, n: (m[id]?.n ?? 0) + 1 } }));
     startTransition(async () => {
-      const s = await saveShelfLifeAction(idle, fd);
+      const s = await sansCoupure(saveShelfLifeAction)(idle, fd);
       startTransition(() => setStates((m) => ({ ...m, [id]: { pending: false, s, n: (m[id]?.n ?? 0) + 1 } })));
     });
   }, []);

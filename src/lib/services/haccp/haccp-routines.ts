@@ -30,6 +30,8 @@ import { isMoment } from "@/lib/ops/service";
 import { proofPhoto } from "@/lib/services/haccp/photo-proof";
 
 import { offlineTime, type OfflineMark } from "@/lib/haccp/offline-time";
+import { correctiveTextProblem } from "@/lib/haccp/corrective-text";
+import { openRecordedNcTx } from "@/lib/services/haccp/haccp-corrective";
 export type { OfflineMark };
 
 const isUuid = (v: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
@@ -73,8 +75,9 @@ async function cancelRow(
     const [row] = await tx
       .update(table)
       .set({ cancelledAt: new Date(), cancelledBy: ctx.userId, cancelReason: why.slice(0, 300) })
-      .where(eq(table.id, id))
+      .where(and(eq(table.id, id), isNull(table.cancelledAt)))
       .returning();
+    if (!row) throw new HaccpError("Cet enregistrement est déjà annulé.");
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
       userId: ctx.userId,
@@ -1170,13 +1173,14 @@ export async function listFryers(ctx: AccessContext, establishmentId: string, db
  */
 export async function recordOilCheck(
   ctx: AccessContext,
-  input: z.input<typeof oilCheckSchema> & { offline?: OfflineMark | null },
+  input: z.input<typeof oilCheckSchema> & { offline?: OfflineMark | null; clientRef?: string | null },
   dbx: DB = defaultDb,
   now: Date = new Date(),
 ) {
   assertPermission(ctx, "haccp.record");
-  const checkedAt = input.offline ? offlineTime(input.offline, now) : null;
-  const clientRef = input.offline?.clientRef ?? null;
+  const checkedAt = input.offline ? offlineTime(input.offline, now, hasPermission(ctx, "haccp.manage")) : null;
+  // Tour 12 HACCP (v0.880) : l'envoi en ligne porte aussi l'identifiant d'appareil (renvoi après un délai dépassé).
+  const clientRef = input.offline?.clientRef ?? (input.clientRef && isUuid(input.clientRef) ? input.clientRef : null);
   const data = oilCheckSchema.parse(input);
   await requireEstablishment(ctx, data.establishmentId, dbx);
   const [fryer] = await dbx
@@ -1200,6 +1204,8 @@ export async function recordOilCheck(
     throw new HaccpError(
       `Non conforme (${check.problems.join(", ")}) : indiquez l'action corrective (huile changée, thermostat baissé…).`,
     );
+  if (!check.conform && correctiveTextProblem(data.correctiveAction))
+    throw new HaccpError(`Action corrective : ${correctiveTextProblem(data.correctiveAction)}`);
   return dbx.transaction(async (tx) => {
     const [row] = await tx
       .insert(schema.oilChecks)
@@ -1237,6 +1243,16 @@ export async function recordOilCheck(
       entityId: row.id,
       after: row,
     });
+    if (!row.conform)
+      await openRecordedNcTx(tx, ctx, {
+        establishmentId: data.establishmentId,
+        source: "huile",
+        sourceId: row.id,
+        title: `Friteuse « ${fryer.name} » : huile non conforme (${check.problems.join(", ")})`,
+        action: row.correctiveAction,
+        href: `/haccp/huiles?e=${data.establishmentId}`,
+        detectedAt: row.checkedAt,
+      });
     return row;
   });
 }

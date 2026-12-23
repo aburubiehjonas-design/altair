@@ -1,0 +1,49 @@
+import { readdirSync, readFileSync, statSync } from "node:fs";
+import path from "node:path";
+import { describe, expect, it } from "vitest";
+
+/**
+ * Chantier HACCP du 23/12 : une coupure de réseau pendant un envoi ne fait plus perdre la saisie (page d'erreur).
+ * Chaque formulaire HACCP passe son action par `sansCoupure`, sauf ceux qui gardent déjà la saisie sur l'appareil
+ * (file hors ligne : nettoyage, bandeau d'envoi).
+ */
+const ROOT = "src/app/(app)/haccp";
+const OWN_FALLBACK = new Set(["offline-sync.tsx", "nettoyage/cleaning-form.tsx"]);
+const walk = (d: string): string[] =>
+  readdirSync(d).flatMap((n) => {
+    const p = path.join(d, n);
+    return statSync(p).isDirectory() ? walk(p) : p.endsWith(".tsx") ? [p] : [];
+  });
+
+describe("HACCP : saisie gardée en cas de coupure de réseau", () => {
+  it("chaque useActionState passe par sansCoupure", () => {
+    const bad: string[] = [];
+    for (const f of walk(ROOT)) {
+      const rel = path.relative(ROOT, f).split(path.sep).join("/");
+      if (OWN_FALLBACK.has(rel)) continue;
+      const src = readFileSync(f, "utf8");
+      for (const m of src.matchAll(/useActionState\(\s*([^\s,(]+)/g))
+        if (m[1] !== "sansCoupure") bad.push(`${rel}: ${m[1]}`);
+    }
+    expect(bad).toEqual([]);
+  });
+  it("durées de conservation : l'envoi ligne par ligne est protégé", () => {
+    expect(readFileSync(`${ROOT}/etiquettes/conservation/shelf-row.tsx`, "utf8")).toContain(
+      "sansCoupure(saveShelfLifeAction)",
+    );
+  });
+  it("Wi-Fi sans Internet : tournée, nettoyage et saisies gardées partent avec un délai (tour 11)", () => {
+    const sync = readFileSync(`${ROOT}/offline-sync.tsx`, "utf8");
+    for (const a of ["recordCleaningAction", "syncOfflineHaccpAction", "syncOfflineReadingsAction"])
+      expect(sync).toMatch(new RegExp(String.raw`avecDelai\(\s*${a}\(`));
+    expect(readFileSync(`${ROOT}/round-form.tsx`, "utf8")).toMatch(/avecDelai\(\s*submitRoundAction\(/);
+    for (const [f, a] of [
+      ["huiles/oil-form.tsx", "recordOilAction"],
+      ["refroidissement/cooling-forms.tsx", "coolingMeasureAction"],
+    ]) {
+      const src = readFileSync(`${ROOT}/${f}`, "utf8");
+      expect(src).toMatch(new RegExp(String.raw`avecDelai\(\s*${a}\(`));
+      expect(src).toContain('fd.set("clientRef", clientRef)');
+    }
+  });
+});

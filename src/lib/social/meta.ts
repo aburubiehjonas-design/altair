@@ -63,16 +63,30 @@ export type MetaConnection = { token: string; pageId: string; igUserId: string |
 const isId = (v: unknown): v is string => typeof v === "string" && /^\d{3,30}$/.test(v);
 const str = (v: unknown, max: number) => (typeof v === "string" && v.trim() ? v.trim().slice(0, max) : null);
 
+/** L'envoi qui met la publication en ligne n'a pas eu de réponse : le refaire tout seul pourrait la publier deux fois. */
+const UNCERTAIN =
+  "Meta n'a pas répondu à temps : la publication est peut-être déjà en ligne. Regardez sur le réseau avant de la relancer.";
+
+/** Connexion jamais établie (adresse introuvable, refus, délai de connexion) : rien n'est parti, un nouvel essai est sans risque. */
+export function neverSent(e: unknown): boolean {
+  const code = ((e as { cause?: { code?: unknown } } | null)?.cause ?? (e as { code?: unknown } | null))?.code;
+  return ["ENOTFOUND", "EAI_AGAIN", "ECONNREFUSED", "EHOSTUNREACH", "ENETUNREACH", "UND_ERR_CONNECT_TIMEOUT"].includes(
+    String(code),
+  );
+}
+
+/** `goesLive` : cette demande met la publication en ligne ; sans réponse claire, elle n'est jamais rejouée automatiquement. */
 async function call(
   fetcher: MetaFetcher,
   token: string | null,
   method: "GET" | "POST",
   path: string,
   params: Record<string, string>,
+  goesLive = false,
 ): Promise<Record<string, unknown>> {
   const qs = new URLSearchParams(params).toString();
   const url = method === "GET" ? `${BASE}${path}${qs ? `?${qs}` : ""}` : `${BASE}${path}`;
-  let res;
+  let res, raw;
   try {
     res = await fetcher(url, {
       method,
@@ -82,10 +96,11 @@ async function call(
       },
       ...(method === "POST" ? { body: qs } : {}),
     });
-  } catch {
+    raw = await res.text();
+  } catch (e) {
+    if (goesLive && !neverSent(e)) throw new MetaError(UNCERTAIN);
     throw new MetaError("Meta injoignable (réseau).", true);
   }
-  const raw = await res.text();
   let body: Record<string, unknown> = {};
   try {
     body = raw ? (JSON.parse(raw) as Record<string, unknown>) : {};
@@ -93,6 +108,8 @@ async function call(
     /* réponse non JSON */
   }
   if (res.status >= 200 && res.status < 300) return body;
+  // Panne d'un relais (502, 504…) sans message de Meta : impossible de savoir si la publication est passée.
+  if (goesLive && res.status >= 500 && !body.error) throw new MetaError(UNCERTAIN);
   const err = (body.error ?? {}) as { message?: unknown; code?: unknown };
   const msg = typeof err.message === "string" ? err.message.slice(0, 200) : `HTTP ${res.status}`;
   if (res.status === 401 || err.code === 190)
@@ -314,8 +331,8 @@ export async function publishInstagram(
     creation = box.id;
   }
   await waitContainer(fetcher, c.token, creation, wait);
-  const pub = await call(fetcher, c.token, "POST", `/${c.igUserId}/media_publish`, { creation_id: creation });
-  if (!isId(pub.id)) throw new MetaError("Réponse Meta inattendue (publication Instagram).", true);
+  const pub = await call(fetcher, c.token, "POST", `/${c.igUserId}/media_publish`, { creation_id: creation }, true);
+  if (!isId(pub.id)) throw new MetaError(UNCERTAIN);
   let permalink: string | null = null;
   try {
     const m = await call(fetcher, c.token, "GET", `/${pub.id}`, { fields: "permalink" });
@@ -342,7 +359,7 @@ export async function publishFacebook(
       published: "false",
     });
     if (!isId(photo.id)) throw new MetaError("Réponse Meta inattendue (photo de la story).", true);
-    const st = await call(fetcher, c.token, "POST", `/${c.pageId}/photo_stories`, { photo_id: photo.id });
+    const st = await call(fetcher, c.token, "POST", `/${c.pageId}/photo_stories`, { photo_id: photo.id }, true);
     postId = typeof st.post_id === "string" && /^[\d_]{3,60}$/.test(st.post_id) ? st.post_id : photo.id;
   } else if (kind === "carrousel") {
     const media: Record<string, string> = {};
@@ -352,13 +369,20 @@ export async function publishFacebook(
       if (!isId(ph.id)) throw new MetaError("Réponse Meta inattendue (photo de la publication).", true);
       media[`attached_media[${i++}]`] = JSON.stringify({ media_fbid: ph.id });
     }
-    const b = await call(fetcher, c.token, "POST", `/${c.pageId}/feed`, { message: caption, ...media });
+    const b = await call(fetcher, c.token, "POST", `/${c.pageId}/feed`, { message: caption, ...media }, true);
     postId = typeof b.id === "string" && /^[\d_]{3,60}$/.test(b.id) ? b.id : null;
   } else {
-    const b = await call(fetcher, c.token, "POST", `/${c.pageId}/photos`, { url: imageUrls[0]!, message: caption });
+    const b = await call(
+      fetcher,
+      c.token,
+      "POST",
+      `/${c.pageId}/photos`,
+      { url: imageUrls[0]!, message: caption },
+      true,
+    );
     postId = typeof b.post_id === "string" && /^[\d_]{3,60}$/.test(b.post_id) ? b.post_id : isId(b.id) ? b.id : null;
   }
-  if (!postId) throw new MetaError("Réponse Meta inattendue (publication Facebook).", true);
+  if (!postId) throw new MetaError(UNCERTAIN);
   let permalink: string | null = null;
   if (kind !== "story") {
     try {
@@ -400,6 +424,7 @@ export async function publishInstagramReel(
   for (let i = 0; i < 12; i++) {
     const s = await call(fetcher, c.token, "GET", `/${creation}`, { fields: "status_code" });
     if (s.status_code === "FINISHED") break;
+    if (s.status_code === "PUBLISHED") throw new MetaError("Cette vidéo est déjà en ligne sur Instagram.");
     if (s.status_code === "ERROR" || s.status_code === "EXPIRED")
       throw new MetaError(
         "Instagram n'a pas pu lire la vidéo (MP4 ou MOV en H.264 ou HEVC, son AAC, 3 s à 15 min) : exportez-la de nouveau.",
@@ -407,8 +432,8 @@ export async function publishInstagramReel(
     if (i === 11) return { pending: creation };
     await wait(10_000);
   }
-  const pub = await call(fetcher, c.token, "POST", `/${c.igUserId}/media_publish`, { creation_id: creation });
-  if (!isId(pub.id)) throw new MetaError("Réponse Meta inattendue (publication du reel).", true);
+  const pub = await call(fetcher, c.token, "POST", `/${c.igUserId}/media_publish`, { creation_id: creation }, true);
+  if (!isId(pub.id)) throw new MetaError(UNCERTAIN);
   let permalink: string | null = null;
   try {
     const m = await call(fetcher, c.token, "GET", `/${pub.id}`, { fields: "permalink" });
@@ -426,8 +451,15 @@ export async function publishFacebookVideo(
   caption: string,
   fetcher: MetaFetcher = defaultFetcher(),
 ): Promise<Published> {
-  const b = await call(fetcher, c.token, "POST", `/${c.pageId}/videos`, { file_url: videoUrl, description: caption });
-  if (!isId(b.id)) throw new MetaError("Réponse Meta inattendue (vidéo Facebook).", true);
+  const b = await call(
+    fetcher,
+    c.token,
+    "POST",
+    `/${c.pageId}/videos`,
+    { file_url: videoUrl, description: caption },
+    true,
+  );
+  if (!isId(b.id)) throw new MetaError(UNCERTAIN);
   let permalink: string | null = null;
   try {
     const m = await call(fetcher, c.token, "GET", `/${b.id}`, { fields: "permalink_url" });

@@ -25,6 +25,7 @@
  *
  * Tous les montants passent par `Money` (aucun flottant).
  */
+import { sansAccent } from "@/lib/format/sans-accent";
 import { Money, toDecimal } from "@/lib/finance";
 
 /* ------------------------------------------------------------------ Types de titres */
@@ -120,7 +121,7 @@ export function ruleFor(day: string, rules: readonly TransportRule[] = TRANSPORT
 
 /* ------------------------------------------------------------------ Dates */
 
-const MONTH_RE = /^\d{4}-(0[1-9]|1[0-2])$/;
+const MONTH_RE = /^(19|20|21)\d{2}-(0[1-9]|1[0-2])$/;
 export function monthFirst(month: string) {
   if (!MONTH_RE.test(month)) throw new Error(`Mois invalide : ${month}`);
   return `${month}-01`;
@@ -536,13 +537,8 @@ export function readPassText(text: string): {
  */
 export function holderMatches(holder: string | undefined, firstName: string, lastName: string): boolean | null {
   if (!holder) return null;
-  const n = (s: string) =>
-    s
-      .normalize("NFD")
-      .replace(/[\u0300-\u036f]/g, "")
-      .toLowerCase();
-  const h = n(holder);
-  return h.includes(n(firstName)) && h.includes(n(lastName));
+  const h = sansAccent(holder);
+  return h.includes(sansAccent(firstName)) && h.includes(sansAccent(lastName));
 }
 
 /**

@@ -5,18 +5,18 @@ Fichier généré par `pnpm db:dictionnaire` (scripts/dictionnaire-donnees.ts) d
 `src/lib/db/schema/`. Colonnes « personnel » et « secret » : même classement qu'Admin ALTAIR › Base de données
 (jamais affichées en clair).
 
-313 tables, 4185 colonnes, 1103 clés étrangères, 1410 index, 578 contrôles, 141 déclencheurs.
+319 tables, 4261 colonnes, 1121 clés étrangères, 1432 index, 583 contrôles, 141 déclencheurs.
 
 | Domaine | Tables | Schéma des relations |
 |---|---|---|
 | [Comptes et sécurité](#securite) | 19 | [erd/securite.mmd](erd/securite.mmd) |
 | [Structure](#structure) | 24 | [erd/structure.mmd](erd/structure.mmd) |
-| [RH et planning](#rh) | 44 | [erd/rh.mmd](erd/rh.mmd) |
+| [RH et planning](#rh) | 48 | [erd/rh.mmd](erd/rh.mmd) |
 | [HACCP et hygiène](#haccp) | 57 | [erd/haccp.mmd](erd/haccp.mmd) |
 | [Achats et stocks](#achats) | 61 | [erd/achats.mmd](erd/achats.mmd) |
-| [Finance et ventes](#finance) | 34 | [erd/finance.mmd](erd/finance.mmd) |
+| [Finance et ventes](#finance) | 35 | [erd/finance.mmd](erd/finance.mmd) |
 | [Clients et marketing](#clients) | 51 | [erd/clients.mmd](erd/clients.mmd) |
-| [Outils et automatisations](#outils) | 23 | [erd/outils.mmd](erd/outils.mmd) |
+| [Outils et automatisations](#outils) | 24 | [erd/outils.mmd](erd/outils.mmd) |
 
 <a id="securite"></a>
 
@@ -1159,6 +1159,7 @@ Salariés, contrats, planning, pointage, paie (export).
 | [hour_bank_adjustments](#t-hour_bank_adjustments) | Bande d'heures : corrections et reports d'une année sur la suivante (v0.295, sous-menu RH). | 11 | RLS par organisation |
 | [hygiene_rule_signatures](#t-hygiene_rule_signatures) | Règles d'hygiène du personnel signées à l'écran (v0.387, HACCP › Personnel) : texte signé gardé tel quel avec la signature (preuve), une ligne par signature (jamais modifiée). | 11 | RLS par organisation |
 | [job_openings](#t-job_openings) | Poste à pourvoir (recrutement). | 14 | RLS par organisation |
+| [job_sheets](#t-job_sheets) | Fiche de poste (Administratif, v0.801) : une fiche par métier et par établissement, écrite dans ALTAIR (`mission` et `sections`) ou importée en PDF (chiffré). | 15 | RLS par organisation |
 | [leave_adjustments](#t-leave_adjustments) | Reprise ou correction d'un compteur (secours) : solde repris d'un ancien logiciel ou d'un bulletin, régularisation. | 9 | RLS par organisation |
 | [leave_settings](#t-leave_settings) | Réglages des compteurs de congés d'un établissement (absence de ligne = jours ouvrables, heures sup payées). | 6 | RLS par organisation |
 | [onboarding_items](#t-onboarding_items) | Parcours d'intégration d'un salarié : une ligne par étape, cochée à la main ou constatée automatiquement. | 12 | RLS par organisation |
@@ -1176,9 +1177,12 @@ Salariés, contrats, planning, pointage, paie (export).
 | [planning_signature_requests](#t-planning_signature_requests) | Envois à signer (v0.272) : le responsable envoie une semaine terminée ou un mois entier à signer ; le salarié reçoit un e-mail et signe la période en une fois dans « Mon planning ». | 11 | RLS par organisation |
 | [planning_signatures](#t-planning_signatures) | Signature du planning de la semaine par le salarié (v0.267) : une par salarié et par semaine publiée. | 13 | RLS par organisation |
 | [planning_weeks](#t-planning_weeks) | Publication d'une semaine de planning par établissement (semaine = lundi). | 12 | RLS par organisation |
+| [sales_guides](#t-sales_guides) | Étapes de vente de l'établissement et réglages du QCM (Administratif, v0.804). | 14 | RLS par organisation |
+| [sales_quiz_answers](#t-sales_quiz_answers) | Réponses d'un salarié à un QCM, une seule fois. | 8 | RLS par organisation |
+| [sales_quizzes](#t-sales_quizzes) | QCM d'un jour donné : questions figées à la première ouverture (la bonne réponse est en premier). | 8 | RLS par organisation |
 | [shift_templates](#t-shift_templates) | Shifts prédéfinis d'un établissement (Matin 10:00–15:00…) pour planifier en un clic ou par glisser-déposer. | 16 | RLS par organisation |
 | [shifts](#t-shifts) | Shift planifié (lot 4, étape 2). | 23 | RLS par organisation |
-| [signature_requests](#t-signature_requests) | Signature électronique simple d'un document RH par le salarié : lien personnel envoyé par e-mail (SHA-256 du jeton en base), code à usage unique envoyé à la même adresse, document figé à l'envoi (empreinte SHA-256), j… | 32 | RLS par organisation |
+| [signature_requests](#t-signature_requests) | Signature électronique simple d'un document RH par le salarié : lien personnel envoyé par e-mail (SHA-256 du jeton en base), code à usage unique envoyé à la même adresse, document figé à l'envoi (empreinte SHA-256), j… | 34 | RLS par organisation |
 | [skills](#t-skills) | Compétence du référentiel de l'organisation (équipe vide = toutes). | 7 | RLS par organisation |
 | [staff_meals](#t-staff_meals) | Repas du personnel saisi depuis la fiche technique du plat : offert, au coût de revient ou à prix libre, par bénéficiaire. | 21 | RLS par organisation |
 
@@ -1844,6 +1848,36 @@ Index : `job_openings_created_by_fkx` `btree (created_by)` ; `job_openings_estab
 
 Contrôles : `job_openings_contract_kind_ck` `CHECK ((contract_kind = ANY (ARRAY['cdi'::text, 'cdd'::text, 'extra'::text, 'saisonnier'::text, 'apprentissage'::text, 'professionnalisation'::text, 'stage'::text, 'dirigeant'::text])))` ; `job_openings_hours_ck` `CHECK (((weekly_hours IS NULL) OR ((weekly_hours > (0)::numeric) AND (weekly_hours <= (48)::numeric))))` ; `job_openings_status_ck` `CHECK ((status = ANY (ARRAY['ouvert'::text, 'pourvu'::text, 'ferme'::text])))`.
 
+<a id="t-job_sheets"></a>
+
+### job_sheets
+
+Fiche de poste (Administratif, v0.801) : une fiche par métier et par établissement, écrite dans ALTAIR (`mission` et `sections`) ou importée en PDF (chiffré).
+
+| Colonne | Type | Vide permis | Défaut | Classe |
+|---|---|---|---|---|
+| `id` | uuid | non | `gen_random_uuid()` |  |
+| `organization_id` | uuid | non |  |  |
+| `establishment_id` | uuid | non |  |  |
+| `title` | text | non |  |  |
+| `team` | text | non |  |  |
+| `positions` | text[] | non | `'{}'::text[]` |  |
+| `mission` | text | non | `''::text` |  |
+| `sections` | jsonb | non | `'{}'::jsonb` |  |
+| `version` | integer | non | `1` |  |
+| `pdf` | bytea | oui |  |  |
+| `pdf_name` | text | oui |  |  |
+| `archived_at` | timestamptz | oui |  |  |
+| `created_by` | uuid | non |  |  |
+| `updated_at` | timestamptz | non | `now()` |  |
+| `created_at` | timestamptz | non | `now()` |  |
+
+Clés étrangères : `created_by` → users(id), suppression aucune action ; `establishment_id` → establishments(id), suppression en cascade ; `organization_id` → organizations(id), suppression en cascade.
+
+Index : `job_sheets_created_by_fkx` `btree (created_by)` ; `job_sheets_est_idx` `btree (organization_id, establishment_id)` ; `job_sheets_establishment_fkx` `btree (establishment_id)` ; `job_sheets_pkey` (clé primaire) `btree (id)`.
+
+Contrôles : `job_sheets_pdf_ck` `CHECK (((pdf IS NULL) = (pdf_name IS NULL)))` ; `job_sheets_version_ck` `CHECK ((version >= 1))`.
+
 <a id="t-leave_adjustments"></a>
 
 ### leave_adjustments
@@ -2174,7 +2208,7 @@ Dernière version du planning envoyée à chaque salarié pour une semaine publi
 
 Clés étrangères : `employee_id` → employees(id), suppression en cascade ; `establishment_id` → establishments(id), suppression en cascade ; `organization_id` → organizations(id), suppression en cascade ; `organization_id, employee_id` → employees(organization_id, id), suppression en cascade.
 
-Index : `planning_notices_est_idx` `btree (establishment_id, week_start)` ; `planning_notices_org_idx` `btree (organization_id, week_start)` ; `planning_notices_pkey` (clé primaire) `btree (id)` ; `planning_notices_uq` (unique) `btree (employee_id, week_start)`.
+Index : `planning_notices_est_idx` `btree (establishment_id, week_start)` ; `planning_notices_org_idx` `btree (organization_id, week_start)` ; `planning_notices_pkey` (clé primaire) `btree (id)` ; `planning_notices_uq` (unique) `btree (employee_id, week_start, establishment_id)`.
 
 <a id="t-planning_rest_prefills"></a>
 
@@ -2274,6 +2308,79 @@ Publication d'une semaine de planning par établissement (semaine = lundi).
 Clés étrangères : `establishment_id` → establishments(id), suppression en cascade ; `organization_id` → organizations(id), suppression en cascade ; `published_by` → users(id), suppression aucune action.
 
 Index : `planning_weeks_organization_id_fk_idx` `btree (organization_id)` ; `planning_weeks_pkey` (clé primaire) `btree (id)` ; `planning_weeks_published_by_fkx` `btree (published_by)` ; `planning_weeks_uq` (unique) `btree (establishment_id, week_start)`.
+
+<a id="t-sales_guides"></a>
+
+### sales_guides
+
+Étapes de vente de l'établissement et réglages du QCM (Administratif, v0.804).
+
+| Colonne | Type | Vide permis | Défaut | Classe |
+|---|---|---|---|---|
+| `establishment_id` | uuid | non |  |  |
+| `organization_id` | uuid | non |  |  |
+| `steps` | jsonb | non |  |  |
+| `version` | integer | non | `1` |  |
+| `quiz_enabled` | boolean | non | `false` |  |
+| `quiz_since` | date | oui |  |  |
+| `quiz_size` | integer | non | `10` |  |
+| `quiz_days` | int4[] | non | `'{1}'::integer[]` |  |
+| `quiz_positions` | text[] | non | `'{}'::text[]` |  |
+| `quiz_draw` | integer | non | `0` |  |
+| `quiz_custom` | jsonb | non | `'[]'::jsonb` |  |
+| `updated_by` | uuid | non |  |  |
+| `updated_at` | timestamptz | non | `now()` |  |
+| `created_at` | timestamptz | non | `now()` |  |
+
+Clés étrangères : `establishment_id` → establishments(id), suppression en cascade ; `organization_id` → organizations(id), suppression en cascade ; `updated_by` → users(id), suppression aucune action.
+
+Index : `sales_guides_organization_fkx` `btree (organization_id)` ; `sales_guides_pkey` (clé primaire) `btree (establishment_id)` ; `sales_guides_updated_by_fkx` `btree (updated_by)`.
+
+Contrôles : `sales_guides_days_ck` `CHECK ((quiz_days <@ '{1,2,3,4,5,6,7}'::integer[]))` ; `sales_guides_size_ck` `CHECK ((quiz_size = ANY (ARRAY[10, 20])))`.
+
+<a id="t-sales_quiz_answers"></a>
+
+### sales_quiz_answers
+
+Réponses d'un salarié à un QCM, une seule fois.
+
+| Colonne | Type | Vide permis | Défaut | Classe |
+|---|---|---|---|---|
+| `id` | uuid | non | `gen_random_uuid()` |  |
+| `organization_id` | uuid | non |  |  |
+| `quiz_id` | uuid | non |  |  |
+| `employee_id` | uuid | non |  |  |
+| `picks` | int4[] | non |  |  |
+| `correct` | integer | non |  |  |
+| `total` | integer | non |  |  |
+| `created_at` | timestamptz | non | `now()` |  |
+
+Clés étrangères : `employee_id` → employees(id), suppression en cascade ; `organization_id` → organizations(id), suppression en cascade ; `quiz_id` → sales_quizzes(id), suppression en cascade.
+
+Index : `sales_quiz_answers_employee_fkx` `btree (employee_id)` ; `sales_quiz_answers_organization_fkx` `btree (organization_id)` ; `sales_quiz_answers_pkey` (clé primaire) `btree (id)` ; `sales_quiz_answers_uq` (unique) `btree (quiz_id, employee_id)`.
+
+Contrôles : `sales_quiz_answers_ck` `CHECK (((correct >= 0) AND (correct <= total) AND (cardinality(picks) = total)))`.
+
+<a id="t-sales_quizzes"></a>
+
+### sales_quizzes
+
+QCM d'un jour donné : questions figées à la première ouverture (la bonne réponse est en premier).
+
+| Colonne | Type | Vide permis | Défaut | Classe |
+|---|---|---|---|---|
+| `id` | uuid | non | `gen_random_uuid()` |  |
+| `organization_id` | uuid | non |  |  |
+| `establishment_id` | uuid | non |  |  |
+| `day` | date | non |  |  |
+| `steps_version` | integer | non |  |  |
+| `questions` | jsonb | non |  |  |
+| `step_titles` | jsonb | non |  |  |
+| `created_at` | timestamptz | non | `now()` |  |
+
+Clés étrangères : `establishment_id` → establishments(id), suppression en cascade ; `organization_id` → organizations(id), suppression en cascade.
+
+Index : `sales_quizzes_organization_fkx` `btree (organization_id)` ; `sales_quizzes_pkey` (clé primaire) `btree (id)` ; `sales_quizzes_uq` (unique) `btree (establishment_id, day)`.
 
 <a id="t-shift_templates"></a>
 
@@ -2384,10 +2491,12 @@ Signature électronique simple d'un document RH par le salarié : lien personnel
 | `drawn_signature` | bytea | oui |  | personnel |
 | `reminders_sent` | integer | non | `0` |  |
 | `last_reminder_at` | timestamptz | oui |  |  |
+| `job_sheet_id` | uuid | oui |  |  |
+| `job_sheet_version` | integer | oui |  |  |
 
-Clés étrangères : `created_by` → users(id), suppression aucune action ; `employee_id` → employees(id), suppression en cascade ; `establishment_id` → establishments(id), suppression en cascade ; `file_id` → employee_files(id), suppression mise à vide ; `organization_id` → organizations(id), suppression en cascade ; `organization_id, employee_id` → employees(organization_id, id), suppression en cascade.
+Clés étrangères : `created_by` → users(id), suppression aucune action ; `employee_id` → employees(id), suppression en cascade ; `establishment_id` → establishments(id), suppression en cascade ; `file_id` → employee_files(id), suppression mise à vide ; `job_sheet_id` → job_sheets(id), suppression mise à vide ; `organization_id` → organizations(id), suppression en cascade ; `organization_id, employee_id` → employees(organization_id, id), suppression en cascade.
 
-Index : `signature_requests_created_by_fkx` `btree (created_by)` ; `signature_requests_emp_idx` `btree (employee_id)` ; `signature_requests_establishment_id_fk_idx` `btree (establishment_id)` ; `signature_requests_file_id_fk_idx` `btree (file_id)` ; `signature_requests_organization_id_fk_idx` `btree (organization_id)` ; `signature_requests_pkey` (clé primaire) `btree (id)` ; `signature_requests_token_uq` (unique) `btree (token_hash)`.
+Index : `signature_requests_created_by_fkx` `btree (created_by)` ; `signature_requests_emp_idx` `btree (employee_id)` ; `signature_requests_establishment_id_fk_idx` `btree (establishment_id)` ; `signature_requests_file_id_fk_idx` `btree (file_id)` ; `signature_requests_job_sheet_idx` `btree (job_sheet_id)` ; `signature_requests_organization_id_fk_idx` `btree (organization_id)` ; `signature_requests_pkey` (clé primaire) `btree (id)` ; `signature_requests_token_uq` (unique) `btree (token_hash)`.
 
 Contrôles : `signature_requests_kind_ck` `CHECK ((kind ~ '^\S{1,80}$'::text))` ; `signature_requests_status_ck` `CHECK ((status = ANY (ARRAY['en_attente'::text, 'signe'::text, 'refuse'::text, 'annule'::text])))`.
 
@@ -3008,7 +3117,7 @@ Clés étrangères : `closed_by` → users(id), suppression aucune action ; `cre
 
 Index : `haccp_corrective_actions_closed_by_fkx` `btree (closed_by)` ; `haccp_corrective_actions_created_by_fkx` `btree (created_by)` ; `haccp_corrective_actions_dedup_uq` (unique) `btree (organization_id, dedup_key)` ; `haccp_corrective_actions_establishment_id_fk_idx` `btree (establishment_id)` ; `haccp_corrective_actions_open_idx` `btree (organization_id, establishment_id, detected_at) WHERE (closed_at IS NULL)` ; `haccp_corrective_actions_pkey` (clé primaire) `btree (id)` ; `haccp_corrective_actions_proposed_by_fkx` `btree (proposed_by)`.
 
-Contrôles : `haccp_corrective_actions_close_ck` `CHECK ((((closed_at IS NULL) = (action_taken IS NULL)) AND ((closed_at IS NULL) = (closed_by IS NULL))))` ; `haccp_corrective_actions_proposal_ck` `CHECK ((((proposed_at IS NULL) = (proposed_action IS NULL)) AND ((proposed_at IS NULL) = (proposed_by IS NULL))))` ; `haccp_corrective_actions_source_ck` `CHECK ((source = ANY (ARRAY['sonde_hors_plage'::text, 'sonde_muette'::text, 'releves_manquants'::text, 'nettoyage_manquant'::text, 'date_limite'::text, 'manuel'::text, 'rappel_produit'::text, 'nuisibles'::text, 'releve_hors_plage'::text, 'thermometre'::text, 'reception'::text, 'laboratoire'::text, 'rappel_fournisseur'::text, 'tiac'::text])))`.
+Contrôles : `haccp_corrective_actions_close_ck` `CHECK ((((closed_at IS NULL) = (action_taken IS NULL)) AND ((closed_at IS NULL) = (closed_by IS NULL))))` ; `haccp_corrective_actions_proposal_ck` `CHECK ((((proposed_at IS NULL) = (proposed_action IS NULL)) AND ((proposed_at IS NULL) = (proposed_by IS NULL))))` ; `haccp_corrective_actions_source_ck` `CHECK ((source = ANY (ARRAY['sonde_hors_plage'::text, 'sonde_muette'::text, 'releves_manquants'::text, 'nettoyage_manquant'::text, 'date_limite'::text, 'manuel'::text, 'rappel_produit'::text, 'nuisibles'::text, 'releve_hors_plage'::text, 'thermometre'::text, 'reception'::text, 'laboratoire'::text, 'rappel_fournisseur'::text, 'tiac'::text, 'huile'::text, 'temperature_produit'::text, 'refroidissement'::text])))`.
 
 Déclencheurs : `haccp_corrective_actions_guard`, `haccp_corrective_actions_no_truncate`.
 
@@ -6027,8 +6136,9 @@ Ventes de la caisse, banque, Pennylane, budgets, bénéfice.
 | [expense_entries](#t-expense_entries) | — | 24 | RLS par organisation |
 | [fixed_assets](#t-fixed_assets) | Registre des immobilisations et contrats de crédit-bail ou de location financière (v0.162). | 22 | RLS par organisation |
 | [forecast_events](#t-forecast_events) | Événements pris en compte dans les prévisions (v0.166, FIN-FORECAST-005) : salon, concert, match, travaux, ou période de vacances corrigée à la main. | 10 | RLS par organisation |
-| [monthly_budgets](#t-monthly_budgets) | Budget mensuel par établissement : objectifs saisis par la direction (jamais un chiffre réalisé). | 13 | RLS par organisation |
+| [monthly_budgets](#t-monthly_budgets) | Budget mensuel par établissement : objectifs saisis par la direction (jamais un chiffre réalisé). | 14 | RLS par organisation |
 | [nearby_events](#t-nearby_events) | Événements publics autour d'un établissement (v0.764) : « Que faire à Paris ? | 11 | commune |
+| [objective_sendings](#t-objective_sendings) | Envois automatiques d'Objectif et analyses (v0.805) : point de la semaine (lundi), bilan et plan du mois (le 1er). | 10 | RLS par organisation |
 | [pennylane_category_mappings](#t-pennylane_category_mappings) | Correspondance catégorie Pennylane → poste ALTAIR (v0.139, FIN-PENNY-001) par organisation. | 7 | RLS par organisation |
 | [pennylane_category_spreads](#t-pennylane_category_spreads) | — | 7 | RLS par organisation |
 | [pennylane_item_prices](#t-pennylane_item_prices) | Prix d'achat lus sur les lignes des factures fournisseurs Pennylane (recalculés à chaque synchronisation) : une ligne reliée à un article, quantité et prix HT ramenés à l'unité de stock. | 13 | RLS par organisation |
@@ -6344,12 +6454,13 @@ Budget mensuel par établissement : objectifs saisis par la direction (jamais un
 | `updated_by` | uuid | oui |  |  |
 | `created_at` | timestamptz | non | `now()` |  |
 | `updated_at` | timestamptz | non | `now()` |  |
+| `revenue_ttc` | numeric(19,4) | oui |  |  |
 
 Clés étrangères : `establishment_id` → establishments(id), suppression en cascade ; `organization_id` → organizations(id), suppression en cascade ; `updated_by` → users(id), suppression mise à vide.
 
 Index : `monthly_budgets_est_month_uq` (unique) `btree (establishment_id, month)` ; `monthly_budgets_org_idx` `btree (organization_id, month)` ; `monthly_budgets_pkey` (clé primaire) `btree (id)` ; `monthly_budgets_updated_by_fkx` `btree (updated_by)`.
 
-Contrôles : `monthly_budgets_month_ck` `CHECK ((EXTRACT(day FROM month) = (1)::numeric))` ; `monthly_budgets_values_ck` `CHECK ((((revenue_ht IS NULL) OR (revenue_ht >= (0)::numeric)) AND ((charges_ht IS NULL) OR (charges_ht >= (0)::numeric)) AND ((covers IS NULL) OR (covers >= 0)) AND ((food_cost_pct IS NULL) OR ((food_cost_pct >= (0)::numeric) AND (food_cost_pct <= (100)::numeric))) AND ((beverage_cost_pct IS NULL) OR ((beverage_cost_pct >= (0)::numeric) AND (beverage_cost_pct <= (100)::numeric))) AND ((labor_cost_pct IS NULL) OR ((labor_cost_pct >= (0)::numeric) AND (labor_cost_pct <= (100)::numeric)))))`.
+Contrôles : `monthly_budgets_month_ck` `CHECK ((EXTRACT(day FROM month) = (1)::numeric))` ; `monthly_budgets_values_ck` `CHECK ((((revenue_ht IS NULL) OR (revenue_ht >= (0)::numeric)) AND ((revenue_ttc IS NULL) OR (revenue_ttc >= (0)::numeric)) AND ((charges_ht IS NULL) OR (charges_ht >= (0)::numeric)) AND ((covers IS NULL) OR (covers >= 0)) AND ((food_cost_pct IS NULL) OR ((food_cost_pct >= (0)::numeric) AND (food_cost_pct <= (100)::numeric))) AND ((beverage_cost_pct IS NULL) OR ((beverage_cost_pct >= (0)::numeric) AND (beverage_cost_pct <= (100)::numeric))) AND ((labor_cost_pct IS NULL) OR ((labor_cost_pct >= (0)::numeric) AND (labor_cost_pct <= (100)::numeric)))))`.
 
 <a id="t-nearby_events"></a>
 
@@ -6374,6 +6485,29 @@ Contrôles : `monthly_budgets_month_ck` `CHECK ((EXTRACT(day FROM month) = (1)::
 Clés étrangères : `place` → weather_places(place), suppression en cascade.
 
 Index : `nearby_events_place_event_id_pk` (clé primaire) `btree (place, event_id)` ; `nearby_events_place_start_idx` `btree (place, starts_at)`.
+
+<a id="t-objective_sendings"></a>
+
+### objective_sendings
+
+Envois automatiques d'Objectif et analyses (v0.805) : point de la semaine (lundi), bilan et plan du mois (le 1er).
+
+| Colonne | Type | Vide permis | Défaut | Classe |
+|---|---|---|---|---|
+| `establishment_id` | uuid | non |  |  |
+| `organization_id` | uuid | non |  |  |
+| `week_on` | boolean | non | `false` |  |
+| `review_on` | boolean | non | `false` |  |
+| `plan_on` | boolean | non | `false` |  |
+| `recipients` | uuid[] | non | `'{}'::uuid[]` |  |
+| `last_week` | date | oui |  |  |
+| `last_month` | date | oui |  |  |
+| `updated_by` | uuid | oui |  |  |
+| `updated_at` | timestamptz | non | `now()` |  |
+
+Clés étrangères : `establishment_id` → establishments(id), suppression en cascade ; `organization_id` → organizations(id), suppression en cascade ; `updated_by` → users(id), suppression mise à vide.
+
+Index : `objective_sendings_organization_fkx` `btree (organization_id)` ; `objective_sendings_pkey` (clé primaire) `btree (establishment_id)` ; `objective_sendings_updated_by_fkx` `btree (updated_by)`.
 
 <a id="t-pennylane_category_mappings"></a>
 
@@ -8609,6 +8743,7 @@ Mail, automatisations, intelligence, intégrations, documents.
 | [automation_settings](#t-automation_settings) | Arrêt d'urgence : tant qu'il est actif, aucune règle ne tourne. | 5 | RLS par organisation |
 | [business_document_versions](#t-business_document_versions) | Fichiers remplacés d'un document (lot 12) : le fichier en cours reste sur business_documents ; chaque remplacement y range l'ancien. | 12 | RLS par organisation |
 | [business_documents](#t-business_documents) | Documents de l'établissement et leurs échéances (lot 8, étape 2) : assurances, bail, licences, contrôles, contrats. | 26 | RLS par organisation |
+| [directory_contacts](#t-directory_contacts) | Annuaire de l'établissement (Administratif, v0.801) : prestataires et numéros utiles. | 18 | RLS par organisation |
 | [email_attachments](#t-email_attachments) | Pièces jointes de la file d'e-mails (PDF seulement, 5 Mo au plus) : contenu vidé après l'envoi (purgeSentAttachments). | 7 | RLS par organisation |
 | [email_outbox](#t-email_outbox) | E-mails à envoyer (notifications, invitations, signatures) : file d'attente et historique. | 17 | RLS par organisation |
 | [feedback_comments](#t-feedback_comments) | Échanges d'une demande : messages du restaurant (commentaire), réponses de l'équipe ALTAIR (reponse), changements de statut. | 9 | RLS par organisation |
@@ -8909,6 +9044,37 @@ Clés étrangères : `created_by` → users(id), suppression aucune action ; `du
 Index : `business_documents_checklist_uq` (unique) `btree (organization_id, establishment_id, checklist_code) WHERE ((checklist_code IS NOT NULL) AND (checklist_code !~~ 'serie_%'::text) AND (archived_at IS NULL))` ; `business_documents_created_by_fkx` `btree (created_by)` ; `business_documents_duplicate_of_id_fk_idx` `btree (duplicate_of_id)` ; `business_documents_establishment_id_fk_idx` `btree (establishment_id)` ; `business_documents_org_idx` `btree (organization_id, establishment_id, expires_on)` ; `business_documents_pkey` (clé primaire) `btree (id)` ; `business_documents_replaced_by_id_fk_idx` `btree (replaced_by_id)` ; `business_documents_sha_idx` `btree (organization_id, sha256)`.
 
 Contrôles : `business_documents_notice_ck` `CHECK (((notice_on IS NULL) OR (expires_on IS NULL) OR (notice_on <= expires_on)))` ; `business_documents_reminder_ck` `CHECK (((reminder_days >= 0) AND (reminder_days <= 365)))` ; `business_documents_sensitivity_ck` `CHECK ((sensitivity = ANY (ARRAY['normal'::text, 'confidentiel'::text, 'restreint'::text])))` ; `business_documents_size_ck` `CHECK (((size IS NULL) OR (size <= 5242880)))`.
+
+<a id="t-directory_contacts"></a>
+
+### directory_contacts
+
+Annuaire de l'établissement (Administratif, v0.801) : prestataires et numéros utiles.
+
+| Colonne | Type | Vide permis | Défaut | Classe |
+|---|---|---|---|---|
+| `id` | uuid | non | `gen_random_uuid()` |  |
+| `organization_id` | uuid | non |  |  |
+| `establishment_id` | uuid | non |  |  |
+| `name` | text | non |  | personnel |
+| `trade` | text | non |  |  |
+| `contact_name` | text | oui |  | personnel |
+| `phone` | text | oui |  | personnel |
+| `email` | text | oui |  | personnel |
+| `siret` | text | oui |  |  |
+| `address_line` | text | oui |  | personnel |
+| `postal_code` | text | oui |  | personnel |
+| `city` | text | oui |  | personnel |
+| `note` | text | oui |  | personnel |
+| `urgent` | boolean | non | `false` |  |
+| `archived_at` | timestamptz | oui |  |  |
+| `created_by` | uuid | non |  |  |
+| `updated_at` | timestamptz | non | `now()` |  |
+| `created_at` | timestamptz | non | `now()` |  |
+
+Clés étrangères : `created_by` → users(id), suppression aucune action ; `establishment_id` → establishments(id), suppression en cascade ; `organization_id` → organizations(id), suppression en cascade.
+
+Index : `directory_contacts_created_by_fkx` `btree (created_by)` ; `directory_contacts_est_idx` `btree (organization_id, establishment_id)` ; `directory_contacts_establishment_fkx` `btree (establishment_id)` ; `directory_contacts_pkey` (clé primaire) `btree (id)`.
 
 <a id="t-email_attachments"></a>
 

@@ -6,9 +6,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { ZodError } from "zod";
 import { requirePage } from "@/lib/auth/session";
-import { PermissionDeniedError } from "@/lib/auth/permissions";
 import {
-  PlanningError,
   addShiftFromTemplate,
   setPlanningFavoriteAbsence,
   createShift,
@@ -36,6 +34,8 @@ import {
 import { addDays, mondayOf } from "@/lib/team/planning";
 import { pluriel } from "@/lib/format/pluriel";
 import type { ReplacementSuggestion } from "@/lib/team/replacement";
+import { asForm, asText, asTexts } from "@/lib/web/action-args";
+import { DomainError } from "@/lib/errors";
 
 export type ActionState = {
   status: "idle" | "success" | "error";
@@ -49,8 +49,7 @@ function toError(e: unknown): ActionState {
     for (const i of e.issues) fieldErrors[i.path.join(".") || "form"] ??= i.message;
     return { status: "error", message: [...new Set(Object.values(fieldErrors))].slice(0, 3).join(" · "), fieldErrors };
   }
-  if (e instanceof PlanningError || e instanceof PermissionDeniedError)
-    return { status: "error", message: e.message, fieldErrors: {} };
+  if (e instanceof DomainError) return { status: "error", message: e.message, fieldErrors: {} };
   console.error("[planning]", e);
   return { status: "error", message: "Erreur technique : rien n'a été enregistré.", fieldErrors: {} };
 }
@@ -59,6 +58,7 @@ const back = (f: FormData, date: string) =>
   `/planning?e=${encodeURIComponent(str(f, "establishmentId"))}&semaine=${mondayOf(date)}${str(f, "vue") === "jour" ? `&vue=jour&jour=${date}` : str(f, "vue") === "heures" ? "&vue=heures" : ""}`;
 
 export async function saveShiftAction(_p: ActionState, f: FormData): Promise<ActionState> {
+  f = asForm(f);
   const s = await requirePage("team.manage");
   const input = {
     establishmentId: str(f, "establishmentId"),
@@ -84,6 +84,7 @@ export async function saveShiftAction(_p: ActionState, f: FormData): Promise<Act
 }
 
 export async function deleteShiftAction(_p: ActionState, f: FormData): Promise<ActionState> {
+  f = asForm(f);
   const s = await requirePage("team.manage");
   try {
     await deleteShift(s.ctx, str(f, "id"));
@@ -95,6 +96,7 @@ export async function deleteShiftAction(_p: ActionState, f: FormData): Promise<A
 }
 
 export async function setAbsenceAction(_p: ActionState, f: FormData): Promise<ActionState> {
+  f = asForm(f);
   const s = await requirePage("team.manage");
   try {
     await setAbsence(s.ctx, {
@@ -113,6 +115,7 @@ export async function setAbsenceAction(_p: ActionState, f: FormData): Promise<Ac
 }
 
 export async function removeAbsenceAction(_p: ActionState, f: FormData): Promise<ActionState> {
+  f = asForm(f);
   const s = await requirePage("team.manage");
   try {
     await removeAbsence(s.ctx, str(f, "id"));
@@ -124,6 +127,7 @@ export async function removeAbsenceAction(_p: ActionState, f: FormData): Promise
 }
 
 export async function duplicateWeekAction(_p: ActionState, f: FormData): Promise<ActionState> {
+  f = asForm(f);
   const s = await requirePage("team.manage");
   const to = str(f, "week");
   try {
@@ -131,7 +135,7 @@ export async function duplicateWeekAction(_p: ActionState, f: FormData): Promise
     revalidatePath("/planning");
     return {
       status: "success",
-      message: `${pluriel(r.copied, "shift copié")} depuis la semaine précédente${r.skipped ? `, ${pluriel(r.skipped, "ignoré")} (absence, conflit ou salarié sans contrat)` : ""}.`,
+      message: `${pluriel(r.copied, "shift copié")} depuis la semaine précédente${r.skipped ? `, ${pluriel(r.skipped, "ignoré")} (déjà là, absence, conflit, salarié prêté ou sans contrat)` : ""}.`,
       fieldErrors: {},
     };
   } catch (e) {
@@ -140,6 +144,7 @@ export async function duplicateWeekAction(_p: ActionState, f: FormData): Promise
 }
 
 export async function publishWeekAction(_p: ActionState, f: FormData): Promise<ActionState> {
+  f = asForm(f);
   const s = await requirePage("team.manage");
   const publish = str(f, "publish") === "1";
   const team = str(f, "team") || null;
@@ -162,6 +167,7 @@ export async function publishWeekAction(_p: ActionState, f: FormData): Promise<A
 }
 
 export async function saveDayNoteAction(_p: ActionState, f: FormData): Promise<ActionState> {
+  f = asForm(f);
   const s = await requirePage("team.manage");
   try {
     await saveDayNote(s.ctx, str(f, "establishmentId"), str(f, "date"), str(f, "text"));
@@ -173,6 +179,7 @@ export async function saveDayNoteAction(_p: ActionState, f: FormData): Promise<A
 }
 
 export async function validateShiftAction(_p: ActionState, f: FormData): Promise<ActionState> {
+  f = asForm(f);
   const s = await requirePage("team.manage");
   try {
     await validateShift(s.ctx, str(f, "id"), {
@@ -191,6 +198,7 @@ export async function validateShiftAction(_p: ActionState, f: FormData): Promise
 }
 
 export async function unvalidateShiftAction(_p: ActionState, f: FormData): Promise<ActionState> {
+  f = asForm(f);
   const s = await requirePage("team.manage");
   try {
     await unvalidateShift(s.ctx, str(f, "id"), str(f, "reason"));
@@ -202,6 +210,7 @@ export async function unvalidateShiftAction(_p: ActionState, f: FormData): Promi
 }
 
 export async function validateDayAction(_p: ActionState, f: FormData): Promise<ActionState> {
+  f = asForm(f);
   const s = await requirePage("team.manage");
   try {
     const n = await validateDay(s.ctx, str(f, "establishmentId"), str(f, "date"), {
@@ -219,6 +228,7 @@ export async function validateDayAction(_p: ActionState, f: FormData): Promise<A
 }
 
 export async function setBudgetAction(_p: ActionState, f: FormData): Promise<ActionState> {
+  f = asForm(f);
   const s = await requirePage("team.manage");
   try {
     await setWeekBudget(s.ctx, str(f, "establishmentId"), str(f, "week"), {
@@ -233,6 +243,7 @@ export async function setBudgetAction(_p: ActionState, f: FormData): Promise<Act
 }
 
 export async function bulkDeleteAction(_p: ActionState, f: FormData): Promise<ActionState> {
+  f = asForm(f);
   const s = await requirePage("team.manage");
   try {
     const r = await deleteShifts(s.ctx, str(f, "establishmentId"), {
@@ -482,6 +493,7 @@ export async function quickValidateShift(input: QuickShift & { id: string; chang
 
 /** v0.633.1 : « Dévalider » depuis la petite fenêtre d'un shift validé (sans motif, noté au journal, mois clos refusé). */
 export async function quickUnvalidateShift(id: string): Promise<DndResult> {
+  id = asText(id);
   const s = await requirePage("team.manage");
   try {
     await unvalidateShift(s.ctx, String(id), null);
@@ -493,6 +505,7 @@ export async function quickUnvalidateShift(id: string): Promise<DndResult> {
 }
 
 export async function quickDeleteShift(id: string): Promise<DndResult> {
+  id = asText(id);
   const s = await requirePage("team.manage");
   try {
     await deleteShift(s.ctx, String(id));
@@ -505,6 +518,7 @@ export async function quickDeleteShift(id: string): Promise<DndResult> {
 
 /** Suppression des shifts cochés sur la grille ; les shifts validés (paie) sont conservés. */
 export async function quickDeleteShifts(ids: string[]): Promise<DndResult> {
+  ids = asTexts(ids);
   const s = await requirePage("team.manage");
   let n = 0;
   try {
@@ -542,6 +556,7 @@ export async function quickSetAbsence(input: {
 }
 
 export async function quickRemoveAbsences(ids: string[]): Promise<DndResult> {
+  ids = asTexts(ids);
   const s = await requirePage("team.manage");
   try {
     for (const id of (Array.isArray(ids) ? ids : []).slice(0, 62)) await removeAbsence(s.ctx, String(id));
@@ -553,6 +568,7 @@ export async function quickRemoveAbsences(ids: string[]): Promise<DndResult> {
 }
 
 export async function addFromTemplateAction(_p: ActionState, f: FormData): Promise<ActionState> {
+  f = asForm(f);
   const s = await requirePage("team.manage");
   const date = str(f, "date");
   try {
@@ -569,6 +585,7 @@ export async function addFromTemplateAction(_p: ActionState, f: FormData): Promi
 }
 
 export async function saveTemplateAction(_p: ActionState, f: FormData): Promise<ActionState> {
+  f = asForm(f);
   const s = await requirePage("team.manage");
   try {
     await saveShiftTemplate(s.ctx, str(f, "id") || null, {
@@ -594,6 +611,7 @@ export async function saveTemplateAction(_p: ActionState, f: FormData): Promise<
 
 /** Horaires types courants gardés en un clic (audit « nouveau membre autonome », 21/12/2026). */
 export async function saveStarterTemplatesAction(_p: ActionState, f: FormData): Promise<ActionState> {
+  f = asForm(f);
   const s = await requirePage("team.manage");
   const codes = new Set(f.getAll("preset").map(String));
   const picked = STARTER_SHIFTS.filter((x) => codes.has(x.code));
@@ -628,6 +646,7 @@ export async function saveStarterTemplatesAction(_p: ActionState, f: FormData): 
 
 /** Ajoute ou retire une absence des favoris du planning (v0.318). */
 export async function toggleFavoriteAbsenceAction(_p: ActionState, f: FormData): Promise<ActionState> {
+  f = asForm(f);
   const s = await requirePage("team.manage");
   const on = str(f, "on") === "1";
   try {
@@ -641,6 +660,7 @@ export async function toggleFavoriteAbsenceAction(_p: ActionState, f: FormData):
 }
 
 export async function deleteTemplateAction(_p: ActionState, f: FormData): Promise<ActionState> {
+  f = asForm(f);
   const s = await requirePage("team.manage");
   try {
     await deleteShiftTemplate(s.ctx, str(f, "id"));
@@ -656,6 +676,7 @@ export async function deleteTemplateAction(_p: ActionState, f: FormData): Promis
 export async function replacementsDnd(
   shiftId: string,
 ): Promise<{ ok: true; suggestions: ReplacementSuggestion[] } | { ok: false; message: string }> {
+  shiftId = asText(shiftId);
   const s = await requirePage("team.manage");
   try {
     const r = await suggestReplacements(s.ctx, String(shiftId));

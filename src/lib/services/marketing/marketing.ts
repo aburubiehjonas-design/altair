@@ -29,6 +29,7 @@ import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment, resolveEstablishmentScope } from "@/lib/services/core/scope";
 import { tagSegment } from "@/lib/customers/tags";
 import { loyaltyStatesFor } from "@/lib/services/marketing/loyalty";
+import { pluriel } from "@/lib/format/pluriel";
 import { DomainError } from "@/lib/errors";
 import { parisDate } from "@/lib/team/clock";
 
@@ -183,10 +184,12 @@ export async function updateCampaign(ctx: AccessContext, id: string, input: Camp
     throw new CampaignError("Campagne déjà envoyée : dupliquez-la pour en préparer une nouvelle.");
   const v = campaignSchema.parse(input);
   if (v.establishmentId !== c.establishmentId) await requireEstablishment(ctx, v.establishmentId, dbx);
-  await dbx
+  const [done] = await dbx
     .update(schema.marketingCampaigns)
     .set({ ...v, updatedAt: new Date() })
-    .where(eq(schema.marketingCampaigns.id, id));
+    .where(and(eq(schema.marketingCampaigns.id, id), eq(schema.marketingCampaigns.status, "brouillon")))
+    .returning({ id: schema.marketingCampaigns.id });
+  if (!done) throw new CampaignError("Campagne déjà envoyée : dupliquez-la pour en préparer une nouvelle.");
   await writeAudit(dbx, {
     organizationId: ctx.organizationId,
     userId: ctx.userId,
@@ -443,7 +446,7 @@ export async function sendCampaign(
     );
   if (sentToday + list.length > MAX_MARKETING_PER_DAY)
     throw new CampaignError(
-      `Limite d'envoi de Gmail : ${Math.max(0, MAX_MARKETING_PER_DAY - sentToday)} destinataire(s) possible(s) d'ici demain (${sentToday} e-mail(s) déjà partis en 24 h, une réserve est gardée pour les confirmations), ${list.length} prévus.`,
+      `Limite d'envoi de Gmail : ${pluriel(Math.max(0, MAX_MARKETING_PER_DAY - sentToday), "destinataire possible", "destinataires possibles")} d'ici demain (${pluriel(sentToday, "e-mail déjà parti", "e-mails déjà partis")} en 24 h, une réserve est gardée pour les confirmations), ${list.length} prévus.`,
     );
   const [est] = await dbx
     .select({ name: schema.establishments.name })

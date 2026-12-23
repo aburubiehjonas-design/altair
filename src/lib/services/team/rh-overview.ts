@@ -3,7 +3,7 @@
  * Aucune saisie : « À surveiller », congés payés mois par mois, absences du mois. Droit team.view ; les données
  * réservées (titre de séjour, visite médicale) seulement avec team.sensitive.
  */
-import { and, desc, eq, gte, inArray, lte } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, isNotNull, lte, or } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, canReadPayroll, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { getWeek } from "@/lib/services/team/planning";
@@ -71,6 +71,52 @@ async function baseData(ctx: AccessContext, establishmentId: string, dbx: DB) {
         )
     : [];
   return { emps, ids, contracts };
+}
+
+/** Contrats des salariés archivés qui commencent ou finissent dans la période : une sortie se compte même fiche rangée. */
+async function archivedContracts(
+  ctx: AccessContext,
+  establishmentId: string,
+  from: string,
+  to: string,
+  dbx: DB,
+): Promise<(typeof schema.employeeContracts.$inferSelect)[]> {
+  const C = schema.employeeContracts,
+    E = schema.employees;
+  const touched = dbx
+    .select({ id: C.employeeId })
+    .from(C)
+    .where(
+      and(
+        eq(C.organizationId, ctx.organizationId),
+        or(and(gte(C.startDate, from), lte(C.startDate, to)), and(gte(C.endDate, from), lte(C.endDate, to))),
+      ),
+    );
+  const rows = await dbx
+    .select({ c: C })
+    .from(C)
+    .innerJoin(E, eq(E.id, C.employeeId))
+    .where(
+      and(
+        eq(C.organizationId, ctx.organizationId),
+        eq(E.establishmentId, establishmentId),
+        isNotNull(E.archivedAt),
+        inArray(C.employeeId, touched),
+      ),
+    );
+  return rows.map((r) => r.c);
+}
+
+/** Entrées et sorties d'un salarié entre deux dates, d'après ses contrats. */
+function movesOf(own: readonly (typeof schema.employeeContracts.$inferSelect)[], from: string, to: string) {
+  const entries = own.filter((c) => !c.amendsId && c.startDate >= from && c.startDate <= to).length;
+  const lastEnd = own
+    .map((c) => c.endDate)
+    .filter((d): d is string => !!d)
+    .sort()
+    .at(-1);
+  const left = !!lastEnd && lastEnd >= from && lastEnd <= to && !own.some((c) => !c.endDate || c.endDate > lastEnd);
+  return { entries, exits: left ? 1 : 0 };
 }
 
 async function leaveUnit(ctx: AccessContext, establishmentId: string, dbx: DB): Promise<LeaveUnit> {
@@ -186,23 +232,28 @@ export async function rhWatch(
     : [[], [], [], [], [], "ouvrables" as LeaveUnit, false];
   const bank = bankOn ? await hourBankBalances(ctx, establishmentId, today, { includePlanned: true }, dbx) : [];
 
+  const gone = await archivedContracts(ctx, establishmentId, monthStart, monthEnd, dbx);
+
   const list: WatchEmployee[] = [];
   let entries = 0,
     exits = 0,
     contractDays = 0,
     absentHalf = 0;
+  for (const id of new Set(gone.map((c) => c.employeeId))) {
+    const moves = movesOf(
+      gone.filter((c) => c.employeeId === id),
+      monthStart,
+      monthEnd,
+    );
+    entries += moves.entries;
+    exits += moves.exits;
+  }
   for (const e of emps) {
     const own = contracts.filter((c) => c.employeeId === e.id);
     const cur = currentOf(own, today);
-    const roots = own.filter((c) => !c.amendsId);
-    entries += roots.filter((c) => c.startDate >= monthStart && c.startDate <= monthEnd).length;
-    const lastEnd = own
-      .map((c) => c.endDate)
-      .filter((d): d is string => !!d)
-      .sort()
-      .at(-1);
-    if (lastEnd && lastEnd >= monthStart && lastEnd <= monthEnd && !own.some((c) => !c.endDate || c.endDate > lastEnd))
-      exits++;
+    const moves = movesOf(own, monthStart, monthEnd);
+    entries += moves.entries;
+    exits += moves.exits;
     // Absentéisme : jours sous contrat du 1er du mois à aujourd'hui, demi-journées d'arrêt (maladie, AT, trajet, maladie pro).
     for (let d = monthStart; d <= today; d = addDays(d, 1)) if (own.some((c) => isActiveOn(c, d))) contractDays++;
     absentHalf += absences
@@ -368,7 +419,7 @@ export async function cpMonthly(
 ): Promise<{ unit: LeaveUnit; lines: CpMonthLine[] }> {
   assertPermission(ctx, "team.view");
   await requireEstablishment(ctx, establishmentId, dbx);
-  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) month = today.slice(0, 7);
+  if (!/^(19|20|21)\d{2}-(0[1-9]|1[0-2])$/.test(month)) month = today.slice(0, 7);
   const { emps, ids, contracts } = await baseData(ctx, establishmentId, dbx);
   const unit = await leaveUnit(ctx, establishmentId, dbx);
   if (!ids.length) return { unit, lines: [] };

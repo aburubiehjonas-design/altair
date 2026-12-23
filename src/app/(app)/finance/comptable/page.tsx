@@ -137,7 +137,8 @@ export default async function AccountantPage({
             {card("resultatNet", "Résultat net", true)}
           </div>
 
-          <div className="mt-6 grid items-start gap-6 lg:grid-cols-[3fr_2fr]">
+          {/* Côte à côte dès 1 280 px : sur iPad en paysage, la colonne « Écart » sortait de la carte (audit 23/12, tour 9). */}
+          <div className="mt-6 grid items-start gap-6 xl:grid-cols-[3fr_2fr]">
             <Card data-section="sig-table">
               <CardTitle hint="Soldes intermédiaires de gestion du plan comptable, calculés depuis la balance Pennylane de la période.">
                 Soldes intermédiaires de gestion
@@ -209,7 +210,8 @@ export default async function AccountantPage({
                 ))}
               {v.notLinked > 0 && (
                 <p className="mt-2 text-xs text-muted">
-                  {pluriel(v.notLinked, "établissement")} sans Pennylane laissé(s) hors de la comparaison.
+                  {pluriel(v.notLinked, "établissement")} sans Pennylane laissé{v.notLinked > 1 ? "s" : ""} hors de la
+                  comparaison.
                 </p>
               )}
               <p className="mt-3 text-xs">

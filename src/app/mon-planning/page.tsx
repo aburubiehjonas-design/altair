@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { CalendarPlus, CheckCircle2, ChevronLeft, ChevronRight, PenLine, Pin } from "lucide-react";
+import { CalendarPlus, CheckCircle2, ChevronLeft, ChevronRight, ListChecks, PenLine, Pin } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { myEmployee, myPlanningWeek } from "@/lib/services/team/employee-space";
 import { DAY_LABELS, absenceLabel, addDays, fmtHours, mondayOf, shortDate } from "@/lib/team/planning";
@@ -11,6 +11,9 @@ import { isPlanningOnly } from "@/lib/team/access-parts";
 import { myCounters } from "@/lib/services/team/my-counters";
 import { daysLabel } from "@/lib/team/planning-notices";
 import { fmtDays, isNegative } from "@/lib/team/leave";
+import { myQuizStatus } from "@/lib/services/administratif/administratif-qcm";
+import { fmtMark } from "@/lib/administratif/sales-steps";
+import { logged } from "@/lib/fallback";
 import { signedHours } from "./heures/format";
 import { isCalendarDay } from "@/lib/format/date-heure";
 
@@ -39,10 +42,11 @@ export default async function MyPlanningApp({
       </EmptyState>
     );
   }
-  const [w, pending, counters] = await Promise.all([
+  const [w, pending, counters, quiz] = await Promise.all([
     myPlanningWeek(s.ctx, date),
     myPendingSignatures(s.ctx),
     myCounters(s.ctx, { today }),
+    myQuizStatus(s.ctx).catch(logged("mon-planning", null)),
   ]);
   const changed = new Set(w.myChange?.days ?? []);
   const atParis = (d: Date) =>
@@ -108,6 +112,40 @@ export default async function MyPlanningApp({
             {toSign.length === 1 ? `Votre ${toSign[0]!.label} est à signer` : `${toSign.length} plannings à signer`}
           </span>
           <ChevronRight className="h-4 w-4 text-accent" aria-hidden />
+        </Link>
+      )}
+      {/* v0.804 : QCM des étapes de vente, ouvert pendant le service. */}
+      {quiz && (
+        <Link
+          href={quiz.state === "note" ? "/mon-planning/documents" : "/mon-planning/qcm"}
+          className={cn(
+            "mb-3 flex items-center gap-3 rounded-2xl border px-4 py-2.5 text-sm",
+            quiz.state === "ouvert" || quiz.state === "note"
+              ? "border-accent/40 bg-accent/5"
+              : "border-border bg-surface",
+          )}
+          data-my-quiz={quiz.state}
+        >
+          <ListChecks aria-hidden className="h-5 w-5 shrink-0 text-accent" />
+          <span className="min-w-0 flex-1">
+            <span className="block font-semibold text-fg">
+              {quiz.state === "fait"
+                ? `QCM : ${fmtMark(quiz.mark)} / 20`
+                : quiz.state === "note"
+                  ? "Note sur les QCM à signer"
+                  : `QCM à faire, ${quiz.size} questions`}
+            </span>
+            {quiz.state !== "ouvert" && (
+              <span className="block text-xs text-muted">
+                {quiz.state === "fait"
+                  ? "Voir la correction"
+                  : quiz.state === "note"
+                    ? "Dans Documents, avant le premier QCM"
+                    : "Il s'ouvre quand vous avez pointé"}
+              </span>
+            )}
+          </span>
+          <ChevronRight className="h-4 w-4 shrink-0 text-accent" aria-hidden />
         </Link>
       )}
       {tiles.length > 0 && (

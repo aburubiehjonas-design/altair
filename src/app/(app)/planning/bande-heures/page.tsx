@@ -2,8 +2,15 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
-import { asBankDays, hourBankBalances, hourBankEnabled, hourBankYearEndAlert } from "@/lib/services/team/hour-bank";
-import { fmtHours } from "@/lib/team/planning";
+import {
+  asBankDays,
+  hourBankBalances,
+  hourBankEnabled,
+  hourBankYear,
+  hourBankYearEndAlert,
+  hourBankYearStart,
+} from "@/lib/services/team/hour-bank";
+import { addDays, fmtHours } from "@/lib/team/planning";
 import { todayParis } from "@/lib/web/scope";
 import { Card, EmptyState, PageHeader, tableClass } from "@/components/ui/primitives";
 import { cn } from "@/components/ui/cn";
@@ -46,26 +53,38 @@ export default async function HourBankPage({
       </>
     );
   const canManage = hasPermission(s.ctx, "team.manage");
-  const today = todayParis();
+  const today = todayParis(),
+    thisYear = hourBankYear(today),
+    past = sp.annee === String(thisYear - 1),
+    year = past ? thisYear - 1 : thisYear,
+    asOf = past ? addDays(hourBankYearStart(thisYear), -1) : today;
   const [on, list] = await Promise.all([
     hourBankEnabled(s.ctx, est.id),
-    hourBankBalances(s.ctx, est.id, today, { includePlanned: true }),
+    hourBankBalances(s.ctx, est.id, asOf, { includePlanned: true }),
   ]);
   const pick = typeof sp.salarie === "string" ? sp.salarie : null;
   const sel = list.find((e) => e.id === pick) ?? list.find((e) => e.weeks.length) ?? null;
-  const yearEnd = hourBankYearEndAlert(today);
+  const yearEnd = !past && hourBankYearEndAlert(today);
   const toPost = list.filter((e) => e.daysToPost > 0);
   const back = (
-    <Link href={`/planning?e=${est.id}`} className="text-sm text-muted hover:text-fg">
-      ← Retour au planning
-    </Link>
+    <div className="flex flex-wrap gap-x-4 gap-y-1">
+      <Link
+        href={`/planning/bande-heures?e=${est.id}${past ? "" : `&annee=${thisYear - 1}`}`}
+        className="text-sm text-muted hover:text-fg"
+      >
+        {past ? `Revenir à ${thisYear}` : `Voir ${thisYear - 1}`}
+      </Link>
+      <Link href={`/planning?e=${est.id}`} className="text-sm text-muted hover:text-fg">
+        ← Retour au planning
+      </Link>
+    </div>
   );
   return (
     <>
       <PageHeader
         eyebrow="RH & Planning"
         title="Bande d'heures"
-        description={`Lissage annuel · compteurs remis à 0 au 1er janvier ${Number(today.slice(0, 4)) + 1}`}
+        description={`Lissage annuel ${year} · compteurs remis à 0 au 1er janvier ${year + 1} (chaque semaine compte dans l'année de son lundi)`}
         actions={back}
       />
       <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,26rem)_1fr]">
@@ -131,13 +150,13 @@ export default async function HourBankPage({
                     >
                       <td>
                         <Link
-                          href={`/planning/bande-heures?e=${est.id}&salarie=${e.id}`}
+                          href={`/planning/bande-heures?e=${est.id}&salarie=${e.id}${past ? `&annee=${year}` : ""}`}
                           scroll={false}
-                          className="font-medium hover:underline"
+                          className="font-medium [overflow-wrap:anywhere] hover:underline"
                         >
                           {e.name}
                         </Link>
-                        <span className="block text-xs text-muted">{e.team}</span>
+                        <span className="block text-xs text-muted [overflow-wrap:anywhere]">{e.team}</span>
                       </td>
                       <td className="num text-right">{e.contractMinutes ? fmtHours(e.contractMinutes) : "—"}</td>
                       <td className="text-right">
@@ -176,7 +195,7 @@ export default async function HourBankPage({
             <p className="text-sm text-muted">Aucune semaine planifiée cette année.</p>
           ) : (
             <div data-hour-bank-detail>
-              <h2 className="text-lead font-semibold">
+              <h2 className="text-lead font-semibold [overflow-wrap:anywhere]">
                 {sel.name}
                 {sel.contractMinutes ? ` · contrat ${fmtHours(sel.contractMinutes)}` : ""}
               </h2>
@@ -218,7 +237,7 @@ export default async function HourBankPage({
                                 key={d.date}
                                 title={`${d.date.slice(8)}/${d.date.slice(5, 7)}`}
                                 className={cn(
-                                  "w-11 rounded-md border border-border px-1 py-0.5 text-center text-xs leading-tight",
+                                  "w-11 whitespace-nowrap rounded-md border border-border py-0.5 text-center text-xs leading-tight",
                                   d.absence && "bg-surface-2",
                                 )}
                               >
@@ -244,10 +263,10 @@ export default async function HourBankPage({
               <details className="mt-3 text-xs text-muted">
                 <summary className="cursor-pointer">Comment c&apos;est compté</summary>
                 <p className="mt-1">
-                  Heures réalisées : validées (pointeuse), sinon planifiées. Un congé, un arrêt ou un férié compte comme
-                  fait pour la base. Une récupération RB ne compte pas : elle fait baisser le solde. Conversion en jours
-                  : 1 jour = 8 h (ex. +9h = 1 j 1h). Le lissage doit être prévu par un accord collectif : à vérifier
-                  avec votre comptable.
+                  Heures réalisées : validées, sinon pointées, sinon planifiées. Un congé, un arrêt ou un férié compte
+                  comme fait pour la base. Une récupération RB ne compte pas : elle fait baisser le solde. Conversion en
+                  jours : 1 jour = 8 h (ex. +9h = 1 j 1h). Le lissage doit être prévu par un accord collectif : à
+                  vérifier avec votre comptable.
                 </p>
               </details>
             </div>

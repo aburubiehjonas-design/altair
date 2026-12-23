@@ -21,6 +21,7 @@ import { listSuppliers } from "@/lib/services/purchasing/purchases";
 import { OcrError, ocrDocument, type OcrMime } from "@/lib/ocr/tesseract";
 import { pluriel } from "@/lib/format/pluriel";
 import { isCalendarDay } from "@/lib/format/date-heure";
+import { asForm } from "@/lib/web/action-args";
 
 /** Photo ou PDF de mercuriale (audit ACHATS-001) : lu sur le serveur par l'OCR locale, sans service payant. */
 const SCAN_MIME: Record<string, OcrMime> = {
@@ -96,6 +97,7 @@ const fail = (e: unknown, scope: string): string => {
 };
 
 export async function previewPriceListAction(_p: PriceImportState, f: FormData): Promise<PriceImportState> {
+  f = asForm(f);
   const s = await requirePage("stock.manage");
   let supplierId = String(f.get("supplierId") ?? "");
   let supplierName: string | null = null;
@@ -181,6 +183,7 @@ export async function previewPriceListAction(_p: PriceImportState, f: FormData):
 }
 
 export async function applyPriceListAction(_p: ApplyState, f: FormData): Promise<ApplyState> {
+  f = asForm(f);
   const s = await requirePage("stock.manage");
   const supplierId = String(f.get("supplierId") ?? "");
   try {

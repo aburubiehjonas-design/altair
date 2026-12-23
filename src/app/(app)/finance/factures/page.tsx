@@ -1,3 +1,4 @@
+import { FormPending } from "@/components/ui/form-pending";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { FilterChips } from "@/components/ui/filter-chips";
@@ -93,7 +94,10 @@ const PL_MESSAGES: Record<string, { ok: boolean; text: string }> = {
     ok: false,
     text: "Pennylane refuse ce changement : facture déjà payée, archivée, déjà traitée, ou hors facturation électronique.",
   },
-  erreur: { ok: false, text: "Pennylane n'a pas répondu. Rien n'a été modifié, réessayez." },
+  erreur: {
+    ok: false,
+    text: "Pennylane n'a pas répondu. Vérifiez dans Pennylane si le changement est passé avant de réessayer.",
+  },
 };
 
 /** Motif proposé pour une contestation, d'après la raison de l'écart. */
@@ -155,6 +159,7 @@ function Dispute({ r, back }: { r: InvoiceRow; back: string }) {
         action={disputeAction}
         className="mt-2 flex flex-wrap items-center gap-1.5 rounded-lg border border-border bg-surface-2 p-2 sm:justify-end"
       >
+        <FormPending />
         {hidden}
         {/* Le panneau ouvert est la confirmation : il dit que le fournisseur sera prévenu. */}
         <input type="hidden" name="confirm" value="1" />

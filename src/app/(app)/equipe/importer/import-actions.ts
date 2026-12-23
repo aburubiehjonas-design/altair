@@ -7,6 +7,7 @@ import { AutofillError, importEmployeesFile } from "@/lib/services/account/setup
 import { SetupFileError } from "@/lib/imports/setup-files";
 import type { ImportState } from "./import-form";
 import { pluriel } from "@/lib/format/pluriel";
+import { asForm } from "@/lib/web/action-args";
 
 function message(e: unknown): string {
   if (e instanceof ZodError) return [...new Set(e.issues.map((i) => i.message))].slice(0, 3).join(" · ");
@@ -22,7 +23,7 @@ async function readFile(f: FormData) {
   return { fileName: file.name, bytes: new Uint8Array(await file.arrayBuffer()) };
 }
 
-function done(r: Awaited<ReturnType<typeof importEmployeesFile>>, what: string): ImportState {
+function done(r: Awaited<ReturnType<typeof importEmployeesFile>>): ImportState {
   if (r.dryRun) {
     const n = r.lines.filter((l) => l.status === "new").length,
       err = r.lines.filter((l) => l.status === "error").length;
@@ -31,13 +32,14 @@ function done(r: Awaited<ReturnType<typeof importEmployeesFile>>, what: string):
       report: r,
       message: err
         ? `${pluriel(err, "ligne")} en erreur à corriger dans le fichier ; rien n'a été créé.`
-        : `Aperçu : ${n} ${what} à créer. Rien n'est encore enregistré.`,
+        : `Aperçu : ${pluriel(n, "salarié")} à créer. Rien n'est encore enregistré.`,
     };
   }
-  return { status: "success", report: { ...r, dryRun: false }, message: `${r.created} ${pluriel(what, "créé")}.` };
+  return { status: "success", report: { ...r, dryRun: false }, message: `${pluriel(r.created, "salarié créé")}.` };
 }
 
 export async function importEmployeesAction(_p: ImportState, f: FormData): Promise<ImportState> {
+  f = asForm(f);
   const s = await requirePage("team.manage");
   try {
     const r = await importEmployeesFile(s.ctx, {
@@ -49,7 +51,7 @@ export async function importEmployeesAction(_p: ImportState, f: FormData): Promi
     if (!r.dryRun) {
       revalidatePath("/equipe");
     }
-    return done(r, "salarié(s)");
+    return done(r);
   } catch (e) {
     return { status: "error", message: message(e) };
   }

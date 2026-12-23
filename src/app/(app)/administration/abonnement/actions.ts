@@ -15,6 +15,7 @@ import {
   startCheckout,
 } from "@/lib/services/billing/subscription";
 import type { FormState } from "@/components/ui/action-form";
+import { asForm } from "@/lib/web/action-args";
 
 const PATH = "/administration/abonnement";
 
@@ -38,6 +39,7 @@ const choice = (f: FormData) => {
 };
 
 export async function checkoutAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("structure.manage", { arret: true });
   let url: string | null;
   try {
@@ -51,6 +53,7 @@ export async function checkoutAction(_p: FormState, f: FormData): Promise<FormSt
 }
 
 export async function changeAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("structure.manage", { arret: true });
   try {
     await changeSubscription(s.ctx, choice(f));
@@ -98,6 +101,7 @@ export async function payInvoiceAction(_p: FormState, _f: FormData): Promise<For
 }
 
 export async function portalAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("structure.manage", { arret: true });
   let url: string;
   try {

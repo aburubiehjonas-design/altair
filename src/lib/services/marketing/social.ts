@@ -661,7 +661,22 @@ async function activeConnection(
   const c = await metaRow(organizationId, establishmentId, dbx);
   if (!c?.secretEnc || c.status !== "connected" || !encryptionAvailable()) return null;
   const cfg = c.publicConfig as MetaConfig;
-  const conn: MetaConnection = { token: open(c.secretEnc), pageId: cfg.pageId, igUserId: cfg.igUserId };
+  let token: string;
+  try {
+    token = open(c.secretEnc);
+  } catch {
+    // Clé de chiffrement changée ou accès abîmé (tour 6 Marketing) : les pages s'affichent avec « connexion en
+    // erreur, reliez de nouveau » au lieu d'une erreur 500.
+    await dbx
+      .update(IC)
+      .set({
+        status: "error",
+        lastError: "Accès Meta illisible sur le serveur : reliez de nouveau Facebook et Instagram.",
+      })
+      .where(eq(IC.id, c.id));
+    return null;
+  }
+  const conn: MetaConnection = { token, pageId: cfg.pageId, igUserId: cfg.igUserId };
   // Instagram rattaché à la page APRÈS la liaison : on le retrouve seul, sans « Relier de nouveau ».
   if (!conn.igUserId && (!c.lastSyncAt || Date.now() - c.lastSyncAt.getTime() > IG_RECHECK_MS)) {
     let found: Awaited<ReturnType<typeof verifyPage>> | null = null;
@@ -1013,6 +1028,37 @@ export type ScheduleInput = {
 };
 
 /** Programme la publication d'un visuel du Studio (planifiée directement : la personne qui programme valide). */
+/**
+ * Double clic ou deux onglets (tour 6 Marketing) : une publication identique (même texte, mêmes réseaux) prévue depuis
+ * moins de 10 minutes partirait deux fois sur Instagram ou Facebook. Verrou par établissement puis refus. Un texte vide
+ * (story) n'est pas comparé.
+ */
+async function refuseTwinPost(
+  tx: Tx,
+  ctx: AccessContext,
+  establishmentId: string,
+  caption: string,
+  networks: string[],
+) {
+  await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`social_post:${establishmentId}`}))`);
+  if (!caption.trim()) return;
+  const [twin] = await tx
+    .select({ id: P.id, networks: P.networks })
+    .from(P)
+    .where(
+      and(
+        eq(P.organizationId, ctx.organizationId),
+        eq(P.establishmentId, establishmentId),
+        eq(P.caption, caption),
+        inArray(P.status, ["planifie", "a_valider"]),
+        gte(P.createdAt, sql`now() - interval '10 minutes'`),
+      ),
+    )
+    .limit(1);
+  if (twin && [...twin.networks].sort().join() === [...networks].sort().join())
+    throw new SocialError("Cette publication est déjà prévue (enregistrée à l'instant) : rien n'est ajouté.");
+}
+
 export async function schedulePost(
   ctx: AccessContext,
   input: ScheduleInput,
@@ -1047,6 +1093,7 @@ export async function schedulePost(
   const at = parseLocalDateTime(input.scheduledAt);
   if (at.getTime() < now.getTime() - 60_000) throw new SocialError("La date de publication est passée.");
   const id = await dbx.transaction(async (tx) => {
+    await refuseTwinPost(tx, ctx, v.establishmentId, caption, networks);
     const [r] = await tx
       .insert(P)
       .values({
@@ -1124,6 +1171,7 @@ export async function schedulePhotoPost(
   const at = parseLocalDateTime(input.scheduledAt);
   if (at.getTime() < now.getTime() - 60_000) throw new SocialError("La date de publication est passée.");
   return dbx.transaction(async (tx) => {
+    await refuseTwinPost(tx, ctx, e.id, caption, networks);
     const [r] = await tx
       .insert(P)
       .values({
@@ -1235,6 +1283,7 @@ export async function scheduleVideoPost(
   const at = parseLocalDateTime(input.scheduledAt);
   if (at.getTime() < now.getTime() - 60_000) throw new SocialError("La date de publication est passée.");
   return dbx.transaction(async (tx) => {
+    await refuseTwinPost(tx, ctx, e.id, caption, networks);
     const [r] = await tx
       .insert(P)
       .values({
@@ -1283,7 +1332,7 @@ export async function updatePost(
   if (at.getTime() !== before.scheduledAt.getTime() && at.getTime() < now.getTime() - 60_000)
     throw new SocialError("La date de publication est passée.");
   await dbx.transaction(async (tx) => {
-    await tx
+    const [done] = await tx
       .update(P)
       .set({
         networks,
@@ -1294,7 +1343,9 @@ export async function updatePost(
         lastError: null,
         updatedAt: new Date(),
       })
-      .where(and(eq(P.id, before.id), eq(P.organizationId, ctx.organizationId)));
+      .where(and(eq(P.id, before.id), eq(P.status, before.status), eq(P.organizationId, ctx.organizationId)))
+      .returning({ id: P.id });
+    if (!done) throw new SocialError("Cette publication n'est plus modifiable.");
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
       userId: ctx.userId,
@@ -1822,14 +1873,12 @@ export async function generateAutoPosts(now = new Date(), dbx: DB = defaultDb): 
     // Cloche : les personnes qui peuvent valider sont prévenues des publications préparées (une notification par passe).
     if (created > before && st.requireApproval) {
       try {
-        const to = (await membersWithAccess(dbx, st.organizationId, st.establishmentId))
-          .filter((m) => m.access && hasPermission(m.role, "marketing.manage"))
-          .map((m) => m.id);
+        const to = await marketingManagers(st.organizationId, st.establishmentId, dbx);
         const n = created - before;
         await notify(dbx, st.organizationId, to, {
           kind: "social_a_valider",
           title: `${n} publication${n > 1 ? "s" : ""} Instagram / Facebook à valider`,
-          body: "Préparée(s) automatiquement par ALTAIR : relisez puis validez ou écartez.",
+          body: `${n > 1 ? "Préparées" : "Préparée"} automatiquement par ALTAIR : relisez puis validez ou écartez.`,
           href: "/instagram",
         });
       } catch (e) {
@@ -1879,6 +1928,12 @@ export async function socialPhotoLibrary(ctx: AccessContext, establishmentId: st
 }
 
 /* ──────────────── Publication et statistiques (planificateur) ──────────────── */
+
+/** Personnes à prévenir : celles qui gèrent le marketing de cet établissement (droits personnels compris). */
+const marketingManagers = async (organizationId: string, establishmentId: string, dbx: DB) =>
+  (await membersWithAccess(dbx, organizationId, establishmentId))
+    .filter((m) => m.access && hasPermission(m.subject, "marketing.manage"))
+    .map((m) => m.id);
 
 /** Attente entre deux lectures de l'état d'un conteneur Instagram. */
 const publishWait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
@@ -1992,6 +2047,8 @@ export async function runSocialPublisher(
             n === "instagram"
               ? await publishInstagram(conn, imageUrls, p.caption, kind, fetcher, publishWait)
               : await publishFacebook(conn, imageUrls, p.caption, kind, fetcher);
+        // Gardé tout de suite : si le serveur s'arrête pendant le réseau suivant, celui-ci n'est pas publié une 2e fois.
+        if (external[n]) await dbx.update(P).set({ external }).where(eq(P.id, p.id));
       } catch (e) {
         const me = e instanceof MetaError ? e : new MetaError("Erreur technique pendant la publication.", true);
         if (!(e instanceof MetaError)) console.error("[réseaux sociaux] publication", p.id, e);
@@ -2042,7 +2099,19 @@ export async function runSocialPublisher(
       after: { status, networks: Object.keys(external), errors },
     });
     if (allDone) out.published++;
-    else if (status !== "planifie") out.failed++;
+    else if (status !== "planifie") {
+      out.failed++;
+      try {
+        await notify(dbx, p.organizationId, await marketingManagers(p.organizationId, p.establishmentId, dbx), {
+          kind: "social_echec",
+          title: anyDone ? "Publication parue sur un seul réseau" : "Publication non parue",
+          body: errors.join(" · ") || "La publication n'a pas pu être envoyée.",
+          href: `/reseaux-sociaux/${p.id}`,
+        });
+      } catch (e) {
+        console.error("[réseaux sociaux] notification", e);
+      }
+    }
   }
   return out;
 }

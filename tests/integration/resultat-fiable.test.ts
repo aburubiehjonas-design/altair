@@ -285,7 +285,7 @@ describe("Double comptage charge / facture (FIN-RESULT-002, K-020)", () => {
     expect(r.excludedExpenses).toEqual([
       expect.objectContaining({ id: charge, amountHt: "45.00", confidence: "certain" }),
     ]);
-    expect(r.operatingResult.warnings.join(" ")).toMatch(/1 charge\(s\) exclue\(s\) pour double comptage/);
+    expect(r.operatingResult.warnings.join(" ")).toMatch(/1 charge exclue pour double comptage/);
     const [row] = await db.select().from(schema.expenseEntries).where(eq(schema.expenseEntries.id, charge));
     expect(row).toMatchObject({ deletedAt: null, doubleCountDecision: null });
     const flags = await doubleCountFlags(A.ctx, [est], nov);

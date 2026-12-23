@@ -1,3 +1,4 @@
+import { DomainError } from "@/lib/errors";
 import { routeSession } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { personnelRegister } from "@/lib/services/team/team";
@@ -18,7 +19,9 @@ export async function GET(req: Request) {
   let ids: string[];
   try {
     ids = await resolveEstablishmentScope(s.ctx, wanted && ests.some((e) => e.e.id === wanted) ? wanted : "all");
-  } catch {
+  } catch (e) {
+    // Un refus attendu seulement : une panne de base remonte au lieu de passer pour un manque de droits.
+    if (!(e instanceof DomainError)) throw e;
     return new Response("Accès refusé", { status: 403 });
   }
   const rows = await personnelRegister(s.ctx, ids);

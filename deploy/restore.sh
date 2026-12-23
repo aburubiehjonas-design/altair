@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+# Remet en place une sauvegarde sur un serveur neuf (reprise après sinistre, audit du 23/12/2026).
+#   /opt/altair/restore.sh base.dump
+# Un simple pg_restore ne suffit PAS sur un serveur neuf : une sauvegarde ne contient pas les rôles PostgreSQL. Sans le rôle
+# altair_tenant, les 294 règles qui séparent les restaurants sont refusées une à une, la commande continue, et toutes les
+# pages s'ouvrent vides. Ce script crée le rôle d'abord, s'arrête à la première erreur et contrôle le résultat.
+# Refuse une base qui contient déjà des restaurants : jamais de restauration par-dessus la production.
+set -euo pipefail
+[ -z "${DOCKER_HOST:-}" ] && [ -S "/run/user/$(id -u)/docker.sock" ] && export DOCKER_HOST="unix:///run/user/$(id -u)/docker.sock"
+FILE=$(readlink -f "${1:?Usage : restore.sh base.dump}")
+cd "$(dirname "$(readlink -f "$0")")"
+[ -s "$FILE" ] || { echo "Sauvegarde introuvable ou vide : $FILE" >&2; exit 1; }
+DB_EXEC="docker compose -f docker-compose.prod.yml --env-file .env exec -T db"
+sql() { $DB_EXEC sh -c 'psql -v ON_ERROR_STOP=1 -At -q -U "$POSTGRES_USER" -d "$POSTGRES_DB"' <<< "$1"; }
+
+if [ "$(sql "SELECT to_regclass('public.organizations') IS NOT NULL")" = t ]; then
+  echo "La base contient déjà ALTAIR : restauration refusée. Partir d'une base vide (nouveau volume)." >&2
+  exit 1
+fi
+sql "DO \$\$ BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'altair_tenant') THEN
+    CREATE ROLE altair_tenant NOLOGIN NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE;
+  END IF;
+END \$\$;"
+# Tout ou rien : une erreur annule la restauration entière, la commande peut être relancée.
+$DB_EXEC sh -c 'pg_restore --no-owner --exit-on-error --single-transaction -U "$POSTGRES_USER" -d "$POSTGRES_DB"' < "$FILE"
+read -r ORGS USERS POLICIES OPEN <<< "$(sql "SELECT (SELECT count(*) FROM organizations) || ' ' || (SELECT count(*) FROM users) || ' ' || (SELECT count(*) FROM pg_policies) || ' ' ||
+  (SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = 'public' AND c.relrowsecurity
+     AND NOT EXISTS (SELECT 1 FROM pg_policy p WHERE p.polrelid = c.oid))")"
+[ "$ORGS" -ge 1 ] && [ "$USERS" -ge 1 ] || { echo "Base restaurée sans restaurant ni compte : mauvaise sauvegarde ?" >&2; exit 1; }
+[ "$POLICIES" -ge 1 ] && [ "$OPEN" = 0 ] || { echo "Séparation des restaurants incomplète ($OPEN tables sans règle) : ne pas mettre en service." >&2; exit 1; }
+echo "Base restaurée : $ORGS restaurants, $USERS comptes, $POLICIES règles de séparation. Lancer maintenant deploy.sh."

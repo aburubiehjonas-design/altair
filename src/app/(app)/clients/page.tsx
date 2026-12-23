@@ -14,6 +14,7 @@ import { formatPhone } from "@/lib/reservations/rules";
 import { todayParis } from "@/lib/web/scope";
 import { Alert, Badge, Card, EmptyState, PageHeader } from "@/components/ui/primitives";
 import { pluriel } from "@/lib/format/pluriel";
+import { nombre } from "@/lib/format/nombre";
 
 export const metadata: Metadata = { title: "Fiches clients" };
 const fmt = (iso: string) =>
@@ -28,11 +29,12 @@ export default async function CustomersPage({
 }) {
   const s = await requirePage("customers.view");
   const sp = await searchParams;
-  const q = typeof sp.q === "string" ? sp.q.trim().slice(0, 60) : "";
+  // Caractère nul retiré : PostgreSQL le refuse dans un texte (erreur 500 sinon, tour 8 Marketing).
+  const q = typeof sp.q === "string" ? sp.q.replace(/\0/g, "").trim().slice(0, 60) : "";
   const filter = (CUSTOMER_FILTERS.find((f) => f.code === sp.f)?.code ?? "tous") as CustomerFilter;
   const page = Math.max(1, Number(sp.p) || 1);
   const canManage = hasPermission(s.ctx, "customers.manage");
-  const tag = typeof sp.tag === "string" ? sp.tag.trim().slice(0, 30) : "";
+  const tag = typeof sp.tag === "string" ? sp.tag.replace(/\0/g, "").trim().slice(0, 30) : "";
   const [list, tags] = await Promise.all([
     listCustomers(s.ctx, { q, filter, tag, page, today: todayParis() }),
     customerTags(s.ctx),
@@ -46,7 +48,7 @@ export default async function CustomersPage({
       <PageHeader
         eyebrow="Marketing · Clients"
         title="Fiches clients"
-        meta={`${pluriel(list.total, "client")}${filter !== "tous" ? ` · ${CUSTOMER_FILTERS.find((f) => f.code === filter)!.label}` : ""}${tag ? ` · étiquette « ${tag} »` : ""} · créées à chaque réservation avec téléphone ou e-mail`}
+        meta={`${pluriel(nombre(list.total), "client")}${filter !== "tous" ? ` · ${CUSTOMER_FILTERS.find((f) => f.code === filter)!.label}` : ""}${tag ? ` · étiquette « ${tag} »` : ""} · créées à chaque réservation avec téléphone ou e-mail`}
         actions={
           canManage ? (
             <div className="flex flex-wrap gap-2">
@@ -136,7 +138,7 @@ export default async function CustomersPage({
                           Allergies
                         </Badge>
                       )}
-                      {c.noShows > 0 && <Badge tone="warning">{c.noShows} non venue(s)</Badge>}
+                      {c.noShows > 0 && <Badge tone="warning">{pluriel(c.noShows, "non-venue")}</Badge>}
                       {c.tags.slice(0, 4).map((t) => (
                         <Badge key={t} tone="neutral">
                           {t}
@@ -149,7 +151,8 @@ export default async function CustomersPage({
                   </span>
                   <span className="text-xs text-muted max-sm:flex max-sm:basis-full max-sm:flex-wrap max-sm:gap-x-3 sm:text-right">
                     <span className="block">
-                      <b className="text-fg num">{c.visits}</b> visite(s) · {c.bookings} rés.
+                      <b className="text-fg num">{c.visits}</b> {c.visits >= 2 ? "visites" : "visite"} · {c.bookings}{" "}
+                      rés.
                     </span>
                     <span className="block">
                       {c.nextBooking ? (

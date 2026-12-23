@@ -189,12 +189,13 @@ export default async function OffersComparisonPage({
                       <th className="text-right">Références</th>
                       <th>Le moins cher sur</th>
                       <th className="text-right">Écart moyen</th>
+                      {/* Économies juste après les prix : sur tablette, la dernière colonne sortait de l'écran (audit 23/12). */}
+                      <th className="text-right">Économies possibles</th>
                       <th>Frais de livraison</th>
                       <th className="text-right">Franco</th>
                       <th>Jours de livraison</th>
                       <th className="text-center">Heure limite</th>
                       <th>Mercuriale</th>
-                      <th className="text-right">Économies possibles</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -211,7 +212,9 @@ export default async function OffersComparisonPage({
                             >
                               <SupplierAvatar id={sup.id} name={sup.name} logo={logos.get(sup.id)} size="sm" />
                               <span>
-                                <span className="block font-semibold">{sup.name}</span>
+                                <span className="line-clamp-2 font-semibold break-words" title={sup.name}>
+                                  {sup.name}
+                                </span>
                                 {sup.family && <span className="block text-xs text-muted">{sup.family}</span>}
                               </span>
                             </Link>
@@ -244,6 +247,16 @@ export default async function OffersComparisonPage({
                             )}
                           >
                             {r.avgGapPct === null ? "—" : r.avgGapPct.isZero() ? "0 %" : pct(r.avgGapPct)}
+                          </td>
+                          <td
+                            className="num text-right font-semibold"
+                            title={
+                              r.savingProducts
+                                ? `${pluriel(r.savingProducts, "produit")} achetés chez lui moins chers ailleurs · estimation`
+                                : undefined
+                            }
+                          >
+                            {r.saving.amount.gt(0) ? eur0(r.saving.amount) : <span className="text-success">0 €</span>}
                           </td>
                           <td className="text-meta">{fee ?? missing}</td>
                           <td className="num text-right">{sup.minOrderHt ? eur0(new D(sup.minOrderHt)) : missing}</td>
@@ -284,16 +297,6 @@ export default async function OffersComparisonPage({
                             ) : (
                               missing
                             )}
-                          </td>
-                          <td
-                            className="num text-right font-semibold"
-                            title={
-                              r.savingProducts
-                                ? `${pluriel(r.savingProducts, "produit")} achetés chez lui moins chers ailleurs · estimation`
-                                : undefined
-                            }
-                          >
-                            {r.saving.amount.gt(0) ? eur0(r.saving.amount) : <span className="text-success">0 €</span>}
                           </td>
                         </tr>
                       );
@@ -406,7 +409,8 @@ export default async function OffersComparisonPage({
                             </ul>
                             {p.incomparable > 0 && (
                               <p className="mt-1 text-warning">
-                                {pluriel(p.incomparable, "offre")} non comparable(s) : unité ou contenu à préciser.
+                                {pluriel(p.incomparable, "offre non comparable", "offres non comparables")} : unité ou
+                                contenu à préciser.
                               </p>
                             )}
                           </details>
@@ -415,7 +419,9 @@ export default async function OffersComparisonPage({
                           <span className="num font-semibold text-success">
                             {unitPrice(p.best!.normalized)} {p.base.label.replace("par ", "/ ")}
                           </span>
-                          <span className="block text-xs text-muted">{p.best!.supplierName}</span>
+                          <span className="line-clamp-2 text-xs text-muted" title={p.best!.supplierName}>
+                            {p.best!.supplierName}
+                          </span>
                         </td>
                         <td>
                           {p.second ? (
@@ -423,7 +429,7 @@ export default async function OffersComparisonPage({
                               <span className="num">
                                 {unitPrice(p.second.normalized)} {p.base.label.replace("par ", "/ ")}
                               </span>
-                              <span className="block text-xs text-muted">
+                              <span className="line-clamp-2 text-xs text-muted" title={p.second.supplierName}>
                                 {p.second.supplierName}
                                 {p.second.gapPct && !p.second.gapPct.isZero()
                                   ? ` · ${pct(p.second.gapPct)}`

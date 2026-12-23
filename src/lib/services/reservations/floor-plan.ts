@@ -4,6 +4,7 @@
  * en une transaction et archive les éléments retirés (une table n'est jamais supprimée, pour garder l'historique des réservations).
  * Le numéro de table est libre mais unique dans l'établissement (toutes salles confondues).
  */
+import { pluriel } from "@/lib/format/pluriel";
 import { and, eq, inArray, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
@@ -151,7 +152,9 @@ export async function saveLayout(ctx: AccessContext, roomId: string, input: Layo
   const dims = { widthCm: d.widthCm, heightCm: d.heightCm };
   const outside = d.items.filter((i) => !insideRoom(i, dims));
   if (outside.length)
-    throw new FloorError(`${outside.length} élément(s) hors de la salle : rapprochez-les ou agrandissez la salle.`);
+    throw new FloorError(
+      `${pluriel(outside.length, "élément")} hors de la salle : rapprochez-les ou agrandissez la salle.`,
+    );
   const dup = duplicateLabels(d.items);
   if (dup.length) throw new FloorError(`Numéro de table en double : ${dup.join(", ")}.`);
   const items = d.items.map((i) =>

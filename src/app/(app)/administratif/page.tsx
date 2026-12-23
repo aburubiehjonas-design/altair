@@ -5,6 +5,12 @@ import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { CONTROLS, concerned, isComplete, postingConcerned, progressOf } from "@/lib/administratif/catalogue";
 import { adminBoard, pickPieces, toHandle, type PieceView } from "@/lib/services/administratif/administratif-board";
+import { directorySummary } from "@/lib/services/administratif/administratif-annuaire";
+import { listJobSheets } from "@/lib/services/administratif/administratif-postes";
+import { salesGuide } from "@/lib/services/administratif/administratif-ventes";
+import { objectiveMonth } from "@/lib/services/administratif/administratif-objectifs";
+import { euros, monthTitle } from "@/lib/administratif/objectives";
+import { todayParis } from "@/lib/web/scope";
 import { listPostings } from "@/lib/services/compliance/compliance-postings";
 import { pluriel } from "@/lib/format/pluriel";
 import { Badge, Card, CardTitle, EmptyState } from "@/components/ui/primitives";
@@ -29,8 +35,20 @@ export default async function AdministratifPage({
   const scope = await loadScope(s.ctx, await searchParams, { allowAll: false });
   const est = pickEstablishment(scope.establishments, scope.selection);
   if (!est) return <EmptyState title="Aucun établissement" />;
-  const [b, postings] = await Promise.all([adminBoard(s.ctx, est.id), listPostings(s.ctx, est.id)]);
-  const todo = toHandle(b.pieces);
+  const sees = hasPermission(s.ctx, "sales.view");
+  const today = todayParis();
+  const month = today.slice(0, 7);
+  const [b, postings, directory, jobs, sales, objective] = await Promise.all([
+    adminBoard(s.ctx, est.id),
+    listPostings(s.ctx, est.id),
+    directorySummary(s.ctx, est.id),
+    listJobSheets(s.ctx, est.id),
+    salesGuide(s.ctx, est.id),
+    sees ? objectiveMonth(s.ctx, est.id, month, today) : null,
+  ]);
+  const unsigned = jobs.sheets.flatMap((x) => x.holders ?? []).filter((h) => h.state !== "signee").length;
+  // Comme la page Documents (audit du 23/12, AD-01) : les documents déposés hors des 40 pièces comptent aussi.
+  const todo = toHandle([...b.pieces, ...b.others]);
   const p = progressOf(b.pieces.map((x) => x.state));
   const controls = CONTROLS.filter((c) => concerned(c.flag, b.activity)).map((c) =>
     progressOf(pickPieces(b, c.pieces).map((x) => x.state)),
@@ -65,6 +83,42 @@ export default async function AdministratifPage({
       big: `${pluriel(ready, "affiche prête", "affiches prêtes")} sur ${due.length}`,
       badge: toPrint ? <Badge tone="info">{toPrint} à mettre au mur</Badge> : null,
     },
+    {
+      href: `/administratif/annuaire${q}`,
+      icon: "BookUser",
+      title: "Annuaire",
+      sub: "Prestataires, dépannage, fournisseurs",
+      big: directory.contacts ? pluriel(directory.contacts, "prestataire") : "À remplir",
+      badge: directory.urgent ? <Badge>{directory.urgent} en urgence</Badge> : null,
+    },
+    {
+      href: `/administratif/postes${q}`,
+      icon: "IdCard",
+      title: "Fiches de poste",
+      sub: "À lire, signer et télécharger en PDF",
+      big: jobs.sheets.length ? pluriel(jobs.sheets.length, "poste") : "À créer",
+      badge: unsigned ? <Badge tone="warning">{unsigned} à signer</Badge> : null,
+    },
+    {
+      href: `/administratif/ventes${q}`,
+      icon: "ListChecks",
+      title: "Étapes de vente",
+      sub: "La consigne de la salle, l'affiche et le QCM",
+      big: pluriel(sales.steps.length, "étape"),
+      badge: sales.enabled ? <Badge tone="success">QCM activé</Badge> : null,
+    },
+    ...(objective
+      ? [
+          {
+            href: `/administratif/objectif${q}`,
+            icon: "Target",
+            title: "Objectif et analyses",
+            sub: "Le mois découpé tout seul, la semaine et le bilan",
+            big: objective.goal ? euros(objective.goal.ttc) : "À fixer",
+            badge: <Badge>{monthTitle(month)}</Badge>,
+          },
+        ]
+      : []),
   ];
   return (
     <AdminShell
@@ -158,7 +212,7 @@ export default async function AdministratifPage({
           <Link
             key={t.href}
             href={t.href}
-            className="rounded-[var(--radius-card)] border border-border bg-surface p-4 hover:border-border-strong sm:p-5"
+            className="rounded-[var(--radius-card)] border border-border bg-surface p-4 sm:last:odd:col-span-2 hover:border-border-strong sm:p-5 lg:last:odd:col-span-3"
           >
             <span className="flex items-start justify-between gap-3">
               <IconTile name={t.icon} />

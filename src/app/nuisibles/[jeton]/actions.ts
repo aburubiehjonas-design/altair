@@ -3,10 +3,13 @@ import { ZodError } from "zod";
 import { requestMeta } from "@/lib/auth/session";
 import { HaccpError } from "@/lib/haccp/errors";
 import { signVisit } from "@/lib/services/haccp/pest-control";
+import { asForm, asText } from "@/lib/web/action-args";
 
 export type TechState = { status: "idle" | "success" | "error"; message: string | null };
 
 export async function signVisitAction(token: string, _p: TechState, f: FormData): Promise<TechState> {
+  f = asForm(f);
+  token = asText(token);
   if (typeof token !== "string" || token.length > 80) return { status: "error", message: "Lien invalide." };
   const s = (k: string) => String(f.get(k) ?? "");
   try {

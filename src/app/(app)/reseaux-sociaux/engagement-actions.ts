@@ -10,6 +10,7 @@ import {
   saveCompetitors,
 } from "@/lib/services/marketing/social-engagement";
 import type { FormState } from "@/components/ui/action-form";
+import { asForm } from "@/lib/web/action-args";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "");
 function fail(e: unknown): FormState {
@@ -22,6 +23,7 @@ function refresh() {
 }
 
 export async function replyCommentAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("marketing.manage");
   try {
     await replyToPostComment(s.ctx, {
@@ -38,6 +40,7 @@ export async function replyCommentAction(_p: FormState, f: FormData): Promise<Fo
 }
 
 export async function copyPostAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("marketing.manage");
   try {
     const r = await copyPostToEstablishments(s.ctx, {
@@ -59,6 +62,7 @@ export async function copyPostAction(_p: FormState, f: FormData): Promise<FormSt
 }
 
 export async function saveCompetitorsAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("marketing.manage");
   try {
     const ok = await saveCompetitors(s.ctx, str(f, "establishmentId"), str(f, "competitors"));

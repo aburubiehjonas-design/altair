@@ -1,3 +1,4 @@
+import { FormPending } from "@/components/ui/form-pending";
 import { isCentralPurchasing } from "@/lib/purchasing/central";
 import Link from "next/link";
 import { hasPermission } from "@/lib/auth/permissions";
@@ -242,6 +243,7 @@ export function OrderDetails({ v }: { v: OrderView }) {
                 </p>
                 {status === "sent" && (
                   <form action={confirmOrderAction}>
+                    <FormPending />
                     <input type="hidden" name="id" value={id} />
                     <Button type="submit" variant="secondary" size="sm">
                       Le fournisseur a confirmé

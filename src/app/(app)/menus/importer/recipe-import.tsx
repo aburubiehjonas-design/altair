@@ -1,10 +1,13 @@
 "use client";
+import { pluriel } from "@/lib/format/pluriel";
+import { envoiRefuse } from "@/lib/web/poids-envoi";
 import { useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { CheckCircle2, Download, FileSpreadsheet, Upload } from "lucide-react";
 import { importRecipesAction, previewRecipeImportAction, type RecipeImportState } from "./actions";
 import { Alert, Badge, Button } from "@/components/ui/primitives";
 import { cn } from "@/components/ui/cn";
+import { envoiSansCoupure, MESSAGE_COUPURE } from "@/lib/web/coupure-reseau";
 
 const fr = (v: string | null) => (v ?? "").replace(".", ",");
 const MATCH_LABEL = { item: "produit", recipe: "fiche", file: "fiche du fichier", new: "à créer" } as const;
@@ -33,13 +36,24 @@ export function RecipeImport() {
       setState({ status: "idle" });
       return;
     }
-    start(async () => setState(await previewRecipeImportAction(form(f, missing))));
+    const refus = envoiRefuse([f]);
+    if (refus) return setState({ status: "error", message: refus });
+    start(async () =>
+      setState(
+        await envoiSansCoupure(previewRecipeImportAction(form(f, missing)), {
+          status: "error" as const,
+          message: MESSAGE_COUPURE,
+        }),
+      ),
+    );
   };
   const doImport = () => {
     if (!file || state.status !== "preview") return;
     const fd = form(file, createMissing);
     for (const r of state.plan.recipes) if (r.status === "ready" && !skip.has(r.name)) fd.append("only", r.name);
-    start(async () => setState(await importRecipesAction(fd)));
+    start(async () =>
+      setState(await envoiSansCoupure(importRecipesAction(fd), { status: "error" as const, message: MESSAGE_COUPURE })),
+    );
   };
 
   if (state.status === "done") {
@@ -150,7 +164,8 @@ export function RecipeImport() {
         <div className="space-y-3">
           <p className="text-sm">
             <strong>{plan.recipes.length}</strong> fiche{plan.recipes.length > 1 ? "s" : ""} lue
-            {plan.recipes.length > 1 ? "s" : ""} : {plan.recipes.filter((r) => r.status === "ready").length} prête(s),{" "}
+            {plan.recipes.length > 1 ? "s" : ""} :{" "}
+            {pluriel(plan.recipes.filter((r) => r.status === "ready").length, "prête")},{" "}
             {plan.recipes.filter((r) => r.status === "blocked").length} à corriger,{" "}
             {plan.recipes.filter((r) => r.status === "exists").length} déjà dans ALTAIR.
             {plan.newProducts.length > 0 && (

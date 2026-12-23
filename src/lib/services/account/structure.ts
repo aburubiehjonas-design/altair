@@ -2,7 +2,7 @@ import { and, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
-import { apeField, isValidIdcc, siretField } from "@/lib/structure/identifiers";
+import { apeField, isValidIdcc, isValidSiren, siretField } from "@/lib/structure/identifiers";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { canDeleteHolding } from "@/lib/services/account/structure-deletion-rights";
@@ -98,7 +98,8 @@ export const companySchema = z.object({
     .string()
     .optional()
     .transform((v) => (v ?? "").replace(/\s/g, "") || null)
-    .refine((v) => v === null || /^\d{9}$/.test(v), "Le SIREN doit comporter 9 chiffres"),
+    .refine((v) => v === null || /^\d{9}$/.test(v), "Le SIREN doit comporter 9 chiffres")
+    .refine((v) => v === null || isValidSiren(v), "SIREN invalide : vérifiez une faute de frappe"),
   /** TVA intracommunautaire (v0.282, remplie depuis le SIRET). */
   vatNumber: z
     .string()

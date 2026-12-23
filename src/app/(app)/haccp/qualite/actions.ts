@@ -7,6 +7,7 @@ import { HaccpError } from "@/lib/haccp/errors";
 import { QualityError, recordDishCheck, setDishTarget } from "@/lib/services/compliance/dish-quality";
 import { VERDICT_LABEL, deltaText } from "@/lib/quality/dish";
 import type { FormState } from "@/components/ui/action-form";
+import { asForm } from "@/lib/web/action-args";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "");
 async function run(
@@ -30,6 +31,7 @@ async function run(
 }
 
 export async function recordDishCheckAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   return run("haccp.record", async (ctx) => {
     const file = f.get("photo");
     const photo = file instanceof File && file.size > 0 ? new Uint8Array(await file.arrayBuffer()) : null;
@@ -54,6 +56,7 @@ export async function recordDishCheckAction(_p: FormState, f: FormData): Promise
 }
 
 export async function setDishTargetAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   return run("recipes.manage", async (ctx) => {
     await setDishTarget(ctx, {
       recipeId: str(f, "recipeId"),

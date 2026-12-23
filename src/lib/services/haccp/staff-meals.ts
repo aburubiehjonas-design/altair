@@ -5,6 +5,7 @@
  * estimé : valeur du repas moins la participation payée, jamais négatif (estimation à valider par le gestionnaire de paie).
  * Droits : stock.manage pour saisir et annuler (la nourriture sort du stock), team.view pour le récapitulatif.
  */
+import { typedNumber } from "@/lib/format/nombre-saisi";
 import { mealValueFor } from "@/lib/team/meal-value";
 import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, lte, sql } from "drizzle-orm";
 import { z } from "zod";
@@ -34,7 +35,7 @@ export const mealPricingLabel = (c: string) => MEAL_PRICINGS.find((p) => p.code 
 
 const isUuid = (v: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
 const parisDay = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(d);
-const amountText = (v: string) => v.replace(/[\s  €]/g, "").replace(",", ".");
+const amountText = (v: string) => typedNumber(v);
 
 /**
  * Avantage en nature d'un repas : valeur forfaitaire moins la participation du salarié, jamais négatif.
@@ -225,10 +226,12 @@ export async function cancelStaffMeal(ctx: AccessContext, id: string, reason: st
   await requireEstablishment(ctx, row.establishmentId, dbx);
   if (row.cancelledAt) throw new StaffMealError("Repas déjà annulé.");
   await dbx.transaction(async (tx) => {
-    await tx
+    const [done] = await tx
       .update(M)
       .set({ cancelledAt: new Date(), cancelledBy: ctx.userId, cancelReason: why.slice(0, 300) })
-      .where(eq(M.id, id));
+      .where(and(eq(M.id, id), isNull(M.cancelledAt)))
+      .returning({ id: M.id });
+    if (!done) throw new StaffMealError("Repas déjà annulé.");
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
       userId: ctx.userId,

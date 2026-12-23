@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useEffect, useState, useTransition } from "react";
 import { hideUrlToken, useUrlToken } from "@/lib/react/use-url-token";
 import { confirmAction } from "../actions";
+import { MESSAGE_COUPURE, estCoupureReseau } from "@/lib/web/coupure-reseau";
 import { Button, Input, Label } from "@/components/ui/primitives";
 
 /**
@@ -12,7 +13,7 @@ import { Button, Input, Label } from "@/components/ui/primitives";
  */
 export function ConfirmBox() {
   const token = useUrlToken({ legacyQuery: true });
-  const [result, setResult] = useState<"ok" | "invalid" | "password" | "throttled" | null>(null);
+  const [result, setResult] = useState<"ok" | "invalid" | "password" | "throttled" | "coupure" | null>(null);
   const [password, setPassword] = useState("");
   const [pending, start] = useTransition();
   useEffect(() => {
@@ -45,10 +46,16 @@ export function ConfirmBox() {
           Si votre adresse est déjà confirmée, connectez-vous simplement. Sinon, demandez un nouveau lien.
         </p>
         <div className="flex flex-wrap gap-4">
-          <Link href="/login" className="text-accent hover:underline">
+          <Link
+            href="/login"
+            className="text-accent hover:underline inline-flex min-h-6 items-center pointer-coarse:min-h-11"
+          >
             Se connecter
           </Link>
-          <Link href="/inscription/renvoyer" className="text-accent hover:underline">
+          <Link
+            href="/inscription/renvoyer"
+            className="text-accent hover:underline inline-flex min-h-6 items-center pointer-coarse:min-h-11"
+          >
             Recevoir un nouveau lien
           </Link>
         </div>
@@ -60,7 +67,17 @@ export function ConfirmBox() {
       onSubmit={(ev) => {
         ev.preventDefault();
         // Adresse confirmée et connexion réussie : le serveur redirige vers l'accueil (pas de résultat à afficher).
-        start(async () => setResult((await confirmAction(token, password))?.result ?? null));
+        // Coupure de réseau : le mot de passe tapé reste dans le champ, un message invite à réessayer.
+        start(async () =>
+          setResult(
+            (
+              await confirmAction(token, password).catch((e: unknown) => {
+                if (estCoupureReseau(e)) return { result: "coupure" as const };
+                throw e;
+              })
+            )?.result ?? null,
+          ),
+        );
       }}
     >
       <p>
@@ -86,6 +103,11 @@ export function ConfirmBox() {
         <p role="alert" className="rounded-lg border border-danger/40 bg-danger/5 px-3 py-2 text-danger">
           Mot de passe incorrect. Si vous avez rempli le formulaire d&apos;inscription plusieurs fois, c&apos;est le mot
           de passe de la dernière fois (le lien du dernier e-mail). Vous pouvez aussi refaire l&apos;inscription.
+        </p>
+      )}
+      {result === "coupure" && (
+        <p role="alert" className="rounded-lg border border-warning/40 bg-warning/5 px-3 py-2 text-warning">
+          {MESSAGE_COUPURE}
         </p>
       )}
       {result === "throttled" && (

@@ -4,6 +4,7 @@
  * Côté salarié, l'accès repose sur le lien fiche ↔ compte (`employees.user_id`) : on ne voit que soi.
  * Côté direction : team.view / team.manage, filtrage organisation et établissement, audit de chaque écriture.
  */
+import { trouve } from "@/lib/format/sans-accent";
 import { openFileData, sealFileData } from "@/lib/team/file-crypt";
 import type { ABSENCE_KIND_CODES } from "@/lib/db/value-lists";
 type AbsenceKindCode = (typeof ABSENCE_KIND_CODES)[number];
@@ -27,6 +28,7 @@ import { mask, isActiveOn } from "@/lib/team/hr";
 import { ABSENCE_KINDS, addDays, mondayOf, weekDates, workedMinutes, realWorkedMinutes } from "@/lib/team/planning";
 import { open } from "@/lib/auth/secret-box";
 import { writeAudit } from "@/lib/services/core/audit";
+import { unSeulGeste } from "@/lib/services/core/double-geste";
 import { assertNotAssistance } from "@/lib/services/core/assistance-guard";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { hashPassword, hashToken, insertUser, validatePasswordPolicy, createSession } from "@/lib/services/core/auth";
@@ -80,6 +82,9 @@ async function requireMe(ctx: AccessContext, dbx: DB) {
   if (!me) throw new SpaceError("Votre compte n'est relié à aucune fiche salarié.");
   return me;
 }
+
+/** Absence d'un collègue vue par un salarié : jamais le motif. */
+const COLLEAGUE_ABSENT = "absent";
 
 /* ── Planning publié ───────────────────────────────────────────────────── */
 
@@ -201,7 +206,13 @@ export async function publishedWeek(ctx: AccessContext, anyDate: string, dbx: DB
         shifts,
         absences: absences
           .filter((a) => a.employeeId === e.id)
-          .map((a) => ({ date: a.date, kind: a.kind, part: a.part })),
+          .map((a) => ({
+            date: a.date,
+            // Le motif d'absence d'un collègue (maladie, accident, mise à pied…) ne regarde que lui et la direction :
+            // l'équipe voit seulement « Absent ». Le repos hebdomadaire reste écrit, comme sur tout planning affiché.
+            kind: e.id === me.id || a.kind === "repos_hebdo" ? a.kind : COLLEAGUE_ABSENT,
+            part: a.part,
+          })),
         minutes: shifts.reduce((n, s) => n + s.minutes, 0),
       };
     })
@@ -294,6 +305,7 @@ export async function myPlanningWeek(ctx: AccessContext, anyDate: string, dbx: D
         and(
           eq(schema.planningNotices.organizationId, ctx.organizationId),
           eq(schema.planningNotices.employeeId, w.me.id),
+          eq(schema.planningNotices.establishmentId, w.me.establishmentId),
           eq(schema.planningNotices.weekStart, w.monday),
         ),
       );
@@ -348,9 +360,7 @@ export async function directory(ctx: AccessContext, q = "", dbx: DB = defaultDb)
       };
     })
     .filter(
-      (p) =>
-        p.active &&
-        (!needle || `${p.firstName} ${p.lastName} ${p.team} ${p.position ?? ""}`.toLowerCase().includes(needle)),
+      (p) => p.active && (!needle || trouve(`${p.firstName} ${p.lastName} ${p.team} ${p.position ?? ""}`, needle)),
     );
 }
 
@@ -526,7 +536,7 @@ export async function uploadEmployeeFileDetailed(
   const mime = sniffMime(input.bytes);
   if (!mime) throw new SpaceError("Format accepté : PDF, JPEG, PNG ou WebP.");
   const period = input.period?.trim() || null;
-  if (period && !/^\d{4}-(0[1-9]|1[0-2])$/.test(period)) throw new SpaceError("Mois invalide.");
+  if (period && !/^(19|20|21)\d{2}-(0[1-9]|1[0-2])$/.test(period)) throw new SpaceError("Mois invalide.");
   if (input.category === "bulletin" && !period) throw new SpaceError("Indiquez le mois du bulletin.");
   // Un fichier de santé ne se dépose que si on peut le relire (team.sensitive, ADR-095/096). Les autres pièces restreintes
   // (contrat, DPAE, identité…) se déposent sans pouvoir être relues : le manager qui embauche range, la direction consulte.
@@ -850,6 +860,7 @@ export async function requestAbsence(
   dbx: DB = defaultDb,
 ) {
   const me = await requireMe(ctx, dbx);
+  if (me.archivedAt) throw new SpaceError("Votre fiche n'est plus active : adressez-vous à votre responsable.");
   const v = absenceRequestSchema.parse(input);
   const end = v.endDate ? isoDate.parse(v.endDate) : v.startDate;
   if (end < v.startDate) throw new SpaceError("La fin précède le début.");
@@ -858,6 +869,26 @@ export async function requestAbsence(
   if (days > 62) throw new SpaceError("62 jours au maximum par demande.");
   if (v.part !== "journee" && end !== v.startDate) throw new SpaceError("Une demi-journée porte sur un seul jour.");
   return dbx.transaction(async (tx) => {
+    await unSeulGeste(tx, `demande_absence:${me.id}`);
+    // Même demande déjà envoyée (double appui, réseau lent) : une seule suffit au responsable.
+    const A = schema.absenceRequests;
+    const [same] = await tx
+      .select({ id: A.id })
+      .from(A)
+      .where(
+        and(
+          eq(A.organizationId, ctx.organizationId),
+          eq(A.employeeId, me.id),
+          eq(A.status, "en_attente"),
+          eq(A.kind, v.kind as AbsenceKindCode),
+          eq(A.part, v.part),
+          eq(A.startDate, v.startDate),
+          eq(A.endDate, end),
+        ),
+      )
+      .limit(1);
+    if (same)
+      throw new SpaceError("Vous avez déjà envoyé cette demande : elle attend la réponse de votre responsable.");
     const [row] = await tx
       .insert(schema.absenceRequests)
       .values({
@@ -1327,7 +1358,7 @@ export async function grantEmployeeAccess(
       .from(schema.users)
       .where(sql`lower(${schema.users.email}) = ${email}`)
       .limit(1)
-      .for("update");
+      .for("no key update");
     if (e.userId && u && e.userId !== u.id) throw new SpaceError("La fiche est déjà reliée à un autre compte.");
     const created = !u;
     if (!u) {
@@ -1526,7 +1557,11 @@ export async function setEmployeePassword(
     if (!isAccessKind(m.role))
       throw new SpaceError("Ce compte a un rôle de responsable : il change son mot de passe lui-même.");
     assertCanGive(ctx, effectivePermissions(m.role, m.permissionsAdded, m.permissionsRemoved));
-    const [u] = await tx.select(userColumns).from(schema.users).where(eq(schema.users.id, e.userId!)).for("update");
+    const [u] = await tx
+      .select(userColumns)
+      .from(schema.users)
+      .where(eq(schema.users.id, e.userId!))
+      .for("no key update");
     const foreign = await hasMembershipOutside(tx, e.userId!, ctx.organizationId);
     if (!u || !canSetPassword(u, ctx.organizationId, foreign))
       throw new SpaceError(
@@ -1796,7 +1831,7 @@ export async function acceptInvite(
       .select({ lastLoginAt: schema.users.lastLoginAt })
       .from(schema.users)
       .where(eq(schema.users.id, u.id))
-      .for("update");
+      .for("no key update");
     if (!locked || locked.lastLoginAt) throw new SpaceError("Ce lien a déjà été utilisé.");
     // Tous les liens d'invitation de ce compte dans cette organisation sont utilisés d'un coup (le cliqué et ses remplaçants).
     const used = await tx

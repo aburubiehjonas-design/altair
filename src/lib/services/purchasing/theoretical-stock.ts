@@ -4,6 +4,7 @@
  * sur le théorique que si l'établissement l'a choisi (K-118, réglage « Base du stock », défaut : compté).
  * Chaque fonction : permission, filtrage organization_id, contrôle d'établissement, audit pour toute écriture.
  */
+import { pluriel } from "@/lib/format/pluriel";
 import { and, eq, inArray, lte, max, min, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
@@ -140,7 +141,7 @@ export interface GapRow {
 export function uncountedCloseWarning(n: number, closingDate: string): string[] {
   return n
     ? [
-        `${n} produit(s) compté(s) à l'inventaire de début mais laissé(s) vide(s) le ${day(closingDate)} : stock final inconnu, exclu(s) du total. Comptez-les (0 s'ils sont épuisés) pour un chiffre complet.`,
+        `${pluriel(n, "produit compté à l'inventaire de début mais laissé vide", "produits comptés à l'inventaire de début mais laissés vides")} le ${day(closingDate)} : stock final inconnu, hors du total. À compter (0 si épuisé) pour un chiffre complet.`,
       ]
     : [];
 }
@@ -295,7 +296,7 @@ export async function theoreticalGap(ctx: AccessContext, openingId: string, clos
   const uncountedWarn = uncountedCloseWarning(uncounted, b.inv.countDate);
   const unvaluedWarn = (u: number) => [
     ...uncountedWarn,
-    ...(u ? [`${u} ligne(s) non valorisée(s) (coût inconnu) exclue(s) du total.`] : []),
+    ...(u ? [`${pluriel(u, "ligne sans coût connu exclue", "lignes sans coût connu exclues")} du total.`] : []),
   ];
   const actualT = sum((r) => r.values.actual),
     lostT = sum((r) => r.values.lost);

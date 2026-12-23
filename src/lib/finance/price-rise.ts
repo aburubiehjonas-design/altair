@@ -18,10 +18,11 @@ export const DEFAULT_PRICE_RISE = { pct: "5", windowDays: 90 } as const;
 
 export type ControlOrigin = "cahier_des_charges" | "organisation" | "etablissement" | "defaut";
 export const CONTROL_ORIGIN_LABEL: Record<ControlOrigin, string> = {
-  cahier_des_charges: "cahier des charges",
+  // « cahier des charges » ne parlait qu'à l'équipe ALTAIR (audit Achats du 23/12, tour 7) : même mot que les autres défauts.
+  cahier_des_charges: "par défaut",
   organisation: "tous les établissements",
   etablissement: "établissement",
-  defaut: "par défaut (aucune tolérance)",
+  defaut: "par défaut",
 };
 
 /** Ligne de réglage (organisation ou établissement) : null = hériter. */

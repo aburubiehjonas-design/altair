@@ -2,10 +2,13 @@
  * Une seule période gratuite par entreprise : elle ne se reprend ni avec une autre adresse e-mail, ni en supprimant le
  * compte puis en se réinscrivant. Les empreintes (HMAC) du SIREN, de l'adresse e-mail du propriétaire et du restaurant
  * (nom et code postal) survivent à la suppression du compte ; aucune donnée en clair n'est gardée.
+ *
+ * Elles gardent aussi une dette : fermer son compte et en ouvrir un autre n'efface pas une facture impayée.
  */
 import { createHash, createHmac } from "node:crypto";
-import { and, asc, eq, inArray, lt, ne } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull, lt, ne, notExists, sql } from "drizzle-orm";
 import { schema, type DB } from "@/lib/db/pool";
+import { isValidSiren } from "@/lib/structure/identifiers";
 
 type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
 const T = schema.billingTrials;
@@ -39,7 +42,7 @@ export function trialKeys(f: {
   places: readonly { name: string; postalCode: string | null }[];
 }): string[] {
   const values = [
-    ...f.sirens.filter((s): s is string => !!s && /^\d{9}$/.test(s)).map((s) => `siren:${s}`),
+    ...f.sirens.filter((s): s is string => isValidSiren(s)).map((s) => `siren:${s}`),
     ...f.emails.map((e) => `mail:${canonicalEmail(e)}`),
     ...f.places.flatMap((p) => {
       const name = plain(p.name);
@@ -49,8 +52,11 @@ export function trialKeys(f: {
   return [...new Set(values)].map(fingerprint);
 }
 
-/** Empreintes actuelles d'un compte : SIREN de ses sociétés et établissements, propriétaires, restaurants. */
-async function accountKeys(tx: Tx | DB, organizationId: string): Promise<string[]> {
+/**
+ * Empreintes actuelles d'un compte : SIREN de ses sociétés et établissements, propriétaires, restaurants. `identity` : la
+ * personne et la société seulement, car un restaurant racheté garde son nom et son adresse, pas les dettes du vendeur.
+ */
+async function accountKeys(tx: Tx | DB, organizationId: string, identity = false): Promise<string[]> {
   const [companies, places, owners] = await Promise.all([
     tx
       .select({ siren: schema.companies.siren })
@@ -79,7 +85,7 @@ async function accountKeys(tx: Tx | DB, organizationId: string): Promise<string[
   return trialKeys({
     sirens: [...companies.map((c) => c.siren), ...places.map((p) => p.siret?.slice(0, 9) ?? null)],
     emails: owners.map((o) => o.email),
-    places,
+    places: identity ? [] : places,
   });
 }
 
@@ -106,8 +112,61 @@ export async function rememberTrial(tx: Tx | DB, organizationId: string, freeUnt
     .onConflictDoNothing();
 }
 
+/** Empreintes effacées trois ans après la période gratuite ou la dernière dette, jamais tant que le compte existe. */
 export async function purgeOldTrials(dbx: DB, now: Date): Promise<void> {
   const limit = new Date(now);
   limit.setUTCFullYear(limit.getUTCFullYear() - TRIAL_KEEP_YEARS);
-  await dbx.delete(T).where(lt(T.freeUntil, limit));
+  const O = schema.organizations;
+  await dbx.delete(T).where(
+    and(
+      lt(sql`greatest(${T.freeUntil}, ${T.debtAt})`, limit.toISOString()),
+      notExists(
+        dbx
+          .select({ one: sql`1` })
+          .from(O)
+          .where(and(eq(O.id, T.accountRef), isNull(O.deletedAt))),
+      ),
+    ),
+  );
+}
+
+/* ------------------------------------------------ Dette d'un ancien compte ------------------------------------------------ */
+
+export type Debts = Record<string, "facture" | "litige">;
+
+/** Note ce que doit ce compte (`owed`) sur son SIREN et son adresse e-mail ; une dette réglée est effacée partout. */
+export async function noteDebts(
+  tx: Tx,
+  account: { organizationId: string; freeUntil: Date },
+  customers: string[],
+  owed: Debts,
+  now: Date,
+): Promise<void> {
+  if (!customers.length) return;
+  const mine = sql`${T.debts} - ARRAY[${sql.join(
+    customers.map((c) => sql`${c}`),
+    sql`, `,
+  )}]::text[]`;
+  await tx
+    .update(T)
+    .set({ debts: mine, debtAt: sql`CASE WHEN ${mine} = '{}'::jsonb THEN NULL ELSE ${T.debtAt} END` })
+    .where(sql`${mine} <> ${T.debts}`);
+  if (!Object.keys(owed).length) return;
+  await rememberTrial(tx, account.organizationId, account.freeUntil);
+  const keys = await accountKeys(tx, account.organizationId, true);
+  if (keys.length)
+    await tx
+      .update(T)
+      .set({ debts: sql`${T.debts} || ${JSON.stringify(owed)}::jsonb`, debtAt: now })
+      .where(inArray(T.keyHash, keys));
+}
+
+/** Ce que la même entreprise doit avec d'autres comptes, même supprimés. */
+export async function formerDebts(tx: Tx, organizationId: string, ownCustomers: string[]): Promise<Debts> {
+  const keys = await accountKeys(tx, organizationId, true);
+  if (!keys.length) return {};
+  const rows = await tx.select({ debts: T.debts }).from(T).where(inArray(T.keyHash, keys));
+  return Object.fromEntries(
+    rows.flatMap((r) => Object.entries(r.debts)).filter(([customer]) => !ownCustomers.includes(customer)),
+  );
 }

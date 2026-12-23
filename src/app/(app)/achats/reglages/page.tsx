@@ -134,13 +134,13 @@ export default async function PurchaseSettingsPage({
   const shown = scope.establishments.filter((e) => scope.selection === "all" || e.id === scope.selection);
   const org = showGroup ? await getPurchaseControl(s.ctx, null) : null;
   const perEst = await Promise.all(shown.map(async (e) => ({ e, c: await getPurchaseControl(s.ctx, e.id) })));
-  const inheritedLabel = groupManager ? "valeur de tous les établissements" : "défaut du cahier des charges";
+  const inheritedLabel = groupManager ? "valeur de tous les établissements" : "valeur par défaut";
   return (
     <>
       <PageHeader
         eyebrow="ALTAIR Achats"
         title="Réglages Achats"
-        description={`Alertes de hausse, mercuriale, historique des prix et contrôle des réceptions, réglés pour chaque établissement. Par défaut (cahier des charges) : hausse de plus de ${DEFAULT_PRICE_RISE.pct} % sur ${DEFAULT_PRICE_RISE.windowDays} jours, tolérance de réception et d'écart de prix nulles (tout écart est signalé), envoi possible sans numéro client. Laissez un champ vide pour garder la valeur par défaut.`}
+        description={`Alertes de hausse, mercuriale, historique des prix et contrôle des réceptions, réglés pour chaque établissement. Par défaut : hausse de plus de ${DEFAULT_PRICE_RISE.pct} % sur ${DEFAULT_PRICE_RISE.windowDays} jours, tolérance de réception et d'écart de prix nulles (tout écart est signalé), envoi possible sans numéro client. Laissez un champ vide pour garder la valeur par défaut.`}
       />
       <div className="space-y-6">
         {org && (
@@ -155,7 +155,7 @@ export default async function PurchaseSettingsPage({
                 submit="Enregistrer les seuils"
                 hidden={{ establishmentId: "" }}
               >
-                <Fields prefix="pc" own={org.own} inherited="défaut du cahier des charges" />
+                <Fields prefix="pc" own={org.own} inherited="valeur par défaut" />
               </ActionForm>
             )}
           </Card>

@@ -1,4 +1,6 @@
 "use client";
+import { sansCoupureErreur } from "@/lib/web/coupure-reseau";
+import { apeExample } from "@/lib/structure/naf";
 import Link from "next/link";
 import { useActionState, useEffect, useState, type ReactNode } from "react";
 import { signupAction, signupSiretAction, type SignupState } from "./actions";
@@ -48,7 +50,10 @@ const Auto = () => (
  * Audit 60 métiers A-23 (v0.552) : seuls les champs obligatoires restent visibles ; le reste est replié (« facultatif »).
  */
 export function SignupForm({ stamp }: { stamp: string }) {
-  const [state, action, pending] = useActionState<SignupState, FormData>(signupAction, { done: false, error: null });
+  const [state, action, pending] = useActionState<SignupState, FormData>(sansCoupureErreur(signupAction), {
+    done: false,
+    error: null,
+  });
   const submit = useKeptSubmit(state, action);
   const [auto, setAuto] = useState<ReadonlySet<string>>(new Set());
 
@@ -82,10 +87,16 @@ export function SignupForm({ stamp }: { stamp: string }) {
         </p>
         <p className="text-muted">{SIGNUP_NOT_RECEIVED}</p>
         <div className="flex flex-wrap gap-4">
-          <Link href="/inscription/renvoyer" className="text-accent hover:underline">
+          <Link
+            href="/inscription/renvoyer"
+            className="text-accent hover:underline inline-flex min-h-6 items-center pointer-coarse:min-h-11"
+          >
             Recevoir un nouveau lien
           </Link>
-          <Link href="/login" className="text-accent hover:underline">
+          <Link
+            href="/login"
+            className="text-accent hover:underline inline-flex min-h-6 items-center pointer-coarse:min-h-11"
+          >
             Aller à la connexion
           </Link>
         </div>
@@ -170,7 +181,7 @@ export function SignupForm({ stamp }: { stamp: string }) {
 
   return (
     <form action={action} onSubmit={submit} className="space-y-5" data-signup-form>
-      <input type="hidden" name="stamp" value={stamp} />
+      <input type="hidden" name="stamp" value={state.stamp ?? stamp} />
       {/* Champ piège invisible : laissé vide par une personne, rempli par les robots. */}
       <div aria-hidden="true" className="absolute -left-[10000px] top-auto h-px w-px overflow-hidden">
         <label htmlFor="website">Site web (ne pas remplir)</label>
@@ -253,7 +264,7 @@ export function SignupForm({ stamp }: { stamp: string }) {
             Code APE et convention collective (facultatif)
           </summary>
           <div className="mt-3 grid gap-3 sm:grid-cols-2">
-            {field("apeCode", "Code APE", 6, { placeholder: "Ex. 56.10A" })}
+            {field("apeCode", "Code APE", 6, { placeholder: `Ex. ${apeExample()}` })}
             {field(
               "idcc",
               "Convention collective (IDCC)",
@@ -318,7 +329,10 @@ export function SignupForm({ stamp }: { stamp: string }) {
       </p>
       <p className="text-center text-sm text-muted">
         Déjà un compte ?{" "}
-        <Link href="/login" className="text-accent hover:underline">
+        <Link
+          href="/login"
+          className="text-accent hover:underline inline-flex min-h-6 items-center pointer-coarse:min-h-11"
+        >
           Se connecter
         </Link>
       </p>

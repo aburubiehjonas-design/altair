@@ -4,12 +4,15 @@
  * Exception encadrée en base : la fin d'un refroidissement ou d'une remise en température s'ajoute une seule fois.
  */
 import { parisDayBetween } from "@/lib/db/paris-day";
-import { and, asc, desc, eq, ilike, inArray, isNull, ne, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNull, ne, or, sql } from "drizzle-orm";
 import { makeThumbnail, thumbnailCache } from "@/lib/files/thumb";
 import { z } from "zod";
+import { contient } from "@/lib/db/contient";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { HaccpError } from "@/lib/haccp/errors";
+import { correctiveTextProblem } from "@/lib/haccp/corrective-text";
+import { openRecordedNcTx } from "@/lib/services/haccp/haccp-corrective";
 import {
   PRODUCT_TEMP_KINDS,
   TRACE_USAGES,
@@ -305,11 +308,11 @@ export async function listTraces(
         parisDayBetween(t.takenAt, period.from, period.to),
         like
           ? or(
-              ilike(t.productLabel, like),
-              ilike(t.lotNumber, like),
-              ilike(t.brand, like),
-              ilike(t.supplierName, like),
-              ilike(t.productionName, like),
+              contient(t.productLabel, like),
+              contient(t.lotNumber, like),
+              contient(t.brand, like),
+              contient(t.supplierName, like),
+              contient(t.productionName, like),
             )
           : undefined,
       ),
@@ -391,10 +394,12 @@ export async function cancelTrace(ctx: AccessContext, id: string, reason: string
   await requireEstablishment(ctx, r.establishmentId, dbx);
   if (r.cancelledAt) throw new HaccpError("Cet enregistrement est déjà annulé.");
   await dbx.transaction(async (tx) => {
-    await tx
+    const [done] = await tx
       .update(schema.traceLabels)
       .set({ cancelledAt: new Date(), cancelledBy: ctx.userId, cancelReason: why.slice(0, 300) })
-      .where(eq(schema.traceLabels.id, id));
+      .where(and(eq(schema.traceLabels.id, id), isNull(schema.traceLabels.cancelledAt)))
+      .returning({ id: schema.traceLabels.id });
+    if (!done) throw new HaccpError("Cet enregistrement est déjà annulé.");
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
       userId: ctx.userId,
@@ -518,6 +523,8 @@ export async function startProductTemperature(
     throw new HaccpError(
       `Non conforme (${check.problems.join(", ")}) : indiquez l'action corrective (cuisson prolongée, produit jeté…).`,
     );
+  if (check && !check.conform && correctiveTextProblem(data.correctiveAction))
+    throw new HaccpError(`Action corrective : ${correctiveTextProblem(data.correctiveAction)}`);
   return dbx.transaction(async (tx) => {
     const [row] = await tx
       .insert(schema.productTemperatures)
@@ -543,6 +550,15 @@ export async function startProductTemperature(
       entityId: row!.id,
       after: row,
     });
+    if (check && !check.conform)
+      await openRecordedNcTx(tx, ctx, {
+        establishmentId: data.establishmentId,
+        source: "temperature_produit",
+        sourceId: row!.id,
+        title: `${def.label} « ${data.productLabel} » : ${check.problems.join(", ")}`,
+        action: row!.correctiveAction,
+        href: `/haccp/temperatures-produit?e=${data.establishmentId}`,
+      });
     return row!;
   });
 }
@@ -578,6 +594,8 @@ export async function finishProductTemperature(
     throw new HaccpError(
       `Non conforme (${check.problems.join(", ")}) : indiquez l'action corrective (produit jeté, consommé immédiatement…).`,
     );
+  if (!check.conform && correctiveTextProblem(action))
+    throw new HaccpError(`Action corrective : ${correctiveTextProblem(action)}`);
   const comment = [r.comment, input.comment?.trim()].filter(Boolean).join(" · ") || null;
   return dbx.transaction(async (tx) => {
     const [row] = await tx
@@ -591,8 +609,15 @@ export async function finishProductTemperature(
         completedBy: ctx.userId,
         comment,
       })
-      .where(eq(schema.productTemperatures.id, r.id))
+      .where(
+        and(
+          eq(schema.productTemperatures.id, r.id),
+          eq(schema.productTemperatures.status, "en_cours"),
+          isNull(schema.productTemperatures.cancelledAt),
+        ),
+      )
       .returning();
+    if (!row) throw new HaccpError("Ce contrôle est déjà terminé.");
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
       userId: ctx.userId,
@@ -602,6 +627,16 @@ export async function finishProductTemperature(
       before: r,
       after: row,
     });
+    if (!check.conform)
+      await openRecordedNcTx(tx, ctx, {
+        establishmentId: r.establishmentId,
+        source: "temperature_produit",
+        sourceId: r.id,
+        title: `${PRODUCT_TEMP_KINDS.find((k) => k.code === r.kind)?.label ?? "Température produit"} « ${r.productLabel} » : ${check.problems.join(", ")}`,
+        action,
+        href: `/haccp/temperatures-produit?e=${r.establishmentId}`,
+        detectedAt: now,
+      });
     return { ...row!, minutes, problems: check.problems };
   });
 }
@@ -654,8 +689,9 @@ export async function cancelProductTemperature(ctx: AccessContext, id: string, r
     const [row] = await tx
       .update(schema.productTemperatures)
       .set({ cancelledAt: new Date(), cancelledBy: ctx.userId, cancelReason: why.slice(0, 300) })
-      .where(eq(schema.productTemperatures.id, id))
+      .where(and(eq(schema.productTemperatures.id, id), isNull(schema.productTemperatures.cancelledAt)))
       .returning();
+    if (!row) throw new HaccpError("Ce contrôle est déjà annulé.");
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
       userId: ctx.userId,

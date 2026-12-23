@@ -2,6 +2,10 @@
  * Planning (lot 4, étape 2) : shifts, repos et absences, duplication et publication de semaine, contrôles HCR, compteurs.
  * Lecture : team.view. Écriture : team.manage. Toute écriture est auditée et marque la semaine « modifiée depuis publication ».
  */
+import { nomFichier } from "@/lib/format/sans-accent";
+import { typedNumber } from "@/lib/format/nombre-saisi";
+import { heuresSaisies } from "@/lib/format/heures-saisies";
+import { pluriel } from "@/lib/format/pluriel";
 import type { ABSENCE_KIND_CODES } from "@/lib/db/value-lists";
 type AbsenceKindCode = (typeof ABSENCE_KIND_CODES)[number];
 import { allFor } from "@/lib/db/concurrency";
@@ -39,8 +43,9 @@ import {
 } from "@/lib/team/planning";
 import { planningWithdrawnMail } from "@/lib/mail/messages";
 import { buildSessions, parisHHMM, workedMinutes as clockWorkedMinutes, type ClockKind } from "@/lib/team/clock";
+import { chooseDayMinutes } from "@/lib/team/day-hours";
 import { renderPlanningPdf } from "@/lib/team/planning-pdf";
-import { hourBankBalances, hourBankEnabled } from "@/lib/services/team/hour-bank";
+import { hourBankBalances, hourBankEnabled, hourBankYear, hourBankYearStart } from "@/lib/services/team/hour-bank";
 import { renderMonthPlanningXlsx } from "@/lib/team/planning-month-xlsx";
 import { monthSignatures } from "@/lib/services/team/planning-signatures";
 import {
@@ -53,7 +58,15 @@ import {
 import { fmtCents, monthDeductions } from "@/lib/services/team/payroll-deductions";
 import { departmentOf, publicHolidayOn } from "@/lib/forecast/calendar";
 import { writeAudit } from "@/lib/services/core/audit";
-import { clearNotices, employeeWeek, loadWeek, saveNotice, sendWeekNotice } from "@/lib/services/team/planning-notices";
+import { dejaSaisi, unSeulGeste } from "@/lib/services/core/double-geste";
+import {
+  clearNotices,
+  employeeWeek,
+  guestWeek,
+  loadWeek,
+  saveNotice,
+  sendWeekNotice,
+} from "@/lib/services/team/planning-notices";
 import { changedDays } from "@/lib/team/planning-notices";
 import { teamMailConfig, enqueueMail } from "@/lib/services/core/mail";
 import { requireEstablishment } from "@/lib/services/core/scope";
@@ -215,10 +228,13 @@ export async function createShift(ctx: AccessContext, input: ShiftInput, dbx: DB
   assertPermission(ctx, "team.manage");
   const data = await resolveShift(ctx, input, dbx);
   return dbx.transaction(async (tx) => {
-    const [row] = await tx
-      .insert(schema.shifts)
-      .values({ ...data, organizationId: ctx.organizationId, createdBy: ctx.userId })
-      .returning();
+    const saisie = { ...data, organizationId: ctx.organizationId, createdBy: ctx.userId };
+    // Shift à pourvoir : deux postes identiques sont normaux (deux serveurs à trouver), jamais écartés.
+    const deja = data.employeeId
+      ? await dejaSaisi(tx, schema.shifts, `shift:${data.employeeId}:${data.date}`, saisie)
+      : null;
+    if (deja) return deja;
+    const [row] = await tx.insert(schema.shifts).values(saisie).returning();
     await markChanged(tx, ctx, data.establishmentId, data.date);
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
@@ -352,6 +368,7 @@ export async function setAbsence(
   for (let d = from; d <= until && days.length <= 62; d = addDays(d, 1)) days.push(d);
   if (days.length > 62) throw new PlanningError("62 jours au maximum en une fois.");
   await dbx.transaction(async (tx) => {
+    await unSeulGeste(tx, `absences:${e.id}`);
     await tx
       .delete(schema.planningAbsences)
       .where(
@@ -619,6 +636,7 @@ export async function moveAbsences(
   const dates = [...rows.map((r) => r.a.date), ...moves.map((m) => m.date)].sort();
   await openPeriod(dbx, ctx, from.est, { from: dates[0]!, to: dates[dates.length - 1]! });
   await dbx.transaction(async (tx) => {
+    await unSeulGeste(tx, `absences:${employeeId}`);
     if (!to.copy) await tx.delete(schema.planningAbsences).where(inArray(schema.planningAbsences.id, list));
     for (const m of moves) {
       await tx
@@ -906,7 +924,7 @@ export async function getWeek(ctx: AccessContext, establishmentId: string, anyDa
             employeeId: r.employee.id,
             date: s.date,
             level: "warning",
-            message: `Temps partiel : horaire du ${s.date.split("-").reverse().slice(0, 2).join("/")} changé ${left === 0 ? "le jour même" : `${left} jour(s) avant`}, délai de prévenance de 7 jours (3 avec son accord écrit)`,
+            message: `Temps partiel : horaire du ${s.date.split("-").reverse().slice(0, 2).join("/")} changé ${left === 0 ? "le jour même" : `${pluriel(left, "jour")} avant`}, délai de prévenance de 7 jours (3 avec son accord écrit)`,
           });
       }
     for (const s of r.shifts)
@@ -1007,48 +1025,75 @@ export async function duplicateWeek(
       ),
     );
   if (!src.length) throw new PlanningError("La semaine source ne contient aucun shift.");
-  const target = await getWeek(ctx, establishmentId, to, dbx);
-  const active = new Map(
-    target.rows
-      .filter((r) => !r.employee.archivedAt && r.employee.establishmentId === establishmentId)
-      .map((r) => [r.employee.id, r]),
-  );
-  const existing = [...target.rows.flatMap((r) => r.shifts)];
-  const toInsert: (typeof schema.shifts.$inferInsert)[] = [];
-  let skipped = 0;
-  for (const s of src) {
-    const date = addDays(s.date, offset);
-    if (s.employeeId) {
-      const r = active.get(s.employeeId);
-      const sp = span(s);
-      const clash =
-        !r ||
-        !r.contractByDay[date] ||
-        r.absences.some((a) => a.date === date && a.part === "journee") ||
-        [...existing, ...toInsert.map((x) => x as typeof s)].some(
-          (x) => x.employeeId === s.employeeId && x.date === date && span(x).start < sp.end && sp.start < span(x).end,
-        );
-      if (clash) {
-        skipped++;
-        continue;
+  return dbx.transaction(async (tx) => {
+    await unSeulGeste(tx, `copie_semaine:${establishmentId}:${to}`);
+    const target = await getWeek(ctx, establishmentId, to, tx as unknown as DB);
+    // Shifts à pourvoir déjà là : une copie refaite (double appui, nouvel essai) n'ajoute que ceux qui manquent.
+    const poste = (x: { date: string; team: string; startTime: string; endTime: string }) =>
+      [x.date, x.team, x.startTime.slice(0, 5), x.endTime.slice(0, 5)].join("|");
+    const dejaLa = new Map<string, number>();
+    const ouverts = await tx
+      .select()
+      .from(schema.shifts)
+      .where(
+        and(
+          eq(schema.shifts.organizationId, ctx.organizationId),
+          eq(schema.shifts.establishmentId, establishmentId),
+          isNull(schema.shifts.employeeId),
+          gte(schema.shifts.date, to),
+          lte(schema.shifts.date, addDays(to, 6)),
+        ),
+      );
+    for (const o of ouverts) dejaLa.set(poste(o), (dejaLa.get(poste(o)) ?? 0) + 1);
+    const active = new Map(
+      target.rows
+        .filter((r) => !r.employee.archivedAt && r.employee.establishmentId === establishmentId)
+        .map((r) => [r.employee.id, r]),
+    );
+    const existing = [...target.rows.flatMap((r) => r.shifts)];
+    const toInsert: (typeof schema.shifts.$inferInsert)[] = [];
+    let skipped = 0;
+    for (const s of src) {
+      const date = addDays(s.date, offset);
+      if (s.employeeId) {
+        const r = active.get(s.employeeId);
+        const sp = span(s);
+        const clash =
+          !r ||
+          !r.contractByDay[date] ||
+          r.absences.some((a) => a.date === date && a.part === "journee") ||
+          [...existing, ...toInsert.map((x) => x as typeof s)].some(
+            (x) => x.employeeId === s.employeeId && x.date === date && span(x).start < sp.end && sp.start < span(x).end,
+          );
+        if (clash) {
+          skipped++;
+          continue;
+        }
+      } else {
+        const reste = dejaLa.get(poste({ ...s, date })) ?? 0;
+        if (reste > 0) {
+          dejaLa.set(poste({ ...s, date }), reste - 1);
+          skipped++;
+          continue;
+        }
       }
+      toInsert.push({
+        organizationId: ctx.organizationId,
+        establishmentId,
+        employeeId: s.employeeId,
+        team: s.team,
+        date,
+        startTime: s.startTime,
+        endTime: s.endTime,
+        breakMinutes: s.breakMinutes,
+        // Repas prévus : recopiés comme les horaires (sinon l'avantage en nature de la semaine copiée tombait à 0).
+        meals: s.meals,
+        tag: s.tag,
+        note: s.note,
+        color: s.color,
+        createdBy: ctx.userId,
+      });
     }
-    toInsert.push({
-      organizationId: ctx.organizationId,
-      establishmentId,
-      employeeId: s.employeeId,
-      team: s.team,
-      date,
-      startTime: s.startTime,
-      endTime: s.endTime,
-      breakMinutes: s.breakMinutes,
-      tag: s.tag,
-      note: s.note,
-      color: s.color,
-      createdBy: ctx.userId,
-    });
-  }
-  await dbx.transaction(async (tx) => {
     if (toInsert.length) await tx.insert(schema.shifts).values(toInsert);
     await markChanged(tx, ctx, establishmentId, to);
     await writeAudit(tx, {
@@ -1059,8 +1104,8 @@ export async function duplicateWeek(
       entityId: establishmentId,
       after: { from, to, copied: toInsert.length, skipped },
     });
+    return { copied: toInsert.length, skipped };
   });
-  return { copied: toInsert.length, skipped };
 }
 
 /**
@@ -1102,6 +1147,8 @@ export async function setWeekPublished(
   let emailed = 0;
   let nowPublished = false;
   await dbx.transaction(async (tx) => {
+    // Deux appuis sur « Publier » : le second attend, puis ne trouve rien de nouveau à annoncer à l'équipe.
+    await unSeulGeste(tx, `publication:${establishmentId}:${monday}`);
     const [prior] = await tx
       .select({ publishedAt: schema.planningWeeks.publishedAt, publishedTeams: schema.planningWeeks.publishedTeams })
       .from(schema.planningWeeks)
@@ -1131,22 +1178,16 @@ export async function setWeekPublished(
       .onConflictDoUpdate({ target: [schema.planningWeeks.establishmentId, schema.planningWeeks.weekStart], set });
     const wasPublishedForTeam = !!prior?.publishedAt && (wasAll || (team ? wasTeams.includes(team) : true));
     if (published)
-      emailed = await notifyWeek(tx, ctx.organizationId, establishmentId, monday, wasPublishedForTeam, team);
+      emailed = await notifyWeek(tx, ctx.organizationId, establishmentId, monday, wasPublishedForTeam, team, teams);
     else if (wasPublishedForTeam) {
       emailed = await notifyWithdrawn(tx, ctx.organizationId, establishmentId, monday, team);
-      const out = team
-        ? (
-            await tx
-              .select({ id: schema.employees.id })
-              .from(schema.employees)
-              .where(
-                and(
-                  eq(schema.employees.organizationId, ctx.organizationId),
-                  eq(schema.employees.establishmentId, establishmentId),
-                  eq(schema.employees.team, team),
-                ),
-              )
-          ).map((x) => x.id)
+      const week = team ? await loadWeek(tx, ctx.organizationId, establishmentId, monday) : null;
+      const out = week
+        ? [
+            ...week.emps.filter((e) => e.team === team),
+            // Salarié prêté : sa version part avec l'équipe retirée s'il ne lui reste aucun shift publié ici.
+            ...week.guests.filter((e) => guestWeek(monday, e, week.shifts, teams).empty),
+          ].map((e) => e.id)
         : undefined;
       await clearNotices(tx, ctx.organizationId, establishmentId, monday, out);
     }
@@ -1277,45 +1318,18 @@ async function notifyWithdrawn(
   const cfg = await teamMailConfig(organizationId, tx);
   if (!cfg) return 0;
   const sunday = addDays(monday, 6);
-  const [ss, abs, emps] = await allFor(tx, [
-    () =>
-      tx
-        .select({ e: schema.shifts.employeeId })
-        .from(schema.shifts)
-        .where(
-          and(
-            eq(schema.shifts.establishmentId, establishmentId),
-            gte(schema.shifts.date, monday),
-            lte(schema.shifts.date, sunday),
-          ),
-        ),
-    () =>
-      tx
-        .select({ e: schema.planningAbsences.employeeId })
-        .from(schema.planningAbsences)
-        .where(
-          and(
-            eq(schema.planningAbsences.organizationId, organizationId),
-            gte(schema.planningAbsences.date, monday),
-            lte(schema.planningAbsences.date, sunday),
-          ),
-        ),
-    () =>
-      tx
-        .select()
-        .from(schema.employees)
-        .where(
-          and(
-            eq(schema.employees.organizationId, organizationId),
-            eq(schema.employees.establishmentId, establishmentId),
-          ),
-        ),
-  ]);
-  const concerned = new Set([...ss.map((x) => x.e), ...abs.map((x) => x.e)]);
+  const { shifts, absences, emps, guests, place } = await loadWeek(tx, organizationId, establishmentId, monday);
+  const concerned = [
+    ...emps
+      .filter((e) => !e.archivedAt && (!team || e.team === team) && !employeeWeek(monday, e, shifts, absences).empty)
+      .map((e) => ({ e, place: null })),
+    // Salariés prêtés : seulement ceux qui avaient un shift dans ce qui est retiré.
+    ...guests.filter((e) => !guestWeek(monday, e, shifts, team ? [team] : null).empty).map((e) => ({ e, place })),
+  ];
   let n = 0;
-  for (const e of emps) {
-    if (!e.email || e.archivedAt || !concerned.has(e.id) || (team && e.team !== team)) continue;
-    const m = planningWithdrawnMail({ firstName: e.firstName, monday, sunday, sender: cfg.senderName });
+  for (const { e, place: at } of concerned) {
+    if (!e.email) continue;
+    const m = planningWithdrawnMail({ firstName: e.firstName, monday, sunday, sender: cfg.senderName, place: at });
     if (await enqueueMail(tx, organizationId, { kind: "planning", to: e.email, ...m }, cfg)) n++;
   }
   return n;
@@ -1326,16 +1340,29 @@ async function notifyWeek(
   organizationId: string,
   establishmentId: string,
   monday: string,
-  changed: boolean,
+  already: boolean,
   team: string | null = null,
+  publishedTeams: string[] | null = null,
 ) {
   const cfg = await teamMailConfig(organizationId, tx);
-  const { shifts, absences, emps, notices } = await loadWeek(tx, organizationId, establishmentId, monday);
+  const week = await loadWeek(tx, organizationId, establishmentId, monday);
+  const { shifts, absences, notices } = week;
+  const versionOf = (id: string) => notices.find((x) => x.employeeId === id);
   let n = 0;
-  for (const e of emps) {
-    if (e.archivedAt || (team && e.team !== team)) continue;
-    const cur = employeeWeek(monday, e, shifts, absences);
-    const prev = notices.find((x) => x.employeeId === e.id);
+  const people = [
+    ...week.emps
+      .filter((e) => !e.archivedAt && (!team || e.team === team))
+      .map((e) => ({ e, place: null, changed: already, cur: employeeWeek(monday, e, shifts, absences) })),
+    // Salariés prêtés par un autre restaurant : leurs shifts ici, dans les équipes publiées ; déjà prévenus = « modifié ».
+    ...week.guests.map((e) => ({
+      e,
+      place: week.place,
+      changed: !!versionOf(e.id),
+      cur: guestWeek(monday, e, shifts, publishedTeams),
+    })),
+  ];
+  for (const { e, place, changed, cur } of people) {
+    const prev = versionOf(e.id);
     // v0.395 : la version envoyée est gardée ; à une republication, seuls les salariés dont les horaires ont changé sont prévenus.
     if (cur.empty && !prev?.lines.length) continue;
     const days = changed && prev ? changedDays(prev.lines, cur.lines) : [];
@@ -1356,6 +1383,7 @@ async function notifyWeek(
         changed,
         changedDays: days,
         cfg,
+        place,
       })
     )
       n++;
@@ -1564,8 +1592,16 @@ const moneyInput = (label: string) =>
     .string()
     .optional()
     .nullable()
-    .transform((v) => (v ? v.replace(/[\s €h]/g, "").replace(",", ".") : null))
+    .transform((v) => (v ? typedNumber(v) : null))
     .refine((v) => v === null || /^\d{1,9}(\.\d{1,2})?$/.test(v), `${label} invalide`);
+
+/** « 600 », « 580,5 » ou « 120h30 ». */
+const hoursInput = z
+  .string()
+  .optional()
+  .nullable()
+  .transform((v) => (v?.trim() ? heuresSaisies(v) : null))
+  .refine((v) => v === null || /^\d{1,5}(\.\d{1,2})?$/.test(v), "Heures prévues invalides (ex. 600 ou 580h30)");
 
 /** Budget de la semaine : chiffre d'affaires HT prévu et heures prévues. */
 export async function setWeekBudget(
@@ -1578,9 +1614,7 @@ export async function setWeekBudget(
   assertPermission(ctx, "team.manage");
   await requireEstablishment(ctx, establishmentId, dbx);
   const monday = mondayOf(isoDate.parse(anyDate));
-  const v = z
-    .object({ salesForecastHt: moneyInput("Chiffre d'affaires prévu"), hoursBudget: moneyInput("Heures prévues") })
-    .parse(input);
+  const v = z.object({ salesForecastHt: moneyInput("Chiffre d'affaires prévu"), hoursBudget: hoursInput }).parse(input);
   await dbx.transaction(async (tx) => {
     await tx
       .insert(schema.planningWeeks)
@@ -2295,7 +2329,7 @@ export async function weekPlanningPdf(
   };
   return {
     bytes: await renderPlanningPdf(input),
-    fileName: `planning-${w.monday}${opts.team ? `-${opts.team.toLowerCase().replace(/[^a-z0-9]+/g, "-")}` : ""}.pdf`,
+    fileName: `planning-${w.monday}${opts.team ? `-${nomFichier(opts.team, "equipe")}` : ""}.pdf`,
   };
 }
 
@@ -2303,7 +2337,7 @@ export async function weekPlanningPdf(
 
 /**
  * Planning d'un mois (AAAA-MM) en PDF pour la ou le comptable : récapitulatif puis une page par salarié, chaque jour avec
- * horaires, pause, heures (réelles si le shift est validé, sinon planifiées), repos et absences. Exportable avant la fin
+ * heures (validées, sinon pointées, sinon planifiées : comme la préparation de la paie), repos et absences. Exportable avant la fin
  * du mois : les jours à venir reprennent le planning prévu. Salariés retenus : ceux qui ont un shift ou une absence dans
  * le mois, et ceux (non archivés) de l'établissement dont un contrat couvre le mois.
  */
@@ -2315,7 +2349,7 @@ export async function monthPlanningData(
   dbx: DB = defaultDb,
 ) {
   assertPermission(ctx, "team.view");
-  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) throw new Error("Mois invalide");
+  if (!/^(19|20|21)\d{2}-(0[1-9]|1[0-2])$/.test(month)) throw new Error("Mois invalide");
   await requireEstablishment(ctx, establishmentId, dbx);
   const first = `${month}-01`;
   const [yy, mm] = month.split("-").map(Number) as [number, number];
@@ -2339,6 +2373,25 @@ export async function monthPlanningData(
       ),
     )
     .orderBy(asc(schema.shifts.date), asc(schema.shifts.startTime));
+  const events = await dbx
+    .select({
+      employeeId: schema.clockEvents.employeeId,
+      day: schema.clockEvents.day,
+      kind: schema.clockEvents.kind,
+      at: schema.clockEvents.at,
+      status: schema.clockEvents.status,
+    })
+    .from(schema.clockEvents)
+    .where(
+      and(
+        eq(schema.clockEvents.organizationId, ctx.organizationId),
+        eq(schema.clockEvents.establishmentId, establishmentId),
+        eq(schema.clockEvents.status, "ok"),
+        gte(schema.clockEvents.day, first),
+        lte(schema.clockEvents.day, last),
+      ),
+    )
+    .orderBy(asc(schema.clockEvents.at));
   const local = await dbx
     .select()
     .from(schema.employees)
@@ -2349,7 +2402,11 @@ export async function monthPlanningData(
       ),
     );
   const extraIds = [
-    ...new Set(shifts.map((s) => s.employeeId).filter((id): id is string => !!id && !local.some((e) => e.id === id))),
+    ...new Set(
+      [...shifts, ...events]
+        .map((s) => s.employeeId)
+        .filter((id): id is string => !!id && !local.some((e) => e.id === id)),
+    ),
   ];
   const emps = extraIds.length
     ? [
@@ -2386,11 +2443,12 @@ export async function monthPlanningData(
     .map((e) => {
       const own = contracts.filter((c) => c.employeeId === e.id);
       const mine = shifts.filter((s) => s.employeeId === e.id),
+        clocked = events.filter((x) => x.employeeId === e.id),
         abs = absences.filter((a) => a.employeeId === e.id);
       const covering = own
         .filter((c) => c.startDate <= last && (c.endDate === null || c.endDate >= first))
         .sort((a, b) => (a.startDate < b.startDate ? 1 : -1));
-      if (!mine.length && !abs.length && (e.archivedAt || !covering.length)) return null;
+      if (!mine.length && !clocked.length && !abs.length && (e.archivedAt || !covering.length)) return null;
       const inContract = (d: string) => !own.length || own.some((c) => isActiveOn(c, d));
       let minutes = 0,
         worked = 0,
@@ -2399,11 +2457,17 @@ export async function monthPlanningData(
         const ds = mine.filter((s) => s.date === d),
           da = abs.filter((a) => a.date === d && a.kind !== "repos_hebdo");
         const present = ds.filter((s) => !(s.validatedAt && s.noShow));
-        const m = ds.reduce((n, s) => n + (s.validatedAt ? (realWorkedMinutes(s) ?? 0) : workedMinutes(s)), 0);
+        // Mêmes heures que la préparation de la paie : validées, sinon pointées, sinon prévues (v0.855).
+        const h = chooseDayMinutes(
+          ds,
+          clocked.filter((x) => x.day === d),
+          { plannedFallback: "any" },
+        );
+        const m = h.minutes;
         minutes += m;
         // Absence de la journée (la journée entière d'abord) : son code, ou la moitié de la case si le salarié a aussi travaillé.
         const main = da.find((a) => a.part === "journee") ?? da[0];
-        if (present.length) {
+        if (present.length || (h.method === "clock" && m > 0)) {
           worked += 1;
           const dayMeals = shiftMeals(present);
           meals += dayMeals;
@@ -2565,7 +2629,8 @@ export async function monthPlanningXlsx(
 
 /**
  * Écart cumulé (heures faites − heures du contrat) par salarié, du 1er janvier (ou du début du contrat) jusqu'à la fin
- * de la semaine affichée. Heures réelles si le shift est validé, sinon planifiées. Contrat sans durée hebdomadaire : null.
+ * de la semaine affichée. Même règle que la paie : heures validées, sinon pointées, sinon planifiées. Contrat sans durée
+ * hebdomadaire : null.
  * Indicateur de gestion : ni la paie, ni un décompte d'heures supplémentaires.
  */
 
@@ -2579,7 +2644,8 @@ export async function cumulativeBalances(
   await requireEstablishment(ctx, establishmentId, dbx);
   const monday = mondayOf(isoDate.parse(anyDate)),
     sunday = addDays(monday, 6);
-  const yearStart = `${sunday.slice(0, 4)}-01-01`;
+  // Semaines entières de l'année de leur lundi, comme la bande d'heures et la paie : la semaine du Nouvel An n'est pas coupée.
+  const yearStart = hourBankYearStart(hourBankYear(monday));
   const emps = await dbx
     .select({ id: schema.employees.id })
     .from(schema.employees)
@@ -2626,7 +2692,7 @@ export async function cumulativeBalances(
     noShow: boolean;
     validatedAt: Date | null;
   };
-  const [contracts, shiftRows, absences] = await allFor(dbx, [
+  const [contracts, shiftRows, absences, clockedDays] = await allFor(dbx, [
     () => dbx.select().from(schema.employeeContracts).where(inArray(schema.employeeContracts.employeeId, ids)),
     // Une année de shifts lue une fois et additionnée par salarié et par semaine dans la base (~1 000 lignes au lieu de
     // ~14 000 par page) ; les rares lignes à part (changement d'heure, heure mal formée) reviennent telles quelles.
@@ -2678,6 +2744,38 @@ export async function cumulativeBalances(
             lte(schema.planningAbsences.date, sunday),
           ),
         ),
+    // Journées pointées pas entièrement validées (ou sans shift) : pointages et shifts regroupés par jour dans la base, une
+    // ligne par journée au lieu d'une par pointage (K-830).
+    async () =>
+      (
+        await dbx.execute(sql`with p as materialized (
+          select employee_id, establishment_id, day,
+            json_agg(json_build_array(kind, extract(epoch from at) * 1000) order by at) as punches
+          from ${schema.clockEvents}
+          where organization_id = ${ctx.organizationId} and status = 'ok'
+            and employee_id in (${sql.join(
+              ids.map((i) => sql`${i}::uuid`),
+              sql`, `,
+            )})
+            and day >= ${yearStart}::date and day <= ${sunday}::date
+          group by 1, 2, 3), s as materialized (
+          select employee_id, establishment_id, date, bool_and(validated_at is not null) as done,
+            json_agg(json_build_object('date', to_char(date, 'YYYY-MM-DD'), 'startTime', start_time, 'endTime', end_time,
+              'breakMinutes', break_minutes, 'actualStart', actual_start, 'actualEnd', actual_end,
+              'actualBreakMinutes', actual_break_minutes, 'noShow', no_show, 'validatedAt', validated_at)) as shifts
+          from ${S}
+          where organization_id = ${ctx.organizationId}
+            and employee_id in (${sql.join(
+              ids.map((i) => sql`${i}::uuid`),
+              sql`, `,
+            )})
+            and date >= ${yearStart}::date and date <= ${sunday}::date
+          group by 1, 2, 3)
+        select p.employee_id as "employeeId", to_char(p.day, 'YYYY-MM-DD') as "day", p.punches as "punches",
+          coalesce(s.shifts, '[]'::json) as "shifts"
+        from p left join s on s.employee_id = p.employee_id and s.establishment_id = p.establishment_id and s.date = p.day
+        where s.done is not true`)
+      ).rows as { employeeId: string; day: string; punches: [ClockKind, number][]; shifts: Odd[] }[],
   ]);
   // Minutes faites par salarié et par lundi, et premier jour planifié de chaque salarié.
   const doneBy = new Map<string, Map<string, number>>(),
@@ -2696,6 +2794,18 @@ export async function cumulativeBalances(
     }
     const s = { ...r.odd, validatedAt: r.odd.validatedAt ? new Date(r.odd.validatedAt) : null };
     addDone(s.employeeId, mondayOf(s.date), s.validatedAt ? (realWorkedMinutes(s) ?? 0) : workedMinutes(s), s.date);
+  }
+  // Les heures pointées remplacent celles comptées ci-dessus pour la journée (même choix que `chooseDayMinutes`).
+  for (const d of clockedDays) {
+    const clocked = clockWorkedMinutes(
+      buildSessions(d.punches.map(([kind, at]) => ({ kind, at: new Date(at) }))).sessions,
+    );
+    if (!clocked) continue;
+    const counted = d.shifts.reduce((n, x) => {
+      const s = { ...x, validatedAt: x.validatedAt ? new Date(x.validatedAt) : null };
+      return n + (s.validatedAt ? (realWorkedMinutes(s) ?? 0) : workedMinutes(s));
+    }, 0);
+    addDone(d.employeeId, mondayOf(d.day), clocked - counted, d.day);
   }
   const absencesBy = new Map<string, Map<string, typeof absences>>();
   for (const a of absences) {
@@ -2977,7 +3087,8 @@ export async function restoreShifts(
   if (current.some((c) => c.organizationId !== ctx.organizationId || c.establishmentId !== establishmentId))
     throw new PlanningError("Shift introuvable.", { code: "introuvable" });
   const byId = new Map(current.map((c) => [c.id, c]));
-  for (const id of remove) {
+  // Date d'origine comprise : remettre un shift ailleurs ne le retire pas d'un mois déjà clos.
+  for (const id of ids) {
     const c = byId.get(id);
     if (c) await openPeriod(dbx, ctx, c.establishmentId, c.date);
   }

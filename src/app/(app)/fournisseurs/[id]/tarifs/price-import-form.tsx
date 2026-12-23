@@ -12,8 +12,12 @@ import { Alert, Badge, Button, Input, Label, Select } from "@/components/ui/prim
 import { cn } from "@/components/ui/cn";
 import { useKeptSubmit } from "@/components/ui/kept-submit";
 import { pluriel } from "@/lib/format/pluriel";
+import { MESSAGE_COUPURE, envoiSansCoupure, sansCoupure } from "@/lib/web/coupure-reseau";
 
 const idle: PriceImportState = { status: "idle" };
+// Tour 16 (v0.875) : une coupure de réseau pendant la lecture du fichier affiche un message au lieu de la page d'erreur.
+const previewSansCoupure = (p: PriceImportState, f: FormData) =>
+  envoiSansCoupure(previewPriceListAction(p, f), { status: "error" as const, message: MESSAGE_COUPURE });
 const applyIdle: ApplyState = { status: "idle", message: null };
 const fr = (v: string) => v.replace(".", ",");
 const eur = (v: string | null) => {
@@ -62,7 +66,7 @@ export function PriceImportForm({
   usedBy?: string[];
   suppliers?: { id: string; name: string }[] | null;
 }) {
-  const [s, a, p] = useActionState(previewPriceListAction, idle);
+  const [s, a, p] = useActionState(previewSansCoupure, idle);
   const aSubmit = useKeptSubmit(s, a);
   return (
     <div className="space-y-5">
@@ -263,7 +267,7 @@ function Preview({
 }) {
   const STATUS = statusOf(thresholdPct);
   const t = pctLabel(thresholdPct);
-  const [r, a, p] = useActionState(applyPriceListAction, applyIdle);
+  const [r, a, p] = useActionState(sansCoupure(applyPriceListAction), applyIdle);
   const aSubmit = useKeptSubmit(r, a);
   const [checked, setChecked] = useState<Set<number>>(
     () => new Set(state.rows.filter((x) => applicable(x) && x.status !== "identique").map((x) => x.line)),
@@ -341,7 +345,9 @@ function Preview({
         )}
         <Badge tone="warning">{pluriel(counts.up, "hausse")}</Badge>
         <Badge tone="success">{pluriel(counts.down, "baisse")}</Badge>
-        {counts.unknown > 0 && <Badge>{pluriel(counts.unknown, "ligne")} non applicable(s)</Badge>}
+        {counts.unknown > 0 && (
+          <Badge>{pluriel(counts.unknown, "ligne non applicable", "lignes non applicables")}</Badge>
+        )}
       </div>
       {/* Tout cocher / Tout décocher (Jonas, 13/12/2026) : prix et nouveaux produits ensemble. */}
       <div className="flex gap-2" data-price-check-all>

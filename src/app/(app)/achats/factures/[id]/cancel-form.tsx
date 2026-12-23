@@ -3,9 +3,10 @@ import { useActionState } from "react";
 import { cancelInvoiceAction, type ActionState } from "../../actions";
 import { Alert, Button, Input, Label } from "@/components/ui/primitives";
 import { useKeptSubmit } from "@/components/ui/kept-submit";
+import { sansCoupure } from "@/lib/web/coupure-reseau";
 
 export function CancelInvoiceForm({ id }: { id: string }) {
-  const [s, a, p] = useActionState<ActionState, FormData>(cancelInvoiceAction, {
+  const [s, a, p] = useActionState<ActionState, FormData>(sansCoupure(cancelInvoiceAction), {
     status: "idle",
     message: null,
     fieldErrors: {},

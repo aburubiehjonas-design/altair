@@ -1,3 +1,4 @@
+import { FormPending } from "@/components/ui/form-pending";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
@@ -56,7 +57,10 @@ const PL_MESSAGES: Record<string, { ok: boolean; text: string }> = {
     text: "Jeton Pennylane en lecture seule : créez un jeton « Lecture et écriture » dans Pennylane, puis collez-le dans ALTAIR.",
   },
   refusee: { ok: false, text: "Pennylane refuse ce changement pour cette facture." },
-  erreur: { ok: false, text: "Pennylane n'a pas répondu. Rien n'a été modifié, réessayez." },
+  erreur: {
+    ok: false,
+    text: "Pennylane n'a pas répondu. Vérifiez dans Pennylane si le changement est passé avant de réessayer.",
+  },
 };
 
 function Decision({ p, canManage, back }: { p: Payable; canManage: boolean; back: string }) {
@@ -75,6 +79,7 @@ function Decision({ p, canManage, back }: { p: Payable; canManage: boolean; back
   if (p.decision === "pay")
     return (
       <form action={payDecisionAction} className="flex items-center gap-1.5">
+        <FormPending />
         {hidden}
         <input type="hidden" name="decision" value="hold" />
         <Badge tone="success">Bon à payer</Badge>
@@ -88,6 +93,7 @@ function Decision({ p, canManage, back }: { p: Payable; canManage: boolean; back
     );
   return (
     <form action={payDecisionAction} className="flex items-center gap-1.5">
+      <FormPending />
       {hidden}
       <input type="hidden" name="decision" value="pay" />
       <Badge tone="danger">En attente</Badge>

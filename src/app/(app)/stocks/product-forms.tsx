@@ -1,4 +1,5 @@
 "use client";
+import { OpenedSince } from "@/components/ui/opened-since";
 import { FamilySelect } from "@/components/ui/family-select";
 import { startTransition, useActionState, useState } from "react";
 import { useChanged } from "@/lib/react/use-changed";
@@ -17,6 +18,7 @@ import { useKeptSubmit } from "@/components/ui/kept-submit";
 import { PRODUCT_VAT_OPTIONS, vatOptionValue } from "@/lib/purchasing/product-vat";
 import { CONTENT_UNITS, contentFromName, contentLabel, isMeasureUnit } from "@/lib/finance/stock";
 import { unitChangeWarning } from "@/lib/purchasing/count-units";
+import { sansCoupure } from "@/lib/web/coupure-reseau";
 
 const idle: ProductState = { status: "idle", message: null };
 const Result = ({ s }: { s: ProductState }) => (
@@ -64,7 +66,7 @@ export function ProductForm({
   zones: string[];
   unitLocked: boolean;
 }) {
-  const [s, a, p] = useActionState(saveProductAction, idle);
+  const [s, a, p] = useActionState(sansCoupure(saveProductAction), idle);
   const [unit, setUnit] = useState(initial.unit);
   // Unité jamais figée (porteur, 14/12/2026) : un produit déjà utilisé change d'unité, ses nombres enregistrés restent les mêmes.
   const warning = unitLocked ? unitChangeWarning(initial.unit, unit) : null;
@@ -78,6 +80,7 @@ export function ProductForm({
   return (
     <form action={a} onSubmit={onSubmit} className="space-y-5">
       {initial.id && <input type="hidden" name="id" value={initial.id} />}
+      {initial.id && <OpenedSince />}
       <datalist id="p-zones">
         {zones.map((z) => (
           <option key={z} value={z} />
@@ -293,7 +296,7 @@ export function SettingsForm({
   compact?: boolean;
 }) {
   const withOverstock = !compact && rows.some((r) => r.overstockDays !== undefined);
-  const [s, a, p] = useActionState(saveSettingsAction, idle);
+  const [s, a, p] = useActionState(sansCoupure(saveSettingsAction), idle);
   const aSubmit = useKeptSubmit(s, a);
   return (
     <form action={a} onSubmit={aSubmit} className="space-y-4">
@@ -389,7 +392,7 @@ export function LossForm({
   reasons: readonly Opt[];
   defaults: { establishmentId: string; lossDate: string; itemId?: string; reason?: string };
 }) {
-  const [s, a, p] = useActionState(recordLossAction, idle);
+  const [s, a, p] = useActionState(sansCoupure(recordLossAction), idle);
   const aSubmit = useKeptSubmit(s, a);
   const [itemId, setItemId] = useState(defaults.itemId ?? items[0]?.id ?? "");
   const [qty, setQty] = useState("");
@@ -477,7 +480,7 @@ export function LossForm({
 }
 
 export function CancelLossForm({ id }: { id: string }) {
-  const [s, a, p] = useActionState(cancelLossAction, idle);
+  const [s, a, p] = useActionState(sansCoupure(cancelLossAction), idle);
   const aSubmit = useKeptSubmit(s, a);
   const [open, setOpen] = useState(false);
   if (!open)
@@ -560,7 +563,10 @@ export function FamilyPicker({
   family: string | null;
   families: string[];
 }) {
-  const [s, act, pending] = useActionState(setProductFamilyAction, { status: "idle", message: null } as ProductState);
+  const [s, act, pending] = useActionState(sansCoupure(setProductFamilyAction), {
+    status: "idle",
+    message: null,
+  } as ProductState);
   const [value, setValue] = useState(family ?? "");
   const list = [...new Set([...families, ...(family ? [family] : [])])].sort((a, b) => a.localeCompare(b, "fr"));
   const send = (fd: FormData) => startTransition(() => act(fd));

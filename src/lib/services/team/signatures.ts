@@ -6,6 +6,7 @@
  * 4. ALTAIR scelle le PDF (mention sur chaque page + certificat), le range sur sa fiche et l'envoie aux deux parties.
  * Chaque étape est horodatée dans le journal de preuve de la demande et dans l'audit.
  */
+import { sansAccent } from "@/lib/format/sans-accent";
 import { randomBytes, randomInt, timingSafeEqual } from "node:crypto";
 import { and, desc, eq, gt, lt, sql } from "drizzle-orm";
 import { z } from "zod";
@@ -23,6 +24,7 @@ import {
   signatureRequestMail,
 } from "@/lib/mail/messages";
 import { writeAudit } from "@/lib/services/core/audit";
+import { unSeulGeste } from "@/lib/services/core/double-geste";
 import { dispatchNotification } from "@/lib/services/core/notification-center";
 import { hashToken } from "@/lib/services/core/auth";
 import { requireEstablishment } from "@/lib/services/core/scope";
@@ -72,12 +74,10 @@ const maskEmail = (e: string) =>
 /** Ajoute un événement au journal de preuve sans réécrire le tableau lu plus tôt (pas de perte en cas d'accès simultanés). */
 const appendEvent = (ev: ReturnType<typeof event>) =>
   sql`${schema.signatureRequests.events} || ${JSON.stringify([ev])}::jsonb`;
+/** Nom comparé sans accents ni ponctuation. Les autres alphabets sont gardés : sinon « 李伟 » devenait vide et tout était accepté. */
 const norm = (s: string) =>
-  s
-    .normalize("NFD")
-    .replace(/[̀-ͯ]/g, "")
-    .toLowerCase()
-    .replace(/[^a-z]+/g, " ")
+  sansAccent(s)
+    .replace(/[^\p{L}]+/gu, " ")
     .trim();
 
 async function requireMail(organizationId: string, dbx: DB): Promise<MailConfig> {
@@ -97,6 +97,20 @@ async function employeeOf(r: Row, dbx: DB) {
 
 /* ── Côté direction ───────────────────────────────────────────────────── */
 
+/** Document prêt à signer : son PDF est figé tel quel. */
+export interface SignableDoc {
+  bytes: Uint8Array;
+  fileName: string;
+  info: {
+    title: string;
+    companyName: string;
+    representative: string;
+    establishmentId: string;
+    email: string | null;
+    firstName: string;
+  };
+}
+
 /** Génère le document, le fige et envoie le lien de signature au salarié. Une demande en attente pour le même document est annulée. */
 export async function requestSignature(
   ctx: AccessContext,
@@ -108,8 +122,26 @@ export async function requestSignature(
 ) {
   assertPermission(ctx, "team.manage");
   if (!SIGNABLE_KINDS.includes(kind)) throw new SignatureError("Ce document ne se signe pas par le salarié.");
-  const cfg = await requireMail(ctx.organizationId, dbx);
+  await requireMail(ctx.organizationId, dbx);
   const doc = await generateHrDocument(ctx, employeeId, kind, contractId, dbx, options);
+  return sendForSignature(ctx, employeeId, doc, { kind, label: HR_DOC_LABELS[kind], contractId }, dbx);
+}
+
+/**
+ * Fige un PDF déjà préparé et envoie sa demande de signature (documents RH, fiche de poste du module Administratif). L'appelant a
+ * vérifié que le salarié appartient à l'organisation et à un établissement accessible.
+ */
+export async function sendForSignature(
+  ctx: AccessContext,
+  employeeId: string,
+  doc: SignableDoc,
+  what: { kind: string; label: string; contractId?: string | null; jobSheet?: { id: string; version: number } },
+  dbx: DB = defaultDb,
+) {
+  assertPermission(ctx, "team.manage");
+  const { kind, label } = what;
+  const contractId = what.contractId ?? null;
+  const cfg = await requireMail(ctx.organizationId, dbx);
   if (!doc.info.email) throw new SignatureError("Renseignez d'abord l'e-mail du salarié sur sa fiche.");
   const email = doc.info.email.trim().toLowerCase();
   const token = randomBytes(32).toString("base64url");
@@ -119,10 +151,11 @@ export async function requestSignature(
     .from(schema.organizations)
     .where(eq(schema.organizations.id, ctx.organizationId));
   const id = await dbx.transaction(async (tx) => {
+    // Double appui : le second envoi voit la première demande et l'annule, au lieu de laisser deux liens valables.
+    await unSeulGeste(tx, `signature:${employeeId}:${kind}`);
     const prior = await tx
       .select({
         id: schema.signatureRequests.id,
-        events: schema.signatureRequests.events,
         title: schema.signatureRequests.title,
       })
       .from(schema.signatureRequests)
@@ -147,8 +180,8 @@ export async function requestSignature(
       ) {
         await tx
           .update(schema.signatureRequests)
-          .set({ status: "annule", events: [...p.events, event("annulation")] })
-          .where(eq(schema.signatureRequests.id, p.id));
+          .set({ status: "annule", codeHash: null, events: appendEvent(event("annulation")) })
+          .where(and(eq(schema.signatureRequests.id, p.id), eq(schema.signatureRequests.status, "en_attente")));
       }
     }
     const [r] = await tx
@@ -159,6 +192,8 @@ export async function requestSignature(
         employeeId,
         kind,
         contractId,
+        jobSheetId: what.jobSheet?.id ?? null,
+        jobSheetVersion: what.jobSheet?.version ?? null,
         title: doc.info.title,
         fileName: doc.fileName,
         documentPdf: sealFileData(doc.bytes),
@@ -173,7 +208,7 @@ export async function requestSignature(
       .returning({ id: schema.signatureRequests.id });
     const m = signatureRequestMail({
       firstName: doc.info.firstName,
-      title: HR_DOC_LABELS[kind],
+      title: label,
       organization: doc.info.companyName || org?.name || "",
       link: `${cfg.appUrl}/signer#jeton=${token}`,
       expiresAt,
@@ -194,7 +229,7 @@ export async function requestSignature(
       await dispatchNotification(tx, ctx.organizationId, [emp.userId], {
         category: "documents_rh",
         kind: "document_a_signer",
-        title: `Document à signer : ${HR_DOC_LABELS[kind]}`,
+        title: `Document à signer : ${label}`,
         body: "Ouvrez Mon planning › Documents pour le lire et le signer.",
         href: "/mon-planning/documents",
         email: false,
@@ -292,7 +327,7 @@ export async function resendSignature(ctx: AccessContext, id: string, dbx: DB = 
   const token = randomBytes(32).toString("base64url");
   const expiresAt = new Date(Date.now() + LINK_DAYS * 86_400_000);
   await dbx.transaction(async (tx) => {
-    await tx
+    const [done] = await tx
       .update(schema.signatureRequests)
       .set({
         tokenHash: hashToken(token),
@@ -300,9 +335,18 @@ export async function resendSignature(ctx: AccessContext, id: string, dbx: DB = 
         codeHash: null,
         codesSent: 0,
         codeAttempts: 0,
-        events: [...r.events, event("renvoi")],
+        events: appendEvent(event("renvoi")),
       })
-      .where(eq(schema.signatureRequests.id, r.id));
+      // Garde sur le lien remplacé : deux renvois en même temps n'envoient qu'un e-mail, celui dont le lien marche.
+      .where(
+        and(
+          eq(schema.signatureRequests.id, r.id),
+          eq(schema.signatureRequests.status, "en_attente"),
+          eq(schema.signatureRequests.tokenHash, r.tokenHash),
+        ),
+      )
+      .returning({ id: schema.signatureRequests.id });
+    if (!done) throw new SignatureError("Cette demande vient d'être modifiée : rechargez la page.");
     const m = signatureRequestMail({
       firstName: e.firstName,
       title: HR_DOC_LABELS[r.kind as HrDocKind] ?? r.title,
@@ -532,7 +576,7 @@ async function addEvent(r: Row, name: string, meta: Meta, dbx: DB, once = false)
   if (once && r.events.some((e) => e.event === name)) return;
   await dbx
     .update(schema.signatureRequests)
-    .set({ events: [...r.events, event(name, meta)] })
+    .set({ events: appendEvent(event(name, meta)) })
     .where(eq(schema.signatureRequests.id, r.id));
 }
 
@@ -581,7 +625,7 @@ export async function sendSignatureCode(loc: Locator, meta: Meta, dbx: DB = defa
   if (!cfg) throw new SignatureError("L'envoi d'e-mails est momentanément indisponible. Réessayez plus tard.");
   const code = String(randomInt(0, 1_000_000)).padStart(6, "0");
   await dbx.transaction(async (tx) => {
-    await tx
+    const [done] = await tx
       .update(schema.signatureRequests)
       .set({
         codeHash: hashToken(`${r.id}:${code}`),
@@ -589,9 +633,19 @@ export async function sendSignatureCode(loc: Locator, meta: Meta, dbx: DB = defa
         codeSentAt: new Date(),
         codesSent: r.codesSent + 1,
         codeAttempts: 0,
-        events: [...r.events, event("code_envoye", meta)],
+        events: appendEvent(event("code_envoye", meta)),
       })
-      .where(eq(schema.signatureRequests.id, r.id));
+      // Garde sur le compteur : un double appui n'envoie pas deux codes dont le premier ne marcherait plus.
+      .where(
+        and(
+          eq(schema.signatureRequests.id, r.id),
+          eq(schema.signatureRequests.status, "en_attente"),
+          eq(schema.signatureRequests.codesSent, r.codesSent),
+        ),
+      )
+      .returning({ id: schema.signatureRequests.id });
+    if (!done)
+      throw new SignatureError("Un code vient d'être envoyé : patientez une minute avant d'en demander un autre.");
     await enqueueMail(
       tx,
       r.organizationId,

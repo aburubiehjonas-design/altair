@@ -4,6 +4,7 @@
  * Envoi au fournisseur : seulement quand la personne valide la commande (v0.196), par la boîte d'envoi de l'organisation
  * (Réglages › E-mails) à l'adresse de la fiche fournisseur ; sinon e-mail prérempli ou bon imprimable.
  */
+import { typedNumber } from "@/lib/format/nombre-saisi";
 import { namePackSize } from "@/lib/purchasing/pack-count";
 import { earliestDelivery, hasRhythm, isDeliverable } from "@/lib/purchasing/order-day";
 import { todayParis } from "@/lib/web/scope";
@@ -69,7 +70,7 @@ const num = (label: string, scale: number) =>
   z
     .string()
     .trim()
-    .transform((v) => v.replace(/[\s €]/g, "").replace(",", "."))
+    .transform((v) => typedNumber(v))
     .refine((v) => new RegExp(`^\\d{1,13}(\\.\\d{1,${scale}})?$`).test(v), `${label} invalide`);
 
 type Supplier = typeof schema.suppliers.$inferSelect;

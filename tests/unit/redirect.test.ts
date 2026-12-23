@@ -3,7 +3,7 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import { NextRequest } from "next/server";
 import { proxyRedirectTo, redirectTo } from "@/lib/http/redirect";
-import { proxy } from "@/proxy";
+import { proxy, unreadablePath } from "@/proxy";
 
 describe("redirections internes (v0.467)", () => {
   it("donne un en-tête Location relatif, jamais l'adresse d'écoute du serveur", () => {
@@ -51,5 +51,22 @@ describe("redirections internes (v0.467)", () => {
       expect(r.status, code).toBe(303);
       expect(r.headers.get("location"), code).toBe(`https://altair.paris${start}`);
     }
+  });
+});
+
+describe("adresse illisible", () => {
+  it("lien coupé au milieu d'une lettre accentuée : page introuvable, jamais une erreur serveur", () => {
+    expect(unreadablePath("/avis/%E0%A4%A")).toBe(true);
+    expect(unreadablePath("/avis/caf%C3%A9")).toBe(false);
+    expect(unreadablePath("/")).toBe(false);
+  });
+  it("route /api illisible (%C0%AF) : 400 en texte, jamais une erreur serveur ; une route lisible passe (v0.878)", () => {
+    const bad = proxy(new NextRequest("https://altair.paris/api/social/image/%C0%AF"));
+    expect(bad.status).toBe(400);
+    expect(bad.headers.get("content-type")).toContain("text/plain");
+    const ok = proxy(new NextRequest("https://altair.paris/api/health"));
+    expect(ok.status).toBe(200);
+    expect(ok.headers.get("x-middleware-next")).toBe("1");
+    expect(ok.headers.get("content-security-policy")).toBeNull();
   });
 });

@@ -11,7 +11,7 @@
  * est payé pour le mois en cours : un module retiré reste ouvert jusqu'à la fin du mois, et un module ajouté se paie tout
  * de suite. Retirer un module pour en prendre un autre au même prix ne permet donc pas de les utiliser tous.
  */
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { withoutTenant } from "@/lib/db/tenant";
@@ -19,9 +19,10 @@ import { writeAudit } from "@/lib/services/core/audit";
 import { DomainError } from "@/lib/errors";
 import { PACK_CODES, normalizePacks, type PackCode } from "@/lib/modules/packs";
 import { formulaFor, groupEligible, packsIncluded, quote } from "@/lib/billing/pricing";
-import { billingState, isLive } from "@/lib/billing/state";
+import { MARK, billingState, disputedSince, isLive, missingStart, shortGraceStart } from "@/lib/billing/state";
 import { StripeError, paymentReady, stripeRequest } from "@/lib/billing/stripe-client";
 import type { BillingAccount } from "./offer";
+import { noteDebts, rememberTrial, type Debts } from "./trials";
 import {
   INVOICE_FOOTER,
   ensureGroupCoupon,
@@ -32,6 +33,8 @@ import {
   refreshIdentity,
   refreshMethod,
   stopSubscription,
+  everPaid,
+  stuckDrafts,
   unpaidInvoices,
   saveMethod,
   type Payer,
@@ -360,11 +363,11 @@ export async function refreshService(tx: Tx, organizationId: string, now: Date):
 /** Un prélèvement SEPA reste « en cours » plusieurs jours : une facture ouverte n'est une dette qu'au-delà. */
 const INVOICE_LATE_DAYS = 15;
 
-/** Le compte doit-il de l'argent ? Factures de toutes ses sociétés, même d'un établissement supprimé depuis. */
-async function owes(payers: Payer[], lines: Line[], now: Date): Promise<boolean> {
-  if (lines.some((l) => l.status === "past_due")) return true;
+/** Sociétés du compte qui doivent de l'argent, même pour un établissement supprimé depuis. */
+async function owing(payers: Payer[], lines: Line[], now: Date): Promise<Payer[]> {
   const status = new Map(lines.map((l) => [l.stripeSubscriptionId, l.status]));
-  for (const p of payers)
+  const late = async (p: Payer) => {
+    if (lines.some((l) => l.status === "past_due" && l.payerId === p.id)) return true;
     for (const i of await unpaidInvoices(p.stripeCustomerId)) {
       const of = status.get(invoiceSubscription(i) ?? "");
       // Premier débit pas encore passé : Stripe annule lui-même la facture au bout de 23 heures.
@@ -372,7 +375,42 @@ async function owes(payers: Payer[], lines: Line[], now: Date): Promise<boolean>
       // Abonnement actif : payer la dernière facture ne fait pas oublier une plus ancienne.
       if (!isLive(of) || now.getTime() - i.created * 1000 > INVOICE_LATE_DAYS * DAY) return true;
     }
-  return false;
+    return false;
+  };
+  const all = await Promise.all(payers.map(late));
+  return payers.filter((_, i) => all[i]);
+}
+
+/** Dette notée sur l'entreprise elle-même, pour qu'un nouveau compte ne l'efface pas (`startCheckout`). */
+async function rememberDebts(tx: Tx, account: BillingAccount, payers: Payer[], late: Payer[], now: Date) {
+  const disputed = !!disputedSince(account.disputes);
+  const owed: Debts = Object.fromEntries([
+    ...(disputed ? payers : []).map((p) => [p.stripeCustomerId, "litige"]),
+    ...late.map((p) => [p.stripeCustomerId, "facture"]),
+  ]);
+  await noteDebts(
+    tx,
+    account,
+    payers.map((p) => p.stripeCustomerId),
+    owed,
+    now,
+  );
+}
+
+/** Litige ouvert ou réglé : la dette notée sur l'entreprise suit. */
+export async function refreshDebts(tx: Tx, organizationId: string, now: Date): Promise<void> {
+  const payers = await payersOf(tx, organizationId);
+  const late = await owing(payers, await linesOf(tx, organizationId), now);
+  await rememberDebts(tx, await reload(tx, organizationId), payers, late, now);
+}
+
+/**
+ * Début du délai d'une facture refusée. Un compte qui n'a encore jamais rien payé (premier prélèvement rejeté) n'a que
+ * trois jours : quatorze seraient deux semaines offertes à qui donne un IBAN vide.
+ */
+async function lateStart(payers: Payer[], now: Date): Promise<Date> {
+  for (const p of payers) if (await everPaid(p.stripeCustomerId)) return now;
+  return shortGraceStart(now);
 }
 
 /** Du plus gênant au plus simple : le statut du compte est celui de son abonnement le plus mal en point. */
@@ -390,9 +428,10 @@ export async function summarize(tx: Tx, organizationId: string, now: Date): Prom
   const packs = PACK_CODES.filter((c) => last?.packs.includes(c));
   const paidPacks = PACK_CODES.filter((c) => live.some((l) => l.paidPacks?.includes(c)));
   const min = (d: (Date | null)[]) => d.reduce<Date | null>((a, b) => (!a || (b && b < a) ? b : a), null);
-  const late = payers.length > 0 && (await owes(payers, lines, now));
+  const late = await owing(payers, lines, now);
   const missing =
     live.length > 0 && now >= before.freeUntil && uncovered(await placesOf(tx, organizationId), lines).length > 0;
+  const delay = missing && !before.missingSince ? missingStart(before.reminders, now) : null;
   await tx
     .update(B)
     .set({
@@ -406,13 +445,17 @@ export async function summarize(tx: Tx, organizationId: string, now: Date): Prom
         live.length && !renewing.length
           ? live.reduce((d, l) => (l.cancelAt! > d ? l.cancelAt! : d), new Date(0))
           : null,
-      pastDueSince: late ? (before.pastDueSince ?? now) : null,
+      pastDueSince: late.length ? (before.pastDueSince ?? (await lateStart(payers, now))) : null,
       // Compte arrêté puis repris : les quatorze jours d'un établissement jamais abonné ne recommencent pas.
-      missingSince: missing ? (before.missingSince ?? now) : live.length ? null : before.missingSince,
+      missingSince: missing ? (before.missingSince ?? delay!.since) : live.length ? null : before.missingSince,
+      ...(delay?.first
+        ? { reminders: sql`${B.reminders} || ${JSON.stringify({ [MARK.missing]: now.toISOString() })}::jsonb` }
+        : {}),
       collectionPaused: live.some((l) => l.paused),
       updatedAt: now,
     })
     .where(eq(B.organizationId, organizationId));
+  await rememberDebts(tx, before, payers, late, now);
   // Période gratuite : rien ne se ferme, les modules choisis s'ajoutent. Ensuite : ceux du mois payé et du prochain mois.
   if (live.length && packs.length) {
     const O = schema.organizations;
@@ -629,6 +672,15 @@ export async function reconcile(tx: Tx, account: BillingAccount, now: Date): Pro
     for (const id of new Set([...known, ...open.map((s) => s.id)])) await syncLine(tx, account, id, now);
     await summarize(tx, organizationId, now);
     for (const p of payers) await refreshIdentity(tx, p);
+    for (const p of payers)
+      for (const i of await stuckDrafts(p.stripeCustomerId, now))
+        await raiseAlert(
+          tx,
+          organizationId,
+          `Une facture n'a pas pu partir (${i.id}) : elle est restée en brouillon dans Stripe, donc rien n'a été débité. Ouvrez-la dans Stripe pour la corriger et l'envoyer.`,
+        );
+    // SIREN ou restaurant ajouté depuis l'inscription : il compte aussi pour « une seule période gratuite ».
+    await rememberTrial(tx, organizationId, account.freeUntil);
     const places = await placesOf(tx, organizationId);
     for (const s of open)
       if (isLive(s.status))
@@ -764,6 +816,7 @@ export async function recordDispute(disputeId: string, dbx: DB = defaultDb): Pro
       }
       await tx.update(B).set({ disputes: next, updatedAt: new Date() }).where(eq(B.organizationId, found.id));
       await refreshService(tx, found.id, new Date());
+      await refreshDebts(tx, found.id, new Date());
     });
     return true;
   });

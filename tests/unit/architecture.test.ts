@@ -25,6 +25,8 @@ const NO_PERMISSION: Record<string, string> = {
   "subscription-sync.ts":
     "état relu chez Stripe (événement signé, planificateur) ou action déjà gardée par subscription.ts",
   "trials.ts": "empreinte de la période gratuite, écrite à l'attribution de l'offre (offer.ts, planificateur)",
+  "account-erasure.ts":
+    "appelé dans la transaction d'un service déjà gardé (suppression d'un client par ALTAIR) ou du planificateur (fin de conservation)",
   "file-encryption.ts":
     "rechiffrement de nuit des pièces d'avant (planificateur, sans personne connectée), contenu inchangé",
   "account.ts": "compte de l'utilisateur connecté lui-même : chaque action sensible redemande son mot de passe",
@@ -38,6 +40,8 @@ const NO_PERMISSION: Record<string, string> = {
   "offer.ts":
     "offre donnée par ALTAIR à la confirmation de l'adresse (compte pas encore connecté) ou par la passe du fondateur, déjà gardée",
   "login-devices.ts": "appareils de connexion de l'utilisateur connecté lui-même",
+  "ape-refresh.ts":
+    "tâche planifiée du serveur (nouveau code APE relu dans l'annuaire public), aucune personne derrière",
   "delivery-alerts.ts": "tâche planifiée du serveur (livraisons du jour et en retard), aucune personne derrière",
   "missed-clock.ts": "tâche planifiée du serveur (rappel de pointage), aucune personne derrière",
   "pennylane-changes.ts":
@@ -49,12 +53,16 @@ const NO_PERMISSION: Record<string, string> = {
   "setup.ts": "installation initiale, protégée par ALTAIR_SETUP_TOKEN et refusée dès qu'un compte existe",
   "signup.ts": "inscription publique d'un nouveau restaurant",
   "stock-expiry-auto.ts": "tâche planifiée du serveur (dates limites), aucune personne derrière",
+  "edit-conflict.ts":
+    "lit seulement le nom et l'heure du dernier changement d'une fiche, appelé par des actions déjà gardées",
   "sync-journal.ts": "journal technique des synchronisations, appelé par des services déjà gardés",
   "client-measures.ts":
     "mesures de vitesse anonymes envoyées par les navigateurs (/api/mesures, limitées par IP) et purge planifiée ; le rapport est lu par une page réservée à l'administrateur de la plateforme",
 };
 
 const NO_ORGANIZATION: Record<string, string> = {
+  "account-erasure.ts":
+    "compte de personne, sans organisation : l'appelant vérifie avant qu'il n'appartient plus à aucune société",
   "file-encryption.ts":
     "planificateur : rechiffre les pièces de toutes les organisations, sans en lire ni changer le sens",
   "context-data.ts": "données publiques (INSEE, Météo-France) communes à tous",

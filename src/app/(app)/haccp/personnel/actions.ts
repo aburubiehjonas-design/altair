@@ -4,18 +4,22 @@ import { redirect } from "next/navigation";
 import { requestMeta, requirePage } from "@/lib/auth/session";
 import { addHygieneProof, setHygieneRenewal, signHygieneRules } from "@/lib/services/haccp/haccp-personnel";
 import type { FormState } from "@/components/ui/action-form";
-import { toHygieneError } from "../hygiene-actions";
+import { toHygieneError } from "../hygiene-errors";
+import { asForm } from "@/lib/web/action-args";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "");
 
 export async function addHygieneProofAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("haccp.manage");
+  let withFile = false;
   try {
     const photo = f.get("photo");
     const file =
       photo instanceof File && photo.size > 0
         ? { fileName: photo.name || "attestation.jpg", bytes: new Uint8Array(await photo.arrayBuffer()) }
         : null;
+    withFile = file !== null;
     await addHygieneProof(
       s.ctx,
       {
@@ -35,11 +39,14 @@ export async function addHygieneProofAction(_p: FormState, f: FormData): Promise
   revalidatePath("/haccp", "layout");
   return {
     status: "success",
-    message: "Attestation enregistrée. Elle est aussi rangée dans les documents du salarié.",
+    message: withFile
+      ? "Attestation enregistrée. Elle est aussi rangée dans les documents du salarié."
+      : "Attestation enregistrée, sans document joint.",
   };
 }
 
 export async function setHygieneRenewalAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("haccp.manage");
   try {
     await setHygieneRenewal(s.ctx, str(f, "establishmentId"), str(f, "trainingId"), str(f, "validUntil") || null);
@@ -51,6 +58,7 @@ export async function setHygieneRenewalAction(_p: FormState, f: FormData): Promi
 }
 
 export async function signHygieneRulesAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
   const s = await requirePage("haccp.record");
   let name = "";
   try {

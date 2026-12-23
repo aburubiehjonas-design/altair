@@ -1,3 +1,4 @@
+import { FormPending } from "@/components/ui/form-pending";
 import Link from "next/link";
 import type { Metadata } from "next";
 import { requirePage } from "@/lib/auth/session";
@@ -82,15 +83,17 @@ export default async function ResultPage({
             </span>
           )}
         </td>
-        <td className="num text-right">
+        <td data-label="Montant HT" className="num text-right">
           {amount
             ? amount.isNegative()
               ? `+${formatEUR(amount.negate())}`
               : `−${formatEUR(amount)}`
             : "Donnée manquante"}
         </td>
-        <td className="num text-right text-muted">{pctOf(amount)}</td>
-        <td>{c.line ? <StatusBadge status="estimated" /> : <StatusBadge status="missing" />}</td>
+        <td data-label="% du CA HT" className="num text-right text-muted">
+          {pctOf(amount)}
+        </td>
+        <td data-label="Statut">{c.line ? <StatusBadge status="estimated" /> : <StatusBadge status="missing" />}</td>
       </tr>
     );
   };
@@ -223,7 +226,7 @@ export default async function ResultPage({
                   )}
                   {d.pendingClock > 0 && (
                     <span className="block text-xs text-warning">
-                      {pluriel(d.pendingClock, "pointage")} à valider ignoré(s).
+                      {pluriel(d.pendingClock, "pointage")} à valider ignoré{d.pendingClock > 1 ? "s" : ""}.
                     </span>
                   )}
                   {d.missingRate.length > 0 && (
@@ -387,6 +390,7 @@ export default async function ResultPage({
                     {canDecide && (
                       <td className="whitespace-nowrap">
                         <form action={resultDoubleCountAction} className="flex flex-col gap-1">
+                          <FormPending />
                           <input type="hidden" name="id" value={o.expenseId} />
                           {o.decision !== null && (
                             <button name="decision" value="" className={buttonClass("ghost", "sm")}>
@@ -429,7 +433,10 @@ export default async function ResultPage({
         <CardTitle hint="Montants HT proratisés à la période sélectionnée.">Détail par catégorie</CardTitle>
         <PhoneFold label="Voir le tableau des catégories">
           <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Tableau (défilement horizontal)">
-            <table className={tableClass}>
+            {/* Tour 17 (v0.881) : au téléphone, une carte par poste (la colonne Statut était hors de l'écran). */}
+            <table
+              className={`${tableClass} max-md:block max-md:w-full max-md:[&_tbody]:block max-md:[&_tbody_tr]:block max-md:[&_tbody_tr]:border-b max-md:[&_tbody_tr]:border-border max-md:[&_tbody_tr]:py-2 max-md:[&_td]:flex max-md:[&_td:first-child]:block max-md:[&_td:first-child]:pl-0 max-md:[&_td]:justify-between max-md:[&_td]:gap-3 max-md:[&_td]:border-0 max-md:[&_td]:py-0.5 max-md:[&_td[data-label]]:before:shrink-0 max-md:[&_td[data-label]]:before:text-muted max-md:[&_td[data-label]]:before:font-normal max-md:[&_td[data-label]]:before:content-[attr(data-label)] max-md:[&_thead]:sr-only`}
+            >
               <thead>
                 <tr>
                   <th>Poste</th>
@@ -441,11 +448,13 @@ export default async function ResultPage({
               <tbody>
                 <tr className="font-semibold">
                   <td>Chiffre d&apos;affaires HT</td>
-                  <td className="num text-right">
+                  <td data-label="Montant HT" className="num text-right">
                     {r.revenueHt.value ? formatEUR(Money.of(r.revenueHt.value)) : "Donnée manquante"}
                   </td>
-                  <td className="num text-right">{r.revenueHt.value ? "100,00 %" : "—"}</td>
-                  <td>
+                  <td data-label="% du CA HT" className="num text-right">
+                    {r.revenueHt.value ? "100,00 %" : "—"}
+                  </td>
+                  <td data-label="Statut">
                     <StatusBadge status={r.revenueHt.status} />
                   </td>
                 </tr>
@@ -457,26 +466,26 @@ export default async function ResultPage({
                 {cogsRows.map(catRow)}
                 <tr className="font-semibold" data-row="gross-margin">
                   <td>Marge brute estimée</td>
-                  <td className="num text-right">
+                  <td data-label="Montant HT" className="num text-right">
                     {r.grossMargin.value ? formatEUR(Money.of(r.grossMargin.value)) : "Donnée manquante"}
                   </td>
-                  <td className="num text-right">
+                  <td data-label="% du CA HT" className="num text-right">
                     {r.grossMarginRate.value ? r.grossMarginRate.value.replace(".", ",") + " %" : "—"}
                   </td>
-                  <td>
+                  <td data-label="Statut">
                     <StatusBadge status={r.grossMargin.status} />
                   </td>
                 </tr>
                 {otherRows.map(catRow)}
                 <tr className="font-semibold">
                   <td>Résultat opérationnel estimé</td>
-                  <td className="num text-right">
+                  <td data-label="Montant HT" className="num text-right">
                     {r.operatingResult.value ? formatEUR(Money.of(r.operatingResult.value)) : "Donnée manquante"}
                   </td>
-                  <td className="num text-right">
+                  <td data-label="% du CA HT" className="num text-right">
                     {r.operatingMargin.value ? r.operatingMargin.value.replace(".", ",") + " %" : "—"}
                   </td>
-                  <td>
+                  <td data-label="Statut">
                     <StatusBadge status={r.operatingResult.status} />
                   </td>
                 </tr>
@@ -544,6 +553,7 @@ export default async function ResultPage({
                     {canDecide && (
                       <td className="whitespace-nowrap">
                         <form action={resultDoubleCountAction} className="flex gap-1">
+                          <FormPending />
                           <input type="hidden" name="id" value={f.expenseId} />
                           {f.excluded && (
                             <button name="decision" value="keep" className={buttonClass("secondary", "sm")}>

@@ -30,6 +30,7 @@ import { MercurialeExport } from "@/components/purchasing/mercuriale-export";
 import { familyOf } from "@/lib/purchasing/mercuriale-export";
 import { OfferBulkSelection, OfferCheckCell, OfferCheckHead } from "@/components/purchasing/offer-bulk";
 import { PRODUCT_CATEGORIES } from "@/lib/stock/inventory-groups";
+import { param } from "@/lib/web/params";
 
 export const metadata: Metadata = { title: "Mercuriales" };
 /** Lignes par page (v0.257, demande du porteur) : 50, avec Précédent · n / N · Suivant. */
@@ -41,13 +42,25 @@ const day = (d: string | null) => (d ? d.split("-").reverse().join("/") : "date 
  * ou à l'unité ; onglet Références = chaque ligne de mercuriale (référence, conditionnement, prix). Dépôt d'un fichier par fournisseur.
  * v0.357 : un clic sur un produit ou une référence ouvre la fiche produit complète (/stocks/produits/[id]), où tout se modifie.
  */
+// Tour 12 (v0.859) : au téléphone, une ligne de la vue Références devient un bloc : case, nom (avec prix, fournisseur et
+// date dessous), puis les boutons Masquer et Supprimer sur leur propre ligne.
+const PHONE_ROWS =
+  "max-md:block max-md:[&_thead]:block max-md:[&_tbody]:block max-md:[&_tr]:flex max-md:[&_tr]:flex-wrap max-md:[&_tr]:items-start";
+
 export default async function MercurialesPage({
   searchParams,
 }: {
-  searchParams: Promise<{ vue?: string; q?: string; fournisseur?: string; famille?: string; page?: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const s = await requirePage("purchases.view");
-  const sp = await searchParams;
+  // Tour 15 (v0.872) : « ?q=a&q=b » donnait un tableau et « .trim() » plantait ; un seul texte par paramètre.
+  const sp = Object.fromEntries(Object.entries(await searchParams).map(([k, v]) => [k, param(v) || undefined])) as {
+    vue?: string;
+    q?: string;
+    fournisseur?: string;
+    famille?: string;
+    page?: string;
+  };
   const view = sp.vue === "references" ? "references" : "produits";
   const q = (sp.q ?? "").trim();
   const [offers, suppliers, logos, own, familyIcons, familySettings] = await Promise.all([
@@ -343,24 +356,26 @@ export default async function MercurialesPage({
           canClassify={canEditCategories}
         >
           <div className="overflow-x-auto rounded-2xl border border-border bg-surface shadow-xs" data-mercuriale={view}>
-            <table className="w-full min-w-[720px] text-sm">
+            {/* Vue Produits au téléphone : fournisseur et nombre d'offres sous le nom, le prix reste à l'écran (audit Achats
+                du 23/12, tour 7 : prix coupé, fournisseur et offres hors de l'écran). */}
+            <table className={`w-full text-sm md:min-w-[720px] ${view === "produits" ? "" : PHONE_ROWS}`}>
               <thead>
                 <tr className="border-b border-border text-left text-xs text-muted">
                   {view === "produits" ? (
                     <>
                       <th className="px-4 py-3 font-medium">Produit</th>
                       <th className="px-3 py-3 font-medium">Meilleur prix HT</th>
-                      <th className="px-3 py-3 font-medium">Fournisseur</th>
-                      <th className="px-3 py-3 text-right font-medium">Offres</th>
+                      <th className="px-3 py-3 font-medium max-md:hidden">Fournisseur</th>
+                      <th className="px-3 py-3 text-right font-medium max-md:hidden">Offres</th>
                     </>
                   ) : (
                     <>
                       <OfferCheckHead />
                       <th className="px-4 py-3 font-medium">Référence fournisseur</th>
-                      <th className="px-3 py-3 font-medium">Prix HT</th>
-                      <th className="px-3 py-3 font-medium">Fournisseur</th>
-                      <th className="px-3 py-3 font-medium">Conditionnement</th>
-                      <th className="px-3 py-3 font-medium">Mise à jour</th>
+                      <th className="px-3 py-3 font-medium max-md:hidden">Prix HT</th>
+                      <th className="px-3 py-3 font-medium max-md:hidden">Fournisseur</th>
+                      <th className="px-3 py-3 font-medium max-md:hidden">Conditionnement</th>
+                      <th className="px-3 py-3 font-medium max-md:hidden">Mise à jour</th>
                       {canDelete && (
                         <th className="px-3 py-3">
                           <span className="sr-only">Masquer ou supprimer</span>
@@ -383,12 +398,28 @@ export default async function MercurialesPage({
                             <span className="min-w-0">
                               <Link
                                 href={`/stocks/produits/${r.offer.itemId}`}
-                                className="font-semibold hover:text-accent"
+                                className="line-clamp-3 font-semibold break-words hover:text-accent"
+                                title={r.itemName}
                                 data-product-link
                               >
                                 {r.itemName}
                               </Link>
                               {r.family && <p className="text-xs text-muted">{r.family}</p>}
+                              {/* Tour 13 (v0.865) : nom de produit sur 3 lignes au plus, fournisseur sur 2 (noms de 80 caractères). */}
+                              <p className="line-clamp-2 text-xs text-muted md:hidden" data-mercuriale-phone-supplier>
+                                {r.supplierName}
+                                {count > 1 && (
+                                  <>
+                                    {" · "}
+                                    <Link
+                                      href={`/achats/mercuriales?vue=references&q=${encodeURIComponent(r.itemName)}`}
+                                      className="font-medium text-accent"
+                                    >
+                                      {count} offres{hidden ? ` · ${hidden} masquée${hidden > 1 ? "s" : ""}` : ""}
+                                    </Link>
+                                  </>
+                                )}
+                              </p>
                             </span>
                           </span>
                         </td>
@@ -403,7 +434,7 @@ export default async function MercurialesPage({
                             {r.offer.contentUnit}
                           </p>
                         </td>
-                        <td className="px-3 py-3">
+                        <td className="px-3 py-3 max-md:hidden">
                           <span className="flex items-center gap-2">
                             <SupplierAvatar
                               id={r.offer.supplierId}
@@ -414,7 +445,7 @@ export default async function MercurialesPage({
                             {r.supplierName}
                           </span>
                         </td>
-                        <td className="num px-3 py-3 text-right">
+                        <td className="num px-3 py-3 text-right max-md:hidden">
                           {count > 1 ? (
                             <Link
                               href={`/achats/mercuriales?vue=references&q=${encodeURIComponent(r.itemName)}`}
@@ -434,7 +465,10 @@ export default async function MercurialesPage({
                   : pageRows.map((r) => (
                       <tr key={r.offer.id} className="border-b border-border last:border-0">
                         <OfferCheckCell id={r.offer.id} label={r.offer.label ?? r.itemName} />
-                        <td className="px-4 py-3">
+                        {/* Largeur minimale : au téléphone le nom tombait à 48 px (« Prod / uit »), audit 23/12. Tour 12
+                            (v0.859) : au téléphone, prix, fournisseur, conditionnement et date passent sous le nom, les
+                            boutons Masquer et Supprimer restent à l'écran (ils sortaient à droite). */}
+                        <td className="px-4 py-3 max-md:min-w-0 max-md:flex-1 md:min-w-56">
                           <span className="flex items-center gap-3">
                             <ProductThumb
                               src={productImage(r.itemName, r.family, null, own.get(r.offer.itemId))}
@@ -443,7 +477,8 @@ export default async function MercurialesPage({
                             <span className="min-w-0">
                               <Link
                                 href={`/stocks/produits/${r.offer.itemId}?offre=${r.offer.id}#offre-${r.offer.id}`}
-                                className="font-medium hover:text-accent"
+                                className="line-clamp-3 font-medium break-words hover:text-accent"
+                                title={r.offer.label ?? r.itemName}
                                 data-offer-link
                               >
                                 {r.offer.label ?? r.itemName}
@@ -451,10 +486,24 @@ export default async function MercurialesPage({
                               <p className="text-xs text-muted">
                                 {[r.offer.supplierRef, r.offer.label ? r.itemName : null].filter(Boolean).join(" · ")}
                               </p>
+                              <p className="text-xs text-muted md:hidden" data-mercuriale-phone-offer>
+                                <span className="font-semibold text-fg">
+                                  {r.normalized
+                                    ? `${formatUnitPrice(r.normalized)} ${per(r.base.label)}`
+                                    : "Donnée manquante"}
+                                </span>
+                                {` · ${formatEUR(Money.of(r.offer.priceHt))} / ${formatQuantity(r.offer.contentQuantity)} ${r.offer.contentUnit}`}
+                                {` · ${r.supplierName} · ${day(r.offer.priceDate)}`}
+                              </p>
+                              {r.offer.hiddenAt && (
+                                <p className="md:hidden">
+                                  <Badge tone="warning">Masqué dans Commandes</Badge>
+                                </p>
+                              )}
                             </span>
                           </span>
                         </td>
-                        <td className="num px-3 py-3">
+                        <td className="num px-3 py-3 max-md:hidden">
                           <span className="font-semibold">
                             {r.normalized
                               ? `${formatUnitPrice(r.normalized)} ${per(r.base.label)}`
@@ -464,7 +513,7 @@ export default async function MercurialesPage({
                             {formatEUR(Money.of(r.offer.priceHt))} / {r.offer.contentUnit}
                           </p>
                         </td>
-                        <td className="px-3 py-3">
+                        <td className="px-3 py-3 max-md:hidden">
                           <span className="flex items-center gap-2">
                             <SupplierAvatar
                               id={r.offer.supplierId}
@@ -475,10 +524,10 @@ export default async function MercurialesPage({
                             {r.supplierName}
                           </span>
                         </td>
-                        <td className="num px-3 py-3 text-xs">
+                        <td className="num px-3 py-3 text-xs max-md:hidden">
                           1 conditionnement = {formatQuantity(r.offer.contentQuantity)} {r.offer.contentUnit}
                         </td>
-                        <td className="px-3 py-3 text-xs text-muted">
+                        <td className="px-3 py-3 text-xs text-muted max-md:hidden">
                           {day(r.offer.priceDate)}
                           {r.offer.hiddenAt && (
                             <p data-offer-hidden>
@@ -487,8 +536,8 @@ export default async function MercurialesPage({
                           )}
                         </td>
                         {canDelete && (
-                          <td className="px-3 py-3 text-right">
-                            <div className="flex items-center justify-end gap-3">
+                          <td className="px-3 py-3 text-right max-md:basis-full max-md:pt-0 max-md:pl-24">
+                            <div className="flex flex-wrap items-center justify-end gap-3 max-md:justify-start">
                               {perRestaurant && r.offer.platformOfferId ? (
                                 <OfferHiddenRestaurants
                                   offerId={r.offer.platformOfferId}

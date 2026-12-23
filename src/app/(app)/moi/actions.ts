@@ -5,6 +5,7 @@ import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { ClockError, punchPhone, punchPhoneOffline } from "@/lib/services/team/clock";
 import { CLOCK_KIND_LABEL, type ClockKind } from "@/lib/team/clock";
+import { asText } from "@/lib/web/action-args";
 
 /* Pointage depuis le téléphone */
 export type PhonePunchResult = { ok: true; message: string } | { ok: false; message: string };
@@ -49,8 +50,12 @@ export async function phoneOfflineAction(
     position: { lat: number; lng: number; accuracy: number } | null;
     signature: string;
   }[],
+  userId: string,
 ): Promise<{ done: string[]; rejected: { id: string; message: string }[] }> {
+  userId = asText(userId);
   const s = await requirePage("self.view");
+  // Page restée ouverte alors qu'un autre compte s'est connecté : rien n'est envoyé ni retiré, la file attend son salarié.
+  if (s.user.id !== userId) return { done: [], rejected: [] };
   const done: string[] = [];
   const rejected: { id: string; message: string }[] = [];
   for (const it of (Array.isArray(items) ? items : []).slice(0, 20)) {

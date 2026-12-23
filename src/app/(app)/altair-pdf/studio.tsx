@@ -63,6 +63,7 @@ import {
   X,
   type LucideIcon,
 } from "lucide-react";
+import { pluriel } from "@/lib/format/pluriel";
 import { Alert, Badge, Button, Card, Input, Label, Select, buttonClass } from "@/components/ui/primitives";
 import { searchTools, type OptionSpec, type ToolCategory, type ToolDef } from "@/lib/pdf-engine/catalog";
 import type { PdfToolResult } from "@/lib/pdf-engine/run";
@@ -277,7 +278,7 @@ export function Studio(props: {
         type="button"
         onClick={() => toggleFav(t.id)}
         aria-pressed={favs.includes(t.id)}
-        aria-label={favs.includes(t.id) ? `Retirer ${t.label} des favoris` : `Ajouter ${t.label} aux favoris`}
+        aria-label={favs.includes(t.id) ? `Retirer « ${t.label} » des favoris` : `Ajouter « ${t.label} » aux favoris`}
         className="absolute right-1 top-1/2 grid h-11 w-11 -translate-y-1/2 place-items-center rounded-full text-muted hover:text-warning lg:h-8 lg:w-8"
       >
         <Star className={`h-4 w-4 ${favs.includes(t.id) ? "fill-warning text-warning" : ""}`} aria-hidden />
@@ -475,7 +476,7 @@ function ToolPanel({
       tooBig.length
         ? `${tooBig.map((f) => f.name).join(", ")} : ${frBytes(maxFileBytes)} au plus.`
         : arr.length > room
-          ? `${tool.maxFiles} fichier(s) au plus pour cet outil.`
+          ? `${pluriel(tool.maxFiles, "fichier")} au plus pour cet outil.`
           : null,
     );
     const ok = arr.filter((f) => f.size <= maxFileBytes).slice(0, Math.max(0, room));
@@ -1448,7 +1449,10 @@ function FactureView({ report }: { report: FinanceReport }) {
           ))}
       </ul>
       <p className="mt-2 text-xs text-muted">
-        {report.lines.length} ligne(s) d&apos;article vérifiée(s) par le calcul.
+        {report.lines.length >= 2
+          ? `${report.lines.length} lignes d'article vérifiées`
+          : `${report.lines.length} ligne d'article vérifiée`}{" "}
+        par le calcul.
       </p>
     </Card>
   );
@@ -1491,7 +1495,9 @@ function CompareView({
       <div className="flex flex-wrap gap-2 text-sm">
         <Badge tone="success">+{data.diff.filter((d) => d.op === "add").length}</Badge>
         <Badge tone="danger">−{data.diff.filter((d) => d.op === "del").length}</Badge>
-        <Badge tone={data.money.length ? "warning" : "neutral"}>{data.money.length} ligne(s) avec montant changé</Badge>
+        <Badge tone={data.money.length ? "warning" : "neutral"}>
+          {pluriel(data.money.length, "ligne")} avec montant changé
+        </Badge>
         <span className="text-muted">
           Pages qui changent à l&apos;œil : {changed.length ? changed.map((v) => v.page).join(", ") : "aucune"}
         </span>

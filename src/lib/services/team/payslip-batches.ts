@@ -6,6 +6,7 @@
  * Réservé aux rôles qui voient les données sensibles (team.sensitive) : le PDF groupé montre la paie de toute l'équipe.
  * ALTAIR ne fait pas la paie et ne lit aucun montant. Le PDF d'origine est effacé dès la distribution ou l'annulation.
  */
+import { nomFichier } from "@/lib/format/sans-accent";
 import { createHash } from "node:crypto";
 import { and, desc, eq, gte, inArray, isNull, lte, or } from "drizzle-orm";
 import { z } from "zod";
@@ -31,7 +32,7 @@ import { DomainError } from "@/lib/errors";
 export class PayslipBatchError extends DomainError {}
 
 const isUuid = (v: string) => z.string().uuid().safeParse(v).success;
-const PERIOD_RE = /^\d{4}-(0[1-9]|1[0-2])$/;
+const PERIOD_RE = /^(19|20|21)\d{2}-(0[1-9]|1[0-2])$/;
 export const MAX_BATCH_PAGES = 400;
 
 /** Mois précédent (AAAA-MM) : le cas courant, la paie de novembre arrive début décembre. */
@@ -57,10 +58,13 @@ async function loadPdf(bytes: Uint8Array): Promise<PDFDocument> {
   const { pdfLibCanLoad } = await import("@/lib/files/pdf-sandbox");
   if (!pdfLibCanLoad(bytes))
     throw new PayslipBatchError(
-      "PDF trop lourd à ouvrir : demandez au cabinet de l'exporter de nouveau, ou déposez-le en plusieurs fois.",
+      "PDF illisible (fichier abîmé ou trop lourd à ouvrir) : téléchargez-le de nouveau, ou demandez au cabinet de l'exporter une autre fois.",
     );
   try {
-    return await PDFDocument.load(bytes, { updateMetadata: false });
+    const pdf = await PDFDocument.load(bytes, { updateMetadata: false });
+    // Fichier coupé en route : il s'ouvre, mais la liste des pages manque. Vu ici plutôt qu'en erreur technique plus loin.
+    pdf.getPageCount();
+    return pdf;
   } catch (e) {
     if (e instanceof Error && /encrypt/i.test(e.message))
       throw new PayslipBatchError(
@@ -269,6 +273,17 @@ export async function payslipBatchPage(
   return { bytes, fileName };
 }
 
+/** Passe un dépôt « à vérifier » à distribué ou annulé, une seule fois, et efface le PDF d'origine. */
+async function claimBatch(tx: DB, id: string, status: "distribue" | "annule") {
+  const B = schema.payslipBatches;
+  const [row] = await tx
+    .update(B)
+    .set({ status, data: null })
+    .where(and(eq(B.id, id), eq(B.status, "a_verifier")))
+    .returning({ id: B.id });
+  if (!row) throw new PayslipBatchError("Ce dépôt a déjà été distribué ou annulé.");
+}
+
 const distributeSchema = z.object({
   period: z.string().regex(PERIOD_RE, "Mois invalide."),
   /** Numéro de page → salarié ("" = ne pas distribuer cette page). */
@@ -314,14 +329,12 @@ export async function distributePayslipBatch(
   const label = monthLabel(v.period);
   const [mm, yy] = [v.period.slice(5), v.period.slice(0, 4)];
   return dbx.transaction(async (tx) => {
+    // Dépôt pris d'abord : deux appuis simultanés ne rangent pas deux fois les bulletins.
+    await claimBatch(tx, b.id, "distribue");
     const created: string[] = [];
     for (const f of files) {
       const e = people.get(f.employeeId)!;
-      const slug = `${e.lastName}-${e.firstName}`
-        .normalize("NFD")
-        .replace(/[̀-ͯ]/g, "")
-        .replace(/[^A-Za-z0-9]+/g, "-")
-        .toLowerCase();
+      const slug = nomFichier(`${e.lastName}-${e.firstName}`);
       const r = await uploadEmployeeFileDetailed(
         ctx,
         f.employeeId,
@@ -383,10 +396,7 @@ export async function cancelPayslipBatch(ctx: AccessContext, id: string, dbx: DB
   const b = await loadBatch(ctx, id, dbx);
   if (b.status !== "a_verifier") throw new PayslipBatchError("Ce dépôt a déjà été distribué ou annulé.");
   await dbx.transaction(async (tx) => {
-    await tx
-      .update(schema.payslipBatches)
-      .set({ status: "annule", data: null })
-      .where(eq(schema.payslipBatches.id, b.id));
+    await claimBatch(tx, b.id, "annule");
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
       userId: ctx.userId,

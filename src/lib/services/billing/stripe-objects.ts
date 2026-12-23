@@ -272,6 +272,19 @@ export async function unpaidInvoices(customer: string): Promise<Invoice[]> {
     .sort((a, b) => a.created - b.created);
 }
 
+/** Ce client a-t-il déjà payé au moins une facture ? */
+export async function everPaid(customer: string): Promise<boolean> {
+  const paid = await stripeRequest<List<Invoice>>("GET", "/invoices", { customer, status: "paid", limit: 100 });
+  return paid.data.some((i) => i.total > 0);
+}
+
+/** Brouillon normal : Stripe l'envoie une heure après sa création. Au-delà de deux jours, il ne partira pas seul. */
+const DRAFT_DAYS = 2;
+export async function stuckDrafts(customer: string, now: Date): Promise<Invoice[]> {
+  const drafts = await stripeRequest<List<Invoice>>("GET", "/invoices", { customer, status: "draft", limit: 100 });
+  return drafts.data.filter((i) => i.total > 0 && now.getTime() / 1000 - i.created > DRAFT_DAYS * 86_400);
+}
+
 export const invoiceSubscription = (i: Invoice): string | null => i.parent?.subscription_details?.subscription ?? null;
 
 /** Abonnements non terminés de ce client chez Stripe. */

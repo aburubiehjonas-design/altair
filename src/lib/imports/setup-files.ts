@@ -3,6 +3,8 @@
  * (paie, ancienne caisse, tableur), en CSV ou Excel (.xlsx). Aucun format imposé : l'en-tête est reconnu par ses libellés
  * usuels (« Prénom », « Nom », « E-mail »…), dans les 10 premières lignes.
  */
+import { sansAccent } from "@/lib/format/sans-accent";
+import { euroCents } from "@/lib/format/nombre-saisi";
 import { normalizeLabelKey } from "@/lib/finance/sales-metrics";
 import { readTable } from "./price-list";
 
@@ -221,7 +223,7 @@ export function parseCddReason(raw: string): string | null | undefined {
 
 /** Nombre écrit à la française (« 35 », « 11,88 € », « 39 h ») → chaîne décimale « 11.88 » ; vide → null ; illisible → undefined. */
 export function parseFrDecimal(raw: string): string | null | undefined {
-  const v = raw
+  const v = euroCents(raw)
     .replace(/\s|€|eur|h$|heures?$/gi, "")
     .replace(",", ".")
     .trim();
@@ -229,6 +231,12 @@ export function parseFrDecimal(raw: string): string | null | undefined {
   return /^\d+(\.\d+)?$/.test(v) ? v : undefined;
 }
 
+/** Comme `norm`, mais garde les autres alphabets : « 李伟 » et « 王芳 » devenaient tous deux vides, donc pris pour la même personne. */
+const persNorm = (s: string) =>
+  sansAccent(s)
+    .replace(/[^\p{L}\p{N}]+/gu, " ")
+    .trim();
+
 /** Clé de dédoublonnage d'une personne : prénom + nom, sans accents ni casse. */
-export const personKey = (first: string, last: string) => `${norm(first)}|${norm(last)}`;
-export const nameKey = (s: string) => norm(s);
+export const personKey = (first: string, last: string) => `${persNorm(first)}|${persNorm(last)}`;
+export const nameKey = (s: string) => persNorm(s);

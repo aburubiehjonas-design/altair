@@ -354,7 +354,7 @@ async function setPlatformMailOrganizationUnscoped(
         })
         .from(schema.organizations)
         .where(eq(schema.organizations.id, id.data))
-        .for("update");
+        .for("no key update");
       if (!org) throw new PlatformActionError("Organisation introuvable.", { code: "introuvable" });
       if (!org.isTest || org.isDemo)
         throw new PlatformActionError(
@@ -405,7 +405,7 @@ async function loadTarget(tx: DB | Parameters<Parameters<DB["transaction"]>[0]>[
     })
     .from(schema.organizations)
     .where(and(eq(schema.organizations.id, id.data), isNull(schema.organizations.deletedAt)))
-    .for("update");
+    .for("no key update");
   if (!org) throw new PlatformActionError("Organisation introuvable.", { code: "introuvable" });
   return org;
 }

@@ -8,7 +8,7 @@
  * que la boîte de l'organisation est reliée). Pas de SMS, pas de messagerie entre membres. Seules les semaines publiées pour
  * son équipe et pas encore terminées sont suivies.
  */
-import { and, eq, gte, inArray, isNotNull, isNull, lte } from "drizzle-orm";
+import { and, eq, gte, inArray, isNotNull, isNull, lte, ne } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { allFor } from "@/lib/db/concurrency";
 import { planningMail } from "@/lib/mail/messages";
@@ -40,12 +40,17 @@ export async function saveNotice(
     lines: o.lines,
     changedDays: o.changedDays,
     notifiedAt: new Date(),
-    establishmentId: o.establishmentId,
   };
   await dbx
     .insert(NT)
-    .values({ organizationId: o.organizationId, employeeId: o.employeeId, weekStart: o.monday, ...set })
-    .onConflictDoUpdate({ target: [NT.employeeId, NT.weekStart], set });
+    .values({
+      organizationId: o.organizationId,
+      establishmentId: o.establishmentId,
+      employeeId: o.employeeId,
+      weekStart: o.monday,
+      ...set,
+    })
+    .onConflictDoUpdate({ target: [NT.employeeId, NT.weekStart, NT.establishmentId], set });
 }
 
 /** Semaine retirée : plus de version de référence pour ces salariés (la prochaine publication repart de zéro). */
@@ -95,6 +100,8 @@ export async function sendWeekNotice(
     changed: boolean;
     changedDays: string[];
     cfg: MailConfig | null;
+    /** Restaurant qui accueille le salarié en prêt : écrit dans l'alerte, pour ne pas la confondre avec son planning habituel. */
+    place?: string | null;
   },
 ) {
   if (!e.email && !e.userId) return false;
@@ -112,12 +119,13 @@ export async function sendWeekNotice(
       link,
       sender,
       changedDays: o.changedDays,
+      place: o.place,
     });
   if (e.userId) {
     const week = `${o.monday.slice(8, 10)}/${o.monday.slice(5, 7)}`;
     const r = await dispatchNotification(dbx, organizationId, [e.userId], {
       category: "planning",
-      title: o.changed ? `Planning modifié : semaine du ${week}` : `Planning publié : semaine du ${week}`,
+      title: `Planning ${o.changed ? "modifié" : "publié"}${o.place ? ` à ${o.place}` : ""} : semaine du ${week}`,
       body: o.changedDays.length
         ? `Jours changés : ${daysLabel(o.changedDays)}. ${total} prévues.`
         : `${total} prévues.`,
@@ -162,6 +170,41 @@ export function employeeWeek(monday: string, e: Employee, shifts: Shift[], absen
   };
 }
 
+/**
+ * Semaine d'un salarié prêté dans le restaurant qui l'accueille : seulement ses shifts là-bas, dans les équipes publiées. Ses
+ * absences relèvent de son propre restaurant.
+ */
+export function guestWeek(monday: string, e: Employee, shifts: Shift[], teams: string[] | null) {
+  return employeeWeek(
+    monday,
+    e,
+    shifts.filter((s) => !teams || teams.includes(s.team)),
+    [],
+  );
+}
+
+/** Salariés d'un autre restaurant qui travaillent ici cette semaine, ou qui en avaient reçu le planning. */
+async function loadGuests(
+  dbx: DB | Tx,
+  organizationId: string,
+  establishmentId: string,
+  ids: (string | null)[],
+): Promise<Employee[]> {
+  const wanted = [...new Set(ids.filter((x): x is string => !!x))];
+  if (!wanted.length) return [];
+  return dbx
+    .select()
+    .from(schema.employees)
+    .where(
+      and(
+        eq(schema.employees.organizationId, organizationId),
+        ne(schema.employees.establishmentId, establishmentId),
+        inArray(schema.employees.id, wanted),
+        isNull(schema.employees.archivedAt),
+      ),
+    );
+}
+
 /** Données d'une semaine d'un établissement (shifts, absences, salariés, versions envoyées). */
 export async function loadWeek(dbx: DB | Tx, organizationId: string, establishmentId: string, monday: string) {
   const sunday = addDays(monday, 6);
@@ -201,7 +244,20 @@ export async function loadWeek(dbx: DB | Tx, organizationId: string, establishme
         ),
     () => weekNotices(dbx, organizationId, establishmentId, monday),
   ]);
-  return { shifts, absences, emps, notices };
+  const home = new Set(emps.map((e) => e.id));
+  const guests = await loadGuests(
+    dbx,
+    organizationId,
+    establishmentId,
+    [...shifts.map((s) => s.employeeId), ...notices.map((n) => n.employeeId)].filter((id) => id && !home.has(id)),
+  );
+  const [place] = guests.length
+    ? await dbx
+        .select({ name: schema.establishments.name })
+        .from(schema.establishments)
+        .where(eq(schema.establishments.id, establishmentId))
+    : [];
+  return { shifts, absences, emps, notices, guests, place: place?.name ?? null };
 }
 
 /**
@@ -239,14 +295,19 @@ export async function runPlanningNotices(
     seen = 0;
   for (const w of weeks) {
     const sent = await dbx.transaction(async (tx) => {
-      const { shifts, absences, emps, notices } = await loadWeek(tx, w.organizationId, w.establishmentId, w.weekStart);
+      const week = await loadWeek(tx, w.organizationId, w.establishmentId, w.weekStart);
+      const { shifts, absences, notices } = week;
       const baseline = notices.length === 0;
       const cfg = baseline ? null : await teamMailConfig(w.organizationId, tx);
       let n = 0;
       const told: string[] = [];
-      for (const e of emps) {
-        if (e.archivedAt || (w.teams && !w.teams.includes(e.team))) continue;
-        const cur = employeeWeek(w.weekStart, e, shifts, absences);
+      const people = [
+        ...week.emps
+          .filter((e) => !e.archivedAt && (!w.teams || w.teams.includes(e.team)))
+          .map((e) => ({ e, place: null, cur: employeeWeek(w.weekStart, e, shifts, absences) })),
+        ...week.guests.map((e) => ({ e, place: week.place, cur: guestWeek(w.weekStart, e, shifts, w.teams) })),
+      ];
+      for (const { e, place, cur } of people) {
         const prev = notices.find((x) => x.employeeId === e.id);
         if (!prev && cur.empty) continue;
         const days = changedDays(prev?.lines ?? [], cur.lines);
@@ -278,6 +339,7 @@ export async function runPlanningNotices(
           changed: true,
           changedDays: days,
           cfg,
+          place,
         });
         told.push(e.id);
         n++;

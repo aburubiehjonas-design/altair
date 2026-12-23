@@ -1,3 +1,4 @@
+import { FormPending } from "@/components/ui/form-pending";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
@@ -9,6 +10,7 @@ import { Alert, Card, Input, Label, PageHeader } from "@/components/ui/primitive
 import { loadScope } from "../../../../scope-data";
 import { newSaleAction } from "../actions";
 import { logged } from "@/lib/fallback";
+import { ownKey } from "@/lib/web/params";
 
 export const metadata: Metadata = { title: "Nouvelle facture client" };
 
@@ -37,7 +39,8 @@ export default async function NewSalePage({
   const scope = await loadScope(s.ctx, sp, { allowAll: false });
   const est = scope.establishmentIds[0] ?? null;
   const customers = est ? await pennylaneCustomers(s.ctx, est).catch(logged("clients/nouvelle", null)) : null;
-  const pl = typeof sp.pl === "string" ? (PL[sp.pl] ?? null) : null;
+  const plKey = ownKey(PL, sp.pl);
+  const pl = plKey ? PL[plKey] : null;
   const today = todayParis();
   return (
     <>
@@ -82,6 +85,7 @@ export default async function NewSalePage({
           </p>
         ) : (
           <form action={newSaleAction} className="space-y-4" data-form="new-sale">
+            <FormPending />
             <input type="hidden" name="e" value={est} />
             <div>
               <Label htmlFor="s-customer">Client</Label>

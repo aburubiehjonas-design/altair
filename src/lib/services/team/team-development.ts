@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNull, ne, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
@@ -12,6 +12,7 @@ import {
   type TrainingState,
 } from "@/lib/team/development";
 import { writeAudit } from "@/lib/services/core/audit";
+import { dejaSaisi } from "@/lib/services/core/double-geste";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { listEmployees } from "@/lib/services/team/team";
 import { uploadEmployeeFile } from "@/lib/services/team/employee-space";
@@ -158,18 +159,18 @@ export async function planReview(ctx: AccessContext, input: z.input<typeof planR
   const e = await loadEmployee(ctx, d.employeeId, dbx);
   await checkReviewer(ctx, d.reviewerId, dbx);
   return dbx.transaction(async (tx) => {
-    const [row] = await tx
-      .insert(schema.employeeReviews)
-      .values({
-        organizationId: ctx.organizationId,
-        employeeId: e.id,
-        kind: d.kind,
-        status: "prevu",
-        scheduledOn: d.scheduledOn,
-        reviewerId: d.reviewerId ?? ctx.userId,
-        createdBy: ctx.userId,
-      })
-      .returning();
+    const saisie = {
+      organizationId: ctx.organizationId,
+      employeeId: e.id,
+      kind: d.kind,
+      status: "prevu",
+      scheduledOn: d.scheduledOn,
+      reviewerId: d.reviewerId ?? ctx.userId,
+      createdBy: ctx.userId,
+    };
+    const deja = await dejaSaisi(tx, schema.employeeReviews, `entretien:${e.id}`, saisie);
+    if (deja) return deja;
+    const [row] = await tx.insert(schema.employeeReviews).values(saisie).returning();
     await audit(tx, ctx, "review.plan", "employee_review", row!.id, d);
     return row!;
   });
@@ -187,7 +188,12 @@ export async function cancelReview(ctx: AccessContext, id: string, dbx: DB = def
   await loadEmployee(ctx, row.employeeId, dbx);
   if (row.status !== "prevu") throw new TalentError("Seul un entretien prévu s'annule.");
   await dbx.transaction(async (tx) => {
-    await tx.update(r).set({ status: "annule", updatedAt: new Date() }).where(eq(r.id, id));
+    const [done] = await tx
+      .update(r)
+      .set({ status: "annule", updatedAt: new Date() })
+      .where(and(eq(r.id, id), eq(r.status, "prevu")))
+      .returning({ id: r.id });
+    if (!done) throw new TalentError("Seul un entretien prévu s'annule.");
     await audit(tx, ctx, "review.cancel", "employee_review", id, { kind: row.kind });
   });
 }
@@ -319,8 +325,9 @@ export async function saveReviewSheet(ctx: AccessContext, id: string, input: Rev
     const [u] = await tx
       .update(schema.employeeReviews)
       .set({ ...d, updatedAt: new Date() })
-      .where(eq(schema.employeeReviews.id, row.id))
+      .where(and(eq(schema.employeeReviews.id, row.id), isNull(schema.employeeReviews.employeeSignedAt)))
       .returning();
+    if (!u) throw new TalentError("Cette fiche est signée : elle ne se modifie plus.");
     await audit(tx, ctx, "review.sheet.save", "employee_review", row.id, { kind: row.kind });
     return u!;
   });
@@ -362,7 +369,7 @@ export async function signReviewSheet(
   if (!sig.reviewer) throw new TalentError("Votre signature manque : tracez-la dans le cadre « Pour l'employeur ».");
   const now = new Date();
   await dbx.transaction(async (tx) => {
-    await tx
+    const [done] = await tx
       .update(schema.employeeReviews)
       .set({
         ...d,
@@ -376,7 +383,15 @@ export async function signReviewSheet(
         reviewerSignedAt: now,
         reviewerSignedBy: ctx.userId,
       })
-      .where(eq(schema.employeeReviews.id, row.id));
+      .where(
+        and(
+          eq(schema.employeeReviews.id, row.id),
+          isNull(schema.employeeReviews.employeeSignedAt),
+          ne(schema.employeeReviews.status, "annule"),
+        ),
+      )
+      .returning({ id: schema.employeeReviews.id });
+    if (!done) throw new TalentError("Cette fiche est signée : elle ne se modifie plus.");
     await audit(
       tx,
       ctx,

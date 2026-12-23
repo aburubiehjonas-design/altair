@@ -19,6 +19,7 @@ import { loadScope } from "../../scope-data";
 import { applyHistoryAction, saveBudgetAction } from "./actions";
 import { pluriel } from "@/lib/format/pluriel";
 import { SubmitOnChange } from "@/components/ui/submit-on-change";
+import { isMonthKey } from "@/lib/web/params";
 
 export const metadata: Metadata = { title: "Budget mensuel" };
 const MONTHS = [
@@ -76,7 +77,7 @@ export default async function BudgetPage({
   const scope = await loadScope(s.ctx, sp);
   const today = todayParis();
   const rawM = typeof sp.m === "string" ? sp.m : "";
-  const month = /^\d{4}-(0[1-9]|1[0-2])$/.test(rawM) ? rawM : today.slice(0, 7);
+  const month = isMonthKey(rawM) ? rawM : today.slice(0, 7);
   const canEdit = hasPermission(s.ctx, "budget.manage");
   const b = await budgetVsActual(s.ctx, scope.establishmentIds, month, today);
   const single =
@@ -187,6 +188,17 @@ export default async function BudgetPage({
             >
               {canEdit ? "Saisissez les objectifs ci-dessous" : "La direction peut les saisir"}
               {scope.selection === "all" && scope.establishments.length > 1 ? " (choisissez un établissement)." : "."}
+            </Alert>
+          </div>
+        )}
+        {b.purchasesGap && (
+          <div className="mb-3" data-purchases-gap>
+            <Alert tone="warning" title="Achats sans doute incomplets : les coûts paraissent trop bas">
+              Achats de marchandises à {b.purchasesGap.currentPct.replace(".", ",")} % du CA, contre{" "}
+              {b.purchasesGap.usualPct.replace(".", ",")} % l&apos;an dernier sur la même période. Des factures
+              d&apos;achat ne sont pas encore arrivées : un coût nourriture ou boissons « tenu » ici peut ne pas
+              l&apos;être. Avec la part habituelle, il manquerait environ{" "}
+              {formatEUR(Money.of(b.purchasesGap.missingHt))} HT d&apos;achats (estimation).
             </Alert>
           </div>
         )}

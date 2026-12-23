@@ -1,4 +1,5 @@
 "use client";
+import { sansCoupure } from "@/lib/web/coupure-reseau";
 import { useActionState, useState, useTransition } from "react";
 import { RotateCcw } from "lucide-react";
 import { IconPicker } from "@/components/ui/icon-picker";
@@ -9,7 +10,7 @@ type Fam = { family: string; count: number; icon: string; chosen: boolean };
 
 /** Une famille : l'icône s'enregistre dès qu'elle est choisie dans la grille. */
 function Row({ f, icons }: { f: Fam; icons: readonly string[] }) {
-  const [state, save] = useActionState(setFamilyIconAction, IDLE);
+  const [state, save] = useActionState(sansCoupure(setFamilyIconAction), IDLE);
   const [pending, start] = useTransition();
   const [icon, setIcon] = useState(f.icon);
   const submit = (next: string) => {

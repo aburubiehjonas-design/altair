@@ -7,6 +7,7 @@
  * à vérifier. Rien n'est jamais deviné entre deux homonymes : la page reste « à classer ».
  * ALTAIR ne fait pas la paie : il ne lit aucun montant, il range seulement les bulletins.
  */
+import { sansAccent } from "@/lib/format/sans-accent";
 
 export interface SplitCandidate {
   id: string;
@@ -29,9 +30,7 @@ export interface PageMatch {
 
 /** Majuscules, sans accents ni ponctuation, espaces simples : « Léa-Marie O'Neil » → « LEA MARIE O NEIL ». */
 export function normalizeText(s: string): string {
-  return s
-    .normalize("NFD")
-    .replace(/[̀-ͯ]/g, "")
+  return sansAccent(s)
     .toUpperCase()
     .replace(/[^A-Z0-9]+/g, " ")
     .trim();

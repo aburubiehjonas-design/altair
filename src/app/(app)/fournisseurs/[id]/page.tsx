@@ -1,3 +1,4 @@
+import { FormPending } from "@/components/ui/form-pending";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -43,6 +44,8 @@ import { pluriel } from "@/lib/format/pluriel";
 export const metadata: Metadata = { title: "Fournisseur" };
 const day = (d: string) => d.split("-").reverse().join("/");
 
+const OFFERS_SHOWN = 20;
+
 export default async function SupplierPage({
   params,
   searchParams,
@@ -70,6 +73,63 @@ export default async function SupplierPage({
   const logo = (await suppliersWithLogo(s.ctx)).get(id) ?? null;
   const total = Money.sum(
     invoices.map((i) => (i.inv.kind === "credit_note" ? Money.of(i.inv.totalHt).negate() : Money.of(i.inv.totalHt))),
+  );
+  const offerTable = (rows: typeof offers) => (
+    <div className="overflow-x-auto">
+      <table className={tableClass}>
+        <thead>
+          <tr>
+            <th>Produit</th>
+            <th>Référence</th>
+            <th className="text-right">Prix HT</th>
+            <th className="text-right">Contenu</th>
+            <th className="text-right">Prix normalisé</th>
+            <th>Date</th>
+            {canManage && <th className="sr-only">Actions</th>}
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map(({ offer, itemName, itemUnit }) => {
+            const base = comparisonBase(itemUnit);
+            const n = normalizedOfferPrice(offer, base);
+            return (
+              <tr key={offer.id}>
+                <td>
+                  <Link href={`/achats/prix/${offer.itemId}`} className="hover:text-accent">
+                    {itemName}
+                  </Link>
+                </td>
+                <td className="text-xs">{offer.supplierRef ?? "—"}</td>
+                <td className="num text-right">{formatUnitPrice(offer.priceHt)}</td>
+                <td className="num text-right">
+                  {formatQuantity(offer.contentQuantity)} {offer.contentUnit}
+                </td>
+                <td className="num text-right">
+                  {n.value ? (
+                    `${formatUnitPrice(n.value)} ${base.label}`
+                  ) : (
+                    <span className="text-xs text-warning">Donnée manquante ({n.reason})</span>
+                  )}
+                </td>
+                <td className="num text-xs">{offer.priceDate ? day(offer.priceDate) : "—"}</td>
+                {canManage && (
+                  <td className="text-right" data-supplier-product-delete>
+                    <ActionForm
+                      action={deleteProductAction}
+                      submit="Supprimer"
+                      hidden={{ itemId: offer.itemId }}
+                      buttonClass="text-xs font-medium text-danger hover:underline"
+                      confirm={`Supprimer le produit « ${itemName} » chez tous les fournisseurs ? Il disparaît des mercuriales et de Commandes ; commandes, factures et historique des prix restent intacts, et il se réactive depuis sa fiche produit.`}
+                      className="space-y-0"
+                    />
+                  </td>
+                )}
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
   );
   return (
     <>
@@ -268,6 +328,7 @@ export default async function SupplierPage({
           )}
           {canManage && !sup.deletedAt && (
             <form action={archiveSupplierAction} className="mt-6 border-t border-border pt-4">
+              <FormPending />
               <input type="hidden" name="id" value={sup.id} />
               <input type="hidden" name="archived" value={sup.archivedAt ? "0" : "1"} />
               <Button type="submit" variant="ghost" size="sm">
@@ -300,61 +361,27 @@ export default async function SupplierPage({
               sur la fiche prix d&apos;un produit.
             </EmptyState>
           ) : (
-            <div className="overflow-x-auto">
-              <table className={tableClass}>
-                <thead>
-                  <tr>
-                    <th>Produit</th>
-                    <th>Référence</th>
-                    <th className="text-right">Prix HT</th>
-                    <th className="text-right">Contenu</th>
-                    <th className="text-right">Prix normalisé</th>
-                    <th>Date</th>
-                    {canManage && <th className="sr-only">Actions</th>}
-                  </tr>
-                </thead>
-                <tbody>
-                  {offers.map(({ offer, itemName, itemUnit }) => {
-                    const base = comparisonBase(itemUnit);
-                    const n = normalizedOfferPrice(offer, base);
-                    return (
-                      <tr key={offer.id}>
-                        <td>
-                          <Link href={`/achats/prix/${offer.itemId}`} className="hover:text-accent">
-                            {itemName}
-                          </Link>
-                        </td>
-                        <td className="text-xs">{offer.supplierRef ?? "—"}</td>
-                        <td className="num text-right">{formatUnitPrice(offer.priceHt)}</td>
-                        <td className="num text-right">
-                          {formatQuantity(offer.contentQuantity)} {offer.contentUnit}
-                        </td>
-                        <td className="num text-right">
-                          {n.value ? (
-                            `${formatUnitPrice(n.value)} ${base.label}`
-                          ) : (
-                            <span className="text-xs text-warning">Donnée manquante ({n.reason})</span>
-                          )}
-                        </td>
-                        <td className="num text-xs">{offer.priceDate ? day(offer.priceDate) : "—"}</td>
-                        {canManage && (
-                          <td className="text-right" data-supplier-product-delete>
-                            <ActionForm
-                              action={deleteProductAction}
-                              submit="Supprimer"
-                              hidden={{ itemId: offer.itemId }}
-                              buttonClass="text-xs font-medium text-danger hover:underline"
-                              confirm={`Supprimer le produit « ${itemName} » chez tous les fournisseurs ? Il disparaît des mercuriales et de Commandes ; commandes, factures et historique des prix restent intacts, et il se réactive depuis sa fiche produit.`}
-                              className="space-y-0"
-                            />
-                          </td>
-                        )}
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
+            <>
+              {offerTable(offers.slice(0, OFFERS_SHOWN))}
+              {offers.length > OFFERS_SHOWN && (
+                // Audit Achats 23/12 : 125 produits = 14 000 px au téléphone. Les 20 premiers restent visibles, la suite
+                // se déplie ici (rien n'est retiré) ou s'ouvre dans Mercuriales, filtrée sur ce fournisseur.
+                <details className="mt-3" data-supplier-offers-more>
+                  <summary className="cursor-pointer py-2 text-sm font-semibold text-accent">
+                    Afficher les {offers.length - OFFERS_SHOWN} autres produits
+                  </summary>
+                  {offerTable(offers.slice(OFFERS_SHOWN))}
+                </details>
+              )}
+              {offers.length > OFFERS_SHOWN && (
+                <Link
+                  href={`/achats/mercuriales?fournisseur=${sup.id}`}
+                  className="mt-2 inline-block text-sm font-medium text-accent hover:underline"
+                >
+                  Chercher dans la mercuriale de {sup.name} →
+                </Link>
+              )}
+            </>
           )}
         </Card>
       </div>

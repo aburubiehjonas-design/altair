@@ -1,3 +1,5 @@
+import { typedNumber } from "@/lib/format/nombre-saisi";
+import { pluriel } from "@/lib/format/pluriel";
 import { and, desc, eq, gte, inArray, isNull, lte, ne, or } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
@@ -36,11 +38,15 @@ const isoDate = z
   .string()
   .regex(/^\d{4}-\d{2}-\d{2}$/, "Date au format AAAA-MM-JJ")
   .refine(isCalendarDay, "Date au format AAAA-MM-JJ");
+// Deux décimales au plus : « 1.200 » (point des milliers) devenait 1,20 € sans rien dire.
 const decimalStr = z
   .string()
   .trim()
-  .transform((v) => v.replace(/[\s ]/g, "").replace(",", "."))
-  .refine((v) => /^\d{1,13}(\.\d{1,4})?$/.test(v), "Montant positif invalide (ex. 1250,00)");
+  .transform((v) => typedNumber(v))
+  .refine(
+    (v) => /^\d{1,13}(\.\d{1,2})?$/.test(v),
+    "Montant positif invalide (ex. 1250,00, sans point pour les milliers)",
+  );
 
 export const expenseSchema = z
   .object({
@@ -146,7 +152,7 @@ export async function createExpense(ctx: AccessContext, input: z.input<typeof ex
 export async function deleteExpense(ctx: AccessContext, input: { id: string; reason: string }, dbx: DB = defaultDb) {
   assertPermission(ctx, "expenses.delete");
   const reason = input.reason.trim();
-  if (reason.length < 3) throw new Error("Un motif de suppression est obligatoire.");
+  if (reason.length < 3) throw new DomainError("Un motif de suppression est obligatoire.");
   const [before] = await dbx
     .select()
     .from(schema.expenseEntries)
@@ -495,8 +501,8 @@ export async function doubleCountWarning(
   const message =
     n > 0
       ? recurring
-        ? `Double comptage probable : ${n} facture(s) d'achat « ${label} » existent déjà sur la durée de cette charge récurrente et sont comptées dans le résultat estimé. Chaque échéance dont la période contient une de ces factures sera exclue du résultat estimé tant que vous n'avez pas confirmé qu'il s'agit d'un autre achat.`
-        : `Double comptage probable : ${n} facture(s) d'achat « ${label} » existent déjà sur cette période et sont comptées dans le résultat estimé. Cette charge sera exclue du résultat estimé tant que vous n'avez pas confirmé qu'il s'agit d'un autre achat.`
+        ? `Double comptage probable : ${pluriel(n, "facture")} d'achat « ${label} » existent déjà sur la durée de cette charge récurrente et sont comptées dans le résultat estimé. Chaque échéance dont la période contient une de ces factures sera exclue du résultat estimé tant que vous n'avez pas confirmé qu'il s'agit d'un autre achat.`
+        : `Double comptage probable : ${pluriel(n, "facture")} d'achat « ${label} » existent déjà sur cette période et sont comptées dans le résultat estimé. Cette charge sera exclue du résultat estimé tant que vous n'avez pas confirmé qu'il s'agit d'un autre achat.`
       : `« ${label} » : ces achats sont aussi comptés via le module Achats. Si une facture « ${label} » est saisie dans Achats sur la même période, cette charge sera signalée et exclue automatiquement du résultat estimé (double comptage), sans être supprimée.`;
   return { category: input.category as ExpenseCategory, purchaseInvoices: n, message };
 }

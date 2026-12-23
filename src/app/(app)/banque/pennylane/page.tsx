@@ -283,7 +283,10 @@ export default async function PennylanePage({
               <ul className="space-y-1 text-sm">
                 <li>{pluriel(o.gaps.paid, "facture payée")} dans Pennylane mais à payer dans ALTAIR</li>
                 <li>{pluriel(o.gaps.amount, "facture")} au montant différent</li>
-                <li>{pluriel(o.notInPennylane.length, "facture")} d&apos;ALTAIR introuvable(s) dans Pennylane</li>
+                <li>
+                  {pluriel(o.notInPennylane.length, "facture")} d&apos;ALTAIR introuvable
+                  {o.notInPennylane.length > 1 ? "s" : ""} dans Pennylane
+                </li>
               </ul>
             </Card>
           )}
@@ -310,7 +313,8 @@ export default async function PennylanePage({
                 data-pl-invoice={r.number ?? r.externalId}
               >
                 <span className="w-20 shrink-0 text-xs text-muted">{d(r.date)}</span>
-                <span className="min-w-0 flex-1">
+                {/* Au moins 12 rem : au téléphone, le statut et l'échéance tombaient à 36 px de large (audit 23/12, tour 10). */}
+                <span className="min-w-48 flex-1">
                   <span className="block truncate">{r.label ?? r.number ?? `Pièce ${r.externalId}`}</span>
                   <span className="block text-xs text-muted">
                     {PAY[r.paymentStatus]}

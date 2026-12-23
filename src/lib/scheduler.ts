@@ -22,6 +22,7 @@ import { runThermometerReminders } from "@/lib/services/haccp/haccp-thermometers
 import { runHaccpLateAlerts } from "@/lib/services/haccp/haccp-now";
 import { runCorrectiveReminders } from "@/lib/services/haccp/haccp-corrective";
 import { runClockAutoApply } from "@/lib/services/team/clock";
+import { runApeRefresh } from "@/lib/services/account/ape-refresh";
 import { runAutoSyncs } from "@/lib/services/account/connect";
 import { CHANGES_EVERY_MS, runPennylaneChanges } from "@/lib/services/finance/pennylane-changes";
 import { runContextSync } from "@/lib/services/steering/context-data";
@@ -32,6 +33,8 @@ import { runAuditChainChecks } from "@/lib/services/core/audit-chain";
 import { runRetention } from "@/lib/services/compliance/retention";
 import { sealLegacyEmployeeFiles, sealLegacySignaturePdfs } from "@/lib/services/team/file-encryption";
 import { purgeExpiredPunchProofs } from "@/lib/services/team/clock";
+import { runObjectiveSendings } from "@/lib/services/administratif/administratif-objectifs-envois";
+import { purgeOldQuizzes } from "@/lib/services/administratif/administratif-qcm";
 import { runPestReminders } from "@/lib/services/haccp/pest-control";
 import { runSignatureReminders } from "@/lib/services/team/signatures";
 import { runTransportReminders } from "@/lib/services/team/transport";
@@ -378,6 +381,22 @@ export function schedulerSteps(now: Date): SchedulerStep[] {
         if (n) info(`preuves de pointage : ${n} photo(s) ou signature(s) de plus de 31 jours effacée(s)`);
       },
     },
+    // QCM des étapes de vente : notes effacées après 12 mois, comme l'annonce la note d'information (v0.804).
+    {
+      name: "notes de QCM",
+      run: async () => {
+        const n = await purgeOldQuizzes();
+        if (n) info(`QCM : ${n} questionnaire(s) de plus de 12 mois effacé(s)`);
+      },
+    },
+    // Objectif et analyses (v0.805) : point de la semaine le lundi, bilan et plan le 1er du mois, si la direction les a activés.
+    {
+      name: "objectif et analyses",
+      run: async () => {
+        const r = await runObjectiveSendings(todayParis(now), parisHHMM(now));
+        if (r.sent || r.skipped) info(`objectif et analyses : ${r.sent} PDF en file, ${r.skipped} ignoré(s)`);
+      },
+    },
     // Durées de conservation (v0.489) : préavis 30 jours, puis effacement ou anonymisation des données personnelles arrivées à échéance.
     {
       name: "durées de conservation",
@@ -472,6 +491,14 @@ export function schedulerSteps(now: Date): SchedulerStep[] {
       run: async () => {
         const n = await syncTeamsFromContracts(todayParis(now), { daily: true });
         if (n) info(`équipe mise à jour selon le contrat : ${n}`);
+      },
+    },
+    // Codes APE de la NAF 2025 (à partir du 1er janvier 2027) : relus dans l'annuaire public, une fois par jour.
+    {
+      name: "codes APE 2027",
+      run: async () => {
+        const a = await runApeRefresh(todayParis(now));
+        if (a.updated) info(`codes APE mis à jour : ${a.updated} sur ${a.checked}`);
       },
     },
     // Navigo et transports (v0.656) : justificatif manquant ou abonnement qui finit, demandé seul une fois par mois.
