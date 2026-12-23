@@ -36,7 +36,7 @@ export default async function MySignaturePage() {
     <>
       <Link
         href="/mon-planning/moi"
-        className="mb-3 inline-flex items-center gap-1 text-sm font-medium text-muted hover:text-fg"
+        className="-mt-3 inline-flex min-h-11 items-center gap-1 pr-3 text-sm font-medium text-muted hover:text-fg"
       >
         <ChevronLeft className="h-4 w-4" aria-hidden />
         Moi

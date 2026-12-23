@@ -33,6 +33,8 @@ const NO_PERMISSION: Record<string, string> = {
   "waitlist-offer.ts":
     "appelée seulement dans la transaction d'une annulation déjà gardée (reservations.ts, ou lien client à jeton de reservation-self-service.ts)",
   "login-devices.ts": "appareils de connexion de l'utilisateur connecté lui-même",
+  "ape-refresh.ts":
+    "tâche planifiée du serveur (nouveau code APE relu dans l'annuaire public), aucune personne derrière",
   "delivery-alerts.ts": "tâche planifiée du serveur (livraisons du jour et en retard), aucune personne derrière",
   "missed-clock.ts": "tâche planifiée du serveur (rappel de pointage), aucune personne derrière",
   "pennylane-changes.ts":
@@ -44,6 +46,8 @@ const NO_PERMISSION: Record<string, string> = {
   "setup.ts": "installation initiale, protégée par ALTAIR_SETUP_TOKEN et refusée dès qu'un compte existe",
   "signup.ts": "inscription publique d'un nouveau restaurant",
   "stock-expiry-auto.ts": "tâche planifiée du serveur (dates limites), aucune personne derrière",
+  "edit-conflict.ts":
+    "lit seulement le nom et l'heure du dernier changement d'une fiche, appelé par des actions déjà gardées",
   "sync-journal.ts": "journal technique des synchronisations, appelé par des services déjà gardés",
   "client-measures.ts":
     "mesures de vitesse anonymes envoyées par les navigateurs (/api/mesures, limitées par IP) et purge planifiée ; le rapport est lu par une page réservée à l'administrateur de la plateforme",

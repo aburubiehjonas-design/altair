@@ -84,6 +84,21 @@ describe("centre de notifications", () => {
     expect(h[0]!.title).toBe("Planning publié : semaine du 07/12");
   });
 
+  it("page retirée : la notification part sans lien ; une page ouverte garde le sien", async () => {
+    for (const [href, kept] of [
+      ["/alertes", null],
+      ["/taches?x=1", null],
+      ["/haccp/temperatures?e=1", "/haccp/temperatures?e=1"],
+    ] as const) {
+      await dispatchNotification(db, A.org.id, [staff.userId], { category: "planning", title: `Lien ${href}`, href });
+      const [n] = await db
+        .select()
+        .from(schema.notifications)
+        .where(eq(schema.notifications.title, `Lien ${href}`));
+      expect(n!.href).toBe(kept);
+    }
+  });
+
   it("ignore les identifiants hors de l'organisation (isolation)", async () => {
     const r = await dispatchNotification(db, A.org.id, [B.userId], { category: "planning", title: "Fuite ?" });
     expect(r.inApp).toBe(0);

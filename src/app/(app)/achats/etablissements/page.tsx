@@ -24,7 +24,7 @@ const tip = (f: Figure) => [f.formula, ...f.warnings].filter(Boolean).join(" · 
 
 /** Une cellule : valeur ou « Donnée manquante », vert pour le meilleur, rouge pour le moins bon. */
 /** Tablette en portrait : colonnes resserrées, la dernière (marge nette, avoirs en attente) sortait de l'écran (audit 23/12). */
-const TABLET_TIGHT = "md:max-lg:[&_td]:px-1.5 md:max-lg:[&_th]:px-1.5";
+const TABLET_TIGHT = "md:max-xl:[&_td]:px-1.5 md:max-xl:[&_th]:px-1.5";
 
 function Cell({ f, flag, sub }: { f: Figure; flag?: "best" | "worst"; sub?: string | null }) {
   const tone = flag === "best" ? "text-success font-semibold" : flag === "worst" ? "text-danger font-semibold" : "";

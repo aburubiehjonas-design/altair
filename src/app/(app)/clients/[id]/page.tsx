@@ -1,3 +1,4 @@
+import { OpenedSince } from "@/components/ui/opened-since";
 import { channelProof } from "@/lib/reservations/consent-proof";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -215,6 +216,7 @@ export default async function CustomerPage({
                 submit="Enregistrer la fiche"
                 buttonClass={`${btn} w-full bg-accent text-white shadow-accent hover:bg-accent-strong sm:w-auto`}
               >
+                <OpenedSince />
                 <CustomerFields c={c} knownTags={known.map((t) => t.tag)} />
               </ActionForm>
             ) : (

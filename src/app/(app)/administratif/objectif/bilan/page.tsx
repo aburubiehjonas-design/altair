@@ -16,6 +16,7 @@ import {
   signedPercent,
   thousands,
   whole,
+  monthPeriod,
 } from "@/lib/administratif/objectives";
 import { periodKpis } from "@/lib/administratif/objective-pdf";
 import { monthReview, type MonthReview } from "@/lib/services/administratif/administratif-objectifs";
@@ -51,7 +52,9 @@ function Hero({ r }: { r: MonthReview }) {
       </div>
       <p className="min-w-0 flex-1 basis-72 text-sm leading-relaxed sm:text-base">
         {goal !== null && `${euros(sales)} réalisés pour ${euros(goal)} visés. `}
-        {r.partial && r.until && `Mois pas fini : ventes et objectif s'arrêtent au ${dayLabel(r.until)}. `}
+        {r.partial &&
+          r.until &&
+          `${monthPeriod(r.month).to < todayParis() ? "Ventes de la fin du mois pas encore reçues" : "Mois pas fini"} : ventes et objectif s'arrêtent au ${dayLabel(r.until)}. `}
         {r.yearGrowth === null
           ? `Comparaison avec ${monthTitle(shiftMonth(r.month, -12))} : donnée manquante.`
           : `C'est ${signedPercent(r.yearGrowth)} sur ${monthTitle(shiftMonth(r.month, -12))}.`}

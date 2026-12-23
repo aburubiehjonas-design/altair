@@ -346,7 +346,7 @@ export default async function SuppliersPage({
             <span className="hidden lg:inline">
               {canManage ? " Chaque changement est enregistré tout de suite. « Cde » : jour où commander." : ""}
             </span>
-            <span className="lg:hidden">{canManage ? " Touchez un fournisseur pour changer ses jours." : ""}</span>
+            <span className="xl:hidden">{canManage ? " Touchez un fournisseur pour changer ses jours." : ""}</span>
           </p>
           {planningSections(suppliers.filter((x) => !x.archivedAt)).map((sec) => (
             <section key={sec.key} data-planning-section={sec.key}>
@@ -358,7 +358,7 @@ export default async function SuppliersPage({
               </div>
               {/* A-11 (audit Achats 14/12) : sur téléphone, un fournisseur à la fois (sa fiche), plus de tableau de 96 champs. */}
               <ul
-                className="divide-y divide-border overflow-hidden rounded-2xl border border-border bg-surface shadow-xs lg:hidden"
+                className="divide-y divide-border overflow-hidden rounded-2xl border border-border bg-surface shadow-xs xl:hidden"
                 data-planning-phone
               >
                 {sec.families
@@ -415,7 +415,9 @@ export default async function SuppliersPage({
                     );
                   })}
               </ul>
-              <div className="hidden overflow-x-auto rounded-2xl border border-border bg-surface shadow-xs lg:block">
+              {/* Grille à 7 jours dès 1 280 px : sur iPad en paysage (≈ 800 px utiles), les jours sortaient de l'écran ; la liste
+                  ci-dessus (même contenu) s'affiche à la place (audit 23/12, tour 9). */}
+              <div className="hidden overflow-x-auto rounded-2xl border border-border bg-surface shadow-xs xl:block">
                 <table className="w-full min-w-[900px] text-sm">
                   <thead>
                     <tr className="bg-side text-left text-xs uppercase tracking-wider text-white">

@@ -22,6 +22,7 @@ import {
   type ReviewCard,
 } from "@/lib/reputation/review-card";
 import { saveReviewCardAction } from "./actions";
+import { estCoupureReseau } from "@/lib/web/coupure-reseau";
 
 type Msg = { from: "moi" | "altair"; text: string; undo?: ReviewCard };
 
@@ -127,8 +128,17 @@ export function CardEditor({
     setCard(next);
     if (!canManage) return;
     start(async () => {
-      const r = await saveReviewCardAction(establishmentId, next);
-      setError(r.ok ? null : r.message);
+      try {
+        const r = await saveReviewCardAction(establishmentId, next);
+        setError(r.ok ? null : r.message);
+      } catch (e) {
+        // Coupure de réseau : la carte modifiée reste à l'écran, à renvoyer une fois le réseau revenu.
+        if (estCoupureReseau(e))
+          return setError(
+            "Pas de connexion : ce changement n'est pas enregistré. Vérifiez le réseau, puis refaites-le.",
+          );
+        throw e;
+      }
     });
   };
   const send = (raw: string) => {
