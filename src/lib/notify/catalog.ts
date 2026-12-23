@@ -387,6 +387,9 @@ export function renderFor(channel: TemplateChannel, tpl: Template, vars: Templat
 export function normalizePhone(raw: string): string | null {
   const s = raw.replace(/[\s.()-]/g, "");
   if (/^0[1-9]\d{8}$/.test(s)) return `+33${s.slice(1)}`;
+  // « +33 (0)6 12… » : le zéro entre parenthèses ne se compose pas.
+  const fr = /^(?:\+|00)330([1-9]\d{8})$/.exec(s);
+  if (fr) return `+33${fr[1]}`;
   if (/^\+[1-9]\d{7,14}$/.test(s)) return s;
   if (/^00[1-9]\d{7,14}$/.test(s)) return `+${s.slice(2)}`;
   return null;
