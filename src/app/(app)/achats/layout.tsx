@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { moduleAppMetadata } from "@/lib/pwa/module-apps";
 import { ManifestSync } from "@/components/shell/manifest-sync";
 import { PurchasingGroupTabs } from "@/components/purchasing/group-tabs";
+import { KeptSends } from "@/components/purchasing/kept-sends";
 
 /** Application installable du module : sa propre icône sur l'écran d'accueil (v0.224). */
 export const metadata = moduleAppMetadata("achats");
@@ -15,6 +16,7 @@ export default function PurchasesLayout({ children }: { children: ReactNode }) {
     <>
       <ManifestSync prefix="/achats" />
       <PurchasingGroupTabs />
+      <KeptSends />
       {children}
     </>
   );

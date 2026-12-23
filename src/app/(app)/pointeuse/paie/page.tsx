@@ -104,12 +104,12 @@ export default async function PayrollPage({
         <div className="space-y-4">
           <Alert tone="info" title="Pour envoyer à la comptable : RH › Fin de mois">
             Cette page détaille le calcul. L&apos;envoi se fait en un seul endroit, avec les contrôles et le fichier
-            Excel :{" "}
+            Excel.{" "}
             <Link href={`/rh/fin-de-mois?e=${est.id}&mois=${month}`} className="font-medium underline">
-              ouvrir la Fin de mois
-            </Link>
-            . « Sup. » = heures au-delà du contrat, à ajouter au bulletin ; « Majorées du contrat » = déjà dans le
-            salaire mensuel.
+              Ouvrir la Fin de mois
+            </Link>{" "}
+            « Sup. » = heures au-delà du contrat, à ajouter au bulletin ; « Majorées du contrat » = déjà dans le salaire
+            mensuel.
           </Alert>
           <p className="text-sm text-muted">
             {est.name} · paie de {label} : semaines du lundi {fr(p.from)} au dimanche {fr(p.to)} ({p.weeks} semaines

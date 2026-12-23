@@ -9,7 +9,7 @@ import { and, asc, eq, gte, inArray, lte, ne } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPayrollRead, canAccessEstablishment, type AccessContext } from "@/lib/auth/permissions";
 import { ABSENCE_KINDS, addDays } from "@/lib/team/planning";
-import { chooseDayMinutes, dayNightMinutes } from "@/lib/team/day-hours";
+import { chooseDayMinutes, dayMinutesAfterMidnight, dayNightMinutes } from "@/lib/team/day-hours";
 import { departmentOf, publicHolidayOn } from "@/lib/forecast/calendar";
 import { serviceDay } from "@/lib/team/clock";
 import {
@@ -49,8 +49,12 @@ export type PayrollRow = {
   upcomingMin: number;
   /** Minutes travaillées entre 22 h et 7 h (période de nuit HCR, RH-02). */
   nightMin: number;
-  /** Jours fériés travaillés (RH-02) : date, nom du jour, minutes. */
-  holidays: { date: string; label: string; minutes: number }[];
+  /**
+   * Jours fériés travaillés (RH-02) : date, nom du jour, minutes. Les heures suivent la journée où le service commence ;
+   * `afterMidnight` : minutes qui tombent le lendemain au calendrier. `eve` : service de la veille fini le jour férié
+   * (nuit du 31 décembre), donné à part pour que le cabinet décide.
+   */
+  holidays: { date: string; label: string; minutes: number; afterMidnight?: number; eve?: string }[];
   split: WeekSplit;
   /**
    * Part de `split` prévue au contrat et déjà payée dans le salaire mensuel (39 h : 36e à 39e heure, RHP-01, v0.596).
@@ -312,7 +316,17 @@ export async function payrollMonth(ctx: AccessContext, establishmentId: string, 
           if (worked > 0) {
             row.nightMin += dayNightMinutes(mine, ev, h);
             const holiday = publicHolidayOn(day, department);
-            if (holiday) row.holidays.push({ date: day, label: holiday, minutes: worked });
+            const late = dayMinutesAfterMidnight(day, mine, ev, h);
+            if (holiday)
+              row.holidays.push({
+                date: day,
+                label: holiday,
+                minutes: worked,
+                ...(late > 0 ? { afterMidnight: late } : {}),
+              });
+            const next = addDays(day, 1);
+            const nextHoliday = late > 0 ? publicHolidayOn(next, department) : null;
+            if (nextHoliday) row.holidays.push({ date: next, label: nextHoliday, minutes: late, eve: day });
           }
           week += worked;
           if (worked > 0) parts.push({ date: day, establishmentId, minutes: worked });

@@ -125,6 +125,8 @@ export type ClockSession = {
 
 const minutesBetween = (a: Date, b: Date) => Math.max(0, Math.round((b.getTime() - a.getTime()) / 60000));
 
+export const MISSING_OUT = "Départ non pointé";
+
 /**
  * Regroupe les pointages d'une journée en périodes de travail (arrivée → départ), pauses déduites.
  * Les pointages incohérents (départ sans arrivée, double arrivée) sont signalés, jamais inventés.
@@ -169,7 +171,7 @@ export function buildSessions(events: ClockEventLite[]): { sessions: ClockSessio
     }
   }
   if (cur) close(null);
-  if (sessions.some((s) => s.end === null)) issues.push("Départ non pointé");
+  if (sessions.some((s) => s.end === null)) issues.push(MISSING_OUT);
   return { sessions, issues };
 }
 
@@ -403,6 +405,24 @@ const dayBefore = (iso: string) => {
   d.setUTCDate(d.getUTCDate() - 1);
   return d.toISOString().slice(0, 10);
 };
+
+/** Au-delà de la fin prévue, un départ toujours pas pointé est signalé (avant, le salarié finit simplement son service). */
+export const STILL_WORKING_MINUTES = 30;
+/**
+ * Le salarié est-il en train de travailler ? Dernière période ouverte depuis moins de 16 h, et fin prévue pas dépassée de
+ * plus d'une demi-heure (sans shift ce jour-là : tant qu'elle est ouverte). Son départ n'est alors pas un oubli.
+ */
+export function stillWorking(sessions: ClockSession[], shifts: PlannedShift[], day: string, now: Date): boolean {
+  const last = sessions.at(-1);
+  if (!last || last.end || now.getTime() - last.start.getTime() >= NIGHT_SERVICE_MAX_MS) return false;
+  // Un autre départ manque plus tôt dans la journée : celui-là est bien un oubli.
+  if (sessions.slice(0, -1).some((x) => !x.end)) return false;
+  if (!shifts.length) return true;
+  const from = serviceMinutes(parisHHMM(last.start));
+  const mine = shifts.map(plannedRange).reduce((a, b) => (Math.abs(b.start - from) < Math.abs(a.start - from) ? b : a));
+  const daysLater = Math.round((Date.parse(serviceDay(now)) - Date.parse(day)) / 86_400_000);
+  return serviceMinutes(parisHHMM(now)) + daysLater * 1440 <= mine.end + STILL_WORKING_MINUTES;
+}
 
 /**
  * Journée de service d'un pointage (RH-05, v0.542). La coupure de 5 h ne suffit pas aux services de nuit :

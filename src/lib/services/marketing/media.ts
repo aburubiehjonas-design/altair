@@ -13,6 +13,7 @@ import { writeAudit } from "@/lib/services/core/audit";
 import { sniffMime } from "@/lib/services/team/employee-space";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { DomainError } from "@/lib/errors";
+import { makeThumbnail, thumbnailCache } from "@/lib/files/thumb";
 
 export class MediaError extends DomainError {}
 export const MAX_MEDIA_BYTES = 5 * 1024 * 1024;
@@ -189,7 +190,8 @@ async function loadMedia(ctx: AccessContext, id: string, dbx: DB) {
   return m;
 }
 
-export async function readMedia(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
+/** Photo que la personne a le droit de voir, sans lire l'image elle-même. */
+async function visibleMedia(ctx: AccessContext, id: string, dbx: DB) {
   // Photo d'un produit (v0.208) : visible aussi des achats et du stock, sans ouvrir le reste de la médiathèque.
   if (!hasPermission(ctx, "marketing.view") && !hasPermission(ctx, "recipes.view")) {
     if (!(hasPermission(ctx, "purchases.view") || hasPermission(ctx, "stock.view")) || !isUuid(id))
@@ -200,12 +202,47 @@ export async function readMedia(ctx: AccessContext, id: string, dbx: DB = defaul
       .where(and(eq(M.id, id), eq(M.organizationId, ctx.organizationId)));
     if (!p?.itemId) throw new PermissionDeniedError("marketing.view");
   } else canView(ctx);
-  const m = await loadMedia(ctx, id, dbx);
+  return loadMedia(ctx, id, dbx);
+}
+
+const mediaBytes = async (ctx: AccessContext, id: string, dbx: DB) => {
   const [d] = await dbx
     .select({ data: M.data })
     .from(M)
-    .where(and(eq(M.id, m.id), eq(M.organizationId, ctx.organizationId)));
-  return { data: d!.data, mime: m.mime };
+    .where(and(eq(M.id, id), eq(M.organizationId, ctx.organizationId)));
+  return d!.data;
+};
+
+export async function readMedia(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
+  const m = await visibleMedia(ctx, id, dbx);
+  return { data: await mediaBytes(ctx, m.id, dbx), mime: m.mime };
+}
+
+const MEDIA_THUMB_WIDTH = 480;
+/** Environ 25 Ko chacune : 10 Mo de mémoire au plus. L'image d'une photo ne change jamais, son identifiant suffit. */
+const mediaThumbs = thumbnailCache(400);
+/** Miniatures en cours : une grille ouverte deux fois ne décode pas deux fois la même photo. */
+const thumbsRunning = new Map<string, Promise<Buffer | null>>();
+
+/**
+ * Miniature WebP d'une photo (480 px de large) pour les grilles de choix : 24 photos pesaient 28 Mo et demandaient 24 s en
+ * 4G dans l'appli MARKETING (audit du 23/12). Mêmes droits que la photo entière. null si l'image est illisible.
+ */
+export async function readMediaThumb(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
+  const m = await visibleMedia(ctx, id, dbx);
+  const kept = mediaThumbs.get(m.id);
+  if (kept) return { data: kept, mime: "image/webp" };
+  let run = thumbsRunning.get(m.id);
+  if (!run) {
+    run = (async () => {
+      const t = await makeThumbnail(await mediaBytes(ctx, m.id, dbx), m.mime, MEDIA_THUMB_WIDTH);
+      if (t) mediaThumbs.set(m.id, t);
+      return t;
+    })().finally(() => thumbsRunning.delete(m.id));
+    thumbsRunning.set(m.id, run);
+  }
+  const made = await run;
+  return made ? { data: made, mime: "image/webp" } : null;
 }
 
 export async function updateMedia(

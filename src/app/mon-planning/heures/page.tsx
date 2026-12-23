@@ -56,7 +56,10 @@ export default async function MyHoursPage({
           {current ? (
             <p className="text-xs text-muted">En direct</p>
           ) : (
-            <Link href="/mon-planning/heures" className="text-xs font-medium text-accent">
+            <Link
+              href="/mon-planning/heures"
+              className="-my-3 inline-flex min-h-11 items-center px-3 text-xs font-medium text-accent"
+            >
               Revenir à ce mois
             </Link>
           )}
@@ -130,7 +133,7 @@ export default async function MyHoursPage({
               <li key={w.monday}>
                 <Link
                   href={`/mon-planning?date=${w.monday}`}
-                  className="flex items-center justify-between gap-2 py-2 hover:text-accent"
+                  className="flex min-h-11 items-center justify-between gap-2 py-2 hover:text-accent"
                 >
                   <span>
                     {w.label}{" "}
@@ -254,11 +257,14 @@ export default async function MyHoursPage({
                 </p>
               )}
               <p className="mt-2 text-xs text-muted">
-                En {LEAVE_UNITS.find((u) => u.code === leave.settings.cpUnit)?.label.toLowerCase()}.{" "}
-                <Link href="/mon-planning/absences" className="font-medium text-accent">
-                  Demander une absence
-                </Link>
+                En {LEAVE_UNITS.find((u) => u.code === leave.settings.cpUnit)?.label.toLowerCase()}.
               </p>
+              <Link
+                href="/mon-planning/absences"
+                className="-mb-2 inline-flex min-h-11 items-center text-sm font-medium text-accent"
+              >
+                Demander une absence
+              </Link>
             </section>
           )}
           <p className="text-center text-xs text-muted">Indicatif : le bulletin de paie fait foi.</p>

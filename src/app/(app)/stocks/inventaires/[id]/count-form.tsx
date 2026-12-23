@@ -1,6 +1,6 @@
 "use client";
 import { trouve } from "@/lib/format/sans-accent";
-import { memo, useActionState, useCallback, useEffect, useMemo, useState } from "react";
+import { memo, useCallback, useEffect, useMemo, useState } from "react";
 import { useStored, writeStored } from "@/lib/react/use-stored";
 import { Search } from "lucide-react";
 import { saveCountsAction, type StockState } from "../../actions";
@@ -15,6 +15,7 @@ import { setZoneAction } from "../../actions";
 import { BarcodeScan } from "@/components/stock/barcode-scan";
 import { frNum, isNum, normNum, packTotal, splitPacks } from "@/lib/ui/quantity-input";
 import { useKeptSubmit } from "@/components/ui/kept-submit";
+import { useEnvoiGarde } from "@/lib/react/use-envoi-garde";
 
 export type CountRow = {
   itemId: string;
@@ -80,7 +81,8 @@ export function CountForm({
         const f = new FormData();
         f.set("id", r.itemId);
         f.set("zone", here);
-        void setZoneAction(f);
+        // Rangement de confort : sans réseau, il se refera au prochain comptage.
+        void setZoneAction(f).catch(() => {});
       }
   };
   const offline = useOfflineQueue(`inventaire.${id}`, saveCountsAction);
@@ -91,7 +93,7 @@ export function CountForm({
   // AC-08 : un envoi qui échoue faute de réseau garde le comptage sur l'appareil, au lieu de la page d'erreur.
   const { guard } = offline;
   const guarded = useMemo(() => guard(saveCountsAction), [guard]);
-  const [s, a, p] = useActionState(guarded, idle);
+  const [s, a, p] = useEnvoiGarde(guarded, idle);
   const aSubmit = useKeptSubmit(s, a);
   const initial = useMemo(
     () =>

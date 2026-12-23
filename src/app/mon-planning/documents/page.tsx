@@ -272,6 +272,7 @@ export default async function MyDocuments() {
         <ActionForm
           action={uploadMyFileAction}
           submit="Envoyer"
+          uneFois
           pending="Envoi…"
           reset
           className="space-y-3"
