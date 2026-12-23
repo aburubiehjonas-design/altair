@@ -33,6 +33,7 @@ import { todayParis } from "@/lib/web/scope";
 import { DeviceLogout } from "@/components/shell/device-logout";
 import { Suspense } from "react";
 import { KeepInput } from "@/components/shell/keep-input";
+import { SessionWatch } from "@/components/shell/session-watch";
 import { KeepScroll } from "@/components/shell/keep-scroll";
 import { NavProgress } from "@/components/shell/nav-progress";
 import { TabletTabs } from "../tablette/tablet-tabs";
@@ -425,6 +426,8 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           >
             <Suspense fallback={null}>
               <KeepInput owner={`${s.user.id}:${s.org.id}`} />
+              {/* Applis des stores : session de 30 à 90 jours, et pas d'onglet à côté pour se reconnecter. */}
+              {!storeApp && <SessionWatch owner={`${s.user.id}:${s.org.id}`} />}
               <KeepScroll />
               <ScrollRegions />
               <NavProgress />
