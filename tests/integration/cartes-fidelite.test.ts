@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
-import { createCustomer } from "@/lib/services/reservations/customers";
+import { anonymizeCustomer, createCustomer } from "@/lib/services/reservations/customers";
 import { customerLoyalty, saveProgram } from "@/lib/services/marketing/loyalty";
 import {
   canStampCards,
@@ -156,5 +156,44 @@ describe("cartes de fidélité (v0.571)", () => {
     // Limité à un autre établissement : refusé.
     const ailleurs = { ...A.ctx, establishmentIds: [] } as typeof A.ctx;
     await expect(stampCard(ailleurs, card, TODAY, new Date(Date.now() + 5 * 3_600_000))).rejects.toThrow();
+  });
+
+  it("effacement RGPD : carte supprimée, adresse retirée des listes de campagne, e-mail en file annulé (audit 23/12)", async () => {
+    const c = await createCustomer(A.ctx, { lastName: "Efface", firstName: "Lou", email: "Lou.Efface@exemple.fr" });
+    const card = await createCardForCustomer(A.ctx, { customerId: c.id, establishmentId: est });
+    const [camp] = await db
+      .insert(schema.marketingCampaigns)
+      .values({
+        organizationId: A.ctx.organizationId,
+        establishmentId: est,
+        title: "Essai",
+        segment: "tous",
+        subject: "Essai",
+        body: "Bonjour",
+      })
+      .returning({ id: schema.marketingCampaigns.id });
+    await db.insert(schema.campaignRecipients).values({
+      organizationId: A.ctx.organizationId,
+      campaignId: camp!.id,
+      customerId: c.id,
+      email: "lou.efface@exemple.fr",
+      unsubscribeTokenHash: `efface-${c.id}`,
+    });
+    await db.insert(schema.emailOutbox).values({
+      organizationId: A.ctx.organizationId,
+      kind: "campagne",
+      toEmail: "lou.efface@exemple.fr",
+      subject: "Essai",
+      text: "Bonjour",
+    });
+    await anonymizeCustomer(A.ctx, c.id);
+    expect(await publicCard(card, TODAY)).toBeNull();
+    const cr = await db.select().from(schema.campaignRecipients).where(eq(schema.campaignRecipients.customerId, c.id));
+    expect(cr.map((r) => r.email)).toEqual([""]);
+    const ob = await db
+      .select()
+      .from(schema.emailOutbox)
+      .where(eq(schema.emailOutbox.toEmail, "lou.efface@exemple.fr"));
+    expect(ob).toEqual([]);
   });
 });

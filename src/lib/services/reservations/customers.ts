@@ -534,13 +534,36 @@ export async function anonymizeCustomer(ctx: AccessContext, id: string, now: Dat
         params: [],
       })
       .where(and(eq(WS.customerId, id), eq(WS.organizationId, ctx.organizationId)));
+    // Audit Marketing 23/12 (RGPD) : l'adresse ne reste pas dans les listes d'envoi des campagnes, les e-mails encore en
+    // file pour elle ne partent plus, et la carte de fidélité (avec les téléphones Wallet abonnés) est supprimée.
+    const CR = schema.campaignRecipients;
+    await tx
+      .update(CR)
+      .set({ email: "" })
+      .where(and(eq(CR.customerId, id), eq(CR.organizationId, ctx.organizationId)));
+    if (before.email) {
+      const OB = schema.emailOutbox;
+      await tx
+        .delete(OB)
+        .where(
+          and(
+            eq(OB.organizationId, ctx.organizationId),
+            eq(OB.status, "en_attente"),
+            sql`lower(${OB.toEmail}) = lower(${before.email})`,
+          ),
+        );
+    }
+    const cards = await tx
+      .delete(schema.loyaltyCards)
+      .where(and(eq(schema.loyaltyCards.customerId, id), eq(schema.loyaltyCards.organizationId, ctx.organizationId)))
+      .returning({ id: schema.loyaltyCards.id });
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
       userId: ctx.userId,
       action: "customer.anonymize",
       entityType: "customer",
       entityId: id,
-      after: { reservations: res.length },
+      after: { reservations: res.length, loyaltyCards: cards.length },
     });
     return { reservations: res.length };
   });
