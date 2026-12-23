@@ -31,7 +31,7 @@ import { RhShell, pickEstablishment } from "../rh-shell";
 
 export const metadata: Metadata = { title: "DUERP" };
 const small =
-  "inline-flex h-11 items-center lg:h-9 rounded-btn border border-border bg-surface px-3 text-xs font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2";
+  "inline-flex h-11 items-center justify-center lg:h-9 rounded-btn border border-border bg-surface px-3 text-xs font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2";
 const opener = "flex min-h-11 cursor-pointer items-center text-sm font-medium text-accent lg:min-h-8 lg:text-xs";
 const area = "w-full rounded-btn border border-border px-3 py-2 text-sm text-fg";
 const fr = (iso: string) => iso.split("-").reverse().join("/");
@@ -53,11 +53,16 @@ function StateCard({ d, manage }: { d: Duerp; manage: boolean }) {
       body: `La version ${last?.versionNo} du ${on} ne contient pas vos derniers changements.`,
     },
     a_relire: { title: "À relire", body: `La version ${last?.versionNo} date du ${on}, il y a plus d'un an.` },
-    a_jour: { title: "À jour", body: `Version ${last?.versionNo} publiée le ${on}.` },
+    a_jour: d.counts.toEvaluate
+      ? {
+          title: "Version publiée, évaluation à finir",
+          body: `Version ${last?.versionNo} publiée le ${on}. Reste à évaluer : ${pluriel(d.counts.toEvaluate, "risque")}.`,
+        }
+      : { title: "À jour", body: `Version ${last?.versionNo} publiée le ${on}.` },
   }[d.state];
   return (
     <div className="mb-5" data-duerp-state={d.state}>
-      <Alert tone={d.state === "a_jour" ? "success" : "warning"} title={text.title}>
+      <Alert tone={d.state === "a_jour" && !d.counts.toEvaluate ? "success" : "warning"} title={text.title}>
         <p>{text.body}</p>
         <p className="mt-1 text-xs">{DUERP_UPDATE_RULE}</p>
         <div className="mt-2 flex flex-wrap gap-2">
