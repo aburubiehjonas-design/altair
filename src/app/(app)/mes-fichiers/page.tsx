@@ -80,13 +80,25 @@ export default async function MesFichiersPage({
             </Link>
           ))}
         </nav>
-        <form method="get" action="/mes-fichiers" className="ml-auto flex items-center gap-2" role="search">
+        <form
+          method="get"
+          action="/mes-fichiers"
+          className="flex w-full items-center gap-2 sm:ml-auto sm:w-auto"
+          role="search"
+        >
           <input type="hidden" name="e" value={est.id} />
           {kind && <input type="hidden" name="t" value={kind} />}
           <label htmlFor="mf-q" className="sr-only">
             Rechercher
           </label>
-          <Input id="mf-q" name="q" defaultValue={q} placeholder="Rechercher" className="w-48" />
+          <Input
+            id="mf-q"
+            name="q"
+            defaultValue={q}
+            type="search"
+            placeholder="Rechercher"
+            className="w-full sm:w-48"
+          />
         </form>
       </div>
 
