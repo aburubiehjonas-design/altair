@@ -53,7 +53,7 @@ import {
 } from "@/lib/services/compliance/compliance-share";
 import { postingsPdf } from "@/lib/services/compliance/compliance-postings";
 import { presenceSheet, presenceSheetPdf } from "@/lib/services/team/presence-sheet";
-import { personnelRegister } from "@/lib/services/team/team";
+import { personnelRegister, seesCivilStatus } from "@/lib/services/team/team";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { DomainError } from "@/lib/errors";
@@ -457,7 +457,11 @@ export async function rhInspectionDossier(
     const rName = safeZipName(["01 Registre du personnel", `registre-unique-du-personnel-${today}.pdf`], used);
     generated.push({ name: rName, bytes: await registerPdf(register, c.establishment.name, !sensitive, today) });
     const rCsv = safeZipName(["01 Registre du personnel", `registre-unique-du-personnel-${today}.csv`], used);
-    generated.push({ name: rCsv, bytes: new TextEncoder().encode(registerCsv(register, !sensitive)), compress: true });
+    generated.push({
+      name: rCsv,
+      bytes: new TextEncoder().encode(registerCsv(register, !sensitive, !seesCivilStatus(ctx))),
+      compress: true,
+    });
     included.push(
       `Registre unique du personnel (${register.length} embauche${register.length > 1 ? "s" : ""}), en PDF et en tableur`,
     );

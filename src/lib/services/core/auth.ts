@@ -343,13 +343,27 @@ export async function login(email: string, password: string, meta: Meta, dbx: DB
   // personnes, un appareil déjà utilisé par ce compte (témoin « appareil ») passe encore ; un inconnu reste bloqué.
   if (throttled && !(user && (await isKnownDevice(user.id, meta.deviceToken, dbx))))
     return { ok: false, reason: "throttled", delayMs: TARPIT_MAX_MS };
+  // Un essai est réservé AVANT de vérifier le mot de passe, puis rendu s'il était bon (chantier 13, C13-006) : des dizaines
+  // d'essais envoyés au même instant ne dépassent plus la limite, chacun voit les essais déjà réservés par les autres.
+  const gkey = globalAccountKey(user?.id ?? null, normalized);
+  const reserved = await dbx
+    .insert(schema.authThrottle)
+    .values([
+      { ip: key, kind: "login_account" },
+      { ip: gkey, kind: "login_global" },
+    ])
+    .returning({ id: schema.authThrottle.id });
+  const reservedIds = reserved.map((r) => r.id);
+  const release = () => dbx.delete(schema.authThrottle).where(inArray(schema.authThrottle.id, reservedIds));
+  // Essais des autres, le sien non compté.
+  const lockedHere = (await countRecent(key, "login_account", LOCK_MINUTES, dbx)) - 1 >= MAX_FAILED_LOGINS;
+  const globalBefore = (await countRecent(gkey, "login_global", ACCOUNT_GLOBAL_WINDOW_MINUTES, dbx)) - 1;
   // Le mot de passe est toujours vérifié (empreinte factice si l'adresse est inconnue) : même travail, même durée,
   // et aucun état du compte (désactivé, verrouillé) n'est annoncé avant un mot de passe correct.
   dummyHash ??= hashPassword("altair-dummy-password-0");
   const valid = user
     ? await verifyPassword(user.passwordHash, password)
     : (await verifyPassword(await dummyHash, password), false);
-  const gkey = globalAccountKey(user?.id ?? null, normalized);
   // Enlisement : délai d'après les échecs récents depuis cette IP et sur ce compte (le plus élevé des deux).
   const slow = async () => {
     const delayMs = tarpitDelayMs(
@@ -360,26 +374,28 @@ export async function login(email: string, password: string, meta: Meta, dbx: DB
     );
     return delayMs ? { delayMs } : {};
   };
-  const lockedHere = (await countRecent(key, "login_account", LOCK_MINUTES, dbx)) >= MAX_FAILED_LOGINS;
   if (lockedHere) {
+    await release();
     // Un essai sur un couple verrouillé compte aussi pour l'IP : changer d'identifiant ne remet rien à zéro.
     await recordFailure(meta.ip, "login", dbx);
     return { ok: false, reason: "locked", ...(await slow()) };
   }
   // S-02 : compte visé depuis plusieurs adresses IP. Un appareil déjà utilisé par ce compte passe toujours.
-  const globalBefore = await countRecent(gkey, "login_global", ACCOUNT_GLOBAL_WINDOW_MINUTES, dbx);
   const protectedNow =
     globalBefore >= ACCOUNT_GLOBAL_MAX_FAILURES && !(user && (await isKnownDevice(user.id, meta.deviceToken, dbx)));
 
   if (!user || !valid || protectedNow) {
     await recordFailure(meta.ip, "login", dbx);
-    await dbx.insert(schema.authThrottle).values({ ip: gkey, kind: "login_global" });
     // Rafale sur la plateforme (S-10) : l'appelant prévient le fondateur (une fois par heure au plus).
     const burst = (await countAll("login", PLATFORM_BURST_MINUTES, dbx)) >= PLATFORM_BURST_FAILURES;
     // Seuil franchi à cet essai : le titulaire est prévenu une seule fois par fenêtre.
     const accountUserId = user && globalBefore + 1 === ACCOUNT_GLOBAL_MAX_FAILURES ? user.id : null;
     const alert = accountUserId || burst ? { accountUserId, burst } : undefined;
     if (protectedNow) {
+      // Compte protégé : l'essai compte pour le compte entier, pas pour le couple (identifiant, adresse IP).
+      await dbx
+        .delete(schema.authThrottle)
+        .where(and(inArray(schema.authThrottle.id, reservedIds), eq(schema.authThrottle.kind, "login_account")));
       if (user)
         await writeAudit(dbx, {
           organizationId: null,
@@ -391,7 +407,6 @@ export async function login(email: string, password: string, meta: Meta, dbx: DB
         });
       return { ok: false, reason: "protected", ...(await slow()), ...(alert ? { alert } : {}) };
     }
-    await dbx.insert(schema.authThrottle).values({ ip: key, kind: "login_account" });
     const lock = (await countRecent(key, "login_account", LOCK_MINUTES, dbx)) >= MAX_FAILED_LOGINS;
     if (user) {
       await dbx
@@ -409,6 +424,7 @@ export async function login(email: string, password: string, meta: Meta, dbx: DB
     }
     return { ok: false, reason: lock ? "locked" : "invalid", ...(await slow()), ...(alert ? { alert } : {}) };
   }
+  await release();
   if (user.disabledAt) return { ok: false, reason: "disabled" };
   // Inscription publique (v0.685, décision du porteur du 20/12/2026) : adresse e-mail à confirmer par le lien reçu avant la
   // première connexion. Dit seulement après le bon mot de passe : la réponse ne révèle rien à qui ne le connaît pas.

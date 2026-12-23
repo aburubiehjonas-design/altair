@@ -195,7 +195,7 @@ async function loadPublic(token: string, dbx: DB) {
   const ctx: AccessContext = {
     userId: r.s.onlineBy,
     organizationId: r.s.organizationId,
-    role: m.role,
+    ...memberSubject(m),
     establishmentIds: [r.s.establishmentId],
   };
   return { s: r.s, e: r.e, ctx };

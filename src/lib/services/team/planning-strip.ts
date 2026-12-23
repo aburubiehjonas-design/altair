@@ -54,7 +54,7 @@ export async function planningCostStrip(
   const { monday, sunday, days, canSales, dayRows, week, months, lastYear } = b;
   // Prévision ALTAIR (module Prévisions) : seulement pour les rôles qui voient la finance et les ventes.
   const forecast = new Map<string, string>();
-  if (hasPermission(ctx.role, "finance.view") && canSales && (!week?.salesForecastHt || dayRows.length < 7)) {
+  if (hasPermission(ctx, "finance.view") && canSales && (!week?.salesForecastHt || dayRows.length < 7)) {
     const f = await revenueForecast(ctx, [establishmentId], { from: monday, to: sunday }, dbx);
     for (const d of f.days) if (d.revenue.value !== null && !d.closed) forecast.set(d.date, d.revenue.value);
   }
@@ -179,7 +179,7 @@ async function loadStripBase(ctx: AccessContext, establishmentId: string, anyDat
     sunday = addDays(monday, 6),
     days = weekDates(monday);
   const org = ctx.organizationId;
-  const canSales = hasPermission(ctx.role, "sales.view");
+  const canSales = hasPermission(ctx, "sales.view");
   const s = schema.shifts,
     p = schema.payrollParameters,
     se = schema.salesEntries;

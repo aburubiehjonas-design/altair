@@ -10,7 +10,7 @@
  */
 import { and, asc, desc, eq, gte, lte, ne, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
-import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
+import { assertPermission, hasPermission, memberSubject, type AccessContext } from "@/lib/auth/permissions";
 import { encryptionAvailable, open, seal } from "@/lib/auth/secret-box";
 import {
   CLUB_PROVIDER,
@@ -704,7 +704,13 @@ export async function runClubSyncs(now: Date = new Date(), dbx: DB = defaultDb, 
     if (retryPending(c, now)) continue;
     if (c.lastSyncAt && now.getTime() - c.lastSyncAt.getTime() < (CLUB_SYNC_MINUTES - 1) * 60_000) continue;
     const [m] = await dbx
-      .select({ id: schema.memberships.id, role: schema.memberships.role, all: schema.memberships.allEstablishments })
+      .select({
+        id: schema.memberships.id,
+        role: schema.memberships.role,
+        permissionsAdded: schema.memberships.permissionsAdded,
+        permissionsRemoved: schema.memberships.permissionsRemoved,
+        all: schema.memberships.allEstablishments,
+      })
       .from(schema.memberships)
       .innerJoin(schema.users, eq(schema.users.id, schema.memberships.userId))
       .where(
@@ -714,7 +720,7 @@ export async function runClubSyncs(now: Date = new Date(), dbx: DB = defaultDb, 
           sql`${schema.users.disabledAt} is null`,
         ),
       );
-    let allowed = !!m && hasPermission(m.role, "reservations.manage");
+    let allowed = !!m && hasPermission(memberSubject(m), "reservations.manage");
     if (allowed && !m!.all) {
       const [scoped] = await dbx
         .select({ id: schema.membershipEstablishments.membershipId })
@@ -741,7 +747,7 @@ export async function runClubSyncs(now: Date = new Date(), dbx: DB = defaultDb, 
     const ctx: AccessContext = {
       userId: by,
       organizationId: c.organizationId,
-      role: m!.role,
+      ...memberSubject(m!),
       establishmentIds: [c.establishmentId],
     };
     accounts++;

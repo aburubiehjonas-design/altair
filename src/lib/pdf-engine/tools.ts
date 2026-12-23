@@ -13,6 +13,7 @@
  * Chaque fichier produit passe par le contrôle qualité (`qc.ts`) avant d'être proposé.
  */
 import { pluriel } from "@/lib/format/pluriel";
+import { randomBytes } from "node:crypto";
 import { readFile, writeFile, stat } from "node:fs/promises";
 import { basename, join } from "node:path";
 import { zipSync } from "fflate";
@@ -1168,7 +1169,7 @@ async function proteger(dir: string, inputs: InputFile[], o: Opts): Promise<Tool
     );
   const user = o.ouverture ?? "";
   strongEnough(user, "Mot de passe d'ouverture");
-  const owner = o.proprietaire || `${user}#${Math.random().toString(36).slice(2)}${Date.now().toString(36)}`;
+  const owner = o.proprietaire || `${user}#${randomBytes(24).toString("base64url")}`;
   if (o.proprietaire) strongEnough(owner, "Mot de passe propriétaire");
   const out = join(dir, "protege.pdf");
   await encryptTo(dir, p.path, out, user, owner, o);

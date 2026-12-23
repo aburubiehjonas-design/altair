@@ -91,6 +91,30 @@ const hideHrSensitive = <T extends HrSensitive>(canSee: boolean, e: T): T =>
         ...("disability" in e ? { disability: false } : {}),
         ...("reinforcedMedical" in e ? { reinforcedMedical: false } : {}),
       };
+/**
+ * État civil, domicile et banque (audit 360 C13-002, RGPD art. 5 : seulement ce qui sert à la mission) : rendus à ceux qui
+ * tiennent les dossiers (team.manage) ou les données sensibles (team.sensitive). Chef de cuisine et contrôleur de gestion,
+ * qui ont seulement team.view, gardent le nom, le téléphone, l'e-mail, le poste et le contact d'urgence.
+ */
+const CIVIL_FIELDS = [
+  "gender",
+  "birthDate",
+  "birthPlace",
+  "birthDepartment",
+  "birthCountry",
+  "nationality",
+  "familySituation",
+  "addressLine",
+  "postalCode",
+  "city",
+  "bic",
+  "accountHolder",
+  "notes",
+] as const;
+export const seesCivilStatus = (ctx: AccessContext) =>
+  hasPermission(ctx, "team.manage") || hasPermission(ctx, "team.sensitive");
+const hideCivilStatus = <T extends Record<(typeof CIVIL_FIELDS)[number], string | null>>(canSee: boolean, e: T): T =>
+  canSee ? e : { ...e, ...Object.fromEntries(CIVIL_FIELDS.map((k) => [k, null])) };
 const withoutHrSensitive = <T extends Record<string, unknown>>(fields: T) =>
   Object.fromEntries(
     Object.entries(fields).filter(
@@ -1324,6 +1348,10 @@ export async function listEmployees(
     .orderBy(desc(schema.employeeContracts.startDate));
   const t = today();
   const q = f.q?.trim().toLowerCase();
+  // Mêmes masques que la fiche (getEmployee) : la liste ne transporte jamais ce que la personne ne peut pas ouvrir.
+  const canSeePay = canReadPayroll(ctx),
+    civil = seesCivilStatus(ctx),
+    hr = seesHrSensitive(ctx);
   return rows
     .map((r) => {
       const own = contracts.filter((c) => c.employeeId === r.e.id);
@@ -1334,9 +1362,14 @@ export async function listEmployees(
           current.startDate)
         : null;
       return {
-        employee: hideHrSensitive(seesHrSensitive(ctx), r.e),
+        employee: {
+          ...hideCivilStatus(civil, hideHrSensitive(hr, r.e)),
+          // Valeurs chiffrées : jamais utiles à une liste.
+          socialSecurityEnc: null,
+          ibanEnc: null,
+        },
         establishmentName: r.establishmentName,
-        contract: current,
+        contract: current && !canSeePay ? { ...current, hourlyRateGross: null, monthlyGross: null } : current,
         hiredOn,
         contractCount: own.length,
       };
@@ -1400,13 +1433,15 @@ export async function getEmployee(
   const t = today();
   const { socialSecurityEnc: _n, ibanEnc: _i, ...rest } = e;
   return {
-    employee: hideHrSensitive(canSee, rest),
+    employee: hideCivilStatus(seesCivilStatus(ctx), hideHrSensitive(canSee, rest)),
     establishmentName: est?.name ?? "",
     contracts,
     current: contracts.find((c) => isActiveOn(c, t)) ?? null,
     socialSecurity: read(e.socialSecurityEnc),
     iban: read(e.ibanEnc),
     canSeeSensitive: canSee,
+    /** État civil, domicile et banque fournis (sinon null, à afficher « Réservé aux gestionnaires de l'équipe »). */
+    canSeeCivil: seesCivilStatus(ctx),
     /** Montants des contrats fournis (sinon remplacés par null, à afficher « Réservé à la paie »). */
     canSeePay,
     /** Assistance ALTAIR : données sensibles masquées, « Afficher » possible (inscrit au journal). */
@@ -1489,7 +1524,8 @@ export async function personnelRegister(ctx: AccessContext, establishmentIds: st
     out.push({ est, from, to: null });
     return out;
   };
-  const sees = seesHrSensitive(ctx);
+  const sees = seesHrSensitive(ctx),
+    civil = seesCivilStatus(ctx);
   // Une ligne par embauche (contrat initial) et par établissement où elle s'est déroulée ; sortie = fin de la dernière
   // version (avenants compris) ou veille de la mutation.
   return contractChains(rows.map((r) => ({ ...r, id: r.c.id, amendsId: r.c.amendsId, startDate: r.c.startDate })))
@@ -1503,7 +1539,7 @@ export async function personnelRegister(ctx: AccessContext, establishmentIds: st
         if (exit !== null && exit < entry) return [];
         return [
           {
-            e: hideHrSensitive(sees, root.e),
+            e: hideCivilStatus(civil, hideHrSensitive(sees, root.e)),
             c: root.c,
             establishmentId: seg.est,
             establishmentName: names.get(seg.est) ?? "",
