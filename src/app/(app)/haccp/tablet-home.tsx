@@ -24,6 +24,7 @@ import { pluriel } from "@/lib/format/pluriel";
 export async function TabletHome({
   ctx,
   establishmentId,
+  establishmentName,
 }: {
   ctx: AccessContext;
   establishmentId: string;
@@ -112,6 +113,9 @@ export async function TabletHome({
   ];
   return (
     <div className="space-y-5" data-tablet-home>
+      {/* Tour 5 du chantier HACCP (v0.857) : l'accueil de la tablette n'avait aucun titre principal (lecteur d'écran,
+          navigation par titres). Le titre visible reste la tâche du moment. */}
+      <h1 className="sr-only">HACCP · {establishmentName}</h1>
       <RecallBanner alerts={recalls} query={q} large />
       {/* Compte neuf (HACCP-002) : « Pour démarrer » au lieu de « Tout est à jour ». Téléphone (HACCP-001) : l'essentiel d'abord. */}
       {showStarter ? (
