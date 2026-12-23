@@ -373,14 +373,17 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             <span>
               À partir du {SUIVI_ERREURS_DEBUT_LABEL}, le détail technique des pannes sera envoyé à Sentry (Allemagne),
               sans compte ni restaurant.{" "}
-              <Link href="/sous-traitance" className="underline underline-offset-2">
+              <Link
+                href="/sous-traitance"
+                className="underline underline-offset-2 pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center"
+              >
                 En savoir plus
               </Link>
             </span>
             <form action={annonceErreursLueAction}>
               <button
                 type="submit"
-                className="rounded-full border border-border bg-surface px-3 py-0.5 text-xs font-semibold pointer-coarse:min-h-11"
+                className="inline-flex min-h-6 items-center rounded-full border border-border bg-surface px-3 py-0.5 text-xs font-semibold pointer-coarse:min-h-11"
               >
                 Compris
               </button>
