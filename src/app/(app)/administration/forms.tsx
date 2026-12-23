@@ -37,6 +37,7 @@ type CompanyValues = {
   representativeName?: string | null;
   representativeTitle?: string | null;
   registeredAddress?: string | null;
+  isHolding?: boolean;
 };
 
 /** Fiche société : un SIRET (ou SIREN) tapé remplit raison sociale, forme, SIREN, TVA, représentant et siège (v0.282). */
@@ -138,15 +139,21 @@ function CompanyFields({ prefix, values = {} }: { prefix: string; values?: Compa
   );
 }
 
+function HoldingFlag({ checked = false }: { checked?: boolean }) {
+  return (
+    <label className="flex min-h-11 items-center gap-2 text-sm">
+      <input type="checkbox" name="isHolding" defaultChecked={checked} className="h-4 w-4 shrink-0" /> Société holding
+    </label>
+  );
+}
+
 export function CompanyForm() {
   const [s, a, p] = useActionState(sansCoupure(createCompanyAction, { uneFois: true }), init);
   const aSubmit = useKeptSubmit(s, a);
   return (
     <form action={a} onSubmit={aSubmit} className="space-y-4">
       <CompanyFields prefix="c" />
-      <label className="flex items-center gap-2 text-sm">
-        <input type="checkbox" name="isHolding" className="h-4 w-4 shrink-0" /> Société holding
-      </label>
+      <HoldingFlag />
       <Button type="submit" size="sm" className="h-10! px-4! text-sm! max-sm:w-full" disabled={p}>
         Créer la société
       </Button>
@@ -163,6 +170,8 @@ export function CompanyEditForm({ company }: { company: CompanyValues & { id: st
     <form action={a} onSubmit={aSubmit} className="space-y-4" data-company-edit>
       <input type="hidden" name="companyId" value={company.id} />
       <CompanyFields prefix={`ce-${company.id.slice(0, 8)}`} values={company} />
+      <input type="hidden" name="holdingField" value="1" />
+      <HoldingFlag checked={company.isHolding} />
       <Button type="submit" size="sm" className="h-10! px-4! text-sm! max-sm:w-full" disabled={p}>
         {p ? "Enregistrement…" : "Enregistrer la société"}
       </Button>

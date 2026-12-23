@@ -14,6 +14,12 @@ import { canDeleteHolding, canDeleteStructure } from "@/lib/services/account/str
 
 export const metadata: Metadata = { title: "Mes restaurants" };
 
+const FICHE_PARTS = [
+  { label: "Identité", query: "" },
+  { label: "Employeur", query: "?onglet=employeur" },
+  { label: "Signature", query: "?onglet=signature" },
+] as const;
+
 export default async function AdminPage({
   searchParams,
 }: {
@@ -23,6 +29,8 @@ export default async function AdminPage({
   const deleted = (await searchParams).supprime;
   const [{ companies, holdings }, ests] = await Promise.all([listCompanies(s.ctx), listEstablishments(s.ctx)]);
   const canManage = hasPermission(s.ctx, "structure.manage");
+  const canTeam = canManage && hasPermission(s.ctx, "team.manage");
+  const wholeGroup = canManage && s.ctx.establishmentIds === null;
   // Suppression (ADR-133, structure-deletion-rights.ts) : propriétaire avec accès complet, ou super-administrateur de la plateforme dans une organisation de test.
   // Depuis la v0.156, la dernière société et le dernier établissement peuvent aussi être supprimés (le compte reste, sans établissement) ;
   // l'écran de confirmation le signale.
@@ -30,7 +38,7 @@ export default async function AdminPage({
   const name = new Map(companies.map((c) => [c.id, c.legalName]));
   // v0.298 : mentions employeur réclamées par les contrats, par établissement (lien direct pour les compléter).
   const contractNeeds = new Map(
-    canManage && hasPermission(s.ctx, "team.manage")
+    canTeam
       ? await Promise.all(
           ests.map(
             async ({ e }) =>
@@ -91,14 +99,29 @@ export default async function AdminPage({
             </span>
           ) : null;
           return canManage ? (
-            <SettingsLink
-              key={e.id}
-              href={`/administration/etablissements/${e.id}${needs.length ? "?onglet=employeur" : ""}`}
-              label={e.name}
-              hint={where}
-              value={value}
-              data-edit-establishment={e.name}
-            />
+            <div key={e.id}>
+              <SettingsLink
+                href={`/administration/etablissements/${e.id}${needs.length ? "?onglet=employeur" : ""}`}
+                label={e.name}
+                hint={where}
+                value={value}
+                data-edit-establishment={e.name}
+              />
+              {/* Audit 360° C07-001 : chaque partie de la fiche à un toucher (avant : ouvrir la fiche, puis l'onglet). */}
+              {canTeam && (
+                <nav aria-label={`Fiche de ${e.name}`} className="flex flex-wrap gap-x-4 px-4 pb-2" data-fiche-links>
+                  {FICHE_PARTS.map((p) => (
+                    <Link
+                      key={p.label}
+                      href={`/administration/etablissements/${e.id}${p.query}`}
+                      className="inline-flex min-h-8 items-center text-meta font-semibold text-accent no-underline hover:underline pointer-coarse:min-h-11"
+                    >
+                      {p.label}
+                    </Link>
+                  ))}
+                </nav>
+              )}
+            </div>
           ) : (
             <div key={e.id} className="flex min-h-[52px] items-center gap-3 px-4 py-2">
               <span className="min-w-0 flex-1">
@@ -169,6 +192,7 @@ export default async function AdminPage({
                   representativeName: c.hrSettings?.representativeName ?? null,
                   representativeTitle: c.hrSettings?.representativeTitle ?? null,
                   registeredAddress: c.hrSettings?.registeredAddress ?? null,
+                  isHolding: c.isHolding,
                 }}
               />
               {/* RG-10 : suppression à part, en bas de la fiche de la société. */}
@@ -189,13 +213,13 @@ export default async function AdminPage({
             </SettingsDisclosure>
           );
         })}
-        {canManage && (
+        {/* RG-01 et C07-002 : sociétés et participations concernent tout le groupe, réservées à l'accès à tous les restaurants. */}
+        {wholeGroup && (
           <SettingsDisclosure icon={Plus} tone="reglages" label="Nouvelle société" data-add="company">
             <CompanyForm />
           </SettingsDisclosure>
         )}
-        {/* RG-01 : les participations concernent tout le groupe, réservées à l'accès à tous les établissements. */}
-        {canManage && s.ctx.establishmentIds === null && (
+        {wholeGroup && (
           <SettingsDisclosure
             icon={Plus}
             tone="reglages"

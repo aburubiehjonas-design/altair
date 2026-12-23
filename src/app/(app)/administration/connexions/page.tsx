@@ -19,6 +19,7 @@ import { cashpadOffered, moduleVisible, viewOf } from "@/lib/modules/packs";
 import { getGoogleStatus } from "@/lib/services/marketing/google-business";
 import { getMetaStatus } from "@/lib/services/marketing/social";
 import { getMailSettings } from "@/lib/services/core/mail";
+import { getPennylaneSettings } from "@/lib/services/finance/pennylane";
 import { getCashpadSettings } from "@/lib/services/finance/cashpad";
 import { GoogleConnectionView } from "@/components/google/google-connection-view";
 import { CONNECTIONS_PATH, NetworkConnection } from "@/components/social/network-views";
@@ -41,6 +42,12 @@ function countState(linked: number, total: number): State {
   if (!total || !linked) return TO_LINK;
   if (linked === total) return LINKED;
   return { label: `${linked} sur ${total}`, tone: "warning" };
+}
+
+/** Pennylane : « En erreur » dès qu'un établissement l'est, sinon nombre d'établissements reliés. */
+function tokenState(list: readonly { status: string; hasToken: boolean }[]): State {
+  if (list.some((p) => p.hasToken && p.status === "error")) return ERROR;
+  return countState(list.filter((p) => p.hasToken && p.status === "connected").length, list.length);
 }
 
 /** Une ligne par compte : nom, à quoi il sert, état. Un clic ouvre le détail (relier, fiche, délier). */
@@ -72,7 +79,7 @@ function Row({
         </span>
         <span className="min-w-0 flex-1">
           <span className="block text-sm font-semibold text-fg">{title}</span>
-          <span className="block truncate text-xs text-muted">{hint}</span>
+          <span className="line-clamp-2 text-xs text-muted sm:line-clamp-1">{hint}</span>
         </span>
         {state && <Badge tone={state.tone}>{state.label}</Badge>}
         <ChevronDown aria-hidden className="h-4 w-4 shrink-0 text-muted transition-transform group-open:rotate-180" />
@@ -110,7 +117,7 @@ function LinkRow({
       </span>
       <span className="min-w-0 flex-1">
         <span className="block text-sm font-semibold">{title}</span>
-        <span className="block truncate text-xs text-muted">{hint}</span>
+        <span className="line-clamp-2 text-xs text-muted sm:line-clamp-1">{hint}</span>
       </span>
       {state && <Badge tone={state.tone}>{state.label}</Badge>}
       <ChevronRight aria-hidden className="h-4 w-4 shrink-0 text-muted" />
@@ -147,13 +154,14 @@ export default async function ConnectionsPage({
     id: e.id,
     name: e.name,
   }));
-  const [gst, metas, clubs, mail, cashpads, xhsAll] = await Promise.all([
+  const [gst, metas, clubs, mail, cashpads, xhsAll, pennylanes] = await Promise.all([
     google ? getGoogleStatus(s.ctx) : null,
     meta ? Promise.all(ests.map((e) => getMetaStatus(s.ctx, e.id))) : null,
     club ? clubStates(s, ests) : null,
     gmail ? getMailSettings(s.ctx) : null,
     cashpad ? Promise.all(ests.map((e) => getCashpadSettings(s.ctx, e.id))) : null,
     xhs ? xhsStates(s, ests) : null,
+    pennylane ? Promise.all(ests.map((e) => getPennylaneSettings(s.ctx, e.id))) : null,
   ]);
   const googleState: State | null = !gst
     ? null
@@ -177,6 +185,7 @@ export default async function ConnectionsPage({
     : cashpads.some((c) => c.linked && c.status === "error")
       ? ERROR
       : countState(cashpads.filter((c) => c.linked && c.status === "connected").length, cashpads.length);
+  const pennylaneState = pennylanes ? tokenState(pennylanes) : null;
   // Retour de Meta ou changement d'établissement dans la ligne Facebook et Instagram : elle reste ouverte.
   const metaFlash = !!(flash("meta_relie") || flash("meta_erreur") || flash("e"));
 
@@ -275,7 +284,7 @@ export default async function ConnectionsPage({
               icon={Landmark}
               title="Pennylane"
               hint="Comptabilité et banque"
-              state={null}
+              state={pennylaneState}
               href="/banque/pennylane"
             />
           )}

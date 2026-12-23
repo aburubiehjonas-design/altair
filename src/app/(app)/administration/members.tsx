@@ -14,7 +14,8 @@ import {
 import type { PackCode } from "@/lib/modules/packs";
 import { ActionForm } from "@/components/ui/action-form";
 import { Badge, Input, Label, Select } from "@/components/ui/primitives";
-import { Plus } from "lucide-react";
+import { ChevronRight, Plus } from "lucide-react";
+import { MemberList } from "./member-list";
 import { inviteMemberAction } from "./member-actions";
 
 export type Est = { id: string; name: string };
@@ -38,8 +39,6 @@ export type Member = {
   moduleRoles: ModuleRoles | null;
   viaGroup: boolean;
 };
-const small =
-  "inline-flex h-10 items-center justify-center rounded-btn border border-border bg-surface px-4 text-sm font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-50";
 const fr = (d: Date) => d.toLocaleString("fr-FR", { timeZone: "Europe/Paris", dateStyle: "short", timeStyle: "short" });
 
 const DOT: Record<string, string> = {
@@ -284,68 +283,7 @@ export function MembersCard({
 }) {
   return (
     <div className="space-y-4">
-      <ul className="divide-y divide-border">
-        {members.map((m) => (
-          <li key={m.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 py-4 first:pt-0" data-member={m.email}>
-            <div className="min-w-0 flex-1">
-              <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5">
-                <span className="text-body font-semibold text-fg max-sm:w-full">{m.name}</span>
-                {m.moduleRoles ? (
-                  describeModuleRoles(m.moduleRoles).map((r) => (
-                    <Badge key={r.code} tone={r.tone} className="max-sm:whitespace-normal">
-                      {r.label}
-                    </Badge>
-                  ))
-                ) : (
-                  <Badge tone={m.role === "owner" ? "accent" : "neutral"}>{ROLE_LABEL[m.role]}</Badge>
-                )}
-                {m.self && <span className="text-xs text-muted">(vous)</span>}
-                {!m.moduleRoles && (m.permissionsAdded.length > 0 || m.permissionsRemoved.length > 0) && (
-                  <Badge tone="warning">
-                    réglage fin{m.permissionsAdded.length ? ` +${m.permissionsAdded.length}` : ""}
-                    {m.permissionsRemoved.length ? ` −${m.permissionsRemoved.length}` : ""}
-                  </Badge>
-                )}
-                {!m.moduleRoles &&
-                  sensitiveAdded(m.permissionsAdded).map((l) => (
-                    <Badge key={l} tone="danger" className="max-sm:whitespace-normal" data-sensitive-added>
-                      + {l}
-                    </Badge>
-                  ))}
-                {m.viaGroup && (
-                  <Badge tone="info" data-via-group>
-                    gérant du groupe, réglé par l&apos;équipe ALTAIR
-                  </Badge>
-                )}
-                {m.hidden && <Badge tone="neutral">compte d&apos;une autre organisation</Badge>}
-                {!m.hidden &&
-                  !m.lastLoginAt &&
-                  (m.pendingInviteUntil ? (
-                    <Badge tone="warning">invitation en attente</Badge>
-                  ) : (
-                    <Badge tone="neutral">jamais connecté</Badge>
-                  ))}
-              </div>
-              <p className="mt-1 text-meta leading-snug text-muted">
-                {m.email} ·{" "}
-                {m.all
-                  ? "Tous les établissements"
-                  : m.establishments.map((e) => e.name).join(", ") || "Aucun établissement"}
-                {m.lastLoginAt ? ` · dernière connexion ${fr(m.lastLoginAt)}` : ""}
-              </p>
-            </div>
-            {(m.customizable || m.editable) && (
-              <Link
-                href={`/administration/membres/${m.id}`}
-                className="inline-flex h-10 items-center rounded-btn border border-border bg-surface px-4 text-sm font-semibold text-fg no-underline shadow-xs hover:border-border-strong hover:bg-surface-2"
-                data-manage-access
-              >
-                Gérer l&apos;accès
-              </Link>
-            )}
-          </li>
-        ))}
-      </ul>
+      {/* C07-007 : l'invitation en tête (avant : sous toute la liste). */}
       <details className="rounded-xl border border-border bg-surface-2/60 p-4 sm:p-5" data-invite>
         <summary
           className="inline-flex h-10 cursor-pointer list-none items-center gap-2 rounded-btn bg-accent px-4 text-sm font-semibold text-white [&::-webkit-details-marker]:hidden"
@@ -355,14 +293,7 @@ export function MembersCard({
           Inviter un membre
         </summary>
         <div className="mt-4">
-          <ActionForm
-            action={inviteMemberAction}
-            uneFois
-            reset
-            submit="Inviter"
-            pending="Invitation…"
-            buttonClass={small}
-          >
+          <ActionForm action={inviteMemberAction} uneFois reset submit="Inviter" pending="Invitation…">
             <div className="grid gap-3 sm:grid-cols-2">
               <div>
                 <Label htmlFor="inv-name" required>
@@ -397,6 +328,76 @@ export function MembersCard({
           </ActionForm>
         </div>
       </details>
+      <MemberList
+        rows={members.map((m) => ({
+          id: m.id,
+          email: m.email,
+          search: `${m.name} ${m.email} ${ROLE_LABEL[m.role]} ${m.establishments.map((e) => e.name).join(" ")}`,
+          node: (
+            <div className="relative flex items-center gap-3 sm:gap-4">
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5">
+                  <span className="text-body font-semibold text-fg max-sm:w-full">{m.name}</span>
+                  {m.moduleRoles ? (
+                    describeModuleRoles(m.moduleRoles).map((r) => (
+                      <Badge key={r.code} tone={r.tone} className="max-sm:whitespace-normal">
+                        {r.label}
+                      </Badge>
+                    ))
+                  ) : (
+                    <Badge tone={m.role === "owner" ? "accent" : "neutral"}>{ROLE_LABEL[m.role]}</Badge>
+                  )}
+                  {m.self && <span className="text-xs text-muted">(vous)</span>}
+                  {!m.moduleRoles && (m.permissionsAdded.length > 0 || m.permissionsRemoved.length > 0) && (
+                    <Badge tone="warning">
+                      réglage fin{m.permissionsAdded.length ? ` +${m.permissionsAdded.length}` : ""}
+                      {m.permissionsRemoved.length ? ` −${m.permissionsRemoved.length}` : ""}
+                    </Badge>
+                  )}
+                  {!m.moduleRoles &&
+                    sensitiveAdded(m.permissionsAdded).map((l) => (
+                      <Badge key={l} tone="danger" className="max-sm:whitespace-normal" data-sensitive-added>
+                        + {l}
+                      </Badge>
+                    ))}
+                  {m.viaGroup && (
+                    <Badge tone="info" data-via-group>
+                      gérant du groupe, réglé par l&apos;équipe ALTAIR
+                    </Badge>
+                  )}
+                  {m.hidden && <Badge tone="neutral">compte d&apos;une autre organisation</Badge>}
+                  {!m.hidden &&
+                    !m.lastLoginAt &&
+                    (m.pendingInviteUntil ? (
+                      <Badge tone="warning">invitation en attente</Badge>
+                    ) : (
+                      <Badge tone="neutral">jamais connecté</Badge>
+                    ))}
+                </div>
+                <p className="mt-1 text-meta leading-snug text-muted">
+                  {m.email} ·{" "}
+                  {m.all
+                    ? "Tous les établissements"
+                    : m.establishments.map((e) => e.name).join(", ") || "Aucun établissement"}
+                  {m.lastLoginAt ? ` · dernière connexion ${fr(m.lastLoginAt)}` : ""}
+                </p>
+              </div>
+              {(m.customizable || m.editable) && (
+                <Link
+                  href={`/administration/membres/${m.id}`}
+                  className="shrink-0 no-underline max-sm:text-muted max-sm:after:absolute max-sm:after:inset-0 sm:inline-flex sm:h-10 sm:items-center sm:rounded-btn sm:border sm:border-border sm:bg-surface sm:px-4 sm:text-sm sm:font-semibold sm:text-fg sm:shadow-xs sm:hover:border-border-strong sm:hover:bg-surface-2"
+                  data-manage-access
+                >
+                  {/* Au téléphone, toute la ligne s'ouvre : la flèche remplace le bouton, le texte prend la largeur. */}
+                  <span className="max-sm:sr-only">Gérer l&apos;accès</span>
+                  <span className="sr-only"> de {m.name}</span>
+                  <ChevronRight aria-hidden className="h-4 w-4 sm:hidden" />
+                </Link>
+              )}
+            </div>
+          ),
+        }))}
+      />
     </div>
   );
 }

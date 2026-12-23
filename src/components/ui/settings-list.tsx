@@ -90,7 +90,8 @@ function RowBody({
       )}
       <span className="min-w-0 flex-1">
         <span className="block text-body font-medium text-fg">{label}</span>
-        {hint && <span className="block truncate text-meta text-muted">{hint}</span>}
+        {/* Audit 360° C07-010 : au téléphone, l'explication passe à la ligne (deux au plus) au lieu d'être coupée. */}
+        {hint && <span className="line-clamp-2 text-meta text-muted sm:line-clamp-1">{hint}</span>}
       </span>
       {value && <span className="hidden max-w-[45%] truncate text-right text-meta text-muted sm:block">{value}</span>}
     </>
@@ -132,6 +133,7 @@ export function SettingsDisclosure({
   hint,
   value,
   open,
+  id,
   children,
   ...data
 }: {
@@ -141,10 +143,12 @@ export function SettingsDisclosure({
   hint?: ReactNode;
   value?: ReactNode;
   open?: boolean;
+  /** Repère d'un lien direct (« page#regle »). */
+  id?: string;
   children: ReactNode;
 } & Record<`data-${string}`, string | boolean | undefined>) {
   return (
-    <details className="group" open={open} {...data}>
+    <details id={id} className="group scroll-mt-24" open={open} {...data}>
       <summary className={cn(rowClass, "cursor-pointer list-none [&::-webkit-details-marker]:hidden")}>
         <RowBody icon={icon} tone={tone} label={label} hint={hint} value={value} />
         <ChevronDown aria-hidden className="h-4 w-4 shrink-0 text-muted transition-transform group-open:rotate-180" />

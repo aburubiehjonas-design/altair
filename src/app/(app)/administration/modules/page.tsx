@@ -5,15 +5,19 @@ import {
   CalendarDays,
   Camera,
   Clock,
+  FileText,
   Megaphone,
   MessageSquareReply,
   Newspaper,
   Percent,
+  Receipt,
   ShieldCheck,
   ShoppingCart,
   SlidersHorizontal,
   TabletSmartphone,
+  Tags,
   Thermometer,
+  Users,
   type LucideIcon,
 } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
@@ -32,6 +36,8 @@ const MODULE_ICON: Record<string, LucideIcon> = {
   planning: CalendarDays,
   pointeuse: Clock,
   reputation: Megaphone,
+  rh: Users,
+  ventes: Receipt,
 };
 
 /** Icône de chaque réglage ; les tablettes partagent la même. */
@@ -42,6 +48,8 @@ const LINK_ICON: Record<string, LucideIcon> = {
   "/achats/reglages": Percent,
   "/planning/modeles": CalendarDays,
   "/pointeuse/reglages": Camera,
+  "/rh/trames": FileText,
+  "/ventes/reglages": Tags,
   "/reputation/reponses": MessageSquareReply,
   "/reputation/actualites/reglages": Newspaper,
 };

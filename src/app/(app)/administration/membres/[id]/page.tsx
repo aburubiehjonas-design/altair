@@ -85,12 +85,7 @@ export default async function MemberAccessPage({ params }: { params: Promise<{ i
       {m.editable && (
         <Card className="mb-4" data-member-access>
           <CardTitle hint="Ce que la personne voit, et où">Accès</CardTitle>
-          <ActionForm
-            action={updateMemberAction}
-            hidden={{ id: m.id }}
-            submit="Enregistrer l'accès"
-            buttonClass={small}
-          >
+          <ActionForm action={updateMemberAction} hidden={{ id: m.id }} submit="Enregistrer l'accès">
             <RoleScope
               prefix={`m-${m.id}`}
               ests={ests.map(({ e }) => ({ id: e.id, name: e.name }))}
