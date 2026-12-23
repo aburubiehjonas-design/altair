@@ -54,6 +54,6 @@ describe("Coupure de réseau pendant un envoi", () => {
     const e = new Error("panne");
     await expect(envoiSansCoupure<R>(Promise.reject(e), siCoupure)).rejects.toBe(e);
     const ok: R = { ok: true, count: 3 };
-    expect(await envoiSansCoupure(Promise.resolve(ok), siCoupure)).toBe(ok);
+    expect(await envoiSansCoupure<R>(Promise.resolve(ok), siCoupure)).toBe(ok);
   });
 });
