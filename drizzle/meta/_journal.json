@@ -2129,6 +2129,13 @@
       "when": 1798049752877,
       "tag": "0305_cles_meme_restaurant",
       "breakpoints": true
+    },
+    {
+      "idx": 304,
+      "version": "7",
+      "when": 1798055093208,
+      "tag": "0306_cles_meme_restaurant_vides",
+      "breakpoints": true
     }
   ]
 }

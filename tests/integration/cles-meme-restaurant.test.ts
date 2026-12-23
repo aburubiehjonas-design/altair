@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
-import { ORG_KEYS, ORG_KEYS_EXEMPT } from "@/lib/db/org-keys";
+import { ORG_KEYS, ORG_KEYS_BLOQUANTES, ORG_KEYS_EXEMPT } from "@/lib/db/org-keys";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { createEmployee } from "@/lib/services/team/team";
 import { createSupplier } from "@/lib/services/purchasing/purchases";
@@ -103,6 +103,34 @@ describe("clés « même restaurant » (ARC-02)", () => {
           AND z.confrelid = k.confrelid AND array_length(z.conkey, 1) > 1 AND k.conkey[1] = ANY (z.conkey))
       ORDER BY 1`);
     expect(r.rows.map((x) => x.lien)).toEqual(Object.keys(ORG_KEYS_EXEMPT).sort());
+  });
+
+  it("aucune clé ne bloque une suppression quand la clé simple vide la colonne (C12-013)", async () => {
+    expect((await pool.query(ORG_KEYS_BLOQUANTES)).rows).toEqual([]);
+  });
+
+  it("base restaurée, clés recréées dans un autre ordre : effacer le parent vide le lien, jamais le restaurant", async () => {
+    const c = await pool.connect();
+    try {
+      await c.query("BEGIN");
+      // Tables d'essai : la clé composée est créée AVANT la clé simple, comme après pg_restore.
+      await c.query(
+        `CREATE TEMP TABLE p (id int PRIMARY KEY, organization_id int NOT NULL, UNIQUE (id, organization_id))`,
+      );
+      await c.query(`CREATE TEMP TABLE e (organization_id int NOT NULL, p_id int,
+        CONSTRAINT e_p_id_org_fk FOREIGN KEY (organization_id, p_id) REFERENCES p (organization_id, id) ON DELETE SET NULL (p_id),
+        CONSTRAINT e_p_id_fk FOREIGN KEY (p_id) REFERENCES p (id) ON DELETE SET NULL)`);
+      await c.query("INSERT INTO p VALUES (1, 7); INSERT INTO e VALUES (7, 1); DELETE FROM p");
+      expect((await c.query("SELECT * FROM e")).rows).toEqual([{ organization_id: 7, p_id: null }]);
+    } finally {
+      await c.query("ROLLBACK");
+      c.release();
+    }
+    // Même règle sur les vraies clés, celle que le contre-audit a vue bloquer l'effacement d'un client.
+    const def = await pool.query<{ d: string }>(
+      "SELECT pg_get_constraintdef(oid) AS d FROM pg_constraint WHERE conname = 'reservations_service_id_org_fk'",
+    );
+    expect(def.rows[0]!.d).toContain("ON DELETE SET NULL (service_id)");
   });
 
   it("un shift du restaurant B ne peut pas citer un établissement du restaurant A", async () => {
