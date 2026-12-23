@@ -11,7 +11,7 @@ import {
   type LabDocKind,
 } from "@/lib/services/haccp/lab-sampling";
 import type { FormState } from "@/components/ui/action-form";
-import { toHygieneError } from "../hygiene-actions";
+import { toHygieneError } from "../hygiene-errors";
 import { asForm } from "@/lib/web/action-args";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "");
