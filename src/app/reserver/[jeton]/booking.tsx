@@ -4,6 +4,7 @@ import { useChanged } from "@/lib/react/use-changed";
 import { bookAction, timesAction, type BookState } from "./actions";
 import { Button, Input, Label, Select } from "@/components/ui/primitives";
 import { useKeptSubmit } from "@/components/ui/kept-submit";
+import { estCoupureReseau, sansCoupure } from "@/lib/web/coupure-reseau";
 
 type Info = {
   restaurant: string;
@@ -27,12 +28,26 @@ export function PublicBooking({ token, info, via = null }: { token: string; info
   const [times, setTimes] = useState<{ time: string; service: string }[] | null>(null);
   const [time, setTime] = useState("");
   const [loading, start] = useTransition();
-  const [state, action, pending] = useActionState<BookState, FormData>(bookAction, { status: "idle", message: null });
+  const [offline, setOffline] = useState(false);
+  const [state, action, pending] = useActionState<BookState, FormData>(sansCoupure(bookAction), {
+    status: "idle",
+    message: null,
+  });
   const actionSubmit = useKeptSubmit(state, action);
   // Autre jour ou autre nombre de couverts : l'heure choisie n'est plus valable.
   if (useChanged(`${day}|${covers}`)) setTime("");
   useEffect(() => {
-    start(async () => setTimes(await timesAction(token, day, covers)));
+    start(async () => {
+      try {
+        setTimes(await timesAction(token, day, covers));
+        setOffline(false);
+      } catch (e) {
+        // Coupure de réseau : on le dit au lieu d'une page d'erreur ; le choix du jour et des couverts reste.
+        if (!estCoupureReseau(e)) throw e;
+        setOffline(true);
+        setTimes([]);
+      }
+    });
   }, [token, day, covers]);
   if (state.status === "done")
     return (
@@ -94,6 +109,11 @@ export function PublicBooking({ token, info, via = null }: { token: string; info
         <legend className="mb-2 text-meta font-medium text-fg">Heure</legend>
         {loading || times === null ? (
           <p className="text-sm text-muted">Recherche des disponibilités…</p>
+        ) : offline ? (
+          <p role="alert" className="text-sm text-danger" data-offline>
+            Pas de connexion : impossible de lire les disponibilités. Vérifiez le réseau, puis changez de jour ou
+            revenez.
+          </p>
         ) : !times.length ? (
           <p className="text-sm text-muted" data-no-times>
             Aucune disponibilité ce jour-là pour {covers} personne{covers > 1 ? "s" : ""}. Essayez une autre date ou

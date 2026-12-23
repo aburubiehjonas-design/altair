@@ -2,6 +2,7 @@
 import { useActionState } from "react";
 import type { FormState } from "@/components/ui/action-form";
 import { useKeptSubmit } from "@/components/ui/kept-submit";
+import { sansCoupure } from "@/lib/web/coupure-reseau";
 
 const idle: FormState = { status: "idle", message: null };
 
@@ -15,7 +16,7 @@ export function CancelForm({
   action: (s: FormState, f: FormData) => Promise<FormState>;
   label?: string;
 }) {
-  const [s, a, p] = useActionState(action, idle);
+  const [s, a, p] = useActionState(sansCoupure(action), idle);
   const aSubmit = useKeptSubmit(s, a);
   if (s.status === "success") return <p className="text-xs text-success">{s.message}</p>;
   return (

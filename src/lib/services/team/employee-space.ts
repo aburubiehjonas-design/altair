@@ -303,6 +303,7 @@ export async function myPlanningWeek(ctx: AccessContext, anyDate: string, dbx: D
         and(
           eq(schema.planningNotices.organizationId, ctx.organizationId),
           eq(schema.planningNotices.employeeId, w.me.id),
+          eq(schema.planningNotices.establishmentId, w.me.establishmentId),
           eq(schema.planningNotices.weekStart, w.monday),
         ),
       );

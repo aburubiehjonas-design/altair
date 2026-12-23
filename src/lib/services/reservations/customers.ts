@@ -573,13 +573,18 @@ export async function anonymizeCustomer(ctx: AccessContext, id: string, now: Dat
       })
       .where(and(eq(WS.customerId, id), eq(WS.organizationId, ctx.organizationId)));
     await eraseCustomerTraces(tx, ctx.organizationId, id, before.email, now);
+    // Audit Marketing 23/12 (RGPD) : la carte de fidélité et les téléphones Wallet abonnés (cascade) sont supprimés.
+    const cards = await tx
+      .delete(schema.loyaltyCards)
+      .where(and(eq(schema.loyaltyCards.customerId, id), eq(schema.loyaltyCards.organizationId, ctx.organizationId)))
+      .returning({ id: schema.loyaltyCards.id });
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
       userId: ctx.userId,
       action: "customer.anonymize",
       entityType: "customer",
       entityId: id,
-      after: { reservations: res.length },
+      after: { reservations: res.length, loyaltyCards: cards.length },
     });
     return { reservations: res.length };
   });

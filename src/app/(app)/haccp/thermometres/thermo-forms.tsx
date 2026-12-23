@@ -15,6 +15,7 @@ import {
   type ThermoCheckState,
 } from "./actions";
 import { confirmSubmit } from "@/components/ui/confirm-dialog";
+import { sansCoupure } from "@/lib/web/coupure-reseau";
 
 const idle: ThermoCheckState = { status: "idle", message: null };
 export interface Preparer {
@@ -93,7 +94,7 @@ function CheckSheet({
   me: string | null;
   onClose: () => void;
 }) {
-  const [s, dispatch, pending] = useActionState(checkThermometerAction, idle);
+  const [s, dispatch, pending] = useActionState(sansCoupure(checkThermometerAction), idle);
   const [neg, setNeg] = useState(false);
   const [digits, setDigits] = useState("");
   const lastPreparer = useLastPreparer(preparers);
@@ -295,7 +296,7 @@ function CheckSheet({
 
 /** Ajout d'un thermomètre (responsable HACCP). */
 export function AddThermometerForm({ establishmentId }: { establishmentId: string }) {
-  const [s, a, p] = useActionState(addThermometerAction, { status: "idle", message: null } as FormState);
+  const [s, a, p] = useActionState(sansCoupure(addThermometerAction), { status: "idle", message: null } as FormState);
   const submit = useKeptSubmit(s, a);
   return (
     <form action={a} onSubmit={submit} className="flex flex-wrap items-end gap-2" data-thermo-add>
@@ -343,7 +344,10 @@ export function AddThermometerForm({ establishmentId }: { establishmentId: strin
 
 /** Retirer un thermomètre de la liste (cassé, perdu) : ses vérifications restent au registre. */
 export function RetireButton({ id, name }: { id: string; name: string }) {
-  const [s, a, p] = useActionState(retireThermometerAction, { status: "idle", message: null } as FormState);
+  const [s, a, p] = useActionState(sansCoupure(retireThermometerAction), {
+    status: "idle",
+    message: null,
+  } as FormState);
   if (s.status === "success") return <p className="text-xs text-success">{s.message}</p>;
   return (
     <form action={a} onSubmit={(e) => confirmSubmit(e, `Retirer « ${name} » de la liste ?`)}>

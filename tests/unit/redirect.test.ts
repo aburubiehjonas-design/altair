@@ -3,7 +3,7 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import { NextRequest } from "next/server";
 import { proxyRedirectTo, redirectTo } from "@/lib/http/redirect";
-import { proxy } from "@/proxy";
+import { proxy, unreadablePath } from "@/proxy";
 
 describe("redirections internes (v0.467)", () => {
   it("donne un en-tête Location relatif, jamais l'adresse d'écoute du serveur", () => {
@@ -51,5 +51,13 @@ describe("redirections internes (v0.467)", () => {
       expect(r.status, code).toBe(303);
       expect(r.headers.get("location"), code).toBe(`https://altair.paris${start}`);
     }
+  });
+});
+
+describe("adresse illisible", () => {
+  it("lien coupé au milieu d'une lettre accentuée : page introuvable, jamais une erreur serveur", () => {
+    expect(unreadablePath("/avis/%E0%A4%A")).toBe(true);
+    expect(unreadablePath("/avis/caf%C3%A9")).toBe(false);
+    expect(unreadablePath("/")).toBe(false);
   });
 });
