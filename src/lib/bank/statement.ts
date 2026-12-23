@@ -10,6 +10,7 @@
  *   solde       Solde (facultatif, contrôle)
  * Lignes d'en-tête de banque (numéro de compte, période…) avant le tableau ignorées.
  */
+import { euroCents } from "@/lib/format/nombre-saisi";
 import Papa from "papaparse";
 import { createHash } from "node:crypto";
 import { FinancialInputError, Money } from "@/lib/finance";
@@ -48,7 +49,7 @@ const norm = (h: string) =>
 
 /** Montant français ou anglais : « 1 234,56 », « -12.30 », « 12,30 € », « (12,30) ». */
 export function parseAmount(raw: string): string {
-  let s = raw
+  let s = euroCents(raw)
     .trim()
     .replace(/[\s  €]/g, "")
     .replace(/EUR$/i, "");

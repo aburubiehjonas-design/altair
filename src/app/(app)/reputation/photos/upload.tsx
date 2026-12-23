@@ -3,6 +3,7 @@ import { formulaireRefuse } from "@/lib/web/poids-envoi";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { retouchePhoto } from "@/lib/web/retouche-photo";
+import { isCameraPhoto, shrinkPhoto } from "@/lib/web/shrink-photo";
 import { uploadGooglePhotoAction } from "./actions";
 
 /** Envoi de plusieurs photos d'un coup : une à une (5 Mo au plus chacune), avec l'avancement ; retouche naturelle automatique (v0.405), décochable. */
@@ -21,7 +22,10 @@ export function GooglePhotoUpload({ establishmentId }: { establishmentId: string
     for (const [i, file] of list.entries()) {
       setMsg({ tone: "ok", text: `Envoi ${i + 1} sur ${list.length}…` });
       const f = new FormData();
-      f.set("photo", retouch ? await retouchePhoto(file) : file);
+      if (retouch) f.set("photo", await retouchePhoto(file));
+      // Sans retouche non plus, la position GPS de la photo ne part pas (elle est destinée à être publiée).
+      else if (isCameraPhoto(file)) f.set("photo", await shrinkPhoto(file, { maxSide: 3000, quality: 0.9 }), file.name);
+      else f.set("photo", file);
       f.set("establishmentId", establishmentId);
       const refus = formulaireRefuse(f);
       if (refus) {

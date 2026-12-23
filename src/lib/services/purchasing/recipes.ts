@@ -2,6 +2,7 @@
  * ALTAIR Menus : fiches techniques, coût matière, versions, plan de production. Sorti de stock.ts (ARC-23, v0.621),
  * code inchangé. Chaque fonction : permission, filtrage organization_id, audit pour toute écriture.
  */
+import { typedNumber } from "@/lib/format/nombre-saisi";
 import { YIELD_UNIT_CODES } from "@/lib/db/value-lists";
 import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
@@ -73,7 +74,7 @@ export const recipeSchema = z
       .string()
       .optional()
       .nullable()
-      .transform((v) => (v ? v.replace(/[\s €]/g, "").replace(",", ".") : null))
+      .transform((v) => (v ? typedNumber(v) : null))
       .refine((v) => v === null || /^\d{1,9}(\.\d{1,2})?$/.test(v), "Prix de vente invalide (ex. 18,50)"),
     vatRate: z.string().trim().default("0.10"),
     method: z
@@ -87,7 +88,7 @@ export const recipeSchema = z
       .string()
       .optional()
       .nullable()
-      .transform((v) => (v ? v.replace(/\s/g, "").replace(",", ".") : null))
+      .transform((v) => (v ? typedNumber(v, "") : null))
       .refine((v) => v === null || (/^\d{1,9}(\.\d{1,4})?$/.test(v) && new D(v).gt(0)), "Rendement invalide (ex. 2,5)"),
     yieldUnit: z
       .string()
@@ -105,7 +106,7 @@ export const recipeSchema = z
       .string()
       .optional()
       .nullable()
-      .transform((v) => (v ? v.replace(/[\s%]/g, "").replace(",", ".") : null))
+      .transform((v) => (v ? typedNumber(v, "%") : null))
       .refine((v) => v === null || /^\d{1,2}(\.\d{1,2})?$/.test(v), "Marge minimum invalide (entre 0 et 99 %)"),
     allergens: allergenList,
     allergenTraces: allergenList,
@@ -139,7 +140,7 @@ export const recipeSchema = z
               .string()
               .optional()
               .nullable()
-              .transform((v) => (v ? v.replace(/[\s%]/g, "").replace(",", ".") : null))
+              .transform((v) => (v ? typedNumber(v, "%") : null))
               .refine(
                 (v) => v === null || /^\d{1,2}(\.\d{1,2})?$/.test(v),
                 "Perte de préparation invalide (de 0 à 99 %)",

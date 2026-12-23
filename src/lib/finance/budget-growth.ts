@@ -11,6 +11,7 @@
  *  - charges visées = autres charges × f + charges variables × f × (1 + g).
  * Une donnée de base absente donne un objectif « Donnée manquante » (null), jamais 0.
  */
+import { typedNumber } from "@/lib/format/nombre-saisi";
 import { D, toDecimal } from "./decimal";
 
 export type BudgetBasis = "last_year" | "previous_month";
@@ -25,7 +26,7 @@ export const BUDGET_BASIS_LABEL: Record<BudgetBasis, string> = {
 /** Pourcentage d'évolution accepté : de −90 % à +500 %, deux décimales au plus. */
 export function parseGrowthPct(raw: string | null | undefined): string | null {
   if (raw === null || raw === undefined) return null;
-  const v = raw.trim().replace(/[\s%]/g, "").replace(",", ".").replace(/^\+/, "");
+  const v = typedNumber(raw, "%").replace(/^\+/, "");
   if (!/^-?\d{1,3}(\.\d{1,2})?$/.test(v)) return null;
   const d = toDecimal(v, "évolution");
   if (d.lt(-90) || d.gt(500)) return null;
