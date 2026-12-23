@@ -1,4 +1,5 @@
 "use client";
+import { DialogKeyboard } from "@/components/ui/dialog-keyboard";
 import { searchRank } from "@/lib/purchasing/product-search";
 import Link from "next/link";
 import {
@@ -1831,6 +1832,7 @@ function SupplierDrawer({
       aria-label="Fournisseurs"
       data-supplier-drawer
     >
+      <DialogKeyboard />
       <button
         type="button"
         aria-label="Fermer"

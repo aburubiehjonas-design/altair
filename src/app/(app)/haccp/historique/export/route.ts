@@ -1,3 +1,4 @@
+import { DomainError } from "@/lib/errors";
 import { routeSession } from "@/lib/auth/session";
 import { logGeneratedDownload } from "@/lib/services/core/file-downloads";
 import { requestIp } from "@/lib/web/request-ip";
@@ -6,7 +7,7 @@ import { HISTORY_MODULES, haccpHistory, isHistoryModule } from "@/lib/services/h
 import { resolveEstablishmentScope } from "@/lib/services/core/scope";
 import { listEstablishments } from "@/lib/services/account/structure";
 import { parseScope, todayParis } from "@/lib/web/scope";
-import { csvCell as cell } from "@/lib/web/csv";
+import { csvCell as cell, EXPORT_MAX_ROWS, exportCutLine } from "@/lib/web/csv";
 import { fmtDateTime } from "@/lib/format/date-heure";
 
 /** Export Excel (CSV « ; », UTF-8 avec BOM, ouvert directement par Excel) de l'historique d'un module HACCP. */
@@ -25,8 +26,18 @@ export async function GET(req: Request) {
   let rows;
   try {
     const ids = ests.length ? await resolveEstablishmentScope(s.ctx, scope.selection) : [];
-    rows = await haccpHistory(s.ctx, ids, m, scope.period, (sp.q ?? "").slice(0, 80) || null);
-  } catch {
+    rows = await haccpHistory(
+      s.ctx,
+      ids,
+      m,
+      scope.period,
+      (sp.q ?? "").slice(0, 80) || null,
+      undefined,
+      EXPORT_MAX_ROWS,
+    );
+  } catch (e) {
+    // Un refus attendu seulement : une panne de base remonte au lieu de passer pour un manque de droits.
+    if (!(e instanceof DomainError)) throw e;
     return new Response("Accès refusé", { status: 403 });
   }
   const head = [
@@ -59,7 +70,7 @@ export async function GET(req: Request) {
       r.imported ? "Importé d'un autre logiciel" : "Saisi dans ALTAIR",
     ].join(";"),
   );
-  const body = "﻿" + [head.join(";"), ...lines].join("\r\n");
+  const body = "﻿" + [head.join(";"), ...lines, ...exportCutLine(rows.length)].join("\r\n");
   const fileName = `altair-haccp-${m}-${scope.period.from}-${scope.period.to}-${todayParis()}.csv`;
   // Journal des fichiers générés (TRA-005) : inscrit avant de remettre le fichier.
   await logGeneratedDownload(s.ctx, {

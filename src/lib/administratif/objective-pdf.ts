@@ -3,6 +3,7 @@
  * (7 pages) et plan du mois (6 pages). Mêmes chiffres que les écrans ; un chiffre absent s'écrit « Donnée manquante ».
  * Version équipe : aucune page ni ligne de salaires.
  */
+import { pdfCompose, pdfFallback } from "@/lib/documents/pdf-text";
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage, type RGB } from "pdf-lib";
 import { D } from "@/lib/finance";
 import { pluriel } from "@/lib/format/pluriel";
@@ -96,12 +97,12 @@ class Deck {
   }
   clean(t: string) {
     return [
-      ...t
+      ...pdfCompose(t)
         .replace(/[\u00a0\u202f\u2009]/g, " ")
         .replace(/\u2212/g, "–")
         .replace(/[‘’]/g, "'"),
     ]
-      .map((c) => (this.chars.has(c.codePointAt(0)!) ? c : "?"))
+      .map((c) => (this.chars.has(c.codePointAt(0)!) ? c : pdfFallback(c, this.chars)))
       .join("");
   }
   /** Texte d'une ligne, réduit s'il dépasse `max`. `y` se compte depuis le haut de la page. */

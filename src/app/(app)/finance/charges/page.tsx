@@ -1,3 +1,4 @@
+import { FormPending } from "@/components/ui/form-pending";
 import type { Metadata } from "next";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
@@ -199,6 +200,7 @@ export default async function ChargesPage({
                               <p className="mt-1 text-muted">{f.reason}</p>
                               {canCreate && (
                                 <form action={doubleCountDecisionAction} className="mt-1 flex gap-1">
+                                  <FormPending />
                                   <input type="hidden" name="id" value={r.id} />
                                   {f.excluded && (
                                     <button name="decision" value="keep" className={buttonClass("secondary", "sm")}>
@@ -234,6 +236,7 @@ export default async function ChargesPage({
                               action={deleteExpenseAction}
                               className="absolute right-0 z-10 mt-1 w-64 space-y-2 rounded-2xl border border-border bg-surface p-4 shadow-pop"
                             >
+                              <FormPending />
                               <input type="hidden" name="id" value={r.id} />
                               <label htmlFor={`reason-${r.id}`} className="block text-xs text-muted">
                                 Motif (obligatoire, conservé dans l&apos;audit)

@@ -867,6 +867,7 @@ export function DpaeBlock({
       <p className="flex flex-wrap items-center gap-2">
         <span className="font-medium">DPAE</span>
         <Badge
+          className="max-w-full !whitespace-normal"
           tone={
             st === "enregistree"
               ? "success"

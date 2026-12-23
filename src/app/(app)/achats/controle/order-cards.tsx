@@ -106,7 +106,7 @@ function OrderCard({ r, canManage }: { r: OrderControlView; canManage: boolean }
   return (
     <li className="rounded-xl border border-border bg-surface p-4" data-order-control={r.status}>
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-        <div>
+        <div className="min-w-0 [overflow-wrap:anywhere]">
           <Link
             href={`/achats/commandes/${r.orderId}`}
             // Au doigt, le lien fait au moins 44 px de haut (remarque du fil Achats, 21/12).

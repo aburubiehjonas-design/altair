@@ -557,7 +557,7 @@ export async function setStepSkipped(ctx: AccessContext, key: string, skip: bool
       .select({ skipped: schema.organizations.onboardingSkipped })
       .from(schema.organizations)
       .where(eq(schema.organizations.id, ctx.organizationId))
-      .for("update");
+      .for("no key update");
     const before = o?.skipped ?? [];
     const after = skip ? [...new Set([...before, key])].sort() : before.filter((k) => k !== key);
     await tx

@@ -1,3 +1,4 @@
+import { FormPending } from "@/components/ui/form-pending";
 import { isCentralPurchasing, isCentralPurchasingPath } from "@/lib/purchasing/central";
 import { productCategories } from "@/lib/stock/inventory-groups";
 import type { Metadata } from "next";
@@ -133,6 +134,7 @@ export default async function ProductPage({
               {formatQuantity(new D(plan.factor).times(3).toString())} {plan.to} en stock et à la réception.
             </p>
             <form action={convertContentUnitAction}>
+              <FormPending />
               <input type="hidden" name="id" value={id} />
               <Button type="submit" className="w-full sm:w-auto">
                 Compter en {plan.to}
@@ -163,6 +165,7 @@ export default async function ProductPage({
             <CardTitle
               action={
                 <form action={archiveProductAction}>
+                  <FormPending />
                   <input type="hidden" name="id" value={id} />
                   <input type="hidden" name="archived" value={item.archivedAt ? "0" : "1"} />
                   <Button type="submit" variant="secondary" size="sm">

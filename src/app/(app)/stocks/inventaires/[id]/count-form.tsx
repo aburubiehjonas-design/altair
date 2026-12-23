@@ -213,7 +213,7 @@ export function CountForm({
       className="space-y-4"
     >
       <input type="hidden" name="id" value={id} />
-      <OfflineNotice waiting={offline.waiting} sent={offline.sent} what="le comptage" />
+      <OfflineNotice queue={offline} what="le comptage" />
       {rows
         .filter((r) => touched.has(r.itemId))
         .map((r) => {

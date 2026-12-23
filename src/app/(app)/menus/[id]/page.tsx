@@ -1,3 +1,4 @@
+import { FormPending } from "@/components/ui/form-pending";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -112,6 +113,7 @@ export default async function RecipePage({
             <CardTitle
               action={
                 <form action={archiveRecipeAction}>
+                  <FormPending />
                   <input type="hidden" name="id" value={r.id} />
                   <input type="hidden" name="archived" value={r.archivedAt ? "0" : "1"} />
                   <Button type="submit" variant="secondary" size="sm">
@@ -154,6 +156,7 @@ export default async function RecipePage({
             <PrintButton />
             {canManage && (
               <form action={duplicateRecipeAction}>
+                <FormPending />
                 <input type="hidden" name="id" value={r.id} />
                 <Button type="submit" variant="secondary" size="sm">
                   <Copy className="h-4 w-4" /> Dupliquer

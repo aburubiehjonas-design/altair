@@ -4,6 +4,7 @@ import { requestMeta, setSessionCookie } from "@/lib/auth/session";
 import { login } from "@/lib/services/core/auth";
 import {
   confirmSignupEmail,
+  formStamp,
   lookupSiretForSignup,
   registerRestaurant,
   resendVerification,
@@ -12,7 +13,7 @@ import { DirectoryError } from "@/lib/structure/company-directory";
 import type { SiretLookupResult } from "@/app/(app)/administration/siret-actions";
 import { deliverAfterResponse } from "@/lib/web/mail-after";
 
-export type SignupState = { done: boolean; error: string | null; email?: string };
+export type SignupState = { done: boolean; error: string | null; email?: string; stamp?: string };
 const FIELDS = [
   "companyName",
   "establishmentName",
@@ -53,7 +54,13 @@ export async function signupAction(_p: SignupState, f: FormData): Promise<Signup
       stamp: String(f.get("stamp") ?? ""),
       honeypot: String(f.get("website") ?? ""),
     });
-    if (!r.ok) return { done: false, error: r.error };
+    // Téléphone passé du Wi-Fi au réseau mobile, ou page ouverte la veille : nouvelle marque pour cette adresse, la saisie n'est pas perdue.
+    if (!r.ok)
+      return {
+        done: false,
+        error: r.error,
+        ...(r.outcome === "expired" ? { stamp: formStamp(Date.now(), (await requestMeta()).ip) } : {}),
+      };
     if (r.sent && r.mailOrganizationId) deliverAfterResponse(r.mailOrganizationId);
     return { done: true, error: null, email: r.email };
   } catch (e) {

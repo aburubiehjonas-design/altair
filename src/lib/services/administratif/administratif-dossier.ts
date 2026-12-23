@@ -5,6 +5,7 @@
  */
 import { and, eq } from "drizzle-orm";
 import { PDFDocument, StandardFonts } from "pdf-lib";
+import { pdfText } from "@/lib/documents/pdf-text";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { STATE_LABEL, cleanPieces, pieceByCode, type ControlDef } from "@/lib/administratif/catalogue";
@@ -365,13 +366,12 @@ export async function printableDossier(entries: AsyncIterable<ZipEntry>, title: 
     } catch {
       // Fichier protégé ou abîmé : cité ci-dessous, le reste s'imprime.
     }
-    out.addPage([595, 842]).drawText(
-      [...`À imprimer à part : ${e.name.split("/").pop()}`]
-        .filter((c) => c.charCodeAt(0) < 256)
-        .join("")
-        .slice(0, 90),
-      { x: 40, y: 780, size: 11, font },
-    );
+    out
+      .addPage([595, 842])
+      .drawText(
+        pdfText(`À imprimer à part : ${e.name.split("/").pop()}`, new Set(font.getCharacterSet())).slice(0, 90),
+        { x: 40, y: 780, size: 11, font },
+      );
   }
   return out.save();
 }

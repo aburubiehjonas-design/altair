@@ -225,10 +225,12 @@ export async function cancelStaffMeal(ctx: AccessContext, id: string, reason: st
   await requireEstablishment(ctx, row.establishmentId, dbx);
   if (row.cancelledAt) throw new StaffMealError("Repas déjà annulé.");
   await dbx.transaction(async (tx) => {
-    await tx
+    const [done] = await tx
       .update(M)
       .set({ cancelledAt: new Date(), cancelledBy: ctx.userId, cancelReason: why.slice(0, 300) })
-      .where(eq(M.id, id));
+      .where(and(eq(M.id, id), isNull(M.cancelledAt)))
+      .returning({ id: M.id });
+    if (!done) throw new StaffMealError("Repas déjà annulé.");
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
       userId: ctx.userId,
