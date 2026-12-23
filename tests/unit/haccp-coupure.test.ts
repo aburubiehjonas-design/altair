@@ -37,5 +37,13 @@ describe("HACCP : saisie gardée en cas de coupure de réseau", () => {
     for (const a of ["recordCleaningAction", "syncOfflineHaccpAction", "syncOfflineReadingsAction"])
       expect(sync).toMatch(new RegExp(String.raw`avecDelai\(\s*${a}\(`));
     expect(readFileSync(`${ROOT}/round-form.tsx`, "utf8")).toMatch(/avecDelai\(\s*submitRoundAction\(/);
+    for (const [f, a] of [
+      ["huiles/oil-form.tsx", "recordOilAction"],
+      ["refroidissement/cooling-forms.tsx", "coolingMeasureAction"],
+    ]) {
+      const src = readFileSync(`${ROOT}/${f}`, "utf8");
+      expect(src).toMatch(new RegExp(String.raw`avecDelai\(\s*${a}\(`));
+      expect(src).toContain('fd.set("clientRef", clientRef)');
+    }
   });
 });

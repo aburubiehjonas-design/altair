@@ -1,6 +1,6 @@
 # Feuille de route
 
-**23/12/2026 (v0.880)** : HACCP, tablette sur Wi-Fi sans Internet : tournée et nettoyage gardés sur l'appareil au bout de 15 s (plus de bouton bloqué), envoyés au retour du réseau sans doublon.
+**23/12/2026 (v0.880)** : HACCP, tablette sur Wi-Fi sans Internet : tournée, nettoyage, huile et refroidissement gardés sur l'appareil au bout de 15 s (plus de bouton bloqué), envoyés au retour du réseau sans doublon.
 
 **23/12/2026 (v0.871)** : HACCP, cases de l'arbre de décision du plan sanitaire assez grandes au doigt ; import de l'historique et accès contrôleur revérifiés.
 
