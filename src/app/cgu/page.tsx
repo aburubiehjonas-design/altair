@@ -20,7 +20,7 @@ export const metadata: Metadata = {
   alternates: { canonical: "/cgu" },
 };
 
-/** CGU (v0.412, audit REG-003 ; v0.605 : éditeur seul interlocuteur, statut d'hébergeur, garantie du client, plafond) : alignées sur le service réel (aucune facturation à l'époque, compte actif tout de suite, export et suppression). v0.689 : plus de promesse de gratuité (demande du porteur du 20/12), § 4 Prix réécrit. v0.742 : propriété renforcée, retours des membres, usages interdits, confidentialité, marque, manquements, accord complet, tribunal (art. 13 à 22), documents RH, RGPD, force majeure. v0.887 : offre payante (art. 4 Prix, essai et paiement, art. 12 et 19), « membre » au lieu de « client » (décisions du porteur du 21/12). */
+/** CGU (v0.412, audit REG-003 ; v0.605 : éditeur seul interlocuteur, statut d'hébergeur, garantie du client, plafond) : alignées sur le service réel (aucune facturation à l'époque, compte actif tout de suite, export et suppression). v0.689 : plus de promesse de gratuité (demande du porteur du 20/12), § 4 Prix réécrit. v0.742 : propriété renforcée, retours des membres, usages interdits, confidentialité, marque, manquements, accord complet, tribunal (art. 13 à 22), documents RH, RGPD, force majeure. v0.950 : offre payante (art. 4 Prix, essai et paiement, art. 12 et 19), « membre » au lieu de « client » (décisions du porteur du 21/12). */
 export default function CguPage() {
   return (
     <LegalPage title="Conditions générales d'utilisation d'ALTAIR">
