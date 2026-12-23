@@ -11,6 +11,7 @@ import { Img } from "@/components/ui/img";
 import { Badge, Card, CardTitle, EmptyState, Input, Label, PageHeader } from "@/components/ui/primitives";
 import { loadScope } from "../../scope-data";
 import { createGroupCampaignAction } from "./actions";
+import { pluriel } from "@/lib/format/pluriel";
 
 export const metadata: Metadata = { title: "Campagnes du groupe" };
 
@@ -161,9 +162,12 @@ export default async function GroupCampaignsPage({
                 {c.title}
               </CardTitle>
               <p className="mt-1 text-sm text-muted">
-                {c.counts.aValider} à valider · {c.counts.valide} validée(s) · {c.counts.publie} publiée(s)
+                {c.counts.aValider} à valider · {pluriel(c.counts.valide, "validée")} ·{" "}
+                {pluriel(c.counts.publie, "publiée")}
                 {c.counts.echec ? ` · ${c.counts.echec} en échec` : ""}
-                {c.counts.annule ? ` · ${c.counts.annule} refusée(s) ou non créée(s)` : ""}
+                {c.counts.annule
+                  ? ` · ${pluriel(c.counts.annule, "refusée ou non créée", "refusées ou non créées")}`
+                  : ""}
               </p>
               <ul className="mt-3 divide-y divide-border text-sm">
                 {c.sites.map((site) => {

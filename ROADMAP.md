@@ -1,6 +1,6 @@
 # Feuille de route
 
-**23/12/2026 (v0.817)** : audits jamais faits, tours 1 à 3 : doubles clics, e-mails, PDF, exports, reprise après sinistre, effacement RGPD complet, plusieurs établissements, clavier (K-817, K-818).
+**23/12/2026 (v0.821)** : audits jamais faits, tours 1 à 3 : doubles clics, e-mails, PDF, exports, reprise après sinistre, effacement RGPD complet, plusieurs établissements, clavier (K-817, K-818).
 **23/12/2026 (v0.813)** : Administratif, aide, Mon compte et Nouveautés sans lien refusé ni mort ; titre de travail sans copie plus proposé à l'ouverture.
 **23/12/2026 (v0.808)** : audit complet d'IA.LTAIR : ciel plus fluide, saisie gardée en cas de coupure de réseau (tous les formulaires), limite d'envois infaillible.
 **23/12/2026 (v0.807)** : HACCP, actions correctives vagues refusées aussi sur huiles, températures produit et refroidissements ; huile hors ligne 72 h pour un responsable ; lien des températures souligné, recherches par période plus rapides.
@@ -12,6 +12,8 @@
 **22/12/2026 (v0.798.1)** : l'administrateur ALTAIR connecté chez un client n'est plus déconnecté en enregistrant, et revient sur ALTAIR sans « Accès refusé » (cloisonnement 0291) ; un gérant de plusieurs restaurants change à nouveau de restaurant.
 
 **22/12/2026 (v0.798)** : HACCP, chaque restaurant peut reprendre l'historique de son ancien logiciel (Excel, CSV, PDF), marqué « Importé » jusque dans le dossier du contrôleur (K-778).
+**23/12/2026 (v0.818)** : Marketing, audit du 23/12 (84 pages, 4 rôles et tailles, 0 erreur) : plus de « (s) » dans les textes, carte de fidélité ouverte depuis son lien complet, droit vérifié sur le réglage du rapport mensuel.
+
 **22/12/2026 (v0.805)** : Administratif, lot 4 : objectif du mois découpé tout seul, point de la semaine, bilan du mois, 3 PDF et envoi automatique au choix.
 
 **22/12/2026 (v0.804)** : Administratif, lot 3 : étapes de vente avec affiche A4, QCM de la semaine dans Mon espace, résultats pour la direction.

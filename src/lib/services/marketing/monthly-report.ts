@@ -199,6 +199,7 @@ export async function setMonthlyReport(ctx: AccessContext, establishmentId: stri
 }
 
 export async function monthlyReportSetting(ctx: AccessContext, establishmentId: string, dbx: DB = defaultDb) {
+  if (!hasPermission(ctx, "marketing.view")) assertPermission(ctx, "reviews.view");
   const est = await requireEstablishment(ctx, establishmentId, dbx);
   const [r] = await dbx
     .select({ by: RS.monthlyReportBy, last: RS.monthlyReportLast, name: schema.users.displayName })

@@ -46,8 +46,8 @@ export default async function WhatsappPage({
         <H2>Annonce</H2>
         <Card data-wa-free>
           <p className="mb-3 text-sm">
-            <b className="num">{wa.audience}</b> client(s) d&apos;accord pour recevoir vos nouvelles sur WhatsApp (case
-            cochée en réservant).
+            <b className="num">{wa.audience}</b> {wa.audience >= 2 ? "clients" : "client"} d&apos;accord pour recevoir
+            vos nouvelles sur WhatsApp (case cochée en réservant).
           </p>
           <Composer initial="" bookingUrl={bookingUrl} />
           <p className="mt-3 text-xs text-muted">
@@ -77,7 +77,7 @@ export default async function WhatsappPage({
                 download
                 data-wa-vcf
               >
-                Télécharger les {contacts.length} contact(s)
+                {contacts.length >= 2 ? `Télécharger les ${contacts.length} contacts` : "Télécharger le contact"}
               </a>
               <details className="mt-3">
                 <summary className="cursor-pointer text-sm text-accent">Voir la liste</summary>
