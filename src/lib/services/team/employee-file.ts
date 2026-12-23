@@ -3,6 +3,7 @@
  * heures travaillées par mois, disponibilités, rectification d'un contrat, mutuelle, indemnités de transport, documents générés
  * rangés dans le dossier. Chaque fonction : permission, filtrage organization_id, contrôle d'établissement, audit des écritures.
  */
+import { typedNumber } from "@/lib/format/nombre-saisi";
 import { and, asc, desc, eq, gte, isNull, lte, ne } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
@@ -530,7 +531,7 @@ const optMoney = (label: string) =>
     .string()
     .optional()
     .nullable()
-    .transform((v) => (v ? v.replace(/[\s€]/g, "").replace(",", ".") : null))
+    .transform((v) => (v ? typedNumber(v) : null))
     .refine((v) => v === null || /^\d{1,7}(\.\d{1,2})?$/.test(v), `${label} invalide`);
 const optIso = z
   .string()
@@ -705,7 +706,7 @@ export const transportSchema = z
       .transform((v) => v || null),
     monthlyAmount: z
       .string()
-      .transform((v) => v.replace(/[\s€]/g, "").replace(",", "."))
+      .transform((v) => typedNumber(v))
       .refine((v) => /^\d{1,6}(\.\d{1,2})?$/.test(v), "Montant mensuel invalide"),
     startDate: z
       .string()

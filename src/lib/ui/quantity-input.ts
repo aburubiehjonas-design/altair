@@ -1,10 +1,11 @@
+import { typedNumber } from "@/lib/format/nombre-saisi";
 import { D } from "@/lib/finance";
 
 /**
  * Saisie de quantités et de prix dans les formulaires (virgule française, espaces, symbole €).
  * Utilisable côté client : uniquement des décimaux exacts (decimal.js), jamais de flottant.
  */
-export const normNum = (v: string) => v.replace(/[\s €]/g, "").replace(",", ".");
+export const normNum = (v: string) => typedNumber(v);
 export const isNum = (v: string) => /^\d+(\.\d+)?$/.test(normNum(v));
 /** Décimal affiché à la française, sans zéros inutiles (2.5000 → « 2,5 »). */
 export const frNum = (v: string | D) => new D(v).toDecimalPlaces(4).toString().replace(".", ",");

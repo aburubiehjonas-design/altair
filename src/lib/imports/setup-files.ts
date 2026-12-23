@@ -3,6 +3,7 @@
  * (paie, ancienne caisse, tableur), en CSV ou Excel (.xlsx). Aucun format imposé : l'en-tête est reconnu par ses libellés
  * usuels (« Prénom », « Nom », « E-mail »…), dans les 10 premières lignes.
  */
+import { euroCents } from "@/lib/format/nombre-saisi";
 import { normalizeLabelKey } from "@/lib/finance/sales-metrics";
 import { readTable } from "./price-list";
 
@@ -221,7 +222,7 @@ export function parseCddReason(raw: string): string | null | undefined {
 
 /** Nombre écrit à la française (« 35 », « 11,88 € », « 39 h ») → chaîne décimale « 11.88 » ; vide → null ; illisible → undefined. */
 export function parseFrDecimal(raw: string): string | null | undefined {
-  const v = raw
+  const v = euroCents(raw)
     .replace(/\s|€|eur|h$|heures?$/gi, "")
     .replace(",", ".")
     .trim();

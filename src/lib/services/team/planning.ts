@@ -2,6 +2,7 @@
  * Planning (lot 4, étape 2) : shifts, repos et absences, duplication et publication de semaine, contrôles HCR, compteurs.
  * Lecture : team.view. Écriture : team.manage. Toute écriture est auditée et marque la semaine « modifiée depuis publication ».
  */
+import { type TypedUnits, typedNumber } from "@/lib/format/nombre-saisi";
 import { pluriel } from "@/lib/format/pluriel";
 import type { ABSENCE_KIND_CODES } from "@/lib/db/value-lists";
 type AbsenceKindCode = (typeof ABSENCE_KIND_CODES)[number];
@@ -1584,12 +1585,12 @@ export async function validateDay(
   });
 }
 
-const moneyInput = (label: string) =>
+const typedInput = (label: string, units: TypedUnits) =>
   z
     .string()
     .optional()
     .nullable()
-    .transform((v) => (v ? v.replace(/[\s €h]/g, "").replace(",", ".") : null))
+    .transform((v) => (v ? typedNumber(v, units) : null))
     .refine((v) => v === null || /^\d{1,9}(\.\d{1,2})?$/.test(v), `${label} invalide`);
 
 /** Budget de la semaine : chiffre d'affaires HT prévu et heures prévues. */
@@ -1604,7 +1605,10 @@ export async function setWeekBudget(
   await requireEstablishment(ctx, establishmentId, dbx);
   const monday = mondayOf(isoDate.parse(anyDate));
   const v = z
-    .object({ salesForecastHt: moneyInput("Chiffre d'affaires prévu"), hoursBudget: moneyInput("Heures prévues") })
+    .object({
+      salesForecastHt: typedInput("Chiffre d'affaires prévu", "€"),
+      hoursBudget: typedInput("Heures prévues", "h"),
+    })
     .parse(input);
   await dbx.transaction(async (tx) => {
     await tx

@@ -15,6 +15,7 @@
  *   puis la fiche est archivée chez les abonnés qui n'ont ni commande ni facture ni autre prix chez lui.
  * - Masquer : plus proposé aux nouveaux abonnés.
  */
+import { typedNumber } from "@/lib/format/nombre-saisi";
 import { and, asc, eq, inArray, isNull, ne, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
@@ -89,13 +90,7 @@ const amount = (label: string) =>
     .union([z.string(), z.number()])
     .optional()
     .nullable()
-    .transform((v) =>
-      v === undefined || v === null || v === ""
-        ? null
-        : String(v)
-            .replace(/[\s €]/g, "")
-            .replace(",", "."),
-    )
+    .transform((v) => (v === undefined || v === null || v === "" ? null : typedNumber(String(v))))
     .refine((v) => v === null || /^\d{1,9}(\.\d{1,2})?$/.test(v), `${label} invalide (ex. 150)`);
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 export const catalogSupplierSchema = z
@@ -167,8 +162,8 @@ export const catalogSupplierSchema = z
       .transform((ts) =>
         (ts ?? [])
           .map((t) => ({
-            from: t.from.replace(/[\s €]/g, "").replace(",", "."),
-            fee: t.fee.replace(/[\s €]/g, "").replace(",", "."),
+            from: typedNumber(t.from),
+            fee: typedNumber(t.fee),
           }))
           .filter((t) => t.from !== "" || t.fee !== ""),
       )
@@ -204,11 +199,7 @@ export type CatalogSupplierInput = z.input<typeof catalogSupplierSchema>;
 const decimal = (label: string, places: number) =>
   z
     .union([z.string(), z.number()])
-    .transform((v) =>
-      String(v)
-        .replace(/[\s €]/g, "")
-        .replace(",", "."),
-    )
+    .transform((v) => typedNumber(String(v)))
     .refine((v) => new RegExp(`^\\d{1,13}(\\.\\d{1,${places}})?$`).test(v), `${label} invalide (ex. 12,50)`);
 export const catalogOfferSchema = z
   .object({
@@ -221,20 +212,14 @@ export const catalogOfferSchema = z
       .union([z.string(), z.number()])
       .optional()
       .nullable()
-      .transform((v) =>
-        v === undefined || v === null || v === "" ? "1" : String(v).replace(/\s/g, "").replace(",", "."),
-      )
+      .transform((v) => (v === undefined || v === null || v === "" ? "1" : typedNumber(String(v), "")))
       .refine((v) => /^\d{1,9}(\.\d{1,4})?$/.test(v) && new D(v).gt(0), "Contenu invalide (ex. 5)"),
     packLabel: optText(40),
     netQuantity: z
       .union([z.string(), z.number()])
       .optional()
       .nullable()
-      .transform((v) =>
-        v === undefined || v === null || String(v).trim() === ""
-          ? null
-          : String(v).replace(/\s/g, "").replace(",", "."),
-      )
+      .transform((v) => (v === undefined || v === null || String(v).trim() === "" ? null : typedNumber(String(v), "")))
       .refine(
         (v) => v === null || (/^\d{1,9}(\.\d{1,4})?$/.test(v) && new D(v).gt(0)),
         "Poids ou volume invalide (ex. 0,75)",
@@ -1739,7 +1724,7 @@ const accountPriceSchema = z.object({
   priceHt: z
     .string()
     .trim()
-    .transform((v) => v.replace(/[\s €]/g, "").replace(",", "."))
+    .transform((v) => typedNumber(v))
     .refine((v) => v === "" || /^\d{1,13}(\.\d{1,6})?$/.test(v), "Prix invalide")
     .transform((v) => v || null),
 });

@@ -41,6 +41,9 @@
 - [x] Audits jamais faits, tour 23 (v0.874) : appareils restés sous iOS 15 ; construction visant iOS 15.4, `requestSubmit` ajouté, teintes pâles lisibles, 273 pages ouvertes sans erreur.
 - [x] Audits jamais faits, tour 24 (v0.874) : fiche supprimée ou modifiée par un collègue pendant qu'on l'a à l'écran ; les boutons simples affichent maintenant la raison du refus.
 - [x] Audits jamais faits, tour 25 (v0.874) : pages traduites par Chrome (plantage du catalogue Achats, chiffres figés) ; boutons « Copier » qui confirment toujours.
+- [x] Audits jamais faits, tour 26 : base de données coupée puis relancée en plein usage (page claire, reprise seule en 2,5 s), rien à corriger.
+- [x] Audits jamais faits, tour 27 (v0.882) : photos de téléphone réduites avant l'envoi, position GPS retirée, HEIC expliqué.
+- [x] Audits jamais faits, tour 28 (v0.882) : nombres tapés ou collés (« 12€50 », « 35h30 », « 1.234,50 ») lus par une seule fonction.
 - [ ] Audits jamais faits, suite : HACCP hors réseau sur une vraie tablette (matériel).
 - [x] Audit Marketing du 23/12 (v0.818) : 84 pages × 4 rôles et tailles propres ; pluriels, carte de fidélité par lien, droit du rapport mensuel. Reste : essais réels (K-776, App Review Meta).
 - [x] Chantier 5 du 23/12 (v0.813) : Administratif, pages communes, Admin ALTAIR, site ; 7 défauts corrigés (compteur « À faire », titre sans copie, liens refusés aide/profil, 117 liens morts des Nouveautés, tableau du site au clavier).

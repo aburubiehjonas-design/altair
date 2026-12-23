@@ -1,4 +1,5 @@
 "use client";
+import { typedNumber } from "@/lib/format/nombre-saisi";
 import { useActionState, useMemo, useState } from "react";
 import { Plus, Trash2 } from "lucide-react";
 import { createInvoiceAction, type ActionState } from "../../actions";
@@ -38,7 +39,7 @@ const UNITS = [
   "heure",
   "forfait",
 ];
-const norm = (v: string) => v.replace(/[\s €]/g, "").replace(",", ".");
+const norm = (v: string) => typedNumber(v);
 const defaultVat = (cat: string) => (cat === "beverage" ? "0.20" : cat === "food" ? "0.055" : "0.20");
 const cell = "h-9 text-meta";
 /** Téléphone : chaque champ de ligne porte son libellé (l'en-tête du tableau est masqué). */

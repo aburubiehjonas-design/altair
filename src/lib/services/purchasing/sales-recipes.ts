@@ -8,6 +8,7 @@
  * Droits : lecture « recipes.view » ; écriture « recipes.manage » réservée aux membres sans restriction d'établissement.
  * Les montants de vente ne sont renvoyés qu'avec « sales.view » (le chef voit libellés et quantités, pas le CA).
  */
+import { typedNumber } from "@/lib/format/nombre-saisi";
 import { pluriel } from "@/lib/format/pluriel";
 import { and, asc, eq, gte, inArray, isNotNull, lte, max, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
@@ -379,7 +380,7 @@ const cleanLabel = (raw: string) => {
 
 /** Portions de la fiche par unité vendue : décimal positif, 4 décimales au plus (virgule acceptée). */
 export function parsePortionsPerSale(raw: string | null | undefined): string {
-  const v = (raw ?? "").trim().replace(/\s/g, "").replace(",", ".") || "1";
+  const v = typedNumber(raw ?? "", "") || "1";
   if (!/^\d{1,6}(\.\d{1,4})?$/.test(v) || !new D(v).gt(0))
     throw new SalesRecipeError("Portions par vente invalides (ex. 1 ou 0,5).");
   return new D(v).toFixed(4);

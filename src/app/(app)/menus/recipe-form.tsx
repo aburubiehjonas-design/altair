@@ -1,4 +1,5 @@
 "use client";
+import { typedNumber } from "@/lib/format/nombre-saisi";
 import { OpenedSince } from "@/components/ui/opened-since";
 import { Img } from "@/components/ui/img";
 import { useActionState, useCallback, useMemo, useRef, useState } from "react";
@@ -79,7 +80,7 @@ const COURSES = [
   ["preparation", "Préparation de base"],
 ] as const;
 const YIELD_UNITS = ["kg", "g", "L", "cl", "ml", "pièce"];
-const norm = (v: string) => v.replace(/[\s €%]/g, "").replace(",", ".");
+const norm = (v: string) => typedNumber(v, "€%");
 const isNum = (v: string) => /^\d+(\.\d+)?$/.test(norm(v));
 const pct = (d: D) => `${d.toString().replace(".", ",")} %`;
 let seq = 1;

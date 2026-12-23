@@ -1,4 +1,5 @@
 "use client";
+import { typedNumber } from "@/lib/format/nombre-saisi";
 import { useState } from "react";
 import { Input, Label, Select } from "@/components/ui/primitives";
 import { D, formatEUR, formatQuantity, Money } from "@/lib/finance";
@@ -19,7 +20,7 @@ export interface OfferFieldsInitial {
 }
 
 const num = (v: string) => {
-  const t = v.trim().replace(/\s/g, "").replace(",", ".");
+  const t = typedNumber(v, "");
   return /^\d+(\.\d+)?$/.test(t) ? new D(t) : null;
 };
 

@@ -1,4 +1,5 @@
 "use client";
+import { typedNumber } from "@/lib/format/nombre-saisi";
 import { sansCoupure } from "@/lib/web/coupure-reseau";
 import { Img } from "@/components/ui/img";
 import { useActionState, useMemo, useState, type FormEvent } from "react";
@@ -22,7 +23,7 @@ import { Money, formatEUR } from "@/lib/finance/money";
 import { useKeptSubmit } from "@/components/ui/kept-submit";
 
 const idle: CreditState = { status: "idle", message: null };
-const norm = (v: string) => v.replace(/[\s €]/g, "").replace(",", ".");
+const norm = (v: string) => typedNumber(v);
 const fr = (v: string) => v.replace(".", ",");
 const cell = "h-10 text-meta lg:h-9";
 const GRID = "lg:grid-cols-[minmax(0,2fr)_10rem_9.5rem_5rem_7rem_6.5rem_2.25rem]";

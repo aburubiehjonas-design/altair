@@ -15,6 +15,7 @@
  *
  * Aucun flottant : montants en `Money`, ratios en décimal.
  */
+import { typedNumber } from "@/lib/format/nombre-saisi";
 import { pluriel } from "@/lib/format/pluriel";
 import { D, FinancialInputError, toDecimal } from "./decimal";
 import { Money } from "./money";
@@ -538,10 +539,7 @@ const LEVER_BOUNDS: Record<keyof SimulationLevers, [number, number, string]> = {
 /** Normalise et contrôle un levier : « 5 », « -10,5 », « +3 % », « 1 500 € ». */
 export function parseLever(key: keyof SimulationLevers, raw: string | null | undefined): D | null {
   if (raw === null || raw === undefined) return null;
-  const s = raw
-    .replace(/[\s  %€]/g, "")
-    .replace(",", ".")
-    .replace(/^\+/, "");
+  const s = typedNumber(raw, "€%").replace(/^\+/, "");
   if (s === "") return null;
   const [min, max, label] = LEVER_BOUNDS[key];
   if (!/^-?\d{1,9}(\.\d{1,2})?$/.test(s))
