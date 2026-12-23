@@ -22,6 +22,9 @@ const nextConfig: NextConfig = {
   // la surface de déni de service des avis Next.js de décembre 2026 (TIFF, PNG aux proportions extrêmes).
   images: { unoptimized: true, localPatterns: [], remotePatterns: [] },
   reactStrictMode: true,
+  // Suivi des erreurs (v0.806) : cartes du code du navigateur fabriquées seulement pour l'image, puis retirées de .next/static
+  // par scripts/cartes-erreurs.mjs (jamais servies) ; le serveur s'en sert pour lire la pile d'une erreur.
+  productionBrowserSourceMaps: process.env.ALTAIR_CARTES === "1",
   serverExternalPackages: ["@node-rs/argon2", "pg", "@napi-rs/canvas", "web-push", "unpdf", "onnxruntime-node"],
   // Détourage des photos (v0.239) : bibliothèques natives d'onnxruntime chargées à l'exécution (sans les pilotes GPU).
   outputFileTracingIncludes: {

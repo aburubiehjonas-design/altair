@@ -1,5 +1,6 @@
 # Feuille de route
 
+**23/12/2026 (v0.840.1)** : suivi des erreurs dans Sentry (offre gratuite, Allemagne) : chaque panne arrive avec le fichier et la ligne, sans compte, restaurant ni contenu saisi (K-826).
 **23/12/2026 (v0.840)** : Administratif et fiche employeur plus courts au téléphone.
 **23/12/2026 (v0.837)** : Achats et Finance, tour 8 : comparatif, bénéfice, établissements et masse salariale lisibles sur tablette.
 **23/12/2026 (v0.829)** : Achats et Finance, tour 7 : mercuriale, demande d'avoir et opérations bancaires lisibles au téléphone ; réglages Achats sans jargon.

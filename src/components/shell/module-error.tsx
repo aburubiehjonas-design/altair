@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Button, buttonClass } from "@/components/ui/primitives";
 import { estErreurNouvelleVersion, rechargerSiNouvelleVersion } from "@/lib/web/nouvelle-version";
+import { signalerErreur } from "@/lib/web/signaler-erreur";
 
 /**
  * Erreur dans un module (audit du code C-25) : le reste d'ALTAIR reste utilisable, le menu reste affiché,
@@ -26,6 +27,7 @@ export function ModuleError({
     if (estErreurNouvelleVersion(error) && rechargerSiNouvelleVersion(error)) return;
     // eslint-disable-next-line react-hooks/set-state-in-effect -- rechargement refusé (déjà fait il y a moins d'une minute, sessionStorage) : écran d'erreur habituel
     setMiseAJour(false);
+    signalerErreur(error);
     console.error(`[${module}] erreur d'affichage`, error.digest ?? error.message);
   }, [error, module]);
   if (miseAJour)
