@@ -28,6 +28,7 @@ import {
   type XhsKind,
 } from "@/lib/xiaohongshu/rules";
 import { saveXhsPostAction } from "@/app/(app)/xiaohongshu/actions";
+import { estCoupureReseau, MESSAGE_COUPURE } from "@/lib/web/coupure-reseau";
 
 type Dish = { id: string; name: string; price: string | null; zh: string | null };
 type Menu = { id: string; subject: Extract<Subject, { kind: "menu" }> };
@@ -181,20 +182,27 @@ export function XhsComposer({
   const save = () =>
     start(async () => {
       const zh = ownZh.trim();
-      const r = await saveXhsPostAction({
-        id: initial?.id ?? null,
-        establishmentId,
-        kind,
-        label: edited && !initial ? `${proposal.label} (texte modifié)` : proposal.label,
-        title,
-        body,
-        french,
-        hashtags: tags,
-        mediaIds: media,
-        day,
-        time,
-        dish: kind === "plat" && dish && zh ? { name: dish.name, zh } : null,
-      });
+      let r: Awaited<ReturnType<typeof saveXhsPostAction>>;
+      try {
+        r = await saveXhsPostAction({
+          id: initial?.id ?? null,
+          establishmentId,
+          kind,
+          label: edited && !initial ? `${proposal.label} (texte modifié)` : proposal.label,
+          title,
+          body,
+          french,
+          hashtags: tags,
+          mediaIds: media,
+          day,
+          time,
+          dish: kind === "plat" && dish && zh ? { name: dish.name, zh } : null,
+        });
+      } catch (e) {
+        // Coupure de réseau : le texte reste à l'écran (audit Marketing 23/12).
+        if (estCoupureReseau(e)) return setError(MESSAGE_COUPURE);
+        throw e;
+      }
       if (r.status === "error") {
         setError(r.message);
         return;
