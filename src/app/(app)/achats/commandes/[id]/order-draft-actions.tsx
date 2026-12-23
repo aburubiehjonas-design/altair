@@ -10,6 +10,7 @@ import { guessReceptionCategory } from "@/lib/haccp/reception-category";
 import { OrderEditor, ReceptionForm } from "../order-forms";
 import { deleteDraftOrderAction } from "../actions";
 import { SupplierControlCard } from "./supplier-control-card";
+import { KeptSendLeft } from "@/components/purchasing/kept-sends";
 import type { OrderView } from "./view-data";
 
 /** Actions du brouillon et de la commande envoyée (saisie, envoi, réception). */
@@ -69,6 +70,7 @@ export function OrderDraftActions({ v }: { v: OrderView }) {
           </p>
         </Card>
       )}
+      {(status === "received" || status === "cancelled") && <KeptSendLeft kind="reception" id={id} />}
       {(status === "sent" || status === "confirmed") && canManage && (
         <Card className="mb-6 scroll-mt-20" id="reception" data-reception-first>
           <CardTitle hint="Touchez un produit seulement s'il y a un écart">Réceptionner la livraison</CardTitle>

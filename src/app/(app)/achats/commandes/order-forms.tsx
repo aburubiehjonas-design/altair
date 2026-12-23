@@ -21,6 +21,14 @@ import { Stepper } from "@/components/ui/stepper";
 import { D, Money, deliveryFee, formatEUR, formatUnitPrice, type DeliveryFeeRule } from "@/lib/finance";
 import { frNum, isNum, normNum } from "@/lib/ui/quantity-input";
 import { useKeptSubmit } from "@/components/ui/kept-submit";
+import { useEnvoiGarde } from "@/lib/react/use-envoi-garde";
+import { useStored, writeStored } from "@/lib/react/use-stored";
+import { isRedirect } from "@/lib/purchasing/offline-send";
+import {
+  parseReceptionDraft,
+  type ReceptionDraft,
+  type ReceptionExtra as Extra,
+} from "@/lib/purchasing/reception-draft";
 import { MinimumBar } from "@/components/purchasing/minimum-bar";
 
 const idle: OrderState = { status: "idle", message: null };
@@ -569,8 +577,6 @@ export function OrderEditor({
   );
 }
 
-type Extra = { note?: string; kind?: string; dlc?: string; lot?: string };
-
 export function ReceptionForm({
   orderId,
   lines: rawLines,
@@ -598,8 +604,23 @@ export function ReceptionForm({
   prefill?: Record<string, { quantity: string; unitPriceHt: string | null }> | null;
   deliveryNoteNumber?: string | null;
 }) {
-  const [s, a, p] = useActionState(sansCoupure(receiveOrderAction), idle);
   const offline = useOfflineQueue(`reception.${orderId}`, receiveOrderAction);
+  const { guard } = offline;
+  // Brouillon de réception (chantier appli Commande, 23/12/2026) : appli fermée au milieu d'une livraison de 30 produits,
+  // tout était à refaire. La saisie reste sur l'appareil jusqu'à l'enregistrement.
+  const draftKey = `altair.reception.${orderId}`;
+  const send = useMemo(() => {
+    const guarded = guard(receiveOrderAction);
+    return async (prev: OrderState, f: FormData) => {
+      try {
+        return await guarded(prev, f);
+      } catch (e) {
+        if (isRedirect(e)) writeStored(draftKey, null);
+        throw e;
+      }
+    };
+  }, [guard, draftKey]);
+  const [s, a, p] = useEnvoiGarde(send, idle);
   const aSubmit = useKeptSubmit(s, a);
   const lines = rawLines.map(inPacks);
   const [vals, setVals] = useState(() =>
@@ -643,6 +664,23 @@ export function ReceptionForm({
   const [extra, setExtra] = useState<Record<string, Extra>>({});
   const [done, setDone] = useState<Set<string>>(() => new Set());
   const [openId, setOpenId] = useState<string | null>(null);
+  const storedDraft = useStored(draftKey);
+  const [draftSeen, setDraftSeen] = useState(false);
+  const found = useMemo(
+    () =>
+      draftSeen
+        ? null
+        : parseReceptionDraft(
+            storedDraft,
+            rawLines.map((l) => l.id),
+          ),
+    [draftSeen, storedDraft, rawLines],
+  );
+  /** Garde la saisie d'un produit (à la fermeture de sa fenêtre). */
+  const keepDraft = (doneIds: Set<string>) => {
+    setDraftSeen(true);
+    writeStored(draftKey, JSON.stringify({ vals, temps, extra, done: [...doneIds] } satisfies ReceptionDraft));
+  };
   const openLine = lines.find((l) => l.id === openId) ?? null;
   const cold = haccp ? lines.filter((l) => l.temp) : [];
   /** Surgelés et glaces : la valeur saisie est négative (clavier du téléphone sans signe moins). */
@@ -671,6 +709,36 @@ export function ReceptionForm({
       className="space-y-4"
     >
       <OfflineNotice queue={offline} what="la réception" />
+      {found && !offline.waiting && (
+        <Alert tone="warning" title="Une réception commencée a été retrouvée sur cet appareil">
+          <div className="mt-2 flex flex-wrap gap-2" data-reception-draft>
+            <Button
+              type="button"
+              size="sm"
+              onClick={() => {
+                setVals((v) => ({ ...v, ...found.vals }));
+                setTemps(found.temps);
+                setExtra(found.extra);
+                setDone(new Set(found.done));
+                setDraftSeen(true);
+              }}
+            >
+              Reprendre
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              onClick={() => {
+                writeStored(draftKey, null);
+                setDraftSeen(true);
+              }}
+            >
+              Recommencer
+            </Button>
+          </div>
+        </Alert>
+      )}
       <input type="hidden" name="id" value={orderId} />
       {/* A-05 (audit Achats 14/12) : la réception commence par les produits ; date, heure et BL sont déjà remplis. */}
       <details className="rounded-xl border border-border px-4 py-2 text-sm" data-reception-details>
@@ -743,7 +811,8 @@ export function ReceptionForm({
                     {(gap || priceGap) && (
                       <>
                         {" "}
-                        · reçu {v.q} {l.unit} à {v.p} €
+                        · reçu {v.q} {l.unit}
+                        {priceGap && ` à ${v.p.trim() || "…"} €`}
                       </>
                     )}
                     {x.note && <> · « {x.note} »</>}
@@ -963,7 +1032,9 @@ export function ReceptionForm({
                     type="button"
                     disabled={!okNum(v.q) || !okNum(v.p)}
                     onClick={() => {
-                      setDone((d) => new Set(d).add(l.id));
+                      const next = new Set(done).add(l.id);
+                      setDone(next);
+                      keepDraft(next);
                       setOpenId(null);
                     }}
                     data-reception-save
