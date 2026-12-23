@@ -25,7 +25,7 @@ export default async function HaccpArchivesPage() {
       ) : (
         <Card>
           <div className="overflow-x-auto">
-            <table className={tableClass}>
+            <table data-cartes className={tableClass}>
               <thead>
                 <tr>
                   <th>Établissement</th>
@@ -38,10 +38,10 @@ export default async function HaccpArchivesPage() {
                 {rows.map((r) => (
                   <tr key={r.id}>
                     <td className="font-medium">{r.establishmentName}</td>
-                    <td className="whitespace-nowrap">
+                    <td data-label="Période" className="whitespace-nowrap">
                       {fr(r.periodFrom)} → {fr(r.periodTo)}
                     </td>
-                    <td className="whitespace-nowrap text-sm">
+                    <td data-label="Archivé le" className="whitespace-nowrap text-sm">
                       {r.createdAt.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" })}
                     </td>
                     <td className="text-right">

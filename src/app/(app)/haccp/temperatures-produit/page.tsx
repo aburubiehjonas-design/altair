@@ -131,7 +131,7 @@ export default async function ProductTempPage({
               <EmptyState title="Aucun contrôle terminé">Rien pour l&apos;instant.</EmptyState>
             ) : (
               <div className="overflow-x-auto">
-                <table className={tableClass}>
+                <table data-cartes className={tableClass}>
                   <thead>
                     <tr>
                       <th>Début</th>
@@ -148,14 +148,20 @@ export default async function ProductTempPage({
                     {history.map(({ row: p, by }) => (
                       <tr key={p.id} className={p.cancelledAt ? "opacity-50" : undefined}>
                         <td className="num whitespace-nowrap">{fmtDateTime(p.startAt)}</td>
-                        <td className="min-w-44">
+                        <td data-label="Produit" className="min-w-44">
                           {p.productLabel}
                           <p className="text-xs text-muted">{productTempKindLabel(p.kind)}</p>
                         </td>
-                        <td className="num text-right">{formatTemperature(p.startTemp)}</td>
-                        <td className="num text-right">{p.endTemp ? formatTemperature(p.endTemp) : "—"}</td>
-                        <td className="num text-right">{p.endAt ? `${mins(p.startAt, p.endAt)} min` : "—"}</td>
-                        <td>
+                        <td data-label="Départ" className="num text-right">
+                          {formatTemperature(p.startTemp)}
+                        </td>
+                        <td data-label="Fin" className="num text-right">
+                          {p.endTemp ? formatTemperature(p.endTemp) : "—"}
+                        </td>
+                        <td data-label="Durée" className="num text-right">
+                          {p.endAt ? `${mins(p.startAt, p.endAt)} min` : "—"}
+                        </td>
+                        <td data-label="Conformité">
                           {p.conform === null ? (
                             <Badge>non terminé</Badge>
                           ) : p.conform ? (
@@ -171,7 +177,9 @@ export default async function ProductTempPage({
                             </p>
                           )}
                         </td>
-                        <td className="text-xs">{by}</td>
+                        <td data-label="Fait par" className="text-xs">
+                          {by}
+                        </td>
                         <td className="text-right">
                           {canManage && !p.cancelledAt && <CancelForm id={p.id} action={cancelProductTempAction} />}
                         </td>

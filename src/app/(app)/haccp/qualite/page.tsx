@@ -243,7 +243,7 @@ export default async function QualitePage({
                 <EmptyState title="Aucun contrôle sur 30 jours">Rien pour l&apos;instant.</EmptyState>
               ) : (
                 <div className="overflow-x-auto">
-                  <table className={tableClass} data-testid="dish-stats">
+                  <table data-cartes className={tableClass} data-testid="dish-stats">
                     <thead>
                       <tr>
                         <th>Plat</th>
@@ -259,8 +259,10 @@ export default async function QualitePage({
                       {stats.map((r) => (
                         <tr key={r.recipeId}>
                           <td>{r.recipeName}</td>
-                          <td className="num text-right">{r.count}</td>
-                          <td className="num text-right">
+                          <td data-label="Contrôles" className="num text-right">
+                            {r.count}
+                          </td>
+                          <td data-label="Conformes" className="num text-right">
                             <Badge
                               tone={
                                 r.conform === r.count ? "success" : r.conform * 10 >= r.count * 8 ? "warning" : "danger"
@@ -269,10 +271,16 @@ export default async function QualitePage({
                               {r.conform} / {r.count}
                             </Badge>
                           </td>
-                          <td className="num text-right">{r.light}</td>
-                          <td className="num text-right">{r.heavy}</td>
-                          <td className="num text-right">{r.platingKo}</td>
-                          <td className="num text-right">
+                          <td data-label="Trop légères" className="num text-right">
+                            {r.light}
+                          </td>
+                          <td data-label="Trop lourdes" className="num text-right">
+                            {r.heavy}
+                          </td>
+                          <td data-label="Dressage KO" className="num text-right">
+                            {r.platingKo}
+                          </td>
+                          <td data-label="Écart moyen" className="num text-right">
                             {r.avgDeltaG === null
                               ? "—"
                               : `${r.avgDeltaG > 0 ? "+" : r.avgDeltaG < 0 ? "−" : ""}${Math.abs(r.avgDeltaG)} g`}

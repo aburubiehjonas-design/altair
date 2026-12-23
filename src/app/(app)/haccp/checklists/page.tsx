@@ -145,7 +145,7 @@ export default async function ChecklistsPage({
               <EmptyState title="Aucune liste de contrôle remplie">Rien pour l&apos;instant.</EmptyState>
             ) : (
               <div className="overflow-x-auto">
-                <table className={tableClass}>
+                <table data-cartes className={tableClass}>
                   <thead>
                     <tr>
                       <th>Date et heure</th>
@@ -162,7 +162,7 @@ export default async function ChecklistsPage({
                             {fmtDateTime(r.doneAt)}
                           </Link>
                         </td>
-                        <td>
+                        <td data-label="Liste de contrôle">
                           <Link href={`/haccp/checklists/resultats/${r.id}`} className="hover:text-accent">
                             {r.templateName}
                           </Link>
@@ -172,12 +172,14 @@ export default async function ChecklistsPage({
                             </p>
                           )}
                         </td>
-                        <td className="text-xs">
+                        <td data-label="Résumé" className="text-xs">
                           <span className="text-success">{r.yesCount} oui</span> ·{" "}
                           <span className={r.noCount ? "text-danger" : ""}>{r.noCount} non</span> ·{" "}
                           {pluriel(r.naCount, "non évalué", "non évalués")}
                         </td>
-                        <td className="text-xs">{by}</td>
+                        <td data-label="Fait par" className="text-xs">
+                          {by}
+                        </td>
                       </tr>
                     ))}
                   </tbody>

@@ -88,7 +88,7 @@ export default async function ReceptionPage({
             <p className="text-sm text-muted">Aucune température à relever (produits secs).</p>
           ) : (
             <div className="overflow-x-auto">
-              <table className={tableClass}>
+              <table data-cartes className={tableClass}>
                 <thead>
                   <tr>
                     <th>Produit</th>
@@ -107,13 +107,17 @@ export default async function ReceptionPage({
                           <p className="text-xs text-muted">{receptionCategoryLabel(l.category)}</p>
                         )}
                       </td>
-                      <td className="num text-right">
+                      <td data-label="Température" className="num text-right">
                         {l.temperature ? formatTemperature(l.temperature) : "—"}
                         {l.tempMax && <p className="text-xs text-muted">max {formatTemperature(l.tempMax)}</p>}
                       </td>
-                      <td className="num">{l.dlc ? day(l.dlc) : "—"}</td>
-                      <td className="text-xs">{l.lotNumber ?? "—"}</td>
-                      <td>
+                      <td data-label="DLC" className="num">
+                        {l.dlc ? day(l.dlc) : "—"}
+                      </td>
+                      <td data-label="Lot" className="text-xs">
+                        {l.lotNumber ?? "—"}
+                      </td>
+                      <td data-label="Contrôle">
                         {l.conform ? <Badge tone="success">Conforme</Badge> : <Badge tone="danger">Non conforme</Badge>}
                         {!l.packagingOk && <p className="text-xs text-danger">Emballage abîmé</p>}
                         {!l.labelOk && <p className="text-xs text-danger">Étiquetage absent ou illisible</p>}

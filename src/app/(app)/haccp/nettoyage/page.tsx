@@ -6,6 +6,7 @@ import { hasPermission } from "@/lib/auth/permissions";
 import { cleaningPlan, listCleaningRecords } from "@/lib/services/haccp/haccp-routines";
 import { cleaningFrequencyLabel } from "@/lib/haccp/rules";
 import { Badge, Card, CardTitle, EmptyState, PageHeader, buttonClass, tableClass } from "@/components/ui/primitives";
+import { PhoneMore } from "@/components/ui/phone-more";
 import { ActionForm } from "@/components/ui/action-form";
 import { todayParis } from "@/lib/web/scope";
 import { loadScope } from "../../scope-data";
@@ -106,53 +107,90 @@ export default async function CleaningPage({
             {!history.length ? (
               <EmptyState title="Aucun nettoyage enregistré">Rien pour l&apos;instant.</EmptyState>
             ) : (
-              <div className="overflow-x-auto">
-                <table className={tableClass}>
-                  <thead>
-                    <tr>
-                      <th>Date et heure</th>
-                      <th>Poste</th>
-                      <th>Fait par</th>
-                      <th></th>
-                    </tr>
-                  </thead>
-                  <tbody>
+              <>
+                {/* Appli HACCP, tour 2 : une ligne par nettoyage au téléphone (« Fait par » était hors de l'écran). */}
+                <PhoneMore count={history.length}>
+                  <ul className="divide-y divide-border sm:hidden" data-cleaning-list>
                     {history.map(({ record: r, task, zone, by, hasPhoto }) => (
-                      <tr key={r.id} className={r.cancelledAt ? "opacity-50" : undefined}>
-                        <td className="num whitespace-nowrap">{fmtDateTime(r.doneAt)}</td>
-                        <td>
-                          {task}
-                          {hasPhoto && (
+                      <li key={r.id} className={`py-3 ${r.cancelledAt ? "opacity-50" : ""}`}>
+                        <div className="flex items-baseline justify-between gap-3">
+                          <p className="min-w-0 font-medium text-fg">{task}</p>
+                          <p className="num shrink-0 text-xs text-muted">{fmtDateTime(r.doneAt)}</p>
+                        </div>
+                        <p className="text-xs text-muted">{[zone, by, r.comment].filter(Boolean).join(" · ")}</p>
+                        {r.cancelledAt && (
+                          <p className="text-xs">
+                            <Badge>annulé</Badge> {r.cancelReason}
+                          </p>
+                        )}
+                        <div className="flex items-start justify-between gap-3">
+                          {hasPhoto ? (
                             <a
                               href={`/haccp/nettoyage/photo/${r.id}`}
                               target="_blank"
                               rel="noopener"
-                              className="ml-2 inline-flex items-center gap-1 text-xs font-semibold text-accent underline underline-offset-2"
-                              data-cleaning-photo-link
+                              className="inline-flex min-h-11 items-center gap-1 text-xs font-semibold text-accent underline underline-offset-2"
                             >
                               <Camera className="h-3.5 w-3.5" aria-hidden />
                               photo
                             </a>
+                          ) : (
+                            <span />
                           )}
-                          <p className="text-xs text-muted">
-                            {zone}
-                            {r.comment ? ` · ${r.comment}` : ""}
-                          </p>
-                          {r.cancelledAt && (
-                            <p className="text-xs">
-                              <Badge>annulé</Badge> {r.cancelReason}
-                            </p>
-                          )}
-                        </td>
-                        <td className="text-xs">{by}</td>
-                        <td className="text-right">
                           {canManage && !r.cancelledAt && <CancelForm id={r.id} action={cancelCleaningAction} />}
-                        </td>
-                      </tr>
+                        </div>
+                      </li>
                     ))}
-                  </tbody>
-                </table>
-              </div>
+                  </ul>
+                </PhoneMore>
+                <div className="hidden overflow-x-auto sm:block">
+                  <table className={tableClass}>
+                    <thead>
+                      <tr>
+                        <th>Date et heure</th>
+                        <th>Poste</th>
+                        <th>Fait par</th>
+                        <th></th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {history.map(({ record: r, task, zone, by, hasPhoto }) => (
+                        <tr key={r.id} className={r.cancelledAt ? "opacity-50" : undefined}>
+                          <td className="num whitespace-nowrap">{fmtDateTime(r.doneAt)}</td>
+                          <td>
+                            {task}
+                            {hasPhoto && (
+                              <a
+                                href={`/haccp/nettoyage/photo/${r.id}`}
+                                target="_blank"
+                                rel="noopener"
+                                className="ml-2 inline-flex items-center gap-1 text-xs font-semibold text-accent underline underline-offset-2"
+                                data-cleaning-photo-link
+                              >
+                                <Camera className="h-3.5 w-3.5" aria-hidden />
+                                photo
+                              </a>
+                            )}
+                            <p className="text-xs text-muted">
+                              {zone}
+                              {r.comment ? ` · ${r.comment}` : ""}
+                            </p>
+                            {r.cancelledAt && (
+                              <p className="text-xs">
+                                <Badge>annulé</Badge> {r.cancelReason}
+                              </p>
+                            )}
+                          </td>
+                          <td className="text-xs">{by}</td>
+                          <td className="text-right">
+                            {canManage && !r.cancelledAt && <CancelForm id={r.id} action={cancelCleaningAction} />}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </>
             )}
           </Card>
         </div>

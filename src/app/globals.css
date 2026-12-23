@@ -628,6 +628,58 @@ main:has([data-subnav-here]) [data-breadcrumbs] { display: none; }
 [data-role-scope]:has(option[value="staff"]:checked) [data-role-summary-for="staff"],
 [data-role-scope]:has(option[value="cuisine"]:checked) [data-role-summary-for="cuisine"] { display: block; }
 
+/* Appli HACCP (chantier du 23/12, tour 2) : au téléphone, chaque ligne d'un registre devient une carte. La première cellule
+   sert de titre, les autres portent le nom de leur colonne (data-label). Avant, la moitié des colonnes sortait de l'écran. */
+@media (max-width: 639.98px) {
+  table[data-cartes],
+  table[data-cartes] tbody {
+    display: block;
+    overflow: visible;
+  }
+  table[data-cartes] thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  table[data-cartes] tbody > tr {
+    display: block;
+    padding: 0.75rem 0;
+    border-bottom: 1px solid var(--border);
+  }
+  table[data-cartes] tbody > tr:last-child {
+    border-bottom: 0;
+  }
+  table[data-cartes] tbody > tr > td {
+    display: block;
+    min-width: 0;
+    padding: 0.125rem 0;
+    border: 0;
+    text-align: left;
+    white-space: normal;
+  }
+  table[data-cartes] tbody > tr > td:first-child {
+    font-weight: 600;
+  }
+  table[data-cartes] tbody > tr > td[data-label] {
+    position: relative;
+    padding-left: 8.25rem;
+  }
+  table[data-cartes] tbody > tr > td[data-label]::before {
+    content: attr(data-label);
+    position: absolute;
+    left: 0;
+    width: 7.5rem;
+    font-size: 0.75rem;
+    line-height: 1.25rem;
+    color: var(--muted);
+  }
+  table[data-cartes] tbody > tr > td:empty {
+    display: none;
+  }
+}
+
 /* Audit design D-06 (v0.754) : longues listes au téléphone, 20 lignes puis « Afficher les N suivantes » (PhoneMore). */
 @media (max-width: 639.98px) {
   [data-phone-more="closed"] ul > li:nth-child(n + 21),
@@ -640,6 +692,12 @@ main:has([data-subnav-here]) [data-breadcrumbs] { display: none; }
   }
   [data-phone-more="closed"][data-step="5"] ul > li:nth-child(n + 6),
   [data-phone-more="closed"][data-step="5"] tbody > tr:nth-child(n + 6) {
+    display: none;
+  }
+}
+/* Registres très longs de l'appli HACCP : même repli sur tablette (PhoneMore tablet). */
+@media (max-width: 1199.98px) {
+  [data-phone-more="closed"][data-more-tablet] ul > li:nth-child(n + 21) {
     display: none;
   }
 }

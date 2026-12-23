@@ -249,7 +249,7 @@ export default async function CoolingPage({
               <EmptyState title="Aucun refroidissement terminé">Rien pour l&apos;instant.</EmptyState>
             ) : (
               <div className="overflow-x-auto">
-                <table className={tableClass} data-testid="cooling-register">
+                <table data-cartes className={tableClass} data-testid="cooling-register">
                   <thead>
                     <tr>
                       <th>Début</th>
@@ -268,11 +268,11 @@ export default async function CoolingPage({
                             {fmtDateTime(p.startAt)}
                           </Link>
                         </td>
-                        <td className="min-w-44">
+                        <td data-label="Produit, méthode" className="min-w-44">
                           {p.productLabel}
                           <p className="text-xs text-muted">{coolingSummaryText(p)}</p>
                         </td>
-                        <td className="min-w-28 text-xs leading-relaxed">
+                        <td data-label="Courbe mesurée" className="min-w-28 text-xs leading-relaxed">
                           {curve.map((x, i) => (
                             <span key={i} className="num block whitespace-nowrap">
                               {fmtTime(x.at)} · {x.temp.replace(".", ",")} °C
@@ -280,8 +280,10 @@ export default async function CoolingPage({
                             </span>
                           ))}
                         </td>
-                        <td className="min-w-36 text-xs font-medium">{dangerExitText(p)}</td>
-                        <td>
+                        <td data-label="Zone de danger quittée" className="min-w-36 text-xs font-medium">
+                          {dangerExitText(p)}
+                        </td>
+                        <td data-label="Conformité">
                           {p.conform === null ? (
                             <Badge>non terminé</Badge>
                           ) : p.conform ? (
@@ -296,7 +298,9 @@ export default async function CoolingPage({
                             </p>
                           )}
                         </td>
-                        <td className="text-xs">{by}</td>
+                        <td data-label="Par" className="text-xs">
+                          {by}
+                        </td>
                       </tr>
                     ))}
                   </tbody>
