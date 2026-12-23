@@ -32,6 +32,7 @@ import { haccpPeople } from "@/lib/services/account/tablets";
 import { todayParis } from "@/lib/web/scope";
 import { DeviceLogout } from "@/components/shell/device-logout";
 import { Suspense } from "react";
+import { KeepInput } from "@/components/shell/keep-input";
 import { KeepScroll } from "@/components/shell/keep-scroll";
 import { NavProgress } from "@/components/shell/nav-progress";
 import { TabletTabs } from "../tablette/tablet-tabs";
@@ -420,6 +421,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             className="mx-auto w-full max-w-[1600px] flex-1 px-4 py-5 outline-none lg:px-8 lg:py-7"
           >
             <Suspense fallback={null}>
+              <KeepInput owner={`${s.user.id}:${s.org.id}`} />
               <KeepScroll />
               <ScrollRegions />
               <NavProgress />
