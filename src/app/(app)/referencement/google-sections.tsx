@@ -148,7 +148,7 @@ export function GoogleSections({
         <section className={box} data-google-section="phone">
           <ActionForm {...form("phone", "les téléphones")}>
             <Label htmlFor="g-phone">Téléphone principal</Label>
-            <Input id="g-phone" name="phone" type="tel" defaultValue={fiche.phone} />
+            <Input id="g-phone" name="phone" type="tel" autoComplete="off" defaultValue={fiche.phone} />
             {Array.from({ length: MAX_ADDITIONAL_PHONES }, (_, n) => (
               <Input
                 key={n}
