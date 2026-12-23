@@ -3,7 +3,7 @@
  * Nom affiché, copie de ses données (RGPD art. 15 et 20) et suppression du compte (art. 17).
  * Le mot de passe et l'identifiant sont dans account.ts, les appareils dans connected-devices.ts. Rien ici ne se fait pendant une assistance ALTAIR.
  */
-import { and, asc, desc, eq, gt, inArray, isNull, ne, or } from "drizzle-orm";
+import { and, asc, desc, eq, gt, isNull, ne, or } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { userColumns } from "@/lib/db/user-columns";
 import { withoutTenant } from "@/lib/db/tenant";

@@ -1,13 +1,7 @@
 "use server";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import {
-  clearSessionCookie,
-  readPushDeviceCookie,
-  requestMeta,
-  requirePage,
-  takePushDeviceCookie,
-} from "@/lib/auth/session";
+import { clearSessionCookie, requestMeta, requirePage, takePushDeviceCookie } from "@/lib/auth/session";
 import { AccountError } from "@/lib/services/account/account";
 import { deleteMyAccount, renameAccount } from "@/lib/services/account/my-account";
 import type { FormState } from "@/components/ui/action-form";
