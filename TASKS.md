@@ -63,6 +63,7 @@
 - [x] Audits jamais faits, tour 39 (v0.888) : page restée ouverte après minuit ; rechargée seule, ou bandeau si une saisie est commencée.
 - [x] Audits jamais faits, tour 40 (v0.888) : fiches archivées encore utilisées ; une commande ne part plus chez un fournisseur archivé.
 - [x] Audits jamais faits, tour 41 (v0.888) : valeurs extrêmes ; messages de refus en français, motifs et budget publicité bornés.
+- [x] Audits jamais faits, tour 42 (v0.888) : téléchargements appelés avec cinq comptes différents ; aucune fuite, test permanent.
 - [ ] Audits jamais faits, suite : HACCP hors réseau sur une vraie tablette (matériel).
 - [x] Audit Marketing du 23/12 (v0.818) : 84 pages × 4 rôles et tailles propres ; pluriels, carte de fidélité par lien, droit du rapport mensuel. Reste : essais réels (K-776, App Review Meta).
 - [x] Chantier 5 du 23/12 (v0.813) : Administratif, pages communes, Admin ALTAIR, site ; 7 défauts corrigés (compteur « À faire », titre sans copie, liens refusés aide/profil, 117 liens morts des Nouveautés, tableau du site au clavier).
