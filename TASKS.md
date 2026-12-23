@@ -2,13 +2,21 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] Audit 360°, chantier 20, correction du contre-audit (v0.918) : trois fuites de « Caviarder » fermées (image, note cachée, calque éteint), contrôle final sur tout le contenu.
+- [x] Marketing, audit 360° tour 1 (v0.904) : 27 anomalies corrigées (publication, idées, fidélité, campagne, statistiques, groupes, téléphone). Reste : essais réels Meta et Xiaohongshu (K-776).
 - [x] Audit 360°, chantier 12, lot 4 (v0.902) : suppressions sûres après une restauration (76 clés), liens entre restaurants surveillés dans Admin Santé.
 - [x] Audit 360°, chantier 12, lots 2 et 3 (v0.895) : envois uniques sur tous les processus, vérification du journal bornée, 308 clés « même restaurant » de plus.
 - [x] Appli POINTEUSE, tours 1 à 8 (v0.894) : écran toujours allumé, demandes indépendantes (route `/tablette/borne`), démarrage sans réseau, refus nommés, heure d'ALTAIR, tablette retirée expliquée ; pages du responsable en cartes, service en cours, pointages gardés acceptés depuis l'émargement, téléphone et QR code par la route `/moi/pointer/envoi`.
 - [x] Chantier appli Planning, tours 1 à 3 (v0.891) : 171 écrans parcourus, Masse salariale rétablie pour le rôle RH, liens retenus hors ligne, envois jamais en double, cibles de 44 px au doigt.
-- [x] Chantier appli Planning, tours 4 à 6 (v0.909) : ouverture sans réseau sur le planning gardé (deux semaines), Wi-Fi sans internet, très grand texte, compte sans fiche salarié.
+- [x] Chantier appli Planning, tours 4 à 6 (v0.923) : ouverture sans réseau sur le planning gardé (deux semaines), Wi-Fi sans internet, très grand texte, compte sans fiche salarié.
 - [x] Audit 360°, chantier 11, lot 1 (v0.903) : 317 pages vues dans les moteurs de Safari, Firefox et Chrome à 9 tailles, chaque commande actionnée ; Réceptions sur Safari, champ « mois », volets flottants, débordements tablette et petit téléphone.
 - [x] Audit 360°, chantier 21 Google, lot 1 (v0.899) : fiches en erreur isolées, relecture des publications chez Google, « Publier sur Google », corrections d'affichage.
+- [x] Audit 360°, chantier 21 Google, lot 2 (v0.916, migration 0307) : photos de la fiche, réponse en ligne modifiable, photos des avis.
+- [x] Audit 360° Finance, lot A (v0.909) : 8 calculs corrigés, chaque formule vérifiée contre un résultat calculé à la main.
+- [x] Audit 360° Finance, lot C (v0.909) : emprunts, objectif annuel, restaurants côte à côte, export Excel et PDF de Mon argent.
+- [x] Audit 360°, chantier 14, lot 1 (v0.905) : Administration ALTAIR, pages Comptes et Journal, modules et usage par client, conversion et résiliations, ressources du serveur, inscriptions de nouveau modifiables.
+- [ ] Audit 360°, chantier 14, lot 2 : coûts des services externes (migration, part seul).
+- [x] Accueil et Recherche (v0.906, audit 360° chantier 08) : chiffres clés, « En bref », « Aujourd'hui », « Personnaliser », lectures en panne dites à l'écran.
 - [x] Marketing, tour 10 (v0.884) : accessibilité axe des pages Marketing (QR Fidélité, graphique des notes).
 - [x] Chantier HACCP, tours 11 et 12 (v0.880) : délai `avecDelai` sur la tournée, le nettoyage, l'huile, le refroidissement et l'envoi des saisies gardées ; identifiant d'appareil aussi sur l'envoi en ligne de l'huile et du refroidissement ; `useEnvoiGarde`.
 - [x] Marketing, tour 9 (v0.877) : rôles et accès des pages Marketing, adresses publiques, Apple Wallet corps `null`.
@@ -1059,7 +1067,7 @@
 - [ ] **Porteur** : dans le projet de l'application Google d'ALTAIR, déposer le formulaire « Application for Basic API Access » (fiche vérifiée depuis plus de 60 jours, site web renseigné) et attendre l'accord (quota 0 → 300 QPM)
 - [ ] **Porteur** : activer les API Business Profile (My Business Account Management, Business Information, Google My Business) dans ce même projet (DEPLOYMENT.md)
 - [ ] Premier appel réel : vérifier le chemin v4 (K-222), rafraîchissement du jeton (K-223), `reviewReplyState` (K-227)
-- [ ] Publier sur Google une réponse saisie à la main (K-224)
+- [x] Publier sur Google une réponse saisie à la main, et modifier une réponse en ligne (K-224, v0.899 et v0.916)
 - [ ] Étape e2e de `/reputation/google` (état « En attente d'accès Google »)
 - [x] Revue : note modifiée chez Google → réponse prévue retirée et refaite pour la nouvelle note (jamais publiée telle quelle, relecture de la note chez Google avant `updateReply`)
 - [x] Revue : déconnexion du compte Google réservée à une personne ayant accès à tous les établissements, synchronisation seulement avec ses droits relus (ADR-143) ; déconnexion : publications ouvertes annulées pour toute l'organisation ; avis saisis à la main rattachés à Google détachés, jamais supprimés
@@ -1365,3 +1373,8 @@
 ## Terminé (v0.898, 23/12/2026, Réglages, audit 360° chantier 07)
 - [x] Recherche des réglages, garde-fous sociétés et participations, transferts annulés, membres au téléphone, journal en français
 - [x] Onglet Employeur plus court au téléphone (C07-014)
+## Mon compte, audit 360° chantier 18 (v0.908, 23/12/2026)
+- [x] Essais du mot de passe actuel limités, alertes au titulaire, liens en attente annulés
+- [x] Nom affiché, autres appareils, copie des données, suppression du compte, page Mon compte des salariés
+- [ ] Photo de profil (migration, lot à part)
+- [x] « Appareils connectés » ouvert à tous les comptes

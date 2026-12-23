@@ -1,7 +1,9 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
-import { createDefaultRules } from "@/lib/services/finance/bank";
+import { createDefaultRules, savePlanItem } from "@/lib/services/finance/bank";
+import { createExpense } from "@/lib/services/finance/expenses";
+import { addDays } from "@/lib/reservations/rules";
 import { importSalesFile } from "@/lib/services/finance/sales";
 import { disconnectPennylane, savePennylaneToken } from "@/lib/services/finance/pennylane";
 import {
@@ -274,10 +276,13 @@ describe("trésorerie automatique depuis Pennylane", () => {
     expect((await listAlerts(A.ctx, [est], TODAY)).filter((a) => a.kind === "tresorerie").length).toBe(3);
     expect(await treasuryAlerts(B.ctx, [], TODAY)).toEqual([]);
 
-    // Horizon 90 jours : la TVA de décembre (échéance 19/01) et de janvier (19/02) entrent ; celle de décembre n'est pas encore estimable.
+    // Horizon 90 jours : la TVA de décembre (échéance 19/01) et de janvier (19/02) entrent, au rythme de novembre (C19-003) :
+    // 538,87 ÷ 30 × 31 = 556,83.
     const p90 = await cashPosition(A.ctx, est, TODAY, 90);
     expect(p90.vat.map((v) => v.dueDate)).toEqual(["2026-12-19", "2027-01-19", "2027-02-19"]);
-    expect(p90.vat[1]!.net).toBeNull();
+    expect(p90.vat.map((v) => v.net)).toEqual(["538.87", "556.83", "556.83"]);
+    expect(p90.vat[1]).toMatchObject({ collected: null, deductible: null });
+    expect(p90.vat[1]!.warnings).toHaveLength(1);
   });
 
   it("facture mise « En attente » dans À payer : hors prévision, comme l'onglet « En attente » de Pennylane", async () => {
@@ -292,6 +297,112 @@ describe("trésorerie automatique depuis Pennylane", () => {
     await setPayDecision(A.ctx, f80!.id, "pay", null);
     const back = await cashPosition(A.ctx, est, TODAY, 30);
     expect(back.due.map((d) => [d.kind, d.date])).toContainEqual(["fournisseur", "2026-12-10"]);
+  });
+
+  it("prévision complète : ventes ET salaires, loyer, cotisations, achats habituels, au centime (C19-001)", async () => {
+    const co = await createCompany(B.ctx, { legalName: "Habitudes SAS" });
+    const e = (await createEstablishment(B.ctx, { companyId: co.id, name: "Habitudes" })).id;
+    await createDefaultRules(B.ctx);
+    const items: { date: string; label: string; amount: string; categories?: { id: number; label: string }[] }[] = [];
+    // 500 € de cartes encaissés chaque jour du 01/09 au 29/11.
+    for (let d = "2026-09-01"; d < TODAY; d = addDays(d, 1))
+      items.push({ date: d, label: "REMISE CARTE", amount: "500.00" });
+    for (const m of ["09", "10", "11"]) {
+      items.push({ date: `2026-${m}-05`, label: "VIR LOYER", amount: "-2000.00" });
+      items.push({ date: `2026-${m}-15`, label: "PRLV URSSAF", amount: "-1200.00" });
+      items.push({ date: `2026-${m}-28`, label: "VIR SALAIRES", amount: "-3000.00" });
+    }
+    // 700 € de marchandises chaque lundi des 8 dernières semaines.
+    for (let k = 1; k <= 8; k++)
+      items.push({
+        date: addDays(TODAY, -7 * k),
+        label: "PRLV PRIMEUR",
+        amount: "-700.00",
+        categories: [{ id: 1, label: "Achats de marchandises" }],
+      });
+    const bank: Fetcher = async (url) => {
+      const path = new URL(url).pathname.replace(/^.*\/v2/, "");
+      if (path === "/me") return res(200, { company: { id: 2, name: "Habitudes SAS" }, user: { first_name: "H" } });
+      if (path === "/bank_accounts") return list([{ id: 1, name: "Compte", currency: "EUR", balance: "10000.00" }]);
+      if (path === "/transactions")
+        return list(items.map((x, id) => ({ id: id + 1, bank_account: { id: 1 }, categories: [], ...x })));
+      if (path === "/supplier_invoices" || path === "/customer_invoices") return list([]);
+      return res(404, {});
+    };
+    expect((await savePennylaneToken(B.ctx, e, "pl_habitudes_0123456789abcdef", db, bank)).ok).toBe(true);
+    const p = await cashPosition(B.ctx, e, TODAY, 30);
+    expect(p.salesTotal).toBe("15000.00"); // 30 jours × 500 €
+    const habitual = p.due.filter((d) => d.kind === "habituel");
+    expect(habitual.filter((d) => !d.label.startsWith("Achats")).map((d) => [d.date, d.amount])).toEqual([
+      ["2026-12-05", "-2000.00"],
+      ["2026-12-15", "-1200.00"],
+      ["2026-12-28", "-3000.00"],
+    ]);
+    // Achats : 700 € par semaine, soit 3 000 € sur 30 jours.
+    expect(p.totals.habitual).toBe("-9200.00");
+    expect(p.missingOutflows).toEqual([]);
+    expect(p.figures.end.value).toBe("15800.00"); // 10 000 + 15 000 − 6 200 − 3 000
+
+    // Un flux prévu de la même catégorie remplace l'estimation.
+    await savePlanItem(B.ctx, null, {
+      establishmentId: e,
+      label: "Nouveau loyer",
+      category: "loyer",
+      direction: "out",
+      amount: "2500",
+      startDate: "2026-12-05",
+      recurrence: "monthly",
+    });
+    expect((await cashPosition(B.ctx, e, TODAY, 30)).figures.end.value).toBe("15300.00");
+  });
+
+  it("sans historique bancaire : salaires du dernier mois saisi, et avertissement pour le loyer absent", async () => {
+    const co = await createCompany(B.ctx, { legalName: "Caisse seule SAS" });
+    const e = (await createEstablishment(B.ctx, { companyId: co.id, name: "Caisse seule" })).id;
+    const rows = ["date;reference;categorie;montant_ttc;taux_tva;couverts;mode_paiement"];
+    for (let d = addDays(TODAY, -56), k = 0; d < TODAY; d = addDays(d, 1), k++)
+      rows.push(`${d};T${k};Cuisine;110,00;10;2;CB`);
+    expect(
+      (await importSalesFile(B.ctx, { establishmentId: e, fileName: "c.csv", today: TODAY, content: rows.join("\n") }))
+        .ok,
+    ).toBe(true);
+    const before = await cashPosition(B.ctx, e, TODAY, 60);
+    expect(before.salesTotal).toBe("6600.00");
+    expect(before.missingOutflows).toHaveLength(3);
+    expect(before.figures.end.warnings.join(" ")).toContain("trop optimiste");
+    await createExpense(B.ctx, {
+      establishmentId: e,
+      category: "payroll",
+      label: "Salaires octobre",
+      periodStart: "2026-10-01",
+      periodEnd: "2026-10-31",
+      amountHt: "1500",
+      vatRate: "0",
+      dataStatus: "real_unvalidated",
+    });
+    const p = await cashPosition(B.ctx, e, TODAY, 60);
+    expect(p.due.filter((d) => d.kind === "habituel").map((d) => [d.date, d.amount])).toEqual([
+      ["2026-11-30", "-1500.00"],
+      ["2026-12-31", "-1500.00"],
+    ]);
+    expect(p.missingOutflows).toEqual(["Loyer et charges locatives"]);
+    // Loyer saisi en octobre : repris au 1er de chaque mois, au montant HT saisi.
+    await createExpense(B.ctx, {
+      establishmentId: e,
+      category: "rent",
+      label: "Loyer octobre",
+      periodStart: "2026-10-01",
+      periodEnd: "2026-10-31",
+      amountHt: "1000",
+      vatRate: "0.20",
+      dataStatus: "real_unvalidated",
+    });
+    const withRent = await cashPosition(B.ctx, e, TODAY, 60);
+    expect(withRent.due.filter((d) => d.label.startsWith("Loyer")).map((d) => [d.date, d.amount])).toEqual([
+      ["2026-12-01", "-1000.00"],
+      ["2027-01-01", "-1000.00"],
+    ]);
+    expect(withRent.missingOutflows).toEqual([]);
   });
 
   it("déconnexion : toutes les données Pennylane disparaissent de la trésorerie", async () => {

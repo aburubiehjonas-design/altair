@@ -1,6 +1,7 @@
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
+import * as customers from "@/lib/services/reservations/customers";
 import { createCustomer } from "@/lib/services/reservations/customers";
 import { createEmployee } from "@/lib/services/team/team";
 import { createSupplier } from "@/lib/services/purchasing/purchases";
@@ -126,5 +127,18 @@ describe("recherche globale", () => {
     const other = await globalSearch(B.ctx, "marinier", TODAY);
     expect(other.groups.map((g) => g.key)).toEqual(["clients"]);
     expect(other.groups[0]!.items.map((i) => i.title)).toEqual(["Secret Marinier"]);
+  });
+});
+
+describe("Recherche incomplète (audit 360°, chantier 08)", () => {
+  it("une famille en panne ne cache pas les autres, et la page le sait", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const spy = vi.spyOn(customers, "listCustomers").mockRejectedValue(new Error("panne"));
+    const r = await globalSearch(A.ctx, "Iris", TODAY);
+    expect(r.incomplete).toBe(true);
+    expect(r.groups.map((g) => g.key)).toContain("equipe");
+    spy.mockRestore();
+    warn.mockRestore();
+    expect((await globalSearch(A.ctx, "Iris", TODAY)).incomplete).toBe(false);
   });
 });

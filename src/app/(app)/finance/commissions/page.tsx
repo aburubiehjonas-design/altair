@@ -1,3 +1,4 @@
+import { PhoneTable } from "@/components/ui/phone-table";
 import type { Metadata } from "next";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
@@ -242,7 +243,7 @@ export default async function CommissionsPage({
           </EmptyState>
         ) : (
           <div className="overflow-x-auto">
-            <table className={tableClass}>
+            <PhoneTable className={tableClass}>
               <thead>
                 <tr>
                   <th>Règle</th>
@@ -327,7 +328,7 @@ export default async function CommissionsPage({
                   );
                 })}
               </tbody>
-            </table>
+            </PhoneTable>
           </div>
         )}
         <p className="mt-3 text-xs text-muted">

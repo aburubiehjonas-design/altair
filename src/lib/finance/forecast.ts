@@ -50,9 +50,33 @@ export function referenceDates(date: string, weeks = FORECAST_LOOKAROUND_WEEKS):
   return out;
 }
 
-/** Fenêtre d'historique nécessaire pour prévoir une période. */
+/** Jours regardés autour d'un jour de référence sans vente pour savoir si le restaurant tournait cette semaine-là. */
+const CLOSURE_LOOKAROUND_DAYS = 3;
+
+/** Fenêtre d'historique nécessaire pour prévoir une période (jours voisins compris, pour reconnaître un jour de fermeture). */
 export function historyWindow(p: Period, weeks = FORECAST_LOOKAROUND_WEEKS): Period {
-  return { from: addDays(p.from, -364 - 7 * weeks), to: addDays(p.to, -364 + 7 * weeks) };
+  return {
+    from: addDays(p.from, -364 - 7 * weeks - CLOSURE_LOOKAROUND_DAYS),
+    to: addDays(p.to, -364 + 7 * weeks + CLOSURE_LOOKAROUND_DAYS),
+  };
+}
+
+/**
+ * Jour de fermeture hebdomadaire (audit 360°, C19-006) : aucune vente ce jour de semaine sur les 7 semaines de référence,
+ * alors que chacune de ces semaines a des ventes les autres jours, et aucune vente récente ce jour de semaine non plus.
+ * Un historique vide ou troué ne passe pas ce test : la prévision reste « Donnée manquante ».
+ */
+function habituallyClosed(estId: string, date: string, refs: readonly string[], input: ClosureHistory): boolean {
+  if (input.recentWeekdays.has(`${estId}|${weekdayOf(date)}`)) return false;
+  return refs.every((r) => {
+    for (let k = 1; k <= CLOSURE_LOOKAROUND_DAYS; k++)
+      if (input.byKey.has(`${estId}|${addDays(r, k)}`) || input.byKey.has(`${estId}|${addDays(r, -k)}`)) return true;
+    return false;
+  });
+}
+interface ClosureHistory {
+  byKey: Map<string, DailyActual>;
+  recentWeekdays: ReadonlySet<string>;
 }
 
 export interface DailyActual {
@@ -77,6 +101,8 @@ export interface RevenueForecastInput {
   period: Period;
   establishmentIds: readonly string[];
   history: readonly DailyActual[];
+  /** Ventes des dernières semaines : un jour de semaine ouvert récemment n'est jamais traité comme fermé. */
+  recent?: readonly { establishmentId: string; date: string }[];
   reservations: readonly ReservedDay[];
   /** Fermetures exceptionnelles d'une journée entière (exceptions de réservation). */
   closures: readonly { establishmentId: string; date: string }[];
@@ -97,6 +123,8 @@ export interface ForecastDayEstablishment {
   reservedRevenueHt: string | null;
   drivenByReservations: boolean;
   closed: boolean;
+  /** Fermé parce que ce jour de semaine n'a jamais de vente (et non par une fermeture saisie). */
+  closedByHabit: boolean;
 }
 
 export interface ForecastDay {
@@ -140,10 +168,17 @@ function forecastOne(
   date: string,
   byKey: Map<string, DailyActual>,
   reserved: ReservedDay | undefined,
-  closed: boolean,
+  closedEntered: boolean,
+  recentWeekdays: ReadonlySet<string>,
 ): ForecastDayEstablishment {
   const refs = referenceDates(date);
-  if (closed)
+  const sample = refs.map((r) => byKey.get(`${estId}|${r}`)).filter((x): x is DailyActual => !!x);
+  const closedByHabit =
+    !closedEntered &&
+    !sample.length &&
+    !(reserved && reserved.covers > 0) &&
+    habituallyClosed(estId, date, refs, { byKey, recentWeekdays });
+  if (closedEntered || closedByHabit)
     return {
       establishmentId: estId,
       central: "0.00",
@@ -155,8 +190,8 @@ function forecastOne(
       reservedRevenueHt: null,
       drivenByReservations: false,
       closed: true,
+      closedByHabit,
     };
-  const sample = refs.map((r) => byKey.get(`${estId}|${r}`)).filter((x): x is DailyActual => !!x);
   const reservedCovers = reserved?.covers ?? 0;
   if (!sample.length) {
     return {
@@ -170,6 +205,7 @@ function forecastOne(
       reservedRevenueHt: null,
       drivenByReservations: false,
       closed: false,
+      closedByHabit: false,
     };
   }
   const values = sample.map((x) => toDecimal(x.amountHt, "CA HT"));
@@ -207,6 +243,7 @@ function forecastOne(
     reservedRevenueHt: reservedRevenue === null ? null : r2(reservedRevenue),
     drivenByReservations: driven,
     closed: false,
+    closedByHabit: false,
   };
 }
 
@@ -219,11 +256,12 @@ export function computeRevenueForecast(input: RevenueForecastInput): RevenueFore
   const byKey = new Map(input.history.map((h) => [`${h.establishmentId}|${h.date}`, h] as const));
   const resKey = new Map(input.reservations.map((r) => [`${r.establishmentId}|${r.date}`, r] as const));
   const closedKey = new Set(input.closures.map((c) => `${c.establishmentId}|${c.date}`));
+  const recentWeekdays = new Set((input.recent ?? []).map((r) => `${r.establishmentId}|${weekdayOf(r.date)}`));
   const histStatus = input.history.length ? weakestStatus(input.history.map((h) => h.status)) : "missing";
 
   const days: ForecastDay[] = eachDay(period).map((date) => {
     const per = establishmentIds.map((e) =>
-      forecastOne(e, date, byKey, resKey.get(`${e}|${date}`), closedKey.has(`${e}|${date}`)),
+      forecastOne(e, date, byKey, resKey.get(`${e}|${date}`), closedKey.has(`${e}|${date}`), recentWeekdays),
     );
     const missing = per.filter((p) => p.central === null);
     const closed = per.length > 0 && per.every((p) => p.closed);
@@ -246,7 +284,12 @@ export function computeRevenueForecast(input: RevenueForecastInput): RevenueFore
       ...(central !== null && !closed && minSample < 5
         ? [`Seulement ${pluriel(minSample, "jour")} de référence : fourchette peu significative.`]
         : []),
-      ...(per.some((p) => p.closed)
+      ...(per.some((p) => p.closedByHabit)
+        ? [
+            `Aucune vente le ${WEEKDAYS_FR[weekdayOf(date)]} sur les 7 semaines de référence ni récemment, alors que les autres jours en ont : compté fermé, CA prévu à zéro.`,
+          ]
+        : []),
+      ...(per.some((p) => p.closed && !p.closedByHabit)
         ? ["Fermeture exceptionnelle saisie dans les réservations : CA prévu à zéro pour l'établissement fermé."]
         : []),
       ...(per.some((p) => p.drivenByReservations)

@@ -518,7 +518,7 @@ export function XhsComposer({
               <li key={c.code} className="flex gap-3">
                 <strong
                   className={cn(
-                    "w-15 shrink-0",
+                    "w-20 shrink-0",
                     c.state === "bon" ? "text-success" : c.state === "voir" ? "text-warning" : "text-danger",
                   )}
                 >

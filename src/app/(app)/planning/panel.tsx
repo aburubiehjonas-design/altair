@@ -1,10 +1,11 @@
 import Link from "next/link";
 import { X } from "lucide-react";
 import { DAY_LABELS, absenceLabel, shortDate } from "@/lib/team/planning";
-import { Card, CardTitle } from "@/components/ui/primitives";
+import { Card, CardTitle, buttonClass } from "@/components/ui/primitives";
 import { cn } from "@/components/ui/cn";
 import { AbsenceEditor, BulkDeleteForm, ShiftEditor, ValidationForm } from "./editors";
 import { PART } from "./format";
+import type { LeaveRule } from "./holiday-hint";
 
 import type { PlanningShift, PlanningTemplates, PlanningWeek } from "./types";
 
@@ -27,7 +28,7 @@ export function planningPanel({
   bulk: boolean;
   canManage: boolean;
   closeHref: string;
-  c: { establishmentId: string; vue: "jour" | "semaine" | "heures" };
+  c: { leaveRule: LeaveRule; establishmentId: string; vue: "jour" | "semaine" | "heures" | "mois" };
   w: PlanningWeek;
   shownTeams: string[];
   editShift: PlanningShift | undefined;
@@ -96,6 +97,15 @@ export function planningPanel({
             />
           ) : (
             <>
+              {c.vue === "mois" && addFor && !addFor.startsWith("equipe:") && (
+                <Link
+                  href={`${closeHref}&absence=${addFor}&date=${editDate}`}
+                  scroll={false}
+                  className={buttonClass("secondary", "sm") + " mb-3"}
+                >
+                  Poser un repos ou une absence
+                </Link>
+              )}
               {editShift?.validatedAt && (
                 <p className="mb-3 text-sm text-muted" data-testid="shift-validated">
                   Shift validé : vous pouvez le modifier ou le supprimer directement. Les nouveaux horaires remplacent

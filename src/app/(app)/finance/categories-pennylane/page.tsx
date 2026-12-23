@@ -1,3 +1,4 @@
+import { PhoneTable } from "@/components/ui/phone-table";
 import Link from "next/link";
 import type { Metadata } from "next";
 import { requirePage } from "@/lib/auth/session";
@@ -95,7 +96,7 @@ export default async function PennylaneCategoriesPage({
               <p className="text-sm text-muted">Aucune catégorie lue pour l&apos;instant.</p>
             ) : (
               <div className="overflow-x-auto">
-                <table className={tableClass}>
+                <PhoneTable className={tableClass}>
                   <thead>
                     <tr>
                       <th>Catégorie Pennylane</th>
@@ -214,7 +215,7 @@ export default async function PennylaneCategoriesPage({
                       </tr>
                     ))}
                   </tbody>
-                </table>
+                </PhoneTable>
               </div>
             )}
           </Card>
@@ -225,7 +226,7 @@ export default async function PennylaneCategoriesPage({
                 Factures non comptées
               </CardTitle>
               <div className="overflow-x-auto">
-                <table className={tableClass}>
+                <PhoneTable className={tableClass}>
                   <thead>
                     <tr>
                       <th>Date</th>
@@ -248,7 +249,7 @@ export default async function PennylaneCategoriesPage({
                       </tr>
                     ))}
                   </tbody>
-                </table>
+                </PhoneTable>
               </div>
             </Card>
           )}
@@ -262,7 +263,7 @@ export default async function PennylaneCategoriesPage({
                 <p className="text-sm text-muted">Aucune facture à trancher.</p>
               ) : (
                 <div className="overflow-x-auto">
-                  <table className={tableClass}>
+                  <PhoneTable className={tableClass}>
                     <thead>
                       <tr>
                         <th scope="col">Pennylane</th>
@@ -351,7 +352,7 @@ export default async function PennylaneCategoriesPage({
                         </tr>
                       ))}
                     </tbody>
-                  </table>
+                  </PhoneTable>
                 </div>
               )}
               {review.decided.length > 0 && (

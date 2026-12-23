@@ -11,10 +11,11 @@
  *   modifiés et s'inscrit au journal de la plateforme et à celui de chaque client touché.
  */
 import { randomBytes } from "node:crypto";
-import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull, ne, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { userColumns } from "@/lib/db/user-columns";
+import { PURGED_SIGNUP_NAME } from "@/lib/platform/client-filters";
 import { withoutTenant } from "@/lib/db/tenant";
 import { groupAccessMail, memberInvitationMail } from "@/lib/mail/messages";
 import { ROLE_LABEL, type Role } from "@/lib/auth/permissions";
@@ -364,7 +365,13 @@ async function listGroupableUnscoped(adminUserId: string, dbx: DB = defaultDb): 
     })
     .from(schema.establishments)
     .innerJoin(schema.organizations, eq(schema.organizations.id, schema.establishments.organizationId))
-    .where(and(isNull(schema.organizations.deletedAt), eq(schema.organizations.isDemo, false)))
+    .where(
+      and(
+        isNull(schema.organizations.deletedAt),
+        eq(schema.organizations.isDemo, false),
+        ne(schema.organizations.name, PURGED_SIGNUP_NAME),
+      ),
+    )
     .orderBy(asc(schema.organizations.name), asc(schema.establishments.name));
   const out: GroupableClient[] = [];
   for (const r of rows) {

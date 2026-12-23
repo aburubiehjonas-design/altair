@@ -1,3 +1,4 @@
+"use client";
 import { LogIn } from "lucide-react";
 import { ActionForm } from "@/components/ui/action-form";
 import { Input } from "@/components/ui/primitives";

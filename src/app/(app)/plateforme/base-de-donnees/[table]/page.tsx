@@ -22,6 +22,20 @@ const ON_DELETE: Record<string, string> = {
   d: "valeur par défaut",
 };
 
+/** Tables dépendantes montrées d'abord : `organizations` en a près de 300. */
+const LINKS_SHOWN = 15;
+const inLink = (l: { src: string; col: string }) => (
+  <li key={`${l.src}.${l.col}`}>
+    <Link
+      className="inline-flex min-h-6 items-center text-accent underline underline-offset-2"
+      href={`/plateforme/base-de-donnees/${l.src}`}
+    >
+      {l.src}
+    </Link>{" "}
+    <span className="text-muted">par {l.col}</span>
+  </li>
+);
+
 /** Fiche d'une table (lot 4 Base de données, v0.491) : colonnes, liens, index, contrôles, aperçu masqué. Ouverture journalisée. */
 export default async function DatabaseTablePage({ params }: { params: Promise<{ table: string }> }) {
   const s = await requirePage();
@@ -123,19 +137,17 @@ export default async function DatabaseTablePage({ params }: { params: Promise<{ 
           <Card>
             <CardTitle hint="Tables qui pointent vers celle-ci.">Tables qui en dépendent</CardTitle>
             {t.inLinks.length ? (
-              <ul className="grid gap-1 text-sm">
-                {t.inLinks.map((l) => (
-                  <li key={`${l.src}.${l.col}`}>
-                    <Link
-                      className="inline-flex min-h-6 items-center text-accent hover:underline"
-                      href={`/plateforme/base-de-donnees/${l.src}`}
-                    >
-                      {l.src}
-                    </Link>{" "}
-                    <span className="text-muted">par {l.col}</span>
-                  </li>
-                ))}
-              </ul>
+              <>
+                <ul className="grid gap-1 text-sm">{t.inLinks.slice(0, LINKS_SHOWN).map(inLink)}</ul>
+                {t.inLinks.length > LINKS_SHOWN && (
+                  <details className="mt-2 text-sm">
+                    <summary className="flex min-h-11 cursor-pointer items-center font-medium text-accent">
+                      Voir les {t.inLinks.length - LINKS_SHOWN} autres
+                    </summary>
+                    <ul className="grid gap-1">{t.inLinks.slice(LINKS_SHOWN).map(inLink)}</ul>
+                  </details>
+                )}
+              </>
             ) : (
               <p className="text-sm text-muted">Aucune.</p>
             )}
@@ -147,7 +159,7 @@ export default async function DatabaseTablePage({ params }: { params: Promise<{ 
                     <li key={l.col}>
                       <span className="font-mono text-xs">{l.col}</span> →{" "}
                       <Link
-                        className="inline-flex min-h-6 items-center text-accent hover:underline"
+                        className="inline-flex min-h-6 items-center text-accent underline underline-offset-2"
                         href={`/plateforme/base-de-donnees/${l.dst}`}
                       >
                         {l.dst}
