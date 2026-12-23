@@ -2,6 +2,7 @@ import { Children, cloneElement, isValidElement, type ReactElement, type ReactNo
 import { headers } from "next/headers";
 import { storeAppFromUserAgent } from "@/lib/pwa/store-apps";
 import Link from "next/link";
+import { ChevronDown } from "lucide-react";
 import { AltairMark } from "@/components/brand/logo";
 import { ALTAIR_COPYRIGHT, ALTAIR_ORIGIN } from "@/components/brand/origin";
 import { LEGAL_VERSION_LABEL } from "@/lib/site/legal";
@@ -59,9 +60,10 @@ export async function LegalPage({ title, children }: { title: string; children: 
         Version du {LEGAL_VERSION_LABEL}
       </p>
       {outline.length >= SUMMARY_FROM && (
-        <details className="mb-8 rounded-lg border border-border px-4 py-2" data-legal-summary>
-          <summary className="flex min-h-11 cursor-pointer items-center text-sm font-semibold text-fg">
+        <details className="group mb-8 rounded-lg border border-border px-4 py-2" data-legal-summary>
+          <summary className="flex min-h-11 cursor-pointer items-center justify-between text-sm font-semibold text-fg">
             Sommaire ({outline.length} articles)
+            <ChevronDown className="h-4 w-4 text-muted transition-transform group-open:rotate-180" aria-hidden />
           </summary>
           <ul className="grid gap-x-6 pb-2 sm:grid-cols-2">
             {outline.map((o) => (

@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import { ArrowRight, Check } from "lucide-react";
 import { ROLES, type RoleGroup } from "@/lib/site/roles";
 import type { ExplorerModule, RoleModule } from "@/lib/site/explorer-data";
-import { shotSrcSet } from "@/lib/site/shots";
+import { phoneVariant, shotSrcSet } from "@/lib/site/shots";
 import { SiteIcon } from "./icons";
 
 /** Défilement automatique : grand écran, souris, et animations acceptées. */
@@ -111,7 +111,30 @@ export function ModuleExplorer({ modules: MODULES }: { modules: readonly Explore
             className="absolute -inset-6 -z-10 rounded-4xl opacity-70 blur-3xl"
             style={{ background: m.soft }}
           />
-          <figure className="st-browser">
+          {/* Téléphone : la page captée sur téléphone, lisible ; la capture d'ordinateur y tombait à 340 px de large. */}
+          <figure className="st-phone mx-auto w-[68%] max-w-[280px] sm:hidden">
+            <div className="grid">
+              {MODULES.map((mod, k) => {
+                const src = phoneVariant(mod.shots.desktop.src) ?? mod.shots.desktop.src;
+                return (
+                  <Img
+                    key={mod.slug}
+                    src={src}
+                    srcSet={shotSrcSet(src)}
+                    sizes="280px"
+                    alt={k === i ? mod.shots.desktop.alt : ""}
+                    aria-hidden={k !== i}
+                    width={560}
+                    height={1212}
+                    loading="lazy"
+                    decoding="async"
+                    className={`[grid-area:1/1] transition-opacity duration-500 ${k === i ? "opacity-100" : "opacity-0"}`}
+                  />
+                );
+              })}
+            </div>
+          </figure>
+          <figure className="st-browser hidden sm:block">
             <div className="st-browser-bar" aria-hidden>
               <i />
               <i />

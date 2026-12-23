@@ -463,6 +463,10 @@ describe("site public : audit 360° (chantier 09)", () => {
     expect(demo).toContain("ArrowRight");
     expect(demo).toContain("aria-labelledby={`demo-tab-${tab}`}");
   });
+  it("sur téléphone, l'explorateur de l'accueil montre la capture de téléphone de chaque module", () => {
+    expect(read("src/components/site/explorers.tsx")).toContain("phoneVariant(mod.shots.desktop.src)");
+    for (const m of MODULES) expect(phoneVariant(m.shots.desktop.src), m.slug).toBeDefined();
+  });
   it("les tirets gardent leur largeur : pas de chiffres fixes dans les textes à lire", () => {
     expect(read("src/app/decouvrir/site.css")).toMatch(/\.site \{ font-feature-settings: "cv11" 1, "ss01" 1; \}/);
     expect(read("src/app/globals.css")).toMatch(/\.texte-courant \{ font-feature-settings: "cv11" 1, "ss01" 1; \}/);
