@@ -5,7 +5,24 @@
  */
 import { canonicalNationality } from "@/lib/team/nationalities";
 import { legacyWorkPermitFields, workPermitsSchema } from "@/lib/team/work-permits";
-import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, lte, max, notInArray, or, sql } from "drizzle-orm";
+import {
+  and,
+  asc,
+  count,
+  desc,
+  eq,
+  gt,
+  gte,
+  inArray,
+  isNotNull,
+  isNull,
+  lte,
+  max,
+  min,
+  notInArray,
+  or,
+  sql,
+} from "drizzle-orm";
 import { z } from "zod";
 import { trouve } from "@/lib/format/sans-accent";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
@@ -1019,38 +1036,54 @@ export async function endContract(
       [emp.establishmentId],
       (m) => new TeamError(m),
     );
-  return dbx.transaction(async (tx): Promise<{ exited: ExitOutcome | null }> => {
-    const [row] = await tx
-      .update(schema.employeeContracts)
-      .set({ endDate, endReason: input.endReason, updatedAt: new Date() })
-      .where(eq(schema.employeeContracts.id, contractId))
-      .returning();
-    const later = await tx
-      .select({ id: schema.employeeContracts.id })
-      .from(schema.employeeContracts)
-      .where(
-        and(
-          eq(schema.employeeContracts.employeeId, c.employeeId),
-          sql`${schema.employeeContracts.startDate} > ${endDate}`,
-        ),
-      );
-    await writeAudit(tx, {
-      organizationId: ctx.organizationId,
-      userId: ctx.userId,
-      action: "contract.end",
-      entityType: "employee_contract",
-      entityId: contractId,
-      before: c,
-      after: row,
-    });
-    // Fin passée sans contrat suivant : sortie des effectifs, accès ALTAIR et code PIN retirés (une fin à venir est traitée par le planificateur).
-    if (later.length || endDate >= today()) return { exited: null };
-    await tx
-      .update(schema.employees)
-      .set({ archivedAt: new Date(), updatedAt: new Date() })
-      .where(eq(schema.employees.id, c.employeeId));
-    return { exited: emp.archivedAt ? null : await offboardEmployee(tx, ctx, emp) };
-  });
+  return dbx.transaction(
+    async (tx): Promise<{ exited: ExitOutcome | null; shiftsLeft: { count: number; first: string } | null }> => {
+      const [row] = await tx
+        .update(schema.employeeContracts)
+        .set({ endDate, endReason: input.endReason, updatedAt: new Date() })
+        .where(eq(schema.employeeContracts.id, contractId))
+        .returning();
+      const later = await tx
+        .select({ id: schema.employeeContracts.id })
+        .from(schema.employeeContracts)
+        .where(
+          and(
+            eq(schema.employeeContracts.employeeId, c.employeeId),
+            sql`${schema.employeeContracts.startDate} > ${endDate}`,
+          ),
+        );
+      await writeAudit(tx, {
+        organizationId: ctx.organizationId,
+        userId: ctx.userId,
+        action: "contract.end",
+        entityType: "employee_contract",
+        entityId: contractId,
+        before: c,
+        after: row,
+      });
+      // Shifts déjà posés après le dernier jour, sans contrat suivant : ils restent au planning, le responsable est prévenu.
+      const [left] = later.length
+        ? []
+        : await tx
+            .select({ count: count(), first: min(schema.shifts.date) })
+            .from(schema.shifts)
+            .where(
+              and(
+                eq(schema.shifts.organizationId, ctx.organizationId),
+                eq(schema.shifts.employeeId, c.employeeId),
+                gt(schema.shifts.date, endDate),
+              ),
+            );
+      const shiftsLeft = left?.count && left.first ? { count: left.count, first: left.first } : null;
+      // Fin passée sans contrat suivant : sortie des effectifs, accès ALTAIR et code PIN retirés (une fin à venir est traitée par le planificateur).
+      if (later.length || endDate >= today()) return { exited: null, shiftsLeft };
+      await tx
+        .update(schema.employees)
+        .set({ archivedAt: new Date(), updatedAt: new Date() })
+        .where(eq(schema.employees.id, c.employeeId));
+      return { exited: emp.archivedAt ? null : await offboardEmployee(tx, ctx, emp), shiftsLeft };
+    },
+  );
 }
 
 /** Réintègre un salarié sorti (nouveau contrat à venir) ou le sort des effectifs (accès et code PIN retirés, voir employee-exit.ts). */
