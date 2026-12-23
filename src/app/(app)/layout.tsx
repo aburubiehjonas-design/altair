@@ -34,10 +34,9 @@ import { haccpPeople } from "@/lib/services/account/tablets";
 import { todayParis } from "@/lib/web/scope";
 import { DeviceLogout } from "@/components/shell/device-logout";
 import { Suspense } from "react";
+import { FloatingDetails, RestaurantWatch, SessionWatch } from "@/components/shell/plus-tard";
 import { KeepSearch } from "@/components/shell/keep-search";
 import { KeepInput } from "@/components/shell/keep-input";
-import { SessionWatch } from "@/components/shell/session-watch";
-import { RestaurantWatch } from "@/components/shell/restaurant-watch";
 import { KeepScroll } from "@/components/shell/keep-scroll";
 import { NavProgress } from "@/components/shell/nav-progress";
 import { TabletTabs } from "../tablette/tablet-tabs";
@@ -114,6 +113,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         <main className="mx-auto max-w-[1400px] px-4 pb-24 pt-6 lg:px-8">
           <Suspense fallback={null}>
             <KeepScroll />
+            <FloatingDetails />
             <ScrollRegions />
             <KeepAwake />
             <DayWatch />
@@ -284,7 +284,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       <Link
         href="/profil"
         className="flex min-w-0 flex-1 items-center gap-2 rounded-xl px-1 py-1 hover:bg-surface/70"
-        title="Mon profil"
+        title="Mon compte"
       >
         <span
           aria-hidden
@@ -469,6 +469,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
               {!storeApp && <SessionWatch owner={`${s.user.id}:${s.org.id}`} />}
               {!storeApp && <RestaurantWatch owner={`${s.user.id}:${s.org.id}`} chosen={chosenRestaurant} />}
               <KeepScroll />
+              <FloatingDetails />
               <ScrollRegions />
               <NavProgress />
             </Suspense>

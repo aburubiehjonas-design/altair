@@ -9,10 +9,11 @@ import {
 } from "@/lib/services/team/employee-space";
 import { myLeaveBalance } from "@/lib/services/team/leave";
 import { ABSENCE_PARTS, absenceLabel } from "@/lib/team/planning";
-import { LEAVE_UNITS, SICK_CARRY_MONTHS, fmtDays, fmtRestHours, isNegative } from "@/lib/team/leave";
+import { LEAVE_UNITS, SICK_CARRY_MONTHS, cpDaysBetween, fmtDays, fmtRestHours, isNegative } from "@/lib/team/leave";
 import { todayParis } from "@/lib/web/scope";
 import { ActionForm } from "@/components/ui/action-form";
 import { Badge, EmptyState, Input, Label, Select } from "@/components/ui/primitives";
+import { LeaveCount } from "./leave-count";
 import { cancelMyRequestAction, requestMyAbsenceAction } from "../espace-actions";
 
 export const metadata = { title: "Absences" };
@@ -165,6 +166,7 @@ export default async function MyAbsences() {
                 />
               </div>
             </div>
+            {leave?.cp.eligible && <LeaveCount unit={leave.settings.cpUnit} department={leave.department} />}
             <div>
               <Label htmlFor="ab-comment">Message</Label>
               <Input id="ab-comment" name="comment" maxLength={500} placeholder="Facultatif" />
@@ -179,6 +181,9 @@ export default async function MyAbsences() {
                     {absenceLabel(r.kind)} ·{" "}
                     {r.startDate === r.endDate ? day(r.startDate) : `du ${day(r.startDate)} au ${day(r.endDate)}`}
                     {r.part !== "journee" ? ` (${r.part === "matin" ? "matin" : "après-midi"})` : ""}
+                    {r.kind === "conge_paye" && leave?.cp.eligible && (
+                      <span className="text-muted"> · {fmtDays(cpDaysBetween(r, leave.settings.cpUnit))}</span>
+                    )}
                     {r.decisionNote && <span className="block text-xs text-muted">Réponse : {r.decisionNote}</span>}
                   </span>
                   <span className="flex items-center gap-2">

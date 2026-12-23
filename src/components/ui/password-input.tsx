@@ -3,12 +3,13 @@ import { useState, type ComponentProps } from "react";
 import { Eye, EyeOff } from "lucide-react";
 import { Input } from "./primitives";
 
-/** Champ mot de passe avec le bouton « Afficher » (œil) : même hauteur que les autres champs, cible de 44 px au doigt. */
+/** Champ mot de passe avec le bouton « Afficher » (œil) : même hauteur que les autres champs, cible de 44 px au doigt.
+ * `data-secret` : affiché en clair, il reste un secret, jamais gardé dans le navigateur avec le reste de la saisie (C18-014). */
 export function PasswordInput({ className, ...props }: Omit<ComponentProps<"input">, "type">) {
   const [shown, setShown] = useState(false);
   return (
     <div className="relative">
-      <Input {...props} type={shown ? "text" : "password"} className={`h-11 pr-11 ${className ?? ""}`} />
+      <Input {...props} type={shown ? "text" : "password"} data-secret className={`h-11 pr-11 ${className ?? ""}`} />
       <button
         type="button"
         onClick={() => setShown((v) => !v)}

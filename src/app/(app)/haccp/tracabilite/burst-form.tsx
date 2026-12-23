@@ -3,7 +3,8 @@ import { Img } from "@/components/ui/img";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { recordTraceQuickAction } from "../actions";
-import { sansCoupure } from "@/lib/web/coupure-reseau";
+import { CLE_ENVOI, MESSAGE_COUPURE, avecDelai, sansCoupure } from "@/lib/web/coupure-reseau";
+import { haccpWait } from "../offline-sync";
 import type { FormState } from "@/components/ui/action-form";
 import { Alert } from "@/components/ui/primitives";
 import { LABEL_PHOTO, shrinkPhoto as shrink } from "@/lib/web/shrink-photo";
@@ -12,7 +13,8 @@ import { pluriel } from "@/lib/format/pluriel";
 
 /** Photos gardées dans le navigateur avant l'enregistrement : au-delà, le téléphone risque de manquer de mémoire. */
 export const MAX_BURST = 40;
-type Shot = { blob: Blob; url: string };
+/** `cle` : même clé à chaque essai de la même photo, le serveur ne l'enregistre jamais deux fois. */
+type Shot = { blob: Blob; url: string; cle: string };
 
 const camera = (
   <svg viewBox="0 0 24 24" className="h-8 w-8" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden>
@@ -70,7 +72,7 @@ export function BurstForm({
     setSaved(0);
     for (const f of list) {
       const blob = await shrink(f, LABEL_PHOTO);
-      const shot = { blob, url: URL.createObjectURL(blob) };
+      const shot = { blob, url: URL.createObjectURL(blob), cle: crypto.randomUUID() };
       setShots((p) => [...p, shot]); // chaque photo apparaît dès qu'elle est prête
     }
     setPreparing(false);
@@ -99,12 +101,16 @@ export function BurstForm({
       fd.set("establishmentId", establishmentId);
       fd.set("usage", usage);
       fd.set("photo", s.blob, "etiquette.jpg");
+      fd.set(CLE_ENVOI, s.cle);
       // Coupure réseau : les photos restent à l'écran, le bouton se libère (audit HACCP du 23/12).
-      const r = await sansCoupure((_: FormState, f: FormData) => recordTraceQuickAction(f))(
+      const r = await sansCoupure((_: FormState, f: FormData) => avecDelai(recordTraceQuickAction(f), haccpWait(f)))(
         { status: "idle", message: null },
         fd,
       );
       if (r.status !== "success") {
+        // Refus du serveur (et non coupure) : le prochain essai est un nouvel envoi.
+        if (r.message !== MESSAGE_COUPURE)
+          setShots((all) => all.map((x) => (x.url === s.url ? { ...x, cle: crypto.randomUUID() } : x)));
         setError(r.message ?? "Enregistrement impossible.");
         break;
       }

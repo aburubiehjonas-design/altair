@@ -523,7 +523,8 @@ export function OrderEditor({
           </Button>
         </div>
       )}
-      <div className="sticky bottom-[var(--tabbar-h)] z-10 -mx-4 border-t border-border bg-surface/95 px-4 py-3 sm:-mx-6 sm:px-6 backdrop-blur">
+      {/* Écran bas (petit téléphone, paysage) : la barre prenait la moitié de l'écran et cachait les produits ; elle suit la page. */}
+      <div className="sticky bottom-[var(--tabbar-h)] [@media(max-height:640px)]:static z-10 -mx-4 border-t border-border bg-surface/95 px-4 py-3 sm:-mx-6 sm:px-6 backdrop-blur">
         {progress && franco && <MinimumBar progress={progress} min={franco.min} unit={franco.unit} className="mb-3" />}
         <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
           <dl
@@ -1110,7 +1111,8 @@ export function ReceptionForm({
           )}
         </div>
       )}
-      <div className="sticky bottom-[var(--tabbar-h)] z-10 -mx-4 flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-t border-border bg-surface/95 px-4 py-3 sm:-mx-6 sm:px-6 backdrop-blur">
+      {/* Écran bas (petit téléphone, paysage) : la barre prenait la moitié de l'écran et cachait les produits ; elle suit la page. */}
+      <div className="sticky bottom-[var(--tabbar-h)] [@media(max-height:640px)]:static z-10 -mx-4 flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-t border-border bg-surface/95 px-4 py-3 sm:-mx-6 sm:px-6 backdrop-blur">
         <p className="text-sm">
           Livré : <span className="num font-semibold">{formatEUR(total)}</span> HT{" "}
           <span className="text-muted">· commandé {formatEUR(ordered)}</span>

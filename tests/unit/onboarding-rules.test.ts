@@ -229,7 +229,10 @@ describe("registre des connecteurs : familles et état honnête", () => {
   });
 
   it("« vérifié » seulement après un appel réel ; API inconnue = non disponible ; accès à demander = accès requis", () => {
-    expect(CONNECTORS.filter((c) => connectorAvailability(c) === "verified").map((c) => c.provider)).toEqual(["gmail"]);
+    expect(CONNECTORS.filter((c) => connectorAvailability(c) === "verified").map((c) => c.provider)).toEqual([
+      "gmail",
+      "google_account",
+    ]);
     expect(connectorAvailability(CONNECTORS.find((c) => c.provider === "cashpad")!)).toBe("access_required");
     expect(connectorAvailability(CONNECTORS.find((c) => c.provider === "pennylane")!)).toBe("to_verify");
     expect(connectorAvailability(CONNECTORS.find((c) => c.provider === "meta")!)).toBe("access_required");

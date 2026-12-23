@@ -27,6 +27,8 @@ const NO_PERMISSION: Record<string, string> = {
   "account.ts": "compte de l'utilisateur connecté lui-même : chaque action sensible redemande son mot de passe",
   "audit.ts": "écrit le journal d'audit pour le service qui l'appelle, déjà gardé",
   "auth.ts": "connexion et sessions : la personne n'est pas encore identifiée",
+  "google-moderation.ts":
+    "relecture des publications chez Google par le planificateur, sans personne connectée ; la publication relue était déjà gardée",
   "google-review-cleanup.ts":
     "appelé seulement dans la transaction de google-account et google-business, qui vérifient le droit",
   "haccp-access.ts": "compte technique d'une tablette déjà appairée par un responsable (tablettes.ts vérifie le droit)",

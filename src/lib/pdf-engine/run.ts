@@ -46,8 +46,8 @@ export async function runPdfTool(
   const total = inputs.reduce((s, f) => s + f.bytes.length, 0);
   if (total > PDF_MAX_TOTAL_BYTES)
     throw new PdfEngineError(`${frBytes(total)} au total, ${frBytes(PDF_MAX_TOTAL_BYTES)} au plus.`);
-  // Le mot de passe saisi vaut pour le premier document (outils à un seul PDF) ; il n'est jamais écrit ni journalisé.
-  if (options.password && inputs[0]) inputs[0] = { ...inputs[0], password: options.password };
+  // Le mot de passe saisi vaut pour tous les documents déposés (fusion, comparaison) ; il n'est jamais écrit ni journalisé.
+  if (options.password) inputs = inputs.map((f) => ({ ...f, password: f.password || options.password }));
   const started = Date.now();
   return oneJobAtATime(() =>
     withWorkDir(async (dir) => {

@@ -676,6 +676,8 @@ export const reviews = pgTable(
     externalUpdatedAt: timestamp("external_updated_at", { withTimezone: true }),
     /** Origine de la réponse : saisie dans ALTAIR, lue chez Google, ou publiée automatiquement par ALTAIR. */
     replyOrigin: text("reply_origin"),
+    /** Photos jointes à l'avis chez Google (`reviewMediaItems`) : adresses des miniatures, relues à chaque synchronisation. */
+    photos: jsonb("photos").$type<{ url: string; label: string | null; video: boolean }[]>(),
     createdAt: createdAt(),
   },
   (t) => [
@@ -975,6 +977,8 @@ export const reviewPublications = pgTable(
      * même si la publication automatique de cette note est désactivée ; null = publication automatique des nouveaux avis.
      */
     requestedBy: uuid("requested_by").references(() => users.id, { onDelete: "set null" }),
+    /** Réponse déjà en ligne qu'une personne a demandé de remplacer : seule cette réponse-là peut être écrasée chez Google. */
+    replaces: text("replaces"),
     createdAt: createdAt(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
@@ -2111,6 +2115,43 @@ export const mediaAssets = pgTable(
     check("media_assets_mime_ck", sql`${t.mime} IN ('image/jpeg', 'image/png', 'image/webp')`),
     check("media_assets_size_ck", sql`${t.size} BETWEEN 1 AND 5242880`),
     check("media_assets_title_ck", sql`char_length(${t.title}) BETWEEN 1 AND 120`),
+  ],
+);
+
+/** Photos envoyées par une personne dans la galerie de la fiche Google (`accounts.locations.media`) : une ligne par photo et par fiche. */
+export const googleListingPhotos = pgTable(
+  "google_listing_photos",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    organizationId: uuid("organization_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    establishmentId: uuid("establishment_id")
+      .notNull()
+      .references(() => establishments.id, { onDelete: "cascade" }),
+    mediaId: uuid("media_id")
+      .notNull()
+      .references(() => mediaAssets.id, { onDelete: "cascade" }),
+    /** Fiche Google visée (« accounts/…/locations/… ») : une photo se renvoie si la fiche change. */
+    locationName: text("location_name").notNull(),
+    category: text("category").notNull(),
+    status: text("status").notNull(),
+    googleName: text("google_name"),
+    lastError: text("last_error"),
+    sentBy: uuid("sent_by").references(() => users.id, { onDelete: "set null" }),
+    createdAt: createdAt(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("google_listing_photos_uq").on(t.establishmentId, t.locationName, t.mediaId),
+    index("google_listing_photos_org_idx").on(t.organizationId),
+    index("google_listing_photos_media_idx").on(t.mediaId),
+    index("google_listing_photos_sent_by_idx").on(t.sentBy),
+    check("google_listing_photos_status_ck", sql`${t.status} IN ('envoi', 'envoyee', 'echec')`),
+    check(
+      "google_listing_photos_category_ck",
+      sql`${t.category} IN ('FOOD_AND_DRINK', 'MENU', 'INTERIOR', 'EXTERIOR', 'AT_WORK', 'TEAMS', 'ADDITIONAL')`,
+    ),
   ],
 );
 

@@ -270,7 +270,7 @@ export async function accountsToConnect(
         ? "Lecture Gmail en attente de validation par Google : en mode test, adresses testeuses seulement."
         : gcfg.reason,
     action: { label: boxes.length ? "Voir les boîtes" : "Relier une boîte Gmail", href: "/boite-mail/boites" },
-    fallback: { label: "Déposer une facture en PDF", href: "/documents" },
+    fallback: { label: "Déposer une facture en PDF", href: "/administratif/documents" },
   });
 
   const meta = connState(by("meta"));

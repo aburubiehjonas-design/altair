@@ -61,7 +61,10 @@ export default async function PresencePage({
       )}
 
       <div className="mb-6 grid grid-cols-1 items-start gap-4 lg:grid-cols-[280px_1fr]">
-        <FigureCard figure={p.score} emphasis />
+        <div>
+          <h2 className="sr-only">Chiffres clés</h2>
+          <FigureCard figure={p.score} emphasis />
+        </div>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-3" data-platforms>
           {p.platforms.map((pl) => (
             <Card key={pl.platform} data-platform={pl.platform}>

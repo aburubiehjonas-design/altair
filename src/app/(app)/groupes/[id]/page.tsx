@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
-import { hasPermission } from "@/lib/auth/permissions";
+import { PermissionDeniedError, hasPermission } from "@/lib/auth/permissions";
 import { GroupBookingError, getGroupBooking } from "@/lib/services/marketing/group-bookings";
 import { paidPax, serviceLabel, stateLabel, totalMismatch, vatSummary } from "@/lib/groups/club";
 import { Money, formatEUR } from "@/lib/finance";
@@ -45,7 +45,7 @@ export default async function GroupePage({ params }: { params: Promise<{ id: str
   try {
     d = await getGroupBooking(s.ctx, (await params).id);
   } catch (e) {
-    if (e instanceof GroupBookingError)
+    if (e instanceof GroupBookingError || e instanceof PermissionDeniedError)
       return (
         <EmptyState
           title={e.message}

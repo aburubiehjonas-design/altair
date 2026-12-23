@@ -161,7 +161,9 @@ export function readHoursForm(get: (k: string) => string): WeekHours {
       if (!open && !close) continue;
       if (!TIME_RE.test(open) || !TIME_RE.test(close))
         throw new GoogleError(`${DAY_LABELS[d]} : indiquez l'heure d'ouverture et de fermeture (HH:MM).`);
-      if (open === close) throw new GoogleError(`${DAY_LABELS[d]} : ouverture et fermeture identiques.`);
+      // 00:00 – 00:00 = ouvert 24 h sur 24 (Google : 0 h → 24 h le même jour).
+      if (open === close && open !== "00:00")
+        throw new GoogleError(`${DAY_LABELS[d]} : ouverture et fermeture identiques.`);
       w[d].push({ open, close });
     }
   for (const d of DAYS) w[d].sort((a, b) => a.open.localeCompare(b.open));
@@ -354,7 +356,7 @@ export function buildFichePatch(
         specialHourPeriods: days.map((d) => {
           const startDate = toDate(d.date, true);
           if (d.closed) return { startDate, closed: true };
-          if (!TIME_RE.test(d.open) || !TIME_RE.test(d.close) || d.open === d.close)
+          if (!TIME_RE.test(d.open) || !TIME_RE.test(d.close) || (d.open === d.close && d.open !== "00:00"))
             throw new GoogleError(`${d.date} : indiquez l'ouverture et la fermeture (HH:MM), ou cochez « Fermé ».`);
           const overnight = d.close !== "00:00" && d.close <= d.open;
           return {

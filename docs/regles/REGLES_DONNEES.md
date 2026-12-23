@@ -11,7 +11,7 @@ FOREIGN KEY (organization_id, <colonne>) REFERENCES <parent>(organization_id, id
 ```
 
 - Liste exacte (406 clés) : `src/lib/db/org-keys.ts`, nommées `<table>_<colonne>_org_fk`.
-- La clé simple d'origine reste (elle porte `ON DELETE CASCADE / SET NULL / RESTRICT`). La clé composée ne fait que refuser le mélange : `CASCADE` si la clé simple cascade, sinon `NO ACTION`.
+- La clé simple d'origine reste (elle porte `ON DELETE CASCADE / SET NULL / RESTRICT`). La clé composée ne fait que refuser le mélange : `CASCADE` si la clé simple cascade, `SET NULL (<colonne>)` si elle vide la colonne (migration 0306), sinon `NO ACTION`. Jamais `NO ACTION` à côté d'un `SET NULL` : l'ordre d'exécution change après une restauration et la suppression du parent serait refusée (test).
 - Migration auto-adaptative : posée `NOT VALID` puis validée ; si une ligne existante mélange deux organisations, la clé n'est pas posée (message NOTICE dans le journal de migration) et rien n'est modifié ni supprimé.
 - Tout nouveau lien entre deux tables de restaurant pose sa clé dans sa migration et s'ajoute à `ORG_KEYS` : le test le refuse sinon. Exceptions écrites dans `ORG_KEYS_EXEMPT` : `company_holdings` (une participation peut viser une société d'un autre client).
 - Le parent a besoin d'un index unique : créer `<parent>_id_org_uq` sur `(id, organization_id)`, dans cet ordre. L'ordre inverse change le tri des listes lues sans `ORDER BY`.

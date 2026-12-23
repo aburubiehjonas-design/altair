@@ -3,10 +3,9 @@ import { uneSeuleFois } from "@/lib/web/une-seule-fois";
 import { revalidatePath } from "next/cache";
 import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
-import { guessDocument, type DocumentGuess } from "@/lib/administratif/read-document";
-import { pdfText } from "@/lib/business-docs/date-detect";
 import { MAX_DOC_BYTES, setDocumentArchived } from "@/lib/services/finance/business-docs";
-import { depositPiece, setDocumentDates } from "@/lib/services/administratif/administratif-documents";
+import { readDeposit, type DepositReading } from "@/lib/services/administratif/administratif-lecture";
+import { depositPiece, editDocument } from "@/lib/services/administratif/administratif-documents";
 import { DomainError } from "@/lib/errors";
 import type { FormState } from "@/components/ui/action-form";
 import { ZodError } from "zod";
@@ -22,17 +21,12 @@ function fail(e: unknown): FormState {
 const refresh = () => revalidatePath("/administratif", "layout");
 
 /** Lit le document choisi pour proposer son nom et ses dates (rien n'est enregistré, rien ne sort d'ALTAIR). */
-export async function readDocumentAction(f: FormData): Promise<DocumentGuess> {
+export async function readDocumentAction(f: FormData): Promise<DepositReading | null> {
   f = asForm(f);
-  await requirePage("documents.manage");
+  const s = await requirePage("documents.manage");
   const file = f.get("file");
-  if (!(file instanceof File) || !file.size || file.size > MAX_DOC_BYTES)
-    return { piece: null, issuedOn: null, expiresOn: null };
-  try {
-    return guessDocument(pdfText(new Uint8Array(await file.arrayBuffer())), file.name);
-  } catch {
-    return guessDocument("", file.name);
-  }
+  if (!(file instanceof File) || !file.size || file.size > MAX_DOC_BYTES) return null;
+  return readDeposit(s.ctx, { fileName: file.name, bytes: new Uint8Array(await file.arrayBuffer()) });
 }
 
 export async function depositAction(_p: FormState, f: FormData): Promise<FormState> {
@@ -66,16 +60,38 @@ export async function depositAction(_p: FormState, f: FormData): Promise<FormSta
   });
 }
 
-export async function saveDatesAction(_p: FormState, f: FormData): Promise<FormState> {
+export async function editDocumentAction(_p: FormState, f: FormData): Promise<FormState> {
   f = asForm(f);
   const s = await requirePage("documents.manage");
   try {
-    await setDocumentDates(s.ctx, str(f, "id"), { issuedOn: str(f, "issuedOn"), expiresOn: str(f, "expiresOn") });
+    await editDocument(s.ctx, str(f, "id"), {
+      title: str(f, "title"),
+      party: str(f, "party"),
+      reference: str(f, "reference"),
+      issuedOn: str(f, "issuedOn"),
+      expiresOn: str(f, "expiresOn"),
+      noticeOn: str(f, "noticeOn"),
+      reminderDays: str(f, "reminderDays"),
+      annualCost: str(f, "annualCost"),
+      notes: str(f, "notes"),
+    });
   } catch (e) {
     return fail(e);
   }
   refresh();
-  return { status: "success", message: "Dates enregistrées." };
+  return { status: "success", message: "Modifications enregistrées." };
+}
+
+export async function restoreDocumentAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
+  const s = await requirePage("documents.manage");
+  try {
+    await setDocumentArchived(s.ctx, str(f, "id"), false);
+  } catch (e) {
+    return fail(e);
+  }
+  refresh();
+  return { status: "success", message: "Document remis en place." };
 }
 
 export async function archiveDocumentAction(_p: FormState, f: FormData): Promise<FormState> {

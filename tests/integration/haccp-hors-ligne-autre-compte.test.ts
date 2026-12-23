@@ -9,6 +9,7 @@ import { makeTenant, resetTestDatabase } from "./helpers";
 
 /** Audit du 23/12, tour 22 : une tablette partagée garde une saisie faite sans réseau, puis un autre compte s'y connecte. */
 const session = vi.hoisted(() => ({ ctx: null as unknown }));
+vi.mock("server-only", () => ({}));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("@/lib/auth/session", () => ({
   currentSession: async () => ({ ctx: session.ctx }),

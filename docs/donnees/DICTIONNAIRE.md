@@ -5,7 +5,7 @@ Fichier généré par `pnpm db:dictionnaire` (scripts/dictionnaire-donnees.ts) d
 `src/lib/db/schema/`. Colonnes « personnel » et « secret » : même classement qu'Admin ALTAIR › Base de données
 (jamais affichées en clair).
 
-315 tables, 4203 colonnes, 1426 clés étrangères, 1502 index, 582 contrôles, 141 déclencheurs.
+316 tables, 4217 colonnes, 1432 clés étrangères, 1507 index, 584 contrôles, 141 déclencheurs.
 
 | Domaine | Tables | Schéma des relations |
 |---|---|---|
@@ -15,7 +15,7 @@ Fichier généré par `pnpm db:dictionnaire` (scripts/dictionnaire-donnees.ts) d
 | [HACCP et hygiène](#haccp) | 57 | [erd/haccp.mmd](erd/haccp.mmd) |
 | [Achats et stocks](#achats) | 61 | [erd/achats.mmd](erd/achats.mmd) |
 | [Finance et ventes](#finance) | 35 | [erd/finance.mmd](erd/finance.mmd) |
-| [Clients et marketing](#clients) | 51 | [erd/clients.mmd](erd/clients.mmd) |
+| [Clients et marketing](#clients) | 52 | [erd/clients.mmd](erd/clients.mmd) |
 | [Outils et automatisations](#outils) | 24 | [erd/outils.mmd](erd/outils.mmd) |
 
 <a id="securite"></a>
@@ -322,7 +322,7 @@ Registre des demandes RGPD (accès, rectification, effacement, opposition).
 | `created_at` | timestamptz | non | `now()` |  |
 | `updated_at` | timestamptz | non | `now()` |  |
 
-Clés étrangères : `created_by` → users(id), suppression mise à vide ; `customer_id` → customers(id), suppression mise à vide ; `employee_id` → employees(id), suppression mise à vide ; `establishment_id` → establishments(id), suppression refusée ; `handled_by` → users(id), suppression mise à vide ; `organization_id` → organizations(id), suppression en cascade ; `organization_id, customer_id` → customers(organization_id, id), suppression aucune action ; `organization_id, employee_id` → employees(organization_id, id), suppression aucune action ; `organization_id, establishment_id` → establishments(organization_id, id), suppression aucune action.
+Clés étrangères : `created_by` → users(id), suppression mise à vide ; `customer_id` → customers(id), suppression mise à vide ; `employee_id` → employees(id), suppression mise à vide ; `establishment_id` → establishments(id), suppression refusée ; `handled_by` → users(id), suppression mise à vide ; `organization_id` → organizations(id), suppression en cascade ; `organization_id, customer_id` → customers(organization_id, id), suppression mise à vide ; `organization_id, employee_id` → employees(organization_id, id), suppression mise à vide ; `organization_id, establishment_id` → establishments(organization_id, id), suppression aucune action.
 
 Index : `privacy_requests_created_by_fkx` `btree (created_by)` ; `privacy_requests_customer_id_fk_idx` `btree (customer_id)` ; `privacy_requests_employee_id_fk_idx` `btree (employee_id)` ; `privacy_requests_establishment_id_fk_idx` `btree (establishment_id)` ; `privacy_requests_handled_by_fkx` `btree (handled_by)` ; `privacy_requests_org_idx` `btree (organization_id, status, received_on)` ; `privacy_requests_pkey` (clé primaire) `btree (id)`.
 
@@ -486,7 +486,7 @@ Tablettes de l'établissement (v0.154) : borne de pointage ou tablette HACCP app
 | `signature_on_punch` | boolean | non | `false` |  |
 | `service_user_id` | uuid | oui |  |  |
 
-Clés étrangères : `created_by` → users(id), suppression aucune action ; `establishment_id` → establishments(id), suppression en cascade ; `operator_employee_id` → employees(id), suppression mise à vide ; `organization_id` → organizations(id), suppression en cascade ; `organization_id, establishment_id` → establishments(organization_id, id), suppression en cascade ; `organization_id, operator_employee_id` → employees(organization_id, id), suppression aucune action ; `service_user_id` → users(id), suppression mise à vide.
+Clés étrangères : `created_by` → users(id), suppression aucune action ; `establishment_id` → establishments(id), suppression en cascade ; `operator_employee_id` → employees(id), suppression mise à vide ; `organization_id` → organizations(id), suppression en cascade ; `organization_id, establishment_id` → establishments(organization_id, id), suppression en cascade ; `organization_id, operator_employee_id` → employees(organization_id, id), suppression mise à vide ; `service_user_id` → users(id), suppression mise à vide.
 
 Index : `tablet_devices_created_by_fkx` `btree (created_by)` ; `tablet_devices_establishment_id_fk_idx` `btree (establishment_id)` ; `tablet_devices_operator_employee_id_fk_idx` `btree (operator_employee_id)` ; `tablet_devices_org_idx` `btree (organization_id, establishment_id)` ; `tablet_devices_pairing_uq` (unique) `btree (pairing_code_hash)` ; `tablet_devices_pkey` (clé primaire) `btree (id)` ; `tablet_devices_service_user_id_fkx` `btree (service_user_id)` ; `tablet_devices_token_uq` (unique) `btree (token_hash)`.
 
@@ -888,7 +888,7 @@ Historique des envois du centre de notifications, canal par canal (cloche, e-mai
 | `sent_at` | timestamptz | oui |  |  |
 | `created_at` | timestamptz | non | `now()` |  |
 
-Clés étrangères : `email_outbox_id` → email_outbox(id), suppression mise à vide ; `notification_id` → notifications(id), suppression mise à vide ; `organization_id` → organizations(id), suppression en cascade ; `organization_id, email_outbox_id` → email_outbox(organization_id, id), suppression aucune action ; `organization_id, notification_id` → notifications(organization_id, id), suppression aucune action ; `organization_id, push_subscription_id` → push_subscriptions(organization_id, id), suppression aucune action ; `push_subscription_id` → push_subscriptions(id), suppression mise à vide ; `user_id` → users(id), suppression en cascade.
+Clés étrangères : `email_outbox_id` → email_outbox(id), suppression mise à vide ; `notification_id` → notifications(id), suppression mise à vide ; `organization_id` → organizations(id), suppression en cascade ; `organization_id, email_outbox_id` → email_outbox(organization_id, id), suppression mise à vide ; `organization_id, notification_id` → notifications(organization_id, id), suppression mise à vide ; `organization_id, push_subscription_id` → push_subscriptions(organization_id, id), suppression mise à vide ; `push_subscription_id` → push_subscriptions(id), suppression mise à vide ; `user_id` → users(id), suppression en cascade.
 
 Index : `notification_deliveries_email_outbox_id_fk_idx` `btree (email_outbox_id)` ; `notification_deliveries_notification_id_fk_idx` `btree (notification_id)` ; `notification_deliveries_org_idx` `btree (organization_id, created_at)` ; `notification_deliveries_pending_idx` `btree (channel, status)` ; `notification_deliveries_pkey` (clé primaire) `btree (id)` ; `notification_deliveries_push_subscription_id_fk_idx` `btree (push_subscription_id)` ; `notification_deliveries_user_id_fkx` `btree (user_id)` ; `notification_deliveries_user_idx` `btree (organization_id, user_id, created_at)`.
 
@@ -1130,7 +1130,7 @@ Candidat : suivi par étape jusqu'à l'embauche (fiche salarié créée) ou au r
 | `updated_at` | timestamptz | oui |  |  |
 | `created_at` | timestamptz | non | `now()` |  |
 
-Clés étrangères : `created_by` → users(id), suppression aucune action ; `employee_id` → employees(id), suppression mise à vide ; `establishment_id` → establishments(id), suppression en cascade ; `job_opening_id` → job_openings(id), suppression mise à vide ; `organization_id` → organizations(id), suppression en cascade ; `organization_id, employee_id` → employees(organization_id, id), suppression aucune action ; `organization_id, establishment_id` → establishments(organization_id, id), suppression en cascade ; `organization_id, job_opening_id` → job_openings(organization_id, id), suppression aucune action.
+Clés étrangères : `created_by` → users(id), suppression aucune action ; `employee_id` → employees(id), suppression mise à vide ; `establishment_id` → establishments(id), suppression en cascade ; `job_opening_id` → job_openings(id), suppression mise à vide ; `organization_id` → organizations(id), suppression en cascade ; `organization_id, employee_id` → employees(organization_id, id), suppression mise à vide ; `organization_id, establishment_id` → establishments(organization_id, id), suppression en cascade ; `organization_id, job_opening_id` → job_openings(organization_id, id), suppression mise à vide.
 
 Index : `candidates_created_by_fkx` `btree (created_by)` ; `candidates_employee_id_fk_idx` `btree (employee_id)` ; `candidates_establishment_id_fk_idx` `btree (establishment_id)` ; `candidates_opening_idx` `btree (job_opening_id)` ; `candidates_org_idx` `btree (organization_id, establishment_id, stage)` ; `candidates_pkey` (clé primaire) `btree (id)`.
 
@@ -1338,7 +1338,7 @@ Fichiers du salarié déposés par la direction (bulletins de paie, pièces, doc
 | `sha256` | text | oui |  |  |
 | `duplicate_of_id` | uuid | oui |  |  |
 
-Clés étrangères : `duplicate_of_id` → employee_files(id), suppression mise à vide ; `employee_id` → employees(id), suppression en cascade ; `organization_id` → organizations(id), suppression en cascade ; `organization_id, duplicate_of_id` → employee_files(organization_id, id), suppression aucune action ; `organization_id, employee_id` → employees(organization_id, id), suppression en cascade ; `uploaded_by` → users(id), suppression aucune action.
+Clés étrangères : `duplicate_of_id` → employee_files(id), suppression mise à vide ; `employee_id` → employees(id), suppression en cascade ; `organization_id` → organizations(id), suppression en cascade ; `organization_id, duplicate_of_id` → employee_files(organization_id, id), suppression mise à vide ; `organization_id, employee_id` → employees(organization_id, id), suppression en cascade ; `uploaded_by` → users(id), suppression aucune action.
 
 Index : `employee_files_duplicate_of_id_fk_idx` `btree (duplicate_of_id)` ; `employee_files_emp_idx` `btree (employee_id)` ; `employee_files_id_org_uq` (unique) `btree (id, organization_id)` ; `employee_files_pkey` (clé primaire) `btree (id)` ; `employee_files_sha_idx` `btree (organization_id, sha256)` ; `employee_files_uploaded_by_fkx` `btree (uploaded_by)`.
 
@@ -1367,7 +1367,7 @@ Mutuelle d'entreprise (v0.211) : adhésion ou dispense d'un salarié, rattachée
 | `created_by` | uuid | non |  |  |
 | `created_at` | timestamptz | non | `now()` |  |
 
-Clés étrangères : `contract_id` → employee_contracts(id), suppression mise à vide ; `created_by` → users(id), suppression aucune action ; `employee_id` → employees(id), suppression en cascade ; `organization_id` → organizations(id), suppression en cascade ; `organization_id, contract_id` → employee_contracts(organization_id, id), suppression aucune action ; `organization_id, employee_id` → employees(organization_id, id), suppression en cascade.
+Clés étrangères : `contract_id` → employee_contracts(id), suppression mise à vide ; `created_by` → users(id), suppression aucune action ; `employee_id` → employees(id), suppression en cascade ; `organization_id` → organizations(id), suppression en cascade ; `organization_id, contract_id` → employee_contracts(organization_id, id), suppression mise à vide ; `organization_id, employee_id` → employees(organization_id, id), suppression en cascade.
 
 Index : `employee_health_coverages_contract_idx` `btree (contract_id)` ; `employee_health_coverages_created_by_fkx` `btree (created_by)` ; `employee_health_coverages_emp_idx` `btree (employee_id, start_date)` ; `employee_health_coverages_org_idx` `btree (organization_id, employee_id)` ; `employee_health_coverages_pkey` (clé primaire) `btree (id)`.
 
@@ -1407,7 +1407,7 @@ Entretien (annuel, professionnel, état des lieux à 6 ans, fin de période d'es
 | `reviewer_signed_at` | timestamptz | oui |  |  |
 | `reviewer_signed_by` | uuid | oui |  |  |
 
-Clés étrangères : `created_by` → users(id), suppression aucune action ; `employee_id` → employees(id), suppression en cascade ; `file_id` → employee_files(id), suppression mise à vide ; `organization_id` → organizations(id), suppression en cascade ; `organization_id, employee_id` → employees(organization_id, id), suppression en cascade ; `organization_id, file_id` → employee_files(organization_id, id), suppression aucune action ; `reviewer_id` → users(id), suppression mise à vide ; `reviewer_signed_by` → users(id), suppression mise à vide.
+Clés étrangères : `created_by` → users(id), suppression aucune action ; `employee_id` → employees(id), suppression en cascade ; `file_id` → employee_files(id), suppression mise à vide ; `organization_id` → organizations(id), suppression en cascade ; `organization_id, employee_id` → employees(organization_id, id), suppression en cascade ; `organization_id, file_id` → employee_files(organization_id, id), suppression mise à vide ; `reviewer_id` → users(id), suppression mise à vide ; `reviewer_signed_by` → users(id), suppression mise à vide.
 
 Index : `employee_reviews_created_by_fkx` `btree (created_by)` ; `employee_reviews_emp_idx` `btree (organization_id, employee_id)` ; `employee_reviews_employee_id_fk_idx` `btree (employee_id)` ; `employee_reviews_file_id_fk_idx` `btree (file_id)` ; `employee_reviews_pkey` (clé primaire) `btree (id)` ; `employee_reviews_reviewer_id_fkx` `btree (reviewer_id)` ; `employee_reviews_reviewer_signed_by_fkx` `btree (reviewer_signed_by)`.
 
@@ -1484,7 +1484,7 @@ Formation d'un salarié (prévue ou réalisée), avec échéance de recyclage et
 | `updated_at` | timestamptz | oui |  |  |
 | `created_at` | timestamptz | non | `now()` |  |
 
-Clés étrangères : `created_by` → users(id), suppression aucune action ; `employee_id` → employees(id), suppression en cascade ; `file_id` → employee_files(id), suppression mise à vide ; `organization_id` → organizations(id), suppression en cascade ; `organization_id, employee_id` → employees(organization_id, id), suppression en cascade ; `organization_id, file_id` → employee_files(organization_id, id), suppression aucune action.
+Clés étrangères : `created_by` → users(id), suppression aucune action ; `employee_id` → employees(id), suppression en cascade ; `file_id` → employee_files(id), suppression mise à vide ; `organization_id` → organizations(id), suppression en cascade ; `organization_id, employee_id` → employees(organization_id, id), suppression en cascade ; `organization_id, file_id` → employee_files(organization_id, id), suppression mise à vide.
 
 Index : `employee_trainings_created_by_fkx` `btree (created_by)` ; `employee_trainings_emp_idx` `btree (organization_id, employee_id)` ; `employee_trainings_employee_id_fk_idx` `btree (employee_id)` ; `employee_trainings_file_id_fk_idx` `btree (file_id)` ; `employee_trainings_pkey` (clé primaire) `btree (id)`.
 
@@ -1541,7 +1541,7 @@ Titres de transport public (audit RH du 20/12, Navigo et transports) : un abonne
 | `created_by` | uuid | non |  |  |
 | `created_at` | timestamptz | non | `now()` |  |
 
-Clés étrangères : `created_by` → users(id), suppression aucune action ; `employee_id` → employees(id), suppression en cascade ; `file_id` → employee_files(id), suppression mise à vide ; `organization_id` → organizations(id), suppression en cascade ; `organization_id, employee_id` → employees(organization_id, id), suppression en cascade ; `organization_id, file_id` → employee_files(organization_id, id), suppression aucune action ; `reviewed_by` → users(id), suppression aucune action.
+Clés étrangères : `created_by` → users(id), suppression aucune action ; `employee_id` → employees(id), suppression en cascade ; `file_id` → employee_files(id), suppression mise à vide ; `organization_id` → organizations(id), suppression en cascade ; `organization_id, employee_id` → employees(organization_id, id), suppression en cascade ; `organization_id, file_id` → employee_files(organization_id, id), suppression mise à vide ; `reviewed_by` → users(id), suppression aucune action.
 
 Index : `employee_transport_passes_created_by_idx` `btree (created_by)` ; `employee_transport_passes_emp_idx` `btree (employee_id, cover_start)` ; `employee_transport_passes_file_idx` `btree (file_id)` ; `employee_transport_passes_org_idx` `btree (organization_id, cover_end)` ; `employee_transport_passes_pkey` (clé primaire) `btree (id)` ; `employee_transport_passes_reviewed_by_idx` `btree (reviewed_by)`.
 
@@ -1622,7 +1622,7 @@ Salarié (ou dirigeant) d'un établissement.
 | `work_permits` | jsonb | non | `'[]'::jsonb` | personnel |
 | `anonymized_at` | timestamptz | oui |  |  |
 
-Clés étrangères : `establishment_id` → establishments(id), suppression refusée ; `manager_id` → employees(id), suppression mise à vide ; `organization_id` → organizations(id), suppression en cascade ; `organization_id, establishment_id` → establishments(organization_id, id), suppression aucune action ; `organization_id, manager_id` → employees(organization_id, id), suppression aucune action ; `user_id` → users(id), suppression mise à vide.
+Clés étrangères : `establishment_id` → establishments(id), suppression refusée ; `manager_id` → employees(id), suppression mise à vide ; `organization_id` → organizations(id), suppression en cascade ; `organization_id, establishment_id` → establishments(organization_id, id), suppression aucune action ; `organization_id, manager_id` → employees(organization_id, id), suppression mise à vide ; `user_id` → users(id), suppression mise à vide.
 
 Index : `employees_establishment_id_fk_idx` `btree (establishment_id)` ; `employees_manager_idx` `btree (manager_id)` ; `employees_org_id_uq` (unique) `btree (organization_id, id)` ; `employees_org_idx` `btree (organization_id, establishment_id)` ; `employees_pkey` (clé primaire) `btree (id)` ; `employees_registry_uq` (unique) `btree (organization_id, registry_number)` ; `employees_user_id_fkx` `btree (user_id)`.
 
@@ -1830,7 +1830,7 @@ Parcours d'intégration d'un salarié : une ligne par étape, cochée à la main
 | `done_how` | text | oui |  |  |
 | `created_at` | timestamptz | non | `now()` |  |
 
-Clés étrangères : `done_by` → users(id), suppression mise à vide ; `employee_id` → employees(id), suppression en cascade ; `organization_id` → organizations(id), suppression en cascade ; `organization_id, employee_id` → employees(organization_id, id), suppression en cascade ; `organization_id, step_id` → onboarding_steps(organization_id, id), suppression aucune action ; `step_id` → onboarding_steps(id), suppression mise à vide.
+Clés étrangères : `done_by` → users(id), suppression mise à vide ; `employee_id` → employees(id), suppression en cascade ; `organization_id` → organizations(id), suppression en cascade ; `organization_id, employee_id` → employees(organization_id, id), suppression en cascade ; `organization_id, step_id` → onboarding_steps(organization_id, id), suppression mise à vide ; `step_id` → onboarding_steps(id), suppression mise à vide.
 
 Index : `onboarding_items_done_by_fkx` `btree (done_by)` ; `onboarding_items_emp_idx` `btree (organization_id, employee_id)` ; `onboarding_items_employee_id_fk_idx` `btree (employee_id)` ; `onboarding_items_pkey` (clé primaire) `btree (id)` ; `onboarding_items_step_id_fk_idx` `btree (step_id)` ; `onboarding_items_step_uq` (unique) `btree (employee_id, step_id) WHERE (step_id IS NOT NULL)`.
 
@@ -2380,7 +2380,7 @@ Signature électronique simple d'un document RH par le salarié : lien personnel
 | `job_sheet_id` | uuid | oui |  |  |
 | `job_sheet_version` | integer | oui |  |  |
 
-Clés étrangères : `created_by` → users(id), suppression aucune action ; `employee_id` → employees(id), suppression en cascade ; `establishment_id` → establishments(id), suppression en cascade ; `file_id` → employee_files(id), suppression mise à vide ; `job_sheet_id` → job_sheets(id), suppression mise à vide ; `organization_id` → organizations(id), suppression en cascade ; `organization_id, employee_id` → employees(organization_id, id), suppression en cascade ; `organization_id, establishment_id` → establishments(organization_id, id), suppression en cascade ; `organization_id, file_id` → employee_files(organization_id, id), suppression aucune action ; `organization_id, job_sheet_id` → job_sheets(organization_id, id), suppression aucune action.
+Clés étrangères : `created_by` → users(id), suppression aucune action ; `employee_id` → employees(id), suppression en cascade ; `establishment_id` → establishments(id), suppression en cascade ; `file_id` → employee_files(id), suppression mise à vide ; `job_sheet_id` → job_sheets(id), suppression mise à vide ; `organization_id` → organizations(id), suppression en cascade ; `organization_id, employee_id` → employees(organization_id, id), suppression en cascade ; `organization_id, establishment_id` → establishments(organization_id, id), suppression en cascade ; `organization_id, file_id` → employee_files(organization_id, id), suppression mise à vide ; `organization_id, job_sheet_id` → job_sheets(organization_id, id), suppression mise à vide.
 
 Index : `signature_requests_created_by_fkx` `btree (created_by)` ; `signature_requests_emp_idx` `btree (employee_id)` ; `signature_requests_establishment_id_fk_idx` `btree (establishment_id)` ; `signature_requests_file_id_fk_idx` `btree (file_id)` ; `signature_requests_job_sheet_idx` `btree (job_sheet_id)` ; `signature_requests_organization_id_fk_idx` `btree (organization_id)` ; `signature_requests_pkey` (clé primaire) `btree (id)` ; `signature_requests_token_uq` (unique) `btree (token_hash)`.
 
@@ -2436,7 +2436,7 @@ Repas du personnel saisi depuis la fiche technique du plat : offert, au coût de
 | `cancel_reason` | text | oui |  | personnel |
 | `created_at` | timestamptz | non | `now()` |  |
 
-Clés étrangères : `cancelled_by` → users(id), suppression aucune action ; `created_by` → users(id), suppression aucune action ; `employee_id` → employees(id), suppression refusée ; `establishment_id` → establishments(id), suppression refusée ; `organization_id` → organizations(id), suppression en cascade ; `organization_id, employee_id` → employees(organization_id, id), suppression aucune action ; `organization_id, establishment_id` → establishments(organization_id, id), suppression aucune action ; `organization_id, recipe_id` → recipes(organization_id, id), suppression aucune action ; `recipe_id` → recipes(id), suppression mise à vide.
+Clés étrangères : `cancelled_by` → users(id), suppression aucune action ; `created_by` → users(id), suppression aucune action ; `employee_id` → employees(id), suppression refusée ; `establishment_id` → establishments(id), suppression refusée ; `organization_id` → organizations(id), suppression en cascade ; `organization_id, employee_id` → employees(organization_id, id), suppression aucune action ; `organization_id, establishment_id` → establishments(organization_id, id), suppression aucune action ; `organization_id, recipe_id` → recipes(organization_id, id), suppression mise à vide ; `recipe_id` → recipes(id), suppression mise à vide.
 
 Index : `staff_meals_cancelled_by_fkx` `btree (cancelled_by)` ; `staff_meals_created_by_fkx` `btree (created_by)` ; `staff_meals_emp_idx` `btree (employee_id, meal_date)` ; `staff_meals_est_idx` `btree (organization_id, establishment_id, meal_date)` ; `staff_meals_establishment_id_fk_idx` `btree (establishment_id)` ; `staff_meals_pkey` (clé primaire) `btree (id)` ; `staff_meals_recipe_id_fk_idx` `btree (recipe_id)`.
 
@@ -2784,7 +2784,7 @@ Méthodes de refroidissement rapide de l'établissement (v0.325) : cellule, bain
 | `created_by` | uuid | non |  |  |
 | `created_at` | timestamptz | non | `now()` |  |
 
-Clés étrangères : `created_by` → users(id), suppression aucune action ; `equipment_id` → equipment(id), suppression mise à vide ; `establishment_id` → establishments(id), suppression refusée ; `organization_id` → organizations(id), suppression en cascade ; `organization_id, equipment_id` → equipment(organization_id, id), suppression aucune action ; `organization_id, establishment_id` → establishments(organization_id, id), suppression aucune action.
+Clés étrangères : `created_by` → users(id), suppression aucune action ; `equipment_id` → equipment(id), suppression mise à vide ; `establishment_id` → establishments(id), suppression refusée ; `organization_id` → organizations(id), suppression en cascade ; `organization_id, equipment_id` → equipment(organization_id, id), suppression mise à vide ; `organization_id, establishment_id` → establishments(organization_id, id), suppression aucune action.
 
 Index : `cooling_methods_created_by_fkx` `btree (created_by)` ; `cooling_methods_equipment_idx` `btree (equipment_id)` ; `cooling_methods_est_idx` `btree (establishment_id)` ; `cooling_methods_id_org_uq` (unique) `btree (id, organization_id)` ; `cooling_methods_org_idx` `btree (organization_id, establishment_id)` ; `cooling_methods_pkey` (clé primaire) `btree (id)`.
 
@@ -3363,7 +3363,7 @@ Contrôles : `inspection_shares_scope_ck` `CHECK (((scope = ANY (ARRAY['conformi
 | `prepared_by` | text | oui |  |  |
 | `original_date_kind` | text | oui |  |  |
 
-Clés étrangères : `cancelled_by` → users(id), suppression aucune action ; `establishment_id` → establishments(id), suppression refusée ; `item_id` → purchase_items(id), suppression mise à vide ; `organization_id` → organizations(id), suppression en cascade ; `organization_id, establishment_id` → establishments(organization_id, id), suppression aucune action ; `organization_id, item_id` → purchase_items(organization_id, id), suppression aucune action ; `organization_id, recipe_id` → recipes(organization_id, id), suppression aucune action ; `organization_id, trace_label_id` → trace_labels(organization_id, id), suppression aucune action ; `printed_by` → users(id), suppression aucune action ; `recipe_id` → recipes(id), suppression mise à vide ; `trace_label_id` → trace_labels(id), suppression mise à vide.
+Clés étrangères : `cancelled_by` → users(id), suppression aucune action ; `establishment_id` → establishments(id), suppression refusée ; `item_id` → purchase_items(id), suppression mise à vide ; `organization_id` → organizations(id), suppression en cascade ; `organization_id, establishment_id` → establishments(organization_id, id), suppression aucune action ; `organization_id, item_id` → purchase_items(organization_id, id), suppression mise à vide ; `organization_id, recipe_id` → recipes(organization_id, id), suppression mise à vide ; `organization_id, trace_label_id` → trace_labels(organization_id, id), suppression mise à vide ; `printed_by` → users(id), suppression aucune action ; `recipe_id` → recipes(id), suppression mise à vide ; `trace_label_id` → trace_labels(id), suppression mise à vide.
 
 Index : `kitchen_labels_cancelled_by_fkx` `btree (cancelled_by)` ; `kitchen_labels_est_idx` `btree (organization_id, establishment_id, produced_at)` ; `kitchen_labels_item_id_fk_idx` `btree (item_id)` ; `kitchen_labels_lot_uq` (unique) `btree (establishment_id, lot_number)` ; `kitchen_labels_pkey` (clé primaire) `btree (id)` ; `kitchen_labels_printed_by_fkx` `btree (printed_by)` ; `kitchen_labels_recipe_id_fk_idx` `btree (recipe_id)` ; `kitchen_labels_trace_label_id_fk_idx` `btree (trace_label_id)`.
 
@@ -3457,7 +3457,7 @@ Rôle non décrit dans le schéma.
 | `created_at` | timestamptz | non | `now()` |  |
 | `result_correction_reason` | text | oui |  | personnel |
 
-Clés étrangères : `cancelled_by` → users(id), suppression aucune action ; `contract_id` → lab_contracts(id), suppression mise à vide ; `establishment_id` → establishments(id), suppression en cascade ; `organization_id` → organizations(id), suppression en cascade ; `organization_id, contract_id` → lab_contracts(organization_id, id), suppression aucune action ; `organization_id, establishment_id` → establishments(organization_id, id), suppression en cascade ; `recorded_by` → users(id), suppression aucune action.
+Clés étrangères : `cancelled_by` → users(id), suppression aucune action ; `contract_id` → lab_contracts(id), suppression mise à vide ; `establishment_id` → establishments(id), suppression en cascade ; `organization_id` → organizations(id), suppression en cascade ; `organization_id, contract_id` → lab_contracts(organization_id, id), suppression mise à vide ; `organization_id, establishment_id` → establishments(organization_id, id), suppression en cascade ; `recorded_by` → users(id), suppression aucune action.
 
 Index : `lab_visits_cancelled_by_fkx` `btree (cancelled_by)` ; `lab_visits_contract_idx` `btree (contract_id)` ; `lab_visits_est_idx` `btree (establishment_id)` ; `lab_visits_id_org_uq` (unique) `btree (id, organization_id)` ; `lab_visits_org_idx` `btree (organization_id, establishment_id, visit_on)` ; `lab_visits_pkey` (clé primaire) `btree (id)` ; `lab_visits_recorded_by_fkx` `btree (recorded_by)`.
 
@@ -3744,7 +3744,7 @@ Passage du prestataire nuisibles (v0.172) : constat, nuisibles vus, mesures, sig
 | `cancel_reason` | text | oui |  | personnel |
 | `created_at` | timestamptz | non | `now()` |  |
 
-Clés étrangères : `cancelled_by` → users(id), suppression aucune action ; `contract_id` → pest_control_contracts(id), suppression mise à vide ; `corrective_action_id` → haccp_corrective_actions(id), suppression mise à vide ; `establishment_id` → establishments(id), suppression en cascade ; `organization_id` → organizations(id), suppression en cascade ; `organization_id, contract_id` → pest_control_contracts(organization_id, id), suppression aucune action ; `organization_id, corrective_action_id` → haccp_corrective_actions(organization_id, id), suppression aucune action ; `organization_id, establishment_id` → establishments(organization_id, id), suppression en cascade ; `recorded_by` → users(id), suppression aucune action.
+Clés étrangères : `cancelled_by` → users(id), suppression aucune action ; `contract_id` → pest_control_contracts(id), suppression mise à vide ; `corrective_action_id` → haccp_corrective_actions(id), suppression mise à vide ; `establishment_id` → establishments(id), suppression en cascade ; `organization_id` → organizations(id), suppression en cascade ; `organization_id, contract_id` → pest_control_contracts(organization_id, id), suppression mise à vide ; `organization_id, corrective_action_id` → haccp_corrective_actions(organization_id, id), suppression mise à vide ; `organization_id, establishment_id` → establishments(organization_id, id), suppression en cascade ; `recorded_by` → users(id), suppression aucune action.
 
 Index : `pest_control_visits_cancelled_by_fkx` `btree (cancelled_by)` ; `pest_control_visits_contract_id_fk_idx` `btree (contract_id)` ; `pest_control_visits_corrective_action_id_fk_idx` `btree (corrective_action_id)` ; `pest_control_visits_est_idx` `btree (organization_id, establishment_id, visit_on)` ; `pest_control_visits_establishment_id_fk_idx` `btree (establishment_id)` ; `pest_control_visits_id_org_uq` (unique) `btree (id, organization_id)` ; `pest_control_visits_pkey` (clé primaire) `btree (id)` ; `pest_control_visits_recorded_by_fkx` `btree (recorded_by)` ; `pest_control_visits_token_uq` (unique) `btree (sign_token_hash) WHERE (sign_token_hash IS NOT NULL)`.
 
@@ -3879,7 +3879,7 @@ Températures produit : refroidissement et remise en température (début puis f
 | `danger_exit_at` | timestamptz | oui |  |  |
 | `danger_minutes` | integer | oui |  |  |
 
-Clés étrangères : `cancelled_by` → users(id), suppression aucune action ; `completed_by` → users(id), suppression aucune action ; `cooling_method_id` → cooling_methods(id), suppression mise à vide ; `establishment_id` → establishments(id), suppression refusée ; `organization_id` → organizations(id), suppression en cascade ; `organization_id, cooling_method_id` → cooling_methods(organization_id, id), suppression aucune action ; `organization_id, establishment_id` → establishments(organization_id, id), suppression aucune action ; `recorded_by` → users(id), suppression aucune action.
+Clés étrangères : `cancelled_by` → users(id), suppression aucune action ; `completed_by` → users(id), suppression aucune action ; `cooling_method_id` → cooling_methods(id), suppression mise à vide ; `establishment_id` → establishments(id), suppression refusée ; `organization_id` → organizations(id), suppression en cascade ; `organization_id, cooling_method_id` → cooling_methods(organization_id, id), suppression mise à vide ; `organization_id, establishment_id` → establishments(organization_id, id), suppression aucune action ; `recorded_by` → users(id), suppression aucune action.
 
 Index : `product_temperatures_cancelled_by_fkx` `btree (cancelled_by)` ; `product_temperatures_completed_by_fkx` `btree (completed_by)` ; `product_temperatures_cooling_method_idx` `btree (cooling_method_id)` ; `product_temperatures_est_idx` `btree (organization_id, establishment_id, start_at)` ; `product_temperatures_establishment_id_fk_idx` `btree (establishment_id)` ; `product_temperatures_id_org_uq` (unique) `btree (id, organization_id)` ; `product_temperatures_pkey` (clé primaire) `btree (id)` ; `product_temperatures_recorded_by_fkx` `btree (recorded_by)`.
 
@@ -3914,7 +3914,7 @@ Rôle non décrit dans le schéma.
 | `stock_lot_id` | uuid | oui |  |  |
 | `created_at` | timestamptz | oui | `now()` |  |
 
-Clés étrangères : `control_id` → reception_controls(id), suppression en cascade ; `item_id` → purchase_items(id), suppression mise à vide ; `organization_id` → organizations(id), suppression en cascade ; `organization_id, control_id` → reception_controls(organization_id, id), suppression en cascade ; `organization_id, item_id` → purchase_items(organization_id, id), suppression aucune action ; `organization_id, stock_lot_id` → stock_expiry_lots(organization_id, id), suppression aucune action ; `stock_lot_id` → stock_expiry_lots(id), suppression mise à vide.
+Clés étrangères : `control_id` → reception_controls(id), suppression en cascade ; `item_id` → purchase_items(id), suppression mise à vide ; `organization_id` → organizations(id), suppression en cascade ; `organization_id, control_id` → reception_controls(organization_id, id), suppression en cascade ; `organization_id, item_id` → purchase_items(organization_id, id), suppression mise à vide ; `organization_id, stock_lot_id` → stock_expiry_lots(organization_id, id), suppression mise à vide ; `stock_lot_id` → stock_expiry_lots(id), suppression mise à vide.
 
 Index : `reception_control_lines_ctl_idx` `btree (control_id)` ; `reception_control_lines_item_id_fk_idx` `btree (item_id)` ; `reception_control_lines_organization_id_fk_idx` `btree (organization_id)` ; `reception_control_lines_pkey` (clé primaire) `btree (id)` ; `reception_control_lines_stock_lot_id_fk_idx` `btree (stock_lot_id)`.
 
@@ -3975,7 +3975,7 @@ Contrôles à réception des livraisons : température du camion et des produits
 | `problem` | text | oui |  |  |
 | `replaces_id` | uuid | oui |  |  |
 
-Clés étrangères : `cancelled_by` → users(id), suppression aucune action ; `establishment_id` → establishments(id), suppression refusée ; `organization_id` → organizations(id), suppression en cascade ; `organization_id, establishment_id` → establishments(organization_id, id), suppression aucune action ; `organization_id, purchase_order_id` → purchase_orders(organization_id, id), suppression aucune action ; `organization_id, replaces_id` → reception_controls(organization_id, id), suppression aucune action ; `organization_id, supplier_id` → suppliers(organization_id, id), suppression aucune action ; `purchase_order_id` → purchase_orders(id), suppression mise à vide ; `recorded_by` → users(id), suppression aucune action ; `replaces_id` → reception_controls(id), suppression aucune action ; `supplier_id` → suppliers(id), suppression refusée.
+Clés étrangères : `cancelled_by` → users(id), suppression aucune action ; `establishment_id` → establishments(id), suppression refusée ; `organization_id` → organizations(id), suppression en cascade ; `organization_id, establishment_id` → establishments(organization_id, id), suppression aucune action ; `organization_id, purchase_order_id` → purchase_orders(organization_id, id), suppression mise à vide ; `organization_id, replaces_id` → reception_controls(organization_id, id), suppression aucune action ; `organization_id, supplier_id` → suppliers(organization_id, id), suppression aucune action ; `purchase_order_id` → purchase_orders(id), suppression mise à vide ; `recorded_by` → users(id), suppression aucune action ; `replaces_id` → reception_controls(id), suppression aucune action ; `supplier_id` → suppliers(id), suppression refusée.
 
 Index : `reception_controls_cancelled_by_fkx` `btree (cancelled_by)` ; `reception_controls_est_idx` `btree (organization_id, establishment_id, received_at)` ; `reception_controls_establishment_id_fk_idx` `btree (establishment_id)` ; `reception_controls_id_org_uq` (unique) `btree (id, organization_id)` ; `reception_controls_pkey` (clé primaire) `btree (id)` ; `reception_controls_purchase_order_id_fk_idx` `btree (purchase_order_id)` ; `reception_controls_recorded_by_fkx` `btree (recorded_by)` ; `reception_controls_replaces_idx` `btree (replaces_id)` ; `reception_controls_supplier_id_fk_idx` `btree (supplier_id)`.
 
@@ -4017,7 +4017,7 @@ Registres de conformité sans papier : EPI remis, exercices d'évacuation incend
 | `cancelled_by` | uuid | oui |  |  |
 | `cancel_reason` | text | oui |  | personnel |
 
-Clés étrangères : `cancelled_by` → users(id), suppression aucune action ; `created_by` → users(id), suppression aucune action ; `document_id` → business_documents(id), suppression mise à vide ; `employee_id` → employees(id), suppression mise à vide ; `establishment_id` → establishments(id), suppression en cascade ; `organization_id` → organizations(id), suppression en cascade ; `organization_id, document_id` → business_documents(organization_id, id), suppression aucune action ; `organization_id, employee_id` → employees(organization_id, id), suppression aucune action ; `organization_id, establishment_id` → establishments(organization_id, id), suppression en cascade ; `organization_id, supplier_id` → suppliers(organization_id, id), suppression aucune action ; `supplier_id` → suppliers(id), suppression mise à vide.
+Clés étrangères : `cancelled_by` → users(id), suppression aucune action ; `created_by` → users(id), suppression aucune action ; `document_id` → business_documents(id), suppression mise à vide ; `employee_id` → employees(id), suppression mise à vide ; `establishment_id` → establishments(id), suppression en cascade ; `organization_id` → organizations(id), suppression en cascade ; `organization_id, document_id` → business_documents(organization_id, id), suppression mise à vide ; `organization_id, employee_id` → employees(organization_id, id), suppression mise à vide ; `organization_id, establishment_id` → establishments(organization_id, id), suppression en cascade ; `organization_id, supplier_id` → suppliers(organization_id, id), suppression mise à vide ; `supplier_id` → suppliers(id), suppression mise à vide.
 
 Index : `register_entries_cancelled_by_fkx` `btree (cancelled_by)` ; `register_entries_created_by_fkx` `btree (created_by)` ; `register_entries_document_id_fk_idx` `btree (document_id)` ; `register_entries_employee_id_fk_idx` `btree (employee_id)` ; `register_entries_est_idx` `btree (organization_id, establishment_id, kind, performed_on)` ; `register_entries_establishment_id_fk_idx` `btree (establishment_id)` ; `register_entries_pkey` (clé primaire) `btree (id)` ; `register_entries_source_uq` (unique) `btree (organization_id, kind, source_ref) WHERE (source_ref IS NOT NULL)` ; `register_entries_supplier_id_fk_idx` `btree (supplier_id)`.
 
@@ -4276,7 +4276,7 @@ Traçabilité : photo de l'étiquette d'un produit (lot, DLC, marque) et informa
 | `cancel_reason` | text | oui |  | personnel |
 | `created_at` | timestamptz | non | `now()` |  |
 
-Clés étrangères : `cancelled_by` → users(id), suppression aucune action ; `establishment_id` → establishments(id), suppression refusée ; `item_id` → purchase_items(id), suppression mise à vide ; `organization_id` → organizations(id), suppression en cascade ; `organization_id, establishment_id` → establishments(organization_id, id), suppression aucune action ; `organization_id, item_id` → purchase_items(organization_id, id), suppression aucune action ; `recorded_by` → users(id), suppression aucune action.
+Clés étrangères : `cancelled_by` → users(id), suppression aucune action ; `establishment_id` → establishments(id), suppression refusée ; `item_id` → purchase_items(id), suppression mise à vide ; `organization_id` → organizations(id), suppression en cascade ; `organization_id, establishment_id` → establishments(organization_id, id), suppression aucune action ; `organization_id, item_id` → purchase_items(organization_id, id), suppression mise à vide ; `recorded_by` → users(id), suppression aucune action.
 
 Index : `trace_labels_cancelled_by_fkx` `btree (cancelled_by)` ; `trace_labels_est_idx` `btree (organization_id, establishment_id, taken_at)` ; `trace_labels_establishment_id_fk_idx` `btree (establishment_id)` ; `trace_labels_id_org_uq` (unique) `btree (id, organization_id)` ; `trace_labels_item_id_fk_idx` `btree (item_id)` ; `trace_labels_pkey` (clé primaire) `btree (id)` ; `trace_labels_recorded_by_fkx` `btree (recorded_by)`.
 
@@ -4374,7 +4374,7 @@ Historique des changements de prix catalogue (import d'une mercuriale ou saisie)
 | `created_by` | uuid | non |  |  |
 | `created_at` | timestamptz | non | `now()` |  |
 
-Clés étrangères : `created_by` → users(id), suppression aucune action ; `item_id` → purchase_items(id), suppression en cascade ; `organization_id` → organizations(id), suppression en cascade ; `organization_id, item_id` → purchase_items(organization_id, id), suppression en cascade ; `organization_id, supplier_id` → suppliers(organization_id, id), suppression aucune action ; `supplier_id` → suppliers(id), suppression mise à vide.
+Clés étrangères : `created_by` → users(id), suppression aucune action ; `item_id` → purchase_items(id), suppression en cascade ; `organization_id` → organizations(id), suppression en cascade ; `organization_id, item_id` → purchase_items(organization_id, id), suppression en cascade ; `organization_id, supplier_id` → suppliers(organization_id, id), suppression mise à vide ; `supplier_id` → suppliers(id), suppression mise à vide.
 
 Index : `catalog_price_changes_created_by_fkx` `btree (created_by)` ; `catalog_price_changes_item_id_fk_idx` `btree (item_id)` ; `catalog_price_changes_org_idx` `btree (organization_id, effective_date)` ; `catalog_price_changes_pkey` (clé primaire) `btree (id)` ; `catalog_price_changes_supplier_id_fk_idx` `btree (supplier_id)`.
 
@@ -4972,7 +4972,7 @@ Ce qu'une mercuriale reçue a fait dans une organisation : prix appliqués, lign
 | `reviewed_at` | timestamptz | oui |  |  |
 | `created_at` | timestamptz | non | `now()` |  |
 
-Clés étrangères : `mail_id` → price_list_mails(id), suppression en cascade ; `organization_id` → organizations(id), suppression en cascade ; `organization_id, supplier_id` → suppliers(organization_id, id), suppression aucune action ; `supplier_id` → suppliers(id), suppression mise à vide.
+Clés étrangères : `mail_id` → price_list_mails(id), suppression en cascade ; `organization_id` → organizations(id), suppression en cascade ; `organization_id, supplier_id` → suppliers(organization_id, id), suppression mise à vide ; `supplier_id` → suppliers(id), suppression mise à vide.
 
 Index : `price_list_mail_results_org_idx` `btree (organization_id, created_at)` ; `price_list_mail_results_pkey` (clé primaire) `btree (id)` ; `price_list_mail_results_supplier_idx` `btree (supplier_id)` ; `price_list_mail_results_uq` (unique) `btree (mail_id, organization_id)`.
 
@@ -5364,7 +5364,7 @@ Rôle non décrit dans le schéma.
 | `ciqual_source` | text | oui |  |  |
 | `ciqual_for_name` | text | oui |  |  |
 
-Clés étrangères : `allergens_verified_by` → users(id), suppression mise à vide ; `default_supplier_id` → suppliers(id), suppression mise à vide ; `organization_id` → organizations(id), suppression en cascade ; `organization_id, default_supplier_id` → suppliers(organization_id, id), suppression aucune action ; `platform_item_id` → platform_catalog_items(id), suppression mise à vide.
+Clés étrangères : `allergens_verified_by` → users(id), suppression mise à vide ; `default_supplier_id` → suppliers(id), suppression mise à vide ; `organization_id` → organizations(id), suppression en cascade ; `organization_id, default_supplier_id` → suppliers(organization_id, id), suppression mise à vide ; `platform_item_id` → platform_catalog_items(id), suppression mise à vide.
 
 Index : `purchase_items_allergens_verified_by_fkx` `btree (allergens_verified_by)` ; `purchase_items_default_supplier_id_fk_idx` `btree (default_supplier_id)` ; `purchase_items_org_barcode_uq` (unique) `btree (organization_id, barcode) WHERE (barcode IS NOT NULL)` ; `purchase_items_org_id_uq` (unique) `btree (organization_id, id)` ; `purchase_items_org_name_unit_uq` (unique) `btree (organization_id, lower(name), unit)` ; `purchase_items_pkey` (clé primaire) `btree (id)` ; `purchase_items_platform_idx` `btree (platform_item_id)`.
 
@@ -5615,7 +5615,7 @@ Fiche technique : recette d'un plat ou d'une boisson vendue.
 | `storage_note` | text | oui |  | personnel |
 | `category_id` | uuid | oui |  |  |
 
-Clés étrangères : `category_id` → recipe_categories(id), suppression mise à vide ; `created_by` → users(id), suppression aucune action ; `organization_id` → organizations(id), suppression en cascade ; `organization_id, category_id` → recipe_categories(organization_id, id), suppression aucune action.
+Clés étrangères : `category_id` → recipe_categories(id), suppression mise à vide ; `created_by` → users(id), suppression aucune action ; `organization_id` → organizations(id), suppression en cascade ; `organization_id, category_id` → recipe_categories(organization_id, id), suppression mise à vide.
 
 Index : `recipes_category_idx` `btree (category_id)` ; `recipes_created_by_fkx` `btree (created_by)` ; `recipes_org_id_uq` (unique) `btree (organization_id, id)` ; `recipes_org_name_uq` (unique) `btree (organization_id, lower(name))` ; `recipes_pkey` (clé primaire) `btree (id)`.
 
@@ -5679,7 +5679,7 @@ Lot reçu avec une date limite (DLC ou DDM, ex-DLUO) : saisi à la réception d'
 | `created_at` | timestamptz | non | `now()` |  |
 | `loss_id` | uuid | oui |  |  |
 
-Clés étrangères : `closed_by` → users(id), suppression aucune action ; `created_by` → users(id), suppression aucune action ; `establishment_id` → establishments(id), suppression en cascade ; `item_id` → purchase_items(id), suppression aucune action ; `loss_id` → stock_losses(id), suppression mise à vide ; `order_line_id` → purchase_order_lines(id), suppression mise à vide ; `organization_id` → organizations(id), suppression en cascade ; `organization_id, establishment_id` → establishments(organization_id, id), suppression en cascade ; `organization_id, item_id` → purchase_items(organization_id, id), suppression en cascade ; `organization_id, loss_id` → stock_losses(organization_id, id), suppression aucune action ; `organization_id, order_line_id` → purchase_order_lines(organization_id, id), suppression aucune action.
+Clés étrangères : `closed_by` → users(id), suppression aucune action ; `created_by` → users(id), suppression aucune action ; `establishment_id` → establishments(id), suppression en cascade ; `item_id` → purchase_items(id), suppression aucune action ; `loss_id` → stock_losses(id), suppression mise à vide ; `order_line_id` → purchase_order_lines(id), suppression mise à vide ; `organization_id` → organizations(id), suppression en cascade ; `organization_id, establishment_id` → establishments(organization_id, id), suppression en cascade ; `organization_id, item_id` → purchase_items(organization_id, id), suppression en cascade ; `organization_id, loss_id` → stock_losses(organization_id, id), suppression mise à vide ; `organization_id, order_line_id` → purchase_order_lines(organization_id, id), suppression mise à vide.
 
 Index : `stock_expiry_lots_closed_by_fkx` `btree (closed_by)` ; `stock_expiry_lots_created_by_fkx` `btree (created_by)` ; `stock_expiry_lots_id_org_uq` (unique) `btree (id, organization_id)` ; `stock_expiry_lots_item_id_fk_idx` `btree (item_id)` ; `stock_expiry_lots_item_idx` `btree (establishment_id, item_id)` ; `stock_expiry_lots_loss_id_fk_idx` `btree (loss_id)` ; `stock_expiry_lots_loss_idx` `btree (loss_id) WHERE (loss_id IS NOT NULL)` ; `stock_expiry_lots_open_idx` `btree (organization_id, establishment_id, expires_on) WHERE (closed_at IS NULL)` ; `stock_expiry_lots_order_line_id_fk_idx` `btree (order_line_id)` ; `stock_expiry_lots_organization_id_fk_idx` `btree (organization_id)` ; `stock_expiry_lots_pkey` (clé primaire) `btree (id)`.
 
@@ -5947,7 +5947,7 @@ Journal des avis de paiement : une ligne par facture payée vue par ALTAIR (jama
 | `email_outbox_id` | uuid | oui |  |  |
 | `created_at` | timestamptz | non | `now()` |  |
 
-Clés étrangères : `email_outbox_id` → email_outbox(id), suppression mise à vide ; `establishment_id` → establishments(id), suppression en cascade ; `organization_id` → organizations(id), suppression en cascade ; `organization_id, email_outbox_id` → email_outbox(organization_id, id), suppression aucune action ; `organization_id, establishment_id` → establishments(organization_id, id), suppression en cascade ; `organization_id, supplier_id` → suppliers(organization_id, id), suppression aucune action ; `supplier_id` → suppliers(id), suppression mise à vide.
+Clés étrangères : `email_outbox_id` → email_outbox(id), suppression mise à vide ; `establishment_id` → establishments(id), suppression en cascade ; `organization_id` → organizations(id), suppression en cascade ; `organization_id, email_outbox_id` → email_outbox(organization_id, id), suppression mise à vide ; `organization_id, establishment_id` → establishments(organization_id, id), suppression en cascade ; `organization_id, supplier_id` → suppliers(organization_id, id), suppression mise à vide ; `supplier_id` → suppliers(id), suppression mise à vide.
 
 Index : `supplier_payment_notices_establishment_idx` `btree (establishment_id)` ; `supplier_payment_notices_list_idx` `btree (organization_id, created_at)` ; `supplier_payment_notices_outbox_idx` `btree (email_outbox_id)` ; `supplier_payment_notices_pkey` (clé primaire) `btree (id)` ; `supplier_payment_notices_supplier_idx` `btree (supplier_id)` ; `supplier_payment_notices_tx_uq` (unique) `btree (transaction_ref) WHERE (transaction_ref IS NOT NULL)` ; `supplier_payment_notices_uq` (unique) `btree (organization_id, source, source_ref)`.
 
@@ -6288,7 +6288,7 @@ Registre des immobilisations et contrats de crédit-bail ou de location financi�
 | `created_at` | timestamptz | non | `now()` |  |
 | `updated_at` | timestamptz | oui |  |  |
 
-Clés étrangères : `created_by` → users(id), suppression aucune action ; `document_id` → business_documents(id), suppression mise à vide ; `establishment_id` → establishments(id), suppression en cascade ; `organization_id` → organizations(id), suppression en cascade ; `organization_id, document_id` → business_documents(organization_id, id), suppression aucune action ; `organization_id, establishment_id` → establishments(organization_id, id), suppression en cascade ; `organization_id, pennylane_record_id` → pennylane_records(organization_id, id), suppression aucune action ; `organization_id, purchase_invoice_id` → purchase_invoices(organization_id, id), suppression aucune action ; `organization_id, supplier_id` → suppliers(organization_id, id), suppression aucune action ; `pennylane_record_id` → pennylane_records(id), suppression mise à vide ; `purchase_invoice_id` → purchase_invoices(id), suppression mise à vide ; `supplier_id` → suppliers(id), suppression mise à vide.
+Clés étrangères : `created_by` → users(id), suppression aucune action ; `document_id` → business_documents(id), suppression mise à vide ; `establishment_id` → establishments(id), suppression en cascade ; `organization_id` → organizations(id), suppression en cascade ; `organization_id, document_id` → business_documents(organization_id, id), suppression mise à vide ; `organization_id, establishment_id` → establishments(organization_id, id), suppression en cascade ; `organization_id, pennylane_record_id` → pennylane_records(organization_id, id), suppression mise à vide ; `organization_id, purchase_invoice_id` → purchase_invoices(organization_id, id), suppression mise à vide ; `organization_id, supplier_id` → suppliers(organization_id, id), suppression mise à vide ; `pennylane_record_id` → pennylane_records(id), suppression mise à vide ; `purchase_invoice_id` → purchase_invoices(id), suppression mise à vide ; `supplier_id` → suppliers(id), suppression mise à vide.
 
 Index : `fixed_assets_created_by_fkx` `btree (created_by)` ; `fixed_assets_document_id_fk_idx` `btree (document_id)` ; `fixed_assets_est_idx` `btree (organization_id, establishment_id)` ; `fixed_assets_establishment_id_fk_idx` `btree (establishment_id)` ; `fixed_assets_invoice_uq` (unique) `btree (purchase_invoice_id) WHERE (purchase_invoice_id IS NOT NULL)` ; `fixed_assets_pennylane_record_id_fk_idx` `btree (pennylane_record_id)` ; `fixed_assets_pennylane_uq` (unique) `btree (pennylane_record_id) WHERE (pennylane_record_id IS NOT NULL)` ; `fixed_assets_pkey` (clé primaire) `btree (id)` ; `fixed_assets_purchase_invoice_id_fk_idx` `btree (purchase_invoice_id)` ; `fixed_assets_supplier_id_fk_idx` `btree (supplier_id)`.
 
@@ -6992,6 +6992,7 @@ Réservations, clients, avis, réseaux, affichage, carte.
 | [customers](#t-customers) | Fiche client (commune aux établissements de l'organisation). | 28 | RLS par organisation |
 | [floor_items](#t-floor_items) | Élément d'une salle : table (ronde, carrée, rectangulaire) ou structure (mur, bar, porte, fenêtre, pilier, plante, zone, texte). | 17 | RLS par organisation |
 | [floor_rooms](#t-floor_rooms) | Salle d'un établissement (salle principale, terrasse, étage…). | 12 | RLS par organisation |
+| [google_listing_photos](#t-google_listing_photos) | Photos envoyées par une personne dans la galerie de la fiche Google (`accounts.locations.media`) : une ligne par photo et par fiche. | 12 | RLS par organisation |
 | [google_post_settings](#t-google_post_settings) | Réglages des Actualités Google d'un établissement : rythme (jours précis ou N par semaine, à l'heure choisie), sources utilisées par ALTAIR pour préparer les brouillons, bouton d'action par défaut. | 27 | RLS par organisation |
 | [google_posts](#t-google_posts) | Actualité Google (publication sur la fiche Google Business Profile) : préparée par ALTAIR (IA ou modèle) ou saisie à la main, validée par une personne ou publiée automatiquement (si activée). | 41 | RLS par organisation |
 | [group_booking_changes](#t-group_booking_changes) | Historique d'un groupe : création, modification (champs avant/après), annulation, reprise. | 8 | RLS par organisation |
@@ -7020,9 +7021,9 @@ Réservations, clients, avis, réseaux, affichage, carte.
 | [review_autopublish](#t-review_autopublish) | Publication automatique des réponses aux avis Google (v0.132, ADR-141) : par établissement et par note, désactivée par défaut (sans ligne : rien n'est publié). | 9 | RLS par organisation |
 | [review_platform_ratings](#t-review_platform_ratings) | Relevé de note par plateforme et par jour : recopié (« saisie ») ou lu chez Google (« google »). | 10 | RLS par organisation |
 | [review_platforms](#t-review_platforms) | « Mes notes partout » (v0.383) : page et lien « laisser un avis » de l'établissement sur chaque plateforme. | 8 | RLS par organisation |
-| [review_publications](#t-review_publications) | Publication d'une réponse sur Google (une ligne par avis au plus : jamais deux publications). | 17 | RLS par organisation |
+| [review_publications](#t-review_publications) | Publication d'une réponse sur Google (une ligne par avis au plus : jamais deux publications). | 18 | RLS par organisation |
 | [review_qr_scans](#t-review_qr_scans) | Scans du QR code « équilibré » par jour et plateforme de destination. | 5 | RLS par organisation |
-| [reviews](#t-reviews) | Avis client saisi, importé ou lu chez Google (v0.132) ; réponse publiée sur Google seulement par la publication automatique (ADR-141). | 25 | RLS par organisation |
+| [reviews](#t-reviews) | Avis client saisi, importé ou lu chez Google (v0.132) ; réponse publiée sur Google seulement par la publication automatique (ADR-141). | 26 | RLS par organisation |
 | [seo_listings](#t-seo_listings) | Présence sur un annuaire : vérifiée par une personne (aucune API d'annuaire n'est reliée). | 11 | RLS par organisation |
 | [seo_profiles](#t-seo_profiles) | Référencement (v0.112) : fiche publique d'un établissement, source unique des informations à reprendre partout (Google, Apple Plans, Bing, TheFork, Tripadvisor, réseaux, site, assistants IA). | 18 | RLS par organisation |
 | [social_posts](#t-social_posts) | — | 28 | RLS par organisation |
@@ -7152,7 +7153,7 @@ Destinataires d'une campagne : figés à l'envoi ; lien de désabonnement person
 | `clicked_at` | timestamptz | oui |  |  |
 | `clicks` | integer | non | `0` |  |
 
-Clés étrangères : `campaign_id` → marketing_campaigns(id), suppression en cascade ; `customer_id` → customers(id), suppression mise à vide ; `organization_id` → organizations(id), suppression en cascade ; `organization_id, campaign_id` → marketing_campaigns(organization_id, id), suppression en cascade ; `organization_id, customer_id` → customers(organization_id, id), suppression aucune action.
+Clés étrangères : `campaign_id` → marketing_campaigns(id), suppression en cascade ; `customer_id` → customers(id), suppression mise à vide ; `organization_id` → organizations(id), suppression en cascade ; `organization_id, campaign_id` → marketing_campaigns(organization_id, id), suppression en cascade ; `organization_id, customer_id` → customers(organization_id, id), suppression mise à vide.
 
 Index : `campaign_recipients_campaign_customer_uq` (unique) `btree (campaign_id, customer_id)` ; `campaign_recipients_customer_idx` `btree (customer_id)` ; `campaign_recipients_organization_id_fk_idx` `btree (organization_id)` ; `campaign_recipients_pkey` (clé primaire) `btree (id)` ; `campaign_recipients_token_uq` (unique) `btree (unsubscribe_token_hash)` ; `campaign_recipients_track_uq` (unique) `btree (track_token_hash)`.
 
@@ -7262,6 +7263,33 @@ Index : `floor_rooms_created_by_fkx` `btree (created_by)` ; `floor_rooms_est_idx
 
 Contrôles : `floor_rooms_size_ck` `CHECK ((((width_cm >= 200) AND (width_cm <= 10000)) AND ((height_cm >= 200) AND (height_cm <= 10000))))`.
 
+<a id="t-google_listing_photos"></a>
+
+### google_listing_photos
+
+Photos envoyées par une personne dans la galerie de la fiche Google (`accounts.locations.media`) : une ligne par photo et par fiche.
+
+| Colonne | Type | Vide permis | Défaut | Classe |
+|---|---|---|---|---|
+| `id` | uuid | non | `gen_random_uuid()` |  |
+| `organization_id` | uuid | non |  |  |
+| `establishment_id` | uuid | non |  |  |
+| `media_id` | uuid | non |  |  |
+| `location_name` | text | non |  |  |
+| `category` | text | non |  |  |
+| `status` | text | non |  |  |
+| `google_name` | text | oui |  |  |
+| `last_error` | text | oui |  |  |
+| `sent_by` | uuid | oui |  |  |
+| `created_at` | timestamptz | non | `now()` |  |
+| `updated_at` | timestamptz | non | `now()` |  |
+
+Clés étrangères : `establishment_id` → establishments(id), suppression en cascade ; `media_id` → media_assets(id), suppression en cascade ; `organization_id` → organizations(id), suppression en cascade ; `organization_id, establishment_id` → establishments(organization_id, id), suppression en cascade ; `organization_id, media_id` → media_assets(organization_id, id), suppression en cascade ; `sent_by` → users(id), suppression mise à vide.
+
+Index : `google_listing_photos_media_idx` `btree (media_id)` ; `google_listing_photos_org_idx` `btree (organization_id)` ; `google_listing_photos_pkey` (clé primaire) `btree (id)` ; `google_listing_photos_sent_by_idx` `btree (sent_by)` ; `google_listing_photos_uq` (unique) `btree (establishment_id, location_name, media_id)`.
+
+Contrôles : `google_listing_photos_category_ck` `CHECK ((category = ANY (ARRAY['FOOD_AND_DRINK'::text, 'MENU'::text, 'INTERIOR'::text, 'EXTERIOR'::text, 'AT_WORK'::text, 'TEAMS'::text, 'ADDITIONAL'::text])))` ; `google_listing_photos_status_ck` `CHECK ((status = ANY (ARRAY['envoi'::text, 'envoyee'::text, 'echec'::text])))`.
+
 <a id="t-google_post_settings"></a>
 
 ### google_post_settings
@@ -7354,7 +7382,7 @@ Actualité Google (publication sur la fiche Google Business Profile) : préparé
 | `updated_at` | timestamptz | non | `now()` |  |
 | `photo_media_id` | uuid | oui |  |  |
 
-Clés étrangères : `approved_by` → users(id), suppression mise à vide ; `created_by` → users(id), suppression mise à vide ; `establishment_id` → establishments(id), suppression en cascade ; `organization_id` → organizations(id), suppression en cascade ; `organization_id, establishment_id` → establishments(organization_id, id), suppression en cascade ; `organization_id, photo_media_id` → media_assets(organization_id, id), suppression aucune action ; `organization_id, visual_id` → studio_visuals(organization_id, id), suppression aucune action ; `photo_media_id` → media_assets(id), suppression mise à vide ; `visual_id` → studio_visuals(id), suppression mise à vide.
+Clés étrangères : `approved_by` → users(id), suppression mise à vide ; `created_by` → users(id), suppression mise à vide ; `establishment_id` → establishments(id), suppression en cascade ; `organization_id` → organizations(id), suppression en cascade ; `organization_id, establishment_id` → establishments(organization_id, id), suppression en cascade ; `organization_id, photo_media_id` → media_assets(organization_id, id), suppression mise à vide ; `organization_id, visual_id` → studio_visuals(organization_id, id), suppression mise à vide ; `photo_media_id` → media_assets(id), suppression mise à vide ; `visual_id` → studio_visuals(id), suppression mise à vide.
 
 Index : `google_posts_approved_by_fkx` `btree (approved_by)` ; `google_posts_cal_idx` `btree (organization_id, establishment_id, scheduled_for)` ; `google_posts_created_by_fkx` `btree (created_by)` ; `google_posts_due_idx` `btree (status, next_attempt_at)` ; `google_posts_establishment_id_fk_idx` `btree (establishment_id)` ; `google_posts_id_org_uq` (unique) `btree (id, organization_id)` ; `google_posts_photo_idx` `btree (photo_media_id, establishment_id)` ; `google_posts_pkey` (clé primaire) `btree (id)` ; `google_posts_source_uq` (unique) `btree (establishment_id, source, source_key) WHERE (source_key IS NOT NULL)` ; `google_posts_token_uq` (unique) `btree (public_token)` ; `google_posts_visual_id_fk_idx` `btree (visual_id)`.
 
@@ -7454,7 +7482,7 @@ Rôle non décrit dans le schéma.
 | `note` | text | oui |  | personnel |
 | `created_at` | timestamptz | non | `now()` |  |
 
-Clés étrangères : `campaign_id` → group_campaigns(id), suppression en cascade ; `establishment_id` → establishments(id), suppression en cascade ; `google_post_id` → google_posts(id), suppression mise à vide ; `organization_id` → organizations(id), suppression en cascade ; `organization_id, campaign_id` → group_campaigns(organization_id, id), suppression en cascade ; `organization_id, establishment_id` → establishments(organization_id, id), suppression en cascade ; `organization_id, google_post_id` → google_posts(organization_id, id), suppression aucune action ; `organization_id, social_post_id` → social_posts(organization_id, id), suppression aucune action ; `social_post_id` → social_posts(id), suppression mise à vide.
+Clés étrangères : `campaign_id` → group_campaigns(id), suppression en cascade ; `establishment_id` → establishments(id), suppression en cascade ; `google_post_id` → google_posts(id), suppression mise à vide ; `organization_id` → organizations(id), suppression en cascade ; `organization_id, campaign_id` → group_campaigns(organization_id, id), suppression en cascade ; `organization_id, establishment_id` → establishments(organization_id, id), suppression en cascade ; `organization_id, google_post_id` → google_posts(organization_id, id), suppression mise à vide ; `organization_id, social_post_id` → social_posts(organization_id, id), suppression mise à vide ; `social_post_id` → social_posts(id), suppression mise à vide.
 
 Index : `group_campaign_sites_campaign_id_establishment_id_pk` (clé primaire) `btree (campaign_id, establishment_id)` ; `group_campaign_sites_establishment_idx` `btree (establishment_id)` ; `group_campaign_sites_google_post_idx` `btree (google_post_id)` ; `group_campaign_sites_org_idx` `btree (organization_id, establishment_id)` ; `group_campaign_sites_social_post_idx` `btree (social_post_id)`.
 
@@ -7479,7 +7507,7 @@ Campagnes de groupe (v0.638, audit Marketing lot 5, MKX-18) : un texte écrit un
 | `created_by` | uuid | oui |  |  |
 | `created_at` | timestamptz | non | `now()` |  |
 
-Clés étrangères : `created_by` → users(id), suppression mise à vide ; `media_id` → media_assets(id), suppression mise à vide ; `organization_id` → organizations(id), suppression en cascade ; `organization_id, media_id` → media_assets(organization_id, id), suppression aucune action.
+Clés étrangères : `created_by` → users(id), suppression mise à vide ; `media_id` → media_assets(id), suppression mise à vide ; `organization_id` → organizations(id), suppression en cascade ; `organization_id, media_id` → media_assets(organization_id, id), suppression mise à vide.
 
 Index : `group_campaigns_created_by_idx` `btree (created_by)` ; `group_campaigns_id_org_uq` (unique) `btree (id, organization_id)` ; `group_campaigns_media_idx` `btree (media_id)` ; `group_campaigns_org_idx` `btree (organization_id, scheduled_at)` ; `group_campaigns_pkey` (clé primaire) `btree (id)`.
 
@@ -7541,7 +7569,7 @@ Commercial : demande d'un groupe, d'une privatisation, d'un séminaire ou d'un t
 | `updated_at` | timestamptz | non | `now()` |  |
 | `set_menu_id` | uuid | oui |  |  |
 
-Clés étrangères : `created_by` → users(id), suppression aucune action ; `customer_id` → customers(id), suppression mise à vide ; `establishment_id` → establishments(id), suppression refusée ; `organization_id` → organizations(id), suppression en cascade ; `organization_id, customer_id` → customers(organization_id, id), suppression aucune action ; `organization_id, establishment_id` → establishments(organization_id, id), suppression aucune action ; `organization_id, set_menu_id` → set_menus(organization_id, id), suppression aucune action ; `owner_user_id` → users(id), suppression mise à vide ; `set_menu_id` → set_menus(id), suppression mise à vide.
+Clés étrangères : `created_by` → users(id), suppression aucune action ; `customer_id` → customers(id), suppression mise à vide ; `establishment_id` → establishments(id), suppression refusée ; `organization_id` → organizations(id), suppression en cascade ; `organization_id, customer_id` → customers(organization_id, id), suppression mise à vide ; `organization_id, establishment_id` → establishments(organization_id, id), suppression aucune action ; `organization_id, set_menu_id` → set_menus(organization_id, id), suppression mise à vide ; `owner_user_id` → users(id), suppression mise à vide ; `set_menu_id` → set_menus(id), suppression mise à vide.
 
 Index : `leads_created_by_fkx` `btree (created_by)` ; `leads_customer_id_fk_idx` `btree (customer_id)` ; `leads_est_idx` `btree (establishment_id, created_at)` ; `leads_id_org_uq` (unique) `btree (id, organization_id)` ; `leads_org_stage_idx` `btree (organization_id, stage, next_action_on)` ; `leads_owner_user_id_fkx` `btree (owner_user_id)` ; `leads_pkey` (clé primaire) `btree (id)` ; `leads_set_menu_id_fk_idx` `btree (set_menu_id)`.
 
@@ -7735,7 +7763,7 @@ Photo de la médiathèque : plats, salle, équipe, ambiance.
 | `created_at` | timestamptz | non | `now()` |  |
 | `item_id` | uuid | oui |  |  |
 
-Clés étrangères : `created_by` → users(id), suppression mise à vide ; `establishment_id` → establishments(id), suppression en cascade ; `item_id` → purchase_items(id), suppression mise à vide ; `organization_id` → organizations(id), suppression en cascade ; `organization_id, establishment_id` → establishments(organization_id, id), suppression en cascade ; `organization_id, item_id` → purchase_items(organization_id, id), suppression aucune action ; `organization_id, recipe_id` → recipes(organization_id, id), suppression aucune action ; `recipe_id` → recipes(id), suppression mise à vide.
+Clés étrangères : `created_by` → users(id), suppression mise à vide ; `establishment_id` → establishments(id), suppression en cascade ; `item_id` → purchase_items(id), suppression mise à vide ; `organization_id` → organizations(id), suppression en cascade ; `organization_id, establishment_id` → establishments(organization_id, id), suppression en cascade ; `organization_id, item_id` → purchase_items(organization_id, id), suppression mise à vide ; `organization_id, recipe_id` → recipes(organization_id, id), suppression mise à vide ; `recipe_id` → recipes(id), suppression mise à vide.
 
 Index : `media_assets_created_by_fkx` `btree (created_by)` ; `media_assets_establishment_id_fk_idx` `btree (establishment_id)` ; `media_assets_hash_uq` (unique) `btree (organization_id, sha256)` ; `media_assets_id_org_uq` (unique) `btree (id, organization_id)` ; `media_assets_item_idx` `btree (item_id)` ; `media_assets_org_idx` `btree (organization_id, created_at)` ; `media_assets_pkey` (clé primaire) `btree (id)` ; `media_assets_recipe_idx` `btree (recipe_id)`.
 
@@ -7819,7 +7847,7 @@ Devis (lot 8, étape 1) : privatisations, groupes, séminaires, traiteur.
 | `updated_at` | timestamptz | non | `now()` |  |
 | `lead_id` | uuid | oui |  |  |
 
-Clés étrangères : `created_by` → users(id), suppression aucune action ; `customer_id` → customers(id), suppression mise à vide ; `establishment_id` → establishments(id), suppression refusée ; `lead_id` → leads(id), suppression mise à vide ; `organization_id` → organizations(id), suppression en cascade ; `organization_id, customer_id` → customers(organization_id, id), suppression aucune action ; `organization_id, establishment_id` → establishments(organization_id, id), suppression aucune action ; `organization_id, lead_id` → leads(organization_id, id), suppression aucune action ; `organization_id, reservation_id` → reservations(organization_id, id), suppression aucune action ; `reservation_id` → reservations(id), suppression mise à vide.
+Clés étrangères : `created_by` → users(id), suppression aucune action ; `customer_id` → customers(id), suppression mise à vide ; `establishment_id` → establishments(id), suppression refusée ; `lead_id` → leads(id), suppression mise à vide ; `organization_id` → organizations(id), suppression en cascade ; `organization_id, customer_id` → customers(organization_id, id), suppression mise à vide ; `organization_id, establishment_id` → establishments(organization_id, id), suppression aucune action ; `organization_id, lead_id` → leads(organization_id, id), suppression mise à vide ; `organization_id, reservation_id` → reservations(organization_id, id), suppression mise à vide ; `reservation_id` → reservations(id), suppression mise à vide.
 
 Index : `quotes_created_by_fkx` `btree (created_by)` ; `quotes_customer_id_fk_idx` `btree (customer_id)` ; `quotes_establishment_id_fk_idx` `btree (establishment_id)` ; `quotes_lead_id_fk_idx` `btree (lead_id)` ; `quotes_number_uq` (unique) `btree (organization_id, number)` ; `quotes_org_idx` `btree (organization_id, establishment_id, status)` ; `quotes_pkey` (clé primaire) `btree (id)` ; `quotes_reservation_id_fk_idx` `btree (reservation_id)` ; `quotes_token_uq` (unique) `btree (token_hash) WHERE (token_hash IS NOT NULL)`.
 
@@ -8020,7 +8048,7 @@ Liste d'attente des réservations (v0.162) : une place libérée est proposée a
 | `created_by` | uuid | non |  |  |
 | `created_at` | timestamptz | non | `now()` |  |
 
-Clés étrangères : `created_by` → users(id), suppression aucune action ; `establishment_id` → establishments(id), suppression en cascade ; `offered_from_reservation_id` → reservations(id), suppression mise à vide ; `organization_id` → organizations(id), suppression en cascade ; `organization_id, establishment_id` → establishments(organization_id, id), suppression en cascade ; `organization_id, offered_from_reservation_id` → reservations(organization_id, id), suppression aucune action ; `organization_id, reservation_id` → reservations(organization_id, id), suppression aucune action ; `reservation_id` → reservations(id), suppression mise à vide.
+Clés étrangères : `created_by` → users(id), suppression aucune action ; `establishment_id` → establishments(id), suppression en cascade ; `offered_from_reservation_id` → reservations(id), suppression mise à vide ; `organization_id` → organizations(id), suppression en cascade ; `organization_id, establishment_id` → establishments(organization_id, id), suppression en cascade ; `organization_id, offered_from_reservation_id` → reservations(organization_id, id), suppression mise à vide ; `organization_id, reservation_id` → reservations(organization_id, id), suppression mise à vide ; `reservation_id` → reservations(id), suppression mise à vide.
 
 Index : `reservation_waitlist_created_by_fkx` `btree (created_by)` ; `reservation_waitlist_day_idx` `btree (organization_id, establishment_id, day)` ; `reservation_waitlist_establishment_id_fk_idx` `btree (establishment_id)` ; `reservation_waitlist_offered_from_reservation_id_fk_idx` `btree (offered_from_reservation_id)` ; `reservation_waitlist_pkey` (clé primaire) `btree (id)` ; `reservation_waitlist_reservation_id_fk_idx` `btree (reservation_id)`.
 
@@ -8065,7 +8093,7 @@ Réservation.
 | `external_ref` | text | oui |  |  |
 | `manage_token` | text | non | `(replace((gen_random_uuid())::text, '-'::text, ''::text) \|\| replace((gen_random_uuid())::text, '-'::text, ''::text))` | secret |
 
-Clés étrangères : `created_by` → users(id), suppression aucune action ; `customer_id` → customers(id), suppression mise à vide ; `establishment_id` → establishments(id), suppression refusée ; `organization_id` → organizations(id), suppression en cascade ; `organization_id, customer_id` → customers(organization_id, id), suppression aucune action ; `organization_id, establishment_id` → establishments(organization_id, id), suppression aucune action ; `organization_id, service_id` → reservation_services(organization_id, id), suppression aucune action ; `service_id` → reservation_services(id), suppression mise à vide.
+Clés étrangères : `created_by` → users(id), suppression aucune action ; `customer_id` → customers(id), suppression mise à vide ; `establishment_id` → establishments(id), suppression refusée ; `organization_id` → organizations(id), suppression en cascade ; `organization_id, customer_id` → customers(organization_id, id), suppression mise à vide ; `organization_id, establishment_id` → establishments(organization_id, id), suppression aucune action ; `organization_id, service_id` → reservation_services(organization_id, id), suppression mise à vide ; `service_id` → reservation_services(id), suppression mise à vide.
 
 Index : `reservations_created_by_fkx` `btree (created_by)` ; `reservations_customer_idx` `btree (customer_id)` ; `reservations_day_idx` `btree (organization_id, establishment_id, day)` ; `reservations_establishment_id_fk_idx` `btree (establishment_id)` ; `reservations_external_ref_uq` (unique) `btree (establishment_id, source, external_ref) WHERE (external_ref IS NOT NULL)` ; `reservations_id_org_uq` (unique) `btree (id, organization_id)` ; `reservations_manage_token_uq` (unique) `btree (manage_token)` ; `reservations_pkey` (clé primaire) `btree (id)` ; `reservations_service_id_fk_idx` `btree (service_id)`.
 
@@ -8168,6 +8196,7 @@ Publication d'une réponse sur Google (une ligne par avis au plus : jamais deux 
 | `created_at` | timestamptz | non | `now()` |  |
 | `updated_at` | timestamptz | non | `now()` |  |
 | `requested_by` | uuid | oui |  |  |
+| `replaces` | text | oui |  |  |
 
 Clés étrangères : `establishment_id` → establishments(id), suppression en cascade ; `organization_id` → organizations(id), suppression en cascade ; `organization_id, establishment_id` → establishments(organization_id, id), suppression en cascade ; `organization_id, review_id` → reviews(organization_id, id), suppression en cascade ; `requested_by` → users(id), suppression mise à vide ; `review_id` → reviews(id), suppression en cascade.
 
@@ -8226,6 +8255,7 @@ Avis client saisi, importé ou lu chez Google (v0.132) ; réponse publiée sur G
 | `external_name` | text | oui |  |  |
 | `external_updated_at` | timestamptz | oui |  |  |
 | `reply_origin` | text | oui |  |  |
+| `photos` | jsonb | oui |  | personnel |
 
 Clés étrangères : `assigned_by` → users(id), suppression mise à vide ; `assigned_to` → users(id), suppression mise à vide ; `created_by` → users(id), suppression aucune action ; `establishment_id` → establishments(id), suppression en cascade ; `organization_id` → organizations(id), suppression en cascade ; `organization_id, establishment_id` → establishments(organization_id, id), suppression en cascade ; `replied_by` → users(id), suppression aucune action.
 
@@ -8331,7 +8361,7 @@ Rôle non décrit dans le schéma.
 | `media_ids` | uuid[] | non | `'{}'::uuid[]` |  |
 | `video_id` | uuid | oui |  |  |
 
-Clés étrangères : `approved_by` → users(id), suppression mise à vide ; `created_by` → users(id), suppression mise à vide ; `establishment_id` → establishments(id), suppression en cascade ; `organization_id` → organizations(id), suppression en cascade ; `organization_id, establishment_id` → establishments(organization_id, id), suppression en cascade ; `organization_id, video_id` → social_videos(organization_id, id), suppression aucune action ; `organization_id, visual_id` → studio_visuals(organization_id, id), suppression aucune action ; `video_id` → social_videos(id), suppression refusée ; `visual_id` → studio_visuals(id), suppression mise à vide.
+Clés étrangères : `approved_by` → users(id), suppression mise à vide ; `created_by` → users(id), suppression mise à vide ; `establishment_id` → establishments(id), suppression en cascade ; `organization_id` → organizations(id), suppression en cascade ; `organization_id, establishment_id` → establishments(organization_id, id), suppression en cascade ; `organization_id, video_id` → social_videos(organization_id, id), suppression aucune action ; `organization_id, visual_id` → studio_visuals(organization_id, id), suppression mise à vide ; `video_id` → social_videos(id), suppression refusée ; `visual_id` → studio_visuals(id), suppression mise à vide.
 
 Index : `social_posts_approved_by_fkx` `btree (approved_by)` ; `social_posts_cal_idx` `btree (organization_id, establishment_id, scheduled_at)` ; `social_posts_created_by_fkx` `btree (created_by)` ; `social_posts_due_idx` `btree (status, scheduled_at)` ; `social_posts_establishment_id_fk_idx` `btree (establishment_id)` ; `social_posts_id_org_uq` (unique) `btree (id, organization_id)` ; `social_posts_pkey` (clé primaire) `btree (id)` ; `social_posts_source_uq` (unique) `btree (establishment_id, source, source_key) WHERE (source_key IS NOT NULL)` ; `social_posts_token_uq` (unique) `btree (public_token)` ; `social_posts_video_idx` `btree (video_id)` ; `social_posts_visual_id_fk_idx` `btree (visual_id)`.
 
@@ -8503,7 +8533,7 @@ Message WhatsApp automatique (modèle validé par Meta) à un client d'accord : 
 | `created_at` | timestamptz | non | `now()` |  |
 | `sent_at` | timestamptz | oui |  |  |
 
-Clés étrangères : `created_by` → users(id), suppression mise à vide ; `customer_id` → customers(id), suppression mise à vide ; `establishment_id` → establishments(id), suppression en cascade ; `organization_id` → organizations(id), suppression en cascade ; `organization_id, customer_id` → customers(organization_id, id), suppression aucune action ; `organization_id, establishment_id` → establishments(organization_id, id), suppression en cascade.
+Clés étrangères : `created_by` → users(id), suppression mise à vide ; `customer_id` → customers(id), suppression mise à vide ; `establishment_id` → establishments(id), suppression en cascade ; `organization_id` → organizations(id), suppression en cascade ; `organization_id, customer_id` → customers(organization_id, id), suppression mise à vide ; `organization_id, establishment_id` → establishments(organization_id, id), suppression en cascade.
 
 Index : `whatsapp_sends_created_by_fkx` `btree (created_by)` ; `whatsapp_sends_customer_idx` `btree (customer_id)` ; `whatsapp_sends_est_idx` `btree (establishment_id, created_at)` ; `whatsapp_sends_org_idx` `btree (organization_id)` ; `whatsapp_sends_pending_idx` `btree (status, created_at)` ; `whatsapp_sends_pkey` (clé primaire) `btree (id)`.
 
@@ -8745,7 +8775,7 @@ Brouillons préparés par une automatisation (v0.88) : rien n'est créé dans le
 | `result_entity_id` | uuid | oui |  |  |
 | `created_at` | timestamptz | non | `now()` |  |
 
-Clés étrangères : `decided_by` → users(id), suppression aucune action ; `establishment_id` → establishments(id), suppression en cascade ; `organization_id` → organizations(id), suppression en cascade ; `organization_id, establishment_id` → establishments(organization_id, id), suppression en cascade ; `organization_id, rule_id` → automation_rules(organization_id, id), suppression aucune action ; `prepared_for` → users(id), suppression aucune action ; `rule_id` → automation_rules(id), suppression mise à vide.
+Clés étrangères : `decided_by` → users(id), suppression aucune action ; `establishment_id` → establishments(id), suppression en cascade ; `organization_id` → organizations(id), suppression en cascade ; `organization_id, establishment_id` → establishments(organization_id, id), suppression en cascade ; `organization_id, rule_id` → automation_rules(organization_id, id), suppression mise à vide ; `prepared_for` → users(id), suppression aucune action ; `rule_id` → automation_rules(id), suppression mise à vide.
 
 Index : `automation_drafts_decided_by_fkx` `btree (decided_by)` ; `automation_drafts_est_idx` `btree (organization_id, establishment_id, status)` ; `automation_drafts_establishment_id_fk_idx` `btree (establishment_id)` ; `automation_drafts_id_org_uq` (unique) `btree (id, organization_id)` ; `automation_drafts_org_idx` `btree (organization_id, status, created_at)` ; `automation_drafts_pkey` (clé primaire) `btree (id)` ; `automation_drafts_prepared_for_fkx` `btree (prepared_for)` ; `automation_drafts_rule_id_fk_idx` `btree (rule_id)`.
 
@@ -8925,7 +8955,7 @@ Documents de l'établissement et leurs échéances (lot 8, étape 2) : assurance
 | `duplicate_of_id` | uuid | oui |  |  |
 | `checklist_code` | text | oui |  |  |
 
-Clés étrangères : `created_by` → users(id), suppression aucune action ; `duplicate_of_id` → business_documents(id), suppression mise à vide ; `establishment_id` → establishments(id), suppression refusée ; `organization_id` → organizations(id), suppression en cascade ; `organization_id, duplicate_of_id` → business_documents(organization_id, id), suppression aucune action ; `organization_id, establishment_id` → establishments(organization_id, id), suppression aucune action ; `organization_id, replaced_by_id` → business_documents(organization_id, id), suppression aucune action ; `replaced_by_id` → business_documents(id), suppression mise à vide.
+Clés étrangères : `created_by` → users(id), suppression aucune action ; `duplicate_of_id` → business_documents(id), suppression mise à vide ; `establishment_id` → establishments(id), suppression refusée ; `organization_id` → organizations(id), suppression en cascade ; `organization_id, duplicate_of_id` → business_documents(organization_id, id), suppression mise à vide ; `organization_id, establishment_id` → establishments(organization_id, id), suppression aucune action ; `organization_id, replaced_by_id` → business_documents(organization_id, id), suppression mise à vide ; `replaced_by_id` → business_documents(id), suppression mise à vide.
 
 Index : `business_documents_checklist_uq` (unique) `btree (organization_id, establishment_id, checklist_code) WHERE ((checklist_code IS NOT NULL) AND (checklist_code !~~ 'serie_%'::text) AND (archived_at IS NULL))` ; `business_documents_created_by_fkx` `btree (created_by)` ; `business_documents_duplicate_of_id_fk_idx` `btree (duplicate_of_id)` ; `business_documents_establishment_id_fk_idx` `btree (establishment_id)` ; `business_documents_id_org_uq` (unique) `btree (id, organization_id)` ; `business_documents_org_idx` `btree (organization_id, establishment_id, expires_on)` ; `business_documents_pkey` (clé primaire) `btree (id)` ; `business_documents_replaced_by_id_fk_idx` `btree (replaced_by_id)` ; `business_documents_sha_idx` `btree (organization_id, sha256)`.
 
@@ -9010,7 +9040,7 @@ E-mails à envoyer (notifications, invitations, signatures) : file d'attente et 
 | `via` | text | oui |  |  |
 | `tracking_pixel` | text | oui |  |  |
 
-Clés étrangères : `attachment_id` → email_attachments(id), suppression mise à vide ; `organization_id` → organizations(id), suppression en cascade ; `organization_id, attachment_id` → email_attachments(organization_id, id), suppression aucune action.
+Clés étrangères : `attachment_id` → email_attachments(id), suppression mise à vide ; `organization_id` → organizations(id), suppression en cascade ; `organization_id, attachment_id` → email_attachments(organization_id, id), suppression mise à vide.
 
 Index : `email_outbox_attachment_id_fk_idx` `btree (attachment_id)` ; `email_outbox_id_org_uq` (unique) `btree (id, organization_id)` ; `email_outbox_pending_idx` `btree (organization_id, status)` ; `email_outbox_pkey` (clé primaire) `btree (id)` ; `email_outbox_queue_idx` `btree (created_at) WHERE (status = 'en_attente'::text)`.
 
@@ -9072,7 +9102,7 @@ Idées, demandes de modification, problèmes et questions envoyés à l'équipe 
 | `created_at` | timestamptz | non | `now()` |  |
 | `establishment_id` | uuid | oui |  |  |
 
-Clés étrangères : `author_id` → users(id), suppression aucune action ; `establishment_id` → establishments(id), suppression mise à vide ; `merged_into_id` → feedback_items(id), suppression mise à vide ; `organization_id` → organizations(id), suppression en cascade ; `organization_id, establishment_id` → establishments(organization_id, id), suppression aucune action ; `organization_id, merged_into_id` → feedback_items(organization_id, id), suppression aucune action.
+Clés étrangères : `author_id` → users(id), suppression aucune action ; `establishment_id` → establishments(id), suppression mise à vide ; `merged_into_id` → feedback_items(id), suppression mise à vide ; `organization_id` → organizations(id), suppression en cascade ; `organization_id, establishment_id` → establishments(organization_id, id), suppression mise à vide ; `organization_id, merged_into_id` → feedback_items(organization_id, id), suppression mise à vide.
 
 Index : `feedback_items_author_id_fkx` `btree (author_id)` ; `feedback_items_created_idx` `btree (created_at)` ; `feedback_items_establishment_idx` `btree (establishment_id)` ; `feedback_items_id_org_uq` (unique) `btree (id, organization_id)` ; `feedback_items_merged_into_id_fk_idx` `btree (merged_into_id)` ; `feedback_items_number_uq` (unique) `btree (organization_id, number)` ; `feedback_items_org_idx` `btree (organization_id, status, created_at)` ; `feedback_items_pkey` (clé primaire) `btree (id)`.
 
@@ -9257,7 +9287,7 @@ Pièce jointe gardée (PDF ou photo, 4,5 Mo au plus) d'un e-mail : facture, devi
 | `decided_at` | timestamptz | oui |  |  |
 | `created_at` | timestamptz | non | `now()` |  |
 
-Clés étrangères : `business_document_id` → business_documents(id), suppression mise à vide ; `decided_by` → users(id), suppression mise à vide ; `establishment_id` → establishments(id), suppression mise à vide ; `maintenance_invoice_id` → maintenance_invoices(id), suppression mise à vide ; `message_id` → mail_messages(id), suppression en cascade ; `organization_id` → organizations(id), suppression en cascade ; `organization_id, business_document_id` → business_documents(organization_id, id), suppression aucune action ; `organization_id, establishment_id` → establishments(organization_id, id), suppression aucune action ; `organization_id, maintenance_invoice_id` → maintenance_invoices(organization_id, id), suppression aucune action ; `organization_id, message_id` → mail_messages(organization_id, id), suppression en cascade ; `organization_id, pennylane_record_id` → pennylane_records(organization_id, id), suppression aucune action ; `organization_id, suggested_issue_id` → maintenance_issues(organization_id, id), suppression aucune action ; `organization_id, supplier_id` → suppliers(organization_id, id), suppression aucune action ; `pennylane_record_id` → pennylane_records(id), suppression mise à vide ; `suggested_issue_id` → maintenance_issues(id), suppression mise à vide ; `supplier_id` → suppliers(id), suppression mise à vide.
+Clés étrangères : `business_document_id` → business_documents(id), suppression mise à vide ; `decided_by` → users(id), suppression mise à vide ; `establishment_id` → establishments(id), suppression mise à vide ; `maintenance_invoice_id` → maintenance_invoices(id), suppression mise à vide ; `message_id` → mail_messages(id), suppression en cascade ; `organization_id` → organizations(id), suppression en cascade ; `organization_id, business_document_id` → business_documents(organization_id, id), suppression mise à vide ; `organization_id, establishment_id` → establishments(organization_id, id), suppression mise à vide ; `organization_id, maintenance_invoice_id` → maintenance_invoices(organization_id, id), suppression mise à vide ; `organization_id, message_id` → mail_messages(organization_id, id), suppression en cascade ; `organization_id, pennylane_record_id` → pennylane_records(organization_id, id), suppression mise à vide ; `organization_id, suggested_issue_id` → maintenance_issues(organization_id, id), suppression mise à vide ; `organization_id, supplier_id` → suppliers(organization_id, id), suppression mise à vide ; `pennylane_record_id` → pennylane_records(id), suppression mise à vide ; `suggested_issue_id` → maintenance_issues(id), suppression mise à vide ; `supplier_id` → suppliers(id), suppression mise à vide.
 
 Index : `mail_documents_business_document_id_fk_idx` `btree (business_document_id)` ; `mail_documents_decided_by_fkx` `btree (decided_by)` ; `mail_documents_establishment_id_fk_idx` `btree (establishment_id)` ; `mail_documents_maintenance_invoice_id_fk_idx` `btree (maintenance_invoice_id)` ; `mail_documents_org_idx` `btree (organization_id, status, created_at)` ; `mail_documents_part_uq` (unique) `btree (message_id, part_id)` ; `mail_documents_pennylane_record_id_fk_idx` `btree (pennylane_record_id)` ; `mail_documents_pkey` (clé primaire) `btree (id)` ; `mail_documents_suggested_issue_id_fk_idx` `btree (suggested_issue_id)` ; `mail_documents_supplier_id_fk_idx` `btree (supplier_id)`.
 

@@ -284,7 +284,7 @@ export function publishReadiness(s: GoogleAccessState): {
   return {
     ready: true,
     code: "ready",
-    text: "Google relié : les actualités validées partent à leur heure (accès aux API à confirmer au premier envoi réel).",
+    text: "Google relié : les actualités validées partent à leur heure.",
     href: null,
   };
 }
@@ -1426,7 +1426,7 @@ async function photoUsable(organizationId: string, mediaId: string, dbx: DB) {
 }
 
 /** Photo prête pour Google : JPEG ou PNG de 5 Mo au plus ; WebP et grandes photos convertis en JPEG. null si illisible. */
-async function photoImage(
+export async function photoImage(
   organizationId: string,
   mediaId: string,
   dbx: DB,

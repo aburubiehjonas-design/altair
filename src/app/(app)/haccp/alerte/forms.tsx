@@ -50,7 +50,7 @@ export function RecallForm({
   fallbackId: string;
   lot: string;
 }) {
-  const [s, action, pending] = useActionState(sansCoupure(supplierRecallAction), idle);
+  const [s, action, pending] = useActionState(sansCoupure(supplierRecallAction, { uneFois: true }), idle);
   return (
     <form action={action} className="space-y-3" data-testid="alerte-rappel">
       {establishmentIds.map((id) => (
@@ -99,7 +99,7 @@ export function TiacForm({
   selected: string;
   today: string;
 }) {
-  const [s, action, pending] = useActionState(sansCoupure(tiacAction), idle);
+  const [s, action, pending] = useActionState(sansCoupure(tiacAction, { uneFois: true }), idle);
   return (
     <form action={action} className="space-y-3" data-testid="alerte-tiac">
       {establishments.length > 1 ? (

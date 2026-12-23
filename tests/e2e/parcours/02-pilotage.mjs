@@ -3,7 +3,7 @@ import { writeFileSync, mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { strToU8, zipSync } from "fflate";
-import { BASE, pickFilter } from "../lib.mjs";
+import { BASE, pickFilter, setCentralPurchasing } from "../lib.mjs";
 
 /** Parcours e2e › Pilotage : tableau de bord, imports, charges, résultat, budget, prévisions, profil. Lancé par tests/e2e/smoke.mjs. */
 export default async function parcours({ step, shot, loginAs, owner }) {
@@ -312,6 +312,22 @@ export default async function parcours({ step, shot, loginAs, owner }) {
     await p.getByRole("button", { name: "Changer le mot de passe" }).waitFor();
     assert.equal(await p.getByText("Appareils connus").count(), 0, "plus de liste des appareils");
     assert.equal(await p.getByText("Sessions ouvertes").count(), 0, "plus de liste des sessions");
+    // Audit 360° (chantier 18) : autres appareils, copie de mes données, fermeture pour le propriétaire, déconnexion.
+    await p.locator("[data-devices-link]").waitFor();
+    assert.equal(await p.locator("[data-delete-account]").count(), 0, "l'équipe ALTAIR ne se supprime pas d'ici");
+    // Propriétaire ordinaire : le compte de démonstration quitte l'équipe achats ALTAIR le temps du contrôle.
+    await setCentralPurchasing(false);
+    try {
+      await p.reload();
+      await p.locator("[data-close-account]").waitFor();
+      assert.equal(await p.locator("[data-delete-account]").count(), 0, "le propriétaire ferme ou transfère");
+    } finally {
+      await setCentralPurchasing(true);
+    }
+    await p.locator("[data-account-logout] button").waitFor();
+    const mine = await p.request.get(BASE + "/profil/mes-donnees");
+    assert.equal(mine.status(), 200);
+    assert.match(mine.headers()["content-type"] ?? "", /spreadsheetml/);
     await p.locator("[data-install-card] summary").click();
     await p.locator("[data-install-card] [data-install]").waitFor();
     const identityBox = await p.locator("[data-identity]").boundingBox();
@@ -323,6 +339,8 @@ export default async function parcours({ step, shot, loginAs, owner }) {
       "plus de carte de double authentification",
     );
     await shot(p, "08-profil");
+    await p.goto(BASE + "/profil/appareils");
+    await p.locator("[data-current-device]").waitFor();
     await p.goto(BASE + "/");
     await p.goto(BASE + "/finance/resultat");
     assert.deepEqual(violations, [], "aucune violation CSP");

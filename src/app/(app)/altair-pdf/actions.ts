@@ -16,10 +16,11 @@ import {
   renderStudioPage,
   checkStudioTextEdit,
   previewStudioTextEdits,
-  runStudioTool,
+  cancelStudioJob,
+  startStudioTool,
   saveStudioResult,
 } from "@/lib/services/marketing/altair-pdf";
-import { asForm } from "@/lib/web/action-args";
+import { asForm, asText } from "@/lib/web/action-args";
 
 type Result<T> = ({ ok: true } & T) | { ok: false; message: string; reason?: PdfErrorReason | null };
 
@@ -80,7 +81,10 @@ const runSchema = z.object({
   keep: z.boolean().default(true),
 });
 
-export async function runPdfToolAction(input: z.input<typeof runSchema>): Promise<Result<{ result: PdfToolResult }>> {
+/** Résultat si le traitement est court ; sinon le numéro du travail, suivi par `/altair-pdf/travail`. */
+export async function runPdfToolAction(
+  input: z.input<typeof runSchema>,
+): Promise<Result<{ result: PdfToolResult } | { jobId: string }>> {
   const s = await requirePage("marketing.view");
   try {
     const v = runSchema.parse(input);
@@ -89,7 +93,20 @@ export async function runPdfToolAction(input: z.input<typeof runSchema>): Promis
       const { bytes, fileName } = await takeUpload(owner(s), id, { keep: v.keep });
       inputs.push({ name: fileName, bytes });
     }
-    return { ok: true, result: await runStudioTool(s.ctx, v.tool, inputs, v.options) };
+    const r = await startStudioTool(s.ctx, v.tool, inputs, v.options, fail);
+    return "jobId" in r ? { ok: true, jobId: r.jobId } : (r.value as Result<{ result: PdfToolResult }>);
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+/** « Annuler » : arrête le traitement en cours de l'utilisateur. */
+export async function cancelPdfJobAction(id: string): Promise<Result<object>> {
+  id = asText(id);
+  const s = await requirePage("marketing.view");
+  try {
+    await cancelStudioJob(s.ctx, String(id));
+    return { ok: true };
   } catch (e) {
     return fail(e);
   }

@@ -2,6 +2,7 @@
 import { useActionState } from "react";
 import { groupAction, type GroupState } from "../actions";
 import { Button, Input, Label, Select } from "@/components/ui/primitives";
+import { sansCoupure } from "@/lib/web/coupure-reseau";
 import { useKeptSubmit } from "@/components/ui/kept-submit";
 
 const KINDS = [
@@ -45,7 +46,10 @@ export function GroupRequest({
   token: string;
   info: { restaurant: string; firstDay: string; lastDay: string; menus: PublicMenu[] };
 }) {
-  const [state, action, pending] = useActionState<GroupState, FormData>(groupAction, { status: "idle", message: null });
+  const [state, action, pending] = useActionState<GroupState, FormData>(sansCoupure(groupAction), {
+    status: "idle",
+    message: null,
+  });
   const actionSubmit = useKeptSubmit(state, action);
   if (state.status === "done")
     return (

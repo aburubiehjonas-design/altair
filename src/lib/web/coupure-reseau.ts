@@ -67,7 +67,9 @@ export function signatureSaisie(f: FormData): string {
   const parts: string[] = [];
   for (const [k, v] of f.entries()) {
     if (k === CLE_ENVOI || k.startsWith("$ACTION")) continue;
-    parts.push(`${k}=${typeof v === "string" ? v : `${v.name}:${v.size}:${v.lastModified}`}`);
+    // Champ de fichier laissé vide : le navigateur le date de l'instant de l'envoi, la clé changeait à chaque essai et un
+    // renvoi après coupure était enregistré deux fois (appli HACCP, tour 4).
+    parts.push(`${k}=${typeof v === "string" ? v : v.size ? `${v.name}:${v.size}:${v.lastModified}` : v.name}`);
   }
   return parts.join("\u0001");
 }

@@ -667,18 +667,20 @@ export async function checkTextEdit(
 ): Promise<FontVerdict> {
   const text = line.text.replace(/\s+/g, " ").trim().slice(0, 500);
   if (!text) return { mode: "meme", police: familyOf(line.font) || line.font };
-  return oneJobAtATime(() =>
-    withWorkDir(async (dir) => {
-      const p = await preparePdf(dir, 0, f);
-      const bytes = await readFile(p.path);
-      if (!pdfLibCanLoad(bytes)) throw new PdfEngineError("Ce PDF est trop lourd à ouvrir dans l'éditeur.");
-      const doc = await PDFDocument.load(bytes, { updateMetadata: false }).catch(() => {
-        throw new PdfEngineError(
-          "Ce PDF a une structure que l'éditeur ne sait pas lire : essayez d'abord « Réparer ».",
-        );
-      });
-      return (await fontVerdict(dir, docFonts(doc), line.font.slice(0, 200), line.original.slice(0, 2000), text))
-        .verdict;
-    }),
+  return oneJobAtATime(
+    () =>
+      withWorkDir(async (dir) => {
+        const p = await preparePdf(dir, 0, f);
+        const bytes = await readFile(p.path);
+        if (!pdfLibCanLoad(bytes)) throw new PdfEngineError("Ce PDF est trop lourd à ouvrir dans l'éditeur.");
+        const doc = await PDFDocument.load(bytes, { updateMetadata: false }).catch(() => {
+          throw new PdfEngineError(
+            "Ce PDF a une structure que l'éditeur ne sait pas lire : essayez d'abord « Réparer ».",
+          );
+        });
+        return (await fontVerdict(dir, docFonts(doc), line.font.slice(0, 200), line.original.slice(0, 2000), text))
+          .verdict;
+      }),
+    "court",
   );
 }

@@ -1,10 +1,11 @@
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq, gte, inArray, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import type { PackCode } from "@/lib/modules/packs";
 import { listEstablishments } from "@/lib/services/account/structure";
 import { splitServices } from "@/lib/home/briefing";
 import { todayParis } from "@/lib/web/scope";
+import { addDaysIso } from "@/lib/reports/period";
 
 /**
  * Briefing du service (audit UX du 19/12/2026, lot 5, F1) : équipe prévue aujourd'hui (midi, soir, shifts à pourvoir) et
@@ -14,6 +15,8 @@ import { todayParis } from "@/lib/web/scope";
 export type ServiceBriefing = {
   team?: { midi: number; soir: number; open: number } | null;
   deliveries?: { today: string[]; late: number } | null;
+  /** Réservations du jour, seulement pour un restaurant qui en reçoit dans ALTAIR (au moins une sur 90 jours). */
+  bookings?: { count: number; covers: number } | null;
 };
 
 export async function serviceBriefing(
@@ -21,9 +24,11 @@ export async function serviceBriefing(
   packs: readonly PackCode[],
   now: Date = new Date(),
   dbx: DB = defaultDb,
+  /** Restaurants choisis dans l'en-tête ; tous ceux de la personne par défaut. */
+  only?: readonly string[],
 ): Promise<ServiceBriefing> {
   const today = todayParis(now);
-  const ids = (await listEstablishments(ctx)).map((r) => r.e.id);
+  const ids = (await listEstablishments(ctx)).map((r) => r.e.id).filter((id) => !only || only.includes(id));
   const out: ServiceBriefing = {};
   if (!ids.length) return out;
   const jobs: Promise<void>[] = [];
@@ -63,6 +68,32 @@ export async function serviceBriefing(
             out.deliveries = { today: [...new Set(todays)].sort((a, b) => a.localeCompare(b, "fr")), late };
           },
           () => void (out.deliveries = null),
+        ),
+    );
+  }
+  if (hasPermission(ctx, "reservations.view")) {
+    const R = schema.reservations;
+    const live = sql`${R.day} = ${today} and ${R.cancelledAt} is null and ${R.status} not in ('annulee', 'no_show')`;
+    jobs.push(
+      dbx
+        .select({
+          any: sql<number>`count(*)::int`,
+          count: sql<number>`(count(*) filter (where ${live}))::int`,
+          covers: sql<number>`coalesce(sum(${R.covers}) filter (where ${live}), 0)::int`,
+        })
+        .from(R)
+        .where(
+          and(
+            eq(R.organizationId, ctx.organizationId),
+            inArray(R.establishmentId, ids),
+            gte(R.day, addDaysIso(today, -90)),
+          ),
+        )
+        .then(
+          ([r]) => {
+            if (r?.any) out.bookings = { count: r.count, covers: r.covers };
+          },
+          () => void (out.bookings = null),
         ),
     );
   }

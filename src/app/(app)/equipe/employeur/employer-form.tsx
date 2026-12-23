@@ -4,6 +4,7 @@ import { useActionState } from "react";
 import { updateEmployerAction, type ActionState } from "./actions";
 import { Alert, Button, Input, Label } from "@/components/ui/primitives";
 import { sansCoupure } from "@/lib/web/coupure-reseau";
+import { PhoneFold } from "@/components/ui/phone-fold";
 import { useKeptSubmit } from "@/components/ui/kept-submit";
 import { SiretAutofill } from "@/components/structure/siret-autofill";
 import { AddressField } from "../address-field";
@@ -33,6 +34,19 @@ type V = Partial<
   >
 >;
 
+const ORGANISMES = [
+  "urssaf",
+  "urssafNumber",
+  "pensionFund",
+  "welfareFund",
+  "healthInsurer",
+  "occupationalHealth",
+  "urssafCode",
+  "occupationalHealthCode",
+  "videoSurveillance",
+  "mobilityArea",
+] as const satisfies readonly (keyof V)[];
+
 /** `compact` (v0.286, Administration › établissement) : SIRET, APE et adresse sont dans la fiche de l'établissement juste au-dessus. */
 export function EmployerForm({
   establishmentId,
@@ -58,6 +72,8 @@ export function EmployerForm({
       {s.fieldErrors[k] && <p className="mt-1 text-xs text-danger">{s.fieldErrors[k]}</p>}
     </div>
   );
+  // Ouvert s'il manque un champ obligatoire ou si le serveur en refuse un : une erreur n'est jamais cachée.
+  const organismesOpen = !values.urssaf || !values.urssafNumber || ORGANISMES.some((k) => !!s.fieldErrors[k]);
   return (
     <form action={a} onSubmit={aSubmit} className="space-y-8">
       <input type="hidden" name="establishmentId" value={establishmentId} />
@@ -124,47 +140,50 @@ export function EmployerForm({
           {f("city", "Ville")}
         </fieldset>
       )}
-      <fieldset className="grid gap-4 border-0 p-0 sm:grid-cols-2">
-        <legend className="float-left col-span-full w-full border-b border-border px-0 pb-2.5 text-body font-semibold text-fg">
-          Organismes (repris dans les contrats ; URSSAF obligatoire, retraite complémentaire obligatoire pour les CDD)
-        </legend>
-        {f("urssaf", "URSSAF de rattachement", { placeholder: "Ex. URSSAF Île-de-France" }, true)}
-        {f(
-          "urssafNumber",
-          "Numéro de cotisant URSSAF",
-          { placeholder: "Sur vos courriers ou votre compte URSSAF" },
-          true,
-        )}
-        {f("pensionFund", "Caisse de retraite complémentaire (nom et adresse)")}
-        {f("welfareFund", "Prévoyance (nom et adresse)")}
-        {f("healthInsurer", "Complémentaire santé (mutuelle)")}
-        <div className="sm:col-span-2">{f("occupationalHealth", "Service de prévention et de santé au travail")}</div>
-        {f("urssafCode", "Code URSSAF (DPAE)", { maxLength: 3, placeholder: "3 caractères, sur un accusé de DPAE" })}
-        {f("occupationalHealthCode", "Code du service de santé au travail (DPAE)", {
-          maxLength: 3,
-          inputMode: "numeric",
-          placeholder: "3 chiffres, sur un accusé de DPAE",
-        })}
-        <div>
-          <Label htmlFor="em-videoSurveillance">Caméras dans l&apos;établissement</Label>
-          <select
-            id="em-videoSurveillance"
-            name="videoSurveillance"
-            defaultValue={values.videoSurveillance ?? ""}
-            className="h-10 w-full rounded-btn border border-border px-3 text-sm text-fg"
-          >
-            <option value="">Non précisé</option>
-            <option value="oui">Oui</option>
-            <option value="non">Non</option>
-          </select>
-          <p className="mt-1 text-xs text-muted">Non : la clause vidéo n&apos;est pas écrite dans les contrats.</p>
-        </div>
-        <div className="sm:col-span-2">
-          {f("mobilityArea", "Secteur géographique (clause de mobilité des CDI)", {
-            placeholder: "Par défaut : la commune de Paris et la petite couronne",
+      {/* Au téléphone, replié une fois l'URSSAF remplie : l'onglet faisait plus de cinq écrans (audit 360° C07-014). */}
+      <PhoneFold label="Organismes, codes DPAE et caméras" open={organismesOpen}>
+        <fieldset className="grid gap-4 border-0 p-0 sm:grid-cols-2">
+          <legend className="float-left col-span-full w-full border-b border-border px-0 pb-2.5 text-body font-semibold text-fg">
+            Organismes (repris dans les contrats ; URSSAF obligatoire, retraite complémentaire obligatoire pour les CDD)
+          </legend>
+          {f("urssaf", "URSSAF de rattachement", { placeholder: "Ex. URSSAF Île-de-France" }, true)}
+          {f(
+            "urssafNumber",
+            "Numéro de cotisant URSSAF",
+            { placeholder: "Sur vos courriers ou votre compte URSSAF" },
+            true,
+          )}
+          {f("pensionFund", "Caisse de retraite complémentaire (nom et adresse)")}
+          {f("welfareFund", "Prévoyance (nom et adresse)")}
+          {f("healthInsurer", "Complémentaire santé (mutuelle)")}
+          <div className="sm:col-span-2">{f("occupationalHealth", "Service de prévention et de santé au travail")}</div>
+          {f("urssafCode", "Code URSSAF (DPAE)", { maxLength: 3, placeholder: "3 caractères, sur un accusé de DPAE" })}
+          {f("occupationalHealthCode", "Code du service de santé au travail (DPAE)", {
+            maxLength: 3,
+            inputMode: "numeric",
+            placeholder: "3 chiffres, sur un accusé de DPAE",
           })}
-        </div>
-      </fieldset>
+          <div>
+            <Label htmlFor="em-videoSurveillance">Caméras dans l&apos;établissement</Label>
+            <select
+              id="em-videoSurveillance"
+              name="videoSurveillance"
+              defaultValue={values.videoSurveillance ?? ""}
+              className="h-10 w-full rounded-btn border border-border px-3 text-sm text-fg"
+            >
+              <option value="">Non précisé</option>
+              <option value="oui">Oui</option>
+              <option value="non">Non</option>
+            </select>
+            <p className="mt-1 text-xs text-muted">Non : la clause vidéo n&apos;est pas écrite dans les contrats.</p>
+          </div>
+          <div className="sm:col-span-2">
+            {f("mobilityArea", "Secteur géographique (clause de mobilité des CDI)", {
+              placeholder: "Par défaut : la commune de Paris et la petite couronne",
+            })}
+          </div>
+        </fieldset>
+      </PhoneFold>
       <Button type="submit" size="sm" disabled={p}>
         {p ? "Enregistrement…" : "Enregistrer"}
       </Button>

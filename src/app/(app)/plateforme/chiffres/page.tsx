@@ -32,6 +32,10 @@ export default async function PlatformDataRoomPage() {
   if (!(await isPlatformAdmin(s.user.id))) notFound();
   const d = await dataRoom(s.user.id);
   const maxWeek = Math.max(1, ...d.weekly.map((w) => w.orgs));
+  const signups = d.funnel[0]?.n ?? 0;
+  // Mois d'avant le tout premier inscrit : dix lignes de « 0 » n'apprennent rien (l'export CSV garde les 12 mois).
+  const firstMonth = d.cohorts.findIndex((c) => c.size > 0);
+  const cohorts = firstMonth > 0 ? d.cohorts.slice(Math.min(firstMonth, d.cohorts.length - 3)) : d.cohorts;
   const maxModule = Math.max(1, ...d.modules.map((m) => m.actions));
 
   const tiles: [number, string][] = [
@@ -132,7 +136,7 @@ export default async function PlatformDataRoomPage() {
               </tr>
             </thead>
             <tbody>
-              {d.cohorts.map((c) => (
+              {cohorts.map((c) => (
                 <tr key={c.month} data-chiffres-cohorte={c.month}>
                   <td className="text-sm">{moisFr(c.month)}</td>
                   <td className="num text-right">{nf.format(c.size)}</td>
@@ -147,6 +151,74 @@ export default async function PlatformDataRoomPage() {
           </table>
         </div>
       </Card>
+
+      <div className="grid items-start gap-6 lg:grid-cols-2">
+        <Card data-chiffres-parcours>
+          <CardTitle hint="Restaurants inscrits en ligne ces 90 derniers jours, et jusqu'où ils sont allés.">
+            Taux de conversion
+          </CardTitle>
+          <ul className="grid gap-3 text-sm">
+            {d.funnel.map((f) => (
+              <li key={f.key} data-parcours={f.key}>
+                <p className="flex items-baseline justify-between gap-3">
+                  <span>{f.label}</span>
+                  <span className="shrink-0">
+                    <span className="num font-semibold text-fg">{nf.format(f.n)}</span>
+                    <span className="num ml-2 inline-block w-12 text-right text-xs text-muted">
+                      {signups ? `${Math.round((f.n / signups) * 100)} %` : "—"}
+                    </span>
+                  </span>
+                </p>
+                <span className="mt-1 block h-2 rounded-full bg-surface-2" aria-hidden>
+                  <span
+                    className="block h-2 rounded-full bg-accent"
+                    style={{ width: `${signups ? Math.round((f.n / signups) * 100) : 0}%` }}
+                  />
+                </span>
+              </li>
+            ))}
+          </ul>
+        </Card>
+        <Card data-chiffres-departs>
+          <CardTitle hint="Fermetures demandées ou comptes supprimés, rapportés aux comptes ouverts au 1er du mois.">
+            Résiliations
+          </CardTitle>
+          <div className="overflow-x-auto">
+            <table className={tableClass}>
+              <thead>
+                <tr>
+                  <th scope="col">Mois</th>
+                  <th scope="col" className="text-right">
+                    Ouverts au 1er
+                  </th>
+                  <th scope="col" className="text-right">
+                    Départs
+                  </th>
+                  <th scope="col" className="text-right">
+                    Taux
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {d.churn.slice(-6).map((c) => (
+                  <tr key={c.month} data-depart={c.month}>
+                    <td className="text-sm">{moisFr(c.month)}</td>
+                    <td className="num text-right">{nf.format(c.openAtStart)}</td>
+                    <td className="num text-right">{nf.format(c.left)}</td>
+                    <td className={c.rate === null ? "text-right text-xs text-muted" : "num text-right"}>
+                      {c.rate === null ? MANQUANTE : `${String(c.rate).replace(".", ",")} %`}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <p className="mt-3 text-xs text-muted" data-chiffres-revenus>
+            Chiffre d&apos;affaires, MRR et ARR d&apos;ALTAIR : {MANQUANTE}. Aucun abonnement payant n&apos;est en
+            ligne.
+          </p>
+        </Card>
+      </div>
 
       <Card>
         <CardTitle hint="Actions des 30 derniers jours, rangées par module d'après leur nature.">

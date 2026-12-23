@@ -11,13 +11,17 @@ import { overall, systemChecks, type CheckStatus } from "@/lib/services/platform
 import { founderSummary } from "@/lib/platform/founder-summary";
 import {
   CLIENT_FILTERS,
+  CLIENT_SORTS,
   countClientFilters,
   matchesClientFilter,
   parseClientFilter,
+  parseClientSort,
+  sortClients,
 } from "@/lib/platform/client-filters";
 import { Badge, Card, EmptyState, tableClass } from "@/components/ui/primitives";
 import { FilterChips } from "@/components/ui/filter-chips";
 import { Pager } from "@/components/ui/pager";
+import { pageParam, param } from "@/lib/web/params";
 import { pluriel } from "@/lib/format/pluriel";
 import { AssistButton } from "./assist-button";
 import { dateFr, dateTimeFr, iconButton } from "./tabs";
@@ -33,25 +37,27 @@ const HEALTH: Record<CheckStatus, { tone: "success" | "warning" | "danger" | "ne
   inconnu: { tone: "neutral", label: "Non mesuré" },
 };
 
-const CLIENTS_PER_PAGE = 50;
+const CLIENTS_PER_PAGE = 25;
 
 type Org = Awaited<ReturnType<typeof listPlatformOrganizations>>[number];
 
 /**
  * Admin ALTAIR › Clients (refonte v0.660) : en tête les chiffres du fondateur (ALTAIR seulement, AD-16), puis la liste des
- * clients avec recherche et filtres (Actifs, Nouveaux, Suspendus, Suppression prévue), 50 par page (AA-13). Informations de
+ * clients avec recherche, filtres et tri (les nouveaux restaurants d'abord), 25 par page (C14-003). Informations de
  * compte seulement ; pour aider un restaurant, « Se connecter » avec un motif obligatoire.
  */
 export default async function PlatformPage({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string; page?: string; filtre?: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const s = await requirePage();
   if (!(await isPlatformAdmin(s.user.id))) notFound();
   const sp = await searchParams;
-  const q = (sp.q ?? "").trim().toLowerCase();
-  const filter = parseClientFilter(sp.filtre);
+  const typed = param(sp.q).trim().slice(0, 100);
+  const q = typed.toLowerCase();
+  const filter = parseClientFilter(param(sp.filtre));
+  const sort = parseClientSort(param(sp.tri));
   const [all, settings, health] = await Promise.all([
     listPlatformOrganizations(s.user.id),
     getPlatformSettings(),
@@ -64,15 +70,20 @@ export default async function PlatformPage({
     ? all.filter((o) => [o.name, o.ownerEmail ?? "", ...o.cities, ...o.groups].some((v) => trouve(v, q)))
     : all;
   const counts = countClientFilters(searched);
-  const found = searched.filter((o) => matchesClientFilter(o, filter));
+  const found = sortClients(
+    searched.filter((o) => matchesClientFilter(o, filter)),
+    sort,
+  );
   const pages = Math.max(1, Math.ceil(found.length / CLIENTS_PER_PAGE));
-  const page = Math.min(pages, Math.max(1, Number.parseInt(sp.page ?? "1", 10) || 1));
+  const page = Math.min(pages, pageParam(sp.page));
   const orgs = found.slice((page - 1) * CLIENTS_PER_PAGE, page * CLIENTS_PER_PAGE);
-  const href = (p: { filtre?: string; page?: number }) => {
+  const href = (p: { filtre?: string; tri?: string; page?: number }) => {
     const u = new URLSearchParams();
-    if (q) u.set("q", sp.q ?? "");
+    if (q) u.set("q", typed);
     const f = p.filtre ?? filter;
     if (f !== "tous") u.set("filtre", f);
+    const t = p.tri ?? sort;
+    if (t !== "recents") u.set("tri", t);
     if (p.page && p.page > 1) u.set("page", String(p.page));
     const str = u.toString();
     return str ? `/plateforme?${str}` : "/plateforme";
@@ -170,18 +181,20 @@ export default async function PlatformPage({
         <label htmlFor="pf-q" className="sr-only">
           Rechercher un client
         </label>
-        <div className="flex h-11 flex-1 items-center gap-2 rounded-btn border border-border bg-surface px-3 focus-within:border-accent">
+        <div className="flex min-h-11 flex-1 items-center gap-2 overflow-hidden rounded-btn border border-border bg-surface px-3 focus-within:border-accent">
           <Search className="h-4 w-4 shrink-0 text-muted" aria-hidden />
           <input
             id="pf-q"
             name="q"
             type="search"
-            defaultValue={sp.q ?? ""}
+            defaultValue={typed}
+            maxLength={100}
             placeholder="Rechercher un client (nom, e-mail, ville, groupe)"
-            className="h-full min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted"
+            className="h-11 min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted"
           />
         </div>
         {filter !== "tous" && <input type="hidden" name="filtre" value={filter} />}
+        {sort !== "recents" && <input type="hidden" name="tri" value={sort} />}
       </form>
       <FilterChips
         label="Filtrer les clients"
@@ -193,6 +206,20 @@ export default async function PlatformPage({
           href: href({ filtre: f.key }),
         }))}
       />
+
+      <nav aria-label="Trier les clients" className="mb-3 flex flex-wrap items-center gap-x-1 text-sm" data-clients-tri>
+        <span className="mr-1 text-muted">Trier :</span>
+        {CLIENT_SORTS.map((x) => (
+          <Link
+            key={x.key}
+            href={href({ tri: x.key })}
+            aria-current={x.key === sort ? "true" : undefined}
+            className="inline-flex min-h-8 items-center rounded-full px-2.5 text-muted hover:text-fg aria-[current=true]:bg-accent-soft aria-[current=true]:font-semibold aria-[current=true]:text-accent pointer-coarse:min-h-11"
+          >
+            {x.label}
+          </Link>
+        ))}
+      </nav>
 
       {orgs.length === 0 ? (
         <EmptyState title={q || filter !== "tous" ? "Aucun client ne correspond" : "Aucun client"}>

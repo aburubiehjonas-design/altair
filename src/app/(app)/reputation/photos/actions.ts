@@ -3,12 +3,18 @@ import { revalidatePath } from "next/cache";
 import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { MediaError, setMediaArchived, updateMedia, uploadMedia } from "@/lib/services/marketing/media";
+import {
+  ListingPhotoError,
+  removePhotoFromListing,
+  sendPhotoToListing,
+} from "@/lib/services/marketing/google-listing-photos";
 import type { FormState } from "@/components/ui/action-form";
 import { asForm } from "@/lib/web/action-args";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "");
 function fail(e: unknown, what: string): FormState {
-  if (e instanceof MediaError || e instanceof PermissionDeniedError) return { status: "error", message: e.message };
+  if (e instanceof MediaError || e instanceof ListingPhotoError || e instanceof PermissionDeniedError)
+    return { status: "error", message: e.message };
   console.error("[photos Google]", e instanceof Error ? e.name : "erreur");
   return { status: "error", message: `Erreur technique : ${what}` };
 }
@@ -58,5 +64,36 @@ export async function archiveGooglePhotoAction(_: FormState, f: FormData): Promi
     return { status: "success", message: "Photo retirée : elle ne sera plus utilisée." };
   } catch (e) {
     return fail(e, "la photo n'a pas été retirée.");
+  }
+}
+
+/** Envoi public sur la fiche Google, confirmé à l'écran. */
+export async function sendToListingAction(_: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
+  const s = await requirePage("reviews.manage");
+  try {
+    await sendPhotoToListing(s.ctx, {
+      establishmentId: str(f, "establishmentId"),
+      mediaId: str(f, "id"),
+      category: str(f, "category"),
+    });
+    return { status: "success", message: "Photo ajoutée à votre fiche. Google peut mettre un moment à l'afficher." };
+  } catch (e) {
+    return fail(e, "la photo n'a pas été ajoutée à la fiche.");
+  } finally {
+    revalidatePath("/reputation/photos");
+  }
+}
+
+export async function removeFromListingAction(_: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
+  const s = await requirePage("reviews.manage");
+  try {
+    await removePhotoFromListing(s.ctx, { establishmentId: str(f, "establishmentId"), mediaId: str(f, "id") });
+    return { status: "success", message: "Photo retirée de votre fiche Google." };
+  } catch (e) {
+    return fail(e, "la photo n'a pas été retirée de la fiche.");
+  } finally {
+    revalidatePath("/reputation/photos");
   }
 }

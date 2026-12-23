@@ -27,7 +27,7 @@ function Cell({ f, suffix = "", estimate }: { f: Figure; suffix?: string; estima
 export function MonthlyRatingCard({ monthly }: { monthly: Awaited<ReturnType<typeof reputationMonthly>> }) {
   return (
     <Card className="min-w-0" data-rating-analysis>
-      <CardTitle hint="12 derniers mois. Un mois sans avis est marqué « — » (Donnée manquante), jamais 0.">
+      <CardTitle hint="12 derniers mois. Un mois sans avis est marqué « — » (Donnée manquante), jamais 0.">
         Analyse des notes
       </CardTitle>
       {monthly.every((p) => p.figure.value === null) ? (
