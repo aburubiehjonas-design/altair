@@ -1,6 +1,7 @@
 "use client";
 import { useActionState } from "react";
 import { saveTemplateAction, type ActionState } from "../actions";
+import { sansCoupure } from "@/lib/web/coupure-reseau";
 
 const init: ActionState = { status: "idle", message: null, fieldErrors: {} };
 
@@ -12,7 +13,7 @@ export function SuggestionButton({
   c: { establishmentId: string };
   s: { name: string; team: string; startTime: string; endTime: string; breakMinutes: number; tag: string | null };
 }) {
-  const [st, a, p] = useActionState(saveTemplateAction, init);
+  const [st, a, p] = useActionState(sansCoupure(saveTemplateAction), init);
   if (st.status === "success") return <span className="text-xs text-success">Ajouté</span>;
   return (
     <form action={a} className="ml-auto">

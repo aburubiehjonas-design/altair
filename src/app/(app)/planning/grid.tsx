@@ -47,6 +47,7 @@ import {
   type DndResult,
 } from "./actions";
 import { askConfirm } from "@/components/ui/confirm-dialog";
+import { gesteSansCoupure } from "@/lib/web/coupure-reseau";
 
 const SHIFT_MIME = "application/x-altair-shift";
 const TEMPLATE_MIME = "application/x-altair-template";
@@ -283,7 +284,7 @@ function useRun() {
   const run = (p: Promise<DndResult>, after?: (r: DndResult) => void) => {
     const token = h?.arm();
     start(async () => {
-      const r = await p;
+      const r = await gesteSansCoupure(p);
       toast(r);
       if (token) h?.settle(token, r);
       // v0.572 : plus de router.refresh() ici — l'action appelle déjà revalidatePath("/planning"), dont la réponse
@@ -2171,8 +2172,9 @@ function useHistory(establishmentId: string, state: ShiftState[], enabled: boole
     const keep = new Set(put.map((x) => x.id));
     const remove = (redo ? e.before : e.after).filter((x) => !keep.has(x.id)).map((x) => x.id);
     start(async () => {
-      const r = await undoShiftsDnd({ establishmentId, put, remove, redo });
-      busy.current = false;
+      const r = await gesteSansCoupure(undoShiftsDnd({ establishmentId, put, remove, redo })).finally(() => {
+        busy.current = false;
+      });
       toast(r);
       if (!r.ok) return;
       if (redo) {

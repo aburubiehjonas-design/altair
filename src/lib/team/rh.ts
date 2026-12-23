@@ -400,7 +400,8 @@ export function watchItems(
         unsigned.reduce((n, e) => n + e.pendingSignatures, 0),
         "document",
       )} en attente (${unsigned.map((e) => e.name).join(", ")})`,
-      href: "/equipe/signatures",
+      // Pas de page « signatures » : la fiche de la personne, ou l'équipe quand il y en a plusieurs (noms dans le détail).
+      href: unsigned.length === 1 ? `${fiche(unsigned[0]!.id)}?onglet=documents` : "/equipe",
       action: "Voir",
     });
   return sortWatchItems(out);
