@@ -16,13 +16,20 @@ import { D, Money } from "@/lib/finance";
 import { writeAudit } from "@/lib/services/core/audit";
 import {
   OrderError,
+  assertFranco,
   createOrder,
   deleteDraftOrder,
   orderCatalog,
+  orderCustomerRef,
+  orderLineRefs,
   rebalanceGroupFeesUnchecked,
   saveOrderDraft,
   sendOrder,
 } from "@/lib/services/purchasing/orders";
+import { lineQuantityText, supplierComment } from "@/lib/purchasing/order-note";
+import { unpricedNote } from "@/lib/purchasing/unpriced-note";
+import { purchaseControlForUnchecked } from "@/lib/services/purchasing/purchase-settings";
+import { customerRefFor } from "@/lib/services/purchasing/supplier-customer-refs";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { isCalendarDay } from "@/lib/format/date-heure";
 
@@ -71,6 +78,35 @@ async function loadGroup(ctx: AccessContext, id: string, dbx: DB) {
   return { g, children };
 }
 
+/**
+ * Préremplit un bon du groupe avec les quantités recommandées. Produit recommandé sans prix connu : gardé à 0 € et signalé
+ * dans le commentaire (comme les commandes récurrentes), au lieu de disparaître de la commande sans un mot.
+ */
+async function prefillOrder(
+  ctx: AccessContext,
+  order: { id: string; expectedDate: string; comment: string | null },
+  dbx: DB,
+): Promise<number> {
+  const wanted = (await orderCatalog(ctx, order.id, dbx)).filter((c) => c.suggested);
+  if (!wanted.length) return 0;
+  const note = unpricedNote(wanted.filter((c) => !c.price).map((c) => c.name));
+  await saveOrderDraft(
+    ctx,
+    order.id,
+    {
+      expectedDate: order.expectedDate,
+      comment: `${order.comment ?? ""}${note}`.trim().slice(0, 1000) || null,
+      lines: wanted.map((c) => ({
+        itemId: c.itemId,
+        amount: c.suggested!.toString(),
+        unitPriceHt: c.price?.price ?? "0",
+      })),
+    },
+    dbx,
+  );
+  return wanted.length;
+}
+
 /** Crée le groupe et un bon en brouillon par établissement, prérempli avec les quantités recommandées. */
 export async function createOrderGroup(
   ctx: AccessContext,
@@ -111,13 +147,7 @@ export async function createOrderGroup(
       );
       await dbx.update(O).set({ groupId: g!.id }).where(eq(O.id, o.id));
       if (!v.prefill) continue;
-      const lines = (await orderCatalog(ctx, o.id, dbx))
-        .filter((c) => c.suggested && c.price)
-        .map((c) => ({ itemId: c.itemId, amount: c.suggested!.toString(), unitPriceHt: c.price!.price }));
-      if (lines.length) {
-        await saveOrderDraft(ctx, o.id, { expectedDate: v.expectedDate, comment: v.comment, lines }, dbx);
-        prefilled += lines.length;
-      }
+      prefilled += await prefillOrder(ctx, { id: o.id, expectedDate: v.expectedDate, comment: v.comment }, dbx);
     }
   } catch (e) {
     // Fournisseur introuvable ou autre refus : le groupe vide est retiré, rien ne reste à moitié créé.
@@ -130,7 +160,7 @@ export async function createOrderGroup(
   return { id: g!.id, prefilled };
 }
 
-/** Ajoute un établissement à une commande groupée en brouillon. */
+/** Ajoute un établissement à une commande groupée en brouillon, prérempli comme ceux de la création. */
 export async function addGroupEstablishment(
   ctx: AccessContext,
   id: string,
@@ -142,13 +172,24 @@ export async function addGroupEstablishment(
   if (g.status !== "draft") throw new OrderError("La commande groupée est déjà envoyée.");
   if (children.some((c) => c.establishmentId === establishmentId))
     throw new OrderError("Cet établissement est déjà dans la commande groupée.");
-  const o = await createOrder(
-    ctx,
-    { establishmentId, supplierId: g.supplierId, expectedDate: g.expectedDate, comment: g.comment ?? undefined },
-    dbx,
-  );
-  await dbx.update(O).set({ groupId: g.id }).where(eq(O.id, o.id));
-  return o.id;
+  return dbx.transaction(async (tx) => {
+    // Double tap : le deuxième attend, puis voit l'établissement déjà ajouté (jamais deux bons pour le même).
+    await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${`order-group:${g.id}`}))`);
+    const [already] = await tx
+      .select({ id: O.id })
+      .from(O)
+      .where(and(eq(O.groupId, g.id), eq(O.establishmentId, establishmentId)));
+    if (already) throw new OrderError("Cet établissement est déjà dans la commande groupée.");
+    const o = await createOrder(
+      ctx,
+      { establishmentId, supplierId: g.supplierId, expectedDate: g.expectedDate, comment: g.comment ?? undefined },
+      tx,
+    );
+    await tx.update(O).set({ groupId: g.id }).where(eq(O.id, o.id));
+    await prefillOrder(ctx, { id: o.id, expectedDate: g.expectedDate, comment: g.comment }, tx);
+    await rebalanceGroupFeesUnchecked(tx, ctx.organizationId, g.id);
+    return o.id;
+  });
 }
 
 export async function listOrderGroups(ctx: AccessContext, establishmentIds: string[], dbx: DB = defaultDb) {
@@ -192,13 +233,14 @@ export async function getOrderGroup(ctx: AccessContext, id: string, dbx: DB = de
           ),
         )
     : [];
-  const lines = children.length
+  const rawLines = children.length
     ? await dbx
         .select({
           line: OL,
           name: schema.purchaseItems.name,
           unit: schema.purchaseItems.unit,
           supplierRef: schema.purchaseItems.supplierRef,
+          defaultSupplierId: schema.purchaseItems.defaultSupplierId,
         })
         .from(OL)
         .innerJoin(schema.purchaseItems, eq(schema.purchaseItems.id, OL.itemId))
@@ -210,12 +252,25 @@ export async function getOrderGroup(ctx: AccessContext, id: string, dbx: DB = de
         )
         .orderBy(asc(OL.position))
     : [];
+  // Référence de CE fournisseur (sa mercuriale), jamais celle d'un autre ; numéro client de chaque établissement.
+  const refs = await orderLineRefs(ctx, g.supplierId, rawLines, dbx);
+  const lines = rawLines.map(({ defaultSupplierId: _habitual, ...l }) => ({
+    ...l,
+    supplierRef: refs.get(l.line.itemId) ?? null,
+  }));
+  const customerRefs = new Map<string, string | null>();
+  for (const c of children)
+    customerRefs.set(
+      c.id,
+      orderCustomerRef(c, await customerRefFor(dbx, ctx.organizationId, c.establishmentId, g.supplierId)),
+    );
   const estOf = new Map(ests.map((e) => [e.id, e]));
   const orders = children
     .filter((c) => c.status !== "cancelled")
     .map((c) => ({
       order: c,
       establishment: estOf.get(c.establishmentId)!,
+      customerRef: customerRefs.get(c.id) ?? null,
       lines: lines.filter((l) => l.line.orderId === c.id),
     }));
   // Total par produit (préparation chez le fournisseur).
@@ -245,7 +300,9 @@ export async function getOrderGroup(ctx: AccessContext, id: string, dbx: DB = de
       lineHt: Money.zero(),
     };
     cur.quantity = cur.quantity.plus(l.line.quantity);
-    if (cur.packs && l.line.packs) cur.packs = cur.packs.plus(l.line.packs);
+    // Colis de contenances différentes : seul le total en unités est juste (2 cartons de 6 et 1 de 12 ne font pas 3 cartons).
+    const samePack = !!l.line.packs && !!cur.packSize && !!l.line.packSize && new D(cur.packSize).eq(l.line.packSize);
+    if (cur.packs && l.line.packs && samePack) cur.packs = cur.packs.plus(l.line.packs);
     else cur.packs = null;
     cur.lineHt = cur.lineHt.add(Money.of(l.line.lineHt));
     byItem.set(l.line.itemId, cur);
@@ -288,6 +345,32 @@ export async function sendOrderGroup(ctx: AccessContext, id: string, today: stri
   const alreadySent = children.filter((c) => c.status !== "draft" && c.status !== "cancelled");
   if (!filled.length && !alreadySent.length)
     throw new OrderError("Ajoutez des produits dans au moins un établissement avant d'envoyer.");
+  // Contrôles avant le premier bon : rien ne part si le groupe entier ne peut pas partir. Minimum du fournisseur vérifié sur
+  // le total du groupe (une seule commande chez lui), numéro client exigé vérifié établissement par établissement.
+  if (!alreadySent.length)
+    await assertFranco(
+      dbx,
+      g.supplierId,
+      Money.sum(filled.map((c) => Money.of(c.linesHt))).toFixed(),
+      filled.map((c) => c.id),
+      "commande groupée",
+    );
+  const controls = await purchaseControlForUnchecked(
+    ctx,
+    filled.map((c) => c.establishmentId),
+    dbx,
+  );
+  for (const c of filled)
+    if (
+      controls.get(c.establishmentId)?.requireCustomerRef &&
+      !(await customerRefFor(dbx, ctx.organizationId, c.establishmentId, g.supplierId))
+    ) {
+      const e = await requireEstablishment(ctx, c.establishmentId, dbx);
+      throw new OrderError(
+        `Numéro client manquant chez ce fournisseur pour ${e.name} : ajoutez-le sur la fiche du fournisseur avant d'envoyer la commande groupée.`,
+        { code: "refus" },
+      );
+    }
   for (const c of drafts.filter((d) => !filled.includes(d))) await deleteDraftOrder(ctx, c.id, dbx);
   // Frais répartis une seule fois, avant le premier envoi (ne pas changer ceux des bons déjà partis).
   if (!alreadySent.length) await dbx.transaction((tx) => rebalanceGroupFeesUnchecked(tx, ctx.organizationId, id));
@@ -364,42 +447,35 @@ export function groupEmailText(
   d: Awaited<ReturnType<typeof getOrderGroup>>,
   orgName: string,
 ): { subject: string; body: string } {
-  const fmt = (v: D | string) => new D(v).toDecimalPlaces(4).toString().replace(".", ",");
   const date = d.group.expectedDate.split("-").reverse().join("/");
-  const qty = (
-    packs: D | string | null,
-    packLabel: string | null,
-    packSize: string | null,
-    quantity: D | string,
-    unit: string,
-  ) => (packs ? `${fmt(packs)} ${packLabel ?? "colis"} de ${fmt(packSize!)} ${unit}` : `${fmt(quantity)} ${unit}`);
+  const comment = supplierComment(d.group.comment);
   const blocks = d.orders.map((o) =>
     [
       `${o.establishment.name}${o.order.number ? ` (commande ${o.order.number})` : ""}`,
       `Livraison : ${[o.establishment.addressLine, [o.establishment.postalCode, o.establishment.city].filter(Boolean).join(" ")].filter(Boolean).join(", ") || "adresse habituelle"}`,
+      ...(o.customerRef ? [`Numéro client : ${o.customerRef}`] : []),
       ...o.lines.map(
-        (l) =>
-          `- ${l.name}${l.supplierRef ? ` (réf. ${l.supplierRef})` : ""} : ${qty(l.line.packs, l.line.packLabel, l.line.packSize, l.line.quantity, l.unit)}`,
+        (l) => `- ${l.name}${l.supplierRef ? ` (réf. ${l.supplierRef})` : ""} : ${lineQuantityText(l.line, l.unit)}`,
       ),
       "",
     ].join("\n"),
   );
   return {
     subject:
-      `Commande groupée ${d.group.number ?? ""} — ${orgName} — ${d.orders.length} établissements — livraison le ${date}`.replace(
+      `Commande groupée ${d.group.number ?? ""} — ${orgName} — ${pluriel(d.orders.length, "établissement")} — livraison le ${date}`.replace(
         /\s+/g,
         " ",
       ),
     body: [
       "Bonjour,",
       "",
-      `Merci de bien vouloir livrer le ${date} les ${d.orders.length} établissements suivants (une facture par établissement, s'il vous plaît) :`,
+      `Merci de bien vouloir livrer le ${date} ${d.orders.length > 1 ? `les ${d.orders.length} établissements suivants (une facture par établissement, s'il vous plaît)` : "l'établissement suivant"} :`,
       "",
       ...blocks,
       "Total par produit :",
-      ...d.items.map((i) => `- ${i.name} : ${qty(i.packs, i.packLabel, i.packSize, i.quantity, i.unit)}`),
+      ...d.items.map((i) => `- ${i.name} : ${lineQuantityText(i, i.unit)}`),
       "",
-      d.group.comment ? `Commentaire : ${d.group.comment}` : "",
+      comment ? `Commentaire : ${comment}` : "",
       `Montant estimé : ${d.totals.totalHt.toFixed().replace(".", ",")} € HT, livraison comprise.`,
       "",
       "Cordialement,",

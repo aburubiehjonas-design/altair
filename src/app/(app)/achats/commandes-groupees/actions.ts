@@ -57,7 +57,7 @@ export async function addEstablishmentAction(_p: FormState, f: FormData): Promis
     return fail(e);
   }
   refresh();
-  return { status: "success", message: "Établissement ajouté : complétez son bon." };
+  return { status: "success", message: "Établissement ajouté : relisez son bon." };
 }
 
 export async function sendGroupAction(_p: FormState, f: FormData): Promise<FormState> {

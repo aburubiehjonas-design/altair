@@ -1,4 +1,4 @@
-import { unitCount } from "@/lib/format/quantite";
+import { lineQuantityText, supplierComment } from "@/lib/purchasing/order-note";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -21,6 +21,7 @@ export default async function PrintOrderPage({ params }: { params: Promise<{ id:
     return <OtherEstablishment what="bon de commande" back="/achats/commandes" backLabel="Mes commandes" />;
   if (!data || !data.order.number) notFound();
   const { order: o, supplier, lines } = data;
+  const comment = supplierComment(o.comment);
   return (
     <div className="mx-auto max-w-3xl rounded-xl border border-border bg-white p-8 text-meta text-black print:max-w-none print:border-0 print:p-0">
       <div className="mb-6 flex items-center justify-between print:hidden">
@@ -37,6 +38,7 @@ export default async function PrintOrderPage({ params }: { params: Promise<{ id:
         <div className="text-right">
           <p className="font-semibold">{s.org.name}</p>
           <p className="text-gray-600">Livraison : {data.establishmentName}</p>
+          <p className="text-gray-600">Notre numéro client : {data.customerRef ?? "À communiquer"}</p>
         </div>
       </header>
       <section className="mt-4 grid grid-cols-2 gap-6">
@@ -73,11 +75,7 @@ export default async function PrintOrderPage({ params }: { params: Promise<{ id:
             <tr key={l.line.id} className="border-b border-gray-200">
               <td className="py-1.5 text-gray-600">{l.supplierRef ?? ""}</td>
               <td>{l.name}</td>
-              <td className="text-right">
-                {l.line.packs
-                  ? `${unitCount(l.line.packs, l.line.packLabel)} de ${unitCount(l.line.packSize!, l.unit)}`
-                  : unitCount(l.line.quantity, l.unit)}
-              </td>
+              <td className="text-right">{lineQuantityText(l.line, l.unit)}</td>
               <td className="text-right">
                 {formatUnitPrice(l.line.unitPriceHt)} / {l.unit}
               </td>
@@ -94,9 +92,9 @@ export default async function PrintOrderPage({ params }: { params: Promise<{ id:
         <dt className="font-semibold">Total HT estimé</dt>
         <dd className="text-right font-semibold">{formatEUR(Money.of(o.totalHt))}</dd>
       </dl>
-      {o.comment && (
+      {comment && (
         <p className="mt-6">
-          <span className="font-medium">Commentaire :</span> {o.comment}
+          <span className="font-medium">Commentaire :</span> {comment}
         </p>
       )}
       <p className="mt-8 text-xs text-gray-600">
