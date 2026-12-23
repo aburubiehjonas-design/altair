@@ -249,7 +249,7 @@ export default async function RecallsPage({
             ) : (
               [...open, ...closed].map((r) => <RecallCard key={r.id} r={r} canRecord={canRecord} />)
             )}
-            <h2 id="rappels-recents" className="scroll-mt-4 pt-2 text-body font-semibold text-fg">
+            <h2 id="rappels-recents" className="scroll-mt-20 pt-2 text-body font-semibold text-fg">
               {data.search ? `Résultats pour « ${data.search} »` : "Rappels alimentaires des 30 derniers jours"} (
               {data.recent.length})
             </h2>

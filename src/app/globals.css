@@ -462,7 +462,8 @@ body { padding-left: env(safe-area-inset-left); padding-right: env(safe-area-ins
 /* Texte agrandi par la personne (tour 20, v0.866) : en rem, la largeur ne passe sous 19,9 rem qu'avec une police du navigateur
    agrandie (un téléphone de 320 px fait 20 rem). Le bandeau passe à la ligne et les boutons grandissent avec leur texte. */
 @media (max-width: 19.9rem) {
-  header.sticky { height: auto; min-height: calc(3.5rem + env(safe-area-inset-top)); flex-wrap: wrap; padding-bottom: 0.25rem; }
+  /* Bandeau sur plusieurs lignes : il défile avec la page au lieu de couvrir l'écran. */
+  header.sticky { position: relative; height: auto; min-height: calc(3.5rem + env(safe-area-inset-top)); flex-wrap: wrap; padding-bottom: 0.25rem; }
   body, main { overflow-wrap: anywhere; }
   input, select, textarea { max-width: 100%; min-width: 0; }
   [role="tablist"] { flex-wrap: wrap; max-width: 100%; }
@@ -622,7 +623,10 @@ main:has([data-subnav-here]) [data-breadcrumbs] { display: none; }
 
 /* Audit design D-05 (v0.753) : signature de la marque. Fine bande en haut de l'application et des pages de compte, aux
    couleurs du logo : marine, filet blanc, rouge (aplats, pas de dégradé). Le rouge reste sinon réservé à l'urgent. */
-.brand-stripe { position: relative; }
+/* « :not(.sticky) » : hors calque, « relative » l'emportait sur « sticky top-0 » et le bandeau partait au défilement. */
+.brand-stripe:not(.sticky) { position: relative; }
+/* Touche Tab vers le haut : l'élément atteint s'arrête sous le bandeau, pas derrière. */
+@layer base { main :is(a, button, input, select, textarea, summary, [tabindex]) { scroll-margin-top: 5rem; } }
 .brand-stripe::before {
   content: ""; position: absolute; inset: 0 0 auto 0; height: 3px; pointer-events: none;
   background: linear-gradient(90deg, var(--color-accent, #0c3974) 0 78%, #fff 78% 79%, #c42f33 79% 100%);

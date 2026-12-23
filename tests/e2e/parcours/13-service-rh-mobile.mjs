@@ -119,6 +119,12 @@ export default async function parcours({ browser, step, shot, loginAs }) {
     const scrollW = await p.evaluate(() => document.documentElement.scrollWidth);
     assert.ok(scrollW <= 392, `défilement horizontal : ${scrollW}px`);
     await shot(p, "09-mobile");
+    // Audit 360°, chantier 11 : le bandeau du haut reste en place au défilement (il partait depuis la v0.753).
+    await p.goto(BASE + "/achats/catalogue");
+    await p.evaluate(() => window.scrollTo(0, 600));
+    await p.waitForFunction(() => window.scrollY > 200);
+    const haut = await p.evaluate(() => document.querySelector("header.brand-stripe").getBoundingClientRect().top);
+    assert.equal(haut, 0, "le bandeau du haut reste visible au défilement");
     // Audit 360°, chantier 11 : texte du téléphone réglé à 200 %, aucune page ne glisse de côté.
     const cdp = await ctx.newCDPSession(p);
     await cdp.send("Page.enable");
