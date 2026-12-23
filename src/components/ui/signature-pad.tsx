@@ -121,7 +121,7 @@ export function SignaturePad({
       />
       <div className="mt-1 flex items-center justify-between text-xs text-muted">
         <span>{empty ? "Signez dans le cadre avec le doigt, un stylet ou la souris." : "Signature tracée."}</span>
-        <button type="button" onClick={clear} className="underline hover:text-fg">
+        <button type="button" onClick={clear} className="-mb-5 -mr-2 px-2 pb-5 pt-2 underline hover:text-fg">
           Effacer
         </button>
       </div>

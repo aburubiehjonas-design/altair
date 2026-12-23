@@ -197,7 +197,7 @@ export default async function MyDocuments() {
           className="group mb-4 rounded-2xl border border-border bg-surface px-4 py-3 shadow-xs"
           data-my-postings
         >
-          <summary className="flex cursor-pointer list-none items-center justify-between text-body font-bold text-fg">
+          <summary className="-my-3 flex min-h-12 cursor-pointer list-none items-center justify-between text-body font-bold text-fg">
             Affichage du restaurant
             <span className="text-sm font-semibold text-muted">
               {postings.length}{" "}
@@ -210,7 +210,7 @@ export default async function MyDocuments() {
             {postings.map((p) => (
               <li key={p.code} className="py-2.5">
                 <details>
-                  <summary className="cursor-pointer text-sm font-semibold text-fg">{p.title}</summary>
+                  <summary className="-my-2.5 cursor-pointer py-3 text-sm font-semibold text-fg">{p.title}</summary>
                   <div className="mt-1.5 space-y-1 whitespace-pre-line text-sm text-muted">
                     {p.lines.map((l, i) => (
                       <p key={i}>{l}</p>

@@ -11,6 +11,7 @@ import {
 } from "./actions";
 import { Alert, Button, Input, Label } from "@/components/ui/primitives";
 import { useKeptSubmit } from "@/components/ui/kept-submit";
+import { estCoupureReseau, sansCoupure } from "@/lib/web/coupure-reseau";
 import { SignaturePad } from "@/components/ui/signature-pad";
 
 type Info = NonNullable<Awaited<ReturnType<typeof signatureInfoAction>>>;
@@ -22,23 +23,38 @@ export function SignerFlow({ id }: { id?: string }) {
   const loc: ClientLocator | null = id ? { id } : token ? { token } : null;
   const [loaded, setInfo] = useState<Info | null | undefined>(undefined);
   const info = !id && token === null ? null : loaded;
+  // Le jeton est retiré de l'adresse : recharger la page le perdrait, donc une coupure propose de réessayer sur place.
+  const [offline, setOffline] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
-    if (id) {
-      void signatureInfoAction({ id }).then(setInfo);
-      return;
-    }
-    if (!token) return;
-    hideUrlToken();
-    void signatureInfoAction({ token }).then(setInfo);
-  }, [id, token]);
+    if (!id && !token) return;
+    if (!id) hideUrlToken();
+    signatureInfoAction(id ? { id } : { token: token! }).then(setInfo, () => setOffline(true));
+  }, [id, token, attempt]);
   const [code, setCode] = useState<SignState>(IDLE);
   const [codePending, startCode] = useTransition();
-  const [signed, sign, signing] = useActionState(signAction.bind(null, loc ?? { id: "" }), IDLE);
+  const [signed, sign, signing] = useActionState(sansCoupure(signAction.bind(null, loc ?? { id: "" })), IDLE);
   const signSubmit = useKeptSubmit(signed, sign);
-  const [refused, refuse, refusing] = useActionState(refuseAction.bind(null, loc ?? { id: "" }), IDLE);
+  const [refused, refuse, refusing] = useActionState(sansCoupure(refuseAction.bind(null, loc ?? { id: "" })), IDLE);
   const refuseSubmit = useKeptSubmit(refused, refuse);
   const [showRefuse, setShowRefuse] = useState(false);
 
+  if (info === undefined && offline)
+    return (
+      <div className="space-y-3" data-signer-offline>
+        <Alert tone="warning" title="Le document n'a pas pu s'ouvrir. Vérifiez le réseau, puis réessayez." />
+        <Button
+          type="button"
+          className="w-full"
+          onClick={() => {
+            setOffline(false);
+            setAttempt((n) => n + 1);
+          }}
+        >
+          Réessayer
+        </Button>
+      </div>
+    );
   if (info === undefined)
     return (
       <p role="status" className="text-sm text-muted">
@@ -116,7 +132,16 @@ export function SignerFlow({ id }: { id?: string }) {
               variant="secondary"
               className="w-full"
               disabled={codePending}
-              onClick={() => startCode(async () => setCode(await sendCodeAction(loc)))}
+              onClick={() =>
+                startCode(async () =>
+                  setCode(
+                    await sendCodeAction(loc).catch((e: unknown): SignState => {
+                      if (!estCoupureReseau(e)) throw e;
+                      return { status: "error", message: "Pas de connexion : le code n'est pas parti. Réessayez." };
+                    }),
+                  ),
+                )
+              }
             >
               {codePending
                 ? "Envoi…"
