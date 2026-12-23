@@ -9,6 +9,8 @@ import {
   addHourBankCorrection,
   deleteHourBankAdjustment,
   hourBankBalances,
+  hourBankYear,
+  hourBankYearStart,
   reportHourBank,
   setHourBank,
 } from "@/lib/services/team/hour-bank";
@@ -127,6 +129,34 @@ describe("bande d'heures : corriger et reporter (v0.295)", () => {
       .from(schema.auditLog)
       .where(and(eq(schema.auditLog.organizationId, A.org.id), eq(schema.auditLog.action, "hour_bank.correct")));
     expect(log).toBeTruthy();
+  });
+
+  it("semaine du Nouvel An comptée en entier dans l'année de son lundi, même avec des repos en fin de semaine (v0.862)", async () => {
+    expect(hourBankYear("2027-01-03")).toBe(2026);
+    expect(hourBankYear("2027-01-04")).toBe(2027);
+    expect(hourBankYearStart(2027)).toBe("2027-01-04");
+    expect(hourBankYearStart(2029)).toBe("2029-01-01");
+    // 35 h du lundi 28 au jeudi 31 décembre, repos du 1er au 3 janvier : écart nul des deux côtés.
+    const before = (await leaOf("2026-12-27")).balance;
+    const ids: string[] = [];
+    for (const d of ["2026-12-28", "2026-12-29", "2026-12-30", "2026-12-31"])
+      ids.push(
+        (
+          await createShift(A.ctx, {
+            establishmentId: est,
+            employeeId: lea,
+            date: d,
+            startTime: "09:00",
+            endTime: "17:45",
+          })
+        ).id,
+      );
+    const last = await leaOf("2027-01-02");
+    expect(last.weeks.at(-1)).toMatchObject({ monday: "2026-12-28", base: 2100, done: 2100, diff: 0 });
+    // Trois semaines sans shift entre-temps (07, 14 et 21/12) sont déjà dans le solde de la veille.
+    expect(last.balance).toBe(before);
+    expect((await leaOf("2027-01-10")).weeks.every((w) => w.monday >= "2027-01-04")).toBe(true);
+    for (const id of ids) await db.delete(schema.shifts).where(eq(schema.shifts.id, id));
   });
 
   it("le report retire le solde au 31/12 et ouvre l'année suivante avec ; un nouveau report remplace l'ancien ; annulable", async () => {
