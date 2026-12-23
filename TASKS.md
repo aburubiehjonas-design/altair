@@ -3,10 +3,11 @@
 ## V2 · Préparation du restaurant pilote
 
 - [x] Marketing, audit 360° tour 1 (v0.904) : 27 anomalies corrigées (publication, idées, fidélité, campagne, statistiques, groupes, téléphone). Reste : essais réels Meta et Xiaohongshu (K-776).
+- [x] Audit 360°, chantier 12, lot 4 (v0.902) : suppressions sûres après une restauration (76 clés), liens entre restaurants surveillés dans Admin Santé.
 - [x] Audit 360°, chantier 12, lots 2 et 3 (v0.895) : envois uniques sur tous les processus, vérification du journal bornée, 308 clés « même restaurant » de plus.
 - [x] Appli POINTEUSE, tours 1 à 8 (v0.894) : écran toujours allumé, demandes indépendantes (route `/tablette/borne`), démarrage sans réseau, refus nommés, heure d'ALTAIR, tablette retirée expliquée ; pages du responsable en cartes, service en cours, pointages gardés acceptés depuis l'émargement, téléphone et QR code par la route `/moi/pointer/envoi`.
 - [x] Chantier appli Planning, tours 1 à 3 (v0.891) : 171 écrans parcourus, Masse salariale rétablie pour le rôle RH, liens retenus hors ligne, envois jamais en double, cibles de 44 px au doigt.
-- [x] Audit 360°, chantier 11, lot 1 (v0.901) : 317 pages vues dans les moteurs de Safari, Firefox et Chrome à 9 tailles, chaque commande actionnée ; Réceptions sur Safari, champ « mois », volets flottants, débordements tablette et petit téléphone.
+- [x] Audit 360°, chantier 11, lot 1 (v0.903) : 317 pages vues dans les moteurs de Safari, Firefox et Chrome à 9 tailles, chaque commande actionnée ; Réceptions sur Safari, champ « mois », volets flottants, débordements tablette et petit téléphone.
 - [x] Audit 360°, chantier 21 Google, lot 1 (v0.899) : fiches en erreur isolées, relecture des publications chez Google, « Publier sur Google », corrections d'affichage.
 - [x] Audit 360° Finance, lot A (v0.909) : 8 calculs corrigés, chaque formule vérifiée contre un résultat calculé à la main.
 - [x] Audit 360° Finance, lot C (v0.909) : emprunts, objectif annuel, restaurants côte à côte, export Excel et PDF de Mon argent.
