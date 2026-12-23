@@ -1240,6 +1240,6 @@
 - [ ] Relevés HACCP hors ligne sur la tablette (K-259) ; badge QR personnel (K-261)
 - [x] v0.155 : pièces de l'établissement prêtes à remplir dans Documents (dépôt glisser-déposer, échéance lue, lien Conformité)
 
-## Terminé (v0.895, 23/12/2026, Réglages, audit 360° chantier 07)
+## Terminé (v0.898, 23/12/2026, Réglages, audit 360° chantier 07)
 - [x] Recherche des réglages, garde-fous sociétés et participations, transferts annulés, membres au téléphone, journal en français
-- [ ] Onglet Employeur plus court au téléphone (K-895)
+- [x] Onglet Employeur plus court au téléphone (C07-014)
