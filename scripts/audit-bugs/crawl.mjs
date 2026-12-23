@@ -17,13 +17,15 @@ const browser = await chromium.launch();
 const ctx = await browser.newContext({
   viewport: { width, height: mobile ? 844 : 900 },
   locale: "fr-FR",
+  // La CSP « upgrade-insecure-requests » casse les images en http://localhost.
+  bypassCSP: true,
   timezoneId: "Europe/Paris",
   ...(mobile ? { isMobile: true, hasTouch: true, deviceScaleFactor: 1 } : {}),
 });
 if (who !== "anon") {
   const p = await ctx.newPage();
   await p.goto(BASE + "/login");
-  await p.fill("#email", `demo.${who}@altair.local`);
+  await p.fill("#email", process.env.AUDIT_EMAIL || `demo.${who}@altair.local`);
   await p.fill("#password", PW);
   await Promise.all([
     p.waitForURL((u) => !u.pathname.startsWith("/login"), { timeout: 30000 }),
@@ -41,8 +43,11 @@ const norm = (path) =>
 const seen = new Set();
 const perPattern = new Map();
 const queue = [];
+// ONLY=/achats,/stocks : ne suivre que ces préfixes (audit d'un module).
+const ONLY = (process.env.ONLY || "").split(",").filter(Boolean);
 const push = (path, from) => {
   if (seen.has(path)) return;
+  if (ONLY.length && !ONLY.some((o) => path === o || path.startsWith(o + "/") || path.startsWith(o + "?"))) return;
   const pat = norm(path.split("?")[0]) + (path.includes("?") ? "?" : "");
   const n = perPattern.get(pat) || 0;
   if (n >= (path.includes("?") ? 3 : 2)) return;
