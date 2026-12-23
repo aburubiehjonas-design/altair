@@ -1282,7 +1282,7 @@ export async function updatePost(
   if (at.getTime() !== before.scheduledAt.getTime() && at.getTime() < now.getTime() - 60_000)
     throw new SocialError("La date de publication est passée.");
   await dbx.transaction(async (tx) => {
-    await tx
+    const [done] = await tx
       .update(P)
       .set({
         networks,
@@ -1293,7 +1293,9 @@ export async function updatePost(
         lastError: null,
         updatedAt: new Date(),
       })
-      .where(and(eq(P.id, before.id), eq(P.organizationId, ctx.organizationId)));
+      .where(and(eq(P.id, before.id), eq(P.status, before.status), eq(P.organizationId, ctx.organizationId)))
+      .returning({ id: P.id });
+    if (!done) throw new SocialError("Cette publication n'est plus modifiable.");
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
       userId: ctx.userId,

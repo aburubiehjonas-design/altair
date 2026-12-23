@@ -353,10 +353,12 @@ export async function cancelThermometerCheck(ctx: AccessContext, id: string, rea
   await requireEstablishment(ctx, row.establishmentId, dbx);
   if (row.cancelledAt) throw new HaccpError("Vérification déjà annulée.");
   await dbx.transaction(async (tx) => {
-    await tx
+    const [done] = await tx
       .update(C)
       .set({ cancelledAt: new Date(), cancelledBy: ctx.userId, cancelReason: why.slice(0, 300) })
-      .where(eq(C.id, id));
+      .where(and(eq(C.id, id), isNull(C.cancelledAt)))
+      .returning({ id: C.id });
+    if (!done) throw new HaccpError("Vérification déjà annulée.");
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
       userId: ctx.userId,

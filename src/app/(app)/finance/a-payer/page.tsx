@@ -1,3 +1,4 @@
+import { FormPending } from "@/components/ui/form-pending";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
@@ -75,6 +76,7 @@ function Decision({ p, canManage, back }: { p: Payable; canManage: boolean; back
   if (p.decision === "pay")
     return (
       <form action={payDecisionAction} className="flex items-center gap-1.5">
+        <FormPending />
         {hidden}
         <input type="hidden" name="decision" value="hold" />
         <Badge tone="success">Bon à payer</Badge>
@@ -88,6 +90,7 @@ function Decision({ p, canManage, back }: { p: Payable; canManage: boolean; back
     );
   return (
     <form action={payDecisionAction} className="flex items-center gap-1.5">
+      <FormPending />
       {hidden}
       <input type="hidden" name="decision" value="pay" />
       <Badge tone="danger">En attente</Badge>

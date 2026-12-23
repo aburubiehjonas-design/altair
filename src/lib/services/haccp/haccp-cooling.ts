@@ -454,8 +454,9 @@ export async function finishCooling(
         dangerExitAt: a.dangerExitAt,
         dangerMinutes: a.dangerMinutes,
       })
-      .where(eq(P.id, r.id))
+      .where(and(eq(P.id, r.id), eq(P.status, "en_cours"), isNull(P.cancelledAt)))
       .returning();
+    if (!row) throw new HaccpError("Ce contrôle est déjà terminé.");
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
       userId: ctx.userId,
@@ -489,8 +490,9 @@ export async function cancelCoolingPoint(ctx: AccessContext, pointId: string, re
     const [row] = await tx
       .update(PT)
       .set({ cancelledAt: new Date(), cancelledBy: ctx.userId, cancelReason: why.slice(0, 300) })
-      .where(eq(PT.id, pointId))
+      .where(and(eq(PT.id, pointId), isNull(PT.cancelledAt)))
       .returning();
+    if (!row) throw new HaccpError("Cette mesure est déjà annulée.");
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
       userId: ctx.userId,

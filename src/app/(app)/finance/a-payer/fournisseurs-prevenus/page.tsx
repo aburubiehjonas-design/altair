@@ -1,3 +1,4 @@
+import { FormPending } from "@/components/ui/form-pending";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
@@ -70,6 +71,7 @@ export default async function SupplierNoticesPage() {
           action={
             canManage ? (
               <form action={toggleNoticesAction}>
+                <FormPending />
                 <input type="hidden" name="enabled" value={settings.enabled ? "0" : "1"} />
                 <button
                   type="submit"
@@ -132,6 +134,7 @@ export default async function SupplierNoticesPage() {
                 </div>
                 {canManage ? (
                   <form action={toggleSupplierAction}>
+                    <FormPending />
                     <input type="hidden" name="id" value={x.id} />
                     <input type="hidden" name="enabled" value={x.enabled ? "0" : "1"} />
                     <button

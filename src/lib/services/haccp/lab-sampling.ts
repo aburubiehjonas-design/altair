@@ -281,10 +281,12 @@ export async function cancelLabVisit(ctx: AccessContext, visitId: string, reason
   if (why.length < 3) throw new HaccpError("Indiquez le motif de l'annulation.");
   const v = await loadVisit(ctx, visitId, dbx);
   await dbx.transaction(async (tx) => {
-    await tx
+    const [done] = await tx
       .update(V)
       .set({ cancelledAt: new Date(), cancelledBy: ctx.userId, cancelReason: why.slice(0, 300) })
-      .where(eq(V.id, v.id));
+      .where(and(eq(V.id, v.id), isNull(V.cancelledAt)))
+      .returning({ id: V.id });
+    if (!done) throw new HaccpError("Passage déjà annulé.");
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
       userId: ctx.userId,

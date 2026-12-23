@@ -1,3 +1,4 @@
+import { FormPending } from "@/components/ui/form-pending";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -127,6 +128,7 @@ export default async function ControlePage({
       />
       {choosing && (
         <form method="get" action={here} className="mb-5" data-choose>
+          <FormPending />
           <input type="hidden" name="e" value={est.id} />
           <input type="hidden" name="p" value={n} />
           <Card>

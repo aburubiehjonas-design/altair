@@ -197,7 +197,7 @@ export function AbsenceEditor({
 }) {
   const [s, a, p] = useActionState(setAbsenceAction, init);
   const aSubmit = useKeptSubmit(s, a);
-  const [rs, ra] = useActionState(removeAbsenceAction, init);
+  const [rs, ra, rp] = useActionState(removeAbsenceAction, init);
   const raSubmit = useKeptSubmit(rs, ra);
   return (
     <div className="space-y-3">
@@ -210,7 +210,9 @@ export function AbsenceEditor({
                 <Hidden c={c} />
                 <input type="hidden" name="id" value={x.id} />
                 <input type="hidden" name="date" value={date} />
-                <button className="text-xs text-muted hover:text-danger">Retirer</button>
+                <button disabled={rp} className="text-xs text-muted hover:text-danger disabled:opacity-50">
+                  Retirer
+                </button>
               </form>
             </li>
           ))}

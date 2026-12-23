@@ -90,7 +90,7 @@ async function loadOrg(dbx: DB | Tx, organizationId: string, lock = false) {
     .select()
     .from(schema.organizations)
     .where(and(eq(schema.organizations.id, id.data), isNull(schema.organizations.deletedAt)));
-  const [org] = lock ? await q.for("update") : await q;
+  const [org] = lock ? await q.for("no key update") : await q;
   if (!org) throw new PlatformActionError("Client introuvable.", { code: "introuvable" });
   return org;
 }

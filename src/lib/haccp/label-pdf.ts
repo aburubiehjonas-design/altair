@@ -3,6 +3,7 @@
  * exemplaire. Imprimable depuis un iPad ou un iPhone en AirPrint (QL-820NWB, QL-1110NWB) ou depuis un ordinateur
  * (pilote Brother, « taille réelle »). Polices standard de pdf-lib : caractères hors WinAnsi remplacés.
  */
+import { pdfCompose, pdfFallback } from "@/lib/documents/pdf-text";
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFImage, type PDFPage } from "pdf-lib";
 import QRCode from "qrcode";
 import {
@@ -49,7 +50,7 @@ function cleaner(font: PDFFont) {
   const charset = new Set(font.getCharacterSet());
   return (t: string) =>
     [
-      ...t
+      ...pdfCompose(t)
         .replace(/[   ]/g, " ")
         .replace(/[‘’]/g, "'")
         .replace(/[«»]/g, '"')
@@ -57,7 +58,7 @@ function cleaner(font: PDFFont) {
         .replace(/≤/g, "<=")
         .replace(/≥/g, ">="),
     ]
-      .map((c) => (charset.has(c.codePointAt(0)!) ? c : "?"))
+      .map((c) => (charset.has(c.codePointAt(0)!) ? c : pdfFallback(c, charset)))
       .join("");
 }
 

@@ -73,8 +73,9 @@ async function cancelRow(
     const [row] = await tx
       .update(table)
       .set({ cancelledAt: new Date(), cancelledBy: ctx.userId, cancelReason: why.slice(0, 300) })
-      .where(eq(table.id, id))
+      .where(and(eq(table.id, id), isNull(table.cancelledAt)))
       .returning();
+    if (!row) throw new HaccpError("Cet enregistrement est déjà annulé.");
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
       userId: ctx.userId,

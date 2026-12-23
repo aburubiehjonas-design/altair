@@ -1063,8 +1063,9 @@ export async function cancelEvent(
     const [row] = await tx
       .update(schema.clockEvents)
       .set({ status: "annule", cancelReason: r.slice(0, 300), reviewedBy: ctx.userId, reviewedAt: now })
-      .where(eq(schema.clockEvents.id, id))
+      .where(and(eq(schema.clockEvents.id, id), ne(schema.clockEvents.status, "annule")))
       .returning();
+    if (!row) throw new ClockError("Pointage déjà annulé.");
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
       userId: ctx.userId,
@@ -1087,8 +1088,9 @@ export async function approveEvent(ctx: AccessContext, id: string, now: Date = n
     const [row] = await tx
       .update(schema.clockEvents)
       .set({ status: "ok", reviewedBy: ctx.userId, reviewedAt: now })
-      .where(eq(schema.clockEvents.id, id))
+      .where(and(eq(schema.clockEvents.id, id), eq(schema.clockEvents.status, "a_valider")))
       .returning();
+    if (!row) throw new ClockError("Ce pointage n'attend pas de validation.");
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
       userId: ctx.userId,

@@ -1,3 +1,4 @@
+import { FormPending } from "@/components/ui/form-pending";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
@@ -82,6 +83,7 @@ export default async function NewSalePage({
           </p>
         ) : (
           <form action={newSaleAction} className="space-y-4" data-form="new-sale">
+            <FormPending />
             <input type="hidden" name="e" value={est} />
             <div>
               <Label htmlFor="s-customer">Client</Label>

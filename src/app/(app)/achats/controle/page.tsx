@@ -1,3 +1,4 @@
+import { FormPending } from "@/components/ui/form-pending";
 import type { Metadata } from "next";
 import { AutoForm } from "@/components/purchasing/auto-form";
 import Link from "next/link";
@@ -182,6 +183,7 @@ export default async function OrderControlPage({
                   </span>
                   {canManage && (
                     <form action={remindCreditAction}>
+                      <FormPending />
                       <input type="hidden" name="id" value={p.id} />
                       <input type="hidden" name="back" value={link(statut)} />
                       <button className={buttonClass(p.status === "open" ? "primary" : "secondary", "sm")}>
