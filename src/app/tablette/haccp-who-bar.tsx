@@ -1,3 +1,4 @@
+import { FormPending } from "@/components/ui/form-pending";
 import { chooseHaccpPersonAction } from "./actions";
 import { cn } from "@/components/ui/cn";
 
@@ -28,6 +29,7 @@ export function HaccpWhoBar({
         </span>
         {people.map((p) => (
           <form key={p.id} action={chooseHaccpPersonAction}>
+            <FormPending />
             <input type="hidden" name="employeeId" value={p.id} />
             <input type="hidden" name="back" value={back} />
             <button
@@ -48,6 +50,7 @@ export function HaccpWhoBar({
         ))}
         {current && (
           <form action={chooseHaccpPersonAction}>
+            <FormPending />
             <input type="hidden" name="employeeId" value="" />
             <input type="hidden" name="back" value={back} />
             <button type="submit" className={cn(chip, "border-border text-muted")}>
@@ -85,6 +88,7 @@ export function HaccpWhoGate({
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
         {people.map((p) => (
           <form key={p.id} action={chooseHaccpPersonAction}>
+            <FormPending />
             <input type="hidden" name="employeeId" value={p.id} />
             <input type="hidden" name="back" value={back} />
             <button

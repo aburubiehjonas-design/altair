@@ -122,7 +122,7 @@ export default async function RhPayslipsPage({
                 : undefined
             }
             action={
-              <form action="/rh/bulletins" className="flex items-center gap-2 text-xs">
+              <form action="/rh/bulletins" className="flex flex-wrap items-center gap-2 text-xs">
                 <input type="hidden" name="e" value={est.id} />
                 <Input name="mois" type="month" defaultValue={month} className="h-8 w-40" aria-label="Mois suivi" />
                 <button

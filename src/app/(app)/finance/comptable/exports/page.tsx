@@ -1,3 +1,4 @@
+import { FormPending } from "@/components/ui/form-pending";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
@@ -78,6 +79,7 @@ export default async function ExportsPage({
       )}
       <Card className="max-w-xl">
         <form action={exportAction} className="space-y-3">
+          <FormPending />
           <input type="hidden" name="e" value={est} />
           <div className="grid grid-cols-2 gap-3">
             <input name="du" type="date" defaultValue={from} aria-label="Du" required className={field} />

@@ -585,6 +585,7 @@ export async function cashPosition(
   const wd = (d: string) => new Date(`${d}T12:00:00Z`).getUTCDay();
   let basis: "transactions" | "caisse" | null = null;
   let weeks = 8;
+  let unpaidHistory = false;
   const txSpan = span(salesTx.map((t) => t.date));
   if (txSpan >= 28) {
     weeks = Math.max(1, Math.round(Math.min(56, txSpan) / 7));
@@ -593,7 +594,10 @@ export async function cashPosition(
   } else {
     const hist = sales.filter((d) => d.date >= histFrom && d.date < today);
     const hSpan = span(hist.map((d) => d.date));
-    if (hSpan >= 28) {
+    // Ventes importées sans le détail des paiements : la moyenne serait nulle alors que la note dirait les ventes comptées.
+    const paid = hist.some((d) => !Money.of(d.card).add(Money.of(d.cash)).isZero());
+    if (hSpan >= 28 && !paid) unpaidHistory = true;
+    if (hSpan >= 28 && paid) {
       weeks = Math.max(1, Math.round(Math.min(56, hSpan) / 7));
       for (const d of hist) {
         const k = wd(addDays(d.date, 1));
@@ -614,8 +618,9 @@ export async function cashPosition(
         ? `Moyenne par jour de la semaine des encaissements de ventes lus dans Pennylane sur ${weeks} semaine(s).`
         : `Moyenne par jour de la semaine des paiements carte et espèces de la caisse sur ${weeks} semaine(s) (encaissés le lendemain).`;
   } else
-    salesNote =
-      "Pas assez d'historique (4 semaines d'encaissements ou de ventes de caisse) : encaissements futurs non comptés.";
+    salesNote = unpaidHistory
+      ? "Les ventes importées ne disent pas comment elles ont été payées : encaissements futurs non comptés, le solde réel sera plus haut."
+      : "Pas assez d'historique (4 semaines d'encaissements ou de ventes de caisse) : encaissements futurs non comptés.";
 
   /* Prévision */
   const threshold =

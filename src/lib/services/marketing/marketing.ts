@@ -184,10 +184,12 @@ export async function updateCampaign(ctx: AccessContext, id: string, input: Camp
     throw new CampaignError("Campagne déjà envoyée : dupliquez-la pour en préparer une nouvelle.");
   const v = campaignSchema.parse(input);
   if (v.establishmentId !== c.establishmentId) await requireEstablishment(ctx, v.establishmentId, dbx);
-  await dbx
+  const [done] = await dbx
     .update(schema.marketingCampaigns)
     .set({ ...v, updatedAt: new Date() })
-    .where(eq(schema.marketingCampaigns.id, id));
+    .where(and(eq(schema.marketingCampaigns.id, id), eq(schema.marketingCampaigns.status, "brouillon")))
+    .returning({ id: schema.marketingCampaigns.id });
+  if (!done) throw new CampaignError("Campagne déjà envoyée : dupliquez-la pour en préparer une nouvelle.");
   await writeAudit(dbx, {
     organizationId: ctx.organizationId,
     userId: ctx.userId,

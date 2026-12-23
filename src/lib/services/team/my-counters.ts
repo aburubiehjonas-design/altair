@@ -85,12 +85,17 @@ export async function myMonthHours(ctx: AccessContext, ym: string, dbx: DB = def
   const [weeks, shifts, absences, contracts, clock] = await allFor(dbx, [
     () =>
       dbx
-        .select({ weekStart: W.weekStart, publishedAt: W.publishedAt, teams: W.publishedTeams })
+        .select({
+          est: W.establishmentId,
+          weekStart: W.weekStart,
+          publishedAt: W.publishedAt,
+          teams: W.publishedTeams,
+        })
         .from(W)
         .where(
           and(
+            // Toutes les semaines de l'organisation : un shift en prêt suit la publication du restaurant où il est.
             eq(W.organizationId, ctx.organizationId),
-            eq(W.establishmentId, me.establishmentId),
             gte(W.weekStart, firstMonday),
             lte(W.weekStart, to),
           ),
@@ -143,24 +148,29 @@ export async function myMonthHours(ctx: AccessContext, ym: string, dbx: DB = def
         )
         .orderBy(asc(schema.clockEvents.at)),
   ]);
-  const visible = new Set(
-    weeks.filter((w) => w.publishedAt && (!w.teams || w.teams.includes(me.team))).map((w) => w.weekStart),
-  );
-  const shown = (d: string) => visible.has(mondayOf(d));
+  const open = (est: string, monday: string, team: string) =>
+    weeks.some((w) => w.est === est && w.weekStart === monday && w.publishedAt && (!w.teams || w.teams.includes(team)));
+  const shown = (d: string) => open(me.establishmentId, mondayOf(d), me.team);
+  // Shift en prêt : visible quand l'autre restaurant a publié (même règle que Mon planning), pas quand le sien l'a fait.
+  const shownShift = (s: (typeof shifts)[number]) =>
+    s.establishmentId === me.establishmentId ? shown(s.date) : open(s.establishmentId, mondayOf(s.date), s.team);
+  const shownDays = new Set(shifts.filter(shownShift).map((s) => s.date));
   const minutesOf = (s: (typeof shifts)[number]) => (s.validatedAt ? (realWorkedMinutes(s) ?? 0) : workedMinutes(s));
   const contractOn = (d: string) =>
     contracts.filter((c) => isActiveOn(c, d)).sort((a, b) => (a.startDate < b.startDate ? 1 : -1))[0] ?? null;
 
-  const inMonth = shifts.filter((s) => s.date >= from && s.date <= to && shown(s.date));
+  const inMonth = shifts.filter((s) => s.date >= from && s.date <= to && shownShift(s));
   const validated = inMonth.filter((s) => s.validatedAt).reduce((n, s) => n + minutesOf(s), 0);
   const planned = inMonth.filter((s) => !s.validatedAt).reduce((n, s) => n + minutesOf(s), 0);
   // Semaines pas encore publiées : seules les heures déjà faites (validées ou pointées) comptent, jamais le brouillon.
   const doneByDay = new Map<string, number>();
   const draftDays = new Set([
-    ...shifts.filter((s) => !shown(s.date)).map((s) => s.date),
+    ...shifts.filter((s) => !shownShift(s)).map((s) => s.date),
     ...clock.filter((e) => !shown(e.day)).map((e) => e.day),
   ]);
   for (const d of draftDays) {
+    // Une journée déjà comptée par un shift visible ne l'est pas une seconde fois par ses pointages.
+    if (shownDays.has(d)) continue;
     const h = chooseDayMinutes(
       shifts.filter((s) => s.date === d),
       clock.filter((e) => e.day === d),
@@ -188,16 +198,17 @@ export async function myMonthHours(ctx: AccessContext, ym: string, dbx: DB = def
   const weekRows: MyWeekHours[] = [];
   let unpublished = 0;
   for (let m = firstMonday; m <= to; m = addDays(m, 7)) {
-    const published = visible.has(m);
+    const mine = shifts.filter((s) => mondayOf(s.date) === m && shownShift(s));
+    const published = shown(m) || mine.length > 0;
     if (!published) unpublished++;
     const c = contractOn(addDays(m, 6) > to ? to : addDays(m, 6)) ?? contractOn(m);
     weekRows.push({
       monday: m,
       label: `S${isoWeekNumber(m)}`,
       published,
-      minutes: published
-        ? shifts.filter((s) => mondayOf(s.date) === m).reduce((n, s) => n + minutesOf(s), 0)
-        : [...doneByDay].filter(([d]) => mondayOf(d) === m).reduce((n, [, x]) => n + x, 0),
+      minutes:
+        mine.reduce((n, s) => n + minutesOf(s), 0) +
+        [...doneByDay].filter(([d]) => mondayOf(d) === m).reduce((n, [, x]) => n + x, 0),
       contract: c?.weeklyHours ? Math.round(Number(c.weeklyHours) * 60) : null,
     });
   }

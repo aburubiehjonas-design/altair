@@ -154,7 +154,6 @@ export async function sendForSignature(
     const prior = await tx
       .select({
         id: schema.signatureRequests.id,
-        events: schema.signatureRequests.events,
         title: schema.signatureRequests.title,
       })
       .from(schema.signatureRequests)
@@ -179,8 +178,8 @@ export async function sendForSignature(
       ) {
         await tx
           .update(schema.signatureRequests)
-          .set({ status: "annule", events: [...p.events, event("annulation")] })
-          .where(eq(schema.signatureRequests.id, p.id));
+          .set({ status: "annule", codeHash: null, events: appendEvent(event("annulation")) })
+          .where(and(eq(schema.signatureRequests.id, p.id), eq(schema.signatureRequests.status, "en_attente")));
       }
     }
     const [r] = await tx
@@ -326,7 +325,7 @@ export async function resendSignature(ctx: AccessContext, id: string, dbx: DB = 
   const token = randomBytes(32).toString("base64url");
   const expiresAt = new Date(Date.now() + LINK_DAYS * 86_400_000);
   await dbx.transaction(async (tx) => {
-    await tx
+    const [done] = await tx
       .update(schema.signatureRequests)
       .set({
         tokenHash: hashToken(token),
@@ -334,9 +333,18 @@ export async function resendSignature(ctx: AccessContext, id: string, dbx: DB = 
         codeHash: null,
         codesSent: 0,
         codeAttempts: 0,
-        events: [...r.events, event("renvoi")],
+        events: appendEvent(event("renvoi")),
       })
-      .where(eq(schema.signatureRequests.id, r.id));
+      // Garde sur le lien remplacé : deux renvois en même temps n'envoient qu'un e-mail, celui dont le lien marche.
+      .where(
+        and(
+          eq(schema.signatureRequests.id, r.id),
+          eq(schema.signatureRequests.status, "en_attente"),
+          eq(schema.signatureRequests.tokenHash, r.tokenHash),
+        ),
+      )
+      .returning({ id: schema.signatureRequests.id });
+    if (!done) throw new SignatureError("Cette demande vient d'être modifiée : rechargez la page.");
     const m = signatureRequestMail({
       firstName: e.firstName,
       title: HR_DOC_LABELS[r.kind as HrDocKind] ?? r.title,
@@ -566,7 +574,7 @@ async function addEvent(r: Row, name: string, meta: Meta, dbx: DB, once = false)
   if (once && r.events.some((e) => e.event === name)) return;
   await dbx
     .update(schema.signatureRequests)
-    .set({ events: [...r.events, event(name, meta)] })
+    .set({ events: appendEvent(event(name, meta)) })
     .where(eq(schema.signatureRequests.id, r.id));
 }
 
@@ -615,7 +623,7 @@ export async function sendSignatureCode(loc: Locator, meta: Meta, dbx: DB = defa
   if (!cfg) throw new SignatureError("L'envoi d'e-mails est momentanément indisponible. Réessayez plus tard.");
   const code = String(randomInt(0, 1_000_000)).padStart(6, "0");
   await dbx.transaction(async (tx) => {
-    await tx
+    const [done] = await tx
       .update(schema.signatureRequests)
       .set({
         codeHash: hashToken(`${r.id}:${code}`),
@@ -623,9 +631,19 @@ export async function sendSignatureCode(loc: Locator, meta: Meta, dbx: DB = defa
         codeSentAt: new Date(),
         codesSent: r.codesSent + 1,
         codeAttempts: 0,
-        events: [...r.events, event("code_envoye", meta)],
+        events: appendEvent(event("code_envoye", meta)),
       })
-      .where(eq(schema.signatureRequests.id, r.id));
+      // Garde sur le compteur : un double appui n'envoie pas deux codes dont le premier ne marcherait plus.
+      .where(
+        and(
+          eq(schema.signatureRequests.id, r.id),
+          eq(schema.signatureRequests.status, "en_attente"),
+          eq(schema.signatureRequests.codesSent, r.codesSent),
+        ),
+      )
+      .returning({ id: schema.signatureRequests.id });
+    if (!done)
+      throw new SignatureError("Un code vient d'être envoyé : patientez une minute avant d'en demander un autre.");
     await enqueueMail(
       tx,
       r.organizationId,

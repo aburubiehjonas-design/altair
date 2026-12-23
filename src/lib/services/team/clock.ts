@@ -22,10 +22,12 @@ import {
   serviceDay,
   punchDayCandidates,
   resolvePunchDay,
+  sessionRange,
   stateAfter,
   workedMinutes,
   type ClockKind,
 } from "@/lib/team/clock";
+import { assignSessions, shiftRange } from "@/lib/team/emargement";
 import { writeAudit } from "@/lib/services/core/audit";
 import { validateShift } from "@/lib/services/team/planning";
 import { requireEstablishment } from "@/lib/services/core/scope";
@@ -62,6 +64,27 @@ async function loadEmployee(ctx: AccessContext, employeeId: string, dbx: DB) {
     .where(and(eq(schema.employees.id, employeeId), eq(schema.employees.organizationId, ctx.organizationId)));
   if (!e) throw new ClockError("Salarié introuvable.", { code: "introuvable" });
   await requireEstablishment(ctx, e.establishmentId, dbx);
+  return e;
+}
+
+/**
+ * Salarié qui pointe dans cet établissement : le sien, ou celui où il est prêté (shift ce jour-là ou la veille, même
+ * société). L'accès vérifié est celui de l'établissement où l'on pointe : la tablette d'un restaurant n'a pas accès au
+ * restaurant de rattachement d'un salarié prêté (avant : « établissement non autorisé » au moment de pointer).
+ */
+async function loadPuncher(ctx: AccessContext, employeeId: string, establishmentId: string, at: Date, dbx: DB) {
+  await requireEstablishment(ctx, establishmentId, dbx);
+  if (!isUuid(employeeId)) throw new ClockError("Salarié introuvable.", { code: "introuvable" });
+  const [e] = await dbx
+    .select()
+    .from(schema.employees)
+    .where(and(eq(schema.employees.id, employeeId), eq(schema.employees.organizationId, ctx.organizationId)));
+  if (!e) throw new ClockError("Salarié introuvable.", { code: "introuvable" });
+  if (
+    e.archivedAt ||
+    (e.establishmentId !== establishmentId && !(await hasLoanShift(ctx, e.id, establishmentId, at, dbx)))
+  )
+    throw new ClockError("Ce salarié ne pointe pas dans cet établissement.");
   return e;
 }
 
@@ -170,7 +193,6 @@ async function record(
   });
 }
 
-/** Pointage à la borne : signature obligatoire (photo selon le réglage), heure du serveur. Plus de code PIN (RHP-11, v0.598). */
 /** Le salarié a-t-il un shift (prêt) dans cet établissement le jour de service de `now` ou la veille (nuit) ? */
 async function hasLoanShift(ctx: AccessContext, employeeId: string, establishmentId: string, now: Date, dbx: DB) {
   const days = [...new Set(punchDayCandidates(now))];
@@ -211,6 +233,7 @@ async function myEmployeeFor(ctx: AccessContext, establishmentId: string, now: D
   return null;
 }
 
+/** Pointage à la borne : signature obligatoire (photo selon le réglage), heure du serveur. Plus de code PIN (RHP-11, v0.598). */
 export async function punch(
   ctx: AccessContext,
   input: z.input<typeof punchSchema>,
@@ -223,14 +246,7 @@ export async function punch(
   const v = punchSchema.parse(input);
   const shot = punchPhoto(photo);
   const sign = punchSignature(extra.signature);
-  await requireEstablishment(ctx, v.establishmentId, dbx);
-  const e = await loadEmployee(ctx, v.employeeId, dbx);
-  // Audit RH v0.632 : un salarié prêté (shift dans cet établissement, même société) pointe à la borne où il travaille.
-  if (
-    e.archivedAt ||
-    (e.establishmentId !== v.establishmentId && !(await hasLoanShift(ctx, e.id, v.establishmentId, now, dbx)))
-  )
-    throw new ClockError("Ce salarié ne pointe pas dans cet établissement.");
+  const e = await loadPuncher(ctx, v.employeeId, v.establishmentId, now, dbx);
   // Sans code (borne « shifts du jour », v0.176) : la signature fait preuve. La photo dépend du réglage de l'établissement
   // (v0.412, audit RH-002) : la CNIL juge excessive une photo systématique, elle n'est exigée qu'en mode « toujours ».
   // A-28 (v0.560) : en mode « hasard », le serveur refait le tirage ; une photo tirée mais absente (caméra en panne,
@@ -449,12 +465,11 @@ export async function kioskPhotoNeeded(
   ctx: AccessContext,
   input: { establishmentId: string; employeeId: string; kind: ClockKind },
   dbx: DB = defaultDb,
+  now: Date = new Date(),
 ): Promise<boolean> {
   assertPermission(ctx, "clock.kiosk");
   const v = punchSchema.parse(input);
-  await requireEstablishment(ctx, v.establishmentId, dbx);
-  const e = await loadEmployee(ctx, v.employeeId, dbx);
-  if (e.establishmentId !== v.establishmentId) throw new ClockError("Ce salarié ne pointe pas dans cet établissement.");
+  const e = await loadPuncher(ctx, v.employeeId, v.establishmentId, now, dbx);
   return photoDrawn(ctx.organizationId, v.establishmentId, e.id, v.kind, dbx);
 }
 
@@ -583,26 +598,17 @@ async function qrContext(ctx: AccessContext, establishmentId: string, token: str
     Buffer.from(qrSign(s.secret, establishmentId, w - i)),
   ).some((b) => b.length === given.length && timingSafeEqual(b, given));
   if (!ok) throw new ClockError("Ce QR code a expiré : scannez à nouveau celui de la borne.");
-  const [e] = await dbx
-    .select()
-    .from(schema.employees)
-    .where(
-      and(
-        eq(schema.employees.organizationId, ctx.organizationId),
-        eq(schema.employees.userId, ctx.userId),
-        eq(schema.employees.establishmentId, establishmentId),
-        isNull(schema.employees.archivedAt),
-      ),
-    );
-  if (!e)
+  // Même règle que la borne et le téléphone : sa fiche, ou une fiche prêtée ici ce jour-là.
+  const found = await myEmployeeFor(ctx, establishmentId, now, dbx);
+  if (!found)
     throw new ClockError(
-      "Votre compte n'est relié à aucune fiche salarié de cet établissement : voyez votre responsable.",
+      "Votre compte n'est relié à aucune fiche salarié de cet établissement, et vous n'y avez pas de shift aujourd'hui : voyez votre responsable.",
     );
   const [est] = await dbx
     .select({ name: schema.establishments.name })
     .from(schema.establishments)
     .where(eq(schema.establishments.id, establishmentId));
-  return { e, establishmentName: est?.name ?? "" };
+  return { e: found.e, establishmentName: est?.name ?? "" };
 }
 
 /** Ce que voit le salarié après avoir scanné : son état et les pointages possibles. */
@@ -674,6 +680,8 @@ const offlineSchema = z.object({
   employeeId: z.string().uuid(),
   kind: kindSchema,
   at: z.string().datetime({ offset: true, message: "Heure invalide" }),
+  /** « J'ai pris mon repas sur place », coché au départ : gardé hors ligne avec le pointage. */
+  mealTaken: z.boolean().nullish(),
 });
 
 /**
@@ -690,6 +698,7 @@ async function recordOfflineEvent(
   dbx: DB,
   sign: { data: Buffer; mime: string } | null,
   extra: Record<string, unknown>,
+  mealTaken: boolean | null = null,
 ) {
   if (Number.isNaN(at.getTime())) throw new ClockError("Heure invalide");
   if (at.getTime() > now.getTime() + 2 * 60_000)
@@ -698,22 +707,24 @@ async function recordOfflineEvent(
     throw new ClockError("Pointage hors ligne trop ancien : à saisir par le responsable.");
   const day = await punchDay(ctx, establishmentId, e.id, at, kind, dbx);
   await assertPeriodOpen(dbx, ctx.organizationId, establishmentId, day, (m) => new ClockError(m));
-  const [dup] = await dbx
-    .select({ id: schema.clockEvents.id })
-    .from(schema.clockEvents)
-    .where(
-      and(
-        eq(schema.clockEvents.employeeId, e.id),
-        eq(schema.clockEvents.kind, kind),
-        // RH-06 : le serveur a pu enregistrer sans répondre ; l'appareil renvoie alors le même pointage, à quelques
-        // secondes près. Même salarié, même type, à 2 minutes près = doublon.
-        gte(schema.clockEvents.at, new Date(at.getTime() - 2 * 60_000)),
-        lte(schema.clockEvents.at, new Date(at.getTime() + 2 * 60_000)),
-        ne(schema.clockEvents.status, "annule"),
-      ),
-    );
-  if (dup) return { id: dup.id, duplicate: true };
   return dbx.transaction(async (tx) => {
+    // Même verrou par salarié qu'en ligne : deux envois simultanés de la file ne créent pas deux pointages.
+    await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${`clock:${e.id}`}))`);
+    const [dup] = await tx
+      .select({ id: schema.clockEvents.id })
+      .from(schema.clockEvents)
+      .where(
+        and(
+          eq(schema.clockEvents.employeeId, e.id),
+          eq(schema.clockEvents.kind, kind),
+          // RH-06 : le serveur a pu enregistrer sans répondre ; l'appareil renvoie alors le même pointage, à quelques
+          // secondes près. Même salarié, même type, à 2 minutes près = doublon.
+          gte(schema.clockEvents.at, new Date(at.getTime() - 2 * 60_000)),
+          lte(schema.clockEvents.at, new Date(at.getTime() + 2 * 60_000)),
+          ne(schema.clockEvents.status, "annule"),
+        ),
+      );
+    if (dup) return { id: dup.id, duplicate: true };
     const [row] = await tx
       .insert(schema.clockEvents)
       .values({
@@ -726,6 +737,7 @@ async function recordOfflineEvent(
         source: "hors_ligne",
         status: "a_valider",
         createdBy: ctx.userId,
+        mealTaken: kind === "out" ? mealTaken : null,
       })
       .returning();
     await writeAudit(tx, {
@@ -758,15 +770,21 @@ export async function punchOffline(
   assertPermission(ctx, "clock.kiosk");
   const v = offlineSchema.parse(input);
   const sign = punchSignature(signature);
-  await requireEstablishment(ctx, v.establishmentId, dbx);
-  const e = await loadEmployee(ctx, v.employeeId, dbx);
-  // Audit RH v0.632 : un salarié prêté (shift dans cet établissement, même société) pointe à la borne où il travaille.
-  if (
-    e.archivedAt ||
-    (e.establishmentId !== v.establishmentId && !(await hasLoanShift(ctx, e.id, v.establishmentId, now, dbx)))
-  )
-    throw new ClockError("Ce salarié ne pointe pas dans cet établissement.");
-  return recordOfflineEvent(ctx, e, v.establishmentId, v.kind as ClockKind, new Date(v.at), now, dbx, sign, {});
+  const at = new Date(v.at);
+  // Salarié prêté : le shift du jour du geste, pas du jour où la tablette retrouve le réseau.
+  const e = await loadPuncher(ctx, v.employeeId, v.establishmentId, at, dbx);
+  return recordOfflineEvent(
+    ctx,
+    e,
+    v.establishmentId,
+    v.kind as ClockKind,
+    at,
+    now,
+    dbx,
+    sign,
+    {},
+    v.mealTaken ?? null,
+  );
 }
 
 /* ───────────── Responsable : présences, corrections ───────────── */
@@ -838,6 +856,8 @@ export async function clockDayRowsUnchecked(
         planned: mineShifts.reduce((t, s) => t + plannedMinutes(s), 0),
         state: stateAfter((counted[counted.length - 1]?.kind ?? null) as ClockKind | null),
         issues: [...issues, ...gaps, ...(pending ? [`${pending} pointage(s) hors ligne à valider`] : [])],
+        /** Ce qui empêche un report automatique : pointages incohérents ou en attente (pas les simples écarts). */
+        blocking: [...issues, ...(pending ? [`${pending} pointage(s) hors ligne à valider`] : [])],
         pending,
         planGaps: planGaps(mineShifts, sessions, now, d),
       };
@@ -894,7 +914,13 @@ export async function dayBoard(
     present: rows.filter((r) => r.state === "present").length,
     onBreak: rows.filter((r) => r.state === "pause").length,
     withIssues: rows.filter((r) => r.issues.length).length,
-    employees: staff.map((s) => ({ id: s.id, name: fullName(s) })),
+    // Salariés prêtés compris : un oubli de pointage se corrige là où ils ont travaillé.
+    employees: [
+      ...staff.map((s) => ({ id: s.id, name: fullName(s) })),
+      ...rows
+        .filter((r) => r.shifts.length && !staff.some((s) => s.id === r.employee.id))
+        .map((r) => ({ id: r.employee.id, name: r.employee.name })),
+    ],
   };
 }
 
@@ -979,6 +1005,8 @@ async function loadEvent(ctx: AccessContext, id: string, dbx: DB) {
 
 const manualSchema = z.object({
   employeeId: z.string().uuid("Salarié obligatoire"),
+  /** Établissement où le salarié a travaillé (salarié prêté) ; par défaut, le sien. */
+  establishmentId: z.string().uuid("Établissement invalide").optional(),
   kind: kindSchema,
   day: isoDate,
   time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Heure au format HH:MM"),
@@ -1002,6 +1030,42 @@ function parisInstant(day: string, hhmm: string, dst?: "ete" | "hiver"): Date {
   return c.length === 2 && dst === "hiver" ? c[1]! : c[0]!;
 }
 
+/**
+ * Où enregistrer un pointage saisi à la main. Salarié prêté : dans l'établissement demandé, s'il y a un shift ce jour-là
+ * (sinon ses heures partiraient dans son restaurant habituel et sa journée resterait « sans pointage » là où il a travaillé).
+ */
+async function manualTarget(
+  ctx: AccessContext,
+  v: { employeeId: string; establishmentId?: string; day: string },
+  dbx: DB,
+) {
+  if (v.establishmentId) {
+    await requireEstablishment(ctx, v.establishmentId, dbx);
+    const [e] = await dbx
+      .select()
+      .from(schema.employees)
+      .where(and(eq(schema.employees.id, v.employeeId), eq(schema.employees.organizationId, ctx.organizationId)));
+    if (!e) throw new ClockError("Salarié introuvable.", { code: "introuvable" });
+    if (e.establishmentId === v.establishmentId) return { e, establishmentId: v.establishmentId };
+    const [loan] = await dbx
+      .select({ id: schema.shifts.id })
+      .from(schema.shifts)
+      .where(
+        and(
+          eq(schema.shifts.organizationId, ctx.organizationId),
+          eq(schema.shifts.employeeId, e.id),
+          eq(schema.shifts.establishmentId, v.establishmentId),
+          eq(schema.shifts.date, v.day),
+        ),
+      )
+      .limit(1);
+    if (!loan) throw new ClockError("Ce salarié n'a pas de shift dans cet établissement ce jour-là.");
+    return { e, establishmentId: v.establishmentId };
+  }
+  const e = await loadEmployee(ctx, v.employeeId, dbx);
+  return { e, establishmentId: e.establishmentId };
+}
+
 /** Pointage oublié, saisi par un responsable avec un motif. */
 export async function addManualEvent(
   ctx: AccessContext,
@@ -1011,17 +1075,17 @@ export async function addManualEvent(
 ) {
   assertPermission(ctx, "clock.manage");
   const v = manualSchema.parse(input);
-  const e = await loadEmployee(ctx, v.employeeId, dbx);
+  const { e, establishmentId } = await manualTarget(ctx, v, dbx);
   const at = parisInstant(v.day, v.time, v.dst);
   if (at > now) throw new ClockError("Un pointage ne se saisit pas à l'avance.");
   // Mois clos (FIN-004) : les pointages d'un mois clôturé ne bougent plus (ils comptent dans sa masse salariale).
-  await assertPeriodOpen(dbx, ctx.organizationId, e.establishmentId, v.day, (m) => new ClockError(m));
+  await assertPeriodOpen(dbx, ctx.organizationId, establishmentId, v.day, (m) => new ClockError(m));
   return dbx.transaction(async (tx) => {
     const [row] = await tx
       .insert(schema.clockEvents)
       .values({
         organizationId: ctx.organizationId,
-        establishmentId: e.establishmentId,
+        establishmentId,
         employeeId: e.id,
         kind: v.kind,
         at,
@@ -1063,8 +1127,9 @@ export async function cancelEvent(
     const [row] = await tx
       .update(schema.clockEvents)
       .set({ status: "annule", cancelReason: r.slice(0, 300), reviewedBy: ctx.userId, reviewedAt: now })
-      .where(eq(schema.clockEvents.id, id))
+      .where(and(eq(schema.clockEvents.id, id), ne(schema.clockEvents.status, "annule")))
       .returning();
+    if (!row) throw new ClockError("Pointage déjà annulé.");
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
       userId: ctx.userId,
@@ -1087,8 +1152,9 @@ export async function approveEvent(ctx: AccessContext, id: string, now: Date = n
     const [row] = await tx
       .update(schema.clockEvents)
       .set({ status: "ok", reviewedBy: ctx.userId, reviewedAt: now })
-      .where(eq(schema.clockEvents.id, id))
+      .where(and(eq(schema.clockEvents.id, id), eq(schema.clockEvents.status, "a_valider")))
       .returning();
+    if (!row) throw new ClockError("Ce pointage n'attend pas de validation.");
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
       userId: ctx.userId,
@@ -1103,8 +1169,8 @@ export async function approveEvent(ctx: AccessContext, id: string, now: Date = n
 
 /**
  * Reporte les heures pointées dans le planning (heures réelles) pour les shifts non validés de la journée.
- * Un salarié n'est reporté que si sa journée est complète : un seul shift prévu, toutes les périodes terminées,
- * aucun pointage à valider ni incohérence. Les autres restent à valider à la main.
+ * Un salarié n'est reporté que si sa journée est complète : toutes les périodes terminées, aucun pointage à valider ni
+ * incohérence. Coupure : chaque service reçoit ses périodes ; un service jamais pointé reste à valider à la main.
  */
 export async function applyToPlanning(
   ctx: AccessContext,
@@ -1122,30 +1188,47 @@ export async function applyToPlanning(
   for (const r of board.rows) {
     const open = r.shifts.filter((s) => !s.validated);
     if (!open.length) continue;
-    const blocking = r.issues.filter((i) => !i.startsWith("Retard") && !i.startsWith("Départ "));
-    if (open.length > 1 || r.shifts.length > 1) {
-      skipped.push(`${r.employee.name} : plusieurs shifts`);
-      continue;
-    }
     if (!r.sessions.length) {
       skipped.push(`${r.employee.name} : aucun pointage`);
       continue;
     }
-    if (blocking.length || r.worked === null) {
-      skipped.push(`${r.employee.name} : ${blocking[0] ?? "journée incomplète"}`);
+    if (r.blocking.length || r.worked === null) {
+      skipped.push(`${r.employee.name} : ${r.blocking[0] ?? "journée incomplète"}`);
       continue;
     }
-    const first = r.sessions[0]!,
-      last = r.sessions[r.sessions.length - 1]!;
-    const span = Math.round((last.end!.getTime() - first.start.getTime()) / 60000);
-    const breakMinutes = Math.min(240, Math.max(0, span - (r.worked ?? 0)));
-    await validateShift(
-      ctx,
-      open[0]!.id,
-      { actualStart: parisHHMM(first.start), actualEnd: parisHHMM(last.end!), actualBreakMinutes: breakMinutes },
-      dbx,
-    );
-    applied++;
+    // Coupure : chaque service reçoit ses propres périodes. Une période à cheval sur deux services reste à la main.
+    const { byShift } = assignSessions(r.shifts, r.sessions, now);
+    const ranges = r.shifts.map(shiftRange);
+    const astride = r.sessions.some((x) => {
+      const w = sessionRange(x, 0);
+      return ranges.filter((g) => w.start < g.end && w.end > g.start).length > 1;
+    });
+    if (astride) {
+      skipped.push(`${r.employee.name} : une période pointée couvre deux services`);
+      continue;
+    }
+    for (const s of open) {
+      const mine = byShift.get(s.id) ?? [];
+      if (!mine.length) {
+        skipped.push(`${r.employee.name} : service de ${s.startTime} sans pointage`);
+        continue;
+      }
+      const first = mine[0]!,
+        last = mine[mine.length - 1]!;
+      const span = Math.round((last.end!.getTime() - first.start.getTime()) / 60000);
+      const worked = mine.reduce((t, x) => t + (x.workedMinutes ?? 0), 0);
+      await validateShift(
+        ctx,
+        s.id,
+        {
+          actualStart: parisHHMM(first.start),
+          actualEnd: parisHHMM(last.end!),
+          actualBreakMinutes: Math.min(240, Math.max(0, span - worked)),
+        },
+        dbx,
+      );
+      applied++;
+    }
   }
   await writeAudit(dbx, {
     organizationId: ctx.organizationId,
@@ -1298,13 +1381,23 @@ export async function myPhoneClock(ctx: AccessContext, now: Date = new Date(), d
       ),
     )
     .orderBy(asc(schema.establishments.name));
-  const day = serviceDay(now);
   const out = [];
+  // Même journée et mêmes pointages que `record` : service de nuit fini après 5 h, pointages hors ligne en attente compris.
+  // Sinon l'écran propose « Arrivée » et le serveur la refuse.
+  const stateOf = async (employeeId: string, establishmentId: string) => {
+    const scoped = { ...ctx, establishmentIds: [establishmentId] };
+    const day = await punchDay(scoped, establishmentId, employeeId, now, null, dbx);
+    const ev = await dayEvents(scoped, establishmentId, [day], dbx, employeeId);
+    const last = (ev[ev.length - 1]?.kind ?? null) as ClockKind | null;
+    return {
+      state: stateAfter(last),
+      next: allowedNext(last),
+      since: ev.length ? parisHHMM(ev[ev.length - 1]!.at) : null,
+      today: ev.map((x) => ({ kind: x.kind as ClockKind, time: parisHHMM(x.at), source: x.source })),
+    };
+  };
   for (const { e, est, st } of mine) {
     const settings = phoneSettingsOf(st);
-    const ev = await dayEvents({ ...ctx, establishmentIds: [e.establishmentId] }, e.establishmentId, [day], dbx, e.id);
-    const counted = ev.filter((x) => x.status === "ok");
-    const last = (counted[counted.length - 1]?.kind ?? null) as ClockKind | null;
     out.push({
       employeeId: e.id,
       firstName: e.firstName,
@@ -1313,10 +1406,7 @@ export async function myPhoneClock(ctx: AccessContext, now: Date = new Date(), d
       phoneEnabled: settings.phoneEnabled,
       zone: settings.zone ? { radiusM: settings.zone.radiusM } : null,
       qrEnabled: st?.enabled ?? false,
-      state: stateAfter(last),
-      next: allowedNext(last),
-      since: counted.length ? parisHHMM(counted[counted.length - 1]!.at) : null,
-      today: counted.map((x) => ({ kind: x.kind as ClockKind, time: parisHHMM(x.at), source: x.source })),
+      ...(await stateOf(e.id, e.establishmentId)),
       loan: false,
     });
   }
@@ -1350,15 +1440,6 @@ export async function myPhoneClock(ctx: AccessContext, now: Date = new Date(), d
       // Le shift existe seulement si le prêt est permis (même société, vérifié à la création du shift).
       if (!(await hasLoanShift(ctx, me.id, l.establishmentId, now, dbx))) continue;
       const settings = phoneSettingsOf(l.st);
-      const ev = await dayEvents(
-        { ...ctx, establishmentIds: [l.establishmentId] },
-        l.establishmentId,
-        [day],
-        dbx,
-        me.id,
-      );
-      const counted = ev.filter((x) => x.status === "ok");
-      const last = (counted[counted.length - 1]?.kind ?? null) as ClockKind | null;
       out.push({
         employeeId: me.id,
         firstName: me.firstName,
@@ -1367,10 +1448,7 @@ export async function myPhoneClock(ctx: AccessContext, now: Date = new Date(), d
         phoneEnabled: settings.phoneEnabled,
         zone: settings.zone ? { radiusM: settings.zone.radiusM } : null,
         qrEnabled: l.st?.enabled ?? false,
-        state: stateAfter(last),
-        next: allowedNext(last),
-        since: counted.length ? parisHHMM(counted[counted.length - 1]!.at) : null,
-        today: counted.map((x) => ({ kind: x.kind as ClockKind, time: parisHHMM(x.at), source: x.source })),
+        ...(await stateOf(me.id, l.establishmentId)),
         loan: true,
       });
     }
@@ -1460,10 +1538,11 @@ export async function punchPhoneOffline(
   const v = phoneOfflineSchema.parse(input);
   const sign = punchSignature(signature);
   if (!sign) throw new ClockError("Signature obligatoire pour pointer.");
-  const found = await myEmployeeFor(ctx, v.establishmentId, now, dbx);
+  // Salarié prêté : le shift du jour du geste, pas du jour où le téléphone retrouve le réseau.
+  const found = await myEmployeeFor(ctx, v.establishmentId, new Date(v.at), dbx);
   if (!found)
     throw new ClockError(
-      "Votre compte n'est relié à aucune fiche salarié de cet établissement, et vous n'y avez pas de shift aujourd'hui : voyez votre responsable.",
+      "Votre compte n'est relié à aucune fiche salarié de cet établissement, et vous n'y aviez pas de shift ce jour-là : voyez votre responsable.",
     );
   const e = found.e;
   const settings = phoneSettingsOf(await qrSettings(ctx.organizationId, v.establishmentId, dbx));

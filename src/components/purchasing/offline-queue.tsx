@@ -1,6 +1,6 @@
 "use client";
-import { useCallback, useEffect, useState } from "react";
-import { notifyStored, readStored, useStored, writeStored } from "@/lib/react/use-stored";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { readStored, useStored, writeStored } from "@/lib/react/use-stored";
 import { CloudOff } from "lucide-react";
 
 /**
@@ -13,13 +13,19 @@ const PREFIX = "altair.achats.envoi.";
 
 export function useOfflineQueue(key: string, send: (prev: never, f: FormData) => Promise<Result>) {
   const storeKey = PREFIX + key;
+  /** Message du serveur quand il a refusé le formulaire gardé : la saisie reste sur l'appareil jusqu'au choix de la personne. */
+  const refusedKey = `${storeKey}.refus`;
+  const refused = useStored(refusedKey);
   const waiting = useStored(storeKey) !== null;
   const [sent, setSent] = useState<Result | null>(null);
+  // Un seul envoi à la fois : le retour du réseau et l'essai régulier partaient ensemble sur une connexion lente.
+  const busy = useRef(false);
   const flush = useCallback(async () => {
+    if (busy.current) return;
     let raw: string | null = null;
     raw = readStored(storeKey);
     // AC-08 : on essaie même si le navigateur se croit en ligne (Wi-Fi sans Internet) ; un échec garde le formulaire.
-    if (!raw || (typeof navigator !== "undefined" && !navigator.onLine)) return;
+    if (!raw || readStored(refusedKey) !== null || (typeof navigator !== "undefined" && !navigator.onLine)) return;
     const f = new FormData();
     try {
       for (const [k, v] of JSON.parse(raw) as [string, string][]) f.append(k, v);
@@ -27,14 +33,31 @@ export function useOfflineQueue(key: string, send: (prev: never, f: FormData) =>
       writeStored(storeKey, null);
       return;
     }
+    busy.current = true;
     try {
       const r = await send({ status: "idle", message: null } as never, f);
+      // Un formulaire gardé pendant l'envoi reste en attente : seul celui qui vient de partir est retiré.
+      if (readStored(storeKey) !== raw) return;
+      if (r.status === "error") {
+        writeStored(refusedKey, r.message ?? "saisie refusée");
+        return;
+      }
       writeStored(storeKey, null);
       setSent(r);
     } catch {
       /* toujours sans réseau : on réessaiera */
+    } finally {
+      busy.current = false;
     }
-  }, [send, storeKey]);
+  }, [send, storeKey, refusedKey]);
+  const retry = useCallback(() => {
+    writeStored(refusedKey, null);
+    void flush();
+  }, [flush, refusedKey]);
+  const drop = useCallback(() => {
+    writeStored(storeKey, null);
+    writeStored(refusedKey, null);
+  }, [storeKey, refusedKey]);
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- envoi du formulaire gardé hors ligne dès l'ouverture (système externe : réseau)
     void flush();
@@ -58,10 +81,10 @@ export function useOfflineQueue(key: string, send: (prev: never, f: FormData) =>
       } catch {
         return false;
       }
-      notifyStored();
+      writeStored(refusedKey, null);
       return true;
     },
-    [storeKey],
+    [storeKey, refusedKey],
   );
   /**
    * Action protégée (AC-08, audit Achats du 18/12/2026) : si l'envoi échoue faute de réseau alors que le navigateur se croit
@@ -81,7 +104,7 @@ export function useOfflineQueue(key: string, send: (prev: never, f: FormData) =>
           } catch {
             throw e;
           }
-          notifyStored();
+          writeStored(refusedKey, null);
           return {
             ...prev,
             status: "error",
@@ -89,15 +112,49 @@ export function useOfflineQueue(key: string, send: (prev: never, f: FormData) =>
           } as S;
         }
       },
-    [storeKey],
+    [storeKey, refusedKey],
   );
-  return { waiting, sent, keepIfOffline, guard };
+  return { waiting, sent, refused, retry, drop, keepIfOffline, guard };
 }
 
 /** Nouvel essai d'un envoi gardé, même sans événement « online » du navigateur. */
 const RETRY_MS = 30_000;
 
-export function OfflineNotice({ waiting, sent, what }: { waiting: boolean; sent: Result | null; what: string }) {
+export function OfflineNotice({
+  queue: { waiting, sent, refused, retry, drop },
+  what,
+}: {
+  queue: Pick<ReturnType<typeof useOfflineQueue>, "waiting" | "sent" | "refused" | "retry" | "drop">;
+  what: string;
+}) {
+  if (waiting && refused !== null)
+    return (
+      <div
+        className="rounded-xl bg-danger/10 px-3 py-2 text-sm font-medium text-danger"
+        role="alert"
+        data-offline-refused
+      >
+        <p>
+          Refusé au retour du réseau ({what}), rien n&apos;est enregistré : {refused}
+        </p>
+        <p className="mt-1 flex flex-wrap gap-2">
+          <button
+            type="button"
+            onClick={retry}
+            className="min-h-11 rounded-btn border border-border bg-surface px-3 text-fg"
+          >
+            Réessayer
+          </button>
+          <button
+            type="button"
+            onClick={drop}
+            className="min-h-11 rounded-btn border border-danger/30 bg-surface px-3 text-danger"
+          >
+            Abandonner cette saisie
+          </button>
+        </p>
+      </div>
+    );
   if (waiting)
     return (
       <p
@@ -106,14 +163,14 @@ export function OfflineNotice({ waiting, sent, what }: { waiting: boolean; sent:
         data-offline-waiting
       >
         <CloudOff className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
-        Sans réseau : {what} gardé sur cet appareil, 1 en attente d&apos;envoi. Il partira tout seul au retour du réseau
-        (les photos ne sont pas gardées).
+        Sans réseau : {what} est sur cet appareil, en attente d&apos;envoi. Départ tout seul au retour du réseau (les
+        photos ne sont pas gardées).
       </p>
     );
   if (sent?.message)
     return (
       <p
-        className={`rounded-xl px-3 py-2 text-sm font-medium ${sent.status === "error" ? "bg-danger/10 text-danger" : "bg-success/10 text-success"}`}
+        className="rounded-xl bg-success/10 px-3 py-2 text-sm font-medium text-success"
         role="status"
         data-offline-sent
       >

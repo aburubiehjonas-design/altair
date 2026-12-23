@@ -853,10 +853,12 @@ export async function cancelInvoice(ctx: AccessContext, input: { id: string; rea
     { cogs: cats.some((x) => (COGS_CATEGORIES as readonly string[]).includes(x.c)) },
   );
   await dbx.transaction(async (tx) => {
-    await tx
+    const [done] = await tx
       .update(schema.purchaseInvoices)
       .set({ cancelledAt: new Date(), cancelledBy: ctx.userId, cancellationReason: reason.slice(0, 300) })
-      .where(eq(schema.purchaseInvoices.id, input.id));
+      .where(and(eq(schema.purchaseInvoices.id, input.id), isNull(schema.purchaseInvoices.cancelledAt)))
+      .returning({ id: schema.purchaseInvoices.id });
+    if (!done) throw new PurchaseError("Facture introuvable ou déjà annulée.", { code: "introuvable" });
     if (before.creditRequestId) {
       // L'avoir annulé ne compte plus dans les avoirs reçus : la demande redevient partielle ou envoyée.
       await tx

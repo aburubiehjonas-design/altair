@@ -10,6 +10,8 @@ import { describe, expect, it } from "vitest";
 
 const DIR = "src/lib/services";
 const EXEMPT: Record<string, string> = {
+  "account-erasure.ts":
+    "appelé par retention.ts et platform-admin.ts, qui inscrivent eux-mêmes l'effacement au journal",
   "context-data.ts": "données publiques (INSEE, Météo-France) mises en cache, aucune personne",
   "weather.ts": "météo publique mise en cache, aucune personne",
   "public-data.ts":

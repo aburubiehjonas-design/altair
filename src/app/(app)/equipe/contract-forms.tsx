@@ -13,6 +13,7 @@ import { Alert, Button, Input, Label, Select } from "@/components/ui/primitives"
 import { ContractFields, type ContractValues } from "./contract-fields";
 import { useKeptSubmit } from "@/components/ui/kept-submit";
 import { confirmSubmit } from "@/components/ui/confirm-dialog";
+import { sansCoupure } from "@/lib/web/coupure-reseau";
 
 const init: ActionState = { status: "idle", message: null, fieldErrors: {} };
 const Msg = ({ s }: { s: ActionState }) => (
@@ -28,7 +29,7 @@ export function AddContractForm({
   employeeId: string;
   amends?: { id: string; values: ContractValues };
 }) {
-  const [s, a, p] = useActionState(addContractAction, init);
+  const [s, a, p] = useActionState(sansCoupure(addContractAction), init);
   const aSubmit = useKeptSubmit(s, a);
   return (
     <form action={a} onSubmit={aSubmit} className="space-y-4">
@@ -79,7 +80,7 @@ export function CorrectContractForm({
   isAmendment: boolean;
   hasNext: boolean;
 }) {
-  const [s, a, p] = useActionState(correctContractAction, init);
+  const [s, a, p] = useActionState(sansCoupure(correctContractAction), init);
   const aSubmit = useKeptSubmit(s, a);
   return (
     <form action={a} onSubmit={aSubmit} className="space-y-4" data-correct-contract>
@@ -119,7 +120,7 @@ export function EndContractForm({
   reasons: readonly { code: string; label: string }[];
   defaultDate?: string;
 }) {
-  const [s, a, p] = useActionState(endContractAction, init);
+  const [s, a, p] = useActionState(sansCoupure(endContractAction), init);
   const aSubmit = useKeptSubmit(s, a);
   return (
     <form action={a} onSubmit={aSubmit} className="space-y-3">
@@ -154,7 +155,7 @@ export function EndContractForm({
 }
 
 export function ArchiveEmployeeForm({ id, archived }: { id: string; archived: boolean }) {
-  const [s, a, p] = useActionState(archiveEmployeeAction, init);
+  const [s, a, p] = useActionState(sansCoupure(archiveEmployeeAction), init);
   const aSubmit = useKeptSubmit(s, a);
   return (
     <form action={a} onSubmit={aSubmit} className="space-y-2">
@@ -169,7 +170,7 @@ export function ArchiveEmployeeForm({ id, archived }: { id: string; archived: bo
 }
 
 export function PlanningHiddenForm({ id, hidden }: { id: string; hidden: boolean }) {
-  const [s, a, p] = useActionState(planningHiddenAction, init);
+  const [s, a, p] = useActionState(sansCoupure(planningHiddenAction), init);
   const aSubmit = useKeptSubmit(s, a);
   return (
     <form action={a} onSubmit={aSubmit} className="space-y-2" data-planning-hidden={hidden ? "1" : "0"}>
@@ -184,7 +185,7 @@ export function PlanningHiddenForm({ id, hidden }: { id: string; hidden: boolean
 }
 
 export function DeleteEmployeeForm({ id, name }: { id: string; name: string }) {
-  const [s, a, p] = useActionState(deleteEmployeeAction, init);
+  const [s, a, p] = useActionState(sansCoupure(deleteEmployeeAction), init);
   return (
     <form
       action={a}
