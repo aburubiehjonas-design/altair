@@ -53,12 +53,15 @@ export default async function DesktopOnlyPage({
   // Seulement une page de la liste « ordinateur » : jamais une adresse arbitraire affichée ou copiée.
   const page = /^\/[\w\-/]*$/.test(asked) && STORE_APPS.some((a) => storeAppDesktopOnly(a, asked)) ? asked : null;
   const name = page ? (NAMES.find(([p]) => page === p || page.startsWith(`${p}/`))?.[1] ?? "Cette page") : "Cette page";
+  // Audit applis 23/12 (tour 5) : « Les statistiques Instagram se fait » → accord au pluriel.
   const url = page ? `${siteUrl().replace(/\/+$/, "")}${page}` : null;
   const short = url?.replace(/^https?:\/\//, "") ?? null;
   return (
     <main className="grid min-h-dvh place-items-center bg-canvas px-5 py-10">
       <div className="w-full max-w-sm" data-sur-ordinateur={page ?? ""}>
-        <h1 className="text-xl font-semibold">{name} se fait sur ordinateur</h1>
+        <h1 className="text-xl font-semibold">
+          {name} {name.startsWith("Les ") ? "se font" : "se fait"} sur ordinateur
+        </h1>
         <p className="mt-2 text-sm text-muted">
           C&apos;est plus simple sur un grand écran.
           {url ? " Ouvrez cette adresse sur votre ordinateur :" : " Ouvrez le site ALTAIR sur votre ordinateur."}
