@@ -1,3 +1,5 @@
+import { InvoiceLink } from "@/components/purchasing/invoice-link";
+import { isCentralPurchasing } from "@/lib/purchasing/central";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { AlertTriangle, Check, Upload } from "lucide-react";
@@ -29,6 +31,7 @@ export default async function StatementsPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const s = await requirePage("bank.view");
+  const central = isCentralPurchasing(s.user);
   const sp = await searchParams;
   const scope = await loadScope(s.ctx, sp, { allowAll: false });
   const est = scope.establishments.find((e) => e.id === scope.selection) ?? scope.establishments[0];
@@ -112,7 +115,8 @@ export default async function StatementsPage({
           </Link>
         ))}
         <Link href={link({ ventes: sales ? "0" : "1" })} className={`${pill(sales)} ml-auto`}>
-          {sales && <Check aria-hidden className="inline h-4 w-4 -mt-0.5 shrink-0" />}Encaissements de ventes estimés
+          {sales && <Check aria-hidden className="mr-1.5 inline h-4 w-4 -mt-0.5 shrink-0" />} Encaissements de ventes
+          estimés
         </Link>
       </div>
 
@@ -220,9 +224,9 @@ export default async function StatementsPage({
                   <span className={`w-24 shrink-0 text-xs ${i.overdue ? "font-semibold text-warning" : "text-muted"}`}>
                     {i.overdue ? "En retard" : day(i.date)}
                   </span>
-                  <Link href={`/achats/factures/${i.id}`} className="min-w-0 flex-1 truncate py-1 hover:text-accent">
+                  <InvoiceLink id={i.id} central={central} className="min-w-0 flex-1 break-words py-1">
                     {i.label}
-                  </Link>
+                  </InvoiceLink>
                   <span className="num font-medium">{eur(i.amount)}</span>
                   {manage && i.overdue && (
                     <ActionForm
@@ -254,9 +258,9 @@ export default async function StatementsPage({
               <ul className="divide-y divide-border text-sm">
                 {t.credits.map((c) => (
                   <li key={c.id} className="flex flex-wrap items-center gap-2 py-2">
-                    <Link href={`/achats/factures/${c.id}`} className="min-w-0 flex-1 truncate py-1 hover:text-accent">
+                    <InvoiceLink id={c.id} central={central} className="min-w-0 flex-1 break-words py-1">
                       {c.supplier} · avoir {c.number}
-                    </Link>
+                    </InvoiceLink>
                     <span className="num font-medium">{eur(c.amount)}</span>
                     {manage && (
                       <ActionForm
@@ -287,7 +291,7 @@ export default async function StatementsPage({
               {t.plans.slice(0, 30).map((p, k) => (
                 <li key={`${p.ref}-${k}`} className="flex items-center gap-2 py-2">
                   <span className="w-24 shrink-0 text-xs text-muted">{day(p.date)}</span>
-                  <span className="min-w-0 flex-1 truncate">{p.label}</span>
+                  <span className="min-w-0 flex-1 break-words">{p.label}</span>
                   <span className="num font-medium">{eur(p.amount)}</span>
                 </li>
               ))}

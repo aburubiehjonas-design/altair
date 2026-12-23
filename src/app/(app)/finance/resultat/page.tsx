@@ -1,3 +1,5 @@
+import { InvoiceLink } from "@/components/purchasing/invoice-link";
+import { isCentralPurchasing } from "@/lib/purchasing/central";
 import { PhoneTable } from "@/components/ui/phone-table";
 import { FormPending } from "@/components/ui/form-pending";
 import Link from "next/link";
@@ -25,6 +27,7 @@ export default async function ResultPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const s = await requirePage("finance.view");
+  const central = isCentralPurchasing(s.user);
   const scope = await loadScope(s.ctx, await searchParams);
   const canSales = hasPermission(s.ctx, "sales.view");
   const canExpenses = hasPermission(s.ctx, "expenses.view");
@@ -532,9 +535,9 @@ export default async function ResultPage({
                       {f.invoiceIds.map((id, i) => (
                         <span key={id}>
                           {i > 0 && ", "}
-                          <Link className="text-accent hover:underline" href={`/achats/factures/${id}`}>
+                          <InvoiceLink id={id} central={central}>
                             facture {i + 1}
-                          </Link>
+                          </InvoiceLink>
                         </span>
                       ))}
                     </td>
