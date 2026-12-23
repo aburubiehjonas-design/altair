@@ -3,6 +3,7 @@ import { useActionState, useEffect } from "react";
 import { Send } from "lucide-react";
 import { IDLE, type FormState } from "@/components/ui/action-form";
 import { useKeptSubmit } from "@/components/ui/kept-submit";
+import { sansCoupure } from "@/lib/web/coupure-reseau";
 import { showToast } from "@/components/ui/toast";
 import { linkButton } from "../link-button";
 
@@ -20,7 +21,7 @@ export function OneClick({
   pendingLabel: string;
   icon?: boolean;
 }) {
-  const [s, a, pending] = useActionState(action, IDLE);
+  const [s, a, pending] = useActionState(sansCoupure(action, { uneFois: true }), IDLE);
   const submit = useKeptSubmit(s, a);
   useEffect(() => {
     if (s.status === "success" && s.message) showToast(s.message);

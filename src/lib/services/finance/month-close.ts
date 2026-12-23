@@ -40,7 +40,7 @@ const previousMonthOf = (m: string) => {
 
 export class MonthCloseError extends DomainError {}
 
-const MONTH_RE = /^\d{4}-(0[1-9]|1[0-2])$/;
+const MONTH_RE = /^(19|20|21)\d{2}-(0[1-9]|1[0-2])$/;
 const fullName = (e: { firstName: string; lastName: string; birthName: string }) =>
   `${e.firstName} ${e.lastName || e.birthName}`.trim();
 const hh = (min: number) => (min ? decimalHours(min) : "");

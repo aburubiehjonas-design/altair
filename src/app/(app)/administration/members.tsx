@@ -355,7 +355,14 @@ export function MembersCard({
           Inviter un membre
         </summary>
         <div className="mt-4">
-          <ActionForm action={inviteMemberAction} reset submit="Inviter" pending="Invitation…" buttonClass={small}>
+          <ActionForm
+            action={inviteMemberAction}
+            uneFois
+            reset
+            submit="Inviter"
+            pending="Invitation…"
+            buttonClass={small}
+          >
             <div className="grid gap-3 sm:grid-cols-2">
               <div>
                 <Label htmlFor="inv-name" required>

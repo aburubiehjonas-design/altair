@@ -1,4 +1,5 @@
 "use client";
+import { sansCoupureErreur } from "@/lib/web/coupure-reseau";
 import Link from "next/link";
 import { useActionState } from "react";
 import { resendAction, type ResendState } from "../actions";
@@ -6,7 +7,10 @@ import { Button, Input, Label } from "@/components/ui/primitives";
 import { useKeptSubmit } from "@/components/ui/kept-submit";
 
 export function ResendForm() {
-  const [state, action, pending] = useActionState<ResendState, FormData>(resendAction, { done: false, error: null });
+  const [state, action, pending] = useActionState<ResendState, FormData>(sansCoupureErreur(resendAction), {
+    done: false,
+    error: null,
+  });
   const submit = useKeptSubmit(state, action);
   if (state.done)
     return (

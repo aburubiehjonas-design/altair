@@ -1,4 +1,5 @@
 "use server";
+import { uneSeuleFois } from "@/lib/web/une-seule-fois";
 import { revalidatePath } from "next/cache";
 import { ZodError } from "zod";
 import { requirePage } from "@/lib/auth/session";
@@ -84,13 +85,15 @@ export async function saveSendingsAction(_p: FormState, f: FormData): Promise<Fo
 }
 export async function mailPdfAction(_p: FormState, f: FormData): Promise<FormState> {
   f = asForm(f);
-  return run("sales.view", async (ctx) => {
-    const kind = str(f, "kind") as ObjectivePdf;
-    const at = str(f, "at");
-    if (!["semaine", "bilan", "plan"].includes(kind) || !/^\d{4}-\d{2}(-\d{2})?$/.test(at))
-      throw new DomainError("Document inconnu.");
-    const to = await mailObjectivePdf(ctx, str(f, "establishmentId"), kind, at, todayParis());
-    deliverAfterResponse(ctx.organizationId);
-    return `PDF en route vers ${to}.`;
-  });
+  return run("sales.view", (ctx) =>
+    uneSeuleFois(f, ctx.userId, async () => {
+      const kind = str(f, "kind") as ObjectivePdf;
+      const at = str(f, "at");
+      if (!["semaine", "bilan", "plan"].includes(kind) || !/^\d{4}-\d{2}(-\d{2})?$/.test(at))
+        throw new DomainError("Document inconnu.");
+      const to = await mailObjectivePdf(ctx, str(f, "establishmentId"), kind, at, todayParis());
+      deliverAfterResponse(ctx.organizationId);
+      return `PDF en route vers ${to}.`;
+    }),
+  );
 }
