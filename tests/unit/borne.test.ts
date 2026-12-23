@@ -93,7 +93,7 @@ describe("Borne de pointage : règles de l'écran", () => {
       expect(readFileSync(`src/app/(app)/pointeuse/borne/${f}`, "utf8")).not.toMatch(/from "\.\.\/actions"/);
   });
 
-  it("les bornes ouvertes avant la v0.895 gardent leurs actions sur les deux pages de la borne", () => {
+  it("les bornes ouvertes avant la v0.894 gardent leurs actions sur les deux pages de la borne", () => {
     for (const f of ["src/app/tablette/page.tsx", "src/app/(app)/pointeuse/borne/page.tsx"])
       expect(readFileSync(f, "utf8")).toContain("compat={ANCIENNES_ACTIONS}");
   });

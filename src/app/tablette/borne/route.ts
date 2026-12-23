@@ -17,7 +17,7 @@ const MAX_BODY = 6_000_000;
 const json = (body: unknown, status = 200) => Response.json(body, { status, headers: { "Cache-Control": "no-store" } });
 
 /**
- * Demandes de la borne de pointage (v0.895), tablette appairée ou compte ouvert. Une route plutôt que des actions serveur :
+ * Demandes de la borne de pointage (v0.894), tablette appairée ou compte ouvert. Une route plutôt que des actions serveur :
  * le navigateur envoie les actions une par une, donc une seule demande restée en suspens (Wi-Fi sans internet) bloquait
  * tous les pointages suivants, et une action en suspens ne peut pas être abandonnée. 401 : appareil retiré ou session
  * expirée. Corps en JSON exigé : un formulaire d'un autre site ne peut pas en envoyer.

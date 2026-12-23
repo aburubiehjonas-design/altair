@@ -94,7 +94,7 @@ function dataUrlBytes(v: string): Buffer | null {
 }
 
 /*
- * Borne : l'écran passe par la route /tablette/borne depuis la v0.895. Ces actions restent pour les tablettes ouvertes
+ * Borne : l'écran passe par la route /tablette/borne depuis la v0.894. Ces actions restent pour les tablettes ouvertes
  * avant cette version, qui les appellent jusqu'à leur prochain rechargement.
  */
 export async function kioskPunchAction(input: PunchInput): Promise<KioskResult> {
