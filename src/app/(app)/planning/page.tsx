@@ -1,3 +1,4 @@
+import "./grille.css";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";

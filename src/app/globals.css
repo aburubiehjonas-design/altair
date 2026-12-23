@@ -540,37 +540,6 @@ a[data-hors-appli="texte"] { pointer-events: none; color: inherit; text-decorati
   .app-grid main td > a:not([class~=block], [class~=flex], [class~=inline-flex], [class~=grid], [class~=inline-grid], [class~=inline-block], [class~=contents], [class~=hidden], [class~=absolute]):not([data-dense] *) { padding-block: 15px; }
 }
 
-/* ── Planning : cartes de shift, poignées et bouton « + » des cases (audit performance PERF-12, v0.642) ──── */
-/* Une classe courte au lieu des mêmes longues listes répétées sur les ~200 shifts et ~160 cases d'une semaine
-   (page et données envoyées au navigateur). Couche « components » : un utilitaire posé à côté garde la priorité. */
-@layer components {
-  .pl-card { @apply block rounded-md border border-l-[3px] px-1.5 py-1 text-xs leading-tight; }
-  .pl-card-head { @apply flex items-center justify-between gap-1; }
-  .pl-card-name { @apply truncate font-semibold; }
-  .pl-card-time { display: block; }
-  .pl-cell { @apply border-l border-border/60 px-1; }
-  .pl-drag { cursor: grab; }
-  .pl-drag:active { cursor: grabbing; }
-  .pl-hover:hover { @apply ring-1 ring-accent/60; }
-  .pl-edge { @apply absolute inset-y-0 w-2 cursor-ew-resize touch-none opacity-0 transition-opacity hover:bg-fg/20; }
-  .pl-edge::after { content: ""; @apply absolute inset-y-1.5 w-0.5 rounded bg-fg/40; }
-  .pl-edge-s { @apply left-0 rounded-l-md; }
-  .pl-edge-s::after { @apply left-0.5; }
-  .pl-edge-e { @apply right-0 rounded-r-md; }
-  .pl-edge-e::after { @apply right-0.5; }
-  [data-shift-id]:hover > .pl-edge { opacity: 1; }
-  @media (pointer: coarse) { .pl-edge { opacity: 1; } }
-  .pl-add { @apply mt-auto self-start rounded px-1 text-muted opacity-0 transition-opacity hover:bg-surface-2 hover:text-fg; }
-  td:hover .pl-add, .pl-add:focus { opacity: 1; }
-  .pl-add::before {
-    content: "";
-    display: block;
-    @apply h-3.5 w-3.5;
-    background: currentColor;
-    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M5 12h14M12 5v14'/%3E%3C/svg%3E") center / contain no-repeat;
-  }
-}
-
 /* Fil d'Ariane masqué dès le rendu serveur sur une page qui figure dans ses propres sous-pages (PERF-19, v0.642). */
 main:has([data-subnav-here]) [data-breadcrumbs] { display: none; }
 /* Audit vitesse du 21/12 : au téléphone, « ‹ page parente » masqué dès le rendu serveur quand le choix de page la montre déjà. */
