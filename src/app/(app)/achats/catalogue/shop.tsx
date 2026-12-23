@@ -1244,7 +1244,9 @@ export function CatalogShop({
       </nav>
 
       <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_300px] lg:gap-6 xl:grid-cols-[minmax(0,1fr)_340px]">
-        <div className="min-w-0">
+        {/* Audit Achats 23/12 : la colonne des produits est un conteneur ; sur iPad, panier ouvert à droite, elle ne fait
+            que ~500 px et la ligne produit passait en colonnes trop tôt (nom écrasé, un mot par ligne). */}
+        <div className="@container min-w-0">
           <div className="sticky top-16 z-10 -mx-4 mb-2 space-y-2 bg-canvas/95 px-4 pb-2 pt-1 sm:mb-3 sm:space-y-3 sm:pt-2 backdrop-blur lg:static lg:mx-0 lg:bg-transparent lg:px-0 lg:backdrop-blur-none">
             <div className="flex items-center gap-2">
               <button
@@ -1259,7 +1261,7 @@ export function CatalogShop({
                 )}
               >
                 <Store className="h-5 w-5" aria-hidden />
-                <span className="hidden sm:inline">Fournisseurs</span>
+                <span className="hidden @2xl:inline">Fournisseurs</span>
                 {onlySup.length > 0 && (
                   <span className="num rounded-full bg-white/90 px-2 text-meta text-accent">{onlySup.length}</span>
                 )}
@@ -1659,7 +1661,7 @@ const ShopRow = memo(function ShopRow({
     </span>
   );
   const price = (
-    <div className="min-w-0 sm:text-right" data-price>
+    <div className="min-w-0 @2xl:text-right" data-price>
       {offer.packSize ? (
         // Commandé au colis (bug porteur 14/12 : « 1,56 € / bouteille » pour un pack de 6) : le prix du colis d'abord, l'unité dessous.
         <>
@@ -1771,7 +1773,7 @@ const ShopRow = memo(function ShopRow({
       <div className="flex gap-3 sm:gap-4">
         {/* Une seule vignette (64 px sur téléphone, 96 px sur tablette) : une seule image chargée par produit. */}
         <ProductThumb src={it.image} size="row" fallback={productIllustration(it.name, it.family)} />
-        <div className="min-w-0 flex-1 sm:flex sm:items-center sm:gap-4">
+        <div className="min-w-0 flex-1 @2xl:flex @2xl:items-center @2xl:gap-4">
           <div className="min-w-0 flex-1">
             <div className="flex items-start justify-between gap-2">
               <div className="min-w-0">
@@ -1783,9 +1785,9 @@ const ShopRow = memo(function ShopRow({
                   </p>
                 )}
               </div>
-              <span className="sm:hidden">{heart}</span>
+              <span className="@2xl:hidden">{heart}</span>
             </div>
-            <div className="mt-1.5 sm:mt-3">{supplierLine}</div>
+            <div className="mt-1.5 @2xl:mt-3">{supplierLine}</div>
             {it.suggested && !line && (
               <p className="mt-1 text-xs text-warning" data-suggested={it.suggestedFrom ?? undefined}>
                 {it.suggestedFrom === "habitude" ? "D'habitude" : "Proposé"} : {formatQuantity(it.suggested)}{" "}
@@ -1793,10 +1795,10 @@ const ShopRow = memo(function ShopRow({
               </p>
             )}
           </div>
-          <div className="mt-2 flex items-center justify-between gap-3 sm:mt-0 sm:justify-end">
+          <div className="mt-2 flex items-center justify-between gap-3 @2xl:mt-0 @2xl:justify-end">
             {price}
             {control}
-            <span className="hidden sm:block">{heart}</span>
+            <span className="hidden @2xl:block">{heart}</span>
           </div>
         </div>
       </div>

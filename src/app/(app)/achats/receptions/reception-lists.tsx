@@ -20,6 +20,8 @@ export interface ReceptionView {
   state: ReceptionState;
   confirmed: boolean;
   emailed: boolean;
+  /** Le fournisseur n'a peut-être pas la commande (aucun e-mail parti, non confirmée). */
+  toTransmit?: boolean;
   logo: number | null;
   /** Montant HT déjà mis en forme. */
   total: string;
@@ -85,6 +87,11 @@ export function ReceptionLists({
                         {[o.number ?? "Sans numéro", multi ? o.establishmentName : null].filter(Boolean).join(" · ")}
                         {o.emailed && <Mail className="ml-1 inline h-3.5 w-3.5" aria-label="envoyée par e-mail" />}
                       </p>
+                      {o.toTransmit && (
+                        <p className="text-sm font-semibold text-warning" data-reception-to-transmit>
+                          À transmettre au fournisseur
+                        </p>
+                      )}
                       <span
                         className={`mt-2 inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-meta font-semibold ${CHIP[o.state]}`}
                       >
@@ -177,6 +184,11 @@ function ReceptionTable({ rows, multi }: { rows: { o: ReceptionView; day: string
                   <span className="h-1.5 w-1.5 rounded-full bg-current" aria-hidden />
                   {o.confirmed && o.state !== "recue" ? "Confirmée" : STATUS[o.state].label}
                 </span>
+                {o.toTransmit && (
+                  <span className="mt-1 block text-xs font-semibold text-warning" data-reception-to-transmit>
+                    À transmettre au fournisseur
+                  </span>
+                )}
               </td>
               <td className="num px-3 py-4 text-right">
                 <span className="text-base font-bold">{o.total}</span>
