@@ -9,6 +9,7 @@ import { EMARGEMENT_STATUS_LABEL, realDuration, type EmargementStatus } from "@/
 import type { EmargementPunch, EmargementRow } from "@/lib/services/team/emargement";
 import { reopenEmargementAction, validateEmargementAction } from "../actions";
 import { pluriel } from "@/lib/format/pluriel";
+import { GESTE_COUPURE, gesteSansCoupure } from "@/lib/web/coupure-reseau";
 
 type Draft = { mode: "hours" | "noshow" | "empty"; start: string; end: string; pause: string; meal: boolean };
 const STATUS_CLASS: Record<EmargementStatus, string> = {
@@ -36,7 +37,8 @@ function initialDraft(r: EmargementRow): Draft {
     };
   return {
     mode: "empty",
-    start: r.planned?.start ?? "",
+    // Départ oublié : l'arrivée pointée est gardée, il ne reste que la fin à saisir.
+    start: r.clocked.in?.time ?? r.planned?.start ?? "",
     end: r.planned?.end ?? "",
     pause: String(r.planned?.breakMinutes ?? 0),
     meal: false,
@@ -97,8 +99,10 @@ export function EmargementTable({ rows, canValidate }: { rows: EmargementRow[]; 
     });
     if (!items.length) return;
     start(async () => {
-      const r = await validateEmargementAction(items);
+      const r = await gesteSansCoupure(validateEmargementAction(items));
       setMsg({ ok: r.ok, text: r.message });
+      // Coupure de réseau : les lignes restent cochées pour recommencer.
+      if (r.message === GESTE_COUPURE) return;
       setChecked(new Set());
       router.refresh();
     });

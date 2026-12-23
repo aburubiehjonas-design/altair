@@ -84,10 +84,17 @@ export function PhonePunch({
         // Réseau coupé (ou réponse perdue) : le pointage est gardé et envoyé dès le retour du réseau.
         const id = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
         writeStored(KEPT, JSON.stringify([...readKept(), { id, establishmentId, kind, at, position, signature }]));
-        r = {
-          ok: true,
-          message: `Pas de réseau : « ${CLOCK_KIND_LABEL[kind]} » gardée sur le téléphone à ${new Date(at).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })}, envoyée au retour du réseau (à valider par votre responsable).`,
-        };
+        // Mémoire du téléphone pleine ou refusée (navigation privée) : jamais « gardée » quand elle ne l'est pas.
+        r = readKept().some((x) => x.id === id)
+          ? {
+              ok: true,
+              message: `Pas de réseau : « ${CLOCK_KIND_LABEL[kind]} » gardée sur le téléphone à ${new Date(at).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })}, envoyée au retour du réseau (à valider par votre responsable).`,
+            }
+          : {
+              ok: false,
+              message:
+                "Pas de réseau, et le téléphone n'a pas pu garder le pointage : pointez sur la borne ou prévenez votre responsable.",
+            };
       }
       setStep(null);
       setResult(r);

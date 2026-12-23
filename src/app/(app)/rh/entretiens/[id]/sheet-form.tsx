@@ -4,6 +4,8 @@ import { SignaturePad } from "@/components/ui/signature-pad";
 import { Alert, buttonClass } from "@/components/ui/primitives";
 import { IDLE } from "@/components/ui/action-form";
 import { interviewSheetAction } from "../actions";
+import { sansCoupure } from "@/lib/web/coupure-reseau";
+import { useKeptSubmit } from "@/components/ui/kept-submit";
 
 export interface SheetValues {
   competences: string;
@@ -42,9 +44,11 @@ export function SheetForm({
   employeeName: string;
   reviewerName: string;
 }) {
-  const [s, action, pending] = useActionState(interviewSheetAction, IDLE);
+  const [s, action, pending] = useActionState(sansCoupure(interviewSheetAction), IDLE);
+  // Une signature oubliée renvoie une erreur : les textes déjà saisis doivent rester à l'écran.
+  const submit = useKeptSubmit(s, action);
   return (
-    <form action={action} className="space-y-5" data-review-sheet>
+    <form action={action} onSubmit={submit} className="space-y-5" data-review-sheet>
       <input type="hidden" name="id" value={id} />
       {POINTS.map((p) => (
         <label key={p.name} className="block">

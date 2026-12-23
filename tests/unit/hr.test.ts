@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { contractChains, isActiveOn, mask, normalizeIban, normalizeNir } from "@/lib/team/hr";
+import { chainToday, contractChains, isActiveOn, mask, normalizeIban, normalizeNir, versionToday } from "@/lib/team/hr";
 
 describe("référentiels RH", () => {
   it("NIR : clé de contrôle, Corse, format", () => {
@@ -30,5 +30,24 @@ describe("référentiels RH", () => {
       ["x", ["x"]],
       ["root", ["root", "a1", "a2"]],
     ]);
+  });
+  it("document daté du jour : un contrat ou un avenant à venir ne remplace pas celui d'aujourd'hui", () => {
+    const c = (id: string, amendsId: string | null, startDate: string, endDate: string | null = null) => ({
+      id,
+      amendsId,
+      startDate,
+      endDate,
+    });
+    const cddThenCdi = contractChains([c("cdd", null, "2026-09-01", "2026-12-31"), c("cdi", null, "2027-01-01")]);
+    expect(chainToday(cddThenCdi, "2026-12-23")!.root.id).toBe("cdd");
+    expect(chainToday(cddThenCdi, "2027-01-02")!.root.id).toBe("cdi");
+    expect(chainToday(contractChains([c("futur", null, "2027-01-01")]), "2026-12-23")!.root.id).toBe("futur");
+    expect(chainToday(contractChains([c("fini", null, "2026-01-01", "2026-06-30")]), "2026-12-23")!.root.id).toBe(
+      "fini",
+    );
+    expect(chainToday([], "2026-12-23")).toBeUndefined();
+    const versions = [c("v1", null, "2026-01-01"), c("v2", "v1", "2027-01-01")];
+    expect(versionToday(versions, "2026-12-23").id).toBe("v1");
+    expect(versionToday(versions, "2027-01-01").id).toBe("v2");
   });
 });
