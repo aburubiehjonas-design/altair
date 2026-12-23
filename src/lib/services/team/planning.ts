@@ -2,6 +2,7 @@
  * Planning (lot 4, étape 2) : shifts, repos et absences, duplication et publication de semaine, contrôles HCR, compteurs.
  * Lecture : team.view. Écriture : team.manage. Toute écriture est auditée et marque la semaine « modifiée depuis publication ».
  */
+import { pluriel } from "@/lib/format/pluriel";
 import type { ABSENCE_KIND_CODES } from "@/lib/db/value-lists";
 type AbsenceKindCode = (typeof ABSENCE_KIND_CODES)[number];
 import { allFor } from "@/lib/db/concurrency";
@@ -914,7 +915,7 @@ export async function getWeek(ctx: AccessContext, establishmentId: string, anyDa
             employeeId: r.employee.id,
             date: s.date,
             level: "warning",
-            message: `Temps partiel : horaire du ${s.date.split("-").reverse().slice(0, 2).join("/")} changé ${left === 0 ? "le jour même" : `${left} jour(s) avant`}, délai de prévenance de 7 jours (3 avec son accord écrit)`,
+            message: `Temps partiel : horaire du ${s.date.split("-").reverse().slice(0, 2).join("/")} changé ${left === 0 ? "le jour même" : `${pluriel(left, "jour")} avant`}, délai de prévenance de 7 jours (3 avec son accord écrit)`,
           });
       }
     for (const s of r.shifts)

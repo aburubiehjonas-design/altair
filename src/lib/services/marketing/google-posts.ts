@@ -2008,7 +2008,7 @@ async function reconcile(
         }
       : {
           status: "echec",
-          lastError: "Publication interrompue et introuvable chez Google : nouvel essai.",
+          lastError: `Publication interrompue et introuvable chez Google${final ? "." : " : nouvel essai."}`,
           nextAttemptAt: final ? null : now,
         };
     await tx
@@ -2024,6 +2024,15 @@ async function reconcile(
       after: { found: !!found, googleName: found?.name ?? null },
     });
   });
+  if (!found && final)
+    await alert(
+      dbx,
+      p.organizationId,
+      p.establishmentId,
+      "Échec de publication d'une actualité Google",
+      "Google n'a pas répondu et l'actualité n'est pas en ligne.",
+      `/reputation/actualites/${p.id}`,
+    );
   return found ? "reconciled" : "failed";
 }
 
@@ -2223,6 +2232,18 @@ async function publishOne(
         }))
       )
         return null;
+      return "waiting";
+    }
+    // Pas de réponse de Google (délai dépassé, coupure, panne) : l'actualité est peut-être créée. Elle reste « en cours »
+    // et `reconcile` la cherche chez Google avant tout nouvel essai, pour ne jamais la publier deux fois.
+    if (e instanceof GoogleError && e.retryable && (e.status === null || e.status === 502 || e.status === 504)) {
+      await dbx
+        .update(P)
+        .set({
+          lastError: "Google n'a pas répondu : ALTAIR vérifie si l'actualité est en ligne avant de réessayer.",
+          updatedAt: now,
+        })
+        .where(and(eq(P.id, p.id), eq(P.status, "publishing")));
       return "waiting";
     }
     // Droits insuffisants sur la fiche (403) ou autre erreur définitive : échec, alerte, jamais d'attente sans fin.

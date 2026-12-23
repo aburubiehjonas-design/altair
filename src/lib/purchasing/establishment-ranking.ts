@@ -4,6 +4,7 @@
  * Chaque chiffre vient du moteur de son module (résultat estimé, écart théorique, pertes, avoirs) ; ici on ne fait que
  * classer et mettre en mots. Une valeur absente n'est jamais classée ni remplacée par 0 (CLAUDE.md).
  */
+import { pluriel } from "@/lib/format/pluriel";
 import { D, Money, formatEUR, type Figure, type Period } from "@/lib/finance";
 import { rankFlags, type Rank } from "@/lib/group/consolidation";
 
@@ -167,12 +168,12 @@ export function weeklyDigestText(d: DigestInput, firstName: string): { subject: 
   if (!d.supplierGaps.length) lines.push("- Aucun écart non traité cette semaine.");
   for (const g of d.supplierGaps.slice(0, 8))
     lines.push(`- ${g.establishmentName} · ${g.supplierName} : ${g.summary} (${formatEUR(Money.of(g.impactHt))} HT)`);
-  if (d.supplierGaps.length > 8) lines.push(`- et ${d.supplierGaps.length - 8} autre(s).`);
+  if (d.supplierGaps.length > 8) lines.push(`- et ${pluriel(d.supplierGaps.length - 8, "autre")}.`);
   lines.push("", "HAUSSES DE PRIX AU-DESSUS DE VOTRE SEUIL");
   if (!d.priceRises.length) lines.push("- Aucune hausse au-dessus du seuil.");
   for (const r of d.priceRises.slice(0, 8))
     lines.push(`- ${r.itemName} : +${pct(r.pct)}${r.supplier ? ` chez ${r.supplier}` : ""} (${r.establishmentName})`);
-  if (d.priceRises.length > 8) lines.push(`- et ${d.priceRises.length - 8} autre(s).`);
+  if (d.priceRises.length > 8) lines.push(`- et ${pluriel(d.priceRises.length - 8, "autre")}.`);
   lines.push("", "AVOIRS EN ATTENTE");
   if (!d.credits) lines.push("- Donnée manquante.");
   else if (!d.credits.count) lines.push("- Aucune demande d'avoir en attente.");

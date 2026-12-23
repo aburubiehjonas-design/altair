@@ -16,7 +16,9 @@ export function WeekNotices({ v }: { v: PlanningView }) {
         <p className="mb-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs" data-week-status>
           {statusBadge}
           {w.unassigned.length > 0 && (
-            <span className="text-warning">{pluriel(w.unassigned.length, "shift")} non assigné(s)</span>
+            <span className="text-warning">
+              {pluriel(w.unassigned.length, "shift non assigné", "shifts non assignés")}
+            </span>
           )}
           {w.alerts.length > 0 && (
             <a href="#alertes" className="inline-flex min-h-6 items-center text-danger hover:underline">

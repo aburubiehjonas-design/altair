@@ -177,11 +177,17 @@ export const CATEGORIES: readonly Category[] = [
   },
   {
     code: "publications",
-    label: "Publications Xiaohongshu",
+    label: "Publications sur les réseaux",
     description:
-      "Publications préparées à valider, heure de publier, commentaires à regarder. Les rappels se coupent aussi dans Xiaohongshu › Automatique.",
-    kinds: ["xiaohongshu_a_valider", "xiaohongshu_publier", "xiaohongshu_commentaires"],
-    modules: ["xiaohongshu"],
+      "Publications à valider, publication Instagram ou Facebook qui n'est pas parue. Pour Xiaohongshu : heure de publier et commentaires à regarder, à couper aussi dans Xiaohongshu › Automatique.",
+    kinds: [
+      "social_a_valider",
+      "social_echec",
+      "xiaohongshu_a_valider",
+      "xiaohongshu_publier",
+      "xiaohongshu_commentaires",
+    ],
+    modules: ["xiaohongshu", "instagram", "facebook"],
     channels: { in_app: on, email: off, push: on, sms: none },
   },
   {

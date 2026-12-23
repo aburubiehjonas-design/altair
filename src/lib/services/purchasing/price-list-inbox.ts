@@ -11,6 +11,7 @@
  *   alertes de hausse habituelles). Le reste (produit non reconnu, prix illisible, écart de plus de 30 %) attend une vérification.
  * - Jamais : aucun prix de vente modifié, aucune commande passée, aucune réponse au fournisseur.
  */
+import { pluriel } from "@/lib/format/pluriel";
 import { and, desc, eq, inArray, isNull } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import type { PendingPriceLine } from "@/lib/db/schema/achats";
@@ -554,8 +555,8 @@ async function saveOutcome(mailId: string, inbox: Inbox, out: OrgOutcome, msg: I
             : out.status === "erreur"
               ? "Mercuriale reçue non appliquée"
               : out.pending.length
-                ? `Mercuriale reçue : ${out.pending.length} ligne(s) à vérifier`
-                : `Mercuriale reçue : ${out.increases} hausse(s) de prix`,
+                ? `Mercuriale reçue : ${pluriel(out.pending.length, "ligne")} à vérifier`
+                : `Mercuriale reçue : ${pluriel(out.increases, "hausse")} de prix`,
         body: `${bareEmail(msg.from) ?? "Expéditeur inconnu"}${msg.subject ? ` · ${msg.subject.slice(0, 120)}` : ""}`,
         href: `/achats/mercuriales/recues#r-${row.id}`,
       });

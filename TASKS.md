@@ -28,7 +28,13 @@
 - [x] Audits jamais faits, tour 14 : nombres tapés à la française ; une charge « 1.200 » n'est plus enregistrée à 1,20 €.
 - [x] Audits jamais faits, tour 15 (v0.858) : recherches sans accent ni majuscule sur une vingtaine de pages.
 - [x] Audits jamais faits, tour 16 : code des exports CSV relu (accents, virgules, formules neutralisées), sans défaut à corriger. Limite connue : Excel retire les zéros au début d'un n° de lot en ouvrant un CSV.
-- [ ] Audits jamais faits, suite : HACCP hors réseau sur une vraie tablette.
+- [x] Audits jamais faits, tour 17 (v0.866) : 273 pages ouvertes depuis un appareil réglé sur un autre fuseau horaire, heure du pointage gardé hors réseau.
+- [x] Audits jamais faits, tour 18 (v0.866) : « facture(s) » remplacé par le mot accordé dans tout ALTAIR (environ 200 textes), test de garde.
+- [x] Audits jamais faits, tour 19 (v0.866) : services extérieurs qui ne répondent plus ; publications Meta et Google jamais en double, délai et message clair pour l'URSSAF et Google Wallet, alerte quand une publication n'est pas parue.
+- [x] Audits jamais faits, tour 20 (v0.866) : texte agrandi à 130 % (réglage Android) et 200 % sur 272 pages ; bandeau, blocs et boutons qui passent à la ligne. À 200 %, 11 pages débordent encore un peu (229 avant).
+- [x] Audits jamais faits, tour 21 (v0.866) : téléphone ou ordinateur partagé. Bouton Retour après déconnexion : aucune page privée ne revient. Corrigé : pointage gardé hors réseau rangé par compte (et plus perdu si un autre salarié se connecte pendant que la page est restée ouverte, essai réel avec deux comptes), copie hors réseau du planning effacée à la déconnexion.
+- [x] Audits jamais faits, tour 22 (v0.866) : HACCP hors réseau sur un appareil partagé (essai réel, 3 comptes). Corrigé : compte en lecture seule renvoyé vers « Accès refusé », saisie d'un autre restaurant marquée refusée, températures envoyées seulement depuis la page Relevés.
+- [ ] Audits jamais faits, suite : HACCP hors réseau sur une vraie tablette (matériel).
 - [x] Audit Marketing du 23/12 (v0.818) : 84 pages × 4 rôles et tailles propres ; pluriels, carte de fidélité par lien, droit du rapport mensuel. Reste : essais réels (K-776, App Review Meta).
 - [x] Chantier 5 du 23/12 (v0.813) : Administratif, pages communes, Admin ALTAIR, site ; 7 défauts corrigés (compteur « À faire », titre sans copie, liens refusés aide/profil, 117 liens morts des Nouveautés, tableau du site au clavier).
 - [x] Chantier HACCP du 23/12, lot 1 (v0.807) : actions correctives sérieuses sur huiles, températures produit, refroidissements ; huile hors ligne 72 h (responsable) ; lien souligné ; filtres de période indexés.

@@ -115,7 +115,7 @@ export function repetitionWarnings(
   const out: string[] = [];
   const sameDay = live.filter((p) => p.day === post.day).length + 1;
   if (sameDay > rules.maxPerDay)
-    out.push(`${sameDay} publications ce jour-là (au plus ${rules.maxPerDay} conseillée(s)).`);
+    out.push(`${sameDay} publications ce jour-là (au plus ${pluriel(rules.maxPerDay, "conseillée")}).`);
   if (post.key && rules.repeatDays > 0) {
     const dist = (a: string, b: string) =>
       Math.abs(Date.parse(`${a}T12:00:00Z`) - Date.parse(`${b}T12:00:00Z`)) / 86_400_000;

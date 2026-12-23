@@ -8,6 +8,7 @@
  * Droits : lecture « recipes.view » ; écriture « recipes.manage » réservée aux membres sans restriction d'établissement.
  * Les montants de vente ne sont renvoyés qu'avec « sales.view » (le chef voit libellés et quantités, pas le CA).
  */
+import { pluriel } from "@/lib/format/pluriel";
 import { and, asc, eq, gte, inArray, isNotNull, lte, max, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { PermissionDeniedError, assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
@@ -248,7 +249,7 @@ export async function coverageFigure(
     warnings.push("Moins de 80 % des ventes sont associées à une fiche : la consommation théorique est sous-estimée.");
   if (r?.theoretical.failed.length)
     warnings.push(
-      `${r.theoretical.failed.length} produit(s) associé(s) à une fiche non calculable (boucle, unité ou profondeur).`,
+      `${pluriel(r.theoretical.failed.length, "produit associé")} à une fiche non calculable (boucle, unité ou profondeur).`,
     );
   return {
     key: "theoretical.coverage",

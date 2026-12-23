@@ -10,6 +10,7 @@
  * Les gardes « ajout seul » des pointages et des téléchargements ne sont levées que dans la transaction de la règle
  * (`altair.purge_organization`, comme la suppression d'un compte). Le journal d'audit n'est jamais effacé : seule son adresse IP part après 1 an (`altair_audit_erase_ips`, v0.498).
  */
+import { pluriel } from "@/lib/format/pluriel";
 import { sealPlainHealthData } from "@/lib/db/sealed-text-backfill";
 import { and, eq, sql, type SQL } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
@@ -248,7 +249,7 @@ export async function runRetentionRule(org: string, key: RetentionRuleKey, now: 
     await dispatchNotification(dbx, org, who, {
       category: "securite",
       kind: "conservation_preavis",
-      title: `Données personnelles : ${upcoming.length} fiche(s) arrivent au bout de leur durée de conservation`,
+      title: `Données personnelles : ${pluriel(upcoming.length, "fiche arrive", "fiches arrivent")} au bout de leur durée de conservation`,
       body: `${rule.label} : ${rule.action === "effacer" ? "effacement" : "anonymisation"} après ${durationLabel(rule.months)} (${rule.start.toLowerCase()}), dans ${NOTICE_DAYS} jours au plus tôt. Gardez une fiche avec un motif si besoin.`,
       href: `/administration/donnees/conservation#${key}`,
     });
@@ -335,7 +336,7 @@ export async function runRetention(
     );
     out.auditIps = Number(r.rows[0]?.erased ?? 0);
     if (Number(r.rows[0]?.skipped ?? 0) > 0)
-      console.error(`[conservation] ${r.rows[0]?.skipped} ligne(s) du journal non intactes : IP gardée`);
+      console.error(`[conservation] ${pluriel(r.rows[0]?.skipped, "ligne")} du journal non intactes : IP gardée`);
   } catch (e) {
     console.error("[conservation] IP du journal", e);
   }

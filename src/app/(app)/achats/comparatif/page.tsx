@@ -409,7 +409,8 @@ export default async function OffersComparisonPage({
                             </ul>
                             {p.incomparable > 0 && (
                               <p className="mt-1 text-warning">
-                                {pluriel(p.incomparable, "offre")} non comparable(s) : unité ou contenu à préciser.
+                                {pluriel(p.incomparable, "offre non comparable", "offres non comparables")} : unité ou
+                                contenu à préciser.
                               </p>
                             )}
                           </details>

@@ -6,6 +6,7 @@
  * - Prévision de trésorerie : solde actuel + factures fournisseurs à payer + flux prévus + encaissements estimés.
  *   Le solde vient des relevés (donnée réelle non validée) ; la prévision est toujours une donnée prévisionnelle.
  */
+import { pluriel } from "@/lib/format/pluriel";
 import { type SQL, and, asc, desc, eq, gte, inArray, isNotNull, isNull, lte, sql } from "drizzle-orm";
 import { z } from "zod";
 import { contient } from "@/lib/db/contient";
@@ -1132,7 +1133,7 @@ export async function treasury(
       if (!avg.isZero())
         salesFlows.push({ date: d, amount: avg.toFixed(), label: "Encaissements de ventes estimés", kind: "ventes" });
     }
-    salesNote = `Moyenne par jour de la semaine des encaissements de ventes classés sur ${weeks} semaine(s).`;
+    salesNote = `Moyenne par jour de la semaine des encaissements de ventes classés sur ${pluriel(weeks, "semaine")}.`;
   } else if (opts.includeSales !== false)
     salesNote =
       "Pas assez d'historique (4 semaines de relevés classés « ventes ») pour estimer les encaissements : ils ne sont pas comptés.";
@@ -1182,7 +1183,10 @@ export async function treasury(
       ],
       {
         isDemo,
-        warnings: [...(salesNote ? [salesNote] : []), ...(toClassify ? [`${toClassify} opération(s) à classer.`] : [])],
+        warnings: [
+          ...(salesNote ? [salesNote] : []),
+          ...(toClassify ? [`${pluriel(toClassify, "opération")} à classer.`] : []),
+        ],
       },
     ),
     low: baseFigure(
@@ -1212,7 +1216,7 @@ export async function treasury(
         isDemo,
         warnings: invoiceFlows.some((f) => f.overdue)
           ? [
-              `${invoiceFlows.filter((f) => f.overdue).length} facture(s) en retard ou déjà payée(s) hors relevé : à vérifier.`,
+              `${pluriel(invoiceFlows.filter((f) => f.overdue).length, "facture en retard ou déjà payée", "factures en retard ou déjà payées")} hors relevé : à vérifier.`,
             ]
           : [],
       },

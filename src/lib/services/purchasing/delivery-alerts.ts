@@ -10,6 +10,7 @@
  * qui gèrent les achats de l'établissement (cloche et téléphone selon leurs préférences « Achats »). Jamais pour une
  * organisation de démonstration. Aucun rappel de commande (Jonas, 15/12/2026) : seulement ce qui arrive ou n'est pas arrivé.
  */
+import { pluriel } from "@/lib/format/pluriel";
 import { and, eq, gte, inArray, isNull, lt } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { dispatchNotification, membersWith } from "@/lib/services/core/notification-center";
@@ -33,7 +34,7 @@ export function deliveryMessage(
   orders: { supplier: string; expectedDate: string }[],
 ): { title: string; body: string } {
   const names = [...new Set(orders.map((o) => o.supplier))];
-  const list = names.slice(0, 4).join(", ") + (names.length > 4 ? ` et ${names.length - 4} autre(s)` : "");
+  const list = names.slice(0, 4).join(", ") + (names.length > 4 ? ` et ${pluriel(names.length - 4, "autre")}` : "");
   if (kind === "du_jour")
     return {
       title:

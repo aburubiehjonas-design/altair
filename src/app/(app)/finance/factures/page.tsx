@@ -94,7 +94,10 @@ const PL_MESSAGES: Record<string, { ok: boolean; text: string }> = {
     ok: false,
     text: "Pennylane refuse ce changement : facture déjà payée, archivée, déjà traitée, ou hors facturation électronique.",
   },
-  erreur: { ok: false, text: "Pennylane n'a pas répondu. Rien n'a été modifié, réessayez." },
+  erreur: {
+    ok: false,
+    text: "Pennylane n'a pas répondu. Vérifiez dans Pennylane si le changement est passé avant de réessayer.",
+  },
 };
 
 /** Motif proposé pour une contestation, d'après la raison de l'écart. */
