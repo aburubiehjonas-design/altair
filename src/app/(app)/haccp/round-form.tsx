@@ -1,6 +1,6 @@
 "use client";
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
-import { notifyStored, useStored } from "@/lib/react/use-stored";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
+import { notifyStored, readStored, useStored, writeStored } from "@/lib/react/use-stored";
 import { submitRoundAction } from "./actions";
 import { HACCP_WAIT_MS, flushReadings } from "./offline-sync";
 import { avecDelai } from "@/lib/web/coupure-reseau";
@@ -14,6 +14,8 @@ import {
   writeQueue,
   type OfflineBatch,
 } from "@/lib/haccp/offline-queue";
+import { readRoundDraft, roundDraftFromForm, roundDraftKey, type RoundDraft } from "@/lib/haccp/round-draft";
+import { heureParis } from "@/lib/format/heure-paris";
 import { Alert } from "@/components/ui/primitives";
 import { TemperatureInput, signedTemperature } from "@/components/haccp/temperature-input";
 import { pluriel } from "@/lib/format/pluriel";
@@ -59,7 +61,42 @@ export function RoundForm({
   });
   const [pending, setPending] = useState(false);
   const [round, setRound] = useState(0);
+  // Équipements à l'ouverture : une mise à jour de la page pendant la tournée ne relit pas le brouillon.
+  const [openingIds] = useState(() => rows.map((r) => r.id));
   const offline = useOfflineQueue(establishmentId);
+  // Tournée interrompue (appel, bouton retour, page rechargée) : les températures déjà tapées reviennent pendant 30 minutes.
+  const ready = useSyncExternalStore(
+    never,
+    () => true,
+    () => false,
+  );
+  const draftKey = roundDraftKey(establishmentId);
+  const kept = useMemo(
+    () =>
+      ready && round === 0
+        ? // eslint-disable-next-line react-hooks/purity -- âge du brouillon, lu une fois à l'ouverture
+          readRoundDraft(readStored(draftKey), Date.now(), openingIds)
+        : null,
+    [ready, round, draftKey, openingIds],
+  );
+  const startedAt = useRef<number | null>(null);
+  const saving = useRef<number | undefined>(undefined);
+  const remember = (form: HTMLFormElement) => {
+    window.clearTimeout(saving.current);
+    // Après la frappe : les champs cachés portent alors la valeur avec son signe.
+    saving.current = window.setTimeout(() => {
+      startedAt.current ??= kept?.at ?? Date.now();
+      const raw = roundDraftFromForm(new FormData(form), startedAt.current);
+      if (raw === null) startedAt.current = null;
+      if (raw !== null || readStored(draftKey) !== null) writeStored(draftKey, raw);
+    }, 200);
+  };
+  const newRound = () => {
+    window.clearTimeout(saving.current);
+    startedAt.current = null;
+    writeStored(draftKey, null);
+    setRound((r) => r + 1);
+  };
   // Chaque relevé reçoit son identifiant sur l'appareil avant l'envoi. Sans réseau, ou si l'envoi échoue (Wi-Fi sans Internet,
   // serveur injoignable), la tournée est gardée sur l'appareil avec l'heure réelle du relevé et repart toute seule ensuite :
   // aucune saisie n'est perdue, aucune n'est comptée deux fois. Une erreur de saisie laisse le formulaire tel quel.
@@ -88,7 +125,7 @@ export function RoundForm({
     const keepIt = () => {
       if (offline.keep(batch)) {
         setS({ status: "idle", message: null });
-        setRound((r) => r + 1);
+        newRound();
       }
     };
     if (typeof navigator !== "undefined" && navigator.onLine === false) {
@@ -105,7 +142,7 @@ export function RoundForm({
       if (r.ok) {
         offline.clearNotice();
         setS({ status: "success", message: r.message });
-        setRound((x) => x + 1);
+        newRound();
       } else if (r.retry) keepIt();
       else setS({ status: "error", message: r.message });
     } catch {
@@ -121,7 +158,36 @@ export function RoundForm({
   const [zone, setZone] = useState<string | null>(null);
   const visible = (r: RoundRow) => zone === null || (zone === "" ? !r.location?.trim() : r.location?.trim() === zone);
   return (
-    <form onSubmit={onSubmit} className="space-y-3 [&_button]:scroll-mb-40 [&_input]:scroll-mb-40" key={round}>
+    <form
+      onSubmit={onSubmit}
+      onInput={(e) => remember(e.currentTarget)}
+      onClick={(e) => remember(e.currentTarget)}
+      className="space-y-3 [&_button]:scroll-mb-40 [&_input]:scroll-mb-40"
+      key={`${ready}-${round}`}
+    >
+      {kept && (
+        <div
+          className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-accent-soft px-4 py-3 text-sm text-fg"
+          role="status"
+          data-round-reprise
+        >
+          <p className="min-w-0 flex-1 basis-56">
+            Tournée commencée à {heureParis(kept.at)} :{" "}
+            {pluriel(Object.keys(kept.draft).length, "température reprise", "températures reprises")}, pas encore
+            enregistrées.
+          </p>
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              newRound();
+            }}
+            className="inline-flex min-h-11 items-center rounded-btn border border-border bg-surface px-4 font-semibold shadow-xs"
+          >
+            Recommencer à vide
+          </button>
+        </div>
+      )}
       <input type="hidden" name="establishmentId" value={establishmentId} />
       <datalist id="haccp-actions">
         {CORRECTIVE_ACTIONS.map((a) => (
@@ -155,7 +221,7 @@ export function RoundForm({
       )}
       <ul className="grid grid-cols-1 gap-3 md:grid-cols-2">
         {rows.map((r) => (
-          <Row key={r.id} r={r} hidden={!visible(r)} canManage={canManage} />
+          <Row key={r.id} r={r} hidden={!visible(r)} canManage={canManage} draft={kept?.draft[r.id]} />
         ))}
       </ul>
       {/* Audit applis AP2-06 (v0.741) : les messages collés en bas reposent sur un fond plein ; le texte des cartes ne passe
@@ -276,12 +342,24 @@ function useOfflineQueue(establishmentId: string) {
   };
 }
 
-function Row({ r, hidden, canManage }: { r: RoundRow; hidden?: boolean; canManage: boolean }) {
+const never = () => () => {};
+
+function Row({
+  r,
+  hidden,
+  canManage,
+  draft,
+}: {
+  r: RoundRow;
+  hidden?: boolean;
+  canManage: boolean;
+  draft?: RoundDraft[string];
+}) {
   // « Sonde connectée » d'office quand une sonde active est reliée ; « Manuel » reste toujours possible (sonde muette, contrôle croisé…).
-  const [mode, setMode] = useState<"sonde" | "manuel">(r.sensor && !r.sensor.silent ? "sonde" : "manuel");
+  const [mode, setMode] = useState<"sonde" | "manuel">(!draft && r.sensor && !r.sensor.silent ? "sonde" : "manuel");
   const negative = r.max !== null && num(r.max) <= 0;
-  const [neg, setNeg] = useState(negative);
-  const [digits, setDigits] = useState("");
+  const [neg, setNeg] = useState(draft ? /^[-−]/.test(draft.t) : negative);
+  const [digits, setDigits] = useState(draft ? draft.t.replace(/^[-−]/, "") : "");
   const value = signedTemperature(neg, digits);
   const t = value ? num(value) : NaN;
   const out =
@@ -407,18 +485,20 @@ function Row({ r, hidden, canManage }: { r: RoundRow; hidden?: boolean; canManag
             name={`a:${r.id}`}
             list="haccp-actions"
             required
+            defaultValue={draft?.a}
             aria-label={`Action corrective ${r.name}`}
             placeholder="Action corrective (obligatoire)"
             className="h-12 w-full rounded-xl border border-danger px-3 text-sm text-fg"
           />
         </div>
       )}
-      <details className="mt-2">
+      <details className="mt-2" open={draft?.c ? true : undefined}>
         <summary className="inline-flex min-h-8 cursor-pointer items-center text-xs text-muted">
           Ajouter un commentaire
         </summary>
         <input
           name={`c:${r.id}`}
+          defaultValue={draft?.c}
           aria-label={`Commentaire ${r.name}`}
           maxLength={500}
           className="mt-2 h-10 w-full rounded-btn border border-border px-3 text-sm text-fg"
