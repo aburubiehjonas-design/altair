@@ -21,6 +21,8 @@ export function numericCell(v: string | number | null): string | null {
   const s = String(v);
   if (!/^-?\d{1,15}(,\d{1,6})?$/.test(s)) return null;
   if (/^-?0\d/.test(s)) return null; // « 0612… » : un numéro, pas un nombre.
+  // Au-delà de 11 chiffres, Excel affiche « 3,01762E+12 » : un SIRET ou un code-barres reste du texte.
+  if (/^\d{12,}$/.test(s)) return null;
   return s.replace(",", ".");
 }
 
