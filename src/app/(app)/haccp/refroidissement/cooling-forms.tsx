@@ -12,7 +12,8 @@ import { TemperatureInput, signedTemperature } from "@/components/haccp/temperat
 import type { FormState } from "@/components/ui/action-form";
 import { useKeptSubmit } from "@/components/ui/kept-submit";
 import { kgText } from "@/lib/haccp/cooling-text";
-import { TECHNICAL_FAILURE, isOffline, keepOffline } from "../offline-sync";
+import { HACCP_WAIT_MS, TECHNICAL_FAILURE, isOffline, keepOffline, useEnvoiGarde } from "../offline-sync";
+import { avecDelai } from "@/lib/web/coupure-reseau";
 import { coolingFromForm } from "@/lib/haccp/offline-actions";
 import { sansCoupure } from "@/lib/web/coupure-reseau";
 
@@ -193,17 +194,20 @@ export function MeasureForm({
 }) {
   // HACCP-09 : sans réseau (ou serveur injoignable), la mesure est gardée sur l'appareil avec son heure réelle et
   // envoyée toute seule au retour du réseau (bandeau en haut des pages HACCP).
-  const [s, action, pending] = useActionState(
+  const [s, action, pending] = useEnvoiGarde(
     sansCoupure(async (prev: FormState, fd: FormData): Promise<FormState> => {
+      // Tour 12 HACCP (v0.880) : même identifiant d'appareil pour l'envoi et la copie gardée, jamais compté deux fois.
+      const clientRef = crypto.randomUUID();
+      fd.set("clientRef", clientRef);
       const keep = (): FormState => {
-        const a = coolingFromForm(fd, establishmentId, productLabel, () => crypto.randomUUID(), new Date());
+        const a = coolingFromForm(fd, establishmentId, productLabel, () => clientRef, new Date());
         return a && keepOffline(a)
           ? { status: "success", message: "Pas de réseau : mesure gardée sur l'appareil, envoyée au retour du réseau." }
           : { status: "error", message: "Pas de réseau et stockage indisponible : notez la mesure et refaites-la." };
       };
       if (isOffline()) return keep();
       try {
-        const r = await coolingMeasureAction(prev, fd);
+        const r = await avecDelai(coolingMeasureAction(prev, fd), HACCP_WAIT_MS);
         return r?.status === "error" && r.message === TECHNICAL_FAILURE ? keep() : r;
       } catch (e) {
         if (e instanceof TypeError) return keep(); // envoi impossible (réseau coupé)
