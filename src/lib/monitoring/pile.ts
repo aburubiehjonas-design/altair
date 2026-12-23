@@ -51,7 +51,8 @@ export function fichierSource(origine: string): string {
     .replace(/^.*\/node_modules\/(?=[^/])/, "node_modules/");
 }
 
-const dossier = () => process.env.ALTAIR_CARTES_DIR || path.join(/* turbopackIgnore: true */ process.cwd(), "cartes-erreurs");
+const dossier = () =>
+  process.env.ALTAIR_CARTES_DIR || path.join(/* turbopackIgnore: true */ process.cwd(), "cartes-erreurs");
 const cache = new Map<string, SourceMap | null>();
 function carte(rel: string): SourceMap | null {
   const connue = cache.get(rel);
