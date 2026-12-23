@@ -109,7 +109,7 @@ export default async function DeleteCompanyPage({ params }: { params: Promise<{ 
                   <ul className="mt-1 space-y-0.5 pl-4 text-xs text-muted">
                     {g.items.map((i) => (
                       <li key={i.table}>
-                        <span className="num">{i.count}</span> {i.label}
+                        {i.label} : <span className="num">{i.count}</span>
                       </li>
                     ))}
                   </ul>

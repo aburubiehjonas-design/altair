@@ -3,6 +3,7 @@
 ## V2 · Préparation du restaurant pilote
 
 - [x] Marketing, tour 7 (v0.868) : vitesse de la page Avis (thèmes et dates calculés une fois).
+- [x] Chantier RH, tour 4 (v0.861) : 183 pages mesurées avec 42 salariés et 3 ans de données, Fin de mois plus rapide, journée partagée entre deux restaurants comptée en entier ; tour 5 : bande d'heures prête pour le passage à 2027, cumul du planning avec les pointages (K-830), grille mesurée sur appareil lent (K-674).
 - [x] Marketing, tours 5 et 6 (v0.860) : cohérence des chiffres et textes ; droits, doubles envois, dates limites, Google/Meta en panne.
 - [x] Chantier HACCP, tour 5 (v0.857) : tablette et application HACCP passées page par page (80 pages), titre de l'accueil tablette, cibles au doigt, débordement du profil.
 - [x] Chantier RH, tour 3 (v0.855) : heures d'un salarié identiques entre paie, Mon espace, feuille de présence et planning du mois de la comptable.
@@ -14,6 +15,7 @@
 - [x] Chantier RH du 23/12, tour 1 (v0.824) : pointeuse par service, salariés prêtés, motifs d'absence privés, bulletins et signatures sans doublon.
 - [x] Suivi des erreurs dans Sentry (v0.840.1) : site, applis des stores et tâches de nuit, données personnelles masquées.
 - [ ] Sentry : poser le secret `SENTRY_DSN` et compléter la confidentialité des 5 applis dans les stores (Jonas), puis confirmer le premier envoi réel à partir du 22/01/2027 (activation automatique) (K-826).
+- [x] Chantier 5, tour 6 (v0.862) : textes et cas limites vérifiés ; résumé avant suppression en français, bandeau plus court au téléphone.
 - [x] Chantier 5, tour 5 (v0.856) : vitesse au téléphone ralenti, iPad paysage et sécurité vérifiés ; bandeau et Admin ALTAIR plus faciles à toucher.
 - [x] Chantier 5, tour 4 (v0.849) : liens des pages de connexion plus faciles à toucher, un seul titre sur « Supprimer un client ».
 - [x] Chantier 5, tour 2 (v0.840) : pages Administratif et fiche employeur plus courtes au téléphone, « Contrôles » en double retiré.

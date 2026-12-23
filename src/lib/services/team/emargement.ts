@@ -6,7 +6,7 @@
  *   heures réelles proposées puis validées. La validation écrit les heures réelles du shift (validateShift) :
  *   la préparation de la paie et la masse salariale prennent ces heures validées en priorité.
  */
-import { and, asc, eq, inArray, isNotNull, isNull, ne, or, sql } from "drizzle-orm";
+import { and, asc, eq, gte, inArray, isNotNull, isNull, lt, lte, ne, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
@@ -483,9 +483,40 @@ export async function matchingShifts(
     actualBreakMinutes: number;
     meals: number;
   }[] = [];
-  for (let d = a; d <= b && d < today; d = nextDay(d)) {
-    const day = await emargementDay(ctx, establishmentId, d, now, dbx);
-    for (const r of day.rows) {
+  await requireEstablishment(ctx, establishmentId, dbx);
+  // Seules les journées qui ont à la fois un service à valider et un pointage sont relues (avant : les 35 jours du mois,
+  // un par un). Un mois déjà validé ne coûte plus qu'une lecture.
+  const S = schema.shifts,
+    CE = schema.clockEvents;
+  const dates = (
+    await dbx
+      .selectDistinct({ date: S.date })
+      .from(S)
+      .innerJoin(
+        CE,
+        and(
+          eq(CE.organizationId, S.organizationId),
+          eq(CE.establishmentId, S.establishmentId),
+          eq(CE.employeeId, S.employeeId),
+          eq(CE.day, S.date),
+          eq(CE.status, "ok"),
+        ),
+      )
+      .where(
+        and(
+          eq(S.organizationId, ctx.organizationId),
+          eq(S.establishmentId, establishmentId),
+          gte(S.date, a),
+          lte(S.date, b),
+          lt(S.date, today),
+          isNull(S.validatedAt),
+        ),
+      )
+      .orderBy(asc(S.date))
+  ).map((x) => x.date);
+  for (let i = 0; i < dates.length; i += 4) {
+    const days = await Promise.all(dates.slice(i, i + 4).map((d) => emargementDay(ctx, establishmentId, d, now, dbx)));
+    for (const r of days.flatMap((x) => x.rows)) {
       if (!r.shiftId || r.status !== "a_traiter" || !r.planned || r.real?.source !== "pointage") continue;
       if (!matchesPlan(r.planned, r.real)) continue;
       items.push({
@@ -499,11 +530,6 @@ export async function matchingShifts(
   }
   return items;
 }
-const nextDay = (d: string) => {
-  const t = new Date(`${d}T12:00:00Z`);
-  t.setUTCDate(t.getUTCDate() + 1);
-  return t.toISOString().slice(0, 10);
-};
 
 /** Valide d'un coup les journées qui collent au planning (chaque shift passe par validateShift : droits, contrôles, audit). */
 export async function validateMatching(

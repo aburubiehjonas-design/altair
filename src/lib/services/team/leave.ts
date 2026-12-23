@@ -8,7 +8,7 @@ import { and, asc, eq, gte, inArray, lte } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, canAccessEstablishment, type AccessContext } from "@/lib/auth/permissions";
-import { chooseDayMinutes } from "@/lib/team/day-hours";
+import { dayMinutesAcross } from "@/lib/team/day-hours";
 import { addDays, mondayOf } from "@/lib/team/planning";
 import {
   ADJUSTMENT_COUNTERS,
@@ -165,11 +165,11 @@ async function computeFor(
         let worked = 0;
         for (let i = 0; i < 7; i++) {
           const day = addDays(monday, i);
-          worked += chooseDayMinutes(
+          worked += dayMinutesAcross(
             mine.filter((s) => s.date === day),
             ev.filter((e) => e.day === day),
             { plannedFallback: "published", published: false },
-          ).minutes;
+          );
         }
         if (worked > 0) weeks.push({ monday, workedMin: worked });
       }
