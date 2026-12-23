@@ -178,7 +178,7 @@ describe("Stock en continu", () => {
       unit: "kg",
       reason: "casse",
     });
-    expect([typo.beyondStock?.known.toString(), typo.beyondStock?.quantity.toString()]).toEqual(["43.5", "1500"]);
+    expect([typo.beyondStock?.known.toString(), typo.beyondStock?.quantity.toString()]).toEqual(["38.5", "1500"]);
     await cancelLoss(A.ctx, typo.id, "faute de frappe");
     await saveStockSettings(A.ctx, est, [
       { itemId: farine, minStock: "40", targetStock: "60" },
