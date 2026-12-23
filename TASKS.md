@@ -2,7 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
-- [x] Audits jamais faits, tour 1 (v0.808) : actions simultanées, e-mails, PDF et exports.
+- [x] Audits jamais faits, tour 1 (v0.812) : actions simultanées, e-mails, PDF et exports.
 - [ ] Audits jamais faits, tour 2 : RGPD en pratique, sauvegarde et restauration réelles, plusieurs établissements.
 - [ ] Audits jamais faits, tour 3 : clavier et lecteur d'écran, tablettes hors réseau, contenus extrêmes.
 - [x] Idées et demandes à ALTAIR (v0.800, migration 0298) : ampoule, page IA.LTAIR, suivi dans Admin ALTAIR › Demandes, 6 audits.
