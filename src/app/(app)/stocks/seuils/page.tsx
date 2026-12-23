@@ -3,15 +3,20 @@ import type { Metadata } from "next";
 import { requirePage } from "@/lib/auth/session";
 import { stockLevels } from "@/lib/services/purchasing/products";
 import { formatQuantity } from "@/lib/finance";
-import { Card, CardTitle, EmptyState, PageHeader, Select, buttonClass } from "@/components/ui/primitives";
+import { Card, CardTitle, EmptyState, Input, PageHeader, Select, buttonClass } from "@/components/ui/primitives";
 import { loadScope } from "../../scope-data";
 import { SettingsForm } from "../product-forms";
 import { ActionForm } from "@/components/ui/action-form";
 import { getRotationSettings } from "@/lib/services/purchasing/theoretical-stock";
 import { saveStockPreferencesAction } from "../preferences-actions";
+import { Pager } from "@/components/ui/pager";
+import { trouve } from "@/lib/format/sans-accent";
 import { SubmitOnChange } from "@/components/ui/submit-on-change";
 
 export const metadata: Metadata = { title: "Seuils de stock" };
+
+/** Produits par page : 200 produits faisaient un formulaire de 45 000 px au téléphone (audit 360°, C03-010). */
+const PAGE = 50;
 
 export default async function SettingsPage({
   searchParams,
@@ -31,7 +36,14 @@ export default async function SettingsPage({
   const families = [...new Set(rows.map((r) => r.item.family).filter((f): f is string => !!f))].sort((a, b) =>
     a.localeCompare(b, "fr"),
   );
-  const shown = rows.filter((r) => !fam || r.item.family === fam);
+  const q = (typeof sp.q === "string" ? sp.q : "").trim();
+  const found = rows.filter((r) => (!fam || r.item.family === fam) && (!q || trouve(r.item.name, q)));
+  const showAll = sp.tout === "1";
+  const pages = Math.max(1, Math.ceil(found.length / PAGE));
+  const page = Math.min(pages, Math.max(1, Math.floor(Number(sp.p)) || 1));
+  const shown = showAll ? found : found.slice((page - 1) * PAGE, page * PAGE);
+  const link = (extra: Record<string, string>) =>
+    `/stocks/seuils?${new URLSearchParams({ ...(est ? { e: est } : {}), ...(fam ? { famille: fam } : {}), ...(q ? { q } : {}), ...extra })}`;
   return (
     <>
       <PageHeader
@@ -92,29 +104,49 @@ export default async function SettingsPage({
               ))}
             </Select>
           </div>
+          <div>
+            <label htmlFor="t-q" className="mb-1.5 block text-meta font-medium text-fg">
+              Produit
+            </label>
+            <Input id="t-q" name="q" type="search" defaultValue={q} placeholder="Nom" className="h-10 text-sm" />
+          </div>
           <SubmitOnChange />
           <button data-soc-fallback className={buttonClass("secondary", "sm") + " h-10"}>
             Afficher
           </button>
         </form>
         <CardTitle hint="Laissez vide pour ne pas suivre de seuil.">
-          {shown.length} produit{shown.length > 1 ? "s" : ""}
+          {found.length} produit{found.length > 1 ? "s" : ""}
         </CardTitle>
         {!est || !shown.length ? (
           <EmptyState title="Aucun produit" />
         ) : (
-          <SettingsForm
-            establishmentId={est}
-            rows={shown.map((r) => ({
-              itemId: r.item.id,
-              name: r.item.name,
-              unit: r.item.unit,
-              family: r.item.family,
-              minStock: r.minStock ? formatQuantity(r.minStock) : "",
-              targetStock: r.targetStock ? formatQuantity(r.targetStock) : "",
-              overstockDays: r.overstockDays === null ? "" : String(r.overstockDays),
-            }))}
-          />
+          <>
+            <SettingsForm
+              key={`${est}-${fam}-${q}-${showAll ? "tout" : page}`}
+              establishmentId={est}
+              rows={shown.map((r) => ({
+                itemId: r.item.id,
+                name: r.item.name,
+                unit: r.item.unit,
+                family: r.item.family,
+                minStock: r.minStock ? formatQuantity(r.minStock) : "",
+                targetStock: r.targetStock ? formatQuantity(r.targetStock) : "",
+                overstockDays: r.overstockDays === null ? "" : String(r.overstockDays),
+              }))}
+            />
+            {(pages > 1 || showAll) && (
+              <p className="mt-3 text-xs text-muted">Enregistrez les seuils de cette page avant d&apos;en changer.</p>
+            )}
+            <Pager
+              page={page}
+              pages={pages}
+              href={(n) => link(n > 1 ? { p: String(n) } : {})}
+              all={
+                pages > 1 || showAll ? { href: link({ tout: "1" }), active: showAll, pagedHref: link({}) } : undefined
+              }
+            />
+          </>
         )}
       </Card>
     </>

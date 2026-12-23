@@ -33,6 +33,8 @@ const TABS = [
       "/mon-planning/compte/appareils",
       "/mon-planning/signature",
       "/mon-planning/disponibilites",
+      "/mon-planning/notifications",
+      "/mon-planning/aide",
     ],
   },
 ] as const;

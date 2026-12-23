@@ -13,6 +13,14 @@ export default async function parcours({ browser, step, shot, loginAs }) {
     await g.page.waitForLoadState("networkidle");
     if ((await g.page.locator("[data-fine-access]").getAttribute("open")) === null)
       await g.page.locator("[data-custom-access]").click();
+    // Audit 360°, chantier 11 : ouvert, le réglage fin poussait la page de 200 px (liste des profils au libellé très long).
+    const taille = g.page.viewportSize();
+    await g.page.setViewportSize({ width: 1024, height: 768 });
+    const deborde = await g.page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    );
+    assert.ok(deborde <= 1, `le réglage fin déborde de ${deborde} px`);
+    if (taille) await g.page.setViewportSize(taille);
     const box = g.page.locator('[data-permission="bank.view"] input');
     assert.equal(await box.isChecked(), false);
     await box.check();
@@ -87,6 +95,13 @@ export default async function parcours({ browser, step, shot, loginAs }) {
     await shot(g.page, "73-notifications-preferences");
     await g.page.goto(BASE + "/notifications");
     await g.page.getByText("Notification d'essai").first().waitFor();
+    // v0.901 : la cloche suit la lecture sans recharger, une ligne se supprime seule, « Mon espace » a la même liste.
+    await g.page.locator('[data-bell="0"]').first().waitFor();
+    const lines = g.page.locator("[data-notif]", { hasText: "Notification d'essai" });
+    await lines.first().locator("[data-notif-delete]").click();
+    await lines.first().waitFor({ state: "detached" });
+    await g.page.goto(BASE + "/mon-planning/notifications/reglages");
+    await g.page.getByLabel("La nuit, seulement les urgences").waitFor();
     // v0.569 : « Historique des envois » et « Modèles » retirés ; les anciennes adresses mènent aux préférences (Mon compte).
     await g.page.goto(BASE + "/notifications/modeles");
     await g.page.waitForURL(/\/notifications\/preferences$/);
@@ -104,6 +119,21 @@ export default async function parcours({ browser, step, shot, loginAs }) {
     const scrollW = await p.evaluate(() => document.documentElement.scrollWidth);
     assert.ok(scrollW <= 392, `défilement horizontal : ${scrollW}px`);
     await shot(p, "09-mobile");
+    // Audit 360°, chantier 11 : le bandeau du haut reste en place au défilement (il partait depuis la v0.753).
+    await p.goto(BASE + "/achats/catalogue");
+    await p.evaluate(() => window.scrollTo(0, 600));
+    await p.waitForFunction(() => window.scrollY > 200);
+    const haut = await p.evaluate(() => document.querySelector("header.brand-stripe").getBoundingClientRect().top);
+    assert.equal(haut, 0, "le bandeau du haut reste visible au défilement");
+    // Audit 360°, chantier 11 : texte du téléphone réglé à 200 %, aucune page ne glisse de côté.
+    const cdp = await ctx.newCDPSession(p);
+    await cdp.send("Page.enable");
+    await cdp.send("Page.setFontSizes", { fontSizes: { standard: 32, fixed: 26 } });
+    for (const u of ["/", "/achats/accueil", "/administratif/objectif", "/menus/nouvelle", "/altair-pdf"]) {
+      await p.goto(BASE + u);
+      const large = await p.evaluate(() => document.documentElement.scrollWidth);
+      assert.ok(large <= 392, `${u}, texte à 200 % : défilement horizontal (${large}px)`);
+    }
     await ctx.close();
   });
 

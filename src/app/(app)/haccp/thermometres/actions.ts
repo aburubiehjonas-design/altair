@@ -64,17 +64,19 @@ export async function checkThermometerAction(_p: ThermoCheckState, f: FormData):
 export async function addThermometerAction(_p: FormState, f: FormData): Promise<FormState> {
   f = asForm(f);
   const s = await requirePage("haccp.manage");
-  try {
-    await addThermometer(s.ctx, {
-      establishmentId: str(f, "establishmentId"),
-      name: str(f, "name"),
-      kind: str(f, "kind") as "sonde",
-    });
-  } catch (e) {
-    return toError(e);
-  }
-  revalidatePath("/haccp", "layout");
-  return { status: "success", message: "Ajouté" };
+  return uneSeuleFois(f, s.ctx.userId, async () => {
+    try {
+      await addThermometer(s.ctx, {
+        establishmentId: str(f, "establishmentId"),
+        name: str(f, "name"),
+        kind: str(f, "kind") as "sonde",
+      });
+    } catch (e) {
+      return toError(e);
+    }
+    revalidatePath("/haccp", "layout");
+    return { status: "success", message: "Ajouté" };
+  });
 }
 
 export async function retireThermometerAction(_p: FormState, f: FormData): Promise<FormState> {

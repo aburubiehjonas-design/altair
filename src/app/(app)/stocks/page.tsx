@@ -1,3 +1,4 @@
+import { pluriel } from "@/lib/format/pluriel";
 import { trouve } from "@/lib/format/sans-accent";
 import { requireCentralPurchasingPage } from "@/lib/purchasing/central-guard";
 import type { Metadata } from "next";
@@ -21,6 +22,8 @@ import {
   buttonClass,
   tableClass,
 } from "@/components/ui/primitives";
+import { Pager } from "@/components/ui/pager";
+import { PHONE_CARDS } from "@/components/ui/phone-cards";
 import { FigureCard } from "@/components/finance/figure";
 import { loadScope } from "../scope-data";
 
@@ -28,6 +31,8 @@ export const metadata: Metadata = { title: "Stock" };
 const day = (d: string) => d.split("-").reverse().join("/");
 const daysBetween = (a: string, b: string) => Math.round((Date.parse(b) - Date.parse(a)) / 86_400_000);
 const STALE_DAYS = 90;
+/** Produits par page : 210 lignes faisaient 15 600 px au téléphone (C03-022). */
+const PAGE = 50;
 
 const statusBadge = (r: StockRow) =>
   ({
@@ -46,7 +51,13 @@ function theoCell(r: StockRow) {
     return (
       <span
         className="text-xs font-normal text-muted"
-        title={t.since ? "Aucune vente importée depuis le dernier inventaire." : "Aucun inventaire validé."}
+        title={
+          r.uncounted
+            ? "Case laissée vide au dernier inventaire : stock inconnu."
+            : t.since
+              ? "Aucune vente importée depuis le dernier inventaire."
+              : "Aucun inventaire validé."
+        }
       >
         Donnée manquante
       </span>
@@ -116,10 +127,17 @@ export default async function StockPage({
         (view === "alertes" && (r.status === "rupture" || r.status === "sous_minimum")) ||
         (view === "sans-mouvement" && (!r.lastMovement || daysBetween(r.lastMovement, today) > STALE_DAYS))),
   );
+  const pages = Math.max(1, Math.ceil(rows.length / PAGE));
+  const page = Math.min(pages, Math.max(1, Math.floor(Number(one("p"))) || 1));
+  const shown = rows.slice((page - 1) * PAGE, page * PAGE);
+  const pageHref = (p: number) =>
+    `/stocks?${new URLSearchParams({ e: est, q: one("q"), famille: fam, zone, vue: view, p: String(p) })}`;
   const known = all.filter((r) => r.quantity !== null);
   const totalValue = Money.sum(known.map((r) => r.value ?? Money.zero()));
   const alerts = all.filter((r) => r.status === "rupture" || r.status === "sous_minimum").length;
-  const noInventory = all.length > 0 && !known.length;
+  const uncounted = all.filter((r) => r.uncounted).length;
+  const noPrice = known.filter((r) => r.value === null && r.quantity!.gt(0)).length;
+  const noInventory = all.length > 0 && !known.length && !uncounted;
   const exportQs = new URLSearchParams({ e: est }).toString();
   const coverage = all[0]?.theoretical?.coverage ?? null;
   return (
@@ -144,11 +162,15 @@ export default async function StockPage({
       <div className="mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4 [&>section]:p-5">
         <Card>
           <p className="min-h-[22px] text-meta font-medium leading-snug text-muted">Valeur du stock HT</p>
-          <p className="num mt-2 text-h1 font-bold leading-none tracking-[-0.035em]">
+          <p
+            className={`num mt-2 font-bold ${known.length ? "text-h1 leading-none tracking-[-0.035em]" : "text-body"}`}
+          >
             {known.length ? formatEUR(totalValue) : "Donnée manquante"}
           </p>
           <p className="mt-1 text-xs text-muted">
             {all[0] ? valuationLabel(all[0].method) : "Dernier prix d'achat"} · estimation de gestion
+            {uncounted > 0 && ` · hors ${pluriel(uncounted, "produit non compté", "produits non comptés")}`}
+            {noPrice > 0 && ` · hors ${pluriel(noPrice, "produit sans prix", "produits sans prix")}`}
           </p>
         </Card>
         <Card>
@@ -166,7 +188,7 @@ export default async function StockPage({
         ) : (
           <Card>
             <p className="min-h-[22px] text-meta font-medium leading-snug text-muted">Couverture des ventes</p>
-            <p className="num mt-2 text-h1 font-bold leading-none tracking-[-0.035em]">Donnée manquante</p>
+            <p className="mt-2 text-body font-bold">Donnée manquante</p>
           </Card>
         )}
       </div>
@@ -265,7 +287,7 @@ export default async function StockPage({
           <p className="py-6 text-center text-sm text-muted">Aucun produit ne correspond aux filtres.</p>
         ) : (
           <div className="overflow-x-auto">
-            <table className={tableClass}>
+            <table className={`${tableClass} ${PHONE_CARDS} md:max-xl:[&_td]:px-1.5 md:max-xl:[&_th]:px-1.5`}>
               <thead>
                 <tr>
                   <th>Produit</th>
@@ -276,8 +298,7 @@ export default async function StockPage({
                   >
                     Théorique
                   </th>
-                  <th className="text-right">Minimum</th>
-                  <th className="text-right">Cible</th>
+                  <th className="text-right">Minimum / cible</th>
                   <th className="text-right">À commander</th>
                   <th className="text-right">Dernier prix HT</th>
                   <th className="text-right">Valeur HT</th>
@@ -285,7 +306,7 @@ export default async function StockPage({
                 </tr>
               </thead>
               <tbody>
-                {rows.map((r) => (
+                {shown.map((r) => (
                   <tr key={r.item.id}>
                     <td>
                       <span className="flex items-start gap-3">
@@ -307,24 +328,33 @@ export default async function StockPage({
                         </span>
                       </span>
                     </td>
-                    <td className="num text-right font-medium">
+                    <td data-label="En stock" className="num text-right font-medium">
                       {r.quantity === null ? (
-                        <span className="text-xs font-normal text-muted">Donnée manquante</span>
+                        <span
+                          className="text-xs font-normal text-muted"
+                          title={r.uncounted ? "Case laissée vide au dernier inventaire." : "Aucun inventaire validé."}
+                        >
+                          {r.uncounted ? "Non compté" : "Donnée manquante"}
+                        </span>
                       ) : (
                         `${formatQuantity(r.quantity)} ${r.item.unit}`
                       )}
                     </td>
-                    <td className="num text-right" data-theoretical={r.item.name}>
+                    <td data-label="Théorique" className="num text-right" data-theoretical={r.item.name}>
                       {theoCell(r)}
                     </td>
-                    <td className="num text-right text-muted">{r.minStock ? formatQuantity(r.minStock) : "—"}</td>
-                    <td className="num text-right text-muted">{r.targetStock ? formatQuantity(r.targetStock) : "—"}</td>
-                    <td className="num text-right">
+                    <td data-label="Minimum / cible" className="num whitespace-nowrap text-right text-muted">
+                      {r.minStock || r.targetStock
+                        ? `${r.minStock ? formatQuantity(r.minStock) : "—"} / ${r.targetStock ? formatQuantity(r.targetStock) : "—"}`
+                        : "—"}
+                    </td>
+                    <td data-label="À commander" className="num text-right">
                       {r.toOrder && r.toOrder.gt(0) ? `${formatQuantity(r.toOrder)} ${r.item.unit}` : "—"}
                     </td>
-                    <td className="num text-right">
+                    <td data-label="Dernier prix HT" className="num text-right">
                       {r.price ? (
                         <span
+                          className="whitespace-nowrap"
                           title={
                             r.price.source === "catalogue"
                               ? "Prix catalogue (aucune facture)"
@@ -338,7 +368,7 @@ export default async function StockPage({
                         <span className="text-xs text-muted">Donnée manquante</span>
                       )}
                     </td>
-                    <td className="num text-right">
+                    <td data-label="Valeur HT" className="num text-right">
                       {r.value ? (
                         <span
                           title={
@@ -353,7 +383,7 @@ export default async function StockPage({
                         "—"
                       )}
                     </td>
-                    <td>
+                    <td data-label="État">
                       {statusBadge(r)}
                       {r.levelSource === "theorique" && (
                         <span
@@ -368,6 +398,7 @@ export default async function StockPage({
                 ))}
               </tbody>
             </table>
+            <Pager page={page} pages={pages} href={pageHref} />
             <p className="mt-3 text-xs text-muted">
               {rows.length} produit{rows.length > 1 ? "s" : ""} · stock au {day(today)} · « cat. » = prix catalogue
               saisi sur la fiche, faute de facture.

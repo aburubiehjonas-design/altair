@@ -39,10 +39,31 @@ const PARIS_PARTS = new Intl.DateTimeFormat("en-GB", {
   minute: "2-digit",
   hourCycle: "h23",
 });
-const parts = (d: Date) => {
+type ParisParts = { y: string; m: string; d: string; h: number; min: number };
+const computeParts = (d: Date | number): ParisParts => {
   const p = PARIS_PARTS.formatToParts(d);
   const g = (t: string) => p.find((x) => x.type === t)?.value ?? "00";
   return { y: g("year"), m: g("month"), d: g("day"), h: Number(g("hour")), min: Number(g("minute")) };
+};
+/**
+ * Audit vitesse du 23/12/2026 : l'heure de Paris de chaque quart d'heure est gardée en mémoire (un mois de pointages en
+ * demandait des milliers à Intl). Le décalage de Paris est un multiple de 15 minutes depuis 1911 et ne change qu'à une
+ * heure pile : à l'intérieur d'un quart d'heure, seule la minute avance. Avant 1911, calcul direct.
+ */
+const QUARTER = 15 * 60_000;
+const SINCE_1912 = Date.UTC(1912, 0, 1);
+const quarters = new Map<number, ParisParts>();
+const parts = (d: Date): ParisParts => {
+  const t = d.getTime();
+  if (!(t >= SINCE_1912)) return computeParts(d);
+  const start = Math.floor(t / QUARTER) * QUARTER;
+  let q = quarters.get(start);
+  if (!q) {
+    q = computeParts(start);
+    if (quarters.size >= 8000) quarters.clear();
+    quarters.set(start, q);
+  }
+  return { ...q, min: q.min + Math.floor((t - start) / 60_000) };
 };
 
 /** Heure de Paris « HH:MM ». */
@@ -57,10 +78,10 @@ export function parisDate(d: Date): string {
   return `${p.y}-${p.m}-${p.d}`;
 }
 
-/** Journée de service d'un pointage (avant 5 h : la veille). */
-export function serviceDay(at: Date): string {
+/** Journée de service d'un pointage (avant 5 h : la veille). L'HACCP a sa propre limite (src/lib/haccp/service-time.ts). */
+export function serviceDay(at: Date, cutoffHour: number = SERVICE_DAY_CUTOFF_HOUR): string {
   const p = parts(at);
-  if (p.h >= SERVICE_DAY_CUTOFF_HOUR) return `${p.y}-${p.m}-${p.d}`;
+  if (p.h >= cutoffHour) return `${p.y}-${p.m}-${p.d}`;
   const prev = new Date(Date.UTC(Number(p.y), Number(p.m) - 1, Number(p.d) - 1));
   return prev.toISOString().slice(0, 10);
 }

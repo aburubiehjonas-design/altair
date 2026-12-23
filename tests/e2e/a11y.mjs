@@ -37,8 +37,11 @@ const PAGES = [
   "/administration",
   "/profil",
   "/notifications",
+  "/mon-planning/notifications",
+  "/mon-planning/notifications/reglages",
   "/aide",
   "/idees",
+  "/ialtair",
   // Pages visibles où l'audit UX v0.462 a mesuré le plus de petits textes, de petites cibles ou une violation axe.
   "/haccp/releves",
   "/haccp/historique",
@@ -68,6 +71,10 @@ const PAGES = [
   "/mes-fichiers",
   "/notifications/preferences",
   "/aide/applications",
+  "/aide?depuis=/planning",
+  "/aide?q=frigo",
+  "/aide/lexique",
+  "/aide/relever-les-temperatures",
   "/ventes/analyse",
 ];
 /** Format téléphone (UX-007) : écrans de terrain, direction puis gérant. */

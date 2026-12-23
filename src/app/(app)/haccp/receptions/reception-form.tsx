@@ -645,7 +645,7 @@ function ReceptionFields({
             className="flex items-center gap-1.5 text-sm font-semibold text-accent"
           >
             <ArrowLeft className="h-4 w-4" aria-hidden />
-            Étape 1 : la livraison
+            Étape 1&nbsp;: la livraison
           </button>
           {initial && (
             <div>
@@ -661,7 +661,7 @@ function ReceptionFields({
                 placeholder="Ex. mauvais fournisseur sélectionné"
               />
               <p className="mt-1 text-xs text-muted">
-                Le contrôle d&apos;origine reste dans l&apos;historique, marqué « corrigé » avec ce motif.
+                Le contrôle d&apos;origine reste dans l&apos;historique, marqué «&nbsp;corrigé&nbsp;» avec ce motif.
               </p>
             </div>
           )}
@@ -710,7 +710,7 @@ function ReceptionFields({
                   hot,
                 )}
                 {hot ? (
-                  <p className="mt-2 text-sm font-semibold text-danger">Trop chaud : livraison non conforme.</p>
+                  <p className="mt-2 text-sm font-semibold text-danger">Trop chaud&nbsp;: livraison non conforme.</p>
                 ) : tenths(temps[f.code]) !== null && f.max ? (
                   <p className="mt-2 text-sm font-semibold text-success">
                     <Check aria-hidden className="inline h-4 w-4 -mt-0.5 shrink-0" /> Conforme
@@ -846,7 +846,9 @@ function ReceptionFields({
             {pending ? "Enregistrement…" : initial ? "Valider la correction" : "Valider"}
           </button>
           {!done && (
-            <p className="-mt-3 text-center text-xs text-muted">Cochez « Ma réception est terminée » pour valider.</p>
+            <p className="-mt-3 text-center text-xs text-muted">
+              Cochez «&nbsp;Ma réception est terminée&nbsp;» pour valider.
+            </p>
           )}
         </div>
       )}

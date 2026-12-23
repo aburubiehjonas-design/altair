@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { AuthNotice, AuthShell } from "../inscription/shell";
 import { currentSession } from "@/lib/auth/session";
 import { signupAvailability } from "@/lib/services/account/signup";
-import { KeptInputNotice } from "@/components/shell/keep-input";
+import { KeptInputNotice } from "@/components/shell/kept-input-notice";
 import { LoginForm } from "./login-form";
 import { safeReturnPath } from "@/lib/auth/return-path";
 import { headers } from "next/headers";

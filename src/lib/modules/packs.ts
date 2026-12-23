@@ -280,6 +280,7 @@ const ALWAYS_OPEN = [
   "/nouveautes",
   "/notifications",
   "/idees",
+  "/ialtair",
   "/aide",
   "/modules",
   "/recherche",

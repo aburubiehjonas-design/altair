@@ -4,9 +4,12 @@
  * une erreur s'annule avec un motif (trace conservée, garde en base) ; une non-conformité exige une action corrective.
  */
 import { typedNumber } from "@/lib/format/nombre-saisi";
-import { parisDayBetween, parisDayIs } from "@/lib/db/paris-day";
-import { and, asc, desc, eq, gte, inArray, isNull, lte, sql } from "drizzle-orm";
+import { serviceDayBetween, serviceDayIs, serviceDayOf } from "@/lib/db/service-day";
+import { serviceDay } from "@/lib/haccp/service-time";
+import { countsAsRound } from "@/lib/db/reading-rounds";
+import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, lte, sql } from "drizzle-orm";
 import { z } from "zod";
+import { isCalendarDay } from "@/lib/format/date-heure";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { LATE_ALERT_MINUTES, checkDeclaredTime, lateEntryText, lateMinutes } from "@/lib/haccp/offline-time";
@@ -29,12 +32,12 @@ import {
   type Freshness,
   type ReceptionCategory,
 } from "@/lib/haccp/rules";
-import type { Period } from "@/lib/finance";
+import { toDecimal, type Period } from "@/lib/finance";
 import { writeAudit } from "@/lib/services/core/audit";
 import { correctiveTextProblem } from "@/lib/haccp/corrective-text";
 import { proofPhoto } from "@/lib/services/haccp/photo-proof";
 import { requireEstablishment } from "@/lib/services/core/scope";
-import { openCorrectiveActionTx } from "@/lib/services/haccp/haccp-corrective";
+import { closeForCancelledSourceTx, openCorrectiveActionTx } from "@/lib/services/haccp/haccp-corrective";
 import { dispatchNotification, membersWith } from "@/lib/services/core/notification-center";
 
 import { HaccpError } from "@/lib/haccp/errors";
@@ -65,8 +68,6 @@ const optTemp = z
       return z.NEVER;
     }
   });
-/** Jour civil à Paris d'un horodatage (colonne timestamptz). */
-const dayOf = (col: unknown) => sql`(${col} AT TIME ZONE 'Europe/Paris')::date`;
 
 /* ──────────────── Équipements ──────────────── */
 
@@ -465,14 +466,19 @@ export async function recordTemperatures(
           detectedAt: r.readAt,
           createdBy: ctx.userId,
         });
-        await dispatchNotification(tx, ctx.organizationId, who, {
-          category: "hygiene",
-          kind: "temperature_hors_plage",
-          title: `${q.name} : ${formatTemperature(r.temperature)} hors plage`,
-          body: `Action indiquée : ${r.correctiveAction ?? "—"}`,
-          href: `/haccp/temperatures?e=${data.establishmentId}`,
-        });
       }
+      // Une notification par relevé, pas une par équipement : cinq frigos hors plage envoyaient cinq e-mails et cinq
+      // sonneries à chaque responsable.
+      const line = (r: (typeof bad)[number]) =>
+        `${byId.get(r.equipmentId)!.name} : ${formatTemperature(r.temperature)}`;
+      const one = bad.length === 1 ? bad[0]! : null;
+      await dispatchNotification(tx, ctx.organizationId, who, {
+        category: "hygiene",
+        kind: "temperature_hors_plage",
+        title: one ? `${line(one)} hors plage` : `${bad.length} équipements hors plage`,
+        body: one ? `Action indiquée : ${one.correctiveAction ?? "—"}` : bad.map(line).join(" · "),
+        href: `/haccp/temperatures?e=${data.establishmentId}`,
+      });
     }
     // HX-02 : relevé antidaté de plus d'1 h (envoyé longtemps après l'heure indiquée) : les responsables HACCP sont prévenus.
     const late = inserted.filter((r) => lateMinutes(r.readAt, r.createdAt) > LATE_ALERT_MINUTES);
@@ -526,6 +532,7 @@ export async function cancelReading(ctx: AccessContext, id: string, reason: stri
       before: r,
       after: row,
     });
+    await closeForCancelledSourceTx(tx, ctx, { source: "releve_hors_plage", sourceIds: [id], why });
   });
 }
 
@@ -557,7 +564,7 @@ export async function listReadings(
       and(
         eq(r.organizationId, ctx.organizationId),
         inArray(r.establishmentId, establishmentIds),
-        parisDayBetween(r.readAt, period.from, period.to),
+        serviceDayBetween(r.readAt, period.from, period.to),
         opts.equipmentId && isUuid(opts.equipmentId) ? eq(r.equipmentId, opts.equipmentId) : undefined,
         opts.nonConformOnly ? eq(r.conform, false) : undefined,
         // HACCP-07 : relevés de sonde conformes résumés à part (`sensorReadingsByDay`), seuls les manuels et les écarts ici.
@@ -584,7 +591,7 @@ export async function sensorReadingsByDay(
   if (!establishmentIds.length) return [];
   for (const id of establishmentIds) await requireEstablishment(ctx, id, dbx);
   const r = schema.temperatureReadings;
-  const day = sql<string>`${dayOf(r.readAt)}::text`;
+  const day = sql<string>`${serviceDayOf(r.readAt)}::text`;
   return dbx
     .select({
       day,
@@ -599,7 +606,7 @@ export async function sensorReadingsByDay(
       and(
         eq(r.organizationId, ctx.organizationId),
         inArray(r.establishmentId, establishmentIds),
-        parisDayBetween(r.readAt, period.from, period.to),
+        serviceDayBetween(r.readAt, period.from, period.to),
         sql`${r.sensorId} IS NOT NULL AND ${r.conform} AND ${r.cancelledAt} IS NULL AND ${r.correctiveAction} IS NULL`,
       ),
     )
@@ -614,7 +621,7 @@ export type RoundItem = {
   last: { temperature: string; readAt: Date; conform: boolean; by: string } | null;
 };
 
-/** Tournée du jour (jour civil à Paris) : équipements suivis, relevés faits aujourd'hui et dernier relevé. */
+/** Tournée du jour (journée de service, 4 h à 4 h) : équipements suivis, relevés faits aujourd'hui et dernier relevé. */
 export async function todayRound(
   ctx: AccessContext,
   establishmentId: string,
@@ -626,7 +633,7 @@ export async function todayRound(
   const eqs = (await listEquipment(ctx, [establishmentId], {}, dbx)).filter((e) => e.tempTracked);
   if (!eqs.length) return [];
   const r = schema.temperatureReadings;
-  const today = parisDay(now);
+  const today = serviceDay(now);
   const counts = await dbx
     .select({ id: r.equipmentId, n: sql<number>`count(*)::int` })
     .from(r)
@@ -635,7 +642,8 @@ export async function todayRound(
         eq(r.organizationId, ctx.organizationId),
         eq(r.establishmentId, establishmentId),
         isNull(r.cancelledAt),
-        parisDayIs(r.readAt, today),
+        serviceDayIs(r.readAt, today),
+        countsAsRound(r),
       ),
     )
     .groupBy(r.equipmentId);
@@ -753,7 +761,7 @@ export const receptionSchema = z.object({
           .optional()
           .nullable()
           .transform((v) => v || null)
-          .refine((v) => v === null || /^\d{4}-\d{2}-\d{2}$/.test(v), "DLC invalide"),
+          .refine((v) => v === null || isCalendarDay(v), "DLC invalide"),
         lotNumber: optText(60),
         /** Quantité reçue en unité de stock (facultative) : avec un produit et une DLC, crée le lot à date limite du stock (v0.136). */
         quantity: z
@@ -934,6 +942,8 @@ export async function createReceptionControl(
   if (!conform && data.decision === "accepte")
     throw new HaccpError("Non-conformité constatée : choisissez « Acceptée avec réserves » ou « Livraison refusée ».");
   return dbx.transaction(async (tx) => {
+    // C01-004 : une correction reprend les lots créés par le contrôle corrigé au lieu d'en créer d'autres.
+    const replacedLots = replaced ? await controlOwnLots(tx, ctx, replaced.id) : [];
     const [row] = await tx
       .insert(schema.receptionControls)
       .values({
@@ -967,6 +977,7 @@ export async function createReceptionControl(
             data.purchaseOrderId,
             day,
             lines.map((l, i) => ({ ...l, conform: checks[i]!.conform })),
+            replacedLots,
           );
     if (lines.length)
       await tx.insert(schema.receptionControlLines).values(
@@ -1043,7 +1054,21 @@ export async function createReceptionControl(
         before: replaced,
         after: { ...after, replacedBy: row!.id },
       });
+      await closeOwnLots(
+        tx,
+        ctx,
+        replacedLots.filter((l) => !lotIds.includes(l.id)),
+      );
     }
+    const chain = replaced ? await receptionChain(tx, ctx, replaced.id) : [];
+    // Un salarié peut corriger sa saisie, mais seul un responsable clôt un écart (HX-01) : sinon l'écart reste à valider.
+    if (replaced && conform && hasPermission(ctx, "haccp.manage"))
+      await closeForCancelledSourceTx(tx, ctx, {
+        source: "reception",
+        sourceIds: chain,
+        why: data.correctionReason!,
+        label: "Contrôle corrigé, livraison conforme",
+      });
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
       userId: ctx.userId,
@@ -1054,7 +1079,7 @@ export async function createReceptionControl(
     });
     // HX-03 (audit v0.610) : une livraison non conforme (réserves ou refus) entre au registre des écarts et prévient les
     // responsables. Une correction ne rouvre rien si la version corrigée avait déjà son écart.
-    if (!conform) {
+    if (!conform && !(replaced && !replaced.conform && (await hasReceptionAction(tx, ctx, chain)))) {
       const bad = lines.flatMap((l, i) =>
         checks[i]!.conform ? [] : [`${l.label} (${checks[i]!.problems.join(", ") || "non conforme"})`],
       );
@@ -1068,7 +1093,7 @@ export async function createReceptionControl(
         establishmentId: data.establishmentId,
         source: "reception",
         sourceId: row!.id,
-        dedupKey: `reception:${replaced?.id ?? row!.id}`,
+        dedupKey: `reception:${row!.id}`,
         title: `Livraison ${supplierName} : ${decisionLabel(data.decision).toLowerCase()}`,
         detail: `${what || "Non-conformité constatée"}. Action indiquée : ${data.correctiveAction}.`,
         detectedAt: replaced?.receivedAt ?? now,
@@ -1106,6 +1131,7 @@ async function linkReceptionLots(
     quantity: string | null;
     conform: boolean;
   }[],
+  reuse: readonly (typeof schema.stockExpiryLots.$inferSelect)[] = [],
 ): Promise<(string | null)[]> {
   const L = schema.stockExpiryLots;
   const out: (string | null)[] = [];
@@ -1132,6 +1158,18 @@ async function linkReceptionLots(
         out.push(lot.id);
         continue;
       }
+    }
+    const same = reuse.find(
+      (r) =>
+        r.itemId === l.itemId &&
+        r.expiresOn === l.dlc &&
+        (r.lotNumber ?? null) === (l.lotNumber ?? null) &&
+        (!l.quantity || toDecimal(r.quantity).eq(toDecimal(l.quantity))) &&
+        !out.includes(r.id),
+    );
+    if (same) {
+      out.push(same.id);
+      continue;
     }
     if (!l.quantity) {
       out.push(null);
@@ -1164,6 +1202,72 @@ async function linkReceptionLots(
   return out;
 }
 
+/** Lots encore ouverts créés par ce contrôle (pas ceux d'une commande reçue dans Achats, qui ont leur propre suivi). */
+async function controlOwnLots(tx: DB, ctx: AccessContext, controlId: string) {
+  const L = schema.stockExpiryLots,
+    RL = schema.receptionControlLines;
+  const ids = (
+    await tx
+      .select({ id: RL.stockLotId })
+      .from(RL)
+      .where(and(eq(RL.controlId, controlId), eq(RL.organizationId, ctx.organizationId), isNotNull(RL.stockLotId)))
+  ).map((x) => x.id!);
+  if (!ids.length) return [];
+  return tx
+    .select()
+    .from(L)
+    .where(
+      and(eq(L.organizationId, ctx.organizationId), inArray(L.id, ids), isNull(L.orderLineId), isNull(L.closedAt)),
+    );
+}
+
+/** Contrôle annulé ou corrigé : ses lots mal saisis sortent des dates limites (motif « erreur »), jamais supprimés. */
+async function closeOwnLots(tx: DB, ctx: AccessContext, lots: (typeof schema.stockExpiryLots.$inferSelect)[]) {
+  const L = schema.stockExpiryLots;
+  for (const before of lots) {
+    const [after] = await tx
+      .update(L)
+      .set({ closedReason: "erreur", closedAt: new Date(), closedBy: ctx.userId })
+      .where(and(eq(L.id, before.id), isNull(L.closedAt)))
+      .returning();
+    if (after)
+      await writeAudit(tx, {
+        organizationId: ctx.organizationId,
+        userId: ctx.userId,
+        action: "stock.expiry_lot.close",
+        entityType: "stock_expiry_lot",
+        entityId: before.id,
+        before,
+        after: { ...after, origin: "controle_reception_annule_ou_corrige" },
+      });
+  }
+}
+
+/** Toutes les versions corrigées d'un même contrôle, de la plus récente à la première. */
+async function receptionChain(tx: DB, ctx: AccessContext, id: string): Promise<string[]> {
+  const RC = schema.receptionControls;
+  const out: string[] = [];
+  for (let cur: string | null = id; cur && !out.includes(cur);) {
+    out.push(cur);
+    const [p]: { prev: string | null }[] = await tx
+      .select({ prev: RC.replacesId })
+      .from(RC)
+      .where(and(eq(RC.id, cur), eq(RC.organizationId, ctx.organizationId)));
+    cur = p?.prev ?? null;
+  }
+  return out;
+}
+
+async function hasReceptionAction(tx: DB, ctx: AccessContext, controlIds: string[]) {
+  const CA = schema.haccpCorrectiveActions;
+  const [a] = await tx
+    .select({ id: CA.id })
+    .from(CA)
+    .where(and(eq(CA.organizationId, ctx.organizationId), eq(CA.source, "reception"), inArray(CA.sourceId, controlIds)))
+    .limit(1);
+  return !!a;
+}
+
 export async function cancelReceptionControl(ctx: AccessContext, id: string, reason: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "haccp.manage");
   const why = motifSaisi(reason);
@@ -1186,6 +1290,12 @@ export async function cancelReceptionControl(ctx: AccessContext, id: string, rea
       before: c.control,
       after: row,
     });
+    await closeForCancelledSourceTx(tx, ctx, {
+      source: "reception",
+      sourceIds: await receptionChain(tx, ctx, id),
+      why,
+    });
+    await closeOwnLots(tx, ctx, await controlOwnLots(tx, ctx, id));
   });
 }
 
@@ -1265,7 +1375,7 @@ export async function listReceptionControls(
       and(
         eq(c.organizationId, ctx.organizationId),
         inArray(c.establishmentId, establishmentIds),
-        parisDayBetween(c.receivedAt, period.from, period.to),
+        serviceDayBetween(c.receivedAt, period.from, period.to),
       ),
     )
     .orderBy(desc(c.receivedAt))

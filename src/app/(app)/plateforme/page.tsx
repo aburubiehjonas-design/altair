@@ -248,7 +248,7 @@ export default async function PlatformPage({
                 {modules(o).length > 0 && <div className="mt-1.5">{moduleChips(o)}</div>}
                 <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 text-xs">
                   <dt className="text-muted">Propriétaire</dt>
-                  <dd className="truncate">{o.ownerEmail ?? "—"}</dd>
+                  <dd className="truncate">{o.ownerEmail ?? "Aucun propriétaire"}</dd>
                   {o.groups.length > 0 && (
                     <>
                       <dt className="text-muted">Groupe</dt>
@@ -304,15 +304,15 @@ export default async function PlatformPage({
                         </Link>
                         {badges(o)}
                       </span>
-                      <span className="block text-xs text-muted">{o.ownerEmail ?? "Propriétaire : —"}</span>
+                      <span className="block text-xs text-muted">{o.ownerEmail ?? "Aucun propriétaire"}</span>
                       <span className="block text-xs text-muted">Créé le {dateFr(o.createdAt)}</span>
                     </td>
                     <td className="text-sm">
-                      {o.cities.join(", ") || "—"}
+                      {o.cities.join(", ") || "Donnée manquante"}
                       <span className="num block text-xs text-muted">{pluriel(o.establishments, "établissement")}</span>
                     </td>
                     <td>{moduleChips(o)}</td>
-                    <td className="text-xs">{o.groups.join(", ") || "—"}</td>
+                    <td className="text-xs">{o.groups.join(", ") || "Aucun"}</td>
                     <td className="whitespace-nowrap text-sm">
                       {dateTimeFr(o.lastLoginAt)}
                       <span className="block text-xs">

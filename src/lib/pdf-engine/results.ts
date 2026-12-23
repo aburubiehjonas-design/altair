@@ -22,6 +22,8 @@ export interface StoredFile {
 }
 interface Meta extends Owner {
   createdAt: number;
+  /** Outil qui a produit les fichiers. */
+  tool?: string;
   files: StoredFile[];
 }
 
@@ -52,6 +54,7 @@ export async function sweepResults(now = Date.now()) {
 export async function storeResults(
   owner: Owner,
   files: { name: string; mime: string; path: string; checks: QcCheck[] }[],
+  tool?: string,
 ): Promise<{ token: string; files: StoredFile[] }> {
   await sweepResults();
   const token = randomBytes(24).toString("base64url");
@@ -69,7 +72,7 @@ export async function storeResults(
       checks: f.checks,
     });
   }
-  const meta: Meta = { ...owner, createdAt: Date.now(), files: stored };
+  const meta: Meta = { ...owner, createdAt: Date.now(), tool, files: stored };
   await writeFile(join(dir, "meta.json"), JSON.stringify(meta), { mode: 0o600 });
   return { token, files: stored };
 }
@@ -100,6 +103,38 @@ export async function readResult(
   } catch {
     return null;
   }
+}
+
+export interface RecentResult {
+  token: string;
+  tool: string | null;
+  /** Fin de la mise à disposition (millisecondes). */
+  until: number;
+  files: { name: string; mime: string; size: number }[];
+}
+
+/** Fichiers encore disponibles de cet utilisateur dans cette organisation, les plus récents d'abord. */
+export async function listOwnerResults(owner: Owner, now = Date.now()): Promise<RecentResult[]> {
+  const names = await readdir(root()).catch(() => [] as string[]);
+  const found = await Promise.all(
+    names
+      .filter((n) => TOKEN_RE.test(n))
+      .map(async (token): Promise<RecentResult | null> => {
+        const meta = await readFile(join(root(), token, "meta.json"), "utf8")
+          .then((s) => JSON.parse(s) as Meta)
+          .catch(() => null);
+        if (!meta || meta.organizationId !== owner.organizationId || meta.userId !== owner.userId) return null;
+        const until = meta.createdAt + RESULT_TTL_MS;
+        if (until <= now) return null;
+        return {
+          token,
+          tool: meta.tool ?? null,
+          until,
+          files: meta.files.map(({ name, mime, size }) => ({ name, mime, size })),
+        };
+      }),
+  );
+  return found.filter((r): r is RecentResult => !!r).sort((a, b) => b.until - a.until);
 }
 
 /** « Effacer maintenant » : supprime tous les fichiers produits de cet utilisateur dans cette organisation. */

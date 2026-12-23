@@ -4,7 +4,7 @@ import { deliverAllPending } from "@/lib/services/core/mail";
 import { runSupplierPaymentNotices } from "@/lib/services/purchasing/supplier-payment-notices";
 import { runPlanningNotices } from "@/lib/services/team/planning-notices";
 import { runMissedClockAlerts } from "@/lib/services/team/missed-clock";
-import { deliverPendingPush, purgeOldDeliveries } from "@/lib/services/core/notification-center";
+import { deliverPendingPush, purgeOldDeliveries, purgeOldNotifications } from "@/lib/services/core/notification-center";
 import { runPlanningSignatureAuto } from "@/lib/services/team/planning-signatures";
 import { runOrderTemplates } from "@/lib/services/purchasing/order-templates";
 import { runDeliveryAlerts } from "@/lib/services/purchasing/delivery-alerts";
@@ -47,6 +47,7 @@ import { purgeSocialVideos } from "@/lib/services/marketing/social-video";
 import { runPriceListInbox } from "@/lib/services/purchasing/price-list-inbox";
 import { todayParis } from "@/lib/web/scope";
 import { noteSchedulerTick, pingHeartbeat } from "@/lib/services/platform/supervision";
+import { recordIncidents } from "@/lib/services/platform/platform-incidents";
 import { runDbGuard, runRegistryGuardCheck } from "@/lib/services/platform/db-guard";
 import { pool } from "@/lib/db/pool";
 import { prepareXhsPosts, runXhsReminders } from "@/lib/services/marketing/xiaohongshu";
@@ -588,6 +589,8 @@ export function schedulerSteps(now: Date): SchedulerStep[] {
       run: async () => {
         const pd = await purgeOldDeliveries(now);
         if (pd) info(`historique des notifications de plus de 180 jours effacé : ${pd}`);
+        const pn = await purgeOldNotifications(now);
+        if (pn) info(`notifications de plus d'un an effacées : ${pn}`);
       },
     },
     // Comptes dont le propriétaire a demandé la fermeture il y a 30 jours (AUTONOMIE-004) : tout est effacé.
@@ -660,6 +663,8 @@ export async function tick(now = new Date()) {
       info(`suspendues tant que leur module est masqué : ${paused.join(", ")}`);
     }
     const r = await runSchedulerSteps(run);
+    // Incidents du site (C14-025) : relevés à la fin de chaque passe, étapes en échec comprises.
+    await recordIncidents(r.failed, now).catch((e) => console.error("[planificateur] relevé des incidents", e));
     if (r.failed.length)
       failure = new Error(`Étape(s) en échec : ${r.failed.map((f) => `${f.name} (${f.error})`).join(" ; ")}`);
   } catch (e) {

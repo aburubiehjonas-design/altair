@@ -12,7 +12,7 @@ import {
   decideCorrectiveActionAction,
   reportCorrectiveActionAction,
 } from "../auto-actions";
-import { IMMEDIATE_ACTIONS, immediateActionLabel } from "@/lib/haccp/corrective-text";
+import { IMMEDIATE_ACTIONS, immediateActionLabel, splitSteps } from "@/lib/haccp/corrective-text";
 import { EstablishmentPicker } from "@/components/ui/establishment-picker";
 import { fmtDateTime } from "@/lib/format/date-heure";
 
@@ -70,7 +70,7 @@ export default async function CorrectivePage({
                   : "Tout est en ordre pour cet établissement."}
               </EmptyState>
             ) : (
-              rows.map(({ action: a, closedByName, createdByName, proposedByName }) => (
+              rows.map(({ action: a, closedByName, createdByName, proposedByName }, i) => (
                 <Card key={a.id}>
                   <div className="flex flex-wrap items-start justify-between gap-2">
                     <div className="min-w-0">
@@ -88,10 +88,10 @@ export default async function CorrectivePage({
                       <Badge tone="danger">à traiter</Badge>
                     )}
                   </div>
-                  {a.detail && <p className="mt-2 text-sm text-muted">{a.detail}</p>}
+                  {a.detail && <Detail text={a.detail} />}
                   {a.closedAt ? (
                     <p className="mt-3 rounded-xl border border-border bg-surface-2/60 p-3 text-sm">
-                      <span className="font-medium">Action menée :</span> {a.actionTaken}
+                      <span className="font-medium">Action menée&nbsp;:</span> {a.actionTaken}
                       <span className="block text-xs text-muted">
                         {a.proposedBy && proposedByName ? `Faite par ${proposedByName}, validée par ` : "Close par "}
                         {closedByName ?? "—"} · {fmtDateTime(new Date(a.closedAt))}
@@ -140,50 +140,57 @@ export default async function CorrectivePage({
                     </div>
                   ) : (
                     canRecord && (
-                      <ActionForm
-                        action={closeCorrectiveActionAction}
-                        hidden={{ id: a.id }}
-                        submit={canManage ? "Clore l'écart" : "Envoyer au responsable"}
-                        className="mt-3 space-y-3"
-                      >
-                        {a.refusalNote && (
-                          <p className="rounded-xl border border-danger/40 bg-danger/5 p-3 text-sm text-danger">
-                            Refusé : {a.refusalNote}
-                          </p>
-                        )}
-                        <fieldset>
-                          <legend className="mb-2 text-sm font-medium text-fg">Ce qui a été fait</legend>
-                          <div className="flex flex-wrap gap-2">
-                            {IMMEDIATE_ACTIONS.map((m, i) => (
-                              <label key={m.code} className="cursor-pointer">
-                                <input
-                                  type="radio"
-                                  name="immediateAction"
-                                  value={m.code}
-                                  required={i === 0}
-                                  className="peer sr-only"
-                                />
-                                <span className="inline-flex min-h-11 items-center rounded-btn border border-border px-3 text-sm text-fg peer-checked:border-accent peer-checked:bg-accent/10 peer-checked:font-medium peer-focus-visible:ring-2 peer-focus-visible:ring-accent">
-                                  {m.label}
-                                </span>
-                              </label>
-                            ))}
+                      // C01-036 : le premier écart est prêt à remplir, les suivants s'ouvrent d'un toucher (page de 7 900 px avant).
+                      <details open={i === 0} className="group mt-3" data-corrective-fold>
+                        <summary className="inline-flex min-h-11 w-full cursor-pointer list-none items-center justify-between gap-2 rounded-btn border border-border bg-surface px-4 text-sm font-semibold text-accent hover:bg-surface-2 group-open:!hidden sm:w-auto [&::-webkit-details-marker]:hidden">
+                          Dire ce qui a été fait
+                          <span aria-hidden>▾</span>
+                        </summary>
+                        <ActionForm
+                          action={closeCorrectiveActionAction}
+                          hidden={{ id: a.id }}
+                          submit={canManage ? "Clore l'écart" : "Envoyer au responsable"}
+                          className="space-y-3"
+                        >
+                          {a.refusalNote && (
+                            <p className="rounded-xl border border-danger/40 bg-danger/5 p-3 text-sm text-danger">
+                              Refusé&nbsp;: {a.refusalNote}
+                            </p>
+                          )}
+                          <fieldset>
+                            <legend className="mb-2 text-sm font-medium text-fg">Ce qui a été fait</legend>
+                            <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
+                              {IMMEDIATE_ACTIONS.map((m, n) => (
+                                <label key={m.code} className="cursor-pointer">
+                                  <input
+                                    type="radio"
+                                    name="immediateAction"
+                                    value={m.code}
+                                    required={n === 0}
+                                    className="peer sr-only"
+                                  />
+                                  <span className="flex h-full min-h-11 items-center rounded-btn border border-border px-3 py-1.5 leading-snug text-sm text-fg peer-checked:border-accent peer-checked:bg-accent/10 peer-checked:font-medium peer-focus-visible:ring-2 peer-focus-visible:ring-accent">
+                                    {m.label}
+                                  </span>
+                                </label>
+                              ))}
+                            </div>
+                          </fieldset>
+                          <div>
+                            <Label htmlFor={`ca-${a.id}`} required>
+                              En quelques mots
+                            </Label>
+                            <Input
+                              id={`ca-${a.id}`}
+                              name="actionTaken"
+                              required
+                              minLength={10}
+                              maxLength={1000}
+                              placeholder="Ex. 4 barquettes de crème jetées, porte réglée"
+                            />
                           </div>
-                        </fieldset>
-                        <div>
-                          <Label htmlFor={`ca-${a.id}`} required>
-                            En quelques mots
-                          </Label>
-                          <Input
-                            id={`ca-${a.id}`}
-                            name="actionTaken"
-                            required
-                            minLength={10}
-                            maxLength={1000}
-                            placeholder="Ex. 4 barquettes de crème jetées, porte réglée"
-                          />
-                        </div>
-                      </ActionForm>
+                        </ActionForm>
+                      </details>
                     )
                   )}
                 </Card>
@@ -194,6 +201,7 @@ export default async function CorrectivePage({
             <Card className="xl:self-start">
               <CardTitle>Signaler un écart</CardTitle>
               <ActionForm
+                uneFois
                 action={reportCorrectiveActionAction}
                 hidden={{ establishmentId: est.id }}
                 submit="Enregistrer l'écart"
@@ -225,5 +233,22 @@ export default async function CorrectivePage({
         </div>
       )}
     </>
+  );
+}
+
+/** Consignes numérotées (« 1. … 2. … ») en vraie liste : dans l'urgence, un pavé ne se lit pas (C01-037). */
+function Detail({ text }: { text: string }) {
+  const { intro, steps } = splitSteps(text);
+  return (
+    <div className="mt-2 text-sm text-muted">
+      <p>{intro}</p>
+      {steps.length > 0 && (
+        <ol className="mt-1.5 list-decimal space-y-1 pl-5 text-fg">
+          {steps.map((x) => (
+            <li key={x}>{x}</li>
+          ))}
+        </ol>
+      )}
+    </div>
   );
 }

@@ -249,7 +249,7 @@ function FileSummary({
           className="h-11 w-full sm:w-72"
         >
           <option value="" disabled>
-            Que contient ce fichier ?
+            Que contient ce fichier&nbsp;?
           </option>
           {kinds.map((k) => (
             <option key={k.code} value={k.code}>

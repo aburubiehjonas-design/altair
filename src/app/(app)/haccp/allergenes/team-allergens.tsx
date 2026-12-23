@@ -39,7 +39,7 @@ export function TeamAllergens({ dishes }: { dishes: Dish[] }) {
   return (
     <div className="space-y-5" data-team-allergens>
       <fieldset className="rounded-2xl border border-border bg-surface p-4 shadow-xs">
-        <legend className="px-1 text-base font-semibold">Sans :</legend>
+        <legend className="px-1 text-base font-semibold">Sans&nbsp;:</legend>
         <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-7">
           {ALLERGENS.map((a) => {
             const on = avoid.includes(a.code);
@@ -169,7 +169,7 @@ export function TeamAllergens({ dishes }: { dishes: Dish[] }) {
                     <p className="mt-1.5 text-sm text-muted">
                       {d.contains.length ? (
                         <>
-                          Contient :{" "}
+                          Contient&nbsp;:{" "}
                           <span className="font-semibold text-fg">{d.contains.map(allergenLabel).join(", ")}</span>
                         </>
                       ) : d.undeclared.length ? (
@@ -179,10 +179,10 @@ export function TeamAllergens({ dishes }: { dishes: Dish[] }) {
                       )}
                     </p>
                     {d.traces.length > 0 && (
-                      <p className="text-sm text-muted">Traces : {d.traces.map(allergenLabel).join(", ")}</p>
+                      <p className="text-sm text-muted">Traces&nbsp;: {d.traces.map(allergenLabel).join(", ")}</p>
                     )}
                     {d.undeclared.length > 0 && (
-                      <p className="mt-1 text-xs text-warning">À vérifier : {d.undeclared.join(", ")}</p>
+                      <p className="mt-1 text-xs text-warning">À vérifier&nbsp;: {d.undeclared.join(", ")}</p>
                     )}
                   </li>
                 );

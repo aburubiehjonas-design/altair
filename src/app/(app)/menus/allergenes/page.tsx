@@ -65,7 +65,7 @@ export default async function AllergenMatrixPage({
             <div className="print:hidden">
               <Alert
                 tone="warning"
-                title={`${pluriel(toCheck.length, "plat")} contiennent des produits aux allergènes non vérifiés`}
+                title={`${pluriel(toCheck.length, "plat")} ${toCheck.length > 1 ? "contiennent" : "contient"} des produits aux allergènes non vérifiés`}
               >
                 Vérifiez sur l&apos;étiquette du fournisseur, cochez les allergènes de ces produits puis « J&apos;ai
                 vérifié les allergènes » (même s&apos;ils n&apos;en ont aucun). D&apos;ici là, ces plats ne sont jamais

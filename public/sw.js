@@ -16,7 +16,7 @@ const INVENTORY = /^\/stocks\/inventaires\/[0-9a-f-]{36}$/;
 const MODULE_PAGES = new Set(["/achats/accueil", "/achats/catalogue", "/pointeuse/borne", "/tablette"]);
 const inMyApp = (u) =>
   u.pathname === "/mon-planning" || u.pathname.startsWith("/mon-planning/") || INVENTORY.test(u.pathname) || MODULE_PAGES.has(u.pathname) || inHaccp(u.pathname);
-const keptOffline = (u) => u.pathname === "/mon-planning" || INVENTORY.test(u.pathname) || MODULE_PAGES.has(u.pathname);
+const keptOffline = (u) => INVENTORY.test(u.pathname) || MODULE_PAGES.has(u.pathname);
 self.addEventListener("install", () => self.skipWaiting());
 // Ménage (audit APP-08) : les anciens caches ALTAIR sont effacés, et les fichiers de l'application gardés pour Mon planning
 // sont limités aux plus récents (chaque mise en ligne en ajoute de nouveaux).
@@ -132,6 +132,8 @@ async function prepareHaccp(paths) {
 }
 self.addEventListener("message", (event) => {
   const d = event.data;
+  if (d === "garder-planning") event.waitUntil(keepPlanning().catch(() => {}));
+  if (d === "copie-gardee") event.ports[0]?.postMessage(servedCopies.has(event.source && event.source.id));
   if (d && d.type === "altair-haccp-preparer" && Array.isArray(d.paths))
     event.waitUntil(prepareHaccp(d.paths.filter((p) => typeof p === "string" && p.startsWith("/haccp"))));
 });
@@ -209,23 +211,118 @@ self.addEventListener("push", (event) => {
     icon: "/brand/icon-192.png",
     badge: "/brand/icon-192.png",
     tag: typeof data.tag === "string" ? data.tag : undefined,
+    // Même alerte renvoyée : elle sonne à nouveau. Résumés et avis (« discret ») : sans son.
+    renotify: typeof data.tag === "string" && data.level !== "discret",
+    silent: data.level === "discret",
     lang: "fr",
     data: { href },
   }));
 });
 
+// Pages sans saisie : relues pour montrer l'alerte qui vient d'arriver.
+const LIVE_PAGES = new Set(["/notifications", "/mon-planning/notifications", "/haccp"]);
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
   const href = (event.notification.data && event.notification.data.href) || "/notifications";
   const url = new URL(href, self.location.origin).href;
   event.waitUntil((async () => {
     const all = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
-    for (const c of all) {
-      if (new URL(c.url).origin === self.location.origin && "focus" in c) { await c.focus(); if ("navigate" in c) await c.navigate(url); return; }
-    }
-    await self.clients.openWindow(url);
+    const mine = all.filter((c) => new URL(c.url).origin === self.location.origin && "focus" in c);
+    // Page déjà ouverte : on y revient. Sinon une nouvelle fenêtre, pour ne pas effacer une saisie en cours ailleurs.
+    const same = mine.find((c) => new URL(c.url).pathname === new URL(url).pathname);
+    if (same) { await same.focus(); if ((same.url !== url || LIVE_PAGES.has(new URL(url).pathname)) && "navigate" in same) await same.navigate(url); return; }
+    try { if (await self.clients.openWindow(url)) return; } catch { /* ouverture refusée : la fenêtre déjà ouverte */ }
+    if (mine[0]) { await mine[0].focus(); if ("navigate" in mine[0]) await mine[0].navigate(url); }
   })());
 });
+
+/* ── Mon planning (appli PLANNING des salariés) ─────────────────────────── */
+// L'appli des stores s'ouvre sur « /planning », qui renvoie un salarié vers « /mon-planning » : sans réseau, cette redirection
+// ne peut pas se faire. Ces adresses rendent donc la copie de « /mon-planning » si elle existe (chantier du 23/12/2026).
+const PLANNING_START = new Set(["/", "/planning", "/moi", "/mon-planning"]);
+/** Wi-Fi affiché mais sans internet : au-delà, la copie gardée s'affiche (jamais d'attente sans fin devant un écran vide). */
+const PLANNING_WAIT_MS = 6000;
+/** Pages rendues depuis la copie : le bandeau « page enregistrée » le demande, même quand le téléphone se dit connecté. */
+const servedCopies = new Set();
+/** Lundi de la semaine (« AAAA-MM-JJ ») à Paris ; `weeks` semaines plus tard. */
+function parisMonday(weeks = 0) {
+  const d = new Date(`${new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" })}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7) + 7 * weeks);
+  return d.toISOString().slice(0, 10);
+}
+const weekUrl = (monday) => `/mon-planning?date=${monday}`;
+/** Copie du planning pour cette adresse, ou undefined. Une copie faite la semaine passée laisse la place à celle de cette semaine. */
+async function planningCopy(c, url) {
+  if (url.pathname === "/mon-planning" && url.search) return c.match(url.pathname + url.search);
+  const main = await c.match("/mon-planning");
+  const made = main && Date.parse(main.headers.get("Date") || "");
+  if (main && made >= Date.parse(`${parisMonday()}T00:00:00Z`)) return main;
+  return (await c.match(weekUrl(parisMonday()))) || main;
+}
+const planningNotice = (title, text, back) =>
+  new Response(
+    `<!doctype html><html lang=fr><meta charset=utf-8><meta name=viewport content="width=device-width,viewport-fit=cover"><title>${title}</title><style>body{font-family:system-ui,sans-serif;background:#f7f8fb;color:#101b33;margin:0;display:grid;min-height:100dvh;place-items:center;padding:24px;box-sizing:border-box}main{max-width:26rem;background:#fff;border:1px solid #dfe3ec;border-radius:16px;padding:24px}h1{font-size:1.2rem;margin:0 0 8px}p{line-height:1.5;color:#4a5568;margin:0 0 16px}a{display:block;text-align:center;line-height:48px;border-radius:12px;background:#0f3a78;color:#fff;text-decoration:none;font-weight:600}a+a{margin-top:8px;background:#fff;color:#101b33;border:1px solid #cfd5e1}</style><main><h1>${title}</h1><p>${text}</p>${back ? '<a href="/mon-planning">Voir mon planning gardé</a>' : ""}<a href="">Réessayer</a></main><script>addEventListener("online",()=>location.reload())</script></html>`,
+    // 200 et non 503 : l'appli Android remplace une page en erreur par son propre écran « Pas de connexion ».
+    { status: 200, headers: { "Content-Type": "text/html; charset=utf-8" } },
+  );
+async function planningPage(event, url) {
+  const c = await caches.open(MY_CACHE);
+  const copy = PLANNING_START.has(url.pathname) ? await planningCopy(c, url) : undefined;
+  const network = fetch(event.request).then(async (res) => {
+    if (url.pathname === "/mon-planning") {
+      const landed = new URL(res.url || url.href);
+      if (res.ok && !res.redirected && landed.pathname === "/mon-planning") await c.put(event.request, res.clone());
+      else if (landed.pathname === "/login") await caches.delete(MY_CACHE);
+    }
+    return res;
+  });
+  // La réponse tardive met quand même la copie à jour.
+  event.waitUntil(network.catch(() => {}));
+  try {
+    if (!copy) return await network;
+    return await Promise.race([
+      network,
+      new Promise((_, ko) => setTimeout(() => ko(new Error("trop long")), PLANNING_WAIT_MS)),
+    ]);
+  } catch {
+    if (copy) {
+      if (event.resultingClientId) servedCopies.add(event.resultingClientId);
+      return copy;
+    }
+    const kept = await planningCopy(c, new URL("/mon-planning", url.origin));
+    if (url.pathname === "/mon-planning" && !kept)
+      return planningNotice("Hors connexion", "Ouvrez une fois Mon planning avec du réseau : il restera lisible ensuite, même sans connexion.", false);
+    if (url.pathname === "/mon-planning")
+      return planningNotice("Semaine non gardée", "Sans réseau, seules cette semaine et la suivante sont gardées sur ce téléphone.", true);
+    if (url.pathname.startsWith("/mon-planning/"))
+      return planningNotice("Hors connexion", "Cette page a besoin de réseau.", !!kept);
+    return Response.error();
+  }
+}
+/** Cette semaine et la suivante, avec les fichiers dont elles ont besoin : prêtes dès la première connexion. */
+async function keepPlanning() {
+  const c = await caches.open(MY_CACHE);
+  const weeks = [weekUrl(parisMonday()), weekUrl(parisMonday(1))];
+  const files = new Set();
+  for (const path of ["/mon-planning", ...weeks]) {
+    const res = await fetch(path, { credentials: "same-origin", headers: { Accept: "text/html" } });
+    const landed = new URL(res.url).pathname;
+    if (landed === "/login") return void (await caches.delete(MY_CACHE));
+    if (!res.ok || landed !== "/mon-planning") return;
+    // Réponse recopiée : une réponse venue d'une redirection ne peut pas servir à ouvrir une page.
+    const html = await res.text();
+    await c.put(path, new Response(html, { status: 200, headers: res.headers }));
+    for (const f of filesOf(html)) files.add(f);
+    for (const m of html.matchAll(/\/brand\/[\w./-]+\.(?:svg|png)/g)) files.add(m[0]);
+  }
+  for (const f of files) if (!(await c.match(f))) await c.add(f).catch(() => {});
+  await trimStatic();
+  // Semaines passées ouvertes auparavant : inutiles hors ligne, elles ne s'accumulent plus.
+  for (const r of await c.keys()) {
+    const u = new URL(r.url);
+    if (u.pathname === "/mon-planning" && u.search && !weeks.includes(u.pathname + u.search)) await c.delete(r);
+  }
+}
 
 self.addEventListener("fetch", (event) => {
   const req = event.request;
@@ -245,7 +342,12 @@ self.addEventListener("fetch", (event) => {
       return;
     }
   }
-  // Pages de Mon planning : réseau d'abord, copie gardée ; hors connexion, la dernière copie.
+  // Mon planning (appli PLANNING) : réseau d'abord ; sans réseau ou sans réponse, la dernière copie gardée.
+  if (req.mode === "navigate" && (PLANNING_START.has(url.pathname) || url.pathname.startsWith("/mon-planning/"))) {
+    event.respondWith(planningPage(event, url));
+    return;
+  }
+  // Pages d'arrivée des autres modules et inventaire : réseau d'abord ; hors connexion, la dernière copie.
   if (req.mode === "navigate" && keptOffline(url)) {
     event.respondWith((async () => {
       try {
@@ -256,11 +358,8 @@ self.addEventListener("fetch", (event) => {
         return res;
       } catch {
         const c = await caches.open(MY_CACHE);
-        const inv = INVENTORY.test(url.pathname) || MODULE_PAGES.has(url.pathname);
-        return (await c.match(req, { ignoreSearch: false })) || (MODULE_PAGES.has(url.pathname) && (await c.match(req, { ignoreSearch: true }))) || (!inv && (await c.match("/mon-planning"))) || new Response(
-          inv
-            ? "<!doctype html><meta charset=utf-8><meta name=viewport content='width=device-width'><title>Hors connexion</title><body style='font-family:system-ui;padding:24px'><h1>Hors connexion</h1><p>Ouvrez une fois cette page avec du réseau : elle restera ouvrable ensuite, même sans connexion.</p></body>"
-            : "<!doctype html><meta charset=utf-8><meta name=viewport content='width=device-width'><title>Hors connexion</title><body style='font-family:system-ui;padding:24px'><h1>Hors connexion</h1><p>Ouvrez une fois Mon planning avec du réseau : il restera lisible ensuite, même sans connexion.</p></body>",
+        return (await c.match(req, { ignoreSearch: false })) || (MODULE_PAGES.has(url.pathname) && (await c.match(req, { ignoreSearch: true }))) || new Response(
+          "<!doctype html><meta charset=utf-8><meta name=viewport content='width=device-width'><title>Hors connexion</title><body style='font-family:system-ui;padding:24px'><h1>Hors connexion</h1><p>Ouvrez une fois cette page avec du réseau : elle restera ouvrable ensuite, même sans connexion.</p></body>",
           { status: 503, headers: { "Content-Type": "text/html; charset=utf-8" } });
       }
     })());

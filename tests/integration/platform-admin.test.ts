@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { PURGED_SIGNUP_NAME } from "@/lib/platform/client-filters";
 import { and, eq, sql } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createSession, getSession } from "@/lib/services/core/auth";
@@ -71,6 +72,10 @@ describe("renommer un client", () => {
       PlatformAccessError,
     );
     await expect(renameClient(A.userId, { organizationId: A.org.id, name: " A " })).rejects.toThrow(/entre 2 et 80/);
+    // Nom des inscriptions effacées, masquées des listes : un client ainsi renommé disparaîtrait (C14-028).
+    await expect(renameClient(A.userId, { organizationId: R.org.id, name: PURGED_SIGNUP_NAME })).rejects.toThrow(
+      /réservé/,
+    );
     expect(await renameClient(A.userId, { organizationId: A.org.id, name: "  ALTAIR " }, META)).toEqual({
       changed: true,
     });

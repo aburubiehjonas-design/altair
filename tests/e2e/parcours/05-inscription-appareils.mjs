@@ -620,6 +620,19 @@ export default async function parcours({ browser, step, shot, owner, state }) {
       const overflow = await m.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
       assert.ok(overflow <= 1, `accueil HACCP téléphone : pas de défilement horizontal (${overflow} px)`);
       await shot(m, "75-haccp-telephone-direct");
+      // C01-033 : tablette posée en paysage, « Enregistrer les relevés » reste au-dessus de la barre du bas.
+      await m.setViewportSize({ width: 1280, height: 800 });
+      await m.goto(BASE + "/haccp/releves");
+      await m.locator("[data-round-sticky]").waitFor();
+      const [save, bar] = await Promise.all([
+        m.locator("[data-round-sticky] button[type=submit]").boundingBox(),
+        m.locator("[data-tablet-tabs]").boundingBox(),
+      ]);
+      assert.ok(
+        save.y + save.height <= bar.y,
+        "tablette en paysage : bouton d'enregistrement caché par la barre du bas",
+      );
+      await m.setViewportSize(devices["iPhone 13"].viewport);
       // Le reste d'ALTAIR reste fermé sur cet appareil.
       await m.goto(BASE + "/equipe");
       await m.waitForURL(/\/haccp$/);

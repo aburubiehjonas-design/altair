@@ -3,7 +3,7 @@ import { writeFileSync, mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { strToU8, zipSync } from "fflate";
-import { BASE, pickFilter, setCentralPurchasing } from "../lib.mjs";
+import { BASE, acceptNextConfirm, pickFilter, setCentralPurchasing } from "../lib.mjs";
 
 /** Parcours e2e › Pilotage : tableau de bord, imports, charges, résultat, budget, prévisions, profil. Lancé par tests/e2e/smoke.mjs. */
 export default async function parcours({ step, shot, loginAs, owner }) {
@@ -344,5 +344,35 @@ export default async function parcours({ step, shot, loginAs, owner }) {
     await p.goto(BASE + "/");
     await p.goto(BASE + "/finance/resultat");
     assert.deepEqual(violations, [], "aucune violation CSP");
+  });
+
+  await step("IA.LTAIR : question, suite, refus d'agir, historique effacé", async () => {
+    const { page: p } = await loginAs("demo.direction@altair.local");
+    await p.waitForURL(BASE + "/");
+    await p.locator("[data-idea-link]").click();
+    await p.waitForURL(/\/ialtair/);
+    await p.getByText("sans service d'intelligence artificielle").first().waitFor();
+    await p.fill("#question", "Quel est mon CA le mois dernier ?");
+    await p.press("#question", "Enter");
+    await p.waitForURL(/\/ialtair\?c=/);
+    await p.locator('[data-bloc="ca"] [data-figure]').first().waitFor();
+    assert.match(await p.locator('[data-bloc="ca"] [data-sources]').first().innerText(), /Sources dans ALTAIR/);
+    const pose = async (q, bloc) => {
+      const n = await p.locator("[data-conversation] > li").count();
+      await p.fill("#question", q);
+      await p.press("#question", "Enter");
+      await p
+        .locator("[data-conversation] > li")
+        .nth(n + 1)
+        .waitFor();
+      await p.locator(`[data-conversation] > li:last-child [data-bloc="${bloc}"]`).waitFor();
+    };
+    await pose("et la semaine dernière ?", "ca");
+    await pose("supprime la facture 12", "action");
+    await shot(p, "02-ialtair");
+    acceptNextConfirm(p);
+    await p.getByRole("button", { name: "Effacer la conversation" }).click();
+    await p.waitForURL(/effacee=1/);
+    await p.getByText("Conversation effacée.").waitFor();
   });
 }

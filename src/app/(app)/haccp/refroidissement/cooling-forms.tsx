@@ -49,7 +49,7 @@ export function StartCoolingForm({
   methods: MethodChoice[];
   products: string[];
 }) {
-  const [s, action, pending] = useActionState(sansCoupure(startCoolingAction), idle);
+  const [s, action, pending] = useActionState(sansCoupure(startCoolingAction, { uneFois: true }), idle);
   const submit = useKeptSubmit(s, action);
   const [methodId, setMethodId] = useState(methods[0]?.id ?? "");
   const [temp, setTemp] = useState("");
@@ -142,7 +142,7 @@ export function StartCoolingForm({
         <input type="hidden" name="temperature" value={signedTemperature(split(temp).neg, split(temp).digits)} />
         {low && (
           <p className="mt-1 text-xs text-warning">
-            Départ sous 63 °C : le chrono part quand même de cette mesure (noté au registre).
+            Départ sous 63&nbsp;°C&nbsp;: le chrono part quand même de cette mesure (noté au registre).
           </p>
         )}
       </div>
@@ -151,8 +151,8 @@ export function StartCoolingForm({
         <Input id="cr-c" name="comment" maxLength={500} className={big} />
       </div>
       <p className="text-xs text-muted">
-        L&apos;heure de départ est prise maintenant par le serveur. Ajoutez des points pendant le service : la courbe
-        est tracée avec les heures réelles.
+        L&apos;heure de départ est prise maintenant par le serveur. Ajoutez des points pendant le service&nbsp;: la
+        courbe est tracée avec les heures réelles.
       </p>
       <div aria-live="polite">
         {s.message && <Alert tone={s.status === "success" ? "success" : "danger"} title={s.message} />}
@@ -463,7 +463,7 @@ export function MethodForm({
           />
         </div>
         <div>
-          <Label htmlFor={`m-r-${p}`}>Rappel : une mesure toutes les (min)</Label>
+          <Label htmlFor={`m-r-${p}`}>Rappel&nbsp;: une mesure toutes les (min)</Label>
           <Input
             id={`m-r-${p}`}
             name="checkEveryMinutes"

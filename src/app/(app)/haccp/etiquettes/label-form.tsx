@@ -1,6 +1,6 @@
 "use client";
 import { inPhoneBrowser } from "@/lib/pwa/app-files";
-import { useActionState, useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { CheckCircle2, ChefHat, Package, Printer, Search, Snowflake, Soup, X } from "lucide-react";
 import { Alert, Input, Label, Select } from "@/components/ui/primitives";
 import { cn } from "@/components/ui/cn";
@@ -22,7 +22,9 @@ import { allergenLabel } from "@/lib/recipes/allergens";
 import { printLabelAction, type LabelPrintState } from "./actions";
 import { pushRecent, saveLastPreparer, useLastPreparer, usePrinter, useRecents, type PrinterSettings } from "./printer";
 import { PrinterPanel } from "./printer-panel";
+import { useKeptSubmit } from "@/components/ui/kept-submit";
 import { sansCoupure } from "@/lib/web/coupure-reseau";
+import { haccpWait, useEnvoiGarde } from "../offline-sync";
 
 const idle: LabelPrintState = { status: "idle", message: null };
 const WEEKDAY = ["dim.", "lun.", "mar.", "mer.", "jeu.", "ven.", "sam."];
@@ -123,7 +125,11 @@ export function LabelForm({
   initialKind?: KitchenLabelKind;
   initialRecipeId?: string;
 }) {
-  const [s, dispatch, pending] = useActionState(sansCoupure(printLabelAction), idle);
+  // Tour 8 : Wi-Fi sans Internet, le bouton restait bloqué sur « Impression… » plusieurs minutes.
+  const [s, dispatch, pending] = useEnvoiGarde(
+    sansCoupure(printLabelAction, { uneFois: true, attente: haccpWait }),
+    idle,
+  );
   const [printer, setPrinter] = usePrinter();
   const [kind, setKind] = useState<KitchenLabelKind>(initialKind);
   const [q, setQ] = useState("");
@@ -210,7 +216,7 @@ export function LabelForm({
   return (
     <div className="space-y-4">
       <div
-        className={cn("grid grid-cols-2 gap-2", kinds && kinds.length < 4 ? "sm:grid-cols-3" : "sm:grid-cols-4")}
+        className={cn("grid gap-2", kinds && kinds.length < 4 ? "grid-cols-3" : "grid-cols-2 sm:grid-cols-4")}
         role="group"
         aria-label="Type d'étiquette"
       >
@@ -226,7 +232,7 @@ export function LabelForm({
               }}
               aria-pressed={kind === k.code}
               className={cn(
-                "flex min-h-16 flex-col items-center justify-center gap-1 rounded-2xl border px-2 text-sm font-semibold touch-manipulation sm:flex-row sm:gap-2",
+                "flex min-h-16 flex-col items-center justify-center gap-1 rounded-2xl border px-1 text-xs font-semibold touch-manipulation sm:flex-row sm:gap-2 sm:px-2 sm:text-sm",
                 kind === k.code
                   ? "border-accent bg-accent-soft text-fg"
                   : "border-border bg-surface text-muted shadow-xs hover:border-border-strong hover:bg-surface-2 hover:text-fg",
@@ -365,7 +371,7 @@ export function LabelForm({
             onFormat={(f) => setPrinter({ format: f })}
             dispatch={dispatch}
             pending={pending}
-            error={s.status === "error" ? s.message : null}
+            state={s}
             onClose={() => dialog.current?.close()}
           />
         )}
@@ -387,7 +393,7 @@ function CheckSheet({
   onFormat,
   dispatch,
   pending,
-  error,
+  state,
   onClose,
 }: {
   choice: Choice;
@@ -402,7 +408,7 @@ function CheckSheet({
   onFormat: (f: LabelFormat) => void;
   dispatch: (f: FormData) => void;
   pending: boolean;
-  error: string | null;
+  state: LabelPrintState;
   onClose: () => void;
 }) {
   const [days, setDays] = useState(choice.days === null || kind === "temoin" ? "" : String(choice.days));
@@ -428,15 +434,16 @@ function CheckSheet({
   const listed = allPreparers ? preparers : preparers.filter((p) => p.today || p.name === preparer).slice(0, 12);
   const needPreparer = !me && !preparer;
   const big = "h-12 text-base";
+  const error = state.status === "error" ? state.message : null;
+  const print = (f: FormData) => {
+    if (preparer) saveLastPreparer(preparer);
+    dispatch(f);
+  };
+  // Un refus ou une coupure laisse la quantité, le lot et la date tapés.
+  const onSubmit = useKeptSubmit(state, print);
 
   return (
-    <form
-      action={(f) => {
-        if (preparer) saveLastPreparer(preparer);
-        dispatch(f);
-      }}
-      data-label-sheet
-    >
+    <form action={print} onSubmit={onSubmit} data-label-sheet>
       <input type="hidden" name="establishmentId" value={establishmentId} />
       <input type="hidden" name="kind" value={kind} />
       {choice.id && <input type="hidden" name={fromItems(kind) ? "itemId" : "recipeId"} value={choice.id} />}
@@ -573,7 +580,7 @@ function CheckSheet({
           </div>
           {!me && !preparers.length && (
             <p className="mt-1 text-xs text-warning">
-              Aucun salarié dans cet établissement : ajoutez l&apos;équipe dans RH pour signer les étiquettes.
+              Aucun salarié dans cet établissement&nbsp;: ajoutez l&apos;équipe dans RH pour signer les étiquettes.
             </p>
           )}
         </div>
@@ -591,7 +598,7 @@ function CheckSheet({
           )}
           {choice.traces.length > 0 && (
             <p className="text-xs text-muted">
-              Traces possibles : <strong>{choice.traces.map(allergenLabel).join(", ")}</strong>
+              Traces possibles&nbsp;: <strong>{choice.traces.map(allergenLabel).join(", ")}</strong>
             </p>
           )}
         </div>

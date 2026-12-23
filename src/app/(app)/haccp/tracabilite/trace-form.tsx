@@ -1,13 +1,16 @@
 "use client";
 import { Img } from "@/components/ui/img";
-import { useActionState, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useChanged } from "@/lib/react/use-changed";
 import { completeTraceAction, readTraceLabelAction, recordTraceAction, traceItemByBarcodeAction } from "../actions";
 import { BarcodeScan } from "@/components/stock/barcode-scan";
 import { Alert, Input, Label } from "@/components/ui/primitives";
 import type { FormState } from "@/components/ui/action-form";
 import { PhotoPicker, usePhotoPicker } from "./photo-picker";
+import { photoFile } from "@/lib/web/shrink-photo";
+import { useKeptSubmit } from "@/components/ui/kept-submit";
 import { estCoupureReseau, MESSAGE_COUPURE, sansCoupure } from "@/lib/web/coupure-reseau";
+import { haccpWait, useEnvoiGarde } from "../offline-sync";
 
 const idle: FormState = { status: "idle", message: null };
 export function TraceForm({
@@ -26,8 +29,9 @@ export function TraceForm({
   /** Compléter une étiquette prise en rafale : la photo d'origine est reprise. */
   complete?: { id: string; usage: string; photoIds: string[] };
 }) {
-  const [s, dispatch, pending] = useActionState(
-    sansCoupure(complete ? completeTraceAction : recordTraceAction, { uneFois: !complete }),
+  // Tour 8 : Wi-Fi sans Internet, le bouton restait bloqué plusieurs minutes ; et un refus vidait tous les champs.
+  const [s, dispatch, pending] = useEnvoiGarde(
+    sansCoupure(complete ? completeTraceAction : recordTraceAction, { uneFois: true, attente: haccpWait }),
     idle,
   );
   const [usage, setUsage] = useState(complete?.usage ?? "reception");
@@ -102,12 +106,14 @@ export function TraceForm({
   };
   const submit = (fd: FormData) => {
     fd.delete("photoInput");
-    for (const [i, b] of shots.photos.entries()) fd.append("photo", b.blob, `etiquette-${i + 1}.jpg`);
+    for (const [i, b] of shots.photos.entries())
+      fd.append("photo", photoFile(b.blob, `etiquette-${i + 1}.jpg`, b.takenAt));
     dispatch(fd);
   };
+  const onSubmit = useKeptSubmit(s, submit);
   const big = "h-12 text-base";
   return (
-    <form ref={ref} action={submit} className="space-y-4">
+    <form ref={ref} action={submit} onSubmit={onSubmit} className="space-y-4">
       <input type="hidden" name="establishmentId" value={establishmentId} />
       <input type="hidden" name="usage" value={usage} />
       {complete && <input type="hidden" name="completeId" value={complete.id} />}
@@ -132,7 +138,7 @@ export function TraceForm({
       )}
       <fieldset className="min-w-0">
         <legend className="mb-1.5 text-meta font-medium text-fg">Moment</legend>
-        <div className="grid grid-cols-3 gap-2">
+        <div className="grid grid-cols-2 gap-2">
           {usages.map((u) => (
             <button
               key={u.code}

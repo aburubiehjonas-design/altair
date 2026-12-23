@@ -11,7 +11,7 @@
  */
 import { and, eq, inArray, isNull, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
-import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
+import { assertPermission, hasPermission, memberSubject, type AccessContext } from "@/lib/auth/permissions";
 import {
   BOOKING_PARTNERS,
   isBookingPartner,
@@ -371,7 +371,13 @@ export async function runPartnerBookingSyncs(now: Date = new Date(), dbx: DB = d
     // Après un échec : on attend le prochain essai prévu ; suspendu après 6 échecs (reprise par une lecture manuelle).
     if (retryPending(c, now)) continue;
     const [m] = await dbx
-      .select({ id: schema.memberships.id, role: schema.memberships.role, all: schema.memberships.allEstablishments })
+      .select({
+        id: schema.memberships.id,
+        role: schema.memberships.role,
+        permissionsAdded: schema.memberships.permissionsAdded,
+        permissionsRemoved: schema.memberships.permissionsRemoved,
+        all: schema.memberships.allEstablishments,
+      })
       .from(schema.memberships)
       .innerJoin(schema.users, eq(schema.users.id, schema.memberships.userId))
       .where(
@@ -381,7 +387,7 @@ export async function runPartnerBookingSyncs(now: Date = new Date(), dbx: DB = d
           sql`${schema.users.disabledAt} is null`,
         ),
       );
-    let allowed = !!m && hasPermission(m.role, "reservations.manage");
+    let allowed = !!m && hasPermission(memberSubject(m), "reservations.manage");
     if (allowed && !m!.all) {
       const [scoped] = await dbx
         .select({ id: schema.membershipEstablishments.membershipId })
@@ -408,7 +414,7 @@ export async function runPartnerBookingSyncs(now: Date = new Date(), dbx: DB = d
     const ctx: AccessContext = {
       userId: by,
       organizationId: c.organizationId,
-      role: m!.role,
+      ...memberSubject(m!),
       establishmentIds: [c.establishmentId],
     };
     try {

@@ -1,6 +1,7 @@
 "use client";
 import { ROUND_DRAFT_PREFIX } from "@/lib/haccp/round-draft";
 import { RECEPTION_DRAFT_PREFIX } from "@/lib/haccp/reception-draft";
+import { clearBurstPhotos } from "@/lib/haccp/burst-photos";
 import { useEffect, useState } from "react";
 import { showToast } from "@/components/ui/toast";
 
@@ -36,6 +37,28 @@ function onOfflineClick(e: MouseEvent) {
   void ouvrirSansReseau(url);
 }
 
+/** Copie du planning refaite au plus toutes les 10 minutes. */
+const GARDER_MS = 10 * 60_000;
+let gardeLe = 0;
+
+/** Demande au service worker de garder cette semaine et la suivante (dès la première connexion, puis au retour dans l'appli). */
+async function garderPlanning() {
+  if (!("serviceWorker" in navigator) || !navigator.onLine || Date.now() - gardeLe < GARDER_MS) return;
+  gardeLe = Date.now();
+  (await navigator.serviceWorker.ready).active?.postMessage("garder-planning");
+}
+
+/** La page affichée vient-elle de la copie gardée ? (Wi-Fi sans internet : le téléphone se dit pourtant connecté) */
+function vientDeLaCopie(): Promise<boolean> {
+  const sw = "serviceWorker" in navigator ? navigator.serviceWorker.controller : null;
+  if (!sw) return Promise.resolve(false);
+  return new Promise((ok) => {
+    const ch = new MessageChannel();
+    ch.port1.onmessage = (e) => ok(e.data === true);
+    sw.postMessage("copie-gardee", [ch.port2]);
+  });
+}
+
 /** Se déconnecter sans réseau affichait « ALTAIR est momentanément indisponible » : on reste sur le planning, avec la raison. */
 function onOfflineSubmit(e: SubmitEvent) {
   if (navigator.onLine || !(e.target instanceof HTMLFormElement) || e.target.dataset.deconnexion === undefined) return;
@@ -51,30 +74,38 @@ function onOfflineSubmit(e: SubmitEvent) {
  */
 export function OfflinePlanning({ savedAt }: { savedAt: string }) {
   const [offline, setOffline] = useState(false);
+  const [copy, setCopy] = useState(false);
   useEffect(() => {
     if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js", { scope: "/" }).catch(() => {});
     const update = () => setOffline(!navigator.onLine);
+    const visible = () => {
+      if (document.visibilityState === "visible") void garderPlanning();
+    };
     update();
+    void vientDeLaCopie().then(setCopy);
+    void garderPlanning();
+    document.addEventListener("visibilitychange", visible);
     window.addEventListener("online", update);
     window.addEventListener("offline", update);
     // En capture sur la fenêtre : avant Next.js et avant l'ouverture des fichiers des applications.
     window.addEventListener("click", onOfflineClick, true);
     window.addEventListener("submit", onOfflineSubmit, true);
     return () => {
+      document.removeEventListener("visibilitychange", visible);
       window.removeEventListener("online", update);
       window.removeEventListener("offline", update);
       window.removeEventListener("click", onOfflineClick, true);
       window.removeEventListener("submit", onOfflineSubmit, true);
     };
   }, []);
-  if (!offline) return null;
+  if (!offline && !copy) return null;
   return (
     <p
       role="status"
       data-offline-banner
       className="mb-4 rounded-xl bg-wait-soft-2 px-4 py-2.5 text-sm font-medium text-wait-ink"
     >
-      Hors connexion : page enregistrée sur ce téléphone le {savedAt}.
+      {offline ? "Hors connexion" : "Réseau trop faible"} : page enregistrée sur ce téléphone le {savedAt}.
     </p>
   );
 }
@@ -91,6 +122,7 @@ export function ClearOfflineCopy() {
     } catch {
       /* stockage indisponible */
     }
+    clearBurstPhotos();
   }, []);
   return null;
 }

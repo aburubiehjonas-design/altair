@@ -19,8 +19,7 @@ export async function establishmentOrderHabits(
   assertPermission(ctx, "purchases.view");
   await requireEstablishment(ctx, establishmentId, dbx);
   const O = schema.purchaseOrders,
-    L = schema.purchaseOrderLines,
-    I = schema.purchaseItems;
+    L = schema.purchaseOrderLines;
   const since = new Date(now.getTime() - HABIT_WINDOW_DAYS * 86_400_000);
   // Audit vitesse du 21/12 : la base regroupe par produit et fournisseur (une ligne par couple au lieu d'une par ligne de
   // bon, ~1 100 → ~100 au restaurant test) et donne le jour de Paris ; la règle (médianes exactes) reste en TypeScript.
@@ -31,11 +30,9 @@ export async function establishmentOrderHabits(
       supplierId: O.supplierId,
       quantities: sql<string[]>`array_agg(${L.quantity}::text)`,
       days: sql<string[]>`array_agg(${day})`,
-      pack: I.packSize,
     })
     .from(L)
     .innerJoin(O, eq(O.id, L.orderId))
-    .innerJoin(I, eq(I.id, L.itemId))
     .where(
       and(
         eq(L.organizationId, ctx.organizationId),
@@ -45,9 +42,10 @@ export async function establishmentOrderHabits(
         gte(O.orderedAt, since),
       ),
     )
-    .groupBy(L.itemId, O.supplierId, I.packSize);
+    .groupBy(L.itemId, O.supplierId);
   return habitsFromGroups(
-    rows.map((r) => ({ ...r, pack: r.pack == null ? null : String(r.pack) })),
+    // En unités de stock (C03-001) : Commander la ramène aux colis du fournisseur choisi.
+    rows.map((r) => ({ ...r, pack: null })),
     PARIS_DAY.format(now),
   );
 }

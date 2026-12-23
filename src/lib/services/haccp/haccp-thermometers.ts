@@ -30,7 +30,7 @@ import {
 import type { Period } from "@/lib/finance";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
-import { openCorrectiveActionTx } from "@/lib/services/haccp/haccp-corrective";
+import { closeForCancelledSourceTx, openCorrectiveActionTx } from "@/lib/services/haccp/haccp-corrective";
 import { dispatchNotification, membersWith } from "@/lib/services/core/notification-center";
 import { motifSaisi } from "@/lib/format/motif";
 
@@ -369,6 +369,7 @@ export async function cancelThermometerCheck(ctx: AccessContext, id: string, rea
       entityId: id,
       after: { reason: why },
     });
+    await closeForCancelledSourceTx(tx, ctx, { source: "thermometre", sourceIds: [id], why });
   });
 }
 

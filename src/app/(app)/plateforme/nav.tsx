@@ -31,6 +31,7 @@ export function adminSections(baseAchats: boolean): Section[] {
             { href: "/plateforme", label: "Clients" },
             { href: "/plateforme/comptes", label: "Comptes" },
             { href: "/plateforme/chiffres", label: "Chiffres clés" },
+            { href: "/plateforme/couts", label: "Coûts" },
           ],
         },
       ],

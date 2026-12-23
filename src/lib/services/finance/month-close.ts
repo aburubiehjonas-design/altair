@@ -4,6 +4,7 @@
  * primes, transport et mutuelle ; contrôle avant l'envoi ; envoi enregistré en version (photo des variables) et
  * corrections faites après l'envoi montrées par comparaison. ALTAIR ne fait pas la paie et ne bloque rien.
  */
+import { groupBy } from "@/lib/cache/memo";
 import { and, asc, desc, eq, exists, gte, inArray, isNull, lte, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
@@ -205,15 +206,12 @@ export async function yearCounters(
       ),
     )
     .orderBy(asc(CE.at));
-  const eventsBy = new Map<string, typeof events>();
-  for (const e of events) {
-    const k = `${e.employeeId}|${e.day}|${e.establishmentId}`;
-    eventsBy.set(k, [...(eventsBy.get(k) ?? []), e]);
-  }
+  const eventsBy = groupBy(events, (e) => `${e.employeeId}|${e.day}|${e.establishmentId}`);
+  const contractsBy = groupBy(contracts, (c) => c.employeeId);
   const dayShifts = new Map<string, typeof shifts>();
   const nameOf = new Map(staff.map((e) => [e.id, `${e.firstName} ${e.lastName || e.birthName || ""}`.trim()]));
   const active = (id: string, d: string) =>
-    contracts.filter((c) => c.employeeId === id && c.startDate <= d && (!c.endDate || c.endDate >= d)).at(-1) ?? null;
+    (contractsBy.get(id) ?? []).findLast((c) => c.startDate <= d && (!c.endDate || c.endDate >= d)) ?? null;
   const extraDays = new Map<string, Set<string>>();
   const weekly = new Map<string, Map<string, number>>();
   for (const x of shifts) {

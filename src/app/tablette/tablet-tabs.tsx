@@ -20,7 +20,8 @@ export function TabletTabs() {
   return (
     <nav
       aria-label="Navigation de la tablette"
-      className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-surface/95 pb-[env(safe-area-inset-bottom)] backdrop-blur"
+      data-tablet-tabs
+      className="print:hidden fixed inset-x-0 bottom-0 z-30 border-t border-border bg-surface/95 pb-[env(safe-area-inset-bottom)] backdrop-blur"
     >
       <ul className="mx-auto grid max-w-3xl grid-cols-4">
         {TABS.map((t) => (

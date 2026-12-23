@@ -23,9 +23,10 @@ export function StarterEquipment({ establishmentId }: { establishmentId: string 
     <div data-starter-equipment className="rounded-2xl border border-accent/30 bg-accent-soft/40 p-4">
       <p className="text-body font-semibold">En un clic</p>
       <p className="mt-0.5 text-meta text-muted">
-        Cochez ce que vous avez : chaque équipement est ajouté avec sa plage de repère et 2 relevés par jour.
+        Cochez ce que vous avez&nbsp;: chaque équipement est ajouté avec sa plage de repère et 2 relevés par jour.
       </p>
       <ActionForm
+        uneFois
         action={addStarterEquipmentAction}
         submit="Ajouter les équipements cochés"
         buttonClass={buttonClass("primary") + " mt-1"}

@@ -87,6 +87,7 @@ export default async function QualitePage({
                   Contrôler une assiette
                 </CardTitle>
                 <ActionForm
+                  uneFois
                   action={recordDishCheckAction}
                   hidden={{ establishmentId: est.id }}
                   submit="Enregistrer le contrôle"
@@ -121,7 +122,7 @@ export default async function QualitePage({
                   </div>
                   <fieldset>
                     <legend className="mb-1.5 text-meta font-medium text-fg">
-                      Dressage conforme ? <span className="text-danger">*</span>
+                      Dressage conforme&nbsp;? <span className="text-danger">*</span>
                     </legend>
                     <div className="flex gap-2">
                       <label className={radio}>
@@ -133,7 +134,9 @@ export default async function QualitePage({
                     </div>
                   </fieldset>
                   <fieldset>
-                    <legend className="mb-1.5 text-meta font-medium text-fg">Température de service conforme ?</legend>
+                    <legend className="mb-1.5 text-meta font-medium text-fg">
+                      Température de service conforme&nbsp;?
+                    </legend>
                     <div className="flex gap-2">
                       <label className={radio}>
                         <input type="radio" name="temperatureOk" value="oui" /> Oui
@@ -173,7 +176,7 @@ export default async function QualitePage({
             )}
             {canTarget && (
               <Card className="min-w-0">
-                <CardTitle hint="poids d'une portion servie, tolérance et dressage attendu">Cibles par plat</CardTitle>
+                <CardTitle hint="Poids d'une portion servie, tolérance et dressage attendu">Cibles par plat</CardTitle>
                 <ul className="divide-y divide-border text-sm">
                   {dishes.map((d) => (
                     <li key={d.id} className="py-2">

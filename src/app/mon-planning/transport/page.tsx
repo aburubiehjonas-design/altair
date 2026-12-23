@@ -6,9 +6,10 @@ import { myTransport } from "@/lib/services/team/transport";
 import { PASS_KINDS, monthLast, monthName } from "@/lib/team/transport";
 import { todayParis } from "@/lib/web/scope";
 import { ActionForm } from "@/components/ui/action-form";
-import { EmptyState, Input, Label, Select } from "@/components/ui/primitives";
+import { Input, Label, Select } from "@/components/ui/primitives";
 import { PhoneFileInput } from "@/components/team/phone-file-input";
 import { declareNoPassAction, submitMyPassAction } from "../actions";
+import { NotLinked } from "@/components/team/my-space/not-linked";
 
 export const metadata = { title: "Mon transport" };
 
@@ -24,12 +25,7 @@ const dateField = "w-full min-w-0 appearance-none text-left [&::-webkit-date-and
 export default async function MyTransport() {
   const s = await requirePage("self.view");
   const me = await myEmployee(s.ctx);
-  if (!me)
-    return (
-      <EmptyState title="Votre compte n'est relié à aucune fiche salarié">
-        Demandez à votre responsable d&apos;ouvrir votre accès depuis votre fiche.
-      </EmptyState>
-    );
+  if (!me) return <NotLinked title="Mon transport" />;
   const today = todayParis();
   const month = today.slice(0, 7);
   const t = await myTransport(s.ctx, today);

@@ -28,7 +28,13 @@ export function internRows(rows: readonly RegisterRow[]) {
   }));
 }
 
-export function registerCsv(allRows: Awaited<ReturnType<typeof personnelRegister>>, permitHidden: boolean): string {
+const HIDDEN = "Non communiqué (droit restreint)";
+/** `civilHidden` : sexe, naissance et nationalité masqués pour les rôles qui voient seulement l'équipe (C13-002). */
+export function registerCsv(
+  allRows: Awaited<ReturnType<typeof personnelRegister>>,
+  permitHidden: boolean,
+  civilHidden = false,
+): string {
   const rows = allRows.filter((r) => !isIntern(r));
   // Fin réelle de l'embauche = fin de la dernière version (avenants compris).
   const head = [
@@ -57,9 +63,9 @@ export function registerCsv(allRows: Awaited<ReturnType<typeof personnelRegister
       cell(r.e.birthName),
       cell(r.e.lastName !== r.e.birthName ? r.e.lastName : ""),
       cell(r.e.firstName),
-      r.e.gender ? (GENDER[r.e.gender] ?? "") : "",
-      day(r.e.birthDate),
-      cell(r.e.nationality),
+      civilHidden ? HIDDEN : r.e.gender ? (GENDER[r.e.gender] ?? "") : "",
+      civilHidden ? HIDDEN : day(r.e.birthDate),
+      civilHidden ? HIDDEN : cell(r.e.nationality),
       cell(r.c.position),
       cell(
         [r.c.level ? `Niveau ${r.c.level}${r.c.step ? ` échelon ${r.c.step}` : ""}` : "", categoryLabel(r.c.category)]
@@ -69,9 +75,7 @@ export function registerCsv(allRows: Awaited<ReturnType<typeof personnelRegister
       cell(contractKindLabel(r.c.kind)),
       day(r.entryDate),
       day(r.lastEndDate) + (r.transfer === "depart" ? " (mutation)" : ""),
-      permitHidden
-        ? "Non communiqué (droit restreint)"
-        : cell([r.e.workPermitType, r.e.workPermitNumber].filter(Boolean).join(" ")),
+      permitHidden ? HIDDEN : cell([r.e.workPermitType, r.e.workPermitNumber].filter(Boolean).join(" ")),
       permitHidden ? "" : day(r.e.workPermitExpiry),
     ].join(";"),
   );

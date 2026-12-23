@@ -692,6 +692,11 @@ export async function confirmSignupEmail(
   if (await isThrottled(meta.ip, dbx)) return { ok: false, reason: "throttled" };
   const r = await loadVerify(token, dbx);
   if (!r) return { ok: false, reason: "invalid" };
+  // Essai réservé avant la vérification (chantier 13, C13-013) : des essais simultanés ne dépassent pas le plafond du lien.
+  const attempt = `confirm:${r.inv.id}`;
+  await dbx.insert(schema.authThrottle).values({ ip: attempt, kind: "login_account" });
+  if ((await countRecent(attempt, "login_account", 24 * 60, dbx)) > SIGNUP_LIMITS.confirmAttempts)
+    return { ok: false, reason: "invalid" };
   if (
     typeof password !== "string" ||
     !password ||

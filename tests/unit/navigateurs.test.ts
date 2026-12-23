@@ -2,9 +2,11 @@ import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { Input } from "@/components/ui/primitives";
 import { aRefermer, decalage } from "@/lib/web/volets-flottants";
+import { ModuleError } from "@/components/shell/module-error";
+import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { MOIS, anneesProposees, moisChoisi } from "@/lib/format/mois-saisi";
 
 /** Audit 360°, chantier 11 : ce qui marche dans Chrome doit marcher dans Safari et Firefox. */
@@ -81,5 +83,58 @@ describe("petits volets flottants", () => {
     expect(decalage(150, 461, 390)).toBe(-79);
     // Plus large que l'écran : le bord gauche reste visible.
     expect(decalage(20, 500, 390)).toBe(-12);
+  });
+});
+
+describe("bandeau du haut", () => {
+  it("garde sa place au défilement : aucune règle hors calque ne remplace « sticky »", () => {
+    const css = readFileSync("src/app/globals.css", "utf8");
+    expect(css).toMatch(/\.brand-stripe:not\(\.sticky\) \{ position: relative; \}/);
+    expect(css).not.toMatch(/\.brand-stripe \{[^}]*position/);
+  });
+});
+
+describe("page ouverte à plusieurs droits", () => {
+  it("Marketing › Aujourd'hui et Rapport refusent clairement au lieu de planter (rôles RH, cuisine, chef, achats, salarié)", () => {
+    const pages = tsx.filter(({ f }) => /marketing-aujourdhui\/(rapport\/)?page\.tsx$/.test(f));
+    expect(pages).toHaveLength(2);
+    for (const { code } of pages) expect(code).toMatch(/redirect\("\/acces-refuse\?permission=marketing\.view"\)/);
+  });
+});
+
+describe("refus d'accès dans une page", () => {
+  afterEach(() => vi.unstubAllGlobals());
+  const ecran = (error: Error) =>
+    renderToStaticMarkup(createElement(ModuleError, { error, reset: () => {}, module: "HACCP", home: "/haccp" }));
+  it("explique le refus au lieu d'annoncer une panne", () => {
+    const autre = ecran(new PermissionDeniedError("establishment"));
+    expect(autre).toContain("appartient à un autre établissement");
+    expect(autre).toContain('href="/haccp"');
+    expect(autre).not.toContain("une erreur est survenue");
+    expect(ecran(new PermissionDeniedError("haccp.view"))).toContain("Accès réservé");
+  });
+  it("une vraie panne reste annoncée comme une panne", () => {
+    // L'écran d'erreur ne s'affiche que dans le navigateur : il lit la page courante pour « Signaler ce problème ».
+    vi.stubGlobal("window", { location: { pathname: "/haccp" } });
+    vi.stubGlobal("document", { querySelector: () => null });
+    expect(ecran(new Error("base coupée"))).toContain("HACCP : une erreur est survenue");
+  });
+});
+
+describe("mesures de vitesse", () => {
+  it("la fonction donnée à useReportWebVitals est fixe : recréée à chaque affichage, chaque mesure partait deux fois", () => {
+    const usages = tsx.flatMap(({ code }) => [...code.matchAll(/useReportWebVitals\(([^)]*)/g)].map((m) => m[1]));
+    expect(usages).toEqual(["onMetric"]);
+    const { code } = tsx.find(({ f }) => f.endsWith("pwa/vitals-reporter.tsx"))!;
+    expect(code).toMatch(/^function onMetric\(/m); // au niveau du module, jamais dans le composant
+    expect(code).toContain("onMetric={onMetric}");
+  });
+});
+
+describe("tablette en paysage (1024 px)", () => {
+  it("les tableaux de saisie à colonnes fixes des avoirs n'apparaissent qu'à partir de 1280 px : le produit n'avait plus de place", () => {
+    const { code } = tsx.find(({ f }) => f.endsWith("achats/avoirs/credit-forms.tsx"))!;
+    expect(code).toContain('const GRID = "xl:grid-cols-[');
+    expect(code).not.toMatch(/lg:col-span|lg:hidden|lg:grid"/);
   });
 });

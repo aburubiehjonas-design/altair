@@ -21,3 +21,10 @@ describe("planning au doigt (audit 360°, chantier 10)", () => {
     expect(dnd).toContain("onPointerCancel");
   });
 });
+
+describe("nouvelle facture client au téléphone (audit 360°, chantier 10)", () => {
+  it("le libellé d'une ligne prend toute la largeur au lieu d'une case de 40 px", () => {
+    const page = read("src/app/(app)/finance/factures/clients/nouvelle/page.tsx");
+    expect(page).toMatch(/name=\{`l\$\{i\}`\}\s+className="max-sm:col-span-3"/);
+  });
+});

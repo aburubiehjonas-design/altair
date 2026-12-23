@@ -114,6 +114,40 @@ describe("cartes de fidélité (v0.571)", () => {
     expect((await cardKpis(A.ctx, p, TODAY)).newThisMonth).toBe(1);
   });
 
+  it("e-mail d'un client et téléphone d'un autre : la fiche de l'e-mail est choisie, puis celle qui a déjà sa carte", async () => {
+    // Signalé par le chantier Base de données (audit 360°, C04-032) : sans tri, la fiche dépendait de l'ordre de la base.
+    const org = A.ctx.organizationId;
+    const at = (d: number) => new Date(`2026-11-0${d}T10:00:00Z`);
+    const add = async (v: { lastName: string; email?: string; phone?: string; createdAt: Date }) =>
+      (
+        await db
+          .insert(schema.customers)
+          .values({ organizationId: org, ...v })
+          .returning()
+      )[0]!;
+    await add({ lastName: "Telephone", phone: "+33655550101", email: "autre@example.com", createdAt: at(1) });
+    const ancien = await add({ lastName: "Mail", email: "double@example.com", createdAt: at(2) });
+    const avecCarte = await add({ lastName: "Mail", email: "Double@example.com", createdAt: at(3) });
+    const code = await ensureSignupCode(A.ctx, est);
+    const signup = () =>
+      publicSignup(
+        code,
+        { firstName: "D", lastName: "Mail", email: "double@example.com", phone: "0655550101" },
+        { ip: null },
+      );
+    const cartes = async () =>
+      (await db.select().from(schema.loyaltyCards).where(eq(schema.loyaltyCards.organizationId, org))).map(
+        (c) => c.customerId,
+      );
+    await createCardForCustomer(A.ctx, { customerId: avecCarte.id, establishmentId: est });
+    const avant = await cartes();
+    expect(await signup()).toEqual({ card: null });
+    expect(await cartes()).toEqual(avant); // ni la fiche du téléphone, ni une deuxième carte pour le même e-mail
+    await db.delete(schema.loyaltyCards).where(eq(schema.loyaltyCards.customerId, avecCarte.id));
+    await signup();
+    expect(await cartes()).toContain(ancien.id); // sans carte : la fiche la plus ancienne
+  });
+
   it("carte créée depuis la fiche client, visible sur la fiche ; visite déjà comptée par la réservation", async () => {
     const c = await createCustomer(A.ctx, { lastName: "Martin", firstName: "Paul", phone: "0612345678" });
     const card = await createCardForCustomer(A.ctx, { customerId: c.id, establishmentId: est });

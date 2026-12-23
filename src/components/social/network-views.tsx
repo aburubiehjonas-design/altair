@@ -264,7 +264,10 @@ export async function NetworkHome({ s, network, sp }: { s: Session; network: Soc
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 xl:grid-cols-6">
             {toApprove.map((p) => (
               <div key={p.id} className="space-y-1">
-                <Link href={`/reseaux-sociaux/${p.id}`}>
+                <Link
+                  href={`/reseaux-sociaux/${p.id}`}
+                  aria-label={`Ouvrir la publication du ${frLongDay(p.day, today)} à ${p.time}`}
+                >
                   <Thumb p={p} />
                 </Link>
                 <p className="text-xs text-muted">
