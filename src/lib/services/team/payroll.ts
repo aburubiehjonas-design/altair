@@ -247,6 +247,11 @@ export async function payrollMonth(ctx: AccessContext, establishmentId: string, 
         ])
       : [[], []];
 
+  // Audit vitesse du 23/12/2026 : rangés une fois par établissement, salarié et jour (avant : le mois refiltré à chaque case).
+  const cell = (est: string, employeeId: string | null, day: string) => `${est}|${employeeId}|${day}`;
+  const shiftsBy = groupBy([...shifts, ...otherShifts], (s) => cell(s.establishmentId, s.employeeId, s.date)),
+    eventsBy = groupBy([...events, ...otherEvents], (e) => cell(e.establishmentId, e.employeeId, e.day));
+
   // Congés payés des semaines entières (pas du mois civil) : comptés dans le seuil des heures supplémentaires (C02-001).
   const weekLeave = peopleIds.length
     ? await dbx
@@ -266,11 +271,6 @@ export async function payrollMonth(ctx: AccessContext, establishmentId: string, 
           ),
         )
     : [];
-
-  // Audit vitesse du 23/12/2026 : rangés une fois par établissement, salarié et jour (avant : le mois refiltré à chaque case).
-  const cell = (est: string, employeeId: string | null, day: string) => `${est}|${employeeId}|${day}`;
-  const shiftsBy = groupBy([...shifts, ...otherShifts], (s) => cell(s.establishmentId, s.employeeId, s.date)),
-    eventsBy = groupBy([...events, ...otherEvents], (e) => cell(e.establishmentId, e.employeeId, e.day));
 
   const rows: PayrollRow[] = people
     .map((p) => {
