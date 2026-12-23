@@ -77,6 +77,13 @@ erDiagram
     bigint rows
     timestamptz created_at
   }
+  envois_uniques {
+    uuid cle
+    uuid user_id FK
+    uuid organization_id FK
+    jsonb resultat
+    timestamptz created_at
+  }
   file_downloads {
     uuid id PK
     uuid organization_id FK
@@ -245,6 +252,7 @@ erDiagram
   organizations ||--o{ audit_chain_checks : "organization_id"
   organizations ||--o{ audit_log : "organization_id"
   organizations ||--o{ clock_pins : "organization_id"
+  organizations ||--o{ envois_uniques : "organization_id"
   organizations ||--o{ file_downloads : "organization_id"
   organizations ||--o{ privacy_requests : "organization_id"
   organizations ||--o{ push_subscriptions : "organization_id"
@@ -258,6 +266,7 @@ erDiagram
   users ||--o{ account_invites : "user_id"
   users ||--o{ audit_log : "user_id"
   users ||--o{ clock_pins : "updated_by"
+  users ||--o{ envois_uniques : "user_id"
   users ||--o{ file_downloads : "user_id"
   users ||--o{ known_devices : "user_id"
   users ||--o{ mfa_challenges : "user_id"

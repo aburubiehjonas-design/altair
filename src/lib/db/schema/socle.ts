@@ -485,6 +485,12 @@ export const auditLog = pgTable(
     uniqueIndex("audit_chain_idx").on(t.chainKey, t.chainSeq),
     // Historique d'une fiche (v0.462) : tous les événements d'un objet, du plus récent au plus ancien.
     index("audit_log_entity_idx").on(t.organizationId, t.entityType, t.entityId, t.createdAt),
+    // Recherche d'une action toutes sociétés confondues (accusés DPAE, rafales de connexion) : C12-006, v0.889.
+    index("audit_log_action_idx").on(t.action, t.createdAt),
+    // Lignes non chaînées : toujours vide, il évite au contrôle de la nuit de relire tout le journal pour chaque société (C12-005).
+    index("audit_log_unchained_idx")
+      .on(t.id)
+      .where(sql`${t.chainKey} IS NULL OR ${t.chainSeq} IS NULL OR ${t.prevHash} IS NULL OR ${t.rowHash} IS NULL`),
   ],
 );
 
@@ -603,6 +609,31 @@ export const auditChainChecks = pgTable(
     index("audit_chain_checks_org_idx").on(t.organizationId, t.checkedAt),
     check("audit_chain_checks_ok_ck", sql`${t.ok} = (${t.reason} IS NULL)`),
     check("audit_chain_checks_lines_ck", sql`${t.lines} >= 0`),
+  ],
+);
+
+/**
+ * Envois de formulaire déjà exécutés (audit 360° C12-001, v0.889) : la clé jointe par le navigateur et la réponse rendue,
+ * pour qu'un envoi répété (coupure de réseau, double toucher) reçoive la même réponse sans refaire l'écriture, quelle que
+ * soit la copie du serveur qui le reçoit. Gardés 15 minutes, puis effacés.
+ */
+export const envoisUniques = pgTable(
+  "envois_uniques",
+  {
+    cle: uuid("cle").notNull(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    organizationId: uuid("organization_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    resultat: jsonb("resultat").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.userId, t.cle] }),
+    index("envois_uniques_org_idx").on(t.organizationId),
+    index("envois_uniques_created_idx").on(t.createdAt),
   ],
 );
 

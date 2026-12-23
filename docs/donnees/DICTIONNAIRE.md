@@ -5,11 +5,11 @@ Fichier généré par `pnpm db:dictionnaire` (scripts/dictionnaire-donnees.ts) d
 `src/lib/db/schema/`. Colonnes « personnel » et « secret » : même classement qu'Admin ALTAIR › Base de données
 (jamais affichées en clair).
 
-314 tables, 4198 colonnes, 1116 clés étrangères, 1420 index, 582 contrôles, 141 déclencheurs.
+315 tables, 4203 colonnes, 1118 clés étrangères, 1425 index, 582 contrôles, 141 déclencheurs.
 
 | Domaine | Tables | Schéma des relations |
 |---|---|---|
-| [Comptes et sécurité](#securite) | 19 | [erd/securite.mmd](erd/securite.mmd) |
+| [Comptes et sécurité](#securite) | 20 | [erd/securite.mmd](erd/securite.mmd) |
 | [Structure](#structure) | 19 | [erd/structure.mmd](erd/structure.mmd) |
 | [RH et planning](#rh) | 48 | [erd/rh.mmd](erd/rh.mmd) |
 | [HACCP et hygiène](#haccp) | 57 | [erd/haccp.mmd](erd/haccp.mmd) |
@@ -33,6 +33,7 @@ Connexions, appareils, journal « qui a fait quoi », conservation.
 | [clock_pins](#t-clock_pins) | Pointeuse : code PIN personnel du salarié (haché argon2id), verrouillage après plusieurs erreurs. | 7 | RLS par organisation |
 | [db_guard_runs](#t-db_guard_runs) | Garde de la base (lot 6 Base de données, v0.497, ADR-308) : une ligne par contrôle de nuit. | 8 | commune |
 | [db_table_stats](#t-db_table_stats) | Taille et lignes de chaque table, une mesure par jour (croissance sur 7 et 30 jours). | 6 | commune |
+| [envois_uniques](#t-envois_uniques) | Envois de formulaire déjà exécutés (audit 360° C12-001, v0.889) : la clé jointe par le navigateur et la réponse rendue, pour qu'un envoi répété (coupure de réseau, double toucher) reçoive la même réponse sans refaire… | 5 | RLS par organisation |
 | [file_downloads](#t-file_downloads) | Journal des téléchargements de fichiers sensibles (confidentiel, restreint) et des exports : qui, quand, quel fichier. | 11 | RLS par organisation |
 | [known_devices](#t-known_devices) | Appareils déjà connus d'un compte (alerte de connexion depuis un nouvel appareil, ADR-181). | 8 | RLS par organisation |
 | [mfa_challenges](#t-mfa_challenges) | Étape de double authentification entre le mot de passe et la session (jeton haché, 5 minutes). | 7 | RLS par organisation |
@@ -126,7 +127,7 @@ Journal d'audit append-only (aucune mise à jour/suppression applicative).
 
 Clés étrangères : `organization_id` → organizations(id), suppression mise à vide ; `user_id` → users(id), suppression mise à vide.
 
-Index : `audit_chain_idx` (unique) `btree (chain_key, chain_seq)` ; `audit_log_entity_idx` `btree (organization_id, entity_type, entity_id, created_at)` ; `audit_log_pkey` (clé primaire) `btree (id)` ; `audit_log_user_id_fkx` `btree (user_id)` ; `audit_org_est_idx` `btree (organization_id, establishment_id, created_at)` ; `audit_org_idx` `btree (organization_id, created_at)`.
+Index : `audit_chain_idx` (unique) `btree (chain_key, chain_seq)` ; `audit_log_action_idx` `btree (action, created_at)` ; `audit_log_entity_idx` `btree (organization_id, entity_type, entity_id, created_at)` ; `audit_log_pkey` (clé primaire) `btree (id)` ; `audit_log_unchained_idx` `btree (id) WHERE ((chain_key IS NULL) OR (chain_seq IS NULL) OR (prev_hash IS NULL) OR (row_hash IS NULL))` ; `audit_log_user_id_fkx` `btree (user_id)` ; `audit_org_est_idx` `btree (organization_id, establishment_id, created_at)` ; `audit_org_idx` `btree (organization_id, created_at)`.
 
 Déclencheurs : `audit_log_append_only`, `audit_log_chain`, `audit_log_no_truncate`.
 
@@ -206,6 +207,24 @@ Taille et lignes de chaque table, une mesure par jour (croissance sur 7 et 30 jo
 Index : `db_table_stats_day_table_uq` (unique) `btree (day, table_name)` ; `db_table_stats_pkey` (clé primaire) `btree (id)` ; `db_table_stats_table_idx` `btree (table_name, day)`.
 
 Contrôles : `db_table_stats_bytes_ck` `CHECK (((bytes >= 0) AND (rows >= 0)))` ; `db_table_stats_name_ck` `CHECK ((table_name ~ '^[a-z][a-z0-9_]{0,62}$'::text))`.
+
+<a id="t-envois_uniques"></a>
+
+### envois_uniques
+
+Envois de formulaire déjà exécutés (audit 360° C12-001, v0.889) : la clé jointe par le navigateur et la réponse rendue, pour qu'un envoi répété (coupure de réseau, double toucher) reçoive la même réponse sans refaire…
+
+| Colonne | Type | Vide permis | Défaut | Classe |
+|---|---|---|---|---|
+| `cle` | uuid | non |  |  |
+| `user_id` | uuid | non |  |  |
+| `organization_id` | uuid | non |  |  |
+| `resultat` | jsonb | non |  |  |
+| `created_at` | timestamptz | non | `now()` |  |
+
+Clés étrangères : `organization_id` → organizations(id), suppression en cascade ; `user_id` → users(id), suppression en cascade.
+
+Index : `envois_uniques_created_idx` `btree (created_at)` ; `envois_uniques_org_idx` `btree (organization_id)` ; `envois_uniques_user_id_cle_pk` (clé primaire) `btree (user_id, cle)`.
 
 <a id="t-file_downloads"></a>
 
