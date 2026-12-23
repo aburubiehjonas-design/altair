@@ -1,11 +1,15 @@
 "use client";
-import { useCallback, useEffect, useState, useTransition } from "react";
+import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { MapPin } from "lucide-react";
 import { CLOCK_KIND_LABEL, type ClockKind } from "@/lib/team/clock";
 import { phoneOfflineAction, phonePunchAction } from "../actions";
 import { readStored, useStored, writeStored } from "@/lib/react/use-stored";
 import { SignaturePad } from "@/components/ui/signature-pad";
+import { avecDelai } from "@/lib/web/coupure-reseau";
+
+/** Au-delà, le réseau est tenu pour coupé : le pointage est gardé sur le téléphone. */
+const PUNCH_WAIT_MS = 12_000;
 
 const KIND_CLASS: Record<ClockKind, string> = {
   in: "bg-success",
@@ -79,7 +83,7 @@ export function PhonePunch({
       let r: { ok: boolean; message: string };
       try {
         if (typeof navigator !== "undefined" && !navigator.onLine) throw new Error("hors ligne");
-        r = await phonePunchAction({ establishmentId, kind, position, signature });
+        r = await avecDelai(phonePunchAction({ establishmentId, kind, position, signature }), PUNCH_WAIT_MS);
       } catch {
         // Réseau coupé (ou réponse perdue) : le pointage est gardé et envoyé dès le retour du réseau.
         const id = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
@@ -102,9 +106,12 @@ export function PhonePunch({
     });
   const kept = useStored(KEPT);
   const waiting = kept ? readKept().length : 0;
+  const flushing = useRef(false);
   const flush = useCallback(async () => {
     const list = readKept();
-    if (!list.length || !navigator.onLine) return;
+    // Minuterie et retour du réseau peuvent tomber ensemble : un seul envoi à la fois.
+    if (!list.length || !navigator.onLine || flushing.current) return;
+    flushing.current = true;
     try {
       const r = await phoneOfflineAction(list);
       const gone = new Set([...r.done, ...r.rejected.map((x) => x.id)]);
@@ -117,13 +124,20 @@ export function PhonePunch({
       }
     } catch {
       /* toujours sans réseau : on réessaiera */
+    } finally {
+      flushing.current = false;
     }
   }, [router]);
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- envoi des pointages gardés dès l'ouverture (système externe : réseau)
     void flush();
     window.addEventListener("online", flush);
-    return () => window.removeEventListener("online", flush);
+    // Wi-Fi affiché mais sans internet : le téléphone n'annonce aucun retour du réseau, on réessaie donc chaque minute.
+    const retry = setInterval(flush, 60_000);
+    return () => {
+      window.removeEventListener("online", flush);
+      clearInterval(retry);
+    };
   }, [flush]);
   return (
     <div className="mt-4 grid gap-3" data-phone-punch>

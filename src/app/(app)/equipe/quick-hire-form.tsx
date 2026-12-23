@@ -3,6 +3,7 @@ import { useActionState, useState } from "react";
 import Link from "next/link";
 import { quickHireAction, type ActionState } from "./actions";
 import { Alert, Button, Input, Label, Select } from "@/components/ui/primitives";
+import { sansCoupure } from "@/lib/web/coupure-reseau";
 import { useKeptSubmit } from "@/components/ui/kept-submit";
 import {
   CONTRACT_KINDS,
@@ -24,7 +25,7 @@ const fr = (v: string) =>
  * identité, son adresse, sa sécurité sociale et son IBAN depuis Mon espace. L'équipe et la classification viennent du poste.
  */
 export function QuickHireForm({ establishments }: { establishments: { id: string; name: string }[] }) {
-  const [s, a, p] = useActionState<ActionState, FormData>(quickHireAction, {
+  const [s, a, p] = useActionState<ActionState, FormData>(sansCoupure(quickHireAction), {
     status: "idle",
     message: null,
     fieldErrors: {},

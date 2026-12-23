@@ -30,6 +30,18 @@ export const sansCoupure =
     }
   };
 
+/**
+ * Wi-Fi affiché mais sans internet : la requête reste en suspens plusieurs minutes, sans erreur. Passé `ms`, on la traite
+ * comme une coupure. L'envoi peut tout de même aboutir plus tard : à réserver aux envois dont le serveur écarte les
+ * doublons (pointages) et aux simples lectures.
+ */
+export function avecDelai<R>(envoi: Promise<R>, ms: number): Promise<R> {
+  return new Promise<R>((ok, ko) => {
+    const t = setTimeout(() => ko(new TypeError("The network connection was lost.")), ms);
+    envoi.then(ok, ko).finally(() => clearTimeout(t));
+  });
+}
+
 /** Même garde pour un geste sans formulaire (glisser un shift, valider des heures) : rien n'a changé, il suffit de refaire. */
 export const GESTE_COUPURE = "Pas de connexion : rien n'a été changé. Vérifiez le réseau, puis recommencez.";
 export const gesteSansCoupure = <R extends { ok: boolean }>(envoi: Promise<R>) =>
