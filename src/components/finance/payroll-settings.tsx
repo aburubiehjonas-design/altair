@@ -185,10 +185,7 @@ export function PayrollSettings({
           <p className="text-sm text-muted">Aucune version enregistrée.</p>
         ) : (
           <div className="overflow-x-auto">
-            {/* Tour 17 (v0.881) : au téléphone, une carte par version (5 colonnes étaient hors de l'écran). */}
-            <table
-              className={`${tableClass} max-md:block max-md:w-full max-md:[&_tbody]:block max-md:[&_tbody_tr]:block max-md:[&_tbody_tr]:border-b max-md:[&_tbody_tr]:border-border max-md:[&_tbody_tr]:py-2 max-md:[&_td]:flex max-md:[&_td]:justify-between max-md:[&_td]:gap-3 max-md:[&_td]:border-0 max-md:[&_td]:py-0.5 max-md:[&_td]:text-right max-md:[&_td[data-label]]:before:shrink-0 max-md:[&_td[data-label]]:before:text-left max-md:[&_td[data-label]]:before:text-muted max-md:[&_td[data-label]]:before:content-[attr(data-label)] max-md:[&_thead]:sr-only`}
-            >
+            <PhoneTable className={tableClass}>
               <thead>
                 <tr>
                   <th>À partir du</th>
@@ -263,7 +260,7 @@ export function PayrollSettings({
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </PhoneTable>
           </div>
         )}
       </Card>
