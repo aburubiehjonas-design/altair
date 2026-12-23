@@ -48,7 +48,8 @@ export default async function OrderTemplatesPage({
           <ul className="divide-y divide-border">
             {list.map((t) => (
               <li key={t.id} className="flex flex-wrap items-center gap-3 py-3" data-template={t.id}>
-                <div className="min-w-0 flex-1">
+                {/* Au téléphone, le nom prend toute la ligne et les boutons passent dessous (il tombait à 14 px de large). */}
+                <div className="min-w-0 max-sm:basis-full sm:flex-1">
                   <Link
                     href={`/achats/commandes/recurrentes/${t.id}`}
                     className="font-semibold text-fg hover:underline"

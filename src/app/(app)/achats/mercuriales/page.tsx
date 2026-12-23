@@ -450,7 +450,8 @@ export default async function MercurialesPage({
                   : pageRows.map((r) => (
                       <tr key={r.offer.id} className="border-b border-border last:border-0">
                         <OfferCheckCell id={r.offer.id} label={r.offer.label ?? r.itemName} />
-                        <td className="px-4 py-3">
+                        {/* Largeur minimale : au téléphone le nom tombait à 48 px (« Prod / uit »), audit 23/12. */}
+                        <td className="min-w-56 px-4 py-3">
                           <span className="flex items-center gap-3">
                             <ProductThumb
                               src={productImage(r.itemName, r.family, null, own.get(r.offer.itemId))}

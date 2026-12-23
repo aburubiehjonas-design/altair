@@ -239,7 +239,7 @@ function GroupTable({
     return pct(Money.of(v).mul(100).div(share).round().toFixed());
   };
   return (
-    <table className={tableClass}>
+    <table className={`${tableClass} [&_td:first-child]:min-w-32`}>
       <thead>
         <tr>
           <th>{head}</th>
