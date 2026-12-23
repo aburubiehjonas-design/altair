@@ -1,6 +1,6 @@
 # Feuille de route
 
-**23/12/2026 (v0.922)** : Google : une photo plus utilisée reste visible tant qu'elle est sur la fiche, raison d'un envoi raté écrite sous la photo.
+**23/12/2026 (v0.939)** : Google : une photo plus utilisée reste visible tant qu'elle est sur la fiche, raison d'un envoi raté écrite sous la photo.
 **23/12/2026 (v0.918)** : AltairPDF, « Caviarder » lit les images des pages qui ont aussi du texte et retire notes cachées et calques éteints (contre-audit du chantier 20).
 
 **23/12/2026 (v0.916)** : Google : photos ajoutées à la fiche en un appui, réponse déjà en ligne modifiable, photos des clients affichées avec leur avis.
