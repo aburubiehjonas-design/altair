@@ -40,8 +40,12 @@ export function formatFigure(f: Figure): string {
       return formatEUR(Money.of(f.value));
     case "percent":
       return `${f.value.replace(".", ",")} %`;
-    case "count":
-      return Number(f.value).toLocaleString("fr-FR");
+    case "count": {
+      // Les décimales données sont gardées : une note « 3.0 » s'affiche « 3,0 », pas « 3 » (tour 5 Marketing).
+      const [int, dec] = f.value.split(".");
+      const n = Number(int).toLocaleString("fr-FR");
+      return dec ? `${n},${dec}` : n;
+    }
     case "minutes":
       return fmtMinutes(Number(f.value));
   }

@@ -1,5 +1,9 @@
 # Feuille de route
 
+**23/12/2026 (v0.863)** : HACCP, sécurité de chaque fonction vérifiée ; aide « Qui êtes-vous ? » sur la tablette ; dossier PDF refusé affiché sur sa page ; températures des alertes écrites à la française.
+**23/12/2026 (v0.861)** : RH : Fin de mois plus rapide ; heures exactes d'un salarié qui travaille dans deux restaurants le même jour ; bande d'heures prête pour le passage à 2027.
+
+**23/12/2026 (v0.860)** : Marketing, tour 5 : chiffres d'avis, fidélité, newsletter et rapport vérifiés contre la base ; note « 3,0 » partout, espace des milliers, plus de codes internes ; tour 6 : plus d'actualité Google ni de publication Instagram/Facebook en double, note sur 90 jours exacte, fidélité à l'heure de Paris, accès Meta illisible sans erreur 500.
 **23/12/2026 (v0.859)** : Achats et Finance, tour 12 : chiffres lisibles sur petit téléphone, mercuriale Références au téléphone (boutons à l'écran).
 **23/12/2026 (v0.857)** : HACCP, tablette et téléphone passés page par page ; titre de l'accueil de la tablette, liens du suivi assez grands au doigt, profil sans débordement au téléphone.
 **23/12/2026 (v0.855)** : RH : les heures d'un salarié sont les mêmes sur toutes les pages et dans les exports (validées, sinon pointées, sinon prévues).
@@ -15,6 +19,7 @@
 **23/12/2026 (v0.841)** : RH : un salarié prêté est prévenu des horaires publiés par le restaurant qui l'accueille.
 
 **23/12/2026 (v0.840.1)** : suivi des erreurs dans Sentry (offre gratuite, Allemagne) : chaque panne arrive avec le fichier et la ligne, sans compte, restaurant ni contenu saisi (K-826).
+**23/12/2026 (v0.862)** : résumé avant suppression en français, bandeau plus court au téléphone.
 **23/12/2026 (v0.856)** : bandeau et Admin ALTAIR plus faciles à toucher sur iPad.
 **23/12/2026 (v0.849)** : liens des pages de connexion plus faciles à toucher au téléphone.
 **23/12/2026 (v0.840)** : Administratif et fiche employeur plus courts au téléphone.
