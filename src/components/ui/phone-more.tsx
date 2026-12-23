@@ -34,7 +34,7 @@ export function PhoneMore({
         <button
           type="button"
           onClick={() => setOpen(true)}
-          className={`flex min-h-12 w-full items-center justify-center border-t border-border px-4 text-sm font-semibold text-accent touch-manipulation ${tablet ? "min-[1200px]:hidden" : "sm:hidden"}`}
+          className={`flex min-h-12 w-full items-center justify-center border-t border-border px-4 text-sm font-semibold text-accent touch-manipulation print:hidden ${tablet ? "min-[1200px]:hidden" : "sm:hidden"}`}
         >
           Afficher {rest > 1 ? `les ${rest} suivantes` : "la suivante"}
         </button>

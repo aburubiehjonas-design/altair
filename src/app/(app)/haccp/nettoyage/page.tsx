@@ -109,7 +109,7 @@ export default async function CleaningPage({
             ) : (
               <>
                 {/* Appli HACCP, tour 2 : une ligne par nettoyage au téléphone (« Fait par » était hors de l'écran). */}
-                <PhoneMore count={history.length}>
+                <PhoneMore count={history.length} tablet>
                   <ul className="divide-y divide-border sm:hidden" data-cleaning-list>
                     {history.map(({ record: r, task, zone, by, hasPhoto }) => (
                       <li key={r.id} className={`py-3 ${r.cancelledAt ? "opacity-50" : ""}`}>
@@ -142,56 +142,56 @@ export default async function CleaningPage({
                       </li>
                     ))}
                   </ul>
-                </PhoneMore>
-                <div className="hidden overflow-x-auto sm:block">
-                  <table className={tableClass}>
-                    <thead>
-                      <tr>
-                        <th>Date et heure</th>
-                        <th>Poste</th>
-                        <th>Fait par</th>
-                        <th>
-                          <span className="sr-only">Actions</span>
-                        </th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {history.map(({ record: r, task, zone, by, hasPhoto }) => (
-                        <tr key={r.id} className={r.cancelledAt ? "opacity-50" : undefined}>
-                          <td className="num whitespace-nowrap">{fmtDateTime(r.doneAt)}</td>
-                          <td>
-                            {task}
-                            {hasPhoto && (
-                              <a
-                                href={`/haccp/nettoyage/photo/${r.id}`}
-                                target="_blank"
-                                rel="noopener"
-                                className="ml-2 inline-flex items-center gap-1 text-xs font-semibold text-accent underline underline-offset-2"
-                                data-cleaning-photo-link
-                              >
-                                <Camera className="h-3.5 w-3.5" aria-hidden />
-                                photo
-                              </a>
-                            )}
-                            <p className="text-xs text-muted">
-                              {zone}
-                              {r.comment ? ` · ${r.comment}` : ""}
-                            </p>
-                            {r.cancelledAt && (
-                              <p className="text-xs">
-                                <Badge>annulé</Badge> {r.cancelReason}
-                              </p>
-                            )}
-                          </td>
-                          <td className="text-xs">{by}</td>
-                          <td className="text-right">
-                            {canManage && !r.cancelledAt && <CancelForm id={r.id} action={cancelCleaningAction} />}
-                          </td>
+                  <div className="hidden overflow-x-auto sm:block">
+                    <table className={tableClass}>
+                      <thead>
+                        <tr>
+                          <th>Date et heure</th>
+                          <th>Poste</th>
+                          <th>Fait par</th>
+                          <th>
+                            <span className="sr-only">Actions</span>
+                          </th>
                         </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
+                      </thead>
+                      <tbody>
+                        {history.map(({ record: r, task, zone, by, hasPhoto }) => (
+                          <tr key={r.id} className={r.cancelledAt ? "opacity-50" : undefined}>
+                            <td className="num whitespace-nowrap">{fmtDateTime(r.doneAt)}</td>
+                            <td>
+                              {task}
+                              {hasPhoto && (
+                                <a
+                                  href={`/haccp/nettoyage/photo/${r.id}`}
+                                  target="_blank"
+                                  rel="noopener"
+                                  className="ml-2 inline-flex items-center gap-1 text-xs font-semibold text-accent underline underline-offset-2"
+                                  data-cleaning-photo-link
+                                >
+                                  <Camera className="h-3.5 w-3.5" aria-hidden />
+                                  photo
+                                </a>
+                              )}
+                              <p className="text-xs text-muted">
+                                {zone}
+                                {r.comment ? ` · ${r.comment}` : ""}
+                              </p>
+                              {r.cancelledAt && (
+                                <p className="text-xs">
+                                  <Badge>annulé</Badge> {r.cancelReason}
+                                </p>
+                              )}
+                            </td>
+                            <td className="text-xs">{by}</td>
+                            <td className="text-right">
+                              {canManage && !r.cancelledAt && <CancelForm id={r.id} action={cancelCleaningAction} />}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </PhoneMore>
               </>
             )}
           </Card>
