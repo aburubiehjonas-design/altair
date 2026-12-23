@@ -3,7 +3,8 @@ import { useEffect, useState } from "react";
 import { ActionForm } from "@/components/ui/action-form";
 import { PasswordInput } from "@/components/ui/password-input";
 import { Input, Label, buttonClass } from "@/components/ui/primitives";
-import { deleteAccountAction, disconnectOthersAction, renameAccountAction } from "./compte-actions";
+import { disconnectDevicesAction } from "./appareils/actions";
+import { deleteAccountAction, renameAccountAction } from "./compte-actions";
 
 export function NameForm({ name }: { name: string }) {
   return (
@@ -19,7 +20,7 @@ export function NameForm({ name }: { name: string }) {
   );
 }
 
-export function DisconnectOthersForm() {
+export function DisconnectOthersForm({ confirm }: { confirm: string }) {
   // Notifications de CE navigateur : leur adresse est envoyée pour ne pas les couper avec celles des autres appareils.
   const [endpoint, setEndpoint] = useState("");
   useEffect(() => {
@@ -37,11 +38,13 @@ export function DisconnectOthersForm() {
   }, []);
   return (
     <ActionForm
-      action={disconnectOthersAction}
-      hidden={{ endpoint }}
-      submit="Déconnecter mes autres appareils"
+      className="mt-3"
+      action={disconnectDevicesAction}
+      hidden={{ tous: "1", endpoint }}
+      submit="Déconnecter tous les autres appareils"
       pending="Déconnexion…"
-      confirm="Vos autres téléphones, tablettes et ordinateurs devront se reconnecter avec votre mot de passe."
+      confirm={confirm}
+      buttonClass="h-11 w-full rounded-btn border border-danger/30 bg-surface text-sm font-semibold text-danger"
     />
   );
 }

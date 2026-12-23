@@ -1244,4 +1244,4 @@
 - [x] Essais du mot de passe actuel limités, alertes au titulaire, liens en attente annulés
 - [x] Nom affiché, autres appareils, copie des données, suppression du compte, page Mon compte des salariés
 - [ ] Photo de profil (migration, lot à part)
-- [ ] Liste complète « Appareils connectés » pour tous : décision de Jonas
+- [x] « Appareils connectés » ouvert à tous les comptes

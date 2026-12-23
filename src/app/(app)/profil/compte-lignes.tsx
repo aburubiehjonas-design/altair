@@ -1,11 +1,11 @@
-import { Download, LogOut, MonitorX, ShieldCheck, Trash2, UserRound } from "lucide-react";
+import { Download, LogOut, MonitorSmartphone, ShieldCheck, Trash2, UserRound } from "lucide-react";
 import { logoutAction } from "@/app/login/actions";
 import { InstalledAppField } from "@/components/shell/installed-app-field";
 import { buttonClass } from "@/components/ui/primitives";
 import { SettingsDisclosure, SettingsGroup, SettingsLink } from "@/components/ui/settings-list";
 import { DELETE_WORD, type AccountOverview } from "@/lib/services/account/my-account";
 import { pluriel } from "@/lib/format/pluriel";
-import { DeleteAccountForm, DisconnectOthersForm, NameForm } from "./compte-formulaires";
+import { DeleteAccountForm, NameForm } from "./compte-formulaires";
 
 /** Lignes communes à Mon compte (/profil) et au compte d'un salarié (/mon-planning/compte), audit 360° du 23/12/2026. */
 export function NameRow({ name, employee }: { name: string; employee: boolean }) {
@@ -22,24 +22,16 @@ export function NameRow({ name, employee }: { name: string; employee: boolean })
   );
 }
 
-export function OtherDevicesRow({ account }: { account: AccountOverview }) {
+/** Lien vers la liste des appareils, avec leur nombre. */
+export function DevicesRow({ connected, href }: { connected: number; href: string }) {
   return (
-    <SettingsDisclosure
-      icon={MonitorX}
-      label="Déconnecter mes autres appareils"
-      hint={
-        account.otherCount
-          ? `${pluriel(account.otherCount, "autre connexion ouverte", "autres connexions ouvertes")} : ${account.otherDevices.slice(0, 3).join(", ")}`
-          : "Seul cet appareil est connecté"
-      }
-      data-other-devices
-    >
-      <p className="mb-3 text-sm text-muted">
-        Téléphone perdu, ordinateur partagé : ALTAIR s&apos;y ferme tout de suite et n&apos;y envoie plus de
-        notifications. Cet appareil reste connecté.
-      </p>
-      <DisconnectOthersForm />
-    </SettingsDisclosure>
+    <SettingsLink
+      href={href}
+      icon={MonitorSmartphone}
+      label="Appareils connectés"
+      hint={connected > 1 ? `${pluriel(connected, "appareil")} connectés maintenant` : "Seulement cet appareil"}
+      data-devices-link
+    />
   );
 }
 

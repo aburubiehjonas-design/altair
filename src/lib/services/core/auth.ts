@@ -469,7 +469,7 @@ export async function login(email: string, password: string, meta: Meta, dbx: DB
   return createSession(user.id, meta, dbx);
 }
 
-/** Rythme d'écriture de l'activité d'une session d'administrateur (jamais une écriture par requête). */
+/** Rythme d'écriture de l'activité d'une session (jamais une écriture par requête). */
 export const SEEN_EVERY_MS = 5 * 60_000;
 
 export async function getSession(token: string, dbx: DB = defaultDb) {
@@ -484,6 +484,18 @@ export async function getSession(token: string, dbx: DB = defaultDb) {
       .limit(1),
   );
   if (!row || row.user.disabledAt) return null;
+  // Dernière activité, pour « Appareils connectés » : au plus une écriture toutes les 5 minutes par session, et jamais une page
+  // refusée si l'écriture échoue.
+  const stale = () => Date.now() - (row.session.lastSeenAt ?? row.session.createdAt).getTime() > SEEN_EVERY_MS;
+  const noteSeen = async (more: { expiresAt?: Date } = {}) => {
+    const set = { lastSeenAt: new Date(), ...more };
+    try {
+      await dbx.update(schema.sessions).set(set).where(eq(schema.sessions.id, row.session.id));
+      Object.assign(row.session, set);
+    } catch (e) {
+      console.error("[session] activité", e);
+    }
+  };
   // Session de l'administrateur ALTAIR (hors assistance) : 1 h de plus à chaque passage, jamais plus de 8 h après la connexion.
   // Écrite au plus une fois toutes les 5 minutes (pas une écriture par requête).
   // La dernière activité (page « Appareils connectés ») est notée au même rythme, assistance comprise.
@@ -502,15 +514,9 @@ export async function getSession(token: string, dbx: DB = defaultDb) {
   } else if (storeAppFromUserAgent(row.session.userAgent)) {
     // Session d'une application des stores : prolongée à l'usage (jamais une session d'assistance).
     const want = appSessionExpiry(row.session.createdAt, new Date());
-    if (want.getTime() - row.session.expiresAt.getTime() > DAY_MS) {
-      try {
-        await dbx.update(schema.sessions).set({ expiresAt: want }).where(eq(schema.sessions.id, row.session.id));
-        row.session.expiresAt = want;
-      } catch (e) {
-        console.error("[session] prolongation", e);
-      }
-    }
-  }
+    if (want.getTime() - row.session.expiresAt.getTime() > DAY_MS) await noteSeen({ expiresAt: want });
+    else if (stale()) await noteSeen();
+  } else if (stale()) await noteSeen();
   return row;
 }
 

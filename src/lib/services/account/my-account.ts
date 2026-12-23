@@ -1,9 +1,9 @@
 /**
  * Mon compte (audit 360° du 23/12/2026) : ce que chacun fait sur son propre compte, quel que soit son rôle.
- * Nom affiché, déconnexion des autres appareils, copie de ses données (RGPD art. 15 et 20) et suppression du compte (art. 17).
- * Le mot de passe et l'identifiant restent dans account.ts. Rien ici ne se fait pendant une assistance ALTAIR.
+ * Nom affiché, copie de ses données (RGPD art. 15 et 20) et suppression du compte (art. 17).
+ * Le mot de passe et l'identifiant sont dans account.ts, les appareils dans connected-devices.ts. Rien ici ne se fait pendant une assistance ALTAIR.
  */
-import { and, asc, desc, eq, gt, inArray, isNull, ne, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, inArray, isNull, ne, or } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { userColumns } from "@/lib/db/user-columns";
 import { withoutTenant } from "@/lib/db/tenant";
@@ -21,38 +21,16 @@ type Meta = { ip: string | null };
 const S = schema.sessions;
 const notAssisting = () => assertNotAssistance((m) => new AccountError(m));
 
-/** Autres connexions ouvertes du compte, sans celle-ci, ni les assistances ALTAIR, ni la lecture d'un fichier (2 minutes). */
-const otherSessions = (userId: string, currentSessionId: string) =>
-  and(
-    eq(S.userId, userId),
-    ne(S.id, currentSessionId),
-    gt(S.expiresAt, new Date()),
-    isNull(S.impersonatorUserId),
-    sql`coalesce(${S.userAgent}, '') not like 'ALTAIR, fichier%'`,
-  );
-
 export type AccountOverview = {
-  /** Nom des autres appareils encore connectés (« Safari sur iPhone »), sans doublon. */
-  otherDevices: string[];
-  otherCount: number;
   /** Le compte est celui d'un salarié : son nom vient de sa fiche. */
   employee: boolean;
   /** Pourquoi le compte ne se supprime pas ici, ou null. */
   deletion: "possible" | "proprietaire" | "plateforme";
 };
 
-export async function accountOverview(
-  userId: string,
-  currentSessionId: string,
-  dbx: DB = defaultDb,
-): Promise<AccountOverview> {
+export async function accountOverview(userId: string, dbx: DB = defaultDb): Promise<AccountOverview> {
   return withoutTenant(async () => {
-    const [others, fiche, roles, [u]] = await Promise.all([
-      dbx
-        .select({ userAgent: S.userAgent })
-        .from(S)
-        .where(otherSessions(userId, currentSessionId))
-        .orderBy(desc(S.createdAt)),
+    const [fiche, roles, [u]] = await Promise.all([
       dbx
         .select({ id: schema.employees.id })
         .from(schema.employees)
@@ -68,8 +46,6 @@ export async function accountOverview(
         .where(eq(schema.users.id, userId)),
     ]);
     return {
-      otherDevices: [...new Set(others.map((o) => deviceLabel(o.userAgent)))],
-      otherCount: others.length,
       employee: fiche.length > 0,
       deletion:
         u?.admin || u?.purchasing ? "plateforme" : roles.some((r) => r.role === "owner") ? "proprietaire" : "possible",
@@ -122,43 +98,6 @@ export async function renameAccount(
         });
     });
   });
-}
-
-/**
- * Ferme toutes les autres connexions du compte (téléphone perdu, poste partagé). Les notifications qui partaient vers les
- * autres appareils s'arrêtent aussi : `keepPushEndpoint` et `keepPushId` désignent celles de l'appareil utilisé maintenant.
- */
-export async function disconnectOtherDevices(
-  userId: string,
-  currentSessionId: string,
-  keep: { pushEndpoint: string | null; pushId: string | null },
-  meta: Meta,
-  dbx: DB = defaultDb,
-): Promise<number> {
-  notAssisting();
-  return withoutTenant(() =>
-    dbx.transaction(async (tx) => {
-      const gone = await tx
-        .delete(S)
-        .where(otherSessions(userId, currentSessionId))
-        .returning({ userAgent: S.userAgent });
-      const P = schema.pushSubscriptions;
-      const subs = await tx.select({ id: P.id, endpoint: P.endpoint }).from(P).where(eq(P.userId, userId));
-      const drop = subs.filter((x) => x.id !== keep.pushId && x.endpoint !== keep.pushEndpoint).map((x) => x.id);
-      if (drop.length) await tx.delete(P).where(inArray(P.id, drop));
-      if (gone.length || drop.length)
-        await writeAudit(tx, {
-          organizationId: null,
-          userId,
-          action: "account.sessions_revoked",
-          entityType: "user",
-          entityId: userId,
-          after: { devices: gone.map((g) => deviceLabel(g.userAgent)), notifications: drop.length },
-          ip: meta.ip,
-        });
-      return gone.length;
-    }),
-  );
 }
 
 /** Dernières actions du journal reprises dans la copie des données. */

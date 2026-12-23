@@ -15,7 +15,6 @@ import {
   History,
   KeyRound,
   LayoutGrid,
-  MonitorSmartphone,
   Plug,
   ShieldCheck,
   Smartphone,
@@ -23,7 +22,7 @@ import {
   Users,
 } from "lucide-react";
 import { hasPermission } from "@/lib/auth/permissions";
-import { listAdminDevices } from "@/lib/services/platform/admin-devices";
+import { listDevices } from "@/lib/services/account/connected-devices";
 import { listEstablishments } from "@/lib/services/account/structure";
 import { PACKS, pathHidden, viewOf } from "@/lib/modules/packs";
 import { InstallCard } from "@/components/shell/install-hint";
@@ -31,7 +30,7 @@ import { AccountSubNav } from "@/components/shell/account-sub-nav";
 import { DisableMfa, EnrollMfa, LoginForm, PasswordForm, RegenerateCodes } from "./forms";
 import { mfaAvailableFor } from "@/lib/auth/permissions";
 import { accountOverview } from "@/lib/services/account/my-account";
-import { LogoutButton, MyDataGroup, NameRow, OtherDevicesRow } from "./compte-lignes";
+import { LogoutButton, MyDataGroup, NameRow, DevicesRow } from "./compte-lignes";
 import { pluriel } from "@/lib/format/pluriel";
 
 export const metadata: Metadata = { title: "Mon compte" };
@@ -51,12 +50,13 @@ export default async function ProfilePage({
   const secours = sp.secours;
   const forced = sp["2fa"] === "obligatoire";
   const st = await getSecurityStatus(s.user.id);
-  const account = await accountOverview(s.user.id, s.sessionId);
+  const account = await accountOverview(s.user.id);
   const canEncrypt = encryptionAvailable();
   // Compte administrateur de la plateforme : code obligatoire à chaque connexion (ADR-2FA-ADMIN), même si ALTAIR_MFA est coupé.
   const adminMfa = s.user.platformAdmin;
   const mfaOn = mfaAvailableFor(adminMfa);
-  const devices = adminMfa ? await listAdminDevices(s.user.id, s.sessionId) : null;
+  // Pendant une assistance ALTAIR, les appareils du client ne sont pas montrés.
+  const devices = s.assistance ? null : await listDevices(s.user.id, s.sessionId);
   const pending = st.totpPending && canEncrypt ? await pendingTotp(s.user.id) : null;
   // QR code vers Mon profil, pour ouvrir ALTAIR sur le téléphone depuis un ordinateur (adresse publique du site seulement).
   const appUrl =
@@ -236,20 +236,7 @@ export default async function ProfilePage({
               )}
             </SettingsDisclosure>
           )}
-          <OtherDevicesRow account={account} />
-          {devices && (
-            <SettingsLink
-              href="/profil/appareils"
-              icon={MonitorSmartphone}
-              label="Appareils connectés"
-              hint={
-                devices.connected.length > 1
-                  ? `${pluriel(devices.connected.length, "appareil")} connectés maintenant`
-                  : "Seulement cet appareil"
-              }
-              data-devices-link
-            />
-          )}
+          {devices && <DevicesRow connected={devices.connected.length} href="/profil/appareils" />}
           <SettingsLink
             href="/notifications/preferences"
             icon={Bell}

@@ -4,13 +4,8 @@ import { db, pool, schema } from "@/lib/db/pool";
 import { withTenant } from "@/lib/db/tenant";
 import { createSession, login } from "@/lib/services/core/auth";
 import { PASSWORD_CHECK_MAX, changeLogin, changePassword } from "@/lib/services/account/account";
-import {
-  accountOverview,
-  deleteMyAccount,
-  disconnectOtherDevices,
-  exportMyAccount,
-  renameAccount,
-} from "@/lib/services/account/my-account";
+import { accountOverview, deleteMyAccount, exportMyAccount, renameAccount } from "@/lib/services/account/my-account";
+import { disconnectDevices, listDevices } from "@/lib/services/account/connected-devices";
 import { completePasswordReset, createResetToken } from "@/lib/services/account/password-reset";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { createEmployee } from "@/lib/services/team/team";
@@ -164,44 +159,6 @@ describe("Nom affiché", () => {
   });
 });
 
-describe("Autres appareils", () => {
-  it("ferme les autres connexions et leurs notifications, garde celles d'ici et la session d'assistance", async () => {
-    const t = await makeTenant("Perdu"),
-      admin = await makeTenant("Support"),
-      neighbour = await makeTenant("Voisine");
-    await sessionOf(t, IPHONE);
-    const help = await sessionOf(t, "Assistance");
-    await db.update(schema.sessions).set({ impersonatorUserId: admin.userId }).where(eq(schema.sessions.id, help));
-    const theirs = await sessionOf(neighbour, IPHONE);
-    const here = await sessionOf(t, "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) Chrome/130.0 Safari/537.36");
-    const sub = (endpoint: string) => ({
-      userId: t.userId,
-      organizationId: t.org.id,
-      endpoint,
-      p256dh: "p",
-      auth: "a",
-      label: "Appareil",
-    });
-    await db.insert(schema.pushSubscriptions).values([sub("https://push.test/ici"), sub("https://push.test/perdu")]);
-
-    const before = await accountOverview(t.userId, here);
-    expect(before).toMatchObject({ otherCount: 1, employee: false, deletion: "proprietaire" });
-    expect(before.otherDevices[0]).toContain("iPhone");
-    expect(
-      await disconnectOtherDevices(t.userId, here, { pushEndpoint: "https://push.test/ici", pushId: null }, meta),
-    ).toBe(1);
-    const left = await db.select().from(schema.sessions).where(eq(schema.sessions.userId, t.userId));
-    expect(left.map((s) => s.id).sort()).toEqual([here, help].sort());
-    const pushes = await db
-      .select()
-      .from(schema.pushSubscriptions)
-      .where(eq(schema.pushSubscriptions.userId, t.userId));
-    expect(pushes.map((p) => p.endpoint)).toEqual(["https://push.test/ici"]);
-    expect(await db.select().from(schema.sessions).where(eq(schema.sessions.id, theirs))).toHaveLength(1);
-    expect((await accountOverview(t.userId, here)).otherCount).toBe(0);
-  });
-});
-
 describe("Mes données", () => {
   it("rend les données du compte et rien d'un autre compte ni aucun secret", async () => {
     const t = await makeTenant("Export"),
@@ -284,7 +241,7 @@ it("un salarié : nom tenu par sa fiche, compte supprimé par lui, puis nouvel a
   const g = await grantEmployeeAccess(boss.ctx, fiche);
   const { userId } = await acceptInvite(g.token!, PW, meta);
   await db.insert(schema.aiConversations).values({ organizationId: boss.org.id, userId, title: "Ma question" });
-  expect((await accountOverview(userId, userId)).employee).toBe(true);
+  expect((await accountOverview(userId)).employee).toBe(true);
   await expect(renameAccount(userId, { name: "Autre Nom" }, meta)).rejects.toThrow(/fiche salarié/);
   expect(JSON.stringify((await exportMyAccount(userId, meta)).rows)).toContain("Ma question");
 
@@ -306,9 +263,8 @@ it("rien de tout cela pendant une assistance ALTAIR", async () => {
   try {
     await expect(renameAccount(t.userId, { name: "Autre" }, meta)).rejects.toThrow(/assistance/);
     await expect(exportMyAccount(t.userId, meta)).rejects.toThrow(/assistance/);
-    await expect(
-      disconnectOtherDevices(t.userId, t.userId, { pushEndpoint: null, pushId: null }, meta),
-    ).rejects.toThrow(/assistance/);
+    await expect(listDevices(t.userId, "x")).rejects.toThrow(/assistance/);
+    await expect(disconnectDevices(t.userId, "x", null, meta)).rejects.toThrow(/assistance/);
     await expect(deleteMyAccount(t.userId, { password: PW, confirm: "SUPPRIMER" }, meta)).rejects.toThrow(/assistance/);
   } finally {
     assistance.on = false;

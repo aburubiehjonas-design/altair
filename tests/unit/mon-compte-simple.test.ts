@@ -30,7 +30,7 @@ describe("Mon compte et Modules, minimalistes", () => {
   });
   it("un salarié a les mêmes gestes sur son compte, et un mot de passe affiché reste un secret", () => {
     const salarie = readFileSync("src/app/mon-planning/compte/page.tsx", "utf8");
-    for (const row of ["LoginForm", "PasswordForm", "NameRow", "OtherDevicesRow", "MyDataGroup", "LogoutButton"]) {
+    for (const row of ["LoginForm", "PasswordForm", "NameRow", "DevicesRow", "MyDataGroup", "LogoutButton"]) {
       expect(profil, row).toContain(`<${row}`);
       expect(salarie, row).toContain(`<${row}`);
     }

@@ -3,16 +3,21 @@ import { AtSign, KeyRound } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { getSecurityStatus } from "@/lib/services/account/account";
 import { accountOverview } from "@/lib/services/account/my-account";
+import { listDevices } from "@/lib/services/account/connected-devices";
 import { SettingsDisclosure, SettingsGroup, SettingsPage } from "@/components/ui/settings-list";
 import { LoginForm, PasswordForm } from "@/app/(app)/profil/forms";
-import { LogoutButton, MyDataGroup, NameRow, OtherDevicesRow } from "@/app/(app)/profil/compte-lignes";
+import { LogoutButton, MyDataGroup, NameRow, DevicesRow } from "@/app/(app)/profil/compte-lignes";
 
 export const metadata = { title: "Mon compte" };
 
 /** Compte d'un salarié dans « Mon espace » (audit 360° C18-009) : les mêmes gestes que Mon compte, sans les réglages du restaurant. */
 export default async function MyAccountPage() {
   const s = await requirePage("self.view");
-  const [st, account] = await Promise.all([getSecurityStatus(s.user.id), accountOverview(s.user.id, s.sessionId)]);
+  const [st, account, devices] = await Promise.all([
+    getSecurityStatus(s.user.id),
+    accountOverview(s.user.id),
+    s.assistance ? null : listDevices(s.user.id, s.sessionId),
+  ]);
   return (
     <>
       <Link
@@ -36,7 +41,7 @@ export default async function MyAccountPage() {
           <SettingsDisclosure icon={KeyRound} label="Mot de passe" hint="12 caractères au moins" data-password-card>
             <PasswordForm />
           </SettingsDisclosure>
-          <OtherDevicesRow account={account} />
+          {devices && <DevicesRow connected={devices.connected.length} href="/mon-planning/compte/appareils" />}
         </SettingsGroup>
         <MyDataGroup account={account} />
         <LogoutButton />
