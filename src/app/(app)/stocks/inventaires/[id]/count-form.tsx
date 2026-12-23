@@ -55,6 +55,9 @@ function writeBackup(id: string, v: Record<string, Entry> | null) {
   writeStored(storageKey(id), v ? JSON.stringify(v) : null);
 }
 
+/** « · » devant chaque information sauf la première (classe sur l'élément : une règle « span + span » ralentit toute l'appli). */
+const AFTER_DOT = "not-first:before:mx-1.5 not-first:before:content-['·']";
+
 /** Saisie du comptage pensée pour le téléphone : grands boutons − / +, colis + unités, filtres, progression. */
 export function CountForm({
   id,
@@ -478,24 +481,29 @@ const CountLine = memo(function CountLine({
       <div className="min-w-0 flex-1">
         <p className="font-medium leading-snug">{r.name}</p>
         {/* Séparateur « · » seulement ENTRE deux informations (avant : « · aucun prix » quand rien ne précédait). */}
-        <p className="mt-0.5 text-xs text-muted [&>span+span]:before:mx-1.5 [&>span+span]:before:content-['·']">
+        <p className="mt-0.5 text-xs text-muted">
           {r.theoretical !== null && !new D(r.theoretical).isZero() && (
-            <span>
+            <span className={AFTER_DOT}>
               Théorique : {frNum(r.theoretical)} {r.unit}
             </span>
           )}
           {r.expected != null && (
-            <span title="Stock théorique moins la consommation des ventes de caisse d'après les fiches (estimation)">
+            <span
+              className={AFTER_DOT}
+              title="Stock théorique moins la consommation des ventes de caisse d'après les fiches (estimation)"
+            >
               attendu selon les ventes : {frNum(r.expected)} {r.unit}
             </span>
           )}
           {gap !== null && !gap.isZero() && (
-            <span className={cn("font-medium", gap.lt(0) ? "text-warning" : "text-info")}>
+            <span className={cn(AFTER_DOT, "font-medium", gap.lt(0) ? "text-warning" : "text-info")}>
               écart {gap.gt(0) ? "+" : "−"}
               {frNum(gap.abs())} {r.unit}
             </span>
           )}
-          <span data-count-price>{r.lastPrice ?? "aucun prix"}</span>
+          <span className={AFTER_DOT} data-count-price>
+            {r.lastPrice ?? "aucun prix"}
+          </span>
         </p>
       </div>
       <div className="flex flex-wrap items-end gap-3">

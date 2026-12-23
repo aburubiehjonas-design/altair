@@ -358,7 +358,8 @@ button:not(:disabled), [role="button"], summary, label[for] { cursor: pointer; }
   .page-enter { animation: fade-in 160ms var(--ease-out-soft) backwards; }
   /* Cascade des cartes retirée (refonte du 20/12/2026) : le contenu arrive d'un bloc, sans effet. */
   .bar-grow { transform-origin: bottom; transform-box: fill-box; animation: grow-y 360ms var(--ease-out-soft) backwards; }
-  details[open] > summary ~ * { animation: pop 180ms var(--ease-out-soft) backwards; }
+  /* Enfants directs, jamais « summary ~ * » : un voisin universel fait recalculer toute la page au moindre ajout (v0.892). */
+  details[open] > :not(summary) { animation: pop 180ms var(--ease-out-soft) backwards; }
   .skeleton { background: linear-gradient(90deg, var(--surface-2) 25%, var(--surface-3) 37%, var(--surface-2) 63%); background-size: 400% 100%; animation: shimmer 1.6s linear infinite; }
 }
 @media (prefers-reduced-motion: reduce) {
