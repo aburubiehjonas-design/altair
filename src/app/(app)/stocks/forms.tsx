@@ -4,6 +4,7 @@ import { createInventoryAction, setValuationAction, type StockState } from "./ac
 import { VALUATION_METHODS, type ValuationMethod } from "@/lib/finance/valuation";
 import { Alert, Button, Input, Label, Select } from "@/components/ui/primitives";
 import { useKeptSubmit } from "@/components/ui/kept-submit";
+import { sansCoupure } from "@/lib/web/coupure-reseau";
 
 const idle: StockState = { status: "idle", message: null };
 const Result = ({ s }: { s: StockState }) => (
@@ -19,7 +20,7 @@ export function NewInventoryForm({
   establishments: { id: string; name: string }[];
   defaults: { establishmentId: string; countDate: string };
 }) {
-  const [s, a, p] = useActionState(createInventoryAction, idle);
+  const [s, a, p] = useActionState(sansCoupure(createInventoryAction), idle);
   const aSubmit = useKeptSubmit(s, a);
   return (
     <form action={a} onSubmit={aSubmit} className="space-y-3">
@@ -57,7 +58,7 @@ export function NewInventoryForm({
 
 /** Choix de la méthode de valorisation du stock (dirigeant). */
 export function ValuationForm({ current }: { current: ValuationMethod }) {
-  const [s, a, p] = useActionState(setValuationAction, idle);
+  const [s, a, p] = useActionState(sansCoupure(setValuationAction), idle);
   const aSubmit = useKeptSubmit(s, a);
   return (
     <form action={a} onSubmit={aSubmit} className="space-y-3">

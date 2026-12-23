@@ -5,6 +5,7 @@ import { Alert, Input, Label, Select } from "@/components/ui/primitives";
 import type { FormState } from "@/components/ui/action-form";
 import { useKeptSubmit } from "@/components/ui/kept-submit";
 import { recordStaffMealAction } from "./actions";
+import { sansCoupure } from "@/lib/web/coupure-reseau";
 
 const idle: FormState = { status: "idle", message: null };
 const PRICINGS = [
@@ -44,7 +45,7 @@ export function MealForm({
   mealValue: string | null;
   initialRecipeId?: string;
 }) {
-  const [s, a, p] = useActionState(recordStaffMealAction, idle);
+  const [s, a, p] = useActionState(sansCoupure(recordStaffMealAction), idle);
   const aSubmit = useKeptSubmit(s, a);
   const ref = useRef<HTMLFormElement>(null);
   const [recipeId, setRecipeId] = useState(initialRecipeId);

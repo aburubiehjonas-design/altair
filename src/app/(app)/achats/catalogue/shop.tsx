@@ -90,6 +90,7 @@ import {
 } from "@/lib/purchasing/cost-centers";
 import { logged } from "@/lib/fallback";
 import { noteEarlyGesture, replayEarlyGestures, type EarlyGestures } from "@/lib/purchasing/cart-early-gestures";
+import { sansCoupure } from "@/lib/web/coupure-reseau";
 
 type Supplier = CatalogSupplier & { logo: number | null; noCustomerRef?: boolean };
 type CartLine = { itemId: string; supplierId: string; amount: string };
@@ -201,7 +202,7 @@ export function CatalogShop({
   useEffect(() => {
     submission.current = null;
   }, [cartKey]);
-  const [s, action, pending] = useActionState<CartState, FormData>(submitCartAction, {
+  const [s, action, pending] = useActionState<CartState, FormData>(sansCoupure(submitCartAction), {
     status: "idle",
     message: null,
     results: [],

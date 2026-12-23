@@ -1,4 +1,5 @@
 "use client";
+import { sansCoupure } from "@/lib/web/coupure-reseau";
 import { useActionState, useState } from "react";
 import { Alert, Button } from "@/components/ui/primitives";
 import { approveOrderAction, rejectOrderAction, type OrderState } from "@/app/(app)/achats/commandes/actions";
@@ -7,8 +8,8 @@ const IDLE: OrderState = { status: "idle", message: null };
 
 /** Valider (un clic : la commande part chez le fournisseur) ou refuser avec un motif court (v0.401). */
 export function ApprovalActions({ orderId, compact = false }: { orderId: string; compact?: boolean }) {
-  const [ok, approve, approving] = useActionState(approveOrderAction, IDLE);
-  const [no, reject, rejecting] = useActionState(rejectOrderAction, IDLE);
+  const [ok, approve, approving] = useActionState(sansCoupure(approveOrderAction), IDLE);
+  const [no, reject, rejecting] = useActionState(sansCoupure(rejectOrderAction), IDLE);
   const [ask, setAsk] = useState(false);
   const done = ok.status === "success" ? ok : no.status === "success" ? no : null;
   if (done)
