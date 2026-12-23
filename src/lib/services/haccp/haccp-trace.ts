@@ -11,6 +11,7 @@ import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { HaccpError } from "@/lib/haccp/errors";
 import { correctiveTextProblem } from "@/lib/haccp/corrective-text";
+import { openRecordedNcTx } from "@/lib/services/haccp/haccp-corrective";
 import {
   PRODUCT_TEMP_KINDS,
   TRACE_USAGES,
@@ -546,6 +547,15 @@ export async function startProductTemperature(
       entityId: row!.id,
       after: row,
     });
+    if (check && !check.conform)
+      await openRecordedNcTx(tx, ctx, {
+        establishmentId: data.establishmentId,
+        source: "temperature_produit",
+        sourceId: row!.id,
+        title: `${def.label} « ${data.productLabel} » : ${check.problems.join(", ")}`,
+        action: row!.correctiveAction,
+        href: `/haccp/temperatures-produit?e=${data.establishmentId}`,
+      });
     return row!;
   });
 }
@@ -607,6 +617,16 @@ export async function finishProductTemperature(
       before: r,
       after: row,
     });
+    if (!check.conform)
+      await openRecordedNcTx(tx, ctx, {
+        establishmentId: r.establishmentId,
+        source: "temperature_produit",
+        sourceId: r.id,
+        title: `${PRODUCT_TEMP_KINDS.find((k) => k.code === r.kind)?.label ?? "Température produit"} « ${r.productLabel} » : ${check.problems.join(", ")}`,
+        action,
+        href: `/haccp/temperatures-produit?e=${r.establishmentId}`,
+        detectedAt: now,
+      });
     return { ...row!, minutes, problems: check.problems };
   });
 }

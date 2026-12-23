@@ -31,6 +31,7 @@ import { proofPhoto } from "@/lib/services/haccp/photo-proof";
 
 import { offlineTime, type OfflineMark } from "@/lib/haccp/offline-time";
 import { correctiveTextProblem } from "@/lib/haccp/corrective-text";
+import { openRecordedNcTx } from "@/lib/services/haccp/haccp-corrective";
 export type { OfflineMark };
 
 const isUuid = (v: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
@@ -1240,6 +1241,16 @@ export async function recordOilCheck(
       entityId: row.id,
       after: row,
     });
+    if (!row.conform)
+      await openRecordedNcTx(tx, ctx, {
+        establishmentId: data.establishmentId,
+        source: "huile",
+        sourceId: row.id,
+        title: `Friteuse « ${fryer.name} » : huile non conforme (${check.problems.join(", ")})`,
+        action: row.correctiveAction,
+        href: `/haccp/huiles?e=${data.establishmentId}`,
+        detectedAt: row.checkedAt,
+      });
     return row;
   });
 }
