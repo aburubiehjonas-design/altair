@@ -46,6 +46,15 @@ export const INFO_LABELS: Record<InfoField, string> = {
   reseau: "Instagram",
 };
 
+/** Accord de « retiré » avec l'information (audit Marketing 23/12, au lieu de « retiré(e) »). */
+const REMOVED: Record<InfoField, string> = {
+  adresse: "Adresse retirée",
+  telephone: "Téléphone retiré",
+  horaires: "Horaires retirés",
+  site: "Site retiré",
+  reseau: "Instagram retiré",
+};
+
 const hex = z
   .string()
   .trim()
@@ -655,7 +664,7 @@ function trySetter(c: ReviewCard, text: string): string | null {
   }
   c.infos[field] = value;
   if (value) c.verso = true;
-  return value ? `${INFO_LABELS[field]} : ${value}.` : `${INFO_LABELS[field]} retiré(e) du verso.`;
+  return value ? `${INFO_LABELS[field]} : ${value}.` : `${REMOVED[field]} du verso.`;
 }
 
 function applyClause(
@@ -813,7 +822,7 @@ function applyClause(
         return { card: c, reply: `${INFO_LABELS[target]} ajouté(e) au verso : ${value}.` };
       }
       c.infos[target] = "";
-      return { card: c, reply: `${INFO_LABELS[target]} retiré(e) du verso.` };
+      return { card: c, reply: `${REMOVED[target]} du verso.` };
     }
   }
   return { card: c, reply: null };

@@ -78,7 +78,7 @@ describe("anti-répétition", () => {
     const w = repetitionWarnings(all[0]!, all, { maxPerDay: 1, repeatDays: 14 });
     expect(w).toHaveLength(2);
     expect(w[0]).toMatch(/2 publications ce jour-là \(au plus 1/);
-    expect(w[1]).toMatch(/à 6 jour\(s\) d'écart \(au moins 14/);
+    expect(w[1]).toMatch(/à 6 jours d'écart \(au moins 14/);
     expect(repetitionWarnings(all[0]!, all, { maxPerDay: 2, repeatDays: 5 })).toEqual([]);
     expect(repetitionWarnings(all[0]!, all, { maxPerDay: 2, repeatDays: 0 })).toEqual([]);
     expect(repetitionWarnings(post("z", "2026-12-20", null), all, { maxPerDay: 2, repeatDays: 30 })).toEqual([]);

@@ -1,4 +1,5 @@
 import { D } from "@/lib/finance/decimal";
+import { pluriel } from "@/lib/format/pluriel";
 
 /**
  * Meilleurs horaires de publication et anti-répétition (v0.164), sans clé d'IA ni saisie.
@@ -71,7 +72,7 @@ export function bestPostingTimes(input: { posts: readonly PostStat[]; tickets: r
         weekday: wd,
         time: hh(h),
         method: "ventes" as const,
-        reason: `Heure de pointe du ${WEEKDAYS[wd]} : ${hh(peak.hour).replace(":", " h ")} (${peak.tickets} vente(s) sur la période) ; publier 2 h avant.`,
+        reason: `Heure de pointe du ${WEEKDAYS[wd]} : ${hh(peak.hour).replace(":", " h ")} (${pluriel(peak.tickets, "vente")} sur la période) ; publier 2 h avant.`,
       };
     }
     return {
@@ -123,7 +124,7 @@ export function repetitionWarnings(
       .sort((a, b) => dist(a.day, post.day) - dist(b.day, post.day))[0];
     if (near)
       out.push(
-        `Même sujet publié à ${Math.round(dist(near.day, post.day))} jour(s) d'écart (au moins ${rules.repeatDays} conseillés).`,
+        `Même sujet publié à ${pluriel(Math.round(dist(near.day, post.day)), "jour")} d'écart (au moins ${rules.repeatDays} conseillés).`,
       );
   }
   return out;

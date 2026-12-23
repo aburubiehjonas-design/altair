@@ -18,6 +18,7 @@ import {
 } from "@/lib/social/insights";
 import { recipePhotos } from "@/lib/services/marketing/media";
 import { requireEstablishment } from "@/lib/services/core/scope";
+import { pluriel } from "@/lib/format/pluriel";
 
 const P = schema.socialPosts,
   V = schema.studioVisuals,
@@ -250,7 +251,7 @@ export async function socialInsights(
         key: `plat:${r!.id}`,
         kind: "plat",
         title: `Mettre en avant « ${r!.name} »`,
-        detail: `${s.qty.replace(/\.0+$/, "").replace(".", ",")} vendu(s) en 30 jours, pas publié depuis ${repeatDays} jours${photos.has(r!.id) ? " ; sa photo est prête" : " ; ajoutez sa photo sur la fiche technique"}.`,
+        detail: `${pluriel(s.qty.replace(/\.0+$/, "").replace(".", ","), "vendu")} en 30 jours, pas publié depuis ${repeatDays} jours${photos.has(r!.id) ? " ; sa photo est prête" : " ; ajoutez sa photo sur la fiche technique"}.`,
         href: program,
       });
     // Nouveautés de la carte (fiches créées depuis 21 jours).
@@ -313,7 +314,7 @@ export async function socialInsights(
     ideas.push({
       key: "photos",
       kind: "photos",
-      title: `${unused.n} photo(s) jamais publiée(s)`,
+      title: pluriel(unused.n, "photo jamais publiée", "photos jamais publiées"),
       detail: "Elles attendent dans vos photos : choisissez-en une pour votre prochaine publication.",
       href: `/instagram/programmer?${new URLSearchParams({ e: e.id })}`,
     });
@@ -325,7 +326,7 @@ export async function socialInsights(
       key: "rythme",
       kind: "rythme",
       title: "Publier plus régulièrement",
-      detail: `${week} publication(s) sur les 7 derniers et 7 prochains jours ; 3 par semaine au moins entretiennent la visibilité.`,
+      detail: `${pluriel(week, "publication")} sur les 7 derniers et 7 prochains jours ; 3 par semaine au moins entretiennent la visibilité.`,
       href: "/instagram/programmer",
     });
 

@@ -110,7 +110,7 @@ describe("statistiques", () => {
     const f = statFigures(rows, { from: "2026-12-01", to: "2026-12-31" }, "all", at);
     const reach = f.find((x) => x.key === "social.reach")!;
     expect(reach).toMatchObject({ value: "100", status: "real_unvalidated", reliability: "medium", evidence: ["a"] });
-    expect(reach.warnings[0]).toMatch(/1 publication\(s\) sur 3/);
+    expect(reach.warnings[0]).toMatch(/1 publication sur 3/);
     expect(f.find((x) => x.key === "social.likes")!.value).toBe("7");
     expect(f.find((x) => x.key === "social.saved")).toMatchObject({
       value: null,
