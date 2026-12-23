@@ -33,6 +33,8 @@ const NO_PERMISSION: Record<string, string> = {
   "waitlist-offer.ts":
     "appelée seulement dans la transaction d'une annulation déjà gardée (reservations.ts, ou lien client à jeton de reservation-self-service.ts)",
   "login-devices.ts": "appareils de connexion de l'utilisateur connecté lui-même",
+  "ape-refresh.ts":
+    "tâche planifiée du serveur (nouveau code APE relu dans l'annuaire public), aucune personne derrière",
   "delivery-alerts.ts": "tâche planifiée du serveur (livraisons du jour et en retard), aucune personne derrière",
   "missed-clock.ts": "tâche planifiée du serveur (rappel de pointage), aucune personne derrière",
   "pennylane-changes.ts":
