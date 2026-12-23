@@ -418,7 +418,7 @@ export function PdfEditor({
     <div className="space-y-3" data-pdf-editor>
       <div className="rounded-card border border-border bg-surface p-1.5 max-xl:sticky max-xl:top-[calc(env(safe-area-inset-top)+0.5rem)] max-xl:z-20 max-xl:shadow-sm">
         <div
-          className="-mx-1.5 flex gap-1 overflow-x-auto px-1.5 pb-1 [scrollbar-width:none] lg:flex-wrap"
+          className="-mx-1 flex gap-1 overflow-x-auto px-1 pb-1 [scrollbar-width:none] lg:flex-wrap"
           role="toolbar"
           aria-label="Outils de l'éditeur"
         >

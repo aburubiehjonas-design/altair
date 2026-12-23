@@ -75,7 +75,8 @@ export function Grab({
         type="button"
         aria-label={label}
         aria-pressed={selected}
-        className={`absolute -inset-1 min-h-0 min-w-0 cursor-move rounded-sm ${pinned && !selected ? "" : "touch-none"} outline-1 ${selected ? "outline outline-2 outline-accent" : "outline-dashed outline-accent/50 hover:outline-accent"}`}
+        className={`absolute min-h-0 min-w-0 cursor-grab rounded-sm ${pinned && !selected ? "" : "touch-none"} outline-1 ${selected ? "outline outline-2 outline-accent" : "outline-dashed outline-accent/60 hover:outline-accent"}`}
+        style={{ inset: -4 }}
         onPointerDown={(e) => down(e, false)}
         {...drag}
         onFocus={onSelect}
@@ -97,17 +98,19 @@ export function Grab({
       />
       {selected && resizable && (
         <span
-          className="absolute -bottom-4 -right-4 grid h-8 w-8 cursor-nwse-resize touch-none place-items-center"
+          className="absolute grid h-8 w-8 touch-none place-items-center"
+          style={{ right: -16, bottom: -16, cursor: "nwse-resize" }}
           onPointerDown={(e) => down(e, true)}
           {...drag}
           data-pdf-resize
         >
-          <span className="h-3.5 w-3.5 rounded-full border-2 border-white bg-accent shadow" />
+          <span className="h-3.5 w-3.5 rounded-full border-2 border-surface bg-accent shadow" />
         </span>
       )}
       {selected && !live && children && (
         <div
-          className={`absolute left-0 z-20 flex overflow-hidden rounded-btn border border-border bg-surface shadow-md ${b.y > 0.12 ? "bottom-full mb-3" : "top-full mt-5"}`}
+          className={`absolute left-0 z-20 flex overflow-hidden rounded-btn border border-border bg-surface shadow-md ${b.y > 0.12 ? "mb-3" : "top-full mt-5"}`}
+          style={b.y > 0.12 ? { bottom: "100%" } : undefined}
           onPointerDown={(e) => e.stopPropagation()}
         >
           {children}
@@ -142,7 +145,7 @@ export function FieldInput({
     onPointerDown: (e: RPointerEvent) => e.stopPropagation(),
     onClick: (e: { stopPropagation: () => void }) => e.stopPropagation(),
     className:
-      "absolute min-h-0 min-w-0 rounded-sm border border-accent bg-accent-soft/80 px-1 text-black outline-none focus:ring-2 focus:ring-accent",
+      "absolute min-h-0 min-w-0 rounded-sm border border-accent bg-accent-soft px-1 text-black outline-none focus-visible:ring-2 focus-visible:ring-accent",
     style: { ...pct(field), fontSize: `${Math.max(9, Math.min(18, h * 0.62))}px` },
   };
   if (field.kind === "case")
