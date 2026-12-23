@@ -64,6 +64,25 @@ describe("présence en ligne (v0.697)", () => {
     ]);
   });
 
+  it("accorde les alertes : adresse différente, horaires différents", () => {
+    const field = (f: "address" | "hours", state: "different" | "absent_site") => ({
+      ...base.google.fields![0]!,
+      field: f,
+      state,
+    });
+    const labels = presenceReport({
+      ...base,
+      google: { ...base.google, fields: [field("address", "different"), field("hours", "different")] },
+    }).issues.map((x) => x.label);
+    expect(labels).toContain("Adresse différente sur Google");
+    expect(labels).toContain("Horaires différents sur Google");
+    const missing = presenceReport({ ...base, google: { ...base.google, fields: [field("hours", "absent_site")] } });
+    expect(missing.issues.find((x) => x.code === "google.hours")).toMatchObject({
+      label: "Horaires absents de Google",
+      advice: expect.stringMatching(/^Ajoutez-les/),
+    });
+  });
+
   it("autres sites : état vérifié par l'équipe, lien externe", () => {
     const s = r.platforms.find((p) => p.platform === "sites")!;
     expect(s.issues.map((x) => [x.code, x.weight, x.external])).toEqual([

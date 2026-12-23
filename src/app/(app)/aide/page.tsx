@@ -172,7 +172,7 @@ export default async function AidePage({
       }))
       .filter((a) => a.guides.length || a.module);
     return (
-      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,22rem)]">
+      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
         <div className="min-w-0 space-y-6">
           {(here.length > 0 || words.length > 0) && (
             <Card data-aide-ici className="border-accent/40">

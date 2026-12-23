@@ -151,14 +151,18 @@ export default async function SensorsPage({
                 </EmptyState>
               ) : (
                 <div className="overflow-x-auto">
-                  <table className={tableClass}>
+                  <table data-cartes className={tableClass}>
                     <thead>
                       <tr>
                         <th>Sonde</th>
                         <th>Équipement</th>
                         <th>Dernière mesure</th>
                         <th>État</th>
-                        {canManage && <th></th>}
+                        {canManage && (
+                          <th>
+                            <span className="sr-only">Actions</span>
+                          </th>
+                        )}
                       </tr>
                     </thead>
                     <tbody>
@@ -170,11 +174,11 @@ export default async function SensorsPage({
                               jeton …{x.tokenHint} · 1 relevé conforme gardé / {x.keepEveryMinutes} min
                             </p>
                           </td>
-                          <td className="text-sm">
+                          <td data-label="Équipement" className="text-sm">
                             {equipmentName}
                             <p className="text-xs text-muted">{range}</p>
                           </td>
-                          <td className="text-sm">
+                          <td data-label="Dernière mesure" className="text-sm">
                             {x.lastSeenAt ? (
                               <>
                                 {x.lastTemperature?.replace(".", ",")} °C
@@ -184,7 +188,7 @@ export default async function SensorsPage({
                               <span className="text-muted">jamais reçue</span>
                             )}
                           </td>
-                          <td>
+                          <td data-label="État">
                             {x.archivedAt ? (
                               <Badge>archivée</Badge>
                             ) : silent ? (

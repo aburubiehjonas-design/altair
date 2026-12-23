@@ -60,10 +60,10 @@ export function DeviceLogout({
           ref.current?.showModal();
         }}
         data-device-logout
-        className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full border border-border bg-surface px-3 text-xs font-semibold text-muted touch-manipulation hover:text-fg"
+        className="inline-flex h-10 min-w-11 items-center gap-1.5 rounded-full border border-border bg-surface px-3 text-xs font-semibold text-muted touch-manipulation hover:text-fg"
       >
-        <LogOut className="h-4 w-4" aria-hidden />
-        <span>Déconnexion</span>
+        <LogOut className="h-4 w-4 shrink-0" aria-hidden />
+        <span className="truncate">Déconnexion</span>
       </button>
       <dialog
         ref={ref}

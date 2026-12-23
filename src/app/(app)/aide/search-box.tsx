@@ -44,10 +44,10 @@ export function HelpSearch({ q, from }: { q: string; from: string | null }) {
             defaultValue={q}
             onChange={(e) => search(e.target.value)}
             placeholder="Ex. ajouter un frigo"
-            className="h-13 w-full rounded-2xl border border-border-strong bg-surface pl-12 pr-3 text-base text-fg shadow-xs placeholder:text-muted"
+            className="h-12 w-full rounded-2xl border border-border-strong bg-surface pl-12 pr-3 text-base text-fg shadow-xs placeholder:text-muted"
           />
         </div>
-        <button type="submit" className={`${buttonClass("primary")} !h-13 rounded-2xl px-5`}>
+        <button type="submit" className={`${buttonClass("primary")} min-h-12 rounded-2xl px-5`}>
           Chercher
         </button>
       </div>

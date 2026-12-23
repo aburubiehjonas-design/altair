@@ -12,19 +12,184 @@ const INVENTORY = /^\/stocks\/inventaires\/[0-9a-f-]{36}$/;
 // et relevés), COMMANDE (accueil et commander) et de la borne POINTEUSE sont gardées comme Mon planning. Sans réseau, l'appli
 // rouvre la dernière copie au lieu de « Pas de connexion », et la saisie part dans la file d'attente de la page (relevés,
 // panier, pointages), envoyée au retour du réseau. Aucune donnée personnelle (pas de fiche, de document ni de salaire).
-const MODULE_PAGES = new Set(["/haccp", "/haccp/releves", "/haccp/nettoyage", "/achats/accueil", "/achats/catalogue", "/pointeuse/borne", "/tablette"]);
+// Les pages HACCP ont leurs propres règles plus bas (haccpPage).
+const MODULE_PAGES = new Set(["/achats/accueil", "/achats/catalogue", "/pointeuse/borne", "/tablette"]);
 const inMyApp = (u) =>
-  u.pathname === "/mon-planning" || u.pathname.startsWith("/mon-planning/") || INVENTORY.test(u.pathname) || MODULE_PAGES.has(u.pathname);
+  u.pathname === "/mon-planning" || u.pathname.startsWith("/mon-planning/") || INVENTORY.test(u.pathname) || MODULE_PAGES.has(u.pathname) || inHaccp(u.pathname);
 const keptOffline = (u) => u.pathname === "/mon-planning" || INVENTORY.test(u.pathname) || MODULE_PAGES.has(u.pathname);
 self.addEventListener("install", () => self.skipWaiting());
 // Ménage (audit APP-08) : les anciens caches ALTAIR sont effacés, et les fichiers de l'application gardés pour Mon planning
 // sont limités aux plus récents (chaque mise en ligne en ajoute de nouveaux).
 const MAX_STATIC = 120;
+let dernierMenage = 0;
 async function trimStatic() {
+  if (Date.now() - dernierMenage < 60000) return;
   const c = await caches.open(MY_CACHE);
-  const keys = (await c.keys()).filter((r) => !inMyApp(new URL(r.url)));
-  for (const r of keys.slice(0, Math.max(0, keys.length - MAX_STATIC))) await c.delete(r);
+  const all = await c.keys();
+  const files = all.filter((r) => !inMyApp(new URL(r.url)));
+  if (files.length <= MAX_STATIC) return;
+  dernierMenage = Date.now();
+  // Les fichiers dont une page gardée a besoin restent (v0.896) : avant, les plus anciens partaient d'abord, donc ceux que
+  // toutes les pages partagent, et la copie s'ouvrait sans réseau avec des boutons morts.
+  const needed = new Set();
+  for (const r of all) if (inMyApp(new URL(r.url))) for (const f of filesOf(await (await c.match(r)).text())) needed.add(f);
+  const free = files.filter((r) => !needed.has(new URL(r.url).pathname));
+  for (const r of free.slice(0, files.length - MAX_STATIC)) await c.delete(r);
 }
+/** Fichiers de l'application cités par une page : balises (« /_next/static/… ») et données de React (« static/chunks/… »). */
+function filesOf(html) {
+  const out = new Set();
+  for (const m of html.matchAll(/(?:\/_next\/)?static\/(?:chunks|css|media)\/[\w./~-]+\.(?:js|css|woff2)/g))
+    out.add(m[0].startsWith("/_next/") ? m[0] : `/_next/${m[0]}`);
+  return out;
+}
+
+/* HACCP sans réseau (chantier appli HACCP du 23/12, v0.896). En chambre froide, une tuile touchée depuis l'accueil menait à
+ * une page d'erreur si l'écran n'avait pas déjà été ouvert ce jour-là. Les écrans qui savent garder une saisie sur l'appareil
+ * sont donc préparés d'avance (message envoyé par les pages HACCP), et toute autre page HACCP demandée sans réseau rend une
+ * page de secours qui propose ces écrans. Rangement : une copie par écran et par établissement (« ?e= »), la plus récente. */
+const HACCP_KEPT = new Map([
+  ["/haccp", "Aujourd'hui"],
+  ["/haccp/releves", "Relevés de température"],
+  ["/haccp/nettoyage", "Nettoyage"],
+  ["/haccp/huiles", "Huiles de friture"],
+  ["/haccp/refroidissement", "Refroidissement"],
+  ["/haccp/checklists", "Contrôles"],
+]);
+const HACCP_LIST = /^\/haccp\/checklists\/[0-9a-f-]{36}$/;
+const HACCP_FILE = /\/(?:pdf|export|fichier|photo|signature|attestation|version|document)(?:\/|$)/;
+const haccpKept = (p) => HACCP_KEPT.has(p) || HACCP_LIST.test(p);
+const inHaccp = (p) => p === "/haccp" || p.startsWith("/haccp/");
+const FRESH_MS = 20 * 60 * 1000; // une copie de moins de 20 minutes n'est pas redemandée au serveur
+const OLD_MS = 7 * 24 * 3600 * 1000;
+const dateOf = (res) => Date.parse(res.headers.get("x-altair-garde") || res.headers.get("date") || "") || 0;
+
+/** Garde une page HACCP. Rien n'est gardé pour « Qui êtes-vous ? » (sans réseau, aucun prénom ne pourrait y être choisi). */
+async function keepHaccp(url, res) {
+  if ([...url.searchParams.keys()].some((k) => k !== "e")) return null;
+  const html = await res.text();
+  if (html.includes("data-haccp-gate")) return null;
+  const headers = new Headers(res.headers);
+  for (const h of ["content-encoding", "content-length", "vary", "set-cookie"]) headers.delete(h);
+  headers.set("x-altair-garde", new Date().toISOString());
+  const c = await caches.open(MY_CACHE);
+  await c.put(url.pathname + url.search, new Response(html, { status: 200, headers }));
+  return html;
+}
+/** Dernière copie d'un écran HACCP ; jamais celle d'un autre établissement que celui demandé. */
+async function haccpCopy(url) {
+  const c = await caches.open(MY_CACHE);
+  const e = url.searchParams.get("e");
+  let best = null;
+  for (const r of await c.keys()) {
+    const u = new URL(r.url);
+    if (u.pathname !== url.pathname) continue;
+    const other = u.searchParams.get("e");
+    if (e && other && e !== other) continue;
+    const res = await c.match(r, { ignoreVary: true });
+    if (res && (!best || dateOf(res) > dateOf(best))) best = res;
+  }
+  return best;
+}
+/** Prépare les écrans du jour, l'un après l'autre, avec les fichiers qui les font marcher. */
+let preparing = false;
+async function prepareHaccp(paths) {
+  if (preparing) return;
+  preparing = true;
+  try {
+    const c = await caches.open(MY_CACHE);
+    for (const r of await c.keys())
+      if (inHaccp(new URL(r.url).pathname) && Date.now() - dateOf(await c.match(r, { ignoreVary: true })) > OLD_MS) await c.delete(r);
+    const todo = paths.map((p) => new URL(p, self.location.origin)).filter((u) => u.origin === self.location.origin && haccpKept(u.pathname));
+    const seen = new Set();
+    while (todo.length && seen.size < 16) {
+      const url = todo.shift();
+      if (seen.has(url.pathname)) continue;
+      seen.add(url.pathname);
+      const had = await haccpCopy(url);
+      let html = had && Date.now() - dateOf(had) < FRESH_MS ? await had.text() : null;
+      if (!html) {
+        const res = await fetch(url.href, { credentials: "same-origin" });
+        if (new URL(res.url).pathname === "/login") return void (await caches.delete(MY_CACHE));
+        if (!res.ok || res.redirected) continue;
+        html = await keepHaccp(url, res);
+        if (!html) return; // plus personne de choisi sur la tablette
+      }
+      for (const f of filesOf(html)) {
+        if (await c.match(f)) continue;
+        const res = await fetch(f);
+        if (res.ok) await c.put(f, res);
+      }
+      if (url.pathname === "/haccp/checklists")
+        for (const m of html.matchAll(/href="(\/haccp\/checklists\/[0-9a-f-]{36})"/g)) todo.push(new URL(m[1], self.location.origin));
+    }
+    await trimStatic();
+  } catch {
+    /* réseau perdu en route : la prochaine page HACCP ouverte reprendra */
+  } finally {
+    preparing = false;
+  }
+}
+self.addEventListener("message", (event) => {
+  const d = event.data;
+  if (d && d.type === "altair-haccp-preparer" && Array.isArray(d.paths))
+    event.waitUntil(prepareHaccp(d.paths.filter((p) => typeof p === "string" && p.startsWith("/haccp"))));
+});
+
+/** Wi-Fi affiché sans Internet : la demande reste en suspens. Passé ce délai, la copie gardée s'ouvre (2 s ensuite). */
+let slowUntil = 0;
+const patience = () => (Date.now() < slowUntil ? 2000 : 8000);
+async function fetchWithin(req, ms) {
+  const stop = new AbortController();
+  let late = false;
+  const t = setTimeout(() => {
+    late = true;
+    slowUntil = Date.now() + 60000;
+    stop.abort();
+  }, ms);
+  try {
+    const res = await fetch(req, { signal: stop.signal });
+    slowUntil = 0;
+    return res;
+  } catch (e) {
+    if (late) throw new TypeError("Délai dépassé");
+    throw e;
+  } finally {
+    clearTimeout(t);
+  }
+}
+async function haccpPage(event, url) {
+  const copy = haccpKept(url.pathname) ? await haccpCopy(url) : null;
+  try {
+    const res = await fetchWithin(event.request, copy ? patience() : 25000);
+    const landed = res.url ? new URL(res.url) : url;
+    if (res.ok && !res.redirected && haccpKept(landed.pathname)) event.waitUntil(keepHaccp(landed, res.clone()).catch(() => {}));
+    else if (landed.pathname === "/login") await caches.delete(MY_CACHE);
+    return res;
+  } catch {
+    return copy || haccpFallback(url);
+  }
+}
+const esc = (s) => s.replace(/[&<>"]/g, (x) => `&#${x.charCodeAt(0)};`);
+async function haccpFallback(url) {
+  const links = [];
+  for (const [p, label] of HACCP_KEPT) {
+    const u = new URL(p + (url.searchParams.get("e") ? `?e=${encodeURIComponent(url.searchParams.get("e"))}` : ""), self.location.origin);
+    if (p !== url.pathname && (await haccpCopy(u))) links.push(`<a href="${esc(u.pathname + u.search)}">${esc(label)}</a>`);
+  }
+  // Réponse 200 : l'appli Android remplacerait une réponse 503 par sa propre page « Pas de connexion », sans ces écrans.
+  return new Response(
+    `<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Pas de réseau</title><style>
+body{margin:0;background:#fff;color:#13213f;font:16px/1.45 system-ui,-apple-system,sans-serif}
+main{max-width:560px;margin:0 auto;padding:max(32px,calc(env(safe-area-inset-top) + 16px)) 20px 32px}
+h1{font-size:24px;margin:0 0 8px}h2{font-size:16px;margin:28px 0 12px}p{margin:0 0 20px;color:#4b5468}
+a,button{box-sizing:border-box;display:flex;align-items:center;min-height:56px;width:100%;padding:0 18px;border-radius:14px;font:inherit;font-weight:600;text-decoration:none;color:#13213f;border:1px solid #cfd5df;background:#fff;margin:0 0 10px}
+button{justify-content:center;border-color:#2c6e2f;background:#2c6e2f;color:#fff}
+</style></head><body><main data-haccp-secours><h1>Pas de réseau</h1><p>Cette page a besoin d'Internet. Elle s'ouvrira dès le retour du réseau.</p><button type="button" onclick="location.reload()">Réessayer</button>${links.length ? `<h2>Ces écrans marchent sans réseau</h2>${links.join("")}<p>Vos saisies y sont gardées sur l'appareil et partent toutes seules au retour du réseau.</p>` : ""}</main><script>addEventListener("online",function(){location.reload()})</script></body></html>`,
+    { status: 200, headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" } },
+  );
+}
+
 self.addEventListener("activate", (event) =>
   event.waitUntil((async () => {
     for (const k of await caches.keys()) if (k.startsWith("altair-") && k !== MY_CACHE) await caches.delete(k);
@@ -68,6 +233,18 @@ self.addEventListener("fetch", (event) => {
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
   if (url.pathname === "/login") { event.waitUntil(caches.delete(MY_CACHE)); return; }
+  if (inHaccp(url.pathname) && !HACCP_FILE.test(url.pathname)) {
+    if (req.mode === "navigate") return event.respondWith(haccpPage(event, url));
+    // Lien touché dans une page HACCP (navigation interne) : sur un Wi-Fi sans Internet, l'échec rendu au bout du délai fait
+    // ouvrir la page entière, donc la copie gardée ou la page de secours. Le préchargement des liens n'est pas concerné.
+    if (req.headers.get("RSC") === "1" && !req.headers.has("Next-Router-Prefetch")) {
+      event.respondWith((async () => {
+        const copy = haccpKept(url.pathname) && (await haccpCopy(url));
+        return fetchWithin(req, copy ? patience() : 25000).catch(() => Response.error());
+      })());
+      return;
+    }
+  }
   // Pages de Mon planning : réseau d'abord, copie gardée ; hors connexion, la dernière copie.
   if (req.mode === "navigate" && keptOffline(url)) {
     event.respondWith((async () => {

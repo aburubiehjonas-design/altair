@@ -1,15 +1,9 @@
 "use client";
 import { Img } from "@/components/ui/img";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { iconSrc } from "@/lib/purchasing/product-images";
+import { garderDansEcran } from "@/lib/web/volets-flottants";
 import { cn } from "./cn";
-
-/** Au téléphone, une vignette au milieu de l'écran ouvrait la grille hors du bord droit : on la recule d'autant. */
-function intoView(el: HTMLDivElement | null) {
-  if (!el) return;
-  const over = el.getBoundingClientRect().right + 8 - document.documentElement.clientWidth;
-  if (over > 0) el.style.marginLeft = `${-over}px`;
-}
 
 /**
  * Choix d'une illustration (fiches techniques v0.221, familles de produits v0.308) : la vignette ouvre une grille d'icônes
@@ -29,9 +23,30 @@ export function IconPicker({
   disabled?: boolean;
 }) {
   const [open, setOpen] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
+  const button = useRef<HTMLButtonElement>(null);
+  // Échap ou un geste ailleurs referme la grille (audit 360°, chantier 11) : elle cachait les lignes du dessous.
+  useEffect(() => {
+    if (!open) return;
+    const close = (e: Event) => {
+      if (!(e instanceof KeyboardEvent)) {
+        if (!box.current?.contains(e.target as Node)) setOpen(false);
+      } else if (e.key === "Escape") {
+        setOpen(false);
+        button.current?.focus();
+      }
+    };
+    document.addEventListener("pointerdown", close);
+    document.addEventListener("keydown", close);
+    return () => {
+      document.removeEventListener("pointerdown", close);
+      document.removeEventListener("keydown", close);
+    };
+  }, [open]);
   return (
-    <div className="relative">
+    <div ref={box} className="relative">
       <button
+        ref={button}
         type="button"
         aria-label={label}
         aria-expanded={open}
@@ -43,7 +58,9 @@ export function IconPicker({
       </button>
       {open && (
         <div
-          ref={intoView}
+          ref={(grille) => {
+            if (grille) garderDansEcran(grille);
+          }}
           className="absolute left-0 top-14 z-20 grid max-h-80 w-[min(22rem,80vw)] grid-cols-6 gap-1 overflow-y-auto rounded-2xl border border-border bg-surface p-2 shadow-float sm:grid-cols-8"
           role="listbox"
           aria-label="Icônes"

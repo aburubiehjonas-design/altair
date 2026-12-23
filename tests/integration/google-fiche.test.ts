@@ -162,6 +162,20 @@ describe("Ma fiche Google", () => {
     expect(f.completeness.todo.map((t) => t.label)).toContain("Lien vers le site");
   });
 
+  it("avis supprimés chez Google mais encore dans ALTAIR : la note et le total de Google font foi", async () => {
+    const C = schema.integrationConnections;
+    const where = eq(C.establishmentId, est);
+    const [c] = await db.select().from(C).where(where);
+    const rating = { average: 4.8, total: 3, at: "2026-12-08T07:00:00.000Z" };
+    await db
+      .update(C)
+      .set({ publicConfig: { ...(c!.publicConfig as object), rating } })
+      .where(where);
+    const f = await getGoogleFiche(A.ctx, est, TODAY, db);
+    expect(f.rating).toMatchObject({ source: "google", total: 3, average: 4.8 });
+    await db.update(C).set({ publicConfig: c!.publicConfig }).where(where);
+  });
+
   it("insightsError : motif affiché au lieu des chiffres", async () => {
     await db
       .update(schema.integrationConnections)

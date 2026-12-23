@@ -3,7 +3,7 @@
  * les documents de l'établissement (business-docs.ts : droits, confidentialité, versions gardées, audit). Une pièce tenue
  * par un module ouvert (HACCP, RH) ne se dépose pas : elle se tient dans ce module, une seule fois.
  */
-import { and, eq, isNull } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { pieceByCode, type PieceDef } from "@/lib/administratif/catalogue";
@@ -16,6 +16,7 @@ import {
   updateDocumentDetailed,
   type DocFile,
 } from "@/lib/services/finance/business-docs";
+import { readableLevels } from "@/lib/business-docs/rules";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { todayParis } from "@/lib/web/scope";
 
@@ -30,6 +31,12 @@ export interface DepositInput {
   /** « remplacer » : le fichier en cours est rangé dans les anciennes versions ; « ajouter » : côte à côte. */
   mode?: "remplacer" | "ajouter" | null;
 }
+
+/** Montant relu de la base (4 décimales) au format saisi (2). */
+const cost = (v: string | null) => (v ? v.replace(/(\.\d{2})\d+$/, "$1") : null);
+/** La date de préavis est gardée ; elle ne tombe que si la nouvelle échéance la rend impossible. */
+const keptNotice = (noticeOn: string | null, expiresOn: string | null) =>
+  noticeOn && expiresOn && noticeOn > expiresOn ? null : noticeOn;
 
 async function currentOf(ctx: AccessContext, establishmentId: string, slot: string, dbx: DB) {
   const B = schema.businessDocuments;
@@ -64,7 +71,8 @@ export async function depositPiece(ctx: AccessContext, input: DepositInput, file
   if (!file.bytes.length) throw new DocError("Choisissez un fichier.");
   const dates = { issuedOn: input.issuedOn || null, expiresOn: input.expiresOn || null };
   if (input.piece === "autre") {
-    const title = input.title?.trim() || file.fileName.replace(/\.[a-z0-9]+$/i, "");
+    const title =
+      (input.title?.trim() || file.fileName.replace(/\.[a-z0-9]+$/i, "")).slice(0, 120).trim() || "Document";
     return addDocumentDetailed(
       ctx,
       { establishmentId: est.id, category: "autre", title, sensitivity: "confidentiel", ...dates },
@@ -97,10 +105,11 @@ export async function depositPiece(ctx: AccessContext, input: DepositInput, file
         party: d.party,
         reference: d.reference,
         reminderDays: d.reminderDays,
-        annualCost: d.annualCost ? d.annualCost.replace(/(\.\d{2})\d+$/, "$1") : null,
+        annualCost: cost(d.annualCost),
         notes: d.notes,
         sensitivity: d.sensitivity as "normal",
         ...dates,
+        noticeOn: keptNotice(d.noticeOn, dates.expiresOn),
       },
       file,
       dbx,
@@ -143,13 +152,90 @@ export async function setDocumentDates(
       party: d.party,
       reference: d.reference,
       reminderDays: d.reminderDays,
-      annualCost: d.annualCost ? d.annualCost.replace(/(\.\d{2})\d+$/, "$1") : null,
+      annualCost: cost(d.annualCost),
       notes: d.notes,
       sensitivity: d.sensitivity as "normal",
       issuedOn: dates.issuedOn || null,
       expiresOn: dates.expiresOn || null,
+      noticeOn: keptNotice(d.noticeOn, dates.expiresOn || null),
     },
     null,
     dbx,
   );
+}
+
+export interface DocumentEdit {
+  title: string;
+  party?: string | null;
+  reference?: string | null;
+  issuedOn?: string | null;
+  expiresOn?: string | null;
+  noticeOn?: string | null;
+  reminderDays: string | number;
+  annualCost?: string | null;
+  notes?: string | null;
+}
+
+/** Modifie la fiche d'un document (sans toucher au fichier, à sa pièce ni à sa confidentialité). */
+export async function editDocument(ctx: AccessContext, id: string, input: DocumentEdit, dbx: DB = defaultDb) {
+  assertPermission(ctx, "documents.manage");
+  const d = await getDocument(ctx, id, todayParis(), dbx);
+  await updateDocumentDetailed(
+    ctx,
+    id,
+    {
+      ...input,
+      // Case vidée : le délai en place est gardé (0 veut dire « le jour même »).
+      reminderDays: String(input.reminderDays).trim() === "" ? d.reminderDays : input.reminderDays,
+      establishmentId: d.establishmentId,
+      category: d.category,
+      sensitivity: d.sensitivity as "normal",
+    },
+    null,
+    dbx,
+  );
+}
+
+export interface DocumentExtra {
+  annualCost: string | null;
+  notes: string | null;
+  versions: { id: string; versionNo: number; fileName: string; replacedOn: string }[];
+}
+
+/** Ce que la page Documents montre en plus de l'état : montant, notes et anciennes versions, par document en cours. */
+export async function documentExtras(
+  ctx: AccessContext,
+  establishmentId: string,
+  dbx: DB = defaultDb,
+): Promise<Map<string, DocumentExtra>> {
+  assertPermission(ctx, "documents.view");
+  const est = await requireEstablishment(ctx, establishmentId, dbx);
+  const B = schema.businessDocuments,
+    V = schema.businessDocumentVersions;
+  const scope = and(
+    eq(B.organizationId, ctx.organizationId),
+    eq(B.establishmentId, est.id),
+    inArray(B.sensitivity, readableLevels(ctx)),
+  );
+  const [docs, versions] = await Promise.all([
+    dbx.select({ id: B.id, annualCost: B.annualCost, notes: B.notes }).from(B).where(scope),
+    dbx
+      .select({
+        id: V.id,
+        documentId: V.documentId,
+        versionNo: V.versionNo,
+        fileName: V.fileName,
+        replacedAt: V.replacedAt,
+      })
+      .from(V)
+      .innerJoin(B, eq(B.id, V.documentId))
+      .where(and(scope, eq(V.organizationId, ctx.organizationId)))
+      .orderBy(desc(V.versionNo)),
+  ]);
+  const out = new Map<string, DocumentExtra>(
+    docs.map((d) => [d.id, { annualCost: cost(d.annualCost), notes: d.notes, versions: [] }]),
+  );
+  for (const { documentId, replacedAt, ...x } of versions)
+    out.get(documentId)?.versions.push({ ...x, replacedOn: todayParis(replacedAt) });
+  return out;
 }

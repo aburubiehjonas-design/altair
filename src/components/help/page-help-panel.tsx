@@ -75,7 +75,7 @@ export function PageHelpPanel({ tablet = false }: { tablet?: boolean }) {
       onClick={(e) => {
         if (e.target === dialog.current) close();
       }}
-      className="print:hidden fixed inset-x-0 bottom-0 top-auto z-50 m-0 max-h-[85dvh] w-full max-w-none overflow-hidden rounded-t-3xl border border-border bg-surface p-0 text-fg shadow-float backdrop:bg-fg/30 open:flex open:flex-col sm:inset-x-auto sm:bottom-4 sm:right-4 sm:w-[380px] sm:rounded-3xl xl:top-4 xl:max-h-none"
+      className="print:hidden fixed inset-x-0 bottom-0 top-auto z-50 m-0 max-h-[80dvh] w-full max-w-none overflow-hidden rounded-t-sheet border border-border bg-surface p-0 text-fg shadow-float backdrop:bg-fg/30 open:flex open:flex-col sm:inset-x-auto sm:bottom-4 sm:right-4 sm:w-[380px] sm:rounded-sheet xl:top-4 xl:max-h-none"
     >
       <div className="flex items-center gap-2 border-b border-border py-3 pl-5 pr-3">
         <h2
@@ -184,7 +184,7 @@ export function PageHelpPanel({ tablet = false }: { tablet?: boolean }) {
         )}
       </div>
       {!tablet && (
-        <div className="grid grid-cols-2 gap-2 border-t border-border px-5 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-3">
+        <div className="grid grid-cols-2 gap-2 border-t border-border px-5 pb-[calc(env(safe-area-inset-bottom)+0.75rem)] pt-3">
           <Link prefetch={false} href={helpHref(path)} onClick={close} className={buttonClass("secondary")}>
             Toute l&apos;aide
             <ArrowRight className="h-4 w-4 max-sm:hidden" aria-hidden />

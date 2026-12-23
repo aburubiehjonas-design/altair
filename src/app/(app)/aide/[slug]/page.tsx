@@ -54,7 +54,7 @@ export default async function GuidePage({ params }: Props) {
           )}
         </div>
       </Card>
-      <p className="my-4 text-sm text-muted">
+      <p className="mb-4 mt-4 text-sm text-muted">
         Cela ne marche pas ?{" "}
         <Link
           href={about}

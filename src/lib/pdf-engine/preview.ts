@@ -17,31 +17,33 @@ export interface PagePreview {
 }
 
 export async function previewPages(f: InputFile): Promise<PagePreview> {
-  return oneJobAtATime(() =>
-    withWorkDir(async (dir) => {
-      const p = await preparePdf(dir, 0, f);
-      if (p.info.pages > RENDER_MAX_PAGES)
-        throw new PdfEngineError(
-          `${p.info.pages} pages : miniatures affichées jusqu'à ${RENDER_MAX_PAGES} pages ; indiquez l'ordre à la main.`,
+  return oneJobAtATime(
+    () =>
+      withWorkDir(async (dir) => {
+        const p = await preparePdf(dir, 0, f);
+        if (p.info.pages > RENDER_MAX_PAGES)
+          throw new PdfEngineError(
+            `${p.info.pages} pages : miniatures affichées jusqu'à ${RENDER_MAX_PAGES} pages ; indiquez l'ordre à la main.`,
+          );
+        const r = await runEngine(
+          "pdftoppm",
+          ["-q", "-scale-to", "140", "-jpeg", "-jpegopt", "quality=70", p.viewPath, join(dir, "m")],
+          { cwd: dir },
         );
-      const r = await runEngine(
-        "pdftoppm",
-        ["-q", "-scale-to", "140", "-jpeg", "-jpegopt", "quality=70", p.path, join(dir, "m")],
-        { cwd: dir },
-      );
-      if (r.code !== 0) throw new PdfEngineError("Les miniatures n'ont pas pu être affichées.");
-      const width = String(p.info.pages).length;
-      const thumbs: string[] = [];
-      for (let i = 1; i <= p.info.pages; i++) {
-        const name = join(dir, `m-${String(i).padStart(width, "0")}.jpg`);
-        try {
-          thumbs.push(`data:image/jpeg;base64,${(await readFile(name)).toString("base64")}`);
-        } catch {
-          thumbs.push("");
+        if (r.code !== 0) throw new PdfEngineError("Les miniatures n'ont pas pu être affichées.");
+        const width = String(p.info.pages).length;
+        const thumbs: string[] = [];
+        for (let i = 1; i <= p.info.pages; i++) {
+          const name = join(dir, `m-${String(i).padStart(width, "0")}.jpg`);
+          try {
+            thumbs.push(`data:image/jpeg;base64,${(await readFile(name)).toString("base64")}`);
+          } catch {
+            thumbs.push("");
+          }
         }
-      }
-      return { pages: p.info.pages, thumbs, textPages: p.info.textPages, passwordKind: p.info.passwordKind };
-    }),
+        return { pages: p.info.pages, thumbs, textPages: p.info.textPages, passwordKind: p.info.passwordKind };
+      }),
+    "court",
   );
 }
 
@@ -59,42 +61,47 @@ export interface PageRender {
 
 /** Une page en grand pour l'outil « Modifier » (v0.683) : rendu Poppler à 100 ppp, rien n'est gardé. */
 export async function renderPage(f: InputFile, page: number): Promise<PageRender> {
-  return oneJobAtATime(() =>
-    withWorkDir(async (dir) => {
-      const p = await preparePdf(dir, 0, f);
-      const n = Math.min(Math.max(1, Math.floor(page) || 1), p.info.pages);
-      const r = await runEngine(
-        "pdftoppm",
-        [
-          "-q",
-          "-f",
-          String(n),
-          "-l",
-          String(n),
-          "-r",
-          "100",
-          "-singlefile",
-          "-jpeg",
-          "-jpegopt",
-          "quality=80",
-          p.path,
-          join(dir, "page"),
-        ],
-        { cwd: dir },
-      );
-      if (r.code !== 0) throw new PdfEngineError("Cette page n'a pas pu être affichée.");
-      const data = await readFile(join(dir, "page.jpg"));
-      const { width, height } = jpegSize(data);
-      const lines = await readTextLines(dir, p.path, n);
-      return {
-        page: n,
-        pages: p.info.pages,
-        image: `data:image/jpeg;base64,${data.toString("base64")}`,
-        widthPt: (width * 72) / 100,
-        heightPt: (height * 72) / 100,
-        lines,
-      };
-    }),
+  return oneJobAtATime(
+    () =>
+      withWorkDir(async (dir) => {
+        const p = await preparePdf(dir, 0, f);
+        const n = Math.min(Math.max(1, Math.floor(page) || 1), p.info.pages);
+        const r = await runEngine(
+          "pdftoppm",
+          [
+            "-q",
+            "-f",
+            String(n),
+            "-l",
+            String(n),
+            "-r",
+            "100",
+            "-singlefile",
+            "-jpeg",
+            "-jpegopt",
+            "quality=80",
+            p.viewPath,
+            join(dir, "page"),
+          ],
+          { cwd: dir },
+        );
+        if (r.code !== 0) throw new PdfEngineError("Cette page n'a pas pu être affichée.");
+        const data = await readFile(join(dir, "page.jpg"));
+        const { width, height } = jpegSize(data);
+        // Page recadrée : un texte rogné reste dans le fichier mais n'est pas à l'écran, il ne se propose donc pas.
+        const lines = (await readTextLines(dir, p.viewPath, n)).filter(
+          (l) => l.x + l.w > 0 && l.y + l.h > 0 && l.x < 1 && l.y < 1,
+        );
+        return {
+          page: n,
+          pages: p.info.pages,
+          image: `data:image/jpeg;base64,${data.toString("base64")}`,
+          widthPt: (width * 72) / 100,
+          heightPt: (height * 72) / 100,
+          lines,
+        };
+      }),
+    "court",
   );
 }
 

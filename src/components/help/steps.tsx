@@ -5,10 +5,7 @@ import type { GlossaryTerm, HelpGuide } from "@/lib/help/types";
 export function StepText({ text }: { text: string }) {
   return text.split(/(«\s*[^»]+?\s*»)/).map((part, i) =>
     part.startsWith("«") ? (
-      <strong
-        key={i}
-        className="rounded-md border border-border bg-surface-2 px-1.5 py-0.5 font-semibold text-fg [box-decoration-break:clone]"
-      >
+      <strong key={i} className="rounded-md border border-border bg-surface-2 px-1.5 py-0.5 font-semibold text-fg">
         {part.slice(1, -1).trim()}
       </strong>
     ) : (
@@ -26,7 +23,7 @@ export function GuideSteps({ guide }: { guide: Pick<HelpGuide, "steps" | "tip"> 
           <li key={s} className="flex gap-3">
             <span
               aria-hidden
-              className="num mt-px grid h-7 w-7 shrink-0 place-items-center rounded-full bg-accent text-meta font-bold text-white"
+              className="num mt-0.5 grid h-7 w-7 shrink-0 place-items-center rounded-full bg-accent text-meta font-bold text-white"
             >
               {i + 1}
             </span>

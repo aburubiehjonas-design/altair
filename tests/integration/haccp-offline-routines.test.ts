@@ -106,4 +106,19 @@ describe("Nettoyage et listes saisis sans réseau (H-12)", () => {
       );
     expect(runs).toHaveLength(1);
   });
+  it("liste envoyée en ligne puis renvoyée depuis l'appareil (Wi-Fi sans Internet) : comptée une seule fois", async () => {
+    const ref = "44444444-4444-4444-8444-444444444444";
+    const input = { templateId: tpl, answers: [{ answer: "oui" as const }, { answer: "oui" as const }] };
+    const online = await submitChecklist(A.ctx, { ...input, clientRef: ref }, db, {}, now);
+    const kept = await submitChecklist(
+      A.ctx,
+      { ...input, offline: { at: "2026-12-14T14:00:00.000Z", clientRef: ref } },
+      db,
+      {},
+      now,
+    );
+    expect(kept.id).toBe(online.id);
+    const bad = await submitChecklist(A.ctx, { ...input, clientRef: "pas-un-uuid" }, db, {}, now);
+    expect(bad.clientRef).toBeNull();
+  });
 });
