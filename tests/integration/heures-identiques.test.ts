@@ -1,0 +1,111 @@
+/** Audit RH du 23/12 (tour 3) : les heures d'un salarié sont les mêmes sur toutes les pages et dans les exports. */
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { eq } from "drizzle-orm";
+import { db, pool, schema } from "@/lib/db/pool";
+import { createCompany, createEstablishment } from "@/lib/services/account/structure";
+import { loadAccessContext } from "@/lib/services/core/access";
+import { grantEmployeeAccess } from "@/lib/services/team/employee-space";
+import { myMonthHours } from "@/lib/services/team/my-counters";
+import { payrollMonth } from "@/lib/services/team/payroll";
+import { createShift, monthPlanningData, setWeekPublished, validateShift } from "@/lib/services/team/planning";
+import { presenceSheet } from "@/lib/services/team/presence-sheet";
+import { createEmployee } from "@/lib/services/team/team";
+import { makeTenant, resetTestDatabase } from "./helpers";
+
+let A: Awaited<ReturnType<typeof makeTenant>>, est: string, emp: string;
+
+/** Pointage à une heure de Paris (juin : UTC + 2). */
+const punch = (day: string, kind: "in" | "out", hhmm: string) =>
+  db.insert(schema.clockEvents).values({
+    organizationId: A.org.id,
+    establishmentId: est,
+    employeeId: emp,
+    kind,
+    at: new Date(`${day}T${hhmm}:00+02:00`),
+    day,
+    source: "borne",
+    status: "ok",
+    createdBy: A.ctx.userId,
+  });
+
+beforeAll(async () => {
+  await resetTestDatabase();
+  A = await makeTenant("Heures");
+  const co = await createCompany(A.ctx, { legalName: "Heures SAS" });
+  est = (await createEstablishment(A.ctx, { companyId: co.id, name: "Heures Paris" })).id;
+  emp = (
+    await createEmployee(A.ctx, {
+      establishmentId: est,
+      team: "Salle",
+      firstName: "Nora",
+      birthName: "Exemple",
+      email: "nora.heures@test.local",
+      contract: { kind: "cdi", startDate: "2026-01-01", position: "Serveur", weeklyHours: "35", hourlyRateGross: "13" },
+    })
+  ).id;
+  await grantEmployeeAccess(A.ctx, emp, undefined, ["planning"], "soleil75-paris");
+  const shift = (date: string, startTime: string, endTime: string) =>
+    createShift(A.ctx, { establishmentId: est, employeeId: emp, date, startTime, endTime, team: "Salle" });
+  // Juin 2026 commence un lundi : la semaine de paie et le mois civil se recouvrent. Semaine du 1er publiée.
+  const validated = await shift("2026-06-01", "10:00", "15:00");
+  await validateShift(A.ctx, validated.id, { actualStart: "10:00", actualEnd: "16:00", actualBreakMinutes: 0 }); // 6 h
+  await shift("2026-06-02", "10:00", "15:00"); // prévu 5 h, pointé 7 h, pas validé
+  await punch("2026-06-02", "in", "10:00");
+  await punch("2026-06-02", "out", "17:00");
+  await shift("2026-06-03", "10:00", "14:00"); // prévu 4 h, sans pointage
+  await punch("2026-06-04", "in", "18:00"); // venu sans être prévu : 3 h
+  await punch("2026-06-04", "out", "21:00");
+  // Deux services : midi validé (2 h), soir pas pointé (4 h prévues).
+  const noon = await shift("2026-06-05", "11:00", "14:00");
+  await validateShift(A.ctx, noon.id, { actualStart: "11:00", actualEnd: "13:00", actualBreakMinutes: 0 });
+  await shift("2026-06-05", "18:00", "22:00");
+  await setWeekPublished(A.ctx, est, "2026-06-01", true);
+});
+afterAll(async () => {
+  await pool.end();
+});
+
+describe("mêmes heures partout", () => {
+  const TOTAL = (6 + 7 + 4 + 3 + 6) * 60;
+
+  it("préparation de la paie, planning du mois de la comptable et Mon espace donnent le même total", async () => {
+    const pay = (await payrollMonth(A.ctx, est, "2026-06")).rows.find((r) => r.employee.id === emp)!;
+    expect(pay.workedMin).toBe(TOTAL);
+
+    const grid = await monthPlanningData(A.ctx, est, "2026-06");
+    const row = grid.groups[0]!.rows[0]!;
+    expect(row.cells.slice(0, 5).map((c) => c.text)).toEqual(["6h", "7h", "4h", "3h", "6h"]);
+    expect(row).toMatchObject({ hours: "26h", workedDays: 5 });
+
+    const [e] = await db
+      .select({ userId: schema.employees.userId })
+      .from(schema.employees)
+      .where(eq(schema.employees.id, emp));
+    const mine = (await myMonthHours((await loadAccessContext(e!.userId!, A.org.id))!, "2026-06"))!;
+    expect(mine).toMatchObject({
+      total: TOTAL,
+      validated: 8 * 60,
+      clocked: 10 * 60,
+      planned: 8 * 60,
+      workedDays: 5,
+    });
+    expect(mine.weeks[0]!.minutes).toBe(TOTAL);
+  });
+
+  it("feuille de présence : heures validées comme la paie, nuit du changement d'heure comprise", async () => {
+    // Nuit du 24 au 25 octobre 2026 : à 3 h on revient à 2 h, le service de 20 h à 4 h dure 9 h.
+    const s = await createShift(A.ctx, {
+      establishmentId: est,
+      employeeId: emp,
+      date: "2026-10-24",
+      startTime: "20:00",
+      endTime: "04:00",
+      team: "Salle",
+    });
+    await validateShift(A.ctx, s.id, { actualStart: "20:00", actualEnd: "04:00", actualBreakMinutes: 0 });
+    const pay = (await payrollMonth(A.ctx, est, "2026-10")).rows.find((r) => r.employee.id === emp)!;
+    const sheet = await presenceSheet(A.ctx, est, "mois", "2026-10-24");
+    expect(pay.workedMin).toBe(9 * 60);
+    expect(sheet.rows[0]!.workedMin).toBe(pay.workedMin);
+  });
+});
