@@ -31,6 +31,7 @@ import { resolveSupplierFamily, supplierFamilyOptions } from "@/lib/purchasing/s
 import { DomainError } from "@/lib/errors";
 import { isCalendarDay } from "@/lib/format/date-heure";
 import { refreshCreditSettlementUnchecked } from "@/lib/services/finance/credit-receipts";
+import { motifSaisi } from "@/lib/format/motif";
 
 export class PurchaseError extends DomainError {}
 
@@ -827,7 +828,7 @@ export async function createInvoice(ctx: AccessContext, input: InvoiceInput, dbx
 
 export async function cancelInvoice(ctx: AccessContext, input: { id: string; reason: string }, dbx: DB = defaultDb) {
   assertPermission(ctx, "purchases.cancel");
-  const reason = input.reason.trim();
+  const reason = motifSaisi(input.reason);
   if (reason.length < 3) throw new PurchaseError("Un motif d'annulation est obligatoire.");
   const [before] = await dbx
     .select()

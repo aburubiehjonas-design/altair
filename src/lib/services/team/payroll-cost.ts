@@ -34,6 +34,7 @@ import { assertPeriodOpen, closedMonthsIn, monthBounds as monthBoundsOf } from "
 import { BOOKS_CHARGE_RATE_NOTE, chargeRateFromBooks, type BooksPayrollMonth } from "@/lib/finance/books-payroll";
 import { DomainError } from "@/lib/errors";
 import { isCalendarDay } from "@/lib/format/date-heure";
+import { motifSaisi } from "@/lib/format/motif";
 
 export class PayrollParametersError extends DomainError {}
 
@@ -626,7 +627,7 @@ export async function deletePayrollParameterVersion(
   dbx: DB = defaultDb,
 ) {
   assertPermission(ctx, "budget.manage");
-  const reason = input.reason.trim();
+  const reason = motifSaisi(input.reason);
   if (reason.length < 3) throw new PayrollParametersError("Un motif est obligatoire.");
   if (!z.string().uuid().safeParse(input.id).success)
     throw new PayrollParametersError("Version introuvable.", { code: "introuvable" });
