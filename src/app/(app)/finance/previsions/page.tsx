@@ -34,6 +34,7 @@ import { loadScope } from "../../scope-data";
 import { pluriel } from "@/lib/format/pluriel";
 import { SubmitOnChange } from "@/components/ui/submit-on-change";
 import { isCalendarDay } from "@/lib/format/date-heure";
+import { isMonthKey, param } from "@/lib/web/params";
 
 export const metadata: Metadata = { title: "Prévisions" };
 
@@ -55,7 +56,7 @@ const MONTHS = [
 const monthLabel = (m: string) => `${MONTHS[Number(m.slice(5, 7)) - 1]} ${m.slice(0, 4)}`;
 const fmtDay = (d: string) => d.split("-").reverse().join("/");
 const eur = (v: string | null) => (v === null ? "—" : formatEUR(Money.of(v)));
-const str = (v: string | string[] | undefined) => (typeof v === "string" ? v : "");
+const str = param;
 const LEVERS: { key: keyof SimulationLevers; param: string; label: string; hint: string; placeholder: string }[] = [
   { key: "pricePct", param: "p", label: "Prix de vente (%)", hint: "ex. 5 pour +5 %", placeholder: "0" },
   { key: "coversPct", param: "c", label: "Couverts (%)", hint: "ex. -10", placeholder: "0" },
@@ -104,7 +105,7 @@ export default async function PrevisionsPage({
   const start = isCalendarDay(str(sp.d)) ? str(sp.d) : today;
   const horizon = HORIZONS.find((h) => String(h) === str(sp.h)) ?? 14;
   const prevMonth = addDays(`${today.slice(0, 7)}-01`, -1).slice(0, 7);
-  const month = /^\d{4}-(0[1-9]|1[0-2])$/.test(str(sp.m)) ? str(sp.m) : prevMonth;
+  const month = isMonthKey(str(sp.m)) ? str(sp.m) : prevMonth;
   const refPeriod = monthOf(`${month}-01`);
   const raw: SimulationLevers = Object.fromEntries(LEVERS.map((l) => [l.key, str(sp[l.param]) || null]));
 

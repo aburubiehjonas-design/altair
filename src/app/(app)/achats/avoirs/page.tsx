@@ -15,6 +15,7 @@ import { Money, formatEUR } from "@/lib/finance";
 import { Badge, Card, EmptyState, PageHeader, Select, buttonClass, tableClass } from "@/components/ui/primitives";
 import { loadScope } from "../../scope-data";
 import { creditTone } from "./ui";
+import { param } from "@/lib/web/params";
 
 export const metadata: Metadata = { title: "Demandes d'avoir" };
 const day = (d: string | null) => (d ? d.split("-").reverse().join("/") : "—");
@@ -27,7 +28,7 @@ export default async function CreditRequestsPage({
   const s = await requirePage("purchases.view");
   const sp = await searchParams;
   const scope = await loadScope(s.ctx, sp);
-  const status = typeof sp.statut === "string" ? sp.statut : "";
+  const status = param(sp.statut);
   const supplierId = typeof sp.fournisseur === "string" ? sp.fournisseur : "";
   const [rows, all, suppliers] = await Promise.all([
     listCreditRequests(s.ctx, scope.establishmentIds, {
