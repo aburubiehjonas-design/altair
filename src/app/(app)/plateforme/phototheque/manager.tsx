@@ -444,6 +444,7 @@ export function LibraryManager({
         {open?.kind === "add" && (
           <form
             key={open.name ?? "new"}
+            data-gros-fichiers
             onSubmit={(e) => void addProduct(e)}
             className="space-y-4"
             data-library-add-form

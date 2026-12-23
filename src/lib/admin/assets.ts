@@ -6,7 +6,7 @@
  *   tout ce qui sort d'ici est une estimation, jamais un résultat comptable.
  * - Montants en chaînes décimales (Money), jamais de flottants.
  */
-import { Money, toDecimal } from "@/lib/finance";
+import { Money } from "@/lib/finance";
 import { addDays, addMonthsClamped } from "@/lib/finance/recurrence";
 
 export const ASSET_CATEGORIES = [
@@ -145,7 +145,3 @@ export function leaseRemaining(l: Lease, today: string): { months: number; remai
     .add(Money.of(l.leaseResidualHt ?? "0"));
   return { months, remainingHt: total.toFixed(), ended: false };
 }
-
-/** Une facture d'achat (HT) atteint-elle le seuil d'immobilisation ? */
-export const reachesAssetThreshold = (totalHt: string) =>
-  toDecimal(totalHt, "Total HT").gte(toDecimal(ASSET_THRESHOLD_HT));

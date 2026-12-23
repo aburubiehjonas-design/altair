@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, useTransition } from "react";
 import { Building2, Loader2 } from "lucide-react";
 import { lookupSiretAction, type SiretLookupResult } from "@/app/(app)/administration/siret-actions";
 import type { CompanyFacts } from "@/lib/structure/company-facts";
+import { estCoupureReseau } from "@/lib/web/coupure-reseau";
 
 /** Champs de la fiche que l'annuaire peut remplir. */
 export type FillKey =
@@ -95,7 +96,14 @@ export function SiretAutofill({
       if (!(n.length === 14 || (allowSiren && n.length === 9)) || n === last.current) return;
       last.current = n;
       start(async () => {
-        const r = await cfg.current.lookup(n);
+        // Réseau coupé : le formulaire en cours reste à l'écran, à remplir à la main ou à réessayer.
+        const r = await cfg.current.lookup(n).catch((e: unknown) => {
+          if (!estCoupureReseau(e)) throw e;
+          return {
+            ok: false as const,
+            error: "Pas de connexion : retapez le SIRET plus tard ou remplissez à la main.",
+          };
+        });
         if (!r.ok) {
           last.current = null;
           setFacts(null);

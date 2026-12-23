@@ -14,6 +14,7 @@ import {
   type DirectoryRecord,
 } from "@/lib/structure/company-directory";
 import { compactDigits } from "@/lib/structure/identifiers";
+import { isNaf2025, isOutdatedApe } from "@/lib/structure/naf";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { writeAudit } from "@/lib/services/core/audit";
 
@@ -55,6 +56,8 @@ export async function prefillEstablishmentFromSiret(
   if (compactDigits(est.siret) !== record.siret) estSet.siret = record.siret;
   for (const k of ["addressLine", "postalCode", "city", "apeCode", "idcc"] as const)
     if (!est[k] && record[k]) estSet[k] = record[k];
+  // Ancien code APE (NAF rév. 2) : remplacé par celui que l'INSEE a attribué le 1er janvier 2027.
+  if (isOutdatedApe(est.apeCode) && isNaf2025(record.apeCode)) estSet.apeCode = record.apeCode;
   const coSet: Partial<typeof C.$inferInsert> = {};
   if (company && !company.siren) {
     coSet.siren = record.siren;

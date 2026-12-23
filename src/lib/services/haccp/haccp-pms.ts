@@ -378,7 +378,7 @@ export async function validatePms(
     const missing = plan.sections.filter((x) => x.status === "manquant");
     if (missing.length)
       throw new HaccpError(
-        `Plan incomplet : ${missing.length} section(s) avec donnée manquante (${missing.map((x) => `${x.number}. ${x.title}`).join(", ")}). Complétez-les avant de valider.`,
+        `Plan incomplet : ${pluriel(missing.length, "section")} avec donnée manquante (${missing.map((x) => `${x.number}. ${x.title}`).join(", ")}). Complétez-les avant de valider.`,
       );
     const V = schema.haccpPmsVersions;
     const [{ last }] = (await tx

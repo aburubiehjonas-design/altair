@@ -1,4 +1,5 @@
 "use client";
+import { sansCoupure } from "@/lib/web/coupure-reseau";
 import { Img } from "@/components/ui/img";
 import { useActionState, useEffect, useRef, useState } from "react";
 import {
@@ -34,7 +35,7 @@ export function IssueForm({
   severities: readonly Opt[];
   selected?: string;
 }) {
-  const [s, dispatch, pending] = useActionState(reportIssueAction, idle);
+  const [s, dispatch, pending] = useActionState(sansCoupure(reportIssueAction), idle);
   const [eq, setEq] = useState(selected ?? "");
   const [sev, setSev] = useState("genant");
   const [photo, setPhoto] = useState<Blob | null>(null);
