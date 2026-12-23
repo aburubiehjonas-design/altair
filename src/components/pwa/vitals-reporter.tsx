@@ -33,15 +33,18 @@ function push(i: Item) {
   if (queue.length >= 30) flush();
 }
 
+/** Fonction fixe, jamais recréée : Next s'abonne de nouveau à chaque nouvelle fonction, et chaque mesure partait deux fois. */
+const mesurer: Parameters<typeof useReportWebVitals>[0] = (m) => {
+  if (m.name === "LCP" || m.name === "INP" || m.name === "CLS" || m.name === "FCP" || m.name === "TTFB")
+    push({
+      metric: m.name,
+      path: location.pathname,
+      value: Math.round(m.value * (m.name === "CLS" ? 1000 : 1)) / (m.name === "CLS" ? 1000 : 1),
+    });
+};
+
 export function VitalsReporter() {
-  useReportWebVitals((m) => {
-    if (m.name === "LCP" || m.name === "INP" || m.name === "CLS" || m.name === "FCP" || m.name === "TTFB")
-      push({
-        metric: m.name,
-        path: location.pathname,
-        value: Math.round(m.value * (m.name === "CLS" ? 1000 : 1)) / (m.name === "CLS" ? 1000 : 1),
-      });
-  });
+  useReportWebVitals(mesurer);
   useEffect(() => {
     const onError = (e: ErrorEvent) =>
       signalerErreur(e.error ?? e.message, e.filename ? ` (${e.filename.split("/").pop()}:${e.lineno})` : "");

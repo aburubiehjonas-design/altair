@@ -13,6 +13,14 @@ export default async function parcours({ browser, step, shot, loginAs }) {
     await g.page.waitForLoadState("networkidle");
     if ((await g.page.locator("[data-fine-access]").getAttribute("open")) === null)
       await g.page.locator("[data-custom-access]").click();
+    // Audit 360°, chantier 11 : ouvert, le réglage fin poussait la page de 200 px (liste des profils au libellé très long).
+    const taille = g.page.viewportSize();
+    await g.page.setViewportSize({ width: 1024, height: 768 });
+    const deborde = await g.page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    );
+    assert.ok(deborde <= 1, `le réglage fin déborde de ${deborde} px`);
+    if (taille) await g.page.setViewportSize(taille);
     const box = g.page.locator('[data-permission="bank.view"] input');
     assert.equal(await box.isChecked(), false);
     await box.check();

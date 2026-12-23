@@ -421,7 +421,10 @@ async function payrollCostInputsUncached(
   };
 }
 
-/** Versions des paramètres d'un établissement, la plus récente d'abord. */
+/**
+ * Versions des paramètres d'un établissement, la plus récente d'abord.
+ * Mêmes droits que le suivi de la masse salariale : « finance.view » ou « team.sensitive » (rôle RH, dont la page plantait).
+ */
 export async function getPayrollParameters(ctx: AccessContext, establishmentId: string, dbx: DB = defaultDb) {
   // Même règle que getPayrollTracking : le rôle RH (« team.sensitive ») lit RH › Masse salariale sans la Finance.
   if (!hasPermission(ctx, "team.sensitive")) assertPermission(ctx, "finance.view");

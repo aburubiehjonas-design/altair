@@ -3,6 +3,7 @@ import type { Metadata, Viewport } from "next";
 import { cookies, headers } from "next/headers";
 import { Inter } from "next/font/google";
 import { themeInitScript } from "@/components/shell/theme-toggle";
+import { saisiePrecoceScript } from "@/lib/web/saisie-precoce";
 import { NoZoom } from "@/components/shell/no-zoom";
 import { ConfirmHost } from "@/components/ui/confirm-dialog";
 import { FileWeightGuard } from "@/components/ui/file-weight-guard";
@@ -72,6 +73,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
     <html lang="fr" data-theme="light" suppressHydrationWarning>
       <head>
         <script nonce={nonce} dangerouslySetInnerHTML={{ __html: themeInitScript }} />
+        <script nonce={nonce} dangerouslySetInnerHTML={{ __html: saisiePrecoceScript }} />
         {iosApp && <script nonce={nonce} dangerouslySetInnerHTML={{ __html: iosTextSizeScript }} />}
       </head>
       <body className={`${inter.variable} ${inter.className}`}>

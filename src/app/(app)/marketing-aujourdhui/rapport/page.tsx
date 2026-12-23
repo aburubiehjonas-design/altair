@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { todayParis } from "@/lib/web/scope";
@@ -25,6 +26,8 @@ export default async function MonthlyReportPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const s = await requirePage();
+  if (!hasPermission(s.ctx, "marketing.view") && !hasPermission(s.ctx, "reviews.view"))
+    redirect("/acces-refuse?permission=marketing.view");
   const sp = await searchParams;
   const scope = await loadScope(s.ctx, sp, { allowAll: false });
   const est = scope.establishments.find((e) => e.id === scope.selection) ?? scope.establishments[0];
