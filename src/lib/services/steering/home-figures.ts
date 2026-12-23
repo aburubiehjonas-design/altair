@@ -1,0 +1,298 @@
+/**
+ * Chiffres clés de l'accueil (audit 360°, chantier 08). Lecture seule : « finance.view » et « sales.view » (comme « Mon
+ * argent »), pack Finance, filtrage par organisation et contrôle de chaque établissement dans les services appelés. Aucun
+ * calcul financier nouveau : mêmes services, même comparaison que « Mon argent », donc les mêmes montants à période égale.
+ */
+import { and, eq, inArray } from "drizzle-orm";
+import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
+import { hasPermission, type AccessContext } from "@/lib/auth/permissions";
+import type { PackCode } from "@/lib/modules/packs";
+import {
+  Money,
+  comparisonPeriod,
+  moneyCards,
+  toDecimal,
+  type Figure,
+  type MoneyCard,
+  type OperatingResult,
+  type Period,
+} from "@/lib/finance";
+import { addDaysIso, monthOf } from "@/lib/reports/period";
+import { closedDaysPeriod } from "@/lib/web/scope";
+import { frDate } from "@/lib/home/dates";
+import {
+  closedWeekdays,
+  dayFigure,
+  goalShare,
+  lastSalesDay,
+  monthLanding,
+  tileChange,
+  tileValue,
+  wholeEuros,
+  type HomeTile,
+} from "@/lib/home/figures";
+import { pluriel } from "@/lib/format/pluriel";
+import { purchasesGap } from "@/lib/finance/purchases-check";
+import { getOperatingResult } from "@/lib/services/steering/reporting";
+import { dailyActuals, revenueForecast } from "@/lib/services/finance/forecast";
+import { laborAlertThresholds } from "@/lib/services/team/payroll-cost";
+import { yearCompareMode } from "@/lib/services/team/my-money";
+
+export interface HomeFigures {
+  tiles: HomeTile[];
+  /** Période des chiffres du mois (jours terminés seulement) et la même un an avant. */
+  period: Period;
+  previous: Period;
+  monthName: string;
+  /** Aucune vente connue : l'accueil propose de relier la caisse au lieu de huit « Donnée manquante ». */
+  noSales: boolean;
+}
+
+/** L'accueil montre-t-il des chiffres à cette personne ? */
+export const canSeeHomeFigures = (ctx: AccessContext, packs: readonly PackCode[]) =>
+  packs.includes("finance") && hasPermission(ctx, "finance.view") && hasPermission(ctx, "sales.view");
+
+const NO_LOSS = { amountHt: null, count: 0, unvalued: 0, lastAt: null };
+const card = (cards: readonly MoneyCard[], key: MoneyCard["key"]) => cards.find((c) => c.key === key)!;
+
+export async function homeFigures(
+  ctx: AccessContext,
+  packs: readonly PackCode[],
+  establishmentIds: string[],
+  today: string,
+  dbx: DB = defaultDb,
+): Promise<HomeFigures | null> {
+  if (!canSeeHomeFigures(ctx, packs) || !establishmentIds.length) return null;
+  const period = closedDaysPeriod(today);
+  const previous = comparisonPeriod(period, yearCompareMode(period))!;
+  const month = monthOf(today);
+  // Six semaines pour reconnaître les jours de fermeture, et tout le mois en cours.
+  const recent: Period = { from: [addDaysIso(today, -43), month.from].sort()[0]!, to: today };
+  const [cur, prev, rows, forecast, goals, thresholds] = await Promise.all([
+    getOperatingResult(ctx, establishmentIds, period, dbx),
+    getOperatingResult(ctx, establishmentIds, previous, dbx),
+    dailyActuals(ctx, establishmentIds, recent, dbx),
+    // Depuis le 1er : un restaurant dont les ventes arrivent en retard a aussi une prévision pour les jours non reçus.
+    revenueForecast(ctx, establishmentIds, month, dbx),
+    monthGoals(ctx, establishmentIds, month.from, dbx),
+    laborAlertThresholds(ctx, establishmentIds, today, dbx),
+  ]);
+  const now = moneyCards(cur, NO_LOSS),
+    before = moneyCards(prev, NO_LOSS);
+  const e = establishmentIds.length === 1 ? establishmentIds[0]! : "all";
+  const q = `e=${e}&from=${period.from}&to=${period.to}`;
+  const money = `/finance/mon-argent?${q}`;
+  const tiles: HomeTile[] = [];
+
+  /* 1. Dernier jour reçu */
+  const { lastSyncAt, computedAt, isDemo } = cur.revenueHt;
+  const meta = { lastSyncAt, computedAt, isDemo };
+  const last = lastSalesDay(rows, today, meta);
+  if (last) {
+    const ref = addDaysIso(last.date, -364);
+    // Les mêmes restaurants des deux côtés : un restaurant sans ventes ce jour-là ne fausse pas l'évolution.
+    const lastYear = await dailyActuals(ctx, last.establishmentIds, { from: ref, to: ref }, dbx);
+    const partial = last.establishmentIds.length < establishmentIds.length;
+    tiles.push({
+      key: "ca-jour",
+      label: last.date === addDaysIso(today, -1) ? "Ventes d'hier" : `Ventes du ${frDate(last.date, "jour")}`,
+      figure: last.figure,
+      second: null,
+      change: tileChange(last.figure, dayFigure(lastYear, ref, meta)),
+      note: partial ? `${pluriel(last.establishmentIds.length, "restaurant")} sur ${establishmentIds.length}` : null,
+      alert: false,
+      href: `/finance/mon-argent?e=${e}&from=${last.date}&to=${last.date}`,
+    });
+  } else
+    tiles.push({
+      key: "ca-jour",
+      label: "Ventes d'hier",
+      figure: dayFigure([], addDaysIso(today, -1), meta),
+      second: null,
+      change: null,
+      note: "aucune vente reçue depuis 6 semaines",
+      alert: true,
+      href: money,
+    });
+
+  /* 2 à 5. Le mois, jours terminés seulement */
+  const revenue = card(now, "revenue").amount;
+  const late = last && last.date < period.to ? `ventes reçues jusqu'au ${frDate(last.date, "court")}` : null;
+  const monthName = frDate(period.from, "mois");
+  tiles.push({
+    key: "ca-mois",
+    label: `Ventes de ${monthName}`,
+    figure: revenue,
+    second: null,
+    change: tileChange(revenue, card(before, "revenue").amount),
+    note: late,
+    alert: !!late,
+    href: money,
+  });
+  // Factures d'achat pas encore toutes arrivées : résultat, achats et coûts principaux ne se comparent pas à l'an dernier.
+  const gap = purchasesIncomplete(now, before);
+  const incomplete = "factures d'achat incomplètes";
+  const profit = card(now, "profit");
+  tiles.push({
+    key: "resultat",
+    label: "Résultat estimé",
+    figure: profit.amount,
+    second: profit.share,
+    change: gap ? null : tileChange(profit.amount, card(before, "profit").amount),
+    // Un résultat calculé sans les salaires ou sans toutes les factures est trop beau : la tuile le dit.
+    note: gap ? incomplete : resultCaveat(cur),
+    alert: profit.amount.value !== null && Money.of(profit.amount.value).isNegative(),
+    href: `/finance/resultat?${q}`,
+  });
+
+  /* Prévu aujourd'hui */
+  const day = forecast.days.find((d) => d.date === today);
+  if (day)
+    tiles.push({
+      key: "prevu-jour",
+      label: "Prévu aujourd'hui",
+      figure: day.revenue,
+      second: null,
+      change: null,
+      note: day.closed
+        ? "fermé"
+        : day.reservedCovers
+          ? pluriel(day.reservedCovers, "couvert réservé")
+          : day.revenue.value === null
+            ? "il faut un an de ventes"
+            : null,
+      alert: false,
+      href: `/finance/previsions?e=${e}`,
+    });
+
+  const pay = card(now, "payroll");
+  const limit = commonThreshold(establishmentIds, thresholds);
+  const over = limit !== null && pay.share?.value != null && toDecimal(pay.share.value).gt(toDecimal(limit));
+  tiles.push(
+    ratioTile("salaires", "Masse salariale", pay, card(before, "payroll"), {
+      href: `/finance/masse-salariale?${q}`,
+      alert: over,
+      note: limit === null ? null : `seuil ${tileValue({ ...pay.share!, value: trim(limit) })}`,
+    }),
+    ratioTile("achats", "Achats", card(now, "purchases"), gap ? null : card(before, "purchases"), {
+      href: money,
+      note: gap ? "factures incomplètes" : null,
+    }),
+    primeTile(cur, gap ? null : prev, money),
+  );
+
+  /* Fin de mois */
+  const from = new Map(
+    establishmentIds.map((id) => {
+      const received = rows
+        .filter((r) => r.establishmentId === id && r.date >= month.from && r.date < today)
+        .map((r) => r.date)
+        .sort()
+        .at(-1);
+      return [id, received ? addDaysIso(received, 1) : month.from] as const;
+    }),
+  );
+  const closed = new Map(establishmentIds.map((id) => [id, closedWeekdays(rows, id, today)] as const));
+  const landing = monthLanding({ month, from, actuals: rows, forecast, closed });
+  const share = goalShare(landing.value, goals);
+  tiles.push({
+    key: "fin-mois",
+    label: `Fin ${frDate(month.from, "mois")} (prévu)`,
+    figure: landing,
+    second: null,
+    change: null,
+    note:
+      goals === null
+        ? "pas d'objectif fixé"
+        : share === null
+          ? `objectif ${wholeEuros(goals)}`
+          : `${share} % de l'objectif (${wholeEuros(goals)})`,
+    alert: share !== null && toDecimal(share).lt(100),
+    href: goals === null ? `/finance/budget?e=${establishmentIds[0]}` : `/finance/previsions?e=${e}`,
+  });
+
+  return { tiles, period, previous, monthName, noSales: !last && revenue.value === null };
+}
+
+const trim = (pct: string) => toDecimal(pct, "seuil").toDecimalPlaces(1).toString();
+
+/** Seuil de masse salariale commun aux restaurants affichés ; null s'il manque ou s'ils n'ont pas le même. */
+function commonThreshold(ids: readonly string[], map: ReadonlyMap<string, { pct: string }>): string | null {
+  const values = ids.map((id) => map.get(id)?.pct ?? null);
+  const first = values[0] ?? null;
+  return first !== null && values.every((v) => v !== null && toDecimal(v).equals(toDecimal(first))) ? first : null;
+}
+
+/** Un coût : la part des ventes en grand, le montant dessous, une baisse en vert. */
+function ratioTile(
+  key: HomeTile["key"],
+  label: string,
+  now: MoneyCard,
+  before: MoneyCard | null,
+  o: { href: string; alert?: boolean; note?: string | null },
+): HomeTile {
+  // Montant connu mais ventes absentes : la part est « manquante », le montant reste lisible.
+  const share = now.share?.value != null;
+  return {
+    key,
+    label,
+    figure: share ? now.share! : now.amount,
+    second: share ? now.amount : null,
+    change: share && before?.share ? tileChange(now.share!, before.share, true) : null,
+    note: o.note ?? null,
+    alert: o.alert ?? false,
+    href: o.href,
+  };
+}
+
+const has = (r: OperatingResult, category: string) => r.chargesByCategory.some((c) => c.category === category);
+
+/** Ce qui manque au résultat estimé, en quelques mots ; null s'il est complet. */
+function resultCaveat(cur: OperatingResult): string | null {
+  if (cur.operatingResult.value === null) return null;
+  const purchases = has(cur, "food") || has(cur, "beverage"),
+    payroll = has(cur, "payroll");
+  if (!purchases && !payroll) return "sans achats ni salaires";
+  if (!payroll) return "sans les salaires";
+  return purchases ? null : "sans les achats";
+}
+
+/** Part des achats anormalement basse face à l'an dernier (même règle que « Mon argent », C-02). */
+function purchasesIncomplete(now: readonly MoneyCard[], before: readonly MoneyCard[]): boolean {
+  const pair = (cards: readonly MoneyCard[]) => ({
+    purchasesHt: card(cards, "purchases").amount.value,
+    revenueHt: card(cards, "revenue").amount.value,
+  });
+  return purchasesGap(pair(now), pair(before)) !== null;
+}
+
+/** Coûts principaux (« prime cost ») : achats alimentaires et boissons + masse salariale, en part des ventes. */
+function primeTile(cur: OperatingResult, prev: OperatingResult | null, href: string): HomeTile {
+  const figure: Figure = cur.primeCostRatio;
+  return {
+    key: "prime",
+    label: "Coûts principaux",
+    figure,
+    second: null,
+    change: tileChange(figure, prev?.primeCostRatio ?? null, true),
+    note:
+      figure.value === null || (has(cur, "payroll") && (has(cur, "food") || has(cur, "beverage")))
+        ? "achats + salaires"
+        : has(cur, "payroll")
+          ? "salaires seulement"
+          : "achats seulement",
+    alert: false,
+    href,
+  };
+}
+
+/** Objectif de CA HT du mois, additionné ; null si un seul des restaurants n'en a pas (une somme partielle tromperait). */
+async function monthGoals(ctx: AccessContext, ids: string[], month: string, dbx: DB): Promise<string | null> {
+  const B = schema.monthlyBudgets;
+  const rows = await dbx
+    .select({ id: B.establishmentId, revenueHt: B.revenueHt })
+    .from(B)
+    .where(and(eq(B.organizationId, ctx.organizationId), inArray(B.establishmentId, ids), eq(B.month, month)));
+  const known = rows.filter((r) => r.revenueHt !== null);
+  return known.length === ids.length ? Money.sum(known.map((r) => Money.of(r.revenueHt!))).toFixed() : null;
+}
