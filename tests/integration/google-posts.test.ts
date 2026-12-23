@@ -904,3 +904,19 @@ describe("garde-fous : rythme, désactivation, annulation pendant l'envoi, retar
     expect(notes.some((x) => /non publiée/.test(x.title))).toBe(true);
   });
 });
+
+describe("double clic (tour 6 Marketing)", () => {
+  it("la même actualité enregistrée deux fois de suite n'est prévue qu'une fois", async () => {
+    const input = {
+      ...MANUAL("2026-12-04T10:00"),
+      summary: "Nouvelle carte d'hiver : soupe à l'oignon et pot-au-feu.",
+    };
+    const first = await createGooglePost(A.ctx, est1, input, T);
+    await expect(createGooglePost(A.ctx, est1, input, T)).rejects.toThrow(/déjà prévue/);
+    const n = await db
+      .select({ id: schema.googlePosts.id })
+      .from(schema.googlePosts)
+      .where(and(eq(schema.googlePosts.establishmentId, est1), eq(schema.googlePosts.summary, input.summary)));
+    expect(n.map((r) => r.id)).toEqual([first]);
+  });
+});

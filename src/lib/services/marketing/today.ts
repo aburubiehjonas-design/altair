@@ -6,7 +6,7 @@
  * (« Donnée manquante » à l'écran), jamais 0 inventé.
  */
 import { adsOverview } from "@/lib/services/marketing/ads";
-import { and, desc, eq, gte, isNull, lte, sql } from "drizzle-orm";
+import { and, desc, eq, gt, gte, isNull, lte, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { requireEstablishment } from "@/lib/services/core/scope";
@@ -55,7 +55,8 @@ export async function marketingToday(
     const [last90] = await dbx
       .select({ n: sql<number>`count(*)::int`, avg: sql<string | null>`round(avg(${V.rating})::numeric, 1)::text` })
       .from(V)
-      .where(and(scope, gte(V.reviewedOn, addDaysIso(today, -90))));
+      // 90 jours avec aujourd'hui (comme la page Avis), pas 91 (tour 6 Marketing).
+      .where(and(scope, gt(V.reviewedOn, addDaysIso(today, -90))));
     const [week] = await dbx
       .select({ n: sql<number>`count(*)::int` })
       .from(V)

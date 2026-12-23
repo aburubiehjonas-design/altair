@@ -660,7 +660,22 @@ async function activeConnection(
   const c = await metaRow(organizationId, establishmentId, dbx);
   if (!c?.secretEnc || c.status !== "connected" || !encryptionAvailable()) return null;
   const cfg = c.publicConfig as MetaConfig;
-  const conn: MetaConnection = { token: open(c.secretEnc), pageId: cfg.pageId, igUserId: cfg.igUserId };
+  let token: string;
+  try {
+    token = open(c.secretEnc);
+  } catch {
+    // Clé de chiffrement changée ou accès abîmé (tour 6 Marketing) : les pages s'affichent avec « connexion en
+    // erreur, reliez de nouveau » au lieu d'une erreur 500.
+    await dbx
+      .update(IC)
+      .set({
+        status: "error",
+        lastError: "Accès Meta illisible sur le serveur : reliez de nouveau Facebook et Instagram.",
+      })
+      .where(eq(IC.id, c.id));
+    return null;
+  }
+  const conn: MetaConnection = { token, pageId: cfg.pageId, igUserId: cfg.igUserId };
   // Instagram rattaché à la page APRÈS la liaison : on le retrouve seul, sans « Relier de nouveau ».
   if (!conn.igUserId && (!c.lastSyncAt || Date.now() - c.lastSyncAt.getTime() > IG_RECHECK_MS)) {
     let found: Awaited<ReturnType<typeof verifyPage>> | null = null;
@@ -1012,6 +1027,37 @@ export type ScheduleInput = {
 };
 
 /** Programme la publication d'un visuel du Studio (planifiée directement : la personne qui programme valide). */
+/**
+ * Double clic ou deux onglets (tour 6 Marketing) : une publication identique (même texte, mêmes réseaux) prévue depuis
+ * moins de 10 minutes partirait deux fois sur Instagram ou Facebook. Verrou par établissement puis refus. Un texte vide
+ * (story) n'est pas comparé.
+ */
+async function refuseTwinPost(
+  tx: Tx,
+  ctx: AccessContext,
+  establishmentId: string,
+  caption: string,
+  networks: string[],
+) {
+  await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`social_post:${establishmentId}`}))`);
+  if (!caption.trim()) return;
+  const [twin] = await tx
+    .select({ id: P.id, networks: P.networks })
+    .from(P)
+    .where(
+      and(
+        eq(P.organizationId, ctx.organizationId),
+        eq(P.establishmentId, establishmentId),
+        eq(P.caption, caption),
+        inArray(P.status, ["planifie", "a_valider"]),
+        gte(P.createdAt, sql`now() - interval '10 minutes'`),
+      ),
+    )
+    .limit(1);
+  if (twin && [...twin.networks].sort().join() === [...networks].sort().join())
+    throw new SocialError("Cette publication est déjà prévue (enregistrée à l'instant) : rien n'est ajouté.");
+}
+
 export async function schedulePost(
   ctx: AccessContext,
   input: ScheduleInput,
@@ -1046,6 +1092,7 @@ export async function schedulePost(
   const at = parseLocalDateTime(input.scheduledAt);
   if (at.getTime() < now.getTime() - 60_000) throw new SocialError("La date de publication est passée.");
   const id = await dbx.transaction(async (tx) => {
+    await refuseTwinPost(tx, ctx, v.establishmentId, caption, networks);
     const [r] = await tx
       .insert(P)
       .values({
@@ -1123,6 +1170,7 @@ export async function schedulePhotoPost(
   const at = parseLocalDateTime(input.scheduledAt);
   if (at.getTime() < now.getTime() - 60_000) throw new SocialError("La date de publication est passée.");
   return dbx.transaction(async (tx) => {
+    await refuseTwinPost(tx, ctx, e.id, caption, networks);
     const [r] = await tx
       .insert(P)
       .values({
@@ -1234,6 +1282,7 @@ export async function scheduleVideoPost(
   const at = parseLocalDateTime(input.scheduledAt);
   if (at.getTime() < now.getTime() - 60_000) throw new SocialError("La date de publication est passée.");
   return dbx.transaction(async (tx) => {
+    await refuseTwinPost(tx, ctx, e.id, caption, networks);
     const [r] = await tx
       .insert(P)
       .values({

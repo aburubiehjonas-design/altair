@@ -15,7 +15,7 @@ import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { allFor } from "@/lib/db/concurrency";
 import { isActiveOn } from "@/lib/team/hr";
 import { paidAbsenceTenths } from "@/lib/team/hour-bank-absences";
-import { chooseDayMinutes } from "@/lib/team/day-hours";
+import { dayMinutesAcross } from "@/lib/team/day-hours";
 import { CONTRACT_EXEMPT_ABSENCE_KINDS, addDays, isoWeekNumber, mondayOf, weekDates } from "@/lib/team/planning";
 import { gridStyle } from "@/lib/team/planning-month-pdf";
 import { writeAudit } from "@/lib/services/core/audit";
@@ -110,6 +110,14 @@ export async function setHourBank(ctx: AccessContext, establishmentId: string, o
 }
 
 /**
+ * Année d'un jour pour la bande d'heures : celle du lundi de sa semaine, comme la paie du mois (v0.862). Couper la semaine
+ * du Nouvel An en deux créait de fausses heures en plus d'un côté et en moins de l'autre selon les jours de repos.
+ */
+export const hourBankYear = (day: string) => Number(mondayOf(day).slice(0, 4));
+/** Premier lundi de l'année : début de la bande d'heures. */
+export const hourBankYearStart = (year: number) => addDays(mondayOf(addDays(`${year}-01-01`, -1)), 7);
+
+/**
  * Compteurs de l'année de `asOf` pour les salariés de l'établissement : semaines du lundi de la première semaine
  * planifiée (shift ou absence) jusqu'à la semaine de `asOf` incluse, ou jusqu'à la dernière semaine planifiée si
  * `includePlanned` (pour voir le solde prévu). Solde de référence : fin de la semaine de `asOf`.
@@ -151,9 +159,9 @@ async function computeHourBank(
   opts: { includePlanned?: boolean; employeeId?: string },
   dbx: DB,
 ): Promise<HourBankEmployee[]> {
-  const year = asOf.slice(0, 4),
-    yearStart = `${year}-01-01`,
-    yearEnd = `${year}-12-31`;
+  const year = String(hourBankYear(asOf)),
+    yearStart = hourBankYearStart(Number(year)),
+    yearEnd = addDays(hourBankYearStart(Number(year) + 1), -1);
   const emps = (
     await dbx
       .select()
@@ -209,6 +217,7 @@ async function computeHourBank(
       dbx
         .select({
           employeeId: schema.clockEvents.employeeId,
+          establishmentId: schema.clockEvents.establishmentId,
           day: schema.clockEvents.day,
           kind: schema.clockEvents.kind,
           at: schema.clockEvents.at,
@@ -252,9 +261,9 @@ async function computeHourBank(
     const myEvents = eventsBy.get(e.id) ?? [];
     const shiftsOn = by(mine, (s) => s.date),
       eventsOn = by(myEvents, (x) => x.day);
-    /** Minutes d'une journée : même règle que la paie et la masse salariale (`chooseDayMinutes`, RH-15). */
+    /** Minutes d'une journée : même règle que la paie et la masse salariale (`dayMinutesAcross`, RH-15). */
     const dayMinutes = (d: string) =>
-      chooseDayMinutes(shiftsOn.get(d) ?? [], eventsOn.get(d) ?? [], { plannedFallback: "any" }).minutes;
+      dayMinutesAcross(shiftsOn.get(d) ?? [], eventsOn.get(d) ?? [], { plannedFallback: "any" });
     const dates = [...mine.map((s) => s.date), ...abs.map((a) => a.date)].sort();
     const current = own
       .filter((c) => isActiveOn(c, asOf) || c.startDate <= asOf)
@@ -380,8 +389,9 @@ async function computeHourBank(
   return out.sort((a, b) => a.team.localeCompare(b.team, "fr") || a.name.localeCompare(b.name, "fr"));
 }
 
-/** Fin d'année : à partir du 1er novembre, un solde non nul est à ramener à 0 avant le 1er janvier. */
-export const hourBankYearEndAlert = (asOf: string) => asOf.slice(5) >= "11-01";
+/** Fin d'année : du 1er novembre à la fin de la semaine du Nouvel An, un solde non nul est à ramener à 0 ou à reporter. */
+export const hourBankYearEndAlert = (asOf: string) =>
+  asOf.slice(5) >= "11-01" || hourBankYear(asOf) < Number(asOf.slice(0, 4));
 
 /* ── Corrections et reports (v0.295, sous-menu RH) ─────────────────────── */
 
@@ -427,7 +437,7 @@ export async function addHourBankCorrection(
         establishmentId: input.establishmentId,
         employeeId: input.employeeId,
         kind: "correction",
-        year: Number(input.date.slice(0, 4)),
+        year: hourBankYear(input.date),
         effectiveDate: input.date,
         minutes: input.minutes,
         reason,

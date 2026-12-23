@@ -15,6 +15,7 @@ import { cardKpis, signupUrl } from "@/lib/services/marketing/loyalty-cards";
 import { appleWalletConfig, googleWalletConfig } from "@/lib/wallet/config";
 import { pluriel } from "@/lib/format/pluriel";
 import { QrScanner } from "@/components/scan/qr-scanner";
+import { nombre } from "@/lib/format/nombre";
 
 export const metadata: Metadata = { title: "Fidélité" };
 const btn =
@@ -94,7 +95,7 @@ export default async function LoyaltyPage({
                     className="num mt-2.5 text-h2 font-bold leading-none tracking-[-0.035em] text-fg"
                     data-loyalty-total={k}
                   >
-                    {v}
+                    {nombre(v)}
                   </p>
                   <p className="mt-2 text-xs text-muted">{h}</p>
                 </Card>
@@ -118,7 +119,7 @@ export default async function LoyaltyPage({
                   <Card key={t}>
                     <p className="text-xs font-medium text-muted">{t}</p>
                     <p className="num mt-2 text-h3 font-bold leading-none text-fg" data-card-kpi={t}>
-                      {v}
+                      {nombre(v)}
                     </p>
                     <p className="mt-1.5 text-xs text-muted">{h}</p>
                   </Card>
@@ -195,7 +196,9 @@ export default async function LoyaltyPage({
                 })}
               </ul>
               {o.members.length > 300 && (
-                <p className="px-4 pb-4 text-xs text-muted">300 premiers membres affichés sur {o.members.length}.</p>
+                <p className="px-4 pb-4 text-xs text-muted">
+                  300 premiers membres affichés sur {nombre(o.members.length)}.
+                </p>
               )}
             </Card>
           )}

@@ -68,4 +68,38 @@ describe("route du dossier HACCP en PDF", () => {
     expect(res.status).toBe(400);
     expect(dossier).not.toHaveBeenCalled();
   });
+
+  it("depuis le formulaire, un refus revient sur la page Dossier avec un code fixe et les dates saisies (tour 7)", async () => {
+    dossier.mockImplementation(async () => {
+      throw new HaccpError("Trop d'enregistrements sur la période pour un seul dossier. Appelez le 06 00 00 00 00.");
+    });
+    const res = await GET(
+      new Request(
+        "http://localhost/haccp/dossier/pdf?e=11111111-1111-4111-8111-111111111111&from=2026-01-01&to=2026-11-29",
+        { headers: { "sec-fetch-mode": "navigate", accept: "text/html" } },
+      ),
+    );
+    expect(res.status).toBe(303);
+    const loc = res.headers.get("Location")!;
+    expect(loc.startsWith("/haccp/dossier?")).toBe(true);
+    const q = new URLSearchParams(loc.split("?")[1]);
+    expect(q.get("refus")).toBe("trop");
+    expect(q.get("from")).toBe("2026-01-01");
+    expect(q.get("e")).toBe("11111111-1111-4111-8111-111111111111");
+    // Le texte du refus ne passe jamais par l'adresse (pas de message arbitraire affiché sur la page).
+    expect(loc).not.toMatch(/Appelez/);
+  });
+
+  it("un établissement mal formé depuis le formulaire revient aussi sur la page, sans valeur bizarre dans l'adresse", async () => {
+    const res = await GET(
+      new Request("http://localhost/haccp/dossier/pdf?e=%3Cscript%3E&from=2026-01-01&to=2026-11-29", {
+        headers: { "sec-fetch-mode": "navigate" },
+      }),
+    );
+    expect(res.status).toBe(303);
+    const q = new URLSearchParams(res.headers.get("Location")!.split("?")[1]);
+    expect(q.get("refus")).toBe("etablissement");
+    expect(q.get("e")).toBeNull();
+    expect(dossier).not.toHaveBeenCalled();
+  });
 });

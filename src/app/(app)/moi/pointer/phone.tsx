@@ -28,10 +28,12 @@ type Kept = {
   position: Pos | null;
   signature: string;
 };
-const KEPT = "altair.pointage.telephone.hors-ligne";
-const readKept = (): Kept[] => {
+/** Une file par compte (v0.866) : sur un téléphone partagé, le pointage gardé de l'un ne part jamais au nom d'un autre. */
+const LEGACY = "altair.pointage.telephone.hors-ligne";
+const keptKey = (userId: string) => `${LEGACY}.${userId}`;
+const readKept = (key: string): Kept[] => {
   try {
-    const v = JSON.parse(readStored(KEPT) ?? "[]") as unknown;
+    const v = JSON.parse(readStored(key) ?? "[]") as unknown;
     return Array.isArray(v) ? (v as Kept[]) : [];
   } catch {
     return [];
@@ -52,10 +54,12 @@ function locate(): Promise<Pos | null> {
 
 /** Boutons de pointage depuis le téléphone, avec contrôle de la zone quand l'établissement en a posé une. */
 export function PhonePunch({
+  userId,
   establishmentId,
   next,
   zoneRadius,
 }: {
+  userId: string;
   establishmentId: string;
   next: ClockKind[];
   zoneRadius: number | null;
@@ -83,9 +87,12 @@ export function PhonePunch({
       } catch {
         // Réseau coupé (ou réponse perdue) : le pointage est gardé et envoyé dès le retour du réseau.
         const id = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-        writeStored(KEPT, JSON.stringify([...readKept(), { id, establishmentId, kind, at, position, signature }]));
+        writeStored(
+          keptKey(userId),
+          JSON.stringify([...readKept(keptKey(userId)), { id, establishmentId, kind, at, position, signature }]),
+        );
         // Mémoire du téléphone pleine ou refusée (navigation privée) : jamais « gardée » quand elle ne l'est pas.
-        r = readKept().some((x) => x.id === id)
+        r = readKept(keptKey(userId)).some((x) => x.id === id)
           ? {
               ok: true,
               message: `Pas de réseau : « ${CLOCK_KIND_LABEL[kind]} » gardée sur le téléphone à ${new Date(at).toLocaleTimeString("fr-FR", { timeZone: "Europe/Paris", hour: "2-digit", minute: "2-digit" })}, envoyée au retour du réseau (à valider par votre responsable).`,
@@ -100,15 +107,15 @@ export function PhonePunch({
       setResult(r);
       if (r.ok && navigator.onLine) router.refresh();
     });
-  const kept = useStored(KEPT);
-  const waiting = kept ? readKept().length : 0;
+  const kept = useStored(keptKey(userId));
+  const waiting = kept ? readKept(keptKey(userId)).length : 0;
   const flush = useCallback(async () => {
-    const list = readKept();
+    const list = readKept(keptKey(userId));
     if (!list.length || !navigator.onLine) return;
     try {
       const r = await phoneOfflineAction(list);
       const gone = new Set([...r.done, ...r.rejected.map((x) => x.id)]);
-      writeStored(KEPT, JSON.stringify(readKept().filter((x) => !gone.has(x.id))));
+      writeStored(keptKey(userId), JSON.stringify(readKept(keptKey(userId)).filter((x) => !gone.has(x.id))));
       if (r.rejected.length)
         setResult({ ok: false, message: `Pointage gardé hors ligne refusé : ${r.rejected[0]!.message}` });
       else if (r.done.length) {
@@ -118,13 +125,17 @@ export function PhonePunch({
     } catch {
       /* toujours sans réseau : on réessaiera */
     }
-  }, [router]);
+  }, [router, userId]);
   useEffect(() => {
+    // Pointages gardés avant la v0.866 (file commune au téléphone) : repris une fois.
+    const old = readKept(LEGACY);
+    if (old.length) writeStored(keptKey(userId), JSON.stringify([...old, ...readKept(keptKey(userId))]));
+    if (readStored(LEGACY) !== null) writeStored(LEGACY, null);
     // eslint-disable-next-line react-hooks/set-state-in-effect -- envoi des pointages gardés dès l'ouverture (système externe : réseau)
     void flush();
     window.addEventListener("online", flush);
     return () => window.removeEventListener("online", flush);
-  }, [flush]);
+  }, [flush, userId]);
   return (
     <div className="mt-4 grid gap-3" data-phone-punch>
       {zoneRadius !== null && (

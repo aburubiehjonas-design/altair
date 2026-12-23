@@ -2,6 +2,9 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] Chantier HACCP, tours 6 à 8 (v0.863) : sécurité des fonctions HACCP (rien à corriger), vitesse tablette, PDF relus, refus du dossier affiché sur la page, températures des alertes à la française, résumé du lundi.
+- [x] Chantier RH, tour 4 (v0.861) : 183 pages mesurées avec 42 salariés et 3 ans de données, Fin de mois plus rapide, journée partagée entre deux restaurants comptée en entier ; tour 5 : bande d'heures prête pour le passage à 2027, cumul du planning avec les pointages (K-830), grille mesurée sur appareil lent (K-674).
+- [x] Marketing, tours 5 et 6 (v0.860) : cohérence des chiffres et textes ; droits, doubles envois, dates limites, Google/Meta en panne.
 - [x] Chantier HACCP, tour 5 (v0.857) : tablette et application HACCP passées page par page (80 pages), titre de l'accueil tablette, cibles au doigt, débordement du profil.
 - [x] Chantier RH, tour 3 (v0.855) : heures d'un salarié identiques entre paie, Mon espace, feuille de présence et planning du mois de la comptable.
 - [x] Marketing, tour 4 (v0.853) : téléphone ralenti, iPad paysage, pages publiques sur petit iPhone, liens publics.
@@ -12,6 +15,7 @@
 - [x] Chantier RH du 23/12, tour 1 (v0.824) : pointeuse par service, salariés prêtés, motifs d'absence privés, bulletins et signatures sans doublon.
 - [x] Suivi des erreurs dans Sentry (v0.840.1) : site, applis des stores et tâches de nuit, données personnelles masquées.
 - [ ] Sentry : poser le secret `SENTRY_DSN` et compléter la confidentialité des 5 applis dans les stores (Jonas), puis confirmer le premier envoi réel à partir du 22/01/2027 (activation automatique) (K-826).
+- [x] Chantier 5, tour 6 (v0.862) : textes et cas limites vérifiés ; résumé avant suppression en français, bandeau plus court au téléphone.
 - [x] Chantier 5, tour 5 (v0.856) : vitesse au téléphone ralenti, iPad paysage et sécurité vérifiés ; bandeau et Admin ALTAIR plus faciles à toucher.
 - [x] Chantier 5, tour 4 (v0.849) : liens des pages de connexion plus faciles à toucher, un seul titre sur « Supprimer un client ».
 - [x] Chantier 5, tour 2 (v0.840) : pages Administratif et fiche employeur plus courtes au téléphone, « Contrôles » en double retiré.
@@ -28,6 +32,7 @@
 - [x] Audits jamais faits, tour 18 (v0.866) : « facture(s) » remplacé par le mot accordé dans tout ALTAIR (environ 200 textes), test de garde.
 - [x] Audits jamais faits, tour 19 (v0.866) : services extérieurs qui ne répondent plus ; publications Meta et Google jamais en double, délai et message clair pour l'URSSAF et Google Wallet, alerte quand une publication n'est pas parue.
 - [x] Audits jamais faits, tour 20 (v0.866) : texte agrandi à 130 % (réglage Android) et 200 % sur 272 pages ; bandeau, blocs et boutons qui passent à la ligne. À 200 %, 11 pages débordent encore un peu (229 avant).
+- [x] Audits jamais faits, tour 21 (v0.866) : téléphone ou ordinateur partagé. Bouton Retour après déconnexion : aucune page privée ne revient. Corrigé : pointage gardé hors réseau rangé par compte, copie hors réseau du planning effacée à la déconnexion.
 - [ ] Audits jamais faits, suite : HACCP hors réseau sur une vraie tablette.
 - [x] Audit Marketing du 23/12 (v0.818) : 84 pages × 4 rôles et tailles propres ; pluriels, carte de fidélité par lien, droit du rapport mensuel. Reste : essais réels (K-776, App Review Meta).
 - [x] Chantier 5 du 23/12 (v0.813) : Administratif, pages communes, Admin ALTAIR, site ; 7 défauts corrigés (compteur « À faire », titre sans copie, liens refusés aide/profil, 117 liens morts des Nouveautés, tableau du site au clavier).

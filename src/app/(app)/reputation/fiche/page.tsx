@@ -7,6 +7,7 @@ import { todayParis } from "@/lib/web/scope";
 import { formatFigure } from "@/components/finance/figure";
 import { Alert, Card, CardTitle, EmptyState, PageHeader } from "@/components/ui/primitives";
 import { loadScope } from "../../scope-data";
+import { nombre } from "@/lib/format/nombre";
 
 export const metadata: Metadata = { title: "Ma fiche Google" };
 export const dynamic = "force-dynamic";
@@ -133,7 +134,7 @@ export default async function GoogleFichePage({
           {rating ? (
             <p className="num mt-1 text-2xl font-bold tracking-tight">
               {dec(c?.shown ?? Math.round(rating.average * 10) / 10)}
-              <span className="ml-1 text-sm font-medium text-muted">/ 5 · {rating.total} avis</span>
+              <span className="ml-1 text-sm font-medium text-muted">/ 5 · {nombre(rating.total)} avis</span>
             </p>
           ) : (
             <p className="mt-1 text-sm font-semibold text-muted">Donnée manquante</p>
@@ -208,8 +209,9 @@ export default async function GoogleFichePage({
                 </p>
               )}
               <p className="mt-2 text-xs text-muted">
-                Note exacte {rating.average.toLocaleString("fr-FR", { maximumFractionDigits: 2 })} sur {rating.total}{" "}
-                avis
+                Note exacte{" "}
+                {rating.average.toLocaleString("fr-FR", { minimumFractionDigits: 1, maximumFractionDigits: 2 })} sur{" "}
+                {nombre(rating.total)} avis
                 {rating.source === "google"
                   ? ` (relevée chez Google le ${fmtAt(rating.at!)})`
                   : " (avis lus par ALTAIR)"}

@@ -46,7 +46,7 @@ export function RatingChart({ points }: { points: { month: string; count: number
   const title = (p: (typeof points)[number]) =>
     p.figure.value === null
       ? `${monthLabel(p.month, true)} : Donnée manquante`
-      : `${monthLabel(p.month, true)} : ${fr(p.figure.value)} / 5 (${p.count} avis)`;
+      : `${monthLabel(p.month, true)} : ${fr(p.figure.value)} / 5 (${p.count.toLocaleString("fr-FR")} avis)`;
   return (
     <figure className="max-sm:overflow-x-auto">
       <svg
@@ -112,7 +112,7 @@ export function RatingChart({ points }: { points: { month: string; count: number
               <tr key={p.month}>
                 <td>{monthLabel(p.month, true)}</td>
                 <td>{p.figure.value === null ? "Donnée manquante" : `${fr(p.figure.value)} / 5`}</td>
-                <td>{p.count}</td>
+                <td>{p.count.toLocaleString("fr-FR")}</td>
               </tr>
             ))}
           </tbody>

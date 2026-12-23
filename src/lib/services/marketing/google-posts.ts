@@ -750,6 +750,24 @@ export async function createGooglePost(
   const at = parseLocalDateTime(input.scheduledFor);
   if (at.getTime() < now.getTime() - 60_000) throw new GooglePostError("La date de publication est passée.");
   return dbx.transaction(async (tx) => {
+    // Double clic ou deux onglets (tour 6 Marketing) : la même actualité enregistrée deux fois partirait deux fois sur
+    // Google. Verrou par établissement, puis refus d'un texte identique déjà prévu depuis moins de 10 minutes.
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`google_post:${establishmentId}`}))`);
+    const [twin] = await tx
+      .select({ id: P.id })
+      .from(P)
+      .where(
+        and(
+          eq(P.organizationId, ctx.organizationId),
+          eq(P.establishmentId, establishmentId),
+          eq(P.summary, content.summary),
+          eq(P.status, "planifie"),
+          gte(P.createdAt, new Date(now.getTime() - 10 * 60_000)),
+        ),
+      )
+      .limit(1);
+    if (twin)
+      throw new GooglePostError("Cette actualité est déjà prévue (enregistrée à l'instant) : rien n'est ajouté.");
     const [r] = await tx
       .insert(P)
       .values({

@@ -369,22 +369,19 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           <div
             role="status"
             data-annonce-erreurs
-            className="print:hidden flex flex-wrap items-center justify-center gap-x-3 gap-y-1 bg-info/10 px-4 py-1.5 text-center text-xs font-medium text-fg"
+            className="print:hidden flex flex-wrap items-center justify-center gap-x-3 gap-y-1 bg-info/10 px-4 py-1.5 text-center text-xs font-medium text-fg max-sm:flex-nowrap max-sm:justify-between max-sm:text-left"
           >
             <span>
               À partir du {SUIVI_ERREURS_DEBUT_LABEL}, le détail technique des pannes sera envoyé à Sentry (Allemagne),
               sans compte ni restaurant.{" "}
-              <Link
-                href="/sous-traitance"
-                className="underline underline-offset-2 pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center"
-              >
+              <Link href="/sous-traitance" className="underline underline-offset-2">
                 En savoir plus
               </Link>
             </span>
-            <form action={annonceErreursLueAction}>
+            <form action={annonceErreursLueAction} className="shrink-0">
               <button
                 type="submit"
-                className="inline-flex min-h-6 items-center rounded-full border border-border bg-surface px-3 py-0.5 text-xs font-semibold pointer-coarse:min-h-11"
+                className="inline-flex min-h-6 shrink-0 items-center rounded-full border border-border bg-surface px-3 py-0.5 text-xs font-semibold pointer-coarse:min-h-11"
               >
                 Compris
               </button>

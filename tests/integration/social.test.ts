@@ -829,6 +829,21 @@ describe("Instagram et Facebook (v0.449) : connexion en un clic, photothèque, c
       },
       NOW,
     );
+    // Double clic (tour 6 Marketing) : la même publication n'est pas prévue deux fois.
+    await expect(
+      schedulePhotoPost(
+        A.ctx,
+        {
+          establishmentId: est,
+          mediaIds: [photos[0]!, photos[1]!, photos[2]!],
+          kind: "carrousel",
+          networks: ["facebook", "instagram"],
+          caption: "Trois moments",
+          scheduledAt: at,
+        },
+        NOW,
+      ),
+    ).rejects.toThrow(/déjà prévue/);
     const story = await schedulePhotoPost(
       A.ctx,
       {
