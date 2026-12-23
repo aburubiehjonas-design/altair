@@ -28,6 +28,8 @@ import { platformOf } from "@/lib/reputation/platforms";
 export const metadata: Metadata = { title: "Avis client" };
 const btn =
   "inline-flex h-11 items-center justify-center rounded-btn border border-border px-3 text-sm font-semibold bg-surface shadow-xs hover:border-border-strong hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-50 lg:h-9";
+const primary =
+  "inline-flex h-11 items-center rounded-btn bg-accent shadow-accent hover:bg-accent-strong px-4 text-sm font-semibold text-white disabled:opacity-50 lg:h-10";
 const stamp = (d: Date) =>
   d.toLocaleString("fr-FR", {
     timeZone: "Europe/Paris",
@@ -55,6 +57,7 @@ export default async function ReviewPage({ params }: { params: Promise<{ id: str
   const canPublish = manage && !r.replyText && (await canPublishReply(s.ctx, r));
   /** Déjà en route : « Publier au prochain passage » n'apporterait rien. */
   const leaving = !!pub?.nextAttemptAt && pub.nextAttemptAt.getTime() <= new Date().getTime() + 120_000;
+  const rejected = pub?.status === "blocked" && pub.googleReplyState === "REJECTED";
   const editable = !!pub && ["scheduled", "blocked", "failed"].includes(pub.status) && !r.replyText;
   /** Réponse déjà prête à publier : une seule carte pour la relire, pas un deuxième formulaire. */
   const ready = canPublish && editable;
@@ -147,14 +150,16 @@ export default async function ReviewPage({ params }: { params: Promise<{ id: str
             <Card data-publication={pub.status}>
               <CardTitle
                 hint={
-                  pub.status === "blocked"
-                    ? `Rien n'a été publié : ${pub.blockedWords?.length ? `mot interdit (« ${pub.blockedWords.join(" », « ")} »)` : (pub.lastError ?? "réponse bloquée")}. Relisez, corrigez si besoin, puis publiez.`
-                    : pub.status === "failed"
-                      ? `Dernière erreur : ${pub.lastError ?? "inconnue"}.`
-                      : `Publication prévue le ${stamp(pub.nextAttemptAt ?? pub.scheduledFor ?? new Date())} (entre 8 h et 22 h).`
+                  rejected
+                    ? pub.lastError
+                    : pub.status === "blocked"
+                      ? `Rien n'a été publié : ${pub.blockedWords?.length ? `mot interdit (« ${pub.blockedWords.join(" », « ")} »)` : (pub.lastError ?? "réponse bloquée").replace(/\.$/, "")}. Relisez, corrigez si besoin, puis publiez.`
+                      : pub.status === "failed"
+                        ? `Dernière erreur : ${(pub.lastError ?? "inconnue").replace(/\.$/, "")}.`
+                        : `Publication prévue le ${stamp(pub.nextAttemptAt ?? pub.scheduledFor ?? new Date())} (entre 8 h et 22 h).`
                 }
               >
-                Réponse prévue sur Google
+                {rejected ? "Réponse refusée par Google" : "Réponse prévue sur Google"}
               </CardTitle>
               {manage ? (
                 <div className="space-y-3">
@@ -162,14 +167,14 @@ export default async function ReviewPage({ params }: { params: Promise<{ id: str
                     action={editScheduledAction}
                     hidden={{ id: r.id }}
                     submit={pub.status === "blocked" ? "J'ai relu : publier" : "Enregistrer la réponse prévue"}
-                    buttonClass={btn}
+                    buttonClass={pub.status === "blocked" ? primary : btn}
                   >
                     <textarea
                       name="text"
                       aria-label="Réponse prévue"
                       defaultValue={pub.text}
                       maxLength={4000}
-                      className="min-h-28 w-full rounded-btn border border-border px-3 py-2 text-base text-fg lg:text-sm"
+                      className="min-h-48 w-full rounded-btn border border-border px-3 py-2 text-base text-fg lg:text-sm"
                     />
                   </ActionForm>
                   <div className="flex flex-wrap gap-3">
@@ -216,7 +221,7 @@ export default async function ReviewPage({ params }: { params: Promise<{ id: str
                     submit="Publier sur Google"
                     pending="Envoi…"
                     confirm="Publier cette réponse sur Google ? Elle sera visible de tous."
-                    buttonClass="inline-flex h-11 items-center rounded-btn bg-accent shadow-accent hover:bg-accent-strong px-4 text-sm font-semibold text-white disabled:opacity-50 lg:h-10"
+                    buttonClass={primary}
                   >
                     <ReplyBox name="reply" initial={g.draft} forbiddenWords={g.forbiddenWords} />
                     <p className="text-xs text-muted" data-draft-method={g.draftMethod}>
@@ -239,7 +244,7 @@ export default async function ReviewPage({ params }: { params: Promise<{ id: str
                   action={replyAction}
                   hidden={{ id: r.id }}
                   submit={r.repliedAt ? "Enregistrer" : "J'ai publié cette réponse"}
-                  buttonClass="inline-flex h-11 items-center rounded-btn bg-accent shadow-accent hover:bg-accent-strong px-4 text-sm font-semibold text-white disabled:opacity-50 lg:h-10"
+                  buttonClass={primary}
                 >
                   <ReplyBox name="reply" initial={r.replyText ?? g.draft} forbiddenWords={g.forbiddenWords} />
                   {r.source !== "google" && platformOf(r.source) && (
