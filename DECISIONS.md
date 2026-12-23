@@ -1068,7 +1068,7 @@ Conséquences : ALTAIR n'envoie rien sur WhatsApp ; le compteur montre seulement
 - Textes chinois écrits par des règles et un dictionnaire, sans IA payante. Un fait absent d'ALTAIR n'est pas écrit.
 - Écarté : API non officielles, extension ou robot de navigateur (risque de fermeture du compte du restaurant).
 
-## ADR-418 : Supprimer son propre compte (v0.902, 23/12/2026)
+## ADR-418 : Supprimer son propre compte (v0.908, 23/12/2026)
 - Contexte : un membre ou un salarié ne pouvait pas supprimer son compte sans passer par son responsable (RGPD, article 17).
 - Décision : la personne le fait seule, mot de passe et mot à taper. Accès, e-mail, identifiant, mot de passe, appareils et réglages sont effacés. Son nom reste sur les relevés, signatures et le journal (obligation de traçabilité du restaurant, article 17.3 b) ; sa fiche salarié suit les durées légales de l'employeur (le nom du compte est effacé avec elle), et l'employeur peut lui rouvrir un accès. Le propriétaire et les administrateurs sont prévenus.
 - Le propriétaire ne se supprime pas : il transfère la direction ou ferme le compte du restaurant (délai de 30 jours). L'équipe ALTAIR non plus.

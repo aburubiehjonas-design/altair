@@ -8,8 +8,8 @@
 - [x] Chantier appli Planning, tours 1 à 3 (v0.891) : 171 écrans parcourus, Masse salariale rétablie pour le rôle RH, liens retenus hors ligne, envois jamais en double, cibles de 44 px au doigt.
 - [x] Audit 360°, chantier 11, lot 1 (v0.901) : 317 pages vues dans les moteurs de Safari, Firefox et Chrome à 9 tailles, chaque commande actionnée ; Réceptions sur Safari, champ « mois », volets flottants, débordements tablette et petit téléphone.
 - [x] Audit 360°, chantier 21 Google, lot 1 (v0.899) : fiches en erreur isolées, relecture des publications chez Google, « Publier sur Google », corrections d'affichage.
-- [x] Audit 360° Finance, lot A (v0.903) : 8 calculs corrigés, chaque formule vérifiée contre un résultat calculé à la main.
-- [x] Audit 360° Finance, lot C (v0.903) : emprunts, objectif annuel, restaurants côte à côte, export Excel et PDF de Mon argent.
+- [x] Audit 360° Finance, lot A (v0.909) : 8 calculs corrigés, chaque formule vérifiée contre un résultat calculé à la main.
+- [x] Audit 360° Finance, lot C (v0.909) : emprunts, objectif annuel, restaurants côte à côte, export Excel et PDF de Mon argent.
 - [x] Audit 360°, chantier 14, lot 1 (v0.905) : Administration ALTAIR, pages Comptes et Journal, modules et usage par client, conversion et résiliations, ressources du serveur, inscriptions de nouveau modifiables.
 - [ ] Audit 360°, chantier 14, lot 2 : coûts des services externes (migration, part seul).
 - [x] Accueil et Recherche (v0.906, audit 360° chantier 08) : chiffres clés, « En bref », « Aujourd'hui », « Personnaliser », lectures en panne dites à l'écran.
@@ -1369,7 +1369,7 @@
 ## Terminé (v0.898, 23/12/2026, Réglages, audit 360° chantier 07)
 - [x] Recherche des réglages, garde-fous sociétés et participations, transferts annulés, membres au téléphone, journal en français
 - [x] Onglet Employeur plus court au téléphone (C07-014)
-## Mon compte, audit 360° chantier 18 (v0.902, 23/12/2026)
+## Mon compte, audit 360° chantier 18 (v0.908, 23/12/2026)
 - [x] Essais du mot de passe actuel limités, alertes au titulaire, liens en attente annulés
 - [x] Nom affiché, autres appareils, copie des données, suppression du compte, page Mon compte des salariés
 - [ ] Photo de profil (migration, lot à part)
