@@ -177,7 +177,9 @@ export default async function MarketingTodayPage({
             <>
               <Card className="mb-4" data-today-review={t.toReviewCount}>
                 <CardTitle hint="Réponses retenues (avis 1-2 ★, sensibles, dans une autre langue) et avis 1-2 ★ du dernier mois sans réponse.">
-                  {t.toReviewCount === 0 ? "Aucun avis à relire" : `${t.toReviewCount} avis à relire`}
+                  {t.toReviewCount === 0
+                    ? "Aucun avis à relire"
+                    : `${t.toReviewCount.toLocaleString("fr-FR")} avis à relire`}
                 </CardTitle>
                 {t.toReview.length > 0 && (
                   <ul className="divide-y divide-border">
@@ -199,14 +201,16 @@ export default async function MarketingTodayPage({
                   <p className="text-xs text-muted">Note Google</p>
                   <p className="num text-2xl font-semibold">{t.rating?.average?.replace(".", ",") ?? missing}</p>
                   <p className="text-xs text-muted">
-                    {t.rating ? `${t.rating.count} avis lus par ALTAIR` : "Aucun avis Google lu"}
+                    {t.rating
+                      ? `${t.rating.count.toLocaleString("fr-FR")} avis lus par ALTAIR`
+                      : "Aucun avis Google lu"}
                   </p>
                 </Card>
                 <Card>
                   <p className="text-xs text-muted">Note sur 90 jours</p>
                   <p className="num text-2xl font-semibold">{t.rating90?.average?.replace(".", ",") ?? missing}</p>
                   <p className="text-xs text-muted">
-                    {t.rating90 ? `${t.rating90.count} avis` : "Aucun avis sur 90 jours"}
+                    {t.rating90 ? `${t.rating90.count.toLocaleString("fr-FR")} avis` : "Aucun avis sur 90 jours"}
                   </p>
                 </Card>
                 <Card>
