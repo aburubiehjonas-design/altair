@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 const lire = (f: string) => readFileSync(f, "utf8");
-const css = lire("src/app/globals.css");
+const css = lire("src/app/globals.css") + lire("src/app/(app)/haccp/haccp.css");
 
 describe("appli HACCP, tour 7 : registres sur tablette et téléphone couché", () => {
   it.each(["temperatures", "nettoyage", "historique"])(
