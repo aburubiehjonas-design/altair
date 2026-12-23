@@ -28,7 +28,7 @@ export function RestaurantSwitcher({
     <form
       ref={form}
       action={action}
-      className={`flex items-center ${compact ? "hidden min-w-0 max-w-[14rem] sm:flex" : "min-w-[6.5rem]"}`}
+      className={`flex items-center ${compact ? "hidden min-w-0 max-w-[14rem] sm:flex" : "min-w-[min(6.5rem,100%)]"}`}
       data-restaurant-switcher
       data-current-all={current === "e:all" ? "true" : "false"}
     >
