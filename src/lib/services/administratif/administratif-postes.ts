@@ -113,6 +113,7 @@ export interface SheetHolder {
 async function holders(ctx: AccessContext, sheets: Sheet[], establishmentId: string, today: string, dbx: DB) {
   const staff = await staffOf(ctx, establishmentId, today, dbx);
   const S = schema.signatureRequests;
+  const now = new Date();
   const requests = staff.length
     ? await dbx
         .select({
@@ -122,6 +123,7 @@ async function holders(ctx: AccessContext, sheets: Sheet[], establishmentId: str
           version: S.jobSheetVersion,
           status: S.status,
           signedAt: S.signedAt,
+          expiresAt: S.expiresAt,
         })
         .from(S)
         .where(
@@ -152,7 +154,8 @@ async function holders(ctx: AccessContext, sheets: Sheet[], establishmentId: str
     const state: SignState =
       signed?.version === sheet.version
         ? "signee"
-        : current?.status === "en_attente"
+        : // Lien expiré : la fiche est à renvoyer, elle n'attend plus personne.
+          current?.status === "en_attente" && current.expiresAt > now
           ? "a_signer"
           : current?.status === "refuse"
             ? "refusee"

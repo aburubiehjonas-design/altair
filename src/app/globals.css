@@ -616,6 +616,10 @@ main:has([data-subnav-here]) [data-breadcrumbs] { display: none; }
   [data-phone-more="closed"][data-step="5"] tbody > tr:nth-child(n + 6) {
     display: none;
   }
+  [data-phone-more="closed"][data-step="3"] ul > li:nth-child(n + 4),
+  [data-phone-more="closed"][data-step="3"] tbody > tr:nth-child(n + 4) {
+    display: none;
+  }
 }
 
 /*

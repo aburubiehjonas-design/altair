@@ -84,7 +84,8 @@ export async function shareInfoAction(token: string): Promise<ShareInfo | null> 
       await recordFailure(ip, "share");
       return null;
     }
+    // Panne passagère : la page propose « Réessayer », jamais « Ce lien n'est plus valable ».
     console.error("[controle]", e);
-    return null;
+    throw e;
   }
 }
