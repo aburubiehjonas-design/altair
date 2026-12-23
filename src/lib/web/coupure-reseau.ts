@@ -1,3 +1,5 @@
+import { formulaireRefuse } from "@/lib/web/poids-envoi";
+
 /**
  * Coupure de réseau pendant un envoi (cave, cuisine, 4G faible) : la saisie reste à l'écran avec un message, au lieu de la
  * page d'erreur qui la faisait perdre (audit IA.LTAIR du 23/12/2026).
@@ -18,6 +20,8 @@ export function estCoupureReseau(e: unknown): boolean {
 export const sansCoupure =
   <S extends { status: string; message: string | null }>(action: (s: S, f: FormData) => Promise<S>) =>
   async (s: S, f: FormData): Promise<S> => {
+    const refus = formulaireRefuse(f);
+    if (refus) return { ...s, status: "error", message: refus };
     try {
       return await action(s, f);
     } catch (e) {

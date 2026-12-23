@@ -86,7 +86,12 @@ export function UploadForm({
   }
 
   return (
-    <form onSubmit={submit} className="grid grid-cols-1 items-end gap-3 sm:grid-cols-4" data-files-upload>
+    <form
+      onSubmit={submit}
+      className="grid grid-cols-1 items-end gap-3 sm:grid-cols-4"
+      data-files-upload
+      data-gros-fichiers
+    >
       <div className="sm:col-span-2">
         <Label htmlFor="mf-files">PDF ou image (25 Mo au plus)</Label>
         <input

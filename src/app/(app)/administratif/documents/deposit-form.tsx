@@ -1,4 +1,5 @@
 "use client";
+import { formulaireRefuse } from "@/lib/web/poids-envoi";
 import { useActionState, useEffect, useRef, useState, useTransition } from "react";
 import { Upload } from "lucide-react";
 import { IDLE, type FormState } from "@/components/ui/action-form";
@@ -55,7 +56,8 @@ export function DepositForm({
       setFile(f.name);
       const data = new FormData();
       data.set("file", f);
-      const g = await readDocumentAction(data).catch(() => null);
+      // Trop lourd ou vide : pas de lecture, le message vient à l'enregistrement.
+      const g = formulaireRefuse(data) ? null : await readDocumentAction(data).catch(() => null);
       const known = g?.piece && pieces.some((p) => p.code === g.piece) ? g.piece : null;
       if (known && !wanted) setPiece(known);
       setDates({ issuedOn: g?.issuedOn ?? "", expiresOn: g?.expiresOn ?? "" });

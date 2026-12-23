@@ -5,6 +5,7 @@ import { Inter } from "next/font/google";
 import { themeInitScript } from "@/components/shell/theme-toggle";
 import { NoZoom } from "@/components/shell/no-zoom";
 import { ConfirmHost } from "@/components/ui/confirm-dialog";
+import { FileWeightGuard } from "@/components/ui/file-weight-guard";
 import { ToastHost } from "@/components/ui/toast";
 import { VitalsReporter } from "@/components/pwa/vitals-reporter";
 import { MiseAJourAuto } from "@/components/pwa/mise-a-jour-auto";
@@ -78,6 +79,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         {children}
         <ConfirmHost />
         <ToastHost />
+        <FileWeightGuard />
         <VitalsReporter />
         <MiseAJourAuto />
       </body>
