@@ -10,7 +10,6 @@ import { lastMonth, lastWeek, monthOf, periodLabel } from "@/lib/reports/period"
 import { compareEstablishments, digestEmailEnabled } from "@/lib/services/account/establishment-comparison";
 import { todayParis } from "@/lib/web/scope";
 import { formatFigure } from "@/components/finance/figure";
-import { PHONE_CARDS } from "@/components/ui/phone-cards";
 import { Card, EmptyState, PageHeader, buttonClass, tableClass } from "@/components/ui/primitives";
 import { toggleDigestAction } from "./actions";
 
@@ -61,7 +60,6 @@ export default async function CompareEstablishmentsPage({
   const period: Period = preset.of(today);
   const [c, digestOn] = await Promise.all([compareEstablishments(s.ctx, period, today), digestEmailEnabled(s.ctx)]);
   const f = c.flags;
-  const short = (key: string) => c.kpis.find((k) => k.key === key)?.short ?? "";
   return (
     <>
       <PageHeader
