@@ -74,7 +74,7 @@ export function MercurialeExport({
       <form
         method="get"
         action="/achats/mercuriales/export"
-        className="fixed inset-x-4 top-[15vh] z-50 mx-auto max-w-sm space-y-3 rounded-2xl border border-border bg-surface p-4 text-left shadow-float"
+        className="fixed inset-x-4 top-[15vh] z-50 mx-auto max-h-[80dvh] max-w-sm overflow-y-auto space-y-3 rounded-2xl border border-border bg-surface p-4 text-left shadow-float"
         role="dialog"
         aria-label="Exporter"
       >
