@@ -5,7 +5,7 @@ import { requirePage } from "@/lib/auth/session";
 import { isPlatformAdmin } from "@/lib/services/platform/platform";
 import { listEstablishmentGroups, listGroupableClients } from "@/lib/services/account/establishment-groups";
 import { ActionForm } from "@/components/ui/action-form";
-import { Badge, Card, CardTitle, EmptyState, Input, Label } from "@/components/ui/primitives";
+import { Card, CardTitle, EmptyState, Input, Label } from "@/components/ui/primitives";
 import { groupPriceListInbox, groupReceivedPriceLists } from "@/lib/services/purchasing/price-list-inbox";
 import { PriceListInboxAddress } from "@/components/purchasing/price-list-inbox-address";
 import {
@@ -20,14 +20,13 @@ import {
 import { dateTimeFr, iconButton } from "../../tabs";
 import { platformMetadata } from "@/app/(app)/plateforme/metadata";
 import { AdminCodeField } from "../../admin-code-field";
+import { GroupEstablishments } from "../group-establishments";
 import { GroupRequestField } from "../group-request-field";
 import { AdminDialog } from "../../admin-dialog";
 import { pluriel } from "@/lib/format/pluriel";
 
 export const generateMetadata = platformMetadata("Administration ALTAIR · Groupe d'établissements");
 export const dynamic = "force-dynamic";
-
-const check = "h-4 w-4 accent-[var(--color-accent)]";
 
 /** Un groupe : ses établissements (cochés parmi tous les comptes clients) et ses gérants (un identifiant pour tous). */
 export default async function GroupPage({ params }: { params: Promise<{ id: string }> }) {
@@ -107,32 +106,11 @@ export default async function GroupPage({ params }: { params: Promise<{ id: stri
               submit="Enregistrer les établissements"
               pending="Enregistrement…"
             >
-              <div className="grid gap-3 sm:grid-cols-2" data-groupe-etablissements>
-                {clients.map((c) => (
-                  <fieldset key={c.id} className="rounded-xl border border-border p-3">
-                    <legend className="px-1 text-xs font-semibold text-muted">{c.name}</legend>
-                    <div className="space-y-1.5">
-                      {c.establishments.map((e) => (
-                        <label key={e.id} className="flex min-h-9 items-center gap-2 text-sm">
-                          <input
-                            type="checkbox"
-                            name="establishmentIds"
-                            value={e.id}
-                            defaultChecked={inGroup.has(e.id)}
-                            className={check}
-                          />
-                          <span>{e.name}</span>
-                          {elsewhere.has(e.id) && (
-                            <Badge tone="neutral" title="Aussi dans ces groupes">
-                              {elsewhere.get(e.id)!.join(", ")}
-                            </Badge>
-                          )}
-                        </label>
-                      ))}
-                    </div>
-                  </fieldset>
-                ))}
-              </div>
+              <GroupEstablishments
+                clients={clients}
+                selected={[...inGroup]}
+                elsewhere={Object.fromEntries([...elsewhere].map(([k, v]) => [k, v.join(", ")]))}
+              />
               <div className="grid gap-3 sm:grid-cols-[1fr_auto]">
                 <GroupRequestField id="grp-demande" required={false} />
                 <AdminCodeField id="grp-code" />

@@ -1,3 +1,4 @@
+import { PhoneTable } from "@/components/ui/phone-table";
 import { FormPending } from "@/components/ui/form-pending";
 import Link from "next/link";
 import type { Metadata } from "next";
@@ -298,7 +299,7 @@ export default async function ResultPage({
               Détail par salarié (brut des heures seules, hors majorations, primes, congés payés et charges)
             </summary>
             <div className="mt-2 overflow-x-auto">
-              <table className={tableClass}>
+              <PhoneTable className={tableClass}>
                 <thead>
                   <tr>
                     <th>Salarié</th>
@@ -334,7 +335,7 @@ export default async function ResultPage({
                     </tr>
                   ))}
                 </tbody>
-              </table>
+              </PhoneTable>
             </div>
           </details>
         )}
@@ -346,7 +347,7 @@ export default async function ResultPage({
             Charges de personnel remplacées ou exclues
           </CardTitle>
           <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Tableau (défilement horizontal)">
-            <table className={tableClass}>
+            <PhoneTable className={tableClass}>
               <thead>
                 <tr>
                   <th>Charge</th>
@@ -415,7 +416,7 @@ export default async function ResultPage({
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </PhoneTable>
           </div>
         </Card>
       )}
@@ -501,7 +502,7 @@ export default async function ResultPage({
             Charges suspectes de double comptage
           </CardTitle>
           <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Tableau (défilement horizontal)">
-            <table className={tableClass}>
+            <PhoneTable className={tableClass}>
               <thead>
                 <tr>
                   <th>Charge</th>
@@ -571,7 +572,7 @@ export default async function ResultPage({
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </PhoneTable>
           </div>
         </Card>
       )}
@@ -615,7 +616,7 @@ export default async function ResultPage({
                     role="region"
                     aria-label="Tableau (défilement horizontal)"
                   >
-                    <table className={tableClass}>
+                    <PhoneTable className={tableClass}>
                       <thead>
                         <tr>
                           <th>Taux</th>
@@ -634,7 +635,7 @@ export default async function ResultPage({
                           </tr>
                         ))}
                       </tbody>
-                    </table>
+                    </PhoneTable>
                   </div>
                 )}
               </Card>
@@ -660,7 +661,7 @@ export default async function ResultPage({
                     role="region"
                     aria-label="Tableau (défilement horizontal)"
                   >
-                    <table className={tableClass}>
+                    <PhoneTable className={tableClass}>
                       <thead>
                         <tr>
                           <th>Mode</th>
@@ -679,7 +680,7 @@ export default async function ResultPage({
                           </tr>
                         ))}
                       </tbody>
-                    </table>
+                    </PhoneTable>
                     {sales.paymentSingleMethodLimit && (
                       <p className="mt-2 text-xs text-muted">
                         Un ticket payé avec plusieurs moyens de paiement n&apos;est pas représentable dans le format v1

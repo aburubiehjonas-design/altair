@@ -60,7 +60,7 @@ export default async function CampaignPage({ params }: { params: Promise<{ id: s
       <div className="mb-4">
         <Badge tone={draft ? "neutral" : "success"}>{draft ? "Brouillon" : "Envoyée"}</Badge>
       </div>
-      <div className="grid gap-6 xl:grid-cols-[1fr_380px]">
+      <div className="grid items-start gap-6 xl:grid-cols-[1fr_380px]">
         <Card className="min-w-0">
           <h2 className="mb-1 text-xs font-semibold uppercase tracking-wider text-muted">
             Aperçu (pour une cliente prénommée Camille)
@@ -101,7 +101,11 @@ export default async function CampaignPage({ params }: { params: Promise<{ id: s
           )}
         </Card>
         <div className="min-w-0 space-y-6">
-          {ret && <FigureCard figure={ret} />}
+          {ret && (
+            <div>
+              <FigureCard figure={ret} />
+            </div>
+          )}
           {c.results && (
             <Card className="min-w-0 space-y-2 text-sm" data-tracking-results>
               <h2 className="text-lead font-semibold text-fg">Ouvertures et clics</h2>
@@ -184,7 +188,7 @@ export default async function CampaignPage({ params }: { params: Promise<{ id: s
               <h2 className="text-lead font-semibold text-fg">Envoi</h2>
               <p className="text-sm">
                 <span className="num font-semibold" data-audience>
-                  {c.audienceCount}
+                  {nombre(c.audienceCount ?? 0)}
                 </span>{" "}
                 {(c.audienceCount ?? 0) >= 2 ? "clients" : "client"} d&apos;accord dans ce segment aujourd&apos;hui.
               </p>
@@ -212,14 +216,24 @@ export default async function CampaignPage({ params }: { params: Promise<{ id: s
                 <Label htmlFor="t-to">Adresse de test</Label>
                 <Input id="t-to" name="to" type="email" required defaultValue={s.user.email} />
               </ActionForm>
-              <ActionForm
-                action={sendCampaignAction}
-                hidden={hid}
-                submit={`Envoyer à ${pluriel(c.audienceCount, "client")}`}
-                pending="Envoi…"
-                confirm={`Envoyer « ${c.subject} » à ${pluriel(c.audienceCount, "client")} ? L'envoi ne peut pas être annulé.`}
-                buttonClass="inline-flex h-11 w-full items-center justify-center rounded-btn bg-accent shadow-accent hover:bg-accent-strong px-5 text-sm font-semibold text-white disabled:opacity-50"
-              />
+              {!c.audienceCount ? (
+                <p className="text-sm text-muted" data-no-audience>
+                  Personne à qui envoyer pour l&apos;instant :{" "}
+                  <Link href={`/marketing/${c.id}/modifier`} className="text-accent underline underline-offset-2">
+                    choisissez d&apos;autres destinataires
+                  </Link>{" "}
+                  ou recueillez l&apos;accord de vos clients.
+                </p>
+              ) : (
+                <ActionForm
+                  action={sendCampaignAction}
+                  hidden={hid}
+                  submit={`Envoyer à ${pluriel(c.audienceCount, "client")}`}
+                  pending="Envoi…"
+                  confirm={`Envoyer « ${c.subject} » à ${pluriel(c.audienceCount, "client")} ? L'envoi ne peut pas être annulé.`}
+                  buttonClass="inline-flex h-11 w-full items-center justify-center rounded-btn bg-accent shadow-accent hover:bg-accent-strong px-5 text-sm font-semibold text-white disabled:opacity-50"
+                />
+              )}
             </Card>
           )}
           {manage && (

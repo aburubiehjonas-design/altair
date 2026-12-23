@@ -1,4 +1,4 @@
-import { headers } from "next/headers";
+import { estTelephone } from "@/lib/web/telephone";
 import { requirePage } from "@/lib/auth/session";
 import { canReadPayroll, hasPermission } from "@/lib/auth/permissions";
 import { weekSignatures } from "@/lib/services/team/planning-signatures";
@@ -28,7 +28,6 @@ import {
 } from "@/lib/services/steering/public-data";
 import { DayEventsBadge } from "@/components/planning/day-events";
 import { Badge } from "@/components/ui/primitives";
-import { cn } from "@/components/ui/cn";
 import { loadScope } from "../scope-data";
 import { isDate, fmtDay } from "./format";
 
@@ -52,7 +51,7 @@ export async function loadPlanningView(
   const today = todayParis();
   const monday = mondayOf(isDate(sp.semaine) ? sp.semaine : isDate(sp.jour) ? sp.jour : today);
   // RH-005 (audit 13/12/2026) : sur téléphone, /planning ouvre la vue Jour en cartes légères (pas la grille de 7 jours).
-  const phone = /iPhone|iPod|Android.*Mobile|Windows Phone/i.test((await headers()).get("user-agent") ?? "");
+  const phone = await estTelephone();
   const vue: "jour" | "semaine" | "heures" =
     sp.vue === "jour" || (phone && !sp.vue && !isDate(sp.semaine))
       ? "jour"
@@ -157,7 +156,11 @@ export async function loadPlanningView(
   const base = `/planning?e=${est.id}${eq}`;
   const weekHref = (m: string) =>
     `${base}&semaine=${m}${vue === "jour" ? `&vue=jour&jour=${addDays(m, (Date.parse(jour) - Date.parse(monday)) / 86_400_000)}` : vue === "heures" ? "&vue=heures" : ""}`;
-  const c = { establishmentId: est.id, vue };
+  // Vue Mois : elle n'emprunte que la fenêtre d'édition ; fermer ou enregistrer ramène au mois.
+  const month = sp.vue === "mois";
+  // Unité des congés (réglage de l'établissement) et département : fériés compris dans un congé posé (C02-011).
+  const leaveRule = { unit: [...leave.values()][0]?.cp.unit ?? ("ouvrables" as const), department };
+  const c = { leaveRule, establishmentId: est.id, vue: month ? ("mois" as const) : vue };
   const employees = [
     ...w.rows
       .filter((r) => !r.employee.archivedAt)
@@ -180,8 +183,9 @@ export async function loadPlanningView(
   const addFor = typeof sp.ajout === "string" ? sp.ajout : null;
   const absFor = typeof sp.absence === "string" ? w.rows.find((r) => r.employee.id === sp.absence) : undefined;
   const editDate = isDate(sp.date) ? sp.date : jour;
-  const closeHref =
-    vue === "jour"
+  const closeHref = month
+    ? `${base}&vue=mois&mois=${editDate.slice(0, 7)}`
+    : vue === "jour"
       ? `${base}&semaine=${monday}&vue=jour&jour=${jour}`
       : vue === "heures"
         ? `${base}&semaine=${monday}&vue=heures`
@@ -221,11 +225,6 @@ export async function loadPlanningView(
   const { workedWeek, card, clockedLine } = shiftHelpers({ allShifts, clocked, w });
 
   const weekLabel = `${fmtDay(monday)} - ${fmtDay(addDays(monday, 6), true)}`;
-  const seg = (on: boolean) =>
-    cn(
-      "rounded-lg px-3 py-1",
-      on ? "bg-surface-3 font-semibold text-fg" : "text-muted hover:bg-surface-2 hover:text-fg",
-    );
   const tplView = templates.map((t) => ({
     id: t.id,
     name: t.name,
@@ -267,6 +266,7 @@ export async function loadPlanningView(
     base,
     weekHref,
     c,
+    leaveRule,
     employees,
     allShifts,
     editShift,
@@ -284,7 +284,6 @@ export async function loadPlanningView(
     card,
     clockedLine,
     weekLabel,
-    seg,
     tplView,
     perf,
     templates,

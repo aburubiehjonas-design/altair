@@ -1,3 +1,4 @@
+import { PhoneTable } from "@/components/ui/phone-table";
 import type { Metadata } from "next";
 import { ScopeFilter } from "@/components/shell/period-filter";
 import Link from "next/link";
@@ -93,7 +94,7 @@ function GroupTable({
       ) : (
         // Audit design (v0.755) : un tableau qui défile de côté est atteignable au clavier (axe scrollable-region-focusable).
         <div className="overflow-x-auto" tabIndex={0} role="region" aria-label={title}>
-          <table className={`${tableClass} [&_th.text-right]:text-right [&_td]:whitespace-nowrap`}>
+          <PhoneTable className={`${tableClass} [&_th.text-right]:text-right [&_td]:whitespace-nowrap`}>
             <thead>
               <tr>
                 <th>{first}</th>
@@ -179,7 +180,7 @@ function GroupTable({
                 </tr>
               ))}
             </tbody>
-          </table>
+          </PhoneTable>
           <Coverage f={g.coverage} />
         </div>
       )}
@@ -438,7 +439,7 @@ export default async function SalesDetailPage({
               <p className="text-sm text-muted">Donnée manquante : {d.products.coverage.warnings[0]}</p>
             ) : (
               <div className="max-h-[36rem] overflow-auto">
-                <table className={`${tableClass} [&_th.text-right]:text-right [&_td]:whitespace-nowrap`}>
+                <PhoneTable className={`${tableClass} [&_th.text-right]:text-right [&_td]:whitespace-nowrap`}>
                   <thead>
                     <tr>
                       <th>#</th>
@@ -512,7 +513,7 @@ export default async function SalesDetailPage({
                       </tr>
                     ))}
                   </tbody>
-                </table>
+                </PhoneTable>
               </div>
             )}
             <Coverage f={d.products.coverage} />
@@ -637,7 +638,7 @@ export default async function SalesDetailPage({
                       </strong>{" "}
                       ticket par table et par service.
                     </p>
-                    <table className={`${tableClass} [&_th.text-right]:text-right [&_td]:whitespace-nowrap`}>
+                    <PhoneTable className={`${tableClass} [&_th.text-right]:text-right [&_td]:whitespace-nowrap`}>
                       <thead>
                         <tr>
                           <th>Table</th>
@@ -674,7 +675,7 @@ export default async function SalesDetailPage({
                           </tr>
                         ))}
                       </tbody>
-                    </table>
+                    </PhoneTable>
                     <Coverage f={d.tables.coverage} />
                   </div>
                 )}

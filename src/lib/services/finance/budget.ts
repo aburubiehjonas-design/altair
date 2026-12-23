@@ -17,6 +17,8 @@ import {
   toDecimal,
   type BudgetBasis,
   type BudgetTargets,
+  attainmentPct,
+  yearGoal,
   type Figure,
   type OperatingResult,
   type Period,
@@ -114,6 +116,45 @@ export async function budgetYear(ctx: AccessContext, establishmentId: string, ye
         : null,
     };
   });
+}
+
+/**
+ * Objectif annuel de chiffre d'affaires HT face au réalisé estimé (FIN-BUDGET-003, C19-013), un ou plusieurs
+ * établissements : somme des objectifs mensuels ; un mois manquant laisse le total « Donnée manquante ».
+ */
+export async function budgetYearGoal(
+  ctx: AccessContext,
+  establishmentIds: string[],
+  year: number,
+  today: string,
+  dbx: DB = defaultDb,
+) {
+  assertPermission(ctx, "finance.view");
+  for (const id of establishmentIds) await requireEstablishment(ctx, id, dbx);
+  if (!Number.isInteger(year) || year < 2000 || year > 2100) throw new BudgetError("Année invalide.");
+  const t = schema.monthlyBudgets;
+  const rows = establishmentIds.length
+    ? await dbx
+        .select({ month: t.month, establishmentId: t.establishmentId, revenueHt: t.revenueHt })
+        .from(t)
+        .where(
+          and(
+            eq(t.organizationId, ctx.organizationId),
+            inArray(t.establishmentId, establishmentIds),
+            gte(t.month, `${year}-01-01`),
+            lte(t.month, `${year}-12-01`),
+          ),
+        )
+    : [];
+  const goal = yearGoal(rows, establishmentIds, year, today);
+  const from = `${year}-01-01`;
+  const end = `${year}-12-31`;
+  // Aucun objectif de l'année ou année à venir : rien à comparer, le réalisé n'est pas lu.
+  if (!rows.some((r) => r.revenueHt !== null) || today < from)
+    return { year, ...goal, any: rows.some((r) => r.revenueHt !== null), actual: null, attainment: null };
+  const actual = (await getOperatingResult(ctx, establishmentIds, { from, to: today < end ? today : end }, dbx))
+    .revenueHt;
+  return { year, ...goal, any: true, actual, attainment: attainmentPct(actual.value, goal.targetToDate) };
 }
 
 /**

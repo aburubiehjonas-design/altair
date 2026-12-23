@@ -1,6 +1,6 @@
 /**
- * Pré-bilan de l'exercice (FIN-PREBILAN-001, v0.142.0) : compte de résultat estimé de l'année civile (à date pour
- * l'exercice en cours), présenté selon les grandes rubriques du plan comptable (ventes, achats consommés, charges
+ * Pré-bilan de l'exercice (FIN-PREBILAN-001, v0.142.0) : compte de résultat estimé de l'exercice (mois de clôture de la société,
+ * à date pour l'exercice en cours), présenté selon les grandes rubriques du plan comptable (ventes, achats consommés, charges
  * externes, impôts et taxes, personnel, résultat d'exploitation, impôt sur les sociétés, résultat net), mois par mois,
  * avec l'année précédente, et la liste de ce qui reste à faire avec l'expert-comptable.
  * Ce n'est ni le bilan ni la liasse fiscale : Pennylane et l'expert-comptable font foi.
@@ -12,6 +12,8 @@ import {
   D,
   EXPENSE_CATEGORIES,
   Money,
+  addDays,
+  addMonthsClamped,
   toDecimal,
   valuationLabel,
   type ExpenseCategory,
@@ -63,11 +65,42 @@ export type PreBilanLine = {
   detail?: { label: string; current: string | null; previous: string | null }[];
 };
 
-const isLeap = (y: number) => (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0;
-const fiscalPeriod = (year: number, today: string): Period => ({
-  from: `${year}-01-01`,
-  to: today.slice(0, 4) === String(year) ? today : `${year}-12-31`,
-});
+const pad = (n: number) => String(n).padStart(2, "0");
+const lastDay = (y: number, m: number) => `${y}-${pad(m)}-${pad(new Date(Date.UTC(y, m, 0)).getUTCDate())}`;
+
+/** Année de clôture de l'exercice en cours : exercice clos en juin, le 1er juillet 2026 appartient à l'exercice 2027. */
+export const currentFiscalYear = (today: string, endMonth: number) =>
+  Number(today.slice(0, 4)) + (Number(today.slice(5, 7)) > endMonth ? 1 : 0);
+
+/** Exercice clos l'année `year` à la fin du mois `endMonth`, arrêté à aujourd'hui s'il est en cours. */
+export function fiscalPeriod(year: number, endMonth: number, today: string): Period & { end: string } {
+  const from = endMonth === 12 ? `${year}-01-01` : `${year - 1}-${pad(endMonth + 1)}-01`;
+  const end = lastDay(year, endMonth);
+  return { from, to: today >= from && today < end ? today : end, end };
+}
+
+/**
+ * Mois de clôture des sociétés affichées (Calendrier administratif). Mois inconnu : décembre, signalé. Sociétés aux
+ * clôtures différentes : aucun exercice commun, l'année civile est gardée et signalée (C19-018).
+ */
+export async function fiscalYearEnd(ctx: AccessContext, establishmentIds: string[], dbx: DB = defaultDb) {
+  assertPermission(ctx, "finance.view");
+  const rows = establishmentIds.length
+    ? await dbx
+        .select({ calendar: schema.companies.calendarSettings })
+        .from(schema.establishments)
+        .innerJoin(schema.companies, eq(schema.companies.id, schema.establishments.companyId))
+        .where(
+          and(
+            eq(schema.establishments.organizationId, ctx.organizationId),
+            inArray(schema.establishments.id, establishmentIds),
+          ),
+        )
+    : [];
+  const months = new Set(rows.map((r) => r.calendar?.fiscalYearEndMonth ?? 12));
+  const known = rows.length > 0 && rows.every((r) => r.calendar?.fiscalYearEndMonth);
+  return { month: months.size === 1 ? [...months][0]! : 12, known, mixed: months.size > 1 };
+}
 
 export async function getPreBilan(
   ctx: AccessContext,
@@ -78,14 +111,15 @@ export async function getPreBilan(
 ) {
   assertPermission(ctx, "finance.view");
   assertPermission(ctx, "sales.view");
-  if (!Number.isInteger(year) || year < 2000 || year > Number(today.slice(0, 4)))
-    throw new PreBilanError("Année invalide.");
   for (const id of establishmentIds) await requireEstablishment(ctx, id, dbx);
-  const period = fiscalPeriod(year, today);
-  const prevTo = `${year - 1}${period.to.slice(4)}`;
+  const fiscalEnd = await fiscalYearEnd(ctx, establishmentIds, dbx);
+  if (!Number.isInteger(year) || year < 2000 || year > currentFiscalYear(today, fiscalEnd.month))
+    throw new PreBilanError("Année invalide.");
+  const { end, ...period } = fiscalPeriod(year, fiscalEnd.month, today);
   const prevPeriod: Period = {
-    from: `${year - 1}-01-01`,
-    to: prevTo.endsWith("-02-29") && !isLeap(year - 1) ? `${year - 1}-02-28` : prevTo,
+    from: addMonthsClamped(period.from, -12),
+    // Exercice complet : jusqu'au dernier jour du mois, même un 29 février.
+    to: period.to === end ? lastDay(year - 1, fiscalEnd.month) : addMonthsClamped(period.to, -12),
   };
   const [cur, prev, months, method] = await Promise.all([
     getOperatingResult(ctx, establishmentIds, period, dbx),
@@ -174,15 +208,15 @@ export async function getPreBilan(
             eq(inv.organizationId, ctx.organizationId),
             inArray(inv.establishmentId, establishmentIds),
             eq(inv.status, "validated"),
-            gte(inv.countDate, `${year}-12-24`),
-            lte(inv.countDate, `${year + 1}-01-07`),
+            gte(inv.countDate, addDays(end, -7)),
+            lte(inv.countDate, addDays(end, 7)),
           ),
         )
     : [];
   const monthsWithoutSales = months.rows
     .filter((r) => r.line.revenueHt.value === null || Money.of(r.line.revenueHt.value).isZero())
     .map((r) => r.label);
-  const finished = period.to === `${year}-12-31`;
+  const finished = period.to === end;
   const checks: { ok: boolean | null; text: string }[] = [
     {
       ok: monthsWithoutSales.length === 0,
@@ -200,8 +234,8 @@ export async function getPreBilan(
       ok: finished ? closing.length >= establishmentIds.length : null,
       text:
         closing.length >= establishmentIds.length && establishmentIds.length
-          ? "Inventaire de fin d'année validé."
-          : `Inventaire de clôture à faire et à valider autour du 31/12/${year} (stock final du bilan).`,
+          ? "Inventaire de fin d'exercice validé."
+          : `Inventaire de clôture à faire et à valider autour du ${end.split("-").reverse().join("/")} (stock final du bilan).`,
     },
     // FIN-018 : le pré-bilan dit sur quelle méthode repose le stock final, et signale le dernier prix d'achat.
     method === "dernier_prix"
@@ -224,7 +258,7 @@ export async function getPreBilan(
         : "Paramètres de l'impôt confirmés.",
     },
   ];
-  return { year, period, prevPeriod, lines, months, checks, finished, warnings: cur.chargesHt.warnings };
+  return { year, period, prevPeriod, fiscalEnd, lines, months, checks, finished, warnings: cur.chargesHt.warnings };
 }
 
 export type PreBilan = Awaited<ReturnType<typeof getPreBilan>>;

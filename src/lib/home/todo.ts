@@ -14,7 +14,16 @@ import type { WatchItem } from "@/lib/team/rh";
 import type { NowTask } from "@/lib/haccp/now";
 
 export type TodoLevel = "urgent" | "semaine" | "temps";
-export type TodoModule = "haccp" | "rh" | "achats" | "marketing" | "finance";
+export type TodoModule = "haccp" | "rh" | "achats" | "marketing" | "finance" | "administratif";
+
+export const TODO_MODULE_LABEL: Record<TodoModule, string> = {
+  haccp: "HACCP",
+  rh: "RH & Planning",
+  achats: "Achats",
+  finance: "Finance",
+  administratif: "Administratif",
+  marketing: "Marketing",
+};
 
 export const LEVELS: readonly { code: TodoLevel; label: string; hint: string | null }[] = [
   { code: "urgent", label: "Urgent", hint: "la loi ou de l'argent en jeu" },
@@ -97,8 +106,8 @@ export interface DayMoment {
   order: readonly TodoModule[];
 }
 
-const SERVICE_ORDER: readonly TodoModule[] = ["haccp", "rh", "achats", "marketing", "finance"];
-const OFFICE_ORDER: readonly TodoModule[] = ["rh", "finance", "achats", "haccp", "marketing"];
+const SERVICE_ORDER: readonly TodoModule[] = ["haccp", "rh", "achats", "administratif", "marketing", "finance"];
+const OFFICE_ORDER: readonly TodoModule[] = ["rh", "finance", "administratif", "achats", "haccp", "marketing"];
 
 /** Heure de Paris (0-23) d'un instant. */
 export const parisHourOf = (now: Date) =>
@@ -113,7 +122,7 @@ export function dayMoment(hour: number): DayMoment {
     return {
       code: "matin",
       label: "Trié pour le matin : réceptions et relevés d'abord",
-      order: ["achats", "haccp", "rh", "marketing", "finance"],
+      order: ["achats", "haccp", "rh", "administratif", "marketing", "finance"],
     };
   if (hour >= 11 && hour < 15)
     return { code: "midi", label: "Trié pour le service du midi : HACCP et équipe d'abord", order: SERVICE_ORDER };
@@ -288,4 +297,100 @@ export function fromHaccpNow(
     }
   }
   return out;
+}
+
+/* ── Administratif : échéances des documents ───────────────────────────────── */
+
+export interface DueDocument {
+  id: string;
+  title: string;
+  expiresOn: string | null;
+  noticeOn: string | null;
+  establishment: string;
+  due: { state: string; days: number | null };
+}
+
+/**
+ * Documents échus (urgent : une assurance ou une licence périmée engage la responsabilité) ou qui le seront bientôt. Au-delà
+ * de deux par état, une seule ligne : l'accueil reste lisible, la page Documents a la liste.
+ */
+export function fromDueDocuments(docs: readonly DueDocument[], place: (d: DueDocument) => string | null): TodoTask[] {
+  const fr = (iso: string) => iso.split("-").reverse().join("/");
+  return (["expired", "soon"] as const).flatMap((state) => {
+    const list = docs.filter((d) => (d.due.state === "expired") === (state === "expired"));
+    const level = state === "expired" ? ("urgent" as const) : ("semaine" as const);
+    const base = { module: "administratif" as const, level, amount: null, href: "/administratif/documents" };
+    if (list.length > 2)
+      return [
+        {
+          ...base,
+          key: `administratif-documents-${state}`,
+          title: state === "expired" ? `${list.length} documents échus` : `${list.length} documents à renouveler`,
+          detail:
+            list
+              .slice(0, 2)
+              .map((d) => d.title)
+              .join(", ") + "…",
+          date: list[0]!.expiresOn ?? list[0]!.noticeOn,
+          minutes: 10 * list.length,
+          action: "Voir",
+        },
+      ];
+    return list.map((d) => {
+      // Échéance encore loin mais préavis proche ou passé : c'est le préavis qu'il faut traiter.
+      const notice = state === "soon" && d.due.state !== "soon";
+      const date = notice ? d.noticeOn : d.expiresOn;
+      return {
+        ...base,
+        key: `administratif-document-${d.id}`,
+        title: `${notice ? "Préavis à décider" : state === "expired" ? "Document échu" : "À renouveler"} : ${d.title}`,
+        detail: [
+          date ? `${notice ? "préavis le" : state === "expired" ? "depuis le" : "avant le"} ${fr(date)}` : null,
+          place(d),
+        ]
+          .filter(Boolean)
+          .join(" · "),
+        date,
+        minutes: 10,
+        action: state === "expired" ? "Renouveler" : "Voir",
+      };
+    });
+  });
+}
+
+/* ── Message quand la liste est vide ──────────────────────────────────────── */
+
+/**
+ * Une liste vide n'a pas toujours le même sens (audit 360°, C08-002 et C08-003) : « tout est à jour » ne se dit que si des
+ * modules ont vraiment été lus, tous, pour une personne qui peut y agir.
+ */
+export function emptyTodoMessage(
+  covered: readonly TodoModule[],
+  failed: readonly TodoModule[],
+  /** La carte « Mise en place » est affichée : un module pas encore paramétré n'est pas « à jour ». */
+  settingUp = false,
+) {
+  if (failed.length)
+    return {
+      ok: false,
+      title: "Liste incomplète",
+      text: `ALTAIR n'a pas pu lire ${failed.map((m) => TODO_MODULE_LABEL[m]).join(", ")}. Rechargez la page dans un instant.`,
+    };
+  if (!covered.length)
+    return {
+      ok: false,
+      title: "Aucune tâche pour votre accès",
+      text: "Vous pouvez consulter les modules, mais les tâches de l'équipe ne vous sont pas confiées ici.",
+    };
+  if (settingUp)
+    return {
+      ok: false,
+      title: "Aucune tâche pour l'instant",
+      text: "Les tâches du jour arriveront ici au fil de la mise en place.",
+    };
+  return {
+    ok: true,
+    title: "Rien à faire",
+    text: `Tout est à jour : ${covered.map((m) => TODO_MODULE_LABEL[m]).join(", ")}.`,
+  };
 }

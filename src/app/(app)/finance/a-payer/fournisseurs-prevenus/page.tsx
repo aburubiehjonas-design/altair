@@ -1,3 +1,4 @@
+import { PhoneTable } from "@/components/ui/phone-table";
 import { FormPending } from "@/components/ui/form-pending";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -68,29 +69,29 @@ export default async function SupplierNoticesPage() {
               ? `Activé le ${settings.enabledAt.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" })}. Les factures déjà payées à ce moment n'ont reçu aucun e-mail.`
               : "Éteint : aucun e-mail n'est envoyé aux fournisseurs."
           }
-          action={
-            canManage ? (
-              <form action={toggleNoticesAction}>
-                <FormPending />
-                <input type="hidden" name="enabled" value={settings.enabled ? "0" : "1"} />
-                <button
-                  type="submit"
-                  className={
-                    settings.enabled
-                      ? "inline-flex min-h-10 max-w-full items-center rounded-btn border border-border bg-surface px-4 text-sm font-semibold shadow-xs hover:bg-surface-2"
-                      : "inline-flex min-h-10 max-w-full items-center rounded-btn bg-accent px-4 text-sm font-semibold text-white shadow-accent hover:bg-accent-strong"
-                  }
-                >
-                  {settings.enabled ? "Arrêter les e-mails" : "Prévenir mes fournisseurs"}
-                </button>
-              </form>
-            ) : (
-              <Badge tone={settings.enabled ? "success" : "neutral"}>{settings.enabled ? "Activé" : "Éteint"}</Badge>
-            )
-          }
         >
           Prévenir automatiquement le fournisseur quand sa facture est payée
         </CardTitle>
+        <div className="mt-3">
+          {canManage ? (
+            <form action={toggleNoticesAction}>
+              <FormPending />
+              <input type="hidden" name="enabled" value={settings.enabled ? "0" : "1"} />
+              <button
+                type="submit"
+                className={
+                  settings.enabled
+                    ? "inline-flex min-h-10 max-w-full items-center rounded-btn border border-border bg-surface px-4 text-sm font-semibold shadow-xs hover:bg-surface-2"
+                    : "inline-flex min-h-10 max-w-full items-center rounded-btn bg-accent px-4 text-sm font-semibold text-white shadow-accent hover:bg-accent-strong"
+                }
+              >
+                {settings.enabled ? "Arrêter les e-mails" : "Prévenir mes fournisseurs"}
+              </button>
+            </form>
+          ) : (
+            <Badge tone={settings.enabled ? "success" : "neutral"}>{settings.enabled ? "Activé" : "Éteint"}</Badge>
+          )}
+        </div>
         <ul className="mt-3 space-y-1.5 text-sm text-muted">
           <li>• Facture passée « payée » dans Pennylane (paiement fait dans Pennylane, ou virement rapproché).</li>
           <li>
@@ -162,7 +163,7 @@ export default async function SupplierNoticesPage() {
           Journal des envois
         </CardTitle>
         {log.length ? (
-          <table className={`${tableClass} mt-2`}>
+          <PhoneTable className={`${tableClass} mt-2`}>
             <thead>
               <tr>
                 <th>Vu le</th>
@@ -204,7 +205,7 @@ export default async function SupplierNoticesPage() {
                 </tr>
               ))}
             </tbody>
-          </table>
+          </PhoneTable>
         ) : (
           <EmptyState title="Aucune facture payée vue pour l'instant">
             {settings.enabled
