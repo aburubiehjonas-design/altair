@@ -2,10 +2,12 @@
 import { useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import { showToast } from "@/components/ui/toast";
+import { MESSAGE_COUPURE } from "@/lib/web/coupure-reseau";
 import { AuthNotice } from "@/app/inscription/shell";
 import {
   CLE_SAISIE,
   DELAI_REFUS_MS,
+  SAISIE_A_REMETTRE,
   lireFormulaire,
   lireSaisie,
   remplir,
@@ -32,6 +34,7 @@ const oublier = () => {
 export function KeepInput({ owner }: { owner: string }) {
   const path = usePathname();
   const dernier = useRef<Saisie | null>(null);
+  const envoye = useRef<HTMLFormElement | null>(null);
 
   // Dernier envoi, en mémoire seulement : écrit dans l'onglet uniquement si la page suivante est la connexion.
   useEffect(() => {
@@ -42,6 +45,7 @@ export function KeepInput({ owner }: { owner: string }) {
       const lu = lireFormulaire(form);
       if (!lu.champs.some((c) => c.value.trim()) || trouverFormulaire(lu, document) !== form) return;
       dernier.current = { ...lu, path: location.pathname, owner, at: Date.now() };
+      envoye.current = form;
     };
     const garder = () => {
       const s = dernier.current;
@@ -68,6 +72,62 @@ export function KeepInput({ owner }: { owner: string }) {
     },
     [path],
   );
+
+  // Envoi coupé par le réseau : la page est réaffichée vide par React, la saisie y revient (jamais renvoyée toute seule).
+  useEffect(() => {
+    let t: ReturnType<typeof setTimeout>;
+    let finAttente = () => {};
+    const remettre = (e: Event) => {
+      const s = dernier.current;
+      if (!s || s.path !== location.pathname) return;
+      e.preventDefault();
+      if ((e as CustomEvent).detail === "discret") {
+        // Le formulaire est encore là et affiche son message. Seulement si React le vide, et aussitôt : une correction
+        // tapée juste après le message n'est jamais remplacée par l'ancienne saisie.
+        const form = envoye.current; // son bouton dit encore « Envoi… » : impossible à reconnaître par son texte
+        finAttente();
+        const vide = (r: Event) => {
+          if (r.target !== form) return;
+          finAttente();
+          queueMicrotask(() => form && remplir(form, s.champs));
+        };
+        const limite = setTimeout(() => finAttente(), 3000);
+        finAttente = () => {
+          clearTimeout(limite);
+          document.removeEventListener("reset", vide, true);
+          finAttente = () => {};
+        };
+        document.addEventListener("reset", vide, true);
+        return;
+      }
+      const essayer = (reste: number) => {
+        const form = trouverFormulaire(s, document);
+        if (!form && reste) {
+          t = setTimeout(() => essayer(reste - 1), 100);
+          return;
+        }
+        if (form) {
+          for (let d = form.closest("details"); d; d = d.parentElement?.closest("details") ?? null) d.open = true;
+          remplir(form, s.champs);
+          t = setTimeout(() => form.isConnected && remplir(form, s.champs), 300);
+        }
+        const fichier = form?.querySelector('input[type="file"]') ? " Un fichier joint est à choisir de nouveau." : "";
+        showToast(
+          form
+            ? MESSAGE_COUPURE + fichier
+            : "Pas de connexion : l'envoi n'a pas abouti. Vérifiez le réseau, puis réessayez.",
+          "erreur",
+        );
+      };
+      t = setTimeout(() => essayer(15), 50);
+    };
+    window.addEventListener(SAISIE_A_REMETTRE, remettre);
+    return () => {
+      clearTimeout(t);
+      finAttente();
+      window.removeEventListener(SAISIE_A_REMETTRE, remettre);
+    };
+  }, []);
 
   useEffect(() => {
     const s = lire();

@@ -18,6 +18,7 @@ import { transferValuesByCategoryUnchecked } from "@/lib/services/purchasing/sto
 import { assertStockPeriodOpen } from "@/lib/services/finance/period-guard";
 import { DomainError } from "@/lib/errors";
 import { isCalendarDay } from "@/lib/format/date-heure";
+import { motifSaisi } from "@/lib/format/motif";
 
 export class StockTransferError extends DomainError {}
 
@@ -247,7 +248,7 @@ export async function cancelTransfer(ctx: AccessContext, id: string, reason: str
   await requireEstablishment(ctx, t.toEstablishmentId, dbx);
   for (const e of [t.fromEstablishmentId, t.toEstablishmentId])
     await assertStockPeriodOpen(dbx, ctx.organizationId, e, t.transferDate, (m) => new StockTransferError(m));
-  const why = reason.trim();
+  const why = motifSaisi(reason);
   if (why.length < 3) throw new StockTransferError("Indiquez le motif de l'annulation.");
   if (t.cancelledAt) throw new StockTransferError("Transfert déjà annulé.");
   await dbx.transaction(async (tx) => {

@@ -17,6 +17,7 @@ import { requireEstablishment } from "@/lib/services/core/scope";
 import { getRecipe } from "@/lib/services/purchasing/recipes";
 import { DomainError, type DomainErrorOptions } from "@/lib/errors";
 import { isCalendarDay } from "@/lib/format/date-heure";
+import { motifSaisi } from "@/lib/format/motif";
 
 export class StaffMealError extends DomainError {
   constructor(message: string, options?: DomainErrorOptions) {
@@ -214,7 +215,7 @@ export async function recordStaffMeals(
 
 export async function cancelStaffMeal(ctx: AccessContext, id: string, reason: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "stock.manage");
-  const why = reason.trim();
+  const why = motifSaisi(reason);
   if (why.length < 3) throw new StaffMealError("Indiquez le motif de l'annulation.");
   if (!isUuid(id)) throw new StaffMealError("Repas introuvable.", { code: "introuvable" });
   const M = schema.staffMeals;

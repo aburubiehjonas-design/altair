@@ -3,6 +3,7 @@
  * Publications (semaine), Programmer (photo, carrousel, story), Mes photos (photothèque commune avec Google),
  * Statistiques, Profil (Instagram, lecture seule) ou Ma page (Facebook, modifiable), Connexion et automatique.
  */
+import { isCalendarDay } from "@/lib/format/date-heure";
 import { EstablishmentPicker } from "@/components/ui/establishment-picker";
 import { Img } from "@/components/ui/img";
 import { requestNow } from "@/lib/request-now";
@@ -166,7 +167,7 @@ export async function NetworkHome({ s, network, sp }: { s: Session; network: Soc
   const { scope, est, filter } = await oneEstablishment(s, sp, base(network));
   const manage = hasPermission(s.ctx, "marketing.manage");
   const today = todayParis();
-  const w = typeof sp.w === "string" && /^\d{4}-\d{2}-\d{2}$/.test(sp.w) ? monday(sp.w) : monday(today);
+  const w = typeof sp.w === "string" && isCalendarDay(sp.w) ? monday(sp.w) : monday(today);
   const days = Array.from({ length: 7 }, (_, i) => addDaysIso(w, i));
   // Vue du mois (audit 360°, 23/12) : même écran, « Semaine » ou « Mois ».
   const byMonth = sp.vue === "mois";
