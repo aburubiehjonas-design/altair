@@ -1,4 +1,5 @@
 "use server";
+import { changedByOther } from "@/lib/services/core/edit-conflict";
 import { quietAction } from "@/lib/actions/quiet";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -99,6 +100,12 @@ export async function createSupplierAction(_p: ActionState, f: FormData): Promis
 export async function updateSupplierAction(_p: ActionState, f: FormData): Promise<ActionState> {
   const s = await requirePage("purchases.manage");
   try {
+    const other = await changedByOther(
+      s.ctx,
+      { entityType: "supplier", entityId: String(f.get("id") ?? ""), action: "supplier.update" },
+      f,
+    );
+    if (other) return { ...idle, status: "error", message: other };
     await updateSupplier(s.ctx, String(f.get("id") ?? ""), supplierValues(f) as never);
     revalidatePath("/fournisseurs", "layout");
     return { ...idle, status: "success", message: "Fiche fournisseur enregistrée." };

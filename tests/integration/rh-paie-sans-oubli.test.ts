@@ -3,8 +3,9 @@ import { createCompany, createEstablishment } from "@/lib/services/account/struc
 import { createEmployee } from "@/lib/services/team/team";
 import { createShift, validateShift } from "@/lib/services/team/planning";
 import { payrollMonth } from "@/lib/services/team/payroll";
-import { monthCloseView } from "@/lib/services/finance/month-close";
-import { pool } from "@/lib/db/pool";
+import { monthCloseView, yearCounters } from "@/lib/services/finance/month-close";
+import { inArray } from "drizzle-orm";
+import { db, pool, schema } from "@/lib/db/pool";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 // Audit RH du 21/12, lot 1 « paie sans oubli ». Données fictives uniquement.
@@ -65,5 +66,40 @@ describe("audit RH 21/12 · paie sans oubli", () => {
     const row = v.rows.find((x) => x.employeeId === noa)!.values;
     expect(row.nuit).toBe("4,50");
     expect(row.feries).toMatch(/^11\/11 .+ 7,00$/);
+  });
+
+  it("passage d'année : la semaine du 28 décembre et les extras du 1er au 3 janvier sont comptés une fois", async () => {
+    const poser = (employeeId: string, date: string, startTime: string, endTime: string) =>
+      createShift(A.ctx, { establishmentId: est, employeeId, date, startTime, endTime });
+    // Semaine 53 : 4 jours en décembre et 2 en janvier, 6 × 7 h = 42 h, donc 7 h au-delà de 35 h.
+    for (const d of ["2026-12-28", "2026-12-29", "2026-12-30", "2026-12-31", "2027-01-02", "2027-01-03"])
+      await poser(noa, d, "10:00", "17:00");
+    const lea = (
+      await createEmployee(A.ctx, {
+        establishmentId: est,
+        team: "Salle",
+        firstName: "Léa",
+        birthName: "Fictif",
+        contract: {
+          kind: "extra",
+          startDate: "2026-12-31",
+          endDate: "2027-01-31",
+          position: "Extra",
+          hourlyRateGross: "13",
+        },
+      })
+    ).id;
+    for (const d of ["2026-12-31", "2027-01-02", "2027-01-03", "2027-01-09"]) await poser(lea, d, "18:00", "23:00");
+    const compteurs = (last: string) => yearCounters(A.ctx, [noa, lea], [], contrats, last, db);
+    const contrats = await db
+      .select()
+      .from(schema.employeeContracts)
+      .where(inArray(schema.employeeContracts.employeeId, [noa, lea]));
+    const dec = await compteurs("2026-12-31");
+    const jan = await compteurs("2027-01-31");
+    expect(dec.overtimeYear.find((x) => x.id === noa)?.hours).toBe(7);
+    expect(jan.overtimeYear.find((x) => x.id === noa)).toBeUndefined();
+    expect(dec.extrasDays.find((x) => x.id === lea)?.days).toBe(1);
+    expect(jan.extrasDays.find((x) => x.id === lea)?.days).toBe(3);
   });
 });

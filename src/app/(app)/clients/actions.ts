@@ -1,4 +1,5 @@
 "use server";
+import { changedByOther } from "@/lib/services/core/edit-conflict";
 import { TagError } from "@/lib/customers/tags";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -50,6 +51,12 @@ const input = (f: FormData): CustomerInput => ({
 export async function updateCustomerAction(_p: FormState, f: FormData): Promise<FormState> {
   const s = await requirePage("customers.manage");
   try {
+    const other = await changedByOther(
+      s.ctx,
+      { entityType: "customer", entityId: str(f, "id"), action: "customer.update" },
+      f,
+    );
+    if (other) return { status: "error", message: other };
     await updateCustomer(s.ctx, str(f, "id"), input(f));
   } catch (e) {
     return fail(e);

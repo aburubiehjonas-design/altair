@@ -1,4 +1,5 @@
 "use client";
+import { OpenedSince } from "@/components/ui/opened-since";
 import { WEEKDAYS } from "@/lib/purchasing/order-day";
 import { useActionState, useEffect, useRef, useState } from "react";
 import { createSupplierAction, updateSupplierAction, type ActionState } from "../achats/actions";
@@ -260,6 +261,7 @@ export function SupplierForm({ supplier, families }: { supplier?: Values & { id:
   );
   return (
     <form action={a} onSubmit={aSubmit} className="space-y-4">
+      {supplier && <OpenedSince />}
       {supplier && <input type="hidden" name="id" value={supplier.id} />}
       <div className="grid items-end gap-4 sm:grid-cols-2">
         <SupplierLookup />

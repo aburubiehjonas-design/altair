@@ -45,7 +45,18 @@ const SESSION_COOKIES = ["__Host-altair_session", "altair_session", "__Host-alta
 const hasSessionCookie = (request: NextRequest): boolean =>
   request.cookies.getAll().some((c) => SESSION_COOKIES.some((n) => c.name === n || c.name.startsWith(`${n}_`)));
 
+/** Adresse coupée au milieu d'une lettre accentuée (« %E0%A4 ») : illisible, Next répondait « Internal Server Error » tout nu. */
+export function unreadablePath(pathname: string): boolean {
+  try {
+    decodeURIComponent(pathname);
+    return false;
+  } catch {
+    return true;
+  }
+}
+
 export function proxy(request: NextRequest) {
+  if (unreadablePath(request.nextUrl.pathname)) return proxyRedirectTo(request, "/page-introuvable", 307);
   // Ancienne adresse (altair.klencio.fr) : un visiteur sans session part sur altair.paris (301, v0.342).
   const moved = legacyRedirect({
     method: request.method,
