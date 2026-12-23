@@ -1,4 +1,5 @@
 "use client";
+import { sansCoupure } from "@/lib/web/coupure-reseau";
 import { Img } from "@/components/ui/img";
 import { startTransition, useActionState, useState } from "react";
 import { ImagePlus, Trash2 } from "lucide-react";
@@ -22,7 +23,7 @@ export function RecipePhoto({
   photoUrl: string | null;
   canManage: boolean;
 }) {
-  const [s, action, pending] = useActionState(setRecipePhotoAction, IDLE);
+  const [s, action, pending] = useActionState(sansCoupure(setRecipePhotoAction), IDLE);
   const [busy, setBusy] = useState(false);
   const send = async (file: File | undefined) => {
     if (!file) return;

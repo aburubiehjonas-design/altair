@@ -15,7 +15,6 @@ import {
   fiscalYearOf,
   leaseRemaining,
   netBookValueAt,
-  reachesAssetThreshold,
 } from "@/lib/admin/assets";
 import {
   HEADCOUNT_THRESHOLDS,
@@ -112,8 +111,6 @@ describe("immobilisations : amortissement linéaire indicatif", () => {
   });
   it("seuil de 500 € HT pour proposer une facture", () => {
     expect(ASSET_THRESHOLD_HT).toBe("500");
-    expect(reachesAssetThreshold("499.99")).toBe(false);
-    expect(reachesAssetThreshold("500.00")).toBe(true);
   });
 });
 

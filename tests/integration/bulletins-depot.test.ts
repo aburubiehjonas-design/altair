@@ -84,6 +84,19 @@ describe("Bulletins en un seul dépôt", () => {
     ).rejects.toThrow(PayslipBatchError);
   });
 
+  it("PDF coupé en route (téléchargement interrompu) : message clair, pas d'erreur technique", async () => {
+    const entier = await pdf([head, head]);
+    await expect(
+      createPayslipBatch(A.ctx, {
+        establishmentId: est,
+        fileName: "coupe.pdf",
+        bytes: entier.slice(0, Math.floor(entier.length / 2)),
+        period: null,
+        today: "2026-12-05",
+      }),
+    ).rejects.toThrow(/PDF illisible/);
+  });
+
   it("tout reconnu : mois lu dans le PDF, pages par NIR et par nom, sûr", async () => {
     const bytes = await pdf([`${head}\nMme Ines EXEMPLE\nN SS 2 95 03 75 123 456 83`, `${head}\nM. Lou FICTIF`]);
     const r = await createPayslipBatch(A.ctx, {

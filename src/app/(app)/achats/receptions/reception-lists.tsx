@@ -171,7 +171,7 @@ function ReceptionTable({ rows, multi }: { rows: { o: ReceptionView; day: string
               <td className="px-3 py-4 text-muted">{o.ordered}</td>
               <td className="px-3 py-4">
                 <span
-                  className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold ${CHIP[o.state]}`}
+                  className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-1 text-xs font-semibold ${CHIP[o.state]}`}
                 >
                   <Clock className="h-3.5 w-3.5" aria-hidden />
                   {o.planned}
@@ -179,7 +179,7 @@ function ReceptionTable({ rows, multi }: { rows: { o: ReceptionView; day: string
               </td>
               <td className="px-3 py-4">
                 <span
-                  className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold ${STATUS[o.state].cls}`}
+                  className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-semibold ${STATUS[o.state].cls}`}
                 >
                   <span className="h-1.5 w-1.5 rounded-full bg-current" aria-hidden />
                   {o.confirmed && o.state !== "recue" ? "Confirmée" : STATUS[o.state].label}

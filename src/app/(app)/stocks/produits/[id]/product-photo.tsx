@@ -1,4 +1,5 @@
 "use client";
+import { sansCoupure } from "@/lib/web/coupure-reseau";
 import { Img } from "@/components/ui/img";
 import { startTransition, useActionState, useState } from "react";
 import { ImagePlus, Trash2 } from "lucide-react";
@@ -24,7 +25,7 @@ export function ProductPhoto({
   own: boolean;
   canManage: boolean;
 }) {
-  const [s, action, pending] = useActionState(setItemPhotoAction, IDLE);
+  const [s, action, pending] = useActionState(sansCoupure(setItemPhotoAction), IDLE);
   const [busy, setBusy] = useState(false);
   const photo =
     src.startsWith("/media/") || src.startsWith("/produits/photo/") || src.startsWith("/produits/phototheque/");
