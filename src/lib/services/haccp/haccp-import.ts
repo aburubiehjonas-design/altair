@@ -9,8 +9,9 @@
  * Importer et annuler : haccp.manage. Lire : haccp.view. Aperçu et enregistrement relisent tous deux le fichier : ce qui
  * est enregistré vient du fichier, jamais de valeurs renvoyées par le navigateur.
  */
+import { parisDayBetween } from "@/lib/db/paris-day";
 import { createHash } from "node:crypto";
-import { and, between, desc, eq, ilike, inArray, isNull, or, sql } from "drizzle-orm";
+import { and, desc, eq, ilike, inArray, isNull, or, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import type { Period } from "@/lib/finance";
@@ -400,8 +401,7 @@ export async function haccpImportFile(ctx: AccessContext, id: string, dbx: DB = 
   return b;
 }
 
-const dayIn = (p: Period) =>
-  between(sql`(${R.occurredAt} AT TIME ZONE 'Europe/Paris')::date`, sql`${p.from}::date`, sql`${p.to}::date`);
+const dayIn = (p: Period) => parisDayBetween(R.occurredAt, p.from, p.to);
 
 /** Lignes importées d'une période (annulées exclues), les plus récentes d'abord. */
 export async function listImportedRecords(
