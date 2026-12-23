@@ -75,6 +75,14 @@ describe("HX-18 : contrôle d'huile hors ligne", () => {
       [A.org.id],
     );
     expect(audit[0].n).toBe(1);
+    // K-808 : l'écart ouvre une seule action corrective suivie, même envoyé deux fois.
+    const { rows: ca } = await pool.query(
+      `SELECT source, source_id, title FROM haccp_corrective_actions WHERE organization_id = $1`,
+      [A.org.id],
+    );
+    expect(ca).toHaveLength(1);
+    expect(ca[0]).toMatchObject({ source: "huile", source_id: first.id });
+    expect(ca[0].title).toContain("Friteuse 1");
   });
   it("heure future refusée ; même identifiant d'appareil dans une autre organisation : refusé (établissement)", async () => {
     const base = { establishmentId: est, equipmentId: fryer, kind: "changement" as const };
