@@ -3,6 +3,7 @@
  * Chaque fonction : permission, filtrage organization_id, contrôle d'établissement, audit pour toute écriture.
  * NIR et IBAN sont chiffrés au repos (AES-256-GCM) et ne sont lisibles qu'avec la permission team.sensitive.
  */
+import { heuresSaisies } from "@/lib/format/heures-saisies";
 import { pluriel } from "@/lib/format/pluriel";
 import { canonicalNationality } from "@/lib/team/nationalities";
 import { legacyWorkPermitFields, workPermitsSchema } from "@/lib/team/work-permits";
@@ -120,6 +121,17 @@ const optDate = z
   .nullable()
   .transform((v) => v || null)
   .refine((v) => v === null || isCalendarDay(v), "Date invalide");
+/** Durée en heures : « 39 », « 24,5 » ou « 35h30 ». */
+const optHours = (label: string) =>
+  z
+    .string()
+    .optional()
+    .nullable()
+    .transform((v) => (v?.trim() ? heuresSaisies(v) : null))
+    .refine((v) => v === null || /^\d{1,4}(\.\d{1,2})?$/.test(v), `${label} invalide (ex. 39, 24,5 ou 35h30)`);
+/** Au-delà, c'est une virgule oubliée (1250 au lieu de 12,50) ou un salaire du mois tapé dans le taux horaire. */
+const MAX_HOURLY_GROSS = 500;
+const MAX_MONTHLY_GROSS = 100_000;
 const optDecimal = (label: string, scale: number) =>
   z
     .string()
@@ -246,7 +258,7 @@ export const contractSchema = z
       .or(z.literal(""))
       .transform((v) => v || null),
     category: z.enum(["employe", "agent_maitrise", "cadre"]).default("employe"),
-    weeklyHours: optDecimal("Durée hebdomadaire", 2),
+    weeklyHours: optHours("Durée hebdomadaire"),
     hourlyRateGross: optDecimal("Taux horaire brut", 4),
     monthlyGross: optDecimal("Salaire mensuel brut", 2),
     cddReason: z
@@ -302,6 +314,18 @@ export const contractSchema = z
       });
     if (c.weeklyHours && Number(c.weeklyHours) > 48)
       ctx.addIssue({ code: "custom", path: ["weeklyHours"], message: "48 h par semaine au maximum" });
+    if (c.hourlyRateGross && Number(c.hourlyRateGross) > MAX_HOURLY_GROSS)
+      ctx.addIssue({
+        code: "custom",
+        path: ["hourlyRateGross"],
+        message: `Taux horaire brut : ${MAX_HOURLY_GROSS} € au plus. Vérifiez la virgule, ou saisissez le salaire du mois dans « Salaire mensuel brut »`,
+      });
+    if (c.monthlyGross && Number(c.monthlyGross) > MAX_MONTHLY_GROSS)
+      ctx.addIssue({
+        code: "custom",
+        path: ["monthlyGross"],
+        message: "Salaire mensuel brut : 100 000 € au plus. Vérifiez la virgule",
+      });
     if (c.kind !== "dirigeant" && c.kind !== "stage" && !c.hourlyRateGross && !c.monthlyGross)
       ctx.addIssue({
         code: "custom",
