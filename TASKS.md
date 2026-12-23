@@ -2,7 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
-- [x] Marketing, tour 3 (v0.831) : effacement RGPD complet (carte, listes de campagne, e-mails en file) ; formulaires, chiffres, charge 3 ans et appli vérifiés.
+- [x] Marketing, tour 3 (v0.834) : effacement RGPD complet (carte, listes de campagne, e-mails en file) ; formulaires, chiffres, charge 3 ans et appli vérifiés.
 - [x] Chantier RH du 23/12, tour 1 (v0.824) : pointeuse par service, salariés prêtés, motifs d'absence privés, bulletins et signatures sans doublon. Reste : K-816.
 - [x] Audit Marketing du 23/12 (v0.818) : 84 pages × 4 rôles et tailles propres ; pluriels, carte de fidélité par lien, droit du rapport mensuel. Reste : essais réels (K-776, App Review Meta).
 - [x] Chantier 5 du 23/12 (v0.813) : Administratif, pages communes, Admin ALTAIR, site ; 7 défauts corrigés (compteur « À faire », titre sans copie, liens refusés aide/profil, 117 liens morts des Nouveautés, tableau du site au clavier).
