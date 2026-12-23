@@ -2,7 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
-- [x] IA.LTAIR, assistant de direction (v0.907, chantier 15 de l'audit 360°) : questions, comptes rendus, points anormaux, pistes de rentabilité, historique privé ; ciel 3D allégé.
+- [x] IA.LTAIR, assistant de direction (v0.913, chantier 15 de l'audit 360°) : questions, comptes rendus, points anormaux, pistes de rentabilité, historique privé ; ciel 3D allégé.
 - [ ] IA.LTAIR : enrichir les tournures comprises avec les questions réelles (K-915).
 - [x] Audit 360°, chantier 12, lots 2 et 3 (v0.895) : envois uniques sur tous les processus, vérification du journal bornée, 308 clés « même restaurant » de plus.
 - [x] Appli POINTEUSE, tours 1 à 8 (v0.894) : écran toujours allumé, demandes indépendantes (route `/tablette/borne`), démarrage sans réseau, refus nommés, heure d'ALTAIR, tablette retirée expliquée ; pages du responsable en cartes, service en cours, pointages gardés acceptés depuis l'émargement, téléphone et QR code par la route `/moi/pointer/envoi`.

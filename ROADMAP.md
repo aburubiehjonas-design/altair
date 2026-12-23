@@ -1,6 +1,6 @@
 # Feuille de route
 
-**23/12/2026 (v0.907)** : IA.LTAIR répond aux questions de la direction avec les chiffres d'ALTAIR, leur calcul et leur source ; ni clé payante ni envoi à un service d'IA.
+**23/12/2026 (v0.913)** : IA.LTAIR répond aux questions de la direction avec les chiffres d'ALTAIR, leur calcul et leur source ; ni clé payante ni envoi à un service d'IA.
 **23/12/2026 (v0.895)** : base de données : envois jamais enregistrés deux fois, données de deux restaurants impossibles à mélanger, tâches de nuit prêtes pour 1 000 restaurants.
 **23/12/2026 (v0.891)** : appli Planning (Mon espace) : planning gardé à l'écran sans réseau, envois jamais en double, liens plus grands au doigt.
 **23/12/2026 (v0.887)** : Achats et Finance, tour 18 : prix unitaire sur une ligne dans la fiche commande (tablette), « Donnée manquante » serré sous un grand chiffre.
