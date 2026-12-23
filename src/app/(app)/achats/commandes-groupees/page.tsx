@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { phoneCardsClass } from "@/components/ui/phone-cards";
+import { PHONE_CARDS } from "@/components/ui/phone-cards";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
@@ -102,7 +102,7 @@ export default async function OrderGroupsPage({
           <EmptyState title="Aucune commande groupée" />
         ) : (
           <div className="overflow-x-auto">
-            <table className={`${tableClass} ${phoneCardsClass}`}>
+            <table className={`${tableClass} ${PHONE_CARDS}`}>
               <thead>
                 <tr>
                   <th>Commande</th>

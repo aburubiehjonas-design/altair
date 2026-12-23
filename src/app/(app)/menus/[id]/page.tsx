@@ -1,6 +1,6 @@
 import { FormPending } from "@/components/ui/form-pending";
 import type { Metadata } from "next";
-import { phoneCardsClass } from "@/components/ui/phone-cards";
+import { PHONE_CARDS } from "@/components/ui/phone-cards";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ChefHat, Copy, Pencil, UtensilsCrossed } from "lucide-react";
@@ -345,7 +345,7 @@ export default async function RecipePage({
               <p className="text-sm text-muted">Aucun ingrédient.</p>
             ) : (
               <div className="overflow-x-auto">
-                <table className={`${tableClass} ${phoneCardsClass}`}>
+                <table className={`${tableClass} ${PHONE_CARDS}`}>
                   <thead>
                     <tr>
                       <th>Ingrédient</th>

@@ -60,7 +60,8 @@ export function ReceptionLists({
   return (
     <>
       <ReceptionTable rows={n < rows.length ? rows.slice(0, n) : rows} multi={multi} />
-      <div className="space-y-6 lg:hidden">
+      {/* Cartes jusqu'à 1280 px : sur iPad paysage, le tableau coupait le montant de la livraison (C03-021). */}
+      <div className="space-y-6 xl:hidden">
         {shownDays.map((d) => (
           <section key={d.day} aria-label={d.label} data-reception-day={d.day}>
             <h2 className="mb-3 text-body font-medium text-muted">{d.label}</h2>
@@ -132,7 +133,7 @@ const STATUS: Record<ReceptionState, { label: string; cls: string }> = {
 function ReceptionTable({ rows, multi }: { rows: { o: ReceptionView; day: string }[]; multi: boolean }) {
   return (
     <div
-      className="hidden overflow-hidden rounded-3xl border border-border bg-surface shadow-xs lg:block"
+      className="hidden overflow-hidden rounded-3xl border border-border bg-surface shadow-xs xl:block"
       data-reception-table
     >
       <table className="w-full text-sm">

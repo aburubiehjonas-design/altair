@@ -1,5 +1,5 @@
 "use client";
-import { phoneCardsClass } from "@/components/ui/phone-cards";
+import { PHONE_CARDS } from "@/components/ui/phone-cards";
 import { OpenedSince } from "@/components/ui/opened-since";
 import { FamilySelect } from "@/components/ui/family-select";
 import { startTransition, useActionState, useState } from "react";
@@ -307,7 +307,7 @@ export function SettingsForm({
     <form action={a} onSubmit={aSubmit} className="space-y-4">
       <input type="hidden" name="establishmentId" value={establishmentId} />
       <div className="overflow-x-auto">
-        <table className={`w-full text-sm ${compact ? "" : `${phoneCardsClass} ${THRESHOLDS_PHONE}`}`}>
+        <table className={`w-full text-sm ${compact ? "" : `${PHONE_CARDS} ${THRESHOLDS_PHONE}`}`}>
           <thead className="text-xs font-semibold text-muted">
             <tr>
               {!compact && <th className="py-2 text-left">Produit</th>}

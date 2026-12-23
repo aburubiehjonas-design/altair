@@ -1,4 +1,4 @@
-import { phoneCardsClass } from "@/components/ui/phone-cards";
+import { PHONE_CARDS } from "@/components/ui/phone-cards";
 import { isCentralPurchasing } from "@/lib/purchasing/central";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -190,7 +190,7 @@ export default async function ItemPricePage({ params }: { params: Promise<{ item
           </p>
         ) : (
           <div className="mb-4 overflow-x-auto">
-            <table className={`${tableClass} ${phoneCardsClass}`} data-offers>
+            <table className={`${tableClass} ${PHONE_CARDS}`} data-offers>
               <thead>
                 <tr>
                   <th>Fournisseur</th>
@@ -419,7 +419,7 @@ export default async function ItemPricePage({ params }: { params: Promise<{ item
           <EmptyState title="Aucun achat de cet article" />
         ) : (
           <div className="overflow-x-auto">
-            <table className={`${tableClass} ${phoneCardsClass}`}>
+            <table className={`${tableClass} ${PHONE_CARDS}`}>
               <thead>
                 <tr>
                   <th>Date</th>

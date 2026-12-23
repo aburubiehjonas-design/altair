@@ -46,7 +46,7 @@ const defaultVat = (cat: string) => (cat === "beverage" ? "0.20" : cat === "food
 const cell = "h-9 text-meta";
 /** Téléphone : chaque champ de ligne porte son libellé (l'en-tête du tableau est masqué). */
 const lab =
-  "max-sm:p-0 max-sm:before:mb-1 max-sm:before:block max-sm:before:text-xs max-sm:before:font-medium max-sm:before:text-muted";
+  "max-xl:p-0 max-xl:before:mb-1 max-xl:before:block max-xl:before:text-xs max-xl:before:font-medium max-xl:before:text-muted";
 
 let seq = 1;
 const newLine = (category: string): Line => ({
@@ -267,8 +267,8 @@ export function InvoiceForm({
       </div>
 
       <div className="overflow-x-auto rounded-xl border border-border">
-        <table className="w-full text-sm max-sm:block sm:min-w-[1080px]">
-          <thead className="bg-surface-2/70 text-xs font-semibold text-muted max-sm:sr-only [&_th]:font-semibold">
+        <table className="w-full text-sm max-xl:block xl:min-w-[1080px]">
+          <thead className="bg-surface-2/70 text-xs font-semibold text-muted max-xl:sr-only [&_th]:font-semibold">
             <tr>
               <th className="py-2.5 pl-3 pr-2 text-left">Désignation</th>
               <th className="px-2 text-left">Catégorie</th>
@@ -285,28 +285,28 @@ export function InvoiceForm({
               </th>
             </tr>
           </thead>
-          <tbody className="max-sm:block">
+          <tbody className="max-xl:block">
             {lines.map((l, i) => (
               <tr
                 key={l.key}
-                className="border-t border-border/60 max-sm:grid max-sm:grid-cols-2 max-sm:gap-3 max-sm:p-3 max-sm:first:border-t-0"
+                className="border-t border-border/60 max-xl:grid max-xl:grid-cols-2 sm:max-xl:grid-cols-4 max-xl:gap-3 max-xl:p-3 max-xl:first:border-t-0"
               >
-                <td className={`p-2 pl-3 max-sm:col-span-2 ${lab} max-sm:before:content-['Désignation']`}>
+                <td className={`p-2 pl-3 max-xl:col-span-2 ${lab} max-xl:before:content-['Désignation']`}>
                   <Input
                     aria-label={`Désignation ligne ${i + 1}`}
                     list="known-items"
                     value={l.label}
                     onChange={(e) => pickItem(l.key, e.target.value)}
-                    className={cell + " sm:min-w-56"}
+                    className={cell + " xl:min-w-56"}
                     placeholder="Ex. Beurre doux AOP"
                   />
                 </td>
-                <td className={`p-2 max-sm:col-span-2 ${lab} max-sm:before:content-['Catégorie']`}>
+                <td className={`p-2 max-xl:col-span-2 ${lab} max-xl:before:content-['Catégorie']`}>
                   <Select
                     aria-label={`Catégorie ligne ${i + 1}`}
                     value={l.category}
                     onChange={(e) => update(l.key, { category: e.target.value })}
-                    className={cell + " w-full sm:w-48"}
+                    className={cell + " w-full xl:w-48"}
                   >
                     {EXPENSE_CATEGORIES.map((c) => (
                       <option key={c.code} value={c.code}>
@@ -315,43 +315,43 @@ export function InvoiceForm({
                     ))}
                   </Select>
                 </td>
-                <td className={`p-2 ${lab} max-sm:before:content-['Quantité']`}>
+                <td className={`p-2 ${lab} max-xl:before:content-['Quantité']`}>
                   <Input
                     aria-label={`Quantité ligne ${i + 1}`}
                     inputMode="decimal"
                     value={l.quantity}
                     onChange={(e) => update(l.key, { quantity: e.target.value })}
-                    className={cell + " w-full sm:w-24"}
+                    className={cell + " w-full xl:w-24"}
                   />
                 </td>
-                <td className={`p-2 ${lab} max-sm:before:content-['Unité']`}>
+                <td className={`p-2 ${lab} max-xl:before:content-['Unité']`}>
                   <Select
                     aria-label={`Unité ligne ${i + 1}`}
                     value={l.unit}
                     onChange={(e) => update(l.key, { unit: e.target.value })}
-                    className={cell + " w-full sm:w-32"}
+                    className={cell + " w-full xl:w-32"}
                   >
                     {UNITS.map((u) => (
                       <option key={u}>{u}</option>
                     ))}
                   </Select>
                 </td>
-                <td className={`p-2 ${lab} max-sm:before:content-['Prix_unitaire_HT']`}>
+                <td className={`p-2 ${lab} max-xl:before:content-['Prix_unitaire_HT']`}>
                   <Input
                     aria-label={`Prix unitaire HT ligne ${i + 1}`}
                     inputMode="decimal"
                     value={l.unitPriceHt}
                     onChange={(e) => update(l.key, { unitPriceHt: e.target.value })}
-                    className={cell + " w-full sm:w-28"}
+                    className={cell + " w-full xl:w-28"}
                     placeholder="0,00"
                   />
                 </td>
-                <td className={`p-2 ${lab} max-sm:before:content-['TVA']`}>
+                <td className={`p-2 ${lab} max-xl:before:content-['TVA']`}>
                   <Select
                     aria-label={`TVA ligne ${i + 1}`}
                     value={l.vatRate}
                     onChange={(e) => update(l.key, { vatRate: e.target.value })}
-                    className={cell + " w-full sm:w-24"}
+                    className={cell + " w-full xl:w-24"}
                   >
                     {FR_VAT_RATES.map((r) => (
                       <option key={r.code} value={r.rate}>
@@ -361,11 +361,11 @@ export function InvoiceForm({
                   </Select>
                 </td>
                 <td
-                  className={`num whitespace-nowrap px-2 text-right max-sm:text-left max-sm:font-semibold ${lab} max-sm:before:font-sans max-sm:before:content-['Total_HT']`}
+                  className={`num whitespace-nowrap px-2 text-right max-xl:text-left max-xl:font-semibold ${lab} max-xl:before:font-sans max-xl:before:content-['Total_HT']`}
                 >
                   {preview.ok ? formatEUR(preview.lineHt[i]!) : "—"}
                 </td>
-                <td className={`px-2 text-center max-sm:text-left ${lab} max-sm:before:content-['Suivi_prix']`}>
+                <td className={`px-2 text-center max-xl:text-left ${lab} max-xl:before:content-['Suivi_prix']`}>
                   <input
                     type="checkbox"
                     aria-label={`Suivre le prix ligne ${i + 1}`}
@@ -374,7 +374,7 @@ export function InvoiceForm({
                     className="h-4 w-4 align-middle"
                   />
                 </td>
-                <td className="p-2 pr-3 max-sm:col-span-2 max-sm:flex max-sm:justify-end max-sm:border-t max-sm:border-border/60 max-sm:p-0 max-sm:pt-2">
+                <td className="p-2 pr-3 max-xl:col-span-2 sm:max-xl:col-span-4 max-xl:flex max-xl:justify-end max-xl:border-t max-xl:border-border/60 max-xl:p-0 max-xl:pt-2">
                   <button
                     type="button"
                     onClick={() => setLines((ls) => ls.filter((x) => x.key !== l.key))}

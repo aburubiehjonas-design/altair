@@ -1,4 +1,4 @@
-import { phoneCardsClass } from "@/components/ui/phone-cards";
+import { PHONE_CARDS } from "@/components/ui/phone-cards";
 import { FormPending } from "@/components/ui/form-pending";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -77,7 +77,7 @@ export default async function SupplierPage({
   );
   const offerTable = (rows: typeof offers) => (
     <div className="overflow-x-auto">
-      <table className={`${tableClass} ${phoneCardsClass}`}>
+      <table className={`${tableClass} ${PHONE_CARDS}`}>
         <thead>
           <tr>
             <th>Produit</th>

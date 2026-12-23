@@ -1,7 +1,7 @@
 import { FormPending } from "@/components/ui/form-pending";
 import type { Metadata } from "next";
 import { COMPARISON_KPIS, type ComparisonKpi } from "@/lib/purchasing/establishment-ranking";
-import { phoneCardsClass } from "@/components/ui/phone-cards";
+import { PHONE_CARDS } from "@/components/ui/phone-cards";
 import Link from "next/link";
 import { Mail, MailCheck, Trophy, TriangleAlert } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
@@ -104,7 +104,7 @@ export default async function CompareEstablishmentsPage({
           <EmptyState title="Aucun établissement">Ajoutez un établissement dans Administration.</EmptyState>
         ) : (
           <div className="overflow-x-auto">
-            <table className={`${tableClass} ${TABLET_TIGHT} ${phoneCardsClass}`} data-comparison>
+            <table className={`${tableClass} ${TABLET_TIGHT} ${PHONE_CARDS}`} data-comparison>
               <thead>
                 <tr>
                   <th>#</th>

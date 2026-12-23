@@ -1,4 +1,4 @@
-import { phoneCardsClass } from "@/components/ui/phone-cards";
+import { PHONE_CARDS } from "@/components/ui/phone-cards";
 import type { Metadata } from "next";
 import { lossUnits } from "@/lib/purchasing/loss-units";
 import Link from "next/link";
@@ -127,7 +127,7 @@ export default async function LossesPage({
         </EmptyState>
       ) : (
         <div className="overflow-x-auto rounded-3xl border border-border bg-surface shadow-xs" data-loss-list>
-          <table className={`w-full text-sm md:min-w-[720px] ${phoneCardsClass} max-md:[&_tbody_tr]:px-4`}>
+          <table className={`w-full text-sm md:min-w-[720px] ${PHONE_CARDS} max-md:[&_tbody_tr]:px-4`}>
             <thead>
               <tr className="border-b border-border text-left text-xs font-semibold uppercase tracking-[0.08em] text-muted">
                 <th className="px-5 py-3">Produit</th>

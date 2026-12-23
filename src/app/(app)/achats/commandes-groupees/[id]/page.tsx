@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { phoneCardsClass } from "@/components/ui/phone-cards";
+import { PHONE_CARDS } from "@/components/ui/phone-cards";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { OTHER, OtherEstablishment, unlessOtherEstablishment } from "@/components/purchasing/other-establishment";
@@ -96,7 +96,7 @@ export default async function OrderGroupPage({ params }: { params: Promise<{ id:
           Bons par établissement
         </CardTitle>
         <div className="overflow-x-auto">
-          <table className={`${tableClass} ${phoneCardsClass}`}>
+          <table className={`${tableClass} ${PHONE_CARDS}`}>
             <thead>
               <tr>
                 <th>Établissement</th>
