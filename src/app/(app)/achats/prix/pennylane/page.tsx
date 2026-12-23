@@ -4,7 +4,7 @@ import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { pennylanePriceReview } from "@/lib/services/finance/pennylane-prices";
 import { PURCHASE_UNITS } from "@/lib/services/purchasing/purchases";
-import { formatUnitPrice } from "@/lib/finance";
+import { formatQuantity, formatUnitPrice } from "@/lib/finance";
 import {
   Alert,
   Badge,
@@ -25,7 +25,6 @@ import { SubmitOnChange } from "@/components/ui/submit-on-change";
 
 export const metadata: Metadata = { title: "Prix depuis Pennylane" };
 const day = (d: string) => d.split("-").reverse().join("/");
-const num = (v: string | null) => (v === null ? "—" : v.replace(".", ","));
 const METHOD: Record<string, string> = { confirme: "confirmé", reference: "référence", libelle: "libellé" };
 /** Nom proposé pour un nouvel article : libellé sans référence ni calibre en tête, première lettre en capitale. */
 const suggestName = (label: string) => {
@@ -140,7 +139,10 @@ export default async function PennylanePricesPage({
             ) : (
               <ItemsProvider items={review.items}>
                 <div className="overflow-x-auto">
-                  <table className={tableClass}>
+                  {/* Téléphone : une carte par libellé (le bouton « Relier » sortait de l'écran, audit 23/12). */}
+                  <table
+                    className={`${tableClass} max-md:[&_tbody_tr]:block max-md:[&_tbody_tr]:border-b max-md:[&_tbody_tr]:border-border max-md:[&_tbody_tr]:py-2 max-md:[&_td]:block max-md:[&_td]:border-0 max-md:[&_td]:py-1 max-md:[&_thead]:sr-only`}
+                  >
                     <thead>
                       <tr>
                         <th>Libellé de la facture</th>
@@ -163,15 +165,16 @@ export default async function PennylanePricesPage({
                             {day(r.lastDate)}
                             <br />
                             <span className="num">
-                              {num(r.quantity)} {r.unit ?? ""} ·{" "}
+                              {/* Prix au format français (avant : « 2,1 € » et « 29,0000 € » bruts de la facture). */}
+                              {r.quantity !== null && `${formatQuantity(r.quantity)} ${r.unit ?? ""} · `}
                               {r.unitPriceHt
-                                ? `${num(r.unitPriceHt)} € HT`
+                                ? `${formatUnitPrice(r.unitPriceHt)} HT`
                                 : r.lineHt
-                                  ? `${num(r.lineHt)} € HT la ligne`
+                                  ? `${formatUnitPrice(r.lineHt)} HT la ligne`
                                   : "prix illisible"}
                             </span>
                           </td>
-                          <td className="min-w-[20rem]">
+                          <td className="md:min-w-[20rem]">
                             {canEdit ? (
                               <>
                                 <form action={linkLabelAction} className="flex flex-wrap items-center gap-2">
