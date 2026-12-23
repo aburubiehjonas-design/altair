@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { requestMeta, requirePage } from "@/lib/auth/session";
 import { addHygieneProof, setHygieneRenewal, signHygieneRules } from "@/lib/services/haccp/haccp-personnel";
 import type { FormState } from "@/components/ui/action-form";
-import { toHygieneError } from "../hygiene-actions";
+import { toHygieneError } from "../hygiene-errors";
 import { asForm } from "@/lib/web/action-args";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "");
