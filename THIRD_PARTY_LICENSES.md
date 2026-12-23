@@ -8,11 +8,11 @@ Le code d'ALTAIR lui-même est sous licence propriétaire : voir [LICENSE](LICEN
 
 | Licence | Paquets |
 |---|---|
-| MIT | 168 |
+| MIT | 171 |
 | ISC | 19 |
 | Apache-2.0 | 9 |
+| BSD-2-Clause | 8 |
 | BSD-3-Clause | 6 |
-| BSD-2-Clause | 5 |
 | (BSD-3-Clause OR GPL-2.0) | 1 |
 | (MIT AND Zlib) | 1 |
 | (MIT OR CC0-1.0) | 1 |
@@ -61,6 +61,8 @@ Le code d'ALTAIR lui-même est sous licence propriétaire : voir [LICENSE](LICEN
 | @pdf-lib/upng | 1.0.1 | MIT | photopea |
 | @pinojs/redact | 0.4.0 | MIT | Matteo Collina |
 | @selderee/plugin-htmlparser2 | 0.12.0 | MIT | KillyMXI |
+| @sentry/conventions | 0.38.0 | MIT |  |
+| @sentry/core | 11.29.0 | MIT | Sentry |
 | @stablelib/base64 | 1.0.1 | MIT | Dmitry Chestnykh |
 | @swc/helpers | 0.5.24 | Apache-2.0 | 강동윤 |
 | @types/emscripten | 1.41.6 | MIT |  |
@@ -99,9 +101,12 @@ Le code d'ALTAIR lui-même est sous licence propriétaire : voir [LICENSE](LICEN
 | detect-node | 2.1.0 | MIT | Ilya Kantor |
 | dijkstrajs | 1.0.3 | MIT |  |
 | dom-serializer | 2.0.0 | MIT | Felix Boehm |
+| dom-serializer | 3.2.0 | MIT | Felix Boehm |
 | domelementtype | 2.3.0 | BSD-2-Clause | Felix Boehm |
+| domelementtype | 3.0.0 | BSD-2-Clause | Felix Boehm |
 | domhandler | 5.0.3 | BSD-2-Clause | Felix Boehm |
-| domutils | 3.2.2 | BSD-2-Clause | Felix Boehm |
+| domhandler | 6.0.1 | BSD-2-Clause | Felix Boehm |
+| domutils | 4.1.2 | BSD-2-Clause | Felix Boehm |
 | drizzle-orm | 0.45.4 | Apache-2.0 | Drizzle Team |
 | ecdsa-sig-formatter | 1.0.11 | Apache-2.0 | D2L Corporation |
 | electron-to-chromium | 1.5.507 | ISC | Kilian Valkhof |
@@ -109,6 +114,7 @@ Le code d'ALTAIR lui-même est sous licence propriétaire : voir [LICENSE](LICEN
 | encoding-japanese | 2.5.0 | MIT | polygonplanet |
 | entities | 4.5.0 | BSD-2-Clause | Felix Boehm |
 | entities | 7.0.1 | BSD-2-Clause | Felix Boehm |
+| entities | 9.0.0 | BSD-2-Clause | Felix Boehm |
 | es-define-property | 1.0.1 | MIT | Jordan Harband |
 | es-errors | 1.3.0 | MIT | Jordan Harband |
 | es6-error | 4.1.1 | MIT | Ben Youngblood |

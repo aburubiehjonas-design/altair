@@ -1,15 +1,16 @@
 "use client";
 import { useEffect } from "react";
 import { useReportWebVitals } from "next/web-vitals";
+import { signalerErreur } from "@/lib/web/signaler-erreur";
 
 /**
  * Mesures des vrais utilisateurs (audit performance PERF-15, v0.643) : LCP, INP, CLS, FCP, TTFB et erreurs du navigateur
  * ou de l'appli, gardées en mémoire puis envoyées à ALTAIR (`/api/mesures`) quand l'écran passe en arrière-plan.
- * Aucun service extérieur, aucune personne identifiée : seulement l'écran (identifiants retirés côté serveur).
+ * Aucun service extérieur appelé d'ici, aucune personne identifiée : seulement l'écran (identifiants retirés côté serveur).
+ * Les erreurs partent tout de suite (src/lib/web/signaler-erreur.ts) ; le serveur les transmet masquées à Sentry (v0.806).
  */
-type Item = { metric: string; path: string; value?: number | null; message?: string | null };
+type Item = { metric: string; path: string; value?: number | null };
 const queue: Item[] = [];
-let errors = 0;
 
 function flush() {
   if (!queue.length) return;
@@ -42,16 +43,9 @@ export function VitalsReporter() {
       });
   });
   useEffect(() => {
-    const err = (message: string) => {
-      if (errors++ >= 5) return;
-      push({ metric: "error", path: location.pathname, message: message.slice(0, 500) });
-    };
     const onError = (e: ErrorEvent) =>
-      err(`${e.message || "Erreur"}${e.filename ? ` (${e.filename.split("/").pop()}:${e.lineno})` : ""}`);
-    const onRejection = (e: PromiseRejectionEvent) =>
-      err(
-        `Promesse rejetée : ${e.reason instanceof Error ? `${e.reason.name}: ${e.reason.message}` : String(e.reason)}`,
-      );
+      signalerErreur(e.error ?? e.message, e.filename ? ` (${e.filename.split("/").pop()}:${e.lineno})` : "");
+    const onRejection = (e: PromiseRejectionEvent) => signalerErreur(e.reason, "", "Promesse rejetée : ");
     const onHide = () => {
       if (document.visibilityState === "hidden") flush();
     };

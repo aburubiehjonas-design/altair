@@ -16,7 +16,7 @@ APP_IMAGE="$1"; TOOLS_IMAGE="$2"
 # puis clés des notifications des applications des stores (v0.414) : compte de service Firebase et clé APNs (base64 sur une
 # ligne), identifiant de la clé APNs, équipe Apple ; la clé de ping Healthchecks (v0.415) ; enfin l'application Meta (v0.449).
 GOOGLE_ID=""; GOOGLE_SECRET=""; FCM_SA=""; APNS_P8=""; APNS_KID=""; APNS_TEAM=""; HC_KEY=""; META_ID=""; META_SECRET=""; OFF_END=""; OFF_BUCKET=""; OFF_KEY=""; OFF_SECRET=""; DPAE_SIRET=""; DPAE_NOM=""; DPAE_PRENOM=""; DPAE_MDP=""; DPAE_MODE=""
-AW_PASS=""; AW_TEAM=""; AW_P12=""; AW_PWD=""; AW_WWDR=""; GW_ISSUER=""; GW_SA=""
+AW_PASS=""; AW_TEAM=""; AW_P12=""; AW_PWD=""; AW_WWDR=""; GW_ISSUER=""; GW_SA=""; SENTRY=""
 if [ ! -t 0 ]; then
   STDIN_DATA=$(cat)
   GHCR_TOKEN=$(printf '%s\n' "$STDIN_DATA" | sed -n 1p)
@@ -49,6 +49,8 @@ if [ ! -t 0 ]; then
   AW_WWDR=$(printf '%s\n' "$STDIN_DATA" | sed -n 26p)
   GW_ISSUER=$(printf '%s\n' "$STDIN_DATA" | sed -n 27p)
   GW_SA=$(printf '%s\n' "$STDIN_DATA" | sed -n 28p)
+  # Suivi des erreurs (v0.806, facultatif) : adresse d'envoi du projet Sentry d'ALTAIR.
+  SENTRY=$(printf '%s\n' "$STDIN_DATA" | sed -n 29p)
   unset STDIN_DATA
   if [ -n "$GHCR_TOKEN" ]; then
     printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u "${GHCR_USER:-github-actions}" --password-stdin >/dev/null
@@ -86,6 +88,15 @@ elif [ -n "$META_ID$META_SECRET" ]; then
   echo "Application Meta : identifiants ignorés (forme inattendue)" >&2
 fi
 unset META_ID META_SECRET
+# Suivi des erreurs (v0.806) : seulement un projet Sentry hébergé en Allemagne (« ingest.de ») ; une autre région est refusée,
+# car les textes juridiques d'ALTAIR annoncent l'Union européenne. Secret retiré de GitHub : la dernière valeur reste dans .env ;
+# pour éteindre, vider SENTRY_DSN dans .env (RUNBOOK).
+if [[ "$SENTRY" =~ ^https://[a-f0-9]{32}@o[0-9]+\.ingest\.de\.sentry\.io/[0-9]+$ ]]; then
+  set_var SENTRY_DSN "$SENTRY"; echo "Suivi des erreurs : Sentry réglé"
+elif [ -n "$SENTRY" ]; then
+  echo "Suivi des erreurs : adresse Sentry ignorée (forme ou région inattendue)" >&2
+fi
+unset SENTRY
 # Copie hors serveur (OPS-03) : backup.sh l'envoie chaque nuit, chiffrée avec backup-public.pem (la clé privée n'est jamais
 # sur le serveur). Cloudflare R2 : fournisseur « Cloudflare », région « auto ». Backblaze B2 : région lue dans l'adresse.
 if [[ "$OFF_END" =~ ^https://[a-z0-9.-]+$ ]] && [[ "$OFF_BUCKET" =~ ^[a-z0-9][a-z0-9.-]{1,62}$ ]] \

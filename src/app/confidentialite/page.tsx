@@ -84,6 +84,12 @@ export default function PrivacyPage() {
             <strong>Hébergement</strong> : {HOST.name}, France{HOST.datacenter ? ` (${HOST.datacenter})` : ""}.
           </li>
           <li>
+            <strong>Suivi des pannes</strong> : quand une erreur survient, son détail technique (type d&apos;erreur,
+            endroit du code, écran, version, type d&apos;appareil) est envoyé par notre serveur à Sentry, qui le garde
+            30 jours en Allemagne. Sans compte, restaurant, adresse IP ni contenu saisi ; les e-mails, numéros et textes
+            cités dans le message sont masqués avant l&apos;envoi. Aucun enregistrement d&apos;écran.
+          </li>
+          <li>
             <strong>E-mails</strong> : envoyés par Gmail (Google), depuis la boîte de la plateforme ALTAIR ou celle que
             le restaurant relie.
           </li>

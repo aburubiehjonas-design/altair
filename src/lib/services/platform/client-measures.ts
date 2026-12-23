@@ -1,10 +1,12 @@
 import { lt, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
+import { signalerErreurNavigateur } from "@/lib/monitoring/sentry";
 
 /**
  * Mesures des vrais utilisateurs (audit performance PERF-15, v0.643) : Core Web Vitals et erreurs envoyées par les écrans
- * (navigateur et applis des stores) à ALTAIR même, sans service extérieur ni personne identifiée. Lecture : Admin ALTAIR
+ * (navigateur et applis des stores) à ALTAIR même, sans personne identifiée. Les erreurs partent aussi, depuis le serveur et
+ * masquées, au suivi des erreurs (Sentry, v0.806) ; la pile n'est pas gardée en base. Lecture : Admin ALTAIR
  * › Technique › Vitesse réelle (P75 par écran sur 7 jours).
  */
 
@@ -45,11 +47,20 @@ export function cleanErrorMessage(m: string): string {
     .slice(0, 300);
 }
 
+/** Message sans ce que l'écran ajoute autour (« Promesse rejetée : », type, fichier) : Sentry regroupe sur le message seul. */
+function messageSeul(m: string, name?: string | null): string {
+  const nu = m.replace(/^Promesse rejetée : /, "").replace(/ \([\w.~-]+:\d+\)$/, "");
+  return name && nu.startsWith(`${name}: `) ? nu.slice(name.length + 2) : nu;
+}
+
 const itemSchema = z.object({
   metric: z.enum(CLIENT_METRICS),
   path: z.string().min(1).max(400),
   value: z.number().finite().nullable().optional(),
   message: z.string().max(2000).nullable().optional(),
+  /** Erreur seulement (v0.806) : type et pile, pour le suivi des erreurs. */
+  name: z.string().max(80).nullable().optional(),
+  stack: z.string().max(4000).nullable().optional(),
 });
 
 /** Plage acceptée par mesure (ms, CLS sans unité) : une valeur hors plage est écartée, jamais corrigée. */
@@ -105,6 +116,7 @@ export async function recordClientMeasures(
   const list = Array.isArray(input) ? input.slice(0, CLIENT_MEASURE_MAX_BATCH) : [];
   const { platform, appVersion } = clientPlatform(meta.userAgent);
   const rows: (typeof schema.clientMeasures.$inferInsert)[] = [];
+  const erreurs = new Map<object, { name: string; message: string; stack?: string | null }>();
   for (const raw of list) {
     const p = itemSchema.safeParse(raw);
     if (!p.success) continue;
@@ -112,7 +124,9 @@ export async function recordClientMeasures(
     if (it.metric === "error") {
       const message = cleanErrorMessage(it.message ?? "");
       if (!message) continue;
-      rows.push({ platform, appVersion, route: normalizeRoute(it.path), metric: "error", value: null, message });
+      const row = { platform, appVersion, route: normalizeRoute(it.path), metric: "error", value: null, message };
+      rows.push(row);
+      erreurs.set(row, { name: it.name ?? "Error", message: messageSeul(it.message ?? "", it.name), stack: it.stack });
     } else {
       const v = it.value;
       const [lo, hi] = RANGE[it.metric];
@@ -122,6 +136,11 @@ export async function recordClientMeasures(
   }
   const room = allowed(meta.ip, rows.length, now.getTime());
   const keep = rows.slice(0, room);
+  // Avant l'écriture en base : une panne de la base ne doit pas cacher l'erreur de l'écran.
+  for (const row of keep) {
+    const e = erreurs.get(row);
+    if (e) signalerErreurNavigateur(e, { ecran: row.route, userAgent: meta.userAgent });
+  }
   if (keep.length) await dbx.insert(schema.clientMeasures).values(keep);
   return keep.length;
 }
