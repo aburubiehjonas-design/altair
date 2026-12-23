@@ -216,6 +216,9 @@ describe("paramètres de masse salariale (FIN-PAYROLL-002)", () => {
       laborAlertPct: null,
       sourceNote: "Taux fictif transmis par le cabinet",
     });
+    // Rôle RH, sans la Finance : RH › Masse salariale lit ces paramètres (page en erreur 500 jusqu'à la v0.885).
+    expect(await getPayrollParameters(as("rh"), estA)).toHaveLength(1);
+    await expect(getPayrollParameters(as("staff"), estA)).rejects.toThrow(PermissionDeniedError);
     const logs = await audit("payroll.parameters.save");
     expect(logs).toHaveLength(2);
     expect(

@@ -10,7 +10,7 @@ import { and, asc, desc, eq, gt, gte, inArray, isNotNull, lte, notInArray } from
 import { cache } from "react";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
-import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
+import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import {
   D,
   detectPayrollOverlap,
@@ -422,7 +422,8 @@ async function payrollCostInputsUncached(
 
 /** Versions des paramètres d'un établissement, la plus récente d'abord. */
 export async function getPayrollParameters(ctx: AccessContext, establishmentId: string, dbx: DB = defaultDb) {
-  assertPermission(ctx, "finance.view");
+  // Même règle que getPayrollTracking : le rôle RH (« team.sensitive ») lit RH › Masse salariale sans la Finance.
+  if (!hasPermission(ctx, "team.sensitive")) assertPermission(ctx, "finance.view");
   await requireEstablishment(ctx, establishmentId, dbx);
   const p = schema.payrollParameters;
   return dbx
