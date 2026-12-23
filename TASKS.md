@@ -17,6 +17,7 @@
 - [x] Marketing, audit 360° tour 3 (v0.925) : fiche client certaine à l'inscription fidélité, photos à valider nommées, groupes annulés lisibles.
 - [x] Audit 360° HACCP, lot 1 (v0.927) : service après minuit, contrôle refait, écarts et lots des saisies annulées ou corrigées, reconnaissance des produits à 2 °C, abats, listes au téléphone.
 - [ ] Audit 360° HACCP, lot 2 : réponse « Non » d'une liste de contrôle suivie comme un écart (migration).
+- [x] Audit 360°, chantier 11, lots 2 et 3 (v0.928) : 317 adresses × 11 rôles, restaurant vide, 45 pages jamais ouvertes ; refus d'accès expliqué au lieu d'une panne, Masse salariale pour le rôle RH ; saisie faite pendant le chargement gardée ; texte du téléphone à 200 % sans débordement.
 - [x] Marketing, audit 360° tour 1 (v0.904) : 27 anomalies corrigées (publication, idées, fidélité, campagne, statistiques, groupes, téléphone). Reste : essais réels Meta et Xiaohongshu (K-776).
 - [x] Audit 360°, chantier 12, lot 4 (v0.902) : suppressions sûres après une restauration (76 clés), liens entre restaurants surveillés dans Admin Santé.
 - [x] Audit 360°, chantier 12, lots 2 et 3 (v0.895) : envois uniques sur tous les processus, vérification du journal bornée, 308 clés « même restaurant » de plus.

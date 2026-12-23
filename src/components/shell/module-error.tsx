@@ -6,6 +6,7 @@ import { estErreurNouvelleVersion, rechargerSiNouvelleVersion } from "@/lib/web/
 import { showToast } from "@/components/ui/toast";
 import { estCoupureReseau } from "@/lib/web/coupure-reseau";
 import { SAISIE_A_REMETTRE } from "@/lib/web/saisie-gardee";
+import { refusAcces } from "@/lib/web/refus-acces";
 import { signalerErreur } from "@/lib/web/signaler-erreur";
 
 /** Une reprise automatique au plus toutes les 0,7 seconde : une page qui échoue encore montre l'écran, sans boucler. */
@@ -37,6 +38,7 @@ export function ModuleError({
   // Onglet resté ouvert pendant une mise en ligne : la page se recharge seule (une fois) au lieu d'afficher une erreur.
   const [miseAJour, setMiseAJour] = useState(() => estErreurNouvelleVersion(error));
   const coupure = estCoupureReseau(error);
+  const refus = refusAcces(error);
   useEffect(() => {
     // Envoi sans réseau (tour 38) : ce n'est pas une panne. La page revient aussitôt, avec la saisie (`KeepInput`) et un message.
     if (coupure) {
@@ -68,6 +70,16 @@ export function ModuleError({
         <Button variant="secondary" onClick={() => reprendre(reset)} className="mt-4">
           Réessayer
         </Button>
+      </div>
+    );
+  if (refus)
+    return (
+      <div className="mx-auto max-w-lg rounded-2xl border border-border p-6" role="alert" data-module-refus>
+        <h1 className="text-lg font-semibold">{refus.titre}</h1>
+        <p className="mt-2 text-sm text-muted">{refus.texte}</p>
+        <Link href={home} className={`${buttonClass("secondary")} mt-4`}>
+          Retour à {module}
+        </Link>
       </div>
     );
   return (
