@@ -1,4 +1,5 @@
 "use client";
+import { sansCoupure } from "@/lib/web/coupure-reseau";
 import { useActionState, useState } from "react";
 import { useChanged } from "@/lib/react/use-changed";
 import { useRouter } from "next/navigation";
@@ -32,7 +33,7 @@ function useSuccessRound(s: { status: string }): number {
 }
 
 export function PasswordForm() {
-  const [s, a, p] = useActionState(changePasswordAction, idle);
+  const [s, a, p] = useActionState(sansCoupure(changePasswordAction), idle);
   const aSubmit = useKeptSubmit(s, a);
   const round = useSuccessRound(s);
   return (
@@ -77,7 +78,7 @@ export function PasswordForm() {
 
 /** E-mail et nom d'utilisateur de connexion (v0.303), sans lien de validation ; mot de passe actuel redemandé. */
 export function LoginForm({ email, username }: { email: string; username: string | null }) {
-  const [s, a, p] = useActionState(changeLoginAction, idle);
+  const [s, a, p] = useActionState(sansCoupure(changeLoginAction), idle);
   const aSubmit = useKeptSubmit(s, a);
   const round = useSuccessRound(s);
   return (
@@ -166,7 +167,7 @@ export function EnrollMfa({ pending }: { pending: { secret: string; qrSvg: strin
   const init: EnrollState = pending
     ? { step: "scan", status: "idle", message: null, ...pending }
     : { step: "start", status: "idle", message: null };
-  const [s, a, p] = useActionState(enrollAction, init);
+  const [s, a, p] = useActionState(sansCoupure(enrollAction), init);
   const aSubmit = useKeptSubmit(s, a);
   if (s.step === "codes" && s.codes)
     return (
@@ -244,7 +245,7 @@ export function EnrollMfa({ pending }: { pending: { secret: string; qrSvg: strin
 }
 
 export function RegenerateCodes() {
-  const [s, a, p] = useActionState<CodesState, FormData>(regenerateCodesAction, idle);
+  const [s, a, p] = useActionState<CodesState, FormData>(sansCoupure(regenerateCodesAction), idle);
   const aSubmit = useKeptSubmit(s, a);
   if (s.codes) return <RecoveryCodes codes={s.codes} />;
   return (
@@ -266,7 +267,7 @@ export function RegenerateCodes() {
 }
 
 export function DisableMfa() {
-  const [s, a, p] = useActionState(disableMfaAction, idle);
+  const [s, a, p] = useActionState(sansCoupure(disableMfaAction), idle);
   const aSubmit = useKeptSubmit(s, a);
   return (
     <form action={a} onSubmit={aSubmit} className="flex flex-wrap items-end gap-2">

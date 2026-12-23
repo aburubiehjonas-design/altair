@@ -16,19 +16,66 @@ export function estCoupureReseau(e: unknown): boolean {
   );
 }
 
-/** Enveloppe une action de formulaire : une coupure devient un message, toute autre erreur (et les redirections) passe. */
+/**
+ * Enveloppe une action de formulaire : une coupure devient un message, toute autre erreur (et les redirections) passe.
+ * `{ uneFois: true }` (création, envoi d'e-mail) : joint une clé d'envoi `CLE_ENVOI` que le serveur lit avec
+ * `uneSeuleFois` (src/lib/web/une-seule-fois.ts). Même saisie renvoyée après une coupure, ou envoyée deux fois de suite
+ * (double toucher sur un téléphone lent) : même clé, l'action ne s'exécute qu'une fois (audit du 23/12, chantier 5).
+ */
 export const sansCoupure =
-  <S extends { status: string; message: string | null }>(action: (s: S, f: FormData) => Promise<S>) =>
+  <S extends { status: string; message: string | null }>(
+    action: (s: S, f: FormData) => Promise<S>,
+    options?: { uneFois?: boolean },
+  ) =>
   async (s: S, f: FormData): Promise<S> => {
     const refus = formulaireRefuse(f);
     if (refus) return { ...s, status: "error", message: refus };
+    const cle = options?.uneFois ? cleEnvoi(f) : null;
     try {
-      return await action(s, f);
+      const r = await action(s, f);
+      if (cle) finEnvoi(cle, false);
+      return r;
     } catch (e) {
-      if (estCoupureReseau(e)) return { ...s, status: "error", message: MESSAGE_COUPURE };
+      if (estCoupureReseau(e)) {
+        if (cle) finEnvoi(cle, true);
+        return { ...s, status: "error", message: MESSAGE_COUPURE };
+      }
+      if (cle) finEnvoi(cle, false);
       throw e;
     }
   };
+
+/** Nom du champ caché qui porte la clé d'envoi (lu par `uneSeuleFois`). */
+export const CLE_ENVOI = "_envoi";
+/** Après un envoi abouti, la même saisie renvoyée dans ce délai garde sa clé (deuxième toucher mis en file par React). */
+const GARDE_APRES_ENVOI_MS = 10_000;
+let dernier: { sig: string; cle: string; jusqua: number } | null = null;
+
+/** Signature de la saisie : mêmes champs, mêmes valeurs (un fichier par son nom, sa taille et sa date). */
+export function signatureSaisie(f: FormData): string {
+  const parts: string[] = [];
+  for (const [k, v] of f.entries()) {
+    if (k === CLE_ENVOI || k.startsWith("$ACTION")) continue;
+    parts.push(`${k}=${typeof v === "string" ? v : `${v.name}:${v.size}:${v.lastModified}`}`);
+  }
+  return parts.join("\u0001");
+}
+
+function cleEnvoi(f: FormData): string {
+  const sig = signatureSaisie(f);
+  const now = Date.now();
+  if (!dernier || dernier.sig !== sig || dernier.jusqua < now) {
+    dernier = { sig, cle: crypto.randomUUID(), jusqua: Number.POSITIVE_INFINITY };
+  }
+  f.set(CLE_ENVOI, dernier.cle);
+  return dernier.cle;
+}
+
+/** Coupure : la clé reste pour le prochain essai. Réponse reçue : elle reste encore un court instant, puis expire. */
+function finEnvoi(cle: string, coupure: boolean) {
+  if (!dernier || dernier.cle !== cle) return;
+  dernier.jusqua = coupure ? Number.POSITIVE_INFINITY : Date.now() + GARDE_APRES_ENVOI_MS;
+}
 
 /**
  * Wi-Fi affiché mais sans internet : la requête reste en suspens plusieurs minutes, sans erreur. Passé `ms`, on la traite
@@ -59,3 +106,20 @@ export const envoiSansCoupure = <R>(envoi: Promise<R>, siCoupure: R): Promise<R>
     if (estCoupureReseau(e)) return siCoupure;
     throw e;
   });
+
+/**
+ * Même garde pour les formulaires publics (connexion, inscription, mot de passe) dont l'état porte `error` au lieu de
+ * `status` / `message`. `garde` remet dans l'état ce que la page réaffiche (l'e-mail tapé sur la connexion).
+ */
+export const sansCoupureErreur =
+  <S extends { error: string | null }>(action: (s: S, f: FormData) => Promise<S>, garde?: (s: S, f: FormData) => S) =>
+  async (s: S, f: FormData): Promise<S> => {
+    const refus = formulaireRefuse(f);
+    if (refus) return { ...(garde ? garde(s, f) : s), error: refus };
+    try {
+      return await action(s, f);
+    } catch (e) {
+      if (estCoupureReseau(e)) return { ...(garde ? garde(s, f) : s), error: MESSAGE_COUPURE };
+      throw e;
+    }
+  };

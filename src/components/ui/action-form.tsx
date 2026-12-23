@@ -26,6 +26,7 @@ export function ActionForm({
   buttonClass,
   hidden,
   confirm,
+  uneFois,
 }: {
   action: (s: FormState, f: FormData) => Promise<FormState>;
   children?: ReactNode;
@@ -36,8 +37,10 @@ export function ActionForm({
   buttonClass?: string;
   hidden?: Record<string, string>;
   confirm?: string;
+  /** Création ou envoi : un renvoi après coupure ou un double toucher n'exécute l'action qu'une fois (`uneSeuleFois`). */
+  uneFois?: boolean;
 }) {
-  const [s, a, p] = useActionState(sansCoupure(action), IDLE);
+  const [s, a, p] = useActionState(sansCoupure(action, { uneFois }), IDLE);
   const aSubmit = useKeptSubmit(s, a);
   const ref = useRef<HTMLFormElement>(null);
   const live = useRef<HTMLDivElement>(null);
