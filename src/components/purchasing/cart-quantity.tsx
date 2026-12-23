@@ -37,7 +37,7 @@ export function CartQuantity({
         if (draft !== null && /^0+([.,]0*)?$/.test(draft)) onAmount("0");
         setDraft(null);
       }}
-      className="num h-12 w-14 rounded-2xl border border-border bg-field text-center text-base font-semibold"
+      className="num h-12 w-14 min-w-0 rounded-2xl border border-border bg-field text-center text-base font-semibold"
     />
   );
 }

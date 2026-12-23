@@ -376,7 +376,7 @@ export function OrderEditor({
             <span>Prix HT / unité</span>
             <span className="text-right">Montant HT</span>
           </div>
-          <ul className="divide-y divide-border/60">
+          <ul className="@container divide-y divide-border/60">
             {drawn.map((r) => {
               const v = values[r.itemId] ?? { amount: "", price: "" };
               const ht = lineHt(r);
@@ -385,7 +385,7 @@ export function OrderEditor({
               return (
                 <li
                   key={r.itemId}
-                  className={`${GRID} grid grid-cols-[1fr_auto] items-center gap-x-3 gap-y-2 px-3 py-2.5 ${ht ? "bg-success/8" : ""}`}
+                  className={`${GRID} grid grid-cols-1 items-center gap-x-3 gap-y-2 px-3 py-2.5 max-lg:@min-[17rem]:grid-cols-[1fr_auto] ${ht ? "bg-success/8" : ""}`}
                 >
                   <div className="order-1 min-w-0 lg:order-none">
                     <span className="font-medium">{r.name}</span>
@@ -466,7 +466,7 @@ export function OrderEditor({
                       </span>
                     )}
                   </div>
-                  <span className="num order-2 self-start text-right text-sm font-medium lg:order-none lg:self-auto lg:font-normal">
+                  <span className="num order-2 self-start text-right text-sm font-medium @max-[17rem]:empty:hidden lg:order-none lg:self-auto lg:font-normal">
                     {ht ? formatEUR(ht) : ""}
                   </span>
                 </li>
