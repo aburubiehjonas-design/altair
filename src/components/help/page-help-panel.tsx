@@ -75,7 +75,7 @@ export function PageHelpPanel({ tablet = false }: { tablet?: boolean }) {
       onClick={(e) => {
         if (e.target === dialog.current) close();
       }}
-      className="print:hidden fixed inset-x-0 bottom-0 top-auto z-50 m-0 max-h-[85dvh] w-full max-w-none overflow-hidden rounded-t-3xl border border-border bg-surface p-0 text-fg shadow-float backdrop:bg-fg/40 open:flex open:flex-col sm:inset-x-auto sm:bottom-4 sm:right-4 sm:w-[380px] sm:rounded-3xl xl:top-4 xl:max-h-none"
+      className="print:hidden fixed inset-x-0 bottom-0 top-auto z-50 m-0 max-h-[85dvh] w-full max-w-none overflow-hidden rounded-t-3xl border border-border bg-surface p-0 text-fg shadow-float backdrop:bg-fg/30 open:flex open:flex-col sm:inset-x-auto sm:bottom-4 sm:right-4 sm:w-[380px] sm:rounded-3xl xl:top-4 xl:max-h-none"
     >
       <div className="flex items-center gap-2 border-b border-border py-3 pl-5 pr-3">
         <h2
