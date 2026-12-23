@@ -1,5 +1,6 @@
 # Feuille de route
 
+**23/12/2026 (v0.904)** : Marketing, audit 360° (chantier 04), tour 1 : publications vues par mois, idées qui préparent le texte et la photo, reprise d'un seul réseau, story modifiable, recherche des membres fidélité, doublons de clients justes.
 **23/12/2026 (v0.887)** : Achats et Finance, tour 18 : prix unitaire sur une ligne dans la fiche commande (tablette), « Donnée manquante » serré sous un grand chiffre.
 **23/12/2026 (v0.884)** : Marketing, tour 10 : accessibilité (axe) des 59 pages Marketing, 3 défauts corrigés (graphique des notes au clavier, QR Fidélité).
 **23/12/2026 (v0.881)** : Achats et Finance, tour 17 : demandes d'avoir, compte de résultat et paramètres de masse salariale en cartes au téléphone (plus de colonne hors de l'écran).

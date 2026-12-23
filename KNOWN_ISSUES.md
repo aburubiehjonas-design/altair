@@ -4,6 +4,7 @@ V2 : le traitement des réponses Gmail illisibles est couvert par des tests simu
 
 | Id | Gravité | Description | Contournement / plan |
 |---|---|---|---|
+| K-904 | Faible | Idées de publication (v0.904) : un plat est reconnu comme déjà publié s'il est écrit dans la légende avec le nom de sa fiche technique ; une photo publiée avec un autre nom (« bourguignon » pour « Bœuf bourguignon ») est encore proposée. Le texte proposé suit un modèle fixe, à relire. | Écrire le nom de la fiche dans la légende |
 | K-882 | Faible | Nombres saisis et photos (v0.882) : une valeur mal lue avant ce lot (« 12€50 » enregistré 1 250 €) n'est pas corrigée toute seule. « Mes fichiers » garde les photos d'origine, position GPS comprise. | Corriger la valeur sur sa fiche ; retirer la position dans les réglages de l'appareil photo |
 | K-874 | Faible | iOS 15 (v0.874) : vérifié par analyse des fichiers et dans un navigateur privé des fonctions récentes, pas sur un vrai iPad. Les textes en transparence y sont pleins et la carte de chaleur des ventes y est sans couleur (chiffres affichés). Sous iOS 14 et avant, ALTAIR n'est pas pris en charge. | Un essai sur un iPad Air 2 ou un iPhone 7 suffirait à confirmer. |
 | K-866 | Faible | Saisie HACCP faite sans réseau (v0.866) : si un autre compte du même restaurant, autorisé à enregistrer, ouvre HACCP avant le retour de l'auteur, la saisie part à son nom. Choix voulu : au-delà de 72 h elle serait refusée. | Une tablette HACCP appairée n'est pas concernée. |
