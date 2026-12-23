@@ -67,3 +67,14 @@ export function batchFromForm(f: FormData, uuid: () => string, now: Date): Offli
 
 export const pendingCount = (q: OfflineBatch[], establishmentId?: string) =>
   q.filter((b) => !establishmentId || b.establishmentId === establishmentId).reduce((n, b) => n + b.entries.length, 0);
+
+/**
+ * Faute de frappe (« 999 », « 35O ») : même limite que le serveur (−60 à 300 °C, `parseTemperature`). Vérifié avant de garder
+ * une tournée sans réseau, sinon elle n'était refusée qu'au retour du réseau, une fois l'équipe partie.
+ */
+export function impossibleTemperature(raw: string): boolean {
+  const v = raw.trim().replace("−", "-").replace(",", ".");
+  if (!/^[+-]?\d{1,3}(\.\d{1,2})?$/.test(v)) return true;
+  const n = Number(v);
+  return n < -60 || n > 300;
+}

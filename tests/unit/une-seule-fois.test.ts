@@ -68,4 +68,15 @@ describe("une seule exécution par envoi", () => {
     expect(f.has(CLE_ENVOI)).toBe(false);
     expect(signatureSaisie(f)).toBe("name=x");
   });
+
+  it("champ photo laissé vide : daté de l'instant de l'envoi par le navigateur, il ne change pas la signature", () => {
+    const avec = (quand: number, contenu: BlobPart[] = [], nom = "") => {
+      const f = saisie("x");
+      f.set("photo", new File(contenu, nom, { lastModified: quand }));
+      return signatureSaisie(f);
+    };
+    expect(avec(1)).toBe(avec(2));
+    // Une vraie photo compte toujours : deux photos différentes font deux envois.
+    expect(avec(1, ["a"], "a.jpg")).not.toBe(avec(2, ["a"], "a.jpg"));
+  });
 });
