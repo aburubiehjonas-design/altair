@@ -19,6 +19,7 @@
 - [x] Audits jamais faits, tour 13 (v0.851) : listes longues coupées sans le dire (rappel de lot, à encaisser, immobilisations, acomptes).
 - [x] Audits jamais faits, tour 14 : nombres tapés à la française ; une charge « 1.200 » n'est plus enregistrée à 1,20 €.
 - [x] Audits jamais faits, tour 15 (v0.858) : recherches sans accent ni majuscule sur une vingtaine de pages.
+- [x] Audits jamais faits, tour 16 : code des exports CSV relu (accents, virgules, formules neutralisées), sans défaut à corriger. Limite connue : Excel retire les zéros au début d'un n° de lot en ouvrant un CSV.
 - [ ] Audits jamais faits, suite : HACCP hors réseau sur une vraie tablette.
 - [x] Audit Marketing du 23/12 (v0.818) : 84 pages × 4 rôles et tailles propres ; pluriels, carte de fidélité par lien, droit du rapport mensuel. Reste : essais réels (K-776, App Review Meta).
 - [x] Chantier 5 du 23/12 (v0.813) : Administratif, pages communes, Admin ALTAIR, site ; 7 défauts corrigés (compteur « À faire », titre sans copie, liens refusés aide/profil, 117 liens morts des Nouveautés, tableau du site au clavier).
