@@ -379,6 +379,9 @@ describe("coffre : sensibilité", () => {
       expect((await listAlerts(ctx, [est], TODAY)).some((a) => a.href === `/documents/${bank}`)).toBe(true);
     }
     expect(JSON.stringify(await globalSearch({ ...A.ctx, role: "director" }, "Prêt bancaire", TODAY))).toContain(bank);
+    // Sans accent ni majuscule, et les caractères spéciaux d'un motif restent du texte.
+    expect(JSON.stringify(await globalSearch({ ...A.ctx, role: "director" }, "PRET bancaire", TODAY))).toContain(bank);
+    expect(JSON.stringify(await globalSearch({ ...A.ctx, role: "director" }, "Pr_t", TODAY))).not.toContain(bank);
     expect(restricted.length).toBeGreaterThanOrEqual(1);
   });
 

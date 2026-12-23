@@ -6,7 +6,8 @@
  *
  * Réseau : API publique sans clé (data.economie.gouv.fr). Jamais appelée pendant les tests sans lecture simulée fournie.
  */
-import { and, desc, eq, gte, ilike, inArray, isNull, or, sql } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, isNull, or, sql } from "drizzle-orm";
+import { contient } from "@/lib/db/contient";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import {
@@ -293,10 +294,10 @@ export async function recallOverview(
     const digits = s.replace(/\D/g, "");
     where.push(
       or(
-        ilike(RC.label, like),
-        ilike(RC.brand, like),
-        ilike(RC.references, like),
-        ilike(RC.subcategory, like),
+        contient(RC.label, like),
+        contient(RC.brand, like),
+        contient(RC.references, like),
+        contient(RC.subcategory, like),
         ...(digits.length >= 8 ? [sql`${digits.padStart(14, "0")} = ANY(${RC.gtins})`] : []),
       )!,
     );

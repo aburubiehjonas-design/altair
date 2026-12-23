@@ -3,6 +3,7 @@
  * heures validées ou pointées). Les reprises de solde sont un secours, motivées et journalisées.
  * Direction : team.view (lecture), team.manage (réglages, reprises). Salarié : self.view, sa propre fiche seulement.
  */
+import { trouve } from "@/lib/format/sans-accent";
 import { and, asc, eq, gte, inArray, lte } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
@@ -218,9 +219,7 @@ export async function leaveCounters(
       and(eq(schema.employees.organizationId, ctx.organizationId), inArray(schema.employees.establishmentId, allowed)),
     );
   const q = (input.search ?? "").trim().toLowerCase();
-  const found = q
-    ? people.filter((p) => `${p.firstName} ${p.lastName} ${p.birthName} ${p.team}`.toLowerCase().includes(q))
-    : people;
+  const found = q ? people.filter((p) => trouve(`${p.firstName} ${p.lastName} ${p.birthName} ${p.team}`, q)) : people;
   const rows = await computeFor(ctx, found, today, dbx);
   const filter = input.filter ?? "en_cours";
   return rows

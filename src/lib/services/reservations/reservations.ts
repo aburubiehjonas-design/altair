@@ -7,8 +7,9 @@
  * - E-mails de confirmation, de modification et d'annulation par la boîte Gmail d'ALTAIR, seulement si demandé.
  */
 import { allFor } from "@/lib/db/concurrency";
-import { and, asc, desc, eq, gte, ilike, inArray, isNull, lte, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, isNull, lte, or, sql } from "drizzle-orm";
 import { z } from "zod";
+import { contient } from "@/lib/db/contient";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { activeMailConfig, enqueueMail } from "@/lib/services/core/mail";
@@ -1176,7 +1177,7 @@ export async function searchReservations(
         eq(r.establishmentId, establishmentId),
         gte(r.day, addDays(today, -366)),
         lte(r.day, addDays(today, 366)),
-        or(ilike(r.name, like), ilike(r.email, like), phone ? ilike(r.phone, `%${phone}%`) : undefined),
+        or(contient(r.name, like), contient(r.email, like), phone ? contient(r.phone, `%${phone}%`) : undefined),
       ),
     )
     .orderBy(desc(r.day), asc(r.time))
@@ -1209,10 +1210,10 @@ export async function findCustomers(ctx: AccessContext, q: string, dbx: DB = def
         eq(c.organizationId, ctx.organizationId),
         isNull(c.anonymizedAt),
         or(
-          ilike(c.lastName, like),
-          ilike(c.firstName, like),
-          ilike(c.email, like),
-          phone ? ilike(c.phone, `%${phone}%`) : undefined,
+          contient(c.lastName, like),
+          contient(c.firstName, like),
+          contient(c.email, like),
+          phone ? contient(c.phone, `%${phone}%`) : undefined,
         ),
       ),
     )

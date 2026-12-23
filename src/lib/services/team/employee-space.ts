@@ -4,6 +4,7 @@
  * Côté salarié, l'accès repose sur le lien fiche ↔ compte (`employees.user_id`) : on ne voit que soi.
  * Côté direction : team.view / team.manage, filtrage organisation et établissement, audit de chaque écriture.
  */
+import { trouve } from "@/lib/format/sans-accent";
 import { openFileData, sealFileData } from "@/lib/team/file-crypt";
 import type { ABSENCE_KIND_CODES } from "@/lib/db/value-lists";
 type AbsenceKindCode = (typeof ABSENCE_KIND_CODES)[number];
@@ -358,9 +359,7 @@ export async function directory(ctx: AccessContext, q = "", dbx: DB = defaultDb)
       };
     })
     .filter(
-      (p) =>
-        p.active &&
-        (!needle || `${p.firstName} ${p.lastName} ${p.team} ${p.position ?? ""}`.toLowerCase().includes(needle)),
+      (p) => p.active && (!needle || trouve(`${p.firstName} ${p.lastName} ${p.team} ${p.position ?? ""}`, needle)),
     );
 }
 
