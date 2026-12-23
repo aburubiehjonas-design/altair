@@ -2,6 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] Marketing, tours 5 et 6 (v0.860) : cohérence des chiffres et textes ; droits, doubles envois, dates limites, Google/Meta en panne.
 - [x] Chantier HACCP, tour 5 (v0.857) : tablette et application HACCP passées page par page (80 pages), titre de l'accueil tablette, cibles au doigt, débordement du profil.
 - [x] Chantier RH, tour 3 (v0.855) : heures d'un salarié identiques entre paie, Mon espace, feuille de présence et planning du mois de la comptable.
 - [x] Marketing, tour 4 (v0.853) : téléphone ralenti, iPad paysage, pages publiques sur petit iPhone, liens publics.

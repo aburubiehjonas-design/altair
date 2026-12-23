@@ -864,9 +864,8 @@ export async function immediateReviewAlerts(
 /* ───────── Analyse : comparatif entre établissements et courbe mensuelle (Figures) ───────── */
 
 const SOURCES = ["Avis saisis ou importés (module Réputation)"];
-const MANUAL_WARNING = "Google et Meta ne sont pas connectés : avis saisis ou importés à la main (K-085).";
-const DELAY_WARNING =
-  "Date d'enregistrement de la réponse dans ALTAIR, pas la date de publication sur la plateforme (K-153).";
+const MANUAL_WARNING = "Google et Meta ne sont pas connectés : avis saisis ou importés à la main.";
+const DELAY_WARNING = "Date d'enregistrement de la réponse dans ALTAIR, pas la date de publication sur la plateforme.";
 
 async function orgIsDemo(organizationId: string, dbx: DB) {
   const [o] = await dbx
