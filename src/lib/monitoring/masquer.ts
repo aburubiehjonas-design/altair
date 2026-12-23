@@ -1,5 +1,5 @@
 /**
- * Nettoyage d'un message d'erreur avant son envoi à Sentry (v0.839.1). Règle : ALTAIR envoie de quoi corriger, jamais de quoi
+ * Nettoyage d'un message d'erreur avant son envoi à Sentry (v0.840.1). Règle : ALTAIR envoie de quoi corriger, jamais de quoi
  * reconnaître une personne. Tout ce qui ressemble à une donnée est masqué : valeurs d'une requête SQL, adresses, e-mails,
  * numéros, identifiants, jetons et textes cités. Fonctions pures, sans dépendance (testées dans tests/unit/monitoring.test.ts).
  */
