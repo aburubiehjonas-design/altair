@@ -2,7 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
-- [x] Audit Marketing du 23/12 (v0.809) : 84 pages × 4 rôles et tailles propres ; pluriels, carte de fidélité par lien, droit du rapport mensuel. Reste : essais réels (K-776, App Review Meta).
+- [x] Audit Marketing du 23/12 (v0.817) : 84 pages × 4 rôles et tailles propres ; pluriels, carte de fidélité par lien, droit du rapport mensuel. Reste : essais réels (K-776, App Review Meta).
 - [x] Chantier 5 du 23/12 (v0.813) : Administratif, pages communes, Admin ALTAIR, site ; 7 défauts corrigés (compteur « À faire », titre sans copie, liens refusés aide/profil, 117 liens morts des Nouveautés, tableau du site au clavier).
 - [x] Chantier HACCP du 23/12, lot 1 (v0.807) : actions correctives sérieuses sur huiles, températures produit, refroidissements ; huile hors ligne 72 h (responsable) ; lien souligné ; filtres de période indexés.
 - [ ] Chantier HACCP, lot 2 : écart d'huile, de température produit ou de refroidissement → action corrective au registre + alerte au responsable (migration, K-808).
