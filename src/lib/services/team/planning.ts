@@ -2,6 +2,7 @@
  * Planning (lot 4, étape 2) : shifts, repos et absences, duplication et publication de semaine, contrôles HCR, compteurs.
  * Lecture : team.view. Écriture : team.manage. Toute écriture est auditée et marque la semaine « modifiée depuis publication ».
  */
+import { nomFichier } from "@/lib/format/sans-accent";
 import { heuresSaisies } from "@/lib/format/heures-saisies";
 import { pluriel } from "@/lib/format/pluriel";
 import type { ABSENCE_KIND_CODES } from "@/lib/db/value-lists";
@@ -2327,7 +2328,7 @@ export async function weekPlanningPdf(
   };
   return {
     bytes: await renderPlanningPdf(input),
-    fileName: `planning-${w.monday}${opts.team ? `-${opts.team.toLowerCase().replace(/[^a-z0-9]+/g, "-")}` : ""}.pdf`,
+    fileName: `planning-${w.monday}${opts.team ? `-${nomFichier(opts.team, "equipe")}` : ""}.pdf`,
   };
 }
 

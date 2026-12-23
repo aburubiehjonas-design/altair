@@ -82,4 +82,21 @@ describe("Importer son équipe avec les contrats (R-22)", () => {
       importEmployeesFile(A.ctx, { establishmentId: est, fileName: "e.csv", bytes: file, dryRun: false }),
     ).rejects.toThrow(/rien n'a été créé/);
   });
+
+  it("« 35h30 » est lu, et deux noms chinois ne sont pas pris pour un doublon (v0.885)", async () => {
+    const file = enc(`${HEAD}\n伟;李;Serveur;CDI;01/02/2027;;;35h30;12,50\n芳;王;Serveur;CDI;01/02/2027;;;39;12,50\n`);
+    const r = await importEmployeesFile(A.ctx, {
+      establishmentId: est,
+      fileName: "noms.csv",
+      bytes: file,
+      dryRun: false,
+    });
+    expect(r.created).toBe(2);
+    const cs = await db
+      .select({ h: schema.employeeContracts.weeklyHours })
+      .from(schema.employeeContracts)
+      .innerJoin(schema.employees, eq(schema.employees.id, schema.employeeContracts.employeeId))
+      .where(eq(schema.employees.firstName, "伟"));
+    expect(cs.map((c) => Number(c.h))).toEqual([35.5]);
+  });
 });
