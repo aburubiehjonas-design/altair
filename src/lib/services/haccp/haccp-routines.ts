@@ -2,8 +2,7 @@
  * HACCP (lot 5, étape 2) : plan de nettoyage, listes de contrôle, huiles de friture.
  * Mêmes règles que les relevés : horodatage serveur, auteur enregistré, jamais modifié ni supprimé, annulation avec motif.
  */
-import { parisDayBetween } from "@/lib/db/paris-day";
-import { serviceDayIs, serviceDayOf, serviceTimeOf } from "@/lib/db/service-day";
+import { serviceDayBetween, serviceDayIs, serviceDayOf, serviceTimeOf } from "@/lib/db/service-day";
 import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
@@ -807,7 +806,7 @@ export async function listCleaningRecords(
       and(
         eq(r.organizationId, ctx.organizationId),
         inArray(r.establishmentId, establishmentIds),
-        parisDayBetween(r.doneAt, period.from, period.to),
+        serviceDayBetween(r.doneAt, period.from, period.to),
       ),
     )
     .orderBy(desc(r.doneAt))
@@ -1129,7 +1128,7 @@ export async function listChecklistRuns(
       and(
         eq(r.organizationId, ctx.organizationId),
         inArray(r.establishmentId, establishmentIds),
-        parisDayBetween(r.doneAt, period.from, period.to),
+        serviceDayBetween(r.doneAt, period.from, period.to),
       ),
     )
     .orderBy(desc(r.doneAt))
@@ -1285,7 +1284,7 @@ export async function listOilChecks(
       and(
         eq(o.organizationId, ctx.organizationId),
         inArray(o.establishmentId, establishmentIds),
-        parisDayBetween(o.checkedAt, period.from, period.to),
+        serviceDayBetween(o.checkedAt, period.from, period.to),
       ),
     )
     .orderBy(desc(o.checkedAt))

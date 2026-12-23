@@ -7,7 +7,7 @@
  *   l'action corrective (contrainte en base).
  */
 import { typedNumber } from "@/lib/format/nombre-saisi";
-import { parisDayBetween } from "@/lib/db/paris-day";
+import { serviceDayBetween } from "@/lib/db/service-day";
 import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
@@ -554,7 +554,7 @@ export async function listCoolings(
             : sql`false`
           : opts.inProgressOnly
             ? and(eq(P.status, "en_cours"), isNull(P.cancelledAt))
-            : parisDayBetween(P.startAt, period.from, period.to),
+            : serviceDayBetween(P.startAt, period.from, period.to),
       ),
     )
     .orderBy(desc(P.startAt))

@@ -5,7 +5,7 @@
  */
 import { typedNumber } from "@/lib/format/nombre-saisi";
 import { parisDayBetween } from "@/lib/db/paris-day";
-import { serviceDayIs } from "@/lib/db/service-day";
+import { serviceDayBetween, serviceDayIs, serviceDayOf } from "@/lib/db/service-day";
 import { serviceDay } from "@/lib/haccp/service-time";
 import { countsAsRound } from "@/lib/db/reading-rounds";
 import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, lte, sql } from "drizzle-orm";
@@ -70,7 +70,6 @@ const optTemp = z
     }
   });
 /** Jour civil à Paris d'un horodatage (colonne timestamptz). */
-const dayOf = (col: unknown) => sql`(${col} AT TIME ZONE 'Europe/Paris')::date`;
 
 /* ──────────────── Équipements ──────────────── */
 
@@ -562,7 +561,7 @@ export async function listReadings(
       and(
         eq(r.organizationId, ctx.organizationId),
         inArray(r.establishmentId, establishmentIds),
-        parisDayBetween(r.readAt, period.from, period.to),
+        serviceDayBetween(r.readAt, period.from, period.to),
         opts.equipmentId && isUuid(opts.equipmentId) ? eq(r.equipmentId, opts.equipmentId) : undefined,
         opts.nonConformOnly ? eq(r.conform, false) : undefined,
         // HACCP-07 : relevés de sonde conformes résumés à part (`sensorReadingsByDay`), seuls les manuels et les écarts ici.
@@ -589,7 +588,7 @@ export async function sensorReadingsByDay(
   if (!establishmentIds.length) return [];
   for (const id of establishmentIds) await requireEstablishment(ctx, id, dbx);
   const r = schema.temperatureReadings;
-  const day = sql<string>`${dayOf(r.readAt)}::text`;
+  const day = sql<string>`${serviceDayOf(r.readAt)}::text`;
   return dbx
     .select({
       day,
@@ -604,7 +603,7 @@ export async function sensorReadingsByDay(
       and(
         eq(r.organizationId, ctx.organizationId),
         inArray(r.establishmentId, establishmentIds),
-        parisDayBetween(r.readAt, period.from, period.to),
+        serviceDayBetween(r.readAt, period.from, period.to),
         sql`${r.sensorId} IS NOT NULL AND ${r.conform} AND ${r.cancelledAt} IS NULL AND ${r.correctiveAction} IS NULL`,
       ),
     )
@@ -619,7 +618,7 @@ export type RoundItem = {
   last: { temperature: string; readAt: Date; conform: boolean; by: string } | null;
 };
 
-/** Tournée du jour (journée de service, 5 h à 5 h) : équipements suivis, relevés faits aujourd'hui et dernier relevé. */
+/** Tournée du jour (journée de service, 4 h à 4 h) : équipements suivis, relevés faits aujourd'hui et dernier relevé. */
 export async function todayRound(
   ctx: AccessContext,
   establishmentId: string,

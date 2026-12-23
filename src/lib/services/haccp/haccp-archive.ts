@@ -38,10 +38,11 @@ const PROBES: { table: string; col: string }[] = [
 /** C01-024 : registres tenus au jour (colonne date) : sans eux, un site suivi seulement par ses prestataires perdait tout. */
 const DAY_PROBES = ["pest_control_visits", "lab_visits"];
 
+/** Un jour de plus à la fin : une saisie faite avant 4 h le lendemain appartient à la dernière journée HACCP. */
 async function hasRecords(tx: DB, establishmentId: string, from: string, to: string): Promise<boolean> {
   const parts = PROBES.map(
     (p) =>
-      sql`EXISTS (SELECT 1 FROM ${sql.identifier(p.table)} WHERE establishment_id = ${establishmentId} AND (${sql.identifier(p.col)} AT TIME ZONE 'Europe/Paris')::date BETWEEN ${from}::date AND ${to}::date)`,
+      sql`EXISTS (SELECT 1 FROM ${sql.identifier(p.table)} WHERE establishment_id = ${establishmentId} AND (${sql.identifier(p.col)} AT TIME ZONE 'Europe/Paris')::date BETWEEN ${from}::date AND ${to}::date + 1)`,
   );
   for (const t of DAY_PROBES)
     parts.push(
@@ -91,7 +92,8 @@ export async function archiveHaccpBeforePurge(
       .select({ day: sql<string | null>`min((${I.occurredAt} AT TIME ZONE 'Europe/Paris')::date)::text` })
       .from(I)
       .where(and(eq(I.organizationId, ctx.organizationId), eq(I.establishmentId, e.id), isNull(I.cancelledAt)));
-    const created = parisDay(e.createdAt);
+    // La veille : un relevé fait avant 4 h le jour de la création appartient à la journée HACCP d'avant.
+    const created = addDays(parisDay(e.createdAt), -1);
     const first = old?.day && old.day < created ? old.day : created;
     for (let from = first; from <= today; from = addDays(from, CHUNK_DAYS + 1)) {
       const to = addDays(from, CHUNK_DAYS) < today ? addDays(from, CHUNK_DAYS) : today;
