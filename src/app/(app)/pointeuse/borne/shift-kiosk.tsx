@@ -501,7 +501,7 @@ export function ShiftKiosk({
               role="tab"
               aria-selected={tab === k}
               onClick={() => setTab(k)}
-              className={`h-10 rounded-full px-5 text-sm font-semibold touch-manipulation ${tab === k ? "bg-surface text-fg shadow-xs" : "text-muted"}`}
+              className={`min-h-10 rounded-full px-5 text-sm font-semibold touch-manipulation ${tab === k ? "bg-surface text-fg shadow-xs" : "text-muted"}`}
             >
               {l}
             </button>

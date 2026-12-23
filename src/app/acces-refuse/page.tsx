@@ -45,7 +45,7 @@ export default async function Forbidden({ searchParams }: { searchParams: Promis
   }
   return (
     <main className="grid min-h-dvh place-items-center px-4 pb-[env(safe-area-inset-bottom)] pt-[env(safe-area-inset-top)] text-center">
-      <div className="w-full max-w-md">
+      <div className="w-full min-w-0 max-w-md">
         <p className="text-xs font-semibold uppercase tracking-[0.2em] text-danger">Accès refusé</p>
         <h1 className="mt-2 text-xl font-semibold">Cette page n&apos;est pas ouverte à votre compte.</h1>
         {known && <p className="mt-2 text-sm text-muted">Il faut l&apos;accès « {permissionLabel(known)} ».</p>}
