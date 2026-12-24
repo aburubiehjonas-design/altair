@@ -16,6 +16,8 @@ export default async function parcours({ step, shot, loginAs, owner }) {
       0,
       "aucun lien vers un module « à venir » sur l'accueil",
     );
+    // Audit 360° chantier 08, tour 25 : Administratif manquait dans « Mes modules » alors que ses tâches sont sur l'accueil.
+    await owner.page.locator('[data-packs-home] a[data-pack="administratif"][href="/administratif"]').waitFor();
     await shot(owner.page, "02-dashboard");
   });
 

@@ -70,6 +70,31 @@ export function namedPart(q: string): { name: string; families: SearchFamily[] }
     : { name, families: [...new Set(words.flatMap((w) => [...(FAMILY_OF.get(key(w)) ?? [])]))] };
 }
 
+const PERIOD_WORDS = new Set([
+  ...MOMENTS,
+  ...DATE_WORDS,
+  ...list(
+    "lundi mardi mercredi jeudi vendredi samedi dimanche trimestre semestre mensuel mensuelle hebdomadaire annuel annuelle",
+  ),
+]);
+
+/**
+ * La phrase sans sa période (tour 25) : « congés août », « avis de la semaine », « charges de décembre 2026 » n'ouvraient
+ * que des guides d'aide, alors que « congés » ouvre sa page. Null s'il n'y a pas de période, ou rien d'autre qu'elle.
+ */
+export function withoutPeriod(q: string): string | null {
+  const words = q
+    .replace(/(?<!\p{L})([cdjlmnst]|qu)['’]/giu, "$1 ")
+    .split(/\s+/)
+    .filter(Boolean);
+  const key = (w: string) => sansAccent(w).replace(/[?!.,;:]+$/, "");
+  const isPeriod = (w: string) =>
+    PERIOD_WORDS.has(key(w)) || /^(?:\d{1,2}(?:er)?|20\d{2}|\d{1,2}[/.-]\d{1,2}.*)$/.test(key(w));
+  if (!words.some(isPeriod)) return null;
+  const kept = words.filter((w) => !isPeriod(w) && !LINK_WORDS.includes(key(w)));
+  return kept.length ? kept.join(" ") : null;
+}
+
 /** La personne pose une question : IA.LTAIR sait la calculer, la recherche ne fait que retrouver des pages et des fiches. */
 export const isQuestion = (q: string): boolean =>
   /\?\s*$|^(?:combien|comment|pourquoi|quand|ou est|ou sont|qui|que|quel|quelle|quels|quelles|est-ce|y a-t-il)(?:\s|$)/.test(

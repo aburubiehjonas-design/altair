@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isQuestion, namedPart } from "@/lib/search/phrase";
+import { isQuestion, namedPart, withoutPeriod } from "@/lib/search/phrase";
 
 /** Audit 360° chantier 08, tour 19 : une phrase ne trouvait aucune fiche. */
 describe("phrase tapée dans la recherche", () => {
@@ -33,4 +33,17 @@ describe("phrase tapée dans la recherche", () => {
     expect(isQuestion("saumon fumé d'Écosse")).toBe(false);
     expect(isQuestion("?")).toBe(false);
   });
+
+  it.each([
+    ["congés août", "congés"],
+    ["congés d'août", "congés"],
+    ["avis de la semaine", "avis"],
+    ["charges de décembre 2026", "charges"],
+    ["tva du trimestre", "tva"],
+    ["planning semaine 52", "planning"],
+    ["avis d'hier", "avis"],
+    ["décembre 2026", null],
+    ["hier", null],
+    ["saumon fumé", null],
+  ])("« %s » sans sa période : %s", (q, short) => expect(withoutPeriod(q)).toBe(short));
 });

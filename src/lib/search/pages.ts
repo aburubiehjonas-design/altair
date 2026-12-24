@@ -5,6 +5,7 @@
  */
 import type { NavCategory } from "@/lib/shell/categories";
 import type { SearchGroup } from "@/lib/services/core/search";
+import { withoutPeriod } from "@/lib/search/phrase";
 import { subPagesOf } from "@/lib/search/sub-pages";
 
 /** Accents, casse et pluriel simple ignorés. */
@@ -277,14 +278,29 @@ export function bestMatches<T>(
   return { items: kept.slice(0, limit).map((x) => x.item), weak: best >= WEAK, exact: best < 0 };
 }
 
+/** Pages qui répondent à la recherche ; à défaut de vraie réponse, la même recherche sans sa période (« congés août »). */
 export function searchPages(
   categories: readonly NavCategory[],
   rawQuery: string,
   can: (permission: string) => boolean = () => false,
   limit = 6,
 ): SearchGroup | null {
+  const whole = rankPages(categories, rawQuery, can);
+  const best = (found: typeof whole) => Math.min(...found.map((f) => f.rank));
+  const short = best(whole) < 3 ? null : withoutPeriod(rawQuery);
+  const other = short ? rankPages(categories, short, can) : [];
+  // Sans la période, seule une vraie réponse compte : pas une ressemblance à un mot que la personne n'a pas tapé seul.
+  const found = best(other) < Math.min(WEAK, best(whole)) ? other : whole;
+  return found.length ? { key: "pages", label: "Pages", ...bestMatches(found, limit) } : null;
+}
+
+function rankPages(
+  categories: readonly NavCategory[],
+  rawQuery: string,
+  can: (permission: string) => boolean,
+): { item: SearchGroup["items"][number]; rank: number }[] {
   const q = searchKey(rawQuery);
-  if (q.length < 2) return null;
+  if (q.length < 2) return [];
   const seen = new Set<string>();
   const found: { item: SearchGroup["items"][number]; rank: number }[] = [];
   const consider = (href: string, label: string, where: string, sub?: readonly string[]) => {
@@ -312,5 +328,5 @@ export function searchPages(
     for (const sub of MODULE_PAGES[e.href] ?? []) if (can(sub.permission)) consider(sub.href, sub.label, under);
   // Après toutes les pages du menu : une page présente des deux côtés garde son nom du menu.
   for (const c of categories) for (const p of subPagesOf(c, can)) consider(p.href, p.label, c.label, p.words ?? []);
-  return found.length ? { key: "pages", label: "Pages", ...bestMatches(found, limit) } : null;
+  return found;
 }
