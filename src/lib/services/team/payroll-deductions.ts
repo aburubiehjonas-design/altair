@@ -395,6 +395,42 @@ export async function listDeductions(
   };
 }
 
+/**
+ * Mutation dans le même compte (C02-033) : l'export du mois se fait par restaurant, donc une saisie ou un acompte resté au
+ * restaurant de départ disparaissait de la paie. À partir du mois `month`, les lignes passent au restaurant d'arrivée ; une
+ * saisie déjà commencée est coupée en deux pour que les mois passés restent où ils ont été payés.
+ * À appeler dans la transaction du transfert (droits et établissements déjà vérifiés). Renvoie le nombre de lignes suivies.
+ */
+export async function moveDeductions(
+  tx: Pick<DB, "select" | "insert" | "update">,
+  input: { organizationId: string; employeeId: string; from: string; to: string; month: string },
+): Promise<number> {
+  const T = schema.payrollDeductions;
+  const rows = await tx
+    .select()
+    .from(T)
+    .where(
+      and(
+        eq(T.organizationId, input.organizationId),
+        eq(T.employeeId, input.employeeId),
+        eq(T.establishmentId, input.from),
+        or(isNull(T.monthTo), gte(T.monthTo, input.month)),
+      ),
+    );
+  const [y, m] = input.month.split("-").map(Number) as [number, number];
+  const before = m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, "0")}`;
+  for (const r of rows) {
+    if (r.monthFrom >= input.month) {
+      await tx.update(T).set({ establishmentId: input.to }).where(eq(T.id, r.id));
+      continue;
+    }
+    const { id: _id, createdAt: _c, ...rest } = r;
+    await tx.update(T).set({ monthTo: before }).where(eq(T.id, r.id));
+    await tx.insert(T).values({ ...rest, establishmentId: input.to, monthFrom: input.month });
+  }
+  return rows.length;
+}
+
 /** Totaux acceptés du mois par salarié, pour l'export comptable (montants en chaîne décimale exacte, sans flottant). */
 export async function monthDeductions(
   ctx: AccessContext,

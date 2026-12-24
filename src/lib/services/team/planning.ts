@@ -16,6 +16,7 @@ import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, canReadPayroll, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { D, chargeRateAt } from "@/lib/finance";
 import { contractChains, isActiveOn } from "@/lib/team/hr";
+import { contractWeek, paidAbsenceTenths } from "@/lib/team/hour-bank-absences";
 import {
   ABSENCE_KINDS,
   CONTRACT_EXEMPT_ABSENCE_KINDS,
@@ -702,7 +703,7 @@ export async function moveAbsences(
  * Audit RH v0.631 (P1-2) : date à contrôler pour le titre de travail. null = rien à contrôler (aucun titre saisi, ou titre
  * sans fin comme la carte de résident) ; "" = titre attendu mais pas encore reçu ; sinon la fin de validité.
  */
-function permitCheck(e: Parameters<typeof employeeWorkPermits>[0]): string | null {
+export function permitCheck(e: Parameters<typeof employeeWorkPermits>[0]): string | null {
   const cur = currentWorkPermit(employeeWorkPermits(e));
   if (!cur) return null;
   if (cur.pending) return "";
@@ -746,7 +747,7 @@ async function fullWeek(ctx: AccessContext, establishmentId: string, anyDate: st
     asc(sql`lower(${schema.employees.lastName})`),
     asc(sql`lower(${schema.employees.firstName})`),
   ];
-  const [localEmps, shiftRows, prevShifts, [week]] = await allFor(dbx, [
+  const [localEmps, shiftRows, edgeShifts, [week]] = await allFor(dbx, [
     () =>
       dbx
         .select()
@@ -775,7 +776,13 @@ async function fullWeek(ctx: AccessContext, establishmentId: string, anyDate: st
       dbx
         .select()
         .from(schema.shifts)
-        .where(and(eq(schema.shifts.organizationId, ctx.organizationId), eq(schema.shifts.date, addDays(monday, -1)))),
+        // Veille et lendemain de la semaine : repos de 11 h de chaque côté (C02-026).
+        .where(
+          and(
+            eq(schema.shifts.organizationId, ctx.organizationId),
+            inArray(schema.shifts.date, [addDays(monday, -1), addDays(monday, 7)]),
+          ),
+        ),
     () =>
       dbx
         .select()
@@ -921,7 +928,7 @@ async function fullWeek(ctx: AccessContext, establishmentId: string, anyDate: st
           ),
         )
     : [];
-  const weekShifts = [...prevShifts, ...shiftRows, ...elsewhere];
+  const weekShifts = [...edgeShifts, ...shiftRows, ...elsewhere];
   // A-15 (v0.559) : disponibilités déclarées, rappelées quand un shift tombe dessus.
   const AV = schema.employeeAvailabilities;
   const availabilityRows = rowIds.length
@@ -2962,35 +2969,27 @@ export async function cumulativeBalances(
       out.set(id, null);
       continue;
     }
-    // Semaine par semaine, avec le contrat en vigueur le lundi (ou le premier jour couvert de la semaine).
+    // Semaine par semaine, chaque jour avec son contrat (avenant en milieu de semaine : C02-027).
     for (let m = mondayOf(first); m <= monday; m = addDays(m, 7)) {
       const days = weekDates(m).filter((d) => d >= yearStart && d <= sunday);
-      const c = days.map((d) => own.find((x) => isActiveOn(x, d))).find(Boolean);
-      if (!c) continue;
-      if (!c.weeklyHours) {
+      const week = contractWeek(
+        days.map((date) => {
+          const c = own.find((x) => isActiveOn(x, date));
+          return { date, weeklyMinutes: c && (c.weeklyHours ? Math.round(Number(c.weeklyHours) * 60) : null) };
+        }),
+      );
+      if (week.unknown.size) {
         unknown = true;
         break;
       }
-      const covered = days.filter((d) => isActiveOn(c, d)).length;
-      since ??= days.find((d) => isActiveOn(c, d)) ?? null;
-      // Congés, maladie, formation… posés au planning : la journée compte pour 1/5 de l'horaire hebdomadaire (demi-journée : 1/10).
-      const excused = days
-        .flatMap((d) => myAbs.get(d) ?? [])
-        .filter((a) => CONTRACT_EXEMPT_ABSENCE_KINDS.has(a.kind))
-        .reduce((n, a) => n + (a.part === "journee" ? 2 : 1), 0);
-      const due = Math.max(
-        0,
-        Math.round(
-          Number(
-            new D(c.weeklyHours)
-              .times(60)
-              .times(covered)
-              .div(7)
-              .minus(new D(c.weeklyHours).times(60).times(excused).div(10))
-              .toFixed(0),
-          ),
-        ),
+      if (week.base === null) continue;
+      since ??= days.find((d) => own.some((c) => isActiveOn(c, d))) ?? null;
+      // Congés, maladie, formation… : même crédit que la bande d'heures (1/5 de semaine par jour, 5 jours au plus, jamais le
+      // dimanche). Un congé du mercredi au dimanche ne dispense donc plus du lundi et du mardi (C02-029).
+      const excused = paidAbsenceTenths(
+        days.flatMap((d) => myAbs.get(d) ?? []).filter((a) => CONTRACT_EXEMPT_ABSENCE_KINDS.has(a.kind)),
       );
+      const due = Math.max(0, week.base - Math.round([...excused].reduce((n, [d, t]) => n + week.credit(d, t), 0)));
       total += (myDone.get(m) ?? 0) - due;
     }
     out.set(id, unknown || !since ? null : { minutes: total, since });
@@ -3044,7 +3043,7 @@ export async function suggestReplacements(ctx: AccessContext, shiftId: string, d
             eq(schema.shifts.organizationId, ctx.organizationId),
             inArray(schema.shifts.employeeId, ids),
             gte(schema.shifts.date, addDays(monday, -7)),
-            lte(schema.shifts.date, sunday),
+            lte(schema.shifts.date, addDays(sunday, 1)),
           ),
         ),
     () =>

@@ -389,6 +389,22 @@ export async function syncGoogleReviews(
     const mapped = items.map(mapReview);
     result.errors = mapped.filter((m) => !m).length;
     await dbx.transaction(async (tx) => {
+      // Compte Google déconnecté pendant la lecture (C12-017) : ses avis viennent d'être retirés, ils ne reviennent pas.
+      const [compte] = await tx
+        .select({ id: C.id })
+        .from(C)
+        .where(
+          and(
+            eq(C.organizationId, ctx.organizationId),
+            eq(C.provider, GOOGLE_ACCOUNT_PROVIDER),
+            isNull(C.establishmentId),
+            isNotNull(C.secretEnc),
+          ),
+        )
+        .for("share");
+      // Même chose si la fiche a été déliée ou remplacée : la lecture de l'ancienne fiche ne la rétablit pas.
+      const [fiche] = await tx.select().from(C).where(eq(C.id, conn.id)).for("update");
+      if (!compte || !fiche || locationOf(fiche) !== location) return;
       const inserted: { id: string; rating: number; reviewedOn: string; source: string }[] = [];
       const fresh: NewGoogleReview[] = [];
       for (const g of mapped) {

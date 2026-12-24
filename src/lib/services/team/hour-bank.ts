@@ -4,7 +4,7 @@
  * un compteur individuel, remis à 0 au 1er janvier. Le gérant ramène le compteur vers 0 en posant des repos
  * « Récupération bande d'heures » (RB), qui ne dispensent pas des heures du contrat.
  *
- * Heures réalisées : shift validé (heures réelles), sinon planifié. Congés, arrêts, fériés… (absences qui dispensent du
+ * Heures réalisées : journée validée (heures réelles), sinon pointée, sinon planifiée. Congés, arrêts, fériés… (absences qui dispensent du
  * contrat) comptent comme faits : 1/5 de la base hebdomadaire par journée, 1/10 par demi-journée. Le repos
  * hebdomadaire, l'indisponibilité, l'absence injustifiée et la récupération bande d'heures ne comptent pas.
  * Indicateur de gestion établi à partir du planning : le dispositif doit être prévu par un accord collectif.
@@ -16,7 +16,7 @@ import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { allFor } from "@/lib/db/concurrency";
 import { LectureGardee, empreinteDe } from "@/lib/cache/empreinte";
 import { isActiveOn } from "@/lib/team/hr";
-import { paidAbsenceTenths } from "@/lib/team/hour-bank-absences";
+import { contractWeek, paidAbsenceTenths } from "@/lib/team/hour-bank-absences";
 import { dayMinutesAcross } from "@/lib/team/day-hours";
 import { CONTRACT_EXEMPT_ABSENCE_KINDS, addDays, isoWeekNumber, mondayOf, weekDates } from "@/lib/team/planning";
 import { gridStyle } from "@/lib/team/planning-month-pdf";
@@ -166,12 +166,11 @@ function by<T>(rows: readonly T[], key: (r: T) => string) {
   return m;
 }
 
-/** Journée d'un salarié : minutes retenues, et s'il y avait un shift (une journée seulement pointée n'ouvre pas de semaine). */
+/** Journée d'un salarié, prévue ou pointée, et ses minutes retenues. */
 interface WorkedDay {
   employeeId: string;
   date: string;
   minutes: number;
-  planned: boolean;
 }
 /** Une ligne par salarié et par jour : environ dix restaurants de vingt personnes par processus. */
 const KEPT_DAYS = new LectureGardee<readonly WorkedDay[]>((v) => v.length, 60_000);
@@ -265,7 +264,7 @@ async function workedDaysUncached(
     const [employeeId, date] = k.split("|") as [string, string];
     // Même règle que la paie et la masse salariale (`dayMinutesAcross`, RH-15).
     const minutes = dayMinutesAcross(shiftsOn.get(k) ?? [], eventsOn.get(k) ?? [], { plannedFallback: "any" });
-    return { employeeId, date, minutes, planned: shiftsOn.has(k) };
+    return { employeeId, date, minutes };
   });
 }
 
@@ -332,7 +331,8 @@ async function computeHourBank(
       abs = absencesBy.get(e.id) ?? [];
     const minutesOn = new Map(mine.map((w) => [w.date, w.minutes]));
     const dayMinutes = (d: string) => minutesOn.get(d) ?? 0;
-    const dates = [...mine.filter((w) => w.planned).map((w) => w.date), ...abs.map((a) => a.date)].sort();
+    // Un jour seulement pointé compte aussi (C02-028) : sans planning, le compteur restait vide malgré les pointages.
+    const dates = [...mine.map((w) => w.date), ...abs.map((a) => a.date)].sort();
     const current = own
       .filter((c) => isActiveOn(c, asOf) || c.startDate <= asOf)
       .sort((a, b) => (a.startDate < b.startDate ? 1 : -1))[0];
@@ -385,17 +385,21 @@ async function computeHourBank(
     let lastSunday = addDays(firstMonday, -1);
     for (let m = firstMonday; m <= lastMonday; m = addDays(m, 7)) {
       const days = weekDates(m).filter((d) => d >= yearStart && d <= yearEnd);
-      const c = days.map((d) => own.find((x) => isActiveOn(x, d))).find(Boolean);
-      if (!c?.weeklyHours) continue;
-      const weekly = Math.round(Number(c.weeklyHours) * 60);
-      const covered = days.filter((d) => isActiveOn(c, d)).length;
-      const base = Math.round((weekly * covered) / 7);
-      const inWeek = (d: string) => days.includes(d);
-      const worked = days.reduce((n, d) => n + dayMinutes(d), 0);
+      // Chaque jour suit le contrat en vigueur ce jour-là : un avenant peut commencer en milieu de semaine (C02-027).
+      const week = contractWeek(
+        days.map((date) => {
+          const c = own.find((x) => isActiveOn(x, date));
+          return { date, weeklyMinutes: c && (c.weeklyHours ? Math.round(Number(c.weeklyHours) * 60) : null) };
+        }),
+      );
+      if (week.base === null) continue;
+      const base = week.base;
+      const counts = new Set(days.filter((d) => !week.unknown.has(d)));
+      const inWeek = (d: string) => counts.has(d);
+      const worked = [...counts].reduce((n, d) => n + dayMinutes(d), 0);
       // RH-03 : au plus 5 jours payés par semaine, jamais le dimanche (un congé posé sur 7 jours = la semaine du contrat).
       const tenths = paidAbsenceTenths(abs.filter((a) => inWeek(a.date) && CONTRACT_EXEMPT_ABSENCE_KINDS.has(a.kind)));
-      const excusedTenths = [...tenths.values()].reduce((n, t) => n + t, 0);
-      const done = worked + Math.round((weekly * excusedTenths) / 10);
+      const done = worked + Math.round([...tenths].reduce((n, [d, t]) => n + week.credit(d, t), 0));
       const rbDays = abs
         .filter((a) => inWeek(a.date) && a.kind === "recup_bande")
         .reduce((n, a) => n + (a.part === "journee" ? 1 : 0.5), 0);
@@ -408,7 +412,7 @@ async function computeHourBank(
       const dayList: HourBankDay[] = weekDates(m).map((d) => {
         const w = dayMinutes(d);
         const a = abs.find((x) => x.date === d);
-        const credit = Math.round((weekly * (tenths.get(d) ?? 0)) / 10);
+        const credit = Math.round(week.credit(d, tenths.get(d) ?? 0));
         return { date: d, done: inWeek(d) ? w + credit : 0, absence: a ? absenceShortCode(a.kind) : null };
       });
       weeks.push({

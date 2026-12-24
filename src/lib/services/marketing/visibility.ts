@@ -31,6 +31,7 @@ import { getGoogleFicheEdit } from "@/lib/services/marketing/google-fiche-edit";
 import { GOOGLE_LISTING_PROVIDER } from "@/lib/services/marketing/google-review-cleanup";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { writeAudit } from "@/lib/services/core/audit";
+import { unSeulGeste } from "@/lib/services/core/double-geste";
 import { DomainError } from "@/lib/errors";
 
 export class VisibilityError extends DomainError {}
@@ -218,7 +219,9 @@ export async function checkListing(
   return row!;
 }
 
-async function profileRow(ctx: AccessContext, establishmentId: string, dbx: DB) {
+type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
+
+async function profileRow(ctx: AccessContext, establishmentId: string, dbx: DB | Tx) {
   const sp = schema.seoProfiles;
   const [cur] = await dbx
     .select()
@@ -289,18 +292,22 @@ export async function markWeeklyTask(
     .object({ establishmentId: z.string().uuid(), code: z.string().trim().min(1).max(120), done: z.boolean() })
     .parse(input);
   await requireEstablishment(ctx, v.establishmentId, dbx);
-  const cur = await profileRow(ctx, v.establishmentId, dbx);
-  const week = isoWeek(today);
-  const prev = cur.weeklyDone.week === week ? (cur.weeklyDone.done ?? []) : [];
-  const done = v.done ? [...new Set([...prev, v.code])].slice(-30) : prev.filter((c) => c !== v.code);
-  await dbx.update(schema.seoProfiles).set({ weeklyDone: { week, done } }).where(eq(schema.seoProfiles.id, cur.id));
-  await writeAudit(dbx, {
-    organizationId: ctx.organizationId,
-    userId: ctx.userId,
-    action: "seo.weekly.mark",
-    entityType: "seo_profile",
-    entityId: cur.id,
-    after: { week, code: v.code, done: v.done },
+  return dbx.transaction(async (tx) => {
+    // Deux personnes sur la même fiche : la seconde repart de ce que la première a enregistré (C12-018).
+    await unSeulGeste(tx, `fiche-seo:${v.establishmentId}`);
+    const cur = await profileRow(ctx, v.establishmentId, tx);
+    const week = isoWeek(today);
+    const prev = cur.weeklyDone.week === week ? (cur.weeklyDone.done ?? []) : [];
+    const done = v.done ? [...new Set([...prev, v.code])].slice(-30) : prev.filter((c) => c !== v.code);
+    await tx.update(schema.seoProfiles).set({ weeklyDone: { week, done } }).where(eq(schema.seoProfiles.id, cur.id));
+    await writeAudit(tx, {
+      organizationId: ctx.organizationId,
+      userId: ctx.userId,
+      action: "seo.weekly.mark",
+      entityType: "seo_profile",
+      entityId: cur.id,
+      after: { week, code: v.code, done: v.done },
+    });
   });
 }
 

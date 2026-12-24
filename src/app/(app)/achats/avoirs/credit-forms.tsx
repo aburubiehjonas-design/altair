@@ -162,6 +162,17 @@ export function CreditRequestForm({
     );
   const amounts = lines.map(amount);
   const total = useMemo(() => (amounts.every((x) => x) ? Money.sum(amounts as Money[]) : null), [amounts]);
+  // Bouton grisé : dire laquelle des lignes l'empêche, et pourquoi.
+  const blocking = amounts.findIndex((x) => !x);
+  const missing = !lines.length
+    ? "Ajoutez au moins un produit."
+    : blocking >= 0
+      ? isNum(norm(lines[blocking]!.quantity))
+        ? `Pour créer la demande, indiquez le prix HT de la ligne ${blocking + 1} (ex. 9,10).`
+        : `Pour créer la demande, corrigez la quantité de la ligne ${blocking + 1} (ex. 1,5).`
+      : total?.isZero()
+        ? "Le total demandé est de 0 € : vérifiez les quantités et les prix."
+        : null;
   const removable = lines.filter((l) => l.itemId && REMOVABLE.includes(l.reason));
   const payload = JSON.stringify({
     ...head,
@@ -434,6 +445,7 @@ export function CreditRequestForm({
           placeholder="Facultatif"
         />
       </div>
+      {missing && !p && <p className="text-sm text-muted">{missing}</p>}
       <Button type="submit" disabled={p || !lines.length || !total || total.isZero()}>
         {p ? "Enregistrement…" : "Créer la demande d'avoir"}
       </Button>

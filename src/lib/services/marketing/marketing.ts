@@ -229,14 +229,21 @@ export async function deleteCampaign(ctx: AccessContext, id: string, dbx: DB = d
   assertPermission(ctx, "marketing.manage");
   const c = await load(ctx, id, dbx);
   if (c.status !== "brouillon") throw new CampaignError("Une campagne envoyée reste dans l'historique.");
-  await dbx.delete(schema.marketingCampaigns).where(eq(schema.marketingCampaigns.id, id));
-  await writeAudit(dbx, {
-    organizationId: ctx.organizationId,
-    userId: ctx.userId,
-    action: "campaign.delete",
-    entityType: "campaign",
-    entityId: id,
-    before: { title: c.title },
+  await dbx.transaction(async (tx) => {
+    // Envoyée entre-temps par quelqu'un d'autre (C12-018) : elle garde ses destinataires et ses résultats.
+    const [supprimee] = await tx
+      .delete(schema.marketingCampaigns)
+      .where(and(eq(schema.marketingCampaigns.id, id), eq(schema.marketingCampaigns.status, "brouillon")))
+      .returning({ id: schema.marketingCampaigns.id });
+    if (!supprimee) throw new CampaignError("Une campagne envoyée reste dans l'historique.");
+    await writeAudit(tx, {
+      organizationId: ctx.organizationId,
+      userId: ctx.userId,
+      action: "campaign.delete",
+      entityType: "campaign",
+      entityId: id,
+      before: { title: c.title },
+    });
   });
 }
 

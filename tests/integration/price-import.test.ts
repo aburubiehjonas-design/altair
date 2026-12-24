@@ -206,6 +206,18 @@ describe("Import de mercuriale", () => {
     ).rejects.toThrow();
   });
 
+  it("un produit écrit deux fois dans le fichier : la première ligne compte, la seconde n'est pas un nouveau produit", async () => {
+    const read = async (text: string) =>
+      (await previewPriceList(A.ctx, sup, csv(text), "unit")).map((l) => [l.status, l.proposal?.priceHt ?? null]);
+    expect(await read("Désignation;Prix HT;Unité\nPanais;2,50;KG\nPANAIS;9,99;KG\nPanais;1;pièce\n")).toEqual([
+      ["non_reconnu", "2.5"],
+      ["doublon", null],
+      ["non_reconnu", "1"],
+    ]);
+    // Première ligne sans prix lisible : la suivante garde sa chance.
+    expect((await read("Désignation;Prix HT;Unité\nPanais;?;KG\nPanais;2;KG\n")).at(-1)).toEqual(["non_reconnu", "2"]);
+  });
+
   it("isole les organisations et contrôle les droits", async () => {
     await expect(previewPriceList(B.ctx, sup, [], "unit")).rejects.toThrow(/Fournisseur introuvable/);
     const bSup = (await createSupplier(B.ctx, { name: "Pirate" })).id;

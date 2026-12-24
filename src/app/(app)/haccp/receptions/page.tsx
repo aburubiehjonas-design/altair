@@ -78,15 +78,22 @@ export default async function ReceptionsPage({
                 </thead>
                 <tbody>
                   {rows.map(({ control: c, by, establishmentName, lines, nonConformLines }) => (
-                    <tr key={c.id} className={c.cancelledAt ? "opacity-50" : undefined}>
+                    <tr key={c.id} className={`hover:bg-surface-2 ${c.cancelledAt ? "opacity-50" : ""}`}>
                       <td className="num whitespace-nowrap">
-                        <Link href={`/haccp/receptions/${c.id}`} className="hover:text-accent">
+                        {/* Tour 11 : lien de 44 px au doigt (17 px avant) ; pas de lien étendu à la ligne, Safari ignore « relative » sur un <tr>. */}
+                        <Link
+                          href={`/haccp/receptions/${c.id}`}
+                          className="hover:text-accent pointer-coarse:-my-3 pointer-coarse:flex pointer-coarse:min-h-11 pointer-coarse:items-center"
+                        >
                           {fmtDateTime(c.receivedAt)}
                         </Link>
                         {scope.establishments.length > 1 && <p className="text-xs text-muted">{establishmentName}</p>}
                       </td>
                       <td data-label="Fournisseur">
-                        <Link href={`/haccp/receptions/${c.id}`} className="hover:text-accent">
+                        <Link
+                          href={`/haccp/receptions/${c.id}`}
+                          className="hover:text-accent pointer-coarse:-my-3 pointer-coarse:flex pointer-coarse:min-h-11 pointer-coarse:items-center"
+                        >
                           {c.supplierName}
                         </Link>
                         {c.deliveryNote && <p className="text-xs text-muted">BL {c.deliveryNote}</p>}
