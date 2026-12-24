@@ -3,6 +3,22 @@ import { SALARIE_ANSWERS, SALARIE_GUIDES, guidesFor, searchHelp } from "@/lib/he
 
 /** Tour 5 de l'audit 360° (chantier 17) : questions tapées vite, sans accent, comme en plein service. */
 const QUESTIONS: Record<string, string[]> = {
+  "voir-ce-que-coutent-les-reparations": ["combien m'ont coûté les pannes"],
+  "commander-pour-plusieurs-restaurants": ["le fournisseur a confirmé"],
+  "convertir-les-heures-sup-en-repos": ["heures sup converties en repos", "repos compensateur"],
+  "verifier-une-facture-recue": ["vérifier une facture pdf"],
+  "numeroter-ou-marquer-un-pdf": ["filigrane", "numéroter les pages d'un pdf"],
+  "relancer-une-publication": ["publication instagram pas partie"],
+  "retirer-un-equipement": ["machine remplacée", "équipement vendu"],
+  "remettre-une-ligne-annulee": ["remettre un accident annulé"],
+  "comprendre-les-rappels-de-la-nuit": [
+    "pourquoi je ne reçois pas de mail la nuit",
+    "plusieurs rappels en un seul mail",
+    "notification en congé",
+  ],
+  "fermer-son-compte": ["annuler la fermeture du compte"],
+  "transferer-la-direction": ["transférer la direction"],
+  "supprimer-un-restaurant": ["supprimer un restaurant", "supprimer ma société"],
   "relier-les-ventes-aux-fiches": ["meilleur plat"],
   "obtenir-plus-davis": ["changer le logo"],
   "retirer-un-produit": ["supprimer un produit"],
@@ -59,7 +75,7 @@ const QUESTIONS: Record<string, string[]> = {
   "retirer-un-acces": ["retirer l'acces d'une tablette d'un ancien employé", "supprimer un membre"],
   "retrouver-une-facture": ["retrouver une facture par son montant"],
   "trouver-son-prix-de-vente": ["combien vendre mon burger", "prix de vente conseillé"],
-  "trouver-une-page": ["ou est la notice", "je suis perdu"],
+  "trouver-une-page": ["ctrl k", "rechercher une facture", "ou est la notice", "je suis perdu"],
   "deconnecter-un-appareil-perdu": [
     "j'ai perdu mon telephone",
     "on m'a volé mon iphone",
@@ -237,6 +253,7 @@ const QUESTIONS: Record<string, string[]> = {
   "declarer-une-intoxication": ["un client a vomi", "intoxication alimentaire"],
   "envoyer-la-dpae": ["declarer un salarie urssaf"],
   "corriger-un-pointage": [
+    "valider la journée",
     "pause oubliée",
     "pointer à la place de quelqu'un",
     "serveur en retard",
@@ -290,7 +307,7 @@ const QUESTIONS: Record<string, string[]> = {
   "relier-pennylane": ["relier ma banque"],
   "prevoir-la-tva": ["déclarer la tva", "tva"],
   "relier-la-caisse": ["relier ma caisse"],
-  "importer-les-ventes": ["importer z de caisse"],
+  "importer-les-ventes": ["ventes manquantes", "importer z de caisse"],
   "publier-sur-instagram": ["programmer un post", "poster sur instagram", "poster une photo sur insta"],
   "repondre-a-un-groupe": [
     "devis pour un groupe",
@@ -342,6 +359,8 @@ describe("aide : questions tapées en plein service", () => {
   });
   it.each([
     ["annuler ma demande d'acompte", "annuler-mon-acompte"],
+    ["j'ai envoyé la mauvaise photo", "retirer-un-document-envoye"],
+    ["retirer mon document", "retirer-un-document-envoye"],
     ["je me suis trompé de montant acompte", "annuler-mon-acompte"],
     ["mauvaise photo transport", "envoyer-mon-justificatif-de-transport"],
     ["pointer depuis mon telephone", "pointer-avec-mon-telephone"],
