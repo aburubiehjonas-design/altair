@@ -1433,3 +1433,6 @@
 
 ## Finance, audit 360° chantier 19, tour 4 (v0.981, 24/12/2026)
 - [x] Abonnements, simulations, historique, serveurs et prévisions : calculs corrigés et testés (C19-030 à C19-039)
+
+## Finance, audit 360° chantier 19, tour 5 (v0.996, 24/12/2026)
+- [x] Envois vers Pennylane : ni doublon de fournisseur ou de client, ni blocage après une coupure (C19-040 à C19-046)
