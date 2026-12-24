@@ -62,8 +62,11 @@ async function listRequestsUnscoped(
   const conds: SQL[] = [visible];
   const kind = z.enum(KIND_CODES).safeParse(input.kind);
   if (kind.success) conds.push(eq(F.kind, kind.data));
-  if (z.string().uuid().safeParse(input.organizationId).success)
-    conds.push(eq(F.organizationId, input.organizationId!));
+  // Client demandé depuis sa fiche : son nom est rendu, l'écran dit de qui sont les demandes (C14-086).
+  const [client] = z.string().uuid().safeParse(input.organizationId).success
+    ? await dbx.select({ id: O.id, name: O.name }).from(O).where(eq(O.id, input.organizationId!))
+    : [];
+  if (input.organizationId) conds.push(client ? eq(F.organizationId, client.id) : sql`false`);
   const q = (input.q ?? "").trim().slice(0, 100);
   if (q) {
     const like = `%${q.replace(/[%_\\]/g, "\\$&")}%`;
@@ -113,7 +116,13 @@ async function listRequestsUnscoped(
     .orderBy(input.filter === "a-traiter" ? asc(waitingSince) : desc(F.createdAt), F.id)
     .limit(REQUESTS_PER_PAGE)
     .offset((page - 1) * REQUESTS_PER_PAGE);
-  return { items: items.map((i) => ({ ...i, waitingSince: new Date(i.waitingSince) })), counts, page, pages };
+  return {
+    items: items.map((i) => ({ ...i, waitingSince: new Date(i.waitingSince) })),
+    counts,
+    page,
+    pages,
+    client: client ?? null,
+  };
 }
 
 async function getRequestUnscoped(adminUserId: string, id: string, dbx: DB = defaultDb) {

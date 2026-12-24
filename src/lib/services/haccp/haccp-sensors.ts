@@ -247,6 +247,15 @@ async function ingestForSensor(
       .from(schema.temperatureSensors)
       .where(eq(schema.temperatureSensors.id, s.id))
       .for("update");
+    // C01-168 : réponse perdue, la passerelle renvoie la même mesure datée. Hors plage, elle entrait deux fois au registre.
+    if (payload.measuredAt) {
+      const [same] = await tx
+        .select({ id: r.id })
+        .from(r)
+        .where(and(eq(r.sensorId, s.id), eq(r.readAt, at), eq(r.temperature, t), isNull(r.cancelledAt)))
+        .limit(1);
+      if (same) return { stored: false, conform, readingId: same.id, correctiveActionId: null };
+    }
     const [last] = await tx
       .select({ at: r.readAt, conform: r.conform })
       .from(r)

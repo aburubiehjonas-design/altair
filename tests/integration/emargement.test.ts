@@ -6,6 +6,7 @@ import { createShift, validateShift } from "@/lib/services/team/planning";
 import {
   addManualEvent,
   applyToPlanning,
+  approveDay,
   cancelEvent,
   ClockError,
   clockEventSignature,
@@ -354,5 +355,41 @@ describe("Émargement", () => {
       validateShift(A.ctx, shift.id, { actualStart: "10:00", actualEnd: "23:30", meals: 2 }),
     ]);
     expect(r.filter((x) => x.status === "fulfilled")).toHaveLength(1);
+  });
+
+  it("AP-107 : les pointages hors ligne d'une journée acceptés d'un coup, une seule fois, dans son établissement", async () => {
+    const JOUR = "2026-11-27";
+    const hors = (employeeId: string, kind: "in" | "out", hhmm: string, day = JOUR, establishmentId = est) => ({
+      organizationId: A.ctx.organizationId,
+      establishmentId,
+      employeeId,
+      kind,
+      day,
+      at: new Date(`${day}T${hhmm}:00+01:00`),
+      source: "hors_ligne",
+      status: "a_valider",
+      createdBy: A.ctx.userId,
+    });
+    await db
+      .insert(schema.clockEvents)
+      .values([
+        hors(ana, "in", "10:00"),
+        hors(ana, "out", "15:00"),
+        hors(bob, "in", "11:00"),
+        hors(ana, "in", "10:00", "2026-11-28"),
+        hors(ana, "in", "18:00", JOUR, autre),
+      ]);
+    await expect(approveDay(B.ctx, est, JOUR)).rejects.toThrow();
+    await expect(approveDay(as("viewer"), est, JOUR)).rejects.toThrow(PermissionDeniedError);
+    // Deux touchers en même temps : un seul compte.
+    const r = await Promise.allSettled([approveDay(A.ctx, est, JOUR), approveDay(A.ctx, est, JOUR)]);
+    expect(r.flatMap((x) => (x.status === "fulfilled" ? [x.value] : []))).toEqual([
+      { approved: 3, alreadyValidated: [] },
+    ]);
+    const jour = await emargementDay(A.ctx, est, JOUR);
+    expect(jour.pendingOffline).toBe(0);
+    // Le lendemain et l'autre restaurant attendent toujours.
+    const reste = await db.select().from(schema.clockEvents).where(eq(schema.clockEvents.status, "a_valider"));
+    expect(reste.filter((e) => e.organizationId === A.ctx.organizationId)).toHaveLength(2);
   });
 });

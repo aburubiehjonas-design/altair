@@ -5,7 +5,10 @@ import { APPS, COMING_SOON, FAQ, HOME_FAQ, IALTAIR, MODULES, ROLES, SECURITY, mo
 import { IALTAIR_CERTITUDES, IALTAIR_THEMES } from "@/lib/site/ialtair";
 import { CORRECTIVE_ACTIONS } from "@/lib/haccp/corrective-text";
 import { lireQuestion } from "@/lib/ialtair/intentions";
-import { ALL_SITE_PATHS } from "@/lib/site/nav";
+import { ALL_SITE_PATHS, CONTACT } from "@/lib/site/nav";
+import { CONSEILS, conseilPath } from "@/lib/site/conseils";
+import sitemap from "@/app/sitemap";
+import nextConfig from "../../next.config";
 import { formatEuros } from "@/lib/site/format";
 import { PHONE_TWINS, phoneVariant } from "@/lib/site/shots";
 import { GUIDES } from "@/lib/site/guides";
@@ -580,6 +583,43 @@ describe("site public : audit 360° (chantier 09)", () => {
     expect(privacy).toContain("garde la distance et la précision, jamais la position");
     expect(plain("src/app/assistance/page.tsx")).toContain('href="/cgu#article-14"');
     expect(plain("src/app/cgu/page.tsx")).toContain("<h2>14. Suggestions et retours</h2>");
+  });
+  it("contact : joignable depuis le menu, le pied de page et la FAQ, et par l'adresse /contact (tour 14)", async () => {
+    expect(CONTACT.href).toBe("/assistance");
+    for (const f of [
+      "src/components/site/header.tsx",
+      "src/components/site/footer.tsx",
+      "src/app/decouvrir/faq/page.tsx",
+    ])
+      expect(read(f).replace(/import .*;/g, ""), f).toContain("CONTACT");
+    const redirects = await nextConfig.redirects!();
+    for (const [source, destination] of [
+      ["/contact", "/assistance"],
+      ["/connexion", "/login"],
+      ["/faq", "/decouvrir/faq"],
+      ["/demo", "/decouvrir/demonstration"],
+    ])
+      expect(redirects).toContainEqual({ source, destination, permanent: false });
+  });
+  it("menu du téléphone : sortir de l'en-tête au clavier le referme (tour 14)", () => {
+    const h = read("src/components/site/header.tsx");
+    expect(h).toMatch(/relatedTarget\)\) \{\s+setOpen\(null\);\s+setDrawer\(false\);/);
+  });
+  it("plan du site : chaque conseil porte la date de sa dernière vérification, les autres pages aucune (tour 14)", () => {
+    const dated = sitemap().filter((e) => e.lastModified);
+    expect(dated.map((e) => new URL(e.url).pathname)).toEqual(CONSEILS.map((c) => conseilPath(c.slug)));
+    for (const e of dated) expect(e.lastModified).toMatch(/^2026-\d\d-\d\d$/);
+  });
+  it("petites pages publiques : le logo ALTAIR y est, et « Accès refusé » a son titre (tour 15)", () => {
+    for (const p of ["sur-ordinateur", "hors-application", "acces-refuse"])
+      expect(read(`src/app/${p}/page.tsx`), p).toContain("<AltairWordmark");
+    expect(read("src/app/acces-refuse/page.tsx")).toContain('title: "Accès refusé"');
+  });
+  it("petits écrans : titres réduits sous 345 px, en-tête non fixe sur un écran très bas (tour 16)", () => {
+    const css = read("src/app/decouvrir/site.css");
+    expect(css).toMatch(/@media \(max-width: 345px\) \{ \.st-display \{ font-size: 2rem; \}/);
+    expect(read("src/components/site/parts.tsx")).toContain("!text-[clamp(min(10vw,2.4rem),6.4vw,5rem)]");
+    expect(css).toMatch(/@media \(max-height: 340px\) \{ \.site \.st-head \{ position: absolute; \} \}/);
   });
   it("traçabilité : le site promet la lecture du lot et de la date, pas celle des allergènes ou du fournisseur (tour 13)", () => {
     for (const f of ["src/lib/site/catalog.ts", "src/lib/site/guides.ts", "src/lib/site/conseils.ts"]) {

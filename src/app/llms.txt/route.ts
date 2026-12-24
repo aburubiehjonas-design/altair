@@ -1,7 +1,7 @@
 import { FAQ, MODULES } from "@/lib/site/catalog";
 import { GUIDES, guidePath } from "@/lib/site/guides";
 import { CONSEILS, conseilPath } from "@/lib/site/conseils";
-import { PAGES } from "@/lib/site/nav";
+import { CONTACT, PAGES } from "@/lib/site/nav";
 import { siteUrl } from "@/lib/site/url";
 
 /**
@@ -31,6 +31,7 @@ export function GET() {
     "",
     "## Pages",
     ...Object.values(PAGES).map((p) => `- [${p.label}](${base}${p.href}): ${p.hint}`),
+    `- [${CONTACT.label}](${base}${CONTACT.href}): e-mail et téléphone d'ALTAIR`,
     "",
     "## Questions fréquentes",
     ...FAQ.map((f) => `- ${f.q} ${f.a}`),

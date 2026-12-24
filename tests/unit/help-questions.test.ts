@@ -3,6 +3,24 @@ import { SALARIE_ANSWERS, SALARIE_GUIDES, guidesFor, searchHelp } from "@/lib/he
 
 /** Tour 5 de l'audit 360° (chantier 17) : questions tapées vite, sans accent, comme en plein service. */
 const QUESTIONS: Record<string, string[]> = {
+  "retrouver-un-lot": ["clore un lot"],
+  "completer-une-donnee-manquante": ["donnée manquante", "pourquoi il manque un chiffre"],
+  "voir-ce-que-coutent-les-reparations": ["combien m'ont coûté les pannes"],
+  "commander-pour-plusieurs-restaurants": ["le fournisseur a confirmé"],
+  "convertir-les-heures-sup-en-repos": ["heures sup converties en repos", "repos compensateur"],
+  "verifier-une-facture-recue": ["vérifier une facture pdf"],
+  "numeroter-ou-marquer-un-pdf": ["filigrane", "numéroter les pages d'un pdf"],
+  "relancer-une-publication": ["publication instagram pas partie"],
+  "retirer-un-equipement": ["machine remplacée", "équipement vendu"],
+  "remettre-une-ligne-annulee": ["corriger un accident", "extincteur retiré par erreur", "remettre un accident annulé"],
+  "comprendre-les-rappels-de-la-nuit": [
+    "pourquoi je ne reçois pas de mail la nuit",
+    "plusieurs rappels en un seul mail",
+    "notification en congé",
+  ],
+  "fermer-son-compte": ["annuler la fermeture du compte"],
+  "transferer-la-direction": ["transférer la direction"],
+  "supprimer-un-restaurant": ["supprimer un restaurant", "supprimer ma société"],
   "relier-les-ventes-aux-fiches": ["meilleur plat"],
   "obtenir-plus-davis": ["changer le logo"],
   "retirer-un-produit": ["supprimer un produit"],
@@ -59,7 +77,7 @@ const QUESTIONS: Record<string, string[]> = {
   "retirer-un-acces": ["retirer l'acces d'une tablette d'un ancien employé", "supprimer un membre"],
   "retrouver-une-facture": ["retrouver une facture par son montant"],
   "trouver-son-prix-de-vente": ["combien vendre mon burger", "prix de vente conseillé"],
-  "trouver-une-page": ["ou est la notice", "je suis perdu"],
+  "trouver-une-page": ["ctrl k", "rechercher une facture", "ou est la notice", "je suis perdu"],
   "deconnecter-un-appareil-perdu": [
     "j'ai perdu mon telephone",
     "on m'a volé mon iphone",
@@ -68,7 +86,7 @@ const QUESTIONS: Record<string, string[]> = {
   ],
   "transferer-un-produit": ["preter des tomates a l'autre resto", "envoyer du vin au deuxieme restaurant"],
   "compter-les-commissions": ["commission uber eats", "deliveroo prend combien"],
-  "voir-les-ventes-par-serveur": ["qui vend le mieux", "quel serveur vend le plus"],
+  "voir-les-ventes-par-serveur": ["relier un serveur à un salarié", "qui vend le mieux", "quel serveur vend le plus"],
   "faire-proposer-le-planning": ["planning automatique", "faire le planning tout seul"],
   "enregistrer-des-horaires-types": ["horaires types"],
   "deposer-ses-modeles-de-contrat": ["utiliser mon contrat word"],
@@ -99,6 +117,7 @@ const QUESTIONS: Record<string, string[]> = {
   ],
   "relever-les-temperatures": ["temperature du congelateur", "j'ai oublié de relever la température ce matin"],
   "imprimer-une-etiquette-dlc": [
+    "étiquette sans fiche",
     "etiqueter les barquettes",
     "barquette ouverte",
     "imprimante etiquette marche pas",
@@ -154,7 +173,13 @@ const QUESTIONS: Record<string, string[]> = {
   "donner-un-acces-a-un-salarie": ["les salariés ne voient pas le planning", "planning pas visible par les employes"],
   "publier-le-planning": ["envoyer le planning par whatsapp"],
   "installer-la-pointeuse": ["badgeuse sur ipad", "code de la pointeuse", "la pointeuse marche pas"],
-  "recevoir-une-livraison": ["livraison en retard", "fournisseur livre pas", "il manque des cartons dans la livraison"],
+  "recevoir-une-livraison": [
+    "reliquat de commande",
+    "livraison en deux fois",
+    "livraison en retard",
+    "fournisseur livre pas",
+    "il manque des cartons dans la livraison",
+  ],
   "demander-un-avoir": ["retour marchandise", "facture en double", "facture en double", "erreur sur une facture"],
   "deposer-une-facture": [
     "facture metro",
@@ -176,7 +201,14 @@ const QUESTIONS: Record<string, string[]> = {
   "prendre-des-reservations-en-ligne": ["liste d'attente", "reservation pour 4"],
   "lancer-une-carte-de-fidelite": ["points fidelite", "carte de fidelite"],
   "envoyer-une-newsletter": ["campagne noel", "faire une promo", "newsletter"],
-  "modifier-un-pdf": ["pdf en excel", "mot de passe sur un pdf", "word en pdf", "fusionner deux pdf"],
+  "modifier-un-pdf": [
+    "pdf avec mot de passe",
+    "extraire les images",
+    "pdf en excel",
+    "mot de passe sur un pdf",
+    "word en pdf",
+    "fusionner deux pdf",
+  ],
   "faire-signer-un-contrat": ["signer un document"],
   "ranger-les-papiers-du-restaurant": [
     "contrôle du gaz",
@@ -237,6 +269,7 @@ const QUESTIONS: Record<string, string[]> = {
   "declarer-une-intoxication": ["un client a vomi", "intoxication alimentaire"],
   "envoyer-la-dpae": ["declarer un salarie urssaf"],
   "corriger-un-pointage": [
+    "valider la journée",
     "pause oubliée",
     "pointer à la place de quelqu'un",
     "serveur en retard",
@@ -290,7 +323,7 @@ const QUESTIONS: Record<string, string[]> = {
   "relier-pennylane": ["relier ma banque"],
   "prevoir-la-tva": ["déclarer la tva", "tva"],
   "relier-la-caisse": ["relier ma caisse"],
-  "importer-les-ventes": ["importer z de caisse"],
+  "importer-les-ventes": ["ventes manquantes", "importer z de caisse"],
   "publier-sur-instagram": ["programmer un post", "poster sur instagram", "poster une photo sur insta"],
   "repondre-a-un-groupe": [
     "devis pour un groupe",
@@ -305,7 +338,7 @@ const QUESTIONS: Record<string, string[]> = {
   "faire-une-facture-client": ["faire une facture pour une entreprise"],
   "changer-son-mot-de-passe": ["mot de passe oublié", "j'arrive pas a me connecter"],
   "ajouter-un-restaurant": ["ouvrir un deuxieme restaurant"],
-  "demander-de-laide": ["le site est lent", "ca marche pas", "parler a quelqu'un"],
+  "demander-de-laide": ["contacter altair", "le site est lent", "ca marche pas", "parler a quelqu'un"],
   "bien-demarrer": ["comment ça marche", "par ou commencer"],
   "installer-les-applications": ["changer de téléphone", "j'ai changé de téléphone", "installer sur ipad"],
   "travailler-sans-wifi": ["wifi coupé", "pas internet en cuisine", "plus d'internet"],
@@ -342,6 +375,8 @@ describe("aide : questions tapées en plein service", () => {
   });
   it.each([
     ["annuler ma demande d'acompte", "annuler-mon-acompte"],
+    ["j'ai envoyé la mauvaise photo", "retirer-un-document-envoye"],
+    ["retirer mon document", "retirer-un-document-envoye"],
     ["je me suis trompé de montant acompte", "annuler-mon-acompte"],
     ["mauvaise photo transport", "envoyer-mon-justificatif-de-transport"],
     ["pointer depuis mon telephone", "pointer-avec-mon-telephone"],

@@ -1,5 +1,6 @@
 import { lienOuvrable } from "@/lib/auth/lien-ouvrable";
 import type { Metadata } from "next";
+import { Fragment } from "react";
 import Link from "next/link";
 import { headers } from "next/headers";
 import { requirePage } from "@/lib/auth/session";
@@ -15,6 +16,7 @@ import { Alert, Badge, Card, CardTitle, EmptyState, PageHeader } from "@/compone
 import { pluriel } from "@/lib/format/pluriel";
 import { loadScope } from "../../scope-data";
 import { toggleKeywordAction } from "./actions";
+import { RestaurantLink } from "@/components/ui/restaurant-link";
 
 export const metadata: Metadata = { title: "Mots-clés" };
 const btn =
@@ -46,8 +48,9 @@ export default async function MotsClesPage({
   const manage = hasPermission(s.ctx, "marketing.manage");
   const months = k.plan.months.slice(-6);
   const full = k.chosen.length >= k.chosenMax;
+  // Une saisie commencée pour un restaurant ne suit jamais vers un autre.
   return (
-    <>
+    <Fragment key={est.id}>
       <PageHeader
         eyebrow="Marketing · Google"
         title="Mots-clés"
@@ -56,13 +59,13 @@ export default async function MotsClesPage({
       {scope.establishments.length > 1 && (
         <nav aria-label="Établissement" className="mb-4 flex flex-wrap gap-2">
           {scope.establishments.map((e) => (
-            <Link
+            <RestaurantLink
               key={e.id}
               href={`/referencement/mots-cles?e=${e.id}`}
               className={`inline-flex min-h-11 items-center rounded-full border px-3 py-1.5 text-sm lg:min-h-0 ${e.id === est.id ? "border-accent bg-accent-soft font-medium text-accent" : "border-border bg-surface hover:border-border-strong"}`}
             >
               {e.name}
-            </Link>
+            </RestaurantLink>
           ))}
         </nav>
       )}
@@ -230,6 +233,6 @@ export default async function MotsClesPage({
           <li>Revenez le mois suivant : la colonne du mois dit si Google montre votre fiche sur cette recherche.</li>
         </ol>
       </Card>
-    </>
+    </Fragment>
   );
 }

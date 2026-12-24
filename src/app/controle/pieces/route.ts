@@ -5,11 +5,11 @@ import { DomainError } from "@/lib/errors";
 import { fileResponse, textResponse } from "@/lib/administratif/responses";
 import { zipStream } from "@/lib/files/zip";
 import { countRecent, recordFailure } from "@/lib/services/core/auth";
-import { singleFile } from "@/lib/services/administratif/administratif-dossier";
+import { opensAsPdf, printableDossier, singleFile } from "@/lib/services/administratif/administratif-dossier";
 import { publicAdminShareDossier } from "@/lib/services/administratif/administratif-share";
 import { ShareUnavailableError } from "@/lib/services/compliance/compliance-share";
 
-/** Dossier Administratif vu par le contrôleur (v0.797) : tout en ZIP, ou une pièce. En POST, le jeton ne passe jamais dans une adresse. */
+/** Dossier Administratif vu par le contrôleur (v0.797) : tout en ZIP, ou une pièce (ses fichiers réunis en un PDF). En POST, le jeton ne passe jamais dans une adresse. */
 export async function POST(req: Request) {
   const ip = clientIpFrom(req.headers.get("x-forwarded-for")) ?? null;
   if ((await countRecent(ip, "share", 15)) >= 10) return textResponse("Trop de tentatives : réessayez plus tard.", 429);
@@ -22,6 +22,12 @@ export async function POST(req: Request) {
       const f = await singleFile(out.entries);
       return f ? fileResponse(f.bytes, f.name, f.mime) : textResponse("Fichier introuvable.", 404);
     }
+    if (piece && opensAsPdf(out))
+      return fileResponse(
+        await printableDossier(out.entries, out.given[0]!.label),
+        out.fileName.replace(/\.zip$/, ".pdf"),
+        "application/pdf",
+      );
     return fileResponse(zipStream(out.entries), out.fileName, "application/zip", "attachment");
   } catch (e) {
     if (e instanceof ShareUnavailableError || e instanceof PermissionDeniedError) {

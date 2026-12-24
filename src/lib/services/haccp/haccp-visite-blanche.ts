@@ -103,6 +103,8 @@ export async function haccpVisiteBlanche(
       contract: !!pest.contract,
       contractExpired: pest.contractExpired,
       late: pest.late,
+      visited: !!lastPest,
+      scheduled: !!pest.nextDue,
       lastActivity: lastPest?.activity ?? null,
     },
     lab: {

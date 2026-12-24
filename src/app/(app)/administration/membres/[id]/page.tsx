@@ -6,6 +6,7 @@ import { describeModuleRoles } from "@/lib/auth/module-roles";
 import { visiblePermissionGroups } from "@/lib/auth/permission-catalog";
 import { moduleVisible, normalizePacks, viewOf } from "@/lib/modules/packs";
 import {
+  accessFingerprint,
   getMemberAccess,
   grantableModuleLevelsFor,
   grantableRolesFor,
@@ -57,6 +58,13 @@ export default async function MemberAccessPage({ params }: { params: Promise<{ i
   const view = viewOf(s.org);
   const { groups, hidden } = visiblePermissionGroups((slug) => moduleVisible(slug, view));
   const diff = added.size + removed.size;
+  const shown = accessFingerprint({
+    role: m.role,
+    all: m.all,
+    establishmentIds: m.establishments.map((e) => e.id),
+    added: m.permissionsAdded,
+    removed: m.permissionsRemoved,
+  });
   const roles = m.moduleRoles ? describeModuleRoles(m.moduleRoles) : null;
   return (
     <>
@@ -87,7 +95,7 @@ export default async function MemberAccessPage({ params }: { params: Promise<{ i
       {m.editable && (
         <Card className="mb-4" data-member-access>
           <CardTitle hint="Ce que la personne voit, et où">Accès</CardTitle>
-          <ActionForm action={updateMemberAction} hidden={{ id: m.id }} submit="Enregistrer l'accès">
+          <ActionForm action={updateMemberAction} hidden={{ id: m.id, shown }} submit="Enregistrer l'accès">
             <RoleScope
               prefix={`m-${m.id}`}
               ests={ests.map(({ e }) => ({ id: e.id, name: e.name }))}

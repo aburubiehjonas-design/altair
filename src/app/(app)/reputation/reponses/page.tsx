@@ -1,5 +1,6 @@
 import { CHAMPS_LUS, champsLus } from "@/lib/web/saisie-fusion";
 import type { Metadata } from "next";
+import { Fragment } from "react";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
@@ -16,6 +17,7 @@ import { ActionForm } from "@/components/ui/action-form";
 import { Alert, Card, CardTitle, EmptyState, PageHeader } from "@/components/ui/primitives";
 import { loadScope } from "@/app/(app)/scope-data";
 import { Stars } from "@/components/ui/stars";
+import { RestaurantLink } from "@/components/ui/restaurant-link";
 
 export const metadata: Metadata = { title: "Réponses aux avis" };
 const parisWhen = (d: Date) => {
@@ -70,8 +72,9 @@ export default async function ReplyRulesPage({
   const tab = (on: boolean) =>
     `inline-flex h-10 shrink-0 items-center rounded-full border px-3 text-xs font-semibold lg:h-8 ${on ? "border-accent bg-accent-soft" : "border-border bg-surface hover:border-border-strong hover:bg-surface-2"}`;
   const text = (k: string) => p.effective.levels[Number(k) as 1].template ?? "";
+  // Une saisie commencée pour un restaurant ne suit jamais vers un autre.
   return (
-    <>
+    <Fragment key={est.id}>
       <PageHeader
         eyebrow={`Marketing · Google · ${est.name}`}
         title="Réponses aux avis"
@@ -85,14 +88,14 @@ export default async function ReplyRulesPage({
       {scope.establishments.length > 1 && (
         <nav aria-label="Établissement" className="-mx-4 mb-4 flex gap-2 overflow-x-auto px-4 lg:mx-0 lg:px-0">
           {scope.establishments.map((e) => (
-            <Link
+            <RestaurantLink
               key={e.id}
               href={`/reputation/reponses?c=${e.id}`}
               aria-current={est.id === e.id ? "page" : undefined}
               className={tab(est.id === e.id)}
             >
               {e.name}
-            </Link>
+            </RestaurantLink>
           ))}
         </nav>
       )}
@@ -258,6 +261,6 @@ export default async function ReplyRulesPage({
           </p>
         </Card>
       )}
-    </>
+    </Fragment>
   );
 }

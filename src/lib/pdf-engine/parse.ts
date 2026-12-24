@@ -1,6 +1,7 @@
 /**
  * ALTAÏR PDF : lecture des sorties des moteurs (qpdf, Poppler). Règles pures, testées sans moteur installé.
  */
+import { PDF_MAX_PAGES } from "./limits";
 
 export interface FontInfo {
   name: string;
@@ -108,17 +109,30 @@ export function parseSetting(
   return n >= min && n <= max && (!whole || Number.isInteger(n)) ? n : null;
 }
 
+/** Mots de liaison qu'on écrit naturellement autour des numéros (« les pages 1 à 3 et 5 »). */
+const LINK_WORDS = new Set(["et", "page", "pages", "p", "p.", "de", "la", "les"]);
+
 /**
- * Plages de pages saisies par l'utilisateur (« 1-3, 5, 8-fin ») en numéros 1..total, dans l'ordre donné.
- * Aussi « 1 3 5 », « 4- » (jusqu'à la fin), « paires » et « impaires ». Rend une erreur lisible si une page n'existe pas.
+ * Plages de pages saisies par l'utilisateur (« 1-3, 5, 8-fin ») en numéros 1..total, dans l'ordre donné. Aussi « 1 3 5 »,
+ * « 4- » (jusqu'à la fin), « paires », « impaires », « toutes », « pages 1 à 3 et la dernière ». Rend une erreur lisible
+ * si une page n'existe pas.
  */
 export function parsePageRanges(input: string, total: number): { pages: number[] } | { error: string } {
-  const src = plainDashes(input).trim().toLowerCase();
+  const src = plainDashes(input)
+    .trim()
+    .toLowerCase()
+    .replace(/\bderni[eè]re\b/g, "fin")
+    .replace(/\bpremi[eè]re\b/g, "1")
+    .replace(/(\d|\bfin)\s+(?:jusqu['’])?(?:à|a|au)\s+(?:la\s+)?(?=\d|fin\b)/g, "$1-");
   if (!src) return { pages: Array.from({ length: total }, (_, i) => i + 1) };
   const pages: number[] = [];
   // Les espaces autour d'un tiret ne coupent pas une plage ; les autres séparent, comme une virgule.
   for (const raw of src.replace(/\s*-\s*/g, "-").split(/[,;\s]+/)) {
-    if (!raw) continue;
+    if (!raw || LINK_WORDS.has(raw)) continue;
+    if (/^tou(te)?s$/.test(raw)) {
+      for (let p = 1; p <= total; p++) pages.push(p);
+      continue;
+    }
     const parity = /^(im)?paire?s?$/.exec(raw);
     if (parity) {
       for (let p = parity[1] ? 1 : 2; p <= total; p += 2) pages.push(p);
@@ -126,7 +140,10 @@ export function parsePageRanges(input: string, total: number): { pages: number[]
     }
     const part = raw.replace(/^(\d+)-$/, "$1-fin");
     const m = part.match(/^(\d+|fin|z)(?:-(\d+|fin|z))?$/);
-    if (!m) return { error: `« ${raw} » n'est pas une page ou une plage (exemple : 1-3, 5, 8-fin).` };
+    if (!m)
+      return {
+        error: `« ${raw.length > 30 ? `${raw.slice(0, 30)}…` : raw} » n'est pas une page ou une plage (exemple : 1-3, 5, 8-fin).`,
+      };
     const num = (v: string) => (v === "fin" || v === "z" ? total : Number(v));
     const a = num(m[1]!);
     const b = m[2] ? num(m[2]) : a;
@@ -134,6 +151,9 @@ export function parsePageRanges(input: string, total: number): { pages: number[]
       return { error: `Le document a ${total} page${total > 1 ? "s" : ""} : « ${raw} » n'existe pas.` };
     const step = a <= b ? 1 : -1;
     for (let p = a; step > 0 ? p <= b : p >= b; p += step) pages.push(p);
+    // Répéter une plage multiplie les pages : même limite que pour un document reçu.
+    if (pages.length > Math.max(PDF_MAX_PAGES, total))
+      return { error: `Trop de pages demandées : ${PDF_MAX_PAGES} au plus en une fois.` };
   }
   if (!pages.length) return { error: "Aucune page choisie." };
   return { pages };
@@ -267,3 +287,17 @@ export function missingAmounts(before: string, after: string): string[] {
  * montants, ni dans le PDF ni dans le classeur. Règle pure.
  */
 export const oneWordPerLine = (text: string) => text.split(/\s+/).filter(Boolean).join("\n");
+
+/**
+ * Texte écrit par Poppler dans ses sorties HTML et XML, sans balises ni codes (« d&apos;Or » → « d'Or »). Une seule règle pour
+ * tous les outils : l'apostrophe oubliée dans l'une d'elles laissait « O'Connor » lisible après « Caviarder ».
+ */
+const ENTITIES: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'" };
+export const plainXml = (s: string) =>
+  s
+    .replace(/<[^>]*>/g, "")
+    .replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (m, e: string) =>
+      e[0] === "#"
+        ? String.fromCodePoint(e[1] === "x" || e[1] === "X" ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10))
+        : (ENTITIES[e] ?? m),
+    );

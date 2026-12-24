@@ -101,6 +101,22 @@ describe("campagnes de groupe", () => {
     expect(await db.select().from(schema.groupCampaigns)).toHaveLength(0);
   });
 
+  it("aucun établissement ne peut la recevoir : rien n'est gardé et le message dit pourquoi", async () => {
+    await expect(
+      createGroupCampaign(
+        A.ctx,
+        {
+          title: "Impossible",
+          googleText: "Menu à {ville}.",
+          scheduledAt: AT,
+          sites: [{ establishmentId: sansVille }],
+        },
+        NOW,
+      ),
+    ).rejects.toThrow(/Campagne non créée.*Ville inconnue/);
+    expect(await db.select().from(schema.groupCampaigns)).toHaveLength(0);
+  });
+
   it("crée une version à valider par établissement, et dit honnêtement ce qui manque", async () => {
     const input = {
       title: "Saint-Valentin",

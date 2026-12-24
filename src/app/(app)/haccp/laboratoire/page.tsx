@@ -328,100 +328,151 @@ export default async function LabPage({
                   <summary className="cursor-pointer text-meta font-medium text-muted hover:text-fg">
                     {c ? "Modifier le contrat" : "Ajouter le contrat"}
                   </summary>
-                  <ActionForm
-                    action={saveLabContractAction}
-                    hidden={{ establishmentId: est.id, id: c?.id ?? "" }}
-                    submit="Enregistrer le contrat"
-                    className="mt-2"
-                  >
-                    <div>
-                      <Label htmlFor="lc-name" required>
-                        Laboratoire
-                      </Label>
-                      <Input
-                        id="lc-name"
-                        name="providerName"
-                        required
-                        maxLength={160}
-                        defaultValue={c?.providerName ?? ""}
-                      />
-                    </div>
-                    <div className="grid grid-cols-1 min-[480px]:grid-cols-2 gap-2">
-                      <div>
-                        <Label htmlFor="lc-tel">Téléphone</Label>
-                        <Input
-                          id="lc-tel"
-                          name="contactPhone"
-                          type="tel"
-                          autoComplete="off"
-                          maxLength={40}
-                          defaultValue={formatPhone(c?.contactPhone)}
-                        />
-                      </div>
-                      <div>
-                        <Label htmlFor="lc-mail">E-mail</Label>
-                        <Input
-                          id="lc-mail"
-                          name="contactEmail"
-                          autoComplete="off"
-                          type="email"
-                          maxLength={160}
-                          defaultValue={c?.contactEmail ?? ""}
-                        />
-                      </div>
-                      <div>
-                        <Label htmlFor="lc-from">Début</Label>
-                        <Input id="lc-from" name="startsOn" type="date" defaultValue={c?.startsOn ?? ""} />
-                      </div>
-                      <div>
-                        <Label htmlFor="lc-to">Fin</Label>
-                        <Input id="lc-to" name="endsOn" type="date" defaultValue={c?.endsOn ?? ""} />
-                      </div>
-                    </div>
-                    <div>
-                      <Label htmlFor="lc-n">Passages par an</Label>
-                      <Input
-                        id="lc-n"
-                        name="visitsPerYear"
-                        type="number"
-                        min={1}
-                        max={52}
-                        defaultValue={c?.visitsPerYear ?? ""}
-                      />
-                    </div>
-                    {!c && (
-                      <div>
-                        <Label htmlFor="lc-doc">Contrat (photo ou PDF)</Label>
-                        <PhoneFileInput
-                          id="lc-doc"
-                          name="doc"
-                          accept="image/jpeg,image/png,image/webp,application/pdf"
-                          multiple
-                          required={false}
-                          hint="Facultatif, 5 Mo en tout"
-                        />
-                      </div>
-                    )}
-                    <div>
-                      <Label htmlFor="lc-notes">Notes</Label>
-                      <textarea
-                        id="lc-notes"
-                        name="notes"
-                        maxLength={1000}
-                        rows={2}
-                        className={area}
-                        defaultValue={c?.notes ?? ""}
-                      />
-                    </div>
-                  </ActionForm>
+                  <LabContractForm key={c?.id ?? "nouveau"} establishmentId={est.id} c={c} p="lc" />
                 </details>
               ) : (
                 !c && <p className="text-sm text-muted">Donnée manquante.</p>
+              )}
+              {/* C01-158 : corriger le nom du contrat en cours changeait aussi le laboratoire écrit sur tous les anciens passages. */}
+              {canManage && c && (
+                <details className="mt-2" data-nouveau-contrat>
+                  <summary className="cursor-pointer text-meta font-medium text-muted hover:text-fg">
+                    Changer de laboratoire
+                  </summary>
+                  <p className="mt-2 text-xs text-muted">
+                    Les passages déjà notés gardent le nom de {c.providerName}. Son contrat reste consultable
+                    ci-dessous.
+                  </p>
+                  <LabContractForm establishmentId={est.id} c={null} p="lc-n" />
+                </details>
+              )}
+              {o.formerContracts.length > 0 && (
+                <details className="mt-2" data-anciens-contrats>
+                  <summary className="cursor-pointer text-meta font-medium text-muted hover:text-fg">
+                    {pluriel(o.formerContracts.length, "ancien contrat", "anciens contrats")}
+                  </summary>
+                  <ul className="mt-2 space-y-2 text-sm">
+                    {o.formerContracts.map((x) => (
+                      <li key={x.id}>
+                        <span className="font-semibold text-fg">{x.providerName}</span>
+                        <span className="text-muted">
+                          {x.startsOn ? ` · du ${fr(x.startsOn)}` : ""}
+                          {x.endsOn ? ` au ${fr(x.endsOn)}` : ""} · remplacé le {fr(todayParis(x.archivedAt!))}
+                        </span>
+                        {x.documents.length > 0 && (
+                          <LabDocs
+                            kind="contrat"
+                            targetId={x.id}
+                            docs={x.documents}
+                            canEdit={false}
+                            addLabel="Ajouter"
+                          />
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                </details>
               )}
             </Card>
           </div>
         </div>
       )}
     </>
+  );
+}
+
+/** Contrat en cours à modifier (`c`), ou contrat d'un nouveau laboratoire (null) : l'ancien est alors gardé. */
+function LabContractForm({
+  establishmentId,
+  c,
+  p,
+}: {
+  establishmentId: string;
+  c: Awaited<ReturnType<typeof labOverview>>["contract"];
+  /** Préfixe des champs : deux formulaires peuvent être sur la page. */
+  p: string;
+}) {
+  return (
+    <ActionForm
+      action={saveLabContractAction}
+      hidden={{ establishmentId, id: c?.id ?? "" }}
+      submit="Enregistrer le contrat"
+      className="mt-2"
+      reset={!c}
+    >
+      <div>
+        <Label htmlFor={`${p}-name`} required>
+          Laboratoire
+        </Label>
+        <Input id={`${p}-name`} name="providerName" required maxLength={160} defaultValue={c?.providerName ?? ""} />
+      </div>
+      <div className="grid grid-cols-1 min-[480px]:grid-cols-2 gap-2">
+        <div>
+          <Label htmlFor={`${p}-tel`}>Téléphone</Label>
+          <Input
+            id={`${p}-tel`}
+            name="contactPhone"
+            type="tel"
+            autoComplete="off"
+            maxLength={40}
+            defaultValue={formatPhone(c?.contactPhone)}
+          />
+        </div>
+        <div>
+          <Label htmlFor={`${p}-mail`}>E-mail</Label>
+          <Input
+            id={`${p}-mail`}
+            name="contactEmail"
+            autoComplete="off"
+            type="email"
+            maxLength={160}
+            defaultValue={c?.contactEmail ?? ""}
+          />
+        </div>
+        <div>
+          <Label htmlFor={`${p}-from`}>Début</Label>
+          <Input id={`${p}-from`} name="startsOn" type="date" defaultValue={c?.startsOn ?? ""} />
+        </div>
+        <div>
+          <Label htmlFor={`${p}-to`}>Fin</Label>
+          <Input id={`${p}-to`} name="endsOn" type="date" defaultValue={c?.endsOn ?? ""} />
+        </div>
+      </div>
+      <div>
+        <Label htmlFor={`${p}-n`}>Passages par an</Label>
+        <Input
+          id={`${p}-n`}
+          name="visitsPerYear"
+          type="number"
+          min={1}
+          max={52}
+          defaultValue={c?.visitsPerYear ?? ""}
+        />
+      </div>
+      {!c && (
+        <div>
+          <Label htmlFor={`${p}-doc`}>Contrat (photo ou PDF)</Label>
+          <PhoneFileInput
+            id={`${p}-doc`}
+            name="doc"
+            accept="image/jpeg,image/png,image/webp,application/pdf"
+            multiple
+            required={false}
+            hint="Facultatif, 5 Mo en tout"
+          />
+        </div>
+      )}
+      <div>
+        <Label htmlFor={`${p}-notes`}>Notes</Label>
+        <textarea
+          id={`${p}-notes`}
+          name="notes"
+          maxLength={1000}
+          rows={2}
+          className={area}
+          defaultValue={c?.notes ?? ""}
+        />
+      </div>
+    </ActionForm>
   );
 }

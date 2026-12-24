@@ -9,7 +9,7 @@ import { Badge, Card, CardTitle, EmptyState, PageHeader } from "@/components/ui/
 import { loadScope } from "../../scope-data";
 import { CancelForm } from "../cancel-form";
 import { EstablishmentPicker } from "@/components/ui/establishment-picker";
-import { fmtDateTime } from "@/lib/format/date-heure";
+import { fmtLabelTime } from "@/lib/format/date-heure";
 import { ReprintButton } from "../etiquettes/reprint-button";
 import { cancelLabelAction } from "../etiquettes/actions";
 import { PhoneMore } from "@/components/ui/phone-more";
@@ -143,7 +143,7 @@ export default async function ThawPage({
                             {state && <Badge tone={state.tone}>{state.t}</Badge>}
                           </p>
                           <p className="text-xs text-muted">
-                            Mis à décongeler le {fmtDateTime(r.producedAt)} · à consommer jusqu&apos;au{" "}
+                            Mis à décongeler le {fmtLabelTime(r.producedAt)} · à consommer jusqu&apos;au{" "}
                             <strong className="text-fg">{frDay(r.dlc)}</strong> (J+{r.shelfLifeDays})
                           </p>
                           <p className="text-xs text-muted">

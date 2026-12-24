@@ -6,12 +6,12 @@ import { readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { basename, join } from "node:path";
 import { PDFArray, PDFDict, PDFDocument, PDFName, PDFStream, type PDFRef } from "pdf-lib";
 import { cleanJpeg, cleanPhotos } from "./photo-metadata";
-import { loadImageSafe, readImageHeader } from "@/lib/images/safe-image";
+import { completePng, loadImageSafe, readImageHeader } from "@/lib/images/safe-image";
 import { pdfLibCanLoad } from "@/lib/files/pdf-sandbox";
 import { PdfEngineError, runEngine } from "./exec";
-import { jpegOrientation } from "./geometry";
+import { ensureSize, jpegOrientation } from "./geometry";
 import { IMAGE_MAX_PIXELS, IMAGE_MAX_SIDE, RENDER_MAX_PIXELS, RENDER_MAX_SIDE, TIFF_MAX_PAGES } from "./limits";
-import { embedPixels, opaquePixels, renderPage, writeWorkPng } from "./page-raster";
+import { embedPixels, pixelsOf, renderPage, writeWorkPng } from "./page-raster";
 import { prepareFile, type InputFile, type PreparedPdf } from "./prepare";
 import { checkPdf, listFiles, type QcCheck } from "./qc";
 import { isImageFormat, type RealFormat } from "./sniff";
@@ -44,7 +44,7 @@ export async function qpdfOk(dir: string, args: string[], what: string) {
   const r = await runEngine("qpdf", args, { cwd: dir });
   if (r.code !== 0 && r.code !== 3)
     throw new PdfEngineError(
-      `${what} : qpdf a échoué (code ${r.code}${r.stderr.trim() ? `, ${r.stderr.trim().split("\n")[0]!.slice(0, 160)}` : ""}).`,
+      `${what} impossible : ce PDF est abîmé ou écrit de façon inhabituelle. Passez-le d'abord dans « Réparer », puis recommencez.`,
     );
 }
 
@@ -111,6 +111,7 @@ export async function withPdfLib(
   } catch {
     throw new PdfEngineError("Ce PDF a une structure que l'éditeur ne sait pas lire : essayez d'abord « Réparer ».");
   }
+  doc.getPages().forEach(ensureSize);
   await edit(doc);
   const out = join(dir, `edit-${randomBytes(6).toString("hex")}.pdf`);
   await writeFile(out, await doc.save({ useObjectStreams: true }));
@@ -237,6 +238,7 @@ export interface EmbeddedImage {
 /**
  * Incorpore une image dans un PDF. `turn` : quart de tour à appliquer au dessin pour la voir droite (photo de téléphone) ;
  * le JPEG d'origine est alors gardé tel quel, sans perte. `upright` : pixels redressés, pour un placement sans rotation.
+ * `cut` : image reçue incomplète, seule sa partie lisible est posée.
  */
 export async function embedImage(
   doc: PDFDocument,
@@ -244,28 +246,20 @@ export async function embedImage(
   f: InputFile,
   i: number,
   upright = false,
-): Promise<{ image: EmbeddedImage; turn: number }> {
+): Promise<{ image: EmbeddedImage; turn: number; cut?: boolean }> {
   const file = await prepareFile(dir, i, f);
   if (!isImageFormat(file.format)) throw new PdfEngineError(`${f.name} n'est pas une image.`);
   const img = await decodeImage(f.bytes, f.name, file.format);
   const exif = file.format === "jpeg" ? jpegOrientation(f.bytes) : 1;
   if (file.format === "jpeg" && (exif === 1 || (!upright && [3, 6, 8].includes(exif))))
     return { image: await doc.embedJpg(cleanJpeg(f.bytes)), turn: { 1: 0, 3: 180, 6: 270, 8: 90 }[exif]! };
-  // `decodeImage` rend déjà l'image droite. Sans transparence, les pixels sont rangés tels quels : dix fois plus vite.
-  const opaque = file.format === "jpeg" ? null : await opaquePixels(img);
-  if (opaque) {
-    const { width, height } = img;
-    return { image: { ref: await embedPixels(doc, opaque, width, height), width, height }, turn: 0 };
-  }
-  if (file.format === "png") return { image: await doc.embedPng(f.bytes), turn: 0 };
-  const c = await uprightCanvas(img, 1);
-  return {
-    image:
-      file.format === "jpeg"
-        ? await doc.embedJpg(await c.encode("jpeg", 92))
-        : await doc.embedPng(await c.encode("png")),
-    turn: 0,
-  };
+  // `decodeImage` rend déjà l'image droite.
+  if (file.format === "jpeg")
+    return { image: await doc.embedJpg(await (await uprightCanvas(img, 1)).encode("jpeg", 92)), turn: 0 };
+  // Pixels rangés tels quels : dix fois plus vite que le décodeur PNG de pdf-lib, qui tourne sans fin sur un PNG coupé.
+  const { width, height } = img;
+  const cut = file.format === "png" && !(await completePng(f.bytes));
+  return { image: { ref: await embedPixels(doc, await pixelsOf(img), width, height), width, height }, turn: 0, cut };
 }
 
 /**

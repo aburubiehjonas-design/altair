@@ -34,6 +34,7 @@ import {
   canalDemande,
   deuxJours,
   demandeParDate,
+  cesJoursLa,
   demandeRecord,
   joursHabituels,
   paiementDemande,
@@ -41,6 +42,7 @@ import {
 import { monthPace } from "@/lib/ialtair/regles";
 import { normaliser } from "@/lib/ialtair/texte";
 import { avertissements, chiffre, evolution, minuscule, valeur, type Bloc, type Chiffre } from "@/lib/ialtair/reponse";
+import { listSuppliers } from "@/lib/services/purchasing/purchases";
 import { listSalesTotals } from "@/lib/services/finance/sales";
 import { profitability } from "@/lib/services/finance/forecast";
 import { calendarForecast } from "@/lib/services/finance/forecast-calendar";
@@ -52,6 +54,7 @@ import { laborAlertThresholds } from "@/lib/services/team/payroll-cost";
 import { withSideRatios } from "@/lib/services/team/my-money";
 import { getOperatingResult, getSalesMetrics } from "@/lib/services/steering/reporting";
 import {
+  avecNomsProches,
   ACHATS_INCOMPLETS,
   TROP_BEAU,
   avecDates,
@@ -81,7 +84,13 @@ export async function ventes(d: Demande, period: Period, rangs: readonly number[
   const couverts = rows.reduce((n, r) => n + (r.covers ?? 0), 0);
   const parSite = new Map<string, Money>();
   const parJour = new Map<string, Money>();
+  /** Couverts (null : au moins une vente du jour n'en a pas) et TTC de chaque jour. */
+  const couvertsParJour = new Map<string, number | null>();
+  const ttcParJour = new Map<string, Money>();
   for (const r of rows) {
+    const deja = couvertsParJour.get(r.businessDate);
+    couvertsParJour.set(r.businessDate, r.covers === null || deja === null ? null : (deja ?? 0) + r.covers);
+    ttcParJour.set(r.businessDate, (ttcParJour.get(r.businessDate) ?? Money.zero()).add(Money.of(r.amountTtc)));
     parSite.set(r.establishmentId, (parSite.get(r.establishmentId) ?? Money.zero()).add(Money.of(r.amountHt)));
     parJour.set(r.businessDate, (parJour.get(r.businessDate) ?? Money.zero()).add(Money.of(r.amountHt)));
   }
@@ -142,6 +151,8 @@ export async function ventes(d: Demande, period: Period, rangs: readonly number[
     }),
     parSite,
     parJour,
+    couvertsParJour,
+    ttcParJour,
     jours,
     attendus,
   };
@@ -149,7 +160,7 @@ export async function ventes(d: Demande, period: Period, rangs: readonly number[
 
 /** « Combien je fais un dimanche normal ? » : la moyenne de ces jours, sur la période dite ou les 8 dernières semaines. */
 async function caHabituel(d: Demande, { dit, rangs }: { dit: string; rangs: readonly number[] }): Promise<Bloc> {
-  const longue = d.periode && daysInPeriod(d.periode.period) >= 28 ? d.periode : null;
+  const longue = d.periode && (cesJoursLa(d.texte) || daysInPeriod(d.periode.period) >= 28) ? d.periode : null;
   const p = longue ?? lirePeriode("8 dernieres semaines", d.today)!;
   const v = await ventes(d, p.period, rangs);
   const jours = [...v.parJour].sort((a, b) => b[1].compare(a[1]));
@@ -173,7 +184,7 @@ async function caHabituel(d: Demande, { dit, rangs }: { dit: string; rangs: read
   return blocChiffres("ca", d, p, {
     titre: `Chiffre d'affaires moyen ${dit}`,
     texte: moyenne
-      ? `${formatEUR(moyenne)} HT en moyenne ${rangs.length > 1 ? "par jour " : ""}${dit}, sur ${pluriel(jours.length, "jour")} de vente.`
+      ? `${formatEUR(moyenne)} HT en moyenne ${rangs.length > 1 ? "par jour " : ""}${dit}, sur ${pluriel(jours.length, "jour")} de vente.${cesJoursLa(d.texte) ? ` En tout : ${formatEUR(Money.sum(jours.map(([, m]) => m)))} HT.` : ""}`
       : `Aucune vente ${dit} sur cette période.`,
     points: jours.length > 1 ? [`Le plus fort : ${jour(jours[0]!)}.`, `Le plus faible : ${jour(jours.at(-1)!)}.`] : [],
     chiffres: moyenne ? [{ figure }] : [],
@@ -189,6 +200,20 @@ async function caHabituel(d: Demande, { dit, rangs }: { dit: string; rangs: read
 /** « Quel restaurant marche le mieux ? », « par établissement » : la réponse se lit site par site. */
 const parRestaurant = (d: Demande) =>
   d.sites.length > 1 && /(?<= |^)(?:restaurants?|etablissements?|sites?|adresses?)(?= |$)/.test(d.texte);
+
+/** « Lequel est le pire ? » après deux périodes : celle qui est demandée est nommée, avec les deux montants. */
+function classement(d: Demande, p: PeriodeLue, ici: Figure, autre: Figure, unite: string): string {
+  if (!d.classer || !d.contre || ici.value === null || autre.value === null) return "";
+  const ecart = toDecimal(ici.value).comparedTo(toDecimal(autre.value));
+  if (ecart === 0) return "Les deux sont à égalité. ";
+  const nommee = (x: PeriodeLue) => (x.period.from === x.period.to ? x.dit : periodeTexte(x.period));
+  const rangs = [
+    { dit: nommee(p), f: ici },
+    { dit: nommee(d.contre), f: autre },
+  ];
+  const [un, deux] = ecart > 0 === (d.classer === "haut") ? rangs : rangs.reverse();
+  return `Le plus ${d.classer === "haut" ? "haut" : "bas"} : ${un!.dit}, ${valeur(un!.f)}${unite}, contre ${valeur(deux!.f)}${unite} pour ${deux!.dit}. `;
+}
 
 export const ca: Reponseur = async (d) => {
   const habituels = joursHabituels(d.texte);
@@ -210,18 +235,25 @@ export const ca: Reponseur = async (d) => {
     /(?<= |^)(?:que|qu) (?:celui|celle|le|la|ceux|l)? ?(?:mois |semaine |jour |annee )?(?:d avant|precedente?)(?= |$)/.test(
       d.texte,
     );
-  const verdict =
-    (d.contre || avantDemande) && !absent(v.ca)
-      ? evolution(v.ca, avant.ca, avecDates(minuscule(c.avantDit), c.avant))
-      : null;
-  if (verdict) points.shift();
-  // Comparaison à l'an dernier : déjà calculée, elle passe devant.
-  else if (
+  // « Novembre par rapport à l'an dernier » : le même mois un an avant est la réponse.
+  const anDemande =
+    !d.contre &&
+    !avantDemande &&
     /(?<= |^)(?:par rapport|que|qu) (?:\w+ ){0,3}(?:an dernier|annee derniere|an passe|annee passee)(?= |$)/.test(
       d.texte,
-    )
-  )
-    points.reverse();
+    );
+  const [base, baseDite] = anDemande
+    ? [an, avecDates(minuscule(c.anDit), c.an)]
+    : [avant, avecDates(minuscule(c.avantDit), c.avant)];
+  const verdict = (d.contre || avantDemande || anDemande) && !absent(v.ca) ? evolution(v.ca, base.ca, baseDite) : null;
+  // L'écart en euros, seulement quand il se calcule sur des périodes finies de même nature.
+  const euros =
+    verdict && base.ca.value !== null && !p.enCours ? Money.of(v.ca.value!).sub(Money.of(base.ca.value)).round() : null;
+  if (verdict) {
+    // La comparaison dite dans la phrase n'est pas répétée dessous.
+    const i = points.indexOf(`CA HT ${verdict}.`);
+    if (i >= 0) points.splice(i, 1);
+  }
   // D'où vient l'écart : plus de clients, ou des clients qui dépensent plus.
   const dc = figureChange(v.couverts, avant.couverts),
     dt = figureChange(v.ticket, avant.ticket);
@@ -260,7 +292,7 @@ export const ca: Reponseur = async (d) => {
   return blocChiffres("ca", d, p, {
     texte: absent(v.ca)
       ? `Je n'ai aucune vente (${dit}) : je ne peux pas donner de chiffre d'affaires.`
-      : `${moyenne ? `${formatEUR(moyenne)} HT en moyenne par jour de vente (${v.parJour.size} jours). En tout : ` : premier}${valeur(v.ca)} HT, soit ${valeur(v.caTtc)} TTC (${dit}).${verdict ? ` C'est ${verdict}.` : ""}`,
+      : `${verdict ? classement(d, p, v.ca, avant.ca, " HT") : ""}${moyenne ? `${formatEUR(moyenne)} HT en moyenne par jour de vente (${v.parJour.size} jours). En tout : ` : premier}${valeur(v.ca)} HT, soit ${valeur(v.caTtc)} TTC (${dit}).${verdict ? ` C'est ${verdict}${euros && !euros.isZero() ? `, soit ${formatEUR(euros.isNegative() ? euros.negate() : euros)} HT de ${euros.isNegative() ? "moins" : "plus"}` : ""}.` : ""}`,
     points,
     chiffres: absent(v.ca) ? [] : [compare("ca"), compare("couverts"), compare("ticket")],
     certitude: absent(v.ca) ? "absente" : v.jours < v.attendus && v.jours < 0.6 * v.attendus ? "partielle" : "sure",
@@ -376,7 +408,16 @@ export const couverts: Reponseur = async (d) => {
     an: an[x],
     anDit: c.anDit,
   });
-  let texte = `${valeur(v.couverts)} couverts, ${valeur(v.ticket)} TTC par couvert.`;
+  // « Combien de clients par jour en moyenne ? » : la moyenne d'abord, le total ensuite.
+  const parJour =
+    /(?<= |^)(?:par jour|chaque jour|moyenne)(?= |$)/.test(d.texte) &&
+    /(?<= |^)(?:clients?|couverts?|personnes?|monde)(?= |$)/.test(d.texte) &&
+    !/(?<= |^)(?:ticket|panier|depens\w*)(?= |$)/.test(d.texte) &&
+    v.parJour.size > 1 &&
+    !absent(v.couverts)
+      ? `${toDecimal(v.couverts.value!).div(v.parJour.size).toDecimalPlaces(0, D.ROUND_HALF_UP).toString()} couverts par jour de vente en moyenne (${v.parJour.size} jours). En tout : `
+      : "";
+  let texte = `${parJour}${valeur(v.couverts)} couverts, ${valeur(v.ticket)} TTC par couvert.`;
   if (absent(v.couverts))
     texte = absent(v.ca)
       ? "Je n'ai aucune vente sur cette période."
@@ -389,7 +430,7 @@ export const couverts: Reponseur = async (d) => {
       .map((t) => `${nom} ${t}.`);
   // Comparaison demandée : elle est la réponse, donc dans la phrase principale.
   const verdict = d.contre && !absent(v.couverts) ? evolution(v.couverts, avant.couverts, minuscule(c.avantDit)) : null;
-  if (verdict) texte += ` Couverts : ${verdict}.`;
+  if (verdict) texte = `${classement(d, p, v.couverts, avant.couverts, " couverts")}${texte} Couverts : ${verdict}.`;
   const sites =
     parRestaurant(d) && !absent(v.couverts)
       ? (
@@ -511,7 +552,7 @@ async function ventesParMois(d: Demande): Promise<Bloc> {
 async function record(d: Demande): Promise<Bloc> {
   const p = d.periode ?? lirePeriode("cette annee", d.today)!;
   const v = await ventes(d, p.period);
-  const pire = /(?<= |^)(?:pire|faible)(?= |$)/.test(d.texte);
+  const pire = /(?<= |^)(?:pire|faible|basse?|mauvaise?|moins bonne?)(?= |$)/.test(d.texte);
   const jours = [...v.parJour].sort(
     (a, b) => (pire ? a[1].compare(b[1]) : b[1].compare(a[1])) || a[0].localeCompare(b[0]),
   );
@@ -994,7 +1035,10 @@ async function resultatParMois(d: Demande): Promise<Bloc> {
 
 export const resultat: Reponseur = async (d) => {
   if (/(?<= |^)impots?(?= |$)/.test(d.texte)) return impot(d, periodeDe(d, "resultat"));
-  if (/(?<= |^)(?:quels? mois|par mois|mois par mois|chaque mois|(?:meilleur|pire) mois)(?= |$)/.test(d.texte))
+  if (
+    /(?<= |^)(?:quels? mois|par mois|mois par mois|chaque mois|(?:meilleur|pire) mois)(?= |$)/.test(d.texte) ||
+    (/evolu/.test(d.texte) && !!d.periode && moisDe(d.periode).length > 1)
+  )
     return resultatParMois(d);
   const p = periodeDe(d, "resultat");
   const { r, avant, c, k } = await resultats(d, p);
@@ -1011,7 +1055,7 @@ export const resultat: Reponseur = async (d) => {
     texte: connu
       ? perte
         ? `${parCouvert}Perte estimée de ${valeur(r.operatingResult).replace(/^[−-]/, "")} : les charges connues dépassent les ventes.`
-        : `${achatsIncomplets(r) ? `${TROP_BEAU} ` : ""}${parCouvert}Résultat estimé : ${valeur(r.operatingResult)}, soit ${valeur(r.operatingMargin)} du CA HT.${e && d.contre ? ` C'est ${e}.` : ""}`
+        : `${achatsIncomplets(r) ? `${TROP_BEAU} ` : ""}${parCouvert}${e ? classement(d, p, r.operatingResult, avant.operatingResult, "") : ""}Résultat estimé : ${valeur(r.operatingResult)}, soit ${valeur(r.operatingMargin)} du CA HT.${e && d.contre ? ` C'est ${e}.` : ""}`
       : "Je ne peux pas estimer le résultat : aucune vente sur cette période.",
     points: connu
       ? [
@@ -1068,6 +1112,11 @@ export const charges: Reponseur = async (d) => {
     : r.chargesHt.value === null
       ? null
       : Money.of(r.chargesHt.value);
+  // « Mes charges fixes par jour » : réparties sur les jours du calendrier.
+  const fixesPar =
+    fixes && total && /(?<= |^)(?:par jour|chaque jour|journalieres?)(?= |$)/.test(d.texte)
+      ? `Environ ${formatEUR(total.div(nbJours(p.period)).round())} HT par jour, en comptant tous les jours du calendrier. `
+      : "";
   // « Combien me coûte un couvert ? » : toutes les charges, réparties sur les couverts servis.
   const servis = r.covers.value === null ? null : toDecimal(r.covers.value);
   const parCouvert =
@@ -1131,7 +1180,7 @@ export const charges: Reponseur = async (d) => {
     ...(fixes ? { titre: "Charges fixes" } : {}),
     texte: rows.length
       ? fixes
-        ? `${formatEUR(total!)} HT de charges fixes. La plus grosse : ${minuscule(rows[0]!.label)}, ${formatEUR(Money.of(rows[0]!.amountHt))}.`
+        ? `${fixesPar}${formatEUR(total!)} HT de charges fixes. La plus grosse : ${minuscule(rows[0]!.label)}, ${formatEUR(Money.of(rows[0]!.amountHt))}.`
         : `${parCouvert}${seule}${part}${seule || parCouvert ? "Toutes charges : " : ""}${valeur(r.chargesHt)}${seule || parCouvert ? "" : " de charges"}. La plus grosse : ${minuscule(rows[0]!.label)}, ${formatEUR(Money.of(rows[0]!.amountHt))}.`
       : "Aucune charge n'est connue sur cette période.",
     chiffres: rows.length && !fixes ? [k("chargesHt", true)] : [],
@@ -1228,6 +1277,12 @@ export const tresorerie: Reponseur = async (d) => {
   });
 };
 
+/** Noms de la liste des fournisseurs, pour reprendre un nom mal écrit ; rien sans le droit de la lire. */
+const fournisseursConnus = async (d: Demande) =>
+  hasPermission(d.ctx, "purchases.view")
+    ? (await listSuppliers(d.ctx, { includeArchived: true })).map((x) => x.name)
+    : [];
+
 const BORNES = { retard: "En retard", semaine: "Sous 7 jours", plus_tard: "Plus tard", sans_echeance: "Sans échéance" };
 
 export const aPayer: Reponseur = async (d) => {
@@ -1236,6 +1291,8 @@ export const aPayer: Reponseur = async (d) => {
   const nommes = [...new Set(toutes.flatMap((x) => (x.supplier ? [x.supplier] : [])))];
   const chez = [...new Set([...fournisseursDemandes(d.ecrit, nommes), ...fournisseursDemandes(d.texte, nommes)])];
   const inconnu = chez.length ? null : chezQui(d.ecrit);
+  const proche = inconnu ? avecNomsProches(d, inconnu, [...nommes, ...(await fournisseursConnus(d))]) : null;
+  if (proche) return aPayer(proche);
   const liste = chez.length ? toutes.filter((x) => x.supplier && chez.includes(x.supplier)) : inconnu ? [] : toutes;
   const t = payableTotals(liste);
   const horizon: PeriodeLue["period"] = { from: d.today, to: d.today };
@@ -1428,9 +1485,26 @@ export const seuil: Reponseur = async (d) => {
     connu && (unJour || /par jour|chaque jour|quotidien|journee/.test(d.texte))
       ? Money.of(s.breakEvenRevenue.value!).div(nbJours(p.period)).round()
       : null;
+  // « Combien de couverts pour être rentable ? » : le seuil, divisé par ce que laisse un couvert.
+  const servis = result.covers.value === null ? null : toDecimal(result.covers.value);
+  const enCouverts =
+    connu &&
+    servis?.gt(0) &&
+    !absent(result.revenueHt) &&
+    /(?<= |^)(?:couverts?|clients?|personnes?)(?= |$)/.test(d.texte)
+      ? `Environ ${toDecimal(s.breakEvenRevenue.value!)
+          .times(servis)
+          .div(toDecimal(result.revenueHt.value!))
+          .toDecimalPlaces(0, D.ROUND_UP)
+          .toString()
+          .replace(
+            /\B(?=(\d{3})+$)/g,
+            " ",
+          )} couverts, à ${formatEUR(Money.of(result.revenueHt.value!).div(servis).round())} HT chacun en moyenne. `
+      : "";
   return blocChiffres("seuil", d, p, {
     texte: connu
-      ? `${parJour ? `Environ ${formatEUR(parJour)} HT par jour, en comptant tous les jours du calendrier. ` : ""}Il faut ${valeur(s.breakEvenRevenue)} HT de ventes sur la période pour ne rien perdre. ${s.reached ? `C'est atteint${s.breakEvenDate ? ` depuis le ${frDate(s.breakEvenDate)}` : ""}.` : "Ce n'est pas encore atteint."}`
+      ? `${enCouverts}${parJour ? `Environ ${formatEUR(parJour)} HT par jour, en comptant tous les jours du calendrier. ` : ""}Il faut ${valeur(s.breakEvenRevenue)} HT de ventes sur la période pour ne rien perdre. ${s.reached ? `C'est atteint${s.breakEvenDate ? ` depuis le ${frDate(s.breakEvenDate)}` : ""}.` : "Ce n'est pas encore atteint."}`
       : "Je ne peux pas calculer le seuil de rentabilité : il faut des ventes et des charges sur la période.",
     points: connu ? [`Vos ventes sur la période : ${valeur(result.revenueHt)} HT.`] : [],
     chiffres: connu

@@ -9,7 +9,14 @@ import { Alert, Input, Label, Select } from "@/components/ui/primitives";
 import { SignaturePad } from "@/components/ui/signature-pad";
 import { photoFile, preparerPhotos } from "@/lib/web/shrink-photo";
 import { HYGIENE_PROOFS, RENEWAL_CHOICES } from "@/lib/haccp/personnel";
-import { addHygieneProofAction, setHygieneRenewalAction, signHygieneRulesAction } from "./actions";
+import { DEFAULT_TEAMS } from "@/lib/team/hr";
+import {
+  addHygieneProofAction,
+  ajouterPersonneAction,
+  retirerPersonneAction,
+  setHygieneRenewalAction,
+  signHygieneRulesAction,
+} from "./actions";
 import { sansCoupure } from "@/lib/web/coupure-reseau";
 
 const big =
@@ -265,5 +272,56 @@ export function SignRulesForm({
       </ol>
       <SignaturePad name="drawing" label="Signez avec le doigt" canvasClassName="h-48" />
     </ActionForm>
+  );
+}
+
+/** Ajouter un prénom à la tablette, sans contrat ni paie : ce restaurant n'a que le HACCP. */
+export function AjouterPersonneForm({ establishmentId }: { establishmentId: string }) {
+  return (
+    <ActionForm action={ajouterPersonneAction} submit="Ajouter" reset uneFois hidden={{ establishmentId }}>
+      <div className="grid gap-3 sm:grid-cols-3">
+        <div>
+          <Label htmlFor="ap-prenom" required>
+            Prénom
+          </Label>
+          <Input id="ap-prenom" name="firstName" required maxLength={80} autoComplete="off" />
+        </div>
+        <div>
+          <Label htmlFor="ap-nom" required>
+            Nom
+          </Label>
+          <Input id="ap-nom" name="birthName" required maxLength={80} autoComplete="off" />
+        </div>
+        <div>
+          <Label htmlFor="ap-equipe" required>
+            Équipe
+          </Label>
+          <Select id="ap-equipe" name="team" required defaultValue={DEFAULT_TEAMS[0]}>
+            {DEFAULT_TEAMS.map((t) => (
+              <option key={t}>{t}</option>
+            ))}
+          </Select>
+        </div>
+      </div>
+    </ActionForm>
+  );
+}
+
+export function RetirerPersonneForm({ employeeId, name }: { employeeId: string; name: string }) {
+  return (
+    <ActionForm
+      action={retirerPersonneAction}
+      submit="Retirer"
+      pending="…"
+      hidden={{ employeeId }}
+      className="space-y-0"
+      buttonClass="inline-flex min-h-11 items-center text-sm text-muted hover:text-danger disabled:opacity-50"
+      confirm={{
+        title: `Retirer ${name} de l'équipe ?`,
+        message:
+          "Son prénom quitte la tablette et son accès à ALTAIR est fermé. Ses relevés et signatures sont gardés.",
+        confirmLabel: "Retirer",
+      }}
+    />
   );
 }

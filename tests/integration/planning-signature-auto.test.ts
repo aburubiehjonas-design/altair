@@ -4,6 +4,7 @@ import { and, eq, sql } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { createEmployee } from "@/lib/services/team/team";
+import { transferEmployee } from "@/lib/services/team/employee-transfer";
 import { createShift, monthPlanningData, setAbsence } from "@/lib/services/team/planning";
 import { acceptInvite, grantEmployeeAccess } from "@/lib/services/team/employee-space";
 import {
@@ -13,6 +14,8 @@ import {
   signatureAutoSetting,
   weekSignatures,
 } from "@/lib/services/team/planning-signatures";
+import { parisDate } from "@/lib/team/clock";
+import { addDays, mondayOf } from "@/lib/team/planning";
 import { ALWAYS_COUNTED, gridSummary, gridStyle } from "@/lib/team/planning-month-pdf";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
@@ -147,5 +150,22 @@ describe("export du mois : colonnes d'absences fixes à droite", () => {
     // Règles de paie : seulement les codes présents dans le mois (pas de ligne vide pour MAT).
     expect(s.rules.some((r) => r.code === "AT")).toBe(true);
     expect(s.rules.some((r) => r.code === "MAT")).toBe(false);
+  });
+
+  it("C02-110 : après un transfert, l'absence d'avant reste à signer dans l'ancien restaurant", async () => {
+    // La mutation prend effet le jour même : dates relatives à aujourd'hui.
+    const today = parisDate(new Date()),
+      past = addDays(today, -21);
+    const co = await db.select().from(schema.companies).where(eq(schema.companies.organizationId, A.org.id));
+    const other = (await createEstablishment(A.ctx, { companyId: co[0]!.id, name: "Signe Lyon" })).id;
+    const [group] = await db.insert(schema.establishmentGroups).values({ name: "Signe" }).returning();
+    await db
+      .insert(schema.establishmentGroupEstablishments)
+      .values([est, other].map((establishmentId) => ({ groupId: group!.id, establishmentId })));
+    await setAbsence(A.ctx, { employeeId: lina, date: past, kind: "maladie" });
+    expect((await weekSignatures(A.ctx, est, mondayOf(past))).has(lina)).toBe(true);
+    await transferEmployee(A.ctx, lina, { targetEstablishmentId: other, date: today });
+    expect((await weekSignatures(A.ctx, est, mondayOf(past))).has(lina)).toBe(true);
+    expect((await weekSignatures(A.ctx, other, mondayOf(past))).has(lina)).toBe(false);
   });
 });

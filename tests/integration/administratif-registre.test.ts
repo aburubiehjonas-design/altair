@@ -17,7 +17,10 @@ import {
   archiveSafetyDevice,
   cancelAccident,
   listAccidents,
+  correctAccident,
   restoreAccident,
+  restoreSafetyDevice,
+  retiredSafetyDevices,
   safetyRegister,
   safetyRegisterPdf,
   updateSafetyDevice,
@@ -167,6 +170,17 @@ describe("registre de sécurité", () => {
       { fileName: "registre.pdf", bytes: new TextEncoder().encode("%PDF-1.4\n% registre\n") },
     );
     expect(await secu()).toMatchObject({ state: "pret", source: "document" });
+    // Il ne cache pas pour autant un défaut noté dans ALTAIR (C06-098).
+    const gaz = { establishmentId: est, kind: "controle" as const, topic: "gaz", performedOn: T };
+    await addRegisterEntry(A.ctx, { ...gaz, result: "non_conforme" }, T);
+    expect(await secu()).toMatchObject({
+      state: "verifier",
+      source: "document",
+      available: true,
+      detail: "Vérification des installations de gaz : non conforme",
+    });
+    await addRegisterEntry(A.ctx, { ...gaz, result: "conforme" }, T);
+    expect((await secu()).state).toBe("pret");
   });
 
   it("moyens de secours : ajout, date impossible refusée, retrait", async () => {
@@ -490,5 +504,70 @@ describe("registre de sécurité, tour 13", () => {
     const v = await mine;
     expect(JSON.stringify(v.snapshot)).toContain("Sol gras");
     expect((await getDuerp(A.ctx, e)).versions).toHaveLength(1);
+  });
+});
+
+describe("registre de sécurité, tour 16", () => {
+  let e: string;
+  beforeAll(async () => {
+    const co = await createCompany(A.ctx, { legalName: "Tour Seize SAS" });
+    e = (await createEstablishment(A.ctx, { companyId: co.id, name: "Bistrot Seize" })).id;
+  });
+
+  it("C06-086 : un moyen de secours retiré par erreur se remet tel quel", async () => {
+    const d = await addSafetyDevice(A.ctx, {
+      establishmentId: e,
+      kind: "extincteur",
+      location: "Cuisine",
+      detail: "Eau 6 litres",
+      installedOn: "2025-02-03",
+    });
+    await archiveSafetyDevice(A.ctx, d.id);
+    await expect(archiveSafetyDevice(A.ctx, d.id)).rejects.toThrow(/introuvable/);
+    expect((await safetyRegister(A.ctx, e, T)).devices).toEqual([]);
+    expect((await retiredSafetyDevices(A.ctx, e)).map((x) => x.id)).toEqual([d.id]);
+    await expect(restoreSafetyDevice(B.ctx, d.id)).rejects.toThrow(/introuvable/);
+    await restoreSafetyDevice(A.ctx, d.id);
+    expect((await safetyRegister(A.ctx, e, T)).devices).toMatchObject([
+      { id: d.id, location: "Cuisine", detail: "Eau 6 litres", installedOn: "2025-02-03" },
+    ]);
+    expect(await retiredSafetyDevices(A.ctx, e)).toEqual([]);
+    await expect(restoreSafetyDevice(A.ctx, d.id)).rejects.toThrow(/introuvable/);
+  });
+
+  it("C06-087 : un accident se corrige sans rien effacer ni tout ressaisir", async () => {
+    const said = {
+      personName: "Camille Fictif",
+      occurredOn: lastYear,
+      occurredTime: "11:20",
+      place: "Cuisine",
+      circumstances: "Coupure en épluchant",
+      injury: "Main gauche",
+    };
+    const first = await addAccident(A.ctx, { establishmentId: e, ...said }, T);
+    await expect(correctAccident(A.ctx, first.id, said, T)).rejects.toThrow(/Rien n'a changé/);
+    await expect(correctAccident(B.ctx, first.id, { ...said, injury: "Main droite" }, T)).rejects.toThrow(
+      /introuvable/,
+    );
+    const next = await correctAccident(A.ctx, first.id, { ...said, injury: "Main droite" }, T);
+    expect(next).toMatchObject({ recordNo: first.recordNo + 1, injury: "Main droite", place: "Cuisine" });
+    const rows = await listAccidents(A.ctx, e);
+    expect(rows.find((x) => x.id === first.id)).toMatchObject({
+      injury: "Main gauche",
+      cancelReason: `Corrigé, voir le n° ${next.recordNo}`,
+    });
+    // L'ancienne ligne ne revient pas tant que sa correction est au registre.
+    await expect(restoreAccident(A.ctx, first.id)).rejects.toThrow(/corrigé sous le n°/);
+    // Deux corrections de la même ligne : la seconde est refusée et ne laisse pas de ligne en trop.
+    await expect(correctAccident(A.ctx, first.id, { ...said, injury: "Pied" }, T)).rejects.toThrow(/annulée/);
+    const both = await Promise.allSettled(
+      ["Pied", "Bras"].map((injury) => correctAccident(A.ctx, next.id, { ...said, injury }, T)),
+    );
+    expect(both.filter((x) => x.status === "fulfilled")).toHaveLength(1);
+    expect((await listAccidents(A.ctx, e)).filter((x) => !x.cancelledAt)).toHaveLength(1);
+    // Le journal ne dit ni le nom ni la blessure.
+    const logs = await db.select().from(schema.auditLog).where(eq(schema.auditLog.action, "accident.correct"));
+    expect(logs.length).toBeGreaterThan(0);
+    expect(JSON.stringify(logs)).not.toMatch(/Fictif|droite/);
   });
 });

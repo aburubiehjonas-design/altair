@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { createUser } from "@/lib/services/core/auth";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
@@ -231,6 +231,36 @@ describe("alerte immédiate 1 ★", () => {
     );
     expect(await mails(A.ctx.organizationId)).toHaveLength(2);
     await saveReputationPolicy(A.ctx, { establishmentId: est1, levels: {} });
+  });
+
+  it("avis arrivé la nuit : l'e-mail attend 7 h, sauf si la personne a coupé ce silence (audit notifications, tour 22)", async () => {
+    const org = A.ctx.organizationId;
+    const before = new Set((await mails(org)).map((m) => m.id));
+    await db
+      .insert(schema.notificationPreferences)
+      .values({ organizationId: org, userId: u.director!, category: "nuit", channel: "push", enabled: false });
+    process.env.ALTAIR_PUSH_NIGHT = "on";
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-11-30T01:00:00Z") });
+    try {
+      await addReview(
+        ctxOf.manager!,
+        { establishmentId: est1, source: "google", reviewedOn: TODAY, rating: 1, author: "Nuit", text: "Froid" },
+        TODAY,
+      );
+    } finally {
+      vi.useRealTimers();
+      process.env.ALTAIR_PUSH_NIGHT = "off";
+    }
+    const added = (await mails(org)).filter((m) => !before.has(m.id));
+    expect(added.map((m) => m.nextAttemptAt?.toISOString() ?? null).sort()).toEqual(
+      [null, "2026-11-30T06:00:00.000Z"].sort(),
+    );
+    await db.delete(schema.emailOutbox).where(
+      inArray(
+        schema.emailOutbox.id,
+        added.map((m) => m.id),
+      ),
+    );
   });
 
   it("organisation de démonstration : jamais d'e-mail", async () => {

@@ -9,7 +9,6 @@ import {
   restorePhoneZero,
   restorePostalZero,
 } from "@/lib/imports/setup-files";
-import { guessCourse } from "@/lib/services/account/setup-autofill";
 
 const enc = (s: string) => new TextEncoder().encode(s);
 
@@ -67,7 +66,7 @@ describe("import en masse : lecture des fichiers", () => {
     expect(parseFrDate("bientôt")).toBeUndefined();
   });
 
-  it("civilité, doublons sans accents ni casse, type de plat deviné", () => {
+  it("civilité, doublons sans accents ni casse", () => {
     expect([parseGender("Mme"), parseGender("Monsieur"), parseGender("H"), parseGender("?")]).toEqual([
       "F",
       "M",
@@ -75,9 +74,5 @@ describe("import en masse : lecture des fichiers", () => {
       null,
     ]);
     expect(personKey("Léa", "MARTIN")).toBe(personKey("lea", "Martin"));
-    expect(guessCourse("Boissons", "Verre de vin")).toBe("boisson");
-    expect(guessCourse(null, "Bière pression")).toBe("boisson");
-    expect(guessCourse("Desserts", "Café gourmand")).toBe("dessert");
-    expect(guessCourse("Cuisine", "Burger")).toBe("plat");
   });
 });

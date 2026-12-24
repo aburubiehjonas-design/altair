@@ -112,6 +112,15 @@ describe("toutes les pages se trouvent par la recherche", () => {
     ["semaine type", "/planning/modeles"],
     ["contrôles", "/administratif/controles"],
     ["où est mon kbis", "/administratif/documents"],
+    ["avis négatifs", "/reputation"],
+    ["mauvais avis", "/reputation"],
+    ["couverts", "/ventes/analyse"],
+    ["espèces", "/ventes/historique"],
+    ["iban", "/banque/comptes"],
+    ["météo", "/planning"],
+    ["nettoyer", "/haccp/nettoyage"],
+    ["story", "/instagram/programmer"],
+    ["code-barres", "/stocks/produits/nouveau"],
     ["comment ajouter un salarié", "/equipe/nouveau"],
   ])("« %s » propose sa page", (q, href) =>
     expect(searchPages(fullMenu, q, () => true)?.items.map((i) => i.href)).toContain(href),
@@ -167,5 +176,24 @@ describe("toutes les pages se trouvent par la recherche", () => {
         (x) => x === "team.view",
       ).map((p) => p.href),
     ).not.toContain("/planning/signatures");
+  });
+
+  it("la page qui couvre le plus la phrase passe devant (C08-083)", () => {
+    const first = (q: string) => searchPages(fullMenu, q, () => true)!.items.map((i) => i.href);
+    expect(first("plat le plus vendu")[0]).toBe("/ventes/analyse");
+    // Une ressemblance de lettres ne sort plus quand le mot existe : « story » n'est pas « app store ».
+    expect(first("story")).not.toContain("/aide/applications");
+  });
+
+  it("« fermer le restaurant » propose les jours de fermeture avant « Fermer mon compte » (C08-084)", () => {
+    const found = searchSettings(
+      settingsFor(
+        () => true,
+        () => true,
+        { owner: true },
+      ),
+      "fermer le restaurant",
+    )!.items.map((i) => i.href);
+    expect(found[0]).toBe("/haccp/heures");
   });
 });

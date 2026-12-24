@@ -257,3 +257,71 @@ describe("accès Meta illisible (tour 6 Marketing)", () => {
     expect(c).toMatchObject({ status: "error", lastError: expect.stringMatching(/reliez de nouveau/) });
   });
 });
+
+describe("tour 19 : rien d'annoncé à tort", () => {
+  beforeAll(async () => {
+    expect(await saveMetaConnection(A.ctx, est, TOKEN, "123456789")).toEqual({ ok: true, error: null });
+  });
+
+  it("dit combien de publications n'ont pas été lues, sans compter celles de l'autre réseau", async () => {
+    const at = (h: number) => new Date(Date.UTC(2027, 5, 10, h));
+    await db.insert(P).values(
+      Array.from({ length: 23 }, (_, i) => ({
+        organizationId: A.org.id,
+        establishmentId: est,
+        source: "manuel" as const,
+        kind: "post" as const,
+        networks: i < 11 ? ["facebook"] : ["instagram"],
+        caption: `Plat ${i}`,
+        scheduledAt: at(23 - i),
+        publishedAt: at(23 - i),
+        status: "publie" as const,
+        publicToken: `${i}`.padStart(32, "k"),
+        external: { [i < 11 ? "facebook" : "instagram"]: { id: i < 11 ? `123456789_9${i}` : `179000000009${i}` } },
+      })),
+    );
+    const r = await listRecentComments(A.ctx, est, "instagram", new Date("2027-06-12T10:00:00Z"));
+    expect(r!.posts).toHaveLength(10);
+    expect(r!.notRead).toBe(2);
+  });
+
+  it("copie d'une publication d'été recopiée en hiver : même heure de Paris", async () => {
+    const [p] = await db
+      .insert(P)
+      .values({
+        organizationId: A.org.id,
+        establishmentId: est,
+        source: "manuel",
+        kind: "post",
+        mediaIds: [await photo(null)],
+        networks: ["instagram"],
+        caption: "Terrasse",
+        scheduledAt: new Date("2026-07-10T16:00:00Z"), // 18 h à Paris (été)
+        status: "publie",
+        publicToken: "z".repeat(32),
+        external: {},
+      })
+      .returning({ id: P.id });
+    const c = await copyPostToEstablishments(A.ctx, { postId: p!.id, establishmentIds: [est2] }, NOW);
+    expect(c.scheduledAt.toISOString()).toBe("2026-12-20T17:00:00.000Z"); // 18 h à Paris (hiver)
+  });
+
+  it("comparaison : son propre compte illisible est annoncé, pas masqué", async () => {
+    await saveCompetitors(A.ctx, est, "@voisin");
+    const f: MetaFetcher = async (url) => {
+      const own = decodeURIComponent(url).includes("username(altair_test)");
+      const u = decodeURIComponent(url).replace(/\+/g, " ");
+      if (u.includes("business_discovery") && !own)
+        return {
+          status: 200,
+          text: async () =>
+            JSON.stringify({ business_discovery: { username: "voisin", followers_count: 10, media_count: 1 } }),
+        };
+      return { status: 500, text: async () => JSON.stringify({ error: { message: "panne", code: 2 } }) };
+    };
+    const b = await getCompetitorBenchmark(A.ctx, est, db, f);
+    expect(b!.own).toBeNull();
+    expect(b!.error).toMatch(/Votre compte Instagram n'a pas pu être lu/);
+    expect(b!.others).toHaveLength(1);
+  });
+});

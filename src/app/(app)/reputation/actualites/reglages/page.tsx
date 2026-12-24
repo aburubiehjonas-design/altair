@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { Fragment } from "react";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
@@ -19,6 +20,7 @@ import {
 } from "@/components/ui/primitives";
 import { loadScope } from "../../../scope-data";
 import { saveGooglePostSettingsAction, setGooglePostAutopublishAction } from "../../actualites-actions";
+import { RestaurantLink } from "@/components/ui/restaurant-link";
 
 export const metadata: Metadata = { title: "Rythme des actualités Google" };
 export const dynamic = "force-dynamic";
@@ -44,8 +46,9 @@ export default async function GooglePostSettingsPage({
   // En pause : plus rien ne part seul, et l'écran propose de reprendre.
   const running = st.autopublish && !st.pausedReason;
   const canAuto = st.readiness.ready || (st.state.googleConnected && !!st.state.location && !st.state.isDemo);
+  // Une saisie commencée pour un restaurant ne suit jamais vers un autre.
   return (
-    <>
+    <Fragment key={est.id}>
       <PageHeader
         eyebrow={`Actualités Google · ${est.name}`}
         title="Rythme et publication"
@@ -54,14 +57,14 @@ export default async function GooglePostSettingsPage({
       {scope.establishments.length > 1 && (
         <nav aria-label="Établissement" className="-mx-4 mb-4 flex gap-2 overflow-x-auto px-4 lg:mx-0 lg:px-0">
           {scope.establishments.map((e) => (
-            <Link
+            <RestaurantLink
               key={e.id}
               href={`/reputation/actualites/reglages?e=${e.id}`}
               aria-current={e.id === est.id ? "page" : undefined}
               className={tab(e.id === est.id)}
             >
               {e.name}
-            </Link>
+            </RestaurantLink>
           ))}
         </nav>
       )}
@@ -358,6 +361,6 @@ export default async function GooglePostSettingsPage({
           )}
         </Card>
       </div>
-    </>
+    </Fragment>
   );
 }

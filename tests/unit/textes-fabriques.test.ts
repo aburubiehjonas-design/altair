@@ -19,6 +19,7 @@ import { checkFinancialText } from "@/lib/pdf-engine/finance-check";
 import { drawings } from "@/lib/pdf-engine/hidden";
 import { toUtf8 } from "@/lib/pdf-engine/office";
 import { amountsIn, normalizedWords } from "@/lib/pdf-engine/parse";
+import { printedOnly } from "@/lib/pdf-engine/printed-cells";
 import { fitSheets } from "@/lib/pdf-engine/sheet-fit";
 import { verifySignatures } from "@/lib/pdf-engine/signatures";
 import { parseToUnicode } from "@/lib/pdf-engine/text-edit";
@@ -238,6 +239,37 @@ describe("lecture des balises", () => {
       "a<w:p/><w:p>*</w:p>b<w:pPr>2</w:pPr><w:p x>*</w:p>c",
     );
     expect(balisesEntieres(x, "w:p")).toEqual(["<w:p>1</w:p>", "<w:p x>3</w:p>"]);
+  });
+});
+
+describe("classeur à imprimer (C13-077)", () => {
+  const classeur = (feuilles: string, zones: string, cellules: string) =>
+    zipSync({
+      "xl/workbook.xml": strToU8(
+        `<workbook><sheets>${feuilles}</sheets><definedNames>${zones}</definedNames></workbook>`,
+      ),
+      "xl/_rels/workbook.xml.rels": strToU8(
+        '<Relationships><Relationship Id="r1" Target="worksheets/sheet1.xml"/></Relationships>',
+      ),
+      "xl/worksheets/sheet1.xml": strToU8(`<worksheet><sheetData><row r="1">${cellules}</row></sheetData></worksheet>`),
+    });
+  const zone = (i: number) => `<definedName name="_xlnm.Print_Area" localSheetId="${i}">S!$ZZ$1</definedName>`;
+  it("des feuilles qui désignent la même partie ne la font relire qu'une fois", () => {
+    const n = 200;
+    const livre = classeur(
+      '<sheet name="S" sheetId="1" r:id="r1"/>'.repeat(n),
+      Array.from({ length: n }, (_, i) => zone(i)).join(""),
+      '<c r="ZZ1"><v>1</v></c>'.repeat(100_000),
+    );
+    vite(() => printedOnly(livre));
+  });
+  it("une cellule hors de la zone d'impression reste retirée", () => {
+    const livre = classeur(
+      '<sheet name="S" sheetId="1" r:id="r1"/>',
+      zone(0),
+      '<c r="A1"><v>1</v></c><c r="ZZ1"><v>2</v></c>',
+    );
+    expect(printedOnly(livre)).toMatchObject({ sheets: [], cells: true });
   });
 });
 

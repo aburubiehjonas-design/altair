@@ -140,4 +140,21 @@ describe("Serveurs de caisse reliés aux salariés (FIN-SALES-010)", () => {
       setServerLink(B.ctx, { establishmentId: est, serverLabel: "Julie", employeeId: null }),
     ).rejects.toThrow();
   });
+
+  it("C02-109 : une personne prêtée est reliée à ses ventes, puis peut être choisie à la main", async () => {
+    const s = await createShift(A.ctx, {
+      establishmentId: est,
+      employeeId: other,
+      date: "2026-11-03",
+      startTime: "10:00",
+      endTime: "15:00",
+    });
+    await validateShift(A.ctx, s.id, {});
+    const d = await getServerProductivity(A.ctx, [est], nov);
+    expect(d.employees.find((e) => e.id === other)).toMatchObject({ establishmentId: est, firstName: "Zoé" });
+    await setServerLink(A.ctx, { establishmentId: est, serverLabel: "Marc", employeeId: other });
+    const m = (await getServerProductivity(A.ctx, [est], nov)).rows.find((r) => r.serverKey === "marc")!;
+    expect(m).toMatchObject({ employeeId: other, employeeName: "Zoé Ailleurs" });
+    expect(m.minutes.value).toBe("300");
+  });
 });

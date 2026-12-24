@@ -20,6 +20,7 @@ import { listAlerts } from "@/lib/services/core/alerts";
 import {
   deletePayrollParameterVersion,
   getPayrollParameters,
+  payrollCostInputs,
   laborAlertThresholds,
   payrollOverlapFlags,
   savePayrollParameters,
@@ -678,5 +679,19 @@ describe("versions partielles des paramètres, heures entre établissements, K-1
     expect(onlyB.payrollMethod.detail[0]!.overtime).toMatchObject({ ot10: slip.split.ot10, ot20: slip.split.ot20 });
     expect(onlyA.payrollMethod.detail[0]!.overtime).toMatchObject({ ot10: 0, ot20: 0 });
     expect(new D(onlyA.payrollGross.value!).plus(onlyB.payrollGross.value!).toFixed(2)).toBe(group.payrollGross.value);
+  });
+
+  it("C02-107 : semaine publiée pour la salle seulement, le brouillon de la cuisine n'est pas compté", async () => {
+    const day = "2026-07-07";
+    for (const employeeId of [eva, max])
+      await createShift(A.ctx, { establishmentId: estA, employeeId, date: day, startTime: "10:00", endTime: "15:00" });
+    await setWeekPublished(A.ctx, estA, day, true, { team: "Salle" });
+    const period = { from: day, to: day };
+    const minutes = async () =>
+      (await payrollCostInputs(A.ctx, [estA], period)).days.filter((d) => d.minutes > 0).map((d) => d.employeeId);
+    expect(await minutes()).toEqual([eva]);
+    expect((await payrollCostInputs(A.ctx, [estA], period)).notes[0]!.draftMinutes).toBe(300);
+    await setWeekPublished(A.ctx, estA, day, true, { team: "Cuisine" });
+    expect((await minutes()).sort()).toEqual([eva, max].sort());
   });
 });

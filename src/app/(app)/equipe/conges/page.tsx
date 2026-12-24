@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { MotsDuTableau } from "@/components/help/mots-du-tableau";
 import { SubmitOnChange } from "@/components/ui/submit-on-change";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
@@ -19,6 +20,7 @@ import {
 import { cn } from "@/components/ui/cn";
 import { todayParis } from "@/lib/web/scope";
 import { loadScope } from "../../scope-data";
+import { CHAMPS_LUS, champsLus } from "@/lib/web/saisie-fusion";
 import { saveLeaveSettingsAction } from "./actions";
 import { pluriel } from "@/lib/format/pluriel";
 
@@ -276,6 +278,15 @@ export default async function LeaveCountersPage({
               </tbody>
             </table>
           </div>
+          <MotsDuTableau
+            mots={{
+              "Acquis N-1": "Les jours gagnés pendant l'année de congés précédente.",
+              "Solde N-1": "Ce qu'il en reste. Ces jours sont utilisés en premier.",
+              "Acquis N": "Les jours gagnés depuis le début de l'année de congés en cours.",
+              "Solde N": "Ce qu'il reste des jours de l'année en cours.",
+              "Posés à venir": "Les congés déjà inscrits au planning après aujourd'hui.",
+            }}
+          />
           <p className="mt-3 text-xs text-muted">
             Unité : {[...new Set(rows.map((r) => unitLabel(r.settings.cpUnit)))].join(", ")}. Les CP pris
             s&apos;imputent d&apos;abord sur N-1, puis sur N. « Posés à venir » : CP au planning après aujourd&apos;hui,
@@ -291,7 +302,13 @@ export default async function LeaveCountersPage({
           ) : (
             <ActionForm
               action={saveLeaveSettingsAction}
-              hidden={{ establishmentId: settingsEst.id }}
+              hidden={{
+                establishmentId: settingsEst.id,
+                [CHAMPS_LUS]: champsLus({
+                  cpUnit: settings.cpUnit,
+                  overtimeAsRest: settings.overtimeAsRest ? "on" : "",
+                }),
+              }}
               submit="Enregistrer"
             >
               <fieldset className="space-y-1 text-sm">

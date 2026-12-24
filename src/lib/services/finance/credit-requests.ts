@@ -756,7 +756,8 @@ export async function suggestionsFromOrder(ctx: AccessContext, orderId: string, 
     .innerJoin(schema.purchaseItems, eq(schema.purchaseItems.id, schema.purchaseOrderLines.itemId))
     .where(eq(schema.purchaseOrderLines.orderId, orderId))
     .orderBy(asc(schema.purchaseOrderLines.position));
-  const controls = new Map((await receptionControlUnchecked(ctx, o, dbx)).lines.map((c) => [c.lineId, c]));
+  const reception = await receptionControlUnchecked(ctx, o, dbx);
+  const controls = new Map(reception.lines.map((c) => [c.lineId, c]));
   const fmt = (d: D) => d.toDecimalPlaces(4).toString().replace(".", ",");
   const out: CreditSuggestion[] = [];
   const all: CreditSuggestion[] = [];
@@ -773,9 +774,9 @@ export async function suggestionsFromOrder(ctx: AccessContext, orderId: string, 
         reason: "erreur_quantite",
         quantity: sug.erreurQuantite.toString(),
         unitPriceHt: (c!.invoicedUnitPrice ?? rprice).toString(),
-        note: `Facturé ${fmt(c!.invoiced!)} ${unit}, reçu ${fmt(received)} ${unit}`,
+        note: `Facturé ${fmt(c!.invoiced!)} ${unit}, reçu ${fmt(received.plus(c!.receivedLater))} ${unit}`,
       });
-    if (sug?.manquant.gt(0))
+    if (sug?.manquant.gt(0) && !reception.hasBackorder)
       out.push({ ...base, reason: "manquant", quantity: sug.manquant.toString(), unitPriceHt: price.toString() });
     if (received.gt(0) && rprice.gt(price))
       out.push({
@@ -809,26 +810,28 @@ export async function suggestionsFromOrder(ctx: AccessContext, orderId: string, 
         m.priceGap !== null &&
         m.priceGap.gt(0) &&
         !has("erreur_prix")
-      )
+      ) {
+        // Au centime, sauf un produit à quelques centimes dont l'écart est plus petit : au dix-millième.
+        const places = m.priceGap.decimalPlaces() > 2 ? 4 : 2;
+        const billed = m.docUnitPrice.toDecimalPlaces(places, D.ROUND_HALF_UP),
+          agreed = ordered.toDecimalPlaces(places, D.ROUND_HALF_UP);
         fromPennylane.push({
           ...base,
           reason: "erreur_prix",
           quantity: m.docQuantity.toDecimalPlaces(4, D.ROUND_HALF_UP).toString(),
-          unitPriceHt: m.docUnitPrice
-            .toDecimalPlaces(2, D.ROUND_HALF_UP)
-            .minus(ordered.toDecimalPlaces(2, D.ROUND_HALF_UP))
-            .toString(),
-          expectedUnitPriceHt: ordered.toDecimalPlaces(2, D.ROUND_HALF_UP).toString(),
-          deliveredUnitPriceHt: m.docUnitPrice.toDecimalPlaces(2, D.ROUND_HALF_UP).toString(),
-          note: `${ref} : ${m.docUnitPrice.toDecimalPlaces(2, D.ROUND_HALF_UP).toString().replace(".", ",")} € au lieu de ${ordered.toDecimalPlaces(2, D.ROUND_HALF_UP).toString().replace(".", ",")} € commandé`,
+          unitPriceHt: billed.minus(agreed).toString(),
+          expectedUnitPriceHt: agreed.toString(),
+          deliveredUnitPriceHt: billed.toString(),
+          note: `${ref} : ${billed.toString().replace(".", ",")} € au lieu de ${agreed.toString().replace(".", ",")} € commandé`,
         });
+      }
       if (m.quantityGap !== null && m.quantityGap.gt(0) && !has("erreur_quantite"))
         fromPennylane.push({
           ...base,
           reason: "erreur_quantite",
           quantity: m.quantityGap.toDecimalPlaces(4, D.ROUND_HALF_UP).toString(),
           unitPriceHt: (m.docUnitPrice ?? ordered).toDecimalPlaces(6, D.ROUND_HALF_UP).toString(),
-          note: `${ref} : facturé ${fmt(m.docQuantity!)} ${l.unit}, reçu ${fmt(new D(l.line.receivedQuantity ?? "0"))} ${l.unit}`,
+          note: `${ref} : facturé ${fmt(m.docQuantity!)} ${l.unit}, reçu ${fmt(m.docQuantity!.minus(m.quantityGap))} ${l.unit}`,
         });
     }
   }
@@ -836,6 +839,7 @@ export async function suggestionsFromOrder(ctx: AccessContext, orderId: string, 
     order: o,
     suggestions: [...out, ...fromPennylane],
     received: all,
+    hasBackorder: reception.hasBackorder,
     pennylane: pl.invoice ? { number: pl.invoice.number, added: fromPennylane.length } : null,
   };
 }
