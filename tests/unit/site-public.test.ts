@@ -13,6 +13,7 @@ import { formatEuros } from "@/lib/site/format";
 import { PHONE_TWINS, phoneVariant } from "@/lib/site/shots";
 import { GUIDES } from "@/lib/site/guides";
 import { PACKS } from "@/lib/modules/packs";
+import { annonceErreursUtile } from "@/lib/site/legal";
 import { fr, frDeep, frShown } from "@/lib/site/typo";
 import { legalOutline } from "@/components/legal/legal-page";
 import { STORE_APPS } from "@/lib/pwa/store-apps";
@@ -634,6 +635,19 @@ describe("site public : audit 360° (chantier 09)", () => {
   it("textes juridiques : l'espace avant « : » et « ; » ne se coupe pas, une adresse reste copiable (tour 18)", () => {
     expect(read("src/components/legal/legal-page.tsx")).toContain("legalOutline(frNode(children, fr))");
     expect(fr("Contact : a-b@exemple.fr ; merci")).toBe("Contact\u00a0: a-b@exemple.fr\u00a0; merci");
+  });
+  it("nouvel inscrit : pas d'annonce d'un prestataire déjà nommé dans son contrat, menu cité par son vrai nom (tour 19)", () => {
+    const le = (d: string) => new Date(`${d}T12:00:00+01:00`);
+    expect(annonceErreursUtile(le("2026-12-01"), le("2026-12-26"))).toBe(true);
+    expect(annonceErreursUtile(le("2026-12-26"), le("2026-12-27"))).toBe(false);
+    expect(annonceErreursUtile(le("2026-12-01"), le("2027-01-23"))).toBe(false);
+    for (const f of [
+      "src/app/(app)/module-chooser.tsx",
+      "src/app/(app)/finance/previsions/page.tsx",
+      "src/app/decouvrir/ecosysteme/page.tsx",
+      "src/lib/services/account/members.ts",
+    ])
+      expect(read(f), f).not.toMatch(/dans Administration|Administration (→|›)/);
   });
   it("traçabilité : le site promet la lecture du lot et de la date, pas celle des allergènes ou du fournisseur (tour 13)", () => {
     for (const f of ["src/lib/site/catalog.ts", "src/lib/site/guides.ts", "src/lib/site/conseils.ts"]) {

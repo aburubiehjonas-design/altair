@@ -680,6 +680,17 @@ export interface CatalogueFile {
   articles: ArticleCandidate[];
 }
 
+/** Place du premier élément pour chaque clé : un fichier de milliers de fournisseurs n'est pas reparcouru à chaque ligne. */
+function firstOf<T>(list: readonly T[], key: (x: T) => string): Map<string, number> {
+  const m = new Map<string, number>();
+  list.forEach((x, i) => {
+    const k = key(x);
+    if (!m.has(k)) m.set(k, i);
+  });
+  return m;
+}
+const fullName = (s: { family: string | null; name: string }) => `${s.family ? `${s.family} - ` : ""}${s.name}`;
+
 /** Lit un ou deux fichiers déposés : fournisseurs, articles, ou les deux, dans n'importe quel ordre. */
 export function readCatalogueFiles(files: { name: string; bytes: Uint8Array }[]): CatalogueFile {
   const suppliers: SupplierCandidate[] = [],
@@ -726,30 +737,38 @@ export function readCatalogueFiles(files: { name: string; bytes: Uint8Array }[])
     articles.push(...references.map((a) => ({ ...a, family: fam.get(normalizeLabel(a.name)) ?? null })));
   } else articles.push(...products);
   // Planning : rattaché au fournisseur de même nom (avec ou sans famille), sinon fournisseur à part.
+  const byName = firstOf(suppliers, (s) => normalizeLabel(s.name)),
+    byKey = firstOf(suppliers, (s) => normalizeLabel(s.key));
   for (const p of planning) {
-    const same = suppliers.find(
-      (s) => normalizeLabel(s.name) === normalizeLabel(p.name) || normalizeLabel(s.key) === normalizeLabel(p.key),
-    );
+    const at = Math.min(byName.get(normalizeLabel(p.name)) ?? Infinity, byKey.get(normalizeLabel(p.key)) ?? Infinity);
+    const same = suppliers[at];
     if (same) {
       same.planning = p.planning;
       same.family ??= p.family;
       // Le planning est plus récent que l'export : son franco l'emporte (« Sans franco » efface le minimum).
       if (p.planning?.minOrderHt || !/^franco/i.test(p.planning?.orderNote ?? ""))
         same.minOrderHt = p.planning?.minOrderHt ?? null;
-    } else suppliers.push(p);
+    } else {
+      byName.set(normalizeLabel(p.name), suppliers.length);
+      byKey.set(normalizeLabel(p.key), suppliers.length);
+      suppliers.push(p);
+    }
   }
   // Articles dont le fournisseur n'est pas dans le fichier des fournisseurs : fournisseur créé d'après son nom.
-  const keys = new Set(suppliers.map((s) => s.key));
+  const keys = firstOf(suppliers, (s) => s.key);
+  const fullNames = firstOf(suppliers, fullName);
   for (const a of articles) {
     if (keys.has(a.supplierKey)) continue;
-    const bySameName = suppliers.find(
-      (s) => s.key === a.supplierLabel || `${s.family ? `${s.family} - ` : ""}${s.name}` === a.supplierLabel,
-    );
+    const bySameName =
+      suppliers[Math.min(keys.get(a.supplierLabel) ?? Infinity, fullNames.get(a.supplierLabel) ?? Infinity)];
     if (bySameName) {
       a.supplierKey = bySameName.key;
       continue;
     }
     const { family, name } = splitFamily(a.supplierLabel);
+    const label = fullName({ family, name });
+    keys.set(a.supplierKey, suppliers.length);
+    if (!fullNames.has(label)) fullNames.set(label, suppliers.length);
     suppliers.push({
       key: a.supplierKey,
       name,
@@ -768,7 +787,6 @@ export function readCatalogueFiles(files: { name: string; bytes: Uint8Array }[])
       feeWaivedAtMinimum: false,
       customerRef: null,
     });
-    keys.add(a.supplierKey);
   }
   return { suppliers, articles };
 }

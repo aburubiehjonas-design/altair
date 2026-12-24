@@ -2,7 +2,7 @@
 import { typedNumber } from "@/lib/format/nombre-saisi";
 import { OpenedSince } from "@/components/ui/opened-since";
 import { Img } from "@/components/ui/img";
-import { useActionState, useCallback, useMemo, useRef, useState } from "react";
+import { useActionState, useCallback, useMemo, useRef, useState, type FormEvent } from "react";
 import { ArrowDown, ArrowUp, ImagePlus, Plus, Trash2 } from "lucide-react";
 import { IngredientSelect } from "./ingredient-select";
 import { saveRecipeAction, type StockState } from "../stocks/actions";
@@ -26,6 +26,9 @@ import { PORTION_UNIT, costShares, grossQuantity, suggestedPrice } from "@/lib/f
 import { formatEUR } from "@/lib/finance/money";
 import { ALLERGENS, allergenLabel, mergeAllergens } from "@/lib/recipes/allergens";
 import { useKeptSubmit } from "@/components/ui/kept-submit";
+import { confirmSubmit } from "@/components/ui/confirm-dialog";
+import { YIELD_UNIT_CODES } from "@/lib/db/value-lists";
+import { recipeDoubt } from "@/lib/recipes/recipe-doubts";
 import { guessRecipeCategoryKey, recipeCategoryIconUrl } from "@/lib/recipes/categories";
 import { shrinkPhoto } from "@/lib/web/shrink-photo";
 import { envoiSansCoupure, isRedirect, MESSAGE_COUPURE, sansCoupure } from "@/lib/web/coupure-reseau";
@@ -84,7 +87,6 @@ const COURSES = [
   ["accompagnement", "Accompagnement"],
   ["preparation", "Préparation de base"],
 ] as const;
-const YIELD_UNITS = ["kg", "g", "L", "cl", "ml", "pièce"];
 const norm = (v: string) => typedNumber(v, "€%");
 const isNum = (v: string) => /^\d+(\.\d+)?$/.test(norm(v));
 const pct = (d: D) => `${d.toString().replace(".", ",")} %`;
@@ -295,6 +297,23 @@ export function RecipeForm({
       };
     }),
   });
+  // Unité probablement fausse (250 kg pour 250 g) : relue avant l'enregistrement.
+  const onSubmit = (e: FormEvent<HTMLFormElement>) => {
+    const yields = isNum(head.yieldQuantity);
+    const message = recipeDoubt({
+      preparation: head.course === "preparation",
+      portions: isNum(head.portions) ? norm(head.portions) : "0",
+      yieldQuantity: yields ? norm(head.yieldQuantity) : null,
+      yieldUnit: yields ? head.yieldUnit || "kg" : null,
+      lines: lines.flatMap((l) => {
+        const r = resolve(l.source);
+        const name = r.item?.name ?? r.sub?.name;
+        return name && isNum(l.quantity) ? [{ name, quantity: norm(l.quantity), unit: l.unit }] : [];
+      }),
+    });
+    if (message) confirmSubmit(e, { message, confirmLabel: "Oui, enregistrer", danger: false }, actionSubmit);
+    else actionSubmit(e);
+  };
   const moveStep = (i: number, d: -1 | 1) =>
     setSteps((st) => {
       const n = [...st];
@@ -319,7 +338,7 @@ export function RecipeForm({
   );
 
   return (
-    <form data-brouillon={draftKey ? "" : undefined} action={action} onSubmit={actionSubmit} className="space-y-8">
+    <form data-brouillon={draftKey ? "" : undefined} action={action} onSubmit={onSubmit} className="space-y-8">
       {found && (
         <Alert
           tone="warning"
@@ -531,7 +550,7 @@ export function RecipeForm({
               onChange={(e) => setHead({ ...head, yieldUnit: e.target.value })}
               className="w-24"
             >
-              {YIELD_UNITS.map((u) => (
+              {YIELD_UNIT_CODES.map((u) => (
                 <option key={u}>{u}</option>
               ))}
             </Select>

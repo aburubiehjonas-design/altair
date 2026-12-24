@@ -384,7 +384,17 @@ export async function addCoolingPoint(
         recordedBy: ctx.userId,
         clientRef: isUuid(ref) ? ref : null,
       })
+      .onConflictDoNothing()
       .returning();
+    if (!row) {
+      // Appli HACCP, tour 37 : réseau lent, la même mesure repartie avant la fin du premier envoi. La mesure déjà enregistrée
+      // est rendue, au lieu d'une erreur disant à tort que rien n'a été enregistré.
+      const [kept] = await tx
+        .select()
+        .from(PT)
+        .where(and(eq(PT.organizationId, ctx.organizationId), eq(PT.clientRef, ref)));
+      return kept!;
+    }
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
       userId: ctx.userId,
@@ -456,6 +466,24 @@ async function finishedCooling(ctx: AccessContext, id: string, dbx: DB) {
   return r;
 }
 
+/** Renvoi de la même fin après une coupure : la fin déjà reçue, sinon rien. Une autre mesure de fin est refusée avec la raison. */
+async function replayedEnd(
+  ctx: AccessContext,
+  input: { id: string; offline?: OfflineMark | null },
+  t: string,
+  dbx: DB,
+) {
+  if (!input.offline) return null;
+  const done = await finishedCooling(ctx, input.id, dbx);
+  if (!done?.endAt || !done.endTemp) return null;
+  const gap = Math.abs(new Date(done.endAt).getTime() - Date.parse(input.offline.at));
+  if (done.completedBy === ctx.userId && toDecimal(done.endTemp).eq(toDecimal(t)) && gap <= SAME_END_MS)
+    return { ...done, minutes: null, problems: [] as string[], remarks: [] as string[] };
+  throw new HaccpError(
+    `« ${done.productLabel} » a été terminé entre-temps avec une autre mesure (${done.endTemp.replace(".", ",")} °C) : la vôtre n'est pas enregistrée.`,
+  );
+}
+
 /** Termine : mesure de fin, sortie de zone de danger et conformité calculées par le serveur ; action corrective si écart. */
 export async function finishCooling(
   ctx: AccessContext,
@@ -471,21 +499,18 @@ export async function finishCooling(
 ) {
   assertPermission(ctx, "haccp.record");
   const t = temp(input.temperature);
-  if (input.offline) {
-    const done = await finishedCooling(ctx, input.id, dbx);
-    if (done?.endAt && done.endTemp) {
-      const gap = Math.abs(new Date(done.endAt).getTime() - Date.parse(input.offline.at));
-      // Renvoi de la même fin après une coupure : rien à refaire.
-      if (done.completedBy === ctx.userId && toDecimal(done.endTemp).eq(toDecimal(t)) && gap <= SAME_END_MS)
-        return { ...done, minutes: null, problems: [] as string[], remarks: [] as string[] };
-      throw new HaccpError(
-        `« ${done.productLabel} » a été terminé entre-temps avec une autre mesure (${done.endTemp.replace(".", ",")} °C) : la vôtre n'est pas enregistrée.`,
-      );
-    }
-  }
+  const replayed = await replayedEnd(ctx, input, t, dbx);
+  if (replayed) return replayed;
   const r = await loadRunning(ctx, input.id, dbx);
   return dbx.transaction(async (tx) => {
-    await lockRunning(tx, r.id);
+    try {
+      await lockRunning(tx, r.id);
+    } catch (e) {
+      // Tour 37 : le premier envoi de cette même fin vient de passer pendant l'attente du verrou.
+      const twin = await replayedEnd(ctx, input, t, tx as unknown as DB);
+      if (twin) return twin;
+      throw e;
+    }
     const pts = (await pointsOf(ctx.organizationId, [r.id], tx)).get(r.id) ?? [];
     const endAt = input.offline ? offlineCoolingTime(r, input.offline, now, hasPermission(ctx, "haccp.manage")) : now;
     const lastPoint = pts.filter((p) => !p.point.cancelledAt).at(-1);

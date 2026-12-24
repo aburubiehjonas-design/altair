@@ -25,6 +25,7 @@ import {
   deleteNotifications,
   listNotifications,
   markNotificationsRead,
+  markTouchedNotification,
   nothingToRead,
   unreadNotificationCount,
 } from "@/lib/services/core/feedback";
@@ -278,6 +279,31 @@ describe("envoi retardé par une panne (tour 26)", () => {
       .from(D)
       .where(and(eq(D.title, "Écart lu"), eq(D.channel, "push")));
     expect(d).toMatchObject({ status: "desactive", payload: null });
+  });
+});
+
+describe("alerte touchée sur le téléphone (tour 28)", () => {
+  it("devient lue dans la cloche avec ses répétitions, jamais chez quelqu'un d'autre", async () => {
+    await savePushSubscription(staff, web("touche"));
+    const relance = (body: string) =>
+      dispatchNotification(db, A.org.id, [staff.userId, A.ctx.userId], {
+        category: "hygiene",
+        kind: "ecart_en_retard",
+        title: "Écart ouvert",
+        body,
+        href: "/haccp/actions-correctives",
+      });
+    await relance("3 jours");
+    await relance("4 jours");
+    await alert("Autre alerte", "ecart_ouvert");
+    await deliverPendingPush();
+    const last = sentPushLog.find((x) => x.payload.body.includes("4 jours"))!;
+    expect(last.payload.notice).toMatch(/^[0-9a-f-]{36}$/);
+    expect(await markTouchedNotification(A.ctx.userId, last.payload.notice!)).toBe(0);
+    expect(await markTouchedNotification(staff.userId, "pas-un-identifiant")).toBe(0);
+    expect(await markTouchedNotification(staff.userId, last.payload.notice!)).toBe(2);
+    expect(await unreadNotificationCount(staff)).toBe(1);
+    expect(await unreadNotificationCount(A.ctx)).toBe(2);
   });
 });
 
@@ -799,6 +825,20 @@ describe("e-mails de la nuit (tour 18)", () => {
     vi.setSystemTime(new Date("2026-12-23T06:01:00Z"));
     expect(await deliverOutbox(A.org.id)).toMatchObject({ sent: 1 });
     expect((await mails()).every((m) => m.status === "envoye")).toBe(true);
+  });
+  it("le lien de l'e-mail vers la page de l'alerte la marque comme lue, les autres liens non (tour 29)", async () => {
+    await dispatchNotification(db, A.org.id, [staff.userId], {
+      category: "hygiene",
+      kind: "ecart_en_retard",
+      title: "Écart à traiter",
+      href: "/haccp/actions-correctives",
+      email: ({ link, cfg }) => ({ subject: "Écart", text: `${link}\n${cfg.appUrl}/haccp/suivi` }),
+    });
+    const [m] = await mails();
+    const [n] = await db.select().from(N).where(eq(N.title, "Écart à traiter"));
+    expect(m!.text).toMatch(new RegExp(`/haccp/actions-correctives[^\\s]*[?&]avis=${n!.id}`));
+    expect(m!.text.match(/avis=/g)).toHaveLength(1);
+    expect(await markTouchedNotification(staff.userId, n!.id)).toBe(1);
   });
   it("au matin : ni ce qui est lu, ni ce qui est supprimé", async () => {
     at("2026-12-23T01:10:00Z");

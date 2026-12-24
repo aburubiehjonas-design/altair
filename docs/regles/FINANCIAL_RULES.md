@@ -427,6 +427,9 @@ Toute valeur de ce chapitre est une prévision de gestion : statut « Donnée pr
 - Plusieurs établissements : somme ; un établissement sans jour de référence rend le jour « Donnée manquante ». Total de la période = somme des jours, « Donnée manquante » si un jour manque (la somme des jours connus est montrée à part) ; fourchette totale = somme des bornes (prudent, les écarts ne se compensent pas). Horizon : 92 jours au plus.
 
 - Fermeture habituelle (v0.899) : aucun jour de référence n'a de vente alors que chacun a des ventes à ±3 jours, aucune vente ce jour de semaine dans les 60 jours précédant la période et aucun couvert réservé → 0 €, signalé « Fermé d'habitude ». Sinon « Donnée manquante ».
+- Ouverture exceptionnelle (C19-152) : un seul jour vendu ne change pas le jour de fermeture, ni dans les 60 jours récents, ni parmi les jours de référence (sauf la date J − 364 elle-même). Même règle pour les ventes en retard : une seule vente ce jour de semaine en six semaines.
+- Jour de fermeture changé (C19-154) : aucune vente ce jour de semaine (une au plus) sur les 6 dernières semaines vendues, alors que les mêmes semaines de l'an dernier en avaient au moins 3 → 0 €. Une fermeture de saison déjà présente l'an dernier, une semaine récente sans vente ou un couvert réservé : la prévision reste.
+- Fin de période dans IA.LTAIR (C19-153) : ventes reçues + prévision des jours passés dont les ventes ne sont pas arrivées + prévision des jours à venir, comme la tuile « Fin du mois » de l'accueil.
 
 ### FIN-CASH-001 — Trésorerie prévue (v0.899)
 
@@ -577,6 +580,8 @@ Estimations de gestion : hors charges financières et éléments exceptionnels, 
 - Food, beverage et labor cost visés = ratio de la base (montant de la catégorie ÷ CA HT, 2 décimales). Charges visées = (charges de base − food − beverage − personnel) × f + (food + beverage + personnel) × f × (1 + g).
 - Objectif du jour = CA HT du même jour de la semaine 364 jours plus tôt × (1 + g). Une base absente (aucune vente, aucune charge) donne « Donnée manquante » et l'enregistrement garde la valeur déjà saisie.
 - Coût nourriture et boissons visés (C19-094) : achats de la famille ÷ CA HT de la même famille, exactement le calcul du réalisé affiché en face et de l'alerte « coût nourriture élevé » ; caisse sans catégorie : CA total, des deux côtés. Un objectif repris de l'historique avant la v0.1102 garde son ancienne base (CA total) : le recalculer. Même pourcentage dans Résultat, le comparatif des restaurants, le résumé des achats et IA.LTAIR (`withSideRatios`, C19-099) ; l'écart en euros annoncé par IA.LTAIR se calcule sur le CA nourriture.
+- TVA à payer dans IA.LTAIR (C19-162) : l'estimation de la page Trésorerie (TVA des ventes − TVA des achats connus, régime renseigné), jamais la seule TVA encaissée ; sans régime, la réponse dit ce qu'il faut renseigner.
+- Achats dans IA.LTAIR (C19-166) : factures détaillées d'abord ; quand le Résultat compte plus de marchandises (charges lues dans Pennylane ou saisies), les deux montants sont dits, jamais additionnés.
 
 ## 29. Immobilisations et dotations (FIN-008, v0.187, `src/lib/finance/depreciation.ts`, `src/lib/services/steering/reporting.ts`)
 - Chaque bien acheté inscrit au registre des immobilisations est amorti en ligne droite sur sa durée d'usage (prorata aux jours), jusqu'à sa sortie ; la dotation est rangée dans « Autres charges ». Le plan officiel reste celui de l'expert-comptable.

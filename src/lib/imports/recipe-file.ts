@@ -211,6 +211,12 @@ export function extractRecipes(table: string[][]): {
     });
   }
   if (!recipes.length) throw new RecipeFileError("Aucune fiche trouvée sous l'en-tête.");
+  // Rendement en ml : la base garde kg, g, L, cl ou pièce ; la fiche entière était refusée.
+  for (const r of recipes)
+    if (r.yieldUnit === "ml") {
+      r.yieldUnit = "cl";
+      if (r.yieldQuantity) r.yieldQuantity = new D(r.yieldQuantity).div(10).toString();
+    }
   const columns = Object.fromEntries(
     Object.entries(map).map(([k, j]) => [k, table[headerLine]![j as number] ?? ""]),
   ) as Partial<Record<RecipeColumn, string>>;

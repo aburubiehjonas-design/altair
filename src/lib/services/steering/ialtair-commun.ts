@@ -5,10 +5,12 @@
 import { majuscule, normaliser } from "@/lib/ialtair/texte";
 import { nomsProches, phraseLue, remplacer, type NomLu } from "@/lib/ialtair/noms";
 import type { AccessContext } from "@/lib/auth/permissions";
-import { D, toDecimal, type Figure, type Period } from "@/lib/finance";
+import { D, Money, formatEUR, toDecimal, type Figure, type Period } from "@/lib/finance";
 import { comparaisons, nbJours, periodeParDefaut, periodeTexte, type PeriodeLue } from "@/lib/ialtair/periode";
+import { addDaysIso, monthOf } from "@/lib/reports/period";
 import { INTENTION, type IntentionId } from "@/lib/ialtair/intentions";
 import { avertissements, certitudeDe, sourcesDe, type Bloc, type Chiffre, type Lien } from "@/lib/ialtair/reponse";
+import { salesSide } from "@/lib/finance/my-money";
 import type { PackCode } from "@/lib/modules/packs";
 
 /** Établissements lus un par un (HACCP, planning, stock) : au-delà, la réponse dit lesquels ont été lus. */
@@ -137,7 +139,55 @@ export const avecDates = (dit: string, p: Period) => {
     : `${dit} (${dates})`;
 };
 
+/** Une famille de la caisse qui est de l'alcool : « Vins », « Bières », jamais « Boissons sans alcool ». */
+export const estAlcool = (famille: string | null): boolean => {
+  const n = normaliser(famille ?? "");
+  return (
+    salesSide(famille) === "drinks" &&
+    /(?<= |^)(?:alcool\w*|vins?|bieres?|cocktails?|champagnes?|spiritueux|digestifs?|aperitifs?)(?= |$)/.test(n) &&
+    !/(?<= |^)(?:sans|non) alcool/.test(n)
+  );
+};
+
+/** Une limite lue dans la question : « plus de 500 € », « entre 200 et 500 € » (bornes comprises). */
+type Borne = { de?: string; a?: string; compris?: true };
+export const dansLaBorne = (x: D, { de, a, compris }: Borne): boolean =>
+  (!de || (a || compris ? x.gte(toDecimal(de)) : x.gt(toDecimal(de)))) &&
+  (!a || (de ? x.lte(toDecimal(a)) : x.lt(toDecimal(a))));
+export const borneDite = ({ de, a, compris }: Borne): string => {
+  const eur = (n: string) => formatEUR(Money.of(n));
+  return de && a
+    ? `entre ${eur(de)} et ${eur(a)}`
+    : de
+      ? `${compris ? "d'au moins" : "de plus de"} ${eur(de)}`
+      : `de moins de ${eur(a!)}`;
+};
+
 export const absent = (f: Figure) => f.value === null;
 
 /** « Brasserie : Hotte » dès que plusieurs établissements sont lus. */
 export const avecSite = (d: Demande, nom: string, texte: string) => (d.sites.length > 1 ? `${nom} : ${texte}` : texte);
+
+const frDate = (d: string) => d.split("-").reverse().join("/");
+/** « 02/11 au 08/11/26 » : tient dans une colonne de téléphone. */
+export const semaineCourte = (lundi: string) => {
+  const [de, a] = [frDate(lundi), frDate(addDaysIso(lundi, 6))];
+  return `${de.slice(0, 5)} au ${a.slice(0, 6)}${a.slice(8)}`;
+};
+export const nomMois = (j: string) =>
+  new Date(`${j}T12:00:00Z`).toLocaleDateString("fr-FR", { month: "long", year: "numeric" });
+/** Une année glissante, jusqu'à hier. */
+export const douzeMois = (d: Demande): PeriodeLue => {
+  const an = { from: addDaysIso(d.today, -365), to: addDaysIso(d.today, -1) };
+  return { nature: "plage", period: an, entiere: an, enCours: false, dit: "les douze derniers mois", parDefaut: true };
+};
+
+/** Les mois de la période, le premier et le dernier coupés à ses dates. */
+export function moisDe({ from: debut, to }: Period): Period[] {
+  const out: Period[] = [];
+  for (let from = debut; from <= to; from = addDaysIso(monthOf(from).to, 1)) {
+    const fin = monthOf(from).to;
+    out.push({ from, to: fin < to ? fin : to });
+  }
+  return out;
+}

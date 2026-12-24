@@ -262,6 +262,7 @@ export function EmployeeForm({
                 id="e-ss"
                 name="socialSecurity"
                 autoComplete="off"
+                data-secret
                 placeholder={masked?.socialSecurity ?? "15 caractères"}
                 aria-invalid={!!fe.socialSecurity}
               />
@@ -277,6 +278,7 @@ export function EmployeeForm({
                 id="e-iban"
                 name="iban"
                 autoComplete="off"
+                data-secret
                 placeholder={masked?.iban ?? "FR76…"}
                 aria-invalid={!!fe.iban}
               />

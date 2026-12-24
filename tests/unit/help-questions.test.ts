@@ -3,6 +3,9 @@ import { SALARIE_ANSWERS, SALARIE_GUIDES, guidesFor, searchHelp } from "@/lib/he
 
 /** Tour 5 de l'audit 360° (chantier 17) : questions tapées vite, sans accent, comme en plein service. */
 const QUESTIONS: Record<string, string[]> = {
+  "corriger-un-inventaire-valide": ["corriger un inventaire validé", "je me suis trompé dans l'inventaire"],
+  "voir-les-heures-qui-marchent": ["ventes par heure"],
+  "retrouver-un-fichier-retire": ["photo supprimée par erreur", "remettre un fichier"],
   "etre-au-calme-en-conge": ["notification en congé", "notifications pendant mes vacances"],
   "comprendre-un-stock-qui-ne-bouge-pas": ["stock faux", "le stock ne bouge pas après une livraison"],
   "signaler-un-avis-faux": ["avis injurieux", "supprimer un avis google"],
@@ -39,7 +42,12 @@ const QUESTIONS: Record<string, string[]> = {
   "numeroter-ou-marquer-un-pdf": ["filigrane", "numéroter les pages d'un pdf"],
   "relancer-une-publication": ["publication refusée par instagram", "publication instagram pas partie"],
   "retirer-un-equipement": ["machine remplacée", "équipement vendu"],
-  "remettre-une-ligne-annulee": ["corriger un accident", "extincteur retiré par erreur", "remettre un accident annulé"],
+  "remettre-une-ligne-annulee": [
+    "corriger un contrôle du registre",
+    "corriger un accident",
+    "extincteur retiré par erreur",
+    "remettre un accident annulé",
+  ],
   "comprendre-les-rappels-de-la-nuit": [
     "pourquoi je ne reçois pas de mail la nuit",
     "plusieurs rappels en un seul mail",
@@ -80,6 +88,8 @@ const QUESTIONS: Record<string, string[]> = {
   "savoir-qui-a-fait-un-changement": ["un serveur vole", "qui a modifié le planning", "qui a supprimé", "corbeille"],
   "suivre-une-fiche-de-fabrication": ["fiche de fabrication", "peser les ingredients"],
   "comprendre-un-message-derreur": [
+    "un collègue a modifié la fiche",
+    "fichier trop lourd",
     "bouton gris",
     "page blanche",
     "ça rame",
@@ -105,6 +115,7 @@ const QUESTIONS: Record<string, string[]> = {
   "trouver-son-prix-de-vente": ["combien vendre mon burger", "prix de vente conseillé"],
   "trouver-une-page": ["ctrl k", "rechercher une facture", "ou est la notice", "je suis perdu"],
   "deconnecter-un-appareil-perdu": [
+    "nouvelle connexion à mon compte",
     "j'ai perdu mon telephone",
     "on m'a volé mon iphone",
     "quelqu'un est entré sur mon compte",
@@ -273,6 +284,7 @@ const QUESTIONS: Record<string, string[]> = {
     "enlever l'acces d'un ancien",
   ],
   "choisir-ses-notifications": [
+    "mon téléphone sonne trop",
     "notification sur iphone",
     "son de notification",
     "trop de notifications",
@@ -336,7 +348,7 @@ const QUESTIONS: Record<string, string[]> = {
   "programmer-une-commande-habituelle": ["refaire la meme commande chaque lundi"],
   "annuler-une-commande": ["j'ai trop commandé"],
   "comparer-les-prix": ["fournisseur trop cher"],
-  "importer-une-mercuriale": ["prix du saumon"],
+  "importer-une-mercuriale": ["mercuriale par e-mail", "prix du saumon"],
   "voir-les-factures-a-payer": ["payer un fournisseur", "je dois combien"],
   "faire-un-inventaire": ["stock négatif", "compter le stock"],
   "creer-une-fiche-technique": [
@@ -368,7 +380,7 @@ const QUESTIONS: Record<string, string[]> = {
   "imprimer-laffichage-obligatoire": ["affiche licence alcool", "interdit de fumer"],
   "creer-les-fiches-de-poste": ["fiche de poste serveur"],
   "fixer-lobjectif-du-mois": ["objectif du mois"],
-  "trouver-un-numero-utile": ["contact supprimé par erreur", "numero du plombier"],
+  "trouver-un-numero-utile": ["ajouter un prestataire", "contact supprimé par erreur", "numero du plombier"],
   "faire-une-facture-client": ["faire une facture pour une entreprise"],
   "changer-son-mot-de-passe": ["mot de passe oublié", "j'arrive pas a me connecter"],
   "ajouter-un-restaurant": ["ouvrir un deuxieme restaurant"],

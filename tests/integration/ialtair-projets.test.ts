@@ -5,6 +5,7 @@ import type { AccessContext, Permission } from "@/lib/auth/permissions";
 import { PACKS, viewOf } from "@/lib/modules/packs";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { createInvoice, createSupplier } from "@/lib/services/purchasing/purchases";
+import { createExpense, setDoubleCountDecision } from "@/lib/services/finance/expenses";
 import { saveBudgets } from "@/lib/services/purchasing/purchase-budgets";
 import { createShift } from "@/lib/services/team/planning";
 import { createEmployee } from "@/lib/services/team/team";
@@ -194,6 +195,61 @@ describe("fin de période", () => {
   });
 });
 
+describe("ventes en retard", () => {
+  it("estime les jours qui ne sont pas arrivés au lieu de finir le mois trop bas (C19-153)", async () => {
+    const site = async (nom: string, fin: number) => {
+      const T = await makeTenant(nom);
+      const co = (await createCompany(T.ctx, { legalName: `${nom} SAS` })).id;
+      const e = (await createEstablishment(T.ctx, { companyId: co, name: nom })).id;
+      const jours: string[] = [];
+      for (let t = Date.UTC(2025, 10, 20); t <= Date.UTC(2026, 11, fin); t += 86_400_000)
+        jours.push(new Date(t).toISOString().slice(0, 10));
+      await vendre(T, e, jours);
+      return un("quel est mon chiffre d'affaires prévu ce mois-ci ?", T.ctx);
+    };
+    const [ajour, retard] = [await site("Ajour", 23), await site("Retard", 18)];
+    // 31 jours à 200 € HT, que les ventes du 19 au 23 soient arrivées ou non.
+    expect(plat(ajour.texte)).toContain("Environ 6 200,00 € HT");
+    expect(ajour.points!.join(" ")).not.toContain("seulement");
+    expect(plat(retard.texte)).toContain(
+      "Environ 6 200,00 € HT à la fin de la période : 3 600,00 € déjà faits et 2 600,00 € prévus",
+    );
+    expect(plat(retard.points![0]!)).toBe(
+      "Ventes reçues jusqu'au 18/12/2026 seulement : 1 000,00 € sont estimés pour les jours qui manquent.",
+    );
+  });
+});
+
+describe("résultat et salaires « prévus »", () => {
+  it("dit que le montant s'arrête à aujourd'hui, et seulement si on demande une prévision (C19-155)", async () => {
+    const debut = "Je ne prévois que le chiffre d'affaires. À ce jour : résultat estimé";
+    expect((await un("quel est mon bénéfice prévu ce mois-ci ?")).texte).toContain(debut);
+    expect((await un("quel est mon bénéfice ce mois-ci ?")).texte).not.toContain("Je ne prévois");
+    expect((await un("quel était mon bénéfice prévu en novembre ?")).texte).not.toContain("Je ne prévois");
+  });
+});
+
+describe("questions d'argent répondues à côté (C19-157 à C19-161)", () => {
+  it("dit ce qu'il reste après impôt, avant le montant de l'impôt", async () => {
+    const b = await un("combien il me reste après impôts en décembre ?");
+    expect(b.titre).toBe("Bénéfice après impôt estimé");
+    expect(b.texte).toContain("après impôt :");
+    expect((await un("combien d'impôt en décembre ?")).titre).toBe("Impôt sur les bénéfices estimé");
+  });
+  it("une charge « par mois » se lit sur un mois entier, et les charges variables sans les salaires", async () => {
+    expect((await un("combien me coûte le loyer par mois ?")).portee).toContain("novembre 2026");
+    const b = await un("mes charges variables ce mois-ci");
+    expect(b.titre).toBe("Charges variables");
+    expect(b.tableau?.lignes.map((l) => l[0]).join(" ") ?? "").not.toContain("Salaires");
+  });
+  it("envoie vers la bonne page : clients qui doivent, emprunts, abonnements", async () => {
+    const vers = async (q: string) => (await un(q)).liens?.[0]?.href;
+    expect(await vers("combien les clients me doivent ?")).toBe("/finance/factures/clients");
+    expect(await vers("quel est mon capital restant dû ?")).toBe("/finance/comptable");
+    expect(await vers("combien me coûtent mes abonnements ?")).toBe("/finance/abonnements");
+  });
+});
+
 describe("dates", () => {
   it("lit « le 22 décembre de l'an dernier » un an plus tôt, et non il y a deux jours", async () => {
     expect((await un("mon ca du 22 décembre l'an dernier")).portee).toContain("22 décembre 2025");
@@ -219,6 +275,53 @@ describe("achats", () => {
     const b = await un("quel est mon budget achats");
     expect(plat(b.texte)).toBe("0,00 € HT engagés sur 500,00 €. Aucun budget dépassé.");
     expect(b.tableau!.lignes).toHaveLength(1);
+  });
+  it("dit les marchandises notées en charges quand aucune facture détaillée ne les porte (C19-166)", async () => {
+    const charge = (category: "food" | "bank_fees", amountHt: string) =>
+      createExpense(B.ctx, {
+        establishmentId: estB,
+        category,
+        label: "Fictif",
+        periodStart: "2026-10-01",
+        periodEnd: "2026-10-31",
+        amountHt,
+        vatRate: "0",
+        dataStatus: "real_unvalidated",
+      });
+    const food = await charge("food", "3100");
+    await charge("bank_fees", "62");
+    const b = await un("combien d'achats en octobre ?", B.ctx);
+    expect(plat(b.texte)).toBe(
+      "3 100,00 € HT de marchandises dans vos charges. Aucune facture d'achat détaillée dans ALTAIR sur cette période.",
+    );
+    expect(b.certitude).toBe("partielle");
+    expect(b.liens![0]!.href).toContain("/finance/charges");
+    // Sans le droit de voir la finance, le montant des charges ne sort pas.
+    const sans = await un("combien d'achats en octobre ?", {
+      ...B.ctx,
+      role: "staff",
+      permissions: new Set<Permission>(["purchases.view"]),
+    });
+    expect(sans.texte).toBe("Aucune facture d'achat sur cette période.");
+    // Une facture détaillée en plus d'une charge gardée : les deux montants sont dits.
+    const s = (await createSupplier(B.ctx, { name: "Maraîcher Fictif" })).id;
+    await createInvoice(B.ctx, {
+      establishmentId: estB,
+      supplierId: s,
+      invoiceNumber: "OCT1",
+      invoiceDate: "2026-10-12",
+      lines: [
+        { label: "Tomates", quantity: "10", unit: "kg", unitPriceHt: "10", vatRate: "5,5", category: "food" },
+      ] as never,
+    });
+    await setDoubleCountDecision(B.ctx, { id: food.id, decision: "keep" });
+    const deux = await un("combien d'achats en octobre ?", B.ctx);
+    expect(plat(deux.texte)).toContain("100,00 € HT d'achats en 1 facture");
+    expect(plat(deux.points!.join(" "))).toMatch(/Vos charges comptent 3 [12]00,00 € HT de marchandises/);
+    // C19-165 : la charge est donnée à part, la réponse ne dit plus qu'elle ne sait pas l'isoler.
+    const frais = await un("combien de frais bancaires en octobre ?", B.ctx);
+    expect(plat(frais.texte)).toContain("62,00 € HT");
+    expect(frais.texte).not.toContain("je ne sais pas isoler");
   });
   it("trouve le produit qui a baissé, la boucherie sous le nom du boucher, et la liste des fournisseurs", async () => {
     const b = await un("quels produits ont baissé");

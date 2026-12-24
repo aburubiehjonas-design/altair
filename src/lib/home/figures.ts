@@ -154,7 +154,8 @@ export function dayFigure(
 export const CLOSED_WEEKDAY_WEEKS = 6;
 
 /**
- * Jour de fermeture habituel : le restaurant a vendu chacune des 6 dernières semaines, mais jamais ce jour de la semaine.
+ * Jour de fermeture habituel : le restaurant a vendu chacune des 6 dernières semaines, mais jamais ce jour de la semaine, ou
+ * une seule fois (C19-152 : le dimanche ouvert avant Noël faisait attendre des ventes tous les dimanches suivants).
  * Sans cette règle, un restaurant fermé le dimanche n'avait jamais de total de fin de mois (prévision « manquante »).
  */
 export function closedWeekdays(
@@ -167,13 +168,11 @@ export function closedWeekdays(
     Array.from({ length: 7 }, (_, d) => addDaysIso(before, -(w * 7 + d + 1))),
   );
   if (!weeks.every((days) => days.some((d) => mine.has(d)))) return new Set();
-  const sold = new Set(
-    weeks
-      .flat()
-      .filter((d) => mine.has(d))
-      .map(weekdayOf),
-  );
-  return new Set([0, 1, 2, 3, 4, 5, 6].filter((d) => !sold.has(d)));
+  const sold = weeks
+    .flat()
+    .filter((d) => mine.has(d))
+    .map(weekdayOf);
+  return new Set([0, 1, 2, 3, 4, 5, 6].filter((d) => sold.filter((x) => x === d).length <= 1));
 }
 
 /**
