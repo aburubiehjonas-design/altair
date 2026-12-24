@@ -48,10 +48,24 @@ const readKept = (key: string): Kept[] => {
 
 const SESSION =
   "Vous êtes déconnecté : votre pointage est gardé sur ce téléphone. Reconnectez-vous ici pour l'envoyer.";
+/** Refus d'un pointage gardé : il est sorti de la file, la personne doit le lire avant qu'il disparaisse. */
+type Refus = { id: string; text: string };
+const refusKey = (userId: string) => `${keptKey(userId)}:refus`;
+const readRefus = (key: string): Refus[] => {
+  try {
+    const v = JSON.parse(readStored(key) ?? "[]") as unknown;
+    return Array.isArray(v) ? (v as Refus[]) : [];
+  } catch {
+    return [];
+  }
+};
 const heure = (iso: string) =>
   new Date(iso)
     .toLocaleTimeString("fr-FR", { timeZone: "Europe/Paris", hour: "2-digit", minute: "2-digit" })
     .replace(":", " h ");
+
+const jour = (iso: string) =>
+  `du ${new Date(iso).toLocaleDateString("fr-FR", { timeZone: "Europe/Paris", day: "2-digit", month: "2-digit" })}`;
 
 /** ALTAIR a répondu mais n'a pas pu enregistrer (panne, pas un refus). */
 class Panne extends Error {}
@@ -92,6 +106,7 @@ export function PhonePunch({
   // Un pointage gardé compte déjà : après une arrivée sans réseau, la suite est la pause ou le départ, pas une 2e arrivée.
   const lastKept = queue.filter((x) => x.establishmentId === establishmentId).at(-1);
   const choices = lastKept ? allowedNext(lastKept.kind) : next;
+  const refused = useStored(refusKey(userId)) ? readRefus(refusKey(userId)) : [];
   const flushing = useRef<Promise<void> | null>(null);
   const flush = useCallback((): Promise<void> => {
     // Minuterie et retour du réseau peuvent tomber ensemble : un seul envoi à la fois.
@@ -106,15 +121,20 @@ export function PhonePunch({
           FLUSH_WAIT_MS,
         );
         const gone = new Set([...r.done, ...r.rejected.map((x) => x.id)]);
-        writeStored(keptKey(userId), JSON.stringify(readKept(keptKey(userId)).filter((x) => !gone.has(x.id))));
+        // Notés avant de vider la file. À part du message du pointage en cours, qui s'efface ou se remplace (AP-102).
         if (r.rejected.length) {
-          const x = r.rejected[0]!;
-          const k = list.find((y) => y.id === x.id);
-          setResult({
-            ok: false,
-            message: `Pointage gardé hors ligne refusé${k ? ` (« ${CLOCK_KIND_LABEL[k.kind]} » de ${heure(k.at)})` : ""} : ${x.message}`,
+          const added = r.rejected.map((x) => {
+            const k = list.find((y) => y.id === x.id);
+            return {
+              id: x.id,
+              text: `${k ? `« ${CLOCK_KIND_LABEL[k.kind]} » ${jour(k.at)} à ${heure(k.at)} : ` : ""}${x.message}`,
+            };
           });
-        } else if (r.done.length)
+          const before = readRefus(refusKey(userId)).filter((x) => !added.some((y) => y.id === x.id));
+          writeStored(refusKey(userId), JSON.stringify([...before, ...added].slice(-20)));
+        }
+        writeStored(keptKey(userId), JSON.stringify(readKept(keptKey(userId)).filter((x) => !gone.has(x.id))));
+        if (r.done.length)
           setResult({ ok: true, message: "Pointage gardé hors ligne envoyé : à valider par votre responsable." });
         if (gone.size) router.refresh();
       } catch (e) {
@@ -231,6 +251,32 @@ export function PhonePunch({
           {waiting > 1 ? `${waiting} pointages gardés` : "1 pointage gardé"} sur le téléphone : envoi au retour du
           réseau.
         </p>
+      )}
+      {refused.length > 0 && (
+        <div
+          role="alert"
+          className="rounded-tile border border-danger/25 bg-danger/8 px-4 py-3 text-sm text-danger"
+          data-phone-refused={refused.length}
+        >
+          <p className="font-semibold">
+            {refused.length > 1
+              ? `${refused.length} pointages gardés ont été refusés`
+              : "Un pointage gardé a été refusé"}
+          </p>
+          <ul className="mt-1 space-y-1">
+            {refused.map((x) => (
+              <li key={x.id}>{x.text}</li>
+            ))}
+          </ul>
+          <p className="mt-1">Prévenez votre responsable : il peut l&apos;ajouter à la main.</p>
+          <button
+            type="button"
+            className="mt-2 min-h-11 font-semibold underline"
+            onClick={() => writeStored(refusKey(userId), null)}
+          >
+            J&apos;ai compris
+          </button>
+        </div>
       )}
       {result && (
         <p

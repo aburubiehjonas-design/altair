@@ -114,7 +114,14 @@ export default async function OperationPage({ params }: { params: Promise<{ id: 
                     </option>
                   ))}
                 </select>
-                {t.purchaseInvoiceId && <input type="hidden" name="category" value="fournisseurs" />}
+                {t.purchaseInvoiceId && (
+                  <>
+                    <input type="hidden" name="category" value="fournisseurs" />
+                    <p className="mt-1 text-xs text-muted">
+                      Fixée par la facture rapprochée. Pour la changer, retirez d&apos;abord le rapprochement.
+                    </p>
+                  </>
+                )}
               </div>
               <div>
                 <Label htmlFor="o-note">Note</Label>

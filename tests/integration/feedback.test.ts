@@ -268,6 +268,36 @@ describe("Idées et demandes à ALTAIR", () => {
     expect((await getFeedback(staff, id)).thread.at(-1)!.body).toBe("Voilà.");
   });
 
+  it("« À traiter » : celui qui attend depuis le plus longtemps d'abord, pas la demande la plus ancienne (C14-067)", async () => {
+    const C = schema.feedbackComments,
+      F = schema.feedbackItems;
+    const day = (n: number) => new Date(Date.UTC(2020, 0, n, 9));
+    const make = async (title: string, created: Date, thread: [string, Date][]) => {
+      const { id } = await submitFeedback(staff, { kind: "question", title }, null);
+      await db
+        .update(F)
+        .set({ createdAt: created, firstResponseAt: thread.length ? created : null })
+        .where(eq(F.id, id));
+      for (const [kind, createdAt] of thread)
+        await db.insert(C).values({ organizationId: A.org.id, feedbackId: id, userId: staff.userId, kind, createdAt });
+      return id;
+    };
+    // Vieille demande, déjà répondue, dont le restaurant a réécrit deux fois ; demande plus récente, jamais répondue.
+    const old = await make("Vieille demande", day(1), [
+      ["commentaire", day(2)],
+      ["reponse", day(3)],
+      ["commentaire", day(20)],
+      ["commentaire", day(25)],
+    ]);
+    const waiting = await make("Jamais lue", day(10), []);
+    const { items } = await listRequests(altair.userId, { filter: "a-traiter" });
+    expect(items.slice(0, 2).map((i) => [i.id, i.waitingSince.toISOString()])).toEqual([
+      [waiting, day(10).toISOString()],
+      [old, day(20).toISOString()],
+    ]);
+    for (const id of [old, waiting]) await db.delete(F).where(eq(F.id, id));
+  });
+
   it("une première demande ne se classe pas sans réponse", async () => {
     const r = await submitFeedback(staff, { kind: "idee", title: "Jamais répondue" }, null);
     await rejects(closeWithoutAnswer(altair.userId, r.id, ""), "répondez-lui");

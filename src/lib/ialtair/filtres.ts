@@ -24,6 +24,8 @@ const STOCK = [
   new RegExp(`(?<= |^)rest(?:e|ent)(?: t il| t elle)?(?: encore)?(?: combien)?(?: assez)? ${DE} (.+)$`),
   new RegExp(`(?<= |^)combien ${DE} (.+?)(?= (?:il |me |nous |en )*(?:reste|stock))`),
   new RegExp(`(?<= |^)(?:stocks?|quantites?) (?:actuel(?:le)? )?${DE} (.+)$`),
+  // « Je n'ai plus de beurre » : le produit manque, son stock est ce qu'il faut montrer.
+  new RegExp(`(?<= |^)n (?:ai|a|avons) plus (?:de |d )(.+)$`),
   new RegExp(
     `(?<= |^)(?:ai je|a t on|j ai|on a|avons nous|y a t il|il y a) (?:encore |assez |toujours |plus )+${DE} (.+)$`,
   ),
@@ -134,6 +136,11 @@ const ENSEIGNES: Readonly<Record<string, string>> = {
 export function fournisseursDemandes(texte: string, noms: readonly string[]): string[] {
   const mots = new Set(texte.split(" "));
   const apres = new Set(/(?<= |^)chez (?:le |la |les |l )?(.+)$/.exec(texte)?.[1]?.split(" ").slice(0, 3) ?? []);
+  // « Payé à la boucherie », « commandé au primeur » : après un verbe d'achat, le métier désigne le fournisseur.
+  const metier = /(?<= |^)(?:achete|depense|paye|commande|regle|pris)\w* (?:\w+ )?(?:a la|a l|au) (\w+)/.exec(
+    texte,
+  )?.[1];
+  if (metier && METIERS.has(metier)) apres.add(metier);
   for (const w of mots) if (Object.hasOwn(ENSEIGNES, w)) apres.add(ENSEIGNES[w]!);
   return noms.filter((n) => {
     const nom = normaliser(n);
@@ -163,6 +170,12 @@ export function chezQui(texte: string): string | null {
     /(?<= |^)(?:ma|la|notre) (?:derniere )?commande ([a-z][a-z0-9]{2,}) (?:est|a|arrive|part|sera|n est)(?= |$)/.exec(
       texte,
     );
+  // « Payé à la boucherie » : le métier dit le fournisseur.
+  const metier =
+    /(?<= |^)(?:achete|depense|paye|commande|regle|pris)\w* (?:\w+ )?(?:a la|a l|au) (boucherie|boulangerie|poissonnerie|cremerie|fromagerie|brasserie|cave)(?= |$)/.exec(
+      texte,
+    );
+  if (metier) return metier[1]!;
   return n && !/^(?:qui|que|elle|fournisseurs?|payer|hier|demain|urgente|recurrente|groupee)$/.test(n[1]!)
     ? n[1]!
     : null;
