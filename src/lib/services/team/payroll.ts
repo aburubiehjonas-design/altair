@@ -47,7 +47,7 @@ export type PayrollRow = {
    * Jours comptés : shift validé, pointage, planning (à défaut, non confirmé). `plannedPast` : jours d'après le planning
    * déjà passés (seuls ceux-là sont « non confirmés » ; un jour à venir n'a pas encore pu être pointé, audit RH 21/12 RH-05).
    */
-  days: { validated: number; clock: number; planned: number; plannedPast: number };
+  days: { validated: number; clock: number; planned: number; plannedPast: number; firstPlannedPast?: string };
   /** Minutes prévues au planning pour les jours à venir (aujourd'hui compris), déjà dans `workedMin` (RH-05). */
   upcomingMin: number;
   /** Minutes travaillées entre 22 h et 7 h (période de nuit HCR, RH-02). */
@@ -101,7 +101,7 @@ export async function payrollToConfirm(
   establishmentId: string,
   month: string,
   dbx: DB = defaultDb,
-): Promise<{ name: string; plannedPast: number; pendingClock: number }[]> {
+): Promise<{ name: string; plannedPast: number; pendingClock: number; firstPlannedPast?: string }[]> {
   assertPayrollRead(ctx);
   await requireEstablishment(ctx, establishmentId, dbx);
   if (!/^(19|20|21)\d{2}-(0[1-9]|1[0-2])$/.test(month)) throw new PayrollError("Mois invalide.");
@@ -153,18 +153,22 @@ export async function payrollToConfirm(
   ] as const);
   const cell = (employeeId: string, day: string) => `${employeeId}|${day}`;
   const eventsBy = groupBy(events, (e) => cell(e.employeeId, e.day));
-  const out = new Map<string, { plannedPast: number; pendingClock: number }>();
+  const out = new Map<string, { plannedPast: number; pendingClock: number; firstPlannedPast?: string }>();
   const add = (id: string, plannedPast: number, pendingClock: number) => {
     if (!plannedPast && !pendingClock) return;
     const r = out.get(id) ?? { plannedPast: 0, pendingClock: 0 };
-    out.set(id, { plannedPast: r.plannedPast + plannedPast, pendingClock: r.pendingClock + pendingClock });
+    out.set(id, { ...r, plannedPast: r.plannedPast + plannedPast, pendingClock: r.pendingClock + pendingClock });
   };
   for (const e of events) add(e.employeeId, 0, e.status === "a_valider" ? 1 : 0);
   // Une journée ne compte « d'après le planning » que si elle est passée et a un shift : les autres ne sont pas calculées.
   const past = shifts.flatMap((s) => (s.employeeId && s.date < today ? [{ ...s, employeeId: s.employeeId }] : []));
   for (const [k, mine] of groupBy(past, (s) => cell(s.employeeId, s.date))) {
     const h = chooseDayMinutes(mine, eventsBy.get(k) ?? [], { plannedFallback: "any" });
-    add(mine[0]!.employeeId, h.method === "planning" && h.minutes > 0 ? 1 : 0, 0);
+    if (h.method !== "planning" || h.minutes <= 0) continue;
+    const { employeeId, date } = mine[0]!;
+    add(employeeId, 1, 0);
+    const r = out.get(employeeId)!;
+    if (!r.firstPlannedPast || date < r.firstPlannedPast) r.firstPlannedPast = date;
   }
   if (!out.size) return [];
   const people = await dbx
@@ -174,7 +178,12 @@ export async function payrollToConfirm(
   return people
     .map((p) => ({ name: fullName(p), team: p.team, ...out.get(p.id)! }))
     .sort((a, b) => a.team.localeCompare(b.team) || a.name.localeCompare(b.name))
-    .map(({ name, plannedPast, pendingClock }) => ({ name, plannedPast, pendingClock }));
+    .map(({ name, plannedPast, pendingClock, firstPlannedPast }) => ({
+      name,
+      plannedPast,
+      pendingClock,
+      ...(firstPlannedPast ? { firstPlannedPast } : {}),
+    }));
 }
 
 /** Tableau de préparation de paie d'un mois (« AAAA-MM ») pour un établissement. */
@@ -441,8 +450,10 @@ export async function payrollMonth(ctx: AccessContext, establishmentId: string, 
           else if (worked > 0 && h.method === "planning") {
             row.days.planned++;
             if (halfAbsentShifts.size && mine.some((s) => halfAbsentShifts.has(s.id))) row.halfAbsentDays.push(day);
-            if (day < today) row.days.plannedPast++;
-            else row.upcomingMin += worked;
+            if (day < today) {
+              row.days.plannedPast++;
+              if (!row.days.firstPlannedPast || day < row.days.firstPlannedPast) row.days.firstPlannedPast = day;
+            } else row.upcomingMin += worked;
           }
           if (worked > 0) {
             row.nightMin += dayNightMinutes(mine, ev, h);

@@ -399,6 +399,8 @@ async function planningAndHoursItems(
   if (!p) return out;
   const unconfirmed = p.filter((r) => r.plannedPast > 0);
   const days = unconfirmed.reduce((t, r) => t + r.plannedPast, 0);
+  // Le bouton ouvre la première journée à confirmer : il ouvrait celle du jour, où il n'y a rien à faire.
+  const firstDay = unconfirmed.flatMap((r) => r.firstPlannedPast ?? []).sort()[0];
   if (days)
     out.push({
       key: "heures-a-confirmer",
@@ -408,7 +410,7 @@ async function planningAndHoursItems(
         .slice(0, 4)
         .map((r) => r.name)
         .join(", ")}${unconfirmed.length > 4 ? "…" : ""})`,
-      href: `/pointeuse/emargement${e}`,
+      href: `/pointeuse/emargement${e}${firstDay ? `&d=${firstDay}` : ""}`,
       action: "Émargement",
     });
   const pending = p.reduce((t, r) => t + r.pendingClock, 0);

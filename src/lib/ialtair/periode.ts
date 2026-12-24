@@ -135,7 +135,13 @@ export function periodeImpossible(texte: string, today: string): string | null {
   return a > b ? inverse(frCourt(a), frCourt(b)) : null;
 }
 
+/** « Le 24 décembre de l'an dernier » : la date sans année prend celle de l'an dernier. */
+const AN_DERNIER = / (?:(?:de |d )?l )?(?:an|annee) (?:dernier|derniere|passe|passee|precedente?)(?= |$)/;
+const JOUR_SANS_AN = new RegExp(`(?<= |^)((?:1er|\\d{1,2}) (?:${M}))(?! (?:20)?\\d\\d(?= |$))(?= |$)`, "g");
+
 export function lirePeriode(texte: string, today: string, futur = false): PeriodeLue | null {
+  if (AN_DERNIER.test(texte) && texte.search(JOUR_SANS_AN) >= 0 && !/(?<= |^)(?:que|qu|rapport|contre) /.test(texte))
+    return lirePeriode(texte.replace(AN_DERNIER, "").replace(JOUR_SANS_AN, `$1 ${annee(today) - 1}`), today, futur);
   const q = ` ${texte} `;
   const has = (re: string) => new RegExp(` (?:${re})(?= )`).exec(q);
   const hier = addDaysIso(today, -1);

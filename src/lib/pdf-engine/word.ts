@@ -6,16 +6,22 @@ import { createHash } from "node:crypto";
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { PDFDocument } from "pdf-lib";
+import { loadImageSafe } from "@/lib/images/safe-image";
 import { pdfLibCanLoad } from "@/lib/files/pdf-sandbox";
 import { docx, type Section } from "./docx";
-import { reportStep, runEngine } from "./exec";
+import { PdfEngineError, reportStep, runEngine } from "./exec";
+import { assertLang, eraseImages, ocrImageFile, pageForOcr, qpdfOk, type OcrWord } from "./helpers";
+import { OCR_MAX_PAGES_PER_JOB } from "./limits";
 import { listImages, type PageImage } from "./page-objects";
 import { rasterRgba, renderPage, renderPages, type Raster } from "./page-raster";
 import type { PreparedPdf } from "./prepare";
-import { RULES_DPI, pageRules } from "./ruled";
+import { RULES_DPI, pageRules, ruledTables, type Rules } from "./ruled";
+import { drawnWords, findDrawings } from "./drawings";
+import type { PlacedWord } from "./rows";
+import { scanLayout } from "./scan-words";
 import { textFreeCopy } from "./text-edit";
 import { uprightText } from "./upright";
-import { pageItems, paperOf, parseStyles, type PlacedImage, type WordPage } from "./word-layout";
+import { isDark, pageItems, paperOf, parseStyles, type PlacedImage, type WordPage } from "./word-layout";
 
 const ZOOM = 3;
 const IMAGE_DPI = 200;
@@ -41,7 +47,7 @@ async function imagesOf(path: string): Promise<Where[]> {
 }
 
 /** Morceau d'une page rendue : l'image telle qu'elle se voit, rognée et avec sa transparence. */
-async function crop(page: Raster, m: PageImage) {
+async function crop(page: Raster, m: { x: number; y: number; w: number; h: number }, scan = false) {
   const { createCanvas, ImageData } = await import("@napi-rs/canvas");
   const x = Math.max(0, Math.round(m.x * page.width));
   const y = Math.max(0, Math.round(m.y * page.height));
@@ -52,6 +58,12 @@ async function crop(page: Raster, m: PageImage) {
   const data = new Uint8Array(w * h * page.per);
   for (let r = 0; r < h; r++)
     data.set(page.data.subarray((y + r) * row + x * page.per, (y + r) * row + (x + w) * page.per), r * w * page.per);
+  if (scan) {
+    // Papier grisé d'un scan ramené au blanc de la page Word.
+    const levels = data.filter((_, i) => i % 41 === 0).sort();
+    const paper = Math.max(160, levels[Math.floor(levels.length * 0.6)] ?? 255) - 6;
+    for (let i = 0; i < data.length; i++) data[i] = Math.min(255, (data[i]! * 255) / paper);
+  }
   const c = createCanvas(w, h);
   c.getContext("2d").putImageData(new ImageData(rasterRgba({ width: w, height: h, per: page.per, data }), w, h), 0, 0);
   const png = await c.encode("png");
@@ -61,14 +73,13 @@ async function crop(page: Raster, m: PageImage) {
     : { bytes: new Uint8Array(await c.encode("jpeg", 88)), ext: "jpg" as const };
 }
 
-async function placeImages(dir: string, p: PreparedPdf, pages: WordPage[]): Promise<number> {
-  const all = (await imagesOf(p.viewPath)).filter((m) => {
+async function placeImages(dir: string, p: PreparedPdf, pages: WordPage[], scans: Set<number>): Promise<number> {
+  const shown = (await imagesOf(p.viewPath)).filter((m) => {
     const page = pages[m.page - 1];
     if (!page || m.w * page.w < 6 || m.h * page.h < 6) return false;
     // Fond de page, ou scan sous un texte déjà lu : il prendrait toute la page à lui seul.
     return !page.blocks.length || m.w * m.h < 0.8;
   });
-  const kept = all.slice(0, MAX_IMAGES);
   const under = (m: Where) => {
     const page = pages[m.page - 1]!;
     return page.blocks.flat(2).some((w) => {
@@ -76,6 +87,9 @@ async function placeImages(dir: string, p: PreparedPdf, pages: WordPage[]): Prom
       return x > m.x && x < m.x + m.w && y > m.y && y < m.y + m.h;
     });
   };
+  // Page scannée en une ou plusieurs bandes : son texte a été lu, l'image de ce texte ferait double emploi.
+  const all = shown.filter((m) => !scans.has(m.page) || !under(m));
+  const kept = all.slice(0, MAX_IMAGES);
   // Un texte posé sur une image est repris comme texte : l'image est alors prise sans lui.
   let bare = p.viewPath;
   if (kept.some(under)) {
@@ -107,6 +121,104 @@ async function placeImages(dir: string, p: PreparedPdf, pages: WordPage[]): Prom
   return all.length - kept.length;
 }
 
+/**
+ * Pages sans texte lues par OCR, et remises droites. Une page dont on ne tire presque rien (photo, page blanche) garde son
+ * image.
+ */
+async function readScans(dir: string, source: PreparedPdf, path: string, pages: { blocks: PlacedWord[][][] }[]) {
+  const bare = pages.flatMap((p, i) => (p.blocks.length ? [] : [i + 1]));
+  const words = new Map<number, { width: number; list: OcrWord[] }>();
+  if (bare.length > OCR_MAX_PAGES_PER_JOB) {
+    if (bare.length < pages.length) return { path, words };
+    throw new PdfEngineError(
+      `${bare.length} pages scannées à lire, ${OCR_MAX_PAGES_PER_JOB} au plus en une fois : divisez le document.`,
+    );
+  }
+  if (bare.length) await assertLang(dir, "fra+eng");
+  const turns: string[] = [];
+  for (const [i, n] of bare.entries()) {
+    reportStep(`Lecture de la page scannée ${i + 1} sur ${bare.length}`);
+    const page = await pageForOcr(dir, { ...source, viewPath: path }, n);
+    const read = await ocrImageFile(dir, page.path, "fra+eng", n);
+    const { width } = await loadImageSafe(await readFile(page.path));
+    await eraseImages(dir, `ocr-${n}`);
+    if (read.words.filter((w) => w.conf >= 60 && /[\p{L}\d]{2}/u.test(w.text)).length < 3) continue;
+    words.set(n, { width, list: read.words });
+    if (page.turn) turns.push(`--rotate=+${page.turn}:${n}`);
+  }
+  if (!turns.length) return { path, words };
+  const out = join(dir, "scans-droits.pdf");
+  await qpdfOk(dir, [path, ...turns, out], "remettre droites les pages scannées");
+  return { path: out, words };
+}
+
+/** Dessins d'une page, hors de ses images et de ses tableaux tracés. Un graphique à quadrillage n'est pas un tableau. */
+function drawingsOf(page: WordPage, rules: Rules | undefined, image: Raster, paper: string | null, scan: boolean) {
+  const tables = rules ? ruledTables(page.blocks.flat(2), rules) : [];
+  const filled = tables.filter((g) => {
+    const cells = g.rows.flatMap((r) => r.cells).filter((c) => c.start);
+    return cells.filter((c) => c.words.length).length > 0.25 * cells.length;
+  });
+  const skip = [
+    ...page.images.map((m) => ({ x0: m.x, y0: m.y, x1: m.x + m.w, y1: m.y + m.h })),
+    ...filled.map((g) => ({ x0: g.xs[0]!, y0: g.y0, x1: g.xs.at(-1)!, y1: g.y1 })),
+  ];
+  return findDrawings(image, RULES_DPI / 72, page.blocks.flat(), rules, skip, paper, scan ? 70 : undefined);
+}
+
+/** Traits de chaque page, et ses dessins repris en images avec leurs étiquettes, qui quittent alors le texte courant. */
+async function takeDrawings(
+  dir: string,
+  path: string,
+  pages: WordPage[],
+  paper: (page: number) => string | null,
+  scans: Set<number>,
+) {
+  const rules = new Map<number, Rules>();
+  const drawn: string[] = [];
+  let drawings = 0;
+  for (let from = 1; from <= pages.length; from += BATCH) {
+    reportStep(`Recherche des tableaux et des dessins, page ${from} sur ${pages.length}`);
+    const seen = await renderPages(dir, path, [[from, Math.min(pages.length, from + BATCH - 1)]], RULES_DPI);
+    for (const [n, image] of seen) {
+      const page = pages[n - 1]!;
+      const words = page.blocks.flat(2);
+      const all = pageRules(words, image, page.w, page.h);
+      if (all) rules.set(n, all);
+      const seenHere = words.length ? drawingsOf(page, all, image, paper(n), scans.has(n)) : null;
+      page.panels = seenHere?.panels ?? [];
+      const found = seenHere?.drawings ?? [];
+      const sharp = found.length ? await renderPage(dir, path, n, IMAGE_DPI, false) : null;
+      if (!sharp) continue;
+      for (const b of found) {
+        const at = { x: b.x0, y: b.y0, w: b.x1 - b.x0, h: b.y1 - b.y0 };
+        const cut = await crop(
+          sharp,
+          { x: at.x / page.w, y: at.y / page.h, w: at.w / page.w, h: at.h / page.h },
+          page.scan,
+        );
+        if (!cut) continue;
+        const taken = drawnWords(words, [b]);
+        const alt = [...taken].map((w) => w.text).join(" ");
+        page.images.push({ ...at, ...cut, alt });
+        drawn.push(alt);
+        drawings++;
+        page.blocks = page.blocks
+          .map((x) => x.map((l) => l.filter((w) => !taken.has(w))).filter((l) => l.length))
+          .filter((x) => x.length);
+        const free = (x: number, y: number) => x < b.x0 || x > b.x1 || y < b.y0 || y > b.y1;
+        const left = rules.get(n);
+        if (left)
+          rules.set(n, {
+            across: left.across.filter((r) => free((r.from + r.to) / 2, r.at)),
+            down: left.down.filter((r) => free(r.at, (r.from + r.to) / 2)),
+          });
+      }
+    }
+  }
+  return { rules, drawings, drawn: drawn.join(" ") };
+}
+
 /** Marges communes aux pages d'une même taille : là où commence et finit vraiment le contenu. */
 function marginOf(pages: WordPage[]): Section["margin"] {
   const [{ w, h }] = pages as [WordPage];
@@ -136,9 +248,19 @@ export async function editableWord(
   dir: string,
   source: PreparedPdf,
   title: string,
-): Promise<{ file: string; tables: number; images: number; left: number }> {
+): Promise<{
+  file: string;
+  tables: number;
+  images: number;
+  left: number;
+  drawings: number;
+  drawn: string;
+  scans: number;
+  read: string;
+}> {
   const upright = await uprightText(dir, source.viewPath);
-  const p = { ...source, viewPath: upright.path };
+  const scans = await readScans(dir, source, upright.path, upright.pages);
+  const p = { ...source, viewPath: scans.path };
   const layout = upright.pages;
   const html = await runEngine(
     "pdftohtml",
@@ -151,13 +273,32 @@ export async function editableWord(
   // Page tournée : Poppler donne la taille de la page droite, mais pose les mots dans la page affichée.
   const shown = await renderPages(dir, p.viewPath, [[1, pages.length]], 9);
   // Fond de couleur commun à toutes les pages : c'est la couleur du document, pas celle de chaque paragraphe.
-  const papers = new Set(pages.map((_, i) => paperOf(shown.get(i + 1))));
+  const papers = new Set(pages.map((_, i) => (scans.words.has(i + 1) ? null : paperOf(shown.get(i + 1)))));
   const paper = papers.size === 1 ? [...papers][0]! : null;
   for (const [n, r] of shown) {
     const page = pages[n - 1]!;
     if (r.width > r.height !== page.w > page.h) [page.w, page.h] = [page.h, page.w];
   }
-  const left = await placeImages(dir, p, pages);
+  const read: string[] = [];
+  for (const [n, words] of scans.words) {
+    const page = pages[n - 1]!;
+    const seen = await renderPage(dir, p.viewPath, n, RULES_DPI, false);
+    const scale = page.w / words.width;
+    Object.assign(
+      page,
+      scanLayout(words.list, scale, (b) => !!seen && isDark(seen, RULES_DPI / 72, b)),
+      { scan: true },
+    );
+    read.push(...page.blocks.flat(2).map((w) => w.text));
+  }
+  const left = await placeImages(dir, p, pages, new Set(scans.words.keys()));
+  const { rules, drawings, drawn } = await takeDrawings(
+    dir,
+    p.viewPath,
+    pages,
+    (n) => paperOf(shown.get(n)),
+    new Set(scans.words.keys()),
+  );
 
   const groups: { from: number; pages: WordPage[] }[] = [];
   pages.forEach((page, i) => {
@@ -178,9 +319,8 @@ export async function editableWord(
       const seen = await renderPages(dir, p.viewPath, [[first, first + part.length - 1]], RULES_DPI);
       for (const [i, page] of part.entries()) {
         const image = seen.get(first + i);
-        const rules = image && pageRules(page.blocks.flat(2), image, page.w, page.h);
-        const items = pageItems(page, rules, image && { image, scale: RULES_DPI / 72, paper }, margin);
-        tables += items.filter((x) => x.kind === "table").length;
+        const items = pageItems(page, rules.get(first + i), image && { image, scale: RULES_DPI / 72, paper }, margin);
+        tables += items.filter((x) => x.kind === "table" && x.rows.length > 1).length;
         section.pages.push(items);
       }
     }
@@ -188,5 +328,6 @@ export async function editableWord(
   }
   const file = join(dir, "document.docx");
   await writeFile(file, docx(sections, title, paper));
-  return { file, tables, images: pages.reduce((n, x) => n + x.images.length, 0), left };
+  const images = pages.reduce((n, x) => n + x.images.length, 0) - drawings;
+  return { file, tables, images, left, drawings, drawn, scans: scans.words.size, read: read.join(" ") };
 }

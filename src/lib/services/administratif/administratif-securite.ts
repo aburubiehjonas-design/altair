@@ -3,7 +3,7 @@
  * (DUERP) à relire, action de prévention dépassée. Une seule liste, lue par l'accueil « À faire » et par la cloche. Un contrôle
  * jamais déposé n'est pas rappelé : la page Contrôles le montre déjà.
  */
-import { and, eq, gt, isNotNull, isNull, or, sql } from "drizzle-orm";
+import { and, eq, gt, isNull, or, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { chacun } from "@/lib/ops/chacun";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
@@ -107,6 +107,22 @@ async function remindersOf(
       href,
       action: "Voir",
     });
+  if (duerp?.draft)
+    out.push({
+      key: "duerp-publier",
+      label:
+        duerp.draft === "jamais"
+          ? "Document unique (DUERP) commencé, jamais publié"
+          : "Document unique (DUERP) modifié, à publier",
+      detail:
+        duerp.draft === "jamais"
+          ? "un contrôleur demande une version publiée"
+          : `dernière version du ${fr(duerp.publishedOn!)}, sans vos changements`,
+      late: false,
+      date: null,
+      href,
+      action: "Publier",
+    });
   if (duerp?.old)
     out.push({
       key: "duerp-relire",
@@ -195,9 +211,7 @@ export async function runSafetyReminders(now: Date, hour: number, dbx: DB = defa
     .where(
       or(
         has(sql`select 1 from ${B} where ${and(eq(B.establishmentId, E.id), isNull(B.archivedAt))}`),
-        has(
-          sql`select 1 from ${R} where ${and(eq(R.establishmentId, E.id), isNull(R.archivedAt), isNotNull(R.actionDue))}`,
-        ),
+        has(sql`select 1 from ${R} where ${and(eq(R.establishmentId, E.id), isNull(R.archivedAt))}`),
         has(sql`select 1 from ${V} where ${eq(V.establishmentId, E.id)}`),
         has(sql`select 1 from ${G} where ${and(eq(G.establishmentId, E.id), isNull(G.cancelledAt))}`),
       ),
