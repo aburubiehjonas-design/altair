@@ -7,7 +7,7 @@
  */
 import { connexionInchangee, connexionTenue } from "@/lib/services/core/sync-journal";
 import { randomBytes } from "node:crypto";
-import { and, asc, eq, gte, isNotNull, lte, notInArray } from "drizzle-orm";
+import { and, asc, eq, gte, isNotNull, lte, notInArray, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { organisationOuverte } from "@/lib/services/core/access";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
@@ -192,10 +192,13 @@ export async function chooseMetaAdAccount(
   const cfg = (row?.publicConfig ?? {}) as AdsConfig;
   const a = cfg.accounts?.find((x) => x.id === accountId);
   if (!row || !a) throw new AdsError("Compte publicitaire introuvable : reliez de nouveau la publicité Meta.");
-  await dbx
+  // Publicité reliée de nouveau entre l'affichage et le choix (C12-053) : la nouvelle liaison n'est pas écrasée.
+  const [fait] = await dbx
     .update(IC)
     .set({ publicConfig: { ...cfg, accountId: a.id, accountName: a.name, currency: a.currency }, lastSyncAt: null })
-    .where(eq(IC.id, row.id));
+    .where(connexionInchangee(row))
+    .returning({ id: IC.id });
+  if (!fait) throw new AdsError("La publicité Meta vient d'être reliée de nouveau : rechargez la page et choisissez.");
   await writeAudit(dbx, {
     organizationId: ctx.organizationId,
     userId: ctx.userId,
@@ -358,7 +361,8 @@ export async function syncAdSpend(today: string, now = new Date(), dbx: DB = def
       await dbx
         .update(IC)
         .set({ lastError: msg, lastSyncAt: now, ...(stop ? { status: "error" as const } : {}) })
-        .where(connexionInchangee(c));
+        // Autre compte choisi pendant la lecture (C12-054) : l'erreur de l'ancien ne retarde pas le nouveau.
+        .where(and(connexionInchangee(c), sql`${IC.publicConfig}->>'accountId' = ${cfg.accountId}`));
     }
   }
   return out;

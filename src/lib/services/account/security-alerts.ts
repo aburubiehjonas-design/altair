@@ -116,6 +116,7 @@ export async function noticeAccountChange(
     title: what,
     body: `Le ${when}, ${from}.${detail} Si c'était vous, rien à faire. Sinon, prévenez tout de suite le responsable de votre restaurant.`,
     href: "/profil",
+    emailToujours: true,
     email: ({ firstName, cfg }) => ({
       subject: `${what} (ALTAIR)`,
       text: [

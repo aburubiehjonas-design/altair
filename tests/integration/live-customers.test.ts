@@ -175,6 +175,10 @@ describe("fiches clients", () => {
     });
     await setReservationStatus(A.ctx, r.reservation.id, "no_show");
     const list = await listCustomers(A.ctx, { today: DAY });
+    // Page au-delà de la dernière (adresse gardée) : la dernière page, jamais une liste vide (C04-108).
+    const far = await listCustomers(A.ctx, { today: DAY, page: 999 });
+    expect(far.page).toBe(list.pages);
+    expect(far.rows.length).toBeGreaterThan(0);
     const lem = list.rows.find((c) => c.lastName === "Lemoine")!;
     expect(lem).toMatchObject({ bookings: 2, visits: 1, noShows: 1, lastVisit: DAY });
     expect((await listCustomers(A.ctx, { today: DAY, q: "06 11" })).rows.map((c) => c.lastName)).toEqual(["Lemoine"]);

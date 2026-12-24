@@ -7,10 +7,12 @@ import { runPennylaneChanges } from "@/lib/services/finance/pennylane-changes";
 import {
   AWAITING_ACCESS,
   TOO_LATE,
+  cancelPost,
   refreshSocialStats,
   retryPost,
   runSocialPublisher,
   saveMetaConnection,
+  updatePost,
 } from "@/lib/services/marketing/social";
 import { expireGoogleDrafts } from "@/lib/services/marketing/google-posts";
 import type { MetaFetcher } from "@/lib/social/meta";
@@ -180,13 +182,103 @@ describe("geste ou panne pendant la passe (C12-046 à C12-048)", () => {
     expect(envoyes).toHaveLength(1);
     expect(await read(id!)).toMatchObject({
       status: "echec",
-      external: {},
+      external: { incertain_facebook: { id: "facebook" } },
       lastError: expect.stringMatching(/peut-être déjà en ligne/),
     });
     expect(await notifs(B)).toHaveLength(1);
     await retryPost(B.ctx, id!);
     expect(await runSocialPublisher(plusTard(17), URL_SITE, db, f)).toMatchObject({ published: 1 });
     expect((await read(id!)).external).toEqual({ facebook: { id: "4242", permalink: null } });
+  });
+
+  /** Page reliée à Instagram ; `repond` décide de chaque envoi (POST), les lectures réussissent. */
+  const deuxReseaux = async (repond: (url: string) => Promise<unknown> | unknown, envoyes: string[]) => {
+    await db
+      .update(IC)
+      .set({
+        publicConfig: { pageId: "123456789", pageName: "P", igUserId: "777", igUsername: "p", tokenHint: "xxxx" },
+      })
+      .where(eq(IC.establishmentId, relie));
+    const f: MetaFetcher = async (url, init) => {
+      if (init.method === "POST") envoyes.push(url);
+      const r = init.method === "POST" ? await repond(url) : null;
+      const b = r ?? { id: "4242", post_id: "4242", status_code: "FINISHED" };
+      return { status: (b as { error?: unknown }).error ? 400 : 200, text: async () => JSON.stringify(b) };
+    };
+    return f;
+  };
+  const LIMITE = { error: { code: 4, message: "limite atteinte" } };
+  const surFacebook = (l: string[]) => l.filter((u) => !u.includes("/777/")).length;
+
+  it("Facebook sans réponse, Instagram en limite : Facebook n'est envoyé qu'une fois (C12-054)", async () => {
+    const envoyes: string[] = [];
+    const f = await deuxReseaux((url) => {
+      if (url.includes("/777/")) return LIMITE;
+      throw new Error("délai dépassé");
+    }, envoyes);
+    const [id] = await add(post(B, relie, { networks: ["facebook", "instagram"] }));
+    for (let i = 0; i < 4; i++) await runSocialPublisher(NOW, URL_SITE, db, f);
+    expect(surFacebook(envoyes)).toBe(1);
+    expect(await read(id!)).toMatchObject({
+      status: "echec",
+      lastError: expect.stringMatching(/Facebook : .*peut-être déjà en ligne/),
+    });
+  });
+
+  it("annulée pendant qu'Instagram échoue : reste publiée en partie, rien ne repart (C12-054)", async () => {
+    const envoyes: string[] = [];
+    let id = "";
+    const f = await deuxReseaux(async (url) => {
+      if (!url.includes("/777/")) return null;
+      await cancelPost(B.ctx, id);
+      return LIMITE;
+    }, envoyes);
+    [id] = (await add(post(B, relie, { networks: ["facebook", "instagram"] }))) as [string];
+    await runSocialPublisher(NOW, URL_SITE, db, f);
+    const n = envoyes.length;
+    await runSocialPublisher(NOW, URL_SITE, db, f);
+    expect(envoyes).toHaveLength(n);
+    expect(await read(id)).toMatchObject({ status: "partiel", external: { facebook: { id: "4242" } } });
+  });
+
+  it("corrigée et déplacée pendant l'envoi sur Facebook : Instagram attend la nouvelle version (C12-054)", async () => {
+    const envoyes: string[] = [];
+    let id = "";
+    const f = await deuxReseaux(async (url) => {
+      if (!url.includes("/777/"))
+        await updatePost(B.ctx, id, {
+          networks: ["facebook", "instagram"],
+          caption: "Version corrigée",
+          scheduledAt: "2027-06-01T10:00",
+        });
+      return null;
+    }, envoyes);
+    [id] = (await add(post(B, relie, { networks: ["facebook", "instagram"] }))) as [string];
+    await runSocialPublisher(NOW, URL_SITE, db, f);
+    expect(envoyes.some((u) => u.includes("/777/"))).toBe(false);
+    expect(await read(id)).toMatchObject({
+      status: "planifie",
+      caption: "Version corrigée",
+      external: { facebook: { id: "4242" } },
+    });
+    const apres = await runSocialPublisher(new Date("2027-06-01T09:00:00Z"), URL_SITE, db, f);
+    expect(apres).toMatchObject({ published: 1 });
+    expect(surFacebook(envoyes)).toBe(1);
+  });
+
+  it("envoi interrompu puis Meta débranché un jour : « regardez sur le réseau », pas « non parue » (C12-054)", async () => {
+    const [id] = await add(
+      post(A, sansMeta, {
+        scheduledAt: ago(30),
+        updatedAt: ago(30),
+        external: { envoi_en_cours: { id: "facebook", at: ago(30).toISOString() } },
+      }),
+    );
+    await runSocialPublisher(NOW, URL_SITE, db);
+    expect(await read(id!)).toMatchObject({
+      status: "echec",
+      lastError: expect.stringMatching(/peut-être déjà en ligne/),
+    });
   });
 
   const enPanne = async (table: string, condition: string, run: () => Promise<unknown>) => {

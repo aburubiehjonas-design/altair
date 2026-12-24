@@ -73,6 +73,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
         {profile.linked && (
           <XhsPublishSteps
             id={p.id}
+            establishmentId={p.establishmentId}
             title={p.title}
             text={fullText(p.body, p.hashtags)}
             photos={p.mediaIds.map((_, i) => `/xiaohongshu/photo/${p.id}/${i + 1}`)}

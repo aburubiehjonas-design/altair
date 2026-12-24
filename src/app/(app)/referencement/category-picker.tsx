@@ -2,7 +2,7 @@
 import { useState, useTransition } from "react";
 import { Button, Input } from "@/components/ui/primitives";
 import type { CategoryRef } from "@/lib/google/fiche-edit";
-import { MAX_ADDITIONAL_CATEGORIES } from "@/lib/google/fiche-edit";
+import { MAX_ADDITIONAL_CATEGORIES, promoteCategory } from "@/lib/google/fiche-edit";
 import { searchGoogleCategoriesAction } from "./actions";
 import { estCoupureReseau, GESTE_COUPURE } from "@/lib/web/coupure-reseau";
 
@@ -91,10 +91,14 @@ export function CategoryPicker({
                 variant="secondary"
                 disabled={primary?.name === c.name}
                 onClick={() => {
-                  if (primary && primary.name !== c.name && additional.length < MAX_ADDITIONAL_CATEGORIES)
-                    setAdditional([...additional.filter((x) => x.name !== c.name), primary]);
-                  else setAdditional(additional.filter((x) => x.name !== c.name));
-                  setPrimary(c);
+                  const next = promoteCategory(primary, additional, c);
+                  setAdditional(next.additional);
+                  setPrimary(next.primary);
+                  setMsg(
+                    next.dropped
+                      ? `« ${next.dropped.displayName} » est retirée : ${MAX_ADDITIONAL_CATEGORIES} catégories secondaires au plus.`
+                      : null,
+                  );
                 }}
               >
                 Principale

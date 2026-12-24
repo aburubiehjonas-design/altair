@@ -401,7 +401,7 @@ export default async function GoogleFichePage({
               )}
               <p className="mt-3 text-xs text-muted">
                 À compléter dans Google Business Profile ; voir aussi le{" "}
-                <Link href="/referencement" className="underline">
+                <Link href={`/referencement?e=${est.id}`} className="underline">
                   Référencement
                 </Link>
                 .
