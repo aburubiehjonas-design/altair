@@ -77,7 +77,7 @@ describe("Documents RH", () => {
       "avertissement",
       "acompte",
     ]);
-    expect(docs[0]!.missing).toContain("Nom du représentant de l'employeur (Administration › établissement)");
+    expect(docs[0]!.missing).toContain("Nom du représentant de l'employeur (Réglages › Mes restaurants)");
     await expect(generateHrDocument(A.ctx, emp, "contrat", c0!)).rejects.toThrow(HrDocumentError);
   });
 

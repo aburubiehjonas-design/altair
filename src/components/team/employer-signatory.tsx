@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { ActionForm } from "@/components/ui/action-form";
 import { SignaturePad } from "@/components/ui/signature-pad";
-import { Input, Label } from "@/components/ui/primitives";
+import { Alert, Input, Label } from "@/components/ui/primitives";
 import type { employerSignatureInfo } from "@/lib/services/team/hr-documents";
 import {
   deleteEmployerSignatureAction,
@@ -54,7 +54,7 @@ export function EmployerSignatory({
         ) : (
           <p className="text-sm text-danger">
             Renseignez d&apos;abord le représentant légal dans les{" "}
-            <Link href="/equipe/employeur" className="underline">
+            <Link href={`/equipe/employeur?e=${establishmentId}`} className="underline">
               mentions employeur
             </Link>
             .
@@ -63,13 +63,26 @@ export function EmployerSignatory({
       </div>
       <div>
         <p className="mb-1 text-xs font-bold uppercase tracking-wide text-muted">Signature (tracée une fois)</p>
+        {info.replacedSigner && (
+          <div className="mb-3" data-signer-replaced>
+            <Alert tone="warning" title={`Ancien signataire : ${info.replacedSigner}`}>
+              Sa signature n&apos;est plus apposée sur les documents. {who} doit tracer la sienne.
+            </Alert>
+          </div>
+        )}
         <ActionForm
           key={`sig-${establishmentId}`}
           action={saveEmployerSignatureAction}
           hidden={{ establishmentId }}
           submit={info.dataUrl ? "Remplacer la signature" : "Enregistrer la signature"}
         >
-          <SignaturePad name="drawing" label={`Signature de ${who ?? "votre représentant"}`} initial={info.dataUrl} />
+          {/* Remis à zéro quand la signature enregistrée change : un ancien tracé ne se renvoie pas (C07-038). */}
+          <SignaturePad
+            key={info.dataUrl?.slice(-48) ?? "vide"}
+            name="drawing"
+            label={`Signature de ${who ?? "votre représentant"}`}
+            initial={info.dataUrl}
+          />
         </ActionForm>
         {info.dataUrl && (
           <div className="mt-2">
@@ -115,7 +128,7 @@ export function EmployerSignatory({
           submit="Enregistrer le tampon"
           className="space-y-2"
         >
-          <StampInput name="stamp" initial={info.stampDataUrl} />
+          <StampInput key={info.stampDataUrl?.slice(-48) ?? "vide"} name="stamp" initial={info.stampDataUrl} />
         </ActionForm>
         {info.stampDataUrl && (
           <div className="mt-2">

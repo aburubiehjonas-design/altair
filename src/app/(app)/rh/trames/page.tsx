@@ -9,7 +9,7 @@ export const metadata: Metadata = { title: "RH · Trames de contrat" };
 
 /**
  * RH › Trames de contrat (v0.663, demande de Jonas du 20/12 « dans RH remettre la partie trames ») : chaque établissement
- * dépose ses propres trames de CDI. Même bloc que dans Administration › établissement › Employeur, rien n'est partagé.
+ * dépose ses propres trames de CDI. Même bloc que dans Réglages › Mes restaurants › Employeur, rien n'est partagé.
  */
 export default async function RhTramesPage({
   searchParams,

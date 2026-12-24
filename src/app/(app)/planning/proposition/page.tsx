@@ -47,7 +47,9 @@ export default async function PlanningProposalPage({
     return (
       <>
         <PageHeader eyebrow="RH & Planning" title="Planning proposé" />
-        <EmptyState title="Aucun établissement">Créez d&apos;abord un établissement dans Administration.</EmptyState>
+        <EmptyState title="Aucun établissement">
+          Créez d&apos;abord un restaurant dans Réglages › Mes restaurants.
+        </EmptyState>
       </>
     );
   const today = todayParis();

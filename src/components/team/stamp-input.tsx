@@ -1,6 +1,28 @@
 "use client";
 import { Img } from "@/components/ui/img";
 import { useState } from "react";
+import { shrinkPhoto } from "@/lib/web/shrink-photo";
+
+/** Limite du serveur (drawn-signature.ts). */
+const MAX_BYTES = 300 * 1024;
+
+const readUrl = (blob: Blob) =>
+  new Promise<string>((ok, ko) => {
+    const r = new FileReader();
+    r.onload = () => ok(String(r.result));
+    r.onerror = () => ko(r.error);
+    r.readAsDataURL(blob);
+  });
+
+/** Image prête à partir : telle quelle si elle est légère, sinon redessinée (photo prise au téléphone, 3 à 5 Mo). */
+async function prepare(file: File): Promise<Blob | null> {
+  if (file.size <= MAX_BYTES && /^image\/(png|jpeg)$/.test(file.type)) return file;
+  for (const maxSide of [1000, 700, 450]) {
+    const blob = await shrinkPhoto(file, { maxSide, quality: 0.8 });
+    if (blob !== file && blob.size <= MAX_BYTES) return blob;
+  }
+  return null;
+}
 
 /** Choix de l'image du tampon (v0.286) : lue dans le navigateur et envoyée en data URL dans le champ caché `name`. */
 export function StampInput({ name, initial }: { name: string; initial: string | null }) {
@@ -21,33 +43,36 @@ export function StampInput({ name, initial }: { name: string; initial: string | 
           <span className="text-xs text-muted">Aucun tampon</span>
         )}
       </div>
-      <label className="inline-flex h-8 cursor-pointer items-center rounded-full border border-border bg-surface px-4 text-meta font-semibold text-fg shadow-xs hover:border-border-strong">
-        {preview ? "Remplacer l'image" : "Choisir l'image (PNG ou JPEG)"}
+      <label className="inline-flex h-8 cursor-pointer items-center rounded-full border border-border bg-surface px-4 text-meta font-semibold text-fg shadow-xs hover:border-border-strong focus-within:ring-2 focus-within:ring-accent">
+        {preview ? "Remplacer l'image" : "Choisir une photo ou une image"}
         <input
           type="file"
-          accept="image/png,image/jpeg"
+          accept="image/*"
           className="sr-only"
           data-stamp-file
           onChange={(e) => {
             const file = e.target.files?.[0];
             setError(null);
             if (!file) return;
-            if (file.size > 300 * 1024) {
-              setError("Image trop lourde : 300 Ko au plus.");
-              return;
-            }
-            const r = new FileReader();
-            r.onload = () => {
-              const url = String(r.result);
-              setValue(url);
-              setPreview(url);
-            };
-            r.readAsDataURL(file);
+            // Même fichier choisi deux fois de suite : le navigateur ne prévient que si le champ a été vidé.
+            e.target.value = "";
+            prepare(file)
+              .then(async (blob) => {
+                if (!blob) return setError("Image illisible : choisissez une photo ou une image PNG ou JPEG.");
+                const url = await readUrl(blob);
+                setValue(url);
+                setPreview(url);
+              })
+              .catch(() => setError("Image illisible : choisissez une photo ou une image PNG ou JPEG."));
           }}
         />
       </label>
       <input type="hidden" name={name} value={value} />
-      {error && <p className="w-full text-xs text-danger">{error}</p>}
+      {error && (
+        <p role="alert" className="w-full text-xs text-danger">
+          {error}
+        </p>
+      )}
     </div>
   );
 }

@@ -11,7 +11,7 @@
  *   restaurant et PLATFORM_RESET_MAX_PER_HOUR en tout dans cette boîte. Le lien n'est jamais lisible par l'organisation de test :
  *   le texte de l'e-mail est effacé de la file dès l'envoi ou l'échec définitif (au plus tard 2 heures après), et Équipe › E-mails
  *   ne montre que le destinataire et l'objet ; Gmail en garde toutefois une copie dans « Envoyés » de cette boîte (K-090, ADR-071).
- * - Lien donné par l'administrateur depuis Administration › Membres (valable 24 heures), quand l'e-mail n'est pas configuré.
+ * - Lien donné par l'administrateur depuis Réglages › Équipe et accès (valable 24 heures), quand l'e-mail n'est pas configuré.
  * Le nouveau mot de passe ferme toutes les sessions ; on se reconnecte ensuite (double authentification comprise). Aucune connexion automatique.
  */
 import { randomBytes } from "node:crypto";

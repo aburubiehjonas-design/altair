@@ -218,7 +218,7 @@ export function auditChecks(a: AuditContext): AuditCheck[] {
       label: "Nom et adresse complets",
       ok: !!(i.addressLine && i.postalCode && i.city),
       weight: 3,
-      advice: "Complétez l'adresse de l'établissement (Administration › Établissements).",
+      advice: "Complétez l'adresse de l'établissement (Réglages › Mes restaurants).",
       href: a.establishmentId ? `/administration/etablissements/${a.establishmentId}` : "/administration",
     },
     {

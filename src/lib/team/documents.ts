@@ -236,7 +236,7 @@ export function legalWording(text: string, em: Pick<Employer, "videoSurveillance
 
 export function missingFor(kind: HrDocKind, em: Employer, p: Person, c: ContractData | null): string[] {
   const m: string[] = [];
-  if (!em.representativeName) m.push("Nom du représentant de l'employeur (Administration › établissement)");
+  if (!em.representativeName) m.push("Nom du représentant de l'employeur (Réglages › Mes restaurants)");
   if (!em.siret && !em.siren) m.push("SIRET de l'établissement ou SIREN de la société");
   if (!em.address) m.push("Adresse de l'établissement");
   // Un nom en chinois, arabe ou cyrillique sortirait « ?? » dans le PDF (v0.885).
@@ -254,7 +254,7 @@ export function missingFor(kind: HrDocKind, em: Employer, p: Person, c: Contract
     if (isPartTime(c) && !c.partTimeSchedule?.trim())
       m.push("Répartition des heures par jour (temps partiel, C. trav. L3123-6) : fiche du salarié › Contrats");
     if (["cdd", "extra", "saisonnier"].includes(c.kind) && !em.pensionFund)
-      m.push("Caisse de retraite complémentaire (CDD, C. trav. L1242-12) : Administration › établissement");
+      m.push("Caisse de retraite complémentaire (CDD, C. trav. L1242-12) : Réglages › Mes restaurants");
   }
   return m;
 }

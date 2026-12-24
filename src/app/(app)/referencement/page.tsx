@@ -225,7 +225,7 @@ export default async function SeoPage({
                 hint={
                   gf
                     ? "Reprise de votre fiche Google : ce que vous enregistrez ici change aussi sur Google"
-                    : "Nom et adresse : Administration › Établissements"
+                    : "Nom et adresse : Réglages › Mes restaurants"
                 }
               >
                 Fiche publique

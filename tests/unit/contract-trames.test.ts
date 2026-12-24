@@ -139,7 +139,7 @@ describe("trames de contrats de l'avocat (v0.268)", () => {
       /Lieu de naissance du salarié.*Numéro de sécurité sociale/,
     );
     expect(trameMissing(trame(), input("42", { employer: { ...em, urssafNumber: null } }))).toEqual([
-      "Numéro de cotisant URSSAF (Administration › établissement)",
+      "Numéro de cotisant URSSAF (Réglages › Mes restaurants)",
     ]);
     expect(() => trameBlocks(trame(), input("24"))).toThrow(TrameError);
   });

@@ -20,7 +20,11 @@ export async function shrinkPhoto(file: File, opts: { maxSide?: number; quality?
     const c = document.createElement("canvas");
     c.width = Math.round(bmp.width * k);
     c.height = Math.round(bmp.height * k);
-    c.getContext("2d")!.drawImage(bmp, 0, 0, c.width, c.height);
+    const g = c.getContext("2d")!;
+    // Le JPEG n'a pas de transparence : sans fond, un logo ou un tampon détouré deviendrait noir.
+    g.fillStyle = "#fff";
+    g.fillRect(0, 0, c.width, c.height);
+    g.drawImage(bmp, 0, 0, c.width, c.height);
     bmp.close();
     const blob = await new Promise<Blob | null>((res) => c.toBlob(res, "image/jpeg", quality));
     return blob ?? file;
