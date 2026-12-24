@@ -65,7 +65,7 @@ const COL = {
 /** Le salarié n'est pas attendu au début de ce service : journée, matin (service commencé avant 14 h) ou après-midi (C02-075). */
 export function awayAtStart(): SQL<boolean> {
   return sql<boolean>`exists (select 1 from ${A} pa where pa.employee_id = ${COL.who} and pa.date = ${COL.day}
-    and pa.kind in (${absentKinds()})
+    and pa.kind in (${absentKinds})
     and (pa.part = 'journee' or (pa.part = 'matin' and ${COL.from} < '14:00')
       or (pa.part = 'apres_midi' and ${COL.from} >= '14:00')))`;
 }
