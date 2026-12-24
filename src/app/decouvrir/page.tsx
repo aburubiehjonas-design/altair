@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { sitePageMeta } from "@/lib/site/social";
-import { ClearAfterLogout } from "@/components/pwa/clear-after-logout";
+import { ClearAfterLogout } from "@/components/site/clear-after-logout";
 import { SiteLink as Link } from "@/components/site/link";
 import { ArrowRight, HeartHandshake, MonitorSmartphone, PlayCircle, RefreshCw, ShieldCheck } from "lucide-react";
 import { StoreAppsPanel, StoreBadges } from "@/components/site/stores";
