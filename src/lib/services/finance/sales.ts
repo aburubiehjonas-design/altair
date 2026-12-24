@@ -1,5 +1,5 @@
 import { cache } from "react";
-import { and, desc, eq, gte, inArray, lte, sql } from "drizzle-orm";
+import { and, desc, eq, getTableColumns, gte, inArray, lte, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import type { ImportIssue } from "@/lib/imports/sales-csv";
@@ -344,6 +344,14 @@ export class SalesVolumeError extends DomainError {
   override name = "SalesVolumeError";
 }
 
+/** Sans les trois colonnes qu'aucun écran ne lit (organisation, empreinte d'import, date de création) : lecture plus légère. */
+const {
+  organizationId: _organization,
+  rowHash: _rowHash,
+  createdAt: _createdAt,
+  ...SALE_COLUMNS
+} = getTableColumns(schema.salesEntries);
+
 /**
  * Lignes de vente d'une période, pour les écrans de détail (analyse, tickets, serveurs, indicateurs).
  * Garde-fou mémoire (TEC-001) : au-delà de SALES_DETAIL_MAX_LINES, refus avec un message clair au lieu de faire tomber le
@@ -366,7 +374,7 @@ export async function listSales(ctx: AccessContext, establishmentIds: string[], 
     );
   }
   return dbx
-    .select()
+    .select(SALE_COLUMNS)
     .from(schema.salesEntries)
     .where(salesWhere(ctx, establishmentIds, period));
 }

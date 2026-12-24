@@ -2,7 +2,8 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { deflateSync } from "node:zlib";
 import { PDFDocument } from "pdf-lib";
-import { pool } from "@/lib/db/pool";
+import { sql } from "drizzle-orm";
+import { db, pool } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { createEmployee } from "@/lib/services/team/team";
 import { createShift, setAbsence } from "@/lib/services/team/planning";
@@ -13,6 +14,7 @@ import { sendForSignature, signMyPeriod } from "@/lib/services/team/planning-sig
 import {
   dayProof,
   presenceBounds,
+  presenceMonths,
   presencePeriodLabel,
   presenceSheet,
   presenceSheetPdf,
@@ -245,5 +247,38 @@ describe("Feuille de présence", () => {
     expect((await PDFDocument.load(week.bytes)).getPageCount()).toBe(1);
     await expect(presenceSheet(as("staff"), est, "mois", "2026-11-02", NOW)).rejects.toThrow(PermissionDeniedError);
     await expect(presenceSheet(B.ctx, est, "mois", "2026-11-02", NOW)).rejects.toThrow();
+  });
+
+  it("dossier de contrôle : mêmes réponses que les feuilles mois par mois, sans les construire (C10-019)", async () => {
+    // Octobre : pas venu, validé sans pointage, prévu sans rien, pointé à valider seulement, deux services dont un manqué.
+    await db.execute(sql`INSERT INTO shifts (organization_id, establishment_id, employee_id, team, date, start_time, end_time, no_show, validated_at, created_by)
+      SELECT ${A.ctx.organizationId}, ${est}, ${bob}, 'Cuisine', d::date, '09:00', '15:00', n, v::timestamptz, ${A.ctx.userId} FROM (VALUES
+        ('2026-10-06', true, null), ('2026-10-07', false, '2026-10-08'), ('2026-10-08', false, null), ('2026-10-09', false, null),
+        ('2026-10-10', true, null), ('2026-10-10', false, null)) AS t(d, n, v)`);
+    await db.execute(sql`INSERT INTO clock_events (organization_id, establishment_id, employee_id, kind, at, day, source, status, created_by)
+      VALUES (${A.ctx.organizationId}, ${est}, ${bob}, 'in', '2026-10-09T07:00:00Z', '2026-10-09', 'manuel', 'a_valider', ${A.ctx.userId}),
+        (${A.ctx.organizationId}, ${est}, ${ana}, 'in', '2026-10-12T07:00:00Z', '2026-10-12', 'manuel', 'ok', ${A.ctx.userId})`);
+    const mois = ["2026-09", "2026-10", "2026-11"];
+    const attendu = new Map<string, unknown[]>();
+    for (const month of mois)
+      for (const r of (await presenceSheet(A.ctx, est, "mois", `${month}-01`, NOW)).rows)
+        attendu.set(r.employee.id, [
+          ...(attendu.get(r.employee.id) ?? []),
+          {
+            month,
+            signature: r.signature.status,
+            daysMissing: r.daysMissing,
+            planned: r.plannedMin > 0 || r.days.some((d) => d.absences.length > 0),
+          },
+        ]);
+    const obtenu = await presenceMonths(A.ctx, est, mois, NOW);
+    expect(obtenu).toEqual(attendu);
+    expect(obtenu.get(bob)).toMatchObject([
+      { month: "2026-10", daysMissing: 3, planned: true },
+      { month: "2026-11", daysMissing: 1, planned: true },
+    ]);
+    expect(obtenu.get(ana)?.[0]).toEqual({ month: "2026-10", signature: "aucun", daysMissing: 0, planned: false });
+    await expect(presenceMonths(as("staff"), est, mois, NOW)).rejects.toThrow(PermissionDeniedError);
+    await expect(presenceMonths(B.ctx, est, mois, NOW)).rejects.toThrow();
   });
 });

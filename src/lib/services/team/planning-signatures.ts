@@ -9,6 +9,7 @@
  * à nouveau. Une semaine est couverte par sa signature ou par celles des mois qui la contiennent.
  */
 import { mustChangePassword, OWN_PASSWORD_REQUIRED } from "@/lib/services/team/own-password";
+import { groupBy } from "@/lib/cache/memo";
 import { createHash } from "node:crypto";
 import { and, asc, desc, eq, gte, inArray, isNotNull, lte, not, or, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
@@ -89,7 +90,11 @@ async function periodContent(dbx: DB, organizationId: string, employeeId: string
   return { shifts, absences, hash: weekContentHash(shifts, absences) };
 }
 
-type PeriodContent = Awaited<ReturnType<typeof periodContent>>;
+interface PeriodContent {
+  shifts: ShiftLike[];
+  absences: AbsenceLike[];
+  hash: string;
+}
 type ContentOf = (employeeId: string, start: string, end: string) => Promise<PeriodContent>;
 
 /**
@@ -107,7 +112,13 @@ async function contentLoader(
   const [shifts, absences] = ids.length
     ? await Promise.all([
         dbx
-          .select()
+          .select({
+            employeeId: schema.shifts.employeeId,
+            date: schema.shifts.date,
+            startTime: schema.shifts.startTime,
+            endTime: schema.shifts.endTime,
+            breakMinutes: schema.shifts.breakMinutes,
+          })
           .from(schema.shifts)
           .where(
             and(
@@ -119,7 +130,12 @@ async function contentLoader(
           )
           .orderBy(asc(schema.shifts.date), asc(schema.shifts.startTime)),
         dbx
-          .select()
+          .select({
+            employeeId: schema.planningAbsences.employeeId,
+            date: schema.planningAbsences.date,
+            kind: schema.planningAbsences.kind,
+            part: schema.planningAbsences.part,
+          })
           .from(schema.planningAbsences)
           .where(
             and(
@@ -132,12 +148,15 @@ async function contentLoader(
           .orderBy(asc(schema.planningAbsences.date)),
       ])
     : [[], []];
+  // Rangés une fois par salarié (avant : tout l'établissement refiltré pour chaque salarié et chaque semaine).
+  const shiftsBy = groupBy(shifts, (x) => String(x.employeeId)),
+    absencesBy = groupBy(absences, (x) => x.employeeId);
   return async (employeeId, start, end) => {
     // Hors de la plage chargée : lecture directe (jamais une empreinte fausse).
     if (!ids.includes(employeeId) || start < from || end > to)
       return periodContent(dbx, organizationId, employeeId, start, end);
-    const sh = shifts.filter((x) => x.employeeId === employeeId && x.date >= start && x.date <= end);
-    const ab = absences.filter((x) => x.employeeId === employeeId && x.date >= start && x.date <= end);
+    const sh = (shiftsBy.get(employeeId) ?? []).filter((x) => x.date >= start && x.date <= end);
+    const ab = (absencesBy.get(employeeId) ?? []).filter((x) => x.date >= start && x.date <= end);
     return { shifts: sh, absences: ab, hash: weekContentHash(sh, ab) };
   };
 }

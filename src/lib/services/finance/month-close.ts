@@ -4,6 +4,7 @@
  * primes, transport et mutuelle ; contrôle avant l'envoi ; envoi enregistré en version (photo des variables) et
  * corrections faites après l'envoi montrées par comparaison. ALTAIR ne fait pas la paie et ne bloque rien.
  */
+import { LectureGardee, empreinteDe } from "@/lib/cache/empreinte";
 import { groupBy } from "@/lib/cache/memo";
 import { and, asc, desc, eq, exists, gte, inArray, isNull, lte, or, sql } from "drizzle-orm";
 import { z } from "zod";
@@ -122,7 +123,128 @@ export async function monthCloseView(ctx: AccessContext, establishmentId: string
   };
 }
 
-/** Lignes de variables du mois (une par salarié) et contrôles. Les montants ne sont lus qu'avec `sensitive`. */
+/** Journée d'un salarié dans un établissement, avec au moins un service non manqué, et ses minutes retenues. */
+interface YearDay {
+  employeeId: string;
+  date: string;
+  minutes: number;
+}
+/** Une ligne par journée : environ cinq restaurants de quarante personnes par processus. */
+const KEPT_YEAR = new LectureGardee<readonly YearDay[]>((v) => v.length, 80_000);
+
+/**
+ * Journées de l'année pour `yearCounters`. Une année de services et de pointages était relue à chaque ouverture de Fin de
+ * mois (audit vitesse 360°, C10-018) : elle ne l'est plus que si un service, un pointage ou une absence a changé.
+ */
+async function yearDays(ctx: AccessContext, ids: string[], from: string, to: string, dbx: DB) {
+  const load = () => yearDaysUncached(ctx, ids, from, to, dbx);
+  if (dbx !== defaultDb) return load();
+  const S = schema.shifts,
+    CE = schema.clockEvents,
+    A = schema.planningAbsences,
+    org = ctx.organizationId;
+  return KEPT_YEAR.lire(
+    `${org}|${[...ids].sort().join(",")}|${from}|${to}`,
+    () =>
+      empreinteDe(dbx, [
+        {
+          table: S,
+          where: and(eq(S.organizationId, org), inArray(S.employeeId, ids), gte(S.date, from), lte(S.date, to)),
+        },
+        {
+          table: CE,
+          where: and(eq(CE.organizationId, org), inArray(CE.employeeId, ids), gte(CE.day, from), lte(CE.day, to)),
+        },
+        // Une absence écarte le service du jour (`expectedShift`).
+        {
+          table: A,
+          where: and(eq(A.organizationId, org), inArray(A.employeeId, ids), gte(A.date, from), lte(A.date, to)),
+        },
+      ]),
+    load,
+  );
+}
+
+async function yearDaysUncached(
+  ctx: AccessContext,
+  ids: string[],
+  from: string,
+  to: string,
+  dbx: DB,
+): Promise<YearDay[]> {
+  const S = schema.shifts;
+  const shifts = await dbx
+    .select({
+      employeeId: S.employeeId,
+      establishmentId: S.establishmentId,
+      date: S.date,
+      startTime: S.startTime,
+      endTime: S.endTime,
+      breakMinutes: S.breakMinutes,
+      actualStart: S.actualStart,
+      actualEnd: S.actualEnd,
+      actualBreakMinutes: S.actualBreakMinutes,
+      validatedAt: S.validatedAt,
+      noShow: S.noShow,
+    })
+    .from(S)
+    .where(
+      and(
+        eq(S.organizationId, ctx.organizationId),
+        inArray(S.employeeId, ids),
+        expectedShift(),
+        gte(S.date, from),
+        lte(S.date, to),
+      ),
+    );
+  // Pointages des seules journées pas entièrement validées : ils passent avant les heures prévues, comme pour la paie.
+  const CE = schema.clockEvents;
+  const events = await dbx
+    .select({
+      employeeId: CE.employeeId,
+      establishmentId: CE.establishmentId,
+      day: CE.day,
+      kind: CE.kind,
+      at: CE.at,
+      status: CE.status,
+    })
+    .from(CE)
+    .where(
+      and(
+        eq(CE.organizationId, ctx.organizationId),
+        inArray(CE.employeeId, ids),
+        eq(CE.status, "ok"),
+        gte(CE.day, from),
+        lte(CE.day, to),
+        exists(
+          dbx
+            .select({ one: sql`1` })
+            .from(S)
+            .where(
+              and(
+                eq(S.organizationId, ctx.organizationId),
+                eq(S.employeeId, CE.employeeId),
+                eq(S.establishmentId, CE.establishmentId),
+                eq(S.date, CE.day),
+                isNull(S.validatedAt),
+              ),
+            ),
+        ),
+      ),
+    )
+    .orderBy(asc(CE.at));
+  const eventsBy = groupBy(events, (e) => `${e.employeeId}|${e.day}|${e.establishmentId}`);
+  const dayShifts = groupBy(
+    shifts.filter((x) => x.employeeId && !x.noShow),
+    (x) => `${x.employeeId}|${x.date}|${x.establishmentId}`,
+  );
+  return [...dayShifts].map(([key, list]) => {
+    const [employeeId, date] = key.split("|") as [string, string, string];
+    const { minutes } = chooseDayMinutes(list, eventsBy.get(key) ?? [], { plannedFallback: "any" });
+    return { employeeId, date, minutes };
+  });
+}
+
 /**
  * Audit RH v0.631 : jours travaillés par les extras dans le trimestre civil, et heures au-delà de 35 h par semaine depuis
  * le 1er janvier (salariés à temps plein), tous établissements de l'organisation. Shift validé : heures réelles ; sinon
@@ -146,78 +268,16 @@ export async function yearCounters(
   const year = last.slice(0, 4),
     yearStart = `${year}-01-01`;
   const qStart = `${year}-${String(Math.floor((Number(last.slice(5, 7)) - 1) / 3) * 3 + 1).padStart(2, "0")}-01`;
-  const S = schema.shifts;
-  const shifts = await dbx
-    .select({
-      employeeId: S.employeeId,
-      establishmentId: S.establishmentId,
-      date: S.date,
-      startTime: S.startTime,
-      endTime: S.endTime,
-      breakMinutes: S.breakMinutes,
-      actualStart: S.actualStart,
-      actualEnd: S.actualEnd,
-      actualBreakMinutes: S.actualBreakMinutes,
-      validatedAt: S.validatedAt,
-      noShow: S.noShow,
-    })
-    .from(S)
-    .where(
-      and(
-        eq(S.organizationId, ctx.organizationId),
-        inArray(S.employeeId, ids),
-        expectedShift(),
-        gte(S.date, yearStart),
-        // Clôture de décembre : la semaine du 31 est lue jusqu'au dimanche, sinon ses heures de janvier ne comptent nulle part.
-        lte(S.date, last === `${year}-12-31` ? addDays(mondayOf(last), 6) : last),
-      ),
-    );
-  // Pointages des seules journées pas entièrement validées : ils passent avant les heures prévues, comme pour la paie.
-  const CE = schema.clockEvents;
-  const events = await dbx
-    .select({
-      employeeId: CE.employeeId,
-      establishmentId: CE.establishmentId,
-      day: CE.day,
-      kind: CE.kind,
-      at: CE.at,
-      status: CE.status,
-    })
-    .from(CE)
-    .where(
-      and(
-        eq(CE.organizationId, ctx.organizationId),
-        inArray(CE.employeeId, ids),
-        eq(CE.status, "ok"),
-        gte(CE.day, yearStart),
-        lte(CE.day, last === `${year}-12-31` ? addDays(mondayOf(last), 6) : last),
-        exists(
-          dbx
-            .select({ one: sql`1` })
-            .from(S)
-            .where(
-              and(
-                eq(S.organizationId, ctx.organizationId),
-                eq(S.employeeId, CE.employeeId),
-                eq(S.establishmentId, CE.establishmentId),
-                eq(S.date, CE.day),
-                isNull(S.validatedAt),
-              ),
-            ),
-        ),
-      ),
-    )
-    .orderBy(asc(CE.at));
-  const eventsBy = groupBy(events, (e) => `${e.employeeId}|${e.day}|${e.establishmentId}`);
+  // Clôture de décembre : la semaine du 31 est lue jusqu'au dimanche, sinon ses heures de janvier ne comptent nulle part.
+  const to = last === `${year}-12-31` ? addDays(mondayOf(last), 6) : last;
+  const days = await yearDays(ctx, ids, yearStart, to, dbx);
   const contractsBy = groupBy(contracts, (c) => c.employeeId);
-  const dayShifts = new Map<string, typeof shifts>();
   const nameOf = new Map(staff.map((e) => [e.id, `${e.firstName} ${e.lastName || e.birthName || ""}`.trim()]));
   const active = (id: string, d: string) =>
     (contractsBy.get(id) ?? []).findLast((c) => c.startDate <= d && (!c.endDate || c.endDate >= d)) ?? null;
   const extraDays = new Map<string, Set<string>>();
   const weekly = new Map<string, Map<string, number>>();
-  for (const x of shifts) {
-    if (!x.employeeId || x.noShow) continue;
+  for (const x of days) {
     const c = active(x.employeeId, x.date);
     if (c?.kind === "extra" && x.date >= qStart && x.date <= last) {
       const set = extraDays.get(x.employeeId) ?? new Set<string>();
@@ -225,16 +285,11 @@ export async function yearCounters(
       extraDays.set(x.employeeId, set);
     }
     if (!c || c.kind === "extra" || !c.weeklyHours || Number(c.weeklyHours) < 35) continue;
-    const day = `${x.employeeId}|${x.date}|${x.establishmentId}`;
-    dayShifts.set(day, [...(dayShifts.get(day) ?? []), x]);
-  }
-  for (const [key, list] of dayShifts) {
-    const [id, date] = key.split("|") as [string, string, string];
-    const k = mondayOf(date);
+    const k = mondayOf(x.date);
     if (k < yearStart) continue;
-    const w = weekly.get(id) ?? new Map<string, number>();
-    w.set(k, (w.get(k) ?? 0) + chooseDayMinutes(list, eventsBy.get(key) ?? [], { plannedFallback: "any" }).minutes);
-    weekly.set(id, w);
+    const w = weekly.get(x.employeeId) ?? new Map<string, number>();
+    w.set(k, (w.get(k) ?? 0) + x.minutes);
+    weekly.set(x.employeeId, w);
   }
   return {
     extrasDays: [...extraDays].map(([id, set]) => ({ id, name: nameOf.get(id) ?? "Salarié", days: set.size })),
@@ -246,6 +301,7 @@ export async function yearCounters(
   };
 }
 
+/** Lignes de variables du mois (une par salarié) et contrôles. Les montants ne sont lus qu'avec `sensitive`. */
 async function buildVariables(ctx: AccessContext, establishmentId: string, month: string, sensitive: boolean, dbx: DB) {
   const { first, last } = monthBounds(month);
   const p = await payrollMonth(ctx, establishmentId, month, dbx);
