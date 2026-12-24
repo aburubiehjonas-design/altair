@@ -562,14 +562,16 @@ async function addGroupManagerUnscoped(
     const t = tx;
     const g = await loadGroup(tx, groupId);
     const [first] = await tx
-      .select({ org: schema.establishments.organizationId })
+      .select({ org: schema.establishments.organizationId, suspendedAt: schema.organizations.suspendedAt })
       .from(schema.establishmentGroupEstablishments)
       .innerJoin(
         schema.establishments,
         eq(schema.establishments.id, schema.establishmentGroupEstablishments.establishmentId),
       )
-      .where(eq(schema.establishmentGroupEstablishments.groupId, g.id))
-      .orderBy(asc(schema.establishments.name))
+      .innerJoin(schema.organizations, eq(schema.organizations.id, schema.establishments.organizationId))
+      .where(and(eq(schema.establishmentGroupEstablishments.groupId, g.id), isNull(schema.organizations.deletedAt)))
+      // Invitation rattachée à un client ouvert : les e-mails d'un client suspendu ne partent pas (C14-057).
+      .orderBy(sql`${schema.organizations.suspendedAt} IS NOT NULL`, asc(schema.establishments.name))
       .limit(1);
     if (!first) throw new PlatformActionError("Ajoutez d'abord au moins un établissement au groupe.");
     let [u] = await tx
@@ -610,7 +612,7 @@ async function addGroupManagerUnscoped(
         createdBy: adminUserId,
       });
       const cfg = await teamMailConfig(first.org, t);
-      if (cfg)
+      if (cfg && !first.suspendedAt)
         emailed = await enqueueMail(
           tx,
           first.org,
@@ -642,6 +644,23 @@ async function addGroupManagerUnscoped(
   });
 }
 
+/**
+ * Gérant invité par erreur puis retiré : sans aucun accès restant, son lien d'invitation ne doit plus ouvrir de compte (C14-058).
+ */
+async function closeInviteWithoutAccess(tx: Tx, userId: string) {
+  const [left] = await tx
+    .select({ id: schema.memberships.id })
+    .from(schema.memberships)
+    .where(eq(schema.memberships.userId, userId))
+    .limit(1);
+  if (left) return;
+  const I = schema.accountInvites;
+  await tx
+    .update(I)
+    .set({ usedAt: new Date() })
+    .where(and(eq(I.userId, userId), isNull(I.usedAt)));
+}
+
 /** Retire un gérant du groupe : ses accès venus de ce groupe disparaissent (ceux d'autres groupes et du restaurant restent). */
 async function removeGroupManagerUnscoped(
   adminUserId: string,
@@ -662,6 +681,7 @@ async function removeGroupManagerUnscoped(
       .returning();
     if (!del.length) throw new PlatformActionError("Gérant introuvable.", { code: "introuvable" });
     await syncManager(tx, adminUserId, userId, meta);
+    await closeInviteWithoutAccess(tx, userId);
     await writeAudit(tx, {
       organizationId: null,
       userId: adminUserId,
@@ -687,7 +707,10 @@ async function deleteGroupUnscoped(
     const g = await loadGroup(tx, groupId);
     const users = await managersOf(t, g.id);
     await tx.delete(schema.establishmentGroups).where(eq(schema.establishmentGroups.id, g.id));
-    for (const u of users) await syncManager(t, adminUserId, u, meta);
+    for (const u of users) {
+      await syncManager(t, adminUserId, u, meta);
+      await closeInviteWithoutAccess(tx, u);
+    }
     await writeAudit(tx, {
       organizationId: null,
       userId: adminUserId,
