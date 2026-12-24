@@ -130,6 +130,7 @@ export async function RhShell({
                 <RestaurantLink
                   key={x.id}
                   href={`${TABS.find((t) => t.key === active)?.href ?? "/rh"}?e=${x.id}`}
+                  aria-current={x.id === est.id ? "true" : undefined}
                   className={cn(
                     "inline-flex h-11 shrink-0 items-center gap-1.5 rounded-full border px-3.5 text-sm touch-manipulation lg:h-8 font-semibold",
                     x.id === est.id

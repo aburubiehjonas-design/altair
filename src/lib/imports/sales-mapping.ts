@@ -8,6 +8,7 @@
  * colonnes, et c'est l'utilisateur qui valide l'association la première fois.
  */
 import Papa from "papaparse";
+import { MAX_IMPORT_COLUMNS, TOO_WIDE, parseCsvRecords } from "@/lib/imports/csv-records";
 import { createHash } from "node:crypto";
 import { D, toDecimal } from "@/lib/finance/decimal";
 import { Money } from "@/lib/finance/money";
@@ -161,6 +162,8 @@ export function sniffCsv(content: string): SniffResult {
     skipEmptyLines: "greedy",
     delimitersToGuess: [";", ",", "\t", "|"],
   });
+  if ((parsed.data[0]?.length ?? 0) > MAX_IMPORT_COLUMNS)
+    return { headers: [], delimiter: ";", rowCount: 0, sample: [], errors: [{ line: 1, message: TOO_WIDE }] };
   const [head, ...rows] = parsed.data;
   const headers = (head ?? []).map((h) => String(h).trim());
   const errors: ImportIssue[] = parsed.errors
@@ -289,12 +292,11 @@ export function convertWithMapping(content: string, m: SalesMapping): ConvertRes
   for (const msg of problems) errors.push({ line: 1, message: msg });
   if (errors.length) return { content: "", errors, warnings, rows: 0 };
   const text = content.replace(/^﻿/, "");
-  const parsed = Papa.parse<Record<string, string>>(text, {
-    header: true,
-    skipEmptyLines: "greedy",
+  const parsed = parseCsvRecords(text, errors, {
     delimitersToGuess: [";", ",", "\t", "|"],
     transformHeader: (h) => h.trim(),
   });
+  if (!parsed) return { content: "", errors, warnings, rows: 0 };
   const outCols = V2_ORDER.filter((c) => !(c === "montant_ht" && m.amountMode === "unit_price")).filter(
     (c) =>
       c === "type_ligne" ||

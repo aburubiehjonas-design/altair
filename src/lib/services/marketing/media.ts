@@ -6,7 +6,7 @@
  * Chaque fonction : permission, filtrage organization_id, contrôle d'établissement, audit pour toute écriture.
  */
 import { createHash } from "node:crypto";
-import { and, desc, eq, inArray, isNull, or, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, isNotNull, isNull, ne, or, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { PermissionDeniedError, assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { writeAudit } from "@/lib/services/core/audit";
@@ -275,6 +275,26 @@ export async function updateMedia(
       after: { title, tags },
     });
   });
+}
+
+/** Photos retirées de « Mes photos », la dernière retirée d'abord : un geste de trop se rattrape (appli MARKETING, tour 22). */
+export async function removedPhotos(ctx: AccessContext, establishmentId: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "marketing.manage");
+  await requireEstablishment(ctx, establishmentId, dbx);
+  return dbx
+    .select({ id: M.id, title: M.title })
+    .from(M)
+    .where(
+      and(
+        eq(M.organizationId, ctx.organizationId),
+        isNotNull(M.archivedAt),
+        ne(M.source, "produit"),
+        inArray(M.mime, ["image/jpeg", "image/png", "image/webp"]),
+        or(isNull(M.establishmentId), eq(M.establishmentId, establishmentId)),
+      ),
+    )
+    .orderBy(desc(M.archivedAt))
+    .limit(30);
 }
 
 /** Archive (ou rétablit) une photo : elle n'est plus proposée, les visuels qui l'utilisent gardent leur copie. */

@@ -65,6 +65,7 @@ export function UploadForm({
     }
     const errors: string[] = [...empty];
     let ok = 0;
+    let place = "";
     try {
       for (const [n, file] of files.entries()) {
         const label = files.length > 1 ? `Envoi ${n + 1} / ${files.length}…` : "Envoi…";
@@ -72,7 +73,10 @@ export function UploadForm({
         const kind = isFileKind(choice) ? choice : guessKind(file.name, "autre");
         const err = await sendOne(file, kind, fileDate, label);
         if (err) errors.push(err);
-        else ok++;
+        else {
+          ok++;
+          place = FILE_KINDS.find((k) => k.code === kind)!.label;
+        }
       }
     } catch {
       errors.push("L'envoi a été interrompu : vérifiez votre connexion et réessayez.");
@@ -80,7 +84,7 @@ export function UploadForm({
       setStep(null);
     }
     if (ok) {
-      setDone(ok > 1 ? `${ok} fichiers rangés.` : "Fichier rangé.");
+      setDone(ok > 1 ? `${ok} fichiers rangés.` : `Fichier rangé dans « ${place} ».`);
       formEl.reset();
       router.refresh();
     }

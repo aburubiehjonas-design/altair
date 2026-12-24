@@ -5,9 +5,9 @@ import { expectedShift } from "@/lib/services/team/expected-shifts";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { Money } from "@/lib/finance";
 import { pluriel } from "@/lib/format/pluriel";
-import { heuresDUnePersonne, motsPropres, momentDemande, serviceDemande } from "@/lib/ialtair/precision";
+import { heuresDUnePersonne, nomReserve, motsPropres, momentDemande, serviceDemande } from "@/lib/ialtair/precision";
 import { nomsProches, remplacer, type NomLu } from "@/lib/ialtair/noms";
-import { normaliser } from "@/lib/ialtair/texte";
+import { majuscule, normaliser } from "@/lib/ialtair/texte";
 import { lirePeriode, nomJour, type PeriodeLue } from "@/lib/ialtair/periode";
 import { chiffre, heures, minuscule, valeur, type Bloc } from "@/lib/ialtair/reponse";
 import { COUNTED_STATUSES, statusLabel } from "@/lib/reservations/rules";
@@ -875,12 +875,14 @@ export const reservations: Reponseur = async (d) => {
   // `reservations` est lue ici directement : le droit et l'établissement sont contrôlés avant.
   assertPermission(d.ctx, "reservations.view");
   await Promise.all(lus(d).map((s) => requireEstablishment(d.ctx, s.id)));
-  const lue = periodeDe(d, "reservations");
+  // « La réservation de Dupont » : son nom est cherché, sur les 90 jours à venir si aucun jour n'est dit.
+  const cherche = nomReserve(d.texte);
+  const lue = cherche && !d.periode ? lirePeriode("90 prochains jours", d.today, true)! : periodeDe(d, "reservations");
   const p: PeriodeLue = { ...lue, period: lue.entiere, enCours: false };
   // « Combien de no-shows » : les tables réservées qui ne sont pas venues.
   const absents = /(?<= |^)(?:no shows?|pas (?:venue?s?|presentee?s?|honoree?s?))(?= |$)/.test(d.texte);
   const R = schema.reservations;
-  const toutes = await db
+  const lues = await db
     .select({ est: R.establishmentId, day: R.day, time: R.time, covers: R.covers, name: R.name, status: R.status })
     .from(R)
     .where(
@@ -895,17 +897,22 @@ export const reservations: Reponseur = async (d) => {
       ),
     )
     .orderBy(R.day, R.time);
+  const duNom = (r: { name: string }) => cherche!.split(" ").every((w) => normaliser(r.name).includes(w));
+  const toutes = cherche ? lues.filter(duNom) : lues;
   const service = serviceDemande(d.texte) ?? (momentDemande(d.texte) === "soir" ? "soir" : null);
   const xs = service ? toutes.filter((r) => r.time.slice(0, 5) < "17:00" === (service === "midi")) : toutes;
   const couverts = xs.reduce((n, r) => n + r.covers, 0),
     attente = xs.filter((r) => r.status === "en_attente").length;
   const nom = new Map(d.sites.map((s) => [s.id, s.name]));
   return blocChiffres("reservations", d, p, {
+    ...(cherche ? { titre: `Réservation au nom de « ${majuscule(cherche)} »` } : {}),
     texte: xs.length
       ? `${pluriel(xs.length, absents ? "table réservée non venue" : "réservation", absents ? "tables réservées non venues" : "réservations")}${service ? ` le ${service}` : ""} pour ${pluriel(couverts, "couvert")}${attente ? `, dont ${attente} à confirmer` : ""}.`
-      : absents
-        ? "Aucune table notée « non venue » sur cette période."
-        : `Aucune réservation enregistrée dans ALTAIR${service ? ` le ${service}` : ""} sur cette période.`,
+      : cherche
+        ? `Aucune réservation au nom de « ${majuscule(cherche)} » ${lue.dit === "les 90 prochains jours" ? "dans les 90 jours à venir" : "sur cette période"}.`
+        : absents
+          ? "Aucune table notée « non venue » sur cette période."
+          : `Aucune réservation enregistrée dans ALTAIR${service ? ` le ${service}` : ""} sur cette période.`,
     chiffres: [],
     certitude: xs.length ? "sure" : "partielle",
     sources: ["Réservations enregistrées dans ALTAIR"],

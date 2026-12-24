@@ -7,7 +7,8 @@
  * Fonctions pures, testées.
  */
 import { balisesEntieres, contenuDe, remplacerBalises } from "@/lib/files/balises";
-import { strFromU8, strToU8, unzipSync, zipSync } from "fflate";
+import { strFromU8, strToU8, zipSync } from "fflate";
+import { openZip } from "@/lib/files/unzip";
 import { D, Money, formatEUR } from "@/lib/finance";
 import { DomainError } from "@/lib/errors";
 import type { Block } from "@/lib/documents/pdf";
@@ -112,7 +113,7 @@ function openDocx(bytes: Uint8Array): Record<string, Uint8Array> {
   try {
     // Audit cyber du 20/12/2026 (CX-06) : total décompressé plafonné (des centaines de parties de 5 Mo = des Go).
     let total = 0;
-    files = unzipSync(bytes, {
+    files = openZip(bytes, {
       filter: (f) => {
         if (f.originalSize > 5_000_000) return false;
         total += f.originalSize;

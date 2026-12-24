@@ -91,6 +91,9 @@ describe("Export complet du compte (AUTONOMIE-001)", () => {
     expect(strFromU8(files[est]!)).not.toContain("Voisine");
     // IBAN déchiffré pour le restaurant ; aucun mot de passe, jeton ni code.
     const emp = strFromU8(files[names.find((n) => n.endsWith("/salariés.csv"))!]!);
+    // C07-063 : titres de colonnes en français, avec le nom d'origine pour reprendre les données.
+    expect(emp.split("\n")[0]).toContain("prénom (first_name)");
+    expect(emp.split("\n")[0]).toContain("date de naissance (birth_date)");
     expect(emp).toContain("FR7630006000011234567890189");
     expect(emp.split("\r\n")[0]).not.toMatch(/_enc|password|token/);
     // Montants : aucun flottant, virgule décimale.
