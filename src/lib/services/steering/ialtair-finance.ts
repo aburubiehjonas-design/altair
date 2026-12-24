@@ -791,10 +791,10 @@ export const paiements: Reponseur = async (d) => {
     texte:
       connu && voulu
         ? trouves.length
-          ? `${formatEUR(montant)} TTC en ${voulu.dit}${trouves.length === 1 ? `, soit ${valeur(trouves[0]!.sharePct)} des encaissements` : ""}.`
+          ? `${formatEUR(montant)} TTC en ${voulu.dit}${trouves.length === 1 && !absent(trouves[0]!.sharePct) ? `, soit ${valeur(trouves[0]!.sharePct)} des encaissements` : ""}.`
           : `Aucun encaissement en ${voulu.dit} n'est connu sur cette période.`
         : connu && tete
-          ? `Moyen le plus utilisé : ${tete.method}, ${valeur(tete.ttc)} TTC (${valeur(tete.sharePct)}).`
+          ? `Moyen le plus utilisé : ${tete.method}, ${valeur(tete.ttc)} TTC${absent(tete.sharePct) ? "" : ` (${valeur(tete.sharePct)})`}.`
           : "Vos ventes importées ne disent pas comment les clients ont payé.",
     chiffres: [],
     certitude: !connu || (voulu && !trouves.length) ? "absente" : mixte ? "partielle" : "sure",
