@@ -19,6 +19,7 @@ import { D, fmtThreshold, formatUnitPrice } from "@/lib/finance";
 import { todayParis } from "@/lib/web/scope";
 import {
   Badge,
+  buttonClass,
   Card,
   CardTitle,
   EmptyState,
@@ -110,7 +111,7 @@ export default async function ItemPricePage({ params }: { params: Promise<{ item
         description="Chaque point est un prix payé : livraison reçue, facture saisie ou facture Pennylane (avoirs exclus)."
         actions={
           <div className="flex items-center gap-3">
-            <Link href={`/stocks/produits/${itemId}`} className="text-sm text-muted hover:text-fg">
+            <Link href={`/stocks/produits/${itemId}`} className={buttonClass("secondary", "sm")}>
               Fiche produit
             </Link>
             <Link href="/achats/prix" className="text-sm text-muted hover:text-fg max-sm:hidden">
@@ -435,8 +436,10 @@ export default async function ItemPricePage({ params }: { params: Promise<{ item
                   <tr key={`${p.invoiceId}-${i}`}>
                     <td className="num">{day(p.date)}</td>
                     <td data-label="Fournisseur">
-                      {p.supplier}
-                      <p className="text-xs text-muted">{p.establishment}</p>
+                      <div className="max-md:text-right">
+                        {p.supplier}
+                        <p className="text-xs text-muted">{p.establishment}</p>
+                      </div>
                     </td>
                     <td data-label="Pièce">
                       {p.source === "reception" ? (

@@ -1,4 +1,5 @@
 "use client";
+import { PhoneTable } from "@/components/ui/phone-table";
 import { Img } from "@/components/ui/img";
 import { useEffect, useMemo, useState } from "react";
 import { unzip, unzipSync } from "fflate";
@@ -317,7 +318,7 @@ export function PhotoLotForm({ products }: { products: Product[] }) {
               <ImagePlus className="h-4 w-4" aria-hidden /> Poser {toPlace.length} photo{toPlace.length > 1 ? "s" : ""}
             </button>
           </div>
-          <table className={tableClass + " mt-4"}>
+          <PhoneTable className={tableClass + " mt-4"}>
             <thead>
               <tr>
                 <th>Image</th>
@@ -456,7 +457,7 @@ export function PhotoLotForm({ products }: { products: Product[] }) {
                   </tr>
                 ))}
             </tbody>
-          </table>
+          </PhoneTable>
           <datalist id="photo-lot-produits">
             {products.map((p) => (
               <option key={p.id} value={p.name} />

@@ -102,8 +102,9 @@ export default async function PurchasesPage({
           <Alert tone="warning" title={scope.error} />
         </div>
       )}
-      <div className="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="mb-6 grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
         <FigureCard
+          compact
           emphasis
           figure={fig(
             "purchases_ht",
@@ -113,6 +114,7 @@ export default async function PurchasesPage({
           )}
         />
         <FigureCard
+          compact
           figure={fig(
             "purchases_food",
             "Achats alimentaires HT",
@@ -121,6 +123,7 @@ export default async function PurchasesPage({
           )}
         />
         <FigureCard
+          compact
           figure={fig(
             "purchases_beverage",
             "Achats boissons HT",
@@ -129,6 +132,7 @@ export default async function PurchasesPage({
           )}
         />
         <FigureCard
+          compact
           figure={{
             ...fig("purchases_count", "Pièces saisies", null, "Nombre de factures et avoirs non annulés"),
             value: has ? String(summary.invoiceCount) : null,

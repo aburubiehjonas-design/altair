@@ -23,7 +23,7 @@ import { FigureCard } from "@/components/finance/figure";
 import { loadScope } from "../../scope-data";
 import { saveRotationAction } from "./actions";
 import { Pager } from "@/components/ui/pager";
-import { PHONE_CARDS } from "@/components/ui/phone-cards";
+import { PHONE_CARDS_TROIS } from "@/components/ui/phone-cards";
 import { SubmitOnChange } from "@/components/ui/submit-on-change";
 
 export const metadata: Metadata = { title: "Rotation du stock" };
@@ -171,7 +171,7 @@ export default async function RotationPage({
           <EmptyState title="Aucun produit" />
         ) : (
           <div className="overflow-x-auto">
-            <table className={`${tableClass} ${PHONE_CARDS} [&_th.text-right]:text-right`}>
+            <table className={`${tableClass} ${PHONE_CARDS_TROIS} [&_th.text-right]:text-right`}>
               <thead>
                 <tr>
                   <th>Produit</th>
@@ -194,7 +194,7 @@ export default async function RotationPage({
                         {x.row.item.name}
                       </Link>
                     </td>
-                    <td data-label="Stock" className="num whitespace-nowrap text-right">
+                    <td data-label="Stock" className="num text-right md:whitespace-nowrap">
                       {x.stock === null ? (
                         missing
                       ) : (
