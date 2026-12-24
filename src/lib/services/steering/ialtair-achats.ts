@@ -23,6 +23,7 @@ import { allergenMatrix } from "@/lib/services/haccp/allergen-matrix";
 import { ALLERGENS } from "@/lib/recipes/allergens";
 import { DEFAULT_TARGET_MARGIN_PCT, listRecipes } from "@/lib/services/purchasing/recipes";
 import { listInvoices, listSuppliers, purchaseLinesOf, signed } from "@/lib/services/purchasing/purchases";
+import { organizationPriceRises } from "@/lib/services/purchasing/price-rises";
 import { LOSS_REASONS, listLosses, stockLevels } from "@/lib/services/purchasing/products";
 import {
   LIGNES_MAX,
@@ -179,6 +180,80 @@ export async function factures(d: Demande): Promise<Bloc> {
         : []),
       lienPeriode(d, "/achats/factures", "Voir les factures", p),
     ],
+  });
+}
+
+/** « Combien de TVA j'ai récupéré sur mes achats ? » : celle des factures enregistrées, avoirs retirés. */
+export async function tvaAchats(d: Demande): Promise<Bloc> {
+  const p = periodeDe(d, "achats");
+  const lues = await listInvoices(d.ctx, d.ids, p.period);
+  const total = Money.sum(lues.map((x) => signed(x.inv.kind, x.inv.totalVat)));
+  return blocChiffres("achats", d, p, {
+    titre: "TVA sur vos achats",
+    texte: lues.length
+      ? `${formatEUR(total)} de TVA sur ${pluriel(lues.length, "facture")} de fournisseurs.`
+      : "Aucune facture d'achat sur cette période.",
+    chiffres: [],
+    certitude: lues.length ? "partielle" : "absente",
+    sources: SOURCES,
+    aSavoir: lues.length
+      ? [
+          "Ce n'est pas forcément la TVA que vous récupérez : certains achats n'y donnent pas droit, et le loyer ou l'énergie n'y sont pas toujours. La TVA à déclarer se lit dans Pennylane.",
+        ]
+      : [],
+    liens: [lienPeriode(d, "/achats/factures", "Voir les factures", p)],
+  });
+}
+
+/** « Liste mes fournisseurs » : les noms, sans les coordonnées. */
+export async function fournisseurs(d: Demande): Promise<Bloc> {
+  const xs = await listSuppliers(d.ctx);
+  return blocChiffres("achats", d, null, {
+    titre: "Vos fournisseurs",
+    portee: null,
+    texte: xs.length
+      ? `${pluriel(xs.length, "fournisseur")} dans votre liste.`
+      : "Aucun fournisseur n'est encore dans votre liste.",
+    points: xs.slice(0, 20).map((s) => s.name),
+    chiffres: [],
+    certitude: "sure",
+    sources: ["Fournisseurs"],
+    aSavoir: xs.length > 20 ? [`${xs.length - 20} autres dans la page Fournisseurs.`] : [],
+    liens: [{ href: "/fournisseurs", label: "Voir mes fournisseurs" }],
+  });
+}
+
+/** « Quels produits ont baissé ? » : le même calcul que les hausses, dans l'autre sens. */
+export async function baisses(d: Demande): Promise<Bloc> {
+  const { rows, control } = await organizationPriceRises(d.ctx, d.today);
+  const xs = rows
+    .filter((r) => r.measure.pct && r.measure.reference && r.measure.current && toDecimal(r.measure.pct).lt(0))
+    .sort((a, b) => toDecimal(a.measure.pct!).comparedTo(toDecimal(b.measure.pct!)));
+  const prix = (v: Parameters<typeof toDecimal>[0]) => formatEUR(Money.of(v));
+  const baisse = (r: (typeof xs)[number]) => `−${nombreFr(toDecimal(r.measure.pct!).abs().toDecimalPlaces(1))} %`;
+  return blocChiffres("hausses", d, null, {
+    titre: "Baisses de prix fournisseurs",
+    portee: null,
+    texte: xs.length
+      ? `${pluriel(xs.length, "produit")} en baisse sur ${control.riseWindowDays} jours. La plus forte : ${xs[0]!.item.name}, ${baisse(xs[0]!)}.`
+      : `Aucune baisse de prix connue sur ${control.riseWindowDays} jours.`,
+    chiffres: [],
+    certitude: rows.some((r) => r.measure.pct) ? "sure" : "absente",
+    sources: ["Factures, réceptions et tarifs de vos fournisseurs"],
+    ...(xs.length
+      ? {
+          tableau: {
+            colonnes: ["Produit", "Avant", "Maintenant", "Baisse"],
+            nombres: [1, 2, 3],
+            lignes: xs
+              .slice(0, LIGNES_MAX)
+              .map((r) => [r.item.name, prix(r.measure.reference!.price), prix(r.measure.current!.price), baisse(r)]),
+            ...(xs.length > LIGNES_MAX ? { reste: `${xs.length - LIGNES_MAX} autres produits.` } : {}),
+          },
+        }
+      : {}),
+    aSavoir: ["Prix par unité de stock."],
+    liens: [{ href: "/achats/prix", label: "Voir les prix" }],
   });
 }
 
