@@ -25,6 +25,7 @@ import { EstablishmentPicker } from "@/components/ui/establishment-picker";
 import { cancelLabVisitAction, recordLabVisitAction, saveLabContractAction, setLabResultAction } from "./actions";
 import { LabDocs } from "./lab-docs";
 import { formatPhone } from "@/lib/contact";
+import { conseilContrat } from "@/lib/haccp/hors-pack";
 import { pluriel } from "@/lib/format/pluriel";
 
 export const metadata: Metadata = { title: "Prélèvements laboratoire" };
@@ -76,7 +77,7 @@ export default async function LabPage({
           <div className="space-y-4">
             {!c && (
               <Alert tone="warning" title="Aucun contrat enregistré">
-                Ajoutez le contrat de votre laboratoire pour suivre les passages prévus.
+                {conseilContrat("absent", "laboratoire", canManage)}
               </Alert>
             )}
             {o.late && (
@@ -86,12 +87,12 @@ export default async function LabPage({
             )}
             {o.contractEndsSoon && (
               <Alert tone="warning" title={`Contrat à renouveler avant le ${fr(c?.endsOn ?? null)}`}>
-                Appelez votre laboratoire, puis enregistrez la nouvelle date de fin.
+                {conseilContrat("bientot", "laboratoire", canManage)}
               </Alert>
             )}
             {o.contractExpired && (
               <Alert tone="danger" title={`Contrat échu le ${fr(c?.endsOn ?? null)}`}>
-                Renouvelez-le ou enregistrez le nouveau contrat.
+                {conseilContrat("echu", "laboratoire", canManage)}
               </Alert>
             )}
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">

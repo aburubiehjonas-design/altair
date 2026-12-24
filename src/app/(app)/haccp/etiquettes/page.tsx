@@ -121,7 +121,7 @@ export default async function LabelsPage({
                 items={choices.items}
                 free={free}
                 canManage={canManage}
-                sansFiche={sansFicheTechnique(viewOf(s.org!), !!s.tablet)}
+                sansFiche={sansFicheTechnique(viewOf(s.org!), !s.tablet && hasPermission(s.ctx, "recipes.manage"))}
                 today={today}
                 preparers={preparers}
                 me={s.tablet ? null : s.user.displayName}
