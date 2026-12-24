@@ -410,6 +410,10 @@ describe("trésorerie automatique depuis Pennylane", () => {
       recurrence: "monthly",
     });
     expect((await cashPosition(B.ctx, e, TODAY, 30)).figures.end.value).toBe("15300.00");
+    // Pennylane ne reçoit plus la banque depuis dix jours : le rythme des ventes ne baisse pas (C19-120).
+    const late = await cashPosition(B.ctx, e, addDays(TODAY, 10), 30);
+    expect(late.salesTotal).toBe("15000.00");
+    expect(late.salesNote).toContain("Dernière transaction lue le 29/11/2026.");
   });
 
   it("sans historique bancaire : salaires du dernier mois saisi, et avertissement pour le loyer absent", async () => {

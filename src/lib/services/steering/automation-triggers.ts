@@ -20,10 +20,11 @@ import {
   type Situation,
 } from "@/lib/automations/rules";
 import { fmtMinutes, serviceDay } from "@/lib/team/clock";
-import { getOperatingResult } from "@/lib/services/steering/reporting";
+import { getOperatingResult, ratioAlertPeriod } from "@/lib/services/steering/reporting";
 import { revenueSplit } from "@/lib/services/team/my-money";
 import { theoreticalGap, validatedInventories } from "@/lib/services/purchasing/theoretical-stock";
 import { clockDayRowsUnchecked } from "@/lib/services/team/clock";
+import { closedDaysPeriod } from "@/lib/web/scope";
 
 export type ComputedResult = { items: Situation[]; notes: string[] };
 
@@ -54,7 +55,7 @@ async function each<T>(ests: string[], f: (id: string) => Promise<T[]>): Promise
   return out;
 }
 
-/** Masse salariale / CA du mois en cours au-delà du seuil de la règle (même masquage K-109 que l'alerte). */
+/** Masse salariale / CA des jours clos et vendus du mois au-delà du seuil de la règle (même masquage K-109 que l'alerte). */
 async function laborAbove(
   ctx: AccessContext,
   ests: string[],
@@ -64,9 +65,10 @@ async function laborAbove(
 ): Promise<Situation[]> {
   if (!hasPermission(ctx, "finance.view")) return [];
   const N = await names(ctx, ests, dbx);
-  const from = `${today.slice(0, 7)}-01`;
   return each(ests, async (id) => {
-    const r = await getOperatingResult(ctx, [id], { from, to: today }, dbx);
+    const period = await ratioAlertPeriod(ctx, id, today, dbx);
+    if (!period) return [];
+    const r = await getOperatingResult(ctx, [id], period, dbx);
     const ratio = r.laborCostRatio;
     if (
       ratio.value === null ||
@@ -87,17 +89,17 @@ async function laborAbove(
           hidden
             ? "Montant non communiqué (moins de deux salariés)"
             : loaded
-              ? `Masse salariale chargée estimée ${formatEUR(Money.of(loaded))} HT depuis le ${frDay(from)}`
+              ? `Masse salariale chargée estimée ${formatEUR(Money.of(loaded))} HT du ${frDay(period.from)} au ${frDay(period.to)}`
               : "Charges « salaires et cotisations » saisies (pas de masse salariale estimée)",
           "estimation, pas la paie",
         ].join(" · "),
-        href: `/finance/resultat?e=${id}&from=${from}&to=${today}`,
+        href: `/finance/resultat?e=${id}&from=${period.from}&to=${period.to}`,
       },
     ];
   });
 }
 
-/** Food cost du mois en cours au-delà de l'objectif (seuil de la règle, sinon objectif food cost du budget du mois). */
+/** Food cost des jours clos et vendus du mois au-delà de l'objectif (seuil de la règle, sinon objectif food cost du budget du mois). */
 async function foodCostAbove(
   ctx: AccessContext,
   ests: string[],
@@ -108,7 +110,8 @@ async function foodCostAbove(
   const notes: string[] = [];
   if (!hasPermission(ctx, "finance.view") || !hasPermission(ctx, "sales.view")) return { items: [], notes };
   const N = await names(ctx, ests, dbx);
-  const from = `${today.slice(0, 7)}-01`;
+  // Même mois que `ratioAlertPeriod` : les 5 premiers jours, le mois précédent entier.
+  const { from } = closedDaysPeriod(today);
   const budgets = params.thresholdPct
     ? []
     : await dbx
@@ -125,7 +128,11 @@ async function foodCostAbove(
       );
       return [];
     }
-    const period = { from, to: today };
+    const period = await ratioAlertPeriod(ctx, id, today, dbx);
+    if (!period) {
+      notes.push(`${N.get(id) ?? "Établissement"} : aucune vente connue ce mois-ci : Donnée manquante.`);
+      return [];
+    }
     const r = await getOperatingResult(ctx, [id], period, dbx);
     // C19-094 : même base que Budget et Mon argent (CA nourriture quand la caisse le distingue).
     const fc = costOnSide(r, await revenueSplit(ctx, [id], period, dbx), "food");
@@ -139,8 +146,8 @@ async function foodCostAbove(
         kind: "food_cost",
         severity: "warning",
         title: `${N.get(id) ?? "Établissement"} : coût nourriture ${fr(fc.value)} % (objectif ${fr(target)} %)`,
-        detail: `Depuis le ${frDay(from)} · ${params.thresholdPct ? "seuil de la règle" : "objectif du budget"} · estimation de gestion, pas la comptabilité`,
-        href: `/finance/budget?e=${id}&m=${today.slice(0, 7)}`,
+        detail: `Du ${frDay(period.from)} au ${frDay(period.to)} · ${params.thresholdPct ? "seuil de la règle" : "objectif du budget"} · estimation de gestion, pas la comptabilité`,
+        href: `/finance/budget?e=${id}&m=${from.slice(0, 7)}`,
         occurrenceKey: foodCostKey(id, from),
       },
     ];
