@@ -80,7 +80,7 @@ export default async function ChecklistsPage({
                   className="flex flex-col gap-3 rounded-[var(--radius-card)] border border-border bg-surface p-5 shadow-xs"
                 >
                   <div className="flex items-start justify-between gap-2">
-                    <div>
+                    <div className="min-w-0 [overflow-wrap:anywhere]">
                       <p className="font-semibold">{t.name}</p>
                       <p className="text-xs text-muted">
                         {pluriel(t.items.length, "point")} ·{" "}

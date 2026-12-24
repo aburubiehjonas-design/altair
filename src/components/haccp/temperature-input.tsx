@@ -83,9 +83,11 @@ export function TemperatureInput({
   );
 }
 
-/** Valeur envoyée au serveur : signe ASCII, vide sans chiffre. */
-export const signedTemperature = (neg: boolean, digits: string) =>
-  digits.trim() ? `${neg ? "-" : ""}${digits.trim()}` : "";
+/** Valeur envoyée au serveur : signe ASCII, vide sans chiffre. « 4, » (décimale pas tapée) vaut 4. */
+export const signedTemperature = (neg: boolean, digits: string) => {
+  const v = digits.trim().replace(/[.,]$/, "");
+  return v ? `${neg ? "-" : ""}${v}` : "";
+};
 
 /**
  * État après une frappe dans le champ. Le « − » seul, remplacé par les premiers chiffres (sélection, saisie

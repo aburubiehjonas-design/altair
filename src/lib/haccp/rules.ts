@@ -176,6 +176,7 @@ export class TemperatureInputError extends Error {}
 export function parseTemperature(raw: string): string {
   const saisie = raw.trim();
   const v = typedNumber(saisie.length > 60 ? saisie : saisie.replace(/\s*°\s*C?$/i, ""), "");
+  if (!v) throw new TemperatureInputError("Température manquante : tapez un nombre, par exemple 3,5.");
   if (!/^[+-]?\d{1,3}(\.\d{1,2})?$/.test(v))
     throw new TemperatureInputError(`Température illisible : « ${raw.slice(0, 60)} »`);
   const d = new D(v);
@@ -377,3 +378,8 @@ export function checklistDue(dueBy: string | null, doneToday: boolean, nowHHMM: 
   if (doneToday) return "faite";
   return dueBy && toMinutes(nowHHMM) >= toMinutes(dueBy) ? "en_retard" : "a_faire";
 }
+
+/** Faute d'année (« 2062 » ou « 2006 » pour « 2026 ») : une DLC ou une DDM saisie est à moins de dix ans du jour (tour 20). */
+export const DLC_TROP_LOIN = "Date à plus de 10 ans d'aujourd'hui : vérifiez l'année.";
+export const dlcTropLoin = (day: string, now: Date = new Date()) =>
+  Math.abs(Number(day.slice(0, 4)) - now.getUTCFullYear()) > 10;
