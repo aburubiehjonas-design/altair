@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { PDFDocument, StandardFonts } from "pdf-lib";
+import { extractText, getDocumentProxy } from "unpdf";
 import { pdfText } from "@/lib/documents/pdf-text";
 import { renderPdf } from "@/lib/documents/pdf";
 import { renderPlanningPdf } from "@/lib/team/planning-pdf";
@@ -10,6 +11,7 @@ import { renderOrderPdf } from "@/lib/purchasing/order-pdf";
 import { renderExportPdf } from "@/lib/purchasing/mercuriale-export";
 import { emergencyPdf } from "@/lib/administratif/emergency-pdf";
 import { salesPosterPdf } from "@/lib/administratif/sales-pdf";
+import { DEFAULT_STEPS } from "@/lib/administratif/sales-steps";
 import { reviewCardPdf } from "@/lib/reputation/review-card-pdf";
 import { defaultCard } from "@/lib/reputation/review-card";
 import { LABEL_FORMATS } from "@/lib/haccp/kitchen-labels";
@@ -188,5 +190,29 @@ describe.each(Object.entries(TEXTS))("PDF avec %s", (_n, t) => {
       title: t,
     });
     expect(await pages(b)).toBeGreaterThan(0);
+  });
+});
+
+describe("textes longs entiers et lisibles à l'impression", () => {
+  const read = async (b: Uint8Array) => {
+    const { text } = await extractText(await getDocumentProxy(b), { mergePages: true });
+    return text.replace(/\s+/g, " ");
+  };
+  it("fiche d'urgences : la note du dépanneur n'est pas coupée", async () => {
+    const note =
+      "Astreinte la nuit et le week-end. Donner le contrat 0000 et le code de la porte cochère : sonner deux fois.";
+    const contact = { name: "Plomberie Fictive", trade: "plomberie", phone: "01 99 00 45 10", note };
+    const b = await emergencyPdf({ establishment: "Bistrot Fictif", address: null, contacts: [contact] }, "2026-12-01");
+    expect(await read(b)).toContain(note);
+  });
+  it("affiche de vente : un long délai passe sous le titre, qui reste sur une ligne", async () => {
+    const timing = "Dans les 2 minutes après que le client soit bien installé";
+    const b = await salesPosterPdf({
+      establishment: "Bistrot Fictif",
+      steps: [{ ...DEFAULT_STEPS[0]!, title: "Présenter les boissons et le plat", timing }],
+      version: 1,
+      updatedOn: null,
+    });
+    expect(await read(b)).toContain(`Présenter les boissons et le plat ${timing}`);
   });
 });

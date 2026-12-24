@@ -277,6 +277,9 @@ describe("recherche globale", () => {
     expect(r.groups.find((g) => g.key === "haccp")!.items.map((i) => [i.title, i.detail])).toEqual([
       ["Grand froid", "Congélateur · Réserve · Le Phare"],
     ]);
+    // Le lien arrive sur la ligne de l'équipement, pas en haut de la liste.
+    const cold = r.groups.find((g) => g.key === "haccp")!.items[0]!;
+    expect(cold.href).toMatch(new RegExp(`^/haccp/equipements\\?e=[^#]+#equipement-${cold.id}$`));
     expect(r.groups.some((g) => g.key === "lots")).toBe(false);
     expect(await keys(A.ctx, "congélateurs")).toContain("haccp");
     expect((await globalSearch(A.ctx, "LOT-2412", TODAY)).groups.find((g) => g.key === "lots")!.items[0]!.href).toBe(

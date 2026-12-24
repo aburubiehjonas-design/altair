@@ -302,7 +302,7 @@ export function failure(def: CheckDef, status: number | null, message: string): 
     return {
       code: def.code,
       status: "denied",
-      detail: def.scope ? `Case à cocher dans le token Pennylane : ${scopeHintFr(def.scope)}.` : message,
+      detail: def.scope ? `Case à cocher sur la clé d'accès Pennylane : ${scopeHintFr(def.scope)}.` : message,
       missing: [],
       fields: [],
     };

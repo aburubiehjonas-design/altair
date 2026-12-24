@@ -63,19 +63,22 @@ export async function emergencyPdf(s: EmergencySheet, updatedOn: string): Promis
     text("Donnée manquante : aucun contact n'est marqué « En urgence » dans l'annuaire.", M, y - 16, 11, reg, RED);
   }
   for (const c of s.contacts) {
-    if (y - 54 < 50) {
+    const phone = c.phone ?? "Donnée manquante";
+    const pw = bold.widthOfTextAtSize(clean(phone).replaceAll("\n", " "), 21);
+    const left = w - pw - 16;
+    // Note entière : elle porte souvent le numéro de contrat ou le code de la porte.
+    const lines = wrap(clean([c.name, c.note].filter(Boolean).join(" · ")), reg, 11, left);
+    const h = 54 + (lines.length - 1) * 14;
+    if (y - h < 50) {
       foot();
       page = doc.addPage([W, H]);
       y = H - 60;
     }
     page.drawLine({ start: { x: M, y }, end: { x: W - M, y }, thickness: 0.8, color: LINE });
-    const phone = c.phone ?? "Donnée manquante";
-    const pw = bold.widthOfTextAtSize(clean(phone).replaceAll("\n", " "), 21);
-    const left = w - pw - 16;
     text(wrap(clean(tradeOf(c.trade).label), bold, 14, left)[0]!, M, y - 22, 14, bold);
-    text(wrap(clean([c.name, c.note].filter(Boolean).join(" · ")), reg, 11, left)[0]!, M, y - 40, 11, reg, GREY);
+    lines.forEach((l, i) => text(l, M, y - 40 - i * 14, 11, reg, GREY));
     text(phone, W - M - pw, y - 34, 21, bold);
-    y -= 54;
+    y -= h;
   }
   foot();
   return doc.save();

@@ -70,7 +70,7 @@ export async function CashView({
               className="inline-flex h-11 items-center gap-1.5 rounded-btn border border-border bg-surface font-semibold shadow-xs hover:border-border-strong hover:bg-surface-2 px-4 text-sm lg:h-10"
             >
               <RefreshCw className="h-4 w-4" aria-hidden />
-              {p.connected ? "Synchroniser Pennylane" : "Connecter Pennylane"}
+              {p.connected ? "Relire Pennylane" : "Connecter Pennylane"}
             </Link>
             {!p.connected && manage && (
               <Link
@@ -344,7 +344,7 @@ export async function CashView({
           ) : (
             <p className="text-sm text-muted">
               {p.connected
-                ? "Aucune transaction lue (droit « Transactions » manquant sur le jeton ?)."
+                ? "Aucune transaction lue (droit « Transactions » manquant sur la clé Pennylane ?)."
                 : "Connectez Pennylane pour lire les transactions."}
             </p>
           )}
