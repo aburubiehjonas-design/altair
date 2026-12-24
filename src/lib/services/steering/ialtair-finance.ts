@@ -27,7 +27,7 @@ import {
   type PeriodeLue,
 } from "@/lib/ialtair/periode";
 import { chezQui, fournisseursDemandes } from "@/lib/ialtair/filtres";
-import { canalDemande, paiementDemande } from "@/lib/ialtair/precision";
+import { canalDemande, demandeParDate, paiementDemande } from "@/lib/ialtair/precision";
 import { monthPace } from "@/lib/ialtair/regles";
 import { normaliser } from "@/lib/ialtair/texte";
 import { avertissements, chiffre, evolution, minuscule, valeur, type Bloc, type Chiffre } from "@/lib/ialtair/reponse";
@@ -247,6 +247,35 @@ export const couverts: Reponseur = async (d) => {
 
 const metriques = (d: Demande, period: Period) => getSalesMetrics(d.ctx, d.ids, period);
 
+/** « Les ventes de décembre jour par jour » : une ligne par date de vente. */
+async function ventesParDate(d: Demande): Promise<Bloc> {
+  const p = periodeDe(d, "ventes_detail");
+  const v = await ventes(d, p.period);
+  const jours = [...v.parJour].sort(([a], [b]) => a.localeCompare(b));
+  return blocChiffres("ventes_detail", d, p, {
+    titre: "Ventes jour par jour",
+    texte: jours.length
+      ? `${jours.length > 1 ? `${jours.length} jours` : "1 jour"} de vente, ${valeur(v.ca)} HT en tout.`
+      : "Aucune vente sur cette période.",
+    chiffres: [],
+    certitude: jours.length ? "sure" : "absente",
+    sources: v.ca.sources,
+    ...(jours.length
+      ? {
+          tableau: {
+            colonnes: ["Jour", "CA HT"],
+            nombres: [1],
+            lignes: jours
+              .slice(0, 62)
+              .map(([j, m]) => [`${nomJour(j)} ${j.split("-").reverse().join("/")}`, formatEUR(m)]),
+            ...(jours.length > 62 ? { reste: `${jours.length - 62} autres jours.` } : {}),
+          },
+        }
+      : {}),
+    liens: [lienPeriode(d, "/ventes/analyse", "Analyser les ventes", p)],
+  });
+}
+
 /** « Quel est mon meilleur mois ? » : chaque mois de l'année demandée, le mois en cours à part car il n'est pas fini. */
 async function ventesParMois(d: Demande): Promise<Bloc> {
   const annee = d.periode && d.periode.nature === "annee" ? d.periode : lirePeriode("cette annee", d.today)!;
@@ -283,28 +312,43 @@ async function ventesParMois(d: Demande): Promise<Bloc> {
 }
 
 export const ventesDetail: Reponseur = async (d) => {
+  if (demandeParDate(d.texte)) return ventesParDate(d);
   // « Le meilleur jour de la semaine » parle d'un jour type, pas de la semaine en cours : 8 semaines entières.
-  const parJour = /jours?/.test(d.texte) && !/(?:hier|aujourd)/.test(d.texte);
+  const parJour = /jours?|(?<= |^)(?:ouvrir|fermer)(?= |$)/.test(d.texte) && !/(?:hier|aujourd)/.test(d.texte);
   if (parJour) {
     const texte = d.texte.replace(/(?:jours?|par jour) (?:de |dans )?la semaine/g, "jour");
-    const p = lirePeriode(texte, d.today) ?? lirePeriode("8 dernieres semaines", d.today)!;
+    // « Le lundi vaut-il le coup d'ouvrir ? » : tous les lundis, et non celui de cette semaine.
+    const ouvrir = /(?<= |^)(?:ouvrir|fermer)(?= |$)/.test(d.texte);
+    const nomme = ouvrir ? JOURS_FR.find((j) => new RegExp(`(?<= |^)${j}s?(?= |$)`).test(d.texte)) : undefined;
+    const p = (nomme ? null : lirePeriode(texte, d.today)) ?? lirePeriode("8 dernieres semaines", d.today)!;
     const v = await ventes(d, p.period);
     const sommes = JOURS_FR.map((nom, i) => {
       const xs = [...v.parJour].filter(([j]) => rangJour(j) === i).map(([, m]) => m);
       return { nom, n: xs.length, moyenne: xs.length ? Money.sum(xs).div(xs.length).round() : null };
     });
     const connus = sommes.filter((s) => s.moyenne).sort((a, b) => b.moyenne!.compare(a.moyenne!));
+    const dit = nomme ? connus.findIndex((s) => s.nom === nomme) : -1;
     const premier = connus[0],
       dernier = connus.at(-1);
     return blocChiffres("ventes_detail", d, p, {
       titre: "Ventes par jour de la semaine",
-      texte:
-        premier && dernier && connus.length > 1
+      texte: nomme
+        ? dit < 0
+          ? `Aucune vente le ${nomme} sur ces semaines : je ne peux pas juger ce jour.`
+          : `Le ${nomme}, vous faites ${formatEUR(connus[dit]!.moyenne!)} HT en moyenne : c'est votre jour n° ${dit + 1} sur ${connus.length}.`
+        : premier && dernier && connus.length > 1
           ? `Votre meilleur jour est le ${premier.nom} (${formatEUR(premier.moyenne!)} HT en moyenne), le plus calme le ${dernier.nom} (${formatEUR(dernier.moyenne!)} HT).`
           : "Il n'y a pas assez de jours de vente pour comparer les jours de la semaine.",
       chiffres: [],
-      certitude: connus.length > 1 ? "sure" : "absente",
+      certitude: nomme && dit < 0 ? "absente" : connus.length > 1 ? (ouvrir ? "partielle" : "sure") : "absente",
       sources: v.ca.sources,
+      ...(ouvrir
+        ? {
+            aSavoir: [
+              "Ce sont les ventes, pas le bénéfice. Fermer un jour enlève ses achats et ses heures, mais pas le loyer ni les charges fixes.",
+            ],
+          }
+        : {}),
       tableau: {
         colonnes: ["Jour", "CA HT moyen", "Jours comptés"],
         nombres: [1, 2],
@@ -332,6 +376,10 @@ export const ventesDetail: Reponseur = async (d) => {
   // Un canal nommé (« à emporter ») reçoit son montant, pas celui du canal le plus fort.
   const canal = choix.nom === "canal" ? canalDemande(d.texte) : null;
   const duCanal = canal ? connues.find((r) => canal.libelle.test(normaliser(r.label))) : undefined;
+  // « Le soir par rapport au midi » : les deux montants, et non le plus fort.
+  const [midi, soir] = ["midi", "soir"].map((n) => connues.find((r) => normaliser(r.label) === n));
+  const deux =
+    choix.nom === "service" && /midi/.test(d.texte) && /soir/.test(d.texte) && midi && soir ? { midi, soir } : null;
   const couvre = choix.b.coverage.value === null ? new D(0) : toDecimal(choix.b.coverage.value);
   return blocChiffres("ventes_detail", d, p, {
     titre: `Ventes par ${choix.nom}`,
@@ -339,11 +387,13 @@ export const ventesDetail: Reponseur = async (d) => {
       ? duCanal
         ? `${duCanal.label} : ${valeur(duCanal.ht)} HT, soit ${valeur(duCanal.sharePct)} du CA.`
         : `Aucune vente « ${canal.dit} » n'est connue sur cette période.`
-      : tete
-        ? couvre.gte(90)
-          ? `Le plus fort : ${tete.label}, ${valeur(tete.ht)} HT, soit ${valeur(tete.sharePct)} du CA.`
-          : `Parmi les ventes dont ce détail est connu, le plus fort est « ${tete.label} » : ${valeur(tete.ht)} HT. Les autres ventes n'ont pas cette information.`
-        : `Vos ventes importées ne donnent pas le détail par ${choix.nom}.`,
+      : deux
+        ? `Midi : ${valeur(deux.midi.ht)} HT. Soir : ${valeur(deux.soir.ht)} HT.${couvre.gte(90) ? "" : " Une partie des ventes n'a pas cette information."}`
+        : tete
+          ? couvre.gte(90)
+            ? `Le plus fort : ${tete.label}, ${valeur(tete.ht)} HT, soit ${valeur(tete.sharePct)} du CA.`
+            : `Parmi les ventes dont ce détail est connu, le plus fort est « ${tete.label} » : ${valeur(tete.ht)} HT. Les autres ventes n'ont pas cette information.`
+          : `Vos ventes importées ne donnent pas le détail par ${choix.nom}.`,
     chiffres: [],
     certitude: canal && !duCanal ? "absente" : tete ? (couvre.gte(90) ? "sure" : "partielle") : "absente",
     sources: tete ? tete.ht.sources : [],
@@ -673,6 +723,12 @@ export const charges: Reponseur = async (d) => {
   const avantPar = new Map(avant.chargesByCategory.map((x) => [x.category, x.amountHt]));
   const rows = [...r.chargesByCategory].sort((a, b) => toDecimal(b.amountHt).comparedTo(toDecimal(a.amountHt)));
   const total = r.chargesHt.value === null ? null : Money.of(r.chargesHt.value);
+  // « Combien me coûte un couvert ? » : toutes les charges, réparties sur les couverts servis.
+  const servis = r.covers.value === null ? null : toDecimal(r.covers.value);
+  const parCouvert =
+    total && servis?.gt(0) && /couverts?/.test(d.texte)
+      ? `Un couvert vous coûte environ ${formatEUR(total.div(servis).round())} HT, toutes charges comprises, pour ${valeur(r.covers)} couverts. `
+      : "";
   // « Combien je paie de loyer ? » : cette charge-là d'abord, ou le dire si elle n'est pas connue.
   const dite = CHARGES_DITES.find(([mot]) => mot.test(d.texte));
   const ligne = dite && rows.find((x) => dite[1].test(normaliser(x.label)));
@@ -684,7 +740,7 @@ export const charges: Reponseur = async (d) => {
       : `Aucune charge « ${dite[2]} » n'est connue sur cette période. `;
   return blocChiffres("charges", d, p, {
     texte: rows.length
-      ? `${seule}${seule ? "Toutes charges : " : ""}${valeur(r.chargesHt)}${seule ? "" : " de charges"}. La plus grosse : ${minuscule(rows[0]!.label)}, ${formatEUR(Money.of(rows[0]!.amountHt))}.`
+      ? `${parCouvert}${seule}${seule || parCouvert ? "Toutes charges : " : ""}${valeur(r.chargesHt)}${seule || parCouvert ? "" : " de charges"}. La plus grosse : ${minuscule(rows[0]!.label)}, ${formatEUR(Money.of(rows[0]!.amountHt))}.`
       : "Aucune charge n'est connue sur cette période.",
     chiffres: rows.length ? [k("chargesHt", true)] : [],
     certitude: rows.length ? (douteux(r) || (dite && !ligne) ? "partielle" : "sure") : "absente",

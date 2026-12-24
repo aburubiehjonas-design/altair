@@ -37,6 +37,8 @@ export type IntentionId =
   | "retards"
   | "reservations"
   | "allergenes"
+  | "pannes"
+  | "clients"
   | "planning_propose"
   | "haccp"
   | "avis"
@@ -205,6 +207,10 @@ export const INTENTIONS: readonly Intention[] = [
     page: "/finance/previsions",
     defaut: "mois",
     motifs: [
+      [
+        15,
+        "(?:il )?(?:me |nous )?faut (?:il )?(?:\\w+ ){0,3}(?:ca|chiffre|chiffre d affaires|ventes?) (?:\\w+ )?pour payer",
+      ],
       [13, "seuil(?! d alerte)"],
       [14, "a partir de combien"],
       [
@@ -269,6 +275,14 @@ export const INTENTIONS: readonly Intention[] = [
     page: "/ventes/analyse",
     defaut: "mois",
     motifs: [
+      [
+        15,
+        "jour (?:par|apres) jour|(?:ventes?|ca|chiffre) (?:de )?chaque jour|detail (?:des ventes )?par jour(?! de la semaine)",
+      ],
+      [
+        15,
+        "(?:ouvrir|fermer) (?:\\w+ ){0,3}(?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)s?|(?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)s? (?:\\w+ ){0,6}(?:ouvrir|fermer)|quel jour (?:\\w+ ){0,4}fermer",
+      ],
       [15, "(?:meilleur|pire) mois|quel mois|(?:ca|ventes?|chiffre(?: d affaires)?) (?:par|de chaque) mois"],
       [
         15,
@@ -338,6 +352,10 @@ export const INTENTIONS: readonly Intention[] = [
     defaut: "mois",
     motifs: [
       [
+        15,
+        "(?:combien |montant |total )?(?:d |des |en |l )?especes (?:\\w+ ){0,3}(?:encaisse\\w*|recu\\w*|hier|cette|ce)|encaisse\\w* (?:\\w+ ){0,2}(?:en |d )especes",
+      ],
+      [
         11,
         "(?:moyens?|modes?) de (?:paiements?|reglements?)|paiements?(?= |$)|carte bancaire|especes|cartes? bancaires?|tickets? (?:restaurants?|resto)|titres? restaurants?|repartition des (?:paiements|encaissements)",
       ],
@@ -351,6 +369,10 @@ export const INTENTIONS: readonly Intention[] = [
     page: "/finance/masse-salariale",
     defaut: "mois",
     motifs: [
+      [
+        15,
+        "(?:peux|peut|puis|dois|faut|devrais|devrait|possible|moyens?|budget)(?: \\w+){0,4} (?:embaucher|recruter)(?! un extra)",
+      ],
       [
         15,
         "qui (?:\\w+ ){0,5}heures? sup(?:plementaires?)?|heures? sup(?:plementaires?)? (?:\\w+ ){0,1}(?:cette|ce|la semaine|le mois|en|du|hier|fait|faites|equipe|l equipe)",
@@ -437,6 +459,7 @@ export const INTENTIONS: readonly Intention[] = [
     page: "/finance/charges",
     defaut: "mois",
     motifs: [
+      [15, "(?:coute|cout|revient|coutent) (?:\\w+ ){0,3}(?:un |par |chaque )couverts?"],
       [15, "combien (?:\\w+ ){0,3}(?:de |d |le |l )(?:loyers?|electricite|gaz|energie|assurances?)"],
       [15, `(?:charges?|loyers?|energie|electricite|depenses?|frais) ${BOUGE}`],
       [13, "(?:abonnements?|loyers?|electricite)(?= |$)"],
@@ -609,6 +632,10 @@ export const INTENTIONS: readonly Intention[] = [
     motifs: [
       [
         15,
+        "(?:mes|nos|les) prix (?:\\w+ ){0,3}(?:trop )?(?:bas|eleves|hauts|justes|corrects|bons)|(?:augmenter|revoir|monter) (?:mes|nos|les) prix",
+      ],
+      [
+        15,
         "(?:coute|revient) (?:\\w+ ){0,3}(?:ma|la|une|mon|le) recettes?|(?:a combien|a quel prix) (?:je )?(?:dois je |faut il )?(?:vendre|vends)",
       ],
       [13, "(?:ma|la) carte (?:est|a|trop)(?! bancaire)"],
@@ -680,6 +707,14 @@ export const INTENTIONS: readonly Intention[] = [
     motifs: [
       [
         15,
+        "plus anciens?(?: \\w+){0,3}|anciennetes?|depuis quand (?:\\w+ ){1,3}travaille|plannings? (?:\\w+ ){0,5}(?:est il fait|est fait|sont ils faits|fini|termine|pret|vide)|(?:est ce que )?(?:le |mon )?planning (?:\\w+ ){0,5}fait",
+      ],
+      [
+        15,
+        "(?:qui|combien) (?:\\w+ ){0,4}(?:signe\\w*) (?:\\w+ ){0,2}planning|plannings? (?:non |pas (?:encore )?|a )?signe\\w*",
+      ],
+      [
+        15,
         "combien (?:de |d )(?:serveu(?:rs?|ses?)|cuisiniers?|commis|plongeurs?|barmans?|salaries|employes|cdi|cdd|apprentis?|apprenties?|stagiaires?|extras|personnes? en (?:cuisine|salle|service))(?= (?:travaille|en |ce |cette |demain|aujourd|hier|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|j ai|ai je|on a|a t on|nous avons|y a|au total|dans))|effectif total|on est combien dans l equipe",
       ],
       [13, "(?:a )?quelle heure (?:arrive|commence|finit|termine|vient|part) (?!le |la |les |l |ma |mon |une? )\\w+"],
@@ -741,6 +776,7 @@ export const INTENTIONS: readonly Intention[] = [
     sens: "futur",
     defaut: "jour",
     motifs: [
+      [15, "couverts? (?:\\w+ )?(?:prevus?|attendus?)"],
       [
         15,
         "(?:combien (?:de |d )?|quelles? |des |les |mes |nos |de )?(?:reservations?|resas?)|no shows?|(?:couverts?|tables?) reserve(?:e?s)?|(?:ont|a|qui) reserve(?= |$)",
@@ -754,8 +790,42 @@ export const INTENTIONS: readonly Intention[] = [
     droits: ["recipes.view"],
     page: "/haccp/allergenes",
     defaut: null,
-    motifs: [[15, "allergenes?|allergies?|allergiques?"]],
+    motifs: [
+      [
+        15,
+        "sans (?:gluten|lactose|lait|oeufs?|arachides?|crustaces?|soja|sesame|noix|fruits a coque|celeri|moutarde|poissons?|mollusques?|sulfites?)|(?:contien\\w*) (?:du |de la |des |de l )?(?:gluten|lactose|lait|oeufs?|arachides?|crustaces?|soja|sesame|noix|celeri|moutarde|sulfites?)",
+      ],
+      [15, "allergenes?|allergies?|allergiques?"],
+    ],
     exemples: ["Quels allergènes dans mes plats ?"],
+  }),
+  def({
+    id: "pannes",
+    label: "Pannes et entretien",
+    droits: ["maintenance.view"],
+    page: "/administratif/pannes",
+    defaut: null,
+    motifs: [
+      [
+        15,
+        "(?:en |une |des |les |mes |de )pannes?|(?:ne |n )?(?:marche|fonctionne)(?:nt)? (?:plus|pas)(?! (?:bien|mal|que))|(?:entretiens?|revisions?|maintenances?) (?:\\w+ ){0,3}(?:a prevoir|a faire|en retard|du materiel|des equipements?|prevus?)|materiel (?:a reparer|casse|abime)",
+      ],
+    ],
+    exemples: ["Quels équipements sont en panne ?"],
+  }),
+  def({
+    id: "clients",
+    label: "Clients fidèles",
+    droits: ["customers.view"],
+    page: "/clients",
+    defaut: null,
+    motifs: [
+      [
+        15,
+        "meilleurs? clients?|clients? (?:fideles?|reguliers?|habitues?|perdus?|qui reviennent)|habitues|taux de (?:retour|fidelite)|(?:mes |les |des |de )?nouveaux clients|clients? (?:ne |n )?(?:\\w+ ){0,2}reviennent(?: plus| pas)?",
+      ],
+    ],
+    exemples: ["Combien de clients fidèles j'ai ?"],
   }),
   def({
     id: "haccp",
@@ -1043,6 +1113,8 @@ const REMPLACE: Partial<Record<IntentionId, readonly IntentionId[]>> = {
   stock: ["achats"],
   planning_propose: ["equipe_jour"],
   absences: ["equipe_jour", "tresorerie"],
+  pannes: ["haccp", "stock"],
+  clients: ["couverts", "ventes_detail"],
 };
 
 /** Sujets reconnus dans une question normalisée, du plus sûr au moins sûr ; au plus 4. */
