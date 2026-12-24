@@ -427,7 +427,9 @@ export async function reviewPass(
     const [p] = await tx
       .select()
       .from(P)
-      .where(and(eq(P.id, passId), eq(P.organizationId, ctx.organizationId)));
+      .where(and(eq(P.id, passId), eq(P.organizationId, ctx.organizationId)))
+      // Deux responsables décident au même moment : la deuxième décision part de la première, jamais d'un état périmé.
+      .for("no key update");
     if (!p) throw new TransportError("Abonnement introuvable.");
     const e = await loadEmployee(ctx, p.employeeId, tx as unknown as DB);
     if (!decision.accept) {

@@ -219,7 +219,11 @@ export async function syncOfflineHaccpAction(item: OfflineAction, sentAt?: strin
       };
       if (p.finish) {
         // Une fin déjà reçue (renvoi après une coupure) est reconnue par le service ; une autre mesure est dite, jamais tue.
-        await finishCooling(ctx, { ...input, correctiveAction: String(p.correctiveAction ?? "") });
+        await finishCooling(ctx, {
+          ...input,
+          correctiveAction: String(p.correctiveAction ?? ""),
+          comment: String(p.note ?? ""),
+        });
       } else await addCoolingPoint(ctx, { ...input, note: String(p.note ?? "") });
     } else if (p?.kind === "huile") {
       await recordOilCheck(ctx, {

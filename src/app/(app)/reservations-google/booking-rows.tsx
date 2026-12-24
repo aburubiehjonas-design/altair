@@ -85,6 +85,7 @@ export function BookingRow({
               key={n.label}
               id={r.id}
               status={n.status}
+              seen={r.status}
               label={n.label}
               confirm={n.confirm}
               buttonClass={`${small} ${n.tone ?? ""}`}
@@ -157,6 +158,7 @@ export function CancelledRow({ r, manage }: { r: Cancelled; manage: boolean }) {
         <StatusButton
           id={r.id}
           status="confirmee"
+          seen="annulee"
           label="Remettre"
           confirm={`Remettre cette réservation ? ${MAIL}`}
           buttonClass={small}

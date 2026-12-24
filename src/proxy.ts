@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { PATH_HEADER, PATH_SIG_HEADER, SEARCH_HEADER, signPath } from "@/lib/auth/trusted-path";
-import { storeAppFromUserAgent, storeAppRedirect } from "@/lib/pwa/store-apps";
+import { avecPageDemandee, storeAppFromUserAgent, storeAppRedirect } from "@/lib/pwa/store-apps";
 import { companySwitchUrl } from "@/lib/notify/company-link";
 import { legacyRedirect } from "@/lib/site/url";
 import { proxyRedirectTo } from "@/lib/http/redirect";
@@ -103,7 +103,7 @@ export function proxy(request: NextRequest) {
   // Application des stores (v0.333) : elle reste dans son module ; une autre page renvoie au module ou l'explique.
   const storeApp = storeAppFromUserAgent(request.headers.get("user-agent"));
   const away = storeApp && request.method === "GET" ? storeAppRedirect(storeApp, request.nextUrl.pathname) : null;
-  if (away) return proxyRedirectTo(request, away, 303);
+  if (away) return proxyRedirectTo(request, avecPageDemandee(away, request.nextUrl.pathname), 303);
   // Lien d'un e-mail de notification (« soc= ») : la société de l'alerte s'ouvre d'abord, puis la page.
   const company =
     request.method === "GET" ? companySwitchUrl(request.nextUrl.pathname, request.nextUrl.searchParams) : null;

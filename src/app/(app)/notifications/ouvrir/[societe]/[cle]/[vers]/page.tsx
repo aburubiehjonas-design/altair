@@ -13,5 +13,6 @@ export default async function OpenAlert({
   params: Promise<{ societe: string; cle: string; vers: string }>;
 }) {
   const p = await params;
-  redirect(await openCompany(await headers(), p.societe, p.cle, returnTarget(p.vers)));
+  const { to, notice } = returnTarget(p.vers);
+  redirect(await openCompany(await headers(), p.societe, p.cle, to, notice));
 }

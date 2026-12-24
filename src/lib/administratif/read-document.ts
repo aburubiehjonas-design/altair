@@ -69,7 +69,12 @@ const MONTHS = [
   "decembre",
 ];
 /** « 31/12/2026 », « 1er mars 2027 » ou « 31/12/26 ». Année courte : jamais avec des espaces, un téléphone y ressemblerait. */
-const DATE = String.raw`(\d{1,2})(?:er)?(?:[ /.-](\d{1,2}|${MONTHS.join("|")})[ /.-](\d{4})|[/.-](\d{1,2})[/.-](\d{2}))(?![/.-]?\d)`;
+const DATE_CORE = String.raw`(\d{1,2})(?:er)?(?:[ /.-](\d{1,2}|${MONTHS.join("|")})[ /.-](\d{4})|[/.-](\d{1,2})[/.-](\d{2}))`;
+const DATE = String.raw`${DATE_CORE}(?![/.-]?\d)`;
+/** Entre un mot et sa date : 40 caractères au plus, sans chiffre, sans changer de phrase ni passer à la date d'une facture. */
+const GAP = String.raw`(?:(?!\. ?[a-z]|facture du )[^0-9]){0,40}`;
+/** Entre les deux dates d'une période : « au », « inclus au » ou un tiret. */
+const TO = "(?: (?:inclus )?au | ?[-\u2013\u2014] ?)";
 /** Date d'une correspondance dont les groupes de `DATE` commencent à `at`. */
 const dateOf = (m: RegExpMatchArray, at: number) =>
   iso(m[at]!, (m[at + 1] ?? m[at + 3])!, m[at + 2] ?? `20${m[at + 4]}`);
@@ -80,12 +85,12 @@ function iso(d: string, m: string, y: string): string | null {
   return /^\d{4}-\d{2}-\d{2}$/.test(out) && isCalendarDay(out) ? out : null;
 }
 /**
- * Première date écrite juste après un mot qui l'annonce (40 caractères au plus entre les deux). « Échéance : du … au … » : la
+ * Première date écrite juste après un mot qui l'annonce . « Échéance : du … au … » : la
  * seconde date, sinon le début du contrat passerait pour sa fin.
  */
 function dateAfter(text: string, cue: string): string | null {
-  for (const m of text.matchAll(new RegExp(`(?:${cue})[^0-9]{0,40}${DATE}(?: (?:inclus )?au ${DATE})?`, "g"))) {
-    const d = dateOf(m, 1),
+  for (const m of text.matchAll(new RegExp(`(?:${cue})${GAP}(?:${DATE_CORE}${TO}${DATE}|${DATE})`, "g"))) {
+    const d = dateOf(m, m[1] ? 1 : 11),
       end = m[6] ? dateOf(m, 6) : null;
     if (d) return end && end > d ? end : d;
   }
@@ -97,13 +102,13 @@ function dateAfter(text: string, cue: string): string | null {
  */
 const PERIOD = "valable|valide|validite|garantie|periode|couverture|effet";
 function endOfPeriod(text: string): string | null {
-  for (const m of text.matchAll(new RegExp(`(?:${PERIOD})[^0-9]{0,40}\\bdu ${DATE} (?:inclus )?au ${DATE}`, "g"))) {
+  for (const m of text.matchAll(new RegExp(`(?:${PERIOD})${GAP}${DATE_CORE}${TO}${DATE}`, "g"))) {
     const from = dateOf(m, 1),
       to = dateOf(m, 6);
     if (from && to && from < to) return to;
   }
   const short = new RegExp(
-    `(?:${PERIOD})[^0-9]{0,40}\\bdu \\d{1,2}(?:er)? (?:${MONTHS.join("|")}) (?:inclus )?au ${DATE}`,
+    `(?:${PERIOD})${GAP}\\bdu \\d{1,2}(?:er)? (?:${MONTHS.join("|")}) (?:inclus )?au ${DATE}`,
     "g",
   );
   for (const m of text.matchAll(short)) {
@@ -113,7 +118,7 @@ function endOfPeriod(text: string): string | null {
   return null;
 }
 const EXPIRY =
-  "valable jusqu|valide jusqu|date de validite|fin de validite|expire le|expiration|echeance|jusqu'au|prochaine (?:verification|visite|echeance)|a renouveler (?:le|avant)|expirant le|prend fin le|se termine(?:r|ra)? le";
+  "valable jusqu|valide jusqu|date de validite|fin de (?:validite|garantie|contrat)|date de fin|limite de validite|expire le|expiration|echeance|jusqu'au|prochaine (?:verification|visite|echeance)|a renouveler (?:le|avant)|expirant le|prend fin le|se termine(?:r|ra)? le";
 const ISSUED =
   "fait a [a-z' -]{2,30},? ?le|fait le|delivre[e]? le|date d'emission|emis le|en date du|a jour au|signe[e]? le";
 

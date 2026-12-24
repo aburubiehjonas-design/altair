@@ -69,6 +69,27 @@ export function lotsSettledByLoss<
   return out;
 }
 
+const nombre = (q: D) => q.toString().replace(".", ",");
+/**
+ * Motif écrit à la clôture de l'écart d'un lot soldé par une perte. Lot jeté en partie : le reste a pu être servi avant la
+ * date, ou traîner au froid ; les deux quantités sont écrites, avec la vérification à faire (CA01-08). `lots` : dans l'ordre
+ * de `lotsSettledByLoss`. Fonction pure.
+ */
+export function lossCloseReasons<T extends { quantity: string }>(lots: readonly T[], thrown: D, unit: string) {
+  let left = thrown;
+  return lots.map((lot) => {
+    const size = new D(lot.quantity),
+      part = D.min(left, size);
+    left = left.minus(part);
+    return {
+      lot,
+      why: part.lt(size)
+        ? `jeté ${nombre(part)} ${unit} sur ${nombre(size)} ${unit} reçus, perte déclarée ; vérifier qu'il n'en reste pas`
+        : "jeté, perte déclarée",
+    };
+  });
+}
+
 /** Perte « péremption » enregistrée : clôt les lots périmés qu'elle solde (motif « perte », lien vers la perte). */
 export async function closeLotsForLossUnchecked(
   tx: Tx,
@@ -107,7 +128,13 @@ export async function closeLotsForLossUnchecked(
       after: { reason: "perte", lossId: loss.id, source: "perte_peremption" },
     });
   }
-  await closeForSettledLotsTx(tx, ctx, ids, "jeté, perte déclarée");
+  const I = schema.purchaseItems;
+  const [item] = await tx
+    .select({ unit: I.unit })
+    .from(I)
+    .where(and(eq(I.id, loss.itemId), eq(I.organizationId, ctx.organizationId)));
+  for (const { lot, why } of lossCloseReasons(settled, new D(loss.quantity), item?.unit ?? ""))
+    await closeForSettledLotsTx(tx, ctx, [lot.id], why);
   return ids;
 }
 

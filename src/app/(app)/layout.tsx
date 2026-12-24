@@ -24,7 +24,7 @@ import { AltairMark } from "@/components/brand/logo";
 import { viewOf } from "@/lib/modules/packs";
 import { quickActionsFor } from "@/lib/shell/quick-actions";
 import { annonceErreursLueAction, switchOrganizationAction } from "./actions";
-import { COOKIE_ANNONCE_ERREURS, SUIVI_ERREURS_DEBUT, SUIVI_ERREURS_DEBUT_LABEL } from "@/lib/site/legal";
+import { annonceErreursUtile, COOKIE_ANNONCE_ERREURS, SUIVI_ERREURS_DEBUT_LABEL } from "@/lib/site/legal";
 import { OrgSwitcher } from "@/components/shell/org-switcher";
 import { organizationSwitchGroups } from "./switch-groups";
 import { logoutAction } from "../login/actions";
@@ -290,7 +290,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const annonceErreurs =
     s.ctx.role === "owner" &&
     !s.assistance &&
-    new Date() < SUIVI_ERREURS_DEBUT &&
+    annonceErreursUtile(s.org.createdAt, new Date()) &&
     !(await cookies()).has(COOKIE_ANNONCE_ERREURS);
   const planningOnly = isPlanningOnly(s.ctx);
   // Compte : la pastille seule, en haut à droite (demande du porteur, 05/12/2026) ; elle ouvre le menu du compte (UX-29).

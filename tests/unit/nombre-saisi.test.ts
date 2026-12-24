@@ -1,7 +1,9 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { euroCents, typedNumber, type TypedUnits } from "@/lib/format/nombre-saisi";
+import { typedTemperature } from "@/components/haccp/temperature-input";
+import { tauxTape } from "@/lib/haccp/offline-queue";
+import { chiffresLatins, euroCents, typedNumber, type TypedUnits } from "@/lib/format/nombre-saisi";
 import { parsePriceCell } from "@/lib/imports/price-list";
 import { parseAmount } from "@/lib/bank/statement";
 import { parseTemperature } from "@/lib/haccp/rules";
@@ -71,5 +73,27 @@ describe("nombres tapés ou collés", () => {
     walk("src/lib/services");
     walk("src/app");
     expect(bad).toEqual([]);
+  });
+});
+
+describe("chiffres d'un autre clavier (appli HACCP, tour 36)", () => {
+  it("arabe, persan, bengali, tamoul, chinois pleine largeur : un signe pour un signe", () => {
+    for (const [tape, lu] of [
+      ["٣٫٥", "3,5"],
+      ["۱۸", "18"],
+      ["৪,২", "4,2"],
+      ["௬", "6"],
+      ["－１８．５", "-18.5"],
+    ] as const) {
+      expect(chiffresLatins(tape)).toBe(lu);
+      expect(chiffresLatins(tape)).toHaveLength(tape.length);
+    }
+    expect(chiffresLatins("Frigo n° 2 · 3 °C")).toBe("Frigo n° 2 · 3 °C");
+  });
+  it("température : lue à l'écran comme au serveur, le signe du congélateur gardé", () => {
+    expect(parseTemperature("٣٫٥")).toBe("3.5");
+    expect(typedTemperature("−١٨", { neg: true, digits: "" }, true)).toEqual({ neg: true, digits: "18" });
+    expect(tauxTape("٢٤")).toBe(24);
+    expect(() => parseTemperature("三")).toThrow();
   });
 });
