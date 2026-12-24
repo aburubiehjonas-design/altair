@@ -21,6 +21,7 @@ import {
 } from "@/lib/services/administratif/administratif-objectifs";
 import { loadAccessContext } from "@/lib/services/core/access";
 import { writeAudit } from "@/lib/services/core/audit";
+import { textForMember } from "@/lib/services/core/company-mail";
 import { activeMailConfig, enqueueMail, type MailConfig } from "@/lib/services/core/mail";
 import { requireEstablishment } from "@/lib/services/core/scope";
 
@@ -212,7 +213,11 @@ async function queuePdf(
         kind: "objectif_analyses",
         to: o.to,
         subject: mail.subject,
-        text: `${mail.text}\n\n${o.cfg.senderName}`,
+        text: await textForMember(tx, ctx.organizationId, {
+          to: o.to,
+          text: `${mail.text}\n\n${o.cfg.senderName}`,
+          appUrl: o.cfg.appUrl,
+        }),
         attachmentId: att!.id,
       },
       o.cfg,

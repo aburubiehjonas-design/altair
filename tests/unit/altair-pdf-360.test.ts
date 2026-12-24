@@ -269,7 +269,8 @@ describe("caviarder : ce qui échappe à la lecture du texte (contre-audit)", ()
   it("image incorporée et tracés repérés dans un contenu", () => {
     expect(drawings("q BI /W 10 /H 10 ID xx EI Q").inlineImage).toBe(true);
     expect(drawings("0 0 m 1 1 2 2 3 3 c 4 4 5 5 v S").curves).toBe(2);
-    expect(drawings("BT (BI et ID) Tj ET")).toEqual({ inlineImage: false, curves: 0 });
+    expect(drawings("BT (BI et ID) Tj ET")).toEqual({ inlineImage: false, curves: 0, strokes: 0 });
+    expect(drawings("0 0 m 1 1 l 1 1 2 2 3 3 c 0 0 9 9 re f").strokes).toBe(3);
   });
   it("calques éteints : liste, état de base et réglage d'affichage", async () => {
     const d = await PDFDocument.create();

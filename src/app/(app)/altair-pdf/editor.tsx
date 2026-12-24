@@ -165,6 +165,7 @@ export function PdfEditor({
   const [picked, setPicked] = useState<number | string | null>(null);
   const [sending, setSending] = useState(false);
   const picker = useRef<HTMLInputElement>(null);
+  const modes = useRef<HTMLDivElement>(null);
   /** Image du document à remplacer par le prochain fichier choisi. */
   const replacing = useRef<{ k: number; box: ItemBox } | null>(null);
   const [sig, setSig] = useState<[number, number][][]>([]);
@@ -209,6 +210,14 @@ export function PdfEditor({
 
   // Aperçu exact : la page est redessinée par le serveur (même code que l'enregistrement) après chaque correction.
   // Une seule demande par état de la page ; la réponse n'est gardée que si la page n'a pas changé entre-temps.
+  // Téléphone : les outils défilent sur le côté, celui qui sert est ramené au milieu (ses voisins restent à portée).
+  useEffect(() => {
+    const bar = modes.current;
+    const on = bar?.querySelector<HTMLElement>('[aria-pressed="true"]');
+    if (!bar || !on) return;
+    const [b, o] = [bar.getBoundingClientRect(), on.getBoundingClientRect()];
+    bar.scrollBy({ left: o.left + o.width / 2 - b.left - b.width / 2, behavior: "smooth" });
+  }, [mode]);
   const asked = useRef<Record<number, string>>({});
   useEffect(() => {
     if (!fixKey || asked.current[page] === fixKey) return;
@@ -418,6 +427,7 @@ export function PdfEditor({
     <div className="space-y-3" data-pdf-editor>
       <div className="rounded-card border border-border bg-surface p-1.5 max-xl:sticky max-xl:top-[calc(env(safe-area-inset-top)+0.5rem)] max-xl:z-20 max-xl:shadow-sm">
         <div
+          ref={modes}
           className="-mx-1 flex gap-1 overflow-x-auto px-1 pb-1 [scrollbar-width:none] lg:flex-wrap"
           role="toolbar"
           aria-label="Outils de l'éditeur"

@@ -54,14 +54,18 @@ import {
   assertLang,
   embedImage,
   imageForOcr,
+  mapLanes,
   ocrImageFile,
   pageForOcr,
+  pageImage,
   parseTesseractTsv,
   pdfOut,
   qpdfOk,
   rewriteClean,
   stem,
   stripMetadata,
+  tiffPages,
+  uprightCanvas,
   uprightForOcr,
   withPdfLib,
   type OcrWord,
@@ -69,7 +73,7 @@ import {
   type Produced,
   type ToolRun,
 } from "./helpers";
-import { caviarder } from "./redact";
+import { caviarder, parseBbox } from "./redact";
 import { inspectPdf, passwordArgs, type PdfInspection } from "./inspect";
 import { OCR_MAX_PAGES_PER_JOB, RENDER_MAX_PAGES, TARGET_SIZE_MAX_ATTEMPTS, frBytes } from "./limits";
 import { hasActiveContent, parsePageRanges, plainDashes, splitPages } from "./parse";
@@ -80,7 +84,7 @@ import { lineDiff, type DiffLine } from "./diff";
 import { OFFICE_RUNNERS } from "./office";
 import { pdfVersExcel } from "./excel";
 import { loadImageSafe } from "@/lib/images/safe-image";
-import type { RealFormat } from "./sniff";
+import { sniffFormat, type RealFormat } from "./sniff";
 import { removeLines } from "./text-remove";
 
 const optBool = (o: Opts, k: string, d: boolean) => (o[k] === undefined ? d : o[k] === "1" || o[k] === "true");
@@ -198,19 +202,16 @@ async function diviser(dir: string, inputs: InputFile[], o: Opts): Promise<ToolR
     throw new PdfEngineError(`Le document n'a que ${pluriel(p.info.pages, "page")} : rien à diviser.`);
   await qpdfOk(dir, [p.path, `--split-pages=${size}`, join(dir, "part-%d.pdf")], "Découpe");
   const parts = await listFiles(dir, "part-");
-  const outputs: Produced[] = [];
-  for (const [i, path] of parts.entries()) {
+  const outputs = await mapLanes(parts, (path, i) => {
     const from = i * size + 1;
     const to = Math.min(p.info.pages, from + size - 1);
     reportStep(`Contrôle du fichier ${i + 1} sur ${parts.length}`);
     const map = Array.from({ length: to - from + 1 }, (_, k) => from + k);
-    outputs.push(
-      await pdfOut(dir, path, `${stem(p.name)}-p${from}${to > from ? `-${to}` : ""}.pdf`, p, {
-        pages: map.length,
-        pageMap: map,
-      }),
-    );
-  }
+    return pdfOut(dir, path, `${stem(p.name)}-p${from}${to > from ? `-${to}` : ""}.pdf`, p, {
+      pages: map.length,
+      pageMap: map,
+    });
+  });
   return {
     outputs: await withZip(dir, outputs, `${stem(p.name)}-pages.zip`),
     notes: [`${parts.length} fichiers de ${size} page${size > 1 ? "s" : ""} au plus.`],
@@ -227,21 +228,20 @@ async function diviserPlages(dir: string, p: PreparedPdf, plages: string): Promi
   if (!parts.length)
     throw new PdfEngineError("Indiquez les morceaux, séparés par un point-virgule : 1-3 ; 4-8 ; 9-fin.");
   if (parts.length > SEPARATE_FILES_MAX) throw new PdfEngineError(`${SEPARATE_FILES_MAX} morceaux au plus.`);
-  const outputs: Produced[] = [];
   const used = new Set<number>();
   const names = new Set<string>();
-  for (const [i, part] of parts.entries()) {
+  const outputs = await mapLanes(parts, async (part, i) => {
     reportStep(`Morceau ${i + 1} sur ${parts.length}`);
     const pages = pagesOrThrow(part, p.info.pages);
     pages.forEach((n) => used.add(n));
-    const out = join(dir, `morceau-${i + 1}.pdf`);
-    await qpdfOk(dir, [p.path, "--pages", ".", pages.join(","), "--", out], "Découpe");
     const label = part.replace(/\s+/g, "").replace(/[^\w,-]/g, "_");
     let name = `${stem(p.name)}-p${label}`;
     if (names.has(name)) name += `-morceau${i + 1}`;
     names.add(name);
-    outputs.push(await pdfOut(dir, out, `${name}.pdf`, p, { pages: pages.length, pageMap: pages }));
-  }
+    const out = join(dir, `morceau-${i + 1}.pdf`);
+    await qpdfOk(dir, [p.path, "--pages", ".", pages.join(","), "--", out], "Découpe");
+    return pdfOut(dir, out, `${name}.pdf`, p, { pages: pages.length, pageMap: pages });
+  });
   const left = p.info.pages - used.size;
   return {
     outputs: await withZip(dir, outputs, `${stem(p.name)}-morceaux.zip`),
@@ -824,11 +824,10 @@ async function pdfVersImage(dir: string, inputs: InputFile[], o: Opts): Promise<
       : format === "tiff"
         ? ["-tiff", "-tiffcompression", "lzw"]
         : ["-png"];
-  const outputs: Produced[] = [];
   const { loadImage, createCanvas } =
     format === "webp" ? await import("@napi-rs/canvas") : { loadImage: null, createCanvas: null };
   const wanted = [...new Set(pages)];
-  for (const [i, pg] of wanted.entries()) {
+  const convert = async (pg: number, i: number): Promise<Produced> => {
     reportStep(`Page ${i + 1} sur ${wanted.length}`);
     const prefix = join(dir, `rendu-${pg}`);
     const r = await runEngine(
@@ -849,13 +848,15 @@ async function pdfVersImage(dir: string, inputs: InputFile[], o: Opts): Promise<
       await writeFile(path, await c.encode("webp", 88));
     }
     const fmt: RealFormat = format;
-    outputs.push({
+    return {
       name: `${stem(p.name)}-p${pg}.${format === "jpeg" ? "jpg" : format === "tiff" ? "tif" : format}`,
       path,
       mime: format === "jpeg" ? "image/jpeg" : `image/${format}`,
       checks: await checkImage(path, { format: fmt }),
-    });
-  }
+    };
+  };
+  // À 300 ppp les images pèsent lourd en mémoire : une à la fois.
+  const outputs = await mapLanes(wanted, convert, dpi === "300" ? 1 : 3);
   return {
     outputs: await withZip(dir, outputs, `${stem(p.name)}-images.zip`),
     notes: [`${pluriel(pages.length, "page")} en ${format.toUpperCase()} à ${dpi} ppp.`],
@@ -863,8 +864,11 @@ async function pdfVersImage(dir: string, inputs: InputFile[], o: Opts): Promise<
   };
 }
 
-async function imagesVersPdf(dir: string, inputs: InputFile[], o: Opts): Promise<ToolRun> {
+async function imagesVersPdf(dir: string, files: InputFile[], o: Opts): Promise<ToolRun> {
   const doc = await PDFDocument.create();
+  const inputs: InputFile[] = [];
+  for (const [i, f] of files.entries())
+    inputs.push(...(sniffFormat(f.bytes.subarray(0, 2048)) === "tiff" ? await tiffPages(dir, 1000 + i, f) : [f]));
   const a4 = o.page !== "image";
   for (const [i, f] of inputs.entries()) {
     reportStep(`Image ${i + 1} sur ${inputs.length}`);
@@ -893,7 +897,7 @@ async function imagesVersPdf(dir: string, inputs: InputFile[], o: Opts): Promise
   await writeFile(out, await doc.save());
   return {
     outputs: [
-      await pdfOut(dir, out, `${stem(inputs[0]!.name)}${inputs.length > 1 ? "-et-autres" : ""}.pdf`, null, {
+      await pdfOut(dir, out, `${stem(files[0]!.name)}${files.length > 1 ? "-et-autres" : ""}.pdf`, null, {
         pages: inputs.length,
       }),
     ],
@@ -926,7 +930,7 @@ async function pdfVersTexte(dir: string, inputs: InputFile[]): Promise<ToolRun> 
     checks.push({
       label: "Pages sans texte",
       status: "attention",
-      detail: `${pluriel(empty, "page scannée")} sans texte : utilisez « Lire le texte » (OCR).`,
+      detail: `${pluriel(empty, "page scannée ou vide", "pages scannées ou vides")} : utilisez « Lire le texte » (OCR).`,
     });
   return {
     outputs: [{ name: `${stem(p.name)}.txt`, path: out, mime: "text/plain; charset=utf-8", checks }],
@@ -950,8 +954,22 @@ async function readDocument(dir: string, f: InputFile, lang: string): Promise<Re
   const head = await prepareFile(dir, 99, f);
   if (head.format !== "pdf") {
     await assertLang(dir, lang);
-    const r = await ocrImageFile(dir, (await uprightForOcr(dir, await imageForOcr(dir, f, 0))).path, lang, 1);
-    return { ...r, nativePages: [], ocrPages: [1], meanConf: mean(r.words) };
+    const images = head.format === "tiff" ? await tiffPages(dir, 1000, f) : [f];
+    if (images.length > OCR_MAX_PAGES_PER_JOB)
+      throw new PdfEngineError(`${images.length} pages à lire par OCR, ${OCR_MAX_PAGES_PER_JOB} au plus en une fois.`);
+    const read = [];
+    for (const [i, m] of images.entries()) {
+      if (images.length > 1) reportStep(`Lecture de la page ${i + 1} sur ${images.length}`);
+      read.push(await ocrImageFile(dir, (await uprightForOcr(dir, await imageForOcr(dir, m, i))).path, lang, i + 1));
+    }
+    const words = read.flatMap((r) => r.words);
+    return {
+      text: read.map((r) => r.text).join("\n\f"),
+      words,
+      nativePages: [],
+      ocrPages: read.map((_, i) => i + 1),
+      meanConf: mean(words),
+    };
   }
   const p = await preparePdf(dir, 0, f);
   requirePdfPermission(p, "copy");
@@ -1022,6 +1040,29 @@ async function ocrTexte(dir: string, inputs: InputFile[], o: Opts): Promise<Tool
   };
 }
 
+/**
+ * Scan qui porte déjà un peu de vrai texte (numéro de page, tampon numérique) : ces mots sont effacés de l'image à lire,
+ * sinon ils seraient écrits deux fois l'un sur l'autre et le texte du document en serait abîmé.
+ */
+async function hideOwnText(dir: string, p: PreparedPdf, page: number, image: string): Promise<string> {
+  if (!p.info.textChars[page - 1]) return image;
+  const n = String(page);
+  const r = await runEngine("pdftotext", ["-q", "-bbox", "-enc", "UTF-8", "-f", n, "-l", n, p.viewPath, "-"], {
+    cwd: dir,
+  });
+  const words = parseBbox(r.stdout.toString("utf8"))[0]?.words ?? [];
+  const size = pageView(
+    (await PDFDocument.load(await readFile(p.viewPath), { updateMetadata: false })).getPage(page - 1),
+  );
+  const img = await loadImageSafe(await readFile(image));
+  const c = await uprightCanvas(img, 1);
+  const g = c.getContext("2d");
+  const [kx, ky] = [img.width / size.shown.w, img.height / size.shown.h];
+  for (const w of words) g.fillRect(w.x0 * kx - 2, w.y0 * ky - 2, (w.x1 - w.x0) * kx + 4, (w.y1 - w.y0) * ky + 4);
+  await writeFile(image, await c.encode("png"));
+  return image;
+}
+
 async function ocrPdf(dir: string, inputs: InputFile[], o: Opts): Promise<ToolRun> {
   const lang = o.lang || "fra+eng";
   const p = await preparePdf(dir, 0, inputs[0]!);
@@ -1046,7 +1087,7 @@ async function ocrPdf(dir: string, inputs: InputFile[], o: Opts): Promise<ToolRu
   for (const [i, pg] of toOcr.entries()) {
     reportStep(`Lecture de la page ${i + 1} sur ${toOcr.length}`);
     const prefix = join(dir, `ocr-${pg}`);
-    const img = await pageForOcr(dir, p, pg);
+    const img = await uprightForOcr(dir, await hideOwnText(dir, p, pg, await pageImage(dir, p, pg)));
     turns.push(img.turn);
     const r = await runEngine(
       "tesseract",

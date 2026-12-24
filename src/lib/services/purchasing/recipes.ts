@@ -8,6 +8,7 @@ import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
+import { requireAllEstablishments } from "@/lib/services/core/scope";
 import {
   D,
   MAX_RECIPE_DEPTH,
@@ -587,6 +588,7 @@ export async function duplicateRecipe(ctx: AccessContext, id: string, dbx: DB = 
 
 export async function setRecipeArchived(ctx: AccessContext, id: string, archived: boolean, dbx: DB = defaultDb) {
   assertPermission(ctx, "recipes.manage");
+  if (archived) await requireAllEstablishments(ctx, dbx);
   if (!isUuid(id)) throw new StockError("Fiche introuvable.", { code: "introuvable" });
   const r = await dbx
     .update(schema.recipes)

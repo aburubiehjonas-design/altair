@@ -4,6 +4,7 @@ import { routeSession } from "@/lib/auth/session";
 import { PermissionDeniedError, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { ClockError, punchPhone, punchPhoneOffline, punchQr } from "@/lib/services/team/clock";
 import { CLOCK_KIND_LABEL, type ClockKind } from "@/lib/team/clock";
+import { parseJson, readLimitedText } from "@/lib/http/limited-body";
 import { asText } from "@/lib/web/action-args";
 import type { EnvoiGarde, EnvoiPointage } from "../types";
 
@@ -88,11 +89,12 @@ async function file(ctx: AccessContext, items: unknown): Promise<EnvoiGarde> {
  */
 export async function POST(req: Request) {
   if (!/^application\/json\b/i.test(req.headers.get("content-type") ?? "")) return json({ error: "format" }, 415);
-  if (Number(req.headers.get("content-length") ?? 0) > MAX_BODY) return json({ error: "taille" }, 413);
   const s = await routeSession();
   if (!s?.ctx || !s.org) return json({ error: "session" }, 401);
   if (!hasPermission(s.ctx, "self.view")) return json({ error: "droit" }, 403);
-  const raw: unknown = await req.json().catch(() => null);
+  const text = await readLimitedText(req, MAX_BODY);
+  if (text === null) return json({ error: "taille" }, 413);
+  const raw = parseJson(text);
   if (!raw || typeof raw !== "object") return json({ error: "format" }, 400);
   const body = raw as Record<string, unknown>;
   // Page restée ouverte alors qu'un autre compte s'est connecté : rien n'est envoyé, le pointage attend son salarié.

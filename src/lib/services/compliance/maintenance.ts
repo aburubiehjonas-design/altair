@@ -4,7 +4,7 @@
  * Coûts en Decimal (jamais de flottant) ; une intervention ne se modifie pas, elle s'annule avec un motif.
  */
 import { typedNumber } from "@/lib/format/nombre-saisi";
-import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNull, ne, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
@@ -14,6 +14,7 @@ import {
   ISSUE_SEVERITIES,
   ISSUE_STATUSES,
   addMonths,
+  nextServiceOn,
   repairVerdict,
   serviceDue,
   type InterventionKind,
@@ -27,6 +28,7 @@ import { dejaSaisi } from "@/lib/services/core/double-geste";
 import { dispatchNotification, membersWith } from "@/lib/services/core/notification-center";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { isCalendarDay } from "@/lib/format/date-heure";
+import { motifSaisi } from "@/lib/format/motif";
 
 export { MaintenanceError };
 const isUuid = (v: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
@@ -154,18 +156,12 @@ export async function equipmentRegister(
   const i = schema.maintenanceInterventions,
     p = schema.maintenanceIssues;
   const from = minusDays(today, 364);
-  const [last, open, spent] = await Promise.all([
+  const [done, open, spent] = await Promise.all([
     dbx
-      .select({
-        equipmentId: i.equipmentId,
-        lastOn: sql<string | null>`max(${i.performedOn})::text`,
-        nextDue: sql<
-          string | null
-        >`(array_agg(${i.nextDueOn}::text ORDER BY ${i.performedOn} DESC, ${i.createdAt} DESC) FILTER (WHERE ${i.nextDueOn} IS NOT NULL))[1]`,
-      })
+      .select({ equipmentId: i.equipmentId, kind: i.kind, performedOn: i.performedOn, nextDueOn: i.nextDueOn })
       .from(i)
       .where(and(inArray(i.equipmentId, ids), isNull(i.cancelledAt)))
-      .groupBy(i.equipmentId),
+      .orderBy(desc(i.performedOn), desc(i.createdAt)),
     dbx
       .select({
         equipmentId: p.equipmentId,
@@ -204,17 +200,20 @@ export async function equipmentRegister(
         })),
       ),
   ]);
-  const L = new Map(last.map((x) => [x.equipmentId, x])),
-    O = new Map(open.map((x) => [x.equipmentId, x])),
+  const D = new Map<string, typeof done>();
+  for (const x of done) {
+    const l = D.get(x.equipmentId);
+    if (l) l.push(x);
+    else D.set(x.equipmentId, [x]);
+  }
+  const O = new Map(open.map((x) => [x.equipmentId, x])),
     S = new Map(spent.map((x) => [x.equipmentId, x]));
   return eqs.map((e) => {
-    const l = L.get(e.id);
-    // Échéance : celle de la dernière intervention, sinon dernière intervention (ou mise en service) + périodicité.
-    const base = l?.lastOn ?? e.installedOn;
-    const nextDue = l?.nextDue ?? (e.serviceEveryMonths && base ? addMonths(base, e.serviceEveryMonths) : null);
+    const passages = D.get(e.id) ?? [];
+    const nextDue = nextServiceOn(passages, e);
     return {
       equipment: e,
-      lastServiceOn: l?.lastOn ?? null,
+      lastServiceOn: passages[0]?.performedOn ?? null,
       nextDue,
       due: serviceDue(nextDue, today),
       openIssues: Number(O.get(e.id)?.n ?? 0),
@@ -223,6 +222,19 @@ export async function equipmentRegister(
       ...costSummary(S.get(e.id), e.purchasePriceHt),
     };
   });
+}
+
+/** Fiche d'un équipement en service : son état dans le registre et toutes ses interventions, annulées comprises. */
+export async function equipmentSheet(ctx: AccessContext, id: string, now: Date = new Date(), dbx: DB = defaultDb) {
+  assertPermission(ctx, "maintenance.view");
+  const e = await loadEquipment(ctx, id, dbx);
+  const [register, interventions] = await Promise.all([
+    equipmentRegister(ctx, e.establishmentId, now, dbx),
+    listInterventions(ctx, e.establishmentId, { equipmentId: e.id }, dbx),
+  ]);
+  const row = register.find((r) => r.equipment.id === e.id);
+  if (!row) throw new MaintenanceError("Équipement introuvable.", { code: "introuvable" });
+  return { ...row, interventions };
 }
 
 /** Coût des 12 derniers mois d'un équipement et avis « à remplacer ? » (règle pure repairVerdict). */
@@ -394,6 +406,45 @@ export async function readIssuePhoto(ctx: AccessContext, id: string, dbx: DB = d
   return { data: r.photo, mime: r.mime };
 }
 
+type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
+
+/**
+ * Panne réparée, depuis le suivi ou depuis une intervention : même effet, et la personne qui l'a signalée est prévenue.
+ * Déjà réparée (double appui, deux personnes à la fois) : la première réparation notée reste, personne n'est prévenu deux fois.
+ */
+async function markRepaired(
+  tx: Tx,
+  ctx: AccessContext,
+  issue: { id: string; status: string; equipmentName: string },
+  resolution: string,
+  interventionId?: string,
+) {
+  const p = schema.maintenanceIssues;
+  const [row] = await tx
+    .update(p)
+    .set({ status: "resolu", resolution, resolvedAt: new Date(), resolvedBy: ctx.userId })
+    .where(and(eq(p.id, issue.id), ne(p.status, "resolu")))
+    .returning({ by: p.reportedBy });
+  if (!row) return;
+  await writeAudit(tx, {
+    organizationId: ctx.organizationId,
+    userId: ctx.userId,
+    action: "maintenance_issue.status",
+    entityType: "maintenance_issue",
+    entityId: issue.id,
+    before: { status: issue.status },
+    after: { status: "resolu", resolution, ...(interventionId ? { interventionId } : {}) },
+  });
+  if (row.by !== ctx.userId)
+    await dispatchNotification(tx, ctx.organizationId, [row.by], {
+      category: "maintenance",
+      kind: "panne_reparee",
+      title: `Panne réparée : ${issue.equipmentName}`,
+      body: resolution,
+      href: `/maintenance/pannes/${issue.id}`,
+    });
+}
+
 /** Suivi d'une panne : prise en charge, réparée (avec ce qui a été fait), ou réouverte. */
 export async function setIssueStatus(
   ctx: AccessContext,
@@ -408,13 +459,13 @@ export async function setIssueStatus(
   const resolution = input.resolution?.trim().slice(0, 2000) || null;
   if (status === "resolu" && !resolution) throw new MaintenanceError("Indiquez ce qui a été fait pour réparer.");
   return dbx.transaction(async (tx) => {
+    if (status === "resolu") {
+      await markRepaired(tx, ctx, before, resolution!);
+      return { id: before.id, status };
+    }
     const [row] = await tx
       .update(schema.maintenanceIssues)
-      .set(
-        status === "resolu"
-          ? { status, resolution, resolvedAt: new Date(), resolvedBy: ctx.userId }
-          : { status, resolution: null, resolvedAt: null, resolvedBy: null },
-      )
+      .set({ status, resolution: null, resolvedAt: null, resolvedBy: null })
       .where(eq(schema.maintenanceIssues.id, before.id))
       .returning({ id: schema.maintenanceIssues.id, status: schema.maintenanceIssues.status });
     await writeAudit(tx, {
@@ -424,22 +475,8 @@ export async function setIssueStatus(
       entityType: "maintenance_issue",
       entityId: before.id,
       before: { status: before.status },
-      after: { status, resolution },
+      after: { status, resolution: null },
     });
-    if (status === "resolu" && before.status !== "resolu") {
-      const [rep] = await tx
-        .select({ by: schema.maintenanceIssues.reportedBy })
-        .from(schema.maintenanceIssues)
-        .where(eq(schema.maintenanceIssues.id, before.id));
-      if (rep && rep.by !== ctx.userId)
-        await dispatchNotification(tx, ctx.organizationId, [rep.by], {
-          category: "maintenance",
-          kind: "panne_reparee",
-          title: `Panne réparée : ${before.equipmentName}`,
-          body: resolution ?? "",
-          href: `/maintenance/pannes/${before.id}`,
-        });
-    }
     return row!;
   });
 }
@@ -485,9 +522,9 @@ export async function recordIntervention(
   const nextDueOn =
     d.nextDueOn ??
     (e.serviceEveryMonths && d.kind !== "curative" ? addMonths(d.performedOn, e.serviceEveryMonths) : null);
-  if (d.issueId) {
-    const iss = await getIssue(ctx, d.issueId, dbx);
-    if (iss.equipmentId !== e.id) throw new MaintenanceError("Cette panne concerne un autre équipement.");
+  const issue = d.issueId ? await getIssue(ctx, d.issueId, dbx) : null;
+  if (issue) {
+    if (issue.equipmentId !== e.id) throw new MaintenanceError("Cette panne concerne un autre équipement.");
   }
   return dbx.transaction(async (tx) => {
     const saisie = {
@@ -503,6 +540,7 @@ export async function recordIntervention(
       invoiceRef: d.invoiceRef,
       nextDueOn,
       recordedBy: ctx.userId,
+      cancelledAt: null,
     };
     const deja = await dejaSaisi(tx, schema.maintenanceInterventions, `intervention:${e.id}`, saisie);
     if (deja) return deja;
@@ -515,21 +553,39 @@ export async function recordIntervention(
       entityId: row!.id,
       after: row,
     });
-    if (d.issueId && d.resolveIssue) {
-      await tx
-        .update(schema.maintenanceIssues)
-        .set({ status: "resolu", resolution: d.description, resolvedAt: new Date(), resolvedBy: ctx.userId })
-        .where(eq(schema.maintenanceIssues.id, d.issueId));
-      await writeAudit(tx, {
-        organizationId: ctx.organizationId,
-        userId: ctx.userId,
-        action: "maintenance_issue.status",
-        entityType: "maintenance_issue",
-        entityId: d.issueId,
-        after: { status: "resolu", interventionId: row!.id },
-      });
-    }
+    if (issue && d.resolveIssue) await markRepaired(tx, ctx, issue, d.description, row!.id);
     return row!;
+  });
+}
+
+/** Intervention saisie par erreur : elle reste visible avec le motif, mais ne compte plus (coût, prochain entretien). */
+export async function cancelIntervention(ctx: AccessContext, id: string, reason: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "maintenance.manage");
+  const why = motifSaisi(reason).slice(0, 300);
+  if (why.length < 3) throw new MaintenanceError("Indiquez pourquoi l'intervention est annulée.");
+  if (!isUuid(id)) throw new MaintenanceError("Intervention introuvable.", { code: "introuvable" });
+  const i = schema.maintenanceInterventions;
+  const [r] = await dbx
+    .select({ establishmentId: i.establishmentId })
+    .from(i)
+    .where(and(eq(i.id, id), eq(i.organizationId, ctx.organizationId)));
+  if (!r) throw new MaintenanceError("Intervention introuvable.", { code: "introuvable" });
+  await requireEstablishment(ctx, r.establishmentId, dbx);
+  await dbx.transaction(async (tx) => {
+    const [row] = await tx
+      .update(i)
+      .set({ cancelledAt: new Date(), cancelledBy: ctx.userId, cancelReason: why })
+      .where(and(eq(i.id, id), isNull(i.cancelledAt)))
+      .returning({ id: i.id });
+    if (!row) throw new MaintenanceError("Cette intervention est déjà annulée.");
+    await writeAudit(tx, {
+      organizationId: ctx.organizationId,
+      userId: ctx.userId,
+      action: "maintenance_intervention.cancel",
+      entityType: "maintenance_intervention",
+      entityId: id,
+      after: { reason: why },
+    });
   });
 }
 

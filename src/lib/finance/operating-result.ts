@@ -1,6 +1,6 @@
 import { pluriel } from "@/lib/format/pluriel";
 import { D } from "./decimal";
-import { Money } from "./money";
+import { Money, formatEUR } from "./money";
 import { type DataStatus, type Figure, type Period, type Reliability, weakestStatus } from "./data-status";
 import { daysInPeriod, eachDay, prorataFactor } from "./period";
 import type { CogsByEstablishment, CogsMethod } from "./cost-of-goods";
@@ -452,7 +452,7 @@ export function computeOperatingResult(input: OperatingResultInput): OperatingRe
   const excludedAmount = Money.sum(excluded.map((f) => Money.of(f.amountHt)));
   const excludedWarning = excluded.length
     ? [
-        `${pluriel(excluded.length, "charge exclue")} pour double comptage probable avec les factures d'achat : ${excludedAmount.toFixed().replace(".", ",")} € HT (conservées, voir le détail).`,
+        `${pluriel(excluded.length, "charge exclue")} pour double comptage probable avec les factures d'achat : ${formatEUR(excludedAmount)} HT (conservées, voir le détail).`,
       ]
     : [];
   const extra = [...(input.extraWarnings ?? [])];
