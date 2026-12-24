@@ -248,6 +248,25 @@ describe("groupes d'établissements (Admin ALTAIR)", () => {
         label: "Prime test",
         amountGross: "30",
       });
+    const pending = {
+      organizationId: X.org.id,
+      establishmentId: x1,
+      employeeId: emp.id,
+      kind: "avertissement",
+      title: "Courrier",
+      fileName: "a.pdf",
+      documentPdf: Buffer.from("%PDF"),
+      documentSha256: "x".repeat(64),
+      signerEmail: "nora@exemple.test",
+      employerName: "Soleil SAS",
+      expiresAt: new Date(Date.now() + 86_400_000),
+      createdBy: X.userId,
+    };
+    const S = schema.signatureRequests;
+    await db.insert(S).values([
+      { ...pending, tokenHash: "mutation-1" },
+      { ...pending, tokenHash: "mutation-2", status: "refuse" },
+    ]);
     const r = await transferEmployee(gctx, emp.id, { targetEstablishmentId: x2, date: "2026-11-01" });
     expect(r).toMatchObject({ mode: "meme_compte", access: "suivi" });
 
@@ -275,6 +294,13 @@ describe("groupes d'établissements (Admin ALTAIR)", () => {
     expect(primes.map((b) => [b.date, b.establishmentId]).sort()).toEqual([
       ["2026-10-20", x1],
       ["2026-11-20", x2],
+    ]);
+
+    // Document en attente de signature : relançable depuis le nouveau restaurant (C02-038) ; un document traité ne bouge pas.
+    const docs = await db.select().from(S).where(eq(S.employeeId, emp.id));
+    expect(docs.map((x) => [x.status, x.establishmentId]).sort()).toEqual([
+      ["en_attente", x2],
+      ["refuse", x1],
     ]);
 
     // L'accès d'un responsable n'est jamais déplacé tout seul : il est signalé.
