@@ -59,6 +59,14 @@ export function issueStage(i: { status: string; quotes: { status: string }[]; in
   return { stage: "signalee", closed: false, waitingInvoice: false };
 }
 
+/** Étapes passées sans avoir eu lieu (réparée sans devis validé, par exemple) : jamais montrées comme faites. */
+export function skippedStages(i: { quotes: { status: string }[] }): Set<IssueStage> {
+  const skipped = new Set<IssueStage>();
+  if (!i.quotes.length) skipped.add("devis");
+  if (!i.quotes.some((q) => q.status === "valide")) skipped.add("valide");
+  return skipped;
+}
+
 /* ──────────────── Rapprochement d'une facture Pennylane ──────────────── */
 
 /** Écart de montant toléré entre devis validé et facture (déplacement, pièce un peu plus chère…). */

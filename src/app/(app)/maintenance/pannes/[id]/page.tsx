@@ -7,8 +7,8 @@ import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError, hasPermission } from "@/lib/auth/permissions";
 import { MaintenanceError, listInterventions } from "@/lib/services/compliance/maintenance";
 import { issueRepairs } from "@/lib/services/compliance/maintenance-repairs";
-import { INTERVENTION_KINDS, interventionKindLabel, issueSeverityLabel, issueStatusLabel } from "@/lib/ops/rules";
-import { INVOICE_SOURCES, ISSUE_STAGES, quoteStatusLabel } from "@/lib/maintenance/rules";
+import { INTERVENTION_KINDS, issueSeverityLabel, issueStatusLabel } from "@/lib/ops/rules";
+import { INVOICE_SOURCES, ISSUE_STAGES, quoteStatusLabel, skippedStages } from "@/lib/maintenance/rules";
 import { Money, formatEUR } from "@/lib/finance";
 import { todayParis } from "@/lib/web/scope";
 import { Alert, Badge, Card, CardTitle, PageHeader } from "@/components/ui/primitives";
@@ -22,6 +22,7 @@ import {
   PickPennylaneInvoice,
   QuoteForm,
 } from "../../forms";
+import { InterventionList } from "../../intervention-list";
 
 export const metadata: Metadata = { title: "Panne" };
 const fr = (iso: string | null) => (iso ? iso.split("-").reverse().join("/") : "date inconnue");
@@ -53,6 +54,8 @@ export default async function IssuePage({
   const active = invoices.find((i) => !i.cancelledAt) ?? null;
   const today = todayParis();
   const stageIndex = ISSUE_STAGES.findIndex((x) => x.code === stage);
+  // L'équipe ne voit pas les devis : rien n'est dit d'eux.
+  const skipped = costs ? skippedStages(data) : new Set<string>();
   const pending = quotes.filter((q) => q.status === "a_valider");
   return (
     <>
@@ -76,15 +79,25 @@ export default async function IssuePage({
       )}
 
       <ol className="mb-6 grid grid-cols-2 gap-2 sm:grid-cols-5" aria-label="Étapes de la panne" data-stage={stage}>
-        {ISSUE_STAGES.map((st, i) => (
-          <li
-            key={st.code}
-            className={`rounded-xl border px-3 py-2.5 text-xs ${i < stageIndex || (i === stageIndex && closed) ? "border-success/25 bg-success/8 font-medium text-success" : i === stageIndex ? "border-accent bg-accent-soft font-semibold text-fg" : "border-border bg-surface font-medium text-muted"}`}
-            aria-current={i === stageIndex ? "step" : undefined}
-          >
-            {i + 1}. {st.label}
-          </li>
-        ))}
+        {ISSUE_STAGES.map((st, i) =>
+          i < stageIndex && skipped.has(st.code) ? (
+            <li
+              key={st.code}
+              className="rounded-xl border border-border bg-surface px-3 py-2.5 text-xs text-muted"
+              data-skipped
+            >
+              {i + 1}. {st.label} : non
+            </li>
+          ) : (
+            <li
+              key={st.code}
+              className={`rounded-xl border px-3 py-2.5 text-xs ${i < stageIndex || (i === stageIndex && closed) ? "border-success/25 bg-success/8 font-medium text-success" : i === stageIndex ? "border-accent bg-accent-soft font-semibold text-fg" : "border-border bg-surface font-medium text-muted"}`}
+              aria-current={i === stageIndex ? "step" : undefined}
+            >
+              {i + 1}. {st.label}
+            </li>
+          ),
+        )}
       </ol>
       {closed && issue.status === "resolu" && (
         <div className="mb-4">
@@ -144,7 +157,11 @@ export default async function IssuePage({
           <Card className="min-w-0" data-quotes>
             <CardTitle
               hint={
-                validated ? `Validé : ${validated.repairer}` : pending.length ? "En attente de validation" : undefined
+                validated
+                  ? `Validé : ${validated.repairer}`
+                  : pending.length && issue.status !== "resolu"
+                    ? "En attente de validation"
+                    : undefined
               }
             >
               Devis du réparateur
@@ -156,9 +173,13 @@ export default async function IssuePage({
                   <li key={q.id} className="py-3" data-quote={q.status}>
                     <p className="flex flex-wrap items-center gap-2">
                       <span className="font-medium">{q.repairer}</span>
-                      <Badge tone={q.status === "valide" ? "success" : q.status === "refuse" ? "danger" : "warning"}>
-                        {quoteStatusLabel(q.status)}
-                      </Badge>
+                      {q.status === "a_valider" && issue.status === "resolu" ? (
+                        <Badge tone="neutral">Sans suite, panne réparée</Badge>
+                      ) : (
+                        <Badge tone={q.status === "valide" ? "success" : q.status === "refuse" ? "danger" : "warning"}>
+                          {quoteStatusLabel(q.status)}
+                        </Badge>
+                      )}
                       <span className="num">{amounts(q.amountHt, q.amountTtc)}</span>
                     </p>
                     <p className="text-xs text-muted">
@@ -193,7 +214,7 @@ export default async function IssuePage({
                         <DecideQuoteForm id={q.id} />
                       </div>
                     )}
-                    {q.status === "a_valider" && !canApprove && (
+                    {q.status === "a_valider" && !canApprove && issue.status !== "resolu" && (
                       <p className="mt-1 text-xs text-muted">En attente de la direction.</p>
                     )}
                   </li>
@@ -321,20 +342,9 @@ export default async function IssuePage({
         <Card className="min-w-0">
           <CardTitle>Interventions</CardTitle>
           {interventions.length > 0 && (
-            <ul className="mb-4 divide-y divide-border text-sm">
-              {interventions.map(({ i, by }) => (
-                <li key={i.id} className={`py-3 ${i.cancelledAt ? "opacity-50" : ""}`}>
-                  <p className="font-medium">
-                    {i.performedOn.split("-").reverse().join("/")} · {interventionKindLabel(i.kind)}
-                    {costs && i.costHt && ` · ${formatEUR(Money.of(i.costHt))} HT`}
-                  </p>
-                  <p className="text-xs text-muted">
-                    {i.description}
-                    {i.provider && ` · ${i.provider}`} · saisi par {by}
-                  </p>
-                </li>
-              ))}
-            </ul>
+            <div className="mb-4">
+              <InterventionList rows={interventions} costs={costs} manage={canManage} />
+            </div>
           )}
           {active && interventions.some((x) => x.i.costHt && !x.i.cancelledAt) && (
             <p className="mb-3 text-xs text-muted">
