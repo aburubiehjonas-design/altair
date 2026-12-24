@@ -4,7 +4,14 @@ import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { importSalesFile } from "@/lib/services/finance/sales";
 import { createExpense } from "@/lib/services/finance/expenses";
-import { applyBudgetFromHistory, budgetFromHistory, budgetYear, saveBudget } from "@/lib/services/finance/budget";
+import { profitability } from "@/lib/services/finance/forecast";
+import {
+  applyBudgetFromHistory,
+  budgetFromHistory,
+  budgetVsActual,
+  budgetYear,
+  saveBudget,
+} from "@/lib/services/finance/budget";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
@@ -126,5 +133,56 @@ describe("objectifs automatiques depuis l'historique", () => {
     const y = await budgetYear(A.ctx, est, 2026);
     expect(y[10]!.budget).toBeNull();
     expect(y[11]!.budget?.revenueHt).toBe("2100.0000");
+  });
+
+  it("coût nourriture et boissons visés sur leur propre CA, comme le réalisé en face (C19-094)", async () => {
+    const co = await createCompany(A.ctx, { legalName: "Familles SAS" });
+    const e2 = (await createEstablishment(A.ctx, { companyId: co.id, name: "Bar à manger" })).id;
+    const day = (d: string) => [`${d};F-${d};Cuisine;1100,00;10;20`, `${d};B-${d};Boissons;1200,00;20;0`];
+    const imp = await importSalesFile(A.ctx, {
+      establishmentId: e2,
+      fileName: "familles.csv",
+      content: [
+        "date;reference;categorie;montant_ttc;taux_tva;couverts",
+        ...day("2025-10-07"),
+        ...day("2026-10-06"),
+      ].join("\n"),
+      today: "2026-11-29",
+    });
+    expect(imp.ok).toBe(true);
+    for (const y of ["2025", "2026"])
+      for (const [category, amountHt] of [
+        ["food", "300"],
+        ["beverage", "200"],
+      ] as const)
+        await createExpense(A.ctx, {
+          establishmentId: e2,
+          category,
+          label: `Achats ${category}`,
+          periodStart: `${y}-10-01`,
+          periodEnd: `${y}-10-31`,
+          amountHt,
+          vatRate: "5.5",
+          dataStatus: "real_unvalidated",
+        });
+    const p = await budgetFromHistory(A.ctx, e2, "2026-10", "last_year", "0");
+    // 300 ÷ 1 000 de nourriture et 200 ÷ 1 000 de boissons ; sur le CA total, 15 % et 10 %.
+    expect(p.targets).toMatchObject({ foodCostPct: "30.00", beverageCostPct: "20.00" });
+    await applyBudgetFromHistory(A.ctx, { establishmentId: e2, month: "2026-10", basis: "last_year", growthPct: "0" });
+    const b = await budgetVsActual(A.ctx, [e2], "2026-10", "2026-11-29");
+    const gapOf = (k: string) => b.lines.find((l) => l.key === k)!;
+    expect(gapOf("foodCostPct")).toMatchObject({ gapPts: "0.00", favourable: true });
+    expect(gapOf("beverageCostPct")).toMatchObject({ gapPts: "0.00", favourable: true });
+  });
+
+  it("seuil de rentabilité d'un mois en cours : charges et ventes des jours écoulés (C19-096)", async () => {
+    const month = { from: "2025-12-01", to: "2025-12-31" };
+    const p = await profitability(A.ctx, [est], month, {}, db, "2025-12-10");
+    expect(p).toMatchObject({ inProgress: true, period: { from: "2025-12-01", to: "2025-12-10" } });
+    // Loyer 900 × 10 ÷ 31.
+    expect(p.breakEven.fixedCharges.value).toBe("290.32");
+    const past = await profitability(A.ctx, [est], month, {}, db, "2026-01-05");
+    expect(past).toMatchObject({ inProgress: false, period: month });
+    expect(past.breakEven.fixedCharges.value).toBe("900.00");
   });
 });

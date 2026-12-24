@@ -360,7 +360,7 @@ export default async function BudgetPage({
                       label="Coût nourriture"
                       base={
                         preview.base.food &&
-                        `${eur(preview.base.food)}${preview.targets.foodCostPct ? ` (${pctFr(preview.targets.foodCostPct)} du CA)` : ""}`
+                        `${eur(preview.base.food)}${preview.targets.foodCostPct ? ` (${pctFr(preview.targets.foodCostPct)} du CA${preview.base.foodRevenueHt ? " nourriture" : ""})` : ""}`
                       }
                       target={preview.targets.foodCostPct && pctFr(preview.targets.foodCostPct)}
                     />
@@ -369,7 +369,7 @@ export default async function BudgetPage({
                       label="Coût boissons"
                       base={
                         preview.base.beverage &&
-                        `${eur(preview.base.beverage)}${preview.targets.beverageCostPct ? ` (${pctFr(preview.targets.beverageCostPct)} du CA)` : ""}`
+                        `${eur(preview.base.beverage)}${preview.targets.beverageCostPct ? ` (${pctFr(preview.targets.beverageCostPct)} du CA${preview.base.drinksRevenueHt ? " boissons" : ""})` : ""}`
                       }
                       target={preview.targets.beverageCostPct && pctFr(preview.targets.beverageCostPct)}
                     />
@@ -486,6 +486,13 @@ export default async function BudgetPage({
               </div>
             ))}
           </dl>
+          {goal.unknownMonths.length > 0 && (
+            <p className="mt-3 text-sm text-warning" data-goal-unknown>
+              Aucune vente connue en{" "}
+              {goal.unknownMonths.map((m) => MONTHS[Number(m.slice(5, 7)) - 1]!.toLowerCase()).join(", ")} : le réalisé
+              est incomplet, le pourcentage atteint n&apos;est pas calculé.
+            </p>
+          )}
           {goal.missingMonths.length > 0 && (
             <p className="mt-3 text-sm text-muted" data-goal-missing>
               Objectif à compléter :{" "}

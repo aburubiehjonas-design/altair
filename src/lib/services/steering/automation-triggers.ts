@@ -8,7 +8,7 @@
 import { and, eq } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { hasPermission, type AccessContext } from "@/lib/auth/permissions";
-import { D, Money, formatEUR } from "@/lib/finance";
+import { D, Money, costOnSide, formatEUR } from "@/lib/finance";
 import {
   foodCostKey,
   lateKey,
@@ -21,6 +21,7 @@ import {
 } from "@/lib/automations/rules";
 import { fmtMinutes, serviceDay } from "@/lib/team/clock";
 import { getOperatingResult } from "@/lib/services/steering/reporting";
+import { revenueSplit } from "@/lib/services/team/my-money";
 import { theoreticalGap, validatedInventories } from "@/lib/services/purchasing/theoretical-stock";
 import { clockDayRowsUnchecked } from "@/lib/services/team/clock";
 
@@ -124,8 +125,10 @@ async function foodCostAbove(
       );
       return [];
     }
-    const r = await getOperatingResult(ctx, [id], { from, to: today }, dbx);
-    const fc = r.foodCostRatio;
+    const period = { from, to: today };
+    const r = await getOperatingResult(ctx, [id], period, dbx);
+    // C19-094 : même base que Budget et Mon argent (CA nourriture quand la caisse le distingue).
+    const fc = costOnSide(r, await revenueSplit(ctx, [id], period, dbx), "food");
     if (fc.value === null || fc.reliability === "none") {
       notes.push(`${N.get(id) ?? "Établissement"} : coût nourriture du mois : Donnée manquante.`);
       return [];

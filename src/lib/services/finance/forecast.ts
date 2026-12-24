@@ -162,10 +162,15 @@ export async function revenueForecast(
 export async function profitability(
   ctx: AccessContext,
   establishmentIds: string[],
-  period: Period,
+  month: Period,
   levers: SimulationLevers,
   dbx: DB = defaultDb,
+  today?: string,
 ) {
+  // C19-096 : mois en cours arrêté à aujourd'hui, comme Budget et Charges fixes. Le loyer et les salaires du mois entier face
+  // aux ventes des premiers jours annonçaient un seuil jamais atteint.
+  const inProgress = !!today && month.from <= today && today < month.to;
+  const period = inProgress ? { from: month.from, to: today } : month;
   await checkScope(ctx, establishmentIds, dbx);
   const [org, r] = await Promise.all([
     getOrganization(ctx, dbx),
@@ -173,6 +178,8 @@ export async function profitability(
   ]);
   const isDemo = org?.isDemo ?? false;
   return {
+    period,
+    inProgress,
     result: r,
     breakEven: computeBreakEven({
       period,

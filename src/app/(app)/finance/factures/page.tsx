@@ -283,6 +283,8 @@ export default async function InvoicesPage({
   const shown = rows.filter(
     (r) => !filter || (filter === "ecart" ? r.state === "ecart" || r.state === "doublon" : r.state === filter),
   );
+  // Une période longue compte des milliers de factures : les 100 premières, le reste sur demande (comme À payer).
+  const visible = sp.tout === "1" ? shown : shown.slice(0, 100);
   const q = (voir: string) =>
     `/finance/factures?${new URLSearchParams({ e: scope.selection, from: scope.period.from, to: scope.period.to, ...(voir ? { voir } : {}) })}`;
   const names = new Map(scope.establishments.map((e) => [e.id, e.name] as const));
@@ -374,22 +376,33 @@ export default async function InvoicesPage({
             items={FILTERS.map((f) => ({ key: f.key, label: f.label, href: q(f.key) }))}
           />
           {shown.length ? (
-            <ul
-              className="rounded-[var(--radius-card)] border border-border bg-surface px-4"
-              data-section="invoice-list"
-            >
-              {shown.map((r) => (
-                <Row
-                  key={r.id}
-                  r={r}
-                  multi={scope.establishmentIds.length > 1}
-                  names={names}
-                  canCredit={hasPermission(s.ctx, "purchases.manage")}
-                  canDispute={hasPermission(s.ctx, "pennylane.write")}
-                  back={back}
-                />
-              ))}
-            </ul>
+            <>
+              <ul
+                className="rounded-[var(--radius-card)] border border-border bg-surface px-4"
+                data-section="invoice-list"
+              >
+                {visible.map((r) => (
+                  <Row
+                    key={r.id}
+                    r={r}
+                    multi={scope.establishmentIds.length > 1}
+                    names={names}
+                    canCredit={hasPermission(s.ctx, "purchases.manage")}
+                    canDispute={hasPermission(s.ctx, "pennylane.write")}
+                    back={back}
+                  />
+                ))}
+              </ul>
+              {visible.length < shown.length && (
+                <Link
+                  href={`${back}&tout=1`}
+                  className="mt-2 inline-block text-sm font-medium text-accent hover:underline"
+                  data-show-all
+                >
+                  Voir les {shown.length} factures
+                </Link>
+              )}
+            </>
           ) : (
             <EmptyState
               title={rows.length ? "Aucune facture dans ce filtre" : "Aucune facture Pennylane sur la période"}

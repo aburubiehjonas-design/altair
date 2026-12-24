@@ -56,6 +56,30 @@ describe("Correspondance automatique par nom (FIN-PENNY-001)", () => {
       rh: "payroll",
       Marketing: "marketing",
     });
+    // C19-093 : pluriels courants, et dépenses que le mot « vente », « caisse » ou « remboursement » faisait ignorer.
+    const more = {
+      Boissons: "beverage",
+      Bières: "beverage",
+      "Alcools et softs": "beverage",
+      "Cafés et thés": "beverage",
+      "Eaux minérales": "beverage",
+      Eau: "energy",
+      "Achats alimentaires et boissons": "food",
+      Boulangerie: "food",
+      Surgelés: "food",
+      "Emballages vente à emporter": "cleaning_maintenance",
+      "Entretiens et réparations": "cleaning_maintenance",
+      "Caisse enregistreuse": "telecom_software",
+      Téléphonie: "telecom_software",
+      "Cotisation bancaire": "bank_fees",
+      "Cotisations retraite": "payroll",
+      "Remboursement de frais": "other",
+      "Virements internes": "ignore",
+      Emprunts: "ignore",
+      "Encaissements CB": "ignore",
+      "TheFork commissions": "platform_commissions",
+    };
+    expect(Object.fromEntries(Object.keys(more).map((l) => [l, suggestTarget(l)]))).toEqual(more);
     expect(suggestTarget("Ventes restaurant")).toBe("ignore");
     expect(suggestTarget("Truc inconnu")).toBeNull();
     expect(isUncategorized("Non  catégorisé")).toBe(true);
