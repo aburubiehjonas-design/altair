@@ -406,7 +406,7 @@ const FOOD_EMOJIS: [RegExp, string][] = [
   [/salade/, "🥗"],
   [/soupe|velout[eé]|potage|bouillon/, "🍲"],
   [/poulet|volaille/, "🍗"],
-  [/steak|b[oœ]uf|entrec[oô]te|bavette|c[oô]te de|viande|tartare de b|agneau|veau/, "🥩"],
+  [/steak|b(?:œ|oe)uf|entrec[oô]te|bavette|c[oô]te de|viande|tartare de b|agneau|veau/, "🥩"],
   [/frites/, "🍟"],
   [/poisson|saumon|cabillaud|dorade|bar |thon|truite/, "🐟"],
   [/crevette|gambas|homard|langouste/, "🦐"],
@@ -418,8 +418,8 @@ const FOOD_EMOJIS: [RegExp, string][] = [
   [/chocolat|fondant|brownie/, "🍫"],
   [/g[aâ]teau|tarte|tiramisu|dessert|cheesecake|mousse|cr[eè]me br[uû]l[eé]e|profiterole|baba/, "🍰"],
   [/caf[eé]|cappuccino|espresso/, "☕"],
-  [/th[eé]\b|tea time/, "🫖"],
-  [/vin|beaujolais|champagne|ap[eé]ro/, "🍷"],
+  [/(?<!\p{L})(?:thés?(?!\p{L})|the (?:vert|noir|glac[eé]|[aà] la menthe))|tea time/u, "🫖"],
+  [/(?<!\p{L})vins?(?!\p{L})|beaujolais|champagne|ap[eé]ro/u, "🍷"],
   [/bi[eè]re|pression/, "🍺"],
   [/cocktail|mojito|spritz/, "🍸"],
   [/œuf|oeuf|omelette/, "🍳"],
@@ -493,14 +493,14 @@ export function templateDraft(f: PostFacts, e: EstablishmentInfo): GeneratedDraf
       summary = end(
         `🍽️ Au menu ${when === "aujourd'hui" ? "aujourd'hui" : `du ${when}`} chez ${where} :\n${lines}${f.offers.length ? `\n\n💶 Formules : ${list(f.offers)}.` : ""}\n\n${variant(f.key, ["Venez en profiter, nous vous attendons ! 😊", "Réservez votre table, on vous attend ! 😊", "Bon appétit à tous, à tout à l'heure ! 😋"])}`,
       );
-      rationale = "Menu du jour enregistré dans le Studio.";
+      rationale = "Menu du jour enregistré dans ALTAIR.";
       break;
     }
     case "evenement":
       summary = end(
         `🎉 ${cap(f.title)}${f.when ? ` : ${f.when}` : ""} chez ${where} !${f.description ? `\n\n${cap(f.description.trim())}` : ""}\n\n📅 ${variant(f.key, ["Réservez votre table dès maintenant, les places partent vite !", "Pensez à réserver votre table pour l'occasion !"])}`,
       );
-      rationale = "Nouvel événement créé dans le Studio.";
+      rationale = "Nouvel événement créé dans ALTAIR.";
       break;
     case "horaires":
       summary = f.closed
@@ -571,7 +571,9 @@ const tidy = (s: string) =>
 export function anonymizeReviewExcerpt(text: string, author: string | null): string {
   let t = text.replace(/\s+/g, " ").trim();
   t = t.replace(/[\w.+-]+@[\w-]+\.[\w.-]+/g, "").replace(/(?:\+33|0)\s?[1-9](?:[\s.-]?\d{2}){4}/g, "");
-  for (const w of (author ?? "").split(/[\s.,'-]+/).filter((x) => x.length >= 2)) {
+  // Les particules d'un nom (« Marie de la Tour ») ne désignent personne : les retirer mangerait tous les « de », « la ».
+  const PARTICLES = /^(?:de|du|des|la|le|les|el|al|van|von|den|der|da|di|dos|et|and|the|en|au|un|une)$/i;
+  for (const w of (author ?? "").split(/[\s.,'’-]+/).filter((x) => x.length >= 2 && !PARTICLES.test(x))) {
     t = t.replace(new RegExp(`(?<![\\p{L}])${w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\p{L}])`, "giu"), "");
   }
   t = t

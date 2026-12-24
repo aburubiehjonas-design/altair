@@ -5,20 +5,12 @@
  * d'une Factur-X) disparaissaient. Ici, seules les images sont remplacées par une version plus légère.
  */
 import { readFile, writeFile } from "node:fs/promises";
-import {
-  PDFArray,
-  PDFDocument,
-  PDFName,
-  PDFNumber,
-  PDFRawStream,
-  PDFRef,
-  PDFStream,
-  decodePDFRawStream,
-} from "pdf-lib";
+import { PDFArray, PDFDocument, PDFName, PDFNumber, PDFRawStream, PDFRef, PDFStream } from "pdf-lib";
 import { pdfLibCanLoad } from "@/lib/files/pdf-sandbox";
 import { loadImageSafe } from "@/lib/images/safe-image";
 import { runEngine } from "./exec";
 import { rasterRgba } from "./page-raster";
+import { streamBytes } from "./stream-bytes";
 
 const N = PDFName.of;
 /** En dessous, une image ne pèse rien dans le fichier. */
@@ -73,7 +65,8 @@ async function lighter(doc: PDFDocument, img: PDFRawStream, ppi: number, dpi: nu
     // Photo que son EXIF ferait pivoter : un lecteur de PDF, lui, l'affiche telle quelle.
     if (!from || from.width !== w || from.height !== h) return null;
   } else if (filter === N("FlateDecode") && w * h * per <= 120_000_000) {
-    const data = decodePDFRawStream(img).decode();
+    // Un peu plus que l'image annoncée : au-delà, ce n'est pas une image.
+    const data = streamBytes(img, w * h * per + h + 1024);
     if (data.length < w * h * per) return null;
     from = createCanvas(w, h);
     from

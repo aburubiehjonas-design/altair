@@ -75,8 +75,8 @@ export default async function PennylaneCategoriesPage({
               >
                 <p className="text-xs">
                   Factures « Non catégorisé » ou dont la catégorie n&apos;a pas encore de poste ALTAIR. Catégorisez-les
-                  dans Pennylane (elles seront relues à la prochaine synchronisation) ou rangez la catégorie ci-dessous.
-                  Tant que ce n&apos;est pas fait, le bénéfice est surestimé d&apos;autant.
+                  dans Pennylane (elles seront relues à la prochaine lecture) ou rangez la catégorie ci-dessous. Tant
+                  que ce n&apos;est pas fait, le bénéfice est surestimé d&apos;autant.
                 </p>
               </Alert>
             </div>
@@ -84,7 +84,7 @@ export default async function PennylaneCategoriesPage({
           {o.notRead > 0 && (
             <p className="mb-4 text-xs text-muted">
               {pluriel(o.notRead, "facture")} dont les catégories ne sont pas encore lues : elles le seront aux
-              prochaines synchronisations.
+              prochaines lectures.
             </p>
           )}
 
@@ -224,7 +224,7 @@ export default async function PennylaneCategoriesPage({
 
           {o.unsorted.length > 0 && (
             <Card className="mt-6" data-section="pennylane-unsorted">
-              <CardTitle hint="À catégoriser dans Pennylane : ALTAIR les relit à chaque synchronisation.">
+              <CardTitle hint="À catégoriser dans Pennylane : ALTAIR les relit à chaque lecture.">
                 Factures non comptées
               </CardTitle>
               <div className="overflow-x-auto">

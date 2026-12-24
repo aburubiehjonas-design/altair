@@ -23,7 +23,7 @@ const PL: Record<string, { ok: boolean; text: string }> = {
   defait: { ok: true, text: "Facture retirée de l'opération dans Pennylane." },
   droit: {
     ok: false,
-    text: "Le token Pennylane n'a pas ce droit : recréez-le avec les cases de la page Finance › Pennylane.",
+    text: "La clé d'accès Pennylane n'a pas ce droit : recréez-la en suivant la page Finance › Pennylane.",
   },
   refusee: { ok: false, text: "Pennylane refuse ce changement pour cette opération." },
   erreur: {

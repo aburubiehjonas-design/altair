@@ -20,7 +20,6 @@ import {
   PDFString,
   PDFTextField,
   TextAlignment,
-  decodePDFRawStream,
   layoutMultilineText,
   type PDFFont,
   type PDFPage,
@@ -29,6 +28,7 @@ import type { EmbeddedImage } from "./helpers";
 import { toPdfPoint } from "./annotate";
 import { PdfEngineError } from "./exec";
 import { pageView, type Box } from "./geometry";
+import { streamBytes } from "./stream-bytes";
 
 /** Repère PDF [a b c d e f] : un point (x, y) devient (ax + cy + e, bx + dy + f). */
 export type Matrix = [number, number, number, number, number, number];
@@ -212,7 +212,7 @@ function contentOf(page: PDFPage): Uint8Array {
   const c = page.node.Contents();
   const streams = c instanceof PDFArray ? c.asArray().map((r) => page.doc.context.lookup(r)) : c ? [c] : [];
   const parts = streams.flatMap((s) =>
-    s instanceof PDFRawStream ? [decodePDFRawStream(s).decode()] : s instanceof PDFStream ? [s.getContents()] : [],
+    s instanceof PDFRawStream ? [streamBytes(s)] : s instanceof PDFStream ? [s.getContents()] : [],
   );
   const out = new Uint8Array(parts.reduce((t, p) => t + p.length + 1, 0));
   let at = 0;
@@ -232,8 +232,10 @@ const isType = (o: unknown, t: string): o is PDFStream =>
 /** Contenu d'un bloc réutilisable du PDF (Form XObject) ; vide s'il est illisible. */
 function blockContent(o: PDFStream): Uint8Array {
   try {
-    return o instanceof PDFRawStream ? decodePDFRawStream(o).decode() : o.getContents();
-  } catch {
+    return o instanceof PDFRawStream ? streamBytes(o) : o.getContents();
+  } catch (e) {
+    // Trop lourd : le dire. Le rendre vide effacerait le bloc du fichier produit.
+    if (e instanceof PdfEngineError) throw e;
     return new Uint8Array();
   }
 }
@@ -408,7 +410,7 @@ function fits(text: string, font: PDFFont, size: number, multiline: boolean, roo
 }
 
 /** Taille écrite dans le réglage d'aspect du champ (`/Helv 12 Tf`) ; 0 ou absente = automatique. */
-const sizeOf = (da: string | undefined) => Number(da?.match(/([\d.]+)\s+Tf/)?.[1] ?? 0);
+const sizeOf = (da: string | undefined) => Number(da?.match(/([\d.]{1,20})\s{1,20}Tf/)?.[1] ?? 0);
 
 /**
  * Remplit les champs ; un champ inconnu, verrouillé ou un choix absent est refusé clairement. Renvoie les champs dont le
@@ -441,7 +443,7 @@ export function fillFields(doc: PDFDocument, values: { n: string; v: string }[])
     if (!set && !multiline) return;
     for (const h of holders) {
       const da = h.getDefaultAppearance();
-      if (da) h.dict.set(DA, PDFString.of(da.replace(/[\d.]+(\s+Tf)/, `${size}$1`)));
+      if (da) h.dict.set(DA, PDFString.of(da.replace(/[\d.]{1,20}(\s{1,20}Tf)/, `${size}$1`)));
       else if (h === f.acroField) h.dict.set(DA, PDFString.of(`/Helv ${size} Tf 0 g`));
     }
   };

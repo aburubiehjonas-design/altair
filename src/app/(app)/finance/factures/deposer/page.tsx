@@ -21,7 +21,7 @@ const PL: Record<string, string> = {
   fichier: "Choisissez un PDF ou une photo (JPEG, PNG).",
   trop_gros: "Fichier trop lourd : 5 Mo au plus.",
   fournisseur: "Choisissez le fournisseur.",
-  droit: "Le token Pennylane n'a pas ce droit : recréez-le avec les cases de la page Finance › Pennylane.",
+  droit: "La clé d'accès Pennylane n'a pas ce droit : recréez-la en suivant la page Finance › Pennylane.",
   pas_pret: "Pennylane prépare encore le fichier : réessayez dans une minute.",
   refusee: "Pennylane refuse cette facture : vérifiez les dates et le montant.",
   deja_fait: "Cette facture vient déjà d'être déposée dans Pennylane : rien n'a été renvoyé.",

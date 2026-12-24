@@ -161,16 +161,40 @@ export function BriefCard({ lines }: { lines: readonly BriefLine[] }) {
   );
 }
 
-/** Place gardée pendant le calcul : mêmes hauteurs que les vrais blocs, rien ne saute à l'arrivée des chiffres. */
-export function FiguresSkeleton({ count }: { count: number }) {
+/**
+ * Place gardée pendant le calcul : mêmes hauteurs que les vrais blocs, rien ne saute à l'arrivée des chiffres.
+ * `brief` : lignes de « En bref » attendues (0 si le bloc est masqué). Le titre des chiffres passe sur deux lignes au
+ * téléphone et la ligne « D'où viennent ces chiffres ? » suit les cases : les deux sont comptés.
+ */
+export function FiguresSkeleton({ count, brief }: { count: number; brief: number }) {
   return (
-    <div aria-hidden className="mb-6 animate-pulse" data-home-figures-loading>
-      <div className="mb-2 h-6 w-32 rounded bg-surface-2" />
+    <div aria-hidden className="animate-pulse" data-home-figures-loading>
+      {brief > 0 && (
+        <div className="mb-6 rounded-xl border border-border px-3 py-2 sm:px-4">
+          {Array.from({ length: brief }, (_, i) => (
+            <div key={i} className="flex h-11 items-center pointer-fine:sm:h-9">
+              <div className="h-4 w-3/5 rounded bg-surface-2" />
+            </div>
+          ))}
+        </div>
+      )}
+      {count > 0 && <TilesSkeleton count={count} />}
+    </div>
+  );
+}
+
+function TilesSkeleton({ count }: { count: number }) {
+  return (
+    <div className="mb-6">
+      <div className="mb-2 h-11 sm:h-6.5">
+        <div className="h-6 w-32 rounded bg-surface-2" />
+      </div>
       <div className="grid grid-cols-[repeat(auto-fit,minmax(max(8rem,40%),1fr))] gap-2.5 lg:grid-cols-[repeat(auto-fit,minmax(max(11rem,22%),1fr))]">
         {Array.from({ length: count }, (_, i) => (
-          <div key={i} className="h-24 rounded-xl bg-surface-2" />
+          <div key={i} className="h-24 rounded-xl bg-surface-2 lg:max-xl:h-28" />
         ))}
       </div>
+      <div className="mt-2 h-11 pointer-fine:sm:h-8" />
     </div>
   );
 }

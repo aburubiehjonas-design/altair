@@ -590,7 +590,7 @@ async function guardedCreate<T>(
       );
     if (started > ended)
       throw new PennylaneAlreadySentError(
-        "Un envoi identique a été interrompu : la facture est peut-être déjà chez Pennylane (synchronisation en attente). Vérifiez dans Pennylane ou attendez la prochaine synchronisation avant de recommencer.",
+        "Un envoi identique a été interrompu : la facture est peut-être déjà chez Pennylane (lecture en attente). Vérifiez dans Pennylane ou attendez la prochaine lecture avant de recommencer.",
         "coupe",
       );
     await writeAudit(tx, {

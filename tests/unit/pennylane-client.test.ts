@@ -27,7 +27,7 @@ describe("client Pennylane (lecture seule)", () => {
 
   it("explique les erreurs en français", async () => {
     await expect(pennylaneList("t", "/transactions", async () => page(403, {}))).rejects.toThrow(/Droit manquant/);
-    expect(explainStatus(401)).toMatch(/Jeton refusé/);
+    expect(explainStatus(401)).toMatch(/Clé refusée/);
     await expect(pennylaneList("t", "/x", async () => page(200, { data: [] }))).rejects.toThrow(/items/);
   });
 

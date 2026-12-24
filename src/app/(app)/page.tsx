@@ -19,8 +19,8 @@ import { homeSetup } from "@/lib/services/steering/home-setup";
 import { setupNeeded, setupProgress } from "@/lib/home/setup";
 import { homeHidden } from "@/lib/services/steering/home-prefs";
 import { canSeeHomeFigures, homeFigures, type HomeFigures } from "@/lib/services/steering/home-figures";
-import { homeBrief, type BriefInput } from "@/lib/home/figures";
-import type { HomeItemKey } from "@/lib/home/prefs";
+import { expectedBriefLines, homeBrief, type BriefInput } from "@/lib/home/figures";
+import { HOME_TILES, type HomeItemKey } from "@/lib/home/prefs";
 import { frDate } from "@/lib/home/dates";
 import { todayParis } from "@/lib/web/scope";
 import { logged } from "@/lib/fallback";
@@ -82,6 +82,12 @@ export default async function Dashboard({
   // Un restaurant qui a déjà des ventes voit ses chiffres d'abord, même si sa mise en place est peu avancée.
   const hasNumbers = !!early && early !== "error" && !early.noSales;
   const urgent = todo.tasks.filter((t) => t.level === "urgent");
+  const brief = {
+    urgent: { count: urgent.length, first: urgent[0]?.title ?? null },
+    openShifts: briefing.team?.open ?? 0,
+    away: briefing.team?.away ?? 0,
+    lateDeliveries: briefing.deliveries?.late ?? 0,
+  };
   const bookingsHref =
     !pathHidden("/reservations-google", view) && hasPermission(s0.ctx, "marketing.view")
       ? "/reservations-google"
@@ -103,16 +109,20 @@ export default async function Dashboard({
       displayOpen={sp.affichage === "1"}
       display={<DisplayForm hidden={hidden} withFigures={withFigures} />}
       figures={
-        <Suspense fallback={withFigures && !hidden.has("chiffres") ? <FiguresSkeleton count={8} /> : null}>
+        <Suspense
+          fallback={
+            withFigures ? (
+              <FiguresSkeleton
+                count={hidden.has("chiffres") ? 0 : HOME_TILES.filter((t) => !hidden.has(t.key)).length}
+                brief={hidden.has("bref") ? 0 : expectedBriefLines(brief)}
+              />
+            ) : null
+          }
+        >
           <FiguresBlock
             figures={figures}
             hidden={hidden}
-            brief={{
-              urgent: { count: urgent.length, first: urgent[0]?.title ?? null },
-              openShifts: briefing.team?.open ?? 0,
-              away: briefing.team?.away ?? 0,
-              lateDeliveries: briefing.deliveries?.late ?? 0,
-            }}
+            brief={brief}
             connectHref={hasPermission(s0.ctx, "structure.manage") ? "/administration/connexions" : null}
           />
         </Suspense>
