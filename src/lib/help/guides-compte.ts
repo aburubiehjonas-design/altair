@@ -374,6 +374,7 @@ export const COMPTE_GUIDES: readonly HelpGuide[] = [
     open: "Journal et données",
     needs: ["audit.view", "structure.manage"],
     words: [
+      "exporter mes données",
       "archive complète",
       "abonnement ALTAIR",
       "arrêter ALTAIR",
