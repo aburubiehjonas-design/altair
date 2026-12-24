@@ -12,13 +12,26 @@ export interface EmployeeTransfer {
   /** Premier jour dans le nouvel établissement. */ date: string;
 }
 
-/** Mutations de l'organisation, dans l'ordre où elles ont été enregistrées. L'appelant a vérifié les droits. */
-export async function employeeTransfers(organizationId: string, dbx: DB): Promise<EmployeeTransfer[]> {
+/**
+ * Mutations de l'organisation (ou d'un seul salarié), dans l'ordre où elles ont été enregistrées. L'appelant a vérifié les
+ * droits.
+ */
+export async function employeeTransfers(
+  organizationId: string,
+  dbx: DB,
+  employeeId?: string,
+): Promise<EmployeeTransfer[]> {
   const A = schema.auditLog;
   const rows = await dbx
     .select({ entityId: A.entityId, before: A.before, after: A.after })
     .from(A)
-    .where(and(eq(A.organizationId, organizationId), eq(A.action, "employee.transfer")))
+    .where(
+      and(
+        eq(A.organizationId, organizationId),
+        eq(A.action, "employee.transfer"),
+        employeeId ? eq(A.entityId, employeeId) : undefined,
+      ),
+    )
     .orderBy(asc(A.chainSeq));
   return rows.flatMap((m) => {
     const from = (m.before as { establishmentId?: string } | null)?.establishmentId;
