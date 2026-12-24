@@ -188,7 +188,7 @@ export const SALARIE_ANSWERS: readonly Answer[] = [
     text: "Une démission ne se fait pas dans ALTAIR. Parlez-en à votre responsable, puis donnez-lui une lettre.",
   },
   {
-    words: ["mutuelle", "visite médicale", "médecine du travail", "attestation employeur", "certificat de travail"],
+    words: ["mutuelle", "visite médicale", "médecine du travail"],
     text: "Demandez à votre responsable : c'est lui qui s'en occupe. Vos papiers arrivent ensuite dans vos documents.",
   },
   {
@@ -210,6 +210,10 @@ export const SALARIE_ANSWERS: readonly Answer[] = [
   {
     words: ["application android", "app android", "app iphone", "application iphone", "installer l'application"],
     text: "Cherchez « ALTAIR Planning » dans l'App Store ou sur Google Play, puis connectez-vous avec votre compte.",
+  },
+  {
+    words: ["temps de pause", "droit à une pause", "ma pause", "pause"],
+    text: "La loi donne au moins 20 minutes de pause dès 6 heures de travail, et 30 minutes après 4 h 30 si vous êtes mineur. L'heure se décide avec votre responsable.",
   },
   ...NOT_IN_ALTAIR,
 ];
