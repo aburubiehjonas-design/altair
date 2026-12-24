@@ -4,6 +4,8 @@
 
 **24/12/2026 (v0.1238)** : Google : la fiche Google reliée complète le référencement (téléphone, site, description), fausses différences retirées, copie entre restaurants sans effacement.
 
+**24/12/2026 (v0.1198)** : HACCP, audit 360°, tour 14 : plan sanitaire validable avec une action corrective ouverte, plan du contrôleur scellé, rappel de lot et imports plus sûrs.
+
 **24/12/2026 (v0.1181)** : HACCP, audit 360°, tour 13 : dates limites des produits ouverts depuis longtemps, résumé du lundi juste, Suivi et dossier avec les mêmes règles.
 
 **24/12/2026 (v0.1186)** : Sécurité (audit 360°, chantier 13, tour 14) : photos et signatures de pointage plus gardées par le navigateur, journal du serveur sans adresse e-mail, refus sans nom d'un autre restaurant.
@@ -11,6 +13,9 @@
 **24/12/2026 (v0.1195)** : Aide, audit 360°, tour 13 : un guide pour chaque page, boutons gris expliqués.
 
 **24/12/2026 (v0.1214)** : Aide, audit 360°, tour 12 : explications au survol lisibles au doigt, 9 guides.
+**24/12/2026 (v0.1203)** : listes déroulantes (audit 360°, chantier 06, tour 12) : le choix enregistré reste affiché dans tous les formulaires.
+
+
 
 **24/12/2026 (v0.1181)** : HACCP, audit 360°, tour 13 : dates limites des produits ouverts depuis longtemps, résumé du lundi juste, Suivi et dossier avec les mêmes règles.
 
@@ -25,6 +30,8 @@
 **24/12/2026 (v0.1182)** : AltairPDF : signets, fichiers joints et champs à remplir gardés ; feuilles Excel larges sur une page ; scan en PowerPoint.
 
 **24/12/2026 (v0.1145)** : appli Pointeuse, tour 10 : l'émargement nomme les refus et garde la saisie.
+
+**24/12/2026 (v0.1197)** : appli Planning (Mon espace) : un document envoyé par erreur se retire pendant 24 heures, message sans réseau sur les anciens iPhone.
 
 **24/12/2026 (v0.1169)** : appli Planning (Mon espace) : planning relu au retour dans l'appli, signature juste quand on tourne le téléphone, QCM interrompu qui reprend.
 **24/12/2026 (v0.1138)** : HACCP, audit 360°, tour 11 : allergènes « à vérifier » et jamais coupés sur les étiquettes, nettoyage du soir demandé au bon moment, tournées après minuit dans l'ordre.

@@ -13,6 +13,9 @@ describe("saisies inhabituelles", () => {
       ["−18,5", -18.5],
       ["-18.5 °c", -18.5],
       ["3", 3],
+      ["- 18", -18],
+      ["–18", -18],
+      ["+4", 4],
     ] as const) {
       expect(temperatureTapee(tapee), tapee).toBe(lue);
       expect(parseTemperature(tapee), tapee).toBe(lue.toFixed(1));

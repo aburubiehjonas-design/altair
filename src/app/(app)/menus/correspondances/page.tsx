@@ -1,3 +1,4 @@
+import { KeptSelect } from "@/components/ui/kept-select";
 import { PhoneTable } from "@/components/ui/phone-table";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -91,7 +92,7 @@ export default async function MappingsPage({
         <label className="sr-only" htmlFor={`r-${uid}`}>
           Fiche pour {label}
         </label>
-        <select
+        <KeptSelect
           id={`r-${uid}`}
           name="recipeId"
           defaultValue={current?.recipeId ?? ""}
@@ -103,7 +104,7 @@ export default async function MappingsPage({
             Choisir une fiche…
           </option>
           {recipeOptions}
-        </select>
+        </KeptSelect>
         <label className="sr-only" htmlFor={`p-${uid}`}>
           Portions par vente pour {label}
         </label>
@@ -126,7 +127,7 @@ export default async function MappingsPage({
           className={input + " w-28"}
         />
         {current && (
-          <select
+          <KeptSelect
             name="scope"
             defaultValue="aujourdhui"
             aria-label={`Portée du changement pour ${label}`}
@@ -135,7 +136,7 @@ export default async function MappingsPage({
           >
             <option value="aujourdhui">À partir d&apos;aujourd&apos;hui</option>
             <option value="toujours">Toutes les ventes (correction)</option>
-          </select>
+          </KeptSelect>
         )}
       </ActionForm>
       {(!current || current.recipeId) && (
@@ -182,7 +183,7 @@ export default async function MappingsPage({
           <label htmlFor="c-e" className="mb-1.5 block text-meta font-medium text-fg">
             Établissement
           </label>
-          <select
+          <KeptSelect
             id="c-e"
             name="e"
             defaultValue={scope.selection}
@@ -194,7 +195,7 @@ export default async function MappingsPage({
                 {e.name}
               </option>
             ))}
-          </select>
+          </KeptSelect>
         </div>
         <div>
           <label htmlFor="c-from" className="mb-1.5 block text-meta font-medium text-fg">

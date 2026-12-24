@@ -16,6 +16,7 @@ import { permitCheck } from "@/lib/services/team/planning";
 import { AUTO_HISTORY_WEEKS, proposePlanning, type AutoPlanningResult } from "@/lib/team/auto-planning";
 import { calendarForecast } from "@/lib/services/finance/forecast-calendar";
 import { requireEstablishment } from "@/lib/services/core/scope";
+import { expectedShift } from "@/lib/services/team/expected-shifts";
 import { writeAudit } from "@/lib/services/core/audit";
 import { assertPeriodOpen } from "@/lib/services/finance/period-guard";
 import { DomainError } from "@/lib/errors";
@@ -56,6 +57,8 @@ export async function autoPlanningProposal(
           and(
             eq(S.organizationId, org),
             eq(S.establishmentId, establishmentId),
+            // Service d'une personne absente : ni une habitude, ni un besoin couvert, il reste à remplacer (C02-093).
+            expectedShift(),
             gte(S.date, histFrom),
             lte(S.date, histTo),
           ),
@@ -68,6 +71,7 @@ export async function autoPlanningProposal(
           and(
             eq(S.organizationId, org),
             eq(S.establishmentId, establishmentId),
+            expectedShift(),
             gte(S.date, monday),
             lte(S.date, sunday),
           ),
@@ -77,7 +81,7 @@ export async function autoPlanningProposal(
       dbx
         .select()
         .from(S)
-        .where(and(eq(S.organizationId, org), eq(S.date, addDays(monday, -1)))),
+        .where(and(eq(S.organizationId, org), expectedShift(), eq(S.date, addDays(monday, -1)))),
     () =>
       dbx
         .select()
@@ -147,6 +151,7 @@ export async function autoPlanningProposal(
               and(
                 eq(S.organizationId, org),
                 inArray(S.employeeId, empIds),
+                expectedShift(),
                 gte(S.date, addDays(monday, -1)),
                 lte(S.date, sunday),
                 sql`${S.establishmentId} <> ${establishmentId}`,
@@ -166,7 +171,14 @@ export async function autoPlanningProposal(
           dbx
             .select()
             .from(S)
-            .where(and(eq(S.organizationId, org), inArray(S.employeeId, empIds), eq(S.date, addDays(sunday, 1)))),
+            .where(
+              and(
+                eq(S.organizationId, org),
+                inArray(S.employeeId, empIds),
+                expectedShift(),
+                eq(S.date, addDays(sunday, 1)),
+              ),
+            ),
       ])
     : [[], [], [], [], []];
 
