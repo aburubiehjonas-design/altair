@@ -62,6 +62,8 @@ import {
 import type { FormState } from "@/components/ui/action-form";
 import { todayParis } from "@/lib/web/scope";
 import type { OfflineAction } from "@/lib/haccp/offline-actions";
+import { correctedDeviceTime } from "@/lib/haccp/offline-time";
+import { offlineSignerContext } from "@/lib/services/account/tablets";
 import { addCoolingPoint, finishCooling } from "@/lib/services/haccp/haccp-cooling";
 import { pluriel } from "@/lib/format/pluriel";
 import { asForm, asText } from "@/lib/web/action-args";
@@ -132,15 +134,19 @@ export type OfflineBatch = {
   establishmentId: string;
   readAt: string;
   entries: { equipmentId: string; temperature: string; correctiveAction: string; comment: string; clientRef: string }[];
+  /** Personne choisie sur la tablette au moment de la saisie, et heure de l'appareil à l'envoi (tour 12). */
+  person?: string | null;
+  sentAt?: string;
 };
 export async function syncOfflineReadingsAction(batch: OfflineBatch): Promise<OfflineReply> {
   if (await keptByAnother(String(batch?.establishmentId ?? ""))) return FOR_ANOTHER;
   const s = await requirePage("haccp.record", { horsLigne: true });
   try {
-    const r = await recordTemperatures(s.ctx, {
+    const ctx = await offlineSignerContext(s.tablet, s.ctx, batch?.person);
+    const r = await recordTemperatures(ctx, {
       establishmentId: String(batch?.establishmentId ?? ""),
       entries: Array.isArray(batch?.entries) ? batch.entries : [],
-      offline: { readAt: String(batch?.readAt ?? "") },
+      offline: { readAt: correctedDeviceTime(String(batch?.readAt ?? ""), batch?.sentAt, new Date()) },
     });
     revalidatePath("/haccp", "layout");
     return {
@@ -164,21 +170,25 @@ export async function syncOfflineReadingsAction(batch: OfflineBatch): Promise<Of
  * H-12 : nettoyage ou liste de contrôle validés sans réseau, envoyés au retour du réseau avec leur heure réelle et leur
  * identifiant d'appareil (un renvoi ne compte jamais deux fois). retry = réessayer plus tard (serveur injoignable).
  */
-export async function syncOfflineHaccpAction(item: OfflineAction): Promise<OfflineReply> {
+export async function syncOfflineHaccpAction(item: OfflineAction, sentAt?: string): Promise<OfflineReply> {
   if (await keptByAnother(String(item?.establishmentId ?? ""))) return FOR_ANOTHER;
   const s = await requirePage("haccp.record", { horsLigne: true });
   try {
-    const offline = { at: String(item?.at ?? ""), clientRef: String(item?.id ?? "") };
+    const ctx = await offlineSignerContext(s.tablet, s.ctx, item?.person);
+    const offline = {
+      at: correctedDeviceTime(String(item?.at ?? ""), sentAt, new Date()),
+      clientRef: String(item?.id ?? ""),
+    };
     const p = item?.payload;
     if (p?.kind === "nettoyage") {
-      await recordCleaning(s.ctx, {
+      await recordCleaning(ctx, {
         establishmentId: String(item.establishmentId ?? ""),
         taskIds: Array.isArray(p.taskIds) ? p.taskIds.map(String) : [],
         comment: String(p.comment ?? ""),
         offline,
       });
     } else if (p?.kind === "liste") {
-      await submitChecklist(s.ctx, {
+      await submitChecklist(ctx, {
         templateId: String(p.templateId ?? ""),
         answers: Array.isArray(p.answers) ? p.answers : [],
         comment: String(p.comment ?? ""),
@@ -192,14 +202,14 @@ export async function syncOfflineHaccpAction(item: OfflineAction): Promise<Offli
       };
       if (p.finish) {
         try {
-          await finishCooling(s.ctx, { ...input, correctiveAction: String(p.correctiveAction ?? "") });
+          await finishCooling(ctx, { ...input, correctiveAction: String(p.correctiveAction ?? "") });
         } catch (e) {
           // Fin déjà reçue (renvoi après une coupure) : rien à refaire.
           if (!(e instanceof Error && /déjà terminé/.test(e.message))) throw e;
         }
-      } else await addCoolingPoint(s.ctx, { ...input, note: String(p.note ?? "") });
+      } else await addCoolingPoint(ctx, { ...input, note: String(p.note ?? "") });
     } else if (p?.kind === "huile") {
-      await recordOilCheck(s.ctx, {
+      await recordOilCheck(ctx, {
         establishmentId: String(item.establishmentId ?? ""),
         equipmentId: String(p.equipmentId ?? ""),
         kind: String(p.checkKind ?? "") as "controle",

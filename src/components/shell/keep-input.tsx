@@ -7,8 +7,10 @@ import { MESSAGE_COUPURE } from "@/lib/web/coupure-reseau";
 import {
   CLE_SAISIE,
   DELAI_REFUS_MS,
+  DUREE_SAISIE_MS,
   SAISIE_A_REMETTRE,
   lireFormulaire,
+  remettreSaisie,
   remplir,
   saisieEnAttente,
   trouverFormulaire,
@@ -24,10 +26,22 @@ const oublier = () => {
 };
 
 /** Garde la saisie quand l'envoi tombe sur une session expirée, et la remet après la reconnexion (voir `saisie-gardee.ts`). */
-export function KeepInput({ owner }: { owner: string }) {
+export function KeepInput({
+  owner,
+  prenom,
+  prenomRefuse = false,
+}: {
+  owner: string;
+  /** Tablette HACCP : prénom choisi, null quand l'écran demande « Qui êtes-vous ? ». Absent ailleurs. */
+  prenom?: string | null;
+  /** Le dernier envoi a été refusé parce que le prénom choisi avait expiré. */
+  prenomRefuse?: boolean;
+}) {
   const path = usePathname();
   const dernier = useRef<Saisie | null>(null);
   const envoye = useRef<HTMLFormElement | null>(null);
+  const touche = useRef<{ form: HTMLFormElement; path: string } | null>(null);
+  const enSuspens = useRef<Saisie | null>(null);
 
   // Dernier envoi, en mémoire seulement : écrit dans l'onglet uniquement si la page suivante est la connexion.
   useEffect(() => {
@@ -58,6 +72,59 @@ export function KeepInput({ owner }: { owner: string }) {
     };
   }, [owner]);
 
+  // Tablette HACCP, tour 12 : « Qui êtes-vous ? » remplace la page, donc le formulaire commencé. Gardé en mémoire seulement.
+  const surTablette = prenom !== undefined;
+  useEffect(() => {
+    if (!surTablette) return;
+    const tape = (e: Event) => {
+      const form = (e.target as HTMLInputElement | null)?.form;
+      if (form?.closest("main")) touche.current = { form, path: location.pathname };
+    };
+    const envoi = (e: Event) => {
+      if (e.target === touche.current?.form) touche.current = null;
+    };
+    document.addEventListener("input", tape, true);
+    document.addEventListener("submit", envoi, true);
+    return () => {
+      document.removeEventListener("input", tape, true);
+      document.removeEventListener("submit", envoi, true);
+    };
+  }, [surTablette]);
+  useEffect(() => {
+    if (prenom === undefined) return;
+    const commence = touche.current;
+    if (prenomRefuse && dernier.current && Date.now() - dernier.current.at < DELAI_REFUS_MS) {
+      enSuspens.current = dernier.current;
+    } else if (commence && !commence.form.isConnected) {
+      // Le formulaire a quitté l'écran, ses champs gardent ce qui était tapé.
+      const lu = lireFormulaire(commence.form);
+      if (lu.champs.some((c) => c.value.trim()))
+        enSuspens.current = { ...lu, path: commence.path, owner, at: Date.now() };
+      touche.current = null;
+    }
+    const s = enSuspens.current;
+    if (!prenom || !s) return;
+    if (s.path !== path || Date.now() - s.at > DUREE_SAISIE_MS) {
+      enSuspens.current = null;
+      return;
+    }
+    let t: ReturnType<typeof setTimeout>;
+    const essayer = (reste: number) => {
+      const form = trouverFormulaire(s, document);
+      if (!form) {
+        if (reste) t = setTimeout(() => essayer(reste - 1), 100);
+        return;
+      }
+      enSuspens.current = null;
+      for (let d = form.closest("details"); d; d = d.parentElement?.closest("details") ?? null) d.open = true;
+      remettreSaisie(form, s);
+      const fichier = form.querySelector('input[type="file"]') ? " Un fichier joint est à choisir de nouveau." : "";
+      showToast(`Votre saisie est revenue. Vérifiez-la, puis enregistrez.${fichier}`);
+    };
+    t = setTimeout(() => essayer(20), 50);
+    return () => clearTimeout(t);
+  }, [prenom, prenomRefuse, path, owner]);
+
   // Formulaire remis à zéro après un enregistrement : les listes et cases suivies par React gardent le choix affiché.
   useEffect(() => {
     const remis = (e: Event) => {
@@ -80,6 +147,7 @@ export function KeepInput({ owner }: { owner: string }) {
   useEffect(() => {
     let t: ReturnType<typeof setTimeout>;
     let finAttente = () => {};
+    let arreter = () => {};
     const remettre = (e: Event) => {
       const s = dernier.current;
       if (!s || s.path !== location.pathname) return;
@@ -111,8 +179,7 @@ export function KeepInput({ owner }: { owner: string }) {
         }
         if (form) {
           for (let d = form.closest("details"); d; d = d.parentElement?.closest("details") ?? null) d.open = true;
-          remplir(form, s.champs);
-          t = setTimeout(() => form.isConnected && remplir(form, s.champs), 300);
+          arreter = remettreSaisie(form, s);
         }
         const fichier = form?.querySelector('input[type="file"]') ? " Un fichier joint est à choisir de nouveau." : "";
         showToast(
@@ -128,6 +195,7 @@ export function KeepInput({ owner }: { owner: string }) {
     return () => {
       clearTimeout(t);
       finAttente();
+      arreter();
       window.removeEventListener(SAISIE_A_REMETTRE, remettre);
     };
   }, []);
@@ -142,9 +210,7 @@ export function KeepInput({ owner }: { owner: string }) {
       const form = trouverFormulaire(s, document);
       if (!form) return false;
       oublier();
-      remplir(form, s.champs);
-      // Second passage : les champs apparus après un choix du premier.
-      setTimeout(() => form.isConnected && remplir(form, s.champs), 300);
+      remettreSaisie(form, s);
       showToast("Votre saisie est retrouvée. Vérifiez-la, puis enregistrez.");
       return true;
     };

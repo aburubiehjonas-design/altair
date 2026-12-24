@@ -17,6 +17,8 @@ export type OfflineBatch = {
   establishmentId: string;
   readAt: string;
   entries: OfflineEntry[];
+  /** Personne choisie sur la tablette au moment de la saisie (tour 12) ; absente sur un compte. */
+  person?: string | null;
   error?: string | null;
 };
 type Store = Pick<Storage, "getItem" | "setItem">;
