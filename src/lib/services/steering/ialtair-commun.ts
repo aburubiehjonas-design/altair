@@ -5,10 +5,11 @@
 import { majuscule, normaliser } from "@/lib/ialtair/texte";
 import { nomsProches, phraseLue, remplacer, type NomLu } from "@/lib/ialtair/noms";
 import type { AccessContext } from "@/lib/auth/permissions";
-import { D, toDecimal, type Figure, type Period } from "@/lib/finance";
+import { D, Money, formatEUR, toDecimal, type Figure, type Period } from "@/lib/finance";
 import { comparaisons, nbJours, periodeParDefaut, periodeTexte, type PeriodeLue } from "@/lib/ialtair/periode";
 import { INTENTION, type IntentionId } from "@/lib/ialtair/intentions";
 import { avertissements, certitudeDe, sourcesDe, type Bloc, type Chiffre, type Lien } from "@/lib/ialtair/reponse";
+import { salesSide } from "@/lib/finance/my-money";
 import type { PackCode } from "@/lib/modules/packs";
 
 /** Établissements lus un par un (HACCP, planning, stock) : au-delà, la réponse dit lesquels ont été lus. */
@@ -135,6 +136,30 @@ export const avecDates = (dit: string, p: Period) => {
   return normaliser(dates).endsWith(normaliser(dit)) || normaliser(dit).endsWith(normaliser(dates))
     ? dit
     : `${dit} (${dates})`;
+};
+
+/** Une famille de la caisse qui est de l'alcool : « Vins », « Bières », jamais « Boissons sans alcool ». */
+export const estAlcool = (famille: string | null): boolean => {
+  const n = normaliser(famille ?? "");
+  return (
+    salesSide(famille) === "drinks" &&
+    /(?<= |^)(?:alcool\w*|vins?|bieres?|cocktails?|champagnes?|spiritueux|digestifs?|aperitifs?)(?= |$)/.test(n) &&
+    !/(?<= |^)(?:sans|non) alcool/.test(n)
+  );
+};
+
+/** Une limite lue dans la question : « plus de 500 € », « entre 200 et 500 € » (bornes comprises). */
+type Borne = { de?: string; a?: string; compris?: true };
+export const dansLaBorne = (x: D, { de, a, compris }: Borne): boolean =>
+  (!de || (a || compris ? x.gte(toDecimal(de)) : x.gt(toDecimal(de)))) &&
+  (!a || (de ? x.lte(toDecimal(a)) : x.lt(toDecimal(a))));
+export const borneDite = ({ de, a, compris }: Borne): string => {
+  const eur = (n: string) => formatEUR(Money.of(n));
+  return de && a
+    ? `entre ${eur(de)} et ${eur(a)}`
+    : de
+      ? `${compris ? "d'au moins" : "de plus de"} ${eur(de)}`
+      : `de moins de ${eur(a!)}`;
 };
 
 export const absent = (f: Figure) => f.value === null;

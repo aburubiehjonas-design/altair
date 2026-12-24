@@ -1472,7 +1472,11 @@ export const prevision: Reponseur = async (d) => {
 
 export const objectif: Reponseur = async (d) => {
   const p = periodeDe(d, "objectif");
-  const mois = p.entiere.to.slice(0, 7) > d.today.slice(0, 7) ? d.today.slice(0, 7) : p.entiere.to.slice(0, 7);
+  // Une année en cours finit plus tard : son objectif est celui du mois. « Objectif janvier » garde le mois demandé.
+  const mois =
+    p.nature !== "mois" && p.entiere.to.slice(0, 7) > d.today.slice(0, 7)
+      ? d.today.slice(0, 7)
+      : p.entiere.to.slice(0, 7);
   const b = await budgetVsActual(d.ctx, d.ids, mois, d.today);
   const lue: PeriodeLue = { ...p, nature: "mois", period: b.period, entiere: monthOf(`${mois}-01`), enCours: false };
   const l = b.lines.find((x) => x.key === "revenueHt");

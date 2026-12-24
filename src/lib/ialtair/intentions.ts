@@ -820,6 +820,7 @@ export const INTENTIONS: readonly Intention[] = [
         "perdu (?:\\w+ ){0,2}(?:marchandises?|nourriture|produits?)|(?:marchandises?|nourriture|produits?) (?:\\w+ ){0,3}perdue?s?",
       ],
       [15, "(?:point|etat|bilan|inventaire) (?:\\w+ ){0,1}(?:sur |de |des |du )?(?:les |mes |nos |le |mon )?stocks?"],
+      [15, "(?:combien|quantite|kilos?) (?:de |d )(?:\\w+ ){1,3}jete\\w*"],
       [15, "(?:dois|doit|faut|faudrait)(?: je| t on| il| on)? (?:\\w+ )?jeter"],
       [15, "(?:perime|perimes|perimer|periment|perimera|perimeront)(?: bientot| demain| aujourd hui| cette semaine)?"],
       [15, "(?:quoi|que|qu est ce que|qu est ce qu|ce que|ce qu) (?:\\w+ ){0,5}(?:re)?commander"],
@@ -890,6 +891,7 @@ export const INTENTIONS: readonly Intention[] = [
         15,
         "^(?:les |mes )?factures (?:(?:du |de |d |en |au )?(?:janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre|mois|semaine|hier|trimestre)|chez )",
       ],
+      [15, "factures? (?:\\w+ ){0,3}entre \\d+(?:,\\d+)? ?(?:€|euros?|k)? et \\d+"],
       [15, "(?:montant|prix|valeur) moyenn?e? (?:d une |des |de mes |par )factures?|factures? moyennes?"],
       [
         15,
@@ -1068,6 +1070,10 @@ export const INTENTIONS: readonly Intention[] = [
     defaut: "jour",
     motifs: [
       [15, "^(?:les |mes |combien (?:de |d )|nombre (?:de |d ))?(?:embauches|departs|arrivees)(?= |$)"],
+      [
+        15,
+        "(?:(?:combien|nombre|liste) (?:de |d |des )|les |mes |^)(?:salaries?|employes?|personnes?|contrats?) (?:\\w+ )?(?:a |de )?(?:plus|moins) de \\d+(?:,\\d+)? ?(?:h|heures?)(?: par semaine)?$",
+      ],
       [15, "combien (?:j ai|on a|ai je) de temps (?:partiels?|pleins?)"],
       [
         15,
@@ -1233,6 +1239,10 @@ export const INTENTIONS: readonly Intention[] = [
     defaut: null,
     motifs: [
       [15, "(?:est|ete|sont) (?:\\w+ )?repare\\w*"],
+      [
+        15,
+        "(?:plombier|electricien|frigoriste|technicien|reparateur|depanneur|chauffagiste)(?= |$)(?=.* (?:vient|passe|arrive|venir|passer|quand))",
+      ],
       [
         15,
         "(?:appareils?|machines?|materiels?|equipements?) (?:\\w+ ){0,4}(?:revisee?s?|entretenue?s?|reviser|entretenir)",

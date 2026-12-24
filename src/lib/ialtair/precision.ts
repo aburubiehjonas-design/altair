@@ -4,6 +4,7 @@
  * la réponse filtre les ventes sur ce mot, ou écrit qu'elle n'a pas pu en tenir compte.
  */
 import { JUSTES, VOCABULAIRE, type IntentionId } from "./intentions";
+import { borneEcrite } from "./calculs";
 import { MOTS_DE_PERIODE } from "./periode";
 import { normaliser } from "./texte";
 
@@ -301,7 +302,7 @@ export const ventesParServeur = (texte: string): boolean =>
   /(?<= |^)(?:vend\w*|ventes?|ca|chiffre|couverts?|ticket|meilleure?s?|encaisse\w*|rapporte\w*)(?= |$)/.test(texte);
 /** « Combien de salariés j'ai ? » : l'effectif, et non leur coût ni qui travaille un jour donné. */
 export const demandeEffectif = (texte: string): boolean =>
-  /(?<= |^)(?:effectif total|combien de (?:gens|personnes|monde) (?:\w+ ){0,2}(?:dans|compose\w*) (?:l |mon |notre |une? )?equipe|(?:combien|nombre|liste) (?:de |d |des |de mes )(?:salaries?|employes?|apprenties?|apprentis|stagiaires?|cdi|cdd|temps (?:partiels?|pleins?)|extras|personnes? dans (?:mon |l )equipe)(?= (?:j ai|ai je|on a|a t on|nous avons|y a t il|avons nous|en tout|au total|dans|en (?:cdi|cdd|apprentissage|stage|extra)|en (?:cuisine|salle)$)|$)|on est combien dans l equipe|combien d extras(?! (?:\w+ ){0,2}(?:demain|hier|aujourd|soir|midi|samedi|dimanche|vendredi))|combien (?:j ai|on a|ai je|nous avons) (?:de |d )(?:salaries?|employes?|apprenties?|apprentis|stagiaires?|cdi|cdd|temps (?:partiels?|pleins?)|extras))(?= |$)/.test(
+  /(?<= |^)(?:effectif total|combien de (?:gens|personnes|monde) (?:\w+ ){0,2}(?:dans|compose\w*) (?:l |mon |notre |une? )?equipe|(?:salaries?|employes?|personnes?|contrats?) (?:\w+ )?(?:a |de )?(?:plus|moins) de \d+(?:,\d+)? ?(?:h|heures?)(?: par semaine)?$|(?:combien|nombre|liste) (?:de |d |des |de mes )(?:salaries?|employes?|apprenties?|apprentis|stagiaires?|cdi|cdd|temps (?:partiels?|pleins?)|extras|personnes? dans (?:mon |l )equipe)(?= (?:j ai|ai je|on a|a t on|nous avons|y a t il|avons nous|en tout|au total|dans|en (?:cdi|cdd|apprentissage|stage|extra)|en (?:cuisine|salle)$)|$)|on est combien dans l equipe|combien d extras(?! (?:\w+ ){0,2}(?:demain|hier|aujourd|soir|midi|samedi|dimanche|vendredi))|combien (?:j ai|on a|ai je|nous avons) (?:de |d )(?:salaries?|employes?|apprenties?|apprentis|stagiaires?|cdi|cdd|temps (?:partiels?|pleins?)|extras))(?= |$)/.test(
     texte,
   );
 /** « Quels contrats se terminent bientôt », « qui a un titre de séjour à renouveler » : des échéances de l'équipe. */
@@ -459,13 +460,21 @@ export const demandeFactures = (texte: string): boolean =>
   !/(?<= |^)(?:a payer|a regler|payer|regler|impayees?|en retard|clients?|electricite|gaz|eau|echues?|echeance|manqu\w*)(?= |$)/.test(
     texte,
   ) &&
-  /^(?:(?:montre|donne|affiche|voir|liste|quelles? sont|ou sont|je veux voir)(?: moi| nous)? )?(?:toutes )?(?:les |mes |nos )?factures (?:de |du |d |en )(?!la |l )|(?<= |^)(?:dernieres?|recentes?|(?:plus )?(?:grosses?|cheres?|elevees?|petites?)|(?:combien|nombre) de factures|moyenn?e?s?|(?:plus|moins) de \d+|liste|recues?)(?= |$)/.test(
+  /^(?:(?:montre|donne|affiche|voir|liste|quelles? sont|ou sont|je veux voir)(?: moi| nous)? )?(?:toutes )?(?:les |mes |nos )?factures (?:de |du |d |en )(?!la |l )|(?<= |^)(?:dernieres?|recentes?|(?:plus )?(?:grosses?|cheres?|elevees?|petites?)|(?:combien|nombre) de factures|moyenn?e?s?|(?:plus|moins) de \d+|entre \d+|liste|recues?)(?= |$)/.test(
     texte,
   );
-/** « Factures de plus de 500 euros » : le montant écrit, et le sens. */
-export function seuilMontant(texte: string): { plus: boolean; montant: string } | null {
-  const m = /(?<= |^)(plus|moins) de (\d{1,7})(?: ?(?:€|euros?|eur|e))?(?= |$)/.exec(texte);
-  return m ? { plus: m[1] === "plus", montant: m[2]! } : null;
+/** « Combien de soirs à plus de 4 000 € » : la limite écrite, dans une réponse chiffrée qui ne sait pas l'appliquer. */
+export function limiteIgnoree(texte: string, sujet: IntentionId): string | null {
+  if (sujet === "personnel")
+    return (
+      /(?<= |^)(?:plus|moins) de \d+(?:,\d+)? ?(?:h|heures?)(?= |$)/.exec(texte)?.[0] ??
+      /combien de (?:jours|semaines|mois)(?= ).*?((?:plus|moins) de \d+(?:,\d+)? ?%)/.exec(texte)?.[1] ??
+      null
+    );
+  return CHIFFRES.has(sujet) ||
+    ["achats", "ventes_detail", "meilleures_ventes", "caisse", "prevision_ca"].includes(sujet)
+    ? (borneEcrite(texte)?.dit ?? null)
+    : null;
 }
 
 /** « Mes prix sont-ils trop bas ? » : les plats vendus sous le prix qui garde leur marge visée. */

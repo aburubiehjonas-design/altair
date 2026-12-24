@@ -486,6 +486,47 @@ export async function salesGroupedByDay(
     .groupBy(e.businessDate, e.product, e.category);
 }
 
+/**
+ * Combien de tickets dépassent un montant TTC, et les plus gros d'entre eux (IA.LTAIR). Compté en base : une année entière ne
+ * charge pas ses lignes. Un ticket = un établissement, une date et un numéro, comme sur la page Tickets.
+ */
+export async function countTicketsByAmount(
+  ctx: AccessContext,
+  establishmentIds: string[],
+  period: Period,
+  limite: { de?: string; a?: string; compris?: true },
+  dbx: DB = defaultDb,
+) {
+  assertPermission(ctx, "sales.view");
+  if (!establishmentIds.length) return { total: 0, gardes: 0, premiers: [] };
+  for (const id of establishmentIds) await requireEstablishment(ctx, id, dbx);
+  const e = schema.salesEntries;
+  const ref = sql<string>`trim(${e.ticketRef})`;
+  const t = dbx
+    .select({ jour: e.businessDate, ref: ref.as("ref"), ttc: sql<string>`sum(${e.amountTtc})`.as("somme") })
+    .from(e)
+    .where(salesWhere(ctx, establishmentIds, period))
+    .groupBy(e.establishmentId, e.businessDate, ref)
+    .as("t");
+  const { de, a, compris } = limite;
+  const garde = and(
+    de ? (compris || a ? sql`${t.ttc} >= ${de}::numeric` : sql`${t.ttc} > ${de}::numeric`) : undefined,
+    a ? (de ? sql`${t.ttc} <= ${a}::numeric` : sql`${t.ttc} < ${a}::numeric`) : undefined,
+  );
+  const [[n], premiers] = await Promise.all([
+    dbx
+      .select({ total: sql<number>`count(*)::int`, gardes: sql<number>`(count(*) FILTER (WHERE ${garde}))::int` })
+      .from(t),
+    dbx
+      .select({ jour: t.jour, ref: t.ref, ttc: sql<string>`${t.ttc}::text`.as("montant") })
+      .from(t)
+      .where(garde)
+      .orderBy(desc(t.ttc), t.jour, t.ref)
+      .limit(10),
+  ]);
+  return { total: n?.total ?? 0, gardes: n?.gardes ?? 0, premiers };
+}
+
 function salesWhere(ctx: AccessContext, establishmentIds: string[], period: Period) {
   return and(
     eq(schema.salesEntries.organizationId, ctx.organizationId),
