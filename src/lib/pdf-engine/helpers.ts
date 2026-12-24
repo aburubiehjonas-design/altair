@@ -4,7 +4,7 @@
 import { randomBytes } from "node:crypto";
 import { readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { basename, join } from "node:path";
-import { PDFDict, PDFDocument, PDFName, type PDFRef } from "pdf-lib";
+import { PDFArray, PDFDict, PDFDocument, PDFName, PDFStream, type PDFRef } from "pdf-lib";
 import { loadImageSafe, readImageHeader } from "@/lib/images/safe-image";
 import { pdfLibCanLoad } from "@/lib/files/pdf-sandbox";
 import { PdfEngineError, runEngine } from "./exec";
@@ -361,9 +361,22 @@ export const pageForOcr = async (dir: string, p: PreparedPdf, page: number) =>
 export function stripMetadata(doc: PDFDocument): void {
   doc.catalog.delete(PDFName.of("Metadata"));
   doc.catalog.delete(PDFName.of("PieceInfo"));
+  // Pages, mais aussi photos, polices et dessins : une image garde souvent l'auteur et le logiciel de sa retouche.
+  for (const [, o] of doc.context.enumerateIndirectObjects()) {
+    const d = o instanceof PDFStream ? o.dict : o instanceof PDFDict ? o : null;
+    if (!d) continue;
+    d.delete(PDFName.of("PieceInfo"));
+    if (doc.context.lookup(d.get(PDFName.of("Metadata"))) instanceof PDFStream) d.delete(PDFName.of("Metadata"));
+  }
+  // Notes et surlignages : le nom de leur auteur et leurs dates. Le « T » d'un champ de formulaire est son nom à lui.
   for (const page of doc.getPages()) {
-    page.node.delete(PDFName.of("Metadata"));
-    page.node.delete(PDFName.of("PieceInfo"));
+    const annots = doc.context.lookup(page.node.get(PDFName.of("Annots")));
+    for (const raw of annots instanceof PDFArray ? annots.asArray() : []) {
+      const a = doc.context.lookup(raw);
+      if (!(a instanceof PDFDict) || doc.context.lookup(a.get(PDFName.of("Subtype"))) === PDFName.of("Widget"))
+        continue;
+      for (const k of ["T", "CreationDate", "M"]) a.delete(PDFName.of(k));
+    }
   }
   // Dictionnaire Info (auteur, logiciel, dates…) vidé ; la réécriture par qpdf retire ensuite les objets orphelins.
   const info = (doc as unknown as { getInfoDict(): PDFDict }).getInfoDict();

@@ -8,8 +8,9 @@
 - [x] Notifications, tour 10 (v0.1099) : rappels de la semaine sans « Urgent » et sans empilement.
 - [x] Notifications, tour 9 (v0.1089) : un rappel dont le problème est réglé n'est plus « non lu ».
 - [x] Audit 360°, chantier 06 Sécurité, tour 12 (v0.1215) : une liste modifiée ne revient plus à l'ancien choix après l'enregistrement.
-- [x] Audit 360°, chantier 06 Sécurité, tour 11 (v0.1205) : signalement de panne corrigé, page ancienne sans effet sur une panne réparée, saisie gardée après un refus.
 - [x] Audit 360°, chantier 06 Sécurité, tour 10 (v0.1175) : devis validé abandonné avec un motif, auteurs des devis écartés prévenus, facture attendue rappelée.
+- [x] Audit 360°, chantier 06 Sécurité, tour 11 (v0.1180) : signalement de panne corrigé, page ancienne sans effet sur une panne réparée, saisie gardée après un refus.
+- [x] Audit 360°, chantier 06 Sécurité, tour 10 (v0.1195) : devis validé abandonné avec un motif, auteurs des devis écartés prévenus, facture attendue rappelée.
 - [x] Audit 360°, chantier 06 Sécurité, tour 9 (v0.1143) : actions du document unique réunies, brouillon jamais publié rappelé.
 - [x] Audit 360°, chantier 13, tour 11 (v0.1159) : changement de clé complet, messages d'erreur sans texte technique, motif de départ et primes selon les droits (C13-045 à C13-048).
 - [x] Audit 360°, chantier 13, tour 10 (v0.1152) : assistance ALTAIR sans signature, pointage ni notifications à la place du client, conversations IA.LTAIR privées, liens personnels effacés des e-mails envoyés (C13-041 à C13-044).
@@ -24,6 +25,7 @@
 - [x] Audit 360°, chantier 13, tour 8 (v0.1104) : limites par connexion tenues sous une rafale, tables communes en lecture seule pour les restaurants (C13-035, C13-036).
 - [x] Audit 360°, chantier 12, tours 4 et 5, code (v0.1066) : suppression d'un salarié, fusion de clients, produit archivé réimporté, saisie refaite après suppression, tâches automatiques isolées par restaurant, alertes jamais perdues.
 - [x] Audit 360°, chantier 17, Aide, lots 5 à 7 (v0.1042, v0.1043, v0.1069) : 29 guides, recherche dans Mon espace, boutons cités vérifiés sur la page du guide. Reste : essai par de vrais salariés.
+- [x] Audit 360°, chantier 03, tour 11 (v0.1178) : colis, contenances, familles, mise en place et rapprochement des bons fiabilisés ; pages plus courtes au téléphone.
 - [x] Audit 360°, chantier 03, tour 10 (v0.1148) : lecture des mercuriales, inventaires, fiches, fournisseurs, bons et factures fiabilisée ; unités accordées.
 - [x] Audit 360°, chantier 03, tour 9 (v0.1116) : tableaux Achats lisibles au téléphone, zone de dépôt commune, textes de hausse simplifiés.
 - [x] Audit 360°, chantier 03, tour 8 (v0.1072) : saisies commencées gardées sur l'appareil, inventaire à plusieurs, frais en %, dates de livraison.
@@ -76,6 +78,8 @@
 - [x] AltairPDF, durées et réglages (v0.1041) : vérification et mise en image des scans accélérées, Word de plus de 300 pages, papier gris ou granuleux, mots non trouvés annoncés.
 - [x] AltairPDF, Excel et écritures (v0.1078) : traits des tableaux lus à l'image, relevés espacés, variantes de téléphone, date et montant dans « Caviarder », documents piégés essayés.
 - [x] AltairPDF, Word modifiable (v0.1110) : tableaux, paragraphes, titres et images, pages remises droites.
+- [x] AltairPDF, factures et confidentialité (v0.1183) : remises, frais, consignes, acomptes, avoirs ; métadonnées des notes et des images ; calques éteints.
+- [x] AltairPDF, ce qu'un document porte en plus de ses pages (v0.1211) : signets, liens, fichiers joints, champs ; feuilles Excel larges ; scan en PowerPoint ; gras et couleur des scans. Reste : essai dans Microsoft Office et sur altair.paris avec un compte.
 - [x] AltairPDF, Word des scans et des dessins (v0.1140) : OCR, logos, graphiques, encadrés, limites de Word. Reste : essai dans Microsoft Word, gras et couleur des textes scannés (K-1105).
 - [x] AltairPDF, à plusieurs et de travers (v0.1082) : files d'attente séparées, annulation immédiate, taches d'encre redressées une à une, comparaison par pages appariées, archive écrite au fil de l'eau.
 - [x] AltairPDF, conversions et images (v0.1017) : CSV et textes d'Excel français acceptés, refus Office expliqués, images d'un bloc modifiables (K-924).
@@ -143,6 +147,7 @@
 - [x] Chantier appli Planning, tours 15 et 16 (v0.1127) : acompte et justificatif de transport retirables, demandes d'absence sans chevauchement.
 - [x] Chantier appli Planning, tours 13 et 14 (v0.1105) : planning de l'équipe ouvert sur aujourd'hui, choix du mot de passe à la première connexion.
 - [x] Audit 360°, chantier 11, lot 1 (v0.903) : 317 pages vues dans les moteurs de Safari, Firefox et Chrome à 9 tailles, chaque commande actionnée ; Réceptions sur Safari, champ « mois », volets flottants, débordements tablette et petit téléphone.
+- [x] Audit 360°, chantier 21 Google, lot 14 (v0.1177) : file d'envoi des réponses aux avis, réponses retirées de Google, bouton « Réserver » verrouillé, confirmation avant de changer de fiche.
 - [x] Audit 360°, chantier 21 Google, lot 1 (v0.899) : fiches en erreur isolées, relecture des publications chez Google, « Publier sur Google », corrections d'affichage.
 - [x] Audit 360°, chantier 21 Google, lot 11 (v0.1120) : destination du bouton « Réserver », relecture après changement de fiche.
 - [x] Audit 360°, chantier 21 Google, lot 12 (v0.1122) : accès au compte Google (retrait, remplacement, renouvellement), réponses illisibles.
@@ -1534,6 +1539,7 @@
 - [x] Réglages des modules : seuils d'achat à deux, services qui se chevauchent, suppressions confirmées (C07-045 à C07-047, v0.1119)
 - [x] Réglages : connexion coupée signalée aux responsables, réponses aux avis modifiées à deux (C07-048 à C07-050, v0.1147)
 - [x] Réglages : lecture reprise seule après une longue panne, « Tester » sans coupure (C07-051 et C07-052, v0.1147)
+- [x] Réglages : exercice et impôt de la société de nouveau réglables, consignes vers des menus disparus corrigées (C07-053 et C07-054, v0.1179)
 
 ## Mon compte, audit 360° chantier 18 (v0.908, 23/12/2026)
 - [x] Essais du mot de passe actuel limités, alertes au titulaire, liens en attente annulés

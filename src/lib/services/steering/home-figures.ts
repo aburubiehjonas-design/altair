@@ -30,13 +30,14 @@ import {
   withoutLastYear,
   tileChange,
   tileValue,
+  unlikeDays,
   wholeEuros,
   type HomeTile,
 } from "@/lib/home/figures";
 import { pluriel } from "@/lib/format/pluriel";
 import { purchasesGap } from "@/lib/finance/purchases-check";
 import { getOperatingResult } from "@/lib/services/steering/reporting";
-import { dailyActuals, revenueForecast } from "@/lib/services/finance/forecast";
+import { dailyActuals, enteredClosures, revenueForecast } from "@/lib/services/finance/forecast";
 import { laborAlertThresholds } from "@/lib/services/team/payroll-cost";
 import { yearCompareMode } from "@/lib/services/team/my-money";
 
@@ -70,7 +71,7 @@ export async function homeFigures(
   const month = monthOf(today);
   // Six semaines pour reconnaître les jours de fermeture, et tout le mois en cours.
   const recent: Period = { from: [addDaysIso(today, -43), month.from].sort()[0]!, to: today };
-  const [cur, prev, rows, forecast, goals, thresholds, first] = await Promise.all([
+  const [cur, prev, rows, forecast, goals, thresholds, first, noted] = await Promise.all([
     getOperatingResult(ctx, establishmentIds, period, dbx),
     getOperatingResult(ctx, establishmentIds, previous, dbx),
     dailyActuals(ctx, establishmentIds, recent, dbx),
@@ -79,6 +80,7 @@ export async function homeFigures(
     monthGoals(ctx, establishmentIds, month.from, dbx),
     laborAlertThresholds(ctx, establishmentIds, today, dbx),
     firstSales(ctx, establishmentIds, dbx),
+    enteredClosures(ctx, establishmentIds, recent, dbx),
   ]);
   const now = moneyCards(cur, NO_LOSS),
     before = moneyCards(prev, NO_LOSS);
@@ -96,7 +98,9 @@ export async function homeFigures(
     // Les mêmes restaurants des deux côtés : un restaurant sans ventes ce jour-là ne fausse pas l'évolution.
     const lastYear = await dailyActuals(ctx, last.establishmentIds, { from: ref, to: ref }, dbx);
     // L'un d'eux n'a rien vendu ce jour-là l'an dernier (pas encore ouvert, fermé) : la hausse ne voudrait rien dire.
-    const comparable = new Set(lastYear.map((r) => r.establishmentId)).size === last.establishmentIds.length;
+    const known = new Set(lastYear.map((r) => r.establishmentId)).size === last.establishmentIds.length;
+    const unlike = known ? unlikeDays(last.date, ref) : null;
+    const comparable = known && !unlike;
     const partial = last.establishmentIds.length < establishmentIds.length;
     tiles.push({
       key: "ca-jour",
@@ -104,7 +108,7 @@ export async function homeFigures(
       figure: last.figure,
       second: null,
       change: comparable ? tileChange(last.figure, dayFigure(lastYear, ref, meta)) : null,
-      note: partial ? `${pluriel(last.establishmentIds.length, "restaurant")} sur ${establishmentIds.length}` : null,
+      note: partial ? `${pluriel(last.establishmentIds.length, "restaurant")} sur ${establishmentIds.length}` : unlike,
       alert: false,
       href: `/finance/mon-argent?e=${e}&from=${last.date}&to=${last.date}`,
     });
@@ -123,7 +127,7 @@ export async function homeFigures(
   /* 2 à 5. Le mois, jours terminés seulement */
   const revenue = card(now, "revenue").amount;
   const closed = new Map(establishmentIds.map((id) => [id, closedWeekdays(rows, id, today)] as const));
-  const lateOnes = lateSales(rows, establishmentIds, period, closed);
+  const lateOnes = lateSales(rows, establishmentIds, period, closed, noted);
   const late = !lateOnes.length
     ? null
     : establishmentIds.length === 1

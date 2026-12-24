@@ -283,7 +283,7 @@ export default async function MarketingTodayPage({
 
           {t.bookings && (
             <Card className="mb-4" data-today-bookings={t.bookings.total}>
-              <CardTitle hint="30 derniers jours. Liens « Réserver » suivis : Réservations › Horaires.">
+              <CardTitle hint="30 derniers jours. Liens « Réserver » suivis par ALTAIR.">
                 D&apos;où viennent les réservations
               </CardTitle>
               <ul className="mt-2 space-y-1 text-sm">

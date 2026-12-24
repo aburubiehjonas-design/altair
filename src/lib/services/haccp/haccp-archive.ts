@@ -92,9 +92,16 @@ export async function archiveHaccpBeforePurge(
       .select({ day: sql<string | null>`min((${I.occurredAt} AT TIME ZONE 'Europe/Paris')::date)::text` })
       .from(I)
       .where(and(eq(I.organizationId, ctx.organizationId), eq(I.establishmentId, e.id), isNull(I.cancelledAt)));
+    // C01-110 : un passage de prestataire se saisit à sa vraie date, parfois avant l'arrivée dans ALTAIR.
+    const visits = await tx.execute<{ day: string | null }>(
+      sql`SELECT least(${sql.join(
+        DAY_PROBES.map((t) => sql`(SELECT min(visit_on) FROM ${sql.identifier(t)} WHERE establishment_id = ${e.id})`),
+        sql`, `,
+      )})::text AS day`,
+    );
     // La veille : un relevé fait avant 4 h le jour de la création appartient à la journée HACCP d'avant.
     const created = addDays(parisDay(e.createdAt), -1);
-    const first = old?.day && old.day < created ? old.day : created;
+    const first = [created, old?.day, visits.rows[0]?.day].filter((d): d is string => !!d).sort()[0]!;
     for (let from = first; from <= today; from = addDays(from, CHUNK_DAYS + 1)) {
       const to = addDays(from, CHUNK_DAYS) < today ? addDays(from, CHUNK_DAYS) : today;
       if (!ISO.test(from) || !ISO.test(to)) continue;

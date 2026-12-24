@@ -251,7 +251,7 @@ describe("répondre à tous les anciens avis", () => {
       try {
         await client.query("BEGIN");
         await client.query("UPDATE review_publications SET status = 'publishing' WHERE review_id = $1", [v1.id]);
-        const late = expect(gesture()).rejects.toThrow(/vient de partir vers Google/);
+        const late = expect(gesture()).rejects.toThrow(/en train de partir ou déjà partie/);
         await new Promise((r) => setTimeout(r, 300));
         await client.query("COMMIT");
         await late;

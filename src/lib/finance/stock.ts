@@ -53,8 +53,19 @@ export interface ItemContent {
 }
 
 const PER_PIECE_UNITS = new Set(["pièce", "bouteille", "fût", "BIB", "botte"]);
-const NAME_UNIT: Record<string, string> = { kg: "kg", g: "g", l: "L", cl: "cl", ml: "ml", litre: "L", litres: "L" };
+const NAME_UNIT: Record<string, string> = {
+  kg: "kg",
+  g: "g",
+  l: "L",
+  cl: "cl",
+  ml: "ml",
+  litre: "L",
+  litres: "L",
+  lt: "L",
+  gr: "g",
+};
 
+const FRACTIONS = new Set(["1/2", "1/4", "3/4"]);
 /**
  * Contenance lue dans le nom : « Vin rouge 75cl », « Coca 6x33 cl », « Huile d'olive 1 L », « Farine T55 25 kg ».
  * « 6x33 cl » (ou « 33 cl x6 ») vaut 33 cl pour une bouteille ou une pièce, 198 cl pour un carton, un colis ou un lot.
@@ -62,15 +73,27 @@ const NAME_UNIT: Record<string, string> = { kg: "kg", g: "g", l: "L", cl: "cl", 
  */
 export function contentFromName(name: string, itemUnit: string): ItemContent | null {
   if (isMeasureUnit(itemUnit)) return null;
-  const m = /(?:^|[^\d.,])(?:(\d{1,3})\s*[x×]\s*)?(\d+(?:[.,]\d+)?)\s*(kg|g|litres?|l|cl|ml)(?![a-zà-ÿ])/i.exec(name);
+  const m = /(?:^|[^\d.,])(?:(\d{1,3})\s*[x×]\s*)?(\d+(?:[.,]\d+)?)\s*(kg|gr?|litres?|lt?|cl|ml)(?![a-zà-ÿ])/i.exec(
+    name,
+  );
   if (!m) return null;
+  // « Crème 1/2 L » : une demie, pas 2 L. « Saumon 1-2 kg », « Poulet 1,2/1,4 kg » : un calibre, la contenance n'est pas connue.
+  const start = m.index + m[0].length - m[0].replace(/^[^\d]/, "").length;
+  const range = m[1] ? null : /(\d+(?:[.,]\d+)?)\s?([/-])$/.exec(name.slice(0, start));
+  if (range) {
+    const [a, b] = [range[1]!, m[2]!];
+    const fraction = range[2] === "/" && FRACTIONS.has(`${a}/${b}`) && !/\d\s$/.test(name.slice(0, range.index));
+    return fraction
+      ? { quantity: new D(a).div(b).toString(), unit: NAME_UNIT[m[3]!.toLowerCase()]!, detected: true }
+      : null;
+  }
   const unit = NAME_UNIT[m[3]!.toLowerCase()]!;
   let q = new D(m[2]!.replace(",", "."));
   if (q.lte(0)) return null;
   // Multiplicateur écrit après la contenance (« Coca 33 cl x24 », « Lait 1L X 6 ») : même règle qu'avant (« 24x33 cl »).
   const after = m[1]
     ? null
-    : /^\s*[x×*]\s*(\d{1,3})(?![\d.,]|\s*(?:kg|g|litres?|l|cl|ml|%)(?![a-zà-ÿ]))/i.exec(
+    : /^\s*[x×*]\s*(\d{1,3})(?![\d.,]|\s*(?:kg|gr?|litres?|lt?|cl|ml|%)(?![a-zà-ÿ]))/i.exec(
         name.slice(m.index + m[0].length),
       );
   const times = m[1] ?? after?.[1];

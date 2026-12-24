@@ -96,7 +96,7 @@ async function requireMail(organizationId: string, dbx: DB): Promise<MailConfig>
   if (cfg) return cfg;
   // Boîte ALTAIR de secours pleine pour l'heure ou le jour : rien à activer, il suffit d'attendre.
   if (await mailLimitReached(organizationId, dbx)) throw new SignatureError(MAIL_LIMIT);
-  throw new SignatureError("Activez d'abord l'envoi d'e-mails (Équipe › E-mails et signature).");
+  throw new SignatureError("Activez d'abord l'envoi d'e-mails (Réglages › Connexions).");
 }
 
 /** Pourquoi l'e-mail n'a pas été mis en file. */
