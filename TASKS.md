@@ -2,7 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
-- [x] Audit 360°, chantier 04 Marketing, tour 20 (v0.1329) : 10 défauts des réponses aux avis, de l'analyse des clients et des réseaux (C04-136 à C04-145, CA04-01).
+- [x] Audit 360°, chantier 04 Marketing, tour 20 (v0.1313) : 10 défauts des réponses aux avis, de l'analyse des clients et des réseaux (C04-136 à C04-145, CA04-01).
 - [x] Audit 360°, chantier 06 Sécurité, tour 18 (v0.1269) : coûts, factures et devis des pannes, registre déposé en PDF (C06-095 à C06-098).
 - [x] Audit 360°, chantier 06 Sécurité, tour 19 (v0.1287) : document unique, échéances du registre, équipement à ajouter depuis une panne (C06-099 à C06-103).
 - [x] Audit 360°, chantier 06 Sécurité, tour 18 (v0.1300) : coûts, factures et devis des pannes, registre déposé en PDF (C06-095 à C06-098).

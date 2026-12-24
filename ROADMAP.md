@@ -1,6 +1,6 @@
 # Feuille de route
 
-**24/12/2026 (v0.1329)** : Marketing (audit 360°, chantier 04, tour 20) : réponses aux avis plus justes (nom du restaurant, prénom, ce que le client a vraiment aimé), habitués et profil Instagram.
+**24/12/2026 (v0.1313)** : Marketing (audit 360°, chantier 04, tour 20) : réponses aux avis plus justes (nom du restaurant, prénom, ce que le client a vraiment aimé), habitués et profil Instagram.
 
 **24/12/2026 (v0.1279)** : HACCP, audit 360°, tours 17 et 18 : changement de prestataire sans réécrire les visites passées, lot rappelé livré plus tard signalé, retards de nettoyage et écarts plus justes.
 **24/12/2026 (v0.1280)** : Marketing (audit 360°, chantier 04, tour 19) : newsletters sans prénom, commentaires Instagram et Facebook, comparaison de comptes et fiche client au téléphone.
