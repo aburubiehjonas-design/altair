@@ -58,7 +58,7 @@ export default async function MesFichiersPage({
       <PageHeader
         eyebrow="Marketing · Mes fichiers"
         title="Mes fichiers"
-        description="Vos menus, affiches et visuels d'événement rangés au même endroit, prêts à réimprimer. Les photos à publier (Google, Instagram, Facebook) sont dans une seule photothèque : Avis › Mes photos."
+        description="Menus et affiches prêts à réimprimer. Photos à publier : Avis › Mes photos."
         actions={<EstablishmentPicker action="/mes-fichiers" establishments={scope.establishments} selected={est.id} />}
       />
 

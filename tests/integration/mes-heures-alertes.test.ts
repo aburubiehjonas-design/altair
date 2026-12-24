@@ -2,8 +2,13 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { and, eq } from "drizzle-orm";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { createEmployee } from "@/lib/services/team/team";
-import { createShift, setWeekPublished, updateShift } from "@/lib/services/team/planning";
-import { grantEmployeeAccess, myPlanningWeek } from "@/lib/services/team/employee-space";
+import { createShift, setAbsence, setWeekPublished, updateShift } from "@/lib/services/team/planning";
+import {
+  grantEmployeeAccess,
+  myCalendarShifts,
+  myPlanningWeek,
+  publishedWeek,
+} from "@/lib/services/team/employee-space";
 import { runPlanningNotices } from "@/lib/services/team/planning-notices";
 import { myCounters, myMonthHours } from "@/lib/services/team/my-counters";
 import { setHourBank } from "@/lib/services/team/hour-bank";
@@ -205,6 +210,29 @@ describe("Alerte « mes horaires ont changé » (v0.395)", () => {
     expect(await planningNotifs(ids.eva!)).toHaveLength(4);
     expect(await runPlanningNotices(later(11))).toMatchObject({ notified: 1 });
     await db.delete(schema.shifts).where(eq(schema.shifts.endTime, "10:30"));
+  });
+
+  it("congé posé sur un service resté au planning : le salarié voit son congé, sans service, heures ni événement d'agenda", async () => {
+    const TUE = addDays(MON, 1);
+    const leo = await ctxOf(ids.leo!);
+    expect((await myPlanningWeek(leo, MON)).shifts).toHaveLength(1);
+    expect((await myCalendarShifts(leo, MON)).shifts).toHaveLength(1);
+    await setAbsence(A.ctx, { employeeId: ids.leo!, date: TUE, kind: "conge_paye" });
+    const w = await myPlanningWeek(leo, MON);
+    expect(w).toMatchObject({ shifts: [], minutes: 0, absences: [{ date: TUE, kind: "conge_paye" }] });
+    expect(w.myChange?.days).toEqual([TUE]);
+    expect((await myCalendarShifts(leo, MON)).shifts).toEqual([]);
+    // Le responsable garde le service sous les yeux, à confier à quelqu'un d'autre.
+    const [s] = await db.select().from(schema.shifts).where(eq(schema.shifts.id, shiftIds.leo!));
+    expect(s).toBeTruthy();
+    // La collègue lit « Absent », sans le service.
+    const seen = (await publishedWeek(await ctxOf(ids.eva!), MON)).people.find((p) => p.id === ids.leo)!;
+    expect(seen).toMatchObject({ shifts: [], absences: [{ date: TUE, kind: "absent" }] });
+    // Venu quand même et validé par le responsable : ses heures reviennent.
+    await db.update(schema.shifts).set({ validatedAt: new Date() }).where(eq(schema.shifts.id, shiftIds.leo!));
+    expect((await myPlanningWeek(leo, MON)).shifts).toHaveLength(1);
+    await db.update(schema.shifts).set({ validatedAt: null }).where(eq(schema.shifts.id, shiftIds.leo!));
+    await db.delete(schema.planningAbsences).where(eq(schema.planningAbsences.employeeId, ids.leo!));
   });
 });
 

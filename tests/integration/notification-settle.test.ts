@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { eq } from "drizzle-orm";
+import { eq, isNull } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { createSupplier } from "@/lib/services/purchasing/purchases";
@@ -159,7 +159,7 @@ describe("alertes réglées", () => {
     await put(kind, `${path}?e=${est}`, "ici");
     await put(kind, `${path}?e=${est2}`, "autre restaurant");
     await put(kind, path, "sans restaurant");
-    await put("temperature_hors_plage", `/haccp?e=${est}`, "autre sujet");
+    await put("releve_saisi_en_retard", `/haccp?e=${est}`, "autre sujet");
     await settleSolvedAlerts();
     expect((await unread()).sort()).toEqual(["autre sujet", "ici", "sans restaurant"]);
     await solve();
@@ -226,6 +226,207 @@ describe("alertes réglées", () => {
     });
     await settleSolvedAlerts();
     expect(await unread()).toEqual(["équipe"]);
+  });
+
+  it.each([
+    ["temperature_hors_plage", "releve_hors_plage", "huile"],
+    ["temperature_hors_plage", "sonde_hors_plage", "sonde_muette"],
+    ["huile_non_conforme", "huile", "manuel"],
+    ["temperature_produit_non_conforme", "temperature_produit", "manuel"],
+    ["refroidissement_non_conforme", "refroidissement", "manuel"],
+    ["liste_controle_non_conforme", "liste_controle", "manuel"],
+    ["rappel_produit", "rappel_produit", "manuel"],
+    ["rappel_fournisseur", "rappel_fournisseur", "manuel"],
+    ["tiac", "tiac", "manuel"],
+    ["nuisibles_activite", "nuisibles", "manuel"],
+  ])("%s : réglée quand l'écart « %s » est clos, même si un autre reste ouvert", async (kind, source, other) => {
+    const T = schema.haccpCorrectiveActions;
+    const open = async (src: string) =>
+      (
+        await db
+          .insert(T)
+          .values({ organizationId: org, establishmentId: est, source: src, title: "Écart" })
+          .returning({ id: T.id })
+      )[0]!.id;
+    const [id] = [await open(source), await open(other)];
+    await put(kind, `/haccp?e=${est}`);
+    await settleSolvedAlerts();
+    expect(await unread()).toEqual([kind]);
+    await db.update(T).set({ closedAt: new Date(), closedBy: A.userId, actionTaken: "Fait" }).where(eq(T.id, id));
+    await settleSolvedAlerts();
+    expect(await unread()).toEqual([]);
+    await db.update(T).set({ closedAt: new Date(), closedBy: A.userId, actionTaken: "Fait" }).where(isNull(T.closedAt));
+  });
+
+  it("planning à signer : réglé par la signature de cette période, pas d'une autre, et l'annonce du planning reste", async () => {
+    const T = schema.planningSignatures;
+    const sign = (period: string, weekStart: string, periodEnd: string) =>
+      db.insert(T).values({
+        organizationId: org,
+        establishmentId: est,
+        employeeId: emp,
+        period,
+        weekStart,
+        periodEnd,
+        contentHash: "h",
+        signaturePng: Buffer.from("x"),
+        userId: A.userId,
+      });
+    await put("planning", "/mon-planning/signer?periode=semaine&debut=2026-12-14", "semaine");
+    await put("planning", "/mon-planning/signer?periode=mois&debut=2026-11-01", "novembre");
+    await put("planning", "/mon-planning?semaine=2026-12-14", "publié");
+    await sign("semaine", "2026-12-07", "2026-12-13");
+    await sign("semaine", "2026-11-02", "2026-11-08");
+    await settleSolvedAlerts();
+    expect((await unread()).sort()).toEqual(["novembre", "publié", "semaine"]);
+    await sign("mois", "2026-12-01", "2026-12-31");
+    await settleSolvedAlerts();
+    expect((await unread()).sort()).toEqual(["novembre", "publié"]);
+  });
+
+  it("titre de transport demandé : réglé par le dépôt ou par « je n'ai pas d'abonnement »", async () => {
+    const ask = () => put("justificatif_transport", "/mon-planning/transport");
+    await ask();
+    await settleSolvedAlerts();
+    expect(await unread()).toHaveLength(1);
+    await db.insert(schema.employeeTransportPasses).values({
+      organizationId: org,
+      employeeId: emp,
+      kind: "navigo_mois",
+      amount: "90.80",
+      coverStart: "2027-01-01",
+      coverEnd: "2027-01-31",
+      source: "salarie",
+      createdBy: A.userId,
+    });
+    await settleSolvedAlerts();
+    expect(await unread()).toEqual([]);
+    await ask();
+    await settleSolvedAlerts();
+    expect(await unread()).toHaveLength(1);
+    await db.insert(schema.employeeTransportRequests).values({
+      organizationId: org,
+      employeeId: emp,
+      month: "2027-02",
+      reason: "manquant",
+      answer: "sans_abonnement",
+      answeredAt: new Date(),
+    });
+    await settleSolvedAlerts();
+    expect(await unread()).toEqual([]);
+  });
+
+  it("brouillon de commande et demande au site : réglés une fois traités", async () => {
+    const T = schema.purchaseOrders,
+      F = schema.feedbackItems;
+    const [o] = await db
+      .insert(T)
+      .values({
+        organizationId: org,
+        establishmentId: est,
+        supplierId: sup,
+        expectedDate: day(2),
+        status: "draft",
+        createdBy: A.userId,
+      })
+      .returning({ id: T.id });
+    const [f] = await db
+      .insert(F)
+      .values({
+        organizationId: org,
+        number: 1,
+        kind: "idee",
+        title: "Idée",
+        appVersion: "0.1",
+        authorRole: "owner",
+        authorId: A.userId,
+      })
+      .returning({ id: F.id });
+    await put("commande_recurrente", `/achats/commandes/${o!.id}`, "brouillon");
+    await put("commande_recurrente", "/achats/commandes/recurrentes", "non préparée");
+    await put("feedback_nouveau", `/plateforme/demandes/${f!.id}`, "demande");
+    await settleSolvedAlerts();
+    expect((await unread()).sort()).toEqual(["brouillon", "demande", "non préparée"]);
+    await db.update(T).set({ approvalRequestedAt: new Date() }).where(eq(T.id, o!.id));
+    await db.update(F).set({ firstResponseAt: new Date() });
+    await settleSolvedAlerts();
+    expect(await unread()).toEqual(["non préparée"]);
+  });
+
+  it("accès à retirer : réglé quand cette personne n'a plus d'accès", async () => {
+    const [u] = await db
+      .insert(schema.users)
+      .values({ email: "marc@test.local", displayName: "Marc Sorti", passwordHash: "x" })
+      .returning({ id: schema.users.id });
+    await db
+      .insert(schema.memberships)
+      .values({ organizationId: org, userId: u!.id, role: "manager", allEstablishments: true });
+    await db.insert(schema.employees).values({
+      organizationId: org,
+      establishmentId: est,
+      firstName: "Marc",
+      lastName: "",
+      birthName: "Sorti",
+      team: "Salle",
+      registryNumber: 2,
+      userId: u!.id,
+    });
+    await put("acces_conserve", "/administration/membres", "Accès à retirer : Marc Sorti");
+    await settleSolvedAlerts();
+    expect(await unread()).toHaveLength(1);
+    await db.delete(schema.memberships).where(eq(schema.memberships.userId, u!.id));
+    await settleSolvedAlerts();
+    expect(await unread()).toEqual([]);
+  });
+
+  it("mercuriale à vérifier et brouillon d'automatisation : réglés une fois relus", async () => {
+    const [inbox] = await db
+      .insert(schema.priceListInboxes)
+      .values({ establishmentId: est, token: "tarif001", createdBy: A.userId })
+      .returning({ id: schema.priceListInboxes.id });
+    const [mail] = await db
+      .insert(schema.priceListMails)
+      .values({ inboxId: inbox!.id, messageId: "m1", receivedAt: new Date(), status: "traite" })
+      .returning({ id: schema.priceListMails.id });
+    const R = schema.priceListMailResults;
+    const [r] = await db
+      .insert(R)
+      .values({ organizationId: org, mailId: mail!.id, status: "a_verifier" })
+      .returning({ id: R.id });
+    await put("mercuriale_recue", `/achats/mercuriales/recues#r-${r!.id}`, "mercuriale");
+    await put("automatisation", "/achats/commandes", "information");
+    await put("automatisation", `/automatisations/brouillons/${crypto.randomUUID()}`, "brouillon disparu");
+    await settleSolvedAlerts();
+    expect((await unread()).sort()).toEqual(["information", "mercuriale"]);
+    await db.update(R).set({ reviewedAt: new Date() });
+    await settleSolvedAlerts();
+    expect(await unread()).toEqual(["information"]);
+  });
+
+  it("thermomètres et préavis : le nouveau remplace l'ancien même si le nombre change dans le titre", async () => {
+    const at = (kind: string, title: string, href: string, days: number) =>
+      db.insert(N).values({
+        organizationId: org,
+        userId: A.userId,
+        kind,
+        title,
+        href,
+        createdAt: new Date(Date.now() - days * 86_400_000),
+      });
+    const th = `/haccp/thermometres?e=${est}`;
+    await at("thermometre_a_verifier", "Bistrot : thermomètre « Bar » à vérifier", th, 8);
+    await at("thermometre_a_verifier", "Thermomètre « Bar » non fiable : écart de 3 °C", th, 7);
+    await at("thermometre_a_verifier", "Bistrot : 2 thermomètres à vérifier", th, 1);
+    await at("conservation_preavis", "3 fiches arrivent", "/administration/donnees/conservation#cv", 8);
+    await at("conservation_preavis", "4 fiches arrivent", "/administration/donnees/conservation#cv", 1);
+    await at("conservation_preavis", "1 fiche arrive", "/administration/donnees/conservation#paie", 8);
+    await settleSolvedAlerts();
+    expect((await unread()).sort()).toEqual([
+      "1 fiche arrive",
+      "4 fiches arrivent",
+      "Bistrot : 2 thermomètres à vérifier",
+      "Thermomètre « Bar » non fiable : écart de 3 °C",
+    ]);
   });
 
   it("rappel de la semaine : le nouveau remplace l'ancien, pas celui d'un autre restaurant", async () => {

@@ -49,7 +49,7 @@ const defaultVat = (cat: string) => (cat === "beverage" ? "0.20" : cat === "food
 const cell = "h-9 text-meta";
 /** Téléphone : chaque champ de ligne porte son libellé (l'en-tête du tableau est masqué). */
 const lab =
-  "max-xl:p-0 max-xl:before:mb-1 max-xl:before:block max-xl:before:text-xs max-xl:before:font-medium max-xl:before:text-muted";
+  "max-xl:p-0 max-xl:before:content-[attr(data-label)] max-xl:before:mb-1 max-xl:before:block max-xl:before:text-xs max-xl:before:font-medium max-xl:before:text-muted";
 
 let seq = 1;
 const newLine = (category: string): Line => ({
@@ -359,7 +359,7 @@ export function InvoiceForm({
                 key={l.key}
                 className="border-t border-border/60 max-xl:grid max-xl:grid-cols-2 sm:max-xl:grid-cols-4 max-xl:gap-3 max-xl:p-3 max-xl:first:border-t-0"
               >
-                <td className={`p-2 pl-3 max-xl:col-span-2 ${lab} max-xl:before:content-['Désignation']`}>
+                <td data-label="Désignation" className={`p-2 pl-3 max-xl:col-span-2 ${lab}`}>
                   <Input
                     aria-label={`Désignation ligne ${i + 1}`}
                     list="known-items"
@@ -369,7 +369,7 @@ export function InvoiceForm({
                     placeholder="Ex. Beurre doux AOP"
                   />
                 </td>
-                <td className={`p-2 max-xl:col-span-2 ${lab} max-xl:before:content-['Catégorie']`}>
+                <td data-label="Catégorie" className={`p-2 max-xl:col-span-2 ${lab}`}>
                   <Select
                     aria-label={`Catégorie ligne ${i + 1}`}
                     value={l.category}
@@ -383,7 +383,7 @@ export function InvoiceForm({
                     ))}
                   </Select>
                 </td>
-                <td className={`p-2 ${lab} max-xl:before:content-['Quantité']`}>
+                <td data-label="Quantité" className={`p-2 ${lab}`}>
                   <Input
                     aria-label={`Quantité ligne ${i + 1}`}
                     inputMode="decimal"
@@ -392,7 +392,7 @@ export function InvoiceForm({
                     className={cell + " w-full xl:w-24"}
                   />
                 </td>
-                <td className={`p-2 ${lab} max-xl:before:content-['Unité']`}>
+                <td data-label="Unité" className={`p-2 ${lab}`}>
                   <Select
                     aria-label={`Unité ligne ${i + 1}`}
                     value={l.unit}
@@ -404,7 +404,7 @@ export function InvoiceForm({
                     ))}
                   </Select>
                 </td>
-                <td className={`p-2 ${lab} max-xl:before:content-['Prix_unitaire_HT']`}>
+                <td data-label="Prix unitaire HT" className={`p-2 ${lab}`}>
                   <Input
                     aria-label={`Prix unitaire HT ligne ${i + 1}`}
                     inputMode="decimal"
@@ -414,7 +414,7 @@ export function InvoiceForm({
                     placeholder="0,00"
                   />
                 </td>
-                <td className={`p-2 ${lab} max-xl:before:content-['TVA']`}>
+                <td data-label="TVA" className={`p-2 ${lab}`}>
                   <Select
                     aria-label={`TVA ligne ${i + 1}`}
                     value={l.vatRate}
@@ -429,11 +429,12 @@ export function InvoiceForm({
                   </Select>
                 </td>
                 <td
-                  className={`num whitespace-nowrap px-2 text-right max-xl:text-left max-xl:font-semibold ${lab} max-xl:before:font-sans max-xl:before:content-['Total_HT']`}
+                  data-label="Total HT"
+                  className={`num whitespace-nowrap px-2 text-right max-xl:text-left max-xl:font-semibold ${lab} max-xl:before:font-sans`}
                 >
                   {preview.ok ? formatEUR(preview.lineHt[i]!) : "—"}
                 </td>
-                <td className={`px-2 text-center max-xl:text-left ${lab} max-xl:before:content-['Suivi_prix']`}>
+                <td data-label="Suivi prix" className={`px-2 text-center max-xl:text-left ${lab}`}>
                   <input
                     type="checkbox"
                     aria-label={`Suivre le prix ligne ${i + 1}`}

@@ -20,6 +20,7 @@ import { assertRecentExport } from "@/lib/services/account/export-archive-gate";
 import { assertCanDeleteStructure } from "@/lib/services/account/structure-deletion-rights";
 import {
   INTERNAL,
+  closeEmptyGroupAccess,
   previewScope,
   purgeScope,
   summarize,
@@ -212,6 +213,7 @@ export async function deleteCompany(
           .where(inArray(schema.establishments.id, ids))
       : [];
     if (still || leftEsts.length) throw new CompanyDeletionError("Suppression incomplète : rien n'a été effacé.");
+    await closeEmptyGroupAccess(tx, ctx);
     const s = summarize(counts, COMPANY_INTERNAL);
     for (const e of establishments) {
       await writeAudit(tx, {

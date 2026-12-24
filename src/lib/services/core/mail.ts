@@ -35,7 +35,9 @@ export const RETRY_DELAYS_MIN = [5, 15, 60, 240] as const;
 export const nextAttempt = (attempts: number, now: Date) =>
   new Date(now.getTime() + (RETRY_DELAYS_MIN[Math.min(attempts, RETRY_DELAYS_MIN.length) - 1] ?? 5) * 60_000);
 /** Au-delà, un e-mail resté en file ne part plus (un planning ou un code vieux de plusieurs semaines tromperait). */
-const STALE_DAYS = 7;
+export const STALE_DAYS = 7;
+/** Début du motif d'un e-mail abandonné parce que trop ancien (relu par la supervision). */
+export const STALE_REASON = "Resté en attente plus de";
 /**
  * Lien de nouveau mot de passe envoyé par la boîte de la plateforme pour un restaurant inscrit en ligne (password-reset.ts) :
  * le texte (qui contient le lien) est effacé de la file dès l'envoi, dès l'échec définitif et au plus tard 2 heures après la
@@ -47,8 +49,13 @@ export const INSPECTOR_LINK_KIND = "dossier_controle_lien";
 /** Le lien de carte de fidélité (v0.571) ouvre la carte : effacé du journal une fois envoyé, comme les deux autres. */
 export const ALWAYS_SCRUBBED: readonly string[] = [PLATFORM_RESET_KIND, "carte_fidelite_lien", INSPECTOR_LINK_KIND];
 export const SCRUBBED_TEXT = "(lien masqué après envoi)";
+/**
+ * Seul e-mail qui part d'une organisation suspendue : celui qui l'annonce au propriétaire. Il est mis en file juste avant la
+ * suspension ; la règle « suspendue : rien ne part » le retenait, et il partait à la réactivation (C14-049).
+ */
+export const SUSPENSION_KIND = "suspension";
 /** Types d'e-mails qu'on ne renvoie pas à la main : code expiré entre-temps, essai, ou lien effacé de la file. */
-const NOT_RESENDABLE: string[] = ["signature_code", "test", "campagne_test", ...ALWAYS_SCRUBBED];
+const NOT_RESENDABLE: string[] = ["signature_code", "test", "campagne_test", SUSPENSION_KIND, ...ALWAYS_SCRUBBED];
 
 export interface MailConfig {
   address: string;
@@ -136,18 +143,21 @@ export async function mailboxSummary(organizationId: string, dbx: DB | Tx = defa
 /** Configuration utilisable pour envoyer, ou null : boîte non configurée, non testée ou désactivée. */
 /**
  * Organisation suspendue par la plateforme : aucun e-mail ne part de sa boîte, ni mis en file (campagnes, automatisations,
- * rappels, réservations…), ni envoyé depuis la file. Les e-mails déjà en file restent en attente jusqu'à la réactivation.
+ * rappels, réservations…), ni envoyé depuis la file. Les e-mails déjà en file restent en attente jusqu'à la réactivation. Exception : l'annonce de la suspension (SUSPENSION_KIND, deliverOutbox).
  */
 /** Organisation suspendue, ou de démonstration (aucun e-mail ne part jamais d'une démonstration). */
-async function isSuspended(organizationId: string, dbx: DB | Tx) {
+const isSuspended = async (organizationId: string, dbx: DB | Tx) => (await sendingBlock(organizationId, dbx)) !== null;
+
+/** Ce qui retient les e-mails d'une organisation : démonstration, suspension, ou rien. */
+async function sendingBlock(organizationId: string, dbx: DB | Tx): Promise<"demo" | "suspendue" | null> {
   const [o] = await dbx
     .select({ suspendedAt: schema.organizations.suspendedAt, isDemo: schema.organizations.isDemo })
     .from(schema.organizations)
     .where(eq(schema.organizations.id, organizationId))
     .limit(1);
   // Démonstration : rien ne part (seul le transport « log » des tests et de l'e2e construit les messages sans les envoyer).
-  if (o?.isDemo && !logTransport()) return true;
-  return !!o?.suspendedAt;
+  if (o?.isDemo && !logTransport()) return "demo";
+  return o?.suspendedAt ? "suspendue" : null;
 }
 
 export async function activeMailConfig(organizationId: string, dbx: DB | Tx = defaultDb): Promise<MailConfig | null> {
@@ -613,7 +623,8 @@ export async function deliverOutbox(
   const lease = new Date(now.getTime() + CLAIM_MIN * 60_000);
   const done = new Set<string>();
   try {
-    if (await isSuspended(organizationId, dbx)) return { sent, failed };
+    const block = await sendingBlock(organizationId, dbx);
+    if (block === "demo") return { sent, failed };
     const c = await connection(organizationId, dbx);
     const own =
       c?.secretEnc && c.status === "connected"
@@ -660,6 +671,7 @@ export async function deliverOutbox(
             gt(schema.emailOutbox.createdAt, new Date(now.getTime() - STALE_DAYS * 86_400_000)),
             or(isNull(schema.emailOutbox.nextAttemptAt), lte(schema.emailOutbox.nextAttemptAt, now)),
             route,
+            block === "suspendue" ? eq(schema.emailOutbox.kind, SUSPENSION_KIND) : undefined,
           ),
         )
         .orderBy(asc(schema.emailOutbox.createdAt))
@@ -881,7 +893,7 @@ export async function expireStaleMails(dbx: DB = defaultDb, now = new Date()): P
     .set({
       status: "echec",
       nextAttemptAt: null,
-      lastError: `Resté en attente plus de ${STALE_DAYS} jours : trop ancien pour être envoyé.`,
+      lastError: `${STALE_REASON} ${STALE_DAYS} jours : trop ancien pour être envoyé.`,
     })
     .where(and(eq(o.status, "en_attente"), lte(o.createdAt, new Date(now.getTime() - STALE_DAYS * 86_400_000))))
     .returning({ id: o.id });

@@ -67,18 +67,21 @@ const common = (date: SQL): Dim[] => [
 /** Domaine d'un type du journal (« employee » → RH et planning), calculé à partir du catalogue des tables. */
 export function domainOfEntity(entityType: string): string {
   const e = entityType.toLowerCase();
-  for (const t of [e, `${e}s`, e.replace(/y$/, "ies"), `${e}es`]) {
+  // Le pluriel d'abord : c'est le nom de la table (« sales_guide » est rangé avec les fiches de poste, pas avec les ventes).
+  for (const t of [`${e}s`, e.replace(/y$/, "ies"), `${e}es`, e]) {
     const d = domainOf(t);
     if (d) return domainLabel(d);
   }
   if (/^(auth|platform|account|session|user|privacy|retention|db_)/.test(e)) return domainLabel("securite");
   const NAMED: Record<string, Parameters<typeof domainLabel>[0]> = {
     campaign: "clients",
+    contract_trame: "rh",
     document: "outils",
     expense: "finance",
     fee_rule: "structure",
     feedback: "outils",
     integration: "outils",
+    pdf_studio: "outils",
     report: "finance",
   };
   if (NAMED[e]) return domainLabel(NAMED[e]);

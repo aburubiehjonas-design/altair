@@ -599,6 +599,12 @@ export async function eraseOrganization(
 
   const counts = await purgeOrganizationData(tx, org.id);
   const now = new Date();
+  // Gérant de groupe sans autre client : retiré aussi de ses groupes. Il y restait sous le nom « Compte supprimé » et
+  // recevait encore un accès quand on ajoutait un établissement au groupe (C14-051).
+  if (orphans.length)
+    await tx
+      .delete(schema.establishmentGroupManagers)
+      .where(inArray(schema.establishmentGroupManagers.userId, orphans));
   await anonymizeAccounts(tx, orphans, now);
   await tx.delete(schema.sessions).where(eq(schema.sessions.organizationId, org.id));
   await tx
