@@ -28,6 +28,8 @@ import { StatusBadge } from "@/components/finance/figure";
 import { ScopeFilter } from "@/components/shell/period-filter";
 import { loadScope } from "../../scope-data";
 import { ExpenseForm } from "./expense-form";
+import { StopExpense } from "./stop-form";
+import { todayParis } from "@/lib/web/scope";
 import { deleteExpenseAction, doubleCountDecisionAction } from "./actions";
 
 export const metadata: Metadata = { title: "Charges" };
@@ -231,6 +233,14 @@ export default async function ChargesPage({
                       </td>
                       {canDelete && (
                         <td className="[grid-column:1/-1]">
+                          {r.recurrence !== "none" && (
+                            <StopExpense
+                              id={r.id}
+                              start={r.periodStart}
+                              until={r.recurrenceUntil}
+                              today={todayParis()}
+                            />
+                          )}
                           <details>
                             <summary className={buttonClass("ghost", "sm")}>Supprimer</summary>
                             <form
