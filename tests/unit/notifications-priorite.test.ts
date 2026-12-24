@@ -7,6 +7,7 @@ import { nativeEndpoint } from "@/lib/notify/native-push";
 import { createFlusher } from "@/lib/notify/flusher";
 import { nightDays, nightDeferral, pushLevel, pushTag, showsUrgent } from "@/lib/notify/priority";
 import { STORE_APPS } from "@/lib/pwa/store-apps";
+import { companyHref, openTarget } from "@/lib/notify/notification-href";
 import { bellMayAsk } from "@/lib/notifications/bell-refresh";
 import { notificationDay } from "@/lib/notifications/group";
 import { planningOnlyPath } from "@/lib/team/planning-only";
@@ -39,6 +40,7 @@ describe("priorité des notifications (audit 360°, chantier 16)", () => {
 
   it("la nuit (Paris), le push qui peut attendre part à 7 h, hiver comme été", () => {
     const at = (iso: string, kind = "ecart_ouvert") => nightDeferral(kind, new Date(iso))?.toISOString() ?? null;
+    expect(["rappel_fournisseur", "tiac"].map((k) => at("2026-12-23T23:30:00Z", k))).toEqual([null, null]);
     expect(at("2026-12-23T01:10:00Z")).toBe("2026-12-23T06:00:00.000Z");
     expect(at("2026-12-22T22:30:00Z")).toBe("2026-12-23T06:00:00.000Z");
     expect(at("2026-07-01T22:00:00Z")).toBe("2026-07-02T05:00:00.000Z");
@@ -169,4 +171,22 @@ describe("cloche et liste", () => {
     expect(planningOnlyPath("/notifications/preferences")).toBe("/mon-planning/notifications/reglages");
     expect(planningOnlyPath("/haccp")).toBeNull();
   });
+});
+
+describe("lien d'une alerte vers sa société (v0.935)", () => {
+  it("garde la page et ses paramètres, accents compris", () => {
+    const vers = new URLSearchParams(companyHref("org", "/planning?d=2026-12-24&q=cœur").split("?")[1]).get("vers");
+    expect(openTarget(vers)).toBe("/planning?d=2026-12-24&q=c%C5%93ur");
+    expect(openTarget(null)).toBe("/notifications");
+  });
+  it.each([
+    "//evil.test",
+    "https://evil.test",
+    "/\\evil.test",
+    "/.//evil.test",
+    "/a/..//evil.test",
+    "/api/x",
+    "/a/../api/x",
+    "/\t/evil.test",
+  ])("refuse %j", (raw) => expect(openTarget(raw)).toBe("/notifications"));
 });
