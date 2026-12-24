@@ -41,6 +41,7 @@ import {
   demandeRecord,
   demandeParDate,
   demandeDeparts,
+  demandeFinContrat,
   demandeRappels,
   demandeControleOfficiel,
   demandeNettoyage,
@@ -160,17 +161,19 @@ const REPONSEURS: Partial<Record<IntentionId, (d: DemandeVue) => Promise<Bloc | 
   equipe_jour: async (d) =>
     demandeDeparts(d.texte)
       ? rh.departs(d)
-      : demandeAnciennete(d.texte)
-        ? rh.anciennete(d)
-        : demandePlanningFait(d.texte)
-          ? presence.planningFait(d)
-          : demandeSignatures(d.texte)
-            ? presence.signaturesPlanning(d)
-            : demandeRepos(d.texte)
-              ? presence.repos(d)
-              : demandeEffectif(d.texte)
-                ? rh.effectif(d)
-                : ((await presence.horairesDe(d)) ?? terrain.equipeJour(d)),
+      : demandeFinContrat(d.texte)
+        ? rh.finsDeContrat(d)
+        : demandeAnciennete(d.texte)
+          ? rh.anciennete(d)
+          : demandePlanningFait(d.texte)
+            ? presence.planningFait(d)
+            : demandeSignatures(d.texte)
+              ? presence.signaturesPlanning(d)
+              : demandeRepos(d.texte)
+                ? presence.repos(d)
+                : demandeEffectif(d.texte)
+                  ? rh.effectif(d)
+                  : ((await presence.horairesDe(d)) ?? terrain.equipeJour(d)),
   absences: (d) =>
     demandeRepos(d.texte) ? presence.repos(d) : demandeSoldeConges(d.texte) ? rh.soldeConges(d) : terrain.absences(d),
   retards: (d) => (demandePointages(d.texte) ? presence.pointagesManquants(d) : presence.retards(d)),
@@ -196,6 +199,8 @@ const REPONSEURS: Partial<Record<IntentionId, (d: DemandeVue) => Promise<Bloc | 
   echeances: dehors.echeances,
   avis: terrain.avis,
   documents: async (d) => {
+    // Une période écrite (« en janvier ») ou une personne : les dates des contrats, et non les seules échéances proches.
+    if (d.periode && demandeFinContrat(d.texte) && hasPermission(d.ctx, "team.view")) return rh.finsDeContrat(d);
     const equipe = demandeEcheancesRh(d.texte) ? await rh.echeancesRh(d) : null;
     // Un titre de séjour n'est que dans les fiches de l'équipe ; un contrat peut aussi être un bail ou une assurance.
     if (equipe && (!/contrats?/.test(d.texte) || /sign/.test(d.texte))) return equipe;
@@ -402,6 +407,13 @@ const LIMITES: readonly { mots: RegExp; titre: string; texte: string; lien?: { h
     titre: "Étiquettes",
     texte: "Je n'imprime rien d'ici. Les étiquettes de vos préparations se créent et s'impriment dans HACCP.",
     lien: { href: "/haccp/etiquettes", label: "Ouvrir les étiquettes" },
+  },
+  {
+    mots: /(?<= |^)marges? (?:\w+ )?(?:sur|des|de) (?:les |mes |la |l )?(?:boissons?|alcools?|vins?|bieres?|desserts?|entrees?|plats|cocktails?|nourriture)(?= |$)/,
+    titre: "Marge d'une famille",
+    texte:
+      "Je n'ai pas la marge d'une famille entière. Demandez « Quel est mon coût matière ? », qui sépare la nourriture et les boissons, ou la marge d'un plat précis.",
+    lien: { href: "/finance/resultat", label: "Voir le résultat" },
   },
   {
     mots: /(?<= |^)(?:vaut|valeur de|vendre|prix de) (?:mon |ma |notre |le )(?:restaurants?|affaire|fonds|etablissement|brasserie|commerce)(?= |$)/,
@@ -660,12 +672,11 @@ export async function repondre(
     const dit = normaliser(brut);
     if (presence.nommees(equipe, dit).length) {
       // Le nom d'avant est retiré : la réponse ne porte que sur la personne qui vient d'être nommée.
-      const ancien = (avant.precision ?? "")
-        .split(" ")
-        .filter((w) => w.length < 3 || !presence.nommees(equipe, w).length)
-        .join(" ");
       const nom = dit.replace(/^(?:et|puis) (?:pour |de |d )?/, "");
-      l = { ...l, intentions: [...avant.sujets], autres: [], texte: `${ancien} ${nom}`.trim(), devine: false };
+      const ancien = (avant.precision ?? "").split(" ").map((w) => (presence.nommees(equipe, w).length ? null : w));
+      const place = ancien.indexOf(null);
+      const texte = place < 0 ? nom : ancien.flatMap((w, i) => (i === place ? [nom] : w === null ? [] : [w])).join(" ");
+      l = { ...l, intentions: [...avant.sujets], autres: [], texte, devine: false };
     }
   }
   const fin = (blocs: Bloc[], suites: readonly string[], contexte: Contexte | null = avant): Reponse => ({
@@ -880,7 +891,16 @@ export async function repondre(
   if (impossible) return fin([bloc({ sujet: "incompris", titre: "Date à vérifier", texte: impossible })], []);
 
   // Sujets, période et établissement ; « et la semaine dernière ? » reprend ce qui n'est pas redit.
-  const { principal, contre } = separerComparaison(l.texte);
+  const comparee = separerComparaison(l.texte);
+  const { principal } = comparee;
+  let { contre } = comparee;
+  // Un jeudi, « hier, plus que mercredi dernier ? » : le mercredi d'avant, et non hier comparé à lui-même.
+  if (contre) {
+    const a = lirePeriode(principal, today),
+      b = lirePeriode(contre, today);
+    if (a?.nature === "jour" && b?.nature === "jour" && a.period.from === b.period.from)
+      contre = addDaysIso(b.period.from, -7).split("-").reverse().join("/");
+  }
   const aPeriode = !!relative || lirePeriode(principal, today) !== null;
   let sujets: IntentionId[] = dansDocuments
     ? ["documents"]

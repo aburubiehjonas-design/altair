@@ -25,7 +25,9 @@ const le = (at: Date) => `le ${nomJour(serviceDay(at))} ${frDate(at)} à ${fmtTi
 const degres = (t: string) => `${toDecimal(t).toFixed(1).replace(".", ",")} °C`;
 /** Les mots qui nomment le poste ou l'appareil, sans ceux de la question elle-même. */
 const APPAREIL = /^(?:frigo|chambres?|congelateurs?|vitrines?|bacs?|plonge|cuisine|bar)$/;
-const objet = (texte: string) => {
+const objet = (phrase: string) => {
+  // « Trop chauds » décrit l'appareil, il ne le nomme pas.
+  const texte = phrase.replace(/(?<= |^)(?:trop|assez) (?:chaude?s?|froide?s?)(?= |$)/g, "").trim();
   const propres = new Set(motsPropres(texte));
   return texte
     .split(" ")

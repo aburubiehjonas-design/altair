@@ -23,6 +23,9 @@ const VENDRE = "(?:vend|vends|vendons|vendu|vendus|vendue|vendues|servi|servis|s
 const ici = (re: string) => new RegExp(`(?<= |^)(?:${re})(?= |$)`);
 
 const PRODUIT = [
+  // « La part des boissons dans le CA », « top 3 des desserts ».
+  ici(`(?:part|poids|proportion) ${DE} ${NOM}(?= (?:dans|sur) )`),
+  ici(`top (?:\\d+ )?${DE} (?:meilleure?s? )?${NOM}`),
   ici(`combien ${DE} ${NOM}(?= .*${VENDRE}|$)`),
   // « Combien de cafés hier », « combien de desserts par jour » : une période suffit à dire qu'on parle de ventes.
   ici(
@@ -68,7 +71,9 @@ export function produitsVendus(texte: string): string[] {
   return [premier, ...(autres?.slice(1) ?? []).filter((x) => x && !PAS_UN_PRODUIT.has(x.split(" ")[0]!))];
 }
 
-const DEMANDE_QUANTITE = ici(`combien ${DE} ${NOM}(?= .*${VENDRE})`);
+const DEMANDE_QUANTITE = ici(
+  `combien ${DE} ${NOM}(?= .*${VENDRE}| (?:hier|avant hier|aujourd hui|cette semaine|ce mois|la semaine|le mois|le week end)(?= |$))`,
+);
 /** « Combien de tiramisu vendus » : une question de ventes, même sans aucun mot de vente connu. */
 export const quantiteVendue = (texte: string) => DEMANDE_QUANTITE.test(texte) && produitVendu(texte) !== null;
 
@@ -187,6 +192,8 @@ const POSTE =
 const A_QUI = "(?:mon |ma |le |la |un |une |l |notre |ce |cette )?";
 const PAYE = "(?:gagne|touche|percoit|est(?: il| elle)? payee?)";
 const PERSONNE = [
+  // « Mon chef coûte combien » : une seule personne, et non les charges.
+  ici(`(?:mon|ma|notre) (${POSTE}) (?:me |nous )?coute`),
   ici(`${PAYE} ${A_QUI}(${POSTE})|(?:un |une |mon |ma |le |la |l )(${POSTE}) (?:\\w+ )?${PAYE}`),
   ici(
     `(?:salaire|paie|paye|fiche de paie|bulletin|taux horaire|remuneration|prime)s? (?:brut |net |mensuel )?(?:de|du|d) ${A_QUI}(${POSTE})`,
@@ -244,9 +251,14 @@ export const demandeEffectif = (texte: string): boolean =>
   );
 /** « Quels contrats se terminent bientôt », « qui a un titre de séjour à renouveler » : des échéances de l'équipe. */
 export const demandeEcheancesRh = (texte: string): boolean =>
-  /(?<= |^)(?:titres? de sejour|autorisations? de travail|periodes? d essai|visites? medicales?|medecine du travail|(?:contrats?|cdd) (?:\w+ ){0,4}(?:signes?|signer|signatures?|terminent?|finissent|finit|expirent?|fin|bientot|renouveler|echeance)|fins? de (?:cdd|contrats?))(?= |$)/.test(
+  /(?<= |^)(?:titres? de sejour|autorisations? de travail|periodes? d essai|visites? medicales?|medecine du travail|(?:signe\w*|finit|finissent|termine\w*) (?:\w+ ){0,3}(?:contrats?|cdd)|(?:contrats?|cdd) (?:\w+ ){0,4}(?:signes?|signer|signatures?|terminent?|finissent|finit|expirent?|fin|bientot|renouveler|echeance)|fins? de (?:cdd|contrats?))(?= |$)/.test(
     texte,
   );
+/** « Quand finit le contrat de Camille ? », « combien de CDD se terminent en janvier ? » : les dates de fin des contrats. */
+export const demandeFinContrat = (texte: string): boolean =>
+  ici(
+    "(?:finit|finissent|termine\\w*|expire\\w*|fin|arrete\\w*) (?:\\w+ ){0,3}(?:contrats?|cdd)|(?:contrats?|cdd) (?:\\w+ ){0,4}(?:finit|finissent|termine\\w*|expire\\w*)",
+  ).test(texte) && !ici("essai|fournisseurs?|bail|assurances?|abonnements?|signe\\w*").test(texte);
 /** « Combien de personnes ont démissionné ? » : des départs, et non des clients. */
 export const demandeDeparts = (texte: string): boolean =>
   ici(
@@ -302,7 +314,7 @@ export const demandeNettoyage = (texte: string): boolean =>
 /** « Température des frigos ce matin » : les degrés relevés, et non le nombre de contrôles oubliés ou à faire. */
 export const demandeTemperatures = (texte: string): boolean =>
   ici(
-    "temperatures?|combien de degres|(?:fait|est) combien dans (?:le|la|les) (?:frigos?|chambres?|congelateurs?)|a combien (?:est|sont) (?:le|la|les|mon|mes) (?:frigos?|chambres?|congelateurs?)",
+    "temperatures?|combien de degres|(?:trop|assez) (?:chaude?s?|froide?s?)|(?:fait|est) combien dans (?:le|la|les) (?:frigos?|chambres?|congelateurs?)|a combien (?:est|sont) (?:le|la|les|mon|mes) (?:frigos?|chambres?|congelateurs?)",
   ).test(texte) &&
   !ici("oubli\\w*|manqu\\w*|faire|faits?(?! combien)|faites?|qui|quand|limites?|normes?|reglementaires?|legales?").test(
     texte,

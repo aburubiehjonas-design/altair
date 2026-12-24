@@ -349,6 +349,16 @@ async function ventesParMois(d: Demande): Promise<Bloc> {
   const enCours = d.today.slice(0, 7);
   const mois = [...par].map(([m, xs]) => ({ m, total: Money.sum(xs) })).sort((a, b) => a.m.localeCompare(b.m));
   const nom = (m: string) => `${m.slice(5)}/${m.slice(0, 4)}`;
+  // « Le CA moyen par mois » : la moyenne des mois terminés est la réponse, le classement vient après.
+  const complets = mois.filter((x) => x.m !== enCours);
+  const moyenne =
+    /moyen|mensuel/.test(d.texte) && complets.length > 1
+      ? `${formatEUR(
+          Money.sum(complets.map((x) => x.total))
+            .div(complets.length)
+            .round(),
+        )} HT en moyenne par mois, sur ${complets.length} mois terminés. `
+      : "";
   const finis = mois.filter((x) => x.m !== enCours).sort((a, b) => b.total.compare(a.total));
   const premier = finis[0],
     dernier = finis.at(-1);
@@ -356,7 +366,7 @@ async function ventesParMois(d: Demande): Promise<Bloc> {
     titre: "Ventes par mois",
     texte:
       premier && dernier && finis.length > 1
-        ? `Votre meilleur mois est ${nom(premier.m)} (${formatEUR(premier.total)} HT), le plus faible ${nom(dernier.m)} (${formatEUR(dernier.total)} HT).`
+        ? `${moyenne}Votre meilleur mois est ${nom(premier.m)} (${formatEUR(premier.total)} HT), le plus faible ${nom(dernier.m)} (${formatEUR(dernier.total)} HT).`
         : "Il n'y a pas assez de mois terminés pour les comparer.",
     chiffres: [],
     certitude: finis.length > 1 ? "sure" : "absente",
@@ -452,7 +462,7 @@ export const ventesDetail: Reponseur = async (d) => {
       liens: [lienPeriode(d, "/ventes/analyse", "Analyser les ventes", p)],
     });
   }
-  if (/(?<= |^)(?:quel|meilleur|pire|par|chaque) mois(?= |$)/.test(d.texte)) return ventesParMois(d);
+  if (/(?<= |^)(?:(?:quel|meilleur|pire|par|chaque) mois|mensuel(?:le)?)(?= |$)/.test(d.texte)) return ventesParMois(d);
   const p = periodeDe(d, "ventes_detail");
   const m = await metriques(d, p.period);
   const choix = /heure|pointe/.test(d.texte)

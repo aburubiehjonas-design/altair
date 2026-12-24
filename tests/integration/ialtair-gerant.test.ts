@@ -158,6 +158,14 @@ describe("périodes et jours habituels", () => {
     const b = await un("CA moyen par jour en semaine");
     expect(plat(b.texte)).toContain("60,00 € HT en moyenne par jour en semaine (du lundi au vendredi), sur 2 jours");
   });
+  it("compare hier au même jour de la semaine d'avant, jamais à lui-même", async () => {
+    const b = await un("hier on a fait plus que mercredi dernier ?");
+    expect(plat(b.texte)).toContain("par rapport au mercredi 16/12/2026");
+  });
+  it("donne le CA moyen des mois terminés", async () => {
+    const b = await un("ca moyen par mois");
+    expect(plat(b.texte)).toContain("600,00 € HT en moyenne par mois, sur 2 mois terminés");
+  });
   it("sans vente ces jours-là, ne donne aucun chiffre", async () => {
     const b = await un("combien je fais un lundi normal");
     expect(b).toMatchObject({ certitude: "absente", chiffres: [] });
@@ -182,6 +190,21 @@ describe("l'équipe", () => {
     const v = await un("visite médicale à prévoir", seul(["team.view", "compliance.view"]));
     expect(v.texte).toBe("Votre compte ne peut pas voir les visites médicales.");
     expect(v.tableau).toBeUndefined();
+  });
+  it("donne la fin d'un contrat, ou les contrats qui se terminent sur la période", async () => {
+    expect((await un("quand finit le contrat de camille")).texte).toBe(
+      "Le contrat de Camille Fictif n'a pas de date de fin.",
+    );
+    expect((await un("combien de contrats se terminent en janvier")).texte).toBe(
+      "Aucun contrat ne se termine du 01/01/2027 au 31/01/2027.",
+    );
+    expect((await un("mon chef coûte combien")).titre).toBe("Salaire d'une personne");
+  });
+  it("change de personne sans perdre les heures demandées", async () => {
+    const r = await poser("les heures de camille en novembre");
+    const s = (await poser("et yanis ?", A.ctx, r)).blocs[0]!;
+    expect(s.titre).toBe("Heures de travail");
+    expect(s.portee).toContain("novembre 2026");
   });
   it("« et Yanis ? » pose la même question pour l'autre personne", async () => {
     const r = await poser("camille travaille quand");
@@ -233,6 +256,24 @@ describe("avis, rappels et ventes", () => {
   });
 });
 
+describe("bon sujet", () => {
+  it.each([
+    ["quel jour je devrais mettre plus de monde en salle", "planning_propose"],
+    ["comment augmenter mon ticket moyen", "rentabilite"],
+    ["qu'est-ce que je dois déclarer ce mois-ci", "echeances"],
+    ["dernière panne du four", "pannes"],
+    ["clients qui ne sont pas venus hier", "reservations"],
+  ])("%s", async (q, sujet) => {
+    expect((await un(q)).sujet).toBe(sujet);
+  });
+  it("« quels frigos sont trop chauds » lit les températures, sans chercher un appareil nommé « chauds »", async () => {
+    expect((await un("quels frigos sont trop chauds")).titre).toBe("Températures relevées");
+  });
+  it("la part d'une famille dans le CA porte sur cette famille", async () => {
+    expect(JSON.stringify(await un("la part du café dans le ca"))).toMatch(/Ventes : cafe/);
+  });
+});
+
 describe("limites dites", () => {
   it.each([
     ["est-ce qu'il me manque des factures", "Factures manquantes"],
@@ -241,6 +282,7 @@ describe("limites dites", () => {
     ["combien je dois à la banque", "Emprunts"],
     ["combien vaut mon restaurant", "Valeur du restaurant"],
     ["exporter les ventes", "Exporter des données"],
+    ["quelle est la marge sur les boissons", "Marge d'une famille"],
     ["taux d'occupation", "Tables de la salle"],
   ])("%s", async (q, titre) => {
     expect((await un(q)).titre).toBe(titre);

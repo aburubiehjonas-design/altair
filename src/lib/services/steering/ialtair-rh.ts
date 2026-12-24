@@ -7,7 +7,7 @@ import type { Bloc } from "@/lib/ialtair/reponse";
 import { CONTRACT_KINDS } from "@/lib/team/hr";
 import { leaveBalancesFor } from "@/lib/services/team/leave";
 import { rhWatch } from "@/lib/services/team/rh-overview";
-import type { PeriodeLue } from "@/lib/ialtair/periode";
+import { lirePeriode, type PeriodeLue } from "@/lib/ialtair/periode";
 import { addDaysIso } from "@/lib/reports/period";
 import { END_REASONS, listEmployees } from "@/lib/services/team/team";
 import {
@@ -101,6 +101,53 @@ export const effectif: Reponseur = async (d) => {
         }
       : {}),
     liens: [{ href: "/equipe", label: "Ouvrir l'équipe" }],
+  });
+};
+
+/** « Quand finit le contrat de Camille ? » : sa date de fin ; sans nom, les contrats qui se terminent sur la période. */
+export const finsDeContrat: Reponseur = async (d) => {
+  const tous = await fiches(d);
+  const cites = nommees(
+    tous.map((x) => x.employee),
+    d.ecrit,
+  );
+  // « Se terminent en janvier » : le mois de janvier qui vient.
+  const lue = d.periode && (lirePeriode(d.texte, d.today, true) ?? d.periode);
+  const { from, to } = lue?.entiere ?? { from: d.today, to: addDaysIso(d.today, 365) };
+  const xs = cites.length
+    ? tous.filter((x) => cites.includes(x.employee))
+    : tous.filter((x) => x.contract?.endDate && x.contract.endDate >= from && x.contract.endDate <= to);
+  const un = cites.length === 1 ? xs[0]! : null;
+  const fin = un?.contract?.endDate;
+  const lignes = xs.sort((a, b) => (a.contract?.endDate ?? "9").localeCompare(b.contract?.endDate ?? "9"));
+  return blocChiffres("equipe_jour", d, null, {
+    titre: un ? `Fin de contrat : ${nomDe(un.employee)}` : "Contrats qui se terminent",
+    texte: un
+      ? !un.contract
+        ? `Aucun contrat n'est enregistré pour ${nomDe(un.employee)}.`
+        : fin
+          ? `Le contrat de ${nomDe(un.employee)} se termine le ${frDate(fin)}.`
+          : `Le contrat de ${nomDe(un.employee)} n'a pas de date de fin.`
+      : cites.length
+        ? "Voici les contrats de ces personnes."
+        : `${xs.length ? pluriel(xs.length, "contrat se termine", "contrats se terminent") : "Aucun contrat ne se termine"} du ${frDate(from)} au ${frDate(to)}.`,
+    chiffres: [],
+    certitude: un && !un.contract ? "absente" : "sure",
+    sources: ["Équipe › contrats"],
+    ...(!un && lignes.length
+      ? {
+          tableau: {
+            colonnes: ["Personne", "Fin du contrat"],
+            lignes: lignes
+              .slice(0, LIGNES)
+              .map((x) => [nomDe(x.employee), x.contract?.endDate ? frDate(x.contract.endDate) : "Sans date de fin"]),
+            ...(lignes.length > LIGNES ? { reste: `${lignes.length - LIGNES} autres personnes.` } : {}),
+          },
+        }
+      : {}),
+    liens: [
+      un ? { href: `/equipe/${un.employee.id}`, label: "Ouvrir sa fiche" } : lienSite(d, "/equipe", "Voir l'équipe"),
+    ],
   });
 };
 
