@@ -8,7 +8,24 @@ import { buttonClass } from "@/components/ui/primitives";
 import { HELP_OPEN, helpHref } from "./open";
 import { GuideSteps, TermText } from "./steps";
 
-type State = { path: string; intro: string; content: PageHelpContent | null; failed: boolean };
+type State = {
+  path: string;
+  intro: string;
+  missing: string[] | null;
+  content: PageHelpContent | null;
+  failed: boolean;
+};
+
+/**
+ * Chiffres absents de l'écran : null s'il n'y en a pas, sinon les raisons connues, sans doublon (tour 22 de l'aide). Au
+ * téléphone, la raison ne se lisait nulle part dans un tableau : elle n'existait qu'au survol de la souris.
+ */
+function missingOnPage(): string[] | null {
+  const main = document.querySelector("main");
+  if (!main?.innerText.includes("Donnée manquante")) return null;
+  const reasons = [...main.querySelectorAll<HTMLElement>("[data-manque]")].map((e) => e.dataset.manque ?? "");
+  return [...new Set(reasons.filter(Boolean))].slice(0, 4);
+}
 
 /**
  * Volet d'aide de la page ouverte (audit 360° du 23/12/2026) : les gestes de cette page, étape par étape, et ses mots
@@ -38,7 +55,7 @@ export function PageHelpPanel({ tablet = false }: { tablet?: boolean }) {
       setSlug(null);
       // La phrase d'en-tête, coupée à deux lignes au téléphone (et masquée sur tablette HACCP), se lit ici en entier.
       const intro = document.querySelector("[data-page-desc]")?.textContent?.trim() ?? "";
-      setState({ path, intro, content: null, failed: false });
+      setState({ path, intro, missing: missingOnPage(), content: null, failed: false });
       pageHelpAction(path).then(
         (content) => setState((s) => (s?.path === path ? { ...s, content } : s)),
         () => setState((s) => (s?.path === path ? { ...s, failed: true } : s)),
@@ -142,6 +159,23 @@ export function PageHelpPanel({ tablet = false }: { tablet?: boolean }) {
                 <p className="mb-3 text-sm leading-relaxed text-fg" data-page-intro>
                   {state.intro}
                 </p>
+              )}
+              {state.missing && !moved && (
+                <div className="mb-3 rounded-xl bg-surface-2 p-3 text-sm leading-relaxed" data-page-missing>
+                  <p className="font-semibold">Un chiffre manque sur cette page</p>
+                  {state.missing.length > 0 ? (
+                    <ul className="mt-1 list-disc pl-4">
+                      {state.missing.map((m) => (
+                        <li key={m}>{m}</li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <p className="mt-1">
+                      « Donnée manquante » veut dire qu&apos;ALTAIR n&apos;a pas encore reçu l&apos;information. Il
+                      n&apos;invente jamais un chiffre.
+                    </p>
+                  )}
+                </div>
               )}
               {state.content.guides.length > 0 && (
                 <ul className="-mx-2" data-page-guides>

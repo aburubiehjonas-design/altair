@@ -4,7 +4,11 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("@/app/(app)/haccp/actions", () => ({ submitRoundAction: vi.fn() }));
-vi.mock("@/app/(app)/haccp/offline-sync", () => ({ HACCP_WAIT_MS: 1, flushReadings: vi.fn() }));
+vi.mock("@/app/(app)/haccp/offline-sync", () => ({
+  HACCP_WAIT_MS: 1,
+  flushReadings: vi.fn(),
+  useRepriseEnvoi: () => () => {},
+}));
 import { RoundForm, type RoundRow } from "@/app/(app)/haccp/round-form";
 
 const frigo = (id: string, x: Partial<RoundRow> = {}): RoundRow => ({

@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
-import { formatEUR } from "@/lib/finance/money";
+import { Money, formatEUR } from "@/lib/finance/money";
 import { CAMPAIGN_SITE_STATES } from "@/lib/marketing/campaign";
 import { SOCIAL_NETWORKS } from "@/lib/social/rules";
 import { listGroupCampaigns, sharedCampaignPhotos } from "@/lib/services/marketing/group-campaigns";
@@ -176,7 +176,7 @@ export default async function GroupCampaignsPage({
                     <li key={site.establishmentId} className="flex flex-wrap items-center gap-2 py-2">
                       <span className="min-w-40 font-medium">{site.name}</span>
                       <Badge tone={st.tone as Tone}>{st.label}</Badge>
-                      {site.budget && <span className="text-muted">{site.budget.replace(".", ",")} €</span>}
+                      {site.budget && <span className="text-muted">{formatEUR(Money.of(site.budget))}</span>}
                       {site.note && <span className="text-danger">{site.note}</span>}
                       {site.state === "a_valider" && (
                         <span className="ml-auto flex gap-3">

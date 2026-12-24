@@ -4,6 +4,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { FileText } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
+import { pathHidden, viewOf } from "@/lib/modules/packs";
 import { hasPermission } from "@/lib/auth/permissions";
 import {
   SLOTS,
@@ -392,8 +393,8 @@ export default async function ObjectifPage({
               <Hours
                 o={o}
                 estId={est.id}
-                plan={hasPermission(s.ctx, "team.manage")}
-                team={hasPermission(s.ctx, "team.view")}
+                plan={hasPermission(s.ctx, "team.manage") && !pathHidden("/planning", viewOf(s.org!))}
+                team={hasPermission(s.ctx, "team.view") && !pathHidden("/rh/objectifs", viewOf(s.org!))}
               />
             </PhoneFold>
           )}

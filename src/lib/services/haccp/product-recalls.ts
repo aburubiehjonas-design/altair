@@ -12,6 +12,7 @@ import { contient } from "@/lib/db/contient";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import {
+  recalledLotsSince,
   RAPPELCONSO_API,
   STRENGTH_LABEL,
   strengthOfTitle,
@@ -100,7 +101,14 @@ export async function establishmentProducts(
       ),
     );
   const lots = await dbx
-    .select({ id: L.id, name: I.name, lot: L.lotNumber, when: L.receivedOn, barcode: I.barcode })
+    .select({
+      id: L.id,
+      name: I.name,
+      lot: L.lotNumber,
+      when: L.receivedOn,
+      createdAt: L.createdAt,
+      barcode: I.barcode,
+    })
     .from(L)
     .innerJoin(I, eq(I.id, L.itemId))
     .where(
@@ -141,6 +149,7 @@ export async function establishmentProducts(
       lot: l.lot,
       barcode: l.barcode,
       when: new Date(l.when).toISOString().slice(0, 10),
+      at: new Date(l.when),
     })),
     ...lots.map((l) => ({
       kind: "lot_stock" as const,
@@ -149,6 +158,7 @@ export async function establishmentProducts(
       lot: l.lot,
       barcode: l.barcode,
       when: l.when,
+      at: l.createdAt,
     })),
     ...received.map((l) => ({
       kind: "reception" as const,
@@ -157,6 +167,7 @@ export async function establishmentProducts(
       lot: l.lot,
       barcode: l.barcode,
       when: new Date(l.when).toISOString().slice(0, 10),
+      at: new Date(l.when),
     })),
     ...items.map((i) => ({ kind: "produit" as const, id: i.id, name: i.name, barcode: i.barcode })),
   ];
@@ -178,7 +189,8 @@ function detailOf(r: typeof RC.$inferSelect, m: RecallMatch) {
 
 /**
  * Croise les rappels récents avec chaque établissement (toutes organisations, planificateur) : ouvre une action corrective
- * par rappel et par établissement concerné, et prévient les responsables HACCP. Idempotent (clé de déduplication).
+ * par rappel et par établissement concerné, et prévient les responsables HACCP. Idempotent (clé de déduplication). Une fois
+ * l'écart clos, seul un lot rappelé arrivé ensuite en ouvre un nouveau (C01-167).
  */
 export async function matchRecallsForAll(
   now = new Date(),
@@ -213,12 +225,18 @@ export async function matchRecallsForAll(
     for (const r of recent) {
       const m = matchRecall(r, products);
       if (!m) continue;
-      const dedupKey = `rappel:${r.id}:${e.id}`;
-      const [already] = await dbx
-        .select({ id: CA.id })
+      const base = `rappel:${r.id}:${e.id}`;
+      const known = await dbx
+        .select({ closedAt: CA.closedAt })
         .from(CA)
-        .where(and(eq(CA.organizationId, e.org), eq(CA.dedupKey, dedupKey)));
-      if (already) continue;
+        .where(
+          and(eq(CA.organizationId, e.org), or(eq(CA.dedupKey, base), sql`starts_with(${CA.dedupKey}, ${`${base}#`})`)),
+        );
+      if (known.some((k) => !k.closedAt)) continue;
+      const lastClosed = known.length ? new Date(Math.max(...known.map((k) => k.closedAt!.getTime()))) : null;
+      const back = lastClosed ? recalledLotsSince(r, products, lastClosed) : [];
+      if (lastClosed && !back.length) continue;
+      const dedupKey = known.length ? `${base}#${known.length + 1}` : base;
       await dbx.transaction(async (tx) => {
         await openCorrectiveActionTx(tx, {
           organizationId: e.org,
@@ -227,7 +245,14 @@ export async function matchRecallsForAll(
           sourceId: r.id,
           dedupKey,
           title: `Rappel produit (${STRENGTH_LABEL[m.strength].toLowerCase()}) : ${r.label}${r.brand ? ` · ${r.brand}` : ""}`,
-          detail: detailOf(r, m),
+          detail: [
+            back.length
+              ? `Un lot rappelé est entré ou a été ouvert après la clôture du premier écart : ${[...new Set(back.map((p) => `${p.name}, lot ${p.lot}`))].slice(0, 5).join(" ; ")}.`
+              : null,
+            detailOf(r, m),
+          ]
+            .filter(Boolean)
+            .join(" "),
           detectedAt: now,
         });
         const who = await membersWith(tx, e.org, "haccp.manage", e.id);

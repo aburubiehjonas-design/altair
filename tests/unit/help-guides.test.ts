@@ -15,6 +15,7 @@ import {
   helpGroup,
   pageMatches,
   quotedLabels,
+  missingAnswer,
   searchHelp,
   termsForPage,
 } from "@/lib/help";
@@ -452,5 +453,16 @@ describe("aide : dans la recherche générale et sous les chiffres", () => {
     expect(termForFigure("Productivité (CA HT / heure)")?.slug).toBe("productivite");
     expect(termForFigure("Résultat courant avant impôt")).toBeNull();
     expect(termForFigure("Nombre de tickets")).toBeNull();
+  });
+  it("un mot connu n'est pas pris pour une faute de frappe : « acompte » ne propose plus le mot de passe (C08-085)", () => {
+    const slugs = searchHelp("acompte", HELP_GUIDES).guides.map((g) => g.title);
+    expect(slugs[0]).toBe("Répondre à une demande d'acompte");
+    expect(slugs.join()).not.toMatch(/mot de passe|compte relié/);
+  });
+
+  it("la recherche générale dit ce qu'ALTAIR ne fait pas (C08-086)", () => {
+    expect(missingAnswer("pourboires")).toMatch(/pourboires/);
+    expect(missingAnswer("titre restaurant")).toMatch(/titres-restaurant/);
+    expect(missingAnswer("planning")).toBeNull();
   });
 });

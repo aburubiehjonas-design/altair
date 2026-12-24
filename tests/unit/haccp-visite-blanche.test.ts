@@ -23,7 +23,7 @@ const perfect = (): VisiteInput => ({
   productTempsInProgress: 0,
   correctiveOpen: 0,
   correctiveOldestDays: null,
-  pest: { contract: true, contractExpired: false, late: false, lastActivity: "aucune" },
+  pest: { contract: true, contractExpired: false, late: false, visited: true, scheduled: true, lastActivity: "aucune" },
   lab: { contract: true, late: false, nonConform12m: 0 },
 });
 
@@ -83,7 +83,14 @@ describe("visite blanche HACCP (v0.384)", () => {
     const r = visiteBlanche({
       ...perfect(),
       cleaningTasks: 0,
-      pest: { contract: false, contractExpired: false, late: false, lastActivity: null },
+      pest: {
+        contract: false,
+        contractExpired: false,
+        late: false,
+        visited: false,
+        scheduled: false,
+        lastActivity: null,
+      },
     });
     expect(r.level).toBe("a_ameliorer");
     expect(r.gaps.map((g) => g.id)).toEqual(expect.arrayContaining(["nettoyage-plan", "nuisibles-contrat"]));
@@ -92,9 +99,28 @@ describe("visite blanche HACCP (v0.384)", () => {
   it("forte activité de nuisibles au dernier passage : urgent", () => {
     const r = visiteBlanche({
       ...perfect(),
-      pest: { contract: true, contractExpired: false, late: false, lastActivity: "forte" },
+      pest: {
+        contract: true,
+        contractExpired: false,
+        late: false,
+        visited: true,
+        scheduled: true,
+        lastActivity: "forte",
+      },
     });
     expect(r.level).toBe("a_corriger_urgence");
+  });
+
+  it("C01-159 : sans passage, sans constat ou sans fréquence, rien n'est annoncé en règle", () => {
+    const of = (p: object) => visiteBlanche({ ...perfect(), pest: { ...perfect().pest, ...p } });
+    const pest = (r: ReturnType<typeof visiteBlanche>, k: "ok" | "gaps") =>
+      r[k].filter((x) => x.domain === "nuisibles").map((x) => x.title);
+    expect(pest(of({}), "gaps")).toEqual([]);
+    expect(pest(of({ visited: false, lastActivity: null }), "gaps")[0]).toMatch(/Aucun passage/);
+    expect(pest(of({ lastActivity: null }), "gaps")[0]).toMatch(/non renseigné/);
+    expect(pest(of({ lastActivity: null }), "ok").join()).not.toMatch(/Aucune activité/);
+    expect(pest(of({ scheduled: false }), "gaps")[0]).toMatch(/Fréquence/);
+    expect(pest(of({ scheduled: false }), "ok").join()).not.toMatch(/à jour/);
   });
 
   it("actions correctives : récentes = à reprendre, plus de 2 jours = important", () => {

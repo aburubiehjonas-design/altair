@@ -64,3 +64,11 @@ it("C01-080 : l'écart ne se clôt pas sur une bonne mesure passagère si la der
   await send("3", 55);
   await expect(closeCorrectiveAction(A.ctx, id, "Joint de porte remplacé")).resolves.toEqual({ closed: true });
 });
+
+it("C01-168 : la même mesure datée renvoyée après une coupure n'entre qu'une fois au registre", async () => {
+  const measuredAt = at(200).toISOString();
+  const again = () => ingestSensorReading(token, { temperature: "12", measuredAt }, at(200.1));
+  const first = await again();
+  expect(first.stored).toBe(true);
+  expect(await again()).toMatchObject({ stored: false, conform: false, readingId: first.readingId });
+});

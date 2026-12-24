@@ -10,6 +10,7 @@ import { addMonthsClamped } from "@/lib/finance/recurrence";
 import { goodsHt, purchasesGap } from "@/lib/finance/purchases-check";
 import { loadOperatingInputs, operatingResultFromInputs } from "@/lib/services/steering/reporting";
 import { getOrganization } from "@/lib/services/account/structure";
+import { salesArrivals } from "@/lib/services/finance/forecast";
 import { requireEstablishment } from "@/lib/services/core/scope";
 
 export const STRATEGY_MONTHS = 3;
@@ -89,7 +90,7 @@ export async function strategyBase(
     shortened ? known.filter((m) => m.from >= till.period.from) : known,
   );
   const p = schema.payrollParameters;
-  const [r, org, params] = await Promise.all([
+  const [r, org, params, sales] = await Promise.all([
     operatingResultFromInputs(inputs, period, establishmentIds, false),
     getOrganization(ctx, dbx),
     establishmentIds.length
@@ -105,6 +106,7 @@ export async function strategyBase(
           )
           .orderBy(desc(p.effectiveFrom))
       : [],
+    salesArrivals(ctx, establishmentIds, period, today, dbx),
   ]);
   // C19-121 : sans salaires, loyer ou achats, « Puis-je embaucher ? » répondait oui sur un résultat trop beau, sans le dire.
   const goods = (x: typeof r) => ({ purchasesHt: goodsHt(x.chargesByCategory), revenueHt: x.revenueHt.value });
@@ -129,6 +131,7 @@ export async function strategyBase(
     salesStart: shortened ? first!.day : null,
     missingMonths,
     gaps,
+    sales: r.revenueFromBooks === "all" ? { late: [], holes: [] } : sales,
     revenueHt: r.revenueHt.value,
     covers: r.covers.value === null ? null : Number(r.covers.value),
     revenueStatus: r.revenueHt.status,

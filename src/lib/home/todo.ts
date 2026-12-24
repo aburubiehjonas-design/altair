@@ -55,7 +55,7 @@ export interface TodoTask {
   tally?: { key: string; n: number; one: string; many: string; end: string };
 }
 
-const tallyTitle = (t: NonNullable<TodoTask["tally"]>, n = t.n) =>
+export const tallyTitle = (t: NonNullable<TodoTask["tally"]>, n = t.n) =>
   `${n > 1 ? `${n} ${t.many.toLowerCase()}` : t.one}${t.end}`;
 
 /**
@@ -393,19 +393,24 @@ export function fromOpenGaps(
       },
     ];
   };
+  // L'équipe a déjà dit ce qu'elle a fait du produit : il reste au responsable à lire sa réponse.
+  const answered = (list: readonly GapRow[]) => {
+    const n = list.filter((r) => r.proposed).length;
+    return !n ? null : n === list.length ? "réponse de l'équipe à valider" : `dont ${plural(n, "réponse")} à valider`;
+  };
   const recallHref = `/haccp/rappels?e=${o.establishmentId}`;
   return [
     ...task(
       "rappel",
       sure,
       { one: "Produit rappelé", many: "Produits rappelés", end: " : ne pas servir" },
-      { level: "urgent", first: true, href: recallHref, action: "Traiter" },
+      { level: "urgent", first: true, href: recallHref, action: "Traiter", more: answered(sure) },
     ),
     ...task(
       "rappel-a-verifier",
       verify,
       { one: "Rappel de produit", many: "Rappels de produits", end: " à vérifier" },
-      { level: "urgent", href: recallHref, action: "Vérifier" },
+      { level: "urgent", href: recallHref, action: "Vérifier", more: answered(verify) },
     ),
     ...task(
       "ecarts",

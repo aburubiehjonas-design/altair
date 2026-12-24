@@ -28,7 +28,7 @@ afterAll(async () => {
 describe("HACCP › Pour démarrer", () => {
   it("compte neuf : rien n'est coché, la liste s'affiche (pas « Tout est à jour »)", async () => {
     const f = await haccpStarterFacts(A.ctx, est);
-    expect(f).toEqual({ equipment: 0, cleaningTasks: 0, trained: false, devices: 0, readings: 0 });
+    expect(f).toEqual({ equipment: 0, cleaningTasks: 0, staff: 0, trained: false, devices: 0, readings: 0 });
     expect(starterNeeded(f)).toBe(true);
     expect(starterSteps(f).filter((s) => s.done)).toHaveLength(0);
   });
@@ -71,7 +71,7 @@ describe("HACCP › Pour démarrer", () => {
       null,
     );
     f = await haccpStarterFacts(A.ctx, est);
-    expect(f).toMatchObject({ equipment: 1, cleaningTasks: 1, readings: 1, trained: true, devices: 0 });
+    expect(f).toMatchObject({ equipment: 1, cleaningTasks: 1, readings: 1, staff: 1, trained: true, devices: 0 });
     // La tablette est proposée mais ne garde pas la liste ouverte.
     expect(starterNeeded(f)).toBe(false);
   });

@@ -9,6 +9,8 @@ import { attr, columnNumber, MAX_UNZIPPED, plain, relsOf } from "./sheet-fit";
 type Area = { c0: number; c1: number; r0: number; r1: number };
 /** Feuilles, zones et colonnes masquées au plus : un vrai classeur en a quelques dizaines. */
 const MAX_FRAMES = 1000;
+/** Zones d'impression d'une feuille au plus : chacune est relue pour chaque cellule. */
+const MAX_AREAS = 100;
 const shut = (tag: string) => /\shidden="(1|true)"/.test(tag);
 
 /** « 'Prix'!$A$1:$D$20,'Prix'!$F:$G » → cadres ; colonnes ou lignes entières acceptées. */
@@ -37,15 +39,18 @@ export function printedOnly(book: Uint8Array): { bytes: Uint8Array; sheets: stri
   const areas = new Map<number, Area[]>();
   for (const name of balises(workbook, "definedName"))
     if (attr(name.attributs, "name") === "_xlnm.Print_Area")
-      areas.set(Number(attr(name.attributs, "localSheetId")), areasOf(plain(name.contenu ?? "")).slice(0, MAX_FRAMES));
+      areas.set(Number(attr(name.attributs, "localSheetId")), areasOf(plain(name.contenu ?? "")).slice(0, MAX_AREAS));
   const sheets: string[] = [];
   let cells = false;
   const tags = [...balisesSeules(workbook, "sheet")];
   if (tags.length > MAX_FRAMES) return null;
+  // Chaque partie n'est lue qu'une fois : des feuilles qui désignent la même ne la font pas relire (C13-077).
+  const seen = new Set<string>();
   for (const [i, tag] of tags.entries()) {
     const path = rels.find((r) => r.id === attr(tag, "r:id"))?.path;
-    const data = path ? files[path] : undefined;
-    if (!data || !path) continue;
+    if (!path || seen.has(path) || !Object.hasOwn(files, path)) continue;
+    seen.add(path);
+    const data = files[path]!;
     const xml = strFromU8(data);
     if (/^(very)?hidden$/i.test(attr(tag, "state") ?? "")) {
       sheets.push(plain(attr(tag, "name") ?? ""));

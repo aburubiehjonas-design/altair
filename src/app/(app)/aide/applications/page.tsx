@@ -3,6 +3,7 @@ import Link from "next/link";
 import QRCode from "qrcode";
 import { ArrowUpRight, KeyRound, QrCode, Tablet } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
+import { pathHidden, viewOf } from "@/lib/modules/packs";
 import { hasPermission } from "@/lib/auth/permissions";
 import { STORE_APPS, type StoreAppDef } from "@/lib/pwa/store-apps";
 import { STORES } from "@/lib/site/stores";
@@ -72,13 +73,15 @@ function StoreButtons({ app }: { app: StoreAppDef }) {
 
 export default async function AppsPage() {
   const s = await requirePage();
-  const team = hasPermission(s.ctx, "team.manage");
+  const team = hasPermission(s.ctx, "team.manage") && !(s.org && pathHidden("/equipe", viewOf(s.org)));
   const devicePages = [
     { perm: "clock.manage", href: "/pointeuse/appareils", label: "Pointeuse" },
     { perm: "haccp.manage", href: "/haccp/appareils", label: "HACCP" },
     { perm: "purchases.manage", href: "/achats/appareils", label: "Achats" },
   ] as const;
-  const myDevicePages = devicePages.filter((d) => hasPermission(s.ctx, d.perm));
+  const myDevicePages = devicePages.filter(
+    (d) => hasPermission(s.ctx, d.perm) && !(s.org && pathHidden(d.href, viewOf(s.org))),
+  );
   const base = siteUrl();
   const apps = ORDER.map((c) => STORE_APPS.find((a) => a.code === c)).filter((a): a is StoreAppDef => !!a);
   const qrs = new Map<string, string>();

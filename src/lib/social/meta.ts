@@ -116,6 +116,8 @@ async function call(
   // Panne d'un relais (502, 504…) sans message de Meta : impossible de savoir si la publication est passée.
   if (goesLive && res.status >= 500 && !body.error) throw new MetaError(unsure);
   const err = (body.error ?? {}) as { message?: unknown; code?: unknown };
+  // « Erreur inconnue » (code 1) : Meta ne dit pas si la publication est passée ; la rejouer pourrait la doubler.
+  if (goesLive && err.code === 1) throw new MetaError(unsure);
   const msg = typeof err.message === "string" ? err.message.slice(0, 200) : `HTTP ${res.status}`;
   if (res.status === 401 || err.code === 190)
     throw new MetaError(`Accès Meta refusé ou expiré : reliez de nouveau la page (${msg}).`);
@@ -561,11 +563,21 @@ export async function listComments(
       ? "id,text,username,timestamp,replies.limit(20){username}"
       : "id,message,from,created_time,comments.limit(20){from}",
     limit: "50",
+    // Facebook rend d'abord les plus anciens ; Instagram, déjà les plus récents.
+    ...(ig ? {} : { order: "reverse_chronological" }),
   });
   const data = Array.isArray(b.data) ? (b.data as Record<string, unknown>[]) : [];
+  const own = ownName?.toLowerCase() ?? null;
   const out: SocialComment[] = [];
   for (const r of data) {
     if (!commentId(r.id)) continue;
+    // Le restaurant qui commente sa propre publication (mots-dièse, précision) n'attend aucune réponse (C04-126).
+    if (
+      ig
+        ? !!own && str(r.username, 60)?.toLowerCase() === own
+        : (r.from as { id?: unknown } | undefined)?.id === c.pageId
+    )
+      continue;
     const text = str(ig ? r.text : r.message, COMMENT_MAX_CHARS);
     const at = typeof (ig ? r.timestamp : r.created_time) === "string" ? String(ig ? r.timestamp : r.created_time) : "";
     if (!text || !/^\d{4}-\d{2}-\d{2}/.test(at)) continue;
@@ -573,7 +585,7 @@ export async function listComments(
     const replies = Array.isArray(sub) ? (sub as Record<string, unknown>[]) : [];
     const answered = replies.some((x) =>
       ig
-        ? !!ownName && typeof x.username === "string" && x.username.toLowerCase() === ownName.toLowerCase()
+        ? !!own && typeof x.username === "string" && x.username.toLowerCase() === own
         : (x.from as { id?: unknown } | undefined)?.id === c.pageId,
     );
     const from = ig ? str(r.username, 60) : str((r.from as { name?: unknown } | undefined)?.name, 120);

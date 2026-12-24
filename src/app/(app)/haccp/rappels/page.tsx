@@ -304,7 +304,7 @@ export default async function RecallsPage({
                       Voir {pluriel(closed.length, "rappel traité", "rappels traités")}
                     </summary>
                     {closed.slice(done.debut, done.debut + MINE_PER_PAGE).map((r) => (
-                      <RecallCard key={r.id} r={r} canRecord={canRecord} canManage={canManage} />
+                      <RecallCard key={r.action?.id ?? r.id} r={r} canRecord={canRecord} canManage={canManage} />
                     ))}
                     <Pager
                       page={done.page}
