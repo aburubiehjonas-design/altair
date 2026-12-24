@@ -106,6 +106,17 @@ export const contractSchema = z
     path: ["endsOn"],
   });
 
+/** Contrat en cours d'un restaurant : un deuxième contrat le range, la personne doit le savoir avant (C12-058). */
+export async function activePestContractId(ctx: AccessContext, establishmentId: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "haccp.manage");
+  await requireEstablishment(ctx, establishmentId, dbx);
+  const [row] = await dbx
+    .select({ id: C.id })
+    .from(C)
+    .where(and(eq(C.organizationId, ctx.organizationId), eq(C.establishmentId, establishmentId), isNull(C.archivedAt)));
+  return row?.id ?? "";
+}
+
 /** Crée ou modifie le contrat (un seul contrat actif par établissement : le précédent est archivé). */
 export async function saveContract(
   ctx: AccessContext,

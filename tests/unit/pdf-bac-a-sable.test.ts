@@ -1,14 +1,7 @@
 import { deflateSync } from "node:zlib";
 import { PDFDocument, StandardFonts } from "pdf-lib";
 import { describe, expect, it } from "vitest";
-import {
-  PDF_LIB_MAX_INFLATE_BYTES,
-  PdfSandboxError,
-  itemsText,
-  pdfLibCanLoad,
-  readPdfSandboxed,
-  readPdfsSandboxed,
-} from "@/lib/files/pdf-sandbox";
+import { PdfSandboxError, itemsText, readPdfSandboxed, readPdfsSandboxed } from "@/lib/files/pdf-sandbox";
 
 /** PDF d'une page dont le flux de contenu se décompresse en `size` octets d'espaces (bombe de décompression). */
 function bombPdf(size: number): Uint8Array {
@@ -87,31 +80,4 @@ describe("lecture des PDF dans un processus borné (audit cyber 20/12, CX-08)", 
       PdfSandboxError,
     );
   }, 30_000);
-});
-
-describe("PDF ouverts par pdf-lib (bulletins groupés, CX-08)", () => {
-  const objStm = (body: Buffer, filter = "/FlateDecode") => {
-    const head =
-      "%PDF-1.7\n1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n2 0 obj\n<< /Type /Pages /Kids [] /Count 0 >>\nendobj\n";
-    const d = `3 0 obj\n<< /Type /ObjStm /N 1 /First 4 /Length ${body.length} /Filter ${filter} >>\nstream\n`;
-    return new Uint8Array(
-      Buffer.concat([
-        Buffer.from(head + d),
-        body,
-        Buffer.from("\nendstream\nendobj\ntrailer\n<< /Size 4 /Root 1 0 R >>\n%%EOF\n"),
-      ]),
-    );
-  };
-
-  it("un PDF normal passe, un flux d'objets qui se décompresse en Go est refusé", async () => {
-    const d = await PDFDocument.create();
-    d.addPage();
-    expect(pdfLibCanLoad(await d.save())).toBe(true);
-    expect(pdfLibCanLoad(await d.save({ useObjectStreams: true }))).toBe(true);
-    expect(pdfLibCanLoad(objStm(deflateSync(Buffer.from("4 0 << >>"))))).toBe(true);
-    const t = Date.now();
-    expect(pdfLibCanLoad(objStm(deflateSync(Buffer.alloc(PDF_LIB_MAX_INFLATE_BYTES + 1_000_000, 0x20))))).toBe(false);
-    expect(Date.now() - t).toBeLessThan(5_000);
-    expect(pdfLibCanLoad(objStm(Buffer.from("abc"), "/LZWDecode"))).toBe(false);
-  });
 });

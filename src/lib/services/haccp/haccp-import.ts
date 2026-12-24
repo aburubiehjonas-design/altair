@@ -23,6 +23,7 @@ import {
   HaccpImportError,
   importKindLabel,
   isImportKind,
+  sansJumeaux,
   kindFromTitle,
   MIXED,
   parseHaccpHistory,
@@ -166,9 +167,8 @@ async function prepare(ctx: AccessContext, input: ImportInput, now: Date, dbx: D
   const known = await knownKeys(ctx, input.establishmentId, [...unique.keys()], dbx);
   const period = periodOf(parsed.rows.map((r) => r.day));
   const twins = await otherFormatMoments(ctx, input.establishmentId, opened.pdfText !== null, period, dbx);
-  const rows = [...unique]
-    .filter(([k, r]) => !known.has(k) && !twins.has(`${r.kind}|${r.day}|${r.time ?? ""}`))
-    .map(([key, row]) => ({ key, row }));
+  const fresh = sansJumeaux(parsed.rows, twins);
+  const rows = [...unique].filter(([k, r]) => !known.has(k) && fresh.has(r)).map(([key, row]) => ({ key, row }));
   const preview: ImportPreview = {
     ...empty,
     kind,
@@ -195,7 +195,7 @@ async function prepare(ctx: AccessContext, input: ImportInput, now: Date, dbx: D
 
 /**
  * Même mois exporté en Excel et en PDF : les textes diffèrent un peu (cellule coupée, icône), l'instant non. Une ligne
- * du même registre, à la même minute, venue de l'autre format est donc la même ligne.
+ * du même registre, à la même minute, venue de l'autre format est donc la même ligne (`sansJumeaux` compte les lignes).
  */
 async function otherFormatMoments(
   ctx: AccessContext,
@@ -204,11 +204,12 @@ async function otherFormatMoments(
   period: Period | null,
   dbx: DB,
 ) {
-  if (!period) return new Set<string>();
+  if (!period) return [];
   const local = sql`(${R.occurredAt} AT TIME ZONE 'Europe/Paris')`;
-  const rows = await dbx
-    .selectDistinct({
+  return dbx
+    .select({
       kind: R.kind,
+      item: R.item,
       day: sql<string>`to_char(${local}, 'YYYY-MM-DD')`,
       time: sql<string>`CASE WHEN ${R.hasTime} THEN to_char(${local}, 'HH24:MI') ELSE '' END`,
     })
@@ -223,7 +224,6 @@ async function otherFormatMoments(
         dayIn(period),
       ),
     );
-  return new Set(rows.map((r) => `${r.kind}|${r.day}|${r.time}`));
 }
 
 /** Ce que contient le fichier, avant d'enregistrer quoi que ce soit. */

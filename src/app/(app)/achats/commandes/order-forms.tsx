@@ -947,7 +947,7 @@ export function ReceptionForm({
                       <>
                         {" "}
                         · reçu {okNum(v.q) ? unitCount(norm(v.q), l.unit) : `${v.q} ${l.unit}`}
-                        {priceGap && ` à ${v.p.trim() || "…"} €`}
+                        {priceGap && ` à ${okNum(v.p) ? formatUnitPrice(norm(v.p)) : `${v.p.trim() || "…"} €`}`}
                       </>
                     )}
                     {temps[l.id]?.trim() && <> · {signedTemp(l, temps[l.id]!)!.replace(".", ",")} °C</>}

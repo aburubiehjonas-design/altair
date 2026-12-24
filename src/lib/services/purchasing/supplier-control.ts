@@ -19,6 +19,7 @@ import {
   D,
   Money,
   addDays,
+  MATCH_THRESHOLD,
   labelSimilarity,
   matchDocument,
   normalizeLabel,
@@ -28,10 +29,10 @@ import {
   type MatchOptions,
 } from "@/lib/finance";
 import { AiProviderError, readDeliveryNote, type DeliveryNoteMime, type DeliveryNoteRead } from "@/lib/ai/provider";
-import { OcrError, ocrDocument, photoTurn } from "@/lib/ocr/tesseract";
+import { OcrError, ocrBest, photoTurn } from "@/lib/ocr/tesseract";
 import { resolveItemContent } from "@/lib/finance/stock";
-import { parseDeliveryNoteText } from "@/lib/ocr/delivery-note-text";
-import { referencesToLearn, type Learned } from "@/lib/stock/reference-learning";
+import { parseDeliveryNoteText, readQuality } from "@/lib/ocr/delivery-note-text";
+import { referenceKey, referencesToLearn, type Learned } from "@/lib/stock/reference-learning";
 import { writeAudit } from "@/lib/services/core/audit";
 import { purchaseControlForUnchecked } from "@/lib/services/purchasing/purchase-settings";
 import { requireEstablishment } from "@/lib/services/core/scope";
@@ -277,8 +278,18 @@ export async function scanDeliveryNote(
     extracted = null as (DeliveryNoteRead & { engine?: "ocr" | "ia" }) | null,
     cost = "0";
   const readLocally = async () => {
-    const names = (await expectedLines(ctx, o, "commande", dbx)).flatMap((e) => [e.name, ...(e.aliases ?? [])]);
-    return { ...parseDeliveryNoteText(await ocrDocument(bytes, mime), names), engine: "ocr" as const };
+    const expected = await expectedLines(ctx, o, "commande", dbx);
+    const names = expected.flatMap((e) => [e.name, ...(e.aliases ?? [])]);
+    // Tableau aux cases tracées : la première lecture perd des chiffres et des lignes entières. La seconde, sans les traits,
+    // n'est gardée que si elle retrouve plus de produits commandés (C03-156).
+    const text = await ocrBest(
+      bytes,
+      mime,
+      (t) => readQuality(parseDeliveryNoteText(t, names), names),
+      2 * expected.length,
+    );
+    const note = parseDeliveryNoteText(text, names);
+    return { ...note, engine: "ocr" as const };
   };
   try {
     if (useAi) {
@@ -460,7 +471,31 @@ async function learnReferencesUnchecked(
       : []
     ).map((r) => r.b!),
   );
-  const todo = referencesToLearn(cands, o.supplierId, taken);
+  // Bons déjà lus sur d'autres commandes de ce fournisseur : une référence y est confirmée si elle suit le même produit.
+  const S = schema.deliveryNoteScans;
+  const earlier = await dbx
+    .select({ extracted: S.extracted })
+    .from(S)
+    .innerJoin(schema.purchaseOrders, eq(schema.purchaseOrders.id, S.orderId))
+    .where(
+      and(
+        eq(S.organizationId, ctx.organizationId),
+        eq(schema.purchaseOrders.supplierId, o.supplierId),
+        ne(S.orderId, o.id),
+        eq(S.status, "lu"),
+      ),
+    )
+    .orderBy(desc(S.createdAt))
+    .limit(30);
+  const read = earlier.flatMap((e) => e.extracted?.lines ?? []).filter((l) => l.reference);
+  const confirmed = new Set(
+    pairs.flatMap((p) =>
+      read
+        .filter((l) => labelSimilarity(l.label, p.doc!.label) >= MATCH_THRESHOLD)
+        .map((l) => referenceKey(p.expected!.itemId, l.reference)),
+    ),
+  );
+  const todo = referencesToLearn(cands, o.supplierId, taken, confirmed);
   if (!todo.length) return [];
   return dbx.transaction(async (tx) => {
     const done: (Learned & { name: string })[] = [];

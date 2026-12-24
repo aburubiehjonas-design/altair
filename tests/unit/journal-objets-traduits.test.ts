@@ -29,6 +29,11 @@ describe("journal des actions : tout est en français", () => {
     expect(actions.filter((a) => !describeAction(a).known)).toEqual([]);
   });
 
+  it("un entretien du salarié n'est jamais présenté comme un avis client", () => {
+    for (const a of ["plan", "cancel", "share", "sheet.save", "sign"])
+      expect(describeAction(`review.${a}`).label).toMatch(/^Entretien du salarié : /);
+  });
+
   it("un code inconnu reste visible (rien n'est masqué)", () => {
     expect(entityLabel("objet_inconnu")).toBe("objet_inconnu");
     expect(describeAction("review.inconnu").known).toBe(false);

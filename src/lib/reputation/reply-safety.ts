@@ -244,6 +244,8 @@ export function repairMarkers(text: string, firstName: string | null): string | 
     .replace(/,(?=[,.])/g, "")
     .replace(/[ \t]{2,}/g, " ")
     .replace(/^[ \t]+|[ \t]+$/gm, "")
+    // Marqueur en tête de phrase : pas de virgule orpheline (« , merci » → « Merci »).
+    .replace(/^,[ \t]*(\p{L}?)/gmu, (_, c: string) => c.toLocaleUpperCase("fr-FR"))
     .trim();
   return out;
 }

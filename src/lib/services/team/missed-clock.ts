@@ -170,7 +170,9 @@ export async function runMissedClockAlerts(
             email: false,
           });
         }
-        const managers = await membersWith(tx, org, "clock.manage", est);
+        // Responsable lui-même en retard, et lui seul : il a déjà son rappel, pas une seconde alerte à son propre nom.
+        const alone = list.length === 1 ? list[0]!.p!.userId : null;
+        const managers = await membersWith(tx, org, "clock.manage", est, alone);
         const label = list
           .map(({ s, p }) => `${p!.firstName} ${p!.lastName.toUpperCase()} (${hm(s.start)})`)
           .join(" · ");

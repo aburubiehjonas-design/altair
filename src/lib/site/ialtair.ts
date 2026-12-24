@@ -7,19 +7,19 @@ import { frDeep } from "./typo";
 export const IALTAIR_THEMES: { title: string; questions: string[] }[] = frDeep([
   {
     title: "Vos ventes",
-    questions: ["Combien ai-je vendu hier ?", "Panier moyen le week-end", "Ma meilleure journée"],
+    questions: ["Combien ai-je vendu hier ?", "Combien de couverts pour faire 5 000 € ?", "Ma meilleure journée"],
   },
   {
     title: "Votre argent",
     questions: [
       "Quel est mon bénéfice du mois dernier ?",
       "Mon loyer représente combien du CA ?",
-      "Comment améliorer ma rentabilité ?",
+      "Si j'augmente mes prix de 5 % ?",
     ],
   },
   {
     title: "Votre équipe",
-    questions: ["Qui travaille demain ?", "Est-on assez samedi ?", "Combien d'heures sup ce mois-ci ?"],
+    questions: ["Qui travaille demain ?", "Est-on assez samedi ?", "Qui peut remplacer Camille demain ?"],
   },
   {
     title: "Vos achats",

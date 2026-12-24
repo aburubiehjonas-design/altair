@@ -178,9 +178,25 @@ describe("registre de sécurité", () => {
       source: "document",
       available: true,
       detail: "Vérification des installations de gaz : non conforme",
+      // Le défaut se lève dans le registre, pas en déposant un autre PDF (C06-106).
+      href: `/administratif/securite?e=${est}`,
     });
     await addRegisterEntry(A.ctx, { ...gaz, result: "conforme" }, T);
-    expect((await secu()).state).toBe("pret");
+    expect(await secu()).toMatchObject({
+      state: "pret",
+      detail: expect.stringMatching(/avec le registre tenu dans ALTAIR$/),
+      href: `/administratif/documents?e=${est}&piece=secu#deposer`,
+    });
+    // Les lignes notées depuis partent aussi dans le dossier, à côté du PDF déposé (C06-105).
+    const out = await adminDossier(A.ctx, {
+      establishmentId: est,
+      pieces: ["secu"],
+      period: lastMonths(3, T),
+      control: CONTROLS.find((c) => c.code === "securite")!,
+      author: "Test",
+    });
+    expect(out.files.filter((f) => f.startsWith("01 "))).toHaveLength(2);
+    expect(out.files.some((f) => f.endsWith("/registre-de-securite.pdf"))).toBe(true);
   });
 
   it("moyens de secours : ajout, date impossible refusée, retrait", async () => {

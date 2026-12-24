@@ -3,6 +3,7 @@ import { revalidatePath } from "next/cache";
 import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { ReviewCardError, saveCardLogo, saveReviewCard } from "@/lib/services/marketing/review-card";
+import { PlatformError, setQrMode } from "@/lib/services/marketing/review-platforms";
 import type { FormState } from "@/components/ui/action-form";
 import { asForm, asText } from "@/lib/web/action-args";
 
@@ -44,4 +45,30 @@ export async function cardLogoAction(_p: FormState, f: FormData): Promise<FormSt
   }
   revalidatePath("/reputation/lien");
   return { status: "success", message: f.get("remove") === "1" ? "Logo retiré." : "Logo enregistré." };
+}
+
+/** QR code d'avis : toujours Google, ou la plateforme qui a le moins d'avis. Le QR déjà imprimé suit le choix. */
+export async function qrModeAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
+  const s = await requirePage("reviews.manage");
+  const mode = String(f.get("mode") ?? "");
+  try {
+    await setQrMode(s.ctx, String(f.get("establishmentId") ?? ""), mode);
+  } catch (e) {
+    if (e instanceof PlatformError || e instanceof PermissionDeniedError)
+      return { status: "error", message: e.message };
+    console.error("[qr avis]", e);
+    return {
+      status: "error",
+      message: "Erreur technique : le choix n'a pas été enregistré. Réessayez dans un instant.",
+    };
+  }
+  revalidatePath("/reputation/lien");
+  return {
+    status: "success",
+    message:
+      mode === "google"
+        ? "Le QR code mène toujours à Google, même s'il est déjà imprimé."
+        : "Le QR code mène à la plateforme qui a le moins d'avis.",
+  };
 }

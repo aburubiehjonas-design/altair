@@ -56,6 +56,9 @@ export const versionActualite = (p: {
     p.scheduledFor.toISOString(),
   ]);
 
+/** Texte seul (réponse prévue, note interne) : les retours à la ligne changés par le navigateur ne comptent pas. */
+export const versionTexte = (t: string | null) => empreinte([(t ?? "").replace(/\r\n?/g, "\n").trim()]);
+
 /** Geste sans saisie (envoyer, valider, publier). */
 export const CHANGE_AVANT_ENVOI =
   "Le contenu vient d'être modifié par quelqu'un d'autre : rien n'est parti. Rechargez la page et relisez-le.";

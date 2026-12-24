@@ -213,6 +213,12 @@ describe("alertes réglées", () => {
     await put("oubli_pointage", `/pointeuse/emargement?e=${est}`, "équipe");
     await settleSolvedAlerts();
     expect((await unread()).sort()).toEqual(["pointer", "signer", "équipe"]);
+    // Délai de signature passé : le salarié ne peut plus rien faire, son rappel s'éteint.
+    await db.update(T).set({ expiresAt: new Date(Date.now() - 60_000) });
+    await settleSolvedAlerts();
+    expect((await unread()).sort()).toEqual(["pointer", "équipe"]);
+    await put("document_a_signer", "/mon-planning/documents", "signer");
+    await db.update(T).set({ expiresAt: new Date(Date.now() + 86_400_000) });
     await db.update(T).set({ status: "annule" });
     await db.insert(schema.clockEvents).values({
       organizationId: org,

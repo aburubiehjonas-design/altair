@@ -326,7 +326,7 @@ describe("Analyse des ventes détaillées (FIN-SALES-007 à 009)", () => {
     });
     expect(v1.kpis.tickets.reliability).toBe("medium");
     expect(v1.products.rows).toEqual([]);
-    expect(v1.products.coverage.warnings[0]).toMatch(/format ALTAIR v2/);
+    expect(v1.products.coverage.warnings[0]).toMatch(/il faut la colonne/);
     expect(v1.heatmap.cells).toEqual([]);
     expect(v1.services.rows).toEqual([]);
     expect(v1.tables.rotation.value).toBeNull();

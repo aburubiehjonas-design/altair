@@ -140,6 +140,22 @@ export function labelDlc(input: {
   return { dlc, days: input.days, capped: false };
 }
 
+/**
+ * Durée écrite à côté de la date : « J+5 », ou « date d'origine » quand celle du fabricant, plus courte, l'a emporté
+ * (C01-176). « 26/12 (J+5) » sous une ouverture du 24 disait deux choses contraires au contrôleur.
+ */
+export function shelfText(l: {
+  dlc: string;
+  originalDlc: string | null;
+  producedAt: Date;
+  shelfLifeDays: number;
+}): string {
+  const day = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(l.producedAt);
+  return l.dlc === l.originalDlc && l.dlc < addDaysIso(day, l.shelfLifeDays)
+    ? "date d'origine"
+    : `J+${l.shelfLifeDays}`;
+}
+
 /** N° de lot interne : L + AAMMJJ + « - » + séquence du jour sur 2 chiffres (3 au-delà de 99). */
 export function formatLotNumber(day: string, seq: number): string {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || !Number.isInteger(seq) || seq < 1)
@@ -255,7 +271,28 @@ const NAMED: Record<string, RegExp> = {
   lupin: /\blupins?\b/,
   mollusques: /\bmollusques?\b/,
 };
-const names = (ingredient: string, allergen: string) => !!NAMED[allergen]?.test(fold(ingredient).replace(/œ/g, "oe"));
+/**
+ * Mots qui nomment l'allergène sans dire qu'il est là (C01-175) : « lait de coco » et « lait d'amande » ne citent pas le lait,
+ * « pain sans gluten » ne cite pas le gluten. Dans le doute (« lait de montagne »), l'allergène est écrit une fois de trop.
+ */
+const LISTED = Object.values(NAMED)
+  .map((r) => r.source.replaceAll("\\b", ""))
+  .join("|");
+const FALSE_NAMES: readonly [RegExp, string][] = [
+  [
+    new RegExp(
+      `\\bsans (?:traces? d(?:e |'))?(?:${LISTED})\\b(?:(?: ni | et | ou |, )(?:sans )?(?:${LISTED})\\b)*`,
+      "g",
+    ),
+    " ",
+  ],
+  [/\blait (?:d'|de |du |des )(?!(?:la )?(?:vache|brebis|chevre|bufflonne|jument)s?\b)/g, " "],
+  [/\blait vegetal\b/g, " "],
+];
+const names = (ingredient: string, allergen: string) => {
+  const text = fold(ingredient).replace(/œ/g, "oe").replace(/[’‘]/g, "'").replace(/\s+/g, " ");
+  return !!NAMED[allergen]?.test(FALSE_NAMES.reduce((t, [r, by]) => t.replace(r, by), text));
+};
 
 /**
  * Texte INCO en segments : un ingrédient allergène est en gras ; si son nom ne cite pas l'allergène, celui-ci est ajouté en gras

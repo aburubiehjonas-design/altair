@@ -29,14 +29,14 @@ const PNG = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a
 async function deliver(
   supplierId: string,
   received: { saumon: [string, string]; beurre: [string, string] },
-  opts: { backorder?: boolean } = {},
+  opts: { backorder?: boolean; beurrePrice?: string } = {},
 ) {
   const po = (await createOrder(A.ctx, { establishmentId: est, supplierId, expectedDate: "2026-12-05" })).id;
   await saveOrderDraft(A.ctx, po, {
     expectedDate: "2026-12-05",
     lines: [
       { itemId: saumon, amount: "10", unitPriceHt: "20" },
-      { itemId: beurre, amount: "5", unitPriceHt: "8" },
+      { itemId: beurre, amount: "5", unitPriceHt: opts.beurrePrice ?? "8" },
     ],
   });
   await sendOrder(A.ctx, po);
@@ -130,6 +130,15 @@ describe("avoir automatique à la réception (v0.250)", () => {
     expect(await autoCreditFromReception(A.ctx, ok.po)).toBeNull();
     const bo = await deliver(sup, { saumon: ["10", "20"], beurre: ["3", "8"] }, { backorder: true });
     expect(await autoCreditFromReception(A.ctx, bo.po)).toBeNull();
+  });
+
+  it("un produit offert qui manque n'empêche pas de réclamer le reste (C19-147)", async () => {
+    const free = await deliver(sup, { saumon: ["8", "20"], beurre: ["0", "0"] }, { beurrePrice: "0" });
+    const r = (await autoCreditFromReception(A.ctx, free.po))!;
+    expect(r.totalHt).toBe("40.0000");
+    expect((await getCreditRequest(A.ctx, r.id))!.lines.map(({ line: l }) => l.label)).toEqual(["Saumon frais"]);
+    const only = await deliver(sup, { saumon: ["10", "20"], beurre: ["0", "0"] }, { beurrePrice: "0" });
+    expect(await autoCreditFromReception(A.ctx, only.po)).toBeNull();
   });
 
   it("envoi d'un clic : sans boîte d'envoi rien ne part ; avec, e-mail au fournisseur avec le BL joint, demande envoyée", async () => {

@@ -1,3 +1,4 @@
+import { OpenedSince } from "@/components/ui/opened-since";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Download, FileText, Printer } from "lucide-react";
@@ -170,6 +171,7 @@ export default async function MesFichiersPage({
                     <summary className="cursor-pointer text-muted hover:text-fg">Modifier</summary>
                     <div className="mt-2 space-y-3">
                       <ActionForm action={updateFileAction} hidden={{ id: f.id }} submit="Enregistrer">
+                        <OpenedSince />
                         <div>
                           <Label htmlFor={`t-${f.id}`}>Nom</Label>
                           <Input id={`t-${f.id}`} name="title" defaultValue={f.title} maxLength={120} required />

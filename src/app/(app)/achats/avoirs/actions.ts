@@ -127,7 +127,7 @@ export async function emailCreditAction(f: FormData): Promise<void> {
     ok = "erreur";
   }
   revalidatePath("/achats", "layout");
-  redirect(`/achats/avoirs/${id}?ok=${ok}`);
+  redirect(`/achats/avoirs/${id}?ok=${ok}&n=${Date.now().toString(36)}`);
 }
 
 /** Avoir reçu du fournisseur noté sur la demande (audit Achats du 20/12/2026, AV-01) : soldée seulement si tout est couvert. */

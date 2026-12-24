@@ -28,7 +28,7 @@ import type { EmbeddedImage } from "./helpers";
 import { toPdfPoint } from "./annotate";
 import { PdfEngineError } from "./exec";
 import { pageView, type Box } from "./geometry";
-import { streamBytes } from "./stream-bytes";
+import { CONTENT_MAX_BYTES, contentBytes } from "./stream-bytes";
 
 /** Repère PDF [a b c d e f] : un point (x, y) devient (ax + cy + e, bx + dy + f). */
 export type Matrix = [number, number, number, number, number, number];
@@ -211,9 +211,13 @@ export function scanShows(b: Uint8Array): TextShow[] {
 function contentOf(page: PDFPage): Uint8Array {
   const c = page.node.Contents();
   const streams = c instanceof PDFArray ? c.asArray().map((r) => page.doc.context.lookup(r)) : c ? [c] : [];
-  const parts = streams.flatMap((s) =>
-    s instanceof PDFRawStream ? [streamBytes(s)] : s instanceof PDFStream ? [s.getContents()] : [],
-  );
+  // Le plafond vaut pour toute la page, même si elle cite cent fois le même morceau.
+  let left = CONTENT_MAX_BYTES;
+  const parts = streams.flatMap((s) => {
+    const part = s instanceof PDFRawStream ? contentBytes(s, left) : s instanceof PDFStream ? s.getContents() : null;
+    left -= part?.length ?? 0;
+    return part ? [part] : [];
+  });
   const out = new Uint8Array(parts.reduce((t, p) => t + p.length + 1, 0));
   let at = 0;
   for (const p of parts) {
@@ -232,7 +236,7 @@ const isType = (o: unknown, t: string): o is PDFStream =>
 /** Contenu d'un bloc réutilisable du PDF (Form XObject) ; vide s'il est illisible. */
 function blockContent(o: PDFStream): Uint8Array {
   try {
-    return o instanceof PDFRawStream ? streamBytes(o) : o.getContents();
+    return o instanceof PDFRawStream ? contentBytes(o) : o.getContents();
   } catch (e) {
     // Trop lourd : le dire. Le rendre vide effacerait le bloc du fichier produit.
     if (e instanceof PdfEngineError) throw e;

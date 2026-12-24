@@ -11,7 +11,7 @@ import type { GoogleFetcher } from "@/lib/google/business";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { beginGoogleConnect, finishGoogleConnect, type HttpFetcher } from "@/lib/services/account/google-account";
 import { setEstablishmentLocation } from "@/lib/services/marketing/google-business";
-import { createDefaultServices } from "@/lib/services/reservations/reservations";
+import { createDefaultServices, listServices, saveService } from "@/lib/services/reservations/reservations";
 import { publicBook, publicBookingPage, saveOnlineSettings } from "@/lib/services/reservations/online-booking";
 import { getGoogleButton, placeGoogleButton } from "@/lib/services/marketing/google-booking-button";
 import { bookingClients, upcomingReservations } from "@/lib/services/reservations/reservations-google";
@@ -250,6 +250,47 @@ describe("bouton « Réserver » de la fiche Google", () => {
       await online(true);
     }
   });
+});
+
+it("page fermée par un collègue : enregistrer un autre réglage ne la rouvre pas", async () => {
+  const form = (extra: Record<string, unknown>) => ({
+    establishmentId: est,
+    enabled: true,
+    maxCovers: 8,
+    autoConfirm: true,
+    leadMinutes: 60,
+    days: 30,
+    message: "",
+    ...extra,
+  });
+  await saveOnlineSettings(A.ctx, form({ enabled: false }));
+  const lu = new Set(["enabled", "maxCovers", "autoConfirm", "leadMinutes", "days"]);
+  expect(await saveOnlineSettings(A.ctx, form({ message: "Terrasse ouverte" }), { inchanges: lu })).toMatchObject({
+    onlineEnabled: false,
+    onlineMessage: "Terrasse ouverte",
+  });
+  expect(await saveOnlineSettings(A.ctx, form({}))).toMatchObject({ onlineEnabled: true, onlineMessage: null });
+});
+
+it("page ouverte : un service ne peut pas perdre sa limite de couverts", async () => {
+  const [midi] = await listServices(A.ctx, est);
+  const service = (extra: Record<string, unknown>) =>
+    ({
+      establishmentId: est,
+      name: midi!.name,
+      weekdays: midi!.weekdays,
+      firstTime: midi!.firstTime,
+      lastTime: midi!.lastTime,
+      slotMinutes: String(midi!.slotMinutes),
+      slotCapacity: "",
+      serviceCapacity: "500",
+      durationMinutes: String(midi!.durationMinutes),
+      active: true,
+      ...extra,
+    }) as never;
+  await expect(saveService(A.ctx, midi!.id, service({ serviceCapacity: "" }))).rejects.toThrow(/nombre de couverts/);
+  await expect(saveService(A.ctx, null, service({ name: "Brunch", serviceCapacity: "" }))).rejects.toThrow(/Brunch/);
+  expect(await saveService(A.ctx, midi!.id, service({}))).toMatchObject({ serviceCapacity: 500 });
 });
 
 describe("accords pris en réservant et réservations à venir", () => {

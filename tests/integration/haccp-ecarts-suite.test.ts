@@ -96,3 +96,10 @@ it("C01-174 : la perte déclarée clôt l'écart ; annulée, le lot revient avec
   expect((await gaps(id)).map((g) => !!g.closedAt)).toEqual([true, false]);
   expect((await runHaccpAutomation(day(5))).expired).toBe(0);
 });
+
+it("C01-177 : pas de lot à date limite sur un produit archivé", async () => {
+  const P = schema.purchaseItems;
+  await db.update(P).set({ archivedAt: new Date() }).where(eq(P.id, item));
+  await expect(lot("2026-12-20")).rejects.toThrow(/archivé/);
+  await db.update(P).set({ archivedAt: null }).where(eq(P.id, item));
+});
