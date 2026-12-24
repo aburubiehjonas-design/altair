@@ -132,6 +132,43 @@ describe("transport : montant du mois", () => {
       });
     expect(duplicates([a, b])[0]?.reason).toBe("meme_fichier");
   });
+  it("C02-035 : un doublon encore à vérifier n'annule pas le titre validé, quel que soit l'ordre de lecture", () => {
+    const pending = { ...navigo, id: "p", review: "a_verifier" as const };
+    for (const list of [
+      [pending, navigo],
+      [navigo, pending],
+    ])
+      expect(monthAmount(list, "2026-12", 35 * H).employer.toFixed()).toBe("45.40");
+  });
+  it("C02-035 : annuel renouvelé avant la fin du précédent, chaque mois est payé une fois", () => {
+    const old = pass({
+      id: "o",
+      kind: "navigo_annuel",
+      amount: "960",
+      coverStart: "2025-03-15",
+      coverEnd: "2026-03-14",
+    });
+    const next = pass({
+      id: "n",
+      kind: "navigo_annuel",
+      amount: "1200",
+      coverStart: "2026-03-10",
+      coverEnd: "2027-03-09",
+    });
+    const pay = (m: string) => monthAmount([next, old], m, 35 * H).employer.toFixed();
+    expect(["2026-02", "2026-03", "2026-04", "2027-02"].map(pay)).toEqual(["40.00", "50.00", "50.00", "50.00"]);
+  });
+  it("C02-036 : Navigo et train le même mois, Navigo annuel et Vélib' : deux titres différents, tous deux payés", () => {
+    const train = pass({
+      id: "t",
+      kind: "train_abonnement",
+      amount: "100",
+      coverStart: "2026-12-01",
+      coverEnd: "2026-12-31",
+    });
+    expect(duplicates([navigo, train])).toEqual([]);
+    expect(monthAmount([navigo, train], "2026-12", 35 * H).employer.toFixed()).toBe("95.40");
+  });
   it("Navigo + vélo public sur le même mois : les deux sont pris en charge", () => {
     const velo = pass({
       id: "v",

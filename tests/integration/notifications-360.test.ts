@@ -145,6 +145,31 @@ describe("silence de la nuit", () => {
     await deliverPendingPush();
     expect(sentPushLog.map((x) => x.payload.title)).toContain("Écart toujours ouvert");
   });
+  it("au matin : ni ce qui est déjà lu, ni ce qui est supprimé", async () => {
+    await savePushSubscription(staff, web("lu"));
+    night();
+    for (const t of ["Lue", "Supprimée", "Restée"]) await alert(t, "ecart_en_retard");
+    const id = async (t: string) => (await db.select().from(N).where(eq(N.title, t)))[0]!.id;
+    await markNotificationsRead(staff, [await id("Lue")]);
+    await deleteNotifications(staff, [await id("Supprimée")]);
+    vi.setSystemTime(new Date("2026-12-23T06:01:00Z"));
+    expect(await deliverPendingPush()).toEqual({ sent: 1, failed: 0 });
+    expect(sentPushLog.map((x) => x.payload.title)).toEqual(["Restée"]);
+  });
+  it("au matin : plus de trois sur un appareil n'en font qu'une, toutes restent dans la cloche", async () => {
+    await savePushSubscription(staff, web("lot"));
+    night();
+    for (const t of ["Un", "Deux", "Trois", "Quatre", "Cinq"]) await alert(t, "ecart_en_retard");
+    vi.setSystemTime(new Date("2026-12-23T06:01:00Z"));
+    expect(await deliverPendingPush()).toEqual({ sent: 1, failed: 0 });
+    expect(sentPushLog[0]!.payload).toMatchObject({
+      title: "5 notifications de la nuit",
+      body: "Un · Deux · Trois et 2 autres",
+      level: "normal",
+    });
+    expect(await unreadNotificationCount(staff)).toBe(5);
+    expect(await deliverPendingPush()).toEqual({ sent: 0, failed: 0 });
+  });
   it("la personne peut l'arrêter pour elle", async () => {
     await savePushSubscription(staff, web("nuit2"));
     expect((await getPreferences(staff)).quietNight).toBe(true);
@@ -205,6 +230,14 @@ describe("nom du restaurant dans l'alerte", () => {
     expect(await bodyOf({ body: "Fermer la porte", href })).toBe("Le Port · Fermer la porte");
     expect(await bodyOf({ href: "/maintenance/pannes/x", establishmentId: two.id })).toBe("La Gare");
     expect(await bodyOf({ body: "La gare : porte ouverte", establishmentId: two.id })).toBe("La gare : porte ouverte");
+    // Une liste s'ouvre sur le bon restaurant ; une fiche garde son adresse.
+    const hrefOf = async () => (await db.select().from(N))[0]!.href;
+    await bodyOf({ href: "/achats/receptions", establishmentId: two.id });
+    expect(await hrefOf()).toBe(`/achats/receptions?e=${two.id}`);
+    await bodyOf({ href: `/reputation?f=a_repondre&e=${one.id}`, establishmentId: one.id });
+    expect(await hrefOf()).toBe(`/reputation?f=a_repondre&e=${one.id}`);
+    await bodyOf({ href: `/achats/commandes/${one.id}`, establishmentId: two.id });
+    expect(await hrefOf()).toBe(`/achats/commandes/${one.id}`);
     // Restaurant d'une autre société, ou lien illisible : rien d'ajouté.
     expect(await bodyOf({ body: "x", href: "/haccp?e=11111111-2222-4333-8444-555555555555" })).toBe("x");
     expect(await bodyOf({ body: "x", href: "/haccp?e=abc" })).toBe("x");

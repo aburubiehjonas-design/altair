@@ -202,7 +202,26 @@ describe("durées de conservation", () => {
       healthSealed: 0,
     });
     await q(`INSERT INTO auth_throttle (ip, kind, created_at) VALUES ('192.0.2.1', 'login', $1)`, [ago(2)]);
+    // Pièces jointes (C12-019) : celle d'un e-mail encore gardé reste, celle d'un e-mail effacé part, une toute récente reste.
+    const pj = async (nom: string, jours: number) =>
+      (
+        await q<{ id: string }>(
+          `INSERT INTO email_attachments (organization_id, file_name, content, size, created_at) VALUES ($1, $2, '\\x00', 1, $3) RETURNING id`,
+          [A.ctx.organizationId, nom, ago(jours)],
+        )
+      )[0]!.id;
+    const gardee = await pj("gardee.pdf", 40);
+    await pj("orpheline.pdf", 40);
+    await pj("recente.pdf", 1);
+    await q(
+      `INSERT INTO email_outbox (organization_id, kind, to_email, subject, text, status, attachment_id, created_at) VALUES ($1, 'essai', 'a@test.local', 'Essai', 'Essai', 'envoye', $2, $3)`,
+      [A.ctx.organizationId, gardee, ago(40)],
+    );
     const r = await runRetention(NOW, { hour: 3 });
+    expect(await q(`SELECT file_name FROM email_attachments ORDER BY file_name`)).toEqual([
+      { file_name: "gardee.pdf" },
+      { file_name: "recente.pdf" },
+    ]);
     expect(r.organizations).toBeGreaterThanOrEqual(1); // Alpha vient de passer (règles ci-dessus) : seul Beta est relu
     expect(r.technical).toBeGreaterThanOrEqual(1);
     expect((await runRetention(new Date(NOW.getTime() + 3600_000), { hour: 4 })).organizations).toBe(0);

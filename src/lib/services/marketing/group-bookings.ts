@@ -33,7 +33,7 @@ import { readClubSheet, SHEET_FIELDS, type ClubSheet } from "@/lib/groups/club-p
 import { todayParis } from "@/lib/web/scope";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
-import { recordSyncRun, retryPending } from "@/lib/services/core/sync-journal";
+import { connexionInchangee, recordSyncRun, retryPending } from "@/lib/services/core/sync-journal";
 import { DomainError } from "@/lib/errors";
 
 export class GroupBookingError extends DomainError {}
@@ -668,7 +668,7 @@ export async function syncClub(
     await dbx
       .update(IC)
       .set({ status: "connected", lastSyncAt: now, lastError: null, publicConfig })
-      .where(eq(IC.id, c.id));
+      .where(connexionInchangee(c));
     await recordSyncRun(dbx, c, {
       trigger,
       outcome: "success",
@@ -683,7 +683,7 @@ export async function syncClub(
         ? e.message
         : "Lecture du site du Club impossible pour le moment.";
     if (!(e instanceof ClubReadError)) console.error("[groupes du Club]", e instanceof Error ? e.message : e);
-    await dbx.update(IC).set({ lastError: msg }).where(eq(IC.id, c.id));
+    await dbx.update(IC).set({ lastError: msg }).where(connexionInchangee(c));
     await recordSyncRun(dbx, c, { trigger, outcome: "error", startedAt, userId: ctx.userId, errors: { lecture: msg } });
     throw new GroupBookingError(msg);
   }

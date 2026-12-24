@@ -1,4 +1,5 @@
 "use client";
+import { PhoneTable } from "@/components/ui/phone-table";
 import { envoiRefuse } from "@/lib/web/poids-envoi";
 import { useState, useTransition } from "react";
 import Link from "next/link";
@@ -188,8 +189,8 @@ export function PackageImport() {
                   Tout décocher
                 </button>
               </div>
-              <div className="overflow-x-auto rounded-2xl border border-border bg-surface">
-                <table className="w-full min-w-[640px] text-sm">
+              <div className="overflow-x-auto rounded-2xl border border-border bg-surface px-3 lg:px-0">
+                <PhoneTable className="w-full min-w-[640px] text-sm" roomy>
                   <thead className="text-left text-xs text-muted">
                     <tr>
                       <th className="w-10 px-3 py-2" />
@@ -201,7 +202,7 @@ export function PackageImport() {
                   </thead>
                   <tbody>
                     {p.suppliers.map((s) => (
-                      <tr key={s.key} className="border-t border-border" data-package-row={s.name}>
+                      <tr key={s.key} className="border-b border-border last:border-b-0" data-package-row={s.name}>
                         <td className="px-3 py-2">
                           <input
                             type="checkbox"
@@ -258,7 +259,7 @@ export function PackageImport() {
                       </tr>
                     ))}
                   </tbody>
-                </table>
+                </PhoneTable>
               </div>
               <p className="text-xs text-muted">
                 Le numéro client est celui de ce restaurant chez le fournisseur (imprimé sur ses bons de commande).
