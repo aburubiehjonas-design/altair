@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { lateSalesNotice, missingSales } from "@/lib/home/late-sales";
+import { emptyOpenDays, lateSalesNotice, missingSales, salesHoles, salesHolesNotice } from "@/lib/home/late-sales";
 import type { DailyActual } from "@/lib/finance";
 import { addDaysIso } from "@/lib/reports/period";
 
@@ -39,5 +39,44 @@ describe("ventes qui s'arrêtent avant la fin de la période (C19-124, C19-125)"
       "Dernière vente reçue le 10/12/2026, 3 jours d'ouverture sans vente depuis.",
     );
     expect(lateSalesNotice(late(3), new Map([...one, ["b", "Nord"]]))).toMatch(/^Sud : dernière vente/);
+  });
+});
+
+describe("trous au milieu des ventes (C19-127, C19-128)", () => {
+  const without = (from: string, to: string) => rows.filter((r) => r.date < from || r.date > to);
+
+  it("une semaine d'import oubliée est un seul trou, dimanche fermé non compté", () => {
+    const holed = without("2026-11-25", "2026-12-01");
+    expect(salesHoles(holed, ["a"], { from: "2026-11-01", to: "2026-12-10" }, [])).toEqual([
+      { id: "a", from: "2026-11-25", to: "2026-12-01", days: 6 },
+    ]);
+    const noted = ["25", "26", "27", "28"].map((d) => ({ establishmentId: "a", date: `2026-11-${d}` }));
+    expect(salesHoles(holed, ["a"], { from: "2026-11-01", to: "2026-12-10" }, noted)).toEqual([]);
+  });
+
+  it("deux trous séparés par une vente restent deux trous trop courts ; les ventes en retard ne sont pas un trou", () => {
+    const holed = rows.filter((r) => !["2026-12-01", "2026-12-02", "2026-12-04", "2026-12-05"].includes(r.date));
+    expect(salesHoles(holed, ["a"], dec("2026-12-10"), [])).toEqual([]);
+    expect(salesHoles(rows, ["a", "vide"], dec("2026-12-24"), [])).toEqual([]);
+  });
+
+  it("restaurant tout neuf, fermé dimanche et lundi : aucun faux trou", () => {
+    const young = rows.filter((r) => r.date >= "2026-11-24" && new Date(`${r.date}T00:00:00Z`).getUTCDay() !== 1);
+    expect(
+      emptyOpenDays(
+        young.map((r) => r.date),
+        { from: "2026-11-24", to: "2026-12-10" },
+        new Set(),
+      ),
+    ).toEqual([]);
+    expect(emptyOpenDays([], { from: "2026-11-24", to: "2026-12-10" }, new Set())).toEqual([]);
+  });
+
+  it("phrase : trois trous au plus, les autres sont comptés", () => {
+    const hole = (days: number) => ({ id: "a", from: "2026-11-02", to: "2026-11-07", days });
+    const one = new Map([["a", "Sud"]]);
+    expect(salesHolesNotice([], one)).toBeNull();
+    expect(salesHolesNotice([hole(6)], one)).toBe("du 02/11/2026 au 07/11/2026, 6 jours d'ouverture.");
+    expect(salesHolesNotice([3, 4, 5, 6, 7].map(hole), one)).toMatch(/Et 2 autres périodes\.$/);
   });
 });

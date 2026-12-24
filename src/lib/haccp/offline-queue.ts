@@ -3,6 +3,7 @@
  * envoyés dès que le réseau revient. Chaque relevé porte un identifiant créé sur l'appareil : un renvoi n'est jamais
  * compté deux fois par le serveur. Fonctions pures (stockage passé en paramètre), testées.
  */
+import { typedNumber } from "@/lib/format/nombre-saisi";
 export const OFFLINE_KEY = "altair:haccp:releves-hors-ligne:v1";
 
 export type OfflineEntry = {
@@ -75,7 +76,7 @@ export const pendingCount = (q: OfflineBatch[], establishmentId?: string) =>
  * une tournée sans réseau, sinon elle n'était refusée qu'au retour du réseau, une fois l'équipe partie.
  */
 export function impossibleTemperature(raw: string): boolean {
-  const v = raw.trim().replace("−", "-").replace(",", ".");
+  const v = typedNumber(raw, "");
   if (!/^[+-]?\d{1,3}(\.\d{1,2})?$/.test(v)) return true;
   const n = Number(v);
   return n < -60 || n > 300;
@@ -88,7 +89,7 @@ export function impossibleTemperature(raw: string): boolean {
  */
 export function temperatureTapee(raw: string): number {
   const v = raw.trim().replace(/\s*°\s*C?$/i, "");
-  return impossibleTemperature(v) ? NaN : Number(v.replace("−", "-").replace(",", "."));
+  return impossibleTemperature(v) ? NaN : Number(typedNumber(v, ""));
 }
 
 /** Même règle pour un taux (« 26 % ») : NaN s'il est illisible ou au-dessus de 100. */

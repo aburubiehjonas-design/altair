@@ -36,14 +36,15 @@ function BlockView({ b }: { b: PmsBlock }) {
         </p>
       );
     case "missing":
+    case "todo":
       return (
         <p
           className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-danger/40 bg-danger/8 p-3 text-sm text-fg"
-          data-pms="manquant"
+          data-pms={b.kind === "todo" ? "a-traiter" : "manquant"}
         >
           <span>
             <Badge tone="danger" className="mr-2">
-              Donnée manquante
+              {b.kind === "todo" ? "À traiter" : "Donnée manquante"}
             </Badge>
             {b.text}
           </span>

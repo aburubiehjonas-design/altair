@@ -234,8 +234,12 @@ export function KeepInput({
     const remettre = (e: Event) => {
       const s = dernier.current;
       if (!s || s.path !== location.pathname) return;
+      const detail: unknown = (e as CustomEvent).detail;
+      // Erreur du serveur : seulement l'envoi qui vient d'échouer, jamais une saisie enregistrée plus tôt sur cette page.
+      const panne = typeof detail === "object" && detail ? (detail as { depuis: number }).depuis : null;
+      if (panne !== null && panne - s.at > DELAI_REFUS_MS) return;
       e.preventDefault();
-      if ((e as CustomEvent).detail === "discret") {
+      if (detail === "discret") {
         // Le formulaire est encore là et affiche son message. Seulement si React le vide, et aussitôt : une correction
         // tapée juste après le message n'est jamais remplacée par l'ancienne saisie.
         // Envoi refusé, formulaire toujours rempli : de nouveau une saisie en cours.
@@ -267,6 +271,14 @@ export function KeepInput({
           arreter = remettreSaisie(form, s);
         }
         const fichier = form?.querySelector('input[type="file"]') ? " Un fichier joint est à choisir de nouveau." : "";
+        if (panne !== null) {
+          // L'erreur a pu survenir juste après l'enregistrement : à vérifier avant de renvoyer.
+          if (form)
+            showToast(
+              `Votre saisie est revenue. Vérifiez qu'elle n'est pas déjà enregistrée, puis enregistrez.${fichier}`,
+            );
+          return;
+        }
         showToast(
           form
             ? MESSAGE_COUPURE + fichier

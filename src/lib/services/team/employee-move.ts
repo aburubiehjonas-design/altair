@@ -12,6 +12,7 @@ import { schema, type DB } from "@/lib/db/pool";
 import { effectivePermissions, hasPermission, type AccessContext, type Role } from "@/lib/auth/permissions";
 import { isEmployeeRole } from "@/lib/team/access-parts";
 import { writeAudit } from "@/lib/services/core/audit";
+import { assertPeriodOpen, PeriodClosedError } from "@/lib/services/finance/period-guard";
 import { moveDeductions } from "@/lib/services/team/payroll-deductions";
 
 type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
@@ -55,8 +56,14 @@ export async function moveEmployee(
   e: { id: string; userId: string | null; establishmentId: string },
   to: string,
   date: string,
+  /** Erreur du module appelant, pour que son écran affiche le motif du refus. */
+  toError: (message: string) => Error = (m) => new PeriodClosedError(m),
 ): Promise<MovedAccess> {
   const from = e.establishmentId;
+  // Saisies, primes et absences changent de restaurant à partir de cette date : ni l'ancien ni le nouveau ne doit avoir de mois
+  // verrouillé depuis, sinon une paie déjà arrêtée changerait (CA02-12).
+  for (const est of [from, to])
+    await assertPeriodOpen(tx, ctx.organizationId, est, { from: date, to: "9999-12-31" }, toError);
   const access = await moveAccess(tx, ctx, e.userId, from, to);
   const deductions = await moveDeductions(tx, {
     organizationId: ctx.organizationId,

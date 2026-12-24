@@ -156,7 +156,7 @@ export default async function MyHoursPage({
               </li>
             ))}
           </ul>
-          <p className="mt-2 text-xs text-muted">Semaine entière, comparée au contrat.</p>
+          <p className="mt-2 text-xs text-muted">Semaine entière, comparée au contrat, congés et arrêts déduits.</p>
         </section>
 
         <div className="space-y-4">

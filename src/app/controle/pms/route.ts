@@ -5,6 +5,7 @@ import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { countRecent, recordFailure } from "@/lib/services/core/auth";
 import { ShareUnavailableError } from "@/lib/services/compliance/compliance-share";
 import { publicHaccpSharePms } from "@/lib/services/haccp/haccp-inspector-share";
+import { publicOrigin } from "@/lib/http/public-origin";
 import { todayParis } from "@/lib/web/scope";
 
 const text = (body: string, status: number) =>
@@ -30,7 +31,7 @@ export async function POST(req: Request) {
   if ((await countRecent(ip, "share", 15)) >= 10) return text("Trop de tentatives : réessayez plus tard.", 429);
   const token = String((await readForm(req))?.get("token") ?? "");
   try {
-    const d = await publicHaccpSharePms(token, ip);
+    const d = await publicHaccpSharePms(token, publicOrigin(req.headers), ip);
     return new Response(new Uint8Array(d.bytes), {
       headers: {
         "Content-Type": "application/pdf",
