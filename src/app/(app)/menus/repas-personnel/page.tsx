@@ -1,3 +1,4 @@
+import { PHONE_CARDS } from "@/components/ui/phone-cards";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
@@ -162,7 +163,7 @@ export default async function StaffMealsPage({
                       />
                     </div>
                     <div className="overflow-x-auto">
-                      <table className={tableClass}>
+                      <table className={`${tableClass} ${PHONE_CARDS}`}>
                         <thead>
                           <tr>
                             <th>Bénéficiaire</th>
@@ -182,41 +183,51 @@ export default async function StaffMealsPage({
                           {recap.people.map((x) => (
                             <tr key={x.key}>
                               <td>{x.name}</td>
-                              <td className="num text-right">
-                                {x.meals}
-                                {x.offered ? <span className="text-xs text-muted"> ({x.offered} off.)</span> : null}
+                              <td data-label="Repas" className="num text-right">
+                                <div className="min-w-0 max-md:text-right">
+                                  {x.meals}
+                                  {x.offered ? <span className="text-xs text-muted"> ({x.offered} off.)</span> : null}
+                                </div>
                               </td>
-                              <td className="num text-right">
-                                {formatEUR(x.cost)}
-                                {x.costUnknown ? (
-                                  <span className="block text-xs text-warning">{x.costUnknown} sans prix</span>
-                                ) : null}
+                              <td data-label="Coût" className="num text-right">
+                                <div className="min-w-0 max-md:text-right">
+                                  {formatEUR(x.cost)}
+                                  {x.costUnknown ? (
+                                    <span className="block text-xs text-warning">{x.costUnknown} sans prix</span>
+                                  ) : null}
+                                </div>
                               </td>
-                              <td className="num text-right">{formatEUR(x.paid)}</td>
-                              <td className="num text-right">
-                                {x.employeeId ? (
-                                  x.unvalued === x.meals ? (
-                                    <span className="text-warning">Donnée manquante</span>
+                              <td data-label="Payé" className="num text-right">
+                                {formatEUR(x.paid)}
+                              </td>
+                              <td data-label="Avantage en nature" className="num text-right">
+                                <div className="min-w-0 max-md:text-right">
+                                  {x.employeeId ? (
+                                    x.unvalued === x.meals ? (
+                                      <span className="text-warning">Donnée manquante</span>
+                                    ) : (
+                                      formatEUR(x.benefit)
+                                    )
                                   ) : (
-                                    formatEUR(x.benefit)
-                                  )
-                                ) : (
-                                  "—"
-                                )}
+                                    "—"
+                                  )}
+                                </div>
                               </td>
-                              <td className="num text-right">
-                                {x.shiftMeals === null ? (
-                                  "—"
-                                ) : x.shiftMeals !== x.meals ? (
-                                  <Badge
-                                    tone="warning"
-                                    title="Écart entre les repas saisis ici et ceux cochés sur les shifts validés"
-                                  >
-                                    {x.shiftMeals}
-                                  </Badge>
-                                ) : (
-                                  x.shiftMeals
-                                )}
+                              <td data-label="Sur les shifts" className="num text-right">
+                                <div className="min-w-0 max-md:text-right">
+                                  {x.shiftMeals === null ? (
+                                    "—"
+                                  ) : x.shiftMeals !== x.meals ? (
+                                    <Badge
+                                      tone="warning"
+                                      title="Écart entre les repas saisis ici et ceux cochés sur les shifts validés"
+                                    >
+                                      {x.shiftMeals}
+                                    </Badge>
+                                  ) : (
+                                    x.shiftMeals
+                                  )}
+                                </div>
                               </td>
                             </tr>
                           ))}

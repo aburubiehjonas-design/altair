@@ -186,7 +186,7 @@ export default async function MemberAccessPage({ params }: { params: Promise<{ i
                     <ul className="space-y-2.5 text-sm">
                       {g.items.map((i) => (
                         <li key={i.code}>
-                          <label className="flex items-start gap-2" data-permission={i.code}>
+                          <label className="flex flex-wrap items-start gap-2" data-permission={i.code}>
                             <input
                               type="checkbox"
                               name="permissions"
@@ -194,7 +194,7 @@ export default async function MemberAccessPage({ params }: { params: Promise<{ i
                               defaultChecked={has(i.code)}
                               className="mt-0.5 h-4 w-4 shrink-0 accent-[var(--accent)]"
                             />
-                            <span className="flex-1">
+                            <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
                               {i.label}
                               {i.sensitive && <span className="ml-1 text-xs text-warning">sensible</span>}
                             </span>

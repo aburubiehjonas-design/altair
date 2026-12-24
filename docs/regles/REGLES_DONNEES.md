@@ -91,3 +91,13 @@ ALTAIR_FILE_S3_SECRET_KEY=…            # dans .env.local uniquement
 ```
 
 Aucun écran ni service ne l'appelle encore ; aucune donnée déplacée. Prochaines étapes (après choix du fournisseur par Jonas) : table de métadonnées `files`, chiffrement, puis déplacement table par table en commençant par les photos d'étiquettes et de pointage. Tests : `tests/unit/file-store.test.ts` (signature vérifiée sur le vecteur officiel AWS, faux S3).
+
+## 9. Une saisie envoyée deux fois (C12-001, C12-015)
+
+- Toute création faite par une personne passe par `dejaSaisi` (`src/lib/services/core/double-geste.ts`) avant l'insertion : même personne, mêmes valeurs, moins de 60 secondes = la ligne déjà enregistrée est rendue. Un fichier joint différent compte comme une autre saisie.
+- Une action qui crée plusieurs lignes ou envoie un message utilise `uneSeuleFois` (`src/lib/web/une-seule-fois.ts`) avec `uneFois` sur le formulaire.
+- Tests : `double-geste-rh`, `double-geste-gestion`, `envois-uniques`.
+
+## 10. Sous-requête dans un champ de `.select()` (C12-016)
+
+Sur une seule table sans jointure, Drizzle retire le nom de la table des colonnes écrites directement dans `` sql`…` `` : une sous-requête corrélée se compare alors à elle-même, sans erreur. Écrire `` ${sql`${T.id}`} `` ou le nom complet. `tests/setup-sql.ts` fait échouer tout test qui lance une requête de ce genre.

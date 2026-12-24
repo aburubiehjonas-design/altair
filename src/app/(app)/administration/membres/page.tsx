@@ -21,7 +21,7 @@ export default async function MembersPage({
     <div className="max-w-3xl">
       <PageHeader
         title="Équipe et accès"
-        description="Qui peut se connecter à ALTAIR, à quels modules et à quels restaurants. Un changement de rôle ou d'établissements déconnecte la personne ; le réglage fin s'applique dès sa prochaine page."
+        description="Qui accède à quoi. Changer un rôle ou un établissement déconnecte la personne."
       />
       {removed && (
         <div className="mb-4">

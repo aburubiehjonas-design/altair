@@ -482,12 +482,13 @@ async function loadMember(ctx: AccessContext, membershipId: string, dbx: DB) {
   return m;
 }
 
+/** Change le rôle et les restaurants d'un membre, puis ferme ses sessions. Faux si rien n'a changé. */
 export async function updateMember(
   ctx: AccessContext,
   membershipId: string,
   input: z.input<typeof memberSchema>,
   dbx: DB = defaultDb,
-) {
+): Promise<boolean> {
   assertNotAssistance((m) => new MemberError(m));
   assertPermission(ctx, "members.manage");
   const before = await loadMember(ctx, membershipId, dbx);
@@ -495,7 +496,7 @@ export async function updateMember(
   assertCanHandle(ctx, d.role);
   assertWithinOwnRights(ctx, grantedBy(d));
   const ests = await checkScope(ctx, d, dbx);
-  await dbx.transaction(async (tx) => {
+  return dbx.transaction(async (tx) => {
     const prev = await tx
       .select({ id: schema.membershipEstablishments.establishmentId })
       .from(schema.membershipEstablishments)
@@ -508,6 +509,20 @@ export async function updateMember(
         : before.m.role === "module"
           ? { added: [] as Permission[], removed: [] as Permission[] }
           : normalizeCustom(d.role, before.m.permissionsAdded, before.m.permissionsRemoved);
+    // Rien n'a changé : la personne n'est pas déconnectée pour rien (C07-018).
+    const sameSet = (a: readonly string[] | null, b: readonly string[] | null) =>
+      [...(a ?? [])].sort().join() === [...(b ?? [])].sort().join();
+    if (
+      d.role === before.m.role &&
+      d.allEstablishments === before.m.allEstablishments &&
+      sameSet(
+        ests,
+        prev.map((p) => p.id),
+      ) &&
+      sameSet(custom.added, before.m.permissionsAdded) &&
+      sameSet(custom.removed, before.m.permissionsRemoved)
+    )
+      return false;
     await tx
       .update(schema.memberships)
       .set({
@@ -547,6 +562,7 @@ export async function updateMember(
         establishments: ests,
       },
     });
+    return true;
   });
 }
 

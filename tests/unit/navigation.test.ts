@@ -229,6 +229,8 @@ describe("Chaque restaurant gère seul ses achats (v0.336)", () => {
     const central = [{ ...cats[0]!, entries: purchasingEntries(all, true) }];
     for (const path of ["/achats", "/achats/factures/nouvelle", "/achats/avoirs", "/achats/avoirs/abc"])
       expect(activeEntry(path, central)?.href, path).toBe("/achats");
+    // C03-043 : même défaut sur les budgets d'achat, ouverts depuis le tableau de bord.
+    expect(activeEntry("/achats/budgets", central)?.href).toBe("/achats/tableau-de-bord");
     expect(activeEntry("/achats/inconnu", central)).toBeNull();
     for (const h of [
       "/achats/controle",

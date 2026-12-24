@@ -106,7 +106,7 @@ export default async function RhTransportsPage({
         </Link>
         {board.sent && <Badge tone="info">Fin de mois déjà envoyée à la comptable</Badge>}
       </div>
-      <div className="mb-4 flex flex-wrap gap-2.5" data-transport-totals>
+      <div className="mb-4 grid grid-cols-2 gap-2.5 sm:flex sm:flex-wrap" data-transport-totals>
         {tile(board.totals.valide + board.totals.transmis, "Valides")}
         {tile(board.totals.a_verifier, "À vérifier", board.totals.a_verifier ? "warn" : undefined)}
         {tile(missing, "Manquants ou expirés", missing ? "ko" : undefined)}

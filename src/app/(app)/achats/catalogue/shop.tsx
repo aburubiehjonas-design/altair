@@ -38,7 +38,7 @@ import {
   orderForDeliveryLabel,
 } from "@/lib/purchasing/order-day";
 import { familyIcon, productIllustration } from "@/lib/purchasing/product-images";
-import { D, Money, formatEUR, formatQuantity, formatUnitPrice } from "@/lib/finance";
+import { D, Money, formatEUR, formatUnitPrice } from "@/lib/finance";
 import { minutesBeforeCutoff, cutoffLabel } from "@/lib/purchasing/order-progress";
 import { francoAmount, francoLabel, francoStatus } from "@/lib/purchasing/franco";
 import { fasterAdvice, minimumAdvice, type SpeedSupplier } from "@/lib/purchasing/best-supplier";
@@ -947,7 +947,7 @@ export function CatalogShop({
                               <span className="num shrink-0 font-semibold">{formatEUR(ht)}</span>
                             </div>
                             <p className="truncate text-xs text-muted">
-                              {pk.size ? `${pk.label ?? "Colis"} de ${formatQuantity(pk.size)} ${it.unit}` : it.unit} ·{" "}
+                              {pk.size ? `${pk.label ?? "Colis"} de ${unitCount(pk.size, it.unit)}` : it.unit} ·{" "}
                               <span className="num">
                                 {formatUnitPrice(off.unitPriceHt)} / {it.unit}
                               </span>
@@ -970,7 +970,7 @@ export function CatalogShop({
                                 </span>
                                 {pk.size && (
                                   <span className="num block truncate text-xs text-muted">
-                                    {formatQuantity(qtyOf(it, g.s.id, line.amount).toString())} {it.unit}
+                                    {unitCount(qtyOf(it, g.s.id, line.amount).toString(), it.unit)}
                                   </span>
                                 )}
                               </span>

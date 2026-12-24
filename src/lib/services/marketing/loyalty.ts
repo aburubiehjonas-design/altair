@@ -18,6 +18,7 @@ import {
   type LoyaltyState,
 } from "@/lib/loyalty/rules";
 import { writeAudit } from "@/lib/services/core/audit";
+import { dejaSaisi, unSeulGeste } from "@/lib/services/core/double-geste";
 import { loadCustomer } from "@/lib/services/reservations/customers";
 import { requireEstablishment, resolveEstablishmentScope } from "@/lib/services/core/scope";
 import { DomainError } from "@/lib/errors";
@@ -422,6 +423,8 @@ export async function redeemRewardChecked(
     .parse(input);
   return dbx.transaction(async (t) => {
     const tx = t;
+    // Solde relu sous verrou : deux remises en même temps ne donnent jamais deux récompenses pour une seule gagnée.
+    await unSeulGeste(tx, `fidelite:${v.customerId}`);
     const p = await activeProgramFor(ctx, v.establishmentId, tx);
     await customerFor(ctx, v.customerId, v.establishmentId, tx);
     const x = (await counts(ctx.organizationId, p, today, [v.customerId], tx)).get(v.customerId) ?? {
@@ -462,7 +465,7 @@ export async function redeemRewardChecked(
 /** Ajustement manuel motivé ; le solde ne peut pas devenir négatif. */
 export async function adjustLoyalty(ctx: AccessContext, input: AdjustmentInput, today: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "customers.manage");
-  return adjustLoyaltyChecked(ctx, input, today, dbx);
+  return adjustLoyaltyChecked(ctx, input, today, dbx, true);
 }
 
 /** Ajustement sans contrôle de droit : seulement pour le tampon d'une carte, après `canStampCards` (v0.654.2). */
@@ -471,10 +474,23 @@ export async function adjustLoyaltyChecked(
   input: AdjustmentInput,
   today: string,
   dbx: DB = defaultDb,
+  /** Correction saisie dans la fiche client : envoyée deux fois, elle ne compte qu'une fois. */
+  uneFois = false,
 ) {
   const v = adjustmentSchema.parse(input);
   return dbx.transaction(async (t) => {
     const tx = t;
+    const saisie = {
+      organizationId: ctx.organizationId,
+      establishmentId: v.establishmentId,
+      customerId: v.customerId,
+      kind: "ajustement",
+      visits: v.visits,
+      label: v.reason,
+      createdBy: ctx.userId,
+    };
+    await unSeulGeste(tx, `fidelite:${v.customerId}`);
+    const deja = uneFois && (await dejaSaisi(tx, schema.loyaltyEvents, `fidelite:${v.customerId}`, saisie));
     const p = await activeProgramFor(ctx, v.establishmentId, tx);
     await customerFor(ctx, v.customerId, v.establishmentId, tx);
     const x = (await counts(ctx.organizationId, p, today, [v.customerId], tx)).get(v.customerId) ?? {
@@ -483,18 +499,11 @@ export async function adjustLoyaltyChecked(
       consumed: 0,
       rewards: 0,
     };
+    if (deja) return loyaltyState(x, p.visitsPerReward);
     const next = { ...x, adjustments: x.adjustments + v.visits };
     if (next.visits + next.adjustments - next.consumed < 0)
       throw new LoyaltyError("Le solde de visites ne peut pas devenir négatif.");
-    await tx.insert(schema.loyaltyEvents).values({
-      organizationId: ctx.organizationId,
-      establishmentId: v.establishmentId,
-      customerId: v.customerId,
-      kind: "ajustement",
-      visits: v.visits,
-      label: v.reason,
-      createdBy: ctx.userId,
-    });
+    await tx.insert(schema.loyaltyEvents).values(saisie);
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
       userId: ctx.userId,

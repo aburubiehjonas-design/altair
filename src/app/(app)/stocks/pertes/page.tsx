@@ -1,3 +1,4 @@
+import { unitCount } from "@/lib/format/quantite";
 import { PHONE_CARDS } from "@/components/ui/phone-cards";
 import type { Metadata } from "next";
 import { lossUnits } from "@/lib/purchasing/loss-units";
@@ -8,7 +9,7 @@ import { LOSS_REASONS, listLosses } from "@/lib/services/purchasing/products";
 import { listItems } from "@/lib/services/purchasing/stock";
 import { itemDisplayPhotos } from "@/lib/services/purchasing/product-photo-library";
 import { productImage } from "@/lib/purchasing/product-images";
-import { Money, formatEUR, formatQuantity } from "@/lib/finance";
+import { Money, formatEUR } from "@/lib/finance";
 import { todayParis } from "@/lib/web/scope";
 import { Alert, Badge, EmptyState } from "@/components/ui/primitives";
 import { ModalButton } from "@/components/ui/modal-button";
@@ -172,7 +173,7 @@ export default async function LossesPage({
                     )}
                   </td>
                   <td className="num px-3 py-3 text-right" data-label="Quantité">
-                    {formatQuantity(loss.quantity)} {unit}
+                    {unitCount(loss.quantity, unit)}
                   </td>
                   <td className="num px-3 py-3 text-right font-semibold" data-label="Valeur HT">
                     {loss.value ? (

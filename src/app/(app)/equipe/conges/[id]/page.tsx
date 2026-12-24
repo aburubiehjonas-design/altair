@@ -76,7 +76,7 @@ export default async function LeaveDetailPage({ params }: { params: Promise<{ id
         title={row.employee.name}
         meta={`${row.employee.establishment} · ${row.employee.team} · compteurs au ${fr(today)} en ${unit.label.toLowerCase()} : ${unit.hint}.`}
         actions={
-          <Link href="/equipe/conges" className="text-sm text-muted hover:text-fg">
+          <Link href="/equipe/conges" className="inline-flex min-h-11 items-center text-sm text-muted hover:text-fg">
             Retour aux compteurs
           </Link>
         }
@@ -89,7 +89,7 @@ export default async function LeaveDetailPage({ params }: { params: Promise<{ id
         </Alert>
       ) : (
         <div className="space-y-6">
-          <div className="grid gap-3 sm:grid-cols-3 lg:grid-cols-6" data-leave-detail>
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6" data-leave-detail>
             <Stat label="Acquis N-1" v={cp.acquiredPrev} />
             <Stat label="Pris N-1" v={cp.takenPrev} />
             <Stat label="Solde N-1" v={cp.balancePrev} />
@@ -101,7 +101,7 @@ export default async function LeaveDetailPage({ params }: { params: Promise<{ id
             <Stat label="Pris N" v={cp.takenCur} />
             <Stat label="Solde N" v={cp.balanceCur} />
           </div>
-          <div className="grid gap-3 sm:grid-cols-3">
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
             <Stat label="Solde total" v={cp.total} />
             <Stat label="CP posés à venir" v={cp.upcoming} />
             <Stat label="Solde prévisionnel" v={cp.projected} hint="après les CP déjà posés" />

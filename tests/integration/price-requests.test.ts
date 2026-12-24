@@ -249,11 +249,15 @@ describe("Demandes de prix à plusieurs fournisseurs", () => {
     await expect(
       createPriceRequest(A.ctx, { ...base, neededBy: "2026-02-31", lines: [{ itemId: vin, amount: "6" }] }, TODAY),
     ).rejects.toThrow(/Date de livraison invalide/);
-    const rid = await createPriceRequest(A.ctx, { ...base, lines: [{ itemId: vin, amount: "6" }] }, TODAY);
+    const rid = await createPriceRequest(A.ctx, { ...base, lines: [{ itemId: vin, amount: "8" }] }, TODAY);
     await sendPriceRequest(A.ctx, rid, "https://altair.test", { email: false });
     const [line] = (await getPriceRequest(A.ctx, rid)).lines;
     await recordPriceAnswer(A.ctx, rid, s1, { [line!.id]: "8" });
-    await awardPriceRequest(A.ctx, rid, { plan: "par_ligne", expectedDate: "2026-12-05" }, TODAY);
+    const won = await awardPriceRequest(A.ctx, rid, { plan: "par_ligne", expectedDate: "2026-12-05" }, TODAY);
+    // 8 bouteilles chez un fournisseur qui livre par 6 : 2 colis de 6, soit 12 bouteilles à 8 €.
+    expect(
+      (await getOrder(A.ctx, won.orders[0]!))!.lines.map(({ line: l }) => [l.packs, l.packSize, l.quantity, l.lineHt]),
+    ).toEqual([["2.0000", "6.0000", "12.0000", "96.0000"]]);
     const offers = await db.select().from(schema.supplierOffers).where(eq(schema.supplierOffers.itemId, vin));
     expect(offers.map((o) => [o.supplierRef, o.priceHt, o.contentQuantity])).toEqual([["VR6", "48.000000", "6.0000"]]);
     const items = [{ id: vin, unit: "bouteille", supplierRef: "VR6" }];
