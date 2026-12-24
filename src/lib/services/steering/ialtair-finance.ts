@@ -1312,8 +1312,7 @@ export const objectif: Reponseur = async (d) => {
     daysInMonth: b.daysInMonth,
   });
   const cible = Money.of(l.target);
-  // Le budget compte la journée en cours, les autres réponses s'arrêtent à hier : l'écart est expliqué ici.
-  const jusquA = mois === d.today.slice(0, 7) ? ", journée d'aujourd'hui comprise" : "";
+  const jusquA = b.current && b.elapsed ? " jusqu'à hier" : "";
   return blocChiffres("objectif", d, lue, {
     texte: absent(l.actual)
       ? `Objectif : ${formatEUR(cible)} HT. Aucune vente n'est encore importée ce mois-ci.`
@@ -1340,7 +1339,14 @@ export const objectif: Reponseur = async (d) => {
           x.actual.value === null ? "Donnée manquante" : valeur(x.actual),
         ]),
     },
-    aSavoir: b.complete ? [] : ["Au moins un établissement n'a pas d'objectif ce mois-ci : le total est partiel."],
+    aSavoir: [
+      ...(b.complete ? [] : ["Au moins un établissement n'a pas d'objectif ce mois-ci : le total est partiel."]),
+      ...(b.salesLate.length
+        ? [
+            `Ventes pas toutes reçues (dernière journée le ${frDate(b.salesLate.map((x) => x.until).sort()[0]!)}) : le réalisé est trop bas.`,
+          ]
+        : []),
+    ],
     liens: [lienSite(d, "/finance/budget", "Voir le budget")],
   });
 };

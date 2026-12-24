@@ -65,7 +65,7 @@ export default function AssistancePage() {
             <Value v={null} what="e-mail de contact" />
           )}
           , voir l&apos;
-          <a href="/cgu" className="text-accent hover:underline">
+          <a href="/cgu#article-14" className="text-accent hover:underline">
             article 14 des CGU
           </a>
           .

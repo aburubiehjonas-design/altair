@@ -28,11 +28,23 @@ export type AdminJournalLine = {
   detail: string | null;
 };
 
-const startsWith = (prefixes: readonly string[]) =>
-  sql`(${sql.join(
-    prefixes.map((p) => sql`starts_with(${schema.auditLog.action}, ${`platform.${p}`})`),
-    sql` OR `,
-  )})`;
+const isOneOf = (action: string, prefixes: readonly string[]) =>
+  prefixes.some((p) => action.startsWith(`platform.${p}`));
+
+/**
+ * Les noms de gestes présents au journal, lus en sautant d'un nom au suivant dans l'index (quelques millisecondes). Chercher
+ * « commence par platform. » relisait tout le journal, deux fois par page (C12-043).
+ */
+async function actionNames(dbx: DB): Promise<string[]> {
+  const r = await dbx.execute<{ action: string }>(sql`
+    WITH RECURSIVE names AS (
+      (SELECT action FROM audit_log ORDER BY action LIMIT 1)
+      UNION ALL
+      SELECT (SELECT l.action FROM audit_log l WHERE l.action > names.action ORDER BY l.action LIMIT 1)
+      FROM names WHERE names.action IS NOT NULL
+    ) SELECT action FROM names WHERE action IS NOT NULL`);
+  return r.rows.map((x) => x.action);
+}
 
 /** Mêmes gestes faits par un restaurant dans son propre compte : l'adresse d'un établissement n'est pas un geste d'ALTAIR. */
 const others = (actions: readonly string[]) =>
@@ -55,10 +67,14 @@ export async function adminJournal(
     const kind = input.kind ?? "actions";
     // Ouvrir une page de la base de données s'écrit aussi au journal : rangé à part, pour ne pas noyer les vrais gestes.
     const autres = kind === "actions" ? Object.values(ADMIN_JOURNAL_OTHERS).flat() : ADMIN_JOURNAL_OTHERS[kind];
-    const famille =
-      kind === "actions"
-        ? sql`(starts_with(${l.action}, 'platform.') AND NOT ${startsWith(ADMIN_JOURNAL_PREFIXES.consultations)})`
-        : startsWith(ADMIN_JOURNAL_PREFIXES[kind]);
+    const famille = inArray(
+      l.action,
+      (await actionNames(dbx)).filter((a) =>
+        kind === "actions"
+          ? a.startsWith("platform.") && !isOneOf(a, ADMIN_JOURNAL_PREFIXES.consultations)
+          : isOneOf(a, ADMIN_JOURNAL_PREFIXES[kind]),
+      ),
+    );
     conds.push(autres ? or(famille, others(autres))! : famille);
     const q = (input.q ?? "").trim().slice(0, 100);
     if (q) {
