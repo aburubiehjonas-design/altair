@@ -93,3 +93,9 @@ export function formatEUR(m: Money): string {
   const grouped = (intPart ?? "0").replace(/\B(?=(\d{3})+(?!\d))/g, " ");
   return `${negative ? "−" : ""}${grouped},${frac ?? "00"} €`;
 }
+
+/** Montant retranché : « −x » ; un montant négatif (avoir) s'affiche « +x », un montant nul « 0,00 € », sans signe. */
+export function formatDeducted(m: Money): string {
+  if (m.round().isZero()) return formatEUR(m);
+  return m.isNegative() ? `+${formatEUR(m.negate())}` : `−${formatEUR(m)}`;
+}

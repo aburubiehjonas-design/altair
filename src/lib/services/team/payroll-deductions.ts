@@ -6,6 +6,7 @@
  * Montants individuels : droit « team.sensitive » (direction, comptable) ; audit de chaque écriture. ALTAIR ne calcule
  * pas la quotité saisissable : le montant vient de l'acte de saisie transmis par le greffe ou le créancier.
  */
+import { deMois } from "@/lib/home/dates";
 import { typedNumber } from "@/lib/format/nombre-saisi";
 import { isCalendarDay } from "@/lib/format/date-heure";
 import { and, asc, desc, eq, gte, inArray, isNull, lte, or, sql } from "drizzle-orm";
@@ -155,7 +156,7 @@ export async function requestAdvance(
   const { from, to } = monthBounds(v.month);
   if ((await closedMonthsIn(dbx, ctx.organizationId, me.establishmentId, from, to)).length)
     throw new PayrollDeductionError(
-      `La paie de ${monthLabel(v.month).toLowerCase()} est déjà terminée : choisissez le mois suivant.`,
+      `La paie ${deMois(monthLabel(v.month).toLowerCase())} est déjà terminée : choisissez le mois suivant.`,
     );
   return dbx.transaction(async (tx) => {
     await unSeulGeste(tx, `retenue:${me.id}`);

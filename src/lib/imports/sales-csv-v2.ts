@@ -464,7 +464,8 @@ export function parseSalesCsvV2(content: string, opts: { today?: string; mappedE
     } catch (e) {
       err("date", (e as Error).message);
     }
-    if (businessDate && opts.today && businessDate > opts.today) err("date", `date future « ${businessDate} »`);
+    if (businessDate && opts.today && businessDate > opts.today)
+      err("date", `date future « ${businessDate.split("-").reverse().join("/")} »`);
     const ticketRef = get("reference");
     if (!ticketRef) err("reference", "référence (numéro de ticket) obligatoire");
     const markFailed = () => {

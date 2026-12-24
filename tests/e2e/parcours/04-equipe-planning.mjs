@@ -541,7 +541,7 @@ export default async function parcours({ browser, step, shot, owner, state }) {
       await m.goto(BASE + "/moi/profil");
       await m.waitForURL(/\/mon-planning\/moi$/);
       await m.goto(BASE + "/mon-planning/documents");
-      await m.getByText("Fiche de paie de octobre 2026").waitFor();
+      await m.getByText("Fiche de paie d'octobre 2026").waitFor();
       await m.locator("[data-generate]").getByText("Attestation employeur").waitFor();
       await m.goto(BASE + "/mon-planning/absences");
       const d = new Date(Date.now() + 40 * 86400000).toISOString().slice(0, 10);

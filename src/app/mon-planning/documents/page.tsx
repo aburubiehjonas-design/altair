@@ -1,3 +1,4 @@
+import { deMois } from "@/lib/home/dates";
 import Link from "next/link";
 import { Download, Eye, FileText, PenLine } from "lucide-react";
 import { mySignatures } from "@/lib/services/team/signatures";
@@ -201,7 +202,7 @@ export default async function MyDocuments() {
         title="Mes fiches de paie"
         empty="Aucune fiche de paie pour l'instant."
         files={payslips}
-        label={(f) => (f.period ? `Fiche de paie de ${monthLabel(f.period)}` : f.title)}
+        label={(f) => (f.period ? `Fiche de paie ${deMois(monthLabel(f.period) ?? f.period)}` : f.title)}
       />
       <Section
         title="Autres documents"
