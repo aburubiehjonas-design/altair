@@ -880,10 +880,11 @@ export function replacementCandidates(
  * « 09:30 14:30 », « 11 à 15 ». Renvoie HH:MM ou null si illisible. 24h = minuit (00:00). Début = fin refusé.
  */
 export function parseTypedHours(raw: string): { startTime: string; endTime: string } | null {
-  const m = raw
-    .trim()
-    .toLowerCase()
-    .match(/^(\d{1,2})(?:\s*[h:.]\s*(\d{2})?)?\s*(?:-|–|—|à|a|\/|\s)\s*(\d{1,2})(?:\s*[h:.]\s*(\d{2})?)?\s*h?$/);
+  const saisie = raw.trim().toLowerCase();
+  if (saisie.length > 30) return null; // aucun horaire n'est plus long (C13-030)
+  const m = saisie.match(
+    /^(\d{1,2})(?:\s*[h:.]\s*(\d{2})?)?\s*(?:-|–|—|à|a|\/|\s)\s*(\d{1,2})(?:\s*[h:.]\s*(\d{2})?)?\s*h?$/,
+  );
   if (!m) return null;
   const one = (h: string, mm: string | undefined) => {
     const hh = Number(h),

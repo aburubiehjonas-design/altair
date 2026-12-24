@@ -304,11 +304,21 @@ export function pdfLibCanLoad(bytes: Uint8Array): boolean {
   const s = Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength).toString("latin1");
   const re = /stream\r?\n/g;
   let budget = PDF_LIB_MAX_INFLATE_BYTES;
+  // Début de l'objet en cours, avancé au fil de la lecture : le chercher en arrière depuis chaque « stream » relisait tout le
+  // fichier à chaque fois (C13-031). Un même objet qui en contient plus de 50 n'existe pas dans un vrai PDF.
+  let objet = -1,
+    suivant = s.indexOf(" obj"),
+    dansObjet = 0;
   for (let m = re.exec(s); m; m = re.exec(s)) {
     if (s.slice(m.index - 3, m.index) === "end") continue;
-    const dict = s.slice(Math.max(0, s.lastIndexOf(" obj", m.index)), m.index);
+    for (; suivant >= 0 && suivant <= m.index; suivant = s.indexOf(" obj", suivant + 1)) {
+      objet = suivant;
+      dansObjet = 0;
+    }
+    if (++dansObjet > 50) return false;
+    const dict = s.slice(Math.max(0, objet), m.index);
     if (!/\/Type\s*\/(ObjStm|XRef)\b/.test(dict)) continue;
-    const filter = /\/Filter\s*(\[[^\]]*\]|\/[A-Za-z0-9]+)/.exec(dict)?.[1]?.replace(/[[\]\s]/g, "");
+    const filter = /\/Filter\s*(\[[^\][]*\]|\/[A-Za-z0-9]+)/.exec(dict)?.[1]?.replace(/[[\]\s]/g, "");
     const start = m.index + m[0].length;
     const end = s.indexOf("endstream", start);
     if (end < 0) return false;

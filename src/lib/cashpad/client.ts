@@ -18,6 +18,7 @@
  *   hors formule).
  * Rien n'est jamais écrit chez Cashpad : la caisse reste la caisse officielle (données fiscales jamais modifiées).
  */
+import { estAdresseMail } from "@/lib/format/adresse-mail";
 import { D } from "@/lib/finance";
 import { DomainError } from "@/lib/errors";
 
@@ -70,7 +71,7 @@ export function normalizeBaseUrl(raw: string): string {
 }
 
 export const validInstallationId = (s: string) => /^[A-Za-z0-9_-]{1,80}$/.test(s);
-export const validEmail = (s: string) => s.length <= 200 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s);
+export const validEmail = (s: string) => estAdresseMail(s);
 export const validToken = (s: string) => /^[\w.~+/=-]{8,500}$/.test(s);
 
 function explainStatus(status: number): string {

@@ -17,6 +17,7 @@
  *   reçoit seulement un avertissement), inscription fermable par la plateforme.
  * - Comptes jamais confirmés : supprimés avec leur organisation après 7 jours (planificateur).
  */
+import { estAdresseMail } from "@/lib/format/adresse-mail";
 import { createHash, randomBytes } from "node:crypto";
 import { and, eq, gt, inArray, isNull, lt, sql } from "drizzle-orm";
 import { z } from "zod";
@@ -148,10 +149,7 @@ export const signupSchema = z.object({
     .optional()
     .nullable()
     .transform((v) => (v ?? "").trim().toLowerCase() || null)
-    .refine(
-      (v) => v === null || (v.length <= 200 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)),
-      "E-mail de la société invalide.",
-    ),
+    .refine((v) => v === null || estAdresseMail(v), "E-mail de la société invalide."),
   contactPhone: z
     .string()
     .optional()

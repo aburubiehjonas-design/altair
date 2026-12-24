@@ -4,6 +4,7 @@
  * une activité constatée ou un passage en retard ouvre une action corrective HACCP et prévient les responsables.
  * Rien ici n'est une obligation réglementaire chiffrée : la fréquence est celle du contrat (« à valider par un professionnel », K-060).
  */
+import { estAdresseMail } from "@/lib/format/adresse-mail";
 import { randomBytes } from "node:crypto";
 import { and, asc, desc, eq, gte, inArray, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
@@ -80,7 +81,7 @@ export const contractSchema = z
       .optional()
       .nullable()
       .transform((v) => v || null)
-      .refine((v) => v === null || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v), "E-mail invalide"),
+      .refine((v) => v === null || estAdresseMail(v, 160), "E-mail invalide"),
     startsOn: optDay,
     endsOn: optDay,
     visitsPerYear: z

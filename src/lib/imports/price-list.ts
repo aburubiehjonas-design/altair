@@ -4,6 +4,7 @@
  * un en-tête contenant une colonne de prix et une colonne désignation ou référence.
  * Les .xls (Excel 97-2003) ne sont pas lus : il faut les réenregistrer en .xlsx ou .csv.
  */
+import { balises, balisesSeules, contenuDe } from "@/lib/files/balises";
 import { euroCents } from "@/lib/format/nombre-saisi";
 import Papa from "papaparse";
 import { unzipSync, strFromU8 } from "fflate";
@@ -57,7 +58,7 @@ export function readTable(fileName: string, bytes: Uint8Array): string[][] {
       "Ancien format Excel (.xls) : ouvrez le fichier dans Excel et enregistrez-le en .xlsx ou .csv.",
     );
   if (/\.(csv|txt)$/i.test(fileName)) {
-    const text = decodeText(bytes).replace(/(\r?\n)+$/, "");
+    const text = decodeText(bytes).trimEnd();
     const parsed = Papa.parse<string[]>(text, { delimiter: guessDelimiter(text) });
     return parsed.data.map((r) => r.map((c) => String(c ?? "")));
   }
@@ -85,13 +86,12 @@ export function guessDelimiter(text: string): string {
 
 const XML_ENTITIES: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'" };
 const unescapeXml = (s: string) =>
-  s.replace(/&(#x[0-9a-f]+|#\d+|amp|lt|gt|quot|apos);/gi, (_, e: string) =>
-    e[0] === "#"
-      ? String.fromCodePoint(e[1]?.toLowerCase() === "x" ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10))
-      : (XML_ENTITIES[e.toLowerCase()] ?? _),
-  );
-const texts = (xml: string) =>
-  [...xml.matchAll(/<t(?:\s[^>]*)?>([\s\S]*?)<\/t>/g)].map((m) => unescapeXml(m[1] ?? "")).join("");
+  s.replace(/&(#x[0-9a-f]+|#\d+|amp|lt|gt|quot|apos);/gi, (_, e: string) => {
+    if (e[0] !== "#") return XML_ENTITIES[e.toLowerCase()] ?? _;
+    const n = e[1]?.toLowerCase() === "x" ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10);
+    return n <= 0x10ffff ? String.fromCodePoint(n) : _;
+  });
+const texts = (xml: string) => [...balises(xml, "t")].map((b) => unescapeXml(b.contenu ?? "")).join("");
 const attr = (attrs: string, name: string) => new RegExp(`\\b${name}="([^"]*)"`).exec(attrs)?.[1] ?? null;
 function colIndex(ref: string): number {
   const letters = /^[A-Z]+/.exec(ref)?.[0] ?? "A";
@@ -139,11 +139,10 @@ export function readXlsxSheets(bytes: Uint8Array, opts: XlsxReadOptions = {}): {
   const read = (p: string) => (files[p] ? strFromU8(files[p]) : null);
   const wb = read("xl/workbook.xml"),
     rels = read("xl/_rels/workbook.xml.rels");
-  const relList = rels ? [...rels.matchAll(/<Relationship\b([^>]*)\/?>/g)].map((m) => m[1] ?? "") : [];
+  const relList = rels ? [...balisesSeules(rels, "Relationship")] : [];
   const sheets = wb
-    ? [...wb.matchAll(/<sheet\b([^>]*)\/?>/g)].map((m) => {
-        const a = m[1] ?? "",
-          rid = /\br:id="([^"]+)"/.exec(a)?.[1];
+    ? [...balisesSeules(wb, "sheet")].map((a) => {
+        const rid = /\br:id="([^"]+)"/.exec(a)?.[1];
         const target = rid ? attr(relList.find((r) => attr(r, "Id") === rid) ?? "", "Target") : null;
         return {
           name: unescapeXml(attr(a, "name") ?? ""),
@@ -153,9 +152,7 @@ export function readXlsxSheets(bytes: Uint8Array, opts: XlsxReadOptions = {}): {
     : [];
   if (!sheets.length || sheets.every((x) => !x.path))
     sheets.splice(0, sheets.length, { name: "", path: "xl/worksheets/sheet1.xml" });
-  const shared = [...(read("xl/sharedStrings.xml") ?? "").matchAll(/<si>([\s\S]*?)<\/si>/g)].map((m) =>
-    texts(m[1] ?? ""),
-  );
+  const shared = [...balises(read("xl/sharedStrings.xml") ?? "", "si")].map((b) => texts(b.contenu ?? ""));
   const styles = opts.typed ? cellStyles(read("xl/styles.xml") ?? "") : null;
   const out: { name: string; rows: string[][] }[] = [];
   for (const sh of sheets) {
@@ -220,13 +217,13 @@ function kindOfFormat(code: string): CellKind {
 }
 function cellStyles(xml: string): CellKind[] {
   const custom = new Map<number, string>();
-  for (const m of xml.matchAll(/<numFmt\b([^>]*)\/?>/g)) {
-    const id = Number(attr(m[1] ?? "", "numFmtId"));
-    custom.set(id, unescapeXml(attr(m[1] ?? "", "formatCode") ?? ""));
+  for (const a of balisesSeules(xml, "numFmt")) {
+    const id = Number(attr(a, "numFmtId"));
+    custom.set(id, unescapeXml(attr(a, "formatCode") ?? ""));
   }
-  const xfs = /<cellXfs\b[^>]*>([\s\S]*?)<\/cellXfs>/.exec(xml)?.[1] ?? "";
-  return [...xfs.matchAll(/<xf\b([^>]*)\/?>/g)].map((m) => {
-    const id = Number(attr(m[1] ?? "", "numFmtId") ?? 0);
+  const xfs = contenuDe(xml, "cellXfs") ?? "";
+  return [...balisesSeules(xfs, "xf")].map((a) => {
+    const id = Number(attr(a, "numFmtId") ?? 0);
     return custom.has(id) ? kindOfFormat(custom.get(id)!) : (BUILTIN_DATE[id] ?? null);
   });
 }
@@ -245,9 +242,12 @@ function excelSerial(v: string, kind: Exclude<CellKind, null>): string {
   return kind === "datetime" || rest ? `${date} ${time}` : date;
 }
 function tidyNumber(v: string): string {
-  if (!/^[+-]?(\d+\.?\d*|\.\d+)(e[+-]?\d+)?$/i.test(v)) return v;
+  if (v.length > 60 || !/^[+-]?(\d+\.?\d*|\.\d+)(e[+-]?\d{1,2})?$/i.test(v)) return v;
   return new D(v).toSignificantDigits(15).toFixed();
 }
+
+/** Colonnes lues au plus (une année jour par jour tient largement) : celles d'après sont ignorées. */
+const MAX_COLUMNS = 800;
 
 function sheetRows(
   sheet: string,
@@ -257,15 +257,15 @@ function sheetRows(
 ): string[][] {
   const out: string[][] = [];
   // Ligne vide écrite « <row r="11"/> » (exports Cashpad) : reconnue, sans avaler la ligne suivante.
-  for (const rm of sheet.matchAll(/<row\b([^>]*?)(?:\/>|>([\s\S]*?)<\/row>)/g)) {
-    const r = Number(attr(rm[1] ?? "", "r") ?? out.length + 1);
+  for (const ligne of balises(sheet, "row")) {
+    const r = Number(attr(ligne.attributs, "r") ?? out.length + 1);
     const cells: string[] = [];
-    for (const cm of (rm[2] ?? "").matchAll(/<c\b([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g)) {
-      const a = cm[1] ?? "",
-        body = cm[2] ?? "";
+    for (const cellule of balises(ligne.contenu ?? "", "c")) {
+      const a = cellule.attributs,
+        body = cellule.contenu ?? "";
       const ref = attr(a, "r"),
         t = attr(a, "t");
-      const v = /<v>([\s\S]*?)<\/v>/.exec(body)?.[1];
+      const v = contenuDe(body, "v") ?? undefined;
       let value = "";
       if (t === "s") value = v !== undefined ? (shared[Number(v)] ?? "") : "";
       else if (t === "inlineStr") value = texts(body);
@@ -274,9 +274,11 @@ function sheetRows(
         const kind = styles[Number(attr(a, "s") ?? 0)] ?? null;
         value = kind ? excelSerial(value, kind) : tidyNumber(value);
       }
-      cells[ref ? colIndex(ref) : cells.length] = value;
+      const col = ref ? colIndex(ref) : cells.length;
+      if (col < MAX_COLUMNS) cells[col] = value;
     }
-    while (out.length < r - 1) out.push([]);
+    // Numéro de ligne et colonne écrits par le fichier : bornés, sinon « r="2000000000" » remplissait la mémoire du serveur.
+    while (out.length < r - 1 && out.length <= maxRows + 20) out.push([]);
     out.push(Array.from(cells, (c) => c ?? ""));
     if (out.length > maxRows + 20) break;
   }
@@ -319,6 +321,7 @@ function classify(header: string): { col: Col; score: number } | null {
 
 /** Prix texte (« 1 234,50 € », « 2.5 », « 1,2E-2 ») → décimal normalisé ≥ 0, ou null. */
 export function parsePriceCell(raw: string): string | null {
+  if (raw.length > 60) return null;
   let s = euroCents(raw)
     .trim()
     .replace(/[\s  €]/g, "")
@@ -327,7 +330,7 @@ export function parsePriceCell(raw: string): string | null {
   if (s.includes(",") && s.includes("."))
     s = s.lastIndexOf(",") > s.lastIndexOf(".") ? s.replace(/\./g, "").replace(",", ".") : s.replace(/,/g, "");
   else s = s.replace(",", ".");
-  if (!/^\d+(\.\d+)?([eE][+-]?\d+)?$/.test(s)) return null;
+  if (!/^\d+(\.\d+)?([eE][+-]?\d{1,2})?$/.test(s)) return null; // « 1e50000000 » : 50 millions de chiffres
   const d = new D(s).toDecimalPlaces(6, D.ROUND_HALF_UP);
   return d.isNegative() ? null : d.toFixed();
 }

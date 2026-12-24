@@ -6,6 +6,7 @@
  * - un simple tableau (Excel ou CSV) dont les colonnes sont reconnues par leur titre (nom, e-mail, téléphone, SIRET, adresse…).
  * Rien n'est écrit ici : la lecture produit un aperçu, l'écriture est dans `src/lib/services/purchasing/supplier-import.ts`.
  */
+import { estAdresseMail } from "@/lib/format/adresse-mail";
 import { D } from "@/lib/finance";
 import { PriceListError, normalizeLabel, parsePriceCell, readTable, readXlsxSheets } from "./price-list";
 import { unitFromText } from "@/lib/purchasing/product-images";
@@ -64,7 +65,7 @@ export interface ArticleCandidate {
   family?: string | null;
 }
 
-const EMAIL = /^[^\s@,;]+@[^\s@,;]+\.[^\s@,;]+$/;
+const estMail = (v: string) => estAdresseMail(v) && !/[,;]/.test(v);
 const cell = (r: string[] | undefined, i: number) => (i >= 0 ? (r?.[i] ?? "").trim() : "");
 const yes = (v: string) => /^(oui|yes|true|1|vrai)$/i.test(v.trim());
 const headerIndex = (header: string[]) => {
@@ -141,7 +142,7 @@ export function suppliersFromWorkbook(sheets: Sheet[]): SupplierCandidate[] | nu
     );
     const receivesOrders = (c: string[]) => yes(cell(c, C!.h("Reçoit les bons de commande")));
     const mails = (list: string[][]) => [
-      ...new Set(list.map((c) => cell(c, C!.h("Adresse mail")).toLowerCase()).filter((m) => EMAIL.test(m))),
+      ...new Set(list.map((c) => cell(c, C!.h("Adresse mail")).toLowerCase()).filter((m) => estMail(m))),
     ];
     const orderEmails = mails(people.filter(receivesOrders)).slice(0, 5);
     const first = people.find(receivesOrders) ?? people[0];
@@ -207,7 +208,7 @@ export function suppliersFromTable(table: string[][]): SupplierCandidate[] {
     const mails = cell(r, cMail)
       .split(/[\s,;]+/)
       .map((m) => m.toLowerCase())
-      .filter((m) => EMAIL.test(m));
+      .filter((m) => estMail(m));
     const siret = cell(r, h("SIRET")).replace(/\s/g, "");
     const cat = cell(r, h("Catégorie", "Famille"));
     out.push({
@@ -242,7 +243,7 @@ export function readPackaging(
   equivalence: string | null,
   _name: string,
 ): { unit: string; packLabel: string | null; packSize: string | null } {
-  const l = label.trim().replace(/\s+/g, " ");
+  const l = label.trim().replace(/\s+/g, " ").slice(0, 200);
   const direct = unitFromText(l);
   if (direct && !["colis", "carton", "lot"].includes(direct)) return { unit: direct, packLabel: null, packSize: null };
   // Contenu écrit dans le libellé : « Sac x5kg », « Sac 5kg », « 1 kg », « Boite X 40 sacs », « Colis x6l ».
@@ -378,7 +379,7 @@ export interface UnitPack {
  * → unité de stock, colis de commande (en unités de stock). Null si le conditionnement n'a pas cette forme.
  */
 export function readEquivalence(cond: string, ordered: string, perPack: string): UnitPack | null {
-  const m = /^\s*(\d+(?:[.,]\d+)?)?\s*(.*?)\s*=\s*(.+?)\s*$/.exec(cond.trim());
+  const m = /^\s*(\d+(?:[.,]\d+)?)?\s*(.*?)\s*=\s*(.+?)\s*$/.exec(cond.trim().slice(0, 200));
   if (!m) return null;
   const left = (m[2] ?? "").trim(),
     right = m[3]!.trim();
@@ -420,6 +421,7 @@ export function readEquivalence(cond: string, ordered: string, perPack: string):
 /** Familles du fichier ramenées aux familles d'ALTAIR quand elles se correspondent (« Viandes & volailles » → « Viandes et volailles »). */
 export const fileFamily = (f: string) => {
   const t = f
+    .slice(0, 200)
     .replace(/\s*&\s*/g, " et ")
     .replace(/\s+/g, " ")
     .trim();
@@ -553,7 +555,7 @@ export function parseOrderRule(raw: string): { leadTimeDays: number | null; orde
 
 /** « 150,00 € HT » → 150.00 ; « 350,00 € HT · 10 boîtes » → 350.00 + reste ; « 30 kg », « 2 fûts » → texte seul ; « Sans franco », « — » → rien. */
 export function parseFranco(raw: string): { minOrderHt: string | null; text: string | null } {
-  const t = raw.trim();
+  const t = raw.trim().slice(0, 200);
   if (!t || /^(sans( franco)?|aucun|non|-|—|–)$/i.test(t)) return { minOrderHt: null, text: null };
   const m = /^(\d[\d\s\u00a0\u202f.]*(?:,\d{1,2})?)\s*€\s*(?:HT)?\s*(?:[·\-–—,;]\s*(.*))?$/i.exec(t);
   if (m) {

@@ -195,3 +195,9 @@ describe("Un autre restaurant a réglé des seuils pour ce produit", () => {
     expect(t!.minStock).toBe("20.0000");
   });
 });
+
+describe("Identifiant mal formé", () => {
+  it("produit introuvable, jamais une erreur de base de données", async () => {
+    await expect(convertItemToContentUnit(A.ctx, "x".repeat(50))).rejects.toThrow("Produit introuvable.");
+  });
+});

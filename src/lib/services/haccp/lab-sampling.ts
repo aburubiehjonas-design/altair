@@ -3,6 +3,7 @@
  * résultat) et documents (contrat, rapport ou dossier du passage), sur le modèle des nuisibles.
  * Un passage n'est jamais effacé : il s'annule avec un motif ; seul le résultat se complète quand le rapport arrive.
  */
+import { estAdresseMail } from "@/lib/format/adresse-mail";
 import { and, asc, desc, eq, gte, inArray, isNull, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
@@ -62,7 +63,7 @@ export const labContractSchema = z
       .optional()
       .nullable()
       .transform((v) => v || null)
-      .refine((v) => v === null || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v), "E-mail invalide"),
+      .refine((v) => v === null || estAdresseMail(v, 160), "E-mail invalide"),
     startsOn: optDay,
     endsOn: optDay,
     visitsPerYear: z

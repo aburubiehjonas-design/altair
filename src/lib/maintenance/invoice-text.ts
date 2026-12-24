@@ -4,6 +4,7 @@
  * Un montant non trouvé reste null (« Donnée manquante ») ; un total TTC n'est calculé que si HT et TVA sont lus.
  * Montants rendus en chaînes décimales à 2 chiffres (jamais de flottant).
  */
+import { contenuDe } from "@/lib/files/balises";
 import { euroCents } from "@/lib/format/nombre-saisi";
 import { toDecimal } from "@/lib/finance";
 
@@ -78,7 +79,12 @@ function finish(base: Omit<ReadDocument, "ttcComputed" | "consistent">): ReadDoc
 
 /** Montants, numéro, date et SIRET lus dans le texte d'un devis ou d'une facture. */
 export function parseInvoiceText(input: string): ReadDocument {
-  const text = input.replace(/\r/g, "").replace(/[ \t]+/g, " ");
+  // Suites de lignes vides réduites et longueur bornée : le texte vient d'un PDF ou d'une photo envoyés (C13-031).
+  const text = input
+    .slice(0, 200_000)
+    .replace(/\r/g, "")
+    .replace(/[ \t]+/g, " ")
+    .replace(/\s{4,}/g, "\n\n");
   const totalTtc = lastAmountAfter(
     text,
     String.raw`total\s*t\.?t\.?c\.?|montant\s*t\.?t\.?c\.?|net\s*[àa]\s*payer|total\s*[àa]\s*payer|reste\s*[àa]\s*payer|total\s*toutes\s*taxes\s*comprises`,
@@ -118,13 +124,11 @@ export function parseInvoiceText(input: string): ReadDocument {
 
 /** Valeur d'une balise XML (préfixe d'espace de noms quelconque), décodée simplement. */
 function tag(xml: string, name: string, within?: string): string | null {
-  const scope = within
-    ? (xml.match(new RegExp(String.raw`<(?:\w+:)?${within}\b[^>]*>([\s\S]*?)</(?:\w+:)?${within}>`, "u"))?.[1] ?? null)
-    : xml;
+  const scope = within ? contenuDe(xml, within, true) : xml;
   if (scope === null) return null;
-  const m = scope.match(new RegExp(String.raw`<(?:\w+:)?${name}\b[^>]*>([^<]*)</(?:\w+:)?${name}>`, "u"));
-  return m
-    ? m[1]!
+  const c = contenuDe(scope, name, true);
+  return c !== null && !c.includes("<")
+    ? c
         .replace(/&amp;/g, "&")
         .replace(/&lt;/g, "<")
         .replace(/&gt;/g, ">")
@@ -140,8 +144,7 @@ export function parseFacturX(xml: string): ReadDocument | null {
   const amt = (v: string | null) => (v ? parseFrenchAmount(v) : null);
   const d = tag(xml, "DateTimeString", "IssueDateTime");
   const date = d && /^\d{8}$/.test(d) ? isoFromFr(d.slice(6, 8), d.slice(4, 6), d.slice(0, 4)) : null;
-  const sellerBlock =
-    xml.match(/<(?:\w+:)?SellerTradeParty\b[^>]*>([\s\S]*?)<\/(?:\w+:)?SellerTradeParty>/u)?.[1] ?? "";
+  const sellerBlock = contenuDe(xml, "SellerTradeParty", true) ?? "";
   const siretRaw = sellerBlock.match(/<(?:\w+:)?ID\b[^>]*schemeID="0002"[^>]*>(\d{14})</u)?.[1] ?? null;
   return finish({
     method: "facturx",
