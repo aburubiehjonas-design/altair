@@ -1,5 +1,6 @@
 # Feuille de route
 
+**24/12/2026 (v0.1051)** : notifications : chacun ne règle que les sujets qui le concernent, et les pannes peuvent se couper.
 **24/12/2026 (v0.1050)** : notifications : un seul résumé au matin au lieu de plusieurs sonneries, liens ouverts sur le bon restaurant.
 **24/12/2026 (v0.1049)** : notifications : chaque alerte dit de quel restaurant il s'agit, et deux alertes différentes ne se cachent plus.
 **24/12/2026 (v0.1011)** : Achats (audit 360°, tours 4 et 5) : dates impossibles refusées (inventaire, facture, réception), gros imports d'inventaire sans ralentir le site, franco en litres gardé ; commandes oubliées, reste à livrer et prix à venir justes.

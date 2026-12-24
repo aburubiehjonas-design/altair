@@ -320,7 +320,13 @@ export async function dispatchNotification(
           ? (({ subject, body: text }) => ({ subject, text }))(renderFor("email", custom, vars))
           : n.email
             ? n.email({ firstName: firstName(p.name), link, cfg })
-            : (({ subject, body: text }) => ({ subject, text }))(renderFor("email", DEFAULT_TEMPLATES.email, vars));
+            : (({ subject, body: text }) => ({ subject, text }))(
+                // Personne de plusieurs sociétés : l'e-mail dit laquelle, comme le téléphone.
+                renderFor("email", DEFAULT_TEMPLATES.email, {
+                  ...vars,
+                  message: several.has(p.id) ? [org?.name, body].filter(Boolean).join(" · ") : body,
+                }),
+              );
         const text = `${m.text}\n\n—\nChoisir les e-mails que je reçois : ${cfg.appUrl}/notifications/preferences`;
         const id = await enqueueMailId(
           dbx,
@@ -339,7 +345,11 @@ export async function dispatchNotification(
           channel: "email",
           status: id ? "en_attente" : "echec",
           emailOutboxId: id,
-          error: id ? null : "Adresse e-mail invalide.",
+          error: id
+            ? null
+            : z.string().email().safeParse(p.email.trim()).success
+              ? "Limite d'envoi d'e-mails atteinte."
+              : "Adresse e-mail invalide.",
         });
         if (id) res.email++;
       }
@@ -857,6 +867,8 @@ export async function getPreferences(ctx: AccessContext, dbx: DB = defaultDb) {
               subs.map((x) => x.id),
             ),
             isNotNull(D.error),
+            // Retenue exprès (déjà lue, supprimée, résumée au matin) : ce n'est pas un refus de l'appareil.
+            ne(D.status, "desactive"),
           ),
         )
         .orderBy(desc(D.createdAt))
@@ -877,6 +889,7 @@ export async function getPreferences(ctx: AccessContext, dbx: DB = defaultDb) {
       label: c.label,
       description: c.description,
       modules: c.modules,
+      needs: c.needs,
       retired: c.retired,
       channels: CHANNEL_CODES.map((ch) => {
         const rule = c.channels[ch];

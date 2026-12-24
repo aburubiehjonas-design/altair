@@ -14,6 +14,7 @@
 - [x] Audit 360°, chantier 13, tour 2 (v0.968) : actions d'écriture rejouées par rôle ; réglages et catalogue communs protégés des personnes limitées à un établissement (C13-015 à C13-017).
 - [x] Audit 360° Achats, tours 2 et 3 (v0.955) : 16 tableaux en cartes au téléphone, listes par 30 ; commande groupée (minimum, références, numéro client), brouillon dont le colis a changé, transferts simultanés, recherche du produit, fournisseur jamais choisi d'avance.
 - [x] Audit 360°, chantier 17, Aide, lot 2 (v0.963) : recherche plus juste, 8 guides ajoutés (contre-audit CA17-01 à 03). Reste : essai par de vrais salariés.
+- [x] Notifications, tour 6 (v0.1051) : réglages limités aux sujets que la personne reçoit, pannes réglables, petite panne sans sonnerie la nuit.
 - [x] Notifications, tour 5 (v0.1050) : résumé du matin, rien de déjà lu ne sonne, liens ouverts sur le bon restaurant.
 - [x] Notifications, tour 4 (v0.1049) : restaurant nommé dans chaque alerte, alertes différentes jamais confondues, rien après un accès retiré, suppression au clavier.
 - [x] Notifications, tour 2 (v0.964) : liens des e-mails dans la bonne société, alerte touchée qui revient sur la page ouverte, service worker exécuté dans un navigateur.

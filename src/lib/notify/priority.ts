@@ -39,6 +39,7 @@ const NOT_URGENT = new Set([
   "devis_decide",
   "facture_rattachee",
   "panne_reparee",
+  "petite_panne",
   "conservation_preavis",
   "acces_conserve",
   "journal_altere",

@@ -321,7 +321,8 @@ export async function reportIssue(
       const sev = d.severity === "bloquant" ? "Panne bloquante" : d.severity === "genant" ? "Panne" : "Petite panne";
       await dispatchNotification(tx, ctx.organizationId, to, {
         category: "maintenance",
-        kind: "panne_signalee",
+        // Une ampoule grillée ne réveille personne et n'est pas « urgente » ; une panne bloquante ou gênante, si.
+        kind: d.severity === "bloquant" || d.severity === "genant" ? "panne_signalee" : "petite_panne",
         title: `${sev} : ${e.name}`,
         body: `${d.title}${me ? ` · signalée par ${me.name}` : ""}`,
         establishmentId: e.establishmentId,

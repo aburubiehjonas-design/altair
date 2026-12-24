@@ -155,6 +155,9 @@ describe("silence de la nuit", () => {
     vi.setSystemTime(new Date("2026-12-23T06:01:00Z"));
     expect(await deliverPendingPush()).toEqual({ sent: 1, failed: 0 });
     expect(sentPushLog.map((x) => x.payload.title)).toEqual(["Restée"]);
+    // Ce qui a été retenu exprès n'est pas montré comme une panne de l'appareil.
+    await db.update(S).set({ lastSuccessAt: null });
+    expect((await getPreferences(staff)).devices.map((d) => d.issue)).toEqual([null]);
   });
   it("au matin : plus de trois sur un appareil n'en font qu'une, toutes restent dans la cloche", async () => {
     await savePushSubscription(staff, web("lot"));
