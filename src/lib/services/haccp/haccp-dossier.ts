@@ -2,6 +2,7 @@
  * Dossier HACCP (lot 5, étape 3) : tous les enregistrements d'un établissement sur une période, en un PDF à présenter
  * lors d'un contrôle sanitaire (DDPP). Les enregistrements annulés restent présents, marqués avec leur motif.
  */
+import { allFor } from "@/lib/db/concurrency";
 import { serviceDayBetween } from "@/lib/db/service-day";
 import { and, asc as ascOrder, between, eq, inArray, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
@@ -25,6 +26,7 @@ import { allergenLabel } from "@/lib/recipes/allergens";
 import { allergenDishesUnchecked, type MatrixDish } from "@/lib/services/haccp/allergen-matrix";
 import type { Period } from "@/lib/finance";
 import { listCorrectiveActions } from "@/lib/services/haccp/haccp-corrective";
+import { serviceDay } from "@/lib/haccp/service-time";
 import { correctiveSourceLabel } from "@/lib/haccp/automation";
 import {
   decisionLabel,
@@ -98,17 +100,17 @@ export async function haccpDossier(
   // Une ligne de plus que le plafond : permet de détecter une liste incomplète au lieu de la présenter comme le total.
   const limit = maxRows + 1;
   const [equipment, readings, receptions, cleaning, checklists, oils, traces, productTemps, coolings, sensorDays] =
-    await Promise.all([
-      listEquipment(ctx, ids, { includeArchived: true }, dbx),
-      listReadings(ctx, ids, period, { limit, sensorExceptionsOnly: true }, dbx),
-      listReceptionControls(ctx, ids, period, dbx, limit),
-      listCleaningRecords(ctx, ids, period, dbx, limit),
-      listChecklistRuns(ctx, ids, period, dbx, limit),
-      listOilChecks(ctx, ids, period, dbx, limit),
-      listTraces(ctx, ids, period, { limit }, dbx),
-      listProductTemperatures(ctx, ids, period, { limit, excludeKind: "refroidissement" }, dbx),
-      listCoolings(ctx, ids, period, { limit }, dbx),
-      sensorReadingsByDay(ctx, ids, period, dbx),
+    await allFor(dbx, [
+      () => listEquipment(ctx, ids, { includeArchived: true }, dbx),
+      () => listReadings(ctx, ids, period, { limit, sensorExceptionsOnly: true }, dbx),
+      () => listReceptionControls(ctx, ids, period, dbx, limit),
+      () => listCleaningRecords(ctx, ids, period, dbx, limit),
+      () => listChecklistRuns(ctx, ids, period, dbx, limit),
+      () => listOilChecks(ctx, ids, period, dbx, limit),
+      () => listTraces(ctx, ids, period, { limit }, dbx),
+      () => listProductTemperatures(ctx, ids, period, { limit, excludeKind: "refroidissement" }, dbx),
+      () => listCoolings(ctx, ids, period, { limit }, dbx),
+      () => sensorReadingsByDay(ctx, ids, period, dbx),
     ]);
   const tooMany = [
     ["relevés de température", readings],
@@ -184,9 +186,9 @@ export async function haccpDossier(
       `Trop d'enregistrements sur la période pour un seul dossier (décongélation, plats témoins ou thermomètres : plus de ${maxRows.toLocaleString("fr-FR")}). Découpez la période en plusieurs dossiers.`,
     );
   // Historique repris d'un autre logiciel : section à part, jamais mêlé aux enregistrements faits dans ALTAIR.
-  const [imported, importFiles] = await Promise.all([
-    listImportedRecords(ctx, ids, period, { limit }, dbx),
-    listHaccpImports(ctx, establishmentId, { period }, dbx),
+  const [imported, importFiles] = await allFor(dbx, [
+    () => listImportedRecords(ctx, ids, period, { limit }, dbx),
+    () => listHaccpImports(ctx, establishmentId, { period }, dbx),
   ]);
   if (imported.length > maxRows)
     throw new HaccpError(
@@ -380,7 +382,8 @@ export async function haccpDossier(
             ],
             rows: asc(corrective).map(({ action: a, closedByName, createdByName }) => [
               fmtDateTime(a.detectedAt),
-              a.title,
+              // C01-094 : un écart plus ancien, encore à traiter au début de la période, reste au dossier.
+              serviceDay(a.detectedAt) < period.from ? `${a.title} (avant la période)` : a.title,
               `${correctiveSourceLabel(a.source)}${createdByName ? ` (${createdByName})` : " (automatique)"}`,
               a.closedAt ? `${a.actionTaken} (le ${fmtDateTime(a.closedAt)})` : "À TRAITER",
               closedByName ?? "-",

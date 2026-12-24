@@ -18,7 +18,7 @@ import { openFileData } from "@/lib/team/file-crypt";
 import { randomBytes } from "node:crypto";
 import { and, asc, desc, eq, gt, inArray, isNull, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
-import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
+import { assertPermission, canAccessEstablishment, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { renderPdf, type Block } from "@/lib/documents/pdf";
 import { safeZipName, type ZipEntry } from "@/lib/files/zip";
 import { categoryLabel, contractChains, contractKindLabel } from "@/lib/team/hr";
@@ -30,6 +30,7 @@ import {
   PACK_PIECES,
   PIECE_STATUS_LABEL,
   employeePieces,
+  mergeHirePieces,
   isPackInspector,
   monthEnd,
   monthLabel,
@@ -63,6 +64,8 @@ export class RhInspectionError extends DomainError {}
 const fr = (iso: string | null | undefined) => (iso ? iso.split("-").reverse().join("/") : "");
 const todayOf = (now: Date) => now.toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" });
 const MAX_PACK_BYTES = 200 * 1024 * 1024;
+/** Fichier rangé au plus tard ce jour-là (heure de Paris) ; null = sans limite. */
+const filedBy = (createdAt: Date, until: string | null) => until === null || todayOf(createdAt) <= until;
 export type PackPeriod = { from: string; to: string };
 
 function monthsOrThrow(p: PackPeriod, today: string) {
@@ -78,6 +81,8 @@ export interface PackRow {
   contractKind: string;
   hiredOn: string;
   leftOn: string | null;
+  /** Salarié parti dans un établissement que le lecteur ne gère pas : seuls les fichiers rangés jusqu'à ce jour. */
+  filesUntil: string | null;
   pieces: PieceCheck[];
 }
 
@@ -102,32 +107,47 @@ export async function rhInspectionCheck(
   const sensitive = hasPermission(ctx, "team.sensitive");
   const E = schema.employees,
     C = schema.employeeContracts;
-  const rows = await dbx
-    .select({ e: E, c: C })
-    .from(C)
-    .innerJoin(E, eq(E.id, C.employeeId))
-    .where(
-      and(
-        eq(C.organizationId, ctx.organizationId),
-        eq(E.organizationId, ctx.organizationId),
-        eq(E.establishmentId, est.id),
-      ),
-    );
-  const byEmp = new Map<string, typeof rows>();
-  for (const r of rows) byEmp.set(r.e.id, [...(byEmp.get(r.e.id) ?? []), r]);
-  // Dernière embauche qui touche la période (avenants compris pour la date de sortie).
-  const people = [...byEmp.values()]
-    .flatMap((list) => {
-      const chain = contractChains(
-        list.map((r) => ({ ...r, id: r.c.id, amendsId: r.c.amendsId, startDate: r.c.startDate })),
-      ).find((ch) => {
-        const last = ch.versions[ch.versions.length - 1]!;
-        return ch.root.c.startDate <= pEnd && (!last.c.endDate || last.c.endDate >= pStart);
-      });
-      if (!chain) return [];
-      const last = chain.versions[chain.versions.length - 1]!;
-      return [{ e: chain.root.e, root: chain.root.c, last: last.c }];
+  // Le registre dit qui a travaillé dans CET établissement : un salarié muté depuis reste au dossier du restaurant quitté
+  // pour la période où il y était (C02-059). Sortie = fin de contrat ou veille de la mutation.
+  const here = (await personnelRegister(ctx, [est.id], dbx)).filter(
+    (r) => r.entryDate <= pEnd && (r.lastEndDate === null || r.lastEndDate >= pStart),
+  );
+  const hereIds = [...new Set(here.map((r) => r.e.id))];
+  const rows = hereIds.length
+    ? await dbx
+        .select({ e: E, c: C })
+        .from(C)
+        .innerJoin(E, eq(E.id, C.employeeId))
+        .where(
+          and(
+            eq(C.organizationId, ctx.organizationId),
+            eq(E.organizationId, ctx.organizationId),
+            inArray(E.id, hereIds),
+          ),
+        )
+    : [];
+  const people = hereIds
+    .map((id) => {
+      const own = rows.filter((r) => r.e.id === id);
+      // Toutes ses embauches, la plus récente d'abord ; `stays` : celles qui touchent la période ici.
+      const chains = contractChains(
+        own.map((r) => ({ ...r, id: r.c.id, amendsId: r.c.amendsId, startDate: r.c.startDate })),
+      );
+      const stays = here
+        .filter((r) => r.e.id === id)
+        .flatMap((r) => {
+          const chain = chains.find((ch) => ch.root.id === r.c.id);
+          return chain
+            ? [{ root: chain.root.c, last: chain.versions.at(-1)!.c, entry: r.entryDate, exit: r.lastEndDate }]
+            : [];
+        })
+        .sort((x, y) => y.entry.localeCompare(x.entry));
+      const e = own[0]!.e;
+      // Parti dans un établissement que le lecteur ne gère pas : rien de ce qui a été ajouté à sa fiche depuis.
+      const until = canAccessEstablishment(ctx, e.establishmentId) ? null : (stays[0]?.exit ?? null);
+      return { e, chains, stays, until, away: !canAccessEstablishment(ctx, e.establishmentId) };
     })
+    .filter((p) => p.stays.length)
     .sort((a, b) => a.e.lastName.localeCompare(b.e.lastName, "fr") || a.e.firstName.localeCompare(b.e.firstName, "fr"));
   const ids = people.map((p) => p.e.id);
 
@@ -136,7 +156,7 @@ export async function rhInspectionCheck(
   const [files, sigs] = ids.length
     ? await Promise.all([
         dbx
-          .selectDistinct({ employeeId: F.employeeId, category: F.category })
+          .select({ employeeId: F.employeeId, category: F.category, createdAt: F.createdAt })
           .from(F)
           .where(
             and(
@@ -151,60 +171,78 @@ export async function rhInspectionCheck(
           .where(and(eq(SR.organizationId, ctx.organizationId), inArray(SR.employeeId, ids), eq(SR.kind, "contrat"))),
       ])
     : [[], []];
-  const has = (id: string, cat: string) => files.some((f) => f.employeeId === id && f.category === cat);
+  const untilOf = new Map(people.map((p) => [p.e.id, p.until]));
+  const count = (id: string, cat: string) =>
+    files.filter((f) => f.employeeId === id && f.category === cat && filedBy(f.createdAt, untilOf.get(id) ?? null))
+      .length;
+  const has = (id: string, cat: string) => count(id, cat) > 0;
 
   // Mois par mois : signature du planning et jours prévus sans pointage.
   const presence = await presenceMonths(ctx, est.id, months, now, dbx);
 
-  const out: PackRow[] = people.map(({ e, root, last }) => {
+  const out: PackRow[] = people.map(({ e, chains, stays, until, away }) => {
     const permits = employeeWorkPermits(e);
     const p = currentWorkPermit(permits);
-    const mySigs = sigs.filter((s) => s.employeeId === e.id && s.contractId === root.id);
-    const pieces = employeePieces({
-      contractKind: root.kind,
-      hiredOn: root.startDate,
-      registerGaps: registerGaps({
-        birthDate: e.birthDate,
-        nationality: e.nationality,
-        gender: e.gender,
-        position: last.position,
-      }),
-      dpae: {
-        file: has(e.id, "dpae"),
-        status: root.dpaeStatus,
-        declaredOn: root.dpaeDeclaredOn,
-        reference: root.dpaeReference,
-      },
-      contract: {
-        signed: mySigs.some((s) => s.status === "signe"),
-        pending: mySigs.some((s) => s.status === "en_attente"),
-        file: has(e.id, "contrat"),
-      },
-      months: presence.get(e.id) ?? [],
-      permit: sensitive
-        ? {
-            nationality: e.nationality,
-            type: p?.type ?? null,
-            expiry: p?.expiry ?? null,
-            validFrom: p?.validFrom ?? null,
-            pending: !!p?.pending,
-            copy: has(e.id, "identite"),
-          }
-        : null,
-      medical: sensitive
-        ? { lastVisit: e.medicalVisitDate, nextDue: e.medicalVisitNextDue, file: has(e.id, "sante") }
-        : null,
-      periodStart: pStart,
-      periodEnd: pEnd,
-      today,
-    }).filter((x) => x.code !== "visite" || inspector === "inspection_travail"); // le suivi médical relève de l'inspection du travail
+    // Un accusé et un contrat par embauche : les fichiers ne suffisent que s'il y en a autant que d'embauches connues.
+    const hires = chains.filter(
+      (ch) => ch.root.c.startDate <= pEnd && !["dirigeant", "stage"].includes(ch.root.c.kind),
+    ).length;
+    const nDpae = count(e.id, "dpae"),
+      nContract = count(e.id, "contrat");
+    const pieceOf = (root: (typeof stays)[number]["root"], last: (typeof stays)[number]["last"]) => {
+      const mySigs = sigs.filter((s) => s.employeeId === e.id && s.contractId === root.id);
+      return employeePieces({
+        contractKind: root.kind,
+        hiredOn: root.startDate,
+        registerGaps: registerGaps({
+          birthDate: e.birthDate,
+          nationality: e.nationality,
+          gender: e.gender,
+          position: last.position,
+        }),
+        dpae: {
+          file: nDpae > 0 && nDpae >= hires,
+          status: root.dpaeStatus,
+          declaredOn: root.dpaeDeclaredOn,
+          reference: root.dpaeReference,
+        },
+        contract: {
+          signed: mySigs.some((s) => s.status === "signe"),
+          pending: mySigs.some((s) => s.status === "en_attente"),
+          file: nContract > 0 && nContract >= hires,
+        },
+        shared: hires > 1 ? { hires, dpae: nDpae, contract: nContract } : undefined,
+        months: presence.get(e.id) ?? [],
+        permit:
+          sensitive && !away
+            ? {
+                nationality: e.nationality,
+                type: p?.type ?? null,
+                expiry: p?.expiry ?? null,
+                validFrom: p?.validFrom ?? null,
+                pending: !!p?.pending,
+                copy: has(e.id, "identite"),
+              }
+            : null,
+        medical:
+          sensitive && !away
+            ? { lastVisit: e.medicalVisitDate, nextDue: e.medicalVisitNextDue, file: has(e.id, "sante") }
+            : null,
+        periodStart: pStart,
+        periodEnd: pEnd,
+        today,
+      }).filter((x) => x.code !== "visite" || inspector === "inspection_travail"); // le suivi médical relève de l'inspection du travail
+    };
+    const { root, last, entry, exit } = stays[0]!;
+    const pieces = mergeHirePieces(stays.map((s) => ({ hiredOn: s.root.startDate, pieces: pieceOf(s.root, s.last) })));
     return {
       id: e.id,
       name: `${e.firstName} ${(e.lastName || e.birthName).toUpperCase()}`.trim(),
       position: last.position,
       contractKind: root.kind,
-      hiredOn: root.startDate,
-      leftOn: last.endDate && last.endDate <= pEnd ? last.endDate : null,
+      hiredOn: entry,
+      leftOn: exit && exit <= pEnd ? exit : null,
+      filesUntil: until,
       pieces,
     };
   });
@@ -471,6 +509,7 @@ export async function rhInspectionDossier(
 
   // Fichiers des salariés : accusés DPAE, contrats et avenants signés, copies des titres de travail (si droit).
   const ids = c.rows.map((r) => r.id);
+  const untilOf = new Map(c.rows.map((r) => [r.id, r.filesUntil]));
   const permitIds = sensitive
     ? c.rows.filter((r) => r.pieces.some((p) => p.code === "titre" && p.status !== "na")).map((r) => r.id)
     : [];
@@ -501,7 +540,10 @@ export async function rhInspectionDossier(
   const FILE_PART: Record<string, RhPart> = { dpae: "dpae", contrat: "contrat", identite: "titre" };
   const files = sensitive
     ? fileRows.filter(
-        (f) => want(FILE_PART[f.category]!) && (f.category !== "identite" || permitIds.includes(f.employeeId)),
+        (f) =>
+          filedBy(f.createdAt, untilOf.get(f.employeeId) ?? null) &&
+          want(FILE_PART[f.category]!) &&
+          (f.category !== "identite" || permitIds.includes(f.employeeId)),
       )
     : [];
   if (files.reduce((a, f) => a + f.size, 0) > MAX_PACK_BYTES)
@@ -541,10 +583,12 @@ export async function rhInspectionDossier(
         .select({ id: E.id, last: E.medicalVisitDate, next: E.medicalVisitNextDue })
         .from(E)
         .where(and(eq(E.organizationId, ctx.organizationId), inArray(E.id, ids)));
-      medical = c.rows.map((r) => {
-        const m = med.find((x) => x.id === r.id);
-        return { name: r.name, last: m?.last ?? null, next: m?.next ?? null };
-      });
+      medical = c.rows
+        .filter((r) => !r.filesUntil)
+        .map((r) => {
+          const m = med.find((x) => x.id === r.id);
+          return { name: r.name, last: m?.last ?? null, next: m?.next ?? null };
+        });
       included.push("Dates de visite d'information et de prévention (dans ce sommaire)");
     }
   }

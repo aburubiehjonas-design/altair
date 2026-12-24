@@ -1,4 +1,4 @@
-import { PHONE_CARDS } from "@/components/ui/phone-cards";
+import { PHONE_CARDS_TROIS } from "@/components/ui/phone-cards";
 import { isCentralPurchasing } from "@/lib/purchasing/central";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -132,7 +132,7 @@ export default async function PricesPage({
           </EmptyState>
         ) : (
           <div className="overflow-x-auto">
-            <table className={`${tableClass} ${PHONE_CARDS} md:max-xl:[&_td]:px-1.5 md:max-xl:[&_th]:px-1.5`}>
+            <table className={`${tableClass} ${PHONE_CARDS_TROIS} md:max-xl:[&_td]:px-1.5 md:max-xl:[&_th]:px-1.5`}>
               <thead>
                 <tr>
                   <th>Article</th>
@@ -152,7 +152,7 @@ export default async function PricesPage({
                       <td>
                         <Link
                           href={`/achats/prix/${i.itemId}`}
-                          className="line-clamp-2 min-w-32 break-words font-medium hover:text-accent max-md:py-2 max-md:text-base"
+                          className="line-clamp-2 min-w-32 break-words font-medium hover:text-accent"
                           title={i.name}
                         >
                           {i.name}
@@ -161,11 +161,11 @@ export default async function PricesPage({
                           {EXPENSE_CATEGORIES.find((c) => c.code === i.category)?.label}
                         </span>
                       </td>
-                      <td className="num text-right whitespace-nowrap" data-label="Dernier prix HT">
+                      <td className="num text-right md:whitespace-nowrap" data-label="Dernier prix HT">
                         {formatUnitPrice(i.last.price)} / {i.unit}
                       </td>
-                      <td className="text-xs" data-label="Fournisseur, date">
-                        <span className="min-w-0 max-md:text-right">
+                      <td className="case-large text-xs" data-label="Fournisseur, date">
+                        <span className="min-w-0">
                           <span className="line-clamp-2 break-words" title={i.last.supplier ?? undefined}>
                             {i.last.supplier}
                           </span>

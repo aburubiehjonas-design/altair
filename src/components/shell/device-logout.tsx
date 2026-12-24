@@ -21,6 +21,24 @@ function waitingPunches(): number {
     return 0;
   }
 }
+/**
+ * Appli HACCP, tour 18 : saisies faites sans réseau encore sur l'appareil ; déconnecté, il ne les enverrait jamais. Lu ici
+ * directement : un fichier chargé à la demande manquerait justement quand le réseau est coupé.
+ */
+function waitingHaccp(): number {
+  try {
+    const liste = (cle: string): unknown[] => {
+      const v: unknown = JSON.parse(localStorage.getItem(cle) ?? "[]");
+      return Array.isArray(v) ? v : [];
+    };
+    const releves = liste("altair:haccp:releves-hors-ligne:v1") as { entries?: unknown[] }[];
+    return (
+      liste("altair:haccp:actions-hors-ligne:v1").length + releves.reduce((n, b) => n + (b?.entries?.length ?? 0), 0)
+    );
+  } catch {
+    return 0;
+  }
+}
 export function DeviceLogout({
   mode,
   deviceName,
@@ -36,7 +54,7 @@ export function DeviceLogout({
   const formRef = useRef<HTMLFormElement>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [holding, setHolding] = useState(false);
-  /** Borne : pointages pas encore envoyés, à ne pas laisser derrière soi. */
+  /** Pointages ou saisies HACCP pas encore envoyés, à ne pas laisser derrière soi. */
   const [waiting, setWaiting] = useState(0);
   const stop = () => {
     if (timer.current) clearTimeout(timer.current);
@@ -57,6 +75,7 @@ export function DeviceLogout({
         type="button"
         onClick={() => {
           if (mode === "pointeuse") setWaiting(waitingPunches());
+          if (mode === "haccp") setWaiting(waitingHaccp());
           ref.current?.showModal();
         }}
         data-device-logout
@@ -101,10 +120,17 @@ export function DeviceLogout({
             data-device-waiting
           >
             <span className="font-semibold">
-              {pluriel(waiting, "pointage")} pas encore envoyé{waiting > 1 ? "s" : ""}.
+              {pluriel(
+                waiting,
+                mode === "haccp" ? "saisie HACCP" : "pointage",
+                mode === "haccp" ? "saisies HACCP" : undefined,
+              )}{" "}
+              pas encore envoyé{mode === "haccp" ? "e" : ""}
+              {waiting > 1 ? "s" : ""}.
             </span>{" "}
-            Attendez le retour du réseau avant de déconnecter : après 24 heures, le responsable devra les saisir à la
-            main.
+            {mode === "haccp"
+              ? "Attendez le retour du réseau avant de déconnecter : après 12 heures, elles seraient refusées et à refaire."
+              : "Attendez le retour du réseau avant de déconnecter : après 24 heures, le responsable devra les saisir à la main."}
           </p>
         )}
         <form ref={formRef} action={unpairDeviceAction} className="grid gap-2 p-6">

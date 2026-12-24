@@ -234,6 +234,54 @@ async function stateOf(dbx: DB | Tx, org: string, key: RetentionRuleKey) {
   return s!;
 }
 
+/**
+ * Règles d'une organisation qui ont une fiche arrivée à échéance ou proche de l'être (préavis compris), lues en une seule
+ * requête (C12-030). Pour les autres, il n'y a rien à annoncer ni à effacer : `markQuiet` note seulement le passage.
+ */
+async function busyRules(dbx: DB, org: string, now: Date): Promise<Set<RetentionRuleKey>> {
+  const parts = RETENTION_RULES.map((r) => {
+    const soon = new Date(monthsAgo(now, r.months).getTime() + NOTICE_WINDOW_DAYS * DAY);
+    return sql`SELECT ${r.key}::text AS k WHERE EXISTS (SELECT 1 FROM (${dueQuery(r.key, org, soon)}) d
+      WHERE NOT EXISTS (SELECT 1 FROM retention_holds h WHERE h.organization_id = ${org} AND h.rule_key = ${r.key} AND h.entity_id = d.id))`;
+  });
+  const { rows } = await dbx.execute<{ k: RetentionRuleKey }>(sql.join(parts, sql` UNION ALL `));
+  return new Set(rows.map((r) => r.k));
+}
+
+/** Règles sans rien à faire : même trace qu'un passage de `runRetentionRule` qui n'a rien trouvé. */
+async function markQuiet(dbx: DB, org: string, keys: RetentionRuleKey[], now: Date): Promise<void> {
+  if (!keys.length) return;
+  const S = schema.retentionStates;
+  const noticeOld = new Date(now.getTime() - NOTICE_DAYS * DAY).toISOString();
+  await dbx
+    .insert(S)
+    .values(keys.map((ruleKey) => ({ organizationId: org, ruleKey, lastRunAt: now })))
+    .onConflictDoUpdate({
+      target: [S.organizationId, S.ruleKey],
+      set: {
+        lastRunAt: now,
+        lastApplied: sql`CASE WHEN ${S.firstNoticeAt} <= ${noticeOld} THEN 0 ELSE ${S.lastApplied} END`,
+      },
+    });
+}
+
+/** Règles à dérouler une par une. Une lecture groupée refusée ne fait rien sauter : toutes sont alors déroulées. */
+async function rulesToRun(dbx: DB, org: string, now: Date) {
+  try {
+    const busy = await busyRules(dbx, org, now);
+    await markQuiet(
+      dbx,
+      org,
+      RETENTION_RULES.filter((r) => !busy.has(r.key)).map((r) => r.key),
+      now,
+    );
+    return RETENTION_RULES.filter((r) => busy.has(r.key));
+  } catch (e) {
+    console.error(`[conservation] lecture groupée en échec pour ${org}, règles déroulées une par une`, e);
+    return RETENTION_RULES;
+  }
+}
+
 /** Une règle pour une organisation : préavis, puis effacement si le préavis a 30 jours. */
 export async function runRetentionRule(org: string, key: RetentionRuleKey, now: Date, dbx: DB = defaultDb) {
   const rule = ruleOf(key)!;
@@ -315,7 +363,7 @@ export async function runRetention(
     );
   for (const o of orgs) {
     out.organizations++;
-    for (const r of RETENTION_RULES) {
+    for (const r of await rulesToRun(dbx, o.id, now)) {
       try {
         const x = await runRetentionRule(o.id, r.key, now, dbx);
         out.notified += x.notified;

@@ -2,7 +2,7 @@
 import { uneSeuleFois } from "@/lib/web/une-seule-fois";
 import { revalidatePath } from "next/cache";
 import { ZodError } from "zod";
-import { requirePage } from "@/lib/auth/session";
+import { refusPrenom, requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { HaccpError } from "@/lib/haccp/errors";
 import {
@@ -102,6 +102,8 @@ export async function simulateSensorAction(_p: FormState, f: FormData): Promise<
 
 export async function closeCorrectiveActionAction(_p: FormState, f: FormData): Promise<FormState> {
   f = asForm(f);
+  const refus = await refusPrenom("haccp.record");
+  if (refus) return { status: "error", message: refus };
   const s = await requirePage("haccp.record");
   let closed = false;
   try {
@@ -137,6 +139,8 @@ export async function decideCorrectiveActionAction(_p: FormState, f: FormData): 
 
 export async function reportCorrectiveActionAction(_p: FormState, f: FormData): Promise<FormState> {
   f = asForm(f);
+  const refus = await refusPrenom("haccp.record");
+  if (refus) return { status: "error", message: refus };
   const s = await requirePage("haccp.record");
   return uneSeuleFois(f, s.ctx.userId, async () => {
     try {

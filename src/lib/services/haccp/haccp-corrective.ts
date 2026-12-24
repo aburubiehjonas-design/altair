@@ -5,7 +5,7 @@
  * - Le planning sert de calendrier d'ouverture : un jour sans personne au planning (alors que l'établissement en a un) est réputé fermé.
  * Rien ici n'est un seuil réglementaire : « à valider par un professionnel » (K-060).
  */
-import { parisDayBetween } from "@/lib/db/paris-day";
+import { serviceDayBetween, serviceDayStart } from "@/lib/db/service-day";
 import { serviceDayIs, serviceDayOf, serviceTimeOf } from "@/lib/db/service-day";
 import { serviceDay } from "@/lib/haccp/service-time";
 import { and, desc, eq, gt, gte, inArray, isNotNull, isNull, lt, ne, or, sql } from "drizzle-orm";
@@ -434,6 +434,7 @@ export async function listCorrectiveActions(
     status?: "ouvertes" | "closes" | "toutes";
     limit?: number;
     offset?: number;
+    /** Dossier de contrôle : écarts détectés sur la période, et ceux d'avant encore à traiter quand elle commence. */
     period?: { from: string; to: string };
   } = {},
   dbx: DB = defaultDb,
@@ -459,7 +460,15 @@ export async function listCorrectiveActions(
         eq(CA.organizationId, ctx.organizationId),
         inArray(CA.establishmentId, establishmentIds),
         opts.status === "closes" ? isNotNull(CA.closedAt) : opts.status === "toutes" ? undefined : isNull(CA.closedAt),
-        opts.period ? parisDayBetween(CA.detectedAt, opts.period.from, opts.period.to) : undefined,
+        opts.period
+          ? or(
+              serviceDayBetween(CA.detectedAt, opts.period.from, opts.period.to),
+              and(
+                lt(CA.detectedAt, serviceDayStart(opts.period.from)),
+                or(isNull(CA.closedAt), gte(CA.closedAt, serviceDayStart(opts.period.from))),
+              ),
+            )
+          : undefined,
       ),
     )
     .orderBy(opts.status === "closes" ? desc(CA.closedAt) : desc(CA.detectedAt), desc(CA.id))

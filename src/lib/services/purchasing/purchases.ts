@@ -3,6 +3,7 @@
  * Chaque fonction : permission, filtrage organization_id, contrôle d'établissement, audit pour toute écriture.
  * Les factures ne sont jamais modifiées : on annule (motif obligatoire, tracé) puis on ressaisit.
  */
+import { allFor } from "@/lib/db/concurrency";
 import { estAdresseMail } from "@/lib/format/adresse-mail";
 import { typedNumber } from "@/lib/format/nombre-saisi";
 import type { PURCHASE_UNIT_CODES } from "@/lib/db/value-lists";
@@ -277,15 +278,17 @@ export async function listSupplierFamilies(ctx: AccessContext, dbx: DB = default
   assertPermission(ctx, "purchases.view");
   const S = schema.suppliers,
     P = schema.purchaseItems;
-  const [sup, prod] = await Promise.all([
-    dbx
-      .selectDistinct({ f: S.family })
-      .from(S)
-      .where(and(eq(S.organizationId, ctx.organizationId), isNull(S.deletedAt))),
-    dbx
-      .selectDistinct({ f: P.family })
-      .from(P)
-      .where(and(eq(P.organizationId, ctx.organizationId), isNull(P.archivedAt))),
+  const [sup, prod] = await allFor(dbx, [
+    () =>
+      dbx
+        .selectDistinct({ f: S.family })
+        .from(S)
+        .where(and(eq(S.organizationId, ctx.organizationId), isNull(S.deletedAt))),
+    () =>
+      dbx
+        .selectDistinct({ f: P.family })
+        .from(P)
+        .where(and(eq(P.organizationId, ctx.organizationId), isNull(P.archivedAt))),
   ]);
   return supplierFamilyOptions([...sup, ...prod].map((r) => r.f));
 }

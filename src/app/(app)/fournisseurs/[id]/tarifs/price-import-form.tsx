@@ -1,6 +1,7 @@
 "use client";
+import { FileDrop } from "@/components/purchasing/file-drop";
 import { memo, useActionState, useCallback, useMemo, useRef, useState } from "react";
-import { AlertTriangle, Camera, FileSpreadsheet, Upload } from "lucide-react";
+import { AlertTriangle, Camera } from "lucide-react";
 import {
   applyPriceListAction,
   previewPriceListAction,
@@ -188,7 +189,6 @@ export function PriceImportForm({
  */
 function DropZone({ reading }: { reading: boolean }) {
   const input = useRef<HTMLInputElement>(null);
-  const [over, setOver] = useState(false);
   const [name, setName] = useState<string | null>(null);
   const take = async (files: FileList | null) => {
     const raw = files?.[0];
@@ -207,38 +207,13 @@ function DropZone({ reading }: { reading: boolean }) {
       <Label htmlFor="t-file" required>
         Mercuriale (photo, PDF ou Excel)
       </Label>
-      <label
+      <FileDrop
         htmlFor="t-file"
-        data-price-drop
-        onDragOver={(e) => {
-          e.preventDefault();
-          setOver(true);
-        }}
-        onDragLeave={() => setOver(false)}
-        onDrop={(e) => {
-          e.preventDefault();
-          setOver(false);
-          take(e.dataTransfer.files);
-        }}
-        className={cn(
-          "flex min-h-28 cursor-pointer flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed px-4 py-5 text-center text-sm transition-colors",
-          over ? "border-accent bg-accent-soft" : "border-border bg-surface hover:border-border-strong",
-        )}
-      >
-        {name ? (
-          <FileSpreadsheet className="h-7 w-7 text-accent" aria-hidden />
-        ) : (
-          <Upload className="h-7 w-7 text-muted" aria-hidden />
-        )}
-        <span className="font-semibold">{name ?? "Déposez le fichier ici"}</span>
-        <span className="text-xs text-muted">
-          {reading
-            ? "Lecture du fichier…"
-            : name
-              ? "Touchez pour choisir un autre fichier"
-              : "ou touchez pour choisir une photo ou un fichier"}
-        </span>
-      </label>
+        name={name}
+        reading={reading}
+        hint="ou touchez pour choisir une photo ou un fichier"
+        onFiles={(f) => void take(f)}
+      />
       <input
         ref={input}
         id="t-file"

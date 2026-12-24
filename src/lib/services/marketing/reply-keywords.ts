@@ -4,6 +4,7 @@
  * (« restaurant Paris », « brasserie Paris »). Les réponses positives en reprennent deux, sans intervention.
  * Lecture seule, filtrée par organisation : l'appelant a déjà vérifié les droits.
  */
+import { allFor } from "@/lib/db/concurrency";
 import { and, eq } from "drizzle-orm";
 import { schema, type DB } from "@/lib/db/pool";
 import type { Tx } from "@/lib/services/marketing/google-connection";
@@ -20,15 +21,17 @@ export async function replyKeywords(
   if (levelKeywords?.length) return [...levelKeywords];
   const sp = schema.seoProfiles,
     E = schema.establishments;
-  const [[p], [e]] = await Promise.all([
-    dbx
-      .select({ keywords: sp.keywords, cuisines: sp.cuisines })
-      .from(sp)
-      .where(and(eq(sp.organizationId, organizationId), eq(sp.establishmentId, establishmentId))),
-    dbx
-      .select({ city: E.city })
-      .from(E)
-      .where(and(eq(E.organizationId, organizationId), eq(E.id, establishmentId))),
+  const [[p], [e]] = await allFor(dbx, [
+    () =>
+      dbx
+        .select({ keywords: sp.keywords, cuisines: sp.cuisines })
+        .from(sp)
+        .where(and(eq(sp.organizationId, organizationId), eq(sp.establishmentId, establishmentId))),
+    () =>
+      dbx
+        .select({ city: E.city })
+        .from(E)
+        .where(and(eq(E.organizationId, organizationId), eq(E.id, establishmentId))),
   ]);
   const base = p?.keywords?.length
     ? p.keywords

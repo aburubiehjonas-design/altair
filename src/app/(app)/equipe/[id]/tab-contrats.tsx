@@ -26,6 +26,8 @@ import {
   addTransportAction,
   deleteCoverageAction,
   deleteTransportAction,
+  endCoverageAction,
+  endTransportAction,
   rectifyContractAction,
 } from "../fiche-actions";
 import { deleteContractAction } from "../actions";
@@ -98,6 +100,47 @@ function contractRows(c: Contract, rootStart: string, canSeePay: boolean): [stri
         ]
       : []),
   ];
+}
+
+/** « Arrêter » une mutuelle ou une indemnité à un dernier jour choisi, sans effacer les mois passés (C02-070). */
+function EndForm({
+  id,
+  action,
+  startDate,
+  endDate,
+  today,
+}: {
+  id: string;
+  action: typeof endTransportAction;
+  startDate: string;
+  endDate: string | null;
+  today: string;
+}) {
+  return (
+    <details className="mb-1 text-xs">
+      <summary className={cn(iconBtn, "ml-auto w-fit cursor-pointer")}>Arrêter</summary>
+      <ActionForm
+        action={action}
+        hidden={{ id }}
+        submit="Confirmer"
+        className="mt-2 flex flex-wrap items-end justify-end gap-2"
+        buttonClass={iconBtn}
+      >
+        <div className="text-left">
+          <Label htmlFor={`fin-${id}`}>Dernier jour</Label>
+          <Input
+            id={`fin-${id}`}
+            name="lastDay"
+            type="date"
+            required
+            min={startDate}
+            max={endDate ?? undefined}
+            defaultValue={today < startDate ? startDate : today}
+          />
+        </div>
+      </ActionForm>
+    </details>
+  );
 }
 
 export async function ContratsTab({
@@ -394,11 +437,20 @@ export async function ContratsTab({
                   </td>
                   {editable && (
                     <td className="text-right">
+                      {periodOf(c, today) === "en_cours" && c.endDate !== today && (
+                        <EndForm
+                          id={c.id}
+                          action={endCoverageAction}
+                          startDate={c.startDate}
+                          endDate={c.endDate}
+                          today={today}
+                        />
+                      )}
                       <ActionForm
                         action={deleteCoverageAction}
                         hidden={{ id: c.id }}
                         submit="Supprimer"
-                        confirm="Supprimer cette ligne de mutuelle ?"
+                        confirm="Supprimer cette ligne de mutuelle, y compris pour les mois passés ? Pour un changement de mutuelle, utilisez « Arrêter »."
                         className="space-y-1"
                         buttonClass={iconBtn}
                       />
@@ -482,11 +534,20 @@ export async function ContratsTab({
                     </td>
                     {editable && (
                       <td className="text-right">
+                        {periodOf(t, today) === "en_cours" && t.endDate !== today && (
+                          <EndForm
+                            id={t.id}
+                            action={endTransportAction}
+                            startDate={t.startDate}
+                            endDate={t.endDate}
+                            today={today}
+                          />
+                        )}
                         <ActionForm
                           action={deleteTransportAction}
                           hidden={{ id: t.id }}
                           submit="Supprimer"
-                          confirm="Supprimer cette indemnité ?"
+                          confirm="Supprimer cette indemnité, y compris des mois passés ? Pour l'arrêter sans toucher au passé, utilisez « Arrêter »."
                           className="space-y-1"
                           buttonClass={iconBtn}
                         />

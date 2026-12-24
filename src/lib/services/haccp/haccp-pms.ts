@@ -6,6 +6,7 @@
  * Droits : lecture haccp.view ; réglages et validation haccp.manage. Filtrage organization_id + requireEstablishment,
  * writeAudit pour chaque écriture. Aucune donnée salarié dans le plan (le nom du responsable est saisi par l'établissement).
  */
+import { allFor } from "@/lib/db/concurrency";
 import { createHash } from "node:crypto";
 import { and, asc, desc, eq, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
@@ -78,54 +79,60 @@ async function loadInput(
     LC = schema.labContracts,
     SU = schema.suppliers,
     TS = schema.temperatureSensors;
-  const [equipment, cleaning, checklists, cooling, shelf, suppliers, [pest], [lab], sensors, summary] =
-    await Promise.all([
-      listEquipment(ctx, [establishmentId], {}, dbx),
-      cleaningPlan(ctx, establishmentId, { now }, dbx),
-      listChecklistTemplates(ctx, establishmentId, { now }, dbx),
-      listCoolingMethods(ctx, establishmentId, {}, dbx),
-      shelfLifeSettings(ctx, dbx),
-      dbx
-        .select({ name: SU.name, siret: SU.siret, family: SU.family })
-        .from(SU)
-        .where(and(eq(SU.organizationId, ctx.organizationId), isNull(SU.archivedAt), isNull(SU.deletedAt)))
-        .orderBy(asc(SU.name)),
-      dbx
-        .select()
-        .from(PC)
-        .where(
-          and(
-            eq(PC.organizationId, ctx.organizationId),
-            eq(PC.establishmentId, establishmentId),
-            isNull(PC.archivedAt),
+  const [equipment, cleaning, checklists, cooling, shelf, suppliers, [pest], [lab], sensors, summary] = await allFor(
+    dbx,
+    [
+      () => listEquipment(ctx, [establishmentId], {}, dbx),
+      () => cleaningPlan(ctx, establishmentId, { now }, dbx),
+      () => listChecklistTemplates(ctx, establishmentId, { now }, dbx),
+      () => listCoolingMethods(ctx, establishmentId, {}, dbx),
+      () => shelfLifeSettings(ctx, dbx),
+      () =>
+        dbx
+          .select({ name: SU.name, siret: SU.siret, family: SU.family })
+          .from(SU)
+          .where(and(eq(SU.organizationId, ctx.organizationId), isNull(SU.archivedAt), isNull(SU.deletedAt)))
+          .orderBy(asc(SU.name)),
+      () =>
+        dbx
+          .select()
+          .from(PC)
+          .where(
+            and(
+              eq(PC.organizationId, ctx.organizationId),
+              eq(PC.establishmentId, establishmentId),
+              isNull(PC.archivedAt),
+            ),
+          )
+          .orderBy(desc(PC.createdAt))
+          .limit(1),
+      () =>
+        dbx
+          .select()
+          .from(LC)
+          .where(
+            and(
+              eq(LC.organizationId, ctx.organizationId),
+              eq(LC.establishmentId, establishmentId),
+              isNull(LC.archivedAt),
+            ),
+          )
+          .orderBy(desc(LC.createdAt))
+          .limit(1),
+      () =>
+        dbx
+          .select({ equipmentId: TS.equipmentId })
+          .from(TS)
+          .where(
+            and(
+              eq(TS.organizationId, ctx.organizationId),
+              eq(TS.establishmentId, establishmentId),
+              isNull(TS.archivedAt),
+            ),
           ),
-        )
-        .orderBy(desc(PC.createdAt))
-        .limit(1),
-      dbx
-        .select()
-        .from(LC)
-        .where(
-          and(
-            eq(LC.organizationId, ctx.organizationId),
-            eq(LC.establishmentId, establishmentId),
-            isNull(LC.archivedAt),
-          ),
-        )
-        .orderBy(desc(LC.createdAt))
-        .limit(1),
-      dbx
-        .select({ equipmentId: TS.equipmentId })
-        .from(TS)
-        .where(
-          and(
-            eq(TS.organizationId, ctx.organizationId),
-            eq(TS.establishmentId, establishmentId),
-            isNull(TS.archivedAt),
-          ),
-        ),
-      haccpPeriodSummary(ctx.organizationId, establishmentId, { from: minusDays(today, 29), to: today }, dbx),
-    ]);
+      () => haccpPeriodSummary(ctx.organizationId, establishmentId, { from: minusDays(today, 29), to: today }, dbx),
+    ],
+  );
   const withSensor = new Set(sensors.map((s) => s.equipmentId));
   const pick = <T>(a: T | null | undefined, b: T | null | undefined) => a ?? b ?? null;
   const activity = {

@@ -12,7 +12,7 @@ import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { writeAudit } from "@/lib/services/core/audit";
 import { dejaSaisi } from "@/lib/services/core/double-geste";
 import { requireEstablishment } from "@/lib/services/core/scope";
-import { assertEmployeePeriodOpen } from "@/lib/services/finance/period-guard";
+import { assertEmployeePeriodOpen, assertPeriodOpen } from "@/lib/services/finance/period-guard";
 import { timesheetDays, timesheetTotals, monthDays } from "@/lib/team/timesheet";
 import { HR_DOC_LABELS, type HrDocKind } from "@/lib/team/documents";
 import { CATEGORIES, HCR_LEVELS, HCR_STEPS, MEAL_BENEFITS, CDD_REASONS, hcrPosition } from "@/lib/team/hr";
@@ -679,6 +679,49 @@ export async function deleteCoverage(ctx: AccessContext, id: string, dbx: DB = d
   return e.id;
 }
 
+/** Dernier jour choisi par « Arrêter » : dans la période de la ligne, et avant la fin déjà prévue. */
+function assertLastDay(r: { startDate: string; endDate: string | null }, lastDay: string) {
+  if (!isCalendarDay(lastDay)) throw new EmployeeFileError("Dernier jour invalide.");
+  if (lastDay < r.startDate)
+    throw new EmployeeFileError(
+      "Le dernier jour précède la date de début. Pour retirer une ligne saisie par erreur : « Supprimer ».",
+    );
+  if (r.endDate && lastDay >= r.endDate)
+    throw new EmployeeFileError(`Cette ligne s'arrête déjà le ${r.endDate.split("-").reverse().join("/")}.`);
+}
+
+/**
+ * Arrête une couverture (changement de mutuelle, fin de dispense) sans effacer les mois passés (C02-070). Pas de garde de
+ * mois verrouillé : c'est une information du dossier, corrigée quand on l'apprend, pas un montant versé par ALTAIR.
+ */
+export async function endCoverage(ctx: AccessContext, id: string, lastDay: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "team.manage");
+  if (!isUuid(id)) throw new EmployeeFileError("Ligne introuvable.", { code: "introuvable" });
+  const H = schema.employeeHealthCoverages;
+  return dbx.transaction(async (tx) => {
+    const [row] = await tx
+      .select()
+      .from(H)
+      .where(and(eq(H.id, id), eq(H.organizationId, ctx.organizationId)))
+      .for("update");
+    if (!row) throw new EmployeeFileError("Ligne introuvable.", { code: "introuvable" });
+    const e = await loadEmployee(ctx, row.employeeId, tx);
+    assertLastDay(row, lastDay);
+    await tx.update(H).set({ endDate: lastDay }).where(eq(H.id, id));
+    await writeAudit(tx, {
+      organizationId: ctx.organizationId,
+      userId: ctx.userId,
+      action: "employee.coverage_end",
+      entityType: "employee",
+      entityId: e.id,
+      establishmentId: e.establishmentId,
+      before: { id, endDate: row.endDate },
+      after: { id, endDate: lastDay },
+    });
+    return e.id;
+  });
+}
+
 /** Période d'un élément daté par rapport à aujourd'hui : en cours, futur ou passé. */
 export const periodOf = (
   r: { startDate: string; endDate: string | null },
@@ -734,6 +777,21 @@ export async function listTransport(ctx: AccessContext, employeeId: string, dbx:
     .orderBy(desc(T.startDate));
 }
 
+/** Mois verrouillé (C02-071) : l'indemnité est déjà dans l'export envoyé, elle ne change plus sans déverrouiller. */
+const assertTransportOpen = (
+  dbx: Pick<DB, "select">,
+  e: { organizationId: string; establishmentId: string },
+  from: string,
+  to: string | null,
+) =>
+  assertPeriodOpen(
+    dbx,
+    e.organizationId,
+    e.establishmentId,
+    { from, to: to ?? "9999-12-31" },
+    (m) => new EmployeeFileError(m),
+  );
+
 export async function addTransport(
   ctx: AccessContext,
   employeeId: string,
@@ -743,6 +801,7 @@ export async function addTransport(
   assertPermission(ctx, "team.manage");
   const e = await loadEmployee(ctx, employeeId, dbx);
   const d = transportSchema.parse(input);
+  await assertTransportOpen(dbx, e, d.startDate, d.endDate);
   return dbx.transaction(async (tx) => {
     const saisie = { organizationId: ctx.organizationId, employeeId: e.id, ...d, createdBy: ctx.userId };
     const deja = await dejaSaisi(tx, schema.employeeTransportAllowances, `transport:${e.id}`, saisie);
@@ -761,6 +820,39 @@ export async function addTransport(
   });
 }
 
+/** Arrête une indemnité après un dernier jour (C02-070) : « Supprimer » l'effaçait aussi des mois déjà payés. */
+export async function endTransport(ctx: AccessContext, id: string, lastDay: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "team.manage");
+  if (!isUuid(id)) throw new EmployeeFileError("Ligne introuvable.", { code: "introuvable" });
+  const T = schema.employeeTransportAllowances;
+  return dbx.transaction(async (tx) => {
+    const [row] = await tx
+      .select()
+      .from(T)
+      .where(and(eq(T.id, id), eq(T.organizationId, ctx.organizationId)))
+      .for("update");
+    if (!row) throw new EmployeeFileError("Ligne introuvable.", { code: "introuvable" });
+    const e = await loadEmployee(ctx, row.employeeId, tx);
+    assertLastDay(row, lastDay);
+    // Seuls les mois retirés changent : l'export compte l'indemnité dès qu'elle touche le mois, celui du dernier jour reste.
+    const [y, m] = lastDay.split("-").map(Number) as [number, number];
+    const next = new Date(Date.UTC(y, m, 1)).toISOString().slice(0, 10);
+    if (!row.endDate || row.endDate >= next) await assertTransportOpen(tx, e, next, row.endDate);
+    await tx.update(T).set({ endDate: lastDay }).where(eq(T.id, id));
+    await writeAudit(tx, {
+      organizationId: ctx.organizationId,
+      userId: ctx.userId,
+      action: "employee.transport_end",
+      entityType: "employee",
+      entityId: e.id,
+      establishmentId: e.establishmentId,
+      before: { id, endDate: row.endDate },
+      after: { id, endDate: lastDay },
+    });
+    return e.id;
+  });
+}
+
 export async function deleteTransport(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "team.manage");
   if (!isUuid(id)) throw new EmployeeFileError("Ligne introuvable.", { code: "introuvable" });
@@ -771,6 +863,7 @@ export async function deleteTransport(ctx: AccessContext, id: string, dbx: DB = 
     .where(and(eq(T.id, id), eq(T.organizationId, ctx.organizationId)));
   if (!row) throw new EmployeeFileError("Ligne introuvable.", { code: "introuvable" });
   const e = await loadEmployee(ctx, row.employeeId, dbx);
+  await assertTransportOpen(dbx, e, row.startDate, row.endDate);
   await dbx.transaction(async (tx) => {
     await tx.delete(T).where(eq(T.id, id));
     await writeAudit(tx, {

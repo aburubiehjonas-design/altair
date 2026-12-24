@@ -33,6 +33,7 @@ import {
   refuseSignature,
   requestSignature,
   resendSignature,
+  runSignatureReminders,
   sendSignatureCode,
   signDocument,
   signatureDocument,
@@ -380,6 +381,36 @@ describe("Signature électronique", () => {
     });
     expect((await outbox("signature_refus"))[0]!.toEmail).toBe("resto@gmail.com");
     await expect(cancelSignature(A.ctx, w)).rejects.toThrow(/en attente/);
+    // C02-062 : dit aussi dans l'application aux responsables, même sans boîte d'envoi du restaurant ; jamais au salarié.
+    const told = await db
+      .select()
+      .from(schema.notifications)
+      .where(and(eq(schema.notifications.organizationId, A.org.id), eq(schema.notifications.kind, "document_refuse")));
+    expect(told.map((n) => [n.userId, n.title, n.href])).toEqual([
+      [A.ctx.userId, "Signature refusée par Léa Fictive", `/equipe/${emp}?onglet=documents`],
+    ]);
+  });
+
+  it("C02-063 : adresse corrigée sur la fiche, le renvoi et la relance ne partent plus à l'ancienne", async () => {
+    const E = schema.employees,
+      SR = schema.signatureRequests;
+    const id = (await requestSignature(A.ctx, emp, "contrat", contractId)).id;
+    const mails = async (kind: string) => (await outbox(kind)).filter((m) => m.signatureRequestId === id);
+    const setEmail = (email: string | null) => db.update(E).set({ email }).where(eq(E.id, emp));
+    try {
+      await setEmail(null);
+      await expect(resendSignature(A.ctx, id)).rejects.toThrow(/e-mail du salarié/);
+      await setEmail("lea.corrigee@test.local");
+      await resendSignature(A.ctx, id);
+      expect((await mails("signature_demande")).at(-1)!.toEmail).toBe("lea.corrigee@test.local");
+      expect((await db.select().from(SR).where(eq(SR.id, id)))[0]!.signerEmail).toBe("lea.corrigee@test.local");
+      await setEmail("lea.nouvelle@test.local");
+      await runSignatureReminders(new Date(Date.now() + 4 * 86_400_000), 10);
+      expect((await mails("signature_relance")).map((m) => m.toEmail)).toEqual(["lea.nouvelle@test.local"]);
+    } finally {
+      await setEmail("lea@test.local");
+      await cancelSignature(A.ctx, id);
+    }
   });
 
   it("code : des essais simultanés ne dépassent pas 5, chacun journalisé", async () => {

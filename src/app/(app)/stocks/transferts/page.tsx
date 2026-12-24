@@ -1,3 +1,4 @@
+import { PhoneTable } from "@/components/ui/phone-table";
 import { requireCentralPurchasingPage } from "@/lib/purchasing/central-guard";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -75,7 +76,7 @@ export default async function TransfersPage({
           </EmptyState>
         ) : (
           <div className="overflow-x-auto">
-            <table className={`${tableClass} [&_th.text-right]:text-right`}>
+            <PhoneTable className={`${tableClass} [&_th.text-right]:text-right`}>
               <thead>
                 <tr>
                   <th>Date</th>
@@ -89,7 +90,7 @@ export default async function TransfersPage({
               <tbody>
                 {rows.map((r) => (
                   <tr key={r.transfer.id} className={r.transfer.cancelledAt ? "opacity-60" : undefined}>
-                    <td className="num">{day(r.transfer.transferDate)}</td>
+                    <td className="num font-medium">{day(r.transfer.transferDate)}</td>
                     <td>
                       <Link href={`/stocks/transferts/${r.transfer.id}`} className="font-medium hover:text-accent">
                         {r.transfer.number}
@@ -104,7 +105,7 @@ export default async function TransfersPage({
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </PhoneTable>
           </div>
         )}
       </Card>
