@@ -257,6 +257,10 @@ export const INTENTIONS: readonly Intention[] = [
         15,
         "(?:a partir de quel|quel|a quel) (?:jour|moment|date) (?:\\w+ ){0,3}(?:gagne(?! le (?:plus|moins))|commence a gagner|suis rentable|couvre)(?: de l argent)?",
       ],
+      [
+        15,
+        "a partir de (?:quel(?:le)?s?|combien de) (?:\\w+ ){0,2}(?:ca|chiffres?(?: d affaires)?|ventes?|recettes?|couverts?) (?:\\w+ ){0,4}(?:gagne|gagner|rentables?|benefices?|perds?|perdre)",
+      ],
       [15, "combien (?:de |d )\\w+ (?:\\w+ )?pour payer"],
       [15, "(?:coute|cout|revient) (?:d )?(?:une |la |chaque )?journee(?: d ouverture| de travail| de service)?"],
       [
@@ -531,7 +535,7 @@ export const INTENTIONS: readonly Intention[] = [
       ],
       [
         15,
-        "(?:coute|cout|couts|coutent|revient) (?:\\w+ ){0,3}(?:un|une|d un|d une|par|chaque) (?:salarie|employe|personne|serveur|serveuse|cuisinier|commis|plongeur|barman|runner|manager) (?:\\w+ ){0,2}(?:en moyenne|moyen)",
+        "(?:coute|cout|couts|coutent|revient) (?:\\w+ ){0,3}(?:un|une|d un|d une|par|chaque) (?:salarie|employe|personne|serveur|serveuse|cuisinier|commis|plongeur|barman|runner|manager) (?:\\w+ ){0,2}(?:en moyenne|moyen|par mois|mensuel\\w*)",
       ],
       [15, "cout moyen (?:d un |par |de mes |des )(?:salaries?|employes?|personnes?)"],
       [15, "heures? sup(?:plementaires?)? (?:\\w+ ){0,1}a (?:payer|regler|verser)"],
@@ -704,7 +708,7 @@ export const INTENTIONS: readonly Intention[] = [
       ],
       [
         15,
-        "(?:etre|suis|serai|sera|serons|finir) a sec|(?:manquer|court|plus) d argent|tenir (?:\\w+ ){0,4}(?:avec|sans) (?:\\w+ ){0,3}(?:argent|tresorerie|ventes?|rentrees?)",
+        "(?:etre|suis|serai|sera|serons|finir) a sec|(?:manquer|court|plus) d argent|tenir (?:\\w+ ){0,4}(?:avec|sans) (?:\\w+ ){0,3}(?:argent|tresorerie|vendre|ventes?|rentrees?|recettes?|clients?)",
       ],
       [13, "(?:peux|peut|pouvons|pourrai|pourrais|assez pour|de quoi)(?: je| on| nous)? payer"],
       [13, "(?:reste|ai je|j ai|a t on|on a|y a)(?: \\w+){0,3} sur (?:le|mon|les|mes|nos) comptes?"],

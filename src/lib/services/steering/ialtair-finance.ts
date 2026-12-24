@@ -17,6 +17,7 @@ import {
   type Period,
 } from "@/lib/finance";
 import { hasPermission } from "@/lib/auth/permissions";
+import { dureeSansVente } from "@/lib/ialtair/autonomie";
 import { pluriel } from "@/lib/format/pluriel";
 import { addDaysIso, monthOf } from "@/lib/reports/period";
 import {
@@ -1312,6 +1313,29 @@ async function mouvements(d: Demande): Promise<Bloc> {
   });
 }
 
+/** « Combien de temps je peux tenir sans vendre ? » (C19-174). */
+const TENIR =
+  /(?<= |^)tenir (?:\w+ ){0,4}(?:avec|sans) (?:\w+ ){0,3}(?:argent|tresorerie|vendre|ventes?|rentrees?|recettes?|clients?)(?= |$)/;
+
+/** Solde ÷ charges d'un mois hors marchandises (moyenne des 3 derniers mois entiers), établissement par établissement. */
+async function autonomie(d: Demande, soldes: readonly { id: string; nom: string; solde: string }[]) {
+  const mois = [1, 2, 3].reduce<PeriodeLue["period"][]>(
+    (xs) => [monthOf(addDaysIso(xs[0]?.from ?? `${d.today.slice(0, 7)}-01`, -1)), ...xs],
+    [],
+  );
+  return Promise.all(
+    soldes.map(async (s) => {
+      const rs = await Promise.all(mois.map((m) => getOperatingResult(d.ctx, [s.id], m)));
+      const parMois = rs.map((r) =>
+        r.chargesHt.value === null || r.payrollChargesHt.value === null
+          ? null
+          : Money.of(r.chargesHt.value).sub(Money.of(r.costOfGoods.value ?? "0")),
+      );
+      return dureeSansVente(s.nom, s.solde, parMois);
+    }),
+  );
+}
+
 export const tresorerie: Reponseur = async (d) => {
   if (MOUVEMENTS.test(d.texte) && !(d.periode && d.periode.entiere.from > d.today)) return mouvements(d);
   // La position de la page Trésorerie : Pennylane d'abord, relevés importés en secours.
@@ -1354,8 +1378,15 @@ export const tresorerie: Reponseur = async (d) => {
   const prevu = visee && ceJour.every((b) => b !== null) ? Money.sum(ceJour.map((b) => Money.of(b!))) : null;
   const alertes = connus.filter((x) => x.t.breach);
   const manquants = d.sites.length - connus.length;
+  const tenir =
+    TENIR.test(d.texte) && hasPermission(d.ctx, "finance.view")
+      ? await autonomie(
+          d,
+          connus.map((x) => ({ id: x.s.id, nom: x.s.name, solde: x.t.figures.balance.value! })),
+        )
+      : [];
   return blocChiffres("tresorerie", d, null, {
-    texte: `${valeur(solde)} en banque. ${prevu ? `Solde prévu le ${frDate(visee!)} : ${formatEUR(prevu)}.` : `Solde prévu dans ${horizon} jours : ${valeur(fin)}.`}`,
+    texte: `${tenir.length ? `${tenir.join(" ")} ` : ""}${valeur(solde)} en banque. ${prevu ? `Solde prévu le ${frDate(visee!)} : ${formatEUR(prevu)}.` : `Solde prévu dans ${horizon} jours : ${valeur(fin)}.`}`,
     points: alertes.map(
       (x) =>
         `${x.s.name} passerait sous son seuil d'alerte (${formatEUR(Money.of(x.t.threshold))}) le ${frDate(x.t.breach!.date)}.`,
@@ -1363,6 +1394,11 @@ export const tresorerie: Reponseur = async (d) => {
     chiffres: [{ figure: solde }, { figure: fin }],
     ...(manquants ? { certitude: "partielle" as const } : {}),
     aSavoir: [
+      ...(tenir.length
+        ? [
+            "Durée estimée : charges HT moyennes des 3 derniers mois entiers, sans compter les factures déjà en attente.",
+          ]
+        : []),
       ...(manquants ? [`${pluriel(manquants, "établissement")} sans solde bancaire connu.`] : []),
       ...(visee && !prevu
         ? [`Je ne prévois pas le solde au-delà de 90 jours : pas de chiffre pour le ${frDate(visee)}.`]

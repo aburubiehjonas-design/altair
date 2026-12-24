@@ -249,6 +249,11 @@ describe("trésorerie automatique depuis Pennylane", () => {
     const a = (await poser("y a-t-il des anomalies dans mes chiffres ?")).blocs[0]!;
     expect(a.constats!.some((c) => /trésorerie tendue/.test(c.titre))).toBe(p.breach !== null);
 
+    // Sans salaires connus, aucune durée n'est inventée (C19-174).
+    const tenir = (await poser("combien de temps je peux tenir sans vendre ?")).blocs[0]!;
+    expect(tenir.texte).toContain("durée inconnue, il manque des charges ou des salaires");
+    expect(tenir.texte).toContain("en banque");
+
     const tx = new Map(p.txs.map((t) => [t.id, t]));
     expect(tx.get("1")).toMatchObject({
       category: "ventes_cb",

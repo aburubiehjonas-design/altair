@@ -795,6 +795,14 @@ export function comparaisons(p: PeriodeLue): { avant: Period; avantDit: string; 
       an: sameYearsBack(p.period, 2),
       anDit: "Deux ans avant",
     };
+  // « Le week-end dernier », « de jeudi à samedi » : les mêmes jours de la semaine, jamais un jeudi face à un samedi (C19-171).
+  if (nbJours(p.period) < 7)
+    return {
+      avant: decale(-7),
+      avantDit: "Mêmes jours, la semaine d'avant",
+      an: decale(-364),
+      anDit: "Mêmes jours, un an avant",
+    };
   return {
     avant: previousPeriod(p.period),
     avantDit: "Période d'avant",
