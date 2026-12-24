@@ -11,6 +11,7 @@ import { randomUUID } from "node:crypto";
 import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, lt, lte, ne, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { serviceDayIs } from "@/lib/db/service-day";
+import { serviceDay } from "@/lib/haccp/service-time";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import {
   assertPermission,
@@ -48,7 +49,15 @@ import {
   parseNativeEndpoint,
   sendNativePush,
 } from "@/lib/notify/native-push";
-import { NIGHT_PREF, nightDeferral, NIGHT_SUMMARY_OVER, nightSummary, pushLevel, pushTag } from "@/lib/notify/priority";
+import {
+  FULL_LIST,
+  NIGHT_PREF,
+  nightDeferral,
+  NIGHT_SUMMARY_OVER,
+  nightSummary,
+  pushLevel,
+  pushTag,
+} from "@/lib/notify/priority";
 import { devicesForHref } from "@/lib/notify/devices";
 import { linksToCompany } from "@/lib/notify/company-link";
 import { inSeveralCompanies } from "@/lib/services/core/company-mail";
@@ -268,6 +277,30 @@ export async function dispatchNotification(
   const sms = activeSmsProvider();
   const base = { organizationId, category: cat.code, title };
 
+  // Rappel répété dans la journée (il redonne chaque fois toute la liste) : un seul e-mail par jour et par restaurant, la suite
+  // arrive dans la cloche et sur le téléphone. Une journée HACCP sans saisie envoyait huit e-mails à chaque responsable.
+  const onceADay = FULL_LIST.has(kind);
+  const E = schema.emailOutbox;
+  const mailedToday = new Set(
+    cfg && href && onceADay
+      ? (
+          await dbx
+            .select({ userId: D.userId })
+            .from(D)
+            .innerJoin(E, eq(E.id, D.emailOutboxId))
+            .where(
+              and(
+                eq(D.organizationId, organizationId),
+                eq(D.channel, "email"),
+                ne(E.status, "echec"),
+                serviceDayIs(D.createdAt, serviceDay(now)),
+                sql`${D.payload}->>'kind' = ${kind} and ${D.payload}->>'href' = ${href}`,
+              ),
+            )
+        ).map((r) => r.userId)
+      : [],
+  );
+
   // Leurs liens d'e-mail ouvrent la société de l'alerte.
   const several = cfg
     ? await inSeveralCompanies(
@@ -306,7 +339,7 @@ export async function dispatchNotification(
       res.inApp++;
     } else deliveries.push({ ...base, userId: p.id, channel: "in_app", status: "desactive" });
     // E-mail (seulement si le centre le gère pour ce sujet)
-    if (mailByCentre) {
+    if (mailByCentre && !mailedToday.has(p.id)) {
       if (!want(p.id, "email")) deliveries.push({ ...base, userId: p.id, channel: "email", status: "desactive" });
       else if (!cfg)
         deliveries.push({
@@ -339,6 +372,7 @@ export async function dispatchNotification(
             to: p.email,
             subject: m.subject,
             text: several.has(p.id) ? linksToCompany(text, cfg.appUrl, organizationId) : text,
+            alert: !n.email,
           },
           cfg,
         );
@@ -348,10 +382,11 @@ export async function dispatchNotification(
           channel: "email",
           status: id ? "en_attente" : "echec",
           emailOutboxId: id,
+          payload: onceADay ? { body: "", href, kind } : null,
           error: id
             ? null
             : z.string().email().safeParse(p.email.trim()).success
-              ? "Limite d'envoi d'e-mails atteinte."
+              ? "Limite d'envoi d'e-mails atteinte pour les alertes."
               : "Adresse e-mail invalide.",
         });
         if (id) res.email++;
