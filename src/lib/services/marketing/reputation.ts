@@ -60,6 +60,7 @@ import {
 import { requireEstablishment, resolveEstablishmentScope } from "@/lib/services/core/scope";
 import { establishmentConnection, googleReviewUri } from "@/lib/services/marketing/google-connection";
 import { CHANGE_AVANT_SAISIE, versionTexte } from "@/lib/marketing/version-vue";
+import { garder } from "@/lib/web/saisie-fusion";
 import { DomainError } from "@/lib/errors";
 import { isCalendarDay } from "@/lib/format/date-heure";
 
@@ -762,6 +763,8 @@ export async function assignReview(
   userId: string | null,
   now: Date = new Date(),
   dbx: DB = defaultDb,
+  /** Responsable affiché au moment du geste (« » = personne) : un avis pris entre-temps par un collègue n'est pas repris sans le dire. */
+  vu?: string,
 ) {
   assertPermission(ctx, "reviews.manage");
   const before = await load(ctx, id, dbx);
@@ -772,6 +775,20 @@ export async function assignReview(
       throw new ReviewError("Responsable invalide : il doit pouvoir gérer les avis et accéder à cet établissement.");
   }
   await dbx.transaction(async (tx) => {
+    const [cur] = await tx
+      .select({ to: V.assignedTo, name: schema.users.displayName })
+      .from(V)
+      .leftJoin(schema.users, eq(schema.users.id, V.assignedTo))
+      .where(and(eq(V.id, id), eq(V.organizationId, ctx.organizationId)))
+      .for("update", { of: V });
+    // Déjà fait (double appui) : ni seconde notification, ni seconde ligne au journal.
+    if (cur && cur.to === userId) return;
+    if (vu !== undefined && cur && (cur.to ?? "") !== vu)
+      throw new ReviewError(
+        cur.to
+          ? `${cur.name ?? "Un collègue"} s'occupe déjà de cet avis. Rechargez la page pour le voir.`
+          : "La transmission de cet avis vient d'être retirée. Rechargez la page, puis choisissez.",
+      );
     await tx
       .update(V)
       .set(
@@ -798,7 +815,7 @@ export async function assignReview(
       action: "review.assign",
       entityType: "review",
       entityId: id,
-      before: { assignedTo: before.assignedTo },
+      before: { assignedTo: cur?.to ?? null },
       after: { assignedTo: userId },
     });
   });
@@ -824,12 +841,17 @@ export async function getSettings(ctx: AccessContext, establishmentId: string, d
 export async function saveSettings(
   ctx: AccessContext,
   establishmentId: string,
-  input: { reviewUrl?: string | null; signature?: string | null },
+  input: {
+    reviewUrl?: string | null;
+    signature?: string | null;
+    /** Champs que la personne n'a pas touchés : la valeur enregistrée entre-temps par un collègue est gardée. */
+    inchanges?: ReadonlySet<string>;
+  },
   dbx: DB = defaultDb,
 ) {
   assertPermission(ctx, "reviews.manage");
   await requireEstablishment(ctx, establishmentId, dbx);
-  const v = z
+  const saisie = z
     .object({
       reviewUrl: httpsUrl,
       signature: z
@@ -842,6 +864,13 @@ export async function saveSettings(
     })
     .parse(input);
   await dbx.transaction(async (tx) => {
+    const T = schema.reputationSettings;
+    const [cur] = await tx
+      .select({ reviewUrl: T.reviewUrl, signature: T.signature })
+      .from(T)
+      .where(and(eq(T.establishmentId, establishmentId), eq(T.organizationId, ctx.organizationId)))
+      .for("update");
+    const v = garder(saisie, cur, input.inchanges ?? new Set());
     await tx
       .insert(schema.reputationSettings)
       .values({ establishmentId, organizationId: ctx.organizationId, ...v, updatedBy: ctx.userId })
