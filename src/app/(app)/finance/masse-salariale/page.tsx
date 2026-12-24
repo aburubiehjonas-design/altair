@@ -9,6 +9,8 @@ import { listPayrollBonuses } from "@/lib/services/team/payroll-bonuses";
 import { listEmployees } from "@/lib/services/team/team";
 import { getOperatingResult } from "@/lib/services/steering/reporting";
 import { Alert, Card, CardTitle, Input, PageHeader, Select, tableClass } from "@/components/ui/primitives";
+import { salesArrivals } from "@/lib/services/finance/forecast";
+import { LateSalesAlert } from "@/components/finance/late-sales";
 import { FigureCard, formatFigure } from "@/components/finance/figure";
 import { PayrollTrackingView } from "@/components/finance/payroll-tracking-view";
 import { PayrollSettings } from "@/components/finance/payroll-settings";
@@ -57,6 +59,11 @@ export default async function PayrollSettingsPage({
           return null;
         })
       : Promise.resolve(null);
+  // C19-142 : des ventes pas encore reçues gonflent « Coût du personnel » (charges du mois ÷ ventes reçues).
+  const arrivalsRead =
+    scope.establishmentIds.length && booksPeriod
+      ? salesArrivals(s.ctx, est ? [est.id] : scope.establishmentIds, booksPeriod, today)
+      : Promise.resolve({ late: [], holes: [] });
   const [versions, tr, bonuses, people] = est
     ? await Promise.all([
         getPayrollParameters(s.ctx, est.id),
@@ -74,7 +81,7 @@ export default async function PayrollSettingsPage({
         canBonus ? listEmployees(s.ctx, [est.id]) : Promise.resolve([]),
       ])
     : ([[], null, [], []] as const);
-  const books = await booksRead;
+  const [books, arrivals] = await Promise.all([booksRead, arrivalsRead]);
   const t = typeof tr === "string" ? null : tr;
   const noCoefficient = est !== null && !versions.some((v) => v.employerChargePct !== null);
   const overview = all
@@ -156,6 +163,15 @@ export default async function PayrollSettingsPage({
             lui, des heures du planning et de la pointeuse.
           </p>
         </section>
+      )}
+      {books && books.laborCostRatio.value !== null && (
+        <LateSalesAlert
+          {...arrivals}
+          fromBooks={books.revenueFromBooks === "all"}
+          names={new Map(scope.establishments.map((e) => [e.id, e.name]))}
+          effect="le coût du personnel rapporté aux ventes est sans doute trop élevé"
+          holesEffect="le coût du personnel rapporté aux ventes est trop élevé"
+        />
       )}
       {noCoefficient && (
         <div className="mb-4" data-missing-coefficient>

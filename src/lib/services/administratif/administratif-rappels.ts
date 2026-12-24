@@ -59,7 +59,7 @@ export async function runDocumentReminders(
     .selectDistinct({ org: B.organizationId, est: B.establishmentId })
     .from(B)
     .innerJoin(O, eq(O.id, B.organizationId))
-    .where(and(isNull(B.archivedAt), eq(O.isDemo, false), isNull(O.suspendedAt), near));
+    .where(and(isNull(B.archivedAt), eq(O.isDemo, false), isNull(O.suspendedAt), isNull(O.deletedAt), near));
   const suite = chacun("papiers à renouveler");
   for (const p of places) {
     try {

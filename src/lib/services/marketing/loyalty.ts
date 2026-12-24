@@ -114,6 +114,14 @@ export async function saveProgram(ctx: AccessContext, input: ProgramInput, dbx: 
   return row!;
 }
 
+/** Ce que le client lit sur sa carte a-t-il changé ? */
+export const programVisiblyChanged = (a: Program | null, b: Program) =>
+  !!a &&
+  (a.active !== b.active ||
+    a.visitsPerReward !== b.visitsPerReward ||
+    a.rewardLabel !== b.rewardLabel ||
+    a.startsOn !== b.startsOn);
+
 /** Compteurs bruts par client d'un établissement (clients non anonymisés), éventuellement limités à certains clients. */
 async function counts(organizationId: string, program: Program, today: string, customerIds: string[] | null, dbx: DB) {
   const r = schema.reservations,

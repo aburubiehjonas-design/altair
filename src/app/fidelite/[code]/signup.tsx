@@ -11,6 +11,13 @@ export function SignupForm({ code }: { code: string }) {
     message: null,
   });
   const keptSubmit = useKeptSubmit(state, action);
+  // Fiche déjà connue : le message remplace le formulaire, sinon le client le renvoie sans fin (C04-118).
+  if (state.status === "done")
+    return (
+      <div role="status" data-signup-done>
+        <Alert tone="info" title={state.message ?? "C'est noté."} />
+      </div>
+    );
   return (
     <form action={action} onSubmit={keptSubmit} className="space-y-3" data-loyalty-signup>
       <input type="hidden" name="code" value={code} />
@@ -41,7 +48,7 @@ export function SignupForm({ code }: { code: string }) {
         <input type="checkbox" name="consentEmail" value="1" className="mt-0.5 h-5 w-5 shrink-0" />
         <span>Je veux recevoir les nouvelles du restaurant par e-mail (facultatif)</span>
       </label>
-      {state.message && <Alert tone={state.status === "done" ? "info" : "danger"} title={state.message} />}
+      {state.message && <Alert tone="danger" title={state.message} />}
       <Button type="submit" className="h-11 w-full" disabled={pending}>
         {pending ? "…" : "Créer ma carte"}
       </Button>

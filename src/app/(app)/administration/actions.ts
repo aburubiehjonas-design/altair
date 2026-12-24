@@ -31,7 +31,7 @@ async function run<T>(fn: () => Promise<T>, ok: string | ((r: T) => string)): Pr
   } catch (e) {
     if (e instanceof SharedSettingError) return { status: "error", message: e.message };
     if (e instanceof PermissionDeniedError)
-      return { status: "error", message: "Vous n'avez pas le droit de faire cette modification." };
+      return { status: "error", message: "Votre accès ne permet pas cette modification. Demandez à la direction." };
     if (e instanceof ZodError) return { status: "error", message: e.issues.map((i) => i.message).join(" · ") };
     if (
       e instanceof Error &&

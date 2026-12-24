@@ -9,6 +9,7 @@ import { todayParis } from "@/lib/web/scope";
 import { Badge, Card, EmptyState, PageHeader } from "@/components/ui/primitives";
 import { loadScope } from "../scope-data";
 import { pluriel } from "@/lib/format/pluriel";
+import { lienEtablissement } from "@/lib/web/lien-etablissement";
 
 export const metadata: Metadata = { title: "Newsletter" };
 const stamp = (d: Date) =>
@@ -31,6 +32,7 @@ export default async function MarketingPage({
         ? segmentCounts(s.ctx, scope.establishments[0]!.id, today)
         : Promise.resolve(null),
   ]);
+  const est = scope.selection !== "all" ? scope.selection : null;
   return (
     <>
       <PageHeader
@@ -40,7 +42,7 @@ export default async function MarketingPage({
         actions={
           manage ? (
             <Link
-              href="/marketing/nouvelle"
+              href={lienEtablissement("/marketing/nouvelle", est)}
               className="inline-flex h-11 items-center gap-1.5 rounded-btn bg-accent shadow-accent hover:bg-accent-strong px-4 text-sm font-semibold text-white lg:h-10"
             >
               <Plus className="h-4 w-4" aria-hidden />
@@ -114,7 +116,10 @@ export default async function MarketingPage({
           title="Aucune campagne pour l'instant"
           action={
             manage ? (
-              <Link href="/marketing/nouvelle" className="text-sm text-accent hover:underline">
+              <Link
+                href={lienEtablissement("/marketing/nouvelle", est)}
+                className="text-sm text-accent hover:underline"
+              >
                 Préparer une campagne
               </Link>
             ) : undefined

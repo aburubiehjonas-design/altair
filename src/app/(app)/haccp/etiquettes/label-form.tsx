@@ -432,13 +432,15 @@ function CheckSheet({
   const [allPreparers, setAllPreparers] = useState(false);
   const [copies, setCopies] = useState(1);
   const [service, setService] = useState<"midi" | "soir">(defaultService);
+  // La date de l'étiquette suit le jour choisi : elle restait calculée sur aujourd'hui (C01-137).
+  const [day, setDay] = useState(today);
   const [originalDlc, setOriginalDlc] = useState("");
   const [dateKind, setDateKind] = useState<OriginalDateKind>("dlc");
   const [more, setMore] = useState(false);
   const n = kind === "temoin" ? 5 : days.trim() === "" ? null : Number(days);
   const preview = labelDlc({
     kind,
-    day: today,
+    day: day || today,
     days: n === null || Number.isNaN(n) ? null : n,
     originalDlc: originalDlc || null,
     originalDateKind: originalDlc ? dateKind : null,
@@ -447,7 +449,9 @@ function CheckSheet({
   const listed = allPreparers ? preparers : preparers.filter((p) => p.today || p.name === preparer).slice(0, 12);
   const needPreparer = !me && !preparer;
   const big = "h-12 text-base";
-  const error = state.status === "error" ? state.message : null;
+  // Le refus d'un produit précédent ne s'affiche pas sur celui qu'on vient d'ouvrir.
+  const [before] = useState(state);
+  const error = state.status === "error" && state !== before ? state.message : null;
   const print = (f: FormData) => {
     if (preparer) saveLastPreparer(preparer);
     dispatch(f);
@@ -692,7 +696,15 @@ function CheckSheet({
           <div className="mt-3 grid grid-cols-2 gap-3">
             <div>
               <Label htmlFor="lb-day">{labelStartTitle(kind)}</Label>
-              <Input id="lb-day" name="day" type="date" defaultValue={today} max={today} className={big} />
+              <Input
+                id="lb-day"
+                name="day"
+                type="date"
+                value={day}
+                onChange={(e) => setDay(e.target.value)}
+                max={today}
+                className={big}
+              />
             </div>
             {fromItems(kind) ? (
               <>

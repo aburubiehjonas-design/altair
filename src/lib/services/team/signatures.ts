@@ -8,7 +8,7 @@
  */
 import { sansAccent } from "@/lib/format/sans-accent";
 import { randomBytes, randomInt, timingSafeEqual } from "node:crypto";
-import { and, desc, eq, gt, lt, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, inArray, lt, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { organisationOuverte } from "@/lib/services/core/access";
@@ -475,7 +475,9 @@ export async function runSignatureReminders(
           .from(schema.employees)
           .where(eq(schema.employees.id, r.employeeId));
         const to = currentEmail(e?.email);
-        if (!to) return;
+        // Rien ne partirait : le lien déjà reçu reste valable et la relance n'est pas comptée (C02-102).
+        if (!to || !z.string().email().safeParse(to).success || !(await mailQuotaLeft(r.organizationId, cfg, dbx)))
+          return;
         const [o] = await dbx
           .select({ name: schema.organizations.name })
           .from(schema.organizations)
@@ -595,11 +597,17 @@ export async function mySignatures(ctx: AccessContext, dbx: DB = defaultDb) {
     .from(schema.signatureRequests)
     .innerJoin(schema.employees, eq(schema.employees.id, schema.signatureRequests.employeeId))
     .where(
-      and(eq(schema.signatureRequests.organizationId, ctx.organizationId), eq(schema.employees.userId, ctx.userId)),
+      and(
+        eq(schema.signatureRequests.organizationId, ctx.organizationId),
+        eq(schema.employees.userId, ctx.userId),
+        // Avant le plafond : des demandes annulées ne cachent pas un document à signer.
+        inArray(schema.signatureRequests.status, ["en_attente", "signe"]),
+      ),
     )
-    .orderBy(desc(schema.signatureRequests.createdAt))
+    // Ce qui reste à signer d'abord (« en_attente » avant « signe »).
+    .orderBy(asc(schema.signatureRequests.status), desc(schema.signatureRequests.createdAt))
     .limit(30);
-  return rows.filter((r) => r.status === "en_attente" || r.status === "signe");
+  return rows;
 }
 
 async function resolve(loc: Locator, dbx: DB): Promise<Row> {
@@ -733,7 +741,7 @@ export async function sendSignatureCode(loc: Locator, meta: Meta, dbx: DB = defa
       .returning({ id: schema.signatureRequests.id });
     if (!done)
       throw new SignatureError("Un code vient d'être envoyé : patientez une minute avant d'en demander un autre.");
-    await enqueueMail(
+    const queued = await enqueueMail(
       tx,
       r.organizationId,
       {
@@ -744,6 +752,11 @@ export async function sendSignatureCode(loc: Locator, meta: Meta, dbx: DB = defa
       },
       cfg,
     );
+    // Sans e-mail en file, le code n'est pas dit envoyé et ne compte pas parmi les cinq (C02-102).
+    if (!queued)
+      throw new SignatureError(
+        "Le code n'a pas pu partir. Réessayez plus tard, ou demandez à votre responsable de vérifier votre e-mail.",
+      );
   });
   return { organizationId: r.organizationId, email: maskEmail(r.signerEmail) };
 }

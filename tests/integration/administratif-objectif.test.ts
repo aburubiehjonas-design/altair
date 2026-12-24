@@ -78,6 +78,18 @@ beforeAll(async () => {
 afterAll(() => pool.end());
 
 describe("Objectif du mois", () => {
+  it("un congé noté dans HACCP ne porte pas d'objectif (C19-134)", async () => {
+    const h = schema.haccpDaySettings;
+    await db.insert(h).values({
+      organizationId: A.ctx.organizationId,
+      establishmentId: est,
+      closures: [{ from: "2027-02-01", to: "2027-02-06", label: "Travaux" }],
+    });
+    const o = await objectiveMonth(A.ctx, est, "2027-02", TODAY);
+    // Vingt-quatre jours hors dimanche, moins six jours de travaux.
+    expect(o.openDays).toBe(18);
+    await db.delete(h).where(eq(h.establishmentId, est));
+  });
   it("un montant TTC suffit : HT d'après la TVA des ventes, jours, couverts", async () => {
     expect((await objectiveMonth(A.ctx, est, "2026-12", TODAY)).goal).toBeNull();
     await saveObjective(A.ctx, est, { month: "2026-12", revenueTtc: "33 000", covers: "" }, TODAY);
@@ -124,13 +136,23 @@ describe("Objectif du mois", () => {
   });
   it("semaine et bilan : objectif et ventes portent sur les mêmes jours", async () => {
     const w = await weekReview(A.ctx, est, "2026-12-16", TODAY);
-    expect(w).toMatchObject({ from: "2026-12-14", to: "2026-12-20", partial: false });
+    expect(w).toMatchObject({ from: "2026-12-14", to: "2026-12-20", partial: false, restFrom: "2026-12-21" });
     expect(w.totals.sales).toBe("6600.00");
     const m = await monthReview(A.ctx, est, "2026-12", TODAY);
     expect(m).toMatchObject({ partial: true, until: "2026-12-21" });
     expect(m.totals.sales).toBe("19800.00");
     expect(Number(m.totals.goal)).toBeLessThan(33000);
     expect((await monthReview(A.ctx, est, "2026-11", TODAY)).totals.goal).toBeNull();
+  });
+  it("bilan d'un mois en cours : comparé aux mêmes jours de semaine, un an avant (C19-135)", async () => {
+    const company = (await createCompany(A.ctx, { legalName: "Un an SAS" })).id;
+    const place = (await createEstablishment(A.ctx, { companyId: company, name: "Un an" })).id;
+    const open = (from: string, to: string) => daysBetween(from, to).filter((d) => isoWeekday(d) !== 7);
+    await sell(open("2025-12-02", "2025-12-31"), place);
+    await sell(open("2026-12-01", "2026-12-21"), place);
+    const m = await monthReview(A.ctx, place, "2026-12", TODAY);
+    // Mardi 1er au lundi 21 face au mardi 2 au lundi 22 : dix-huit jours ouverts des deux côtés.
+    expect(m).toMatchObject({ yearBefore: "19800.00", yearGrowth: "0.0" });
   });
   it("bilan : un mois d'avant importé en cours de route n'est pas comparé (C05-042)", async () => {
     // Ventes importées depuis le 1er octobre : novembre se compare à octobre.
@@ -259,5 +281,32 @@ describe("PDF et envois", () => {
     expect(await runObjectiveSendings("2026-12-28", "09:00")).toEqual({ sent: 0, skipped: 0 });
     await sell(["2026-12-26"], shut);
     expect(await runObjectiveSendings("2026-12-28", "09:05")).toEqual({ sent: 1, skipped: 0 });
+  });
+  it("boîte d'envoi coupée le lundi : l'envoi attend trois jours au lieu d'être perdu (C05-054)", async () => {
+    const O = schema.organizations;
+    const cut = (suspendedAt: Date | null) => db.update(O).set({ suspendedAt }).where(eq(O.id, A.ctx.organizationId));
+    const company = (await createCompany(A.ctx, { legalName: "Boîte coupée SAS" })).id;
+    const place = (await createEstablishment(A.ctx, { companyId: company, name: "Bistrot boîte coupée" })).id;
+    await saveObjectiveSendings(
+      A.ctx,
+      place,
+      { week: true, review: false, plan: false, recipients: [A.ctx.userId] },
+      "2027-02-03",
+    );
+    await sell(daysBetween("2027-02-01", "2027-02-28"), place);
+    const mine = async () => (await mails()).filter((m) => m.subject.endsWith("Bistrot boîte coupée")).length;
+    await cut(new Date());
+    await runObjectiveSendings("2027-02-08", "09:00");
+    expect(await mine()).toBe(0);
+    await cut(null);
+    await runObjectiveSendings("2027-02-09", "09:00");
+    expect(await mine()).toBe(1);
+    // Coupée plus de trois jours : la période est passée, rien ne part en retard.
+    await cut(new Date());
+    await runObjectiveSendings("2027-02-15", "09:00");
+    await runObjectiveSendings("2027-02-19", "09:00");
+    await cut(null);
+    await runObjectiveSendings("2027-02-20", "09:00");
+    expect(await mine()).toBe(1);
   });
 });

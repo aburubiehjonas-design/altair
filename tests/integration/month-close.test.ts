@@ -166,8 +166,11 @@ describe("RH › Fin de mois", () => {
   });
 
   it("envoi enregistré en version, corrections montrées ensuite, nouvel envoi = version 2", async () => {
-    const v1 = await closeMonth(A.ctx, { establishmentId: est, month: "2026-11", note: "Envoyé par e-mail" });
-    expect(v1.version).toBe(1);
+    // C02-103 : double appui sur « Marquer comme envoyé », une seule version.
+    const envoi = { establishmentId: est, month: "2026-11", note: "Envoyé par e-mail" };
+    const [v1, again] = await Promise.all([closeMonth(A.ctx, envoi), closeMonth(A.ctx, envoi)]);
+    expect(v1!.version).toBe(1);
+    expect(again!.id).toBe(v1!.id);
     expect(v1.openChecks).toEqual([
       "Heures non confirmées",
       "Sous contrat, sans heure ni absence",

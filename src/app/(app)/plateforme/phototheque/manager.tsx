@@ -114,7 +114,10 @@ export function LibraryManager({
   const allFolders = folders.some((f) => f.folder === "")
     ? folders
     : [...folders, { folder: "", label: "Sans catégorie", count: 0 }];
-  const [moveTo, setMoveTo] = useState(allFolders[0]?.folder ?? "");
+  const [chosen, setMoveTo] = useState<string | null>(null);
+  // Catégorie choisie puis supprimée : la liste revient à la première, l'envoi aussi (jamais une catégorie qui n'existe plus).
+  const moveTo = allFolders.some((f) => f.folder === chosen) ? chosen! : (allFolders[0]?.folder ?? "");
+  const hidden = searching ? selected.size - shown.filter((p) => selected.has(p.id)).length : 0;
 
   const run = (action: (f: FormData) => Promise<LibraryManageState>, fd: FormData, after?: () => void) => {
     start(async () => {
@@ -123,8 +126,9 @@ export function LibraryManager({
       if (r.ok) {
         setOpen(null);
         after?.();
-        router.refresh();
       }
+      // Après un refus aussi : ce qui a changé ailleurs (catégorie supprimée) apparaît tout de suite.
+      router.refresh();
     });
   };
   const toggle = (ids: string[], on: boolean) =>
@@ -357,6 +361,7 @@ export function LibraryManager({
         >
           <span className="text-sm font-semibold">
             {selected.size} cochée{selected.size > 1 ? "s" : ""}
+            {hidden > 0 && <span className="font-normal text-muted"> dont {hidden} hors recherche</span>}
           </span>
           <Select
             value={moveTo}

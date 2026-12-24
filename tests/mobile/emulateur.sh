@@ -39,7 +39,8 @@ fermer_anr() {
   if grep -qiE "isn.t responding|aerr_wait" <<<"$xml"; then
     local b; b="$(grep -oE '<node[^>]*(resource-id="android:id/aerr_wait"|text="(Wait|Attendre)")[^>]*>' <<<"$xml" | grep -oE 'bounds="\[[0-9]+,[0-9]+\]\[[0-9]+,[0-9]+\]"' | head -1 || true)"
     if [[ -n "$b" ]]; then
-      read -r x1 y1 x2 y2 < <(grep -oE '[0-9]+' <<<"$b" | tr '\n' ' ')
+      # « tr » ôte le dernier saut de ligne : « read » lit bien les quatre nombres mais rend une erreur, qui arrêtait tout (set -e).
+      read -r x1 y1 x2 y2 < <(grep -oE '[0-9]+' <<<"$b" | tr '\n' ' ') || true
       adb shell input tap $(((x1 + x2) / 2)) $(((y1 + y2) / 2)) || true
     else
       adb shell input keyevent KEYCODE_BACK || true

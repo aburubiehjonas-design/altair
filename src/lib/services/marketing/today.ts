@@ -23,6 +23,7 @@ import {
 import { brokenPublishedReplies } from "@/lib/services/marketing/review-autopublish";
 import { listGroupBookings } from "@/lib/services/marketing/group-bookings";
 import { getMetaStatus, listPosts, pendingApprovalCount } from "@/lib/services/marketing/social";
+import { LATE_APPROVAL_DAYS, failedPosts, failedPostsAlert } from "@/lib/services/marketing/social-suivi";
 
 const V = schema.reviews,
   P = schema.reviewPublications;
@@ -123,8 +124,11 @@ export async function marketingToday(
 
   // Réseaux sociaux (droit Marketing) : prochaines publications, à valider, connexion Meta.
   const posts = social
-    ? (await listPosts(ctx, [est.id], today, addDaysIso(today, 13), dbx))
-        .filter((p) => p.scheduledAt.getTime() >= now.getTime() && ["a_valider", "planifie"].includes(p.status))
+    ? (await listPosts(ctx, [est.id], addDaysIso(today, -LATE_APPROVAL_DAYS), addDaysIso(today, 13), dbx))
+        // À valider dont l'heure est passée : comptée dans le titre, donc montrée aussi.
+        .filter(
+          (p) => p.status === "a_valider" || (p.status === "planifie" && p.scheduledAt.getTime() >= now.getTime()),
+        )
         .slice(0, 3)
     : [];
   const toApprove = social ? await pendingApprovalCount(ctx, [est.id], dbx) : 0;
@@ -180,6 +184,9 @@ export async function marketingToday(
     });
   else if (meta && meta.state !== "connected")
     alerts.push({ tone: "warning", text: "Instagram / Facebook non reliés.", href: "/administration/connexions" });
+
+  const failedAlert = social ? failedPostsAlert(await failedPosts(ctx, est.id, now, dbx), est.id) : null;
+  if (failedAlert) alerts.push(failedAlert);
 
   // Publicité en lecture (v0.639) : budget prévu dépassé ou presque, accès Meta en erreur ou bientôt expiré.
   const ads = social ? (await adsOverview(ctx, est.id, today, dbx, now)).meta : null;

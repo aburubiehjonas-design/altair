@@ -27,7 +27,11 @@ export function UnsubscribeView() {
   const [essai, setEssai] = useState(0);
   const [pending, start] = useTransition();
   useEffect(() => {
-    if (token) unsubscribeInfoAction(token).then(setInfo, () => setIllisible(true));
+    if (token)
+      unsubscribeInfoAction(token).then(
+        (r) => (r === "erreur" ? setIllisible(true) : setInfo(r)),
+        () => setIllisible(true),
+      );
   }, [token, essai]);
   if (illisible)
     return (

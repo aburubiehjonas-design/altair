@@ -84,7 +84,7 @@ export const SUB_PAGES: Partial<Record<CategoryTone, readonly SubPage[]>> = {
     page("/achats/mercuriales/recues", "Mercuriales reçues par e-mail", "stock.view"),
     page("/achats/mercuriales/categories", "Catégories de produits", "purchases.view", ["famille de produits"]),
     page("/achats/mercuriales/photos", "Photos des produits en lot", "purchases.view"),
-    page("/achats/etablissements", "Comparer les achats des établissements", "purchases.view", [
+    page("/achats/etablissements", "Comparer les achats des établissements", "stock.view", [
       "comparer les restaurants",
     ]),
     page("/fournisseurs/importer", "Importer mes fournisseurs et mes articles", "purchases.manage"),
@@ -169,6 +169,10 @@ export const SUB_PAGES: Partial<Record<CategoryTone, readonly SubPage[]>> = {
   ],
   administratif: [
     page("/administratif/postes/nouvelle", "Écrire une fiche de poste", "compliance.manage"),
+    page("/administratif/pannes/couts", "Coûts de réparation", "maintenance.view", [
+      "dépenses de réparation",
+      "réparateur",
+    ]),
     page("/maintenance/panne", "Signaler une panne", "maintenance.report", [
       "en panne",
       "ne marche plus",

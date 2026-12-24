@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { ActionForm } from "@/components/ui/action-form";
 import { cn } from "@/components/ui/cn";
+import { pluriel } from "@/lib/format/pluriel";
 import { calmBanner, dueLabel, type NowKind, type NowState, type NowTask } from "@/lib/haccp/now";
 import type { HaccpNow } from "@/lib/services/haccp/haccp-now";
 import { markOpenTodayAction } from "./actions";
@@ -123,7 +124,11 @@ export function NowCard({
                 <NextRow key={t.key} t={t} nowHHMM={now.nowHHMM} canRecord={canRecord} />
               ))}
             </ul>
-            {rest.length > 3 && <p className="px-4 pb-3 pt-1 text-xs text-muted">+ {rest.length - 3} plus tard</p>}
+            {rest.length > 3 && (
+              <p className="px-4 pb-3 pt-1 text-xs text-muted">
+                + {pluriel(rest.length - 3, "autre tâche", "autres tâches")}
+              </p>
+            )}
           </div>
         )}
       </section>
@@ -205,7 +210,11 @@ export function NowCard({
               <NextRow key={t.key} t={t} nowHHMM={now.nowHHMM} canRecord={canRecord} />
             ))}
           </ul>
-          {rest.length > 4 && <p className="px-4 pb-3 pt-1 text-xs text-muted">+ {rest.length - 4} plus tard</p>}
+          {rest.length > 4 && (
+            <p className="px-4 pb-3 pt-1 text-xs text-muted">
+              + {pluriel(rest.length - 4, "autre tâche", "autres tâches")}
+            </p>
+          )}
         </div>
       )}
     </section>

@@ -19,7 +19,7 @@ export interface EmployeeTransfer {
  */
 export async function employeeTransfers(
   organizationId: string,
-  dbx: DB,
+  dbx: Pick<DB, "select">,
   employeeId?: string,
 ): Promise<EmployeeTransfer[]> {
   const A = schema.auditLog;

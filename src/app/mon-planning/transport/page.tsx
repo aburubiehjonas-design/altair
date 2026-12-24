@@ -113,6 +113,7 @@ export default async function MyTransport() {
               confirmLabel: "Je n'ai plus d'abonnement",
             }}
             className="mt-2 space-y-0"
+            buttonClass="min-h-11 rounded-xl border border-border bg-surface px-3 text-xs font-semibold text-muted shadow-xs hover:border-border-strong hover:bg-surface-2 hover:text-fg"
           />
         )}
       </section>

@@ -11,7 +11,7 @@ export async function setItemPhotoAction(_p: FormState, f: FormData): Promise<Fo
   f = asForm(f);
   const s = await requirePage();
   if (!hasPermission(s.ctx, "stock.manage") && !hasPermission(s.ctx, "purchases.manage"))
-    return { status: "error", message: "Vous n'avez pas le droit de modifier ce produit." };
+    return { status: "error", message: "Votre accès ne permet pas de changer ce produit. Demandez à la direction." };
   const id = String(f.get("id") ?? "");
   const remove = String(f.get("remove") ?? "") === "1";
   try {

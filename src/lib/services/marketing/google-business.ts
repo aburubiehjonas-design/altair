@@ -670,7 +670,14 @@ export async function syncGoogleReviews(
         .set({
           lastError: error,
           lastSyncAt: now,
-          ...(alert ? { publicConfig: { ...prev, accessAlertAt: now.toISOString() } satisfies GoogleEstConfig } : {}),
+          ...(alert
+            ? {
+                publicConfig: {
+                  ...(mine.publicConfig as GoogleEstConfig),
+                  accessAlertAt: now.toISOString(),
+                } satisfies GoogleEstConfig,
+              }
+            : {}),
         })
         .where(eq(C.id, conn.id));
       if (alert)

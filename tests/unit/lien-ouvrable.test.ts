@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { permissionsForModuleRoles } from "@/lib/auth/module-roles";
 import { lienOuvrable, PAGES_RESERVEES } from "@/lib/auth/lien-ouvrable";
 
 describe("liens vers une page réservée", () => {
@@ -22,5 +23,16 @@ describe("liens vers une page réservée", () => {
   it("ne propose rien quand aucune page ne s'ouvre", () => {
     expect(lienOuvrable({ role: "viewer", permissions: new Set() }, "/pointeuse/emargement?e=1")).toBeNull();
     expect(lienOuvrable("accountant", "/pointeuse/borne?e=1")).toBeNull();
+  });
+  it("comptes limités à un seul module : aucun lien vers les avis, l'équipe ou le stock (C08-081)", () => {
+    const seul = (code: "marketing" | "finance") => ({
+      role: "module" as const,
+      permissions: new Set(permissionsForModuleRoles({ [code]: "modification" })),
+    });
+    for (const page of ["/reputation", "/reputation/photos", "/reputation/actualites?e=1", "/facebook/avis"])
+      expect(lienOuvrable(seul("marketing"), page), page).toBeNull();
+    for (const page of ["/planning", "/stocks/ratio-matiere"])
+      expect(lienOuvrable(seul("finance"), page), page).toBeNull();
+    expect(lienOuvrable(seul("finance"), "/finance/benefice")).toBe("/finance/benefice");
   });
 });

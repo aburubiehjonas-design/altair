@@ -22,8 +22,7 @@ import { listFryers, routineStats } from "@/lib/services/haccp/haccp-routines";
 import { traceStats } from "@/lib/services/haccp/haccp-trace";
 import { dayTasks } from "@/lib/services/steering/tasks";
 import { openedProductsWatch } from "@/lib/services/haccp/haccp-opened";
-import { Card, CardTitle, EmptyState, PageHeader } from "@/components/ui/primitives";
-import { PhoneMore } from "@/components/ui/phone-more";
+import { EmptyState, PageHeader } from "@/components/ui/primitives";
 import { loadScope } from "../scope-data";
 import { EstablishmentPicker } from "@/components/ui/establishment-picker";
 import { ModuleTiles, lateModules, unusedTiles } from "./module-tiles";
@@ -40,6 +39,9 @@ import { haccpStarterFacts } from "@/lib/services/haccp/haccp-starter";
 import { starterNeeded } from "@/lib/haccp/starter";
 import { StarterCard } from "./starter-card";
 import { MoreLinks } from "./more-links";
+import { OpenedCard } from "./opened-card";
+import { nonConformLink } from "@/lib/haccp/non-conform";
+import { serviceDay } from "@/lib/haccp/service-time";
 
 export const metadata: Metadata = { title: "HACCP" };
 
@@ -101,7 +103,11 @@ export default async function HaccpPage({
   }
   const showStarter = starterNeeded(starter);
   const q = `?e=${cur.id}`;
-  const nc = (board[0]?.nonConform7d ?? 0) + rt.nonConform7d + tr.nonConform7d;
+  const nc = nonConformLink(
+    { ...board[0]?.nonConform, ...rt.nonConform, ...tr.nonConform },
+    cur.id,
+    serviceDay(new Date()),
+  );
   const hide = unusedTiles(grid, fryers.length);
   return (
     <>
@@ -165,12 +171,12 @@ export default async function HaccpPage({
               : []),
             { href: `/haccp/allergenes${q}`, title: "Allergènes", hint: "Réponse par plat", icon: Wheat, alert: false },
             // Visibles seulement quand ils demandent quelque chose (H-02).
-            ...(nc > 0
+            ...(nc
               ? [
                   {
-                    href: `/haccp/temperatures${q}&nc=1`,
-                    title: "Hors plage",
-                    hint: `${nc} sur 7 jours`,
+                    href: nc.href,
+                    title: `Non conformes : ${nc.total} sur 7 jours`,
+                    hint: nc.hint,
                     icon: ShieldAlert,
                     alert: true,
                   },
@@ -241,39 +247,7 @@ export default async function HaccpPage({
             },
           ]}
         />
-        {opened.length > 0 && (
-          <Card id="entames">
-            <CardTitle>{`Entamés et préparations à DLC (${opened.length})`}</CardTitle>
-            <PhoneMore count={opened.length} step={10}>
-              <ul className="divide-y divide-border/60 text-sm">
-                {opened.map((o) => (
-                  <li key={o.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
-                    <span>
-                      <span className="font-medium">{o.productionName ?? o.productLabel}</span>
-                      <span className="ml-2 text-xs text-muted">
-                        {o.usage === "production"
-                          ? "préparation"
-                          : o.usage === "decongelation"
-                            ? "décongelé"
-                            : "entamé"}{" "}
-                        · DLC {o.dlc.split("-").reverse().join("/")}
-                      </span>
-                    </span>
-                    <span
-                      className={`text-xs font-semibold ${o.status === "demain" ? "text-muted" : o.status === "aujourdhui" ? "text-warning" : "text-danger"}`}
-                    >
-                      {o.status === "depassee"
-                        ? "DLC dépassée"
-                        : o.status === "aujourdhui"
-                          ? "DLC aujourd'hui"
-                          : "DLC demain"}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            </PhoneMore>
-          </Card>
-        )}
+        <OpenedCard opened={opened} />
       </div>
     </>
   );

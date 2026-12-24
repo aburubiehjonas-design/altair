@@ -400,7 +400,10 @@ export interface RcWeekCredit {
   creditMin: number;
 }
 export interface RcCounters {
+  /** Réglage du restaurant aujourd'hui. */
   enabled: boolean;
+  /** Compteur à montrer : réglage actif, ou repos déjà acquis, pris ou repris. */
+  shown: boolean;
   acquiredMin: number;
   takenMin: number;
   adjustmentsMin: number;
@@ -442,6 +445,7 @@ export function computeRc(input: {
   weeks: readonly RcWeek[];
   absences: readonly LeaveAbsence[];
   adjustments: readonly LeaveAdjustment[];
+  /** Réglage du jour. Les semaines reçues sont déjà celles qui donnent du repos : le décocher n'efface pas le passé (C02-098). */
   overtimeAsRest: boolean;
   today: string;
 }): RcCounters {
@@ -449,24 +453,22 @@ export function computeRc(input: {
   const since = (d: string) => settledOn === null || d > settledOn;
   const weeks: RcWeekCredit[] = [];
   let acquired = 0;
-  if (input.overtimeAsRest) {
-    for (const w of input.weeks) {
-      if (addDays(w.monday, 6) >= input.today || !since(addDays(w.monday, 6))) continue;
-      // Seules les semaines couvertes par un contrat avec durée (pas un extra) créditent du repos.
-      const contractMin =
-        contractWeekMin(input.contracts, addDays(w.monday, 6)) ?? contractWeekMin(input.contracts, w.monday);
-      if (contractMin === null) continue;
-      const sunday = addDays(w.monday, 6);
-      const leaveMin = paidLeaveThresholdMinutes(
-        contractMin,
-        input.absences.filter((a) => a.kind === "conge_paye" && a.date >= w.monday && a.date <= sunday),
-        w.workedDates ?? [],
-      );
-      const r = overtimeRestMinutes(w.workedMin, contractMin, leaveMin);
-      if (r.creditMin > 0) {
-        weeks.push({ monday: w.monday, workedMin: w.workedMin, ...r });
-        acquired += r.creditMin;
-      }
+  for (const w of input.weeks) {
+    if (addDays(w.monday, 6) >= input.today || !since(addDays(w.monday, 6))) continue;
+    // Seules les semaines couvertes par un contrat avec durée (pas un extra) créditent du repos.
+    const contractMin =
+      contractWeekMin(input.contracts, addDays(w.monday, 6)) ?? contractWeekMin(input.contracts, w.monday);
+    if (contractMin === null) continue;
+    const sunday = addDays(w.monday, 6);
+    const leaveMin = paidLeaveThresholdMinutes(
+      contractMin,
+      input.absences.filter((a) => a.kind === "conge_paye" && a.date >= w.monday && a.date <= sunday),
+      w.workedDates ?? [],
+    );
+    const r = overtimeRestMinutes(w.workedMin, contractMin, leaveMin);
+    if (r.creditMin > 0) {
+      weeks.push({ monday: w.monday, workedMin: w.workedMin, ...r });
+      acquired += r.creditMin;
     }
   }
   let taken = 0,
@@ -489,6 +491,7 @@ export function computeRc(input: {
     .toNumber();
   return {
     enabled: input.overtimeAsRest,
+    shown: input.overtimeAsRest || acquired !== 0 || adj !== 0 || taken !== 0,
     acquiredMin: acquired,
     takenMin: taken,
     adjustmentsMin: adj,

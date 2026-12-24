@@ -27,7 +27,7 @@ export async function bulkOffersAction(
         : kind === "category"
           ? { kind, category: String(value ?? "") }
           : null;
-  if (!op) return { ok: false, error: "Action inconnue." };
+  if (!op) return { ok: false, error: "Action non reconnue : rechargez la page, puis recommencez." };
   try {
     const r = await bulkOffers(s.ctx, (ids ?? []).map(String), op);
     revalidatePath("/achats", "layout");
@@ -53,7 +53,7 @@ export async function bulkOffersAction(
         ok: false,
         error:
           e instanceof PermissionDeniedError && !(e instanceof SharedSettingError)
-            ? "Vous n'avez pas le droit de faire cette modification."
+            ? "Votre accès ne permet pas cette modification. Demandez à la direction."
             : e.message,
       };
     console.error("[mercuriales] action en lot", e);

@@ -63,7 +63,6 @@ const GOOGLE_SECTIONS = {
   openInfo: "le statut d'ouverture",
   labels: "les libellés",
 } as const;
-const PLURAL: readonly string[] = ["categories", "phone", "hours", "specialHours", "labels"];
 const all = (f: FormData, k: string) => f.getAll(k).map((v) => String(v));
 
 /** Formulaire d'une partie → changement à envoyer (seulement cette partie). */
@@ -122,7 +121,8 @@ export async function saveGoogleSectionAction(_p: FormState, f: FormData): Promi
   f = asForm(f);
   const s = await requirePage("marketing.manage");
   const section = str(f, "section") as GoogleSection;
-  if (!Object.hasOwn(GOOGLE_SECTIONS, section)) return { status: "error", message: "Partie de la fiche inconnue." };
+  if (!Object.hasOwn(GOOGLE_SECTIONS, section))
+    return { status: "error", message: "Partie de la fiche non reconnue : rechargez la page." };
   const est = str(f, "establishmentId");
   if ((SENSITIVE_PARTS as readonly string[]).includes(section) && str(f, "confirm") !== "1")
     return {
@@ -149,7 +149,7 @@ export async function saveGoogleSectionAction(_p: FormState, f: FormData): Promi
       status: fbNote.startsWith(" Mais") ? "error" : "success",
       message:
         (r.sent.length
-          ? `Seulement ${GOOGLE_SECTIONS[section]} envoyé${PLURAL.includes(section) ? "s" : ""} à Google. Google peut mettre quelques minutes à l'afficher, parfois après son propre contrôle.`
+          ? `Envoyé à Google : ${GOOGLE_SECTIONS[section]}, rien d'autre. Google peut mettre quelques minutes à l'afficher, parfois après son propre contrôle.`
           : `Rien n'avait changé pour ${GOOGLE_SECTIONS[section]} : rien n'est envoyé à Google.`) + fbNote,
     };
   } catch (e) {

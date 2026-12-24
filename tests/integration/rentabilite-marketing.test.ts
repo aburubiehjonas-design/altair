@@ -23,7 +23,7 @@ import { supplierRatings } from "@/lib/services/purchasing/supplier-rating";
 import { importSalesFile } from "@/lib/services/finance/sales";
 import { createExpense } from "@/lib/services/finance/expenses";
 import { getOperatingResult } from "@/lib/services/steering/reporting";
-import { feeOverview, saveFeeRule } from "@/lib/services/purchasing/fee-rules";
+import { feeOverview, listFeeRules, saveFeeRule, setFeeRuleArchived } from "@/lib/services/purchasing/fee-rules";
 import { socialInsights } from "@/lib/services/marketing/social-insights";
 import { listPosts, saveSocialSettings, schedulePost } from "@/lib/services/marketing/social";
 import { addDaysIso, parisDay, parisInstant } from "@/lib/social/rules";
@@ -353,6 +353,64 @@ describe("Commissions des plateformes et redevances dans les charges", () => {
         validFrom: "2026-01-01",
       }),
     ).rejects.toBeInstanceOf(PermissionDeniedError);
+  });
+});
+
+describe("Règles de commission : mois clôturés et doublons (C19-140, C19-141)", () => {
+  const base = {
+    kind: "plateforme" as const,
+    label: "Deliveroo",
+    ratePct: "25",
+    basis: "ttc" as const,
+    matchPayment: "deliveroo",
+    validFrom: "2026-09-01",
+  };
+  const rule = async (id: string) => (await listFeeRules(A.ctx, [est])).find((r) => r.rule.id === id)?.rule;
+
+  it("double appui : une seule règle ; la même sur les mêmes jours est refusée, à la suite elle passe", async () => {
+    const [a, b] = await Promise.all([
+      saveFeeRule(A.ctx, null, { ...base, establishmentId: est }),
+      saveFeeRule(A.ctx, null, { ...base, establishmentId: est }),
+    ]);
+    expect(a).toBe(b);
+    await expect(saveFeeRule(A.ctx, null, { ...base, establishmentId: est, ratePct: "28" })).rejects.toThrow(
+      /existe déjà pour les mêmes ventes/,
+    );
+    await saveFeeRule(A.ctx, a, { ...base, establishmentId: est, validTo: "2026-10-31" });
+    const next = await saveFeeRule(A.ctx, null, {
+      ...base,
+      establishmentId: est,
+      ratePct: "28",
+      validFrom: "2026-11-01",
+    });
+    expect(next).not.toBe(a);
+    await setFeeRuleArchived(A.ctx, next, true);
+    await saveFeeRule(A.ctx, a, { ...base, establishmentId: est });
+    await expect(setFeeRuleArchived(A.ctx, next, false)).rejects.toThrow(/existe déjà/);
+  });
+
+  it("un mois clôturé garde sa commission : taux et archivage refusés, date de fin après lui acceptée", async () => {
+    await db.insert(schema.periodCloses).values({
+      organizationId: A.ctx.organizationId,
+      establishmentId: est,
+      month: "2026-09",
+      snapshot: {},
+      closedBy: A.ctx.userId,
+    });
+    const id = (await listFeeRules(A.ctx, [est])).find((r) => r.rule.label === "Deliveroo")!.rule.id;
+    await expect(saveFeeRule(A.ctx, id, { ...base, establishmentId: est, ratePct: "30" })).rejects.toThrow(
+      /Septembre 2026 est clôturé.*nouveau taux/s,
+    );
+    await expect(setFeeRuleArchived(A.ctx, id, true)).rejects.toThrow(/donnez-lui une date de fin/);
+    await expect(saveFeeRule(A.ctx, id, { ...base, establishmentId: est, validTo: "2026-09-15" })).rejects.toThrow(
+      /clôturé/,
+    );
+    await expect(
+      saveFeeRule(A.ctx, null, { ...base, label: "Just Eat", matchPayment: "just eat", establishmentId: est }),
+    ).rejects.toThrow(/date de début après le mois clôturé/);
+    await saveFeeRule(A.ctx, id, { ...base, establishmentId: est, validTo: "2026-11-30" });
+    expect(await rule(id)).toMatchObject({ validTo: "2026-11-30", ratePct: "25.00" });
+    await db.delete(schema.periodCloses).where(eq(schema.periodCloses.establishmentId, est));
   });
 });
 

@@ -10,6 +10,8 @@
  * Droits : `marketing.view` (voir), `marketing.manage` (programmer, valider, régler), `connect.manage` (connexion Meta).
  * Aucune publication pour une organisation de démonstration ou suspendue.
  */
+import type { PgUpdateSetSource } from "drizzle-orm/pg-core";
+import { connexionInchangee } from "@/lib/services/core/sync-journal";
 import { estAdresseMail } from "@/lib/format/adresse-mail";
 import { PHOTO_LIBRARY_MAX } from "@/lib/social/photo-order";
 import { randomBytes } from "node:crypto";
@@ -58,6 +60,7 @@ import {
 } from "@/lib/social/rules";
 import {
   MetaError,
+  UNCERTAIN,
   exchangeMetaCode,
   facebookStats,
   instagramProfile,
@@ -105,6 +108,20 @@ const isUuid = (v: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-
 const newToken = () => randomBytes(24).toString("base64url");
 /** Conteneur d'un reel Instagram en préparation, gardé dans `external` entre deux passages (v0.637). */
 const REEL_CONTAINER = "instagram_reel_container";
+/**
+ * Réseau en cours d'envoi, noté avant l'appel à Meta (C12-051) : si le serveur s'arrête avant la réponse (mise à jour du
+ * site, coupure), la publication est peut-être en ligne. Elle n'est alors jamais renvoyée seule : la personne vérifie.
+ */
+const SENDING = "envoi_en_cours";
+/** Au-delà, l'envoi noté a été interrompu ; en deçà, il est peut-être encore en route. */
+const SENDING_MINUTES = 15;
+/**
+ * Réseau où la publication est peut-être déjà en ligne (envoi interrompu ou réponse perdue), gardé d'une passe à l'autre
+ * (C12-054) : seul un nouvel essai demandé par une personne le lève.
+ */
+const doute = (n: string) => `incertain_${n}`;
+const SANS_DOUTE = sql`${P.external} - ${SENDING}::text - ${doute("facebook")}::text - ${doute("instagram")}::text`;
+const EN_DOUTE = sql`${P.external} ?| ARRAY[${SENDING}, ${doute("facebook")}, ${doute("instagram")}]::text[]`;
 /** Photos acceptées depuis la photothèque (converties en JPEG pour Instagram). */
 const PHOTO_MIMES = ["image/jpeg", "image/png", "image/webp"];
 
@@ -696,7 +713,7 @@ async function activeConnection(
         status: "error",
         lastError: "Accès Meta illisible sur le serveur : reliez de nouveau Facebook et Instagram.",
       })
-      .where(eq(IC.id, c.id));
+      .where(connexionInchangee(c));
     return null;
   }
   const conn: MetaConnection = { token, pageId: cfg.pageId, igUserId: cfg.igUserId };
@@ -708,7 +725,8 @@ async function activeConnection(
     } catch {
       found = null; // Meta indisponible : on réessaiera au prochain passage.
     }
-    await dbx
+    // Page changée ou retirée pendant la recherche (C12-053) : l'Instagram de l'ancienne page ne la remplace pas.
+    const [encore] = await dbx
       .update(IC)
       .set({
         lastSyncAt: new Date(),
@@ -723,7 +741,9 @@ async function activeConnection(
             }
           : {}),
       })
-      .where(eq(IC.id, c.id));
+      .where(connexionInchangee(c))
+      .returning({ id: IC.id });
+    if (!encore) return null;
     if (found?.igUserId) {
       conn.igUserId = found.igUserId;
       await writeAudit(dbx, {
@@ -1387,6 +1407,7 @@ export async function updatePost(
         scheduledAt: at,
         status: before.status === "echec" ? "planifie" : before.status,
         attempts: before.status === "echec" ? 0 : before.attempts,
+        ...(before.status === "echec" ? { external: SANS_DOUTE } : {}),
         lastError: null,
         updatedAt: new Date(),
       })
@@ -1421,7 +1442,7 @@ async function setStatus(
   from: SocialStatus[],
   to: SocialStatus,
   action: string,
-  extra: Partial<typeof P.$inferInsert>,
+  extra: PgUpdateSetSource<typeof P>,
   dbx: DB,
   vue?: string,
 ) {
@@ -1488,7 +1509,15 @@ export async function cancelPost(ctx: AccessContext, id: string, dbx: DB = defau
 }
 /** Nouvel essai après un échec, même partiel : un réseau déjà publié n'est jamais republié (compteur remis à zéro). */
 export const retryPost = (ctx: AccessContext, id: string, dbx: DB = defaultDb) =>
-  setStatus(ctx, id, ["echec", "partiel"], "planifie", "social.post_retry", { attempts: 0, lastError: null }, dbx);
+  setStatus(
+    ctx,
+    id,
+    ["echec", "partiel"],
+    "planifie",
+    "social.post_retry",
+    { attempts: 0, lastError: null, external: SANS_DOUTE },
+    dbx,
+  );
 
 /** Image PNG dessinée par le navigateur à partir du visuel : taille exacte du format vérifiée sur les octets. */
 export async function attachPostImage(ctx: AccessContext, id: string, bytes: Uint8Array, dbx: DB = defaultDb) {
@@ -2059,11 +2088,12 @@ async function expireLatePosts(now: Date, dbx: DB) {
           .set({
             // Déjà parue sur un réseau : « publiée en partie », comme après les essais épuisés.
             status: sql`CASE WHEN ${P.external} ?| ${P.networks} THEN 'partiel' ELSE 'echec' END`,
-            lastError: TOO_LATE,
+            // Envoi interrompu : « regardez sur le réseau », jamais « demandez un nouvel essai » (C12-054).
+            lastError: sql`CASE WHEN ${EN_DOUTE} THEN ${UNCERTAIN} ELSE ${TOO_LATE} END`,
             updatedAt: now,
           })
           .where(and(late, eq(P.organizationId, e.organizationId), eq(P.establishmentId, e.establishmentId)))
-          .returning({ id: P.id, status: P.status });
+          .returning({ id: P.id, status: P.status, doute: sql<boolean>`${EN_DOUTE}` });
         if (!rows.length) return;
         for (const r of rows)
           await writeAudit(tx, {
@@ -2078,7 +2108,9 @@ async function expireLatePosts(now: Date, dbx: DB) {
           kind: "social_echec",
           establishmentId: e.establishmentId,
           title: rows.length > 1 ? `${rows.length} publications non parues à temps` : "Publication non parue à temps",
-          body: "L'heure prévue est passée depuis plus d'un jour : rien n'est envoyé en retard. Changez la date ou demandez un nouvel essai.",
+          body: rows.some((r) => r.doute)
+            ? "Une publication est peut-être déjà en ligne : regardez sur le réseau avant de demander un nouvel essai. Rien n'est envoyé en retard."
+            : "L'heure prévue est passée depuis plus d'un jour : rien n'est envoyé en retard. Changez la date ou demandez un nouvel essai.",
           href: rows.length > 1 ? "/reseaux-sociaux" : `/reseaux-sociaux/${rows[0]!.id}`,
         });
         expired += rows.length;
@@ -2101,41 +2133,51 @@ export async function runSocialPublisher(
 ) {
   const O = schema.organizations;
   const late = await expireLatePosts(now, dbx);
+  const limite = new Date(now.getTime() - MAX_LATE_HOURS * 3_600_000);
+  const aEnvoyer = and(
+    eq(P.status, "planifie"),
+    lte(P.scheduledAt, now),
+    lt(P.attempts, MAX_ATTEMPTS),
+    // En retard de plus de 24 h : jamais envoyée, même si son passage en échec n'a pas pu s'écrire (C12-047).
+    or(gte(P.scheduledAt, limite), gte(P.updatedAt, limite)),
+  );
   const due = await dbx
-    .select({
-      id: P.id,
-      organizationId: P.organizationId,
-      establishmentId: P.establishmentId,
-      networks: P.networks,
-      caption: P.caption,
-      publicToken: P.publicToken,
-      kind: P.kind,
-      mediaIds: P.mediaIds,
-      videoToken: sql<
-        string | null
-      >`(SELECT sv.public_token FROM social_videos sv WHERE sv.id = ${P.videoId} AND sv.status = 'pret')`,
-      hasImage: sql<boolean>`${P.image} IS NOT NULL`,
-      external: P.external,
-      attempts: P.attempts,
-      lastError: P.lastError,
-    })
+    .select({ id: P.id, establishmentId: P.establishmentId })
     .from(P)
     .innerJoin(O, eq(O.id, P.organizationId))
-    .where(
-      and(
-        eq(P.status, "planifie"),
-        lte(P.scheduledAt, now),
-        eq(O.isDemo, false),
-        isNull(O.suspendedAt),
-        lt(P.attempts, MAX_ATTEMPTS),
-      ),
-    )
+    .where(and(aEnvoyer, eq(O.isDemo, false), isNull(O.suspendedAt)))
     .orderBy(asc(P.scheduledAt));
   const out = { published: 0, waiting: 0, failed: 0, expired: late.expired };
-  const publier = async (p: (typeof due)[number]) => {
+  const publier = async (id: string) => {
+    // Relue juste avant l'envoi (C12-046) : annulée, corrigée ou déplacée pendant l'envoi des précédentes, c'est son état
+    // actuel qui compte, pas celui du début de la passe.
+    const [p] = await dbx
+      .select({
+        id: P.id,
+        organizationId: P.organizationId,
+        establishmentId: P.establishmentId,
+        networks: P.networks,
+        caption: P.caption,
+        publicToken: P.publicToken,
+        kind: P.kind,
+        mediaIds: P.mediaIds,
+        videoToken: sql<
+          string | null
+        >`(SELECT sv.public_token FROM social_videos sv WHERE sv.id = ${sql`${P.videoId}`} AND sv.status = 'pret')`,
+        hasImage: sql<boolean>`${P.image} IS NOT NULL`,
+        external: P.external,
+        attempts: P.attempts,
+        lastError: P.lastError,
+        updatedAt: P.updatedAt,
+      })
+      .from(P)
+      .where(and(eq(P.id, id), aEnvoyer));
+    if (!p) return;
+    // Annulée, corrigée ou déplacée depuis cette lecture (C12-054) : plus rien ne part de l'ancienne version.
+    const planifiee = and(eq(P.id, p.id), eq(P.status, "planifie"), inchangee(p.updatedAt));
     const conn = await activeConnection(p.organizationId, p.establishmentId, dbx);
     const wait = async (msg: string) => {
-      if (p.lastError !== msg) await dbx.update(P).set({ lastError: msg }).where(eq(P.id, p.id));
+      if (p.lastError !== msg) await dbx.update(P).set({ lastError: msg }).where(planifiee);
       out.waiting++;
     };
     if (!conn) {
@@ -2163,13 +2205,33 @@ export async function runSocialPublisher(
       { length: count },
       (_, i) => `${appUrl}/api/social/image/${p.publicToken}${i ? `?n=${i + 1}` : ""}`,
     );
-    const external = { ...p.external };
+    const { [SENDING]: interrompu, ...external } = p.external;
+    if (interrompu?.at && now.getTime() - Date.parse(interrompu.at) < SENDING_MINUTES * 60_000) {
+      out.waiting++;
+      return;
+    }
+    if (interrompu) external[doute(interrompu.id)] = interrompu;
     const errors: string[] = [];
     let retryable = false;
     const videoUrl = reel ? `${appUrl}/api/social/video/${p.videoToken}` : "";
     let pending = false;
     for (const n of p.networks as SocialNetwork[]) {
       if (external[n]) continue;
+      const reseau = n === "instagram" ? "Instagram" : "Facebook";
+      if (external[doute(n)]) {
+        errors.push(`${reseau} : ${UNCERTAIN}`);
+        continue;
+      }
+      // Réservée avant l'envoi. Annulée ou corrigée pendant l'envoi sur l'autre réseau : celui-ci n'est pas envoyé.
+      const [reservee] = await dbx
+        .update(P)
+        .set({ external: { ...external, [SENDING]: { id: n, at: new Date().toISOString() } } })
+        .where(planifiee)
+        .returning({ id: P.id });
+      if (!reservee) {
+        errors.push(`${reseau} : annulée ou modifiée avant l'envoi.`);
+        break;
+      }
       try {
         if (reel && n === "instagram") {
           // Reel : Instagram prépare la vidéo ; conteneur gardé pour le passage suivant s'il n'est pas prêt.
@@ -2199,53 +2261,92 @@ export async function runSocialPublisher(
       } catch (e) {
         const me = e instanceof MetaError ? e : new MetaError("Erreur technique pendant la publication.", true);
         if (!(e instanceof MetaError)) console.error("[réseaux sociaux] publication", p.id, e);
-        errors.push(`${n === "instagram" ? "Instagram" : "Facebook"} : ${me.message}`);
+        errors.push(`${reseau} : ${me.message}`);
         retryable ||= me.retryable;
+        if (me.message === UNCERTAIN) external[doute(n)] = { id: n, at: new Date().toISOString() };
       }
     }
+    /**
+     * La personne a annulé ou modifié la publication pendant l'envoi : sa version reste. On garde seulement ce qui est paru
+     * (ou en doute) ; une publication entièrement parue est « publiée », car elle est visible.
+     */
+    const garderParutions = () =>
+      dbx.transaction(async (tx) => {
+        const [cur] = await tx
+          .select({ status: P.status, networks: P.networks })
+          .from(P)
+          .where(eq(P.id, p.id))
+          .for("update");
+        if (!cur) return null;
+        const parue = cur.networks.some((n) => external[n]);
+        const status = cur.networks.every((n) => external[n])
+          ? "publie"
+          : cur.status !== "planifie" && parue
+            ? "partiel"
+            : cur.status;
+        await tx
+          .update(P)
+          .set({
+            external,
+            status,
+            ...(status === "planifie" ? {} : { lastError: errors.join(" · ") || null, updatedAt: new Date() }),
+            ...(status !== "planifie" && parue ? { publishedAt: now } : {}),
+          })
+          .where(eq(P.id, p.id));
+        return status;
+      });
     // Vidéo encore en préparation chez Instagram (et rien en erreur) : pas un essai de plus, on repasse plus tard.
     if (pending && !errors.length) {
-      await dbx
+      const [gardee] = await dbx
         .update(P)
         .set({
           external,
           lastError: "Instagram prépare la vidéo : publication au prochain passage.",
           updatedAt: new Date(),
         })
-        .where(eq(P.id, p.id));
+        .where(planifiee)
+        .returning({ id: P.id });
+      if (!gardee) await garderParutions();
       out.waiting++;
       return;
     }
+    // Vidéo encore en préparation et l'autre réseau en erreur : elle n'est pas abandonnée (C12-054).
+    retryable ||= pending;
     const attempts = p.attempts + 1;
     const allDone = p.networks.every((n) => external[n]);
     const anyDone = p.networks.some((n) => external[n]);
-    const status: SocialStatus = allDone
+    const prevu: SocialStatus = allDone
       ? "publie"
       : retryable && attempts < MAX_ATTEMPTS
         ? "planifie"
         : anyDone
           ? "partiel"
           : "echec";
-    await dbx
+    const [ecrite] = await dbx
       .update(P)
       .set({
         external,
         attempts,
-        status,
+        status: prevu,
         lastError: errors.join(" · ") || null,
         publishedAt: anyDone ? now : null,
         updatedAt: new Date(),
       })
-      .where(eq(P.id, p.id));
+      .where(planifiee)
+      .returning({ id: P.id });
+    const status = ecrite ? prevu : await garderParutions();
+    const enDoute = p.networks.some((n) => external[doute(n)]);
+    // Supprimée, ou annulée sans que rien ne soit paru : rien à signaler.
+    if (!status || (!ecrite && !anyDone && !enDoute)) return;
     await writeAudit(dbx, {
       organizationId: p.organizationId,
       userId: null,
       action: "social.post_publish",
       entityType: "social_post",
       entityId: p.id,
-      after: { status, networks: Object.keys(external), errors },
+      after: { status, networks: p.networks.filter((n) => external[n]), errors },
     });
-    if (allDone) out.published++;
+    if (status === "publie") out.published++;
     else if (status !== "planifie") {
       out.failed++;
       try {
@@ -2266,7 +2367,7 @@ export async function runSocialPublisher(
   let faites = 0;
   for (const p of due) {
     if (faites - out.waiting >= SENDS_PER_PASS) break;
-    await suite.essayer(`publication ${p.id}`, () => publier(p), p.establishmentId);
+    await suite.essayer(`publication ${p.id}`, () => publier(p.id), p.establishmentId);
     faites++;
   }
   suite.conclure();

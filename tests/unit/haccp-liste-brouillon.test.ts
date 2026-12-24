@@ -40,10 +40,15 @@ describe("Brouillon d'une liste de contrôle", () => {
     expect(readChecklistDraft(raw, T0 - 3_600_000, POINTS)).toBeNull();
   });
 
-  it("points modifiés entre-temps ou contenu abîmé : ignoré, aucune réponse à la mauvaise question", () => {
+  it("points modifiés entre-temps : chaque réponse suit son point, jamais la mauvaise question ; contenu abîmé ignoré", () => {
     const raw = saisie({ "r:0": "oui" })!;
-    expect(readChecklistDraft(raw, T0, ["Poubelles vidées", "Sols propres"])).toBeNull();
-    expect(readChecklistDraft(raw, T0, [...POINTS, "Frigos fermés"])).toBeNull();
+    const lu = (items: string[], r = raw) => readChecklistDraft(r, T0, items);
+    expect(lu(["Poubelles vidées", "Sols propres"])).toMatchObject({ answers: ["", "oui"], modifiee: true });
+    expect(lu(["Frigos fermés", ...POINTS])).toMatchObject({ answers: ["", "oui", ""], notes: ["", "", ""] });
+    expect(lu(["Sols lavés et secs", "Poubelles vidées"])).toBeNull();
+    expect(lu(POINTS)).not.toHaveProperty("modifiee");
+    // Le même texte deux fois au lieu d'une : impossible de savoir lequel avait été coché.
+    expect(lu(["Sols propres", "Sols propres", "Poubelles vidées"])).toBeNull();
     expect(readChecklistDraft(raw.slice(0, 30), T0, POINTS)).toBeNull();
     expect(readChecklistDraft(raw.replace('"oui"', '"peut-être"'), T0, POINTS)).toBeNull();
     expect(checklistDraftKey("a", "t")).not.toBe(checklistDraftKey("b", "t"));
