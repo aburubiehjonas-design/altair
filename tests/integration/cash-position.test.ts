@@ -330,6 +330,10 @@ describe("trésorerie automatique depuis Pennylane", () => {
     const p = await cashPosition(A.ctx, est, TODAY, 30);
     expect(p.figures.payables.value).toBe(before.figures.payables.value);
     expect(p.figures.end.warnings.join(" ")).toMatch(/1 facture reçue deux fois \(600,00\s€\) : non comptée/);
+    // Sa TVA ne se déduit pas deux fois (C19-144).
+    expect(p.vat[0]!.deductible).toBe(before.vat[0]!.deductible);
+    expect(p.vat[0]!.net).toBe(before.vat[0]!.net);
+    expect(p.vat[0]!.warnings.join(" ")).toContain("TVA déduite une seule fois");
     await setPayDecision(A.ctx, dup!.id, "pay", null);
     const paid = await cashPosition(A.ctx, est, TODAY, 30);
     expect(paid.due.filter((d) => d.date === "2026-12-10")).toHaveLength(2);

@@ -24,6 +24,9 @@ import {
   type TrialBalanceLine,
 } from "@/lib/finance";
 import { PENNYLANE_PROVIDER, connection, type PennylaneConfig } from "@/lib/services/finance/pennylane";
+import { salesArrivals } from "@/lib/services/finance/forecast";
+import type { LateSales, SalesHole } from "@/lib/home/late-sales";
+import { todayParis } from "@/lib/web/scope";
 import { getOperatingResult } from "@/lib/services/steering/reporting";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { TtlCache } from "@/lib/cache/ttl";
@@ -63,6 +66,8 @@ export interface AccountingView {
    * société Pennylane se relie à un seul établissement). L'écart affiché contient alors leurs ventes et leurs charges.
    */
   sharedBooks: number;
+  /** C19-143 : ventes pas toutes reçues dans ALTAIR sur la période, qui créent un faux écart avec le comptable. */
+  sales: { late: LateSales[]; holes: SalesHole[] };
 }
 
 /**
@@ -188,7 +193,7 @@ export async function accountingView(
   ctx: AccessContext,
   establishmentIds: string[],
   period: Period,
-  opts: { fetcher?: Fetcher; now?: number } = {},
+  opts: { fetcher?: Fetcher; now?: number; today?: string } = {},
   dbx: DB = defaultDb,
 ): Promise<AccountingView> {
   assertPermission(ctx, "accounting.view");
@@ -212,6 +217,7 @@ export async function accountingView(
       compareEstablishments: 0,
       notLinked: establishmentIds.length,
       sharedBooks: 0,
+      sales: { late: [], holes: [] },
     };
 
   const read = (g: PennylaneCompany, p: Period) => readBalance(ctx, g, p, now, opts.fetcher);
@@ -272,5 +278,6 @@ export async function accountingView(
     compareEstablishments: compared.length,
     notLinked: establishmentIds.length - compared.length,
     sharedBooks: await siblingsNotCompared(ctx, compared, dbx),
+    sales: await salesArrivals(ctx, sig ? compared : [], period, opts.today ?? todayParis(), dbx),
   };
 }

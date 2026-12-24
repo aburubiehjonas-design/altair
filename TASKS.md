@@ -1663,6 +1663,7 @@
 - [x] Tour 22 (v0.1267) : seuil de rentabilité arrêté à hier, ventes manquantes dites dans Prévisions et Charges fixes (C19-132, C19-133).
 - [x] Tour 23 (v0.1268) : congés HACCP dans l'objectif et les commandes, bilan du mois comparé aux mêmes jours de semaine (C19-134 à C19-136).
 - [x] Tour 24 (v0.1246) : ventes manquantes dites avant de clôturer un mois (C19-137).
-- [x] Tour 24 (v0.1269) : ventes manquantes dites avant de clôturer un mois (C19-137).
-- [x] Tour 25 (v0.1276) : ventes manquantes dites dans Bénéfice, Pré-bilan et les fichiers de Mon argent (C19-138).
+- [x] Tour 25 (v0.1249.3) : ventes manquantes dites dans Bénéfice, Pré-bilan et les fichiers de Mon argent (C19-138).
 - [x] Tour 26 (v0.1249.4) : une vente ne paie qu'une commission de plateforme, mois clôturés et doublons protégés, ventes manquantes dites dans Masse salariale (C19-139 à 142).
+- [x] Tour 27 (v0.1278) : ventes manquantes dites dans Chiffres du comptable (C19-143).
+- [x] Tour 28 (v0.1278) : TVA d'une facture reçue deux fois déduite une seule fois, ventes manquantes dites dans Simulations (C19-144, C19-145).
