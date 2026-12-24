@@ -1,3 +1,4 @@
+import { serviceDay } from "@/lib/haccp/service-time";
 import { PhoneFileInput } from "@/components/team/phone-file-input";
 import { Img } from "@/components/ui/img";
 import type { Metadata } from "next";
@@ -51,9 +52,7 @@ export default async function QualitePage({
     ? await Promise.all([dishTargets(s.ctx), listDishChecks(s.ctx, est.id, from, today)])
     : [[], []];
   const stats = dishStats(checks);
-  const todayChecks = checks.filter(
-    (c) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(c.checkedAt) === today,
-  );
+  const todayChecks = checks.filter((c) => serviceDay(c.checkedAt) === serviceDay(new Date()));
   return (
     <>
       <PageHeader

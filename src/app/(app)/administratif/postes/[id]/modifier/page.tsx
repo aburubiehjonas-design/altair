@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { requirePage } from "@/lib/auth/session";
+import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { getJobSheet } from "@/lib/services/administratif/administratif-postes";
 import { NotFoundError } from "@/lib/errors";
 import { loadScope } from "../../../../scope-data";
@@ -13,7 +14,7 @@ export const metadata: Metadata = { title: "Administratif · Modifier la fiche d
 export default async function EditSheetPage({ params }: { params: Promise<{ id: string }> }) {
   const s = await requirePage("compliance.manage");
   const sheet = await getJobSheet(s.ctx, (await params).id).catch((e) => {
-    if (e instanceof NotFoundError) notFound();
+    if (e instanceof NotFoundError || e instanceof PermissionDeniedError) notFound();
     throw e;
   });
   const [scope, choices] = await Promise.all([

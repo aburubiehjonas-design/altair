@@ -22,6 +22,16 @@ const EXPORT = [
 ].join("\n");
 
 describe("Import assisté d'un export de caisse (v0.102)", () => {
+  it("un prix sans colonne Quantité est proposé comme total de ligne ; une quantité vide est signalée (C19-126)", () => {
+    const headers = ["Date", "N° ticket", "Prix TTC", "Taux TVA"];
+    const m = suggestMapping(headers);
+    expect(m.amountMode).toBe("line_total");
+    expect(mappingProblems(m, headers)).toEqual([]);
+    const noQty = EXPORT.replace("Burger,1,", "Burger,,");
+    const c = convertWithMapping(noQty, suggestMapping(sniffCsv(noQty).headers));
+    expect(c.warnings.map((w) => w.message)).toContain("1 ligne sans quantité : prix compté une seule fois.");
+  });
+
   it("lit les en-têtes et le séparateur sans interpréter les données", () => {
     const s = sniffCsv(EXPORT);
     expect(s.delimiter).toBe(",");

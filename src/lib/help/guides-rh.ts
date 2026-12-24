@@ -418,7 +418,7 @@ export const RH_GUIDES: readonly HelpGuide[] = [
     tip: "ALTAIR prépare les éléments de paie ; les bulletins restent faits par votre cabinet.",
     href: "/rh/fin-de-mois",
     open: "Fin de mois",
-    needs: ["team.view", "team.manage", "clock.manage"],
+    needs: ["team.view", "team.manage", "clock.manage", "team.sensitive"],
     words: [
       "payer les salaires",
       "salaire du mois",
@@ -739,5 +739,29 @@ export const RH_GUIDES: readonly HelpGuide[] = [
     open: "Trames de contrat",
     needs: ["team.view", "team.manage"],
     words: ["modèle de contrat", "trame", "trame de contrat", "contrat Word", "mon propre contrat", "contrat type"],
+  },
+  {
+    slug: "reprendre-un-ancien-salarie",
+    area: "rh",
+    title: "Reprendre un ancien salarié",
+    steps: [
+      "Dans la liste, remplacez « Utilisateurs actifs » par « Utilisateurs sortis », puis touchez son nom.",
+      "Ouvrez l'onglet « Accès à ALTAIR » et touchez « Réintégrer dans les effectifs ».",
+      "Ouvrez l'onglet « Contrats » et touchez « Nouveau contrat après celui-ci ».",
+      "Faites une nouvelle DPAE avant son premier jour.",
+    ],
+    tip: "Ne créez pas une deuxième fiche : ses anciens papiers sont déjà sur la première.",
+    href: "/equipe",
+    open: "Équipe",
+    needs: ["team.view", "team.manage"],
+    words: [
+      "salarié qui revient",
+      "réembaucher",
+      "réintégrer",
+      "reprendre un saisonnier",
+      "ancien salarié",
+      "retour d'un salarié",
+      "sorti par erreur",
+    ],
   },
 ];
