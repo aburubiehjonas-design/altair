@@ -34,6 +34,7 @@ import {
   canalDemande,
   deuxJours,
   demandeParDate,
+  cesJoursLa,
   demandeRecord,
   joursHabituels,
   paiementDemande,
@@ -149,7 +150,7 @@ export async function ventes(d: Demande, period: Period, rangs: readonly number[
 
 /** « Combien je fais un dimanche normal ? » : la moyenne de ces jours, sur la période dite ou les 8 dernières semaines. */
 async function caHabituel(d: Demande, { dit, rangs }: { dit: string; rangs: readonly number[] }): Promise<Bloc> {
-  const longue = d.periode && daysInPeriod(d.periode.period) >= 28 ? d.periode : null;
+  const longue = d.periode && (cesJoursLa(d.texte) || daysInPeriod(d.periode.period) >= 28) ? d.periode : null;
   const p = longue ?? lirePeriode("8 dernieres semaines", d.today)!;
   const v = await ventes(d, p.period, rangs);
   const jours = [...v.parJour].sort((a, b) => b[1].compare(a[1]));
@@ -173,7 +174,7 @@ async function caHabituel(d: Demande, { dit, rangs }: { dit: string; rangs: read
   return blocChiffres("ca", d, p, {
     titre: `Chiffre d'affaires moyen ${dit}`,
     texte: moyenne
-      ? `${formatEUR(moyenne)} HT en moyenne ${rangs.length > 1 ? "par jour " : ""}${dit}, sur ${pluriel(jours.length, "jour")} de vente.`
+      ? `${formatEUR(moyenne)} HT en moyenne ${rangs.length > 1 ? "par jour " : ""}${dit}, sur ${pluriel(jours.length, "jour")} de vente.${cesJoursLa(d.texte) ? ` En tout : ${formatEUR(Money.sum(jours.map(([, m]) => m)))} HT.` : ""}`
       : `Aucune vente ${dit} sur cette période.`,
     points: jours.length > 1 ? [`Le plus fort : ${jour(jours[0]!)}.`, `Le plus faible : ${jour(jours.at(-1)!)}.`] : [],
     chiffres: moyenne ? [{ figure }] : [],

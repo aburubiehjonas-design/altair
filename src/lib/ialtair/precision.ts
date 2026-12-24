@@ -11,7 +11,7 @@ const FIN =
   "ai|as|a|ont|avons|on|je|j|nous|vous|il|ils|est|sont|vend|vends|vendons|vendu|vendus|vendue|vendues|fait|faites|faits|encaisse|servi|servis|achete|achetes|depense|hier|avant|aujourd|demain|en|dans|au|aux|par|pour|sur|depuis|entre|du|ce|cet|cette|ces|la|le|les|l|chez|qui|que|qu|et|ou|avec|pendant|cumule|total|svp|stp|merci|contre|vs|combien|represente|rapporte|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre|dernier|derniere|derniers|dernieres|prochain|prochaine|moyen|moyenne|ht|ttc";
 /** Mots qui suivent « ventes de » sans désigner un produit. */
 const PAS_UN_PRODUIT = new Set(
-  `${FIN.replaceAll("|", " ")} lequel laquelle lesquels lesquelles ne n fois habitude repas restaurant resto etablissement etablissements boite affaire affaires brasserie bistrot groupe site sites tous toutes tout moi jour jours journee semaine semaines mois annee annees an ans week trimestre periode moment noel ferie feries saint reveillon midi midis soir soirs matin matins service services dejeuner diner heure heures monde gens personnes personne client clients couvert couverts table tables ticket tickets argent sous temps euro euros tva taxe taxes especes liquide cheque cheques ca chiffre chiffres vente ventes d de des plus moins mieux baisse hausse cours detail details argent marge marges resultat achat achats mes mon ma nos notre leur sa son ses plats plat produit produits article articles carte menus equipe personnel salaire salaires charges fin debut assiettes assiette food matiere matieres affair affairs apres un une deux trois quatre cinq six sept huit neuf dix premier premiere`.split(
+  `${FIN.replaceAll("|", " ")} lequel laquelle lesquels lesquelles ne n fois habitude repas restaurant resto etablissement etablissements boite affaire affaires brasserie bistrot groupe site sites tous toutes tout moi jour jours journee semaine semaines mois annee annees an ans week trimestre periode moment noel ferie feries saint reveillon midi midis soir soirs matin matins service services dejeuner diner heure heures monde gens personnes personne client clients couvert couverts table tables ticket tickets argent sous temps euro euros tva taxe taxes especes liquide cheque cheques ca chiffre chiffres vente ventes d de des plus moins mieux baisse hausse cours detail details argent marge marges resultat achat achats mes mon ma nos notre leur sa son ses plats plat produit produits article articles carte menus equipe personnel salaire salaires charges fin debut assiettes assiette food matiere matieres affair affairs apres un une deux trois quatre cinq six sept huit neuf dix douze quinze vingt trente pont premier premiere premiers premieres`.split(
     " ",
   ),
 );
@@ -347,7 +347,7 @@ export const donneePersonnelle = (texte: string): boolean =>
   );
 /** « Qui est le plus ancien de l'équipe ? » */
 export const demandeAnciennete = (texte: string): boolean =>
-  /(?<= |^)(?:plus anciens?|anciennetes?|depuis quand (?:\w+ ){1,3}travaille)(?= |$)/.test(texte);
+  /(?<= |^)(?:plus anciens?|anciennetes?|depuis (?:quand|combien de temps) (?:\w+ ){1,3}travaille)(?= |$)/.test(texte);
 /** « Quand a été nettoyée la hotte ? » : une date, et non les contrôles à faire. */
 export const demandeNettoyage = (texte: string): boolean =>
   ici("quand|derniere? (?:fois|nettoyage)|depuis combien|ete (?:\\w+ )?(?:nettoy\\w+|lavee?s?)").test(texte) &&
@@ -451,10 +451,20 @@ export function compteDeCaisse(texte: string): CompteCaisse | null {
   return ici("remises?|reductions?|ristournes?|offerts|gestes? commercia(?:l|ux)").test(texte) ? "remises" : null;
 }
 /** « Mon panier moyen le week-end » : tous les week-ends récents, et non le dernier seulement. Rang des jours, lundi = 0. */
+const CES_JOURS =
+  /(?<= |^)(?:(?:tous |toutes )?les |des |\w+ derniers )(lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)s(?: (?:de |d |du |en |depuis |cette |ce )|$)/;
+/** Des jours nommés sur une période écrite : leur total compte autant que leur moyenne. */
+export const cesJoursLa = (texte: string): boolean => CES_JOURS.test(texte);
 export function joursHabituels(texte: string): { dit: string; rangs: readonly number[] } | null {
   const m = ici(
     "(?<!ce )(?:(?:le|les|du|des|en|un|jours? de) )(week ends?|semaine(?= |$)|lundis?|mardis?|mercredis?|jeudis?|vendredis?|samedis?|dimanches?)(?! (?:dernier|passe|prochain|\\d))",
   ).exec(texte);
+  // « Les samedis de novembre », « les trois derniers samedis » : ces jours-là, et non toute la période.
+  const cesJours = CES_JOURS.exec(texte);
+  if (cesJours) {
+    const i = "lundi mardi mercredi jeudi vendredi samedi dimanche".split(" ").indexOf(cesJours[1]!);
+    return { dit: `le ${cesJours[1]}`, rangs: [i] };
+  }
   if (!m || !ici("moyen|moyenne|habitude|habituellement|en general|normal|normale|normalement|typique").test(texte))
     return null;
   // « En semaine » : du lundi au vendredi, et non la semaine en cours. « La semaine » seule reste une période.

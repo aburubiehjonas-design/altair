@@ -598,8 +598,68 @@ export const plats: Reponseur = async (d) => {
 
 /* ───────── Équipe ───────── */
 
+/** « Qui travaille la semaine prochaine ? » : chaque jour avec ses personnes, et les jours sans horaire. */
+async function equipeParJour(d: Demande, p: PeriodeLue): Promise<Bloc> {
+  const moment = momentDemande(d.texte);
+  const jours = Array.from({ length: nbJours(p.entiere) }, (_, i) => addDaysIso(p.entiere.from, i));
+  const tous = await Promise.all(
+    jours.map(async (jour) => {
+      const xs = (await whoWorks(d.ctx, d.ids, jour)).filter(
+        (r) => !r.s.noShow && (!moment || travailleAu(moment, r.s.startTime, r.s.endTime)),
+      );
+      return {
+        jour,
+        noms: [
+          ...new Map(
+            xs
+              .filter((r) => r.s.employeeId)
+              .map((r) => [r.s.employeeId!, `${r.firstName ?? ""} ${r.lastName ?? ""}`.trim()]),
+          ),
+        ],
+        vides: xs.filter((r) => !r.s.employeeId).length,
+      };
+    }),
+  );
+  const personnes = new Set(tous.flatMap((x) => x.noms.map(([id]) => id))).size,
+    vides = tous.reduce((n, x) => n + x.vides, 0),
+    sans = tous.filter((x) => !x.noms.length && !x.vides).length;
+  const rempli = personnes > 0 || vides > 0;
+  return blocChiffres(
+    "equipe_jour",
+    d,
+    { ...p, period: p.entiere, enCours: false },
+    {
+      texte: rempli
+        ? `${pluriel(personnes, "personne prévue", "personnes prévues")}${moment ? ` (${moment})` : ""}${vides ? ` et ${pluriel(vides, "poste sans personne", "postes sans personne")}` : ""}, sur ${pluriel(jours.length, "jour")}.${sans ? ` ${pluriel(sans, "jour")} sans aucun horaire.` : ""}`
+        : "Aucun horaire prévu dans le planning sur ces jours.",
+      chiffres: [],
+      certitude: "sure",
+      sources: ["Planning"],
+      ...(rempli
+        ? {
+            tableau: {
+              colonnes: ["Jour", "Personnes"],
+              lignes: tous.map((x) => [
+                `${nomJour(x.jour)} ${frDate(x.jour)}`,
+                [
+                  ...x.noms.slice(0, 12).map(([, nom]) => nom),
+                  ...(x.noms.length > 12 ? [`et ${x.noms.length - 12} autres`] : []),
+                  ...(x.vides ? [`${x.vides} à pourvoir`] : []),
+                ].join(", ") || "—",
+              ]),
+            },
+          }
+        : {}),
+      aSavoir: moment ? [`Compté : au moins une heure de travail ${MOMENTS[moment].dit}.`] : [],
+      liens: [lienSite(d, "/planning", "Voir le planning")],
+    },
+  );
+}
+
 export const equipeJour: Reponseur = async (d) => {
   const p = periodeDe(d, "equipe_jour");
+  const n = nbJours(p.entiere);
+  if (d.periode && n > 1 && n <= 14 && !lieuDemande(d.texte)) return equipeParJour(d, p);
   const jour = p.entiere.from <= d.today && p.entiere.to >= d.today ? d.today : p.entiere.from;
   const tous = (await whoWorks(d.ctx, d.ids, jour)).filter((r) => !r.s.noShow);
   // « Samedi soir », « en cuisine » : seulement les horaires de ce moment et de cette équipe.

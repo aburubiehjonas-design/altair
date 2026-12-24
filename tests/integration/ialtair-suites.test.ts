@@ -206,4 +206,16 @@ describe("questions du quotidien", () => {
     expect((await un("qui coûte le plus cher")).texte).toContain("donnée personnelle");
     expect((await un("t'es une vraie IA ?")).texte).toContain("sans service d'intelligence artificielle");
   });
+  it("« qui travaille cette semaine » donne chaque jour, et les jours sans horaire", async () => {
+    const b = await un("qui travaille cette semaine");
+    expect(b.texte).toBe("1 personne prévue, sur 7 jours. 5 jours sans aucun horaire.");
+    expect(b.tableau?.lignes).toHaveLength(7);
+    expect(b.tableau?.lignes).toContainEqual(["samedi 26/12/2026", "Camille Fictif"]);
+  });
+  it("« les mercredis de décembre » : ces jours-là, leur moyenne et leur total", async () => {
+    // Mercredi 16 : 800 ; mercredi 23 : 2 500.
+    const b = await un("combien j'ai fait les mercredis de décembre");
+    expect(b.texte).toContain("1 650,00 € HT en moyenne");
+    expect(b.texte).toContain("En tout : 3 300,00 € HT.");
+  });
 });

@@ -25,6 +25,7 @@ import {
   nbJours,
   periodeImpossible,
   periodeParDefaut,
+  completerDates,
   periodeRelative,
   seulementPeriode,
   type PeriodeLue,
@@ -412,6 +413,12 @@ const capacites = (ctx: AccessContext, view: ModuleView): Bloc => {
 
 /** Ce qu'ALTAIR ne sait pas répondre ici : le dire, plutôt qu'un chiffre voisin marqué « sûr ». */
 const LIMITES: readonly { mots: RegExp; titre: string; texte: string; lien?: { href: string; label: string } }[] = [
+  {
+    mots: /(?<= |^)depuis (?:que |qu )(?:j ai |on a |nous avons |je |on |le |la |les )/,
+    titre: "Depuis quelle date ?",
+    texte:
+      "Je ne connais pas la date de cet événement. Écrivez-la dans la question, par exemple « mon CA depuis le 3 novembre ».",
+  },
   {
     mots: /(?<= |^)(?:factures?|paiements?|virements?) (?:\w+ ){0,3}(?:en double|doublons?|deux fois)(?= |$)|(?<= |^)doublons? (?:\w+ ){0,2}factures?(?= |$)/,
     titre: "Factures en double",
@@ -1422,7 +1429,7 @@ export async function repondre(
     return refuser(bloc({ sujet: "incompris", titre: "Date à vérifier", texte: impossible }), [], l.intentions);
 
   // Sujets, période et établissement ; « et la semaine dernière ? » reprend ce qui n'est pas redit.
-  const comparee = separerComparaison(l.texte);
+  const comparee = separerComparaison(completerDates(l.texte));
   const { principal } = comparee;
   let { contre } = comparee;
   // Un jeudi, « hier, plus que mercredi dernier ? » : le mercredi d'avant, et non hier comparé à lui-même.

@@ -1291,6 +1291,7 @@ export const INTENTIONS: readonly Intention[] = [
     page: "/haccp",
     defaut: null,
     motifs: [
+      [15, "^(?:la |les |mes |quelles? )?temperatures?(?! (?:dehors|exterieure?s?|demain|a paris))"],
       [15, "controles? (?:\\w+ ){0,2}(?:en retard|a faire|manque\\w*|oublie\\w*)"],
       [
         15,
