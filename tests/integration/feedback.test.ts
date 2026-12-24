@@ -9,6 +9,7 @@ import { DAILY_LIMIT } from "@/lib/feedback/rules";
 import { PlatformAccessError } from "@/lib/services/platform/platform";
 import {
   answerRequest,
+  closeWithoutAnswer,
   countToHandle,
   getRequest,
   listRequests,
@@ -225,6 +226,52 @@ describe("Idées et demandes à ALTAIR", () => {
     await answerRequest(altair.userId, id, { status: "livree", seenStatus: "prevue" });
     expect((await getFeedback(staff, id)).item.deliveredAt).not.toBeNull();
     expect((await listRequests(altair.userId, { filter: "faites" })).items).toHaveLength(1);
+  });
+
+  it("« merci » du restaurant : classé sans rien lui envoyer ; un message arrivé entre-temps n'est jamais perdu", async () => {
+    const lastId = async () => (await getRequest(altair.userId, id)).thread.at(-1)!.id;
+    const before = await lastId();
+    await rejects(closeWithoutAnswer(altair.userId, id, before), "plus à traiter");
+    await as(staff, () => addComment(staff, id, { body: "Merci beaucoup" }));
+    const n = await countToHandle(altair.userId);
+    // Page ouverte avant ce message : ni la réponse ni le classement ne passent par-dessus.
+    await rejects(
+      answerRequest(altair.userId, id, {
+        status: "livree",
+        seenStatus: "livree",
+        message: "Autre chose ?",
+        seenMessage: before,
+      }),
+      "nouveau message",
+    );
+    await rejects(closeWithoutAnswer(altair.userId, id, before), "nouveau message");
+    await rejects(closeWithoutAnswer(A.userId, id, before), PlatformAccessError);
+    expect(await countToHandle(altair.userId)).toBe(n);
+
+    const shown = (await as(staff, () => getFeedback(staff, id))).thread.length;
+    const bells = await unreadNotificationCount(staff);
+    await closeWithoutAnswer(altair.userId, id, await lastId());
+    expect(await countToHandle(altair.userId)).toBe(n - 1);
+    // Le restaurant ne voit rien de plus et ne reçoit rien ; l'administration garde la trace.
+    expect((await as(staff, () => getFeedback(staff, id))).thread).toHaveLength(shown);
+    expect(await unreadNotificationCount(staff)).toBe(bells);
+    expect((await getRequest(altair.userId, id)).thread).toHaveLength(shown + 1);
+    expect((await getRequest(altair.userId, id)).status).toBe("livree");
+    await as(staff, () => addComment(staff, id, { body: "Une dernière question" }));
+    expect(await countToHandle(altair.userId)).toBe(n);
+    await answerRequest(altair.userId, id, {
+      status: "livree",
+      seenStatus: "livree",
+      message: "Voi\u0000là.",
+      seenMessage: await lastId(),
+    });
+    expect((await getFeedback(staff, id)).thread.at(-1)!.body).toBe("Voilà.");
+  });
+
+  it("une première demande ne se classe pas sans réponse", async () => {
+    const r = await submitFeedback(staff, { kind: "idee", title: "Jamais répondue" }, null);
+    await rejects(closeWithoutAnswer(altair.userId, r.id, ""), "répondez-lui");
+    await as(staff, () => withdrawFeedback(staff, r.id));
   });
 
   it("auteur parti : la réponse est gardée, et l'administrateur sait que personne n'est prévenu", async () => {

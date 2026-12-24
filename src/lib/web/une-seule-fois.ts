@@ -1,5 +1,6 @@
 import "server-only";
 import { and, eq, gt } from "drizzle-orm";
+import { encryptionAvailable, open, seal } from "@/lib/auth/secret-box";
 import { db, schema } from "@/lib/db/pool";
 import { currentTenant } from "@/lib/db/tenant";
 import { siLibre } from "@/lib/db/verrou";
@@ -24,6 +25,16 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 type Reponse = { valeur?: unknown; redirection?: string };
 
+/**
+ * La réponse gardée est chiffrée (audit 360°, chantier 13, tour 9) : elle peut porter un lien d'invitation ou un code
+ * montré une seule fois, que la base (et donc ses sauvegardes) ne garde partout ailleurs que sous forme d'empreinte.
+ */
+const aGarder = (r: Reponse) => (encryptionAvailable() ? { scelle: seal(JSON.stringify(r)) } : r);
+const relue = (r: unknown): Reponse => {
+  const scelle = (r as { scelle?: unknown }).scelle;
+  return typeof scelle === "string" ? (JSON.parse(open(scelle)) as Reponse) : (r as Reponse);
+};
+
 /** Redirection de Next.js (`redirect()` lève une erreur qui porte la destination dans `digest`). */
 const redirectionDe = (e: unknown): string | null => {
   const d = (e as { digest?: unknown } | null)?.digest;
@@ -46,7 +57,7 @@ export async function uneSeuleFois<T>(f: FormData, userId: string, run: () => Pr
         .select({ resultat: E.resultat })
         .from(E)
         .where(and(eq(E.userId, userId), eq(E.cle, cle), gt(E.createdAt, new Date(Date.now() - ENVOI_GARDE_MS))));
-      if (deja) return deja.resultat as Reponse;
+      if (deja) return relue(deja.resultat);
       let reponse: Reponse;
       try {
         reponse = { valeur: await run() };
@@ -59,10 +70,11 @@ export async function uneSeuleFois<T>(f: FormData, userId: string, run: () => Pr
       // Un refus n'a rien écrit : la même saisie renvoyée est retentée au lieu de recevoir l'ancien refus.
       if ((reponse.valeur as { status?: string } | null | undefined)?.status === "error") return reponse;
       // L'écriture demandée est faite : ne pas pouvoir garder la réponse ne doit pas la faire passer pour un échec.
+      const resultat = aGarder(reponse);
       await db
         .insert(E)
-        .values({ cle, userId, organizationId, resultat: reponse })
-        .onConflictDoUpdate({ target: [E.userId, E.cle], set: { resultat: reponse, createdAt: new Date() } })
+        .values({ cle, userId, organizationId, resultat })
+        .onConflictDoUpdate({ target: [E.userId, E.cle], set: { resultat, createdAt: new Date() } })
         .catch((e: unknown) => console.error("[envois] réponse non gardée", e));
       return reponse;
     });

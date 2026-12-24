@@ -112,7 +112,10 @@ export const cleaningTaskSchema = z.object({
     .optional()
     .nullable()
     .transform((v) => v || null)
-    .refine((v) => v === null || /^([01]\d|2[0-3]):[0-5]\d$/.test(v), "Heure limite invalide (HH:MM)"),
+    .refine(
+      (v) => v === null || /^([01]\d|2[0-3]):[0-5]\d$/.test(v),
+      "Heure limite incomplète : écrivez-la comme 14:30.",
+    ),
 });
 
 async function loadZone(ctx: AccessContext, id: string, dbx: DB | Tx) {
@@ -593,7 +596,8 @@ export async function cleaningPlan(
 export async function cleaningDueOn(ctx: AccessContext, establishmentId: string, day: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "haccp.view");
   await requireEstablishment(ctx, establishmentId, dbx);
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) throw new HaccpError("Date invalide.");
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(day))
+    throw new HaccpError("Date incomplète : choisissez le jour, le mois et l'année.");
   const zones = await dbx
     .select()
     .from(schema.cleaningZones)
@@ -859,7 +863,10 @@ export const checklistTemplateSchema = z.object({
     .trim()
     .optional()
     .transform((v) => v || null)
-    .refine((v) => v === null || /^([01]\d|2[0-3]):[0-5]\d$/.test(v), "Heure limite invalide (ex. 10:30)"),
+    .refine(
+      (v) => v === null || /^([01]\d|2[0-3]):[0-5]\d$/.test(v),
+      "Heure limite incomplète : écrivez-la comme 14:30.",
+    ),
   /** v0.127 : moment du service et équipe du planning (attribution automatique), points avec photo de preuve. */
   moment: z
     .string()

@@ -72,8 +72,8 @@ export const ORDER_STATUS_LABELS: Record<OrderStatus, string> = {
 const isUuid = (v: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
 const isoDate = z
   .string()
-  .regex(/^\d{4}-\d{2}-\d{2}$/, "Date invalide")
-  .refine(isCalendarDay, "Date invalide");
+  .regex(/^\d{4}-\d{2}-\d{2}$/, "Date incomplète : choisissez le jour, le mois et l'année.")
+  .refine(isCalendarDay, "Date incomplète : choisissez le jour, le mois et l'année.");
 type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
 const today = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(new Date());
 const num = (label: string, scale: number) =>
@@ -811,7 +811,10 @@ export const receptionSchema = z.object({
     .optional()
     .nullable()
     .transform((v) => v || null)
-    .refine((v) => v === null || isCalendarDay(v), "Date du reliquat invalide"),
+    .refine(
+      (v) => v === null || isCalendarDay(v),
+      "Date du reliquat incomplète : choisissez le jour, le mois et l'année.",
+    ),
 });
 export type ReceptionInput = z.input<typeof receptionSchema>;
 

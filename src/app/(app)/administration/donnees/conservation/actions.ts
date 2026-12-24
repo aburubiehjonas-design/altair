@@ -10,7 +10,7 @@ const PATH = "/administration/donnees/conservation";
 function fail(e: unknown): FormState {
   if (e instanceof RetentionError || e instanceof PermissionDeniedError) return { status: "error", message: e.message };
   console.error("[conservation]", e);
-  return { status: "error", message: "Erreur technique : rien n'a été enregistré." };
+  return { status: "error", message: "Erreur technique : rien n'a été enregistré. Réessayez dans un instant." };
 }
 
 export async function holdRecordAction(_p: FormState, f: FormData): Promise<FormState> {

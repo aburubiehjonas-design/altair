@@ -42,8 +42,8 @@ import { isCalendarDay } from "@/lib/format/date-heure";
 
 const isoDate = z
   .string()
-  .regex(/^\d{4}-\d{2}-\d{2}$/, "Date invalide")
-  .refine(isCalendarDay, "Date invalide");
+  .regex(/^\d{4}-\d{2}-\d{2}$/, "Date incomplète : choisissez le jour, le mois et l'année.")
+  .refine(isCalendarDay, "Date incomplète : choisissez le jour, le mois et l'année.");
 
 /** Coût d'un jour : un jour où une seule personne travaille donne son taux (C13-008) ; les totaux restent. */
 function hideDayCosts<S extends { days: StripCell[] }>(ctx: AccessContext, strip: S): S & { laborSeen: boolean } {

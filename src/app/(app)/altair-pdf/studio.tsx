@@ -1743,7 +1743,10 @@ function SignaturesView({ sigs }: { sigs: SignatureCheck[] }) {
             />
             <Row k="Signé le" v={s.signedAt?.replace("T", " à ") ?? "Donnée manquante"} />
             {s.certificate && (
-              <Row k="Certificat valable" v={`du ${s.certificate.validFrom} au ${s.certificate.validTo}`} />
+              <Row
+                k="Certificat valable"
+                v={`du ${s.certificate.validFrom.split("-").reverse().join("/")} au ${s.certificate.validTo.split("-").reverse().join("/")}`}
+              />
             )}
             <Row k="Confiance (liste européenne)" v="Non vérifiée" />
           </Card>

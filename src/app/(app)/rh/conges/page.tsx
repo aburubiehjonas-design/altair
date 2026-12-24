@@ -1,3 +1,5 @@
+import { deMois } from "@/lib/home/dates";
+import { monthLabel } from "@/lib/team/timesheet";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
@@ -117,10 +119,10 @@ export default async function RhLeavePage({
       </Card>
       <p className="mt-3 text-xs text-muted">
         {when === "past"
-          ? `Mois passé : ce qui était acquis, pris et le solde à la fin de ${label}.`
+          ? `Mois passé : ce qui était acquis, pris et le solde à la fin ${deMois(monthLabel(month))}.`
           : when === "current"
             ? "Mois en cours : acquis projeté à la fin du mois, congés déjà posés retirés du solde."
-            : `Mois à venir : projection avec les congés déjà posés au planning jusqu'à la fin de ${label}.`}{" "}
+            : `Mois à venir : projection avec les congés déjà posés au planning jusqu'à la fin ${deMois(monthLabel(month))}.`}{" "}
         En jours {unit === "ouvres" ? "ouvrés" : "ouvrables"}. « Corriger » (reprise du bulletin de paie) reste possible
         sur la fiche congés de chaque salarié, avec motif et journal. Le bulletin de paie fait foi.
       </p>

@@ -38,7 +38,7 @@ describe("membres de l'organisation", () => {
   it("invitation d'un gérant limité à un établissement, lien à usage unique, périmètre appliqué", async () => {
     await expect(
       inviteMember(A.ctx, { name: "Gérant", email: "x", role: "manager", allEstablishments: true }),
-    ).rejects.toThrow(/E-mail invalide/);
+    ).rejects.toThrow(/Adresse e-mail incomplète/);
     await expect(
       inviteMember(A.ctx, {
         name: "Gérant",

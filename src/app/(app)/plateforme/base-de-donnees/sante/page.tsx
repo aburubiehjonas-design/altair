@@ -6,7 +6,7 @@ import { RLS_EXEMPT, dbHealth, dbViews } from "@/lib/services/platform/db-explor
 import { dbGuardOverview } from "@/lib/services/platform/db-guard";
 import { dbSpeed, type SlowQuery } from "@/lib/services/platform/db-speed";
 import { Card, CardTitle, tableClass } from "@/components/ui/primitives";
-import { dateTimeFr } from "../../tabs";
+import { dateFr, dateTimeFr } from "../../tabs";
 import { READ_ONLY_NOTE, bytes, num } from "../format";
 import { platformMetadata } from "@/app/(app)/plateforme/metadata";
 
@@ -113,7 +113,7 @@ export default async function DatabaseHealthPage() {
           {guard.top.length ? (
             <>
               <h3 className="mt-4 mb-1 text-sm font-semibold text-fg">
-                Tables qui grossissent le plus (mesure du {guard.statsDay})
+                Tables qui grossissent le plus (mesure du {dateFr(guard.statsDay ? new Date(guard.statsDay) : null)})
               </h3>
               <table className={tableClass}>
                 <caption className="sr-only">Croissance des tables</caption>

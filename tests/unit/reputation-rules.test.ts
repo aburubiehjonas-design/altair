@@ -286,9 +286,9 @@ describe("brouillons par modèle (déterministes)", () => {
       ),
     );
     // « au Bistrot », jamais « à Le Bistrot ».
-    const five = replyDraft({ rating: 5, author: "Paul", text: null }, "Le Bistrot", "L'équipe");
-    expect(five).toContain("au Bistrot");
-    expect(five).not.toContain("à Le");
+    const one = replyDraft({ rating: 1, author: "Paul", text: null }, "Le Bistrot", "L'équipe");
+    expect(one).toContain("au Bistrot");
+    expect(one).not.toContain("à Le");
     expect(DEFAULT_LEVELS).toEqual({
       5: "remercier",
       4: "remercier_inviter",

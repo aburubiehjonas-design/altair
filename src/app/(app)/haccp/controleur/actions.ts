@@ -21,7 +21,7 @@ const str = (f: FormData, k: string) => String(f.get(k) ?? "");
 function fail(e: unknown): ShareFormState {
   if (e instanceof HaccpError || e instanceof PermissionDeniedError) return { status: "error", message: e.message };
   console.error("[haccp contrôleur]", e);
-  return { status: "error", message: "Erreur technique : aucun accès n'a été créé." };
+  return { status: "error", message: "Erreur technique : aucun accès n'a été créé. Réessayez dans un instant." };
 }
 
 /** Accès contrôleur HACCP : le lien (et son QR code) n'est montré qu'une fois, le jeton n'étant pas conservé. */

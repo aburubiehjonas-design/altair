@@ -16,7 +16,7 @@ export async function setAllergenPageAction(_p: FormState, f: FormData): Promise
   } catch (e) {
     if (e instanceof PermissionDeniedError) return { status: "error", message: e.message };
     console.error("[allergènes]", e);
-    return { status: "error", message: "Erreur technique : rien n'a été changé." };
+    return { status: "error", message: "Erreur technique : rien n'a été changé. Réessayez dans un instant." };
   }
   revalidatePath("/menus/allergenes");
   return {
@@ -44,7 +44,7 @@ export async function setAllergenPageDishesAction(_p: FormState, f: FormData): P
     if (e instanceof PermissionDeniedError || e instanceof AllergenPageError)
       return { status: "error", message: e.message };
     console.error("[allergènes]", e);
-    return { status: "error", message: "Erreur technique : rien n'a été changé." };
+    return { status: "error", message: "Erreur technique : rien n'a été changé. Réessayez dans un instant." };
   }
   revalidatePath("/menus/allergenes");
   return { status: "success", message: "Plats de la page enregistrés." };

@@ -583,8 +583,8 @@ export const payrollParametersSchema = z
     establishmentId: z.string().uuid("Établissement obligatoire"),
     effectiveFrom: z
       .string()
-      .regex(/^\d{4}-\d{2}-\d{2}$/, "Date au format AAAA-MM-JJ")
-      .refine(isCalendarDay, "Date au format AAAA-MM-JJ"),
+      .regex(/^\d{4}-\d{2}-\d{2}$/, "Date incomplète : choisissez le jour, le mois et l'année.")
+      .refine(isCalendarDay, "Date incomplète : choisissez le jour, le mois et l'année."),
     employerChargePct: pctField("Coefficient de charges patronales"),
     laborAlertPct: pctField("Seuil d'alerte"),
     sourceNote: z

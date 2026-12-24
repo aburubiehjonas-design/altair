@@ -31,7 +31,7 @@ export async function saveRhPostingAction(_p: FormState, f: FormData): Promise<F
     if (e instanceof ComplianceError || e instanceof PermissionDeniedError)
       return { status: "error", message: e.message };
     console.error("[affichage]", e);
-    return { status: "error", message: "Erreur technique : rien n'a été enregistré." };
+    return { status: "error", message: "Erreur technique : rien n'a été enregistré. Réessayez dans un instant." };
   }
   revalidatePath("/administratif", "layout");
   return { status: "success", message: "Enregistré." };
@@ -53,7 +53,7 @@ export async function fillRhPostingsAction(_p: FormState, f: FormData): Promise<
     if (e instanceof ComplianceError || e instanceof PermissionDeniedError)
       return { status: "error", message: e.message };
     console.error("[affichage]", e);
-    return { status: "error", message: "Erreur technique : rien n'a été enregistré." };
+    return { status: "error", message: "Erreur technique : rien n'a été enregistré. Réessayez dans un instant." };
   }
 }
 
@@ -76,6 +76,6 @@ export async function markRhPostedAction(_p: FormState, f: FormData): Promise<Fo
     if (e instanceof ComplianceError || e instanceof PermissionDeniedError)
       return { status: "error", message: e.message };
     console.error("[affichage]", e);
-    return { status: "error", message: "Erreur technique : rien n'a été enregistré." };
+    return { status: "error", message: "Erreur technique : rien n'a été enregistré. Réessayez dans un instant." };
   }
 }

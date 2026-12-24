@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { and, eq } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { createEmployee } from "@/lib/services/team/team";
 import { acceptInvite, grantEmployeeAccess } from "@/lib/services/team/employee-space";
@@ -15,6 +15,7 @@ import {
   sendTransportRequests,
   submitMyPass,
   transportBoard,
+  withdrawMyPass,
 } from "@/lib/services/team/transport";
 import { closeMonth, monthCloseView } from "@/lib/services/finance/month-close";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
@@ -222,5 +223,47 @@ describe("Navigo et transports", () => {
     expect(again.map((a) => a.entityId).sort()).toEqual([sam, tom].sort());
     // Jamais de troisième envoi.
     expect((await runTransportReminders(new Date("2027-01-20T09:00:00Z"), 10, db, { force: true })).sent).toBe(0);
+  });
+
+  it("le salarié retire son envoi non vérifié : la demande redevient ouverte, l'alerte du responsable tombe", async () => {
+    const R = schema.employeeTransportRequests;
+    const month = { coverStart: "2027-12-01", coverEnd: "2027-12-31" };
+    const send = (amount: string) =>
+      submitMyPass(linaCtx, { kind: "navigo_mois", amount, ...month }, pdf(`lina-12-${amount}`));
+    const unread = async () =>
+      (
+        await db
+          .select()
+          .from(schema.notifications)
+          .where(and(eq(schema.notifications.kind, "transport_depose"), isNull(schema.notifications.readAt)))
+      ).filter((n) => n.href?.includes("mois=2027-12")).length;
+    const answer = async () =>
+      (
+        await db
+          .select()
+          .from(R)
+          .where(and(eq(R.employeeId, lina), eq(R.month, "2027-12")))
+      )[0]?.answer;
+    await db.insert(R).values({ organizationId: A.org.id, employeeId: lina, month: "2027-12", reason: "manquant" });
+    const wrong = await send("908");
+    expect(await answer()).toBe("depose");
+    expect(await unread()).toBeGreaterThan(0);
+    const mine = (await myTransport(linaCtx, "2027-12-05")).passes;
+    expect(mine.find((p) => p.id === wrong.id)!.canWithdraw).toBe(true);
+    expect(mine.filter((p) => p.review === "valide").some((p) => p.canWithdraw)).toBe(false);
+    await expect(withdrawMyPass(B.ctx, wrong.id)).rejects.toThrow();
+    await withdrawMyPass(linaCtx, wrong.id);
+    expect([(await answer()) ?? null, await unread()]).toEqual([null, 0]);
+    await expect(withdrawMyPass(linaCtx, wrong.id)).rejects.toThrow(/en vérification/);
+    await expect(withdrawMyPass(linaCtx, "abc")).rejects.toThrow(/introuvable/);
+    // Deux envois pour le même mois : retirer le premier laisse la demande répondue et l'alerte du second.
+    const first = await send("908");
+    const second = await send("90,80");
+    await withdrawMyPass(linaCtx, first.id);
+    expect(await answer()).toBe("depose");
+    expect(await unread()).toBeGreaterThan(0);
+    // Validé par le responsable : il ne se retire plus.
+    await reviewPass(A.ctx, second.id, { accept: true });
+    await expect(withdrawMyPass(linaCtx, second.id)).rejects.toThrow(/en vérification/);
   });
 });

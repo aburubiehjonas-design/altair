@@ -20,11 +20,11 @@ const compte = (v: number | bigint, mot: string) => `${n(v)} ${mot}${v > 1 ? "s"
 const lisible = (v: number | bigint) => v < 1e12 && v > -1e12;
 
 const FORMATS: Record<string, string> = {
-  email: "Adresse e-mail invalide.",
-  url: "Adresse Internet invalide.",
-  date: "Date invalide.",
-  datetime: "Date et heure invalides.",
-  time: "Heure invalide.",
+  email: "Adresse e-mail incomplète ou mal écrite (ex. nom@exemple.fr).",
+  url: "Adresse Internet mal écrite (ex. https://www.exemple.fr).",
+  date: "Date incomplète : choisissez le jour, le mois et l'année.",
+  datetime: "Date ou heure incomplète : choisissez le jour et l'heure.",
+  time: "Heure incomplète : écrivez-la comme 14:30.",
 };
 
 const vide = (v: unknown) => v === undefined || v === null || v === "";
@@ -53,9 +53,10 @@ export function refusEnFrancais(r: Refus): string {
     return lisible(min) ? `Nombre trop petit : ${n(min)} au moins.` : "Nombre trop petit.";
   }
   if (vide(r.input) && r.code !== "custom") return "Un champ obligatoire est vide.";
-  if (r.code === "invalid_format") return FORMATS[r.format ?? ""] ?? "Une valeur n'a pas le bon format.";
+  if (r.code === "invalid_format")
+    return FORMATS[r.format ?? ""] ?? "Un champ n'est pas rempli comme attendu : vérifiez votre saisie.";
   if (r.code === "not_multiple_of") return "Nombre trop précis : enlevez des décimales.";
-  return "Une valeur n'est pas valide.";
+  return "Un choix n'est plus possible : rechargez la page, puis recommencez.";
 }
 
 type Reglage = { customError?: (r: Refus) => string };

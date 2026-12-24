@@ -66,7 +66,12 @@ export interface MailConfig {
 }
 
 export const mailSettingsSchema = z.object({
-  address: z.string().trim().toLowerCase().email("Adresse e-mail invalide").max(200),
+  address: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .email("Adresse e-mail incomplète ou mal écrite (ex. nom@exemple.fr).")
+    .max(200),
   senderName: z.string().trim().min(2, "Nom d'expéditeur obligatoire").max(80),
   /** Vide : garder le mot de passe déjà enregistré. */
   appPassword: z
@@ -378,7 +383,9 @@ export async function saveMailSettings(
     throw new MailError("Le mot de passe d'application Google compte 16 lettres (les espaces sont ignorés).");
   if (!v.appPassword && !existing?.secretEnc) throw new MailError("Saisissez le mot de passe d'application Google.");
   if (v.appPassword && !encryptionAvailable())
-    throw new MailError("Chiffrement indisponible sur le serveur : enregistrement refusé.");
+    throw new MailError(
+      "Rien n'a été enregistré : la protection des mots de passe est arrêtée. Prévenez ALTAIR depuis l'aide.",
+    );
   const known = existing?.publicConfig as Partial<MailConfig> | undefined;
   const sameAddress = known?.address === v.address;
   if (!v.appPassword && !sameAddress)

@@ -19,7 +19,8 @@ const str = (f: FormData, k: string) => String(f.get(k) ?? "");
 function message(e: unknown): string {
   if (e instanceof FileUploadError || e instanceof MarketingFileError || e instanceof PermissionDeniedError)
     return e.message;
-  if (e instanceof z.ZodError) return e.issues[0]?.message ?? "Données invalides.";
+  if (e instanceof z.ZodError)
+    return e.issues[0]?.message ?? "Un champ n'a pas pu être lu : rechargez la page, puis recommencez.";
   console.error("[mes-fichiers]", e);
   return "Erreur technique : réessayez.";
 }

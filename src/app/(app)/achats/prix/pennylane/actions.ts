@@ -26,7 +26,7 @@ function message(e: unknown): string {
   if (e instanceof PennylanePriceError || e instanceof ProductError || e instanceof PermissionDeniedError)
     return e.message;
   console.error("[prix pennylane]", e);
-  return "Erreur technique : rien n'a été enregistré.";
+  return "Erreur technique : rien n'a été enregistré. Réessayez dans un instant.";
 }
 
 /** Relie un libellé de facture à un article (ou le marque « pas un produit stocké »). */
