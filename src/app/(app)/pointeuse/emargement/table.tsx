@@ -53,7 +53,16 @@ const draftMinutes = (d: Draft) =>
     : null;
 
 /** Tableau d'émargement : cases à cocher, heures réelles modifiables, « Pas venu ? », validation en lot et détail par ligne. */
-export function EmargementTable({ rows, canValidate }: { rows: EmargementRow[]; canValidate: boolean }) {
+export function EmargementTable({
+  rows,
+  canValidate,
+  dayHref,
+}: {
+  rows: EmargementRow[];
+  canValidate: boolean;
+  /** Page des pointages de cette journée (corriger, annuler, ajouter). */
+  dayHref: string;
+}) {
   const router = useRouter();
   // Seules les lignes touchées sont gardées : les autres suivent les pointages qui arrivent pendant que la page est ouverte.
   const [drafts, setDrafts] = useState<Record<string, Draft>>({});
@@ -85,7 +94,8 @@ export function EmargementTable({ rows, canValidate }: { rows: EmargementRow[]; 
       return n;
     });
   const allOn = selectable.length > 0 && selectable.every((r) => checked.has(r.key));
-  const chosen = rows.filter((r) => checked.has(r.key));
+  // Une ligne validée entre-temps par quelqu'un d'autre n'a plus de case : elle ne compte plus dans la sélection.
+  const chosen = selectable.filter((r) => checked.has(r.key));
   const blocked = chosen.filter((r) => !ready(r));
 
   const validate = () => {
@@ -106,8 +116,10 @@ export function EmargementTable({ rows, canValidate }: { rows: EmargementRow[]; 
       setMsg({ ok: r.ok, text: r.message });
       // Coupure de réseau : les lignes restent cochées pour recommencer.
       if (r.message === GESTE_COUPURE) return;
-      setChecked(new Set());
-      if (r.ok) setDrafts({});
+      // Les lignes refusées restent cochées avec leurs heures : il n'y a plus qu'à corriger et valider.
+      const failed = new Set(("failed" in r && r.failed) || (r.ok ? [] : items.map((i) => i.shiftId)));
+      setChecked(failed);
+      setDrafts((all) => Object.fromEntries(Object.entries(all).filter(([k]) => failed.has(k) || !checked.has(k))));
       router.refresh();
     });
   };
@@ -541,9 +553,9 @@ export function EmargementTable({ rows, canValidate }: { rows: EmargementRow[]; 
               </ActionForm>
             )}
             <p className="mt-4 text-xs text-muted">
-              Corriger ou annuler un pointage : page{" "}
-              <a href="/pointeuse" className="text-accent hover:underline">
-                Aujourd&apos;hui
+              Corriger ou annuler un pointage :{" "}
+              <a href={dayHref} className="text-accent hover:underline">
+                les pointages de cette journée
               </a>{" "}
               (motif obligatoire, reste visible).
             </p>

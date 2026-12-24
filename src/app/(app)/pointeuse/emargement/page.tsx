@@ -138,7 +138,12 @@ export default async function EmargementPage({
               Les shifts du planning apparaissent ici, même sans pointage.
             </EmptyState>
           ) : (
-            <EmargementTable key={`${est.id}-${day}`} rows={rows} canValidate={b.canValidate} />
+            <EmargementTable
+              key={`${est.id}-${day}`}
+              rows={rows}
+              canValidate={b.canValidate}
+              dayHref={`/pointeuse?e=${est.id}&d=${day}`}
+            />
           )}
           <p className="text-xs text-muted">
             Photos et signatures de contrôle : visibles des responsables de l&apos;établissement seulement, effacées
