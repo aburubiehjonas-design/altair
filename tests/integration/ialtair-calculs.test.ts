@@ -57,6 +57,7 @@ async function vendre(establishmentId: string, from: string, to: string, montant
         formatVersion: 2,
         product,
         category,
+        channel: jour < "2026" && category === "Vins" ? "livraison" : null,
         quantity: "10",
         amountHt: amount,
         vatRate: "0.1000",
@@ -79,6 +80,8 @@ beforeAll(async () => {
   // Octobre à la brasserie (31 × 500 €), novembre et décembre au café (1 000 € par jour, 2 000 € le samedi 7 novembre).
   await vendre(brasserie, "2026-10-01", "2026-10-31", () => 500);
   await vendre(cafe, "2026-11-01", "2026-12-23", (j) => (j === "2026-11-07" ? 2000 : 1000));
+  // Un seul jour en septembre 2025, dont 300 € en livraison.
+  await vendre(cafe, "2025-09-10", "2025-09-10", () => 1000);
   await createInvoice(A.ctx, {
     establishmentId: cafe,
     supplierId: (await createSupplier(A.ctx, { name: "Crèmerie des Tests" })).id,
@@ -127,6 +130,29 @@ describe("jours, semaines et mois", () => {
     ["combien de jours au dessus de 1500 € en novembre", "1 jour sur 30 avec plus de 1 500,00 € HT"],
     ["combien de jours j'ai fait plus de 1,5k en novembre", "1 jour sur 30 avec plus de 1 500,00 € HT"],
     ["quels jours j'ai fait moins de 800 euros en novembre", "Aucun jour sur 30"],
+    ["combien de samedis au-dessus de 1 500 € en novembre", "1 samedi sur 4 avec plus de 1 500,00 € HT"],
+    ["combien de jours entre 1000 et 1500 € en novembre", "29 jours sur 30 entre 1 000,00 € et 1 500,00 € HT"],
+    ["combien de jours à au moins 2000 € en novembre", "1 jour sur 30 à au moins 2 000,00 € HT"],
+    ["combien de jours à plus de 2000 € en novembre", "Aucun jour sur 30"],
+    ["semaines au-dessus de 7 500 € en novembre", "1 semaine sur 4 avec plus de 7 500,00 € HT"],
+    ["combien de week-ends à plus de 2500 € en novembre", "1 week-end sur 4 avec plus de 2 500,00 € HT"],
+    ["mois à plus de 30 000 €", "1 mois sur 2 avec plus de 30 000,00 € HT"],
+    ["dernier jour au-dessus de 1500 €", "Le dernier : samedi 07/11/2026, 2 000,00 € HT. 1 jour sur 84"],
+    ["combien de samedis à plus de 60 couverts en novembre", "1 samedi sur 4 avec plus de 60 couverts"],
+    ["le samedi le plus fort de l'année", "Le samedi le plus fort : 07/11/2026, 2 000,00 € HT"],
+    ["combien de tickets à plus de 1 500 € en novembre", "1 ticket de plus de 1 500,00 € TTC, sur 30"],
+    ["tickets entre 400 et 600 € en octobre", "31 tickets entre 400,00 € et 600,00 € TTC, sur 31"],
+    ["factures entre 6000 et 7000 € en novembre", "1 facture entre 6 000,00 € et 7 000,00 € TTC, pour 6 200,00 € HT"],
+    ["combien de salariés à moins de 35 heures", "1 personne à moins de 35 h par semaine au contrat"],
+    ["CA hors boissons en novembre", "18 600,00 € HT hors « boissons »"],
+    ["ventes sans l'alcool en novembre", "21 700,00 € HT hors « alcool »"],
+    ["CA hors livraison en septembre 2025", "700,00 € HT hors « livraison »"],
+    ["CA hors uber eats en septembre 2025", "Je ne peux pas retirer « uber eats »"],
+    ["CA sans la terrasse en novembre", "Je ne peux pas retirer « terrasse »"],
+    ["combien de limonades par semaine en novembre", "Environ 70 par semaine"],
+    ["combien de beurre par semaine", "aucune vente de la période ne porte ce nom"],
+    ["combien je dois vendre pour payer mon loyer", "Aucune charge « loyer » n'est connue"],
+    ["objectif janvier", "Aucun objectif de chiffre d'affaires"],
     ["combien de jours à plus de 60 couverts en novembre", "1 jour sur 30 avec plus de 60 couverts"],
     ["quel mois j'ai fait plus de 20000", "1 mois sur 2 avec plus de 20 000,00 € HT"],
     ["CA semaine par semaine en novembre", "7 250,00 € HT en moyenne sur 4 semaines entières"],
@@ -220,6 +246,15 @@ describe("la suite de la conversation garde le calcul", () => {
       ["combien de jours au dessus de 1500 € en novembre", "et en dessous de 1500"],
       "29 jours sur 30 avec moins de 1 500,00 € HT",
     ],
+    [["combien de jours au dessus de 1500 € en novembre", "et les samedis ?"], "1 samedi sur 4 avec plus de"],
+    [["combien de tickets à plus de 1500 € en novembre", "et de plus de 900 ?"], "30 tickets de plus de 900,00 € TTC"],
+    [["CA novembre", "et sans les boissons ?"], "18 600,00 € HT hors « boissons »"],
+    [["combien de limonades par semaine en novembre", "et de plats du jour ?"], "Environ 70 par semaine"],
+    [["le meilleur samedi de novembre", "et le pire ?"], "Le samedi le plus faible : "],
+    [
+      ["combien de samedis au dessus de 1500 € en novembre", "et en octobre ?"],
+      "Aucun samedi sur 5 avec plus de 1 500,00 € HT",
+    ],
     [["combien il me manque pour atteindre 40000 en décembre", "et pour 31000"], "Il manque 8 000,00 € HT"],
     [["CA semaine par semaine en novembre", "et les couverts"], "363 couverts en moyenne sur 4 semaines entières"],
     [["CA hors dimanche en novembre", "et sans le samedi"], "26 000,00 € HT sans les samedis"],
@@ -254,8 +289,19 @@ describe("équipe et achats", () => {
   });
 });
 
+it("une limite que la réponse n'applique pas est dite", async () => {
+  const b = await un("combien de couverts en novembre pour plus de 3000 €");
+  expect(b.texte).toContain("je n'ai pas compris « plus de 3000 € »");
+  expect(b.certitude).toBe("partielle");
+});
+
 it("le voisin ne voit aucun de ces montants", async () => {
-  for (const q of ["CA semaine par semaine en novembre", "CA alcool en novembre", "achats moyens par mois"])
+  for (const q of [
+    "CA semaine par semaine en novembre",
+    "CA alcool en novembre",
+    "achats moyens par mois",
+    "tickets de plus de 100 €",
+  ])
     expect((await un(q, B.ctx)).texte).not.toMatch(/\d{3},\d\d €/);
 });
 

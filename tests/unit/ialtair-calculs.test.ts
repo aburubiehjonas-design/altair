@@ -15,15 +15,30 @@ const annee = lirePeriode("cette annee", JEUDI);
 const six = lirePeriode("6 derniers mois", JEUDI);
 
 const CALCULS: Calcul[] = [
-  { genre: "jours", seuil: "9000", dessus: true, couverts: false },
-  { genre: "jours", seuil: "1500.5", dessus: false, couverts: false },
-  { genre: "jours", seuil: "200", dessus: true, couverts: true },
+  { genre: "limite", unite: "jours", mesure: "ca", de: "9000" },
+  { genre: "limite", unite: "jours", mesure: "ca", a: "1500.5" },
+  { genre: "limite", unite: "jours", mesure: "couverts", de: "200" },
+  { genre: "limite", unite: "jours", mesure: "ticket", de: "30" },
+  { genre: "limite", unite: "jours", mesure: "ca", de: "8000", rangs: [5] },
+  { genre: "limite", unite: "jours", mesure: "ca", a: "8000", rangs: [4, 5] },
+  { genre: "limite", unite: "jours", mesure: "ca", de: "9000", derniere: true },
+  { genre: "limite", unite: "week ends", mesure: "ca", de: "10000", compris: true },
+  { genre: "limite", unite: "semaines", mesure: "ca", de: "30000", a: "50000" },
+  { genre: "limite", unite: "mois", mesure: "ca", a: "200000" },
+  { genre: "tickets", de: "100" },
+  { genre: "hors", quoi: "boissons" },
+  { genre: "hors", quoi: "a emporter" },
+  { genre: "rythme", quoi: "burgers", par: "semaine" },
+  { genre: "rythme", quoi: "tarte au citron", par: "mois" },
+  { genre: "couvrir", charge: "loyer" },
+  { genre: "palmares", rang: 5, sens: "haut" },
+  { genre: "palmares", rang: 6, sens: "bas" },
+  { genre: "tickets", de: "50", a: "80.5" },
   { genre: "semaines", mesure: "ca" },
   { genre: "semaines", mesure: "couverts" },
   { genre: "semaines", mesure: "ticket" },
   { genre: "semaines", mesure: "achats" },
   { genre: "mois" },
-  { genre: "mois", seuil: "200000", dessus: false },
   { genre: "postes", sujet: "personnel" },
   { genre: "postes", sujet: "matiere" },
   { genre: "postes", sujet: "marge" },
@@ -47,6 +62,31 @@ const CALCULS: Calcul[] = [
   { genre: "gain", montant: "10000", sens: 1 },
   { genre: "gain", montant: "5000", sens: -1 },
   { genre: "achats_par_mois" },
+  { genre: "mois_a", sujet: "personnel", unite: "pct", de: "35" },
+  { genre: "mois_a", sujet: "matiere", unite: "pct", a: "27.5" },
+  { genre: "mois_a", sujet: "marge", unite: "eur", de: "50000", compris: true },
+  { genre: "mois_a", sujet: "resultat", unite: "eur", a: "0" },
+  { genre: "mois_a", sujet: "resultat", unite: "eur", de: "0" },
+  { genre: "achats_a", unite: "jours", de: "1000" },
+  { genre: "achats_a", unite: "semaines", de: "5000", a: "9000" },
+  { genre: "achats_a", unite: "mois", a: "60000" },
+  { genre: "service_a", service: "soir", mesure: "ca", de: "4000" },
+  { genre: "service_a", service: "midi", mesure: "couverts", a: "40" },
+  { genre: "service_a", service: "soir", mesure: "ca", de: "6000", rangs: [4, 5] },
+  { genre: "service_a", service: "soir", mesure: "ca", de: "6000", derniere: true },
+  { genre: "service_palmares", service: "soir", sens: "haut" },
+  { genre: "service_palmares", service: "midi", sens: "bas", rangs: [5] },
+  { genre: "service_palmares", service: "soir", sens: "haut", semaine: true },
+  { genre: "prix_carte", de: "20" },
+  { genre: "prix_carte", quoi: "desserts", a: "8" },
+  { genre: "sans_fiche" },
+  { genre: "points", sujet: "personnel", points: "2", sens: -1 },
+  { genre: "points", sujet: "matiere", points: "1.5", sens: 1 },
+  { genre: "ticket_service", service: "midi" },
+  { genre: "cout_planning" },
+  { genre: "ventes_du_jour", rangs: [6], sens: "haut" },
+  { genre: "ventes_du_jour", rangs: [5, 6], sens: "bas" },
+  { genre: "service_palmares", service: "midi", sens: "haut", semaine: true, vise: 0 },
 ];
 
 describe("calculs", () => {
@@ -67,6 +107,26 @@ describe("calculs", () => {
     ],
     ["et la marge", { genre: "postes", sujet: "personnel" }, { genre: "postes", sujet: "marge" }],
     ["et les couverts", { genre: "semaines", mesure: "ca" }, { genre: "semaines", mesure: "couverts" }],
+    [
+      "et le midi",
+      { genre: "service_a", service: "soir", mesure: "ca", de: "4000" },
+      { genre: "service_a", service: "midi", mesure: "ca", de: "4000" },
+    ],
+    [
+      "et a plus de 36 %",
+      { genre: "mois_a", sujet: "personnel", unite: "pct", a: "33" },
+      { genre: "mois_a", sujet: "personnel", unite: "pct", de: "36" },
+    ],
+    [
+      "et le cout matiere",
+      { genre: "mois_a", sujet: "personnel", unite: "pct", de: "36" },
+      { genre: "mois_a", sujet: "matiere", unite: "pct", de: "36" },
+    ],
+    [
+      "et le pire",
+      { genre: "service_palmares", service: "soir", sens: "haut" },
+      { genre: "service_palmares", service: "soir", sens: "bas" },
+    ],
     ["et 2025", { genre: "manque", cible: "250000" }, null],
     ["et hier", { genre: "manque", cible: "250000" }, null],
   ] as [string, Calcul, Calcul | null][])("suite « %s »", (texte, avant, attendu) =>
@@ -83,6 +143,12 @@ describe("calculs", () => {
     "prix du vin",
     "stock de boissons",
     "commander des boissons",
+    "combien de personnes ce soir",
+    "ca du soir en novembre",
+    "le meilleur plat du soir",
+    "quels salaries n ont pas de fiche",
+    "quel produit a le plus augmente",
+    "masse salariale du mois",
   ])("« %s » n'est pas un calcul", (q) => expect(calculDemande(q, JEUDI)).toBeNull());
 
   it("met la période la plus récente devant", () => {
@@ -95,5 +161,14 @@ describe("calculs", () => {
   it("relit les raccourcis du téléphone", () => {
     expect(relireRaccourci("ca desserts novembre")).toBe("ca des desserts novembre");
     expect(relireRaccourci("ca novembre")).toBe("ca novembre");
+    expect(relireRaccourci("est ce que je peux embaucher un serveur a 2000 € net")).toBe(
+      "combien de ca pour financer un salaire de 2000 euros",
+    );
+    expect(relireRaccourci("qui n a pas travaille cette semaine")).toBe("qui est en repos cette semaine");
+    expect(relireRaccourci("quand est ce que j ai atteint mon seuil ce mois ci")).toBe(
+      "seuil de rentabilite ce mois ci",
+    );
+    expect(relireRaccourci("est ce que mes ventes de vin baissent")).toBe("mes ventes de vin");
+    expect(relireRaccourci("est ce que je paie trop cher le beurre")).toBe("prix du beurre");
   });
 });

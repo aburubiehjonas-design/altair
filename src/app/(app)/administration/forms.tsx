@@ -15,6 +15,7 @@ import {
 import { SiretAutofill } from "@/components/structure/siret-autofill";
 import { AddressField } from "@/app/(app)/equipe/address-field";
 import { lookupStructureAddressAction } from "./siret-actions";
+import { ESTABLISHMENT_KINDS, ESTABLISHMENT_KIND_LABEL } from "@/lib/compliance/rules";
 import { IDCC_DISCLAIMER, IDCC_OPTIONS } from "@/lib/structure/identifiers";
 import { apeExample, commonApe } from "@/lib/structure/naf";
 import { Alert, Button, Input, Label, Select } from "@/components/ui/primitives";
@@ -321,12 +322,11 @@ export function EstablishmentForm({ companies }: { companies: { id: string; lega
         <div>
           <Label htmlFor="e-kind">Type</Label>
           <Select id="e-kind" name="kind">
-            <option value="restaurant">Restaurant</option>
-            <option value="brasserie">Brasserie</option>
-            <option value="rapide">Restauration rapide</option>
-            <option value="cafe">Café</option>
-            <option value="bar">Bar</option>
-            <option value="autre">Autre</option>
+            {ESTABLISHMENT_KINDS.map((k) => (
+              <option key={k} value={k}>
+                {ESTABLISHMENT_KIND_LABEL[k]}
+              </option>
+            ))}
           </Select>
         </div>
       </div>
@@ -579,12 +579,11 @@ export function EstablishmentEditForm({ establishment: e }: { establishment: Est
         <div>
           <Label htmlFor="ee-kind">Type</Label>
           <Select id="ee-kind" name="kind" defaultValue={e.kind}>
-            <option value="restaurant">Restaurant</option>
-            <option value="brasserie">Brasserie</option>
-            <option value="rapide">Restauration rapide</option>
-            <option value="cafe">Café</option>
-            <option value="bar">Bar</option>
-            <option value="autre">Autre</option>
+            {ESTABLISHMENT_KINDS.map((k) => (
+              <option key={k} value={k}>
+                {ESTABLISHMENT_KIND_LABEL[k]}
+              </option>
+            ))}
           </Select>
         </div>
       </div>

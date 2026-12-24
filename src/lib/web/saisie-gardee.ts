@@ -14,7 +14,7 @@ export const DELAI_REFUS_MS = 60_000;
 export const SAISIE_A_REMETTRE = "altair:saisie-a-remettre";
 
 /** Écrans où l'on rédige au téléphone : l'appareil photo ou une autre appli peut faire fermer la page par le système. */
-const GARDE_SI_CACHEE = /^\/(haccp|achats|fournisseurs|stocks|menus|instagram|facebook|reputation)(\/|$)/;
+const GARDE_SI_CACHEE = /^\/(haccp|achats|fournisseurs|stocks|menus|instagram|facebook|reputation|mon-planning)(\/|$)/;
 /** Écrans où un texte commencé attend aussi un retour en arrière (onglet du bas touché par erreur). */
 const GARDE_SI_QUITTEE = /^\/(instagram|facebook|reputation)(\/|$)/;
 export const gardeSiCachee = (path: string) => GARDE_SI_CACHEE.test(path);
@@ -229,4 +229,20 @@ export function saisieEnAttente(): Saisie | null {
   } catch {
     return null; // stockage refusé par le navigateur
   }
+}
+
+/**
+ * Page où ramène la connexion (« suite= »). Une page ouverte avec ses paramètres (« ?e= ») y est encodée derrière
+ * `/notifications/ouvrir/` (`companyReturnPath`) : sans la relire, la saisie d'une session expirée n'était plus gardée.
+ */
+export function pageDeRetour(suite: string | null): string | null {
+  const code = /^\/notifications\/ouvrir\/[^/]+\/[^/]+\/([A-Za-z0-9_-]+)$/.exec(suite ?? "")?.[1];
+  let page = suite;
+  if (code)
+    try {
+      page = atob(code.replace(/-/g, "+").replace(/_/g, "/"));
+    } catch {
+      return null;
+    }
+  return page?.split(/[?#]/)[0] ?? null;
 }

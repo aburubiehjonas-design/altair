@@ -87,13 +87,20 @@ export const effectif: Reponseur = async (d) => {
   // « Combien de temps partiels » : moins de 35 h au contrat.
   const partiel = /(?<= |^)temps partiels?(?= |$)/.test(d.texte),
     plein = /(?<= |^)temps pleins?(?= |$)/.test(d.texte);
-  const tous = (await fiches(d)).filter(
+  // « Salariés à plus de 35 heures » : la durée écrite au contrat.
+  const duree = /(?<= |^)(plus|moins) de (\d{1,2}(?:,\d+)?) ?(?:h|heures?)(?= |$)/.exec(d.texte);
+  const dure = (h: string | null | undefined) =>
+    !!h && !!duree && toDecimal(h)[duree[1] === "plus" ? "gt" : "lt"](duree[2]!.replace(",", "."));
+  const equipiers = await fiches(d);
+  const sansDuree = duree ? equipiers.filter((x) => !x.contract?.weeklyHours).length : 0;
+  const tous = equipiers.filter(
     ({ employee, contract: c }) =>
+      (!duree || dure(c?.weeklyHours)) &&
       (!(partiel || plein) || (!!c?.weeklyHours && toDecimal(c.weeklyHours).lt(35) === partiel)) &&
       (!equipe || normaliser(employee.team ?? "").includes(equipe)) &&
       (!type || (c && type.test(`${c.kind} ${CONTRACT_KINDS.find((k) => k.code === c.kind)?.label ?? ""}`))),
   );
-  const precision = `${typeof genre === "string" && /^cd[id]$/.test(genre) ? ` en ${genre.toUpperCase()}` : ""}${partiel ? " à temps partiel" : plein ? " à temps plein" : ""}${equipe ? ` en ${equipe}` : ""}`;
+  const precision = `${typeof genre === "string" && /^cd[id]$/.test(genre) ? ` en ${genre.toUpperCase()}` : ""}${partiel ? " à temps partiel" : plein ? " à temps plein" : ""}${duree ? ` à ${duree[1]} de ${duree[2]} h par semaine au contrat` : ""}${equipe ? ` en ${equipe}` : ""}`;
   const par = new Map<string, number>();
   for (const { contract } of tous) {
     const nom = contract
@@ -105,13 +112,20 @@ export const effectif: Reponseur = async (d) => {
     titre: "Effectif",
     texte: tous.length
       ? `${pluriel(tous.length, "personne")}${precision} dans votre équipe aujourd'hui.`
-      : type || equipe || partiel || plein
-        ? equipe || partiel || plein
+      : type || equipe || partiel || plein || duree
+        ? equipe || partiel || plein || duree
           ? `Personne n'est noté${precision} dans votre équipe.`
           : "Personne dans votre équipe n'a ce type de contrat."
         : "Aucune fiche de salarié n'est ouverte.",
     chiffres: [],
-    certitude: tous.length || type || equipe || partiel || plein ? "sure" : "absente",
+    certitude: sansDuree
+      ? "partielle"
+      : tous.length || type || equipe || partiel || plein || duree
+        ? "sure"
+        : "absente",
+    aSavoir: sansDuree
+      ? [`${pluriel(sansDuree, "personne")} sans durée de travail au contrat : je ne peux pas les classer.`]
+      : [],
     sources: ["Équipe › fiches ouvertes"],
     ...(par.size
       ? {

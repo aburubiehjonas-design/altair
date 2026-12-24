@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { FreshMarketing } from "@/components/social/fresh-marketing";
 import { redirect } from "next/navigation";
 import { headers } from "next/headers";
 import { Camera, MapPin, Megaphone, MessageSquareText, QrCode } from "lucide-react";
@@ -49,6 +50,7 @@ export default async function MarketingTodayPage({
   const e = `e=${est.id}`;
   return (
     <>
+      <FreshMarketing />
       <PageHeader
         eyebrow={`Marketing · ${est.name}`}
         title="Aujourd'hui"

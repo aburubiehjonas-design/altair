@@ -176,6 +176,9 @@ Sur une seule table sans jointure, Drizzle retire le nom de la table des colonne
 - `count(DISTINCT …)` par groupe trie toutes les lignes sur le disque : réunir d'abord les lignes semblables dans une sous-requête
   (`GROUP BY` avec leur nombre), puis compter.
 - Mesurer avec 1 000 restaurants fictifs (`loadtest/cloner-restaurants.mjs`) et garder seulement ce qui accélère vraiment.
+- Lister les personnes d'une table (journal, messages) : réunir d'abord leurs identifiants dans la sous-requête, lire `users` ensuite.
+  Une jointure directe suivie d'un `DISTINCT` peut faire contrôler l'isolation sur les comptes de tous les restaurants (C12-064).
+- `altair_tenant_user` et `altair_tenant_member` gardent `COST 1000` : un `CREATE OR REPLACE FUNCTION` doit le remettre.
 
 ## 20. Une passe qui envoie plusieurs éléments à la suite (C12-046 à C12-050)
 

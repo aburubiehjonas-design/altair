@@ -19,6 +19,7 @@ import {
   EstablishmentForm,
   HoldingForm,
 } from "./forms";
+import { ESTABLISHMENT_KIND_LABEL } from "@/lib/compliance/rules";
 import { canDeleteHolding, canDeleteStructure } from "@/lib/services/account/structure-deletion-rights";
 
 export const metadata: Metadata = { title: "Mes restaurants" };
@@ -98,7 +99,8 @@ export default async function AdminPage({
             const where = (
               <>
                 <span className="block sm:truncate">
-                  {address} · {companyName} <span className="capitalize">· {e.kind}</span>
+                  {address} · {companyName} ·{" "}
+                  {ESTABLISHMENT_KIND_LABEL[e.kind as keyof typeof ESTABLISHMENT_KIND_LABEL] ?? e.kind}
                 </span>
                 <span className="num block sm:truncate">
                   SIRET {e.siret ?? "non renseigné"} · APE {e.apeCode ?? "non renseigné"} ·{" "}

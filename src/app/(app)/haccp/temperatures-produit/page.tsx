@@ -32,6 +32,7 @@ export default async function ProductTempPage({
   const canRecord = hasPermission(s.ctx, "haccp.record"),
     canManage = hasPermission(s.ctx, "haccp.manage");
   const today = todayParis();
+  const depart = new Date().getTime();
   const period = { from: minus(today, 30), to: today };
   const [running, rows, recipes] = est
     ? await Promise.all([
@@ -101,6 +102,7 @@ export default async function ProductTempPage({
                           kind={p.kind}
                           startAt={new Date(p.startAt).toISOString()}
                           establishmentId={est.id}
+                          depart={depart}
                         />
                       ) : (
                         <p className="text-xs text-muted">En attente de la mesure de fin.</p>

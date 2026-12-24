@@ -15,7 +15,9 @@ async function run(
   const s = await requirePage();
   if (!(await isPlatformAdmin(s.user.id))) notFound();
   try {
-    await act(s.user.id, { ip: (await requestMeta()).ip });
+    const r = await act(s.user.id, { ip: (await requestMeta()).ip });
+    // Un texte rendu par le service remplace le message habituel (rien n'a changé).
+    if (typeof r === "string") message = r;
   } catch (e) {
     if (e instanceof PlatformAccessError) notFound();
     if (e instanceof PlatformActionError) return { status: "error", message: e.message } satisfies FormState;
@@ -49,7 +51,10 @@ export async function stopCostAction(_p: FormState, f: FormData): Promise<FormSt
   const message = str(f, "endedOn")
     ? "Date de fin enregistrée : les mois passés gardent leur montant."
     : "Coût remis en cours.";
-  return run(f, message, (userId, meta) => stopPlatformCost(userId, str(f, "id"), str(f, "endedOn"), meta));
+  return run(f, message, async (userId, meta) => {
+    const r = await stopPlatformCost(userId, str(f, "id"), str(f, "endedOn"), meta);
+    return r.changed ? undefined : "Aucun changement : cette date était déjà enregistrée.";
+  });
 }
 
 export async function deleteCostAction(_p: FormState, f: FormData): Promise<FormState> {

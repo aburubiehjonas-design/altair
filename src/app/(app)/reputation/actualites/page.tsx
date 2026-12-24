@@ -1,12 +1,19 @@
 import type { Metadata } from "next";
 import { versionActualite } from "@/lib/marketing/version-vue";
 import Link from "next/link";
+import { FreshMarketing } from "@/components/social/fresh-marketing";
 import { Plus, Settings } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { addDaysIso, frLongDay } from "@/lib/social/rules";
 import { TOPIC_LABELS, sourceLabel, statusInfo } from "@/lib/google-posts/rules";
-import { accessState, googlePostQueue, listGooglePosts, publishReadiness } from "@/lib/services/marketing/google-posts";
+import {
+  accessState,
+  googlePostQueue,
+  isStoppedGooglePost,
+  listGooglePosts,
+  publishReadiness,
+} from "@/lib/services/marketing/google-posts";
 import { todayParis } from "@/lib/web/scope";
 import { ActionForm } from "@/components/ui/action-form";
 import { Alert, Badge, Card, CardTitle, EmptyState, PageHeader } from "@/components/ui/primitives";
@@ -130,9 +137,12 @@ export default async function GooglePostsPage({
     .filter((p) => p.status === "publie")
     .reverse();
   const toApprove = queue.filter((p) => p.status === "brouillon");
-  const problems = queue.filter((p) => p.status !== "brouillon");
+  const problems = queue.filter(isStoppedGooglePost);
+  // Échec passager : ALTAIR réessaie seul, rien à corriger.
+  const retrying = queue.filter((p) => p.status === "echec" && p.nextAttemptAt);
   return (
     <>
+      <FreshMarketing />
       <PageHeader
         eyebrow="Marketing · Google"
         title="Actualités Google"
@@ -194,12 +204,24 @@ export default async function GooglePostsPage({
         </Card>
       )}
       {problems.length > 0 && (
-        <Card className="mb-4" data-gpost-problems>
+        <Card id="en-echec" className="mb-4 scroll-mt-20" data-gpost-problems>
           <CardTitle hint="Rien n'est publié tant qu'elles ne sont pas corrigées ou relancées.">
             En échec ou bloquées ({problems.length})
           </CardTitle>
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-3">
             {problems.map((p) => (
+              <PostCard key={p.id} p={p} manage={manage} showEst={showEst} today={today} />
+            ))}
+          </div>
+        </Card>
+      )}
+      {retrying.length > 0 && (
+        <Card className="mb-4" data-gpost-retrying>
+          <CardTitle hint="Google n'a pas pu les prendre : ALTAIR réessaie tout seul.">
+            Nouvel essai prévu ({retrying.length})
+          </CardTitle>
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-3">
+            {retrying.map((p) => (
               <PostCard key={p.id} p={p} manage={manage} showEst={showEst} today={today} />
             ))}
           </div>
