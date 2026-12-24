@@ -13,6 +13,7 @@ import {
   saveReply,
   saveSettings,
 } from "@/lib/services/marketing/reputation";
+import { versionTexte } from "@/lib/marketing/version-vue";
 import { listAlerts } from "@/lib/services/core/alerts";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
 import { db, pool, schema } from "@/lib/db/pool";
@@ -92,7 +93,12 @@ describe("réputation", () => {
     expect(g.draft).toMatch(/Paul, le patron$/);
     expect(g.draft).toContain("vos remarques sur le service et l'attente");
     await saveReply(A.ctx, id, g.draft, new Date("2026-11-29T10:00:00Z"));
-    await saveNote(A.ctx, id, "Rappelée, offert un dessert");
+    const vide = versionTexte(null);
+    await saveNote(A.ctx, id, "Rappelée, offert un dessert", undefined, vide);
+    // Un collègue avait la page ouverte avant cette note : la sienne ne la remplace pas sans qu'il l'ait lue.
+    await expect(saveNote(A.ctx, id, "Rien à signaler", undefined, vide)).rejects.toThrow(/modifié par quelqu'un/);
+    expect((await getReview(A.ctx, id)).review.internalNote).toBe("Rappelée, offert un dessert");
+    await saveNote(A.ctx, id, "Rappelée, offert un dessert", undefined, vide); // double envoi : sans effet
     expect((await listAlerts(A.ctx, [est], TODAY)).some((x) => x.kind === "avis")).toBe(false);
     const { stats } = await listReviews(A.ctx, { selection: est, filter: "a_repondre" }, TODAY);
     expect(stats).toMatchObject({ count: 1, responseRatePct: 100, lateNegative: 0 });
@@ -122,6 +128,20 @@ describe("réputation", () => {
       ],
     });
     expect((await listReviews(A.ctx, { selection: est, theme: "inconnu" }, TODAY)).rows).toHaveLength(3);
+    // Page vidée par les réponses qu'on vient d'envoyer : la dernière page existante, jamais une liste vide.
+    const last = await listReviews(A.ctx, { selection: est, page: 9, perPage: 2 }, TODAY);
+    expect(last).toMatchObject({ total: 3 });
+    expect(last.rows.map((r) => r.id)).toEqual([rows[2]!.id]);
+    // Avis de plus d'un an : absent du nombre affiché à côté du thème, donc absent de la liste du thème.
+    const old = await addReview(
+      A.ctx,
+      { establishmentId: est, source: "google", reviewedOn: "2025-06-01", rating: 1, author: "Old", text: "Trop lent" },
+      TODAY,
+    );
+    const attente = await listReviews(A.ctx, { selection: est, theme: "attente" }, TODAY);
+    expect(attente.total).toBe(1);
+    expect((await listReviews(A.ctx, { selection: est }, TODAY)).rows).toHaveLength(4);
+    await deleteReview(A.ctx, old.id);
     await deleteReview(A.ctx, rows[0]!.id);
     const audit = await db
       .select()

@@ -925,8 +925,8 @@ export const CONNECTORS: readonly ConnectorDef[] = [
     checkedOn: "2026-12-14",
     auth: "Inconnue",
     dataScope: "Souhaité : avis et notes.",
-    fallback: "Note recopiée + réponse prête à copier (Mes notes partout)",
-    fallbackHref: "/reputation/partout",
+    fallback: "Avis à lire et à répondre dans l'espace propriétaire Tripadvisor",
+    fallbackHref: "/reputation/lien",
     docsUrl: null,
   },
   {

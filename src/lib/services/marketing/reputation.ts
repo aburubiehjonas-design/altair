@@ -57,6 +57,7 @@ import {
 } from "@/lib/services/marketing/reputation-policy";
 import { requireEstablishment, resolveEstablishmentScope } from "@/lib/services/core/scope";
 import { establishmentConnection, googleReviewUri } from "@/lib/services/marketing/google-connection";
+import { CHANGE_AVANT_SAISIE, versionTexte } from "@/lib/marketing/version-vue";
 import { DomainError } from "@/lib/errors";
 import { isCalendarDay } from "@/lib/format/date-heure";
 
@@ -521,10 +522,14 @@ export async function saveReply(
   });
 }
 
-export async function saveNote(ctx: AccessContext, id: string, note: string, dbx: DB = defaultDb) {
+/** `vue` : empreinte de la note affichée ; celle qu'un collègue vient d'écrire n'est jamais remplacée sans être lue. */
+export async function saveNote(ctx: AccessContext, id: string, note: string, dbx: DB = defaultDb, vue = "") {
   assertPermission(ctx, "reviews.manage");
   await load(ctx, id, dbx);
   await dbx.transaction(async (tx) => {
+    const [now] = await tx.select({ note: V.internalNote }).from(V).where(eq(V.id, id)).for("update");
+    if (vue && ![vue, versionTexte(note)].includes(versionTexte(now?.note ?? null)))
+      throw new ReviewError(CHANGE_AVANT_SAISIE);
     await tx
       .update(V)
       .set({ internalNote: note.trim().slice(0, 2000) || null })
@@ -617,10 +622,15 @@ export async function listReviews(
           ? and(eq(V.assignedTo, ctx.userId), isNull(V.repliedAt))
           : undefined,
     opts.source ? eq(V.source, opts.source) : undefined,
+    // Même période que le nombre affiché à côté du thème (« 12 avis » puis 40 dans la liste).
+    theme ? sql`${V.reviewedOn} > ${yearAgo}` : undefined,
   );
   const perPage = opts.all ? REVIEWS_SHOW_ALL_MAX : (opts.perPage ?? 300);
-  const page = Math.max(1, Math.floor(opts.page ?? 1));
-  const offset = opts.all ? 0 : (page - 1) * perPage;
+  // Dernière page vidée par les réponses qu'on vient d'envoyer : la nouvelle dernière page, jamais « Rien à traiter ».
+  const offsetFor = (n: number) =>
+    opts.all
+      ? 0
+      : (Math.min(Math.max(1, Math.floor(opts.page ?? 1)), Math.max(1, Math.ceil(n / perPage))) - 1) * perPage;
   const base = () =>
     dbx
       .select({ r: V, est: schema.establishments.name })
@@ -636,17 +646,14 @@ export async function listReviews(
     // Les thèmes viennent du texte (mots-clés) : filtrés ici, sur les avis du filtre choisi.
     const matching = enrich(await base()).filter((r) => r.themes.includes(theme));
     total = matching.length;
-    rows = matching.slice(offset, offset + perPage);
+    rows = matching.slice(offsetFor(total), offsetFor(total) + perPage);
   } else {
-    const [list, [count]] = await Promise.all([
-      base().limit(perPage).offset(offset),
-      dbx
-        .select({ n: sql<number>`count(*)::int` })
-        .from(V)
-        .where(where),
-    ]);
-    rows = enrich(list);
+    const [count] = await dbx
+      .select({ n: sql<number>`count(*)::int` })
+      .from(V)
+      .where(where);
     total = count?.n ?? 0;
+    rows = enrich(await base().limit(perPage).offset(offsetFor(total)));
   }
   return { rows, total, stats, themes: themeStats(yearTexts), themeTrend: themeTrend(yearTexts, today), isDemo };
 }
