@@ -193,6 +193,31 @@ describe("lecture avant dépôt et recherche", () => {
     const rows = await db.select().from(D).where(eq(D.establishmentId, place2));
     expect(rows.map((r) => [r.checklistCode, r.fileVersion])).toEqual([["bail", 3]]);
   });
+  it("pièce à plusieurs fichiers : celui que l'on choisit est remplacé, jamais un autre (C05-066)", async () => {
+    const site = await place(A, "Bistrot Deux Assurances");
+    const put = (tag: string, more = {}) =>
+      depositPiece(A.ctx, { establishmentId: site, piece: "assur", expiresOn: "2027-01-31", ...more }, pdf(tag));
+    const first = await put("multirisque");
+    const second = await put("responsabilite", { mode: "ajouter" });
+    expect(second.id).not.toBe(first.id);
+    const third = await put("responsabilite-2028", {
+      mode: "remplacer",
+      replaceId: second.id,
+      expiresOn: "2028-01-31",
+    });
+    expect(third.id).toBe(second.id);
+    const D = schema.businessDocuments;
+    const rows = await db.select().from(D).where(eq(D.establishmentId, site)).orderBy(D.createdAt);
+    expect(rows.map((r) => [r.id, r.fileVersion, r.expiresOn])).toEqual([
+      [first.id, 1, "2027-01-31"],
+      [second.id, 2, "2028-01-31"],
+    ]);
+    // Archivé entre-temps, ou document d'une autre pièce : refusé, rien n'est rangé ailleurs.
+    await setDocumentArchived(A.ctx, second.id, true);
+    const bail = await depositPiece(A.ctx, { establishmentId: site, piece: "bail" }, pdf("bail-assur"));
+    for (const replaceId of [second.id, bail.id])
+      await expect(put("perdu", { mode: "remplacer", replaceId })).rejects.toThrow(/n'est plus là/);
+  });
   it("la recherche générale ouvre le document, aussi par le nom du fichier", async () => {
     const { id } = await deposit("autre", "courrier-mairie-2026", { title: "Courrier reçu" });
     const items = (await globalSearch(A.ctx, "courrier-mairie", T)).groups.find((g) => g.key === "documents")!.items;
