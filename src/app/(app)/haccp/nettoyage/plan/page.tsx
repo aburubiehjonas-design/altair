@@ -1,3 +1,4 @@
+import { OpenedSince } from "@/components/ui/opened-since";
 import { FormPending } from "@/components/ui/form-pending";
 import type { Metadata } from "next";
 import { heure } from "@/lib/haccp/now";
@@ -256,6 +257,7 @@ export default async function CleaningPlanPage({
                   hidden={{ kind: "task", id: editTask.id, establishmentId: est.id }}
                   submit="Enregistrer"
                 >
+                  <OpenedSince />
                   <div>
                     <Label htmlFor="et-zone" required>
                       Zone
@@ -313,6 +315,7 @@ export default async function CleaningPlanPage({
                   hidden={{ kind: "zone", id: editZone.id, establishmentId: est.id }}
                   submit="Enregistrer"
                 >
+                  <OpenedSince />
                   <div>
                     <Label htmlFor="ez-name" required>
                       Nom

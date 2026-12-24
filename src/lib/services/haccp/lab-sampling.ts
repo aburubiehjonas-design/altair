@@ -86,6 +86,17 @@ export const labContractSchema = z
     path: ["endsOn"],
   });
 
+/** Contrat en cours d'un restaurant : un deuxième contrat le range, la personne doit le savoir avant (C12-058). */
+export async function activeLabContractId(ctx: AccessContext, establishmentId: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "haccp.manage");
+  await requireEstablishment(ctx, establishmentId, dbx);
+  const [row] = await dbx
+    .select({ id: C.id })
+    .from(C)
+    .where(and(eq(C.organizationId, ctx.organizationId), eq(C.establishmentId, establishmentId), isNull(C.archivedAt)));
+  return row?.id ?? "";
+}
+
 /** Crée ou modifie le contrat (un seul actif par établissement : le précédent est archivé). */
 export async function saveLabContract(
   ctx: AccessContext,

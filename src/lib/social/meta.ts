@@ -403,6 +403,14 @@ export async function publishFacebook(
   return { id: postId, permalink };
 }
 
+/** Conteneur de reel à abandonner : le suivant en recrée un (C12-059), sinon la publication restait bloquée. */
+export const REEL_ILLISIBLE =
+  "Instagram n'a pas pu lire la vidéo (MP4 ou MOV en H.264 ou HEVC, son AAC, 3 s à 15 min) : exportez-la de nouveau.";
+export const REEL_EXPIRE = "Instagram n'a pas gardé la vidéo préparée : elle va être préparée de nouveau.";
+
+const reelStatus = async (c: MetaConnection, id: string, fetcher: MetaFetcher) =>
+  (await call(fetcher, c.token, "GET", `/${id}`, { fields: "status_code" })).status_code;
+
 /**
  * Reel Instagram (v0.637) : conteneur REELS lu par Instagram à l'adresse publique de la vidéo, puis publication quand
  * Instagram a fini de la préparer (souvent 30 s à 2 min). `container` : conteneur déjà créé lors d'un essai précédent.
@@ -412,12 +420,14 @@ export async function publishInstagramReel(
   c: MetaConnection,
   videoUrl: string,
   caption: string,
-  container: string | null,
+  container: { id: string; perime?: boolean } | null,
   fetcher: MetaFetcher = defaultFetcher(),
   wait: Wait = realWait,
 ): Promise<Published | { pending: string }> {
   if (!c.igUserId) throw new MetaError("Aucun compte Instagram professionnel relié à la page Facebook.");
-  let creation = container;
+  let creation = container?.id ?? null;
+  // Légende ou compte changés depuis : ce conteneur garde l'ancien texte. S'il est déjà paru, il ne faut rien renvoyer.
+  if (container?.perime && (await reelStatus(c, container.id, fetcher)) !== "PUBLISHED") creation = null;
   if (!creation) {
     const box = await call(fetcher, c.token, "POST", `/${c.igUserId}/media`, {
       media_type: "REELS",
@@ -429,13 +439,11 @@ export async function publishInstagramReel(
     creation = box.id;
   }
   for (let i = 0; i < 12; i++) {
-    const s = await call(fetcher, c.token, "GET", `/${creation}`, { fields: "status_code" });
-    if (s.status_code === "FINISHED") break;
-    if (s.status_code === "PUBLISHED") throw new MetaError("Cette vidéo est déjà en ligne sur Instagram.");
-    if (s.status_code === "ERROR" || s.status_code === "EXPIRED")
-      throw new MetaError(
-        "Instagram n'a pas pu lire la vidéo (MP4 ou MOV en H.264 ou HEVC, son AAC, 3 s à 15 min) : exportez-la de nouveau.",
-      );
+    const status = await reelStatus(c, creation, fetcher);
+    if (status === "FINISHED") break;
+    if (status === "PUBLISHED") throw new MetaError("Cette vidéo est déjà en ligne sur Instagram.");
+    if (status === "EXPIRED") throw new MetaError(REEL_EXPIRE, true);
+    if (status === "ERROR") throw new MetaError(REEL_ILLISIBLE);
     if (i === 11) return { pending: creation };
     await wait(10_000);
   }
