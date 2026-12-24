@@ -12,7 +12,7 @@ export function switchBack(raw: FormDataEntryValue | null): string {
     parts.push(seg);
   }
   if (parts[0] === "plateforme") return "/";
-  return `/${parts.slice(0, 2).join("/")}`;
+  return `/${parts.join("/")}`;
 }
 
 /** Même page (`vue` : adresse affichée au moment du choix) : la période, l'onglet et le filtre suivent (`vueGardee`). */

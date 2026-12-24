@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { backWithView } from "@/lib/web/switch-back";
+import { backWithView, switchBack } from "@/lib/web/switch-back";
 import { avecVue, vueGardee } from "@/lib/web/vue-gardee";
 
 const ID = "1bdc9e2c-9a2a-405e-aa8a-10178280f295";
@@ -32,6 +32,10 @@ describe("changer de restaurant sans perdre ce qu'on regardait", () => {
     expect(backWithView("/equipe", `/equipe/${ID}?vue=mois`)).toBe("/equipe");
     expect(backWithView("/banque", "https://exemple.fr/banque?h=30")).toBe("/banque");
     expect(backWithView("/banque", null)).toBe("/banque");
+  });
+  it("sélecteur de l'en-tête : on reste sur la sous-page où l'on est", () => {
+    expect(switchBack("/administratif/controles/caisse")).toBe("/administratif/controles/caisse");
+    expect(switchBack(`/maintenance/pannes/${ID}`)).toBe("/maintenance/pannes");
   });
   it("les pastilles de restaurant passent par RestaurantLink", () => {
     for (const f of [
