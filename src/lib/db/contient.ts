@@ -11,8 +11,22 @@ const AVEC =
 const SANS =
   "aaaaaaaaaaaacceeeeeeeeiiiiiiiinnoooooooooouuuuuuuuyyyyœæ''llddooiissssggaacceennsszzzzsszzccrreeuuttttaaaaoouunn";
 
-export const contient = (colonne: SQLWrapper, motif: string): SQL =>
-  sql`replace(replace(replace(lower(translate(${colonne}, ${AVEC}, ${SANS})), 'œ', 'oe'), 'æ', 'ae'), 'ß', 'ss') LIKE ${sansAccent(motif)}`;
+const simple = (colonne: SQLWrapper): SQL =>
+  sql`replace(replace(replace(lower(translate(${colonne}, ${AVEC}, ${SANS})), 'œ', 'oe'), 'æ', 'ae'), 'ß', 'ss')`;
+const echappe = (m: string) => m.replace(/[%_\\]/g, (x) => `\\${x}`);
+
+export const contient = (colonne: SQLWrapper, motif: string): SQL => sql`${simple(colonne)} LIKE ${sansAccent(motif)}`;
+
+/**
+ * Ordre des résultats : le nom exact, puis ceux qui commencent par ce qui est tapé, puis ceux où un mot commence ainsi, puis le
+ * reste. Sans lui, « sel » montrait six noms comme « Bretzel » ou « Carrousel » avant « Sel fin ».
+ */
+export const pertinence = (colonne: SQLWrapper, tape: string): SQL => {
+  const debut = sansAccent(motsCherches(tape).join(" "));
+  return sql`case when ${simple(colonne)} in (${sansAccent(tape.trim())}, ${debut}) then 0
+    when ${simple(colonne)} like ${`${echappe(debut)}%`} then 1
+    when ' ' || translate(${simple(colonne)}, '''-(', '   ') like ${`% ${echappe(debut)}%`} then 2 else 3 end`;
+};
 
 /**
  * Même résultat que `contient`, pour une colonne de codes (numéros de ticket) sur une très grande table : retirer les accents de
@@ -29,7 +43,7 @@ export const contientCode = (colonne: SQLWrapper, motif: string): SQL =>
 export const contientMots = (colonnes: readonly SQLWrapper[], tape: string): SQL | undefined =>
   and(
     ...motsCherches(tape).map((m) => {
-      const motif = `%${m.replace(/[%_\\]/g, (x) => `\\${x}`)}%`;
+      const motif = `%${echappe(m)}%`;
       return or(...colonnes.map((c) => contient(c, motif)));
     }),
   );

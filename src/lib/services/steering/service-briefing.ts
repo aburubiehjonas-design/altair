@@ -43,7 +43,7 @@ export async function serviceBriefing(
     const S = schema.shifts;
     jobs.push(
       dbx
-        .select({ startTime: S.startTime, employeeId: S.employeeId, noShow: S.noShow })
+        .select({ startTime: S.startTime, endTime: S.endTime, employeeId: S.employeeId, noShow: S.noShow })
         .from(S)
         .where(and(eq(S.organizationId, ctx.organizationId), inArray(S.establishmentId, ids), eq(S.date, today)))
         .then(async (rows) => {

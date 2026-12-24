@@ -15,6 +15,7 @@ import {
   cancelInvoice,
   createInvoice,
   createSupplier,
+  sameNameSupplier,
   setSupplierArchived,
   updateSupplier,
   type InvoiceInput,
@@ -94,6 +95,15 @@ export async function createSupplierAction(_p: ActionState, f: FormData): Promis
   return uneSeuleFois(f, s.ctx.userId, async () => {
     let id: string;
     try {
+      const same = await sameNameSupplier(s.ctx, String(f.get("name") ?? ""));
+      if (same)
+        return {
+          ...idle,
+          status: "error",
+          message: same.archivedAt
+            ? `« ${same.name} » existe déjà dans vos fournisseurs archivés : réactivez sa fiche, ou donnez un autre nom.`
+            : `« ${same.name} » existe déjà : ouvrez sa fiche dans la liste, ou donnez un autre nom à celui-ci.`,
+        };
       id = (await createSupplier(s.ctx, supplierValues(f) as never)).id;
     } catch (e) {
       return toError(e, "fournisseurs");

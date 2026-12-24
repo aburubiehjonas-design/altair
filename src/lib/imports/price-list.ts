@@ -25,6 +25,8 @@ export interface PriceListRow {
   /** Prix HT normalisé (point décimal, 6 décimales max), null si illisible. */
   price: string | null;
   rawPrice: string;
+  /** Ligne lue sur une photo ou un PDF : dans sa référence, O et 0, I et 1 peuvent être confondus. */
+  scanned?: true;
 }
 export interface PriceList {
   rows: PriceListRow[];

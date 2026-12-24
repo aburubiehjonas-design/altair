@@ -357,6 +357,31 @@ export async function createSupplier(ctx: AccessContext, input: z.input<typeof s
   }
 }
 
+/** Nom comparable : sans accents, majuscules ni ponctuation ; les lettres de toutes les langues restent (« Sushi 寿司 »). */
+const supplierNameKey = (name: string) =>
+  name
+    .normalize("NFD")
+    .replace(/\p{M}/gu, "")
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, " ")
+    .trim();
+
+/**
+ * Fournisseur déjà enregistré sous le même nom, aux accents, majuscules et ponctuation près (« BOUCHERIE MARTIN » et
+ * « Boucherie Martin ») : la base ne refuse que le nom identique, et deux fiches séparent les prix et les commandes.
+ */
+export async function sameNameSupplier(ctx: AccessContext, name: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "purchases.manage");
+  const wanted = supplierNameKey(name);
+  if (!wanted) return null;
+  const rows = await dbx
+    .select({ id: schema.suppliers.id, name: schema.suppliers.name, archivedAt: schema.suppliers.archivedAt })
+    .from(schema.suppliers)
+    .where(and(eq(schema.suppliers.organizationId, ctx.organizationId), isNull(schema.suppliers.deletedAt)));
+  const same = rows.filter((r) => supplierNameKey(r.name) === wanted);
+  return same.find((r) => !r.archivedAt) ?? same[0] ?? null;
+}
+
 /** Fournisseur ajouté depuis la réception HACCP (v0.350) : la fiche existante du même nom (casse ignorée) est reprise, sinon créée. */
 export async function findOrCreateSupplierByName(ctx: AccessContext, name: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "purchases.manage");
@@ -370,7 +395,11 @@ export async function findOrCreateSupplierByName(ctx: AccessContext, name: strin
         sql`lower(${schema.suppliers.name}) = lower(${clean})`,
       ),
     );
-  return found ?? createSupplier(ctx, { name: clean }, dbx);
+  if (found) return found;
+  // Même nom aux accents ou à la ponctuation près (« Maree Durand ») : la fiche déjà ouverte est reprise, jamais une seconde.
+  const same = await sameNameSupplier(ctx, clean, dbx);
+  const known = same && !same.archivedAt ? await getSupplier(ctx, same.id, dbx) : null;
+  return known ?? createSupplier(ctx, { name: clean }, dbx);
 }
 
 export async function updateSupplier(

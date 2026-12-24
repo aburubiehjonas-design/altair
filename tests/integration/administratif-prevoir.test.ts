@@ -1,0 +1,143 @@
+/** Audit 360°, chantier 06, tour 7 : échéances annoncées à l'avance, équipement retiré, garantie. Données fictives. */
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { and, eq } from "drizzle-orm";
+import { db, pool, schema } from "@/lib/db/pool";
+import { createUser } from "@/lib/services/core/auth";
+import { createCompany, createEstablishment } from "@/lib/services/account/structure";
+import { saveEquipment, setEquipmentArchived } from "@/lib/services/haccp/haccp";
+import {
+  getIssue,
+  listIssues,
+  recordIntervention,
+  reportIssue,
+  saveEquipmentDetails,
+} from "@/lib/services/compliance/maintenance";
+import { addQuote, pendingQuotes } from "@/lib/services/compliance/maintenance-repairs";
+import { addRegisterEntry } from "@/lib/services/compliance/registers";
+import { adminBoard } from "@/lib/services/administratif/administratif-board";
+import { maintenanceTodos, runMaintenanceReminders } from "@/lib/services/administratif/administratif-entretien";
+import { runSafetyReminders, safetyTodos } from "@/lib/services/administratif/administratif-securite";
+import { saveSheetAction } from "@/app/(app)/administratif/pannes/actions";
+import { todayParis } from "@/lib/web/scope";
+import { makeTenant, resetTestDatabase } from "./helpers";
+
+let A: Awaited<ReturnType<typeof makeTenant>>;
+vi.mock("server-only", () => ({}));
+vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
+vi.mock("@/lib/auth/session", () => ({ requirePage: async () => ({ ctx: A.ctx }) }));
+
+const now = new Date();
+const T = todayParis(now);
+const day = (n: number) => todayParis(new Date(now.getTime() + n * 86_400_000));
+const at = (n: number) => new Date(now.getTime() + n * 86_400_000);
+let est: { id: string; name: string }, hood: string;
+const bell = (kind: string) =>
+  db
+    .select()
+    .from(schema.notifications)
+    .where(and(eq(schema.notifications.userId, A.ctx.userId), eq(schema.notifications.kind, kind)));
+
+beforeAll(async () => {
+  await resetTestDatabase();
+  A = await makeTenant("Prevoir");
+  const co = await createCompany(A.ctx, { legalName: "Prévoir SAS" });
+  est = {
+    id: (await createEstablishment(A.ctx, { companyId: co.id, name: "Bistrot Prévoir" })).id,
+    name: "Bistrot Prévoir",
+  };
+  hood = (
+    await saveEquipment(A.ctx, null, { establishmentId: est.id, name: "Hotte", kind: "hotte", tempTracked: false })
+  ).id;
+});
+afterAll(async () => {
+  await pool.end();
+});
+
+describe("échéances annoncées à l'avance", () => {
+  it("entretien : à l'accueil un mois avant, dans la cloche deux semaines avant", async () => {
+    await recordIntervention(A.ctx, {
+      equipmentId: hood,
+      performedOn: day(-10),
+      kind: "preventive",
+      description: "Dégraissage",
+      nextDueOn: day(25),
+    });
+    const todo = async (today: string) =>
+      (await maintenanceTodos(A.ctx, est, { multi: false, today })).map((t) => [t.title, t.level, t.date]);
+    expect(await todo(day(-6))).toEqual([]);
+    expect(await todo(T)).toEqual([["Entretien à prévoir : Hotte", "semaine", day(25)]]);
+    expect(await todo(day(26))).toEqual([["Entretien en retard : Hotte", "semaine", day(25)]]);
+    expect(await runMaintenanceReminders(now, 11)).toBe(0);
+    expect(await runMaintenanceReminders(at(12), 11)).toBe(1);
+    expect((await bell("entretien_a_suivre"))[0]!.body).toContain("Entretien à prévoir : Hotte");
+  });
+
+  it("contrôle de sécurité : à prévoir, jamais urgent, et la pièce reste « Prête »", async () => {
+    await addRegisterEntry(
+      A.ctx,
+      {
+        establishmentId: est.id,
+        kind: "controle",
+        topic: "extincteurs",
+        performedOn: day(-5),
+        nextDueOn: day(20),
+        result: "conforme",
+      },
+      T,
+    );
+    const todo = async (today: string) =>
+      (await safetyTodos(A.ctx, est, { rh: false, multi: false, today })).map((t) => [t.title, t.level]);
+    expect((await todo(T))[0]).toEqual([expect.stringMatching(/extincteurs : à prévoir$/i), "semaine"]);
+    expect((await todo(day(21)))[0]).toEqual([expect.stringMatching(/extincteurs : à refaire$/i), "urgent"]);
+    expect((await adminBoard(A.ctx, est.id, { only: ["secu"] })).pieces[0]!.state).toBe("pret");
+    expect(await runSafetyReminders(now, 11)).toBe(0);
+    expect(await runSafetyReminders(at(8), 11)).toBe(1);
+  });
+});
+
+describe("équipement", () => {
+  it("retiré : sa panne et son devis ne sont plus à suivre, l'historique les garde ; remis, ils reviennent", async () => {
+    const oven = (
+      await saveEquipment(A.ctx, null, { establishmentId: est.id, name: "Four", kind: "four", tempTracked: false })
+    ).id;
+    const issue = (await reportIssue(A.ctx, { equipmentId: oven, title: "Porte cassée", severity: "genant" }, null)).id;
+    await addQuote(A.ctx, { issueId: issue, repairer: "Chaud Fictif", amountHt: "90" }, null, now);
+    const seen = async () => [
+      (await listIssues(A.ctx, est.id, { openOnly: true })).length,
+      (await pendingQuotes(A.ctx, [est.id])).length,
+    ];
+    expect(await seen()).toEqual([1, 1]);
+    await setEquipmentArchived(A.ctx, oven, true);
+    expect(await seen()).toEqual([0, 0]);
+    expect((await listIssues(A.ctx, est.id)).find((i) => i.id === issue)).toMatchObject({ retired: true });
+    await setEquipmentArchived(A.ctx, oven, false);
+    expect(await seen()).toEqual([1, 1]);
+  });
+
+  it("garantie et dépanneur suivis jusqu'à la panne ; garantie avant la mise en service refusée", async () => {
+    await expect(saveEquipmentDetails(A.ctx, hood, { installedOn: day(-10), warrantyUntil: day(-20) })).rejects.toThrow(
+      /garantie ne peut pas finir/,
+    );
+    await saveEquipmentDetails(A.ctx, hood, {
+      installedOn: day(-10),
+      warrantyUntil: day(300),
+      servicePartner: "Air Fictif",
+      servicePhone: "01 99 00 45 10",
+    });
+    const id = (await reportIssue(A.ctx, { equipmentId: hood, title: "Moteur", severity: "bloquant" }, null)).id;
+    expect(await getIssue(A.ctx, id)).toMatchObject({ warrantyUntil: day(300), servicePartner: "Air Fictif" });
+  });
+
+  it("deux personnes sur la même fiche : la seconde est prévenue", async () => {
+    const marie = await createUser({
+      email: "marie.fiche@test.local",
+      displayName: "Marie Fictive",
+      password: "MotDePasseTest-123",
+    });
+    await saveEquipmentDetails({ ...A.ctx, userId: marie }, hood, { brand: "Marque de Marie" });
+    const f = new FormData();
+    for (const [k, v] of Object.entries({ id: hood, brand: "Ma marque", ouvertDepuis: "60000" })) f.set(k, v);
+    const r = await saveSheetAction({ status: "idle", message: null }, f);
+    expect(r).toMatchObject({ status: "error", message: expect.stringMatching(/^Marie Fictive a modifié/) });
+  });
+});

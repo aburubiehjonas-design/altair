@@ -4,6 +4,7 @@
  * Activé d'office (e-mail et cloche), désactivable dans Notifications. Rien n'est envoyé à une organisation qui n'a
  * encore rien réglé en HACCP, ni aux organisations de démonstration.
  */
+import { chacun } from "@/lib/ops/chacun";
 import { and, eq, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { hasPermission } from "@/lib/auth/permissions";
@@ -64,6 +65,7 @@ export async function runWeeklyHaccpDigest(
     );
   let organizations = 0,
     recipients = 0;
+  const suite = chacun("résumé haccp du lundi");
   for (const o of orgs) {
     try {
       const users = await subscribers(dbx, o.id);
@@ -116,8 +118,9 @@ export async function runWeeklyHaccpDigest(
         recipients += prepared.length;
       });
     } catch (e) {
-      console.error("[résumé haccp]", o.id, e);
+      suite.rater(`organisation ${o.id}`, e);
     }
   }
+  suite.conclure();
   return { organizations, recipients };
 }
