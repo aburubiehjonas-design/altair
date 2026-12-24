@@ -19,6 +19,8 @@ import { pluriel } from "@/lib/format/pluriel";
 import { cn } from "@/components/ui/cn";
 import { loadScope } from "../../scope-data";
 import { pickEstablishment } from "../../rh/rh-shell";
+import { pageOf } from "@/lib/administratif/pages";
+import { Pager } from "@/components/ui/pager";
 import { AdminShell, StateBadge, linkButton } from "../admin-shell";
 import { archiveDocumentAction, restoreDocumentAction } from "./actions";
 import { DepositForm } from "./deposit-form";
@@ -27,6 +29,10 @@ import { summaryLink } from "./summary-link";
 
 export const metadata: Metadata = { title: "Administratif · Documents" };
 const TODO_MAX = 6;
+/** Au-delà, la suite est à la page suivante : 400 documents d'un coup pesaient 3 Mo et 28 écrans de téléphone. */
+const PER_PAGE = 30;
+/** Aperçu d'une famille sur la page « Tout ». Les 42 pièces du catalogue tiennent dessous : seuls les ajouts libres débordent. */
+const FAMILY_MAX = 15;
 const fr = (iso: string) => iso.split("-").reverse().join("/");
 
 type Extras = Map<string, DocumentExtra>;
@@ -118,7 +124,18 @@ function DocRow({ d, extra, est, manage }: { d: AdminDoc; extra?: DocumentExtra;
 
 type Archived = Awaited<ReturnType<typeof listDocuments>>["rows"][number];
 /** Documents archivés : consultables, et remis en place d'un toucher (sauf s'ils ont été renouvelés). */
-function Archives({ rows, est, manage }: { rows: Archived[]; est: string; manage: boolean }) {
+function Archives({
+  rows,
+  count = rows.length,
+  est,
+  manage,
+}: {
+  rows: Archived[];
+  /** Nombre total quand seule une partie est montrée. */
+  count?: number;
+  est: string;
+  manage: boolean;
+}) {
   if (!rows.length)
     return (
       <Card>
@@ -127,7 +144,7 @@ function Archives({ rows, est, manage }: { rows: Archived[]; est: string; manage
     );
   return (
     <Card data-archives>
-      <CardTitle>Archives ({rows.length})</CardTitle>
+      <CardTitle>Archives ({count})</CardTitle>
       <ul className="divide-y divide-border">
         {rows.map((d) => (
           <li key={d.id} className="flex flex-wrap items-center justify-between gap-2 py-3" data-doc={d.id}>
@@ -236,6 +253,7 @@ function Group({
   amber,
   count,
   more,
+  moreLabel,
   ...rest
 }: {
   id?: string;
@@ -245,6 +263,7 @@ function Group({
   count?: number;
   /** Lien vers la liste entière quand seules les premières lignes sont montrées. */
   more?: string;
+  moreLabel?: string;
   est: string;
   manage: boolean;
   open: boolean;
@@ -277,7 +296,7 @@ function Group({
           href={more}
           className="flex min-h-11 items-center border-t border-border px-4 text-sm font-semibold text-accent hover:underline"
         >
-          Voir les {count} à traiter
+          {moreLabel ?? `Voir les ${count} à traiter`}
         </Link>
       )}
     </section>
@@ -343,6 +362,21 @@ export default async function DocumentsPage({
   const active = view === "traiter" || (sees && view === "archives") || shown.length ? view : "tout";
   const href = (v: string) => `/administratif/documents?e=${est.id}${v === "tout" ? "" : `&voir=${v}`}`;
   const common = { est: est.id, manage, open: false, extras };
+  // Une seule liste longue à l'écran à la fois : résultats, archives, à traiter ou une famille.
+  const long = q ? found : active === "archives" ? archives : active === "traiter" ? todo : (shown[0]?.rows ?? []);
+  const { page, pages } = pageOf<unknown>(long, sp.page, PER_PAGE);
+  const cut = <T,>(rows: readonly T[]) => pageOf(rows, sp.page, PER_PAGE).rows;
+  const pager = (
+    <Pager
+      page={page}
+      pages={pages}
+      label="Pages de documents"
+      className="mt-4"
+      href={(n) =>
+        `${q ? `/administratif/documents?e=${est.id}&q=${encodeURIComponent(q)}` : href(active)}${n > 1 ? `&page=${n}` : ""}`
+      }
+    />
+  );
   const back = (
     <Link
       href={href("tout")}
@@ -412,11 +446,31 @@ export default async function DocumentsPage({
         <div className="space-y-4" data-doc-results>
           {byContent.length > 0 && (
             <p className="text-sm text-muted" data-doc-content>
-              Mot trouvé dans le texte du fichier : {byContent.map((d) => d.title).join(", ")}.
+              Mot trouvé dans le texte du fichier :{" "}
+              {byContent
+                .slice(0, 5)
+                .map((d) => d.title)
+                .join(", ")}
+              {byContent.length > 5 ? ` et ${pluriel(byContent.length - 5, "autre", "autres")}` : ""}.
             </p>
           )}
-          {found.length > 0 && <Group title={`Résultats pour « ${q} »`} rows={found} {...common} />}
-          {foundArchives.length > 0 && <Archives rows={foundArchives} est={est.id} manage={manage} />}
+          {found.length > 0 && (
+            <Group title={`Résultats pour « ${q} »`} rows={cut(found)} count={found.length} {...common} />
+          )}
+          {pager}
+          {foundArchives.length > 0 && (
+            <Archives
+              rows={foundArchives.slice(0, PER_PAGE)}
+              count={foundArchives.length}
+              est={est.id}
+              manage={manage}
+            />
+          )}
+          {foundArchives.length > PER_PAGE && (
+            <p className="text-sm text-muted">
+              Les {PER_PAGE} premières archives sont affichées : ajoutez un mot pour préciser.
+            </p>
+          )}
           {!found.length && !foundArchives.length && (
             <Card>
               <p className="text-sm text-muted">Aucun document pour « {q} ».</p>
@@ -443,7 +497,10 @@ export default async function DocumentsPage({
           {back}
         </div>
       ) : active === "archives" ? (
-        <Archives rows={archives} est={est.id} manage={manage} />
+        <>
+          <Archives rows={cut(archives)} count={archives.length} est={est.id} manage={manage} />
+          {pager}
+        </>
       ) : active === "traiter" && !todo.length ? (
         <Card>
           <p className="text-sm text-muted">Tout est à jour.</p>
@@ -454,7 +511,7 @@ export default async function DocumentsPage({
             <Group
               title="À traiter"
               count={todo.length}
-              rows={active === "tout" ? todo.slice(0, TODO_MAX) : todo}
+              rows={active === "tout" ? todo.slice(0, TODO_MAX) : cut(todo)}
               more={active === "tout" && todo.length > TODO_MAX ? href("traiter") : undefined}
               amber
               {...common}
@@ -465,13 +522,22 @@ export default async function DocumentsPage({
               <div key={f.code} className="mb-4 break-inside-avoid">
                 {active === "tout" ? (
                   <PhoneFold label={`${f.label} (${f.rows.length})`}>
-                    <Group id={f.code} title={f.label} rows={f.rows} {...common} />
+                    <Group
+                      id={f.code}
+                      title={f.label}
+                      rows={f.rows.slice(0, FAMILY_MAX)}
+                      count={f.rows.length}
+                      more={f.rows.length > FAMILY_MAX ? href(f.code) : undefined}
+                      moreLabel={`Voir les ${f.rows.length}`}
+                      {...common}
+                    />
                   </PhoneFold>
                 ) : (
-                  <Group id={f.code} title={f.label} rows={f.rows} {...common} />
+                  <Group id={f.code} title={f.label} rows={cut(f.rows)} count={f.rows.length} {...common} />
                 )}
               </div>
             ))}
+          {active !== "tout" && pager}
         </div>
       )}
     </AdminShell>
