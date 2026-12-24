@@ -139,6 +139,12 @@ const STILL_OPEN: readonly { kinds: readonly string[]; open: SQL }[] = [
         and x.provider in (${GOOGLE_LISTING_PROVIDER}, ${GOOGLE_ACCOUNT_PROVIDER}) and x.last_error is not null)`,
   },
   {
+    // Connexion coupée : réglée dès que ce service est relié de nouveau (ou délié exprès).
+    kinds: ["connexion_coupee"],
+    open: sql`select 1 from ${schema.integrationConnections} x where x.status = 'error' and ${sameScope(sql`x`)}
+      and x.provider = case when ${HREF} like '/equipe/emails%' then 'gmail' when ${HREF} like '/ventes/caisse%' then 'cashpad' else 'pennylane' end`,
+  },
+  {
     // Rappels de la semaine : le nouveau dit tout ce que disait l'ancien, un seul reste « non lu ».
     kinds: ["entretien_a_suivre", "securite_a_jour", "thermometre_a_verifier"],
     open: sql`select 1 where not exists (select 1 from ${schema.notifications} x where x.organization_id = ${N}.organization_id

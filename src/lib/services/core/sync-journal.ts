@@ -1,13 +1,13 @@
 /**
  * Journal des synchronisations et reprise espacée, communs à tous les connecteurs (P0 §22, ADR-183).
  * Une ligne integration_sync_runs par lecture (manuelle ou automatique), avec compteurs et erreurs en français ;
- * après un échec, prochain essai à 15 min, 30 min, 1 h, 2 h… (plafonné), puis reprise suspendue après MAX_AUTO_FAILURES
- * échecs consécutifs jusqu'à une lecture manuelle réussie ou une nouvelle connexion. Pennylane suit déjà cette règle
+ * après un échec, prochain essai à 15 min, 30 min, 1 h, 2 h… (plafonné), puis une fois par jour après
+ * MAX_AUTO_FAILURES échecs consécutifs. Pennylane suit déjà cette règle
  * (services/pennylane.ts) ; les réservations des plateformes l'utilisent depuis la v0.165.
  */
 import { and, eq, isNull, ne } from "drizzle-orm";
 import { schema, type DB } from "@/lib/db/pool";
-import { MAX_AUTO_FAILURES, nextSyncAfter, type SyncOutcome } from "@/lib/integrations/health";
+import { nextSyncAfter, type SyncOutcome } from "@/lib/integrations/health";
 
 type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
 type Conn = {
@@ -41,9 +41,8 @@ export async function connexionTenue(tx: Tx, c: Parameters<typeof connexionIncha
 /** Plafond du délai entre deux essais pour un connecteur lu toutes les 15 minutes (heures). */
 export const RETRY_CAP_HOURS = 6;
 
-/** Connexion dont la reprise automatique attend encore (délai après échec) ou est suspendue. */
+/** Connexion dont la reprise automatique attend encore (délai après échec). */
 export function retryPending(c: { nextSyncAt: Date | null; consecutiveFailures: number }, now: Date): boolean {
-  if (c.consecutiveFailures >= MAX_AUTO_FAILURES) return true;
   return c.consecutiveFailures > 0 && !!c.nextSyncAt && c.nextSyncAt > now;
 }
 

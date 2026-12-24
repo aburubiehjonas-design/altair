@@ -4,6 +4,7 @@ import { purgeOldClientMeasures } from "@/lib/services/platform/client-measures"
 import { deliverAllPending } from "@/lib/services/core/mail";
 import { runSupplierPaymentNotices } from "@/lib/services/purchasing/supplier-payment-notices";
 import { runPlanningNotices } from "@/lib/services/team/planning-notices";
+import { signalerConnexionsCoupees } from "@/lib/services/core/connexions-coupees";
 import { settleSolvedAlerts } from "@/lib/services/core/notification-settle";
 import { runMissedClockAlerts } from "@/lib/services/team/missed-clock";
 import { deliverPendingPush, purgeOldDeliveries, purgeOldNotifications } from "@/lib/services/core/notification-center";
@@ -616,6 +617,13 @@ export function schedulerSteps(now: Date): SchedulerStep[] {
       run: async () => {
         const m = await deliverAllPending();
         if (m.sent || m.failed) info(`e-mails envoyés : ${m.sent}, en échec : ${m.failed}`);
+      },
+    },
+    {
+      name: "connexions coupées",
+      run: async () => {
+        const n = await signalerConnexionsCoupees();
+        if (n) info(`connexions coupées signalées : ${n}`);
       },
     },
     // Avant les push : une alerte réglée pendant la nuit ne sonne pas au matin.
