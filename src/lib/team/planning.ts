@@ -285,8 +285,9 @@ export function checkEmployeeWeek(
   const minor = minorAge !== null && minorAge < 18 ? (minorAge < 16 ? MINOR_UNDER_16 : MINOR_16_17) : null;
   const days = weekDates(monday);
   const nextMonday = addDays(monday, 7);
-  const own = shifts
-    .filter((s) => s.employeeId === employeeId)
+  const mine = shifts.filter((s) => s.employeeId === employeeId);
+  const own = mine
+    .filter((s) => !opts.idle?.has(s.id))
     .map((s) => {
       const sp = span(s);
       const base = (Date.parse(`${s.date}T00:00:00Z`) - Date.parse(`${monday}T00:00:00Z`)) / 60_000;
@@ -472,7 +473,7 @@ export function checkEmployeeWeek(
   }
   // Audit RH v0.631 : absence d'une demi-journée et shift le même jour, à vérifier (pas de chevauchement connu des heures).
   for (const a of absences.filter((x) => x.employeeId === employeeId && x.part !== "journee" && days.includes(x.date)))
-    if (inWeek.some((x) => x.s.date === a.date))
+    if (mine.some((x) => x.date === a.date))
       out.push({
         employeeId,
         date: a.date,
@@ -482,7 +483,7 @@ export function checkEmployeeWeek(
   for (const a of absences.filter(
     (x) => x.employeeId === employeeId && x.part === "journee" && days.includes(x.date),
   )) {
-    if (inWeek.some((x) => x.s.date === a.date))
+    if (mine.some((x) => x.date === a.date))
       out.push({
         employeeId,
         date: a.date,
@@ -510,6 +511,11 @@ export function checkEmployeeWeek(
  * en moyenne sur 12 semaines ; art. 12 : nuit de 22 h à 7 h, travailleur de nuit, 44 h en moyenne sur 12 semaines). */
 
 export interface WeekCheckOptions {
+  /**
+   * Services laissés au planning d'un salarié absent (C02-057) : signalés « malgré l'absence », mais ce ne sont pas des
+   * heures de travail. Ils n'entrent ni dans les durées maximales, ni dans les repos.
+   */
+  idle?: ReadonlySet<string>;
   /** Date de naissance du salarié (fiche) : contrôles des moins de 18 ans. */
   birthDate?: string | null;
   /** Minutes planifiées des 11 semaines précédentes (moyenne sur 12 semaines) ; null = non chargé. */

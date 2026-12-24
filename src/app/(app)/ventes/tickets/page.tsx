@@ -4,7 +4,6 @@ import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
 import { CHANNEL_LABELS, Money, TICKET_FLAG_LABEL, formatEUR, type TicketFlag, type TicketSort } from "@/lib/finance";
 import { listTickets } from "@/lib/services/finance/sales-detail";
-import { getSalesDetail } from "@/lib/services/finance/sales-detail";
 import { SalesVolumeError } from "@/lib/services/finance/sales";
 import { Alert, Badge, Card, EmptyState, PageHeader, buttonClass, tableClass } from "@/components/ui/primitives";
 import { loadScope } from "../../scope-data";
@@ -38,10 +37,14 @@ export default async function TicketsPage({
   const sort = (one(sp.tri) in SORTS ? one(sp.tri) : "recent") as TicketSort;
   const flag = (FLAGS as string[]).includes(one(sp.signal)) ? (one(sp.signal) as TicketFlag) : null;
   const page = Math.max(1, Number.parseInt(one(sp.page) || "1", 10) || 1);
-  const loaded = await Promise.all([
-    listTickets(s.ctx, scope.establishmentIds, scope.period, { ...filters, search, sort, flag, page, pageSize: 50 }),
-    getSalesDetail(s.ctx, scope.establishmentIds, scope.period, { filters: {} }),
-  ]).catch((e: unknown) => {
+  const loaded = await listTickets(s.ctx, scope.establishmentIds, scope.period, {
+    ...filters,
+    search,
+    sort,
+    flag,
+    page,
+    pageSize: 50,
+  }).catch((e: unknown) => {
     if (e instanceof SalesVolumeError) return e;
     throw e;
   });
@@ -56,7 +59,7 @@ export default async function TicketsPage({
         </div>
       </>
     );
-  const [res, detail] = loaded;
+  const res = loaded;
   const estName = new Map(scope.establishments.map((e) => [e.id, e.name]));
   const base = { e: scope.selection, from: scope.period.from, to: scope.period.to };
   const q = (extra: Record<string, string | null>) =>
@@ -89,7 +92,7 @@ export default async function TicketsPage({
         selection={scope.selection}
         period={scope.period}
         filters={res.withServerDetail ? filters : { ...filters, server: null }}
-        options={detail.options}
+        options={res.options}
       >
         <div>
           <label htmlFor="t-q" className="mb-1.5 block text-meta font-medium text-fg">

@@ -398,7 +398,7 @@ export async function getProfitBreakdown(
       if (before && dayDiff(before, p.from) <= 60) from = p.from;
     }
     const covered: Period = { from, to };
-    const r = operatingResultFromInputs(w.inputs!, covered, g.establishmentIds, withDetail);
+    const r = operatingResultFromInputs(w.inputs!, covered, g.establishmentIds, withDetail, { amountOnly: true });
     if (r.operatingResult.value === null) return missingTaxRate(g.settings, p);
     return effectiveTaxRate(Money.of(r.operatingResult.value), daysInPeriod(covered), g.settings, p, covered);
   };

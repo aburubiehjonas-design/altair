@@ -8,6 +8,7 @@ import { PermissionDeniedError } from "@/lib/auth/permissions";
 import {
   archiveContact,
   findCompanies,
+  restoreContact,
   saveContact,
   type ContactInput,
 } from "@/lib/services/administratif/administratif-annuaire";
@@ -72,6 +73,18 @@ export async function archiveContactAction(_p: FormState, f: FormData): Promise<
   }
   revalidatePath("/administratif", "layout");
   return { status: "success", message: "Contact retiré de l'annuaire." };
+}
+
+export async function restoreContactAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
+  const s = await requirePage("compliance.manage");
+  try {
+    const { name } = await restoreContact(s.ctx, str(f, "id"));
+    revalidatePath("/administratif", "layout");
+    return { status: "success", message: `${name} est de retour dans l'annuaire.` };
+  } catch (e) {
+    return fail(e);
+  }
 }
 
 /** Recherche dans l'annuaire public des entreprises (nom ou SIRET) : seul le texte tapé est envoyé. */

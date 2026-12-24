@@ -43,6 +43,16 @@ export function parisDateHour(iso: string): { date: string; hour: number } | nul
 }
 
 export type WeatherIcon = "soleil" | "eclaircies" | "nuages" | "brouillard" | "pluie" | "neige" | "orage";
+/** Nom de chaque pictogramme, à l'écran et dans les réponses d'IA.LTAIR. */
+export const WEATHER_LABELS: Record<WeatherIcon, string> = {
+  soleil: "Soleil",
+  eclaircies: "Éclaircies",
+  nuages: "Nuageux",
+  brouillard: "Brouillard",
+  pluie: "Pluie",
+  neige: "Neige",
+  orage: "Orage",
+};
 
 /** Pictogramme ALTAIR d'un code MET Norway (« partlycloudy_day », « lightrainshowers_night », « heavysnow »…). */
 export function iconOf(symbol: string | null | undefined): WeatherIcon | null {

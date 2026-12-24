@@ -184,6 +184,53 @@ export function readHoursForm(get: (k: string) => string): WeekHours {
   return w;
 }
 
+const minutes = (hm: string) => Number(hm.slice(0, 2)) * 60 + Number(hm.slice(3));
+const DAY_MIN = 1440;
+/** Plage en minutes depuis le début du jour ; une fermeture plus tôt que l'ouverture finit le lendemain. */
+const spanOf = (s: Slot) => {
+  const from = minutes(s.open),
+    to = minutes(s.close);
+  return { from, to: to <= from ? to + DAY_MIN : to };
+};
+/** Plages qui se chevauchent (même jour, ou nuit qui déborde sur le lendemain) : Google refuse tout sans dire quel jour. */
+export function overlappingDay(w: WeekHours): Day | null {
+  for (const [i, d] of DAYS.entries()) {
+    const today = w[d].map(spanOf).sort((a, b) => a.from - b.from);
+    if (today.some((s, n) => n > 0 && s.from < today[n - 1]!.to)) return d;
+    const after = w[DAYS[(i + 1) % 7]!].map(spanOf);
+    if (today.some((s) => after.some((x) => x.from + DAY_MIN < s.to))) return d;
+  }
+  return null;
+}
+
+/** Partie de la fiche telle qu'affichée : comparée à l'enregistrement pour ne pas écraser un changement fait sur Google. */
+export function fichePart(f: FicheEdit, section: string): string | null {
+  switch (section) {
+    case "title":
+      return JSON.stringify(f.title);
+    case "address":
+      return JSON.stringify(f.addressParts);
+    case "categories":
+      return JSON.stringify([f.categoryRefs.primary?.name ?? null, ...f.categoryRefs.additional.map((c) => c.name)]);
+    case "description":
+      return JSON.stringify(f.description);
+    case "phone":
+      return JSON.stringify([f.phone, ...f.additionalPhones]);
+    case "website":
+      return JSON.stringify(f.website);
+    case "hours":
+      return JSON.stringify(DAYS.map((d) => f.hours[d]));
+    case "specialHours":
+      return JSON.stringify(f.specialHours);
+    case "openInfo":
+      return JSON.stringify([f.openStatus, f.openingDate]);
+    case "labels":
+      return JSON.stringify(f.labels);
+    default:
+      return null;
+  }
+}
+
 export const sameHours = (a: WeekHours, b: WeekHours) =>
   DAYS.every((d) => JSON.stringify(a[d]) === JSON.stringify(b[d]));
 
@@ -230,12 +277,19 @@ export function mapFicheEdit(o: Record<string, unknown>): FicheEdit {
       : "OPEN",
     openingDate: fromDate(obj(o.openInfo).openingDate),
     specialHours: arr(obj(o.specialHours).specialHourPeriods)
-      .map((p) => ({
-        date: fromDate(p.startDate),
-        closed: p.closed === true,
-        open: p.closed === true ? "" : toHm(p.openTime),
-        close: p.closed === true ? "" : toHm(p.closeTime),
-      }))
+      .flatMap((p) => {
+        const date = fromDate(p.startDate),
+          end = fromDate(p.endDate);
+        if (p.closed !== true) return [{ date, closed: false, open: toHm(p.openTime), close: toHm(p.closeTime) }];
+        const day = { closed: true, open: "", close: "" };
+        // Fermeture qui finit le lendemain : deux jours, sinon le second serait rouvert à l'enregistrement.
+        return date.length === 10 && end === addDay(date)
+          ? [
+              { date, ...day },
+              { date: end, ...day },
+            ]
+          : [{ date, ...day }];
+      })
       .sort((a, b) => a.date.localeCompare(b.date)),
     labels: (Array.isArray(o.labels) ? (o.labels as unknown[]) : []).map(str).filter(Boolean),
     pendingEdits: obj(o.metadata).hasPendingEdits === true,
@@ -257,7 +311,9 @@ function toDate(s: string, needDay: boolean) {
   const m = DATE_RE.exec(s.trim());
   if (!m || (needDay && !m[3])) throw new GoogleError(`Date invalide : ${s || "(vide)"} (AAAA-MM-JJ).`);
   const [y, mo, d] = [Number(m[1]), Number(m[2]), m[3] ? Number(m[3]) : 0];
-  if (mo < 1 || mo > 12 || (m[3] && (d < 1 || d > 31))) throw new GoogleError(`Date invalide : ${s}.`);
+  // Nombre de jours réel du mois : « 31 avril » serait refusé par Google sans explication.
+  const last = new Date(Date.UTC(y, mo, 0, 12)).getUTCDate();
+  if (y < 1000 || mo < 1 || mo > 12 || (m[3] && (d < 1 || d > last))) throw new GoogleError(`Date invalide : ${s}.`);
   return { year: y, month: mo, ...(d ? { day: d } : {}) };
 }
 const addDay = (iso: string) => {
@@ -275,10 +331,12 @@ export function buildFichePatch(
 ): { body: Record<string, unknown>; updateMask: string[] } | null {
   const body: Record<string, unknown> = {},
     updateMask: string[] = [];
-  if (next.description !== undefined && next.description.trim() !== current.description) {
-    if (next.description.trim().length > GOOGLE_DESCRIPTION_MAX)
+  // Le navigateur envoie les retours à la ligne en \r\n : ce n'est pas une modification.
+  const description = next.description?.replace(/\r\n?/g, "\n").trim();
+  if (description !== undefined && description !== current.description) {
+    if (description.length > GOOGLE_DESCRIPTION_MAX)
       throw new GoogleError(`Description Google : ${GOOGLE_DESCRIPTION_MAX} caractères au plus.`);
-    body.profile = { description: next.description.trim() };
+    body.profile = { description };
     updateMask.push("profile.description");
   }
   if (next.title !== undefined && next.title !== null && next.title.trim() !== (current.title ?? "")) {
@@ -366,6 +424,12 @@ export function buildFichePatch(
     if (!sameJson(days, current.specialHours)) {
       if (days.length && !current.hasHours && next.hours === undefined)
         throw new GoogleError("Horaires exceptionnels : Google demande d'abord des horaires habituels.");
+      for (const [i, d] of days.entries()) {
+        const same = days.slice(i + 1).filter((x) => x.date === d.date);
+        const twice = { ...emptyWeek(), MONDAY: d.closed ? [] : [d, ...same.filter((x) => !x.closed)] };
+        if (same.length && (d.closed || same.some((x) => x.closed) || overlappingDay(twice)))
+          throw new GoogleError(`${d.date} : ce jour est indiqué deux fois, gardez une seule ligne.`);
+      }
       body.specialHours = {
         specialHourPeriods: days.map((d) => {
           const startDate = toDate(d.date, true);
@@ -400,6 +464,8 @@ export function buildFichePatch(
     updateMask.push("websiteUri");
   }
   if (next.hours !== undefined && !sameHours(next.hours, current.hours)) {
+    const bad = overlappingDay(next.hours);
+    if (bad) throw new GoogleError(`${DAY_LABELS[bad]} : deux plages se chevauchent, corrigez les heures.`);
     body.regularHours = toGoogleHours(next.hours);
     updateMask.push("regularHours");
   }

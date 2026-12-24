@@ -9,6 +9,7 @@ import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { SHEET_SECTIONS, linesOf } from "@/lib/administratif/job-sheets";
 import {
   archiveJobSheet,
+  restoreJobSheet,
   createMissingSheets,
   importJobSheet,
   saveJobSheet,
@@ -136,4 +137,16 @@ export async function archiveSheetAction(_p: FormState, f: FormData): Promise<Fo
   }
   refresh();
   redirect(`/administratif/postes?e=${str(f, "establishmentId")}`);
+}
+
+export async function restoreSheetAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
+  const s = await requirePage("compliance.manage");
+  try {
+    const { title } = await restoreJobSheet(s.ctx, str(f, "id"));
+    refresh();
+    return { status: "success", message: `La fiche « ${title} » est de retour.` };
+  } catch (e) {
+    return fail(e);
+  }
 }
