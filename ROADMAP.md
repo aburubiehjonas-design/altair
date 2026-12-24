@@ -1,6 +1,6 @@
 # Feuille de route
 
-**24/12/2026 (v0.1231)** : HACCP, audit 360°, tour 15 : produits à jeter visibles sur la tablette, réponse aux rappels validée en un appui, non-conformités qui ouvrent le bon registre.
+**24/12/2026 (v0.1233)** : HACCP, audit 360°, tour 15 : produits à jeter visibles sur la tablette, réponse aux rappels validée en un appui, non-conformités qui ouvrent le bon registre.
 
 **24/12/2026 (v0.1198)** : HACCP, audit 360°, tour 14 : plan sanitaire validable avec une action corrective ouverte, plan du contrôleur scellé, rappel de lot et imports plus sûrs.
 
