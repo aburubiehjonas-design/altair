@@ -2,7 +2,13 @@
 import { describe, expect, it } from "vitest";
 import { horsAlphabetLatin } from "@/lib/format/sans-accent";
 import { cpDaysBetween } from "@/lib/team/leave";
-import { holidaysInLeave, leaveDaysText, leaveHalfDays, leaveHolidayWarning } from "@/lib/team/leave-holidays";
+import {
+  holidaysInLeave,
+  leaveDaysText,
+  leaveHalfDays,
+  leaveHolidayWarning,
+  leaveRequestAdvice,
+} from "@/lib/team/leave-holidays";
 
 const cp = { kind: "conge_paye", part: "journee", startDate: "2026-12-21", endDate: "2027-01-02" };
 
@@ -50,6 +56,26 @@ describe("décompte montré au salarié avant sa demande (C02-012)", () => {
       "2 jours de congés",
       "6 jours de congés",
     ]);
+  });
+});
+
+describe("conseil avant d'envoyer une demande de congés (appli Planning, tour 31)", () => {
+  const left = { half: 29, text: "14,58 j" };
+  const ask = (startDate: string, endDate: string, part = "journee") =>
+    leaveRequestAdvice({ part, startDate, endDate }, "ouvrables", left);
+  it("rien à dire dans le solde, demi-journée comprise", () => {
+    expect(ask("2027-04-05", "2027-04-10")).toBeNull();
+    expect(ask("2027-04-05", "2027-04-05", "matin")).toBeNull();
+  });
+  it("dimanche seul, au-delà du solde, trop long", () => {
+    expect(ask("2027-05-02", "2027-05-02")).toMatch(/aucun jour de congé/);
+    expect(ask("2027-04-05", "2027-04-30")).toMatch(/14,58 j/);
+    expect(ask("2027-04-05", "2027-06-05")).not.toMatch(/62 jours/);
+    expect(ask("2027-04-05", "2027-06-06")).toMatch(/62 jours au maximum/);
+    // Solde incertain : aucune comparaison.
+    expect(
+      leaveRequestAdvice({ part: "journee", startDate: "2027-04-05", endDate: "2027-04-30" }, "ouvrables", null),
+    ).toBeNull();
   });
 });
 

@@ -180,4 +180,39 @@ describe("Marketing › Aujourd'hui", () => {
     expect(list.rows.map((r) => r.author)).toContain("Arrêtée");
     expect(list.rows.some((r) => r.reviewedOn === "2026-06-02" || r.reviewedOn === "2026-06-04")).toBe(false);
   });
+
+  it("actualités Google arrêtées : rappelées, sauf si un nouvel essai est prévu (tour 24)", async () => {
+    const actualite = async (status: string, nextAttemptAt: Date | null = null) => {
+      const [r] = await db
+        .insert(schema.googlePosts)
+        .values({
+          organizationId: A.ctx.organizationId,
+          establishmentId: est,
+          source: "manuel",
+          generator: "humain",
+          summary: "Une actualité d'essai.",
+          publicToken: `actualite-${Math.random()}`,
+          scheduledFor: NOW,
+          status,
+          nextAttemptAt,
+        })
+        .returning({ id: schema.googlePosts.id });
+      return r!.id;
+    };
+    const alert = async () =>
+      (await marketingToday(A.ctx, est, TODAY, NOW)).alerts.find((a) => a.text.includes("actualité"));
+    await actualite("echec", new Date(NOW.getTime() + 3_600_000));
+    await actualite("brouillon");
+    expect(await alert()).toBeUndefined();
+    const stopped = await actualite("echec");
+    expect(await alert()).toMatchObject({
+      text: "1 actualité Google non partie : corriger ou relancer.",
+      href: `/reputation/actualites/${stopped}`,
+    });
+    await actualite("bloque");
+    expect(await alert()).toMatchObject({
+      text: "2 actualités Google non parties : corriger ou relancer.",
+      href: `/reputation/actualites?e=${est}#en-echec`,
+    });
+  });
 });

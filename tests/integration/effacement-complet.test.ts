@@ -8,6 +8,7 @@ import { publicBook, publicGroupRequest, saveOnlineSettings } from "@/lib/servic
 import { publicCancelReservation } from "@/lib/services/reservations/reservation-self-service";
 import { addDays } from "@/lib/reservations/rules";
 import { todayParis } from "@/lib/web/scope";
+import { nommeDans } from "@/lib/services/steering/ialtair-oubli";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 /**
@@ -40,6 +41,33 @@ beforeAll(async () => {
 afterAll(async () => {
   await pool.end();
 });
+
+/** Conversation avec IA.LTAIR : des échanges [question, réponse]. */
+async function discuter(echanges: [string, string][]): Promise<string> {
+  const org = A.ctx.organizationId;
+  const [c] = await q<{ id: string }>(
+    `INSERT INTO ai_conversations (organization_id, user_id, title) VALUES ($1, $2, $3) RETURNING id`,
+    [org, A.userId, echanges[0]![0]],
+  );
+  for (const [i, [question, reponse]] of echanges.entries())
+    for (const [j, texte] of [question, reponse].entries())
+      await q(
+        `INSERT INTO ai_messages (organization_id, conversation_id, role, content, tools, created_at) VALUES ($1, $2, $3, $4, $5, now() + $6 * interval '1 second')`,
+        [
+          org,
+          c!.id,
+          j ? "assistant" : "user",
+          texte,
+          JSON.stringify(j ? [{ name: "ialtair", input: { blocs: [], contexte: { question } } }] : []),
+          i * 2 + j,
+        ],
+      );
+  return c!.id;
+}
+const messagesDe = (id: string) =>
+  q<{ content: string }>(`SELECT content FROM ai_messages WHERE conversation_id = $1 ORDER BY created_at`, [id]).then(
+    (x) => x.map((m) => m.content),
+  );
 
 describe("effacement complet", () => {
   it("salarié parti depuis plus de 5 ans : plus aucune trace de son nom ni de son adresse, compte compris", async () => {
@@ -79,6 +107,7 @@ describe("effacement complet", () => {
       VALUES ($1, $2, $3, 'ZORGLUBINE', 'zorglubine', $4)`,
       [org, est, e!.id, A.userId],
     );
+    await discuter([["planning de zorglubine", "Horaires : Zorglubine Test\n- lundi 10:00"]]);
     expect((await tablesWith("zorglubine")).length).toBeGreaterThan(5);
 
     await runRetentionRule(org, "salarie_identite", NOW);
@@ -179,10 +208,32 @@ describe("effacement complet", () => {
       expect.arrayContaining(["leads", "notifications", "reservation_waitlist", "reservations"]),
     );
     const [c] = await q<{ id: string }>(`SELECT id FROM customers WHERE email = $1`, [mail]);
+    const autre = await discuter([["ventes du petit déjeuner", "Ventes\n- 24/12/2026 · Petit déjeuner"]]);
+    const chat = await discuter([
+      [
+        "la réservation de Quintelard",
+        "Réservation au nom de « Quintelard »\n- 24/12/2026 · 20:00 · 2 · Quintelard · Confirmée",
+      ],
+      ["ca d'hier", "Chiffre d'affaires\n1 200 €"],
+      ["et quintelard demain ?", "Aucune réservation."],
+    ]);
     await anonymizeCustomer(A.ctx, c!.id);
     expect(await tablesWith("quintelard")).toEqual([]);
+    // Seuls les échanges qui le nomment partent ; la question suivante devient le titre.
+    expect(await messagesDe(chat)).toEqual(["ca d'hier", "Chiffre d'affaires\n1 200 €"]);
+    expect(await q(`SELECT title FROM ai_conversations WHERE id = $1`, [chat])).toEqual([{ title: "ca d'hier" }]);
+    expect(await messagesDe(autre)).toHaveLength(2);
     const [n] = await q<{ title: string }>(`SELECT title FROM notifications WHERE kind = 'reservation_annulee_client'`);
     expect(n!.title).toBe("Réservation annulée par le client : Client anonymisé, 2 pers.");
+  });
+
+  it("nom cité dans une conversation : entier dans une phrase, seul dans une case de réponse", () => {
+    expect(nommeDans("Camille PÉTIT est en congé", "Camille Petit")).toBe(true);
+    expect(nommeDans("- Petit Camille · 3 j", "Camille Petit")).toBe(true);
+    expect(nommeDans("- 24/12/2026 · 20:00 · Petit · Confirmée", "Petit")).toBe(true);
+    expect(nommeDans("Ventes du petit déjeuner", "Petit")).toBe(false);
+    expect(nommeDans("Camille Petitjean", "Camille Petit")).toBe(false);
+    expect(nommeDans("un texte", " · ")).toBe(false);
   });
 
   it("sessions expirées depuis plus de 30 jours effacées, les autres gardées", async () => {

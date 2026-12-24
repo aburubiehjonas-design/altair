@@ -72,7 +72,7 @@ import { DomainError } from "@/lib/errors";
 import { contactInputError } from "@/lib/contact";
 import { isCalendarDay, jourParis } from "@/lib/format/date-heure";
 import { departmentOf, publicHolidayOn } from "@/lib/forecast/calendar";
-import { holidaysInLeave } from "@/lib/team/leave-holidays";
+import { MAX_REQUEST_DAYS, holidaysInLeave } from "@/lib/team/leave-holidays";
 import { type LeaveUnit } from "@/lib/team/leave";
 
 const frDay = (d: string) => d.split("-").reverse().join("/");
@@ -1035,7 +1035,7 @@ export async function requestAbsence(
   if (end < v.startDate) throw new SpaceError("La fin précède le début.");
   if (v.startDate < todayParis()) throw new SpaceError("La date de début est passée.");
   const days = Math.round((Date.parse(end) - Date.parse(v.startDate)) / 86_400_000) + 1;
-  if (days > 62) throw new SpaceError("62 jours au maximum par demande.");
+  if (days > MAX_REQUEST_DAYS) throw new SpaceError(`${MAX_REQUEST_DAYS} jours au maximum par demande.`);
   if (v.part !== "journee" && end !== v.startDate) throw new SpaceError("Une demi-journée porte sur un seul jour.");
   return dbx.transaction(async (tx) => {
     await unSeulGeste(tx, `demande_absence:${me.id}`);

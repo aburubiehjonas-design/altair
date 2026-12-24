@@ -14,6 +14,8 @@ const EXEMPT: Record<string, string> = {
     "annule les liens d'invitation dans la transaction d'un service qui écrit déjà le retrait d'accès ou le mot de passe fixé",
   "connexions-coupees.ts":
     "repère technique « panne signalée » posé avec la notification, aucune donnée du restaurant modifiée",
+  "ialtair-oubli.ts":
+    "effacement d'une personne inscrit au journal par l'appelant (fiche client, durées de conservation)",
   "account-erasure.ts":
     "appelé par retention.ts et platform-admin.ts, qui inscrivent eux-mêmes l'effacement au journal",
   "context-data.ts": "données publiques (INSEE, Météo-France) mises en cache, aucune personne",

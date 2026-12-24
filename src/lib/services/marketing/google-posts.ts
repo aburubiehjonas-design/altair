@@ -699,6 +699,10 @@ export async function listGooglePosts(
   return rows.map((r) => ({ ...r, day: parisDay(r.scheduledFor), time: parisTime(r.scheduledFor) }));
 }
 
+/** Arrêtée : bloquée, ou en échec sans nouvel essai prévu. Même règle sur « Aujourd'hui » et sur la page Actualités. */
+export const isStoppedGooglePost = (p: { status: string; nextAttemptAt: Date | null }) =>
+  p.status === "bloque" || (p.status === "echec" && !p.nextAttemptAt);
+
 /** File : actualités à valider, en échec ou bloquées (toutes dates). */
 export async function googlePostQueue(ctx: AccessContext, establishmentIds: string[], dbx: DB = defaultDb) {
   assertPermission(ctx, "reviews.view");
