@@ -1,8 +1,8 @@
 # Feuille de route
 
-**24/12/2026 (v0.1225)** : Marketing (audit 360°, chantier 04, tour 17) : les pages du client n'annoncent un e-mail que s'il part, et une panne n'est plus présentée comme une absence.
+**24/12/2026 (v0.1261)** : Marketing (audit 360°, chantier 04, tour 17) : les pages du client n'annoncent un e-mail que s'il part, et une panne n'est plus présentée comme une absence.
 
-**24/12/2026 (v0.1224)** : Marketing (audit 360°, chantier 04, tour 16) : réservation et désabonnement honnêtes pendant une panne, restaurant affiché gardé dans les raccourcis.
+**24/12/2026 (v0.1260)** : Marketing (audit 360°, chantier 04, tour 16) : réservation et désabonnement honnêtes pendant une panne, restaurant affiché gardé dans les raccourcis.
 
 **24/12/2026 (v0.1198)** : HACCP, audit 360°, tour 14 : plan sanitaire validable avec une action corrective ouverte, plan du contrôleur scellé, rappel de lot et imports plus sûrs.
 
