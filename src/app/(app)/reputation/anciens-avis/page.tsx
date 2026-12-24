@@ -33,7 +33,19 @@ export default async function OldReviewsPreviewPage({
     return (
       <>
         <PageHeader title="Anciens avis sans réponse" />
-        <EmptyState title="Choisissez un établissement" />
+        <EmptyState title="Choisissez un établissement">
+          <span className="flex flex-col items-center gap-1">
+            {scope.establishments.map((e) => (
+              <Link
+                key={e.id}
+                href={`/reputation/anciens-avis?c=${e.id}`}
+                className="inline-flex min-h-11 items-center text-accent underline"
+              >
+                {e.name}
+              </Link>
+            ))}
+          </span>
+        </EmptyState>
       </>
     );
   const p = await oldReviewsPreview(s.ctx, est.id);
@@ -51,7 +63,9 @@ export default async function OldReviewsPreviewPage({
         }
       />
       {p.total === 0 ? (
-        <EmptyState title="Aucun ancien avis sans réponse" />
+        <EmptyState title="Aucun ancien avis sans réponse">
+          Tous vos anciens avis ont une réponse. Vous n&apos;avez rien à faire.
+        </EmptyState>
       ) : (
         <>
           <Card className="mb-4" data-old-preview>

@@ -425,7 +425,8 @@ async function pagesBlanches(dir: string, inputs: InputFile[], o: Opts): Promise
   };
 }
 
-const NUMBER_SIZE = 9;
+/** Agrandissement d'une écriture posée sur un plan (A2, A0…), où la taille d'une page A4 serait illisible. */
+const planScale = (v: { w: number; h: number }, from: number) => Math.max(1, Math.min(v.w, v.h) / from);
 
 async function numeroter(dir: string, inputs: InputFile[], o: Opts): Promise<ToolRun> {
   const p = await preparePdf(dir, 0, inputs[0]!);
@@ -443,26 +444,28 @@ async function numeroter(dir: string, inputs: InputFile[], o: Opts): Promise<Too
       const label =
         fmt === "n" ? `${first + i}` : fmt === "page" ? `Page ${first + i} sur ${last}` : `${first + i} / ${last}`;
       const v = pageView(doc.getPage(n - 1));
-      const w = font.widthOfTextAtSize(label, NUMBER_SIZE);
-      const x = pos === "bas-centre" ? (v.shown.w - w) / 2 : pos === "bas-gauche" ? 28 : v.shown.w - w - 28;
-      return { n, label, v, x, w, y: pos === "haut-droite" ? v.shown.h - 24 : 18 };
+      const k = planScale(v.shown, 842);
+      const size = 9 * k;
+      const w = font.widthOfTextAtSize(label, size);
+      const x = pos === "bas-centre" ? (v.shown.w - w) / 2 : pos === "bas-gauche" ? 28 * k : v.shown.w - w - 28 * k;
+      return { n, label, v, x, w, size, y: pos === "haut-droite" ? v.shown.h - 24 * k : 18 * k };
     });
     // Place déjà prise par un pied de page : dit à l'utilisateur, qui choisit un autre endroit.
     for (let from = 0; from < spots.length; from += 20) {
       const part = spots.slice(from, from + 20);
       const seen = await renderPages(dir, p.viewPath, pageRuns(part.map((s) => s.n)), 48, true);
-      for (const { n, v, x, y, w } of part) {
+      for (const { n, v, x, y, w, size } of part) {
         const page = seen.get(n);
-        const top = v.shown.h - y - NUMBER_SIZE;
-        if (page && hasInk(page, 48 / 72, { x0: x, y0: top, x1: x + w, y1: top + NUMBER_SIZE * 1.2 })) covered.push(n);
+        const top = v.shown.h - y - size;
+        if (page && hasInk(page, 48 / 72, { x0: x, y0: top, x1: x + w, y1: top + size * 1.2 })) covered.push(n);
       }
     }
-    for (const { n, label, v, x, y } of spots) {
+    for (const { n, label, v, x, y, size } of spots) {
       const at = v.at(x, y);
       doc.getPage(n - 1).drawText(label, {
         x: at.x,
         y: at.y,
-        size: NUMBER_SIZE,
+        size,
         font,
         color: rgb(0.25, 0.25, 0.3),
         rotate: degrees(v.rot),
@@ -501,7 +504,10 @@ async function filigrane(dir: string, inputs: InputFile[], o: Opts): Promise<Too
       const page = doc.getPage(n - 1);
       const v = pageView(page);
       const { w: width, h: height } = v.shown;
-      const size = Math.min(96, (Math.hypot(width, height) * 0.7) / Math.max(4, text.length * 0.6));
+      const size = Math.min(
+        96 * planScale(v.shown, 595),
+        (Math.hypot(width, height) * 0.7) / Math.max(4, text.length * 0.6),
+      );
       const w = font.widthOfTextAtSize(text, size);
       const ang = Math.atan2(height, width);
       const at = v.at(

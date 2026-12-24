@@ -19,7 +19,9 @@ export default async function HaccpArchivesPage() {
         description="Registres HACCP des établissements supprimés, gardés en lecture seule."
       />
       {!full ? (
-        <EmptyState title="Réservé aux personnes qui voient tous les établissements" />
+        <EmptyState title="Réservé aux personnes qui voient tous les établissements">
+          Demandez à la direction de consulter ces registres avec vous, ou de vous ouvrir tous les restaurants.
+        </EmptyState>
       ) : !rows.length ? (
         <EmptyState title="Aucune archive">
           Quand vous supprimez un établissement, ses registres HACCP restent consultables ici.

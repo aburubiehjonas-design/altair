@@ -5,6 +5,7 @@
  * l'alignement des mots (`tables.ts`), la police et la couleur de `pdftohtml`. Aucun mot n'est jamais laissé de côté.
  */
 import type { Raster } from "./page-raster";
+import { readablePlaces } from "./right-to-left";
 import { numeric, toRows, type Grid, type GridRow, type PlacedWord, type Row } from "./rows";
 import type { Panel } from "./drawings";
 import { ruledTables, type Rules } from "./ruled";
@@ -60,13 +61,15 @@ export function parseLayout(html: string): { w: number; h: number; blocks: Place
             .split("<line ")
             .slice(1)
             .map((l) =>
-              [...l.matchAll(/<word ([^>]*)>([^<]*)<\/word>/g)].map((m) => ({
-                x0: attr(m[1]!, "xMin"),
-                y0: attr(m[1]!, "yMin"),
-                x1: attr(m[1]!, "xMax"),
-                y1: attr(m[1]!, "yMax"),
-                text: plain(m[2]!),
-              })),
+              readablePlaces(
+                [...l.matchAll(/<word ([^>]*)>([^<]*)<\/word>/g)].map((m) => ({
+                  x0: attr(m[1]!, "xMin"),
+                  y0: attr(m[1]!, "yMin"),
+                  x1: attr(m[1]!, "xMax"),
+                  y1: attr(m[1]!, "yMax"),
+                  text: plain(m[2]!),
+                })),
+              ),
             )
             .filter((l) => l.length),
         )

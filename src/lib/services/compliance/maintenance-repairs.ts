@@ -373,8 +373,10 @@ export async function releaseQuote(
       .where(and(eq(Q.id, q.id), eq(Q.status, "valide")))
       .returning({ id: Q.id });
     if (!row) throw new MaintenanceError("Ce devis n'est plus validé.");
+    // Panne relue ici : réparée pendant que cette page était ouverte, ses autres devis ne redeviennent pas à valider.
+    const [live] = await tx.select({ status: P.status }).from(P).where(eq(P.id, q.issueId)).for("no key update");
     const back =
-      issue.status === "resolu"
+      live?.status === "resolu"
         ? []
         : await tx
             .update(Q)

@@ -17,13 +17,14 @@ import {
   archiveSafetyDevice,
   cancelAccident,
   listAccidents,
+  restoreAccident,
   safetyRegister,
   safetyRegisterPdf,
   updateSafetyDevice,
 } from "@/lib/services/administratif/administratif-registre";
 import { runSafetyReminders, safetyTodos } from "@/lib/services/administratif/administratif-securite";
-import { addRegisterEntry, cancelRegisterEntry } from "@/lib/services/compliance/registers";
-import { publishDuerp, saveDuerpRisk, saveDuerpUnit } from "@/lib/services/compliance/compliance-duerp";
+import { addRegisterEntry, cancelRegisterEntry, restoreRegisterEntry } from "@/lib/services/compliance/registers";
+import { getDuerp, publishDuerp, saveDuerpRisk, saveDuerpUnit } from "@/lib/services/compliance/compliance-duerp";
 import { createEmployee } from "@/lib/services/team/team";
 import { extractText, getDocumentProxy } from "unpdf";
 import { strFromU8, unzipSync } from "fflate";
@@ -380,5 +381,114 @@ describe("registre de sécurité, tour 4", () => {
     await expect(
       updateSafetyDevice({ ...A.ctx, role: "viewer" }, d.id, { kind: "autre", location: "Vol" }),
     ).rejects.toThrow(PermissionDeniedError);
+  });
+});
+
+describe("registre de sécurité, tour 13", () => {
+  const file = (name: string) => ({ fileName: name, bytes: Buffer.from(`%PDF-1.4 ${name}`) });
+  const day = (n: number) => new Date(Date.parse(T) + n * 86_400_000).toISOString().slice(0, 10);
+  let e: string;
+  beforeAll(async () => {
+    const co = await createCompany(A.ctx, { legalName: "Tour Treize SAS" });
+    e = (await createEstablishment(A.ctx, { companyId: co.id, name: "Bistrot Treize" })).id;
+  });
+  const lines = async () => (await safetyRegister(A.ctx, e, T)).entries;
+  const note = (topic: string, performedOn: string, more: object = {}) =>
+    addRegisterEntry(A.ctx, { establishmentId: e, kind: "controle", topic, performedOn, ...more }, T);
+
+  it("C06-072 : un rapport ajouté à côté du premier compte pour le même contrôle", async () => {
+    await depositPiece(A.ctx, { establishmentId: e, piece: "ext", issuedOn: lastYear }, file("salle.pdf"));
+    await depositPiece(
+      A.ctx,
+      { establishmentId: e, piece: "ext", issuedOn: day(-3), mode: "ajouter" },
+      file("cuisine.pdf"),
+    );
+    const ext = (await lines()).filter((x) => x.source === "document");
+    expect(ext.map((x) => x.topic)).toEqual(["extincteurs", "extincteurs"]);
+    // Ligne rangée par une version précédente sous « Autre contrôle », sans échéance : corrigée toute seule.
+    const R = schema.registerEntries;
+    await db.update(R).set({ topic: "autre", nextDueOn: null }).where(eq(R.id, ext[0]!.id));
+    const r = await safetyRegister(A.ctx, e, T);
+    expect(r.due.some((d) => d.topic === "autre")).toBe(false);
+    expect(r.due.find((d) => d.topic === "extincteurs")).toMatchObject({
+      state: "ok",
+      last: { performedOn: day(-3), nextDueOn: ext[0]!.nextDueOn },
+    });
+  });
+
+  it("C06-073 : un contrôle daté du futur est refusé, et n'entre jamais au registre", async () => {
+    const drop = (issuedOn: string) =>
+      depositPiece(A.ctx, { establishmentId: e, piece: "gaz", issuedOn }, file("gaz.pdf"));
+    await expect(drop(day(1))).rejects.toThrow(/dans le futur/);
+    const { id } = await drop(lastYear);
+    await expect(setDocumentDates(A.ctx, id, { issuedOn: day(1) })).rejects.toThrow(/dans le futur/);
+    const { id: old } = await depositPiece(
+      A.ctx,
+      { establishmentId: e, piece: "elec", issuedOn: lastYear },
+      file("elec.pdf"),
+    );
+    // Date future enregistrée avant cette règle.
+    await db
+      .update(schema.businessDocuments)
+      .set({ issuedOn: day(300) })
+      .where(eq(schema.businessDocuments.id, old));
+    const topics = (await lines()).map((x) => x.topic);
+    expect(topics).toContain("gaz");
+    expect(topics).not.toContain("electricite");
+  });
+
+  it("C06-074 : un nom écrit sous un autre choix est signalé, jamais perdu", async () => {
+    await expect(note("hotte", T, { title: "Monte-charge" })).rejects.toThrow(/Monte-charge.*Autre contrôle/);
+    await expect(note("autre", T)).rejects.toThrow(/nom de ce contrôle/);
+    const p = await createEmployee(A.ctx, {
+      establishmentId: e,
+      team: "Cuisine",
+      firstName: "Alix",
+      birthName: "Fictif",
+      lastName: "Fictif",
+    });
+    await expect(addAccident(A.ctx, { ...accident, establishmentId: e, employeeId: p.id }, T)).rejects.toThrow(
+      /pas les deux/,
+    );
+  });
+
+  it("C06-075 : une ligne ou un accident annulé par erreur se remet, sans doublon et avec les mêmes droits", async () => {
+    const a = await note("alarme", day(-2), { result: "non_conforme" });
+    await expect(restoreRegisterEntry(A.ctx, a.id)).rejects.toThrow(/pas annulée/);
+    await cancelRegisterEntry(A.ctx, a.id, "Erreur de ligne");
+    await expect(restoreRegisterEntry(B.ctx, a.id)).rejects.toThrow(/introuvable/);
+    await expect(restoreRegisterEntry({ ...A.ctx, role: "viewer" }, a.id)).rejects.toThrow(PermissionDeniedError);
+    const again = await note("alarme", day(-2), { result: "conforme" });
+    await expect(restoreRegisterEntry(A.ctx, a.id)).rejects.toThrow(/même date/);
+    await cancelRegisterEntry(A.ctx, again.id, "Doublon");
+    await restoreRegisterEntry(A.ctx, a.id);
+    expect((await lines()).find((x) => x.id === a.id)).toMatchObject({ cancelledAt: null, cancelReason: null });
+
+    const acc = await addAccident(A.ctx, { ...accident, establishmentId: e }, T);
+    await expect(restoreAccident(A.ctx, acc.id)).rejects.toThrow(/pas annulée/);
+    await cancelAccident(A.ctx, acc.id, "Mauvaise personne");
+    await expect(restoreAccident(B.ctx, acc.id)).rejects.toThrow(/introuvable/);
+    await expect(restoreAccident({ ...A.ctx, role: "viewer" }, acc.id)).rejects.toThrow(PermissionDeniedError);
+    await restoreAccident(A.ctx, acc.id);
+    expect(await listAccidents(A.ctx, e)).toMatchObject([
+      { recordNo: acc.recordNo, cancelledAt: null, circumstances: accident.circumstances },
+    ]);
+  });
+
+  it("C06-076 : un risque modifié pendant une publication est dans la version, ou signalé à publier", async () => {
+    const u = await saveDuerpUnit(A.ctx, { establishmentId: e, name: "Cuisine" });
+    const k = await saveDuerpRisk(A.ctx, { unitId: u.id, hazard: "chute", situation: "Sol mouillé" });
+    // Une autre publication tient le verrou : la nôtre attend, et le risque change pendant ce temps.
+    const other = await pool.connect();
+    await other.query("begin");
+    await other.query("select pg_advisory_xact_lock(hashtext($1))", [`duerp:${e}`]);
+    const mine = publishDuerp(A.ctx, e, { note: "Création", authorName: "Alix" });
+    await new Promise((r) => setTimeout(r, 300));
+    await saveDuerpRisk(A.ctx, { id: k.id, unitId: u.id, hazard: "chute", situation: "Sol gras" });
+    await other.query("commit");
+    other.release();
+    const v = await mine;
+    expect(JSON.stringify(v.snapshot)).toContain("Sol gras");
+    expect((await getDuerp(A.ctx, e)).versions).toHaveLength(1);
   });
 });

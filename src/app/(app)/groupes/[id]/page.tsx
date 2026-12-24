@@ -40,7 +40,12 @@ const Row = ({ k, v }: { k: string; v: React.ReactNode }) => (
 
 export default async function GroupePage({ params }: { params: Promise<{ id: string }> }) {
   const s = await requirePage("marketing.view");
-  if (!hasPermission(s.ctx, "reservations.view")) return <EmptyState title="Accès aux réservations non accordé" />;
+  if (!hasPermission(s.ctx, "reservations.view"))
+    return (
+      <EmptyState title="Accès aux réservations non accordé">
+        Demandez à la direction le droit de voir les réservations.
+      </EmptyState>
+    );
   let d;
   try {
     d = await getGroupBooking(s.ctx, (await params).id);

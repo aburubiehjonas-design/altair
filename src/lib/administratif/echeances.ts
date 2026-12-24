@@ -3,7 +3,7 @@
  * ordre d'urgence. Fonctions pures, partagées par la page Documents, la vue d'ensemble et les notifications.
  */
 import { dueState, noticeState, noticeToSignal } from "@/lib/business-docs/rules";
-import { SERIES_PREFIX } from "@/lib/business-docs/checklist";
+import { baseCode } from "@/lib/business-docs/checklist";
 
 export interface DatedDoc {
   title: string;
@@ -13,8 +13,6 @@ export interface DatedDoc {
   noticeOn: string | null;
   reminderDays: number;
 }
-
-const baseCode = (code: string | null) => (code?.startsWith(SERIES_PREFIX) ? code.slice(SERIES_PREFIX.length) : code);
 
 /**
  * Retire un document dont la suite est déjà déposée à côté : même pièce, même intitulé, même prestataire, échéance plus

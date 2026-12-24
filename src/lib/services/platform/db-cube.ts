@@ -118,7 +118,7 @@ function subjects(entityDomain: SQL): Subject[] {
         },
       ],
       measures: [
-        { key: "evenements", label: "Écritures", input: sql`1`, agg: sql`count(*)`, kind: "nombre" },
+        { key: "evenements", label: "Écritures", input: sql`1`, agg: sql`coalesce(sum(x.n), 0)`, kind: "nombre" },
         { key: "personnes", label: "Personnes", input: sql`l.user_id`, agg: sql`count(DISTINCT x.mi)`, kind: "nombre" },
       ],
     },
@@ -162,12 +162,29 @@ export function formatMeasure(kind: Measure["kind"], v: string | null): string {
   return v.replace(/\B(?=(\d{3})+(?!\d))/g, " ");
 }
 
+const chooseRow = (s: Subject, q: CubeQuery): Dim =>
+  s.dims.find((d) => d.key === q.lignes) ??
+  s.dims.find((d) => d.key === (s.key === "activite" ? "domaine" : "etablissement"))!;
+function chooseColumn(s: Subject, q: CubeQuery): Dim {
+  const row = chooseRow(s, q);
+  return (
+    s.dims.find((d) => d.key === q.colonnes && d.key !== row.key) ??
+    s.dims.find((d) => d.key === "mois" && d.key !== row.key) ??
+    s.dims.find((d) => d.key !== row.key)!
+  );
+}
+
 /** Calcule le cube : cellules, totaux de ligne, de colonne et général (tous par PostgreSQL). */
 export async function runCube(userId: string, q: CubeQuery, dbx: DB = defaultDb, now: Date = new Date()) {
   await assertDbAdmin(userId, dbx);
   return readOnly(dbx, async (tx) => {
-    // Domaine d'un type du journal : petite liste lue en base, traduite ici, puis passée en paramètres.
-    const types = (await tx.execute(sql`SELECT DISTINCT entity_type AS t FROM audit_log`)).rows as { t: string }[];
+    // Domaine d'un type du journal : petite liste lue en base, traduite ici, puis passée en paramètres. Elle relit tout le
+    // journal : seulement quand le domaine est affiché (C12-043).
+    const ask = subjects(sql``).find((x) => x.key === q.sujet) ?? subjects(sql``)[0]!;
+    const used = [chooseRow(ask, q), chooseColumn(ask, q)];
+    const types = used.some((d) => d.key === "domaine")
+      ? ((await tx.execute(sql`SELECT DISTINCT entity_type AS t FROM audit_log`)).rows as { t: string }[])
+      : [];
     const entityDomain = types.length
       ? sql`CASE l.entity_type ${sql.join(
           types.map((t) => sql`WHEN ${t.t} THEN ${domainOfEntity(t.t)}`),
@@ -176,13 +193,8 @@ export async function runCube(userId: string, q: CubeQuery, dbx: DB = defaultDb,
       : sql`'Autres'`;
     const all = subjects(entityDomain);
     const s = all.find((x) => x.key === q.sujet) ?? all[0]!;
-    const rowDim =
-      s.dims.find((d) => d.key === q.lignes) ??
-      s.dims.find((d) => d.key === (s.key === "activite" ? "domaine" : "etablissement"))!;
-    const colDim =
-      s.dims.find((d) => d.key === q.colonnes && d.key !== rowDim.key) ??
-      s.dims.find((d) => d.key === "mois" && d.key !== rowDim.key) ??
-      s.dims.find((d) => d.key !== rowDim.key)!;
+    const rowDim = chooseRow(s, q);
+    const colDim = chooseColumn(s, q);
     const measure = s.measures.find((m) => m.key === q.mesure) ?? s.measures[0]!;
     const months = (CUBE_PERIODS as readonly number[]).includes(Number(q.mois)) ? Number(q.mois) : 6;
     // Du 1er du mois, minuit à Paris : à l'heure universelle, les premières heures du mois manquaient.
@@ -196,11 +208,12 @@ export async function runCube(userId: string, q: CubeQuery, dbx: DB = defaultDb,
       sql`(o.id IS NULL OR o.is_demo = false)`,
     ];
     if (q.org && UUID.test(q.org)) conds.push(sql`${s.org} = ${q.org}::uuid`);
-    // Sous-requête : les dimensions deviennent des colonnes nommées (a, b), regroupées ensuite par GROUPING SETS.
+    // Sous-requête : les dimensions deviennent des colonnes nommées (a, b), regroupées ensuite par GROUPING SETS. Les lignes
+    // semblables y sont d'abord réunies (n = leur nombre) : trier des millions de lignes dépassait les 5 secondes (C12-043).
     const res = (
       await tx.execute(sql`
       SELECT x.a, x.b, (${measure.agg})::text AS v, GROUPING(x.a) AS ga, GROUPING(x.b) AS gb
-      FROM (SELECT ${rowDim.expr} AS a, ${colDim.expr} AS b, ${measure.input} AS mi FROM ${s.from} WHERE ${sql.join(conds, sql` AND `)}) x
+      FROM (SELECT ${rowDim.expr} AS a, ${colDim.expr} AS b, ${measure.input} AS mi, count(*) AS n FROM ${s.from} WHERE ${sql.join(conds, sql` AND `)} GROUP BY 1, 2, 3) x
       GROUP BY GROUPING SETS ((x.a, x.b), (x.a), (x.b), ())`)
     ).rows as { a: string | null; b: string | null; v: string; ga: number; gb: number }[];
     const cells = new Map<string, string>();
