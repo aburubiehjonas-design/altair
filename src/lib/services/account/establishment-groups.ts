@@ -11,6 +11,7 @@
  *   modifiés et s'inscrit au journal de la plateforme et à celui de chaque client touché.
  */
 import { randomBytes } from "node:crypto";
+import { closeInvites } from "@/lib/services/account/close-invites";
 import { and, asc, eq, inArray, isNull, ne, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
@@ -677,11 +678,7 @@ async function closeInviteWithoutAccess(tx: Tx, userId: string) {
     .where(eq(schema.memberships.userId, userId))
     .limit(1);
   if (left) return;
-  const I = schema.accountInvites;
-  await tx
-    .update(I)
-    .set({ usedAt: new Date() })
-    .where(and(eq(I.userId, userId), isNull(I.usedAt)));
+  await closeInvites(tx, userId);
 }
 
 /** Retire un gérant du groupe : ses accès venus de ce groupe disparaissent (ceux d'autres groupes et du restaurant restent). */

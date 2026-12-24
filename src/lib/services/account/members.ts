@@ -5,6 +5,7 @@
  * Le lien d'invitation (7 jours, une seule utilisation) mène à /bienvenue, comme pour l'espace salarié.
  */
 import { createHash, randomBytes } from "node:crypto";
+import { closeInvites } from "@/lib/services/account/close-invites";
 import { and, asc, eq, inArray, isNotNull, isNull, ne, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
@@ -697,7 +698,7 @@ export async function updateMember(
   });
 }
 
-/** Nouveau lien pour un membre qui ne s'est encore jamais connecté (l'ancien lien cesse de fonctionner). */
+/** Nouveau lien pour un membre qui ne s'est encore jamais connecté (l'ancien reste bon jusqu'à sa date de fin, v0.530). */
 export async function resendInvite(ctx: AccessContext, membershipId: string, dbx: DB = defaultDb) {
   assertNotAssistance((m) => new MemberError(m));
   assertPermission(ctx, "members.manage");
@@ -764,16 +765,7 @@ export async function removeMember(
     const m = await loadMember(ctx, membershipId, tx, true);
     if (opts.keepDevices) await takeOverDevices(ctx, m.m.userId, tx);
     await tx.delete(schema.memberships).where(eq(schema.memberships.id, membershipId));
-    await tx
-      .update(schema.accountInvites)
-      .set({ usedAt: new Date() })
-      .where(
-        and(
-          eq(schema.accountInvites.userId, m.m.userId),
-          eq(schema.accountInvites.organizationId, ctx.organizationId),
-          isNull(schema.accountInvites.usedAt),
-        ),
-      );
+    await closeInvites(tx, m.m.userId, ctx.organizationId);
     await tx
       .delete(schema.sessions)
       .where(and(eq(schema.sessions.userId, m.m.userId), eq(schema.sessions.organizationId, ctx.organizationId)));
