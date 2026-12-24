@@ -910,6 +910,36 @@ export async function getChecklistTemplate(ctx: AccessContext, id: string, dbx: 
   return loadTemplate(ctx, id, dbx);
 }
 
+/**
+ * Dernier passage du jour d'une liste de contrôle (hors passages annulés) : l'écran de saisie prévient avant de la refaire
+ * (appli HACCP, tour 17 : deux salariés remplissaient la même liste sans le savoir).
+ */
+export async function checklistDoneToday(
+  ctx: AccessContext,
+  templateId: string,
+  opts: { now?: Date } = {},
+  dbx: DB = defaultDb,
+) {
+  // Droit, organisation et établissement vérifiés avec la liste.
+  await getChecklistTemplate(ctx, templateId, dbx);
+  const r = schema.checklistRuns;
+  const [row] = await dbx
+    .select({ id: r.id, doneAt: r.doneAt, by: schema.users.displayName })
+    .from(r)
+    .innerJoin(schema.users, eq(schema.users.id, r.recordedBy))
+    .where(
+      and(
+        eq(r.organizationId, ctx.organizationId),
+        eq(r.templateId, templateId),
+        isNull(r.cancelledAt),
+        serviceDayIs(sql`${r.doneAt}`, serviceDay(opts.now ?? new Date())),
+      ),
+    )
+    .orderBy(desc(r.doneAt))
+    .limit(1);
+  return row ?? null;
+}
+
 export async function saveChecklistTemplate(
   ctx: AccessContext,
   id: string | null,
