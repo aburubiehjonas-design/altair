@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { Fragment } from "react";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
@@ -44,8 +45,9 @@ export default async function GooglePostSettingsPage({
   // En pause : plus rien ne part seul, et l'écran propose de reprendre.
   const running = st.autopublish && !st.pausedReason;
   const canAuto = st.readiness.ready || (st.state.googleConnected && !!st.state.location && !st.state.isDemo);
+  // Une saisie commencée pour un restaurant ne suit jamais vers un autre.
   return (
-    <>
+    <Fragment key={est.id}>
       <PageHeader
         eyebrow={`Actualités Google · ${est.name}`}
         title="Rythme et publication"
@@ -358,6 +360,6 @@ export default async function GooglePostSettingsPage({
           )}
         </Card>
       </div>
-    </>
+    </Fragment>
   );
 }

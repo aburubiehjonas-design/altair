@@ -19,6 +19,7 @@ const NAMES: [string, string][] = [
   ["/administration/modules/reponses-avis", "Les réponses automatiques"],
   ["/administration/connexions", "Les connexions Google et Meta"],
   ["/instagram/statistiques", "Les statistiques Instagram"],
+  ["/instagram/comparer", "La comparaison des comptes Instagram"],
   ["/instagram/profil", "Le profil Instagram"],
   ["/instagram/connexion", "La connexion Instagram"],
   ["/facebook/statistiques", "Les statistiques Facebook"],

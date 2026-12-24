@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { Fragment } from "react";
 import QRCode from "qrcode";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
@@ -33,8 +34,9 @@ export default async function ReviewLinkPage({
   const qrUrl = rc.reviewUrl;
   const balanced = !!qrUrl && qrUrl !== cfg.reviewUrl && qrUrl.includes("/avis/");
   const qr = qrUrl ? await QRCode.toString(qrUrl, { type: "svg", margin: 1 }) : null;
+  // Une saisie commencée pour un restaurant ne suit jamais vers un autre.
   return (
-    <>
+    <Fragment key={est.id}>
       <PageHeader
         eyebrow={`Marketing · Google · ${est.name}`}
         title="Lien et QR code d'avis"
@@ -166,6 +168,6 @@ export default async function ReviewLinkPage({
           canManage={manage}
         />
       </section>
-    </>
+    </Fragment>
   );
 }

@@ -76,6 +76,10 @@ describe("comptes de tous les restaurants", () => {
     ]);
     expect((await searchAccounts(A.userId, { q: await emailOf(C.userId) })).items.map((x) => x.id)).toEqual([C.userId]);
     expect((await searchAccounts(A.userId, { q: "100%_introuvable" })).total).toBe(0);
+    // Trouvé par son nom d'utilisateur : l'écran le montre, sinon rien n'explique le résultat (C14-083).
+    await db.update(schema.users).set({ username: "camille.essai" }).where(eq(schema.users.id, C.userId));
+    const byLogin = await searchAccounts(A.userId, { q: "camille.essai" });
+    expect(byLogin.items.map((x) => [x.id, x.username])).toEqual([[C.userId, "camille.essai"]]);
     expect((await searchAccounts(A.userId, { page: 99 })).page).toBe(1);
     expect((await searchAccounts(A.userId, { filter: "desactives" })).total).toBe(0);
   });

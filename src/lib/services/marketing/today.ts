@@ -32,6 +32,8 @@ export interface TodayAlert {
   tone: "danger" | "warning";
   text: string;
   href: string;
+  /** Dans l'appli MARKETING, quand `href` est une page gardée pour l'ordinateur et que le téléphone suffit. */
+  appHref?: string;
 }
 
 export async function marketingToday(
@@ -93,7 +95,7 @@ export async function marketingToday(
       )
       .orderBy(V.rating, desc(V.reviewedOn))
       .limit(3);
-    const broken = (await brokenPublishedReplies(ctx, est.id, dbx)).length;
+    const broken = await brokenPublishedReplies(ctx, est.id, dbx);
     // Avis par mois sur 6 mois (MKX-16) : le dernier relevé de Google dit si la lecture est complète.
     const months = await dbx
       .select({ month: sql<string>`to_char(${V.reviewedOn}, 'YYYY-MM')`, n: sql<number>`count(*)::int` })
@@ -170,11 +172,13 @@ export async function marketingToday(
       text: "Fiche Google non reliée : avis et vues ne se mettent pas à jour.",
       href: "/administration/connexions",
     });
-  if (rv?.broken)
+  if (rv?.broken.length)
     alerts.push({
       tone: "danger",
-      text: `${rv.broken} réponse${rv.broken > 1 ? "s" : ""} publiée${rv.broken > 1 ? "s" : ""} avec « @[Prénom] » à corriger.`,
+      text: `${rv.broken.length} réponse${rv.broken.length > 1 ? "s" : ""} publiée${rv.broken.length > 1 ? "s" : ""} avec « @[Prénom] » à corriger.`,
       href: "/reputation/reponses",
+      // L'avis se corrige au téléphone : le premier dont la correction n'est pas déjà en route.
+      appHref: `/reputation/${(rv.broken.find((b) => !b.pending) ?? rv.broken[0]!).reviewId}`,
     });
   if (meta && meta.state === "error")
     alerts.push({
@@ -220,7 +224,7 @@ export async function marketingToday(
     newThisWeek: rv ? (rv.week?.n ?? 0) : null,
     toReviewCount: rv ? (rv.held?.n ?? 0) + (rv.lowOpen?.n ?? 0) : 0,
     toReview: rv?.toReview ?? [],
-    broken: rv?.broken ?? 0,
+    broken: rv?.broken.length ?? 0,
     trend,
     bookings,
     views,

@@ -233,8 +233,8 @@ export default async function PlatformCostsPage() {
                     {u.name}
                   </Link>
                   <span className="num shrink-0 text-right text-xs text-muted">
-                    {nf.format(u.actions)} actions
-                    <span className="block">{nf.format(u.emails)} e-mails</span>
+                    {pluriel(nf.format(u.actions), "action")}
+                    <span className="block">{pluriel(nf.format(u.emails), "e-mail")}</span>
                   </span>
                 </li>
               ))}

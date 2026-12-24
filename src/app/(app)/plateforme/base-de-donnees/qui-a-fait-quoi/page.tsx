@@ -5,7 +5,7 @@ import { isPlatformAdmin } from "@/lib/services/platform/platform";
 import { dbActivity } from "@/lib/services/platform/db-explorer";
 import { Badge, Card, CardTitle, Input, Select, buttonClass, tableClass } from "@/components/ui/primitives";
 import { dateTimeFr } from "../../tabs";
-import { READ_ONLY_NOTE } from "../format";
+import { CHANNEL, READ_ONLY_NOTE } from "../format";
 import { pageParam, param } from "@/lib/web/params";
 import { pluriel } from "@/lib/format/pluriel";
 import { platformMetadata } from "@/app/(app)/plateforme/metadata";
@@ -105,7 +105,7 @@ export default async function DatabaseActivityPage({
                     {e.changed?.slice(0, 6).join(", ") ?? "Aucun détail"}
                     {e.changed && e.changed.length > 6 ? "…" : ""}
                   </td>
-                  <td className="text-muted">{e.source ?? "Non précisé"}</td>
+                  <td className="text-muted">{e.source ? (CHANNEL[e.source] ?? e.source) : "Non précisé"}</td>
                 </tr>
               ))}
             </tbody>

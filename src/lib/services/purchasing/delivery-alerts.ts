@@ -10,6 +10,7 @@
  * qui gèrent les achats de l'établissement (cloche et téléphone selon leurs préférences « Achats »). Jamais pour une
  * organisation de démonstration. Aucun rappel de commande (Jonas, 15/12/2026) : seulement ce qui arrive ou n'est pas arrivé.
  */
+import { aLieu } from "@/lib/format/lieu";
 import { pluriel } from "@/lib/format/pluriel";
 import { and, eq, gte, inArray, isNull, lt } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
@@ -40,15 +41,15 @@ export function deliveryMessage(
     return {
       title:
         orders.length === 1
-          ? `Livraison attendue aujourd'hui à ${establishment} : ${names[0]}`
-          : `${orders.length} livraisons attendues aujourd'hui à ${establishment}`,
+          ? `Livraison attendue aujourd'hui ${aLieu(establishment)} : ${names[0]}`
+          : `${orders.length} livraisons attendues aujourd'hui ${aLieu(establishment)}`,
       body: `${list}. Pensez à contrôler la réception (quantités, températures, bon de livraison).`,
     };
   return {
     title:
       orders.length === 1
-        ? `Livraison en retard à ${establishment} : ${names[0]}`
-        : `${orders.length} livraisons en retard à ${establishment}`,
+        ? `Livraison en retard ${aLieu(establishment)} : ${names[0]}`
+        : `${orders.length} livraisons en retard ${aLieu(establishment)}`,
     body: orders
       .slice(0, 4)
       .map((o) => `${o.supplier} (prévue le ${frDay(o.expectedDate)})`)

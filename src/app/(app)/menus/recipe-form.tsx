@@ -493,7 +493,12 @@ export function RecipeForm({
           </div>
         )}
         <div>
-          <Label htmlFor="r-margin">Marge brute minimum</Label>
+          <Label
+            htmlFor="r-margin"
+            aide="La part du prix de vente hors TVA qui doit vous rester après avoir payé les ingrédients. ALTAIR s'en sert pour conseiller un prix de vente."
+          >
+            Marge brute minimum
+          </Label>
           <div className="flex items-center gap-2">
             <Input
               id="r-margin"
