@@ -438,6 +438,7 @@ export default async function SalesDetailPage({
                     <Link
                       key={sk}
                       href={`/ventes/analyse?${q({ tri: sk })}`}
+                      aria-current={sk === sort ? "true" : undefined}
                       className={
                         sk === sort
                           ? "whitespace-nowrap rounded-lg bg-surface px-2.5 py-1 font-semibold text-accent shadow-xs"

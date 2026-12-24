@@ -62,6 +62,7 @@ export default async function MotsClesPage({
             <RestaurantLink
               key={e.id}
               href={`/referencement/mots-cles?e=${e.id}`}
+              aria-current={e.id === est.id ? "true" : undefined}
               className={`inline-flex min-h-11 items-center rounded-full border px-3 py-1.5 text-sm lg:min-h-0 ${e.id === est.id ? "border-accent bg-accent-soft font-medium text-accent" : "border-border bg-surface hover:border-border-strong"}`}
             >
               {e.name}
