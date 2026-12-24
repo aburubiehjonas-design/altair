@@ -174,8 +174,7 @@
 - [x] AltairPDF, Word modifiable (v0.1110) : tableaux, paragraphes, titres et images, pages remises droites.
 - [x] AltairPDF, factures en tableau et comparaison (v0.1360) : lecture rangée par rangée, lignes décalées ignorées.
 - [x] Audit 360°, chantier 20, tour 25 (v0.1387) : « Caviarder » et OCR sur photo ombrée, « Comparer » sur scans, pages blanches d'un recto verso (CA20-29 à CA20-32).
-- [x] Audit 360°, chantier 20, tour 24 (v0.1440) : « Vérifier une facture » sur scans quadrillés ou penchés, TVA des tickets sur montants TTC, virgule perdue proposée, tableaux Excel tirés de scans sans traits (CA20-25 à CA20-28).
-- [x] AltairPDF, factures en tableau et comparaison (v0.1380) : lecture rangée par rangée, lignes décalées ignorées.
+- [x] Audit 360°, chantier 20, tour 24 (v0.1386) : « Vérifier une facture » sur scans quadrillés ou penchés, TVA des tickets sur montants TTC, virgule perdue proposée, tableaux Excel tirés de scans sans traits (CA20-25 à CA20-28).
 - [x] AltairPDF, noms étrangers (v0.1323) : ß, ł, ø reconnus par « Caviarder », nom écrit dans l'autre sens signalé.
 - [x] AltairPDF, tableaux, images et sommaires (v0.1275) : montants à la française, colonnes élargies, diapositives masquées dites, PNG incomplets sans blocage, liens internes gardés, signature perdue dite.
 - [x] AltairPDF, protections et Excel (v0.1253) : restrictions gardées par « Réparer », mot de passe perdu signalé, feuilles masquées, CSV, images détourées, totaux de facture en colonne ; « Réparer » refait les PDF protégés abîmés, pages sans format acceptées, fichiers vides refusés clairement.
