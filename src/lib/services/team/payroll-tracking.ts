@@ -4,7 +4,7 @@
  * Lecture seule : aucune écriture, donc aucun audit. Le calcul est fait par le moteur pur `computePayrollTracking`.
  */
 import { mealValueFor } from "@/lib/team/meal-value";
-import { and, asc, eq, gte, inArray, isNotNull, lte, sql } from "drizzle-orm";
+import { and, asc, eq, gte, inArray, isNotNull, lte, ne, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { expectedShift } from "@/lib/services/team/expected-shifts";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
@@ -160,6 +160,79 @@ export async function getPayrollTracking(
       ])
     : [[], []];
 
+  // C19-074 : heures réelles des mêmes salariés dans les autres établissements de la même société, et congés payés des semaines
+  // lues : ils comptent dans le seuil des heures supplémentaires, comme dans Mon argent, Bénéfice et la feuille de paie.
+  const est = schema.establishments,
+    pa = schema.planningAbsences;
+  const sameCompany = dbx
+    .select({ id: est.id })
+    .from(est)
+    .where(
+      and(
+        eq(est.organizationId, org),
+        ne(est.id, establishmentId),
+        inArray(est.companyId, dbx.select({ id: est.companyId }).from(est).where(eq(est.id, establishmentId))),
+      ),
+    );
+  const [otherShifts, otherEvents, leaveDays] = ids.length
+    ? await Promise.all([
+        dbx
+          .select()
+          .from(s)
+          .where(
+            and(
+              eq(s.organizationId, org),
+              inArray(s.establishmentId, sameCompany),
+              inArray(s.employeeId, ids),
+              expectedShift(),
+              gte(s.date, wFrom),
+              lte(s.date, wTo),
+            ),
+          ),
+        dbx
+          .select()
+          .from(c)
+          .where(
+            and(
+              eq(c.organizationId, org),
+              inArray(c.establishmentId, sameCompany),
+              inArray(c.employeeId, ids),
+              gte(c.day, wFrom),
+              lte(c.day, wTo),
+              inArray(c.status, ["ok", "a_valider"]),
+            ),
+          )
+          .orderBy(asc(c.at)),
+        dbx
+          .select({ employeeId: pa.employeeId, date: pa.date, part: pa.part })
+          .from(pa)
+          .where(
+            and(
+              eq(pa.organizationId, org),
+              inArray(pa.employeeId, ids),
+              eq(pa.kind, "conge_paye"),
+              gte(pa.date, wFrom),
+              lte(pa.date, wTo),
+            ),
+          ),
+      ])
+    : [[], [], []];
+  const away = new Map<string, { employeeId: string; date: string; shifts: DayShift[]; events: DayClockEvent[] }>();
+  const awayDay = (site: string, employeeId: string, date: string) => {
+    const k = `${site}|${employeeId}|${date}`;
+    const v = away.get(k) ?? { employeeId, date, shifts: [], events: [] };
+    away.set(k, v);
+    return v;
+  };
+  for (const x of otherShifts) awayDay(x.establishmentId, x.employeeId!, x.date).shifts.push(x);
+  for (const e of otherEvents) awayDay(e.establishmentId, e.employeeId, e.day).events.push(e);
+  const elsewhere = [...away.values()].flatMap((v) => {
+    const h = chooseDayMinutes(v.shifts, v.events, { plannedFallback: "published", published: false });
+    return (h.method === "validated" || h.method === "clock") && h.minutes > 0
+      ? [{ employeeId: v.employeeId, date: v.date, minutes: h.minutes }]
+      : [];
+  });
+
   const published = new Set(weeks.filter((x) => x.publishedAt).map((x) => x.weekStart));
   const teamOf = new Map(people.map((x) => [x.id, x.team]));
   const contractOn = (emp: string, day: string) =>
@@ -275,6 +348,8 @@ export async function getPayrollTracking(
     threshold: thresholds.get(establishmentId) ?? null,
     pendingClock,
     extras,
+    elsewhere,
+    leaveDays,
     unvaluedMeals,
     isDemo: orgRow[0]?.isDemo ?? false,
   });

@@ -1460,3 +1460,6 @@
 
 ## Finance, audit 360° chantier 19, tour 5 (v0.1015, 24/12/2026)
 - [x] Envois vers Pennylane : ni doublon de fournisseur ou de client, ni blocage après une coupure (C19-040 à C19-046)
+
+## Finance, audit 360° chantier 19, tour 9 (v0.1071, 24/12/2026)
+- [x] Masse salariale comparable personne par personne, salaires d'une société à plusieurs restaurants, ventes d'après minuit à l'import (C19-074 à C19-078)

@@ -11,6 +11,9 @@ import Papa from "papaparse";
 import { createHash } from "node:crypto";
 import { D, toDecimal } from "@/lib/finance/decimal";
 import { Money } from "@/lib/finance/money";
+import { addDays } from "@/lib/finance/recurrence";
+import { pluriel } from "@/lib/format/pluriel";
+import { SERVICE_DAY_CUTOFF_HOUR } from "@/lib/team/clock";
 import {
   HEADER_ALIASES,
   MAX_IMPORT_BYTES,
@@ -300,6 +303,7 @@ export function convertWithMapping(content: string, m: SalesMapping): ConvertRes
       m.columns[c as MappingTarget],
   );
   const lines = [outCols.join(";")];
+  let afterMidnight = 0;
   parsed.data.forEach((r, i) => {
     const line = i + 2;
     const get = (k: MappingTarget) => (m.columns[k] ? String(r[m.columns[k]!] ?? "").trim() : "");
@@ -309,7 +313,11 @@ export function convertWithMapping(content: string, m: SalesMapping): ConvertRes
       if (m.columns.date_heure) {
         const raw = get("date_heure");
         const dt = raw ? parseDateTime(raw) : null;
-        if (!m.columns.date) v.date = dt?.date ?? "";
+        // C19-078 : la colonne « date et heure » donne l'instant de la vente. Une vente de 0 h à 5 h appartient à la soirée de
+        // la veille (journée de service), sinon la soirée est coupée en deux et le lendemain gonflé.
+        const night = !m.columns.date && !!dt?.time && Number(dt.time.slice(0, 2)) < SERVICE_DAY_CUTOFF_HOUR;
+        if (night) afterMidnight++;
+        if (!m.columns.date) v.date = dt ? (night ? addDays(dt.date, -1) : dt.date) : "";
         if (!m.columns.heure) v.heure = dt?.time ? dt.time.slice(0, 5) : "";
       }
       if (m.columns.taux_tva) v.taux_tva = normalizeVatCell(get("taux_tva"));
@@ -329,6 +337,11 @@ export function convertWithMapping(content: string, m: SalesMapping): ConvertRes
     }
     lines.push(outCols.map((c) => cell(v[c] ?? "")).join(";"));
   });
+  if (afterMidnight)
+    warnings.push({
+      line: 1,
+      message: `${pluriel(afterMidnight, "ligne vendue entre minuit et 5 h rattachée", "lignes vendues entre minuit et 5 h rattachées")} à la soirée de la veille.`,
+    });
   if (m.amountMode === "unit_price" && m.columns.montant_ht) {
     // Le HT du fichier serait unitaire : il n'est pas repris (le HT est recalculé depuis le TTC par l'import).
     warnings.push({

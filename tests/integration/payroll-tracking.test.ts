@@ -1,5 +1,8 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { pool } from "@/lib/db/pool";
+import { eq } from "drizzle-orm";
+import { db, pool, schema } from "@/lib/db/pool";
+import { Money } from "@/lib/finance";
+import { getOperatingResult } from "@/lib/services/steering/reporting";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { createEmployee } from "@/lib/services/team/team";
 import { createShift, setWeekPublished, validateShift, weekPerformance } from "@/lib/services/team/planning";
@@ -117,8 +120,8 @@ describe("suivi de la masse salariale (FIN-PAYROLL-005 à 008)", () => {
     expect(t.actualLoaded.value).toBe("321.09");
     // Prévu sur lundi et mardi : (84 + 105) × 1,1 × 1,4 = 291,06 → écart 30,03.
     expect(t.variance.value).toBe("30.03");
-    // Projection : 321,09 + jeudi (105 × 1,1 × 1,4 = 161,70) = 482,79.
-    expect(t.projection.value).toBe("482.79");
+    // Projection : 321,09 + aujourd'hui pas encore pointé (84 × 1,54 = 129,36) + jeudi (105 × 1,54 = 161,70) = 612,15.
+    expect(t.projection.value).toBe("612.15");
     // Lundi : 147,84 ÷ 400 = 36,96 % (> 25 %) ; mardi : 173,25 ÷ 1 000 = 17,33 %.
     expect(t.days[0]!.ratioActual).toBe("36.96");
     expect(t.days[1]!.ratioActual).toBe("17.33");
@@ -148,6 +151,37 @@ describe("suivi de la masse salariale (FIN-PAYROLL-005 à 008)", () => {
     expect(t.plannedLoaded).toMatchObject({ value: null, status: "missing" });
     expect(t.actualLoaded).toMatchObject({ value: null, status: "missing" });
     expect(t.ratioActual.value).toBeNull();
+  });
+
+  it("salarié prêté à un autre restaurant de la société : même coût ici et dans le résultat (C19-074)", async () => {
+    const [eva] = await db.select().from(schema.employees).where(eq(schema.employees.firstName, "Eva"));
+    // Trois jours de 9 h au Bistrot, puis deux jours de 7 h à la Brasserie : 41 h dans la semaine.
+    for (const [d, site, end] of [
+      ["2026-10-05", other, "19:00"],
+      ["2026-10-06", other, "19:00"],
+      ["2026-10-07", other, "19:00"],
+      ["2026-10-08", est, "17:00"],
+      ["2026-10-09", est, "17:00"],
+    ] as const) {
+      const s = await createShift(A.ctx, {
+        establishmentId: site,
+        employeeId: eva!.id,
+        date: d,
+        startTime: "10:00",
+        endTime: end,
+      });
+      await validateShift(A.ctx, s.id, { actualStart: "10:00", actualEnd: end });
+    }
+    const p = { from: "2026-10-05", to: "2026-10-11" };
+    const t = await getPayrollTracking(A.ctx, est, p, today);
+    // (14 h × 12 + 4 h à +10 % + 2 h à +20 %) × 1,1 × 1,4 = 177,60 × 1,54 = 273,50.
+    expect(t.actualLoaded.value).toBe("273.50");
+    const r = await getOperatingResult(A.ctx, [est], p);
+    expect(
+      Money.of(r.chargesByCategory.find((c) => c.category === "payroll")!.amountHt)
+        .round()
+        .toFixed(),
+    ).toBe("273.50");
   });
 
   it("planning : coût chargé estimé à côté du brut (K-038)", async () => {

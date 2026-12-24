@@ -127,6 +127,30 @@ describe("Import assisté d'un export de caisse (v0.102)", () => {
     });
     expect(c.errors[0]).toMatchObject({ line: 3 });
   });
+  it("vente après minuit : rattachée à la soirée de la veille, et c'est dit (C19-078)", () => {
+    const m = {
+      columns: { date_heure: "quand", reference: "ticket", montant_ttc: "total", taux_tva: "tva" },
+      amountMode: "line_total" as const,
+      fixedVatRate: null,
+    };
+    const file =
+      "quand;ticket;total;tva\n2026-11-30 23:50;T1;11;10\n2026-12-01 00:30;T1;5;10\n2026-12-01 05:00;T2;4;10\n";
+    const c = convertWithMapping(file, m);
+    expect(c.warnings.map((w) => w.message).join(" ")).toMatch(/1 ligne vendue entre minuit et 5 h rattachée/);
+    const rows = parseSalesImport(c.content, { today: "2026-12-02", format: "v2" }).rows;
+    expect(rows.map((r) => [r.businessDate, r.soldTime])).toEqual([
+      ["2026-11-30", "23:50:00"],
+      ["2026-11-30", "00:30:00"],
+      ["2026-12-01", "05:00:00"],
+    ]);
+    // Une colonne « date » choisie à part fait foi : c'est la journée de la caisse.
+    const own = convertWithMapping("jour;quand;ticket;total;tva\n2026-12-01;2026-12-01 00:30;T1;5;10\n", {
+      ...m,
+      columns: { ...m.columns, date: "jour" },
+    });
+    expect(own.content).toContain("2026-12-01");
+    expect(own.warnings).toEqual([]);
+  });
   it("lecture d'un profil enregistré : clés inconnues ignorées", () => {
     expect(readMapping({ columns: { date: "D", pirate: "x" }, amountMode: "autre", fixedVatRate: "33" })).toEqual({
       columns: { date: "D" },
