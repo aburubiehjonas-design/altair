@@ -431,7 +431,13 @@ export async function completeTrace(
   if (!isUuid(id)) throw new HaccpError("Étiquette introuvable.", { code: "introuvable" });
   const T = schema.traceLabels;
   const [old] = await dbx
-    .select({ id: T.id, establishmentId: T.establishmentId, productLabel: T.productLabel, cancelledAt: T.cancelledAt })
+    .select({
+      id: T.id,
+      establishmentId: T.establishmentId,
+      productLabel: T.productLabel,
+      takenAt: T.takenAt,
+      cancelledAt: T.cancelledAt,
+    })
     .from(T)
     .where(and(eq(T.id, id), eq(T.organizationId, ctx.organizationId)));
   if (!old) throw new HaccpError("Étiquette introuvable.", { code: "introuvable" });
@@ -449,6 +455,8 @@ export async function completeTrace(
       .values({
         organizationId: ctx.organizationId,
         establishmentId: old.establishmentId,
+        // C01-079 : l'heure de la photo, pas celle où quelqu'un complète. La recherche d'un lot rappelé se fait autour d'elle.
+        takenAt: old.takenAt,
         itemId: data.itemId,
         productLabel: data.productLabel,
         brand: data.brand,

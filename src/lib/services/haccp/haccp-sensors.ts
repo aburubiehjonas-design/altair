@@ -173,6 +173,9 @@ export async function setSensorArchived(ctx: AccessContext, id: string, archived
   });
 }
 
+/** Délai après lequel une nouvelle sortie de plage est un autre épisode, même si l'écart précédent est resté ouvert. */
+export const NEW_EPISODE_MS = 12 * 3_600_000;
+
 export class SensorAuthError extends DomainError {}
 
 export type IngestResult = {
@@ -283,10 +286,12 @@ async function ingestForSensor(
     });
     let ca: string | null = null;
     if (!conform) {
-      // Un épisode hors plage = une action corrective par sonde tant qu'elle n'est pas close ; après clôture, un nouvel écart en rouvre une.
+      // Un épisode hors plage = une action corrective par sonde ; après clôture, un nouvel écart en rouvre une. C01-078 : un
+      // écart jamais clos ne rend pas la sonde muette. Température revenue dans la plage puis ressortie plus de 12 h après le
+      // dernier écart : c'est une autre panne, un nouvel écart s'ouvre et l'équipe est prévenue (un cycle de dégivrage non).
       const CA = schema.haccpCorrectiveActions;
       const [pending] = await tx
-        .select({ id: CA.id })
+        .select({ id: CA.id, detectedAt: CA.detectedAt })
         .from(CA)
         .where(
           and(
@@ -296,8 +301,11 @@ async function ingestForSensor(
             like(CA.dedupKey, `sonde_hors_plage:${s.id}:%`),
           ),
         )
+        .orderBy(desc(CA.detectedAt))
         .limit(1);
-      if (pending) ca = pending.id;
+      const newEpisode =
+        !!pending && !!last?.conform && at.getTime() - new Date(pending.detectedAt).getTime() > NEW_EPISODE_MS;
+      if (pending && !newEpisode) ca = pending.id;
       else {
         ca = await openCorrectiveActionTx(tx, {
           organizationId: s.organizationId,

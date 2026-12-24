@@ -234,20 +234,24 @@ async function assertBackInRange(dbx: DB, row: typeof CA.$inferSelect, immediate
     .innerJoin(schema.equipment, eq(schema.equipment.id, R.equipmentId))
     .where(and(eq(R.id, row.sourceId), eq(R.organizationId, row.organizationId)));
   if (!src) return;
+  // Sonde (C01-080) : un seul écart couvre tout l'épisode, c'est donc la dernière mesure qui compte. Une mesure bonne entre
+  // deux mauvaises laissait clore l'écart d'un froid encore en panne. Relevé à la main : chaque mauvais relevé a son écart.
+  const probe = row.source === "sonde_hors_plage";
   const [ok] = await dbx
-    .select({ id: R.id })
+    .select({ conform: R.conform })
     .from(R)
     .where(
       and(
         eq(R.organizationId, row.organizationId),
         eq(R.equipmentId, src.eq),
         gt(R.readAt, src.at),
-        eq(R.conform, true),
+        probe ? undefined : eq(R.conform, true),
         isNull(R.cancelledAt),
       ),
     )
+    .orderBy(desc(R.readAt))
     .limit(1);
-  if (!ok)
+  if (!ok?.conform)
     throw new HaccpError(
       `${src.name} : pas encore de relevé revenu dans la plage. Faites un nouveau relevé, ou choisissez « Produits jetés » ou « Produits mis dans un autre froid ».`,
     );
