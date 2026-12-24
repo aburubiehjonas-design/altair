@@ -19,7 +19,7 @@ export default async function DemoPage() {
         eyebrow="Démonstration"
         title={
           <>
-            N&apos;écoutez pas. <span className="st-grad">Essayez.</span>
+            <span className="whitespace-nowrap">N&apos;écoutez pas.</span> <span className="st-grad">Essayez.</span>
           </>
         }
         lead="Quatre gestes du quotidien, à faire vous-même. Sans compte, sans e-mail, avec des données fictives qui ne quittent pas votre écran."

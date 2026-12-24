@@ -174,10 +174,7 @@ export const employeeContracts = pgTable(
       sql`(${t.dpaeStatus} IS NULL OR ${t.dpaeStatus} IN ('enregistree', 'non_concernee_declaree')) AND (${t.dpaeStatus} IS DISTINCT FROM 'enregistree' OR ${t.dpaeDeclaredOn} IS NOT NULL) AND (${t.dpaeStatus} IS DISTINCT FROM 'non_concernee_declaree' OR ${t.dpaeNote} IS NOT NULL)`,
     ),
     index("employee_contracts_emp_idx").on(t.employeeId, t.startDate),
-    check(
-      "employee_contracts_kind_ck",
-      sql`${t.kind} IN ('cdi', 'cdd', 'extra', 'saisonnier', 'apprentissage', 'professionnalisation', 'stage', 'dirigeant')`,
-    ),
+    check("employee_contracts_kind_ck", sql`${t.kind} IN (${sql.raw(sqlInList(CONTRACT_KIND_CODES))})`),
     check("employee_contracts_dates_ck", sql`${t.endDate} IS NULL OR ${t.endDate} >= ${t.startDate}`),
     check("employee_contracts_category_ck", sql`${t.category} IN ('employe', 'agent_maitrise', 'cadre')`),
     check(

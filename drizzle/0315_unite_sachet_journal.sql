@@ -1,0 +1,3 @@
+ALTER TABLE "supplier_offers" DROP CONSTRAINT "supplier_offers_unit_ck";--> statement-breakpoint
+CREATE INDEX "audit_log_recent_idx" ON "audit_log" USING btree ("created_at","id");--> statement-breakpoint
+ALTER TABLE "supplier_offers" ADD CONSTRAINT "supplier_offers_unit_ck" CHECK ("supplier_offers"."content_unit" IN ('kg', 'g', 'L', 'cl', 'pièce', 'botte', 'carton', 'caisse', 'pack', 'colis', 'bouteille', 'fût', 'BIB', 'sachet', 'lot', 'heure', 'forfait'));

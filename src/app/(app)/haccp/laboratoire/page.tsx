@@ -134,7 +134,7 @@ export default async function LabPage({
               </EmptyState>
             ) : (
               o.visits.map((v) => (
-                <Card key={v.id} className={v.cancelledAt ? "opacity-60" : ""}>
+                <Card key={v.id} className={v.cancelledAt ? "ligne-annulee" : ""}>
                   <div className="flex flex-wrap items-start justify-between gap-2">
                     <div className="min-w-0">
                       <p className="font-semibold text-fg">
@@ -346,7 +346,7 @@ export default async function LabPage({
                         defaultValue={c?.providerName ?? ""}
                       />
                     </div>
-                    <div className="grid grid-cols-2 gap-2">
+                    <div className="grid grid-cols-1 min-[480px]:grid-cols-2 gap-2">
                       <div>
                         <Label htmlFor="lc-tel">Téléphone</Label>
                         <Input

@@ -9,6 +9,7 @@ import {
   EXPENSE_CATEGORY_CODES,
   Money,
   RECURRENCE_CODES,
+  addDays,
   dedupPurchaseWindow,
   detectDoubleCounting,
   expandExpenses,
@@ -185,6 +186,57 @@ export async function deleteExpense(ctx: AccessContext, input: { id: string; rea
       entityId: input.id,
       before,
       after: { reason },
+    });
+  });
+}
+
+export class StopExpenseError extends DomainError {}
+
+/**
+ * Arrête une charge récurrente (C19-047) : dernier jour compté, les échéances passées restent dans le résultat. Avant, il
+ * fallait la supprimer, ce qui l'effaçait aussi des mois passés, et c'était impossible dès qu'un mois était clôturé.
+ * Un nouveau montant (loyer révisé) : arrêter l'ancienne la veille, puis saisir la nouvelle. Seuls les jours qui changent
+ * doivent être dans des mois ouverts. Droit « expenses.delete », tracé.
+ */
+export async function stopExpense(ctx: AccessContext, input: { id: string; lastDay: string }, dbx: DB = defaultDb) {
+  assertPermission(ctx, "expenses.delete");
+  const x = schema.expenseEntries;
+  if (!z.string().uuid().safeParse(input.id).success)
+    throw new StopExpenseError("Charge introuvable.", { code: "introuvable" });
+  if (!isCalendarDay(input.lastDay)) throw new StopExpenseError("Indiquez le dernier jour compté.");
+  const [before] = await dbx
+    .select()
+    .from(x)
+    .where(and(eq(x.id, input.id), eq(x.organizationId, ctx.organizationId), isNull(x.deletedAt)));
+  if (!before) throw new StopExpenseError("Charge introuvable.", { code: "introuvable" });
+  await requireEstablishment(ctx, before.establishmentId, dbx);
+  if (before.recurrence === "none") throw new StopExpenseError("Cette charge ne se répète pas : rien à arrêter.");
+  if (input.lastDay < before.periodStart)
+    throw new StopExpenseError(
+      `Cette charge commence le ${before.periodStart.split("-").reverse().join("/")} : le dernier jour ne peut pas être avant. Pour l'enlever entièrement, supprimez-la.`,
+    );
+  const until = before.recurrenceUntil;
+  if (until === input.lastDay) return;
+  // Jours dont le montant change : entre l'ancienne fin et la nouvelle, à partir du lendemain de la plus proche.
+  await assertPeriodOpen(dbx, ctx.organizationId, before.establishmentId, {
+    from: addDays(until !== null && until < input.lastDay ? until : input.lastDay, 1),
+    to: until === null ? "9999-12-31" : until > input.lastDay ? until : input.lastDay,
+  });
+  await dbx.transaction(async (tx) => {
+    const done = await tx
+      .update(x)
+      .set({ recurrenceUntil: input.lastDay })
+      .where(and(eq(x.id, before.id), eq(x.organizationId, ctx.organizationId), isNull(x.deletedAt)))
+      .returning({ id: x.id });
+    if (!done.length) throw new StopExpenseError("Charge introuvable.", { code: "introuvable" });
+    await writeAudit(tx, {
+      organizationId: ctx.organizationId,
+      userId: ctx.userId,
+      action: "expense.stop",
+      entityType: "expense",
+      entityId: before.id,
+      before: { recurrenceUntil: until },
+      after: { recurrenceUntil: input.lastDay },
     });
   });
 }

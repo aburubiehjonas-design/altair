@@ -12,6 +12,7 @@ import {
 } from "@/lib/services/team/employee-space";
 import {
   addLeaveAdjustment,
+  adoptPayslipBalance,
   deleteLeaveAdjustment,
   getLeaveSettings,
   leaveBalancesFor,
@@ -172,6 +173,29 @@ describe("compteurs de congés payés", () => {
     const [row] = await leaveCounters(A.ctx, { establishmentIds: [est], search: "eva", today: TODAY });
     // 72 min acquises − 39 h / 5 / 2 = 234 min.
     expect(row!.rc).toMatchObject({ enabled: true, acquiredMin: 72, takenMin: 234, balanceMin: 72 - 234 });
+  });
+
+  it("repos compensateur : les heures d'il y a deux ans comptent encore (C02-040)", async () => {
+    const [row] = await leaveCounters(A.ctx, { establishmentIds: [est], search: "eva", today: "2028-06-15" });
+    expect(row!.rc).toMatchObject({ acquiredMin: 72, takenMin: 234 });
+  });
+
+  it("solde du bulletin : repris une seule fois, droits et mois vérifiés (C02-041)", async () => {
+    const saisie = { employeeId: eva, month: "2026-10", balancePrev: "7,5", balanceCur: "11" };
+    const opts = { today: TODAY };
+    await expect(adoptPayslipBalance({ ...A.ctx, role: "staff" }, saisie, opts)).rejects.toThrow(PermissionDeniedError);
+    await expect(adoptPayslipBalance(B.ctx, saisie, opts)).rejects.toThrow(/introuvable/);
+    await expect(adoptPayslipBalance(A.ctx, { ...saisie, month: "2026-11" }, opts)).rejects.toThrow(/mois terminé/);
+    await expect(adoptPayslipBalance(A.ctx, { ...saisie, month: "2024-01" }, opts)).rejects.toThrow(/Aucun contrat/);
+    await expect(adoptPayslipBalance(A.ctx, { ...saisie, balancePrev: "-3" }, opts)).rejects.toThrow(/Solde N-1/);
+    const deux = await Promise.all([
+      adoptPayslipBalance(A.ctx, saisie, opts),
+      adoptPayslipBalance(A.ctx, saisie, opts),
+    ]);
+    expect(deux.filter((r) => r.changed)).toHaveLength(1);
+    const d = await leaveDetail(A.ctx, eva, opts);
+    expect(d.row.cp).toMatchObject({ balancePrev: "7.50", balanceCur: "11.00" });
+    for (const a of d.adjustments) await deleteLeaveAdjustment(A.ctx, a.id);
   });
 
   it("demande acceptée : le compteur bouge seul ; le salarié voit son solde", async () => {

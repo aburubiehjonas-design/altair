@@ -4,7 +4,7 @@ import Link from "next/link";
 import { Download } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
-import { listEquipment, listReadings } from "@/lib/services/haccp/haccp";
+import { listEquipment, listReadings, readingCounts } from "@/lib/services/haccp/haccp";
 import { equipmentKindLabel, formatRange, formatTemperature } from "@/lib/haccp/rules";
 import { Alert, Badge, Card, EmptyState, PageHeader, tableClass } from "@/components/ui/primitives";
 import { PhoneMore } from "@/components/ui/phone-more";
@@ -14,8 +14,10 @@ import { loadScope } from "../../scope-data";
 import { cancelReadingAction } from "../actions";
 import { CancelForm } from "../cancel-form";
 import { fmtDateTime } from "@/lib/format/date-heure";
+import { nombre } from "@/lib/format/nombre";
 import { pluriel } from "@/lib/format/pluriel";
 import { Pager } from "@/components/ui/pager";
+import { pageDemandee } from "@/lib/format/pagination";
 
 /** VIS-06 : 100 relevés par page. */
 const PAGE_SIZE = 100;
@@ -34,11 +36,17 @@ export default async function TemperaturesPage({
   const canManage = hasPermission(s.ctx, "haccp.manage");
   const equipmentId = one("eq") || null;
   const nc = one("nc") === "1";
-  const [rows, eqs] = await Promise.all([
-    listReadings(s.ctx, scope.establishmentIds, scope.period, { equipmentId, nonConformOnly: nc }),
+  const filter = { equipmentId, nonConformOnly: nc };
+  const [n, eqs] = await Promise.all([
+    readingCounts(s.ctx, scope.establishmentIds, scope.period, filter),
     listEquipment(s.ctx, scope.establishmentIds, { includeArchived: true }),
   ]);
-  const active = rows.filter((r) => !r.reading.cancelledAt);
+  const { page, pages, debut } = pageDemandee(one("p"), n.total, PAGE_SIZE);
+  const shown = await listReadings(s.ctx, scope.establishmentIds, scope.period, {
+    ...filter,
+    limit: PAGE_SIZE,
+    offset: debut,
+  });
   const qs = new URLSearchParams({
     e: scope.selection,
     from: scope.period.from,
@@ -46,9 +54,6 @@ export default async function TemperaturesPage({
     ...(equipmentId ? { eq: equipmentId } : {}),
     ...(nc ? { nc: "1" } : {}),
   }).toString();
-  const pages = Math.max(1, Math.ceil(rows.length / PAGE_SIZE));
-  const page = Math.min(pages, Math.max(1, Number.parseInt(one("p"), 10) || 1));
-  const shown = rows.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
   return (
     <>
       <PageHeader
@@ -119,10 +124,10 @@ export default async function TemperaturesPage({
       </form>
       <Card>
         <p className="mb-3 text-xs text-muted">
-          {pluriel(active.length, "relevé")} · {active.filter((r) => !r.reading.conform).length} hors plage
-          {rows.length > active.length ? ` · ${pluriel(rows.length - active.length, "annulé")}` : ""}
+          {pluriel(nombre(n.total - n.cancelled), "relevé")} · {nombre(n.nonConform)} hors plage
+          {n.cancelled ? ` · ${pluriel(n.cancelled, "annulé")}` : ""}
         </p>
-        {!rows.length ? (
+        {!n.total ? (
           <EmptyState title="Aucun relevé sur la période">
             Rien pour l&apos;instant&nbsp;: aucun relevé n&apos;a été enregistré.{" "}
             <Link href="/haccp/releves" className="text-accent underline underline-offset-2">
@@ -135,7 +140,7 @@ export default async function TemperaturesPage({
             <PhoneMore count={shown.length} tablet partout>
               <ul className="divide-y divide-border sm:hidden" data-readings-list>
                 {shown.map(({ reading: r, equipmentName, establishmentName, by }) => (
-                  <li key={r.id} className={`py-3 ${r.cancelledAt ? "opacity-50" : ""}`}>
+                  <li key={r.id} className={`py-3 ${r.cancelledAt ? "ligne-annulee" : ""}`}>
                     <div className="flex items-baseline justify-between gap-3">
                       <p className="min-w-0 font-medium text-fg">{equipmentName}</p>
                       <p className={`num shrink-0 font-semibold ${r.conform ? "text-fg" : "text-danger"}`}>
@@ -192,7 +197,7 @@ export default async function TemperaturesPage({
                   </thead>
                   <tbody>
                     {shown.map(({ reading: r, equipmentName, equipmentKind, establishmentName, by }) => (
-                      <tr key={r.id} className={r.cancelledAt ? "opacity-50" : undefined}>
+                      <tr key={r.id} className={r.cancelledAt ? "ligne-annulee" : undefined}>
                         <td className="num whitespace-nowrap">
                           {fmtDateTime(r.readAt)}
                           {scope.establishments.length > 1 && <p className="text-xs text-muted">{establishmentName}</p>}

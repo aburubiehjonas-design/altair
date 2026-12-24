@@ -18,6 +18,8 @@
  * - RC : si l'établissement convertit les heures supplémentaires en repos (repos compensateur de remplacement),
  *   chaque semaine terminée crédite ses heures au-delà de 35 h majorées (+10 %, +20 %, +50 %, convention HCR) ;
  *   un jour de « Repos compensateur » au planning consomme 1/5 des heures hebdomadaires du contrat.
+ * - Réembauche : les congés et les repos non pris sont payés à la fin du contrat (art. L3141-28 et L1242-16). Un contrat
+ *   qui commence après une interruption repart donc de zéro (`settledThrough`, C02-039).
  */
 import { D } from "@/lib/finance/decimal";
 import { addDays } from "./planning";
@@ -96,6 +98,28 @@ const partValue = (part: string) => (part === "journee" ? new D(1) : new D(1).di
 const cpEligible = (c: LeaveContract) => !(CP_EXCLUDED_KINDS as readonly string[]).includes(c.kind);
 const covers = (c: LeaveContract, day: string) => c.startDate <= day && (!c.endDate || c.endDate >= day);
 
+/**
+ * Dernier jour de la période d'emploi précédente, quand le salarié a été réembauché après au moins un jour sans contrat :
+ * ses compteurs ont été soldés à son départ. Null s'il n'y a pas eu d'interruption (CDD suivi d'un CDI le lendemain,
+ * avenants). Un contrat à venir ne solde rien avant de commencer.
+ */
+export function settledThrough(contracts: readonly LeaveContract[], today: string): string | null {
+  const own = contracts
+    .filter((c) => cpEligible(c) && c.startDate <= today)
+    .sort((a, b) => a.startDate.localeCompare(b.startDate));
+  let settled: string | null = null;
+  /** Fin de la couverture continue ; null : contrat sans fin. */
+  let cover: string | null = own[0]?.endDate ?? null;
+  for (const c of own.slice(1)) {
+    if (cover === null) break;
+    if (c.startDate > addDays(cover, 1)) {
+      settled = cover;
+      cover = c.endDate;
+    } else cover = c.endDate === null || c.endDate > cover ? c.endDate : cover;
+  }
+  return settled;
+}
+
 /** Valeur décomptée d'un jour de CP posé (0 pour un dimanche, ou un samedi en jours ouvrés). */
 export function cpDayValue(a: LeaveAbsence, unit: LeaveUnit): D {
   const d = dow(a.date);
@@ -151,6 +175,13 @@ export interface CpCounters {
   total: string;
   upcoming: string;
   projected: string;
+  /** Fin du contrat précédent, soldé au départ : les compteurs ne comptent que ce qui suit (réembauche). */
+  settledOn: string | null;
+  /**
+   * Solde N-1 de plus d'une année de droits sans aucune reprise saisie : des congés pris avant l'arrivée dans ALTAIR
+   * manquent sans doute. Le solde reste affiché, avec l'invitation à le reprendre du bulletin.
+   */
+  toConfirm: boolean;
   periods: CpPeriod[];
 }
 
@@ -168,8 +199,13 @@ export function computeCp(input: {
   today: string;
 }): CpCounters {
   const { unit, today } = input;
-  const eligibleContracts = input.contracts.filter(cpEligible);
-  const cpAdj = input.adjustments.filter((a) => (a.counter === "cp_n1" || a.counter === "cp_n") && a.date <= today);
+  const settledOn = settledThrough(input.contracts, today);
+  const since = (d: string) => settledOn === null || d > settledOn;
+  const eligibleContracts = input.contracts.filter((c) => cpEligible(c) && since(c.startDate));
+  const absences = input.absences.filter((a) => since(a.date));
+  const cpAdj = input.adjustments.filter(
+    (a) => (a.counter === "cp_n1" || a.counter === "cp_n") && a.date <= today && since(a.date),
+  );
   const curStart = periodStartOf(today);
   const firstDates = [...eligibleContracts.map((c) => c.startDate), ...cpAdj.map((a) => a.date)].sort();
   const empty: CpCounters = {
@@ -187,12 +223,14 @@ export function computeCp(input: {
     total: "0.00",
     upcoming: "0.00",
     projected: "0.00",
+    settledOn,
+    toConfirm: false,
     periods: [],
   };
   if (!firstDates.length) return empty;
 
   const byDay = new Map<string, LeaveAbsence[]>();
-  for (const a of input.absences) byDay.set(a.date, [...(byDay.get(a.date) ?? []), a]);
+  for (const a of absences) byDay.set(a.date, [...(byDay.get(a.date) ?? []), a]);
   const rate = monthlyRate(unit),
     max = maxPerPeriod(unit);
 
@@ -248,7 +286,7 @@ export function computeCp(input: {
     if (closed) acquired = acquired.ceil();
     acquired = acquired.plus(adjCur);
     const prev = carry.plus(adjPrev);
-    const taken = input.absences
+    const taken = absences
       .filter((a) => a.kind === "conge_paye" && inP(a.date) && a.date <= today)
       .reduce((t, a) => t.plus(cpDayValue(a, unit)), ZERO);
     const fromPrev = D.min(taken, D.max(prev, ZERO));
@@ -278,7 +316,7 @@ export function computeCp(input: {
   const balancePrev = acquiredPrev.minus(cur.takenFromPrev);
   const balanceCur = new D(cur.acquired).minus(cur.takenFromCur);
   const total = balancePrev.plus(balanceCur);
-  const upcoming = input.absences
+  const upcoming = absences
     .filter((a) => a.kind === "conge_paye" && a.date > today)
     .reduce((t, a) => t.plus(cpDayValue(a, unit)), ZERO);
   return {
@@ -296,8 +334,41 @@ export function computeCp(input: {
     total: fix(total),
     upcoming: fix(upcoming),
     projected: fix(total.minus(upcoming)),
+    settledOn,
+    toConfirm: !cpAdj.length && balancePrev.gt(max),
     periods,
   };
+}
+
+/**
+ * Reprise du solde écrit sur un bulletin (C02-041) : écarts à ajouter en N-1 et en N, à la fin du mois du bulletin, pour que
+ * les compteurs affichent exactement ces soldes. Null si aucun contrat ne couvre encore ce mois.
+ */
+export function payslipBalanceGap(
+  input: Parameters<typeof computeCp>[0] & { month: string; balancePrev: string; balanceCur: string },
+): { date: string; prev: string; cur: string } | null {
+  const date = monthEnd(input.month);
+  const known = input.adjustments.filter((a) => a.date <= date);
+  // Le mois du bulletin est crédité : on se place au lendemain de sa fin.
+  const at = (adjustments: readonly LeaveAdjustment[]) =>
+    computeCp({
+      contracts: input.contracts.filter((c) => c.startDate <= date),
+      absences: input.absences.filter((a) => a.date <= date),
+      adjustments,
+      unit: input.unit,
+      today: addDays(date, 1),
+    }).periods.find((p) => p.start <= date && p.end >= date);
+  const before = at(known);
+  if (!before) return null;
+  // Les congés pris s'imputent d'abord sur N-1 : un solde N-1 restant veut dire que tous l'ont été.
+  const available = new D(before.availablePrev);
+  const taken = new D(before.takenFromPrev).plus(before.takenFromCur);
+  const target = new D(input.balancePrev);
+  const wanted = target.gt(0) ? taken.plus(target) : D.min(D.max(available, ZERO), taken);
+  const prev = wanted.minus(available);
+  const after = at([...known, { date, counter: "cp_n1", amount: fix(prev) }])!;
+  const cur = new D(input.balanceCur).minus(new D(after.acquired).minus(after.takenFromCur));
+  return { date, prev: fix(prev), cur: fix(cur) };
 }
 
 /* ── Repos compensateur ───────────────────────────────────────────────────── */
@@ -360,11 +431,13 @@ export function computeRc(input: {
   overtimeAsRest: boolean;
   today: string;
 }): RcCounters {
+  const settledOn = settledThrough(input.contracts, input.today);
+  const since = (d: string) => settledOn === null || d > settledOn;
   const weeks: RcWeekCredit[] = [];
   let acquired = 0;
   if (input.overtimeAsRest) {
     for (const w of input.weeks) {
-      if (addDays(w.monday, 6) >= input.today) continue;
+      if (addDays(w.monday, 6) >= input.today || !since(addDays(w.monday, 6))) continue;
       // Seules les semaines couvertes par un contrat avec durée (pas un extra) créditent du repos.
       const contractMin =
         contractWeekMin(input.contracts, addDays(w.monday, 6)) ?? contractWeekMin(input.contracts, w.monday);
@@ -385,7 +458,7 @@ export function computeRc(input: {
   let taken = 0,
     upcoming = 0,
     missing = 0;
-  for (const a of input.absences.filter((x) => x.kind === "recuperation")) {
+  for (const a of input.absences.filter((x) => x.kind === "recuperation" && since(x.date))) {
     const wk = contractWeekMin(input.contracts, a.date);
     if (wk === null) {
       missing++;
@@ -396,7 +469,7 @@ export function computeRc(input: {
     else upcoming += min;
   }
   const adj = input.adjustments
-    .filter((a) => a.counter === "rc" && a.date <= input.today)
+    .filter((a) => a.counter === "rc" && a.date <= input.today && since(a.date))
     .reduce((t, a) => t.plus(new D(a.amount).times(60)), ZERO)
     .round()
     .toNumber();
