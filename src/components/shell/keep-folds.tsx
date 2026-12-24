@@ -15,6 +15,15 @@ export function KeepFolds() {
   useEffect(() => {
     affichee.current = path + (query ? `?${query}` : "");
   }, [path, query]);
+  // Lien vers un endroit précis (« #… ») rangé dans une partie repliée : elle s'ouvre, sinon on arrivait devant rien.
+  useEffect(() => {
+    const cible = document.getElementById(window.location.hash.slice(1));
+    const ferme = cible?.closest<HTMLDetailsElement>("main details:not([open])");
+    if (!cible || !ferme || cible.checkVisibility?.()) return;
+    for (let d: HTMLDetailsElement | null | undefined = ferme; d; d = d.parentElement?.closest("details"))
+      d.open = true;
+    cible.scrollIntoView({ block: "start" });
+  }, [path, query]);
   useEffect(() => {
     const ici = () => {
       const q = new URLSearchParams(location.search).toString();

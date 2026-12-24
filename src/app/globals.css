@@ -619,7 +619,7 @@ main:has([data-subnav-here]) [data-breadcrumbs] { display: none; }
 /* « :not(.sticky) » : hors calque, « relative » l'emportait sur « sticky top-0 » et le bandeau partait au défilement. */
 .brand-stripe:not(.sticky) { position: relative; }
 /* Touche Tab vers le haut : l'élément atteint s'arrête sous le bandeau, pas derrière. */
-@layer base { main :is(a, button, input, select, textarea, summary, [tabindex]) { scroll-margin-top: 5rem; } }
+@layer base { main :is(a, button, input, select, textarea, summary, [tabindex], [id]) { scroll-margin-top: 5rem; } }
 .brand-stripe::before {
   content: ""; position: absolute; inset: 0 0 auto 0; height: 3px; pointer-events: none;
   background: linear-gradient(90deg, var(--color-accent, #0c3974) 0 78%, #fff 78% 79%, #c42f33 79% 100%);

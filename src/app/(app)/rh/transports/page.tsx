@@ -230,7 +230,6 @@ export default async function RhTransportsPage({
                             )}
                           <Link
                             href={q({ salarie: r.employeeId }) + "#panneau"}
-                            scroll={false}
                             className={cn(
                               btn,
                               r.status === "a_verifier"
