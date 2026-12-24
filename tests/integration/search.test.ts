@@ -1,3 +1,4 @@
+import { searchSuggestion } from "@/lib/services/core/search-suggest";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
@@ -170,6 +171,15 @@ describe("recherche globale", () => {
     for (const q of ["1 200,00", "1000.00 €"]) expect(await items(B.ctx, q, "factures"), q).toEqual([inv!.id]);
     expect(await items(B.ctx, "1200,01", "factures")).toEqual([]);
     expect(await items(A.ctx, "1200,00", "factures")).toEqual([]);
+  });
+
+  it("faute de frappe : proposition selon les droits, jamais avec un nom d'un autre compte", async () => {
+    expect(await searchSuggestion(A.ctx, "guérnade", TODAY)).toBe("guérande");
+    expect(await searchSuggestion(A.ctx, "sel guérnade", TODAY)).toBe("sel guérande");
+    expect(await searchSuggestion(B.ctx, "guérnade", TODAY)).toBeNull();
+    expect(await searchSuggestion({ ...A.ctx, role: "staff" }, "guérnade", TODAY)).toBeNull();
+    expect(await searchSuggestion(A.ctx, "zzqxwv", TODAY)).toBeNull();
+    expect(await searchSuggestion(A.ctx, "BC-2026-9999", TODAY)).toBeNull();
   });
 
   it("documents : pas de résultat sans le droit d'ouvrir la page Documents", async () => {

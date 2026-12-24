@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { chiffresTelephone, motsCherches, sansAccent, trouve, trouveMots } from "@/lib/format/sans-accent";
+import { closestWord } from "@/lib/search/suggest";
 import { FRESH_MS, retourTardif } from "@/lib/home/fresh";
 import { montantCherche } from "@/lib/services/core/search";
 
@@ -35,5 +36,18 @@ describe("recherche comme on tape (audit 360°, chantier 08, tour 6)", () => {
 
   it("l'accueil se relit au retour après dix minutes, pas avant", () => {
     expect([retourTardif(0, FRESH_MS - 1), retourTardif(0, FRESH_MS)]).toEqual([false, true]);
+  });
+
+  it("faute de frappe : le mot connu le plus proche, jamais un mot éloigné", () => {
+    const known = ["saumon", "beurre", "mozzarella", "crème", "lefèvre"];
+    expect(["saumn", "saumno", "buerre", "mozarela", "creem", "lefevbre"].map((w) => closestWord(w, known))).toEqual([
+      "saumon",
+      "saumon",
+      "beurre",
+      "mozzarella",
+      "crème",
+      "lefèvre",
+    ]);
+    expect(["saum", "thon", "xyzabc", "sel"].map((w) => closestWord(w, known))).toEqual([null, null, null, null]);
   });
 });
