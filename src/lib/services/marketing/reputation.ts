@@ -6,7 +6,7 @@
  * et review-autopublish) ; l'accès à l'API Business Profile doit d'abord être accordé par Google (K-221).
  */
 import { deLieu } from "@/lib/format/lieu";
-import { and, desc, eq, gt, gte, inArray, isNull, lte, notInArray, or, sql, type SQL } from "drizzle-orm";
+import { and, desc, eq, gt, gte, inArray, isNotNull, isNull, lte, notInArray, or, sql, type SQL } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
@@ -583,7 +583,7 @@ export const REVIEW_FILTERS = ["a_repondre", "a_relire", "negatifs", "tous", "tr
 export type ReviewFilter = (typeof REVIEW_FILTERS)[number];
 
 /**
- * Avis Google qui attendent une personne, sans réponse : réponse retenue (1-2 ★, sensible, autre langue, mot interdit) ;
+ * Avis Google qui attendent une personne : réponse ou correction retenue (1-2 ★, sensible, autre langue, mot interdit) ;
  * réponse que Google n'a pas prise et qui ne repartira plus seule (30 jours, hors avis supprimé) ; avis 1-2 ★ des 30
  * derniers jours sans réponse prévue. À joindre à un filtre d'organisation et d'établissement.
  */
@@ -594,11 +594,12 @@ export function needsPerson(today: string, now: Date) {
     sql`EXISTS (SELECT 1 FROM ${P} WHERE ${and(eq(P.reviewId, V.id), eq(P.organizationId, V.organizationId), where)})`;
   return and(
     eq(V.source, "google"),
-    isNull(V.replyText),
     or(
-      publication(eq(P.status, "blocked")),
+      // Correction retenue d'une réponse déjà en ligne : elle attend aussi une personne.
+      publication(and(eq(P.status, "blocked"), or(isNull(V.replyText), isNotNull(P.replaces)))),
       publication(
         and(
+          isNull(V.replyText),
           eq(P.status, "failed"),
           isNull(P.nextAttemptAt),
           gte(P.updatedAt, new Date(now.getTime() - 30 * 86_400_000)),
@@ -606,6 +607,7 @@ export function needsPerson(today: string, now: Date) {
         ),
       ),
       and(
+        isNull(V.replyText),
         lte(V.rating, 2),
         gte(V.reviewedOn, monthAgo),
         sql`NOT ${publication(notInArray(P.status, ["cancelled", "skipped"]))}`,

@@ -86,6 +86,7 @@ describe("Marketing › Aujourd'hui", () => {
         reviewId: r.id,
         rating: 5,
         text: "Merci, café offert",
+        replaces: "Merci à vous",
         status: "blocked",
         scheduledFor: NOW,
       })
