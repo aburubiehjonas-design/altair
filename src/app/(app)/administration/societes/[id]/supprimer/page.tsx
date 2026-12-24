@@ -33,7 +33,7 @@ export default async function DeleteCompanyPage({ params }: { params: Promise<{ 
   if (!(await canDeleteStructure(s.ctx))) {
     return (
       <>
-        <PageHeader eyebrow="Administration" title="Supprimer une société" />
+        <PageHeader eyebrow="Réglages" title="Supprimer une société" />
         <Alert tone="warning" title={DELETE_RIGHT_MESSAGE} />
         <p className="mt-4 text-sm">
           <Link href="/administration" className="underline">
@@ -54,7 +54,7 @@ export default async function DeleteCompanyPage({ params }: { params: Promise<{ 
   return (
     <>
       <PageHeader
-        eyebrow="Administration"
+        eyebrow="Réglages"
         title={`Supprimer la société « ${p.company.legalName} »`}
         description="Suppression définitive : la société, ses établissements et toutes leurs données."
       />

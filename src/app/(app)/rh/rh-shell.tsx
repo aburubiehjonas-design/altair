@@ -96,7 +96,8 @@ export async function RhShell({
       (!t.payroll || rhPayrollVisible(ctx)) &&
       (!t.manage || manage) &&
       (!t.clock || canReadPayroll(ctx)) &&
-      (!t.compliance || hasPermission(ctx, "compliance.view")) &&
+      // Le DUERP s'ouvre aussi sans accès à l'équipe (lecture seule) : les autres onglets menaient à « Accès refusé ».
+      (t.compliance ? hasPermission(ctx, "compliance.view") : hasPermission(ctx, "team.view")) &&
       (!t.noAdmin || !hasPermission(ctx, "compliance.view")),
   );
   const groups = GROUPS.map((g) => ({

@@ -6,6 +6,8 @@ import { PACKS, viewOf } from "@/lib/modules/packs";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { createInvoice, createSupplier } from "@/lib/services/purchasing/purchases";
 import { createProduct, recordLoss } from "@/lib/services/purchasing/products";
+import { reportIssue } from "@/lib/services/compliance/maintenance";
+import { saveEquipment } from "@/lib/services/haccp/haccp";
 import { addExpiryLot } from "@/lib/services/haccp/stock-expiry";
 import { addReview } from "@/lib/services/marketing/reputation";
 import { saveRecipe } from "@/lib/services/purchasing/recipes";
@@ -408,6 +410,86 @@ describe("questions de chef, de comptable et de salarié (24/12/2026)", () => {
     expect(b.aSavoir!.join(" ")).toMatch(/5 journées comptées d'après le planning/);
     expect((await un("les heures sup d'Alex en novembre")).texte).toMatch(/^Aucune heure .* pour Alex Fictif/);
     expect((await un("combien d'heures sup")).sujet).toBe("definition");
+  });
+  it("les pointages oubliés, sans nommer personne quand la pointeuse ne sert pas", async () => {
+    // Le 16/12, Maël et Alex sont prévus ; seul Alex a pointé.
+    const b = await un("qui a oublié de pointer le 16 décembre");
+    expect(b.texte).toBe("1 journée prévue sans pointage.");
+    expect(b.tableau?.lignes).toEqual([["Maël Fictif", "16/12/2026", "10:00"]]);
+    expect((await un("qui n'a pas pointé le 24 novembre")).certitude).toBe("absente");
+    const limite: AccessContext = { ...A.ctx, role: "custom", permissions: new Set(["team.view"]) } as never;
+    expect((await poser("qui a oublié de pointer le 16 décembre", null, limite)).blocs[0]!.sujet).toBe("refus");
+  });
+  it("les plannings signés, et non qui travaille", async () => {
+    const b = await un("qui a signé son planning");
+    expect(b.titre).toBe("Plannings signés");
+    expect(b.texte).toMatch(/^0 planning signé sur 1 /);
+  });
+  it("les pannes signalées, et non les contrôles d'hygiène", async () => {
+    expect((await un("le frigo est en panne")).texte).toMatch(/^Aucune panne signalée n'est en cours/);
+    const four = await saveEquipment(A.ctx, null, {
+      establishmentId: est,
+      name: "Four mixte",
+      kind: "four",
+      tempTracked: false,
+    } as never);
+    await reportIssue(
+      A.ctx,
+      {
+        equipmentId: (four as { id: string }).id,
+        title: "Ne chauffe plus",
+        severity: "bloquant",
+      } as never,
+      null,
+    );
+    const b = await un("quels équipements sont en panne");
+    expect(b.sujet).toBe("pannes");
+    expect(b.texte).toBe("1 panne signalée et pas encore réparée, dont 1 à l'arrêt.");
+    expect(b.tableau?.lignes[0]?.[0]).toBe("Four mixte");
+    expect((await un("quels entretiens à prévoir")).texte).toMatch(/^Aucune date d'entretien n'est notée/);
+  });
+  it("sans gluten : jamais affirmé, l'incomplet et les traces restent signalés", async () => {
+    const b = await un("quels plats sont sans gluten");
+    expect(b.titre).toBe("Allergène : Gluten");
+    expect(b.certitude).toBe("partielle");
+    expect(b.texte).toMatch(/Vérifiez en cuisine/);
+    expect(b.aSavoir!.join(" ")).toMatch(/ne veut pas dire « sans »/);
+    expect(JSON.stringify(b.tableau)).not.toMatch(/"Sans/);
+  });
+  it("le plus ancien, et le planning de la semaine : posé ou non", async () => {
+    expect((await un("qui est le plus ancien de l'équipe")).texte).toMatch(/depuis le 05\/01\/2026\.$/);
+    expect((await un("depuis quand Sacha travaille ici")).texte).toBe(
+      "Sacha Fictif est dans l'équipe depuis le 02/11/2026.",
+    );
+    expect((await un("le planning de la semaine prochaine est-il fait")).texte).toMatch(/^Non : aucun horaire/);
+    expect((await un("le planning de cette semaine est-il fait")).texte).toBe(
+      "1 horaire posé. Il n'est pas encore publié à toute l'équipe.",
+    );
+  });
+  it("le téléphone et l'anniversaire d'une personne ne sont pas écrits", async () => {
+    for (const q of ["le numéro de téléphone de Maël", "c'est quand l'anniversaire de Maël"])
+      expect((await un(q)).titre).toBe("Coordonnées d'une personne");
+  });
+  it("les couverts prévus sont des réservations", async () => {
+    expect((await un("combien de couverts prévus samedi")).sujet).toBe("reservations");
+  });
+  it("les clients fidèles : des comptes, sans aucun nom", async () => {
+    const r = await poser("combien de clients fidèles");
+    expect(r.blocs[0]!.sujet).toBe("clients");
+    expect(r.blocs[0]!.certitude).toBe("absente");
+    expect(JSON.stringify(r)).not.toMatch(/Client \d/);
+  });
+  it("les prix de la carte comparés à la marge visée", async () => {
+    await saveRecipe(A.ctx, null, {
+      name: "Gaufre fine",
+      course: "dessert",
+      portions: "1",
+      sellingPriceTtc: "20",
+      lines: [{ itemId: beurre, quantity: "0.1", unit: "kg" }],
+    } as never);
+    const b = await un("mes prix sont-ils trop bas");
+    expect(b.titre).toBe("Prix de la carte");
+    expect(b.tableau?.lignes.map((l) => l[0]) ?? []).not.toContain("Gaufre fine");
   });
   it("les factures elles-mêmes : la dernière, la plus grosse, au-delà d'un montant", async () => {
     expect((await un("ma dernière facture")).texte).toMatch(/^La plus récente : Primeur Fictif, le 04\/12\/2026/);
