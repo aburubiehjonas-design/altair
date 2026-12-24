@@ -1,3 +1,4 @@
+import { OpenedSince } from "@/components/ui/opened-since";
 import type { Metadata } from "next";
 import { Fragment } from "react";
 import Link from "next/link";
@@ -332,6 +333,7 @@ export default async function LoyaltyPage({
                 submit={p ? "Enregistrer la règle" : "Lancer le programme"}
                 buttonClass={`${btn} w-full bg-accent text-white shadow-accent hover:bg-accent-strong`}
               >
+                {p && <OpenedSince />}
                 <div>
                   <Label htmlFor="l-n" required>
                     Nombre de visites pour une récompense

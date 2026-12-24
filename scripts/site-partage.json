@@ -1,0 +1,16 @@
+{
+  "accueil": { "capture": "haccp", "titre": "Tout votre restaurant.\nUn seul système." },
+  "haccp": { "titre": "L'hygiène, sans classeur." },
+  "haccp_releves": { "titre": "Les températures relevées en quelques secondes." },
+  "haccp_tracabilite": { "titre": "L'étiquette en photo, le lot retrouvé." },
+  "planning": { "titre": "Le planning de la semaine, sans tableur." },
+  "pointeuse": { "titre": "Les heures pointées, pas recopiées." },
+  "achats_catalogue": { "titre": "Commander, recevoir, compter." },
+  "fiches_techniques": { "titre": "Le vrai coût de chaque plat." },
+  "stocks_inventaires": { "titre": "L'inventaire se chiffre tout seul." },
+  "reputation": { "titre": "Vos avis et votre fiche Google au même endroit." },
+  "finance": { "titre": "Votre argent, en clair." },
+  "administratif": { "titre": "Un contrôle ?\nVos papiers\nsont prêts." },
+  "administration": { "titre": "Un restaurant ou plusieurs.\nUne seule interface." },
+  "ialtair": { "titre": "Posez la question. Lisez la réponse." }
+}

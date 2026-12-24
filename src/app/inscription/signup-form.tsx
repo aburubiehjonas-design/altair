@@ -231,7 +231,7 @@ export function SignupForm({ stamp }: { stamp: string }) {
               "E-mail de la société",
               200,
               { type: "email", autoComplete: "off" },
-              "Reprend votre e-mail de connexion : modifiable.",
+              "Reprend votre e-mail de connexion\u00a0: modifiable.",
             )}
             {field(
               "contactPhone",
@@ -339,7 +339,7 @@ export function SignupForm({ stamp }: { stamp: string }) {
         Vos modules (HACCP, RH &amp; Planning, Achats, Marketing, Finance) se choisissent à la première connexion.
       </p>
       <p className="text-center text-sm text-muted">
-        Déjà un compte ?{" "}
+        Déjà un compte&nbsp;?{" "}
         <Link
           href="/login"
           className="text-accent hover:underline inline-flex min-h-6 items-center pointer-coarse:min-h-11"

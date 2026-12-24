@@ -33,7 +33,7 @@ export default async function FaqPage() {
       <section className="st-wrap py-20 sm:py-28">
         <FaqList items={FAQ} />
         <p className="mx-auto mt-10 max-w-2xl text-center text-sm leading-relaxed text-muted">
-          Votre question n&apos;est pas dans la liste ?{" "}
+          Votre question n&apos;est pas dans la liste&nbsp;?{" "}
           <Link href={CONTACT.href} className="font-medium text-accent underline-offset-2 hover:underline">
             Contactez-nous
           </Link>{" "}

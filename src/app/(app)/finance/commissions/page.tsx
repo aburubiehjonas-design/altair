@@ -1,3 +1,4 @@
+import { OpenedSince } from "@/components/ui/opened-since";
 import { PhoneTable } from "@/components/ui/phone-table";
 import type { Metadata } from "next";
 import { requirePage } from "@/lib/auth/session";
@@ -306,6 +307,7 @@ export default async function CommissionsPage({
                             <summary className="cursor-pointer text-xs text-accent">Modifier</summary>
                             <div className="mt-2 text-left sm:min-w-[40rem]">
                               <ActionForm action={saveFeeRuleAction} hidden={{ id: r.id }} submit="Enregistrer">
+                                <OpenedSince />
                                 <RuleFields
                                   establishments={ests}
                                   d={{

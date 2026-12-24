@@ -46,7 +46,7 @@ export default async function LoginPage({
         <div className="mt-8 space-y-3 text-center text-sm">
           {signupOpen && (
             <p className="text-muted">
-              Nouveau sur ALTAIR ?{" "}
+              Nouveau sur ALTAIR&nbsp;?{" "}
               <Link href="/inscription" className="font-medium text-accent hover:underline">
                 Créer un compte
               </Link>
@@ -63,7 +63,7 @@ export default async function LoginPage({
             </p>
           )}
           <p className="text-xs text-muted">
-            Connexion protégée : alerte à chaque connexion depuis un nouvel appareil.
+            Connexion protégée&nbsp;: alerte à chaque connexion depuis un nouvel appareil.
           </p>
           {!storeApp && (
             <p className="text-xs text-muted">

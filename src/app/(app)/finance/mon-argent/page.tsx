@@ -10,6 +10,7 @@ import { hasPermission } from "@/lib/auth/permissions";
 import {
   Money,
   PROFIT_GRANULARITIES,
+  chargesWithoutSales,
   evolutionText,
   formatEUR,
   isProfitGranularity,
@@ -274,6 +275,7 @@ export default async function MyMoneyPage({
           ),
         }
       : undefined;
+  const idle = b ? chargesWithoutSales(b.rows, b.total.line, granularity) : null;
   const afterTax = cur && b ? afterTaxCard(cur, b.total.line, b.total.compare?.line ?? null) : null;
   const brief = cur ? briefOf(cur, y1, afterTax?.cur ?? null) : [];
   // C-02 (audit 21/12) : achats bien plus bas que d'habitude = factures sans doute pas encore arrivées.
@@ -688,6 +690,11 @@ export default async function MyMoneyPage({
                 </tbody>
               </PhoneTable>
             </div>
+          )}
+          {idle && (
+            <p className="mt-3 text-xs text-muted" data-idle-charges>
+              {idle}
+            </p>
           )}
           <p className="mt-3 text-xs">
             <Link

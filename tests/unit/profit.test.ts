@@ -302,6 +302,26 @@ describe("Détail à l'heure (FIN-PROFIT-003)", () => {
 });
 
 describe("Ventes sans heure (FIN-PROFIT-003)", () => {
+  it("aucune vente horodatée : 100 % du CA est dit sans heure (C19-149)", () => {
+    const r = computeOperatingResult({
+      period: { from: "2026-12-01", to: "2026-12-01" },
+      now: "2026-12-02T00:00:00Z",
+      isDemo: false,
+      lastSyncAt: null,
+      sales: [sale("2026-12-01", "1000.00")],
+      expenses: [exp("rent", "2026-12-01", "2026-12-01", "100.00")],
+    });
+    const h = computeHourlyProfit({
+      date: "2026-12-01",
+      day: profitLineFromResult(r, effectiveTaxRate(Money.of("200"), 1, DEFAULT_CORPORATE_TAX)),
+      salesHtByHour: Array<string | null>(24).fill(null),
+      untimedHt: "1000.00",
+      staffMinutes: staffMinutesByHour([{ start: "12:00", end: "13:00" }]),
+      taxRatePct: "15",
+    });
+    expect(h.warnings[0]).toContain("(100 % du CA)");
+  });
+
   it("gardent leur part des charges : heures + ligne « sans heure » = journée", () => {
     const period = { from: "2026-12-01", to: "2026-12-01" };
     const r = computeOperatingResult({

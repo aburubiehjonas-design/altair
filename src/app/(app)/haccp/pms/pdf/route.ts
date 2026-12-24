@@ -1,3 +1,4 @@
+import { fileSlug } from "@/lib/web/csv";
 import { routeSession } from "@/lib/auth/session";
 import { logGeneratedDownload } from "@/lib/services/core/file-downloads";
 import { requestIp } from "@/lib/web/request-ip";
@@ -6,13 +7,6 @@ import { sealedHaccpPms } from "@/lib/services/haccp/haccp-seal";
 import { publicOrigin } from "@/lib/http/public-origin";
 import { todayParis } from "@/lib/web/scope";
 
-const slug = (s: string) =>
-  s
-    .normalize("NFD")
-    .replace(/[̀-ͯ]/g, "")
-    .replace(/[^a-zA-Z0-9]+/g, "-")
-    .replace(/^-|-$/g, "")
-    .toLowerCase();
 const text = (body: string, status: number) =>
   new Response(body, { status, headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" } });
 
@@ -26,7 +20,7 @@ export async function GET(req: Request) {
     return text("Établissement invalide.", 400);
   try {
     const d = await sealedHaccpPms(s.ctx, e, publicOrigin(req.headers));
-    const fileName = `plan-maitrise-sanitaire-${slug(d.establishmentName)}-${todayParis()}.pdf`;
+    const fileName = `plan-maitrise-sanitaire-${fileSlug(d.establishmentName)}-${todayParis()}.pdf`;
     await logGeneratedDownload(s.ctx, {
       permission: "haccp.view",
       source: "generated_report",

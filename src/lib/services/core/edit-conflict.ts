@@ -6,7 +6,7 @@ import { canAccessEstablishment, type AccessContext } from "@/lib/auth/permissio
 export const OPENED_SINCE = "ouvertDepuis";
 const MAX_MS = 7 * 86_400_000;
 /** Fiches dont `entityId` est l'établissement lui-même. */
-const PAR_ETABLISSEMENT = ["establishment", "sales_guide"];
+const PAR_ETABLISSEMENT = ["establishment", "sales_guide", "haccp_day_settings"];
 /** Fiches communes à toute la société : tout le monde peut savoir qui les a changées. */
 const COMMUNES = ["supplier", "purchase_item", "recipe", "customer"];
 
@@ -25,7 +25,7 @@ export async function changedByOther(
     entityType: string;
     entityId: string;
     action: string;
-    part?: { key: "id" | "month"; value: string };
+    part?: { key: "id" | "month" | "months"; value: string };
     label?: string;
     detail?: () => Promise<string>;
   },
@@ -47,7 +47,13 @@ export async function changedByOther(
         eq(A.entityId, what.entityId),
         eq(A.action, what.action),
         ne(A.userId, ctx.userId),
-        ...(what.part ? [sql`${A.after}->>${what.part.key} = ${what.part.value}`] : []),
+        ...(what.part
+          ? [
+              what.part.key === "months"
+                ? sql`${A.after}->'months' @> ${JSON.stringify([what.part.value])}::jsonb`
+                : sql`${A.after}->>${what.part.key} = ${what.part.value}`,
+            ]
+          : []),
         gt(A.createdAt, new Date(Date.now() - Math.min(elapsed, MAX_MS))),
       ),
     )

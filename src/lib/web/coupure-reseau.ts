@@ -20,6 +20,14 @@ const serveurMuet = (e: unknown): boolean =>
 export const estMessageCoupure = (m: string | null | undefined) => m === MESSAGE_COUPURE || m === MESSAGE_MUET;
 const messageCoupure = (e: unknown) => (serveurMuet(e) ? MESSAGE_MUET : MESSAGE_COUPURE);
 
+/** Événement : le serveur a répondu à un formulaire qui porte `<OpenedSince />` ; `detail` est la durée envoyée. */
+export const REPONSE_RECUE = "altair:reponse-recue";
+function annoncerReponse(f: FormData) {
+  const ouvert = f.get("ouvertDepuis");
+  if (typeof ouvert === "string" && typeof window !== "undefined")
+    window.dispatchEvent(new CustomEvent(REPONSE_RECUE, { detail: ouvert }));
+}
+
 /** Requête qui n'a pas abouti : texte de l'erreur selon Chrome, Safari et Firefox, ou serveur qui redémarre. */
 export function estCoupureReseau(e: unknown): boolean {
   return (
@@ -61,6 +69,7 @@ export const sansCoupure =
       const envoi = action(s, f);
       const r = await (options?.attente ? avecDelai(envoi, options.attente(f)) : envoi);
       if (cle) finEnvoi(cle, false);
+      annoncerReponse(f);
       return r?.status === "error" ? garder(r) : r;
     } catch (e) {
       if (estCoupureReseau(e)) {

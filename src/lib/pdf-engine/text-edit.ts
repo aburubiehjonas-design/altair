@@ -25,11 +25,11 @@ import {
   PDFStream,
   type PDFObject,
 } from "pdf-lib";
+import { openPdf } from "./open-pdf";
 import { PdfEngineError, oneJobAtATime, runEngine, withWorkDir } from "./exec";
 import { plainXml } from "./parse";
 import { preparePdf, type InputFile } from "./prepare";
 import { streamBytes } from "./stream-bytes";
-import { pdfLibCanLoad } from "@/lib/files/pdf-sandbox";
 
 // ————————————————————————————————————————— lignes de la page —————————————————————————————————————————
 
@@ -669,8 +669,8 @@ export async function checkTextEdit(
       withWorkDir(async (dir) => {
         const p = await preparePdf(dir, 0, f);
         const bytes = await readFile(p.path);
-        if (!pdfLibCanLoad(bytes)) throw new PdfEngineError("Ce PDF est trop lourd à ouvrir dans l'éditeur.");
-        const doc = await PDFDocument.load(bytes, { updateMetadata: false }).catch(() => {
+        const doc = await openPdf(bytes, { updateMetadata: false }).catch((e: unknown) => {
+          if (e instanceof PdfEngineError) throw new PdfEngineError("Ce PDF est trop lourd à ouvrir dans l'éditeur.");
           throw new PdfEngineError(
             "Ce PDF a une structure que l'éditeur ne sait pas lire : essayez d'abord « Réparer ».",
           );

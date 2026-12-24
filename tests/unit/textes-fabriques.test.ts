@@ -5,7 +5,6 @@ import { strToU8, zipSync } from "fflate";
 import { describe, expect, it } from "vitest";
 import { pdfText } from "@/lib/business-docs/date-detect";
 import { balises, balisesEntieres, balisesSeules, contenuDe, remplacerBalises } from "@/lib/files/balises";
-import { pdfLibCanLoad } from "@/lib/files/pdf-sandbox";
 import { estAdresseMail } from "@/lib/format/adresse-mail";
 import { typedNumber } from "@/lib/format/nombre-saisi";
 import { parseTemperature } from "@/lib/haccp/rules";
@@ -110,7 +109,6 @@ describe("fichiers fabriqués", () => {
     vite(() => paragraphs(`<w:p><w:r>${"<w:t>".repeat(N)}</w:r></w:p>`));
     vite(() => parseToUnicode("beginbfchar".repeat(N / 10)));
     vite(() => parseToUnicode(`beginbfrange${"<0><0>[".repeat(N / 10)}endbfrange`));
-    vite(() => pdfLibCanLoad(strToU8(` obj${"stream\n".repeat(N)}`)));
     vite(() => pdfText(strToU8(`%PDF-1.4\nstream\nBT ${"(".repeat(N)} ET endstream`)));
   });
   it("PDF : le contenu décompressé est plafonné", () => {

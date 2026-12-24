@@ -97,9 +97,14 @@ export function StoreAppFiles() {
     if (!inStoreApp()) return;
     // AP2-05 (lot 3) : service worker dans toutes les applis, pour rouvrir sans réseau les pages d'arrivée (public/sw.js).
     if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js", { scope: "/" }).catch(() => {});
+    // Appli HACCP, tour 31 : deux appuis rapides ouvraient et fabriquaient deux fois le même fichier.
+    let enCours: string | null = null;
     const go = (path: string) => {
+      if (enCours === path) return;
+      enCours = path;
       setMsg({ text: "Ouverture du fichier…", error: false });
       void openAppFile(path).then((err) => {
+        enCours = null;
         if (err) setMsg({ text: err, error: true });
         else setTimeout(() => setMsg(null), 4000);
       });

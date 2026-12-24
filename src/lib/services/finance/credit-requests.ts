@@ -13,6 +13,7 @@ import { assertPermission, canAccessEstablishment, type AccessContext } from "@/
 import { D, Money } from "@/lib/finance";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
+import { assertStockPeriodOpen } from "@/lib/services/finance/period-guard";
 import { lastPricesUnchecked } from "@/lib/services/purchasing/stock";
 import { receptionControlUnchecked } from "@/lib/services/purchasing/orders";
 import { orderInvoiceUnchecked } from "@/lib/services/purchasing/supplier-control";
@@ -234,6 +235,15 @@ export async function createCreditRequest(ctx: AccessContext, input: CreditReque
     prices = new Map<string, { price: string }>();
   if (removals.length) {
     assertPermission(ctx, "stock.manage");
+    // Même règle qu'une perte saisie dans Stocks : rien ne sort du stock d'un mois clôturé (C19-146).
+    await assertStockPeriodOpen(
+      dbx,
+      ctx.organizationId,
+      data.establishmentId,
+      data.requestDate,
+      (m) =>
+        new CreditRequestError(`${m} Vous pouvez aussi enregistrer la demande sans retirer les produits du stock.`),
+    );
     const ids = [...new Set(removals.map(({ l }) => l.itemId!))];
     units = new Map(
       (
@@ -387,6 +397,16 @@ export async function closeCreditRequest(
     throw new CreditRequestError(
       outcome === "refused" ? "Indiquez la réponse du fournisseur." : "Indiquez le motif de l'annulation.",
     );
+  if (outcome === "cancelled") {
+    // La marchandise revient en stock au jour de sa sortie : refusé si ce mois est clôturé (C19-146).
+    const L = schema.stockLosses;
+    const back = await dbx
+      .selectDistinct({ date: L.lossDate })
+      .from(L)
+      .where(and(eq(L.organizationId, ctx.organizationId), eq(L.creditRequestId, id), isNull(L.cancelledAt)));
+    for (const { date } of back)
+      await assertStockPeriodOpen(dbx, ctx.organizationId, r.establishmentId, date, (m) => new CreditRequestError(m));
+  }
   await dbx.transaction(async (tx) => {
     // Statut revérifié dans l'UPDATE : un avoir a pu solder la demande depuis le contrôle ci-dessus.
     const [closed] = await tx

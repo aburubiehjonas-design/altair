@@ -1,4 +1,5 @@
 "use client";
+import { OpenedSince } from "@/components/ui/opened-since";
 import { useActionState, useEffect, useRef, useState } from "react";
 import { useChanged } from "@/lib/react/use-changed";
 import { saveServiceAction } from "./actions";
@@ -53,6 +54,7 @@ export function ServiceForm({ establishmentId, initial }: { establishmentId: str
   const p = initial.id ?? "new";
   return (
     <form ref={ref} action={action} onSubmit={actionSubmit} className="space-y-3">
+      {initial.id && <OpenedSince />}
       <input type="hidden" name="establishmentId" value={establishmentId} />
       {initial.id && <input type="hidden" name="id" value={initial.id} />}
       {initial.id && (
