@@ -9,6 +9,7 @@ import { cancelOrder, getOrder, orderEmailText, saveOrderDraft } from "@/lib/ser
 import {
   addGroupEstablishment,
   confirmOrderGroup,
+  canOpenOrderGroup,
   createOrderGroup,
   getOrderGroup,
   groupEmailText,
@@ -96,6 +97,14 @@ describe("Commande groupée", () => {
       ["draft", null],
       ["draft", null],
     ]);
+  });
+
+  it("gérant d'un seul des établissements : son bon s'ouvre, la commande groupée non (aucun lien vers un refus)", async () => {
+    const seul = { ...A.ctx, role: "manager" as const, establishmentIds: [e1] };
+    expect(await canOpenOrderGroup(A.ctx, gid)).toBe(true);
+    expect(await canOpenOrderGroup(seul, gid)).toBe(false);
+    expect((await getOrder(seul, await orderOf(e1)))?.order.groupId).toBe(gid);
+    await expect(getOrderGroup(seul, gid)).rejects.toThrow();
   });
 
   it("numéro client exigé et absent : rien ne part, l'établissement est nommé", async () => {

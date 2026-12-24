@@ -8,6 +8,8 @@ import { createUser } from "@/lib/services/core/auth";
 import { depositPiece, editDocument } from "@/lib/services/administratif/administratif-documents";
 import { saveContact, type ContactInput } from "@/lib/services/administratif/administratif-annuaire";
 import { saveJobSheet, type JobSheetInput } from "@/lib/services/administratif/administratif-postes";
+import { salesGuide, saveQuestion, saveStep } from "@/lib/services/administratif/administratif-ventes";
+import { saveSalesGoal } from "@/lib/services/finance/budget";
 import { pool } from "@/lib/db/pool";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
@@ -137,5 +139,42 @@ describe("fiche modifiée par deux personnes en même temps", () => {
       "Dans sa version : Beurre fictif\u00a0: 3,5 (vous\u00a0: 2), Sel fictif\u00a0: 1 (vous\u00a0: rien). Un de vos produits n'y est pas.",
     );
     await expect(orderDraftDifferences(B.ctx, order, mine)).rejects.toThrow();
+  });
+
+  it("étape de vente et question du QCM : prévenu pour la même, pas pour la voisine", async () => {
+    const other = { ...A.ctx, userId: marie };
+    const [one, two] = (await salesGuide(A.ctx, est)).steps;
+    await saveStep(other, est, { ...one!, instruction: "Consigne de Marie." }, one!.id);
+    const key = `${two!.id}:consigne`;
+    await saveQuestion(other, est, { text: "Question de Marie ?", answers: ["a", "b", "c", "d"] }, key);
+    const ask = (action: string, id: string, label: string) =>
+      changedByOther(
+        A.ctx,
+        { entityType: "sales_guide", entityId: est, action, part: { key: "id", value: id }, label },
+        form(60_000),
+      );
+    expect(await ask("sales_guide.step", one!.id, "cette étape")).toMatch(/^Marie Fictive a modifié cette étape/);
+    expect(await ask("sales_guide.step", two!.id, "cette étape")).toBeNull();
+    expect(await ask("sales_quiz.question", key, "cette question")).toMatch(/^Marie Fictive a modifié cette question/);
+    expect(await ask("sales_quiz.question", `${one!.id}:consigne`, "cette question")).toBeNull();
+  });
+
+  it("objectif du mois : prévenu pour le même mois seulement", async () => {
+    const goal = { revenueTtc: "120000", revenueHt: "109000", covers: null };
+    await saveSalesGoal({ ...A.ctx, userId: marie }, { establishmentId: est, month: "2027-02", goal });
+    const ask = (month: string) =>
+      changedByOther(
+        A.ctx,
+        {
+          entityType: "establishment",
+          entityId: est,
+          action: "budget.sales_goal",
+          part: { key: "month", value: month },
+          label: "cet objectif",
+        },
+        form(60_000),
+      );
+    expect(await ask("2027-02")).toMatch(/^Marie Fictive a modifié cet objectif/);
+    expect(await ask("2027-03")).toBeNull();
   });
 });
