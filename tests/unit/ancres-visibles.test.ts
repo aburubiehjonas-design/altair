@@ -13,7 +13,7 @@ describe("un lien vers un endroit précis montre cet endroit", () => {
     "descend jusqu'au panneau qu'on vient d'ouvrir : %s",
     (f) => {
       const liens = lit(f).split("<Link").slice(1);
-      const versPanneau = liens.map((l) => l.split(">")[0]).filter((l) => /#panneau|link\(e\.id/.test(l));
+      const versPanneau = liens.map((l) => l.split(">")[0] ?? "").filter((l) => /#panneau|link\(e\.id/.test(l));
       expect(versPanneau.length).toBeGreaterThan(0);
       for (const l of versPanneau) expect(l).not.toContain("scroll={false}");
     },

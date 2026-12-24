@@ -140,11 +140,7 @@ export default async function RhTransportsPage({
                 className="space-y-0"
               />
             )}
-            <Link
-              href={q({ salarie: "nouveau" }) + "#panneau"}
-              className={`${btn} border border-border`}
-              scroll={false}
-            >
+            <Link href={q({ salarie: "nouveau" }) + "#panneau"} className={`${btn} border border-border`}>
               Ajouter un abonnement
             </Link>
           </div>
