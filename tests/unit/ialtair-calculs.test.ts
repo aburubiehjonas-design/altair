@@ -80,6 +80,13 @@ const CALCULS: Calcul[] = [
   { genre: "prix_carte", de: "20" },
   { genre: "prix_carte", quoi: "desserts", a: "8" },
   { genre: "sans_fiche" },
+  { genre: "points", sujet: "personnel", points: "2", sens: -1 },
+  { genre: "points", sujet: "matiere", points: "1.5", sens: 1 },
+  { genre: "ticket_service", service: "midi" },
+  { genre: "cout_planning" },
+  { genre: "ventes_du_jour", rangs: [6], sens: "haut" },
+  { genre: "ventes_du_jour", rangs: [5, 6], sens: "bas" },
+  { genre: "service_palmares", service: "midi", sens: "haut", semaine: true, vise: 0 },
 ];
 
 describe("calculs", () => {
@@ -154,5 +161,14 @@ describe("calculs", () => {
   it("relit les raccourcis du téléphone", () => {
     expect(relireRaccourci("ca desserts novembre")).toBe("ca des desserts novembre");
     expect(relireRaccourci("ca novembre")).toBe("ca novembre");
+    expect(relireRaccourci("est ce que je peux embaucher un serveur a 2000 € net")).toBe(
+      "combien de ca pour financer un salaire de 2000 euros",
+    );
+    expect(relireRaccourci("qui n a pas travaille cette semaine")).toBe("qui est en repos cette semaine");
+    expect(relireRaccourci("quand est ce que j ai atteint mon seuil ce mois ci")).toBe(
+      "seuil de rentabilite ce mois ci",
+    );
+    expect(relireRaccourci("est ce que mes ventes de vin baissent")).toBe("mes ventes de vin");
+    expect(relireRaccourci("est ce que je paie trop cher le beurre")).toBe("prix du beurre");
   });
 });

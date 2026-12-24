@@ -354,7 +354,7 @@ export const relireRaccourci = (texte: string): string =>
     )
     // « Quel frigo déconne ? » : les degrés relevés disent lequel.
     .replace(
-      /^(?:quels?|un|mon|le|les|mes|j ai un) (?:frigos?|congelateurs?|chambres? froides?) (?:qui |ne )?(?:\w+ )?(?:deconne(?:nt)?|bugg?u?e?(?:nt)?|chauffe(?:nt)?|refroidit? pas|a un probleme|ont un probleme)$/,
+      /^(?:quels?|un|mon|le|les|mes|j ai un) (?:frigos?|congelateurs?|chambres? froides?) (?:qui |ne )?(?:\w+ )?(?:hors (?:norme|limite|temperature)s?|trop chauds?|deconne(?:nt)?|bugg?u?e?(?:nt)?|chauffe(?:nt)?|refroidit? pas|a un probleme|ont un probleme)$/,
       "temperatures des frigos",
     )
     .replace(
@@ -364,6 +364,37 @@ export const relireRaccourci = (texte: string): string =>
     .replace(
       /^comment (?:\w+ ){0,2}(?:faire|gagner|vendre) (?:\w+ )?\d+ ?(?:%|pour cent) de plus(?: .*)?$/,
       "comment augmenter mon ca",
+    )
+    // « Est-ce que je peux embaucher à 2 000 € ? » : ce qu'il faudrait vendre en plus.
+    .replace(
+      /^(?:est ce que |est ce qu )?(?:je |on |nous )?(?:peux|peut|puis|pouvons)(?: je| on| nous)? (?:embaucher|recruter|me payer|prendre) (?:\w+ ){0,5}?(?:a |paye |payee )?(\d{3,5}) ?(?:€|euros?)(?: .*)?$/,
+      "combien de ca pour financer un salaire de $1 euros",
+    )
+    .replace(
+      /^(?:est ce que |est ce qu )?(?:je |on )(?:paie|paye|achete) trop cher (?:le |la |les |l |mon |ma |mes )/,
+      "prix du ",
+    )
+    .replace(
+      /^(?:qui|quels? salaries?) (?:ne |n )?(?:a |ont |est |va )?(?:pas (?:du tout )?(?:travaille|bosse|venu)\w*|(?:travaille|bosse)\w* pas)(?= |$)/,
+      "qui est en repos",
+    )
+    .replace(
+      /^(?:qui|quels? salaries?) (?:a|ont) (?:encore |toujours )?des conges(?: payes)? (?:a (?:prendre|poser|solder)|en reste|restants?)$/,
+      "solde de conges",
+    )
+    .replace(
+      /^quand (?:est ce que |est ce qu )?(?:\w+ ){0,3}(?:atteint|atteins|atteindre|passe|depasse) (?:le |mon |notre )?(?:seuil(?: de rentabilite)?|point mort)(?= |$)/,
+      "seuil de rentabilite",
+    )
+    .replace(
+      /^(?:est ce que |est ce qu )?((?:mes |les )?ventes (?:de |d |des )(?:\w+ ){1,3}?)(?:baissent|augmentent|montent|diminuent|progressent|chutent)(?= |$)/,
+      "$1",
+    )
+    .trim()
+    // « Mes heures creuses en novembre » : celles des ventes, et non des heures de travail.
+    .replace(
+      /^(?:quelles? (?:sont |est )?)?(?:mes |les |mon |l |nos )?heures? creuses?(?= |$)/,
+      "l heure la plus calme",
     )
     // « Heures par semaine en novembre » : les heures faites, et non la durée légale.
     .replace(/^(?:nombre d |combien d )?heures? par semaine (?=(?:en|de|depuis|ce|cette) )/, "heures travaillees ");
@@ -445,6 +476,10 @@ export function phraseDuCalcul(c: Calcul): string {
     case "service_palmares":
     case "prix_carte":
     case "sans_fiche":
+    case "points":
+    case "ticket_service":
+    case "cout_planning":
+    case "ventes_du_jour":
       return phraseDuSeuil(c);
     case "hors":
       return `ventes hors ${c.quoi}`;

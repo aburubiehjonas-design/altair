@@ -28,11 +28,15 @@ import {
 import { chargeDite, ventes } from "@/lib/services/steering/ialtair-finance";
 import {
   achatsA,
+  coutDuPlanning,
   moisA,
+  points,
   prixCarte,
   sansFiche,
   serviceA,
   servicePalmares,
+  ticketDuService,
+  ventesDuJour,
 } from "@/lib/services/steering/ialtair-seuils";
 import { rythmeDeVente, ventesHors } from "@/lib/services/steering/ialtair-precision";
 
@@ -945,7 +949,18 @@ async function plafond(d: Demande, c: De<"plafond">): Promise<Bloc> {
 
 export const sujetDuCalcul = (
   c: Calcul,
-): "ca" | "caisse" | "couverts" | "achats" | "resultat" | "personnel" | "matiere" | "marge" | "seuil" | "plats" => {
+):
+  | "ca"
+  | "caisse"
+  | "couverts"
+  | "achats"
+  | "resultat"
+  | "personnel"
+  | "matiere"
+  | "marge"
+  | "seuil"
+  | "plats"
+  | "meilleures_ventes" => {
   if (c.genre === "postes" || c.genre === "plafond") return c.sujet;
   if (c.genre === "financer" || c.genre === "couvrir") return "seuil";
   if (c.genre === "ticket_pour" || c.genre === "couverts_a") return "couverts";
@@ -958,6 +973,10 @@ export const sujetDuCalcul = (
   if (c.genre === "achats_a") return "achats";
   if (c.genre === "service_a") return c.mesure;
   if (c.genre === "sans_fiche") return "plats";
+  if (c.genre === "points") return c.sujet;
+  if (c.genre === "ticket_service") return "couverts";
+  if (c.genre === "cout_planning") return "personnel";
+  if (c.genre === "ventes_du_jour") return "meilleures_ventes";
   return "ca";
 };
 
@@ -975,6 +994,14 @@ export const calculer = (d: Demande, c: Calcul): Promise<Bloc> => {
       return prixCarte(d, c);
     case "sans_fiche":
       return sansFiche(d);
+    case "points":
+      return points(d, c);
+    case "ticket_service":
+      return ticketDuService(d, c);
+    case "cout_planning":
+      return coutDuPlanning(d);
+    case "ventes_du_jour":
+      return ventesDuJour(d, c);
     case "hors":
       return ventesHors(d, c.quoi);
     case "rythme":

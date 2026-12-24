@@ -170,6 +170,43 @@ describe("mois, achats et carte", () => {
     expect(b.texte).toBe("2 produits vendus n'ont pas de fiche technique avec un coût, pour 8 000,00 € HT de ventes.");
   });
 
+  it("calcule ce que valent des points de masse salariale", async () => {
+    // Novembre : 43 000 € de ventes, donc 860 € pour 2 points.
+    const b = await un("si je baisse la masse salariale de 2 points je gagne combien");
+    expect(b.titre).toBe("Masse salariale : 2 points de moins");
+    expect(b.texte).toContain("860,00 € de résultat en plus");
+    expect(b.certitude).toBe("partielle");
+  });
+
+  it("sépare le panier du midi de celui du soir", async () => {
+    const b = await un("mon panier moyen le midi en novembre");
+    expect(b.texte).toBe("20,00 € TTC par couvert le midi, contre 25,83 € le soir.");
+    expect(b.certitude).toBe("sure");
+    expect((await un("ticket moyen du soir en octobre")).certitude).toBe("partielle");
+  });
+
+  it("lit tous les samedis pour ce qui se vend le samedi", async () => {
+    const b = await un("qu'est-ce qui se vend le mieux le samedi en novembre");
+    // Quatre samedis : 2 000 € puis trois fois 1 000 €.
+    expect(b.cases[0]).toEqual(["Côte de bœuf", "160", "5 000,00 €"]);
+    expect(b.texte).toContain("sur 4 jours");
+  });
+
+  it("situe un service dans la semaine, et la plus creuse des heures", async () => {
+    expect((await un("ça vaut le coup d'ouvrir le lundi midi ?")).texte).toContain(
+      "Le lundi midi fait 400,00 € HT en moyenne",
+    );
+    expect((await un("mes heures creuses en novembre")).texte).toContain("le plus faible est « 20 h »");
+  });
+
+  it("dit ce qu'il ne fait pas", async () => {
+    expect((await un("prépare-moi un message pour l'équipe")).titre).toBe("Écrire un texte");
+    expect((await un("qui fait le plus de remises")).titre).toBe("Remises par personne");
+    expect((await un("combien va me coûter le planning de la semaine prochaine")).texte).toContain(
+      "Aucun horaire n'est posé",
+    );
+  });
+
   it("ne montre rien d'un autre compte", async () => {
     for (const q of ["combien de soirs à plus de 400 € en octobre", "mois à plus de 10 000 € d'achats"])
       expect((await un(q, B.ctx)).certitude).toBe("absente");

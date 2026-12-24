@@ -453,6 +453,18 @@ const LIMITES: readonly { mots: RegExp; titre: string; texte: string; lien?: { h
     lien: { href: "/equipe", label: "Ouvrir l'équipe" },
   },
   {
+    mots: /^(?:peux tu |tu peux )?(?:ecri(?:s|re|vez)|redige[rz]?|prepare[rz]?)(?: moi| nous)? (?:un |une |le |la |des )?(?:\w+ )?(?:messages?|mails?|emails?|sms|lettres?|annonces?|courriers?|posts?|textes?)(?= |$)/,
+    titre: "Écrire un texte",
+    texte:
+      "Je n'écris pas de message ni d'annonce : je réponds à partir des chiffres et des plannings d'ALTAIR. Je peux vous donner de quoi l'écrire, par exemple « résume-moi la semaine » ou « qui travaille samedi ? ».",
+  },
+  {
+    mots: /(?<= |^)(?:qui|quel(?:le)?s? (?:serveu\w*|salarie\w*|employe\w*)) (?:\w+ ){0,4}(?:remises?|offerts|reductions?|ristournes?)(?= |$)|(?<= |^)(?:remises?|offerts|reductions?|ristournes?) (?:\w+ ){0,2}par (?:serveu\w*|salarie\w*|employe\w*|personne)(?= |$)/,
+    titre: "Remises par personne",
+    texte:
+      "Je ne sais pas qui a fait chaque remise : je n'ai que le total. Demandez « Combien de remises ce mois-ci ? », et regardez le détail par serveur dans votre caisse.",
+  },
+  {
     mots: /(?<= |^)mutuelles?(?= |$)/,
     titre: "Mutuelle",
     texte:

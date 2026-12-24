@@ -33,11 +33,21 @@ export type Seuil =
       sens: "haut" | "bas";
       rangs?: readonly number[];
       semaine?: true;
+      /** « Ça vaut le coup d'ouvrir le lundi midi ? » : ce jour-là parmi les autres. */
+      vise?: number;
     }
   /** « Les desserts à plus de 8 € » : le prix de vente moyen, et non le stock. `quoi` : seulement cette famille. */
   | ({ genre: "prix_carte"; quoi?: string } & Borne)
   /** « Les ventes sans fiche technique ». */
-  | { genre: "sans_fiche" };
+  | { genre: "sans_fiche" }
+  /** « Si je baisse la masse salariale de 2 points ». */
+  | { genre: "points"; sujet: "personnel" | "matiere"; points: string; sens: 1 | -1 }
+  /** « Mon panier moyen le midi » : à côté de celui du soir. */
+  | { genre: "ticket_service"; service: "midi" | "soir" }
+  /** « Combien va me coûter le planning de la semaine prochaine ? » */
+  | { genre: "cout_planning" }
+  /** « Ce qui se vend le mieux le dimanche » : tous les dimanches récents, et non le dernier. */
+  | { genre: "ventes_du_jour"; rangs: readonly number[]; sens: "haut" | "bas" };
 
 const SEMAINE = "lundi mardi mercredi jeudi vendredi samedi dimanche".split(" ");
 const JOUR = "(?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)";
@@ -75,6 +85,7 @@ const RANGS = [
 const QUEL_SERVICE = ici(
   "quels? (?:midi|soir) (?:(?:est ce que|qui) )?(?:je |on |nous |ca )?(?:marche|marchent|fais|fait|faisons|travaille|travaillons|vends|vend) le (plus|mieux|moins)(?: de (?:ventes?|ca|chiffre|monde|couverts?))?",
 );
+const OUVRIR = ici("ouvrir|ouvre|ouvert|fermer|ferme|vaut|utile|sert a quelque chose|rentable");
 const PAS_UN_RANG = ici(
   "que|qu|produits?|plats?|desserts?|vins?|boissons?|serveu\\w*|heures?|ou|menus?|formules?|midi et (?:le )?soir",
 );
@@ -100,6 +111,8 @@ function serviceEtLimite(texte: string): Seuil | null {
       ...(g.derniere || ici("la derniere fois|quand").test(texte) ? { derniere: true as const } : {}),
     };
   }
+  const vise = OUVRIR.test(texte) ? new RegExp(`(?:le|les|du) (${JOUR})s? ${SERVICE}(?= |$)`).exec(texte)?.[1] : null;
+  if (vise) return { genre: "service_palmares", service, sens: "haut", semaine: true, vise: SEMAINE.indexOf(vise) };
   if (PAS_UN_RANG.test(texte)) return null;
   const quel = QUEL_SERVICE.exec(texte)?.[1];
   if (quel) return { genre: "service_palmares", service, sens: quel === "moins" ? "bas" : "haut", semaine: true };
@@ -174,6 +187,56 @@ const PAS_UN_PRIX = ici(
 const SANS_FICHE =
   /(?<= |^)(?:sans|aucune|(?:pas|non)(?: encore)?(?: de| (?:relie|lie|rattache|associe)e?s? a(?: une)?)?|manqu\w*(?: de| une| des| la)?) (?:leur |la )?(?:fiches?(?: techniques?)?|recettes?)(?= |$)/;
 
+const CHANGE = "(baiss\\w*|redui\\w*|diminu\\w*|augment\\w*|mont\\w*|gagn\\w*|perd\\w*)";
+const POSTE = "(masse salariale|personnel|salaires?|matieres?|marchandises|food cost)";
+const N_POINTS = "(?:de |d )?(un|\\d{1,2}(?:,\\d+)?) points?";
+/** « Je baisse la masse salariale de 2 points », « la masse salariale baisse d'un point », « je gagne 1 point de coût matière ». */
+const POINTS = [
+  [ici(`${CHANGE} (?:\\w+ ){0,4}${POSTE} ${N_POINTS}`), 1, 2, 3],
+  [ici(`${POSTE} (?:\\w+ )?${CHANGE} ${N_POINTS}`), 2, 1, 3],
+  [ici(`${CHANGE} (?:\\w+ )?${N_POINTS} (?:\\w+ ){0,3}${POSTE}`), 1, 3, 2],
+] as const;
+const TICKET = ici("(?:ticket|panier)s?(?: moyens?)?");
+const COUT_PLANNING = ici(
+  "(?:cout\\w*|coute\\w*|prix) (?:\\w+ ){0,3}plannings?|plannings? (?:\\w+ ){0,5}(?:coute\\w*|cout)|masse salariale (?:prevue|planifiee)",
+);
+const SE_VEND = ici(
+  "vend(?:ent|u|us|ue|ues)? (?:\\w+ )?le (?:plus|mieux|moins)|(?:top|flop|meilleures|pires) (?:\\w+ )?ventes|(?:plus|moins|mieux) vendu\\w*",
+);
+const LE_JOUR = ici("(?:le|les|du) (lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|week ?end)s?");
+
+function autresCalculs(texte: string): Seuil | null {
+  for (const [re, verbe, poste, nb] of POINTS) {
+    const m = re.exec(texte);
+    const n = m?.[nb] === "un" ? "1" : m?.[nb]?.replace(",", ".");
+    if (m && n && /[1-9]/.test(n))
+      return {
+        genre: "points",
+        sujet: /masse|personnel|salaire/.test(m[poste]!) ? "personnel" : "matiere",
+        points: n,
+        // « Gagner un point » de coût, c'est le baisser.
+        sens: /^(?:augment|mont|perd)/.test(m[verbe]!) ? 1 : -1,
+      };
+  }
+  const service = TICKET.test(texte) ? serviceDemande(texte) : null;
+  if (service && !/\d+ ?(?:€|euros?)|tickets? resto|restaurants?/.test(texte))
+    return { genre: "ticket_service", service };
+  if (COUT_PLANNING.test(texte) && !ici("heures?").test(texte)) return { genre: "cout_planning" };
+  const jour =
+    SE_VEND.test(texte) && !ici("derniere?s?|passe|prochain\\w*|midis?|soirs?|serveu\\w*").test(texte)
+      ? LE_JOUR.exec(texte)?.[1]
+      : null;
+  if (jour) {
+    const i = SEMAINE.indexOf(jour);
+    return {
+      genre: "ventes_du_jour",
+      rangs: i < 0 ? [5, 6] : [i],
+      sens: ici("moins|flop|pires").test(texte) ? "bas" : "haut",
+    };
+  }
+  return null;
+}
+
 export function seuilDemande(texte: string): Seuil | null {
   if (
     SANS_FICHE.test(texte) &&
@@ -181,7 +244,7 @@ export function seuilDemande(texte: string): Seuil | null {
     !ici("salarie\\w*|employe\\w*|clients?|stocks?|fournisseurs?|comment|pourquoi").test(texte)
   )
     return { genre: "sans_fiche" };
-  const lu = achatsEtLimite(texte) ?? moisEtLimite(texte) ?? serviceEtLimite(texte);
+  const lu = autresCalculs(texte) ?? achatsEtLimite(texte) ?? moisEtLimite(texte) ?? serviceEtLimite(texte);
   if (lu) return lu;
   const carte = PAS_UN_PRIX.test(texte) ? null : CARTE.exec(texte)?.[1];
   if (carte) {
@@ -219,11 +282,20 @@ export function phraseDuSeuil(c: Seuil): string {
     case "service_a":
       return `${c.derniere ? "derniers" : "combien de"} ${jours(c.rangs)}${c.service}s ${limiteDite(c, c.mesure === "couverts" ? "couverts" : "euros")}`;
     case "service_palmares":
+      if (c.vise !== undefined) return `ouvrir le ${SEMAINE[c.vise]} ${c.service}`;
       return `${c.sens === "haut" ? "meilleur" : "pire"} ${c.rangs ? `${SEMAINE[c.rangs[0]!]} ` : ""}${c.service}${c.semaine ? " de la semaine" : ""}`;
     case "prix_carte":
       return `les ${c.quoi ?? "produits"} ${limiteDite(c, "euros")}`;
     case "sans_fiche":
       return "ventes sans fiche technique";
+    case "points":
+      return `si je ${c.sens > 0 ? "monte" : "baisse"} ${c.sujet === "personnel" ? "la masse salariale" : "les matieres"} de ${nombre(c.points)} points`;
+    case "ticket_service":
+      return `ticket moyen le ${c.service}`;
+    case "cout_planning":
+      return "cout du planning";
+    case "ventes_du_jour":
+      return `ce qui se vend le ${c.sens === "haut" ? "mieux" : "moins"} le ${c.rangs.length > 1 ? "week end" : SEMAINE[c.rangs[0]!]}`;
   }
 }
 
@@ -258,7 +330,14 @@ export function sansMotsDuSeuil(texte: string, c: { genre: string }): string | n
       const dit = borneEcrite(texte)?.dit;
       return reste(dit ? texte.replace(dit, " ") : texte);
     }
+    case "ventes_du_jour":
+      return reste(texte.replace(LE_JOUR, " "));
+    case "points":
+      return reste(POINTS.reduce((t, [re]) => t.replace(re, " "), texte));
+    case "ticket_service":
+      return reste(texte.replace(new RegExp(`(?<= |^)(?:le |du |au )?${SERVICE}(?= |$)`, "g"), " "));
     case "sans_fiche":
+    case "cout_planning":
       return texte;
     default:
       return null;
@@ -269,9 +348,17 @@ export function sansMotsDuSeuil(texte: string, c: { genre: string }): string | n
 export function suiteDuSeuil(texte: string, c: { genre: string }): Seuil | null {
   const s = c as Seuil;
   const mots = texte.replace(/^et (?:pour |avec )?/, "").replace(/^(?:les|le|la|l|des|du|de la) /, "");
+  if (s.genre === "ticket_service" && /^(?:midis?|soirs?)$/.test(mots))
+    return { ...s, service: mots.startsWith("m") ? "midi" : "soir" };
+  if (s.genre === "ventes_du_jour")
+    return /^(?:l |d )?(?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|week ?end)s?$/.test(mots)
+      ? seuilDemande(`ce qui se vend le ${s.sens === "haut" ? "mieux" : "moins"} le ${mots}`)
+      : null;
   if (s.genre === "service_a" || s.genre === "service_palmares") {
     if (/^(?:midis?|soirs?)$/.test(mots)) return { ...s, service: mots.startsWith("m") ? "midi" : "soir" };
     if (s.genre === "service_palmares") {
+      const jour = SEMAINE.indexOf(mots.replace(/s$/, ""));
+      if (jour >= 0 && s.vise !== undefined) return { ...s, vise: jour };
       const sens = new RegExp(`^(?:(${FORT})|(${FAIBLE}))$`).exec(mots);
       return sens ? { ...s, sens: sens[1] ? "haut" : "bas" } : null;
     }

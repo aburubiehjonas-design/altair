@@ -4,16 +4,18 @@ import { salesSide } from "@/lib/finance/my-money";
 import { pluriel } from "@/lib/format/pluriel";
 import type { Seuil } from "@/lib/ialtair/seuils";
 import { correspond } from "@/lib/ialtair/precision";
-import { lirePeriode, nbJours, nomJour, type PeriodeLue } from "@/lib/ialtair/periode";
+import { lirePeriode, nbJours, nomJour, periodeTexte, type PeriodeLue } from "@/lib/ialtair/periode";
 import { valeur, type Bloc } from "@/lib/ialtair/reponse";
 import { majuscule, normaliser } from "@/lib/ialtair/texte";
 import { addDaysIso, monthOf, weekOf } from "@/lib/reports/period";
-import { salesByDayAndService, salesGrouped } from "@/lib/services/finance/sales";
+import { planningCostStrip } from "@/lib/services/team/planning-strip";
+import { salesByDayAndService, salesGrouped, salesGroupedByDay } from "@/lib/services/finance/sales";
 import { listServicePeriods } from "@/lib/services/finance/sales-settings";
 import { menuEngineering } from "@/lib/services/purchasing/menu-engineering";
 import { purchasesByDay } from "@/lib/services/purchasing/purchases";
 import { getOperatingResult } from "@/lib/services/steering/reporting";
 import {
+  SITES_MAX,
   absent,
   achatsIncomplets,
   blocChiffres,
@@ -188,8 +190,11 @@ interface Service {
   ht: Money;
   /** Ventes du jour dont le service n'est pas connu : elles pourraient en faire partie. */
   flou: Money;
+  ttc: Money;
   couverts: number;
   couvertsFlous: number | null;
+  /** Une vente du service n'a pas ses couverts. */
+  sansCouverts: boolean;
 }
 /** Chaque midi (ou soir) de la période, avec ce que la caisse ne permet pas de ranger. */
 async function lireServices(d: Demande, p: PeriodeLue, service: "midi" | "soir", rangs?: readonly number[]) {
@@ -210,15 +215,20 @@ async function lireServices(d: Demande, p: PeriodeLue, service: "midi" | "soir",
       jour: r.businessDate,
       ht: Money.zero(),
       flou: Money.zero(),
+      ttc: Money.zero(),
       couverts: 0,
       couvertsFlous: 0,
+      sansCouverts: false,
     };
     const nom = r.service ?? (r.soldTime ? serviceAt(parSite.get(r.establishmentId) ?? [], r.soldTime) : null);
     const range = nom !== null;
     if (range && DU_SERVICE[service].test(normaliser(nom))) {
       x.ht = x.ht.add(Money.of(r.amountHt));
-      if (r.covers === null) x.couvertsFlous = null;
-      else x.couverts += r.covers;
+      x.ttc = x.ttc.add(Money.of(r.amountTtc));
+      if (r.covers === null) {
+        x.couvertsFlous = null;
+        x.sansCouverts = true;
+      } else x.couverts += r.covers;
     } else if (!range) {
       x.flou = x.flou.add(Money.of(r.amountHt));
       x.couvertsFlous = r.covers === null || x.couvertsFlous === null ? null : x.couvertsFlous + r.covers;
@@ -314,15 +324,22 @@ export async function serviceA(d: Demande, c: De<"service_a">): Promise<Bloc> {
   });
 }
 
+const huitSemaines = (d: Demande): PeriodeLue => {
+  const huit = { from: weekOf(addDaysIso(d.today, -56)).from, to: weekOf(addDaysIso(d.today, -7)).to };
+  return {
+    nature: "plage",
+    period: huit,
+    entiere: huit,
+    enCours: false,
+    dit: "les 8 dernières semaines",
+    parDefaut: true,
+  };
+};
+
 /** « Le meilleur soir de novembre » : les soirs un par un. « De la semaine » : quel soir, en moyenne sur huit semaines. */
 export async function servicePalmares(d: Demande, c: De<"service_palmares">): Promise<Bloc> {
-  const huit = { from: weekOf(addDaysIso(d.today, -56)).from, to: weekOf(addDaysIso(d.today, -7)).to };
   const lue = periodeDe(d, "ca");
-  const p: PeriodeLue = c.semaine
-    ? { nature: "plage", period: huit, entiere: huit, enCours: false, dit: "les 8 dernières semaines", parDefaut: true }
-    : d.periode && nbJours(lue.period) > 1
-      ? lue
-      : douzeMois(d);
+  const p: PeriodeLue = c.semaine ? huitSemaines(d) : d.periode && nbJours(lue.period) > 1 ? lue : douzeMois(d);
   const xs = (await lireServices(d, p, c.service, c.rangs)).filter((x) => !x.ht.isZero());
   const flous = xs.filter((x) => !x.flou.isZero()).length;
   const mot = `${c.rangs ? `${JOURS_NOMS[c.rangs[0]!]} ` : ""}${c.service}`;
@@ -348,6 +365,13 @@ export async function servicePalmares(d: Demande, c: De<"service_palmares">): Pr
       : xs.map((x) => ({ nom: `${nomJour(x.jour)} ${frDate(x.jour)}`, m: x.ht, n: 1 })),
   );
   const tete = lignes[0];
+  const place = c.vise === undefined ? -1 : lignes.findIndex((x) => x.nom === `${JOURS_NOMS[c.vise!]} ${c.service}`);
+  const ditVise =
+    c.vise === undefined || !tete
+      ? ""
+      : place < 0
+        ? `Aucune vente connue le ${JOURS_NOMS[c.vise]} ${c.service} ces 8 dernières semaines. `
+        : `Le ${lignes[place]!.nom} fait ${formatEUR(lignes[place]!.m)} HT en moyenne, n° ${place + 1} sur ${lignes.length}. `;
   const moyenne = xs.length
     ? Money.sum(xs.map((x) => x.ht))
         .div(xs.length)
@@ -359,7 +383,7 @@ export async function servicePalmares(d: Demande, c: De<"service_palmares">): Pr
       : `${c.rangs ? `${majuscule(JOURS_NOMS[c.rangs[0]!]!)}s ${c.service}` : `${majuscule(mot)}s`} les plus ${rang}s`,
     texte:
       tete && moyenne
-        ? `Le ${c.semaine ? c.service : mot} le plus ${rang} : ${tete.nom}, ${formatEUR(tete.m)} HT${c.semaine ? " en moyenne" : ""}. La moyenne ${c.service === "midi" ? "des midis" : "des soirs"}${c.rangs ? ` du ${JOURS_NOMS[c.rangs[0]!]}` : ""} : ${formatEUR(moyenne)} HT.`
+        ? `${ditVise}Le ${c.semaine ? c.service : mot} le plus ${rang} : ${tete.nom}, ${formatEUR(tete.m)} HT${c.semaine ? " en moyenne" : ""}. La moyenne ${c.service === "midi" ? "des midis" : "des soirs"}${c.rangs ? ` du ${JOURS_NOMS[c.rangs[0]!]}` : ""} : ${formatEUR(moyenne)} HT.`
         : `Je n'ai aucune vente rangée ${c.service === "midi" ? "au midi" : "au soir"} sur cette période : votre caisse doit donner le service ou l'heure.`,
     chiffres: [],
     certitude: !tete ? "absente" : flous ? "partielle" : "sure",
@@ -375,11 +399,18 @@ export async function servicePalmares(d: Demande, c: De<"service_palmares">): Pr
           },
         }
       : {}),
-    aSavoir: flous
-      ? [
-          `${pluriel(flous, "jour", "jours")} avec des ventes sans service ni heure : elles ne sont dans aucun montant, et l'ordre peut changer.`,
-        ]
-      : [],
+    aSavoir: [
+      ...(c.vise === undefined
+        ? []
+        : [
+            "Ce sont les ventes, pas le bénéfice. Fermer un service enlève ses achats et ses heures, mais pas le loyer ni les charges fixes.",
+          ]),
+      ...(flous
+        ? [
+            `${pluriel(flous, "jour", "jours")} avec des ventes sans service ni heure : elles ne sont dans aucun montant, et l'ordre peut changer.`,
+          ]
+        : []),
+    ],
     liens: lienVentes(d, p),
   });
 }
@@ -485,5 +516,172 @@ export async function sansFiche(d: Demande): Promise<Bloc> {
       : {}),
     aSavoir: ["Sans fiche reliée, la marge de ces produits n'est pas connue."],
     liens: [{ href: "/menus/correspondances", label: "Relier ventes et fiches" }],
+  });
+}
+
+/** « Si je baisse la masse salariale de 2 points » : ce que valent ces points sur les ventes du dernier mois fini. */
+export async function points(d: Demande, c: De<"points">): Promise<Bloc> {
+  const lue = d.periode && d.periode.period.to < d.today ? d.periode : lirePeriode("le mois dernier", d.today)!;
+  const p = d.periode === lue ? lue : { ...lue, parDefaut: true };
+  const dates = p.nature === "mois" ? nomMois(p.period.from) : periodeTexte(p.period);
+  const r = await getOperatingResult(d.ctx, d.ids, p.period);
+  const f = c.sujet === "personnel" ? r.payrollChargesHt : r.costOfGoods;
+  const connu = !absent(r.revenueHt);
+  const ca = connu ? toDecimal(r.revenueHt.value!) : null;
+  const part = ca?.gt(0) && !absent(f) ? toDecimal(f.value!).div(ca).times(100) : null;
+  const valeurPoints = ca ? Money.of(ca.times(toDecimal(c.points)).div(100).toFixed(2)) : null;
+  const n = toDecimal(c.points);
+  const dit = `${nombreFr(n)} ${n.gte(2) ? "points" : "point"}`;
+  const nom = c.sujet === "personnel" ? "masse salariale" : "coût matière";
+  const apres = part ? (c.sens < 0 ? part.minus(n) : part.plus(n)) : null;
+  return blocChiffres(c.sujet, d, p, {
+    titre: `${majuscule(nom)} : ${dit} de ${c.sens < 0 ? "moins" : "plus"}`,
+    texte: valeurPoints
+      ? `${majuscule(dit)} de ${nom} ${c.sens < 0 ? "en moins" : "en plus"}, c'est ${formatEUR(valeurPoints)} de résultat ${c.sens < 0 ? "en plus" : "en moins"} pour les ventes de la période (${dates}), avant impôt.${
+          part && apres?.gte(0) ? ` La part du CA HT passerait de ${pct(part)} à ${pct(apres)}.` : ""
+        }`
+      : `Je ne peux pas le calculer : aucune vente n'est importée sur la période (${dates}).`,
+    chiffres: connu ? [{ figure: r.revenueHt }] : [],
+    certitude: valeurPoints ? "partielle" : "absente",
+    aSavoir: ["C'est un calcul, pas une prévision : les ventes sont supposées inchangées."],
+    liens: [{ href: "/finance/simulations", label: "Autres simulations" }],
+  });
+}
+
+/** « Mon panier moyen le midi » : les midis et les soirs côte à côte. */
+export async function ticketDuService(d: Demande, c: De<"ticket_service">): Promise<Bloc> {
+  const p = periodeDe(d, "couverts");
+  const lire = async (service: "midi" | "soir") => {
+    const xs = await lireServices(d, p, service);
+    const n = xs.reduce((s, x) => s + x.couverts, 0);
+    const complets = xs.every((x) => !x.sansCouverts);
+    const ttc = Money.sum(xs.map((x) => x.ttc));
+    return { service, n, flou: xs.some((x) => !x.flou.isZero()), ticket: n && complets ? ttc.div(n).round() : null };
+  };
+  const deux = await Promise.all([lire("midi"), lire("soir")]);
+  const voulu = deux.find((x) => x.service === c.service)!,
+    autre = deux.find((x) => x.service !== c.service)!;
+  const de = (s: "midi" | "soir") => `le ${s}`;
+  return blocChiffres("couverts", d, p, {
+    titre: `Ticket moyen ${de(c.service)}`,
+    texte: voulu.ticket
+      ? `${formatEUR(voulu.ticket)} TTC par couvert ${de(c.service)}${autre.ticket ? `, contre ${formatEUR(autre.ticket)} ${de(autre.service)}` : ""}.`
+      : `Je ne peux pas le calculer : les ventes ou les couverts du ${c.service} ne sont pas connus sur cette période.`,
+    chiffres: [],
+    certitude: voulu.ticket ? (voulu.flou ? "partielle" : "sure") : "absente",
+    sources: SOURCE_VENTES,
+    ...(voulu.ticket
+      ? {
+          tableau: {
+            colonnes: ["Service", "Ticket TTC", "Couverts"],
+            nombres: [1, 2],
+            lignes: deux.map((x) => [
+              majuscule(x.service),
+              x.ticket ? formatEUR(x.ticket) : "Donnée manquante",
+              x.n.toLocaleString("fr-FR"),
+            ]),
+          },
+        }
+      : {}),
+    aSavoir: voulu.flou ? ["Des ventes n'ont ni service ni heure : elles ne sont dans aucun des deux tickets."] : [],
+    liens: lienVentes(d, p),
+  });
+}
+
+/** « Combien va me coûter le planning de la semaine prochaine ? » : le même coût que sous le planning. */
+export async function coutDuPlanning(d: Demande): Promise<Bloc> {
+  const semaine = weekOf((d.periode ?? lirePeriode("cette semaine", d.today)!).entiere.from);
+  const p: PeriodeLue = {
+    nature: "semaine",
+    period: semaine,
+    entiere: semaine,
+    enCours: false,
+    dit: "la semaine en cours",
+    parDefaut: !d.periode,
+  };
+  const lus = d.sites.slice(0, SITES_MAX);
+  const xs = await Promise.all(
+    lus.map(async (s) => ({ s, w: (await planningCostStrip(d.ctx, s.id, semaine.from)).week })),
+  );
+  const poses = xs.filter((x) => x.w.plannedMinutes > 0);
+  const couts = poses.flatMap((x) => (x.w.cost === null ? [] : [Money.of(x.w.cost)]));
+  const minutes = poses.reduce((n, x) => n + x.w.plannedMinutes, 0);
+  const sansTaux = poses.reduce((n, x) => n + x.w.missingRateMinutes, 0);
+  const complet = couts.length === poses.length && !sansTaux && poses.every((x) => x.w.loaded);
+  const heures = (m: number) =>
+    `${Math.floor(m / 60).toLocaleString("fr-FR")} h${m % 60 ? ` ${String(m % 60).padStart(2, "0")}` : ""}`;
+  return blocChiffres("personnel", d, p, {
+    titre: "Coût du planning",
+    texte: !poses.length
+      ? "Aucun horaire n'est posé sur cette semaine : il n'y a pas encore de coût."
+      : couts.length
+        ? `${formatEUR(Money.sum(couts))} pour ${heures(minutes)} posées.`
+        : `${heures(minutes)} posées, mais aucun taux horaire n'est connu : je ne peux pas donner le coût.`,
+    chiffres: [],
+    certitude: !poses.length || !couts.length ? "absente" : complet ? "sure" : "partielle",
+    sources: ["Planning", "Contrats de l'équipe"],
+    ...(couts.length
+      ? {
+          tableau: {
+            colonnes: ["Établissement", "Heures", "Coût", "Part des ventes prévues"],
+            nombres: [1, 2, 3],
+            lignes: poses.map((x) => [
+              x.s.name,
+              heures(x.w.plannedMinutes),
+              x.w.cost === null ? "Donnée manquante" : formatEUR(Money.of(x.w.cost)),
+              x.w.costPct === null ? "Donnée manquante" : pct(toDecimal(x.w.costPct)),
+            ]),
+          },
+        }
+      : {}),
+    aSavoir: [
+      ...(sansTaux ? [`${heures(sansTaux)} sans taux horaire : elles ne sont pas dans le coût.`] : []),
+      ...(poses.some((x) => x.w.cost !== null && !x.w.loaded)
+        ? ["Les cotisations patronales ne sont pas toutes comptées : réglez leur taux dans Masse salariale."]
+        : []),
+      ...(d.sites.length > lus.length ? [`Je lis ${SITES_MAX} établissements au plus.`] : []),
+    ],
+    liens: [{ href: "/planning", label: "Voir le planning" }],
+  });
+}
+
+/** « Ce qui se vend le mieux le dimanche » : les dimanches des huit dernières semaines, ou de la période écrite. */
+export async function ventesDuJour(d: Demande, c: De<"ventes_du_jour">): Promise<Bloc> {
+  const p = d.periode && nbJours(d.periode.period) > 7 ? d.periode : huitSemaines(d);
+  const rows = (await salesGroupedByDay(d.ctx, d.ids, p.period)).filter(
+    (r) => r.nom?.trim() && c.rangs.includes(rangJour(r.jour)),
+  );
+  const parNom = new Map<string, { nom: string; ht: Money; q: D | null }>();
+  for (const r of rows) {
+    const cle = normaliser(r.nom!);
+    const x = parNom.get(cle) ?? { nom: r.nom!.trim(), ht: Money.zero(), q: new D(0) };
+    parNom.set(cle, {
+      ...x,
+      ht: x.ht.add(Money.of(r.amountHt)),
+      q: x.q && r.quantity !== null ? x.q.plus(toDecimal(r.quantity)) : null,
+    });
+  }
+  const xs = [...parNom.values()].sort((a, b) => (c.sens === "haut" ? b.ht.compare(a.ht) : a.ht.compare(b.ht)));
+  const jours = new Set(rows.map((r) => r.jour)).size;
+  const dit = c.rangs.length > 1 ? "le week-end" : `le ${JOURS_NOMS[c.rangs[0]!]}`;
+  return blocChiffres("meilleures_ventes", d, p, {
+    titre: `Produits les ${c.sens === "haut" ? "plus" : "moins"} vendus ${dit}`,
+    texte: xs[0]
+      ? `${c.sens === "haut" ? "En tête" : "En bas de la liste"} ${dit} : ${xs[0].nom}, ${formatEUR(xs[0].ht)} HT sur ${pluriel(jours, "jour")}.`
+      : `Aucun produit vendu n'est connu ${dit} sur cette période.`,
+    chiffres: [],
+    certitude: xs.length ? "sure" : "absente",
+    sources: SOURCE_VENTES,
+    ...(xs.length
+      ? {
+          tableau: {
+            colonnes: ["Produit", "Quantité", "CA HT"],
+            nombres: [1, 2],
+            lignes: xs.slice(0, 5).map((x) => [x.nom, x.q ? nombreFr(x.q) : "Donnée manquante", formatEUR(x.ht)]),
+          },
+        }
+      : {}),
+    aSavoir: ["Classement par chiffre d'affaires HT."],
+    liens: lienVentes(d, p),
   });
 }

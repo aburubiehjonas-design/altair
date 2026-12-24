@@ -259,7 +259,8 @@ const NOMMEE = [
   ici("combien (?:gagne|touche|percoit) ([a-z]{2,})"),
   // Un produit prend un article (« combien coûte le beurre »), un prénom non.
   /(?<= |^)combien (?:me |nous )?coute (?!le |la |les |l |un |une |mon |ma |mes )([a-z]{3,})(?: (?:par|chaque) (?:mois|an|semaine|jour|heure)| au total)?$/,
-  ici("([a-z]{2,})(?: [a-z]{2,})? (?:gagne|touche|percoit|est paye|est payee) combien"),
+  // « De 2 points je gagne combien » : c'est le gérant qui parle.
+  ici("(?!(?:je|on)(?= ))([a-z]{2,})(?: (?!(?:je|on) )[a-z]{2,})? (?:gagne|touche|percoit|est paye|est payee) combien"),
 ];
 
 /** « Combien gagne mon serveur », « le salaire de Camille » : la rémunération d'une seule personne. */

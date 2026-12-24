@@ -550,6 +550,7 @@ export async function salesByDayAndService(
       service,
       soldTime,
       amountHt: sql<string>`sum(${e.amountHt})::text`,
+      amountTtc: sql<string>`sum(${e.amountTtc})::text`,
       covers: sql<number | null>`CASE WHEN bool_and(${e.covers} IS NOT NULL) THEN sum(${e.covers})::int END`,
     })
     .from(e)
