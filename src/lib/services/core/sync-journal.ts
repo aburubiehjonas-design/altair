@@ -5,7 +5,7 @@
  * échecs consécutifs jusqu'à une lecture manuelle réussie ou une nouvelle connexion. Pennylane suit déjà cette règle
  * (services/pennylane.ts) ; les réservations des plateformes l'utilisent depuis la v0.165.
  */
-import { eq } from "drizzle-orm";
+import { and, eq, isNull, ne } from "drizzle-orm";
 import { schema, type DB } from "@/lib/db/pool";
 import { MAX_AUTO_FAILURES, nextSyncAfter, type SyncOutcome } from "@/lib/integrations/health";
 
@@ -17,6 +17,26 @@ type Conn = {
   provider: string;
   consecutiveFailures: number;
 };
+
+/**
+ * Connexion telle qu'elle était au début de la lecture (audit 360° C12-017) : même accès, pas coupée. Une lecture dure de
+ * quelques secondes à plusieurs minutes ; si la personne déconnecte ou change la clé pendant ce temps, elle a le dernier mot.
+ */
+export function connexionInchangee(c: { id: string; organizationId: string; secretEnc: string | null }) {
+  const IC = schema.integrationConnections;
+  return and(
+    eq(IC.id, c.id),
+    eq(IC.organizationId, c.organizationId),
+    ne(IC.status, "disabled"),
+    c.secretEnc === null ? isNull(IC.secretEnc) : eq(IC.secretEnc, c.secretEnc),
+  );
+}
+
+/** Relit la connexion en la tenant jusqu'à la fin de la transaction ; null si elle a été coupée ou reliée autrement. */
+export async function connexionTenue(tx: Tx, c: Parameters<typeof connexionInchangee>[0]) {
+  const [ligne] = await tx.select().from(schema.integrationConnections).where(connexionInchangee(c)).for("update");
+  return ligne ?? null;
+}
 
 /** Plafond du délai entre deux essais pour un connecteur lu toutes les 15 minutes (heures). */
 export const RETRY_CAP_HOURS = 6;

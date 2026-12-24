@@ -27,6 +27,7 @@ import {
 import { DIRECTORY_CATALOG, detectListings, listingState } from "@/lib/seo/directories";
 import { normalizePhone } from "@/lib/reservations/rules";
 import { writeAudit } from "@/lib/services/core/audit";
+import { unSeulGeste } from "@/lib/services/core/double-geste";
 import { GOOGLE_LISTING_PROVIDER as GOOGLE_PROVIDER } from "@/lib/services/marketing/google-review-cleanup";
 
 /** Fournisseur de la connexion Meta (Réseaux sociaux, social.ts). */
@@ -117,25 +118,29 @@ export async function saveSeoProfile(
   const values = Object.fromEntries(
     Object.entries(all).filter(([k]) => !(keep as readonly string[]).includes(k)),
   ) as typeof all;
-  const [cur] = await dbx
-    .select({ id: sp.id })
-    .from(sp)
-    .where(and(eq(sp.organizationId, ctx.organizationId), eq(sp.establishmentId, v.establishmentId)));
-  const [row] = cur
-    ? await dbx.update(sp).set(values).where(eq(sp.id, cur.id)).returning()
-    : await dbx
-        .insert(sp)
-        .values({ organizationId: ctx.organizationId, establishmentId: v.establishmentId, ...values })
-        .returning();
-  await writeAudit(dbx, {
-    organizationId: ctx.organizationId,
-    userId: ctx.userId,
-    action: "seo.profile.save",
-    entityType: "seo_profile",
-    entityId: row!.id,
-    after: { establishmentId: v.establishmentId },
+  return dbx.transaction(async (tx) => {
+    // Deux personnes sur la même fiche : la seconde repart de ce que la première a enregistré (C12-018).
+    await unSeulGeste(tx, `fiche-seo:${v.establishmentId}`);
+    const [cur] = await tx
+      .select({ id: sp.id })
+      .from(sp)
+      .where(and(eq(sp.organizationId, ctx.organizationId), eq(sp.establishmentId, v.establishmentId)));
+    const [row] = cur
+      ? await tx.update(sp).set(values).where(eq(sp.id, cur.id)).returning()
+      : await tx
+          .insert(sp)
+          .values({ organizationId: ctx.organizationId, establishmentId: v.establishmentId, ...values })
+          .returning();
+    await writeAudit(tx, {
+      organizationId: ctx.organizationId,
+      userId: ctx.userId,
+      action: "seo.profile.save",
+      entityType: "seo_profile",
+      entityId: row!.id,
+      after: { establishmentId: v.establishmentId },
+    });
+    return row!;
   });
-  return row!;
 }
 
 /**
@@ -162,24 +167,28 @@ export async function saveSeoProfileField(
   if (field === "website" && t && !/^https?:\/\/\S+$/.test(t))
     throw new SeoError("Site internet : adresse commençant par https://.");
   const sp = schema.seoProfiles;
-  const [cur] = await dbx
-    .select({ id: sp.id })
-    .from(sp)
-    .where(and(eq(sp.organizationId, ctx.organizationId), eq(sp.establishmentId, establishmentId)));
-  const set = { [field]: value, updatedBy: ctx.userId, updatedAt: new Date() };
-  const [row] = cur
-    ? await dbx.update(sp).set(set).where(eq(sp.id, cur.id)).returning({ id: sp.id })
-    : await dbx
-        .insert(sp)
-        .values({ organizationId: ctx.organizationId, establishmentId, ...set })
-        .returning({ id: sp.id });
-  await writeAudit(dbx, {
-    organizationId: ctx.organizationId,
-    userId: ctx.userId,
-    action: "seo.profile.field",
-    entityType: "seo_profile",
-    entityId: row!.id,
-    after: { establishmentId, field },
+  return dbx.transaction(async (tx) => {
+    // Deux personnes sur la même fiche : la seconde repart de ce que la première a enregistré (C12-018).
+    await unSeulGeste(tx, `fiche-seo:${establishmentId}`);
+    const [cur] = await tx
+      .select({ id: sp.id })
+      .from(sp)
+      .where(and(eq(sp.organizationId, ctx.organizationId), eq(sp.establishmentId, establishmentId)));
+    const set = { [field]: value, updatedBy: ctx.userId, updatedAt: new Date() };
+    const [row] = cur
+      ? await tx.update(sp).set(set).where(eq(sp.id, cur.id)).returning({ id: sp.id })
+      : await tx
+          .insert(sp)
+          .values({ organizationId: ctx.organizationId, establishmentId, ...set })
+          .returning({ id: sp.id });
+    await writeAudit(tx, {
+      organizationId: ctx.organizationId,
+      userId: ctx.userId,
+      action: "seo.profile.field",
+      entityType: "seo_profile",
+      entityId: row!.id,
+      after: { establishmentId, field },
+    });
   });
 }
 

@@ -44,7 +44,10 @@ export default async function ChecklistResultPage({
         actions={
           <>
             <PrintButton />
-            <Link href={`/haccp/checklists?e=${r.establishmentId}`} className="text-sm text-muted hover:text-fg">
+            <Link
+              href={`/haccp/checklists?e=${r.establishmentId}`}
+              className="inline-flex min-h-11 items-center text-sm text-muted hover:text-fg"
+            >
               Listes de contrôle
             </Link>
           </>

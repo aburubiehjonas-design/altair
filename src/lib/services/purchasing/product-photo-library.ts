@@ -15,14 +15,19 @@ import { hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { writeAudit } from "@/lib/services/core/audit";
 import { sniffMime } from "@/lib/services/team/employee-space";
 import { assertPlatformAdmin } from "@/lib/services/platform/platform";
-import { fileProductName, isLotImage, nameWords } from "@/lib/services/purchasing/product-photo-lot-rules";
+import {
+  LIBRARY_PHOTO_MAX_BYTES,
+  LIBRARY_PHOTO_TOO_HEAVY,
+  fileProductName,
+  isLotImage,
+  nameWords,
+} from "@/lib/services/purchasing/product-photo-lot-rules";
 import { DomainError } from "@/lib/errors";
 
 const L = schema.productPhotoLibrary;
 const F = schema.productPhotoFolders;
 const M = schema.mediaAssets;
 const I = schema.purchaseItems;
-const MAX_BYTES = 2 * 1024 * 1024;
 const isUuid = (v: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
 /** Préfixe des photos de la photothèque dans les cartes « produit → photo » (voir `productImage`). */
 export const LIBRARY_PREFIX = "lib:";
@@ -183,8 +188,8 @@ export async function addLibraryPhotos(
       res.failed.push({ file, reason: "Image illisible (WebP, JPEG ou PNG)." });
       continue;
     }
-    if (img.bytes.length > MAX_BYTES) {
-      res.failed.push({ file, reason: "Image trop lourde : 2 Mo au maximum." });
+    if (img.bytes.length > LIBRARY_PHOTO_MAX_BYTES) {
+      res.failed.push({ file, reason: LIBRARY_PHOTO_TOO_HEAVY });
       continue;
     }
     const sha = createHash("sha256").update(img.bytes).digest("hex");
@@ -350,6 +355,11 @@ export async function renameLibraryFolder(adminUserId: string, folder: string, r
   const label = cleanLabel(rawLabel);
   if (!label) throw new LibraryError("Donnez un nom à la catégorie.");
   if (!folder) throw new LibraryError("« Sans catégorie » ne se renomme pas.");
+  const others = await listLibraryFolders(adminUserId, dbx);
+  if (!others.some((o) => o.folder === folder))
+    throw new LibraryError("Catégorie introuvable.", { code: "introuvable" });
+  if (others.some((o) => o.folder !== folder && folderKey(o.label) === folderKey(label)))
+    throw new LibraryError(`La catégorie « ${label} » existe déjà.`);
   await dbx.transaction(async (tx) => {
     const [before] = await tx.select({ label: F.label }).from(F).where(eq(F.folder, folder));
     await tx.insert(F).values({ folder, label }).onConflictDoUpdate({ target: F.folder, set: { label } });

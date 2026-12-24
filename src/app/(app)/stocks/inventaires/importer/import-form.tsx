@@ -1,6 +1,8 @@
 "use client";
-import { useActionState, useState } from "react";
+import { useActionState, useMemo, useState } from "react";
 import { Alert, Badge, Button, Input, Label, Select } from "@/components/ui/primitives";
+import { PhoneTable } from "@/components/ui/phone-table";
+import { SearchHits, type SearchOption } from "@/components/purchasing/search-hits";
 import { useKeptSubmit } from "@/components/ui/kept-submit";
 import { applyInventoryImportAction, previewInventoryImportAction, type ApplyState, type ImportState } from "./actions";
 import type { ApplyImportInput, ImportPreviewRow, ImportStatus } from "@/lib/services/purchasing/inventory-import";
@@ -80,6 +82,69 @@ export function InventoryImportForm({
   );
 }
 
+/**
+ * Produit d'une ligne du fichier. La liste ne porte que les choix utiles à la ligne : avec 300 lignes et 1 000 produits, une
+ * liste complète par ligne faisait 300 000 options et bloquait le téléphone plusieurs secondes à chaque geste.
+ */
+function RowProduct({
+  row,
+  choice,
+  item,
+  options,
+  onChoose,
+}: {
+  row: ImportPreviewRow;
+  choice: Choice;
+  item: { id: string; name: string; unit: string } | null;
+  options: readonly SearchOption[];
+  onChoose: (c: Partial<Choice>) => void;
+}) {
+  const [searching, setSearching] = useState(false);
+  return (
+    <div className="w-64 max-w-full space-y-2">
+      <Select
+        aria-label={`Produit pour ${row.label}`}
+        value={searching ? "__search" : (choice.itemId ?? (choice.create ? "__create" : ""))}
+        onChange={(e) => {
+          const v = e.target.value;
+          setSearching(v === "__search");
+          if (v === "__search") return;
+          onChoose(
+            v === "__create"
+              ? { itemId: null, create: true, include: true }
+              : { itemId: v || null, create: false, include: !!v },
+          );
+        }}
+        className="h-9 text-meta"
+      >
+        <option value="">Ne pas importer</option>
+        {row.create && (
+          <option value="__create">
+            Créer « {row.label} » ({row.create.unit}, {row.create.category === "beverage" ? "boisson" : "alimentaire"})
+          </option>
+        )}
+        {item && (
+          <option value={item.id}>
+            {item.name} ({item.unit})
+          </option>
+        )}
+        <option value="__search">Choisir un autre produit…</option>
+      </Select>
+      {searching && (
+        <SearchHits
+          label={`Rechercher le produit pour ${row.label}`}
+          noun="produit"
+          options={options}
+          onChoose={(id) => {
+            setSearching(false);
+            onChoose({ itemId: id, create: false, include: true });
+          }}
+        />
+      )}
+    </div>
+  );
+}
+
 function Preview({
   state,
   establishments,
@@ -107,6 +172,8 @@ function Preview({
       create: r.status === "a_creer",
     })),
   );
+  const byId = useMemo(() => new Map(items.map((x) => [x.id, x])), [items]);
+  const options = useMemo(() => items.map((x) => ({ value: x.id, name: x.name, hint: x.unit })), [items]);
   const set = (i: number, c: Partial<Choice>) => setChoices((x) => x.map((y, k) => (k === i ? { ...y, ...c } : y)));
   const usable = (r: ImportPreviewRow, c: Choice) =>
     c.include &&
@@ -141,8 +208,8 @@ function Preview({
           ? ` (en-tête ligne ${state.headerLine} : ${[state.columns.name, state.columns.quantity, state.columns.unit].filter(Boolean).join(", ")})`
           : " (lignes libres du PDF)"}
       </p>
-      <div className="overflow-x-auto rounded-xl border border-border">
-        <table className="w-full text-sm">
+      <div className="overflow-x-auto rounded-xl border border-border px-3 sm:px-0">
+        <PhoneTable className="w-full text-sm" roomy>
           <thead className="bg-surface-2/70 text-left text-xs text-muted">
             <tr>
               <th className="px-3 py-2">Garder</th>
@@ -156,7 +223,7 @@ function Preview({
           <tbody className="divide-y divide-border/60">
             {state.rows.map((r, i) => {
               const c = choices[i]!;
-              const it = c.itemId ? items.find((x) => x.id === c.itemId) : null;
+              const it = c.itemId ? byId.get(c.itemId) : null;
               return (
                 <tr key={i} className={usable(r, c) ? "" : "bg-surface-2/40 text-muted"}>
                   <td className="px-3 py-2">
@@ -177,32 +244,7 @@ function Preview({
                     {r.rawQuantity} {r.rawUnit ?? ""}
                   </td>
                   <td className="px-3 py-2">
-                    <Select
-                      aria-label={`Produit pour ${r.label}`}
-                      value={c.itemId ?? (c.create ? "__create" : "")}
-                      onChange={(e) =>
-                        set(
-                          i,
-                          e.target.value === "__create"
-                            ? { itemId: null, create: true, include: true }
-                            : { itemId: e.target.value || null, create: false, include: !!e.target.value },
-                        )
-                      }
-                      className="h-9 w-64 text-meta"
-                    >
-                      <option value="">Ne pas importer</option>
-                      {r.create && (
-                        <option value="__create">
-                          Créer « {r.label} » ({r.create.unit},{" "}
-                          {r.create.category === "beverage" ? "boisson" : "alimentaire"})
-                        </option>
-                      )}
-                      {items.map((x) => (
-                        <option key={x.id} value={x.id}>
-                          {x.name} ({x.unit})
-                        </option>
-                      ))}
-                    </Select>
+                    <RowProduct row={r} choice={c} item={it ?? null} options={options} onChoose={(x) => set(i, x)} />
                     {r.matchedBy === "ressemblance" && c.itemId === r.itemId && (
                       <span className="block text-xs text-warning">Rapproché par ressemblance : vérifiez.</span>
                     )}
@@ -222,7 +264,7 @@ function Preview({
               );
             })}
           </tbody>
-        </table>
+        </PhoneTable>
       </div>
       <input type="hidden" name="payload" value={payload} />
       <div className="flex flex-wrap items-end gap-3">

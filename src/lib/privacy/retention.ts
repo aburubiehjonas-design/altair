@@ -195,6 +195,8 @@ export const DEVICE_MONTHS = 12;
 export const THROTTLE_HOURS = 24;
 /** Sessions et codes de connexion : effacés 30 jours après leur expiration. */
 export const EXPIRED_SESSION_DAYS = 30;
+/** Pièces jointes d'e-mails : effacées chaque nuit dès que leur e-mail n'est plus gardé ; 2 jours de marge (C12-019). */
+export const ORPHAN_ATTACHMENT_DAYS = 2;
 /** Conversations avec IA.LTAIR : effacées un an après la dernière question (v0.907). */
 export const CONVERSATION_DAYS = 365;
 /**

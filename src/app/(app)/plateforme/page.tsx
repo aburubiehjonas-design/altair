@@ -238,43 +238,39 @@ export default async function PlatformPage({
           {/* Téléphone (AD-09) : une carte par client, nom sur toute la largeur, boutons dessous. */}
           <ul className="divide-y divide-border lg:hidden" data-clients-cards>
             {orgs.map((o) => (
-              <li key={o.id} className="px-4 py-3.5">
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <Link
-                    href={`/plateforme/${o.id}`}
-                    className="inline-flex min-h-6 items-center font-semibold text-fg hover:text-accent"
-                  >
-                    {o.name}
-                  </Link>
-                  {badges(o)}
-                </div>
-                <p className="mt-0.5 text-xs text-muted">{where(o)}</p>
+              <li key={o.id} className="px-4 pb-3 pt-1.5">
+                <Link
+                  href={`/plateforme/${o.id}`}
+                  className="flex min-h-11 items-center gap-1.5 font-semibold text-fg hover:text-accent"
+                >
+                  <span className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
+                    <span className="min-w-0 [overflow-wrap:anywhere]">{o.name}</span>
+                    {badges(o)}
+                  </span>
+                  <ChevronRight className="h-4 w-4 shrink-0 text-muted" aria-hidden />
+                </Link>
+                <p className="text-xs text-muted">{where(o)}</p>
                 {modules(o).length > 0 && <div className="mt-1.5">{moduleChips(o)}</div>}
-                <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 text-xs">
-                  <dt className="text-muted">Propriétaire</dt>
-                  <dd className="min-w-0 [overflow-wrap:anywhere]">{o.ownerEmail ?? "Aucun propriétaire"}</dd>
-                  {o.groups.length > 0 && (
-                    <>
-                      <dt className="text-muted">Groupe</dt>
-                      <dd className="min-w-0 [overflow-wrap:anywhere]">{o.groups.join(", ")}</dd>
-                    </>
-                  )}
-                  <dt className="text-muted">Connexion</dt>
-                  <dd>{dateTimeFr(o.lastLoginAt)}</dd>
-                </dl>
-                <div className="mt-2.5 flex gap-2">
-                  <Link
-                    href={`/plateforme/${o.id}`}
-                    className="inline-flex h-11 flex-auto items-center justify-center gap-1 rounded-btn border border-border bg-surface px-3 text-sm font-semibold hover:border-accent"
-                  >
-                    Fiche
-                    <ChevronRight className="h-4 w-4 shrink-0" aria-hidden />
-                  </Link>
+                <p className="mt-1.5 text-xs [overflow-wrap:anywhere]">
+                  <span className="text-muted">Propriétaire : </span>
+                  {o.ownerEmail ?? "aucun"}
+                </p>
+                {o.groups.length > 0 && (
+                  <p className="text-xs [overflow-wrap:anywhere]">
+                    <span className="text-muted">Groupe : </span>
+                    {o.groups.join(", ")}
+                  </p>
+                )}
+                <div className="mt-1 flex items-center justify-between gap-2">
+                  <p className="min-w-0 text-xs">
+                    <span className="text-muted">Connexion : </span>
+                    {dateTimeFr(o.lastLoginAt)}
+                  </p>
                   {canAssist(o) && (
                     <AssistButton
                       organizationId={o.id}
                       clientName={o.name}
-                      className="inline-flex h-11 flex-auto items-center justify-center gap-1.5 whitespace-nowrap rounded-btn border border-border bg-surface px-2 text-sm font-semibold hover:border-accent"
+                      className="inline-flex h-11 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-btn border border-border bg-surface px-2.5 text-xs font-semibold hover:border-accent"
                     />
                   )}
                 </div>

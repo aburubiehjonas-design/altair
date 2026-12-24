@@ -53,11 +53,13 @@ import { inAssistance } from "@/lib/services/core/assistance-guard";
 import { belowSmic } from "@/lib/team/minimum-wage";
 import { requireEstablishment, resolveEstablishmentScope } from "@/lib/services/core/scope";
 import { offboardEmployee, type ExitOutcome } from "@/lib/services/team/employee-exit";
+import { moveEmployee } from "@/lib/services/team/employee-move";
 import { assertEmployeePeriodOpen } from "@/lib/services/finance/period-guard";
 import { D, addDays, computePayrollEstimate } from "@/lib/finance";
 import { payrollCostInputs } from "@/lib/services/team/payroll-cost";
 import { DomainError } from "@/lib/errors";
 import { isCalendarDay } from "@/lib/format/date-heure";
+import { todayParis } from "@/lib/web/scope";
 
 export class TeamError extends DomainError {}
 const NEXT_DUE_REFUSED = "Votre rôle ne permet pas de saisir la date de prochaine visite médicale.";
@@ -147,13 +149,20 @@ const optDate = z
   .transform((v) => v || null)
   .refine((v) => v === null || isCalendarDay(v), "Date invalide");
 /** Durée en heures : « 39 », « 24,5 » ou « 35h30 ». */
+/** Aucun contrat ne dépasse la durée maximale d'une semaine exceptionnelle (60 h, art. L3121-21 du code du travail). */
+const MAX_WEEKLY_HOURS = 60;
 const optHours = (label: string) =>
   z
     .string()
     .optional()
     .nullable()
     .transform((v) => (v?.trim() ? heuresSaisies(v) : null))
-    .refine((v) => v === null || /^\d{1,4}(\.\d{1,2})?$/.test(v), `${label} invalide (ex. 39, 24,5 ou 35h30)`);
+    .refine((v) => v === null || /^\d{1,4}(\.\d{1,2})?$/.test(v), `${label} invalide (ex. 39, 24,5 ou 35h30)`)
+    // Une durée du mois (151,67) acceptée comme durée de la semaine faussait compteurs, seuils et masse salariale (C02-032).
+    .refine(
+      (v) => v === null || !(Number(v) > MAX_WEEKLY_HOURS),
+      `${label} supérieure à ${MAX_WEEKLY_HOURS} h : indiquez les heures par semaine, pas par mois (35 h par semaine = 151,67 h par mois)`,
+    );
 /** Au-delà, c'est une virgule oubliée (1250 au lieu de 12,50) ou un salaire du mois tapé dans le taux horaire. */
 const MAX_HOURLY_GROSS = 500;
 const MAX_MONTHLY_GROSS = 100_000;
@@ -502,6 +511,12 @@ export async function updateEmployee(ctx: AccessContext, id: string, input: Empl
   // Sans team.sensitive, titre de séjour et dernière visite ne sont ni lus ni écrits : les valeurs enregistrées sont conservées.
   const fields = sensitive ? withWorkPermits(all) : withoutHrSensitive(all);
   return dbx.transaction(async (tx) => {
+    // Changer l'établissement ici vaut mutation à la date du jour (C02-033) : sans cela, le registre du personnel oubliait
+    // l'ancien établissement et « Mon espace » était refusé au salarié.
+    const access =
+      data.establishmentId === before.establishmentId
+        ? null
+        : await moveEmployee(tx, ctx, before, data.establishmentId, todayParis());
     const [row] = await tx
       .update(schema.employees)
       .set({
@@ -528,7 +543,7 @@ export async function updateEmployee(ctx: AccessContext, id: string, input: Empl
       before: redact(before),
       after: redact(row!),
     });
-    return row!;
+    return { ...row!, movedAccess: access };
   });
 }
 
@@ -1078,6 +1093,21 @@ export async function endContract(
   const endDate = isoDate.parse(input.endDate);
   if (!END_REASONS.some((r) => r.code === input.endReason)) throw new TeamError("Motif de fin obligatoire.");
   if (endDate < c.startDate) throw new TeamError("La fin précède le début du contrat.");
+  // Un avenant à venir continuait seul après la fin de son contrat, ou se superposait à lui : salarié jamais sorti des
+  // effectifs, ou deux contrats le même jour (C02-037).
+  const others = (
+    await dbx.select().from(schema.employeeContracts).where(eq(schema.employeeContracts.employeeId, c.employeeId))
+  ).filter((x) => x.id !== c.id);
+  const amendment = others.find((x) => x.amendsId === c.id);
+  if (amendment)
+    throw new TeamError(
+      `Un avenant prend effet le ${amendment.startDate.split("-").reverse().join("/")} : si le salarié part avant, supprimez d'abord cet avenant ; sinon, terminez l'avenant.`,
+    );
+  const clash = others.find((x) => x.startDate > c.startDate && x.startDate <= endDate);
+  if (clash)
+    throw new TeamError(
+      `Un autre contrat commence le ${clash.startDate.split("-").reverse().join("/")} : la fin doit être avant cette date.`,
+    );
   // Mois clos : la nouvelle fin ne peut pas retirer ou ajouter des jours payés dans un mois clôturé.
   const [lo, hi] = [endDate, c.endDate ?? "9999-12-31"].sort() as [string, string];
   if (lo !== hi)
@@ -1525,7 +1555,14 @@ export async function personnelRegister(ctx: AccessContext, establishmentIds: st
       from = m.date;
     }
     out.push({ est, from, to: null });
-    return out;
+    // Changement annulé le jour même : la période vide disparaît et l'établissement d'origine n'a qu'une seule ligne.
+    const merged: typeof out = [];
+    for (const g of out.filter((g) => g.to === null || g.to >= g.from)) {
+      const prev = merged.at(-1);
+      if (prev?.est === g.est) prev.to = g.to;
+      else merged.push(g);
+    }
+    return merged;
   };
   const sees = seesHrSensitive(ctx),
     civil = seesCivilStatus(ctx);
