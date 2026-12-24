@@ -17,6 +17,8 @@ import {
   processPriceListMail,
   receivedPriceListFile,
   receivedPriceLists,
+  INBOX_MAILS_PER_DAY,
+  mailsToRead,
   runPriceListInbox,
   type InboxMessage,
 } from "@/lib/services/purchasing/price-list-inbox";
@@ -265,5 +267,36 @@ describe("Mercuriales reçues par e-mail", () => {
     expect((await establishmentPriceListInboxes(C.ctx, estC)).own).not.toBeNull();
     await disableEstablishmentPriceListInbox(C.ctx, estC);
     expect((await establishmentPriceListInboxes(C.ctx, estC)).own).toBeNull();
+  });
+
+  it("C13-073 : e-mail déjà traité ou adresse inondée, plus rien n'est téléchargé ; en-tête illisible rangé quand même", async () => {
+    const token = "flotmer2";
+    const [inbox] = await db
+      .insert(schema.priceListInboxes)
+      .values({ establishmentId: estC, token })
+      .onConflictDoNothing()
+      .returning();
+    const to = `boite+m-${token}@gmail.com`;
+    const now = new Date();
+    const first = mail(to, { messageId: `<${"x".repeat(600)}@test.local>`, subject: "Tarifs\0piégés" });
+    const entete = (messageId: string, tokens = [token]) => ({ messageId, tokens });
+    expect(await mailsToRead([entete(first.messageId), entete("<a>", []), entete("<b>", ["inconnu2"])], now)).toEqual([
+      true,
+      false,
+      false,
+    ]);
+    await processPriceListMail(first, now);
+    expect(await mailsToRead([entete(first.messageId), entete("<neuf>")], now)).toEqual([false, true]);
+
+    for (let i = 1; i < INBOX_MAILS_PER_DAY + 2; i++) await processPriceListMail(mail(to), now);
+    const rows = await db
+      .select({ subject: schema.priceListMails.subject })
+      .from(schema.priceListMails)
+      .where(eq(schema.priceListMails.inboxId, inbox!.id));
+    expect(rows).toHaveLength(INBOX_MAILS_PER_DAY);
+    expect(rows.map((r) => r.subject)).toContain("Tarifspiégés");
+    expect(await mailsToRead([entete("<neuf>")], now)).toEqual([false]);
+    // Le lendemain, l'adresse reçoit de nouveau.
+    expect(await mailsToRead([entete("<neuf>")], new Date(now.getTime() + 25 * 3_600_000))).toEqual([true]);
   });
 });

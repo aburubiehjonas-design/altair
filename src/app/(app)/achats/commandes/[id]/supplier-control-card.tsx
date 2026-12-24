@@ -1,3 +1,4 @@
+import { AskForm } from "@/components/ui/ask-form";
 import { PHONE_CARDS } from "@/components/ui/phone-cards";
 import { unitCount } from "@/lib/format/quantite";
 import { FormPending } from "@/components/ui/form-pending";
@@ -198,14 +199,18 @@ export function SupplierControlCard({
         {!bl.scan && <p className="text-sm text-muted">Aucun bon de livraison lu pour cette commande.</p>}
         {canScan && <DeliveryNoteForm orderId={orderId} hasScan={!!bl.scan} />}
         {canScan && bl.scan && (
-          <form action={removeDeliveryNoteScanAction} data-remove-note>
-            <FormPending />
+          <AskForm
+            action={removeDeliveryNoteScanAction}
+            data-remove-note
+            confirmLabel="Retirer"
+            message="Retirer ce bon de livraison ? Sa photo et les quantités lues sont effacées de la commande."
+          >
             <input type="hidden" name="id" value={orderId} />
             <input type="hidden" name="scan" value={bl.scan.id} />
             <Button type="submit" variant="ghost" size="sm" className="text-danger">
               Retirer ce bon de livraison
             </Button>
-          </form>
+          </AskForm>
         )}
       </div>
       {pl && (

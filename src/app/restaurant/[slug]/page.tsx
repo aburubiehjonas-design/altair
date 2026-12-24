@@ -1,3 +1,4 @@
+import { Fragment } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -15,6 +16,9 @@ type Props = { params: Promise<{ slug: string }> };
 /** « +33123456789 » → « 01 23 45 67 89 » (numéro français) ; autre format laissé tel quel. */
 const showPhone = (p: string) => (/^\+33\d{9}$/.test(p) ? `0${p.slice(3)}`.replace(/(\d{2})(?=\d)/g, "$1 ") : p);
 
+/** Description pour les moteurs : 200 caractères au plus, coupée entre deux mots. */
+const clip = (s: string) => (s.length <= 200 ? s : `${s.slice(0, 199).replace(/[\s,;:]+\S*$/, "")}…`);
+
 /** Une page en ligne est ouverte aux moteurs ; une page retirée répond 404. */
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params;
@@ -22,10 +26,11 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   if (!r) return { title: "Restaurant", robots: { index: false, follow: false } };
   const where = r.city ? ` à ${r.city}` : "";
   const what = r.cuisines.length ? `Restaurant ${r.cuisines.slice(0, 2).join(", ")}${where}` : `Restaurant${where}`;
-  const description = (
+  const kitchen = r.cuisines.length ? `, cuisine ${r.cuisines.slice(0, 2).join(", ").toLocaleLowerCase("fr-FR")}` : "";
+  const description = clip(
     r.description ??
-    `${r.name}, ${what.toLowerCase()} : carte, horaires, adresse${r.bookingToken ? " et réservation en ligne" : ""}.`
-  ).slice(0, 200);
+      `${r.name}, restaurant${where}${kitchen} : carte, horaires, adresse${r.bookingToken ? " et réservation en ligne" : ""}.`,
+  );
   const url = publicRestaurantUrl(r.slug);
   return {
     title: { absolute: `${r.name} · ${what}` },
@@ -117,9 +122,14 @@ export default async function RestaurantPage({ params }: Props) {
                     </th>
                     <td className="py-0.5">
                       {r.hours![d].length
-                        ? r
-                            .hours![d].map((s) => `${s.open.replace(":", " h ")} – ${s.close.replace(":", " h ")}`)
-                            .join(", ")
+                        ? r.hours![d].map((s, n) => (
+                            <Fragment key={s.open}>
+                              {n > 0 && ", "}
+                              <span className="whitespace-nowrap">
+                                {s.open.replace(":", " h ")} – {s.close.replace(":", " h ")}
+                              </span>
+                            </Fragment>
+                          ))
                         : "Fermé"}
                     </td>
                   </tr>
@@ -130,33 +140,38 @@ export default async function RestaurantPage({ params }: Props) {
             <p className="mt-2 text-sm text-muted">Horaires sur demande.</p>
           )}
         </div>
-        <div className="rounded-[var(--radius-card)] border border-border bg-surface p-4 shadow-xs text-sm">
-          <h2 className="font-semibold">Adresse et contact</h2>
-          {address && <p className="mt-2">{address}</p>}
-          {r.phone && (
-            <p className="mt-1">
-              <a href={`tel:${r.phone.replace(/\s/g, "")}`} className="text-accent hover:underline">
-                {showPhone(r.phone)}
-              </a>
-            </p>
-          )}
-          {r.website && (
-            <p className="mt-1 break-all">
-              <a href={r.website} rel="noopener" className="text-accent hover:underline">
-                {r.website.replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, "")}
-              </a>
-            </p>
-          )}
-          {r.links.length > 0 && (
-            <p className="mt-2 flex flex-wrap gap-x-3 gap-y-1">
-              {r.links.map(([k, u]) => (
-                <a key={k} href={u} target="_blank" rel="noopener noreferrer" className="text-accent hover:underline">
-                  {LINK_KEYS.find((l) => l.code === k)?.label.replace(/^Lien /, "") ?? k}
+        {(address || r.phone || r.website || r.links.length > 0) && (
+          <div
+            className="rounded-[var(--radius-card)] border border-border bg-surface p-4 shadow-xs text-sm"
+            data-contact
+          >
+            <h2 className="text-lead font-semibold">Adresse et contact</h2>
+            {address && <p className="mt-2">{address}</p>}
+            {r.phone && (
+              <p className="mt-1">
+                <a href={`tel:${r.phone.replace(/\s/g, "")}`} className="text-accent hover:underline">
+                  {showPhone(r.phone)}
                 </a>
-              ))}
-            </p>
-          )}
-        </div>
+              </p>
+            )}
+            {r.website && (
+              <p className="mt-1 break-all">
+                <a href={r.website} rel="noopener" className="text-accent hover:underline">
+                  {r.website.replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, "")}
+                </a>
+              </p>
+            )}
+            {r.links.length > 0 && (
+              <p className="mt-2 flex flex-wrap gap-x-3 gap-y-1">
+                {r.links.map(([k, u]) => (
+                  <a key={k} href={u} target="_blank" rel="noopener noreferrer" className="text-accent hover:underline">
+                    {LINK_KEYS.find((l) => l.code === k)?.label.replace(/^Lien /, "") ?? k}
+                  </a>
+                ))}
+              </p>
+            )}
+          </div>
+        )}
       </section>
 
       {r.allergenToken && (
@@ -168,11 +183,14 @@ export default async function RestaurantPage({ params }: Props) {
       )}
 
       <p className="mt-10 flex items-center gap-2 text-xs text-muted">
-        <AltairMark className="h-4 w-4" /> Page tenue à jour par le restaurant avec{" "}
-        <Link href="/decouvrir" prefetch={false} className="font-semibold text-fg hover:underline" data-propulse>
-          ALTAIR, le système des restaurants
-        </Link>
-        .
+        <AltairMark className="h-4 w-4 shrink-0" />
+        <span>
+          Page tenue à jour par le restaurant avec{" "}
+          <Link href="/decouvrir" prefetch={false} className="font-semibold text-fg hover:underline" data-propulse>
+            ALTAIR, le système des restaurants
+          </Link>
+          .
+        </span>
       </p>
     </main>
   );

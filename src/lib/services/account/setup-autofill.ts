@@ -41,28 +41,11 @@ import {
 
 type SupplierInput = z.input<typeof supplierSchema>;
 import { writeAudit } from "@/lib/services/core/audit";
+import { guessCourseOf } from "@/lib/recipes/course";
 import { DomainError, raisonLisible } from "@/lib/errors";
 
 export class AutofillError extends DomainError {}
 export type CourseCode = (typeof COURSES)[number]["code"];
-
-/** Catégorie de caisse → type de plat (indicatif, modifiable avant validation). */
-export function guessCourse(category: string | null, product: string): CourseCode {
-  const s = normalizeLabelKey(`${category ?? ""} ${product}`);
-  if (
-    /\b(desserts?|patisseries?|glaces?|sorbets?|tartes?|fondant|tiramisu|mousse|creme brulee|cafe gourmand)\b/.test(s)
-  )
-    return "dessert";
-  if (
-    /\b(boissons?|vins?|bieres?|cocktails?|softs?|cafes?|thes?|aperitifs?|digestifs?|eaux?|jus|sodas?|spiritueux|champagnes?|alcools?|chocolat chaud|expresso|cappuccino|pression)\b/.test(
-      s,
-    )
-  )
-    return "boisson";
-  if (/\b(entrees?|starters?|soupes?|veloutes?|salades? entree|tapas|a partager)\b/.test(s)) return "entree";
-  if (/\b(accompagnements?|garnitures?|frites|supplements?)\b/.test(s)) return "accompagnement";
-  return "plat";
-}
 
 export type MenuCandidate = {
   key: string;
@@ -132,7 +115,7 @@ export async function menuCandidates(ctx: AccessContext, dbx: DB = defaultDb): P
       label,
       code: r.code,
       category: r.category,
-      course: guessCourse(r.category, label),
+      course: guessCourseOf({ name: label, category: r.category, sellingPriceTtc: r.unit }),
       priceTtc: r.unit,
       vatRate: r.vatRate,
       quantity: "0",

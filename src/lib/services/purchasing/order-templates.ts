@@ -21,7 +21,7 @@ import {
 } from "@/lib/services/purchasing/orders";
 import { orderPack } from "@/lib/purchasing/pack-count";
 import { loadAccessContext } from "@/lib/services/core/access";
-import { dispatchNotification, membersWith } from "@/lib/services/core/notification-center";
+import { dispatchNotification, membersWith, onLeave } from "@/lib/services/core/notification-center";
 import { logged } from "@/lib/fallback";
 import { DomainError } from "@/lib/errors";
 import { parisHHMM } from "@/lib/team/clock";
@@ -388,6 +388,12 @@ export async function runOrderTemplates(now = new Date(), dbx: DB = defaultDb): 
         sql`(${T.lastPreparedOn} IS NULL OR ${T.lastPreparedOn} < ${day})`,
       ),
     );
+  // Seule la personne qui a créé la commande était prévenue : partie en congé, personne ne validait le brouillon et la
+  // livraison ne venait pas. Les autres responsables des achats du restaurant le sont alors aussi.
+  const recipients = async (t: (typeof due)[number]) =>
+    (await onLeave(dbx, t.organizationId, [{ id: t.createdBy }], now)).size
+      ? [t.createdBy, ...(await membersWith(dbx, t.organizationId, "purchases.manage", t.establishmentId, t.createdBy))]
+      : [t.createdBy];
   let prepared = 0;
   for (const t of due) {
     try {
@@ -411,8 +417,9 @@ export async function runOrderTemplates(now = new Date(), dbx: DB = defaultDb): 
       const r = await prepareFromTemplate(ctx, t.id, now, dbx);
       if (r.created) {
         prepared++;
+        const to = await recipients(t);
         await dbx.transaction(async (tx) =>
-          dispatchNotification(tx, t.organizationId, [t.createdBy], {
+          dispatchNotification(tx, t.organizationId, to, {
             category: "commandes",
             establishmentId: t.establishmentId,
             kind: "commande_recurrente",
@@ -430,9 +437,10 @@ export async function runOrderTemplates(now = new Date(), dbx: DB = defaultDb): 
         .where(eq(T.id, t.id))
         .catch(logged("order-templates", undefined));
       // Fournisseur archivé, plus aucun produit actif… : la personne l'apprend le matin même, pas au moment de la livraison.
+      const to = await recipients(t).catch(() => [t.createdBy]);
       await dbx
         .transaction(async (tx) =>
-          dispatchNotification(tx, t.organizationId, [t.createdBy], {
+          dispatchNotification(tx, t.organizationId, to, {
             category: "commandes",
             establishmentId: t.establishmentId,
             kind: "commande_recurrente",

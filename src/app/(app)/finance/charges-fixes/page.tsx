@@ -14,6 +14,8 @@ import {
   recurrenceLabel,
   shiftMonth,
 } from "@/lib/finance";
+import { LateSalesAlert } from "@/components/finance/late-sales";
+import { salesArrivals } from "@/lib/services/finance/forecast";
 import { fixedChargesOfMonth } from "@/lib/services/finance/fixed-charges";
 import { todayParis } from "@/lib/web/scope";
 import {
@@ -62,7 +64,10 @@ export default async function FixedChargesPage({
   // Résultat et Bénéfice. Avant, les charges du mois entier face au CA à date donnaient un autre résultat.
   const inProgress = fullMonth.from <= today && today < fullMonth.to;
   const period = inProgress ? { from: fullMonth.from, to: today } : fullMonth;
-  const data = await fixedChargesOfMonth(s.ctx, scope.establishmentIds, period);
+  const [data, arrivals] = await Promise.all([
+    fixedChargesOfMonth(s.ctx, scope.establishmentIds, period),
+    salesArrivals(s.ctx, scope.establishmentIds, period, today),
+  ]);
   const r = data.result;
   const canCreate = hasPermission(s.ctx, "expenses.create");
   const canDelete = hasPermission(s.ctx, "expenses.delete");
@@ -125,6 +130,13 @@ export default async function FixedChargesPage({
         </div>
       )}
 
+      <LateSalesAlert
+        {...arrivals}
+        fromBooks={r.revenueFromBooks === "all"}
+        names={
+          new Map(scope.establishments.filter((x) => scope.establishmentIds.includes(x.id)).map((x) => [x.id, x.name]))
+        }
+      />
       <section aria-label="Résultat du mois" className="grid gap-4 sm:grid-cols-3">
         <FigureCard figure={r.revenueHt} compact />
         <FigureCard figure={r.chargesHt} compact lowerIsBetter />
@@ -184,6 +196,8 @@ export default async function FixedChargesPage({
                         formatEUR(Money.of(v))
                       ) : d > today ? (
                         "·"
+                      ) : d === today ? (
+                        <span className="text-muted">En cours</span>
                       ) : (
                         <span className="text-muted">Aucune vente</span>
                       )}

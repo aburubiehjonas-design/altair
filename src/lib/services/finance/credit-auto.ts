@@ -46,18 +46,8 @@ export async function autoCreditFromReception(ctx: AccessContext, orderId: strin
   assertPermission(ctx, "purchases.manage");
   const s = await suggestionsFromOrder(ctx, orderId, dbx);
   if (!s) return null;
-  // Manquant livré plus tard (reliquat créé à la réception) : pas d'avoir pour ce manquant.
-  const [backorder] = await dbx
-    .select({ id: schema.purchaseOrders.id })
-    .from(schema.purchaseOrders)
-    .where(
-      and(
-        eq(schema.purchaseOrders.organizationId, ctx.organizationId),
-        eq(schema.purchaseOrders.backorderOfId, orderId),
-      ),
-    )
-    .limit(1);
-  const lines = backorder ? s.suggestions.filter((x) => x.reason !== "manquant") : s.suggestions;
+  // Manquant livré plus tard (reliquat créé à la réception) : déjà écarté des propositions.
+  const lines = s.suggestions;
   if (!lines.length) return null;
   const C = schema.creditRequests;
   const [existing] = await dbx
