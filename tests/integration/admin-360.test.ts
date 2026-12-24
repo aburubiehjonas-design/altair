@@ -22,6 +22,7 @@ import {
 } from "@/lib/services/platform/platform-accounts";
 import { PlatformAccessError, PlatformActionError, listPlatformOrganizations } from "@/lib/services/platform/platform";
 import { systemChecks } from "@/lib/services/platform/supervision";
+import { expireStaleMails } from "@/lib/services/core/mail";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 // Audit 360° chantier 14 (v0.901). Comptes fictifs, aucun e-mail réel.
@@ -284,5 +285,37 @@ describe("chiffres et supervision", () => {
     expect(conn.items).toEqual([expect.objectContaining({ label: "Café", organizationId: C.org.id })]);
     expect(conn.items![0]!.detail).toContain("Pennylane");
     expect(c.map((x) => x.code)).toEqual(expect.arrayContaining(["disque", "memoire", "charge"]));
+  });
+
+  it("client suspendu, connecteur débranché, e-mail abandonné : ni fausse alerte, ni oubli (C14-046)", async () => {
+    const O = schema.emailOutbox;
+    const IC = schema.integrationConnections;
+    const T = await makeTenant("Traiteur fictif");
+    const old = new Date(Date.now() - 2 * 3_600_000);
+    const mail = { organizationId: T.org.id, kind: "test", toEmail: "x@example.com", subject: "Test", text: "Test" };
+    await db.delete(O);
+    await db.delete(IC);
+    await db.insert(O).values([{ ...mail, createdAt: old }]);
+    await db.insert(IC).values({ organizationId: T.org.id, provider: "pennylane", status: "error" });
+    const read = async () => {
+      const c = await systemChecks(A.userId);
+      return ["emails", "connecteurs"].map((code) => c.find((x) => x.code === code)!.status);
+    };
+    expect(await read()).toEqual(["attention", "attention"]);
+    // Suspendu : ses e-mails attendent exprès, et personne ne peut rebrancher son connecteur.
+    await db.update(schema.organizations).set({ suspendedAt: new Date() }).where(eq(schema.organizations.id, T.org.id));
+    expect(await read()).toEqual(["ok", "ok"]);
+    await db.update(schema.organizations).set({ suspendedAt: null }).where(eq(schema.organizations.id, T.org.id));
+    // Débranché exprès après des échecs : plus une panne.
+    await db.update(IC).set({ status: "disabled", consecutiveFailures: 3 });
+    expect((await read())[1]).toBe("ok");
+    // Resté 7 jours en file puis abandonné par le planificateur : signalé, au lieu de disparaître.
+    await db.update(O).set({ createdAt: new Date(Date.now() - 7 * 86_400_000 - 60_000) });
+    expect(await expireStaleMails()).toBe(1);
+    const mails = (await systemChecks(A.userId)).find((x) => x.code === "emails")!;
+    expect(mails.status).toBe("attention");
+    expect(mails.items).toEqual([expect.objectContaining({ label: "Traiteur fictif" })]);
+    await db.update(O).set({ createdAt: new Date(Date.now() - 9 * 86_400_000) });
+    expect((await read())[0]).toBe("ok");
   });
 });

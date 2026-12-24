@@ -86,6 +86,14 @@ export function pairAssistanceVisits(rows: AssistanceLogRow[]): AssistanceVisit[
   return visits.reverse();
 }
 
+/** Durée affichée. Sans « Quitter » au journal, une visite de moins de 2 h peut encore être ouverte : ne pas la dire fermée. */
+export function assistanceDuration(v: Pick<AssistanceVisit, "startedAt" | "minutes">, now: Date = new Date()): string {
+  if (v.minutes !== null) return `${v.minutes} min`;
+  return now.getTime() - v.startedAt.getTime() < ASSISTANCE_MAX_MS
+    ? "Pas encore quittée (2 h au plus)"
+    : "Fermée au bout de 2 h (sans « Quitter »)";
+}
+
 /** SIREN (9 chiffres) ou SIRET (14 chiffres) lisible : « 123 456 789 » ou « 123 456 789 00012 » ; autre forme rendue telle quelle. */
 export function formatSiret(v: string): string {
   const d = v.replace(/\D/g, "");

@@ -1,5 +1,6 @@
 import { SubNav } from "@/components/shell/sub-nav";
 import { RegisterSubPages } from "@/components/shell/sub-pages";
+import { GoogleParentShown } from "./google-parent-shown";
 import { GoogleSubGroups } from "./google-sub-groups";
 import { AVIS_PAGES, GOOGLE_PAGES, REFERENCEMENT_PAGES } from "./google-pages";
 
@@ -22,6 +23,7 @@ export function GoogleSubNav() {
         register={false}
       />
       <RegisterSubPages label="Sections Google" items={GOOGLE_PAGES} />
+      <GoogleParentShown items={GOOGLE_PAGES} />
       <GoogleSubGroups />
     </>
   );

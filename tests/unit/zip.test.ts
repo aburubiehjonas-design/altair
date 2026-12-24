@@ -37,6 +37,44 @@ describe("ZIP : flux", () => {
     expect([...out["Établissement/Contrôles/fichier.pdf"]!]).toEqual([...pdf]);
     expect(strFromU8(out["index.csv"]!)).toBe("a;b\r\n1;2");
   });
+  it("gros CSV par morceaux : contenu exact, vraiment compressé (C10-021)", async () => {
+    const part = (i: number) =>
+      new TextEncoder().encode(
+        Array.from({ length: 4000 }, (_, k) => `${i};${k};${(i * 7919 + k * 104729) % 99991}`).join("\r\n") + "\r\n",
+      );
+    const all = Array.from({ length: 20 }, (_, i) => part(i));
+    async function* gen() {
+      yield {
+        name: "gros.csv",
+        parts: (async function* () {
+          yield* all;
+        })(),
+        compress: true,
+      };
+      yield { name: "vide.txt", bytes: new Uint8Array(0), compress: true };
+      yield { name: "fin.txt", bytes: new TextEncoder().encode("fin"), compress: true };
+    }
+    const zip = await collectStream(zipStream(gen()));
+    const out = unzipSync(zip);
+    expect(Buffer.from(out["gros.csv"]!).equals(Buffer.concat(all))).toBe(true);
+    expect(out["vide.txt"]).toHaveLength(0);
+    expect(strFromU8(out["fin.txt"]!)).toBe("fin");
+    expect(zip.length).toBeLessThan(Buffer.concat(all).length / 2);
+  });
+  it("téléchargement interrompu au milieu d'un CSV : la lecture s'arrête", async () => {
+    let closed = false;
+    async function* parts() {
+      try {
+        for (let i = 0; ; i++) yield new TextEncoder().encode(`${i};${Math.imul(i, 2654435761)}\r\n`.repeat(5000));
+      } finally {
+        closed = true;
+      }
+    }
+    const reader = zipStream([{ name: "sans-fin.csv", parts: parts(), compress: true }]).getReader();
+    for (let i = 0; i < 3; i++) expect((await reader.read()).done).toBe(false);
+    await reader.cancel();
+    expect(closed).toBe(true);
+  });
   it("archive vide valide", async () => {
     expect(Object.keys(unzipSync(await collectStream(zipStream([]))))).toEqual([]);
   });
