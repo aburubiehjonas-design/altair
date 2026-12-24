@@ -17,7 +17,15 @@ export const GESTION_GUIDES: readonly HelpGuide[] = [
     open: "Pennylane",
     needs: ["bank.view", "connect.manage"],
     words: ["pennylane", "comptabilité", "clé API", "jeton", "connexion", "banque"],
-    pages: ["/banque", "/finance", "/finance/comptable", "/administration/connexions", "/finance/factures"],
+    pages: [
+      "/connect",
+      "/connect/*",
+      "/banque",
+      "/finance",
+      "/finance/comptable",
+      "/administration/connexions",
+      "/finance/factures",
+    ],
   },
   {
     slug: "relier-la-caisse",
@@ -34,7 +42,7 @@ export const GESTION_GUIDES: readonly HelpGuide[] = [
     open: "Caisse Cashpad",
     needs: ["sales.view", "connect.manage"],
     words: ["caisse", "cashpad", "ventes", "chiffre d'affaires", "ticket", "connexion"],
-    pages: ["/ventes", "/administration/connexions", "/ventes/analyse"],
+    pages: ["/connect", "/connect/*", "/ventes", "/administration/connexions", "/ventes/analyse"],
   },
   {
     slug: "importer-les-ventes",
@@ -317,7 +325,15 @@ export const GESTION_GUIDES: readonly HelpGuide[] = [
     open: "Connexions",
     needs: ["connect.manage"],
     words: ["google", "facebook", "instagram", "connexion", "compte", "relier", "meta"],
-    pages: ["/instagram", "/facebook", "/reputation/fiche", "/marketing-aujourdhui", "/referencement"],
+    pages: [
+      "/connect",
+      "/connect/*",
+      "/instagram",
+      "/facebook",
+      "/reputation/fiche",
+      "/marketing-aujourdhui",
+      "/referencement",
+    ],
   },
   {
     slug: "envoyer-une-newsletter",
@@ -684,7 +700,7 @@ export const GESTION_GUIDES: readonly HelpGuide[] = [
     area: "finance",
     title: "Demander un chiffre avec ses mots",
     steps: [
-      "Tapez votre question : « Combien avons-nous fait hier ? »",
+      "Touchez une question proposée, ou tapez la vôtre.",
       "Lisez la réponse, son calcul et sa source.",
       "Touchez une des questions suivantes pour aller plus loin.",
     ],
@@ -1004,7 +1020,7 @@ export const GESTION_GUIDES: readonly HelpGuide[] = [
     steps: [
       "Choisissez la période en haut.",
       "Lisez le classement : ventes, ticket moyen et ventes par heure.",
-      "Un nom de caisse mal relié ? Choisissez le bon salarié, puis touchez « Enregistrer ».",
+      "Un nom de caisse mal relié ? Un responsable choisit le bon salarié, puis touche « Enregistrer ».",
     ],
     tip: "C'est une estimation, pas une évaluation officielle du salarié.",
     href: "/ventes/serveurs",
