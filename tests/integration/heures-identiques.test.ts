@@ -149,7 +149,8 @@ describe("mêmes heures partout", () => {
 
     // Semaine du planning : le service reste affiché, avec son alerte, mais ses heures ne sont plus dans « Prévu ».
     const week = await getWeek(A.ctx, est, "2026-07-06");
-    expect(week.rows[0]).toMatchObject({ minutes: 300 });
+    // 35 h moins un jour d'arrêt : 28 h attendues, le même calcul que le cumul (C02-049).
+    expect(week.rows[0]).toMatchObject({ minutes: 300, dueMinutes: 28 * 60, diffMinutes: 300 - 28 * 60 });
     expect(week.rows[0]!.shifts).toHaveLength(2);
     expect(week.plannedMinutes).toBe(300);
     expect(week.alerts.some((x) => x.message.includes("malgré : Arrêt maladie"))).toBe(true);

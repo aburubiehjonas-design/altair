@@ -866,6 +866,13 @@ async function fullWeek(ctx: AccessContext, establishmentId: string, anyDate: st
     const contractMinutes = contract?.weeklyHours
       ? Math.round(Number(new D(contract.weeklyHours).times(60).toFixed(0)))
       : null;
+    // Heures attendues cette semaine : contrat au prorata des jours, moins les congés et arrêts, comme le cumul (C02-049).
+    const due = weekDue(
+      days,
+      (d) => byDay[d] ?? undefined,
+      allAbsences.filter((a) => a.employeeId === e.id),
+    );
+    const dueMinutes = contractMinutes === null || due === "inconnu" ? null : due;
     return {
       employee: e,
       contract,
@@ -874,7 +881,8 @@ async function fullWeek(ctx: AccessContext, establishmentId: string, anyDate: st
       absences: absences.filter((a) => a.employeeId === e.id),
       minutes,
       contractMinutes,
-      diffMinutes: contractMinutes === null ? null : minutes - contractMinutes,
+      dueMinutes,
+      diffMinutes: dueMinutes === null ? null : minutes - dueMinutes,
       rate,
       realMinutes,
       meals,
@@ -2715,6 +2723,29 @@ export async function monthPlanningXlsx(
   };
 }
 
+/**
+ * Heures attendues d'un salarié sur une semaine : contrat de chaque jour (avenant en milieu de semaine : C02-027), moins les
+ * congés, maladies, formations… au même crédit que la bande d'heures (1/5 de semaine par jour, 5 jours au plus, jamais le
+ * dimanche ; un congé du mercredi au dimanche ne dispense donc pas du lundi et du mardi, C02-029).
+ * Null sans contrat cette semaine-là ; « inconnu » si la durée du contrat n'est pas saisie.
+ */
+function weekDue(
+  days: string[],
+  contractOn: (day: string) => { weeklyHours: string | null } | undefined,
+  absences: { date: string; kind: string; part: string }[],
+): number | null | "inconnu" {
+  const week = contractWeek(
+    days.map((date) => {
+      const c = contractOn(date);
+      return { date, weeklyMinutes: c && (c.weeklyHours ? Math.round(Number(c.weeklyHours) * 60) : null) };
+    }),
+  );
+  if (week.unknown.size) return "inconnu";
+  if (week.base === null) return null;
+  const excused = paidAbsenceTenths(absences.filter((a) => CONTRACT_EXEMPT_ABSENCE_KINDS.has(a.kind)));
+  return Math.max(0, week.base - Math.round([...excused].reduce((n, [d, t]) => n + week.credit(d, t), 0)));
+}
+
 /* ───────────── Compteurs de la colonne salarié : cumul d'heures depuis le 1er janvier ───────────── */
 
 type YearDone = { byWeek: Map<string, number>; first: string | null };
@@ -3011,24 +3042,17 @@ export async function cumulativeBalances(
     // Semaine par semaine, chaque jour avec son contrat (avenant en milieu de semaine : C02-027).
     for (let m = mondayOf(first); m <= monday; m = addDays(m, 7)) {
       const days = weekDates(m).filter((d) => d >= yearStart && d <= sunday);
-      const week = contractWeek(
-        days.map((date) => {
-          const c = own.find((x) => isActiveOn(x, date));
-          return { date, weeklyMinutes: c && (c.weeklyHours ? Math.round(Number(c.weeklyHours) * 60) : null) };
-        }),
+      const due = weekDue(
+        days,
+        (d) => own.find((c) => isActiveOn(c, d)),
+        days.flatMap((d) => myAbs.get(d) ?? []),
       );
-      if (week.unknown.size) {
+      if (due === "inconnu") {
         unknown = true;
         break;
       }
-      if (week.base === null) continue;
+      if (due === null) continue;
       since ??= days.find((d) => own.some((c) => isActiveOn(c, d))) ?? null;
-      // Congés, maladie, formation… : même crédit que la bande d'heures (1/5 de semaine par jour, 5 jours au plus, jamais le
-      // dimanche). Un congé du mercredi au dimanche ne dispense donc plus du lundi et du mardi (C02-029).
-      const excused = paidAbsenceTenths(
-        days.flatMap((d) => myAbs.get(d) ?? []).filter((a) => CONTRACT_EXEMPT_ABSENCE_KINDS.has(a.kind)),
-      );
-      const due = Math.max(0, week.base - Math.round([...excused].reduce((n, [d, t]) => n + week.credit(d, t), 0)));
       total += (myDone.get(m) ?? 0) - due;
     }
     out.set(id, unknown || !since ? null : { minutes: total, since });
