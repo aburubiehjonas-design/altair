@@ -1,5 +1,6 @@
 import { FormPending } from "@/components/ui/form-pending";
 import type { Metadata } from "next";
+import { ownKey } from "@/lib/web/params";
 import Link from "next/link";
 import { FilterChips } from "@/components/ui/filter-chips";
 import { requirePage } from "@/lib/auth/session";
@@ -291,7 +292,8 @@ export default async function InvoicesPage({
   const neverRead = await neverReadInPennylane(s.ctx, scope.establishmentIds);
   const unknown = neverRead.length > 0 && neverRead.length === scope.establishmentIds.length;
   const back = q(filter);
-  const pl = typeof sp.pl === "string" ? (PL_MESSAGES[sp.pl] ?? null) : null;
+  const plKey = ownKey(PL_MESSAGES, sp.pl);
+  const pl = plKey ? PL_MESSAGES[plKey]! : null;
 
   return (
     <>

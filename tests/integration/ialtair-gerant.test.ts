@@ -81,7 +81,7 @@ beforeAll(async () => {
       rowCount: 6,
       totalHt: "0",
       totalTtc: "0",
-      periodFrom: "2026-01-10",
+      periodFrom: "2026-01-05",
       periodTo: "2026-12-23",
       status: "completed",
       importedBy: A.ctx.userId,
@@ -90,7 +90,7 @@ beforeAll(async () => {
   await db.insert(schema.salesEntries).values(
     (
       [
-        ["2026-01-10", "Steak", "10", "500.00"],
+        ["2026-01-05", "Steak", "10", "500.00"],
         ["2026-05-02", "Steak", "10", "700.00"],
         // Deux dimanches et deux jours de semaine.
         ["2026-12-13", "Steak", "2", "100.00"],
