@@ -69,7 +69,7 @@ export async function saveXhsPostAction(input: XhsPostInput): Promise<FormState>
 export async function approveXhsAction(_p: FormState, f: FormData): Promise<FormState> {
   f = asForm(f);
   return run(async (s) => {
-    await approveXhsPost(s.ctx, str(f, "id"));
+    await approveXhsPost(s.ctx, str(f, "id"), undefined, undefined, str(f, "vue"));
     return "Validée.";
   });
 }

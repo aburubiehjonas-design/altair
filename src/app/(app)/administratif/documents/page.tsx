@@ -218,7 +218,11 @@ function Piece({
         </summary>
         <div className="border-t border-border bg-surface-2/40 px-4 py-3">
           <p className="text-xs text-muted">
-            {held ? `Tenu dans : ${p.sourceLabel}. Rien à déposer ici, l'état se met à jour tout seul.` : p.hint}
+            {p.source === "registre"
+              ? "Tenu dans ALTAIR. Un ancien registre en PDF se dépose aussi : le contrôleur reçoit les deux."
+              : held
+                ? `Tenu dans : ${p.sourceLabel}. Rien à déposer ici, l'état se met à jour tout seul.`
+                : p.hint}
           </p>
           {p.docs.length > 0 && (
             <ul className="divide-y divide-border">
@@ -246,6 +250,14 @@ function Piece({
                   {!p.docs.length ? "Déposer" : def.many ? "Ajouter un fichier" : "Remplacer"}
                 </Link>
               )
+            )}
+            {p.source === "registre" && manage && (
+              <Link
+                href={`/administratif/documents?e=${est}&piece=${p.code}#deposer`}
+                className={linkButton("secondary")}
+              >
+                Déposer l'ancien registre
+              </Link>
             )}
           </div>
         </div>
@@ -410,7 +422,7 @@ export default async function DocumentsPage({
           families={FAMILIES.map((f) => ({
             label: f.label,
             pieces: b.pieces
-              .filter((x) => x.family === f.code && x.source === "document")
+              .filter((x) => x.family === f.code && (x.source === "document" || x.source === "registre"))
               .map((x) => ({
                 code: x.code,
                 label: x.label,

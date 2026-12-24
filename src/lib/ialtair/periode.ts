@@ -179,7 +179,7 @@ export function lirePeriode(texte: string, today: string, futur = false): Period
   m =
     has(
       `(?:de |d |du mois de |du mois d |entre |depuis )(?:debut |fin )?(${M})(?: (20\\d\\d))? (?:a|et|au mois de|jusqu a|jusqu en) (?:fin |debut )?(${M})(?: (20\\d\\d))?`,
-    ) ?? has(`(${M})(?: (20\\d\\d))?(?: (?:${M}))? (${M})(?: (20\\d\\d))?`);
+    ) ?? has(`(${M})(?: (20\\d\\d))?(?: (?:${M}))? (?:a |au |jusqu a |jusqu en )?(${M})(?: (20\\d\\d))?`);
   if (m && m[1] !== m[3]) {
     const fin = moisNomme(m[3]!, m[4]);
     let debut = moisNomme(m[1]!, m[2] ?? m[4]);
@@ -206,6 +206,23 @@ export function lirePeriode(texte: string, today: string, futur = false): Period
       : annee(today) - (futur || (weekOf(`${annee(today)}-12-25`).from <= today && !AN_DERNIER.test(texte)) ? 0 : 1);
     const s = weekOf(addDaysIso(`${y}-12-25`, m[1] === "avant " ? -7 : m[1] ? 7 : 0));
     return faire("semaine", s, `la semaine du ${frCourt(s.from)}`);
+  }
+  // La fête des mères : dernier dimanche de mai, ou premier de juin si c'est la Pentecôte. Celle des pères : 3e de juin.
+  m = has("fete des (meres?|peres?)(?: (20\\d\\d))?");
+  if (m) {
+    const dimanche = (d: string) => addDaysIso(d, -((rangJour(d) + 1) % 7));
+    const le = (y: number) => {
+      if (m![1]!.startsWith("p")) return dimanche(`${y}-06-21`);
+      const mai = dimanche(`${y}-05-31`);
+      return mai === addDaysIso(easterSunday(y), 49) ? addDaysIso(mai, 7) : mai;
+    };
+    let y = m[2] ? Number(m[2]) : annee(today);
+    if (!m[2]) {
+      if (AN_DERNIER.test(texte)) y -= 1;
+      else if (futur) y += le(y) < today ? 1 : 0;
+      else y -= le(y) > today ? 1 : 0;
+    }
+    return jour(le(y), fr(le(y)));
   }
   // Pâques, l'Ascension et la Pentecôte changent de date chaque année.
   m = has("(paques|ascension|pentecote)(?: (20\\d\\d))?");
@@ -308,16 +325,18 @@ export function lirePeriode(texte: string, today: string, futur = false): Period
   m = has(`(debut|mi|fin|milieu)(?: du mois)?(?: de| d)? (${M})(?: (20\\d\\d))?`);
   if (m && !futur) {
     const { from, to } = moisNomme(m[2]!, m[3]);
-    if (to < today)
-      return m[1] === "debut"
-        ? plage(from, addDaysIso(from, 9))
+    const [de, a] =
+      m[1] === "debut"
+        ? [from, addDaysIso(from, 9)]
         : m[1] === "fin"
-          ? plage(addDaysIso(from, 20), to)
-          : plage(addDaysIso(from, 10), addDaysIso(from, 19));
+          ? [addDaysIso(from, 20), to]
+          : [addDaysIso(from, 10), addDaysIso(from, 19)];
+    // « Mi-décembre » le 24 décembre : ces dix jours sont déjà passés, même si le mois ne l'est pas.
+    if (a < today) return plage(de, a);
   }
   // Une saison : la plus récente déjà commencée, ou la prochaine pour une prévision.
   m = has(
-    "(?:l |cet |cette |au |le |ce |en |d |du )(ete|hiver|printemps|automne)(?: (20\\d\\d))?(?! (?:prochain|meteo))",
+    "(?:l |cet |cette |au |le |ce |en |d |du |ca |ventes |couverts )(ete|hiver|printemps|automne)(?: (20\\d\\d))?(?! (?:prochain|meteo))",
   );
   if (m && !has("(?:a|ont|avait|avoir|aurait) ete")) {
     const [de, a] = {
@@ -337,12 +356,26 @@ export function lirePeriode(texte: string, today: string, futur = false): Period
     }
     return plage(de1(y).from, de1(y).to);
   }
+  // « Semaines 47 et 48 », « S47 à S49 » : toutes ces semaines, et non la dernière nommée.
+  m = has(
+    "semaines? (\\d{1,2})(?: (20\\d\\d))?(?: (?:a|au|et|jusqu a))?(?: la)?(?: semaine)? (\\d{1,2})(?: (?:de |en )?(20\\d\\d))?(?= $)",
+  );
+  if (m && [m[1], m[3]].every((n) => Number(n) >= 1 && Number(n) <= 53) && Number(m[1]) < Number(m[3])) {
+    const du = (y: number, n: string) => addDaysIso(weekOf(`${y}-01-04`).from, (Number(n) - 1) * 7);
+    const dite = m[4] ?? m[2];
+    let y = dite ? Number(dite) : annee(today);
+    if (!dite && !futur && du(y, m[1]!) > today) y -= 1;
+    if (!dite && futur && addDaysIso(du(y, m[3]!), 6) < today) y += 1;
+    return plage(du(y, m[1]!), addDaysIso(du(y, m[3]!), 6));
+  }
   // « La semaine 48 » : numéro de semaine du calendrier.
   m = has("semaine (?:numero |no |n )?(\\d{1,2})(?: (?:de |en )?(20\\d\\d))?(?= $)");
   if (m && Number(m[1]) >= 1 && Number(m[1]) <= 53) {
     const lundi = (y: number) => addDaysIso(weekOf(`${y}-01-04`).from, (Number(m![1]) - 1) * 7);
     let y = m[2] ? Number(m[2]) : annee(today);
     if (!m[2] && !futur && lundi(y) > today) y -= 1;
+    // « Prévision semaine 2 » en décembre : celle de janvier prochain.
+    if (!m[2] && futur && addDaysIso(lundi(y), 6) < today) y += 1;
     return faire("semaine", weekOf(lundi(y)), `la semaine ${m[1]} de ${y}`);
   }
   // « Il y a deux semaines » : cette semaine-là. « Il y a 3 jours » : ce jour-là.
@@ -429,7 +462,8 @@ export function lirePeriode(texte: string, today: string, futur = false): Period
   }
 
   // Plages : « du 1er au 15 novembre », « entre le 01/11 et le 15/11 », « depuis le 3 décembre ».
-  m = has(`(?:du|de|entre)(?: le)? ${DATE} (?:au|a|et)(?: le)? ${DATE}`);
+  // « 1/12 au 15/12 », « 01/12 15/12 » : les deux dates sans « du » ni « entre » aussi.
+  m = has(`(?:(?:du|de|entre)(?: le)? )?${DATE}(?: (?:au|a|et|jusqu au))?(?: le)? ${DATE}`);
   if (m) {
     const a = lireDate(m.slice(1, 7), today, futur),
       b = lireDate(m.slice(7, 13), today, futur);
@@ -454,6 +488,15 @@ export function lirePeriode(texte: string, today: string, futur = false): Period
   if (m) {
     const a = dernierJour(m[1]!, today);
     return faire("plage", { from: a, to: today }, `depuis ${m[1]}`);
+  }
+
+  // « Les 15 prochains jours », « 3 prochains mois » : à partir d'aujourd'hui.
+  m = has(`(${NB}) (?:prochaine?s?) (jour|semaine|mois)s?`) ?? has(`(?:prochaine?s?) (${NB}) (jour|semaine|mois)s?`);
+  if (m) {
+    const n = nombre(m[1]!);
+    const jours = n * (m[2] === "mois" ? 30 : m[2] === "semaine" ? 7 : 1);
+    if (n >= 1 && jours <= 400)
+      return faire("plage", { from: today, to: addDaysIso(today, jours - 1) }, `les ${jours} prochains jours`);
   }
 
   // « 7 derniers jours », « les 3 derniers mois », « deux dernières semaines ».
@@ -588,6 +631,12 @@ export function lirePeriode(texte: string, today: string, futur = false): Period
     const fin = futur ? prochainJour(m[2]!, debut, false) : dernierJour(m[2]!, today);
     return faire("plage", { from: debut, to: fin }, `du ${m[1]} au ${m[2]}`);
   }
+  // « Lundi mardi », « samedi et dimanche » : deux jours qui se suivent.
+  m = has(`(${J})(?: dernier| prochain)?(?: et)? (${J})(?: (?:dernier|passe|prochain))?`);
+  if (m && (JOURS.indexOf(m[1] as never) + 1) % 7 === JOURS.indexOf(m[2] as never)) {
+    const b = futur ? addDaysIso(prochainJour(m[1]!, today, false), 1) : dernierJour(m[2]!, today);
+    return faire("plage", { from: addDaysIso(b, -1), to: b }, `${m[1]} et ${m[2]}`);
+  }
   m = has(`(${J})(?: (dernier|passe|prochain))?`);
   if (m) {
     const nom = m[1]!;
@@ -629,10 +678,10 @@ export function lirePeriode(texte: string, today: string, futur = false): Period
   return null;
 }
 
-const MOTS_DE_PERIODE = new Set([
+export const MOTS_DE_PERIODE = new Set([
   ...MOIS,
   ...JOURS,
-  ..."et puis pour en a au aux sur dans le la les l ce cet cette ci du de d des semaine semaines mois jour jours an annee trimestre week end hier avant apres demain veille lendemain aujourd hui celle celui dernier derniere derniers dernieres prochain prochaine passe passee precedent precedente suivant suivante qui vient meme debut fin 1er entre depuis premiere deuxieme seconde quinzaine mi il y ete hiver printemps automne rentree premiers premieres troisieme quatrieme paques ascension pentecote noel".split(
+  ..."et puis pour en a au aux sur dans le la les l ce cet cette ci du de d des semaine semaines mois jour jours an annee trimestre week end hier avant apres demain veille lendemain aujourd hui celle celui dernier derniere derniers dernieres prochain prochaine passe passee precedent precedente suivant suivante qui vient meme debut fin 1er entre depuis premiere deuxieme seconde quinzaine mi il y ete hiver printemps automne rentree premiers premieres troisieme quatrieme paques ascension pentecote noel fete meres mere peres pere".split(
     " ",
   ),
 ]);

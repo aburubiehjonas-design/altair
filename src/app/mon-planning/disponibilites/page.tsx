@@ -1,10 +1,9 @@
-import Link from "next/link";
-import { ChevronLeft } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { WEEKDAY_LABELS, getMyAvailability } from "@/lib/services/team/employee-file";
 import { EmptyState } from "@/components/ui/primitives";
 import { AvailabilityForm } from "@/app/(app)/equipe/[id]/fiche-forms";
 import { saveMyAvailabilityAction } from "../espace-actions";
+import { BackLink } from "@/components/team/my-space/back-link";
 
 export const metadata = { title: "Mes disponibilités" };
 
@@ -14,12 +13,7 @@ export default async function MyAvailabilityPage() {
   const days = await getMyAvailability(s.ctx);
   return (
     <>
-      <Link
-        href="/mon-planning/moi"
-        className="-mt-3 inline-flex min-h-11 items-center gap-1 pr-3 text-sm text-muted hover:text-fg"
-      >
-        <ChevronLeft className="h-4 w-4" aria-hidden /> Moi
-      </Link>
+      <BackLink href="/mon-planning/moi">Moi</BackLink>
       <h1 className="text-h3 font-bold tracking-[-0.02em] text-fg">Mes disponibilités</h1>
       <p className="mb-4 text-sm text-muted">
         Chaque semaine, du lundi au dimanche. Votre responsable les voit sur votre fiche et un rappel s&apos;affiche au

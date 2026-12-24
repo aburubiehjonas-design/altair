@@ -28,12 +28,12 @@ const WJ = "\u2060";
 export const frShown = (s: string): string =>
   fr(s).replace(/(?<![\p{L}-])\p{L}{1,6}(?:-\p{L}{1,5}){1,2}(?![\p{L}-])/gu, (w) => w.replaceAll("-", `${WJ}-${WJ}`));
 
-/** Même règle dans un titre ou un chapeau écrit en JSX. */
-export function frNode(node: ReactNode): ReactNode {
+/** Même règle dans un texte écrit en JSX. `regle` : `fr` pour un texte juridique, où une adresse doit rester copiable. */
+export function frNode(node: ReactNode, regle: (s: string) => string = frShown): ReactNode {
   return Children.map(node, (c) => {
-    if (typeof c === "string") return frShown(c);
+    if (typeof c === "string") return regle(c);
     if (!isValidElement(c)) return c;
     const el = c as ReactElement<{ children?: ReactNode }>;
-    return el.props.children === undefined ? el : cloneElement(el, undefined, frNode(el.props.children));
+    return el.props.children === undefined ? el : cloneElement(el, undefined, frNode(el.props.children, regle));
   });
 }

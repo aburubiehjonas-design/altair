@@ -1,12 +1,13 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowRight, ChevronLeft } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { SALARIE_ANSWERS, SALARIE_GUIDES, searchHelp } from "@/lib/help";
 import { Fold } from "@/components/help/fold";
 import { HelpSearch } from "@/components/help/search-box";
 import { GuideSteps } from "@/components/help/steps";
 import { buttonClass } from "@/components/ui/primitives";
+import { BackLink } from "@/components/team/my-space/back-link";
 
 export const metadata: Metadata = { title: "Aide" };
 
@@ -28,12 +29,7 @@ export default async function MyHelpPage({
   const ask = `/idees?${new URLSearchParams({ depuis: "/mon-planning/aide", type: "question", ...(q ? { sujet: q } : {}) })}`;
   return (
     <div className="max-w-2xl">
-      <Link
-        href="/mon-planning/moi"
-        className="-ml-1 mb-1 inline-flex min-h-11 items-center gap-1 text-sm font-medium text-muted"
-      >
-        <ChevronLeft className="h-4 w-4" aria-hidden /> Moi
-      </Link>
+      <BackLink href="/mon-planning/moi">Moi</BackLink>
       <h1 className="mb-4 text-h3 font-bold tracking-[-0.02em] text-fg">Aide</h1>
       <HelpSearch q={q} action="/mon-planning/aide" placeholder="Ex. poser un congé" />
       {hits?.missing && (

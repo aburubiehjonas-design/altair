@@ -16,6 +16,8 @@ import { addQuote, pendingQuotes } from "@/lib/services/compliance/maintenance-r
 import { addRegisterEntry } from "@/lib/services/compliance/registers";
 import { adminBoard } from "@/lib/services/administratif/administratif-board";
 import { maintenanceTodos, runMaintenanceReminders } from "@/lib/services/administratif/administratif-entretien";
+import { addSafetyDevice } from "@/lib/services/administratif/administratif-registre";
+import { saveDuerpRisk, saveDuerpUnit } from "@/lib/services/compliance/compliance-duerp";
 import { runSafetyReminders, safetyTodos } from "@/lib/services/administratif/administratif-securite";
 import { saveSheetAction } from "@/app/(app)/administratif/pannes/actions";
 import { todayParis } from "@/lib/web/scope";
@@ -92,6 +94,59 @@ describe("échéances annoncées à l'avance", () => {
     expect((await adminBoard(A.ctx, est.id, { only: ["secu"] })).pieces[0]!.state).toBe("pret");
     expect(await runSafetyReminders(now, 11)).toBe(0);
     expect(await runSafetyReminders(at(8), 11)).toBe(1);
+  });
+});
+
+describe("ce qui n'était jamais rappelé", () => {
+  const place = async (name: string) => {
+    const co = await createCompany(A.ctx, { legalName: `${name} SAS` });
+    return { id: (await createEstablishment(A.ctx, { companyId: co.id, name })).id, name };
+  };
+  const todo = async (e: { id: string; name: string }, today = T) =>
+    (await safetyTodos(A.ctx, e, { rh: true, multi: false, today })).map((t) => [t.title, t.detail, t.level]);
+
+  it("C06-112 : action du document unique annoncée avant sa date, puis en retard", async () => {
+    const e = await place("Bistrot Actions");
+    const unit = await saveDuerpUnit(A.ctx, { establishmentId: e.id, name: "Cuisine" });
+    await saveDuerpRisk(A.ctx, {
+      unitId: unit.id,
+      hazard: "chute",
+      situation: "Sol mouillé",
+      plannedAction: "Poser un tapis",
+      actionDue: day(20),
+    });
+    const fr = day(20).split("-").reverse().join("/");
+    expect(await todo(e, day(-11))).toEqual([]);
+    expect(await todo(e)).toEqual([["Action de prévention à prévoir", `Poser un tapis, pour le ${fr}`, "semaine"]]);
+    expect((await todo(e, day(21)))[0]).toEqual(["Action de prévention en retard", "Poser un tapis", "urgent"]);
+  });
+
+  it("C06-113 : extincteur installé depuis plus d'un an sans aucun contrôle noté", async () => {
+    const e = await place("Bistrot Extincteurs");
+    const add = (installedOn: string | null) =>
+      addSafetyDevice(A.ctx, { establishmentId: e.id, kind: "extincteur", location: "Cuisine", installedOn });
+    // Neuf, ou sans date : rien n'est supposé.
+    await add(day(-30));
+    await add(null);
+    expect(await todo(e)).toEqual([]);
+    await add(day(-400));
+    const old = day(-400).split("-").reverse().join("/");
+    expect(await todo(e)).toEqual([
+      [
+        expect.stringMatching(/extincteurs : jamais noté au registre$/),
+        `extincteur, installation le ${old}`,
+        "semaine",
+      ],
+    ]);
+    // La cloche regarde aussi un restaurant qui n'a encore que des moyens de secours.
+    await runSafetyReminders(now, 11);
+    expect((await bell("securite_a_jour")).some((n) => n.title.startsWith(e.name))).toBe(true);
+    await addRegisterEntry(
+      A.ctx,
+      { establishmentId: e.id, kind: "controle", topic: "extincteurs", performedOn: day(-5), result: "conforme" },
+      T,
+    );
+    expect(await todo(e)).toEqual([]);
   });
 });
 

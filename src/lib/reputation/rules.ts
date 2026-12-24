@@ -3,8 +3,9 @@
  * Règles pures, sans base de données. Publication sur Google seulement par la publication automatique (v0.132, ADR-141),
  * une fois l'accès à l'API Business Profile accordé par Google (K-221) ; ailleurs, la réponse se copie.
  */
-import { aLieu } from "@/lib/format/lieu";
-import Papa from "papaparse";
+import { aLieu, deLieu } from "@/lib/format/lieu";
+import { personalize } from "@/lib/marketing/rules";
+import { parseCsvRecords } from "@/lib/imports/csv-records";
 import { z } from "zod";
 import { D } from "@/lib/finance";
 import { findForbiddenWords, normalizeWord } from "./words";
@@ -407,9 +408,27 @@ const THEME_PHRASE_EN: Record<ReviewTheme, string> = {
 const joinEn = (xs: string[]) =>
   xs.length <= 1 ? xs.join("") : `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`;
 
-export const firstNameOf = (author: string | null) => {
-  const first = author?.trim().split(/\s+/)[0];
-  return first && !/anonyme|utilisateur|client|anonymous|guest|user/i.test(first) ? first : null;
+/** Mots qui ouvrent un pseudonyme, un titre ou un nom d'entreprise : jamais un prénom. */
+const NOT_A_FIRST_NAME =
+  /^(?:m|mr|mrs|ms|mme|mlle|monsieur|madame|mademoiselle|dr|docteur|le|la|les|l|un|une|des|du|de|the|a|famille|family|restaurant|hotel|hôtel|agence|societe|société|sarl|sas|local|guide|google)$/i;
+const isUpper = (w: string) => w.length > 1 && !/\p{Ll}/u.test(w);
+/**
+ * Prénom de l'auteur d'un avis, ou null quand rien n'y ressemble. « LE GALL Pierre » → Pierre, « MARIE » → Marie ;
+ * « M. Dupont », « J. Martin », « jean75 », « La gourmande » → null : « Bonjour, » vaut mieux que « Bonjour M., » (C04-137).
+ */
+export const firstNameOf = (author: string | null): string | null => {
+  const words = (author ?? "")
+    .replace(/[^\p{L}\p{M}\p{N}\s.'’_@-]+/gu, " ")
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean);
+  // Nom de famille en capitales écrit d'abord : le prénom est le premier mot en minuscules.
+  const mixed = words.find((w) => /^\p{Lu}[\p{Ll}\p{M}]+(?:[-'’]\p{L}+)*$/u.test(w));
+  const first = words[0] && isUpper(words[0]) && !words[0].endsWith(".") && mixed ? mixed : words[0];
+  if (!first || !/^\p{L}[\p{L}\p{M}]+(?:[-'’][\p{L}\p{M}]+)*$/u.test(first)) return null;
+  if (NOT_A_FIRST_NAME.test(first) || /anonyme|utilisateur|client|anonymous|guest|user/i.test(first)) return null;
+  const base = isUpper(first) ? first.toLocaleLowerCase("fr-FR") : first;
+  return base.replace(/(^|-)(\p{Ll})/gu, (_, sep: string, c: string) => sep + c.toLocaleUpperCase("fr-FR"));
 };
 
 type BodyCtx = { est: string; about: string };
@@ -422,9 +441,9 @@ const BODIES: Record<Lang, Record<Tone, Bodies>> = {
       retour: (c) =>
         `Merci d'avoir pris le temps de partager votre expérience ${aLieu(c.est)}. Vos remarques nous aident à progresser ; nous espérons vous montrer bientôt le meilleur de notre maison. Si vous le souhaitez, dites-nous directement ce qui aurait rendu votre visite parfaite.`,
       inviter: (c) =>
-        `Merci beaucoup pour votre avis et pour ces mots qui font plaisir à toute l'équipe de ${c.est}. Nous serons ravis de vous accueillir à nouveau : la prochaine fois, laissez-vous tenter par un autre plat de la carte ou par un autre service, midi ou soir.`,
+        `Merci beaucoup pour votre avis et pour ces mots qui font plaisir à toute l'équipe ${deLieu(c.est)}. Nous serons ravis de vous accueillir à nouveau : la prochaine fois, laissez-vous tenter par un autre plat de la carte ou par un autre service, midi ou soir.`,
       remercier: (c) =>
-        `Merci beaucoup pour votre avis et pour ces mots qui font plaisir à toute l'équipe de ${c.est}. Nous serons ravis de vous accueillir à nouveau très bientôt.`,
+        `Merci beaucoup pour votre avis et pour ces mots qui font plaisir à toute l'équipe ${deLieu(c.est)}. Nous serons ravis de vous accueillir à nouveau très bientôt.`,
     },
     formel: {
       negatif: (c) =>
@@ -432,9 +451,9 @@ const BODIES: Record<Lang, Record<Tone, Bodies>> = {
       retour: (c) =>
         `Nous vous remercions d'avoir partagé votre expérience ${aLieu(c.est)}. Vos remarques nous sont précieuses pour progresser. Nous serions heureux de savoir ce qui aurait rendu votre visite parfaite, si vous souhaitez nous l'indiquer directement.`,
       inviter: (c) =>
-        `Nous vous remercions pour votre avis et pour vos aimables paroles à l'égard de l'équipe de ${c.est}. Nous serions honorés de vous accueillir de nouveau et de vous faire découvrir un autre plat de notre carte ou un autre service.`,
+        `Nous vous remercions pour votre avis et pour vos aimables paroles à l'égard de l'équipe ${deLieu(c.est)}. Nous serions honorés de vous accueillir de nouveau et de vous faire découvrir un autre plat de notre carte ou un autre service.`,
       remercier: (c) =>
-        `Nous vous remercions pour votre avis et pour vos aimables paroles à l'égard de l'équipe de ${c.est}. Nous serons heureux de vous accueillir de nouveau.`,
+        `Nous vous remercions pour votre avis et pour vos aimables paroles à l'égard de l'équipe ${deLieu(c.est)}. Nous serons heureux de vous accueillir de nouveau.`,
     },
     sobre: {
       negatif: (c) =>
@@ -548,10 +567,16 @@ export function buildReplyDraft(
   if (o.template) {
     const themePhrase =
       lang === "en" ? (en.length ? joinEn(en) : "your visit") : fr.length ? joinFr(fr) : "votre visite";
-    body = o.template
-      .split("{prenom}")
-      .join(first ?? "")
+    const article = /^les?\s+\S/i.test(o.establishment.trim());
+    body = personalize(o.template, first)
       .replace(/(^|\s)à \{etablissement\}/g, (_, avant: string) => `${avant}${aLieu(o.establishment)}`)
+      // « au {etablissement} », « de {etablissement} » : jamais « au Le Bistrot » ni « de Le Bistrot ».
+      .replace(/(^|\s)(?:au|aux) \{etablissement\}/g, (m, avant: string) =>
+        article ? `${avant}${aLieu(o.establishment)}` : m,
+      )
+      .replace(/(^|\s)(?:de|du|des) \{etablissement\}/g, (m, avant: string) =>
+        article || / de \{/.test(` ${m.trim()}`) ? `${avant}${deLieu(o.establishment)}` : m,
+      )
       .split("{etablissement}")
       .join(o.establishment)
       .split("{themes}")
@@ -577,17 +602,18 @@ export function buildReplyDraft(
     body = b[key]({ est: o.establishment, about });
     if (touch && key !== "negatif") body = insertTouch(body, touch);
     // Mot-clé de la note (v0.280) : une phrase naturelle sur les avis positifs, jamais sur un avis négatif.
+    // Après deux-points, un mot-clé tel quel (« terrasse », « restaurant Paris 11e ») reste du français correct.
     // v0.287 : deux mots-clés quand il y en a deux (réponses riches en mots-clés, demande du porteur).
     if (kw && (key === "remercier" || key === "inviter")) {
       const [a, b] = kws;
       body +=
         lang === "en"
           ? b
-            ? ` We look forward to welcoming you back for ${a}, and see you soon for ${b}!`
-            : ` We look forward to welcoming you back for ${a}!`
+            ? ` We look forward to welcoming you back: ${a}, ${b}.`
+            : ` We look forward to welcoming you back: ${a}.`
           : b
-            ? ` Au plaisir de vous retrouver pour ${a}, et à très vite pour ${b} !`
-            : ` Au plaisir de vous retrouver pour ${a} !`;
+            ? ` Au plaisir de vous retrouver : ${a}, ${b}.`
+            : ` Au plaisir de vous retrouver : ${a}.`;
     }
   }
   // v0.329 (Jonas, 11/12/2026) : « une réponse type par note […] celle que j'aurais mise » : son texte est publié tel quel,
@@ -712,12 +738,11 @@ function parseDay(raw: string): string | null {
 /** Import CSV (« ; » ou « , ») : date, note (1 à 5), auteur, texte, source (facultative). 2 000 lignes au plus. */
 export function parseReviewsCsv(content: string, defaultSource: ReviewSource, today: string): ReviewImport {
   const errors: ReviewImport["errors"] = [];
-  const parsed = Papa.parse<Record<string, string>>(content.replace(/^﻿/, ""), {
-    header: true,
-    skipEmptyLines: "greedy",
+  const parsed = parseCsvRecords(content.replace(/^﻿/, ""), errors, {
     delimitersToGuess: [";", ",", "\t"],
     transformHeader: (h) => HEADERS[norm(h)] ?? `?${h}`,
   });
+  if (!parsed) return { rows: [], errors };
   const fields = parsed.meta.fields ?? [];
   for (const req of ["reviewedOn", "rating"])
     if (!fields.includes(req))

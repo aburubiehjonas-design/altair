@@ -3,7 +3,8 @@
  * que l'accueil taisait. Thermomètres à vérifier, publications en échec ou à valider, groupes à valider, réponses publiées
  * à corriger. Règles pures, une ligne par sorte et par restaurant.
  */
-import { tallyTitle, type TodoTask } from "@/lib/home/todo";
+import { plural, tallyTitle, type TodoTask } from "@/lib/home/todo";
+import { addDays } from "@/lib/team/planning";
 
 type Place = { id: string; name: string | null };
 type Words = { one: string; many: string; end: string };
@@ -87,6 +88,8 @@ export function fromMarketingWaiting(
     toApprove: readonly { id: string }[];
     groups: number;
     broken: number;
+    /** Publications Xiaohongshu préparées, dont l'heure n'est pas passée. */
+    xhs: number;
   },
   place: Place,
 ): TodoTask[] {
@@ -148,5 +151,97 @@ export function fromMarketingWaiting(
         },
       ),
     );
+  if (w.xhs)
+    out.push(
+      line(
+        "marketing-xiaohongshu",
+        w.xhs,
+        { one: "Publication Xiaohongshu", many: "Publications Xiaohongshu", end: " à valider" },
+        place,
+        {
+          ...own,
+          level: "semaine",
+          minutes: 2 * w.xhs,
+          detail: "préparée par ALTAIR, à relire",
+          href: `/xiaohongshu?e=${place.id}`,
+          action: "Valider",
+        },
+      ),
+    );
   return out;
+}
+
+/**
+ * Brouillons des commandes récurrentes, préparés seuls : rien n'est commandé tant que personne ne les valide. Urgent quand la
+ * livraison est attendue le lendemain au plus tard.
+ */
+export function fromRecurringDrafts(
+  rows: readonly { id: string; supplier: string; expectedDate: string; place: string | null }[],
+  today: string,
+): TodoTask[] {
+  const tomorrow = addDays(today, 1);
+  return rows.map((r) => {
+    const soon = r.expectedDate <= tomorrow;
+    return {
+      key: `achats-recurrente-${r.id}`,
+      module: "achats",
+      level: soon ? "urgent" : "semaine",
+      title: `Commande récurrente à envoyer : ${r.supplier}`,
+      detail: [
+        `préparée, pas encore commandée · livraison ${r.expectedDate === today ? "aujourd'hui" : r.expectedDate === tomorrow ? "demain" : `le ${r.expectedDate.split("-").reverse().join("/")}`}`,
+        r.place,
+      ]
+        .filter(Boolean)
+        .join(" · "),
+      date: r.expectedDate,
+      amount: null,
+      minutes: 5,
+      href: `/achats/commandes/${r.id}`,
+      action: "Relire",
+      ...(r.place ? { place: r.place } : {}),
+    };
+  });
+}
+
+/** Mercuriales reçues par e-mail dont des prix attendent une décision (même liste que la page Mercuriales reçues). */
+export function fromPriceLists(
+  rows: readonly { id: string; supplierName: string | null; pending: readonly unknown[]; reviewedAt: Date | null }[],
+): TodoTask[] {
+  const open = rows.filter((r) => r.pending.length > 0 && !r.reviewedAt);
+  if (!open.length) return [];
+  const prices = open.reduce((n, r) => n + r.pending.length, 0);
+  const who = [...new Set(open.map((r) => r.supplierName ?? "fournisseur inconnu"))];
+  return [
+    {
+      key: "achats-mercuriales",
+      module: "achats",
+      level: "semaine",
+      title: open.length > 1 ? `${open.length} mercuriales reçues à vérifier` : "Mercuriale reçue à vérifier",
+      detail: `${names(who)} · ${plural(prices, "ligne")} en attente`,
+      date: null,
+      amount: null,
+      minutes: Math.min(2 + prices, 30),
+      href: `/achats/mercuriales/recues#r-${open[0]!.id}`,
+      action: "Vérifier",
+    },
+  ];
+}
+
+/** Documents que la personne connectée doit signer elle-même (contrat, avenant, planning). */
+export function fromMySignatures(rows: readonly { title: string }[]): TodoTask[] {
+  if (!rows.length) return [];
+  return [
+    {
+      key: "rh-a-signer",
+      module: "rh",
+      level: "semaine",
+      title: rows.length > 1 ? `${rows.length} documents à signer pour vous` : "Document à signer pour vous",
+      detail: names(rows.map((r) => r.title)),
+      date: null,
+      amount: null,
+      minutes: 3 * rows.length,
+      href: "/mon-planning/documents",
+      action: "Signer",
+    },
+  ];
 }

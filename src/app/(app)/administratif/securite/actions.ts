@@ -1,4 +1,5 @@
 "use server";
+import { changedByOther } from "@/lib/services/core/edit-conflict";
 import { revalidatePath } from "next/cache";
 import { ZodError } from "zod";
 import { requirePage } from "@/lib/auth/session";
@@ -7,6 +8,7 @@ import { DomainError } from "@/lib/errors";
 import {
   addRegisterEntry,
   cancelRegisterEntry,
+  correctRegisterEntry,
   restoreRegisterEntry,
   type RegisterEntryInput,
 } from "@/lib/services/compliance/registers";
@@ -47,6 +49,18 @@ async function run(f: FormData, message: string, write: (ctx: Ctx) => Promise<un
   });
 }
 
+const entryOf = (f: FormData) => ({
+  topic: str(f, "topic"),
+  title: str(f, "title"),
+  organism: str(f, "organism"),
+  performedOn: str(f, "performedOn"),
+  nextDueOn: str(f, "nextDueOn"),
+  result: str(f, "result") as RegisterEntryInput["result"],
+  participants: str(f, "participants") as RegisterEntryInput["participants"],
+  durationMinutes: str(f, "durationMinutes") as RegisterEntryInput["durationMinutes"],
+  observations: str(f, "observations"),
+});
+
 export async function addEntryAction(_p: FormState, f: FormData): Promise<FormState> {
   f = asForm(f);
   return run(f, "Ajouté au registre.", (ctx) =>
@@ -55,18 +69,17 @@ export async function addEntryAction(_p: FormState, f: FormData): Promise<FormSt
       {
         establishmentId: str(f, "establishmentId"),
         kind: str(f, "kind") as RegisterEntryInput["kind"],
-        topic: str(f, "topic"),
-        title: str(f, "title"),
-        organism: str(f, "organism"),
-        performedOn: str(f, "performedOn"),
-        nextDueOn: str(f, "nextDueOn"),
-        result: str(f, "result") as RegisterEntryInput["result"],
-        participants: str(f, "participants") as RegisterEntryInput["participants"],
-        durationMinutes: str(f, "durationMinutes") as RegisterEntryInput["durationMinutes"],
-        observations: str(f, "observations"),
+        ...entryOf(f),
       },
       todayParis(),
     ),
+  );
+}
+
+export async function correctEntryAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
+  return run(f, "Ligne corrigée. L'ancienne reste au registre, annulée.", (ctx) =>
+    correctRegisterEntry(ctx, str(f, "id"), entryOf(f), todayParis()),
   );
 }
 
@@ -95,14 +108,20 @@ export async function addDeviceAction(_p: FormState, f: FormData): Promise<FormS
 
 export async function updateDeviceAction(_p: FormState, f: FormData): Promise<FormState> {
   f = asForm(f);
-  return run(f, "Moyen de secours corrigé.", (ctx) =>
-    updateSafetyDevice(ctx, str(f, "id"), {
+  return run(f, "Moyen de secours corrigé.", async (ctx) => {
+    const autre = await changedByOther(
+      ctx,
+      { entityType: "safety_device", entityId: str(f, "id"), action: "safety_device.update" },
+      f,
+    );
+    if (autre) throw new DomainError(autre);
+    return updateSafetyDevice(ctx, str(f, "id"), {
       kind: str(f, "kind") as DeviceKind,
       location: str(f, "location"),
       detail: str(f, "detail"),
       installedOn: str(f, "installedOn"),
-    }),
-  );
+    });
+  });
 }
 
 export async function archiveDeviceAction(_p: FormState, f: FormData): Promise<FormState> {

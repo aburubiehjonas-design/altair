@@ -46,7 +46,7 @@ export function LoginForm({ suite }: { suite?: string | null }) {
             aria-label="Mot de passe oublié ?"
             data-forgot-link
           >
-            Oublié ?
+            Oublié&nbsp;?
           </Link>
         </div>
         <PasswordInput

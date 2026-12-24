@@ -257,6 +257,21 @@ export type PostingInput = {
   installedOn?: string | null;
 };
 
+/** Fiche déjà enregistrée d'une affiche, pour prévenir si une autre personne l'a complétée entre-temps. */
+export async function postingRecordId(
+  ctx: AccessContext,
+  establishmentId: string,
+  code: string,
+  dbx: DB = defaultDb,
+): Promise<string | null> {
+  const est = await requireEstablishment(ctx, establishmentId, dbx);
+  const [row] = await dbx
+    .select({ id: P.id })
+    .from(P)
+    .where(and(eq(P.organizationId, ctx.organizationId), eq(P.establishmentId, est.id), eq(P.code, code)));
+  return row?.id ?? null;
+}
+
 /** Enregistre les champs et l'emplacement. Toute modification retire la validation (le responsable revalide). */
 export async function savePosting(
   ctx: AccessContext,

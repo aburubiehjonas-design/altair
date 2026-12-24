@@ -204,9 +204,14 @@ export async function sendWeekNotice(
       changedDays: o.changedDays,
       place: o.place,
     });
+  // Seuls des jours déjà passés ont changé (heures corrigées après coup) : dit dans la cloche, sans sonnerie ni e-mail
+  // (l'e-mail reste pour un salarié sans accès, qui ne le saurait pas autrement).
+  const today = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" });
+  const past = o.changed && o.changedDays.length > 0 && o.changedDays.every((d) => d < today);
   if (e.userId) {
     const r = await dispatchNotification(dbx, organizationId, [e.userId], {
       category: "planning",
+      bellOnly: past ? [e.userId] : [],
       title: weekTitle(o.changed ? "modifié" : "publié", o.monday, o.place),
       body: o.changedDays.length
         ? `Jours changés : ${daysLabel(o.changedDays)}. ${total} prévues.`

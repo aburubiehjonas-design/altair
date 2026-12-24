@@ -29,6 +29,7 @@ import {
   type PDFObject,
   type PDFPage,
 } from "pdf-lib";
+import { openPdf } from "./open-pdf";
 import { loadImageSafe } from "@/lib/images/safe-image";
 import { PdfEngineError, reportStep, runEngine } from "./exec";
 import { readingOrder } from "./right-to-left";
@@ -86,12 +87,14 @@ const sameAmount = (n: string) => {
   return n.length - at - 1 === 3 ? digits(n) : `${digits(n.slice(0, at))},${n.slice(at + 1)}`;
 };
 type Kind = "mots" | "montant";
+/** Lettres qu'un clavier français n'a pas : « Strauß » se tape « Strauss », « Łukasz » « Lukasz ». */
+const UNTIED: Record<string, string> = { œ: "oe", æ: "ae", ß: "ss", ø: "o", ł: "l", đ: "d", ð: "d" };
 /**
- * Forme comparable : sans accents, casse, espaces ni tirets, lettres liées dépliées (« ﬁ », « œ »). Un nom ou un long numéro
+ * Forme comparable : sans accents, casse, espaces ni tirets, lettres liées ou barrées remplacées (« ﬁ », « œ », « ß », « ł »). Un nom ou un long numéro
  * (téléphone, IBAN, SIRET) aussi sans points ; un montant quelle que soit sa ponctuation, sans le signe de la monnaie.
  */
 const squash = (s: string, kind: Kind) => {
-  const plain = s.normalize("NFKD").replace(/œ/gi, "oe").replace(/æ/gi, "ae");
+  const plain = s.normalize("NFKD").replace(/[œæßøłđð]/giu, (c) => UNTIED[c.toLowerCase()]!);
   const t = normalizedWords(plain).join("").replace(/-/g, "");
   return kind === "mots" ? t.replace(/[.,]/g, "") : t.replace(/[€$£]/g, "").replace(/\d[\d.,]*\d/g, sameAmount);
 };
@@ -353,7 +356,7 @@ async function findTargets(dir: string, p: PreparedPdf, terms: string[]) {
     cwd: dir,
     maxOutputBytes: 256 * 1024 * 1024,
   });
-  const view = await PDFDocument.load(await readFile(p.viewPath), { updateMetadata: false }).catch(() => null);
+  const view = await openPdf(await readFile(p.viewPath), { updateMetadata: false }).catch(() => null);
   // Mot lu dans la page mais dont la place n'a pas été trouvée : il pourrait rester visible.
   const unplaced = new Map<string, number[]>();
   for (const [i, pg] of parseBbox(bb.stdout.toString("utf8")).entries()) {
@@ -368,8 +371,11 @@ async function findTargets(dir: string, p: PreparedPdf, terms: string[]) {
       page: i + 1,
       boxes: hits.map((h) => {
         const w = words[h]!;
-        // Accent d'une capitale (« É ») : dessiné au-dessus du cadre annoncé par la police, il dépassait du noir.
-        const over = /[À-ÖØ-ÞŒŠŽ]/.test(w.text) ? 0.25 * Math.min(w.x1 - w.x0, w.y1 - w.y0) : 0;
+        // Accent d'une capitale (« É ») ou écrit à part de sa lettre : dessiné au-dessus du cadre annoncé par la police, il dépassait du noir.
+        const over =
+          /[a-zA-Z]\p{M}/u.test(w.text) || /\p{Lu}\p{M}/u.test(w.text.normalize("NFD"))
+            ? 0.25 * Math.min(w.x1 - w.x0, w.y1 - w.y0)
+            : 0;
         const [dx, dy] = w.x1 - w.x0 >= w.y1 - w.y0 ? [0, over] : [over, 0];
         return {
           x0: (w.x0 - dx) / shown.w,
@@ -612,11 +618,16 @@ export async function caviarder(dir: string, inputs: InputFile[], o: Opts): Prom
   const unreadNote = unread.length
     ? `${pluriel(unread.length, "page avec image non lue", "pages avec image non lues")} (${OCR_MAX_PAGES_PER_JOB} au plus par document) : ${pageList(unread)}. Divisez le document pour les vérifier.`
     : null;
+  const parts = loneParts(found.all.pages, terms).slice(0, 5);
+  const lone = parts.length
+    ? `${parts.map((l) => `« ${l.word} » (${pageList(l.pages)})`).join(", ")}. Pour le masquer aussi, ajoutez-le seul à la liste.`
+    : null;
   if (!targets.length && !scrubbed && !found.hiddenNote)
     return {
       outputs: [],
       notes: [
         "Aucun de ces mots n'a été trouvé dans le document. Vérifiez l'orthographe et séparez les mots par un point-virgule ; sur un scan flou, un mot peut échapper à la lecture.",
+        ...(lone ? [`Écrit autrement dans le document : ${lone}`] : []),
         ...(unreadNote ? [unreadNote] : []),
       ],
       engines: ["Poppler"],
@@ -648,13 +659,7 @@ export async function caviarder(dir: string, inputs: InputFile[], o: Opts): Prom
       status: "attention",
       detail: [...found.unplaced].map(([t, at]) => `« ${t} » (${pageList(at)})`).join(", "),
     });
-  const lone = loneParts(found.all.pages, terms).slice(0, 5);
-  if (lone.length)
-    res.checks.push({
-      label: "Écrit autrement, non masqué",
-      status: "attention",
-      detail: `${lone.map((l) => `« ${l.word} » (${pageList(l.pages)})`).join(", ")}. Pour le masquer aussi, ajoutez-le seul à la liste.`,
-    });
+  if (lone) res.checks.push({ label: "Écrit autrement, non masqué", status: "attention", detail: lone });
   if (toRead.length)
     res.checks.push({
       label: "Pages scannées ou avec image",

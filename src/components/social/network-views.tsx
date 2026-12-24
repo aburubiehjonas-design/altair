@@ -259,7 +259,12 @@ export async function NetworkHome({ s, network, sp }: { s: Session; network: Soc
             {views?.value ? (
               nombre(Number(views.value))
             ) : (
-              <span className="text-sm font-normal text-muted">Donnée manquante</span>
+              <span
+                data-manque="Le réseau n'a pas donné ce chiffre à ALTAIR."
+                className="text-sm font-normal text-muted"
+              >
+                Donnée manquante
+              </span>
             )}
           </p>
         </div>
@@ -269,7 +274,12 @@ export async function NetworkHome({ s, network, sp }: { s: Session; network: Soc
             {followers !== null ? (
               nombre(followers)
             ) : (
-              <span className="text-sm font-normal text-muted">Donnée manquante</span>
+              <span
+                data-manque="Le réseau n'a pas donné ce chiffre à ALTAIR."
+                className="text-sm font-normal text-muted"
+              >
+                Donnée manquante
+              </span>
             )}
           </p>
         </div>
@@ -814,7 +824,12 @@ export async function SocialStatsAll({ s, sp }: { s: Session; sp: SP }) {
                               {p.stats[n]?.[m.code] ? (
                                 nombre(Number(p.stats[n]![m.code]))
                               ) : (
-                                <span className="text-xs font-normal text-muted">Donnée manquante</span>
+                                <span
+                                  data-manque="Le réseau n'a pas donné ce chiffre à ALTAIR."
+                                  className="text-xs font-normal text-muted"
+                                >
+                                  Donnée manquante
+                                </span>
                               )}
                             </dd>
                           </div>
@@ -855,7 +870,12 @@ export async function SocialStatsAll({ s, sp }: { s: Session; sp: SP }) {
                               p.stats[n]?.[m.code] ? (
                                 nombre(Number(p.stats[n]![m.code]))
                               ) : (
-                                <span className="text-xs text-muted">Donnée manquante</span>
+                                <span
+                                  data-manque="Le réseau n'a pas donné ce chiffre à ALTAIR."
+                                  className="text-xs text-muted"
+                                >
+                                  Donnée manquante
+                                </span>
                               )
                             ) : (
                               <span className="text-xs text-muted">—</span>
@@ -903,10 +923,17 @@ export async function InstagramProfileView({ s, sp }: { s: Session; sp: SP }) {
           <div className="flex items-center gap-4">
             {picture && <Img src={picture} alt="" className="h-16 w-16 rounded-full object-cover" />}
             <div>
-              <p className="text-lg font-bold">@{profile.username}</p>
+              <p className="text-lg font-bold wrap-anywhere">
+                {profile.username ? `@${profile.username}` : "Nom du compte : donnée manquante"}
+              </p>
               <p className="text-sm text-muted">
-                {profile.followers !== null ? pluriel(profile.followers, "abonné") : "Abonnés : donnée manquante"} ·{" "}
-                {profile.posts !== null ? pluriel(profile.posts, "publication") : "publications : donnée manquante"}
+                {profile.followers !== null
+                  ? pluriel(nombre(profile.followers), "abonné")
+                  : "Abonnés : donnée manquante"}{" "}
+                ·{" "}
+                {profile.posts !== null
+                  ? pluriel(nombre(profile.posts), "publication")
+                  : "publications : donnée manquante"}
               </p>
             </div>
           </div>
@@ -1221,7 +1248,9 @@ export async function FacebookReviewsView({ s, sp }: { s: Session; sp: SP }) {
             </Card>
           </div>
           <Card data-fb-reviews>
-            <CardTitle hint={`${items.length} dernières, au plus 50`}>Ce que disent vos clients sur Facebook</CardTitle>
+            <CardTitle hint={items.length >= 50 ? "les 50 plus récentes" : undefined}>
+              Ce que disent vos clients sur Facebook
+            </CardTitle>
             {items.length === 0 ? (
               <p className="text-sm text-muted">Aucune recommandation sur la page pour le moment.</p>
             ) : (

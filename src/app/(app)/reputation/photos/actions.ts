@@ -61,9 +61,21 @@ export async function archiveGooglePhotoAction(_: FormState, f: FormData): Promi
   try {
     await setMediaArchived(s.ctx, str(f, "id"), true);
     revalidatePath("/reputation/photos");
-    return { status: "success", message: "Photo retirée : elle ne sera plus utilisée." };
+    return { status: "success", message: "Photo retirée. Vous pouvez la remettre en bas de la page." };
   } catch (e) {
     return fail(e, "la photo n'a pas été retirée.");
+  }
+}
+
+export async function restoreGooglePhotoAction(_: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
+  const s = await requirePage("marketing.manage");
+  try {
+    await setMediaArchived(s.ctx, str(f, "id"), false);
+    revalidatePath("/reputation/photos");
+    return { status: "success", message: "Photo remise." };
+  } catch (e) {
+    return fail(e, "la photo n'a pas été remise.");
   }
 }
 

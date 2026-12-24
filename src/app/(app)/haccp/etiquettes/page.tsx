@@ -7,7 +7,7 @@ import { requirePage } from "@/lib/auth/session";
 import { sansFicheTechnique } from "@/lib/haccp/hors-pack";
 import { viewOf } from "@/lib/modules/packs";
 import { hasPermission } from "@/lib/auth/permissions";
-import { labelChoices, labelPreparers, listKitchenLabels } from "@/lib/services/haccp/kitchen-labels";
+import { freePreparations, labelChoices, labelPreparers, listKitchenLabels } from "@/lib/services/haccp/kitchen-labels";
 import { getHaccpDaySettings } from "@/lib/services/haccp/haccp-now";
 import {
   KITCHEN_LABEL_KINDS,
@@ -16,6 +16,7 @@ import {
   labelDateShort,
   labelFormat,
   type KitchenLabelKind,
+  shelfText,
 } from "@/lib/haccp/kitchen-labels";
 import { allergenLabel } from "@/lib/recipes/allergens";
 import { todayParis } from "@/lib/web/scope";
@@ -58,14 +59,15 @@ export default async function LabelsPage({
   const today = todayParis();
   // Après minuit : équipe et étiquettes du service encore en cours. Les dates imprimées restent celles du jour réel.
   const service = serviceDay(new Date());
-  const [rows, choices, preparers, daySettings] = est
+  const [rows, choices, preparers, daySettings, free] = est
     ? await Promise.all([
         listKitchenLabels(s.ctx, est.id, { search: q || null }),
         canRecord ? labelChoices(s.ctx) : null,
         canRecord ? labelPreparers(s.ctx, est.id, service) : [],
         getHaccpDaySettings(s.ctx, est.id),
+        canRecord ? freePreparations(s.ctx, est.id) : [],
       ])
-    : [[], null, [], null];
+    : [[], null, [], null, []];
   // H-17 : plats témoins proposés seulement si l'établissement l'a choisi (traiteur, banquets) ; les anciens restent listés.
   const kinds = KITCHEN_LABEL_KINDS.filter((k) => k.code !== "temoin" || daySettings?.witnessSamples).map(
     (k) => k.code,
@@ -117,6 +119,7 @@ export default async function LabelsPage({
                 establishmentId={est.id}
                 recipes={choices.recipes}
                 items={choices.items}
+                free={free}
                 canManage={canManage}
                 sansFiche={sansFicheTechnique(viewOf(s.org!), !!s.tablet)}
                 today={today}
@@ -199,7 +202,7 @@ export default async function LabelsPage({
                             <span className="font-mono">{r.lotNumber}</span> ·{" "}
                             {r.kind === "temoin" ? "garder jusqu'au" : labelDateShort(r.kind, r.originalDateKind)}{" "}
                             <strong className="text-fg">{frDay(r.dlc)}</strong>
-                            {r.kind !== "temoin" && ` (J+${r.shelfLifeDays})`}
+                            {r.kind !== "temoin" && ` (${shelfText(r)})`}
                             {r.service && ` · ${r.service}`}
                             {r.quantity && ` · ${r.quantity}`}
                             {r.supplierLot && ` · lot fournisseur ${r.supplierLot}`}

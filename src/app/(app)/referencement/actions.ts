@@ -30,6 +30,7 @@ import {
   searchGoogleCategories,
 } from "@/lib/services/marketing/google-fiche-edit";
 import { SocialError, syncFacebookHours } from "@/lib/services/marketing/social";
+import { champsInchanges } from "@/lib/web/saisie-fusion";
 import { asForm, asText } from "@/lib/web/action-args";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "");
@@ -270,6 +271,7 @@ export async function saveSeoAction(_p: FormState, f: FormData): Promise<FormSta
         },
         undefined,
         ["description", "phone", "website"],
+        champsInchanges(f),
       );
     } catch (e) {
       return fail(e);
@@ -282,18 +284,24 @@ export async function saveSeoAction(_p: FormState, f: FormData): Promise<FormSta
   try {
     // Fiche Google reliée : horaires lus avant tout enregistrement (une plage à moitié remplie n'enregistre rien).
     if (google) hours = readHoursForm((k) => str(f, k));
-    await saveSeoProfile(s.ctx, {
-      establishmentId: str(f, "establishmentId"),
-      description: str(f, "description"),
-      cuisines: str(f, "cuisines"),
-      priceRange: str(f, "priceRange"),
-      phone: str(f, "phone"),
-      email: str(f, "email"),
-      website: str(f, "website"),
-      menuUrl: str(f, "menuUrl"),
-      keywords: str(f, "keywords"),
-      links: Object.fromEntries(LINK_KEYS.map((l) => [l.code, str(f, `link_${l.code}`)])),
-    });
+    await saveSeoProfile(
+      s.ctx,
+      {
+        establishmentId: str(f, "establishmentId"),
+        description: str(f, "description"),
+        cuisines: str(f, "cuisines"),
+        priceRange: str(f, "priceRange"),
+        phone: str(f, "phone"),
+        email: str(f, "email"),
+        website: str(f, "website"),
+        menuUrl: str(f, "menuUrl"),
+        keywords: str(f, "keywords"),
+        links: Object.fromEntries(LINK_KEYS.map((l) => [l.code, str(f, `link_${l.code}`)])),
+      },
+      undefined,
+      [],
+      champsInchanges(f),
+    );
   } catch (e) {
     return fail(e);
   }

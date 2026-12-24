@@ -10,6 +10,7 @@ import { createEmployee } from "@/lib/services/team/team";
 import { savePayrollParameters } from "@/lib/services/team/payroll-cost";
 import {
   cancelKitchenLabel,
+  freePreparations,
   labelChoices,
   labelPreparers,
   labelsForPrint,
@@ -467,5 +468,46 @@ describe("étiquettes saisies après coup et durées mémorisées (tour 16)", ()
     );
     expect(r).toMatchObject({ dlc: "2026-11-28", passed: true });
     expect((await labelsForPrint(chef, [r.id])).labels[0]!.producedAt).toBe("26/11/2026");
+  });
+});
+
+describe("préparation sans fiche technique (C01-181)", () => {
+  const free = (o: object = {}) => ({
+    establishmentId: est,
+    kind: "production" as const,
+    productLabel: "Houmous maison",
+    days: "3",
+    allergens: ["sesame", "inconnu"],
+    ...o,
+  });
+  it("refuse sans nom, sans durée, sans réponse sur les allergènes ou avec deux réponses contraires", async () => {
+    await expect(printKitchenLabel(cook, free({ productLabel: "" }), NOW)).rejects.toThrow(/saisissez son nom/);
+    await expect(printKitchenLabel(cook, free({ days: "" }), NOW)).rejects.toThrow(/Durée de conservation/);
+    await expect(printKitchenLabel(cook, free({ allergens: ["inconnu"] }), NOW)).rejects.toThrow(/Aucun des 14/);
+    await expect(printKitchenLabel(cook, free({ noAllergen: true }), NOW)).rejects.toThrow(/l'un ou l'autre/);
+  });
+  it("s'imprime, entre dans la traçabilité, se retouche le lendemain, et sort de la liste une fois annulée", async () => {
+    // « Mémoriser » n'a rien à mémoriser sans fiche : ni refus ni erreur technique.
+    const r = await printKitchenLabel(cook, free({ remember: true }), NOW);
+    expect(r.dlc).toBe("2026-12-04");
+    const { labels } = await labelsForPrint(cook, [r.id]);
+    expect(labels[0]).toMatchObject({ productLabel: "Houmous maison", allergens: ["sesame"], ingredients: [] });
+    // Composition inconnue : la liste imprimée reste « à vérifier ».
+    expect(allergensToCheck(labels[0]!.ingredients)).toBe(true);
+    expect((await renderKitchenLabelsPdf(labels, "62x100")).byteLength).toBeGreaterThan(1000);
+    const traces = await listTraces(A.ctx, [est], all);
+    expect(traces.some((t) => t.lotNumber === r.lotNumber && t.productionName === "Houmous maison")).toBe(true);
+    const again = await printKitchenLabel(cook, free({ productLabel: "houmous maison", days: 2 }), NOW);
+    const later = new Date("2026-12-02T10:30:00Z");
+    const list = await freePreparations(cook, est, later);
+    expect(list.filter((x) => x.name.toLowerCase() === "houmous maison")).toHaveLength(1);
+    await cancelKitchenLabel(A.ctx, again.id, "essai de test");
+    await cancelKitchenLabel(A.ctx, r.id, "essai de test");
+    expect((await freePreparations(cook, est, later)).some((x) => /houmous/i.test(x.name))).toBe(false);
+  });
+  it("aucun allergène : déclaré par l'équipe ; ni autre organisation ni nom d'une fiche existante", async () => {
+    await printKitchenLabel(cook, free({ productLabel: "Glaçons", allergens: [], noAllergen: true }), NOW);
+    expect(await freePreparations(cook, est, NOW)).toEqual([{ name: "Glaçons", days: 3, allergens: [] }]);
+    await expect(freePreparations(B.ctx, est, NOW)).rejects.toThrow();
   });
 });

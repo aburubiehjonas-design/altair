@@ -1,3 +1,4 @@
+import { OpenedSince } from "@/components/ui/opened-since";
 import { unitCount } from "@/lib/format/quantite";
 import { Badge, Card, CardTitle } from "@/components/ui/primitives";
 import { ActionForm } from "@/components/ui/action-form";
@@ -122,6 +123,7 @@ export function ProductOffers({
                     hidden={{ id: o.id, itemId }}
                     className="mt-3"
                   >
+                    <OpenedSince />
                     <OfferFields
                       prefix={o.id}
                       unit={unit}

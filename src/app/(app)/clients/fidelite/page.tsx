@@ -1,3 +1,4 @@
+import { OpenedSince } from "@/components/ui/opened-since";
 import type { Metadata } from "next";
 import { Fragment } from "react";
 import Link from "next/link";
@@ -80,6 +81,7 @@ export default async function LoyaltyPage({
             <RestaurantLink
               key={e.id}
               href={`/clients/fidelite?e=${e.id}`}
+              aria-current={e.id === est.id ? "true" : undefined}
               className={`inline-flex h-11 shrink-0 items-center gap-1.5 rounded-full border px-3.5 text-sm touch-manipulation lg:h-8 ${e.id === est.id ? "border-accent/40 bg-accent-soft font-semibold text-accent" : "border-border bg-surface font-medium text-muted hover:bg-surface-2 hover:text-fg"}`}
             >
               {e.name}
@@ -332,6 +334,7 @@ export default async function LoyaltyPage({
                 submit={p ? "Enregistrer la règle" : "Lancer le programme"}
                 buttonClass={`${btn} w-full bg-accent text-white shadow-accent hover:bg-accent-strong`}
               >
+                {p && <OpenedSince />}
                 <div>
                   <Label htmlFor="l-n" required>
                     Nombre de visites pour une récompense

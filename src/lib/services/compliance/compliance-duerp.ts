@@ -9,7 +9,7 @@
  * - Le brouillon reste modifiable ; publier fige un instantané numéroté (duerp_versions, ajout seul en base) : l'historique
  *   demandé au §15.4 est donc conservé tel qu'il a été publié.
  */
-import { and, asc, desc, eq, gt, isNotNull, isNull, lt, max, ne, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, isNotNull, isNull, lte, max, ne, sql } from "drizzle-orm";
 import { z } from "zod";
 import { allFor } from "@/lib/db/concurrency";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
@@ -175,9 +175,16 @@ const DRAFT_QUIET_DAYS = 7;
 
 /**
  * Ce qu'il faut rappeler sur le DUERP (accueil, cloche) : actions dépassées, version de plus d'un an, brouillon laissé sans
- * publication (`draft` : jamais publié, ou changements oubliés). L'appelant a vérifié les droits.
+ * publication (`draft` : jamais publié, ou changements oubliés). `within` ajoute les actions prévues dans ce nombre de jours
+ * (`soon`). L'appelant a vérifié les droits.
  */
-export async function duerpReminders(organizationId: string, establishmentId: string, today: string, dbx: DB) {
+export async function duerpReminders(
+  organizationId: string,
+  establishmentId: string,
+  today: string,
+  dbx: DB,
+  within = 0,
+) {
   const [[last], open, [work], [unit]] = await Promise.all([
     dbx
       .select({ at: V.publishedAt })
@@ -194,7 +201,7 @@ export async function duerpReminders(organizationId: string, establishmentId: st
           eq(R.establishmentId, establishmentId),
           isNull(R.archivedAt),
           ne(R.actionStatus, "faite"),
-          lt(R.actionDue, today),
+          lte(R.actionDue, sql`${today}::date + ${within}::int`),
         ),
       )
       .orderBy(asc(R.actionDue)),
@@ -214,7 +221,13 @@ export async function duerpReminders(organizationId: string, establishmentId: st
   const touched = !work?.kept ? null : unit?.touched && unit.touched > work.touched! ? unit.touched : work.touched;
   const left = !!touched && daysBetween(todayParis(touched), today) >= DRAFT_QUIET_DAYS;
   const draft = !left ? null : !last ? ("jamais" as const) : touched > last.at && !old ? ("modifie" as const) : null;
-  return { publishedOn, old, late: open, draft };
+  return {
+    publishedOn,
+    old,
+    late: open.filter((x) => x.due! < today),
+    soon: within ? open.filter((x) => x.due! >= today) : [],
+    draft,
+  };
 }
 
 /* ───────────── Écriture ───────────── */

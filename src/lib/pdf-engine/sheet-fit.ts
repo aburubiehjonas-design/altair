@@ -4,7 +4,8 @@
  *
  * Une feuille dont l'auteur a réglé l'impression (échelle, paysage, zone, sauts de page) garde ses réglages.
  */
-import { strFromU8, strToU8, unzipSync, zipSync } from "fflate";
+import { strFromU8, strToU8, zipSync } from "fflate";
+import { openZip } from "@/lib/files/unzip";
 import { balises, balisesSeules, contenuDe } from "@/lib/files/balises";
 
 /** Largeur utile d'une page A4, en points, avec les marges d'Excel. */
@@ -42,7 +43,7 @@ export function columnNumber(ref: string): number {
 }
 
 /** Colonnes au plus dans une feuille Excel. */
-const MAX_COLUMNS = 16_384;
+export const MAX_COLUMNS = 16_384;
 
 /** Largeur en points des colonnes 1 à `last`, colonnes masquées exclues ; les colonnes ne sont lues qu'une fois. */
 function widths(xml: string): (last: number) => number {
@@ -182,7 +183,7 @@ export function fitSheets(book: Uint8Array, titled = false): { bytes: Uint8Array
   let size = 0;
   let files: Record<string, Uint8Array>;
   try {
-    files = unzipSync(book, { filter: (f) => (size += f.originalSize) <= MAX_UNZIPPED });
+    files = openZip(book, { filter: (f) => (size += f.originalSize) <= MAX_UNZIPPED });
   } catch {
     return null;
   }

@@ -11,7 +11,11 @@ const formula =
 export function SupplierScoreBadge({ rating }: { rating: SupplierRating | undefined }) {
   if (!rating?.score)
     return (
-      <span className="text-xs text-muted" title="Aucune commande, réception ni facture sur la période">
+      <span
+        data-manque="Aucune commande, réception ni facture sur la période."
+        className="text-xs text-muted"
+        title="Aucune commande, réception ni facture sur la période"
+      >
         Donnée manquante
       </span>
     );

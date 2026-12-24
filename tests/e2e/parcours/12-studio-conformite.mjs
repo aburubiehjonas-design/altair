@@ -20,7 +20,7 @@ export default async function parcours({ step, shot, loginAs }) {
         .locator("#mf-files")
         .setInputFiles({ name: "menu-brunch-e2e.pdf", mimeType: "application/pdf", buffer: pdf });
       await g.page.locator("[data-files-upload] button[type=submit]").click();
-      await g.page.getByText("Fichier rangé.").waitFor();
+      await g.page.getByText("Fichier rangé dans « Menus ».").waitFor();
       const file = g.page.locator("[data-file]", { hasText: "menu brunch e2e" });
       await file.waitFor();
       assert.match(await file.innerText(), /Menu/);

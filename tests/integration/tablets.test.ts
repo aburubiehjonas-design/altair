@@ -393,6 +393,10 @@ describe("Tablettes de l'établissement", () => {
     await db.update(schema.employees).set({ archivedAt: new Date() }).where(eq(schema.employees.id, tom));
     expect((await offlineSignerContext(withLea, withLea.ctx, tom)).userId).toBe(byTom);
     await expect(chooseHaccpPerson(t, tom, at(22))).rejects.toThrow(TabletError);
+    // Parti depuis plus longtemps qu'une saisie ne se garde (72 h) : l'appareil signe, plus jamais Tom (cyber, tour 23).
+    const old = new Date(Date.now() - 73 * 3_600_000);
+    await db.update(schema.employees).set({ archivedAt: old }).where(eq(schema.employees.id, tom));
+    expect((await offlineSignerContext(withLea, withLea.ctx, tom)).userId).toBe(t.ctx.userId);
     await db.update(schema.employees).set({ archivedAt: null }).where(eq(schema.employees.id, tom));
     expect(await offlineSignerContext(null, A.ctx, tom)).toBe(A.ctx);
     // « Personne » : plus de nom.

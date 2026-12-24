@@ -74,7 +74,12 @@ export const fetchInboxMessages: InboxFetcher = async (box, since, aLire) => {
         if (!msg || !msg.source) continue;
         // Le corps HTML n'est jamais lu (seules les pièces jointes servent) : mailparser ne le convertit pas,
         // htmlparser2/domutils ne voient donc jamais un HTML piégé envoyé par un inconnu (GHSA-42h4-gpjh-8xhf).
-        const p = await simpleParser(msg.source, SAFE_PARSE);
+        // E-mail fabriqué que la lecture refuse : noté sans pièce jointe, il n'arrête pas les mercuriales des autres.
+        const p = await simpleParser(msg.source, SAFE_PARSE).catch(() => null);
+        if (!p) {
+          out.push({ messageId, from: null, subject: null, date: new Date(), recipients: rcpt, attachments: [] });
+          continue;
+        }
         out.push({
           // Identifiant et destinataires du tri : relus autrement, un e-mail fabriqué serait téléchargé à chaque passage.
           messageId,

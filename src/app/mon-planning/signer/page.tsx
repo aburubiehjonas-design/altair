@@ -1,5 +1,4 @@
-import Link from "next/link";
-import { CheckCircle2, ChevronLeft } from "lucide-react";
+import { CheckCircle2 } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { mySignatureOnFile, myPendingSignatures } from "@/lib/services/team/planning-signatures";
 import { myEmployee } from "@/lib/services/team/employee-space";
@@ -8,6 +7,7 @@ import { EmptyState } from "@/components/ui/primitives";
 import { cn } from "@/components/ui/cn";
 import { SignPeriodForm } from "../sign-period";
 import { NotLinked } from "@/components/team/my-space/not-linked";
+import { BackLink } from "@/components/team/my-space/back-link";
 
 const dayName = (d: string) => DAY_LABELS[(new Date(`${d}T12:00:00Z`).getUTCDay() + 6) % 7]!.slice(0, 3);
 const at = (d: Date) => d.toLocaleString("fr-FR", { timeZone: "Europe/Paris", dateStyle: "short", timeStyle: "short" });
@@ -29,13 +29,7 @@ export default async function SignPage({
   const list = focus ? [focus, ...all.filter((p) => p !== focus)] : all;
   return (
     <>
-      <Link
-        href="/mon-planning"
-        className="-mt-3 inline-flex min-h-11 items-center gap-1 pr-3 text-sm font-medium text-accent"
-      >
-        <ChevronLeft className="h-4 w-4" />
-        Mon planning
-      </Link>
+      <BackLink href="/mon-planning">Mon planning</BackLink>
       <h1 className="mb-4 text-h3 font-bold tracking-[-0.02em] text-fg">Signer mes horaires</h1>
       {!list.length ? (
         <EmptyState title="Rien à signer">
