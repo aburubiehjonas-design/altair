@@ -100,6 +100,18 @@ export function changedShare(a: Raster | undefined, b: Raster | undefined): numb
   return changed / (a.data.length / a.per);
 }
 
+/** Quelque chose est-il déjà dessiné dans cette zone (en points du PDF, depuis le haut) ? Un fond uni ne compte pas. */
+export function hasInk(page: Raster, scale: number, b: { x0: number; y0: number; x1: number; y1: number }): boolean {
+  let [low, high] = [255, 0];
+  for (let y = Math.max(0, Math.floor(b.y0 * scale)); y < Math.min(page.height, Math.ceil(b.y1 * scale)); y++)
+    for (let x = Math.max(0, Math.floor(b.x0 * scale)); x < Math.min(page.width, Math.ceil(b.x1 * scale)); x++) {
+      const v = page.data[(y * page.width + x) * page.per]!;
+      low = Math.min(low, v);
+      high = Math.max(high, v);
+    }
+  return high - low > 60;
+}
+
 /** Points d'une image décodée si aucun n'est transparent, sinon null. */
 export async function opaquePixels(img: Image): Promise<Uint8ClampedArray | null> {
   const { createCanvas } = await import("@napi-rs/canvas");

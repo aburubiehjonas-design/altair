@@ -214,6 +214,14 @@ export function lirePeriode(texte: string, today: string, futur = false): Period
     const a = lireDate(m.slice(1, 7), today, false);
     if (a && a <= today) return faire("plage", { from: a, to: today }, `depuis le ${frCourt(a)}`);
   }
+  // « Depuis septembre » : jusqu'à aujourd'hui, et non ce seul mois.
+  m = has(`depuis (?:le (?:mois|debut|1er) (?:de |d )?)?(${M})(?: (20\\d\\d))?`);
+  if (m) {
+    const mois = MOIS.indexOf(m[1] as (typeof MOIS)[number]) + 1;
+    const y = m[2] ? Number(m[2]) : annee(today) - (mois > Number(today.slice(5, 7)) ? 1 : 0);
+    const a = dateDe(y, mois, 1);
+    if (a && a <= today) return faire("plage", { from: a, to: today }, `depuis le ${frCourt(a)}`);
+  }
   m = has(`depuis (${J})`);
   if (m) {
     const a = dernierJour(m[1]!, today);
@@ -345,6 +353,13 @@ export function lirePeriode(texte: string, today: string, futur = false): Period
       prochain ? "le week-end prochain" : decale < 0 ? "le week-end dernier" : "ce week-end",
     );
   }
+  // « De lundi à mercredi », « du vendredi au dimanche ».
+  m = has(`(?:de|du) (${J}) (?:a|au) (${J})`);
+  if (m && m[1] !== m[2]) {
+    const debut = futur ? prochainJour(m[1]!, today, false) : dernierJour(m[1]!, dernierJour(m[2]!, today));
+    const fin = futur ? prochainJour(m[2]!, debut, false) : dernierJour(m[2]!, today);
+    return faire("plage", { from: debut, to: fin }, `du ${m[1]} au ${m[2]}`);
+  }
   m = has(`(${J})(?: (dernier|passe|prochain))?`);
   if (m) {
     const nom = m[1]!;
@@ -428,6 +443,9 @@ export function periodeRelative(texte: string, base: PeriodeLue): string | null 
     return base.nature === "jour" && from.slice(5) !== "02-29" ? jourDit(`${y}${from.slice(4)}`) : null;
   }
   if (unite === "jour") return base.nature === "jour" ? jourDit(addDaysIso(from, sens)) : null;
+  // « De lundi à mercredi », puis « et la semaine d'avant ? » : les mêmes jours, sept jours plus tôt.
+  if (unite === "semaine" && base.nature === "plage" && addDaysIso(from, 6) >= base.entiere.to)
+    return `du ${jourDit(addDaysIso(from, sens * 7))} au ${jourDit(addDaysIso(base.entiere.to, sens * 7))}`;
   if (unite === "semaine")
     return base.nature === "jour" || base.nature === "semaine" ? semaineDite(addDaysIso(from, sens * 7)) : null;
   if (unite !== "mois" || base.nature === "annee" || base.nature === "plage") return null;

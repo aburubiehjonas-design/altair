@@ -122,7 +122,7 @@ export default async function GoogleFichePage({
                 Relier ma fiche Google
               </Link>
             ) : (
-              "Les vues, appels, itinéraires et recherches s'afficheront ici dès la première synchronisation. Les avis ci-dessous sont déjà à jour."
+              "Les vues, appels, itinéraires et recherches s'afficheront ici dès la première lecture chez Google. Les avis ci-dessous sont déjà à jour."
             )}
           </Alert>
         </div>

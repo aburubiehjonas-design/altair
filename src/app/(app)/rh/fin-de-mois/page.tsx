@@ -265,7 +265,9 @@ export default async function RhMonthClosePage({
           </div>
         </div>
         {!v.rows.length ? (
-          <EmptyState title="Rien ce mois-ci" />
+          <EmptyState title="Rien ce mois-ci">
+            Aucun salarié sous contrat ni heure pointée sur ce mois. Vérifiez le mois choisi en haut de la page.
+          </EmptyState>
         ) : (
           <Card className="!p-0">
             <div className="overflow-x-auto">

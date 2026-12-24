@@ -16,7 +16,8 @@ import { hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { listCustomers } from "@/lib/services/reservations/customers";
 import { listEmployees } from "@/lib/services/team/team";
 import { resolveEstablishmentScope } from "@/lib/services/core/scope";
-import { dayGroup } from "@/lib/search/days";
+import { dayGroup, typedDay } from "@/lib/search/days";
+import { namedPart } from "@/lib/search/phrase";
 import { moreFamilies } from "@/lib/services/core/search-more";
 import { normalizeBarcode } from "@/lib/stock/barcode";
 import { Money, formatEUR } from "@/lib/finance";
@@ -60,6 +61,8 @@ export type SearchGroup = {
   more?: boolean;
   /** Vrai quand les résultats ne font que ressembler au mot tapé (faute de frappe, milieu d'un mot). */
   weak?: boolean;
+  /** Vrai quand le premier résultat porte exactement le titre tapé. */
+  exact?: boolean;
 };
 
 /** Mots du type d'équipement HACCP (colonne `kind`) pour chercher « congélateur » ou « frigo ». */
@@ -91,13 +94,38 @@ export const montantCherche = (q: string): string | null => {
 /** Motif ILIKE sûr : %, _ et \ sont échappés. */
 export const likePattern = (term: string) => `%${term.replace(/[%_\\]/g, (x) => `\\${x}`)}%`;
 
+type Found = { q: string; groups: SearchGroup[]; incomplete: boolean };
+
+/**
+ * Recherche de la phrase entière ; si aucune fiche ne la contient, recherche du seul nom ou de la seule date qu'elle cite
+ * (« contrat Alex », « ventes du 15 décembre »), la famille citée d'abord. Mêmes droits et mêmes filtres.
+ */
 export async function globalSearch(
   ctx: AccessContext,
   rawQuery: string,
   today: string,
   dbx: DB = defaultDb,
   family: SearchFamily | null = null,
-): Promise<{ q: string; groups: SearchGroup[]; incomplete: boolean }> {
+): Promise<Found> {
+  const whole = await searchOnce(ctx, rawQuery, today, dbx, family);
+  const part = whole.groups.some((g) => g.key !== "lots") || whole.incomplete ? null : namedPart(whole.q);
+  if (!part) return whole;
+  const named = await searchOnce(ctx, part.name, today, dbx, family);
+  if (!named.groups.length) return { ...whole, incomplete: named.incomplete };
+  const rank = (g: SearchGroup) => {
+    const i = part.families.findIndex((f) => f === g.key);
+    return g.key === "jour" ? -1 : i < 0 ? part.families.length : i;
+  };
+  return { ...named, q: whole.q, groups: [...named.groups].sort((a, b) => rank(a) - rank(b)) };
+}
+
+async function searchOnce(
+  ctx: AccessContext,
+  rawQuery: string,
+  today: string,
+  dbx: DB,
+  family: SearchFamily | null,
+): Promise<Found> {
   const q = rawQuery
     .replace(/[\s\p{Cc}]+/gu, " ")
     .trim()
@@ -528,11 +556,12 @@ export async function globalSearch(
             id: x.id,
             title: x.name,
             detail: [equipmentKindLabel(x.kind), x.location, x.est].filter(Boolean).join(" · "),
-            href: `/haccp/equipements?e=${x.estId}`,
+            href: `/haccp/equipements?e=${x.estId}#equipement-${x.id}`,
           })),
         })),
     );
-    if (!family && /\d/.test(q))
+    // « 15 décembre » est une date, pas un numéro de lot ; « 15/12 » peut être les deux.
+    if (!family && /\d/.test(q) && !(/\p{L}/u.test(q) && typedDay(q, today)))
       tasks.push(
         Promise.resolve({
           key: "lots",

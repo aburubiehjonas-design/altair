@@ -17,6 +17,9 @@ export const RH_GUIDES: readonly HelpGuide[] = [
     open: "Planning",
     needs: ["team.view", "team.manage"],
     words: [
+      "repos obligatoire",
+      "mineur qui travaille",
+      "qui travaille noël",
       "horaires d'un serveur",
       "horaires d'un salarié",
       "échanger deux services",
@@ -94,6 +97,8 @@ export const RH_GUIDES: readonly HelpGuide[] = [
     open: "Nouveau salarié",
     needs: ["team.manage"],
     words: [
+      "carte vitale",
+      "numéro de sécu",
       "salarié revient",
       "ancien salarié revient",
       "reprendre un salarié",
@@ -306,6 +311,7 @@ export const RH_GUIDES: readonly HelpGuide[] = [
     open: "Planning",
     needs: ["team.view", "team.manage"],
     words: [
+      "vacances d'été",
       "enceinte",
       "grossesse",
       "maternité",
@@ -388,6 +394,8 @@ export const RH_GUIDES: readonly HelpGuide[] = [
     open: "Émargement",
     needs: ["clock.manage"],
     words: [
+      "pause oubliée",
+      "pointer à la place de quelqu'un",
       "combien d'heures a fait",
       "heures a fait",
       "heures d'un salarié",
@@ -420,6 +428,7 @@ export const RH_GUIDES: readonly HelpGuide[] = [
     open: "Fin de mois",
     needs: ["team.view", "team.manage", "clock.manage", "team.sensitive"],
     words: [
+      "jours fériés payés",
       "payer les salaires",
       "salaire du mois",
       "heures de nuit",
@@ -755,6 +764,7 @@ export const RH_GUIDES: readonly HelpGuide[] = [
     open: "Équipe",
     needs: ["team.view", "team.manage"],
     words: [
+      "retrouver un salarié supprimé",
       "salarié qui revient",
       "réembaucher",
       "réintégrer",

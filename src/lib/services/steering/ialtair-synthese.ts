@@ -431,7 +431,8 @@ export async function rentabilite(d: DemandeVue): Promise<Bloc> {
 
 /** Compte rendu : l'essentiel de la période, puis les sujets qui demandent une décision. */
 export async function compteRendu(d: DemandeVue): Promise<Bloc[]> {
-  const p = periodeDe(d, "compte_rendu");
+  // « Ça marche comment en ce moment ? » : la semaine, et non la journée qui commence.
+  const p = periodeDe(/en ce moment/.test(d.texte) ? { ...d, periode: null } : d, "compte_rendu");
   const c = references(d, p);
   const avecPeriode: DemandeVue = { ...d, periode: { ...p, parDefaut: false } };
   const [r, avant, an, seuils] = await Promise.all([

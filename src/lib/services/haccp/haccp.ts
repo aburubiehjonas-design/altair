@@ -427,6 +427,19 @@ export async function recordTemperatures(
       return !reason;
     });
     if (!filled.length) throw new HaccpError(`${refused[0]!.reason}.`, { code: "introuvable" });
+  } else {
+    // Tour 23 de l'appli HACCP : pareil avec du réseau. Un équipement retiré du suivi pendant la tournée est écarté et nommé ;
+    // celui d'un autre établissement reste refusé plus bas.
+    filled = filled.filter((e) => {
+      const q = byId.get(e.equipmentId);
+      const retire = !!q && q.establishmentId === data.establishmentId && !activeAt(q.archivedAt, null);
+      if (retire) refused.push({ clientRef: e.clientRef ?? "", reason: `« ${q.name} » n'est plus suivi` });
+      return !retire;
+    });
+    if (!filled.length)
+      throw new HaccpError(`${refused.map((r) => r.reason).join(", ")} : aucun relevé à enregistrer.`, {
+        code: "introuvable",
+      });
   }
   const rows = filled.map((e) => {
     const q = byId.get(e.equipmentId);

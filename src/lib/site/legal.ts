@@ -5,8 +5,8 @@
  */
 
 /** Version des textes juridiques : enregistrée dans le journal d'audit à chaque inscription. */
-export const LEGAL_VERSION = "2026-12-23";
-export const LEGAL_VERSION_LABEL = "23/12/2026";
+export const LEGAL_VERSION = "2026-12-24";
+export const LEGAL_VERSION_LABEL = "24/12/2026";
 
 /**
  * Suivi des erreurs (Sentry) : nouveau prestataire, annoncé dans ALTAIR 30 jours avant (contrat de sous-traitance, § 3).

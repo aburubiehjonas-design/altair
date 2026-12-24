@@ -18,6 +18,7 @@ import { writeAudit } from "@/lib/services/core/audit";
 import {
   OrderError,
   assertFranco,
+  confirmOrder,
   createOrder,
   deleteDraftOrder,
   francoLinesOf,
@@ -43,6 +44,10 @@ const isUuid = (v: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-
 const dup = (e: unknown) =>
   /purchase_order_groups_number_uq|duplicate key/.test(String(e) + String((e as { cause?: unknown }).cause ?? ""));
 export const GROUP_STATUS: Record<string, string> = { draft: "Brouillon", sent: "Envoyée", cancelled: "Annulée" };
+
+/** Statut affiché : une commande envoyée dont tous les bons ont été annulés est annulée. */
+export const groupStatus = (status: string, liveOrders: number) =>
+  status === "sent" && liveOrders === 0 ? "cancelled" : status;
 
 export const orderGroupSchema = z.object({
   supplierId: z.string().uuid("Fournisseur obligatoire"),
@@ -207,6 +212,47 @@ export async function addGroupEstablishment(
   });
 }
 
+/** Change le jour de livraison d'une commande groupée en brouillon, sur tous ses bons à la fois. */
+export async function setOrderGroupDate(ctx: AccessContext, id: string, date: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "purchases.manage");
+  const expectedDate = orderGroupSchema.shape.expectedDate.parse(date);
+  const { g } = await loadGroup(ctx, id, dbx);
+  await dbx.transaction(async (tx) => {
+    const [done] = await tx
+      .update(G)
+      .set({ expectedDate, updatedAt: new Date() })
+      .where(and(eq(G.id, id), eq(G.organizationId, ctx.organizationId), eq(G.status, "draft")))
+      .returning({ id: G.id });
+    if (!done) throw new OrderError("La commande groupée est déjà envoyée : sa date ne change plus.");
+    await tx
+      .update(O)
+      .set({ expectedDate, updatedAt: new Date() })
+      .where(and(eq(O.groupId, id), eq(O.organizationId, ctx.organizationId), eq(O.status, "draft")));
+    await writeAudit(tx, {
+      organizationId: ctx.organizationId,
+      userId: ctx.userId,
+      action: "purchase_order_group.date",
+      entityType: "purchase_order_group",
+      entityId: id,
+      before: { expectedDate: g.expectedDate },
+      after: { expectedDate },
+    });
+  });
+}
+
+/** Le fournisseur a confirmé toute la commande groupée : chaque bon encore « envoyée » passe « confirmée ». */
+export async function confirmOrderGroup(ctx: AccessContext, id: string, dbx: DB = defaultDb): Promise<number> {
+  assertPermission(ctx, "purchases.manage");
+  const { g, children } = await loadGroup(ctx, id, dbx);
+  if (g.status !== "sent") throw new OrderError("Validez d'abord la commande groupée.");
+  const waiting = children.filter((c) => c.status === "sent");
+  if (!waiting.length) throw new OrderError("Aucun bon n'attend de confirmation.");
+  await dbx.transaction(async (tx) => {
+    for (const c of waiting) await confirmOrder(ctx, c.id, tx);
+  });
+  return waiting.length;
+}
+
 export async function listOrderGroups(ctx: AccessContext, establishmentIds: string[], dbx: DB = defaultDb) {
   assertPermission(ctx, "purchases.view");
   for (const e of establishmentIds) await requireEstablishment(ctx, e, dbx);
@@ -215,8 +261,9 @@ export async function listOrderGroups(ctx: AccessContext, establishmentIds: stri
     .select({
       g: G,
       supplierName: schema.suppliers.name,
-      orders: sql<number>`count(${O.id})::int`,
-      totalHt: sql<string>`coalesce(sum(${O.totalHt}), 0)::text`,
+      // Bons annulés après l'envoi : hors du compte et du total, comme sur la fiche de la commande groupée.
+      orders: sql<number>`count(${O.id}) filter (where ${O.status} <> 'cancelled')::int`,
+      totalHt: sql<string>`coalesce(sum(${O.totalHt}) filter (where ${O.status} <> 'cancelled'), 0)::text`,
       outside: sql<number>`count(${O.id}) filter (where not (${inArray(O.establishmentId, establishmentIds)}))::int`,
     })
     .from(G)
@@ -230,7 +277,7 @@ export async function listOrderGroups(ctx: AccessContext, establishmentIds: stri
     )
     .orderBy(desc(G.createdAt))
     .limit(100);
-  return rows;
+  return rows.map((r) => ({ ...r, status: groupStatus(r.g.status, r.orders) }));
 }
 
 export async function getOrderGroup(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
@@ -331,6 +378,15 @@ export async function getOrderGroup(ctx: AccessContext, id: string, dbx: DB = de
   const franco = g.status === "draft" ? francoOf(supplier!) : null;
   return {
     group: g,
+    status: groupStatus(g.status, orders.length),
+    /** Produits à 0 € dans un bon encore en brouillon : le fournisseur recevrait une commande sans prix. */
+    unpriced: [
+      ...new Set(
+        orders
+          .filter((o) => o.order.status === "draft")
+          .flatMap((o) => o.lines.filter((l) => new D(l.line.unitPriceHt).isZero()).map((l) => l.name)),
+      ),
+    ],
     franco: franco
       ? francoStatus(
           franco,
@@ -468,6 +524,13 @@ export async function cancelOrderGroup(ctx: AccessContext, id: string, dbx: DB =
   });
 }
 
+/** Commentaire écrit sur un bon du groupe, sans celui du groupe (déjà transmis en bas de l'e-mail) ; null s'il ne reste rien. */
+function ownComment(comment: string | null, groupComment: string | null): string | null {
+  const own = supplierComment(comment),
+    shared = supplierComment(groupComment);
+  return (own && shared && own.startsWith(shared) ? own.slice(shared.length).trim() : own) || null;
+}
+
 /** E-mail consolidé au fournisseur : une adresse et une liste par établissement, puis le total par produit. */
 export function groupEmailText(
   d: Awaited<ReturnType<typeof getOrderGroup>>,
@@ -475,17 +538,19 @@ export function groupEmailText(
 ): { subject: string; body: string } {
   const date = d.group.expectedDate.split("-").reverse().join("/");
   const comment = supplierComment(d.group.comment);
-  const blocks = d.orders.map((o) =>
-    [
+  const blocks = d.orders.map((o) => {
+    const own = ownComment(o.order.comment, d.group.comment);
+    return [
       `${o.establishment.name}${o.order.number ? ` (commande ${o.order.number})` : ""}`,
       `Livraison : ${[o.establishment.addressLine, [o.establishment.postalCode, o.establishment.city].filter(Boolean).join(" ")].filter(Boolean).join(", ") || "adresse habituelle"}`,
       ...(o.customerRef ? [`Numéro client : ${o.customerRef}`] : []),
+      ...(own ? [`À noter : ${own}`] : []),
       ...o.lines.map(
         (l) => `- ${l.name}${l.supplierRef ? ` (réf. ${l.supplierRef})` : ""} : ${lineQuantityText(l.line, l.unit)}`,
       ),
       "",
-    ].join("\n"),
-  );
+    ].join("\n");
+  });
   return {
     subject:
       `Commande groupée ${d.group.number ?? ""} — ${orgName} — ${pluriel(d.orders.length, "établissement")} — livraison le ${date}`.replace(

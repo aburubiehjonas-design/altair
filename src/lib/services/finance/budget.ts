@@ -30,6 +30,7 @@ import { getOperatingResult, loadOperatingInputs, operatingResultFromInputs } fr
 import { writeAudit } from "@/lib/services/core/audit";
 import { historyTotalsFor } from "@/lib/services/finance/sales-history";
 import { requireEstablishment } from "@/lib/services/core/scope";
+import { salesArrivals } from "@/lib/services/finance/forecast";
 import { revenueSplit } from "@/lib/services/team/my-money";
 import { DomainError } from "@/lib/errors";
 import { comparisonPeriod } from "@/lib/finance/profit";
@@ -150,11 +151,13 @@ export async function budgetYearGoal(
           ),
         )
     : [];
-  const goal = yearGoal(rows, establishmentIds, year, today);
+  // Jours clos seulement (C19-130), des deux côtés.
+  const yesterday = addDaysIso(today, -1);
+  const goal = yearGoal(rows, establishmentIds, year, yesterday);
   const from = `${year}-01-01`;
   const end = `${year}-12-31`;
   // Aucun objectif de l'année ou année à venir : rien à comparer, le réalisé n'est pas lu.
-  if (!rows.some((r) => r.revenueHt !== null) || today < from)
+  if (!rows.some((r) => r.revenueHt !== null) || yesterday < from)
     return {
       year,
       ...goal,
@@ -163,7 +166,7 @@ export async function budgetYearGoal(
       attainment: null,
       unknownMonths: [] as string[],
     };
-  const period = { from, to: today < end ? today : end };
+  const period = { from, to: yesterday < end ? yesterday : end };
   const inputs = await loadOperatingInputs(ctx, establishmentIds, period, dbx);
   const actual = operatingResultFromInputs(inputs, period, establishmentIds, false).revenueHt;
   // C19-095 : un mois écoulé avec un objectif mais sans ventes connues (caisse branchée depuis) fausserait le pourcentage.
@@ -354,18 +357,26 @@ export async function budgetVsActual(
         )
     : [];
   const daysInMonth = Number(period.to.slice(8, 10));
-  const elapsed = today < period.from ? 0 : today > period.to ? daysInMonth : Number(today.slice(8, 10));
-  const current = elapsed > 0 && elapsed < daysInMonth;
+  // Jours clos seulement, comme l'accueil (C19-130) : la journée en cours n'a pas encore ses ventes, la compter dans
+  // l'objectif à date mettait chaque matin le restaurant « en retard » (0 % le 1er, 50 % le 2).
+  const current = today >= period.from && today <= period.to;
+  const elapsed = today < period.from ? 0 : current ? Number(today.slice(8, 10)) - 1 : daysInMonth;
   // Mois en cours : réalisé sur les jours écoulés, comme l'objectif au prorata ; sinon les charges mensuelles
   // (loyer, salaires) compteraient en entier face à un chiffre d'affaires partiel.
-  const actualPeriod = current ? { from: period.from, to: today } : period;
+  const actualPeriod = current ? { from: period.from, to: elapsed ? addDaysIso(today, -1) : today } : period;
+  // Achats manquants : mêmes dates que Mon argent, journée en cours comprise (C19-028).
+  const gapPeriod = current ? { from: period.from, to: today } : period;
   // Même période l'an dernier : repère de la part des achats (C-02). Même règle de dates que Mon argent (mois en cours : mêmes
   // jours de la semaine), sinon les deux pages annonçaient deux montants manquants différents (C19-028).
-  const [r, split, lastYear] = await Promise.all([
+  const [r, split, lastYear, untilToday, arrivals] = await Promise.all([
     getOperatingResult(ctx, establishmentIds, actualPeriod, dbx),
     revenueSplit(ctx, establishmentIds, actualPeriod, dbx),
-    getOperatingResult(ctx, establishmentIds, comparisonPeriod(actualPeriod, yearCompareMode(actualPeriod))!, dbx),
+    getOperatingResult(ctx, establishmentIds, comparisonPeriod(gapPeriod, yearCompareMode(gapPeriod))!, dbx),
+    gapPeriod.to === actualPeriod.to ? null : getOperatingResult(ctx, establishmentIds, gapPeriod, dbx),
+    salesArrivals(ctx, establishmentIds, period, today, dbx),
   ]);
+  // Ventes pas toutes reçues (C19-131) : ni retard sur l'objectif, ni ratio de coût trop haut ne peuvent être affirmés.
+  const salesLate = r.revenueFromBooks === "all" ? [] : arrivals.late.filter((l) => l.missing >= 2);
   // C-03 (audit 21/12) : même base que Mon argent. Coût nourriture en % du CA nourriture, boissons en % du CA boissons,
   // quand la caisse range les ventes ; sinon le CA total, comme avant.
   const foodRatio = costOnSide(r, split, "food");
@@ -401,7 +412,8 @@ export async function budgetVsActual(
     const a = actual.value === null ? null : toDecimal(actual.value, label);
     const attainment =
       toDate === null || a === null || toDate.isZero() ? null : a.div(toDate).times(100).toDecimalPlaces(1);
-    const favourable = attainment === null ? null : lowerIsBetter ? attainment.lte(100) : attainment.gte(100);
+    const held = attainment === null ? null : lowerIsBetter ? attainment.lte(100) : attainment.gte(100);
+    const favourable = !lowerIsBetter && held === false && salesLate.length ? null : held;
     const fmt = (x: D | null) =>
       x === null ? null : unit === "count" ? x.toDecimalPlaces(0).toFixed(0) : x.toDecimalPlaces(2).toFixed(2);
     return {
@@ -433,7 +445,7 @@ export async function budgetVsActual(
       actual,
       attainment: null,
       gapPts: gap?.toFixed(2) ?? null,
-      favourable: gap === null ? null : gap.lte(0),
+      favourable: gap === null || (current && !elapsed) || (salesLate.length && gap.gt(0)) ? null : gap.lte(0),
     };
   };
 
@@ -446,14 +458,16 @@ export async function budgetVsActual(
     ratio("laborCostPct", "Coût du personnel", r.laborCostRatio),
   ];
   // Achats bien plus bas que d'habitude = factures sans doute pas encore arrivées : les coûts « tenus » sont trompeurs.
+  const g = untilToday ?? r;
   const gap = purchasesGap(
-    { purchasesHt: goodsHt(r.chargesByCategory), revenueHt: r.revenueHt.value },
+    { purchasesHt: goodsHt(g.chargesByCategory), revenueHt: g.revenueHt.value },
     { purchasesHt: goodsHt(lastYear.chargesByCategory), revenueHt: lastYear.revenueHt.value },
   );
   return {
     month,
     period,
     purchasesGap: gap,
+    salesLate,
     elapsed,
     daysInMonth,
     current,

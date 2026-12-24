@@ -3,7 +3,7 @@
  * d'avoir déjà présentes dans ALTAIR ; aucune saisie. Recalculée à chaque affichage (rien n'est figé).
  * Droits : purchases.view ; filtrage organization_id ; périmètre d'établissements vérifié.
  */
-import { and, eq, gte, inArray, isNull, lte, ne } from "drizzle-orm";
+import { and, eq, gte, inArray, isNull, lte, ne, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { addDays } from "@/lib/finance";
@@ -99,6 +99,7 @@ export async function supplierRatings(
       .select({ supplierId: I.supplierId, itemId: IL.itemId, date: I.invoiceDate, price: IL.unitPriceHt })
       .from(IL)
       .innerJoin(I, eq(I.id, IL.invoiceId))
+      .leftJoin(schema.purchaseItems, eq(schema.purchaseItems.id, IL.itemId))
       .where(
         and(
           eq(I.organizationId, ctx.organizationId),
@@ -108,6 +109,8 @@ export async function supplierRatings(
           gte(I.invoiceDate, from),
           lte(I.invoiceDate, today),
           supFilter(I.supplierId),
+          // Prix au fût d'avant le passage au litre : incomparable, il cachait toutes les hausses suivantes (C03-133).
+          sql`NOT (${schema.purchaseItems.unitConvertedAt} IS NOT NULL AND ${IL.createdAt} < ${schema.purchaseItems.unitConvertedAt})`,
         ),
       )
       .orderBy(I.invoiceDate, IL.position),

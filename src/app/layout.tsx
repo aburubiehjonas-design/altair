@@ -18,6 +18,8 @@ import { BRAND } from "@/lib/brand";
 // « optional » (audit vitesse 360°) : la police est attendue un court instant au premier affichage, puis plus rien ne bouge. Avec
 // « swap », le texte se réécrivait sous les yeux à la première visite (décalage de 0,19 sur les pages légales pour 0,05 visé).
 // Une police arrivée trop tard sert dès la page suivante rechargée ; d'ici là, la police de secours aux mêmes proportions.
+// `variable` posée sur <html> (là où --font-sans est calculée), jamais `className` : elle remplaçait toute la liste des polices
+// de secours, et un appareil sans Arial (Android) affichait la première page avec une police à empattements (chantier 10).
 const inter = Inter({ subsets: ["latin"], display: "optional", variable: "--font-inter" });
 // Une seule famille (refonte du 20/12/2026) : Inter pour les titres, le texte et les chiffres tabulaires ; le mot « ALTAIR » reste dessiné par le logo.
 
@@ -75,14 +77,14 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   // Applis iPhone des stores seulement (le zoom, lui, reste réglé par le témoin de tablette appairée, WEB-06).
   const iosApp = !!storeAppFromUserAgent(ua) && /iPhone|iPad|iPod/.test(ua);
   return (
-    <html lang="fr" data-theme="light" suppressHydrationWarning>
+    <html lang="fr" data-theme="light" className={inter.variable} suppressHydrationWarning>
       <head>
         <script nonce={nonce} dangerouslySetInnerHTML={{ __html: themeInitScript + vieillesTeintesScript }} />
         <script nonce={nonce} dangerouslySetInnerHTML={{ __html: saisiePrecoceScript }} />
         {iosApp && <script nonce={nonce} dangerouslySetInnerHTML={{ __html: iosTextSizeScript }} />}
         <script nonce={nonce} dangerouslySetInnerHTML={{ __html: grandTexteScript }} />
       </head>
-      <body className={`${inter.variable} ${inter.className}`}>
+      <body>
         {locked && <NoZoom />}
         {children}
         <ConfirmHost />

@@ -160,6 +160,10 @@ export function parseHashtags(raw: string | null | undefined): string[] {
   for (const part of (raw ?? "").split(/[,;\n]+|(?=#)/)) {
     const t = part
       .replace(/^#+/, "")
+      .replace(/œ/g, "oe")
+      .replace(/Œ/g, "Oe")
+      .replace(/æ/g, "ae")
+      .replace(/Æ/g, "Ae")
       .normalize("NFD")
       .replace(/[̀-ͯ]/g, "")
       .replace(/[^A-Za-z0-9_]/g, "");

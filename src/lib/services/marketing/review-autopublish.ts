@@ -74,6 +74,7 @@ import {
   type Tx,
 } from "@/lib/services/marketing/google-connection";
 import { DomainError } from "@/lib/errors";
+import { unSeulGeste } from "@/lib/services/core/double-geste";
 import { REVIEW_GONE, isReviewDeleted } from "@/lib/google/moderation";
 import { parisInstant } from "@/lib/social/rules";
 import { parisDate } from "@/lib/team/clock";
@@ -275,7 +276,12 @@ export async function getAutopublish(ctx: AccessContext, establishmentId: string
 export async function saveAutopublish(
   ctx: AccessContext,
   establishmentId: string,
-  input: { levels: unknown; confirmation?: string | null },
+  input: {
+    levels: unknown;
+    confirmation?: string | null;
+    /** Notes dont la case a été touchée : les autres gardent le réglage du moment, changé peut-être par une autre personne. */
+    touched?: readonly LevelKey[];
+  },
   now: Date = new Date(),
   dbx: DB = defaultDb,
 ) {
@@ -283,10 +289,24 @@ export async function saveAutopublish(
   await requireEstablishment(ctx, establishmentId, dbx);
   const parsed = levelsSchema.safeParse(input.levels);
   if (!parsed.success) throw new AutopublishError(parsed.error.issues[0]?.message ?? "Réglages invalides.");
-  const levels = parsed.data as AutopublishLevels;
+  const asked = parsed.data as AutopublishLevels;
   return dbx.transaction(async (tx) => {
+    await unSeulGeste(tx, `reponses-auto:${establishmentId}`);
     const before = await settingsRow(ctx.organizationId, establishmentId, tx);
     const old = levelsOf(before);
+    const touched = input.touched;
+    // En pause : seules les notes cochées reprennent, jamais celles d'avant la pause sans un geste. Aucune : la pause reste.
+    if (touched && !touched.length && before?.pausedReason) return { enabled: [], newlyEnabled: [], cancelled: 0 };
+    const levels = touched
+      ? (Object.fromEntries(
+          LEVEL_KEYS.map((k) => [
+            k,
+            touched.includes(k)
+              ? asked[k]
+              : { enabled: old[k].enabled && !before?.pausedReason, delayMinutes: asked[k].delayMinutes },
+          ]),
+        ) as AutopublishLevels)
+      : asked;
     const enabled = LEVEL_KEYS.filter((k) => levels[k].enabled);
     const newly = enabled.filter((k) => !old[k].enabled || !!before?.pausedReason);
     if (newly.length) {

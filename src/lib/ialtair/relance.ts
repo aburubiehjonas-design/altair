@@ -15,10 +15,10 @@ export type Relance =
 
 const toute = (re: string) => new RegExp(`^(?:(?:et|mais|ok|oui|ah|bon|alors|donc) )*(?:${re})$`);
 const POURQUOI = toute(
-  "pourquoi(?: (?:ca|cela|c est)(?: (?:baisse|monte|augmente|diminue|chute|bouge))|(?: (?:ca|cela|donc|si (?:bas|haut|peu|eleve|cher)|autant|c est (?:si |aussi )?(?:bas|haut|eleve|peu))))?|comment (?:ca se fait|ca|l expliquer)|a cause de quoi|(?:et )?(?:la |cette )?(?:difference|baisse|hausse|ecart|l ecart) (?:vient|viens) d ou|d ou vient (?:la |cette |l |cet )?(?:difference|baisse|hausse|ecart)|qu est ce qui explique (?:ca|cela)|explique moi pourquoi",
+  "pourquoi(?: (?:ca|cela|c est)(?: (?:baisse|monte|augmente|diminue|chute|bouge))|(?: (?:ca|cela|donc|si (?:bas|haut|peu|eleve|cher)|autant|c est (?:(?:si |aussi |plus |moins )?(?:bas|haut|eleve|peu|bien|bon|faible|fort|cher)|plus|moins))))?|pourquoi (?:il|elle|ils|elles) (?:est|sont|a|ont) (?:si |aussi |trop )?\\w+|comment (?:ca se fait|ca|l expliquer)|a cause de quoi|(?:et )?(?:la |cette )?(?:difference|baisse|hausse|ecart|l ecart) (?:vient|viens) d ou|d ou vient (?:la |cette |l |cet )?(?:difference|baisse|hausse|ecart)|qu est ce qui explique (?:ca|cela)|explique moi pourquoi",
 );
 const JUGER = toute(
-  "(?:est ce que )?(?:c est|est ce)(?: que c est)? (?:pas )?(?:bien|bon|mal|mauvais|trop|beaucoup|peu|normal(?: pour (?:un|une|mon|ma) \\w+)?|correct|grave|cher|eleve|inquietant|bon signe)(?: ou (?:pas|non|mauvais|mal))?|(?:c est )?trop (?:haut|bas|eleve)|ca va|bien ou pas|(?:elle|il|ca|elles|ils) (?:a|ont) (?:augmente|baisse|monte|diminue)",
+  "(?:est ce que )?(?:c est|est ce)(?: que c est)? (?:pas )?(?:bien|bon|mal|mauvais|trop|beaucoup|peu|normal(?: pour (?:un|une|mon|ma) \\w+)?|correct|grave|cher|eleve|inquietant|bon signe)(?: ou (?:pas|non|mauvais|mal))?|(?:c est )?trop (?:haut|bas|eleve)|ca va|bien ou pas|(?:c est quoi |quelle est |et )?la (?:moyenne (?:du secteur|des (?:autres )?restaurants|en restauration)|norme)|c est quoi un bon (?:chiffre|taux|niveau)|(?:elle|il|ca|elles|ils) (?:a|ont) (?:augmente|baisse|monte|diminue)",
 );
 const HABITUDE =
   /^(?:c est|on est) (?:mieux|plus|moins|pire)(?: \w+)? (?:que|qu) (?:d habitude|d ordinaire|la normale|la moyenne|avant)$/;
@@ -26,12 +26,12 @@ const FORMULE = toute(
   "c est quoi(?: ca)?|ca veut dire quoi|(?:tu peux )?(?:m )?(?:explique\\w*|detaille\\w*)(?: moi)?(?: (?:ca|le calcul|ce chiffre))?|(?:c est quoi|quelle est|donne)(?: moi)? (?:la |ta )?(?:formule|source|methode)|comment (?:tu |c est |est ce |as tu )?(?:calcules?|calcule|trouves?|obtenu)(?: (?:ca|ce chiffre))?|d ou (?:vient|sort|viennent|sortent)(?: (?:ce|ces|ca|le|tes))?(?: (?:chiffres?|calcul))?|tu es sur|c est (?:sur|fiable|exact)",
 );
 const MEME = toute(
-  "combien|c est quoi (?:le|la|les) plus \\w+|(?:qu est ce qu il|qu est ce qui) y a dedans|et (?:le|la|les) prochaine?s?|qui(?: (?:ca|donc|exactement))?|(?:le|la|les)?(?:quels?|quelles?)|lequel|laquelle|lesquels|lesquelles|(?:montre|donne|affiche|liste)(?: (?:moi|les|la|le|moi les))+|(?:le |la )?(?:detail|liste)|a quelle heure|(?:le|la) plus (?:vieux|vieille|ancien|ancienne|recente?|grosse?|grande?|haute?|chere?|urgente?)|(?:lequel|laquelle|lesquels|lesquelles) (?:est|sont) .+|(?:chez|avec|pour|a|de) qui|quoi(?: exactement)?|(?:combien )?(?:en tout|au total)|(?:tu peux )?(?:dis m en|m en dire|en dire) plus|(?:je |on )?(?:l |y )(?:ai |a |est |suis )?(?:deja )?atteinte?|c est atteint|(?:combien )?(?:en (?:cuisine|salle)|au bar|a la plonge)|(?:faut il|je dois|dois je|il faut) en (?:re)?(?:commander|racheter|prendre)|(?:je vais|on va|vais je) y arriver|c est tout|(?:et )?apres|quand|depuis quand|jusqu a quand|(?:pour|de) combien|c est (?:urgent|souvent|frequent)|(?:en |plus de )(?:detail|details|precis)|en resume|resume|(?:qui (?:doit|peut) le faire)|(?:ca|je) (?:va |vais )?ten(?:ir|dra|iendra)(?: jusqu a quand)?|et si je paie tout",
+  "combien|c est quoi (?:le|la|les) plus \\w+|(?:qu est ce qu il|qu est ce qui) y a dedans|et (?:le|la|les) prochaine?s?|qui(?: (?:ca|donc|exactement))?|(?:le|la|les)?(?:quels?|quelles?)|lequel|laquelle|lesquels|lesquelles|(?:montre|donne|affiche|liste)(?: (?:moi|les|la|le))+|(?:le |la )?(?:detail|liste)|a quelle heure|(?:le|la) plus (?:vieux|vieille|ancien|ancienne|recente?|grosse?|grande?|haute?|chere?|urgente?)|(?:lequel|laquelle|lesquels|lesquelles) (?:est|sont) .+|(?:chez|avec|pour|a|de) qui(?: surtout| exactement| d autre)?|(?:chez qui|ou) (?:c est|est ce)(?: le)? moins cher|(?:ca|cela) (?:fait|represente) (?:quelle part|combien de (?:mon|mes|ma) \\w+|quel pourcentage)|quelle part|(?:a )?quel prix|(?:(?:et )?(?:ca|cela) )?(?:c est )?(?:(?:en )?ht ou (?:en )?ttc|en (?:ht|ttc|pourcentage|pourcent))|(?:qui|lequel|laquelle) en (?:a |fait |ont )?(?:\\w+ )?(?:le )?(?:plus|moins)|(?:lequel|laquelle|lesquels|lesquelles) (?:se |s )?(?:vend|marche|part|sort|vendent|marchent)(?: \\w+){0,2}|(?:a (?:faire|payer|rendre) )?avant quand|(?:c est )?pour quand|(?:le|la) (?:deuxieme|second|seconde|troisieme|dernier|derniere)|quel(?:le)?s? (?:frigo|appareil|congelateur|produit|plat|fournisseur|facture|charge|document|personne)s?|(?:il|elle|ca|c est) (?:date|remonte)(?: a)?(?: de)? quand|(?:j ai|on a) (?:deja )?(?:repondu|paye|regle|commande)|(?:j |on |je )?en (?:suis|est|sommes)(?: je| on)? ou|ca (?:represente|fait) combien|quoi(?: exactement)?|(?:combien )?(?:en tout|au total)|(?:tu peux )?(?:dis m en|m en dire|en dire) plus|(?:je |on )?(?:l |y )(?:ai |a |est |suis )?(?:deja )?atteinte?|c est atteint|(?:combien )?(?:en (?:cuisine|salle)|au bar|a la plonge)|(?:faut il|je dois|dois je|il faut) en (?:re)?(?:commander|racheter|prendre)|(?:je vais|on va|vais je) y arriver|c est tout|(?:et )?apres|quand|depuis quand|jusqu a quand|(?:pour|de) combien|c est (?:urgent|souvent|frequent)|(?:en |plus de )(?:detail|details|precis)|en resume|resume|(?:qui (?:doit|peut) le faire)|(?:ca|je) (?:va |vais )?ten(?:ir|dra|iendra)(?: jusqu a quand)?|et si je paie tout",
 );
 /** Sujets dont la réponse est un classement ou des ventes : « et le moins bien ? » en demande le bas. */
 const DE_VENTES: readonly IntentionId[] = ["ca", "meilleures_ventes"];
 const COUT = toute(
-  "(?:combien )?(?:ca |cela |il |elle )?(?:va |vont )?(?:me |nous )?cout(?:er?|era|ait|ent)(?: combien)?|combien (?:ca|cela|il|elle) (?:va )?(?:me |nous )?cout\\w+",
+  "(?:combien )?(?:ca |cela |il |elle )?(?:va |vont )?(?:me |nous )?cout(?:er?|era|ait|ent)(?: combien)?|combien (?:ca|cela|il|elle) (?:va )?(?:me |nous )?cout\\w+|(?:ils|elles) (?:m |nous |me )?(?:ont |vont )?cout\\w+(?: combien)?",
 );
 /** « Non, je voulais dire la semaine dernière » : seule la correction compte. */
 const CORRIGE =
@@ -46,18 +46,93 @@ const AUTRES: readonly {
 }[] = [
   // « C'est plus que le mois dernier ? », « et par rapport à l'an dernier ? » : le même chiffre, comparé.
   {
-    mots: /^(?:et )?(?:par rapport (?:a|au|aux)|compare a|contre|versus|vs|(?:c est|on est|est ce) (?:plus|moins|mieux|pire|moins bien)(?: eleve| haut| bas| cher)? (?:que|qu)) /,
+    mots: /^(?:et )?(?:par rapport (?:a|au|aux)|compare a|contre|versus|vs|(?:c est|on est|est ce) (?:plus ou moins|plus|moins|mieux|pire|moins bien)(?: eleve| haut| bas| cher)? (?:que|qu)) /,
   },
   {
     mots: toute("(?:dans |de )?(?:quel|quelle|chaque|par) (?:restaurant|etablissement|site|adresse)"),
     apres: ["ca", "couverts", "resultat", "personnel", "achats"],
     question: "par restaurant",
   },
+  { mots: toute("(?:une |la plus )?grandes? tables?"), apres: ["reservations"], question: "" },
+  {
+    mots: toute("(?:elle|elles|c) (?:est|sont) (?:deja )?(?:payee?s?|reglee?s?)"),
+    apres: ["achats", "a_payer"],
+    question: "factures a payer",
+    sujets: ["a_payer"],
+  },
+  {
+    mots: toute("(?:son|leur|le|leurs) (?:numeros?|telephone|mail|contact|adresse)"),
+    apres: ["achats", "prix_produit", "livraisons"],
+    question: "numero du fournisseur",
+    sujets: ["achats"],
+  },
   // « Pour combien de personnes ? », « ils arrivent à quelle heure ? » après des réservations.
   {
-    mots: /(?:pour combien de (?:personnes|couverts|gens)|a quelle heure|quel(?:le)? (?:heure|table))$/,
+    mots: /(?:(?:pour |ca fait )?combien de (?:personnes|couverts|gens)(?: en tout| au total)?|a quelle heure|quel(?:le)? (?:heure|table))$/,
     apres: ["reservations"],
     question: "",
+  },
+  {
+    mots: toute(
+      "(?:qu est ce qui|quoi|ce qui) (?:va |doit )?(?:sortir|partir|etre preleve|sort|part)|(?:les |mes )?prochaines? (?:sorties?|depenses?)",
+    ),
+    apres: ["tresorerie"],
+    question: "factures a payer",
+    sujets: ["a_payer"],
+  },
+  { mots: toute("(?:le |la )?(?:pire|plus mauvais)"), apres: ["avis"], question: "pire avis", sujets: ["avis"] },
+  {
+    mots: toute("qui (?:l a |l |les a |a )?(?:releve|fait|note|signe|controle|nettoye)e?s?(?: ca)?"),
+    apres: ["haccp"],
+    question: "qui a fait le controle",
+    sujets: ["haccp"],
+  },
+  {
+    mots: toute("combien par jour(?: en moyenne)?|en moyenne par jour"),
+    apres: ["ca"],
+    question: "ca moyen par jour",
+    sujets: ["ca"],
+  },
+  {
+    mots: toute(
+      "(?:ca (?:fait|represente) combien )?(?:les deux|a eux deux|ensemble|le total des deux)(?: ensemble)?(?: combien)?",
+    ),
+    apres: ["personnel", "matiere"],
+    question: "prime cost",
+    sujets: ["prime_cost"],
+  },
+  {
+    mots: toute("ceux (?:de |du |des )(?:l )?(?:equipe|personnel|salaries)"),
+    apres: ["documents"],
+    question: "documents de l equipe",
+    sujets: ["documents"],
+  },
+  // « Comment je le baisse ? » après une charge : les pistes d'économie.
+  {
+    mots: toute(
+      "(?:comment|que) (?:je |on )?(?:peux |peut )?(?:faire )?(?:(?:pour )?(?:le|la|les|l|ca) )?(?:baisse|reduis|reduit|ameliore|diminue|baisser|reduire|ameliorer|diminuer)(?: (?:ca|cela))?|(?:que|quoi|comment) faire|(?:qu est ce que|que|quoi) (?:je |on )?(?:peux|peut|dois|pourrais)(?: je| on)? (?:y )?faire(?: pour ca)?",
+    ),
+    apres: ["charges", "matiere", "personnel", "prime_cost", "resultat", "marge", "achats"],
+    question: "comment baisser mes charges",
+    sujets: ["rentabilite"],
+  },
+  {
+    mots: toute("(?:lequel|laquelle|lesquelles|qu est ce qui) (?:a|ont) (?:le )?plus (?:augmente|monte|grimpe)"),
+    apres: ["charges"],
+    question: "quelles charges ont le plus augmente",
+    sujets: ["charges"],
+  },
+  {
+    mots: toute("(?:il |est ce qu il )?(?:me |nous )?manque (?:quelqu un|du monde|des gens|personne)"),
+    apres: ["equipe_jour"],
+    question: "assez de monde au planning",
+    sujets: ["planning_propose"],
+  },
+  {
+    mots: toute("ca (?:change|fait) quoi (?:pour|sur) (?:mes ventes|mon ca|le ca|mon chiffre)"),
+    apres: ["meteo"],
+    question: "prevision du ca",
+    sujets: ["prevision_ca"],
   },
   {
     mots: toute("(?:c est|est ce) (?:legal|autorise|dans les regles)(?: ca)?"),
@@ -99,7 +174,8 @@ export function relance(ecrit: string, sujets: readonly IntentionId[]): Relance 
   if (JUGER.test(ecrit) || HABITUDE.test(ecrit)) return { genre: "juger" };
   if (FORMULE.test(ecrit)) return { genre: "formule" };
   if (MEME.test(ecrit)) return { genre: "meme" };
-  if (sujets.includes("objectif") && toute("combien par jour").test(ecrit)) return { genre: "meme" };
+  if (sujets.includes("objectif") && toute("(?:il (?:me |en )?(?:manque|faut|reste) )?combien par jour").test(ecrit))
+    return { genre: "meme" };
   if (
     sujets.includes("equipe_jour") &&
     toute("(?:c est |on est |ce sera )?(?:assez|suffisant|assez nombreux)").test(ecrit)
@@ -110,12 +186,13 @@ export function relance(ecrit: string, sujets: readonly IntentionId[]): Relance 
     toute("(?:le |la |les )?moins (?:bien|bon|vendus?)|le pire").test(ecrit)
   )
     return { genre: "autre", question: "produits les moins vendus", sujets: ["meilleures_ventes"] };
-  if (toute("(?:le |la |les )?(?:pires?|meilleure?s?|moins (?:bien|bon))").test(ecrit)) return { genre: "meme" };
+  const autre = AUTRES.find((a) => a.mots.test(ecrit) && (!a.apres || a.apres.some((s) => sujets.includes(s))));
+  if (!autre && toute("(?:le |la |les )?(?:pires?|meilleure?s?|moins (?:bien|bon))").test(ecrit))
+    return { genre: "meme" };
   if (COUT.test(ecrit))
-    return sujets.some((s) => s === "equipe_jour" || s === "absences")
+    return sujets.some((s) => s === "equipe_jour" || s === "absences" || s === "planning_propose")
       ? { genre: "autre", question: "cout du personnel", sujets: ["personnel"] }
       : { genre: "meme" };
-  const autre = AUTRES.find((a) => a.mots.test(ecrit) && (!a.apres || a.apres.some((s) => sujets.includes(s))));
   if (autre?.question === "") return { genre: "meme" };
   if (autre) return { genre: "autre", question: autre.question ?? ecrit, sujets: autre.sujets ?? [] };
   const que = /^(?:et (?:que|qu)|compare\w* (?:ca |le |la |les )?(?:a|au|avec)) (?=\w)/;

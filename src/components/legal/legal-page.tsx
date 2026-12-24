@@ -3,7 +3,7 @@ import { headers } from "next/headers";
 import { storeAppFromUserAgent } from "@/lib/pwa/store-apps";
 import Link from "next/link";
 import { ChevronDown } from "lucide-react";
-import { AltairMark } from "@/components/brand/logo";
+import { AltairWordmark } from "@/components/brand/logo";
 import { ALTAIR_COPYRIGHT, ALTAIR_ORIGIN } from "@/components/brand/origin";
 import { LEGAL_VERSION_LABEL } from "@/lib/site/legal";
 
@@ -36,6 +36,9 @@ export function legalOutline(children: ReactNode) {
   return { outline, body };
 }
 
+/** Lien isolé : assez haut pour le doigt (44 px sur écran tactile). */
+const FOOT_LINK = "inline-flex min-h-6 items-center hover:text-fg pointer-coarse:min-h-11";
+
 /** À partir de combien d'articles un sommaire aide à se repérer. */
 const SUMMARY_FROM = 5;
 
@@ -43,16 +46,16 @@ const SUMMARY_FROM = 5;
 export async function LegalPage({ title, children }: { title: string; children: ReactNode }) {
   // Dans une application des stores, aucun lien de création de compte (règle Apple 3.1.1, refus du 16/12/2026).
   const inStoreApp = !!storeAppFromUserAgent((await headers()).get("user-agent"));
+  const home = inStoreApp ? "/login" : "/decouvrir";
   const { outline, body } = legalOutline(children);
   return (
     <main className="texte-courant mx-auto max-w-3xl px-4 py-10">
-      <div className="mb-6 flex items-center gap-3">
-        <AltairMark className="h-10 w-10" />
-        <Link
-          href={inStoreApp ? "/login" : "/decouvrir"}
-          className="text-sm font-semibold tracking-[0.3em] text-fg inline-flex min-h-6 items-center pointer-coarse:min-h-11"
-        >
-          ALTAIR
+      <div className="mb-6 flex flex-wrap items-center justify-between gap-3" data-legal-header>
+        <Link href={home} className="inline-flex min-h-11 items-center">
+          <AltairWordmark />
+        </Link>
+        <Link href={home} className={`text-sm ${FOOT_LINK}`}>
+          {inStoreApp ? "Retour à la connexion" : "Retour au site"}
         </Link>
       </div>
       <h1 className="mb-1 text-2xl font-semibold text-fg">{title}</h1>
@@ -79,31 +82,31 @@ export async function LegalPage({ title, children }: { title: string; children: 
           </ul>
         </details>
       )}
-      <div className="space-y-7 text-base leading-relaxed text-fg [&_h2]:mb-2 [&_h2]:text-lg [&_section]:scroll-mt-6 [&_h2]:font-semibold [&_li]:ml-5 [&_li]:list-disc [&_p]:text-fg">
+      <div className="space-y-7 text-base leading-relaxed text-fg [&_h2]:mb-2 [&_h2]:text-lg [&_section]:scroll-mt-6 [&_h2]:font-semibold [&_li]:ml-5 [&_li]:list-disc [&_p]:text-fg [&_:is(p,ul)+:is(p,ul)]:mt-3">
         {body}
       </div>
-      <p className="mt-10 flex flex-wrap gap-4 border-t border-border pt-4 text-xs text-muted">
-        <Link href="/mentions-legales" className="hover:text-fg">
+      <p className="mt-10 flex flex-wrap gap-x-4 gap-y-1 border-t border-border pt-4 text-xs text-muted">
+        <Link href="/mentions-legales" className={FOOT_LINK}>
           Mentions légales
         </Link>
-        <Link href="/cgu" className="hover:text-fg">
+        <Link href="/cgu" className={FOOT_LINK}>
           Conditions d&apos;utilisation
         </Link>
-        <Link href="/confidentialite" className="hover:text-fg">
+        <Link href="/confidentialite" className={FOOT_LINK}>
           Politique de confidentialité
         </Link>
-        <Link href="/sous-traitance" className="hover:text-fg">
+        <Link href="/sous-traitance" className={FOOT_LINK}>
           Sous-traitance des données
         </Link>
-        <Link href="/assistance" className="hover:text-fg">
+        <Link href="/assistance" className={FOOT_LINK}>
           Assistance
         </Link>
         {!inStoreApp && (
-          <Link href="/inscription" className="hover:text-fg">
+          <Link href="/inscription" className={FOOT_LINK}>
             Créer un compte
           </Link>
         )}
-        <Link href="/login" className="hover:text-fg">
+        <Link href="/login" className={FOOT_LINK}>
           Connexion
         </Link>
       </p>

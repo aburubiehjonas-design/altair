@@ -1,0 +1,171 @@
+import { describe, expect, it } from "vitest";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
+import { ROLES, ROLE_PERMISSIONS, type AccessContext, type Permission } from "@/lib/auth/permissions";
+import { PACK_CODES, pathHidden, viewFor } from "@/lib/modules/packs";
+import { isCentralPurchasingPath } from "@/lib/purchasing/central";
+import { categoriesFor, type NavCategory } from "@/lib/shell/categories";
+import { navigationFor } from "@/lib/shell/navigation";
+import { searchSettings, settingsFor, withSettings } from "@/lib/shell/settings-index";
+import { MODULE_PAGES, searchKey, searchPages } from "@/lib/search/pages";
+import { SUB_PAGES, subPagesOf } from "@/lib/search/sub-pages";
+
+/** Audit 360° chantier 08, tour 17 : 110 des 244 pages ne se trouvaient pas en tapant leur propre titre. */
+
+const APP = "src/app/(app)";
+const source = (href: string) => readFileSync(`${APP}${href}/page.tsx`, "utf8");
+const subs = Object.values(SUB_PAGES).flat();
+
+/** Pages volontairement absentes de la recherche, avec la raison. */
+const LEFT_OUT: Record<string, string> = {
+  "/recherche": "la recherche elle-même",
+  "/idees": "même page que /ialtair",
+  "/produits/credits": "mentions des photos, liées depuis les produits",
+  "/rh/masse-salariale": "même sujet que /finance/masse-salariale, onglet du planning",
+  "/planning/bande-heures": "même sujet que /rh/bande-heures",
+  "/ventes/tickets/detail": "un ticket précis, trouvé par son numéro",
+  "/connect": "masquée, remplacée par Connexions",
+  "/connect/comptes": "masquée, remplacée par Connexions",
+  "/equipe/employeur": "même contenu que l'onglet Employeur, proposé dans les réglages",
+  "/achats/factures": "ancienne adresse, renvoie vers les avoirs",
+  "/stocks/produits": "ancienne adresse, renvoie vers les mercuriales",
+  "/reseaux-sociaux/nouveau": "ancienne adresse, renvoie vers Instagram",
+  "/finance": "masquée, remplacée par Mon argent",
+  "/pointeuse/codes": "masquée, les codes ont été retirés",
+  "/nouveautes": "réservée à l'administration ALTAIR",
+  "/tablettes": "écran des tablettes reliées",
+  "/moi": "espace du salarié, dans ses onglets",
+  "/moi/equipe": "espace du salarié, dans ses onglets",
+  "/moi/pointer": "espace du salarié, dans ses onglets",
+  "/moi/profil": "espace du salarié, dans ses onglets",
+};
+
+function menuOf(permissions: ReadonlySet<Permission>, packs: readonly string[], central: boolean): NavCategory[] {
+  const ctx = {
+    userId: "u",
+    organizationId: "o",
+    role: "manager",
+    permissions,
+    establishmentIds: null,
+  } as unknown as AccessContext;
+  const nav = navigationFor(ctx, { hasEmployee: false, view: viewFor(packs), centralPurchasing: central });
+  return categoriesFor(nav.personal, nav.modules, () => true, {
+    centralPurchasing: central,
+    purchasingManage: permissions.has("purchases.manage"),
+    maintenance: permissions.has("maintenance.view"),
+    reglages: { members: true, journal: true },
+  });
+}
+const everything = new Set(Object.values(ROLE_PERMISSIONS).flat());
+const fullMenu = menuOf(everything, PACK_CODES, true);
+
+function staticPages(dir = ""): string[] {
+  return readdirSync(`${APP}${dir}`, { withFileTypes: true }).flatMap((d) => {
+    if (!d.isDirectory() || d.name.startsWith("[")) return [];
+    const href = `${dir}/${d.name}`;
+    return [...(existsSync(`${APP}${href}/page.tsx`) ? [href] : []), ...staticPages(href)];
+  });
+}
+
+describe("toutes les pages se trouvent par la recherche", () => {
+  it("chaque page est dans le menu, dans la recherche, ou écartée avec sa raison", () => {
+    const known = new Set([
+      ...fullMenu.flatMap((c) => c.entries.flatMap((e) => [e.href, ...(e.children ?? []).map((x) => x.href)])),
+      ...Object.values(MODULE_PAGES).flatMap((l) => l.map((p) => p.href)),
+      ...settingsFor(
+        () => true,
+        () => true,
+        { console: false, owner: true },
+      ).map((s) => s.href.split(/[?#]/)[0]!),
+      ...subs.map((p) => p.href),
+      ...Object.keys(LEFT_OUT),
+    ]);
+    const missing = staticPages().filter(
+      // Une ancienne adresse qui ne fait que renvoyer ailleurs n'a pas de contenu à trouver ; la console ALTAIR est à part.
+      (h) => !h.startsWith("/plateforme") && !known.has(h) && /requirePage\(/.test(source(h)),
+    );
+    expect(missing, "ajoutez ces pages à src/lib/search/sub-pages.ts").toEqual([]);
+  });
+
+  it("chaque page ajoutée existe et demande exactement le droit annoncé", () => {
+    for (const p of subs) {
+      const guard = /requirePage\("([^"]+)"\)/.exec(source(p.href))?.[1];
+      if (guard) expect(p.permission, p.href).toBe(guard);
+    }
+    expect(new Set(subs.map((p) => p.href)).size).toBe(subs.length);
+    expect(new Set(subs.map((p) => searchKey(p.label))).size).toBe(subs.length);
+  });
+
+  it("le titre exact ouvre la page en premier", () => {
+    for (const p of subs) {
+      const first = searchPages(fullMenu, p.label, () => true)?.items[0]?.href.split("?")[0];
+      expect(first, p.label).toBe(p.href);
+    }
+  });
+
+  it.each([
+    ["seuil de stock", "/stocks/seuils"],
+    ["avoir", "/achats/avoirs"],
+    ["ticket de caisse", "/ventes/tickets"],
+    ["mots-clés", "/referencement/mots-cles"],
+    ["périmé", "/stocks/dates-limites"],
+    ["clôturer un mois", "/finance/clotures"],
+    ["semaine type", "/planning/modeles"],
+    ["contrôles", "/administratif/controles"],
+    ["où est mon kbis", "/administratif/documents"],
+    ["comment ajouter un salarié", "/equipe/nouveau"],
+  ])("« %s » propose sa page", (q, href) =>
+    expect(searchPages(fullMenu, q, () => true)?.items.map((i) => i.href)).toContain(href),
+  );
+
+  it("un réglage tapé par son titre passe devant les pages qui lui ressemblent", () => {
+    const settings = settingsFor(
+      () => true,
+      () => true,
+      { console: false, owner: true },
+    );
+    const groups = (q: string) =>
+      withSettings(
+        searchPages(fullMenu, q, () => true),
+        searchSettings(settings, q),
+        [],
+      );
+    expect(groups("Mon compte")[0]!.items[0]!.href).toBe("/profil");
+    expect(groups("Mes restaurants")[0]!.items[0]!.href).toBe("/administration");
+    expect(searchPages(fullMenu, "Objectif et analyses", () => true)?.items[0]?.href).toBe("/administratif/objectif");
+  });
+
+  it("une page du menu garde sa place devant les pages ajoutées", () => {
+    const first = (q: string) => searchPages(fullMenu, q, () => true)?.items[0]?.href;
+    expect(first("horaires")).toBe("/planning");
+    expect(first("facture")).toBe("/finance/factures");
+    expect(first("congés")).toBe("/rh/conges");
+    expect(first("budget")).toBe("/finance/budget");
+  });
+
+  it("jamais une page masquée, réservée ou refusée, quels que soient l'abonnement et le rôle", () => {
+    const subsets = Array.from({ length: 2 ** PACK_CODES.length }, (_, n) =>
+      PACK_CODES.filter((_c, i) => n & (1 << i)),
+    );
+    for (const role of ROLES)
+      for (const packs of subsets) {
+        const rights = new Set(ROLE_PERMISSIONS[role]);
+        for (const c of menuOf(rights, packs, false))
+          for (const p of subPagesOf(c, (x) => rights.has(x as Permission))) {
+            expect(pathHidden(p.href, viewFor(packs)), `${role} ${packs.join("+")} ${p.href}`).toBe(false);
+            expect(isCentralPurchasingPath(p.href), p.href).toBe(false);
+          }
+      }
+    expect(
+      subPagesOf(
+        fullMenu.find((c) => c.code === "achats")!,
+        () => true,
+      ).map((p) => p.href),
+    ).toContain("/stocks/seuils");
+    expect(
+      subPagesOf(
+        fullMenu.find((c) => c.code === "rh")!,
+        (x) => x === "team.view",
+      ).map((p) => p.href),
+    ).not.toContain("/planning/signatures");
+  });
+});

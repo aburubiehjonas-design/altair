@@ -1,3 +1,4 @@
+import { lateSalesNotice } from "@/lib/home/late-sales";
 import { PhoneTable } from "@/components/ui/phone-table";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -157,7 +158,9 @@ export default async function BudgetPage({
         <CardTitle
           hint={
             b.current
-              ? `Mois en cours : ${pluriel(b.elapsed, "jour")} sur ${b.daysInMonth}. Les objectifs en montant et en couverts sont ramenés à la date du jour.`
+              ? b.elapsed
+                ? `Mois en cours : ${pluriel(b.elapsed, "jour terminé", "jours terminés")} sur ${b.daysInMonth}. Réalisé et objectif à date s'arrêtent à hier.`
+                : "Le mois commence aujourd'hui : la comparaison démarre demain, avec une première journée terminée."
               : "Mois complet."
           }
           action={
@@ -191,6 +194,19 @@ export default async function BudgetPage({
             >
               {canEdit ? "Saisissez les objectifs ci-dessous" : "La direction peut les saisir"}
               {scope.selection === "all" && scope.establishments.length > 1 ? " (choisissez un établissement)." : "."}
+            </Alert>
+          </div>
+        )}
+        {b.salesLate.length > 0 && (
+          <div className="mb-3" data-late-sales>
+            <Alert tone="warning" title="Ventes pas toutes reçues : pas de retard annoncé">
+              {lateSalesNotice(
+                b.salesLate,
+                new Map(
+                  scope.establishments.filter((e) => scope.establishmentIds.includes(e.id)).map((e) => [e.id, e.name]),
+                ),
+              )}{" "}
+              Le réalisé est trop bas et les coûts en % du CA trop hauts.
             </Alert>
           </div>
         )}
@@ -466,14 +482,14 @@ export default async function BudgetPage({
 
       {goal.any && (
         <Card className="mt-6" data-budget-goal-year={goal.year}>
-          <CardTitle hint="Le total de vos objectifs du mois. Le mois en cours compte seulement les jours déjà passés. Le réalisé est l'estimation d'ALTAIR.">
+          <CardTitle hint="Le total de vos objectifs du mois. Le mois en cours compte seulement les jours terminés. Le réalisé est l'estimation d'ALTAIR.">
             Objectif de chiffre d&apos;affaires {goal.year}
           </CardTitle>
           <dl className="grid grid-cols-2 gap-4 text-sm lg:grid-cols-4">
             {(
               [
                 ["Objectif de l'année", goal.target && eur(goal.target)],
-                ["Objectif à ce jour", goal.targetToDate && eur(goal.targetToDate)],
+                ["Objectif à hier", goal.targetToDate && eur(goal.targetToDate)],
                 ["Réalisé estimé", goal.actual?.value ? eur(goal.actual.value) : null],
                 ["Objectif atteint", goal.attainment && pctFr(goal.attainment)],
               ] as const

@@ -107,7 +107,9 @@ export default async function ClockWeekPage({
             </Link>
           </div>
           {!w.rows.length ? (
-            <EmptyState title="Aucun shift ni pointage cette semaine" />
+            <EmptyState title="Aucun shift ni pointage cette semaine">
+              Regardez une autre semaine avec les flèches, ou préparez celle-ci dans le planning.
+            </EmptyState>
           ) : (
             <div className="@container">
               {/* Téléphone et tablette (v0.894) : le total d'abord, puis les sept jours, sans tableau à faire glisser. */}

@@ -15,7 +15,6 @@ import {
   type DailyActual,
   type Figure,
   type Period,
-  type RevenueForecast,
 } from "@/lib/finance";
 import { notableDatesOn, publicHolidayOn } from "@/lib/forecast/calendar";
 import { deMois } from "@/lib/home/dates";
@@ -221,7 +220,10 @@ export function monthLanding(input: {
   /** Premier jour prévu, par restaurant (lendemain des dernières ventes reçues, aujourd'hui au plus tard). */
   from: ReadonlyMap<string, string>;
   actuals: readonly DailyActual[];
-  forecast: RevenueForecast;
+  forecast: {
+    days: readonly { date: string; byEstablishment: readonly { establishmentId: string; central: string | null }[] }[];
+    total: Figure;
+  };
   closed: ReadonlyMap<string, ReadonlySet<number>>;
 }): Figure {
   const { month, from, actuals, forecast, closed } = input;
@@ -286,6 +288,9 @@ export interface BriefLine {
   tone: "danger" | "warning" | "good" | "neutral";
   href: string;
 }
+
+/** Lignes de « En bref » au plus. */
+const BRIEF_MAX = 3;
 
 export interface BriefInput {
   /** Tâches urgentes de l'accueil et la première d'entre elles. */
@@ -380,5 +385,12 @@ export function homeBrief(i: BriefInput): BriefLine[] {
       href: result.href,
       text: `Résultat estimé positif en ${i.monthName} : ${wholeEuros(result.figure.value)}.`,
     });
-  return out.slice(0, 3);
+  return out.slice(0, BRIEF_MAX);
 }
+
+/**
+ * Lignes de « En bref » à réserver pendant le calcul des chiffres : celles déjà connues, plus deux tirées des chiffres
+ * (ventes et résultat du mois), trois au plus. La suite de l'accueil ne descend pas quand elles arrivent.
+ */
+export const expectedBriefLines = (known: Pick<BriefInput, "urgent" | "openShifts" | "away" | "lateDeliveries">) =>
+  Math.min(BRIEF_MAX, homeBrief({ ...known, tiles: [], monthName: "" }).length + 2);

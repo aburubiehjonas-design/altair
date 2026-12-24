@@ -96,7 +96,7 @@ export const MODULES: SiteModule[] = frDeep<SiteModule[]>([
       },
       {
         title: "Traçabilité",
-        text: "Une photo de l'étiquette suffit : lot, date limite et allergènes sont retrouvés en quelques secondes en cas d'alerte.",
+        text: "Vous photographiez l'étiquette : ALTAIR y lit le lot et la date limite quand ils sont lisibles, vous vérifiez. En cas d'alerte, le produit se retrouve en quelques secondes.",
       },
       { title: "Étiquettes", text: "Dates limites après ouverture et étiquettes de préparation, prêtes à imprimer." },
       {

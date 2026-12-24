@@ -5,6 +5,7 @@
  */
 import type { NavCategory } from "@/lib/shell/categories";
 import type { SearchGroup } from "@/lib/services/core/search";
+import { subPagesOf } from "@/lib/search/sub-pages";
 
 /** Accents, casse et pluriel simple ignorés. */
 export const searchKey = (v: string) =>
@@ -20,7 +21,7 @@ export const searchKey = (v: string) =>
 
 /** Mots courants qui ne sont pas dans le titre de la page (chemin de la page → mots). */
 export const PAGE_WORDS: Record<string, readonly string[]> = {
-  "/planning": ["horaires", "shift", "emploi du temps"],
+  "/planning": ["horaires", "shift", "emploi du temps", "jours fériés"],
   "/equipe": [
     "salarié",
     "employé",
@@ -51,7 +52,7 @@ export const PAGE_WORDS: Record<string, readonly string[]> = {
   "/haccp/actions-correctives": ["écart", "anomalie", "non conformité"],
   "/finance/mon-argent": ["bénéfice", "résultat", "chiffre d'affaires", "ca", "marge"],
   "/finance/benefice": ["impôt", "rentabilité"],
-  "/finance/resultat": ["bénéfice", "perte", "marge"],
+  "/finance/resultat": ["résultat opérationnel estimé", "bénéfice", "perte", "marge"],
   "/finance/budget": ["objectif"],
   "/finance/previsions": ["chiffre d'affaires prévu", "ca prévu"],
   "/finance/simulations": ["simuler", "hausse de prix"],
@@ -87,6 +88,8 @@ export const PAGE_WORDS: Record<string, readonly string[]> = {
   "/rh/absences": ["absence", "maladie", "arrêt"],
   "/rh/presence": ["présence", "émargement", "signature"],
   "/rh/controle": ["urssaf", "inspection du travail"],
+  "/administratif": ["administratif"],
+  "/achats/accueil": ["achats"],
   "/administratif/controles": ["controleur", "urssaf", "inspection du travail", "ddpp", "hygiene", "police", "mairie"],
   "/administratif/documents": ["kbis", "bail", "licence", "terrasse", "assurance", "extincteurs", "hotte", "papiers"],
   "/administratif/securite": ["registre", "incendie", "extincteur", "evacuation", "accident", "alarme"],
@@ -216,7 +219,9 @@ export function nearWord(a: string, b: string): boolean {
 
 /** Petits mots qui ne disent rien de la page cherchée (« faire le planning », « demande de congé »), sans accent. */
 const SMALL_WORDS = new Set(
-  "a au aux avec d de des du en et faire l la le les ma mes mon nos notre pour sur un une voir vos votre".split(" "),
+  "a ai au aux avec comment d de des du en est et faire j je l la le les ma mes mon nos notre ou pour quel quelle sont sur trouver un une voir vos votre".split(
+    " ",
+  ),
 );
 
 /** Du plus sûr au moins sûr ; à partir de `WEAK`, ce n'est qu'une ressemblance. */
@@ -224,7 +229,7 @@ const WEAK = 4;
 
 /**
  * Proximité entre la recherche (déjà passée par `searchKey`) et une page, null sans rapport :
- * 0 début d'un mot du titre ; 1 mot courant entier ; 2 début d'un mot courant ; 3 la recherche contient un mot de la page
+ * -1 titre tapé en entier (« Contrôles » n'arrivait qu'en cinquième) ; 0 début d'un mot du titre ; 1 mot courant entier ; 2 début d'un mot courant ; 3 la recherche contient un mot de la page
  * (« facture altair ») ; 4 une faute de frappe près ; 5 au milieu d'un mot (« gélateur »), dès 4 lettres : « congé »
  * proposait « Décongélation » avant « Congés payés ».
  */
@@ -237,6 +242,7 @@ export function matchRank(label: string, otherWords: readonly string[], q: strin
   const words = useful.length ? useful : typed;
   // Tous les mots tapés commencent un mot du même texte, dans n'importe quel ordre.
   const starts = (text: string) => words.every((w) => ` ${text}`.includes(` ${w}`));
+  if (title === q) return -1;
   if (starts(title)) return 0;
   if (others.some((w) => ` ${w} `.includes(` ${q} `))) return 1;
   if (others.some(starts)) return 2;
@@ -248,14 +254,20 @@ export function matchRank(label: string, otherWords: readonly string[], q: strin
   return q.length >= 4 && all.some((w) => w.includes(q)) ? WEAK + 1 : null;
 }
 
+/**
+ * Rang d'une page absente du menu : devant si son titre est tapé en entier, sinon après les pages du menu qui répondent
+ * vraiment. « horaires » ouvre d'abord le planning, pas « Idées de publications et horaires ».
+ */
+const subRank = (rank: number) => (rank < 0 || rank >= WEAK ? rank : Math.min(rank + 1.5, WEAK - 0.5));
+
 /** Les plus proches d'abord ; une simple ressemblance ne sort que si rien de plus sûr n'existe. */
 export function bestMatches<T>(
   list: readonly { item: T; rank: number }[],
   limit: number,
-): { items: T[]; weak: boolean } {
+): { items: T[]; weak: boolean; exact: boolean } {
   const best = Math.min(...list.map((x) => x.rank));
   const kept = list.filter((x) => (best < WEAK ? x.rank < WEAK : x.rank === best)).sort((a, b) => a.rank - b.rank);
-  return { items: kept.slice(0, limit).map((x) => x.item), weak: best >= WEAK };
+  return { items: kept.slice(0, limit).map((x) => x.item), weak: best >= WEAK, exact: best < 0 };
 }
 
 export function searchPages(
@@ -268,20 +280,25 @@ export function searchPages(
   if (q.length < 2) return null;
   const seen = new Set<string>();
   const found: { item: SearchGroup["items"][number]; rank: number }[] = [];
-  const consider = (href: string, label: string, where: string) => {
+  const consider = (href: string, label: string, where: string, sub?: readonly string[]) => {
     const path = href.split("?")[0]!;
     if (seen.has(path)) return;
-    const rank = matchRank(label, PAGE_WORDS[path] ?? [], q);
-    if (rank === null) return;
+    const match = matchRank(label, [...(PAGE_WORDS[path] ?? []), ...(sub ?? [])], q);
+    if (match === null) return;
     seen.add(path);
-    found.push({ item: { id: `page:${path}`, title: label, detail: where, href }, rank });
+    found.push({ item: { id: `page:${path}`, title: label, detail: where, href }, rank: sub ? subRank(match) : match });
   };
-  for (const c of categories)
-    for (const e of c.entries) {
-      const under = e.label === c.label ? c.label : `${c.label} › ${e.label}`;
-      consider(e.href, e.label, c.label);
-      for (const ch of e.children ?? []) consider(ch.href, ch.label, under);
-      for (const sub of MODULE_PAGES[e.href] ?? []) if (can(sub.permission)) consider(sub.href, sub.label, under);
-    }
+  const entries = categories.flatMap((c) =>
+    c.entries.map((e) => ({ c, e, under: e.label === c.label ? c.label : `${c.label} › ${e.label}` })),
+  );
+  // Le menu d'abord : « Objectif et analyses » gardait sinon le nom de l'onglet, et ne se trouvait pas sous le sien.
+  for (const { c, e, under } of entries) {
+    consider(e.href, e.label, c.label);
+    for (const ch of e.children ?? []) consider(ch.href, ch.label, under);
+  }
+  for (const { e, under } of entries)
+    for (const sub of MODULE_PAGES[e.href] ?? []) if (can(sub.permission)) consider(sub.href, sub.label, under);
+  // Après toutes les pages du menu : une page présente des deux côtés garde son nom du menu.
+  for (const c of categories) for (const p of subPagesOf(c, can)) consider(p.href, p.label, c.label, p.words ?? []);
   return found.length ? { key: "pages", label: "Pages", ...bestMatches(found, limit) } : null;
 }

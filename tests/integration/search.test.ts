@@ -272,11 +272,27 @@ describe("recherche globale", () => {
     ]);
   });
 
+  it("une phrase : la fiche citée, sa famille d'abord ; la date d'une phrase ouvre la journée", async () => {
+    const all = await keys(A.ctx, "congelateur");
+    expect(all).toContain("haccp");
+    // « température » n'est écrit dans aucune fiche : le nom de l'équipement suffit.
+    expect(await keys(A.ctx, "température du grand froid")).toContain("haccp");
+    const day = await globalSearch(A.ctx, "ventes du 15 décembre", TODAY);
+    expect(day.q).toBe("ventes du 15 décembre");
+    expect(day.groups[0]!.key).toBe("jour");
+    // Un mot inconnu de plus ne fait rien inventer, et l'autre organisation reste invisible.
+    expect(await keys(A.ctx, "contrat introuvablissime")).toEqual([]);
+    expect(await keys(B.ctx, "température du grand froid")).toEqual([]);
+  });
+
   it("C-12 : équipements HACCP par type sans accent, numéro de lot ; jamais l'autre organisation", async () => {
     const r = await globalSearch(A.ctx, "congelateur", TODAY);
     expect(r.groups.find((g) => g.key === "haccp")!.items.map((i) => [i.title, i.detail])).toEqual([
       ["Grand froid", "Congélateur · Réserve · Le Phare"],
     ]);
+    // Le lien arrive sur la ligne de l'équipement, pas en haut de la liste.
+    const cold = r.groups.find((g) => g.key === "haccp")!.items[0]!;
+    expect(cold.href).toMatch(new RegExp(`^/haccp/equipements\\?e=[^#]+#equipement-${cold.id}$`));
     expect(r.groups.some((g) => g.key === "lots")).toBe(false);
     expect(await keys(A.ctx, "congélateurs")).toContain("haccp");
     expect((await globalSearch(A.ctx, "LOT-2412", TODAY)).groups.find((g) => g.key === "lots")!.items[0]!.href).toBe(

@@ -99,7 +99,7 @@ export default async function ReputationPage({
         actions={
           inApp ? undefined : (
             <Link
-              href="/reputation/reponses"
+              href={`/reputation/reponses${scope.selection === "all" ? "" : `?e=${scope.selection}`}`}
               className="inline-flex h-11 items-center lg:h-10 rounded-btn border border-border bg-surface px-3 text-sm font-semibold hover:border-border-strong hover:bg-surface-2"
               data-reply-rules-link
             >

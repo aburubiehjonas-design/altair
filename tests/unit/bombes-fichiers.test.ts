@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { deflateSync } from "node:zlib";
 import { zipSync } from "fflate";
-import { PDFDocument } from "pdf-lib";
+import { PDFDocument, PDFName, PDFRawStream } from "pdf-lib";
 import {
   MAX_IMAGE_PIXELS,
   embedPngSafe,
@@ -11,6 +11,8 @@ import {
   UnsafeImageError,
 } from "@/lib/images/safe-image";
 import { makeThumbnail } from "@/lib/files/thumb";
+import { cutText } from "@/lib/pdf-engine/page-objects";
+import { streamBytes } from "@/lib/pdf-engine/stream-bytes";
 import { readXlsxSheets, XLSX_MAX_ENTRY_BYTES } from "@/lib/imports/price-list";
 
 /**
@@ -137,5 +139,51 @@ describe("bombes d'archives Excel (CX-06)", () => {
 
   it("refuse une feuille qui annonce plus que le plafond, sans la décompresser", () => {
     expect(() => readXlsxSheets(xlsxDeclaring(XLSX_MAX_ENTRY_BYTES + 1))).toThrow(/trop volumineux/);
+  });
+});
+
+describe("flux d'un PDF décompressé avec un plafond (C13-058)", () => {
+  const MO = 1024 * 1024;
+  const flux = async (contenu: Uint8Array, filtre: string | string[], parms?: object) => {
+    const doc = await PDFDocument.create();
+    const dict = doc.context.obj({ Filter: filtre, ...(parms && { DecodeParms: parms }) } as never);
+    return { doc, s: PDFRawStream.of(dict as never, contenu) };
+  };
+  const bombe = deflateSync(Buffer.alloc(80 * MO), { level: 9 });
+
+  it("flux normal lu à l'identique, seul ou après un autre filtre, même abîmé à la fin", async () => {
+    const texte = Buffer.from("BT /F1 12 Tf (Bonjour) Tj ET\n".repeat(200));
+    const z = deflateSync(texte);
+    expect(Buffer.from(streamBytes((await flux(z, "FlateDecode")).s)).equals(texte)).toBe(true);
+    const hexa = Buffer.from(`${z.toString("hex")}>`);
+    const { s } = await flux(hexa, ["ASCIIHexDecode", "FlateDecode"]);
+    expect(Buffer.from(streamBytes(s)).equals(texte)).toBe(true);
+    const abime = await flux(z.subarray(0, z.length - 4), "FlateDecode");
+    expect(Buffer.from(streamBytes(abime.s)).equals(texte)).toBe(true);
+    const brut = PDFRawStream.of((await PDFDocument.create()).context.obj({}) as never, texte);
+    expect(Buffer.from(streamBytes(brut)).equals(texte)).toBe(true);
+  });
+
+  it("bombe refusée, y compris abîmée exprès ou cachée derrière un autre filtre", async () => {
+    expect(bombe.length).toBeLessThan(100_000);
+    for (const [b, f] of [
+      [bombe, "FlateDecode"],
+      [bombe.subarray(0, bombe.length - 4), "FlateDecode"],
+      [deflateSync(bombe), ["FlateDecode", "FlateDecode"]],
+      [Buffer.from(`${bombe.toString("hex")}>`), ["ASCIIHexDecode", "FlateDecode"]],
+    ] as [Uint8Array, string | string[]][]) {
+      const { s } = await flux(b, f);
+      expect(() => streamBytes(s)).toThrow(/trop lourd/);
+    }
+    // Répétition simple (RunLength) : 128 octets pour 2.
+    const { s } = await flux(Buffer.alloc(200_000, Buffer.from([129, 0])), "RunLengthDecode");
+    expect(() => streamBytes(s, 5 * MO)).toThrow(/trop lourd/);
+  });
+
+  it("page fabriquée : l'éditeur répond, le contenu n'est jamais ouvert en entier", async () => {
+    const { doc, s } = await flux(bombe, "FlateDecode");
+    const page = doc.addPage();
+    page.node.set(PDFName.of("Contents"), doc.context.register(s));
+    expect(() => cutText(page, [{ x: 0, y: 0, w: 1, h: 1 }])).toThrow(/trop lourd/);
   });
 });

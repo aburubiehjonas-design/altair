@@ -511,7 +511,7 @@ export function readMarkupTable(text: string): ImportTable[] {
           }),
       }));
   }
-  const title = strip(/<title\b[^>]*>([^<]*)/i.exec(text)?.[1] ?? "");
+  const title = strip(/<title\b[^<>]*>([^<]*)/i.exec(text)?.[1] ?? "");
   const rows = text
     .split(/<tr\b/i)
     .slice(1)

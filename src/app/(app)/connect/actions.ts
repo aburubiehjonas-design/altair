@@ -48,7 +48,7 @@ export async function syncNowAction(_p: FormState, f: FormData): Promise<FormSta
       return x ? (x.error ? `${k.label} : ${x.error}` : `${k.label} : ${x.count}`) : null;
     }).filter(Boolean);
     const anyOk = Object.values(r).some((x) => x && !x.error);
-    return { status: anyOk ? "success" : "error", message: `Synchronisation terminée. ${parts.join(" · ")}` };
+    return { status: anyOk ? "success" : "error", message: `Lecture terminée. ${parts.join(" · ")}` };
   } catch (e) {
     return fail(e);
   }
@@ -68,8 +68,8 @@ export async function autoSyncAction(_p: FormState, f: FormData): Promise<FormSt
     return {
       status: "success",
       message: enabled
-        ? `Synchronisation automatique activée (toutes les ${intervalHours} h).`
-        : "Synchronisation automatique désactivée.",
+        ? `Lecture automatique activée (toutes les ${intervalHours} h).`
+        : "Lecture automatique désactivée.",
     };
   } catch (e) {
     return fail(e);

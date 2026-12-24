@@ -35,7 +35,7 @@ import {
   workedMinutes,
 } from "@/lib/team/planning";
 import { laborAlertThresholds } from "@/lib/services/team/payroll-cost";
-import { revenueForecast } from "@/lib/services/finance/forecast";
+import { calendarForecast } from "@/lib/services/finance/forecast-calendar";
 import { writeAudit } from "@/lib/services/core/audit";
 import { mapLimit } from "@/lib/db/concurrency";
 import { requireEstablishment } from "@/lib/services/core/scope";
@@ -72,7 +72,7 @@ async function fullCostStrip(ctx: AccessContext, establishmentId: string, anyDat
   // Prévision ALTAIR (module Prévisions) : seulement pour les rôles qui voient la finance et les ventes.
   const forecast = new Map<string, string>();
   if (hasPermission(ctx, "finance.view") && canSales && (!week?.salesForecastHt || dayRows.length < 7)) {
-    const f = await revenueForecast(ctx, [establishmentId], { from: monday, to: sunday }, dbx);
+    const f = await calendarForecast(ctx, [establishmentId], { from: monday, to: sunday }, dbx);
     for (const d of f.days) if (d.revenue.value !== null && !d.closed) forecast.set(d.date, d.revenue.value);
   }
   const target = (k: "targetWeeklySalesHt" | "targetMonthlySalesHt") =>
