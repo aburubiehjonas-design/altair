@@ -144,6 +144,46 @@ describe("pointage gardé, vu par le responsable", () => {
   });
 });
 
+describe("panne d'ALTAIR pendant un pointage", () => {
+  it("ni pointage sans signature, ni pointage perdu : l'appareil est prévenu de le garder", async () => {
+    const lou = await salarie("Lou");
+    const pointages = () => db.select().from(schema.clockEvents).where(eq(schema.clockEvents.employeeId, lou));
+    const geste = { establishmentId: est, employeeId: lou, kind: "in", signature: PNG };
+    // La signature ne peut plus être écrite : le pointage ne doit pas rester seul.
+    await pool.query(`CREATE FUNCTION panne_signature() RETURNS trigger LANGUAGE plpgsql AS
+      $$ BEGIN RAISE EXCEPTION 'panne simulée'; END $$;
+      CREATE TRIGGER panne_signature BEFORE INSERT ON clock_event_signatures FOR EACH ROW EXECUTE FUNCTION panne_signature()`);
+    const erreurs = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    try {
+      etat.session = session("owner");
+      const borne = await envoyer("borne", { demande: "pointer", ...geste });
+      expect(borne.corps).toMatchObject({ ok: false, panne: true });
+      const tel = await envoyer("telephone", {
+        demande: "pointer",
+        userId: A.ctx.userId,
+        establishmentId: est,
+        kind: "out",
+        signature: `data:image/png;base64,${PNG}`,
+      });
+      expect(tel.corps.ok).toBe(false);
+      expect(await pointages()).toHaveLength(0);
+    } finally {
+      erreurs.mockRestore();
+      await pool.query("DROP TRIGGER panne_signature ON clock_event_signatures; DROP FUNCTION panne_signature()");
+    }
+    // Un refus n'est pas une panne : rien n'est gardé, le motif est dit.
+    const refus = await envoyer("borne", { demande: "pointer", ...geste, signature: "" });
+    expect(refus.corps.panne).toBeUndefined();
+    expect(await envoyer("borne", { demande: "pointer", ...geste })).toMatchObject({ corps: { ok: true } });
+    const [ev] = await pointages();
+    const preuves = await db
+      .select()
+      .from(schema.clockEventSignatures)
+      .where(eq(schema.clockEventSignatures.eventId, ev!.id));
+    expect(preuves).toHaveLength(1);
+  });
+});
+
 describe("service en cours (jour et semaine)", () => {
   it("pas d'alerte de départ pendant le service, et le total de la semaine reste connu ; après, l'oubli ressort", async () => {
     // Shift prévu tout autour de l'arrivée de Max, pointée ci-dessus à l'heure du serveur.

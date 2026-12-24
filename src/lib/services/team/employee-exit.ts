@@ -151,7 +151,7 @@ export async function offboardEmployee(
       category: "securite",
       kind: "acces_conserve",
       title: `Accès à retirer : ${name}`,
-      body: "Ce salarié est sorti des effectifs mais garde son accès à ALTAIR. Retirez-le dans Administration › Membres.",
+      body: "Ce salarié est sorti des effectifs mais garde son accès à ALTAIR. Retirez-le dans Réglages › Équipe et accès.",
       href: "/administration/membres",
     });
   }

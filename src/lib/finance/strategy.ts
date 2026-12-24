@@ -31,6 +31,8 @@ export interface StrategyBase {
   months: number;
   /** Première vente connue quand elle a raccourci la base à moins de 3 mois, null sinon. */
   salesStart?: string | null;
+  /** Mois (AAAA-MM) laissés hors de la moyenne, faute de chiffre d'affaires connu (C19-090). */
+  missingMonths?: string[];
   revenueHt: string | null;
   covers: number | null;
   revenueStatus: DataStatus;

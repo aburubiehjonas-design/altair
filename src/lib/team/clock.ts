@@ -17,7 +17,7 @@ export const CLOCK_KIND_LABEL: Record<ClockKind, string> = {
 export const CLOCK_SOURCE_LABEL: Record<string, string> = {
   borne: "Borne",
   manuel: "Saisie du responsable",
-  hors_ligne: "Borne hors ligne",
+  hors_ligne: "Hors ligne",
   qr: "QR code (téléphone)",
   telephone: "Téléphone",
 };

@@ -1,12 +1,17 @@
 # Feuille de route
 
+**24/12/2026 (v0.1099)** : notifications : rappels de la semaine plus calmes.
+**24/12/2026 (v0.1110)** : AltairPDF : « PDF en Word » donne de vrais tableaux et paragraphes, une page posée de côté est remise droite.
 **24/12/2026 (v0.1089)** : notifications : la cloche ne compte plus les rappels déjà réglés.
 **24/12/2026 (v0.1091)** : HACCP, audit 360°, tour 9 : relevés, huiles et refroidissement saisis sans réseau jamais perdus.
 **24/12/2026 (v0.1095)** : Aide, audit 360°, lot 9 : 48 explications réécrites simplement, phrase d'introduction lisible en entier au téléphone.
 **24/12/2026 (v0.1095)** : Aide, audit 360°, lot 8 : guides justes pour chaque rôle, 16 mots de plus au lexique.
+**24/12/2026 (v0.1104)** : Sécurité (audit 360°, chantier 13, tour 8) : limites de demandes en ligne tenues sous une rafale, tables communes protégées en écriture.
+**24/12/2026 (v0.1105)** : appli Planning (Mon espace) : planning de l'équipe ouvert sur aujourd'hui, première connexion plus simple.
 **24/12/2026 (v0.1069)** : Aide, audit 360°, lot 7 : 8 guides pour les fonctions récentes, boutons cités vérifiés page par page.
 **24/12/2026 (v0.1071)** : HACCP, audit 360°, tour 8 : emballage abîmé à la livraison, thermomètre non fiable et nuisibles aggravés préviennent toujours les responsables.
 **24/12/2026 (v0.1075)** : notifications : une demande traitée par un collègue n'attend plus les autres, envoi aux grandes équipes plus rapide.
+**24/12/2026 (v0.1100)** : Marketing, audit 360° (chantier 04), tour 9 : carte de fidélité, désabonnement et page de réservation vus par le client.
 **24/12/2026 (v0.1076)** : Marketing, audit 360° (chantier 04), tours 7 et 8 : boutons essayés un par un, réservation annulée à remettre, réservation en ligne sans doublon et prochaine date libre.
 **24/12/2026 (v0.1078)** : AltairPDF : « PDF en Excel » suit les traits des tableaux, « Caviarder » reconnaît un numéro, une date ou un montant écrit autrement.
 **24/12/2026 (v0.1082)** : AltairPDF : « Caviarder » lit les tampons écrits de travers, « Comparer » suit les pages ajoutées, les gestes rapides n'attendent plus les longs traitements.

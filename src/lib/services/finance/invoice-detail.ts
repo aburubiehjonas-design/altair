@@ -6,7 +6,7 @@
 import { and, eq, gte, inArray, lte, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
-import { open } from "@/lib/auth/secret-box";
+import { openPennylaneToken } from "@/lib/pennylane/token";
 import { Money, addDays } from "@/lib/finance";
 import { PennylaneError, pennylaneGet, safeFileUrl, type Fetcher } from "@/lib/pennylane/client";
 import { requireEstablishment } from "@/lib/services/core/scope";
@@ -145,10 +145,12 @@ export async function invoiceFile(
   if (!r || !/^\d+$/.test(r.externalId)) return null;
   const c = await connection(ctx, r.establishmentId, dbx);
   if (!c?.secretEnc || c.status === "disabled") throw new PennylaneError("Pennylane n'est pas connecté.");
-  const fresh = (await pennylaneGet(open(c.secretEnc), `/supplier_invoices/${r.externalId}`, {}, fetcher)) as Record<
-    string,
-    unknown
-  >;
+  const fresh = (await pennylaneGet(
+    openPennylaneToken(c.secretEnc),
+    `/supplier_invoices/${r.externalId}`,
+    {},
+    fetcher,
+  )) as Record<string, unknown>;
   const url = typeof fresh?.public_file_url === "string" ? fresh.public_file_url : null;
   if (!url || !safeFileUrl(url)) return null;
   const bytes = await fileFetcher(url);

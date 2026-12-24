@@ -138,4 +138,19 @@ describe("demandes de groupe en ligne", () => {
       organizationId: A.org.id,
     });
   });
+
+  it("une rafale au même instant ne dépasse pas la limite, et une demande refusée ne prend pas la place d'une autre", async () => {
+    const ip = { ip: "198.51.100.30", userAgent: null };
+    const avant = (await listLeads(A.ctx, est, NOW)).length;
+    // Refusée après la réservation de la place : elle est rendue.
+    for (let i = 0; i < 6; i++)
+      await expect(publicGroupRequest(token, request({ eventDate: "2026-11-01" }), ip, NOW)).rejects.toThrow(
+        /date à venir/,
+      );
+    const r = await Promise.allSettled(
+      Array.from({ length: 20 }, (_, i) => publicGroupRequest(token, request({ contactName: `Rafale ${i}` }), ip, NOW)),
+    );
+    expect(r.filter((x) => x.status === "fulfilled")).toHaveLength(5);
+    expect((await listLeads(A.ctx, est, NOW)).length - avant).toBe(5);
+  });
 });

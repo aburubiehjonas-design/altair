@@ -8,9 +8,11 @@ import {
   deliverOutbox,
   disconnectMail,
   enqueueMail,
+  getMailSettings,
   nextAttempt,
   retryFailedMails,
   saveMailSettings,
+  testMail,
 } from "@/lib/services/core/mail";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { makeTenant, resetTestDatabase } from "./helpers";
@@ -145,6 +147,57 @@ describe("renvoi des e-mails en échec", () => {
     expect(await retryFailedMails(A.ctx, null)).toMatchObject({ requeued: 1, sent: 1 });
     expect((await row(ok!.id)).status).toBe("envoye");
     expect((await row(code!.id)).status).toBe("echec");
+  });
+
+  it("C07-041 : une faute de frappe ou une panne ne coupe pas une boîte qui marche", async () => {
+    const save = (address: string, appPassword: string, senderName = "Relance") =>
+      saveMailSettings(A.ctx, { address, senderName, appPassword }, "https://altair.test");
+    const etat = () => getMailSettings(A.ctx);
+    await expect(save("faux@refus-identification.invalid", "abcdabcdabcdabcd")).rejects.toThrow(
+      /Rien n'a changé, resto@gmail\.com reste reliée/,
+    );
+    await expect(save("autre@gmail.com", "")).rejects.toThrow(/Nouvelle adresse/);
+    expect(await etat()).toMatchObject({ address: "resto@gmail.com", status: "connected" });
+    expect(await save("resto@gmail.com", "", "Nouveau nom")).toMatchObject({ ok: true });
+    expect(await etat()).toMatchObject({ senderName: "Nouveau nom", status: "connected" });
+    // Gmail injoignable pendant un test : la boîte reste reliée.
+    const C = schema.integrationConnections;
+    const mine = and(eq(C.organizationId, A.org.id), eq(C.provider, "gmail"));
+    const config = (address: string) => ({ address, senderName: "Relance", appUrl: "https://altair.test" });
+    await db
+      .update(C)
+      .set({ publicConfig: config("panne@injoignable.invalid") })
+      .where(mine);
+    expect((await testMail(A.ctx)).ok).toBe(false);
+    expect((await etat()).status).toBe("connected");
+    // Mot de passe révoqué chez Google : là, elle passe en erreur.
+    await db
+      .update(C)
+      .set({ publicConfig: config("faux@refus-identification.invalid") })
+      .where(mine);
+    expect((await testMail(A.ctx)).ok).toBe(false);
+    expect((await etat()).status).toBe("error");
+    await save("resto@gmail.com", "abcdabcdabcdabcd");
+  });
+
+  it("C07-042 : délier la boîte n'annule pas les e-mails confiés à la boîte ALTAIR", async () => {
+    const mail = { organizationId: A.org.id, kind: "planning", subject: "En file", text: "t" };
+    const [own, relay] = await db
+      .insert(schema.emailOutbox)
+      .values([
+        { ...mail, toEmail: "own@test.local" },
+        { ...mail, toEmail: "relais@test.local", via: "plateforme" },
+      ])
+      .returning();
+    await disconnectMail(A.ctx);
+    expect((await row(own!.id)).status).toBe("echec");
+    expect((await row(relay!.id)).status).toBe("en_attente");
+    await db.update(schema.emailOutbox).set({ status: "echec" }).where(eq(schema.emailOutbox.id, relay!.id));
+    await saveMailSettings(
+      A.ctx,
+      { address: "resto@gmail.com", senderName: "Relance", appPassword: "abcdabcdabcdabcd" },
+      "https://altair.test",
+    );
   });
 
   it("envois simultanés : un e-mail en cours d'envoi n'est pas repris par une autre passe", async () => {

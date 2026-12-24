@@ -21,6 +21,7 @@ import { preparePdf, requirePdfPermission, type InputFile } from "./prepare";
 import { checkPdf, type QcCheck } from "./qc";
 import { isImageFormat, sniffFormat } from "./sniff";
 import { PDF_MAX_FILE_BYTES, frBytes } from "./limits";
+import { editableWord } from "./word";
 
 export type OfficeFamily = "texte" | "tableur" | "presentation";
 export interface OfficeFormat {
@@ -396,7 +397,7 @@ export async function pdfVersOffice(
   dir: string,
   inputs: InputFile[],
   target: "docx" | "pptx",
-  mode: "auto" | "texte" = "auto",
+  mode: "auto" | "texte" | "modifiable" = "auto",
 ): Promise<Run> {
   const p = await preparePdf(dir, 0, inputs[0]!);
   requirePdfPermission(p, "copy");
@@ -407,7 +408,22 @@ export async function pdfVersOffice(
   let checks: QcCheck[] = [];
   // La durée de la mise en page croît comme le carré du nombre de pages : au-delà, le texte suivi, lui, reste rapide.
   const long = target === "docx" && p.info.pages > WORD_LAYOUT_MAX_PAGES;
-  if (mode === "auto" && !long) {
+  if (mode === "modifiable") {
+    const word = await editableWord(dir, p, stem(p.name));
+    checks = await reread(dir, word.file, p.info.pages, sourceText, "docx", "modifiable");
+    if (!failed(checks))
+      return {
+        outputs: [{ name: `${stem(p.name)}.docx`, path: word.file, mime: MIME.docx, checks }],
+        notes: [
+          `Paragraphes${word.tables ? `, ${pluriel(word.tables, "tableau", "tableaux")}` : ""}${word.images ? `, ${pluriel(word.images, "image")}` : ""} : tout se modifie comme dans un document Word ordinaire. Les dessins (courbes, icônes tracées) ne sont pas repris ; pour garder l'aspect exact, choisissez « Même mise en page ».`,
+          ...(word.left
+            ? [`${pluriel(word.left, "image non reprise", "images non reprises")} : le document en contient trop.`]
+            : []),
+        ],
+        engines: ["Poppler", "LibreOffice", "qpdf"],
+      };
+  }
+  if (mode !== "texte" && !long) {
     const out = join(dir, "office");
     // LibreOffice refuse un PDF dont l'en-tête ne commence pas au premier octet : qpdf le réécrit proprement.
     let clean = p.path;
@@ -443,8 +459,12 @@ export async function pdfVersOffice(
   };
 }
 
-export const OFFICE_RUNNERS: Record<string, (dir: string, inputs: InputFile[]) => Promise<Run>> = {
+export const OFFICE_RUNNERS: Record<
+  string,
+  (dir: string, inputs: InputFile[], o: Record<string, string>) => Promise<Run>
+> = {
   "office-vers-pdf": officeVersPdf,
-  "pdf-vers-word": (dir, inputs) => pdfVersOffice(dir, inputs, "docx"),
+  "pdf-vers-word": (dir, inputs, o) =>
+    pdfVersOffice(dir, inputs, "docx", o.rendu === "identique" ? "auto" : "modifiable"),
   "pdf-vers-powerpoint": (dir, inputs) => pdfVersOffice(dir, inputs, "pptx"),
 };

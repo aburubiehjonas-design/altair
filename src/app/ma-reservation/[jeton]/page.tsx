@@ -1,12 +1,16 @@
 import type { Metadata } from "next";
+import { Phone } from "lucide-react";
 import { AltairMark } from "@/components/brand/logo";
 import { SELF_CANCEL_MESSAGES } from "@/lib/reservations/self-cancel";
-import { statusLabel } from "@/lib/reservations/rules";
+import { formatPhone, statusLabel } from "@/lib/reservations/rules";
 import { publicReservationView } from "@/lib/services/reservations/reservation-self-service";
 import { CancelForm } from "./cancel-form";
 
 export const metadata: Metadata = { title: "Ma réservation", robots: { index: false, follow: false } };
 export const dynamic = "force-dynamic";
+
+const linkBtn =
+  "flex min-h-11 w-full items-center justify-center gap-2 rounded-btn border border-border bg-surface px-4 py-2 text-center text-sm font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2";
 
 const frDate = (iso: string) =>
   new Intl.DateTimeFormat("fr-FR", {
@@ -76,12 +80,27 @@ export default async function MyReservationPage({ params }: { params: Promise<{ 
                   </>
                 )}
               </dl>
-              {v.state.canCancel ? (
-                <CancelForm token={jeton} deadline={frInstant(v.state.deadline)} />
+              {v.state.canCancel || v.state.reason === "deja_annulee" ? (
+                <CancelForm
+                  token={jeton}
+                  deadline={v.state.canCancel ? frInstant(v.state.deadline) : null}
+                  hasEmail={v.hasEmail}
+                />
               ) : (
                 <p className="rounded-xl bg-surface-2/60 px-4 py-3 text-sm leading-relaxed text-fg" data-cancel-closed>
                   {SELF_CANCEL_MESSAGES[v.state.reason]}
                 </p>
+              )}
+              {v.phone && (
+                <a href={`tel:${v.phone.replace(/\s/g, "")}`} className={linkBtn} data-call>
+                  <Phone className="h-4 w-4" aria-hidden />
+                  Appeler le restaurant : {formatPhone(v.phone)}
+                </a>
+              )}
+              {!v.state.canCancel && v.bookingToken && (
+                <a href={`/reserver/${v.bookingToken}`} className={linkBtn} data-rebook>
+                  Réserver une autre table
+                </a>
               )}
             </div>
           </>

@@ -41,6 +41,9 @@ export interface BudgetBase {
   food: string | null;
   beverage: string | null;
   payroll: string | null;
+  /** CA HT nourriture et boissons de la base quand la caisse les distingue (C19-094) ; sinon le CA total sert de base. */
+  foodRevenueHt?: string | null;
+  drinksRevenueHt?: string | null;
   days: number;
 }
 
@@ -72,9 +75,15 @@ export function targetsFromBase(base: BudgetBase, targetDays: number, growthPct:
   const revOk = rev !== null && rev.gt(0);
   const revenueHt = revOk ? grown(rev).toDecimalPlaces(2) : null;
   const covers = base.covers === null ? null : grown(toDecimal(base.covers, "couverts")).toDecimalPlaces(0).toNumber();
-  const ratio = (v: string | null, label: string) => {
+  const ratio = (v: string | null, label: string, sideHt: string | null = null) => {
     const x = dec(v, label);
-    return x === null || !revOk ? null : x.div(rev).times(100).toDecimalPlaces(2).toFixed(2);
+    if (x === null || !revOk) return null;
+    const side = dec(sideHt, "CA de la famille");
+    return x
+      .div(side?.gt(0) ? side : rev)
+      .times(100)
+      .toDecimalPlaces(2)
+      .toFixed(2);
   };
   const variable = [base.food, base.beverage, base.payroll].reduce<D>(
     (a, v) => (v === null ? a : a.plus(toDecimal(v, "charge variable"))),
@@ -87,8 +96,8 @@ export function targetsFromBase(base: BudgetBase, targetDays: number, growthPct:
     revenueHt: revenueHt?.toFixed(2) ?? null,
     covers,
     chargesHt: chargesHt?.toFixed(2) ?? null,
-    foodCostPct: ratio(base.food, "food"),
-    beverageCostPct: ratio(base.beverage, "beverage"),
+    foodCostPct: ratio(base.food, "food", base.foodRevenueHt),
+    beverageCostPct: ratio(base.beverage, "beverage", base.drinksRevenueHt),
     laborCostPct: ratio(base.payroll, "salaires"),
   };
   return {

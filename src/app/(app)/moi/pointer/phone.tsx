@@ -53,6 +53,9 @@ const heure = (iso: string) =>
     .toLocaleTimeString("fr-FR", { timeZone: "Europe/Paris", hour: "2-digit", minute: "2-digit" })
     .replace(":", " h ");
 
+/** ALTAIR a répondu mais n'a pas pu enregistrer (panne, pas un refus). */
+class Panne extends Error {}
+
 /** Lit la position du téléphone (GPS précis, sans cache). Rien n'est envoyé si la zone n'est pas demandée. */
 function locate(): Promise<Pos | null> {
   return new Promise((resolve) => {
@@ -146,8 +149,9 @@ export function PhonePunch({
           { demande: "pointer", userId, establishmentId, kind, position, signature },
           PUNCH_WAIT_MS,
         );
+        if (r.panne) throw new Panne();
       } catch (e) {
-        // Réseau coupé (ou réponse perdue) : le pointage est gardé et envoyé dès le retour du réseau.
+        // Réseau coupé, panne d'ALTAIR (ou réponse perdue) : le pointage est gardé et envoyé dès le retour du réseau.
         const id = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
         writeStored(
           keptKey(userId),
@@ -156,17 +160,17 @@ export function PhonePunch({
         // Mémoire du téléphone pleine ou refusée (navigation privée) : jamais « gardée » quand elle ne l'est pas.
         const saved = readKept(keptKey(userId)).some((x) => x.id === id);
         const lost = e instanceof SessionPerdue;
+        const cause = e instanceof Panne ? "ALTAIR a eu un problème" : "Pas de réseau";
         r = saved
           ? {
               ok: !lost,
               message: lost
                 ? SESSION
-                : `Pas de réseau : « ${CLOCK_KIND_LABEL[kind]} » gardée sur le téléphone à ${heure(at)}, envoyée au retour du réseau (à valider par votre responsable).`,
+                : `${cause} : pointage « ${CLOCK_KIND_LABEL[kind]} » de ${heure(at)} gardé sur le téléphone. Il partira tout seul (à valider par votre responsable).`,
             }
           : {
               ok: false,
-              message:
-                "Pas de réseau, et le téléphone n'a pas pu garder le pointage : pointez sur la borne ou prévenez votre responsable.",
+              message: `${cause}, et le téléphone n'a pas pu garder le pointage : pointez sur la borne ou prévenez votre responsable.`,
             };
       }
       setStep(null);

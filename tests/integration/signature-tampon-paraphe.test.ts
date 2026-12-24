@@ -13,6 +13,7 @@ import {
   saveEmployerSignature,
   saveEmployerStamp,
   updateEmployer,
+  withCompanyMarks,
 } from "@/lib/services/team/hr-documents";
 import { saveMailSettings } from "@/lib/services/core/mail";
 import { requestSignature, signWithMySignature, SignatureError } from "@/lib/services/team/signatures";
@@ -32,6 +33,15 @@ const as = (role: AccessContext["role"]): AccessContext => ({ ...A.ctx, role });
 // Plus petit JPEG reconnu par ses premiers octets (le PDF n'est pas généré avec : contrôle d'entrée seulement).
 const JPEG_HEAD = `data:image/jpeg;base64,${Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0, 16]).toString("base64")}`;
 
+const mentions = {
+  representativeName: "Jean DUPONT",
+  representativeTitle: "Président",
+  siret: "123 456 789 00007",
+  addressLine: "1 rue Exemple",
+  postalCode: "75000",
+  city: "Paris",
+};
+
 beforeAll(async () => {
   await resetTestDatabase();
   A = await makeTenant("Tampon");
@@ -46,14 +56,7 @@ beforeAll(async () => {
       city: "Paris",
     })
   ).id;
-  await updateEmployer(A.ctx, est, {
-    representativeName: "Jean DUPONT",
-    representativeTitle: "Président",
-    siret: "123 456 789 00007",
-    addressLine: "1 rue Exemple",
-    postalCode: "75000",
-    city: "Paris",
-  });
+  await updateEmployer(A.ctx, est, mentions);
   await saveMailSettings(
     A.ctx,
     { address: "resto@gmail.com", senderName: "Tampon", appPassword: "abcd efgh ijkl mnop" },
@@ -127,6 +130,32 @@ describe("Signataire de l'établissement (v0.286)", () => {
     expect(actions).toEqual(expect.arrayContaining(["employer.initials_set", "employer.stamp_set"]));
   });
 
+  it("le gérant change : ni l'ancienne signature ni l'ancien paraphe ne sont apposés, le tampon reste (C07-037)", async () => {
+    const nommer = (representativeName: string) => updateEmployer(A.ctx, est, { ...mentions, representativeName });
+    await saveEmployerSignature(A.ctx, est, testPngDataUrl());
+    await saveEmployerInitials(A.ctx, est, "JD");
+    // Même personne écrite autrement : rien ne change.
+    await nommer("M. DUPONT Jean");
+    expect(await employerSignatureInfo(A.ctx, est)).toMatchObject({ initials: "JD", replacedSigner: null });
+    await nommer("Zoé Exemple");
+    expect(await employerSignatureInfo(A.ctx, est)).toMatchObject({
+      dataUrl: null,
+      initialsCustom: false,
+      replacedSigner: "Jean DUPONT",
+    });
+    expect((await employerSignatureInfo(A.ctx, est)).stampDataUrl).not.toBeNull();
+    const [co] = await db.select().from(schema.companies).where(eq(schema.companies.organizationId, A.org.id));
+    expect((await withCompanyMarks(A.org.id, co!.id, [])).sig).toMatchObject({ png: null, signerName: "Zoé Exemple" });
+    // Le nouveau trace la sienne : elle sert aussitôt, sans le paraphe de l'ancien.
+    await saveEmployerSignature(A.ctx, est, testPngDataUrl());
+    const info = await employerSignatureInfo(A.ctx, est);
+    expect(info).toMatchObject({ replacedSigner: null, initialsCustom: false });
+    expect(info.dataUrl).not.toBeNull();
+    await deleteEmployerSignature(A.ctx, est);
+    await nommer("Jean DUPONT");
+    expect((await employerSignatureInfo(A.ctx, est)).dataUrl).toBeNull();
+  });
+
   it("signature et tampon apposés et déplaçables ; tampon retiré à la demande ; supprimer la signature garde le tampon", async () => {
     const bare = await generateHrDocument(A.ctx, emp, "attestation", null, undefined, { noStamp: "1" });
     const stamped = await generateHrDocument(A.ctx, emp, "attestation", null);
@@ -157,7 +186,7 @@ describe("Signataire de l'établissement (v0.286)", () => {
   });
 });
 
-describe("Mentions employeur dans Administration › établissement (v0.286)", () => {
+describe("Mentions employeur dans Réglages › Mes restaurants (v0.286)", () => {
   it("le formulaire compact garde SIRET, APE et adresse de la fiche de l'établissement", async () => {
     await updateEmployer(
       A.ctx,

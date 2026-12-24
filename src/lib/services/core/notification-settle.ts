@@ -1,4 +1,6 @@
 import { sql, type SQL } from "drizzle-orm";
+import { GOOGLE_ACCOUNT_PROVIDER } from "@/lib/services/account/google-account";
+import { GOOGLE_LISTING_PROVIDER } from "@/lib/services/marketing/google-review-cleanup";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 
 /**
@@ -49,6 +51,24 @@ const STILL_OPEN: readonly { kinds: readonly string[]; open: SQL }[] = [
     kinds: ["document_a_signer"],
     open: sql`select 1 from ${schema.signatureRequests} x join ${schema.employees} e on e.id = x.employee_id
       where x.status = 'en_attente' and x.organization_id = ${N}.organization_id and e.user_id = ${N}.user_id`,
+  },
+  {
+    kinds: ["automatisation_a_valider"],
+    open: sql`select 1 from ${schema.automationApprovals} x
+      where x.status = 'pending' and x.organization_id = ${N}.organization_id and x.approver_id = ${N}.user_id`,
+  },
+  {
+    // Compte Google à relier de nouveau : réglé quand plus aucune liaison Google n'est en erreur. Les avis eux-mêmes restent.
+    kinds: ["avis_alerte"],
+    open: sql`select 1 where ${HREF} not like '/administration/connexions%' or exists (
+      select 1 from ${schema.integrationConnections} x where x.organization_id = ${N}.organization_id
+        and x.provider in (${GOOGLE_LISTING_PROVIDER}, ${GOOGLE_ACCOUNT_PROVIDER}) and x.last_error is not null)`,
+  },
+  {
+    // Rappels de la semaine : le nouveau dit tout ce que disait l'ancien, un seul reste « non lu ».
+    kinds: ["entretien_a_suivre", "securite_a_jour", "thermometre_a_verifier"],
+    open: sql`select 1 where not exists (select 1 from ${schema.notifications} x where x.organization_id = ${N}.organization_id
+      and x.user_id = ${N}.user_id and x.kind = ${N}.kind and x.title = ${N}.title and x.created_at > ${N}.created_at)`,
   },
   {
     // Rappel au salarié seulement : le responsable garde l'information d'une arrivée non pointée à l'heure.

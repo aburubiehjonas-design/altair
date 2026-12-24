@@ -10,6 +10,7 @@ import {
   disconnectMail,
   retryFailedMails,
   saveMailSettings,
+  teamMailConfig,
   testMail,
 } from "@/lib/services/core/mail";
 import type { FormState } from "@/components/ui/action-form";
@@ -69,7 +70,14 @@ export async function disconnectMailAction(_p: FormState): Promise<FormState> {
   try {
     await disconnectMail(s.ctx);
     revalidatePath("/equipe/emails");
-    return { status: "success", message: "Envoi d'e-mails désactivé, mot de passe effacé." };
+    // Sans boîte à lui, le restaurant envoie par la boîte ALTAIR : ne pas annoncer que plus rien ne part.
+    const relay = (await teamMailConfig(s.ctx.organizationId))?.via === "plateforme";
+    return {
+      status: "success",
+      message: relay
+        ? "Boîte déliée, mot de passe effacé. Les e-mails de l'équipe partent maintenant par ALTAIR."
+        : "Boîte déliée, mot de passe effacé. Plus aucun e-mail ne part.",
+    };
   } catch (e) {
     return fail(e, "désactivation");
   }

@@ -367,9 +367,28 @@ export async function saveMailSettings(
   if (!v.appPassword && !existing?.secretEnc) throw new MailError("Saisissez le mot de passe d'application Google.");
   if (v.appPassword && !encryptionAvailable())
     throw new MailError("Chiffrement indisponible sur le serveur : enregistrement refusé.");
+  const known = existing?.publicConfig as Partial<MailConfig> | undefined;
+  const sameAddress = known?.address === v.address;
+  if (!v.appPassword && !sameAddress)
+    throw new MailError("Nouvelle adresse : saisissez aussi son mot de passe d'application Google.");
+  // Une faute de frappe ne coupe pas une boîte qui marche (C07-041) : les nouveaux accès sont essayés avant de remplacer.
+  if (existing?.status === "connected" && v.appPassword) {
+    try {
+      await checkLogin(v.address, v.appPassword);
+    } catch (e) {
+      throw new MailError(`Rien n'a changé, ${known?.address ?? "l'ancienne boîte"} reste reliée. ${explain(e)}`);
+    }
+  }
   const secretEnc = v.appPassword ? seal(v.appPassword) : existing!.secretEnc!;
   const publicConfig: MailConfig = { address: v.address, senderName: v.senderName, appUrl };
-  const values = { status: "pending_verification" as const, publicConfig, secretEnc, lastError: null };
+  // Nom de l'expéditeur seul : la boîte reste en service pendant le test.
+  const working = existing?.status === "connected" && !v.appPassword;
+  const values = {
+    status: working ? ("connected" as const) : ("pending_verification" as const),
+    publicConfig,
+    secretEnc,
+    lastError: null,
+  };
   await dbx.transaction(async (tx) => {
     if (existing)
       await tx
@@ -403,8 +422,7 @@ export async function testMail(
   if (!c?.secretEnc) throw new MailError("Aucune boîte configurée.");
   const cfg = c.publicConfig as MailConfig;
   try {
-    const t = transporter(cfg.address, open(c.secretEnc));
-    if (!logTransport()) await t.verify();
+    const t = await checkLogin(cfg.address, open(c.secretEnc));
     const isPlatform = (await platformOrgId()) === ctx.organizationId;
     const name = isPlatform ? BRAND_NAME : cfg.senderName;
     const subject = "ALTAIR : envoi d'e-mails activé";
@@ -430,10 +448,12 @@ export async function testMail(
     return { ok: true, error: null };
   } catch (e) {
     const error = explain(e);
-    await dbx
-      .update(schema.integrationConnections)
-      .set({ status: "error", lastError: error })
-      .where(connexionInchangee(c));
+    // Panne passagère de Gmail ou du réseau : une boîte déjà reliée le reste, ses e-mails repartiront tout seuls.
+    if (c.status !== "connected" || !isPassing(e))
+      await dbx
+        .update(schema.integrationConnections)
+        .set({ status: "error", lastError: error })
+        .where(connexionInchangee(c));
     await writeAudit(dbx, {
       organizationId: ctx.organizationId,
       userId: ctx.userId,
@@ -458,9 +478,14 @@ export async function disconnectMail(ctx: AccessContext, dbx: DB = defaultDb) {
       .where(eq(schema.integrationConnections.id, c.id));
     await tx
       .update(schema.emailOutbox)
-      .set({ status: "echec", lastError: "Envoi d'e-mails désactivé" })
+      .set({ status: "echec", lastError: "Boîte déliée avant l'envoi" })
       .where(
-        and(eq(schema.emailOutbox.organizationId, ctx.organizationId), eq(schema.emailOutbox.status, "en_attente")),
+        and(
+          eq(schema.emailOutbox.organizationId, ctx.organizationId),
+          eq(schema.emailOutbox.status, "en_attente"),
+          // Ceux confiés à la boîte ALTAIR ne dépendent pas de cette boîte : ils partent quand même.
+          isNull(schema.emailOutbox.via),
+        ),
       );
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
@@ -542,6 +567,22 @@ function transporter(user: string, pass: string): Transporter {
     socketTimeout: 30_000,
   });
 }
+
+/** Ouvre la boîte (identification seule, aucun e-mail). Lève l'erreur de Gmail. */
+async function checkLogin(user: string, pass: string): Promise<Transporter> {
+  const t = transporter(user, pass);
+  if (!logTransport()) await t.verify();
+  // Mode « log » (tests, e2e) : adresses qui simulent un refus d'identification et un serveur injoignable.
+  else if (user.endsWith("@refus-identification.invalid")) throw Object.assign(new Error("simulé"), { code: "EAUTH" });
+  else if (user.endsWith("@injoignable.invalid")) throw Object.assign(new Error("simulé"), { code: "ETIMEDOUT" });
+  return t;
+}
+
+/** Erreur qui passe toute seule : réseau, limite du jour, ralentissement demandé par Gmail. */
+const isPassing = (e: unknown) =>
+  isDailyQuota(e) ||
+  ["ECONNECTION", "ETIMEDOUT", "ESOCKET", "EDNS"].includes((e as SmtpError).code ?? "") ||
+  [421, 454].includes((e as SmtpError).responseCode ?? 0);
 
 type SmtpError = { code?: string; responseCode?: number; message?: string };
 
