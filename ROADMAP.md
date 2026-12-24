@@ -1,6 +1,6 @@
 # Feuille de route
 
-**24/12/2026 (v0.936)** : Marketing, audit 360° (chantier 04), tour 4 : demandes de groupe des clients dans Groupes, chiffres de fidélité justes.
+**24/12/2026 (v0.946)** : Marketing, audit 360° (chantier 04), tour 4 : demandes de groupe des clients dans Groupes, chiffres de fidélité justes.
 
 **23/12/2026 (v0.930)** : appli Planning (Mon espace) : s'ouvre sans réseau sur le planning gardé, tient en très grand texte.
 **23/12/2026 (v0.924)** : AltairPDF : images, formulaires, notes, annuler et rétablir, PDF vers Excel, lecture d'un PDF ; une ligne corrigée quitte vraiment le fichier.
