@@ -24,7 +24,7 @@ export default async function PrintCreditRequestPage({ params }: { params: Promi
   const priceGaps = lines.some(({ line: l }) => l.expectedUnitPriceHt && l.deliveredUnitPriceHt);
   const photos = await listCreditPhotos(s.ctx, id);
   return (
-    <div className="mx-auto max-w-3xl rounded-xl border border-border bg-white p-8 text-meta text-black print:max-w-none print:border-0 print:p-0">
+    <div className="mx-auto max-w-3xl rounded-xl border border-border bg-white p-4 text-meta sm:p-8 text-black print:max-w-none print:border-0 print:p-0">
       <div className="mb-6 flex items-center justify-between print:hidden">
         <Link href={`/achats/avoirs/${id}`} className="text-sm text-gray-600 hover:underline">
           ← Retour à la demande
@@ -71,48 +71,52 @@ export default async function PrintCreditRequestPage({ params }: { params: Promi
           )}
         </div>
       </section>
-      <table className="mt-6 w-full border-collapse">
-        <thead>
-          <tr className="border-b border-gray-400 text-left text-xs uppercase tracking-wider text-gray-600">
-            <th className="py-2">Produit</th>
-            <th>Motif</th>
-            <th className="text-right">Quantité</th>
-            {priceGaps && (
-              <>
-                <th className="text-right">Prix mercuriale</th>
-                <th className="text-right">Prix du BL</th>
-              </>
-            )}
-            <th className="text-right">{priceGaps ? "Différence HT" : "Prix HT"}</th>
-            <th className="text-right">Montant HT</th>
-          </tr>
-        </thead>
-        <tbody>
-          {lines.map(({ line: l, supplierRef }) => (
-            <tr key={l.id} className="border-b border-gray-200">
-              <td className="py-1.5">
-                {l.label}
-                {supplierRef && <span className="text-gray-600"> · réf. {supplierRef}</span>}
-                {l.note && <p className="text-xs text-gray-600">{l.note}</p>}
-              </td>
-              <td>{creditReasonLabel(l.reason)}</td>
-              <td className="text-right">{unitCount(l.quantity, l.unit)}</td>
+      <div role="region" aria-label="Produits" tabIndex={0} className="mt-6 overflow-x-auto print:overflow-visible">
+        <table className="w-full min-w-[34rem] border-collapse print:min-w-0">
+          <thead>
+            <tr className="border-b border-gray-400 text-left text-xs uppercase tracking-wider text-gray-600">
+              <th className="py-2">Produit</th>
+              <th>Motif</th>
+              <th className="text-right">Quantité</th>
               {priceGaps && (
                 <>
-                  <td className="text-right">{l.expectedUnitPriceHt ? formatUnitPrice(l.expectedUnitPriceHt) : "—"}</td>
-                  <td className="text-right">
-                    {l.deliveredUnitPriceHt ? formatUnitPrice(l.deliveredUnitPriceHt) : "—"}
-                  </td>
+                  <th className="text-right">Prix mercuriale</th>
+                  <th className="text-right">Prix du BL</th>
                 </>
               )}
-              <td className="text-right">
-                {formatUnitPrice(l.unitPriceHt)} / {l.unit}
-              </td>
-              <td className="text-right">{formatEUR(Money.of(l.amountHt))}</td>
+              <th className="text-right">{priceGaps ? "Différence HT" : "Prix HT"}</th>
+              <th className="text-right">Montant HT</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {lines.map(({ line: l, supplierRef }) => (
+              <tr key={l.id} className="border-b border-gray-200">
+                <td className="py-1.5">
+                  {l.label}
+                  {supplierRef && <span className="text-gray-600"> · réf. {supplierRef}</span>}
+                  {l.note && <p className="text-xs text-gray-600">{l.note}</p>}
+                </td>
+                <td>{creditReasonLabel(l.reason)}</td>
+                <td className="text-right">{unitCount(l.quantity, l.unit)}</td>
+                {priceGaps && (
+                  <>
+                    <td className="text-right">
+                      {l.expectedUnitPriceHt ? formatUnitPrice(l.expectedUnitPriceHt) : "—"}
+                    </td>
+                    <td className="text-right">
+                      {l.deliveredUnitPriceHt ? formatUnitPrice(l.deliveredUnitPriceHt) : "—"}
+                    </td>
+                  </>
+                )}
+                <td className="text-right">
+                  {formatUnitPrice(l.unitPriceHt)} / {l.unit}
+                </td>
+                <td className="text-right">{formatEUR(Money.of(l.amountHt))}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
       <dl className="ml-auto mt-4 grid w-64 grid-cols-[1fr_auto] gap-y-1">
         <dt className="font-semibold">Total demandé HT</dt>
         <dd className="text-right font-semibold">{formatEUR(Money.of(r.totalHt))}</dd>

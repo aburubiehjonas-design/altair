@@ -2,6 +2,8 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { and, eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import type { AccessContext } from "@/lib/auth/permissions";
+import { hashPassword } from "@/lib/services/core/auth";
+import { deleteMyAccount } from "@/lib/services/account/my-account";
 import { inviteMember, removeMember, updateMember } from "@/lib/services/account/members";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import {
@@ -49,6 +51,21 @@ describe("C07-026 : retirer un membre n'arrête plus une tablette sans prévenir
     await removeMember(A.ctx, m.id);
     expect(await loadTabletSession(token, null)).toBeNull();
     expect((await listTablets(A.ctx)).find((t) => t.name === "Cuisine")!.stopped).toBe(true);
+  });
+
+  it("il supprime lui-même son compte : le propriétaire reçoit le nom des appareils arrêtés (C07-036)", async () => {
+    const m = await membre("seul@test.local");
+    await appareil(m.ctx, "Bar fictif");
+    await db
+      .update(schema.users)
+      .set({ passwordHash: await hashPassword("MotDePasseTest-123") })
+      .where(eq(schema.users.id, m.userId));
+    await deleteMyAccount(m.userId, { password: "MotDePasseTest-123", confirm: "SUPPRIMER" }, { ip: null });
+    const [n] = await db
+      .select()
+      .from(schema.notifications)
+      .where(and(eq(schema.notifications.userId, A.userId), eq(schema.notifications.kind, "compte_supprime")));
+    expect(n!.body).toContain("s'est arrêté : Bar fictif.");
   });
 
   it("« garder en service » : l'appareil continue sans nouveau code, au nom de la personne qui retire l'accès", async () => {

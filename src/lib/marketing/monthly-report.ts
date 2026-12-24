@@ -43,7 +43,15 @@ export interface MonthlyReport {
     themes?: { label: string; positive: number; negative: number }[];
     sensitive?: number;
   } | null;
-  fiche: { views: number; calls: number; directions: number; website: number; bookings: number } | null;
+  fiche: {
+    views: number;
+    calls: number;
+    directions: number;
+    website: number;
+    bookings: number;
+    /** Dernier jour compté par Google (« AAAA-MM-JJ ») quand le mois n'est pas complet (2 à 3 jours de retard). */
+    until?: string | null;
+  } | null;
   /** Fiche Google reliée mais mois absent du relevé Google. */
   ficheMissing: boolean;
   social: { published: number; failed: number } | null;
@@ -117,6 +125,11 @@ export function reportLines(r: MonthlyReport): { title: string; lines: string[] 
       ? [
           `Vues de la fiche : ${r.fiche.views}`,
           `Appels : ${r.fiche.calls} · Itinéraires : ${r.fiche.directions} · Clics vers le site : ${r.fiche.website} · Réservations : ${r.fiche.bookings}`,
+          ...(r.fiche.until
+            ? [
+                `Chiffres comptés jusqu'au ${r.fiche.until.slice(8, 10)}/${r.fiche.until.slice(5, 7)} : Google publie les derniers jours avec 2 à 3 jours de retard.`,
+              ]
+            : []),
         ]
       : [
           r.ficheMissing
