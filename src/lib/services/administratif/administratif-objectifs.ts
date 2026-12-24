@@ -438,9 +438,19 @@ export async function weekReview(
   const until = through !== null && through < to ? through : to;
   const known = through === null ? [] : week.filter((d) => d.date <= until);
   const totals = totalsOf(known);
-  const m = data[data.length - 1]!;
+  // Semaine à cheval sur deux mois : le mois montré est celui du dernier jour connu, pas un mois qui n'a pas commencé.
+  const anchor = known.length ? until : today >= from && today <= to ? today : to;
+  const m = data.find((x) => x.month === anchor.slice(0, 7))!;
+  const aims = data.flatMap((x) => {
+    const days = known.filter((d) => d.date.startsWith(x.month));
+    return days.length ? [{ month: x.month, goal: totalsOf(days).goal, average: x.goal?.average ?? null }] : [];
+  });
   const monthDone = totalsOf(upTo(m.days, through === null ? null : until));
-  const goalAverage = m.goal?.average ?? null;
+  // Chaque jour se compare au couvert moyen visé de son propre mois.
+  const planned = aims.map((x) => coversFor(x.goal, x.average));
+  const goalCovers =
+    planned.length && planned.every((n) => n !== null) ? planned.reduce<number>((a, n) => a + n!, 0) : null;
+  const goalAverage = aims.length > 1 ? averageCover(totals.goal, goalCovers) : (m.goal?.average ?? null);
   const payroll = known.length ? await payrollActual(ctx, est, from, until, dbx) : null;
   const left = m.days.filter((d) => d.date > until && !d.closed).length;
   const rest = m.goal && monthDone.sales !== null ? new D(m.goal.ttc).minus(monthDone.sales) : null;
@@ -455,7 +465,9 @@ export async function weekReview(
     totals,
     average: averageCover(totals.sales, totals.covers),
     goalAverage,
-    goalCovers: coversFor(totals.goal, goalAverage),
+    goalCovers,
+    /** Premier mois de la semaine qui n'a pas d'objectif, cité à l'écran. */
+    withoutGoal: aims.find((x) => x.goal === null)?.month ?? null,
     payroll,
     maxPct: limits?.maxPct ?? null,
     insights: known.length ? weekInsights(known, monthDone, m.month, until) : [],

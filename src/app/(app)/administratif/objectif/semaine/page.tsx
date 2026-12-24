@@ -98,8 +98,8 @@ export default async function SemainePage({
               <CardTitle>Écart à l&apos;objectif, jour par jour</CardTitle>
               {r.totals.goal === null ? (
                 <p className="text-sm text-muted">
-                  Pas d&apos;objectif pour {monthName(r.month)} : fixez-le dans l&apos;onglet Objectif pour voir les
-                  écarts.
+                  Pas d&apos;objectif pour {monthName(r.withoutGoal ?? r.month)} : fixez-le dans l&apos;onglet Objectif
+                  pour voir les écarts.
                 </p>
               ) : (
                 <GapChart

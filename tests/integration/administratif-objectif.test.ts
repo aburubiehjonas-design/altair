@@ -132,6 +132,25 @@ describe("Objectif du mois", () => {
     expect(Number(m.totals.goal)).toBeLessThan(33000);
     expect((await monthReview(A.ctx, est, "2026-11", TODAY)).totals.goal).toBeNull();
   });
+  it("semaine à cheval sur deux mois : le mois des ventes connues, chaque jour face à son mois (C05-059)", async () => {
+    const company = (await createCompany(A.ctx, { legalName: "Nouvel an SAS" })).id;
+    const place = (await createEstablishment(A.ctx, { companyId: company, name: "Bistrot Nouvel An" })).id;
+    await sell(daysBetween("2026-10-01", "2026-12-30"), place);
+    await saveObjective(A.ctx, place, { month: "2026-12", revenueTtc: "31000", covers: "" }, "2026-12-31");
+    // 31 décembre : la semaine finit en janvier, mais seul décembre a des ventes.
+    const eve = await weekReview(A.ctx, place, "2026-12-31", "2026-12-31");
+    expect(eve).toMatchObject({ month: "2026-12", monthGoal: "31000.00", withoutGoal: null, daysLeft: 1 });
+    expect(eve.rest).toBe("-2000.00");
+    // Semaine finie sans objectif de janvier : c'est bien janvier qui manque.
+    await sell(daysBetween("2026-12-31", "2027-01-03"), place);
+    const after = (day = "2027-01-04") => weekReview(A.ctx, place, "2026-12-28", day);
+    expect(await after()).toMatchObject({ month: "2027-01", withoutGoal: "2027-01", goalCovers: null });
+    await saveObjective(A.ctx, place, { month: "2027-01", revenueTtc: "31000", covers: "310" }, "2027-01-04");
+    // Décembre vise 22 € par couvert, janvier 100 € : 4 jours à 46 couverts environ, 3 jours à 10.
+    const w = await after();
+    expect(w.goalCovers).toBe(212);
+    expect(w).toMatchObject({ goalAverage: "33.02", withoutGoal: null });
+  });
   it("bilan : un mois d'avant importé en cours de route n'est pas comparé (C05-042)", async () => {
     // Ventes importées depuis le 1er octobre : novembre se compare à octobre.
     expect(await monthReview(A.ctx, est, "2026-11", TODAY)).toMatchObject({
