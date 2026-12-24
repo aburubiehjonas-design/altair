@@ -5,6 +5,7 @@ import { requirePage } from "@/lib/auth/session";
 import {
   addLabDocuments,
   cancelLabVisit,
+  checkLabFiles,
   recordLabVisit,
   removeLabDocument,
   saveLabContract,
@@ -25,6 +26,8 @@ export async function saveLabContractAction(_p: FormState, f: FormData): Promise
   f = asForm(f);
   const s = await requirePage("haccp.manage");
   try {
+    const docs = await docsOf(f);
+    if (docs.length) checkLabFiles(docs);
     const c = await saveLabContract(s.ctx, str(f, "id") || null, {
       establishmentId: str(f, "establishmentId"),
       providerName: str(f, "providerName"),
@@ -35,7 +38,6 @@ export async function saveLabContractAction(_p: FormState, f: FormData): Promise
       visitsPerYear: str(f, "visitsPerYear"),
       notes: str(f, "notes"),
     });
-    const docs = await docsOf(f);
     if (docs.length) await addLabDocuments(s.ctx, "contrat", c.id, docs);
   } catch (e) {
     return toHygieneError(e);
@@ -49,6 +51,8 @@ export async function recordLabVisitAction(_p: FormState, f: FormData): Promise<
   const s = await requirePage("haccp.record");
   return uneSeuleFois(f, s.ctx.userId, async () => {
     try {
+      const docs = await docsOf(f);
+      if (docs.length) checkLabFiles(docs);
       const v = await recordLabVisit(s.ctx, {
         establishmentId: str(f, "establishmentId"),
         visitOn: str(f, "visitOn"),
@@ -57,13 +61,18 @@ export async function recordLabVisitAction(_p: FormState, f: FormData): Promise<
         result: str(f, "result") as "en_attente",
         resultNote: str(f, "resultNote"),
       });
-      const docs = await docsOf(f);
       if (docs.length) await addLabDocuments(s.ctx, "rapport", v.id, docs);
     } catch (e) {
       return toHygieneError(e);
     }
     revalidatePath("/haccp/laboratoire");
-    return { status: "success", message: "Passage enregistré." };
+    return {
+      status: "success",
+      message:
+        str(f, "result") === "non_conforme"
+          ? "Passage enregistré. Analyse non conforme : un écart est ouvert, les responsables sont prévenus."
+          : "Passage enregistré.",
+    };
   });
 }
 

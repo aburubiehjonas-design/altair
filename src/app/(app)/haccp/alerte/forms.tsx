@@ -23,6 +23,9 @@ function Result({ s, testId }: { s: AlertState; testId: string }) {
               <li key={x}>{x}</li>
             ))}
           </ol>
+          <Link href="/haccp/actions-correctives" className="inline-block text-sm font-semibold text-accent underline">
+            Suivre l&apos;écart
+          </Link>
           {s.items.length > 0 && (
             <ul className="space-y-1 rounded-xl border border-border p-3 text-sm">
               {s.items.map((i, n) => (
@@ -32,9 +35,6 @@ function Result({ s, testId }: { s: AlertState; testId: string }) {
               ))}
             </ul>
           )}
-          <Link href="/haccp/actions-correctives" className="text-sm font-semibold text-accent underline">
-            Suivre l&apos;écart
-          </Link>
         </>
       )}
     </div>

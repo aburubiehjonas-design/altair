@@ -20,8 +20,25 @@ export const TIAC_STEPS = [
 /** Clé d'un lot pour éviter deux écarts pour le même rappel au même site (casse et espaces ignorés). */
 export const lotKey = (v: string) => v.normalize("NFKC").toLowerCase().replace(/\s+/g, "");
 
-/** Texte de l'écart : étapes numérotées puis ce qu'ALTAIR a trouvé ; tronqué à la taille du registre. */
-export function alertDetail(lines: readonly string[], steps: readonly string[], max = 1000): string {
+/**
+ * Noms bout à bout, sans jamais couper un nom ni un n° de lot en deux : ce qui dépasse est compté (« et 12 autres »).
+ * Une liste coupée sans le dire ferait croire, le jour d'une enquête, qu'elle est complète (C01-072).
+ */
+export function listeCourte(noms: readonly string[], max = 280): string {
+  let gardes = noms.length;
+  const texte = (n: number) => {
+    const reste = noms.length - n;
+    const debut = noms.slice(0, n).join(", ");
+    if (!reste) return debut;
+    const suite = `${reste} ${reste > 1 ? "autres" : "autre"}`;
+    return n ? `${debut} et ${suite}` : `${noms.length} au total`;
+  };
+  while (gardes > 0 && texte(gardes).length > max) gardes--;
+  return texte(gardes);
+}
+
+/** Texte de l'écart : étapes numérotées puis ce qu'ALTAIR a trouvé ; tronqué à la taille du registre (2 000 : étapes complètes). */
+export function alertDetail(lines: readonly string[], steps: readonly string[], max = 2000): string {
   const text = [...lines.filter(Boolean), ...steps.map((s, i) => `${i + 1}. ${s}`)].join("\n");
   return text.length > max ? `${text.slice(0, max - 1)}…` : text;
 }

@@ -106,6 +106,8 @@ describe("traçabilité en rafale", () => {
       { establishmentId: est, productLabel: UNIDENTIFIED_TRACE_LABEL, usage: "ouverture" },
       PNG,
     );
+    // C01-079 : complétée plus tard, l'étiquette garde l'heure de la photo.
+    const [shot] = await db.select().from(schema.traceLabels).where(eq(schema.traceLabels.id, quick.id));
     const done = await completeTrace(cuisine, quick.id, {
       productLabel: "Crème 35 %",
       usage: "ouverture",
@@ -114,6 +116,7 @@ describe("traçabilité en rafale", () => {
     });
     const [neu] = await db.select().from(schema.traceLabels).where(eq(schema.traceLabels.id, done.id));
     expect(neu).toMatchObject({ productLabel: "Crème 35 %", lotNumber: "C123", cancelledAt: null });
+    expect(neu!.takenAt).toEqual(shot!.takenAt);
     const photos = await db
       .select()
       .from(schema.traceLabelPhotos)
