@@ -30,7 +30,7 @@ export const DOMAINES = {
   marketing:
     "marketing-files group-bookings commercial google-booking-button google-business google-connection google-fiche google-fiche-edit google-listing-photos google-moderation google-posts google-review-cleanup loyalty loyalty-cards marketing media reply-keywords review-photos reputation reputation-policy review-autopublish review-card review-platforms seo social social-insights social-video studio today monthly-report attribution group-campaigns ads visibility whatsapp altair-pdf keywords presence social-engagement xiaohongshu",
   reservations:
-    "booking-channels customer-analytics customers floor-plan online-booking partner-bookings reservation-self-service reservations reservations-google waitlist waitlist-offer",
+    "booking-channels customer-analytics customers floor-plan online-booking partner-bookings reservation-self-service reservations reservations-google visits waitlist waitlist-offer",
   compliance:
     "audit-journal compliance compliance-duerp compliance-postings compliance-share compliance-sos dish-quality maintenance maintenance-repairs privacy registers retention sensitive-views",
   steering:
