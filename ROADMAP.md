@@ -7,7 +7,7 @@
 **24/12/2026 (v0.1212)** : Registre de sécurité (audit 360°, chantier 06, tour 13) : ligne annulée par erreur remise, rapport ajouté à côté compté pour le bon contrôle, date future refusée.
 **24/12/2026 (v0.1214)** : Aide, audit 360°, tour 15 : une page vide dit quoi faire, 3 guides, une quarantaine de questions comprises en plus.
 
-**24/12/2026 (v0.1236)** : Aide, audit 360°, tour 14 : mots simples à la place du jargon, 14 mots au lexique.
+**24/12/2026 (v0.1209.1)** : Sécurité (audit 360°, chantier 13, tour 15) : salarié prévenu quand son RIB change, mot de passe redemandé avant de supprimer un restaurant ou une société, textes et fichiers anormaux sans effet sur la vitesse.
 
 **24/12/2026 (v0.1181)** : HACCP, audit 360°, tour 13 : dates limites des produits ouverts depuis longtemps, résumé du lundi juste, Suivi et dossier avec les mêmes règles.
 
