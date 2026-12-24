@@ -14,6 +14,7 @@ import {
   publishDuerp,
   saveDuerpRisk,
 } from "@/lib/services/compliance/compliance-duerp";
+import { addRegisterEntry } from "@/lib/services/compliance/registers";
 import { createUser } from "@/lib/services/core/auth";
 import { todayParis } from "@/lib/web/scope";
 import { homeTodo } from "@/lib/services/steering/home-todo";
@@ -77,11 +78,11 @@ describe("rappels de sécurité", () => {
     });
     const list = await safetyTodos(A.ctx, est, o);
     expect(list.map((t) => [t.module, t.level, t.date])).toEqual([
-      ["administratif", "semaine", null],
       ["administratif", "urgent", "2026-12-01"],
+      ["administratif", "semaine", null],
     ]);
-    expect(list[0]!.href).toBe(`/administratif/documents?e=${est.id}&piece=ext#deposer`);
-    expect(list[1]!.detail).toContain("tapis antidérapant");
+    expect(list[1]!.href).toBe(`/administratif/documents?e=${est.id}&piece=ext#deposer`);
+    expect(list[0]!.detail).toContain("tapis antidérapant");
     const b = await adminBoard(A.ctx, est.id, { only: ["ext", "elec"] });
     expect(b.pieces.find((p) => p.code === "ext")!.state).toBe("verifier");
     expect(b.pieces.find((p) => p.code === "elec")!.state).toBe("pret");
@@ -149,5 +150,39 @@ describe("rappels de sécurité", () => {
     expect(bell!.href).toBe(`/administratif/controles/securite?e=${est.id}`);
     expect(await runSafetyReminders(now, 12)).toBe(0);
     expect(await sent()).toHaveLength(first.length);
+  });
+
+  it("beaucoup de rappels : ce qui est urgent est nommé d'abord, à l'accueil et dans la cloche (C06-104)", async () => {
+    const co = await createCompany(A.ctx, { legalName: "Chargé SAS" });
+    const busy = { id: (await createEstablishment(A.ctx, { companyId: co.id, name: "Bistrot Chargé" })).id, name: "" };
+    for (const piece of ["elec", "gaz", "hotte", "ext", "alarme"])
+      await depositPiece(
+        A.ctx,
+        { establishmentId: busy.id, piece, issuedOn: "2019-03-10" },
+        { fileName: `${piece}.pdf`, bytes: new TextEncoder().encode(`%PDF-1.4\n% chargé ${piece}\n`) },
+      );
+    await addRegisterEntry(
+      A.ctx,
+      {
+        establishmentId: busy.id,
+        kind: "controle",
+        topic: "eclairage_securite",
+        performedOn: "2026-12-01",
+        result: "non_conforme",
+      },
+      T,
+    );
+    const list = await safetyTodos(A.ctx, busy, o);
+    expect(list).toHaveLength(4);
+    expect(list[0]).toMatchObject({ level: "urgent", title: expect.stringMatching(/non conforme/) });
+    expect(list[3]).toMatchObject({ level: "semaine", title: "3 autres points de sécurité à voir" });
+    expect(await runSafetyReminders(now, 11)).toBe(1);
+    const bells = await db
+      .select()
+      .from(schema.notifications)
+      .where(and(eq(schema.notifications.kind, "securite_a_jour"), eq(schema.notifications.userId, A.ctx.userId)));
+    const bell = bells.find((b) => b.title.startsWith("Bistrot Chargé"))!;
+    expect(bell.body).toMatch(/^[^,]*non conforme, à reprendre/);
+    expect(bell.body).toMatch(/ et 2 autres\.$/);
   });
 });

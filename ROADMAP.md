@@ -2,6 +2,9 @@
 
 **24/12/2026 (v0.1279)** : HACCP, audit 360°, tours 17 et 18 : changement de prestataire sans réécrire les visites passées, lot rappelé livré plus tard signalé, retards de nettoyage et écarts plus justes.
 **24/12/2026 (v0.1280)** : Marketing (audit 360°, chantier 04, tour 19) : newsletters sans prénom, commentaires Instagram et Facebook, comparaison de comptes et fiche client au téléphone.
+**24/12/2026 (v0.1302)** : Rappels de sécurité (audit 360°, chantier 06, tour 20) : l'urgent est nommé d'abord à l'accueil et dans la cloche.
+
+**24/12/2026 (v0.1305)** : Document unique (audit 360°, chantier 06, tour 19) : version publiée qui reste à jour, nouvelle action suivie, échéance passée notable au registre.
 
 **24/12/2026 (v0.1255)** : Registre de sécurité (audit 360°, chantier 06, tour 16) : accident corrigé sans tout ressaisir, moyen de secours retiré par erreur remis.
 **24/12/2026 (v0.1257)** : Cybersécurité (audit 360°, chantier 13, tour 18) : un afflux de fichiers, d'e-mails ou de réponses ne peut plus gêner les restaurants.
