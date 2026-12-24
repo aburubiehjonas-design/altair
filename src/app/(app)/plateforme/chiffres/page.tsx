@@ -117,7 +117,7 @@ export default async function PlatformDataRoomPage() {
       </Card>
 
       <Card>
-        <CardTitle hint="Comptes inscrits chaque mois (y compris ceux supprimés depuis) et part encore active 1, 3 et 6 mois plus tard. « Donnée manquante » : mois pas encore atteint ou aucun inscrit.">
+        <CardTitle hint="Comptes inscrits chaque mois (y compris ceux supprimés depuis) et part encore active 1, 3 et 6 mois plus tard. « Donnée manquante » : mois pas encore terminé ou aucun inscrit.">
           Inscriptions et rétention
         </CardTitle>
         <div className="overflow-x-auto">

@@ -4,9 +4,9 @@
  * - comptes : organisations réelles (ni démonstration ni test interne), établissements, personnes rattachées ;
  * - inscriptions par mois (y compris les comptes supprimés depuis : ils comptent dans la rétention) ;
  * - activité : un compte (ou une personne) est « actif » sur une période s'il a fait au moins une action enregistrée
- *   au journal d'audit, hors connexions, automatismes (source « systeme ») et assistance ALTAIR ;
+ *   au journal d'audit, hors inscription, connexions, automatismes (source « systeme ») et assistance ALTAIR ;
  * - rétention par cohorte mensuelle : part des comptes inscrits le mois M encore actifs le mois M+1, M+3, M+6
- *   (null = mois pas encore atteint, affiché « Donnée manquante ») ;
+ *   (null = mois pas encore terminé, affiché « Donnée manquante » : un mois entamé donnait un taux trop bas) ;
  * - usage par module sur 30 jours, d'après la famille de l'action (`employee.create` → RH & Planning).
  * Traverse toutes les organisations : réservé au super-administrateur, lu hors cloisonnement (withoutTenant).
  */
@@ -209,6 +209,24 @@ export function moduleOfAction(action: string): DataRoomModule {
 export const NOT_ACTIVITY = ["auth", "session", "platform", "notification", "privacy", "user", "account"] as const;
 
 /**
+ * Écrites par l'inscription elle-même ou par le réglage du compte : ouvrir un compte n'est pas s'en servir. Sans cette liste,
+ * tout inscrit passait pour actif et avait « déjà » sa première action enregistrée (C14-065).
+ */
+export const SETUP_ACTIONS = [
+  "organization.create",
+  "organization.module_packs",
+  "organization.onboarding_dismiss",
+  "organization.closure_request",
+  "organization.closure_cancel",
+  "company.create",
+  "establishment.create",
+  "establishment.prefill_siret",
+  "establishment.ape_naf2025",
+  "onboarding.step_skip",
+  "onboarding.step_unskip",
+] as const;
+
+/**
  * Lignes du journal d'audit qui comptent comme usage réel d'un restaurant. La réponse d'ALTAIR à une demande est écrite chez
  * le client : elle le faisait passer pour actif (C14-044). Avant le 02/12/2026, l'origine n'était pas notée : une action
  * signée par une personne compte, une action sans auteur est un automatisme.
@@ -216,11 +234,11 @@ export const NOT_ACTIVITY = ["auth", "session", "platform", "notification", "pri
 export function usageReel(table: "l" | "audit_log") {
   const l = sql.raw(table);
   return sql`(${l}.source NOT IN ('systeme', 'assistance') OR (${l}.source IS NULL AND ${l}.user_id IS NOT NULL))
-    AND ${l}.action <> 'feedback.answer'
+    AND ${l}.action NOT IN ('feedback.answer', ${sql.raw(SETUP_ACTIONS.map((a) => `'${a}'`).join(","))})
     AND split_part(${l}.action, '.', 1) NOT IN (${sql.raw(NOT_ACTIVITY.map((f) => `'${f}'`).join(","))})`;
 }
 
-/** Taux de rétention d'une cohorte : null si aucun compte ou si le mois visé n'est pas encore commencé. */
+/** Taux de rétention d'une cohorte : null si aucun compte ou si le mois visé n'est pas terminé. */
 export function retentionRate(cohortSize: number, activeThen: number, reached: boolean): number | null {
   if (!reached || cohortSize <= 0) return null;
   return Math.round((activeThen / cohortSize) * 1000) / 10;
@@ -382,7 +400,7 @@ export async function dataRoom(adminUserId: string, dbx: DB = defaultDb, now: Da
         retention: RETENTION_OFFSETS.map((k) => {
           const target = addMonths(month, k);
           const set = activeBy.get(target);
-          return retentionRate(ids.length, set ? ids.filter((id) => set.has(id)).length : 0, target <= thisMonth);
+          return retentionRate(ids.length, set ? ids.filter((id) => set.has(id)).length : 0, target < thisMonth);
         }),
       };
     });
