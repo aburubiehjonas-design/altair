@@ -1,6 +1,6 @@
 # Feuille de route
 
-**24/12/2026 (v0.1327)** : Google : choix de la destination du QR code d'avis, lien du bon restaurant dans une nouvelle actualité, avis, réservations et référencement à plusieurs sans écrasement.
+**24/12/2026 (v0.1310)** : Google : choix de la destination du QR code d'avis, lien du bon restaurant dans une nouvelle actualité, avis, réservations et référencement à plusieurs sans écrasement.
 
 **24/12/2026 (v0.1255)** : Registre de sécurité (audit 360°, chantier 06, tour 16) : accident corrigé sans tout ressaisir, moyen de secours retiré par erreur remis.
 **24/12/2026 (v0.1257)** : Cybersécurité (audit 360°, chantier 13, tour 18) : un afflux de fichiers, d'e-mails ou de réponses ne peut plus gêner les restaurants.
