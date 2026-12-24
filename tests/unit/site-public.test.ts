@@ -12,6 +12,7 @@ import { GUIDES } from "@/lib/site/guides";
 import { PACKS } from "@/lib/modules/packs";
 import { fr, frDeep, frShown } from "@/lib/site/typo";
 import { legalOutline } from "@/components/legal/legal-page";
+import { STORE_APPS } from "@/lib/pwa/store-apps";
 import { createElement } from "react";
 
 const walk = (dir: string): string[] =>
@@ -580,9 +581,16 @@ describe("site public : audit 360° (chantier 09)", () => {
     expect(plain("src/app/assistance/page.tsx")).toContain('href="/cgu#article-14"');
     expect(plain("src/app/cgu/page.tsx")).toContain("<h2>14. Suggestions et retours</h2>");
   });
+  it("traçabilité : le site promet la lecture du lot et de la date, pas celle des allergènes ou du fournisseur (tour 13)", () => {
+    for (const f of ["src/lib/site/catalog.ts", "src/lib/site/guides.ts", "src/lib/site/conseils.ts"]) {
+      expect(read(f), f).not.toMatch(/photo de l'étiquette suffit/);
+      expect(read(f), f).toMatch(/quand ils sont lisibles/);
+    }
+  });
   it("pointeuse : la photo est au choix du restaurant dans tous les textes de présentation (tour 13)", () => {
-    for (const f of ["src/lib/pwa/store-apps.json", "src/lib/pwa/module-apps.ts", "src/lib/modules/packs.ts"])
+    for (const f of ["src/lib/pwa/module-apps.ts", "src/lib/modules/packs.ts"])
       expect(read(f), f).not.toMatch(/pointeuse avec photo et signature|Pointage avec photo et signature/);
+    expect(STORE_APPS.find((a) => a.code === "pointeuse")?.summary).toContain("photo au choix du restaurant");
   });
   it("IA.LTAIR : le site dit qu'aucun service d'intelligence artificielle ne reçoit les chiffres", () => {
     const home = readFileSync("src/app/decouvrir/page.tsx", "utf8").replace(/\s+/g, " ");
