@@ -1,6 +1,6 @@
 /** v0.322 : envoi automatique du planning à signer (chaque semaine ou chaque mois) et colonnes fixes de l'export du mois. Données fictives. */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { createEmployee } from "@/lib/services/team/team";
@@ -93,6 +93,38 @@ describe("envoi automatique du planning à signer", () => {
       .from(schema.planningSignatureRequests)
       .where(eq(schema.planningSignatureRequests.employeeId, lina));
     expect(reqs.map((r) => [r.period, r.periodStart, r.sends])).toEqual([["semaine", "2026-12-07", 1]]);
+  });
+
+  it("C02-066 : une erreur dans un restaurant n'arrête pas les suivants, et la tâche est dite en échec", async () => {
+    const [here] = await db.select().from(schema.establishments).where(eq(schema.establishments.id, est));
+    const add = async (name: string) => (await createEstablishment(A.ctx, { companyId: here!.companyId, name })).id;
+    const others = [await add("Signe Lyon"), await add("Signe Lille")];
+    for (const id of others) await setSignatureAuto(A.ctx, id, "semaine", "2026-12-16");
+    // Panne simulée sur l'un des trois : son passage ne peut plus être enregistré.
+    await db.execute(
+      sql.raw(`CREATE FUNCTION panne_test() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN
+      IF NEW.id = '${others[0]}' THEN RAISE EXCEPTION 'panne simulée'; END IF; RETURN NEW; END $$`),
+    );
+    await db.execute(
+      sql`CREATE TRIGGER panne_test BEFORE UPDATE ON establishments FOR EACH ROW EXECUTE FUNCTION panne_test()`,
+    );
+    try {
+      await expect(runPlanningSignatureAuto(new Date("2026-12-21T10:00:00Z"))).rejects.toThrow(/1 sur 3 en échec/);
+    } finally {
+      await db.execute(sql`DROP TRIGGER panne_test ON establishments`);
+      await db.execute(sql`DROP FUNCTION panne_test()`);
+    }
+    const rows = await db
+      .select()
+      .from(schema.establishments)
+      .where(eq(schema.establishments.organizationId, A.org.id));
+    const last = new Map(rows.map((r) => [r.id, r.planningSignatureAutoLast]));
+    expect([last.get(est), last.get(others[0]!), last.get(others[1]!)]).toEqual([
+      "2026-12-14",
+      "2026-12-07",
+      "2026-12-14",
+    ]);
+    for (const id of others) await setSignatureAuto(A.ctx, id, "aucun", "2026-12-21");
   });
 
   it("arrêté : plus rien ne part", async () => {

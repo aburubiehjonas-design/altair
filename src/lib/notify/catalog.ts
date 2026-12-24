@@ -76,8 +76,15 @@ export const CATEGORIES: readonly Category[] = [
     code: "documents_rh",
     label: "Bulletins de paie et documents",
     description:
-      "Votre bulletin de paie du mois est disponible dans votre espace (sans aucun montant dans la notification), document à signer, justificatif de transport à déposer ou déposé.",
-    kinds: ["bulletin_disponible", "document_a_signer", "justificatif_transport", "transport_depose"],
+      "Votre bulletin de paie du mois est disponible dans votre espace (sans aucun montant dans la notification), document à signer, document signé ou refusé par un salarié, justificatif de transport à déposer ou déposé.",
+    kinds: [
+      "bulletin_disponible",
+      "document_a_signer",
+      "document_signe",
+      "document_refuse",
+      "justificatif_transport",
+      "transport_depose",
+    ],
     modules: ["rh", "planning"],
     channels: { in_app: on, email: off, push: on, sms: none },
   },

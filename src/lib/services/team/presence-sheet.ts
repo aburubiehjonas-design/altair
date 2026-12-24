@@ -276,6 +276,12 @@ export async function presenceSheet(
         workedMin = closed.reduce((t, x) => t + (x.workedMinutes ?? 0), 0);
         breakMin = closed.reduce((t, x) => t + x.breakMinutes, 0);
       } else if (validated) workedMin = 0;
+      else if (worked.some((s) => s.validatedAt)) {
+        // Coupure validée à moitié, sans pointage : les heures déjà validées comptent, comme pour la paie (C02-064).
+        const done = worked.filter((s) => s.validatedAt);
+        workedMin = done.reduce((t, s) => t + (realWorkedMinutes(s) ?? 0), 0);
+        breakMin = done.reduce((t, s) => t + (s.actualBreakMinutes ?? s.breakMinutes), 0);
+      }
       const plannedMin = worked.reduce((t, s) => t + workedMinutes(s), 0);
       const lastOut = [...punches].reverse().find((x) => x.kind === "out") ?? null;
       return {

@@ -10,7 +10,7 @@ import { createShift, setAbsence } from "@/lib/services/team/planning";
 import { punch } from "@/lib/services/team/clock";
 import { acceptInvite, grantEmployeeAccess } from "@/lib/services/team/employee-space";
 import { loadAccessContext } from "@/lib/services/core/access";
-import { sendForSignature, signMyPeriod } from "@/lib/services/team/planning-signatures";
+import { sendForSignature, signMyPeriod, weekSignatures } from "@/lib/services/team/planning-signatures";
 import {
   dayProof,
   presenceBounds,
@@ -280,5 +280,29 @@ describe("Feuille de présence", () => {
     expect(obtenu.get(ana)?.[0]).toEqual({ month: "2026-10", signature: "aucun", daysMissing: 0, planned: false });
     await expect(presenceMonths(as("staff"), est, mois, NOW)).rejects.toThrow(PermissionDeniedError);
     await expect(presenceMonths(B.ctx, est, mois, NOW)).rejects.toThrow();
+  });
+
+  it("C02-064 : coupure validée à moitié, sans pointage : les heures validées comptent, comme pour la paie", async () => {
+    await db.execute(sql`INSERT INTO shifts (organization_id, establishment_id, employee_id, team, date, start_time, end_time, actual_start, actual_end, actual_break_minutes, validated_at, created_by)
+      SELECT ${A.ctx.organizationId}, ${est}, ${bob}, 'Cuisine', '2026-11-10', s, e, a, z, p::int, v::timestamptz, ${A.ctx.userId} FROM (VALUES
+        ('10:00', '14:00', '10:00', '14:30', '0', '2026-11-11'), ('18:00', '22:00', null, null, null, null)) AS t(s, e, a, z, p, v)`);
+    const s = await presenceSheet(A.ctx, est, "jour", "2026-11-10", NOW);
+    expect(s.rows.find((r) => r.employee.id === bob)!.days[0]).toMatchObject({
+      workedMin: 270,
+      validated: false,
+      proof: "manquant",
+    });
+  });
+
+  it("C02-065 : semaine à cheval, un seul mois signé et rien de changé : pas « à re-signer »", async () => {
+    const day = { establishmentId: est, employeeId: ana, startTime: "11:00", endTime: "15:00" };
+    await createShift(A.ctx, { ...day, date: "2026-11-30" });
+    const dec = await createShift(A.ctx, { ...day, date: "2026-12-01" });
+    await sendForSignature(A.ctx, est, "mois", "2026-12-01", [ana]);
+    await signMyPeriod(anaCtx, "mois", "2026-12-01", null, {});
+    const state = async () => (await weekSignatures(A.ctx, est, "2026-11-30")).get(ana)!.status;
+    expect(await state()).toBe("envoye");
+    await db.execute(sql`UPDATE shifts SET end_time = '16:00' WHERE id = ${dec.id}`);
+    expect(await state()).toBe("a_resigner");
   });
 });
