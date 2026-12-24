@@ -8,7 +8,7 @@
 
 **24/12/2026 (v0.1237)** : Aide, audit 360°, tour 15 : une page vide dit quoi faire, 3 guides, une quarantaine de questions comprises en plus.
 
-**24/12/2026 (v0.1272)** : Aide, audit 360°, tour 14 : mots simples à la place du jargon, 14 mots au lexique.
+**24/12/2026 (v0.1236)** : Aide, audit 360°, tour 14 : mots simples à la place du jargon, 14 mots au lexique.
 
 **24/12/2026 (v0.1198)** : HACCP, audit 360°, tour 14 : plan sanitaire validable avec une action corrective ouverte, plan du contrôleur scellé, rappel de lot et imports plus sûrs.
 
