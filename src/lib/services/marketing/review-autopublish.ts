@@ -169,15 +169,13 @@ const levelsOf = (r: { levels: AutopublishLevels } | null): AutopublishLevels =>
   return out;
 };
 
-/** Réponse que la publication automatique enverrait pour un avis (règles effectives du moment). */
-async function draftFor(
-  organizationId: string,
-  establishmentId: string,
-  review: { rating: number; author: string | null; text: string | null },
-  dbx: DB | Tx,
-  policy?: EffectivePolicy,
-) {
-  const pol = policy ?? (await reputationPolicyFor({ organizationId }, [establishmentId], dbx)).get(establishmentId)!;
+/** Nom, signature et mots-clés d'un établissement, lus une seule fois quand plusieurs avis sont préparés d'affilée. */
+interface DraftFacts {
+  name: string;
+  signature: string | null;
+  keywords: Map<Level, Promise<string[]>>;
+}
+async function draftFacts(establishmentId: string, dbx: DB | Tx): Promise<DraftFacts> {
   const [est] = await dbx
     .select({ name: schema.establishments.name })
     .from(schema.establishments)
@@ -186,18 +184,33 @@ async function draftFor(
     .select({ signature: schema.reputationSettings.signature })
     .from(schema.reputationSettings)
     .where(eq(schema.reputationSettings.establishmentId, establishmentId));
-  const name = est?.name ?? "notre établissement";
-  const level = pol.levels[Number(levelOf(review.rating)) as Level];
+  return { name: est?.name ?? "notre établissement", signature: s?.signature || null, keywords: new Map() };
+}
+
+/** Réponse que la publication automatique enverrait pour un avis (règles effectives du moment). */
+async function draftFor(
+  organizationId: string,
+  establishmentId: string,
+  review: { rating: number; author: string | null; text: string | null },
+  dbx: DB | Tx,
+  pol: EffectivePolicy,
+  facts: DraftFacts,
+) {
+  const { name } = facts;
+  const lv = Number(levelOf(review.rating)) as Level;
+  const level = pol.levels[lv];
+  if (!facts.keywords.has(lv))
+    facts.keywords.set(lv, replyKeywords(organizationId, establishmentId, level.keywords, pol.forbiddenWords, dbx));
   // v0.611.4 : sans modèle du porteur, ALTAIR répond dans la langue de l'avis (français ou anglais).
   const original = splitTranslation(review.text).original;
   const detected = reviewLanguage(original);
   const language = !level.template && detected ? detected : pol.language;
   const d = buildReplyDraft(review, {
     establishment: name,
-    signature: s?.signature || `L'équipe de ${name}`,
+    signature: facts.signature || `L'équipe de ${name}`,
     action: level.action,
     template: level.template,
-    keywords: await replyKeywords(organizationId, establishmentId, level.keywords, pol.forbiddenWords, dbx),
+    keywords: await facts.keywords.get(lv)!,
     tone: pol.tone,
     language,
     forbiddenWords: pol.forbiddenWords,
@@ -230,6 +243,7 @@ export async function getAutopublish(ctx: AccessContext, establishmentId: string
   const org = await orgConnection(ctx.organizationId, dbx);
   const est = await establishmentConnection(ctx.organizationId, establishmentId, dbx);
   const policy = (await reputationPolicyFor(ctx, [establishmentId], dbx)).get(establishmentId)!;
+  const facts = await draftFacts(establishmentId, dbx);
   const previews = {} as Record<LevelKey, { text: string; blocked: string[]; hold: string[]; tooLong: boolean }>;
   for (const k of LEVEL_KEYS) {
     const d = await draftFor(
@@ -238,6 +252,7 @@ export async function getAutopublish(ctx: AccessContext, establishmentId: string
       { rating: Number(k), author: null, text: null },
       dbx,
       policy,
+      facts,
     );
     previews[k] = { text: d.text, blocked: d.blocked, hold: d.hold, tooLong: d.tooLong };
   }
@@ -288,6 +303,7 @@ export async function saveAutopublish(
         throw new AutopublishError("Choisissez d'abord l'établissement Google correspondant (Réputation › Google).");
     }
     const policy = (await reputationPolicyFor(ctx, [establishmentId], tx)).get(establishmentId)!;
+    const facts = await draftFacts(establishmentId, tx);
     for (const k of enabled) {
       const d = await draftFor(
         ctx.organizationId,
@@ -295,6 +311,7 @@ export async function saveAutopublish(
         { rating: Number(k), author: null, text: null },
         tx,
         policy,
+        facts,
       );
       if (d.blocked.length)
         throw new AutopublishError(
@@ -390,13 +407,14 @@ export async function scheduleAutoReplies(
   if (!Number.isFinite(connectedAt)) return out;
   const from = Math.max(row.enabledAt.getTime(), connectedAt);
   const policy = (await reputationPolicyFor(ctx, [establishmentId], tx)).get(establishmentId)!;
+  const facts = await draftFacts(establishmentId, tx);
   for (const r of reviews) {
     const lv = levels[levelOf(r.rating)];
     // Seulement les nouveaux avis (jamais l'historique), sans réponse, niveau activé. Avis 1-2 ★ : réponse préparée, à relire.
     const manual = heldNegative(r.rating, levels);
     if ((!lv.enabled && !manual) || r.hasReply || r.createdAt.getTime() < from) continue;
     if (manual && !LEVEL_KEYS.some((k) => levels[k].enabled)) continue;
-    const d = await draftFor(ctx.organizationId, establishmentId, r, tx, policy);
+    const d = await draftFor(ctx.organizationId, establishmentId, r, tx, policy, facts);
     if (manual) d.hold.unshift(NEVER_AUTO_REASON);
     const blocked = isHeld(d);
     const when = new Date(now.getTime() + lv.delayMinutes * 60_000);
@@ -556,14 +574,16 @@ export async function replyToOldReviews(
   if (!rows.length) throw new AutopublishError("Aucun ancien avis sans réponse : tout est déjà répondu ou en cours.");
   return dbx.transaction(async (tx) => {
     const policy = (await reputationPolicyFor(ctx, [e.id], tx)).get(e.id)!;
+    const facts = await draftFacts(e.id, tx);
     const levels = levelsOf(await settingsRow(ctx.organizationId, e.id, tx));
     const out = { scheduled: 0, blocked: 0, words: new Set<string>(), until: now };
     let slot = 0;
+    // Créneaux de 40 par minute, seulement de 8 h à 22 h : l'heure de fin annoncée tient compte de la nuit.
+    let when = inPublishWindow(now);
     for (const r of rows) {
-      const d = await draftFor(ctx.organizationId, e.id, r, tx, policy);
+      const d = await draftFor(ctx.organizationId, e.id, r, tx, policy, facts);
       if (heldNegative(r.rating, levels)) d.hold.unshift(NEVER_AUTO_REASON);
       const blocked = isHeld(d);
-      const when = new Date(now.getTime() + Math.floor(slot / BULK_PER_MINUTE) * 60_000);
       const values = {
         status: blocked ? "blocked" : "scheduled",
         rating: r.rating,
@@ -596,6 +616,7 @@ export async function replyToOldReviews(
       out.scheduled++;
       slot++;
       if (when > out.until) out.until = when;
+      if (slot % BULK_PER_MINUTE === 0) when = inPublishWindow(new Date(when.getTime() + 60_000));
     }
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
@@ -642,6 +663,7 @@ export async function oldReviewsPreview(ctx: AccessContext, establishmentId: str
   const e = await requireEstablishment(ctx, establishmentId, dbx);
   const rows = await unansweredOld(ctx.organizationId, e.id, dbx);
   const policy = (await reputationPolicyFor(ctx, [e.id], dbx)).get(e.id)!;
+  const facts = await draftFacts(e.id, dbx);
   const levels = levelsOf(await settingsRow(ctx.organizationId, e.id, dbx));
   const items: {
     reviewId: string;
@@ -652,7 +674,7 @@ export async function oldReviewsPreview(ctx: AccessContext, establishmentId: str
     hold: string | null;
   }[] = [];
   for (const r of rows.slice(0, OLD_PREVIEW_MAX)) {
-    const d = await draftFor(ctx.organizationId, e.id, r, dbx, policy);
+    const d = await draftFor(ctx.organizationId, e.id, r, dbx, policy, facts);
     if (heldNegative(r.rating, levels)) d.hold.unshift(NEVER_AUTO_REASON);
     items.push({
       reviewId: r.id,
@@ -710,6 +732,7 @@ export async function brokenPublishedReplies(ctx: AccessContext, establishmentId
     // Toutes les réponses (v0.634.8 : la limite à 2 000 faisait apparaître les suivantes « petit à petit »).
     .limit(BROKEN_MAX);
   const policy = (await reputationPolicyFor(ctx, [e.id], dbx)).get(e.id)!;
+  const facts = await draftFacts(e.id, dbx);
   const out: {
     reviewId: string;
     rating: number;
@@ -731,7 +754,7 @@ export async function brokenPublishedReplies(ctx: AccessContext, establishmentId
     if (r.pubError === REVIEW_GONE) continue;
     let after = repairMarkers(r.replyText, firstNameOf(r.author));
     if (after && (ratingMismatch(after, r.rating).length || after.length < 5)) {
-      const d = await draftFor(ctx.organizationId, e.id, r, dbx, policy);
+      const d = await draftFor(ctx.organizationId, e.id, r, dbx, policy, facts);
       after = d.blocked.length || d.tooLong || hasLeftoverMarker(d.text) ? null : d.text;
     }
     // Un nouvel essai est déjà prévu après un échec passager : la réponse est toujours « en cours d'envoi ».
@@ -1283,8 +1306,8 @@ async function publishOne(
       !(marked && hasLeftoverMarker(existing.comment)) &&
       !(editing && sameReply(existing.comment, p.replaces!))
     ) {
-      // Modification déjà arrivée chez Google (essai interrompu juste après l'envoi) : c'est une réussite, pas un conflit.
-      if (editing && sameReply(existing.comment, p.text)) {
+      // Notre réponse est déjà arrivée chez Google (essai interrompu juste après l'envoi) : c'est une réussite, pas un conflit.
+      if (sameReply(existing.comment, p.text)) {
         await finish(
           "published",
           { publishedAt: now, googleReplyState: replyStateOf(g)?.state ?? null, lastError: null, nextAttemptAt: null },

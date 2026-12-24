@@ -3,6 +3,7 @@
  * Marge au prix d'achat actuel, composition des fiches en vigueur le jour de chaque vente (K-115) : estimation de gestion, pas un résultat comptable.
  * Droits : « recipes.view » ET « sales.view » (les prix moyens et marges révèlent le CA), chaque établissement contrôlé.
  */
+import { isCalendarDay } from "@/lib/format/date-heure";
 import { pluriel } from "@/lib/format/pluriel";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { eq } from "drizzle-orm";
@@ -27,7 +28,6 @@ import {
   recipeCostItemsUnchecked,
 } from "@/lib/services/purchasing/recipes";
 import { DomainError } from "@/lib/errors";
-import { isCalendarDay } from "@/lib/format/date-heure";
 
 export class MenuEngineeringError extends DomainError {}
 

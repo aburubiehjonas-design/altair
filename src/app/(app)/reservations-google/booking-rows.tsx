@@ -1,9 +1,8 @@
-import { ActionForm } from "@/components/ui/action-form";
 import { Badge, Card } from "@/components/ui/primitives";
 import { formatPhone } from "@/lib/contact";
 import { sourceLabel, statusLabel } from "@/lib/reservations/rules";
 import type { upcomingReservations } from "@/lib/services/reservations/reservations-google";
-import { reservationStatusAction } from "./actions";
+import { EditBooking, StatusButton } from "./booking-form";
 
 type Day = Awaited<ReturnType<typeof upcomingReservations>>["days"][number];
 type Row = Day["rows"][number];
@@ -82,18 +81,32 @@ export function BookingRow({
       {next.length > 0 && (
         <span className={`flex flex-wrap gap-1.5 sm:w-auto ${next.length > 1 ? "w-full" : ""}`}>
           {next.map((n) => (
-            <ActionForm
+            <StatusButton
               key={n.label}
-              action={reservationStatusAction}
-              hidden={{ id: r.id, status: n.status }}
-              submit={n.label}
-              pending="…"
-              className="space-y-1"
-              buttonClass={`${small} ${n.tone ?? ""}`}
+              id={r.id}
+              status={n.status}
+              label={n.label}
               confirm={n.confirm}
+              buttonClass={`${small} ${n.tone ?? ""}`}
             />
           ))}
         </span>
+      )}
+      {manage && r.day >= today && (r.status === "en_attente" || r.status === "confirmee") && (
+        <EditBooking
+          v={{
+            id: r.id,
+            day: r.day,
+            time: r.time,
+            covers: r.covers,
+            name: r.name,
+            phone: r.phone,
+            email: r.email,
+            request: r.request,
+          }}
+          today={today}
+          buttonClass={small}
+        />
       )}
     </li>
   );

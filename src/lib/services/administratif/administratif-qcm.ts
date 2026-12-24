@@ -107,9 +107,11 @@ async function mine(ctx: AccessContext, now: Date, create: boolean, dbx: DB) {
   if (!me || me.archivedAt) return null;
   const g = await loadGuide(ctx.organizationId, me.establishmentId, dbx);
   if (!g.enabled) return null;
-  const day = currentQuizDay(g.days, parisDate(now), g.since);
+  // Journée de service : un QCM ouvert avant minuit reste celui du soir jusqu'à la fin du service.
+  const today = serviceDay(now);
+  const day = currentQuizDay(g.days, today, g.since);
   if (!day) return null;
-  if (!(await quizAudience(ctx, me.establishmentId, g, parisDate(now), dbx)).some((p) => p.id === me.id)) return null;
+  if (!(await quizAudience(ctx, me.establishmentId, g, today, dbx)).some((p) => p.id === me.id)) return null;
   const [notes, duty] = await Promise.all([quizNotes(ctx.organizationId, [me.id], dbx), onDuty(me, now, dbx)]);
   const signed = notes.get(me.id) === "signee";
   const quiz = await openQuiz(me, g, day, create && signed && duty, dbx);

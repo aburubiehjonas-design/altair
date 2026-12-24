@@ -160,11 +160,11 @@ export default async function StockPage({
           </div>
         }
       />
-      <div className="mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4 [&>section]:p-5">
+      <div className="mb-6 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4 [&>section]:p-5">
         <Card>
           <p className="min-h-[22px] text-meta font-medium leading-snug text-muted">Valeur du stock HT</p>
           <p
-            className={`num mt-2 font-bold ${known.length ? "text-h1 leading-none tracking-[-0.035em]" : "text-body"}`}
+            className={`num mt-2 font-bold ${known.length ? "whitespace-nowrap text-h2 leading-none tracking-[-0.035em]" : "text-body"}`}
           >
             {known.length ? formatEUR(totalValue) : "Donnée manquante"}
           </p>
@@ -176,7 +176,11 @@ export default async function StockPage({
         </Card>
         <Card>
           <p className="min-h-[22px] text-meta font-medium leading-snug text-muted">Produits en alerte</p>
-          <p className="num mt-2 text-h1 font-bold leading-none tracking-[-0.035em]">{known.length ? alerts : "—"}</p>
+          <p
+            className={`num mt-2 font-bold ${known.length ? "text-h1 leading-none tracking-[-0.035em]" : "text-body"}`}
+          >
+            {known.length ? alerts : "Donnée manquante"}
+          </p>
           <p className="mt-1 text-xs text-muted">Rupture ou sous le minimum</p>
         </Card>
         <Card>
@@ -196,10 +200,10 @@ export default async function StockPage({
       <Card>
         <form
           method="get"
-          className="mb-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-[1.4fr_1fr_1fr_1fr_1fr_auto]"
+          className="mb-4 grid grid-cols-2 gap-2 lg:grid-cols-[1.4fr_1fr_1fr_1fr_1fr_auto]"
           aria-label="Filtrer le stock"
         >
-          <div>
+          <div className="col-span-2 sm:col-span-1">
             <label htmlFor="s-e" className="mb-1.5 block text-meta font-medium text-fg">
               Établissement
             </label>
@@ -211,7 +215,7 @@ export default async function StockPage({
               ))}
             </Select>
           </div>
-          <div>
+          <div className="col-span-2 sm:col-span-1">
             <label htmlFor="s-q" className="mb-1.5 block text-meta font-medium text-fg">
               Rechercher
             </label>
@@ -381,7 +385,7 @@ export default async function StockPage({
                           {formatEUR(r.value)}
                         </span>
                       ) : (
-                        "—"
+                        <span className="text-xs text-muted">Donnée manquante</span>
                       )}
                     </td>
                     <td data-label="État">

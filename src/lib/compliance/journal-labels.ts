@@ -507,6 +507,7 @@ const EXACT: Record<string, string> = {
   "administratif.share_create": "Accès donné à un contrôleur",
   "administratif.share_revoke": "Accès du contrôleur coupé",
   "safety_device.add": "Moyen de secours ajouté",
+  "safety_device.update": "Moyen de secours corrigé",
   "safety_device.archive": "Moyen de secours retiré",
   "accident.add": "Accident bénin noté",
   "accident.cancel": "Accident bénin annulé",

@@ -43,6 +43,10 @@ const ACCOUNTING: Record<string, { label: string; tone: "success" | "warning" | 
 /** Résultat d'un geste (codes fixes : aucun texte venu de l'adresse n'est affiché). */
 const PL: Record<string, { ok: boolean; text: string }> = {
   deposee: { ok: true, text: "Facture déposée dans Pennylane." },
+  deposee_non_reliee: {
+    ok: false,
+    text: "Facture déposée dans Pennylane, mais pas encore reliée au paiement : reliez-la depuis Banque › Opérations.",
+  },
   modifiee: { ok: true, text: "Facture modifiée dans Pennylane." },
   payee: { ok: true, text: "Facture marquée payée dans Pennylane." },
   a_payer: { ok: true, text: "Facture remise à payer dans Pennylane." },
