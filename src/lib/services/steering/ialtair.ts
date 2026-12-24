@@ -442,6 +442,13 @@ const capacites = (ctx: AccessContext, view: ModuleView): Bloc => {
 /** Ce qu'ALTAIR ne sait pas répondre ici : le dire, plutôt qu'un chiffre voisin marqué « sûr ». */
 const LIMITES: readonly { mots: RegExp; titre: string; texte: string; lien?: { href: string; label: string } }[] = [
   {
+    mots: /^(?:les |mes )?(?:fiches|bulletins) de (?:paie|paye|salaire)(?: (?:de|du|en|d)(?: \w+){1,3})?$|(?<= |^)(?:(?:qui|quel(?:le)?s? \w+|combien de \w+) (?:\w+ ){0,5}(?:fiches?|bulletins?) de (?:paie|paye|salaire)|(?:fiches?|bulletins?) de (?:paie|paye|salaire) (?:\w+ ){0,2}(?:manquante?s?|en retard|envoyee?s?|distribuee?s?))(?= |$)/,
+    titre: "Fiches de paie",
+    texte:
+      "Je ne sais pas qui a reçu sa fiche de paie : ALTAIR ne suit pas leur remise. Les documents déposés pour chaque personne sont dans sa fiche.",
+    lien: { href: "/equipe", label: "Voir l'équipe" },
+  },
+  {
     mots: /(?<= |^)coute(?:nt)? (?:\w+ ){0,3}heures? d ouverture(?= |$)/,
     titre: "Coût d'une heure d'ouverture",
     texte:

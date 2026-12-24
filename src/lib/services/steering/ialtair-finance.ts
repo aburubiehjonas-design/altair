@@ -1268,28 +1268,39 @@ export const charges: Reponseur = async (d) => {
       ? `C'est ${pct1(Money.of(ligne!.amountHt).amount.div(ventesHt.amount).times(100))} du CA HT. `
       : "";
   // « Quelle charge a le plus augmenté ? » : l'écart en euros avec la période d'avant.
-  const hausse = /(?<= |^)plus (?:augmente|monte|grimpe)/.test(d.texte);
-  const montees = !hausse
-    ? []
-    : rows
-        .map((x) => ({ x, de: avantPar.get(x.category) }))
-        .filter((y): y is { x: (typeof rows)[number]; de: string } => !!y.de)
-        .map(({ x, de }) => ({ x, de, ecart: Money.of(x.amountHt).sub(Money.of(de)) }))
-        .filter((y) => y.ecart.compare(Money.zero()) > 0)
-        .sort((a, b) => b.ecart.compare(a.ecart));
-  if (hausse && rows.length)
+  const hausse =
+    /(?<= |^)(?:plus (?:augmente|monte|grimpe)|(?:quelles? )?(?:charges|depenses|frais) (?:\w+ ){0,3}(?:augmente|monte|grimpe|hausse|derape)\w*)(?= |$)/.test(
+      d.texte,
+    ) && !dite;
+  // « Quelle charge a baissé ? » : la même liste, dans l'autre sens.
+  const recul =
+    !dite && /(?<= |^)(?:charges?|depenses?|frais) (?:\w+ ){0,3}(?:baisse|diminue|recule)\w*(?= |$)/.test(d.texte);
+  const montees =
+    !hausse && !recul
+      ? []
+      : rows
+          .map((x) => ({ x, de: avantPar.get(x.category) }))
+          .filter((y): y is { x: (typeof rows)[number]; de: string } => !!y.de)
+          .map(({ x, de }) => ({
+            x,
+            de,
+            ecart: recul ? Money.of(de).sub(Money.of(x.amountHt)) : Money.of(x.amountHt).sub(Money.of(de)),
+          }))
+          .filter((y) => y.ecart.compare(Money.zero()) > 0)
+          .sort((a, b) => b.ecart.compare(a.ecart));
+  if ((hausse || recul) && rows.length)
     return blocChiffres("charges", d, p, {
-      titre: "Charges qui augmentent",
+      titre: recul ? "Charges qui baissent" : "Charges qui augmentent",
       texte: montees.length
-        ? `${montees[0]!.x.label} : ${formatEUR(montees[0]!.ecart)} HT de plus que la période d'avant (${formatEUR(Money.of(montees[0]!.x.amountHt))} contre ${formatEUR(Money.of(montees[0]!.de))}).`
-        : "Aucune charge n'a augmenté par rapport à la période d'avant.",
+        ? `${recul && douteux(r) ? `${TROP_BEAU} ` : ""}${montees[0]!.x.label} : ${formatEUR(montees[0]!.ecart)} HT de ${recul ? "moins" : "plus"} que la période d'avant (${formatEUR(Money.of(montees[0]!.x.amountHt))} contre ${formatEUR(Money.of(montees[0]!.de))}).`
+        : `Aucune charge n'a ${recul ? "baissé" : "augmenté"} par rapport à la période d'avant.`,
       chiffres: [],
       sources: r.chargesHt.sources,
       certitude: douteux(r) ? "partielle" : "sure",
       ...(montees.length
         ? {
             tableau: {
-              colonnes: ["Charge", "Montant HT", "Avant", "En plus"],
+              colonnes: ["Charge", "Montant HT", "Avant", recul ? "En moins" : "En plus"],
               nombres: [1, 2, 3],
               lignes: montees
                 .slice(0, LIGNES_MAX)

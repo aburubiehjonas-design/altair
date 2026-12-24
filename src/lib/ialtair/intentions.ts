@@ -1135,7 +1135,7 @@ export const INTENTIONS: readonly Intention[] = [
       ],
       [
         15,
-        "combien (?:de |d )(?:serveu(?:rs?|ses?)|cuisiniers?|commis|plongeurs?|barmans?|salaries?|employes?|cdi|cdd|apprentis?|apprenties?|stagiaires?|extras|personnes? en (?:cuisine|salle|service))(?= (?:travaille|en |ce |cette |demain|aujourd|hier|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|j ai|ai je|on a|a t on|nous avons|y a|au total|dans))|effectif total|on est combien dans l equipe",
+        "combien (?:de |d )(?:serveu(?:rs?|ses?)|cuisiniers?|commis|plongeurs?|barmans?|salaries?|employes?|cdi|cdd|apprentis?|apprenties?|stagiaires?|extras|personnes? en (?:cuisine|salle|service))(?= (?:travaille|en |ce |cette |demain|aujourd|hier|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|j ai|j avais|on avait|ai je|on a|a t on|nous avons|y a|au total|dans|a \\d+(?:,\\d+)? heures au contrat))|effectif total|on est combien dans l equipe",
       ],
       [13, "(?:a )?quelle heure (?:arrive|commence|finit|termine|vient|part) (?!le |la |les |l |ma |mon |une? )\\w+"],
       [
@@ -1170,7 +1170,10 @@ export const INTENTIONS: readonly Intention[] = [
         15,
         "(?:soldes?|compteurs?) (?:de |des |d )?(?:jours? de )?(?:conges?|cp)|(?:conges?|cp) (?:\\w+ ){0,2}(?:restants?|restent?|reste)|pas (?:encore )?(?:pris|pose) (?:\\w+ )?(?:conges?|cp|vacances)",
       ],
-      [12, "absences?|absente?s?|conges?|vacances|arrets? maladie|malades?|demandes? de conges?"],
+      [
+        12,
+        "absences?|absente?s?|conges?|vacances(?! (?:scolaires|(?:de |d |du |des |de la )(?:noel|toussaint|fevrier|hiver|paques|printemps|ete)(?= |$)))|arrets? maladie|malades?|demandes? de conges?",
+      ],
     ],
     exemples: ["Qui est absent ce mois-ci ?"],
   }),

@@ -3,7 +3,7 @@
  * Règle pure sur un texte déjà passé par `normaliser`. Une période en cours s'arrête à hier (jours terminés), comme sur
  * l'accueil : une journée entamée ne se compare pas à une journée entière. Les comparaisons portent sur la même durée.
  */
-import { easterSunday } from "@/lib/forecast/calendar";
+import { SCHOOL_HOLIDAYS, easterSunday } from "@/lib/forecast/calendar";
 import type { Period } from "@/lib/finance";
 import { addDaysIso, monthOf, previousPeriod, sameYearsBack, weekOf } from "@/lib/reports/period";
 
@@ -189,6 +189,40 @@ export function lirePeriode(texte: string, today: string, futur = false): Period
   // « D'octobre à aujourd'hui », « septembre jusqu'à maintenant ».
   m = has(`(${M})(?: (20\\d\\d))? (?:jusqu )?a (?:aujourd hui|maintenant|ce jour|hier)`);
   if (m && !futur && moisNomme(m[1]!, m[2]).from <= today) return plage(moisNomme(m[1]!, m[2]).from, today);
+  // « Pendant les vacances de Noël » : les dates officielles, celles des trois zones réunies quand elles diffèrent.
+  m = has(
+    "vacances (?:de |d |du |des |de la |de l )?(noel|toussaint|fevrier|hiver|paques|printemps|ete)(?: (20\\d\\d|dernieres?|passees?|l an dernier|l annee derniere))?",
+  );
+  if (m) {
+    const nom = { fevrier: "hiver", paques: "printemps" }[m[1]!] ?? m[1]!;
+    const an = /^20/.test(m[2] ?? "") ? m[2]! : null;
+    const parAnnee = new Map<string, Period>();
+    for (const v of SCHOOL_HOLIDAYS) {
+      if (
+        !v.label
+          .normalize("NFD")
+          .replace(/[^a-zA-Z ']/g, "")
+          .toLowerCase()
+          .endsWith(nom)
+      )
+        continue;
+      const cle = v.from.slice(0, 4),
+        deja = parAnnee.get(cle);
+      parAnnee.set(cle, {
+        from: deja && deja.from < v.from ? deja.from : v.from,
+        to: deja && deja.to > v.to ? deja.to : v.to,
+      });
+    }
+    const toutes = [...parAnnee.values()].sort((a, b) => a.from.localeCompare(b.from));
+    const passees = toutes.filter((v) => v.from < today);
+    const lues = an
+      ? toutes.find((v) => v.from.startsWith(an))
+      : futur
+        ? toutes.find((v) => v.to >= today)
+        : // « L'an dernier » pendant ces vacances : celles d'avant.
+          passees.at(m[2] && passees.at(-1)!.to >= today ? -2 : -1);
+    if (lues) return plage(lues.from, lues.to);
+  }
   // « Entre Noël et le jour de l'an » : la dernière fois, ou la prochaine pour une prévision.
   if (
     has(
@@ -681,7 +715,7 @@ export function lirePeriode(texte: string, today: string, futur = false): Period
 export const MOTS_DE_PERIODE = new Set([
   ...MOIS,
   ...JOURS,
-  ..."et puis pour en a au aux sur dans le la les l ce cet cette ci du de d des semaine semaines mois jour jours an annee trimestre week end hier avant apres demain veille lendemain aujourd hui celle celui dernier derniere derniers dernieres prochain prochaine passe passee precedent precedente suivant suivante qui vient meme debut fin 1er entre depuis premiere deuxieme seconde quinzaine mi il y ete hiver printemps automne rentree premiers premieres troisieme quatrieme paques ascension pentecote noel fete meres mere peres pere".split(
+  ..."et puis pour en a au aux sur dans le la les l ce cet cette ci du de d des semaine semaines mois jour jours an annee trimestre week end hier avant apres demain veille lendemain aujourd hui celle celui dernier derniere derniers dernieres prochain prochaine passe passee precedent precedente suivant suivante qui vient meme debut fin 1er entre depuis premiere deuxieme seconde quinzaine mi il y ete hiver printemps automne rentree premiers premieres troisieme quatrieme paques ascension pentecote noel toussaint fete meres mere peres pere".split(
     " ",
   ),
 ]);

@@ -88,9 +88,17 @@ export const effectif: Reponseur = async (d) => {
   const partiel = /(?<= |^)temps partiels?(?= |$)/.test(d.texte),
     plein = /(?<= |^)temps pleins?(?= |$)/.test(d.texte);
   // « Salariés à plus de 35 heures » : la durée écrite au contrat.
-  const duree = /(?<= |^)(plus|moins) de (\d{1,2}(?:,\d+)?) ?(?:h|heures?)(?= |$)/.exec(d.texte);
+  const duree =
+    /(?<= |^)(plus|moins) de (\d{1,2}(?:,\d+)?) ?(?:h|heures?)(?= |$)/.exec(d.texte) ??
+    /(?<= |^)(a) (\d{1,2}(?:,\d+)?) heures au contrat(?= |$)/.exec(d.texte);
   const dure = (h: string | null | undefined) =>
-    !!h && !!duree && toDecimal(h)[duree[1] === "plus" ? "gt" : "lt"](duree[2]!.replace(",", "."));
+    !!h &&
+    !!duree &&
+    toDecimal(h)[duree[1] === "plus" ? "gt" : duree[1] === "moins" ? "lt" : "eq"](duree[2]!.replace(",", "."));
+  // « Combien d'extras ce mois-ci » : les fiches d'aujourd'hui ne disent pas qui était là un autre jour.
+  const autrefois =
+    d.periode && !(d.periode.period.from === d.today && d.periode.period.to === d.today) ? d.periode : null;
+  const trie = !!(type || equipe || partiel || plein || duree);
   const equipiers = await fiches(d);
   const sansDuree = duree ? equipiers.filter((x) => !x.contract?.weeklyHours).length : 0;
   const tous = equipiers.filter(
@@ -100,7 +108,7 @@ export const effectif: Reponseur = async (d) => {
       (!equipe || normaliser(employee.team ?? "").includes(equipe)) &&
       (!type || (c && type.test(`${c.kind} ${CONTRACT_KINDS.find((k) => k.code === c.kind)?.label ?? ""}`))),
   );
-  const precision = `${typeof genre === "string" && /^cd[id]$/.test(genre) ? ` en ${genre.toUpperCase()}` : ""}${partiel ? " à temps partiel" : plein ? " à temps plein" : ""}${duree ? ` à ${duree[1]} de ${duree[2]} h par semaine au contrat` : ""}${equipe ? ` en ${equipe}` : ""}`;
+  const precision = `${typeof genre === "string" && /^cd[id]$/.test(genre) ? ` en ${genre.toUpperCase()}` : ""}${partiel ? " à temps partiel" : plein ? " à temps plein" : ""}${duree ? ` à ${duree[1] === "a" ? "" : `${duree[1]} de `}${duree[2]} h par semaine au contrat` : ""}${equipe ? ` en ${equipe}` : ""}`;
   const par = new Map<string, number>();
   for (const { contract } of tous) {
     const nom = contract
@@ -118,24 +126,45 @@ export const effectif: Reponseur = async (d) => {
           : "Personne dans votre équipe n'a ce type de contrat."
         : "Aucune fiche de salarié n'est ouverte.",
     chiffres: [],
-    certitude: sansDuree
-      ? "partielle"
-      : tous.length || type || equipe || partiel || plein || duree
-        ? "sure"
-        : "absente",
-    aSavoir: sansDuree
-      ? [`${pluriel(sansDuree, "personne")} sans durée de travail au contrat : je ne peux pas les classer.`]
-      : [],
+    certitude:
+      autrefois || sansDuree
+        ? "partielle"
+        : tous.length || type || equipe || partiel || plein || duree
+          ? "sure"
+          : "absente",
+    aSavoir: [
+      ...(autrefois
+        ? [`Je compte l'équipe d'aujourd'hui : je n'ai pas compté ${autrefois.dit}, où l'équipe a pu être différente.`]
+        : []),
+      ...(sansDuree
+        ? [`${pluriel(sansDuree, "personne")} sans durée de travail au contrat : je ne peux pas les classer.`]
+        : []),
+    ],
     sources: ["Équipe › fiches ouvertes"],
-    ...(par.size
+    ...(trie && tous.length
       ? {
           tableau: {
-            colonnes: ["Contrat", "Personnes"],
-            nombres: [1],
-            lignes: [...par].sort((a, b) => b[1] - a[1]).map(([nom, n]) => [nom, String(n)]),
+            colonnes: ["Personne", "Contrat", "Heures par semaine"],
+            nombres: [2],
+            lignes: tous
+              .slice(0, LIGNES)
+              .map((x) => [
+                nomDe(x.employee),
+                x.contract ? contractKindLabel(x.contract.kind) : "Sans contrat enregistré",
+                x.contract?.weeklyHours ? `${nombreFr(x.contract.weeklyHours)} h` : "Donnée manquante",
+              ]),
+            ...(tous.length > LIGNES ? { reste: `${tous.length - LIGNES} autres personnes.` } : {}),
           },
         }
-      : {}),
+      : par.size
+        ? {
+            tableau: {
+              colonnes: ["Contrat", "Personnes"],
+              nombres: [1],
+              lignes: [...par].sort((a, b) => b[1] - a[1]).map(([nom, n]) => [nom, String(n)]),
+            },
+          }
+        : {}),
     liens: [{ href: "/equipe", label: "Ouvrir l'équipe" }],
   });
 };

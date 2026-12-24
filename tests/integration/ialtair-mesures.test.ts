@@ -1,0 +1,288 @@
+/** IA.LTAIR : heures, séries de jours, produits par couvert, prix qui bougent, trésorerie d'avance. Attendus posés à la main. */
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { db, pool, schema } from "@/lib/db/pool";
+import { PACKS, viewOf } from "@/lib/modules/packs";
+import { addDaysIso } from "@/lib/reports/period";
+import { createCompany, createEstablishment } from "@/lib/services/account/structure";
+import { createExpense } from "@/lib/services/finance/expenses";
+import { createInvoice, createSupplier } from "@/lib/services/purchasing/purchases";
+import { repondre } from "@/lib/services/steering/ialtair";
+import { createEmployee } from "@/lib/services/team/team";
+import { makeTenant, resetTestDatabase } from "./helpers";
+
+const NOW = new Date("2026-12-24T11:00:00Z");
+const vue = { view: viewOf({ modulePacks: PACKS.map((p) => p.code) }), isDemo: false };
+let A: Awaited<ReturnType<typeof makeTenant>>, B: Awaited<ReturnType<typeof makeTenant>>;
+const plat = (s: string) => s.replace(/[\u202f\u00a0]/g, " ");
+const un = async (q: string, ctx = A.ctx) => {
+  const b = (await repondre(ctx, q, vue, null, NOW)).blocs[0]!;
+  return { ...b, texte: plat(b.texte), titre: plat(b.titre), cases: (b.tableau?.lignes ?? []).map((l) => l.map(plat)) };
+};
+
+beforeAll(async () => {
+  await resetTestDatabase();
+  A = await makeTenant("Mesures");
+  B = await makeTenant("Voisin");
+  const o = A.ctx.organizationId;
+  const companyId = (await createCompany(A.ctx, { legalName: "Mesures SAS" })).id;
+  const establishmentId = (await createEstablishment(A.ctx, { companyId, name: "Café Martin" })).id;
+  const [batch] = await db
+    .insert(schema.salesImportBatches)
+    .values({
+      organizationId: o,
+      establishmentId,
+      source: "csv",
+      fileName: "caisse.csv",
+      fileSha256: "mesures",
+      rowCount: 1,
+      totalHt: "0",
+      totalTtc: "0",
+      periodFrom: "2026-09-01",
+      periodTo: "2026-12-23",
+      status: "completed",
+      importedBy: A.ctx.userId,
+    })
+    .returning({ id: schema.salesImportBatches.id });
+  // Chaque jour : 200 € à 12 h 30 et 100 € à 20 h 15. Fermé le 7 novembre. 1 000 € de plus les 5, 6, 8 novembre et les 22
+  // et 23 décembre, à 1 h du matin ; le 23 décembre, le midi n'a pas d'heure.
+  const forts = new Set(["2026-11-05", "2026-11-06", "2026-11-08", "2026-12-22", "2026-12-23"]);
+  const lignes = [];
+  for (let jour = "2026-09-01"; jour <= "2026-12-23"; jour = addDaysIso(jour, 1)) {
+    if (jour === "2026-11-07") continue;
+    const ventes = [
+      [jour === "2026-12-23" ? null : "12:30:00", "Plat du jour", "Cuisine", 200, 10, "10"],
+      ["20:15:00", "Tarte au citron", "Desserts", 100, 10, "5"],
+      ...(forts.has(jour) ? [["01:10:00", "Privatisation", "Divers", 1000, 0, "1"] as const] : []),
+    ] as const;
+    for (const [i, [soldTime, product, category, ht, covers, quantity]] of ventes.entries())
+      lignes.push({
+        organizationId: o,
+        establishmentId,
+        batchId: batch!.id,
+        businessDate: jour,
+        ticketRef: `M${jour}-${i}`,
+        formatVersion: 2,
+        soldTime,
+        product,
+        category,
+        quantity,
+        amountHt: `${ht}.00`,
+        vatRate: "0.1000",
+        vatAmount: "0.00",
+        amountTtc: `${ht}.00`,
+        covers,
+        rowHash: `mesures-${jour}-${i}`,
+      });
+  }
+  await db.insert(schema.salesEntries).values(lignes);
+  const supplierId = (await createSupplier(A.ctx, { name: "Marée des Tests" })).id;
+  for (const [mois, fin] of [
+    ["2026-09", "30"],
+    ["2026-10", "31"],
+    ["2026-11", "30"],
+  ] as const) {
+    await createInvoice(A.ctx, {
+      establishmentId,
+      supplierId,
+      invoiceNumber: `M-${mois}`,
+      invoiceDate: `${mois}-10`,
+      lines: [
+        { label: "Saumon frais", quantity: "1", unit: "kg", unitPriceHt: "500", vatRate: "5,5", category: "food" },
+        { label: "Farine", quantity: "1", unit: "kg", unitPriceHt: "1500", vatRate: "5,5", category: "food" },
+      ] as never,
+    });
+    for (const [category, label, amountHt] of [
+      ["payroll", "Salaires fictifs", "5000"],
+      ["energy", "Électricité fictive", mois === "2026-11" ? "160" : "100"],
+      ["insurance", "Assurance fictive", mois === "2026-11" ? "50" : "80"],
+    ] as const)
+      await createExpense(A.ctx, {
+        establishmentId,
+        category,
+        label,
+        periodStart: `${mois}-01`,
+        periodEnd: `${mois}-${fin}`,
+        amountHt,
+        vatRate: "0",
+        dataStatus: "real_unvalidated",
+      });
+  }
+  await db.insert(schema.bankAccounts).values({
+    organizationId: o,
+    establishmentId,
+    name: "Compte courant",
+    openingBalance: "10000",
+    openingDate: "2026-12-01",
+    createdBy: A.ctx.userId,
+  });
+  for (const [firstName, weeklyHours] of [
+    ["Lina", "35"],
+    ["Tom", "39"],
+    ["Yanis", "39"],
+  ] as const)
+    await createEmployee(A.ctx, {
+      establishmentId,
+      firstName,
+      birthName: "Fictif",
+      team: "Salle",
+      contract: { kind: "cdi", startDate: "2026-02-02", position: "Serveur", weeklyHours, hourlyRateGross: "13" },
+    } as never);
+  for (const [i, [covers, time, status]] of (
+    [
+      [2, "12:00", "confirmee"],
+      [8, "20:00", "confirmee"],
+      [4, "19:30", "annulee"],
+    ] as const
+  ).entries())
+    await db.insert(schema.reservations).values({
+      organizationId: o,
+      establishmentId,
+      day: "2026-12-23",
+      time,
+      startsAt: new Date(`2026-12-23T${time}:00+01:00`),
+      endsAt: new Date("2026-12-23T23:00:00+01:00"),
+      covers,
+      name: `Table ${i}`,
+      status,
+      createdBy: A.ctx.userId,
+    } as never);
+});
+afterAll(async () => {
+  await pool.end();
+});
+
+describe("ventes entre deux heures", () => {
+  it.each([
+    ["combien j'ai fait entre 12h et 14h le 22 décembre", "200,00 € HT de 12 h à 14 h, sur 1 300,00 € HT au total."],
+    ["CA après 19h le 21 décembre", "100,00 € HT à partir de 19 h, sur 300,00 € HT au total."],
+    ["ventes entre 22h et 2h le 22 décembre", "1 000,00 € HT de 22 h à 2 h, sur 1 300,00 € HT au total."],
+    ["combien j'ai vendu après minuit le 22 décembre", "1 000,00 € HT après minuit, sur 1 300,00 € HT au total."],
+    ["CA entre 15h et 18h le 22 décembre", "Aucune vente de 15 h à 18 h sur cette période."],
+  ])("« %s »", async (q, attendu) => {
+    const b = await un(q);
+    expect(b.texte).toBe(attendu);
+    expect(b.certitude).toBe("sure");
+  });
+
+  it("dit ce qui n'a pas d'heure, et n'écrit pas 0 € quand il ne sait pas", async () => {
+    const b = await un("combien j'ai fait entre 19h et 21h hier");
+    expect(b.texte).toBe(
+      "100,00 € HT de 19 h à 21 h, parmi les ventes dont l'heure est connue, sur 1 300,00 € HT au total.",
+    );
+    expect(b.certitude).toBe("partielle");
+    expect(plat(b.aSavoir!.join(" "))).toContain("200,00 € HT de ventes n'ont pas d'heure");
+    const midi = await un("combien j'ai fait entre 12h et 14h hier");
+    expect(midi.certitude).toBe("absente");
+    expect(midi.texte).not.toContain("0,00 € HT de 12 h");
+  });
+
+  it("une heure entamée compte en entier, et la réponse le dit", async () => {
+    const b = await un("CA de 12h à 12h30 le 22 décembre");
+    expect(b.titre).toBe("Ventes de 12 h à 13 h");
+    expect(b.aSavoir!.join(" ")).toContain("heures entières");
+  });
+
+  it("les horaires de l'équipe ne sont pas des ventes", async () => {
+    expect((await un("qui travaille entre 12h et 14h")).sujet).toBe("equipe_jour");
+  });
+});
+
+describe("jours de suite", () => {
+  it("un jour fermé ne coupe pas la série", async () => {
+    const b = await un("combien de jours d'affilée au dessus de 1000 €");
+    expect(b.texte).toBe(
+      "3 jours de suite au plus, du 05/11/2026 au 08/11/2026. En ce moment : 2 jours, depuis le mardi 22/12/2026.",
+    );
+    expect(b.cases).toEqual([
+      ["05/11/2026", "08/11/2026", "3"],
+      ["22/12/2026", "23/12/2026", "2"],
+    ]);
+  });
+  it("aucun jour", async () => {
+    expect((await un("jours consécutifs à plus de 5000 € en novembre")).texte).toBe(
+      "Aucun jour de plus de 5 000,00 € HT sur cette période.",
+    );
+  });
+});
+
+describe("rapports et prix", () => {
+  it("un produit par couvert", async () => {
+    // Novembre : 29 jours ouverts, 5 tartes et 20 couverts par jour.
+    expect((await un("combien de desserts par couvert en novembre")).texte).toBe(
+      "Environ 25 pour 100 couverts : 145 vendus pour 580 couverts.",
+    );
+    expect((await un("combien de sushis par couvert en novembre")).certitude).toBe("absente");
+  });
+
+  it.each([
+    ["si le saumon augmente de 10 % je perds combien", "150,00 € HT de plus à payer", "1 500,00 €"],
+    ["si mes achats baissent de 5 %", "300,00 € HT de moins à payer", "6 000,00 €"],
+    ["si l'électricité augmente de 20 %", "72,00 € HT de plus à payer", "360,00 €"],
+    ["si les salaires augmentent de 2 %", "300,00 € HT de plus à payer", "15 000,00 €"],
+    ["si le caviar augmente de 10 %", "Aucun achat « caviar »", ""],
+  ])("« %s »", async (q, attendu, base) => {
+    const b = await un(q);
+    expect(b.texte).toContain(attendu);
+    expect(b.texte).toContain(base);
+    expect(b.certitude).not.toBe("sure");
+  });
+
+  it("une hausse du SMIC est annoncée comme un maximum", async () => {
+    expect((await un("si le smic augmente de 2 %")).aSavoir!.join(" ")).toContain("C'est un maximum");
+  });
+
+  it("les jours de trésorerie d'avance", async () => {
+    // 3 × (2 000 + 5 000) + 360 d'énergie + 210 d'assurance = 21 570 € sur 91 jours, soit 237,03 € par jour.
+    const b = await un("combien de jours de trésorerie d'avance");
+    expect(b.texte).toContain(
+      "Environ 42 jours si plus aucune vente ne rentrait : 10 000,00 € en banque, pour 237,03 €",
+    );
+    expect((await un("combien de jours de trésorerie d'avance", B.ctx)).certitude).toBe("absente");
+  });
+
+  it("les charges qui montent, et celles qui baissent", async () => {
+    expect((await un("quelles charges ont augmenté en novembre")).texte).toContain("60,00 € HT de plus");
+    expect((await un("quelle charge a baissé en novembre")).texte).toContain("30,00 € HT de moins");
+  });
+});
+
+describe("l'effectif et les contrats (CA15-17)", () => {
+  it.each([
+    ["effectif", "3 personnes dans votre équipe aujourd'hui."],
+    ["effectif en salle", "3 personnes en salle dans votre équipe aujourd'hui."],
+    ["qui est en CDI", "3 personnes en CDI dans votre équipe aujourd'hui."],
+    ["mes extras", "Personne dans votre équipe n'a ce type de contrat."],
+  ])("« %s »", async (q, attendu) => {
+    const b = await un(q);
+    expect(b.texte).toBe(attendu);
+    expect(b.certitude).toBe("sure");
+  });
+  it("donne les noms, et dit que le mois demandé n'est pas compté", async () => {
+    expect((await un("qui est en contrat 35h")).cases).toEqual([[expect.stringMatching(/^Lina/), "CDI", "35 h"]]);
+    const b = await un("combien d'extras ce mois-ci");
+    expect(b.certitude).toBe("partielle");
+    expect(b.aSavoir!.join(" ")).toContain("Je compte l'équipe d'aujourd'hui");
+  });
+});
+
+describe("équipe, réservations et vacances scolaires", () => {
+  it.each([
+    ["qui est en contrat 35h", "1 personne à 35 h par semaine au contrat"],
+    ["combien de contrats 39h", "2 personnes à 39 h par semaine au contrat"],
+    ["la plus grosse réservation d'hier", "La plus grosse : 8 couverts, le 23/12/2026 à 20:00."],
+    ["combien de personnes ont annulé", "1 réservation annulée pour 4 couverts."],
+    ["quels employés n'ont pas de fiche de paie", "Je ne sais pas qui a reçu sa fiche de paie"],
+  ])("« %s »", async (q, attendu) => {
+    expect((await un(q)).texte).toContain(attendu);
+  });
+
+  it("les vacances scolaires prennent leurs dates officielles", async () => {
+    // Du 19 au 23 décembre : 5 jours à 300 €, et 1 000 € de plus les 22 et 23.
+    const b = await un("combien j'ai fait pendant les vacances de noël");
+    expect(b.sujet).toBe("ca");
+    expect(b.texte).toContain("3 500,00 € HT");
+    // Du 17 octobre au 1er novembre : 16 jours à 300 €.
+    expect((await un("CA pendant les vacances de la toussaint")).texte).toContain("4 800,00 € HT");
+    expect((await un("qui est en vacances à noël")).sujet).toBe("absences");
+  });
+});

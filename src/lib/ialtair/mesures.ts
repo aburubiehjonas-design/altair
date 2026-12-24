@@ -1,0 +1,197 @@
+/**
+ * Questions d'IA.LTAIR qui demandent une part ou un rapport : « entre 12 h et 14 h », « combien de jours d'affilée à plus de
+ * 5 000 € », « desserts par couvert », « si le saumon augmente de 10 % », « combien de jours de trésorerie ».
+ */
+import { NOMBRE, borneEcrite, ici, montant } from "./bornes";
+
+export type Mesure =
+  /** Les ventes entre deux heures. `minutes` : la question donne des demi-heures, la réponse compte des heures entières. */
+  | { genre: "heures"; de: number; a: number; minutes?: true }
+  /** Les jours de vente qui se suivent au-dessus ou en dessous d'un montant. */
+  | { genre: "serie"; de?: string; a?: string; compris?: true }
+  /** Un produit rapporté aux couverts. */
+  | { genre: "par_couvert"; quoi: string }
+  /** Le prix d'un produit acheté, d'une charge ou des salaires qui bouge. */
+  | { genre: "prix_achat"; quoi: string; pct: string; sens: 1 | -1 }
+  /** « Je tiens combien de temps avec ma trésorerie ». */
+  | { genre: "autonomie" };
+
+/** Un horaire de travail, un relevé, une réservation : ces heures-là ne sont pas celles des ventes. */
+const PAS_DES_VENTES = ici(
+  "plannings?|equipe|personnel|qui|salarie\\w*|serveu\\w*|cuisini\\w*|travaill\\w*|bosse\\w*|heures? sup\\w*|absences?|conges?|repos|reserv\\w*|tables?|livr\\w*|commande\\w*|fournisseurs?|releves?|temperatures?|haccp|retards?|pointage\\w*|meteo|temps|achats?|ferme\\w*|ouvr\\w*|couverts?|clients?|monde|ticket|avis",
+);
+const VENTES = ici("ca|chiffres?|ventes?|vendu\\w*|recettes?|encaisse\\w*|fait|faisons|fais|combien");
+const H = "(\\d{1,2})(?: ?(?:h|heures?) ?(\\d{2})?|(?= (?:et|a) ))";
+const HF = "(\\d{1,2}) ?(?:h|heures?) ?(\\d{2})?";
+const ENTRE_HEURES = ici(`(?:entre|de) ${H} (?:et|a) ${HF}`);
+const APRES = ici(`(?:apres|a partir de|des) ${HF}`);
+const AVANT = ici(`(?:avant|jusqu a) ${HF}`);
+const MINUIT = ici("apres minuit");
+const MATIN = ici("(?:du|le|chaque|ce|les) matins?|en matinee|la matinee");
+function heuresDemandees(texte: string): Mesure | null {
+  if (!VENTES.test(texte) || PAS_DES_VENTES.test(texte)) return null;
+  const entre = ENTRE_HEURES.exec(texte),
+    apres = entre ? null : APRES.exec(texte),
+    avant = entre || apres ? null : AVANT.exec(texte);
+  const m = entre ?? apres ?? avant;
+  if (!m) {
+    if (MINUIT.test(texte)) return { genre: "heures", de: 24, a: 30 };
+    return MATIN.test(texte) ? { genre: "heures", de: 6, a: 12 } : null;
+  }
+  const minutes = (x: string | undefined) => !!x && x !== "00";
+  const de = avant ? 6 : Number(m[1]);
+  // « Jusqu'à 14 h 30 » : l'heure entamée compte.
+  const [fin, reste] = entre ? [Number(m[3]), m[4]] : avant ? [Number(m[1]), m[2]] : [30, undefined];
+  // Le service finit après minuit : « de 22 h à 2 h ».
+  const entamee = fin + (minutes(reste) ? 1 : 0);
+  const a = entamee <= de ? entamee + 24 : entamee;
+  if (de > 23 || a > 30 || a <= de) return null;
+  return {
+    genre: "heures",
+    de,
+    a,
+    ...(minutes(reste) || (!avant && minutes(m[2])) ? { minutes: true as const } : {}),
+  };
+}
+
+const AFFILEE = ici(
+  "(?:d affilee|de suite|a la suite|consecutifs?|qui se suivent)|(?:plus longue|meilleure|pire) serie|serie de jours",
+);
+function serieDemandee(texte: string): Mesure | null {
+  if (
+    !AFFILEE.test(texte) ||
+    ici("travaill\\w*|bosse\\w*|repos|absen\\w*|conges?|planning|qui|salarie\\w*").test(texte)
+  )
+    return null;
+  const b = borneEcrite(texte);
+  if (!b || b.personnes) return null;
+  return {
+    genre: "serie",
+    ...(b.de ? { de: b.de } : {}),
+    ...(b.a ? { a: b.a } : {}),
+    ...(b.compris ? { compris: true as const } : {}),
+  };
+}
+
+const PAR_COUVERT = ici(
+  "(?:combien|nombre) (?:de |d |des )((?!(?:ca|chiffres?|ventes?|euros?|boissons?|alcools?|temps|fois|personnes?|heures?|marge|benefice|tickets?|salarie\\w*|serveu\\w*)(?= |$))[a-z]{3,}(?: (?:de |du )?(?!par |vendu)[a-z]+)?) (?:(?:vendue?s?|je|on|vends?|vendons|en moyenne) )*par (?:couverts?|clients?|personnes?)",
+);
+
+/** Ce qui se vend ou se paie autrement qu'à un fournisseur : une autre réponse existe, ou aucune. */
+const PAS_UN_ACHAT = ici(
+  "ventes?|ca|chiffre|carte|menus?|tarifs?|couverts?|clients?|frequentation|ticket|panier|masse|charges?|tva|impots?|objectif|heures?|marge|mes prix|nos prix|les prix|prix de (?:vente|la carte)",
+);
+const SI_ACHAT = ici(
+  "si (?:le |la |les |l |mon |ma |mes )?(?:prix |cout |tarif )?(?:du |de la |de l |des |de |d )?([a-z]{3,}(?: (?:de |du |d )?[a-z]{3,})??) (?:\\w+ )?(augment\\w*|mont\\w*|baiss\\w*|diminu\\w*|grimp\\w*|pren\\w*) (?:encore )?(?:de )?(\\d{1,3}(?:,\\d+)?) ?(?:%|pour ?cents?)",
+);
+const TOUS_LES_ACHATS =
+  /^(?:achats?|matieres?(?: premieres?)?|marchandises?|fournisseurs?|produits?|ingredients?|nourriture)$/;
+
+const AUTONOMIE = ici(
+  "(?:combien de (?:jours|semaines|mois)|combien de temps) (?:\\w+ ){0,5}(?:tresorerie|treso|en banque|avance|tenir|tiens|tient)|(?:jours|semaines|mois) de (?:tresorerie|treso)(?: d avance)?",
+);
+
+export function mesureDemande(texte: string): Mesure | null {
+  const serie = serieDemandee(texte);
+  if (serie) return serie;
+  const achat = PAS_UN_ACHAT.test(texte) ? null : SI_ACHAT.exec(texte);
+  if (achat && /[1-9]/.test(achat[3]!))
+    return {
+      genre: "prix_achat",
+      quoi: achat[1]!,
+      pct: achat[3]!.replace(",", "."),
+      sens: /^(?:baiss|diminu)/.test(achat[2]!) ? -1 : 1,
+    };
+  if (AUTONOMIE.test(texte) && !ici("commandes?|stocks?|livraisons?|conges?|repos|factures?|retards?").test(texte))
+    return { genre: "autonomie" };
+  const quoi = PAR_COUVERT.exec(texte)?.[1];
+  if (quoi) return { genre: "par_couvert", quoi };
+  return heuresDemandees(texte);
+}
+
+/** « Si le SMIC augmente » : `smic` ne touche qu'une partie des salaires. */
+export const desSalaires = (quoi: string) =>
+  /^smic/.test(quoi) ? "smic" : /^(?:salaires?|paies?|personnel|cotisations?)$/.test(quoi) ? "tous" : null;
+export const tousLesAchats = (quoi: string) => TOUS_LES_ACHATS.test(quoi);
+
+const fr = (n: string) => n.replace(".", ",");
+/** La question courte, relue telle quelle par `mesureDemande`. */
+export function phraseDeLaMesure(c: Mesure): string {
+  switch (c.genre) {
+    case "heures":
+      if (c.de === 24) return "ventes apres minuit";
+      return c.a === 30 ? `ventes apres ${c.de}h` : `ventes entre ${c.de}h et ${c.a % 24}h`;
+    case "serie":
+      return `jours d affilee ${c.de && c.a ? `entre ${fr(c.de)} et ${fr(c.a)} euros` : c.de ? `a ${c.compris ? "au moins" : "plus de"} ${fr(c.de)} euros` : `a moins de ${fr(c.a!)} euros`}`;
+    case "par_couvert":
+      return `combien de ${c.quoi} par couvert`;
+    case "prix_achat":
+      return `si ${c.quoi} ${c.sens > 0 ? "augmente" : "baisse"} de ${fr(c.pct)} %`;
+    case "autonomie":
+      return "combien de jours de tresorerie";
+  }
+}
+
+/** La question sans les mots de la mesure : ce qui reste peut dire une période. `null` : ce n'est pas une mesure. */
+export function sansMotsDeLaMesure(texte: string, c: { genre: string }): string | null {
+  const reste = (t: string) => t.replace(/ +/g, " ").trim();
+  switch (c.genre) {
+    case "heures":
+      return reste(
+        texte
+          .replace(ENTRE_HEURES, " ")
+          .replace(APRES, " ")
+          .replace(AVANT, " ")
+          .replace(MINUIT, " ")
+          .replace(MATIN, " "),
+      );
+    case "serie": {
+      const dit = borneEcrite(texte)?.dit;
+      return reste(
+        (dit ? texte.replace(dit, " ") : texte).replace(AFFILEE, " ").replace(ici("(?:combien de )?jours"), " "),
+      );
+    }
+    case "par_couvert":
+      return reste(texte.replace(PAR_COUVERT, " "));
+    case "prix_achat":
+      return reste(texte.replace(SI_ACHAT, " "));
+    case "autonomie":
+      return "";
+    default:
+      return null;
+  }
+}
+
+/** « Et de 5 % ? », « et le beurre ? », « et entre 19 h et 21 h ? » : la mesure d'avant, avec ce seul changement. */
+export function suiteDeLaMesure(texte: string, c: { genre: string }): Mesure | null {
+  const m = c as Mesure;
+  const mots = texte.replace(/^et (?:si )?(?:pour |avec )?/, "").replace(/^(?:les|le|la|l|des|du|de la|de) (?!\d)/, "");
+  if (m.genre === "heures") return /\d/.test(mots) ? heuresDemandees(`ventes ${mots}`) : null;
+  if (m.genre === "serie") {
+    // « Et de 8 000 ? » : la même limite, avec un autre montant.
+    const seul = ici(`(?:(?:a|de|pour) )?${NOMBRE}`).exec(mots);
+    if (seul && seul[0] === mots && !(m.de && m.a)) {
+      const n = montant(seul[1]!, seul[2]);
+      return { ...m, ...(m.de ? { de: n } : { a: n }) };
+    }
+    const suivante = borneEcrite(mots);
+    return suivante && !/[a-z]{3,}/.test(mots.replace(suivante.dit, ""))
+      ? serieDemandee(`jours de suite ${mots}`)
+      : null;
+  }
+  if (m.genre === "prix_achat") {
+    const p = /^(?:de )?(\d{1,3}(?:,\d+)?) ?(?:%|pour ?cents?)$/.exec(mots)?.[1];
+    if (p && /[1-9]/.test(p)) return { ...m, pct: p.replace(",", ".") };
+    return /^[a-z]{3,}$/.test(mots) &&
+      !/^(?:hier|demain|janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre|pourquoi|comment|alors)$/.test(
+        mots,
+      )
+      ? { ...m, quoi: mots }
+      : null;
+  }
+  if (m.genre === "par_couvert")
+    return /^(?:desserts?|entrees?|plats?|cafes?|vins?|bieres?|cocktails?|fromages?|digestifs?|aperitifs?)$/.test(mots)
+      ? { ...m, quoi: mots }
+      : null;
+  return null;
+}

@@ -3,6 +3,7 @@ import { D, Money, formatEUR, toDecimal, type Period } from "@/lib/finance";
 import { salesSide } from "@/lib/finance/my-money";
 import { pluriel } from "@/lib/format/pluriel";
 import type { Calcul } from "@/lib/ialtair/calculs";
+import { desSalaires } from "@/lib/ialtair/mesures";
 import { lirePeriode, nbJours, nomJour, periodeParDefaut, type PeriodeLue } from "@/lib/ialtair/periode";
 import { evolution, valeur, type Bloc } from "@/lib/ialtair/reponse";
 import { addDaysIso, monthOf, weekOf } from "@/lib/reports/period";
@@ -38,6 +39,13 @@ import {
   ticketDuService,
   ventesDuJour,
 } from "@/lib/services/steering/ialtair-seuils";
+import {
+  autonomie,
+  parCouvert,
+  prixAchat,
+  serieDeJours,
+  ventesEntreHeures,
+} from "@/lib/services/steering/ialtair-mesures";
 import { rythmeDeVente, ventesHors } from "@/lib/services/steering/ialtair-precision";
 
 const frDate = (d: string) => d.split("-").reverse().join("/");
@@ -960,6 +968,9 @@ export const sujetDuCalcul = (
   | "marge"
   | "seuil"
   | "plats"
+  | "ventes_detail"
+  | "tresorerie"
+  | "charges"
   | "meilleures_ventes" => {
   if (c.genre === "postes" || c.genre === "plafond") return c.sujet;
   if (c.genre === "financer" || c.genre === "couvrir") return "seuil";
@@ -977,6 +988,10 @@ export const sujetDuCalcul = (
   if (c.genre === "ticket_service") return "couverts";
   if (c.genre === "cout_planning") return "personnel";
   if (c.genre === "ventes_du_jour") return "meilleures_ventes";
+  if (c.genre === "heures") return "ventes_detail";
+  if (c.genre === "par_couvert") return "couverts";
+  if (c.genre === "prix_achat") return desSalaires(c.quoi) ? "personnel" : chargeDite(c.quoi) ? "charges" : "achats";
+  if (c.genre === "autonomie") return "tresorerie";
   return "ca";
 };
 
@@ -1002,6 +1017,16 @@ export const calculer = (d: Demande, c: Calcul): Promise<Bloc> => {
       return coutDuPlanning(d);
     case "ventes_du_jour":
       return ventesDuJour(d, c);
+    case "heures":
+      return ventesEntreHeures(d, c);
+    case "serie":
+      return serieDeJours(d, c);
+    case "par_couvert":
+      return parCouvert(d, c);
+    case "prix_achat":
+      return prixAchat(d, c);
+    case "autonomie":
+      return autonomie(d);
     case "hors":
       return ventesHors(d, c.quoi);
     case "rythme":

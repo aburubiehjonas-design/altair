@@ -5,6 +5,7 @@
 import { addDaysIso } from "@/lib/reports/period";
 import { NOMBRE, borneEcrite, ici, montant } from "./bornes";
 import { lirePeriode, MOTS_DE_PERIODE, type PeriodeLue } from "./periode";
+import { mesureDemande, phraseDeLaMesure, sansMotsDeLaMesure, suiteDeLaMesure, type Mesure } from "./mesures";
 import { phraseDuSeuil, sansMotsDuSeuil, seuilDemande, suiteDuSeuil, type Seuil } from "./seuils";
 
 /** « Combien de samedis au-dessus de 8 000 € », « les semaines entre 30 000 et 50 000 € », « le dernier jour à plus de 9 000 € ». */
@@ -25,6 +26,7 @@ export interface Limite {
 export type Calcul =
   | Limite
   | Seuil
+  | Mesure
   /** « CA hors boissons », « les ventes sans la terrasse » : le total moins cette part. */
   | { genre: "hors"; quoi: string }
   /** « Combien de burgers par semaine » : un produit, et non les ventes. */
@@ -193,7 +195,7 @@ export function calculDemande(
   periode: PeriodeLue | null = lirePeriode(texte, today),
 ): Calcul | null {
   const autre = AUTRE_SUJET.test(texte);
-  const limite = seuilDemande(texte) ?? ticketsDemandes(texte) ?? limiteDemandee(texte);
+  const limite = mesureDemande(texte) ?? seuilDemande(texte) ?? ticketsDemandes(texte) ?? limiteDemandee(texte);
   if (limite) return limite;
   const couvrir =
     ici("combien|quel(?:le)?s?").test(texte) && ici("vendre|ca|chiffre|ventes?").test(texte)
@@ -352,6 +354,43 @@ export const relireRaccourci = (texte: string): string =>
       /(?<= |^)si (?:je |on |nous )?perd(?:s|ons)? (\d{1,5} (?:couverts?|clients?))(?= |$)/,
       "si j ai $1 de moins",
     )
+    // « Mon effectif », « qui est en CDI », « mes extras » : l'équipe, et non un planning ni des documents.
+    .replace(
+      /^(?:l |mon |notre |quel est (?:mon |l |notre ))?effectif(?: total| actuel| aujourd hui)?(?: (en (?:cuisine|salle)))?$/,
+      (_tout, equipe: string | undefined) => `combien de salaries ${equipe ?? "j ai"}`,
+    )
+    .replace(
+      /^(?:(?:qui|quel(?:le)?s? (?:salarie|employe|personne|serveur|cuisinier)e?s?) (?:est|sont) (?:en |a |mes |les |nos |un )?|(?:mes|les|nos) (?:salaries en |employes en )?)(cdi|cdd|apprenti|alternan|stag|extra|temps partiel|temps plein)[a-z]*$/,
+      (_tout, contrat: string) =>
+        contrat.startsWith("temps")
+          ? `combien de ${contrat} j ai`
+          : `liste des ${{ apprenti: "apprentis", alternan: "apprentis", stag: "stagiaires", extra: "extras" }[contrat] ?? contrat}`,
+    )
+    .replace(/^(?:j ai|on a|nous avons) besoin d (?:un |une )?(?:extra|renfort)s?(?= |$)/, "faut il un extra")
+    // « Il me manque quelqu'un demain ? » : le planning face aux ventes prévues, et non la liste de ceux qui viennent.
+    .replace(
+      /^(?:est ce qu |est ce que )?(?:il (?:me |nous )?manque|je manque de|on manque de) (?:t il )?(?:quelqu un|du monde|du personnel|des gens|une personne|personnel)(?= |$)(?! pour)/,
+      "assez de monde au planning",
+    )
+    .replace(
+      /^(?:qui (?:est|a|fait)|combien (?:de (?:salaries?|personnes?) )?(?:sont )?|(?:quels? |combien de |les |mes )?(?:salaries?|personnes?)?) ?(?:sont |ont )?(?:un |en |au |aux |a )?(?:contrats? (?:de |a |d )?)?(\d{2}(?:,\d+)?) ?h(?:eures?)?(?: (?:au|par|de) contrat)?$/,
+      "combien de salaries a $1 heures au contrat",
+    )
+    .replace(
+      /^(?:mon |mes |le |les |quel est (?:mon |le ))?(?:food cost|couts? (?:de )?matieres?) (?:par|de chaque|pour chaque) (?:plat|produit|recette)s?(?= |$)/,
+      "rentabilite de mes plats",
+    )
+    .replace(
+      /^((?:quel |mon |le )?(?:ca|chiffre(?: d affaires)?)) (?:en )?(?:moyen(?:ne)? )?(?:par|de l) heure(?= |$)(?! travaill)/,
+      "ventes par heure",
+    )
+    .replace(/^(?:mes |les )?(charges|depenses) (?:(?:qui sont |sont )?en hausse)(?= |$)/, "$1 qui augmentent")
+    .replace(/(?<= |^)plus (?:grosse|grande) table (?:reservee?|de reservation)(?= |$)/, "plus grosse reservation")
+    .replace(/(jours?(?: \w+){0,5} (?:plus|moins) de monde) en salle(?= |$)/, "$1")
+    .replace(
+      /^combien (?:de |d )(?:personnes?|clients?|tables?|gens) (?:\w+ )?(?:ont |a )?annulee?s?(?= |$)/,
+      "combien de reservations annulees",
+    )
     // « Quel frigo déconne ? » : les degrés relevés disent lequel.
     .replace(
       /^(?:quels?|un|mon|le|les|mes|j ai un) (?:frigos?|congelateurs?|chambres? froides?) (?:qui |ne )?(?:\w+ )?(?:hors (?:norme|limite|temperature)s?|trop chauds?|deconne(?:nt)?|bugg?u?e?(?:nt)?|chauffe(?:nt)?|refroidit? pas|a un probleme|ont un probleme)$/,
@@ -437,6 +476,7 @@ function sansLimite(texte: string): string {
 }
 /** « Sans les lundis », « la part du samedi », « semaine par semaine » : ces mots ne sont pas la période demandée. */
 export const sansMotsDuCalcul = (texte: string, c: Calcul): string =>
+  sansMotsDeLaMesure(texte, c) ??
   sansMotsDuSeuil(texte, c) ??
   (c.genre === "limite" || c.genre === "tickets"
     ? sansLimite(texte)
@@ -481,6 +521,12 @@ export function phraseDuCalcul(c: Calcul): string {
     case "cout_planning":
     case "ventes_du_jour":
       return phraseDuSeuil(c);
+    case "heures":
+    case "serie":
+    case "par_couvert":
+    case "prix_achat":
+    case "autonomie":
+      return phraseDeLaMesure(c);
     case "hors":
       return `ventes hors ${c.quoi}`;
     case "rythme":
@@ -541,7 +587,7 @@ const JOUR_SEUL =
   /^(?:et )?(?:sans |hors |sauf )?(?:le |les |du |des |de |la part du )?(lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|week ?end)s?$/;
 /** « Et pour 220 000 ? », « et en dessous de 5 000 ? », « et du dimanche ? » : le calcul d'avant, avec ce seul changement. */
 export function suiteDuCalcul(texte: string, c: Calcul): Calcul | null {
-  const seuil = suiteDuSeuil(texte, c);
+  const seuil = suiteDeLaMesure(texte, c) ?? suiteDuSeuil(texte, c);
   if (seuil) return seuil;
   const jour = JOUR_SEUL.exec(texte)?.[1];
   if (jour && (c.genre === "sauf" || c.genre === "part_jours"))
