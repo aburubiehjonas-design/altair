@@ -10,6 +10,8 @@
 **24/12/2026 (v0.1052)** : cybersécurité, tour 6 : pas de faux lien dans les e-mails de réservation, et un journal technique sans donnée personnelle.
 **24/12/2026 (v0.1059)** : Google : fin des fausses baisses de vues, recherches gardées en début de mois, plusieurs comptes Google, bouton « Réserver » remis en service.
 **24/12/2026 (v0.1065)** : appli Planning (Mon espace) : heures signées telles qu'elles ont été lues, alertes au bon endroit, pages plus légères pour la base.
+**24/12/2026 (v0.1068)** : Sécurité (audit 360°, chantier 06, tour 6) : le dossier de contrôle signale un registre avec un défaut ouvert, le DUERP se modifie à plusieurs sans perte, une réparation annulée rouvre la panne.
+
 **24/12/2026 (v0.1011)** : Achats (audit 360°, tours 4 et 5) : dates impossibles refusées (inventaire, facture, réception), gros imports d'inventaire sans ralentir le site, franco en litres gardé ; commandes oubliées, reste à livrer et prix à venir justes.
 **24/12/2026 (v0.1014)** : Google : fiche changée ou compte déconnecté pendant une lecture, avis réécrit par le client, alerte si l'accès s'arrête, anciens avis deux fois plus vite.
 **24/12/2026 (v0.1016)** : Registre de sécurité (audit 360°, chantier 06, tour 4) : le rapport de chaque année y entre tout seul, un défaut reste signalé jusqu'au contrôle conforme.

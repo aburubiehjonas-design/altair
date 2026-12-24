@@ -14,6 +14,7 @@ import {
 } from "@/lib/services/compliance/compliance-duerp";
 import type { FormState } from "@/components/ui/action-form";
 import { asForm } from "@/lib/web/action-args";
+import { changedByOther } from "@/lib/services/core/edit-conflict";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "");
 function fail(e: unknown): FormState {
@@ -26,6 +27,8 @@ function fail(e: unknown): FormState {
 }
 const ok = (message: string): FormState => {
   revalidatePath("/rh/duerp");
+  // La pièce « Document unique » des contrôles suit la même version.
+  revalidatePath("/administratif", "layout");
   return { status: "success", message };
 };
 
@@ -44,6 +47,12 @@ export async function saveUnitAction(_p: FormState, f: FormData): Promise<FormSt
   f = asForm(f);
   const s = await requirePage("compliance.manage");
   try {
+    const other = await changedByOther(
+      s.ctx,
+      { entityType: "duerp_unit", entityId: str(f, "id"), action: "duerp.unit_update" },
+      f,
+    );
+    if (other) return { status: "error", message: other };
     await saveDuerpUnit(s.ctx, {
       establishmentId: str(f, "establishmentId"),
       id: str(f, "id") || null,
@@ -72,6 +81,12 @@ export async function saveRiskAction(_p: FormState, f: FormData): Promise<FormSt
   f = asForm(f);
   const s = await requirePage("compliance.manage");
   try {
+    const other = await changedByOther(
+      s.ctx,
+      { entityType: "duerp_risk", entityId: str(f, "id"), action: "duerp.risk_update" },
+      f,
+    );
+    if (other) return { status: "error", message: other };
     await saveDuerpRisk(s.ctx, {
       unitId: str(f, "unitId"),
       id: str(f, "id") || null,

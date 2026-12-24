@@ -8,7 +8,7 @@ import { TOPICS } from "@/lib/admin/registers";
 import { ACCIDENT_NOTE, DEVICE_KINDS, RESULTS, SAFETY_TOPICS, deviceLabel, resultLabel } from "@/lib/admin/safety";
 import { safetyRegister, type SafetyRegister } from "@/lib/services/administratif/administratif-registre";
 import { ActionForm } from "@/components/ui/action-form";
-import { Badge, Card, CardTitle, EmptyState, Input, Label, Select } from "@/components/ui/primitives";
+import { Alert, Badge, Card, CardTitle, EmptyState, Input, Label, Select } from "@/components/ui/primitives";
 import { PhoneFold } from "@/components/ui/phone-fold";
 import { pluriel } from "@/lib/format/pluriel";
 import { todayParis } from "@/lib/web/scope";
@@ -302,11 +302,13 @@ function AccidentRow({ a }: { a: NonNullable<SafetyRegister["accidents"]>[number
 
 function AccidentsCard({
   accidents,
+  duerpBefore,
   employees,
   est,
   today,
 }: {
   accidents: NonNullable<SafetyRegister["accidents"]>;
+  duerpBefore: string | null;
   employees: { id: string; name: string }[];
   est: string;
   today: string;
@@ -317,6 +319,16 @@ function AccidentsCard({
         Accidents bénins ({accidents.filter((a) => !a.cancelledAt).length})
       </CardTitle>
       <p className="mb-2 text-xs text-muted">{ACCIDENT_NOTE}</p>
+      {duerpBefore && (
+        <div className="mb-3" data-accident-duerp>
+          <Alert tone="info" title="Un accident peut révéler un risque à ajouter">
+            <p>La dernière version du document unique date du {fr(duerpBefore)}, avant le dernier accident noté.</p>
+            <a href={`/rh/duerp?e=${est}`} className={linkButton("secondary", "mt-2")}>
+              Relire le document unique
+            </a>
+          </Alert>
+        </div>
+      )}
       {accidents.length > 0 && (
         <>
           <ul className="divide-y divide-border">
@@ -461,6 +473,7 @@ export default async function SafetyPage({
           {r.accidents && (
             <AccidentsCard
               accidents={r.accidents}
+              duerpBefore={r.duerpBefore}
               employees={people.map((p) => ({ id: p.id, name: `${p.first} ${p.last}` }))}
               est={est.id}
               today={today}
