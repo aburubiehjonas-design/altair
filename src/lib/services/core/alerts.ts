@@ -9,7 +9,8 @@ import { listEstablishments } from "@/lib/services/account/structure";
 
 import { belowSmicEmployees } from "@/lib/services/team/team";
 import { hrComplianceAlerts } from "@/lib/services/compliance/compliance";
-import { getOperatingResult } from "@/lib/services/steering/reporting";
+import { closedDaysPeriod } from "@/lib/web/scope";
+import { getOperatingResult, ratioAlertPeriod } from "@/lib/services/steering/reporting";
 import { laborAlertThresholds } from "@/lib/services/team/payroll-cost";
 import { fmtPayrollHours } from "@/lib/finance";
 import { treasuryAlerts } from "@/lib/services/finance/cash-position";
@@ -90,15 +91,16 @@ export async function listAlerts(
   // enregistrée ou non. Réservé à team.sensitive ; jamais transmis à l'assistant IA ; aucun délai légal affiché sans validation.
   if (can("team.view") && can("team.sensitive"))
     out.push(...(await hrComplianceAlerts(ctx, establishmentIds, today, dbx)));
-  // Masse salariale / CA (FIN-PAYROLL-004) : mois en cours jusqu'à aujourd'hui, par établissement, seuil paramétré ou objectif du budget.
+  // Masse salariale / CA (FIN-PAYROLL-004) : jours clos et vendus du mois, par établissement, seuil paramétré ou objectif du budget.
   if (can("finance.view")) {
-    const thresholds = await laborAlertThresholds(ctx, establishmentIds, today, dbx);
+    const thresholds = await laborAlertThresholds(ctx, establishmentIds, closedDaysPeriod(today).to, dbx);
     const names = thresholds.size
       ? new Map((await estList()).map((r) => [r.e.id, r.e.name]))
       : new Map<string, string>();
     for (const [id, t] of thresholds) {
-      const from = `${today.slice(0, 7)}-01`;
-      const r = await getOperatingResult(ctx, [id], { from, to: today }, dbx);
+      const period = await ratioAlertPeriod(ctx, id, today, dbx);
+      if (!period) continue;
+      const r = await getOperatingResult(ctx, [id], period, dbx);
       const ratio = r.laborCostRatio;
       if (
         ratio.value === null ||
@@ -109,6 +111,8 @@ export async function listAlerts(
         continue;
       const fr = (v: string) => new D(v).toDecimalPlaces(1, D.ROUND_HALF_UP).toString().replace(".", ",");
       const loaded = r.payrollLoaded.value;
+      const day = (d: string) => d.split("-").reverse().join("/");
+      const during = `du ${day(period.from)} au ${day(period.to)}`;
       const est = r.payrollMethod.detail.find((d) => d.establishmentId === id);
       // K-109 : montant et heures masqués quand ils révéleraient le salaire d'une seule personne (rôle sans « team.view »).
       const hidden = est?.confidential === true;
@@ -119,9 +123,9 @@ export async function listAlerts(
         title: `${names.get(id) ?? "Établissement"} : masse salariale ${fr(ratio.value)} % du CA (seuil ${fr(t.pct)} %)`,
         detail: [
           hidden
-            ? `Masse salariale chargée estimée depuis le ${from.split("-").reverse().join("/")} : montant non communiqué (moins de deux salariés)`
+            ? `Masse salariale chargée estimée ${during} : montant non communiqué (moins de deux salariés)`
             : loaded
-              ? `Masse salariale chargée estimée ${formatEUR(Money.of(loaded))} HT depuis le ${from.split("-").reverse().join("/")}`
+              ? `Masse salariale chargée estimée ${formatEUR(Money.of(loaded))} HT ${during}`
               : "Charges « salaires et cotisations » saisies (pas de masse salariale estimée)",
           hours
             ? `heures : ${fmtPayrollHours(hours.validated + hours.clock)} validées ou pointées, ${fmtPayrollHours(hours.planning)} planifiées`
@@ -133,7 +137,7 @@ export async function listAlerts(
         ]
           .filter(Boolean)
           .join(" · "),
-        href: `/finance/resultat?e=${id}&from=${from}&to=${today}`,
+        href: `/finance/resultat?e=${id}&from=${period.from}&to=${period.to}`,
         date: null,
       });
     }

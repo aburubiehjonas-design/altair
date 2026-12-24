@@ -50,6 +50,7 @@ import { payrollCostInputs } from "@/lib/services/team/payroll-cost";
 import { estimateFees, type FeeRule, type RealCharge } from "@/lib/finance/fee-estimates";
 import { feeRulesUnchecked } from "@/lib/services/purchasing/fee-rules";
 import { depreciationExpenses } from "@/lib/finance/depreciation";
+import { closedDaysPeriod } from "@/lib/web/scope";
 
 async function purchaseLines(
   ctx: AccessContext,
@@ -137,6 +138,35 @@ export async function lastSalesImport(ctx: AccessContext, establishmentIds: stri
         )
     : [];
   return last?.at ? new Date(last.at).toISOString() : null;
+}
+
+/**
+ * Période d'une alerte de ratio (masse salariale ou achats ÷ CA), C19-122 : jours clos (`closedDaysPeriod`, comme l'accueil)
+ * et jamais au-delà du dernier jour vendu. Les salaires d'une journée en cours, ou de jours dont les ventes ne sont pas
+ * encore importées, face à un CA absent donnaient une alerte fausse. Null : aucune vente connue sur la période.
+ * Interne : l'appelant a vérifié « finance.view » ; l'établissement est contrôlé par `getOperatingResult` ensuite.
+ */
+export async function ratioAlertPeriod(
+  ctx: AccessContext,
+  establishmentId: string,
+  today: string,
+  dbx: DB = defaultDb,
+): Promise<Period | null> {
+  assertPermission(ctx, "finance.view");
+  const p = closedDaysPeriod(today);
+  const s = schema.salesEntries;
+  const [last] = await dbx
+    .select({ day: max(s.businessDate) })
+    .from(s)
+    .where(
+      and(
+        eq(s.organizationId, ctx.organizationId),
+        eq(s.establishmentId, establishmentId),
+        gte(s.businessDate, p.from),
+        lte(s.businessDate, p.to),
+      ),
+    );
+  return last?.day ? { from: p.from, to: last.day } : null;
 }
 
 /**

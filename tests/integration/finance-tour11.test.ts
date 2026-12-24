@@ -184,9 +184,30 @@ describe("Simulations : mois sans chiffre d'affaires connu (C19-090)", () => {
     expect([b.months, b.missingMonths, b.salesStart]).toEqual([2, ["2026-11"], null]);
     expect(b.revenueHt).toBe("60000.00");
     expect(b.chargesByCategory).toEqual([{ category: "rent", amountHt: "6000.00" }]);
+    // C19-121 : ni salaires ni achats, la page le dit au lieu de répondre « oui, embauchez ».
+    expect(b.gaps).toEqual({ payroll: true, rent: false, goods: true, shortMonths: [] });
     await sell(["2026-11-10"]);
     const all = await strategyBase(A.ctx, [est], "2026-12-01");
     expect([all.months, all.missingMonths, all.revenueHt]).toEqual([3, [], "90000.00"]);
+    for (const [month, amountHt] of [
+      ["2026-09", "9000"],
+      ["2026-10", "9000"],
+      ["2026-11", "500"],
+    ] as const)
+      await createExpense(A.ctx, {
+        establishmentId: est,
+        category: "food",
+        label: `Achats ${month}`,
+        periodStart: `${month}-01`,
+        periodEnd: `${month}-28`,
+        amountHt,
+        vatRate: "0.055",
+        dataStatus: "real_unvalidated",
+      });
+    expect((await strategyBase(A.ctx, [est], "2026-12-01")).gaps).toMatchObject({
+      goods: false,
+      shortMonths: ["2026-11"],
+    });
   });
 });
 

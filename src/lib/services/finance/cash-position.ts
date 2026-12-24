@@ -30,7 +30,14 @@ import {
   type TxMatch,
   type VatRegime,
 } from "@/lib/bank/cash-rules";
-import { ESSENTIAL_CATEGORIES, habitualOutflows, upcomingPurchases, type PastTx } from "@/lib/bank/habitual";
+import {
+  CLOSED_DAYS,
+  ESSENTIAL_CATEGORIES,
+  habitualOutflows,
+  readUntil,
+  upcomingPurchases,
+  type PastTx,
+} from "@/lib/bank/habitual";
 import {
   applySupplierCredits,
   creditNotes,
@@ -50,8 +57,6 @@ import { parisDate } from "@/lib/team/clock";
 
 export class CashError extends DomainError {}
 export const CASH_HORIZONS = [30, 60, 90] as const;
-/** Au-delà de ces jours sans vente, l'arrêt vient de l'import et non d'une fermeture. */
-const CLOSED_DAYS = 4;
 const daysBetween = (a: string, b: string) => Math.round((Date.parse(b) - Date.parse(a)) / 86_400_000);
 const frDay = (iso: string) => iso.split("-").reverse().join("/");
 
@@ -710,22 +715,28 @@ export async function cashPosition(
   const salesFlows: Flow[] = [];
   let salesNote: string;
   const byWd = new Map<number, Money>();
-  const histFrom = addDays(today, -56);
   // Caisse importée à la main, en retard : les jours pas encore importés comptaient comme des jours à 0 € et faisaient
   // baisser la moyenne (C19-117). Elle s'arrête au dernier jour lu, sans remonter au-delà d'un mois.
   const lastSold = sales.filter((d) => d.date < today).at(-1)?.date ?? null;
-  const late = lastSold ? daysBetween(lastSold, addDays(today, -1)) : 0;
-  const readTo = lastSold && late > CLOSED_DAYS && late <= 31 ? addDays(lastSold, 1) : today;
+  const readTo = readUntil(
+    sales.map((d) => d.date),
+    today,
+  );
+  // Même règle pour les transactions, quand Pennylane ne reçoit plus la banque depuis quelques jours (C19-120).
+  const bankTo = readUntil(
+    txs.map((t) => t.date),
+    today,
+  );
   const salesTx = txs.filter(
     (t) =>
       t.category?.startsWith("ventes") &&
-      t.date >= histFrom &&
-      t.date < today &&
+      t.date >= addDays(bankTo, -56) &&
+      t.date < bankTo &&
       !Money.of(t.amount).isNegative() &&
       !(t.match?.kind === "invoice"),
   );
   const span = (dates: string[]) =>
-    dates.length ? (Date.parse(today) - Date.parse(dates.sort()[0]!)) / 86_400_000 : 0;
+    dates.length ? (Date.parse(bankTo) - Date.parse(dates.sort()[0]!)) / 86_400_000 : 0;
   const wd = (d: string) => new Date(`${d}T12:00:00Z`).getUTCDay();
   let basis: "transactions" | "caisse" | null = null;
   let weeks = 8;
@@ -734,7 +745,7 @@ export async function cashPosition(
   if (txSpan >= 28) {
     // C19-002 : semaines entières seulement, sinon un jour de semaine compte une fois de plus que le diviseur.
     weeks = Math.floor(Math.min(56, txSpan) / 7);
-    const from = addDays(today, -7 * weeks);
+    const from = addDays(bankTo, -7 * weeks);
     for (const t of salesTx.filter((x) => x.date >= from))
       byWd.set(wd(t.date), (byWd.get(wd(t.date)) ?? Money.zero()).add(Money.of(t.amount)));
     basis = "transactions";
@@ -763,7 +774,7 @@ export async function cashPosition(
     }
     salesNote =
       basis === "transactions"
-        ? `Moyenne par jour de la semaine des encaissements de ventes lus dans Pennylane sur ${pluriel(weeks, "semaine")}.`
+        ? `Moyenne par jour de la semaine des encaissements de ventes lus dans Pennylane sur ${pluriel(weeks, "semaine")}.${bankTo < today ? ` Dernière transaction lue le ${frDay(addDays(bankTo, -1))}.` : ""}`
         : `Moyenne par jour de la semaine des paiements carte et espèces de la caisse sur ${pluriel(weeks, "semaine")} (encaissés le lendemain).${readTo < today ? ` Dernière vente lue le ${frDay(lastSold!)}.` : ""}`;
   } else
     salesNote = unpaidHistory
