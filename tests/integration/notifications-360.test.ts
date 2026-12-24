@@ -12,8 +12,11 @@ import {
   getPreferences,
   keepPushDevice,
   purgeOldNotifications,
+  pushNeedsRenewal,
   removePushSubscription,
+  replacePushSubscription,
   savePushSubscription,
+  sendTestNotification,
   setPreference,
 } from "@/lib/services/core/notification-center";
 import {
@@ -493,5 +496,76 @@ describe("envoi qui échoue : la personne sait quoi faire (tour 15)", () => {
     expect(await failure()).toMatchObject({ title: "Mal écrite", address: "sam.360@test" });
     await db.update(schema.users).set({ email: "sam.360@test.local" }).where(eq(schema.users.id, staff.userId));
     expect(await failure()).toBeNull();
+  });
+});
+
+describe("abonnement du navigateur qui change ou s'éteint tout seul (tour 16)", () => {
+  const dead = { ok: false as const, gone: true, error: "Appareil désinscrit." };
+  const endpoints = async () => (await db.select({ e: S.endpoint }).from(S)).map((x) => x.e);
+
+  it("éteint chez Google : un abonnement neuf est demandé, à la bonne personne seulement", async () => {
+    const id = await savePushSubscription(staff, web("mort"));
+    expect(await pushNeedsRenewal(staff, id, web("mort").endpoint)).toBe(false);
+    const spy = vi.spyOn(push, "sendPush").mockResolvedValue(dead);
+    await alert("Frigo");
+    await deliverPendingPush();
+    spy.mockRestore();
+    expect(await pushNeedsRenewal(staff, id, web("mort").endpoint)).toBe(true);
+    expect(await pushNeedsRenewal(staff, id, null)).toBe(true);
+    // Ordinateur partagé : jamais pour un autre compte, ni pour un témoin illisible.
+    expect(await pushNeedsRenewal(A.ctx, id, null)).toBe(false);
+    expect(await pushNeedsRenewal(staff, "n'importe quoi", null)).toBe(false);
+    expect(await pushNeedsRenewal(staff, null, null)).toBe(false);
+  });
+  it("changé par le navigateur : le neuf remplace l'ancien, sans doublon", async () => {
+    const id = await savePushSubscription(staff, web("ancien"));
+    expect(await pushNeedsRenewal(staff, id, web("neuf").endpoint)).toBe(true);
+    const next = await replacePushSubscription(staff, web("neuf"), id);
+    expect(next).not.toBe(id);
+    expect(await endpoints()).toEqual([web("neuf").endpoint]);
+    // Même appareil réenregistré : rien n'est retiré.
+    expect(await replacePushSubscription(staff, web("neuf"), next)).toBe(next);
+    expect(await endpoints()).toEqual([web("neuf").endpoint]);
+  });
+  it("retiré par la personne : ne revient jamais tout seul", async () => {
+    const id = await savePushSubscription(staff, web("retire"));
+    await removePushSubscription(staff, id);
+    expect(await pushNeedsRenewal(staff, id, web("retire").endpoint)).toBe(false);
+  });
+  it("application réinstallée : l'ancien jeton qui s'éteint après n'est pas annoncé comme une panne", async () => {
+    await savePushSubscription(staff, web("avant"));
+    await savePushSubscription(staff, web("apres"));
+    const spy = vi
+      .spyOn(push, "sendPush")
+      .mockImplementation(async (d) => (d.endpoint === web("avant").endpoint ? dead : { ok: true }));
+    await alert("Frigo");
+    expect(await deliverPendingPush()).toEqual({ sent: 1, failed: 1 });
+    spy.mockRestore();
+    expect((await getPreferences(staff)).lostDevices).toEqual([]);
+  });
+});
+
+describe("bouton « M'envoyer un essai » (tour 16)", () => {
+  it("dit quel appareil a accepté et lequel a refusé, sans sonner deux fois", async () => {
+    await savePushSubscription(staff, { ...web("bon"), label: "Chrome sur Mac" });
+    await savePushSubscription(staff, { ...web("casse"), label: "Firefox sur Windows" });
+    const spy = vi
+      .spyOn(push, "sendPush")
+      .mockImplementation(async (d) =>
+        d.endpoint === web("bon").endpoint ? { ok: true } : { ok: false, gone: false, error: "Service coupé" },
+      );
+    const r = await sendTestNotification(staff);
+    expect(r.inApp).toBe(1);
+    expect(r.devices.sort((a, b) => a.label.localeCompare(b.label))).toEqual([
+      { label: "Chrome sur Mac", ok: true, error: null },
+      { label: "Firefox sur Windows", ok: false, error: "Service coupé" },
+    ]);
+    // La file ne renvoie pas l'essai déjà parti.
+    expect(await deliverPendingPush()).toEqual({ sent: 0, failed: 0 });
+    expect(spy).toHaveBeenCalledTimes(2);
+    spy.mockRestore();
+  });
+  it("aucun appareil : la cloche seule, sans erreur", async () => {
+    expect(await sendTestNotification(staff)).toMatchObject({ inApp: 1, push: 0, devices: [] });
   });
 });

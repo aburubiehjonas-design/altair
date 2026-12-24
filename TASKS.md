@@ -96,6 +96,7 @@
 - [x] Audit 360°, chantier 16, notifications, tour 13 (v0.1138) : un e-mail de rappel HACCP par jour, part d'envoi gardée aux invitations et plannings.
 - [x] Audit 360°, chantier 16, notifications, tour 15 (v0.1184) : appareil perdu nommé, réactivation avec un abonnement neuf, adresse e-mail refusée expliquée.
 - [x] Audit 360°, chantier 16, notifications, tour 14 (v0.1184) : planning retiré annoncé partout, une alerte par semaine de planning, « au Bistrot ».
+- [x] Audit 360°, chantier 16, notifications, tour 16 (v0.1196) : abonnement du navigateur renouvelé tout seul, essai qui dit quel appareil a répondu.
 - [x] Notifications, lot 2 (v0.935) : un téléphone rattaché à toutes les sociétés de la personne, alerte ouverte dans la bonne société (migration 0311, K-901).
 - [x] IA.LTAIR, assistant de direction (v0.913, chantier 15 de l'audit 360°) : questions, comptes rendus, points anormaux, pistes de rentabilité, historique privé ; ciel 3D allégé.
 - [ ] IA.LTAIR : enrichir les tournures comprises avec les questions réelles (K-915).
