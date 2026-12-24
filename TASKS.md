@@ -1457,7 +1457,6 @@
 - [x] Réglages : gestes simultanés sur un accès, invitation en double, recherche complétée (C07-022 à C07-025, v0.993)
 - [x] Réglages : tablettes d'un membre retiré, verrou des suppressions, lien refusé (C07-026 à C07-028, v0.1026)
 - [x] Réglages : archive complète fiable, fermeture du compte, dates du journal (C07-029 à C07-036, v0.1062)
-- [x] Réglages : archive complète fiable, fermeture du compte, dates du journal (C07-029 à C07-036, v0.1074)
 - [x] Réglages : signature de l'ancien gérant, tampon photographié, chemins des messages (C07-037 à C07-040, v0.1080)
 
 ## Mon compte, audit 360° chantier 18 (v0.908, 23/12/2026)
