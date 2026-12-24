@@ -54,6 +54,18 @@ export function TraceForm({
     setScanMsg(r.message);
   };
   const [read, setRead] = useState<"idle" | "busy" | "found" | "none">("idle");
+  // C01-190 : la date imprimée ne vaut plus une fois le produit ouvert ou décongelé. Elle ne remplit donc le champ qu'à la
+  // réception ; ailleurs elle est rappelée, et l'équipe tape la date après ouverture.
+  const [printedDlc, setPrintedDlc] = useState<string | null>(null);
+  const usageRef = useRef(usage);
+  const chooseUsage = (code: string) => {
+    setUsage(code);
+    usageRef.current = code;
+    const field = dlcRef.current;
+    if (!field || !printedDlc) return;
+    if (code !== "reception" && field.value === printedDlc) field.value = "";
+    else if (code === "reception" && !field.value) field.value = printedDlc;
+  };
   const readLabel = async (fd: FormData) => {
     setRead("busy");
     try {
@@ -63,7 +75,8 @@ export function TraceForm({
         lotRef.current.value = r.lot;
         n++;
       }
-      if (r.dlc && dlcRef.current && !dlcRef.current.value) {
+      setPrintedDlc(r.dlc ?? null);
+      if (r.dlc && usageRef.current === "reception" && dlcRef.current && !dlcRef.current.value) {
         dlcRef.current.value = r.dlc;
         n++;
       }
@@ -93,9 +106,11 @@ export function TraceForm({
     setPicked([]);
     setUsage("reception");
     setRead("idle");
+    setPrintedDlc(null);
   }
   useEffect(() => {
     if (s.status !== "success") return;
+    usageRef.current = "reception";
     ref.current?.reset();
     shots.clear();
     // eslint-disable-next-line react-hooks/exhaustive-deps -- vider le formulaire une fois par envoi réussi ; shots est recréé à chaque rendu
@@ -145,7 +160,7 @@ export function TraceForm({
               key={u.code}
               type="button"
               aria-pressed={usage === u.code}
-              onClick={() => setUsage(u.code)}
+              onClick={() => chooseUsage(u.code)}
               className={`min-h-12 rounded-btn border px-2 py-1.5 text-sm font-medium leading-snug text-fg ${usage === u.code ? "border-accent bg-accent-soft" : "border-border bg-surface hover:border-border-strong hover:bg-surface-2"}`}
             >
               {u.label}
@@ -202,6 +217,12 @@ export function TraceForm({
             : read === "found"
               ? "Lu sur la photo : vérifiez le lot et la date."
               : "Lot ou date illisible sur la photo : complétez si besoin."}
+        </p>
+      )}
+      {usage !== "reception" && printedDlc && (
+        <p className="text-sm font-medium text-fg" data-dlc-imprimee>
+          Date imprimée sur l&apos;emballage&nbsp;: {printedDlc.split("-").reverse().join("/")}. Une fois le produit
+          ouvert ou décongelé, tapez la date plus courte à respecter.
         </p>
       )}
       {usage !== "reception" && (

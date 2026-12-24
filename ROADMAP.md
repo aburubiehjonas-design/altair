@@ -6,6 +6,7 @@
 **24/12/2026 (v0.1329)** : Registre de sécurité (audit 360°, chantier 06, tour 22) : ligne corrigée sans tout ressaisir, accident jamais compté deux fois.
 **24/12/2026 (v0.1348)** : Google : avis graves toujours relus avant réponse automatique, réservations à plusieurs sans écrasement ni doublon, demande annulée jamais confirmée par erreur.
 **24/12/2026 (v0.1349)** : Marketing (audit 360°, chantier 04, tour 21) : Xiaohongshu (réponses, dates, menus), carte d'avis à imprimer et réponses types.
+**24/12/2026 (v0.1350)** : HACCP, audit 360°, tour 20 : date après ouverture à taper au lieu de la date de l'emballage, étape gardée à la fin d'un refroidissement, lot jeté en partie écrit dans l'écart.
 
 **24/12/2026 (v0.1312)** : Aide, audit 360°, tour 25 : 13 guides et une trentaine de questions sur les nouveautés 0.1264 à 0.1289.
 
