@@ -27,7 +27,7 @@ import {
   type MatchOptions,
 } from "@/lib/finance";
 import { AiProviderError, readDeliveryNote, type DeliveryNoteMime, type DeliveryNoteRead } from "@/lib/ai/provider";
-import { OcrError, ocrDocument } from "@/lib/ocr/tesseract";
+import { OcrError, ocrDocument, photoTurn } from "@/lib/ocr/tesseract";
 import { resolveItemContent } from "@/lib/finance/stock";
 import { parseDeliveryNoteText } from "@/lib/ocr/delivery-note-text";
 import { referencesToLearn, type Learned } from "@/lib/stock/reference-learning";
@@ -42,6 +42,15 @@ import { DomainError } from "@/lib/errors";
 import { parisDate } from "@/lib/team/clock";
 
 export class SupplierControlError extends DomainError {}
+/** Photo du bon prise de travers : `turn` = degrés à tourner, dans le sens des aiguilles, avant de la relire. */
+export class PhotoTurnedError extends SupplierControlError {
+  constructor(
+    message: string,
+    readonly turn: 90 | 180 | 270,
+  ) {
+    super(message);
+  }
+}
 /** Photo réduite dans le navigateur avant envoi (limite des formulaires : 5 Mo). */
 export const MAX_NOTE_BYTES = 4_500_000;
 /** Fenêtre des alertes « écart fournisseur » (jours). */
@@ -235,6 +244,8 @@ export async function scanDeliveryNote(
   bytes: Uint8Array,
   now: Date = new Date(),
   dbx: DB = defaultDb,
+  /** Photo déjà redressée par l'écran : lue et enregistrée telle quelle. */
+  turned = false,
 ) {
   assertPermission(ctx, "purchases.manage");
   const o = await loadOrder(ctx, orderId, dbx);
@@ -301,6 +312,11 @@ export async function scanDeliveryNote(
     status = "echec";
     error = e instanceof AiProviderError || e instanceof OcrError ? e.message : "Erreur technique pendant la lecture.";
     if (!(e instanceof AiProviderError) && !(e instanceof OcrError)) console.error("[bon de livraison]", e);
+  }
+  // Photo prise de travers ou à l'envers : rien n'est enregistré, l'écran la redresse et la renvoie une seule fois.
+  if (extracted && !extracted.lines.length && engine === "ocr" && !turned) {
+    const turn = await photoTurn(bytes, mime);
+    if (turn) throw new PhotoTurnedError(error!, turn);
   }
   const scan = await dbx.transaction(async (tx) => {
     const [row] = await tx

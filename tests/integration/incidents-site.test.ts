@@ -60,6 +60,13 @@ describe("incidents du site", () => {
     expect((await recordIncidents(failed, at(0.25), [])).notified).toBe(1);
     expect((await recordIncidents(failed, at(0.5), [])).notified).toBe(0);
   });
+  it("une tâche faite une fois par jour sonne tout de suite et reste ouverte jusqu'à la prochaine réussite (C12-028)", async () => {
+    const failed = [{ name: "contrôle du journal", error: "journal de la plateforme altéré", quotidienne: true }];
+    expect((await recordIncidents(failed, at(0), [])).notified).toBe(1);
+    expect(await recordIncidents([], at(0.25), [])).toEqual({ started: 0, ended: 0, notified: 0 });
+    expect((await listIncidents(A.userId, 1, at(1))).open).toBe(1);
+    expect((await recordIncidents([], at(24), [], undefined, ["contrôle du journal"])).ended).toBe(1);
+  });
   it("une tâche automatique en échec est relevée puis fermée à la passe suivante", async () => {
     await recordIncidents([{ name: "rappels", error: "délai dépassé" }], at(0), []);
     expect((await listIncidents(A.userId, 1, at(0))).items[0]).toMatchObject({

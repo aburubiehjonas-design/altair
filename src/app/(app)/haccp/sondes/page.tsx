@@ -106,7 +106,7 @@ export default async function SensorsPage({
       <PageHeader
         eyebrow="ALTAIR HACCP"
         title="Sondes de température"
-        description="Une sonde connectée transmet elle-même la température d'un frigo ou d'un congélateur : chaque mesure devient un relevé HACCP signé par la sonde, et une mesure hors plage ouvre automatiquement une action corrective. Les relevés à la main restent possibles à tout moment."
+        description="Une sonde envoie toute seule la température d'un frigo ou d'un congélateur. Chaque mesure devient un relevé HACCP. Trop chaud ou trop froid ? Une action corrective s'ouvre. Vous pouvez toujours relever à la main."
         actions={
           <EstablishmentPicker action="/haccp/sondes" establishments={scope.establishments} selected={est?.id ?? ""} />
         }

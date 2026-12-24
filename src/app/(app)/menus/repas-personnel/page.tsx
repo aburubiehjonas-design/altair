@@ -77,7 +77,7 @@ export default async function StaffMealsPage({
       <PageHeader
         eyebrow="Fiches techniques"
         title="Repas du personnel"
-        description="Le repas d'équipe saisi depuis la fiche du plat : offert, au coût de revient ou à prix libre, pour chaque salarié. Coût matière calculé au dernier prix d'achat, récapitulatif du mois et avantage en nature estimé pour la paie."
+        description="Les repas pris par l'équipe, notés depuis la fiche du plat : offerts, au prix de revient ou à prix libre. ALTAIR calcule leur coût, le total du mois et l'avantage en nature estimé pour la paie."
         actions={
           est && (
             <EstablishmentPicker

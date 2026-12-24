@@ -37,10 +37,11 @@ function IssueRow({ i }: { i: Issue }) {
             {i.equipmentName} <span className="font-normal text-muted">· {i.title}</span>
           </span>
           <span className="block text-xs text-muted">
-            {issueStatusLabel(i.status)} · le {fmtDateTime(i.reportedAt)}
+            {i.retired && i.status !== "resolu" ? "Équipement retiré" : issueStatusLabel(i.status)} · le{" "}
+            {fmtDateTime(i.reportedAt)}
           </span>
         </span>
-        {i.status !== "resolu" && (
+        {i.status !== "resolu" && !i.retired && (
           <Badge tone={i.severity === "bloquant" ? "danger" : i.severity === "genant" ? "warning" : "neutral"}>
             {issueSeverityLabel(i.severity).split(" (")[0]}
           </Badge>
@@ -74,8 +75,9 @@ export default async function IssuesPage({
       l.filter((x) => !x.i.cancelledAt).map((x) => ({ ...x.i, equipmentName: x.equipmentName })),
     ),
   ]);
-  const open = issues.filter((i) => i.status !== "resolu");
-  const fixed = issues.filter((i) => i.status === "resolu");
+  const open = issues.filter((i) => i.status !== "resolu" && !i.retired);
+  // Un équipement retiré garde ses pannes dans l'historique : elles ne sont plus à suivre.
+  const fixed = issues.filter((i) => i.status === "resolu" || i.retired);
   const planned = [...equipment].sort((a, b) => (a.nextDue ?? "9999").localeCompare(b.nextDue ?? "9999"));
   return (
     <AdminShell
@@ -233,7 +235,7 @@ export default async function IssuesPage({
         <Card data-maintenance-history>
           <CardTitle>Historique</CardTitle>
           <PhoneFold
-            label={`${pluriel(fixed.length, "panne réparée", "pannes réparées")}, ${pluriel(done.length, "intervention")}`}
+            label={`${pluriel(fixed.length, "panne passée", "pannes passées")}, ${pluriel(done.length, "intervention")}`}
           >
             {fixed.length > 0 && (
               <LongList

@@ -93,7 +93,7 @@ export default async function PreBilanPage({
       <PageHeader
         eyebrow="ALTAIR Finance"
         title="Pré-bilan de l'exercice"
-        description="Le compte de résultat de l'année, calculé tout seul à partir des ventes, des achats, des factures Pennylane, du planning et des charges, présenté comme chez l'expert-comptable, avec l'année précédente. Pour préparer la clôture sans chercher de factures. Ce n'est ni le bilan officiel ni la liasse fiscale."
+        description="Votre année en chiffres, calculée toute seule et présentée comme chez l'expert-comptable, à côté de l'année précédente. Elle prépare la clôture sans chercher de factures. Ce n'est ni le bilan officiel ni la liasse fiscale."
         actions={
           <form
             method="get"

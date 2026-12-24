@@ -303,10 +303,10 @@ export const COMPTE_GUIDES: readonly HelpGuide[] = [
       "Touchez « Tout télécharger (ZIP) ».",
       "Gardez le fichier en lieu sûr : il contient des informations sur votre équipe.",
     ],
-    tip: "« Fermer mon compte… » est sur la même page : rien n'est effacé avant 30 jours.",
+    tip: "Seul le propriétaire du compte peut le faire. « Fermer mon compte… » est à côté : rien n'est effacé avant 30 jours.",
     href: "/administration/journal",
     open: "Journal et données",
-    needs: ["audit.view"],
+    needs: ["audit.view", "structure.manage"],
     words: [
       "abonnement ALTAIR",
       "arrêter ALTAIR",

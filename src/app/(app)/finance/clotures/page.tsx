@@ -44,7 +44,7 @@ export default async function PeriodClosesPage({
       <PageHeader
         eyebrow="ALTAIR Finance"
         title="Clôtures"
-        description="Clôturer un mois fige ses chiffres (chiffre d'affaires, coût des marchandises, masse salariale, charges, résultat estimé). Ensuite, aucune facture, charge, vente, inventaire, shift, absence ou contrat ne peut être saisi ou modifié dans ce mois sans le rouvrir avec un motif. Tout est inscrit au journal d'audit. Ce sont des chiffres de gestion estimés : la comptabilité officielle reste celle de Pennylane."
+        description="Clôturer un mois fige ses chiffres. Ensuite, plus rien ne peut y être ajouté ou changé (facture, vente, inventaire, planning, contrat) sans le rouvrir en donnant un motif. Chaque clôture est notée au journal. Ce sont des estimations : la comptabilité officielle reste Pennylane."
       />
       {drifting.length > 0 && (
         <div className="mb-4">

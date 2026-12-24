@@ -198,6 +198,19 @@ export async function saveCashpadAccess(
   if (!encryptionAvailable())
     throw new CashpadError("Chiffrement indisponible sur le serveur : enregistrement refusé.");
   const old = cfgOf(existing);
+  // Une faute de frappe ne coupe pas une caisse qui marche (C07-044) : les nouveaux accès sont essayés avant de remplacer.
+  if (existing?.secretEnc && existing.status === "connected") {
+    try {
+      await listClosures(
+        { baseUrl, installationId, email, token: keep ? open(existing.secretEnc) : token },
+        null,
+        fetcher,
+      );
+    } catch (e) {
+      if (!(e instanceof DomainError)) throw e;
+      throw new CashpadError(`Rien n'a changé, la caisse reste reliée avec les anciens accès. ${e.message}`);
+    }
+  }
   // Autre installation : on repart de zéro (curseur, unité, journal).
   const same = old.installationId === installationId && old.baseUrl === baseUrl;
   const config: CashpadConfig = {

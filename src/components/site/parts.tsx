@@ -215,7 +215,7 @@ export function PageHero({
 
 export function FinalCta({ signupOpen }: { signupOpen: boolean }) {
   return (
-    <section className="st-wrap py-20 sm:py-28">
+    <section className="st-wrap st-ecran py-20 sm:py-28">
       <div
         className="ink st-night st-spot rounded-4xl px-6 py-16 text-center shadow-float sm:px-12 sm:py-24"
         data-reveal="scale"

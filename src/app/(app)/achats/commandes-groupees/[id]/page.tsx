@@ -113,7 +113,7 @@ export default async function OrderGroupPage({ params }: { params: Promise<{ id:
       )}
 
       <Card className="mb-6">
-        <CardTitle hint="Les frais de livraison de la commande unique sont répartis au prorata du montant de chaque établissement.">
+        <CardTitle hint="Les frais de livraison sont partagés entre les établissements, selon le montant de chacun.">
           Bons par établissement
         </CardTitle>
         <div className="overflow-x-auto">
@@ -195,7 +195,9 @@ export default async function OrderGroupPage({ params }: { params: Promise<{ id:
         <CardTitle hint="Ce que le fournisseur prépare au total.">Total par produit</CardTitle>
         {!items.length ? (
           <p className="text-sm text-muted">
-            Aucun produit pour l&apos;instant : complétez les bons des établissements.
+            {draft && manage
+              ? "Les bons sont vides : aucune quantité n'est à recommander chez ce fournisseur pour cette date, ou les produits ont été retirés. Touchez « Compléter » à côté d'un établissement pour ajouter ses produits : la validation apparaîtra ensuite ici."
+              : "Aucun produit pour l'instant : complétez les bons des établissements."}
           </p>
         ) : (
           <ul className="divide-y divide-border text-sm">
@@ -216,14 +218,16 @@ export default async function OrderGroupPage({ params }: { params: Promise<{ id:
 
       {manage && draft && (
         <div className="flex flex-wrap gap-3">
-          <ActionForm
-            action={sendGroupAction}
-            uneFois
-            hidden={{ id: g.id }}
-            submit="Valider la commande groupée"
-            pending="Validation…"
-            confirm="Valider et numéroter tous les bons ? Les bons vides seront retirés."
-          />
+          {items.length > 0 && (
+            <ActionForm
+              action={sendGroupAction}
+              uneFois
+              hidden={{ id: g.id }}
+              submit="Valider la commande groupée"
+              pending="Validation…"
+              confirm="Valider et numéroter tous les bons ? Les bons vides seront retirés."
+            />
+          )}
           <ActionForm
             action={cancelGroupAction}
             hidden={{ id: g.id }}
