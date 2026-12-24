@@ -98,6 +98,31 @@ describe("Avis de paiement aux fournisseurs", () => {
     expect(await outbox()).toHaveLength(1);
   });
 
+  it("paiement vu en pleine nuit : l'e-mail au fournisseur attend 7 h (audit notifications, tour 22)", async () => {
+    await db.insert(schema.pennylaneRecords).values({
+      ...base(),
+      externalId: "nuit",
+      number: "MD-NUIT",
+      thirdParty: "MAREE DURAND",
+      date: addDays(TODAY, -5),
+      amount: "31.00",
+      remaining: "0",
+      paymentStatus: "paid",
+    });
+    process.env.ALTAIR_PUSH_NIGHT = "on";
+    try {
+      const night = new Date(`${TODAY}T01:00:00Z`);
+      expect(await runPaymentNoticesFor(A.org.id, night, db, CFG)).toMatchObject({ emails: 1 });
+    } finally {
+      process.env.ALTAIR_PUSH_NIGHT = "off";
+    }
+    const m = (await outbox()).find((x) => x.text.includes("MD-NUIT"))!;
+    expect(
+      m.nextAttemptAt!.toLocaleTimeString("fr-FR", { timeZone: "Europe/Paris", hour: "2-digit", minute: "2-digit" }),
+    ).toBe("07:00");
+    await db.delete(schema.emailOutbox).where(eq(schema.emailOutbox.id, m.id));
+  });
+
   it("virement fait depuis la banque sans Pennylane : retrouvé dans les transactions, prévenu une fois, même quand Pennylane rapproche ensuite", async () => {
     const [inv] = await db
       .insert(schema.pennylaneRecords)
