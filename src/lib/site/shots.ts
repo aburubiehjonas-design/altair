@@ -43,6 +43,7 @@ export const PHONE_TWINS = [
   "pointeuse",
   "reputation",
   "rh",
+  "rh_fin_de_mois",
   "stocks_inventaires",
 ] as const;
 

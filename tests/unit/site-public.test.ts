@@ -706,7 +706,7 @@ describe("site public : audit 360° (chantier 09)", () => {
     expect(readFileSync("src/components/site/demo.tsx", "utf8")).toContain("grid grid-cols-3 gap-2");
   });
 
-  it("solutions : chaque page montre une vraie capture, avec sa jumelle téléphone ; métiers sans doublon au téléphone", () => {
+  it("solutions : chaque page montre une vraie capture, avec sa jumelle téléphone ; métiers sans doublon", () => {
     for (const g of GUIDES) {
       expect(existsSync(`public${g.shot.src}`), g.slug).toBe(true);
       expect(phoneVariant(g.shot.src), g.slug).toBeTruthy();
@@ -714,7 +714,7 @@ describe("site public : audit 360° (chantier 09)", () => {
     }
     // Sans script, la liste complète des métiers reste la seule lisible : elle n'est retirée que si le script tourne.
     expect(readFileSync("src/app/decouvrir/site.css", "utf8")).toMatch(
-      /\(width < 40rem\) and \(scripting: enabled\) \{\s*\.st-metiers-liste/,
+      /@media screen and \(scripting: enabled\) \{\s*\.st-metiers-liste/,
     );
   });
 
@@ -743,5 +743,15 @@ describe("conseils pratiques illustrés (audit 360°, tour 20)", () => {
     const parTheme = CONSEIL_THEMES.map((t) => CONSEILS.filter((c) => c.theme === t.key).length);
     expect(Math.min(...parTheme)).toBeGreaterThan(1);
     expect(parTheme.reduce((a, b) => a + b, 0)).toBe(CONSEILS.length);
+  });
+  it("chaque métier montre un vrai écran, avec sa version téléphone", () => {
+    for (const r of ROLES) {
+      expect(existsSync(`public${r.shot.src}`), r.id).toBe(true);
+      expect(r.shot.src.endsWith("-m.webp") || phoneVariant(r.shot.src), r.id).toBeTruthy();
+      expect(r.shot.alt.length, r.id).toBeGreaterThan(20);
+    }
+  });
+  it("Mon planning : un compte « Espace salarié » voit aussi l'équipe, le site ne dit pas le contraire", () => {
+    expect(SITE_TEXT).not.toMatch(/seulement les (siens|vôtres)/);
   });
 });
