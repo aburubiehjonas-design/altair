@@ -204,3 +204,10 @@ a.st-store:hover { transform: translateY(-2px); }
     display: none;
   }
 }
+
+/* Contrastes forcés (Windows) : les fonds disparaissent, un trait garde la forme des boutons et l'onglet choisi. */
+@media (forced-colors: active) {
+  .st-btn { border: 1px solid; }
+  [data-wordmark] { forced-color-adjust: none; background: CanvasText; }
+  .site [role="tab"][aria-selected="true"] { outline: 2px solid; }
+}

@@ -16,6 +16,8 @@ export const MESSAGE_MUET = "ALTAIR n'a pas répondu : votre saisie est gardée.
  */
 const serveurMuet = (e: unknown): boolean =>
   e instanceof Error && !("digest" in e) && /^An unexpected response was received from the server\.?$/i.test(e.message);
+/** L'envoi n'a pas atteint ALTAIR : la page peut tout garder, y compris le mot de passe tapé. */
+export const estMessageCoupure = (m: string | null | undefined) => m === MESSAGE_COUPURE || m === MESSAGE_MUET;
 const messageCoupure = (e: unknown) => (serveurMuet(e) ? MESSAGE_MUET : MESSAGE_COUPURE);
 
 /** Requête qui n'a pas abouti : texte de l'erreur selon Chrome, Safari et Firefox, ou serveur qui redémarre. */
