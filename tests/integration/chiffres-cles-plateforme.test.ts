@@ -62,6 +62,36 @@ describe("chiffres clés (lot A rachat)", () => {
     expect(csv).not.toContain("Bistrot");
   });
 
+  it("s'inscrire et choisir ses modules n'est pas utiliser ALTAIR (C14-065)", async () => {
+    const N = await makeTenant("Nouveau");
+    await db
+      .update(schema.organizations)
+      .set({ createdVia: "inscription", modulesChosenAt: new Date() })
+      .where(eq(schema.organizations.id, N.org.id));
+    const before = await dataRoom(A.userId);
+    for (const a of ["organization.create", "company.create", "establishment.create", "organization.module_packs"])
+      await act(N.org.id, N.userId, a);
+    let d = await dataRoom(A.userId);
+    const step = (key: string) => d.funnel.find((f) => f.key === key)!.n;
+    expect([step("modules"), step("premiere"), step("actifs")]).toEqual([1, 0, 0]);
+    expect(d.active).toEqual(before.active);
+    await act(N.org.id, N.userId, "temperature.record");
+    d = await dataRoom(A.userId);
+    expect([step("premiere"), step("actifs")]).toEqual([1, 1]);
+    expect(d.active.orgs7).toBe(before.active.orgs7 + 1);
+  });
+
+  it("rétention : un mois entamé n'est pas encore mesuré (C14-066)", async () => {
+    await db
+      .update(schema.organizations)
+      .set({ createdAt: new Date("2026-10-10T10:00:00Z") })
+      .where(eq(schema.organizations.id, C.org.id));
+    const cohort = async (now: string) =>
+      (await dataRoom(A.userId, db, new Date(now))).cohorts.find((c) => c.month === "2026-10")!.retention;
+    expect(await cohort("2026-11-02T10:00:00Z")).toEqual([null, null, null]);
+    expect(await cohort("2026-12-02T10:00:00Z")).toEqual([0, null, null]);
+  });
+
   it("réservé au super-administrateur", async () => {
     await expect(dataRoom(R.userId)).rejects.toBeInstanceOf(PlatformAccessError);
   });

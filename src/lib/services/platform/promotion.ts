@@ -29,13 +29,17 @@ async function readPromotionUnscoped(dbx: DB = defaultDb): Promise<Promotion> {
 /** Lecture des réglages (sans isolation des restaurants : réglage de la plateforme, ADR-180). */
 export const readPromotion = (dbx: DB = defaultDb) => withoutTenant(() => readPromotionUnscoped(dbx));
 
+/** Suivi de clic, langue et ancre retirés. Le numéro d'une page Facebook sans nom reste : sans lui, le lien ne mène nulle part. */
+function cleanProfileUrl(network: Network, v: string): string {
+  const id = network === "facebook" ? /\/profile\.php\?(?:[^#]*&)?id=(\d+)/i.exec(v)?.[1] : undefined;
+  const bare = v.replace(/[?#].*$/, "");
+  return id ? `${bare}?id=${id}` : bare;
+}
+
 /** Contrôle d'une adresse de profil : vide (= retirée) ou adresse https du bon réseau. */
 export function normalizeSocialUrl(network: Network, raw: string): string | null {
   const n = NETWORKS.find((x) => x.key === network)!;
-  const v = raw
-    .trim()
-    .replace(/^http:\/\//i, "https://")
-    .replace(/\?.*$/, "");
+  const v = cleanProfileUrl(network, raw.trim().replace(/^http:\/\//i, "https://"));
   if (!v) return null;
   const url = /^https:\/\//i.test(v) ? v : `https://${v}`;
   if (!n.host.test(url)) {

@@ -7,6 +7,7 @@ import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { Money, addDays, type Period, type StrategyBase } from "@/lib/finance";
 import { addMonthsClamped } from "@/lib/finance/recurrence";
+import { goodsHt, purchasesGap } from "@/lib/finance/purchases-check";
 import { loadOperatingInputs, operatingResultFromInputs } from "@/lib/services/steering/reporting";
 import { getOrganization } from "@/lib/services/account/structure";
 import { requireEstablishment } from "@/lib/services/core/scope";
@@ -105,6 +106,21 @@ export async function strategyBase(
           .orderBy(desc(p.effectiveFrom))
       : [],
   ]);
+  // C19-121 : sans salaires, loyer ou achats, « Puis-je embaucher ? » répondait oui sur un résultat trop beau, sans le dire.
+  const goods = (x: typeof r) => ({ purchasesHt: goodsHt(x.chargesByCategory), revenueHt: x.revenueHt.value });
+  const total = goods(r);
+  const has = (category: string) => r.chargesByCategory.some((c) => c.category === category);
+  const gaps = {
+    payroll: !has("payroll"),
+    rent: !has("rent"),
+    goods: total.purchasesHt === null,
+    shortMonths: monthsOf(period)
+      .filter((m) => {
+        const v = goods(operatingResultFromInputs(inputs, m, establishmentIds, false));
+        return purchasesGap({ ...v, purchasesHt: v.purchasesHt ?? "0" }, total) !== null;
+      })
+      .map((m) => m.from.slice(0, 7)),
+  };
   // Taux de charges : le plus récent renseigné (un seul établissement en pratique ; en groupe, le premier trouvé, signalé à l'écran).
   const pct = params.find((x) => x.pct !== null)?.pct ?? null;
   return {
@@ -112,6 +128,7 @@ export async function strategyBase(
     months,
     salesStart: shortened ? first!.day : null,
     missingMonths,
+    gaps,
     revenueHt: r.revenueHt.value,
     covers: r.covers.value === null ? null : Number(r.covers.value),
     revenueStatus: r.revenueHt.status,

@@ -21,7 +21,7 @@ import {
   startAssistance,
 } from "@/lib/services/platform/platform-admin";
 import { populateDemoOrganization } from "@/lib/demo/build";
-import { runAccountClosures } from "@/lib/services/account/account-closure";
+import { closeDueAccounts, runAccountClosures } from "@/lib/services/account/account-closure";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { todayParis } from "@/lib/web/scope";
 import { makeTenant, resetTestDatabase } from "./helpers";
@@ -265,7 +265,8 @@ describe("suppression définitive d'un client", () => {
       deleteClient(A.userId, { organizationId: E.org.id, confirmName: "Annulable" }, META),
     ).resolves.toMatchObject({ alreadyPlanned: true });
     await expect(reactivateOrganization(A.userId, E.org.id, META)).rejects.toThrow(/annulez-la d'abord/);
-    expect(await cancelClientDeletion(A.userId, E.org.id, META)).toEqual({ cancelled: true });
+    expect((await getPlatformClient(A.userId, E.org.id)).closureByClient).toBe(false);
+    expect(await cancelClientDeletion(A.userId, E.org.id, META)).toEqual({ cancelled: true, suspended: true });
     await runAccountClosures(new Date(Date.now() + 31 * 86_400_000));
     const [org] = await db.select().from(schema.organizations).where(eq(schema.organizations.id, E.org.id));
     expect(org?.deletedAt).toBeNull();
@@ -284,5 +285,35 @@ describe("suppression définitive d'un client", () => {
         "platform.organization_reactivate",
       ]),
     );
+  });
+
+  const askClosure = (T: Awaited<ReturnType<typeof makeTenant>>, ago = 0) =>
+    db
+      .update(schema.organizations)
+      .set({ closureRequestedAt: new Date(Date.now() - ago * 86_400_000), closureRequestedBy: T.userId })
+      .where(eq(schema.organizations.id, T.org.id));
+
+  it("fermeture demandée par le restaurant : signalée comme telle, et son compte ouvert n'est pas dit suspendu (C14-060)", async () => {
+    const F = await makeTenant("Fermant");
+    await askClosure(F);
+    expect(await getPlatformClient(A.userId, F.org.id)).toMatchObject({ closureByClient: true, suspendedAt: null });
+    expect(await cancelClientDeletion(A.userId, F.org.id, META)).toEqual({ cancelled: true, suspended: false });
+    expect(await getPlatformClient(A.userId, F.org.id)).toMatchObject({ closureByClient: false, eraseOn: null });
+  });
+
+  it("effacement promis mais impossible : l'étape échoue et l'équipe est prévenue, les autres comptes sont effacés (C14-059)", async () => {
+    const G = await makeTenant("Bloqué");
+    const H = await makeTenant("Partant");
+    await askClosure(G, 31);
+    await askClosure(H, 31);
+    // Un administrateur ALTAIR devenu membre empêche l'effacement.
+    await db.insert(schema.memberships).values({ userId: A.userId, organizationId: G.org.id, role: "staff" });
+    const lines: string[] = [];
+    await expect(closeDueAccounts((l) => lines.push(l))).rejects.toThrow("1 compte à effacer");
+    expect(lines).toEqual(["comptes fermés : 1"]);
+    const [h] = await db.select().from(schema.organizations).where(eq(schema.organizations.id, H.org.id));
+    expect(h?.deletedAt).not.toBeNull();
+    await db.delete(schema.memberships).where(eq(schema.memberships.organizationId, G.org.id));
+    await expect(closeDueAccounts(() => {})).resolves.toEqual({ closed: 1, failed: 0 });
   });
 });

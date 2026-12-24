@@ -569,3 +569,30 @@ describe("bouton « M'envoyer un essai » (tour 16)", () => {
     expect(await sendTestNotification(staff)).toMatchObject({ inApp: 1, push: 0, devices: [] });
   });
 });
+
+describe("personne qui a quitté le restaurant (tour 17)", () => {
+  it("n'est plus prévenue de la suite de ce qu'elle y avait saisi", async () => {
+    const co = await createCompany(A.ctx, { legalName: "Deux adresses SAS" });
+    const mk = async (name: string) => (await createEstablishment(A.ctx, { companyId: co.id, name })).id;
+    const [here, left] = [await mk("Ici"), await mk("Quitté")];
+    const M = schema.memberships;
+    const [m] = await db
+      .update(M)
+      .set({ allEstablishments: false })
+      .where(and(eq(M.organizationId, A.org.id), eq(M.userId, staff.userId)))
+      .returning({ id: M.id });
+    await db.insert(schema.membershipEstablishments).values({ membershipId: m!.id, establishmentId: here });
+    const send = (est: string, who: string) =>
+      dispatchNotification(db, A.org.id, [who], {
+        category: "maintenance",
+        kind: "panne_reparee",
+        title: `Panne réparée ${est}`,
+        establishmentId: est,
+        stillAt: est,
+      });
+    expect((await send(here, staff.userId)).inApp).toBe(1);
+    expect((await send(left, staff.userId)).inApp).toBe(0);
+    expect((await send(left, A.userId)).inApp).toBe(1);
+    await db.update(M).set({ allEstablishments: true }).where(eq(M.id, m!.id));
+  });
+});

@@ -16,7 +16,8 @@
 import { and, eq, gt, gte, inArray, lt, lte, or, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
-import { Money, addDays, labelSimilarity, normalizeLabel, type Period } from "@/lib/finance";
+import { Money, addDays, type Period } from "@/lib/finance";
+import { DUPLICATE_DAYS, findDuplicates, numberKey } from "@/lib/pennylane/duplicates";
 import { orderControlBoard, type OrderControlRow } from "@/lib/services/purchasing/order-control";
 
 export type InvoiceState = "ecart" | "doublon" | "sans_commande" | "a_verifier" | "avoir" | "traite" | "conforme";
@@ -64,38 +65,6 @@ export interface InvoiceRow extends BoardInvoice {
   reason: string | null;
   order: { id: string; number: string | null; date: string; orderedHt: Money } | null;
   duplicateOf: string | null;
-}
-
-const key = (s: string | null) => normalizeLabel(s ?? "").replace(/ /g, "");
-const sameSupplier = (a: string | null, b: string | null) =>
-  !!a && !!b && (key(a) === key(b) || labelSimilarity(a, b) >= 0.8);
-
-/** Un même numéro au-delà de cette distance est une numérotation qui recommence (chaque année), pas un doublon. */
-const DUPLICATE_DAYS = 300;
-
-/** Doublons possibles : pour chaque facture signalée, l'id de l'originale (celle déjà payée, sinon la plus ancienne). Pure. */
-export function findDuplicates(invoices: readonly BoardInvoice[]): Map<string, string> {
-  const out = new Map<string, string>();
-  const sorted = [...invoices].sort(
-    (a, b) =>
-      Number(b.paid ?? false) - Number(a.paid ?? false) ||
-      (a.date ?? "").localeCompare(b.date ?? "") ||
-      a.id.localeCompare(b.id),
-  );
-  // Audit Finance F-05 : seul le même numéro fait un doublon. Un même montant revient chaque jour chez le boulanger ou pour
-  // un abonnement : il ne bloque jamais une facture. Regroupées par numéro : la ressemblance des noms de fournisseur, lente,
-  // n'est calculée qu'entre factures de même numéro. Un numéro sans lettre ni chiffre (« - ») n'est pas un numéro.
-  const originals = new Map<string, BoardInvoice[]>();
-  for (const b of sorted) {
-    const number = key(b.number);
-    if (!number) continue;
-    const id = `${b.establishmentId}|${number}`;
-    const same = originals.get(id) ?? [];
-    const first = same.find((a) => sameSupplier(a.supplier, b.supplier));
-    if (first) out.set(b.id, first.id);
-    else originals.set(id, [...same, b]);
-  }
-  return out;
 }
 
 /** Frais de port facturés alors que la commande atteint le franco du fournisseur (en euros). Pure. */
@@ -154,7 +123,7 @@ async function sameNumberOutside(
   invoices: readonly BoardInvoice[],
   dbx: DB,
 ): Promise<BoardInvoice[]> {
-  const numbers = [...new Set(invoices.map((i) => key(i.number)).filter(Boolean))];
+  const numbers = [...new Set(invoices.map((i) => numberKey(i.number)).filter(Boolean))];
   if (!numbers.length) return [];
   const R = schema.pennylaneRecords;
   const rows = await dbx

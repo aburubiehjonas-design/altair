@@ -8,7 +8,7 @@
  *   (une seule par semaine ; jamais pour une organisation de démonstration).
  * Droits : `marketing.view` (voir), `marketing.manage` (copier). Chaque écriture est auditée.
  */
-import { and, eq, gte, inArray, isNotNull, like } from "drizzle-orm";
+import { and, eq, gte, inArray, isNotNull } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { requireEstablishment } from "@/lib/services/core/scope";
@@ -26,6 +26,8 @@ import { GOOGLE_LISTING_PROVIDER } from "./google-review-cleanup";
 import { SeoError } from "./seo";
 
 const META_PROVIDER = "meta";
+/** Relecture du lundi faite pour ce restaurant. */
+const PRESENCE_CHECKED = "presence.monday_check";
 const safe = (e: unknown) => (e instanceof Error && e.message ? e.message.slice(0, 200) : "Lecture impossible.");
 
 /** Rapport de présence d'un établissement (Google et Facebook lus en direct). */
@@ -188,16 +190,19 @@ export async function runPresenceAlerts(
   for (const r of rows) {
     const est = r.establishmentId!;
     const href = `/referencement/presence?e=${est}`;
-    const N = schema.notifications;
+    // Relecture notée au journal, pas dans la cloche : une alerte supprimée la faisait repartir toutes les 15 minutes, et un
+    // restaurant sans rien à corriger était relu chez Google et Facebook toute la journée.
+    const L = schema.auditLog;
     const [already] = await dbx
-      .select({ id: N.id })
-      .from(N)
+      .select({ id: L.id })
+      .from(L)
       .where(
         and(
-          eq(N.organizationId, r.organizationId),
-          eq(N.kind, "presence_a_corriger"),
-          like(N.href, `${href}%`),
-          gte(N.createdAt, since),
+          eq(L.organizationId, r.organizationId),
+          eq(L.entityType, "establishment"),
+          eq(L.entityId, est),
+          eq(L.action, PRESENCE_CHECKED),
+          gte(L.createdAt, since),
         ),
       )
       .limit(1);
@@ -210,9 +215,18 @@ export async function runPresenceAlerts(
       checked++;
       const p = await getPresence(ctx, est, t.day, null, dbx, metaFetcher);
       const s = alertSummary(p.issues);
-      if (!s) continue;
-      await notify(dbx, r.organizationId, to, { kind: "presence_a_corriger", title: s.title, body: s.body, href });
-      notified++;
+      await dbx.transaction(async (tx) => {
+        if (s) await notify(tx, r.organizationId, to, { kind: "presence_a_corriger", ...s, href });
+        await writeAudit(tx, {
+          organizationId: r.organizationId,
+          userId: null,
+          action: PRESENCE_CHECKED,
+          entityType: "establishment",
+          entityId: est,
+          after: { day: t.day, alerted: !!s },
+        });
+      });
+      if (s) notified++;
     } catch (e) {
       console.error("[présence] alerte du lundi", est, e);
     }

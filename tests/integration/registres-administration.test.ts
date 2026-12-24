@@ -345,7 +345,7 @@ describe("immobilisations et crédit-bail", () => {
   it("factures proposées : 500 € HT et plus, sans denrées, pas encore inscrites ; Pennylane par catégorie", async () => {
     const oven = await invoice(supplierBig, "2026-04-01", "6000", { category: "cleaning_maintenance" });
     await invoice(supplierBig, "2026-04-02", "450", { category: "other" });
-    await db.insert(schema.pennylaneRecords).values({
+    const till = {
       organizationId: A.ctx.organizationId,
       establishmentId: est,
       kind: "supplier_invoice",
@@ -355,12 +355,24 @@ describe("immobilisations et crédit-bail", () => {
       thirdParty: "Caisse Exemple",
       date: "2026-05-01",
       amount: "1200",
-      tax: "200",
+      tax: "200" as string | null,
       categories: [{ id: "1", label: "Immobilisations corporelles", weight: "1", groupId: null }],
-    });
+    };
+    // C19-112 : TVA inconnue = HT inconnu, jamais le TTC ; ni avoir, ni facture archivée.
+    await db
+      .insert(schema.pennylaneRecords)
+      .values([
+        till,
+        { ...till, externalId: "pl-2", date: "2026-04-30", tax: null },
+        { ...till, externalId: "pl-3", amount: "-1200", tax: "-200" },
+        { ...till, externalId: "pl-4", raw: { archived_at: "2026-05-02T10:00:00Z" } },
+      ]);
     const sug = await assetSuggestions(A.ctx, est, today);
     expect(sug.purchases.map((p) => p.id)).toEqual([oven]);
-    expect(sug.pennylane.map((p) => p.totalHt)).toEqual(["1000.00"]);
+    expect(sug.pennylane.map((p) => [p.totalHt, p.amount])).toEqual([
+      ["1000.00", "1200.0000"],
+      [null, "1200.0000"],
+    ]);
     // FIN-008 : avant inscription, le four est une charge d'avril ; après, sa dotation est répartie sur sa durée d'usage.
     const april = { from: "2026-04-01", to: "2026-04-30" };
     const cat = (r: Awaited<ReturnType<typeof getOperatingResult>>, c: string) =>

@@ -4,8 +4,8 @@
  * Envoi au fournisseur : seulement quand la personne valide la commande (v0.196), par la boîte d'envoi de l'organisation
  * (Réglages › E-mails) à l'adresse de la fiche fournisseur ; sinon e-mail prérempli ou bon imprimable.
  */
-import { aLieu } from "@/lib/format/lieu";
 import { unitCount } from "@/lib/format/quantite";
+import { aLieu } from "@/lib/format/lieu";
 import { typedNumber } from "@/lib/format/nombre-saisi";
 import { amountInCurrentPack, orderPack } from "@/lib/purchasing/pack-count";
 import { lineQuantityText, supplierComment } from "@/lib/purchasing/order-note";

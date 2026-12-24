@@ -5,6 +5,7 @@ import { strategyBase } from "@/lib/services/finance/strategy";
 import {
   STRATEGY_DISCLAIMER,
   StrategyInputError,
+  baseGapsText,
   simulateHire,
   simulateProfitGoal,
   simulateSecondSite,
@@ -75,6 +76,7 @@ export default async function SimulationsPage({
   const sp = await searchParams;
   const scope = await loadScope(s.ctx, sp);
   const base = await strategyBase(s.ctx, scope.establishmentIds, todayParis());
+  const gaps = baseGapsText(base.gaps, monthLabel);
   const v = (k: string) => str(sp[k]);
   const hireIn = {
     grossMonthly: v("brut"),
@@ -167,6 +169,16 @@ export default async function SimulationsPage({
             tone="info"
             title={`Aucun chiffre d'affaires connu en ${base.missingMonths.map((m) => monthLabel(m)).join(", ")} : la moyenne porte sur ${pluriel(base.months, "mois", "mois")} au lieu de 3.`}
           />
+        </div>
+      )}
+      {base.revenueHt !== null && gaps && (
+        <div className="mb-4" data-simulation-gaps>
+          <Alert tone="warning" title="Réponses trop optimistes : il manque des charges.">
+            Dans la base de calcul : {gaps}. Le vrai résultat est plus bas.{" "}
+            <Link className="text-accent hover:underline" href="/finance/charges">
+              Compléter les charges
+            </Link>
+          </Alert>
         </div>
       )}
       {base.revenueHt === null && (

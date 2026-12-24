@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { and, eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
@@ -116,5 +116,24 @@ describe("Présence (v0.697)", () => {
     expect(await runPresenceAlerts(new Date("2026-12-22T10:00:00Z"))).toEqual({ notified: 0, checked: 0 });
     expect(await runPresenceAlerts(new Date("2026-12-21T06:00:00Z"))).toEqual({ notified: 0, checked: 0 });
     expect(await runPresenceAlerts(new Date("2026-12-21T09:00:00Z"))).toEqual({ notified: 0, checked: 0 });
+  });
+
+  it("restaurant relié : relu une seule fois le lundi, même si l'alerte est supprimée", async () => {
+    await db.insert(schema.integrationConnections).values({
+      organizationId: A.org.id,
+      establishmentId: two,
+      provider: "meta",
+      status: "connected",
+      publicConfig: {},
+    });
+    vi.useFakeTimers({ now: new Date("2026-12-21T09:00:00Z"), toFake: ["Date"] });
+    try {
+      const first = await runPresenceAlerts(new Date("2026-12-21T09:00:00Z"));
+      expect(first.checked).toBe(1);
+      await db.delete(schema.notifications).where(eq(schema.notifications.organizationId, A.org.id));
+      expect(await runPresenceAlerts(new Date("2026-12-21T09:15:00Z"))).toEqual({ notified: 0, checked: 0 });
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

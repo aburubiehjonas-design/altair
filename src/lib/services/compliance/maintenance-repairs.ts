@@ -279,6 +279,7 @@ export async function decideQuote(
         title: `Devis ${decision === "valide" ? "validé" : "refusé"} : ${issue.equipmentName}`,
         body: `${q.repairer} · ${amountText(q.amountHt, q.amountTtc)}${note ? ` · ${note}` : ""}`,
         establishmentId: q.establishmentId,
+        stillAt: q.establishmentId,
         href: `/maintenance/pannes/${issue.id}`,
       });
     }
@@ -360,6 +361,8 @@ async function pennylaneCandidates(
         eq(R.organizationId, organizationId),
         eq(R.establishmentId, establishmentId),
         eq(R.kind, "supplier_invoice"),
+        // Une facture archivée ou supprimée dans Pennylane n'est plus un coût : jamais rattachée seule (C19-114).
+        sql`${R.raw}->>'archived_at' IS NULL`,
         exclude.length ? notInArray(R.id, exclude) : undefined,
       ),
     )
@@ -565,6 +568,7 @@ export async function attachInvoice(
           eq(R.organizationId, ctx.organizationId),
           eq(R.establishmentId, establishmentId),
           eq(R.kind, "supplier_invoice"),
+          sql`${R.raw}->>'archived_at' IS NULL`,
         ),
       );
     if (!r)

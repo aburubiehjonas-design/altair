@@ -1,5 +1,5 @@
 "use client";
-import { useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { Alert, Button, Card, CardTitle, Input, Label, Select, buttonClass } from "@/components/ui/primitives";
@@ -27,6 +27,7 @@ import {
   type XhsFacts,
   type XhsKind,
 } from "@/lib/xiaohongshu/rules";
+import { cleBrouillon, ecrireBrouillon, lireBrouillon, type XhsBrouillon } from "@/lib/xiaohongshu/brouillon";
 import { saveXhsPostAction } from "@/app/(app)/xiaohongshu/actions";
 import { estCoupureReseau, MESSAGE_COUPURE } from "@/lib/web/coupure-reseau";
 
@@ -158,6 +159,64 @@ export function XhsComposer({
     setError(null);
   };
 
+  // Publication commencée puis page quittée ou fermée par le téléphone : elle revient à la réouverture.
+  const cle = cleBrouillon(establishmentId, initial?.id ?? null);
+  const etat = JSON.stringify({
+    kind,
+    dishId,
+    ownZh,
+    menuId,
+    event,
+    closure,
+    title,
+    body,
+    tags,
+    media,
+    day,
+    time,
+  } satisfies XhsBrouillon);
+  const depart = useRef<string | null>(null);
+  const reprendre = useRef((b: XhsBrouillon) => {
+    const d = dishes.find((x) => x.id === b.dishId);
+    if ((b.kind === "plat" && !d) || (b.kind === "menu" && !menus.some((m) => m.id === b.menuId))) return;
+    const { kind: k, menuId: m, event: ev, closure: cl } = b;
+    if (!initial)
+      setProposal(propose(subjectFor({ kind: k, dish: d, zh: b.ownZh, menuId: m, event: ev, closure: cl }), facts));
+    setKind(k);
+    setDishId(b.dishId);
+    setOwnZh(b.ownZh);
+    setMenuId(m);
+    setEvent(ev);
+    setClosure(cl);
+    setTitle(b.title);
+    setBody(b.body);
+    setTags(b.tags);
+    setMedia(b.media);
+    setDay(b.day);
+    setTime(b.time);
+    showToast("Votre publication commencée est revenue. Vérifiez-la, puis programmez.");
+  });
+  useEffect(() => {
+    const t = setTimeout(() => {
+      try {
+        const b = lireBrouillon(sessionStorage.getItem(cle), Date.now(), today);
+        if (b) reprendre.current(b);
+      } catch {
+        // stockage refusé par le navigateur
+      }
+    }, 0);
+    return () => clearTimeout(t);
+  }, [cle, today]);
+  useEffect(() => {
+    if (depart.current === null) depart.current = etat;
+    if (depart.current === etat) return;
+    try {
+      sessionStorage.setItem(cle, ecrireBrouillon(JSON.parse(etat) as XhsBrouillon, Date.now()));
+    } catch {
+      // stockage plein ou refusé : comme avant, la publication commencée est perdue
+    }
+  }, [cle, etat]);
+
   const edited = title !== proposal.title || body !== proposal.body;
   const french = edited ? "" : proposal.fr;
   const at = /^\d{4}-\d{2}-\d{2}$/.test(day) && isHHMM(time) ? parisInstant(day, time) : null;
@@ -206,6 +265,11 @@ export function XhsComposer({
       if (r.status === "error") {
         setError(r.message);
         return;
+      }
+      try {
+        sessionStorage.removeItem(cle);
+      } catch {
+        // stockage refusé par le navigateur
       }
       showToast(`Programmée le ${frDate(day)} à ${time.replace(":", " h ")}.`);
       router.push(`/xiaohongshu?e=${establishmentId}`);
