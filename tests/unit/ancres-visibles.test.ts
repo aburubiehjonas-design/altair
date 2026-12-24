@@ -20,7 +20,9 @@ describe("un lien vers un endroit précis montre cet endroit", () => {
   );
 
   it("ouvre la partie repliée qui contient la cible", () => {
-    expect(lit("src/components/shell/keep-folds.tsx")).toContain("window.location.hash.slice(1)");
+    // La recherche de la cible est partagée avec le bas des longues pages (Ensuite), vérifiée dans « ensuite ».
+    expect(lit("src/components/shell/keep-folds.tsx")).toContain("montreCible(cible)");
+    expect(lit("src/lib/web/ancre.ts")).toContain("window.location.hash.slice(1)");
   });
 
   it.each([

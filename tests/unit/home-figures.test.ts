@@ -142,6 +142,10 @@ describe("Accueil › fin de mois prévue", () => {
 
   it("reconnaît le jour de fermeture habituel, pas un restaurant qui vient d'ouvrir", () => {
     expect([...closedWeekdays(recent, "a", today)]).toEqual([0]);
+    // Un dimanche ouvert avant Noël reste une exception ; deux dimanches, un nouveau jour d'ouverture (C19-152).
+    const sunday = (date: string) => ({ ...recent[0]!, establishmentId: "a", date });
+    expect([...closedWeekdays([...recent, sunday("2026-12-20")], "a", today)]).toEqual([0]);
+    expect(closedWeekdays([...recent, sunday("2026-12-13"), sunday("2026-12-20")], "a", today).size).toBe(0);
     expect(closedWeekdays(recent.slice(-5), "a", today).size).toBe(0);
     expect(closedWeekdays(recent, "inconnu", today).size).toBe(0);
   });

@@ -6,6 +6,7 @@
  * Réglage commun à toute la plateforme : aucune organisation visée ; écriture réservée à l'administrateur ALTAIR,
  * journalisée (writeAudit).
  */
+import { isDeepStrictEqual } from "node:util";
 import { todayParis } from "@/lib/web/scope";
 import { eq } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
@@ -68,6 +69,8 @@ async function write(
       .for("no key update");
     const before = await readPromotionUnscoped(tx as unknown as DB);
     const after = next(before);
+    // Rien de nouveau (page restée ouverte, double appui) : ni écriture ni ligne de journal (C14-093).
+    if (isDeepStrictEqual(before, after)) return before;
     await tx
       .update(schema.platformSettings)
       .set({ promotion: after, updatedBy: adminUserId, updatedAt: new Date() })
@@ -119,7 +122,8 @@ export async function setActionDone(
       done ? "platform.promotion_done" : "platform.promotion_undone",
       (p) => {
         const d = { ...p.done };
-        if (done) d[actionId] = today;
+        // Déjà cochée : la date où elle a été faite reste.
+        if (done) d[actionId] ??= today;
         else delete d[actionId];
         return { ...p, done: d };
       },

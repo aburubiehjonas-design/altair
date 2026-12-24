@@ -13,6 +13,7 @@ import {
   companyReturnPath,
   companySwitchUrl,
   linksToCompany,
+  linksToNotice,
   returnTarget,
 } from "@/lib/notify/company-link";
 import { safeReturnPath } from "@/lib/auth/return-path";
@@ -228,6 +229,8 @@ describe("cloche et liste", () => {
     expect(planningOnlyPath("/profil/appareils")).toBe("/mon-planning/compte/appareils");
     expect(planningOnlyPath("/aide")).toBe("/mon-planning/aide");
     expect(planningOnlyPath("/haccp")).toBeNull();
+    const back = companyReturnPath(null, "/mon-planning/absences", "77777777-2222-4333-8444-555555555555")!;
+    expect(planningOnlyPath(back)).toBe(back);
   });
 });
 
@@ -270,12 +273,38 @@ describe("lien d'un e-mail pour une personne de plusieurs sociétés", () => {
     for (const bad of ["", "soc=x", `soc=${org}`, `soc=${org}.court`])
       expect(companySwitchUrl("/planning", new URLSearchParams(bad))).toBeNull();
   });
+  it("lien vers la page de l'alerte : elle devient lue, avec ou sans changement de société", () => {
+    const id = "77777777-2222-4333-8444-555555555555";
+    const text = `Voir ${site}/planning?d=2026-12-24. Réglages : ${site}/notifications/preferences`;
+    const said = linksToNotice(text, site, "/planning?d=2026-12-24", id);
+    expect(said).toBe(`Voir ${site}/planning?d=2026-12-24&avis=${id}. Réglages : ${site}/notifications/preferences`);
+    expect(linksToNotice(`${site}/bienvenue#jeton=x`, site, "/bienvenue", id)).toBe(`${site}/bienvenue#jeton=x`);
+    const ask = (t: string) => {
+      const u = new URL(/https\S*?(?=\.? Réglages)/.exec(t)![0]);
+      return Object.fromEntries(new URL(companySwitchUrl(u.pathname, u.searchParams)!, site).searchParams);
+    };
+    expect(ask(said)).toEqual({ avis: id, vers: "/planning?d=2026-12-24" });
+    expect(ask(linksToCompany(said, site, org))).toEqual({
+      societe: org,
+      cle: companyKey(org),
+      avis: id,
+      vers: "/planning?d=2026-12-24",
+    });
+    expect(companySwitchUrl("/planning", new URLSearchParams("avis=x"))).toBeNull();
+  });
   it("après une connexion : retour accepté par la page de connexion, jamais vers un autre site", () => {
     const to = `/haccp/actions-correctives?e=${org}`;
     const back = companyReturnPath(org, to)!;
     expect(safeReturnPath(back)).toBe(back);
-    expect(returnTarget(back.split("/").at(-1)!)).toBe(to);
+    expect(returnTarget(back.split("/").at(-1)!)).toEqual({ to, notice: null });
+    const notice = "77777777-2222-4333-8444-555555555555";
+    const alone = companyReturnPath(null, "/planning?d=2026-12-24", notice)!;
+    expect(safeReturnPath(alone)).toBe(alone);
+    expect(alone).toMatch(/^\/notifications\/ouvrir\/-\/-\//);
+    expect(returnTarget(alone.split("/").at(-1)!)).toEqual({ to: "/planning?d=2026-12-24", notice });
+    // Plus la place pour l'alerte : la page et ses paramètres passent d'abord.
+    expect(companyReturnPath(org, to, notice)).toBe(back);
     expect(companyReturnPath(org, `/x?${"a".repeat(200)}`)).toBeNull();
-    expect(returnTarget(Buffer.from("//evil.test").toString("base64url"))).toBe("/notifications");
+    expect(returnTarget(Buffer.from("//evil.test").toString("base64url")).to).toBe("/notifications");
   });
 });

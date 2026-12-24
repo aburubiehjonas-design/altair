@@ -71,7 +71,8 @@ export function historyWindow(p: Period, weeks = FORECAST_LOOKAROUND_WEEKS): Per
 /**
  * Jour de fermeture hebdomadaire (audit 360°, C19-006) : aucune vente ce jour de semaine sur les 7 semaines de référence,
  * alors que chacune de ces semaines a des ventes les autres jours, et aucune vente récente ce jour de semaine non plus.
- * Un historique vide ou troué ne passe pas ce test : la prévision reste « Donnée manquante ».
+ * Un historique vide ou troué ne passe pas ce test : la prévision reste « Donnée manquante ». Une seule vente ce jour de
+ * semaine (le dimanche avant Noël) est une ouverture exceptionnelle, pas un nouveau jour d'ouverture (C19-152).
  */
 function habituallyClosed(estId: string, date: string, refs: readonly string[], input: ClosureHistory): boolean {
   if (input.recentWeekdays.has(`${estId}|${weekdayOf(date)}`)) return false;
@@ -84,6 +85,40 @@ function habituallyClosed(estId: string, date: string, refs: readonly string[], 
 interface ClosureHistory {
   byKey: Map<string, DailyActual>;
   recentWeekdays: ReadonlySet<string>;
+}
+
+/** Semaines récentes, comparées aux mêmes un an avant, pour voir qu'un jour d'ouverture est devenu un jour de fermeture. */
+const CHANGE_WEEKS = 6;
+/**
+ * Jour de fermeture changé depuis l'an dernier (C19-154) : sur les 6 dernières semaines vendues, aucune vente ce jour de semaine
+ * (une ouverture exceptionnelle mise à part) alors que les mêmes semaines de l'an dernier en avaient au moins une fois sur deux.
+ * Un restaurant fermé le dimanche hors saison seulement garde ses dimanches : l'an dernier, il l'était aussi à cette date.
+ * Une semaine récente sans aucune vente : on ne conclut pas.
+ */
+function newlyClosedWeekdays(recent: readonly SoldDay[], lastYear: readonly SoldDay[]): Set<string> {
+  const out = new Set<string>();
+  for (const id of new Set(recent.map((r) => r.establishmentId))) {
+    const now = new Set(recent.filter((r) => r.establishmentId === id).map((r) => r.date));
+    const then = new Set(lastYear.filter((r) => r.establishmentId === id).map((r) => r.date));
+    const last = [...now].sort().at(-1)!;
+    const weeks = Array.from({ length: CHANGE_WEEKS }, (_, w) =>
+      Array.from({ length: 7 }, (_, d) => addDays(last, -(w * 7 + d))),
+    );
+    if (!weeks.every((days) => days.some((d) => now.has(d)))) continue;
+    for (let d = 0; d < 7; d++) {
+      const same = weeks.map((days) => days[d]!);
+      if (
+        same.filter((x) => now.has(x)).length <= 1 &&
+        same.filter((x) => then.has(addDays(x, -364))).length * 2 >= CHANGE_WEEKS
+      )
+        out.add(`${id}|${weekdayOf(same[0]!)}`);
+    }
+  }
+  return out;
+}
+interface SoldDay {
+  establishmentId: string;
+  date: string;
 }
 
 export interface DailyActual {
@@ -109,7 +144,9 @@ export interface RevenueForecastInput {
   establishmentIds: readonly string[];
   history: readonly DailyActual[];
   /** Ventes des dernières semaines : un jour de semaine ouvert récemment n'est jamais traité comme fermé. */
-  recent?: readonly { establishmentId: string; date: string }[];
+  recent?: readonly SoldDay[];
+  /** Les mêmes semaines un an avant (J − 364) : un jour de fermeture qui a changé depuis se voit en les comparant. */
+  recentLastYear?: readonly SoldDay[];
   reservations: readonly ReservedDay[];
   /** Fermetures exceptionnelles d'une journée entière (exceptions de réservation). */
   closures: readonly { establishmentId: string; date: string }[];
@@ -179,14 +216,17 @@ function forecastOne(
   reserved: ReservedDay | undefined,
   closedEntered: boolean,
   recentWeekdays: ReadonlySet<string>,
+  newlyClosed: ReadonlySet<string>,
 ): ForecastDayEstablishment {
   const refs = referenceDates(date);
   const sample = refs.map((r) => byKey.get(`${estId}|${r}`)).filter((x): x is DailyActual => !!x);
+  // Seul jour vendu l'an dernier autour de cette date : il ne vaut que pour la même date, pas pour les semaines voisines.
+  const exceptional = sample.length === 1 && sample[0]!.date !== addDays(date, -364);
   const closedByHabit =
     !closedEntered &&
-    !sample.length &&
     !(reserved && reserved.covers > 0) &&
-    habituallyClosed(estId, date, refs, { byKey, recentWeekdays });
+    (newlyClosed.has(`${estId}|${weekdayOf(date)}`) ||
+      ((!sample.length || exceptional) && habituallyClosed(estId, date, refs, { byKey, recentWeekdays })));
   if (closedEntered || closedByHabit)
     return {
       establishmentId: estId,
@@ -269,12 +309,26 @@ export function computeRevenueForecast(input: RevenueForecastInput): RevenueFore
   const byKey = new Map(input.history.map((h) => [`${h.establishmentId}|${h.date}`, h] as const));
   const resKey = new Map(input.reservations.map((r) => [`${r.establishmentId}|${r.date}`, r] as const));
   const closedKey = new Set(input.closures.map((c) => `${c.establishmentId}|${c.date}`));
-  const recentWeekdays = new Set((input.recent ?? []).map((r) => `${r.establishmentId}|${weekdayOf(r.date)}`));
+  const recentDays = new Map<string, Set<string>>();
+  for (const r of input.recent ?? []) {
+    const k = `${r.establishmentId}|${weekdayOf(r.date)}`;
+    recentDays.set(k, (recentDays.get(k) ?? new Set()).add(r.date));
+  }
+  const recentWeekdays = new Set([...recentDays].filter(([, days]) => days.size > 1).map(([k]) => k));
+  const newlyClosed = newlyClosedWeekdays(input.recent ?? [], input.recentLastYear ?? []);
   const histStatus = input.history.length ? weakestStatus(input.history.map((h) => h.status)) : "missing";
 
   const days: ForecastDay[] = eachDay(period).map((date) => {
     const per = establishmentIds.map((e) =>
-      forecastOne(e, date, byKey, resKey.get(`${e}|${date}`), closedKey.has(`${e}|${date}`), recentWeekdays),
+      forecastOne(
+        e,
+        date,
+        byKey,
+        resKey.get(`${e}|${date}`),
+        closedKey.has(`${e}|${date}`),
+        recentWeekdays,
+        newlyClosed,
+      ),
     );
     const missing = per.filter((p) => p.central === null);
     const closed = per.length > 0 && per.every((p) => p.closed);
@@ -297,9 +351,14 @@ export function computeRevenueForecast(input: RevenueForecastInput): RevenueFore
       ...(central !== null && !closed && minSample < 5
         ? [`Seulement ${pluriel(minSample, "jour")} de référence : fourchette peu significative.`]
         : []),
-      ...(per.some((p) => p.closedByHabit)
+      ...(per.some((p) => p.closedByHabit && newlyClosed.has(`${p.establishmentId}|${weekdayOf(date)}`))
         ? [
-            `Aucune vente le ${WEEKDAYS_FR[weekdayOf(date)]} sur les 7 semaines de référence ni récemment, alors que les autres jours en ont : compté fermé, CA prévu à zéro.`,
+            `Ouvert le ${WEEKDAYS_FR[weekdayOf(date)]} l'an dernier, mais plus depuis au moins 6 semaines : compté fermé, CA prévu à zéro. Une réservation ce jour-là rétablit la prévision.`,
+          ]
+        : []),
+      ...(per.some((p) => p.closedByHabit && !newlyClosed.has(`${p.establishmentId}|${weekdayOf(date)}`))
+        ? [
+            `Aucune vente le ${WEEKDAYS_FR[weekdayOf(date)]} sur les 7 semaines de référence ni récemment (une ouverture exceptionnelle mise à part), alors que les autres jours en ont : compté fermé, CA prévu à zéro.`,
           ]
         : []),
       ...(per.some((p) => p.closed && !p.closedByHabit)

@@ -429,7 +429,7 @@ export const HACCP_GUIDES: readonly HelpGuide[] = [
     title: "Régler les heures des relevés et les rappels",
     steps: [
       "Indiquez l'heure de chaque relevé de la journée.",
-      "Choisissez vos jours d'ouverture : « Selon le planning » ou « Jours fixes ».",
+      "Choisissez vos jours d'ouverture : « Selon le planning » (sans planning : « Tous les jours ») ou « Jours fixes ».",
       "Cochez « Me prévenir si oublié » pour recevoir un rappel.",
       "Touchez « Enregistrer ».",
     ],
@@ -541,6 +541,7 @@ export const HACCP_GUIDES: readonly HelpGuide[] = [
     open: "Heures et jours",
     needs: ["haccp.view", "haccp.manage"],
     words: [
+      "fermer pendant les vacances",
       "fermer le 25 décembre",
       "noël",
       "jour de l'an",
@@ -654,6 +655,7 @@ export const HACCP_GUIDES: readonly HelpGuide[] = [
     open: "HACCP",
     needs: ["haccp.view", "haccp.record"],
     words: [
+      "bloqué sans réseau",
       "relevé sans réseau",
       "saisies en attente d'envoi",
       "plus d'internet",

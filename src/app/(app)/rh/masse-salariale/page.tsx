@@ -167,11 +167,16 @@ export default async function RhPayrollPage({
             <FigureCard
               compact
               figure={data.current.actualLoaded}
-              previous={data.previous.actualLoaded}
+              previous={data.running ? undefined : data.previous.actualLoaded}
               lowerIsBetter
               emphasis
             />
-            <FigureCard compact figure={data.current.ratioActual} previous={data.previous.ratioActual} lowerIsBetter />
+            <FigureCard
+              compact
+              figure={data.current.ratioActual}
+              previous={data.running ? undefined : data.previous.ratioActual}
+              lowerIsBetter
+            />
             {data.bookedN && data.bookedN1 ? (
               <FigureCard compact figure={data.bookedN} previous={data.bookedN1} lowerIsBetter />
             ) : (
@@ -188,31 +193,50 @@ export default async function RhPayrollPage({
               aria-label="Comparé à l'an dernier (défilement horizontal)"
               data-section="rh-payroll-n1"
             >
-              <CardTitle hint={`${frDate(data.previousPeriod.from)} → ${frDate(data.previousPeriod.to)}`}>
+              <CardTitle
+                hint={
+                  data.comparedPrevious
+                    ? `${frDate(data.comparedPrevious.from)} → ${frDate(data.comparedPrevious.to)}`
+                    : undefined
+                }
+              >
                 Comparé à l&apos;an dernier
               </CardTitle>
-              <table className={tableClass}>
-                <thead>
-                  <tr>
-                    <th>Indicateur</th>
-                    <th className="text-right">Cette année</th>
-                    <th className="text-right">L&apos;an dernier</th>
-                    <th className="text-right">Évolution</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {data.comparison
-                    .filter((x) => x.key !== "booked" || data.canBooked)
-                    .map((x) => (
-                      <tr key={x.key} data-compare={x.key}>
-                        <td>{x.label}</td>
-                        <td className="num text-right">{cell(x.unit, x.current)}</td>
-                        <td className="num text-right">{cell(x.unit, x.previous)}</td>
-                        <td className="num text-right">{deltaCell(x)}</td>
-                      </tr>
-                    ))}
-                </tbody>
-              </table>
+              {data.compared ? (
+                <table className={tableClass}>
+                  <thead>
+                    <tr>
+                      <th>Indicateur</th>
+                      <th className="text-right">Cette année</th>
+                      <th className="text-right">L&apos;an dernier</th>
+                      <th className="text-right">Évolution</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {data.comparison
+                      .filter((x) => x.key !== "booked" || data.canBooked)
+                      .map((x) => (
+                        <tr key={x.key} data-compare={x.key}>
+                          <td>{x.label}</td>
+                          <td className="num text-right">{cell(x.unit, x.current)}</td>
+                          <td className="num text-right">{cell(x.unit, x.previous)}</td>
+                          <td className="num text-right">{deltaCell(x)}</td>
+                        </tr>
+                      ))}
+                  </tbody>
+                </table>
+              ) : (
+                <p className="text-sm text-muted">
+                  La période commence aujourd&apos;hui : la comparaison démarre demain, avec une première journée
+                  terminée.
+                </p>
+              )}
+              {data.running && data.compared && (
+                <p className="mt-2 text-xs text-muted">
+                  Période en cours : journées terminées des deux années, jusqu&apos;au {frDate(data.compared.to)}
+                  {data.canBooked ? ". Paie déclarée : période entière" : ""}.
+                </p>
+              )}
               {!data.canBooked && (
                 <p className="mt-2 text-xs text-muted">Paie déclarée : non visible avec votre rôle.</p>
               )}

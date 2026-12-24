@@ -3,7 +3,7 @@
  * envoyés dès que le réseau revient. Chaque relevé porte un identifiant créé sur l'appareil : un renvoi n'est jamais
  * compté deux fois par le serveur. Fonctions pures (stockage passé en paramètre), testées.
  */
-import { typedNumber } from "@/lib/format/nombre-saisi";
+import { chiffresLatins, typedNumber } from "@/lib/format/nombre-saisi";
 export const OFFLINE_KEY = "altair:haccp:releves-hors-ligne:v1";
 
 export type OfflineEntry = {
@@ -94,6 +94,6 @@ export function temperatureTapee(raw: string): number {
 
 /** Même règle pour un taux (« 26 % ») : NaN s'il est illisible ou au-dessus de 100. */
 export function tauxTape(raw: string): number {
-  const v = raw.trim().replace(/\s*%$/, "").replace(",", ".");
+  const v = chiffresLatins(raw.trim()).replace(/\s*%$/, "").replace(",", ".");
   return /^\d{1,3}(\.\d{1,2})?$/.test(v) && Number(v) <= 100 ? Number(v) : NaN;
 }

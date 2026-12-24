@@ -139,17 +139,19 @@ export function nextSlot(now: Date, hhmm: string, minDay?: string): Date {
   return at.getTime() >= now.getTime() ? at : parisInstant(addDaysIso(day, 1), hhmm);
 }
 
-/** « samedi 6 décembre » (avec l'année si elle diffère de celle de référence). */
+/** « samedi 6 décembre », « vendredi 1er janvier » (avec l'année si elle diffère de celle de référence). */
 export function frLongDay(day: string, refDay?: string): string {
   const d = new Date(`${day}T12:00:00Z`);
   const withYear = !refDay || refDay.slice(0, 4) !== day.slice(0, 4);
-  return d.toLocaleDateString("fr-FR", {
-    weekday: "long",
-    day: "numeric",
-    month: "long",
-    ...(withYear ? { year: "numeric" } : {}),
-    timeZone: "UTC",
-  });
+  return d
+    .toLocaleDateString("fr-FR", {
+      weekday: "long",
+      day: "numeric",
+      month: "long",
+      ...(withYear ? { year: "numeric" } : {}),
+      timeZone: "UTC",
+    })
+    .replace(/\s1(?=\s)/, " 1er");
 }
 
 /* ──────────────── Légendes ──────────────── */
