@@ -13,6 +13,11 @@ describe("lien d'impression signé (Smooth Print)", () => {
     expect(readPrintToken(t, new Date(now.getTime() + PRINT_LINK_TTL_MS - 1), env)).not.toBeNull();
     expect(readPrintToken(t, new Date(now.getTime() + PRINT_LINK_TTL_MS + 1), env)).toBeNull();
   });
+  it("C01-103 : 100 étiquettes tiennent dans le lien", () => {
+    const ids = Array.from({ length: 120 }, (_, i) => ID.slice(0, -3) + String(i).padStart(3, "0"));
+    const t = createPrintToken({ org: ID, ids, copies: 2 }, now, env);
+    expect(readPrintToken(t, now, env)?.ids).toEqual(ids.slice(0, 100));
+  });
   it("une organisation ou une signature modifiée est refusée", () => {
     const t = createPrintToken({ org: "org-1", ids: [ID] }, now, env);
     const [body, sig] = t.split(".");
