@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   classifyTransaction,
+  indexInvoices,
   matchTransaction,
   netVat,
   vatPeriods,
@@ -189,5 +190,43 @@ describe("trésorerie Pennylane : règles pures", () => {
     expect(
       mapRecord("transaction", { id: 4, date: "2026-11-01", amount: "-10.00", bank_account: { id: 31 } }),
     ).toMatchObject({ bankAccountRef: "31", tax: null });
+  });
+});
+
+describe("factures rangées par montant (C12-033)", () => {
+  const facture = (ref: string, source: InvoiceCandidate["source"], amount: string, date = "2026-11-01") => ({
+    ref,
+    source,
+    label: ref,
+    number: ref,
+    amount,
+    date,
+    dueDate: null,
+    thirdParty: null,
+  });
+  const factures = [
+    facture("F-1", "pennylane_supplier", "120.004"),
+    facture("F-2", "altair_purchase", "120.00"),
+    facture("C-1", "pennylane_customer", "120.00"),
+    facture("AV-1", "pennylane_supplier", "-35.50"),
+    facture("Z-1", "pennylane_customer", "0.00"),
+    facture("TARD", "pennylane_supplier", "80.00", "2026-12-25"),
+  ];
+  const cherche = (amount: string, label: string, used = new Set<string>()) => {
+    const tx = { amount, date: "2026-11-20", label, category: null };
+    const direct = matchTransaction(tx, factures, [], used);
+    // Même réponse avec la liste ou avec l'index préparé une fois.
+    expect(matchTransaction(tx, indexInvoices(factures), [], used)).toEqual(direct);
+    return direct?.kind === "invoice" ? direct.invoice.ref : null;
+  };
+
+  it("arrondi, sens, ambiguïté, facture déjà prise ou trop récente", () => {
+    expect(cherche("-120.00", "VIR F-1")).toBe("F-1");
+    expect(cherche("-120.00", "VIR sans numéro")).toBeNull();
+    expect(cherche("-120.00", "VIR sans numéro", new Set(["F-1"]))).toBe("F-2");
+    expect(cherche("120.00", "VIR reçu")).toBe("C-1");
+    expect(cherche("0.00", "régularisation")).toBe("Z-1");
+    expect(cherche("-80.00", "VIR TARD")).toBeNull();
+    expect(cherche("-35.50", "VIR AV-1")).toBeNull();
   });
 });

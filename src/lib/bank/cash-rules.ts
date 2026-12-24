@@ -104,6 +104,30 @@ const quotes = (label: string, number: string) => {
     if (!/[a-z0-9]/.test(label[i - 1] ?? "") && !/[a-z0-9]/.test(label[i + n.length] ?? "")) return true;
   return false;
 };
+/** Montant arrondi, en clé de recherche (0 et -0 sont le même montant). */
+const amountKey = (m: Money) => {
+  const r = m.round();
+  return r.isZero() ? "0" : r.toFixed();
+};
+
+/** Factures rangées par sens et par montant exact (C12-033) : un gros restaurant en a des milliers, relues pour chaque transaction. */
+export interface InvoiceIndex {
+  /** Entrées d'argent (factures client) puis sorties (factures fournisseur). */
+  inflow: Map<string, InvoiceCandidate[]>;
+  outflow: Map<string, InvoiceCandidate[]>;
+}
+export function indexInvoices(invoices: readonly InvoiceCandidate[]): InvoiceIndex {
+  const out: InvoiceIndex = { inflow: new Map(), outflow: new Map() };
+  for (const c of invoices) {
+    const side = c.source === "pennylane_customer" ? out.inflow : out.outflow;
+    const key = amountKey(Money.of(c.amount));
+    const same = side.get(key);
+    if (same) same.push(c);
+    else side.set(key, [c]);
+  }
+  return out;
+}
+
 const daysBetween = (a: string, b: string) => Math.abs(Date.parse(a) - Date.parse(b)) / 86_400_000;
 
 /**
@@ -115,23 +139,18 @@ const daysBetween = (a: string, b: string) => Math.abs(Date.parse(a) - Date.pars
  */
 export function matchTransaction(
   tx: { amount: string; date: string; label: string | null; category: string | null },
-  invoices: InvoiceCandidate[],
+  invoices: readonly InvoiceCandidate[] | InvoiceIndex,
   sales: SalesDay[],
   used: Set<string>,
 ): TxMatch | null {
   const amt = Money.of(tx.amount).round();
   const inflow = !amt.isNegative();
-  const want = (c: InvoiceCandidate) => (c.source === "pennylane_customer") === inflow;
-  const cands = invoices.filter(
-    (c) =>
-      !used.has(c.ref) &&
-      want(c) &&
-      Money.of(c.amount)
-        .round()
-        .equals(inflow ? amt : amt.negate()) &&
-      (!c.date || c.date <= addDays(tx.date, 5)),
+  const index = "inflow" in invoices ? invoices : indexInvoices(invoices);
+  const latest = addDays(tx.date, 5);
+  const cands = (inflow ? index.inflow.get(amountKey(amt)) : index.outflow.get(amountKey(amt.negate())))?.filter(
+    (c) => !used.has(c.ref) && (!c.date || c.date <= latest),
   );
-  if (cands.length) {
+  if (cands?.length) {
     const label = fold(tx.label ?? "");
     const scored = cands
       .map((c) => {

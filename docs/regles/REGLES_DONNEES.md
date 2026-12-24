@@ -134,3 +134,11 @@ Sur une seule table sans jointure, Drizzle retire le nom de la table des colonne
   `dbx` écrit `allFor(dbx, [() => …, () => …])` ou `mapLimit(dbx, liste, 5, fn)` (`src/lib/db/concurrency.ts`) : ensemble sur le
   pool, l'une après l'autre dans une transaction.
 - `tests/setup-sql.ts` fait échouer tout test où deux requêtes se croisent sur la même connexion.
+
+## 15. Un restaurant qui a des années d'historique (C12-033)
+
+- Une page ne lit que les colonnes et la période qu'elle utilise : jamais `.select()` entier sur `pennylane_records`, dont la pièce
+  brute pèse plusieurs Ko.
+- Rapprocher deux longues listes passe par un index en mémoire (`indexInvoices`), jamais par un `filter` de l'une pour chaque ligne
+  de l'autre.
+- `loadtest/gros-restaurant.sql` crée un restaurant fictif de trois ans pour mesurer.
