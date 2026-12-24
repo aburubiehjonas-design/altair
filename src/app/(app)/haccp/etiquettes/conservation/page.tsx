@@ -22,6 +22,11 @@ export default async function ShelfLifePage({
   const match = (n: string) => !q || fold(n).includes(fold(q));
   const recipes = data.recipes.filter((r) => match(r.name)),
     items = data.items.filter((i) => match(i.name));
+  // En cuisine (lecture seule), les durées renseignées d'abord : elles se perdaient parmi des centaines de « Donnée manquante ».
+  if (!canManage) {
+    recipes.sort((a, b) => Number(!!b.shelfLifeDays) - Number(!!a.shelfLifeDays));
+    items.sort((a, b) => Number(!!b.openedShelfLifeDays) - Number(!!a.openedShelfLifeDays));
+  }
   const back = `/haccp/etiquettes${typeof sp.e === "string" ? `?e=${encodeURIComponent(sp.e)}` : ""}`;
   return (
     <>
