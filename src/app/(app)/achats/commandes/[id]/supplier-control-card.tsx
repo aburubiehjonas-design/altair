@@ -56,7 +56,7 @@ function MatchTable({ m, docLabel, expectedLabel }: { m: DocumentMatch; docLabel
                     <span className="text-xs text-muted">Donnée manquante</span>
                   ) : (
                     <>
-                      {formatQuantity(l.docQuantity)} {l.expected?.unit ?? l.doc.unit ?? ""}
+                      {unitCount(l.docQuantity, l.expected?.unit ?? l.doc.unit)}
                       {l.doc.quantity &&
                       (l.doc.unit || !l.docQuantity.eq(l.doc.quantity)) &&
                       l.doc.unit !== l.expected?.unit ? (

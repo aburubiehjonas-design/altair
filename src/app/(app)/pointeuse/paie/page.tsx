@@ -138,7 +138,7 @@ export default async function PayrollPage({
               {pending > 0 && (
                 <>
                   {pluriel(pending, "pointage")} hors ligne à valider dans{" "}
-                  <Link href="/pointeuse" className="underline">
+                  <Link href={`/pointeuse?e=${est.id}`} className="underline">
                     Aujourd&apos;hui
                   </Link>{" "}
                   (non comptés).{" "}
@@ -148,7 +148,10 @@ export default async function PayrollPage({
                 <>
                   {pluriel(incomplete, "journée")} avec une arrivée pointée sans départ (heures non comptées) : à
                   corriger dans{" "}
-                  <Link href="/pointeuse/emargement" className="underline">
+                  <Link
+                    href={`/pointeuse/emargement?e=${est.id}&d=${p.rows.flatMap((r) => r.incompleteDays).sort()[0]}`}
+                    className="underline"
+                  >
                     Émargement
                   </Link>
                   .

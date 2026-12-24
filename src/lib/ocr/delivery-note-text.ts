@@ -8,7 +8,7 @@
  * Les totaux, la TVA, les en-têtes et les lignes sans rapport avec la commande sont écartés.
  */
 import { D } from "@/lib/finance/decimal";
-import { labelSimilarity, normalizeLabel } from "@/lib/finance/document-match";
+import { MATCH_THRESHOLD, labelSimilarity, normalizeLabel } from "@/lib/finance/document-match";
 
 export interface TextNoteLine {
   label: string;
@@ -110,6 +110,8 @@ function toDec(raw: string): D | null {
     return null;
   }
 }
+/** Nombre écrit comme un prix ou un montant : au moins deux décimales. */
+const isMoney = (raw: string) => /[.,]\d{2,4}$/.test(raw);
 const hasCents = (raw: string) => /[.,]\d{2}$/.test(raw.replace(/[  ]/g, ""));
 const near = (a: D, b: D) =>
   a
@@ -129,12 +131,48 @@ function isoDate(s: string): string | null {
 
 /** Découpe une ligne de texte en produit (ou null si ce n'est pas une ligne de produit). */
 export function parseProductLine(raw: string): TextNoteLine | null {
-  const line = raw.replace(/[|¦]/g, " ").replace(/\s+/g, " ").trim();
+  return readProductLine(raw)?.line ?? null;
+}
+
+/** Ce que l'en-tête du tableau dit des colonnes. */
+interface Columns {
+  /** Colonne de prix sans colonne de montant : le nombre à centimes est un prix unitaire. */
+  priceOnly: boolean;
+  /** Commandé puis livré : la quantité reçue est la dernière. */
+  lastCount: boolean;
+}
+const NO_COLUMNS: Columns = { priceOnly: false, lastCount: false };
+function columnsOf(rows: readonly string[]): Columns {
+  const head = rows
+    .map(normalizeLabel)
+    .find((n) => /\b(designation|libelle|article|produit)s?\b/.test(n) && COUNT_HEAD.test(n));
+  if (!head) return NO_COLUMNS;
+  return {
+    priceOnly: /\b(prix|pu|p u|tarif)\b/.test(head) && !/\b(montant|total|mt|net)\b/.test(head),
+    lastCount:
+      /\b(cde|cdee|cdees|cmd|cmde|commande|commandee|commandees)\b.*\b(livre|livree|livrees|liv|expedie|expediee|recu|recue)\b/.test(
+        head,
+      ),
+  };
+}
+const COUNT_HEAD = /\b(qte|qtes|quantite|quantites|qty|livre|livree|colis|cde|poids)\b/;
+
+/** Ligne lue ; `deduced` : quantité illisible, retrouvée par montant ÷ prix (gardée seulement pour un produit attendu). */
+function readProductLine(raw: string, cols: Columns = NO_COLUMNS): { line: TextNoteLine; deduced: boolean } | null {
+  // Deux espaces ou plus séparent deux colonnes : gardés sous forme de tabulation. Réunis en un seul espace, « 2   128,00 »
+  // (deux fûts à 128 €) devenait 2 128 fûts (C03-151).
+  const line = raw
+    .replace(/[|¦]/g, "  ")
+    .replace(/\s{2,}|\t/g, "\t")
+    // L'accent de « fût » se lit souvent « fat » : le fût ne ressemblait plus à celui de la commande.
+    .replace(/\bf[aäi]t\b(?=.*\d\s?L\b)/gi, "fût")
+    .trim();
   if (line.length < 4) return null;
   const norm = normalizeLabel(line);
   if (SKIP.test(norm) || HEADER.test(norm) || /^(tva|ttc|total|t v a)/.test(norm)) return null;
   // Référence en tête : code-barres (8 à 14 chiffres) ou code alphanumérique contenant au moins un chiffre.
-  let rest = line,
+  // Bord de la feuille lu comme une lettre (« l   3439495007851   FARINE ») : écarté.
+  let rest = line.replace(/^[^\d\s]{1,2}\t(?=[A-Z]{0,4}\d{3})/, ""),
     reference: string | null = null;
   const ref = rest.match(/^([A-Z0-9][A-Z0-9./-]{2,19})\s+(?=\D)/i);
   // Code en capitales sans chiffre lu (OCR : « LAIOOL » pour « LAI001 ») : référence seulement s'il précède un mot en minuscules.
@@ -160,76 +198,195 @@ export function parseProductLine(raw: string): TextNoteLine | null {
       rest = after;
     }
   }
+  // Dates limites et dates de lot : jamais une quantité ni un prix.
+  rest = rest.replace(/(?<![\w/.-])\d{1,2}([/.-])\d{1,2}\1(?:\d{4}|\d{2})(?![\w/.-])/g, "\t").trim();
+  // Quantité en tête mal lue (« 4) », « l] ») : écartée, elle se retrouve par montant ÷ prix.
+  rest = rest.replace(/^[\dIl]{1,3}[)\]}]\s+/, "");
+  const leadUnit = rest.match(/^([A-Za-zÀ-ÿ]{1,10})\t(?=.*[A-Za-zÀ-ÿ]{3})/);
+  const firstUnit = leadUnit && UNIT_WORDS.has(normalizeLabel(leadUnit[1]!)) ? leadUnit[1]! : null;
+  if (firstUnit) rest = rest.slice(leadUnit![0].length);
   // Quantité en tête (« 10 Salade batavia 1,20 12,00 ») : lue seulement si quantité × prix = montant.
   const lead = rest.match(
-    /^(\d{1,3}(?:[.,]\d{1,3})?)\s+(?:([A-Za-zÀ-ÿ]{1,10})\s+)?(.*[A-Za-zÀ-ÿ].*?)\s+(\S+)\s*€?\s+(\S+)\s*€?$/,
+    /^(\d{1,3}(?:[.,]\d{1,3})?)\s+(?:([A-Za-zÀ-ÿ]{1,10})\s+)?(.*[A-Za-zÀ-ÿ].*?)\s+((?:\d{1,3}[ \u00a0](?=\d{3}[.,]))?\S+)\s*€?\s+((?:\d{1,3}[ \u00a0](?=\d{3}[.,]))?\S+)\s*€?$/,
   );
   if (lead && /[a-zà-ÿ]{3}/i.test(lead[3]!) && hasCents(lead[4]!) && hasCents(lead[5]!)) {
     const [q0, p0, m0] = [toDec(lead[1]!), toDec(lead[4]!), toDec(lead[5]!)];
     if (q0?.gt(0) && p0?.gt(0) && m0 && near(q0.times(p0), m0)) {
       const u = lead[2] && UNIT_WORDS.has(normalizeLabel(lead[2])) ? lead[2] : null;
       return {
-        label: `${u ? "" : lead[2] ? `${lead[2]} ` : ""}${lead[3]!}`.trim().slice(0, 300),
-        reference,
-        quantity: q0.toString(),
-        unit: u,
-        unitPriceHt: p0.toString(),
-        lineHt: m0.toString(),
+        deduced: false,
+        line: {
+          label: cleanLabel(`${u ? "" : lead[2] ? `${lead[2]} ` : ""}${lead[3]!}`),
+          reference,
+          quantity: q0.toString(),
+          unit: u,
+          unitPriceHt: p0.toString(),
+          lineHt: m0.toString(),
+        },
       };
     }
   }
   // Nombres de la ligne (« 82% », « 35 % » font partie du nom), chacun avec l'unité écrite juste après (« 5 kg », « 90L », « 3 fûts »).
-  const nums: { raw: string; v: D; start: number; unit: string | null; glued: boolean; measure: boolean }[] = [];
+  type Num = {
+    raw: string;
+    v: D;
+    start: number;
+    unit: string | null;
+    glued: boolean;
+    measure: boolean;
+    named: boolean;
+  };
+  const all: Num[] = [],
+    rebates: { start: number; keep: D }[] = [];
   for (const m of rest.matchAll(NUM_UNIT)) {
-    if (m[3]) continue;
     const v = toDec(m[1]!);
     if (v === null) continue;
+    if (m[3]) {
+      if (v.gt(0) && v.lt(100)) rebates.push({ start: m.index ?? 0, keep: new D(100).minus(v).div(100) });
+      continue;
+    }
     const w = m[2] ? normalizeLabel(m[2]) : "";
     const unit = w && UNIT_WORDS.has(w) ? m[2]! : null;
-    nums.push({
+    all.push({
       raw: m[1]!,
       v,
       start: m.index ?? 0,
       unit,
       glued: !!unit && !/^\s/.test(rest.slice((m.index ?? 0) + m[1]!.length)),
       measure: !!unit && MEASURE_WORDS.has(w),
+      // « FILM 300M », « COCA 6X1,5L » : nombre collé à des lettres qui ne sont pas une unité, il fait partie du nom.
+      named: !unit && /[A-Za-zÀ-ÿ]/.test(rest[(m.index ?? 0) + m[1]!.length] ?? ""),
     });
   }
+  const free = all.filter((n) => !n.named);
+  const nums = free.length ? free : all;
   if (!nums.length || nums[0]!.start <= 0) return null;
   let q: string | null = null,
     pu: string | null = null,
     total: string | null = null,
-    qi = -1;
+    qi = -1,
+    deduced = false;
+  // Au moins le prix ou le montant porte ses centimes : « Lait 1L   24   24 » (commandé, livré) n'est pas 1 L à 24 € (C03-152).
+  const priced = (j: number, k: number) => /€/.test(rest) || isMoney(nums[j]!.raw) || isMoney(nums[k]!.raw);
   // Triplet cohérent q × p = m (le plus à droite d'abord : les montants sont en fin de ligne).
   outer: for (let k = nums.length - 1; k >= 2; k--)
     for (let j = k - 1; j >= 1; j--)
       for (let i = j - 1; i >= 0; i--) {
-        if (nums[i]!.v.gt(0) && near(nums[i]!.v.times(nums[j]!.v), nums[k]!.v)) {
-          qi = i;
-          q = nums[i]!.raw;
-          pu = nums[j]!.raw;
-          total = nums[k]!.raw;
-          break outer;
-        }
+        if (!nums[i]!.v.gt(0) || !priced(j, k)) continue;
+        const gross = nums[i]!.v.times(nums[j]!.v);
+        // Remise imprimée entre le prix et le montant (« 5   14,40   10 %   64,80 ») : le prix retenu est le prix net (C03-153).
+        const rebate = near(gross, nums[k]!.v)
+          ? null
+          : rebates.find(
+              (x) => x.start > nums[j]!.start && x.start < nums[k]!.start && near(gross.times(x.keep), nums[k]!.v),
+            );
+        if (rebate === undefined) continue;
+        qi = i;
+        q = nums[i]!.raw;
+        pu = rebate ? nums[j]!.v.times(rebate.keep).toDecimalPlaces(4).toString() : nums[j]!.raw;
+        total = nums[k]!.raw;
+        break outer;
       }
+  // Quantité illisible, prix et montant lus : montant ÷ prix, seulement si le compte tombe juste (C03-154).
+  const [before, last] = [nums.at(-2), nums.at(-1)];
+  if (qi < 0 && before && last && [before, last].every((n) => hasCents(n.raw) && !n.unit && n.v.gt(0))) {
+    const count = last.v.div(before.v).toDecimalPlaces(0);
+    if (
+      nums.slice(0, -2).every((n) => n.glued && n.measure) &&
+      count.gt(0) &&
+      before.v.times(count).minus(last.v).abs().lte("0.01")
+    ) {
+      qi = nums.length - 2;
+      q = count.toString();
+      pu = before.raw;
+      total = last.raw;
+      deduced = true;
+    }
+  }
   if (qi < 0) {
+    // Nombre écrit dans le nom (« Chablis 2022 », « Crevettes 40/60 ») quand d'autres suivent dans leurs colonnes : jamais la
+    // quantité (C03-157). Le nom s'arrête à la première colonne.
+    const nameEnd = rest.indexOf("\t");
+    const inName = (n: Num) =>
+      !n.unit &&
+      !isMoney(n.raw) &&
+      (/^(?:19|20)\d{2}$/.test(n.raw) || (nameEnd > 0 && n.start < nameEnd && nums.some((x) => x.start > nameEnd)));
+    const counts = nums.filter((n) => !inName(n) && !(n.glued && n.measure));
+    // Colis × pièces par colis = total de pièces : la quantité est le total.
+    const pieces = counts.findIndex(
+      (n, i) => i >= 2 && !isMoney(n.raw) && counts[i - 2]!.v.gt(0) && counts[i - 2]!.v.times(counts[i - 1]!.v).eq(n.v),
+    );
+    const plain = counts.filter((n) => !isMoney(n.raw));
+    const chosen =
+      counts.find((n) => n.unit && !n.measure) ??
+      (pieces >= 0 && !cols.lastCount ? counts[pieces] : cols.lastCount ? plain.at(-1) : undefined) ??
+      (counts.length < nums.length ? counts[0] : undefined);
     // Sans prix cohérents : la quantité est le premier nombre suivi d'une unité de comptage ou de colis ; une contenance collée
     // au nom (« Lait 1L », « Fût 30L », « Farine 25KG ») suivie d'un autre nombre fait partie du libellé.
-    qi = nums.findIndex((n) => n.unit && !n.measure);
+    qi = chosen ? nums.indexOf(chosen) : -1;
     if (qi < 0) qi = nums.length > 1 && nums[0]!.glued && nums[0]!.measure ? 1 : 0;
     q = nums[qi]!.raw;
-    const last = nums[nums.length - 1]!;
-    if (nums.length - 1 > qi && hasCents(last.raw)) total = last.raw;
+    const end = nums[nums.length - 1]!;
+    if (nums.length - 1 > qi && hasCents(end.raw)) {
+      // « Baguette   40   0,95 » sous un en-tête « Quantité, Prix » : 0,95 € l'une, pas 0,95 € les quarante (C03-158).
+      if (cols.priceOnly) pu = end.raw;
+      else total = end.raw;
+    }
   }
   // Le libellé va jusqu'à la quantité : il garde la contenance écrite dans le nom (« FUT BIERE 30L », « COCA 6X1,5L »).
-  const label = rest
-    .slice(0, nums[qi]!.start)
-    .replace(/(?:[-:;*•.]+|\s[x×])\s*$/i, "")
-    .trim();
+  const label = cleanLabel(rest.slice(0, nums[qi]!.start));
   if (!/[a-zà-ÿ]{3}/i.test(label)) return null;
-  const unit = nums[qi]!.unit;
+  const unit = nums[qi]!.unit ?? firstUnit;
   const s = (v: string | null) => (v === null ? null : toDec(v)!.toString());
-  return { label: label.slice(0, 300), reference, quantity: s(q), unit, unitPriceHt: s(pu), lineHt: s(total) };
+  return { line: { label, reference, quantity: s(q), unit, unitPriceHt: s(pu), lineHt: s(total) }, deduced };
+}
+
+/** Libellé sans les colonnes chiffrées qui le suivent (« Beurre doux 250g   20 » : 20 est la quantité commandée). */
+function cleanLabel(raw: string): string {
+  return raw
+    .replace(/(?:[-:;*•.]+|\s[x×])\s*$/i, "")
+    .replace(/(?:\t[\d.,\s]*)+$/, "")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 300);
+}
+
+/**
+ * Une lettre mal lue (« Cétes de Provence ») : le mot est corrigé d'après les produits commandés, seulement si la ligne ne
+ * ressemblait à aucun d'eux et que la correction la fait reconnaître. Mots de cinq lettres et plus, une seule lettre d'écart ;
+ * chiffres pris pour des lettres (« TSS » pour « T55 », « 50ci » pour « 50cl ») à toute longueur.
+ */
+function repairLabel(label: string, names: readonly string[]): string {
+  const known = (l: string) => names.some((n) => labelSimilarity(n, l) >= MATCH_THRESHOLD);
+  if (!names.length || known(label)) return label;
+  const vocabulary = [...new Set(names.flatMap((n) => normalizeLabel(n).split(" ")))].filter((w) => w.length >= 2);
+  const shape = (w: string) => w.replace(/s/g, "5").replace(/o/g, "0").replace(/[il]/g, "1");
+  const fixed = label
+    .split(" ")
+    .map((word) => {
+      const w = normalizeLabel(word);
+      if (w.length < 2 || vocabulary.includes(w)) return word;
+      const twin = vocabulary.find((v) => /\d/.test(v) && shape(v) === shape(w));
+      if (twin) return twin;
+      if (w.length < 5) return word;
+      const near = vocabulary.filter((v) => v.length === w.length && [...v].filter((c, i) => c !== w[i]).length === 1);
+      return near.length === 1 ? near[0]! : word;
+    })
+    .join(" ");
+  return known(fixed) ? fixed : label;
+}
+
+/**
+ * Sur un bon qui porte des prix, un nombre à centimes sans unité est un prix ou un montant, jamais une quantité : si la
+ * quantité n'a pas été lue, la ligne est « à vérifier » au lieu d'un faux écart (« 56,94 bidons »).
+ */
+function withoutFalseQuantity(l: TextNoteLine, raw: string): TextNoteLine {
+  if (l.unitPriceHt !== null || l.unit || l.quantity === null) return l;
+  const money = [...raw.matchAll(NUM_UNIT)].some((m) => hasCents(m[1]!) && toDec(m[1]!)?.eq(l.quantity!));
+  if (!money) return l;
+  return l.lineHt === null
+    ? { ...l, quantity: null, lineHt: l.quantity }
+    : { ...l, quantity: null, unitPriceHt: l.quantity };
 }
 
 /**
@@ -264,18 +421,36 @@ export function parseDeliveryNoteText(text: string, expectedNames: readonly stri
     rows
       .find(
         (r) =>
-          /[a-z]{3}/i.test(r) && !/\d{3}/.test(r) && r.length <= 60 && !/livraison|facture|date|client|\bBL\b/i.test(r),
+          /[a-z]{3}/i.test(r) &&
+          !/\d{3}|%|€/.test(r) &&
+          r.length <= 60 &&
+          !/livraison|facture|date|client|\bBL\b/i.test(r) &&
+          !SKIP.test(normalizeLabel(r)),
       )
       ?.slice(0, 150) ?? null;
+  const columns = columnsOf(rows);
+  const read = rows.flatMap((raw) => {
+    const p = readProductLine(raw, columns);
+    return p ? [{ raw, ...p, line: { ...p.line, label: repairLabel(p.line.label, expectedNames) } }] : [];
+  });
+  const hasPrices = read.some((p) => p.line.unitPriceHt !== null && !p.deduced);
   const lines: TextNoteLine[] = [];
-  for (const r of rows) {
-    const p = parseProductLine(r);
-    if (!p) continue;
-    const coherent = p.unitPriceHt !== null;
-    const looksExpected = expectedNames.some((e) => labelSimilarity(e, p.label) >= 0.5);
-    if (expectedNames.length && !coherent && !looksExpected) continue;
-    lines.push(p);
+  for (const { raw, line, deduced } of read) {
+    const coherent = line.unitPriceHt !== null && !deduced;
+    const looksExpected = expectedNames.some((e) => labelSimilarity(e, line.label) >= 0.5);
+    if (deduced ? !looksExpected : expectedNames.length && !coherent && !looksExpected) continue;
+    lines.push(hasPrices ? withoutFalseQuantity(line, raw) : line);
     if (lines.length >= 200) break;
   }
   return { supplierName, number, date, lines };
+}
+
+/**
+ * Qualité d'une lecture, pour garder la meilleure de deux : un point par ligne commandée retrouvée avec sa quantité, un second
+ * si quantité × prix = montant.
+ */
+export function readQuality(note: TextNote, expectedNames: readonly string[]): number {
+  return note.lines
+    .filter((l) => l.quantity !== null && expectedNames.some((e) => labelSimilarity(e, l.label) >= 0.5))
+    .reduce((n, l) => n + (l.unitPriceHt === null ? 1 : 2), 0);
 }

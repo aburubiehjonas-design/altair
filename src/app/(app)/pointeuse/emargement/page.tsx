@@ -13,6 +13,7 @@ import { approveDayAction } from "../actions";
 import { EmargementTable } from "./table";
 import { pluriel } from "@/lib/format/pluriel";
 import { isCalendarDay } from "@/lib/format/date-heure";
+import { PendingDays } from "../pending-days";
 
 export const metadata: Metadata = { title: "Émargement" };
 
@@ -120,6 +121,7 @@ export default async function EmargementPage({
             <span className="inline-block font-semibold text-fg first-letter:uppercase">{label}</span> ·{" "}
             {pluriel(b.rows.length, "ligne")} · {b.toProcess} à traiter
           </p>
+          <PendingDays ctx={s.ctx} establishmentId={est.id} day={day} href={href} />
           {b.pendingOffline > 0 && (
             <Alert
               tone="warning"

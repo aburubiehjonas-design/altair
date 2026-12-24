@@ -9,7 +9,7 @@
  * hebdomadaire, l'indisponibilité, l'absence injustifiée et la récupération bande d'heures ne comptent pas.
  * Indicateur de gestion établi à partir du planning : le dispositif doit être prévu par un accord collectif.
  */
-import { isCalendarDay } from "@/lib/format/date-heure";
+import { isCalendarDay, jourParis } from "@/lib/format/date-heure";
 import { and, asc, eq, gte, inArray, lte, ne } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { expectedShift } from "@/lib/services/team/expected-shifts";
@@ -92,7 +92,13 @@ export async function hourBankEnabled(ctx: AccessContext, establishmentId: strin
 }
 
 /** Active ou désactive la bande d'heures pour un établissement (droit de gérer l'équipe). */
-export async function setHourBank(ctx: AccessContext, establishmentId: string, on: boolean, dbx: DB = defaultDb) {
+export async function setHourBank(
+  ctx: AccessContext,
+  establishmentId: string,
+  on: boolean,
+  dbx: DB = defaultDb,
+  opts: { today?: string } = {},
+) {
   assertPermission(ctx, "team.manage");
   await requireEstablishment(ctx, establishmentId, dbx);
   const before = await hourBankEnabled(ctx, establishmentId, dbx);
@@ -109,7 +115,7 @@ export async function setHourBank(ctx: AccessContext, establishmentId: string, o
     entityType: "establishment",
     entityId: establishmentId,
     before: { hourBank: before },
-    after: { hourBank: on },
+    after: { hourBank: on, date: opts.today ?? jourParis(new Date()) },
   });
 }
 

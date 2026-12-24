@@ -94,7 +94,15 @@ describe("service worker : écrans HACCP sans réseau", () => {
   it("n'ouvre jamais la copie d'un autre établissement", async () => {
     await w.prepare(A);
     w.net.up = false;
-    expect(await w.open(`/haccp/releves?e=${B}`)).toContain("Pas de réseau");
+    const t = await w.open(`/haccp/releves?e=${B}`);
+    expect(t).toContain("Pas de réseau");
+    // Et propose de revenir au restaurant déjà ouvert, au lieu de rester bloqué là (tour 30).
+    expect(t).toContain("Revenir au dernier restaurant ouvert");
+  });
+
+  it("ne propose pas de retour quand rien n'est gardé", async () => {
+    w.net.up = false;
+    expect(await w.open(`/haccp/releves?e=${B}`)).not.toContain("Revenir au dernier restaurant");
   });
 
   it("une page non gardée propose les écrans utilisables, dans le même établissement", async () => {

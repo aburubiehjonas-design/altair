@@ -41,7 +41,7 @@ import {
   orderForDeliveryLabel,
 } from "@/lib/purchasing/order-day";
 import { familyIcon, productIllustration } from "@/lib/purchasing/product-images";
-import { D, Money, formatEUR, formatUnitPrice } from "@/lib/finance";
+import { D, Money, deliveryFee, formatEUR, formatUnitPrice } from "@/lib/finance";
 import { minutesBeforeCutoff, cutoffLabel } from "@/lib/purchasing/order-progress";
 import { francoAmount, francoLabel, francoStatus } from "@/lib/purchasing/franco";
 import { fasterAdvice, minimumAdvice, type SpeedSupplier } from "@/lib/purchasing/best-supplier";
@@ -72,6 +72,7 @@ import { MinimumBar } from "@/components/purchasing/minimum-bar";
 import { SupplierAvatar } from "@/components/purchasing/supplier-avatar";
 import { ProductThumb } from "@/components/purchasing/module-header";
 import { Alert, Badge, Button } from "@/components/ui/primitives";
+import { LostCartLines } from "@/components/purchasing/lost-cart-lines";
 import { cn } from "@/components/ui/cn";
 import { loadSharedCartAction, saveSharedCartAction, submitCartAction, type CartState } from "./actions";
 import { BudgetBar, type PosteBudgetView } from "@/components/purchasing/budget-bar";
@@ -98,6 +99,15 @@ type Supplier = CatalogSupplier & { logo: number | null; noCustomerRef?: boolean
 const SYNC_WAIT_MS = 12_000;
 const SUBMIT_WAIT_MS = 45_000;
 type CartLine = { itemId: string; supplierId: string; amount: string };
+
+/** Frais de livraison du bon, comme le serveur les ajoutera ; règle illisible : rien n'est annoncé, le serveur tranche. */
+const feeOf = (s: Supplier, ht: Money) => {
+  try {
+    return deliveryFee(s.fee, ht);
+  } catch {
+    return Money.zero();
+  }
+};
 
 const dayLabel = (iso: string | null) =>
   iso
@@ -214,6 +224,15 @@ export function CatalogShop({
     (lines: CartLine[]) => lines.filter((l) => byId.get(l.itemId)?.offers.some((o) => o.supplierId === l.supplierId)),
     [byId],
   );
+  /** Lignes que le catalogue ne sait plus commander, annoncées jusqu'à « J'ai vu ». */
+  const [lost, setLost] = useState<CartLine[]>([]);
+  const noteLost = useCallback(
+    (lines: CartLine[]) => {
+      const ok = new Set(valid(lines));
+      setLost(lines.filter((l) => !ok.has(l)));
+    },
+    [valid],
+  );
   const applyServer = useCallback(
     (c: { lines: CartLine[]; version: number; updatedBy: string | null }) => {
       sync.current.version = c.version;
@@ -221,9 +240,10 @@ export function CatalogShop({
       sync.current.fromServer = true;
       sync.current.base = new Set(c.lines.map((l) => l.itemId));
       setCart(valid(c.lines));
+      noteLost(c.lines);
       setSharedBy(c.updatedBy);
     },
-    [valid],
+    [valid, noteLost],
   );
   /** Copie de l'appareil : toujours le panier affiché, jamais celui d'un envoi parti avant le dernier geste. */
   const keepLocal = useCallback(() => {
@@ -292,6 +312,7 @@ export function CatalogShop({
     sync.current.fromServer = true;
     // eslint-disable-next-line react-hooks/set-state-in-effect -- panier relu depuis l'appareil puis fusionné avec le serveur (synchronisation hors ligne)
     setCart(valid(local.lines));
+    noteLost(local.lines);
     void (async () => {
       const server = await avecDelai(loadSharedCartAction(establishmentId), SYNC_WAIT_MS).catch(logged("shop", null));
       if (!alive) return;
@@ -336,7 +357,7 @@ export function CatalogShop({
     return () => {
       alive = false;
     };
-  }, [storeKey, establishmentId, valid, applyServer, push, items]);
+  }, [storeKey, establishmentId, valid, noteLost, applyServer, push, items]);
   useEffect(() => {
     if (!loaded) return;
     const fromServer = sync.current.fromServer;
@@ -543,14 +564,18 @@ export function CatalogShop({
               lines.map((x) => ({ item: x.it, stockQty: qtyOf(x.it, sid, x.line.amount), ht: x.ht.toFixed() })),
             )
           : null;
-        return { s, lines, ht: Money.sum(lines.map((x) => x.ht)), fst };
+        const ht = Money.sum(lines.map((x) => x.ht));
+        return { s, lines, ht, fee: s ? feeOf(s, ht) : Money.zero(), fst };
       })
       .filter((g) => g.s)
       .sort(
         (a, b) => (a.s.delivery ?? "9").localeCompare(b.s.delivery ?? "9") || a.s.name.localeCompare(b.s.name, "fr"),
       );
   }, [cart, byId, sup]);
-  const total = Money.sum(groups.map((g) => g.ht));
+  // Frais de livraison compris, comme sur les bons et dans le budget : sans eux, un panier annoncé sous le budget partait
+  // « à valider ».
+  const fees = Money.sum(groups.map((g) => g.fee));
+  const total = Money.sum(groups.map((g) => g.ht)).add(fees);
   // Poste (v0.401) : deviné tout seul d'après les produits du panier (boissons → bar, entretien → entretien…), modifiable d'un geste.
   const [posteChoice, setPosteChoice] = useState<CostCenter | null>(null);
   // Panier parti : le prochain envoi est un nouveau panier (nouvel identifiant), remis à zéro hors rendu.
@@ -693,6 +718,25 @@ export function CatalogShop({
 
   if (s.status === "success" && s.results.length) return <CartDone s={s} kept={kept} />;
 
+  const lostNotice = (
+    <LostCartLines
+      lines={lost
+        .filter((l) => !cartById.has(l.itemId))
+        .map((l) => {
+          const it = byId.get(l.itemId);
+          return {
+            name: it?.name ?? null,
+            supplier: sup.get(l.supplierId)?.name ?? null,
+            elsewhere: !!it?.offers.length,
+          };
+        })}
+      onSeen={() => {
+        setLost([]);
+        void push(); // le panier partagé les oublie aussi, sinon l'annonce reviendrait à chaque ouverture
+      }}
+    />
+  );
+
   if (open)
     return (
       <div className="pb-32 lg:pb-10" role="region" aria-label="Mon panier" data-cart data-back-closes>
@@ -710,6 +754,7 @@ export function CatalogShop({
         </div>
         <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-6">
           <div className="min-w-0 space-y-4 sm:space-y-5">
+            {lostNotice}
             {!groups.length && (
               <p className="rounded-2xl border border-dashed border-border bg-surface py-10 text-center text-sm text-muted">
                 Le panier est vide.
@@ -1084,6 +1129,7 @@ export function CatalogShop({
                     <span className="num">{formatEUR(g.ht)}</span>
                   </li>
                 ))}
+                <CartFees fees={fees} />
               </ul>
               <div className="mt-3 flex items-baseline justify-between">
                 <span className="text-sm font-semibold">Total HT</span>
@@ -1256,6 +1302,7 @@ export function CatalogShop({
           Réception
         </Link>
       </nav>
+      {lostNotice}
 
       <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_300px] lg:gap-6 xl:grid-cols-[minmax(0,1fr)_340px]">
         {/* Audit Achats 23/12 : la colonne des produits est un conteneur ; sur iPad, panier ouvert à droite, elle ne fait
@@ -1504,6 +1551,7 @@ export function CatalogShop({
                     </p>
                   </li>
                 ))}
+                <CartFees fees={fees} />
               </ul>
             )}
             <div className="mt-4 flex items-baseline justify-between">
@@ -1589,6 +1637,16 @@ export function CatalogShop({
         />
       )}
     </div>
+  );
+}
+
+function CartFees({ fees }: { fees: Money }) {
+  if (fees.isZero()) return null;
+  return (
+    <li className="flex justify-between gap-3 text-meta text-muted" data-cart-fees>
+      <span>Frais de livraison</span>
+      <span className="num">{formatEUR(fees)}</span>
+    </li>
   );
 }
 

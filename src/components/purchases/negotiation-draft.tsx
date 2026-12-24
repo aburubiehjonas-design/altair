@@ -16,7 +16,7 @@ export function NegotiationDraft({
   to: string;
   subject: string;
   text: string;
-  supplierName: string;
+  supplierName: string | null;
 }) {
   const id = useId();
   const [open, setOpen] = useState(false);
@@ -30,7 +30,7 @@ export function NegotiationDraft({
   if (!open) {
     return (
       <button type="button" onClick={() => setOpen(true)} data-draft-open className={buttonClass("secondary", "sm")}>
-        E-mail à {supplierName}
+        {supplierName ? `E-mail à ${supplierName}` : "Préparer un e-mail"}
       </button>
     );
   }

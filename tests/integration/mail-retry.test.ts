@@ -15,6 +15,7 @@ import {
   testMail,
 } from "@/lib/services/core/mail";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
+import { connectMailbox } from "@/lib/services/account/connect";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 // Données fictives uniquement ; ALTAIR_MAIL_TRANSPORT=log : aucun envoi réseau. Une adresse en « @refus-temporaire.invalid » simule un refus temporaire.
@@ -279,5 +280,28 @@ describe("refus de Gmail et e-mails trop anciens (audit du 23/12/2026)", () => {
   });
   it("lien de carte de fidélité effacé après envoi : jamais renvoyé à la main", () => {
     expect(canResend({ status: "echec", kind: "carte_fidelite_lien", createdAt: new Date() })).toBe(false);
+  });
+});
+
+describe("C13-079 : la boîte d'envoi change", () => {
+  it("le propriétaire l'apprend à chaque nouvelle adresse, pas quand seul le nom change", async () => {
+    const avis = async () =>
+      (
+        await db
+          .select()
+          .from(schema.notifications)
+          .where(and(eq(schema.notifications.userId, B.userId), eq(schema.notifications.kind, "boite_envoi_changee")))
+      ).map((n) => n.body);
+    const save = (address: string, senderName: string, appPassword = "abcdabcdabcdabcd") =>
+      connectMailbox(B.ctx, { address, senderName, appPassword }, "https://altair.test");
+    expect(await save("premiere@gmail.com", "Voisin")).toMatchObject({ ok: true });
+    expect(await avis()).toHaveLength(1);
+    await save("premiere@gmail.com", "Voisin et fils", "");
+    expect(await avis()).toHaveLength(1);
+    await save("seconde@gmail.com", "Voisin");
+    expect((await avis()).filter((b) => b!.includes("seconde@gmail.com"))).toHaveLength(1);
+    // Accès refusés : rien n'a changé, rien ne s'annonce.
+    await expect(save("faux@refus-identification.invalid", "Voisin")).rejects.toThrow(MailError);
+    expect(await avis()).toHaveLength(2);
   });
 });
