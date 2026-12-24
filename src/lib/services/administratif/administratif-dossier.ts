@@ -20,6 +20,7 @@ import { siteUrl } from "@/lib/site/url";
 import { readPayslip } from "@/lib/services/administratif/administratif-paie";
 import { purchasesPdf } from "@/lib/services/administratif/administratif-achats";
 import { fileSensitivity } from "@/lib/team/file-rules";
+import { logged } from "@/lib/fallback";
 import { printCopy } from "@/lib/pdf-engine/print-copy";
 import { writeAudit } from "@/lib/services/core/audit";
 import { personnelBoard, hygieneProofFile } from "@/lib/services/haccp/haccp-personnel";
@@ -427,7 +428,7 @@ export async function printableDossier(entries: AsyncIterable<ZipEntry>, title: 
       // Fichier protégé ou abîmé : tenté en images ci-dessous, sinon cité ; le reste s'imprime.
     }
     // Attestation officielle protégée contre la modification (URSSAF, assureur…) : lisible et imprimable, donc imprimée.
-    const copy = mime === MIME.pdf ? await printCopy(e.bytes).catch(() => null) : null;
+    const copy = mime === MIME.pdf ? await printCopy(e.bytes).catch(logged("dossier-impression", null)) : null;
     if (copy && "pages" in copy) {
       for (const jpeg of copy.pages) {
         const img = await out.embedJpg(jpeg);

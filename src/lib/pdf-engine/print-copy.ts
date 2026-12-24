@@ -5,6 +5,7 @@
  */
 import { readFile, readdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import { logged } from "@/lib/fallback";
 import { oneJobAtATime, runEngine, withWorkDir } from "./exec";
 
 /** Pages rendues au plus pour un fichier : au-delà, il s'imprime à part. */
@@ -57,5 +58,5 @@ export async function needsPassword(bytes: Uint8Array): Promise<boolean> {
     await writeFile(file, bytes, { mode: 0o600 });
     const seen = await look(dir, file);
     return "refus" in seen && seen.refus === "mot_de_passe";
-  }).catch(() => false);
+  }).catch(logged("pdf-mot-de-passe", false));
 }
