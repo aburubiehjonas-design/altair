@@ -40,7 +40,17 @@ export interface StoreAppDef {
 }
 
 export const STORE_HOST: string = data.host;
-export const STORE_APPS: readonly StoreAppDef[] = data.apps;
+/**
+ * Résumés affichés sur le site quand le texte change : modifier le fichier JSON relancerait la fabrication des
+ * applications natives pour une simple phrase. À reporter dans le JSON à leur prochaine version.
+ */
+const RESUMES: Partial<Record<string, string>> = {
+  pointeuse: "Pointage avec signature (photo au choix du restaurant), émargement et présences du jour.",
+};
+export const STORE_APPS: readonly StoreAppDef[] = data.apps.map((a) => ({
+  ...a,
+  summary: RESUMES[a.code] ?? a.summary,
+}));
 /** Pages ouvertes dans toutes les applications : connexion, compte, notifications, mentions, appairage. */
 export const STORE_COMMON_PATHS: readonly string[] = data.common;
 
