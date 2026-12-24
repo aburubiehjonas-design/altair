@@ -36,6 +36,11 @@ import {
   demandeEcheancesRh,
   demandeEffectif,
   demandeAnciennete,
+  demandeControleOfficiel,
+  demandeNettoyage,
+  demandeTemperatures,
+  platDemande,
+  demandeCoutHoraire,
   demandeCoutRecette,
   demandeFactures,
   demandeHeures,
@@ -75,9 +80,18 @@ import { documentsQuiParlent, ventesDe, ventesDuService } from "@/lib/services/s
 import * as terrain from "@/lib/services/steering/ialtair-terrain";
 import * as achats from "@/lib/services/steering/ialtair-achats";
 import * as rh from "@/lib/services/steering/ialtair-rh";
+import { caisse } from "@/lib/services/steering/ialtair-caisse";
+import * as hygiene from "@/lib/services/steering/ialtair-hygiene";
+import * as dehors from "@/lib/services/steering/ialtair-dehors";
 import * as suivi from "@/lib/services/steering/ialtair-suivi";
 import * as presence from "@/lib/services/steering/ialtair-presence";
-import { anomalies, compteRendu, rentabilite, type DemandeVue } from "@/lib/services/steering/ialtair-synthese";
+import {
+  anomalies,
+  compteRendu,
+  rentabilite,
+  sujetOuvert,
+  type DemandeVue,
+} from "@/lib/services/steering/ialtair-synthese";
 
 export class IaltairError extends DomainError {}
 /** Modèle inscrit dans l'historique : des règles, pas une IA. */
@@ -89,20 +103,29 @@ const C = schema.aiConversations,
 
 const REPONSEURS: Partial<Record<IntentionId, (d: DemandeVue) => Promise<Bloc | Bloc[]>>> = {
   ca: finance.ca,
-  couverts: finance.couverts,
+  // « Combien de personnes demain midi ? » : les tables réservées, et non des ventes qui n'existent pas encore.
+  couverts: (d) =>
+    d.periode && d.periode.period.from > d.today
+      ? sujetOuvert(d, "reservations")
+        ? presence.reservations(d)
+        : finance.prevision(d)
+      : finance.couverts(d),
   ventes_detail: finance.ventesDetail,
   meilleures_ventes: finance.meilleuresVentes,
   tva: finance.tva,
   paiements: finance.paiements,
   personnel: (d) =>
-    demandeHeuresSup(d.texte, d.periode !== null)
-      ? presence.heuresSup(d)
-      : demandeHeures(d.texte)
-        ? presence.heuresTravail(d)
-        : finance.personnel(d),
+    demandeCoutHoraire(d.texte)
+      ? presence.coutHoraire(d)
+      : demandeHeuresSup(d.texte, d.periode !== null)
+        ? presence.heuresSup(d)
+        : demandeHeures(d.texte)
+          ? presence.heuresTravail(d)
+          : finance.personnel(d),
   matiere: finance.matiere,
   prime_cost: finance.primeCost,
-  marge: finance.marge,
+  // « Marge sur le café gourmand » : la fiche du plat, et non la marge de tout le restaurant.
+  marge: (d) => (platDemande(d.texte) && sujetOuvert(d, "plats") ? terrain.plats(d) : finance.marge(d)),
   resultat: finance.resultat,
   charges: finance.charges,
   tresorerie: finance.tresorerie,
@@ -143,7 +166,18 @@ const REPONSEURS: Partial<Record<IntentionId, (d: DemandeVue) => Promise<Bloc | 
   clients: suivi.clients,
   reservations: presence.reservations,
   planning_propose: terrain.planningPropose,
-  haccp: terrain.haccp,
+  haccp: (d) =>
+    demandeControleOfficiel(d.texte)
+      ? dehors.controleOfficiel(d)
+      : demandeNettoyage(d.texte)
+        ? hygiene.dernierNettoyage(d)
+        : demandeTemperatures(d.texte)
+          ? hygiene.temperatures(d)
+          : terrain.haccp(d),
+  caisse,
+  meteo: dehors.meteo,
+  quartier: dehors.quartier,
+  echeances: dehors.echeances,
   avis: terrain.avis,
   documents: async (d) => {
     const equipe = demandeEcheancesRh(d.texte) ? await rh.echeancesRh(d) : null;
@@ -194,6 +228,10 @@ const SUITES: Partial<Record<IntentionId, readonly string[]>> = {
   retards: ["Qui travaille demain ?", "Et le mois dernier ?"],
   pannes: ["Quelles sont mes plus grosses charges ?"],
   clients: ["Combien de réservations ce week-end ?", "Quels avis attendent une réponse ?"],
+  caisse: ["Quel est mon ticket moyen ?", "Et la semaine dernière ?"],
+  meteo: ["Quel CA est prévu cette semaine ?", "Y a-t-il un événement dans le quartier ce week-end ?"],
+  quartier: ["Quel temps fera-t-il samedi ?", "Quel CA est prévu cette semaine ?"],
+  echeances: ["Quelles factures dois-je payer ?", "Combien ai-je en banque ?"],
   allergenes: ["Que reste-t-il à faire en HACCP aujourd'hui ?"],
   reservations: ["Et demain ?", "Qui travaille demain ?"],
   planning_propose: ["Quel CA est prévu la semaine prochaine ?", "Analyse ma masse salariale du mois"],
@@ -303,6 +341,26 @@ const LIMITES: readonly { mots: RegExp; titre: string; texte: string; lien?: { h
     lien: { href: "/ventes/analyse", label: "Voir les ventes par produit" },
   },
   {
+    mots: /(?<= |^)(?:cout\w*|commissions?|prend|prennent|frais)(?= |$).*(?<= |^)(?:uber|deliveroo|just eat)(?= |$)|(?<= |^)(?:uber|deliveroo|just eat)(?= |$).*(?<= |^)(?:cout\w*|commissions?|prend|prennent|frais)(?= |$)/,
+    titre: "Commission des plateformes",
+    texte:
+      "Je ne donne pas le coût d'une seule plateforme ici. Notez le taux de votre contrat dans Commissions : ALTAIR le retire alors de votre résultat.",
+    lien: { href: "/finance/commissions", label: "Ouvrir Commissions" },
+  },
+  {
+    mots: /(?<= |^)(?:quand|quel jour|quelle date|avant quand) (?:\w+ ){0,5}(?:salaires?|payes?|paies?|virements? des salaires)(?= |$)(?! la| le| les| l| mes)/,
+    titre: "Date des salaires",
+    texte:
+      "ALTAIR ne connaît pas la date de vos virements de salaires : c'est vous qui la choisissez, au moins une fois par mois.",
+    lien: { href: "/rh", label: "Ouvrir RH" },
+  },
+  {
+    mots: /(?<= |^)(?:vues|abonnes|followers|likes|portee|publications?) (?:\w+ ){0,3}(?:instagram|insta|facebook|tiktok|reseaux)(?= |$)|(?<= |^)(?:instagram|insta|facebook|tiktok) (?:\w+ ){0,3}(?:vues|abonnes|followers|likes)(?= |$)/,
+    titre: "Réseaux sociaux",
+    texte: "Je ne lis pas encore les chiffres des réseaux sociaux ici. Ils sont dans leur page de statistiques.",
+    lien: { href: "/reseaux-sociaux/statistiques", label: "Voir les statistiques" },
+  },
+  {
     mots: /(?<= |^)(?:paye|payes|regle|regles) par (?:mes |les |nos |des )?clients(?= |$)|factures? (?:de |des |a |aux )?(?:mes |nos )?clients?(?= |$)/,
     titre: "Factures de vos clients",
     texte: "Je ne lis pas les factures que vous envoyez à vos clients : elles se suivent dans Pennylane.",
@@ -323,6 +381,9 @@ export function separerComparaison(texte: string): { principal: string; contre: 
     return { principal: texte, contre: null };
   // « par rapport au 1er au 15 octobre » : la plage a perdu son « du » dans « au ».
   if (m && m[1]) return { principal: m[1], contre: /^\d\w* (?:\w+ )?au \d/.test(m[2]!) ? `du ${m[2]!}` : m[2]! };
+  // « En avance sur l'année dernière » : la période en cours face à celle d'avant.
+  const a = AVANCE.exec(texte);
+  if (a) return { principal: a[1]!, contre: a[2]! };
   const c = /^(?:compare|comparer|comparaison)(?: moi)? (.*?) (?:et|avec|a|au) (.+)$/.exec(texte);
   if (c) return { principal: c[1]!, contre: c[2]! };
   // « On fait plus que l'an dernier ? », « mieux qu'en novembre » : la période après « que » est celle à laquelle comparer.
@@ -333,6 +394,9 @@ const TEMPS =
   "an|annee|semaine|mois|trimestre|hier|avant hier|veille|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre|\\d{1,4}";
 const QUE = new RegExp(
   `^(.*(?<= |^)(?:plus|moins|mieux|autant|pire|aussi bien|meilleure?s?)(?: [a-z]+){0,4}) (?:que|qu) ((?:(?:l|le|la|les|en|au|a|d|pendant|celui|celle|ceux|du|de) )*(?:meme )?(?:${TEMPS})(?= |$).*)$`,
+);
+const AVANCE = new RegExp(
+  `^(.*(?<= |^)(?:en (?:avance|retard)(?= (?:sur|par rapport a) )|depasse\\w*|superieure?s?|inferieure?s?)(?: t (?:il|elle|on|ils|elles))?) (?:sur |par rapport a |a )?(?:ceux |celle |celles |celui )?((?:l |la |le |d |de |du )?(?:${TEMPS})(?= |$).*)$`,
 );
 /** Sans période écrite, la période en cours de même nature que celle à laquelle on compare. */
 const EN_FACE: Partial<Record<PeriodeLue["nature"], string>> = {
@@ -391,7 +455,7 @@ async function repondreSujet(id: IntentionId, d: DemandeVue): Promise<Bloc[]> {
     const produits = produitsVendus(d.texte),
       lieu = lieuDemande(d.texte),
       service =
-        id === "ca" || (id === "ventes_detail" && !/quel|heure|jour|meilleur|pire/.test(d.texte))
+        id === "ca" || (id === "ventes_detail" && !/quel|heure|jour|meilleur|pire|mieux/.test(d.texte))
           ? serviceDemande(d.texte)
           : null;
     if (produits.length) {
@@ -405,7 +469,9 @@ async function repondreSujet(id: IntentionId, d: DemandeVue): Promise<Bloc[]> {
   if (mots) return [await documentsQuiParlent(d, mots)];
   const r = await REPONSEURS[id]!(d);
   const blocs = Array.isArray(r) ? r : [r];
-  const ignores = nonPrisEnCompte(d.texte, id);
+  // La réponse peut venir d'un autre sujet (« combien de personnes demain midi » : les réservations, lues par service).
+  const dit = blocs[0]?.sujet;
+  const ignores = nonPrisEnCompte(d.texte, dit && dit in INTENTION ? (dit as IntentionId) : id);
   return ignores.length ? blocs.map((b, i) => (i ? b : sansPrecision(b, ignores))) : blocs;
 }
 /** Sujets qui se répondent aussi pour un seul produit, avec la tournure qui le demande. */
@@ -701,7 +767,12 @@ export async function repondre(
       ? paire[1]!
       : null;
   const face = contre ? lirePeriode(contre, today) : null;
-  const deduite = !aPeriode && !(reprend && avant!.periode) && face ? (EN_FACE[face.nature] ?? null) : null;
+  const deduite =
+    !aPeriode && !(reprend && avant!.periode) && face
+      ? face.nature === "jour" && face.period.from === addDaysIso(today, -1)
+        ? "aujourd hui"
+        : (EN_FACE[face.nature] ?? null)
+      : null;
   const textePeriode = relative
     ? relative
     : aPeriode

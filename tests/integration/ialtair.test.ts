@@ -376,7 +376,7 @@ describe("contre-audit du 23/12/2026 : jamais un total à la place de ce qui est
     expect((await ca("combien d'heures supplémentaires a fait Alex")).texte).toMatch(
       /^Je ne trouve personne du nom de « Alex »/,
     );
-    expect((await ca("température du frigo")).aSavoir!.join(" ")).toContain("je ne lis pas les températures");
+    expect((await ca("température du frigo")).aSavoir!.join(" ")).toContain("pas la température en direct");
   });
 
   it("le salaire d'une personne n'est ni donné, ni remplacé par un autre chiffre", async () => {

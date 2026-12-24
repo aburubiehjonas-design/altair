@@ -9,6 +9,7 @@ import {
   daysInPeriod,
   figureChange,
   formatEUR,
+  isFixedCategory,
   toDecimal,
   type Figure,
   type OperatingResult,
@@ -22,12 +23,13 @@ import {
   lirePeriode,
   nbJours,
   nomJour,
+  periodeParDefaut,
   periodeTexte,
   rangJour,
   type PeriodeLue,
 } from "@/lib/ialtair/periode";
 import { chezQui, fournisseursDemandes } from "@/lib/ialtair/filtres";
-import { canalDemande, demandeParDate, paiementDemande } from "@/lib/ialtair/precision";
+import { canalDemande, demandeParDate, demandeRecord, joursHabituels, paiementDemande } from "@/lib/ialtair/precision";
 import { monthPace } from "@/lib/ialtair/regles";
 import { normaliser } from "@/lib/ialtair/texte";
 import { avertissements, chiffre, evolution, minuscule, valeur, type Bloc, type Chiffre } from "@/lib/ialtair/reponse";
@@ -61,8 +63,9 @@ const frDate = (d: string) => d.split("-").reverse().join("/");
 const pct1 = (d: D) => `${d.toDecimalPlaces(1, D.ROUND_HALF_UP).toFixed(1).replace(".", ",")} %`;
 
 /** CA HT, TTC et couverts d'une période depuis les ventes : le seul droit nécessaire est « Voir les ventes ». */
-async function ventes(d: Demande, period: Period) {
-  const rows = await listSalesTotals(d.ctx, d.ids, period);
+async function ventes(d: Demande, period: Period, rangs: readonly number[] | null = null) {
+  const toutes = await listSalesTotals(d.ctx, d.ids, period);
+  const rows = rangs ? toutes.filter((r) => rangs.includes(rangJour(r.businessDate))) : toutes;
   const base = { period, isDemo: d.isDemo, sources: ["Ventes importées dans ALTAIR (la caisse reste la référence)"] };
   const vide = !rows.length;
   const sansCouverts = rows.some((r) => r.covers === null);
@@ -215,7 +218,27 @@ export const ca: Reponseur = async (d) => {
   });
 };
 
+/** « Mon panier moyen le week-end » : la moyenne des 8 dernières semaines sur ces jours, et non le dernier week-end seul. */
+async function ticketHabituel(d: Demande, { dit, rangs }: { dit: string; rangs: readonly number[] }): Promise<Bloc> {
+  const p = lirePeriode("8 dernieres semaines", d.today)!;
+  const [v, tout] = await Promise.all([ventes(d, p.period, rangs), ventes(d, p.period)]);
+  const n = v.parJour.size;
+  return blocChiffres("couverts", d, p, {
+    titre: `Couverts et ticket moyen ${dit}`,
+    texte: absent(v.ticket)
+      ? "Je ne peux pas calculer ce ticket moyen : des ventes ou des couverts manquent sur ces jours."
+      : `${valeur(v.ticket)} TTC par couvert en moyenne ${dit}, contre ${valeur(tout.ticket)} tous jours confondus.`,
+    points: n && !absent(v.couverts) ? [`${valeur(v.couverts)} couverts servis en ${pluriel(n, "jour")}.`] : [],
+    chiffres: absent(v.ticket) ? [] : [{ figure: v.ticket, avant: tout.ticket, avantDit: "Tous les jours" }],
+    certitude: absent(v.ticket) ? "absente" : "sure",
+    aSavoir: ["Calculé sur les 8 dernières semaines entières."],
+    liens: [lienPeriode(d, "/ventes", "Voir les ventes", p)],
+  });
+}
+
 export const couverts: Reponseur = async (d) => {
+  const habituels = joursHabituels(d.texte);
+  if (habituels) return ticketHabituel(d, habituels);
   const p = periodeDe(d, "couverts");
   const c = references(d, p);
   const [v, avant, an] = await Promise.all([ventes(d, p.period), ventes(d, c.avant), ventes(d, c.an)]);
@@ -311,14 +334,45 @@ async function ventesParMois(d: Demande): Promise<Bloc> {
   });
 }
 
+/** « Ma meilleure journée de l'année » : les dates de vente classées. */
+async function record(d: Demande): Promise<Bloc> {
+  const p = d.periode ?? lirePeriode("cette annee", d.today)!;
+  const v = await ventes(d, p.period);
+  const pire = /(?<= |^)(?:pire|faible)(?= |$)/.test(d.texte);
+  const jours = [...v.parJour].sort(
+    (a, b) => (pire ? a[1].compare(b[1]) : b[1].compare(a[1])) || a[0].localeCompare(b[0]),
+  );
+  const jour = (j: string) => `${nomJour(j)} ${frDate(j)}`;
+  return blocChiffres("ventes_detail", d, p, {
+    titre: pire ? "Journées les plus faibles" : "Meilleures journées",
+    texte: jours[0]
+      ? `Votre ${pire ? "journée la plus faible" : "meilleure journée"} : ${jour(jours[0][0])}, ${formatEUR(jours[0][1])} HT.`
+      : "Aucune vente sur cette période.",
+    chiffres: [],
+    certitude: jours.length ? "sure" : "absente",
+    sources: v.ca.sources,
+    ...(jours.length > 1
+      ? {
+          tableau: {
+            colonnes: ["Jour", "CA HT"],
+            nombres: [1],
+            lignes: jours.slice(0, 5).map(([j, m]) => [jour(j), formatEUR(m)]),
+          },
+        }
+      : {}),
+    liens: [lienPeriode(d, "/ventes/analyse", "Analyser les ventes", p)],
+  });
+}
+
 export const ventesDetail: Reponseur = async (d) => {
+  if (demandeRecord(d.texte)) return record(d);
   if (demandeParDate(d.texte)) return ventesParDate(d);
   // « Le meilleur jour de la semaine » parle d'un jour type, pas de la semaine en cours : 8 semaines entières.
-  const parJour = /jours?|(?<= |^)(?:ouvrir|fermer)(?= |$)/.test(d.texte) && !/(?:hier|aujourd)/.test(d.texte);
+  const parJour = /jours?|(?<= |^)(?:ouvr\w+|ferm\w+)(?= |$)/.test(d.texte) && !/(?:hier|aujourd)/.test(d.texte);
   if (parJour) {
     const texte = d.texte.replace(/(?:jours?|par jour) (?:de |dans )?la semaine/g, "jour");
     // « Le lundi vaut-il le coup d'ouvrir ? » : tous les lundis, et non celui de cette semaine.
-    const ouvrir = /(?<= |^)(?:ouvrir|fermer)(?= |$)/.test(d.texte);
+    const ouvrir = /(?<= |^)(?:ouvr\w+|ferm\w+)(?= |$)/.test(d.texte);
     const nomme = ouvrir ? JOURS_FR.find((j) => new RegExp(`(?<= |^)${j}s?(?= |$)`).test(d.texte)) : undefined;
     const p = (nomme ? null : lirePeriode(texte, d.today)) ?? lirePeriode("8 dernieres semaines", d.today)!;
     const v = await ventes(d, p.period);
@@ -721,8 +775,16 @@ export const charges: Reponseur = async (d) => {
   const p = periodeDe(d, "charges");
   const { r, avant, k } = await resultats(d, p);
   const avantPar = new Map(avant.chargesByCategory.map((x) => [x.category, x.amountHt]));
-  const rows = [...r.chargesByCategory].sort((a, b) => toDecimal(b.amountHt).comparedTo(toDecimal(a.amountHt)));
-  const total = r.chargesHt.value === null ? null : Money.of(r.chargesHt.value);
+  // « Mes charges fixes » : loyer, énergie, assurances… sans les achats ni les salaires, comme la page Charges fixes.
+  const fixes = /(?<= |^)(?:charges?|couts?|frais) fixes?(?= |$)/.test(d.texte);
+  const rows = r.chargesByCategory
+    .filter((x) => !fixes || isFixedCategory(x.category))
+    .sort((a, b) => toDecimal(b.amountHt).comparedTo(toDecimal(a.amountHt)));
+  const total = fixes
+    ? Money.sum(rows.map((x) => Money.of(x.amountHt)))
+    : r.chargesHt.value === null
+      ? null
+      : Money.of(r.chargesHt.value);
   // « Combien me coûte un couvert ? » : toutes les charges, réparties sur les couverts servis.
   const servis = r.covers.value === null ? null : toDecimal(r.covers.value);
   const parCouvert =
@@ -739,11 +801,15 @@ export const charges: Reponseur = async (d) => {
       ? `${ligne.label} : ${formatEUR(Money.of(ligne.amountHt))} HT${avantLigne ? `, contre ${formatEUR(Money.of(avantLigne))} la période d'avant` : ""}. `
       : `Aucune charge « ${dite[2]} » n'est connue sur cette période. `;
   return blocChiffres("charges", d, p, {
+    ...(fixes ? { titre: "Charges fixes" } : {}),
     texte: rows.length
-      ? `${parCouvert}${seule}${seule || parCouvert ? "Toutes charges : " : ""}${valeur(r.chargesHt)}${seule || parCouvert ? "" : " de charges"}. La plus grosse : ${minuscule(rows[0]!.label)}, ${formatEUR(Money.of(rows[0]!.amountHt))}.`
+      ? fixes
+        ? `${formatEUR(total!)} HT de charges fixes. La plus grosse : ${minuscule(rows[0]!.label)}, ${formatEUR(Money.of(rows[0]!.amountHt))}.`
+        : `${parCouvert}${seule}${seule || parCouvert ? "Toutes charges : " : ""}${valeur(r.chargesHt)}${seule || parCouvert ? "" : " de charges"}. La plus grosse : ${minuscule(rows[0]!.label)}, ${formatEUR(Money.of(rows[0]!.amountHt))}.`
       : "Aucune charge n'est connue sur cette période.",
-    chiffres: rows.length ? [k("chargesHt", true)] : [],
-    certitude: rows.length ? (douteux(r) || (dite && !ligne) ? "partielle" : "sure") : "absente",
+    chiffres: rows.length && !fixes ? [k("chargesHt", true)] : [],
+    ...(fixes ? { sources: r.chargesHt.sources } : {}),
+    certitude: rows.length ? ((douteux(r) && !fixes) || (dite && !ligne) ? "partielle" : "sure") : "absente",
     ...(rows.length
       ? {
           tableau: {
@@ -761,8 +827,12 @@ export const charges: Reponseur = async (d) => {
           },
         }
       : {}),
-    aSavoir: manque(r),
-    liens: [lienPeriode(d, "/finance/charges", "Voir les charges", p)],
+    aSavoir: fixes ? ["Les salaires et les achats ne sont pas comptés ici."] : manque(r),
+    liens: [
+      fixes
+        ? lienPeriode(d, "/finance/charges-fixes", "Voir les charges fixes", p)
+        : lienPeriode(d, "/finance/charges", "Voir les charges", p),
+    ],
   });
 };
 
@@ -1015,12 +1085,14 @@ export const objectif: Reponseur = async (d) => {
 };
 
 export const seuil: Reponseur = async (d) => {
-  const p = periodeDe(d, "seuil");
+  // Les charges se comptent au mois : le seuil d'un seul jour est celui du mois, réparti sur ses jours.
+  const unJour = d.periode?.nature === "jour";
+  const p = unJour ? { ...periodeParDefaut("mois", d.today), parDefaut: false } : periodeDe(d, "seuil");
   const { breakEven: s, result } = await profitability(d.ctx, d.ids, p.period, {});
   const connu = !absent(s.breakEvenRevenue);
   // « Combien dois-je vendre par jour » : la période entière du seuil, répartie sur ses jours.
   const parJour =
-    connu && /par jour|chaque jour|quotidien/.test(d.texte)
+    connu && (unJour || /par jour|chaque jour|quotidien/.test(d.texte))
       ? Money.of(s.breakEvenRevenue.value!).div(nbJours(p.period)).round()
       : null;
   return blocChiffres("seuil", d, p, {

@@ -96,7 +96,7 @@ const LOTS: readonly (readonly [string, string])[] = [
   ["tu es une intelligence artificielle ?", "capacites"],
   ["merci beaucoup", "politesse"],
   ["salut", "politesse"],
-  ["il va faire beau demain ?", "rien"],
+  ["il va faire beau demain ?", "meteo"],
   ["raconte moi une blague", "rien"],
   ["qui a gagné le match", "rien"],
   ["prévision pour le 31 décembre", "prevision_ca"],
@@ -201,7 +201,7 @@ const LOTS: readonly (readonly [string, string])[] = [
   ["quelle heure est-il", "rien"],
   ["qui est le président", "rien"],
   ["donne moi une recette de tarte aux pommes", "rien|plats"],
-  ["quel temps fera-t-il samedi", "rien"],
+  ["quel temps fera-t-il samedi", "meteo"],
   ["j'ai mal à la tête", "rien"],
   ["réserve moi un train", "rien"],
   ["combien font les restaurants du quartier", "rien|ca"],
@@ -301,7 +301,7 @@ const LOTS: readonly (readonly [string, string])[] = [
   ["comment tu marches", "capacites"],
   ["t'es un robot ?", "capacites"],
   ["conseille moi un bon film", "rien"],
-  ["il pleut demain ?", "rien"],
+  ["il pleut demain ?", "meteo"],
   ["comment perdre du poids", "rien"],
   ["appelle un taxi", "rien"],
   ["écris moi un poème", "rien"],
@@ -364,7 +364,7 @@ const LOTS: readonly (readonly [string, string])[] = [
   ["7 fois 8", "savoir"],
   ["qu'est-ce que la masse salariale", "savoir"],
   ["mets à jour le prix du beurre", "ordre"],
-  ["donne moi la météo", "rien"],
+  ["donne moi la météo", "meteo"],
 ];
 
 function compris(question: string): string {
@@ -389,6 +389,6 @@ describe("IA.LTAIR comprend les questions des lots 5 à 8", () => {
   });
 
   it("hors sujet : aucun sujet proposé", () => {
-    expect(lireQuestion("il pleut demain ?")).toMatchObject({ intentions: [], autres: [] });
+    expect(lireQuestion("quel film ce soir ?")).toMatchObject({ intentions: [], autres: [] });
   });
 });

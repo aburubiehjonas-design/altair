@@ -34,7 +34,7 @@ export const DOMAINES = {
   compliance:
     "audit-journal compliance compliance-duerp compliance-postings compliance-share compliance-sos dish-quality maintenance maintenance-repairs privacy registers retention sensitive-views",
   steering:
-    "ai-budget automation-drafts automation-triggers automations context-data dashboard dashboard-layout home-figures home-prefs home-setup home-todo ialtair ialtair-achats ialtair-commun ialtair-finance ialtair-precision ialtair-presence ialtair-rh ialtair-suivi ialtair-synthese ialtair-terrain public-data reporting service-briefing tasks weather",
+    "ai-budget automation-drafts automation-triggers automations context-data dashboard dashboard-layout home-figures home-prefs home-setup home-todo ialtair ialtair-achats ialtair-caisse ialtair-commun ialtair-dehors ialtair-finance ialtair-hygiene ialtair-precision ialtair-presence ialtair-rh ialtair-suivi ialtair-synthese ialtair-terrain public-data reporting service-briefing tasks weather",
   platform:
     "admin-journal client-measures data-room promotion db-cube db-explorer db-guard db-speed platform platform-accounts platform-admin platform-feedback platform-catalog platform-catalog-common platform-catalog-suppliers platform-costs platform-family-icons platform-incidents platform-price-list platform-settings security-overview supervision",
 };

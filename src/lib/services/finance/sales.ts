@@ -454,6 +454,30 @@ export async function salesGrouped(
     .groupBy(nom, groupe);
 }
 
+/** Les mêmes ventes par article, un total par jour de vente : « combien de desserts par jour ». */
+export async function salesGroupedByDay(
+  ctx: AccessContext,
+  establishmentIds: string[],
+  period: Period,
+  dbx: DB = defaultDb,
+) {
+  assertPermission(ctx, "sales.view");
+  if (!establishmentIds.length) return [];
+  for (const id of establishmentIds) await requireEstablishment(ctx, id, dbx);
+  const e = schema.salesEntries;
+  return dbx
+    .select({
+      jour: e.businessDate,
+      nom: e.product,
+      groupe: e.category,
+      quantity: sql<string | null>`CASE WHEN bool_and(${e.quantity} IS NOT NULL) THEN sum(${e.quantity})::text END`,
+      amountHt: sql<string>`sum(${e.amountHt})::text`,
+    })
+    .from(e)
+    .where(salesWhere(ctx, establishmentIds, period))
+    .groupBy(e.businessDate, e.product, e.category);
+}
+
 function salesWhere(ctx: AccessContext, establishmentIds: string[], period: Period) {
   return and(
     eq(schema.salesEntries.organizationId, ctx.organizationId),
