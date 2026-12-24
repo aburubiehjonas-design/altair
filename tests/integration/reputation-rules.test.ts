@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import { createUser } from "@/lib/services/core/auth";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import {
@@ -530,7 +530,7 @@ describe("comparatif et courbe mensuelle", () => {
       "2.0",
     ]);
     expect(rx!.responseDelay).toMatchObject({ reliability: "low" });
-    expect(rx!.responseDelay.warnings[0]).toMatch(/pas la date de publication/);
+    expect(rx!.responseDelay.warnings[0]).toMatch(/enregistrée à la main/);
     expect([ry!.average.value, ry!.count.value, ry!.responseRate.value, ry!.responseDelay.value]).toEqual([
       "3.0",
       "1",
@@ -548,7 +548,7 @@ describe("comparatif et courbe mensuelle", () => {
       c.total!.responseRate.value,
       c.total!.responseDelay.value,
     ]).toEqual(["3.5", "4", "50.0", "2.0"]);
-    expect(rx!.average.sources).toEqual(["Avis saisis ou importés (module Réputation)"]);
+    expect(rx!.average.sources).toEqual(["Avis saisis ou importés à la main"]);
     expect((await reputationComparison(C.ctx, { selection: "all", preset: "90j" }, TODAY)).rows[0]!.count.value).toBe(
       "3",
     );
@@ -558,6 +558,23 @@ describe("comparatif et courbe mensuelle", () => {
     await expect(
       reputationComparison(C.ctx, { selection: "all", from: "2020-01-01", to: "2026-01-01" }, TODAY),
     ).rejects.toThrow(/3 ans/);
+  });
+
+  it("fiche Google reliée : jamais annoncée « à la main », ni la date de réponse lue chez Google (C04-084)", async () => {
+    const V = schema.reviews;
+    const mine = eq(V.establishmentId, x);
+    await db
+      .update(V)
+      .set({ externalId: sql`'g-' || ${V.fingerprint}`, replyOrigin: "google" })
+      .where(mine);
+    const c = await reputationComparison(C.ctx, { selection: "all", preset: "12m" }, TODAY);
+    expect(c.rows[0]!.average).toMatchObject({ sources: ["Avis lus sur la fiche Google reliée"], warnings: [] });
+    expect(c.rows[0]!.responseDelay.warnings).toEqual([]);
+    expect(c.rows[1]!.average.warnings).toEqual(["Avis saisis ou importés à la main."]);
+    expect(c.total!.average.warnings).toEqual(["Une partie des avis a été saisie ou importée à la main."]);
+    const months = await reputationMonthly(C.ctx, { selection: x }, TODAY);
+    expect(months.find((p) => p.month === "2026-11")!.figure.warnings).toEqual([]);
+    await db.update(V).set({ externalId: null, replyOrigin: null }).where(mine);
   });
 
   it("périmètre : accès restreint, autre organisation", async () => {

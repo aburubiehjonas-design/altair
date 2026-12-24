@@ -185,7 +185,10 @@ describe("Visible partout", () => {
       establishmentId: est,
       provider: "google_business",
       status: "connected",
-      publicConfig: { locationName: "accounts/1/locations/10", insights: { info: { week } } },
+      publicConfig: {
+        locationName: "accounts/1/locations/10",
+        insights: { info: { week, reviewUri: "https://g.test/avis" } },
+      },
     });
     const sat = async () => (await publicRestaurantPage("le-bistrot-lyon"))!.hours!.SATURDAY;
     expect(await sat()).toEqual([{ open: "18:30", close: "23:00" }]);
@@ -196,6 +199,8 @@ describe("Visible partout", () => {
       hoursFromGoogle: true,
       input: { hours: [{ day: 6, opens: "18:30", closes: "23:00" }] },
     });
+    // Le lien « laisser un avis » de la fiche reliée compte, sans le recopier à la main (C04-085).
+    expect(seo.checks.find((c) => c.code === "review_link")!.ok).toBe(true);
     // Fiche déliée : retour aux services.
     await db.update(IC).set({ status: "disabled" }).where(eq(IC.establishmentId, est));
     expect(await sat()).toEqual([{ open: "19:00", close: "23:30" }]);

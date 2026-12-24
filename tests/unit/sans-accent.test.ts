@@ -36,6 +36,8 @@ describe("recherche comme on tape (audit 360°, chantier 08, tour 6)", () => {
 
   it("l'accueil se relit au retour après dix minutes, pas avant", () => {
     expect([retourTardif(0, FRESH_MS - 1), retourTardif(0, FRESH_MS)]).toEqual([false, true]);
+    // Mon espace relit son planning après deux minutes hors de l'appli.
+    expect([retourTardif(0, 119_999, 120_000), retourTardif(0, 120_000, 120_000)]).toEqual([false, true]);
   });
 
   it("faute de frappe : le mot connu le plus proche, jamais un mot éloigné", () => {

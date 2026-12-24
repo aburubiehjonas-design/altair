@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createCanvas, loadImage } from "@napi-rs/canvas";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
-import { readMedia, readMediaThumb, uploadMedia } from "@/lib/services/marketing/media";
+import { listMedia, readMedia, readMediaThumb, uploadMedia } from "@/lib/services/marketing/media";
 import type { AccessContext } from "@/lib/auth/permissions";
 import { pool } from "@/lib/db/pool";
 import { makeTenant, resetTestDatabase } from "./helpers";
@@ -47,6 +47,24 @@ describe("Vignette d'une photo", () => {
     await expect(readMediaThumb(B.ctx, photo)).rejects.toThrow(/introuvable/);
     const elsewhere: AccessContext = { ...A.ctx, role: "manager", establishmentIds: [] };
     await expect(readMediaThumb(elsewhere, photo)).rejects.toThrow();
+  });
+
+  it("la même photo rajoutée dans un autre restaurant devient commune : elle s'affiche aussi dans ses photos", async () => {
+    const bytes = await jpeg(640, 480);
+    const co = await createCompany(A.ctx, { legalName: "Vignettes Deux SAS" });
+    const second = (await createEstablishment(A.ctx, { companyId: co.id, name: "Le Second" })).id;
+    const first = await uploadMedia(A.ctx, { bytes, title: "Terrasse", establishmentId: est });
+    const seen = async (id: string) =>
+      (await listMedia(A.ctx, { establishmentIds: [id] })).items.some((m) => m.id === first.id);
+    expect(await seen(second)).toBe(false);
+    expect(await uploadMedia(A.ctx, { bytes, title: "Terrasse", establishmentId: est })).toEqual({
+      id: first.id,
+      created: false,
+    });
+    expect(await seen(second)).toBe(false);
+    await uploadMedia(A.ctx, { bytes, title: "Terrasse", establishmentId: second });
+    expect(await seen(second)).toBe(true);
+    expect(await seen(est)).toBe(true);
   });
 
   it("rend null pour une image illisible : la route sert alors le fichier entier", async () => {

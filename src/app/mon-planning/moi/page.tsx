@@ -198,6 +198,7 @@ export default async function MyProfilePage() {
               action={requestCorrectionAction}
               submit="Envoyer à mon responsable"
               uneFois
+              reset
               className="mt-3 space-y-3"
             >
               <div>

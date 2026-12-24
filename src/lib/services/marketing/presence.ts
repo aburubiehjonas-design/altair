@@ -156,11 +156,15 @@ const parisParts = (now: Date) => {
   return { weekday: g("weekday"), hour: Number(g("hour")), day: `${g("year")}-${g("month")}-${g("day")}` };
 };
 
+/** Établissements déjà relus ce lundi (le planificateur repasse tous les quarts d'heure) : jour fait, ou prochain essai. */
+const mondayRead = new Map<string, { day: string; retryAt: number | null }>();
+const RETRY_MS = 3_600_000;
+
 /**
  * Alerte du lundi (à partir de 9 h, Paris) : pour chaque établissement relié à Google ou Facebook d'une organisation réelle,
  * une notification « N informations à corriger en ligne » aux personnes qui gèrent le Marketing de cet établissement, si
  * des alertes importantes (poids ≥ 2) restent. Une seule par établissement et par semaine (notification déjà créée dans
- * les 20 dernières heures = rien). Lecture seule chez Google et Meta.
+ * les 20 dernières heures = rien) ; tout est juste = une seule lecture ce jour-là, lecture en échec = nouvel essai une heure après. Lecture seule chez Google et Meta.
  */
 export async function runPresenceAlerts(
   now: Date,
@@ -187,6 +191,8 @@ export async function runPresenceAlerts(
     checked = 0;
   for (const r of rows) {
     const est = r.establishmentId!;
+    const seen = mondayRead.get(est);
+    if (seen?.day === t.day && (seen.retryAt === null || now.getTime() < seen.retryAt)) continue;
     const href = `/referencement/presence?e=${est}`;
     const N = schema.notifications;
     const [already] = await dbx
@@ -208,7 +214,10 @@ export async function runPresenceAlerts(
     if (!ctx) continue;
     try {
       checked++;
+      mondayRead.set(est, { day: t.day, retryAt: now.getTime() + RETRY_MS });
       const p = await getPresence(ctx, est, t.day, null, dbx, metaFetcher);
+      // Google ou Facebook n'a pas répondu : l'établissement est relu une heure plus tard.
+      if (!p.issues.some((x) => x.code.endsWith(".lecture"))) mondayRead.set(est, { day: t.day, retryAt: null });
       const s = alertSummary(p.issues);
       if (!s) continue;
       await notify(dbx, r.organizationId, to, { kind: "presence_a_corriger", title: s.title, body: s.body, href });

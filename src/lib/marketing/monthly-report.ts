@@ -56,7 +56,8 @@ export interface MonthlyReport {
   /** Fiche Google reliée mais mois absent du relevé Google. */
   ficheMissing: boolean;
   social: { published: number; failed: number } | null;
-  customers: { created: number; emailConsent: number } | null;
+  /** `restaurants` : nombre de restaurants qui partagent ce fichier clients (il est commun à l'organisation). */
+  customers: { created: number; emailConsent: number; restaurants?: number } | null;
   /** Réservations par origine et clics « Réserver » (v0.636, estimation) ; null sans le droit Réservations. */
   bookings?: {
     bySource: Record<string, number>;
@@ -152,6 +153,9 @@ export function reportLines(r: MonthlyReport): { title: string; lines: string[] 
       title: "Clients",
       lines: [
         `${plural(r.customers.created, "nouvelle fiche client", "nouvelles fiches clients")}, dont ${r.customers.emailConsent} d'accord pour les e-mails`,
+        ...((r.customers.restaurants ?? 1) > 1
+          ? [`Fichier clients commun à vos ${r.customers.restaurants} restaurants : ce chiffre les compte tous.`]
+          : []),
       ],
     });
   return out;

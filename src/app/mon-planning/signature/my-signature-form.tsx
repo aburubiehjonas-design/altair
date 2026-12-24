@@ -61,13 +61,13 @@ export function MySignatureForm({
           Laissé vide : « {autoInitials} ». Il figure en bas de chaque page de vos contrats et avenants.
         </p>
       </div>
-      {!redo && (
+      {dataUrl && (
         <button
           type="button"
-          onClick={() => setRedo(true)}
+          onClick={() => setRedo(!redo)}
           className="inline-flex min-h-11 w-full py-1.5 items-center justify-center rounded-xl border border-border bg-surface px-4 text-sm font-semibold text-fg shadow-xs hover:border-border-strong"
         >
-          Refaire ma signature
+          {redo ? "Garder ma signature actuelle" : "Refaire ma signature"}
         </button>
       )}
     </ActionForm>
