@@ -78,4 +78,13 @@ describe("Accueil › Mise en place", () => {
     const staff = { ...A.ctx, role: "staff" as const };
     expect((await homeSetup(staff, ["haccp", "rh", "achats"]))?.steps ?? []).toEqual([]);
   });
+
+  it("deuxième restaurant choisi dans l'en-tête : sa propre mise en place, pas celle du premier", async () => {
+    const co = await createCompany(A.ctx, { legalName: "Second SAS" });
+    const second = (await createEstablishment(A.ctx, { companyId: co.id, name: "Le Second" })).id;
+    const s = await homeSetup(A.ctx, ["haccp"], undefined, second);
+    expect(s).toMatchObject({ establishmentId: second, establishmentName: "Le Second", multi: true });
+    expect(s!.steps.find((x) => x.key === "haccp-frigos")?.done).toBe(false);
+    expect((await homeSetup(A.ctx, ["haccp"], undefined, "inconnu"))?.establishmentId).not.toBe("inconnu");
+  });
 });

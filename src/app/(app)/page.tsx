@@ -72,7 +72,7 @@ export default async function Dashboard({
     serviceBriefing(s0.ctx, view.packs, new Date(), undefined, ids).catch(
       logged("accueil-jour", {} as ServiceBriefing),
     ),
-    homeSetup(s0.ctx, view.packs).catch(logged("accueil-mise-en-place", null)),
+    homeSetup(s0.ctx, view.packs, undefined, one?.id).catch(logged("accueil-mise-en-place", null)),
     homeHidden(s0.ctx).catch(logged("accueil-affichage", new Set<HomeItemKey>())),
     ready,
   ]);

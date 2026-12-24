@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
+  fromDeliveries,
+  groupAcrossPlaces,
   dayMoment,
   fitInTime,
   formatMinutes,
@@ -212,6 +214,58 @@ describe("Accueil : une tâche regroupée pour tous les restaurants (UX-28, lot 
     ]);
     expect(out.map((x) => x.key)).toEqual(["a-groupe", "d", "e"]);
     expect(out[0]).toMatchObject({ detail: "Brasserie (2), Café", minutes: 30, date: "2027-05-20", href: "/rh?k=a" });
+  });
+});
+
+describe("Accueil : nombres justes quand des tâches se regroupent (audit 360°, tour 9)", () => {
+  const releve = (n: number, count: number): NowTask[] =>
+    Array.from({ length: n }, (_, i) => ({
+      key: `r${i}`,
+      kind: "releve" as const,
+      state: "en_retard" as const,
+      title: `Tournée ${i}`,
+      detail: null,
+      dueBy: "11:00",
+      href: "/haccp/releves",
+      count,
+      why: {} as NowTask["why"],
+    }));
+  const of = (place: string, n: number, count = 1) =>
+    fromHaccpNow(releve(n, count), "2026-12-23", { establishment: place, homeHref: "/haccp" }).map((t) => ({
+      ...t,
+      place,
+    }));
+
+  it("deux restaurants, 5 et 3 relevés en retard : « 8 relevés », pas « 5 » ni deux lignes", () => {
+    const out = groupAcrossPlaces([...of("Brasserie", 5), ...of("Café", 3)]);
+    expect(out.map((t) => [t.title, t.detail])).toEqual([["8 relevés de température en retard", "Brasserie, Café"]]);
+    expect(groupAcrossPlaces([...of("Brasserie", 1), ...of("Café", 1)])[0]!.title).toBe(
+      "2 relevés de température en retard",
+    );
+  });
+
+  it("une tournée de 12 appareils ne s'annonce pas en 2 minutes", () => {
+    expect(of("Brasserie", 1, 12)[0]!.minutes).toBe(12);
+    expect(of("Brasserie", 1, 1)[0]!.minutes).toBe(2);
+  });
+
+  it("livraisons : plus de trois du même genre tiennent sur une ligne ; date passée, une commande se reçoit", () => {
+    const row = (id: string, state: "en_retard" | "aujourdhui" | "a_venir", toTransmit = false) => ({
+      id,
+      supplierName: `Fournisseur ${id}`,
+      establishmentName: "Café",
+      state,
+      toTransmit,
+      expectedDate: "2026-12-20",
+      totalHt: "10",
+    });
+    const late = ["1", "2", "3", "4"].map((i) => row(i, "en_retard", true));
+    expect(fromDeliveries([...late, row("5", "a_venir"), row("6", "a_venir", true)], () => null)).toMatchObject([
+      { title: "Transmettre la commande à Fournisseur 6", level: "urgent", href: "/achats/commandes/6" },
+      { title: "4 livraisons en retard", minutes: 20, href: "/achats/receptions" },
+    ]);
+    const tile = dayTiles({ deliveries: { today: ["Primeur A"], late: 2, unsent: 1 } }, undefined, null)[0]!;
+    expect(tile).toMatchObject({ value: "Primeur A", detail: "1 commande à transmettre · 2 en retard", warn: true });
   });
 });
 

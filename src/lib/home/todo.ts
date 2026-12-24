@@ -48,7 +48,12 @@ export interface TodoTask {
   action: string;
   /** Établissement de la tâche quand le compte en a plusieurs : sert à regrouper la même tâche (UX-28). */
   place?: string;
+  /** Titre qui porte un nombre (« 5 nettoyages ») : la même tâche ailleurs s'y ajoute, au lieu de garder le premier nombre. */
+  tally?: { key: string; n: number; one: string; many: string; end: string };
 }
+
+const tallyTitle = (t: NonNullable<TodoTask["tally"]>, n = t.n) =>
+  `${n > 1 ? `${n} ${t.many.toLowerCase()}` : t.one}${t.end}`;
 
 /**
  * Une même tâche dans plusieurs établissements (audit UX lot 4, UX-28 : « CP N-1 à solder » × 15 restaurants) devient une
@@ -62,7 +67,7 @@ export function groupAcrossPlaces(tasks: readonly TodoTask[]): TodoTask[] {
       out.push(t);
       continue;
     }
-    const k = `${t.module}|${t.level}|${t.title}`;
+    const k = `${t.module}|${t.level}|${t.tally?.key ?? t.title}`;
     if (!groups.has(k)) {
       groups.set(k, []);
       out.push(k);
@@ -80,6 +85,13 @@ export function groupAcrossPlaces(tasks: readonly TodoTask[]): TodoTask[] {
       ...first,
       key: `${first.key}-groupe`,
       place: undefined,
+      tally: undefined,
+      title: first.tally
+        ? tallyTitle(
+            first.tally,
+            list.reduce((n, t) => n + (t.tally?.n ?? 1), 0),
+          )
+        : first.title,
       detail: [...counts].map(([name, n]) => (n > 1 ? `${name} (${n})` : name)).join(", "),
       date:
         list
@@ -278,25 +290,111 @@ export function fromHaccpNow(
             .slice(0, 3)
             .map((t) => t.title)
             .join(", ") + (list.length > 3 ? "…" : "");
+      const tally = {
+        key: `haccp-${kind}`,
+        n: list.length,
+        one: label[0],
+        many: label[1],
+        end: late ? " en retard" : "",
+      };
       out.push({
         key: `haccp-${state}-${kind}${opts.establishment ? `-${opts.establishment}` : ""}`,
         module: "haccp",
         level: late ? "urgent" : "semaine",
-        title: one
-          ? `${label[0]}${late ? " en retard" : ""}`
-          : `${list.length} ${label[1].toLowerCase()}${late ? " en retard" : ""}`,
+        title: tallyTitle(tally),
+        tally,
         detail: [what, due ? (late ? `prévu à ${due}` : `avant ${due}`) : null, opts.establishment]
           .filter(Boolean)
           .join(" · "),
         date: today,
         amount: null,
-        minutes: HACCP_MINUTES[kind] * list.length,
+        // Une tournée relève chaque appareil : une minute chacun, deux au moins ; le reste se compte par contrôle.
+        minutes: list.reduce(
+          (n, t) =>
+            n +
+            (kind === "releve" ? Math.max(HACCP_MINUTES.releve, t.count ?? 1) : HACCP_MINUTES[kind] * (t.count ?? 1)),
+          0,
+        ),
         href: one ? one.href : opts.homeHref,
         action: HACCP_ACTION[kind],
       });
     }
   }
   return out;
+}
+
+/* ── Achats : commandes à transmettre et livraisons à recevoir ────────────── */
+
+export interface DeliveryRow {
+  id: string;
+  supplierName: string;
+  establishmentName: string;
+  state: "en_retard" | "aujourdhui" | "a_venir" | "recue";
+  /** Aucun e-mail n'est parti chez le fournisseur, qui n'a pas confirmé. */
+  toTransmit: boolean;
+  expectedDate: string;
+  totalHt: string;
+}
+
+/**
+ * Une commande que le fournisseur n'a pas reçue ne sera pas livrée : « à transmettre », urgent, jamais « attendue
+ * aujourd'hui ». Sa date passée, elle redevient une livraison à recevoir (elle a pu être passée au téléphone). Au-delà de
+ * trois lignes du même genre, une seule : l'accueil reste lisible, la page Réceptions a la liste.
+ */
+export function fromDeliveries(rows: readonly DeliveryRow[], place: (d: DeliveryRow) => string | null): TodoTask[] {
+  const fr = (iso: string) => iso.split("-").reverse().join("/");
+  const unsent = (r: DeliveryRow) => r.toTransmit && (r.state === "aujourdhui" || r.state === "a_venir");
+  const base = { module: "achats" as const };
+  const group = (
+    list: readonly DeliveryRow[],
+    key: string,
+    title: string,
+    level: TodoLevel,
+    action: string,
+  ): TodoTask => ({
+    ...base,
+    key,
+    level,
+    title: `${list.length} ${title}`,
+    detail:
+      [...new Set(list.map((r) => r.supplierName))].slice(0, 3).join(", ") +
+      (new Set(list.map((r) => r.supplierName)).size > 3 ? "…" : ""),
+    date: list.map((r) => r.expectedDate).sort()[0]!,
+    amount: null,
+    minutes: 5 * list.length,
+    href: "/achats/receptions",
+    action,
+  });
+  const line = (r: DeliveryRow): TodoTask => {
+    const send = unsent(r);
+    const when = r.state === "aujourdhui" ? "aujourd'hui" : `le ${fr(r.expectedDate)}`;
+    return {
+      ...base,
+      key: `achats-${send ? "transmettre" : "recevoir"}-${r.id}`,
+      level: send ? "urgent" : "semaine",
+      title: `${send ? "Transmettre la commande à" : "Recevoir"} ${r.supplierName}`,
+      detail: [send ? `e-mail non parti, livraison prévue ${when}` : `attendue ${when}`, place(r)]
+        .filter(Boolean)
+        .join(" · "),
+      date: r.expectedDate,
+      amount: r.totalHt,
+      minutes: 5,
+      href: `/achats/commandes/${r.id}${send ? "" : "#reception"}`,
+      action: send ? "Transmettre" : "Recevoir",
+    };
+  };
+  const send = rows.filter(unsent);
+  const late = rows.filter((r) => r.state === "en_retard");
+  const today = rows.filter((r) => r.state === "aujourdhui" && !unsent(r));
+  return [
+    ...(send.length > 3
+      ? [group(send, "achats-transmettre", "commandes à transmettre", "urgent", "Transmettre")]
+      : send.map(line)),
+    ...(late.length > 3
+      ? [group(late, "achats-recevoir-retard", "livraisons en retard", "semaine", "Voir")]
+      : late.map(line)),
+    ...today.map(line),
+  ];
 }
 
 /* ── Administratif : échéances des documents ───────────────────────────────── */

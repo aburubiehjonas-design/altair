@@ -78,14 +78,16 @@ export function dayTiles(b: ServiceBriefing, haccp: HomeTodo["haccp"], bookingsH
       detail:
         d === null
           ? null
-          : d.late
-            ? `${d.late} en retard`
+          : d.late + d.unsent
+            ? [d.unsent ? `${pluriel(d.unsent, "commande")} à transmettre` : "", d.late ? `${d.late} en retard` : ""]
+                .filter(Boolean)
+                .join(" · ")
             : d.today.length > 1
               ? d.today.join(", ")
               : d.today.length
                 ? "attendue ce jour"
                 : "rien d'attendu",
-      warn: !!d?.late,
+      warn: !!d && d.late + d.unsent > 0,
     });
   }
   if (b.bookings !== undefined)
