@@ -76,7 +76,7 @@ async function vendreDetail() {
       source: "csv",
       fileName: "detail.csv",
       fileSha256: "detail",
-      rowCount: 5,
+      rowCount: 6,
       totalHt: "0",
       totalTtc: "0",
       periodFrom: "2026-09-15",
@@ -91,6 +91,7 @@ async function vendreDetail() {
     ["Salade vinaigrette", "Entrées", "3", "30.00", "midi", "Salle 1"],
     ["Côte de bœuf", "Plats", "1", "60.00", "soir", "Terrasse 2"],
     ["Tarte au citron", "Desserts", "5", "20.00", "soir", "Salle 1"],
+    ["Café du menu", "Cafés", "7", "0.00", "midi", "Salle 1"],
   ] as const;
   await db.insert(schema.salesEntries).values(
     lignes.map(([product, category, quantity, ht, service, tableLabel], i) => ({
@@ -275,6 +276,12 @@ describe("contre-audit du 23/12/2026 : jamais un total à la place de ce qui est
     expect(c.texte).toContain("je ne sais pas isoler « terrasse »");
   });
 
+  it("des quantités vendues à 0 € ne donnent jamais un CA nul présenté comme sûr", async () => {
+    const b = await ca(`CA des cafés ${LE}`);
+    expect(b.certitude).toBe("partielle");
+    expect(b.aSavoir!.join(" ")).toContain("à 0 € dans la caisse");
+  });
+
   it("un moyen de paiement ou un canal nommé reçoit son montant, jamais celui du plus utilisé", async () => {
     const carte = await ca(`CA en carte bancaire ${LE}`);
     expect(plat(carte.texte)).toContain("110,00 € TTC en carte bancaire");
@@ -325,6 +332,47 @@ describe("contre-audit du 23/12/2026 : jamais un total à la place de ce qui est
     expect((await ca("combien vais-je payer d'impôts")).titre).toBe("Impôt sur les bénéfices estimé");
     expect((await ca("combien me doit mon fournisseur")).sujet).toBe("avoirs");
     expect((await ca("combien de jours de congés payés par mois")).texte).toContain("2,5 jours ouvrables");
+  });
+});
+
+describe("équipe et HACCP : seulement ce qui est demandé", () => {
+  it("« samedi soir » ne montre pas les horaires du midi, « en cuisine » pas ceux de la salle", async () => {
+    const horaire = (team: string, startTime: string, endTime: string) => ({
+      organizationId: A.ctx.organizationId,
+      createdBy: A.ctx.userId!,
+      establishmentId: bistrot,
+      date: "2026-12-26",
+      team,
+      startTime,
+      endTime,
+    });
+    await db
+      .insert(schema.shifts)
+      .values([
+        horaire("Salle", "10:00", "14:30"),
+        horaire("Salle", "18:00", "00:30"),
+        horaire("Cuisine", "17:00", "23:00"),
+      ]);
+    const heures = async (q: string) => {
+      const b = (await poser(q)).blocs[0]!;
+      expect(b.sujet, q).toBe("equipe_jour");
+      return (b.tableau?.lignes ?? []).map((l) => l[2]);
+    };
+    expect(await heures("qui travaille samedi soir ?")).toEqual(["17:00 à 23:00", "18:00 à 00:30"]);
+    expect(await heures("qui travaille samedi midi ?")).toEqual(["10:00 à 14:30"]);
+    expect(await heures("qui est en cuisine samedi soir ?")).toEqual(["17:00 à 23:00"]);
+    expect(await heures("qui travaille samedi ?")).toHaveLength(3);
+    expect((await poser("qui travaille samedi matin en cuisine")).blocs[0]!.texte).toBe(
+      "Aucun horaire prévu (matin, cuisine). Sur toute la journée : 3 horaires.",
+    );
+  });
+  it("« à faire en HACCP » : le module nommé seul, pas la liste générale", async () => {
+    for (const q of ["Que reste-t-il à faire en HACCP ?", "Que reste-t-il à faire en HACCP aujourd'hui ?"])
+      expect(
+        (await poser(q)).blocs.map((b) => b.sujet),
+        q,
+      ).toEqual(["haccp"]);
+    expect((await poser("que reste-t-il à faire aujourd'hui")).blocs.map((b) => b.sujet)).toEqual(["a_faire"]);
   });
 });
 
