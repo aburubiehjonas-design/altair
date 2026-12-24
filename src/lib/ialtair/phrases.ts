@@ -1239,7 +1239,6 @@ export const PHRASES: Partial<Record<IntentionId | "rien", string>> = {
     planning de vendredi
     qui bosse samedi
     il me manque quelqu un demain
-    quels employes sont en retard ce matin
     qui est de service ce soir
     a quelle heure arrive lea
     qui n a pas pointe
@@ -1272,7 +1271,6 @@ export const PHRASES: Partial<Record<IntentionId | "rien", string>> = {
     le planning du jour
     l equipe de ce soir
     qui est de service
-    qui est en retard ce matin
   `,
   absences: `
     qui a pose des jours de conge
@@ -1309,6 +1307,8 @@ export const PHRASES: Partial<Record<IntentionId | "rien", string>> = {
     des arrets maladie
   `,
   retards: `
+    quels employes sont en retard ce matin
+    qui est en retard ce matin
     qui est en retard aujourd hui
     qui est arrive en retard cette semaine
     qui n a pas pointe ce matin

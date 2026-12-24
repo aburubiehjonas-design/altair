@@ -6,7 +6,7 @@ import { assertPermission, hasPermission } from "@/lib/auth/permissions";
 import { absencesDe } from "@/lib/services/steering/ialtair-presence";
 import { pluriel } from "@/lib/format/pluriel";
 import { normaliser } from "@/lib/ialtair/texte";
-import { weekOf } from "@/lib/reports/period";
+import { addDaysIso, weekOf } from "@/lib/reports/period";
 import { lirePeriode, nbJours, nomJour, type PeriodeLue } from "@/lib/ialtair/periode";
 import { chiffre, evolution, heures, minuscule, type Bloc, type Constat } from "@/lib/ialtair/reponse";
 import {
@@ -197,13 +197,22 @@ export function produitDemande(texte: string): string | null {
     /(?:prix|tarif)(?: d achat)? (?:du|de la|de l|des|d un|d une|de|d) (.+)$|(?:combien (?:coute(?:nt)?|coutai(?:t|ent)|valai(?:t|ent))|a combien (?:est|sont|etai(?:t|ent)))(?: (?:le|la|les|l|un|une))? (.+)$|(?:moins cher|meilleur prix)(?: pour| sur| du| de la| des| de)?(?: le| la| les| l)? (.+)$/.exec(
       texte,
     );
-  const brut = m?.[1] ?? m?.[2] ?? m?.[3];
+  // « La viande coûte combien ? », « chez qui j'achète la farine ? » : le produit est ailleurs dans la phrase.
+  const n = m
+    ? null
+    : (/^(?:et )?(?:le |la |les |l )(.+?) (?:coute(?:nt)?|valent|vaut|est a|sont a) combien(?= |$)/.exec(texte) ??
+      /(?<= |^)(?:chez qui|a qui|ou) (?:est ce que )?(?:je |j |on )(?:\w+ ){0,2}(?:achete|prends?|commande)(?: t on| je)? (?:du |de la |de l |des |le |la |les |l )(.+)$/.exec(
+        texte,
+      ));
+  // « J'achète le beurre à combien ? »
+  const achete = /(?<= |^)(?:achete|paye|paie|achetons)s? (?:le |la |les |l |mon |ma |mes )(.+?) (?:a )?combien(?= |$)/;
+  const brut = m?.[1] ?? m?.[2] ?? m?.[3] ?? n?.[1] ?? (m ? null : achete.exec(texte)?.[1]);
   if (!brut) return null;
   const net = brut
     .replace(/^(?:kilos?|kg|litres?|pieces?|bouteilles?|prix) (?:de |du |d |des |de la |de l )/, "")
     .replace(/ (?:depuis|sur|au cours)(?= |$).*$/, "")
     .replace(
-      / (?:(?:a|ont) t (?:il|elle|ils|elles)|a (?:augmente|baisse|monte)|augmente|baisse|monte|est (?:en hausse|en baisse|stable)|evolution|chez|cette|ce|hier|il y a|l an|l annee|en (?:20\d\d|janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre)|au mois|la semaine|le mois|en ce moment|aujourd hui|actuellement|au kilo|le kilo|maintenant).*$/,
+      / (?:(?:a|ont) t (?:il|elle|ils|elles)|(?:a |ont )(?:augmente|baisse|monte|bouge|change|pris)|augmente|baisse|monte|est (?:en hausse|en baisse|stable)|evolution|chez|cette|ce|hier|il y a|l an|l annee|en (?:20\d\d|janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre)|au mois|la semaine|le mois|en ce moment|aujourd hui|actuellement|au kilo|le kilo|maintenant).*$/,
       "",
     )
     .trim();
@@ -302,6 +311,49 @@ export const livraisons: Reponseur = async (d) => {
   if (filtre?.inconnu) return fournisseurInconnu("livraisons", d, filtre.inconnu);
   const chez = filtre?.fournisseurs ?? [];
   const p = d.periode;
+  // « J'ai reçu quoi aujourd'hui ? » : les commandes réceptionnées, gardées 14 jours par la page.
+  if (
+    /(?<= |^)(?:j ai|on a|ai je|a t on|nous avons|qui a ete|a ete|ont ete) (?:\w+ ){0,2}(?:recue?s?|livree?s?)(?= |$)/.test(
+      d.texte,
+    )
+  ) {
+    const recues = days
+      .filter((j) => !p || (j.day >= p.entiere.from && j.day <= p.entiere.to))
+      .flatMap((j) => j.orders.filter((o) => o.state === "recue").map((o) => ({ ...o, jour: j.day })))
+      .filter((o) => !chez.length || chez.includes(o.supplierName));
+    const vieux = !!p && p.entiere.from < addDaysIso(d.today, -14);
+    const enCours = days
+      .flatMap((j) => j.orders)
+      .filter((o) => o.state === "aujourdhui" || o.state === "en_retard")
+      .filter((o) => !chez.length || chez.includes(o.supplierName)).length;
+    return blocChiffres("livraisons", d, p, {
+      titre: "Livraisons reçues",
+      texte: recues.length
+        ? `${pluriel(recues.length, "commande réceptionnée", "commandes réceptionnées")}${p ? "" : " ces 14 derniers jours"}.`
+        : `Aucune commande réceptionnée dans ALTAIR${p ? " sur cette période" : " ces 14 derniers jours"}.`,
+      chiffres: [],
+      certitude: vieux ? "partielle" : "sure",
+      sources: ["Achats › réceptions"],
+      ...(recues.length
+        ? {
+            tableau: {
+              colonnes: ["Fournisseur", "Reçue le"],
+              lignes: recues.slice(0, LIGNES_MAX).map((o) => [o.supplierName, frDate(o.jour)]),
+            },
+          }
+        : {}),
+      aSavoir: [
+        ...(enCours
+          ? [
+              `${pluriel(enCours, "commande prévue", "commandes prévues")} aujourd'hui ou en retard, pas encore reçue${enCours > 1 ? "s" : ""}.`,
+            ]
+          : []),
+        "Une livraison jamais enregistrée comme reçue n'apparaît pas ici.",
+        ...(vieux ? ["Je ne lis que les réceptions des 14 derniers jours."] : []),
+      ],
+      liens: [{ href: "/achats/receptions", label: "Voir les réceptions" }],
+    });
+  }
   const attendues = days
     .flatMap((j) => j.orders.map((o) => ({ ...o, jour: j.day })))
     .filter((o) => o.state !== "recue" && (!chez.length || chez.includes(o.supplierName)))

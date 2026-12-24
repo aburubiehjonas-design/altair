@@ -142,7 +142,8 @@ const JOUR_SANS_AN = new RegExp(`(?<= |^)((?:1er|\\d{1,2}) (?:${M}))(?! (?:20)?\
 export function lirePeriode(texte: string, today: string, futur = false): PeriodeLue | null {
   if (AN_DERNIER.test(texte) && texte.search(JOUR_SANS_AN) >= 0 && !/(?<= |^)(?:que|qu|rapport|contre) /.test(texte))
     return lirePeriode(texte.replace(AN_DERNIER, "").replace(JOUR_SANS_AN, `$1 ${annee(today) - 1}`), today, futur);
-  const q = ` ${texte} `;
+  // « Le plat du jour » est un produit, pas aujourd'hui.
+  const q = ` ${texte.replace(/(?<= |^)(plats?|formules?|menus?) du jour(?= |$)/g, "$1")} `;
   const has = (re: string) => new RegExp(` (?:${re})(?= )`).exec(q);
   const hier = addDaysIso(today, -1);
   const faire = (nature: Nature, entiere: Period, dit: string): PeriodeLue => {

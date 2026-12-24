@@ -205,8 +205,15 @@ export const ca: Reponseur = async (d) => {
     .filter((x) => x !== null)
     .map((t) => `CA HT ${t}.`);
   // Comparaison demandée (« on fait plus que l'an dernier ? ») : elle est la réponse, donc dans la phrase principale.
+  // « Meilleur que celui d'avant » : la période d'avant est déjà celle de la comparaison.
+  const avantDemande =
+    /(?<= |^)(?:que|qu) (?:celui|celle|le|la|ceux|l)? ?(?:mois |semaine |jour |annee )?(?:d avant|precedente?)(?= |$)/.test(
+      d.texte,
+    );
   const verdict =
-    d.contre && !absent(v.ca) ? evolution(v.ca, avant.ca, avecDates(minuscule(c.avantDit), c.avant)) : null;
+    (d.contre || avantDemande) && !absent(v.ca)
+      ? evolution(v.ca, avant.ca, avecDates(minuscule(c.avantDit), c.avant))
+      : null;
   if (verdict) points.shift();
   // Comparaison à l'an dernier : déjà calculée, elle passe devant.
   else if (
