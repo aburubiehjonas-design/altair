@@ -1,7 +1,8 @@
 "use client";
 import { trouve } from "@/lib/format/sans-accent";
-import { memo, useCallback, useEffect, useMemo, useState } from "react";
-import { useStored, writeStored } from "@/lib/react/use-stored";
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useChanged } from "@/lib/react/use-changed";
+import { readStored, useStored, writeStored } from "@/lib/react/use-stored";
 import { Search } from "lucide-react";
 import { saveCountsAction, type StockState } from "../../actions";
 import { OfflineNotice, useOfflineQueue } from "@/components/purchasing/offline-queue";
@@ -11,7 +12,14 @@ import { cn } from "@/components/ui/cn";
 import { D, Money, formatEUR } from "@/lib/finance";
 import { INVENTORY_GROUPS } from "@/lib/stock/inventory-groups";
 import { compareZones, zoneOf } from "@/lib/stock/storage-zones";
-import { setZoneAction } from "../../actions";
+import {
+  pendingCountDraft,
+  readCountDraft,
+  sameEntry,
+  writeCountDraft,
+  type CountEntries,
+  type CountEntry as Entry,
+} from "@/lib/stock/count-draft";
 import { BarcodeScan } from "@/components/stock/barcode-scan";
 import { frNum, isNum, normNum, packTotal, splitPacks } from "@/lib/ui/quantity-input";
 import { useKeptSubmit } from "@/components/ui/kept-submit";
@@ -39,21 +47,13 @@ export type CountRow = {
   /** Code-barres normalisé du produit (scan). */
   barcode: string | null;
 };
-type Entry = { packs: string; units: string };
 
 const idle: StockState = { status: "idle", message: null };
 const storageKey = (id: string) => `altair.inventaire.${id}`;
 
-function parseBackup(raw: string | null): Record<string, Entry> | null {
-  try {
-    return raw ? (JSON.parse(raw) as Record<string, Entry>) : null;
-  } catch {
-    return null;
-  }
-}
-function writeBackup(id: string, v: Record<string, Entry> | null) {
-  // Stockage indisponible : la sauvegarde locale est un confort, writeStored l'ignore.
-  writeStored(storageKey(id), v ? JSON.stringify(v) : null);
+/** Met à jour les saisies gardées sur l'appareil (stockage indisponible : ignoré, la sauvegarde est un confort). */
+function keepOnDevice(id: string, change: (kept: CountEntries) => CountEntries) {
+  writeStored(storageKey(id), writeCountDraft(change(readCountDraft(readStored(storageKey(id))))));
 }
 
 /** « · » devant chaque information sauf la première (classe sur l'élément : une règle « span + span » ralentit toute l'appli). */
@@ -74,17 +74,6 @@ export function CountForm({
   // comptés sur cet appareil y sont rangés à l'enregistrement, sans liste déroulante par ligne.
   const [here, setHere] = useState("");
   const noZone = rows.filter((r) => !r.zone).length;
-  const storeZones = () => {
-    if (!here) return;
-    for (const r of rows)
-      if (!r.zone && touched.has(r.itemId)) {
-        const f = new FormData();
-        f.set("id", r.itemId);
-        f.set("zone", here);
-        // Rangement de confort : sans réseau, il se refera au prochain comptage.
-        void setZoneAction(f).catch(() => {});
-      }
-  };
   const offline = useOfflineQueue(`inventaire.${id}`, saveCountsAction);
   // AC-08 : le service worker garde cette page d'inventaire pour la rouvrir sans réseau (public/sw.js).
   useEffect(() => {
@@ -108,16 +97,15 @@ export function CountForm({
   const [entries, setEntries] = useState<Record<string, Entry>>(initial);
   // Saisie non enregistrée retrouvée sur cet appareil (onglet fermé, batterie…), lue une fois à l'ouverture.
   const storedBackup = useStored(storageKey(id));
-  const [handled, setHandled] = useState(false);
-  const backup = useMemo(() => {
-    const b = parseBackup(storedBackup);
-    return !handled && b && JSON.stringify(b) !== JSON.stringify(initial) ? b : null;
-  }, [storedBackup, handled, initial]);
   const [cat, setCat] = useState<string>("");
   // Comptage zone par zone dès qu'un produit a une zone (chambre froide, réserve, bar, cave…).
   const byZone = rows.some((r) => r.zone);
   // Seuls les produits touchés sur cet appareil sont envoyés : deux personnes comptent deux zones sans s'écraser.
   const [touched, setTouched] = useState<Set<string>>(() => new Set());
+  const backup = useMemo(
+    () => pendingCountDraft(readCountDraft(storedBackup), initial, touched),
+    [storedBackup, initial, touched],
+  );
   const [q, setQ] = useState("");
   const [onlyTodo, setOnlyTodo] = useState(false);
   const [scan, setScan] = useState<{ tone: "success" | "warning"; text: string } | null>(null);
@@ -136,9 +124,24 @@ export function CountForm({
     setScan({ tone: "success", text: `${r.name} : saisissez la quantité comptée.` });
   };
 
+  // Après un enregistrement réussi, ce qui vient de partir n'est plus « à envoyer » : le renvoyer au prochain enregistrement
+  // écraserait la correction d'un collègue. Une quantité changée pendant l'envoi reste à envoyer.
+  const [sent, setSent] = useState<CountEntries>({});
+  const lastSent = useRef<CountEntries>({});
+  const markSent = () => {
+    const now = Object.fromEntries([...touched].map((i) => [i, entries[i] ?? EMPTY_ENTRY]));
+    lastSent.current = now;
+    setSent(now);
+  };
+  const stateChanged = useChanged(s);
+  const queueChanged = useChanged(offline.sent);
+  if ((stateChanged && s.status === "success") || (queueChanged && offline.sent?.status === "success"))
+    setTouched((t) => new Set([...t].filter((i) => !(i in sent) || !sameEntry(entries[i], sent[i]))));
   useEffect(() => {
-    if (s.status === "success") writeBackup(id, null);
-  }, [s, id]);
+    if (s.status !== "success" && offline.sent?.status !== "success") return;
+    const done = lastSent.current;
+    keepOnDevice(id, (kept) => Object.fromEntries(Object.entries(kept).filter(([i, e]) => !sameEntry(e, done[i]))));
+  }, [s, offline.sent, id]);
 
   // Fonction stable : une ligne mémorisée (CountLine) ne se redessine que si SA saisie change. Avec 1 000 produits,
   // redessiner toute la liste à chaque chiffre tapé prenait jusqu'à 0,9 s par touche sur un téléphone moyen (audit 23/12).
@@ -146,9 +149,9 @@ export function CountForm({
     (itemId: string, patch: Partial<Entry>) => {
       setTouched((t) => (t.has(itemId) ? t : new Set(t).add(itemId)));
       setEntries((v) => {
-        const next = { ...v, [itemId]: { ...(v[itemId] ?? { packs: "", units: "" }), ...patch } };
-        writeBackup(id, next);
-        return next;
+        const entry = { ...(v[itemId] ?? EMPTY_ENTRY), ...patch };
+        keepOnDevice(id, (kept) => ({ ...kept, [itemId]: entry }));
+        return { ...v, [itemId]: entry };
       });
     },
     [id],
@@ -193,12 +196,9 @@ export function CountForm({
     const ids = rows.filter((r) => !r.unitPrice && totalOf(r) !== null).map((r) => r.itemId);
     if (!ids.length) return;
     setTouched((t) => new Set([...t, ...ids]));
-    setEntries((v) => {
-      const next = { ...v };
-      for (const i of ids) next[i] = { packs: "", units: "" };
-      writeBackup(id, next);
-      return next;
-    });
+    const emptied = Object.fromEntries(ids.map((i) => [i, EMPTY_ENTRY]));
+    setEntries((v) => ({ ...v, ...emptied }));
+    keepOnDevice(id, (kept) => ({ ...kept, ...emptied }));
   };
   const eur = (d: D) => formatEUR(Money.of(d.toDecimalPlaces(2, D.ROUND_HALF_UP).toFixed(2)));
   const needle = q.trim().toLowerCase();
@@ -223,13 +223,14 @@ export function CountForm({
     <form
       action={a}
       onSubmit={(e) => {
+        markSent();
         if (offline.keepIfOffline(e)) return;
-        storeZones();
         aSubmit(e);
       }}
       className="space-y-4"
     >
       <input type="hidden" name="id" value={id} />
+      {here && <input type="hidden" name="zone" value={here} />}
       <OfflineNotice queue={offline} what="le comptage" />
       {rows
         .filter((r) => touched.has(r.itemId))
@@ -245,11 +246,8 @@ export function CountForm({
               type="button"
               size="sm"
               onClick={() => {
-                setEntries(backup);
-                setTouched(
-                  new Set(Object.keys(backup).filter((k) => JSON.stringify(backup[k]) !== JSON.stringify(initial[k]))),
-                );
-                setHandled(true);
+                setEntries((v) => ({ ...v, ...backup }));
+                setTouched((t) => new Set([...t, ...Object.keys(backup)]));
               }}
             >
               Reprendre cette saisie
@@ -258,10 +256,9 @@ export function CountForm({
               type="button"
               size="sm"
               variant="ghost"
-              onClick={() => {
-                writeBackup(id, null);
-                setHandled(true);
-              }}
+              onClick={() =>
+                keepOnDevice(id, (kept) => Object.fromEntries(Object.entries(kept).filter(([i]) => !(i in backup))))
+              }
             >
               L&apos;ignorer
             </Button>

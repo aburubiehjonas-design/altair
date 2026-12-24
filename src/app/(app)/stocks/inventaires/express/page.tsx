@@ -119,7 +119,7 @@ export default async function ExpressCountPage({
                       name={`q:${i.itemId}`}
                       inputMode="decimal"
                       autoComplete="off"
-                      placeholder="0"
+                      placeholder="—"
                       className="w-24 text-right"
                       aria-label={`Quantité comptée de ${i.name} (${i.unit})`}
                     />
