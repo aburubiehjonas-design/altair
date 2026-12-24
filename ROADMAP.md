@@ -1,6 +1,6 @@
 # Feuille de route
 
-**24/12/2026 (v0.1390)** : Registre de sécurité et DUERP (audit 360°, chantier 06, tour 24) : pages trois à cinq fois plus légères, formulaires préparés à leur ouverture.
+**24/12/2026 (v0.1369)** : Registre de sécurité et DUERP (audit 360°, chantier 06, tour 24) : pages trois à cinq fois plus légères, formulaires préparés à leur ouverture.
 
 **24/12/2026 (v0.1340)** : Aide, audit 360°, tour 26 : 6 guides, nouveautés 0.1290 à 0.1314 relues.
 **24/12/2026 (v0.1342)** : Rappels de sécurité (audit 360°, chantier 06, tour 23) : action de prévention annoncée à l'avance, moyen de secours jamais contrôlé rappelé.
