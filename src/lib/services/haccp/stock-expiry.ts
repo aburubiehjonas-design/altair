@@ -12,6 +12,7 @@ import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { D } from "@/lib/finance";
 import { writeAudit } from "@/lib/services/core/audit";
+import { closeForSettledLotsTx } from "@/lib/services/haccp/haccp-corrective";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { stockLevels } from "@/lib/services/purchasing/products";
 import { getRotationSettings } from "@/lib/services/purchasing/theoretical-stock";
@@ -172,6 +173,7 @@ export async function closeExpiryLot(ctx: AccessContext, id: string, reason: str
       .where(and(eq(L.id, id), isNull(L.closedAt)))
       .returning({ id: L.id });
     if (!r.length) throw new ExpiryError("Ce lot est déjà clos.");
+    await closeForSettledLotsTx(tx, ctx, [id], closeReasonLabel(reason));
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
       userId: ctx.userId,

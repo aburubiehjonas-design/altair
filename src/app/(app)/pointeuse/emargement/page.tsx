@@ -133,7 +133,12 @@ export default async function EmargementPage({
                   hidden={{ establishmentId: est.id, day }}
                   submit={`Accepter les ${b.pendingOffline}`}
                   pending="Un instant…"
-                  confirm="Accepter tous les pointages faits hors ligne ce jour-là ? Ils compteront dans les heures. Chacun reste visible et peut être annulé avec un motif."
+                  confirm={{
+                    message:
+                      "Accepter tous les pointages faits hors ligne ce jour-là ? Ils compteront dans les heures. Chacun reste visible et peut être annulé avec un motif.",
+                    confirmLabel: "Accepter",
+                    danger: false,
+                  }}
                   buttonClass="mt-2 inline-flex min-h-10 items-center rounded-btn border border-border bg-surface px-4 text-sm font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2 pointer-coarse:min-h-12"
                 />
               )}
