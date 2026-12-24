@@ -2,6 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] Audit 360°, chantier 17, Aide, lot 7 (v0.1081) : 8 guides, boutons cités vérifiés sur la page du guide. Reste : essai par de vrais salariés.
 - [x] Audit 360°, chantier 17, Aide, lot 6 (v0.1072) : recherche et 3 guides dans Mon espace, geste sans droit expliqué.
 - [x] Audit 360°, chantier 17, Aide, lot 5 (v0.1068) : 18 guides ajoutés, questions sans accent ni verbe mieux comprises.
 - [x] Audit 360°, chantier 12, tour 4, base (v0.1029, migration 0315) : prix d'un article au sachet accepté, journal de la plateforme lu sans tout relire, plus de liste recopiée à la main dans le schéma.

@@ -233,7 +233,7 @@ export const HACCP_GUIDES: readonly HelpGuide[] = [
       "Écrivez le nom du produit et sa température de départ.",
       "Choisissez votre méthode : cellule, bain glacé ou paliers.",
       "Touchez « Démarrer le refroidissement ».",
-      "Revenez noter la température pendant et à la fin : le but est de descendre de 63 °C à moins de 10 °C en 2 heures.",
+      "Revenez noter la température pendant et à la fin. Le but : passer de 63 °C à moins de 10 °C en 2 heures.",
     ],
     href: "/haccp/refroidissement",
     open: "Refroidissement rapide",
@@ -363,6 +363,9 @@ export const HACCP_GUIDES: readonly HelpGuide[] = [
     open: "Dossier HACCP",
     needs: ["haccp.view"],
     words: [
+      "inspecteur sanitaire",
+      "inspecteur hygiène",
+      "hygiène débarque",
       "imprimer les relevés",
       "contrôle d'hygiène",
       "contrôle",
@@ -499,6 +502,9 @@ export const HACCP_GUIDES: readonly HelpGuide[] = [
     open: "Heures et jours",
     needs: ["haccp.view", "haccp.manage"],
     words: [
+      "je ferme une semaine",
+      "fermé en août",
+      "vacances du restaurant",
       "on est fermé",
       "fermé le lundi",
       "restaurant fermé",

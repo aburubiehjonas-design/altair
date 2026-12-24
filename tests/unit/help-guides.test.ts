@@ -1,5 +1,5 @@
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { termForFigure } from "@/lib/help/figure-terms";
 import {
@@ -18,14 +18,6 @@ import {
   termsForPage,
 } from "@/lib/help";
 
-/** Tous les fichiers de l'interface, sauf l'aide elle-même (sinon un libellé inventé se validerait tout seul). */
-function files(dir: string): string[] {
-  return readdirSync(dir).flatMap((f) => {
-    const p = join(dir, f);
-    if (statSync(p).isDirectory()) return p.endsWith("lib/help") || p.endsWith("(app)/aide") ? [] : files(p);
-    return /\.tsx?$/.test(f) ? [p] : [];
-  });
-}
 const plain = (s: string) =>
   s
     .replace(/&apos;|&#39;|’/g, "'")
@@ -33,11 +25,52 @@ const plain = (s: string) =>
     .replace(/&laquo;|&raquo;/g, "")
     .replace(/\{" "\}/g, " ")
     .replace(/\s+/g, " ");
-const source = plain(
-  files("src")
-    .map((f) => readFileSync(f, "utf8"))
-    .join("\n"),
-);
+/** Un libellé cité seulement dans un commentaire du code n'est pas à l'écran. */
+const withoutComments = (s: string) => s.replace(/(^|[\s{(])\/\*[\s\S]*?\*\//g, "$1").replace(/(^|\s)\/\/ .*$/gm, "$1");
+
+type Source = { text: string; imports: string[] };
+const sources = new Map<string, Source>();
+/** Un fichier de l'interface et ce qu'il importe, sauf l'aide elle-même (un libellé inventé se validerait tout seul). */
+function load(file: string): Source {
+  const known = sources.get(file);
+  if (known) return known;
+  const raw = readFileSync(file, "utf8");
+  const imports = [...raw.matchAll(/(?:from|import\(|import)\s*"((?:@\/|\.)[^"]+)"/g)].flatMap(([, spec]) => {
+    const base = spec!.startsWith("@/") ? join("src", spec!.slice(2)) : join(dirname(file), spec!);
+    const found = [`${base}.tsx`, `${base}.ts`, join(base, "index.tsx"), join(base, "index.ts")].find(existsSync);
+    return found && !/lib\/(help|releases)/.test(found) ? [found] : [];
+  });
+  const s = { text: plain(withoutComments(raw)), imports };
+  sources.set(file, s);
+  return s;
+}
+const pagesUnder = (dir: string): string[] =>
+  readdirSync(dir).flatMap((f) => {
+    const p = join(dir, f);
+    return statSync(p).isDirectory() ? pagesUnder(p) : f === "page.tsx" ? [p] : [];
+  });
+/** Le texte d'une page, de ses sous-pages, de ses cadres et de tout ce qu'elles importent. */
+function screen(href: string): string {
+  const page = pageFile(href)!;
+  const queue = href === "/" ? [page] : pagesUnder(dirname(page));
+  for (let d = dirname(page); d.startsWith("src/app"); d = dirname(d))
+    if (existsSync(join(d, "layout.tsx"))) queue.push(join(d, "layout.tsx"));
+  const seen = new Set<string>();
+  for (let f = queue.pop(); f; f = queue.pop()) {
+    if (seen.has(f)) continue;
+    seen.add(f);
+    queue.push(...load(f).imports);
+  }
+  return [...seen].map((f) => load(f).text).join("\n");
+}
+/** Gestes qui se finissent sur une autre page, ouverte depuis celle du guide. */
+const NEXT_PAGE: Record<string, string> = {
+  "recevoir-une-livraison": "/achats/commandes",
+  "voir-les-hausses-de-prix": "/achats/reglages",
+  "envoyer-une-newsletter": "/marketing/[id]",
+  "lancer-une-carte-de-fidelite": "/carte/[code]",
+  "suivre-une-panne": "/maintenance/pannes/[id]",
+};
 
 const pageFile = (href: string) =>
   ["src/app/(app)", "src/app"].map((r) => join(r, href === "/" ? "" : href, "page.tsx")).find(existsSync) ?? null;
@@ -61,15 +94,15 @@ describe("aide : contenu exact", () => {
     }
   });
 
-  it("chaque libellé entre « » existe dans l'interface", () => {
-    const missing = HELP_GUIDES.flatMap((g) =>
-      [...g.steps, g.tip ?? ""]
-        .flatMap(quotedLabels)
-        .filter((l) => !NOT_LABELS.has(l) && !source.includes(plain(l)))
-        .map((l) => `${g.slug} : « ${l} »`),
-    );
+  it("chaque libellé entre « » est à l'écran de la page du guide, pas seulement ailleurs dans ALTAIR", () => {
+    const missing = HELP_GUIDES.flatMap((g) => {
+      const labels = [...g.steps, g.tip ?? ""].flatMap(quotedLabels).filter((l) => !NOT_LABELS.has(l));
+      if (!labels.length) return [];
+      const text = screen(g.href) + (NEXT_PAGE[g.slug] ? screen(NEXT_PAGE[g.slug]!) : "");
+      return labels.filter((l) => !text.includes(plain(l))).map((l) => `${g.slug} (${g.href}) : « ${l} »`);
+    });
     expect(missing).toEqual([]);
-  });
+  }, 60_000);
 
   it("chaque guide mène à une vraie page et demande le droit de cette page", () => {
     for (const g of HELP_GUIDES) {
