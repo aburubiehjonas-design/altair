@@ -219,8 +219,9 @@ export interface MonthAmount {
 
 /**
  * Montant à intégrer à la paie d'un mois, à partir des seuls titres VALIDÉS. Un titre « à vérifier » ou refusé ne compte
- * jamais. Deux titres du même type dont les périodes se chevauchent ne comptent qu'une fois (le plus ancien gardé) :
- * la détection les montre comme doublons.
+ * jamais, et n'écarte jamais un titre validé (C02-035). Deux titres validés du même type qui reviennent au même mois ne
+ * comptent qu'une fois (le plus ancien gardé) : la détection les montre comme doublons. Un titre annuel renouvelé quelques
+ * jours avant la fin du précédent garde donc ses propres mois.
  */
 export function monthAmount(
   passes: readonly TransportPass[],
@@ -231,8 +232,18 @@ export function monthAmount(
 ): MonthAmount {
   const rule = ruleFor(monthFirst(month), rules);
   const factor = partTimeFactor(contractWeekMin, fullTimeWeekMin);
-  const dup = new Set(duplicates(passes).map((d) => d.duplicateId));
-  const kept = passes.filter((p) => p.review === "valide" && !dup.has(p.id));
+  const valid = passes
+    .filter((p) => p.review === "valide")
+    .sort((a, b) => (a.coverStart < b.coverStart ? -1 : a.coverStart > b.coverStart ? 1 : 0));
+  const kept: TransportPass[] = [];
+  const costs = (p: TransportPass) => !passCostForMonth(p, month).isZero();
+  for (const p of valid) {
+    const twin = kept.some((k) => {
+      const d = duplicates([k, p])[0];
+      return d !== undefined && (d.reason === "meme_fichier" || (costs(k) && costs(p)));
+    });
+    if (!twin) kept.push(p);
+  }
   const lines = kept
     .map((p) => {
       const cost = passCostForMonth(p, month);
@@ -265,6 +276,9 @@ export function monthAmount(
 
 /* ------------------------------------------------------------------ Doublons et incohérences */
 
+/** Titres qui se remplacent l'un l'autre : tous les Navigo et Imagine R ; sinon, le même type. */
+const passFamily = (kind: string) => (kind.startsWith("navigo") || kind === "imagine_r" ? "idf" : kind);
+
 export interface PassIssue {
   passId: string;
   duplicateId: string;
@@ -273,7 +287,8 @@ export interface PassIssue {
 
 /**
  * Titres en double : même fichier déposé deux fois, ou deux titres du même type qui couvrent une même période (un
- * Navigo mois de mars saisi deux fois). Le plus récent est le doublon.
+ * Navigo mois de mars saisi deux fois). Le plus récent est le doublon. Un Navigo et un abonnement de train, ou un Navigo
+ * annuel et un Vélib', sont deux titres différents : chacun compte (C02-036).
  */
 export function duplicates(passes: readonly TransportPass[]): PassIssue[] {
   const live = passes.filter((p) => p.review !== "refuse");
@@ -288,6 +303,7 @@ export function duplicates(passes: readonly TransportPass[]): PassIssue[] {
       else if (
         passKindPeriod(a.kind) === passKindPeriod(b.kind) &&
         passKindPeriod(a.kind) !== "semaine" &&
+        passFamily(a.kind) === passFamily(b.kind) &&
         overlaps(a.coverStart, a.coverEnd, b.coverStart, b.coverEnd)
       )
         out.push({ passId: a.id, duplicateId: b.id, reason: "meme_periode" });
