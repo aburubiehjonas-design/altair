@@ -123,7 +123,8 @@ describe("un nom ne suffit pas toujours (C02-042)", () => {
     const signe = (core: string) => `Mme X ${imprime(core)} Le gérant Paul MARTIN`;
     // Son numéro est connu et ce n'est pas celui de la page.
     expect(lire([signe(inconnu1)], [{ ...chef, nir: "1700175999888" }])).toEqual([[null, "aucun"]]);
-    // Son numéro n'est pas saisi : le même nom sur deux numéros différents reste à vérifier.
+    // Son numéro n'est pas saisi : rien ne dit que ce soit le sien, donc à vérifier.
+    expect(lire([signe(inconnu1)], [chef])).toEqual([["chef", "verifier"]]);
     expect(lire([signe(inconnu1), signe(inconnu2)], [chef])).toEqual([
       ["chef", "verifier"],
       ["chef", "verifier"],
@@ -135,7 +136,7 @@ describe("un nom ne suffit pas toujours (C02-042)", () => {
     expect(lire(["Paul Durant, 3 cité Martin"], [chef])).toEqual([["chef", "verifier"]]);
     expect(lire(["Journal de paie, établi par Paul Martin"], [chef])).toEqual([["chef", "verifier"]]);
     // Son vrai bulletin, même s'il habite une rue à son nom.
-    expect(lire([`M. Paul MARTIN, 12 rue Paul Martin ${imprime(inconnu1)}`], [chef])).toEqual([["chef", "nom"]]);
+    expect(lire([`M. Paul MARTIN, 12 rue Paul Martin`], [chef])).toEqual([["chef", "nom"]]);
   });
 
   it("une page avec les numéros de plusieurs personnes n'est donnée à aucune", () => {

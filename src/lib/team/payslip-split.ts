@@ -161,7 +161,9 @@ export function matchPages(pageTexts: readonly string[], candidates: readonly Sp
         out.push({ page, employeeId: null, reason: "aucun", excerpt });
         return;
       }
-      const doubt = top < 3 || (known && nirs.length > 0) || isCollective(norm) || onlyInAddress(norm, c);
+      // Numéro imprimé mais absent des fiches : le nom peut être celui de la personne qui signe. Une fois le numéro
+      // saisi sur la fiche du salarié, ses bulletins sont reconnus sans vérification.
+      const doubt = top < 3 || nirs.some((n) => known || n.sure) || isCollective(norm) || onlyInAddress(norm, c);
       out.push({ page, employeeId: c.id, reason: doubt ? "verifier" : "nom", excerpt });
       return;
     }
