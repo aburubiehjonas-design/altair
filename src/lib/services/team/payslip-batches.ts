@@ -6,6 +6,7 @@
  * Réservé aux rôles qui voient les données sensibles (team.sensitive) : le PDF groupé montre la paie de toute l'équipe.
  * ALTAIR ne fait pas la paie et ne lit aucun montant. Le PDF d'origine est effacé dès la distribution ou l'annulation.
  */
+import { deMois } from "@/lib/home/dates";
 import { nomFichier } from "@/lib/format/sans-accent";
 import { createHash } from "node:crypto";
 import { and, desc, eq, gte, inArray, isNull, lte, or } from "drizzle-orm";
@@ -363,7 +364,7 @@ export async function distributePayslipBatch(
         await dispatchNotification(tx, ctx.organizationId, [e.userId], {
           category: "documents_rh",
           kind: "bulletin_disponible",
-          title: `Votre bulletin de paie de ${label} est disponible`,
+          title: `Votre bulletin de paie ${deMois(label)} est disponible`,
           body: "À retrouver dans Mon planning, rubrique Documents.",
           href: "/mon-planning/documents",
           email: false,

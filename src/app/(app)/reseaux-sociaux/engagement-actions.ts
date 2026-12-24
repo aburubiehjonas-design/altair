@@ -16,7 +16,7 @@ const str = (f: FormData, k: string) => String(f.get(k) ?? "");
 function fail(e: unknown): FormState {
   if (e instanceof SocialError || e instanceof PermissionDeniedError) return { status: "error", message: e.message };
   console.error("[réseaux sociaux]", e);
-  return { status: "error", message: "Erreur technique : rien n'a été envoyé." };
+  return { status: "error", message: "Erreur technique : rien n'a été envoyé. Réessayez dans un instant." };
 }
 function refresh() {
   for (const p of ["/reseaux-sociaux", "/instagram", "/facebook"]) revalidatePath(p, "layout");

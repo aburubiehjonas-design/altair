@@ -133,7 +133,7 @@ describe("registre de sécurité", () => {
 
   it("prochaine date impossible refusée avec un message, pas une erreur technique", async () => {
     const o = { establishmentId: est, kind: "controle" as const, topic: "gaz", performedOn: T };
-    await expect(addRegisterEntry(A.ctx, { ...o, nextDueOn: "2027-02-31" }, T)).rejects.toThrow(/Date invalide/);
+    await expect(addRegisterEntry(A.ctx, { ...o, nextDueOn: "2027-02-31" }, T)).rejects.toThrow(/Date incomplète/);
   });
 
   it("la cloche rappelle aussi un restaurant qui n'a que des lignes saisies, sans document ni DUERP", async () => {

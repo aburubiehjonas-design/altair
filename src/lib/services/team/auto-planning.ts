@@ -24,8 +24,8 @@ import { isCalendarDay } from "@/lib/format/date-heure";
 export class AutoPlanningError extends DomainError {}
 const isoDate = z
   .string()
-  .regex(/^\d{4}-\d{2}-\d{2}$/, "Date invalide")
-  .refine(isCalendarDay, "Date invalide");
+  .regex(/^\d{4}-\d{2}-\d{2}$/, "Date incomplète : choisissez le jour, le mois et l'année.")
+  .refine(isCalendarDay, "Date incomplète : choisissez le jour, le mois et l'année.");
 
 export type AutoPlanningProposal = AutoPlanningResult & {
   monday: string;

@@ -1,3 +1,4 @@
+import { deMois } from "@/lib/home/dates";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -58,7 +59,7 @@ export default async function MonthlyReportPage({
     <>
       <PageHeader
         eyebrow={`Marketing · ${est.name}`}
-        title={`Rapport de ${monthTitle(month)}`}
+        title={`Rapport ${deMois(monthTitle(month))}`}
         description={month === current ? "Mois en cours : les chiffres ne sont pas définitifs." : undefined}
         actions={<PrintButton />}
       />

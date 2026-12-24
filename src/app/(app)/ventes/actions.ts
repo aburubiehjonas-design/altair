@@ -1,4 +1,5 @@
 "use server";
+import { deMois } from "@/lib/home/dates";
 import { salesXlsxToCsv } from "@/lib/imports/sales-xlsx";
 import { PriceListError, readXlsxSheets } from "@/lib/imports/price-list";
 import { isCashpadSynthese, readCashpadSynthese } from "@/lib/imports/cashpad-synthese";
@@ -72,7 +73,7 @@ const monthLabel = (m: string) =>
     new Date(`${m}T00:00:00Z`),
   );
 function historyMessage(r: HistoryImportResult): string {
-  return `Export Cashpad reconnu (${r.reports.join(", ")}) : ${pluriel(r.months, "mois", "mois")} ${r.months > 1 ? "enregistrés" : "enregistré"} dans l'historique mensuel, de ${monthLabel(r.firstMonth)} à ${monthLabel(r.lastMonth)} (montants ${r.basis}). Ce sont des totaux par mois : ils servent aux comparaisons et ne sont jamais ajoutés aux ventes.`;
+  return `Export Cashpad reconnu (${r.reports.join(", ")}) : ${pluriel(r.months, "mois", "mois")} ${r.months > 1 ? "enregistrés" : "enregistré"} dans l'historique mensuel, ${deMois(monthLabel(r.firstMonth))} à ${monthLabel(r.lastMonth)} (montants ${r.basis}). Ce sont des totaux par mois : ils servent aux comparaisons et ne sont jamais ajoutés aux ventes.`;
 }
 
 export async function importSalesAction(_prev: ImportState, form: FormData): Promise<ImportState> {
@@ -237,7 +238,7 @@ export async function revertImportAction(_p: FormState, f: FormData): Promise<Fo
   } catch (e) {
     if (e instanceof SalesError || e instanceof PermissionDeniedError) return { status: "error", message: e.message };
     console.error("[ventes] annulation", e);
-    return { status: "error", message: "Erreur technique : rien n'a été annulé." };
+    return { status: "error", message: "Erreur technique : rien n'a été annulé. Réessayez dans un instant." };
   }
 }
 

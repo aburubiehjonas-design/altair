@@ -36,7 +36,7 @@ export default async function DatabaseSourcesPage() {
       <p className="mb-4 text-sm text-muted">{READ_ONLY_NOTE}</p>
       <div className="grid gap-6" data-db-sources>
         <Card>
-          <CardTitle hint="Logiciels branchés par les clients (Pennylane, caisse, Google…), toutes organisations. Aucun secret n'est lu.">
+          <CardTitle hint="Logiciels branchés par les clients (Pennylane, caisse, Google…), clients ouverts. Aucun secret n'est lu.">
             Connecteurs
           </CardTitle>
           {d.connectors.length ? (

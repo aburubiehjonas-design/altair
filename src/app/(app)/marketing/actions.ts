@@ -26,7 +26,10 @@ function fail(e: unknown): FormState {
     return { status: "error", message: [...new Set(e.issues.map((i) => i.message))].slice(0, 3).join(" · ") };
   if (e instanceof CampaignError || e instanceof PermissionDeniedError) return { status: "error", message: e.message };
   console.error("[marketing]", e);
-  return { status: "error", message: "Erreur technique : rien n'a été envoyé ni enregistré." };
+  return {
+    status: "error",
+    message: "Erreur technique : rien n'a été envoyé ni enregistré. Réessayez dans un instant.",
+  };
 }
 const input = (f: FormData): CampaignInput => ({
   establishmentId: str(f, "establishmentId"),

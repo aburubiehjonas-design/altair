@@ -25,7 +25,7 @@ export async function deleteCompanyAction(_p: DeleteCompanyState, f: FormData): 
     if (e instanceof ArchiveRequiredError) return { status: "error", message: e.message };
     if (e instanceof PermissionDeniedError) return { status: "error", message: DELETE_RIGHT_MESSAGE };
     console.error("[société] suppression", e);
-    return { status: "error", message: "Erreur technique : rien n'a été effacé." };
+    return { status: "error", message: "Erreur technique : rien n'a été effacé. Réessayez dans un instant." };
   }
   revalidatePath("/", "layout");
   redirect("/administration?supprime=societe");

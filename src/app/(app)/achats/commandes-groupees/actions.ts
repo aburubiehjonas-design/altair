@@ -22,7 +22,7 @@ function fail(e: unknown): FormState {
     return { status: "error", message: [...new Set(e.issues.map((i) => i.message))].slice(0, 3).join(" · ") };
   if (e instanceof OrderError || e instanceof PermissionDeniedError) return { status: "error", message: e.message };
   console.error("[commandes groupées]", e);
-  return { status: "error", message: "Erreur technique : rien n'a été enregistré." };
+  return { status: "error", message: "Erreur technique : rien n'a été enregistré. Réessayez dans un instant." };
 }
 const refresh = () => {
   revalidatePath("/achats/commandes-groupees", "layout");

@@ -6,6 +6,7 @@
  * exercice, régime). ALTAIR calcule les échéances depuis les réglages saisis et l'effectif tiré de l'équipe ;
  * une donnée absente donne « Donnée manquante », jamais une date inventée.
  */
+import { deMois } from "@/lib/home/dates";
 import { pluriel } from "@/lib/format/pluriel";
 import { vatPeriods, type VatRegime } from "@/lib/bank/cash-rules";
 import { addDays, addMonthsClamped } from "@/lib/finance/recurrence";
@@ -120,7 +121,7 @@ export function buildDeadlines(
           ...base,
           date: due,
           kind: "social",
-          title: `DSN et cotisations URSSAF (paie de ${monthName(addMonthsClamped(m, -1))})`,
+          title: `DSN et cotisations URSSAF (paie ${deMois(monthName(addMonthsClamped(m, -1)))})`,
           detail: `${pluriel(c.headcount, "salarié")} sous contrat aujourd'hui : DSN le ${day} du mois. Préparée par le cabinet de paie avec les éléments variables d'ALTAIR (Équipe › Paie).`,
           source: DSN_SOURCE,
         });
