@@ -25,7 +25,7 @@
 
 **24/12/2026 (v0.1249)** : Aide, audit 360°, tour 16 : une phrase simple sous chaque grand chiffre.
 **24/12/2026 (v0.1241)** : Sécurité (audit 360°, chantier 13, tour 16) : un téléphone perdu ne reçoit plus de notifications après un changement de mot de passe, connexion des applis Android jamais copiée.
-**24/12/2026 (v0.1300)** : Sécurité (audit 360°, chantier 13, tour 19) : le propriétaire est prévenu d'un accès de direction donné, et tout de suite pour chaque décision grave.
+**24/12/2026 (v0.1295)** : Sécurité (audit 360°, chantier 13, tour 19) : le propriétaire est prévenu d'un accès de direction donné, et tout de suite pour chaque décision grave.
 
 **24/12/2026 (v0.1243)** : Sécurité (audit 360°, chantier 13, tour 17) : alertes de mot de passe, d'e-mail ou de RIB changé envoyées tout de suite, même la nuit ; AltairPDF rapide même avec un fichier anormal.
 **24/12/2026 (v0.1248)** : Marketing (audit 360°, chantier 04, tour 17) : les pages du client n'annoncent un e-mail que s'il part, et une panne n'est plus présentée comme une absence.
