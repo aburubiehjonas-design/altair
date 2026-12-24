@@ -87,6 +87,7 @@ import { loadImageSafe } from "@/lib/images/safe-image";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { postWarningsUnchecked } from "@/lib/services/marketing/social-insights";
 import { DomainError } from "@/lib/errors";
+import { chacun } from "@/lib/ops/chacun";
 import { readyVideo } from "@/lib/services/marketing/social-video";
 
 export class SocialError extends DomainError {}
@@ -587,6 +588,13 @@ export async function saveMetaConnection(
     await dbx
       .insert(IC)
       .values({ organizationId: ctx.organizationId, establishmentId, provider: META_PROVIDER, ...values });
+  // Connexion retirée ou changée pendant la vérification (C12-036) : le dernier geste l'emporte.
+  const encore = and(
+    eq(IC.organizationId, ctx.organizationId),
+    eq(IC.provider, META_PROVIDER),
+    eq(IC.establishmentId, establishmentId),
+    eq(IC.secretEnc, values.secretEnc),
+  );
   let result: { ok: boolean; error: string | null };
   try {
     const v = await verifyPage(token, pageId, fetcher);
@@ -598,27 +606,12 @@ export async function saveMetaConnection(
         lastSyncAt: new Date(),
         publicConfig: { ...base, pageName: v.pageName, igUserId: v.igUserId, igUsername: v.igUsername },
       })
-      .where(
-        and(
-          eq(IC.organizationId, ctx.organizationId),
-          eq(IC.provider, META_PROVIDER),
-          eq(IC.establishmentId, establishmentId),
-        ),
-      );
+      .where(encore);
     result = { ok: true, error: null };
   } catch (e) {
     const error = e instanceof MetaError ? e.message : "Erreur technique pendant la vérification.";
     if (!(e instanceof MetaError)) console.error("[réseaux sociaux] vérification Meta", e);
-    await dbx
-      .update(IC)
-      .set({ status: "error", lastError: error })
-      .where(
-        and(
-          eq(IC.organizationId, ctx.organizationId),
-          eq(IC.provider, META_PROVIDER),
-          eq(IC.establishmentId, establishmentId),
-        ),
-      );
+    await dbx.update(IC).set({ status: "error", lastError: error }).where(encore);
     result = { ok: false, error };
   }
   await writeAudit(dbx, {
@@ -2055,7 +2048,7 @@ export async function runSocialPublisher(
     .orderBy(asc(P.scheduledAt))
     .limit(50);
   const out = { published: 0, waiting: 0, failed: 0 };
-  for (const p of due) {
+  const publier = async (p: (typeof due)[number]) => {
     const conn = await activeConnection(p.organizationId, p.establishmentId, dbx);
     const wait = async (msg: string) => {
       if (p.lastError !== msg) await dbx.update(P).set({ lastError: msg }).where(eq(P.id, p.id));
@@ -2063,22 +2056,22 @@ export async function runSocialPublisher(
     };
     if (!conn) {
       await wait(AWAITING_ACCESS);
-      continue;
+      return;
     }
     const reel = p.kind === "reel";
     if (reel && !p.videoToken) {
       await wait("Vidéo effacée ou incomplète : programmez-la de nouveau.");
-      continue;
+      return;
     }
     if (!reel && !p.hasImage && !p.mediaIds.length) {
       await wait(
         "Image pas encore dessinée : ouvrez le calendrier des réseaux sociaux sur un ordinateur ou une tablette pour la préparer.",
       );
-      continue;
+      return;
     }
     if (!appUrl) {
       await wait("Adresse publique du site inconnue (APP_URL) : Meta ne peut pas lire l'image.");
-      continue;
+      return;
     }
     const kind: Exclude<PostKind, "reel"> = isPostKind(p.kind) && p.kind !== "reel" ? p.kind : "post";
     const count = p.mediaIds.length || 1;
@@ -2137,7 +2130,7 @@ export async function runSocialPublisher(
         })
         .where(eq(P.id, p.id));
       out.waiting++;
-      continue;
+      return;
     }
     const attempts = p.attempts + 1;
     const allDone = p.networks.every((n) => external[n]);
@@ -2183,7 +2176,11 @@ export async function runSocialPublisher(
         console.error("[réseaux sociaux] notification", e);
       }
     }
-  }
+  };
+  // Une publication en échec inattendu ne retient pas celles des autres restaurants (C12-038).
+  const suite = chacun("publications");
+  for (const p of due) await suite.essayer(`publication ${p.id}`, () => publier(p), p.establishmentId);
+  suite.conclure();
   return out;
 }
 
