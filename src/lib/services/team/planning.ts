@@ -10,7 +10,7 @@ import { pluriel } from "@/lib/format/pluriel";
 import type { ABSENCE_KIND_CODES } from "@/lib/db/value-lists";
 type AbsenceKindCode = (typeof ABSENCE_KIND_CODES)[number];
 import { allFor } from "@/lib/db/concurrency";
-import { and, asc, eq, gte, inArray, isNull, lte, ne, or, sql, type SQL } from "drizzle-orm";
+import { and, asc, eq, gte, inArray, isNull, lte, ne, not, or, sql, type SQL } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { expectedShift } from "@/lib/services/team/expected-shifts";
@@ -748,7 +748,7 @@ async function fullWeek(ctx: AccessContext, establishmentId: string, anyDate: st
     asc(sql`lower(${schema.employees.lastName})`),
     asc(sql`lower(${schema.employees.firstName})`),
   ];
-  const [localEmps, shiftRows, edgeShifts, [week]] = await allFor(dbx, [
+  const [localEmps, shiftRows, edgeShifts, [week], idleRows] = await allFor(dbx, [
     () =>
       dbx
         .select()
@@ -791,7 +791,22 @@ async function fullWeek(ctx: AccessContext, establishmentId: string, anyDate: st
         .where(
           and(eq(schema.planningWeeks.establishmentId, establishmentId), eq(schema.planningWeeks.weekStart, monday)),
         ),
+    // Services d'un salarié absent toute la journée : affichés avec leur alerte, mais pas comptés (C02-048).
+    () =>
+      dbx
+        .select({ id: schema.shifts.id })
+        .from(schema.shifts)
+        .where(
+          and(
+            eq(schema.shifts.organizationId, ctx.organizationId),
+            eq(schema.shifts.establishmentId, establishmentId),
+            gte(schema.shifts.date, monday),
+            lte(schema.shifts.date, sunday),
+            not(expectedShift()),
+          ),
+        ),
   ]);
+  const idleShifts = new Set(idleRows.map((x) => x.id));
   const noteRows = await dbx
     .select()
     .from(schema.planningDayNotes)
@@ -844,7 +859,7 @@ async function fullWeek(ctx: AccessContext, establishmentId: string, anyDate: st
     const byDay = Object.fromEntries(days.map((d) => [d, own.find((c) => isActiveOn(c, d)) ?? null]));
     const contract = days.map((d) => byDay[d]).find(Boolean) ?? null;
     const empShifts = shiftRows.filter((s) => s.employeeId === e.id);
-    const minutes = empShifts.reduce((n, s) => n + workedMinutes(s), 0);
+    const minutes = empShifts.reduce((n, s) => n + (idleShifts.has(s.id) ? 0 : workedMinutes(s)), 0);
     const realMinutes = empShifts.reduce((n, s) => n + (realWorkedMinutes(s) ?? 0), 0);
     const meals = empShifts.reduce((n, s) => n + (s.validatedAt ? s.meals : 0), 0);
     const rate = hourlyRate(contract);
@@ -896,6 +911,7 @@ async function fullWeek(ctx: AccessContext, establishmentId: string, anyDate: st
           and(
             eq(schema.shifts.organizationId, ctx.organizationId),
             inArray(schema.shifts.employeeId, rowIds),
+            expectedShift(),
             gte(schema.shifts.date, addDays(monday, -77)),
             lte(schema.shifts.date, addDays(monday, -1)),
           ),
@@ -1043,6 +1059,8 @@ async function fullWeek(ctx: AccessContext, establishmentId: string, anyDate: st
       : ("brouillon" as "brouillon" | "publie" | "modifie"),
     publishedAt: week?.publishedAt ?? null,
     shiftCount: shiftRows.length,
+    /** Services laissés au planning d'un salarié absent toute la journée : affichés, jamais comptés. */
+    idleShifts,
     /** null = toutes les équipes (ou rien de publié) ; sinon les équipes publiées. */
     publishedTeams: week?.publishedAt ? (week.publishedTeams ?? null) : null,
     hasPublishedPdf: !!week?.publishedAt && !!week.publishedPdf,
@@ -1730,7 +1748,7 @@ export async function weekPerformance(
   const salesBy = new Map(sales.map((x) => [x.date, new D(x.ht)]));
   const rateOf = new Map(w.rows.map((r) => [r.employee.id, r.rate]));
   const days = w.days.map((date) => {
-    const list = w.rows.flatMap((r) => r.shifts).filter((x) => x.date === date);
+    const list = w.rows.flatMap((r) => r.shifts).filter((x) => x.date === date && !w.idleShifts.has(x.id));
     const planned = list.reduce((n, x) => n + workedMinutes(x), 0);
     const validated = list.filter((x) => x.validatedAt);
     const real = validated.reduce((n, x) => n + (realWorkedMinutes(x) ?? 0), 0);

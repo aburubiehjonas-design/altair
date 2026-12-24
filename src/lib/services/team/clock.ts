@@ -8,6 +8,7 @@ import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { and, asc, desc, eq, gte, inArray, isNull, lte, ne, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
+import { expectedShift } from "@/lib/services/team/expected-shifts";
 import { withoutTenant } from "@/lib/db/tenant";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import {
@@ -835,6 +836,7 @@ export async function clockDayRowsUnchecked(
         eq(schema.shifts.organizationId, ctx.organizationId),
         eq(schema.shifts.establishmentId, establishmentId),
         eq(schema.shifts.date, d),
+        expectedShift(),
       ),
     );
   const ids = [
@@ -983,6 +985,7 @@ export async function weekBoard(
       and(
         eq(schema.shifts.organizationId, ctx.organizationId),
         eq(schema.shifts.establishmentId, establishmentId),
+        expectedShift(),
         gte(schema.shifts.date, days[0]!),
         lte(schema.shifts.date, days[6]!),
       ),

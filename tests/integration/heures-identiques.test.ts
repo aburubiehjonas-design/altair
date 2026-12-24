@@ -4,17 +4,20 @@ import { and, eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { loadAccessContext } from "@/lib/services/core/access";
+import { weekBoard } from "@/lib/services/team/clock";
 import { grantEmployeeAccess } from "@/lib/services/team/employee-space";
 import { myMonthHours } from "@/lib/services/team/my-counters";
 import { payrollMonth } from "@/lib/services/team/payroll";
 import {
   createShift,
   cumulativeBalances,
+  getWeek,
   monthPlanningData,
   setAbsence,
   setWeekPublished,
   validateDay,
   validateShift,
+  weekPerformance,
 } from "@/lib/services/team/planning";
 import { presenceSheet } from "@/lib/services/team/presence-sheet";
 import { createEmployee } from "@/lib/services/team/team";
@@ -143,6 +146,17 @@ describe("mêmes heures partout", () => {
     expect(after).toMatchObject({ pay: 300, grid: "5h", planned: 300 });
     // Le cumul de l'année, gardé en mémoire, voit l'absence tout de suite.
     expect(after.cumul).not.toBe(before.cumul);
+
+    // Semaine du planning : le service reste affiché, avec son alerte, mais ses heures ne sont plus dans « Prévu ».
+    const week = await getWeek(A.ctx, est, "2026-07-06");
+    expect(week.rows[0]).toMatchObject({ minutes: 300 });
+    expect(week.rows[0]!.shifts).toHaveLength(2);
+    expect(week.plannedMinutes).toBe(300);
+    expect(week.alerts.some((x) => x.message.includes("malgré : Arrêt maladie"))).toBe(true);
+    const perf = await weekPerformance(A.ctx, est, "2026-07-06");
+    expect(perf.days.map((d) => d.plannedMinutes).slice(0, 2)).toEqual([300, 0]);
+    const board = await weekBoard(A.ctx, est, "2026-07-06");
+    expect(board.rows[0]!.cells.map((c) => c.planned).slice(0, 2)).toEqual([300, 0]);
 
     // « Valider la journée » n'en fait pas des heures travaillées.
     const validated = async (date: string) =>
