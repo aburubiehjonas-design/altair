@@ -84,7 +84,9 @@ export const MODULE_ROLES: readonly ModuleRoleDef[] = [
     label: "Finance",
     hint: "Pennylane, trésorerie, bénéfice",
     tone: "info",
-    read: ["finance.view", "bank.view", "sales.view", "purchases.view"],
+    // « expenses.view » (audit 360°, C08-080) : sans les charges, Mon argent, Bénéfice, Budget et cinq autres pages Finance
+    // refusaient de s'ouvrir. Les membres invités avant le reçoivent aussi (`effectivePermissions`).
+    read: ["finance.view", "bank.view", "sales.view", "purchases.view", "expenses.view"],
     edit: [
       "finance.view",
       "accounting.view",
@@ -93,6 +95,7 @@ export const MODULE_ROLES: readonly ModuleRoleDef[] = [
       "sales.view",
       "budget.manage",
       "purchases.view",
+      "expenses.view",
     ],
   },
 ];

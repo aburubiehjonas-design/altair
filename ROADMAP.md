@@ -4,8 +4,6 @@
 
 **24/12/2026 (v0.1270)** : Aide, audit 360°, tour 18 : une trentaine de cases difficiles expliquées par un « ? ».
 
-**24/12/2026 (v0.1262)** : Aide, audit 360°, tour 17 : les messages disent quoi faire ensuite.
-
 **24/12/2026 (v0.1221)** : Google : lien de réservation toujours à jour dans les actualités, réglages à plusieurs sans écrasement, fiche refusée dite « En erreur » dans Connexions.
 
 **24/12/2026 (v0.1238)** : Google : la fiche Google reliée complète le référencement (téléphone, site, description), fausses différences retirées, copie entre restaurants sans effacement.
@@ -14,6 +12,14 @@
 
 **24/12/2026 (v0.1228)** : Équipements et DUERP (audit 360°, chantier 06, tour 14) : périodicité prise en compte tout de suite, équipement renommé ou retiré, risque retiré par erreur remis.
 **24/12/2026 (v0.1233)** : HACCP, audit 360°, tour 15 : produits à jeter visibles sur la tablette, réponse aux rappels validée en un appui, non-conformités qui ouvrent le bon registre.
+**24/12/2026 (v0.1236)** : Réparations (audit 360°, chantier 06, tour 15) : page des coûts de l'année, avoir jamais pris pour une facture, facture jamais rattachée au hasard entre deux pannes.
+
+**24/12/2026 (v0.1245)** : Équipements et DUERP (audit 360°, chantier 06, tour 14) : périodicité prise en compte tout de suite, équipement renommé ou retiré, risque retiré par erreur remis.
+
+**24/12/2026 (v0.1238)** : Aide, audit 360°, tour 17 : les messages disent quoi faire ensuite.
+
+**24/12/2026 (v0.1249)** : Aide, audit 360°, tour 16 : une phrase simple sous chaque grand chiffre.
+**24/12/2026 (v0.1241)** : Sécurité (audit 360°, chantier 13, tour 16) : un téléphone perdu ne reçoit plus de notifications après un changement de mot de passe, connexion des applis Android jamais copiée.
 
 **24/12/2026 (v0.1198)** : HACCP, audit 360°, tour 14 : plan sanitaire validable avec une action corrective ouverte, plan du contrôleur scellé, rappel de lot et imports plus sûrs.
 
@@ -50,6 +56,8 @@
 **24/12/2026 (v0.1182)** : AltairPDF : signets, fichiers joints et champs à remplir gardés ; feuilles Excel larges sur une page ; scan en PowerPoint.
 
 **24/12/2026 (v0.1145)** : appli Pointeuse, tour 10 : l'émargement nomme les refus et garde la saisie.
+
+**24/12/2026 (v0.1242)** : appli Planning (Mon espace) : semaine lisible sur tablette, postes à pourvoir dans la vue Jour de l'équipe, lien des documents à signer, petit téléphone.
 
 **24/12/2026 (v0.1197)** : appli Planning (Mon espace) : un document envoyé par erreur se retire pendant 24 heures, message sans réseau sur les anciens iPhone.
 

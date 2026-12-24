@@ -1,3 +1,4 @@
+import { lienOuvrable } from "@/lib/auth/lien-ouvrable";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ChevronLeft, ChevronRight, Download, Lightbulb } from "lucide-react";
@@ -91,6 +92,8 @@ export default async function ResultatsPage({
   if (!est) return <EmptyState title="Aucun établissement" />;
   const { days, result: r } = await quizResults(s.ctx, est.id, isCalendarDay(sp.jour) ? sp.jour : null);
   const at = r ? days.indexOf(r.day) : -1;
+  // « Étapes » et « QCM » demandent le droit Administratif : pas d'onglet vers un refus (C08-081).
+  const canSteps = lienOuvrable(s.ctx, "/administratif/ventes/qcm") !== null;
   const link = (day: string) => `/administratif/ventes/resultats?e=${est.id}&jour=${day}`;
   const nav = (day: string | undefined, label: string, I: typeof ChevronLeft) =>
     day ? (
@@ -112,7 +115,8 @@ export default async function ResultatsPage({
       }
       est={est}
       ests={scope.establishments}
-      quiz
+      steps={canSteps}
+      quiz={canSteps}
       results
       actions={
         r && (
@@ -136,9 +140,11 @@ export default async function ResultatsPage({
         <EmptyState
           title="Pas encore de résultat"
           action={
-            <Link href={`/administratif/ventes/qcm?e=${est.id}`} className={linkButton("primary")}>
-              Préparer le QCM
-            </Link>
+            canSteps && (
+              <Link href={`/administratif/ventes/qcm?e=${est.id}`} className={linkButton("primary")}>
+                Préparer le QCM
+              </Link>
+            )
           }
         >
           Les notes arrivent ici dès qu&apos;un salarié a répondu dans Mon espace.

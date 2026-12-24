@@ -104,7 +104,7 @@ export function AvailabilityForm({
                 defaultValue={d.note ?? ""}
                 maxLength={200}
                 placeholder="Remarque"
-                className="h-9 min-w-0 flex-1"
+                className="h-9 min-w-[8rem] flex-1"
               />
             </div>
           </div>

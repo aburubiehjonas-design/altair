@@ -6,7 +6,7 @@
 import { chacun } from "@/lib/ops/chacun";
 import { pluriel } from "@/lib/format/pluriel";
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
-import { and, asc, desc, eq, exists, gte, inArray, isNull, lte, ne, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, exists, gte, inArray, isNotNull, isNull, lte, ne, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { expectedShift } from "@/lib/services/team/expected-shifts";
@@ -1073,6 +1073,34 @@ async function manualTarget(
   return { e, establishmentId: e.establishmentId };
 }
 
+/**
+ * Pointage changé après la validation des heures (AP-104) : elles ne bougent pas toutes seules, le responsable doit le savoir.
+ * Avant, un pointage hors ligne accepté le lendemain du report automatique ne changeait rien, sans un mot.
+ */
+export async function validatedHoursNotice(
+  ctx: AccessContext,
+  e: { employeeId: string; establishmentId: string; day: string },
+  dbx: DB = defaultDb,
+): Promise<string> {
+  assertPermission(ctx, "clock.manage");
+  const [s] = await dbx
+    .select({ id: schema.shifts.id })
+    .from(schema.shifts)
+    .where(
+      and(
+        eq(schema.shifts.organizationId, ctx.organizationId),
+        eq(schema.shifts.establishmentId, e.establishmentId),
+        eq(schema.shifts.employeeId, e.employeeId),
+        eq(schema.shifts.date, e.day),
+        isNotNull(schema.shifts.validatedAt),
+      ),
+    )
+    .limit(1);
+  return s
+    ? " Les heures de cette journée sont déjà validées et n'ont pas changé : rouvrez le shift dans Émargement pour les reprendre."
+    : "";
+}
+
 /** Pointage oublié, saisi par un responsable avec un motif. */
 export async function addManualEvent(
   ctx: AccessContext,
@@ -1152,6 +1180,7 @@ export async function cancelEvent(
       after: row,
     });
   });
+  return before;
 }
 
 /** Valide un pointage fait hors ligne : il compte alors dans les heures. */
@@ -1177,6 +1206,7 @@ export async function approveEvent(ctx: AccessContext, id: string, now: Date = n
       after: row,
     });
   });
+  return before;
 }
 
 /**
@@ -1242,7 +1272,7 @@ export async function applyToPlanning(
           {
             actualStart: parisHHMM(first.start),
             actualEnd: parisHHMM(last.end!),
-            actualBreakMinutes: Math.min(240, Math.max(0, span - worked)),
+            actualBreakMinutes: Math.max(0, span - worked),
             meals: ate ? Math.max(1, s.meals) : s.meals,
           },
           dbx,

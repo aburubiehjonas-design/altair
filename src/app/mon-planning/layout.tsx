@@ -109,8 +109,8 @@ export default async function MyPlanningAppLayout({ children }: { children: Reac
   return (
     <div className="min-h-dvh bg-canvas md:flex">
       <ManifestSync prefix="/mon-planning" />
-      {/* Tablette et ordinateur : menu à gauche. */}
-      <aside className="hidden md:sticky md:top-0 md:flex md:h-dvh md:w-56 md:shrink-0 md:flex-col md:border-r md:border-border md:bg-bg md:px-3 md:py-5 lg:w-60">
+      {/* Tablette et ordinateur : menu à gauche. Il défile sur un téléphone tourné : Déconnexion sortait de l'écran. */}
+      <aside className="hidden md:sticky md:top-0 md:flex md:h-dvh md:w-56 md:shrink-0 md:flex-col md:overflow-y-auto md:border-r md:border-border md:bg-bg md:px-3 md:pb-5 md:pt-[max(env(safe-area-inset-top),1.25rem)] lg:w-60">
         <div className="mb-6 flex items-center gap-2 px-2">
           <AltairMark className="h-8 w-8" title="ALTAIR" />
           <span className="whitespace-nowrap font-display text-base font-bold tracking-[-0.01em] text-fg">

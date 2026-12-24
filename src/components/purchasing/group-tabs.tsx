@@ -42,7 +42,8 @@ export async function PurchasingGroupTabs() {
         { href: "/achats/avoirs", label: "Avoirs" },
         { href: "/achats/prix/hausses", label: "Hausses de prix" },
         ...(can("purchases.approve") || can("budget.manage") ? [{ href: "/achats/budgets", label: "Budgets" }] : []),
-        { href: "/achats/etablissements", label: "Établissements" },
+        // La page compare aussi les pertes et les écarts de stock (C08-081).
+        ...(can("stock.view") ? [{ href: "/achats/etablissements", label: "Établissements" }] : []),
       ],
     },
   ];

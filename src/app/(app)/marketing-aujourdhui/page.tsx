@@ -271,7 +271,7 @@ export default async function MarketingTodayPage({
               Publicité : dépenses lues et budget prévu
             </Link>
           )}
-          {scope.establishments.length > 1 && (
+          {scope.establishments.length > 1 && hasPermission(s.ctx, "marketing.view") && (
             <Link
               href="/marketing-aujourdhui/campagnes"
               className="mb-4 flex min-h-11 items-center rounded-card border border-border bg-surface px-4 text-sm font-medium hover:bg-surface-2"
