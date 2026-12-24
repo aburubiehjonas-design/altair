@@ -10,7 +10,7 @@ import { DLC_TROP_LOIN, dlcTropLoin } from "@/lib/haccp/rules";
 import { allFor } from "@/lib/db/concurrency";
 import { and, asc, desc, eq, gte, inArray, isNull, or, sql } from "drizzle-orm";
 import { z } from "zod";
-import { isCalendarDay } from "@/lib/format/date-heure";
+import { fmtLabelTime, isCalendarDay } from "@/lib/format/date-heure";
 import { contient } from "@/lib/db/contient";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
@@ -33,21 +33,14 @@ import type { LabelPrint } from "@/lib/haccp/label-pdf";
 import { mergeAllergens } from "@/lib/recipes/allergens";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
+import { personNames } from "@/lib/haccp/prenoms";
 import { motifSaisi } from "@/lib/format/motif";
 
+/** Durées mémorisées sur un produit (mêmes bornes que la base). */
+const OPENED_MAX_DAYS = 60,
+  THAWED_MAX_DAYS = 30;
 const isUuid = (v: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
 const parisDay = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(d);
-const parisDateTime = (d: Date) =>
-  new Intl.DateTimeFormat("fr-FR", {
-    timeZone: "Europe/Paris",
-    day: "2-digit",
-    month: "2-digit",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-  })
-    .format(d)
-    .replace(",", "");
 const optText = (max: number) =>
   z
     .string()
@@ -231,18 +224,22 @@ export async function labelPreparers(ctx: AccessContext, establishmentId: string
       today: sql<boolean>`EXISTS (SELECT 1 FROM shifts s WHERE s.employee_id = "employees"."id" AND s.date = ${day}::date AND s.organization_id = ${ctx.organizationId})`,
     })
     .from(E)
-    .where(and(eq(E.organizationId, ctx.organizationId), eq(E.establishmentId, establishmentId), isNull(E.archivedAt)))
+    .where(
+      and(
+        eq(E.organizationId, ctx.organizationId),
+        // Prêté par un autre restaurant et au planning ici ce jour-là : il prépare aussi (C01-157).
+        or(
+          eq(E.establishmentId, establishmentId),
+          sql`EXISTS (SELECT 1 FROM shifts s WHERE s.employee_id = "employees"."id" AND s.establishment_id = ${establishmentId} AND s.date = ${day}::date AND s.organization_id = ${ctx.organizationId})`,
+        ),
+        isNull(E.archivedAt),
+      ),
+    )
     .orderBy(asc(E.firstName), asc(E.lastName));
+  const names = personNames(rows.map((r) => ({ id: r.id, first: r.firstName, last: r.lastName })));
   return rows
-    .map((r) => ({ id: r.id, name: preparerName(r.firstName, r.lastName), team: r.team, today: !!r.today }))
+    .map((r) => ({ id: r.id, name: names.get(r.id)!.slice(0, 80), team: r.team, today: !!r.today }))
     .sort((a, b) => Number(b.today) - Number(a.today) || a.name.localeCompare(b.name, "fr"));
-}
-
-/** « Max F. » : prénom et initiale du nom. */
-export function preparerName(firstName: string, lastName: string | null): string {
-  const f = firstName.trim(),
-    l = (lastName ?? "").trim();
-  return (l ? `${f} ${l.charAt(0).toUpperCase()}.` : f).slice(0, 80);
 }
 
 /* ──────────────── Impression ──────────────── */
@@ -390,6 +387,12 @@ export async function printKitchenLabel(
   const remember =
     data.remember && data.days !== null && data.kind !== "temoin" && data.days !== savedDays && data.days > 0;
   if (remember) assertPermission(ctx, "haccp.manage");
+  // Au-delà, la base refusait et l'écran disait « Erreur technique » (C01-148).
+  const maxSaved = data.kind === "production" ? 90 : data.kind === "decongelation" ? THAWED_MAX_DAYS : OPENED_MAX_DAYS;
+  if (remember && data.days! > maxSaved)
+    throw new HaccpError(
+      `Durée mémorisée : ${maxSaved} jours au plus. Décochez « Mémoriser » pour imprimer quand même cette étiquette.`,
+    );
 
   return dbx.transaction(async (tx) => {
     // Séquence du jour par établissement : verrou court pour que deux impressions simultanées n'aient pas le même lot.
@@ -491,6 +494,8 @@ export async function printKitchenLabel(
       lotNumber,
       dlc: dlc.dlc,
       capped: dlc.capped,
+      /** Étiquette saisie après coup, date limite déjà passée (C01-150). */
+      passed: data.kind !== "temoin" && dlc.dlc < today,
       copies: data.copies,
       format: data.format as LabelFormat,
     };
@@ -609,7 +614,7 @@ async function labelsForPrintUnchecked(
       productLabel: k.productLabel,
       lotNumber: k.lotNumber,
       supplierLot: k.supplierLot,
-      producedAt: parisDateTime(k.producedAt),
+      producedAt: fmtLabelTime(k.producedAt),
       dlc: k.dlc,
       service: k.service === "midi" ? "midi" : k.service === "soir" ? "soir" : null,
       quantity: k.quantity,
@@ -712,10 +717,10 @@ export async function saveShelfLife(ctx: AccessContext, input: z.input<typeof sh
   const d = shelfLifeSchema.parse(input);
   if (d.days === 0)
     throw new HaccpError("Durée de conservation : 1 jour au moins (laissez vide pour la saisir à l'impression).");
-  if (d.target === "item" && d.days !== null && d.days > 60)
-    throw new HaccpError("Après ouverture : 60 jours au plus.");
-  if (d.target === "thaw" && d.days !== null && d.days > 30)
-    throw new HaccpError("Après décongélation : 30 jours au plus.");
+  if (d.target === "item" && d.days !== null && d.days > OPENED_MAX_DAYS)
+    throw new HaccpError(`Après ouverture : ${OPENED_MAX_DAYS} jours au plus.`);
+  if (d.target === "thaw" && d.days !== null && d.days > THAWED_MAX_DAYS)
+    throw new HaccpError(`Après décongélation : ${THAWED_MAX_DAYS} jours au plus.`);
   return dbx.transaction(async (tx) => {
     if (d.target === "recipe") {
       const [r] = await tx

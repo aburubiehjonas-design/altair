@@ -1,3 +1,5 @@
+import { Pager } from "@/components/ui/pager";
+import { pageParam } from "@/lib/web/params";
 import { unitCount } from "@/lib/format/quantite";
 import { PHONE_CARDS_TROIS } from "@/components/ui/phone-cards";
 import type { Metadata } from "next";
@@ -29,6 +31,8 @@ const TAB_LABEL: Record<string, string> = {
   offert: "Offert client",
 };
 const reasonLabel = (c: string) => TAB_LABEL[c] ?? LOSS_REASONS.find((r) => r.code === c)?.label ?? c;
+/** Déclarations par page : une longue liste devenait interminable au téléphone. */
+const PAGE = 30;
 const MAIN = ["casse", "peremption", "repas_personnel", "offert"];
 
 /**
@@ -67,9 +71,14 @@ export default async function LossesPage({
     return `/stocks/pertes${p.size ? `?${p}` : ""}`;
   };
   const rows = losses.rows.filter((r) => !motif || r.loss.reason === motif);
-  const shownValue = Money.sum(
-    rows.filter((r) => !r.loss.cancelledAt && r.loss.value).map((r) => Money.of(r.loss.value!)),
-  );
+  // Une perte annulée ne compte plus : seule sur l'onglet, elle affichait « 0,00 € » au lieu de « Donnée manquante ».
+  const counted = rows.filter((r) => !r.loss.cancelledAt);
+  const valued = counted.filter((r) => r.loss.value);
+  const shownValue = Money.sum(valued.map((r) => Money.of(r.loss.value!)));
+  const unvalued = counted.length - valued.length;
+  const pages = Math.max(1, Math.ceil(rows.length / PAGE));
+  const page = pageParam(sp.p, pages);
+  const shown = rows.slice((page - 1) * PAGE, page * PAGE);
   return (
     <>
       <ModuleHeader title="Déclarations">
@@ -114,7 +123,7 @@ export default async function LossesPage({
         <p className="text-sm text-muted">
           Valeur HT de l&apos;onglet :{" "}
           <span className="num font-semibold text-fg">
-            {rows.some((r) => r.loss.value) ? formatEUR(shownValue) : "Donnée manquante"}
+            {valued.length ? formatEUR(shownValue) : "Donnée manquante"}
           </span>
         </p>
       </div>
@@ -150,7 +159,7 @@ export default async function LossesPage({
               </tr>
             </thead>
             <tbody>
-              {rows.map(({ loss, name, unit, establishmentName }) => (
+              {shown.map(({ loss, name, unit, establishmentName }) => (
                 <tr
                   key={loss.id}
                   className={`border-b border-border last:border-0 ${loss.cancelledAt ? "opacity-50" : ""}`}
@@ -193,7 +202,7 @@ export default async function LossesPage({
                     )}
                   </td>
                   <td className="px-3 py-3 text-right">
-                    {canManage && !loss.cancelledAt && <CancelLossForm id={loss.id} />}
+                    {canManage && !loss.cancelledAt && <CancelLossForm id={loss.id} name={name} />}
                   </td>
                 </tr>
               ))}
@@ -201,9 +210,21 @@ export default async function LossesPage({
           </table>
         </div>
       )}
-      {losses.unvalued > 0 && (
+      {pages > 1 && (
+        <Pager
+          className="mt-4"
+          page={page}
+          pages={pages}
+          label="Pages des déclarations"
+          href={(n) => {
+            const h = href(motif);
+            return n > 1 ? `${h}${h.includes("?") ? "&" : "?"}p=${n}` : h;
+          }}
+        />
+      )}
+      {unvalued > 0 && (
         <p className="mt-3 text-xs text-warning">
-          {pluriel(losses.unvalued, "perte")} sans prix connu, non valorisée{losses.unvalued > 1 ? "s" : ""}.
+          {pluriel(unvalued, "perte")} sans prix connu, non valorisée{unvalued > 1 ? "s" : ""}.
         </p>
       )}
       <p className="mt-3 text-xs text-muted">

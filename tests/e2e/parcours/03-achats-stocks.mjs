@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { BASE } from "../lib.mjs";
+import { acceptNextConfirm, BASE } from "../lib.mjs";
 
 /** Parcours e2e › Achats et stocks : fournisseurs, factures, inventaires, commandes, fiches techniques, mercuriales. Lancé par tests/e2e/smoke.mjs. */
 export default async function parcours({ step, shot, owner, state }) {
@@ -72,6 +72,7 @@ export default async function parcours({ step, shot, owner, state }) {
       .first()
       .waitFor();
     await shot(p, "11-inventaire");
+    acceptNextConfirm(p);
     await p.click("button:has-text('Supprimer ce brouillon')");
     await p.waitForURL(/\/stocks\/inventaires$/);
   });
@@ -147,6 +148,7 @@ export default async function parcours({ step, shot, owner, state }) {
     await p.locator("[data-scan-result]").getByText(`${name} : saisissez la quantité comptée.`).waitFor();
     await p.locator(`[aria-label="Quantité ${name}"]`).waitFor();
     await shot(p, "14b-inventaire-scan");
+    acceptNextConfirm(p);
     await p.click("button:has-text('Supprimer ce brouillon')");
     await p.waitForURL(/\/stocks\/inventaires$/);
     await p.goto(BASE + "/recherche?q=" + ean);

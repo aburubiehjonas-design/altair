@@ -75,7 +75,7 @@ export async function printLabelAction(_p: LabelPrintState, f: FormData): Promis
       const token = createPrintToken({ org: s.ctx.organizationId, ids: [r.id] });
       return {
         status: "success",
-        message: `Lot ${r.lotNumber} · ${r.kind === "decongelation" ? "à consommer jusqu'au" : "DLC"} ${frDay(r.dlc)}${r.capped ? " (date d'origine du fabricant, plus courte)" : ""} · ${r.copies} étiquette${r.copies > 1 ? "s" : ""}`,
+        message: `Lot ${r.lotNumber} · ${r.kind === "decongelation" ? "à consommer jusqu'au" : r.kind === "temoin" ? "à garder jusqu'au" : "DLC"} ${frDay(r.dlc)}${r.capped ? " (date d'origine du fabricant, plus courte)" : ""} · ${r.copies} étiquette${r.copies > 1 ? "s" : ""}${r.passed ? " · Date déjà dépassée : s'il en reste, jetez-le." : ""}`,
         link: `/haccp/etiquettes/pdf?ids=${r.id}`,
         linkLabel: r.id,
         pdf: `/haccp/etiquettes/pdf?ids=${r.id}`,
