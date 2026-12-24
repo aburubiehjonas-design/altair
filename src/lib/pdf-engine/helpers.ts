@@ -8,6 +8,7 @@ import { PDFArray, PDFDict, PDFDocument, PDFName, PDFStream, type PDFRef } from 
 import { cleanJpeg, cleanPhotos } from "./photo-metadata";
 import { completePng, loadImageSafe, readImageHeader } from "@/lib/images/safe-image";
 import { pdfLibCanLoad } from "@/lib/files/pdf-sandbox";
+import { tooManyAnnots } from "./stream-bytes";
 import { PdfEngineError, runEngine } from "./exec";
 import { ensureSize, jpegOrientation } from "./geometry";
 import { IMAGE_MAX_PIXELS, IMAGE_MAX_SIDE, RENDER_MAX_PIXELS, RENDER_MAX_SIDE, TIFF_MAX_PAGES } from "./limits";
@@ -111,6 +112,8 @@ export async function withPdfLib(
   } catch {
     throw new PdfEngineError("Ce PDF a une structure que l'éditeur ne sait pas lire : essayez d'abord « Réparer ».");
   }
+  if (tooManyAnnots(doc))
+    throw new PdfEngineError("Ce PDF contient trop de liens et de notes : découpez-le, puis traitez chaque partie.");
   doc.getPages().forEach(ensureSize);
   await edit(doc);
   const out = join(dir, `edit-${randomBytes(6).toString("hex")}.pdf`);

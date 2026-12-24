@@ -19,6 +19,7 @@ import {
 } from "pdf-lib";
 import { pdfLibCanLoad } from "@/lib/files/pdf-sandbox";
 import type { PreparedPdf } from "./prepare";
+import { tooManyAnnots } from "./stream-bytes";
 
 /** Position dans une page : les paramètres qui suivent la page dans une destination PDF (« XYZ 0 700 null »). */
 type Spot = { page: number; view: (string | number | null)[] };
@@ -303,7 +304,7 @@ export async function guideOf(p: PreparedPdf): Promise<Guide | null> {
   const bytes = await readFile(p.path);
   if (bytes.length > MAX_BYTES || !pdfLibCanLoad(bytes)) return null;
   const doc = await PDFDocument.load(bytes, { updateMetadata: false }).catch(() => null);
-  if (!doc) return null;
+  if (!doc || tooManyAnnots(doc)) return null;
   const guide = readGuide(doc);
   return guide.marks.length || guide.names.size || guide.links.size || guide.lang ? guide : null;
 }
@@ -314,6 +315,7 @@ export async function carryGuide(file: string, parts: Part[]): Promise<boolean> 
   if (bytes.length > MAX_BYTES || !pdfLibCanLoad(bytes)) return false;
   const doc = await PDFDocument.load(bytes, { updateMetadata: false }).catch(() => null);
   if (!doc || doc.getPageCount() !== parts.reduce((n, p) => n + p.pages.length, 0)) return false;
+  if (tooManyAnnots(doc)) return false;
   applyGuide(doc, parts);
   applyLayers(doc);
   await writeFile(file, await doc.save({ useObjectStreams: true, updateFieldAppearances: false }));

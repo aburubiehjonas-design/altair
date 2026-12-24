@@ -9,6 +9,7 @@
 import { randomBytes } from "node:crypto";
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import { setImmediate } from "node:timers/promises";
 import {
   PDFArray,
   PDFDict,
@@ -25,9 +26,11 @@ import { PdfEngineError, runEngine } from "./exec";
 import { ensureSize } from "./geometry";
 import { renderPage, writeWorkPng } from "./page-raster";
 import { splitPages } from "./parse";
-import { streamBytes } from "./stream-bytes";
+import { contentBytes, tooManyAnnots } from "./stream-bytes";
 
 const N = (s: string) => PDFName.of(s);
+const tooRepeated = () =>
+  new PdfEngineError("Ce PDF contient trop d'éléments à vérifier : découpez-le, puis traitez chaque partie.");
 /** Au-delà de ce nombre de courbes, un dessin peut être un mot transformé en tracé : la page est lue par OCR. */
 const CURVES_TO_READ = 60;
 /** En dessous (un filet, un cadre), aucun mot ne peut être dessiné au trait. */
@@ -62,6 +65,11 @@ export interface StoredImage {
   at: number;
 }
 type Pictures = Map<string, { stream: PDFRawStream; pages: Set<number> }>;
+type Drawings = { inlineImage: boolean; curves: number; strokes: number };
+/** Ce qui sert à toutes les pages : dessins déjà lus (un fond commun n'est lu qu'une fois), objets encore permis. */
+type Shared = { drawn: Map<PDFStream, Drawings>; left: number };
+/** Objets parcourus au plus pour tout le document : une liste commune à plusieurs pages l'est à chaque page. */
+const MAX_VISITS = 5_000_000;
 
 export const isHiddenAnnot = (a: PDFDict) => {
   const flags = a.lookup(N("F"));
@@ -96,7 +104,7 @@ export function layersOff(doc: PDFDocument): Set<string> {
 
 function decoded(s: PDFStream): string | null {
   try {
-    return s instanceof PDFRawStream ? Buffer.from(streamBytes(s)).toString("latin1") : null;
+    return s instanceof PDFRawStream ? Buffer.from(contentBytes(s)).toString("latin1") : null;
   } catch {
     return null;
   }
@@ -113,11 +121,18 @@ function hasInlineImage(content: string): boolean {
   return false;
 }
 
+/** Compte sans garder les morceaux trouvés : il peut y en avoir des millions. */
+function countOf(re: RegExp, content: string): number {
+  let n = 0;
+  while (re.exec(content)) n++;
+  return n;
+}
+
 /** Dessins d'un contenu qui échappent à la lecture du texte : image incorporée, courbes, traits de toute sorte. Règle pure. */
-export const drawings = (content: string) => ({
+export const drawings = (content: string): Drawings => ({
   inlineImage: hasInlineImage(content),
-  curves: content.match(/[\d.]\s+[cvy](?=\s)/g)?.length ?? 0,
-  strokes: content.match(/[\d.]\s+(?:[lcvy]|re)(?=\s|$)/g)?.length ?? 0,
+  curves: countOf(/[\d.]\s+[cvy](?=\s)/g, content),
+  strokes: countOf(/[\d.]\s+(?:[lcvy]|re)(?=\s|$)/g, content),
 });
 
 /** Une police dont les codes ne disent pas quelles lettres elle dessine : son texte n'est lisible qu'à l'œil. */
@@ -133,6 +148,7 @@ function look(
   off: Set<string>,
   blocks: Map<string, Block>,
   pictures: Pictures,
+  shared: Shared,
 ): PageLook {
   const resources = page.node.Resources();
   let curves = 0;
@@ -141,8 +157,12 @@ function look(
   let inlineImage = false;
   let hiddenLayer = false;
   const content = (s: PDFStream) => {
-    const text = decoded(s);
-    const d = text === null ? { inlineImage: true, curves: 0, strokes: 0 } : drawings(text);
+    let d = shared.drawn.get(s);
+    if (!d) {
+      const text = decoded(s);
+      d = text === null ? { inlineImage: true, curves: 0, strokes: 0 } : drawings(text);
+      shared.drawn.set(s, d);
+    }
     curves += d.curves;
     strokes += d.strokes;
     if (d.inlineImage) toRead = inlineImage = true;
@@ -157,6 +177,7 @@ function look(
   };
   const walk = (o: PDFObject | undefined, hidden: boolean, depth: number) => {
     if (!o || depth > 60) return;
+    if (--shared.left < 0) throw tooRepeated();
     if (o instanceof PDFRef) {
       const key = `${o}${hidden ? " caché" : ""}`;
       if (seen.has(key)) return;
@@ -282,11 +303,18 @@ export interface Exposed {
 /** Lit tout le texte d'un PDF, y compris ce qu'aucun lecteur n'affiche. Le fichier d'origine n'est pas modifié. */
 export async function exposeText(dir: string, path: string): Promise<Exposed> {
   const doc = await PDFDocument.load(await readFile(path), { updateMetadata: false });
+  if (tooManyAnnots(doc)) throw tooRepeated();
   const off = layersOff(doc);
   const blocks = new Map<string, Block>();
   const pictures: Pictures = new Map();
   const source = doc.getPages();
-  const looks = source.map((page, i) => look(page, i, off, blocks, pictures));
+  const shared: Shared = { drawn: new Map(), left: MAX_VISITS };
+  const looks: PageLook[] = [];
+  for (const [i, page] of source.entries()) {
+    looks.push(look(page, i, off, blocks, pictures, shared));
+    // Les autres personnes sont servies entre deux pages.
+    await setImmediate();
+  }
   doc.catalog.delete(N("OCProperties"));
   for (const page of source) {
     ensureSize(page);

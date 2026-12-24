@@ -5,20 +5,19 @@
  */
 import { strFromU8, strToU8, unzipSync, zipSync } from "fflate";
 import { balises, balisesSeules, contenuDe } from "@/lib/files/balises";
-import { MAX_UNZIPPED, attr, columnNumber, plain, relsOf } from "./sheet-fit";
+import { MAX_COLUMNS, MAX_UNZIPPED, attr, columnNumber, plain, relsOf } from "./sheet-fit";
 
 /** Un texte plus long reste coupé : l'élargir écraserait toute la feuille. */
 const LONGEST = 60;
 const MAX_SHEETS = 1000;
 
+type Column = { from: number; to: number; attrs: string };
+
 /** Longueur de la plus longue ligne d'un texte de cellule (`<t>` mis bout à bout). */
 const textLength = (xml: string) =>
-  Math.max(
-    0,
-    ...plain([...balises(xml, "t")].map((t) => t.contenu ?? "").join(""))
-      .split("\n")
-      .map((l) => l.length),
-  );
+  plain([...balises(xml, "t")].map((t) => t.contenu ?? "").join(""))
+    .split("\n")
+    .reduce((longest, l) => Math.max(longest, l.length), 0);
 
 /** Par style de cellule : nombre mis en forme (montant, date) ; renvoi à la ligne. */
 function stylesOf(xml: string): { formatted: boolean; wraps: boolean }[] {
@@ -63,9 +62,21 @@ function wanted(xml: string, strings: number[], styles: ReturnType<typeof styles
 function widened(xml: string, need: Map<number, number>): string | null {
   const start = xml.search(/<cols\b/);
   const end = start < 0 ? -1 : xml.indexOf("</cols>", start);
-  const known = [...balisesSeules(end < 0 ? "" : xml.slice(start, end), "col")]
-    .map((t) => ({ from: Number(attr(t, "min")), to: Number(attr(t, "max")), attrs: t.replace(/\/$/, "") }))
-    .filter((c) => c.from >= 1 && c.to >= c.from);
+  const known: Column[] = [];
+  for (const t of balisesSeules(end < 0 ? "" : xml.slice(start, end), "col")) {
+    if (known.length >= MAX_COLUMNS) break;
+    // Recopié à chaque coupure : une vraie colonne tient en une centaine de signes.
+    if (t.length > 1000) continue;
+    const [from, to] = [Number(attr(t, "min")), Number(attr(t, "max"))];
+    if (from >= 1 && to >= from) known.push({ from, to, attrs: t.replace(/\/$/, "") });
+  }
+  // Colonne par colonne, son premier réglage : chacune n'est vue qu'une fois, même si les réglages se chevauchent.
+  const owner = new Map<number, Column>();
+  let done = 0;
+  for (const c of known.sort((x, y) => x.from - y.from)) {
+    for (let col = Math.max(c.from, done + 1); col <= Math.min(c.to, MAX_COLUMNS); col++) owner.set(col, c);
+    done = Math.max(done, c.to);
+  }
   const usual = Number(attr(/<sheetFormatPr\b[^>]*/.exec(xml)?.[0] ?? "", "defaultColWidth") ?? 9.14);
   const out: { from: number; tag: string }[] = [];
   const tag = (from: number, to: number, attrs: string) =>
@@ -73,22 +84,24 @@ function widened(xml: string, need: Map<number, number>): string | null {
   const rest = (attrs: string) => attrs.replace(/\s(min|max)="[^"]*"/g, "");
   const wide = new Map<number, number>();
   for (const [col, chars] of need) {
-    const own = known.find((c) => col >= c.from && col <= c.to);
+    const own = owner.get(col);
     if (own && /\shidden="(1|true)"/.test(own.attrs)) continue;
     if (chars > Number((own && attr(own.attrs, "width")) ?? usual)) wide.set(col, chars);
   }
   if (!wide.size) return null;
+  done = 0;
   for (const c of known) {
-    let from = c.from;
-    for (const col of [...wide.keys()].filter((n) => n >= c.from && n <= c.to).sort((a, b) => a - b)) {
+    let from = Math.max(c.from, done + 1);
+    for (let col = from; col <= Math.min(c.to, MAX_COLUMNS); col++) {
+      if (!wide.has(col)) continue;
       if (col > from) tag(from, col - 1, rest(c.attrs));
       from = col + 1;
     }
     if (from <= c.to) tag(from, c.to, rest(c.attrs));
+    done = Math.max(done, c.to);
   }
   for (const [col, chars] of wide) {
-    const own = known.find((c) => col >= c.from && col <= c.to);
-    const kept = rest(own?.attrs ?? "").replace(/\s(width|customWidth|bestFit)="[^"]*"/g, "");
+    const kept = rest(owner.get(col)?.attrs ?? "").replace(/\s(width|customWidth|bestFit)="[^"]*"/g, "");
     tag(col, col, `${kept} width="${chars}" customWidth="1"`);
   }
   const cols = `<cols>${out

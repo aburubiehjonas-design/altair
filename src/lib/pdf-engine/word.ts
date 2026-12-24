@@ -5,6 +5,7 @@
 import { createHash } from "node:crypto";
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import { setImmediate } from "node:timers/promises";
 import { PDFDocument } from "pdf-lib";
 import { loadImageSafe } from "@/lib/images/safe-image";
 import { pdfLibCanLoad } from "@/lib/files/pdf-sandbox";
@@ -40,13 +41,17 @@ async function imagesOf(path: string): Promise<Where[]> {
   if (!(await pdfLibCanLoad(bytes))) return [];
   const doc = await PDFDocument.load(bytes, { updateMetadata: false }).catch(() => null);
   if (!doc) return [];
-  return doc.getPages().flatMap((page, i) => {
+  const found: Where[] = [];
+  for (const [i, page] of doc.getPages().entries()) {
     try {
-      return listImages(page).map((m) => ({ ...m, page: i + 1 }));
+      found.push(...listImages(page).map((m) => ({ ...m, page: i + 1 })));
     } catch {
-      return [];
+      // Page dont le dessin ne se lit pas : ses images manquent, son texte reste.
     }
-  });
+    // Les autres personnes sont servies entre deux pages.
+    await setImmediate();
+  }
+  return found;
 }
 
 /** Morceau d'une page rendue : l'image telle qu'elle se voit, rognée et avec sa transparence. */

@@ -12,7 +12,7 @@
 import { serviceDay } from "@/lib/haccp/service-time";
 import { personNames } from "@/lib/haccp/prenoms";
 import { createHash, randomBytes, randomInt } from "node:crypto";
-import { and, asc, eq, gt, isNotNull, isNull, sql, or } from "drizzle-orm";
+import { and, asc, eq, gte, gt, isNotNull, isNull, sql, or } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, hasPermission, type AccessContext, type Permission } from "@/lib/auth/permissions";
@@ -22,6 +22,7 @@ import { requireEstablishment } from "@/lib/services/core/scope";
 import { countRecent, insertUser, recordFailure } from "@/lib/services/core/auth";
 import { ensureDeviceUser } from "@/lib/services/haccp/haccp-access";
 import { withoutTenant } from "@/lib/db/tenant";
+import { OFFLINE_MAX_HOURS_MANAGER } from "@/lib/haccp/offline-time";
 import { DomainError } from "@/lib/errors";
 
 export class TabletError extends DomainError {}
@@ -579,7 +580,7 @@ const worksHere = (establishmentId: string, from: string, to: string) =>
 /**
  * Compte technique « Prénom N. · Tablette HACCP <appareil> » (désactivé pour la connexion), un par salarié et par appareil :
  * les relevés gardent le nom de la personne et celui de la tablette. null si le salarié n'est plus dans l'établissement
- * (`partis` : accepte aussi une personne sortie depuis, pour une saisie qu'elle a faite avant son départ).
+ * (`partis` : accepte aussi une personne sortie depuis moins de 72 h, durée au plus d'une saisie gardée sans réseau).
  */
 async function haccpPersonUser(
   d: { id: string; name: string; organizationId: string; establishmentId: string },
@@ -601,7 +602,13 @@ async function haccpPersonUser(
         worksHere(d.establishmentId, shiftDay(today, -3), shiftDay(today, 1)),
         // `partis` : cette personne-là seulement ; un ancien homonyme ne change pas le nom des autres.
         partis
-          ? or(isNull(schema.employees.archivedAt), eq(schema.employees.id, employeeId))
+          ? or(
+              isNull(schema.employees.archivedAt),
+              and(
+                eq(schema.employees.id, employeeId),
+                gte(schema.employees.archivedAt, new Date(now.getTime() - OFFLINE_MAX_HOURS_MANAGER * 3_600_000)),
+              ),
+            )
           : isNull(schema.employees.archivedAt),
       ),
     );
