@@ -193,7 +193,7 @@ export default async function LossesPage({
                     )}
                   </td>
                   <td className="px-3 py-3 text-right">
-                    {canManage && !loss.cancelledAt && <CancelLossForm id={loss.id} />}
+                    {canManage && !loss.cancelledAt && <CancelLossForm id={loss.id} name={name} />}
                   </td>
                 </tr>
               ))}

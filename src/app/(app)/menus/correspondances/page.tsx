@@ -84,7 +84,11 @@ export default async function MappingsPage({
       <ActionForm
         action={setMappingAction}
         hidden={{ label }}
-        submit="Associer"
+        submit={
+          <>
+            Associer<span className="sr-only"> {label}</span>
+          </>
+        }
         pending="…"
         className="flex flex-wrap items-end gap-2 space-y-0"
         buttonClass={small}
@@ -143,7 +147,11 @@ export default async function MappingsPage({
         <ActionForm
           action={ignoreProductAction}
           hidden={{ label, code: code ?? "", scope: current ? "aujourdhui" : "toujours" }}
-          submit="Hors stock"
+          submit={
+            <>
+              Hors stock<span className="sr-only"> : {label}</span>
+            </>
+          }
           pending="…"
           className="space-y-0"
           buttonClass={small}
