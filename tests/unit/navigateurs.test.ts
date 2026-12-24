@@ -160,6 +160,10 @@ describe("texte du téléphone à 200 %", () => {
   it("rien ne reste collé par-dessus la liste, une seule colonne même pour les cartes larges", () => {
     const css = readFileSync(join(process.cwd(), "src/app/globals.css"), "utf8");
     const bloc = css.slice(css.indexOf(":where([data-grand-texte]) {"));
+    // Un menu ouvert garde une vraie largeur : cette règle reste la dernière du bloc.
+    expect(bloc.slice(0, bloc.indexOf("\n}")).trimEnd()).toMatch(
+      /:is\(details > \.absolute, \[role="menu"\], \[role="tooltip"\]\) \{ min-width: min\(14rem, [^}]+\}$/,
+    );
     expect(bloc).toContain("main .sticky:not(th, td) { position: relative; inset: auto; }");
     expect(bloc).toMatch(
       /\.grid-cols-2, \.grid-cols-3, \.grid-cols-4\) > \[class\*="col-span-"\] \{ grid-column: auto; \}/,
@@ -199,6 +203,13 @@ describe("texte du téléphone à 200 %", () => {
   it("la cloche grandit comme son compteur (rem), sinon il la recouvre", () => {
     const { code } = tsx.find(({ f }) => f.endsWith("notifications/bell.tsx"))!;
     expect(code).toMatch(/<Bell className="h-\[1\.125rem\] w-\[1\.125rem\]"/);
+  });
+});
+
+describe("grilles qui se remplissent seules", () => {
+  it("une case ne demande jamais plus que la largeur disponible (sinon elle sort de la carte)", () => {
+    const fautes = tsx.filter(({ code }) => /auto-fi(?:t|ll),minmax\([\d.]+rem,/.test(code)).map(({ f }) => f);
+    expect(fautes).toEqual([]);
   });
 });
 
