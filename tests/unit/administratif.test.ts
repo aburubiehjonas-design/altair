@@ -169,6 +169,18 @@ describe("état d'une pièce", () => {
 describe("lecture d'un document déposé", () => {
   it("période de garantie et année courte (C05-032)", () => {
     const end = (t: string) => guessDocument(t, "doc").expiresOn;
+    // CA05-04 : une fin de phrase ou la date d'une facture n'est pas une échéance ; trois écritures de plus.
+    expect(end("Paiement avant échéance. Facture du 04/05/2026")).toBeNull();
+    expect(end("Paiement à échéance\nFacture du 04/05/2026")).toBeNull();
+    expect(end("Échéance de la facture : 30/06/2026")).toBe("2026-06-30");
+    expect(end("Date d'échéance ........ 30/06/2026")).toBe("2026-06-30");
+    expect(end("Date de début : 01/01/2026 Date de fin : 31/12/2026")).toBe("2026-12-31");
+    expect(end("Date limite de validité 15 mars 2027")).toBe("2027-03-15");
+    expect(end("Période de couverture : 01/01/2026 - 31/12/2026")).toBe("2026-12-31");
+    expect(end("Validité 01/01/2026\u201331/12/2026")).toBe("2026-12-31");
+    expect(end("Échéance : 01/01/26-31/12/26")).toBe("2026-12-31");
+    // Deux dates sans mot qui les annonce : rien n'est proposé.
+    expect(end("01/01/2026 - 31/12/2026")).toBeNull();
     expect(end("Attestation d'assurance. Période de validité : du 01/01/26 au 31/12/26.")).toBe("2026-12-31");
     expect(end("Garantie valable du 1er janvier 2026 au 31 décembre 2026")).toBe("2026-12-31");
     expect(end("Valable jusqu'au 31.03.27")).toBe("2027-03-31");
