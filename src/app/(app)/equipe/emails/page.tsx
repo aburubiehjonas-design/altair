@@ -55,15 +55,15 @@ export default async function MailSettingsPage() {
   return (
     <>
       <PageHeader
-        eyebrow="RH & Planning"
+        eyebrow={canEdit ? "Réglages" : "RH & Planning"}
         title="E-mails et signature"
         description="ALTAIR envoie les invitations, les plannings publiés, les réponses aux demandes d'absence et les documents à signer depuis votre boîte Gmail."
         actions={
           <Link
-            href="/equipe"
+            href={canEdit ? "/administration/connexions" : "/equipe"}
             className="inline-flex max-sm:hidden h-10 items-center justify-center rounded-btn border border-border bg-surface px-3 text-meta font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2"
           >
-            Retour à l&apos;équipe
+            {canEdit ? "Retour aux connexions" : "Retour à l'équipe"}
           </Link>
         }
       />
