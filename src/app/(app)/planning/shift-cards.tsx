@@ -1,13 +1,10 @@
-import { UtensilsCrossed } from "lucide-react";
-import { fmtHours, realWorkedMinutes, shiftColor, workedMinutes } from "@/lib/team/planning";
-import { cn } from "@/components/ui/cn";
-import { ShiftCard } from "./grid";
-import { ValidatedMark } from "./validated-mark";
-import { hm, deltaLabel } from "./format";
+import { fmtHours, realWorkedMinutes, workedMinutes } from "@/lib/team/planning";
+import { hm } from "./format";
+import type { WeekShiftData } from "./week-row";
 
 import type { PlanningClocked, PlanningShift, PlanningWeek } from "./types";
 
-/** Cartes de shift et heures réalisées (validées, sinon pointées). Code déplacé de page.tsx (ARC-03, v0.621). */
+/** Données des cartes de shift et heures réalisées (validées, sinon pointées). Code déplacé de page.tsx (ARC-03, v0.621). */
 export function shiftHelpers({
   allShifts,
   clocked,
@@ -50,77 +47,24 @@ export function shiftHelpers({
       return n + (clocked?.get(`${empId}|${d}`)?.minutes ?? 0);
     }, 0);
 
-  const card = (x: Shift) => {
-    const real = realOf(x),
-      planned = workedMinutes(x),
-      col = shiftColor(x);
-    const title = `${x.tag ? `${x.tag} · ` : ""}${hm(x.startTime)} - ${hm(x.endTime)}${x.breakMinutes ? `, pause ${x.breakMinutes} min` : ""}${x.meals ? ` · ${x.meals} repas` : ""}${x.note ? ` · ${x.note}` : ""}`;
-    return (
-      <ShiftCard
-        key={x.id}
-        shift={{
-          id: x.id,
-          date: x.date,
-          startTime: x.startTime,
-          endTime: x.endTime,
-          breakMinutes: x.breakMinutes,
-          tag: x.tag,
-          employeeId: x.employeeId,
-          team: x.team,
-          validated: !!x.validatedAt,
-          title,
-          meals: x.meals,
-        }}
-        className={cn("pl-card", col.cls)}
-      >
-        <span className="pl-card-head">
-          <span className="pl-card-name">
-            {x.tag ?? "Shift"}
-            {x.meals > 0 && !x.noShow && (
-              <span
-                className="ml-1"
-                role="img"
-                aria-label={`${x.meals} repas sur place (avantage en nature)`}
-                title={`${x.meals} repas sur place (avantage en nature)`}
-                data-shift-meal
-              >
-                <UtensilsCrossed aria-hidden className="inline h-3.5 w-3.5 -mt-0.5" />
-                {x.meals > 1 ? `×${x.meals}` : ""}
-              </span>
-            )}
-          </span>
-          {x.validatedAt &&
-            (x.noShow ? (
-              <span className="text-danger" title="Absent">
-                absent
-              </span>
-            ) : (
-              <ValidatedMark />
-            ))}
-        </span>
-        <span className="num pl-card-time">
-          {hm(x.startTime)} - {hm(x.endTime)}
-          {x.breakMinutes ? ` (${x.breakMinutes}mn)` : ""}
-        </span>
-        {real && !x.noShow && (
-          <span
-            className="mt-0.5 flex flex-wrap items-center gap-1"
-            data-real
-            title="Heures réelles (pointées ou validées)"
-          >
-            <span className="num rounded bg-surface/80 px-1">{real.label}</span>
-            <span
-              className={cn(
-                "num rounded px-1 font-semibold text-white",
-                real.minutes - planned === 0 ? "bg-success" : "bg-fg/80",
-              )}
-            >
-              {deltaLabel(real.minutes - planned)}
-            </span>
-          </span>
-        )}
-      </ShiftCard>
-    );
+  /** Données d'une carte de la vue Semaine, dessinée par `WeekShift` (week-row.tsx). */
+  const card = (x: Shift): WeekShiftData => {
+    const real = x.noShow ? null : realOf(x);
+    return {
+      id: x.id,
+      date: x.date,
+      start: x.startTime,
+      end: x.endTime,
+      team: x.team,
+      ...(x.breakMinutes && { pause: x.breakMinutes }),
+      ...(x.tag && { tag: x.tag }),
+      ...(x.color && { color: x.color }),
+      ...(x.meals && { meals: x.meals }),
+      ...(x.note && { note: x.note }),
+      ...(x.validatedAt && { validated: true as const }),
+      ...(x.noShow && { noShow: true as const }),
+      ...(real && { real: { label: real.label, delta: real.minutes - workedMinutes(x) } }),
+    };
   };
 
   /** Heures réellement pointées (pointeuse), dans la vue Jour : seulement pour les rôles qui voient la pointeuse. */

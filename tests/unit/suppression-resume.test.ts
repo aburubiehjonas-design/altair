@@ -7,8 +7,8 @@ describe("résumé avant suppression", () => {
     const s = summarize(
       new Map([
         ["employees", 2],
-        ["directory_contacts", 3],
-        ["job_sheets", 1],
+        ["future_directory_rows", 3],
+        ["future_sheets", 1],
       ]),
     );
     const labels = s.groups.flatMap((g) => g.items.map((i) => i.label));
