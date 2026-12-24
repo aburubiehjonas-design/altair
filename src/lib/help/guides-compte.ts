@@ -44,7 +44,7 @@ export const COMPTE_GUIDES: readonly HelpGuide[] = [
     open: "Recherche",
     needs: [],
     words: ["notice", "mode d'emploi", "je suis perdu", "chercher", "loupe", "menu", "perdu", "où est"],
-    pages: ["/", "/modules"],
+    pages: ["/administration/modules", "/", "/modules"],
   },
   {
     slug: "inviter-un-collegue",
@@ -432,6 +432,21 @@ export const COMPTE_GUIDES: readonly HelpGuide[] = [
       "réessayez dans un instant",
       "rechargez la page",
     ],
+  },
+  {
+    slug: "garder-une-fiche-plus-longtemps",
+    area: "reglages",
+    title: "Garder une fiche avant son effacement",
+    steps: [
+      "Ouvrez la règle : elle dit combien de temps chaque donnée est gardée.",
+      "Touchez « Garder une fiche », choisissez-la et notez le motif.",
+      "Touchez « Garder cette fiche ». « Ne plus la garder » annule ce choix.",
+    ],
+    tip: "ALTAIR vous prévient avant d'effacer une fiche.",
+    href: "/administration/donnees/conservation",
+    open: "Durées de conservation",
+    needs: ["privacy.view", "privacy.manage"],
+    words: ["durée de conservation", "conserver les documents", "effacement automatique", "RGPD", "litige"],
   },
 ];
 

@@ -1,3 +1,4 @@
+import { KeptSelect } from "@/components/ui/kept-select";
 import { PHONE_ROWS } from "@/components/ui/phone-cards";
 import Link from "next/link";
 import { RefreshCw, Upload } from "lucide-react";
@@ -359,14 +360,14 @@ export async function CashView({
             <ActionForm action={cashSettingsAction} hidden={{ establishmentId: est.id }} submit="Enregistrer">
               <div>
                 <Label htmlFor="c-reg">Déclaration de TVA</Label>
-                <select id="c-reg" name="vatRegime" defaultValue={p.settings.vatRegime ?? ""} className={sel}>
+                <KeptSelect id="c-reg" name="vatRegime" defaultValue={p.settings.vatRegime ?? ""} className={sel}>
                   <option value="">Non renseignée</option>
                   {VAT_REGIMES.map((r) => (
                     <option key={r.code} value={r.code}>
                       {r.label}
                     </option>
                   ))}
-                </select>
+                </KeptSelect>
               </div>
               <div>
                 <Label htmlFor="c-day">Jour de paiement de la TVA (mois suivant la période)</Label>

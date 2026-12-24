@@ -184,6 +184,12 @@ async function stockGapAbove(
     }
     const v = Money.of(u.value);
     if (!v.amount.abs().gt(min.amount)) return [];
+    if (g.salesIncomplete) {
+      notes.push(
+        `${N.get(id) ?? "Établissement"} : écart de stock non jugé, trop de jours sans ventes reçues entre les deux inventaires.`,
+      );
+      return [];
+    }
     return [
       {
         kind: "ecart_stock",

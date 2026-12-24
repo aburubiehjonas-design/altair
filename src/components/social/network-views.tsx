@@ -512,6 +512,7 @@ export async function NetworkSchedule({ s, network, sp }: { s: Session; network:
               key={kind}
               multiple={kind === "carrousel"}
               establishmentId={est.id}
+              total={lib.photos.length}
               initial={ideaPhoto ? [ideaPhoto.id] : []}
               photos={pickable.map((p) => ({
                 id: p.id,

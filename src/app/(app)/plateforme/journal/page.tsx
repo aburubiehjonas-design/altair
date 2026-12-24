@@ -53,8 +53,8 @@ export default async function PlatformJournalPage({
             type="search"
             defaultValue={q}
             maxLength={100}
-            aria-label="Rechercher un client ou un administrateur"
-            placeholder="Client ou administrateur"
+            aria-label="Rechercher un client, un groupe ou un administrateur"
+            placeholder="Client, groupe ou administrateur"
             className="min-w-0 flex-1"
           />
           <button type="submit" className={`${buttonClass("secondary", "sm")} h-10 shrink-0 pointer-coarse:h-11`}>

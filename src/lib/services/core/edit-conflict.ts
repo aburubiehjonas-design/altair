@@ -1,4 +1,4 @@
-import { and, desc, eq, gt, ne } from "drizzle-orm";
+import { and, desc, eq, gt, ne, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import type { AccessContext } from "@/lib/auth/permissions";
 
@@ -10,11 +10,19 @@ const MAX_MS = 7 * 86_400_000;
  * Fiche modifiée par une autre personne pendant qu'on la remplissait (v0.844) : avant, le dernier enregistrement effaçait
  * l'autre sans rien dire. Lu dans le journal d'audit, donc sans colonne ni migration. Rend le message à afficher, ou `null`.
  * Un deuxième envoi passe : la personne a été prévenue et garde sa version.
+ * `part` : quand plusieurs fiches partagent le même `entityId` (étape de vente, mois d'un objectif), ce qui les distingue dans `after` au journal.
  * `detail` : ce qui diffère, quand on sait le dire. Sans lui, il faut rouvrir la fiche (l'appli n'a pas d'onglets).
  */
 export async function changedByOther(
   ctx: AccessContext,
-  what: { entityType: string; entityId: string; action: string; label?: string; detail?: () => Promise<string> },
+  what: {
+    entityType: string;
+    entityId: string;
+    action: string;
+    part?: { key: "id" | "month"; value: string };
+    label?: string;
+    detail?: () => Promise<string>;
+  },
   form: FormData,
   dbx: DB = defaultDb,
 ): Promise<string | null> {
@@ -32,6 +40,7 @@ export async function changedByOther(
         eq(A.entityId, what.entityId),
         eq(A.action, what.action),
         ne(A.userId, ctx.userId),
+        ...(what.part ? [sql`${A.after}->>${what.part.key} = ${what.part.value}`] : []),
         gt(A.createdAt, new Date(Date.now() - Math.min(elapsed, MAX_MS))),
       ),
     )

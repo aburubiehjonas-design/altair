@@ -202,6 +202,12 @@ describe("refroidissement tracé : départ, points, fin", () => {
     expect(new Date(f.endAt!).getTime()).toBe(at(60).getTime());
     expect(f.conform).toBe(true);
     expect(f.comment).toMatch(/fin saisi hors ligne/);
+    // C01-124 : la même fin renvoyée est reconnue ; une autre mesure est refusée et dite, jamais perdue en silence.
+    const twice = await finishCooling(cook, { id: s.id, temperature: "8", offline: off(60) }, at(96));
+    expect(twice.id).toBe(f.id);
+    await expect(finishCooling(cook, { id: s.id, temperature: "14", offline: off(61) }, at(97))).rejects.toThrow(
+      /terminé entre-temps avec une autre mesure \(8,0 °C\)/,
+    );
   });
 
   it("HACCP-15 : passé sous la cible dans le délai = mesure de fin à prendre, pas « hors délai »", async () => {

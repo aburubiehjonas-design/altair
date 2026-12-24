@@ -106,7 +106,7 @@ const LOTS: readonly (readonly [string, string])[] = [
   ["combien j'ai dépensé chez Metro", "achats"],
   ["mon plus gros fournisseur", "achats"],
   ["total des achats de novembre", "achats"],
-  ["quels employés sont en retard ce matin", "equipe_jour|absences"],
+  ["quels employés sont en retard ce matin", "retards"],
   ["dis moi si la semaine a été bonne", "compte_rendu|ca"],
   ["j'ai fait combien de chiffre depuis lundi", "ca"],
   ["mes ventes baissent ou montent", "ca|compte_rendu"],

@@ -294,6 +294,40 @@ describe("Écart théorique / réel (FIN-STOCK-006)", () => {
     expect(g.rotation.figure.unit).toBe("count");
   });
 
+  it("ventes non reçues entre deux inventaires : écart signalé, puis jugé impossible (C19-127)", async () => {
+    // Ventes lues les 2 et 3 novembre (lundi, mardi) : les 9 et 10 n'ont rien reçu, 2 jours sur 15.
+    const g = await theoreticalGap(A.ctx, invA, invB);
+    expect(g.salesIncomplete).toBe(false);
+    expect(g.figures.unexplained.warnings[0]).toMatch(/^Aucune vente reçue sur 2 jours d'ouverture habituels/);
+    // Avec deux semaines de ventes quotidiennes avant, 13 jours manquent sur 15.
+    const undo = new Error("annulé");
+    await db
+      .transaction(async (tx) => {
+        const days = Array.from({ length: 14 }, (_, i) => `2026-10-${String(18 + i).padStart(2, "0")}`);
+        await tx.insert(schema.salesEntries).values(
+          days.map((d) => ({
+            organizationId: A.ctx.organizationId,
+            establishmentId: est,
+            batchId: batch,
+            businessDate: d,
+            ticketRef: d,
+            amountHt: "100.00",
+            vatRate: "0.1000",
+            vatAmount: "10.00",
+            amountTtc: "110.00",
+            rowHash: `c19-127-${d}`,
+          })),
+        );
+        const late = await theoreticalGap(A.ctx, invA, invB, tx as unknown as typeof db);
+        expect(late.salesIncomplete).toBe(true);
+        expect(late.figures.unexplained).toMatchObject({ value: "8.19", reliability: "low" });
+        throw undo;
+      })
+      .catch((e: unknown) => {
+        if (e !== undo) throw e;
+      });
+  });
+
   it("sans inventaire validé : théorique « Donnée manquante », pas « non couvert » ; ventes non associées ou sans coût : totaux « Donnée manquante », jamais 0", async () => {
     const t0 = (await stockLevels(A.ctx, est2, { asOf: "2026-11-10", theoretical: true })).find(
       (r) => r.item.id === farine,

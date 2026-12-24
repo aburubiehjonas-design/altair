@@ -536,8 +536,14 @@ export function ValidateDayButton({ c, date, pending }: { c: Ctx; date: string; 
       <Hidden c={c} />
       <input type="hidden" name="date" value={date} />
       <div className="flex items-center gap-1">
-        <Select name="meals" aria-label="Repas par shift" defaultValue="1" className="h-7 w-auto px-1 text-xs">
-          <option value="0">0 repas</option>
+        <Select
+          name="meals"
+          aria-label="Repas des shifts sans repas prévu"
+          title="Les repas déjà prévus sur un shift sont gardés. Ce choix complète les shifts sans repas prévu."
+          defaultValue="1"
+          className="h-7 w-auto px-1 text-xs"
+        >
+          <option value="0">Repas prévus</option>
           <option value="1">1 repas</option>
           <option value="2">2 repas</option>
         </Select>

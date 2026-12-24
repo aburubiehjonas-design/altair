@@ -325,6 +325,9 @@ function Preview({
           {p ? "Création…" : `Créer l'inventaire en brouillon (${counts.kept} produit${counts.kept > 1 ? "s" : ""})`}
         </Button>
       </div>
+      {!lines.length && (
+        <p className="text-xs text-muted">Aucune ligne à garder : reliez au moins une ligne à un produit.</p>
+      )}
       <p className="text-xs text-muted">
         {counts.toCreate ? `${pluriel(counts.toCreate, "produit")} seront créés. ` : ""}
         {counts.skipped ? `${pluriel(counts.skipped, "ligne ignorée")}. ` : ""}L&apos;inventaire est créé en brouillon :
