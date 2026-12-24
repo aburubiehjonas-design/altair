@@ -86,7 +86,7 @@
 - [x] Audit 360° Finance, lot A (v0.909) : 8 calculs corrigés, chaque formule vérifiée contre un résultat calculé à la main.
 - [x] Audit 360° Finance, lot C (v0.909) : emprunts, objectif annuel, restaurants côte à côte, export Excel et PDF de Mon argent.
 - [x] Audit 360°, chantier 14, lot 1 (v0.905) : Administration ALTAIR, pages Comptes et Journal, modules et usage par client, conversion et résiliations, ressources du serveur, inscriptions de nouveau modifiables.
-- [x] Audit 360°, chantier 14, tour 8 (v0.1053) : un geste de l'administration renvoyé après une coupure n'est fait qu'une fois.
+- [x] Audit 360°, chantier 14, tour 8 (v0.1070) : un geste de l'administration renvoyé après une coupure n'est fait qu'une fois.
 - [x] Audit 360°, chantier 14, tours 6 et 7 (v0.1030) : gestes simultanés sur les groupes et la notoriété, heures de Paris, administration légère avec 2 000 clients.
 - [x] Audit 360°, chantier 14, tour 5 (v0.1003) : photothèque de l'administration (photos lourdes citées, recherche, téléphone), liste des clients plus courte.
 - [x] Audit 360°, chantier 14, tour 4 (v0.977) : bouton « Se connecter » et marges des listes de l'administration au téléphone.
