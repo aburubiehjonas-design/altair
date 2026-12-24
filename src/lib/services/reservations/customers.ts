@@ -659,21 +659,55 @@ const joinText = (a: string | null, b: string | null) =>
   a && b && a.trim() !== b.trim() ? `${a}\n${b}` : a || b || null;
 
 /**
- * Fusion de deux fiches du même client : la fiche `dropId` disparaît, ses réservations, devis, demandes commerciales et envois
- * passent sur `keepId`. Les champs vides de la fiche gardée sont complétés ; notes, allergies et préférences sont mises bout à bout
+ * Cartes de fidélité lors d'une fusion (C12-023) : elles partaient avec la fiche retirée, et la carte du client (QR, Wallet)
+ * ne s'ouvrait plus. Elles passent sur la fiche gardée. Un restaurant n'a qu'une carte par client : si les deux fiches en
+ * avaient une, celle qui a servi en dernier reste. Rend le nombre de cartes déplacées.
+ */
+async function moveLoyaltyCards(tx: Tx, org: string, keepId: string, dropId: string): Promise<number> {
+  const lc = schema.loyaltyCards;
+  const rows = await tx
+    .select()
+    .from(lc)
+    .where(and(eq(lc.organizationId, org), inArray(lc.customerId, [keepId, dropId])));
+  const used = (c: (typeof rows)[number]) =>
+    Math.max(...[c.lastStampAt, c.appleWalletAt, c.googleWalletAt].map((d) => d?.getTime() ?? 0));
+  let moved = 0;
+  for (const moving of rows.filter((c) => c.customerId === dropId)) {
+    const own = rows.find((c) => c.customerId === keepId && c.establishmentId === moving.establishmentId);
+    if (own && used(own) >= used(moving)) continue; // la carte la moins utilisée part avec la fiche retirée
+    if (own) await tx.delete(lc).where(eq(lc.id, own.id));
+    await tx.update(lc).set({ customerId: keepId }).where(eq(lc.id, moving.id));
+    moved++;
+  }
+  return moved;
+}
+
+/**
+ * Fusion de deux fiches du même client : la fiche `dropId` disparaît, ses réservations, devis, demandes commerciales, cartes de
+ * fidélité, demandes RGPD et envois passent sur `keepId`. Les champs vides de la fiche gardée sont complétés ; notes, allergies et préférences sont mises bout à bout
  * (une allergie n'est jamais perdue). Le consentement le plus récent l'emporte. Irréversible, tracé dans le journal.
  */
 export async function mergeCustomers(ctx: AccessContext, keepId: string, dropId: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "customers.manage");
   if (keepId === dropId) throw new CustomerError("Choisissez deux fiches différentes.");
-  const keep = await loadCustomer(ctx, keepId, dbx);
-  const drop = await loadCustomer(ctx, dropId, dbx);
-  if (keep.anonymizedAt || drop.anonymizedAt)
-    throw new CustomerError("Une fiche anonymisée ne peut pas être fusionnée.");
-  const keepConsentNewer = (keep.consentAt?.getTime() ?? -1) >= (drop.consentAt?.getTime() ?? -1);
-  const consent = keepConsentNewer ? keep : drop;
-  const now = new Date();
   return dbx.transaction(async (tx) => {
+    // Fiches tenues, toujours dans le même ordre (C12-023) : un désabonnement ou une allergie notée au même instant n'est pas perdu.
+    if (isUuid(keepId) && isUuid(dropId))
+      await tx
+        .select({ id: schema.customers.id })
+        .from(schema.customers)
+        .where(
+          and(eq(schema.customers.organizationId, ctx.organizationId), inArray(schema.customers.id, [keepId, dropId])),
+        )
+        .orderBy(asc(schema.customers.id))
+        .for("update");
+    const keep = await loadCustomer(ctx, keepId, tx);
+    const drop = await loadCustomer(ctx, dropId, tx);
+    if (keep.anonymizedAt || drop.anonymizedAt)
+      throw new CustomerError("Une fiche anonymisée ne peut pas être fusionnée.");
+    const keepConsentNewer = (keep.consentAt?.getTime() ?? -1) >= (drop.consentAt?.getTime() ?? -1);
+    const consent = keepConsentNewer ? keep : drop;
+    const now = new Date();
     const org = ctx.organizationId;
     const moved = { reservations: 0, quotes: 0, leads: 0, campaigns: 0 };
     moved.reservations = (
@@ -702,6 +736,11 @@ export async function mergeCustomers(ctx: AccessContext, keepId: string, dropId:
       .update(schema.loyaltyEvents)
       .set({ customerId: keepId })
       .where(and(eq(schema.loyaltyEvents.organizationId, org), eq(schema.loyaltyEvents.customerId, dropId)));
+    const cards = await moveLoyaltyCards(tx, org, keepId, dropId);
+    await tx
+      .update(schema.privacyRequests)
+      .set({ customerId: keepId })
+      .where(and(eq(schema.privacyRequests.organizationId, org), eq(schema.privacyRequests.customerId, dropId)));
     await tx
       .update(schema.whatsappSends)
       .set({ customerId: keepId })
@@ -758,7 +797,7 @@ export async function mergeCustomers(ctx: AccessContext, keepId: string, dropId:
       action: "customer.merge",
       entityType: "customer",
       entityId: keepId,
-      after: { merged: dropId, ...moved },
+      after: { merged: dropId, ...moved, loyaltyCards: cards },
     });
     return moved;
   });

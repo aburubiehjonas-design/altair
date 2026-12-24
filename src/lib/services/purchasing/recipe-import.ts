@@ -21,6 +21,7 @@ import {
 import { normalizeLabel } from "@/lib/imports/price-list";
 import type { RecipeFileCandidate } from "@/lib/imports/recipe-file";
 import { createProduct } from "@/lib/services/purchasing/products";
+import { restoreArchivedItemUnchecked } from "@/lib/services/purchasing/purchases";
 import { listRecipeCategories } from "@/lib/services/purchasing/recipe-categories";
 import { saveRecipe } from "@/lib/services/purchasing/recipes";
 import { writeAudit } from "@/lib/services/core/audit";
@@ -256,6 +257,11 @@ export async function importRecipes(
       )
     )
       continue;
+    const restored = await dbx.transaction((tx) => restoreArchivedItemUnchecked(tx, ctx, p.name, p.unit));
+    if (restored) {
+      productIds.set(normalizeLabel(p.name), restored);
+      continue;
+    }
     const row = await createProduct(ctx, { name: p.name, unit: p.unit as never, category: "food" }, dbx);
     productIds.set(normalizeLabel(p.name), row.id);
     result.productsCreated++;

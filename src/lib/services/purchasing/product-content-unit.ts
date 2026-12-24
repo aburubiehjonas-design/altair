@@ -1,4 +1,4 @@
-import { and, eq, inArray, isNull } from "drizzle-orm";
+import { and, eq, inArray, isNull, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, canAccessEstablishment, type AccessContext } from "@/lib/auth/permissions";
 import { D, convertQuantity, resolveItemContent } from "@/lib/finance";
@@ -46,16 +46,28 @@ export async function convertItemToContentUnit(ctx: AccessContext, itemId: strin
     O = schema.supplierOffers,
     L = schema.purchaseOrderLines,
     P = schema.purchaseOrders;
-  const [item] = await dbx
-    .select()
-    .from(I)
-    .where(and(eq(I.id, itemId), eq(I.organizationId, ctx.organizationId)));
-  if (!item) throw new ProductError("Produit introuvable.", { code: "introuvable" });
-  const plan = contentUnitPlan(item);
-  if (!plan) throw new ProductError("Indiquez d'abord la contenance du produit (ex. 1 fût = 30 L).");
-  const f = new D(plan.factor);
-  const label = item.packLabel ?? cap(plan.from);
   return dbx.transaction(async (tx) => {
+    // Produit tenu (C12-024) : deux clics au même instant multipliaient deux fois les quantités commandées.
+    const [item] = await tx
+      .select()
+      .from(I)
+      .where(and(eq(I.id, itemId), eq(I.organizationId, ctx.organizationId)))
+      .for("update");
+    if (!item) throw new ProductError("Produit introuvable.", { code: "introuvable" });
+    const plan = contentUnitPlan(item);
+    if (!plan) throw new ProductError("Indiquez d'abord la contenance du produit (ex. 1 fût = 30 L).");
+    const [twin] = await tx
+      .select({ archivedAt: I.archivedAt })
+      .from(I)
+      .where(
+        and(eq(I.organizationId, ctx.organizationId), sql`lower(${I.name}) = lower(${item.name})`, eq(I.unit, plan.to)),
+      );
+    if (twin)
+      throw new ProductError(
+        `Un autre produit « ${item.name} » est déjà compté en ${plan.to}${twin.archivedAt ? " (archivé)" : ""} : renommez l'un des deux.`,
+      );
+    const f = new D(plan.factor);
+    const label = item.packLabel ?? cap(plan.from);
     await tx
       .update(I)
       .set({

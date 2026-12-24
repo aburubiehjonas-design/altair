@@ -156,7 +156,7 @@ export async function addQuote(
       documentName: file?.name ?? null,
       createdBy: ctx.userId,
     };
-    const deja = await dejaSaisi(tx, Q, `devis:${issue.id}`, saisie);
+    const deja = await dejaSaisi(tx, Q, `devis:${issue.id}`, { ...saisie, status: "a_valider" });
     if (deja) return { id: deja.id, repairer, amountHt, amountTtc, read };
     const [row] = await tx
       .insert(Q)

@@ -71,4 +71,104 @@ describe("suppression d'une fiche salarié (ARC-18)", () => {
     await deleteEmployee(A.ctx, id);
     expect(await db.select().from(schema.employees).where(eq(schema.employees.id, id))).toEqual([]);
   });
+
+  it("une preuve signée, un repas ou une formation bloque aussi, avec un message clair (C12-022)", async () => {
+    const o = { organizationId: A.org.id };
+    const by = { createdBy: A.ctx.userId! };
+    const id = await newEmployee("Preuves");
+    await db.insert(schema.staffMeals).values({
+      ...o,
+      ...by,
+      establishmentId: est,
+      employeeId: id,
+      mealDate: "2026-03-02",
+      dishLabel: "Plat fictif",
+      pricing: "offert",
+    });
+    await db.insert(schema.hygieneRuleSignatures).values({
+      ...o,
+      establishmentId: est,
+      employeeId: id,
+      rulesVersion: "1",
+      rulesText: "Règles fictives",
+      signaturePng: Buffer.from("fictif"),
+    });
+    await db
+      .insert(schema.employeeTrainings)
+      .values({ ...o, ...by, employeeId: id, title: "Hygiène", status: "realisee", doneOn: "2026-03-02" });
+    await db
+      .insert(schema.absenceRequests)
+      .values({ ...o, ...by, employeeId: id, kind: "conge_paye", startDate: "2026-04-01", endDate: "2026-04-02" });
+    const message = await deleteEmployee(A.ctx, id).then(
+      () => "supprimé",
+      (e: Error) => e.message,
+    );
+    for (const m of ["1 repas du personnel", "1 signature des règles d'hygiène", "1 formation", "1 demande d'absence"])
+      expect(message).toContain(m);
+  });
+
+  it("un pointage enregistré au même instant n'est pas emporté (C12-022)", async () => {
+    const id = await newEmployee("Instant");
+    let suppression: Promise<unknown> | null = null;
+    await db.transaction(async (tx) => {
+      await tx.insert(schema.payrollBonuses).values({
+        organizationId: A.org.id,
+        establishmentId: est,
+        employeeId: id,
+        date: "2026-03-02",
+        label: "Prime fictive",
+        amountGross: "50.00",
+        createdBy: A.ctx.userId!,
+      });
+      suppression = deleteEmployee(A.ctx, id).then(
+        () => "supprimé",
+        (e: Error) => e.message,
+      );
+      await new Promise((r) => setTimeout(r, 300));
+    });
+    expect(await suppression).toMatch(/1 prime ou retenue/);
+    expect(await db.select().from(schema.employees).where(eq(schema.employees.id, id))).toHaveLength(1);
+  });
+
+  it("chaque table reliée à la fiche est classée : bloque la suppression, ou part avec la fiche", async () => {
+    const partAvecLaFiche = [
+      "clock_pins",
+      "employee_availabilities",
+      "employee_skills",
+      "employee_transport_requests",
+      "onboarding_items",
+      "planning_absences",
+      "planning_notices",
+      "planning_rest_prefills",
+      "planning_signature_requests",
+      "sales_quiz_answers",
+      "sales_server_links",
+    ];
+    const bloque = [
+      "absence_requests",
+      "clock_events",
+      "employee_contracts",
+      "employee_files",
+      "employee_health_coverages",
+      "employee_reviews",
+      "employee_signatures",
+      "employee_trainings",
+      "employee_transport_allowances",
+      "employee_transport_passes",
+      "hour_bank_adjustments",
+      "hygiene_rule_signatures",
+      "leave_adjustments",
+      "payroll_bonuses",
+      "payroll_deductions",
+      "planning_signatures",
+      "shifts",
+      "signature_requests",
+      "staff_meals",
+    ];
+    const { rows } = await pool.query<{ t: string }>(
+      `SELECT DISTINCT conrelid::regclass::text AS t FROM pg_constraint
+       WHERE contype = 'f' AND confrelid = 'employees'::regclass AND confdeltype IN ('c', 'a', 'r')`,
+    );
+    expect(rows.map((r) => r.t).sort()).toEqual([...partAvecLaFiche, ...bloque].sort());
+  });
 });

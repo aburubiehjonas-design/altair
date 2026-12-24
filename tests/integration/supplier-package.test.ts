@@ -268,4 +268,28 @@ describe("Exporter ses fournisseurs vers un autre établissement", () => {
     });
     expect(r.suppliersCreated).toBe(1);
   });
+
+  it("un produit archivé du même nom est réactivé avec son prix, au lieu de perdre le prix sans le dire (C12-024)", async () => {
+    const E = await makeTenant("ProduitArchive");
+    const [old] = await db
+      .insert(schema.purchaseItems)
+      .values({
+        organizationId: E.ctx.organizationId,
+        name: "tomates GRAPPE",
+        unit: "kg",
+        category: "food",
+        archivedAt: new Date(),
+      })
+      .returning();
+    const pkg = readSupplierPackage((await exportSupplierPackage(A.ctx)).bytes);
+    const r = await importSupplierPackage(E.ctx, pkg, {
+      withMercuriale: true,
+      establishmentId: null,
+      customerRefs: {},
+      fileName: "x.zip",
+    });
+    expect([r.productsCreated, r.offers]).toEqual([1, 2]);
+    const [after] = await db.select().from(schema.purchaseItems).where(eq(schema.purchaseItems.id, old!.id));
+    expect(after!.archivedAt).toBeNull();
+  });
 });

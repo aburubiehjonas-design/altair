@@ -6,6 +6,8 @@
 import { type TypedUnits, typedNumber } from "@/lib/format/nombre-saisi";
 import { heuresSaisies } from "@/lib/format/heures-saisies";
 import { pluriel } from "@/lib/format/pluriel";
+import type { PgColumn, PgTable } from "drizzle-orm/pg-core";
+import { mapLimit } from "@/lib/db/concurrency";
 import { canonicalNationality } from "@/lib/team/nationalities";
 import { legacyWorkPermitFields, workPermitsSchema } from "@/lib/team/work-permits";
 import {
@@ -25,6 +27,7 @@ import {
   notInArray,
   or,
   sql,
+  type SQL,
 } from "drizzle-orm";
 import { z } from "zod";
 import { trouveMots } from "@/lib/format/sans-accent";
@@ -1231,24 +1234,12 @@ export async function employeeDeletionBlockers(ctx: AccessContext, id: string, d
   assertPermission(ctx, "team.view");
   const e = await loadEmployee(ctx, id, dbx);
   if (!e) throw new TeamError("Salarié introuvable.", { code: "introuvable" });
-  const count = async (
-    t:
-      | typeof schema.employeeContracts
-      | typeof schema.clockEvents
-      | typeof schema.employeeFiles
-      | typeof schema.signatureRequests
-      | typeof schema.privacyRequests
-      | typeof schema.payrollBonuses
-      | typeof schema.payrollDeductions
-      | typeof schema.leaveAdjustments
-      | typeof schema.hourBankAdjustments
-      | typeof schema.planningSignatures,
-  ) =>
+  const count = async (t: PgTable & { employeeId: PgColumn }, extra?: SQL) =>
     (
       await dbx
         .select({ n: sql<number>`count(*)::int` })
         .from(t)
-        .where(eq(t.employeeId, id))
+        .where(and(eq(t.employeeId, id), extra))
     )[0]!.n;
   // ARC-18 (v0.622) : ces lignes partiraient en cascade avec la fiche ; elles comptent pour la paie ou le planning publié.
   const S = schema.shifts;
@@ -1269,48 +1260,49 @@ export async function employeeDeletionBlockers(ctx: AccessContext, id: string, d
         )
         .where(and(eq(S.organizationId, ctx.organizationId), eq(S.employeeId, id)))
     )[0]!.n;
-  const [
-    contracts,
-    clocks,
-    files,
-    signatures,
-    privacy,
-    bonuses,
-    deductions,
-    leave,
-    hourBank,
-    planningSigned,
-    published,
-  ] = await Promise.all([
-    count(schema.employeeContracts),
-    count(schema.clockEvents),
-    count(schema.employeeFiles),
-    count(schema.signatureRequests),
-    count(schema.privacyRequests),
-    count(schema.payrollBonuses),
-    count(schema.payrollDeductions),
-    count(schema.leaveAdjustments),
-    count(schema.hourBankAdjustments),
-    count(schema.planningSignatures),
-    publishedShifts(),
-  ]);
-  // Audit RH v0.630 : un shift validé (heures réellement faites) est une donnée de paie : il ne part jamais avec la fiche.
-  const [{ n: worked } = { n: 0 }] = await dbx
-    .select({ n: sql<number>`count(*)::int` })
-    .from(schema.shifts)
-    .where(and(eq(schema.shifts.employeeId, id), isNotNull(schema.shifts.validatedAt)));
-  const out: string[] = [];
-  if (contracts) out.push(`${pluriel(contracts, "contrat")} (registre du personnel)`);
-  if (worked) out.push(`${pluriel(worked, "shift validé")} (heures faites)`);
-  if (clocks) out.push(`${pluriel(clocks, "pointage")}`);
-  if (files) out.push(`${pluriel(files, "document")}`);
-  if (signatures) out.push(`${pluriel(signatures, "signature électronique")}`);
-  if (privacy) out.push(`${pluriel(privacy, "demande")} RGPD`);
-  if (published) out.push(`${pluriel(published, "shift")} d'un planning publié`);
-  if (bonuses || deductions)
-    out.push(`${pluriel(bonuses + deductions, "prime ou retenue", "primes ou retenues")} de paie`);
-  if (leave || hourBank) out.push(`${pluriel(leave + hourBank, "ajustement")} de compteur (congés, heures)`);
-  if (planningSigned) out.push(`${pluriel(planningSigned, "signature")} de planning`);
+  const paie = (n: number) => `${pluriel(n, "prime ou retenue", "primes ou retenues")} de paie`;
+  const compteurs = (n: number) => `${pluriel(n, "ajustement")} de compteur (congés, heures)`;
+  const transport = (n: number) => `${pluriel(n, "justificatif ou forfait", "justificatifs ou forfaits")} de transport`;
+  // Chaque table reliée à la fiche est ici, ou dans la liste « part avec la fiche » de suppression-salarie-arc18.test.ts.
+  const checks: { count: () => Promise<number>; label: (n: number) => string }[] = [
+    { count: () => count(schema.employeeContracts), label: (n) => `${pluriel(n, "contrat")} (registre du personnel)` },
+    // Audit RH v0.630 : un shift validé (heures réellement faites) est une donnée de paie : il ne part jamais avec la fiche.
+    { count: () => count(S, isNotNull(S.validatedAt)), label: (n) => `${pluriel(n, "shift validé")} (heures faites)` },
+    { count: () => count(schema.clockEvents), label: (n) => pluriel(n, "pointage") },
+    { count: () => count(schema.employeeFiles), label: (n) => pluriel(n, "document") },
+    { count: () => count(schema.signatureRequests), label: (n) => pluriel(n, "signature électronique") },
+    { count: () => count(schema.privacyRequests), label: (n) => `${pluriel(n, "demande")} RGPD` },
+    { count: publishedShifts, label: (n) => `${pluriel(n, "shift")} d'un planning publié` },
+    {
+      count: async () => (await count(schema.payrollBonuses)) + (await count(schema.payrollDeductions)),
+      label: paie,
+    },
+    {
+      count: async () => (await count(schema.leaveAdjustments)) + (await count(schema.hourBankAdjustments)),
+      label: compteurs,
+    },
+    { count: () => count(schema.planningSignatures), label: (n) => `${pluriel(n, "signature")} de planning` },
+    // C12-022 : ces preuves disparaissaient sans un mot avec la fiche (et un repas pris faisait échouer la suppression).
+    { count: () => count(schema.staffMeals), label: (n) => `${pluriel(n, "repas", "repas")} du personnel` },
+    {
+      count: () => count(schema.hygieneRuleSignatures),
+      label: (n) => `${pluriel(n, "signature")} des règles d'hygiène`,
+    },
+    { count: () => count(schema.employeeTrainings), label: (n) => pluriel(n, "formation") },
+    { count: () => count(schema.employeeReviews), label: (n) => pluriel(n, "entretien") },
+    { count: () => count(schema.absenceRequests), label: (n) => `${pluriel(n, "demande")} d'absence` },
+    {
+      count: () => count(schema.employeeHealthCoverages),
+      label: (n) => `${pluriel(n, "choix", "choix")} de mutuelle`,
+    },
+    {
+      count: async () =>
+        (await count(schema.employeeTransportPasses)) + (await count(schema.employeeTransportAllowances)),
+      label: transport,
+    },
+  ];
+  const found = await mapLimit(dbx, checks, 6, (c) => c.count());
+  const out = checks.flatMap((c, i) => (found[i] ? [c.label(found[i])] : []));
   if (e.userId) out.push("un accès ALTAIR relié (retirez-le d'abord)");
   return out;
 }
@@ -1318,13 +1310,17 @@ export async function employeeDeletionBlockers(ctx: AccessContext, id: string, d
 /** Supprime définitivement une fiche créée par erreur (shifts de brouillon et absences planifiés partent avec elle). Sinon : sortie des effectifs. */
 export async function deleteEmployee(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "team.manage");
-  const blockers = await employeeDeletionBlockers(ctx, id, dbx);
-  if (blockers.length)
-    throw new TeamError(
-      `Suppression impossible : ${blockers.join(", ")}. Sortez plutôt le salarié des effectifs : sa fiche est conservée comme la loi l'exige.`,
-    );
-  const e = (await loadEmployee(ctx, id, dbx))!;
   await dbx.transaction(async (tx) => {
+    // Fiche tenue avant de compter (C12-022) : un pointage ou un contrat ajouté au même instant attend, au lieu de partir avec elle.
+    const E = schema.employees;
+    const mine = and(eq(E.id, id), eq(E.organizationId, ctx.organizationId));
+    if (isUuid(id)) await tx.select({ id: E.id }).from(E).where(mine).for("update");
+    const blockers = await employeeDeletionBlockers(ctx, id, tx);
+    if (blockers.length)
+      throw new TeamError(
+        `Suppression impossible : ${blockers.join(", ")}. Sortez plutôt le salarié des effectifs : sa fiche est conservée comme la loi l'exige.`,
+      );
+    const e = (await loadEmployee(ctx, id, tx))!;
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
       userId: ctx.userId,
@@ -1333,9 +1329,7 @@ export async function deleteEmployee(ctx: AccessContext, id: string, dbx: DB = d
       entityId: id,
       before: { registryNumber: e.registryNumber, team: e.team, establishmentId: e.establishmentId },
     });
-    await tx
-      .delete(schema.employees)
-      .where(and(eq(schema.employees.id, id), eq(schema.employees.organizationId, ctx.organizationId)));
+    await tx.delete(E).where(mine);
   });
 }
 

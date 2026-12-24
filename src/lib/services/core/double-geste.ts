@@ -16,6 +16,8 @@ export async function unSeulGeste(tx: Tx, sujet: string) {
 /**
  * Même saisie, par la même personne, dans la dernière minute : double appui, ou nouvel essai après une coupure de réseau
  * alors que le premier envoi était passé. Rend la ligne déjà enregistrée (l'appelant la renvoie telle quelle), sinon null.
+ * Table dont la suppression garde la ligne : ajouter `deletedAt: null` (ou `archivedAt`, `endedOn`…) aux valeurs, sinon une
+ * saisie supprimée puis refaite dans la minute serait perdue (C12-025).
  */
 export async function dejaSaisi<T extends Suivie>(
   tx: Tx,

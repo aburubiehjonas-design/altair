@@ -16,7 +16,12 @@ import {
 } from "@/lib/services/reservations/customers";
 import type { FormState } from "@/components/ui/action-form";
 import { LoyaltyError, adjustLoyalty, redeemReward, saveProgram } from "@/lib/services/marketing/loyalty";
-import { createCardForCustomer, ensureSignupCode, isCode } from "@/lib/services/marketing/loyalty-cards";
+import {
+  createCardForCustomer,
+  ensureSignupCode,
+  isCode,
+  refreshCustomerCards,
+} from "@/lib/services/marketing/loyalty-cards";
 import { todayParis } from "@/lib/web/scope";
 import { pluriel } from "@/lib/format/pluriel";
 import { asForm } from "@/lib/web/action-args";
@@ -111,6 +116,7 @@ export async function mergeCustomerAction(_p: FormState, f: FormData): Promise<F
   let r;
   try {
     r = await mergeCustomers(s.ctx, str(f, "id"), str(f, "other"));
+    await refreshCustomerCards(s.ctx.organizationId, str(f, "id"), todayParis());
   } catch (e) {
     return fail(e);
   }

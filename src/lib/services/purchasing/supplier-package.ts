@@ -29,7 +29,12 @@ import {
   type PackageSupplier,
   type SupplierPackage,
 } from "@/lib/purchasing/supplier-package";
-import { PURCHASE_UNITS, createSupplier, supplierSchema } from "@/lib/services/purchasing/purchases";
+import {
+  PURCHASE_UNITS,
+  createSupplier,
+  restoreArchivedItemUnchecked,
+  supplierSchema,
+} from "@/lib/services/purchasing/purchases";
 import { LOGO_MAX_BYTES, sniffImage } from "@/lib/services/purchasing/supplier-directory";
 import { recordOfferPriceUnchecked } from "@/lib/services/purchasing/supplier-offers";
 import { setSupplierCustomerRefs } from "@/lib/services/purchasing/supplier-customer-refs";
@@ -593,6 +598,12 @@ async function importMercuriale(
     const found = byName.get(`${nameKey(it.name)}|${it.unit}`);
     if (found) {
       itemIds.set(it.key, found);
+      continue;
+    }
+    const restored = await dbx.transaction((tx) => restoreArchivedItemUnchecked(tx, ctx, it.name, it.unit));
+    if (restored) {
+      itemIds.set(it.key, restored);
+      byName.set(`${nameKey(it.name)}|${it.unit}`, restored);
       continue;
     }
     try {
