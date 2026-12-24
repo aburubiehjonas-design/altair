@@ -37,7 +37,9 @@ export default async function PlanningPage({
     return (
       <>
         <PageHeader eyebrow="RH & Planning" title="Planning" />
-        <EmptyState title="Aucun établissement">Créez d&apos;abord un établissement dans Administration.</EmptyState>
+        <EmptyState title="Aucun établissement">
+          Créez d&apos;abord un restaurant dans Réglages › Mes restaurants.
+        </EmptyState>
       </>
     );
   const { est, monday, vue, jour, w, canManage, base, employees, panel, tplView, favoriteAbsences } = v;
@@ -110,7 +112,9 @@ async function MonthPage({
     return (
       <>
         <PageHeader eyebrow="RH & Planning" title="Planning" />
-        <EmptyState title="Aucun établissement">Créez d&apos;abord un établissement dans Administration.</EmptyState>
+        <EmptyState title="Aucun établissement">
+          Créez d&apos;abord un restaurant dans Réglages › Mes restaurants.
+        </EmptyState>
       </>
     );
   const today = todayParis();

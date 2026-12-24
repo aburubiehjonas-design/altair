@@ -51,10 +51,10 @@ export interface DpaeContract extends ContractData {
 /** Informations manquantes pour une DPAE complète (affichées, jamais inventées). */
 export function dpaeMissing(em: Employer, p: DpaePerson, c: DpaeContract): string[] {
   const m: string[] = [];
-  if (!em.siret) m.push("SIRET de l'établissement (Administration › établissement)");
-  if (!em.apeCode) m.push("Code APE de l'établissement (Administration › établissement)");
-  if (!em.address) m.push("Adresse de l'établissement (Administration › établissement)");
-  if (!em.occupationalHealth) m.push("Service de prévention et de santé au travail (Administration › établissement)");
+  if (!em.siret) m.push("SIRET de l'établissement (Réglages › Mes restaurants)");
+  if (!em.apeCode) m.push("Code APE de l'établissement (Réglages › Mes restaurants)");
+  if (!em.address) m.push("Adresse de l'établissement (Réglages › Mes restaurants)");
+  if (!em.occupationalHealth) m.push("Service de prévention et de santé au travail (Réglages › Mes restaurants)");
   if (p.gender !== "F" && p.gender !== "M") m.push("Sexe du salarié (femme ou homme, fiche salarié)");
   if (!p.birthDate) m.push("Date de naissance du salarié");
   if (!p.birthPlace) m.push("Commune de naissance du salarié");

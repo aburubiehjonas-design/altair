@@ -6,7 +6,7 @@
  */
 import { db as defaultDb, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
-import { open } from "@/lib/auth/secret-box";
+import { openPennylaneToken } from "@/lib/pennylane/token";
 import {
   PennylaneError,
   pennylaneGet,
@@ -32,7 +32,7 @@ async function tokenFor(ctx: AccessContext, establishmentId: string, dbx: DB) {
   await requireEstablishment(ctx, establishmentId, dbx);
   const c = await connection(ctx, establishmentId, dbx);
   if (!c?.secretEnc || c.status === "disabled") return null;
-  return open(c.secretEnc);
+  return openPennylaneToken(c.secretEnc);
 }
 
 export interface Journal {

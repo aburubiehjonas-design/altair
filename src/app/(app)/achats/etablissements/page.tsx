@@ -103,7 +103,7 @@ export default async function CompareEstablishmentsPage({
       </nav>
       <Card>
         {!c.rows.length ? (
-          <EmptyState title="Aucun établissement">Ajoutez un établissement dans Administration.</EmptyState>
+          <EmptyState title="Aucun établissement">Ajoutez un restaurant dans Réglages › Mes restaurants.</EmptyState>
         ) : (
           <div className="overflow-x-auto">
             <table className={`${tableClass} ${TABLET_TIGHT} ${PHONE_CARDS}`} data-comparison>

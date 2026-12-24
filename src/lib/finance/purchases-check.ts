@@ -18,6 +18,12 @@ export interface PurchasesGap {
 /** Part de référence en dessous de laquelle on ne conclut rien (restaurant sans achats de marchandises). */
 const MIN_USUAL_PCT = new D(10);
 
+/** Achats de marchandises HT (nourriture + boissons) d'un résultat ; null = aucun achat connu. */
+export function goodsHt(charges: { category: string; amountHt: string }[]): string | null {
+  const v = charges.filter((c) => c.category === "food" || c.category === "beverage");
+  return v.length ? v.reduce((a, c) => a.plus(toDecimal(c.amountHt, c.category)), new D(0)).toFixed(2) : null;
+}
+
 export function purchasesGap(
   cur: { purchasesHt: string | null; revenueHt: string | null },
   usual: { purchasesHt: string | null; revenueHt: string | null },

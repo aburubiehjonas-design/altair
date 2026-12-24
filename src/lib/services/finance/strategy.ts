@@ -5,9 +5,9 @@
 import { and, desc, eq, inArray, lte, min } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
-import { addDays, type Period, type StrategyBase } from "@/lib/finance";
+import { Money, addDays, type Period, type StrategyBase } from "@/lib/finance";
 import { addMonthsClamped } from "@/lib/finance/recurrence";
-import { getOperatingResult } from "@/lib/services/steering/reporting";
+import { loadOperatingInputs, operatingResultFromInputs } from "@/lib/services/steering/reporting";
 import { getOrganization } from "@/lib/services/account/structure";
 import { requireEstablishment } from "@/lib/services/core/scope";
 
@@ -35,6 +35,30 @@ export function sinceFirstSale(p: Period, firstSale: string | null): { period: P
   return { period: { from, to: p.to }, months };
 }
 
+/** Mois pleins d'une période (du 1er du premier au dernier jour du dernier). */
+function monthsOf(p: Period): Period[] {
+  const out: Period[] = [];
+  for (let from = p.from; from <= p.to; from = addMonthsClamped(from, 1))
+    out.push({ from, to: addDays(addMonthsClamped(from, 1), -1) });
+  return out;
+}
+
+/**
+ * C19-090 : un premier ou un dernier mois sans chiffre d'affaires connu (ventes pas encore importées, mois pas encore saisi
+ * par le comptable) sort de la moyenne : ses charges sans ses ventes feraient croire à un restaurant en perte. Un mois vide
+ * entre deux mois connus reste compté (fermeture). Aucun mois connu : base inchangée, « Donnée manquante ».
+ */
+export function knownEdges(ms: readonly (Period & { known: boolean })[]) {
+  const a = ms.findIndex((m) => m.known);
+  const b = ms.findLastIndex((m) => m.known);
+  const kept = a < 0 ? ms : ms.slice(a, b + 1);
+  return {
+    period: { from: kept[0]!.from, to: kept.at(-1)!.to },
+    months: kept.length,
+    missingMonths: ms.filter((m) => !kept.includes(m)).map((m) => m.from.slice(0, 7)),
+  };
+}
+
 export async function strategyBase(
   ctx: AccessContext,
   establishmentIds: string[],
@@ -51,10 +75,21 @@ export async function strategyBase(
         .from(e)
         .where(and(eq(e.organizationId, ctx.organizationId), inArray(e.establishmentId, establishmentIds)))
     : [];
-  const { period, months } = sinceFirstSale(full, first?.day ?? null);
+  // Chiffre d'affaires de chaque mois plein (caisse, sinon comptable).
+  const inputs = await loadOperatingInputs(ctx, establishmentIds, full, dbx);
+  const known = monthsOf(full).map((m) => {
+    const v = operatingResultFromInputs(inputs, m, establishmentIds, false).revenueHt.value;
+    return { ...m, known: v !== null && !Money.of(v).isZero() };
+  });
+  const till = sinceFirstSale(full, first?.day ?? null);
+  // Caisse branchée récemment, mais mois entiers d'avant connus par le comptable : ils restent dans la moyenne.
+  const shortened = till.months < STRATEGY_MONTHS && !known.some((m) => m.known && m.to < first!.day!);
+  const { period, months, missingMonths } = knownEdges(
+    shortened ? known.filter((m) => m.from >= till.period.from) : known,
+  );
   const p = schema.payrollParameters;
   const [r, org, params] = await Promise.all([
-    getOperatingResult(ctx, establishmentIds, period, dbx),
+    operatingResultFromInputs(inputs, period, establishmentIds, false),
     getOrganization(ctx, dbx),
     establishmentIds.length
       ? dbx
@@ -75,7 +110,8 @@ export async function strategyBase(
   return {
     period,
     months,
-    salesStart: months < STRATEGY_MONTHS ? first!.day : null,
+    salesStart: shortened ? first!.day : null,
+    missingMonths,
     revenueHt: r.revenueHt.value,
     covers: r.covers.value === null ? null : Number(r.covers.value),
     revenueStatus: r.revenueHt.status,
