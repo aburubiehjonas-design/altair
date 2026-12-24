@@ -15,8 +15,14 @@ const LINK_WORDS = list(
 );
 /** Moments sans date précise : ils ne sont écrits dans aucune fiche. */
 const MOMENTS = list(
-  "matin midi soir jour jours semaine mois annee annees prochain prochaine dernier derniere passe passee cours maintenant",
+  "matin midi soir jour jours semaine mois annee annees prochain prochaine dernier derniere maintenant",
 );
+/** « Mois passé », « semaine en cours » : un moment, seulement après un autre. « Mot de passe » ou « cours de cuisine » non. */
+const AFTER_MOMENT = new Set(["passe", "passee", "cours"]);
+const wordKey = (w: string) => sansAccent(w).replace(/[?!.,;:]+$/, "");
+const afterMoment = (words: readonly string[], i: number, isMoment: (w: string) => boolean): boolean =>
+  AFTER_MOMENT.has(wordKey(words[i]!)) &&
+  isMoment(words.slice(0, i).findLast((w) => !LINK_WORDS.includes(wordKey(w))) ?? "");
 /** Jour ou mois à côté d'un nom (« facture Metro novembre », « frigo hier ») : retiré, sauf s'il ne reste que lui. */
 const DATE_WORDS = new Set(
   list(
@@ -28,7 +34,7 @@ const DATE_WORDS = new Set(
 const FAMILY_WORDS: readonly (readonly [string, readonly SearchFamily[]])[] = [
   ["client clients cliente", ["clients"]],
   [
-    "salarie salaries salariee employe employes employee contrat contrats paie bulletin bulletins salaire salaires conge conges absence absences absent absents planning horaire horaires heures shift travaille travaillent dpae acompte solde",
+    "salarie salaries salariee employe employes employee contrat contrats paie bulletin bulletins salaire salaires conge conges absence absences absent absents repos planning horaire horaires heures shift travaille travaillent dpae acompte solde",
     ["equipe"],
   ],
   ["fournisseur fournisseurs", ["fournisseurs"]],
@@ -58,8 +64,10 @@ export function namedPart(q: string): { name: string; families: SearchFamily[] }
     .replace(/(?<!\p{L})([cdjlmnst]|qu)['’]/giu, "$1 ")
     .split(/\s+/)
     .filter(Boolean);
-  const key = (w: string) => sansAccent(w).replace(/[?!.,;:]+$/, "");
-  const useful = words.filter((w) => key(w) && !DROPPED.has(key(w)));
+  const key = wordKey;
+  const useful = words.filter(
+    (w, i) => key(w) && !DROPPED.has(key(w)) && !afterMoment(words, i, (x) => MOMENTS.includes(key(x))),
+  );
   const names = useful.filter((w) => !DATE_WORDS.has(key(w)));
   // « 15 décembre » reste entier : le mois n'est retiré qu'à côté d'un vrai nom.
   const kept = (names.some((w) => /\p{L}{2}/u.test(w)) ? names : useful).map((w) => w.replace(/[?!,;:]+$/, ""));
@@ -87,12 +95,14 @@ export function withoutPeriod(q: string): string | null {
     .replace(/(?<!\p{L})([cdjlmnst]|qu)['’]/giu, "$1 ")
     .split(/\s+/)
     .filter(Boolean);
-  const key = (w: string) => sansAccent(w).replace(/[?!.,;:]+$/, "");
+  const key = wordKey;
   const isPeriod = (w: string) =>
     PERIOD_WORDS.has(key(w)) || /^(?:\d{1,2}(?:er)?|20\d{2}|\d{1,2}[/.-]\d{1,2}.*)$/.test(key(w));
   if (!words.some(isPeriod)) return null;
-  const kept = words.filter((w) => !isPeriod(w) && !LINK_WORDS.includes(key(w)));
-  return kept.length ? kept.join(" ") : null;
+  const kept = words.filter((w, i) => !isPeriod(w) && !afterMoment(words, i, isPeriod) && !LINK_WORDS.includes(key(w)));
+  const short = kept.join(" ");
+  // « Jour de l'an » : il ne reste que « an », qui ne nomme aucune page.
+  return short.length >= 3 ? short : null;
 }
 
 /** La personne pose une question : IA.LTAIR sait la calculer, la recherche ne fait que retrouver des pages et des fiches. */

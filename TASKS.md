@@ -2,7 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
-- [x] Audit 360°, chantier 08, tour 25 (v0.1395) : recherche avec une période, liens du jour triés selon la phrase, Administratif dans « Mes modules » (C08-096 à C08-098).
+- [x] Audit 360°, chantier 08, tours 25 et 26 (v0.1395) : recherche avec une période, mots courants ajoutés, liens du jour triés selon la phrase, Administratif dans « Mes modules » (C08-096 à C08-099).
 - [x] Audit 360°, chantier 13, tour 22 (v0.1305) : code de signature envoyé par ALTAIR (C13-080).
 - [x] Audit 360°, chantier 17, Aide, lot 25 (v0.1312) : guides alignés sur les notes 0.1264 à 0.1289.
 - [x] Audit 360°, chantier 17, Aide, lot 24 (v0.1326) : raison précise des « Donnée manquante » des tableaux.

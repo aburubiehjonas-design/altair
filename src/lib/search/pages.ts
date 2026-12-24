@@ -34,13 +34,30 @@ export const PAGE_WORDS: Record<string, readonly string[]> = {
     "licenciement",
     "solde de tout compte",
     "mutuelle",
+    "rupture conventionnelle",
+    "renvoyer",
+    "stagiaire",
+    "apprenti",
+    "saisonnier",
+    "médecine du travail",
+    "visite médicale",
     "titre de séjour",
   ],
-  "/equipe/nouveau": ["embauche", "embaucher un salarié", "ajouter un salarié", "nouveau salarié", "dpae"],
+  "/equipe/nouveau": [
+    "embauche",
+    "embaucher",
+    "stagiaire",
+    "apprenti",
+    "saisonnier",
+    "embaucher un salarié",
+    "ajouter un salarié",
+    "nouveau salarié",
+    "dpae",
+  ],
   "/equipe/demandes": ["demande de congé", "vacances", "congé à accepter"],
   "/pointeuse": ["pointage", "badgeuse", "heures"],
   "/altair-pdf": ["pdf"],
-  "/achats/receptions": ["livraison", "réception", "bon de livraison"],
+  "/achats/receptions": ["livraison", "colis", "réception", "bon de livraison"],
   "/rh/bande-heures": ["heures supplémentaires", "heures sup"],
   "/rh/fin-de-mois": ["export comptable", "envoyer les heures", "variables de paie", "heures sup"],
   "/ventes": ["chiffre d'affaires", "ca", "caisse", "ticket"],
@@ -52,7 +69,7 @@ export const PAGE_WORDS: Record<string, readonly string[]> = {
   "/stocks/produits/nouveau": ["code barre"],
   "/stocks/ratio-matiere": ["food cost", "coût matière"],
   "/stocks/pertes": ["perte", "casse", "gaspillage"],
-  "/reputation": ["avis", "avis négatif", "mauvais avis", "avis client", "note google"],
+  "/reputation": ["avis", "avis négatif", "mauvais avis", "avis client", "note google", "répondre aux avis"],
   "/reservations-google": ["réserver une table", "couverts"],
   "/haccp/actions-correctives": ["écart", "anomalie", "non conformité"],
   "/finance/mon-argent": ["bénéfice", "résultat", "chiffre d'affaires", "ca", "marge"],
@@ -97,8 +114,28 @@ export const PAGE_WORDS: Record<string, readonly string[]> = {
   "/achats/accueil": ["achats"],
   "/administratif/controles": ["controleur", "urssaf", "inspection du travail", "ddpp", "hygiene", "police", "mairie"],
   "/administratif/documents": ["kbis", "bail", "licence", "terrasse", "assurance", "extincteurs", "hotte", "papiers"],
-  "/administratif/securite": ["registre", "incendie", "extincteur", "evacuation", "accident", "alarme"],
-  "/administratif/pannes": ["panne", "maintenance", "entretien", "reparation", "devis", "cout des reparations"],
+  "/administratif/securite": [
+    "registre",
+    "incendie",
+    "extincteur",
+    "evacuation",
+    "accident",
+    "alarme",
+    "document unique",
+  ],
+  "/administratif/pannes": [
+    "panne",
+    "maintenance",
+    "entretien",
+    "reparation",
+    "depanneur",
+    "reparateur",
+    "fuite",
+    "fuit",
+    "en panne",
+    "devis",
+    "cout des reparations",
+  ],
   "/administratif/affichage": ["affiches", "affichage"],
   "/administratif/annuaire": [
     "prestataire",
@@ -124,7 +161,7 @@ export const PAGE_WORDS: Record<string, readonly string[]> = {
   "/administratif/postes": ["fiche de poste", "mission", "poste", "maitre d'hotel", "chef de rang"],
   "/rh/transports": ["navigo", "transport"],
   "/rh/trames": ["contrat", "cdi", "cdd", "extra"],
-  "/rh/duerp": ["duerp", "risques"],
+  "/rh/duerp": ["duerp", "document unique", "risques"],
 };
 
 /**
@@ -290,8 +327,11 @@ export function searchPages(
   const short = best(whole) < 3 ? null : withoutPeriod(rawQuery);
   const other = short ? rankPages(categories, short, can) : [];
   // Sans la période, seule une vraie réponse compte : pas une ressemblance à un mot que la personne n'a pas tapé seul.
-  const found = best(other) < Math.min(WEAK, best(whole)) ? other : whole;
-  return found.length ? { key: "pages", label: "Pages", ...bestMatches(found, limit) } : null;
+  const shortened = best(other) < Math.min(WEAK, best(whole));
+  const found = shortened ? other : whole;
+  return found.length
+    ? { key: "pages", label: "Pages", ...bestMatches(found, limit), ...(shortened ? { shortened, exact: false } : {}) }
+    : null;
 }
 
 function rankPages(

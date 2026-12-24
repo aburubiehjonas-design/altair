@@ -63,6 +63,8 @@ export type SearchGroup = {
   weak?: boolean;
   /** Vrai quand le premier résultat porte exactement le titre tapé. */
   exact?: boolean;
+  /** Vrai quand la période a été retirée pour trouver ces pages : une réponse à la phrase entière passe devant. */
+  shortened?: boolean;
 };
 
 /** Mots du type d'équipement HACCP (colonne `kind`) pour chercher « congélateur » ou « frigo ». */

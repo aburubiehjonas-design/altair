@@ -196,4 +196,27 @@ describe("toutes les pages se trouvent par la recherche", () => {
     )!.items.map((i) => i.href);
     expect(found[0]).toBe("/haccp/heures");
   });
+
+  it.each([
+    ["mot de passe", "/profil"],
+    ["embaucher quelqu'un", "/equipe/nouveau"],
+    ["document unique", "/administratif/securite"],
+    ["répondre aux avis", "/reputation"],
+    ["rupture conventionnelle", "/equipe"],
+    ["vitrine qui fuit", "/administratif/pannes"],
+    ["poster une photo", "/instagram/programmer"],
+    ["congés d'août", "/rh/conges"],
+  ])("tour 26 : « %s » ouvre %s en premier", (q, href) => {
+    const settings = settingsFor(
+      () => true,
+      () => true,
+      { console: false, owner: true },
+    );
+    const groups = withSettings(
+      searchPages(fullMenu, q, () => true),
+      searchSettings(settings, q),
+      [],
+    );
+    expect(groups[0]?.items[0]?.href).toBe(href);
+  });
 });

@@ -156,6 +156,8 @@ export const SUB_PAGES: Partial<Record<CategoryTone, readonly SubPage[]>> = {
     page("/instagram/profil", "Profil Instagram", "marketing.view"),
     page("/instagram/programmer", "Programmer sur Instagram", "marketing.manage", [
       "publier sur instagram",
+      "poster une photo",
+      "publier une photo",
       "story",
       "stories",
     ]),
