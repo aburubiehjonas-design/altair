@@ -1,3 +1,4 @@
+import { versionPublication } from "@/lib/marketing/version-vue";
 import { Img } from "@/components/ui/img";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
@@ -105,7 +106,7 @@ export default async function PostPage({ params }: { params: Promise<{ id: strin
               {p.status === "a_valider" && (
                 <ActionForm
                   action={approvePostAction}
-                  hidden={{ id: p.id }}
+                  hidden={{ id: p.id, vue: versionPublication(p) }}
                   submit="Valider"
                   pending="Validation…"
                   buttonClass={small}
@@ -230,7 +231,11 @@ export default async function PostPage({ params }: { params: Promise<{ id: strin
             {story ? "Réseaux et heure" : "Légende, réseaux et heure"}
           </CardTitle>
           {editable ? (
-            <ActionForm action={updatePostAction} hidden={{ id: p.id }} submit="Enregistrer">
+            <ActionForm
+              action={updatePostAction}
+              hidden={{ id: p.id, vue: versionPublication(p) }}
+              submit="Enregistrer"
+            >
               <fieldset>
                 <legend className="mb-1.5 text-meta font-medium text-fg">Réseaux</legend>
                 <div className="flex flex-wrap gap-4">
