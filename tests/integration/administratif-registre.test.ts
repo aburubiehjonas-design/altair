@@ -237,6 +237,18 @@ describe("accidents bénins", () => {
     await expect(cancelAccident(A.ctx, first!.id, " ")).rejects.toThrow(/motif/);
     await cancelAccident(A.ctx, first!.id, "Saisi deux fois");
     await expect(cancelAccident(A.ctx, first!.id, "Encore")).rejects.toThrow(/déjà annulée/);
+    // Un motif d'annulation peut citer la blessure : gardé chiffré sur la ligne, jamais dans le journal.
+    const second = await add({});
+    await cancelAccident(A.ctx, second.id, "Brûlure notée deux fois");
+    const raw = await db.execute<{ r: string }>(
+      sql`select cancel_reason as r from accident_records where id = ${second.id}`,
+    );
+    expect(raw.rows[0]!.r).not.toContain("Brûlure");
+    expect((await listAccidents(A.ctx, est)).find((x) => x.id === second.id)?.cancelReason).toContain("Brûlure");
+    const journal = await db.execute<{ t: string }>(
+      sql`select coalesce(string_agg(after::text, ' '), '') as t from audit_log where entity_type = 'accident_record'`,
+    );
+    expect(journal.rows[0]!.t).not.toContain("Brûlure");
   });
 
   it("droits et isolation : la lecture seule ne voit pas les accidents, un autre compte ne voit rien", async () => {

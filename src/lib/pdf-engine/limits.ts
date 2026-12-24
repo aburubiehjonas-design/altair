@@ -33,6 +33,11 @@ export const RESULT_TTL_MS = 30 * 60 * 1000;
 export const IMAGE_MAX_SIDE = 12_000;
 /** Nombre maximal de pixels d'une image traitée (80 mégapixels). */
 export const IMAGE_MAX_PIXELS = 80_000_000;
+/** Côté le plus long d'une page rendue pour être lue ou masquée : une affiche ou un plan reste sous le plafond de pixels. */
+export const RENDER_MAX_SIDE = 10_000;
+export const RENDER_MAX_PIXELS = 48_000_000;
+/** Pages au plus d'une image TIFF (télécopie, scanner). */
+export const TIFF_MAX_PAGES = 100;
 /** Tentatives au plus d'une compression avec taille cible (évite les boucles). */
 export const TARGET_SIZE_MAX_ATTEMPTS = 4;
 

@@ -378,13 +378,14 @@ export async function cancelAccident(ctx: AccessContext, id: string, reason: str
       .where(and(eq(A.id, id), isNull(A.cancelledAt)))
       .returning({ id: A.id });
     if (!done) throw new SafetyError("Cette ligne est déjà annulée.");
+    // Le motif peut citer la blessure : il reste sur la ligne, chiffré, jamais dans le journal.
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
       userId: ctx.userId,
       action: "accident.cancel",
       entityType: "accident_record",
       entityId: id,
-      after: { recordNo: row.recordNo, reason: why },
+      after: { recordNo: row.recordNo },
     });
   });
 }

@@ -1,4 +1,5 @@
 "use server";
+import { SharedSettingError } from "@/lib/services/core/scope";
 import { COOKIE_ANNONCE_ERREURS, SUIVI_ERREURS_DEBUT } from "@/lib/site/legal";
 import { quietAction } from "@/lib/actions/quiet";
 import { switchBack } from "@/lib/web/switch-back";
@@ -127,7 +128,8 @@ export async function saveModulePacksAction(_p: FormState, form: FormData): Prom
     revalidatePath("/", "layout");
     return { status: "success", message: `Modules enregistrés : ${packs.map((p) => PACK_LABEL[p]).join(", ")}.` };
   } catch (e) {
-    if (e instanceof ModulePacksError) return { status: "error", message: e.message };
+    if (e instanceof ModulePacksError || e instanceof SharedSettingError)
+      return { status: "error", message: e.message };
     throw e;
   }
 }

@@ -119,6 +119,40 @@ export function parsePageRanges(input: string, total: number): { pages: number[]
   return { pages };
 }
 
+/** Une page dont les images couvrent au moins cette part est un scan (ticket compris), sauf si elle porte aussi un vrai texte. */
+const SCAN_SHARE = 0.25;
+
+/**
+ * Pages qui ont leur propre texte (les autres sont à lire par OCR). Compter les lettres ne suffit pas : une page courte
+ * (« Page 3 », un titre) n'est pas un scan, et un scan qui porte un tampon numérique ou un numéro de page en est un.
+ * `chars` : caractères par page ; `shares` : part de la page couverte par des images. Règle pure.
+ */
+export function nativeTextPages(chars: number[], shares: number[]): number[] {
+  return chars.flatMap((n, i) => {
+    const share = shares[i] ?? 0;
+    const own = n >= 100 || (n >= 20 ? share < SCAN_SHARE : n > 0 && share === 0);
+    return own ? [i + 1] : [];
+  });
+}
+
+/** Part de chaque page couverte par ses images, d'après `pdfimages -list` et les tailles de `pdfinfo` (points). Règle pure. */
+export function imageShares(list: string, info: string, pages: number): number[] {
+  const area = Array.from({ length: pages }, () => 0);
+  for (const m of info.matchAll(/^Page\s+(\d+)\s+size:\s+([\d.]+)\s+x\s+([\d.]+)/gm))
+    area[Number(m[1]) - 1] = (Number(m[2]) * Number(m[3])) / 5184;
+  const covered = Array.from({ length: pages }, () => 0);
+  for (const line of list.split("\n")) {
+    const c = line.trim().split(/\s+/);
+    if (!/^\d+$/.test(c[0] ?? "") || !["image", "stencil"].includes(c[2] ?? "")) continue;
+    // Colonnes : page num type largeur hauteur couleur comp bits codage lissage objet id x-ppi y-ppi…
+    const inline = c[10] === "[inline]";
+    const [xppi, yppi] = [Number(c[inline ? 11 : 12]), Number(c[inline ? 12 : 13])];
+    const i = Number(c[0]) - 1;
+    if (i < pages && xppi > 0 && yppi > 0) covered[i]! += (Number(c[3]) / xppi) * (Number(c[4]) / yppi);
+  }
+  return covered.map((v, i) => (v ? Math.min(1, area[i] ? v / area[i]! : 1) : 0));
+}
+
 /** Mots d'un texte, normalisés (casse, accents, ponctuation) pour comparer deux textes. */
 export function normalizedWords(text: string): string[] {
   return text

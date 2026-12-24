@@ -423,24 +423,27 @@ export async function compteRendu(d: DemandeVue): Promise<Bloc[]> {
     baisseBonne,
   });
   const e = evolution(r.revenueHt, avant.revenueHt, minuscule(c.avantDit)),
-    e2 = evolution(r.revenueHt, an.revenueHt, "l'an dernier");
+    e2 = evolution(r.revenueHt, an.revenueHt, minuscule(c.anDit));
+  const trop = achatsIncomplets(r);
   const tete = blocChiffres("compte_rendu", d, p, {
     texte: absent(r.revenueHt)
       ? "Aucune vente n'est importée sur cette période : le compte rendu est incomplet."
-      : `${valeur(r.revenueHt)} HT de ventes${absent(r.operatingResult) ? "" : ` et un résultat estimé de ${valeur(r.operatingResult)}`}.`,
+      : `${valeur(r.revenueHt)} HT de ventes${absent(r.operatingResult) ? "" : trop ? ". Le résultat n'est pas fiable : des achats manquent" : ` et un résultat estimé de ${valeur(r.operatingResult)}`}.`,
     points: [
       e ? `Ventes ${e}.` : null,
       e2 ? `Ventes ${e2}.` : null,
       absent(r.laborCostRatio) ? null : `Personnel : ${valeur(r.laborCostRatio)} du CA HT (repère courant : 35 %).`,
-      absent(r.foodCostRatio) ? null : `Nourriture : ${valeur(r.foodCostRatio)} du CA HT (repère courant : 30 %).`,
+      absent(r.foodCostRatio) || trop
+        ? null
+        : `Nourriture : ${valeur(r.foodCostRatio)} du CA HT (repère courant : 30 %).`,
     ].filter((x) => x !== null),
     chiffres: [
       k("revenueHt"),
       k("covers"),
       k("averageTicketTtc"),
-      k("costOfGoods", true),
+      ...(trop ? [] : [k("costOfGoods", true)]),
       k("payrollChargesHt", true),
-      k("operatingResult"),
+      ...(trop ? [] : [k("operatingResult")]),
     ].filter((x) => !absent(x.figure)),
     certitude: absent(r.revenueHt)
       ? "absente"

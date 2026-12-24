@@ -18,7 +18,7 @@ import {
   type CategoryTarget,
   type PennylaneCategoryLink,
 } from "@/lib/pennylane/categories";
-import { requireEstablishment } from "@/lib/services/core/scope";
+import { requireAllEstablishments, requireEstablishment } from "@/lib/services/core/scope";
 import { writeAudit } from "@/lib/services/core/audit";
 import { DomainError } from "@/lib/errors";
 
@@ -238,6 +238,7 @@ export async function setPennylaneCategoryTarget(
   dbx: DB = defaultDb,
 ) {
   assertPermission(ctx, "budget.manage");
+  await requireAllEstablishments(ctx, dbx);
   const label = input.label.trim().slice(0, 200);
   if (!label) throw new PennylaneCategoryError("Catégorie introuvable.", { code: "introuvable" });
   if (input.target !== "auto" && input.target !== "none" && !isCategoryTarget(input.target))
@@ -285,6 +286,7 @@ export async function setPennylaneCategorySpread(
   dbx: DB = defaultDb,
 ) {
   assertPermission(ctx, "budget.manage");
+  await requireAllEstablishments(ctx, dbx);
   const label = input.label.trim().slice(0, 200);
   if (!label) throw new PennylaneCategoryError("Catégorie introuvable.", { code: "introuvable" });
   if (!(SPREAD_MONTHS as readonly number[]).includes(input.months))

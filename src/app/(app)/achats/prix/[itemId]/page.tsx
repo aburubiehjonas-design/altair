@@ -6,6 +6,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
+import { coversAllEstablishments } from "@/lib/services/core/scope";
 import { listSuppliers, priceHistory, PURCHASE_UNITS } from "@/lib/services/purchasing/purchases";
 import { organizationPriceRises } from "@/lib/services/purchasing/price-rises";
 import {
@@ -83,6 +84,7 @@ export default async function ItemPricePage({ params }: { params: Promise<{ item
   if (!h) notFound();
   const pts = h.points;
   const canManage = hasPermission(s.ctx, "purchases.manage");
+  const canDelete = canManage && (await coversAllEstablishments(s.ctx));
   const [rises, cmp, suppliers] = await Promise.all([
     organizationPriceRises(s.ctx, todayParis(), { itemIds: [itemId] }),
     offerComparison(s.ctx, itemId),
@@ -298,7 +300,7 @@ export default async function ItemPricePage({ params }: { params: Promise<{ item
                         </details>
                       )}
                     </td>
-                    {canManage && (
+                    {canDelete && (
                       <td>
                         <ActionForm
                           action={archiveOfferAction}

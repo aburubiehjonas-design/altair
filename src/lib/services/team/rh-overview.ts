@@ -486,8 +486,17 @@ export interface AbsenceMonthLine {
   total: number;
 }
 
-/** Onglet « Absences » : jours d'absence du mois par salarié et par type (demi-journée = 0,5), et demandes en attente. */
-export async function absencesOfMonth(ctx: AccessContext, establishmentId: string, month: string, dbx: DB = defaultDb) {
+/** Absences d'un mois entier, pour l'onglet « Absences ». */
+export const absencesOfMonth = (ctx: AccessContext, establishmentId: string, month: string, dbx: DB = defaultDb) =>
+  absencesOfPeriod(ctx, establishmentId, { from: `${month}-01`, to: monthEndOf(month) }, dbx);
+
+/** Onglet « Absences » : jours d'absence de la période par salarié et par type (demi-journée = 0,5), et demandes en attente. */
+export async function absencesOfPeriod(
+  ctx: AccessContext,
+  establishmentId: string,
+  { from: first, to: last }: { from: string; to: string },
+  dbx: DB = defaultDb,
+) {
   assertPermission(ctx, "team.view");
   await requireEstablishment(ctx, establishmentId, dbx);
   const { emps, ids } = await baseData(ctx, establishmentId, dbx);
@@ -505,8 +514,6 @@ export async function absencesOfMonth(ctx: AccessContext, establishmentId: strin
         createdAt: Date;
       }[],
     };
-  const first = `${month}-01`,
-    last = monthEndOf(month);
   const [allAbsences, allRequests] = await allFor(dbx, [
     () =>
       dbx

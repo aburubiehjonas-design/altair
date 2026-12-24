@@ -28,12 +28,16 @@ import { splitPages } from "./parse";
 const N = (s: string) => PDFName.of(s);
 /** Au-delà de ce nombre de courbes, un dessin peut être un mot transformé en tracé : la page est lue par OCR. */
 const CURVES_TO_READ = 60;
+/** En dessous (un filet, un cadre), aucun mot ne peut être dessiné au trait. */
+const STROKES_OF_A_WORD = 8;
 /** Indicateurs d'annotation jamais affichée à l'écran : Hidden (2) et NoView (32). */
 const HIDDEN_FLAGS = 2 | 32;
 
 export interface PageLook {
   /** Quelque chose de visible n'est pas du texte lisible par la machine : image, tracé, police sans correspondance. */
   toRead: boolean;
+  /** Rien d'autre que du texte : ni image, ni assez de traits pour dessiner un mot. */
+  onlyText: boolean;
   /** Image écrite dans le contenu même de la page : elle ne peut pas être lue à part. */
   inlineImage: boolean;
   /** La page utilise un calque éteint. */
@@ -96,10 +100,11 @@ function decoded(s: PDFStream): string | null {
   }
 }
 
-/** Dessins d'un contenu qui échappent à la lecture du texte : image incorporée, nombre de courbes. Règle pure. */
+/** Dessins d'un contenu qui échappent à la lecture du texte : image incorporée, courbes, traits de toute sorte. Règle pure. */
 export const drawings = (content: string) => ({
   inlineImage: /(^|\s)BI\s[\s\S]{0,2000}?\sID\s/.test(content),
   curves: content.match(/[\d.]\s+[cvy](?=\s)/g)?.length ?? 0,
+  strokes: content.match(/[\d.]\s+(?:[lcvy]|re)(?=\s|$)/g)?.length ?? 0,
 });
 
 /** Une police dont les codes ne disent pas quelles lettres elle dessine : son texte n'est lisible qu'à l'œil. */
@@ -118,13 +123,15 @@ function look(
 ): PageLook {
   const resources = page.node.Resources();
   let curves = 0;
+  let strokes = 0;
   let toRead = false;
   let inlineImage = false;
   let hiddenLayer = false;
   const content = (s: PDFStream) => {
     const text = decoded(s);
-    const d = text === null ? { inlineImage: true, curves: 0 } : drawings(text);
+    const d = text === null ? { inlineImage: true, curves: 0, strokes: 0 } : drawings(text);
     curves += d.curves;
+    strokes += d.strokes;
     if (d.inlineImage) toRead = inlineImage = true;
   };
   const seen = new Set<string>();
@@ -181,7 +188,12 @@ function look(
       const s = c.lookup(i);
       if (s instanceof PDFStream) content(s);
     }
-  return { toRead: toRead || curves >= CURVES_TO_READ, inlineImage, hiddenLayer };
+  return {
+    toRead: toRead || curves >= CURVES_TO_READ,
+    onlyText: !toRead && strokes < STROKES_OF_A_WORD,
+    inlineImage,
+    hiddenLayer,
+  };
 }
 
 /** Marge ajoutée autour d'une page ou d'un bloc : ce qui est dessiné hors du cadre est lu aussi. */

@@ -74,6 +74,7 @@ export function PacksHome({
   todo,
   time,
   longDay,
+  canManage = false,
   manageOpen = false,
   central = true,
   briefing = null,
@@ -92,6 +93,8 @@ export function PacksHome({
   todo: HomeTodo;
   time: number | null;
   longDay: string;
+  /** Peut changer les modules du compte (droit et tous les établissements). */
+  canManage?: boolean;
   manageOpen?: boolean;
   central?: boolean;
   /** « Aujourd'hui » : équipe, HACCP, livraisons et réservations du jour. */
@@ -114,7 +117,6 @@ export function PacksHome({
   const mine = PACKS.filter((p) => packs.includes(p.code)).sort(
     (a, b) => NAV_ORDER.indexOf(a.code) - NAV_ORDER.indexOf(b.code),
   );
-  const canManage = hasPermission(ctx, "structure.manage");
   const { shown, hidden: later } = fitInTime(todo.tasks, time);
   const minutes = totalMinutes(shown);
   const empty = emptyTodoMessage(todo.covered, todo.failed, !!setup);
