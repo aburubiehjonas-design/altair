@@ -256,7 +256,7 @@ describe("jours fermés à la réservation", () => {
 
     it("refuse une date passée, un téléphone illisible et l'établissement d'un autre", async () => {
       expect((await add({ name: "Illisible", day: addDays(TODAY, -1) })).message).toMatch(/à venir/);
-      expect((await add({ name: "Illisible", phone: "12" })).message).toMatch(/téléphone invalide/);
+      expect((await add({ name: "Illisible", phone: "12" })).message).toMatch(/téléphone mal écrit/);
       expect((await add({ name: "Illisible", establishmentId: crypto.randomUUID() })).status).toBe("error");
       expect(await byName("Illisible")).toHaveLength(0);
     });

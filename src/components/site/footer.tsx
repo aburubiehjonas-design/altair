@@ -15,7 +15,7 @@ export function SiteFooter({
   socials?: { key: string; label: string; url: string }[];
 }) {
   const cols: { title: string; links: { href: string; label: string }[] }[] = [
-    { title: "Écosystème", links: [...MODULE_LINKS, PAGES.ecosysteme] },
+    { title: "Écosystème", links: [...MODULE_LINKS, PAGES.ialtair, PAGES.ecosysteme] },
     {
       title: "Solutions",
       links: [...GUIDE_LINKS, PAGES.metiers, PAGES.groupes, PAGES.demonstration, PAGES.conseils],

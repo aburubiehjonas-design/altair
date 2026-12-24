@@ -36,8 +36,8 @@ export const expiryKindLabel = (k: string) => EXPIRY_KINDS.find((x) => x.code ==
 const isUuid = (v: string) => z.string().uuid().safeParse(v).success;
 const isoDate = z
   .string()
-  .regex(/^\d{4}-\d{2}-\d{2}$/, "Date au format AAAA-MM-JJ")
-  .refine(isCalendarDay, "Date au format AAAA-MM-JJ");
+  .regex(/^\d{4}-\d{2}-\d{2}$/, "Date incomplète : choisissez le jour, le mois et l'année.")
+  .refine(isCalendarDay, "Date incomplète : choisissez le jour, le mois et l'année.");
 const today = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(new Date());
 const daysBetween = (a: string, b: string) =>
   Math.round((Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / 86_400_000);
@@ -61,7 +61,10 @@ export const receptionExpirySchema = z.object({
     .optional()
     .nullable()
     .transform((v) => v || null)
-    .refine((v) => v === null || /^\d{4}-\d{2}-\d{2}$/.test(v), "Date limite au format AAAA-MM-JJ"),
+    .refine(
+      (v) => v === null || /^\d{4}-\d{2}-\d{2}$/.test(v),
+      "Date limite incomplète : choisissez le jour, le mois et l'année.",
+    ),
   kind: z
     .enum(["dlc", "ddm"])
     .optional()

@@ -29,8 +29,8 @@ import { isCalendarDay } from "@/lib/format/date-heure";
 const isUuid = (v: string) => z.string().uuid().safeParse(v).success;
 const isoDate = z
   .string()
-  .regex(/^\d{4}-\d{2}-\d{2}$/, "Date au format AAAA-MM-JJ")
-  .refine(isCalendarDay, "Date au format AAAA-MM-JJ");
+  .regex(/^\d{4}-\d{2}-\d{2}$/, "Date incomplète : choisissez le jour, le mois et l'année.")
+  .refine(isCalendarDay, "Date incomplète : choisissez le jour, le mois et l'année.");
 
 export type TransferTarget = {
   id: string;

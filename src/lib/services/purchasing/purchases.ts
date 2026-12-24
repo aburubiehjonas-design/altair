@@ -46,8 +46,8 @@ const optText = (max: number) =>
     .transform((v) => v || null);
 const isoDate = z
   .string()
-  .regex(/^\d{4}-\d{2}-\d{2}$/, "Date au format AAAA-MM-JJ")
-  .refine(isCalendarDay, "Date au format AAAA-MM-JJ");
+  .regex(/^\d{4}-\d{2}-\d{2}$/, "Date incomplète : choisissez le jour, le mois et l'année.")
+  .refine(isCalendarDay, "Date incomplète : choisissez le jour, le mois et l'année.");
 const decimal = (label: string, places: number) =>
   z
     .string()
@@ -91,7 +91,7 @@ export const supplierSchema = z
       .trim()
       .optional()
       .transform((v) => v || null)
-      .refine((v) => v === null || estAdresseMail(v), "E-mail invalide"),
+      .refine((v) => v === null || estAdresseMail(v), "Adresse e-mail incomplète ou mal écrite (ex. nom@exemple.fr)."),
     /** Une à cinq adresses séparées par une virgule (v0.216) : chacune reçoit le bon. */
     orderEmail: z
       .string()
@@ -684,7 +684,7 @@ export const invoiceSchema = z
       .string()
       .optional()
       .transform((v) => v || null)
-      .refine((v) => v === null || isCalendarDay(v), "Échéance au format AAAA-MM-JJ"),
+      .refine((v) => v === null || isCalendarDay(v), "Échéance incomplète : choisissez le jour, le mois et l'année."),
     printedTtc: z
       .string()
       .optional()

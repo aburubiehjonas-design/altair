@@ -40,7 +40,8 @@ describe("photos en rafale gardées sur l'appareil (appli HACCP, tour 8)", () =>
     expect(src).toContain("setUsage(moment)");
   });
   it("la déconnexion efface aussi les photos", () => {
-    expect(readFileSync("src/components/pwa/offline-planning.tsx", "utf8")).toContain("clearBurstPhotos();");
+    expect(readFileSync("src/lib/pwa/effacer-copies.ts", "utf8")).toContain("clearBurstPhotos();");
+    expect(readFileSync("src/components/pwa/offline-planning.tsx", "utf8")).toContain("effacerCopies();");
   });
 });
 

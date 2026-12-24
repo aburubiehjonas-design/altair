@@ -13,7 +13,7 @@ function fail(e: unknown): FormState {
   if (e instanceof DpaeError || e instanceof SpaceError || e instanceof TeamError || e instanceof PermissionDeniedError)
     return { status: "error", message: e.message };
   console.error("[dpae]", e);
-  return { status: "error", message: "Erreur technique : rien n'a été enregistré." };
+  return { status: "error", message: "Erreur technique : rien n'a été enregistré. Réessayez dans un instant." };
 }
 function refresh() {
   revalidatePath("/equipe", "layout");

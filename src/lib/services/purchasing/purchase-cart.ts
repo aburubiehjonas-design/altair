@@ -19,7 +19,7 @@ export interface SharedCart {
 const lineSchema = z.object({
   itemId: z.string().uuid(),
   supplierId: z.string().uuid(),
-  amount: z.string().regex(/^\d{1,7}(\.\d{1,4})?$/, "Quantité invalide"),
+  amount: z.string().regex(/^\d{1,7}(\.\d{1,4})?$/, "Quantité illisible (ex. 2,5)."),
 });
 export const sharedCartSchema = z.object({
   establishmentId: z.string().uuid(),

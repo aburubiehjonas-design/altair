@@ -636,7 +636,7 @@ function kpisOf(fig: Fig, ls: readonly DetailLineInput[]): SalesDetail["kpis"] {
       a.discLines ? a.disc.toFixed() : null,
       "EUR",
       coverageReliability(new D(a.discLines).div(Math.max(a.lines, 1))),
-      "Σ remise_ttc des lignes (déjà déduite du CA)",
+      "Somme des remises TTC des lignes (déjà déduite du CA)",
       a.discLines ? [] : [V2_MISSING("« remise_ttc »")],
     ),
     compsTtc: fig(
@@ -645,7 +645,7 @@ function kpisOf(fig: Fig, ls: readonly DetailLineInput[]): SalesDetail["kpis"] {
       a.compLines ? a.comp.toFixed() : null,
       "EUR",
       coverageReliability(new D(a.compLines).div(Math.max(a.lines, 1))),
-      "Σ offert_ttc des lignes (hors CA)",
+      "Somme des offerts TTC des lignes (hors CA)",
       a.compLines ? [] : [V2_MISSING("« offert_ttc »")],
     ),
     refundLines: fig(

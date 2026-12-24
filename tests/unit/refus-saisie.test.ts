@@ -22,17 +22,19 @@ describe("Refus de saisie en français (audits, tour 41)", () => {
     expect(message(z.coerce.number().int(), "99999999999999999999")).toBe("Nombre trop grand.");
     expect(message(z.number().min(1), 0)).toBe("Nombre trop petit : 1 au moins.");
     expect(message(z.array(z.string()).min(1), [])).toBe("Choisissez au moins un élément.");
-    expect(message(z.email(), "abc")).toBe("Adresse e-mail invalide.");
-    expect(message(z.enum(["a", "b"]), "c")).toBe("Une valeur n'est pas valide.");
+    expect(message(z.email(), "abc")).toBe("Adresse e-mail incomplète ou mal écrite (ex. nom@exemple.fr).");
+    expect(message(z.enum(["a", "b"]), "c")).toBe(
+      "Un choix n'est plus possible : rechargez la page, puis recommencez.",
+    );
   });
   it("le message écrit dans le schéma garde la priorité", () => {
     expect(message(z.string().max(2, "Deux lettres au plus"), "abc")).toBe("Deux lettres au plus");
     expect(
       message(
-        z.string().refine(() => false, "Date invalide"),
+        z.string().refine(() => false, "Date incomplète : choisissez le jour, le mois et l'année."),
         "x",
       ),
-    ).toBe("Date invalide");
+    ).toBe("Date incomplète : choisissez le jour, le mois et l'année.");
   });
   it("un motif trop long est coupé, la coupure se voit", () => {
     expect(motifSaisi("  jeté  ")).toBe("jeté");

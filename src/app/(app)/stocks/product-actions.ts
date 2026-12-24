@@ -33,7 +33,7 @@ function toError(e: unknown, scope: string): ProductState {
   if (e instanceof ProductError || e instanceof FinancialInputError || e instanceof PermissionDeniedError)
     return { status: "error", message: e.message };
   console.error(`[${scope}]`, e);
-  return { status: "error", message: "Erreur technique : rien n'a été enregistré." };
+  return { status: "error", message: "Erreur technique : rien n'a été enregistré. Réessayez dans un instant." };
 }
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "");

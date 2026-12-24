@@ -357,6 +357,31 @@ export const COMPTE_GUIDES: readonly HelpGuide[] = [
       "ticket",
     ],
   },
+  {
+    slug: "comprendre-un-message-derreur",
+    area: "reglages",
+    title: "Un message rouge s'affiche : que faire",
+    steps: [
+      "Lisez le message : il dit ce qui manque ou ce qui bloque.",
+      "« incomplète » ou « illisible » : corrigez la case indiquée, puis enregistrez de nouveau.",
+      "« Rechargez la page » : un collègue a changé la fiche pendant ce temps. Rechargez, puis recommencez.",
+      "« Erreur technique » : attendez une minute, puis réessayez.",
+      "Toujours bloqué ? Écrivez à ALTAIR et recopiez le message.",
+    ],
+    href: "/idees",
+    open: "Écrire à ALTAIR",
+    needs: [],
+    words: [
+      "erreur technique",
+      "message d'erreur",
+      "message rouge",
+      "introuvable",
+      "rien ne s'enregistre",
+      "impossible d'enregistrer",
+      "réessayez dans un instant",
+      "rechargez la page",
+    ],
+  },
 ];
 
 /** Mon espace : ce que fait un salarié sur son téléphone. */

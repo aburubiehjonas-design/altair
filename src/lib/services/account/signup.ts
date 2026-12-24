@@ -104,7 +104,7 @@ export const signupSchema = z.object({
     .trim()
     .toLowerCase()
     .max(200, "Adresse e-mail trop longue")
-    .email("Adresse e-mail invalide"),
+    .email("Adresse e-mail incomplète ou mal écrite (ex. nom@exemple.fr)."),
   password: z.string({ error: "Mot de passe obligatoire" }).max(256, "Mot de passe trop long."),
   acceptTerms: z.literal(true, {
     error:

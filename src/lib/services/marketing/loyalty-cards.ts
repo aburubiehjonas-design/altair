@@ -123,7 +123,7 @@ export const signupSchema = z
       .optional()
       .nullable()
       .transform((v) => v || null)
-      .pipe(z.string().email("E-mail invalide").nullable()),
+      .pipe(z.string().email("Adresse e-mail incomplète ou mal écrite (ex. nom@exemple.fr).").nullable()),
     phone: z
       .string()
       .trim()
@@ -164,7 +164,7 @@ export async function publicSignup(
         refus: () => new LoyaltyError("Trop de demandes : réessayez dans quelques minutes."),
       },
       dbx,
-      () => inscrire(r, d, now, dbx),
+      (rendre) => inscrire(r, d, now, dbx, rendre),
     );
   });
 }
@@ -174,6 +174,7 @@ async function inscrire(
   d: z.output<typeof signupSchema>,
   now: Date,
   dbx: DB,
+  rendre: () => Promise<void>,
 ): Promise<SignupResult> {
   const org = r.p.organizationId,
     c = schema.customers,
@@ -243,8 +244,10 @@ async function inscrire(
       (found.email ?? null) === d.email &&
       (found.phone ?? null) === d.phone &&
       (await signedUpHere(tx, r.p.establishmentId, found.id))
-    )
+    ) {
+      await rendre();
       return { card: card.code };
+    }
     // Accord coché : ajouté à la fiche seulement si l'adresse tapée est la sienne, comme à la réservation (MKT-06).
     if (consent && found.email?.trim().toLowerCase() === d.email && !found.consentEmail) {
       await tx

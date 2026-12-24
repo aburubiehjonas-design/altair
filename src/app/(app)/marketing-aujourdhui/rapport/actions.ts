@@ -18,7 +18,7 @@ export async function setMonthlyReportAction(_p: FormState, f: FormData): Promis
   } catch (e) {
     if (e instanceof PermissionDeniedError) return { status: "error", message: e.message };
     console.error("[rapport marketing]", e);
-    return { status: "error", message: "Erreur technique : rien n'a été changé." };
+    return { status: "error", message: "Erreur technique : rien n'a été changé. Réessayez dans un instant." };
   }
   revalidatePath("/marketing-aujourdhui/rapport");
   if (!on) return { status: "success", message: "Vous ne recevrez plus ce résumé par e-mail." };

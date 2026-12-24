@@ -15,7 +15,7 @@ function toError(e: unknown): FormState {
   if (e instanceof StaffMealError || e instanceof PermissionDeniedError || e instanceof FinancialInputError)
     return { status: "error", message: e.message };
   console.error("[repas-personnel]", e);
-  return { status: "error", message: "Erreur technique : rien n'a été enregistré." };
+  return { status: "error", message: "Erreur technique : rien n'a été enregistré. Réessayez dans un instant." };
 }
 const str = (f: FormData, k: string) => String(f.get(k) ?? "");
 

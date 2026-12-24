@@ -1,3 +1,4 @@
+import { deMois } from "@/lib/home/dates";
 import { PhoneTable } from "@/components/ui/phone-table";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -498,7 +499,7 @@ export default async function PrevisionsPage({
 
       <Card className="mt-6" data-simulator>
         <CardTitle
-          hint={`Part du mois de ${monthLabel(month)}${prof.inProgress ? " à ce jour" : ""} et applique vos hypothèses. Rien n'est enregistré.`}
+          hint={`Part du mois ${deMois(monthLabel(month))}${prof.inProgress ? " à ce jour" : ""} et applique vos hypothèses. Rien n'est enregistré.`}
         >
           Simulateur « et si »
         </CardTitle>

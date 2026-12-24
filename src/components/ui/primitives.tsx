@@ -181,12 +181,20 @@ export function PageHeader({
   );
 }
 
+/** Compte sans établissement ouvert : une centaine de pages n'affichaient que ce titre, sans suite possible (audit 360°, Aide, tour 10). */
+const SANS_ETABLISSEMENT = /^Aucun établissement( accessible)?$/;
+
 export function EmptyState({ title, children, action }: { title: string; children?: ReactNode; action?: ReactNode }) {
+  const body =
+    children ??
+    (SANS_ETABLISSEMENT.test(title)
+      ? "Votre compte n'a accès à aucun restaurant. Demandez à la direction de vous l'ouvrir dans Administration › Membres."
+      : null);
   return (
     <div className="flex flex-col items-center rounded-[var(--radius-card)] border border-dashed border-border-strong px-6 py-8 text-center">
       <Inbox aria-hidden className="mb-3 h-5 w-5 text-muted" />
       <p className="text-body font-semibold text-fg">{title}</p>
-      {children && <div className="mt-1.5 max-w-md text-sm leading-relaxed text-muted">{children}</div>}
+      {body && <div className="mt-1.5 max-w-md text-sm leading-relaxed text-muted">{body}</div>}
       {action && <div className="mt-5">{action}</div>}
     </div>
   );

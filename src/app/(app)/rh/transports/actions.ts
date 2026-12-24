@@ -21,7 +21,7 @@ async function run(fn: (ctx: Awaited<ReturnType<typeof requirePage>>["ctx"]) => 
     if (e instanceof TransportError || e instanceof PermissionDeniedError)
       return { status: "error", message: e.message };
     console.error("[rh/transports]", e);
-    return { status: "error", message: "Erreur technique : rien n'a été enregistré." };
+    return { status: "error", message: "Erreur technique : rien n'a été enregistré. Réessayez dans un instant." };
   }
   for (const p of PATHS) revalidatePath(p);
   return { status: "success", message };

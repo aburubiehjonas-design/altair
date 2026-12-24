@@ -20,7 +20,7 @@ function fail(e: unknown): RhShareState {
   if (e instanceof RhInspectionError || e instanceof PermissionDeniedError)
     return { status: "error", message: e.message };
   console.error("[rh contrôle]", e);
-  return { status: "error", message: "Erreur technique : aucun lien n'a été créé." };
+  return { status: "error", message: "Erreur technique : aucun lien n'a été créé. Réessayez dans un instant." };
 }
 
 /** Lien contrôleur (et QR code) montré une seule fois : le jeton n'est pas conservé. */

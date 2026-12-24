@@ -109,7 +109,7 @@ async function cashpadGet(
   try {
     res = await fetcher(url, { headers: { Accept: "application/json" } });
   } catch {
-    throw new CashpadError("Cashpad injoignable depuis le serveur ALTAIR (réseau ou délai dépassé).");
+    throw new CashpadError("Cashpad ne répond pas : réessayez dans quelques minutes.");
   }
   if (res.status < 200 || res.status >= 300) throw new CashpadError(explainStatus(res.status), res.status);
   let body: unknown;

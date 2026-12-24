@@ -71,7 +71,7 @@ const addSchema = z.object({
     .optional()
     .nullable()
     .transform((v) => v || null)
-    .refine((v) => v === null || DATE_RE.test(v), "Date invalide"),
+    .refine((v) => v === null || DATE_RE.test(v), "Date incomplète : choisissez le jour, le mois et l'année."),
 });
 
 /** Largeur maximale des miniatures de la liste (audit Marketing MK-12). */
@@ -159,7 +159,7 @@ const editSchema = z.object({
     .optional()
     .nullable()
     .transform((v) => v || null)
-    .refine((v) => v === null || DATE_RE.test(v), "Date invalide"),
+    .refine((v) => v === null || DATE_RE.test(v), "Date incomplète : choisissez le jour, le mois et l'année."),
 });
 
 /** Renomme un fichier, change son type ou sa date (le fichier lui-même ne change jamais). */

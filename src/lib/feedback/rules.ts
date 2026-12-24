@@ -44,6 +44,17 @@ export const ADMIN_FILTERS = [
 export type AdminFilter = (typeof ADMIN_FILTERS)[number]["key"];
 export const parseAdminFilter = (v: unknown): AdminFilter => ADMIN_FILTERS.find((f) => f.key === v)?.key ?? "a-traiter";
 
+/**
+ * Message du restaurant classé sans réponse par ALTAIR (C14-053) : un changement de statut vers le même statut. Le restaurant
+ * ne le voit pas, puisque rien ne lui est dit.
+ */
+export const isSilentClose = (m: { kind: string; fromStatus: string | null; toStatus: string | null }) =>
+  m.kind === "statut" && m.toStatus !== null && m.fromStatus === m.toStatus;
+
+/** Texte propre : sans caractère de contrôle ni caractère invisible, qui casseraient l'enregistrement ou l'objet d'un e-mail. */
+export const cleanText = (v: string) =>
+  v.replace(/[\u0000-\u0008\u000B-\u001F\u007F\u200B\u202A-\u202E\u2060\u2066-\u2069\uFEFF]/g, "");
+
 /** Page d'origine acceptée : un chemin interne court, jamais une adresse externe. */
 export function safePagePath(path: string | null | undefined): string | null {
   if (!path) return null;

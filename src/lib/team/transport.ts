@@ -325,7 +325,7 @@ export function validatePassInput(p: {
   try {
     amount = toDecimal(p.amount, "prix");
   } catch {
-    errors.push("Prix invalide.");
+    errors.push("Prix illisible (ex. 14,50).");
   }
   if (amount && (amount.isNegative() || amount.isZero())) errors.push("Le prix doit être supérieur à 0.");
   if (amount && amount.greaterThan(5000)) errors.push("Prix trop élevé pour un abonnement : vérifiez le montant.");

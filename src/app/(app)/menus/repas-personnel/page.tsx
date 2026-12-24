@@ -1,3 +1,4 @@
+import { deMois } from "@/lib/home/dates";
 import { PHONE_CARDS } from "@/components/ui/phone-cards";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -136,7 +137,7 @@ export default async function StaffMealsPage({
                     </span>
                   }
                 >
-                  Récapitulatif de {monthLabel(month)}
+                  Récapitulatif {deMois(monthLabel(month))}
                 </CardTitle>
                 {!recap.people.length ? (
                   <EmptyState title="Aucun repas saisi ce mois-ci">Rien pour l&apos;instant.</EmptyState>

@@ -67,13 +67,19 @@ export const customerSchema = z.object({
     .optional()
     .nullable()
     .transform((v) => v || null)
-    .refine((v) => v === null || z.string().email().safeParse(v).success, "Adresse e-mail invalide"),
+    .refine(
+      (v) => v === null || z.string().email().safeParse(v).success,
+      "Adresse e-mail incomplète ou mal écrite (ex. nom@exemple.fr).",
+    ),
   birthday: z
     .string()
     .optional()
     .nullable()
     .transform((v) => v || null)
-    .refine((v) => v === null || isCalendarDay(v), "Date d'anniversaire invalide"),
+    .refine(
+      (v) => v === null || isCalendarDay(v),
+      "Date d'anniversaire incomplète : choisissez le jour, le mois et l'année.",
+    ),
   vip: z.boolean().default(false),
   /** Étiquettes : texte séparé par des virgules ou liste. */
   /** Absent : étiquettes inchangées. */
