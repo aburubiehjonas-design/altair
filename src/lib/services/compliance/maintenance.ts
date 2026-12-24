@@ -619,6 +619,7 @@ async function markRepaired(
       title: `Panne réparée : ${issue.equipmentName}`,
       body: resolution,
       establishmentId: row.establishmentId,
+      stillAt: row.establishmentId,
       href: `/maintenance/pannes/${issue.id}`,
     });
 }
@@ -627,7 +628,7 @@ async function markRepaired(
 async function tellReopened(
   tx: Tx,
   ctx: AccessContext,
-  issue: { id: string; equipmentName: string; reportedBy: string },
+  issue: { id: string; equipmentName: string; reportedBy: string; establishmentId: string },
   body: string,
 ) {
   if (issue.reportedBy === ctx.userId) return;
@@ -636,6 +637,8 @@ async function tellReopened(
     kind: "panne_rouverte",
     title: `Panne rouverte : ${issue.equipmentName}`,
     body,
+    establishmentId: issue.establishmentId,
+    stillAt: issue.establishmentId,
     href: `/maintenance/pannes/${issue.id}`,
   });
 }
@@ -672,7 +675,7 @@ async function reopenIfRepairedBy(tx: Tx, ctx: AccessContext, interventionId: st
     .update(p)
     .set({ status: "en_cours", resolution: null, resolvedAt: null, resolvedBy: null })
     .where(and(eq(p.id, issueId), eq(p.organizationId, ctx.organizationId), eq(p.status, "resolu")))
-    .returning({ id: p.id, reportedBy: p.reportedBy, equipmentId: p.equipmentId });
+    .returning({ id: p.id, reportedBy: p.reportedBy, equipmentId: p.equipmentId, establishmentId: p.establishmentId });
   if (!row) return false;
   await writeAudit(tx, {
     organizationId: ctx.organizationId,

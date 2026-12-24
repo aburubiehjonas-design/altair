@@ -424,6 +424,7 @@ export async function decideCorrectiveAction(
         kind: "ecart_a_valider",
         title: `Action refusée : ${row.title}`.slice(0, 200),
         body: why.slice(0, 300),
+        stillAt: row.establishmentId,
         href: `/haccp/actions-correctives?e=${row.establishmentId}`,
       });
   });

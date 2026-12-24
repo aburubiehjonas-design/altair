@@ -141,12 +141,18 @@ export async function offboardEmployee(
   const outcome: ExitOutcome = { membership, pinRemoved: pins.length > 0 };
   if (membership.startsWith("kept_") && membership !== "kept_owner" && membership !== "kept_self") {
     // Accès conservé faute de droits suffisants : les responsables des membres doivent le retirer.
-    const managers = await membersWith(tx, org, "members.manage", null, actor.userId);
     const [emp] = await tx
-      .select({ first: schema.employees.firstName, last: schema.employees.lastName, birth: schema.employees.birthName })
+      .select({
+        first: schema.employees.firstName,
+        last: schema.employees.lastName,
+        birth: schema.employees.birthName,
+        establishmentId: schema.employees.establishmentId,
+      })
       .from(schema.employees)
       .where(eq(schema.employees.id, employee.id));
     const name = emp ? `${emp.first} ${emp.last || emp.birth}`.trim() : "un salarié sorti";
+    // Ceux de son restaurant ; un responsable d'un autre restaurant n'a pas à connaître son départ.
+    const managers = await membersWith(tx, org, "members.manage", emp?.establishmentId, actor.userId);
     await dispatchNotification(tx, org, managers, {
       category: "securite",
       kind: "acces_conserve",
