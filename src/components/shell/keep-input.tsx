@@ -10,6 +10,8 @@ import {
   DUREE_SAISIE_MS,
   SAISIE_A_GARDER,
   SAISIE_A_REMETTRE,
+  gardeSiCachee,
+  gardeSiQuittee,
   lireFormulaire,
   remettreSaisie,
   remplir,
@@ -101,11 +103,11 @@ export function KeepInput({
         // stockage plein ou refusé : comme avant, la saisie est perdue
       }
     };
-    // Téléphone qui ferme la page pendant une photo ou un appel : aucun autre signal que « page cachée ». HACCP seulement.
+    // Téléphone qui ferme la page pendant une photo ou un appel : aucun autre signal que « page cachée ».
     let cachee = false;
     const visibilite = () => {
       if (document.visibilityState === "hidden") {
-        cachee = !!touche.current && /^\/haccp(\/|$)/.test(location.pathname);
+        cachee = !!touche.current && gardeSiCachee(location.pathname);
         if (cachee) garder();
       } else if (cachee) {
         cachee = false;
@@ -123,6 +125,28 @@ export function KeepInput({
       window.removeEventListener(SAISIE_A_GARDER, garder);
     };
   }, [owner]);
+
+  // Texte commencé (légende, réponse, actualité), puis un autre onglet touché : il attend le retour sur la page.
+  useEffect(
+    () => () => {
+      const c = touche.current;
+      if (!c || c.path !== path || location.pathname === path || !gardeSiQuittee(path)) return;
+      touche.current = null;
+      if (c.form.matches("[data-brouillon]")) return;
+      const lu = lireFormulaire(c.form); // sorti de l'écran, il garde ce qui était tapé
+      if (!lu.champs.some((x) => x.value.trim())) return;
+      try {
+        sessionStorage.setItem(
+          CLE_SAISIE,
+          JSON.stringify({ ...lu, path, owner, at: Date.now(), tapeLe: c.at } satisfies Saisie),
+        );
+      } catch {
+        // stockage plein ou refusé : comme avant, la saisie est perdue
+      }
+    },
+    [path, owner],
+  );
+
   useEffect(() => {
     if (prenom === undefined) return;
     const commence = touche.current;
