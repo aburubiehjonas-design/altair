@@ -30,6 +30,8 @@ export interface ComparisonRow {
    * mais il n'est ni classé ni coloré « meilleur ».
    */
   purchasesIncomplete?: boolean;
+  /** Livraisons reçues (HT) quand les factures sont en retard sur elles (C03-166). */
+  receivedAhead?: Money | null;
   /** Dernière vente reçue quand il manque une bonne part des ventes (C19-124) : ratios trop hauts, ni classés ni en rouge. */
   salesLateSince?: string | null;
   /** Inventaires qui encadrent l'écart de stock (null : moins de deux inventaires validés). */
@@ -72,7 +74,8 @@ export function comparisonFlags(rows: readonly ComparisonRow[]): Record<Comparis
       out[k.key] = new Map();
       continue;
     }
-    // L'écart de stock se compare en valeur absolue : un écart négatif (moins consommé qu'attendu) n'est pas « meilleur ».
+    // Un écart se compare en valeur absolue : un écart de stock négatif (moins consommé qu'attendu) n'est pas « meilleur »,
+    // ni une livraison incomplète, moins chère, meilleure qu'une livraison juste (C03-170).
     const known = rows.filter(
       (r) =>
         !(k.key === "foodCost" && r.purchasesIncomplete) &&
@@ -83,7 +86,10 @@ export function comparisonFlags(rows: readonly ComparisonRow[]): Record<Comparis
       const f = r.figures[k.key];
       return {
         id: r.establishmentId,
-        figure: k.key === "stockGap" && f.value !== null ? { ...f, value: new D(f.value).abs().toFixed() } : f,
+        figure:
+          (k.key === "stockGap" || k.key === "supplierGaps") && f.value !== null
+            ? { ...f, value: new D(f.value).abs().toFixed() }
+            : f,
       };
     });
     out[k.key] = rankFlags(entries, k.lowerIsBetter);
@@ -130,6 +136,8 @@ export function shareOfRevenue(key: string, label: string, amount: Figure, reven
 export interface DigestEstablishment {
   name: string;
   purchases: Figure;
+  /** Livraisons reçues (HT) quand les factures sont en retard sur elles. */
+  receivedAhead?: Money | null;
   previousPurchases: Figure;
   foodCost: Figure | null;
   /** Factures sans doute pas toutes arrivées : l'e-mail le dit à côté du ratio matière. */
@@ -161,11 +169,12 @@ export function figureText(f: Figure | null): string {
   return f.value;
 }
 
-/** Évolution d'un montant par rapport à la semaine précédente (« +12 % »), ou rien si l'une des deux manque. */
+/** Évolution d'un montant par rapport à la semaine précédente (« +12 % »), ou rien si l'une des deux manque ou
+ * si elles ne comptent pas la même chose (factures d'un côté, livraisons de l'autre, C03-166). */
 export function weekChange(cur: Figure, prev: Figure): string {
   const a = val(cur),
     b = val(prev);
-  if (a === null || b === null || b.isZero()) return "";
+  if (a === null || b === null || b.isZero() || cur.formula !== prev.formula) return "";
   const c = a.minus(b).times(100).div(b.abs()).toDecimalPlaces(0, D.ROUND_HALF_UP);
   return ` (${c.gt(0) ? "+" : ""}${c.toFixed(0)} % sur une semaine)`;
 }
@@ -183,7 +192,9 @@ export function weeklyDigestText(d: DigestInput, firstName: string): { subject: 
   );
   lines.push("", "ACHATS DE LA SEMAINE");
   for (const e of d.establishments) {
-    lines.push(`- ${e.name} : ${figureText(e.purchases)} HT${weekChange(e.purchases, e.previousPurchases)}`);
+    lines.push(
+      `- ${e.name} : ${figureText(e.purchases)} HT${e.receivedAhead ? ` de factures, pour ${formatEUR(e.receivedAhead)} HT de livraisons reçues (factures en retard)` : weekChange(e.purchases, e.previousPurchases)}`,
+    );
     const extra = [
       e.foodCost
         ? `ratio matière ${figureText(e.foodCost)}${e.salesLateSince ? ` (ventes reçues jusqu'au ${day(e.salesLateSince)} seulement : ratio trop haut)` : e.purchasesIncomplete ? " (factures sans doute incomplètes)" : ""}`

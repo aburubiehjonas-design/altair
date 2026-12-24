@@ -342,7 +342,7 @@ export function SettingsForm({
                   </td>
                 )}
                 <td className="py-2 pr-3" data-label="Stock minimum">
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-x-2">
                     <Input
                       aria-label={`Stock minimum ${r.name}`}
                       name={`min:${r.itemId}`}
@@ -355,7 +355,7 @@ export function SettingsForm({
                   </div>
                 </td>
                 <td className="py-2" data-label="Stock cible">
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-x-2">
                     <Input
                       aria-label={`Stock cible ${r.name}`}
                       name={`target:${r.itemId}`}

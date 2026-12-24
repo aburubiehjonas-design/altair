@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { Figure } from "@/lib/finance";
+import { Money, type Figure } from "@/lib/finance";
 import {
   COMPARISON_KPIS,
   comparisonFlags,
@@ -88,6 +88,14 @@ describe("classement des établissements", () => {
     expect(f.stockGap.get("A")).toBe("worst");
     expect(f.foodCost.size).toBe(0); // valeurs égales : ni meilleur ni moins bon
   });
+  it("écart de livraison : une livraison juste n'est jamais « moins bonne » qu'une livraison incomplète (C03-170)", () => {
+    const gaps = (id: string, v: string) => {
+      const r = withFood(id, "30");
+      return { ...r, figures: { ...r.figures, supplierGaps: fig(v) } };
+    };
+    const f = comparisonFlags([gaps("A", "0.00"), gaps("B", "-6.00")]).supplierGaps;
+    expect([f.get("A"), f.get("B")]).toEqual(["best", "worst"]);
+  });
   it("C03-019 : un montant d'achats ou de pertes suit la taille du restaurant, il n'est jamais « meilleur »", () => {
     const big = withFood("A", "30"),
       small = withFood("B", "30");
@@ -112,6 +120,8 @@ describe("classement des établissements", () => {
   it("évolution sur une semaine", () => {
     expect(weekChange(fig("110.00"), fig("100.00"))).toBe(" (+10 % sur une semaine)");
     expect(weekChange(fig("110.00"), fig(null))).toBe("");
+    // Factures d'une semaine contre livraisons de l'autre : pas une évolution (C03-166).
+    expect(weekChange(fig("110.00"), { ...fig("100.00"), formula: "réceptions" })).toBe("");
   });
   it("texte du résumé : Donnée manquante, jamais 0 inventé", () => {
     const t = weeklyDigestText(
@@ -156,6 +166,7 @@ describe("classement des établissements", () => {
             purchases: fig("10.00"),
             previousPurchases: fig(null),
             foodCost: fig("80.0", "percent"),
+            receivedAhead: Money.of("300"),
             salesLateSince: "2026-12-02",
             losses: null,
             stockGap: fig("900.00"),
@@ -166,6 +177,7 @@ describe("classement des établissements", () => {
       },
       "Alex",
     );
+    expect(t.text).toMatch(/10,00\s€ HT de factures, pour 300,00\s€ HT de livraisons reçues/);
     expect(t.text).toContain("ventes reçues jusqu'au 02/12/2026 seulement : ratio trop haut");
     expect(t.text).toContain("ventes incomplètes : écart sans doute trop haut");
   });
