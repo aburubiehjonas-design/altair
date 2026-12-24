@@ -117,6 +117,13 @@ describe("diviser en morceaux choisis", () => {
     expect((await PDFDocument.load(await out(r, 1))).getPageCount()).toBe(3);
     expect(r.notes.join(" ")).toMatch(/1 page du document n'est dans aucun morceau/);
   });
+  it("deux morceaux identiques, tiret long du téléphone, virgule : noms distincts et conseil", async () => {
+    const pdf = await C.textPdf(4, ["Page"]);
+    const r = await run("diviser", pdf, { decoupe: "plages", plages: "1–2 ; 1-2" });
+    expect(r.files.map((x) => x.name)).toEqual(["a-p1-2.pdf", "a-p1-2-morceau2.pdf", "a-morceaux.zip"]);
+    const one = await run("diviser", pdf, { decoupe: "plages", plages: "1-2, 3-4" });
+    expect(one.notes.join(" ")).toMatch(/point-virgule/);
+  });
   it("morceaux vides ou hors du document : refus clair", async () => {
     const pdf = await C.textPdf(3, ["Page"]);
     await expect(run("diviser", pdf, { decoupe: "plages", plages: " ; " })).rejects.toThrow(/morceaux/);

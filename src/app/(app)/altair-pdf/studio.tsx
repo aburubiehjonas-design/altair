@@ -701,34 +701,27 @@ function ToolPanel({
   };
 
   const firstUpload = files[0]?.uploadId ?? null;
-  const loadPage = useCallback(
-    async (page: number) => {
+  const askPage = useCallback(
+    async (page: number, reading: boolean) => {
       if (!firstUpload) return "Rechargez le fichier.";
-      const ask = (uploadId: string) => renderPdfPageAction({ uploadId, page, password: opts.password });
-      let r = await ask(firstUpload);
-      const ids = expired(r) ? await resend() : null;
-      if (ids) {
-        setStep(null);
-        r = await ask(ids[0]!);
+      const ask = (uploadId: string) =>
+        renderPdfPageAction({ uploadId, page, password: opts.password, ...(reading ? { reading } : {}) });
+      try {
+        let r = await ask(firstUpload);
+        const ids = expired(r) ? await resend() : null;
+        if (ids) {
+          setStep(null);
+          r = await ask(ids[0]!);
+        }
+        return r.ok ? r.render : r.message;
+      } catch {
+        return "La page n'a pas pu être chargée : vérifiez votre connexion.";
       }
-      return r.ok ? r.render : r.message;
     },
     [firstUpload, opts.password, resend],
   );
-  const readPage = useCallback(
-    async (page: number) => {
-      if (!firstUpload) return "Rechargez le fichier.";
-      const ask = (uploadId: string) => renderPdfPageAction({ uploadId, page, password: opts.password, reading: true });
-      let r = await ask(firstUpload);
-      const ids = expired(r) ? await resend() : null;
-      if (ids) {
-        setStep(null);
-        r = await ask(ids[0]!);
-      }
-      return r.ok ? r.render : r.message;
-    },
-    [firstUpload, opts.password, resend],
-  );
+  const loadPage = useCallback((page: number) => askPage(page, false), [askPage]);
+  const readPage = useCallback((page: number) => askPage(page, true), [askPage]);
   const checkFont = useCallback(
     async (line: { font: string; text: string }, text: string) => {
       if (!firstUpload) return "Rechargez le fichier.";
