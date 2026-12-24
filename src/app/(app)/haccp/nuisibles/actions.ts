@@ -144,7 +144,10 @@ async function docsOf(f: FormData) {
 export async function addPestDocAction(_p: FormState, f: FormData): Promise<FormState> {
   f = asForm(f);
   const kind: PestDocKind = str(f, "kind") === "contrat" ? "contrat" : "bon_passage";
-  const s = await requirePage(kind === "contrat" ? "haccp.manage" : "haccp.record");
+  const perm = kind === "contrat" ? "haccp.manage" : "haccp.record";
+  const refus = await refusPrenom(perm);
+  if (refus) return { status: "error", message: refus };
+  const s = await requirePage(perm);
   try {
     await addPestDocuments(s.ctx, kind, str(f, "targetId"), await docsOf(f));
   } catch (e) {

@@ -1,20 +1,39 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useRef, useSyncExternalStore } from "react";
 import { estCoupureReseau } from "@/lib/web/coupure-reseau";
+import {
+  ecouterVideo,
+  etatVideo,
+  etatVideoServeur,
+  noterVideo,
+  quitterVideo,
+  type EtatVideo,
+} from "@/lib/web/envoi-video";
 import { finishVideoAction, putVideoPartAction, startVideoAction } from "@/app/(app)/reseaux-sociaux/actions";
 
 /**
  * Envoi d'une vidéo (v0.637) : le fichier est découpé en morceaux de 4 Mo (limite des envois du site) et envoyé morceau
  * par morceau, avec la progression ; le serveur la vérifie à la fin. L'identifiant de la vidéo prête remplit le champ
- * caché `videoId` du formulaire de programmation.
+ * caché `videoId` du formulaire de programmation. L'envoi continue si l'on change d'écran (`envoi-video.ts`).
  */
 export function VideoUpload({ establishmentId }: { establishmentId: string }) {
-  const [state, setState] = useState<
-    | { s: "idle" }
-    | { s: "sending"; pct: number }
-    | { s: "ready"; id: string; name: string; seconds: number | null }
-    | { s: "error"; message: string }
-  >({ s: "idle" });
+  const state = useSyncExternalStore(ecouterVideo, () => etatVideo(establishmentId), etatVideoServeur);
+  const setState = (e: EtatVideo) => noterVideo(establishmentId, e);
+  const zone = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const form = zone.current?.closest("form");
+    let programmee: string | null = null;
+    const envoi = () => {
+      const e = etatVideo(establishmentId);
+      programmee = e.s === "ready" ? e.id : null;
+    };
+    form?.addEventListener("submit", envoi);
+    return () => {
+      form?.removeEventListener("submit", envoi);
+      quitterVideo(establishmentId, programmee);
+    };
+  }, [establishmentId]);
 
   /** Trois essais espacés : une coupure de 4G de quelques secondes ne fait pas recommencer 100 Mo. */
   async function putPart(f: FormData) {
@@ -64,7 +83,7 @@ export function VideoUpload({ establishmentId }: { establishmentId: string }) {
   }
 
   return (
-    <div data-video-upload={state.s}>
+    <div ref={zone} data-video-upload={state.s}>
       <input type="hidden" name="videoId" value={state.s === "ready" ? state.id : ""} />
       <label className="flex min-h-11 cursor-pointer items-center justify-center rounded-btn border border-dashed border-border-strong px-4 text-sm font-semibold hover:bg-surface-2">
         <input
@@ -82,7 +101,7 @@ export function VideoUpload({ establishmentId }: { establishmentId: string }) {
         {state.s === "ready" ? "Choisir une autre vidéo" : "Choisir une vidéo (MP4 ou MOV, 100 Mo au plus)"}
       </label>
       <p className="mt-2 text-sm" role="status" aria-live="polite">
-        {state.s === "sending" && `Envoi… ${state.pct} %`}
+        {state.s === "sending" && `Envoi… ${state.pct} %. Vous pouvez changer d'écran, sans fermer l'appli.`}
         {state.s === "ready" && `Vidéo prête : ${state.name}${state.seconds !== null ? ` (${state.seconds} s)` : ""}.`}
         {state.s === "error" && <span className="text-danger">{state.message}</span>}
       </p>

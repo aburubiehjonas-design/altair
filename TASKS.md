@@ -12,6 +12,9 @@
 - [x] Audit 360°, chantier 17, Aide, lot 14 (v0.1236) : jargon remplacé, lexique à 66 mots.
 - [x] Audit 360°, chantier 08, tours 18 et 19 (v0.1219) : la recherche comprend les phrases, prévisions de l'accueil et du planning égales à la page Prévisions (C08-073 à C08-075).
 - [x] Audit 360°, chantier 08, tour 17 (v0.1229) : toutes les pages se trouvent par la recherche, titre exact en premier (C08-070 à C08-072).
+- [x] Audit 360°, chantier 06 Sécurité, tour 14 (v0.1228) : équipements, entretien prévu et brouillon du DUERP (C06-077 à C06-080).
+- [x] Audit 360°, chantier 14, tour 21 (v0.1232) : photothèque (doublons par autre nom, catégorie supprimée), Chiffres clés (personnes parties, suspendus, DUERP) (C14-077 à C14-082).
+- [x] Audit 360°, chantier 14, tour 20 (v0.1232) : groupe modifié à deux endroits, boîte d'envoi coupée, e-mails en attente nommés par restaurant (C14-072 à C14-076).
 - [x] Audit 360°, chantier 13, tour 14 (v0.1186) : journal du serveur, images du personnel et refus de l'émargement (C13-053 à C13-055).
 - [x] Audit 360°, chantier 17, Aide, lot 12 (v0.1187) : explications lisibles au doigt, 9 guides, droits des guides.
 - [x] Appli Pointeuse, tour 11 (v0.1190) : pointages sans réseau visibles sur la feuille de présence, refus gardés au téléphone (AP-101, AP-102).
@@ -110,6 +113,7 @@
 - [x] Audit 360° chantier 10, vitesse, lot 3 (v0.914) : 11 Ko de JavaScript en moins sur chaque page, fenêtres de recherche et mesures chargées à la demande.
 - [x] Audit 360° chantier 10, vitesse, lot 2 (v0.914) : compteurs du planning gardés en mémoire avec empreinte des lignes, styles qui recalculaient toute la page ; en double rush, 4 % de pages au-dessus de 2 s au lieu de 18 à 21 %.
 - [x] Audit 360° chantier 10, vitesse, lot 1 (v0.914) : Pré-bilan, Bénéfice, Mon argent, Fin de mois, bande d'heures et planning plus rapides, contenu de 292 pages inchangé.
+- [x] Audit 360°, chantier 11, lots 16 à 18 (v0.1229) : ce qu'on ouvre est toujours à l'écran ; au retour en arrière, listes déroulées, favoris, replis et position retrouvés ; trois boutons montrent qu'ils attendent.
 - [x] Audit 360°, chantier 11, lot 15 (v0.1185) : chaque page s'ouvre par le haut, fiche de poste d'un autre restaurant introuvable, raccourcis clavier sans erreur.
 - [x] Audit 360°, chantier 11, lot 14 (v0.1151) : textes d'un seul tenant repliés, pas de bouton d'envoi en lecture seule, onglets nommés par contrôle.
 - [x] Audit 360°, chantier 11, lot 13 (v0.1131) : objets et actions du journal tous en français, plus de « −0,00 € », formules des ventes sans nom technique, « d'octobre » et dates françaises.

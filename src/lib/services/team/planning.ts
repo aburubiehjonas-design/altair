@@ -3428,6 +3428,25 @@ export async function restoreShifts(
     const c = byId.get(id);
     if (c) await openPeriod(dbx, ctx, c.establishmentId, c.date);
   }
+  // Le nom du valideur vient du navigateur : gardé s'il est ou a été de l'organisation, sinon la personne qui annule (C02-104).
+  const named = [...new Set(put.flatMap((p) => p.validatedBy ?? []))];
+  const M = schema.memberships,
+    J = schema.auditLog;
+  const members = named.length
+    ? await dbx
+        .select({ userId: M.userId })
+        .from(M)
+        .where(and(eq(M.organizationId, ctx.organizationId), inArray(M.userId, named)))
+    : [];
+  const known = new Set([...members.map((m) => m.userId), ...current.flatMap((c) => c.validatedBy ?? [])]);
+  // Parti depuis : ses gestes sont encore au journal.
+  const left = named.filter((id) => !known.has(id));
+  if (left.length)
+    for (const r of await dbx
+      .selectDistinct({ userId: J.userId })
+      .from(J)
+      .where(and(eq(J.organizationId, ctx.organizationId), inArray(J.userId, left))))
+      known.add(r.userId!);
   return dbx.transaction(async (tx) => {
     let changed = 0;
     for (const id of remove) {
@@ -3447,7 +3466,11 @@ export async function restoreShifts(
     }
     for (const p of put) {
       const before = byId.get(p.id) ?? null;
-      const values = { ...p, validatedAt: p.validatedAt ? new Date(p.validatedAt) : null };
+      const values = {
+        ...p,
+        validatedAt: p.validatedAt ? new Date(p.validatedAt) : null,
+        validatedBy: !p.validatedAt ? null : p.validatedBy && known.has(p.validatedBy) ? p.validatedBy : ctx.userId,
+      };
       const [row] = before
         ? await tx
             .update(S)

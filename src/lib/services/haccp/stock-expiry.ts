@@ -31,6 +31,7 @@ export const CLOSE_REASONS = [
   { code: "retour", label: "Rendu au fournisseur" },
   { code: "erreur", label: "Saisie erronée" },
 ] as const;
+export const closeReasonLabel = (r: string) => CLOSE_REASONS.find((x) => x.code === r)?.label ?? r;
 export const expiryKindLabel = (k: string) => EXPIRY_KINDS.find((x) => x.code === k)?.label ?? k;
 
 const isUuid = (v: string) => z.string().uuid().safeParse(v).success;

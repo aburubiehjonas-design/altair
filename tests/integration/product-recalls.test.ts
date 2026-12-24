@@ -128,6 +128,16 @@ describe("veille RappelConso", () => {
     expect(await openRecallAlerts(B.ctx, estB)).toEqual([]);
     await expect(openRecallAlerts(B.ctx, est)).rejects.toThrow();
   });
+  it("la réponse d'un employé se voit sur la page, le rappel reste ouvert (C01-135)", async () => {
+    const [first] = (await recallOverview(A.ctx, est, { days: 365 })).mine;
+    const id = first!.action!.id;
+    const cook = { ...A.ctx, role: "staff" as const };
+    expect(await closeCorrectiveAction(cook, id, "Stock vérifié : produit non présent")).toEqual({ closed: false });
+    const after = (await recallOverview(A.ctx, est, { days: 365 })).mine.find((x) => x.action?.id === id)!.action!;
+    expect(after).toMatchObject({ closedAt: null, proposedAction: "Stock vérifié : produit non présent" });
+    expect(after.proposedAt).toBeTruthy();
+    expect((await openRecallAlerts(A.ctx, est)).map((x) => x.actionId)).toContain(id);
+  });
   it("la clôture garde l'action menée", async () => {
     const [a] = await db
       .select()

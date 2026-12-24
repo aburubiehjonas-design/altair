@@ -68,7 +68,11 @@ describe("supervision", () => {
     });
     const c = await systemChecks(A.userId, now, PROD);
     expect(c.find((x) => x.code === "planificateur")!.status).toBe("panne");
-    expect(c.find((x) => x.code === "emails")).toMatchObject({ status: "attention" });
+    // Le restaurant dont les e-mails attendent est nommé (C14-075).
+    expect(c.find((x) => x.code === "emails")).toMatchObject({
+      status: "attention",
+      items: [{ organizationId: A.org.id, detail: expect.stringMatching(/^1 e-mail en attente depuis le /) }],
+    });
     expect(c.find((x) => x.code === "exterieur")!.status).toBe("attention");
     noteSchedulerTick(new Date(now.getTime() - 5 * 60_000), 800, null);
     const ok = await systemChecks(A.userId, now, { ...PROD, ALTAIR_HEARTBEAT_URL: "https://hc-ping.com/abc" });
