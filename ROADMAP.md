@@ -1,6 +1,6 @@
 # Feuille de route
 
-**24/12/2026 (v0.996)** : Marketing, audit 360° (chantier 04), tour 6 : noter une réservation prise au téléphone et modifier une réservation.
+**24/12/2026 (v0.1012)** : Marketing, audit 360° (chantier 04), tour 6 : noter une réservation prise au téléphone et modifier une réservation.
 **24/12/2026 (v0.968)** : cybersécurité, tour 2 : une personne limitée à un restaurant ne change ni ne supprime plus ce qui sert à tous les restaurants du compte.
 **24/12/2026 (v0.978)** : Google : une lecture arrêtée est signalée sur les pages, chiffres datés de leur vrai jour, équipements non touchés jamais renvoyés.
 **24/12/2026 (v0.984)** : Marketing, audit 360° (chantier 04), tour 5 : répondre aux réservations en ligne, annuler, noter la venue, fermer des jours.
