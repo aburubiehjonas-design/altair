@@ -190,6 +190,12 @@ describe("QCM", () => {
       .where(and(eq(schema.auditLog.action, "sales_quiz.answer"), eq(schema.auditLog.entityId, first)));
     expect(JSON.stringify(log!.after)).not.toMatch(/14|correct/);
   });
+  it("après minuit, le service du dimanche soir n'est pas déjà passé au QCM du lundi (C05-030)", async () => {
+    expect(await myQuizStatus(A.ctx, new Date("2026-12-27T23:30:00Z"))).toMatchObject({
+      state: "fait",
+      day: "2026-12-21",
+    });
+  });
   it("le QCM suivant s'ouvre le jour choisi et garde ses questions même si une étape change", async () => {
     const next = new Date("2026-12-28T11:00:00Z");
     await punch(lina, "in", new Date("2026-12-28T09:00:00Z"), "2026-12-28");

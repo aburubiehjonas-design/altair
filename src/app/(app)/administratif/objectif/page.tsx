@@ -432,8 +432,8 @@ export default async function ObjectifPage({
         </>
       )}
       <Provenance source={o.source}>
-        L&apos;objectif est réparti d&apos;après les ventes des 8 semaines avant le mois, les fermetures et les
-        événements saisis.
+        L&apos;objectif est réparti d&apos;après les ventes des 8 semaines avant le mois (ou des 8 dernières, pour un
+        mois préparé à l&apos;avance), les fermetures et les événements saisis.
       </Provenance>
     </ObjectifShell>
   );

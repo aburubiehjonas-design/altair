@@ -6,6 +6,9 @@
  * Les fiches sont créées par `saveRecipe` (droits, filtrage organisation, audit) ; les produits par `createProduct`.
  */
 import { and, eq, isNull } from "drizzle-orm";
+import { ZodError } from "zod";
+import { DomainError } from "@/lib/errors";
+import { FinancialInputError } from "@/lib/finance";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import {
@@ -54,13 +57,18 @@ export type RecipeImportPlan = { recipes: PlannedRecipe[]; newProducts: { name: 
 const stockUnitFor = (u: string) =>
   u === "g" ? "kg" : u === "cl" || u === "ml" ? "L" : u === PORTION_UNIT ? "pièce" : u;
 
-function findByName<T extends { name: string }>(list: T[], name: string): T | null {
-  const n = normalizeLabel(name);
-  const exact = list.filter((x) => normalizeLabel(x.name) === n);
-  if (exact.length === 1) return exact[0]!;
-  if (exact.length > 1) return null;
-  const starts = list.filter((x) => normalizeLabel(x.name).startsWith(n + " "));
-  return starts.length === 1 ? starts[0]! : null;
+/** Recherche par nom dans une liste préparée une fois (300 fiches de 15 lignes la relisaient 4 500 fois). */
+function nameFinder<T extends { name: string }>(list: readonly T[]) {
+  const keyed = list.map((x) => ({ x, key: normalizeLabel(x.name) }));
+  return (name: string, skip?: string): T | null => {
+    const n = normalizeLabel(name);
+    const from = skip === undefined ? keyed : keyed.filter((k) => k.key !== skip);
+    const exact = from.filter((k) => k.key === n);
+    if (exact.length === 1) return exact[0]!.x;
+    if (exact.length > 1) return null;
+    const starts = from.filter((k) => k.key.startsWith(n + " "));
+    return starts.length === 1 ? starts[0]!.x : null;
+  };
 }
 
 const COURSE_RULES: [RegExp, string][] = [
@@ -111,16 +119,20 @@ export async function planRecipeImport(
   const { items, recipes } = await loadContext(ctx, dbx);
   const newProducts = new Map<string, { name: string; unit: string }>();
   const fileNames = file.map((f) => ({ name: f.name, yieldUnit: f.yieldQuantity ? f.yieldUnit : null }));
+  const findItem = nameFinder(items),
+    findRecipe = nameFinder(recipes),
+    findInFile = nameFinder(fileNames);
+  const taken = new Set(recipes.map((r) => normalizeLabel(r.name)));
   const planned = file.map((f): PlannedRecipe => {
     const problems: string[] = [];
-    const exists = recipes.some((r) => normalizeLabel(r.name) === normalizeLabel(f.name));
+    const exists = taken.has(normalizeLabel(f.name));
     if (f.yieldQuantity && !f.yieldUnit) problems.push("unité de rendement manquante");
     if (!f.lines.length) problems.push("aucun ingrédient");
     const lines = f.lines.map((l): PlannedLine => {
       const base = { row: l.row, ingredient: l.ingredient, quantity: l.quantity, unit: l.unit, wastePct: l.wastePct };
       if (l.problem) return { ...base, match: null, problem: l.problem };
       const unit = l.unit!;
-      const item = findByName(items, l.ingredient);
+      const item = findItem(l.ingredient);
       if (item) {
         const issue = conversionIssue(unit, item.unit, resolveItemContent(item));
         return {
@@ -129,13 +141,8 @@ export async function planRecipeImport(
           problem: issue ? conversionIssueMessage(issue, item.name, item.unit, unit) : null,
         };
       }
-      const sub = findByName(recipes, l.ingredient);
-      const inFile = sub
-        ? null
-        : findByName(
-            fileNames.filter((x) => normalizeLabel(x.name) !== normalizeLabel(f.name)),
-            l.ingredient,
-          );
+      const sub = findRecipe(l.ingredient);
+      const inFile = sub ? null : findInFile(l.ingredient, normalizeLabel(f.name));
       if (sub || inFile) {
         const yu = sub ? (sub.yieldQuantity ? sub.yieldUnit : null) : inFile!.yieldUnit;
         const ok = unit === PORTION_UNIT || (yu ? compatibleUnits(yu).includes(unit) : false);
@@ -202,6 +209,14 @@ export async function planRecipeImport(
       .flatMap((r) => r.lines.filter((l) => l.match?.kind === "new").map((l) => normalizeLabel(l.match!.name))),
   );
   return { recipes: planned, newProducts: [...newProducts.entries()].filter(([k]) => used.has(k)).map(([, v]) => v) };
+}
+
+/** Raison lisible par le restaurateur ; une panne (base, réseau) part au journal, jamais à l'écran. */
+function importFailure(e: unknown): string {
+  if (e instanceof ZodError) return e.issues[0]?.message ?? "fiche invalide";
+  if (e instanceof DomainError || e instanceof FinancialInputError) return e.message;
+  console.error("[import de fiches]", e);
+  return "erreur technique, fiche non créée : réessayez";
 }
 
 export type RecipeImportResult = {
@@ -286,7 +301,7 @@ export async function importRecipes(
         fileIds.set(normalizeLabel(r.name), saved.id);
         result.created.push({ id: saved.id, name: r.name });
       } catch (e) {
-        result.failed.push({ name: r.name, reason: (e as Error).message });
+        result.failed.push({ name: r.name, reason: importFailure(e) });
       }
     }
     pending = pending.filter((r) => !next.includes(r));

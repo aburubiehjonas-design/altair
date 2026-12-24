@@ -17,6 +17,7 @@ import { loadScope } from "../scope-data";
 import { EstablishmentPicker } from "@/components/ui/establishment-picker";
 import { ServiceForm } from "./service-form";
 import { BookingDay, BookingRow } from "./booking-rows";
+import { AddBooking } from "./booking-form";
 import { ClosedDays } from "./closed-days";
 import { googleButtonAction, openPageAction, servicesAction } from "./actions";
 
@@ -412,6 +413,7 @@ export default async function ReservationsGooglePage({
               })}
             </nav>
           </div>
+          {canManage && <AddBooking establishmentId={est.id} today={today} buttonClass={small} />}
           {!days.length ? (
             <EmptyState title={onlyGoogle ? "Aucune réservation venue de Google" : "Aucune réservation à venir"}>
               Elles apparaissent ici dès qu&apos;un client réserve depuis Google, votre site ou par téléphone.
