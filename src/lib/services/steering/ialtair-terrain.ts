@@ -25,6 +25,7 @@ import { estFamille, ligneCorrespond } from "@/lib/ialtair/filtres";
 import { MOMENTS, travailleAu } from "@/lib/ialtair/regles";
 import type { TodoLevel } from "@/lib/home/todo";
 import { absenceLabel } from "@/lib/team/planning";
+import { goodsHt } from "@/lib/finance/purchases-check";
 import { MENU_QUADRANTS } from "@/lib/finance/menu-engineering";
 import { purchasesSummary, priceHistory } from "@/lib/services/purchasing/purchases";
 import { priceRiseAlerts } from "@/lib/services/purchasing/price-rise-alerts";
@@ -51,6 +52,7 @@ import {
   fournisseurInconnu,
   stockDuProduit,
 } from "@/lib/services/steering/ialtair-achats";
+import { getOperatingResult } from "@/lib/services/steering/reporting";
 import { homeTodo } from "@/lib/services/steering/home-todo";
 import {
   avecNomsProches,
@@ -89,6 +91,18 @@ const nonLus = (d: Demande) =>
 
 /* ───────── Achats ───────── */
 
+/**
+ * C19-166 : les achats de marchandises du Résultat (charges lues dans Pennylane ou saisies comprises), quand ils dépassent les
+ * factures détaillées. Sans eux, « aucune facture d'achat » contredisait la page Résultat. Une consommation entre deux
+ * inventaires n'est pas un achat : rien à dire.
+ */
+async function marchandisesDuResultat(d: Demande, period: PeriodeLue["period"], factures: Money) {
+  if (!hasPermission(d.ctx, "finance.view")) return null;
+  const r = await getOperatingResult(d.ctx, d.ids, period);
+  const ht = r.cogsMethod.method === "purchases" ? goodsHt(r.chargesByCategory) : null;
+  return ht && Money.of(ht).compare(factures) > 0 ? { ht: Money.of(ht), sources: r.costOfGoods.sources } : null;
+}
+
 export const achats: Reponseur = async (d) => {
   const filtre = await filtreAchats(d);
   if (filtre) return achatsFiltres(filtre.lus ? { ...d, lus: filtre.lus } : d, filtre);
@@ -114,14 +128,31 @@ export const achats: Reponseur = async (d) => {
   const total = f(r, p.period),
     prec = f(avant, c.avant);
   const e = evolution(total, prec, minuscule(c.avantDit));
+  const enCharges = await marchandisesDuResultat(d, p.period, r.totalHt);
   const avantPar = new Map(avant.bySupplier.map((x) => [x.name, x.ht]));
   const tete = r.bySupplier[0];
   return blocChiffres("achats", d, p, {
     texte: r.invoiceCount
       ? `${formatEUR(r.totalHt)} HT d'achats en ${pluriel(r.invoiceCount, "facture")}. Premier fournisseur : ${tete!.name}, ${formatEUR(tete!.ht)}.`
-      : "Aucune facture d'achat sur cette période.",
-    points: e ? [`Achats ${e}.`] : [],
-    ...(r.invoiceCount ? {} : { certitude: "absente" as const }),
+      : enCharges
+        ? `${formatEUR(enCharges.ht)} HT de marchandises dans vos charges. Aucune facture d'achat détaillée dans ALTAIR sur cette période.`
+        : "Aucune facture d'achat sur cette période.",
+    points: [
+      ...(enCharges && r.invoiceCount
+        ? [
+            `Vos charges comptent ${formatEUR(enCharges.ht)} HT de marchandises sur la période : une partie des achats n'a pas de facture détaillée dans ALTAIR.`,
+          ]
+        : []),
+      ...(e ? [`Achats ${e}.`] : []),
+    ],
+    ...(enCharges
+      ? {
+          certitude: "partielle" as const,
+          ...(r.invoiceCount ? {} : { sources: enCharges.sources }),
+        }
+      : r.invoiceCount
+        ? {}
+        : { certitude: "absente" as const }),
     chiffres: r.invoiceCount ? [{ figure: total, avant: prec, avantDit: c.avantDit, baisseBonne: true }] : [],
     ...(r.bySupplier.length
       ? {
@@ -141,7 +172,10 @@ export const achats: Reponseur = async (d) => {
           },
         }
       : {}),
-    liens: [lienPeriode(d, "/achats/factures", "Voir les factures", p)],
+    liens: [
+      ...(enCharges ? [lienPeriode(d, "/finance/charges", "Voir les charges", p)] : []),
+      lienPeriode(d, "/achats/factures", "Voir les factures", p),
+    ],
   });
 };
 

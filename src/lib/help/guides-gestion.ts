@@ -86,7 +86,7 @@ export const GESTION_GUIDES: readonly HelpGuide[] = [
     href: "/finance/mon-argent",
     open: "Mon argent",
     needs: ["finance.view"],
-    words: ["bénéfice", "gagner", "argent", "résultat", "rentable", "marge", "perte"],
+    words: ["bénéfice faux", "bénéfice", "gagner", "argent", "résultat", "rentable", "marge", "perte"],
     pages: ["/finance/benefice", "/finance/resultat", "/finance/simulations"],
   },
   {
@@ -967,6 +967,7 @@ export const GESTION_GUIDES: readonly HelpGuide[] = [
     open: "Annuaire",
     needs: ["compliance.view", "compliance.manage"],
     words: [
+      "ajouter un prestataire",
       "contact supprimé",
       "contact retiré",
       "numéro",
@@ -1483,7 +1484,7 @@ export const GESTION_GUIDES: readonly HelpGuide[] = [
     area: "administratif",
     title: "Corriger ou remettre une ligne du registre de sécurité",
     steps: [
-      "Une erreur dans un accident ? Touchez « Corriger » : vos informations sont déjà remplies.",
+      "Une erreur dans un accident, un contrôle ou un exercice noté à la main ? Touchez « Corriger » : vos informations sont déjà remplies.",
       "Pour remettre, retrouvez la ligne ou l'accident annulé.",
       "Touchez « Remettre au registre » et confirmez.",
       "La ligne revient comme avant et l'accident garde son numéro.",
@@ -1492,6 +1493,8 @@ export const GESTION_GUIDES: readonly HelpGuide[] = [
     open: "Registre de sécurité",
     needs: ["compliance.view", "compliance.manage"],
     words: [
+      "corriger un contrôle",
+      "corriger un exercice",
       "corriger un accident",
       "extincteur retiré par erreur",
       "remettre un accident annulé",
@@ -1728,5 +1731,42 @@ export const GESTION_GUIDES: readonly HelpGuide[] = [
     open: "Analyse de la clientèle",
     needs: ["customers.view"],
     words: ["analyse de la clientèle", "clients fidèles", "habitués", "meilleurs clients", "clients perdus"],
+  },
+  {
+    slug: "voir-les-heures-qui-marchent",
+    area: "finance",
+    title: "Voir vos meilleures heures et vos meilleurs jours",
+    steps: [
+      "Choisissez la période en haut de la page.",
+      "Descendez jusqu'à « Affluence : jours × heures ».",
+      "Plus une case est foncée, plus ce moment rapporte.",
+    ],
+    tip: "Rien ne s'affiche ? Votre caisse ne donne pas l'heure des ventes.",
+    href: "/ventes/analyse",
+    open: "Analyse des ventes",
+    needs: ["sales.view"],
+    words: [
+      "ventes par heure",
+      "ventes par jour",
+      "meilleure heure",
+      "heures creuses",
+      "affluence",
+      "quel jour marche le mieux",
+    ],
+  },
+  {
+    slug: "retrouver-un-fichier-retire",
+    area: "marketing",
+    title: "Retrouver un fichier retiré par erreur",
+    steps: [
+      "Descendez en bas de la page et ouvrez « Fichiers retirés ».",
+      "Trouvez le fichier.",
+      "Touchez « Remettre » : il revient dans la liste.",
+    ],
+    tip: "Les 30 derniers fichiers retirés sont proposés.",
+    href: "/mes-fichiers",
+    open: "Mes fichiers",
+    needs: ["marketing.view", "marketing.manage"],
+    words: ["fichier supprimé", "photo supprimée par erreur", "remettre un fichier", "fichier retiré", "mes fichiers"],
   },
 ];

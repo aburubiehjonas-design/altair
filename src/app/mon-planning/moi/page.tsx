@@ -1,3 +1,5 @@
+import { headers } from "next/headers";
+import { storeAppFromUserAgent } from "@/lib/pwa/store-apps";
 import Link from "next/link";
 import { CalendarCheck, ChevronRight, CircleHelp, LayoutGrid, Lightbulb, PenLine, UserCog } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
@@ -37,7 +39,7 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
 export default async function MyProfilePage() {
   const s = await requirePage("self.view");
   const p = await myProfile(s.ctx);
-  const other = otherToolsHref(s.ctx);
+  const other = otherToolsHref(s.ctx, storeAppFromUserAgent((await headers()).get("user-agent")));
   // Mot de passe donné par le responsable : le bandeau mène ici, sur le formulaire déjà ouvert.
   const toChoose = await mustChangePassword(s.user.id).catch(logged("mon-planning/moi", false));
   const password = (
@@ -281,11 +283,23 @@ export default async function MyProfilePage() {
                 </div>
                 <div>
                   <Label htmlFor="me-ec">Contact d&apos;urgence</Label>
-                  <Input id="me-ec" name="emergencyContact" defaultValue={e.emergencyContact ?? ""} />
+                  {/* Sans remplissage automatique : le téléphone proposait le nom et le numéro du salarié lui-même. */}
+                  <Input
+                    id="me-ec"
+                    name="emergencyContact"
+                    autoComplete="off"
+                    defaultValue={e.emergencyContact ?? ""}
+                  />
                 </div>
                 <div>
                   <Label htmlFor="me-ep">Son téléphone</Label>
-                  <Input id="me-ep" name="emergencyPhone" type="tel" defaultValue={formatPhone(e.emergencyPhone)} />
+                  <Input
+                    id="me-ep"
+                    name="emergencyPhone"
+                    type="tel"
+                    autoComplete="off"
+                    defaultValue={formatPhone(e.emergencyPhone)}
+                  />
                 </div>
               </div>
             </ActionForm>

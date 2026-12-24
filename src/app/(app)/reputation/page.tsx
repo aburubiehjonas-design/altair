@@ -2,6 +2,7 @@ import { headers } from "next/headers";
 import { storeAppFromUserAgent } from "@/lib/pwa/store-apps";
 import type { Metadata } from "next";
 import Link from "next/link";
+import { FreshMarketing } from "@/components/social/fresh-marketing";
 import { FilterChips } from "@/components/ui/filter-chips";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
@@ -94,6 +95,7 @@ export default async function ReputationPage({
   const max = Math.max(1, ...stats.distribution.map((d) => d.count));
   return (
     <>
+      <FreshMarketing />
       <PageHeader
         eyebrow="Marketing · Google"
         title="Avis"

@@ -10,6 +10,7 @@ import {
 import { myLeaveBalance } from "@/lib/services/team/leave";
 import { ABSENCE_PARTS, absenceLabel } from "@/lib/team/planning";
 import { LEAVE_UNITS, SICK_CARRY_MONTHS, cpDaysBetween, fmtDays, fmtRestHours, isNegative } from "@/lib/team/leave";
+import { toDecimal } from "@/lib/finance";
 import { todayParis } from "@/lib/web/scope";
 import { ActionForm } from "@/components/ui/action-form";
 import { Badge, Input, Label, Select } from "@/components/ui/primitives";
@@ -169,7 +170,21 @@ export default async function MyAbsences() {
                 />
               </div>
             </div>
-            {leave?.cp.eligible && <LeaveCount unit={leave.settings.cpUnit} department={leave.department} />}
+            {leave?.cp.eligible && (
+              <LeaveCount
+                unit={leave.settings.cpUnit}
+                department={leave.department}
+                left={
+                  // Solde à confirmer avec le responsable : pas de comparaison sur un chiffre incertain.
+                  leave.cp.toConfirm
+                    ? null
+                    : {
+                        half: toDecimal(leave.cp.projected).times(2).floor().toNumber(),
+                        text: fmtDays(leave.cp.projected),
+                      }
+                }
+              />
+            )}
             <div>
               <Label htmlFor="ab-comment">Message</Label>
               <Input id="ab-comment" name="comment" maxLength={500} placeholder="Facultatif" />

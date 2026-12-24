@@ -16,4 +16,11 @@ describe("coordonnées tapées par le salarié", () => {
     expect(contactInputError({ phone: "poste 12" }, { phone: "poste 12" })).toBeNull();
     expect(contactInputError({ emergencyPhone: "12" })).toContain("prévenir");
   });
+  it("personne à prévenir : jamais son propre numéro, sans bloquer une fiche déjà enregistrée ainsi", () => {
+    const own = "+33611223344";
+    expect(contactInputError({ phone: "06 11 22 33 44", emergencyPhone: "0611223344" })).toContain("propre numéro");
+    expect(contactInputError({ emergencyPhone: "06 11 22 33 44" }, { phone: own })).toContain("propre numéro");
+    expect(contactInputError({ phone: own, emergencyPhone: "0611223355" })).toBeNull();
+    expect(contactInputError({ phone: own, emergencyPhone: own }, { phone: own, emergencyPhone: own })).toBeNull();
+  });
 });

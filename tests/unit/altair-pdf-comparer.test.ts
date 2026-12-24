@@ -73,3 +73,27 @@ describe("dossiers de travail abandonnés", () => {
     }
   });
 });
+
+describe("« Comparer » ne montre que ce qui a vraiment changé", () => {
+  const changed = (a: string, b: string) =>
+    lineDiff([a], [b])
+      .filter((d) => d.op !== "same")
+      .map((d) => `${d.op} ${d.text}`);
+
+  it("un mot ajouté ne signale pas les lignes seulement décalées", () => {
+    const a = "Cette clause s'applique pendant\ntoute la durée du bail et\npour chaque partie.";
+    const b = "Cette clause s'applique sauf\npendant toute la durée du bail\net pour chaque partie.";
+    expect(changed(a, b)).toEqual(["add Cette clause s'applique sauf"]);
+  });
+
+  it("apostrophes, guillemets, tirets et espaces d'un autre style : même texte", () => {
+    expect(changed('L\'accord "Midi" - 2026', "L’accord « Midi » – 2026")).toEqual([]);
+  });
+
+  it("un montant changé reste signalé des deux côtés", () => {
+    expect(changed("Loyer 2 450,00 €\nCharges 100,00 €", "Loyer 2 540,00 €\nCharges 100,00 €")).toEqual([
+      "del Loyer 2 450,00 €",
+      "add Loyer 2 540,00 €",
+    ]);
+  });
+});
