@@ -150,7 +150,7 @@ export function Saisie({
             autoComplete="off"
             onInput={grandir}
             onKeyDown={touche}
-            placeholder={accueil ? "Quel est le CA de la semaine ?" : "Autre question"}
+            placeholder={accueil ? "Le CA d’hier ?" : "Autre question"}
             className="block max-h-40 min-h-14 w-full resize-none rounded-[1.25rem] border border-border-strong bg-surface py-4 pl-4 pr-16 text-body leading-6 text-fg shadow-sm placeholder:text-muted sm:pl-5"
           />
           <button

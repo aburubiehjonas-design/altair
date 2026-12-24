@@ -8,6 +8,7 @@ import { and, asc, desc, eq, inArray, isNull, lte, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { PermissionDeniedError, assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
+import { requireAllEstablishments } from "@/lib/services/core/scope";
 import {
   D,
   Money,
@@ -828,6 +829,7 @@ export async function archiveSupplierOffers(
 ): Promise<number> {
   assertPermission(ctx, "purchases.manage");
   if (!isUuid(supplierId)) throw new SupplierOfferError("Fournisseur introuvable.", { code: "introuvable" });
+  await requireAllEstablishments(ctx, dbx);
   return dbx.transaction(async (tx) => {
     const r = await tx
       .update(schema.supplierOffers)

@@ -75,9 +75,20 @@ export function correspond(nom: string | null, demande: string): boolean {
 
 /** « hier soir », « le midi » : le service demandé. Les deux ensemble demandent une comparaison, pas un filtre. */
 export function serviceDemande(texte: string): "midi" | "soir" | null {
-  const midi = ici("(?:ce |le |du |au |hier |les )?midis?|dejeuners?").test(texte),
+  const midi = ici("(?<!apres )midis?|dejeuners?").test(texte),
     soir = ici("soirs?|soirees?|diners?").test(texte);
   return midi === soir ? null : midi ? "midi" : "soir";
+}
+
+/** Moment de la journée d'un horaire de travail. « Ce midi » et « ce soir » ensemble : toute la journée. */
+export type Moment = "matin" | "midi" | "après-midi" | "soir";
+export function momentDemande(texte: string): Moment | null {
+  const xs: Moment[] = [];
+  if (ici("matins?|matinees?").test(texte)) xs.push("matin");
+  if (ici("apres midis?").test(texte)) xs.push("après-midi");
+  const service = serviceDemande(texte);
+  if (service) xs.push(service);
+  return xs.length === 1 ? xs[0]! : null;
 }
 
 /** Endroit du restaurant : « en terrasse », « au bar ». */
@@ -147,7 +158,7 @@ const conditions = (texte: string): string[] =>
 /** Ce que le total donné ne sépare pas : « vin », « le soir », « terrasse ». Vide si la question porte sur tout. */
 export function nonPrisEnCompte(texte: string, sujet: IntentionId): string[] {
   if (!TOTAUX.has(sujet)) return [];
-  const service = serviceDemande(texte);
+  const service = momentDemande(texte);
   const lieu = lieuDemande(texte);
   const produit = produitVendu(texte);
   const dits = [produit === lieu ? null : produit, service, lieu].filter((x) => x !== null);
@@ -170,6 +181,8 @@ const NOMMEE = [
     `(?:salaire|paie|paye|fiche de paie|bulletin|taux horaire|remuneration|prime) (?:brut |net |mensuel )?(?:de|d) ([a-z]{2,})`,
   ),
   ici("combien (?:gagne|touche|percoit) ([a-z]{2,})"),
+  // Un produit prend un article (« combien coûte le beurre »), un prénom non.
+  /(?<= |^)combien (?:me |nous )?coute (?!le |la |les |l |un |une |mon |ma |mes )([a-z]{3,})$/,
   ici("([a-z]{2,})(?: [a-z]{2,})? (?:gagne|touche|percoit|est paye|est payee) combien"),
 ];
 
@@ -193,3 +206,30 @@ export const heuresDUnePersonne = (texte: string): boolean =>
     const nom = re.exec(texte)?.[1];
     return !!nom && !PAS_UN_PRODUIT.has(nom) && !SANS_PORTEE.has(nom) && !VOCABULAIRE.has(nom);
   });
+
+const DOCS = "(?:documents?|contrats?|papiers?|fichiers?|pdf|courriers?|attestations?)";
+const PARLE = "(?:(?:parle|mentionne|cite|evoque|traite|concerne|indique)(?:nt)?|contient|contiennent)";
+const LIAISON = "(?:(?:d un|d une|de la|de l|du|des|de|d|la|le|les|l|un|une|mon|ma|mes|mot|sur) )*";
+const CONTENU = [
+  ici(
+    `dans (?:quels?|lesquels) ${DOCS} (?:est ce qu |qu )?(?:on |il |je )?(?:${PARLE}|est|figure|trouve)(?: t on| t il| on)? (?:ecrit |question )?${LIAISON}(.+)`,
+  ),
+  ici(`${DOCS} (?:\\w+ ){0,2}${PARLE} ${LIAISON}(.+)`),
+  ici(
+    `(?:cherche|chercher|recherche|trouve|trouver|retrouve|retrouver)(?: moi)? ${LIAISON}(.+?) dans (?:tous )?(?:mes|les|nos|le|mon) ${DOCS}`,
+  ),
+  ici(`ou (?:est ce |c est |est il |est elle |est )?(?:qu il est )?ecrit(?:e)? ${LIAISON}(.+)`),
+];
+const PETITS = new Set("le la les l un une des du de d a au aux et en mon ma mes nos notre mot".split(" "));
+
+/** « Quel document parle de ramonage ? » : les mots à chercher dans les documents (4 au plus), ou null. */
+export function documentDemande(texte: string): string[] | null {
+  for (const re of CONTENU) {
+    const mots = re
+      .exec(texte)?.[1]
+      ?.split(" ")
+      .filter((m) => m.length > 1 && !PETITS.has(m));
+    if (mots?.some((m) => m.length >= 3)) return mots.slice(0, 4);
+  }
+  return null;
+}

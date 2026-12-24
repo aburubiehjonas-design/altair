@@ -151,12 +151,14 @@ export function MealForm({
                   onChange={() => toggle(x.id)}
                   className="h-5 w-5"
                 />
-                <span className="min-w-0 flex-1 truncate">{x.name}</span>
-                {x.working && (
-                  <span className="whitespace-nowrap rounded-full bg-success/12 px-2 py-0.5 text-xs font-semibold leading-4 text-success">
-                    au planning
-                  </span>
-                )}
+                <span className="min-w-0 flex-1">
+                  {x.name}{" "}
+                  {x.working && (
+                    <span className="inline-block whitespace-nowrap rounded-full bg-success/12 px-2 py-0.5 text-xs font-semibold leading-4 text-success">
+                      au planning
+                    </span>
+                  )}
+                </span>
               </label>
             ))}
           </div>
