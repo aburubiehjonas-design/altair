@@ -23,7 +23,7 @@ import {
   type Sig,
   type TrialBalanceLine,
 } from "@/lib/finance";
-import { connection, type PennylaneConfig } from "@/lib/services/finance/pennylane";
+import { PENNYLANE_PROVIDER, connection, type PennylaneConfig } from "@/lib/services/finance/pennylane";
 import { getOperatingResult } from "@/lib/services/steering/reporting";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { TtlCache } from "@/lib/cache/ttl";
@@ -58,6 +58,41 @@ export interface AccountingView {
   /** Établissements comptés des deux côtés (reliés à Pennylane et lus sans erreur) ; les autres sont laissés hors de la comparaison. */
   compareEstablishments: number;
   notLinked: number;
+  /**
+   * C19-067 : autres restaurants des mêmes sociétés, présents dans la balance du comptable mais pas du côté ALTAIR (une
+   * société Pennylane se relie à un seul établissement). L'écart affiché contient alors leurs ventes et leurs charges.
+   */
+  sharedBooks: number;
+}
+
+/**
+ * Restaurants présents dans la balance lue sans être comparés : même société (au sens légal) sans Pennylane à eux, ou reliés
+ * à la même société Pennylane. Seul leur nombre sort d'ici : l'utilisateur n'a pas forcément accès à ces restaurants.
+ */
+async function siblingsNotCompared(ctx: AccessContext, compared: string[], dbx: DB): Promise<number> {
+  if (!compared.length) return 0;
+  const e = schema.establishments,
+    ic = schema.integrationConnections;
+  const rows = await dbx
+    .select({ id: e.id, companyId: e.companyId, secret: ic.secretEnc, status: ic.status, config: ic.publicConfig })
+    .from(e)
+    .leftJoin(
+      ic,
+      and(eq(ic.establishmentId, e.id), eq(ic.organizationId, ctx.organizationId), eq(ic.provider, PENNYLANE_PROVIDER)),
+    )
+    .where(eq(e.organizationId, ctx.organizationId));
+  const books = (r: (typeof rows)[number]) =>
+    r.secret && r.status !== "disabled"
+      ? { id: ((r.config ?? {}) as Partial<PennylaneConfig>).companyId ?? null }
+      : null;
+  const mine = rows.filter((r) => compared.includes(r.id));
+  const legal = new Set(mine.map((r) => r.companyId));
+  const read = new Set(mine.flatMap((r) => books(r)?.id ?? []));
+  return rows.filter((r) => {
+    if (compared.includes(r.id)) return false;
+    const own = books(r);
+    return own ? own.id !== null && read.has(own.id) : legal.has(r.companyId);
+  }).length;
 }
 
 interface PennylaneCompany {
@@ -176,6 +211,7 @@ export async function accountingView(
       compare: [],
       compareEstablishments: 0,
       notLinked: establishmentIds.length,
+      sharedBooks: 0,
     };
 
   const read = (g: PennylaneCompany, p: Period) => readBalance(ctx, g, p, now, opts.fetcher);
@@ -235,5 +271,6 @@ export async function accountingView(
     compare,
     compareEstablishments: compared.length,
     notLinked: establishmentIds.length - compared.length,
+    sharedBooks: await siblingsNotCompared(ctx, compared, dbx),
   };
 }

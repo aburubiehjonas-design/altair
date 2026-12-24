@@ -2,10 +2,13 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] Audit 360°, chantier 03, tour 7 (v0.1036) : « Compter en litres » juste partout (prix, stock, recettes, cartons).
 - [x] Audit 360°, chantier 12, tour 4, base (v0.1029, migration 0315) : prix d'un article au sachet accepté, journal de la plateforme lu sans tout relire, plus de liste recopiée à la main dans le schéma.
 - [x] Audit 360°, chantier 19 Finance, tour 6 (v0.1024) : charge récurrente qu'on arrête sans perdre le passé, factures payées tard ou supprimées dans Pennylane, jeton remplacé sans risque, solde illisible jamais à 0 € (C19-047 à C19-055). Reste : essai sur un vrai compte Pennylane.
 - [x] Audit 360°, chantier 03, tour 6 (v0.1031) : budget simultané, commandes récurrentes sans créateur, heure limite du fournisseur.
 - [x] Audit 360°, chantier 06 Sécurité, tour 5 (v0.1034) : rappels de pannes, de devis et d'entretien à l'accueil et dans la cloche, pannes déjà signalées montrées.
+- [x] Audit 360°, chantier 17, Aide, lot 6 (v0.1043) : recherche et 3 guides dans Mon espace, geste sans droit expliqué.
+- [x] Audit 360°, chantier 17, Aide, lot 5 (v0.1042) : 18 guides ajoutés, questions sans accent ni verbe mieux comprises.
 - [x] Audit 360°, chantier 06 Sécurité, tour 3 (v0.995) : fiche d'entretien de chaque équipement, dates d'entretien justes, intervention annulable, devis et factures sûrs en double geste.
 - [x] Notifications, tour 3 (v0.999) : compteur qui ne cache plus la cloche, activation du téléphone en haut des réglages, rapports par e-mail dans la bonne société.
 - [x] Audit 360°, chantier 17, Aide, lot 3 (v0.1001) : CA17-04 corrigé, 30 guides ajoutés. Reste : essai par de vrais salariés.
@@ -17,11 +20,17 @@
 - [x] Audit 360°, chantier 06 Sécurité, tour 3 (v0.995) : fiche d'entretien de chaque équipement, dates d'entretien justes, intervention annulable, devis et factures sûrs en double geste.
 - [x] Notifications, tour 3 (v0.999) : compteur qui ne cache plus la cloche, activation du téléphone en haut des réglages, rapports par e-mail dans la bonne société.
 - [x] Audit 360°, chantier 06 Sécurité (v0.961) : registre de sécurité, moyens de secours, accidents bénins, pannes et entretien dans Administratif.
+- [x] Audit 360°, chantier 13, tour 5 (v0.1040) : lectures rejouées avec neuf rôles et liens publics relus ; lien d'un contrat signé, heures dans IA.LTAIR, planning, registre et réservations (C13-024 à C13-027).
+- [x] Audit 360°, chantier 13, tour 6 (v0.1052) : tablettes, journal technique, exports et formulaires publics (C13-028, C13-029).
 - [x] Audit 360°, chantier 13, tour 4 (v0.1021) : 662 services d'écriture rejoués jusqu'au bout avec six accès fictifs ; fiche de société, marques de l'employeur, impôt et conversion d'unité protégés (C13-022, C13-023).
 - [x] Audit 360°, chantier 13, tour 3 (v0.994) : autres réglages communs protégés, poids des envois mesuré, motif d'accident chiffré (C13-018 à C13-021).
+- [x] Audit 360°, chantier 13, tour 7 (v0.1057) : textes et fichiers fabriqués pour bloquer le serveur refusés aussitôt (C13-030 à C13-033).
 - [x] Audit 360°, chantier 13, tour 2 (v0.968) : actions d'écriture rejouées par rôle ; réglages et catalogue communs protégés des personnes limitées à un établissement (C13-015 à C13-017).
 - [x] Audit 360° Achats, tours 2 et 3 (v0.955) : 16 tableaux en cartes au téléphone, listes par 30 ; commande groupée (minimum, références, numéro client), brouillon dont le colis a changé, transferts simultanés, recherche du produit, fournisseur jamais choisi d'avance.
 - [x] Audit 360°, chantier 17, Aide, lot 2 (v0.963) : recherche plus juste, 8 guides ajoutés (contre-audit CA17-01 à 03). Reste : essai par de vrais salariés.
+- [x] Notifications, tour 6 (v0.1051) : réglages limités aux sujets que la personne reçoit, pannes réglables, petite panne sans sonnerie la nuit.
+- [x] Notifications, tour 5 (v0.1050) : résumé du matin, rien de déjà lu ne sonne, liens ouverts sur le bon restaurant.
+- [x] Notifications, tour 4 (v0.1049) : restaurant nommé dans chaque alerte, alertes différentes jamais confondues, rien après un accès retiré, suppression au clavier.
 - [x] Notifications, tour 2 (v0.964) : liens des e-mails dans la bonne société, alerte touchée qui revient sur la page ouverte, service worker exécuté dans un navigateur.
 - [x] Audit 360° HACCP, C01-058 (v0.942) : fausse alerte « relevés incomplets » corrigée, écarts ouverts à tort clos avec l'explication.
 - [x] Audit 360°, chantier 06 Sécurité (v0.943) : contrôles périodiques trop anciens, rappels de sécurité, état du DUERP et lecture au téléphone.
@@ -29,6 +38,7 @@
 - [x] Audit 360°, chantier 09, site vitrine, contre-audit en ligne (v0.980) : 387 vues sur altair.paris sans défaut ; petits défauts du téléphone corrigés.
 - [x] Audit 360°, chantier 09, site vitrine, tour 5 (v0.1023) : Firefox et moteur de Safari vérifiés, page « Créer un compte » mieux rangée.
 - [x] AltairPDF, audit 360° (v0.903 et v0.924) : caviardage définitif, longs traitements suivis, images, formulaires, notes, PDF vers Excel, lecture, ligne corrigée retirée du fichier. Reste : images d'un objet groupé, photos HEIC et TIFF.
+- [x] AltairPDF, durées et réglages (v0.1041) : vérification et mise en image des scans accélérées, Word de plus de 300 pages, papier gris ou granuleux, mots non trouvés annoncés.
 - [x] AltairPDF, conversions et images (v0.1017) : CSV et textes d'Excel français acceptés, refus Office expliqués, images d'un bloc modifiables (K-924).
 - [x] AltairPDF, documents difficiles et vitesse (v0.997) : 32 outils passés sur 13 documents, refus injustifiés corrigés, contrôles menés trois à la fois.
 - [x] AltairPDF, contre-audit de l'éditeur, de « Lire » et de « Diviser » (v0.962) : 8 points corrigés ou expliqués à l'écran (K-924 reste ouvert).
@@ -1467,3 +1477,7 @@
 
 ## Finance, audit 360° chantier 19, tour 5 (v0.1015, 24/12/2026)
 - [x] Envois vers Pennylane : ni doublon de fournisseur ou de client, ni blocage après une coupure (C19-040 à C19-046)
+- [x] Tour 7 (v0.1038) : clôtures Cashpad jamais perdues et relues, relevés bancaires (sens, devise, plusieurs comptes), « À payer » (C19-056 à C19-065). Reste : essai sur une vraie caisse Cashpad et un vrai compte Pennylane.
+
+## Finance, audit 360° chantier 19, tour 8 (v0.1039, 24/12/2026)
+- [x] Ventes d'après minuit, charges, boissons, plats sans coût et écrans du comptable : corrigés et testés (C19-066 à C19-073)

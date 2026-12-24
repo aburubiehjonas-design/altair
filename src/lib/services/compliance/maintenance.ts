@@ -371,9 +371,11 @@ export async function reportIssue(
       const sev = d.severity === "bloquant" ? "Panne bloquante" : d.severity === "genant" ? "Panne" : "Petite panne";
       await dispatchNotification(tx, ctx.organizationId, to, {
         category: "maintenance",
-        kind: "panne_signalee",
+        // Une ampoule grillée ne réveille personne et n'est pas « urgente » ; une panne bloquante ou gênante, si.
+        kind: d.severity === "bloquant" || d.severity === "genant" ? "panne_signalee" : "petite_panne",
         title: `${sev} : ${e.name}`,
         body: `${d.title}${me ? ` · signalée par ${me.name}` : ""}`,
+        establishmentId: e.establishmentId,
         href: `/maintenance/pannes/${row!.id}`,
       });
     }
@@ -484,7 +486,7 @@ async function markRepaired(
     .update(p)
     .set({ status: "resolu", resolution, resolvedAt: new Date(), resolvedBy: ctx.userId })
     .where(and(eq(p.id, issue.id), ne(p.status, "resolu")))
-    .returning({ by: p.reportedBy });
+    .returning({ by: p.reportedBy, establishmentId: p.establishmentId });
   if (!row) return;
   await writeAudit(tx, {
     organizationId: ctx.organizationId,
@@ -501,6 +503,7 @@ async function markRepaired(
       kind: "panne_reparee",
       title: `Panne réparée : ${issue.equipmentName}`,
       body: resolution,
+      establishmentId: row.establishmentId,
       href: `/maintenance/pannes/${issue.id}`,
     });
 }

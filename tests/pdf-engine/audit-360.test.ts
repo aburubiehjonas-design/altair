@@ -110,6 +110,21 @@ async function croppedPdf(): Promise<Uint8Array> {
 }
 
 describe("caviarder", () => {
+  it("un mot non trouvé est dit, même si un autre a été masqué", async () => {
+    const r = await run("caviarder", [f("a.pdf", await C.textPdf(1))], { termes: "Tomates;Dupnot" });
+    const said = r.files[0]!.checks.find((c) => /non masqué/.test(c.label));
+    expect(said?.status).toBe("attention");
+    expect(said?.detail).toMatch(/« Dupnot »/);
+    expect(said?.detail).not.toMatch(/Tomates/);
+    const both = await run("caviarder", [f("a.pdf", await C.textPdf(1))], { termes: "Tomates;169,12" });
+    expect(both.files[0]!.checks.some((c) => /non masqué/.test(c.label))).toBe(false);
+  }, 60_000);
+  it("sur un scan aussi : le mot lu par OCR n'est pas dit manquant", async () => {
+    const r = await run("caviarder", [f("a.pdf", await C.scannedPdf())], { termes: "Tomates;Dupnot" });
+    const said = r.files[0]!.checks.find((c) => /non masqué/.test(c.label));
+    expect(said?.detail).toMatch(/« Dupnot »/);
+    expect(said?.detail).not.toMatch(/Tomates/);
+  }, 120_000);
   it("le mot masqué ne reste nulle part dans le fichier (flux, titre, signets, pièces jointes, annotations)", async () => {
     const d = await PDFDocument.load(await C.textPdf(2, ["Client : Dupontel", "IBAN FR7612345", "Total 12,00"]));
     d.setTitle("Dossier Dupontel");

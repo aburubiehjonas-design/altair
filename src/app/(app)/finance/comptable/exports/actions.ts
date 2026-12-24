@@ -20,7 +20,7 @@ export async function exportAction(f: FormData): Promise<void> {
     q = `k=${kind}&id=${id}`;
   } catch (e) {
     if (!(e instanceof PennylaneError)) throw e;
-    q = `pl=${e.status === 403 ? "droit" : e.status === 422 ? "periode" : "erreur"}`;
+    q = `pl=${e.code === "introuvable" ? "relier" : e.status === 403 ? "droit" : e.status === 422 ? "periode" : "erreur"}`;
   }
-  redirect(`/finance/comptable/exports?e=${est}&du=${from}&au=${to}&${q}`);
+  redirect(`/finance/comptable/exports?${new URLSearchParams({ e: est, du: from, au: to })}&${q}`);
 }

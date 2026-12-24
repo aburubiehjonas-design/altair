@@ -169,7 +169,12 @@ export async function NotificationList({
                           )}
                           {unread && <span className="sr-only"> (nouveau)</span>}
                         </p>
-                        {n.body && <p className="mt-0.5 line-clamp-3 text-sm leading-snug text-muted">{n.body}</p>}
+                        {n.body && (
+                          // Alerte urgente en entier : sur un téléphone, le dernier frigo et sa température étaient coupés.
+                          <p className={`mt-0.5 text-sm leading-snug text-muted ${urgent ? "" : "line-clamp-3"}`}>
+                            {n.body}
+                          </p>
+                        )}
                         <p className="mt-0.5 text-xs text-muted">
                           <time dateTime={n.createdAt.toISOString()} title={frDateTime(n.createdAt)}>
                             {fmtTime(n.createdAt)}

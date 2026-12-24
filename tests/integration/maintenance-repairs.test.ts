@@ -1,3 +1,4 @@
+import { nightDeferral, pushLevel } from "@/lib/notify/priority";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { and, eq, sql } from "drizzle-orm";
 import { PDFDocument, StandardFonts } from "pdf-lib";
@@ -116,6 +117,12 @@ describe("cycle complet d'une panne", () => {
     expect((await bell(A.userId, "panne_signalee"))[0]!.title).toBe("Panne bloquante : Chambre froide");
     expect(await bell(chef.userId, "panne_signalee")).toHaveLength(1);
     expect(await bell(cook.userId, "panne_signalee")).toHaveLength(0);
+  });
+  it("petite panne : prévenue aussi, sans être une urgence de nuit", async () => {
+    await reportIssue(cook, { equipmentId: oven, title: "Voyant grillé", severity: "mineur" }, null);
+    expect((await bell(chef.userId, "petite_panne"))[0]!.title).toBe("Petite panne : Four mixte");
+    expect(pushLevel("maintenance", "petite_panne")).toBe("normal");
+    expect(nightDeferral("petite_panne", new Date("2026-12-23T01:10:00Z"))).not.toBeNull();
   });
   it("devis en PDF lu automatiquement ; droits ; direction prévenue", async () => {
     await expect(addQuote(cook, { issueId: issue, repairer: "X", amountHt: "10" }, null, now)).rejects.toThrow(

@@ -82,7 +82,26 @@ describe("guide et lexique", () => {
   });
   it("Mon espace : les guides du salarié", async () => {
     const { default: Page } = await import("@/app/mon-planning/aide/page");
-    expect(await html(Page())).toContain("/mon-planning/absences");
+    expect(await html(Page(sp()))).toContain("/mon-planning/absences");
+  });
+  it("Mon espace : la recherche ouvre le bon guide, et dit quand voir le responsable", async () => {
+    const { default: Page } = await import("@/app/mon-planning/aide/page");
+    const sick = await html(Page(sp({ q: "je suis malade" })));
+    expect(sick).toMatch(/<details[^>]*open=""[^>]*id="envoyer-mon-arret-maladie"/);
+    expect(await html(Page(sp({ q: "échanger avec un collègue" })))).toContain("data-help-missing");
+    const none = await html(Page(sp({ q: "<b>xylophone" })));
+    expect(none).toContain("Rien trouvé");
+    expect(none).toContain("sujet=");
+    expect(none).not.toContain("<b>xylophone");
+  });
+  it("un geste sans le droit est expliqué, un module absent n'est pas cité", async () => {
+    const { default: Page } = await import("@/app/(app)/aide/page");
+    as("cuisine");
+    const h = await html(Page(sp({ q: "publier le planning" })));
+    expect(h).toContain("data-help-locked");
+    expect(h).toContain("Publier le planning");
+    as("cuisine", { org: { id: "o", name: "Démo", modulePacks: ["haccp"], isTest: false } });
+    expect(await html(Page(sp({ q: "publier le planning" })))).not.toContain("data-help-locked");
   });
 });
 

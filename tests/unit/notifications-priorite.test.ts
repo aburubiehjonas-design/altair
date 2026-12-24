@@ -5,7 +5,7 @@ import { CATEGORIES } from "@/lib/notify/catalog";
 import { devicesForHref, deviceApp } from "@/lib/notify/devices";
 import { nativeEndpoint } from "@/lib/notify/native-push";
 import { createFlusher } from "@/lib/notify/flusher";
-import { nightDays, nightDeferral, pushLevel, pushTag, showsUrgent } from "@/lib/notify/priority";
+import { nightDays, nightDeferral, nightSummary, pushLevel, pushTag, showsUrgent } from "@/lib/notify/priority";
 import { STORE_APPS } from "@/lib/pwa/store-apps";
 import {
   companyKey,
@@ -44,6 +44,9 @@ describe("priorité des notifications (audit 360°, chantier 16)", () => {
     const a = pushTag("hygiene", "Frigo 1 hors plage", "/haccp");
     expect(pushTag("hygiene", "Frigo 1 hors plage", "/haccp")).toBe(a);
     expect(pushTag("hygiene", "Frigo 2 hors plage", "/haccp")).not.toBe(a);
+    // Même titre, autres frigos dans le texte : la première alerte reste affichée. L'heure écrite ne compte pas.
+    expect(pushTag("hygiene", "Frigo 1 hors plage", "/haccp", "Bar : 9 °C")).not.toBe(a);
+    expect(pushTag("hygiene", "T", null, "à 01:35")).toBe(pushTag("hygiene", "T", null, "à 01:36"));
     expect(a.length).toBeLessThanOrEqual(64);
   });
 
@@ -56,6 +59,15 @@ describe("priorité des notifications (audit 360°, chantier 16)", () => {
     expect(at("2026-12-23T06:00:00Z")).toBeNull();
     expect(at("2026-12-22T21:59:00Z")).toBeNull();
     expect(at("2026-12-23T01:10:00Z", "temperature_hors_plage")).toBeNull();
+  });
+  it("résume la nuit en une ligne, et ouvre la page commune quand il y en a une", () => {
+    const n = (title: string, href: string | null) => ({ title, href });
+    expect(nightSummary([n("A", "/x"), n("B", "/x"), n("C", "/x"), n("D", "/x"), n("D", "/x")])).toEqual({
+      title: "5 notifications de la nuit",
+      body: "A · B · C et 1 autre",
+      href: "/x",
+    });
+    expect(nightSummary([n("A", "/x"), n("B", null)]).href).toBe("/notifications");
   });
   it("nuits du changement d'heure : 7 h à Paris, ni 6 h ni 8 h", () => {
     expect(nightDeferral("ecart_ouvert", new Date("2026-10-24T21:30:00Z"))?.toISOString()).toBe(

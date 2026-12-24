@@ -525,6 +525,13 @@ Estimations de gestion : hors charges financières et éléments exceptionnels, 
 - Non comptés (signalés) : « ignorer », personnel, Non catégorisé ou sans poste, catégories non lues, HT illisible, et tout poste pour lequel l'établissement a des factures d'achat ALTAIR dans la fenêtre lue (marchandises : aussi des inventaires validés).
 - Une charge saisie (manuelle ou récurrente, hors personnel) du même établissement et du même poste dont la période chevauche celle d'une facture Pennylane comptée est remplacée (conservée, avertissement).
 
+### FIN-PENNY-004 — reste à payer (v0.1023)
+- Reste à payer d'une facture non payée = reste TTC de Pennylane ; s'il n'est pas écrit, montant TTC entier, comme dans la prévision de trésorerie. Un reste négatif est un avoir.
+
+### FIN-SALES-006 — clôture Cashpad (v0.1023)
+- Un ticket déjà dans les ventes au même montant n'est jamais ajouté une seconde fois ; à un autre montant, il est refusé et signalé, jamais remplacé.
+- Le total TTC de la clôture donné par Cashpad est comparé à la somme des tickets lus : un écart est écrit sur la ligne de la clôture, jamais corrigé.
+
 ### FIN-PENNY-003 — opérations bancaires
 - Catégories des transactions montrées (montant × poids) pour voir les entrées et sorties ; jamais ajoutées au résultat (les factures y sont déjà).
 

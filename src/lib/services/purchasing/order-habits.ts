@@ -19,7 +19,8 @@ export async function establishmentOrderHabits(
   assertPermission(ctx, "purchases.view");
   await requireEstablishment(ctx, establishmentId, dbx);
   const O = schema.purchaseOrders,
-    L = schema.purchaseOrderLines;
+    L = schema.purchaseOrderLines,
+    I = schema.purchaseItems;
   const since = new Date(now.getTime() - HABIT_WINDOW_DAYS * 86_400_000);
   // Audit vitesse du 21/12 : la base regroupe par produit et fournisseur (une ligne par couple au lieu d'une par ligne de
   // bon, ~1 100 → ~100 au restaurant test) et donne le jour de Paris ; la règle (médianes exactes) reste en TypeScript.
@@ -33,6 +34,7 @@ export async function establishmentOrderHabits(
     })
     .from(L)
     .innerJoin(O, eq(O.id, L.orderId))
+    .innerJoin(I, eq(I.id, L.itemId))
     .where(
       and(
         eq(L.organizationId, ctx.organizationId),
@@ -40,6 +42,8 @@ export async function establishmentOrderHabits(
         eq(O.establishmentId, establishmentId),
         inArray(O.status, ["sent", "confirmed", "received"]),
         gte(O.orderedAt, since),
+        // Bon reçu avant que le produit passe au litre : « 3 » y compte des fûts (C03-077).
+        sql`NOT (${O.status} = 'received' AND ${I.unitConvertedAt} IS NOT NULL AND ${O.updatedAt} < ${I.unitConvertedAt})`,
       ),
     )
     .groupBy(L.itemId, O.supplierId);

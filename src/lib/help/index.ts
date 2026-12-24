@@ -73,7 +73,7 @@ export function termsForPage(path: string, limit = 6): GlossaryTerm[] {
 /** Mots vides d'une question tapée comme on parle : « comment je fais pour ajouter un frigo ? ». */
 const EMPTY = new Set(
   searchKey(
-    "a ai au aujourd aux avec c ca ce ces cette chez comment d dan de demain depuis combien des do doi dois du elle en est hier et etre faire fai fait faut il ils j je l la le les leur m ma me mes mettre mon n ne nou nous on ou par pas plus pour pourquoi quand que quel quelle qui quoi s sa se samedi dimanche lundi mardi mercredi jeudi vendredi ses si soir son sont suis sui sur t te trop tu un une utiliser veut veux vou vous y",
+    "a ai altair au aujourd aux avec c ca ce ces cette chez comment d dan de demain depuis combien des do doi dois du elle en est hier et etre faire fai fait faut il ils j je l la le les leur m ma me mes mettre mis mon n ne nou nous on ou par pas plus pour pourquoi quand que quel quelle quelqu qui quoi s sa se samedi dimanche lundi mardi mercredi jeudi vendredi ses si soir son sont suis sui sur t te trop tu un une utiliser veut veux vou vous y",
   ).split(" "),
 );
 
@@ -96,6 +96,8 @@ const ALIASES = keyed({
   départ: "virer viré licencier licencié démissionner démissionne partir parti part",
   absence: "malade absent absente",
   loyer: "crédit leasing",
+  restaurant: "resto",
+  étiquette: "étiqueter",
   contrôleur: "inspecteur inspectrice sanitaire vétérinaire",
 });
 
@@ -107,7 +109,7 @@ const VERBS = new Set(
 );
 
 /** Mots pris en entier : début ou voisins d'un autre (« prime » n'est pas « primeur », « météo » n'est pas « métro ») : jamais complétés. */
-const WHOLE = new Set(["prime", "meteo", "retard"]);
+const WHOLE = new Set(["prime", "meteo", "retard", "pause", "repas"]);
 
 type Indexed = { title: string[]; words: string[]; body: string[]; phrases: string[] };
 const indexed = (title: string, words: readonly string[], body = ""): Indexed => ({
@@ -138,27 +140,69 @@ export type HelpHits = {
 };
 
 /** Demandes fréquentes qu'ALTAIR ne couvre pas : on le dit, au lieu de laisser chercher (contre-audit CA17-04). */
-const NOT_IN_ALTAIR: readonly { words: string; text: string }[] = [
-  { words: "pourboire", text: "ALTAIR ne gère pas les pourboires. Voyez avec votre comptable comment les déclarer." },
-  { words: "langue anglais espagnol traduire traduction", text: "ALTAIR existe seulement en français pour l'instant." },
+type Answer = { words: readonly string[]; text: string };
+const NOT_IN_ALTAIR: readonly Answer[] = [
+  { words: ["pourboire"], text: "ALTAIR ne gère pas les pourboires. Voyez avec votre comptable comment les déclarer." },
   {
-    words: "ticket-restaurant titre-restaurant ticket-restaurant ticket-resto tickets-resto titres-restaurant",
+    words: ["sms", "texto"],
+    text: "ALTAIR n'envoie pas de SMS. Pour vos clients, utilisez l'e-mail ; pour l'équipe, les notifications.",
+  },
+  {
+    words: ["langue", "anglais", "espagnol", "traduire", "traduction"],
+    text: "ALTAIR existe seulement en français pour l'instant.",
+  },
+  {
+    words: ["ticket-restaurant", "titre-restaurant", "ticket-resto"],
     text: "ALTAIR ne gère pas les titres-restaurant. Voyez avec votre comptable.",
   },
 ];
-const missingFor = (asked: string) =>
-  NOT_IN_ALTAIR.find((m) => m.words.split(" ").some((w) => asked.includes(` ${searchKey(w)} `)))?.text ?? null;
+/** Questions d'un salarié qui se règlent avec son responsable : l'aide de Mon espace le dit tout de suite. */
+export const SALARIE_ANSWERS: readonly Answer[] = [
+  {
+    words: ["échanger", "échange", "remplacer", "me remplace"],
+    text: "Les échanges entre collègues ne se font pas dans ALTAIR. Demandez à votre responsable : c'est lui qui change le planning.",
+  },
+  {
+    words: ["démissionner", "démission", "quitter le restaurant", "partir du restaurant"],
+    text: "Une démission ne se fait pas dans ALTAIR. Parlez-en à votre responsable, puis donnez-lui une lettre.",
+  },
+  {
+    words: ["mutuelle", "visite médicale", "médecine du travail", "attestation employeur", "certificat de travail"],
+    text: "Demandez à votre responsable : c'est lui qui s'en occupe. Vos papiers arrivent ensuite dans vos documents.",
+  },
+  {
+    words: ["accident", "blessé", "me suis coupé", "me suis brûlé"],
+    text: "Prévenez votre responsable tout de suite, même pour une petite blessure. En cas d'urgence, appelez le 15 ou le 112.",
+  },
+  {
+    words: ["payé quand", "quand je suis payé", "date de paie", "salaire pas reçu", "pas été payé"],
+    text: "ALTAIR ne verse pas les salaires. Demandez la date du virement à votre responsable.",
+  },
+  ...NOT_IN_ALTAIR,
+];
+const missingFor = (asked: string, answers: readonly Answer[]) =>
+  answers.find((m) => m.words.some((w) => asked.includes(` ${searchKey(w)} `)))?.text ?? null;
 
 /** Recherche dans l'aide : accents, pluriels, fautes de frappe, mots de tous les jours et phrases entières acceptés. */
-export function searchHelp(raw: string, guides: readonly HelpGuide[], limit = 8): HelpHits {
+export function searchHelp(
+  raw: string,
+  guides: readonly HelpGuide[],
+  limit = 8,
+  answers: readonly Answer[] = NOT_IN_ALTAIR,
+): HelpHits {
   const all = searchKey(raw).split(" ").filter(Boolean);
   const useful = [...new Set(all.filter((x) => !EMPTY.has(x)))].slice(0, 20);
-  if (!useful.length || useful.join("").length < 2) return { guides: [], terms: [], missing: null };
+  if (useful.join("").length < 2) {
+    // « je dois combien ? » : que des petits mots, mais une expression connue d'un guide.
+    const said = ` ${all.join(" ")} `;
+    const known = guides.filter((g) => g.words.map(searchKey).some((p) => p.includes(" ") && said.includes(` ${p} `)));
+    return { guides: known.slice(0, limit), terms: [], missing: null };
+  }
   const solid = useful.filter((x) => !VERBS.has(x));
   const main = solid.length ? solid : useful;
   const verbs = solid.length ? useful.filter((x) => VERBS.has(x)) : [];
   const asked = ` ${all.join(" ")} `;
-  const missing = missingFor(asked);
+  const missing = missingFor(asked, answers);
   // La réponse est « non » : pas de guide voisin à côté.
   if (missing) return { guides: [], terms: [], missing };
   const rank = <T>(items: readonly T[], of: (x: T) => Indexed): T[] => {

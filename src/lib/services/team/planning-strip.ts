@@ -13,6 +13,7 @@ import { heuresSaisies } from "@/lib/format/heures-saisies";
 import { and, eq, gte, inArray, isNotNull, lte, desc, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
+import { expectedShift } from "@/lib/services/team/expected-shifts";
 import { assertPermission, canReadPayroll, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import {
   D,
@@ -219,6 +220,7 @@ async function loadStripBase(ctx: AccessContext, establishmentId: string, anyDat
           eq(s.organizationId, org),
           eq(s.establishmentId, establishmentId),
           isNotNull(s.employeeId),
+          expectedShift(),
           gte(s.date, monday),
           lte(s.date, sunday),
         ),

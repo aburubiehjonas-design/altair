@@ -269,3 +269,25 @@ describe("Exporter ses fournisseurs vers un autre établissement", () => {
     expect(r.suppliersCreated).toBe(1);
   });
 });
+
+describe("Produit déjà archivé dans le restaurant qui importe (C03-080)", () => {
+  it("il est nommé dans le résultat au lieu de disparaître avec son prix", async () => {
+    const C = await makeTenant("ArchiveResto");
+    await db.insert(schema.purchaseItems).values({
+      organizationId: C.ctx.organizationId,
+      name: "Tomates grappe",
+      unit: "kg",
+      category: "food",
+      archivedAt: new Date(),
+    });
+    const pkg = readSupplierPackage((await exportSupplierPackage(A.ctx)).bytes);
+    const r = await importSupplierPackage(C.ctx, pkg, {
+      withMercuriale: true,
+      establishmentId: null,
+      customerRefs: {},
+      fileName: "paquet.zip",
+    });
+    expect(r.skipped).toEqual(["Tomates grappe (produit archivé, à réactiver)"]);
+    expect([r.productsCreated, r.offers]).toEqual([1, 1]);
+  });
+});

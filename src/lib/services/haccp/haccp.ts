@@ -484,12 +484,12 @@ export async function recordTemperatures(
     const late = inserted.filter((r) => lateMinutes(r.readAt, r.createdAt) > LATE_ALERT_MINUTES);
     if (late.length) {
       const who = await membersWith(tx, ctx.organizationId, "haccp.manage", data.establishmentId, ctx.userId);
-      const first = late[0]!;
       await dispatchNotification(tx, ctx.organizationId, who, {
         category: "hygiene",
         kind: "releve_saisi_en_retard",
         title: `${pluriel(late.length, "relevé saisi")} en retard`,
-        body: `${byId.get(first.equipmentId)?.name ?? "Équipement"} : ${lateEntryText(first.readAt, first.createdAt) ?? ""}`,
+        // Tous nommés : seul le premier l'était, les autres se découvraient en ouvrant la page.
+        body: `${late.map((r) => byId.get(r.equipmentId)?.name ?? "Équipement").join(", ")} : ${lateEntryText(late[0]!.readAt, late[0]!.createdAt) ?? "saisi en retard"}`,
         href: `/haccp/temperatures?e=${data.establishmentId}`,
       });
     }

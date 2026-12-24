@@ -40,6 +40,18 @@ describe("groupNotifications", () => {
       groupNotifications([day(21, 23), { ...day(21, 22), createdAt: new Date(Date.UTC(2026, 11, 21, 22, 30)) }]),
     ).toHaveLength(2);
   });
+  it("ne cache pas un texte différent sous « × 2 », mais ignore l'heure écrite dedans", () => {
+    const a = (body: string, min: number) => ({ ...n("2 équipements hors plage", min), body });
+    expect(groupNotifications([a("Frigo 3 : 9 °C", 9), a("Frigo 1 : 8 °C", 5), a("Frigo 1 : 8 °C", 4)])).toHaveLength(
+      2,
+    );
+    expect(
+      groupNotifications([a("Connexion à 01:35 depuis 1.2.3.4", 9), a("Connexion à 01:36 depuis 1.2.3.4", 5)]),
+    ).toHaveLength(1);
+    expect(
+      groupNotifications([a("Connexion à 01:35 depuis 1.2.3.4", 9), a("Connexion à 01:36 depuis 9.9.9.9", 5)]),
+    ).toHaveLength(2);
+  });
   it("liste vide", () => {
     expect(groupNotifications([])).toEqual([]);
   });

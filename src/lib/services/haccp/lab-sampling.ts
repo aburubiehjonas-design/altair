@@ -3,6 +3,7 @@
  * résultat) et documents (contrat, rapport ou dossier du passage), sur le modèle des nuisibles.
  * Un passage n'est jamais effacé : il s'annule avec un motif ; seul le résultat se complète quand le rapport arrive.
  */
+import { estAdresseMail } from "@/lib/format/adresse-mail";
 import { and, asc, desc, eq, gte, inArray, isNull, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
@@ -62,7 +63,7 @@ export const labContractSchema = z
       .optional()
       .nullable()
       .transform((v) => v || null)
-      .refine((v) => v === null || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v), "E-mail invalide"),
+      .refine((v) => v === null || estAdresseMail(v, 160), "E-mail invalide"),
     startsOn: optDay,
     endsOn: optDay,
     visitsPerYear: z
@@ -158,6 +159,44 @@ export const labVisitSchema = z.object({
   resultNote: optText(2000),
 });
 
+type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
+
+/**
+ * Analyse non conforme : un écart au registre, responsables et direction prévenus. Vaut aussi quand le résultat est connu
+ * dès la saisie du passage (C01-075). Un écart encore ouvert suffit ; s'il a été clos entre-temps, un nouveau s'ouvre (C01-076).
+ */
+async function openForResultTx(tx: Tx, ctx: AccessContext, v: typeof V.$inferSelect) {
+  const CA = schema.haccpCorrectiveActions;
+  const known = await tx
+    .select({ closedAt: CA.closedAt })
+    .from(CA)
+    .where(and(eq(CA.organizationId, ctx.organizationId), eq(CA.source, "laboratoire"), eq(CA.sourceId, v.id)));
+  if (!known.some((x) => !x.closedAt))
+    await openCorrectiveActionTx(tx, {
+      organizationId: ctx.organizationId,
+      establishmentId: v.establishmentId,
+      source: "laboratoire",
+      sourceId: v.id,
+      dedupKey: known.length ? `labo:${v.id}#${known.length + 1}` : `labo:${v.id}`,
+      title: `Analyse du laboratoire non conforme (prélèvement du ${v.visitOn.split("-").reverse().join("/")})`,
+      detail: `${v.resultNote ?? "Voir le rapport du laboratoire."} Prélevé : ${v.samples ?? "—"}. Retirer les produits concernés, refaire le nettoyage visé et demander une nouvelle analyse.`,
+      createdBy: ctx.userId,
+    });
+  const who = [
+    ...new Set([
+      ...(await membersWith(tx, ctx.organizationId, "haccp.manage", v.establishmentId, ctx.userId)),
+      ...(await membersWith(tx, ctx.organizationId, "members.manage", v.establishmentId, ctx.userId)),
+    ]),
+  ];
+  await dispatchNotification(tx, ctx.organizationId, who, {
+    category: "hygiene",
+    kind: "ecart_ouvert",
+    title: "Analyse du laboratoire non conforme",
+    body: (v.resultNote ?? v.samples ?? "Voir le rapport du laboratoire.").slice(0, 300),
+    href: `/haccp/actions-correctives?e=${v.establishmentId}`,
+  });
+}
+
 export async function recordLabVisit(
   ctx: AccessContext,
   input: z.input<typeof labVisitSchema>,
@@ -193,6 +232,7 @@ export async function recordLabVisit(
       entityId: row!.id,
       after: row!,
     });
+    if (row!.result === "non_conforme") await openForResultTx(tx, ctx, row!);
     return row!;
   });
 }
@@ -249,29 +289,7 @@ export async function setLabResult(
       after: { result, resultNote, ...(changing ? { correctionReason: reason } : {}) },
     });
     if (result === "non_conforme" && v.result !== "non_conforme") {
-      await openCorrectiveActionTx(tx, {
-        organizationId: ctx.organizationId,
-        establishmentId: v.establishmentId,
-        source: "laboratoire",
-        sourceId: v.id,
-        dedupKey: `labo:${v.id}`,
-        title: `Analyse du laboratoire non conforme (prélèvement du ${v.visitOn.split("-").reverse().join("/")})`,
-        detail: `${resultNote ?? "Voir le rapport du laboratoire."} Prélevé : ${v.samples ?? "—"}. Retirer les produits concernés, refaire le nettoyage visé et demander une nouvelle analyse.`,
-        createdBy: ctx.userId,
-      });
-      const who = [
-        ...new Set([
-          ...(await membersWith(tx, ctx.organizationId, "haccp.manage", v.establishmentId, ctx.userId)),
-          ...(await membersWith(tx, ctx.organizationId, "members.manage", v.establishmentId, ctx.userId)),
-        ]),
-      ];
-      await dispatchNotification(tx, ctx.organizationId, who, {
-        category: "hygiene",
-        kind: "ecart_ouvert",
-        title: "Analyse du laboratoire non conforme",
-        body: (resultNote ?? v.samples ?? "Voir le rapport du laboratoire.").slice(0, 300),
-        href: `/haccp/actions-correctives?e=${v.establishmentId}`,
-      });
+      await openForResultTx(tx, ctx, { ...v, resultNote });
     }
   });
 }
@@ -322,6 +340,19 @@ async function docTarget(ctx: AccessContext, kind: LabDocKind, id: string, dbx: 
   return { establishmentId: v.establishmentId, contractId: null, visitId: id };
 }
 
+/** Fichiers relus avant toute écriture : un refus après l'enregistrement ferait saisir le passage deux fois (C01-077). */
+export function checkLabFiles(files: LabDocFile[]) {
+  const list = files.filter((f) => f.bytes.length > 0);
+  if (!list.length) throw new HaccpError("Choisissez au moins un fichier.");
+  if (list.length > MAX_LAB_DOCS) throw new HaccpError(`${MAX_LAB_DOCS} fichiers au maximum.`);
+  return list.map((f) => {
+    if (f.bytes.length > MAX_LAB_FILE_BYTES) throw new HaccpError("Fichier trop lourd : 5 Mo au maximum.");
+    const mime = sniffMime(f.bytes);
+    if (!mime || !DOC_MIME.includes(mime)) throw new HaccpError("Photo (JPEG, PNG, WebP) ou PDF seulement.");
+    return { ...f, mime };
+  });
+}
+
 /** Joindre des fichiers (photo ou PDF, 5 Mo chacun ; type lu dans le fichier). */
 export async function addLabDocuments(
   ctx: AccessContext,
@@ -331,14 +362,7 @@ export async function addLabDocuments(
   dbx: DB = defaultDb,
 ) {
   const t = await docTarget(ctx, kind, targetId, dbx);
-  const list = files.filter((f) => f.bytes.length > 0);
-  if (!list.length) throw new HaccpError("Choisissez au moins un fichier.");
-  const checked = list.map((f) => {
-    if (f.bytes.length > MAX_LAB_FILE_BYTES) throw new HaccpError("Fichier trop lourd : 5 Mo au maximum.");
-    const mime = sniffMime(f.bytes);
-    if (!mime || !DOC_MIME.includes(mime)) throw new HaccpError("Photo (JPEG, PNG, WebP) ou PDF seulement.");
-    return { ...f, mime };
-  });
+  const checked = checkLabFiles(files);
   return dbx.transaction(async (tx) => {
     const owner = kind === "contrat" ? eq(D.contractId, targetId) : eq(D.visitId, targetId);
     const [{ n }] = (await tx
