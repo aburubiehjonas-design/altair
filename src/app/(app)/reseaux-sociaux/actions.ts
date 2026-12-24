@@ -16,6 +16,7 @@ import {
   getSocialSettings,
   metaBack,
   pageHoursFrom,
+  rememberSocialChoices,
   retryPost,
   saveFacebookPage,
   saveMetaConnection,
@@ -38,6 +39,9 @@ function fail(e: unknown): FormState {
   console.error("[réseaux sociaux]", e);
   return { status: "error", message: "Erreur technique : rien n'a été enregistré. Réessayez dans un instant." };
 }
+/** Retour au calendrier après avoir programmé, sur le restaurant de la publication (et non le premier de la liste). */
+const programmed = (f: FormData) =>
+  `${metaBack(str(f, "back") || "/instagram").replace(/\/(programmer|connexion|photos|statistiques|profil|page)$/, "")}?${new URLSearchParams({ ok: "1", e: str(f, "establishmentId") })}`;
 /** Pages des réseaux à rafraîchir (Instagram, Facebook et pages communes). */
 function refresh() {
   for (const p of ["/reseaux-sociaux", "/instagram", "/facebook"]) revalidatePath(p, "layout");
@@ -109,20 +113,22 @@ export async function scheduleVideoAction(_p: FormState, f: FormData): Promise<F
   const s = await requirePage("marketing.manage");
   try {
     if (!str(f, "videoId")) return { status: "error", message: "Envoyez d'abord la vidéo." };
+    const id = str(f, "establishmentId");
+    const networks = f.getAll("networks").map(String);
+    const tags = parseHashtags(str(f, "hashtags"));
     await scheduleVideoPost(s.ctx, {
-      establishmentId: str(f, "establishmentId"),
+      establishmentId: id,
       videoId: str(f, "videoId"),
-      networks: f.getAll("networks").map(String),
-      caption: withHashtags(str(f, "caption"), parseHashtags(str(f, "hashtags"))),
+      networks,
+      caption: withHashtags(str(f, "caption"), tags),
       scheduledAt: str(f, "scheduledAt"),
     });
+    await rememberSocialChoices(s.ctx, id, networks, f.has("hashtags") ? tags : null);
   } catch (e) {
     return fail(e);
   }
   refresh();
-  redirect(
-    `${metaBack(str(f, "back") || "/instagram").replace(/\/(programmer|connexion|photos|statistiques|profil|page)$/, "")}?ok=1`,
-  );
+  redirect(programmed(f));
 }
 
 /** Publication à partir de photos de la photothèque : photo, carrousel ou story. */
@@ -142,21 +148,12 @@ export async function schedulePhotoAction(_p: FormState, f: FormData): Promise<F
       caption: kind === "story" ? str(f, "caption") : withHashtags(str(f, "caption"), parseHashtags(tags)),
       scheduledAt: str(f, "scheduledAt"),
     });
-    // Plus de bloc « Automatique » (Jonas, 18/12) : réseaux et hashtags choisis ici sont gardés pour la prochaine fois.
-    const cur = await getSocialSettings(s.ctx, id);
-    const nextTags = f.has("hashtags") ? parseHashtags(tags).join(" ") || null : cur.hashtags;
-    if (
-      networks.length > 0 &&
-      (networks.slice().sort().join() !== cur.networks.slice().sort().join() || nextTags !== (cur.hashtags ?? null))
-    )
-      await saveSocialSettings(s.ctx, id, { ...cur, networks, hashtags: nextTags ?? "" });
+    await rememberSocialChoices(s.ctx, id, networks, f.has("hashtags") ? parseHashtags(tags) : null);
   } catch (e) {
     return fail(e);
   }
   refresh();
-  redirect(
-    `${metaBack(str(f, "back") || "/instagram").replace(/\/(programmer|connexion|photos|statistiques|profil|page)$/, "")}?ok=1`,
-  );
+  redirect(programmed(f));
 }
 
 /** Ma photothèque publiée seule : interrupteur, nombre par semaine et heure (les autres réglages restent tels quels). */
