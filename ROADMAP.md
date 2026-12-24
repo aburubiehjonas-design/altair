@@ -1,6 +1,6 @@
 # Feuille de route
 
-**24/12/2026 (v0.1090)** : Sécurité (audit 360°, chantier 06, tour 7) : contrôles et entretiens annoncés à l'avance, qui appeler pour une panne, équipements retirés hors du suivi.
+**24/12/2026 (v0.1086)** : Sécurité (audit 360°, chantier 06, tour 7) : contrôles et entretiens annoncés à l'avance, qui appeler pour une panne, équipements retirés hors du suivi.
 
 **24/12/2026 (v0.1069)** : Aide, audit 360°, lot 7 : 8 guides pour les fonctions récentes, boutons cités vérifiés page par page.
 **24/12/2026 (v0.1041)** : AltairPDF : scans lourds et longs documents dix fois plus rapides, « Caviarder » dit les mots non trouvés, réglages impossibles refusés.
