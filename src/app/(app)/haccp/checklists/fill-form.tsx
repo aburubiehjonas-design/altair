@@ -6,6 +6,7 @@ import { submitChecklistAction } from "../actions";
 import { Alert } from "@/components/ui/primitives";
 import type { FormState } from "@/components/ui/action-form";
 import { useKeptSubmit } from "@/components/ui/kept-submit";
+import { correctiveTextProblem } from "@/lib/haccp/corrective-text";
 import { checklistFromForm } from "@/lib/haccp/offline-actions";
 import { TECHNICAL_FAILURE, haccpWait, isOffline, keepOffline, useEnvoiGarde, useOfflineSent } from "../offline-sync";
 import { MESSAGE_COUPURE, avecDelai, estCoupureReseau, sansCoupure } from "@/lib/web/coupure-reseau";
@@ -60,10 +61,21 @@ export function ChecklistFillForm({
     idle,
   );
   const keptSubmit = useKeptSubmit(s, action);
+  const [problem, setProblem] = useState<{ index: number; text: string } | null>(null);
   const [offlineMsg, setOfflineMsg] = useState<string | null>(null);
   useOfflineSent(() => setOfflineMsg(null));
   // H-12 : sans réseau, la liste est gardée sur l'appareil avec l'heure réelle (sans les photos), envoyée au retour du réseau.
   const actionSubmit = (e: React.FormEvent<HTMLFormElement>) => {
+    // C01-013 : « ok » ne dit pas ce qui a été fait. Vérifié ici aussi pour une liste gardée sans réseau.
+    const form = new FormData(e.currentTarget);
+    const vague = answers.findIndex((a, i) => a === "non" && correctiveTextProblem(String(form.get(`c:${i}`) ?? "")));
+    if (vague >= 0) {
+      e.preventDefault();
+      setProblem({ index: vague, text: correctiveTextProblem(String(form.get(`c:${vague}`) ?? ""))! });
+      e.currentTarget.querySelector<HTMLInputElement>(`[name="c:${vague}"]`)?.focus();
+      return;
+    }
+    setProblem(null);
     if (!isOffline()) return keptSubmit(e);
     e.preventDefault();
     // Audit ChatGPT OPS-04 (v0.563) : une photo de preuve obligatoire ne peut pas attendre le réseau (les photos ne sont
@@ -159,14 +171,25 @@ export function ChecklistFillForm({
               />
             </label>
             {answers[i] === "non" && (
-              <input
-                name={`c:${i}`}
-                required
-                maxLength={300}
-                aria-label={`Ce qui a été fait : ${label}`}
-                placeholder="Ce qui a été fait (obligatoire)"
-                className="mt-3 h-12 w-full rounded-xl border border-danger px-3 text-sm text-fg"
-              />
+              <>
+                <input
+                  name={`c:${i}`}
+                  required
+                  maxLength={300}
+                  aria-label={`Ce qui a été fait : ${label}`}
+                  aria-invalid={problem?.index === i || undefined}
+                  aria-describedby={`aide-${i}`}
+                  placeholder="Ce qui a été fait (obligatoire)"
+                  className="mt-3 h-12 w-full rounded-xl border border-danger px-3 text-sm text-fg"
+                />
+                <p
+                  id={`aide-${i}`}
+                  role={problem?.index === i ? "alert" : undefined}
+                  className={`mt-1.5 text-xs ${problem?.index === i ? "font-medium text-danger" : "text-muted"}`}
+                >
+                  {problem?.index === i ? problem.text : "Un écart sera ouvert et suivi par un responsable."}
+                </p>
+              </>
             )}
           </li>
         ))}
