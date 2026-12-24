@@ -12,6 +12,7 @@ import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { writeAudit } from "@/lib/services/core/audit";
+import { textForMember } from "@/lib/services/core/company-mail";
 import { activeMailConfig, enqueueMail } from "@/lib/services/core/mail";
 import { loadAccessContext } from "@/lib/services/core/access";
 import {
@@ -267,7 +268,13 @@ export async function runMonthlyMarketingReports(
       const mail = reportMailText(report, link, cfg.senderName);
       const claimed = await claim();
       if (!claimed.length) continue;
-      const ok = await enqueueMail(dbx, d.organizationId, { kind: "rapport_marketing", to: user.email, ...mail }, cfg);
+      const text = await textForMember(dbx, d.organizationId, { to: user.email, text: mail.text, appUrl });
+      const ok = await enqueueMail(
+        dbx,
+        d.organizationId,
+        { kind: "rapport_marketing", to: user.email, ...mail, text },
+        cfg,
+      );
       await writeAudit(dbx, {
         organizationId: d.organizationId,
         userId: null,

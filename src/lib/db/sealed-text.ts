@@ -48,4 +48,5 @@ export const SEALED_TEXT_COLUMNS = [
   { table: "accident_records", column: "circumstances" },
   { table: "accident_records", column: "injury" },
   { table: "accident_records", column: "care" },
+  { table: "accident_records", column: "cancel_reason" },
 ] as const;

@@ -29,6 +29,7 @@ export function ProductOffers({
   suppliers,
   logos,
   canManage,
+  canDelete,
   open,
 }: {
   itemId: string;
@@ -38,6 +39,8 @@ export function ProductOffers({
   suppliers: { id: string; name: string }[];
   logos: Map<string, number | null>;
   canManage: boolean;
+  /** Faux pour une personne limitée à un établissement : l'offre sert à tous. */
+  canDelete: boolean;
   open: string | null;
 }) {
   const rows = cmp?.rows ?? [];
@@ -146,14 +149,16 @@ export function ProductOffers({
                       buttonClass={`${link} text-muted hover:text-fg`}
                       className="space-y-0"
                     />
-                    <ActionForm
-                      action={archiveOfferAction}
-                      submit="Supprimer l'offre"
-                      hidden={{ id: o.id }}
-                      buttonClass={`${link} text-danger`}
-                      className="space-y-0"
-                      confirm={`Supprimer cette offre de ${r.offer.supplierName} ? Le produit ne sera plus proposé chez ce fournisseur dans Commandes ; les commandes passées restent intactes.`}
-                    />
+                    {canDelete && (
+                      <ActionForm
+                        action={archiveOfferAction}
+                        submit="Supprimer l'offre"
+                        hidden={{ id: o.id }}
+                        buttonClass={`${link} text-danger`}
+                        className="space-y-0"
+                        confirm={`Supprimer cette offre de ${r.offer.supplierName} ? Le produit ne sera plus proposé chez ce fournisseur dans Commandes ; les commandes passées restent intactes.`}
+                      />
+                    )}
                   </div>
                 </details>
               )}

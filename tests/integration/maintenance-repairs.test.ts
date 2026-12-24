@@ -6,9 +6,13 @@ import { createUser } from "@/lib/services/core/auth";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { saveEquipment } from "@/lib/services/haccp/haccp";
 import {
+  cancelIntervention,
   equipmentRegister,
+  equipmentSheet,
+  listInterventions,
   recordIntervention,
   reportIssue,
+  saveEquipmentDetails,
   setIssueStatus,
 } from "@/lib/services/compliance/maintenance";
 import {
@@ -316,5 +320,96 @@ describe("coûts de maintenance", () => {
     ).rejects.toThrow(/PDF ou une photo/);
     const ok = await attachInvoice(chef, { equipmentId: oven, amountTtc: "36" }, jpeg, now);
     expect(ok.source).toBe("document");
+  });
+});
+
+describe("audit 360°, chantier 06, tour 3", () => {
+  let hood: string;
+  const visit = (over: Partial<Parameters<typeof recordIntervention>[1]>) =>
+    recordIntervention(
+      chef,
+      { equipmentId: hood, performedOn: "2026-12-01", kind: "preventive", description: "Dégraissage", ...over },
+      now,
+    );
+  const due = async () => (await equipmentRegister(chef, est, now)).find((r) => r.equipment.id === hood)!;
+  beforeAll(async () => {
+    hood = (
+      await saveEquipment(A.ctx, null, { establishmentId: est, name: "Hotte", kind: "hotte", tempTracked: false })
+    ).id;
+  });
+
+  it("panne réparée : son devis en attente n'est plus à valider ; rouverte, il le redevient", async () => {
+    const issue = (await reportIssue(cook, { equipmentId: hood, title: "Bruit anormal", severity: "genant" }, null)).id;
+    await addQuote(chef, { issueId: issue, repairer: "Air Pro", amountHt: "120" }, null, now);
+    const waiting = async () => (await pendingQuotes(A.ctx, [est])).filter((q) => q.issueId === issue).length;
+    expect(await waiting()).toBe(1);
+    await setIssueStatus(chef, { id: issue, status: "resolu", resolution: "Vis resserrée" });
+    expect(await waiting()).toBe(0);
+    await setIssueStatus(chef, { id: issue, status: "ouvert" });
+    expect(await waiting()).toBe(1);
+  });
+
+  it("réparée par une intervention : la personne qui a signalé est prévenue une fois, la première réparation reste", async () => {
+    const issue = (await reportIssue(cook, { equipmentId: hood, title: "Lampe grillée", severity: "mineur" }, null)).id;
+    const before = (await bell(cook.userId, "panne_reparee")).length;
+    await visit({ issueId: issue, kind: "curative", description: "Lampe changée", resolveIssue: true });
+    await setIssueStatus(A.ctx, { id: issue, status: "resolu", resolution: "Autre texte" });
+    const got = await bell(cook.userId, "panne_reparee");
+    expect(got).toHaveLength(before + 1);
+    expect(got.some((n) => n.body === "Lampe changée")).toBe(true);
+    const [row] = await db.select().from(schema.maintenanceIssues).where(eq(schema.maintenanceIssues.id, issue));
+    expect(row).toMatchObject({ status: "resolu", resolution: "Lampe changée", resolvedBy: chef.userId });
+  });
+
+  it("prochain entretien : le plus proche, honoré une fois fait ; une intervention annulée ne compte plus", async () => {
+    expect((await due()).nextDue).toBeNull();
+    await visit({ performedOn: "2026-06-01", nextDueOn: "2026-12-05", costHt: "1800" });
+    await visit({ performedOn: "2026-07-01", kind: "reglementaire", description: "Contrôle", nextDueOn: "2027-07-01" });
+    expect(await due()).toMatchObject({ nextDue: "2026-12-05", due: "overdue" });
+    const wrong = await visit({ performedOn: "2026-12-06" });
+    expect((await due()).nextDue).toBe("2027-07-01");
+    await expect(cancelIntervention(cook, wrong.id, "erreur")).rejects.toThrow(PermissionDeniedError);
+    await expect(cancelIntervention(B.ctx, wrong.id, "erreur")).rejects.toThrow(/introuvable/);
+    await expect(cancelIntervention(chef, wrong.id, " ")).rejects.toThrow(/pourquoi/);
+    await cancelIntervention(chef, wrong.id, "mauvais équipement");
+    await expect(cancelIntervention(chef, wrong.id, "encore")).rejects.toThrow(/déjà annulée/);
+    expect(await due()).toMatchObject({ nextDue: "2026-12-05", lastServiceOn: "2026-12-01" });
+    const list = await listInterventions(chef, est, { equipmentId: hood });
+    expect(list.find((x) => x.i.id === wrong.id)!.i.cancelReason).toBe("mauvais équipement");
+    // La même saisie, refaite juste après l'annulation, est bien enregistrée.
+    const again = await visit({ performedOn: "2026-12-06" });
+    expect(again.id).not.toBe(wrong.id);
+  });
+
+  it("fiche d'un équipement : périodicité appliquée au passage suivant, droits et isolation", async () => {
+    await saveEquipmentDetails(chef, hood, { serviceEveryMonths: "6", servicePartner: "Air Pro", servicePhone: "01" });
+    const r = await visit({ performedOn: "2026-12-07" });
+    expect(r.nextDueOn).toBe("2027-06-07");
+    const sheet = await equipmentSheet(cook, hood, now);
+    expect(sheet).toMatchObject({ nextDue: "2027-06-07", lastServiceOn: "2026-12-07" });
+    expect(sheet.interventions.length).toBeGreaterThan(3);
+    await expect(equipmentSheet(B.ctx, hood, now)).rejects.toThrow(/introuvable/);
+    await expect(saveEquipmentDetails(cook, hood, {})).rejects.toThrow(PermissionDeniedError);
+  });
+
+  it("deux gestes à la fois : une seule facture par panne, un seul devis validé", async () => {
+    const issue = (await reportIssue(cook, { equipmentId: hood, title: "Moteur arrêté", severity: "bloquant" }, null))
+      .id;
+    const one = (await addQuote(chef, { issueId: issue, repairer: "Air Pro", amountHt: "300" }, null, now)).id;
+    const two = (await addQuote(chef, { issueId: issue, repairer: "Vent Sud", amountHt: "280" }, null, now)).id;
+    const choice = await Promise.allSettled(
+      [one, two].map((id) => decideQuote(A.ctx, { id, decision: "valide" }, now)),
+    );
+    expect(choice.filter((x) => x.status === "fulfilled")).toHaveLength(1);
+    expect(choice.flatMap((x) => (x.status === "rejected" ? [String(x.reason.message)] : []))[0]).toMatch(/déjà/);
+    const bill = { issueId: issue, repairer: "Air Pro", amountHt: "300" };
+    const [a, b] = await Promise.all([attachInvoice(chef, bill, null, now), attachInvoice(chef, bill, null, now)]);
+    expect(a.id).toBe(b.id);
+    await expect(attachInvoice(chef, { ...bill, amountHt: "310" }, null, now)).rejects.toThrow(/déjà sa facture/);
+    await detachInvoice(chef, a.id, "à refaire");
+    const other = await Promise.allSettled(
+      ["301", "302"].map((amountHt) => attachInvoice(chef, { ...bill, amountHt }, null, now)),
+    );
+    expect(other.filter((x) => x.status === "fulfilled")).toHaveLength(1);
   });
 });
