@@ -1,6 +1,6 @@
 # Feuille de route
 
-**24/12/2026 (v0.1460)** : HACCP, audit 360°, tour 22 : nuit du 31 décembre, refroidissement oublié daté, deux personnes sur le même résultat ou le même thermomètre.
+**24/12/2026 (v0.1409)** : HACCP, audit 360°, tour 22 : nuit du 31 décembre, refroidissement oublié daté, deux personnes sur le même résultat ou le même thermomètre.
 
 **24/12/2026 (v0.1389)** : Registres imprimés et DUERP (audit 360°, chantier 06, tour 26) : longues observations imprimées en entier, tableaux sans en-tête seul, ajout de risque protégé.
 
