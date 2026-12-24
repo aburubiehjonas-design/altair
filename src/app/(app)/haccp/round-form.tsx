@@ -191,8 +191,12 @@ export function RoundForm({
         >
           <p className="min-w-0 flex-1 basis-56">
             Tournée commencée à {heureParis(kept.at)} :{" "}
-            {pluriel(Object.keys(kept.draft).length, "température reprise", "températures reprises")}, pas encore
-            enregistrées.
+            {pluriel(
+              Object.keys(kept.draft).length,
+              "température reprise, pas encore enregistrée",
+              "températures reprises, pas encore enregistrées",
+            )}
+            .
           </p>
           <button
             type="button"
