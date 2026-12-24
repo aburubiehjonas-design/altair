@@ -15,6 +15,7 @@ import {
 } from "@/lib/services/finance/expenses";
 import { getOperatingResult } from "@/lib/services/steering/reporting";
 import { saveBudget } from "@/lib/services/finance/budget";
+import { computedSituations } from "@/lib/services/steering/automation-triggers";
 import { listAlerts } from "@/lib/services/core/alerts";
 import {
   deletePayrollParameterVersion,
@@ -163,6 +164,7 @@ beforeAll(async () => {
   const csv = [
     "date;reference;categorie;montant_ttc;taux_tva;montant_ht;couverts;mode_paiement",
     "2026-11-02;T1;Cuisine;1100,00;10;;20;CB",
+    "2026-11-28;T2;Cuisine;0,00;10;;0;CB",
   ].join("\n");
   expect((await importSalesFile(A.ctx, { establishmentId: estA, fileName: "nov.csv", content: csv, today })).ok).toBe(
     true,
@@ -410,11 +412,11 @@ describe("alerte masse salariale / CA (FIN-PAYROLL-004)", () => {
     expect(a).toHaveLength(1);
     expect(a[0]).toMatchObject({
       severity: "warning",
-      href: `/finance/resultat?e=${estA}&from=2026-11-01&to=2026-11-29`,
+      href: `/finance/resultat?e=${estA}&from=2026-11-01&to=2026-11-28`,
     });
     expect(a[0]!.title).toBe("Brasserie Masse : masse salariale 40,2 % du CA (seuil 30 %)");
     expect(a[0]!.detail).toMatch(
-      /Masse salariale chargée estimée 401,59\s€\sHT depuis le 01\/11\/2026 · heures : 14 h 30 validées ou pointées, 14 h planifiées · seuil : objectif coût du personnel du budget · estimation, pas la paie/,
+      /Masse salariale chargée estimée 401,59\s€\sHT du 01\/11\/2026 au 28\/11\/2026 · heures : 14 h 30 validées ou pointées, 14 h planifiées · seuil : objectif coût du personnel du budget · estimation, pas la paie/,
     );
     await savePayrollParameters(A.ctx, {
       establishmentId: estA,
@@ -432,6 +434,65 @@ describe("alerte masse salariale / CA (FIN-PAYROLL-004)", () => {
     a = await mine();
     expect(a).toHaveLength(1);
     expect(a[0]!.detail).toMatch(/seuil : paramètre de masse salariale/);
+  });
+
+  it("ventes en retard ou journée en cours : les heures sans ventes en face ne déclenchent rien (C19-122)", async () => {
+    const co = await createCompany(A.ctx, { legalName: "Retard SAS" });
+    const est = (await createEstablishment(A.ctx, { companyId: co.id, name: "Bar en retard" })).id;
+    const zoe = (
+      await createEmployee(A.ctx, {
+        establishmentId: est,
+        team: "Salle",
+        firstName: "Zoé",
+        birthName: "Fictive",
+        contract: {
+          kind: "cdi",
+          startDate: "2026-01-01",
+          position: "Serveuse",
+          weeklyHours: "35",
+          hourlyRateGross: "12",
+        },
+      })
+    ).id;
+    for (const date of ["2026-11-02", "2026-11-09", "2026-11-10", "2026-11-11"])
+      await createShift(A.ctx, { establishmentId: est, employeeId: zoe, date, startTime: "10:00", endTime: "17:00" });
+    for (const week of ["2026-11-02", "2026-11-09"]) await setWeekPublished(A.ctx, est, week, true);
+    await savePayrollParameters(A.ctx, {
+      establishmentId: est,
+      effectiveFrom: "2026-01-01",
+      employerChargePct: "40",
+      laborAlertPct: "20",
+    });
+    const csv = "date;reference;categorie;montant_ttc;taux_tva;montant_ht;couverts;mode_paiement\n";
+    const sold = await importSalesFile(A.ctx, {
+      establishmentId: est,
+      fileName: "z.csv",
+      content: `${csv}2026-11-02;Z1;Cuisine;1100,00;10;;20;CB`,
+      today,
+    });
+    expect(sold.ok).toBe(true);
+    const alerts = async (day: string) =>
+      (await listAlerts(A.ctx, [est], day)).filter((a) => a.kind === "masse_salariale");
+    const rule = async (day: string, thresholdPct: string) =>
+      (
+        await computedSituations(
+          A.ctx,
+          { trigger: "masse_salariale", params: { thresholdPct } },
+          [est],
+          day,
+          new Date(`${day}T10:00:00Z`),
+        )
+      ).items;
+    // 7 h × 12 × 1,10 × 1,40 = 129,36 € pour 1 000 € HT : 12,9 %. Avec les 28 h du planning, c'était 51,7 %.
+    expect(await alerts("2026-11-12")).toEqual([]);
+    expect(await rule("2026-11-12", "20")).toEqual([]);
+    const [hit] = await rule("2026-11-12", "10");
+    expect(hit!.title).toBe("Bar en retard : masse salariale 12,9 % du CA (seuil de la règle 10 %)");
+    expect(hit!.detail).toMatch(/129,36\s€\sHT du 01\/11\/2026 au 02\/11\/2026/);
+    // Les 5 premiers jours, le mois précédent entier : début décembre parle encore de novembre.
+    expect((await rule("2026-12-03", "10"))[0]!.href).toBe(`/finance/resultat?e=${est}&from=2026-11-01&to=2026-11-02`);
+    // Aucune vente connue ce mois-ci : rien à diviser.
+    expect(await rule("2026-12-20", "10")).toEqual([]);
   });
 
   it("CA manquant, rôle sans droit Finance, établissement hors périmètre : pas d'alerte", async () => {

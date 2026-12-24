@@ -732,6 +732,15 @@ export async function monthFollowUp(ctx: AccessContext, establishmentId: string,
         eq(F.organizationId, ctx.organizationId),
         eq(M.role, "accountant"),
         gte(F.createdAt, last.sentAt),
+        // Le fichier d'un autre restaurant porte le même nom : l'ouvrir ne dit rien de celui-ci (C19-115). Les anciens
+        // téléchargements, sans établissement, ne comptent que si l'organisation n'en a qu'un.
+        or(
+          eq(F.entityId, establishmentId),
+          and(
+            isNull(F.entityId),
+            sql`(select count(*) from ${schema.establishments} x where x.organization_id = ${ctx.organizationId}) = 1`,
+          ),
+        ),
         or(
           eq(F.fileName, `altair-variables-paie-${month}.xlsx`),
           eq(F.fileName, `altair-variables-paie-${month}-v${last.version}.xlsx`),

@@ -21,7 +21,9 @@ export default async function AnnuairePage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const s = await requirePage("compliance.view");
-  const scope = await loadScope(s.ctx, await searchParams, { allowAll: false });
+  const sp = await searchParams;
+  const search = typeof sp.q === "string" ? sp.q.trim().slice(0, 60) : "";
+  const scope = await loadScope(s.ctx, sp, { allowAll: false });
   const est = pickEstablishment(scope.establishments, scope.selection);
   if (!est) return <EmptyState title="Aucun établissement" />;
   const manage = hasPermission(s.ctx, "compliance.manage");
@@ -51,7 +53,8 @@ export default async function AnnuairePage({
       }
     >
       <DirectoryList
-        key={est.id}
+        key={`${est.id}|${search}`}
+        search={search}
         contacts={d.contacts}
         linked={d.linked}
         leads={d.leads}

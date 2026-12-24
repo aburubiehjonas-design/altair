@@ -44,7 +44,7 @@ export async function NetworkComments({ s, network, sp }: { s: Session; network:
         description={`${COMMENT_POSTS_DAYS} derniers jours. Votre réponse part tout de suite, au nom de votre page.`}
         actions={filter}
       />
-      <NotLinked network={network} state={meta.state} />
+      <NotLinked network={network} state={meta.state} manque="aucun commentaire à lire" />
       {r?.error && (
         <div className="mb-4">
           <Alert tone="warning" title={r.error} />

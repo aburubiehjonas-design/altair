@@ -15,7 +15,7 @@ import { and, asc, eq, gte, inArray, isNull, lte, ne, or, sql } from "drizzle-or
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
-import { Money, type Figure } from "@/lib/finance";
+import { Money, formatEUR, type Figure } from "@/lib/finance";
 import { awaitsProcessing } from "@/lib/pennylane/client";
 import { addMonths, bankCategoryLabel, occurrences, projectBalance, type Flow } from "@/lib/bank/rules";
 import {
@@ -30,7 +30,14 @@ import {
   type TxMatch,
   type VatRegime,
 } from "@/lib/bank/cash-rules";
-import { ESSENTIAL_CATEGORIES, habitualOutflows, upcomingPurchases, type PastTx } from "@/lib/bank/habitual";
+import {
+  CLOSED_DAYS,
+  ESSENTIAL_CATEGORIES,
+  habitualOutflows,
+  readUntil,
+  upcomingPurchases,
+  type PastTx,
+} from "@/lib/bank/habitual";
 import {
   applySupplierCredits,
   creditNotes,
@@ -43,12 +50,14 @@ import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { getPennylaneSettings } from "@/lib/services/finance/pennylane";
 import { listAccounts, listPlanItems, listRules, statementHistory } from "@/lib/services/finance/bank";
+import { findDuplicates } from "@/lib/pennylane/duplicates";
 import { getOperatingResult } from "@/lib/services/steering/reporting";
 import { DomainError } from "@/lib/errors";
 import { parisDate } from "@/lib/team/clock";
 
 export class CashError extends DomainError {}
 export const CASH_HORIZONS = [30, 60, 90] as const;
+const daysBetween = (a: string, b: string) => Math.round((Date.parse(b) - Date.parse(a)) / 86_400_000);
 const frDay = (iso: string) => iso.split("-").reverse().join("/");
 
 /* ───────── Réglages ───────── */
@@ -458,7 +467,30 @@ export async function cashPosition(
   const dueOf = (r: Rec) => r.dueDate ?? (r.date ? addDays(r.date, 30) : today);
   // C19-017 : un avoir diminue les factures à payer du même fournisseur, il n'est jamais une entrée d'argent.
   const isCredit = (r: Rec) => Money.of(left(r)).isNegative();
-  const openSuppliers = suppliers.filter(isDue);
+  // Reçue deux fois : « À payer » la propose déjà « Ne pas payer », la prévision ne la compte pas non plus (C19-116), sauf
+  // si la direction a décidé de la payer.
+  const duplicates = findDuplicates(
+    suppliers
+      .filter((r) => r.paymentStatus !== "unknown" && r.amount && !Money.of(r.amount).isNegative())
+      .map((r) => ({
+        id: r.externalId,
+        establishmentId,
+        number: r.number,
+        supplier: r.thirdParty ?? r.label,
+        date: r.date,
+        paid: r.paymentStatus === "paid",
+      })),
+  );
+  const duplicated = (r: Rec) => duplicates.has(r.externalId) && r.payDecision !== "pay";
+  const openSuppliers = suppliers.filter((r) => isDue(r) && !duplicated(r));
+  const skipped = suppliers.filter((r) => isDue(r) && duplicated(r));
+  const duplicateNotes = skipped.length
+    ? [
+        `${pluriel(skipped.length, "facture reçue deux fois", "factures reçues deux fois")} (${formatEUR(
+          Money.sum(skipped.map((r) => Money.of(left(r)))),
+        )}) : non ${skipped.length > 1 ? "comptées" : "comptée"}, à vérifier dans À payer.`,
+      ]
+    : [];
   const bills: OpenBill[] = [
     ...openSuppliers
       .filter((r) => !isCredit(r))
@@ -563,7 +595,7 @@ export async function cashPosition(
       const [s] = await dbx
         .select({
           v: sql<string | null>`sum(${e.vatAmount})::text`,
-          n: sql<number>`count(distinct ${e.businessDate})::int`,
+          last: sql<string | null>`max(${e.businessDate})::text`,
         })
         .from(e)
         .where(
@@ -578,6 +610,13 @@ export async function cashPosition(
       const custTax = customers.filter(inP);
       let collected: Money | null = s?.v ? Money.of(s.v) : null;
       if (!collected) w.push("Aucune vente de caisse sur la période : TVA collectée sur les ventes inconnue.");
+      // Ventes importées jusqu'au 5 et période lue jusqu'au 24 : sans le dire, la TVA collectée de 5 jours passait pour celle
+      // de 24 (C19-117). Quelques jours de fermeture ne comptent pas.
+      const soldTo = s?.last && daysBetween(s.last, upTo) > CLOSED_DAYS ? s.last : null;
+      if (soldTo)
+        w.push(
+          `Dernière vente de caisse lue le ${frDay(soldTo)} : ${p.to < today ? "TVA à payer peut-être sous-estimée" : "TVA collectée prolongée à partir de ces seuls jours"}.`,
+        );
       const custNoTax = custTax.filter((r) => !r.tax).length;
       if (custNoTax)
         w.push(
@@ -619,7 +658,15 @@ export async function cashPosition(
       let net: string | null = collected ? netVat(collected.toFixed(), deductible.toFixed()) : null;
       if (net && partial) {
         if (elapsed >= 7) {
-          net = Money.of(net).mul(length).div(elapsed).round().toFixed();
+          // Chaque côté est prolongé à partir des jours réellement lus.
+          const salesDaysRead = soldTo ? daysBetween(p.from, soldTo) + 1 : elapsed;
+          const sold = Money.of(s?.v ?? "0");
+          net = sold
+            .mul(length)
+            .div(salesDaysRead)
+            .add(collected!.sub(sold).sub(deductible).mul(length).div(elapsed))
+            .round()
+            .toFixed();
           w.push(
             `Période en cours : montant extrapolé sur ${pluriel(Math.round(elapsed), "jour écoulé")} sur ${Math.round(length)}.`,
           );
@@ -668,17 +715,28 @@ export async function cashPosition(
   const salesFlows: Flow[] = [];
   let salesNote: string;
   const byWd = new Map<number, Money>();
-  const histFrom = addDays(today, -56);
+  // Caisse importée à la main, en retard : les jours pas encore importés comptaient comme des jours à 0 € et faisaient
+  // baisser la moyenne (C19-117). Elle s'arrête au dernier jour lu, sans remonter au-delà d'un mois.
+  const lastSold = sales.filter((d) => d.date < today).at(-1)?.date ?? null;
+  const readTo = readUntil(
+    sales.map((d) => d.date),
+    today,
+  );
+  // Même règle pour les transactions, quand Pennylane ne reçoit plus la banque depuis quelques jours (C19-120).
+  const bankTo = readUntil(
+    txs.map((t) => t.date),
+    today,
+  );
   const salesTx = txs.filter(
     (t) =>
       t.category?.startsWith("ventes") &&
-      t.date >= histFrom &&
-      t.date < today &&
+      t.date >= addDays(bankTo, -56) &&
+      t.date < bankTo &&
       !Money.of(t.amount).isNegative() &&
       !(t.match?.kind === "invoice"),
   );
   const span = (dates: string[]) =>
-    dates.length ? (Date.parse(today) - Date.parse(dates.sort()[0]!)) / 86_400_000 : 0;
+    dates.length ? (Date.parse(bankTo) - Date.parse(dates.sort()[0]!)) / 86_400_000 : 0;
   const wd = (d: string) => new Date(`${d}T12:00:00Z`).getUTCDay();
   let basis: "transactions" | "caisse" | null = null;
   let weeks = 8;
@@ -687,19 +745,19 @@ export async function cashPosition(
   if (txSpan >= 28) {
     // C19-002 : semaines entières seulement, sinon un jour de semaine compte une fois de plus que le diviseur.
     weeks = Math.floor(Math.min(56, txSpan) / 7);
-    const from = addDays(today, -7 * weeks);
+    const from = addDays(bankTo, -7 * weeks);
     for (const t of salesTx.filter((x) => x.date >= from))
       byWd.set(wd(t.date), (byWd.get(wd(t.date)) ?? Money.zero()).add(Money.of(t.amount)));
     basis = "transactions";
   } else {
-    const hist = sales.filter((d) => d.date >= histFrom && d.date < today);
-    const hSpan = span(hist.map((d) => d.date));
+    const hist = sales.filter((d) => d.date >= addDays(readTo, -56) && d.date < readTo);
+    const hSpan = hist.length ? daysBetween(hist[0]!.date, readTo) : 0;
     // Ventes importées sans le détail des paiements : la moyenne serait nulle alors que la note dirait les ventes comptées.
     const paid = hist.some((d) => !Money.of(d.card).add(Money.of(d.cash)).isZero());
     if (hSpan >= 28 && !paid) unpaidHistory = true;
     if (hSpan >= 28 && paid) {
       weeks = Math.floor(Math.min(56, hSpan) / 7);
-      const from = addDays(today, -7 * weeks);
+      const from = addDays(readTo, -7 * weeks);
       for (const d of hist.filter((x) => x.date >= from)) {
         const k = wd(addDays(d.date, 1));
         byWd.set(k, (byWd.get(k) ?? Money.zero()).add(Money.of(d.card)).add(Money.of(d.cash)));
@@ -716,8 +774,8 @@ export async function cashPosition(
     }
     salesNote =
       basis === "transactions"
-        ? `Moyenne par jour de la semaine des encaissements de ventes lus dans Pennylane sur ${pluriel(weeks, "semaine")}.`
-        : `Moyenne par jour de la semaine des paiements carte et espèces de la caisse sur ${pluriel(weeks, "semaine")} (encaissés le lendemain).`;
+        ? `Moyenne par jour de la semaine des encaissements de ventes lus dans Pennylane sur ${pluriel(weeks, "semaine")}.${bankTo < today ? ` Dernière transaction lue le ${frDay(addDays(bankTo, -1))}.` : ""}`
+        : `Moyenne par jour de la semaine des paiements carte et espèces de la caisse sur ${pluriel(weeks, "semaine")} (encaissés le lendemain).${readTo < today ? ` Dernière vente lue le ${frDay(lastSold!)}.` : ""}`;
   } else
     salesNote = unpaidHistory
       ? "Les ventes importées ne disent pas comment elles ont été payées : encaissements futurs non comptés, le solde réel sera plus haut."
@@ -931,6 +989,7 @@ export async function cashPosition(
       {
         warnings: [
           salesNote,
+          ...duplicateNotes,
           ...supplierCreditNotes,
           ...habitualWarnings,
           ...(settings.vatRegime ? [] : ["Régime de TVA non renseigné : la TVA à payer n'est pas dans la prévision."]),
@@ -958,6 +1017,7 @@ export async function cashPosition(
           ...(payables.some((p) => p.overdue)
             ? [`${pluriel(payables.filter((p) => p.overdue).length, "facture")} en retard.`]
             : []),
+          ...duplicateNotes,
           ...supplierCreditNotes,
         ],
       },

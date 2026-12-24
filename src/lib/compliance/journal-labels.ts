@@ -509,6 +509,7 @@ const EXACT: Record<string, string> = {
   "platform.client_delete_planned": "Suppression du client programmée",
   "platform.client_delete_cancel": "Suppression du client annulée",
   "platform.cost_add": "Coût d'ALTAIR ajouté",
+  "platform.cost_resume": "Coût d'ALTAIR remis en cours",
   "platform.cost_stop": "Coût d'ALTAIR arrêté",
   "platform.cost_delete": "Coût d'ALTAIR supprimé",
   "platform.module_packs": "Modules changés par ALTAIR",

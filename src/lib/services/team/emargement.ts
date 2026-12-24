@@ -41,7 +41,7 @@ import {
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { readPhotoMode } from "@/lib/services/team/clock";
 import { unvalidateShift, validateShift } from "@/lib/services/team/planning";
-import { DomainError } from "@/lib/errors";
+import { DomainError, raisonLisible } from "@/lib/errors";
 import { isCalendarDay } from "@/lib/format/date-heure";
 
 const isoDate = z
@@ -483,19 +483,13 @@ export async function validateEmargement(ctx: AccessContext, items: z.input<type
       );
       validated++;
     } catch (e) {
-      failed.push({ shiftId: String(raw?.shiftId ?? ""), message: refusal(e) });
+      failed.push({ shiftId: String(raw?.shiftId ?? ""), message: raisonLisible(e, PANNE) });
     }
   }
   return { validated, errors: await namedRefusals(ctx, failed, dbx), failed: failed.map((x) => x.shiftId) };
 }
 
-/** Motif d'un refus, fait pour l'écran : une panne va au journal du serveur, jamais son texte technique à la personne. */
-function refusal(e: unknown): string {
-  if (e instanceof z.ZodError) return [...new Set(e.issues.map((i) => i.message))].slice(0, 2).join(" · ");
-  if (e instanceof DomainError) return e.message;
-  console.error("[emargement]", e);
-  return "erreur technique, rien n'a été enregistré pour ce shift";
-}
+const PANNE = "erreur technique, rien n'a été enregistré pour ce shift";
 
 /** « Ana MARTIN, 24/12 : la pause dépasse… » : sur vingt shifts validés ensemble, on sait lequel reprendre. */
 async function namedRefusals(ctx: AccessContext, failed: { shiftId: string; message: string }[], dbx: DB) {

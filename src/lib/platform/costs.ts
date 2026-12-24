@@ -1,6 +1,7 @@
 /**
  * Coûts d'ALTAIR (audit 360° chantier 14, C14-020) : calculs purs, avec `Money` (jamais de flottant). Un coût annuel est
- * réparti en douze ; un mois compte dès qu'un coût y est en cours au moins un jour.
+ * réparti en douze ; un mois commencé ou fini en cours de route compte pour ses jours, pour qu'un changement de prix ne soit pas
+ * compté deux fois.
  */
 import { Money } from "@/lib/finance/money";
 
@@ -26,10 +27,33 @@ export const monthlyCost = (c: Pick<Cost, "amount" | "period">): Money =>
 export const activeInMonth = (c: Pick<Cost, "startedOn" | "endedOn">, month: string): boolean =>
   c.startedOn.slice(0, 7) <= month && (c.endedOn === null || c.endedOn.slice(0, 7) >= month);
 
+/** En cours ce jour-là. */
+export const activeOn = (c: Pick<Cost, "startedOn" | "endedOn">, day: string): boolean =>
+  c.startedOn <= day && (c.endedOn === null || c.endedOn >= day);
+
+/**
+ * Part d'un mois « AAAA-MM » : le mois entier, ou les seuls jours où le coût est en cours. Un prix changé le 15 (ancienne ligne
+ * arrêtée le 14, nouvelle au 15) comptait deux mois entiers (C14-062).
+ */
+export function costInMonth(c: Cost, month: string): Money {
+  const [y, m] = month.split("-").map(Number) as [number, number];
+  const days = new Date(Date.UTC(y, m, 0)).getUTCDate();
+  const from = c.startedOn.slice(0, 7) === month ? Number(c.startedOn.slice(8, 10)) : 1;
+  const to = c.endedOn?.slice(0, 7) === month ? Number(c.endedOn.slice(8, 10)) : days;
+  const n = Math.max(0, to - from + 1);
+  return n === days ? monthlyCost(c) : monthlyCost(c).mul(n).div(days);
+}
+
+/** Coût d'un mois entier au rythme d'un jour donné ; null si rien n'est en cours. */
+export function monthlyRate(costs: readonly Cost[], day: string): Money | null {
+  const active = costs.filter((c) => activeOn(c, day));
+  return active.length ? Money.sum(active.map(monthlyCost)) : null;
+}
+
 /** Total d'un mois ; null quand aucun coût n'est enregistré pour ce mois (« Donnée manquante », jamais 0 €). */
 export function monthTotal(costs: readonly Cost[], month: string): Money | null {
   const active = costs.filter((c) => activeInMonth(c, month));
-  return active.length ? Money.sum(active.map(monthlyCost)) : null;
+  return active.length ? Money.sum(active.map((c) => costInMonth(c, month))) : null;
 }
 
 /** Coût par restaurant ouvert ; null sans coût connu ou sans restaurant. */

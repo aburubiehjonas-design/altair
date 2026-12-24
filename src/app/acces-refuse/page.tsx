@@ -71,9 +71,21 @@ export default async function Forbidden({ searchParams }: { searchParams: Promis
               </button>
             </form>
           )}
-          {ownPlanning && (
+          {ownPlanning && (!storeApp || storeApp.code === "planning") && (
             <Link href={PLANNING_APP} className={buttonClass("secondary") + " min-h-12"}>
               Voir mon planning
+            </Link>
+          )}
+          {/* Dans une application des stores que ce compte peut ouvrir (vérifié plus haut), une page isolée refusée ne doit pas
+              laisser pour seule sortie la déconnexion : l'iPhone n'a pas de bouton retour. */}
+          {storeApp && storeApp.code !== "planning" && s && !s.tablet && (
+            <Link
+              href={storeApp.startUrl}
+              prefetch={false}
+              className={buttonClass("secondary") + " min-h-12"}
+              data-acces-retour
+            >
+              Retour à {storeApp.shortName}
             </Link>
           )}
           {(!storeApp || s?.tablet) && (

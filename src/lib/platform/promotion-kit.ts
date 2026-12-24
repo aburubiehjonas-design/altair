@@ -192,7 +192,8 @@ export const NETWORKS: {
     key: "facebook",
     label: "Facebook",
     createUrl: "https://www.facebook.com/pages/create",
-    host: /^https:\/\/(www\.)?facebook\.com\/[\w.\-]+\/?$/,
+    // Une page neuve n'a pas encore de nom : « profile.php?id=… » (C14-064).
+    host: /^https:\/\/(www\.)?facebook\.com\/(profile\.php\?id=\d+|(?!profile\.php)[\w.\-]+\/?|(people|p)\/[^/?#\s"'<>]+(\/\d+)?\/?)$/,
     bioMax: 255,
     bio: "ALTAIR réunit l'hygiène, l'équipe et les achats d'un restaurant dans un seul système, sur ordinateur, tablette et téléphone. Imaginé par un restaurateur, ouvert à tous les restaurants de France, sans paiement : rapide, brasserie, traditionnel, groupe.",
     tip: "Partager chaque conseil du site dans les groupes de restaurateurs, avec une vraie question pour lancer la discussion.",

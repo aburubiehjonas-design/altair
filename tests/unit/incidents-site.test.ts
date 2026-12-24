@@ -5,7 +5,7 @@ import {
   mustAlert,
   planIncidents,
   safeTaskError,
-  tasksCheck,
+  taskChecks,
 } from "@/lib/platform/incidents";
 
 // Audit 360° chantier 14 (C14-025).
@@ -39,8 +39,14 @@ describe("incidents du site : relevé", () => {
     expect(mustAlert(c("disque", "ok"))).toBe(false);
   });
   it("une tâche en échec ne laisse passer ni requête ni adresse", () => {
-    expect(tasksCheck([]).status).toBe("ok");
-    expect(tasksCheck([{ name: "rappels", error: "délai dépassé" }]).detail).toBe("En échec : rappels (délai dépassé)");
+    expect(taskChecks([], [])).toEqual([]);
+    expect(
+      taskChecks([{ name: "rappels", error: "délai dépassé" }], ["tache:rappels", "tache:météo", "taches", "disque"]),
+    ).toEqual([
+      { code: "tache:rappels", label: "Tâche automatique : rappels", status: "attention", detail: "délai dépassé" },
+      { code: "tache:météo", label: "tache:météo", status: "ok", detail: "" },
+      { code: "taches", label: "taches", status: "ok", detail: "" },
+    ]);
     expect(safeTaskError('Failed query: select 1 params: "x"')).toBe("détail dans le journal du serveur");
     expect(safeTaskError("refus de personne@exemple.test")).toBe("détail dans le journal du serveur");
   });

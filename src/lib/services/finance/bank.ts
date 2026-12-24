@@ -14,7 +14,7 @@ import { contient } from "@/lib/db/contient";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { Money, type Figure } from "@/lib/finance";
-import { ESSENTIAL_CATEGORIES, habitualOutflows, upcomingPurchases, type PastTx } from "@/lib/bank/habitual";
+import { ESSENTIAL_CATEGORIES, habitualOutflows, readUntil, upcomingPurchases, type PastTx } from "@/lib/bank/habitual";
 import { applySupplierCredits, creditNotes, creditSuffix } from "@/lib/bank/supplier-credits";
 import {
   BANK_CATEGORIES,
@@ -1162,7 +1162,9 @@ export async function treasury(
 
   // Encaissements de ventes estimés : moyenne par jour de la semaine sur 8 semaines (catégories « ventes »), seulement avec 4 semaines d'historique.
   const t = schema.bankTransactions;
-  const histFrom = addDays(today, -56);
+  // Relevé en retard : la moyenne s'arrête au dernier jour lu (C19-120), sinon les jours pas encore importés comptent pour 0 €.
+  const readTo = readUntil(lastOp ? [lastOp] : [], today);
+  const histFrom = addDays(readTo, -56);
   const hist = await dbx
     .select({ d: t.bookingDate, total: sql<string>`sum(${t.amount})::text` })
     .from(t)
@@ -1171,21 +1173,21 @@ export async function treasury(
         eq(t.organizationId, ctx.organizationId),
         eq(t.establishmentId, establishmentId),
         gte(t.bookingDate, histFrom),
-        sql`${t.bookingDate} < ${today}`,
+        sql`${t.bookingDate} < ${readTo}`,
         inArray(t.category, ["ventes_cb", "ventes_especes", "ventes_autres"]),
         sql`${t.amount} > 0`,
         activeAccount(t.accountId),
       ),
     )
     .groupBy(t.bookingDate);
-  const histDays = hist.length ? (Date.parse(today) - Date.parse(hist.map((h) => h.d).sort()[0]!)) / 86_400_000 : 0;
+  const histDays = hist.length ? (Date.parse(readTo) - Date.parse(hist.map((h) => h.d).sort()[0]!)) / 86_400_000 : 0;
   const salesFlows: Flow[] = [];
   let salesNote: string | null = null;
   if (opts.includeSales !== false && histDays >= 28) {
     // Semaines entières seulement (C19-002) : sinon un jour de semaine compte une fois de plus que le diviseur.
     const weeks = Math.floor(Math.min(56, histDays) / 7);
     const byWeekday = new Map<number, Money>();
-    for (const h of hist.filter((x) => x.d >= addDays(today, -7 * weeks))) {
+    for (const h of hist.filter((x) => x.d >= addDays(readTo, -7 * weeks))) {
       const wd = new Date(`${h.d}T12:00:00Z`).getUTCDay();
       byWeekday.set(wd, (byWeekday.get(wd) ?? Money.zero()).add(Money.of(h.total)));
     }
@@ -1195,7 +1197,7 @@ export async function treasury(
       if (!avg.isZero())
         salesFlows.push({ date: d, amount: avg.toFixed(), label: "Encaissements de ventes estimés", kind: "ventes" });
     }
-    salesNote = `Moyenne par jour de la semaine des encaissements de ventes classés sur ${pluriel(weeks, "semaine")}.`;
+    salesNote = `Moyenne par jour de la semaine des encaissements de ventes classés sur ${pluriel(weeks, "semaine")}.${readTo < today ? ` Dernière opération lue le ${lastOp!.split("-").reverse().join("/")}.` : ""}`;
   } else if (opts.includeSales !== false)
     salesNote =
       "Pas assez d'historique (4 semaines de relevés classés « ventes ») pour estimer les encaissements : ils ne sont pas comptés.";

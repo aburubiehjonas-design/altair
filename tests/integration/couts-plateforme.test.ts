@@ -63,8 +63,17 @@ describe("coûts d'ALTAIR", () => {
     await stopPlatformCost(A.userId, id, "2026-11-30");
     c = await platformCosts(A.userId, TODAY);
     expect(c.total!.toFixed()).toBe("2.50");
-    expect(c.months.slice(-4).map((m) => m.total?.toFixed() ?? null)).toEqual([null, "15.00", "15.00", "2.50"]);
+    expect(c.months.slice(-4).map((m) => m.total?.toFixed() ?? null)).toEqual([null, "8.23", "15.00", "2.50"]);
     expect(c.lines.find((l) => l.id === id)).toMatchObject({ active: false, endedOn: "2026-11-30" });
+    expect(c.yearly!.toFixed()).toBe("30.00");
+    // Date de fin corrigée, puis coût remis en cours.
+    await stopPlatformCost(A.userId, id, "");
+    expect((await platformCosts(A.userId, TODAY)).lines.find((l) => l.id === id)).toMatchObject({
+      active: true,
+      endedOn: null,
+    });
+    await expect(stopPlatformCost(A.userId, id, "")).rejects.toThrow(/dernier jour payé/);
+    await stopPlatformCost(A.userId, id, "2026-11-30");
     await expect(stopPlatformCost(A.userId, id, "2026-01-01")).rejects.toThrow(/avant le début/);
     await deletePlatformCost(A.userId, id);
     await expect(deletePlatformCost(A.userId, id)).rejects.toBeInstanceOf(PlatformActionError);
@@ -72,6 +81,8 @@ describe("coûts d'ALTAIR", () => {
     const j = await adminJournal(A.userId, { kind: "site" });
     expect(j.lines.map((l) => [l.label, l.detail])).toEqual([
       ["Coût d'ALTAIR supprimé", "Serveur fictif"],
+      ["Coût d'ALTAIR arrêté", "Serveur fictif"],
+      ["Coût d'ALTAIR remis en cours", "Serveur fictif"],
       ["Coût d'ALTAIR arrêté", "Serveur fictif"],
       ["Coût d'ALTAIR ajouté", "Domaine fictif"],
       ["Coût d'ALTAIR ajouté", "Serveur fictif"],

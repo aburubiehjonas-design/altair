@@ -40,7 +40,7 @@ describe("fichier .ics de mon planning", () => {
     expect(ics).toContain("TRIGGER:-PT1H");
     expect(ics).toContain("LOCATION:Resto A1");
     const unfolded = ics.replace(/\r\n /g, "");
-    expect(unfolded).toContain("SUMMARY:Travail : Salle (Fermeture) · prêt à Le Bistrot des Halles\\, rue Montorgueil");
+    expect(unfolded).toContain("SUMMARY:Travail : Salle (Fermeture) · prêt au Bistrot des Halles\\, rue Montorgueil");
     for (const l of ics.split("\r\n")) expect(Buffer.byteLength(l)).toBeLessThanOrEqual(75);
     expect(ics.endsWith("END:VCALENDAR\r\n")).toBe(true);
   });

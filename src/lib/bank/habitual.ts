@@ -45,6 +45,19 @@ const QUARTERLY = new Set<BankCategory>(["loyer", "charges_sociales", "emprunt",
 const shiftOf = (c: BankCategory) => (c === "salaires" ? 7 : 0);
 const monthStart = (iso: string) => `${iso.slice(0, 7)}-01`;
 const days = (from: string, to: string) => Math.round((Date.parse(to) - Date.parse(from)) / 86_400_000);
+
+/** Au-delà de ces jours sans rien lire, l'arrêt vient de la lecture (relevé, caisse) et non d'une fermeture. */
+export const CLOSED_DAYS = 4;
+/**
+ * Premier jour pas encore lu, d'après les dates lues ; `today` si la lecture est à jour (C19-117, C19-120). Une moyenne
+ * s'arrête là : les jours pas encore lus ne sont pas des jours à 0 €. Au-delà d'un mois de retard, on ne remonte pas.
+ */
+export function readUntil(dates: readonly string[], today: string): string {
+  const last = dates.reduce<string | null>((a, d) => (d < today && (!a || d > a) ? d : a), null);
+  if (!last || dates.some((d) => d >= today)) return today;
+  const late = days(last, today) - 1;
+  return late > CLOSED_DAYS && late <= 31 ? addDays(last, 1) : today;
+}
 const mean = (xs: Money[]) => Money.sum(xs).div(xs.length).round();
 
 /** Une seule échéance par mois : deux montants proches le même mois veulent dire qu'un mois a été payé en avance. */
@@ -74,6 +87,7 @@ function slotsOf(payments: Payment[], total: Money, amount: Money): Payment[] {
  * - mensuelle : présente dans chacun des deux derniers mois complets couverts par l'historique ; montant moyen de ces mois,
  *   aux jours des paiements du dernier mois (acompte et solde restent deux échéances) ;
  * - trimestrielle (loyer, cotisations, emprunt, frais) : deux paiements à trois mois d'écart, rien entre les deux ;
+ * - dernier mois pas entièrement lu (relevé en retard) : les deux mois d'avant servent de repère (C19-120) ;
  * - mois en cours : seul le reste à payer compte ; payé à 80 % ou plus, le mois est considéré comme réglé.
  */
 export function habitualOutflows(txs: PastTx[], today: string, end: string, skip: ReadonlySet<string>): HabitualFlow[] {
@@ -81,6 +95,7 @@ export function habitualOutflows(txs: PastTx[], today: string, end: string, skip
   const past = txs.filter((t) => t.date <= today);
   if (!past.length) return out;
   const first = past.reduce((a, t) => (t.date < a ? t.date : a), today);
+  const lastRead = past.reduce((a, t) => (t.date > a ? t.date : a), first);
   for (const category of HABITUAL_CATEGORIES) {
     if (skip.has(category)) continue;
     const shift = shiftOf(category);
@@ -114,11 +129,22 @@ export function habitualOutflows(txs: PastTx[], today: string, end: string, skip
     }
     if (!byMonth.size) continue;
     const current = keyOf(today);
-    const m1 = addMonths(current, -1, 1),
+    let m1 = addMonths(current, -1, 1),
       m2 = addMonths(current, -2, 1);
+    let start = current;
     /** Un mois compte s'il est lu depuis son début (tolérance de 4 jours : week-end et jours fériés). */
     const covered = (m: string) => first <= addDays(m, shift + 4);
     const label = bankCategoryLabel(category);
+    // C19-120 : le relevé s'arrête avant la fin du dernier mois et sa sortie n'y est pas (ou en partie). Elle n'a pas
+    // disparu : le mois d'avant sert de repère, et ce qui reste dû compte dès aujourd'hui si le retard est court.
+    const m3 = addMonths(current, -3, 1);
+    const seen1 = byMonth.get(m1)?.total ?? Money.zero(),
+      seen2 = byMonth.get(m2)?.total;
+    const unread = lastRead < addDays(current, shift - 1);
+    if (unread && seen2 && byMonth.has(m3) && covered(m3) && seen1.compare(seen2.mul("0.8")) < 0) {
+      if (days(lastRead, today) <= 7) start = m1;
+      [m1, m2] = [m2, m3];
+    }
     const last = byMonth.get(m1);
     /** Même jour dans le mois `key` (ou le suivant, salaire payé début de mois) ; le 31 devient le 30 ou le 28. */
     const dateIn = (key: string, on: string) =>
@@ -126,9 +152,9 @@ export function habitualOutflows(txs: PastTx[], today: string, end: string, skip
     if (last && covered(m1) && covered(m2) && byMonth.has(m2)) {
       const amount = mean([last.total, byMonth.get(m2)!.total]);
       const slots = slotsOf(last.payments, last.total, amount);
-      for (let key = current; key <= end; key = addMonths(key, 1, 1)) {
+      for (let key = start; key <= end; key = addMonths(key, 1, 1)) {
         let left = amount;
-        if (key === current) {
+        if (key <= current) {
           const paid = byMonth.get(key)?.total ?? Money.zero();
           if (paid.compare(amount.mul("0.8")) >= 0) continue;
           left = amount.sub(paid);
@@ -145,7 +171,7 @@ export function habitualOutflows(txs: PastTx[], today: string, end: string, skip
         }
         for (const o of open) {
           let date = dateIn(key, o.on);
-          if (key === current && date < today) date = today;
+          if (key <= current && date < today) date = today;
           if (date > end) continue;
           out.push({ date, amount: o.due.round().negate().toFixed(), category, label: `${label} (habituel)` });
         }
@@ -174,7 +200,7 @@ export function habitualOutflows(txs: PastTx[], today: string, end: string, skip
 
 /**
  * Achats fournisseurs à venir, au-delà des factures déjà connues : rythme hebdomadaire moyen des paiements des 8 dernières
- * semaines (semaines entières seulement), moins ce que l'échéancier contient déjà.
+ * semaines lues (semaines entières seulement), moins ce que l'échéancier contient déjà.
  * `known` : factures fournisseurs non échues et flux prévus « fournisseurs », montants positifs.
  */
 export function upcomingPurchases(
@@ -183,12 +209,16 @@ export function upcomingPurchases(
   today: string,
   end: string,
 ): { weekly: string; weeks: number; flows: HabitualFlow[] } | null {
-  const past = txs.filter((t) => t.date < today && t.date >= addDays(today, -56));
+  const until = readUntil(
+    txs.map((t) => t.date),
+    today,
+  );
+  const past = txs.filter((t) => t.date < until && t.date >= addDays(until, -56));
   if (!past.length) return null;
-  const first = past.reduce((a, t) => (t.date < a ? t.date : a), today);
-  const weeks = Math.floor(days(first, today) / 7);
+  const first = past.reduce((a, t) => (t.date < a ? t.date : a), until);
+  const weeks = Math.floor(days(first, until) / 7);
   if (weeks < 4) return null;
-  const from = addDays(today, -7 * weeks);
+  const from = addDays(until, -7 * weeks);
   const spent = past.filter((t) => t.date >= from && t.category === "fournisseurs" && Money.of(t.amount).isNegative());
   if (!spent.length) return null;
   const weekly = Money.sum(spent.map((t) => Money.of(t.amount).negate())).div(weeks);
