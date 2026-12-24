@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   correspond,
   lieuDemande,
+  momentDemande,
   nonPrisEnCompte,
   produitsVendus,
   salaireDUnePersonne,
@@ -33,6 +34,9 @@ describe("ce que la question précise", () => {
   it("service et lieu ; midi et soir ensemble demandent une comparaison", () => {
     expect(serviceDemande(n("on a fait combien hier soir"))).toBe("soir");
     expect(serviceDemande(n("ventes midi et soir"))).toBeNull();
+    expect(serviceDemande(n("CA de cet après-midi"))).toBeNull();
+    expect(nonPrisEnCompte(n("CA de cet après-midi"), "ca")).toEqual(["après-midi"]);
+    expect(momentDemande(n("qui travaille demain matin"))).toBe("matin");
     expect(lieuDemande(n("couverts en terrasse"))).toBe("terrasse");
     expect(nonPrisEnCompte(n("marge du midi"), "marge")).toEqual(["midi"]);
     expect(nonPrisEnCompte(n("marge de novembre"), "marge")).toEqual([]);

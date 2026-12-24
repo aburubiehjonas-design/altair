@@ -7,6 +7,8 @@ import { pluriel } from "@/lib/format/pluriel";
 import { monthOf, weekOf } from "@/lib/reports/period";
 import { lirePeriode, nomJour, type PeriodeLue } from "@/lib/ialtair/periode";
 import { chiffre, evolution, heures, minuscule, type Bloc, type Constat } from "@/lib/ialtair/reponse";
+import { correspond, lieuDemande, momentDemande } from "@/lib/ialtair/precision";
+import { MOMENTS, travailleAu } from "@/lib/ialtair/regles";
 import type { TodoLevel } from "@/lib/home/todo";
 import { absenceLabel } from "@/lib/team/planning";
 import { MENU_QUADRANTS } from "@/lib/finance/menu-engineering";
@@ -436,7 +438,16 @@ export const plats: Reponseur = async (d) => {
 export const equipeJour: Reponseur = async (d) => {
   const p = periodeDe(d, "equipe_jour");
   const jour = p.entiere.from <= d.today && p.entiere.to >= d.today ? d.today : p.entiere.from;
-  const rows = (await whoWorks(d.ctx, d.ids, jour)).filter((r) => !r.s.noShow);
+  const tous = (await whoWorks(d.ctx, d.ids, jour)).filter((r) => !r.s.noShow);
+  // « Samedi soir », « en cuisine » : seulement les horaires de ce moment et de cette équipe.
+  const moment = momentDemande(d.texte),
+    lieu = lieuDemande(d.texte);
+  const equipeConnue = !!lieu && tous.some((r) => correspond(r.s.team, lieu));
+  const rows = tous.filter(
+    (r) =>
+      (!moment || travailleAu(moment, r.s.startTime, r.s.endTime)) && (!equipeConnue || correspond(r.s.team, lieu)),
+  );
+  const filtre = [moment, equipeConnue ? lieu : null].filter((x) => x !== null).join(", ");
   const pourvus = rows.filter((r) => r.s.employeeId);
   const personnes = new Set(pourvus.map((r) => r.s.employeeId)).size;
   const vides = rows.length - pourvus.length;
@@ -449,10 +460,12 @@ export const equipeJour: Reponseur = async (d) => {
   };
   return blocChiffres("equipe_jour", d, lue, {
     texte: rows.length
-      ? `${pluriel(personnes, "personne prévue", "personnes prévues")}${vides ? ` et ${pluriel(vides, "poste sans personne", "postes sans personne")}` : ""}.`
-      : "Aucun horaire prévu ce jour-là dans le planning.",
+      ? `${pluriel(personnes, "personne prévue", "personnes prévues")}${filtre ? ` (${filtre})` : ""}${vides ? ` et ${pluriel(vides, "poste sans personne", "postes sans personne")}` : ""}.`
+      : tous.length
+        ? `Aucun horaire prévu (${filtre}). Sur toute la journée : ${pluriel(tous.length, "horaire")}.`
+        : "Aucun horaire prévu ce jour-là dans le planning.",
     chiffres: [],
-    certitude: "sure",
+    certitude: lieu && !equipeConnue && tous.length ? "partielle" : "sure",
     sources: ["Planning"],
     ...(rows.length
       ? {
@@ -470,8 +483,15 @@ export const equipeJour: Reponseur = async (d) => {
           },
         }
       : {}),
-    aSavoir:
-      p.entiere.from !== p.entiere.to ? [`Je montre une journée à la fois : ${nomJour(jour)} ${frDate(jour)}.`] : [],
+    aSavoir: [
+      ...(moment ? [`Compté : au moins une heure de travail ${MOMENTS[moment].dit}.`] : []),
+      ...(lieu && !equipeConnue && tous.length
+        ? [`Aucune équipe du planning ne s'appelle « ${lieu} » : je montre toutes les équipes.`]
+        : []),
+      ...(p.entiere.from !== p.entiere.to
+        ? [`Je montre une journée à la fois : ${nomJour(jour)} ${frDate(jour)}.`]
+        : []),
+    ],
     liens: [lienSite(d, "/planning", "Voir le planning")],
   });
 };

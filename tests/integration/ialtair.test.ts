@@ -328,6 +328,47 @@ describe("contre-audit du 23/12/2026 : jamais un total à la place de ce qui est
   });
 });
 
+describe("équipe et HACCP : seulement ce qui est demandé", () => {
+  it("« samedi soir » ne montre pas les horaires du midi, « en cuisine » pas ceux de la salle", async () => {
+    const horaire = (team: string, startTime: string, endTime: string) => ({
+      organizationId: A.ctx.organizationId,
+      createdBy: A.ctx.userId!,
+      establishmentId: bistrot,
+      date: "2026-12-26",
+      team,
+      startTime,
+      endTime,
+    });
+    await db
+      .insert(schema.shifts)
+      .values([
+        horaire("Salle", "10:00", "14:30"),
+        horaire("Salle", "18:00", "00:30"),
+        horaire("Cuisine", "17:00", "23:00"),
+      ]);
+    const heures = async (q: string) => {
+      const b = (await poser(q)).blocs[0]!;
+      expect(b.sujet, q).toBe("equipe_jour");
+      return (b.tableau?.lignes ?? []).map((l) => l[2]);
+    };
+    expect(await heures("qui travaille samedi soir ?")).toEqual(["17:00 à 23:00", "18:00 à 00:30"]);
+    expect(await heures("qui travaille samedi midi ?")).toEqual(["10:00 à 14:30"]);
+    expect(await heures("qui est en cuisine samedi soir ?")).toEqual(["17:00 à 23:00"]);
+    expect(await heures("qui travaille samedi ?")).toHaveLength(3);
+    expect((await poser("qui travaille samedi matin en cuisine")).blocs[0]!.texte).toBe(
+      "Aucun horaire prévu (matin, cuisine). Sur toute la journée : 3 horaires.",
+    );
+  });
+  it("« à faire en HACCP » : le module nommé seul, pas la liste générale", async () => {
+    for (const q of ["Que reste-t-il à faire en HACCP ?", "Que reste-t-il à faire en HACCP aujourd'hui ?"])
+      expect(
+        (await poser(q)).blocs.map((b) => b.sujet),
+        q,
+      ).toEqual(["haccp"]);
+    expect((await poser("que reste-t-il à faire aujourd'hui")).blocs.map((b) => b.sujet)).toEqual(["a_faire"]);
+  });
+});
+
 describe("droits et isolation", () => {
   it("question incertaine : les sujets proches sont proposés, sauf ceux que la personne ne peut pas voir", async () => {
     const exemple = (id: IntentionId) => INTENTIONS.find((i) => i.id === id)!.exemples[0]!;

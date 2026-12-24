@@ -955,6 +955,8 @@ export function reconnaitre(texte: string): IntentionId[] {
     gardes.push(t);
   }
   const inutiles = new Set(gardes.flatMap((g) => REMPLACE[g.id] ?? []));
+  // « Que reste-t-il à faire en HACCP » : le module nommé passe devant la liste générale des tâches.
+  if (gardes.some((g) => g.id !== "a_faire" && !inutiles.has(g.id))) inutiles.add("a_faire");
   return gardes
     .filter((g) => !inutiles.has(g.id))
     .slice(0, 4)
