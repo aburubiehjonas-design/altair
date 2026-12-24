@@ -1,10 +1,12 @@
 /** Marketing › Aujourd'hui (v0.634, audit Marketing lot 1) : chiffres lus, avis à relire, isolation, jamais de 0 inventé. */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { db, pool, schema } from "@/lib/db/pool";
+import { REVIEW_GONE } from "@/lib/google/moderation";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { failedPosts } from "@/lib/services/marketing/social-suivi";
 import { marketingToday } from "@/lib/services/marketing/today";
+import { listReviews } from "@/lib/services/marketing/reputation";
 import { applyClubGroups } from "@/lib/services/marketing/group-bookings";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
@@ -145,5 +147,37 @@ describe("Marketing › Aujourd'hui", () => {
     expect(t.toApprove).toBe(1);
     expect(t.posts.map((p) => p.id)).toContain(late);
     await expect(failedPosts(B.ctx, est, NOW)).rejects.toThrow(PermissionDeniedError);
+  });
+
+  it("réponses refusées pour de bon par Google : à relire, et le nombre suit toujours la liste (tour 23)", async () => {
+    const start = await marketingToday(A.ctx, est, TODAY, NOW);
+    const publication = async (
+      reviewId: string,
+      status: string,
+      extra: Partial<typeof schema.reviewPublications.$inferInsert> = {},
+    ) =>
+      db.insert(schema.reviewPublications).values({
+        organizationId: A.ctx.organizationId,
+        establishmentId: est,
+        reviewId,
+        rating: 1,
+        text: "Merci pour votre avis.",
+        status,
+        updatedAt: NOW,
+        ...extra,
+      });
+    const stopped = await review(1, "2026-06-01", { author: "Arrêtée" });
+    await publication(stopped.id, "failed", { lastError: "Refusée" });
+    // Pas à relire : un nouvel essai est prévu, l'avis a été supprimé chez Google, une personne a déjà répondu.
+    await publication((await review(1, "2026-06-02")).id, "failed", { nextAttemptAt: NOW });
+    await publication((await review(1, "2026-06-03")).id, "failed", { lastError: REVIEW_GONE });
+    await publication((await review(1, "2026-06-04", { replyText: "Répondu à la main" })).id, "blocked");
+    const t = await marketingToday(A.ctx, est, TODAY, NOW);
+    expect(t.toReviewCount).toBe(start.toReviewCount + 1);
+    expect(t.toReview.map((r) => r.author)).toContain("Arrêtée");
+    // Le bouton d'Aujourd'hui ouvre exactement ces avis.
+    const list = await listReviews(A.ctx, { selection: est, filter: "a_relire" }, TODAY);
+    expect(list.rows.map((r) => r.author)).toContain("Arrêtée");
+    expect(list.rows.some((r) => r.reviewedOn === "2026-06-02" || r.reviewedOn === "2026-06-04")).toBe(false);
   });
 });
