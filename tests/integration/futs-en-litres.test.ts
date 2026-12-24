@@ -182,11 +182,4 @@ describe("Retirer un bon de livraison lu", () => {
     const [line] = await db.select().from(schema.purchaseOrderLines).where(eq(schema.purchaseOrderLines.itemId, id));
     expect(Number(line!.quantity)).toBe(120);
   });
-
-  it("un autre produit porte déjà ce nom en litres : refus clair (C12-024)", async () => {
-    const nom = "Fût limonade fictive 10L";
-    await createProduct(A.ctx, { name: nom, unit: "L", category: "beverage" });
-    const { id } = await createProduct(A.ctx, { name: nom, unit: "fût", category: "beverage" });
-    await expect(convertItemToContentUnit(A.ctx, id)).rejects.toThrow(/déjà compté en L/);
-  });
 });

@@ -1,0 +1,245 @@
+/**
+ * Rappels de pannes et d'entretien (audit 360°, chantier 06, tour 5) : panne bloquante, panne que personne n'a prise en
+ * charge, devis à valider, entretien dont la date est passée. Une seule liste, lue par l'accueil « À faire » et par la cloche.
+ * Les pannes d'un équipement archivé ne sont plus rappelées.
+ */
+import { and, asc, eq, gt, isNull, ne, sql } from "drizzle-orm";
+import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
+import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
+import type { TodoTask } from "@/lib/home/todo";
+import { overdueServices } from "@/lib/services/compliance/maintenance";
+import { requireEstablishment } from "@/lib/services/core/scope";
+import { dispatchNotification, membersWith } from "@/lib/services/core/notification-center";
+import { todayParis } from "@/lib/web/scope";
+
+const P = schema.maintenanceIssues,
+  Q = schema.maintenanceQuotes,
+  E = schema.equipment;
+const DAY = 86_400_000;
+const fr = (iso: string) => iso.split("-").reverse().join("/");
+/** Une panne ou un devis a déjà prévenu à son arrivée : la cloche n'y revient qu'après deux jours. */
+const QUIET_DAYS = 2;
+const REMIND_EVERY_DAYS = 7;
+
+export interface MaintenanceReminder {
+  key: "bloquantes" | "a-prendre" | "devis" | "entretiens";
+  title: string;
+  detail: string;
+  late: boolean;
+  date: string | null;
+  href: string;
+  action: string;
+}
+
+const names = (l: readonly string[]) => l.slice(0, 3).join(", ") + (l.length > 3 ? ` et ${l.length - 3} de plus` : "");
+
+/** L'appelant a vérifié les droits. `before` : seulement ce qui est arrivé avant cet instant. */
+async function remindersOf(
+  organizationId: string,
+  establishmentId: string,
+  today: string,
+  o: { follow: boolean; quotes: boolean; before?: Date },
+  dbx: DB,
+): Promise<MaintenanceReminder[]> {
+  const old = (d: Date) => !o.before || d <= o.before;
+  const [issues, quotes, services] = await Promise.all([
+    o.follow
+      ? dbx
+          .select({
+            id: P.id,
+            title: P.title,
+            severity: P.severity,
+            status: P.status,
+            at: P.reportedAt,
+            equipment: E.name,
+          })
+          .from(P)
+          .innerJoin(E, eq(E.id, P.equipmentId))
+          .where(
+            and(
+              eq(P.organizationId, organizationId),
+              eq(P.establishmentId, establishmentId),
+              ne(P.status, "resolu"),
+              isNull(E.archivedAt),
+            ),
+          )
+          .orderBy(asc(P.reportedAt))
+      : [],
+    o.quotes
+      ? dbx
+          .select({ issueId: Q.issueId, repairer: Q.repairer, at: Q.createdAt, equipment: E.name })
+          .from(Q)
+          .innerJoin(P, eq(P.id, Q.issueId))
+          .innerJoin(E, eq(E.id, P.equipmentId))
+          .where(
+            and(
+              eq(Q.organizationId, organizationId),
+              eq(Q.establishmentId, establishmentId),
+              eq(Q.status, "a_valider"),
+              ne(P.status, "resolu"),
+              isNull(E.archivedAt),
+            ),
+          )
+          .orderBy(asc(Q.createdAt))
+      : [],
+    o.follow ? overdueServices(organizationId, establishmentId, today, dbx) : [],
+  ]);
+  const list = `/administratif/pannes?e=${establishmentId}`;
+  const out: MaintenanceReminder[] = [];
+  const add = (
+    key: MaintenanceReminder["key"],
+    rows: readonly { equipment: string; detail: string; href: string }[],
+    one: string,
+    many: string,
+    rest: Pick<MaintenanceReminder, "late" | "date" | "action">,
+  ) => {
+    if (!rows.length) return;
+    const first = rows[0]!;
+    out.push({
+      key,
+      title: rows.length > 1 ? `${rows.length} ${many}` : `${one} : ${first.equipment}`,
+      detail: rows.length > 1 ? names(rows.map((r) => r.equipment)) : first.detail,
+      href: rows.length > 1 ? list : first.href,
+      ...rest,
+    });
+  };
+  const waiting = issues
+    .filter((i) => old(i.at))
+    .map((i) => ({
+      ...i,
+      detail: `${i.title}, signalée le ${fr(todayParis(i.at))}`,
+      href: `/maintenance/pannes/${i.id}`,
+    }));
+  add(
+    "bloquantes",
+    waiting.filter((i) => i.severity === "bloquant"),
+    "Panne bloquante",
+    "pannes bloquantes",
+    { late: true, date: null, action: "Suivre" },
+  );
+  add(
+    "a-prendre",
+    waiting.filter((i) => i.severity !== "bloquant" && i.status === "ouvert"),
+    "Panne à prendre en charge",
+    "pannes à prendre en charge",
+    { late: false, date: null, action: "Suivre" },
+  );
+  // Une panne peut avoir plusieurs devis : elle ne compte qu'une fois.
+  const byIssue = new Map<string, string[]>();
+  const pending = quotes.filter((q) => old(q.at));
+  for (const q of pending) byIssue.set(q.issueId, [...(byIssue.get(q.issueId) ?? []), q.repairer]);
+  add(
+    "devis",
+    [...byIssue].map(([id, repairers]) => ({
+      equipment: pending.find((q) => q.issueId === id)!.equipment,
+      detail: names(repairers),
+      href: `/maintenance/pannes/${id}`,
+    })),
+    "Devis à valider",
+    "pannes avec un devis à valider",
+    { late: false, date: null, action: "Décider" },
+  );
+  add(
+    "entretiens",
+    services.map((s) => ({
+      equipment: s.name,
+      detail: `prévu le ${fr(s.dueOn)}`,
+      href: `/administratif/pannes/${s.id}`,
+    })),
+    "Entretien en retard",
+    "entretiens en retard",
+    { late: false, date: services[0]?.dueOn ?? null, action: "Noter" },
+  );
+  return out;
+}
+
+/** Tâches de l'accueil : pannes et entretiens pour qui les suit, devis pour qui les valide. Quatre lignes au plus. */
+export async function maintenanceTodos(
+  ctx: AccessContext,
+  establishment: { id: string; name: string },
+  o: { multi: boolean; today: string },
+  dbx: DB = defaultDb,
+): Promise<TodoTask[]> {
+  assertPermission(ctx, "maintenance.view");
+  await requireEstablishment(ctx, establishment.id, dbx);
+  const list = await remindersOf(
+    ctx.organizationId,
+    establishment.id,
+    o.today,
+    { follow: hasPermission(ctx, "maintenance.manage"), quotes: hasPermission(ctx, "maintenance.approve") },
+    dbx,
+  );
+  return list.map((r) => ({
+    key: `entretien-${r.key}-${establishment.id}`,
+    module: "administratif",
+    level: r.late ? "urgent" : "semaine",
+    title: r.title,
+    detail: o.multi ? `${r.detail} · ${establishment.name}` : r.detail,
+    date: r.date,
+    amount: null,
+    minutes: 5,
+    href: r.href,
+    action: r.action,
+    ...(o.multi ? { place: establishment.name } : {}),
+  }));
+}
+
+/** Planificateur : au plus une notification par établissement et par semaine, entre 9 h et 20 h. Aucun montant dans la cloche. */
+export async function runMaintenanceReminders(now: Date, hour: number, dbx: DB = defaultDb): Promise<number> {
+  if (hour < 9 || hour >= 20) return 0;
+  const today = todayParis(now);
+  const T = schema.establishments,
+    D = schema.notificationDeliveries;
+  const ests = await dbx
+    .select({ id: T.id, org: T.organizationId, name: T.name })
+    .from(T)
+    .where(sql`exists (select 1 from ${E} where ${and(eq(E.establishmentId, T.id), isNull(E.archivedAt))})`);
+  let sent = 0;
+  for (const e of ests) {
+    try {
+      const title = `${e.name} : pannes et entretien à suivre`.slice(0, 200);
+      const [recent] = await dbx
+        .select({ id: D.id })
+        .from(D)
+        .where(
+          and(
+            eq(D.organizationId, e.org),
+            eq(D.category, "maintenance"),
+            eq(D.title, title),
+            gt(D.createdAt, new Date(now.getTime() - REMIND_EVERY_DAYS * DAY)),
+          ),
+        )
+        .limit(1);
+      if (recent) continue;
+      const before = new Date(now.getTime() - QUIET_DAYS * DAY);
+      const all = await remindersOf(e.org, e.id, today, { follow: true, quotes: true, before }, dbx);
+      if (!all.length) continue;
+      const [follow, decide] = await Promise.all([
+        membersWith(dbx, e.org, "maintenance.manage", e.id),
+        membersWith(dbx, e.org, "maintenance.approve", e.id),
+      ]);
+      const both = follow.filter((u) => decide.includes(u));
+      let any = false;
+      for (const [who, list] of [
+        [both, all],
+        [follow.filter((u) => !both.includes(u)), all.filter((r) => r.key !== "devis")],
+        [decide.filter((u) => !both.includes(u)), all.filter((r) => r.key === "devis")],
+      ] as const) {
+        if (!who.length || !list.length) continue;
+        await dispatchNotification(dbx, e.org, who, {
+          category: "maintenance",
+          kind: "entretien_a_suivre",
+          title,
+          body: `${list.map((r) => `${r.title} (${r.detail})`).join(", ")}.`,
+          href: list.length === 1 ? list[0]!.href : `/administratif/pannes?e=${e.id}`,
+        });
+        any = true;
+      }
+      if (any) sent++;
+    } catch (err) {
+      // Un restaurant en erreur ne prive pas les autres de leur rappel.
+      console.error("[rappels d'entretien]", e.id, err);
+    }
+  }
+  return sent;
+}

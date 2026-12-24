@@ -1,3 +1,4 @@
+import { todayParis } from "@/lib/web/scope";
 import { routeSession } from "@/lib/auth/session";
 import { db } from "@/lib/db/pool";
 import { withoutTenant } from "@/lib/db/tenant";
@@ -15,7 +16,7 @@ export async function GET(req: Request) {
   if (!s || !(await isPlatformAdmin(s.user.id))) return new Response("Page introuvable", { status: 404 });
   const d = await dataRoom(s.user.id);
   const body = dataRoomCsv(d);
-  const fileName = `altair-chiffres-cles-${d.generatedAt.toISOString().slice(0, 10)}.csv`;
+  const fileName = `altair-chiffres-cles-${todayParis(d.generatedAt)}.csv`;
   await withoutTenant(() =>
     writeAudit(db, {
       organizationId: null,

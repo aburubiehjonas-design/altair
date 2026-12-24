@@ -114,7 +114,7 @@ Sur une seule table sans jointure, Drizzle retire le nom de la table des colonne
 
 - Nouvelle table reliée à `employees` : la compter dans `employeeDeletionBlockers`, ou l'écrire dans la liste « part avec la fiche » de `suppression-salarie-arc18` avec sa raison. Le test échoue sinon.
 - Nouvelle table reliée à `customers` : la déplacer dans `mergeCustomers`.
-- Le nom d'un produit archivé reste réservé : un import passe par `restoreArchivedItemUnchecked` avant de créer.
+- Le nom d'un produit archivé reste réservé : un import de tarifs ou de recettes passe par `restoreArchivedItemUnchecked` avant de créer ; le paquet fournisseurs et « Compter en litres » le signalent, la personne décide.
 - Dans une transaction, toute lecture prend `tx`, jamais la connexion d'origine.
 
 ## 13. Tâches automatiques (C12-026, C12-027)

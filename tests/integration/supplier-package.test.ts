@@ -268,28 +268,26 @@ describe("Exporter ses fournisseurs vers un autre établissement", () => {
     });
     expect(r.suppliersCreated).toBe(1);
   });
+});
 
-  it("un produit archivé du même nom est réactivé avec son prix, au lieu de perdre le prix sans le dire (C12-024)", async () => {
-    const E = await makeTenant("ProduitArchive");
-    const [old] = await db
-      .insert(schema.purchaseItems)
-      .values({
-        organizationId: E.ctx.organizationId,
-        name: "tomates GRAPPE",
-        unit: "kg",
-        category: "food",
-        archivedAt: new Date(),
-      })
-      .returning();
+describe("Produit déjà archivé dans le restaurant qui importe (C03-080)", () => {
+  it("il est nommé dans le résultat au lieu de disparaître avec son prix", async () => {
+    const C = await makeTenant("ArchiveResto");
+    await db.insert(schema.purchaseItems).values({
+      organizationId: C.ctx.organizationId,
+      name: "Tomates grappe",
+      unit: "kg",
+      category: "food",
+      archivedAt: new Date(),
+    });
     const pkg = readSupplierPackage((await exportSupplierPackage(A.ctx)).bytes);
-    const r = await importSupplierPackage(E.ctx, pkg, {
+    const r = await importSupplierPackage(C.ctx, pkg, {
       withMercuriale: true,
       establishmentId: null,
       customerRefs: {},
-      fileName: "x.zip",
+      fileName: "paquet.zip",
     });
-    expect([r.productsCreated, r.offers]).toEqual([1, 2]);
-    const [after] = await db.select().from(schema.purchaseItems).where(eq(schema.purchaseItems.id, old!.id));
-    expect(after!.archivedAt).toBeNull();
+    expect(r.skipped).toEqual(["Tomates grappe (produit archivé, à réactiver)"]);
+    expect([r.productsCreated, r.offers]).toEqual([1, 1]);
   });
 });
