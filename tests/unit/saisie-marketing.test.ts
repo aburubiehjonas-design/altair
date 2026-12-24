@@ -39,6 +39,9 @@ describe("Appli MARKETING : un texte commencé n'est plus perdu (tour 13)", () =
     expect(gardeSiCachee("/haccp/nettoyage")).toBe(true);
     expect(gardeSiQuittee("/haccp/nettoyage")).toBe(false);
     expect(gardeSiCachee("/equipe/planning")).toBe(false);
+    // Appli Planning, tour 33 : photo du justificatif de transport, message d'une demande d'absence.
+    expect(gardeSiCachee("/mon-planning/transport")).toBe(true);
+    expect(gardeSiQuittee("/mon-planning/absences")).toBe(false);
     expect(gardeSiCachee("/instagrammable")).toBe(false);
   });
 

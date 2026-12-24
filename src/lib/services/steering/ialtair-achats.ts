@@ -17,7 +17,8 @@ import {
   ligneCorrespond,
   stockDemande,
 } from "@/lib/ialtair/filtres";
-import { conditionFournisseur, correspond, motsPropres, seuilMontant } from "@/lib/ialtair/precision";
+import { borneEcrite } from "@/lib/ialtair/bornes";
+import { conditionFournisseur, correspond, motsPropres } from "@/lib/ialtair/precision";
 import { normaliser } from "@/lib/ialtair/texte";
 import { chiffre, evolution, minuscule, valeur, type Bloc } from "@/lib/ialtair/reponse";
 import { listExpiryLots } from "@/lib/services/haccp/stock-expiry";
@@ -39,6 +40,8 @@ import {
   quantiteFr,
   references,
   type Demande,
+  borneDite,
+  dansLaBorne,
 } from "@/lib/services/steering/ialtair-commun";
 
 const frDate = (d: string) => d.split("-").reverse().join("/");
@@ -147,7 +150,7 @@ export async function factures(d: Demande): Promise<Bloc> {
     d.periode || !recente
       ? periodeDe(d, "achats")
       : { nature: "plage", period: an, entiere: an, enCours: false, dit: "les douze derniers mois", parDefaut: false };
-  const borne = seuilMontant(d.texte);
+  const borne = borneEcrite(d.texte);
   const petite = /(?<= |^)petites?(?= |$)/.test(d.texte);
   const grosse = /(?<= |^)(?:grosses?|cheres?|elevees?)(?= |$)/.test(d.texte);
   // Un avoir diminue le total des achats ; il n'est jamais « la plus grosse facture » ni « la dernière » (C19-110).
@@ -157,10 +160,7 @@ export async function factures(d: Demande): Promise<Bloc> {
     (x) =>
       !(sansAvoirs && estAvoir(x)) &&
       (!demandes.size || demandes.has(x.supplierName)) &&
-      (!borne ||
-        (borne.plus
-          ? Money.of(x.inv.totalTtc).compare(Money.of(borne.montant)) > 0
-          : Money.of(x.inv.totalTtc).compare(Money.of(borne.montant)) < 0)),
+      (!borne || dansLaBorne(Money.of(x.inv.totalTtc).amount, borne)),
   );
   const avoirs = lues.filter(estAvoir).length;
   const montantDe = (x: (typeof lues)[number], cle: "totalHt" | "totalTtc") => signed(x.inv.kind, x.inv[cle]);
@@ -170,7 +170,7 @@ export async function factures(d: Demande): Promise<Bloc> {
   const decrire = (x: (typeof lues)[number]) =>
     `${x.supplierName}, le ${frDate(x.inv.invoiceDate)}, ${formatEUR(Money.of(x.inv.totalHt))} HT (${formatEUR(Money.of(x.inv.totalTtc))} TTC)`;
   const chez = demandes.size ? ` chez ${nomsDe({ fournisseurs: [...demandes], inconnu: null, mot: null })}` : "";
-  const montant = borne ? ` de ${borne.plus ? "plus" : "moins"} de ${formatEUR(Money.of(borne.montant))} TTC` : "";
+  const montant = borne ? ` ${borneDite(borne)} TTC` : "";
   return blocChiffres("achats", d, p, {
     titre: "Factures d'achat",
     texte: !une

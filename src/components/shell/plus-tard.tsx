@@ -14,3 +14,4 @@ export const FloatingDetails = dynamic(() => import("./floating-details").then((
   ssr: false,
 });
 export const ShowReply = dynamic(() => import("./show-reply").then((m) => m.ShowReply), { ssr: false });
+export const SearchOnTop = dynamic(() => import("./search-on-top").then((m) => m.SearchOnTop), { ssr: false });

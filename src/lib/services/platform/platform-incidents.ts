@@ -148,7 +148,7 @@ export async function listIncidents(
       .select({
         total: sql<number>`count(*)::int`,
         open: sql<number>`(count(*) FILTER (WHERE ${isNull(I.endedAt)}))::int`,
-        last30: sql<number>`(count(*) FILTER (WHERE ${or(isNull(I.endedAt), gt(I.startedAt, since))}))::int`,
+        last30: sql<number>`(count(*) FILTER (WHERE ${or(isNull(I.endedAt), gt(I.endedAt, since))}))::int`,
       })
       .from(I);
     const total = c?.total ?? 0;

@@ -22,7 +22,7 @@ const reportHref = (digest?: string) =>
 /** Une reprise automatique au plus toutes les 0,7 seconde : une page qui échoue encore montre l'écran, sans boucler. */
 let derniereReprise = 0;
 
-/** Réaffiche la page, puis `KeepInput` remet la saisie et prévient ; sans lui (Mon espace), le message suffit. */
+/** Réaffiche la page, puis `KeepInput` remet la saisie et prévient ; sans lui, le message suffit. */
 function reprendre(reset: () => void) {
   reset();
   if (window.dispatchEvent(new CustomEvent(SAISIE_A_REMETTRE, { cancelable: true })))

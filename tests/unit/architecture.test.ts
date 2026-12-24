@@ -21,6 +21,7 @@ const GUARD = /\bassert[A-Z]\w*\(|\bhasPermission\(/;
 
 const NO_PERMISSION: Record<string, string> = {
   "night-mails.ts": "file d'envoi au matin, appelée par deliverOutbox (mail.ts) sans utilisateur",
+  "ialtair-oubli.ts": "effacement d'une personne : droit vérifié par l'appelant (fiche client, durées de conservation)",
   "account-erasure.ts":
     "appelé dans la transaction d'un service déjà gardé (suppression d'un client par ALTAIR) ou du planificateur (fin de conservation)",
   "connexions-coupees.ts":

@@ -3,6 +3,7 @@ import "server-only";
 import { isPlanningOnly } from "@/lib/team/access-parts";
 import { PHONE_PUNCH, PLANNING_APP, planningOnlyPath } from "@/lib/team/planning-only";
 import { loginUrlFor } from "./return-path";
+import { pageReturnPath } from "@/lib/notify/company-link";
 import { moduleAppForPath } from "@/lib/pwa/module-apps";
 import { storeAppFromUserAgent } from "@/lib/pwa/store-apps";
 import { pathHidden, viewOf } from "@/lib/modules/packs";
@@ -366,7 +367,9 @@ export async function requirePage(permission?: Permission, opts?: { horsLigne?: 
     // Appareil retiré par un responsable, ou lien perdu : l'équipe n'a ni e-mail ni mot de passe à taper (appli HACCP, tour 22).
     const retire = t ? null : await modeAppareilRetire(path);
     if (retire) redirect(`/tablette?retire=${retire}`);
-    redirect(t && (tabletOwnsPath(t.device.mode, path) || !moduleAppForPath(path)) ? "/tablette" : loginUrlFor(path));
+    if (t && (tabletOwnsPath(t.device.mode, path) || !moduleAppForPath(path))) redirect("/tablette");
+    // Notification touchée avec une session fermée : la connexion ramène au jour ou à la fiche visés, pas seulement à la page.
+    redirect(loginUrlFor(pageReturnPath(path, (await headers()).get(SEARCH_HEADER))));
   }
   if (!s.ctx || !s.org) redirect("/sans-organisation");
   // Compte « Mon planning seulement » (v0.235) : l'application salarié et son pointage au téléphone (QR code de la borne,

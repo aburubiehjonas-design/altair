@@ -149,7 +149,10 @@ export default async function parcours({ step, shot, loginAs, owner }) {
     await inv.getByRole("button", { name: "Inviter" }).click();
     await inv.getByLabel("Lien à copier").waitFor();
     assert.match(await inv.getByLabel("Lien à copier").inputValue(), /\/bienvenue#jeton=/);
-    await p.locator('[data-member="claire.compta@demo.altair.local"]').getByText("invitation en attente").waitFor();
+    await p
+      .locator('[data-member="claire.compta@demo.altair.local"]')
+      .getByText(/invitation valable jusqu'au \d{2}\/\d{2}\/\d{4}/)
+      .waitFor();
     // Rôles par module (v0.251) : HACCP en modification et Achats en lecture, montrés en pastilles.
     await p.goto(BASE + "/administration/membres");
     await p.locator("[data-invite-open]").click();

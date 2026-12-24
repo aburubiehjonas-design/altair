@@ -15,6 +15,15 @@ export interface PagePair {
   b: number | null;
 }
 
+/** Même texte malgré un autre style d'apostrophe, de guillemet, de tiret ou d'espace (Word les change tout seul). Règle pure. */
+const sameStyle = (s: string) =>
+  s
+    .toLowerCase()
+    .replace(/[’‘ʼ]/g, "'")
+    .replace(/[“”„]|«\s*|\s*»/g, '"')
+    .replace(/[‐‑–—−]/g, "-")
+    .replace(/\u00ad/g, "");
+
 type L = { page: number; text: string; key: string };
 const MAX = 4000;
 
@@ -24,7 +33,7 @@ const linesOf = (pages: string[]): L[] =>
       .split("\n")
       .map((s) => s.replace(/\s+/g, " ").trim())
       .filter(Boolean)
-      .map((text) => ({ page: i + 1, text, key: text.toLowerCase() })),
+      .map((text) => ({ page: i + 1, text, key: sameStyle(text) })),
   );
 
 type Step = { a: number | null; b: number | null };
@@ -46,15 +55,55 @@ function align(a: string[], b: string[]): Step[] {
   return out;
 }
 
+/**
+ * Lignes décalées par un mot ajouté plus haut : dans un passage modifié, seules celles qui portent un mot vraiment ajouté ou
+ * retiré restent signalées. Règle pure.
+ */
+function withoutReflow(lines: (DiffLine & { key: string })[]): DiffLine[] {
+  const out: DiffLine[] = [];
+  for (let i = 0; i < lines.length;) {
+    if (lines[i]!.op === "same") {
+      out.push(strip(lines[i++]!));
+      continue;
+    }
+    let end = i;
+    while (end < lines.length && lines[end]!.op !== "same") end++;
+    const part = lines.slice(i, end);
+    const words = (op: "del" | "add") =>
+      part.flatMap((l, n) => (l.op === op ? l.key.split(" ").map((w) => ({ w, n })) : []));
+    const [a, b] = [words("del"), words("add")];
+    const touched = new Set<number>();
+    if (!a.length || !b.length || a.length > MAX || b.length > MAX) part.forEach((_, n) => touched.add(n));
+    else
+      for (const s of align(
+        a.map((x) => x.w),
+        b.map((x) => x.w),
+      )) {
+        if (s.b === null) touched.add(a[s.a!]!.n);
+        if (s.a === null) touched.add(b[s.b!]!.n);
+      }
+    // Une ligne seulement décalée est la même des deux côtés : gardée une fois, comme ligne commune.
+    part.forEach((l, n) => {
+      if (touched.has(n)) out.push(strip(l));
+      else if (l.op === "del") out.push({ ...strip(l), op: "same" });
+    });
+    i = end;
+  }
+  return out;
+}
+const strip = ({ op, page, text }: DiffLine): DiffLine => ({ op, page, text });
+
 function lcs(a: L[], b: L[]): DiffLine[] {
   const steps = align(
     a.map((l) => l.key),
     b.map((l) => l.key),
   );
-  return steps.map((s) => {
-    const l = s.a !== null ? a[s.a]! : b[s.b!]!;
-    return { op: s.a === null ? "add" : s.b === null ? "del" : "same", page: l.page, text: l.text };
-  });
+  return withoutReflow(
+    steps.map((s) => {
+      const l = s.a !== null ? a[s.a]! : b[s.b!]!;
+      return { op: s.a === null ? "add" : s.b === null ? "del" : "same", ...l };
+    }),
+  );
 }
 
 /** Début et fin communs mis face à face, `middle` pour le reste. */
