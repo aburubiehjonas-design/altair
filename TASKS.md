@@ -232,7 +232,7 @@
 - [x] Audit 360°, chantier 16, notifications, tour 30 (v0.1346) : alerte ouverte sans être connecté, la connexion ramène sur sa page exacte et la marque comme lue.
 - [x] Audit 360°, chantier 16, notifications, tour 31 (v0.1362) : session fermée, la connexion ramène au jour ou à la fiche demandés, depuis une notification comme depuis tout lien.
 - [x] Audit 360°, chantier 16, notifications, tour 33 (v0.1391) : une alerte répétée ne prend qu'une ligne de la page, le nombre baisse après une suppression (contre-audit CA16-01 et 02).
-- [x] Audit 360°, chantier 16, notifications, tour 34 (v0.1397) : une alerte du soir dont l'envoi est retardé attend 7 h au lieu de sonner la nuit.
+- [x] Audit 360°, chantier 16, notifications, tour 34 (v0.1383) : une alerte du soir dont l'envoi est retardé attend 7 h au lieu de sonner la nuit.
 - [x] Notifications, lot 2 (v0.935) : un téléphone rattaché à toutes les sociétés de la personne, alerte ouverte dans la bonne société (migration 0311, K-901).
 - [x] IA.LTAIR, assistant de direction (v0.913, chantier 15 de l'audit 360°) : questions, comptes rendus, points anormaux, pistes de rentabilité, historique privé ; ciel 3D allégé.
 - [ ] IA.LTAIR : enrichir les tournures comprises avec les questions réelles (K-915).
