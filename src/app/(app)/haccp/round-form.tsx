@@ -160,6 +160,7 @@ export function RoundForm({
   const visible = (r: RoundRow) => zone === null || (zone === "" ? !r.location?.trim() : r.location?.trim() === zone);
   return (
     <form
+      data-brouillon
       onSubmit={onSubmit}
       onInput={(e) => remember(e.currentTarget)}
       onClick={(e) => remember(e.currentTarget)}

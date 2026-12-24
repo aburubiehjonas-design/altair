@@ -126,9 +126,10 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         )}
         <main className="mx-auto max-w-[1400px] px-4 pb-24 pt-6 lg:px-8">
           <Suspense fallback={null}>
-            {/* Tour 9 : un envoi refusé vidait les formulaires de la tablette ; la saisie y revient comme au téléphone. */}
+            {/* Tour 9 : un envoi refusé vidait les formulaires de la tablette ; la saisie y revient comme au téléphone. Elle est
+                rangée au nom de l'appareil, pas de la personne : elle revient aussi quand le prénom a expiré entre-temps. */}
             <KeepInput
-              owner={`${s.user.id}:${s.org.id}:${s.tablet.operator?.employeeId ?? ""}`}
+              owner={`tablette:${s.tablet.device.id}`}
               prenom={people.length > 0 ? (s.tablet.operator?.employeeId ?? null) : undefined}
               prenomRefuse={!!refusal?.endsWith(REFUS_PRENOM)}
             />

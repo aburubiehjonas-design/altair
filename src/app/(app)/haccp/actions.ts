@@ -66,7 +66,7 @@ import { correctedDeviceTime } from "@/lib/haccp/offline-time";
 import { offlineSignerContext } from "@/lib/services/account/tablets";
 import { addCoolingPoint, finishCooling } from "@/lib/services/haccp/haccp-cooling";
 import { pluriel } from "@/lib/format/pluriel";
-import { asForm, asText } from "@/lib/web/action-args";
+import { asForm, asOptionalText, asText } from "@/lib/web/action-args";
 
 function toError(e: unknown): FormState {
   if (e instanceof ZodError)
@@ -171,6 +171,7 @@ export async function syncOfflineReadingsAction(batch: OfflineBatch): Promise<Of
  * identifiant d'appareil (un renvoi ne compte jamais deux fois). retry = réessayer plus tard (serveur injoignable).
  */
 export async function syncOfflineHaccpAction(item: OfflineAction, sentAt?: string): Promise<OfflineReply> {
+  sentAt = asOptionalText(sentAt);
   if (await keptByAnother(String(item?.establishmentId ?? ""))) return FOR_ANOTHER;
   const s = await requirePage("haccp.record", { horsLigne: true });
   try {

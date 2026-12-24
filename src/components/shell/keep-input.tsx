@@ -8,11 +8,13 @@ import {
   CLE_SAISIE,
   DELAI_REFUS_MS,
   DUREE_SAISIE_MS,
+  SAISIE_A_GARDER,
   SAISIE_A_REMETTRE,
   lireFormulaire,
   remettreSaisie,
   remplir,
   saisieEnAttente,
+  sansDatesDeLaVeille,
   trouverFormulaire,
   type Saisie,
 } from "@/lib/web/saisie-gardee";
@@ -40,7 +42,7 @@ export function KeepInput({
   const path = usePathname();
   const dernier = useRef<Saisie | null>(null);
   const envoye = useRef<HTMLFormElement | null>(null);
-  const touche = useRef<{ form: HTMLFormElement; path: string } | null>(null);
+  const touche = useRef<{ form: HTMLFormElement; path: string; at: number } | null>(null);
   const enSuspens = useRef<Saisie | null>(null);
 
   // Dernier envoi, en mémoire seulement : écrit dans l'onglet uniquement si la page suivante est la connexion.
@@ -72,24 +74,55 @@ export function KeepInput({
     };
   }, [owner]);
 
-  // Tablette HACCP, tour 12 : « Qui êtes-vous ? » remplace la page, donc le formulaire commencé. Gardé en mémoire seulement.
-  const surTablette = prenom !== undefined;
+  // Formulaire commencé, pas encore envoyé (appli HACCP, tours 12 et 13).
   useEffect(() => {
-    if (!surTablette) return;
     const tape = (e: Event) => {
       const form = (e.target as HTMLInputElement | null)?.form;
-      if (form?.closest("main")) touche.current = { form, path: location.pathname };
+      // Une recherche n'est pas une saisie.
+      if (!form || form.getAttribute("method")?.toLowerCase() === "get" || form.closest("[role=search]")) return;
+      touche.current = { form, path: location.pathname, at: Date.now() };
     };
     const envoi = (e: Event) => {
       if (e.target === touche.current?.form) touche.current = null;
     };
+    // La page se recharge (nouvelle version, jour changé, écran tiré vers le bas) : la saisie va dans l'onglet et en revient.
+    const garder = () => {
+      const c = touche.current;
+      // Un formulaire qui a son propre brouillon se remet seul.
+      if (!c?.form.isConnected || c.path !== location.pathname || c.form.matches("[data-brouillon]")) return;
+      const lu = lireFormulaire(c.form);
+      if (!lu.champs.some((x) => x.value.trim())) return;
+      try {
+        sessionStorage.setItem(
+          CLE_SAISIE,
+          JSON.stringify({ ...lu, path: c.path, owner, at: Date.now(), tapeLe: c.at } satisfies Saisie),
+        );
+      } catch {
+        // stockage plein ou refusé : comme avant, la saisie est perdue
+      }
+    };
+    // Téléphone qui ferme la page pendant une photo ou un appel : aucun autre signal que « page cachée ». HACCP seulement.
+    let cachee = false;
+    const visibilite = () => {
+      if (document.visibilityState === "hidden") {
+        cachee = !!touche.current && /^\/haccp(\/|$)/.test(location.pathname);
+        if (cachee) garder();
+      } else if (cachee) {
+        cachee = false;
+        oublier();
+      }
+    };
     document.addEventListener("input", tape, true);
     document.addEventListener("submit", envoi, true);
+    document.addEventListener("visibilitychange", visibilite);
+    window.addEventListener(SAISIE_A_GARDER, garder);
     return () => {
       document.removeEventListener("input", tape, true);
       document.removeEventListener("submit", envoi, true);
+      document.removeEventListener("visibilitychange", visibilite);
+      window.removeEventListener(SAISIE_A_GARDER, garder);
     };
-  }, [surTablette]);
+  }, [owner]);
   useEffect(() => {
     if (prenom === undefined) return;
     const commence = touche.current;
@@ -155,6 +188,8 @@ export function KeepInput({
       if ((e as CustomEvent).detail === "discret") {
         // Le formulaire est encore là et affiche son message. Seulement si React le vide, et aussitôt : une correction
         // tapée juste après le message n'est jamais remplacée par l'ancienne saisie.
+        // Envoi refusé, formulaire toujours rempli : de nouveau une saisie en cours.
+        if (envoye.current) touche.current = { form: envoye.current, path: s.path, at: s.at };
         const form = envoye.current; // son bouton dit encore « Envoi… » : impossible à reconnaître par son texte
         finAttente();
         const vide = (r: Event) => {
@@ -210,7 +245,7 @@ export function KeepInput({
       const form = trouverFormulaire(s, document);
       if (!form) return false;
       oublier();
-      remettreSaisie(form, s);
+      remettreSaisie(form, sansDatesDeLaVeille(s, Date.now()));
       showToast("Votre saisie est retrouvée. Vérifiez-la, puis enregistrez.");
       return true;
     };
