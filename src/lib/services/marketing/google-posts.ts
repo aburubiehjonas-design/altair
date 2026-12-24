@@ -55,6 +55,7 @@ import {
   photoSubject,
   isCta,
   isHttpsUrl,
+  isShowableReview,
   isTopic,
   pickSource,
   postProblems,
@@ -1458,6 +1459,7 @@ async function gatherFacts(
     for (const r of rows) {
       if (used.has(`avis|${r.id}`)) continue;
       if (kept >= 5) break;
+      if (!isShowableReview({ rating: r.rating, text: r.text! })) continue;
       const excerpt = anonymizeReviewExcerpt(r.text!, r.author);
       if (excerpt.length >= 20) {
         out.push({ source: "avis", key: r.id, rating: r.rating, excerpt });
