@@ -865,7 +865,7 @@ const LIMITES: readonly { mots: RegExp; titre: string; texte: string; lien?: { h
     lien: { href: "/reseaux-sociaux/statistiques", label: "Voir les statistiques" },
   },
   {
-    mots: /(?<= |^)(?:paye|payes|regle|regles) par (?:mes |les |nos |des )?clients(?= |$)|factures? (?:de |des |a |aux )?(?:mes |nos )?clients?(?= |$)|(?<= |^)clients? (?:\w+ ){0,3}(?:doivent|doit)(?= |$)|(?<= |^)(?:doivent|doit) (?:mes |les |nos )clients?(?= |$)/,
+    mots: /(?<= |^)(?:paye|payes|regle|regles) par (?:mes |les |nos |des )?clients(?= |$)|factures? (?:de |des |a |aux )?(?:mes |nos )?clients?(?= |$)|(?<= |^)clients? (?:\w+ ){0,3}(?:doivent|doit)(?= |$)|(?<= |^)(?:doivent|doit) (?:mes |les |nos )clients?(?= |$)|(?<= |^)argent (?:\w+ ){0,2}(?:dehors|chez) (?:\w+ ){0,2}clients?(?= |$)/,
     titre: "Factures de vos clients",
     texte:
       "Je ne donne pas ce montant ici. La page Factures client montre ce que vos clients vous doivent encore, lu dans Pennylane.",

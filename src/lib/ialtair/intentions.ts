@@ -87,7 +87,7 @@ const def = (i: Omit<Intention, "sens"> & { sens?: Sens }): Intention => ({ sens
 
 /** « Mes ventes ont augmenté ? » : l'évolution du sujet nommé, et non celle des prix fournisseurs. */
 const BOUGE =
-  "(?:a|ont|est|sont)(?: t (?:il|elle|ils|elles))? (?:beaucoup |encore |bien )?(?:augmente|baisse|monte|en hausse|en baisse)e?s?";
+  "(?:a|ont|est|sont)(?:(?: t)? (?:il|elle|ils|elles))? (?:beaucoup |encore |bien )?(?:augmente|baisse|monte|en hausse|en baisse)e?s?";
 
 export const INTENTIONS: readonly Intention[] = [
   def({
@@ -262,7 +262,10 @@ export const INTENTIONS: readonly Intention[] = [
         "a partir de (?:quel(?:le)?s?|combien de) (?:\\w+ ){0,2}(?:ca|chiffres?(?: d affaires)?|ventes?|recettes?|couverts?) (?:\\w+ ){0,4}(?:gagne|gagner|rentables?|benefices?|perds?|perdre)",
       ],
       [15, "combien (?:de |d )\\w+ (?:\\w+ )?pour payer"],
-      [15, "(?:coute|cout|revient) (?:d )?(?:une |la |chaque )?journee(?: d ouverture| de travail| de service)?"],
+      [
+        15,
+        "(?:coute|cout|revient) (?:d )?(?:une |la |chaque )?(?:journee(?: d ouverture| de travail| de service)?|(?:un |par |chaque )?jour d ouverture)",
+      ],
       [
         15,
         "(?:il )?(?:me |nous )?faut (?:il )?(?:\\w+ ){0,3}(?:ca|chiffre|chiffre d affaires|ventes?) (?:\\w+ )?pour payer",
@@ -678,6 +681,10 @@ export const INTENTIONS: readonly Intention[] = [
       [15, "plus (?:grosses?|fortes?|lourdes?) (?:depenses?|charges?|couts?)|(?:charges?|couts?|frais) fixes?"],
       [15, "combien (?:\\w+ ){0,3}(?:de |d |le |l |en )(?:loyers?|electricite|gaz|energie|assurances?)"],
       [15, `(?:charges?|loyers?|energie|electricite|depenses?|frais) ${BOUGE}`],
+      [
+        15,
+        "(?:charges?|loyers?|energie|electricite|depenses?|frais) (?:t elles? |t ils? )?(?:augmentent|baissent|montent|grimpent)",
+      ],
       [13, "(?:abonnements?|loyers?|electricite)(?= |$)"],
       [
         9,

@@ -17,6 +17,8 @@ import {
   type Period,
 } from "@/lib/finance";
 import { hasPermission } from "@/lib/auth/permissions";
+import { db } from "@/lib/db/pool";
+import { missingSales, type LateSales } from "@/lib/home/late-sales";
 import { dureeSansVente } from "@/lib/ialtair/autonomie";
 import { pluriel } from "@/lib/format/pluriel";
 import { addDaysIso, monthOf } from "@/lib/reports/period";
@@ -46,7 +48,7 @@ import { majuscule, normaliser } from "@/lib/ialtair/texte";
 import { avertissements, chiffre, evolution, minuscule, valeur, type Bloc, type Chiffre } from "@/lib/ialtair/reponse";
 import { listSuppliers } from "@/lib/services/purchasing/purchases";
 import { listSalesTotals } from "@/lib/services/finance/sales";
-import { profitability } from "@/lib/services/finance/forecast";
+import { enteredClosuresUnchecked, profitability } from "@/lib/services/finance/forecast";
 import { calendarForecast } from "@/lib/services/finance/forecast-calendar";
 import { getProfitBreakdown } from "@/lib/services/finance/profit";
 import { budgetVsActual } from "@/lib/services/finance/budget";
@@ -218,17 +220,73 @@ function classement(d: Demande, p: PeriodeLue, ici: Figure, autre: Figure, unite
   return `Le plus ${d.classer === "haut" ? "haut" : "bas"} : ${un!.dit}, ${valeur(un!.f)}${unite}, contre ${valeur(deux!.f)}${unite} pour ${deux!.dit}. `;
 }
 
+/** Ventes récentes pas encore reçues, avec le seul droit de voir les ventes (déjà vérifié par la lecture des totaux). */
+async function ventesEnRetard(d: Demande, period: Period): Promise<LateSales[]> {
+  const hier = addDaysIso(d.today, -1);
+  const to = period.to < hier ? period.to : hier;
+  if (to < period.from) return [];
+  const rows = await listSalesTotals(d.ctx, d.ids, { from: addDaysIso(to, -92), to: hier });
+  const jours = rows.map((r) => ({
+    establishmentId: r.establishmentId,
+    date: r.businessDate,
+    amountHt: r.amountHt,
+    covers: r.covers,
+    status: r.dataStatus,
+  }));
+  const clos = { from: period.from, to };
+  // Rien en retard sans même compter les fermetures notées : pas de seconde lecture.
+  if (!missingSales(jours, d.ids, clos, []).length) return [];
+  return missingSales(jours, d.ids, clos, await enteredClosuresUnchecked(d.ctx, d.ids, clos, db));
+}
+
+type Ventes = Awaited<ReturnType<typeof ventes>>;
+
+/**
+ * Ventes de la période et de ses deux références. Des ventes récentes pas encore reçues (C19-177) : les trois se comparent
+ * sur les jours reçus seulement, sinon une journée absente passe pour une baisse. `ici` = ventes comparées, `v` = ventes dites.
+ */
+async function ventesComparees(d: Demande, p: PeriodeLue) {
+  const c = references(d, p);
+  const [v, tard] = await Promise.all([ventes(d, p.period), d.contre ? [] : ventesEnRetard(d, p.period)]);
+  const jusqua = tard.map((t) => t.until).sort()[0];
+  const paire = (x: { avant: Period; an: Period }) => Promise.all([ventes(d, x.avant), ventes(d, x.an)]);
+  if (!jusqua || absent(v.ca)) {
+    const [avant, an] = await paire(c);
+    return { v, ici: v, avant: avant as Ventes | null, an: an as Ventes | null, c, note: null };
+  }
+  if (jusqua < p.period.from)
+    return {
+      v,
+      ici: v,
+      avant: null,
+      an: null,
+      c,
+      note: `Un établissement n'a envoyé aucune vente depuis le ${frDate(jusqua)} : je ne compare pas avec une autre période.`,
+    };
+  const enMoins = daysInPeriod({ from: jusqua, to: p.period.to }) - 1;
+  const court = (x: Period) => ({ from: x.from, to: addDaysIso(x.to, -enMoins) });
+  const cc = { ...c, avant: court(c.avant), an: court(c.an) };
+  const [ici, [avant, an]] = await Promise.all([ventes(d, { from: p.period.from, to: jusqua }), paire(cc)]);
+  return {
+    v,
+    ici,
+    avant: avant as Ventes | null,
+    an: an as Ventes | null,
+    c: cc,
+    note: `Ventes reçues jusqu'au ${frDate(jusqua)} : les évolutions comparent les mêmes jours, sans ceux qui manquent.`,
+  };
+}
+
 export const ca: Reponseur = async (d) => {
   const habituels = joursHabituels(d.texte);
   if (habituels) return caHabituel(d, habituels);
   const p = periodeDe(d, "ca");
   if (aVenir(d, p)) return prevision(d);
-  const c = references(d, p);
-  const [v, avant, an] = await Promise.all([ventes(d, p.period), ventes(d, c.avant), ventes(d, c.an)]);
+  const { v, ici, avant, an, c, note } = await ventesComparees(d, p);
   const dit = p.period.from === p.period.to ? p.dit : periodeTexte(p.period);
   const points = [
-    evolution(v.ca, avant.ca, avecDates(minuscule(c.avantDit), c.avant)),
-    evolution(v.ca, an.ca, avecDates(minuscule(c.anDit), c.an)),
+    evolution(ici.ca, avant?.ca, avecDates(minuscule(c.avantDit), c.avant)),
+    evolution(ici.ca, an?.ca, avecDates(minuscule(c.anDit), c.an)),
   ]
     .filter((x) => x !== null)
     .map((t) => `CA HT ${t}.`);
@@ -248,19 +306,20 @@ export const ca: Reponseur = async (d) => {
   const [base, baseDite] = anDemande
     ? [an, avecDates(minuscule(c.anDit), c.an)]
     : [avant, avecDates(minuscule(c.avantDit), c.avant)];
-  const verdict = (d.contre || avantDemande || anDemande) && !absent(v.ca) ? evolution(v.ca, base.ca, baseDite) : null;
+  const verdict =
+    (d.contre || avantDemande || anDemande) && !absent(v.ca) ? evolution(ici.ca, base?.ca, baseDite) : null;
   // L'écart en euros, seulement quand il se calcule sur des périodes finies de même nature.
   const euros =
-    verdict && base.ca.value !== null && !p.enCours ? Money.of(v.ca.value!).sub(Money.of(base.ca.value)).round() : null;
+    verdict && base?.ca.value && !p.enCours ? Money.of(ici.ca.value!).sub(Money.of(base.ca.value)).round() : null;
   if (verdict) {
     // La comparaison dite dans la phrase n'est pas répétée dessous.
     const i = points.indexOf(`CA HT ${verdict}.`);
     if (i >= 0) points.splice(i, 1);
   }
   // D'où vient l'écart : plus de clients, ou des clients qui dépensent plus.
-  const dc = figureChange(v.couverts, avant.couverts),
-    dt = figureChange(v.ticket, avant.ticket);
-  if (dc.text && dt.text)
+  const dc = avant && figureChange(ici.couverts, avant.couverts),
+    dt = avant && figureChange(ici.ticket, avant.ticket);
+  if (dc?.text && dt?.text)
     points.push(
       `D'où vient l'écart (${minuscule(c.avantDit)}) : couverts ${dc.text.replace(/^-/, "−")}, ticket moyen ${dt.text.replace(/^-/, "−")}.`,
     );
@@ -287,15 +346,12 @@ export const ca: Reponseur = async (d) => {
       : "";
   const compare = (k: "ca" | "couverts" | "ticket"): Chiffre => ({
     figure: v[k],
-    avant: avant[k],
-    avantDit: c.avantDit,
-    an: an[k],
-    anDit: c.anDit,
+    ...(avant && an && !note ? { avant: avant[k], avantDit: c.avantDit, an: an[k], anDit: c.anDit } : {}),
   });
   return blocChiffres("ca", d, p, {
     texte: absent(v.ca)
       ? `Je n'ai aucune vente (${dit}) : je ne peux pas donner de chiffre d'affaires.`
-      : `${verdict ? classement(d, p, v.ca, avant.ca, " HT") : ""}${moyenne ? `${formatEUR(moyenne)} HT en moyenne par jour de vente (${v.parJour.size} jours). En tout : ` : premier}${valeur(v.ca)} HT, soit ${valeur(v.caTtc)} TTC (${dit}).${verdict ? ` C'est ${verdict}${euros && !euros.isZero() ? `, soit ${formatEUR(euros.isNegative() ? euros.negate() : euros)} HT de ${euros.isNegative() ? "moins" : "plus"}` : ""}.` : ""}`,
+      : `${verdict ? (avant ? classement(d, p, v.ca, avant.ca, " HT") : "") : ""}${moyenne ? `${formatEUR(moyenne)} HT en moyenne par jour de vente (${v.parJour.size} jours). En tout : ` : premier}${valeur(v.ca)} HT, soit ${valeur(v.caTtc)} TTC (${dit}).${verdict ? ` C'est ${verdict}${euros && !euros.isZero() ? `, soit ${formatEUR(euros.isNegative() ? euros.negate() : euros)} HT de ${euros.isNegative() ? "moins" : "plus"}` : ""}.` : ""}`,
     points,
     chiffres: absent(v.ca) ? [] : [compare("ca"), compare("couverts"), compare("ticket")],
     certitude: absent(v.ca) ? "absente" : v.jours < v.attendus && v.jours < 0.6 * v.attendus ? "partielle" : "sure",
@@ -303,22 +359,23 @@ export const ca: Reponseur = async (d) => {
       ...(!absent(v.ca) && v.jours < v.attendus
         ? [`Ventes trouvées sur ${v.jours} des ${v.attendus} jours : les autres sont fermés ou pas encore importés.`]
         : []),
+      ...(note ? [note] : []),
       ...(absent(v.ca) ? ["Vérifiez que votre caisse est reliée et que les ventes de ces jours sont importées."] : []),
     ],
     ...(d.ids.length > 1 && !absent(v.ca) && d.ids.length <= 40
       ? {
           tableau: {
             titre: "Par établissement",
-            colonnes: ["Établissement", "CA HT", "Avant"],
-            nombres: [1, 2],
+            colonnes: ["Établissement", "CA HT", ...(note ? [] : ["Avant"])],
+            nombres: note ? [1] : [1, 2],
             lignes: d.sites
-              .map((s) => ({ s, x: v.parSite.get(s.id) ?? null, y: avant.parSite.get(s.id) ?? null }))
+              .map((s) => ({ s, x: v.parSite.get(s.id) ?? null, y: avant?.parSite.get(s.id) ?? null }))
               .sort((a, b) => (b.x ?? Money.zero()).compare(a.x ?? Money.zero()))
               .slice(0, LIGNES_MAX)
               .map(({ s, x, y }) => [
                 s.name,
                 x ? formatEUR(x) : "Donnée manquante",
-                y ? formatEUR(y) : "Donnée manquante",
+                ...(note ? [] : [y ? formatEUR(y) : "Donnée manquante"]),
               ]),
             ...(d.sites.length > LIGNES_MAX ? { reste: `${d.sites.length - LIGNES_MAX} autres établissements.` } : {}),
           },
@@ -402,14 +459,10 @@ export const couverts: Reponseur = async (d) => {
   const p = periodeDe(d, "couverts");
   if (/(?<= |^)(?:evolution|evolue\w*|par mois|mois par mois)(?= |$)/.test(d.texte) && moisDe(p).length > 1)
     return couvertsParMois(d, p);
-  const c = references(d, p);
-  const [v, avant, an] = await Promise.all([ventes(d, p.period), ventes(d, c.avant), ventes(d, c.an)]);
+  const { v, ici, avant, an, c, note } = await ventesComparees(d, p);
   const k = (x: "couverts" | "ticket"): Chiffre => ({
     figure: v[x],
-    avant: avant[x],
-    avantDit: c.avantDit,
-    an: an[x],
-    anDit: c.anDit,
+    ...(avant && an && !note ? { avant: avant[x], avantDit: c.avantDit, an: an[x], anDit: c.anDit } : {}),
   });
   // « Combien de clients par jour en moyenne ? » : la moyenne d'abord, le total ensuite.
   const parJour =
@@ -428,12 +481,14 @@ export const couverts: Reponseur = async (d) => {
   else if (absent(v.ticket))
     texte = `${valeur(v.couverts)} couverts au moins. Des couverts manquent : je ne donne pas de ticket moyen.`;
   const deux = (x: "couverts" | "ticket", nom: string) =>
-    [evolution(v[x], avant[x], minuscule(c.avantDit)), evolution(v[x], an[x], minuscule(c.anDit))]
+    [evolution(ici[x], avant?.[x], minuscule(c.avantDit)), evolution(ici[x], an?.[x], minuscule(c.anDit))]
       .filter((t) => t !== null)
       .map((t) => `${nom} ${t}.`);
   // Comparaison demandée : elle est la réponse, donc dans la phrase principale.
-  const verdict = d.contre && !absent(v.couverts) ? evolution(v.couverts, avant.couverts, minuscule(c.avantDit)) : null;
-  if (verdict) texte = `${classement(d, p, v.couverts, avant.couverts, " couverts")}${texte} Couverts : ${verdict}.`;
+  const verdict =
+    d.contre && !absent(v.couverts) ? evolution(ici.couverts, avant?.couverts, minuscule(c.avantDit)) : null;
+  if (verdict && avant)
+    texte = `${classement(d, p, v.couverts, avant.couverts, " couverts")}${texte} Couverts : ${verdict}.`;
   const sites =
     parRestaurant(d) && !absent(v.couverts)
       ? (
@@ -458,6 +513,7 @@ export const couverts: Reponseur = async (d) => {
     texte,
     points: [...deux("couverts", "Couverts").slice(verdict ? 1 : 0), ...deux("ticket", "Ticket moyen").slice(0, 1)],
     chiffres: [k("couverts"), k("ticket")],
+    ...(note ? { aSavoir: [note] } : {}),
     liens: [lienPeriode(d, "/ventes", "Voir les ventes", p)],
   });
 };
@@ -1214,12 +1270,25 @@ export const charges: Reponseur = async (d) => {
       aSavoir: manque(r),
       liens: [lienPeriode(d, "/finance/charges", "Voir les charges", p)],
     });
+  // « Mes charges ont-elles augmenté ? » : l'évolution du total d'abord, sauf si des achats manquent d'un côté (C19-178).
+  const bouge =
+    !ligne && !fixes && !variables && /(?<= |^)(?:augmente|baisse|monte|grimpe|(?:en )?hausse)\w*(?= |$)/.test(d.texte);
+  const c = references(d, p);
+  const change =
+    bouge && comparable(r, avant)
+      ? evolution(r.chargesHt, avant.chargesHt, avecDates(minuscule(c.avantDit), c.avant))
+      : null;
+  const sens = !bouge
+    ? ""
+    : change
+      ? `Charges : ${change}. `
+      : "Je ne peux pas dire si le total a bougé : des achats manquent sur une des deux périodes. ";
   return blocChiffres("charges", d, p, {
     ...(fixes ? { titre: "Charges fixes" } : variables ? { titre: "Charges variables" } : {}),
     texte: rows.length
       ? fixes || variables
         ? `${fixesPar}${formatEUR(total!)} HT de charges ${fixes ? "fixes" : "variables"}. La plus grosse : ${minuscule(rows[0]!.label)}, ${formatEUR(Money.of(rows[0]!.amountHt))}.`
-        : `${parCouvert}${seule}${part}${seule || parCouvert ? "Toutes charges : " : ""}${valeur(r.chargesHt)}${seule || parCouvert ? "" : " de charges"}. La plus grosse : ${minuscule(rows[0]!.label)}, ${formatEUR(Money.of(rows[0]!.amountHt))}.`
+        : `${sens}${parCouvert}${seule}${part}${seule || parCouvert ? "Toutes charges : " : ""}${valeur(r.chargesHt)}${seule || parCouvert ? "" : " de charges"}. La plus grosse : ${minuscule(rows[0]!.label)}, ${formatEUR(Money.of(rows[0]!.amountHt))}.`
       : "Aucune charge n'est connue sur cette période.",
     chiffres: rows.length && !fixes && !variables ? [k("chargesHt", true)] : [],
     ...(fixes || variables ? { sources: r.chargesHt.sources } : {}),
@@ -1617,7 +1686,7 @@ export const seuil: Reponseur = async (d) => {
   const connu = !absent(s.breakEvenRevenue);
   // « Combien dois-je vendre par jour » : la période entière du seuil, répartie sur ses jours.
   const parJour =
-    connu && (unJour || /par jour|chaque jour|quotidien|journee/.test(d.texte))
+    connu && (unJour || /par jour|chaque jour|quotidien|journee|jour d ouverture/.test(d.texte))
       ? Money.of(s.breakEvenRevenue.value!).div(nbJours(p.period)).round()
       : null;
   // « Combien de couverts pour être rentable ? » : le seuil, divisé par ce que laisse un couvert.
