@@ -140,6 +140,24 @@ describe("contre-audit", () => {
 });
 
 describe("silence de la nuit", () => {
+  it("alerte du soir dont l'envoi glisse dans la nuit : 7 h, sauf urgence et changement attendu (tour 34)", async () => {
+    process.env.ALTAIR_PUSH_NIGHT = "on";
+    await savePushSubscription(staff, web("soir"));
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-12-22T21:58:00Z") });
+    await alert("Écart du soir", "acces_conserve");
+    await alert("Écart lu", "acces_conserve");
+    await alert("Chambre froide hors plage");
+    await dispatchNotification(db, A.org.id, [staff.userId], { category: "planning", title: "Demain", nightOk: true });
+    // Serveur redémarré à 1 h.
+    vi.setSystemTime(new Date("2026-12-23T00:00:00Z"));
+    expect(await deliverPendingPush()).toEqual({ sent: 2, failed: 0 });
+    expect(sentPushLog.map((x) => x.payload.title).sort()).toEqual(["Chambre froide hors plage", "Demain"]);
+    const [read] = await db.select().from(N).where(eq(N.title, "Écart lu"));
+    await markNotificationsRead(staff, [read!.id]);
+    vi.setSystemTime(new Date("2026-12-23T06:01:00Z"));
+    await deliverPendingPush();
+    expect(sentPushLog.map((x) => x.payload.title).slice(2)).toEqual(["Écart du soir"]);
+  });
   const night = () => {
     process.env.ALTAIR_PUSH_NIGHT = "on";
     vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-12-23T01:10:00Z") });
@@ -851,6 +869,20 @@ describe("e-mails de la nuit (tour 18)", () => {
     vi.setSystemTime(new Date("2026-12-23T06:01:00Z"));
     expect(await deliverOutbox(A.org.id)).toMatchObject({ sent: 1 });
     expect((await mails()).every((m) => m.status === "envoye")).toBe(true);
+  });
+  it("e-mail du soir en échec : son nouvel essai ne sonne pas à 1 h (tour 34)", async () => {
+    at("2026-12-22T21:50:00Z");
+    await alert("Écart du soir", "acces_conserve");
+    await alert("Chambre froide hors plage");
+    await db.update(O).set({ attempts: 2, nextAttemptAt: new Date("2026-12-22T23:55:00Z") });
+    vi.setSystemTime(new Date("2026-12-23T00:00:00Z"));
+    await deliverOutbox(A.org.id);
+    expect((await mails()).map((m) => [m.subject.includes("Écart"), m.status, m.attempts]).sort()).toEqual([
+      [false, "envoye", expect.any(Number)],
+      [true, "en_attente", 0],
+    ]);
+    vi.setSystemTime(new Date("2026-12-23T06:01:00Z"));
+    expect(await deliverOutbox(A.org.id)).toMatchObject({ sent: 1 });
   });
   it("le lien de l'e-mail vers la page de l'alerte la marque comme lue, les autres liens non (tour 29)", async () => {
     await dispatchNotification(db, A.org.id, [staff.userId], {
