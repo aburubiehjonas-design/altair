@@ -176,7 +176,7 @@ export function imageShares(list: string, info: string, pages: number): number[]
 /** Mots d'un texte, normalisés (casse, accents, ponctuation) pour comparer deux textes. */
 export function normalizedWords(text: string): string[] {
   return text
-    .normalize("NFD")
+    .normalize("NFKD")
     .replace(/\p{M}/gu, "")
     .toLowerCase()
     .split(/[^\p{L}\p{N}€$£%.,-]+/u)

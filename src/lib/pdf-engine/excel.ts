@@ -6,6 +6,7 @@ import { pluriel } from "@/lib/format/pluriel";
 import { loadImageSafe } from "@/lib/images/safe-image";
 import { dateSerial, xlsxBook, type BookCell } from "@/lib/reports/xlsx";
 import { contentChecks } from "./office";
+import { readablePlaces } from "./right-to-left";
 import { PdfEngineError, reportStep, runEngine } from "./exec";
 import { assertLang, eraseImages, ocrImageFile, pageForOcr, stem, type Opts, type ToolRun } from "./helpers";
 import { OCR_MAX_PAGES_PER_JOB } from "./limits";
@@ -66,7 +67,7 @@ export async function pdfVersExcel(dir: string, inputs: InputFile[], o: Opts): P
     cwd: dir,
     maxOutputBytes: 256 * 1024 * 1024,
   });
-  const pages: PlacedWord[][] = parseBbox(bbox.stdout.toString("utf8")).map((x) => x.words);
+  const pages: PlacedWord[][] = parseBbox(bbox.stdout.toString("utf8")).map((x) => readablePlaces(x.words));
   const scanned = pages.flatMap((w, i) => (w.length ? [] : [i + 1]));
   if (scanned.length > OCR_MAX_PAGES_PER_JOB)
     throw new PdfEngineError(
