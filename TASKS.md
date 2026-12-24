@@ -1505,5 +1505,5 @@
 ## Finance, audit 360° chantier 19, tour 11 (v0.1103, 24/12/2026)
 - [x] Factures reçues deux fois d'un mois à l'autre, pages sans Pennylane, accès illisibles, biens immobilisés, moyenne des simulations (C19-088 à C19-092)
 
-## Finance, audit 360° chantier 19, tour 12 (v0.1108, 24/12/2026)
+## Finance, audit 360° chantier 19, tour 12 (v0.1102, 24/12/2026)
 - [x] Catégories Pennylane au pluriel, objectifs de coût sur la même base que le réalisé, objectif annuel avec mois sans ventes, seuil du mois en cours, longues listes de factures (C19-093 à C19-098)
