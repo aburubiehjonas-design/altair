@@ -9,9 +9,11 @@ import { PayrollDeductionError, requestAdvance } from "@/lib/services/team/payro
 import { PlanningSignatureError, saveMySignature, signMyPeriod } from "@/lib/services/team/planning-signatures";
 import { SignatureError, signWithMySignature } from "@/lib/services/team/signatures";
 import { TransportError, declareNoPass, submitMyPass } from "@/lib/services/team/transport";
-import { readPassText } from "@/lib/team/transport";
+import { mergeReadPass, passKindLabel, readPassText } from "@/lib/team/transport";
 import { asForm } from "@/lib/web/action-args";
 import { uneSeuleFois } from "@/lib/web/une-seule-fois";
+
+const frDate = (iso: string) => iso.split("-").reverse().join("/");
 
 /** Le salarié dépose un document sur sa fiche (arrêt maladie, pièce d'identité…). */
 export async function uploadMyFileAction(_p: FormState, f: FormData): Promise<FormState> {
@@ -149,10 +151,13 @@ export async function submitMyPassAction(_p: FormState, f: FormData): Promise<Fo
         read = {};
       }
     }
-    const kind = v("kind") || read.kind || "";
-    const amount = v("amount") || read.amount?.replace(".", ",") || "";
-    const coverStart = v("coverStart") || read.coverStart || "";
-    const coverEnd = v("coverEnd") || read.coverEnd || "";
+    const { kind, amount, coverStart, coverEnd } = mergeReadPass(
+      { kind: v("kind"), amount: v("amount"), coverStart: v("coverStart"), coverEnd: v("coverEnd") },
+      read,
+      v("defaultMonth"),
+    );
+    // Lu sur le PDF et différent du formulaire : on le dit, pour que le salarié puisse signaler une erreur.
+    const corrected = kind !== v("kind") || coverStart !== v("coverStart") || coverEnd !== v("coverEnd");
     if (!amount || !coverStart || !coverEnd)
       return { status: "error", message: "Indiquez le prix et les dates de validité écrits sur le justificatif." };
     try {
@@ -169,7 +174,12 @@ export async function submitMyPassAction(_p: FormState, f: FormData): Promise<Fo
           status: "success",
           message: "Envoyé. Le nom lu sur le document ne semble pas être le vôtre : votre responsable vérifiera.",
         };
-      return { status: "success", message: "Envoyé à votre responsable pour vérification." };
+      return {
+        status: "success",
+        message: corrected
+          ? `Envoyé à votre responsable. Lu sur le PDF : ${passKindLabel(kind)}, du ${frDate(coverStart)} au ${frDate(coverEnd)}.`
+          : "Envoyé à votre responsable pour vérification.",
+      };
     } catch (e) {
       if (e instanceof TransportError || e instanceof PermissionDeniedError)
         return { status: "error", message: e.message };

@@ -9,6 +9,7 @@ import { canGive } from "@/lib/services/administratif/administratif-dossier";
 import { listAdminShares } from "@/lib/services/administratif/administratif-share";
 import { pluriel } from "@/lib/format/pluriel";
 import { Alert, Badge, Card, CardTitle, EmptyState } from "@/components/ui/primitives";
+import { PhoneMore } from "@/components/ui/phone-more";
 import { loadScope } from "../../scope-data";
 import { pickEstablishment } from "../../rh/rh-shell";
 import { AdminShell, IconTile, ProgressBadge, ProgressBar, linkButton } from "../admin-shell";
@@ -122,25 +123,27 @@ export default async function ControlesPage({
           {!shares.length ? (
             <p className="text-sm text-muted">Aucun accès donné pour l&apos;instant.</p>
           ) : (
-            <ul className="divide-y divide-border text-sm">
-              {shares.map((x) => (
-                <li
-                  key={x.id}
-                  className="flex flex-wrap items-center justify-between gap-2 py-2.5"
-                  data-share={x.state}
-                >
-                  <span className="min-w-0">
-                    <span className="block font-medium">{x.title}</span>
-                    <span className="block text-xs text-muted">
-                      Donné le {dt(x.createdAt)} par {x.createdByName}
-                      {x.label ? ` à ${x.label}` : ""} · {pluriel(x.accessCount, "ouverture")}
-                      {x.lastAccessAt ? `, dernière le ${dt(x.lastAccessAt)}` : ""}
+            <PhoneMore count={shares.length} step={3}>
+              <ul className="divide-y divide-border text-sm">
+                {shares.map((x) => (
+                  <li
+                    key={x.id}
+                    className="flex flex-wrap items-center justify-between gap-2 py-2.5"
+                    data-share={x.state}
+                  >
+                    <span className="min-w-0">
+                      <span className="block font-medium">{x.title}</span>
+                      <span className="block text-xs text-muted">
+                        Donné le {dt(x.createdAt)} par {x.createdByName}
+                        {x.label ? ` à ${x.label}` : ""} · {pluriel(x.accessCount, "ouverture")}
+                        {x.lastAccessAt ? `, dernière le ${dt(x.lastAccessAt)}` : ""}
+                      </span>
                     </span>
-                  </span>
-                  <Badge tone={x.state === "actif" ? "success" : "neutral"}>{STATE[x.state]}</Badge>
-                </li>
-              ))}
-            </ul>
+                    <Badge tone={x.state === "actif" ? "success" : "neutral"}>{STATE[x.state]}</Badge>
+                  </li>
+                ))}
+              </ul>
+            </PhoneMore>
           )}
         </Card>
       )}

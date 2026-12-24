@@ -1,5 +1,6 @@
 "use server";
 import { uneSeuleFois } from "@/lib/web/une-seule-fois";
+import { changedByOther } from "@/lib/services/core/edit-conflict";
 import { revalidatePath } from "next/cache";
 import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
@@ -64,6 +65,12 @@ export async function editDocumentAction(_p: FormState, f: FormData): Promise<Fo
   f = asForm(f);
   const s = await requirePage("documents.manage");
   try {
+    const other = await changedByOther(
+      s.ctx,
+      { entityType: "document", entityId: str(f, "id"), action: "document.update" },
+      f,
+    );
+    if (other) return { status: "error", message: other };
     await editDocument(s.ctx, str(f, "id"), {
       title: str(f, "title"),
       party: str(f, "party"),

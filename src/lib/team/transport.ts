@@ -494,6 +494,9 @@ const pct = (f: string) => `${toDecimal(f, "coefficient").times(100).toDecimalPl
 
 /* ------------------------------------------------------------------ Lecture d'un justificatif (texte) */
 
+/** Abonnement proposé d'avance dans Mon espace. */
+export const DEFAULT_PASS_KIND: PassKind = "navigo_mois";
+
 /**
  * Pré-remplissage depuis le texte d'un justificatif (PDF texte d'Île-de-France Mobilités, facture SNCF…). Ne valide
  * jamais rien : il propose des valeurs que la personne habilitée confirme. Renvoie seulement ce qui est lu sans doute.
@@ -529,6 +532,28 @@ export function readPassText(text: string): {
   const holder = t.match(/titulaire\s*:?\s*([A-ZÀ-Ü][A-Za-zÀ-ü' -]{2,60}?)(?=\s{1}(?:n°|né|date|du|carte|$))/i);
   if (holder) out.holder = holder[1]!.trim();
   return out;
+}
+
+/**
+ * Dépôt par le salarié : ce que le PDF dit remplace les valeurs déjà posées par le formulaire (Navigo mois, mois en cours),
+ * jamais celles que le salarié a changées. Sans cela, une attestation annuelle partait avec les dates du mois en cours,
+ * et tout le prix de l'année tombait sur un seul mois. `defaultMonth` : le mois proposé par la page (« 2026-12 »).
+ */
+export function mergeReadPass(
+  typed: { kind: string; amount: string; coverStart: string; coverEnd: string },
+  read: ReturnType<typeof readPassText>,
+  defaultMonth: string,
+) {
+  const known = /^\d{4}-\d{2}$/.test(defaultMonth);
+  const untouched =
+    known && typed.coverStart === `${defaultMonth}-01` && typed.coverEnd === monthLast(defaultMonth) && !!read.coverEnd;
+  const kindUntouched = !typed.kind || typed.kind === DEFAULT_PASS_KIND;
+  return {
+    kind: (kindUntouched && read.kind) || typed.kind || "",
+    amount: typed.amount || read.amount?.replace(".", ",") || "",
+    coverStart: untouched ? read.coverStart! : typed.coverStart || read.coverStart || "",
+    coverEnd: untouched ? read.coverEnd! : typed.coverEnd || read.coverEnd || "",
+  };
 }
 
 /**

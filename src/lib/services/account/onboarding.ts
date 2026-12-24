@@ -9,6 +9,7 @@
  *   par le responsable. NIR et IBAN vérifiés puis chiffrés comme à la saisie du responsable. Les responsables de
  *   l'établissement sont prévenus (« fiche complétée, à vérifier ») et tout est inscrit au journal.
  */
+import { contactInputError } from "@/lib/contact";
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
@@ -139,6 +140,8 @@ export async function completeMyFile(ctx: AccessContext, input: z.input<typeof s
   if (!me) throw new TeamError("Votre compte n'est relié à aucune fiche salarié.");
   if (me.archivedAt) throw new TeamError("Votre fiche est close : adressez-vous à votre responsable.");
   const v = selfFillSchema.parse(input);
+  const wrong = contactInputError(v);
+  if (wrong) throw new TeamError(wrong);
   const set: Record<string, unknown> = {};
   const filled: string[] = [];
   for (const f of [
