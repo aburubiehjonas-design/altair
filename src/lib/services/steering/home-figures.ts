@@ -3,7 +3,7 @@
  * argent »), pack Finance, filtrage par organisation et contrôle de chaque établissement dans les services appelés. Aucun
  * calcul financier nouveau : mêmes services, même comparaison que « Mon argent », donc les mêmes montants à période égale.
  */
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq, inArray, min } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import type { PackCode } from "@/lib/modules/packs";
@@ -27,6 +27,7 @@ import {
   lastSalesDay,
   lateSales,
   monthLanding,
+  withoutLastYear,
   tileChange,
   tileValue,
   wholeEuros,
@@ -69,7 +70,7 @@ export async function homeFigures(
   const month = monthOf(today);
   // Six semaines pour reconnaître les jours de fermeture, et tout le mois en cours.
   const recent: Period = { from: [addDaysIso(today, -43), month.from].sort()[0]!, to: today };
-  const [cur, prev, rows, forecast, goals, thresholds] = await Promise.all([
+  const [cur, prev, rows, forecast, goals, thresholds, first] = await Promise.all([
     getOperatingResult(ctx, establishmentIds, period, dbx),
     getOperatingResult(ctx, establishmentIds, previous, dbx),
     dailyActuals(ctx, establishmentIds, recent, dbx),
@@ -77,6 +78,7 @@ export async function homeFigures(
     revenueForecast(ctx, establishmentIds, month, dbx),
     monthGoals(ctx, establishmentIds, month.from, dbx),
     laborAlertThresholds(ctx, establishmentIds, today, dbx),
+    firstSales(ctx, establishmentIds, dbx),
   ]);
   const now = moneyCards(cur, NO_LOSS),
     before = moneyCards(prev, NO_LOSS);
@@ -93,13 +95,15 @@ export async function homeFigures(
     const ref = addDaysIso(last.date, -364);
     // Les mêmes restaurants des deux côtés : un restaurant sans ventes ce jour-là ne fausse pas l'évolution.
     const lastYear = await dailyActuals(ctx, last.establishmentIds, { from: ref, to: ref }, dbx);
+    // L'un d'eux n'a rien vendu ce jour-là l'an dernier (pas encore ouvert, fermé) : la hausse ne voudrait rien dire.
+    const comparable = new Set(lastYear.map((r) => r.establishmentId)).size === last.establishmentIds.length;
     const partial = last.establishmentIds.length < establishmentIds.length;
     tiles.push({
       key: "ca-jour",
       label: last.date === addDaysIso(today, -1) ? "Ventes d'hier" : `Ventes du ${frDate(last.date, "jour")}`,
       figure: last.figure,
       second: null,
-      change: tileChange(last.figure, dayFigure(lastYear, ref, meta)),
+      change: comparable ? tileChange(last.figure, dayFigure(lastYear, ref, meta)) : null,
       note: partial ? `${pluriel(last.establishmentIds.length, "restaurant")} sur ${establishmentIds.length}` : null,
       alert: false,
       href: `/finance/mon-argent?e=${e}&from=${last.date}&to=${last.date}`,
@@ -125,14 +129,22 @@ export async function homeFigures(
     : establishmentIds.length === 1
       ? `ventes reçues jusqu'au ${frDate(lateOnes[0]!.until, "court")}`
       : `ventes en retard pour ${pluriel(lateOnes.length, "restaurant")} sur ${establishmentIds.length}`;
+  // Ouvert après le début de la période comparée : le total de l'an dernier est incomplet, la hausse serait fausse.
+  const young = withoutLastYear(first, previous);
+  const youngNote = !young.length
+    ? null
+    : establishmentIds.length === 1
+      ? "moins d'un an de ventes"
+      : `moins d'un an de ventes pour ${pluriel(young.length, "restaurant")} sur ${establishmentIds.length}`;
+  const alone = !!late || young.length > 0;
   const monthName = frDate(period.from, "mois");
   tiles.push({
     key: "ca-mois",
     label: `Ventes ${deMois(monthName)}`,
     figure: revenue,
     second: null,
-    change: late ? null : tileChange(revenue, card(before, "revenue").amount),
-    note: late,
+    change: alone ? null : tileChange(revenue, card(before, "revenue").amount),
+    note: late ?? youngNote,
     alert: !!late,
     href: money,
   });
@@ -144,7 +156,7 @@ export async function homeFigures(
     label: "Résultat estimé",
     figure: profit.amount,
     second: profit.share,
-    change: gap || late ? null : tileChange(profit.amount, card(before, "profit").amount),
+    change: gap || alone ? null : tileChange(profit.amount, card(before, "profit").amount),
     // Un résultat calculé sans les salaires ou sans toutes les factures est trop beau : la tuile le dit.
     note: late ? "ventes incomplètes" : gap ? "factures d'achat incomplètes" : resultCaveat(cur),
     alert: !late && profit.amount.value !== null && Money.of(profit.amount.value).isNegative(),
@@ -175,16 +187,20 @@ export async function homeFigures(
   const limit = commonThreshold(establishmentIds, thresholds);
   const over = limit !== null && pay.share?.value != null && toDecimal(pay.share.value).gt(toDecimal(limit));
   tiles.push(
-    ratioTile("salaires", "Masse salariale", pay, late ? null : card(before, "payroll"), {
+    ratioTile("salaires", "Masse salariale", pay, alone ? null : card(before, "payroll"), {
       href: `/finance/masse-salariale?${q}`,
       alert: over && !late,
-      note: limit === null ? null : `seuil ${tileValue({ ...pay.share!, value: trim(limit) })}`,
+      note: late
+        ? "ventes incomplètes"
+        : limit === null
+          ? null
+          : `seuil ${tileValue({ ...pay.share!, value: trim(limit) })}`,
     }),
-    ratioTile("achats", "Achats", card(now, "purchases"), gap || late ? null : card(before, "purchases"), {
+    ratioTile("achats", "Achats", card(now, "purchases"), gap || alone ? null : card(before, "purchases"), {
       href: money,
-      note: gap ? "factures incomplètes" : null,
+      note: late ? "ventes incomplètes" : gap ? "factures incomplètes" : null,
     }),
-    primeTile(cur, gap || late ? null : prev, money),
+    primeTile(cur, gap || alone ? null : prev, money),
   );
 
   /* Fin de mois */
@@ -289,6 +305,21 @@ function primeTile(cur: OperatingResult, prev: OperatingResult | null, href: str
     alert: false,
     href,
   };
+}
+
+/** Premier jour de vente connu de chaque restaurant ; un restaurant sans aucune vente est absent. */
+async function firstSales(ctx: AccessContext, ids: string[], dbx: DB): Promise<Map<string, string>> {
+  const S = schema.salesEntries;
+  const one = async (id: string) =>
+    (
+      await dbx
+        .select({ first: min(S.businessDate) })
+        .from(S)
+        .where(and(eq(S.organizationId, ctx.organizationId), eq(S.establishmentId, id)))
+    )[0]?.first ?? null;
+  // Un restaurant à la fois : PostgreSQL lit alors la première ligne de l'index au lieu de toutes les ventes.
+  const found = await Promise.all(ids.map(async (id) => [id, await one(id)] as const));
+  return new Map(found.flatMap(([id, d]) => (d ? [[id, String(d)] as const] : [])));
 }
 
 /** Objectif de CA HT du mois, additionné ; null si un seul des restaurants n'en a pas (une somme partielle tromperait). */

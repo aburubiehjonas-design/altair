@@ -7,6 +7,7 @@
 import { pluriel } from "@/lib/format/pluriel";
 import { and, asc, desc, eq, inArray, isNull, or, sql } from "drizzle-orm";
 import { readableLevels } from "@/lib/business-docs/rules";
+import { chiffresTelephone } from "@/lib/format/sans-accent";
 import { contientCode, contientMots } from "@/lib/db/contient";
 import { contentMatches } from "@/lib/services/administratif/administratif-contenu";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
@@ -76,6 +77,11 @@ const ORDER_STATE: Record<string, string> = {
   cancelled: "annulée",
 };
 const frDate = (iso: string) => iso.split("-").reverse().join("/");
+/** Montant tapé avec ses centimes (« 1 593,95 », « 185.26 € »), au format de la base ; null pour tout autre texte. */
+export const montantCherche = (q: string): string | null => {
+  const m = /^(\d{1,3}(?:[ .]\d{3})+|\d{1,8})[.,](\d{2})\s*€?$/.exec(q.trim());
+  return m ? `${m[1]!.replace(/\D/g, "")}.${m[2]}` : null;
+};
 /** Motif ILIKE sûr : %, _ et \ sont échappés. */
 export const likePattern = (term: string) => `%${term.replace(/[%_\\]/g, (x) => `\\${x}`)}%`;
 
@@ -102,6 +108,9 @@ export async function globalSearch(
           sql`, `,
         )})`
       : sql`false`;
+  const telephone = chiffresTelephone(q);
+  const siret = /^\d{14}$/.test(q.replace(/\s/g, "")) ? q.replace(/\s/g, "") : null;
+  const montant = montantCherche(q);
   const limit = family ? SEARCH_FAMILY_LIMIT : SEARCH_LIMIT;
   const tasks: Promise<SearchGroup | null>[] = [];
   /** Un résultat de plus que ce qui est affiché : c'est ainsi qu'on sait qu'il y en a d'autres. */
@@ -148,7 +157,19 @@ export async function globalSearch(
       dbx
         .select({ id: s.id, name: s.name, contact: s.contactName, archived: s.archivedAt })
         .from(s)
-        .where(and(eq(s.organizationId, org), contientMots([s.name, s.contactName], q)))
+        .where(
+          and(
+            eq(s.organizationId, org),
+            or(
+              contientMots([s.name, s.contactName, s.email, s.orderEmail, s.city, s.siret, s.customerRef], q),
+              // Fournisseurs saisis à la main : leur téléphone garde ses espaces, on compare les chiffres.
+              telephone.length >= 4
+                ? sql`regexp_replace(${s.phone}, '\\D', '', 'g') LIKE ${`%${telephone}%`}`
+                : undefined,
+              siret ? eq(sql`regexp_replace(${s.siret}, '\\D', '', 'g')`, siret) : undefined,
+            ),
+          ),
+        )
         .orderBy(sql`${s.archivedAt} is not null`, asc(s.name))
         .limit(max)
         .then((rows) => ({
@@ -381,7 +402,11 @@ export async function globalSearch(
             eq(P.organizationId, org),
             estIn(P.establishmentId),
             isNull(P.cancelledAt),
-            contientMots([P.invoiceNumber, S.name], q),
+            or(
+              contientMots([P.invoiceNumber, S.name], q),
+              // Une ligne de banque à retrouver : « 185,26 » cherche le montant exact, hors taxes ou toutes taxes comprises.
+              montant ? or(eq(P.totalTtc, montant), eq(P.totalHt, montant)) : undefined,
+            ),
           ),
         )
         .orderBy(desc(P.invoiceDate))
