@@ -45,6 +45,13 @@ export function produitVendu(texte: string): string | null {
   return famille && !PAS_UN_PRODUIT.has(famille) ? famille : null;
 }
 
+const NOM_SEUL = new RegExp(`^${NOM}(?= |$)`);
+/** Le nom de produit au début d'un morceau de phrase, sans la période ni la suite ; `null` si ce n'en est pas un. */
+export function nomDeProduit(texte: string): string | null {
+  const nom = NOM_SEUL.exec(texte)?.[1];
+  return nom && !PAS_UN_PRODUIT.has(nom.split(" ")[0]!) ? nom : null;
+}
+
 /** « Plus de vin ou de bière » : chaque produit nommé après le premier a droit à sa réponse. */
 export function produitsVendus(texte: string): string[] {
   const premier = produitVendu(texte);

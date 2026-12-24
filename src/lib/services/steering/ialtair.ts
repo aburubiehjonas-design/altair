@@ -16,10 +16,20 @@ import {
 } from "@/lib/auth/permissions";
 import { DomainError, NotFoundError, isMalformedId } from "@/lib/errors";
 import { INTENTION, INTENTIONS, lireQuestion, type IntentionId } from "@/lib/ialtair/intentions";
-import { lirePeriode, nbJours, periodeImpossible, type PeriodeLue } from "@/lib/ialtair/periode";
+import {
+  lirePeriode,
+  nbJours,
+  periodeImpossible,
+  periodeParDefaut,
+  periodeRelative,
+  seulementPeriode,
+  type PeriodeLue,
+} from "@/lib/ialtair/periode";
+import { achatDemande, chezQui, produitDeSuite, stockDemande } from "@/lib/ialtair/filtres";
 import { peutDemander } from "@/lib/ialtair/droits";
 import {
   documentDemande,
+  canalDemande,
   heuresDUnePersonne,
   lieuDemande,
   nonPrisEnCompte,
@@ -90,7 +100,12 @@ const REPONSEURS: Partial<Record<IntentionId, (d: DemandeVue) => Promise<Bloc | 
 
 /** Question suivante la plus naturelle après un sujet. */
 const SUITES: Partial<Record<IntentionId, readonly string[]>> = {
-  ca: ["Et la semaine dernière ?", "Quel est mon ticket moyen ?", "Quels sont les produits les plus vendus ?"],
+  ca: [
+    "Et la semaine dernière ?",
+    "Quel est mon ticket moyen ?",
+    "Quels sont les produits les plus vendus ?",
+    "Et le mois dernier ?",
+  ],
   couverts: ["Et le mois dernier ?", "Quelle est la part du midi et du soir ?"],
   ventes_detail: ["Quel est mon meilleur jour de la semaine ?", "Quels sont les produits les plus vendus ?"],
   meilleures_ventes: ["Quels plats rapportent le plus ?", "Et le mois dernier ?"],
@@ -102,6 +117,8 @@ const SUITES: Partial<Record<IntentionId, readonly string[]>> = {
   charges: ["Quel est mon résultat estimé ?", "Quelles factures dois-je payer ?"],
   tresorerie: ["Quelles factures dois-je payer ?", "Quel CA est prévu la semaine prochaine ?"],
   a_payer: ["Combien ai-je en banque ?", "Combien ai-je acheté ce mois-ci ?"],
+  tva: ["Quel est mon CA du mois ?", "Et le mois dernier ?"],
+  paiements: ["Quel est mon ticket moyen ?", "Et la semaine dernière ?"],
   prevision_ca: ["Propose un planning pour la semaine prochaine", "Où en est mon objectif du mois ?"],
   objectif: ["Quel CA est prévu cette semaine ?", "Comment améliorer ma rentabilité ?"],
   seuil: ["Quelles sont mes plus grosses charges ?", "Quel est mon résultat estimé ?"],
@@ -214,8 +231,23 @@ export function separerComparaison(texte: string): { principal: string; contre: 
   // « par rapport au 1er au 15 octobre » : la plage a perdu son « du » dans « au ».
   if (m && m[1]) return { principal: m[1], contre: /^\d\w* (?:\w+ )?au \d/.test(m[2]!) ? `du ${m[2]!}` : m[2]! };
   const c = /^(?:compare|comparer|comparaison)(?: moi)? (.*?) (?:et|avec|a|au) (.+)$/.exec(texte);
-  return c ? { principal: c[1]!, contre: c[2]! } : { principal: texte, contre: null };
+  if (c) return { principal: c[1]!, contre: c[2]! };
+  // « On fait plus que l'an dernier ? », « mieux qu'en novembre » : la période après « que » est celle à laquelle comparer.
+  const q = QUE.exec(texte);
+  return q ? { principal: q[1]!, contre: q[2]! } : { principal: texte, contre: null };
 }
+const TEMPS =
+  "an|annee|semaine|mois|trimestre|hier|avant hier|veille|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre|\\d{1,4}";
+const QUE = new RegExp(
+  `^(.*(?<= |^)(?:plus|moins|mieux|autant|pire|aussi bien|meilleure?s?)(?: [a-z]+){0,4}) (?:que|qu) ((?:(?:l|le|la|les|en|au|a|d|pendant|celui|celle|ceux|du|de) )*(?:meme )?(?:${TEMPS})(?= |$).*)$`,
+);
+/** Sans période écrite, la période en cours de même nature que celle à laquelle on compare. */
+const EN_FACE: Partial<Record<PeriodeLue["nature"], string>> = {
+  jour: "hier",
+  semaine: "cette semaine",
+  mois: "ce mois",
+  annee: "cette annee",
+};
 
 /** L'établissement nommé dans la question (nom entier, ou mot qui n'appartient qu'à lui) ; retiré de la phrase lue. */
 export function trouverSite(
@@ -283,6 +315,20 @@ async function repondreSujet(id: IntentionId, d: DemandeVue): Promise<Bloc[]> {
   const ignores = nonPrisEnCompte(d.texte, id);
   return ignores.length ? blocs.map((b, i) => (i ? b : sansPrecision(b, ignores))) : blocs;
 }
+/** Sujets qui se répondent aussi pour un seul produit, avec la tournure qui le demande. */
+const MEME_QUESTION: Partial<Record<IntentionId, string>> = {
+  ca: "ventes de",
+  meilleures_ventes: "ventes de",
+  ventes_detail: "ventes de",
+  achats: "achats de",
+  stock: "stock de",
+  prix_produit: "prix du",
+};
+const CHEZ_UN_FOURNISSEUR = new Set<IntentionId>(["achats", "a_payer", "livraisons"]);
+/** La question vise un produit, un endroit, un service, un canal ou un fournisseur, et non le total. */
+const precise = (texte: string): boolean =>
+  [lieuDemande, serviceDemande, canalDemande, achatDemande, stockDemande, chezQui].some((f) => f(texte) !== null) ||
+  produitsVendus(texte).length > 0;
 /** Le chiffre donné est un total : la réponse écrit ce qu'elle n'a pas su séparer. */
 const sansPrecision = (b: Bloc, mots: readonly string[]): Bloc =>
   b.certitude === "absente"
@@ -306,7 +352,24 @@ export async function repondre(
   const today = todayParis(now);
   const tousSites = (await listEstablishments(ctx)).map((r) => ({ id: r.e.id, name: r.e.name }));
   const site = trouverSite(normaliser(brut), tousSites);
-  const l = lireQuestion(site.texte || brut);
+  let l = lireQuestion(site.texte || brut);
+  if (avant && l.suite && l.intentions.length && seulementPeriode(l.texte)) l = { ...l, intentions: [], autres: [] };
+  // « Et la semaine d'avant ? » part de la période de la réponse précédente.
+  const base =
+    avant && (!l.intentions.length || l.devine)
+      ? avant.periode
+        ? lirePeriode(avant.periode, today, INTENTION[avant.sujets[0]!]?.sens === "futur")
+        : periodeParDefaut(INTENTION[avant.sujets[0]!]?.defaut ?? "mois", today)
+      : null;
+  const relative = base && periodeRelative(l.texte, base);
+  // « Et le vin ? », « et le midi ? » après une réponse : la même question, sur ce mot.
+  if (avant && l.suite && !relative && lirePeriode(l.texte, today) === null) {
+    const s = avant.sujets.find((x) => MEME_QUESTION[x]);
+    const nom = s && (!l.intentions.length || l.devine) && !precise(l.texte) ? produitDeSuite(l.texte) : null;
+    const chez = chezQui(l.texte) !== null && avant.sujets.some((x) => CHEZ_UN_FOURNISSEUR.has(x));
+    if (nom || chez || (!l.intentions.length && precise(l.texte)))
+      l = { ...l, intentions: [...avant.sujets], autres: [], texte: nom ? `${MEME_QUESTION[s!]} ${nom}` : l.texte };
+  }
   const fin = (blocs: Bloc[], suites: readonly string[], contexte: Contexte | null = avant): Reponse => ({
     v: 1,
     blocs,
@@ -421,7 +484,7 @@ export async function repondre(
 
   // Sujets, période et établissement ; « et la semaine dernière ? » reprend ce qui n'est pas redit.
   const { principal, contre } = separerComparaison(l.texte);
-  const aPeriode = lirePeriode(principal, today) !== null;
+  const aPeriode = !!relative || lirePeriode(principal, today) !== null;
   let sujets: IntentionId[] = dansDocuments
     ? ["documents"]
     : !l.intentions.length && quantiteVendue(l.texte)
@@ -429,7 +492,17 @@ export async function repondre(
       : l.intentions;
   const reprend = !!avant && (l.suite || !sujets.length) && (aPeriode || !!site.id || site.tous || sujets.length > 0);
   if (!sujets.length && reprend) sujets = avant!.sujets;
-  const textePeriode = aPeriode ? principal : reprend ? (avant!.periode ?? null) : null;
+  const face = contre ? lirePeriode(contre, today) : null;
+  const deduite = !aPeriode && !(reprend && avant!.periode) && face ? (EN_FACE[face.nature] ?? null) : null;
+  const textePeriode = relative
+    ? relative
+    : aPeriode
+      ? principal
+      : reprend && avant!.periode
+        ? avant!.periode
+        : deduite;
+  // « CA des desserts hier », puis « et la semaine dernière ? » : la seconde question porte toujours sur les desserts.
+  const garde = reprend && !l.intentions.length && !precise(l.texte) ? (avant!.precision ?? null) : null;
   const choisi = site.id ?? (site.tous ? null : reprend ? avant!.etablissement : null);
   const sites = choisi && tousSites.some((s) => s.id === choisi) ? tousSites.filter((s) => s.id === choisi) : tousSites;
 
@@ -465,8 +538,14 @@ export async function repondre(
     );
   if (sujets[0] === "capacites") return fin([capacites(ctx, vue.view)], propose());
 
-  const lire = (texte: string | null, sujet: IntentionId) =>
-    texte ? lirePeriode(texte, today, INTENTION[sujet].sens === "futur") : null;
+  const lire = (texte: string | null, sujet: IntentionId): PeriodeLue | null => {
+    if (!texte) return null;
+    const lue = lirePeriode(texte, today, INTENTION[sujet].sens === "futur");
+    // « Solde au 15 novembre » demandé en décembre : le mois passé, et non dans onze mois.
+    const passee =
+      lue && sujet === "tresorerie" && lue.entiere.from > addDaysIso(today, 183) ? lirePeriode(texte, today) : null;
+    return passee ?? (lue && deduite ? { ...lue, parDefaut: true } : lue);
+  };
   const blocs = await Promise.all(
     sujets.map(async (id): Promise<Bloc[]> => {
       const i = INTENTION[id];
@@ -500,7 +579,8 @@ export async function repondre(
           total: tousSites.length,
           today,
           now,
-          texte: dansDocuments ? ecrit : l.texte,
+          texte: dansDocuments ? ecrit : garde ? `${l.texte} ${garde}` : l.texte,
+          ecrit: garde ? `${ecrit} ${garde}` : ecrit,
           periode,
           contre: periode ? reference(periode, contre, today) : null,
           packs: vue.view.packs,
@@ -529,13 +609,24 @@ export async function repondre(
       }
     }),
   );
-  const suites = uniquesTexte([...proches().slice(0, l.incertain ? 2 : 1), ...sujets.flatMap((s) => SUITES[s] ?? [])])
-    .filter((q) => lireQuestion(q).intentions.every((x) => sujetPermis(ctx, vue.view, x) === "oui"))
+  const suites = uniquesTexte([
+    ...(garde || relative ? [] : proches()).slice(0, l.incertain ? 2 : 1),
+    ...sujets.flatMap((s) => SUITES[s] ?? []),
+  ])
+    .filter((q) => {
+      const x = lireQuestion(q);
+      if (x.texte === l.texte || x.intentions.some((i) => sujetPermis(ctx, vue.view, i) !== "oui")) return false;
+      // « Et la semaine dernière ? » n'est pas une suite quand la réponse porte déjà sur la semaine dernière.
+      const autre = x.intentions.length ? null : lirePeriode(x.texte, today);
+      const lue = sujets[0] ? lire(textePeriode, sujets[0]) : null;
+      return !autre || autre.entiere.from !== lue?.entiere.from || autre.entiere.to !== lue.entiere.to;
+    })
     .slice(0, l.autres.length ? 4 : 3);
   const gardes = sujets.filter((s) => !SANS_SUITE.has(s));
   return fin(blocs.flat(), suites, {
     sujets: gardes,
     periode: textePeriode,
+    precision: precise(l.texte) ? l.texte : garde,
     etablissement: sites.length === 1 && tousSites.length > 1 ? sites[0]!.id : null,
   });
 }

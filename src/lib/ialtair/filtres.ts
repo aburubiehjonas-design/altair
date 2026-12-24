@@ -1,0 +1,136 @@
+/**
+ * Ce qu'une question d'achat ou de stock vise (IA.LTAIR) : un fournisseur (« chez Metro »), une famille (« en viande ») ou un
+ * produit (« il me reste du beurre ? »). Sans ce filtre, le total de tous les achats répondrait à la place, sans le dire.
+ */
+import { correspond, nomDeProduit } from "./precision";
+import { normaliser } from "./texte";
+
+const DE = "(?:des|du|de la|de l|de|d)";
+const ACHETER = "(?:achetee?s?|acheter|depensee?s?|depenser|commandee?s?|payee?s?|coutee?s?)";
+
+const ACHAT = [
+  // « combien j'ai dépensé en viande », « combien on a acheté de poisson »
+  new RegExp(`(?<= |^)${ACHETER} (?:combien |plus |beaucoup )?(?:en |pour (?:le |la |les |l )?|${DE} )(.+)$`),
+  // « achats de viande », « dépenses en boissons », « budget viande »
+  new RegExp(`(?<= |^)(?:achats?|depenses?|factures?|budget)(?: ht| ttc)? (?:en |${DE} )(.+)$`),
+  // « combien de viande j'ai achetée »
+  new RegExp(`(?<= |^)combien ${DE} (.+?)(?= .*${ACHETER})`),
+];
+const STOCK = [
+  new RegExp(`(?<= |^)rest(?:e|ent)(?: t il| t elle)?(?: encore)?(?: combien)?(?: assez)? ${DE} (.+)$`),
+  new RegExp(`(?<= |^)combien ${DE} (.+?)(?= (?:il |me |nous |en )*(?:reste|stock))`),
+  new RegExp(`(?<= |^)(?:stocks?|quantites?) (?:actuel(?:le)? )?${DE} (.+)$`),
+  new RegExp(
+    `(?<= |^)(?:ai je|a t on|j ai|on a|avons nous|y a t il|il y a) (?:encore |assez |toujours |plus )+${DE} (.+)$`,
+  ),
+];
+/** Mots génériques : « stock de produits », « achats de marchandises » portent sur tout. */
+const TOUT =
+  /^(?:produits?|articles?|marchandises?|matieres?|stocks?|fournisseurs?|fournitures?|choses?|trucs?|inventaires?|securite|alerte|depart|depense|total|cote|valeur|cuisine|bar|salle|reserve|quoi|combien)$/;
+
+const premier = (motifs: readonly RegExp[], texte: string): string | null => {
+  for (const re of motifs) {
+    const brut = re.exec(texte)?.[1];
+    const nom = brut ? nomDeProduit(brut) : null;
+    if (nom && !TOUT.test(nom.split(" ")[0]!)) return nom;
+  }
+  return null;
+};
+/** « dépensé en viande » donne « viande » ; `null` si la question porte sur tous les achats. */
+export const achatDemande = (texte: string) => premier(ACHAT, texte);
+/** « il me reste du beurre ? » donne « beurre » ; `null` si la question porte sur tout le stock. */
+export const stockDemande = (texte: string) => premier(STOCK, texte);
+
+/** Familles que les factures ne nomment pas toujours : « viande » retrouve « Bœuf haché », que rien ne range en viandes. */
+const FAMILLES: readonly [demande: RegExp, produits: RegExp][] = [
+  [
+    /^(?:viandes?|boucherie)$/,
+    /boeuf|veau|agneau|porc|poulet|volaille|canard|dinde|steak|entrecote|bavette|onglet|saucisse|lardon|jambon|bacon|viande|chorizo|magret|merguez|cotes? de (?:boeuf|porc|veau)/,
+  ],
+  [/^volailles?$/, /poulet|volaille|canard|dinde|pintade|caille|magret/],
+  [
+    /^(?:poissons?|poissonnerie|fruits de mer|maree)$/,
+    /poisson|saumon|cabillaud|thon|bar de ligne|dorade|daurade|truite|sole|merlu|colin|lieu noir|crevette|gambas|moule|huitre|calamar|poulpe|saint jacques/,
+  ],
+  [
+    /^(?:legumes?|primeurs?|fruits et legumes)$/,
+    /legume|tomate|oignon|salade|carotte|pommes? de terre|courgette|aubergine|poivron|champignon|ail|echalote|haricot|epinard|concombre|poireau|chou|avocat|radis|brocoli|batavia|laitue|roquette/,
+  ],
+  [
+    /^fruits?$/,
+    /fruit|pommes?(?!s| de terre)|poire|banane|fraise|framboise|citron|orange|mangue|ananas|raisin|melon|peche|abricot/,
+  ],
+  [
+    /^(?:cremerie|produits? laitiers?|laitages?|fromages?)$/,
+    /lait|creme|beurre|fromage|yaourt|mozzarella|parmesan|comte|emmental|chevre|mascarpone|camembert|brie|reblochon|burrata|feta/,
+  ],
+  [
+    /^(?:alcools?|spiritueux)$/,
+    /vin|biere|rhum|vodka|gin|whisky|champagne|pastis|tequila|cognac|liqueur|cidre|prosecco|aperol|martini/,
+  ],
+];
+const mot = (re: RegExp) => new RegExp(`(?<= |^)(?:${re.source})(?:s|x)?(?= |$)`);
+
+export interface LigneAchetee {
+  nom: string;
+  famille: string | null;
+  categorie: string;
+}
+/** La ligne porte-t-elle ce qui est demandé : par son nom, sa famille, sa catégorie (boissons, nourriture) ou un produit connu ? */
+export function ligneCorrespond(l: LigneAchetee, demande: string): boolean {
+  if (correspond(l.nom, demande) || correspond(l.famille, demande)) return true;
+  if (/^boissons?$/.test(demande)) return l.categorie === "beverage";
+  if (/^(?:nourriture|alimentation|alimentaire|food)$/.test(demande)) return l.categorie === "food";
+  const nom = normaliser(l.nom);
+  return FAMILLES.some(([d, produits]) => d.test(demande) && mot(produits).test(nom));
+}
+/** « viande », « boissons » : une famille, retrouvée par les noms de produits ; « beurre » : un produit. */
+export const estFamille = (demande: string) =>
+  /^(?:boissons?|nourriture|alimentation|alimentaire|food)$/.test(demande) || FAMILLES.some(([d]) => d.test(demande));
+
+/** « Et le vin ? » : le produit seul, après une question de ventes, d'achats, de stock ou de prix. */
+export const produitDeSuite = (texte: string): string | null => {
+  const nom =
+    /^(?:et|puis) (?:(?:pour|en|avec|sur|du|des|de la|de l|de|d) )?(?:(?:le|la|les|l|mes|mon|ma) )?(.+)$/.exec(
+      texte,
+    )?.[1];
+  const lu = nom ? nomDeProduit(nom) : null;
+  return lu && lu === nom && !TOUT.test(lu.split(" ")[0]!) ? lu : null;
+};
+
+/** Mots d'un nom de fournisseur qui ne le désignent pas à eux seuls : juridiques, ou noms de métier et de produits. */
+const COMMUNS = new Set(
+  "france paris fictif fictive demo sarl sas eurl societe ets maison groupe grand petit frais fils frere freres distribution".split(
+    " ",
+  ),
+);
+const METIERS = new Set(
+  "cave caves boucherie boulangerie poissonnerie primeur cremerie fromagerie brasserie epicerie marche halles fruits legumes viande viandes volailles poisson poissons maree fromages vin vins biere bieres boissons cafe cafes pain pains surgeles ferme fermier hygiene nettoyage materiel energie banque assurance".split(
+    " ",
+  ),
+);
+/** Fournisseurs nommés dans la question ; après « chez », un mot courant suffit (« chez la boucherie »). */
+export function fournisseursDemandes(texte: string, noms: readonly string[]): string[] {
+  const mots = new Set(texte.split(" "));
+  const apres = new Set(/(?<= |^)chez (?:le |la |les |l )?(.+)$/.exec(texte)?.[1]?.split(" ").slice(0, 3) ?? []);
+  return noms.filter((n) => {
+    const nom = normaliser(n);
+    if (nom.length >= 3 && ` ${texte} `.includes(` ${nom} `)) return true;
+    return nom
+      .split(" ")
+      .some(
+        (w) =>
+          !COMMUNS.has(w) &&
+          nomDeProduit(w) !== null &&
+          ((w.length >= 3 && apres.has(w)) || (w.length >= 4 && !METIERS.has(w) && mots.has(w))),
+      );
+  });
+}
+/** « chez Metro » : le nom écrit, pour dire qu'il n'est pas connu. */
+export function chezQui(texte: string): string | null {
+  const m =
+    /(?<= |^)chez (?!nous |moi |vous |mes |les |nos |quels? |quelles? |qui )(?:le |la |l )?([a-z][a-z0-9]{2,})/.exec(
+      `${texte} `,
+    );
+  return m && !/^(?:nous|moi|vous|qui|quel|quels|fournisseurs?)$/.test(m[1]!) ? m[1]! : null;
+}

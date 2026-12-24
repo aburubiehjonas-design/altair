@@ -1,0 +1,233 @@
+/**
+ * Réponses d'IA.LTAIR sur une partie des achats ou du stock : un fournisseur (« et chez Metro ? »), une famille (« dépensé en
+ * viande »), un produit (« il me reste du beurre ? »). Ce qui ne se retrouve pas est dit, sans donner le total à la place.
+ */
+import { Money, formatEUR, toDecimal, type Period } from "@/lib/finance";
+import { pluriel } from "@/lib/format/pluriel";
+import {
+  achatDemande,
+  chezQui,
+  estFamille,
+  fournisseursDemandes,
+  ligneCorrespond,
+  stockDemande,
+} from "@/lib/ialtair/filtres";
+import { correspond } from "@/lib/ialtair/precision";
+import { chiffre, evolution, minuscule, valeur, type Bloc } from "@/lib/ialtair/reponse";
+import { listSuppliers, purchaseLinesOf, signed } from "@/lib/services/purchasing/purchases";
+import { stockLevels } from "@/lib/services/purchasing/products";
+import {
+  LIGNES_MAX,
+  SITES_MAX,
+  blocChiffres,
+  lienPeriode,
+  lienSite,
+  nombreFr,
+  periodeDe,
+  quantiteFr,
+  references,
+  type Demande,
+} from "@/lib/services/steering/ialtair-commun";
+
+const SOURCES = ["Achats › factures fournisseurs"];
+
+export interface Filtre {
+  fournisseurs: string[];
+  /** Fournisseur écrit mais absent de la liste. */
+  inconnu: string | null;
+  mot: string | null;
+}
+/** Fournisseur et produit nommés dans la question ; `null` si elle porte sur tous les achats. */
+export async function filtreAchats(d: Demande): Promise<Filtre | null> {
+  const lu = achatDemande(d.texte);
+  const tous = await listSuppliers(d.ctx, { includeArchived: true });
+  const noms = [...new Set(tous.map((s) => s.name))];
+  // Un nom propre peut avoir été « corrigé » : il est aussi cherché tel qu'il a été écrit.
+  const fournisseurs = [...new Set([...fournisseursDemandes(d.ecrit, noms), ...fournisseursDemandes(d.texte, noms)])];
+  // « Et Metro ? » : le nom du fournisseur n'est pas aussi un produit à chercher chez lui.
+  const mot = lu && fournisseurs.some((n) => correspond(n, lu)) ? null : lu;
+  const inconnu = fournisseurs.length ? null : chezQui(d.ecrit);
+  return mot || fournisseurs.length || inconnu ? { fournisseurs, inconnu, mot } : null;
+}
+/** « Metro ou Metro Nanterre » : les noms retenus, écrits comme dans la liste des fournisseurs. */
+export const nomsDe = (f: Filtre) =>
+  f.fournisseurs.length > 2 ? `${f.fournisseurs.length} fournisseurs` : f.fournisseurs.join(" et ");
+
+export function fournisseurInconnu(sujet: "achats" | "a_payer" | "livraisons", d: Demande, nom: string): Bloc {
+  return blocChiffres(sujet, d, null, {
+    texte: `Je ne trouve pas de fournisseur « ${nom} » dans votre liste : je préfère ne pas donner le total à la place.`,
+    portee: null,
+    chiffres: [],
+    certitude: "absente",
+    sources: [],
+    liens: [{ href: "/fournisseurs", label: "Voir mes fournisseurs" }],
+  });
+}
+
+export async function achatsFiltres(d: Demande, f: Filtre): Promise<Bloc> {
+  if (f.inconnu) return fournisseurInconnu("achats", d, f.inconnu);
+  const p = periodeDe(d, "achats");
+  const c = references(d, p);
+  const chez = f.fournisseurs.length ? nomsDe(f) : null;
+  const dit = [f.mot ? `« ${f.mot} »` : null, chez ? `chez ${chez}` : null].filter(Boolean).join(" ");
+  const lire = async (period: Period) => {
+    const tout = await purchaseLinesOf(d.ctx, d.ids, period);
+    return {
+      tout,
+      lignes: tout.filter(
+        (l) =>
+          (!f.fournisseurs.length || f.fournisseurs.includes(l.supplier)) &&
+          (!f.mot ||
+            ligneCorrespond({ nom: l.label, famille: l.family, categorie: l.category }, f.mot) ||
+            correspond(l.item, f.mot)),
+      ),
+    };
+  };
+  type Ligne = Awaited<ReturnType<typeof lire>>["tout"][number];
+  const somme = (xs: readonly Ligne[]) => Money.sum(xs.map((l) => signed(l.kind, l.lineHt)));
+  const [ici, avant] = await Promise.all([lire(p.period), lire(c.avant)]);
+  const figure = (xs: readonly Ligne[], period: Period) =>
+    chiffre({
+      key: "ialtair.achats_filtres",
+      label: `Achats HT ${dit}`,
+      value: xs.length ? somme(xs).toFixed() : null,
+      unit: "EUR",
+      formula: `Somme des lignes HT des factures d'achat ${dit} datées de la période, avoirs déduits`,
+      sources: SOURCES,
+      period,
+      isDemo: d.isDemo,
+      reliability: "high",
+    });
+  const total = figure(ici.lignes, p.period),
+    prec = figure(avant.lignes, c.avant);
+  const base = { titre: `Achats ${dit}`, liens: [lienPeriode(d, "/achats/factures", "Voir les factures", p)] };
+  const famille = f.mot !== null && estFamille(f.mot);
+  if (!ici.lignes.length)
+    return blocChiffres("achats", d, p, {
+      ...base,
+      texte: ici.tout.length ? `Aucun achat ${dit} sur cette période.` : "Aucune facture d'achat sur cette période.",
+      points: ici.tout.length ? [`Tous achats confondus : ${formatEUR(somme(ici.tout))} HT.`] : [],
+      chiffres: [],
+      certitude: ici.tout.length && !f.mot ? "sure" : ici.tout.length ? "partielle" : "absente",
+      sources: SOURCES,
+      aSavoir:
+        f.mot && ici.tout.length ? [`J'ai cherché « ${f.mot} » dans le nom et la famille des produits facturés.`] : [],
+    });
+  const parNom = new Map<string, Ligne[]>();
+  for (const l of ici.lignes) {
+    const nom = l.item ?? l.label;
+    parNom.set(nom, [...(parNom.get(nom) ?? []), l]);
+  }
+  const rangs = [...parNom]
+    .map(([nom, xs]) => ({ nom, xs, ht: somme(xs) }))
+    .sort((a, b) => b.ht.compare(a.ht) || a.nom.localeCompare(b.nom, "fr"));
+  const factures = new Set(ici.lignes.map((l) => l.invoiceId)).size;
+  const e = evolution(total, prec, minuscule(c.avantDit));
+  const quantite = (xs: readonly Ligne[]) =>
+    new Set(xs.map((l) => l.unit)).size === 1
+      ? quantiteFr(
+          xs.reduce((n, l) => (l.kind === "credit_note" ? n.minus(l.quantity) : n.plus(l.quantity)), toDecimal("0")),
+          xs[0]!.unit,
+        )
+      : "—";
+  const part = somme(ici.tout);
+  return blocChiffres("achats", d, p, {
+    ...base,
+    texte: `${valeur(total)} HT ${f.mot ? `d'achats ${dit}` : `d'achats chez ${chez}`}, en ${pluriel(factures, "facture")}.`,
+    points: [
+      ...(part.amount.gt(0)
+        ? [
+            `C'est ${nombreFr(toDecimal(total.value!).div(part.amount).times(100).toDecimalPlaces(1))} % de vos achats HT de la période (${formatEUR(part)}).`,
+          ]
+        : []),
+      ...(e ? [`Achats ${e}.`] : []),
+    ],
+    chiffres: [{ figure: total, avant: prec, avantDit: c.avantDit, baisseBonne: true }],
+    certitude: f.mot ? "partielle" : "sure",
+    tableau: {
+      colonnes: ["Produit", "Quantité", "Achats HT"],
+      nombres: [1, 2],
+      lignes: rangs.slice(0, LIGNES_MAX).map((r) => [r.nom, quantite(r.xs), formatEUR(r.ht)]),
+      ...(rangs.length > LIGNES_MAX ? { reste: `${rangs.length - LIGNES_MAX} autres produits.` } : {}),
+    },
+    aSavoir: f.mot
+      ? [
+          famille
+            ? `J'ai reconnu les produits « ${f.mot} » à leur nom et à leur famille : la liste ci-dessus montre ce qui est compté.`
+            : `Compté : les lignes de facture dont le produit contient « ${f.mot} ».`,
+        ]
+      : [],
+  });
+}
+
+const ETATS = { rupture: "En rupture", sous_minimum: "Sous le minimum" } as Partial<Record<string, string>>;
+
+/** « Il me reste du beurre ? » : la quantité de ce produit, ou l'aveu qu'il n'est pas suivi. `null` si aucun produit n'est nommé. */
+export async function stockDuProduit(d: Demande): Promise<Bloc | null> {
+  const mot = stockDemande(d.texte);
+  if (!mot) return null;
+  const lus = d.sites.slice(0, SITES_MAX);
+  const tous = (
+    await Promise.all(
+      lus.map(async (s) =>
+        (await stockLevels(d.ctx, s.id, { asOf: d.today }))
+          .filter((r) => ligneCorrespond({ nom: r.item.name, famille: r.item.family, categorie: r.item.category }, mot))
+          .map((r) => ({ s, r })),
+      ),
+    )
+  ).flat();
+  const base = {
+    titre: `Stock : ${mot}`,
+    chiffres: [],
+    sources: ["Stocks › inventaires validés, réceptions et pertes"],
+  };
+  const connus = tous.filter(({ r }) => r.levelQuantity !== null);
+  const nomme = ({ s, r }: (typeof tous)[number]) => (lus.length > 1 ? `${s.name} : ${r.item.name}` : r.item.name);
+  if (!connus.length)
+    return blocChiffres("stock", d, null, {
+      ...base,
+      texte: tous.length
+        ? `« ${mot} » est dans votre catalogue, mais je ne connais pas son stock : il n'a jamais été compté dans un inventaire validé.`
+        : `Je ne trouve pas « ${mot} » dans vos produits suivis en stock.`,
+      certitude: "absente",
+      liens: [
+        lienSite(d, "/stocks", "Voir le stock"),
+        ...(tous.length ? [lienSite(d, "/stocks/inventaires", "Faire un inventaire")] : []),
+      ],
+    });
+  const rangs = [...connus].sort(
+    (a, b) => Number(!!ETATS[b.r.status]) - Number(!!ETATS[a.r.status]) || nomme(a).localeCompare(nomme(b), "fr"),
+  );
+  const dit = ({ r }: (typeof tous)[number]) => quantiteFr(r.levelQuantity!, r.item.unit);
+  const seul = rangs.length === 1 ? rangs[0]! : null;
+  const bas = rangs.filter(({ r }) => ETATS[r.status]).length;
+  return blocChiffres("stock", d, null, {
+    ...base,
+    texte: seul
+      ? `${nomme(seul)} : il reste environ ${dit(seul)}.${ETATS[seul.r.status] ? ` ${ETATS[seul.r.status]}.` : ""}`
+      : `${pluriel(rangs.length, "produit trouvé", "produits trouvés")} pour « ${mot} »${bas ? `, dont ${bas} à recommander` : ""}.`,
+    certitude: "partielle",
+    tableau: {
+      colonnes: ["Produit", "Reste", "Minimum", "État"],
+      nombres: [1, 2],
+      lignes: rangs
+        .slice(0, LIGNES_MAX)
+        .map((x) => [
+          nomme(x),
+          dit(x),
+          x.r.minStock ? nombreFr(x.r.minStock) : "—",
+          ETATS[x.r.status] ?? (x.r.minStock ? "Au-dessus du minimum" : "Pas de minimum fixé"),
+        ]),
+      ...(rangs.length > LIGNES_MAX ? { reste: `${rangs.length - LIGNES_MAX} autres produits.` } : {}),
+    },
+    aSavoir: [
+      "Quantités estimées depuis le dernier inventaire : un comptage reste plus sûr.",
+      ...(d.sites.length > SITES_MAX ? [`${SITES_MAX} établissements lus sur ${d.sites.length}.`] : []),
+    ],
+    liens: [
+      seul
+        ? { href: `/stocks/produits/${seul.r.item.id}`, label: `Fiche ${seul.r.item.name}` }
+        : lienSite(d, "/stocks", "Voir le stock"),
+    ],
+  });
+}

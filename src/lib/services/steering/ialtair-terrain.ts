@@ -4,7 +4,7 @@ import { db, schema } from "@/lib/db/pool";
 import { D, Money, formatEUR, toDecimal } from "@/lib/finance";
 import { assertPermission, hasPermission } from "@/lib/auth/permissions";
 import { pluriel } from "@/lib/format/pluriel";
-import { monthOf, weekOf } from "@/lib/reports/period";
+import { weekOf } from "@/lib/reports/period";
 import { lirePeriode, nomJour, type PeriodeLue } from "@/lib/ialtair/periode";
 import { chiffre, evolution, heures, minuscule, type Bloc, type Constat } from "@/lib/ialtair/reponse";
 import { correspond, lieuDemande, momentDemande } from "@/lib/ialtair/precision";
@@ -20,13 +20,20 @@ import { pendingCredits } from "@/lib/services/purchasing/order-control";
 import { stockLevels } from "@/lib/services/purchasing/products";
 import { menuEngineering } from "@/lib/services/purchasing/menu-engineering";
 import { whoWorks } from "@/lib/services/team/planning";
-import { absencesOfMonth } from "@/lib/services/team/rh-overview";
+import { absencesOfPeriod } from "@/lib/services/team/rh-overview";
 import { autoPlanningProposal } from "@/lib/services/team/auto-planning";
 import { haccpNow } from "@/lib/services/haccp/haccp-now";
 import { haccpPeriodSummary } from "@/lib/services/haccp/haccp-period-summary";
 import { listReviews } from "@/lib/services/marketing/reputation";
 import { adminBoard, toHandle } from "@/lib/services/administratif/administratif-board";
+import { listDocuments } from "@/lib/services/finance/business-docs";
 import { requireEstablishment } from "@/lib/services/core/scope";
+import {
+  achatsFiltres,
+  filtreAchats,
+  fournisseurInconnu,
+  stockDuProduit,
+} from "@/lib/services/steering/ialtair-achats";
 import { homeTodo } from "@/lib/services/steering/home-todo";
 import {
   LIGNES_MAX,
@@ -34,14 +41,16 @@ import {
   blocChiffres,
   lienPeriode,
   lienSite,
+  nombreFr,
   periodeDe,
+  quantiteFr,
   references,
   type Demande,
   type Reponseur,
 } from "@/lib/services/steering/ialtair-commun";
 
 const frDate = (d: string) => d.split("-").reverse().join("/");
-const nb = (d: D | string) => toDecimal(d).toDecimalPlaces(2, D.ROUND_HALF_UP).toString().replace(".", ",");
+const nb = nombreFr;
 /** Prix : toujours deux décimales, jusqu'à quatre sous un euro (« 0,0125 € le gramme »). */
 const prix = (d: D | string) => {
   const x = toDecimal(d);
@@ -63,6 +72,8 @@ const avecSite = (d: Demande, nom: string, texte: string) => (lus(d).length > 1 
 /* ───────── Achats ───────── */
 
 export const achats: Reponseur = async (d) => {
+  const filtre = await filtreAchats(d);
+  if (filtre) return achatsFiltres(d, filtre);
   const p = periodeDe(d, "achats");
   const c = references(d, p);
   const [r, avant] = await Promise.all([
@@ -239,19 +250,22 @@ export const prixProduit: Reponseur = async (d) => {
 const ETAT = { en_retard: "En retard", aujourdhui: "Aujourd'hui", a_venir: "À venir", recue: "Reçue" };
 
 export const livraisons: Reponseur = async (d) => {
-  const { days, stale } = await receptionsByDate(d.ctx, d.ids, d.now);
+  const [{ days, stale }, filtre] = await Promise.all([receptionsByDate(d.ctx, d.ids, d.now), filtreAchats(d)]);
+  if (filtre?.inconnu) return fournisseurInconnu("livraisons", d, filtre.inconnu);
+  const chez = filtre?.fournisseurs ?? [];
   const p = d.periode;
   const attendues = days
     .flatMap((j) => j.orders.map((o) => ({ ...o, jour: j.day })))
-    .filter((o) => o.state !== "recue")
+    .filter((o) => o.state !== "recue" && (!chez.length || chez.includes(o.supplierName)))
     // Une commande en retard reste à recevoir : elle est montrée quelle que soit la période demandée.
     .filter((o) => !p || o.state === "en_retard" || (o.jour >= p.entiere.from && o.jour <= p.entiere.to));
   const retard = attendues.filter((o) => o.state === "en_retard").length,
     jour = attendues.filter((o) => o.state === "aujourdhui").length;
   return blocChiffres("livraisons", d, null, {
+    ...(chez.length ? { titre: `Livraisons : ${chez.join(" et ")}` } : {}),
     texte: attendues.length
       ? `${pluriel(attendues.length, "livraison attendue", "livraisons attendues")}${jour ? `, dont ${jour} aujourd'hui` : ", aucune aujourd'hui"}${retard ? ` et ${retard} en retard` : ""}.`
-      : "Aucune livraison attendue.",
+      : `Aucune livraison attendue${chez.length ? ` de ${chez.join(" et ")}` : ""}.`,
     chiffres: [],
     certitude: "sure",
     sources: ["Achats › commandes envoyées aux fournisseurs"],
@@ -306,6 +320,8 @@ export const avoirs: Reponseur = async (d) => {
 };
 
 export const stock: Reponseur = async (d) => {
+  const produit = await stockDuProduit(d);
+  if (produit) return produit;
   const tous = await Promise.all(
     lus(d).map(async (s) => ({ s, rows: await stockLevels(d.ctx, s.id, { asOf: d.today }) })),
   );
@@ -360,9 +376,9 @@ export const stock: Reponseur = async (d) => {
               .slice(0, LIGNES_MAX)
               .map(({ s, r }) => [
                 avecSite(d, s.name, r.item.name),
-                `${nb(r.levelQuantity!)} ${r.item.unit}`,
+                quantiteFr(r.levelQuantity!, r.item.unit),
                 r.minStock ? nb(r.minStock) : "—",
-                r.toOrder?.gt(0) ? `${nb(r.toOrder)} ${r.item.unit}` : "—",
+                r.toOrder?.gt(0) ? quantiteFr(r.toOrder, r.item.unit) : "—",
               ]),
             ...reste(bas.length, "produits"),
           },
@@ -499,7 +515,7 @@ export const equipeJour: Reponseur = async (d) => {
 export const absences: Reponseur = async (d) => {
   const p = periodeDe(d, "absences");
   const mois = p.entiere.from.slice(0, 7);
-  const tous = await Promise.all(lus(d).map(async (s) => ({ s, r: await absencesOfMonth(d.ctx, s.id, mois) })));
+  const tous = await Promise.all(lus(d).map(async (s) => ({ s, r: await absencesOfPeriod(d.ctx, s.id, p.entiere) })));
   // Le motif d'une absence (maladie, accident) est une donnée de santé : réservé au droit « données sensibles ».
   const motif = hasPermission(d.ctx, "team.sensitive");
   const lignes = tous.flatMap(({ s, r }) =>
@@ -510,12 +526,13 @@ export const absences: Reponseur = async (d) => {
     ]),
   );
   const demandes = tous.reduce((n, x) => n + x.r.pending.length, 0);
-  const entier = monthOf(`${mois}-01`);
-  const lue: PeriodeLue = { ...p, nature: "mois", period: entier, entiere: entier, enCours: false, parDefaut: false };
+  // La période entière, jours à venir compris : une absence prévue vendredi compte dans « cette semaine ».
+  const lue: PeriodeLue = { ...p, period: p.entiere, enCours: false, parDefaut: false };
+  const unJour = p.entiere.from === p.entiere.to;
   return blocChiffres("absences", d, lue, {
     texte: lignes.length
-      ? `${pluriel(lignes.length, "personne absente", "personnes absentes")} au moins une demi-journée ce mois-là.`
-      : "Aucune absence notée ce mois-là.",
+      ? `${pluriel(lignes.length, "personne absente", "personnes absentes")} ${unJour ? `le ${frDate(p.entiere.from)}` : "au moins une demi-journée sur la période"}.`
+      : `Aucune absence notée ${unJour ? `le ${frDate(p.entiere.from)}` : "sur cette période"}.`,
     points: demandes
       ? [`${pluriel(demandes, "demande d'absence attend", "demandes d'absence attendent")} votre réponse.`]
       : [],
@@ -602,6 +619,11 @@ export const planningPropose: Reponseur = async (d) => {
 
 /* ───────── Hygiène, avis, documents, à faire ───────── */
 
+const sansTemperatures = (d: Demande) =>
+  /temperature|frigo|chambre|congelateur/.test(d.texte)
+    ? ["Je compte les contrôles, je ne lis pas les températures relevées : elles sont dans la page HACCP."]
+    : [];
+
 export const haccp: Reponseur = async (d) => {
   // Une période passée : le bilan des contrôles. Sinon : ce qui reste à faire aujourd'hui.
   if (
@@ -643,12 +665,7 @@ export const haccp: Reponseur = async (d) => {
           },
         }
       : {}),
-    aSavoir: [
-      ...(/temperature|frigo|chambre|congelateur/.test(d.texte)
-        ? ["Je compte les contrôles, je ne lis pas les températures relevées : elles sont dans la page HACCP."]
-        : []),
-      ...nonLus(d),
-    ],
+    aSavoir: [...sansTemperatures(d), ...nonLus(d)],
     liens: [lienSite(d, "/haccp", "Ouvrir HACCP")],
   });
 };
@@ -692,7 +709,7 @@ async function haccpBilan(d: Demande, p: PeriodeLue): Promise<Bloc> {
           },
         }
       : {}),
-    aSavoir: nonLus(d),
+    aSavoir: [...sansTemperatures(d), ...nonLus(d)],
     liens: [lienSite(d, "/haccp/historique", "Voir l'historique")],
   });
 }
@@ -730,7 +747,59 @@ export const avis: Reponseur = async (d) => {
   });
 };
 
+/** « Quels documents sont à renouveler ? » : les échéances, et non les pièces qui manquent au dossier de contrôle. */
+async function echeances(d: Demande): Promise<Bloc> {
+  const tous = await Promise.all(
+    lus(d).map(async (s) => ({ s, r: await listDocuments(d.ctx, { selection: s.id }, d.today) })),
+  );
+  const xs = tous
+    .flatMap(({ s, r }) => r.rows.map((x) => ({ s, x })))
+    .filter(({ x }) => x.due.state === "expired" || x.due.state === "soon")
+    .sort((a, b) => (a.x.expiresOn ?? "").localeCompare(b.x.expiresOn ?? ""));
+  const echus = xs.filter(({ x }) => x.due.state === "expired").length,
+    total = tous.reduce((n, { r }) => n + r.rows.length, 0),
+    dates = tous.reduce((n, { r }) => n + r.rows.filter((x) => x.expiresOn).length, 0);
+  return blocChiffres("documents", d, null, {
+    titre: "Documents à renouveler",
+    texte: xs.length
+      ? `${pluriel(xs.length, "document")} à renouveler${echus ? `, dont ${echus} déjà ${echus > 1 ? "échus" : "échu"}` : ""}. Le plus pressé : ${xs[0]!.x.title}, ${echus ? "échu depuis le" : "avant le"} ${frDate(xs[0]!.x.expiresOn!)}.`
+      : total
+        ? "Aucun document enregistré n'arrive à échéance."
+        : "Aucun document n'est enregistré : je ne connais aucune échéance.",
+    chiffres: [],
+    certitude: total ? (dates < total ? "partielle" : "sure") : "absente",
+    sources: ["Administratif › Documents, dates d'échéance"],
+    ...(xs.length
+      ? {
+          tableau: {
+            colonnes: ["Document", "Échéance", "État"],
+            lignes: xs
+              .slice(0, LIGNES_MAX)
+              .map(({ s, x }) => [
+                avecSite(d, s.name, x.title),
+                frDate(x.expiresOn!),
+                x.due.state === "expired" ? "Échu" : "Bientôt",
+              ]),
+            ...reste(xs.length, "documents"),
+          },
+        }
+      : {}),
+    aSavoir: [
+      ...(dates < total
+        ? [`${pluriel(total - dates, "document enregistré", "documents enregistrés")} sans date d'échéance.`]
+        : []),
+      ...nonLus(d),
+    ],
+    liens: [lienSite(d, "/administratif/documents", "Ouvrir Documents")],
+  });
+}
+
 export const documents: Reponseur = async (d) => {
+  if (
+    /renouvel|expir|perime|echeances?|arrive(?:nt)? a (?:terme|echeance)/.test(d.texte) &&
+    hasPermission(d.ctx, "documents.view")
+  )
+    return echeances(d);
   const tous = await Promise.all(lus(d).map(async (s) => ({ s, b: await adminBoard(d.ctx, s.id, { now: d.now }) })));
   const aTraiter = tous.flatMap(({ s, b }) => toHandle(b.pieces).map((x) => ({ s, x })));
   const prets = tous.reduce((n, { b }) => n + b.pieces.filter((x) => x.state === "pret").length, 0),
@@ -778,7 +847,8 @@ export const aFaire: Reponseur = async (d) => {
     constats: xs.map((x) => ({
       ton: TON_TACHE[x.level],
       titre: x.title,
-      texte: [x.place, x.detail].filter(Boolean).join(" · "),
+      // Le détail écrit déjà le lieu pour certaines tâches : il n'est pas répété.
+      texte: [x.detail?.includes(x.place ?? "\0") ? null : x.place, x.detail].filter(Boolean).join(" · "),
       lien: { href: x.href, label: x.action },
     })),
     aSavoir: [

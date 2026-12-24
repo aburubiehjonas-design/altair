@@ -207,6 +207,11 @@ export function lirePeriode(texte: string, today: string, futur = false): Period
   // Jour nommé ou relatif.
   if (has("avant hier")) return jour(addDaysIso(today, -2), "avant-hier");
   if (has("apres demain")) return jour(addDaysIso(today, 2), "après-demain");
+  m = has(`semaine du(?: lundi)? ${DATE}`);
+  if (m) {
+    const d = lireDate(m.slice(1, 7), today, futur);
+    if (d) return faire("semaine", weekOf(d), `la semaine du ${frCourt(weekOf(d).from)}`);
+  }
   m = has(`(?:le )?${DATE}`);
   if (m) {
     const d = lireDate(m.slice(1, 7), today, futur);
@@ -287,6 +292,48 @@ export function lirePeriode(texte: string, today: string, futur = false): Period
   return null;
 }
 
+const MOTS_DE_PERIODE = new Set([
+  ...MOIS,
+  ...JOURS,
+  ..."et puis pour en a au aux sur dans le la les l ce cet cette ci du de d des semaine semaines mois jour jours an annee trimestre week end hier avant apres demain veille lendemain aujourd hui celle celui dernier derniere derniers dernieres prochain prochaine passe passee precedent precedente suivant suivante qui vient meme debut fin 1er entre depuis".split(
+    " ",
+  ),
+]);
+/** « Et la semaine prochaine ? » : rien d'autre qu'une période, donc la même question que juste avant. */
+export const seulementPeriode = (texte: string): boolean =>
+  texte.split(" ").every((w) => MOTS_DE_PERIODE.has(w) || /^\d{1,4}$/.test(w));
+
+/**
+ * « Et la semaine d'avant ? », « et l'an dernier ? » après une réponse : le décalage part de la période de cette réponse, pas
+ * d'aujourd'hui. Rend une période écrite en toutes lettres, relisible plus tard ; `null` si la phrase n'est pas un décalage.
+ */
+export function periodeRelative(texte: string, base: PeriodeLue): string | null {
+  const m =
+    /(?<= |^)(?:(jour|semaine|mois|annee|an|celle|celui) (d avant|precedente?|d apres|suivante?)|(veille|lendemain)|(annee derniere|an dernier|annee passee|an passe))(?= |$)/.exec(
+      texte,
+    );
+  if (!m) return null;
+  const sens = /apres|suivant|lendemain/.test(m[0]) ? 1 : -1;
+  const pareil = m[1] === "celle" || m[1] === "celui" ? base.nature : m[1];
+  const unite = m[3] ? "jour" : m[4] || pareil === "an" ? "annee" : pareil!;
+  const { from } = base.entiere;
+  const jourDit = (d: string) => `${Number(d.slice(8))} ${MOIS[Number(d.slice(5, 7)) - 1]} ${d.slice(0, 4)}`;
+  const semaineDite = (d: string) => `semaine du ${jourDit(weekOf(d).from)}`;
+  const moisDit = (d: string) => `${MOIS[Number(d.slice(5, 7)) - 1]} ${d.slice(0, 4)}`;
+  if (unite === "annee") {
+    const y = String(Number(from.slice(0, 4)) + sens);
+    if (base.nature === "annee") return y;
+    if (base.nature === "mois") return moisDit(`${y}${from.slice(4)}`);
+    if (base.nature === "semaine") return semaineDite(addDaysIso(from, sens * 364));
+    return base.nature === "jour" && from.slice(5) !== "02-29" ? jourDit(`${y}${from.slice(4)}`) : null;
+  }
+  if (unite === "jour") return base.nature === "jour" ? jourDit(addDaysIso(from, sens)) : null;
+  if (unite === "semaine")
+    return base.nature === "jour" || base.nature === "semaine" ? semaineDite(addDaysIso(from, sens * 7)) : null;
+  if (unite !== "mois" || base.nature === "annee" || base.nature === "plage") return null;
+  return moisDit(addDaysIso(sens < 0 ? monthOf(from).from : monthOf(from).to, sens));
+}
+
 const an = (y: number): Period => ({ from: `${y}-01-01`, to: `${y}-12-31` });
 const frCourt = (d: string) => d.split("-").reverse().join("/");
 
@@ -329,10 +376,10 @@ export function comparaisons(p: PeriodeLue): { avant: Period; avantDit: string; 
       avant: decale(-7),
       avantDit: `${nomJour(p.period.from)} d'avant`,
       an: decale(-364),
-      anDit: `Même ${nomJour(p.period.from)} N-1`,
+      anDit: `Même ${nomJour(p.period.from)}, un an avant`,
     };
   if (p.nature === "semaine")
-    return { avant: decale(-7), avantDit: "Semaine d'avant", an: decale(-364), anDit: "Même semaine N-1" };
+    return { avant: decale(-7), avantDit: "Semaine d'avant", an: decale(-364), anDit: "Même semaine, un an avant" };
   if (p.nature === "mois") {
     const m = monthOf(addDaysIso(p.entiere.from, -1));
     const fin = addDaysIso(m.from, nbJours(p.period) - 1);
@@ -341,12 +388,22 @@ export function comparaisons(p: PeriodeLue): { avant: Period; avantDit: string; 
       avant: p.enCours ? { from: m.from, to: fin < m.to ? fin : m.to } : m,
       avantDit: "Mois d'avant",
       an: sameYearsBack(p.period, 1),
-      anDit: "N-1",
+      anDit: "Un an avant",
     };
   }
   if (p.nature === "annee")
-    return { avant: sameYearsBack(p.period, 1), avantDit: "N-1", an: sameYearsBack(p.period, 2), anDit: "N-2" };
-  return { avant: previousPeriod(p.period), avantDit: "Période d'avant", an: sameYearsBack(p.period, 1), anDit: "N-1" };
+    return {
+      avant: sameYearsBack(p.period, 1),
+      avantDit: "L'année d'avant",
+      an: sameYearsBack(p.period, 2),
+      anDit: "Deux ans avant",
+    };
+  return {
+    avant: previousPeriod(p.period),
+    avantDit: "Période d'avant",
+    an: sameYearsBack(p.period, 1),
+    anDit: "Un an avant",
+  };
 }
 
 /** « du 1er au 22 décembre 2026 (jours terminés) » : la période réellement calculée, toujours écrite dans la réponse. */

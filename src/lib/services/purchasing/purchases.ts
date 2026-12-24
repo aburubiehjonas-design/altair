@@ -1006,32 +1006,32 @@ export async function possibleDuplicateInvoicesUnchecked(
 export const signed = (kind: string, amount: string) =>
   kind === "credit_note" ? Money.of(amount).negate() : Money.of(amount);
 
-/** Achats HT de la période par catégorie et par fournisseur (factures − avoirs, hors annulées). */
-export async function purchasesSummary(
+/** Lignes des factures et avoirs d'achat de la période, hors annulés. */
+export async function purchaseLinesOf(
   ctx: AccessContext,
   establishmentIds: string[],
   period: Period,
   dbx: DB = defaultDb,
 ) {
   assertPermission(ctx, "purchases.view");
-  if (!establishmentIds.length)
-    return {
-      totalHt: Money.zero(),
-      byCategory: new Map<string, Money>(),
-      bySupplier: [] as { name: string; ht: Money; count: number }[],
-      invoiceCount: 0,
-    };
-  const rows = await dbx
+  if (!establishmentIds.length) return [];
+  return dbx
     .select({
       kind: schema.purchaseInvoices.kind,
       category: schema.purchaseInvoiceLines.category,
+      label: schema.purchaseInvoiceLines.label,
+      quantity: schema.purchaseInvoiceLines.quantity,
+      unit: schema.purchaseInvoiceLines.unit,
       lineHt: schema.purchaseInvoiceLines.lineHt,
+      item: schema.purchaseItems.name,
+      family: schema.purchaseItems.family,
       supplier: schema.suppliers.name,
       invoiceId: schema.purchaseInvoices.id,
     })
     .from(schema.purchaseInvoiceLines)
     .innerJoin(schema.purchaseInvoices, eq(schema.purchaseInvoices.id, schema.purchaseInvoiceLines.invoiceId))
     .innerJoin(schema.suppliers, eq(schema.suppliers.id, schema.purchaseInvoices.supplierId))
+    .leftJoin(schema.purchaseItems, eq(schema.purchaseItems.id, schema.purchaseInvoiceLines.itemId))
     .where(
       and(
         eq(schema.purchaseInvoices.organizationId, ctx.organizationId),
@@ -1041,6 +1041,17 @@ export async function purchasesSummary(
         isNull(schema.purchaseInvoices.cancelledAt),
       ),
     );
+}
+
+/** Achats HT de la période par catégorie et par fournisseur (factures − avoirs, hors annulées). */
+export async function purchasesSummary(
+  ctx: AccessContext,
+  establishmentIds: string[],
+  period: Period,
+  dbx: DB = defaultDb,
+) {
+  assertPermission(ctx, "purchases.view");
+  const rows = await purchaseLinesOf(ctx, establishmentIds, period, dbx);
   const byCategory = new Map<string, Money>();
   const bySup = new Map<string, { ht: Money; invoices: Set<string> }>();
   let total = Money.zero();
