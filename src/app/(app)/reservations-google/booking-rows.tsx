@@ -114,7 +114,7 @@ export function BookingRow({
 
 export function BookingDay({ d, today, manage }: { d: Day; today: string; manage: boolean }) {
   return (
-    <Card className="!p-0" data-day={d.day}>
+    <Card className="scroll-mt-20 !p-0" id={`jour-${d.day}`} data-day={d.day}>
       <div className="flex items-baseline justify-between gap-3 border-b border-border px-5 py-3">
         <span className="font-semibold first-letter:uppercase">{dayTitle(d.day)}</span>
         <span className="num text-sm">
@@ -127,5 +127,41 @@ export function BookingDay({ d, today, manage }: { d: Day; today: string; manage
         ))}
       </ul>
     </Card>
+  );
+}
+
+type Cancelled = Awaited<ReturnType<typeof upcomingReservations>>["cancelled"][number];
+
+/** Réservation annulée : la remettre si c'était une erreur ou si le client revient sur sa décision. */
+export function CancelledRow({ r, manage }: { r: Cancelled; manage: boolean }) {
+  return (
+    <li className="flex flex-wrap items-center gap-x-3 gap-y-1 px-5 py-2.5 text-sm" data-cancelled>
+      <span className="num w-16 shrink-0 whitespace-nowrap font-semibold">{r.time.replace(":", " h ")}</span>
+      <span className="min-w-0 flex-1 basis-52">
+        <span className="block text-xs text-muted first-letter:uppercase">{dayTitle(r.day)}</span>
+        <span className="font-medium">{r.name}</span> · {r.covers} pers.
+        {r.phone && (
+          <span className="text-muted">
+            {" · "}
+            <a
+              href={`tel:${r.phone.replace(/[^+\d]/g, "")}`}
+              className="whitespace-nowrap text-accent underline underline-offset-2"
+            >
+              {formatPhone(r.phone)}
+            </a>
+          </span>
+        )}
+        {r.reason && <span className="block text-xs text-muted">{r.reason}</span>}
+      </span>
+      {manage && (
+        <StatusButton
+          id={r.id}
+          status="confirmee"
+          label="Remettre"
+          confirm={`Remettre cette réservation ? ${MAIL}`}
+          buttonClass={small}
+        />
+      )}
+    </li>
   );
 }

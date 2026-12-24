@@ -38,10 +38,12 @@ import {
   type ProfitLine,
   type ProfitRow,
 } from "@/lib/finance";
+import { addDays, addMonthsClamped } from "@/lib/finance/recurrence";
 import { listSales } from "@/lib/services/finance/sales";
 import { menuEngineering } from "@/lib/services/purchasing/menu-engineering";
 import {
   loadOperatingInputs,
+  booksSales,
   operatingResultFromInputs,
   type OperatingInputs,
 } from "@/lib/services/steering/reporting";
@@ -379,10 +381,13 @@ export async function getProfitBreakdown(
     // FIN-010 : seuls les jours couverts par ALTAIR (depuis la première vente de l'exercice) sont annualisés ; avant, ALTAIR
     // ne sait rien et compter ces jours comme nuls ferait baisser le taux. Aucune vente sur l'exercice : taux manquant.
     const ests = new Set(g.establishmentIds);
-    const first = w
-      .inputs!.sales.filter((s) => ests.has(s.establishmentId) && s.businessDate >= p.from && s.businessDate <= p.to)
-      .map((s) => s.businessDate)
-      .sort()[0];
+    const till = w.inputs!.sales.filter((s) => ests.has(s.establishmentId));
+    // C19-084 : sans caisse, l'exercice est couvert par les mois entiers du comptable (sinon le bénéfice avant impôt
+    // s'affiche mais l'impôt reste manquant). Les jours après son dernier mois n'ont pas de chiffre d'affaires : non comptés.
+    const books = booksSales(w.inputs!.books, ests, p, todayParis(), till).sales.map((s) => s.businessDate);
+    const tillDays = till.map((s) => s.businessDate).filter((d) => d >= p.from && d <= p.to);
+    const first = [...tillDays, ...books].sort()[0];
+    const to = tillDays.length || !books.length ? p.to : addDays(addMonthsClamped(books.sort().at(-1)!, 1), -1);
     if (!first) return missingTaxRate(g.settings, p);
     // NEW-004 : un début d'exercice sans ventes est une FERMETURE (jours comptés, exercice complet) quand ALTAIR avait des
     // ventes dans les 60 jours précédant l'exercice et que le trou dure au plus 92 jours. Sinon (données arrivées en cours
@@ -392,7 +397,7 @@ export async function getProfitBreakdown(
       const before = await lastSaleBefore(g.establishmentIds, p.from);
       if (before && dayDiff(before, p.from) <= 60) from = p.from;
     }
-    const covered: Period = { from, to: p.to };
+    const covered: Period = { from, to };
     const r = operatingResultFromInputs(w.inputs!, covered, g.establishmentIds, withDetail);
     if (r.operatingResult.value === null) return missingTaxRate(g.settings, p);
     return effectiveTaxRate(Money.of(r.operatingResult.value), daysInPeriod(covered), g.settings, p, covered);

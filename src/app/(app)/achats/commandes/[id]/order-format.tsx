@@ -1,11 +1,6 @@
 import { type OrderLinePrice } from "@/lib/services/purchasing/orders";
 
 /** Petits formats du bon de commande (sortis de page.tsx, ARC-03, v0.621). */
-export const tomorrow = (iso: string) => {
-  const d = new Date(`${iso}T12:00:00Z`);
-  d.setUTCDate(d.getUTCDate() + 1);
-  return d.toISOString().slice(0, 10);
-};
 export const day = (d: string | null) => (d ? d.split("-").reverse().join("/") : "—");
 
 export const frDate = (iso: string) => iso.slice(0, 10).split("-").reverse().join("/");

@@ -1,5 +1,5 @@
 "use client";
-import { shrinkInputPhoto } from "@/lib/web/shrink-photo";
+import { LABEL_PHOTO, shrinkInputPhoto } from "@/lib/web/shrink-photo";
 import { useRef, useState, useSyncExternalStore } from "react";
 import { Camera } from "lucide-react";
 import { submitChecklistAction } from "../actions";
@@ -214,6 +214,7 @@ function FillForm({
               {label}
             </p>
             <input type="hidden" name={`r:${i}`} value={answers[i] ?? ""} />
+            <input type="hidden" name="label" value={label} />
             <div className="grid grid-cols-3 gap-2" role="radiogroup" aria-label={label}>
               {OPTIONS.map((o) => (
                 <button
@@ -250,7 +251,7 @@ function FillForm({
                 onChange={(e) => {
                   const taken = Boolean(e.currentTarget.files?.length);
                   setPhotos((x) => x.map((v, k) => (k === i ? taken : v)));
-                  void shrinkInputPhoto(e.currentTarget);
+                  void shrinkInputPhoto(e.currentTarget, LABEL_PHOTO);
                 }}
               />
             </label>

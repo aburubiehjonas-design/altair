@@ -2,7 +2,7 @@
 import { typedNumber } from "@/lib/format/nombre-saisi";
 import { OpenedSince } from "@/components/ui/opened-since";
 import { Img } from "@/components/ui/img";
-import { useActionState, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useActionState, useCallback, useMemo, useRef, useState } from "react";
 import { ArrowDown, ArrowUp, ImagePlus, Plus, Trash2 } from "lucide-react";
 import { IngredientSelect } from "./ingredient-select";
 import { saveRecipeAction, type StockState } from "../stocks/actions";
@@ -28,8 +28,9 @@ import { ALLERGENS, allergenLabel, mergeAllergens } from "@/lib/recipes/allergen
 import { useKeptSubmit } from "@/components/ui/kept-submit";
 import { guessRecipeCategoryKey, recipeCategoryIconUrl } from "@/lib/recipes/categories";
 import { shrinkPhoto } from "@/lib/web/shrink-photo";
-import { isRedirect, sansCoupure } from "@/lib/web/coupure-reseau";
-import { useStored, writeStored } from "@/lib/react/use-stored";
+import { envoiSansCoupure, isRedirect, MESSAGE_COUPURE, sansCoupure } from "@/lib/web/coupure-reseau";
+import { writeStored } from "@/lib/react/use-stored";
+import { useDraft } from "@/lib/react/use-draft";
 import { parseRecipeDraft, recipeDraftWorthKeeping, type RecipeDraft } from "@/lib/recipes/recipe-draft";
 
 export type RecipeCategoryOption = { id: string; key: string | null; name: string; icon: string };
@@ -304,31 +305,18 @@ export function RecipeForm({
     });
 
   // Brouillon : écrit une demi-seconde après la dernière frappe, relu seulement tant que rien n'est tapé.
-  const snapshot = JSON.stringify({
+  const current: RecipeDraft = {
     head,
     lines: lines.map(({ source, quantity, unit, waste }) => ({ source, quantity, unit, waste })),
     steps,
     extra,
-  } satisfies RecipeDraft);
-  const [opened] = useState(snapshot);
-  const touched = snapshot !== opened;
-  const stored = useStored(draftKey ?? "altair.fiche");
-  const found =
-    draftKey && !touched
-      ? parseRecipeDraft(stored, Object.keys(head), (s) => itemsById.has(s.slice(5)) || subsById.has(s.slice(7)))
-      : null;
-  useEffect(() => {
-    if (!draftKey || !touched) return;
-    const keep = () =>
-      writeStored(draftKey, recipeDraftWorthKeeping(JSON.parse(snapshot) as RecipeDraft) ? snapshot : null);
-    const t = setTimeout(keep, 500);
-    // Appli mise de côté avant la demi-seconde : écrit tout de suite.
-    window.addEventListener("pagehide", keep);
-    return () => {
-      clearTimeout(t);
-      window.removeEventListener("pagehide", keep);
-    };
-  }, [draftKey, touched, snapshot]);
+  };
+  const draft = useDraft(draftKey, JSON.stringify(current), recipeDraftWorthKeeping(current));
+  const found = parseRecipeDraft(
+    draft.found,
+    Object.keys(head),
+    (s) => itemsById.has(s.slice(5)) || subsById.has(s.slice(7)),
+  );
 
   return (
     <form action={action} onSubmit={actionSubmit} className="space-y-8">
@@ -354,7 +342,7 @@ export function RecipeForm({
             >
               Reprendre
             </Button>
-            <Button type="button" size="sm" variant="ghost" onClick={() => writeStored(draftKey!, null)}>
+            <Button type="button" size="sm" variant="ghost" onClick={draft.drop}>
               Effacer
             </Button>
           </div>
@@ -518,7 +506,7 @@ export function RecipeForm({
             <span className="text-sm text-muted">%</span>
           </div>
           <p className="mt-1 text-xs text-muted">
-            Vide : {defaultMarginPct} % (coût nourriture {100 - Number(defaultMarginPct)} %).
+            Vide : {pct(new D(defaultMarginPct))} (coût nourriture {pct(new D(100).minus(defaultMarginPct))}).
           </p>
         </div>
         <div className="sm:col-span-1 lg:col-span-2">
@@ -696,7 +684,7 @@ export function RecipeForm({
                   aria-label={`Monter l'étape ${i + 1}`}
                   onClick={() => moveStep(i, -1)}
                   disabled={i === 0}
-                  className="grid h-5 w-8 place-items-center rounded-md text-muted hover:bg-surface-2 hover:text-fg disabled:opacity-30"
+                  className="grid h-6 w-10 place-items-center rounded-md text-muted hover:bg-surface-2 hover:text-fg disabled:opacity-30 touch-manipulation"
                 >
                   <ArrowUp className="h-3.5 w-3.5" />
                 </button>
@@ -705,7 +693,7 @@ export function RecipeForm({
                   aria-label={`Descendre l'étape ${i + 1}`}
                   onClick={() => moveStep(i, 1)}
                   disabled={i === steps.length - 1}
-                  className="grid h-5 w-8 place-items-center rounded-md text-muted hover:bg-surface-2 hover:text-fg disabled:opacity-30"
+                  className="grid h-6 w-10 place-items-center rounded-md text-muted hover:bg-surface-2 hover:text-fg disabled:opacity-30 touch-manipulation"
                 >
                   <ArrowDown className="h-3.5 w-3.5" />
                 </button>
@@ -934,7 +922,11 @@ function UnitNote({
   const save = async () => {
     setBusy(true);
     setErr(null);
-    const r = await setProductContentAction(item.id, q, u);
+    const r = await envoiSansCoupure(setProductContentAction(item.id, q, u), {
+      ok: false as const,
+      message: MESSAGE_COUPURE,
+      content: null,
+    });
     setBusy(false);
     if (r.ok && r.content) onContent(r.content);
     else setErr(r.message ?? "Contenance non enregistrée.");

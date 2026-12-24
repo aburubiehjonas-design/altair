@@ -11,6 +11,7 @@ import {
 import { Alert, Badge, Button, Input, Label, Select, buttonClass } from "@/components/ui/primitives";
 import { cn } from "@/components/ui/cn";
 import { useKeptSubmit } from "@/components/ui/kept-submit";
+import { useChanged } from "@/lib/react/use-changed";
 import { pluriel } from "@/lib/format/pluriel";
 import { shrinkPhoto } from "@/lib/web/shrink-photo";
 import { MESSAGE_COUPURE, envoiSansCoupure, sansCoupure } from "@/lib/web/coupure-reseau";
@@ -70,6 +71,10 @@ export function PriceImportForm({
 }) {
   const [s, a, p] = useActionState(previewSansCoupure, idle);
   const aSubmit = useKeptSubmit(s, a);
+  // Chaque lecture repart de zéro : le même fichier relu (autre colonne de prix, fichier corrigé) gardait les cases d'avant,
+  // et la confirmation « bonne colonne » restait cochée.
+  const [reading, setReading] = useState(0);
+  if (useChanged(s)) setReading((n) => n + 1);
   return (
     <div className="space-y-5">
       <form action={a} onSubmit={aSubmit} className="space-y-3">
@@ -90,7 +95,7 @@ export function PriceImportForm({
         )}
         {baseSupplierId && <input type="hidden" name="baseSupplierId" value={baseSupplierId} />}
         <div className="grid gap-3 sm:grid-cols-[2fr_1fr]">
-          <DropZone />
+          <DropZone reading={p} />
           <div>
             <Label htmlFor="t-date" required>
               Prix applicables au
@@ -155,7 +160,7 @@ export function PriceImportForm({
       </form>
       {s.status === "preview" && (
         <Preview
-          key={`${s.fileName}-${s.effectiveDate}-${s.basis}-${s.rows.length}`}
+          key={reading}
           supplierId={s.supplierId}
           baseSupplierId={baseSupplierId}
           state={s}
@@ -169,7 +174,7 @@ export function PriceImportForm({
 /**
  * Zone où déposer la mercuriale à la souris (ou toucher pour choisir le fichier) : le fichier déposé est lu aussitôt (v0.206).
  */
-function DropZone() {
+function DropZone({ reading }: { reading: boolean }) {
   const input = useRef<HTMLInputElement>(null);
   const [over, setOver] = useState(false);
   const [name, setName] = useState<string | null>(null);
@@ -215,7 +220,11 @@ function DropZone() {
         )}
         <span className="font-semibold">{name ?? "Déposez le fichier ici"}</span>
         <span className="text-xs text-muted">
-          {name ? "Lecture du fichier…" : "ou touchez pour choisir une photo ou un fichier"}
+          {reading
+            ? "Lecture du fichier…"
+            : name
+              ? "Touchez pour choisir un autre fichier"
+              : "ou touchez pour choisir une photo ou un fichier"}
         </span>
       </label>
       <input

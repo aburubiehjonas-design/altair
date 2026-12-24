@@ -11,7 +11,10 @@ import { computePurchaseTotals } from "@/lib/finance/purchase";
 import { Money, formatEUR } from "@/lib/finance/money";
 import { formatVatRate } from "@/lib/finance/format";
 import { useKeptSubmit } from "@/components/ui/kept-submit";
-import { sansCoupure } from "@/lib/web/coupure-reseau";
+import { isRedirect, sansCoupure } from "@/lib/web/coupure-reseau";
+import { writeStored } from "@/lib/react/use-stored";
+import { useDraft } from "@/lib/react/use-draft";
+import { invoiceDraftWorthKeeping, parseInvoiceDraft, type InvoiceDraft } from "@/lib/purchasing/form-drafts";
 
 type Supplier = { id: string; name: string; defaultCategory: string; paymentTermsDays: number | null };
 type Item = { name: string; unit: string; category: string };
@@ -75,14 +78,29 @@ export function InvoiceForm({
   items,
   defaults,
   prefill,
+  draftKey = null,
 }: {
   establishments: { id: string; name: string }[];
   suppliers: Supplier[];
   items: Item[];
   defaults: { establishmentId: string; supplierId: string; invoiceDate: string };
   prefill?: InvoicePrefill;
+  /** Saisie libre : gardée sur l'appareil sous cette clé jusqu'à l'enregistrement. */
+  draftKey?: string | null;
 }) {
-  const [state, action, pending] = useActionState<ActionState, FormData>(sansCoupure(createInvoiceAction), {
+  const send = useMemo(
+    () => async (prev: ActionState, f: FormData) => {
+      try {
+        return await createInvoiceAction(prev, f);
+      } catch (e) {
+        // Redirection : pièce enregistrée, le brouillon n'a plus lieu d'être.
+        if (draftKey && isRedirect(e)) writeStored(draftKey, null);
+        throw e;
+      }
+    },
+    [draftKey],
+  );
+  const [state, action, pending] = useActionState<ActionState, FormData>(sansCoupure(send), {
     status: "idle",
     message: null,
     fieldErrors: {},
@@ -152,9 +170,43 @@ export function InvoiceForm({
     lines: lines.map(({ key: _k, ...l }) => ({ ...l, quantity: norm(l.quantity), unitPriceHt: norm(l.unitPriceHt) })),
   });
   const fe = state.fieldErrors;
+  const current: InvoiceDraft = { supplierId, head, lines: lines.map(({ key: _k, ...l }) => l) };
+  const draft = useDraft(draftKey, JSON.stringify(current), invoiceDraftWorthKeeping(current));
+  const found = parseInvoiceDraft(draft.found, {
+    suppliers: new Set(suppliers.map((x) => x.id)),
+    establishments: new Set(establishments.map((x) => x.id)),
+    fields: Object.keys(head),
+  });
 
   return (
     <form action={action} onSubmit={actionSubmit} className="space-y-6">
+      {found && (
+        <Alert
+          tone="warning"
+          title={
+            found.head.invoiceNumber?.trim()
+              ? `Pièce commencée sur cet appareil : ${found.head.invoiceNumber.trim()}`
+              : "Une pièce commencée a été retrouvée sur cet appareil"
+          }
+        >
+          <div className="mt-2 flex flex-wrap gap-2" data-invoice-draft>
+            <Button
+              type="button"
+              size="sm"
+              onClick={() => {
+                setSupplierId(found.supplierId);
+                setHead((h) => ({ ...h, ...found.head }));
+                setLines(found.lines.map((l) => ({ ...l, key: seq++ })));
+              }}
+            >
+              Reprendre
+            </Button>
+            <Button type="button" size="sm" variant="ghost" onClick={draft.drop}>
+              Effacer
+            </Button>
+          </div>
+        </Alert>
+      )}
       <input type="hidden" name="payload" value={payload} />
       <datalist id="known-items">
         {items.map((i) => (
@@ -347,7 +399,7 @@ export function InvoiceForm({
                     onChange={(e) => update(l.key, { unit: e.target.value })}
                     className={cell + " w-full xl:w-32"}
                   >
-                    {UNITS.map((u) => (
+                    {(UNITS.includes(l.unit) ? UNITS : [l.unit, ...UNITS]).map((u) => (
                       <option key={u}>{u}</option>
                     ))}
                   </Select>
