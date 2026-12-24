@@ -206,7 +206,7 @@ async function draftFor(
   if (!facts.keywords.has(lv))
     facts.keywords.set(lv, replyKeywords(organizationId, establishmentId, level.keywords, pol.forbiddenWords, dbx));
   // v0.611.4 : sans modèle du porteur, ALTAIR répond dans la langue de l'avis (français ou anglais).
-  const original = splitTranslation(review.text).original;
+  const { original, translation } = splitTranslation(review.text);
   const language = draftLanguage(original, !!level.template, pol.language);
   const d = buildReplyDraft(review, {
     establishment: name,
@@ -218,7 +218,7 @@ async function draftFor(
     language,
     forbiddenWords: pol.forbiddenWords,
   });
-  const check = checkAutoReply({ ...review, text: original }, d.text, language);
+  const check = checkAutoReply({ ...review, text: original, translation }, d.text, language);
   return {
     text: d.text,
     blocked: d.blocked,

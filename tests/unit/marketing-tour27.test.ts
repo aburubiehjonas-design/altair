@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { personalTouch, reviewFeel } from "@/lib/reputation/personal-touch";
-import { draftLanguage } from "@/lib/reputation/reply-safety";
+import { checkAutoReply, draftLanguage, sensitiveTopics } from "@/lib/reputation/reply-safety";
 import { themesOf } from "@/lib/reputation/rules";
 
 /** Tour 27 : la réponse d'avis (parfois publiée seule) ne remercie jamais d'un reproche et ne s'excuse pas d'un compliment. */
@@ -72,5 +72,47 @@ describe("Langue du brouillon", () => {
     for (const t of ["Super", "Parfait", "Le best burger", "Très bon", null, "Excellent restaurant"])
       expect(draftLanguage(t, false, "fr"), String(t)).toBe("fr");
     expect(draftLanguage("Great food", true, "fr")).toBe("fr");
+  });
+});
+
+/** Paris reçoit des touristes : leurs avis graves passaient et recevaient une réponse automatique. */
+describe("Avis graves en anglais ou traduits par Google", () => {
+  it.each([
+    "My son threw up all night",
+    "They refused to serve us because we are black",
+    "I'm going to report you to the health department",
+    "They charged my card twice",
+    "The waiter touched me inappropriately",
+    "The waiter yelled at us",
+    "I found glass in my salad",
+    "The chicken was pink and undercooked",
+    "The meat was rotten",
+    "I chipped my tooth on a stone",
+    "I slipped on the wet floor and hurt my back",
+    "We ended up in the ER",
+    "The staff was drunk",
+    "The chef spat in our food",
+    "Mi hanno rubato la borsa",
+    "Lebensmittelvergiftung nach dem Essen",
+  ])("retenu : « %s »", (t) => {
+    expect(sensitiveTopics(t).length).toBeGreaterThan(0);
+  });
+  it.each([
+    "Glass of wine was too expensive",
+    "Raw oysters were good but slow service",
+    "The meat fell off the bone but it was cold",
+    "They pushed us to order dessert",
+    "The room was cold and the wait too long",
+    "Bland chicken, plastic chairs",
+  ])("non retenu : « %s »", (t) => {
+    expect(sensitiveTopics(t)).toEqual([]);
+  });
+  it("la traduction jointe par Google est contrôlée aussi", () => {
+    const c = checkAutoReply(
+      { rating: 2, text: "食中毒になりました", translation: "I got food poisoning" },
+      "Bonjour, nous sommes désolés.",
+      "fr",
+    );
+    expect(c.hold.join()).toMatch(/hygiène/);
   });
 });
