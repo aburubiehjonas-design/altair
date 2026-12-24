@@ -82,7 +82,7 @@
 **24/12/2026 (v0.1023)** : site public (audit 360°, chantier 09, tour 5) : vraies captures sur les pages Solutions, création de compte plus courte au téléphone, site vérifié dans Firefox et dans le moteur de Safari.
 **24/12/2026 (v0.1067)** : site public (audit 360°, chantier 09, tour 7) : plan de maîtrise sanitaire, visite blanche, registre de sécurité, pannes et DUERP présentés, page introuvable avec le menu ; tour 8 : quatorze fonctions de plus et trois conseils pratiques ; tour 9 : mot de passe gardé quand le réseau coupe, contrastes renforcés de Windows.
 **24/12/2026 (v0.1093)** : site public (audit 360°, chantier 09, tour 10) : impression lisible (noir sur blanc, sans menu, réponses dépliées) et textes entiers quand on les agrandit à 200 %.
-**24/12/2026 (v0.1141)** : site public (audit 360°, chantier 09, tour 11) : page IA.LTAIR : dix-huit questions réellement posées dans l'application, les trois mentions de fiabilité et ce que l'outil ne fait pas.
+**24/12/2026 (v0.1129)** : site public (audit 360°, chantier 09, tour 11) : page IA.LTAIR : dix-huit questions réellement posées dans l'application, les trois mentions de fiabilité et ce que l'outil ne fait pas.
 **23/12/2026 (v0.930)** : appli Planning (Mon espace) : s'ouvre sans réseau sur le planning gardé, tient en très grand texte.
 **23/12/2026 (v0.924)** : AltairPDF : images, formulaires, notes, annuler et rétablir, PDF vers Excel, lecture d'un PDF ; une ligne corrigée quitte vraiment le fichier.
 **23/12/2026 (v0.920)** : Administration ALTAIR : page Coûts (serveur, domaine, applications, IA), consommation par restaurant, incidents du site gardés un an et signalés dans la cloche.
