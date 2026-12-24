@@ -1198,7 +1198,8 @@ export async function setReservationStatus(
 ) {
   assertPermission(ctx, "reservations.manage");
   const r = await loadReservation(ctx, id, dbx);
-  if (r.status === status) return { reservation: r, emailed: false, waitlistOffered: null as string | null };
+  if (r.status === status)
+    return { reservation: r, emailed: false, waitlistOffered: null as string | null, overbooked: [] as string[] };
   if (!canTransition(r.status, status))
     throw new ReservationError(`Passage impossible de « ${statusLabel(r.status)} » à « ${statusLabel(status)} ».`);
   const reason = opts.reason?.trim() || null;
@@ -1209,8 +1210,21 @@ export async function setReservationStatus(
       // Double appui ou deux personnes au même moment (C12-018) : un seul e-mail, une seule place proposée à la liste d'attente.
       const tenue = await statutTenu(tx, id);
       if (tenue === status)
-        return { reservation: await loadReservation(ctx, id, tx), emailed: false, waitlistOffered: null };
+        return {
+          reservation: await loadReservation(ctx, id, tx),
+          emailed: false,
+          waitlistOffered: null,
+          overbooked: [],
+        };
       if (tenue !== r.status) throw new ReservationError(CHANGEE);
+      // Annulée par erreur, puis remise : sa place a pu être reprise entre-temps. La personne est avertie, elle décide.
+      let overbooked: string[] = [];
+      if (r.status === "annulee" && status === "confirmee") {
+        await lockServiceDay(tx, r.establishmentId, r.day);
+        const { establishmentId, day, time, covers, name } = r;
+        const slot = { establishmentId, day, time, covers, name, force: true };
+        overbooked = (await checkSlot(ctx, reservationSchema.parse(slot), id, tx)).forced;
+      }
       const rt = schema.reservationTables;
       const patch: Partial<typeof schema.reservations.$inferInsert> = { status, updatedAt: now };
       if (status === "arrivee") {
@@ -1261,7 +1275,9 @@ export async function setReservationStatus(
       if (!row) throw new ReservationError("Cette réservation vient d'être modifiée : rechargez la page.");
       let emailed = false;
       // Demande acceptée : le client a reçu « pas encore confirmée, nous revenons vers vous ». La réponse part ici (C04-038).
-      if (status === "confirmee" && r.status === "en_attente" && opts.notify && r.email && !r.confirmationSentAt) {
+      // Annulation reprise : le client a pu recevoir l'e-mail d'annulation, il reçoit la confirmation à jour.
+      const toConfirm = r.status === "annulee" || (r.status === "en_attente" && !r.confirmationSentAt);
+      if (status === "confirmee" && toConfirm && opts.notify && r.email) {
         const m = await mailContext(tx, ctx.organizationId, r.establishmentId);
         if (m)
           emailed = await enqueueMail(
@@ -1328,7 +1344,7 @@ export async function setReservationStatus(
               now,
             )
           : null;
-      return { reservation: row!, emailed, waitlistOffered: offered ? offered.name : null };
+      return { reservation: row!, emailed, waitlistOffered: offered ? offered.name : null, overbooked };
     });
   } catch (e) {
     if (isExclusion(e))

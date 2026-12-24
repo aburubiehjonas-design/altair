@@ -154,8 +154,12 @@ export async function getOperatingResult(
   assertPermission(ctx, "finance.view");
   for (const id of establishmentIds) await requireEstablishment(ctx, id, dbx);
   const loaded = await loadOperatingInputs(ctx, establishmentIds, period, dbx);
-  // Comparaison avec le comptable : l'estimation ALTAIR ne reprend pas le CA du comptable (sinon elle se comparerait à lui-même).
-  const inputs = opts.withBooks === false ? { ...loaded, books: [] } : loaded;
+  // Comparaison avec le comptable : l'estimation ALTAIR ne reprend ni son CA ni ses salaires (C19-079), sinon elle se
+  // comparerait à lui-même et afficherait un écart nul.
+  const inputs =
+    opts.withBooks === false
+      ? { ...loaded, books: [], booksPayroll: undefined, booksPayrollShared: undefined }
+      : loaded;
   return operatingResultFromInputs(inputs, period, establishmentIds, hasPermission(ctx, "team.view"));
 }
 
@@ -279,10 +283,10 @@ async function booksRevenueInputs(ctx: AccessContext, establishmentIds: string[]
       ),
     );
   const seen = new Set<string>();
-  const out: { establishmentId: string; month: string; amountHt: string }[] = [];
+  const out: BooksRevenueInput[] = [];
   const payroll: BooksPayrollInput[] = [];
   const payrollShared: string[] = [];
-  const several = rows.length ? await companyStaffElsewhere(ctx, establishmentIds, dbx) : new Set<string>();
+  const siblings = rows.length ? await companySiblings(ctx, establishmentIds, dbx) : [];
   for (const r of rows.sort((a, b) => String(a.establishmentId).localeCompare(String(b.establishmentId)))) {
     const cfg = (r.cfg ?? {}) as {
       companyId?: string | null;
@@ -292,10 +296,13 @@ async function booksRevenueInputs(ctx: AccessContext, establishmentIds: string[]
     const key = cfg.companyId ? `pl:${cfg.companyId}` : `est:${r.establishmentId}`;
     if (seen.has(key) || !r.establishmentId) continue;
     seen.add(key);
+    const others = siblings.filter((x) => x.id === r.establishmentId);
+    const sharedWith = others.map((x) => x.other);
     for (const [month, amountHt] of Object.entries(cfg.booksRevenue ?? {}))
-      if (amountHt && /^\d{4}-\d{2}$/.test(month)) out.push({ establishmentId: r.establishmentId, month, amountHt });
+      if (amountHt && /^\d{4}-\d{2}$/.test(month))
+        out.push({ establishmentId: r.establishmentId, month, amountHt, sharedWith });
     const months = Object.entries(cfg.booksPayroll ?? {}).filter(([month, p]) => p && /^\d{4}-\d{2}$/.test(month));
-    if (several.has(r.establishmentId)) {
+    if (others.some((x) => x.staff)) {
       if (months.length) payrollShared.push(r.establishmentId);
       continue;
     }
@@ -305,24 +312,29 @@ async function booksRevenueInputs(ctx: AccessContext, establishmentIds: string[]
 }
 
 /**
- * C19-077 : établissements dont la société emploie aussi du personnel dans un autre restaurant qui n'a pas son propre
- * Pennylane. Les comptes 64 de la société couvrent alors tous ses restaurants : les reprendre sur un seul lui donnerait les
- * salaires des autres, et les compterait deux fois dans la vue du groupe. Chaque restaurant garde son estimation.
+ * Autres restaurants de la même société, sans Pennylane à eux, qui emploient du personnel ou enregistrent des ventes. Les
+ * comptes de la société les couvrent tous : reprendre ses salaires (C19-077) ou son chiffre d'affaires (C19-081) sur un seul
+ * restaurant lui donnerait ceux des autres, et les compterait deux fois dans la vue du groupe.
  */
-async function companyStaffElsewhere(ctx: AccessContext, establishmentIds: string[], dbx: DB): Promise<Set<string>> {
-  const { rows } = await dbx.execute<{ id: string }>(sql`
-    SELECT e.id FROM establishments e
-    WHERE e.organization_id = ${ctx.organizationId} AND e.id IN ${establishmentIds}
-      AND EXISTS (
-        SELECT 1 FROM establishments o
-        JOIN employees p ON p.establishment_id = o.id AND p.organization_id = o.organization_id
-        WHERE o.organization_id = e.organization_id AND o.company_id = e.company_id AND o.id <> e.id
-          AND NOT EXISTS (
-            SELECT 1 FROM integration_connections c
-            WHERE c.establishment_id = o.id AND c.provider = 'pennylane' AND c.secret_enc IS NOT NULL
-          )
-      )`);
-  return new Set(rows.map((x) => x.id));
+async function companySiblings(ctx: AccessContext, establishmentIds: string[], dbx: DB) {
+  const { rows } = await dbx.execute<{ id: string; other: string; staff: boolean }>(sql`
+    SELECT id, other, staff FROM (
+      SELECT e.id, o.id AS other,
+        EXISTS (SELECT 1 FROM employees p
+          WHERE p.establishment_id = o.id AND p.organization_id = o.organization_id) AS staff,
+        EXISTS (SELECT 1 FROM sales_entries s
+          WHERE s.establishment_id = o.id AND s.organization_id = o.organization_id) AS sales
+      FROM establishments e
+      JOIN establishments o
+        ON o.organization_id = e.organization_id AND o.company_id = e.company_id AND o.id <> e.id
+      WHERE e.organization_id = ${ctx.organizationId} AND e.id IN ${establishmentIds}
+        AND NOT EXISTS (
+          SELECT 1 FROM integration_connections c
+          WHERE c.establishment_id = o.id AND c.provider = 'pennylane' AND c.secret_enc IS NOT NULL
+        )
+    ) t
+    WHERE staff OR sales`);
+  return rows;
 }
 
 /** Mois (AAAA-MM) : premier et dernier jour. */
@@ -330,41 +342,71 @@ function monthBounds(month: string): Period {
   return { from: `${month}-01`, to: addDays(`${addDays(`${month}-28`, 4).slice(0, 7)}-01`, -1) };
 }
 
+/** CA du comptable d'un mois ; `sharedWith` : autres restaurants de la société que ce montant couvre aussi (C19-081). */
+export interface BooksRevenueInput {
+  establishmentId: string;
+  month: string;
+  amountHt: string;
+  sharedWith?: readonly string[];
+}
+
 /**
- * Sans aucune vente de caisse sur la période, le chiffre d'affaires du comptable tient lieu de ventes, pour chaque
- * établissement donné (ceux sans caisse). Audit Finance FI-06 (v0.599) : le comptable donne un montant par mois, jamais
- * par jour. Un mois n'est donc compté que s'il est entièrement dans la période (aucun CA inventé jour par jour ou heure
- * par heure) ; un mois pas encore fini (mois en cours) est « provisoire ». Les mois coupés par la période sont rendus
- * pour l'avertissement.
+ * Le chiffre d'affaires du comptable tient lieu de ventes, mois par mois, pour un établissement sans vente de caisse ce
+ * mois-là (C19-080 : une caisse branchée en juin ne fait pas disparaître janvier à mai). Audit Finance FI-06 (v0.599) : le
+ * comptable donne un montant par mois, jamais par jour. Un mois n'est donc compté que s'il est entièrement dans la période
+ * (aucun CA inventé jour par jour ou heure par heure) ; un mois pas encore fini (mois en cours) est « provisoire ». Les mois
+ * coupés par la période sont rendus pour l'avertissement.
+ * Société à plusieurs restaurants (C19-081) : le montant les couvre tous. Il ne compte que si tous sont dans la vue, moins
+ * les ventes de caisse déjà comptées ce mois-là ; sinon le mois est rendu dans `sharedMonths`, pour l'avertissement.
  */
 export function booksSales(
-  books: readonly { establishmentId: string; month: string; amountHt: string }[],
+  books: readonly BooksRevenueInput[],
   ests: Set<string>,
   period: Period,
   today: string,
-): { sales: SaleInput[]; cutMonths: string[] } {
+  till: readonly { establishmentId: string; businessDate: string; amountHt: string }[] = [],
+): { sales: SaleInput[]; cutMonths: string[]; sharedMonths: string[] } {
   const sales: SaleInput[] = [];
   const cut = new Set<string>();
+  const shared = new Set<string>();
+  const tillOf = new Map<string, Money>();
+  if (books.length)
+    for (const x of till) {
+      if (x.businessDate < period.from || x.businessDate > period.to) continue;
+      const k = `${x.establishmentId}|${x.businessDate.slice(0, 7)}`;
+      tillOf.set(k, (tillOf.get(k) ?? Money.zero()).add(Money.of(x.amountHt)));
+    }
   for (const b of books) {
     if (!ests.has(b.establishmentId)) continue;
     const m = monthBounds(b.month);
     if (m.to < period.from || m.from > period.to) continue;
+    const covered = [b.establishmentId, ...(b.sharedWith ?? [])];
+    const tillFor = (id: string) => tillOf.get(`${id}|${b.month}`);
+    if (!covered.every((id) => ests.has(id))) {
+      if (!tillFor(b.establishmentId)) shared.add(b.month);
+      continue;
+    }
+    if (covered.every((id) => tillFor(id))) continue;
     if (m.from < period.from || m.to > period.to) {
       cut.add(b.month);
       continue;
     }
+    const known = covered.map(tillFor).filter((x): x is Money => !!x);
+    const rest = Money.of(b.amountHt).sub(Money.sum(known)).round();
+    // La caisse dépasse déjà la saisie du comptable (mois pas fini de saisir) : elle suffit.
+    if (known.length && (rest.isNegative() || rest.isZero())) continue;
     sales.push({
       id: `compta:${b.establishmentId}:${b.month}`,
       businessDate: m.from,
-      amountHt: Money.of(b.amountHt).round().toFixed(),
-      amountTtc: Money.of(b.amountHt).round().toFixed(),
+      amountHt: rest.toFixed(),
+      amountTtc: rest.toFixed(),
       covers: null,
       status: m.to >= today ? "provisional" : "real_unvalidated",
       batchId: BOOKS_BATCH,
       fromBooks: true,
     });
   }
-  return { sales, cutMonths: [...cut].sort() };
+  return { sales, cutMonths: [...cut].sort(), sharedMonths: [...shared].sort() };
 }
 
 const MONTH_NAMES = [
@@ -384,16 +426,42 @@ const MONTH_NAMES = [
 const monthName = (m: string) => `${MONTH_NAMES[Number(m.slice(5, 7)) - 1]} ${m.slice(0, 4)}`;
 const parisToday = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(new Date());
 
-const pennyMemo = new WeakMap<object, Map<string, ReturnType<typeof pennylaneChargeLines>>>();
+type PayrollEntries = Parameters<typeof computePayrollEstimate>[0];
+const payrollMemo = new WeakMap<object, Map<string, ReturnType<typeof computePayrollEstimate>>>();
+/**
+ * Masse salariale d'une longue période déjà calculée sur les mêmes entrées gardées (`payrollCostInputs`, figées : toute
+ * modification en base donne un autre objet). Pour qui ne lit que le montant : l'heure de calcul est celle du premier calcul.
+ */
+function keptPayroll(inputs: object, entries: PayrollEntries) {
+  if (!Object.isFrozen(inputs)) return computePayrollEstimate(entries);
+  let kept = payrollMemo.get(inputs);
+  if (!kept) payrollMemo.set(inputs, (kept = new Map()));
+  const { period, establishmentIds, payrollCharges, withDetail, isDemo } = entries;
+  const key = JSON.stringify([period, establishmentIds, payrollCharges, withDetail, isDemo]);
+  const hit = kept.get(key);
+  if (hit) return hit;
+  if (kept.size >= 20) kept.clear();
+  const estimate = computePayrollEstimate(entries);
+  kept.set(key, estimate);
+  return estimate;
+}
 
-/** Calcul pur du résultat estimé d'une période (ou d'une sous-période de la fenêtre lue) pour des établissements. */
-export function operatingResultFromInputs(
-  inp: OperatingInputs,
-  period: Period,
-  establishmentIds: string[],
-  withDetail: boolean,
-) {
-  const ests = new Set(establishmentIds);
+/**
+ * Partie du calcul qui ne dépend pas de la période (rapprochement Pennylane, biens, lignes des établissements) : faite une fois
+ * par jeu d'entrées et d'établissements, réutilisée par chaque tranche de la vue Bénéfice (NEW-001, audit vitesse 360° lot 7).
+ * Partagée entre les tranches : jamais modifiée.
+ */
+function preparedInputs(inp: OperatingInputs, establishmentIds: readonly string[]) {
+  const key = [...new Set(establishmentIds)].sort().join(",");
+  let memo = preparedMemo.get(inp);
+  if (!memo) preparedMemo.set(inp, (memo = new Map()));
+  let prepared = memo.get(key);
+  if (!prepared) memo.set(key, (prepared = prepareInputs(inp, new Set(establishmentIds))));
+  return prepared;
+}
+const preparedMemo = new WeakMap<OperatingInputs, Map<string, ReturnType<typeof prepareInputs>>>();
+
+function prepareInputs(inp: OperatingInputs, ests: ReadonlySet<string>) {
   // FIN-008 : une facture inscrite au registre des immobilisations n'est pas une charge du jour ; sa dotation l'est.
   const assets = (inp.assets ?? []).filter((a) => ests.has(a.establishmentId));
   const assetInvoices = new Set(assets.map((a) => a.purchaseInvoiceId).filter((x): x is string => !!x));
@@ -407,23 +475,13 @@ export function operatingResultFromInputs(
   // Jumelles cherchées sur toute la fenêtre des pièces Pennylane (FIN-001) : une facture d'assurance saisie dans ALTAIR il y
   // a 5 mois écarte sa jumelle Pennylane étalée sur 12 mois, quel que soit le mois affiché.
   const docs = inp.pennylane.altairDocs.filter((d) => ests.has(d.establishmentId));
-  // Calcul fait une fois par jeu d'entrées et d'établissements, réutilisé par chaque tranche de la vue Bénéfice (NEW-001).
-  const memoKey = [...ests].sort().join(",");
-  let memo = pennyMemo.get(inp.pennylane);
-  if (!memo) {
-    memo = new Map();
-    pennyMemo.set(inp.pennylane, memo);
-  }
-  const penny =
-    memo.get(memoKey) ??
-    pennylaneChargeLines({
-      invoices: inp.pennylane.invoices.filter((x) => ests.has(x.establishmentId)),
-      mapping: inp.pennylane.mapping,
-      altairPurchases: docs,
-      spreads: inp.pennylane.spreads,
-      decisions: inp.pennylane.decisions,
-    });
-  memo.set(memoKey, penny);
+  const penny = pennylaneChargeLines({
+    invoices: inp.pennylane.invoices.filter((x) => ests.has(x.establishmentId)),
+    mapping: inp.pennylane.mapping,
+    altairPurchases: docs,
+    spreads: inp.pennylane.spreads,
+    decisions: inp.pennylane.decisions,
+  });
   // Bien lié à sa pièce Pennylane alors que la même facture existe dans les achats ALTAIR (jumelle FIN-001) : la facture
   // ALTAIR est aussi retirée, sinon le bien serait compté en entier ET amorti (une jumelle simple, jamais un relevé).
   // Pièce d'un bien qui récapitule plusieurs factures ALTAIR (« même pièce » confirmé) : elles sortent seulement si leur total
@@ -478,6 +536,51 @@ export function operatingResultFromInputs(
     .filter((p) => !assetRecords.has(p.invoiceId.split(":")[1] ?? ""))
     .map((p) => ({ ...p, status: "real_unvalidated" as DataStatus, source: "pennylane" as const }));
   const allPurchases = [...purchases, ...pennyPurchases];
+  const pi = inp.payrollInputs;
+  return {
+    assets,
+    assetRecords,
+    transfers,
+    inventories,
+    docs,
+    penny,
+    mixedStatements,
+    assetNearTwins,
+    allPurchases,
+    pennyPurchases,
+    expenses: inp.expenses.filter((e) => !e.establishmentId || ests.has(e.establishmentId)),
+    sales: inp.sales.filter((s) => ests.has(s.establishmentId)),
+    payroll: {
+      days: pi.days.filter((d) => ests.has(d.establishmentId)),
+      bonuses: (pi.bonuses ?? []).filter((x) => ests.has(x.establishmentId)),
+      contextDays: (pi.contextDays ?? []).filter((d) => ests.has(d.establishmentId)),
+      // Heures faites hors de ces établissements : elles ne servent qu'au seuil des heures supplémentaires (C19-021).
+      siblingDays: [...pi.days, ...pi.contextDays, ...pi.siblingDays].filter((d) => !ests.has(d.establishmentId)),
+      companyOf: pi.companyOf,
+      leaveDays: pi.leaveDays,
+      versions: pi.versions.filter((v) => ests.has(v.establishmentId)),
+      notes: pi.notes.filter((n) => ests.has(n.establishmentId)),
+    },
+  };
+}
+
+/**
+ * Calcul pur du résultat estimé d'une période (ou d'une sous-période de la fenêtre lue) pour des établissements.
+ * `amountOnly` : l'appelant ne garde que le montant (taux d'impôt), la masse salariale peut venir de `keptPayroll`.
+ */
+export function operatingResultFromInputs(
+  inp: OperatingInputs,
+  period: Period,
+  establishmentIds: string[],
+  withDetail: boolean,
+  { amountOnly = false }: { amountOnly?: boolean } = {},
+) {
+  const ests = new Set(establishmentIds);
+  const { assets, assetRecords, transfers, inventories, docs, penny, mixedStatements, ...prepared } = preparedInputs(
+    inp,
+    establishmentIds,
+  );
+  const { assetNearTwins, allPurchases, pennyPurchases, sales } = prepared;
   const touches = (a: string, b: string) => a <= period.to && b >= period.from;
   const pennyLines = penny.lines.filter((l) => touches(l.periodStart, l.periodEnd) && !assetRecords.has(l.recordId));
   // Les achats de marchandises Pennylane remplacent aussi une saisie du même poste sur les jours qu'ils couvrent.
@@ -498,10 +601,7 @@ export function operatingResultFromInputs(
         supplier: p.supplier,
       })),
   ];
-  const replaced = replacedByPennylane(
-    inp.expenses.filter((e) => !e.establishmentId || ests.has(e.establishmentId)),
-    pennyCover,
-  );
+  const replaced = replacedByPennylane(prepared.expenses, pennyCover);
   // Mois finis passés par le comptable (comptes 64) : le vrai coût du personnel remplace l'estimation du planning, sauf si une
   // charge salariale est déjà saisie sur ce mois (audit « chiffres complets », 20/12/2026).
   const extraWarningsEarly: string[] = [];
@@ -571,26 +671,18 @@ export function operatingResultFromInputs(
     period,
   );
   const pi = inp.payrollInputs;
-  const payroll = computePayrollEstimate({
+  const payrollEntries: PayrollEntries = {
     period,
     establishmentIds,
-    days: pi.days.filter((d) => ests.has(d.establishmentId)),
-    bonuses: (pi.bonuses ?? []).filter((x) => ests.has(x.establishmentId)),
-    contextDays: (pi.contextDays ?? []).filter((d) => ests.has(d.establishmentId)),
-    // Heures faites hors de ces établissements : elles ne servent qu'au seuil des heures supplémentaires (C19-021).
-    siblingDays: [...pi.days, ...pi.contextDays, ...pi.siblingDays].filter((d) => !ests.has(d.establishmentId)),
-    companyOf: pi.companyOf,
-    leaveDays: pi.leaveDays,
-    versions: pi.versions.filter((v) => ests.has(v.establishmentId)),
-    notes: pi.notes.filter((n) => ests.has(n.establishmentId)),
+    ...prepared.payroll,
     // K-109 : sans « team.view », un établissement d'un seul salarié valorisé voit montants et heures masqués.
     payrollCharges: expenses.filter(isPayrollCharge),
     withDetail,
     confidential: false,
     employeeNames: withDetail ? pi.employeeNames : undefined,
     isDemo: inp.isDemo,
-  });
-  const sales = inp.sales.filter((s) => ests.has(s.establishmentId));
+  };
+  const payroll = amountOnly ? keptPayroll(pi, payrollEntries) : computePayrollEstimate(payrollEntries);
   // Commissions des plateformes et redevances (FIN-FEES-001) : estimées sur les ventes, sauf les jours couverts par une
   // charge réelle du même poste (charge saisie, Pennylane, ou facture d'achat : son mois entier).
   const months = new Map<string, { periodStart: string; periodEnd: string }>();
@@ -662,21 +754,17 @@ export function operatingResultFromInputs(
     extraWarnings.push(
       `${pluriel(feeReplaced, "commission ou redevance estimée remplacée", "commissions ou redevances estimées remplacées")} par les charges réelles du même poste sur les jours qu'elles couvrent.`,
     );
-  // Par établissement (audit Finance 18/12) : celui qui n'a aucune vente de caisse sur la période prend le CA du comptable,
-  // même si un autre établissement de la vue en a.
-  const withSales = new Set(
-    sales.filter((x) => x.businessDate >= period.from && x.businessDate <= period.to).map((x) => x.establishmentId),
-  );
-  const books = booksSales(
-    inp.books ?? [],
-    new Set([...ests].filter((e) => !withSales.has(e))),
-    period,
-    inp.today ?? parisToday(),
-  );
+  // Par établissement et par mois (audit Finance 18/12, C19-080) : un mois sans aucune vente de caisse prend le CA du
+  // comptable, même si un autre mois ou un autre établissement de la vue en a.
+  const books = booksSales(inp.books ?? [], ests, period, inp.today ?? parisToday(), sales);
   const fromBooks = books.sales;
   if (books.cutMonths.length)
     extraWarnings.push(
       `Chiffre d'affaires du comptable connu par mois entier seulement : ${books.cutMonths.map(monthName).join(", ")} non compté sur cette période (aucun CA inventé jour par jour).`,
+    );
+  if (books.sharedMonths.length)
+    extraWarnings.push(
+      `Chiffre d'affaires du comptable non repris (${books.sharedMonths.map(monthName).join(", ")}) : il couvre plusieurs restaurants de la même société. Affichez tous ses restaurants ensemble pour le compter.`,
     );
   if (fromBooks.some((x) => x.status === "provisional"))
     extraWarnings.push(

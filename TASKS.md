@@ -4,6 +4,8 @@
 
 - [x] Audit 360°, chantier 12, tours 4 et 5, code (v0.1066) : suppression d'un salarié, fusion de clients, produit archivé réimporté, saisie refaite après suppression, tâches automatiques isolées par restaurant, alertes jamais perdues.
 - [x] Audit 360°, chantier 17, Aide, lots 5 à 7 (v0.1042, v0.1043, v0.1069) : 29 guides, recherche dans Mon espace, boutons cités vérifiés sur la page du guide. Reste : essai par de vrais salariés.
+- [x] Audit 360°, chantier 03, tour 8 (v0.1072) : saisies commencées gardées sur l'appareil, inventaire à plusieurs, frais en %, dates de livraison.
+- [x] Notifications, tours 7 et 8 (v0.1075) : envoi à une grande équipe dix fois plus rapide, demande déjà traitée qui n'est plus « non lue » chez les autres responsables.
 - [x] Audit 360°, chantier 03, tour 7 (v0.1036) : « Compter en litres » juste partout (prix, stock, recettes, cartons).
 - [x] Audit 360°, chantier 12, tour 4, base (v0.1029, migration 0315) : prix d'un article au sachet accepté, journal de la plateforme lu sans tout relire, plus de liste recopiée à la main dans le schéma.
 - [x] Audit 360°, chantier 19 Finance, tour 6 (v0.1024) : charge récurrente qu'on arrête sans perdre le passé, factures payées tard ou supprimées dans Pennylane, jeton remplacé sans risque, solde illisible jamais à 0 € (C19-047 à C19-055). Reste : essai sur un vrai compte Pennylane.
@@ -41,6 +43,8 @@
 - [x] Audit 360°, chantier 09, site vitrine, tour 7 (v0.1067) : six écrans en service ajoutés au site, « Maintenance » retiré des « Bientôt », page introuvable utile ; tour 8 : quatorze fonctions de plus et trois conseils pratiques ; tour 9 : mot de passe gardé quand le réseau coupe, contrastes renforcés de Windows.
 - [x] AltairPDF, audit 360° (v0.903 et v0.924) : caviardage définitif, longs traitements suivis, images, formulaires, notes, PDF vers Excel, lecture, ligne corrigée retirée du fichier. Reste : images d'un objet groupé, photos HEIC et TIFF.
 - [x] AltairPDF, durées et réglages (v0.1041) : vérification et mise en image des scans accélérées, Word de plus de 300 pages, papier gris ou granuleux, mots non trouvés annoncés.
+- [x] AltairPDF, Excel et écritures (v0.1078) : traits des tableaux lus à l'image, relevés espacés, variantes de téléphone, date et montant dans « Caviarder », documents piégés essayés. Reste : vrais tableaux dans « PDF vers Word ».
+- [x] AltairPDF, à plusieurs et de travers (v0.1082) : files d'attente séparées, annulation immédiate, taches d'encre redressées une à une, comparaison par pages appariées, archive écrite au fil de l'eau.
 - [x] AltairPDF, conversions et images (v0.1017) : CSV et textes d'Excel français acceptés, refus Office expliqués, images d'un bloc modifiables (K-924).
 - [x] AltairPDF, documents difficiles et vitesse (v0.997) : 32 outils passés sur 13 documents, refus injustifiés corrigés, contrôles menés trois à la fois.
 - [x] AltairPDF, contre-audit de l'éditeur, de « Lire » et de « Diviser » (v0.962) : 8 points corrigés ou expliqués à l'écran (K-924 reste ouvert).
@@ -67,6 +71,8 @@
 - [x] IA.LTAIR, assistant de direction (v0.913, chantier 15 de l'audit 360°) : questions, comptes rendus, points anormaux, pistes de rentabilité, historique privé ; ciel 3D allégé.
 - [ ] IA.LTAIR : enrichir les tournures comprises avec les questions réelles (K-915).
 - [x] Audit 360° Achats, lots 1 à 4 (v0.911) : une seule règle du colis de commande, produit non compté jamais annoncé en rupture, avoirs partiels relancés, reliquat dans le budget du poste.
+- [x] Marketing, audit 360° tour 8 (v0.1076) : réservation en ligne sans doublon, prochaine date libre, lien d'annulation pour tous.
+- [x] Marketing, audit 360° tour 7 (v0.1076) : boutons essayés un par un, réservation annulée à remettre, notification au bon jour.
 - [x] Marketing, audit 360° tour 6 (v0.1012) : ajouter une réservation prise au téléphone, en modifier une.
 - [x] Marketing, audit 360° tour 5 (v0.984) : réservations en ligne refusées, confirmées par e-mail, annulées, notées et fermées par jour.
 - [x] Marketing, audit 360° tour 4 (v0.946) : demandes de groupe des clients lues et classées dans Groupes, chiffres de fidélité justes, comptes non reliés signalés.
@@ -86,6 +92,8 @@
 - [x] Chantier appli Planning, tours 10 à 12 (v0.1065) : jours fériés dans Mon planning, signature des heures lues seulement, alertes qui ouvrent le bon écran, moins de lectures en base.
 - [x] Audit 360°, chantier 11, lot 1 (v0.903) : 317 pages vues dans les moteurs de Safari, Firefox et Chrome à 9 tailles, chaque commande actionnée ; Réceptions sur Safari, champ « mois », volets flottants, débordements tablette et petit téléphone.
 - [x] Audit 360°, chantier 21 Google, lot 1 (v0.899) : fiches en erreur isolées, relecture des publications chez Google, « Publier sur Google », corrections d'affichage.
+- [x] Audit 360°, chantier 21 Google, lots 9 et 10 (v0.1083) : jamais deux envois de la même actualité, photos, fiche modifiée sans écrasement.
+- [x] Audit 360°, chantier 21 Google, lots 7 et 8 (v0.1091) : horaires de la fiche partout, mots-clés, dates et textes des actualités.
 - [x] Audit 360°, chantier 21 Google, lot 6 (v0.1059) : chiffres 28 jours justes malgré le retard de Google, plusieurs comptes, bouton désactivé.
 - [x] Audit 360°, chantier 21 Google, lot 5 (v0.1014) : gestes en même temps, avis réécrits, accès arrêté signalé, anciens avis plus rapides.
 - [x] Audit 360°, chantier 21 Google, lot 4 (v0.978) : lecture arrêtée signalée, chiffres anciens datés, équipements et horaires, grands textes.
@@ -1490,3 +1498,8 @@
 
 ## Finance, audit 360° chantier 19, tour 9 (v0.1063, 24/12/2026)
 - [x] Masse salariale comparable personne par personne, salaires d'une société à plusieurs restaurants, ventes d'après minuit à l'import (C19-074 à C19-078)
+## Finance, audit 360° chantier 19, tour 9 (v0.1075, 24/12/2026)
+- [x] Masse salariale comparable personne par personne, salaires d'une société à plusieurs restaurants, ventes d'après minuit à l'import (C19-074 à C19-078)
+
+## Finance, audit 360° chantier 19, tour 10 (v0.1074, 24/12/2026)
+- [x] Chiffre d'affaires du comptable mois par mois et par société, comparaison honnête avec le comptable, impôt estimé sans caisse, fichiers de caisse (C19-079 à C19-087)

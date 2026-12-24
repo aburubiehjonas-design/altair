@@ -1,7 +1,7 @@
 /** v0.267 : acomptes (demande du salarié, décision), saisies sur salaire, repas AN par jour dans l'export du mois. Données fictives. */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { strFromU8, unzipSync } from "fflate";
-import { and, eq } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { createEmployee } from "@/lib/services/team/team";
@@ -81,7 +81,16 @@ describe("acomptes et saisies sur salaire", () => {
     expect(l.pending).toHaveLength(1);
     await expect(decideAdvance({ ...A.ctx, role: "manager" }, r.id, true)).rejects.toThrow(PermissionDeniedError);
     await expect(decideAdvance(B.ctx, r.id, true)).rejects.toThrow(PayrollDeductionError);
+    const unread = async () =>
+      (
+        await db
+          .select()
+          .from(schema.notifications)
+          .where(and(eq(schema.notifications.kind, "acompte_demande"), isNull(schema.notifications.readAt)))
+      ).length;
+    const before = await unread();
     await decideAdvance(A.ctx, r.id, true);
+    expect([before, await unread()]).toEqual([1, 0]);
     await expect(decideAdvance(A.ctx, r.id, false)).rejects.toThrow(/déjà/);
     expect((await myAdvances(linaCtx))[0]!.status).toBe("accepte");
     const log = await db

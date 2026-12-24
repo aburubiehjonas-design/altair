@@ -1,3 +1,4 @@
+import { memoize } from "@/lib/cache/memo";
 import { pluriel } from "@/lib/format/pluriel";
 import { D, toDecimal } from "./decimal";
 import { Money } from "./money";
@@ -43,11 +44,11 @@ export const CHANNEL_LABELS: Record<string, string> = {
   autre: "Autre",
 };
 
-/** Jour ISO (1 = lundi) d'une date AAAA-MM-JJ, en UTC (date civile, sans fuseau). */
-export function isoWeekday(date: string): number {
+/** Jour ISO (1 = lundi) d'une date AAAA-MM-JJ, en UTC (date civile, sans fuseau). Demandé plusieurs fois par ligne vendue. */
+export const isoWeekday = memoize((date: string): number => {
   const d = new Date(`${date}T00:00:00Z`).getUTCDay();
   return d === 0 ? 7 : d;
-}
+});
 
 export const ticketKeyOf = (x: { establishmentId: string; businessDate: string; ticketRef: string }) =>
   `${x.establishmentId}|${x.businessDate}|${x.ticketRef.trim()}`;
@@ -1275,6 +1276,37 @@ function heatmapOf(fig: Fig, ls: readonly DetailLineInput[]): Heatmap {
   };
 }
 
+type LabelOf = (x: DetailLineInput) => { key: string; label: string } | null;
+const labelled = (v: string | null | undefined) => (v?.trim() ? { key: normalizeLabelKey(v), label: v.trim() } : null);
+const serviceLabel = (x: DetailLineInput, periods?: ReadonlyMap<string, readonly ServicePeriod[]>) => {
+  const s = lineService(x, periods);
+  return s ? { key: normalizeLabelKey(s), label: s } : null;
+};
+const serverLabel: LabelOf = (x) => labelled(x.serverName);
+const tableOf: LabelOf = (x) => labelled(x.tableLabel);
+
+/** Valeurs proposées dans les filtres de Ventes détaillées et des Tickets, sans calculer les ventes elles-mêmes. */
+export function salesDetailOptions(
+  lines: readonly DetailLineInput[],
+  periods: ReadonlyMap<string, readonly ServicePeriod[]> | undefined,
+  withServerDetail: boolean,
+): SalesDetail["options"] {
+  const opt = (fn: LabelOf) => {
+    const labels = new Map<string, string>();
+    for (const x of lines) {
+      const v = fn(x);
+      if (v) labels.set(v.key, v.label);
+    }
+    return [...labels.values()].sort((a, b) => a.localeCompare(b, "fr", { numeric: true }));
+  };
+  return {
+    services: opt((x) => serviceLabel(x, periods)),
+    servers: withServerDetail ? opt(serverLabel) : [],
+    channels: [...new Set(lines.map((x) => x.channel).filter((v): v is string => !!v))].sort(),
+    tables: opt(tableOf),
+  };
+}
+
 export function computeSalesDetail(input: {
   period: Period;
   previousPeriod?: Period | null;
@@ -1308,14 +1340,9 @@ export function computeSalesDetail(input: {
   const fig = makeFig(c, ls, input.period);
   const figPrev = prevP && prev ? makeFig({ ...c, period: prevP }, prev, prevP) : null;
 
-  const service = (x: DetailLineInput) => {
-    const s = lineService(x, sp);
-    return s ? { key: normalizeLabelKey(s), label: s } : null;
-  };
-  const server = (x: DetailLineInput) =>
-    x.serverName?.trim() ? { key: normalizeLabelKey(x.serverName), label: x.serverName.trim() } : null;
-  const table = (x: DetailLineInput) =>
-    x.tableLabel?.trim() ? { key: normalizeLabelKey(x.tableLabel), label: x.tableLabel.trim() } : null;
+  const service = (x: DetailLineInput) => serviceLabel(x, sp),
+    server = serverLabel,
+    table = tableOf;
   const channel = (x: DetailLineInput) =>
     x.channel ? { key: x.channel, label: CHANNEL_LABELS[x.channel] ?? x.channel } : null;
   const occurrence = (x: DetailLineInput) => `${x.establishmentId}|${x.businessDate}|${lineService(x, sp) ?? ""}`;
@@ -1357,16 +1384,6 @@ export function computeSalesDetail(input: {
     occ ? [] : [V2_MISSING("« table »")],
   );
 
-  const opt = (fn: (x: DetailLineInput) => { key: string; label: string } | null) =>
-    [
-      ...new Map(
-        all
-          .map(fn)
-          .filter((v): v is { key: string; label: string } => !!v)
-          .map((v) => [v.key, v.label]),
-      ).values(),
-    ].sort((a, b) => a.localeCompare(b, "fr", { numeric: true }));
-
   return {
     period: input.period,
     previousPeriod: prevP,
@@ -1395,11 +1412,6 @@ export function computeSalesDetail(input: {
       formula: "colonne « canal » du format v2",
       missing: V2_MISSING("« canal »"),
     }),
-    options: {
-      services: opt(service),
-      servers: input.withServerDetail ? opt(server) : [],
-      channels: [...new Set(all.map((x) => x.channel).filter((v): v is string => !!v))].sort(),
-      tables: opt(table),
-    },
+    options: salesDetailOptions(all, sp, !!input.withServerDetail),
   };
 }

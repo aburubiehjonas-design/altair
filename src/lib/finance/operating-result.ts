@@ -52,7 +52,7 @@ export interface SaleInput {
   batchId: string;
   /** Nombre de lignes de vente représentées (ventes agrégées en base, TEC-001) ; 1 par défaut. */
   lines?: number;
-  /** Chiffre d'affaires du comptable (comptes 70 Pennylane, mois au prorata), faute de fichier de caisse : HT seulement. */
+  /** Chiffre d'affaires du comptable (comptes 70 Pennylane, mois entiers), faute de fichier de caisse : HT seulement. */
   fromBooks?: boolean;
 }
 
@@ -196,12 +196,13 @@ export function computeOperatingResult(input: OperatingResultInput): OperatingRe
   // Comptes en lignes de vente (une entrée peut regrouper plusieurs lignes agrégées en base).
   const lineCount = (rows: SaleInput[]) => rows.reduce((a, x) => a + (x.lines ?? 1), 0);
   const allLines = lineCount(s),
-    knownLines = lineCount(coversKnown);
+    knownLines = lineCount(coversKnown),
+    tillLines = lineCount(s.filter((x) => !x.fromBooks));
   const covers = coversKnown.reduce((a, x) => a + (x.covers ?? 0), 0);
   const salesStatus = s.length ? weakestStatus(s.map((x) => x.status)) : "missing";
-  // Vraies données 18/12/2026 : sans caisse, le CA du comptable (mois entiers, au prorata) ; ni TTC, ni détail par jour.
+  // Vraies données 18/12/2026 : sans caisse, le CA du comptable (mois entiers) ; ni TTC, ni détail par jour.
   const fromBooks = s.length > 0 && s.every((x) => x.fromBooks);
-  // Vue de plusieurs établissements : certains sans caisse (CA du comptable), d'autres avec (audit Finance du 18/12).
+  // Mois ou établissements sans caisse (CA du comptable), d'autres avec (audit Finance du 18/12).
   const anyBooks = s.some((x) => x.fromBooks);
   const batchIds = [...new Set(s.map((x) => x.batchId))];
 
@@ -212,7 +213,12 @@ export function computeOperatingResult(input: OperatingResultInput): OperatingRe
     date,
     amountHt: (daily.get(date) ?? Money.zero()).toFixed(),
   }));
-  const salesDaysCovered = fromBooks ? periodDays : daily.size;
+  // Un mois connu par le seul comptable couvre ses jours ; un mois absent partout reste signalé comme manquant (C19-082).
+  const tillMonths = new Set([...daily.keys()].map((d) => d.slice(0, 7)));
+  const bookMonths = new Set(
+    s.flatMap((x) => (x.fromBooks && !tillMonths.has(x.businessDate.slice(0, 7)) ? [x.businessDate.slice(0, 7)] : [])),
+  );
+  const salesDaysCovered = eachDay(period).filter((d) => daily.has(d) || bookMonths.has(d.slice(0, 7))).length;
 
   // Charges proratisées
   const byCat = new Map<ExpenseCategory, { amount: Money; ids: Set<string> }>();
@@ -272,8 +278,8 @@ export function computeOperatingResult(input: OperatingResultInput): OperatingRe
   if (anyBooks)
     warnings.push(
       fromBooks
-        ? "Aucune vente de caisse : chiffre d'affaires saisi par le comptable dans Pennylane (comptes 70), mois réparti au prorata des jours."
-        : "Établissements sans vente de caisse : leur chiffre d'affaires vient du comptable dans Pennylane (comptes 70), au prorata des jours.",
+        ? "Aucune vente de caisse : chiffre d'affaires saisi par le comptable dans Pennylane (comptes 70), par mois entiers."
+        : "Mois ou établissements sans vente de caisse : leur chiffre d'affaires vient du comptable dans Pennylane (comptes 70), par mois entiers.",
     );
   warnings.push("Estimation de gestion : ne remplace pas le résultat comptable établi dans Pennylane.");
 
@@ -510,7 +516,7 @@ export function computeOperatingResult(input: OperatingResultInput): OperatingRe
       status: salesStatus,
       reliability: s.length ? "high" : "none",
       formula: fromBooks
-        ? "Chiffre d'affaires HT saisi par le comptable (comptes 70 de la balance Pennylane), mois au prorata des jours"
+        ? "Chiffre d'affaires HT saisi par le comptable (comptes 70 de la balance Pennylane), par mois entiers"
         : "Σ montant HT des ventes de la période",
       sources: salesSources,
       validation: "not_validated",
@@ -548,7 +554,7 @@ export function computeOperatingResult(input: OperatingResultInput): OperatingRe
       validation: "not_validated",
       evidence: evidenceSales,
       warnings:
-        knownLines < allLines ? [`${pluriel(allLines - knownLines, "ligne")} de vente sans nombre de couverts.`] : [],
+        tillLines > knownLines ? [`${pluriel(tillLines - knownLines, "ligne")} de vente sans nombre de couverts.`] : [],
     },
     averageTicketTtc: {
       ...base,

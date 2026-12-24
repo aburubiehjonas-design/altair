@@ -7,6 +7,7 @@ import { and, eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import type { GoogleFetcher } from "@/lib/google/business";
+import { fichePart } from "@/lib/google/fiche-edit";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { beginGoogleConnect, finishGoogleConnect, type HttpFetcher } from "@/lib/services/account/google-account";
 import { setEstablishmentLocation } from "@/lib/services/marketing/google-business";
@@ -172,6 +173,25 @@ describe("fiche publique reliée à la fiche Google", () => {
       ).sent,
     ).toEqual([]);
     expect(patches).toHaveLength(1);
+  });
+
+  it("partie changée sur Google pendant que la page était ouverte : rien n'est écrasé", async () => {
+    const shown = await getGoogleFicheEdit(A.ctx, est, db, fake, T0);
+    if (!shown.linked || !shown.fiche) throw new Error("fiche attendue");
+    const before = patches.length,
+      phones = location.phoneNumbers;
+    const seen = { section: "phone", value: fichePart(shown.fiche, "phone")! };
+    location.phoneNumbers = { primaryPhone: "01 77 77 77 77" };
+    try {
+      await expect(saveGoogleFiche(A.ctx, est, { phone: "01 22 22 22 22" }, db, fake, T0, seen)).rejects.toThrow(
+        /a changé sur Google/,
+      );
+      expect(patches).toHaveLength(before);
+      // Déjà la valeur voulue sur Google : rien à envoyer, aucune erreur.
+      expect((await saveGoogleFiche(A.ctx, est, { phone: "01 77 77 77 77" }, db, fake, T0, seen)).sent).toEqual([]);
+    } finally {
+      location.phoneNumbers = phones;
+    }
   });
 
   it("Google refuse : erreur lisible, rien d'audité ; lecture seule refusée ; sans fiche reliée refusé", async () => {

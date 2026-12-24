@@ -40,7 +40,7 @@ import { myEmployee } from "@/lib/services/team/my-employee";
 import { hasActiveAccount } from "@/lib/services/team/planning-notices";
 import { assertAttachable, hasMembershipOutside } from "@/lib/services/account/password-reset";
 import { activeMailConfig, teamMailConfig, enqueueMail } from "@/lib/services/core/mail";
-import { dispatchNotification, membersWith } from "@/lib/services/core/notification-center";
+import { dispatchNotification, membersWith, settleNotifications } from "@/lib/services/core/notification-center";
 import { absenceDecisionMail, absenceRequestMail, appInstallMail, invitationMail } from "@/lib/mail/messages";
 import { addedParts, appsForPart, partLabel } from "@/lib/team/app-install";
 import {
@@ -53,7 +53,7 @@ import {
 } from "@/lib/team/access-parts";
 import { DomainError } from "@/lib/errors";
 import { contactInputError } from "@/lib/contact";
-import { isCalendarDay } from "@/lib/format/date-heure";
+import { isCalendarDay, jourParis } from "@/lib/format/date-heure";
 import { departmentOf, publicHolidayOn } from "@/lib/forecast/calendar";
 import { holidaysInLeave } from "@/lib/team/leave-holidays";
 import { type LeaveUnit } from "@/lib/team/leave";
@@ -70,7 +70,7 @@ const isoDate = z
   .string()
   .regex(/^\d{4}-\d{2}-\d{2}$/, "Date au format AAAA-MM-JJ")
   .refine(isCalendarDay, "Date au format AAAA-MM-JJ");
-export const todayParis = () => new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" });
+export const todayParis = () => jourParis();
 export const INVITE_DAYS = 7;
 
 /* ── Fiche du salarié connecté ─────────────────────────────────────────── */
@@ -962,7 +962,7 @@ export async function requestAbsence(
     await dispatchNotification(tx, ctx.organizationId, managers, {
       category: "absences",
       kind: "absence_demande",
-      title: `Demande d'absence : ${me.firstName} ${me.lastName}`,
+      title: absenceTitle(me),
       body: what,
       href: "/equipe/demandes",
       establishmentId: me.establishmentId,
@@ -1075,7 +1075,7 @@ export async function cancelAbsenceRequest(ctx: AccessContext, id: string, dbx: 
           eq(schema.absenceRequests.status, "en_attente"),
         ),
       )
-      .returning({ id: schema.absenceRequests.id });
+      .returning();
     if (!r) throw new SpaceError("Seule une demande en attente peut être annulée.");
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
@@ -1085,8 +1085,23 @@ export async function cancelAbsenceRequest(ctx: AccessContext, id: string, dbx: 
       entityId: me.id,
       after: { id },
     });
+    await settleAbsence(tx, ctx.organizationId, me, r);
   });
 }
+
+/** Demande traitée ou annulée : elle n'est plus « non lue » chez les responsables. */
+const settleAbsence = (
+  tx: Parameters<typeof settleNotifications>[0],
+  organizationId: string,
+  e: { firstName: string; lastName: string },
+  r: Parameters<typeof describeRequest>[0],
+) =>
+  settleNotifications(tx, organizationId, {
+    kinds: ["absence_demande"],
+    title: absenceTitle(e),
+    body: describeRequest(r),
+  });
+const absenceTitle = (e: { firstName: string; lastName: string }) => `Demande d'absence : ${e.firstName} ${e.lastName}`;
 
 /**
  * Jours fériés compris dans une demande de congés payés et décomptés comme un congé (v0.889). Un férié chômé n'est pas un
@@ -1222,9 +1237,15 @@ export async function decideAbsenceRequest(
     });
     const cfg = await teamMailConfig(ctx.organizationId, tx);
     const [e] = await tx
-      .select({ email: schema.employees.email, firstName: schema.employees.firstName, userId: schema.employees.userId })
+      .select({
+        email: schema.employees.email,
+        firstName: schema.employees.firstName,
+        lastName: schema.employees.lastName,
+        userId: schema.employees.userId,
+      })
       .from(schema.employees)
       .where(eq(schema.employees.id, r.r.employeeId));
+    if (e) await settleAbsence(tx, ctx.organizationId, e, r.r);
     if (e?.userId) {
       // Salarié avec un accès : centre de notifications (ses préférences décident de l'e-mail).
       const d = await dispatchNotification(tx, ctx.organizationId, [e.userId], {

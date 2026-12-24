@@ -7,7 +7,7 @@ import { CLE_ENVOI, MESSAGE_COUPURE, avecDelai, sansCoupure } from "@/lib/web/co
 import { haccpWait } from "../offline-sync";
 import type { FormState } from "@/components/ui/action-form";
 import { Alert } from "@/components/ui/primitives";
-import { LABEL_PHOTO, shrinkPhoto as shrink } from "@/lib/web/shrink-photo";
+import { LABEL_PHOTO, preparerPhotos } from "@/lib/web/shrink-photo";
 import { askConfirm } from "@/components/ui/confirm-dialog";
 import { pluriel } from "@/lib/format/pluriel";
 import { heureParis } from "@/lib/format/heure-paris";
@@ -45,6 +45,8 @@ export function BurstForm({
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(0);
   const [error, setError] = useState<string | null>(null);
+  const [ecartees, setEcartees] = useState<string | null>(null);
+  const [progress, setProgress] = useState<{ n: number; total: number } | null>(null);
   const shotsRef = useRef(shots);
   useEffect(() => {
     shotsRef.current = shots;
@@ -83,22 +85,25 @@ export function BurstForm({
   }, []);
 
   const add = async (files: FileList | null) => {
-    const room = MAX_BURST - shotsRef.current.length;
-    const list = Array.from(files ?? [])
-      .filter((f) => f.type.startsWith("image/") || !f.type)
-      .slice(0, Math.max(0, room));
+    const list = Array.from(files ?? []);
     if (!list.length) return;
     setPreparing(true);
     setError(null);
+    setEcartees(null);
     setSaved(0);
-    for (const f of list) {
-      const blob = await shrink(f, LABEL_PHOTO);
-      const cle = crypto.randomUUID(),
-        at = Date.now();
-      const kept = await keepBurstPhoto({ cle, establishmentId, at, blob });
-      const shot = { blob, url: URL.createObjectURL(blob), cle, at, kept };
-      setShots((p) => [...p, shot]); // chaque photo apparaît dès qu'elle est prête
-    }
+    // Tour 16 : une photo illisible est écartée ici ; gardée, elle bloquait l'enregistrement de toutes les suivantes.
+    const probleme = await preparerPhotos(list, {
+      taille: LABEL_PHOTO,
+      places: MAX_BURST - shotsRef.current.length,
+      prete: async (blob) => {
+        const cle = crypto.randomUUID(),
+          at = Date.now();
+        const kept = await keepBurstPhoto({ cle, establishmentId, at, blob });
+        const shot = { blob, url: URL.createObjectURL(blob), cle, at, kept };
+        setShots((p) => [...p, shot]); // chaque photo apparaît dès qu'elle est prête
+      },
+    });
+    setEcartees(probleme);
     setPreparing(false);
   };
   const remove = ({ url, cle }: Shot) => {
@@ -125,6 +130,7 @@ export function BurstForm({
     setError(null);
     let n = 0;
     for (const s of shots) {
+      setProgress({ n: n + 1, total: shots.length });
       const fd = new FormData();
       fd.set("establishmentId", establishmentId);
       fd.set("usage", usage);
@@ -152,6 +158,7 @@ export function BurstForm({
     if (n) setResumed(null);
     setSaved(n);
     setSaving(false);
+    setProgress(null);
     if (n) router.refresh();
   };
 
@@ -255,7 +262,7 @@ export function BurstForm({
             data-burst-save
           >
             {saving
-              ? "Enregistrement…"
+              ? `Enregistrement…${progress && progress.total > 1 ? ` ${progress.n} sur ${progress.total}` : ""}`
               : `Enregistrer ${shots.length > 1 ? `les ${shots.length} étiquettes` : "l'étiquette"}`}
           </button>
           <ul className="flex flex-wrap gap-3" data-burst-strip>
@@ -305,6 +312,11 @@ export function BurstForm({
           <p className="text-xs text-muted">
             Prenez les photos à la suite&nbsp;: elles s&apos;affichent ici, retirez les ratées, puis enregistrez.
           </p>
+        )}
+        {ecartees && (
+          <div data-photo-probleme>
+            <Alert tone="warning" title={ecartees} />
+          </div>
         )}
         {error && (
           <Alert tone="danger" title={error}>

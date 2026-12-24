@@ -244,7 +244,7 @@ export const CATEGORIES: readonly Category[] = [
     code: "hygiene",
     label: "Hygiène : températures, tâches en retard, rappels de produits et nuisibles",
     description:
-      "Température relevée hors plage, tâche HACCP du jour en retard (relevé, nettoyage, liste de contrôle), produit acheté rappelé par l'État (RappelConso) ou par un fournisseur, suspicion d'intoxication alimentaire, nuisibles signalés lors d'un passage du prestataire, thermomètre à vérifier dans l'eau glacée, huile, température produit ou refroidissement non conforme, point non conforme d'une liste de contrôle, relevé saisi en retard, écart HACCP ouvert, à valider ou toujours ouvert.",
+      "Température hors plage, tâche HACCP du jour en retard, produit rappelé, suspicion d'intoxication, nuisibles, thermomètre à vérifier, contrôle non conforme, relevé saisi en retard, écart ouvert ou à valider.",
     kinds: [
       "temperature_hors_plage",
       "haccp_en_retard",
@@ -323,7 +323,7 @@ export const CATEGORIES: readonly Category[] = [
     code: "securite",
     label: "Sécurité du compte",
     description:
-      "Connexion à votre compte depuis un appareil ou un navigateur jamais utilisé ; nombreux essais de mot de passe sur votre compte ; journal d'audit abîmé au contrôle de la nuit ; données personnelles arrivées au bout de leur durée de conservation ; accès encore ouvert pour un salarié sorti ; mot de passe, identifiant ou e-mail de connexion changé.",
+      "Connexion depuis un nouvel appareil, essais de mot de passe, mot de passe, identifiant ou e-mail changé. Pour les responsables : accès d'un salarié sorti, journal d'audit, durée de conservation des données.",
     kinds: [
       "connexion_nouvel_appareil",
       "essais_mot_de_passe",
