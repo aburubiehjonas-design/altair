@@ -4,10 +4,13 @@
 
 - [x] Audit 360°, chantier 06 Sécurité (v0.961) : registre de sécurité, moyens de secours, accidents bénins, pannes et entretien dans Administratif.
 - [x] Audit 360° Achats, tours 2 et 3 (v0.955) : 16 tableaux en cartes au téléphone, listes par 30 ; commande groupée (minimum, références, numéro client), brouillon dont le colis a changé, transferts simultanés, recherche du produit, fournisseur jamais choisi d'avance.
+- [x] Audit 360°, chantier 17, Aide, lot 2 (v0.963) : recherche plus juste, 8 guides ajoutés (contre-audit CA17-01 à 03). Reste : essai par de vrais salariés.
+- [x] Notifications, tour 2 (v0.964) : liens des e-mails dans la bonne société, alerte touchée qui revient sur la page ouverte, service worker exécuté dans un navigateur.
 - [x] Audit 360° HACCP, C01-058 (v0.942) : fausse alerte « relevés incomplets » corrigée, écarts ouverts à tort clos avec l'explication.
 - [x] Audit 360°, chantier 06 Sécurité (v0.943) : contrôles périodiques trop anciens, rappels de sécurité, état du DUERP et lecture au téléphone.
 - [x] Audit 360°, chantier 09, site vitrine, tour 1 (v0.950) : module Administratif présenté, 17 écrans recapturés, typographie, démonstration au téléphone, sommaire des pages légales, œil sur le mot de passe à l'inscription.
 - [x] AltairPDF, audit 360° (v0.903 et v0.924) : caviardage définitif, longs traitements suivis, images, formulaires, notes, PDF vers Excel, lecture, ligne corrigée retirée du fichier. Reste : images d'un objet groupé, photos HEIC et TIFF.
+- [x] AltairPDF, contre-audit de l'éditeur, de « Lire » et de « Diviser » (v0.962) : 8 points corrigés ou expliqués à l'écran (K-924 reste ouvert).
 - [x] Audit 360° chantier 10, vitesse, lot 3 (v0.914) : 11 Ko de JavaScript en moins sur chaque page, fenêtres de recherche et mesures chargées à la demande.
 - [x] Audit 360° chantier 10, vitesse, lot 2 (v0.914) : compteurs du planning gardés en mémoire avec empreinte des lignes, styles qui recalculaient toute la page ; en double rush, 4 % de pages au-dessus de 2 s au lieu de 18 à 21 %.
 - [x] Audit 360° chantier 10, vitesse, lot 1 (v0.914) : Pré-bilan, Bénéfice, Mon argent, Fin de mois, bande d'heures et planning plus rapides, contenu de 292 pages inchangé.
@@ -15,6 +18,7 @@
 - [x] Audit 360°, chantier 11, lots 2 à 4 (v0.928) : 317 adresses × 11 rôles, restaurant vide, 45 pages jamais ouvertes ; refus d'accès expliqué au lieu d'une panne, Masse salariale pour le rôle RH ; saisie faite pendant le chargement gardée ; texte du téléphone à 200 % sans débordement ; bandeau du haut en place au défilement.
 - [x] Audit 360°, chantier 20, correction du contre-audit (v0.918) : trois fuites de « Caviarder » fermées (image, note cachée, calque éteint), contrôle final sur tout le contenu.
 - [x] Audit 360° HACCP, lot 1 (v0.920) : service après minuit (jusqu'à 4 h), contrôle refait, écarts et lots des saisies annulées ou corrigées, reconnaissance des produits à 2 °C, abats, listes au téléphone.
+- [x] Audit 360° HACCP, lot 3 (v0.966) : tour visuel, annulation d'un passage nuisibles visible au téléphone, dépôt de fichiers, rappels jamais lus, registres longs.
 - [x] Audit 360° HACCP, lot 2 (v0.951) : réponse « Non » d'une liste de contrôle suivie comme un écart (migration 0313).
 - [x] Marketing, audit 360° tour 1 (v0.904) : 27 anomalies corrigées (publication, idées, fidélité, campagne, statistiques, groupes, téléphone). Reste : essais réels Meta et Xiaohongshu (K-776).
 - [x] Audit 360°, chantier 12, tour 2 (v0.956) : une saisie de gestion envoyée deux fois n'est enregistrée qu'une fois (11 services), garde-fou des sous-requêtes comparées à elles-mêmes.
@@ -37,7 +41,7 @@
 - [x] Appli POINTEUSE, tours 1 à 8 (v0.894) : écran toujours allumé, demandes indépendantes (route `/tablette/borne`), démarrage sans réseau, refus nommés, heure d'ALTAIR, tablette retirée expliquée ; pages du responsable en cartes, service en cours, pointages gardés acceptés depuis l'émargement, téléphone et QR code par la route `/moi/pointer/envoi`.
 - [x] Chantier appli Planning, tours 1 à 3 (v0.891) : 171 écrans parcourus, Masse salariale rétablie pour le rôle RH, liens retenus hors ligne, envois jamais en double, cibles de 44 px au doigt.
 - [x] Chantier appli Planning, tours 4 à 6 (v0.930) : ouverture sans réseau sur le planning gardé (deux semaines), Wi-Fi sans internet, très grand texte, compte sans fiche salarié.
-- [x] Chantier appli Planning, tours 7 et 8 (v0.971) : petit téléphone et très grand texte, justificatif de transport annuel, coordonnées vérifiées, retrait d'une demande confirmé.
+- [x] Chantier appli Planning, tours 7 et 8 (v0.976) : petit téléphone et très grand texte, justificatif de transport annuel, coordonnées vérifiées, retrait d'une demande confirmé.
 - [x] Audit 360°, chantier 11, lot 1 (v0.903) : 317 pages vues dans les moteurs de Safari, Firefox et Chrome à 9 tailles, chaque commande actionnée ; Réceptions sur Safari, champ « mois », volets flottants, débordements tablette et petit téléphone.
 - [x] Audit 360°, chantier 21 Google, lot 1 (v0.899) : fiches en erreur isolées, relecture des publications chez Google, « Publier sur Google », corrections d'affichage.
 - [x] Audit 360°, chantier 21 Google, lot 3 (v0.939) : cinq retours de la relecture indépendante (photos de la fiche, photos des avis).

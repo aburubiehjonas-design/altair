@@ -1,7 +1,12 @@
 # Feuille de route
 
-**24/12/2026 (v0.971)** : appli Planning (Mon espace) : petit téléphone et très grand texte, justificatif de transport annuel, coordonnées vérifiées.
+**24/12/2026 (v0.976)** : appli Planning (Mon espace) : petit téléphone et très grand texte, justificatif de transport annuel, coordonnées vérifiées.
 **24/12/2026 (v0.955)** : Achats (audit 360°, tours 2 et 3) : tableaux lisibles au téléphone sans glisser, historique des prix par 30 avec recherche, comparatif entier sur tablette ; commandes groupées, transferts, pertes et brouillons sans erreur de quantité ni de référence.
+**24/12/2026 (v0.962)** : AltairPDF, contre-audit de l'éditeur : champs sur plusieurs lignes lisibles, image retirée effacée même quand les pages la partagent, lecture juste au téléphone.
+
+**24/12/2026 (v0.963)** : Aide, audit 360°, lot 2 : recherche réglée sur 145 questions de tous les jours, 8 nouveaux guides (102 au total).
+**24/12/2026 (v0.964)** : notifications : le lien d'un e-mail ouvre la bonne société, même après une reconnexion.
+**24/12/2026 (v0.966)** : HACCP, audit 360°, lots 3 et 4 : registres longs lus en entier par pages, bonne température à la réception depuis Achats, pages plus nettes au téléphone, registres longs repliés sur tous les écrans, aucun « 0 » ni « À jour » quand rien n'a été vérifié.
 **24/12/2026 (v0.951)** : HACCP, audit 360°, lot 2 : un « Non » dans une liste de contrôle ouvre un écart suivi (migration 0313).
 **24/12/2026 (v0.942)** : HACCP, audit 360° : plus de fausse alerte « relevés incomplets », écarts ouverts à tort clos d'un geste.
 **23/12/2026 (v0.935)** : notifications : un même téléphone reçoit les alertes de toutes les sociétés de la personne.

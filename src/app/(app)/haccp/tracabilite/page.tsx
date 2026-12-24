@@ -8,6 +8,8 @@ import { ALLERGENS, allergenLabel } from "@/lib/recipes/allergens";
 import { todayParis } from "@/lib/web/scope";
 import { Badge, Card, CardTitle, EmptyState, PageHeader } from "@/components/ui/primitives";
 import { PhoneMore } from "@/components/ui/phone-more";
+import { Pager } from "@/components/ui/pager";
+import { pageDemandee } from "@/lib/format/pagination";
 import { loadScope } from "../../scope-data";
 import { cancelTraceAction } from "../actions";
 import { CancelForm } from "../cancel-form";
@@ -22,6 +24,9 @@ export const metadata: Metadata = { title: "Traçabilité" };
 const minus = (iso: string, n: number) =>
   new Date(Date.parse(`${iso}T00:00:00Z`) - n * 86_400_000).toISOString().slice(0, 10);
 const frDate = (iso: string) => iso.split("-").reverse().join("/");
+
+/** Une page à la fois : un mois de photos dépasse vite la centaine de lignes (audit 360° C01-060). */
+const PAGE_SIZE = 50;
 
 export default async function TracePage({
   searchParams,
@@ -49,6 +54,8 @@ export default async function TracePage({
   const toComplete = completerId
     ? (rows.find((t) => t.id === completerId && t.productLabel === UNIDENTIFIED_TRACE_LABEL) ?? null)
     : null;
+  const { page, pages, debut } = pageDemandee(sp.p, rows.length, PAGE_SIZE);
+  const shown = rows.slice(debut, debut + PAGE_SIZE);
   const pending = rows.filter((t) => !t.cancelledAt && t.productLabel === UNIDENTIFIED_TRACE_LABEL).length;
   const tab = (m: string, label: string) => (
     <Link
@@ -134,7 +141,7 @@ export default async function TracePage({
               )}
             </Card>
           )}
-          <Card className="min-w-0 xl:self-start">
+          <Card id="registre" className="scroll-mt-20 min-w-0 xl:self-start">
             <CardTitle
               hint={q ? "3 dernières années" : `30 derniers jours${pending ? ` · ${pending} à identifier` : ""}`}
             >
@@ -162,9 +169,9 @@ export default async function TracePage({
                 Rien pour l&apos;instant.
               </EmptyState>
             ) : (
-              <PhoneMore count={rows.length} tablet>
+              <PhoneMore key={page} count={shown.length} partout>
                 <ul className="divide-y divide-border">
-                  {rows.map((t) => (
+                  {shown.map((t) => (
                     <li key={t.id} className={`flex gap-3 py-3 ${t.cancelledAt ? "opacity-50" : ""}`}>
                       <div className="min-w-0 flex-1 text-sm">
                         <p className="font-medium">
@@ -196,7 +203,7 @@ export default async function TracePage({
                         </p>
                         {t.cancelledAt && (
                           <p className="text-xs">
-                            <Badge>annulé</Badge> {t.cancelReason}
+                            <Badge>Annulé</Badge> {t.cancelReason}
                           </p>
                         )}
                         {t.photoIds.length > 0 && (
@@ -233,6 +240,15 @@ export default async function TracePage({
                 </ul>
               </PhoneMore>
             )}
+            <Pager
+              className="mt-4"
+              page={page}
+              pages={pages}
+              label="Pages du registre"
+              href={(n) =>
+                `/haccp/tracabilite?${new URLSearchParams({ e: est.id, ...(q ? { q } : {}), ...(n > 1 ? { p: String(n) } : {}) })}#registre`
+              }
+            />
           </Card>
         </div>
       )}

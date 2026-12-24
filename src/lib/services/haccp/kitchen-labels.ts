@@ -534,7 +534,7 @@ export async function listKitchenLabels(
       ),
     )
     .orderBy(desc(K.producedAt), desc(K.lotNumber))
-    .limit(opts.limit ?? 200);
+    .limit(opts.limit ?? 5000);
 }
 
 /** Données d'impression d'étiquettes déjà enregistrées (réimpression possible ; une étiquette annulée n'est plus imprimable). */
