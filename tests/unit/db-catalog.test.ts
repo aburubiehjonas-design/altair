@@ -1,5 +1,7 @@
+import { execFileSync } from "node:child_process";
 import { describe, expect, it } from "vitest";
 import { classifyColumn, domainOf, previewCell, previewShowsValue, SAFE_TABLE } from "@/lib/platform/db-catalog";
+import { domainOfEntity } from "@/lib/services/platform/db-cube";
 import { auditTypesFor, whoLabel } from "@/lib/services/platform/db-explorer";
 
 /** Lot 4 Base de données (v0.491) : catalogue des colonnes, masquage de l'aperçu. */
@@ -12,6 +14,14 @@ describe("catalogue de la base", () => {
     expect(domainOf("reservations")).toBe("clients");
     expect(domainOf("pennylane_records")).toBe("finance");
     expect(domainOf("table_inconnue")).toBeNull();
+  });
+
+  it("chaque type écrit au journal a son domaine dans le cube, le même que sa table (C14-048)", () => {
+    const out = execFileSync("grep", ["-rhoE", 'entityType: "[a-z_]+"', "src"], { encoding: "utf8" });
+    const types = [...new Set([...out.matchAll(/"([a-z_]+)"/g)].map((m) => m[1]!))];
+    expect(types.length).toBeGreaterThan(100);
+    expect(types.filter((t) => domainOfEntity(t) === "Autres")).toEqual([]);
+    expect(domainOfEntity("sales_guide")).toBe("RH et planning");
   });
 
   it("repère les données personnelles et les secrets ; un nom de chose n'est pas une personne", () => {

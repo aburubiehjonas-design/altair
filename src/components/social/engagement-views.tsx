@@ -41,7 +41,7 @@ export async function NetworkComments({ s, network, sp }: { s: Session; network:
       <PageHeader
         eyebrow={`Marketing · ${LABEL[network]}`}
         title="Commentaires"
-        description={`Les commentaires de vos publications des ${COMMENT_POSTS_DAYS} derniers jours, lus en direct. Vous répondez d'ici : la réponse part tout de suite, à votre nom de page, jamais toute seule.`}
+        description={`${COMMENT_POSTS_DAYS} derniers jours. Votre réponse part tout de suite, au nom de votre page.`}
         actions={filter}
       />
       <NotLinked network={network} state={meta.state} />

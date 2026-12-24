@@ -438,6 +438,19 @@ describe("inscription : protections contre les abus", () => {
     expect(await db.select().from(schema.users).where(eq(schema.users.email, "champs@test.local"))).toHaveLength(0);
   });
 
+  it("une rafale d'inscriptions au même instant ne dépasse pas la limite par connexion", async () => {
+    const ip = { ...META, ip: "203.0.113.77" };
+    const r = await Promise.all(
+      Array.from({ length: 12 }, (_, i) =>
+        registerRestaurant(input(`rafale${i}@test.local`, { companyName: `Rafale ${i}` }), ip, {
+          stamp: formStamp(Date.now() - 10_000, ip.ip),
+          honeypot: "",
+        }),
+      ),
+    );
+    expect(r.filter((x) => x.ok)).toHaveLength(SIGNUP_LIMITS.perIpHour);
+  });
+
   it("au plus 5 inscriptions par heure depuis une même adresse IP", async () => {
     for (let i = 0; i < SIGNUP_LIMITS.perIpHour; i++) {
       expect(

@@ -3,7 +3,8 @@
  * Les PDF et photos sont déjà compressés : ils sont rangés tels quels (ZipPassThrough) ; les CSV et textes sont compressés.
  * Les fichiers sont ajoutés un par un : l'archive n'est jamais construite entière en mémoire.
  */
-import { Zip, ZipDeflate, ZipPassThrough } from "fflate";
+import { createDeflateRaw } from "node:zlib";
+import { Zip, ZipPassThrough } from "fflate";
 
 /**
  * Un fichier de l'archive : `bytes` entier, ou `parts` lus au fur et à mesure (gros CSV de l'export complet, PERF-04) ; un
@@ -111,6 +112,37 @@ export function safeZipName(parts: string[], used?: Set<string>): string {
   return path;
 }
 
+/**
+ * Fichier compressé par le zlib de Node, hors du fil principal (C10-021). La compression JavaScript de fflate occupait le
+ * serveur plusieurs secondes pour un export complet : les pages des autres attendaient. `settled` : fin du dernier morceau.
+ */
+class NativeDeflate extends ZipPassThrough {
+  override compression = 8;
+  settled: Promise<void> = Promise.resolve();
+  private readonly z = createDeflateRaw({ level: 6 });
+  private fail: (e: Error) => void = () => {};
+
+  constructor(name: string) {
+    super(name);
+    this.z.on("data", (d: Buffer<ArrayBuffer>) => this.ondata(null, d, false));
+    this.z.on("error", (e) => this.fail(e));
+  }
+  protected override process(chunk: Uint8Array, final: boolean) {
+    this.settled = new Promise((resolve, reject) => {
+      this.fail = reject;
+      if (!final) return void this.z.write(chunk, () => resolve());
+      this.z.once("end", () => {
+        this.ondata(null, new Uint8Array(0), true);
+        resolve();
+      });
+      this.z.end(chunk);
+    });
+  }
+  destroy() {
+    this.z.destroy();
+  }
+}
+
 /** Archive ZIP en flux à partir d'entrées lues au fur et à mesure (un fichier lu = un fichier ajouté). */
 export function zipStream(entries: AsyncIterable<ZipEntry> | Iterable<ZipEntry>): ReadableStream<Uint8Array> {
   const it =
@@ -122,7 +154,7 @@ export function zipStream(entries: AsyncIterable<ZipEntry> | Iterable<ZipEntry>)
   let sent = 0,
     ended = false;
   let written = 0;
-  let current: { file: ZipDeflate | ZipPassThrough; parts: AsyncIterator<Uint8Array> } | null = null;
+  let current: { file: NativeDeflate | ZipPassThrough; parts: AsyncIterator<Uint8Array> } | null = null;
   return new ReadableStream<Uint8Array>({
     start(c) {
       zip = new Zip((err, chunk, final) => {
@@ -149,17 +181,23 @@ export function zipStream(entries: AsyncIterable<ZipEntry> | Iterable<ZipEntry>)
       while (!done && !ended && sent === before) await step();
     },
     async cancel() {
+      if (current?.file instanceof NativeDeflate) current.file.destroy();
       await current?.parts.return?.();
       await it.return?.();
     },
   });
+  async function push(f: NativeDeflate | ZipPassThrough, bytes: Uint8Array, last: boolean) {
+    f.push(bytes, last);
+    if (f instanceof NativeDeflate) await f.settled;
+  }
   async function step() {
     if (current) {
-      const p = await current.parts.next();
+      const { file, parts } = current;
+      const p = await parts.next();
       if (p.done) {
-        current.file.push(new Uint8Array(0), true);
         current = null;
-      } else current.file.push(p.value, false);
+        await push(file, new Uint8Array(0), true);
+      } else await push(file, p.value, false);
       return;
     }
     const r = await it.next();
@@ -169,10 +207,10 @@ export function zipStream(entries: AsyncIterable<ZipEntry> | Iterable<ZipEntry>)
       return;
     }
     const e = r.value;
-    const f = e.compress ? new ZipDeflate(e.name, { level: 6 }) : new ZipPassThrough(e.name);
+    const f = e.compress ? new NativeDeflate(e.name) : new ZipPassThrough(e.name);
     zip.add(f);
     if (e.parts) current = { file: f, parts: e.parts[Symbol.asyncIterator]() };
-    else f.push(e.bytes, true);
+    else await push(f, e.bytes, true);
   }
 }
 

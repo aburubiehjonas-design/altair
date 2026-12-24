@@ -10,6 +10,28 @@
  */
 import type { Pool } from "pg";
 
+/**
+ * Tables communes à tous les restaurants, écrites seulement par ALTAIR (planificateur, espace Admin hors isolation,
+ * scripts) : le rôle d'isolation les lit, il ne les modifie jamais (audit 360°, chantier 13, tour 8). Une page d'un
+ * restaurant qui devrait y écrire passe par `withoutTenant`, avec son contrôle de droit.
+ */
+export const COMMUNES_EN_LECTURE = [
+  "alimconfiance_inspections",
+  "ciqual_foods",
+  "context_observations",
+  "db_guard_runs",
+  "db_table_stats",
+  "nearby_events",
+  "platform_catalog_items",
+  "platform_catalog_offers",
+  "platform_catalog_suppliers",
+  "platform_costs",
+  "platform_family_icons",
+  "platform_incidents",
+  "regulatory_obligations",
+  "school_holiday_periods",
+] as const;
+
 const NAME = /^[a-z_][a-z0-9_]{2,40}$/;
 
 export async function ensureAppRole(pool: Pool, user: string, password: string): Promise<void> {
@@ -29,6 +51,13 @@ export async function ensureAppRole(pool: Pool, user: string, password: string):
       "GRANT USAGE, SELECT, UPDATE ON ALL SEQUENCES IN SCHEMA public TO altair_tenant",
     ])
       await c.query(g);
+    // Une base restaurée d'une ancienne version peut ne pas avoir encore toutes ces tables.
+    const { rows: communes } = await c.query<{ q: string }>(
+      `SELECT format('REVOKE INSERT, UPDATE, DELETE ON %I FROM altair_tenant', relname) AS q FROM pg_class
+        WHERE relnamespace = 'public'::regnamespace AND relkind = 'r' AND relname = ANY($1)`,
+      [COMMUNES_EN_LECTURE],
+    );
+    for (const r of communes) await c.query(r.q);
     // Le GRANT ci-dessus redonne toutes les colonnes de users : les secrets des comptes (empreinte, TOTP) sont
     // retirés aussitôt (migration 0287, ADR-377), sinon chaque déploiement rouvrirait K-644.
     if ((await c.query("SELECT 1 FROM pg_proc WHERE proname = 'altair_grant_users_columns'")).rowCount) {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { leftoverTerms, loneParts, redactionHits, spellings } from "@/lib/pdf-engine/redact";
-import { findRules, ruledTables } from "@/lib/pdf-engine/ruled";
+import { findRules, gridText, ruledTables } from "@/lib/pdf-engine/ruled";
 import { pageGrid, type PlacedWord } from "@/lib/pdf-engine/tables";
 
 const found = (term: string, text: string) => leftoverTerms(text, [term]).length > 0;
@@ -68,12 +68,12 @@ describe("PDF en Excel : traits dessinés", () => {
   it("texte à la ligne dans une case, articles empilés entre deux traits", () => {
     const head = [word("Article", 2, 5), word("Prix", 52, 5)];
     const wrapped = [word("Riz", 2, 25), word("jasmin", 2, 38), word("2,50", 52, 25)];
-    expect(ruledTables([...head, ...wrapped], { across, down })[0]!.rows).toEqual([
+    expect(gridText(ruledTables([...head, ...wrapped], { across, down })[0]!)).toEqual([
       ["Article", "Prix"],
       ["Riz jasmin", "2,50"],
     ]);
     const stacked = [word("Riz", 2, 25), word("Thon", 2, 38), word("2,50", 52, 25), word("7,10", 52, 38)];
-    expect(ruledTables([...head, ...stacked], { across, down })[0]!.rows.slice(1)).toEqual([
+    expect(gridText(ruledTables([...head, ...stacked], { across, down })[0]!).slice(1)).toEqual([
       ["Riz", "2,50"],
       ["Thon", "7,10"],
     ]);

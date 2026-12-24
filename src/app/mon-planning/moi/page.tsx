@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { CalendarCheck, ChevronRight, CircleHelp, LayoutGrid, Lightbulb, PenLine, UserCog } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
+import { mustChangePassword } from "@/lib/services/team/own-password";
 import { CORRECTION_FIELDS, myProfile } from "@/lib/services/team/employee-space";
 import { categoryLabel, contractKindLabel } from "@/lib/team/hr";
 import { otherToolsHref } from "@/lib/team/my-space";
@@ -10,6 +11,7 @@ import { PasswordForm } from "@/app/(app)/profil/forms";
 import { requestCorrectionAction, updateMyContactAction } from "../espace-actions";
 import { myMissingFields } from "@/lib/services/account/onboarding";
 import { CompleteMyFile } from "./complete-file";
+import { OpenDetails } from "./open-details";
 import { formatPhone } from "@/lib/contact";
 import { logged } from "@/lib/fallback";
 import { testNotificationAction } from "@/app/(app)/notifications/actions";
@@ -36,9 +38,11 @@ export default async function MyProfilePage() {
   const s = await requirePage("self.view");
   const p = await myProfile(s.ctx);
   const other = otherToolsHref(s.ctx);
+  // Mot de passe donné par le responsable : le bandeau mène ici, sur le formulaire déjà ouvert.
+  const toChoose = await mustChangePassword(s.user.id).catch(logged("mon-planning/moi", false));
   const password = (
     // v0.679 (« moins de texte ») : le formulaire s'ouvre d'un toucher, au lieu de trois champs vides toujours affichés.
-    <details className={`${card} group`} id="mot-de-passe" data-password>
+    <OpenDetails className={`${card} group scroll-mt-20`} id="mot-de-passe" initial={toChoose} data-password>
       <summary className="-my-3 flex min-h-12 cursor-pointer list-none items-center justify-between text-body font-bold text-fg">
         Mot de passe
         <span className="text-sm font-semibold text-accent group-open:hidden">Changer</span>
@@ -46,7 +50,7 @@ export default async function MyProfilePage() {
       <div className="mt-3">
         <PasswordForm />
       </div>
-    </details>
+    </OpenDetails>
   );
   // Idées et demandes à l'équipe ALTAIR : aussi pour un compte « Mon planning » seul, même sans fiche salarié reliée.
   const ideas = (
