@@ -5,6 +5,7 @@ import { ArrowDown, ArrowUp, Pencil, Plus } from "lucide-react";
 import type { SalesStep } from "@/lib/administratif/sales-steps";
 import { IDLE } from "@/components/ui/action-form";
 import { Input, Label } from "@/components/ui/primitives";
+import { useLoadedAt } from "@/components/ui/opened-since";
 import { showToast } from "@/components/ui/toast";
 import { linkButton } from "../link-button";
 import { moveStepAction, removeStepAction, saveStepAction } from "./actions";
@@ -27,6 +28,7 @@ export function StepsList({
   const [draft, setDraft] = useState<SalesStep | null>(null);
   const [moving, start] = useTransition();
   const uid = useId();
+  const loadedAt = useLoadedAt(steps);
   const move = (id: string, by: -1 | 1) =>
     start(async () => {
       const f = new FormData();
@@ -102,6 +104,7 @@ export function StepsList({
               ? { action: removeStepAction, label: "Retirer cette étape", confirm: `Retirer « ${draft.title} » ?` }
               : undefined
           }
+          loadedAt={draft.id ? loadedAt : undefined}
           onClose={() => setDraft(null)}
         >
           <div className="grid gap-4 sm:grid-cols-2">

@@ -55,6 +55,13 @@ export function DeleteEstablishmentForm({ id, name, archived }: { id: string; na
       >
         {p ? "Suppression…" : "Supprimer définitivement l'établissement"}
       </button>
+      {archived && !ok && (
+        <p className="text-xs text-muted">
+          {typed.trim()
+            ? "Le nom tapé est différent : recopiez-le exactement."
+            : "Tapez le nom pour activer le bouton."}
+        </p>
+      )}
       {!archived && (
         <p className="text-xs text-muted" data-archive-needed>
           Téléchargez d&apos;abord l&apos;archive (étape 1).
