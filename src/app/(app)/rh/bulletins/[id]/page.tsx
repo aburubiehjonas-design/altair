@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requirePage } from "@/lib/auth/session";
 import { PayslipBatchError, getPayslipBatch } from "@/lib/services/team/payslip-batches";
-import { MATCH_REASON_LABEL, monthLabel, type PageMatchReason } from "@/lib/team/payslip-split";
+import { MATCH_REASON_LABEL, monthLabel, needsCheck, type PageMatchReason } from "@/lib/team/payslip-split";
 import { ActionForm } from "@/components/ui/action-form";
 import { Alert, Card, CardTitle, Input, Label, PageHeader, Select, tableClass } from "@/components/ui/primitives";
 import { cn } from "@/components/ui/cn";
@@ -14,6 +14,7 @@ export const metadata: Metadata = { title: "RH · Vérifier les bulletins" };
 const TONE: Record<PageMatchReason, string> = {
   nir: "text-ok",
   nom: "text-ok",
+  verifier: "text-wait-ink-2",
   suite: "text-wait-ink-2",
   homonymes: "text-ko",
   recap: "text-muted",
@@ -35,7 +36,7 @@ export default async function PayslipBatchPage({ params }: { params: Promise<{ i
   const { batch: b, employees, alreadyFor } = data;
   const editable = b.status === "a_verifier" && b.hasFile;
   const toSort = b.pages.filter((p) => !p.employeeId && p.reason !== "recap").length;
-  const toCheck = b.pages.filter((p) => p.reason === "suite").length;
+  const toCheck = b.pages.filter((p) => needsCheck(p.reason)).length;
   const people = new Set(b.pages.map((p) => p.employeeId).filter(Boolean)).size;
   const already = employees.filter((e) => alreadyFor.includes(e.id) && b.pages.some((p) => p.employeeId === e.id));
   const name = (id: string | null) => employees.find((e) => e.id === id)?.name ?? "";
@@ -93,12 +94,12 @@ export default async function PayslipBatchPage({ params }: { params: Promise<{ i
             {[
               {
                 key: "check",
-                rows: b.pages.filter((p) => (!p.employeeId && p.reason !== "recap") || p.reason === "suite"),
+                rows: b.pages.filter((p) => (!p.employeeId && p.reason !== "recap") || needsCheck(p.reason)),
                 title: null,
               },
               {
                 key: "ok",
-                rows: b.pages.filter((p) => (p.employeeId && p.reason !== "suite") || p.reason === "recap"),
+                rows: b.pages.filter((p) => (p.employeeId && !needsCheck(p.reason)) || p.reason === "recap"),
                 title: "Pages reconnues",
               },
             ].map((grp) =>
