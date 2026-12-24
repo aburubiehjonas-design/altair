@@ -26,7 +26,7 @@
 - [x] Audit 360° Finance, lot A (v0.909) : 8 calculs corrigés, chaque formule vérifiée contre un résultat calculé à la main.
 - [x] Audit 360° Finance, lot C (v0.909) : emprunts, objectif annuel, restaurants côte à côte, export Excel et PDF de Mon argent.
 - [x] Audit 360°, chantier 14, lot 1 (v0.905) : Administration ALTAIR, pages Comptes et Journal, modules et usage par client, conversion et résiliations, ressources du serveur, inscriptions de nouveau modifiables.
-- [x] Audit 360°, chantier 14, contre-audit (v0.933) : tuiles de Sécurité et e-mails des clients lisibles à 320 px.
+- [x] Audit 360°, chantier 14, contre-audit (v0.954) : tuiles de Sécurité et e-mails des clients lisibles à 320 px.
 - [x] Audit 360°, chantier 14, lot 2 (v0.920) : page Coûts d'ALTAIR (saisie d'après facture, total, par restaurant, 12 mois, consommation) ; incidents du site gardés un an, alerte dans la cloche.
 - [x] Accueil et Recherche (v0.906, audit 360° chantier 08) : chiffres clés, « En bref », « Aujourd'hui », « Personnaliser », lectures en panne dites à l'écran.
 - [x] Audit 360° chantier 10, vitesse, lot 1 (v0.914) : Pré-bilan, Bénéfice, Mon argent, Fin de mois, bande d'heures et planning plus rapides, contenu de 292 pages inchangé.
