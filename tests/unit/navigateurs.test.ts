@@ -216,7 +216,10 @@ describe("fenêtres posées par-dessus la page", () => {
   });
   it("la page derrière ne défile pas", () => {
     const css = readFileSync(join(process.cwd(), "src/app/globals.css"), "utf8");
-    expect(css).toMatch(/html:has\(\[aria-modal="true"\], dialog\[open\][^{]*\{ overflow: hidden;/);
+    expect(css).toMatch(/html:has\(\[aria-modal="true"\][^{]*\{ overflow: hidden;/);
+    expect(css).toMatch(/html:has\(dialog:modal\) \{ overflow: hidden;/);
+    // Le panneau d'aide s'ouvre à côté de la page sur grand écran (`show()`) : elle doit continuer à défiler.
+    expect(css).not.toMatch(/html:has\([^)]*dialog\[open\]/);
   });
 });
 
