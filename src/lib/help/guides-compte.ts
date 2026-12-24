@@ -49,7 +49,7 @@ export const COMPTE_GUIDES: readonly HelpGuide[] = [
     href: "/administration/membres",
     open: "Équipe et accès",
     needs: ["members.manage"],
-    words: ["inviter", "accès", "droits", "rôle", "collègue", "utilisateur", "permission"],
+    words: ["associé", "comptable", "inviter", "accès", "droits", "rôle", "collègue", "utilisateur", "permission"],
     pages: ["/administration", "/equipe"],
   },
   {
@@ -169,7 +169,18 @@ export const COMPTE_GUIDES: readonly HelpGuide[] = [
     href: "/administration/journal",
     open: "Journal et données",
     needs: ["audit.view"],
-    words: ["export", "sauvegarde", "données", "RGPD", "fermer le compte", "supprimer le compte", "résilier"],
+    words: [
+      "résiliation",
+      "quitter ALTAIR",
+      "désabonner",
+      "export",
+      "sauvegarde",
+      "données",
+      "RGPD",
+      "fermer le compte",
+      "supprimer le compte",
+      "résilier",
+    ],
     pages: ["/administration/fermer"],
   },
   {

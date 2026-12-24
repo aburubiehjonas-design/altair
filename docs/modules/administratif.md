@@ -4,15 +4,15 @@ Les papiers du restaurant, un dossier prêt par contrôle, l'affichage obligatoi
 
 ## Écrans
 
-`/administratif`, `/administratif/controles`, `/administratif/controles/[code]`, `/administratif/documents`, `/administratif/affichage`, `/administratif/annuaire`, `/administratif/postes`, `/administratif/ventes` (`/qcm`, `/resultats`), `/administratif/objectif` (`/semaine`, `/bilan`), côté salarié `/mon-planning/qcm`, et côté contrôleur `/controle`
+`/administratif`, `/administratif/controles`, `/administratif/controles/[code]`, `/administratif/documents`, `/administratif/affichage`, `/administratif/securite`, `/administratif/pannes`, `/administratif/annuaire`, `/administratif/postes`, `/administratif/ventes` (`/qcm`, `/resultats`), `/administratif/objectif` (`/semaine`, `/bilan`), côté salarié `/mon-planning/qcm`, et côté contrôleur `/controle`
 
 ## Services
 
-`src/lib/services/administratif/administratif-board.ts`, `src/lib/services/administratif/administratif-documents.ts`, `src/lib/services/administratif/administratif-dossier.ts`, `src/lib/services/administratif/administratif-share.ts`, `src/lib/services/administratif/administratif-activity.ts`, `src/lib/services/administratif/administratif-annuaire.ts`, `src/lib/services/administratif/administratif-securite.ts`, `src/lib/services/administratif/administratif-postes.ts`, `src/lib/services/administratif/administratif-ventes.ts`, `src/lib/services/administratif/administratif-qcm.ts`, `src/lib/services/administratif/administratif-objectifs.ts`, `src/lib/services/administratif/administratif-objectifs-envois.ts`, `src/lib/services/administratif/administratif-lecture.ts`, `src/lib/services/administratif/administratif-rappels.ts`, `src/lib/services/administratif/administratif-ensemble.ts`, `src/lib/services/administratif/administratif-paie.ts`, `src/lib/services/administratif/administratif-achats.ts`, `src/lib/services/administratif/administratif-contenu.ts` ; catalogue pur `src/lib/administratif/catalogue.ts`
+`src/lib/services/administratif/administratif-board.ts`, `src/lib/services/administratif/administratif-documents.ts`, `src/lib/services/administratif/administratif-dossier.ts`, `src/lib/services/administratif/administratif-share.ts`, `src/lib/services/administratif/administratif-activity.ts`, `src/lib/services/administratif/administratif-annuaire.ts`, `src/lib/services/administratif/administratif-securite.ts`, `src/lib/services/administratif/administratif-registre.ts`, `src/lib/services/administratif/administratif-postes.ts`, `src/lib/services/administratif/administratif-ventes.ts`, `src/lib/services/administratif/administratif-qcm.ts`, `src/lib/services/administratif/administratif-objectifs.ts`, `src/lib/services/administratif/administratif-objectifs-envois.ts`, `src/lib/services/administratif/administratif-lecture.ts`, `src/lib/services/administratif/administratif-rappels.ts`, `src/lib/services/administratif/administratif-ensemble.ts`, `src/lib/services/administratif/administratif-paie.ts`, `src/lib/services/administratif/administratif-achats.ts`, `src/lib/services/administratif/administratif-contenu.ts` ; catalogue pur `src/lib/administratif/catalogue.ts`
 
 ## Tables
 
-Écrites : `business_documents`, `establishments` (activité), `inspection_shares`, `directory_contacts`, `job_sheets`, `signature_requests`, `sales_guides`, `sales_quizzes`, `sales_quiz_answers`, `monthly_budgets` (objectif), `planning_day_budgets` (reprise), `objective_sendings`.
+Écrites : `business_documents`, `establishments` (activité), `inspection_shares`, `directory_contacts`, `register_entries`, `safety_devices`, `accident_records`, `job_sheets`, `signature_requests`, `sales_guides`, `sales_quizzes`, `sales_quiz_answers`, `monthly_budgets` (objectif), `planning_day_budgets` (reprise), `objective_sendings`.
 
 ## Règles
 
@@ -28,4 +28,4 @@ Les papiers du restaurant, un dossier prêt par contrôle, l'affichage obligatoi
 
 ## Tests
 
-`tests/unit/administratif.test.ts`, `tests/integration/administratif.test.ts`, `tests/unit/administratif-annuaire-postes.test.ts`, `tests/integration/administratif-annuaire-postes.test.ts`, `tests/unit/administratif-ventes-qcm.test.ts`, `tests/integration/administratif-ventes-qcm.test.ts`, `tests/unit/administratif-objectif.test.ts`, `tests/integration/administratif-objectif.test.ts`, `tests/integration/administratif-securite.test.ts`
+`tests/unit/administratif.test.ts`, `tests/integration/administratif.test.ts`, `tests/unit/administratif-annuaire-postes.test.ts`, `tests/integration/administratif-annuaire-postes.test.ts`, `tests/unit/administratif-ventes-qcm.test.ts`, `tests/integration/administratif-ventes-qcm.test.ts`, `tests/unit/administratif-objectif.test.ts`, `tests/integration/administratif-objectif.test.ts`, `tests/integration/administratif-securite.test.ts`, `tests/integration/administratif-registre.test.ts`

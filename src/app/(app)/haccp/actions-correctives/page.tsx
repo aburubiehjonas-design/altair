@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
-import { listCorrectiveActions } from "@/lib/services/haccp/haccp-corrective";
+import { correctiveCounts, listCorrectiveActions } from "@/lib/services/haccp/haccp-corrective";
 import { falseReadingGaps } from "@/lib/services/haccp/haccp-false-gaps";
 import { correctiveSourceLabel } from "@/lib/haccp/automation";
 import { ActionForm } from "@/components/ui/action-form";
@@ -17,9 +17,14 @@ import {
 import { IMMEDIATE_ACTIONS, immediateActionLabel, splitSteps } from "@/lib/haccp/corrective-text";
 import { EstablishmentPicker } from "@/components/ui/establishment-picker";
 import { pluriel } from "@/lib/format/pluriel";
+import { Pager } from "@/components/ui/pager";
+import { pageDemandee } from "@/lib/format/pagination";
 import { fmtDateTime } from "@/lib/format/date-heure";
 
 export const metadata: Metadata = { title: "Actions correctives HACCP" };
+
+/** Vingt écarts par page : la liste entière dépassait 130 000 px et s'arrêtait à 500 sans le dire (audit 360° C01-061). */
+const PAGE_SIZE = 20;
 
 export default async function CorrectivePage({
   searchParams,
@@ -33,7 +38,9 @@ export default async function CorrectivePage({
   const status = sp.vue === "closes" ? "closes" : "ouvertes";
   const canRecord = hasPermission(s.ctx, "haccp.record");
   const canManage = hasPermission(s.ctx, "haccp.manage");
-  const rows = est ? await listCorrectiveActions(s.ctx, [est.id], { status }) : [];
+  const counts = est ? await correctiveCounts(s.ctx, est.id) : { ouvertes: 0, closes: 0 };
+  const { page, pages, debut } = pageDemandee(sp.p, counts[status], PAGE_SIZE);
+  const rows = est ? await listCorrectiveActions(s.ctx, [est.id], { status, limit: PAGE_SIZE, offset: debut }) : [];
   const falseGaps =
     est && canManage && status === "ouvertes" ? new Set(await falseReadingGaps(s.ctx, est.id)) : new Set<string>();
   const tab = (v: string, label: string) => (
@@ -65,8 +72,8 @@ export default async function CorrectivePage({
         <div className="grid grid-cols-1 gap-6 xl:grid-cols-[1.6fr_1fr]">
           <div className="space-y-4">
             <div className="flex gap-2">
-              {tab("ouvertes", "À traiter")}
-              {tab("closes", "Closes")}
+              {tab("ouvertes", counts.ouvertes ? `À traiter (${counts.ouvertes})` : "À traiter")}
+              {tab("closes", counts.closes ? `Closes (${counts.closes})` : "Closes")}
             </div>
             {falseGaps.size > 0 && (
               <Card data-false-gaps>
@@ -100,11 +107,11 @@ export default async function CorrectivePage({
                       </p>
                     </div>
                     {a.closedAt ? (
-                      <Badge tone="success">close</Badge>
+                      <Badge tone="success">Close</Badge>
                     ) : a.proposedAt ? (
-                      <Badge tone="warning">à valider</Badge>
+                      <Badge tone="warning">À valider</Badge>
                     ) : (
-                      <Badge tone="danger">à traiter</Badge>
+                      <Badge tone="danger">À traiter</Badge>
                     )}
                   </div>
                   {a.detail && <Detail text={a.detail} />}
@@ -215,6 +222,18 @@ export default async function CorrectivePage({
                 </Card>
               ))
             )}
+            <Pager
+              page={page}
+              pages={pages}
+              label="Pages des actions correctives"
+              href={(n) =>
+                `/haccp/actions-correctives?${new URLSearchParams({
+                  e: est.id,
+                  ...(status === "closes" ? { vue: "closes" } : {}),
+                  ...(n > 1 ? { p: String(n) } : {}),
+                })}`
+              }
+            />
           </div>
           {canRecord && (
             <Card className="xl:self-start">

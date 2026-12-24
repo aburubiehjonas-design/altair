@@ -384,7 +384,12 @@ export async function decideCorrectiveAction(
 export async function listCorrectiveActions(
   ctx: AccessContext,
   establishmentIds: string[],
-  opts: { status?: "ouvertes" | "closes" | "toutes"; limit?: number; period?: { from: string; to: string } } = {},
+  opts: {
+    status?: "ouvertes" | "closes" | "toutes";
+    limit?: number;
+    offset?: number;
+    period?: { from: string; to: string };
+  } = {},
   dbx: DB = defaultDb,
 ) {
   assertPermission(ctx, "haccp.view");
@@ -411,8 +416,23 @@ export async function listCorrectiveActions(
         opts.period ? parisDayBetween(CA.detectedAt, opts.period.from, opts.period.to) : undefined,
       ),
     )
-    .orderBy(opts.status === "closes" ? desc(CA.closedAt) : desc(CA.detectedAt))
-    .limit(opts.limit ?? 500);
+    .orderBy(opts.status === "closes" ? desc(CA.closedAt) : desc(CA.detectedAt), desc(CA.id))
+    .limit(opts.limit ?? 500)
+    .offset(opts.offset ?? 0);
+}
+
+/** Nombre d'écarts à traiter et clos de l'établissement : la liste se lit page par page, le total reste exact. */
+export async function correctiveCounts(ctx: AccessContext, establishmentId: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "haccp.view");
+  await requireEstablishment(ctx, establishmentId, dbx);
+  const [r] = await dbx
+    .select({
+      ouvertes: sql<number>`(count(*) filter (where ${CA.closedAt} is null))::int`,
+      closes: sql<number>`(count(*) filter (where ${CA.closedAt} is not null))::int`,
+    })
+    .from(CA)
+    .where(and(eq(CA.organizationId, ctx.organizationId), eq(CA.establishmentId, establishmentId)));
+  return { ouvertes: Number(r!.ouvertes), closes: Number(r!.closes) };
 }
 
 export async function openCorrectiveCount(ctx: AccessContext, establishmentId: string, dbx: DB = defaultDb) {

@@ -516,7 +516,7 @@ function CheckSheet({
                 pattern="[0-9]*"
                 value={days}
                 onChange={(e) => setDays(e.target.value.replace(/\D/g, "").slice(0, 2))}
-                placeholder="ex. 3"
+                placeholder="Ex. 3"
                 className="h-11 w-20 text-center text-base"
               />
               {canManage && choice.days === null && (
@@ -679,7 +679,7 @@ function CheckSheet({
                 {kind === "decongelation" && (
                   <div>
                     <Label htmlFor="lb-qty">Quantité</Label>
-                    <Input id="lb-qty" name="quantity" maxLength={40} className={big} placeholder="ex. 2 kg" />
+                    <Input id="lb-qty" name="quantity" maxLength={40} className={big} placeholder="Ex. 2 kg" />
                   </div>
                 )}
                 <div className="col-span-2">
@@ -690,7 +690,7 @@ function CheckSheet({
             ) : kind === "production" ? (
               <div>
                 <Label htmlFor="lb-qty">Quantité</Label>
-                <Input id="lb-qty" name="quantity" maxLength={40} className={big} placeholder="ex. 2 L" />
+                <Input id="lb-qty" name="quantity" maxLength={40} className={big} placeholder="Ex. 2 L" />
               </div>
             ) : null}
             {fromItems(kind) && (

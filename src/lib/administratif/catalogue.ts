@@ -11,7 +11,7 @@
  * par le GHR, arrêté du 10/10/2000 pour l'électricité) et le ramonage (fiche ERP 5e catégorie de Strasbourg, juin 2026),
  * relus le 23/12/2026. En 5e catégorie sans sommeil l'article PE 4 admet jusqu'à 3 ans : c'est un repère, pas un manquement.
  */
-export type PieceSource = "document" | "haccp" | "rh" | "affichage";
+export type PieceSource = "document" | "haccp" | "rh" | "affichage" | "registre";
 export type ActivityFlag = "terrace" | "alcohol" | "music" | "cameras" | "fryer";
 
 export const FAMILIES = [

@@ -1,6 +1,8 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import { periodLabel } from "@/lib/team/inspection-pack";
+import { reseauJoignable } from "@/lib/web/reseau-joignable";
 import { MESSAGE_COUPURE, sansCoupureErreur } from "@/lib/web/coupure-reseau";
 
 type L = { error: string | null; email: string };
@@ -52,6 +54,25 @@ describe("Coupure de réseau : Administratif, réglages, profil et pages publiqu
     expect(readFileSync("src/app/controle/actions.ts", "utf8")).toMatch(
       /console\.error\("\[controle\]", e\);\s+throw e;/,
     );
+  });
+  it("dossier du contrôleur : réseau coupé au téléchargement, la page reste (CA05-02)", async () => {
+    const view = readFileSync("src/app/controle/view.tsx", "utf8");
+    // Seul « Ouvrir », dans un autre onglet, reste un formulaire ordinaire.
+    expect(view.match(/<form [^>]*>/g)).toEqual([expect.stringContaining('target="_blank"')]);
+    const appel = vi.fn();
+    vi.stubGlobal("fetch", appel);
+    appel.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+    expect(await reseauJoignable()).toBe(false);
+    appel.mockResolvedValueOnce(new Response("", { status: 502 }));
+    expect(await reseauJoignable()).toBe(false);
+    appel.mockResolvedValueOnce(new Response("", { status: 503 }));
+    expect(await reseauJoignable()).toBe(true);
+    vi.unstubAllGlobals();
+  });
+  it("période d'un dossier : « d'octobre », « de juillet » (CA05-03)", () => {
+    expect(periodLabel("2026-10", "2026-12")).toBe("d'octobre 2026 à décembre 2026");
+    expect(periodLabel("2026-07", "2026-08")).toBe("de juillet 2026 à août 2026");
+    expect(periodLabel("2026-10", "2026-10")).toBe("octobre 2026");
   });
   it("chaque formulaire de ces pages garde la saisie si le réseau coupe", () => {
     const dirs = [

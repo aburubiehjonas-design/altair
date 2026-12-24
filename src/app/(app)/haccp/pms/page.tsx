@@ -74,7 +74,7 @@ function BlockView({ b }: { b: PmsBlock }) {
     case "table":
       return (
         <div className="overflow-x-auto">
-          <table className={tableClass}>
+          <table className={tableClass} data-cartes>
             <thead>
               <tr>
                 {b.columns.map((c) => (
@@ -86,7 +86,11 @@ function BlockView({ b }: { b: PmsBlock }) {
               {b.rows.map((r, i) => (
                 <tr key={i}>
                   {r.map((c, j) => (
-                    <td key={j} className={c === "Donnée manquante" ? "text-danger" : undefined}>
+                    <td
+                      key={j}
+                      data-label={j ? b.columns[j] : undefined}
+                      className={c === "Donnée manquante" ? "text-danger" : undefined}
+                    >
                       {c}
                     </td>
                   ))}

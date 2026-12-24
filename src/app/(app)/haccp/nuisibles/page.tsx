@@ -1,3 +1,5 @@
+import { cn } from "@/components/ui/cn";
+import { PhoneFileInput } from "@/components/team/phone-file-input";
 import { Img } from "@/components/ui/img";
 import { PhoneFold } from "@/components/ui/phone-fold";
 import type { Metadata } from "next";
@@ -16,6 +18,7 @@ import {
   Label,
   PageHeader,
   Select,
+  buttonClass,
 } from "@/components/ui/primitives";
 import { loadScope } from "../../scope-data";
 import { CancelForm } from "../cancel-form";
@@ -50,11 +53,19 @@ export default async function PestPage({
         title="Nuisibles"
         description="Le contrat du prestataire (document, n° Certibiocide, passages prévus, plan des pièges) et chaque passage avec son bon, signé par le technicien sur un lien. Une activité constatée prévient les responsables. Tout est repris dans le dossier HACCP."
         actions={
-          <EstablishmentPicker
-            action="/haccp/nuisibles"
-            establishments={scope.establishments}
-            selected={est?.id ?? ""}
-          />
+          <>
+            <EstablishmentPicker
+              action="/haccp/nuisibles"
+              establishments={scope.establishments}
+              selected={est?.id ?? ""}
+            />
+            {/* C01-056 : le formulaire est sous le registre au téléphone et sur tablette ; un bouton y mène directement. */}
+            {canRecord && est && (
+              <a href="#noter" className={cn(buttonClass("primary"), "xl:hidden")}>
+                Noter un passage
+              </a>
+            )}
+          </>
         }
       />
       {!est || !o ? (
@@ -71,6 +82,11 @@ export default async function PestPage({
             {o.late && (
               <Alert tone="danger" title={`Passage prévu vers le ${fr(o.nextDue)} : en retard`}>
                 Appelez le prestataire, puis notez le passage ci-dessous.
+              </Alert>
+            )}
+            {o.contractEndsSoon && (
+              <Alert tone="warning" title={`Contrat à renouveler avant le ${fr(c?.endsOn ?? null)}`}>
+                Appelez votre prestataire, puis enregistrez la nouvelle date de fin.
               </Alert>
             )}
             {o.contractExpired && (
@@ -99,7 +115,16 @@ export default async function PestPage({
               <Card>
                 <p className="text-xs font-medium text-muted">Prochain passage</p>
                 <p className="num mt-2 text-sm font-bold tracking-tight sm:text-lg text-fg">
-                  {o.nextDue ? fr(o.nextDue) : "Donnée manquante"}
+                  {o.nextDue ? (
+                    <>
+                      {/* Au plus étroit, la date se coupe avant l'année, jamais au milieu. */}
+                      {fr(o.nextDue).slice(0, 6)}
+                      <wbr />
+                      {fr(o.nextDue).slice(6)}
+                    </>
+                  ) : (
+                    "Donnée manquante"
+                  )}
                 </p>
               </Card>
             </div>
@@ -122,7 +147,7 @@ export default async function PestPage({
                     </div>
                     <div className="flex flex-wrap gap-1">
                       {v.cancelledAt ? (
-                        <Badge>annulé</Badge>
+                        <Badge>Annulé</Badge>
                       ) : (
                         <Badge tone={v.activity === "aucune" ? "success" : v.activity ? "danger" : "neutral"}>
                           {activityLabel(v.activity)}
@@ -130,9 +155,9 @@ export default async function PestPage({
                       )}
                       {!v.cancelledAt &&
                         (v.hasSignature ? (
-                          <Badge tone="success">signé</Badge>
+                          <Badge tone="success">Signé</Badge>
                         ) : (
-                          <Badge tone="warning">non signé</Badge>
+                          <Badge tone="warning">Non signé</Badge>
                         ))}
                     </div>
                   </div>
@@ -173,34 +198,42 @@ export default async function PestPage({
                       </p>
                     </div>
                   )}
-                  {(v.documents.length > 0 || (canRecord && !v.cancelledAt)) && (
-                    <div className="mt-3">
-                      <p className="text-meta font-medium text-fg">Bon de passage</p>
-                      <PestDocs
-                        kind="bon_passage"
-                        targetId={v.id}
-                        docs={v.documents}
-                        canEdit={canRecord && !v.cancelledAt}
-                        addLabel={v.documents.length ? "Ajouter" : "Joindre le bon"}
-                      />
-                    </div>
-                  )}
-                  {v.cancelledAt && <p className="mt-2 text-xs text-muted">Annulé&nbsp;: {v.cancelReason}</p>}
-                  {!v.cancelledAt && (
-                    <div className="mt-3 flex flex-wrap items-start gap-3">
-                      {!v.hasSignature && canRecord && (
-                        <ActionForm
-                          action={renewSignLinkAction}
-                          hidden={{ id: v.id }}
-                          submit={
-                            v.signLinkValid ? "Nouveau lien de signature" : "Lien de signature pour le technicien"
-                          }
-                          buttonClass="inline-flex h-8 items-center justify-center rounded-btn border border-border bg-surface px-3 text-meta font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none"
+                  <div className="mt-1 flex flex-wrap items-end gap-x-3">
+                    {(v.documents.length > 0 || (canRecord && !v.cancelledAt)) && (
+                      <div className="mt-1">
+                        {v.documents.length > 0 && <p className="text-meta font-medium text-fg">Bon de passage</p>}
+                        <PestDocs
+                          kind="bon_passage"
+                          targetId={v.id}
+                          docs={v.documents}
+                          canEdit={canRecord && !v.cancelledAt}
+                          addLabel={v.documents.length ? "Ajouter" : "Joindre le bon"}
                         />
-                      )}
-                      {canManage && <CancelForm id={v.id} action={cancelVisitAction} />}
-                    </div>
-                  )}
+                      </div>
+                    )}
+                    {!v.cancelledAt && (
+                      <div className="mt-2 flex grow flex-wrap items-center gap-3">
+                        {!v.hasSignature && canRecord && (
+                          <ActionForm
+                            action={renewSignLinkAction}
+                            hidden={{ id: v.id }}
+                            submit={
+                              v.signLinkValid ? "Nouveau lien de signature" : "Lien de signature pour le technicien"
+                            }
+                            className="space-y-0"
+                            buttonClass="inline-flex h-8 items-center justify-center rounded-btn border border-border bg-surface px-3 text-meta font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none"
+                          />
+                        )}
+                        {/* C01-046 : à droite, le motif d'annulation s'ouvre vers la gauche ; à gauche, il sortait de l'écran du téléphone. */}
+                        {canManage && (
+                          <div className="ml-auto">
+                            <CancelForm id={v.id} action={cancelVisitAction} />
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                  {v.cancelledAt && <p className="mt-2 text-xs text-muted">Annulé&nbsp;: {v.cancelReason}</p>}
                 </Card>
               ))
             )}
@@ -208,7 +241,7 @@ export default async function PestPage({
           <div className="space-y-4 xl:self-start">
             {canRecord && (
               <PhoneFold label="Noter le passage du prestataire">
-                <Card>
+                <Card id="noter" className="scroll-mt-20">
                   <CardTitle>Noter un passage</CardTitle>
                   <ActionForm
                     uneFois
@@ -245,17 +278,15 @@ export default async function PestPage({
                     </div>
                     <div>
                       <Label htmlFor="pv-doc">Bon de passage (photo ou PDF)</Label>
-                      <Input
+                      <PhoneFileInput
                         id="pv-doc"
                         name="doc"
-                        type="file"
-                        multiple
                         accept="image/jpeg,image/png,image/webp,application/pdf"
-                        className="h-auto py-2"
+                        multiple
+                        required={false}
+                        hint="Facultatif, 5 Mo en tout"
                       />
-                      <p className="mt-1 text-xs text-muted">
-                        Facultatif, 5&nbsp;Mo en tout&nbsp;; vous pourrez en ajouter d&apos;autres sur le passage.
-                      </p>
+                      <p className="mt-1 text-xs text-muted">Vous pourrez en ajouter d&apos;autres sur le passage.</p>
                     </div>
                     <label className="flex items-start gap-2 rounded-xl border border-border bg-surface-2/60 p-3 text-sm text-fg">
                       <input type="checkbox" name="signLink" value="1" defaultChecked className="mt-1" />{" "}
@@ -440,23 +471,24 @@ export default async function PestPage({
                     {!c && (
                       <div>
                         <Label htmlFor="pc-doc">Contrat (photo ou PDF)</Label>
-                        <Input
+                        <PhoneFileInput
                           id="pc-doc"
                           name="doc"
-                          type="file"
-                          multiple
                           accept="image/jpeg,image/png,image/webp,application/pdf"
-                          className="h-auto py-2"
+                          multiple
+                          required={false}
+                          hint="Facultatif, 5 Mo en tout"
                         />
                       </div>
                     )}
                     <div>
                       <Label htmlFor="pc-plan">Plan des pièges (photo ou PDF, 5&nbsp;Mo)</Label>
-                      <Input
+                      <PhoneFileInput
                         id="pc-plan"
                         name="trapPlan"
-                        type="file"
                         accept="image/jpeg,image/png,image/webp,application/pdf"
+                        required={false}
+                        hint="Facultatif, 5 Mo"
                       />
                     </div>
                     <div>

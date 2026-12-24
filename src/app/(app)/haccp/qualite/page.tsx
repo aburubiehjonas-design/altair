@@ -1,3 +1,4 @@
+import { PhoneFileInput } from "@/components/team/phone-file-input";
 import { Img } from "@/components/ui/img";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -162,13 +163,14 @@ export default async function QualitePage({
                   </div>
                   <div>
                     <Label htmlFor="q-p">Photo de l&apos;assiette</Label>
-                    <input
+                    <PhoneFileInput
                       id="q-p"
                       name="photo"
-                      type="file"
                       accept="image/jpeg,image/png,image/webp"
                       capture="environment"
-                      className="block w-full text-sm"
+                      required={false}
+                      title="Prendre l'assiette en photo"
+                      hint="Facultatif"
                     />
                   </div>
                 </ActionForm>

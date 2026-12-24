@@ -22,6 +22,11 @@ export default async function ShelfLifePage({
   const match = (n: string) => !q || fold(n).includes(fold(q));
   const recipes = data.recipes.filter((r) => match(r.name)),
     items = data.items.filter((i) => match(i.name));
+  // En cuisine (lecture seule), les durées renseignées d'abord : elles se perdaient parmi des centaines de « Donnée manquante ».
+  if (!canManage) {
+    recipes.sort((a, b) => Number(!!b.shelfLifeDays) - Number(!!a.shelfLifeDays));
+    items.sort((a, b) => Number(!!b.openedShelfLifeDays) - Number(!!a.openedShelfLifeDays));
+  }
   const back = `/haccp/etiquettes${typeof sp.e === "string" ? `?e=${encodeURIComponent(sp.e)}` : ""}`;
   return (
     <>
@@ -30,8 +35,11 @@ export default async function ShelfLifePage({
         title="Durées de conservation"
         description="Décidées par votre équipe (analyse des dangers, tests de vieillissement) : ALTAIR les reprend sur chaque étiquette et calcule la DLC. Laissez vide pour la saisir à chaque impression."
         actions={
-          <Link href={back} className="text-sm font-medium text-muted hover:text-fg">
-            ← Étiquettes
+          <Link
+            href={back}
+            className="inline-flex h-10 items-center justify-center whitespace-nowrap rounded-btn border border-border bg-surface px-4 text-sm font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2"
+          >
+            Retour aux étiquettes
           </Link>
         }
       />

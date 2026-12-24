@@ -17,4 +17,22 @@ describe("catégorie de contrôle à réception devinée (v0.250)", () => {
     expect(guessReceptionCategory("Farine T55", "Épicerie")).toBe("ambiant");
     expect(guessReceptionCategory("Crème de nettoyage", null, "cleaning_maintenance")).toBe("ambiant");
   });
+
+  // Contre-audit CA01-01 : même règle que la réception HACCP, sans demander 2 °C à un persil haché.
+  it.each([
+    ["poisson", ["Merlan entier", "Églefin", "Rouget barbet", "Coques", "Noix de Saint-Jacques", "Tartare de saumon"]],
+    ["frais", ["Haddock fumé", "Saumon fumé", "Œufs de saumon", "Terrine de poisson", "Tarama", "Haché végétal"]],
+    ["viande_hachee", ["Tartare de bœuf", "Merguez", "Farce fine de veau", "Bœuf haché"]],
+    ["laitier", ["Lait frais entier", "Yaourt nature", "Camembert boîte bois"]],
+    ["viande", ["Merlan de bœuf"]],
+    ["ambiant", ["Persil haché", "Ail haché", "Échalotes hachées", "Farce de légumes", "Thon en boîte"]],
+    ["ambiant", ["Sardines à l'huile", "Nuoc mam", "Bière blonde bar", "Moule à gâteau", "Lait UHT", "Crème UHT 35 %"]],
+    ["ambiant", ["Lait de coco", "Chocolat au lait", "Beurre de cacahuète", "Fond de veau", "Bouillon de volaille"]],
+  ])("%s : %j", (attendu, noms) => {
+    for (const n of noms) expect(guessReceptionCategory(n), n).toBe(attendu);
+  });
+  it("une conserve reste sans température même dans la famille « Marée », et la famille rattrape un nom inconnu", () => {
+    expect(guessReceptionCategory("Thon en boîte", "Marée")).toBe("ambiant");
+    expect(guessReceptionCategory("Arrivage du jour", "Marée")).toBe("poisson");
+  });
 });

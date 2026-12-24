@@ -65,7 +65,7 @@ const optDate = z
   .optional()
   .nullable()
   .transform((v) => v || null)
-  .refine((v) => v === null || /^\d{4}-\d{2}-\d{2}$/.test(v), "Date invalide (AAAA-MM-JJ)");
+  .refine((v) => v === null || isCalendarDay(v), "Date invalide (AAAA-MM-JJ)");
 
 export const registerEntrySchema = z.object({
   establishmentId: z.string().uuid("Établissement obligatoire"),
@@ -319,6 +319,7 @@ export async function listRegister(
   kind: RegisterKind,
   today: string,
   dbx: DB = defaultDb,
+  limit = 1000,
 ) {
   assertPermission(ctx, "compliance.view");
   await requireEstablishment(ctx, establishmentId, dbx);
@@ -364,7 +365,7 @@ export async function listRegister(
     .innerJoin(creator, eq(creator.id, r.createdBy))
     .where(and(eq(r.organizationId, ctx.organizationId), eq(r.establishmentId, establishmentId), eq(r.kind, kind)))
     .orderBy(sql`${r.cancelledAt} IS NOT NULL`, desc(r.performedOn), desc(r.createdAt))
-    .limit(1000);
+    .limit(limit);
   const entries = rows.map((x) => ({
     ...x,
     documentReadable: !!x.documentId && canReadSensitivity(ctx, x.documentSensitivity ?? "normal"),

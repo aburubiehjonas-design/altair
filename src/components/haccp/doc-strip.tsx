@@ -72,11 +72,12 @@ export function DocStrip({
   return (
     <div className="mt-2" data-docs={kind}>
       <ul className="flex flex-wrap items-center gap-2">
+        {/* C01-054 : la croix est à côté du document ; posée dessus, elle le recouvrait au doigt. */}
         {docs.map((d, i) => (
-          <li key={d.id} className="relative">
+          <li key={d.id} className="flex items-center rounded-btn border border-border bg-surface">
             <a href={`${hrefBase}/${d.id}`} target="_blank" rel="noopener noreferrer" title={d.name ?? undefined}>
               {d.mime === "application/pdf" ? (
-                <span className="grid h-16 w-16 place-items-center rounded-btn border border-border bg-surface-2 text-xs font-semibold text-danger">
+                <span className="grid h-14 w-14 place-items-center rounded-btn bg-surface-2 text-xs font-semibold text-danger">
                   PDF
                 </span>
               ) : (
@@ -84,7 +85,7 @@ export function DocStrip({
                   src={`${hrefBase}/${d.id}`}
                   alt={`${label} ${i + 1}`}
                   loading="lazy"
-                  className="h-16 w-16 rounded-btn border border-border object-cover"
+                  className="h-14 w-14 rounded-btn object-cover"
                 />
               )}
             </a>
@@ -100,7 +101,7 @@ export function DocStrip({
                   type="submit"
                   disabled={removing}
                   aria-label={`Retirer ${label.toLowerCase()} ${i + 1}`}
-                  className="absolute -right-1.5 -top-1.5 grid h-7 w-7 place-items-center rounded-full border border-border bg-surface text-base leading-none text-danger shadow-xs disabled:opacity-50"
+                  className="grid h-11 w-11 place-items-center rounded-btn text-lg leading-none text-muted hover:text-danger disabled:opacity-50"
                 >
                   ×
                 </button>
@@ -121,7 +122,7 @@ export function DocStrip({
             />
             <label
               htmlFor={`doc-${kind}-${targetId}`}
-              className="inline-flex h-16 cursor-pointer items-center gap-2 rounded-btn border-2 border-dashed border-accent/50 bg-accent-soft px-3 text-sm font-semibold text-accent touch-manipulation"
+              className="inline-flex h-11 cursor-pointer items-center gap-2 rounded-btn border border-dashed border-accent/50 bg-accent-soft px-3 text-sm font-semibold text-accent touch-manipulation"
             >
               <span className="text-xl leading-none" aria-hidden>
                 ＋
