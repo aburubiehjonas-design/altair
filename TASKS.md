@@ -1491,3 +1491,8 @@
 
 ## Finance, audit 360° chantier 19, tour 9 (v0.1063, 24/12/2026)
 - [x] Masse salariale comparable personne par personne, salaires d'une société à plusieurs restaurants, ventes d'après minuit à l'import (C19-074 à C19-078)
+## Finance, audit 360° chantier 19, tour 9 (v0.1075, 24/12/2026)
+- [x] Masse salariale comparable personne par personne, salaires d'une société à plusieurs restaurants, ventes d'après minuit à l'import (C19-074 à C19-078)
+
+## Finance, audit 360° chantier 19, tour 10 (v0.1074, 24/12/2026)
+- [x] Chiffre d'affaires du comptable mois par mois et par société, comparaison honnête avec le comptable, impôt estimé sans caisse, fichiers de caisse (C19-079 à C19-087)

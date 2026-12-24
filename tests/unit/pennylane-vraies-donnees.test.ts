@@ -59,6 +59,33 @@ describe("chiffre d'affaires du comptable", () => {
     expect(r.salesDaysCovered).toBe(30);
     expect(r.dailyRevenueHt.every((d) => Money.of(d.amountHt).isZero())).toBe(true);
   });
+  it("mois absent chez le comptable : ses jours manquent et c'est dit (C19-082)", () => {
+    const r = computeOperatingResult({
+      period: { from: "2026-10-01", to: "2026-11-30" },
+      sales: [
+        {
+          id: "compta:e:2026-11",
+          businessDate: "2026-11-01",
+          amountHt: "30000.00",
+          amountTtc: "30000.00",
+          covers: null,
+          status: "real_unvalidated",
+          batchId: "compta",
+          fromBooks: true,
+        },
+      ],
+      expenses: [],
+      lastSyncAt: null,
+      isDemo: false,
+      now: "2026-12-18T00:00:00Z",
+    });
+    expect(r.salesDaysCovered).toBe(30);
+    const w = r.operatingResult.warnings.join(" ");
+    expect(w).toContain("30 jours sur 61");
+    expect(w).toContain("par mois entiers");
+    expect(w).not.toContain("prorata");
+    expect(r.covers.warnings).toEqual([]);
+  });
   it("vue de plusieurs établissements : le CA du comptable s'ajoute à la caisse des autres", () => {
     const r = computeOperatingResult({
       period: { from: "2026-11-01", to: "2026-11-30" },
