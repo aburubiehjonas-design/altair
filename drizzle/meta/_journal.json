@@ -2178,6 +2178,13 @@
       "when": 1798072928360,
       "tag": "0313_haccp_ecarts_listes",
       "breakpoints": true
+    },
+    {
+      "idx": 311,
+      "version": "7",
+      "when": 1798075737839,
+      "tag": "0314_registre_securite",
+      "breakpoints": true
     }
   ]
 }

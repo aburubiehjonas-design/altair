@@ -348,6 +348,7 @@ export const EMPLOYEE_EXPORT_TABLES: Record<
     reason:
       "copie technique du planning déjà envoyé (alerte de changement, v0.395) ; les horaires sont dans planning.csv et absences.csv",
   },
+  accident_records: { included: true, file: "accidents_benins.csv (circonstances, blessure, soins)" },
   employee_health_coverages: { included: true, file: "mutuelle.csv (adhésion ou dispense, cotisations)" },
   employee_transport_allowances: { included: true, file: "transport.csv (indemnités de transport)" },
   employee_transport_passes: {
@@ -788,6 +789,26 @@ export async function exportEmployeeData(
         x.observations,
         iso(x.cancelledAt),
         x.cancelReason,
+      ]),
+    ),
+  );
+
+  const AR = schema.accidentRecords;
+  const accidents = await dbx.select().from(AR).where(mine(AR)).orderBy(asc(AR.occurredOn));
+  entries.push(
+    csvEntry(
+      "accidents_benins.csv",
+      ["N°", "Date", "Heure", "Lieu", "Circonstances", "Blessure", "Soins", "Soigné par", "Annulé le"],
+      accidents.map((x) => [
+        String(x.recordNo),
+        x.occurredOn,
+        x.occurredTime,
+        x.place,
+        x.circumstances,
+        x.injury,
+        x.care,
+        x.caregiver,
+        iso(x.cancelledAt),
       ]),
     ),
   );

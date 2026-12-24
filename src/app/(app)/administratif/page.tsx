@@ -10,6 +10,9 @@ import { directorySummary } from "@/lib/services/administratif/administratif-ann
 import { listJobSheets } from "@/lib/services/administratif/administratif-postes";
 import { salesGuide } from "@/lib/services/administratif/administratif-ventes";
 import { objectiveMonth } from "@/lib/services/administratif/administratif-objectifs";
+import { registerDigest } from "@/lib/services/administratif/administratif-registre";
+import { listIssues } from "@/lib/services/compliance/maintenance";
+import { db } from "@/lib/db/pool";
 import { euros, monthTitle } from "@/lib/administratif/objectives";
 import { todayParis } from "@/lib/web/scope";
 import { listPostings } from "@/lib/services/compliance/compliance-postings";
@@ -46,7 +49,7 @@ export default async function AdministratifPage({
   const today = todayParis();
   const month = today.slice(0, 7);
   const several = scope.establishments.length > 1 && hasPermission(s.ctx, "documents.view");
-  const [b, postings, directory, jobs, sales, objective, group] = await Promise.all([
+  const [b, postings, directory, jobs, sales, objective, group, register, issues] = await Promise.all([
     adminBoard(s.ctx, est.id),
     listPostings(s.ctx, est.id),
     directorySummary(s.ctx, est.id),
@@ -54,6 +57,8 @@ export default async function AdministratifPage({
     salesGuide(s.ctx, est.id),
     sees ? objectiveMonth(s.ctx, est.id, month, today) : null,
     several ? groupPapers(s.ctx) : null,
+    registerDigest(s.ctx.organizationId, est.id, db),
+    hasPermission(s.ctx, "maintenance.view") ? listIssues(s.ctx, est.id, { openOnly: true }) : [],
   ]);
   const unsigned = jobs.sheets.flatMap((x) => x.holders ?? []).filter((h) => h.state !== "signee").length;
   // Comme la page Documents (audit du 23/12, AD-01) : les documents déposés hors des 42 pièces comptent aussi.
@@ -91,6 +96,22 @@ export default async function AdministratifPage({
       sub: "Rempli avec votre fiche établissement",
       big: `${pluriel(ready, "affiche prête", "affiches prêtes")} sur ${due.length}`,
       badge: toPrint ? <Badge tone="info">{toPrint} à mettre au mur</Badge> : null,
+    },
+    {
+      href: `/administratif/securite${q}`,
+      icon: "Flame",
+      title: "Registre de sécurité",
+      sub: "Contrôles, évacuation, extincteurs, accidents",
+      big: register.count ? pluriel(register.count, "ligne") : "À commencer",
+      badge: null,
+    },
+    {
+      href: `/administratif/pannes${q}`,
+      icon: "Wrench",
+      title: "Pannes et entretien",
+      sub: "Signaler, suivre les devis, prévoir l'entretien",
+      big: issues.length ? pluriel(issues.length, "panne en cours", "pannes en cours") : "Aucune panne",
+      badge: null,
     },
     {
       href: `/administratif/annuaire${q}`,
