@@ -38,6 +38,7 @@ import {
   socialPhotoLibrary,
   syncFacebookHours,
   scheduleVideoPost,
+  rememberSocialChoices,
 } from "@/lib/services/marketing/social";
 import {
   VIDEO_PART_BYTES,
@@ -607,6 +608,18 @@ describe("Instagram et Facebook (v0.449) : connexion en un clic, photothèque, c
       if (v === undefined) delete process.env[k];
       else process.env[k] = v;
     }
+  });
+
+  it("réseaux et hashtags choisis en programmant (photo ou vidéo) : gardés, sans toucher aux autres réglages", async () => {
+    const before = await getSocialSettings(A.ctx, est);
+    await rememberSocialChoices(A.ctx, est, ["facebook"], ["#boeuf", "#paris11"]);
+    const after = await getSocialSettings(A.ctx, est);
+    expect(after).toMatchObject({ networks: ["facebook"], hashtags: "#boeuf #paris11", photoTime: before.photoTime });
+    // Champ absent de l'écran : hashtags inchangés. Échec (réseau inconnu) : jamais une erreur pour l'appelant.
+    await rememberSocialChoices(A.ctx, est, ["instagram"], null);
+    await rememberSocialChoices(A.ctx, est, ["inconnu"], []);
+    expect(await getSocialSettings(A.ctx, est)).toMatchObject({ networks: ["instagram"], hashtags: "#boeuf #paris11" });
+    await saveSocialSettings(A.ctx, est, before);
   });
 
   it("retour limité aux pages Instagram / Facebook", () => {

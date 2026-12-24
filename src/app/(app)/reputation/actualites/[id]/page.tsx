@@ -46,6 +46,8 @@ const stamp = (d: Date) =>
     minute: "2-digit",
   });
 
+const frDay = (iso: string) => iso.split("-").reverse().join("/");
+
 export default async function GooglePostPage({
   params,
   searchParams,
@@ -184,10 +186,7 @@ export default async function GooglePostPage({
       )}
       {p.blockedWords?.length ? (
         <div className="mb-4">
-          <Alert
-            tone="danger"
-            title={`Mot interdit : « ${p.blockedWords.join(" », « ")} ». Corrigez le texte (mots interdits : Réputation › Règles de réponse).`}
-          />
+          <Alert tone="danger" title={`Mot interdit : « ${p.blockedWords.join(" », « ")} ». Corrigez le texte.`} />
         </div>
       ) : null}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
@@ -222,8 +221,8 @@ export default async function GooglePostPage({
             {p.eventTitle && <p className="text-sm font-semibold">{p.eventTitle}</p>}
             {p.eventStartDate && (
               <p className="text-xs text-muted">
-                Du {p.eventStartDate}
-                {p.eventStartTime ? ` ${p.eventStartTime}` : ""} au {p.eventEndDate}
+                Du {frDay(p.eventStartDate)}
+                {p.eventStartTime ? ` ${p.eventStartTime}` : ""} au {p.eventEndDate ? frDay(p.eventEndDate) : ""}
                 {p.eventEndTime ? ` ${p.eventEndTime}` : ""}
               </p>
             )}
