@@ -213,6 +213,7 @@ export async function paidAction(_p: FormState, f: FormData): Promise<FormState>
   } catch (e) {
     return fail(e);
   }
+  if (str(f, "kind") === "avoir") return done("Avoir marqué utilisé : il n'est plus déduit des factures à payer.");
   return done(str(f, "paidAt") ? "Facture marquée payée." : "Facture remise à payer.");
 }
 

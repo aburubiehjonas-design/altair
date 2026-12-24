@@ -24,6 +24,8 @@ export function shotOg(src: string, alt: string) {
  */
 export const PHONE_TWINS = [
   "achats_catalogue",
+  "administratif",
+  "administratif_controles",
   "administration",
   "equipe",
   "finance",
@@ -31,6 +33,7 @@ export const PHONE_TWINS = [
   "haccp_nettoyage",
   "haccp_releves",
   "haccp_tracabilite",
+  "ialtair",
   "planning",
   "pointeuse",
   "reputation",

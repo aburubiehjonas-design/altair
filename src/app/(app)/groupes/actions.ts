@@ -3,6 +3,7 @@ import { revalidatePath } from "next/cache";
 import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { GroupBookingError, connectClub, disconnectClub, syncClub } from "@/lib/services/marketing/group-bookings";
+import { LeadError, setLeadStage } from "@/lib/services/marketing/commercial";
 import type { FormState } from "@/components/ui/action-form";
 import { pluriel } from "@/lib/format/pluriel";
 import { asForm } from "@/lib/web/action-args";
@@ -12,7 +13,7 @@ const str = (f: FormData, k: string) => String(f.get(k) ?? "");
 const PATHS = ["/groupes", "/administration/connexions"];
 const revalidate = () => PATHS.forEach((p) => revalidatePath(p));
 function fail(e: unknown): FormState {
-  if (e instanceof GroupBookingError || e instanceof PermissionDeniedError)
+  if (e instanceof GroupBookingError || e instanceof LeadError || e instanceof PermissionDeniedError)
     return { status: "error", message: e.message };
   console.error("[groupes]", e instanceof Error ? e.message : e);
   return { status: "error", message: "Erreur technique : rien n'a été changé." };
@@ -57,4 +58,17 @@ export async function disconnectClubAction(_p: FormState, f: FormData): Promise<
   }
   revalidate();
   return { status: "success", message: "Lecture arrêtée, identifiant effacé. Les groupes déjà reçus restent." };
+}
+
+/** Suite donnée à une demande de groupe reçue en ligne. Rien n'est envoyé au client. */
+export async function leadStageAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
+  const s = await requirePage("quotes.manage");
+  try {
+    await setLeadStage(s.ctx, str(f, "id"), str(f, "stage"));
+  } catch (e) {
+    return fail(e);
+  }
+  revalidatePath("/groupes");
+  return { status: "success", message: "Demande mise à jour." };
 }

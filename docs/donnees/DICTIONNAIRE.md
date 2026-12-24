@@ -5,7 +5,7 @@ Fichier généré par `pnpm db:dictionnaire` (scripts/dictionnaire-donnees.ts) d
 `src/lib/db/schema/`. Colonnes « personnel » et « secret » : même classement qu'Admin ALTAIR › Base de données
 (jamais affichées en clair).
 
-319 tables, 4238 colonnes, 1434 clés étrangères, 1514 index, 589 contrôles, 141 déclencheurs.
+319 tables, 4240 colonnes, 1434 clés étrangères, 1515 index, 589 contrôles, 141 déclencheurs.
 
 | Domaine | Tables | Schéma des relations |
 |---|---|---|
@@ -3068,7 +3068,7 @@ Clés étrangères : `closed_by` → users(id), suppression aucune action ; `cre
 
 Index : `haccp_corrective_actions_closed_by_fkx` `btree (closed_by)` ; `haccp_corrective_actions_created_by_fkx` `btree (created_by)` ; `haccp_corrective_actions_dedup_uq` (unique) `btree (organization_id, dedup_key)` ; `haccp_corrective_actions_establishment_id_fk_idx` `btree (establishment_id)` ; `haccp_corrective_actions_id_org_uq` (unique) `btree (id, organization_id)` ; `haccp_corrective_actions_open_idx` `btree (organization_id, establishment_id, detected_at) WHERE (closed_at IS NULL)` ; `haccp_corrective_actions_pkey` (clé primaire) `btree (id)` ; `haccp_corrective_actions_proposed_by_fkx` `btree (proposed_by)`.
 
-Contrôles : `haccp_corrective_actions_close_ck` `CHECK ((((closed_at IS NULL) = (action_taken IS NULL)) AND ((closed_at IS NULL) = (closed_by IS NULL))))` ; `haccp_corrective_actions_proposal_ck` `CHECK ((((proposed_at IS NULL) = (proposed_action IS NULL)) AND ((proposed_at IS NULL) = (proposed_by IS NULL))))` ; `haccp_corrective_actions_source_ck` `CHECK ((source = ANY (ARRAY['sonde_hors_plage'::text, 'sonde_muette'::text, 'releves_manquants'::text, 'nettoyage_manquant'::text, 'date_limite'::text, 'manuel'::text, 'rappel_produit'::text, 'nuisibles'::text, 'releve_hors_plage'::text, 'thermometre'::text, 'reception'::text, 'laboratoire'::text, 'rappel_fournisseur'::text, 'tiac'::text, 'huile'::text, 'temperature_produit'::text, 'refroidissement'::text])))`.
+Contrôles : `haccp_corrective_actions_close_ck` `CHECK ((((closed_at IS NULL) = (action_taken IS NULL)) AND ((closed_at IS NULL) = (closed_by IS NULL))))` ; `haccp_corrective_actions_proposal_ck` `CHECK ((((proposed_at IS NULL) = (proposed_action IS NULL)) AND ((proposed_at IS NULL) = (proposed_by IS NULL))))` ; `haccp_corrective_actions_source_ck` `CHECK ((source = ANY (ARRAY['sonde_hors_plage'::text, 'sonde_muette'::text, 'releves_manquants'::text, 'nettoyage_manquant'::text, 'date_limite'::text, 'manuel'::text, 'rappel_produit'::text, 'nuisibles'::text, 'releve_hors_plage'::text, 'thermometre'::text, 'reception'::text, 'laboratoire'::text, 'rappel_fournisseur'::text, 'tiac'::text, 'huile'::text, 'temperature_produit'::text, 'refroidissement'::text, 'liste_controle'::text])))`.
 
 Déclencheurs : `haccp_corrective_actions_guard`, `haccp_corrective_actions_no_truncate`.
 
@@ -4214,7 +4214,7 @@ Relevés de température : jamais modifiés ni supprimés ; une erreur s'annule 
 
 Clés étrangères : `cancelled_by` → users(id), suppression aucune action ; `equipment_id` → equipment(id), suppression refusée ; `establishment_id` → establishments(id), suppression refusée ; `organization_id` → organizations(id), suppression en cascade ; `organization_id, equipment_id` → equipment(organization_id, id), suppression aucune action ; `organization_id, establishment_id` → establishments(organization_id, id), suppression aucune action ; `organization_id, sensor_id` → temperature_sensors(organization_id, id), suppression aucune action ; `recorded_by` → users(id), suppression aucune action ; `sensor_id` → temperature_sensors(id), suppression refusée.
 
-Index : `temperature_readings_cancelled_by_fkx` `btree (cancelled_by)` ; `temperature_readings_client_ref_uq` (unique) `btree (organization_id, client_ref) WHERE (client_ref IS NOT NULL)` ; `temperature_readings_eq_idx` `btree (equipment_id, read_at)` ; `temperature_readings_est_idx` `btree (organization_id, establishment_id, read_at)` ; `temperature_readings_establishment_id_fk_idx` `btree (establishment_id)` ; `temperature_readings_pkey` (clé primaire) `btree (id)` ; `temperature_readings_recorded_by_fkx` `btree (recorded_by)` ; `temperature_readings_sensor_idx` `btree (sensor_id, read_at)`.
+Index : `temperature_readings_cancelled_by_fkx` `btree (cancelled_by)` ; `temperature_readings_client_ref_uq` (unique) `btree (organization_id, client_ref) WHERE (client_ref IS NOT NULL)` ; `temperature_readings_eq_idx` `btree (equipment_id, read_at)` ; `temperature_readings_est_idx` `btree (organization_id, establishment_id, read_at)` ; `temperature_readings_establishment_id_fk_idx` `btree (establishment_id)` ; `temperature_readings_hors_plage_idx` `btree (equipment_id, read_at) WHERE ((NOT conform) AND (sensor_id IS NULL) AND (cancelled_at IS NULL))` ; `temperature_readings_pkey` (clé primaire) `btree (id)` ; `temperature_readings_recorded_by_fkx` `btree (recorded_by)` ; `temperature_readings_sensor_idx` `btree (sensor_id, read_at)`.
 
 Contrôles : `temperature_readings_action_ck` `CHECK ((conform OR (corrective_action IS NOT NULL) OR (sensor_id IS NOT NULL)))` ; `temperature_readings_author_ck` `CHECK (((recorded_by IS NOT NULL) OR (sensor_id IS NOT NULL)))`.
 
@@ -8723,7 +8723,7 @@ Mail, automatisations, intelligence, intégrations, documents.
 | [automation_runs](#t-automation_runs) | Journal des déclenchements : une situation n'est signalée qu'une fois par jour, par règle et par personne. | 10 | RLS par organisation |
 | [automation_settings](#t-automation_settings) | Arrêt d'urgence : tant qu'il est actif, aucune règle ne tourne. | 5 | RLS par organisation |
 | [business_document_versions](#t-business_document_versions) | Fichiers remplacés d'un document (lot 12) : le fichier en cours reste sur business_documents ; chaque remplacement y range l'ancien. | 12 | RLS par organisation |
-| [business_documents](#t-business_documents) | Documents de l'établissement et leurs échéances (lot 8, étape 2) : assurances, bail, licences, contrôles, contrats. | 26 | RLS par organisation |
+| [business_documents](#t-business_documents) | Documents de l'établissement et leurs échéances (lot 8, étape 2) : assurances, bail, licences, contrôles, contrats. | 28 | RLS par organisation |
 | [directory_contacts](#t-directory_contacts) | Annuaire de l'établissement (Administratif, v0.801) : prestataires et numéros utiles. | 18 | RLS par organisation |
 | [email_attachments](#t-email_attachments) | Pièces jointes de la file d'e-mails (PDF seulement, 5 Mo au plus) : contenu vidé après l'envoi (purgeSentAttachments). | 7 | RLS par organisation |
 | [email_outbox](#t-email_outbox) | E-mails à envoyer (notifications, invitations, signatures) : file d'attente et historique. | 17 | RLS par organisation |
@@ -9019,6 +9019,8 @@ Documents de l'établissement et leurs échéances (lot 8, étape 2) : assurance
 | `sensitivity` | text | non | `'normal'::text` |  |
 | `duplicate_of_id` | uuid | oui |  |  |
 | `checklist_code` | text | oui |  |  |
+| `content_text` | text | oui |  | personnel |
+| `content_version` | integer | oui |  |  |
 
 Clés étrangères : `created_by` → users(id), suppression aucune action ; `duplicate_of_id` → business_documents(id), suppression mise à vide ; `establishment_id` → establishments(id), suppression refusée ; `organization_id` → organizations(id), suppression en cascade ; `organization_id, duplicate_of_id` → business_documents(organization_id, id), suppression mise à vide ; `organization_id, establishment_id` → establishments(organization_id, id), suppression aucune action ; `organization_id, replaced_by_id` → business_documents(organization_id, id), suppression mise à vide ; `replaced_by_id` → business_documents(id), suppression mise à vide.
 

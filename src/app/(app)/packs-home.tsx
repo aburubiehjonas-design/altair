@@ -241,7 +241,7 @@ export function PacksHome({
                           <li key={t.key} style={toneStyle(t.module)} data-todo={t.key}>
                             <Link
                               href={t.href}
-                              className={`group flex min-h-16 items-center gap-3 rounded-2xl border px-3 py-2.5 shadow-xs touch-manipulation hover:shadow-card sm:gap-3.5 sm:px-3.5 ${urgent ? "border-danger/30 bg-danger/[0.03]" : "border-border bg-surface"}`}
+                              className={`group flex min-h-16 flex-wrap items-center gap-x-3 gap-y-1 rounded-2xl border px-3 py-2.5 shadow-xs touch-manipulation hover:shadow-card sm:gap-x-3.5 sm:px-3.5 ${urgent ? "border-danger/30 bg-danger/[0.03]" : "border-border bg-surface"}`}
                             >
                               <span
                                 aria-hidden
@@ -249,7 +249,7 @@ export function PacksHome({
                               >
                                 <I className="h-5 w-5" />
                               </span>
-                              <span className="min-w-0 flex-1">
+                              <span className="min-w-0 flex-1 basis-[7.5rem]">
                                 <span className="line-clamp-2 block text-body font-semibold leading-snug text-fg">
                                   {t.title}
                                 </span>
@@ -298,7 +298,7 @@ export function PacksHome({
                 <h2 className="text-lead font-semibold text-fg">Mes modules</h2>
                 {canManage &&
                   (manageOpen ? (
-                    <Link href="/" className="text-meta font-semibold text-accent">
+                    <Link href="/" className="inline-flex min-h-8 items-center text-meta font-semibold text-accent">
                       Fermer
                     </Link>
                   ) : (
@@ -313,7 +313,7 @@ export function PacksHome({
               {/* Audit design D-17 (v0.754) : à partir de la tablette, les modules se partagent toute la largeur sur une ligne
           (3, 4 ou 5 tuiles), sans case vide au bout. */}
               <div
-                className="mt-2.5 grid grid-cols-2 gap-2.5 sm:grid-cols-3 md:grid-cols-[repeat(auto-fit,minmax(9rem,1fr))] xl:grid-cols-2"
+                className="mt-2.5 grid grid-cols-[repeat(auto-fit,minmax(max(8rem,40%),1fr))] gap-2.5 sm:grid-cols-[repeat(auto-fit,minmax(max(9rem,30%),1fr))] md:grid-cols-[repeat(auto-fit,minmax(9rem,1fr))] xl:grid-cols-[repeat(auto-fit,minmax(max(8rem,40%),1fr))]"
                 data-packs-home
               >
                 {mine.map((p) => {

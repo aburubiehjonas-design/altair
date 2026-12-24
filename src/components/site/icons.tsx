@@ -1,4 +1,5 @@
 import {
+  BriefcaseBusiness,
   Building2,
   CalendarRange,
   Database,
@@ -23,6 +24,7 @@ export const SITE_ICONS: Record<string, LucideIcon> = {
   CalendarRange,
   PackageSearch,
   Megaphone,
+  BriefcaseBusiness,
   Building2,
   Wallet,
   Lock,

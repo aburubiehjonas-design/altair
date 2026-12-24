@@ -10,6 +10,10 @@
 .st-wrap { max-width: var(--st-max); margin-inline: auto; padding-inline: 20px; }
 @media (min-width: 640px) { .st-wrap { padding-inline: 32px; } }
 
+/* Les chiffres de largeur fixe (« tnum », posés sur tout le corps de page) élargissent aussi le trait d'union d'Inter :
+   « Faites-vous voir » s'affichait « Faites - vous voir ». Sur le site, ils sont réservés aux colonnes de chiffres (.num). */
+.site { font-feature-settings: "cv11" 1, "ss01" 1; }
+
 /* Titres géants */
 /* v0.349 : bornée par la largeur ET la hauteur de l'écran (un PC en 1280 × 620 à 150 % voyait le titre occuper tout l'écran). */
 .st-display { font-weight: 800; letter-spacing: -0.045em; line-height: 0.98; font-size: clamp(2.3rem, min(6.2vw, 10.5vh), 5.25rem); }
@@ -82,9 +86,10 @@
 .st-tablet { border-radius: 22px; padding: 9px; background: #0d1830; box-shadow: 0 0 0 1px rgb(255 255 255 / 0.14) inset, 0 40px 80px -30px rgb(6 20 46 / 0.7); }
 .st-tablet > div { border-radius: 14px; overflow: hidden; }
 .st-phone { border-radius: 34px; padding: 8px; background: #0d1830; box-shadow: 0 0 0 1px rgb(255 255 255 / 0.16) inset, 0 40px 80px -30px rgb(6 20 46 / 0.75); position: relative; }
-.st-phone > div { border-radius: 27px; overflow: hidden; aspect-ratio: 390 / 800; }
+/* Une bande en haut, comme sur un vrai téléphone : l'encoche ne cache plus le nom du module. */
+.st-phone > div { border-radius: 27px; overflow: clip; aspect-ratio: 390 / 800; padding-top: 10%; background: #f1f4f8; }
 .st-phone > div img { height: 100%; object-fit: cover; object-position: top; }
-.st-phone::before { content: ""; position: absolute; top: 15px; left: 50%; width: 26%; height: 14px; border-radius: 99px; background: #0d1830; transform: translateX(-50%); z-index: 1; }
+.st-phone::before { content: ""; position: absolute; top: calc(8px + 2.2%); left: 50%; width: 28%; aspect-ratio: 4.6; border-radius: 99px; background: #0d1830; transform: translateX(-50%); z-index: 1; }
 
 /* Scène d'accueil : profondeur pilotée par le défilement (--sp : 0 → 1) */
 .st-stage { perspective: 1800px; }

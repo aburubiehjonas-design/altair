@@ -38,20 +38,35 @@ export function DemoSandbox() {
         <i />
         <i />
         <i />
-        <span>altair · démonstration</span>
+        <span>altair.paris · démonstration</span>
       </div>
       <div className="bg-canvas">
         <div className="flex flex-wrap items-center gap-2 border-b border-border bg-bg px-3 py-3 sm:px-5">
-          <div role="tablist" aria-label="Modules de la démonstration" className="flex flex-1 gap-1 overflow-x-auto">
-            {TABS.map((t) => (
+          {/* Téléphone : les quatre gestes tiennent sur une ligne (deux étaient hors de l'écran). */}
+          <div
+            role="tablist"
+            aria-label="Modules de la démonstration"
+            className="grid w-full grid-cols-4 gap-1 sm:flex sm:w-auto sm:flex-1"
+          >
+            {TABS.map((t, k) => (
               <button
                 key={t.id}
+                id={`demo-tab-${t.id}`}
                 role="tab"
                 type="button"
                 aria-selected={tab === t.id}
                 aria-controls="demo-panel"
+                tabIndex={tab === t.id ? 0 : -1}
+                onKeyDown={(e) => {
+                  const step = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? TABS.length - 1 : 0;
+                  if (!step) return;
+                  e.preventDefault();
+                  const next = TABS[(k + step) % TABS.length]!;
+                  setTab(next.id);
+                  document.getElementById(`demo-tab-${next.id}`)?.focus();
+                }}
                 onClick={() => setTab(t.id)}
-                className={`inline-flex h-10 shrink-0 items-center gap-2 rounded-full px-3.5 text-sm font-semibold transition-colors ${tab === t.id ? "bg-surface shadow-xs" : "text-muted hover:text-fg"}`}
+                className={`inline-flex min-w-0 flex-col items-center gap-1 rounded-2xl px-1 py-2 text-xs font-semibold transition-colors sm:h-10 sm:shrink-0 sm:flex-row sm:gap-2 sm:rounded-full sm:px-3.5 sm:py-0 sm:text-sm ${tab === t.id ? "bg-surface shadow-xs" : "text-muted hover:text-fg"}`}
               >
                 <span
                   className="grid h-6 w-6 place-items-center rounded-full"
@@ -66,23 +81,36 @@ export function DemoSandbox() {
           <button
             type="button"
             onClick={() => setRun(run + 1)}
-            className="inline-flex h-9 items-center gap-1.5 rounded-full border border-border px-3 text-xs font-semibold text-muted hover:bg-surface-2 hover:text-fg"
+            className="hidden h-9 items-center gap-1.5 rounded-full border border-border px-3 text-xs font-semibold text-muted hover:bg-surface-2 hover:text-fg sm:inline-flex"
           >
             <RotateCcw className="h-3.5 w-3.5" aria-hidden />
-            <span className="hidden sm:inline">Recommencer</span>
-            <span className="sr-only sm:hidden">Recommencer</span>
+            Recommencer
           </button>
         </div>
         <p className="flex items-center justify-center gap-2 bg-demo/10 px-4 py-1.5 text-center text-xs font-medium text-demo">
           <Sparkles className="h-3.5 w-3.5 shrink-0" aria-hidden />
           Données fictives. Rien n&apos;est enregistré ni envoyé.
         </p>
-        <div id="demo-panel" role="tabpanel" key={`${tab}-${run}`} className="st-tab-in min-h-[520px] p-4 sm:p-7">
+        <div
+          id="demo-panel"
+          role="tabpanel"
+          aria-labelledby={`demo-tab-${tab}`}
+          key={`${tab}-${run}`}
+          className="st-tab-in min-h-[520px] p-4 sm:p-7"
+        >
           {tab === "haccp" && <HaccpDemo />}
           {tab === "planning" && <PlanningDemo />}
           {tab === "achats" && <OrderDemo />}
           {tab === "pointeuse" && <ClockDemo />}
         </div>
+        <button
+          type="button"
+          onClick={() => setRun(run + 1)}
+          className="flex h-12 w-full items-center justify-center gap-2 border-t border-border text-sm font-semibold text-muted sm:hidden"
+        >
+          <RotateCcw className="h-4 w-4" aria-hidden />
+          Recommencer
+        </button>
       </div>
     </div>
   );
@@ -579,8 +607,8 @@ function ClockDemo() {
         })}
       </ul>
       <p className="mt-4 text-xs text-muted">
-        Sur la vraie borne, chaque pointage demande une photo et une signature. Elles sont effacées après trente et un
-        jours.
+        Sur la vraie borne, chaque pointage demande une signature, et une photo de contrôle selon votre réglage. Elles
+        sont effacées après trente et un jours.
       </p>
     </div>
   );

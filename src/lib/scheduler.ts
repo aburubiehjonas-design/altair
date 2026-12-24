@@ -32,6 +32,7 @@ import { runRetention } from "@/lib/services/compliance/retention";
 import { sealLegacyEmployeeFiles, sealLegacySignaturePdfs } from "@/lib/services/team/file-encryption";
 import { purgeExpiredPunchProofs } from "@/lib/services/team/clock";
 import { runObjectiveSendings } from "@/lib/services/administratif/administratif-objectifs-envois";
+import { indexDocumentContents } from "@/lib/services/administratif/administratif-contenu";
 import { runDocumentReminders } from "@/lib/services/administratif/administratif-rappels";
 import { purgeOldQuizzes } from "@/lib/services/administratif/administratif-qcm";
 import { runPestReminders } from "@/lib/services/haccp/pest-control";
@@ -52,6 +53,7 @@ import { runDbGuard, runRegistryGuardCheck } from "@/lib/services/platform/db-gu
 import { pool } from "@/lib/db/pool";
 import { prepareXhsPosts, runXhsReminders } from "@/lib/services/marketing/xiaohongshu";
 import { moduleOfferedAnywhere } from "@/lib/modules/packs";
+import { runSafetyReminders } from "@/lib/services/administratif/administratif-securite";
 import {
   generateAutoPosts,
   refreshSocialStats,
@@ -408,6 +410,14 @@ export function schedulerSteps(now: Date): SchedulerStep[] {
         if (r.reminders) info(`papiers à renouveler : ${r.reminders} rappel(s), ${r.establishments} établissement(s)`);
       },
     },
+    // Contenu des documents cherchable (C05-016) : quelques fichiers par passage.
+    {
+      name: "contenu des documents",
+      run: async () => {
+        const n = await indexDocumentContents();
+        if (n) info(`contenu des documents : ${n} fichier(s) lu(s)`);
+      },
+    },
     // Durées de conservation (v0.489) : préavis 30 jours, puis effacement ou anonymisation des données personnelles arrivées à échéance.
     {
       name: "durées de conservation",
@@ -417,6 +427,15 @@ export function schedulerSteps(now: Date): SchedulerStep[] {
           info(
             `durées de conservation : ${rt.notified} fiche(s) annoncée(s), ${rt.applied} effacée(s) ou anonymisée(s), ${rt.technical} trace(s) technique(s)`,
           );
+      },
+    },
+    // Sécurité (audit 360°, chantier 06) : contrôles de plus d'un an, DUERP, actions dépassées ; une fois par semaine au plus.
+    {
+      name: "rappels de sécurité",
+      module: "administratif",
+      run: async () => {
+        const n = await runSafetyReminders(now, parisHour(now));
+        if (n) info(`rappels de sécurité : ${n} rappel(s) envoyé(s)`);
       },
     },
     {

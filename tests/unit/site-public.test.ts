@@ -1,11 +1,14 @@
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { APPS, COMING_SOON, FAQ, MODULES, ROLES, SECURITY, moduleBySlug } from "@/lib/site/catalog";
+import { APPS, COMING_SOON, FAQ, HOME_FAQ, IALTAIR, MODULES, ROLES, SECURITY, moduleBySlug } from "@/lib/site/catalog";
 import { ALL_SITE_PATHS } from "@/lib/site/nav";
 import { formatEuros } from "@/lib/site/format";
 import { PHONE_TWINS, phoneVariant } from "@/lib/site/shots";
 import { PACKS } from "@/lib/modules/packs";
+import { fr, frDeep, frShown } from "@/lib/site/typo";
+import { legalOutline } from "@/components/legal/legal-page";
+import { createElement } from "react";
 
 const walk = (dir: string): string[] =>
   readdirSync(dir).flatMap((f) => {
@@ -38,8 +41,9 @@ describe("site public : aucun nom de concurrent", () => {
 });
 
 describe("site public : contenu", () => {
-  it("ne présente comme disponibles que les modules en service (packs) et l'administration", () => {
-    const packLabels = PACKS.map((p) => p.label);
+  it("ne présente comme disponibles que les modules en service (packs), l'Administratif et l'administration", () => {
+    // Administratif n'est pas un pack : il est ouvert à tous les comptes (v0.797).
+    const packLabels = [...PACKS.map((p) => p.label), "Administratif"];
     for (const m of MODULES.filter((x) => x.slug !== "multi-etablissements")) expect(packLabels).toContain(m.name);
     const live = MODULES.map((m) => m.name);
     for (const c of COMING_SOON) expect(live).not.toContain(c.name);
@@ -259,6 +263,15 @@ describe("site public : promesses vérifiées (audit SV, v0.585)", () => {
         .map((l) => `${f}: ${l.trim().slice(0, 80)}`),
     );
     expect(hits).toEqual([]);
+    // Une promesse coupée en deux lignes par la mise en forme échappait à la lecture ligne à ligne (audit 360°, C09).
+    const split = files.filter((f) => {
+      const code = readFileSync(f, "utf8")
+        .replace(/\/\*[\s\S]*?\*\//g, "")
+        .replace(/^\s*\/\/.*$/gm, "")
+        .replace(/^\| Prix \|.*$/gm, "");
+      return PROMISE.test(code.replace(/\s+/g, " "));
+    });
+    expect(split).toEqual([]);
     const cgu = readFileSync("src/app/cgu/page.tsx", "utf8");
     expect(cgu).toContain("aucune facturation");
     expect(cgu).toMatch(/y compris pour les\s+comptes déjà ouverts/);
@@ -351,10 +364,10 @@ describe("site public : vitesse et finitions (audit SV, v0.586)", () => {
     expect(FAQ.find((f) => f.q.startsWith("Quels modules"))!.a).toContain("fiches techniques), Marketing");
   });
 
-  it("site 100/100 (tour 3) : les 6 onglets de modules de l'accueil restent tous visibles sur tablette", () => {
-    // À 820 px, une seule ligne défilante cachait « Multi-établissements » : on passe à la ligne jusqu'à 1024 px.
+  it("site 100/100 (tour 3) : les onglets de modules de l'accueil restent tous visibles sur tablette", () => {
+    // À 820 px, une seule ligne défilante cachait « Multi-établissements » : on passe à la ligne jusqu'à 1280 px (7 modules depuis v0.948).
     const ex = readFileSync("src/components/site/explorers.tsx", "utf8");
-    expect(ex).toContain("lg:flex-nowrap lg:overflow-x-auto");
+    expect(ex).toContain("xl:flex-nowrap xl:overflow-x-auto");
     expect(ex).not.toContain("sm:flex-nowrap");
   });
 
@@ -412,5 +425,77 @@ describe("site public : captures lisibles sur téléphone", () => {
     expect(phoneVariant("/site/haccp_releves-d.webp")).toBe("/site/haccp_releves-m.webp");
     expect(phoneVariant("/site/finance_benefice-d.webp")).toBeUndefined();
     expect(phoneVariant("/site/haccp-m.webp")).toBeUndefined();
+  });
+});
+
+describe("site public : audit 360° (chantier 09)", () => {
+  const read = (f: string) => readFileSync(f, "utf8");
+  it("typographie : jamais un « : » ou un « ? » seul en début de ligne", () => {
+    expect(fr("Prêt ? Oui : « vite » !")).toBe("Prêt\u00a0? Oui\u00a0: «\u00a0vite\u00a0»\u00a0!");
+    expect(fr("https://altair.paris")).toBe("https://altair.paris");
+    expect(frDeep({ a: ["Un : deux"], n: 3 })).toEqual({ a: ["Un\u00a0: deux"], n: 3 });
+    // « e-mail » et « tout-en-un » ne se coupent pas en fin de ligne ; un long mot composé le peut encore.
+    expect(frShown("sans e-mail")).toBe("sans e\u2060-\u2060mail");
+    expect(frShown("multi-établissements")).toBe("multi-établissements");
+    for (const f of FAQ) expect(f.q, f.q).not.toMatch(/ [?:;!]/);
+  });
+  it("l'accueil répond à cinq questions, toutes tirées de la page FAQ", () => {
+    expect(HOME_FAQ).toHaveLength(5);
+    for (const f of HOME_FAQ) expect(FAQ).toContain(f);
+  });
+  it("présente le module Administratif et ses captures", () => {
+    const m = moduleBySlug("administratif")!;
+    expect(m.features.length).toBeGreaterThan(5);
+    expect(phoneVariant(m.shots.desktop.src)).toBe("/site/administratif-m.webp");
+  });
+  it("ne promet pas une base de produits commune, et décrit la photo de pointage comme un réglage", () => {
+    expect(SITE_TEXT).not.toMatch(/commune\s+à\s+tous\s+les\s+membres/);
+    expect(SITE_TEXT).not.toMatch(/chaque\s+pointage\s+demande\s+une\s+photo/);
+  });
+  it("le schéma du groupe dessine aussi ses traits verticaux (dégradé en coordonnées de la page)", () => {
+    expect(read("src/components/site/scenes.tsx")).toContain('gradientUnits="userSpaceOnUse"');
+  });
+  it("un module inconnu répond « Page introuvable », sans se faire indexer", () => {
+    expect(read("src/app/decouvrir/modules/[slug]/page.tsx")).toMatch(
+      /if \(!m\) return \{ title: "Page introuvable", robots: \{ index: false/,
+    );
+  });
+  it("démonstration : les quatre gestes tiennent sur un téléphone et se parcourent aux flèches", () => {
+    const demo = read("src/components/site/demo.tsx");
+    expect(demo).toContain("grid-cols-4");
+    expect(demo).toContain("ArrowRight");
+    // Le haut de la fenêtre de démonstration passait sous le bandeau bleu nuit.
+    expect(read("src/app/decouvrir/demonstration/page.tsx")).toContain("relative z-10 -mt-10");
+    expect(demo).toContain("aria-labelledby={`demo-tab-${tab}`}");
+  });
+  it("sur téléphone, l'explorateur de l'accueil montre la capture de téléphone de chaque module", () => {
+    expect(read("src/components/site/explorers.tsx")).toContain("phoneVariant(mod.shots.desktop.src)");
+    for (const m of MODULES) expect(phoneVariant(m.shots.desktop.src), m.slug).toBeDefined();
+  });
+  it("menu du haut : ni le focus ni le « survol » d'un doigt n'ouvrent le menu (l'appui le refermait aussitôt)", () => {
+    const h = read("src/components/site/header.tsx");
+    expect(h).not.toMatch(/onFocus=|onMouseEnter=/);
+    expect(h).toContain('e.pointerType === "mouse" && hoverOpen(m.id)');
+  });
+  it("les tirets gardent leur largeur : pas de chiffres fixes dans les textes à lire", () => {
+    expect(read("src/app/decouvrir/site.css")).toMatch(/\.site \{ font-feature-settings: "cv11" 1, "ss01" 1; \}/);
+    expect(read("src/app/globals.css")).toMatch(/\.texte-courant \{ font-feature-settings: "cv11" 1, "ss01" 1; \}/);
+    for (const f of ["src/components/legal/legal-page.tsx", "src/app/inscription/shell.tsx"])
+      expect(read(f), f).toContain("texte-courant");
+  });
+  it("pages légales : chaque article a son ancre et son entrée au sommaire", () => {
+    const art = (t: string) => createElement("section", { key: t }, createElement("h2", null, t), "texte");
+    const { outline, body } = legalOutline([art("1. Objet"), createElement("p", { key: "p" }, "x"), art("2. Prix")]);
+    expect(outline).toEqual([
+      { id: "article-1", title: "1. Objet" },
+      { id: "article-2", title: "2. Prix" },
+    ]);
+    expect(body).toHaveLength(3);
+  });
+  it("IA.LTAIR : le site dit qu'aucun service d'intelligence artificielle ne reçoit les chiffres", () => {
+    const home = readFileSync("src/app/decouvrir/page.tsx", "utf8").replace(/\s+/g, " ");
+    expect(home).toContain("ne partent vers aucun service d&apos;intelligence artificielle");
+    expect(IALTAIR.questions).toHaveLength(4);
+    for (const f of ["d", "m"]) expect(existsSync(`public/site/ialtair-${f}.webp`)).toBe(true);
   });
 });

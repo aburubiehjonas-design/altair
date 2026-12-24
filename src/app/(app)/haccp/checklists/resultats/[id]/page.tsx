@@ -52,7 +52,17 @@ export default async function ChecklistResultPage({
       />
       {sp.ok === "1" && (
         <div className="mb-4">
-          <Alert tone="success" title="Liste de contrôle enregistrée." />
+          <Alert tone="success" title="Liste de contrôle enregistrée.">
+            {r.noCount > 0 && !r.cancelledAt && (
+              <>
+                Un écart est ouvert : un responsable vérifie et le clôt dans{" "}
+                <Link href={`/haccp/actions-correctives?e=${r.establishmentId}`} className="underline">
+                  Actions correctives
+                </Link>
+                .
+              </>
+            )}
+          </Alert>
         </div>
       )}
       {r.cancelledAt && (

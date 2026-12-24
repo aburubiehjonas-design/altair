@@ -294,7 +294,7 @@ export default async function PreBilanPage({
                   officielle.
                 </li>
               </ul>
-              {data.warnings.slice(0, 5).map((w) => (
+              {[...new Set(data.warnings)].slice(0, 5).map((w) => (
                 <p key={w} className="mt-1 text-xs text-warning">
                   {w}
                 </p>

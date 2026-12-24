@@ -1,6 +1,7 @@
 "use client";
-import { PublicLinkInvalid } from "@/components/brand/public-link";
-import { useActionState, useEffect, useState } from "react";
+import { sansCoupure } from "@/lib/web/coupure-reseau";
+import { PublicLinkInvalid, PublicLinkOffline } from "@/components/brand/public-link";
+import { startTransition, useActionState, useEffect, useState, type FormEvent } from "react";
 import { useUrlToken } from "@/lib/react/use-url-token";
 import { Alert } from "@/components/ui/primitives";
 import { answerAction, priceRequestInfoAction, type AnswerState } from "./actions";
@@ -23,10 +24,31 @@ export function PriceRequestView() {
   const token = useUrlToken();
   const [loaded, setInfo] = useState<Info | null | undefined>(undefined);
   const info = token === null ? null : loaded;
+  const [illisible, setIllisible] = useState(false);
+  const [essai, setEssai] = useState(0);
   useEffect(() => {
-    if (token) void priceRequestInfoAction(token).then(setInfo);
-  }, [token]);
-  const [state, act, pending] = useActionState(answerAction.bind(null, token ?? ""), IDLE);
+    if (token) priceRequestInfoAction(token).then(setInfo, () => setIllisible(true));
+  }, [token, essai]);
+  const [state, act, pending] = useActionState(
+    sansCoupure<AnswerState>((s, f) => answerAction(token ?? "", s, f)),
+    IDLE,
+  );
+  // Sans l'attribut `action`, React ne vide pas le formulaire : les prix tapés restent, envoi réussi, refusé ou coupé.
+  const envoyer = (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    const f = new FormData(e.currentTarget);
+    startTransition(() => act(f));
+  };
+
+  if (illisible)
+    return (
+      <PublicLinkOffline
+        onRetry={() => {
+          setIllisible(false);
+          setEssai((n) => n + 1);
+        }}
+      />
+    );
 
   if (info === undefined)
     return (
@@ -59,7 +81,7 @@ export function PriceRequestView() {
       {!info.open ? (
         <Alert tone="warning" title="Cette demande est close : merci, le restaurant a déjà choisi." />
       ) : (
-        <form action={act} className="space-y-4">
+        <form onSubmit={envoyer} className="space-y-4">
           <section className="rounded-[var(--radius-card)] border border-border bg-surface p-5 shadow-xs">
             <p className="mb-3 text-xs text-muted">
               Indiquez votre prix hors taxes par unité (kg, litre, pièce…). Laissez vide un produit que vous ne pouvez

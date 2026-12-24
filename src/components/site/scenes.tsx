@@ -1,13 +1,12 @@
 import { SiteLink as Link } from "@/components/site/link";
 import { ChevronDown } from "lucide-react";
 import { AltairMark } from "@/components/brand/logo";
-import { COMING_SOON, MODULES } from "@/lib/site/catalog";
+import { MODULES } from "@/lib/site/catalog";
 import { SiteIcon } from "./icons";
-import { delay } from "./parts";
 
 /** Scènes du site public : grandes compositions animées, rendues côté serveur (le mouvement est en CSS). */
 
-/** Les modules en orbite autour du cœur ALTAIR : en service (couleur) et « Bientôt » (estompés). */
+/** Les modules en service, sous l'accroche de l'accueil. Les « Bientôt » sont plus bas, avec leur explication. */
 export function EcosystemOrbit() {
   const live = MODULES.map((m) => ({
     name: m.name,
@@ -33,13 +32,6 @@ export function EcosystemOrbit() {
           </Link>
         ))}
       </div>
-      <div className="mt-3 flex flex-wrap items-center justify-center gap-2" data-reveal="fade" style={delay(300)}>
-        {COMING_SOON.slice(0, 6).map((c) => (
-          <span key={c.name} className="rounded-full border border-white/12 px-3 py-1 text-xs text-white/55">
-            {c.name} · bientôt
-          </span>
-        ))}
-      </div>
     </div>
   );
 }
@@ -54,7 +46,7 @@ export function ControlCenter() {
     { x: 920, y: 300, n: "Trattoria", s: "2 relevés à faire" },
     { x: 150, y: 500, n: "Rooftop", s: "Livraison contrôlée" },
     { x: 500, y: 548, n: "Table d'hôtes", s: "Équipe au complet" },
-    { x: 850, y: 500, n: "Cantine", s: "Carte mise à jour" },
+    { x: 850, y: 500, n: "Cantine", s: "Avis traités" },
   ];
   return (
     <div className="relative mx-auto max-w-5xl" data-reveal="scale">
@@ -69,7 +61,8 @@ export function ControlCenter() {
             <stop offset="0%" stopColor="#3a70d6" stopOpacity="0.9" />
             <stop offset="100%" stopColor="#3a70d6" stopOpacity="0" />
           </radialGradient>
-          <linearGradient id="cc-line" x1="0" y1="0" x2="1" y2="0">
+          {/* Repère du dessin, pas de la ligne : un dégradé calé sur une ligne droite n'est pas dessiné (4 liens sur 8 manquaient). */}
+          <linearGradient id="cc-line" gradientUnits="userSpaceOnUse" x1="80" y1="0" x2="920" y2="0">
             <stop offset="0%" stopColor="#ff8f8a" />
             <stop offset="100%" stopColor="#9cc8ff" />
           </linearGradient>

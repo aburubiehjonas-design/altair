@@ -115,7 +115,7 @@ export function ServiceBriefingCard({
       <h2 id="accueil-jour" className="mb-2 text-lead font-semibold text-fg">
         Aujourd&apos;hui
       </h2>
-      <ul className="grid grid-cols-2 gap-2.5 lg:grid-cols-[repeat(auto-fit,minmax(12rem,1fr))]">
+      <ul className="grid grid-cols-[repeat(auto-fit,minmax(max(8rem,40%),1fr))] gap-2.5 lg:grid-cols-[repeat(auto-fit,minmax(12rem,1fr))]">
         {tiles.map((t) => {
           const body = (
             <>
@@ -142,7 +142,7 @@ export function ServiceBriefingCard({
           return (
             <li
               key={t.key}
-              className="max-lg:last:odd:col-span-2"
+              className="max-lg:last:odd:col-span-full"
               style={{ "--tone": `var(--mod-${t.tone})` } as React.CSSProperties}
               data-briefing-line={t.key}
             >

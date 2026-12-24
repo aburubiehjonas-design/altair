@@ -585,7 +585,7 @@ export const MODULES: readonly ModuleDef[] = [
     href: "/administratif",
     specSection: 15,
     summary:
-      "Tous les papiers du restaurant, prêts pour chaque contrôle : 40 pièces (bail, licence, terrasse, assurances, rapports…) avec leur échéance, celles de l'HACCP et de la RH lues en direct dans leur module ; 13 dossiers de contrôle (URSSAF, inspection du travail, hygiène, sécurité…) à donner par QR code, e-mail ou ZIP, avec accès temporaire ; affichage obligatoire rempli tout seul.",
+      "Tous les papiers du restaurant, prêts pour chaque contrôle : 42 pièces (bail, licence, terrasse, assurances, rapports…) avec leur échéance, celles de l'HACCP et de la RH lues en direct dans leur module ; 13 dossiers de contrôle (URSSAF, inspection du travail, hygiène, sécurité…) à donner par QR code, e-mail ou ZIP, avec accès temporaire ; affichage obligatoire rempli tout seul.",
   },
   {
     slug: "administration",

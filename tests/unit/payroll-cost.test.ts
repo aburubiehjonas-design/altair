@@ -769,6 +769,33 @@ describe("FIN-011 : majorations, primes et congés payés dans la masse salarial
     expect(estimate(all.slice(1), [v("2026-01-01", "40")], { period: dec }).grossHt.value).toBe("360.00");
   });
 
+  it("C19-021 : la semaine d'un salarié sur deux établissements de la même société se compte en entier", () => {
+    // 2 × 8 h dans chaque établissement et un jour de congé payé (7 h) = 39 h : 4 h à +10 %, faites en dernier dans F.
+    const here = [day("2026-11-02", 480), day("2026-11-03", 480)];
+    const there = [day("2026-11-04", 480, { establishmentId: F }), day("2026-11-05", 480, { establishmentId: F })];
+    const rates = [v("2026-01-01", "40"), v("2026-01-01", "40", F)];
+    const leaveDays = [{ employeeId: "eva", date: "2026-11-06", part: "journee" }];
+    const same = { [E]: "soc", [F]: "soc" };
+    const group = estimate([...here, ...there], rates, { establishmentIds: [E, F], leaveDays, companyOf: same });
+    const of = (id: string) => group.byEstablishment.find((x) => x.establishmentId === id)!;
+    expect(of(F).overtime).toMatchObject({ ot10: 240 });
+    expect(of(E).overtime).toMatchObject({ ot10: 0 });
+    expect(group.grossHt.value).toBe("388.80"); // 32 h × 12 + 4 h × 1,20
+    // Seul, chaque établissement donne la même chose que dans le groupe.
+    const alone = (id: string, own: PayrollDayInput[], other: PayrollDayInput[]) =>
+      estimate(own, rates, { establishmentIds: [id], leaveDays, companyOf: same, siblingDays: other }).grossHt.value;
+    expect([alone(E, here, there), alone(F, there, here)]).toEqual(["192.00", "196.80"]);
+    // Deux sociétés : deux employeurs, deux semaines séparées. Planning ailleurs, jamais pointé : ne compte pas.
+    const other = { [E]: "soc", [F]: "autre" };
+    expect(
+      estimate(there, rates, { establishmentIds: [F], leaveDays, companyOf: other, siblingDays: here }).grossHt.value,
+    ).toBe("192.00");
+    const planned = here.map((d) => ({ ...d, method: "planning" as const }));
+    expect(
+      estimate(there, rates, { establishmentIds: [F], leaveDays, companyOf: same, siblingDays: planned }).grossHt.value,
+    ).toBe("192.00");
+  });
+
   it("repas validés : seules les cotisations patronales sur l'avantage s'ajoutent (la nourriture est dans le coût des marchandises)", () => {
     const p = estimate([day("2026-11-02", 600)], [v("2026-01-01", "40")], {
       bonuses: [{ establishmentId: E, employeeId: "eva", date: "2026-11-02", amountGross: "9.00", kind: "repas" }],
