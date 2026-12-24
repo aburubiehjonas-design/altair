@@ -1,4 +1,5 @@
 /** Onglet « Contrats » de la fiche salarié (v0.211) : contrat en cours et ses actions, historique, mutuelle, indemnités de transport. */
+import { OpenedSince } from "@/components/ui/opened-since";
 import Link from "next/link";
 import { Bus, Eye, FileText, History, MinusCircle, MoreHorizontal, Pencil, Plus, ShieldPlus } from "lucide-react";
 import { Money, formatEUR } from "@/lib/finance";
@@ -668,6 +669,7 @@ export async function ContratsTab({
               className="space-y-4"
               buttonClass="inline-flex h-10 items-center rounded-full bg-accent px-5 text-sm font-semibold text-white shadow-accent hover:bg-accent-strong disabled:opacity-50"
             >
+              <OpenedSince />
               <div className="grid gap-3 sm:grid-cols-2">
                 <RectifyPositionFields
                   initial={{

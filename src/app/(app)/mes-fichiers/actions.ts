@@ -1,4 +1,5 @@
 "use server";
+import { changedByOther } from "@/lib/services/core/edit-conflict";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requirePage } from "@/lib/auth/session";
@@ -87,6 +88,12 @@ export async function finishFileUploadAction(input: {
 export async function updateFileAction(_p: FormState, f: FormData): Promise<FormState> {
   f = asForm(f);
   const s = await requirePage("marketing.manage");
+  const autre = await changedByOther(
+    s.ctx,
+    { entityType: "marketing_file", entityId: str(f, "id"), action: "marketing_file.update" },
+    f,
+  );
+  if (autre) return { status: "error", message: autre };
   try {
     await updateMarketingFile(s.ctx, str(f, "id"), {
       title: str(f, "title"),
