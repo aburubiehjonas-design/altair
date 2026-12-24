@@ -40,6 +40,7 @@
 **24/12/2026 (v0.1295)** : Pannes et rappels de sécurité (audit 360°, chantier 06, tour 17) : date de réparation juste, panne oubliée rappelée, chaque rappel à la bonne personne.
 **24/12/2026 (v0.1273)** : Aide, audit 360°, tour 19 : cases difficiles des fiches expliquées.
 **24/12/2026 (v0.1352)** : cybersécurité, audit 360°, tour 26 : factures, bons de livraison, relevés, catalogues et registres anormaux ne ralentissent plus ALTAIR.
+**24/12/2026 (v0.1359)** : cybersécurité, audit 360°, tour 27 : l'historique d'IA.LTAIR suit les accès retirés et les personnes effacées.
 **24/12/2026 (v0.1334)** : cybersécurité, audit 360°, tour 25 : les fichiers Excel, Word, ZIP et CSV reçus s'ouvrent sous contrôle, et un e-mail illisible n'arrête plus les mercuriales.
 **24/12/2026 (v0.1322)** : cybersécurité, audit 360°, tour 24 : tous les PDF déposés s'ouvrent sous contrôle (paie, fiches de poste, signature, dossier de contrôle, AltairPDF).
 **24/12/2026 (v0.1331)** : cybersécurité, audit 360°, tour 23 : AltairPDF ne se laisse plus ralentir par un document anormal.
