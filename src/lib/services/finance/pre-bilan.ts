@@ -25,6 +25,8 @@ import { getOperatingResult } from "@/lib/services/steering/reporting";
 import { getProfitBreakdown } from "@/lib/services/finance/profit";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { getValuationMethod } from "@/lib/services/purchasing/valuation";
+import { lateSalesNotice, salesHolesNotice } from "@/lib/home/late-sales";
+import { salesArrivals } from "@/lib/services/finance/forecast";
 import { DomainError } from "@/lib/errors";
 
 export class PreBilanError extends DomainError {}
@@ -122,11 +124,12 @@ export async function getPreBilan(
     // Exercice complet : jusqu'au dernier jour du mois, même un 29 février.
     to: period.to === end ? lastDay(year - 1, fiscalEnd.month) : addMonthsClamped(period.to, -12),
   };
-  const [cur, prev, months, method] = await Promise.all([
+  const [cur, prev, months, method, arrivals] = await Promise.all([
     getOperatingResult(ctx, establishmentIds, period, dbx),
     getOperatingResult(ctx, establishmentIds, prevPeriod, dbx),
     getProfitBreakdown(ctx, establishmentIds, period, { granularity: "month", compare: "same_date" }, dbx),
     getValuationMethod(ctx, dbx),
+    salesArrivals(ctx, establishmentIds, period, today, dbx),
   ]);
   const catOf = (r: typeof cur, c: ExpenseCategory) =>
     r.chargesByCategory.find((x) => x.category === c)?.amountHt ?? null;
@@ -199,6 +202,13 @@ export async function getPreBilan(
   ];
 
   // Contrôles avant d'aller voir l'expert-comptable.
+  const E = schema.establishments;
+  const names = establishmentIds.length
+    ? await dbx
+        .select({ id: E.id, name: E.name })
+        .from(E)
+        .where(and(eq(E.organizationId, ctx.organizationId), inArray(E.id, establishmentIds)))
+    : [];
   const inv = schema.inventories;
   const closing = establishmentIds.length
     ? await dbx
@@ -231,6 +241,13 @@ export async function getPreBilan(
       return purchasesGap({ ...m, purchasesHt: m.purchasesHt ?? "0" }, goods(total)) !== null;
     })
     .map((r) => r.label);
+  // Un mois entamé puis vide avait « des ventes » : la fin manquante passait pour une bonne nouvelle (C19-138).
+  const sites = new Map(names.map((n) => [n.id, n.name]));
+  const holes = cur.revenueFromBooks === "all" ? null : salesHolesNotice(arrivals.holes, sites);
+  const salesGaps =
+    cur.revenueFromBooks === "all"
+      ? []
+      : [lateSalesNotice(arrivals.late, sites), holes && `Aucune vente ${holes}`].filter((x) => !!x);
   const finished = period.to === end;
   const checks: { ok: boolean | null; text: string }[] = [
     {
@@ -239,6 +256,14 @@ export async function getPreBilan(
         ? `Mois sans vente importée : ${monthsWithoutSales.join(", ")}.`
         : "Ventes présentes chaque mois.",
     },
+    ...(salesGaps.length
+      ? [
+          {
+            ok: false,
+            text: `Ventes à vérifier. ${salesGaps.join(" ")} Restaurant fermé ces jours-là : rien ne manque.`,
+          },
+        ]
+      : []),
     ...(monthsShortOfPurchases.length
       ? [
           {

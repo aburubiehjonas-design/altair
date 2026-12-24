@@ -2,7 +2,7 @@
 import { MODULES } from "./catalog";
 import { CONSEILS, conseilPath } from "./conseils";
 
-export { SITE_HOME, GUIDE_LINKS, PAGES, type NavLink } from "./nav-links";
+export { CONTACT, SITE_HOME, GUIDE_LINKS, PAGES, type NavLink } from "./nav-links";
 import { SITE_HOME, GUIDE_LINKS, PAGES, type NavLink } from "./nav-links";
 
 export const MODULE_LINKS: NavLink[] = MODULES.map((m) => ({

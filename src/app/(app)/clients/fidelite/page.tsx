@@ -18,6 +18,7 @@ import { QrScanner } from "@/components/scan/qr-scanner";
 import { nombre } from "@/lib/format/nombre";
 import { pickMembers } from "@/lib/loyalty/members";
 import { Pager } from "@/components/ui/pager";
+import { lienEtablissement } from "@/lib/web/lien-etablissement";
 
 export const metadata: Metadata = { title: "Fidélité" };
 const btn =
@@ -398,7 +399,7 @@ export default async function LoyaltyPage({
             </p>
             {hasPermission(s.ctx, "marketing.manage") && (
               <Link
-                href="/marketing/nouvelle"
+                href={lienEtablissement("/marketing/nouvelle", scope.selection)}
                 className="mt-2 inline-flex min-h-11 items-center text-sm text-accent hover:underline"
               >
                 Préparer une campagne

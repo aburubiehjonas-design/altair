@@ -9,6 +9,7 @@ import { FigureCard, FigureInline } from "@/components/finance/figure";
 import { Badge, Card, CardTitle, EmptyState, PageHeader } from "@/components/ui/primitives";
 import { loadScope } from "../../scope-data";
 import { pluriel } from "@/lib/format/pluriel";
+import { lienEtablissement } from "@/lib/web/lien-etablissement";
 
 export const metadata: Metadata = { title: "Analyse de la clientèle" };
 const fmt = (iso: string) =>
@@ -85,7 +86,13 @@ export default async function CustomerAnalysisPage({
             hint="3 visites ou plus, pas revenus depuis 90 jours"
             action={
               canCampaign && a.atRisk.length > 0 ? (
-                <Link href="/marketing/nouvelle?modele=inactifs" className="text-sm text-accent hover:underline">
+                <Link
+                  href={lienEtablissement(
+                    "/marketing/nouvelle?modele=inactifs",
+                    scope.selection === "all" ? null : scope.selection,
+                  )}
+                  className="text-sm text-accent hover:underline"
+                >
                   Préparer une campagne
                 </Link>
               ) : undefined

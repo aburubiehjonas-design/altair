@@ -153,6 +153,18 @@ describe("commandes du jour (FIN-PURCH-010)", () => {
     });
   });
 
+  it("congé noté dans HACCP : rien n'est prévu pour ces jours (C19-134)", async () => {
+    const h = schema.haccpDaySettings;
+    await db.insert(h).values({
+      organizationId: A.ctx.organizationId,
+      establishmentId: est,
+      closures: [{ from: "2026-11-30", to: "2026-11-30", label: "Travaux" }],
+    });
+    const m = (await orderPlan(A.ctx, est, NOW)).suppliers.find((x) => x.supplier.id === minoterie)!;
+    expect(m.lines.find((l) => l.itemId === farine)!.consumption).toBe("0");
+    await db.delete(h).where(eq(h.establishmentId, est));
+  });
+
   it("droits et isolement", async () => {
     await expect(orderPlan(B.ctx, est, NOW)).rejects.toThrow();
   });

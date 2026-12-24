@@ -81,11 +81,7 @@ export default async function MyReservationPage({ params }: { params: Promise<{ 
                 )}
               </dl>
               {v.state.canCancel || v.state.reason === "deja_annulee" ? (
-                <CancelForm
-                  token={jeton}
-                  deadline={v.state.canCancel ? frInstant(v.state.deadline) : null}
-                  hasEmail={v.hasEmail}
-                />
+                <CancelForm token={jeton} deadline={v.state.canCancel ? frInstant(v.state.deadline) : null} />
               ) : (
                 <p className="rounded-xl bg-surface-2/60 px-4 py-3 text-sm leading-relaxed text-fg" data-cancel-closed>
                   {SELF_CANCEL_MESSAGES[v.state.reason]}

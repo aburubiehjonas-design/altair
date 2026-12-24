@@ -10,7 +10,10 @@
 import { and, desc, eq, inArray } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
-import { D } from "@/lib/finance";
+import { D, addDays } from "@/lib/finance";
+import { allFor } from "@/lib/db/concurrency";
+import { lateSalesNotice, missingSales, salesHoles, salesHolesNotice } from "@/lib/home/late-sales";
+import { dailyActuals, enteredClosures } from "@/lib/services/finance/forecast";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { writeAudit } from "@/lib/services/core/audit";
 import { getOperatingResult } from "@/lib/services/steering/reporting";
@@ -209,7 +212,8 @@ export async function periodCloseOverview(
   dbx: DB = defaultDb,
 ): Promise<{
   closed: PeriodCloseRow[];
-  open: { establishmentId: string; month: string }[];
+  /** `salesGap` : ventes du mois pas toutes reçues. Après la clôture, leur import serait refusé (C19-137). */
+  open: { establishmentId: string; month: string; salesGap: string | null }[];
   older: { establishmentId: string; month: string }[];
 }> {
   assertPermission(ctx, "finance.view");
@@ -261,8 +265,26 @@ export async function periodCloseOverview(
     });
   }
   const isClosed = new Set(rows.map((r) => `${r.c.establishmentId}:${r.c.month}`));
+  const period = { from: monthBounds(oldest).from, to: monthBounds(months[0]!).to };
+  const [sold, noted] = await allFor(dbx, [
+    () => dailyActuals(ctx, establishmentIds, { from: period.from, to: addDays(today, -1) }, dbx),
+    () => enteredClosures(ctx, establishmentIds, period, dbx),
+  ]);
+  const salesGap = (id: string, month: string) => {
+    // Mois sans aucune vente de caisse : chiffre du comptable ou « Donnée manquante », déjà dit ailleurs.
+    if (!sold.some((r) => r.establishmentId === id && r.date.startsWith(month))) return null;
+    const b = monthBounds(month);
+    const holes = salesHolesNotice(salesHoles(sold, [id], b, noted), new Map());
+    return (
+      [lateSalesNotice(missingSales(sold, [id], b, noted), new Map()), holes && `Aucune vente ${holes}`]
+        .filter(Boolean)
+        .join(" ") || null
+    );
+  };
   const open = establishmentIds.flatMap((e) =>
-    months.filter((m) => !isClosed.has(`${e}:${m}`)).map((m) => ({ establishmentId: e, month: m })),
+    months
+      .filter((m) => !isClosed.has(`${e}:${m}`))
+      .map((m) => ({ establishmentId: e, month: m, salesGap: salesGap(e, m) })),
   );
   return { closed, open, older };
 }

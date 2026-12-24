@@ -32,13 +32,14 @@ export default async function CustomersPage({
   // Caractère nul retiré : PostgreSQL le refuse dans un texte (erreur 500 sinon, tour 8 Marketing).
   const q = typeof sp.q === "string" ? sp.q.replace(/\0/g, "").trim().slice(0, 60) : "";
   const filter = (CUSTOMER_FILTERS.find((f) => f.code === sp.f)?.code ?? "tous") as CustomerFilter;
-  const page = Math.max(1, Number(sp.p) || 1);
   const canManage = hasPermission(s.ctx, "customers.manage");
   const tag = typeof sp.tag === "string" ? sp.tag.replace(/\0/g, "").trim().slice(0, 30) : "";
   const [list, tags] = await Promise.all([
-    listCustomers(s.ctx, { q, filter, tag, page, today: todayParis() }),
+    listCustomers(s.ctx, { q, filter, tag, page: Number(sp.p) || 1, today: todayParis() }),
     customerTags(s.ctx),
   ]);
+  // Adresse gardée ou recherche resserrée : la liste donne la page réellement lue, jamais « page 9 sur 3 » (C04-108).
+  const { page } = list;
   const link = (o: Record<string, string>) =>
     `/clients?${new URLSearchParams({ ...(q ? { q } : {}), f: filter, ...(tag ? { tag } : {}), ...o })}`;
   const pill = (on: boolean) =>

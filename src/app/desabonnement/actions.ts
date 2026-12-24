@@ -6,8 +6,10 @@ export async function unsubscribeInfoAction(token: string) {
   token = asText(token);
   try {
     return await unsubscribeInfo(String(token));
-  } catch {
-    return null;
+  } catch (e) {
+    // Panne chez nous : « réessayez », jamais « ce lien n'est pas valable » à quelqu'un qui veut se désabonner (C04-109).
+    console.error("[lien de desabonnement]", e);
+    return "erreur" as const;
   }
 }
 export async function unsubscribeAction(token: string): Promise<boolean> {

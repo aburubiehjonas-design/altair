@@ -376,7 +376,7 @@ export async function weekPdf(r: WeekReview, team: boolean): Promise<Uint8Array>
   );
   d.text(
     r.rest !== null && r.restPerDay !== null
-      ? `Reste à faire en ${monthName(r.month)} : ${euros(r.rest)} en ${r.daysLeft} jour${r.daysLeft > 1 ? "s" : ""}, soit ${euros(r.restPerDay)} par jour.`
+      ? `Reste à faire en ${monthName(r.month)}, à partir du ${dayLabel(r.restFrom)} : ${euros(r.rest)} en ${r.daysLeft} jour${r.daysLeft > 1 ? "s" : ""}, soit ${euros(r.restPerDay)} par jour.`
       : r.rest !== null && !new D(r.rest).gt(0)
         ? `L'objectif ${ofMonth(r.month)} est atteint.`
         : "",
@@ -451,7 +451,7 @@ export async function reviewPdf(r: MonthReview, next: ObjectiveMonth, team: bool
     last:
       r.yearGrowth === null
         ? `Ventes ${ofMonth(shiftMonth(r.month, -12))} ${shiftMonth(r.month, -12).slice(0, 4)} : donnée manquante`
-        : `${signedPercent(r.yearGrowth)} par rapport à ${monthTitle(shiftMonth(r.month, -12))}`,
+        : `${signedPercent(r.yearGrowth)} par rapport ${r.partial ? "aux mêmes jours de semaine, un an avant" : `à ${monthTitle(shiftMonth(r.month, -12))}`}`,
     quote: "« Le succès, c'est la somme de petits efforts, répétés jour après jour. »",
     by: "Robert Collier",
   });
@@ -648,7 +648,7 @@ export async function reviewPdf(r: MonthReview, next: ObjectiveMonth, team: bool
         text:
           r.yearGrowth === null
             ? "Donnée manquante."
-            : `${euros(r.yearBefore)} en ${monthTitle(shiftMonth(r.month, -12))}.`,
+            : `${euros(r.yearBefore)} ${r.partial ? "sur les mêmes jours de semaine, un an avant" : `en ${monthTitle(shiftMonth(r.month, -12))}`}.`,
       },
       {
         title:

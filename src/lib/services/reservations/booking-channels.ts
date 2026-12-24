@@ -28,6 +28,7 @@ import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { isPublicBookingOpen } from "@/lib/services/reservations/online-booking";
 import { DomainError } from "@/lib/errors";
+import { logged } from "@/lib/fallback";
 
 export class BookingChannelError extends DomainError {}
 
@@ -217,6 +218,7 @@ export async function resolveBookingButton(
     res.target === "altair"
       ? `/reserver/${token}?via=${placement}`
       : withUtm(choice.urls[res.target as PartnerTarget]!, placement);
+  // Compter le clic ne doit jamais empêcher le client d'arriver chez la plateforme choisie (C04-120).
   await dbx
     .insert(CLICKS)
     .values({
@@ -230,6 +232,7 @@ export async function resolveBookingButton(
     .onConflictDoUpdate({
       target: [CLICKS.establishmentId, CLICKS.day, CLICKS.placement, CLICKS.target],
       set: { clicks: sql`${CLICKS.clicks} + 1` },
-    });
+    })
+    .catch(logged("clic du bouton Réserver", undefined));
   return { url, target: res.target };
 }

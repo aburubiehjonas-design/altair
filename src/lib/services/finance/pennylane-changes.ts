@@ -5,6 +5,7 @@
  * Seulement pour les connexions dont la lecture automatique est activée. Tâche planifiée du serveur, sans personne derrière.
  */
 import { and, asc, eq, isNotNull, ne, sql } from "drizzle-orm";
+import { connexionInchangee } from "@/lib/services/core/sync-journal";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { organisationOuverte } from "@/lib/services/core/access";
 import { openPennylaneToken } from "@/lib/pennylane/token";
@@ -130,7 +131,7 @@ export async function runPennylaneChanges(now: Date = new Date(), dbx: DB = defa
       .set({
         publicConfig: sql`coalesce(${IC.publicConfig}, '{}'::jsonb) || ${JSON.stringify({ changesSince: recent, changesByFeed: next })}::jsonb`,
       })
-      .where(and(eq(IC.id, c.id), eq(IC.organizationId, c.organizationId)));
+      .where(connexionInchangee(c));
   }
   return { connections: conns.length, synced };
 }

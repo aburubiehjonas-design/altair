@@ -1,5 +1,6 @@
 import { routeSession } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
+import { fileFailure } from "@/lib/http/file-failure";
 import { readGooglePostImage } from "@/lib/services/marketing/google-posts";
 
 /** Image d'une actualité Google : servie seulement aux personnes qui ont accès à l'établissement. */
@@ -17,7 +18,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
         "Content-Disposition": "inline",
       },
     });
-  } catch {
-    return new Response("Image introuvable", { status: 404 });
+  } catch (e) {
+    return fileFailure(e, "image d'actualité", "Image introuvable");
   }
 }
