@@ -139,7 +139,48 @@ async function ventes(d: Demande, period: Period, rangs: readonly number[] | nul
   };
 }
 
+/** « Combien je fais un dimanche normal ? » : la moyenne de ces jours, sur la période dite ou les 8 dernières semaines. */
+async function caHabituel(d: Demande, { dit, rangs }: { dit: string; rangs: readonly number[] }): Promise<Bloc> {
+  const longue = d.periode && daysInPeriod(d.periode.period) >= 28 ? d.periode : null;
+  const p = longue ?? lirePeriode("8 dernieres semaines", d.today)!;
+  const v = await ventes(d, p.period, rangs);
+  const jours = [...v.parJour].sort((a, b) => b[1].compare(a[1]));
+  const moyenne = jours.length
+    ? Money.sum(jours.map(([, m]) => m))
+        .div(jours.length)
+        .round()
+    : null;
+  const jour = ([j, m]: [string, Money]) => `${nomJour(j)} ${frDate(j)}, ${formatEUR(m)} HT`;
+  const figure = chiffre({
+    key: "ialtair.ca_moyen_jour",
+    label: "CA HT moyen par jour",
+    value: moyenne ? moyenne.toFixed() : null,
+    unit: "EUR",
+    formula: "CA HT de ces jours ÷ nombre de jours de vente",
+    sources: v.ca.sources,
+    period: p.period,
+    isDemo: d.isDemo,
+    reliability: moyenne ? "high" : "none",
+  });
+  return blocChiffres("ca", d, p, {
+    titre: `Chiffre d'affaires moyen ${dit}`,
+    texte: moyenne
+      ? `${formatEUR(moyenne)} HT en moyenne ${rangs.length > 1 ? "par jour " : ""}${dit}, sur ${pluriel(jours.length, "jour")} de vente.`
+      : `Aucune vente ${dit} sur cette période.`,
+    points: jours.length > 1 ? [`Le plus fort : ${jour(jours[0]!)}.`, `Le plus faible : ${jour(jours.at(-1)!)}.`] : [],
+    chiffres: moyenne ? [{ figure }] : [],
+    certitude: moyenne ? (jours.length < 3 ? "partielle" : "sure") : "absente",
+    aSavoir: [
+      ...(longue ? [] : ["Calculé sur les 8 dernières semaines entières."]),
+      "Les jours sans vente importée ne comptent pas dans la moyenne.",
+    ],
+    liens: [lienPeriode(d, "/ventes", "Voir les ventes", p)],
+  });
+}
+
 export const ca: Reponseur = async (d) => {
+  const habituels = joursHabituels(d.texte);
+  if (habituels) return caHabituel(d, habituels);
   const p = periodeDe(d, "ca");
   if (aVenir(d, p)) return prevision(d);
   const c = references(d, p);
@@ -320,13 +361,22 @@ async function ventesParMois(d: Demande): Promise<Bloc> {
   const finis = mois
     .filter((x) => x.m !== enCours && x.m !== debut?.slice(0, 7))
     .sort((a, b) => b.total.compare(a.total));
+  // « Le CA moyen par mois » : la moyenne des mois terminés est la réponse, le classement vient après.
+  const moyenne =
+    /moyen|mensuel/.test(d.texte) && finis.length > 1
+      ? `${formatEUR(
+          Money.sum(finis.map((x) => x.total))
+            .div(finis.length)
+            .round(),
+        )} HT en moyenne par mois, sur ${finis.length} mois terminés. `
+      : "";
   const premier = finis[0],
     dernier = finis.at(-1);
   return blocChiffres("ventes_detail", d, annee, {
     titre: "Ventes par mois",
     texte:
       premier && dernier && finis.length > 1
-        ? `Votre meilleur mois est ${nom(premier.m)} (${formatEUR(premier.total)} HT), le plus faible ${nom(dernier.m)} (${formatEUR(dernier.total)} HT).`
+        ? `${moyenne}Votre meilleur mois est ${nom(premier.m)} (${formatEUR(premier.total)} HT), le plus faible ${nom(dernier.m)} (${formatEUR(dernier.total)} HT).`
         : "Il n'y a pas assez de mois terminés pour les comparer.",
     chiffres: [],
     certitude: finis.length > 1 ? "sure" : "absente",
@@ -343,7 +393,9 @@ async function ventesParMois(d: Demande): Promise<Bloc> {
     aSavoir: [
       ...(par.has(enCours) ? ["Le mois en cours n'est pas fini : il n'est pas classé."] : []),
       ...(debut && debut.slice(0, 7) !== enCours
-        ? [`Vos ventes commencent le ${frDate(debut)} : ce premier mois incomplet n'est pas classé.`]
+        ? [
+            `Vos ventes commencent le ${frDate(debut)} : ce premier mois incomplet n'est ni classé ni compté dans la moyenne.`,
+          ]
         : []),
     ],
     liens: [lienPeriode(d, "/ventes/analyse", "Analyser les ventes", annee)],
@@ -427,7 +479,7 @@ export const ventesDetail: Reponseur = async (d) => {
       liens: [lienPeriode(d, "/ventes/analyse", "Analyser les ventes", p)],
     });
   }
-  if (/(?<= |^)(?:quel|meilleur|pire|par|chaque) mois(?= |$)/.test(d.texte)) return ventesParMois(d);
+  if (/(?<= |^)(?:(?:quel|meilleur|pire|par|chaque) mois|mensuel(?:le)?)(?= |$)/.test(d.texte)) return ventesParMois(d);
   const p = periodeDe(d, "ventes_detail");
   const m = await metriques(d, p.period);
   const choix = /heure|pointe/.test(d.texte)
@@ -484,7 +536,7 @@ export const ventesDetail: Reponseur = async (d) => {
 export const meilleuresVentes: Reponseur = async (d) => {
   const p = periodeDe(d, "meilleures_ventes");
   const m = await metriques(d, p.period);
-  const moins = /le moins|moins vendu/.test(d.texte);
+  const moins = /le moins|moins vendu|vend(?:ent)? (?:pas|mal|peu)|flop|pires?/.test(d.texte);
   const n = Math.min(20, Math.max(3, Number(/top (\d+)/.exec(d.texte)?.[1] ?? 5)));
   const rows = m.topProducts.rows.filter((r) => r.ht.value !== null);
   const liste = (moins ? [...rows].reverse() : rows).slice(0, n);
@@ -787,8 +839,19 @@ const CHARGES_DITES: readonly (readonly [RegExp, RegExp, string])[] = [
   [/(?<= |^)assurances?(?= |$)/, /assurance/, "assurance"],
   [/(?<= |^)(?:telephone|internet|telecom)(?= |$)/, /telecom|telephon|internet/, "téléphone"],
   [/(?<= |^)(?:publicite|pub|marketing)(?= |$)/, /marketing|publicite/, "publicité"],
-  [/(?<= |^)(?:entretien|reparations?|maintenance)(?= |$)/, /entretien|maintenance|reparation/, "entretien"],
+  [
+    /(?<= |^)(?:bancaires?|banque|carte bleue|cb|tpe|terminal)(?= |$)/,
+    /bancaire/,
+    "frais bancaires et commissions carte",
+  ],
+  [
+    /(?<= |^)(?:entretien|reparations?|maintenance|plombier|electricien|depanneur|depannage|frigoriste|chauffagiste)(?= |$)/,
+    /entretien|maintenance|reparation/,
+    "entretien",
+  ],
 ];
+
+export const chargeDite = (texte: string) => CHARGES_DITES.find(([mot]) => mot.test(texte)) ?? null;
 
 export const charges: Reponseur = async (d) => {
   const p = periodeDe(d, "charges");
@@ -811,7 +874,7 @@ export const charges: Reponseur = async (d) => {
       ? `Un couvert vous coûte environ ${formatEUR(total.div(servis).round())} HT, toutes charges comprises, pour ${valeur(r.covers)} couverts. `
       : "";
   // « Combien je paie de loyer ? » : cette charge-là d'abord, ou le dire si elle n'est pas connue.
-  const dite = CHARGES_DITES.find(([mot]) => mot.test(d.texte));
+  const dite = chargeDite(d.texte);
   const ligne = dite && rows.find((x) => dite[1].test(normaliser(x.label)));
   const avantLigne = ligne && avantPar.get(ligne.category);
   const seule = !dite

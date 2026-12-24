@@ -66,6 +66,12 @@ describe("priorité des notifications (audit 360°, chantier 16)", () => {
     expect(pushTag("hygiene", "Frigo 1 hors plage", "/haccp", "Bar : 9 °C")).not.toBe(a);
     expect(pushTag("hygiene", "T", null, "à 01:35")).toBe(pushTag("hygiene", "T", null, "à 01:36"));
     expect(a.length).toBeLessThanOrEqual(64);
+    // Rappels qui donnent toute la liste : le nouveau remplace le précédent, un restaurant à la fois.
+    for (const k of ["haccp_en_retard", "ecart_en_retard"]) {
+      const t = pushTag("hygiene", "Sol", "/haccp?e=1", "Sol", k);
+      expect(pushTag("hygiene", "Hotte et 1 autre", "/haccp?e=1", "Hotte · Sol", k)).toBe(t);
+      expect(pushTag("hygiene", "Sol", "/haccp?e=2", "Sol", k)).not.toBe(t);
+    }
   });
 
   it("la nuit (Paris), le push qui peut attendre part à 7 h, hiver comme été", () => {

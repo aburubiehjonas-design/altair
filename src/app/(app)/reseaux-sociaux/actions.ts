@@ -214,11 +214,18 @@ export async function updatePostAction(_p: FormState, f: FormData): Promise<Form
   f = asForm(f);
   const s = await requirePage("marketing.manage");
   try {
-    await updatePost(s.ctx, str(f, "id"), {
-      networks: f.getAll("networks").map(String),
-      caption: str(f, "caption"),
-      scheduledAt: str(f, "scheduledAt"),
-    });
+    await updatePost(
+      s.ctx,
+      str(f, "id"),
+      {
+        networks: f.getAll("networks").map(String),
+        caption: str(f, "caption"),
+        scheduledAt: str(f, "scheduledAt"),
+      },
+      undefined,
+      undefined,
+      str(f, "vue"),
+    );
   } catch (e) {
     return fail(e);
   }
@@ -231,7 +238,7 @@ export async function approvePostAction(_p: FormState, f: FormData): Promise<For
   let linked = false;
   try {
     const p = await getPost(s.ctx, str(f, "id"));
-    await approvePost(s.ctx, p.id);
+    await approvePost(s.ctx, p.id, undefined, str(f, "vue"));
     linked = (await getMetaStatus(s.ctx, p.establishmentId)).state === "connected";
   } catch (e) {
     return fail(e);

@@ -148,6 +148,33 @@ export function lirePeriode(texte: string, today: string, futur = false): Period
   const fr = (d: string) => `le ${nomJour(d)} ${d.split("-").reverse().join("/")}`;
   let m: RegExpExecArray | null;
 
+  // « Le premier trimestre », « le T2 2025 », « le second semestre » : le plus récent déjà commencé, ou l'année dite.
+  const RANGS: readonly (readonly [string, number])[] = [
+    ["premier|1er|1ere|1", 1],
+    ["deuxieme|second|seconde|2e|2eme|2nd|2", 2],
+    ["troisieme|3e|3eme|3", 3],
+    ["quatrieme|4e|4eme|4", 4],
+  ];
+  for (const [mots, n] of RANGS) {
+    const t = has(`(?:${mots}) trimestre|trimestre ${n}|t${n}|q${n}`),
+      s = n < 3 && has(`(?:${mots}) semestre|semestre ${n}|s${n} 20\\d\\d`);
+    if (!t && !s) continue;
+    const debut = (y: number) => `${y}-${p2(t ? n * 3 - 2 : n * 6 - 5)}-01`;
+    const dite = has("(20\\d\\d)");
+    let y = dite ? Number(dite[1]) : annee(today);
+    if (!dite) {
+      if (has("(?:annee|an) (?:derniere|dernier|passee|passe|precedente)")) y -= 1;
+      else if (futur && monthOf(addDaysIso(debut(y), t ? 80 : 170)).to < today) y += 1;
+      else if (!futur && debut(y) > today) y -= 1;
+    }
+    const nom = n === 1 ? "1er" : `${n}e`;
+    return faire(
+      "plage",
+      { from: debut(y), to: monthOf(addDaysIso(debut(y), t ? 80 : 170)).to },
+      `le ${nom} ${t ? "trimestre" : "semestre"} ${y}`,
+    );
+  }
+
   // Plages : « du 1er au 15 novembre », « entre le 01/11 et le 15/11 », « depuis le 3 décembre ».
   m = has(`(?:du|de|entre)(?: le)? ${DATE} (?:au|a|et)(?: le)? ${DATE}`);
   if (m) {
