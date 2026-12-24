@@ -214,10 +214,12 @@ export async function updateEmployeeAction(_p: ActionState, f: FormData): Promis
       f,
     );
     if (other) return { ...idle, status: "error", message: other };
-    const { movedAccess } = await updateEmployee(
+    const { movedAccess, movedSince } = await updateEmployee(
       s.ctx,
       str(f, "id"),
       employeeValues(f, "", hasPermission(s.ctx, "team.sensitive")) as never,
+      undefined,
+      str(f, "etablissementVu") || null,
     );
     revalidatePath("/equipe", "layout");
     return {
@@ -225,7 +227,7 @@ export async function updateEmployeeAction(_p: ActionState, f: FormData): Promis
       status: "success",
       message:
         movedAccess === null
-          ? "Fiche salarié enregistrée."
+          ? `Fiche salarié enregistrée.${movedSince ? " Son établissement a changé entre-temps : ce changement est gardé." : ""}`
           : `Fiche enregistrée. Mutation notée à la date du jour au registre du personnel.${movedAccess === "a_verifier" ? " Son accès à ALTAIR reste limité à l'ancien établissement : à changer dans Réglages › Équipe et accès." : ""}`,
     };
   } catch (e) {

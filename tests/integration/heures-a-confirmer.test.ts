@@ -7,6 +7,8 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { db, pool, schema } from "@/lib/db/pool";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
+import { closeMonth } from "@/lib/services/finance/month-close";
+import { rhWatch } from "@/lib/services/team/rh-overview";
 import { payrollMonth, payrollToConfirm } from "@/lib/services/team/payroll";
 import { getWeek } from "@/lib/services/team/planning";
 import { createEmployee } from "@/lib/services/team/team";
@@ -145,5 +147,25 @@ describe("moyenne sur 12 semaines", () => {
     expect(bob[7]).toBe(somme(nuits));
     expect(bob[9]).toBe(2 * regles.workedMinutes(shift("Bob", "2026-11-05")));
     expect(bob.reduce((a, b) => a + b, 0)).toBe(bob[7]! + bob[9]!);
+  });
+});
+
+describe("À faire : le mois à payer ne disparaît pas le 1er (C02-120)", () => {
+  /** Mois de la première journée ouverte par « Heures à confirmer ». */
+  const premier = async (today: string) =>
+    (await rhWatch(A.ctx, est, today)).items
+      .find((i) => i.key === "heures-a-confirmer")
+      ?.href.match(/&d=(\d{4}-\d{2})-\d{2}$/)?.[1] ?? null;
+
+  it("repris jusqu'au 10 tant que le mois n'est pas envoyé, et tant que sa dernière semaine court", async () => {
+    await db.insert(schema.shifts).values([shift("Bob", "2026-10-29")]);
+    expect(await premier("2026-10-31")).toBe("2026-10");
+    expect(await premier("2026-11-01")).toBe("2026-10");
+    expect(await premier("2026-11-08")).toBe("2026-10");
+    expect(await premier("2026-11-11")).toBe("2026-11");
+    await closeMonth(A.ctx, { establishmentId: est, month: "2026-10" });
+    expect(await premier("2026-11-08")).toBe("2026-11");
+    // Dimanche 1er novembre : la semaine du 26 octobre n'est pas finie, même si le mois est déjà parti.
+    expect(await premier("2026-11-01")).toBe("2026-10");
   });
 });

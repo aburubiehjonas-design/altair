@@ -11,7 +11,9 @@ import {
   confirmSignupEmail,
   formStamp,
   lookupSiretForSignup,
+  purgeUnverifiedSignups,
   registerRestaurant,
+  resendVerification,
   signupAvailability,
 } from "@/lib/services/account/signup";
 import { chooserSummary, setModulePacks } from "@/lib/services/account/module-packs";
@@ -487,5 +489,76 @@ describe("après l'inscription", () => {
     await expect(gettingStarted({ ...ctx, role: "staff" })).rejects.toBeInstanceOf(PermissionDeniedError);
     await dismissGettingStarted(ctx);
     expect((await gettingStarted(ctx)).show).toBe(false);
+  });
+});
+
+describe("inscriptions jamais confirmées (C12-067)", () => {
+  const compte = async (email: string) => {
+    const [row] = await db
+      .select({ u: schema.users, org: schema.organizations.name, orgId: schema.organizations.id })
+      .from(schema.users)
+      .innerJoin(schema.memberships, eq(schema.memberships.userId, schema.users.id))
+      .innerJoin(schema.organizations, eq(schema.organizations.id, schema.memberships.organizationId))
+      .where(eq(schema.users.id, ids.get(email)!));
+    return row!;
+  };
+  const ids = new Map<string, string>();
+  const inscrit = async (email: string, companyName: string) => {
+    expect(await registerRestaurant(input(email, { companyName }), META, guard())).toMatchObject({ ok: true });
+    const [u] = await db.select({ id: schema.users.id }).from(schema.users).where(eq(schema.users.email, email));
+    ids.set(email, u!.id);
+    // Inscrit depuis huit jours sans confirmer.
+    await db
+      .update(schema.users)
+      .set({ createdAt: new Date(Date.now() - 8 * 86_400_000) })
+      .where(eq(schema.users.id, u!.id));
+  };
+
+  it("le lien se renvoie, puis le compte jamais confirmé est effacé et son adresse redevient libre", async () => {
+    await inscrit("oublie@test.local", "Oublié SAS");
+    const avant = await outboxTo("oublie@test.local");
+    expect(await resendVerification("oublie@test.local", META)).toMatchObject({ ok: true, sent: true });
+    expect(await outboxTo("oublie@test.local")).toBe(avant + 1);
+    expect(await resendVerification("inconnu@test.local", META)).toEqual({ ok: true, sent: false });
+
+    expect(await purgeUnverifiedSignups()).toBe(1);
+    const c = await compte("oublie@test.local");
+    expect(c.u.disabledAt).not.toBeNull();
+    expect(c.u.email).not.toContain("oublie");
+    expect(c.org).not.toBe("Oublié SAS");
+    expect(await purgeUnverifiedSignups()).toBe(0);
+    expect(await registerRestaurant(input("oublie@test.local"), META, guard())).toMatchObject({ ok: true });
+  });
+
+  it("adresse confirmée pendant le nettoyage : le compte, le restaurant et les sessions restent intacts", async () => {
+    await inscrit("tardif@test.local", "Tardif SAS");
+    const { u, orgId } = await compte("tardif@test.local");
+    let nettoyage: Promise<number> | null = null;
+    await db.transaction(async (tx) => {
+      await tx.update(schema.users).set({ emailVerificationPending: false }).where(eq(schema.users.id, u.id));
+      nettoyage = purgeUnverifiedSignups();
+      await new Promise((r) => setTimeout(r, 300));
+    });
+    expect(await nettoyage!).toBe(0);
+    const c = await compte("tardif@test.local");
+    expect(c).toMatchObject({ org: "Tardif SAS", orgId });
+    expect(c.u).toMatchObject({ email: "tardif@test.local", disabledAt: null });
+  });
+
+  it("confirmation pendant que le compte est tenu par le nettoyage : elle attend, sans blocage (C12-074)", async () => {
+    await inscrit("croise@test.local", "Croisé SAS");
+    const { u } = await compte("croise@test.local");
+    const token = await linkToken("croise@test.local");
+    let confirmation: Promise<PromiseSettledResult<unknown>[]> | null = null;
+    await db.transaction(async (tx) => {
+      await tx.select().from(schema.users).where(eq(schema.users.id, u.id)).for("update");
+      confirmation = Promise.allSettled([confirmSignupEmail(token, PW, META)]);
+      await new Promise((r) => setTimeout(r, 1000));
+      await tx
+        .update(schema.accountInvites)
+        .set({ createdAt: new Date() })
+        .where(eq(schema.accountInvites.userId, u.id));
+    });
+    expect((await confirmation!)[0]).toMatchObject({ status: "fulfilled", value: { ok: true } });
   });
 });

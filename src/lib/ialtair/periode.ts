@@ -3,10 +3,11 @@
  * Règle pure sur un texte déjà passé par `normaliser`. Une période en cours s'arrête à hier (jours terminés), comme sur
  * l'accueil : une journée entamée ne se compare pas à une journée entière. Les comparaisons portent sur la même durée.
  */
-import { easterSunday } from "@/lib/forecast/calendar";
+import { SCHOOL_HOLIDAYS, easterSunday } from "@/lib/forecast/calendar";
 import type { Period } from "@/lib/finance";
 import { addDaysIso, monthOf, previousPeriod, sameYearsBack, weekOf } from "@/lib/reports/period";
 
+const PASSE = "dernier|derniere|passe|passee|precedent|precedente|d avant";
 export type Nature = "jour" | "semaine" | "mois" | "annee" | "plage";
 export interface PeriodeLue {
   nature: Nature;
@@ -189,6 +190,40 @@ export function lirePeriode(texte: string, today: string, futur = false): Period
   // « D'octobre à aujourd'hui », « septembre jusqu'à maintenant ».
   m = has(`(${M})(?: (20\\d\\d))? (?:jusqu )?a (?:aujourd hui|maintenant|ce jour|hier)`);
   if (m && !futur && moisNomme(m[1]!, m[2]).from <= today) return plage(moisNomme(m[1]!, m[2]).from, today);
+  // « Pendant les vacances de Noël » : les dates officielles, celles des trois zones réunies quand elles diffèrent.
+  m = has(
+    "vacances (?:de |d |du |des |de la |de l )?(noel|toussaint|fevrier|hiver|paques|printemps|ete)(?: (20\\d\\d|dernieres?|passees?|l an dernier|l annee derniere))?",
+  );
+  if (m) {
+    const nom = { fevrier: "hiver", paques: "printemps" }[m[1]!] ?? m[1]!;
+    const an = /^20/.test(m[2] ?? "") ? m[2]! : null;
+    const parAnnee = new Map<string, Period>();
+    for (const v of SCHOOL_HOLIDAYS) {
+      if (
+        !v.label
+          .normalize("NFD")
+          .replace(/[^a-zA-Z ']/g, "")
+          .toLowerCase()
+          .endsWith(nom)
+      )
+        continue;
+      const cle = v.from.slice(0, 4),
+        deja = parAnnee.get(cle);
+      parAnnee.set(cle, {
+        from: deja && deja.from < v.from ? deja.from : v.from,
+        to: deja && deja.to > v.to ? deja.to : v.to,
+      });
+    }
+    const toutes = [...parAnnee.values()].sort((a, b) => a.from.localeCompare(b.from));
+    const passees = toutes.filter((v) => v.from < today);
+    const lues = an
+      ? toutes.find((v) => v.from.startsWith(an))
+      : futur
+        ? toutes.find((v) => v.to >= today)
+        : // « L'an dernier » pendant ces vacances : celles d'avant.
+          passees.at(m[2] && passees.at(-1)!.to >= today ? -2 : -1);
+    if (lues) return plage(lues.from, lues.to);
+  }
   // « Entre Noël et le jour de l'an » : la dernière fois, ou la prochaine pour une prévision.
   if (
     has(
@@ -197,6 +232,17 @@ export function lirePeriode(texte: string, today: string, futur = false): Period
   ) {
     const y = annee(today) - (futur || `${annee(today)}-12-25` <= today ? 0 : 1);
     return plage(`${y}-12-25`, `${y + 1}-01-01`);
+  }
+  // « Le lundi de la semaine dernière » : ce lundi-là, et non le dernier lundi passé.
+  m = has(
+    `(${JOURS.join("|")}) (?:de )?(?:la semaine (?:(${PASSE})|(prochaine|suivante|qui vient|d apres))|cette semaine)`,
+  );
+  if (m) {
+    const lundi = weekOf(addDaysIso(today, m[2] ? -7 : m[3] ? 7 : 0)).from;
+    return jour(
+      addDaysIso(lundi, (JOURS as readonly string[]).indexOf(m[1]!)),
+      `le ${m[1]} de ${m[2] ? "la semaine dernière" : m[3] ? "la semaine prochaine" : "cette semaine"}`,
+    );
   }
   // « La semaine de Noël », « la semaine avant Noël ».
   m = has("semaine (?:de |d )?(avant |apres )?noel(?: (20\\d\\d))?");
@@ -651,7 +697,6 @@ export function lirePeriode(texte: string, today: string, futur = false): Period
   if (has("demain")) return jour(addDaysIso(today, 1), "demain");
 
   // Semaine, mois, trimestre, année.
-  const PASSE = "dernier|derniere|passe|passee|precedent|precedente|d avant";
   if (has(`semaine (?:${PASSE})`) || has("s 1"))
     return faire("semaine", weekOf(addDaysIso(today, -7)), "la semaine dernière");
   if (has("semaine (?:prochaine|suivante|qui vient|d apres)"))
@@ -667,7 +712,7 @@ export function lirePeriode(texte: string, today: string, futur = false): Period
     has("(?:en |annee |de |sur )?(20\\d\\d)(?! (?:net|brut|euros?|€|couverts?|clients?))") ??
     has("(?:en|annee) (2\\d)(?= $)");
   if (m) return faire("annee", an(Number(m[1]!.padStart(4, "20"))), `l'année ${m[1]!.padStart(4, "20")}`);
-  if (has("cette annee|annee en cours|exercice|debut de l annee|debut d annee|l annee|annuel|annuelle|sur un an"))
+  if (has("cette annee|annee en cours|exercice|debut de l annee|debut d annee|l annee|annuels?|annuelles?|sur un an"))
     return faire("annee", an(annee(today)), "cette année");
   if (has("aujourd hui|ce jour|ce matin|ce midi|ce soir|ce service|du jour|en ce moment|maintenant|la journee"))
     return jour(today, "aujourd'hui");
@@ -681,7 +726,7 @@ export function lirePeriode(texte: string, today: string, futur = false): Period
 export const MOTS_DE_PERIODE = new Set([
   ...MOIS,
   ...JOURS,
-  ..."et puis pour en a au aux sur dans le la les l ce cet cette ci du de d des semaine semaines mois jour jours an annee trimestre week end hier avant apres demain veille lendemain aujourd hui celle celui dernier derniere derniers dernieres prochain prochaine passe passee precedent precedente suivant suivante qui vient meme debut fin 1er entre depuis premiere deuxieme seconde quinzaine mi il y ete hiver printemps automne rentree premiers premieres troisieme quatrieme paques ascension pentecote noel fete meres mere peres pere".split(
+  ..."et puis pour en a au aux sur dans le la les l ce cet cette ci du de d des semaine semaines mois jour jours an annee trimestre week end hier avant apres demain veille lendemain aujourd hui celle celui dernier derniere derniers dernieres prochain prochaine passe passee precedent precedente suivant suivante qui vient meme debut fin 1er entre depuis premiere deuxieme seconde quinzaine mi il y ete hiver printemps automne rentree premiers premieres troisieme quatrieme paques ascension pentecote noel toussaint fete meres mere peres pere".split(
     " ",
   ),
 ]);
@@ -708,7 +753,13 @@ export function periodeRelative(texte: string, base: PeriodeLue): string | null 
     );
   if (!m) return null;
   const sens = /apres|suivant|lendemain/.test(m[0]) ? 1 : -1;
-  const pareil = m[1] === "celle" || m[1] === "celui" ? base.nature : m[1];
+  const pareil =
+    m[1] === "celle" || m[1] === "celui"
+      ? // « Le week-end dernier », puis « et celui d'avant ? » : les mêmes jours, sept jours plus tôt.
+        base.nature === "plage" && addDaysIso(base.entiere.from, 6) >= base.entiere.to
+        ? "semaine"
+        : base.nature
+      : m[1];
   const unite = m[3] ? "jour" : m[4] || pareil === "an" ? "annee" : pareil!;
   const { from } = base.entiere;
   const jourDit = (d: string) => `${Number(d.slice(8))} ${MOIS[Number(d.slice(5, 7)) - 1]} ${d.slice(0, 4)}`;
@@ -765,6 +816,12 @@ export function periodeParDefaut(nature: "jour" | "semaine" | "mois", today: str
   return { ...lue, parDefaut: true };
 }
 
+/** Même règle que Mon argent et Budget (C19-176) : mois entiers aux mêmes dates, sinon mêmes jours de la semaine. */
+function unAnAvant(p: Period): Period {
+  const entiers = p.from.endsWith("-01") && addDaysIso(p.to, 1).endsWith("-01");
+  return entiers ? sameYearsBack(p, 1) : { from: addDaysIso(p.from, -364), to: addDaysIso(p.to, -364) };
+}
+
 /** Les deux périodes de comparaison d'une période : la précédente de même durée, et la même un an plus tôt. */
 export function comparaisons(p: PeriodeLue): { avant: Period; avantDit: string; an: Period; anDit: string } {
   const decale = (n: number): Period => ({ from: addDaysIso(p.period.from, n), to: addDaysIso(p.period.to, n) });
@@ -784,21 +841,29 @@ export function comparaisons(p: PeriodeLue): { avant: Period; avantDit: string; 
       // Mois en cours : les mêmes premiers jours du mois d'avant (jamais au-delà de sa fin).
       avant: p.enCours ? { from: m.from, to: fin < m.to ? fin : m.to } : m,
       avantDit: "Mois d'avant",
-      an: sameYearsBack(p.period, 1),
+      an: unAnAvant(p.period),
       anDit: "Un an avant",
     };
   }
   if (p.nature === "annee")
     return {
-      avant: sameYearsBack(p.period, 1),
+      avant: unAnAvant(p.period),
       avantDit: "L'année d'avant",
-      an: sameYearsBack(p.period, 2),
+      an: unAnAvant(unAnAvant(p.period)),
       anDit: "Deux ans avant",
+    };
+  // « Le week-end dernier », « de jeudi à samedi » : les mêmes jours de la semaine, jamais un jeudi face à un samedi (C19-171).
+  if (nbJours(p.period) < 7)
+    return {
+      avant: decale(-7),
+      avantDit: "Mêmes jours, la semaine d'avant",
+      an: decale(-364),
+      anDit: "Mêmes jours, un an avant",
     };
   return {
     avant: previousPeriod(p.period),
     avantDit: "Période d'avant",
-    an: sameYearsBack(p.period, 1),
+    an: unAnAvant(p.period),
     anDit: "Un an avant",
   };
 }

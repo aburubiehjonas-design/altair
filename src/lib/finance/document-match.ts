@@ -158,6 +158,43 @@ export function labelSimilarity(a: string, b: string): number {
 }
 
 /**
+ * Libellés d'une grande liste préparés une seule fois. Rend, pour un libellé cherché, le rang et la note (`labelSimilarity`) de
+ * ceux qui ont au moins `min` (> 0), dans l'ordre de la liste.
+ */
+export function labelIndex(labels: readonly string[]) {
+  const same = new Map<string, number[]>(),
+    byToken = new Map<string, number[]>();
+  const add = (m: Map<string, number[]>, k: string, i: number) => {
+    const list = m.get(k);
+    if (list) list.push(i);
+    else m.set(k, [i]);
+  };
+  const sizes = labels.map((label, i) => {
+    const words = tokens(label),
+      n = normalizeLabel(label);
+    if (n) add(same, n, i);
+    for (const t of words) add(byToken, t, i);
+    return words.size;
+  });
+  const common = new Uint32Array(labels.length);
+  return (label: string, min: number): { i: number; score: number }[] => {
+    const wanted = tokens(label),
+      twins = new Set(same.get(normalizeLabel(label))),
+      touched: number[] = [...twins].filter((i) => !sizes[i]);
+    for (const t of wanted) for (const i of byToken.get(t) ?? []) if (common[i]!++ === 0) touched.push(i);
+    const out: { i: number; score: number }[] = [];
+    for (const i of touched) {
+      const c = common[i]!,
+        size = sizes[i]!;
+      common[i] = 0;
+      const score = twins.has(i) ? 1 : (c / Math.min(wanted.size, size)) * (c / Math.max(wanted.size, size)) ** 0.25;
+      if (score >= min) out.push({ i, score });
+    }
+    return out.sort((a, b) => a.i - b.i);
+  };
+}
+
+/**
  * Même ressemblance que `labelSimilarity`, pour comparer beaucoup de libellés à une grande liste : les mots de la liste sont
  * préparés une fois, et seuls les libellés qui partagent un mot sont notés. À note égale, le premier de la liste l'emporte.
  */
@@ -195,10 +232,30 @@ export function labelMatcher<T extends { name: string }>(items: readonly T[]) {
 
 export const MATCH_THRESHOLD = 0.6;
 
-function score(e: ExpectedLine, d: DocumentLine): number {
-  const ref = d.reference ? normalizeLabel(d.reference) : "";
-  if (ref && (e.references ?? []).some((r) => normalizeLabel(r) === ref)) return 1.01;
-  return Math.max(labelSimilarity(e.name, d.label), ...(e.aliases ?? []).map((a) => labelSimilarity(a, d.label)));
+/** Lignes attendues qui ressemblent à une ligne du document (rang → note) ; 1,01 pour la même référence. */
+function expectedScorer(expected: readonly ExpectedLine[]) {
+  const labels: string[] = [],
+    owner: number[] = [],
+    byRef = new Map<string, Set<number>>();
+  expected.forEach((e, i) => {
+    for (const label of new Set([e.name, ...(e.aliases ?? [])])) {
+      labels.push(label);
+      owner.push(i);
+    }
+    for (const r of e.references ?? []) {
+      const key = normalizeLabel(r);
+      byRef.set(key, (byRef.get(key) ?? new Set()).add(i));
+    }
+  });
+  const near = labelIndex(labels);
+  return (d: DocumentLine): Map<number, number> => {
+    const out = new Map<number, number>();
+    for (const { i, score } of near(d.label, MATCH_THRESHOLD))
+      out.set(owner[i]!, Math.max(score, out.get(owner[i]!) ?? 0));
+    const ref = d.reference ? normalizeLabel(d.reference) : "";
+    if (ref) for (const i of byRef.get(ref) ?? []) out.set(i, 1.01);
+    return out;
+  };
 }
 
 const UNIT_ALIASES: Record<string, string> = {
@@ -432,7 +489,7 @@ const sumOf = (a: string | null | undefined, b: string | null | undefined): stri
  * ligne passait pour une quantité manquante et la seconde pour un produit « en plus » (audit 360°, C03-121). Seulement si le
  * libellé, la référence, l'unité et le prix unitaire sont identiques et les deux quantités lisibles, et si une seule ligne de la commande peut correspondre.
  */
-function mergeSplitLines(expected: readonly ExpectedLine[], doc: readonly DocumentLine[]): DocumentLine[] {
+function mergeSplitLines(scores: ReturnType<typeof expectedScorer>, doc: readonly DocumentLine[]): DocumentLine[] {
   const out: DocumentLine[] = [];
   const seen = new Map<string, number>();
   for (const d of doc) {
@@ -442,12 +499,7 @@ function mergeSplitLines(expected: readonly ExpectedLine[], doc: readonly Docume
     const at = seen.get(key);
     const first = at === undefined ? null : out[at]!;
     const quantity = first ? sumOf(first.quantity, d.quantity) : null;
-    if (
-      first &&
-      quantity !== null &&
-      normalizeLabel(d.label) &&
-      expected.filter((e) => score(e, d) >= MATCH_THRESHOLD).length === 1
-    ) {
+    if (first && quantity !== null && normalizeLabel(d.label) && scores(d).size === 1) {
       out[at!] = { ...first, quantity, lineHt: sumOf(first.lineHt, d.lineHt) };
       continue;
     }
@@ -466,14 +518,11 @@ export function matchDocument(
   read: readonly DocumentLine[],
   opts: MatchOptions = {},
 ) {
-  const doc = mergeSplitLines(expected, read);
+  // Produits et libellés connus préparés une fois : les relire à chaque ligne arrêtait le serveur (C13-099).
+  const scores = expectedScorer(expected);
+  const doc = mergeSplitLines(scores, read);
   const pairs: { i: number; j: number; s: number }[] = [];
-  expected.forEach((e, i) =>
-    doc.forEach((d, j) => {
-      const s = score(e, d);
-      if (s >= MATCH_THRESHOLD) pairs.push({ i, j, s });
-    }),
-  );
+  doc.forEach((d, j) => scores(d).forEach((s, i) => pairs.push({ i, j, s })));
   pairs.sort((a, b) => b.s - a.s || a.i - b.i || a.j - b.j);
   const ei = new Map<number, { j: number; s: number }>(),
     used = new Set<number>();
@@ -511,3 +560,13 @@ export const GAP_LABELS: Record<GapKind, string> = {
   en_plus: "En plus (non commandé)",
   a_verifier: "À vérifier",
 };
+
+/** Surfacturation ligne à ligne : somme des incidences positives seulement. */
+export function overchargedHt(m: DocumentMatch): Money {
+  return Money.sum(
+    // Ligne sans écart signalé (prix dans la tolérance réglée, lot 2 de l'audit du 20/12) : rien à réclamer.
+    m.lines.map((l) =>
+      l.gaps.length && l.impactHt && !l.impactHt.isNegative() && !l.impactHt.isZero() ? l.impactHt : Money.zero(),
+    ),
+  );
+}

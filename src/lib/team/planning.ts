@@ -972,6 +972,9 @@ const CHAMPS_VUS = [
 ] as const;
 export const shiftVu = (s: ShiftVu): string =>
   JSON.stringify(Object.fromEntries(CHAMPS_VUS.filter((k) => s[k] !== undefined).map((k) => [k, s[k] || ""])));
+/** Même empreinte pour une ligne d'émargement, qui n'affiche que les horaires prévus. */
+export const plannedVu = (p: { start: string; end: string; breakMinutes: number }): string =>
+  shiftVu({ startTime: p.start, endTime: p.end, breakMinutes: p.breakMinutes });
 /** Le shift enregistré est-il encore celui que la personne avait sous les yeux ? Illisible ou absent : pas de contrôle. */
 export function shiftEncoreVu(vu: string | null | undefined, actuel: Required<ShiftVu>): boolean {
   if (!vu) return true;

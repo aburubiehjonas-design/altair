@@ -169,6 +169,7 @@ export type EmargementItem = {
   actualEnd: string | null;
   actualBreakMinutes: number | null;
   meals: number;
+  vu?: string;
 };
 export async function validateEmargementAction(
   items: EmargementItem[],

@@ -275,6 +275,11 @@ export const ACHATS_GUIDES: readonly HelpGuide[] = [
     open: "Nouvelle fiche technique",
     needs: ["recipes.manage"],
     words: [
+      "mauvaise unité",
+      "unité fausse",
+      "kg au lieu de g",
+      "mauvais coût",
+      "rendement",
       "prix faux dans la fiche",
       "ratio matière trop haut",
       "plat trop cher à faire",

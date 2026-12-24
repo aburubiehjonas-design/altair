@@ -17,6 +17,7 @@ import {
   type Period,
 } from "@/lib/finance";
 import { hasPermission } from "@/lib/auth/permissions";
+import { dureeSansVente } from "@/lib/ialtair/autonomie";
 import { pluriel } from "@/lib/format/pluriel";
 import { addDaysIso, monthOf } from "@/lib/reports/period";
 import {
@@ -67,6 +68,7 @@ import {
   blocChiffres,
   lienPeriode,
   lienSite,
+  moisEntierDe,
   periodeDe,
   references,
   type Demande,
@@ -186,7 +188,7 @@ async function caHabituel(d: Demande, { dit, rangs }: { dit: string; rangs: read
   return blocChiffres("ca", d, p, {
     titre: `Chiffre d'affaires moyen ${dit}`,
     texte: moyenne
-      ? `${formatEUR(moyenne)} HT en moyenne ${rangs.length > 1 ? "par jour " : ""}${dit}, sur ${pluriel(jours.length, "jour")} de vente.${cesJoursLa(d.texte) ? ` En tout : ${formatEUR(Money.sum(jours.map(([, m]) => m)))} HT.` : ""}`
+      ? `${formatEUR(moyenne)} HT en moyenne ${rangs.length > 1 ? "par jour " : ""}${dit}, sur ${pluriel(jours.length, "jour")} de vente.${longue ? ` En tout : ${formatEUR(Money.sum(jours.map(([, m]) => m)))} HT.` : ""}`
       : `Aucune vente ${dit} sur cette période.`,
     points: jours.length > 1 ? [`Le plus fort : ${jour(jours[0]!)}.`, `Le plus faible : ${jour(jours.at(-1)!)}.`] : [],
     chiffres: moyenne ? [{ figure }] : [],
@@ -198,6 +200,12 @@ async function caHabituel(d: Demande, { dit, rangs }: { dit: string; rangs: read
     liens: [lienPeriode(d, "/ventes", "Voir les ventes", p)],
   });
 }
+
+/** « 71,6 % du total » ; rien si le total est nul. */
+const partDe = (ht: Money, total: Money) =>
+  total.isZero()
+    ? "0 % du total"
+    : `${ht.amount.div(total.amount).times(100).toDecimalPlaces(1, D.ROUND_HALF_UP).toString().replace(".", ",")} % du total`;
 
 /** « Quel restaurant marche le mieux ? », « par établissement » : la réponse se lit site par site. */
 const parRestaurant = (d: Demande) =>
@@ -282,7 +290,7 @@ export const ca: Reponseur = async (d) => {
     : [];
   const premier =
     sites.length > 1
-      ? `${sites[0]!.nom} vend le plus : ${formatEUR(sites[0]!.ht)} HT, contre ${formatEUR(sites[1]!.ht)} HT pour ${sites[1]!.nom}. En tout : `
+      ? `${sites[0]!.nom} vend le plus : ${formatEUR(sites[0]!.ht)} HT, soit ${partDe(sites[0]!.ht, Money.sum(sites.map((x) => x.ht)))}, contre ${formatEUR(sites[1]!.ht)} HT pour ${sites[1]!.nom}. En tout : `
       : "";
   const compare = (k: "ca" | "couverts" | "ticket"): Chiffre => ({
     figure: v[k],
@@ -883,10 +891,10 @@ export const paiements: Reponseur = async (d) => {
     texte:
       connu && voulu
         ? trouves.length
-          ? `${formatEUR(montant)} TTC en ${voulu.dit}${trouves.length === 1 ? `, soit ${valeur(trouves[0]!.sharePct)} des encaissements` : ""}.`
+          ? `${formatEUR(montant)} TTC en ${voulu.dit}${trouves.length === 1 && !absent(trouves[0]!.sharePct) ? `, soit ${valeur(trouves[0]!.sharePct)} des encaissements` : ""}.`
           : `Aucun encaissement en ${voulu.dit} n'est connu sur cette période.`
         : connu && tete
-          ? `Moyen le plus utilisé : ${tete.method}, ${valeur(tete.ttc)} TTC (${valeur(tete.sharePct)}).`
+          ? `Moyen le plus utilisé : ${tete.method}, ${valeur(tete.ttc)} TTC${absent(tete.sharePct) ? "" : ` (${valeur(tete.sharePct)})`}.`
           : "Vos ventes importées ne disent pas comment les clients ont payé.",
     chiffres: [],
     certitude: !connu || (voulu && !trouves.length) ? "absente" : mixte ? "partielle" : "sure",
@@ -957,17 +965,20 @@ const manque = (r: OperatingResult) => [
 ];
 const douteux = (r: OperatingResult) => r.missingCategories.length > 0 || achatsIncomplets(r);
 
-/** « Bénéfice prévu ce mois-ci ? » : le montant à ce jour n'est pas la fin du mois, et la réponse commence par le dire (C19-155). */
+/**
+ * « Bénéfice prévu ce mois-ci ? » : le montant à ce jour n'est pas la fin du mois, et la réponse commence par le dire (C19-155).
+ * De même pour « quel sera », « à la fin de l'année », « je vais finir le mois » (C19-168).
+ */
+const PLUS_TARD =
+  /(?<= |^)(?:(?<!etait |etaient |avait )(?:prevue?s?|attendue?s?|previsions?|previsionnel(?:le)?s?)|sera|seront|aurai|aurons|finirai|finirons|(?:vais|va|vas|allons|vont) (?:\w+ ){0,2}(?:finir|terminer|gagner|perdre|couter|faire|rester|degager)|(?:a|d ici) la fin (?:du mois|de l annee|de la semaine|du trimestre))(?= |$)/;
 const pasPrevu = (d: Demande, p: PeriodeLue) =>
-  !aVenir(d, p) &&
-  p.entiere.to >= d.today &&
-  /(?<= |^)(?<!etait |etaient |avait )(?:prevue?s?|attendue?s?|previsions?|previsionnel(?:le)?s?)(?= |$)/.test(d.texte)
+  !aVenir(d, p) && p.entiere.to >= d.today && PLUS_TARD.test(d.texte)
     ? "Je ne prévois que le chiffre d'affaires. À ce jour : "
     : "";
 const suite = (debut: string, phrase: string) => (debut ? `${debut}${minuscule(phrase)}` : phrase);
 
 export const personnel: Reponseur = async (d) => {
-  const p = periodeDe(d, "personnel");
+  const p = moisEntierDe(d, "personnel");
   const [{ r, avant, c, k }, seuils] = await Promise.all([
     resultats(d, p),
     laborAlertThresholds(d.ctx, d.ids, d.today),
@@ -1217,15 +1228,7 @@ const CHARGES_DITES: readonly (readonly [RegExp, RegExp, string])[] = [
 export const chargeDite = (texte: string) => CHARGES_DITES.find(([mot]) => mot.test(texte)) ?? null;
 
 export const charges: Reponseur = async (d) => {
-  const lue = periodeDe(d, "charges");
-  // « Combien me coûte le loyer par mois ? » : un mois entier, et non le début du mois en cours (C19-159).
-  const p =
-    lue.enCours &&
-    lue.nature === "mois" &&
-    /(?<= |^)(?:par mois|chaque mois|mensuel\w*)(?= |$)/.test(d.texte) &&
-    !/(?<= |^)(?:ce mois|mois en cours)(?= |$)/.test(d.texte)
-      ? lirePeriode("le mois dernier", d.today)!
-      : lue;
+  const p = moisEntierDe(d, "charges");
   const { r, avant, k } = await resultats(d, p);
   const avantPar = new Map(avant.chargesByCategory.map((x) => [x.category, x.amountHt]));
   // « Mes charges fixes » : loyer, énergie, assurances… sans les achats ni les salaires, comme la page Charges fixes.
@@ -1268,28 +1271,39 @@ export const charges: Reponseur = async (d) => {
       ? `C'est ${pct1(Money.of(ligne!.amountHt).amount.div(ventesHt.amount).times(100))} du CA HT. `
       : "";
   // « Quelle charge a le plus augmenté ? » : l'écart en euros avec la période d'avant.
-  const hausse = /(?<= |^)plus (?:augmente|monte|grimpe)/.test(d.texte);
-  const montees = !hausse
-    ? []
-    : rows
-        .map((x) => ({ x, de: avantPar.get(x.category) }))
-        .filter((y): y is { x: (typeof rows)[number]; de: string } => !!y.de)
-        .map(({ x, de }) => ({ x, de, ecart: Money.of(x.amountHt).sub(Money.of(de)) }))
-        .filter((y) => y.ecart.compare(Money.zero()) > 0)
-        .sort((a, b) => b.ecart.compare(a.ecart));
-  if (hausse && rows.length)
+  const hausse =
+    /(?<= |^)(?:plus (?:augmente|monte|grimpe)|(?:quelles? )?(?:charges|depenses|frais) (?:\w+ ){0,3}(?:augmente|monte|grimpe|hausse|derape)\w*)(?= |$)/.test(
+      d.texte,
+    ) && !dite;
+  // « Quelle charge a baissé ? » : la même liste, dans l'autre sens.
+  const recul =
+    !dite && /(?<= |^)(?:charges?|depenses?|frais) (?:\w+ ){0,3}(?:baisse|diminue|recule)\w*(?= |$)/.test(d.texte);
+  const montees =
+    !hausse && !recul
+      ? []
+      : rows
+          .map((x) => ({ x, de: avantPar.get(x.category) }))
+          .filter((y): y is { x: (typeof rows)[number]; de: string } => !!y.de)
+          .map(({ x, de }) => ({
+            x,
+            de,
+            ecart: recul ? Money.of(de).sub(Money.of(x.amountHt)) : Money.of(x.amountHt).sub(Money.of(de)),
+          }))
+          .filter((y) => y.ecart.compare(Money.zero()) > 0)
+          .sort((a, b) => b.ecart.compare(a.ecart));
+  if ((hausse || recul) && rows.length)
     return blocChiffres("charges", d, p, {
-      titre: "Charges qui augmentent",
+      titre: recul ? "Charges qui baissent" : "Charges qui augmentent",
       texte: montees.length
-        ? `${montees[0]!.x.label} : ${formatEUR(montees[0]!.ecart)} HT de plus que la période d'avant (${formatEUR(Money.of(montees[0]!.x.amountHt))} contre ${formatEUR(Money.of(montees[0]!.de))}).`
-        : "Aucune charge n'a augmenté par rapport à la période d'avant.",
+        ? `${recul && douteux(r) ? `${TROP_BEAU} ` : ""}${montees[0]!.x.label} : ${formatEUR(montees[0]!.ecart)} HT de ${recul ? "moins" : "plus"} que la période d'avant (${formatEUR(Money.of(montees[0]!.x.amountHt))} contre ${formatEUR(Money.of(montees[0]!.de))}).`
+        : `Aucune charge n'a ${recul ? "baissé" : "augmenté"} par rapport à la période d'avant.`,
       chiffres: [],
       sources: r.chargesHt.sources,
       certitude: douteux(r) ? "partielle" : "sure",
       ...(montees.length
         ? {
             tableau: {
-              colonnes: ["Charge", "Montant HT", "Avant", "En plus"],
+              colonnes: ["Charge", "Montant HT", "Avant", recul ? "En moins" : "En plus"],
               nombres: [1, 2, 3],
               lignes: montees
                 .slice(0, LIGNES_MAX)
@@ -1404,6 +1418,29 @@ async function mouvements(d: Demande): Promise<Bloc> {
   });
 }
 
+/** « Combien de temps je peux tenir sans vendre ? » (C19-174). */
+const TENIR =
+  /(?<= |^)tenir (?:\w+ ){0,4}(?:avec|sans) (?:\w+ ){0,3}(?:argent|tresorerie|vendre|ventes?|rentrees?|recettes?|clients?)(?= |$)/;
+
+/** Solde ÷ charges d'un mois hors marchandises (moyenne des 3 derniers mois entiers), établissement par établissement. */
+async function autonomie(d: Demande, soldes: readonly { id: string; nom: string; solde: string }[]) {
+  const mois = [1, 2, 3].reduce<PeriodeLue["period"][]>(
+    (xs) => [monthOf(addDaysIso(xs[0]?.from ?? `${d.today.slice(0, 7)}-01`, -1)), ...xs],
+    [],
+  );
+  return Promise.all(
+    soldes.map(async (s) => {
+      const rs = await Promise.all(mois.map((m) => getOperatingResult(d.ctx, [s.id], m)));
+      const parMois = rs.map((r) =>
+        r.chargesHt.value === null || r.payrollChargesHt.value === null
+          ? null
+          : Money.of(r.chargesHt.value).sub(Money.of(r.costOfGoods.value ?? "0")),
+      );
+      return dureeSansVente(s.nom, s.solde, parMois);
+    }),
+  );
+}
+
 export const tresorerie: Reponseur = async (d) => {
   if (MOUVEMENTS.test(d.texte) && !(d.periode && d.periode.entiere.from > d.today)) return mouvements(d);
   // La position de la page Trésorerie : Pennylane d'abord, relevés importés en secours.
@@ -1449,8 +1486,15 @@ export const tresorerie: Reponseur = async (d) => {
   const prevu = visee && ceJour.every((b) => b !== null) ? Money.sum(ceJour.map((b) => Money.of(b!))) : null;
   const alertes = connus.filter((x) => x.t.breach);
   const manquants = d.sites.length - connus.length;
+  const tenir =
+    TENIR.test(d.texte) && hasPermission(d.ctx, "finance.view")
+      ? await autonomie(
+          d,
+          connus.map((x) => ({ id: x.s.id, nom: x.s.name, solde: x.t.figures.balance.value! })),
+        )
+      : [];
   return blocChiffres("tresorerie", d, null, {
-    texte: `${valeur(solde)} en banque. ${prevu ? `Solde prévu le ${frDate(visee!)} : ${formatEUR(prevu)}.` : `Solde prévu dans ${horizon} jours : ${valeur(fin)}.`}`,
+    texte: `${tenir.length ? `${tenir.join(" ")} ` : ""}${valeur(solde)} en banque. ${prevu ? `Solde prévu le ${frDate(visee!)} : ${formatEUR(prevu)}.` : `Solde prévu dans ${horizon} jours : ${valeur(fin)}.`}`,
     points: alertes.map(
       (x) =>
         `${x.s.name} passerait sous son seuil d'alerte (${formatEUR(Money.of(x.t.threshold))}) le ${frDate(x.t.breach!.date)}.`,
@@ -1458,6 +1502,11 @@ export const tresorerie: Reponseur = async (d) => {
     chiffres: [{ figure: solde }, { figure: fin }],
     ...(manquants ? { certitude: "partielle" as const } : {}),
     aSavoir: [
+      ...(tenir.length
+        ? [
+            "Durée estimée : charges HT moyennes des 3 derniers mois entiers, sans compter les factures déjà en attente.",
+          ]
+        : []),
       ...(manquants ? [`${pluriel(manquants, "établissement")} sans solde bancaire connu.`] : []),
       ...(visee && !prevu
         ? [`Je ne prévois pas le solde au-delà de 90 jours : pas de chiffre pour le ${frDate(visee)}.`]

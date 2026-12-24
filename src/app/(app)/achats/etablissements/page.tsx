@@ -8,7 +8,7 @@ import { Mail, MailCheck, Trophy, TriangleAlert } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { redirect } from "next/navigation";
 import { hasPermission } from "@/lib/auth/permissions";
-import { type Figure, type Period } from "@/lib/finance";
+import { formatEUR, type Figure, type Period } from "@/lib/finance";
 import { lastMonth, lastWeek, monthOf, periodLabel } from "@/lib/reports/period";
 import { compareEstablishments, digestEmailEnabled } from "@/lib/services/account/establishment-comparison";
 import { todayParis } from "@/lib/web/scope";
@@ -153,7 +153,11 @@ export default async function CompareEstablishmentsPage({
                             : null
                       }
                     />
-                    <Cell label={short("purchases")} f={r.figures.purchases} />
+                    <Cell
+                      label={short("purchases")}
+                      f={r.figures.purchases}
+                      sub={r.receivedAhead ? `reçu : ${formatEUR(r.receivedAhead)}, factures en retard` : null}
+                    />
                     <Cell label={short("losses")} f={r.figures.losses} />
                     <Cell label={short("lossRate")} f={r.figures.lossRate} flag={f.lossRate.get(r.establishmentId)} />
                     <Cell
@@ -186,8 +190,32 @@ export default async function CompareEstablishmentsPage({
         )}
         <p className="mt-3 flex items-center gap-1.5 text-xs text-muted">
           <TriangleAlert className="h-3.5 w-3.5" aria-hidden />
-          Estimations ALTAIR, pas la comptabilité. Survolez un chiffre pour son calcul.
+          Estimations ALTAIR, pas la comptabilité.
         </p>
+        {/* Au téléphone et sur tablette, rien ne se survole : les calculs s'ouvrent ici (C03-167). */}
+        {!!c.rows.length && (
+          <details className="mt-3 text-sm" data-comparison-help>
+            <summary className="cursor-pointer font-medium text-accent">D&apos;où viennent ces chiffres ?</summary>
+            <dl className="mt-3 space-y-3">
+              {c.kpis.map((k) => {
+                const formula = c.rows.map((r) => r.figures[k.key].formula).find(Boolean);
+                return (
+                  <div key={k.key}>
+                    <dt className="font-medium">{k.short}</dt>
+                    {formula && <dd className="text-muted">{formula}</dd>}
+                    {c.rows.map((r) =>
+                      r.figures[k.key].warnings.length ? (
+                        <dd key={r.establishmentId} className="text-muted">
+                          {r.name} : {r.figures[k.key].warnings.join(" ")}
+                        </dd>
+                      ) : null,
+                    )}
+                  </div>
+                );
+              })}
+            </dl>
+          </details>
+        )}
       </Card>
     </>
   );

@@ -113,7 +113,8 @@ export interface ContactLead {
   source: string;
 }
 
-async function openPacks(ctx: AccessContext, dbx: DB): Promise<readonly string[]> {
+/** Modules ouverts sur le compte. */
+export async function openPacks(ctx: AccessContext, dbx: DB): Promise<readonly string[]> {
   const [org] = await dbx
     .select({ modulePacks: schema.organizations.modulePacks })
     .from(schema.organizations)

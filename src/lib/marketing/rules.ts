@@ -90,6 +90,44 @@ export function inSegment(segment: string, c: AudienceStats, today: string): boo
 }
 
 /**
+ * Fiches à la même adresse réunies avant de choisir un segment : un client venu hier sous une deuxième fiche recevait « vous
+ * nous manquez » à cause de l'ancienne (C04-157). La première fiche de chaque adresse sert au message.
+ */
+export function mergeContacts<T extends AudienceStats & { tags: readonly string[]; tracking: boolean }>(
+  rows: readonly T[],
+  key: (row: T) => string,
+): T[] {
+  const out = new Map<string, T>();
+  const pick = (a: string | null, b: string | null, later: boolean) => (a && b ? (a > b === later ? a : b) : (a ?? b));
+  for (const x of rows) {
+    const a = out.get(key(x));
+    if (!a) {
+      out.set(key(x), x);
+      continue;
+    }
+    out.set(key(x), {
+      ...a,
+      vip: a.vip || x.vip,
+      tags: [...new Set([...a.tags, ...x.tags])],
+      birthday: a.birthday ?? x.birthday,
+      visits: a.visits + x.visits,
+      firstVisit: pick(a.firstVisit, x.firstVisit, false),
+      lastVisit: pick(a.lastVisit, x.lastVisit, true),
+      // La mesure des ouvertures demande un accord : un refus sur une des fiches l'emporte.
+      tracking: a.tracking && x.tracking,
+      loyalty:
+        a.loyalty && x.loyalty
+          ? {
+              available: Math.max(a.loyalty.available, x.loyalty.available),
+              toNext: Math.min(a.loyalty.toNext, x.loyalty.toNext),
+            }
+          : (a.loyalty ?? x.loyalty),
+    });
+  }
+  return [...out.values()];
+}
+
+/**
  * Remplace {prénom} ; sans prénom connu, le mot disparaît proprement : « Bonjour {prénom}, » → « Bonjour, » et, en tête de
  * phrase, « {prénom}, vous nous manquez » → « Vous nous manquez » (l'objet commençait par une virgule, C04-124).
  */
@@ -174,8 +212,8 @@ export const CAMPAIGN_TEMPLATES = [
     segment: "inactifs",
     title: "Vous nous manquez",
     subject: "{prénom}, vous nous manquez",
-    body: "Bonjour {prénom},\n\nCela fait un moment que nous ne vous avons pas vu, et votre table nous manque.\n\nNotre carte a évolué depuis votre dernière visite : nous serions ravis de vous la faire découvrir.\n\nRéservez en répondant à cet e-mail ou par téléphone.\n\nÀ très vite,\nL'équipe",
-    sms: "{prénom}, vous nous manquez ! Notre carte a changé : on vous garde une table ? Réservez par téléphone.",
+    body: "Bonjour {prénom},\n\nCela fait un moment que nous n'avons pas eu le plaisir de vous recevoir.\n\nNous serions ravis de vous accueillir de nouveau et de vous faire découvrir nos plats du moment.\n\nRéservez en répondant à cet e-mail ou par téléphone.\n\nÀ très vite,\nL'équipe",
+    sms: "{prénom}, vous nous manquez ! On vous garde une table ? Réservez par téléphone.",
   },
   {
     code: "anniversaire",
@@ -205,8 +243,8 @@ export const CAMPAIGN_TEMPLATES = [
     code: "nouveaux",
     segment: "nouveaux",
     title: "Merci de votre visite",
-    subject: "{prénom}, merci d'être venu",
-    body: "Bonjour {prénom},\n\nMerci d'être venu nous voir récemment, nous espérons que vous avez passé un bon moment.\n\nVotre avis nous aide beaucoup, et nous serons ravis de vous accueillir à nouveau.\n\nÀ bientôt,\nL'équipe",
+    subject: "{prénom}, merci de votre visite",
+    body: "Bonjour {prénom},\n\nMerci de votre visite chez nous, nous espérons que vous avez passé un bon moment.\n\nVotre avis nous aide beaucoup, et nous serons ravis de vous accueillir à nouveau.\n\nÀ bientôt,\nL'équipe",
     sms: "{prénom}, merci de votre visite ! Au plaisir de vous revoir très vite.",
   },
 ] as const;

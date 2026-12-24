@@ -29,6 +29,7 @@ import {
   nothingToRead,
   unreadNotificationCount,
 } from "@/lib/services/core/feedback";
+import { groupNotifications } from "@/lib/notifications/group";
 import * as push from "@/lib/notify/push";
 import { sentPushLog } from "@/lib/notify/push";
 import { deliverOutbox } from "@/lib/services/core/mail";
@@ -139,6 +140,24 @@ describe("contre-audit", () => {
 });
 
 describe("silence de la nuit", () => {
+  it("alerte du soir dont l'envoi glisse dans la nuit : 7 h, sauf urgence et changement attendu (tour 34)", async () => {
+    process.env.ALTAIR_PUSH_NIGHT = "on";
+    await savePushSubscription(staff, web("soir"));
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-12-22T21:58:00Z") });
+    await alert("Écart du soir", "acces_conserve");
+    await alert("Écart lu", "acces_conserve");
+    await alert("Chambre froide hors plage");
+    await dispatchNotification(db, A.org.id, [staff.userId], { category: "planning", title: "Demain", nightOk: true });
+    // Serveur redémarré à 1 h.
+    vi.setSystemTime(new Date("2026-12-23T00:00:00Z"));
+    expect(await deliverPendingPush()).toEqual({ sent: 2, failed: 0 });
+    expect(sentPushLog.map((x) => x.payload.title).sort()).toEqual(["Chambre froide hors plage", "Demain"]);
+    const [read] = await db.select().from(N).where(eq(N.title, "Écart lu"));
+    await markNotificationsRead(staff, [read!.id]);
+    vi.setSystemTime(new Date("2026-12-23T06:01:00Z"));
+    await deliverPendingPush();
+    expect(sentPushLog.map((x) => x.payload.title).slice(2)).toEqual(["Écart du soir"]);
+  });
   const night = () => {
     process.env.ALTAIR_PUSH_NIGHT = "on";
     vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-12-23T01:10:00Z") });
@@ -279,6 +298,24 @@ describe("envoi retardé par une panne (tour 26)", () => {
       .from(D)
       .where(and(eq(D.title, "Écart lu"), eq(D.channel, "push")));
     expect(d).toMatchObject({ status: "desactive", payload: null });
+  });
+});
+
+describe("longue liste (tour 35)", () => {
+  it("entière dans la cloche, coupée proprement sur le téléphone", async () => {
+    await savePushSubscription(staff, web("longue"));
+    const body = Array.from({ length: 40 }, (_, i) => `Frigo ${i + 1} : 15,2 °C`).join(" · ");
+    await dispatchNotification(db, A.org.id, [staff.userId], {
+      category: "hygiene",
+      kind: "temperature_hors_plage",
+      title: "40 équipements hors plage",
+      body,
+    });
+    await deliverPendingPush();
+    expect((await listNotifications(staff)).items[0]!.body).toBe(body);
+    const sent = sentPushLog.at(-1)!.payload.body;
+    expect(sent.length).toBeLessThanOrEqual(240);
+    expect(sent).toMatch(/15,2 °C …$/);
   });
 });
 
@@ -443,6 +480,31 @@ describe("lecture, pages et suppression", () => {
     expect(await unreadNotificationCount(staff)).toBe(34);
     await markNotificationsRead(staff);
     expect(await unreadNotificationCount(staff)).toBe(0);
+  });
+  it("28 connexions identiques ne prennent qu'une ligne de la page (CA16-01)", async () => {
+    await fill(40);
+    const noon = new Date(`${new Date(Date.now() - 2 * 86_400_000).toISOString().slice(0, 10)}T11:00:00Z`).getTime();
+    const same = (i: number, body: string) => ({
+      organizationId: staff.organizationId,
+      userId: staff.userId,
+      kind: "connexion",
+      title: "Nouvelle connexion",
+      body,
+      createdAt: new Date(noon - i * 60_000),
+    });
+    await db
+      .insert(N)
+      .values(Array.from({ length: 128 }, (_, i) => same(i, `Connexion à 12:${10 + (i % 40)} depuis Paris`)));
+    await db.insert(N).values(same(500, "Connexion à 12:00 depuis Lyon"));
+    const p1 = await listNotifications(staff);
+    expect([groupNotifications(p1.items).length, p1.total, p1.pages]).toEqual([30, 169, 2]);
+    const p2 = await listNotifications(staff, { page: 2 });
+    const lines = groupNotifications(p2.items);
+    expect(lines.map((g) => g.count)).toEqual([...Array(10).fill(1), 128, 1]);
+    // Toute la ligne se supprime d'un coup, même au-delà de cent répétitions.
+    expect(await deleteNotifications(staff, lines[10]!.ids)).toBe(128);
+    const unread = await listNotifications(staff, { filter: "non_lues", perPage: 100 });
+    expect([unread.items.length, unread.pages]).toEqual([41, 1]);
   });
   it("effacer les alertes de l'appareil : seulement si plus rien n'est à lire, dans aucune société", async () => {
     expect(await nothingToRead(staff.userId)).toBe(true);
@@ -825,6 +887,20 @@ describe("e-mails de la nuit (tour 18)", () => {
     vi.setSystemTime(new Date("2026-12-23T06:01:00Z"));
     expect(await deliverOutbox(A.org.id)).toMatchObject({ sent: 1 });
     expect((await mails()).every((m) => m.status === "envoye")).toBe(true);
+  });
+  it("e-mail du soir en échec : son nouvel essai ne sonne pas à 1 h (tour 34)", async () => {
+    at("2026-12-22T21:50:00Z");
+    await alert("Écart du soir", "acces_conserve");
+    await alert("Chambre froide hors plage");
+    await db.update(O).set({ attempts: 2, nextAttemptAt: new Date("2026-12-22T23:55:00Z") });
+    vi.setSystemTime(new Date("2026-12-23T00:00:00Z"));
+    await deliverOutbox(A.org.id);
+    expect((await mails()).map((m) => [m.subject.includes("Écart"), m.status, m.attempts]).sort()).toEqual([
+      [false, "envoye", expect.any(Number)],
+      [true, "en_attente", 0],
+    ]);
+    vi.setSystemTime(new Date("2026-12-23T06:01:00Z"));
+    expect(await deliverOutbox(A.org.id)).toMatchObject({ sent: 1 });
   });
   it("le lien de l'e-mail vers la page de l'alerte la marque comme lue, les autres liens non (tour 29)", async () => {
     await dispatchNotification(db, A.org.id, [staff.userId], {

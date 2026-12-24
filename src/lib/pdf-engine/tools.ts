@@ -12,6 +12,7 @@
  *
  * Chaque fichier produit passe par le contrôle qualité (`qc.ts`) avant d'être proposé.
  */
+import { toRows } from "./rows";
 import { shrinkImages } from "./shrink-images";
 import { carryGuide, emptyGuide, guideOf, tagLayers, type Guide, type Part } from "./bookmarks";
 import { pluriel } from "@/lib/format/pluriel";
@@ -90,7 +91,7 @@ import {
   TARGET_SIZE_MAX_ATTEMPTS,
   frBytes,
 } from "./limits";
-import { changedShare, hasInk, rasterRgba, renderPage, renderPages, withDpi } from "./page-raster";
+import { changedShare, hasInk, isBlankScan, rasterRgba, renderPage, renderPages, withDpi } from "./page-raster";
 import { hasActiveContent, parsePageRanges, parseSetting, plainDashes, splitPages } from "./parse";
 import {
   isOwnerPassword,
@@ -363,18 +364,44 @@ async function extraire(dir: string, inputs: InputFile[], o: Opts) {
   return reorder(dir, p, pages, `${stem(p.name)}-extrait.pdf`, `${pluriel(pages.length, "page gardée")}.`);
 }
 
+/** Rendu où se cherchent les pages blanches : le grain d'un scan s'y fond, un mot seul y reste visible. */
+const BLANK_DPI = 72;
+
+/** Pages sans rien de visible ni texte : dos vierges d'un scan recto verso. */
+async function blankPages(dir: string, p: PreparedPdf): Promise<number[]> {
+  const found: number[] = [];
+  for (let from = 1; from <= p.info.pages; from += 20) {
+    const to = Math.min(p.info.pages, from + 19);
+    reportStep(`Recherche des pages blanches, page ${from} sur ${p.info.pages}`);
+    const seen = await renderPages(dir, p.viewPath, [[from, to]], BLANK_DPI, true);
+    for (const [n, page] of seen) if (!p.textPages[n - 1]?.trim() && isBlankScan(page)) found.push(n);
+  }
+  return found.sort((a, b) => a - b);
+}
+
 async function supprimer(dir: string, inputs: InputFile[], o: Opts) {
   const p = await preparePdf(dir, 0, inputs[0]!);
-  const drop = new Set(pagesOrThrow(o.pages, p.info.pages, false));
+  const search = optBool(o, "blanches", false);
+  const asked = search && !o.pages?.trim() ? [] : pagesOrThrow(o.pages, p.info.pages, false);
+  const blank = search ? await blankPages(dir, p) : [];
+  const drop = new Set([...asked, ...blank]);
+  if (!drop.size) throw new PdfEngineError("Aucune page blanche trouvée : le document est resté tel quel.");
   const keep = Array.from({ length: p.info.pages }, (_, i) => i + 1).filter((n) => !drop.has(n));
   if (!keep.length) throw new PdfEngineError("Toutes les pages seraient retirées : gardez au moins une page.");
-  return reorder(
+  const r = await reorder(
     dir,
     p,
     keep,
     `${stem(p.name)}-sans-pages.pdf`,
     `${pluriel(drop.size, "page retirée")}, ${pluriel(keep.length, "gardée")}.`,
   );
+  if (search)
+    r.notes.push(
+      blank.length
+        ? `Pages blanches retirées : ${pageList(blank)} du document d'origine.`
+        : "Aucune page blanche trouvée.",
+    );
+  return r;
 }
 
 async function organiser(dir: string, inputs: InputFile[], o: Opts) {
@@ -1373,18 +1400,46 @@ async function ocrPdf(dir: string, inputs: InputFile[], o: Opts): Promise<ToolRu
 const understood = ({ lines, totals }: FinanceReport) =>
   lines.length + [totals.ht, totals.tva, totals.ttc].filter(Boolean).length;
 
+/** Pente d'un scan posé un peu de travers, d'après les lignes de texte (hauteur gagnée par point avancé). Règle pure. */
+function tiltOf(words: OcrWord[]): number {
+  const lines = new Map<number, OcrWord[]>();
+  for (const w of words) lines.set(w.line, [...(lines.get(w.line) ?? []), w]);
+  const slopes = [...lines.values()].flatMap((l) => {
+    const [a, b] = [l[0]!.box, l.at(-1)!.box];
+    const far = b.x - a.x;
+    // Bas des mots : « g » et « A » n'ont pas le même milieu. Trop court, un mot de travers fausserait tout.
+    return far > 12 * a.h ? [(b.y + b.h - a.y - a.h) / far] : [];
+  });
+  slopes.sort((a, b) => a - b);
+  const mid = slopes[slopes.length >> 1] ?? 0;
+  return Math.abs(mid) < 0.1 ? mid : 0;
+}
+
 /**
- * Le même document lu rangée par rangée : le texte ordinaire donne les cases d'un tableau quadrillé l'une sous l'autre, et
- * plus aucune ligne de facture ne s'y reconnaît. Les pages scannées gardent leur lecture OCR.
+ * Le même document lu rangée par rangée : le texte ordinaire et l'OCR donnent souvent les cases d'un tableau quadrillé l'une
+ * sous l'autre, et plus aucune ligne de facture ne s'y reconnaît.
  */
 async function textByRows(dir: string, r: ReadResult): Promise<string> {
-  if (!r.pdf || !r.nativePages.length) return "";
+  const read = (page: number) => {
+    // Un trait de tableau se lit souvent « | ».
+    const words = r.words.filter((w) => w.page === page && !/^[|[\]_—]+$/.test(w.text));
+    const tilt = tiltOf(words);
+    return toRows(
+      words.map(({ text, box: b }) => {
+        const y0 = b.y - tilt * (b.x + b.w / 2);
+        return { text, x0: b.x, y0, x1: b.x + b.w, y1: y0 + b.h };
+      }),
+    )
+      .map((row) => row.cells.map((c) => c.text).join("   "))
+      .join("\n");
+  };
+  if (!r.pdf || !r.nativePages.length) return r.ocrPages.map(read).join("\n");
   const t = await runEngine("pdftotext", ["-q", "-layout", "-enc", "UTF-8", r.pdf.path, "-"], {
     cwd: dir,
     maxOutputBytes: 128 * 1024 * 1024,
   });
   const rows = t.stdout.toString("utf8").split("\f");
-  return r.pdf.pages.map((page, i) => (r.ocrPages.includes(i + 1) ? page : (rows[i] ?? page))).join("\n");
+  return r.pdf.pages.map((page, i) => (r.ocrPages.includes(i + 1) ? read(i + 1) : (rows[i] ?? page))).join("\n");
 }
 
 async function verifierFacture(dir: string, inputs: InputFile[], o: Opts): Promise<ToolRun> {
@@ -1420,6 +1475,14 @@ async function verifierFacture(dir: string, inputs: InputFile[], o: Opts): Promi
 
 // ───────────────────────────── Protéger ─────────────────────────────
 
+/** Une signature laissée de côté est toujours dite : sinon le document paraît entièrement vérifié. */
+const uncheckedNote = (r: SignatureReport) =>
+  r.unchecked
+    ? [
+        `${pluriel(r.unchecked, "autre signature")} dans ce PDF : seules les ${r.signatures.length} premières sont vérifiées.`,
+      ]
+    : [];
+
 async function analyser(dir: string, inputs: InputFile[], o: Opts): Promise<ToolRun> {
   const f = { ...inputs[0]!, password: o.password || inputs[0]!.password };
   const file = await prepareFile(dir, 0, f);
@@ -1427,7 +1490,12 @@ async function analyser(dir: string, inputs: InputFile[], o: Opts): Promise<Tool
   const info: PdfInspection = await inspectPdf(dir, file.path, { password: f.password, size: file.size });
   const sigs: SignatureReport | null =
     info.locked || !info.active.signatures ? null : await verifySignatures(await readFile(file.path));
-  return { outputs: [], notes: [], data: { kind: "analyse", info, signatures: sigs }, engines: ["qpdf", "Poppler"] };
+  return {
+    outputs: [],
+    notes: sigs ? uncheckedNote(sigs) : [],
+    data: { kind: "analyse", info, signatures: sigs },
+    engines: ["qpdf", "Poppler"],
+  };
 }
 
 function strongEnough(pw: string, label: string) {
@@ -1694,6 +1762,7 @@ async function signatures(dir: string, inputs: InputFile[]): Promise<ToolRun> {
     outputs: [],
     notes: rep.signatures.length
       ? [
+          ...uncheckedNote(rep),
           "Intégrité vérifiée par calcul (empreinte et signature). La confiance dans l'émetteur (liste de confiance européenne) n'est pas encore contrôlée.",
         ]
       : ["Aucune signature numérique dans ce PDF. Une image de signature n'est pas une signature numérique."],
@@ -1948,10 +2017,24 @@ async function comparer(dir: string, inputs: InputFile[]): Promise<ToolRun> {
   const b = await preparePdf(dir, 1, inputs[1]!);
   requirePdfPermission(a, "copy");
   requirePdfPermission(b, "copy");
-  const diff: DiffLine[] = lineDiff(a.textPages, b.textPages);
+  // Pages scannées : leur texte est lu, sinon un prix changé d'un scan à l'autre ne se verrait pas.
+  const bare = [a, b].map((p) => p.textPages.flatMap((t, i) => (t.trim() ? [] : [i + 1])));
+  const count = bare.flat().length;
+  const tooMany = count > OCR_MAX_PAGES_PER_JOB;
+  if (count && !tooMany) await assertLang(dir, "fra+eng");
+  const texts = [a.textPages, b.textPages].map((t) => [...t]);
+  for (const [i, p] of [a, b].entries())
+    for (const n of tooMany ? [] : bare[i]!) {
+      reportStep(`Lecture de la page scannée ${n} de ${p.name}`);
+      texts[i]![n - 1] = (await ocrImageFile(dir, (await pageForOcr(dir, p, n)).path, "fra+eng", n)).text;
+      await eraseImages(dir, `ocr-${n}`);
+    }
+  const [ta, tb] = [texts[0]!, texts[1]!];
+  const scans = !tooMany && texts.some((t, i) => bare[i]!.some((n) => t[n - 1]!.trim()));
+  const diff: DiffLine[] = lineDiff(ta, tb);
   const changed = diff.filter((d) => d.op !== "same");
   // Différence visuelle, pages mises face à face (rendu basse définition, part de pixels qui changent).
-  const pairs = pairPages(a.textPages, b.textPages);
+  const pairs = pairPages(ta, tb);
   const facing = pairs.flatMap((x) => (x.a !== null && x.b !== null ? [{ a: x.a, b: x.b }] : []));
   const seen = facing.slice(0, RENDER_MAX_PAGES);
   const added = pairs.flatMap((x) => (x.a === null ? [x.b!] : []));
@@ -1999,8 +2082,11 @@ async function comparer(dir: string, inputs: InputFile[]): Promise<ToolRun> {
       seen.length < facing.length
         ? `L'aspect est comparé sur les ${RENDER_MAX_PAGES} premières pages seulement ; le texte, sur toutes.`
         : "",
-      a.info.textPages.length < a.info.pages || b.info.textPages.length < b.info.pages
-        ? "Une partie des pages est scannée (sans texte) : seule la comparaison visuelle vaut pour elles."
+      tooMany
+        ? `Trop de pages scannées pour lire leur texte (${count}, ${OCR_MAX_PAGES_PER_JOB} au plus) : seule la comparaison visuelle vaut pour elles.`
+        : "",
+      scans
+        ? "Des pages scannées ont été lues par OCR : une différence peut venir de la lecture, vérifiez-la à l'œil."
         : "",
     ].filter(Boolean),
     data: {
@@ -2010,7 +2096,7 @@ async function comparer(dir: string, inputs: InputFile[]): Promise<ToolRun> {
       visual,
       pages: [a.info.pages, b.info.pages],
     },
-    engines: ["Poppler"],
+    engines: scans ? ["Poppler", "Tesseract"] : ["Poppler"],
   };
 }
 

@@ -215,6 +215,55 @@ describe("groupes d'établissements (Admin ALTAIR)", () => {
     expect(log.filter((l) => l.action === "employee.transfer_out").map((l) => l.org)).toEqual([X.org.id]);
   });
 
+  it("transfert envoyé deux fois au même instant : une seule fiche dans l'autre compte, un seul établissement (C12-066)", async () => {
+    const gctx = (await loadAccessContext(gerant, X.org.id))!;
+    const hire = async (firstName: string) =>
+      (
+        await createEmployee(X.ctx, {
+          establishmentId: x1,
+          team: "Salle",
+          firstName,
+          birthName: "Double",
+          contract: {
+            kind: "cdi",
+            startDate: "2026-01-05",
+            position: "Serveur",
+            weeklyHours: "35",
+            hourlyRateGross: "13",
+          },
+        })
+      ).id;
+    const partante = await hire("Inès");
+    const vers = (id: string, targetEstablishmentId: string) =>
+      transferEmployee(gctx, id, { targetEstablishmentId, date: "2026-12-01" });
+    const deux = await Promise.allSettled([vers(partante, y1), vers(partante, y1)]);
+    expect(deux.map((r) => r.status).sort()).toEqual(["fulfilled", "rejected"]);
+    const copies = await db
+      .select({ id: schema.employees.id })
+      .from(schema.employees)
+      .where(and(eq(schema.employees.organizationId, Y.org.id), eq(schema.employees.firstName, "Inès")));
+    expect(copies).toHaveLength(1);
+
+    // Même compte : la seconde demande partait d'un établissement qu'il venait de quitter.
+    const mobile = await hire("Sami");
+    const memes = await Promise.allSettled([vers(mobile, x2), vers(mobile, x2)]);
+    expect(memes.map((r) => r.status).sort()).toEqual(["fulfilled", "rejected"]);
+
+    // Transfert à venir déjà enregistré, redemandé à une date plus tôt : une deuxième fiche était créée chez le nouvel
+    // employeur (C12-073).
+    const future = await hire("Capucine");
+    const [prevu, avance] = [addDays(todayParis(), 40), addDays(todayParis(), 20)];
+    await transferEmployee(gctx, future, { targetEstablishmentId: y1, date: prevu });
+    await expect(transferEmployee(gctx, future, { targetEstablishmentId: y1, date: avance })).rejects.toThrow(
+      `déjà fait, au ${prevu.split("-").reverse().join("/")}`,
+    );
+    const chezY = await db
+      .select({ id: schema.employees.id })
+      .from(schema.employees)
+      .where(and(eq(schema.employees.organizationId, Y.org.id), eq(schema.employees.firstName, "Capucine")));
+    expect(chezY).toHaveLength(1);
+  });
+
   it("mutation dans le même compte : l'accès, la saisie, les acomptes et les primes suivent le salarié (C02-033, C02-034)", async () => {
     const gctx = (await loadAccessContext(gerant, X.org.id))!;
     const hire = (firstName: string) =>

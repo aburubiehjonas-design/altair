@@ -7,7 +7,7 @@ import Link from "next/link";
 import { Truck } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { purchaseDashboard } from "@/lib/services/purchasing/purchase-dashboard";
-import { Money, formatEUR, type Figure } from "@/lib/finance";
+import { Money, formatEUR, formatEURRond, type Figure } from "@/lib/finance";
 import { todayParis } from "@/lib/web/scope";
 import { Alert, Card, CardTitle, EmptyState, PageHeader, Select, tableClass } from "@/components/ui/primitives";
 import { cn } from "@/components/ui/cn";
@@ -138,9 +138,7 @@ export default async function PurchaseDashboardPage({
               className="flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-1"
               title={`${day(m.period.from)} → ${day(m.period.to)} : ${m.ht ? formatEUR(m.ht) : "Donnée manquante"}`}
             >
-              <span className="num hidden text-xs text-muted sm:block">
-                {m.ht ? formatEUR(m.ht.round()).replace(/,\d\d/, "") : "—"}
-              </span>
+              <span className="num hidden text-xs text-muted sm:block">{m.ht ? formatEURRond(m.ht) : "—"}</span>
               <div
                 className={m.ht ? "w-full rounded-t bg-accent" : "w-full rounded-t border border-dashed border-border"}
                 style={{ height: m.ht ? `${width(m.ht, maxMonth)}%` : "4px" }}

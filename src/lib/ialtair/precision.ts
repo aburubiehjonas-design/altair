@@ -13,7 +13,7 @@ const FIN =
   "ai|as|a|ont|avons|on|je|j|nous|vous|il|ils|est|sont|vend|vends|vendons|vendu|vendus|vendue|vendues|fait|faites|faits|encaisse|servi|servis|achete|achetes|depense|hier|avant|aujourd|demain|en|dans|au|aux|par|pour|sur|depuis|entre|du|ce|cet|cette|ces|la|le|les|l|chez|qui|que|qu|et|ou|avec|pendant|cumule|total|svp|stp|merci|contre|vs|combien|represente|rapporte|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre|dernier|derniere|derniers|dernieres|prochain|prochaine|moyen|moyenne|ht|ttc";
 /** Mots qui suivent « ventes de » sans désigner un produit. */
 const PAS_UN_PRODUIT = new Set(
-  `${FIN.replaceAll("|", " ")} lequel laquelle lesquels lesquelles ne n fois habitude repas restaurant resto etablissement etablissements boite affaire affaires brasserie bistrot groupe site sites tous toutes tout moi jour jours journee semaine semaines mois annee annees an ans week trimestre periode moment noel ferie feries saint reveillon midi midis soir soirs matin matins service services dejeuner diner heure heures monde gens personnes personne client clients couvert couverts table tables ticket tickets argent sous temps euro euros tva taxe taxes especes cash liquide cheque cheques ca chiffre chiffres vente ventes d de des plus moins mieux baisse hausse cours detail details argent marge marges resultat achat achats mes mon ma nos notre leur sa son ses plats plat produit produits article articles carte menus equipe personnel salaire salaires charges fin debut assiettes assiette food matiere matieres affair affairs apres un une deux trois quatre cinq six sept huit neuf dix douze quinze vingt trente pont premier premiere premiers premieres`.split(
+  `${FIN.replaceAll("|", " ")} lequel laquelle lesquels lesquelles ne n fois habitude repas restaurant resto etablissement etablissements boite affaire affaires brasserie bistrot groupe site sites tous toutes tout moi jour jours journee semaine semaines mois annee annees an ans week trimestre periode moment noel toussaint paques ete hiver printemps automne ferie feries saint reveillon midi midis soir soirs matin matins service services dejeuner diner heure heures monde gens personnes personne client clients couvert couverts table tables ticket tickets argent sous temps euro euros tva taxe taxes especes cash liquide cheque cheques ca chiffre chiffres vente ventes d de des plus moins mieux baisse hausse cours detail details argent marge marges resultat achat achats mes mon ma nos notre leur sa son ses plats plat produit produits article articles carte menus equipe personnel salaire salaires charges fin debut assiettes assiette food matiere matieres affair affairs apres un une deux trois quatre cinq six sept huit neuf dix douze quinze vingt trente pont premier premiere premiers premieres`.split(
     " ",
   ),
 );
@@ -174,7 +174,7 @@ const TOTAUX = new Set<IntentionId>([
 ]);
 /** Mots de liaison et tournures parlées : ils ne précisent rien. */
 const SANS_PORTEE = new Set(
-  "habitude habituellement ne pas ni si oui non se sa son ses leur leurs lui eux elle elles tu te toi vos votre etre suis es sommes etais etait ete etaient sera serait avoir avait avaient aura aurait aurai eu faire fera ferai peu peux peut pouvez peuvent puis pourrais voudrais voulais veux veut dois doit faut savoir sais dire dis donne donner montre montrer affiche afficher calcule calculer regarde voir vois quel quelle quels quelles quoi quand comment pourquoi ou comme meme aussi alors donc car mais bien tres trop beaucoup assez environ exactement vraiment juste deja encore toujours jamais plutot seulement actuel actuelle actuellement estimatif estime tout toute petit petite grand grande gros grosse grosses bon bonne mauvais mauvaise nouveau nouvelle normal normale important importante genre truc chose choses fois part taux ratio niveau montant somme nombre valeur prix global globale general generale propre reel reelle exact exacte precis precise rapport compare comparer comparaison evolution an ans hui ialtair altair chez ca c d l m n s t y qu jusqu lorsque est ce cela ceci celui celle parce moment debut milieu veille lendemain passe passee passes futur futurs prochains prochaines suivant suivante precedent precedente ouvert ouvre ouverture ferme fermeture resto restos bistro business activite direct ligne gagne gagner gagnes perd perds rentable rentables rentre rentrer depuis vers jusque sans".split(
+  "habitude habituellement ne pas ni si oui non se sa son ses leur leurs lui eux elle elles tu te toi vos votre etre suis es sommes etais etait ete etaient sera serait avoir avait avaient aura aurait aurai eu faire fera ferai peu peux peut pouvez peuvent puis pourrais voudrais voulais veux veut dois doit faut savoir sais dire dis donne donner montre montrer affiche afficher calcule calculer regarde voir vois quel quelle quels quelles quoi quand comment pourquoi ou comme meme aussi alors donc car mais bien tres trop beaucoup assez environ exactement vraiment juste deja encore toujours jamais plutot seulement actuel actuelle actuellement estimatif estime tout toute petit petite grand grande gros grosse grosses bon bonne mauvais mauvaise nouveau nouvelle normal normale important importante genre truc chose choses fois part taux ratio niveau montant somme nombre valeur prix global globale general generale propre reel reelle exact exacte precis precise rapport compare comparer comparaison evolution an ans hui ialtair altair chez ca c d l m n s t y qu jusqu lorsque est ce cela ceci celui celle parce moment debut milieu veille lendemain passe passee passes futur futurs prochains prochaines suivant suivante precedent precedente annuel annuelle annuels annuelles ouvert ouvre ouverture ferme fermeture resto restos bistro business activite direct ligne gagne gagner gagnes perd perds rentable rentables rentre rentrer depuis vers jusque sans".split(
     " ",
   ),
 );
@@ -217,7 +217,7 @@ const CHIFFRES = new Set<IntentionId>([
   "prime_cost",
 ]);
 const CONNUS_DES_CHIFFRES = new Set(
-  "ht ttc sa excel variables fixes couvert ferme fermes economise economiser atteignable atteindre celui mediane pourcent pourcents croissance salaire semestre million millions glissant glissants cumul cumule cumulee gerant patron merci stp svp please bonjour bonsoir salut hello coucou quoi donc alors calcul rapide vite infos info resume point bilan stats statistique statistiques exercice comptable courant".split(
+  "ht ttc sa excel export exports variables fixes couvert ferme fermes economise economiser atteignable atteindre celui mediane pourcent pourcents croissance salaire semestre million millions glissant glissants cumul cumule cumulee gerant patron merci stp svp please bonjour bonsoir salut hello coucou quoi donc alors calcul rapide vite infos info resume point bilan stats statistique statistiques exercice comptable courant".split(
     " ",
   ),
 );
@@ -303,7 +303,7 @@ export const ventesParServeur = (texte: string): boolean =>
   /(?<= |^)(?:vend\w*|ventes?|ca|chiffre|couverts?|ticket|meilleure?s?|encaisse\w*|rapporte\w*)(?= |$)/.test(texte);
 /** « Combien de salariés j'ai ? » : l'effectif, et non leur coût ni qui travaille un jour donné. */
 export const demandeEffectif = (texte: string): boolean =>
-  /(?<= |^)(?:effectif total|combien de (?:gens|personnes|monde) (?:\w+ ){0,2}(?:dans|compose\w*) (?:l |mon |notre |une? )?equipe|(?:salaries?|employes?|personnes?|contrats?) (?:\w+ )?(?:a |de )?(?:plus|moins) de \d+(?:,\d+)? ?(?:h|heures?)(?: par semaine)?$|(?:combien|nombre|liste) (?:de |d |des |de mes )(?:salaries?|employes?|apprenties?|apprentis|stagiaires?|cdi|cdd|temps (?:partiels?|pleins?)|extras|personnes? dans (?:mon |l )equipe)(?= (?:j ai|ai je|on a|a t on|nous avons|y a t il|avons nous|en tout|au total|dans|en (?:cdi|cdd|apprentissage|stage|extra)|en (?:cuisine|salle)$)|$)|on est combien dans l equipe|combien d extras(?! (?:\w+ ){0,2}(?:demain|hier|aujourd|soir|midi|samedi|dimanche|vendredi))|combien (?:j ai|on a|ai je|nous avons) (?:de |d )(?:salaries?|employes?|apprenties?|apprentis|stagiaires?|cdi|cdd|temps (?:partiels?|pleins?)|extras))(?= |$)/.test(
+  /(?<= |^)(?:effectif total|salaries a \d+(?:,\d+)? heures au contrat|combien de (?:gens|personnes|monde) (?:\w+ ){0,2}(?:dans|compose\w*) (?:l |mon |notre |une? )?equipe|(?:salaries?|employes?|personnes?|contrats?) (?:\w+ )?(?:a |de )?(?:plus|moins) de \d+(?:,\d+)? ?(?:h|heures?)(?: par semaine)?$|(?:combien|nombre|liste) (?:de |d |des |de mes )(?:salaries?|employes?|apprenties?|apprentis|stagiaires?|cdi|cdd|temps (?:partiels?|pleins?)|extras|personnes? dans (?:mon |l )equipe)(?= (?:j ai|j avais|on avait|ai je|on a|a t on|nous avons|y a t il|avons nous|en tout|au total|dans|en (?:cdi|cdd|apprentissage|stage|extra)|en (?:cuisine|salle)$)|$)|on est combien dans l equipe|combien d extras(?! (?:\w+ ){0,2}(?:demain|hier|aujourd|soir|midi|samedi|dimanche|vendredi))|combien (?:j ai|on a|ai je|nous avons) (?:de |d )(?:salaries?|employes?|apprenties?|apprentis|stagiaires?|cdi|cdd|temps (?:partiels?|pleins?)|extras))(?= |$)/.test(
     texte,
   );
 /** « Quels contrats se terminent bientôt », « qui a un titre de séjour à renouveler » : des échéances de l'équipe. */
@@ -419,7 +419,7 @@ export const demandeNettoyage = (texte: string): boolean =>
 /** « Température des frigos ce matin » : les degrés relevés, et non le nombre de contrôles oubliés ou à faire. */
 export const demandeTemperatures = (texte: string): boolean =>
   ici(
-    "temperatures?|derniers? releves? (?:du |des |de la |de l )?(?:frigos?|congelateurs?|chambres?)|combien de degres|(?:frigos?|congelateurs?|chambres? froides?) (?:\\w+ ){0,2}(?:sont|est) (?:\\w+ )?(?:bons?|bonnes?|ok|corrects?|dans les normes)|(?:depasse\\w*|au dessus|plus de|moins de|en dessous) (?:\\w+ ){0,2}\\d+(?:,\\d+)? (?:degres?|c)|(?:trop|assez) (?:chaude?s?|froide?s?)|(?:fait|est) combien dans (?:le|la|les) (?:frigos?|chambres?|congelateurs?)|a combien (?:est|sont) (?:le|la|les|mon|mes) (?:frigos?|chambres?|congelateurs?)",
+    "temperatures?|derniers? releves? (?:du |des |de la |de l )?(?:frigos?|congelateurs?|chambres?)|combien de degres|(?:frigos?|congelateurs?|chambres? froides?) (?:\\w+ ){0,2}(?:sont|est) (?:\\w+ )?(?:bons?|bonnes?|ok|corrects?|dans les normes)|(?:depasse\\w*|au dessus|plus de|moins de|en dessous) (?:\\w+ ){0,2}\\d+(?:,\\d+)? (?:degres?|c)|(?:trop|assez) (?:chaude?s?|froide?s?)|(?:fait|est) combien dans (?:le|la|les) (?:frigos?|chambres?|congelateurs?)|derniers? releves?$|(?:frigos?|congelateurs?|chambres? froides?) (?:\\w+ ){0,3}(?:est|sont|a|fait) (?:a )?(?:combien|quelle temperature)|a combien (?:est|sont) (?:le|la|les|mon|mes) (?:frigos?|chambres?|congelateurs?)",
   ).test(texte) &&
   !ici("oubli\\w*|manqu\\w*|faire|faits?(?! combien)|faites?|qui|quand|limites?|normes?|reglementaires?|legales?").test(
     texte,
@@ -452,7 +452,9 @@ export const demandeHeuresSup = (texte: string, periode: boolean): boolean =>
     texte,
   ) &&
   (periode ||
-    /(?<= |^)(?:qui|a (?:payer|regler|verser)|fait|faites|equipe|(?:j ai|on a) paye)(?= |$)/.test(texte) ||
+    /(?<= |^)(?:qui|(?:a|dois|doit|devons) (?:payer|regler|verser)|fait|faites|equipe|(?:j ai|on a) paye)(?= |$)/.test(
+      texte,
+    ) ||
     heuresDUnePersonne(texte) !== null);
 
 /** « Ma plus grosse facture », « factures de plus de 500 euros » : les factures d'achat elles-mêmes, et non leur total. */
@@ -658,7 +660,7 @@ export function simulationDemandee(texte: string): Simulation | null {
 /** « Combien me coûte un salarié en moyenne ? » : par personne, et non le total. */
 export const demandeCoutMoyen = (texte: string): boolean =>
   ici(
-    "(?:coute|cout|couts|coutent|revient) (?:\\w+ ){0,3}(?:un|une|d un|d une|par|chaque) (?:salarie|employe|personne|serveur|serveuse|cuisinier|commis|plongeur|barman|runner|manager) (?:\\w+ ){0,2}(?:en moyenne|moyen)|cout moyen (?:d un |par |de mes |des )(?:salaries?|employes?|personnes?)",
+    "(?:coute|cout|couts|coutent|revient) (?:\\w+ ){0,3}(?:un|une|d un|d une|par|chaque) (?:salarie|employe|personne|serveur|serveuse|cuisinier|commis|plongeur|barman|runner|manager) (?:\\w+ ){0,2}(?:en moyenne|moyen|par mois|mensuel\\w*)|cout moyen (?:d un |par |de mes |des )(?:salaries?|employes?|personnes?)",
   ).test(texte);
 /** « Est-ce que je dépasse mon budget ? », « mon budget achats » : les budgets d'achat, et non le total acheté. */
 export const demandeBudgetAchats = (texte: string): boolean =>

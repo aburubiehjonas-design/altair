@@ -68,7 +68,7 @@ export const NIGHT_TO = 7;
 export const NIGHT_PREF = "nuit";
 
 /** Notifications qui sonnent aussi la nuit : urgence réelle, sécurité du compte, ou heure choisie par la personne. */
-const NIGHT_OK = new Set([
+export const NIGHT_OK = new Set([
   "temperature_hors_plage",
   "temperature_produit_non_conforme",
   "refroidissement_non_conforme",
@@ -161,6 +161,9 @@ export const waitsForReturn = (category: string, kind: string) =>
 /** Au-delà, les notifications gardées la nuit arrivent en une seule au matin : dix sonneries à 7 h ne sont plus lues. */
 export const NIGHT_SUMMARY_OVER = 3;
 
+/** Cloche et e-mail ; le téléphone a sa limite à lui (`TEMPLATE_LIMITS`). */
+export const BODY_MAX = 2000;
+
 /** Texte du matin, et la page à ouvrir : celle des notifications si elles ne parlent pas toutes de la même. */
 export function nightSummary(list: readonly { title: string; href: string | null }[]) {
   const titles = [...new Set(list.map((x) => x.title))];
@@ -168,7 +171,7 @@ export function nightSummary(list: readonly { title: string; href: string | null
   const href = list[0]?.href ?? null;
   return {
     title: `${list.length} notifications de la nuit`,
-    body: `${titles.slice(0, 3).join(" · ")}${rest > 0 ? ` et ${pluriel(rest, "autre")}` : ""}`.slice(0, 500),
+    body: `${titles.slice(0, 3).join(" · ")}${rest > 0 ? ` et ${pluriel(rest, "autre")}` : ""}`,
     href: href && list.every((x) => x.href === href) ? href : "/notifications",
   };
 }
@@ -218,6 +221,10 @@ export function nightDeferral(kind: string, now: Date): Date | null {
   const got = Number(parisClock.format(at).slice(0, 2));
   return new Date(at.getTime() + (NIGHT_TO - got) * 3600_000);
 }
+
+/** Envoi automatique décidé à cette heure : 7 h la nuit, ou null pour tout de suite. Coupé pour les tests, lancés à toute heure. */
+export const untilMorning = (kind: string, now: Date): Date | null =>
+  process.env.ALTAIR_PUSH_NIGHT === "off" ? null : nightDeferral(kind, now);
 
 /** Rappels qui donnent la liste complète de ce qui reste à faire : le nouveau prend la place du précédent (et sonne). */
 export const FULL_LIST: ReadonlySet<string> = new Set(["haccp_en_retard", "ecart_en_retard"]);

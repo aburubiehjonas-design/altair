@@ -341,9 +341,12 @@ export async function remplacant(d: Demande): Promise<Bloc> {
 export async function coutMoyen(d: Demande): Promise<Bloc> {
   // Un mois commencé donnerait un coût trop bas : sans période écrite, le dernier mois entier.
   const mois = monthOf(addDaysIso(`${d.today.slice(0, 7)}-01`, -1));
-  const p: PeriodeLue = d.periode
-    ? { ...d.periode, enCours: false }
-    : { nature: "mois", period: mois, entiere: mois, enCours: false, dit: "le dernier mois entier", parDefaut: true };
+  // « Par mois » n'est pas « ce mois-ci » : il se lit aussi sur le dernier mois entier.
+  const parMois = /(?<= |^)(?:par mois|mensuel\w*)(?= |$)/.test(d.texte) && d.periode?.enCours;
+  const p: PeriodeLue =
+    d.periode && !parMois
+      ? { ...d.periode, enCours: false }
+      : { nature: "mois", period: mois, entiere: mois, enCours: false, dit: "le dernier mois entier", parDefaut: true };
   const ids = d.ids.slice(0, SITES_MAX);
   const equipe = (await listEmployees(d.ctx, ids, { status: "tous" })).map((x) => x.employee);
   const [r, joursDe] = await Promise.all([

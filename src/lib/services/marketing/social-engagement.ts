@@ -21,6 +21,7 @@ import {
   discoverAccount,
   instagramProfile,
   listComments,
+  readComments,
   replyToComment,
   type MetaFetcher,
   type SocialComment,
@@ -66,6 +67,8 @@ export type PostComments = {
   publishedAt: Date | null;
   permalink: string | null;
   comments: SocialComment[];
+  /** Commentaires plus anciens non lus : trop nombreux sous cette publication. */
+  more: boolean;
 };
 
 /** Commentaires des publications récentes d'un réseau (ou des deux), les plus récents d'abord. null = rien de relié. */
@@ -106,14 +109,16 @@ export async function listRecentComments(
   // Publications plus anciennes de la période, non lues : l'écran le dit au lieu d'annoncer « tout est répondu ».
   const notRead = readable.length - posts.length;
   const out: PostComments[] = [];
-  let error: string | null = null;
+  let error: string | null = null,
+    gone = 0;
+  const toAnswer = () => out.reduce((a, p) => a + p.comments.filter((x) => !x.answered).length, 0);
   for (const p of posts) {
     for (const n of ["instagram", "facebook"] as const) {
       if (network && network !== n) continue;
       const ext = p.external[n];
       if (!ext?.id || (n === "instagram" && !c.conn.igUserId)) continue;
       try {
-        const comments = await listComments(c.conn, n, ext.id, c.igUsername, fetcher);
+        const { comments, more } = await readComments(c.conn, n, ext.id, c.igUsername, fetcher);
         out.push({
           postId: p.id,
           network: n,
@@ -121,19 +126,26 @@ export async function listRecentComments(
           publishedAt: p.publishedAt,
           permalink: ext.permalink ?? null,
           comments,
+          more,
         });
       } catch (err) {
         if (!(err instanceof MetaError)) throw err;
+        // Publication retirée directement sur le réseau : rien à relier ni à corriger, l'écran le dit simplement.
+        if (err.gone) {
+          gone++;
+          continue;
+        }
         error = missingPermission(err) ? RELINK : err.message;
-        if (missingPermission(err)) return { posts: out, error, toAnswer: 0, notRead };
+        if (missingPermission(err)) return { posts: out, error, toAnswer: toAnswer(), notRead, gone };
       }
     }
   }
   return {
     posts: out,
     error,
-    toAnswer: out.reduce((a, p) => a + p.comments.filter((x) => !x.answered).length, 0),
+    toAnswer: toAnswer(),
     notRead,
+    gone,
   };
 }
 

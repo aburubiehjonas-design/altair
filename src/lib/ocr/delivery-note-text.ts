@@ -8,7 +8,7 @@
  * Les totaux, la TVA, les en-têtes et les lignes sans rapport avec la commande sont écartés.
  */
 import { D } from "@/lib/finance/decimal";
-import { MATCH_THRESHOLD, labelSimilarity, normalizeLabel } from "@/lib/finance/document-match";
+import { MATCH_THRESHOLD, labelIndex, normalizeLabel } from "@/lib/finance/document-match";
 
 export interface TextNoteLine {
   label: string;
@@ -367,24 +367,35 @@ function cleanLabel(raw: string): string {
  * ressemblait à aucun d'eux et que la correction la fait reconnaître. Mots de cinq lettres et plus, une seule lettre d'écart ;
  * chiffres pris pour des lettres (« TSS » pour « T55 », « 50ci » pour « 50cl ») à toute longueur.
  */
-function repairLabel(label: string, names: readonly string[]): string {
-  const known = (l: string) => names.some((n) => labelSimilarity(n, l) >= MATCH_THRESHOLD);
-  if (!names.length || known(label)) return label;
-  const vocabulary = [...new Set(names.flatMap((n) => normalizeLabel(n).split(" ")))].filter((w) => w.length >= 2);
+function labelRepairer(names: readonly string[], known: (label: string) => boolean) {
+  const vocabulary = new Set(names.flatMap((n) => normalizeLabel(n).split(" ")).filter((w) => w.length >= 2));
   const shape = (w: string) => w.replace(/s/g, "5").replace(/o/g, "0").replace(/[il]/g, "1");
-  const fixed = label
-    .split(" ")
-    .map((word) => {
-      const w = normalizeLabel(word);
-      if (w.length < 2 || vocabulary.includes(w)) return word;
-      const twin = vocabulary.find((v) => /\d/.test(v) && shape(v) === shape(w));
-      if (twin) return twin;
-      if (w.length < 5) return word;
-      const near = vocabulary.filter((v) => v.length === w.length && [...v].filter((c, i) => c !== w[i]).length === 1);
-      return near.length === 1 ? near[0]! : word;
-    })
-    .join(" ");
-  return known(fixed) ? fixed : label;
+  const twins = new Map<string, string>();
+  for (const v of vocabulary) if (/\d/.test(v) && !twins.has(shape(v))) twins.set(shape(v), v);
+  // Un mot connu, rangé sous chacune de ses formes à une lettre manquante : ceux à une lettre d'écart se trouvent sans tout relire.
+  const holes = (w: string) => Array.from({ length: w.length }, (_, i) => `${w.slice(0, i)}?${w.slice(i + 1)}`);
+  const byHole = new Map<string, string[]>();
+  for (const v of vocabulary)
+    if (v.length >= 5 && v.length <= 60)
+      for (const h of holes(v)) {
+        const list = byHole.get(h);
+        if (list) list.push(v);
+        else byHole.set(h, [v]);
+      }
+  const repairWord = (word: string): string => {
+    const w = normalizeLabel(word);
+    if (w.length < 2 || vocabulary.has(w)) return word;
+    const twin = twins.get(shape(w));
+    if (twin) return twin;
+    if (w.length < 5 || w.length > 60) return word;
+    const near = holes(w).flatMap((h) => byHole.get(h) ?? []);
+    return near.length === 1 ? near[0]! : word;
+  };
+  return (label: string): string => {
+    if (!names.length || known(label)) return label;
+    const fixed = label.split(" ").map(repairWord).join(" ");
+    return known(fixed) ? fixed : label;
+  };
 }
 
 /**
@@ -441,15 +452,19 @@ export function parseDeliveryNoteText(text: string, expectedNames: readonly stri
       ?.slice(0, 150) ?? null;
   const columns = columnsOf(rows);
   const left = { tries: MAX_TRIES };
+  // Produits de la commande préparés une fois : les relire à chaque ligne arrêtait le serveur sur un long document (C13-099).
+  const near = labelIndex(expectedNames);
+  const repair = labelRepairer(expectedNames, (l) => near(l, MATCH_THRESHOLD).length > 0);
   const read = rows.flatMap((raw) => {
     const p = readProductLine(raw, columns, left);
-    return p ? [{ raw, ...p, line: { ...p.line, label: repairLabel(p.line.label, expectedNames) } }] : [];
+    return p ? [{ raw, ...p }] : [];
   });
   const hasPrices = read.some((p) => p.line.unitPriceHt !== null && !p.deduced);
   const lines: TextNoteLine[] = [];
-  for (const { raw, line, deduced } of read) {
+  for (const { raw, line: asRead, deduced } of read) {
+    const line = { ...asRead, label: repair(asRead.label) };
     const coherent = line.unitPriceHt !== null && !deduced;
-    const looksExpected = expectedNames.some((e) => labelSimilarity(e, line.label) >= 0.5);
+    const looksExpected = near(line.label, 0.5).length > 0;
     if (deduced ? !looksExpected : expectedNames.length && !coherent && !looksExpected) continue;
     lines.push(hasPrices ? withoutFalseQuantity(line, raw) : line);
     if (lines.length >= 200) break;
@@ -462,7 +477,8 @@ export function parseDeliveryNoteText(text: string, expectedNames: readonly stri
  * si quantité × prix = montant.
  */
 export function readQuality(note: TextNote, expectedNames: readonly string[]): number {
+  const near = labelIndex(expectedNames);
   return note.lines
-    .filter((l) => l.quantity !== null && expectedNames.some((e) => labelSimilarity(e, l.label) >= 0.5))
+    .filter((l) => l.quantity !== null && near(l.label, 0.5).length > 0)
     .reduce((n, l) => n + (l.unitPriceHt === null ? 1 : 2), 0);
 }

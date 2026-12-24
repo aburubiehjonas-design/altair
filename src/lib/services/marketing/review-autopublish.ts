@@ -113,7 +113,7 @@ export const defaultLevels = (): AutopublishLevels =>
   Object.fromEntries(
     LEVEL_KEYS.map((k) => [k, { enabled: false, delayMinutes: DEFAULT_DELAYS[k] }]),
   ) as AutopublishLevels;
-const ALERT_ROLES: Role[] = ["owner", "admin", "director"];
+export const ALERT_ROLES: Role[] = ["owner", "admin", "director"];
 const bytes = (s: string) => Buffer.byteLength(s, "utf8");
 const parisHour = parisHourOf;
 
