@@ -205,9 +205,10 @@ export function PlanningStatsDock(p: DockProps) {
       id="planning-stats-dock"
       aria-label={p.title}
       data-stats-dock={mode}
-      className="sticky bottom-0 z-20 mt-3 rounded-t-tile border border-border bg-surface shadow-[0_-8px_24px_-12px_rgb(15_23_42/0.25)] print:hidden"
+      // Au doigt : 60 % de l'écran au plus, au-dessus des onglets ; il cachait toute la grille (audit 360°, chantier 11).
+      className="sticky bottom-[var(--tabbar-h,0px)] z-20 mt-3 flex max-h-[60dvh] flex-col lg:pointer-fine:max-h-none rounded-t-tile border border-border bg-surface shadow-[0_-8px_24px_-16px_rgb(13_18_48/0.25)] print:hidden"
     >
-      <div className="flex flex-wrap items-center gap-2 border-b border-border px-3 py-1.5">
+      <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-border px-3 py-1.5">
         <div className="flex rounded-full bg-surface-3 p-0.5" role="tablist" aria-label="Prévu ou réel">
           <button
             type="button"
@@ -230,7 +231,7 @@ export function PlanningStatsDock(p: DockProps) {
             Réel
           </button>
         </div>
-        <h2 className="text-lead font-semibold text-fg">{p.title}</h2>
+        <h2 className="text-lead font-semibold text-fg max-sm:sr-only">{p.title}</h2>
         {state === "reduit" && (
           <Summary c={w} reel={reel} tone={tone} hoursOk={hoursOk} prodOk={prodOk} pctOk={pctOk} />
         )}
@@ -259,7 +260,7 @@ export function PlanningStatsDock(p: DockProps) {
 
       {state === "ouvert" && (
         <>
-          <div ref={body} className="overflow-x-auto">
+          <div ref={body} className="min-h-0 overflow-auto">
             <table className="w-full min-w-[1160px] table-fixed border-collapse text-xs" data-stats-table>
               <thead>
                 <tr className="border-b border-border/60 text-xs text-muted">

@@ -1539,7 +1539,8 @@ export function CatalogShop({
           {/* Grands textes : le total passe dessous au lieu d'écraser le libellé lettre par lettre. */}
           <span className="min-w-0 flex-1 basis-20">
             <span className="block text-lead font-bold">Voir mon panier</span>
-            <span className="block text-meta opacity-80">
+            {/* Très grands textes : une barre courte, elle couvrait la moitié de l'écran. */}
+            <span className={`block text-meta opacity-80 ${offline ? "" : "max-[19.9rem]:hidden"}`}>
               {offline ? (
                 <span data-cart-offline>Sans réseau · gardé sur l&apos;appareil, envoi au retour</span>
               ) : posteGauge?.pct != null ? (

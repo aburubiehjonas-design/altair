@@ -37,7 +37,7 @@ export function dayTiles(b: ServiceBriefing, haccp: HomeTodo["haccp"], bookingsH
   if (haccp !== undefined)
     out.push({
       key: "haccp",
-      label: "HACCP",
+      label: haccp?.eve ? "HACCP, service d'hier" : "HACCP",
       href: "/haccp",
       icon: ShieldCheck,
       tone: "haccp",

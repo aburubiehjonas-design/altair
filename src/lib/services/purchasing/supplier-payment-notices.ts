@@ -20,6 +20,7 @@
 import { and, desc, eq, gte, inArray, isNotNull, isNull, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
+import { requireAllEstablishments } from "@/lib/services/core/scope";
 import { Money, addDays, formatEUR } from "@/lib/finance";
 import { enqueueMailId, teamMailConfig, type MailConfig } from "@/lib/services/core/mail";
 import { writeAudit } from "@/lib/services/core/audit";
@@ -219,6 +220,7 @@ export async function getPaymentNoticeSettings(ctx: AccessContext, dbx: DB = def
 /** Interrupteur général. Rallumé, l'historique est de nouveau rangé sans e-mail (rien n'est rattrapé d'un coup). */
 export async function setPaymentNoticesEnabled(ctx: AccessContext, enabled: boolean, dbx: DB = defaultDb) {
   assertPermission(ctx, "pennylane.write");
+  await requireAllEstablishments(ctx, dbx);
   await dbx.transaction(async (tx) => {
     const T = schema.supplierPaymentNoticeSettings;
     const now = new Date();
@@ -247,6 +249,7 @@ export async function setSupplierPaymentNotice(
   dbx: DB = defaultDb,
 ) {
   assertPermission(ctx, "pennylane.write");
+  await requireAllEstablishments(ctx, dbx);
   const S = schema.suppliers;
   const [s] = await dbx
     .select({ id: S.id, enabled: S.paymentNoticeEnabled })

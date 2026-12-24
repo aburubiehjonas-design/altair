@@ -35,7 +35,7 @@ export function Stepper({
     size === "md" ? "h-11 w-11 lg:h-9 lg:w-9" : "h-9 w-9 lg:h-8 lg:w-8",
   );
   return (
-    <div className={cn("flex items-center gap-1.5", className)}>
+    <div className={cn("flex min-w-0 items-center gap-1.5", className)}>
       <button
         type="button"
         className={btn}
@@ -57,7 +57,7 @@ export function Stepper({
         onFocus={(e) => e.currentTarget.select()}
         aria-invalid={invalid || undefined}
         className={cn(
-          "w-16 rounded-lg border border-border bg-surface-2 px-2 text-center text-base font-medium text-fg placeholder:text-muted focus:border-accent focus:outline-none aria-[invalid=true]:border-danger lg:text-sm num",
+          "w-16 min-w-0 rounded-lg border border-border bg-surface-2 px-2 text-center text-base font-medium text-fg placeholder:text-muted focus:border-accent focus:outline-none aria-[invalid=true]:border-danger lg:text-sm num",
           size === "md" ? "h-11 lg:h-9" : "h-9 lg:h-8",
         )}
       />

@@ -11,6 +11,7 @@
 import { and, eq, inArray, isNotNull, isNull, max } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { PermissionDeniedError, assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
+import { requireAllEstablishments } from "@/lib/services/core/scope";
 import { familyKey } from "@/lib/purchasing/product-images";
 import { isFamilyIconChoice } from "@/lib/purchasing/family-icons";
 import {
@@ -312,6 +313,7 @@ export async function createFamily(ctx: AccessContext, input: { name: string }, 
  */
 export async function deleteFamily(ctx: AccessContext, input: { family: string; to: string }, dbx: DB = defaultDb) {
   assertManage(ctx);
+  await requireAllEstablishments(ctx, dbx);
   return dbx.transaction(async (tx) => {
     const { key, names } = await requireFamily(tx, ctx, input.family);
     const toRaw = (input.to ?? "").trim();

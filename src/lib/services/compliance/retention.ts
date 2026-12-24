@@ -15,6 +15,7 @@ import { sealPlainHealthData } from "@/lib/db/sealed-text-backfill";
 import { and, eq, sql, type SQL } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
+import { coversAllEstablishments, requireAllEstablishments } from "@/lib/services/core/scope";
 import {
   AUDIT_IP_BATCH,
   CONVERSATION_DAYS,
@@ -364,6 +365,8 @@ export async function runRetention(
 export async function retentionOverview(ctx: AccessContext, now = new Date(), dbx: DB = defaultDb) {
   assertPermission(ctx, "privacy.view");
   const org = ctx.organizationId;
+  // Les fiches gardées portent un motif écrit (litige…) sur une personne : jamais montrées à qui ne voit pas tous les établissements.
+  const wholeAccount = await coversAllEstablishments(ctx, dbx);
   const S = schema.retentionStates,
     H = schema.retentionHolds;
   const [states, holds] = await Promise.all([
@@ -385,10 +388,10 @@ export async function retentionOverview(ctx: AccessContext, now = new Date(), db
       firstNoticeAt: st?.firstNoticeAt ?? null,
       lastRunAt: st?.lastRunAt ?? null,
       lastApplied: st?.lastApplied ?? 0,
-      holds: holds.filter((h) => h.ruleKey === r.key),
+      holds: wholeAccount ? holds.filter((h) => h.ruleKey === r.key) : [],
     });
   }
-  return { rules, canManage: hasPermission(ctx, "privacy.manage") };
+  return { rules, wholeAccount, canManage: wholeAccount && hasPermission(ctx, "privacy.manage") };
 }
 
 /** Garder une fiche au-delà de sa durée, avec un motif écrit (litige en cours…). Tracé. */
@@ -399,6 +402,7 @@ export async function holdRecord(
   dbx: DB = defaultDb,
 ) {
   assertPermission(ctx, "privacy.manage");
+  await requireAllEstablishments(ctx, dbx);
   const rule = ruleOf(input.ruleKey);
   const reason = input.reason.trim();
   if (!rule || !HOLDABLE.includes(rule.key)) throw new RetentionError("Règle inconnue.");
@@ -441,6 +445,7 @@ export async function holdRecord(
 /** Ne plus garder une fiche : elle repart avec la règle (au prochain passage, après le préavis déjà donné). */
 export async function releaseHold(ctx: AccessContext, holdId: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "privacy.manage");
+  await requireAllEstablishments(ctx, dbx);
   const H = schema.retentionHolds;
   return dbx.transaction(async (tx) => {
     const [h] = await tx
@@ -502,6 +507,7 @@ export async function upcomingRecords(
   assertPermission(ctx, "privacy.view");
   const rule = ruleOf(key);
   if (!rule || !HOLDABLE.includes(rule.key)) return [];
+  if (!(await coversAllEstablishments(ctx, dbx))) return [];
   const ids = (
     await dueIds(
       dbx,
