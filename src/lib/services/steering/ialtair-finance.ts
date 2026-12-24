@@ -42,6 +42,7 @@ import {
 import { monthPace } from "@/lib/ialtair/regles";
 import { normaliser } from "@/lib/ialtair/texte";
 import { avertissements, chiffre, evolution, minuscule, valeur, type Bloc, type Chiffre } from "@/lib/ialtair/reponse";
+import { listSuppliers } from "@/lib/services/purchasing/purchases";
 import { listSalesTotals } from "@/lib/services/finance/sales";
 import { profitability } from "@/lib/services/finance/forecast";
 import { calendarForecast } from "@/lib/services/finance/forecast-calendar";
@@ -53,6 +54,7 @@ import { laborAlertThresholds } from "@/lib/services/team/payroll-cost";
 import { withSideRatios } from "@/lib/services/team/my-money";
 import { getOperatingResult, getSalesMetrics } from "@/lib/services/steering/reporting";
 import {
+  avecNomsProches,
   ACHATS_INCOMPLETS,
   TROP_BEAU,
   avecDates,
@@ -1229,6 +1231,12 @@ export const tresorerie: Reponseur = async (d) => {
   });
 };
 
+/** Noms de la liste des fournisseurs, pour reprendre un nom mal écrit ; rien sans le droit de la lire. */
+const fournisseursConnus = async (d: Demande) =>
+  hasPermission(d.ctx, "purchases.view")
+    ? (await listSuppliers(d.ctx, { includeArchived: true })).map((x) => x.name)
+    : [];
+
 const BORNES = { retard: "En retard", semaine: "Sous 7 jours", plus_tard: "Plus tard", sans_echeance: "Sans échéance" };
 
 export const aPayer: Reponseur = async (d) => {
@@ -1237,6 +1245,8 @@ export const aPayer: Reponseur = async (d) => {
   const nommes = [...new Set(toutes.flatMap((x) => (x.supplier ? [x.supplier] : [])))];
   const chez = [...new Set([...fournisseursDemandes(d.ecrit, nommes), ...fournisseursDemandes(d.texte, nommes)])];
   const inconnu = chez.length ? null : chezQui(d.ecrit);
+  const proche = inconnu ? avecNomsProches(d, inconnu, [...nommes, ...(await fournisseursConnus(d))]) : null;
+  if (proche) return aPayer(proche);
   const liste = chez.length ? toutes.filter((x) => x.supplier && chez.includes(x.supplier)) : inconnu ? [] : toutes;
   const t = payableTotals(liste);
   const horizon: PeriodeLue["period"] = { from: d.today, to: d.today };

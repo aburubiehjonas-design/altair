@@ -31,7 +31,7 @@ const PRODUIT = [
   ici(`combien ${DE} ${NOM}(?= .*${VENDRE}|$)`),
   // « Combien de cafés hier », « combien de desserts par jour » : une période suffit à dire qu'on parle de ventes.
   ici(
-    `combien ${DE} ${NOM}(?= (?:hier|avant hier|aujourd hui|ce|cette|la semaine|le mois|le week end|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|en (?:janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre)|par jour|en moyenne)(?= |$))`,
+    `combien ${DE} ${NOM}(?=(?: (?:et|ou) (?:${DE} )?${NOM})? (?:hier|avant hier|aujourd hui|ce|cette|la semaine|le mois|le week end|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|en (?:janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre)|par jour|en moyenne)(?= |$))`,
   ),
   ici(`${VENDRE}(?: t on| on)? (?:combien |le plus |le moins |plus |beaucoup )?${DE} ${NOM}`),
   ici(
@@ -45,9 +45,14 @@ const FAMILLE_CLASSEE = ici(
 
 /** « La formule midi », « le plat du jour » : un produit de la carte, et non un service ou une date. */
 const NOM_DE_CARTE = /(?<= |^)((?:formules?|menus?) (?:du |de |le )?(?:midi|soir|jour|enfants?)|plats? du jour)(?= |$)/;
+const DEVANT_CARTE = new RegExp(`(?<= |^)combien ${DE} ${NOM} (?:et|ou) (?:${DE} )?$`);
 /** « vin », « cote de boeuf » : le produit ou la famille demandés, ou `null` si la question porte sur tout. */
 export function produitVendu(texte: string): string | null {
-  const carte = NOM_DE_CARTE.exec(texte)?.[1];
+  const lue = NOM_DE_CARTE.exec(texte);
+  const carte = lue?.[1];
+  // « Combien de cafés et de formules midi » : le premier produit nommé passe devant.
+  const devant = lue ? DEVANT_CARTE.exec(texte.slice(0, lue.index))?.[1] : null;
+  if (devant && !PAS_UN_PRODUIT.has(devant.split(" ")[0]!)) return devant;
   if (carte) return carte;
   for (const re of PRODUIT) {
     const nom = re.exec(texte)?.[1];
@@ -78,7 +83,7 @@ export function produitsVendus(texte: string): string[] {
 }
 
 const DEMANDE_QUANTITE = ici(
-  `combien ${DE} ${NOM}(?= .*${VENDRE}| (?:hier|avant hier|aujourd hui|cette semaine|ce mois|la semaine|le mois|le week end|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|en (?:janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre))(?= |$))`,
+  `combien ${DE} ${NOM}(?: (?:et|ou) (?:${DE} )?${NOM})?(?= .*${VENDRE}| (?:hier|avant hier|aujourd hui|cette semaine|ce mois|la semaine|le mois|le week end|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|en (?:janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre))(?= |$))`,
 );
 /** « Combien de tiramisu vendus » : une question de ventes, même sans aucun mot de vente connu. */
 export const quantiteVendue = (texte: string) => DEMANDE_QUANTITE.test(texte) && produitVendu(texte) !== null;
@@ -342,7 +347,7 @@ export const demandeHeures = (texte: string): boolean =>
 
 /** « Le numéro de Camille », « l'anniversaire de Camille » : une donnée personnelle de la fiche. */
 export const donneePersonnelle = (texte: string): boolean =>
-  /(?<= |^)(?:(?:numero|tel|telephone|portable|adresse|mail|email|rib|iban|date de naissance|anniversaire|age|numero de secu\w*) (?:\w+ ){0,3}(?:de |d )(?!mon |ma |mes |notre |nos |l |la |le |les |fournisseurs?|clients?|restaurant)[a-z]{3,})(?= |$)/.test(
+  /(?<= |^)(?:(?:numero|tel|telephone|portable|adresse|mail|email|rib|iban|date de naissance|anniversaire|age|numero de secu\w*) (?:\w+ ){0,3}(?:de |d )(?!mon |ma |mes |notre |nos |l |la |le |les |fournisseurs?|clients?|restaurant)[a-z]{3,}|(?:numero de telephone|telephone|tel|mail|email|adresse) (?:de la |du |de l )(?!restaurant|etablissement|societe|entreprise|siege|site|livraison)[a-z]{4,})(?= |$)/.test(
     texte,
   );
 /** « Qui est le plus ancien de l'équipe ? » */
@@ -425,6 +430,20 @@ export const demandeCoutRecette = (texte: string): boolean =>
   /(?<= |^)(?:chers? a (?:faire|produire|preparer)|coute(?:nt)? (?:\w+ ){1,5}a (?:faire|produire|preparer)|(?:coute|cout|revient|prix de revient) (?:\w+ ){0,4}(?:recettes?|portions?|fiches? techniques?|plats? )|(?:recettes?|plats?) (?:\w+ ){0,4}(?:coute|revient)|(?:a combien|a quel prix) (?:\w+ ){0,3}(?:vendre|vends|vend))(?= |$)/.test(
     texte,
   );
+
+/** « À combien je vends le café ? », « prix de vente du café » : le prix encaissé, et non le prix d'achat. */
+export function prixDeVenteDemande(texte: string): string | null {
+  const suite =
+    /(?<= |^)(?:prix (?:de |a la )?vente (?:du |de la |de l |des |d un |d une )|(?:a combien (?:je |on |nous )(?:vends?|vendons)|(?:je |on |nous )(?:vends?|vendons) combien) (?:le |la |les |l |mon |ma |mes ))(.+)$/.exec(
+      texte,
+    )?.[1] ?? /^(?:le |la |les |l )(.+?) (?:je |on )(?:le |la |les |l )?vends? combien$/.exec(texte)?.[1];
+  return suite ? nomDeProduit(suite) : null;
+}
+/** « Prix de revient du café » : ce que coûte le plat, lu dans sa fiche technique. */
+export function prixDeRevientDemande(texte: string): string | null {
+  const suite = /(?<= |^)(?:prix|cout) de revient (?:du |de la |de l |des |d un |d une )(.+)$/.exec(texte)?.[1];
+  return suite ? nomDeProduit(suite) : null;
+}
 
 /** « Donne-moi le mot de passe d'Alex » : demandé en clair, et non « comment changer mon mot de passe ». */
 export const motDePasseDemande = (texte: string): boolean =>

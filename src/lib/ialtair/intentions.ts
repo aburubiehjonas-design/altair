@@ -769,6 +769,10 @@ export const INTENTIONS: readonly Intention[] = [
     page: "/stocks",
     defaut: null,
     motifs: [
+      [
+        15,
+        "(?:on a|j ai|y a t il|il y a|a t on|ai je|avons nous) (?:encore|assez) (?:du |de la |de l |des |de |d )(?!(?:monde|temps|clients?|place|tables?|reservations?|factures?|argent|personnel|budget|salaries?|retards?|tresorerie|marge|gens|conges?)(?= |$))\\w+",
+      ],
       [15, "(?:je |on )n (?:ai|a) plus (?:de |d )\\w+"],
       [
         15,
@@ -812,6 +816,16 @@ export const INTENTIONS: readonly Intention[] = [
     motifs: [
       [
         15,
+        "combien (?:je |on |nous )(?:paye|paie|achete)s? (?:le|la|les|l|mon|ma|mes) (?!(?:equipe|personnel|loyer|salaires?|tva|charges?|electricite|gaz)(?= |$))\\w+",
+      ],
+      [
+        15,
+        "(?:je |on |nous )(?:vends?|vendons) combien (?:le|la|les|l|mon|ma|mes) \\w+|^(?:le |la |les |l )\\w+(?: \\w+){0,2} (?:je |on )(?:le |la |les |l )?vends? combien",
+      ],
+      [15, "prix (?:de |a la )?(?:vente|revient) (?:du|de la|de l|des|d un|d une) \\w+"],
+      [15, "a combien (?:je |on |nous )(?:vends?|vendons) (?:le|la|les|l|mon|ma|mes) \\w+"],
+      [
+        15,
         "(?:achete|paye|paie|achetons)s? (?:le|la|les|l|mon|ma|mes) (?!(?:equipe|personnel|salaires?|salaries?|loyer|serveurs?)(?= |$))\\w+ (?:\\w+ ){0,2}(?:a )?combien",
       ],
       [
@@ -839,6 +853,10 @@ export const INTENTIONS: readonly Intention[] = [
     page: "/achats",
     defaut: "mois",
     motifs: [
+      [
+        15,
+        "^(?:(?:montre|donne|affiche|voir)(?: moi| nous)? )?(?:toutes )?(?:les |mes |nos )?factures (?:de la |chez )\\w+",
+      ],
       [15, "produits? (?:\\w+ ){0,3}(?:achete|achetes|achat|achats) (?:le |les )?plus chere?s?"],
       [15, "(?:depense|achete) trop (?:en|de) \\w+"],
       [15, "(?:paye|achete|depense|regle)\\w* (?:\\w+ )?au (?:boucher|primeur|boulanger|poissonnier|fromager|caviste)"],
@@ -1100,6 +1118,10 @@ export const INTENTIONS: readonly Intention[] = [
     page: "/pointeuse",
     defaut: "mois",
     motifs: [
+      [
+        15,
+        "retards? (?:de |d )(?!(?:livraison|paiement|commande|reglement|facture|la |l |le |les |mon |mes |ma |du |des )\\w*)[a-z]{3,}",
+      ],
       [15, "(?:qui est|(?:employes?|salaries?|serveurs?) (?:est|sont)) en retard(?= |$)(?! (?:de |pour |sur ))"],
       [15, "qui (?:\\w+ ){0,6}(?:souvent|le plus|toujours) (?:\\w+ )?en retard"],
       [

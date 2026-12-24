@@ -16,6 +16,7 @@ import {
 } from "@/lib/auth/permissions";
 import { pluriel } from "@/lib/format/pluriel";
 import { publicHolidays } from "@/lib/forecast/calendar";
+import { SITES_MAX } from "@/lib/services/steering/ialtair-commun";
 import { DomainError, NotFoundError, isMalformedId } from "@/lib/errors";
 import { demandePluieEtVentes, INTENTION, INTENTIONS, lireQuestion, type IntentionId } from "@/lib/ialtair/intentions";
 import {
@@ -67,6 +68,9 @@ import {
   demandePlanningFait,
   demandePointages,
   motsPropres,
+  nomDeProduit,
+  prixDeRevientDemande,
+  prixDeVenteDemande,
   demandePrixCarte,
   demandeSignatures,
   demandeRepos,
@@ -103,7 +107,8 @@ import {
   smicDuJour,
   type Definition,
 } from "@/lib/ialtair/savoir";
-import { QUESTION_MAX, normaliser } from "@/lib/ialtair/texte";
+import { phraseLue, remplacer } from "@/lib/ialtair/noms";
+import { QUESTION_MAX, majuscule, normaliser } from "@/lib/ialtair/texte";
 import { relance, relire, type Relance } from "@/lib/ialtair/relance";
 import { enTexte, relireReponse, type Bloc, type Contexte, type Lien, type Reponse } from "@/lib/ialtair/reponse";
 import { pathHidden, type ModuleView } from "@/lib/modules/packs";
@@ -115,7 +120,7 @@ import { CONVERSATION_DAYS } from "@/lib/privacy/retention";
 import { todayParis } from "@/lib/web/scope";
 import { AI_DELETE_ACTION } from "@/lib/services/steering/ai-budget";
 import * as finance from "@/lib/services/steering/ialtair-finance";
-import { documentsQuiParlent, ventesDe, ventesDuService } from "@/lib/services/steering/ialtair-precision";
+import { documentsQuiParlent, prixDeVente, ventesDe, ventesDuService } from "@/lib/services/steering/ialtair-precision";
 import * as terrain from "@/lib/services/steering/ialtair-terrain";
 import * as achats from "@/lib/services/steering/ialtair-achats";
 import * as rh from "@/lib/services/steering/ialtair-rh";
@@ -143,6 +148,11 @@ export const PAR_JOUR = 300;
 const C = schema.aiConversations,
   M = schema.aiMessages;
 
+/** « Le café hier » : un produit et une période, sans autre mot. */
+function venduSeul(texte: string): string | null {
+  const [, nom, reste] = /^(?:et )?(?:le |la |les |l )?([a-z]{3,}) (.+)$/.exec(texte) ?? [];
+  return nom && reste && seulementPeriode(reste) ? nomDeProduit(nom) : null;
+}
 const REPONSEURS: Partial<Record<IntentionId, (d: DemandeVue) => Promise<Bloc | Bloc[]>>> = {
   ca: finance.ca,
   // « Combien de personnes demain midi ? » : les tables réservées, et non des ventes qui n'existent pas encore.
@@ -165,7 +175,7 @@ const REPONSEURS: Partial<Record<IntentionId, (d: DemandeVue) => Promise<Bloc | 
         ? presence.coutHoraire(d)
         : demandeCoutMoyen(d.texte)
           ? personne.coutMoyen(d)
-          : demandeHeuresSup(d.texte, d.periode !== null)
+          : demandeHeuresSup(d.texte, d.periode !== null || presence.supDe(d.texte))
             ? presence.heuresSup(d)
             : demandeHeures(d.texte)
               ? presence.heuresTravail(d)
@@ -196,7 +206,12 @@ const REPONSEURS: Partial<Record<IntentionId, (d: DemandeVue) => Promise<Bloc | 
               : terrain.achats(d),
   hausses: (d) =>
     demandeBaisses(d.texte) && !terrain.produitEnHausse(d.texte) ? achats.baisses(d) : terrain.hausses(d),
-  prix_produit: terrain.prixProduit,
+  // « Combien rapporte le café ? », « le café hier » : la carte, et non un prix d'achat.
+  prix_produit: (d) => {
+    if (platDemande(d.texte) && sujetOuvert(d, "plats")) return terrain.plats(d);
+    const vendu = d.periode && !terrain.produitDemande(d.texte) ? venduSeul(d.texte) : null;
+    return vendu && sujetOuvert(d, "ca") ? ventesDe(d, vendu, "article") : terrain.prixProduits(d);
+  },
   livraisons: terrain.livraisons,
   avoirs: terrain.avoirs,
   stock: (d) =>
@@ -710,7 +725,7 @@ const LIMITES: readonly { mots: RegExp; titre: string; texte: string; lien?: { h
     lien: { href: "/rh", label: "Ouvrir RH" },
   },
   {
-    mots: /(?<= |^)(?<!combien de jours (?:\w+ ){0,3})(?:horaires? d ouverture|quelle heure (?:\w+ ){0,2}(?:ferme|ouvre)(?: t)? (?:on|nous|le restaurant|le resto)|quelle heure (?:on|nous) (?:ferme|ouvre|fermons|ouvrons)|(?:suis je|je suis|on est|sommes nous|est on|restaurant est(?: il)?) (?:ouverts?|fermes?)|(?:ouverts?|fermes) (?:demain|aujourd|le|ce))(?= |$)/,
+    mots: /(?<= |^)(?<!combien de jours (?:\w+ ){0,3})(?:horaires? (?:d ouverture|de fermeture)|quelle heure (?:\w+ ){0,2}(?:ferme|ouvre)(?: t)? (?:on|nous|le restaurant|le resto)|quelle heure (?:on|nous) (?:ferme|ouvre|fermons|ouvrons)|(?:suis je|je suis|on est|sommes nous|est on|restaurant est(?: il)?) (?:ouverts?|fermes?)|(?:ouverts?|fermes) (?:demain|aujourd|le|ce))(?= |$)/,
     titre: "Ouvert ou fermé",
     texte: "Je ne lis pas vos jours et heures d'ouverture ici : je ne peux pas vous dire si vous êtes ouvert.",
   },
@@ -848,18 +863,44 @@ const EN_FACE: Partial<Record<PeriodeLue["nature"], string>> = {
   annee: "cette annee",
 };
 
+/** La question sans le nom entier des établissements : « Café Martin » ne désigne pas Lou Martin. */
+const sansSites = (texte: string, sites: readonly { name: string }[]): string =>
+  sites
+    .map((s) => normaliser(s.name))
+    .filter(Boolean)
+    .reduce((t, nom) => t.replaceAll(` ${nom} `, " "), ` ${texte} `)
+    .trim();
+
 /** L'établissement nommé dans la question (nom entier, ou mot qui n'appartient qu'à lui) ; retiré de la phrase lue. */
 export function trouverSite(
   texte: string,
   sites: readonly { id: string; name: string }[],
   suite = false,
-): { id: string | null; tous: boolean; texte: string } {
+): { id: string | null; tous: boolean; texte: string; plusieurs?: string[] } {
   if (/(?:tous|toutes) (?:les |mes )?(?:etablissements|restaurants|adresses)|(?:le |du )?groupe entier/.test(texte))
     return { id: null, tous: true, texte };
   const noms = sites.map((s) => ({ s, nom: normaliser(s.name) }));
   const entier = noms
     .filter((x) => x.nom && ` ${texte} `.includes(` ${x.nom} `))
     .sort((a, b) => b.nom.length - a.nom.length)[0];
+  // « CA du café contre la brasserie » : les deux noms demandent chaque adresse, et non la dernière nommée.
+  const deux = noms.filter((x) => x.nom && ` ${texte} `.includes(` ${x.nom} `));
+  if (deux.length > 1 && deux.every((x) => x === entier || !entier!.nom.includes(x.nom))) {
+    const sans = deux.reduce(
+      (t, x) => t.replace(new RegExp(` (?:(?:a|au|chez|de|du|pour|la|le|entre) )*${x.nom} `), " "),
+      ` ${texte} `,
+    );
+    const mots = sans
+      .replace(/ (?:contre|vs|ou|et|face a|par rapport a)(?= )/g, " ")
+      .split(" ")
+      .filter(Boolean);
+    return {
+      id: null,
+      tous: true,
+      texte: `${[...new Set(mots)].join(" ")} par restaurant`,
+      plusieurs: deux.map((x) => x.s.id),
+    };
+  }
   if (entier)
     return {
       id: entier.s.id,
@@ -870,6 +911,30 @@ export function trouverSite(
         .trim(),
     };
   if (sites.length < 2) return { id: null, tous: false, texte };
+  if (suite && /^et (?:pour )?(?:les deux|les trois|tous|toutes|en tout|au total|ensemble)$/.test(texte))
+    return { id: null, tous: true, texte: "et" };
+  // « Le café et la brasserie » : deux mots courants qui désignent chacun une seule adresse.
+  const [duo, a, b] =
+    /(?<= |^)([a-z]{3,}) (?:et|ou|contre|vs) (?:de |a |au |du |le |la |les |l )*([a-z]{3,})(?= |$)/.exec(texte) ?? [];
+  const portent = (w: string) => noms.filter((x) => x.nom.split(" ").includes(w));
+  const [x, y] = a && b ? [portent(a), portent(b)] : [[], []];
+  if (duo && x!.length === 1 && y!.length === 1 && x![0] !== y![0])
+    return {
+      id: null,
+      tous: true,
+      texte: `${texte
+        .replace(duo, " ")
+        .replace(/ (?:a|au|de|du|le|la|l)(?= {2}|$)/g, " ")
+        .replace(/ +/g, " ")
+        .trim()} par restaurant`,
+      plusieurs: [x![0]!.s.id, y![0]!.s.id],
+    };
+  // « La brasserie a fait combien hier ? » : avec l'article, le mot courant désigne l'adresse qui le porte, si elle est seule.
+  const nomme = /(?<= |^)(?:la|ma) (brasserie|cantine|pizzeria|creperie)|(?:le|au|du|mon) (bistrot|bistro)(?= |$)/.exec(
+    texte,
+  );
+  const porte = nomme ? noms.filter((x) => x.nom.split(" ").includes(nomme[1] ?? nomme[2]!)) : [];
+  if (porte.length === 1) return { id: porte[0]!.s.id, tous: false, texte };
   // « Et à la brasserie ? » après une réponse : un mot courant suffit s'il n'est que dans un seul nom.
   const lieu = suite ? /^et (?:a la|a l|au|a|pour la|pour le|la|le) ([a-z]{3,})$/.exec(texte)?.[1] : undefined;
   const vises = lieu ? noms.filter((x) => x.nom.split(" ").includes(lieu)) : [];
@@ -915,6 +980,13 @@ async function repondreSujet(id: IntentionId, d: DemandeVue): Promise<Bloc[]> {
     if (lieu) return [await ventesDe(d, lieu, "endroit")];
     if (service) return [await ventesDuService(d, service)];
   }
+  if (id === "prix_produit") {
+    const vente = prixDeVenteDemande(d.texte);
+    if (vente && sujetOuvert(d, "ca")) return [await prixDeVente(d, vente)];
+    const revient = prixDeRevientDemande(d.texte);
+    if (revient && sujetOuvert(d, "plats")) return [await terrain.plats({ ...d, texte: `marge sur le ${revient}` })];
+    if (/(?<= |^)prix de revient$/.test(d.texte) && sujetOuvert(d, "plats")) return [await achats.coutRecette(d)];
+  }
   const mots = id === "documents" ? documentDemande(d.texte) : null;
   if (mots) return [await documentsQuiParlent(d, mots)];
   const r = await REPONSEURS[id]!(d);
@@ -933,6 +1005,24 @@ const MEME_QUESTION: Partial<Record<IntentionId, string>> = {
   stock: "stock de",
   prix_produit: "prix du",
 };
+/** Sujets chiffrés sans tableau par adresse : « par restaurant » demande alors une réponse pour chacune. */
+const UN_PAR_SITE = new Set<IntentionId>([
+  "personnel",
+  "matiere",
+  "prime_cost",
+  "marge",
+  "resultat",
+  "achats",
+  "tva",
+  "paiements",
+  "ventes_detail",
+  "meilleures_ventes",
+  "prevision_ca",
+  "objectif",
+]);
+const QUEL_SITE = /(?<= |^)quel(?:le)?s? (?:restaurants?|etablissements?|sites?|adresses?)(?= |$)/;
+const PAR_SITE =
+  /(?<= |^)(?:par|chaque|dans chaque|de chaque|(?:de |dans |pour )?(?:mes|les|nos) (?:deux|trois|quatre)) (?:restaurants?|etablissements?|sites?|adresses?)(?= |$)/;
 const SUR_UNE_PERSONNE = new Set<IntentionId>(["equipe_jour", "absences", "personnel", "retards"]);
 const CHEZ_UN_FOURNISSEUR = new Set<IntentionId>(["achats", "a_payer", "livraisons"]);
 /** La question vise un produit, un endroit, un service, un canal ou un fournisseur, et non le total. */
@@ -1091,12 +1181,57 @@ export async function repondre(
 ): Promise<Reponse> {
   const today = todayParis(now);
   const tousSites = (await listEstablishments(ctx)).map((r) => ({ id: r.e.id, name: r.e.name }));
+  const personnes = await presence.personnesDites(
+    { ctx, ids: tousSites.map((s) => s.id), today },
+    sansSites(normaliser(brut), tousSites),
+    !!avant?.sujets.some((x) => SUR_UNE_PERSONNE.has(x)) && !!avant.precision,
+  );
+  // « Yaniss » : le nom de la fiche remplace celui qui a été écrit, et la réponse le dit.
+  if (personnes?.lus.length) brut = remplacer(normaliser(brut), personnes.lus);
   const site = trouverSite(normaliser(brut), tousSites, avant !== null);
   // « Pourquoi ? », « c'est trop ? », « montre-les » : la question ne se comprend qu'avec la réponse d'avant.
   const rel = avant
     ? (suiteDe(normaliser(site.texte || brut), avant) ?? relance(normaliser(site.texte || brut), avant.sujets))
     : null;
   let l = lireQuestion(rel?.genre === "autre" ? rel.question : site.texte || brut);
+  // « Yanis et Lou travaillent samedi ? » : deux noms et une date suffisent, même sans mot connu.
+  if (
+    personnes?.cites.length &&
+    !l.intentions.length &&
+    !rel &&
+    !(avant && l.suite) &&
+    (lirePeriode(l.texte, today) || /(?<= |^)(?:travail|boss|plannings?|horaires?|shifts?)/.test(l.texte))
+  )
+    l = { ...l, intentions: ["equipe_jour"], devine: false };
+  // « Contrat d'Alex » : son contrat, et non sa fiche.
+  if (personnes?.cites.length && !l.intentions.length && /(?<= |^)(?:contrats?|cdd|cdi)(?= |$)/.test(l.texte))
+    l = { ...l, intentions: ["documents"], devine: false };
+  // « Camille est dans quel restaurant ? » : son établissement, et non le CA de chacun.
+  if (
+    personnes?.cites.length &&
+    /(?<= |^)(?:est|travaille|bosse) (?:dans|a) quel(?:le)? (?:restaurant|etablissement|site|adresse)(?= |$)/.test(
+      l.texte,
+    )
+  )
+    l = { ...l, intentions: [], autres: [], devine: false };
+  // « Quel restaurant a la plus grosse masse salariale ? » : la masse salariale de chacun, et non leur CA.
+  const autreQueCa =
+    l.intentions[0] === "ca" && QUEL_SITE.test(l.texte)
+      ? lireQuestion(l.texte.replace(QUEL_SITE, " ")).intentions.find(
+          (x) => UN_PAR_SITE.has(x) && !VENTES_FILTRABLES.has(x),
+        )
+      : undefined;
+  if (autreQueCa) l = { ...l, intentions: [autreQueCa], devine: false };
+  // « Camille finit à quelle heure ? » : l'heure d'une personne, et non celle des ventes.
+  if (
+    personnes?.cites.length &&
+    ["ventes_detail", "ca"].includes(l.intentions[0]!) &&
+    /(?<= |^)(?:commence|finit|termine|arrive|part|embauche|debauche)(?= |$)/.test(l.texte)
+  )
+    l = { ...l, intentions: ["equipe_jour"], devine: false };
+  // « Le café ou la brasserie, lequel marche le mieux ? » : leurs ventes.
+  if (site.plusieurs && (!l.intentions.length || /(?<= |^)(?:lequel|laquelle|lesquels)(?= |$)/.test(l.texte)))
+    l = { ...l, intentions: ["ca"], devine: false };
   /** La question d'avant, reposée telle quelle. */
   const redite = rel && rel.genre !== "autre" ? (avant!.question ?? avant!.precision ?? "et") : null;
   if (rel && (rel.genre !== "autre" || rel.sujets))
@@ -1251,7 +1386,10 @@ export async function repondre(
     demandeRepos(l.texte) ||
     demandeReposDe(l.texte) ||
     demandeAlertesPlanning(l.texte) ||
-    demandeHeuresSup(l.texte, lirePeriode(l.texte, today) !== null)
+    demandeHeuresSup(
+      l.texte,
+      (!!personnes?.cites.length && presence.supDe(l.texte)) || lirePeriode(l.texte, today) !== null,
+    )
       ? null
       : regleDuTravail(l.texte, l.devine ? 0 : l.intentions.length);
   if (regle) {
@@ -1444,7 +1582,7 @@ export async function repondre(
     ? ["documents"]
     : heuresDUnePersonne(l.texte)
       ? ["personnel"]
-      : !l.intentions.length && quantiteVendue(l.texte)
+      : (!l.intentions.length || (l.devine && l.intentions[0] === "prix_produit")) && quantiteVendue(l.texte)
         ? ["ca"]
         : l.intentions;
   // « Combien hier ? », puis « quel plat a le mieux marché ? » ou « qui travaillait ? » : le passé parle du même jour.
@@ -1493,9 +1631,60 @@ export async function repondre(
   // « CA des desserts hier », puis « et la semaine dernière ? » : la seconde question porte toujours sur les desserts.
   const suiteAVenir = !!dAvant && (lirePeriode(dAvant, today)?.period.from ?? today) > today;
   const garde = reprend && !l.intentions.length && !precise(l.texte) ? (avant!.precision ?? null) : null;
-  const choisi = site.id ?? (site.tous ? null : reprend ? avant!.etablissement : null);
-  const sites = choisi && tousSites.some((s) => s.id === choisi) ? tousSites.filter((s) => s.id === choisi) : tousSites;
+  const choisi =
+    site.id ?? (site.tous ? null : reprend || (avant && !avant.sujets.length) ? avant!.etablissement : null);
+  const nommes = site.plusieurs;
+  const sites = nommes
+    ? tousSites.filter((s) => nommes.includes(s.id))
+    : choisi && tousSites.some((s) => s.id === choisi)
+      ? tousSites.filter((s) => s.id === choisi)
+      : tousSites;
 
+  if (personnes?.inconnu && (!sujets.length || sujets.some((x) => SUR_UNE_PERSONNE.has(x))))
+    return refuser(
+      bloc({
+        sujet: "incompris",
+        titre: "Personne introuvable",
+        texte: `Je ne trouve personne du nom de « ${majuscule(personnes.inconnu)} » dans votre équipe.`,
+        liens: pathHidden("/equipe", vue.view) ? [] : [{ href: "/equipe", label: "Ouvrir l'équipe" }],
+      }),
+      [],
+    );
+  if (!sujets.length && personnes?.cites.length && !pathHidden("/equipe", vue.view))
+    return fin(
+      [
+        bloc({
+          sujet: "page",
+          titre: personnes.cites.map(presence.nomDe).join(", "),
+          texte: personnes.cites
+            .map(
+              (e) =>
+                `${presence.nomDe(e)} est dans votre équipe (${[e.team, ...(tousSites.length > 1 ? tousSites.filter((s) => s.id === e.establishmentId).map((s) => s.name) : [])].join(", ")}).`,
+            )
+            .join(" "),
+          certitude: "sure",
+          liens: personnes.cites
+            .slice(0, 4)
+            .map((e) => ({ href: `/equipe/${e.id}`, label: `Fiche de ${presence.nomDe(e)}` })),
+          aSavoir: personnes.lus.map(phraseLue),
+        }),
+      ],
+      personnes.cites.slice(0, 1).flatMap((e) => [`Planning de ${e.firstName}`, `Congés de ${e.firstName}`]),
+    );
+  // « Le café du port » : un établissement seul. La suite de la conversation porte sur lui.
+  if (!sujets.length && site.id && !motsUtiles(sansSites(normaliser(brut), tousSites)))
+    return fin(
+      [
+        bloc({
+          sujet: "incompris",
+          titre: tousSites.find((s) => s.id === site.id)!.name,
+          texte: "Que voulez-vous savoir sur cet établissement ? Vos prochaines questions porteront sur lui.",
+          certitude: "sure",
+        }),
+      ],
+      propose(),
+      { sujets: [], periode: null, precision: null, question: null, etablissement: site.id },
+    );
   if (!sujets.length) {
     const trouvees = pages(motsUtiles(l.texte));
     return fin(
@@ -1582,7 +1771,7 @@ export async function repondre(
           ];
         const periode = lire(ecritPeriode, id);
         try {
-          const lus = await repondreSujet(id, {
+          const demande: DemandeVue = {
             ctx,
             sites,
             ids: sites.map((s) => s.id),
@@ -1596,7 +1785,20 @@ export async function repondre(
             packs: vue.view.packs,
             view: vue.view,
             isDemo: vue.isDemo,
-          });
+            ...(personnes?.lus.length ? { lus: personnes.lus } : {}),
+            ...(personnes?.absents.length ? { absents: personnes.absents } : {}),
+          };
+          // « La masse salariale par restaurant » : une réponse pour chacun, et non le total en silence.
+          const separes =
+            (UN_PAR_SITE.has(id) || (id === "ca" && produitsVendus(l.texte).length > 0)) &&
+            sites.length > 1 &&
+            sites.length <= SITES_MAX &&
+            (PAR_SITE.test(l.texte) || QUEL_SITE.test(l.texte))
+              ? sites
+              : null;
+          const lus = separes
+            ? (await Promise.all(separes.map((s) => repondreSujet(id, { ...demande, sites: [s], ids: [s.id] })))).flat()
+            : await repondreSujet(id, demande);
           return rel ? lus.map((b) => relire(b, rel.genre)) : lus;
         } catch (e) {
           if (e instanceof PermissionDeniedError)

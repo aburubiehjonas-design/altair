@@ -5,7 +5,7 @@ import { D, Money, formatEUR, toDecimal } from "@/lib/finance";
 import { assertPermission, hasPermission } from "@/lib/auth/permissions";
 import { absencesDe } from "@/lib/services/steering/ialtair-presence";
 import { pluriel } from "@/lib/format/pluriel";
-import { normaliser } from "@/lib/ialtair/texte";
+import { majuscule, normaliser } from "@/lib/ialtair/texte";
 import { addDaysIso, weekOf } from "@/lib/reports/period";
 import { lirePeriode, nbJours, nomJour, type PeriodeLue } from "@/lib/ialtair/periode";
 import { chiffre, evolution, heures, minuscule, type Bloc, type Constat } from "@/lib/ialtair/reponse";
@@ -17,9 +17,11 @@ import {
   correspond,
   lieuDemande,
   momentDemande,
+  motsPropres,
   nomDeProduit,
   platDemande,
 } from "@/lib/ialtair/precision";
+import { estFamille, ligneCorrespond } from "@/lib/ialtair/filtres";
 import { MOMENTS, travailleAu } from "@/lib/ialtair/regles";
 import type { TodoLevel } from "@/lib/home/todo";
 import { absenceLabel } from "@/lib/team/planning";
@@ -43,6 +45,7 @@ import { adminBoard, toHandle } from "@/lib/services/administratif/administratif
 import { listDocuments } from "@/lib/services/finance/business-docs";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import {
+  nomsDuCatalogue,
   achatsFiltres,
   filtreAchats,
   fournisseurInconnu,
@@ -50,6 +53,7 @@ import {
 } from "@/lib/services/steering/ialtair-achats";
 import { homeTodo } from "@/lib/services/steering/home-todo";
 import {
+  avecNomsProches,
   avecSite,
   LIGNES_MAX,
   SITES_MAX,
@@ -87,7 +91,7 @@ const nonLus = (d: Demande) =>
 
 export const achats: Reponseur = async (d) => {
   const filtre = await filtreAchats(d);
-  if (filtre) return achatsFiltres(d, filtre);
+  if (filtre) return achatsFiltres(filtre.lus ? { ...d, lus: filtre.lus } : d, filtre);
   const p = periodeDe(d, "achats");
   const c = references(d, p);
   const [r, avant] = await Promise.all([
@@ -195,19 +199,28 @@ export const hausses: Reponseur = async (d) => {
 /** Le produit nommé dans « prix du saumon » ou « combien coûte le beurre la semaine dernière ». */
 export function produitDemande(texte: string): string | null {
   const m =
-    /(?:prix|tarif)(?: d achat)? (?:du|de la|de l|des|d un|d une|de|d) (.+)$|(?:combien (?:coute(?:nt)?|coutai(?:t|ent)|valai(?:t|ent))|a combien (?:est|sont|etai(?:t|ent)))(?: (?:le|la|les|l|un|une))? (.+)$|(?:moins cher|meilleur prix)(?: pour| sur| du| de la| des| de)?(?: le| la| les| l)? (.+)$/.exec(
+    /(?:prix|tarif)(?: d achat)? (?:du|de la|de l|des|d un|d une|de|d) (.+)$|(?:combien (?:(?:me |nous )?coute(?:nt)?|coutai(?:t|ent)|valai(?:t|ent))|a combien (?:est|sont|etai(?:t|ent)))(?: (?:le|la|les|l|un|une))? (.+)$|(?:moins cher|meilleur prix)(?: pour| sur| du| de la| des| de)?(?: le| la| les| l)? (.+)$/.exec(
       texte,
     );
   // « La viande coûte combien ? », « chez qui j'achète la farine ? » : le produit est ailleurs dans la phrase.
   const n = m
     ? null
-    : (/^(?:et )?(?:le |la |les |l )(.+?) (?:coute(?:nt)?|valent|vaut|est a|sont a) combien(?= |$)/.exec(texte) ??
+    : (/^(?:et )?(?:le |la |les |l )(.+?) (?:ca )?(?:coute(?:nt)?|valent|vaut|est a|sont a) combien(?= |$)/.exec(
+        texte,
+      ) ??
       /(?<= |^)(?:chez qui|a qui|ou) (?:est ce que )?(?:je |j |on )(?:\w+ ){0,2}(?:achete|prends?|commande)(?: t on| je)? (?:du |de la |de l |des |le |la |les |l )(.+)$/.exec(
         texte,
       ));
+  // « Prix farine » : sans article, le produit suit directement.
+  const colle = /^(?:le |les )?(?:prix|tarif) ([a-z].+)$/.exec(texte)?.[1];
+  const direct =
+    colle && motsPropres(colle.split(" ")[0]!).length ? colle : (/^(.+?) (?:quel )?prix$/.exec(texte)?.[1] ?? null);
+  // « Combien je paye la farine ? »
+  const paye = /(?<= |^)combien (?:je |on |nous )(?:paye|paie|achete)s? (?:le |la |les |l |mon |ma |mes )(.+)$/;
   // « J'achète le beurre à combien ? »
   const achete = /(?<= |^)(?:achete|paye|paie|achetons)s? (?:le |la |les |l |mon |ma |mes )(.+?) (?:a )?combien(?= |$)/;
-  const brut = m?.[1] ?? m?.[2] ?? m?.[3] ?? n?.[1] ?? (m ? null : achete.exec(texte)?.[1]);
+  const brut =
+    m?.[1] ?? m?.[2] ?? m?.[3] ?? n?.[1] ?? (m ? null : (achete.exec(texte)?.[1] ?? paye.exec(texte)?.[1] ?? direct));
   if (!brut) return null;
   const net = brut
     .replace(/^(?:kilos?|kg|litres?|pieces?|bouteilles?|prix) (?:de |du |d |des |de la |de l )/, "")
@@ -218,6 +231,14 @@ export function produitDemande(texte: string): string | null {
     )
     .trim();
   return net.length >= 2 ? net : null;
+}
+
+/** « Le beurre et la farine coûtent combien ? » : un prix pour chacun, au plus trois. */
+export async function prixProduits(d: Demande): Promise<Bloc[]> {
+  const noms = (produitDemande(d.texte) ?? "").split(/ (?:et|ou) (?:du |de la |de l |des |le |la |les |l )/);
+  return noms.length > 1
+    ? Promise.all(noms.slice(0, 3).map((n) => prixProduit({ ...d, texte: `prix du ${n}` })))
+    : [await prixProduit(d)];
 }
 
 export const prixProduit: Reponseur = async (d) => {
@@ -247,6 +268,24 @@ export const prixProduit: Reponseur = async (d) => {
     )
     .orderBy(asc(sql`length(${I.name})`), asc(I.name))
     .limit(4);
+  if (!items.length) {
+    const proche = avecNomsProches(d, nom, await nomsDuCatalogue(d));
+    if (proche) return prixProduit(proche);
+    // « Prix de la viande » : la famille, retrouvée par le nom de ses produits.
+    if (estFamille(nom)) {
+      const siens = (await nomsDuCatalogue(d)).filter((n) =>
+        ligneCorrespond({ nom: n, famille: null, categorie: "" }, nom),
+      );
+      if (siens.length)
+        return blocChiffres("prix_produit", d, null, {
+          ...base,
+          titre: `Prix : ${nom}`,
+          texte: `« ${majuscule(nom)} » est une famille : ${pluriel(siens.length, "produit")} dans votre catalogue. Demandez le prix de l'un d'eux.`,
+          points: siens.slice(0, LIGNES_MAX),
+          certitude: "partielle",
+        });
+    }
+  }
   if (!items.length)
     return blocChiffres("prix_produit", d, null, {
       ...base,
@@ -310,6 +349,7 @@ const ETAT = { en_retard: "En retard", aujourdhui: "Aujourd'hui", a_venir: "À v
 export const livraisons: Reponseur = async (d) => {
   const [{ days, stale }, filtre] = await Promise.all([receptionsByDate(d.ctx, d.ids, d.now), filtreAchats(d)]);
   if (filtre?.inconnu) return fournisseurInconnu("livraisons", d, filtre.inconnu);
+  if (filtre?.lus) d = { ...d, lus: filtre.lus };
   const chez = filtre?.fournisseurs ?? [];
   const p = d.periode;
   // « J'ai reçu quoi aujourd'hui ? » : les commandes réceptionnées, gardées 14 jours par la page.

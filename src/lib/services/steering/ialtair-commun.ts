@@ -3,6 +3,7 @@
  * chiffre, mêmes droits (`assertPermission` et contrôle d'établissement sont dans ces services).
  */
 import { majuscule, normaliser } from "@/lib/ialtair/texte";
+import { nomsProches, phraseLue, remplacer, type NomLu } from "@/lib/ialtair/noms";
 import type { AccessContext } from "@/lib/auth/permissions";
 import { D, toDecimal, type Figure, type Period } from "@/lib/finance";
 import { comparaisons, nbJours, periodeParDefaut, periodeTexte, type PeriodeLue } from "@/lib/ialtair/periode";
@@ -33,6 +34,15 @@ export interface Demande {
   contre: PeriodeLue | null;
   packs: readonly PackCode[];
   isDemo: boolean;
+  /** Noms mal écrits repris sur ceux de l'établissement : dits dans la réponse. */
+  lus?: readonly NomLu[];
+  /** Personnes nommées que l'équipe ne connaît pas, à côté d'autres qu'elle connaît. */
+  absents?: readonly string[];
+}
+/** La même demande, avec les noms de la question repris sur ceux qui existent ; `null` si aucun ne ressemble. */
+export function avecNomsProches(d: Demande, mots: string, noms: readonly string[]): Demande | null {
+  const lus = d.lus?.length ? [] : nomsProches(mots, noms);
+  return lus.length ? { ...d, lus, texte: remplacer(d.texte, lus), ecrit: remplacer(d.ecrit, lus) } : null;
 }
 export type Reponseur = (d: Demande) => Promise<Bloc>;
 
@@ -82,6 +92,8 @@ export function blocChiffres(
     certitude: certitudeDe(figures),
     ...b,
     aSavoir: [
+      ...(d.lus ?? []).map(phraseLue),
+      ...(d.absents ?? []).map((n) => `Je ne trouve personne du nom de « ${majuscule(n)} » dans votre équipe.`),
       ...(p?.parDefaut ? [`Pas de période dans votre question : j'ai pris ${p.dit}.`] : []),
       ...(p?.enCours && nbJours(p.entiere) > 1 && p.period.to < d.today
         ? ["Période en cours : calcul arrêté à hier soir, comparé à la même durée."]
