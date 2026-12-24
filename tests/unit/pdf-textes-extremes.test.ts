@@ -6,7 +6,7 @@ import { renderPdf } from "@/lib/documents/pdf";
 import { renderPlanningPdf } from "@/lib/team/planning-pdf";
 import { renderPresenceSheetPdf } from "@/lib/team/presence-sheet-pdf";
 import { renderKitchenLabelsPdf } from "@/lib/haccp/label-pdf";
-import { renderPosters } from "@/lib/compliance/posting-pdf";
+import { renderPosters, wrap } from "@/lib/compliance/posting-pdf";
 import { renderOrderPdf } from "@/lib/purchasing/order-pdf";
 import { renderExportPdf } from "@/lib/purchasing/mercuriale-export";
 import { emergencyPdf } from "@/lib/administratif/emergency-pdf";
@@ -214,5 +214,15 @@ describe("textes longs entiers et lisibles à l'impression", () => {
       updatedOn: null,
     });
     expect(await read(b)).toContain(`Présenter les boissons et le plat ${timing}`);
+  });
+});
+
+describe("affiche : une adresse de site plus large que la feuille (C05-070)", () => {
+  it("est coupée à la largeur, sans perdre une lettre", async () => {
+    const font = await (await PDFDocument.create()).embedFont(StandardFonts.Helvetica);
+    const url = `https://mediation-fictive.example/${"saisine-du-mediateur-".repeat(6)}formulaire`;
+    const lines = wrap(`Site : ${url} puis courrier`, font, 17, 499);
+    for (const l of lines) expect(font.widthOfTextAtSize(l, 17)).toBeLessThanOrEqual(499);
+    expect(lines.join("").replace(/ /g, "")).toBe(`Site:${url}puiscourrier`);
   });
 });
