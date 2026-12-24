@@ -145,7 +145,7 @@ describe("Mon espace : saisies refusées avec un message clair", () => {
     });
     expect(await requestMyAbsenceAction(null as never, form({ kind: "inconnu" }))).toMatchObject({ status: "error" });
     expect(await cancelMyRequestAction(null as never, form({ id: "x" }))).toMatchObject({
-      message: "Demande introuvable.",
+      message: expect.stringContaining("Demande introuvable."),
     });
     expect(await signMyPeriodAction(null as never, form({ periode: "x" }))).toMatchObject({ status: "error" });
     expect(await saveMySignatureAction(null as never, form({}))).toMatchObject({ status: "error" });

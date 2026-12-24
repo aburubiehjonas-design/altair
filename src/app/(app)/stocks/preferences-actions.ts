@@ -37,6 +37,6 @@ export async function saveStockPreferencesAction(_p: FormState, f: FormData): Pr
     if (e instanceof TheoreticalStockError || e instanceof PermissionDeniedError)
       return { status: "error", message: e.message };
     console.error("[stocks/preferences]", e);
-    return { status: "error", message: "Erreur technique : rien n'a été enregistré." };
+    return { status: "error", message: "Erreur technique : rien n'a été enregistré. Réessayez dans un instant." };
   }
 }

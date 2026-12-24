@@ -608,7 +608,9 @@ export async function savePennylaneToken(
   if (!/^[\w.~+/=-]{20,500}$/.test(token))
     throw new PennylaneError("Jeton Pennylane invalide : copiez-le en entier, sans espace.");
   if (!encryptionAvailable())
-    throw new PennylaneError("Chiffrement indisponible sur le serveur : enregistrement refusé.");
+    throw new PennylaneError(
+      "Rien n'a été enregistré : la protection des mots de passe est arrêtée. Prévenez ALTAIR depuis l'aide.",
+    );
   const existing = await connection(ctx, establishmentId, dbx);
   const old = existing?.secretEnc && existing.status !== "disabled" ? (existing.publicConfig as PennylaneConfig) : null;
   if (old?.companyId) {

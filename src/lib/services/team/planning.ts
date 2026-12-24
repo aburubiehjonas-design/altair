@@ -87,8 +87,8 @@ type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
 const isUuid = (v: string) => z.string().uuid().safeParse(v).success;
 const isoDate = z
   .string()
-  .regex(/^\d{4}-\d{2}-\d{2}$/, "Date invalide")
-  .refine(isCalendarDay, "Date invalide");
+  .regex(/^\d{4}-\d{2}-\d{2}$/, "Date incomplète : choisissez le jour, le mois et l'année.")
+  .refine(isCalendarDay, "Date incomplète : choisissez le jour, le mois et l'année.");
 const time = z.string().regex(TIME_RE, "Heure au format HH:MM");
 
 export const shiftSchema = z

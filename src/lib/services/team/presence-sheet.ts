@@ -163,7 +163,7 @@ export async function presenceSheet(
 ): Promise<PresenceSheet> {
   assertPermission(ctx, "team.view");
   const est = await requireEstablishment(ctx, establishmentId, dbx);
-  if (!isCalendarDay(anchor)) throw new Error("Date invalide");
+  if (!isCalendarDay(anchor)) throw new Error("Date incomplète : choisissez le jour, le mois et l'année.");
   const { start, end } = presenceBounds(view, anchor);
   const today = serviceDay(now);
   const canSeeProof = hasPermission(ctx, "clock.manage");

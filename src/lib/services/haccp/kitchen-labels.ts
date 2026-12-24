@@ -252,14 +252,17 @@ export const printLabelSchema = z.object({
     .optional()
     .nullable()
     .transform((v) => v || null)
-    .refine((v) => v === null || isCalendarDay(v), "Date invalide"),
+    .refine((v) => v === null || isCalendarDay(v), "Date incomplète : choisissez le jour, le mois et l'année."),
   days: optDays(90),
   originalDlc: z
     .string()
     .optional()
     .nullable()
     .transform((v) => v || null)
-    .refine((v) => v === null || isCalendarDay(v), "Date d'origine invalide"),
+    .refine(
+      (v) => v === null || isCalendarDay(v),
+      "Date d'origine incomplète : choisissez le jour, le mois et l'année.",
+    ),
   /** Nature de la date d'origine (v0.399) : DLC (par défaut) ou DDM. */
   originalDateKind: z
     .string()

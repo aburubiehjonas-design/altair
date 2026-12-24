@@ -16,7 +16,7 @@ function fail(e: unknown): FormState {
   if (e instanceof GroupBookingError || e instanceof LeadError || e instanceof PermissionDeniedError)
     return { status: "error", message: e.message };
   console.error("[groupes]", e instanceof Error ? e.message : e);
-  return { status: "error", message: "Erreur technique : rien n'a été changé." };
+  return { status: "error", message: "Erreur technique : rien n'a été changé. Réessayez dans un instant." };
 }
 const done = (s: { created: number; updated: number; cancelled: number; skipped: { ref: string; reason: string }[] }) =>
   `Lecture faite : ${pluriel(s.created, "nouveau", "nouveaux")}, ${pluriel(s.updated, "modifié")}, ${pluriel(s.cancelled, "annulé")}.${s.skipped.length ? ` ${pluriel(s.skipped.length, "ligne illisible")} : ${[...new Set(s.skipped.map((x) => x.reason))].slice(0, 2).join(", ")}.` : ""}`;

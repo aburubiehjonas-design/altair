@@ -79,8 +79,8 @@ export const reviewSchema = z.object({
   }),
   reviewedOn: z
     .string()
-    .regex(/^\d{4}-\d{2}-\d{2}$/, "Date invalide")
-    .refine(isCalendarDay, "Date invalide"),
+    .regex(/^\d{4}-\d{2}-\d{2}$/, "Date incomplète : choisissez le jour, le mois et l'année.")
+    .refine(isCalendarDay, "Date incomplète : choisissez le jour, le mois et l'année."),
   rating: z
     .union([z.number(), z.string()])
     .transform((v) => Number(v))
@@ -888,7 +888,8 @@ export function comparisonPeriod(
   if (opts.from || opts.to) {
     const from = opts.from ?? "",
       to = opts.to ?? "";
-    if (!isIsoDay(from) || !isIsoDay(to)) throw new ReviewError("Période invalide (dates AAAA-MM-JJ).");
+    if (!isIsoDay(from) || !isIsoDay(to))
+      throw new ReviewError("Période incomplète : choisissez une date de début et une date de fin.");
     if (from > to) throw new ReviewError("Période invalide : la date de début est après la date de fin.");
     if (Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`) > 1096 * 86_400_000)
       throw new ReviewError("Période trop longue (3 ans au plus).");

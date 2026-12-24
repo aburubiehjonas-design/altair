@@ -74,7 +74,7 @@ function toError(e: unknown): FormState {
   if (e instanceof HaccpError || e instanceof PermissionDeniedError || e instanceof PurchaseError)
     return { status: "error", message: e.message };
   console.error("[haccp]", e);
-  return { status: "error", message: "Erreur technique : rien n'a été enregistré." };
+  return { status: "error", message: "Erreur technique : rien n'a été enregistré. Réessayez dans un instant." };
 }
 const str = (f: FormData, k: string) => String(f.get(k) ?? "");
 
@@ -101,7 +101,7 @@ export async function submitRoundAction(
     const f = toError(e);
     return {
       ok: false,
-      retry: f.message === "Erreur technique : rien n'a été enregistré.",
+      retry: f.message === "Erreur technique : rien n'a été enregistré. Réessayez dans un instant.",
       message: f.message ?? "Envoi impossible.",
     };
   }
@@ -168,7 +168,7 @@ export async function syncOfflineReadingsAction(batch: OfflineBatch): Promise<Of
     const f = toError(e);
     return {
       ok: false,
-      retry: f.message === "Erreur technique : rien n'a été enregistré.",
+      retry: f.message === "Erreur technique : rien n'a été enregistré. Réessayez dans un instant.",
       message: f.message ?? "Envoi impossible.",
     };
   }
@@ -236,7 +236,7 @@ export async function syncOfflineHaccpAction(item: OfflineAction, sentAt?: strin
     const f = toError(e);
     return {
       ok: false,
-      retry: f.message === "Erreur technique : rien n'a été enregistré.",
+      retry: f.message === "Erreur technique : rien n'a été enregistré. Réessayez dans un instant.",
       message: f.message ?? "Envoi impossible.",
     };
   }

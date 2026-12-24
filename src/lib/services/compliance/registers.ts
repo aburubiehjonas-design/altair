@@ -39,8 +39,8 @@ export class RegisterError extends DomainError {}
 const isUuid = (v: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
 const isoDate = z
   .string()
-  .regex(/^\d{4}-\d{2}-\d{2}$/, "Date invalide (AAAA-MM-JJ)")
-  .refine(isCalendarDay, "Date invalide (AAAA-MM-JJ)");
+  .regex(/^\d{4}-\d{2}-\d{2}$/, "Date incomplète : choisissez le jour, le mois et l'année.")
+  .refine(isCalendarDay, "Date incomplète : choisissez le jour, le mois et l'année.");
 const optText = (max: number) =>
   z
     .string()
@@ -66,7 +66,7 @@ const optDate = z
   .optional()
   .nullable()
   .transform((v) => v || null)
-  .refine((v) => v === null || isCalendarDay(v), "Date invalide (AAAA-MM-JJ)");
+  .refine((v) => v === null || isCalendarDay(v), "Date incomplète : choisissez le jour, le mois et l'année.");
 
 export const registerEntrySchema = z.object({
   establishmentId: z.string().uuid("Établissement obligatoire"),

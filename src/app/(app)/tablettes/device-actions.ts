@@ -39,7 +39,7 @@ function errorMessage(e: unknown, tag: string) {
   if (e instanceof ZodError) return [...new Set(e.issues.map((i) => i.message))].slice(0, 3).join(" · ");
   if (e instanceof TabletError || e instanceof PermissionDeniedError) return e.message;
   console.error(`[appareils:${tag}]`, e);
-  return "Erreur technique : rien n'a été enregistré.";
+  return "Erreur technique : rien n'a été enregistré. Réessayez dans un instant.";
 }
 
 /** Gestionnaire connecté avec son compte : un appareil appairé ne crée ni ne retire d'appareil. */

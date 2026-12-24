@@ -30,7 +30,7 @@ function fail(e: unknown): FormState {
   if (e instanceof GooglePostError || e instanceof PermissionDeniedError)
     return { status: "error", message: e.message };
   console.error("[actualités Google]", e instanceof Error ? e.name : "erreur");
-  return { status: "error", message: "Erreur technique : rien n'a été enregistré." };
+  return { status: "error", message: "Erreur technique : rien n'a été enregistré. Réessayez dans un instant." };
 }
 const done = (message: string): FormState => {
   revalidatePath("/reputation", "layout");

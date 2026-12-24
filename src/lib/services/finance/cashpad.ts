@@ -189,7 +189,9 @@ export async function saveCashpadAccess(
   if (!keep && !validToken(token))
     throw new CashpadError("Clé API Cashpad invalide : copiez-la en entier, sans espace.");
   if (!encryptionAvailable())
-    throw new CashpadError("Chiffrement indisponible sur le serveur : enregistrement refusé.");
+    throw new CashpadError(
+      "Rien n'a été enregistré : la protection des mots de passe est arrêtée. Prévenez ALTAIR depuis l'aide.",
+    );
   const old = cfgOf(existing);
   // Autre installation : on repart de zéro (curseur, unité, journal).
   const same = old.installationId === installationId && old.baseUrl === baseUrl;

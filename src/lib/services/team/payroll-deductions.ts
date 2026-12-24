@@ -76,7 +76,10 @@ export const deductionSchema = z
     creditor: optText(160),
     note: optText(500),
     /** Acompte déjà remis : date du versement. Vide : accordé, à verser depuis RH › Acomptes. */
-    paidOn: optText(10).refine((v) => v === null || isCalendarDay(v), "Date de versement invalide"),
+    paidOn: optText(10).refine(
+      (v) => v === null || isCalendarDay(v),
+      "Date de versement incomplète : choisissez le jour, le mois et l'année.",
+    ),
   })
   .superRefine((d, ctx) => {
     if (d.kind === "saisie" && !d.creditor)
@@ -354,7 +357,8 @@ export async function deleteDeduction(ctx: AccessContext, id: string, dbx: DB = 
 export async function markAdvancePaid(ctx: AccessContext, id: string, paidOn: string | null, dbx: DB = defaultDb) {
   assertPermission(ctx, "team.sensitive");
   if (!isUuid(id)) throw new PayrollDeductionError("Acompte introuvable.", { code: "introuvable" });
-  if (paidOn !== null && !isCalendarDay(paidOn)) throw new PayrollDeductionError("Date de versement invalide.");
+  if (paidOn !== null && !isCalendarDay(paidOn))
+    throw new PayrollDeductionError("Date de versement incomplète : choisissez le jour, le mois et l'année.");
   const T = schema.payrollDeductions;
   const [r] = await dbx
     .select()

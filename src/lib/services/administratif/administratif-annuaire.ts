@@ -39,7 +39,10 @@ export const contactSchema = z
     contactName: opt(80, "Interlocuteur"),
     phone: opt(30, "Téléphone"),
     email: z
-      .union([z.literal(""), z.string().trim().toLowerCase().email("E-mail invalide.").max(160)])
+      .union([
+        z.literal(""),
+        z.string().trim().toLowerCase().email("Adresse e-mail incomplète ou mal écrite (ex. nom@exemple.fr).").max(160),
+      ])
       .nullish()
       .transform((v) => v || null),
     siret: opt(20, "SIRET"),

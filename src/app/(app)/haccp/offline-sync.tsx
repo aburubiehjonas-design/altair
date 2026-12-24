@@ -63,7 +63,7 @@ export function keepOffline(a: OfflineAction): boolean {
 }
 
 /** Message d'échec technique du serveur (rien d'enregistré) : la saisie peut être gardée sur l'appareil. */
-export const TECHNICAL_FAILURE = "Erreur technique : rien n'a été enregistré.";
+export const TECHNICAL_FAILURE = "Erreur technique : rien n'a été enregistré. Réessayez dans un instant.";
 
 /**
  * Tour 11 HACCP (v0.874) : Wi-Fi affiché sans Internet, l'envoi restait en suspens plusieurs minutes (bouton bloqué sur

@@ -25,7 +25,7 @@ async function run(fn: (ctx: Awaited<ReturnType<typeof requirePage>>["ctx"]) => 
     if (e instanceof PayrollDeductionError || e instanceof PermissionDeniedError)
       return { status: "error", message: e.message };
     console.error("[paie:acomptes]", e);
-    return { status: "error", message: "Erreur technique : rien n'a été enregistré." };
+    return { status: "error", message: "Erreur technique : rien n'a été enregistré. Réessayez dans un instant." };
   }
   revalidatePath("/pointeuse/paie");
   revalidatePath("/rh/acomptes");

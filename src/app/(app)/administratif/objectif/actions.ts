@@ -31,7 +31,7 @@ async function run(
     if (e instanceof ZodError) return { status: "error", message: e.issues[0]?.message ?? "Saisie invalide." };
     if (e instanceof DomainError || e instanceof PermissionDeniedError) return { status: "error", message: e.message };
     console.error("[administratif objectif]", e);
-    return { status: "error", message: "Erreur technique : rien n'a été enregistré." };
+    return { status: "error", message: "Erreur technique : rien n'a été enregistré. Réessayez dans un instant." };
   }
 }
 

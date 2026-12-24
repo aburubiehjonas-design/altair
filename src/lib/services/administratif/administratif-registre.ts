@@ -222,7 +222,7 @@ const deviceSchema = z.object({
     .string()
     .nullish()
     .transform((v) => v || null)
-    .refine((v) => v === null || isCalendarDay(v), "Date invalide."),
+    .refine((v) => v === null || isCalendarDay(v), "Date incomplète : choisissez le jour, le mois et l'année."),
 });
 
 export async function addSafetyDevice(ctx: AccessContext, input: z.input<typeof deviceSchema>, dbx: DB = defaultDb) {
@@ -317,8 +317,12 @@ const accidentSchema = z.object({
     .transform((v) => v || null)
     .refine((v) => v === null || uuid.safeParse(v).success, "Salarié invalide."),
   personName: opt(160, "Nom"),
-  occurredOn: z.string().refine(isCalendarDay, "Date de l'accident invalide."),
-  occurredTime: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Heure de l'accident invalide."),
+  occurredOn: z
+    .string()
+    .refine(isCalendarDay, "Date de l'accident incomplète : choisissez le jour, le mois et l'année."),
+  occurredTime: z
+    .string()
+    .regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Heure de l'accident incomplète : écrivez-la comme 14:30."),
   place: must(160, "Lieu"),
   circumstances: must(1000, "Circonstances"),
   injury: must(500, "Blessure"),

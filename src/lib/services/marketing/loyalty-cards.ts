@@ -119,7 +119,7 @@ export const signupSchema = z
       .optional()
       .nullable()
       .transform((v) => v || null)
-      .pipe(z.string().email("E-mail invalide").nullable()),
+      .pipe(z.string().email("Adresse e-mail incomplète ou mal écrite (ex. nom@exemple.fr).").nullable()),
     phone: z
       .string()
       .trim()

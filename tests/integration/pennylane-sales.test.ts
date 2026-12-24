@@ -183,7 +183,7 @@ describe("Pennylane dans ALTAIR, lot 4 : ventes", () => {
       if (init.method === "POST" && url.includes("/customer_invoices")) throw new Error("connexion coupée");
       return fake(url, init);
     };
-    await expect(createCustomerInvoiceInPennylane(A.ctx, est, inv, db, cut)).rejects.toThrow(/injoignable/);
+    await expect(createCustomerInvoiceInPennylane(A.ctx, est, inv, db, cut)).rejects.toThrow(/ne répond pas/);
     await expect(createCustomerInvoiceInPennylane(A.ctx, est, inv, db, fake)).rejects.toThrow(
       /peut-être déjà chez Pennylane/,
     );

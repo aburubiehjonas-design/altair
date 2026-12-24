@@ -24,8 +24,8 @@ export const PARTNER_STATES = ["confirmee", "en_attente", "annulee", "no_show"] 
 
 const isoDay = z
   .string()
-  .regex(/^\d{4}-\d{2}-\d{2}$/, "Date AAAA-MM-JJ attendue")
-  .refine(isCalendarDay, "Date AAAA-MM-JJ attendue")
+  .regex(/^\d{4}-\d{2}-\d{2}$/, "Date illisible (attendu par exemple 31/12/2026)")
+  .refine(isCalendarDay, "Date illisible (attendu par exemple 31/12/2026)")
   .refine(
     (v) => !Number.isNaN(Date.parse(`${v}T00:00:00Z`)) && new Date(`${v}T00:00:00Z`).toISOString().slice(0, 10) === v,
     "Date inexistante",
@@ -64,7 +64,10 @@ export const partnerBookingSchema = z.object({
     .optional()
     .nullable()
     .transform((v) => v || null)
-    .refine((v) => v === null || z.string().email().safeParse(v).success, "Adresse e-mail invalide"),
+    .refine(
+      (v) => v === null || z.string().email().safeParse(v).success,
+      "Adresse e-mail incomplète ou mal écrite (ex. nom@exemple.fr).",
+    ),
   request: opt(500),
 });
 export type PartnerBooking = z.output<typeof partnerBookingSchema>;

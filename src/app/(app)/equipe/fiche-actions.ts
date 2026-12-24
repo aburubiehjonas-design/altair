@@ -38,7 +38,7 @@ function fail(e: unknown): FormState {
   )
     return { status: "error", message: e.message };
   console.error("[fiche salarié]", e);
-  return { status: "error", message: "Erreur technique : rien n'a été enregistré." };
+  return { status: "error", message: "Erreur technique : rien n'a été enregistré. Réessayez dans un instant." };
 }
 const back = (id: string, tab: string, extra = "") => `/equipe/${id}?onglet=${tab}${extra}`;
 

@@ -20,8 +20,8 @@ export class LeadError extends DomainError {}
 type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
 const isoDate = z
   .string()
-  .regex(/^\d{4}-\d{2}-\d{2}$/, "Date invalide")
-  .refine(isCalendarDay, "Date invalide");
+  .regex(/^\d{4}-\d{2}-\d{2}$/, "Date incomplète : choisissez le jour, le mois et l'année.")
+  .refine(isCalendarDay, "Date incomplète : choisissez le jour, le mois et l'année.");
 const opt = (max: number) =>
   z
     .string()
@@ -67,7 +67,7 @@ export const leadSchema = z.object({
     .string()
     .trim()
     .toLowerCase()
-    .email("E-mail invalide")
+    .email("Adresse e-mail incomplète ou mal écrite (ex. nom@exemple.fr).")
     .max(200)
     .optional()
     .nullable()

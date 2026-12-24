@@ -913,7 +913,7 @@ async function generate(
       } else blocks = trialRenewalDoc(employer, person, toData(root), now);
     } else {
       const amount = options.amount ? typedNumber(options.amount) : "";
-      if (amount && !/^\d{1,6}(\.\d{1,2})?$/.test(amount)) throw new HrDocumentError("Montant invalide.");
+      if (amount && !/^\d{1,6}(\.\d{1,2})?$/.test(amount)) throw new HrDocumentError("Montant illisible (ex. 150,50).");
       const month = options.month && /^(19|20|21)\d{2}-(0[1-9]|1[0-2])$/.test(options.month) ? options.month : null;
       blocks = advanceRequestDoc(
         employer,

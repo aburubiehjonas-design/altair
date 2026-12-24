@@ -39,7 +39,7 @@ function toError(e: unknown, scope: string): StockState {
   )
     return { status: "error", message: e.message };
   console.error(`[${scope}]`, e);
-  return { status: "error", message: "Erreur technique : rien n'a été enregistré." };
+  return { status: "error", message: "Erreur technique : rien n'a été enregistré. Réessayez dans un instant." };
 }
 
 export async function createInventoryAction(_p: StockState, f: FormData): Promise<StockState> {

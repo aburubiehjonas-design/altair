@@ -237,7 +237,7 @@ export async function revertImportAction(_p: FormState, f: FormData): Promise<Fo
   } catch (e) {
     if (e instanceof SalesError || e instanceof PermissionDeniedError) return { status: "error", message: e.message };
     console.error("[ventes] annulation", e);
-    return { status: "error", message: "Erreur technique : rien n'a été annulé." };
+    return { status: "error", message: "Erreur technique : rien n'a été annulé. Réessayez dans un instant." };
   }
 }
 

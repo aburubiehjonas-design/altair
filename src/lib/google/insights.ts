@@ -106,7 +106,7 @@ async function get(token: string, url: string, f: GoogleFetcher) {
   try {
     res = await f(url, { method: "GET", headers: { Authorization: `Bearer ${token}`, Accept: "application/json" } });
   } catch {
-    throw new GoogleError("Google injoignable depuis le serveur ALTAIR (réseau).", null, true);
+    throw new GoogleError("Google ne répond pas : réessayez dans quelques minutes.", null, true);
   }
   const text = await res.text();
   if (res.status < 200 || res.status >= 300) throw classifyError(res.status, text);

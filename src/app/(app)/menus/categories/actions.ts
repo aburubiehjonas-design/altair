@@ -15,7 +15,7 @@ function fail(e: unknown): FormState {
   if (e instanceof RecipeCategoryError || e instanceof PermissionDeniedError)
     return { status: "error", message: e.message };
   console.error("[catégories fiches]", e);
-  return { status: "error", message: "Erreur technique : rien n'a été changé." };
+  return { status: "error", message: "Erreur technique : rien n'a été changé. Réessayez dans un instant." };
 }
 const done = (message: string): FormState => {
   revalidatePath("/menus", "layout");

@@ -212,7 +212,8 @@ export async function declareDpae(
   if (DPAE_NOT_APPLICABLE[c.kind]) throw new DpaeError(DPAE_NOT_APPLICABLE[c.kind]);
   const hireTime = input.hireTime?.trim() || null;
   if (hireTime && hireTime !== c.hireTime) {
-    if (!/^([01][0-9]|2[0-3]):[0-5][0-9]$/.test(hireTime)) throw new DpaeError("Heure d'embauche invalide (HH:MM).");
+    if (!/^([01][0-9]|2[0-3]):[0-5][0-9]$/.test(hireTime))
+      throw new DpaeError("Heure d'embauche incomplète : écrivez-la comme 14:30.");
     const before = c.hireTime;
     [c] = (await dbx.transaction(async (tx) => {
       const rows = await tx
@@ -369,7 +370,8 @@ export async function sendDpae(
   if (transport.mode !== "api" || !creds) throw new DpaeError(transport.reason);
   const hireTime = input.hireTime?.trim() || null;
   if (hireTime && hireTime !== c.hireTime) {
-    if (!/^([01][0-9]|2[0-3]):[0-5][0-9]$/.test(hireTime)) throw new DpaeError("Heure d'embauche invalide (HH:MM).");
+    if (!/^([01][0-9]|2[0-3]):[0-5][0-9]$/.test(hireTime))
+      throw new DpaeError("Heure d'embauche incomplète : écrivez-la comme 14:30.");
     const before = c.hireTime;
     [c] = (await dbx.transaction(async (tx) => {
       const rows = await tx

@@ -127,7 +127,7 @@ describe("charges fixes récurrentes", () => {
       dataStatus: "real_unvalidated" as const,
     };
     await expect(createExpense(A.ctx, { ...base, periodStart: "2026-01-01", recurrence: "none" })).rejects.toThrow(
-      /AAAA-MM-JJ/,
+      /Date incomplète/,
     );
     await expect(
       createExpense(A.ctx, {

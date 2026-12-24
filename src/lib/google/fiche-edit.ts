@@ -492,7 +492,7 @@ async function send(token: string, method: "GET" | "PATCH", url: string, f: Goog
       body: body ? JSON.stringify(body) : undefined,
     });
   } catch {
-    throw new GoogleError("Google injoignable depuis le serveur ALTAIR (réseau).", null, true);
+    throw new GoogleError("Google ne répond pas : réessayez dans quelques minutes.", null, true);
   }
   const text = await res.text();
   if (res.status < 200 || res.status >= 300) throw classifyError(res.status, text);

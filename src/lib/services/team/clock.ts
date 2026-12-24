@@ -57,8 +57,8 @@ export class ClockError extends DomainError {}
 const isUuid = (v: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
 const isoDate = z
   .string()
-  .regex(/^\d{4}-\d{2}-\d{2}$/, "Date invalide")
-  .refine(isCalendarDay, "Date invalide");
+  .regex(/^\d{4}-\d{2}-\d{2}$/, "Date incomplète : choisissez le jour, le mois et l'année.")
+  .refine(isCalendarDay, "Date incomplète : choisissez le jour, le mois et l'année.");
 const kindSchema = z.enum(CLOCK_KINDS, { message: "Type de pointage invalide" });
 const fullName = (e: { firstName: string; lastName: string; birthName: string }) =>
   `${e.firstName} ${e.lastName || e.birthName}`.trim();
@@ -686,7 +686,7 @@ const offlineSchema = z.object({
   establishmentId: z.string().uuid(),
   employeeId: z.string().uuid(),
   kind: kindSchema,
-  at: z.string().datetime({ offset: true, message: "Heure invalide" }),
+  at: z.string().datetime({ offset: true, message: "Heure incomplète : écrivez-la comme 14:30." }),
   /** « J'ai pris mon repas sur place », coché au départ : gardé hors ligne avec le pointage. */
   mealTaken: z.boolean().nullish(),
 });
@@ -710,7 +710,7 @@ async function recordOfflineEvent(
   extra: Record<string, unknown>,
   mealTaken: boolean | null = null,
 ) {
-  if (Number.isNaN(at.getTime())) throw new ClockError("Heure invalide");
+  if (Number.isNaN(at.getTime())) throw new ClockError("Heure incomplète : écrivez-la comme 14:30.");
   if (at.getTime() > now.getTime() + 2 * 60_000)
     throw new ClockError("Heure du pointage dans le futur : vérifiez l'heure de l'appareil.");
   if (now.getTime() - at.getTime() > OFFLINE_MAX_AGE_HOURS * 3600_000)
@@ -1599,7 +1599,7 @@ export async function punchPhone(
 }
 
 const phoneOfflineSchema = phonePunchSchema.extend({
-  at: z.string().datetime({ offset: true, message: "Heure invalide" }),
+  at: z.string().datetime({ offset: true, message: "Heure incomplète : écrivez-la comme 14:30." }),
 });
 
 /**

@@ -16,13 +16,16 @@ export const LATE_ENTRY_MINUTES = 15;
 export const LATE_ALERT_MINUTES = 60;
 
 const offlineSchema = z.object({
-  at: z.string().datetime({ offset: true, message: "Heure hors ligne invalide" }),
+  at: z
+    .string()
+    .datetime({ offset: true, message: "L'heure gardée par l'appareil est illisible : rechargez la page." }),
   clientRef: z.string().uuid("Enregistrement hors ligne invalide"),
 });
 
 /** Contrôle d'une heure déclarée par l'appareil : pas dans le futur, 12 h au plus (72 h pour un responsable). */
 export function checkDeclaredTime(at: Date, now: Date, canManage = false): Date {
-  if (Number.isNaN(at.getTime())) throw new HaccpError("Heure hors ligne invalide.");
+  if (Number.isNaN(at.getTime()))
+    throw new HaccpError("L'heure gardée par l'appareil est illisible : rechargez la page.");
   if (at.getTime() > now.getTime() + 5 * 60_000)
     throw new HaccpError("Heure dans le futur : vérifiez l'heure de l'appareil.");
   const max = canManage ? OFFLINE_MAX_HOURS_MANAGER : OFFLINE_MAX_HOURS;

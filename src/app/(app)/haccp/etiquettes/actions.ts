@@ -32,7 +32,10 @@ function toError(e: unknown): FormState {
     return { status: "error", message: [...new Set(e.issues.map((i) => i.message))].slice(0, 3).join(" · ") };
   if (e instanceof HaccpError || e instanceof PermissionDeniedError) return { status: "error", message: e.message };
   console.error("[etiquettes]", e);
-  return { status: "error", message: "Erreur technique : aucune étiquette n'a été enregistrée." };
+  return {
+    status: "error",
+    message: "Erreur technique : aucune étiquette n'a été enregistrée. Réessayez dans un instant.",
+  };
 }
 const str = (f: FormData, k: string) => String(f.get(k) ?? "");
 const frDay = (iso: string) => iso.split("-").reverse().join("/");

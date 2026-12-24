@@ -194,10 +194,7 @@ export async function finishGoogleConnect(
   }).catch(logged("google-account", null));
   const tok = tokenRes?.ok ? ((await tokenRes.json()) as Record<string, unknown>) : null;
   const accessToken = typeof tok?.access_token === "string" ? tok.access_token : null;
-  if (!accessToken)
-    throw new GoogleAccountError(
-      "Google n'a pas confirmé la connexion (échange du code refusé) : relancez la connexion.",
-    );
+  if (!accessToken) throw new GoogleAccountError("Google n'a pas confirmé la connexion : recommencez.");
   const refreshToken = typeof tok?.refresh_token === "string" ? tok.refresh_token : null;
   const scopes = typeof tok?.scope === "string" ? tok.scope.split(/\s+/).filter(Boolean) : [];
   const expiresIn = typeof tok?.expires_in === "number" ? tok.expires_in : 3600;
@@ -318,10 +315,7 @@ export async function googleAccountAccessToken(
   const exp = Date.parse(t.expiresAt);
   if (Number.isFinite(exp) && exp - 60_000 > now.getTime()) return t.accessToken;
   if (!t.refreshToken)
-    throw new GoogleAccountError(
-      "Accès Google expiré sans accès hors ligne : reliez à nouveau le compte Google.",
-      "revoked",
-    );
+    throw new GoogleAccountError("L'accès à Google a expiré : reliez à nouveau le compte Google.", "revoked");
   const cfg = googleOAuthConfig(env);
   if (!cfg.ok) throw new GoogleAccountError(cfg.reason);
   const res = await fetcher(GOOGLE_TOKEN_URL, {
@@ -334,14 +328,14 @@ export async function googleAccountAccessToken(
       client_secret: cfg.clientSecret,
     }).toString(),
   }).catch(logged("google-account", null));
-  if (!res) throw new GoogleAccountError("Google injoignable depuis le serveur ALTAIR (réseau).", "retryable");
+  if (!res) throw new GoogleAccountError("Google ne répond pas : réessayez dans quelques minutes.", "retryable");
   const o = ((await res.json().catch(() => null)) ?? {}) as Record<string, unknown>;
   if (!res.ok) {
     if (o.error === "invalid_grant")
       throw new GoogleAccountError("Accès Google retiré ou expiré : reliez à nouveau le compte Google.", "revoked");
     if (o.error === "invalid_client" || o.error === "unauthorized_client")
       throw new GoogleAccountError(
-        "Application Google d'ALTAIR refusée par Google : vérifiez la configuration du serveur (docs/exploitation/DEPLOYMENT.md).",
+        "Google refuse la connexion d'ALTAIR pour le moment. Cela ne vient pas de votre compte : prévenez ALTAIR depuis l'aide.",
       );
     throw new GoogleAccountError(
       `Google a refusé le renouvellement de l'accès (code ${res.status}).`,

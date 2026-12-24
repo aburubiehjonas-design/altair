@@ -106,7 +106,7 @@ describe("Prix d'une mercuriale à venir", () => {
   });
 
   it("une date qui n'existe pas est refusée avec un message", async () => {
-    await expect(offre("2", "2026-02-30")).rejects.toThrow(/Date invalide/);
+    await expect(offre("2", "2026-02-30")).rejects.toThrow(/Date incomplète/);
   });
 });
 

@@ -118,7 +118,10 @@ export const recipeSchema = z
       .optional()
       .nullable()
       .transform((v) => v || null)
-      .refine((v) => v === null || isCalendarDay(v), "Date d'effet au format AAAA-MM-JJ"),
+      .refine(
+        (v) => v === null || isCalendarDay(v),
+        "Date d'effet incomplète : choisissez le jour, le mois et l'année.",
+      ),
     lines: z
       .array(
         z

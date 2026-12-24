@@ -46,7 +46,8 @@ export async function diagnosePennylane(
   fetcher?: Fetcher,
 ): Promise<Diagnostic> {
   assertPermission(ctx, "connect.manage");
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(today)) throw new PennylaneError("Date du jour invalide.");
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(today))
+    throw new PennylaneError("Date du jour incomplète : choisissez le jour, le mois et l'année.");
   const c = await connection(ctx, establishmentId, dbx);
   if (!c?.secretEnc || c.status === "disabled")
     throw new PennylaneError("Pennylane n'est pas connecté pour cet établissement.");

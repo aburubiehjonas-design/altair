@@ -64,7 +64,7 @@ export async function saveBudgetAction(_p: FormState, f: FormData): Promise<Form
     if (e instanceof BudgetError || e instanceof PermissionDeniedError || e instanceof FinancialInputError)
       return { status: "error", message: e.message };
     console.error("[budget]", e);
-    return { status: "error", message: "Erreur technique : rien n'a été enregistré." };
+    return { status: "error", message: "Erreur technique : rien n'a été enregistré. Réessayez dans un instant." };
   }
 }
 
@@ -92,6 +92,6 @@ export async function applyHistoryAction(_p: FormState, f: FormData): Promise<Fo
     if (e instanceof BudgetError || e instanceof PermissionDeniedError || e instanceof FinancialInputError)
       return { status: "error", message: e.message };
     console.error("[budget.history]", e);
-    return { status: "error", message: "Erreur technique : rien n'a été enregistré." };
+    return { status: "error", message: "Erreur technique : rien n'a été enregistré. Réessayez dans un instant." };
   }
 }

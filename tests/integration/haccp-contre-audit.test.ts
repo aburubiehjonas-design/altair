@@ -204,6 +204,6 @@ describe("nuisibles", () => {
   it("une date impossible est refusée en clair, pas en erreur technique", async () => {
     await expect(
       saveContract(A.ctx, null, { establishmentId: est2, providerName: "Test", startsOn: "2026-02-31" }),
-    ).rejects.toThrow(/Date invalide/);
+    ).rejects.toThrow(/Date incomplète/);
   });
 });

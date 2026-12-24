@@ -11,7 +11,8 @@ export type ForgotState = { done: boolean; error: string | null };
 export async function forgotAction(_p: ForgotState, f: FormData): Promise<ForgotState> {
   f = asForm(f);
   const email = String(f.get("email") ?? "").trim();
-  if (!estAdresseMail(email)) return { done: false, error: "Adresse e-mail invalide." };
+  if (!estAdresseMail(email))
+    return { done: false, error: "Adresse e-mail incomplète ou mal écrite (ex. nom@exemple.fr)." };
   try {
     const r = await requestPasswordReset(email, await requestMeta());
     if (r.sent && r.organizationId) deliverAfterResponse(r.organizationId);

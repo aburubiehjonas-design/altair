@@ -116,7 +116,9 @@ export async function saveDpaeLogin(
   const password = v.password ?? "";
   if (!password && !existing?.secretEnc) throw new DpaeLoginError("Mot de passe de l'espace urssaf.fr obligatoire.");
   if (password && !encryptionAvailable())
-    throw new DpaeLoginError("Chiffrement indisponible sur le serveur : rien n'a été enregistré.");
+    throw new DpaeLoginError(
+      "Rien n'a été enregistré : la protection des mots de passe est arrêtée. Prévenez ALTAIR depuis l'aide.",
+    );
   const before = cfgOf(existing);
   const publicConfig: Cfg = {
     siret: v.siret,

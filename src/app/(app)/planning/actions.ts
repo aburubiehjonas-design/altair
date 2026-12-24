@@ -52,7 +52,11 @@ function toError(e: unknown): ActionState {
   }
   if (e instanceof DomainError) return { status: "error", message: e.message, fieldErrors: {} };
   console.error("[planning]", e);
-  return { status: "error", message: "Erreur technique : rien n'a été enregistré.", fieldErrors: {} };
+  return {
+    status: "error",
+    message: "Erreur technique : rien n'a été enregistré. Réessayez dans un instant.",
+    fieldErrors: {},
+  };
 }
 const str = (f: FormData, k: string) => String(f.get(k) ?? "");
 const back = (f: FormData, date: string) =>
