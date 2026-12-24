@@ -13,6 +13,7 @@ import {
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { FinancialInputError } from "@/lib/finance";
 import { PeriodClosedError } from "@/lib/services/finance/period-guard";
+import { logged } from "@/lib/fallback";
 import { asForm } from "@/lib/web/action-args";
 
 export type ExpenseFormState = {
@@ -43,7 +44,9 @@ export async function createExpenseAction(_prev: ExpenseFormState, form: FormDat
   );
   try {
     const row = await createExpense(s.ctx, values as never);
-    const warning = await doubleCountWarning(s.ctx, row);
+    // C19-066 : la charge est déjà enregistrée. Un avertissement illisible (rôle qui saisit sans voir les charges, base
+    // occupée) ne doit pas annoncer un échec : la personne la saisirait une deuxième fois.
+    const warning = await doubleCountWarning(s.ctx, row).catch(logged("charges/doublon", null));
     revalidatePath("/", "layout");
     return {
       status: "success",

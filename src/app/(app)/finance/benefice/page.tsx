@@ -556,6 +556,13 @@ export default async function ProfitPage({
                       </tbody>
                     </PhoneTable>
                   </div>
+                  {dishes.uncosted && (
+                    <p className="mt-2 text-xs text-muted" data-dishes-uncosted>
+                      {pluriel(dishes.uncosted.count, "plat")} sans coût matière connu :{" "}
+                      {money(dishes.uncosted.revenueHt)} de CA HT dans le total, mais ni dans la marge ni dans le
+                      bénéfice.
+                    </p>
+                  )}
                   {dishes.materialGap?.diff != null && (
                     <p className="mt-2 text-xs" data-material-gap>
                       Coût matière d&apos;après les fiches : {formatEUR(Money.of(dishes.materialGap.theoretical))} ·

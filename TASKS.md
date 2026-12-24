@@ -1452,3 +1452,6 @@
 
 ## Finance, audit 360° chantier 19, tour 5 (v0.1015, 24/12/2026)
 - [x] Envois vers Pennylane : ni doublon de fournisseur ou de client, ni blocage après une coupure (C19-040 à C19-046)
+
+## Finance, audit 360° chantier 19, tour 8 (v0.1069, 24/12/2026)
+- [x] Ventes d'après minuit, charges, boissons, plats sans coût et écrans du comptable : corrigés et testés (C19-066 à C19-073)
