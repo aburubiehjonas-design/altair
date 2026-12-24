@@ -94,9 +94,10 @@ function RowBody({
             composée (adresse, SIRET…) garde sa propre mise en page. */}
         {hint && (
           <span
+            data-setting-hint
             className={cn(
               "text-meta text-muted [overflow-wrap:anywhere]",
-              typeof hint === "string" ? "line-clamp-3 sm:line-clamp-1" : "block truncate",
+              typeof hint === "string" ? "line-clamp-3 sm:line-clamp-1" : "block sm:truncate",
             )}
           >
             {hint}

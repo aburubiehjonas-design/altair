@@ -1,3 +1,4 @@
+import { PHONE_CARDS } from "@/components/ui/phone-cards";
 import { requireCentralPurchasingPage } from "@/lib/purchasing/central-guard";
 import { isCentralPurchasing } from "@/lib/purchasing/central";
 import type { Metadata } from "next";
@@ -197,7 +198,7 @@ export default async function PurchasesPage({
             </EmptyState>
           ) : (
             <div className="overflow-x-auto">
-              <table className={tableClass}>
+              <table className={`${tableClass} ${PHONE_CARDS}`}>
                 <thead>
                   <tr>
                     <th>Date</th>
@@ -212,7 +213,9 @@ export default async function PurchasesPage({
                     const sign = inv.kind === "credit_note" ? -1 : 1;
                     return (
                       <tr key={inv.id}>
-                        <td className="num whitespace-nowrap">{day(inv.invoiceDate)}</td>
+                        <td data-label="Date" className="num whitespace-nowrap">
+                          {day(inv.invoiceDate)}
+                        </td>
                         <td>
                           <Link href={`/achats/factures/${inv.id}`} className="font-medium hover:text-accent">
                             {supplierName}
@@ -227,11 +230,13 @@ export default async function PurchasesPage({
                             {scope.selection === "all" ? ` · ${establishmentName}` : ""}
                           </p>
                         </td>
-                        <td className="num whitespace-nowrap text-xs">{inv.dueDate ? day(inv.dueDate) : "—"}</td>
-                        <td className="num text-right">
+                        <td data-label="Échéance" className="num whitespace-nowrap text-xs">
+                          {inv.dueDate ? day(inv.dueDate) : "—"}
+                        </td>
+                        <td data-label="HT" className="num text-right">
                           {formatEUR(sign < 0 ? Money.of(inv.totalHt).negate() : Money.of(inv.totalHt))}
                         </td>
-                        <td className="num text-right text-muted">
+                        <td data-label="TTC" className="num text-right text-muted">
                           {formatEUR(sign < 0 ? Money.of(inv.totalTtc).negate() : Money.of(inv.totalTtc))}
                         </td>
                       </tr>

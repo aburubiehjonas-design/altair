@@ -50,7 +50,7 @@ import {
   type DndResult,
 } from "./actions";
 import { askConfirm } from "@/components/ui/confirm-dialog";
-import { gesteSansCoupure } from "@/lib/web/coupure-reseau";
+import { estCoupureReseau, gesteSansCoupure } from "@/lib/web/coupure-reseau";
 
 const SHIFT_MIME = "application/x-altair-shift";
 const TEMPLATE_MIME = "application/x-altair-template";
@@ -131,7 +131,7 @@ export function PlanningGrid({
   const [copied, setCopied] = useState<string | null>(null);
   const [typing, setTyping] = useState<string | null>(null);
   const undoFull = useMemo(() => unpackShiftStates(establishmentId, undoState), [establishmentId, undoState]);
-  const history = useHistory(establishmentId, undoFull, canManage);
+  const history = useHistory(establishmentId, days[0]?.date ?? "", undoFull, canManage);
   const [selecting, setSel] = useState(false);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const toggle = (id: string) =>
@@ -301,6 +301,27 @@ function useRun() {
     });
   };
   return { pending, run };
+}
+
+/**
+ * Formulaire de la fenêtre « Modifier le shift » : le changement entre dans la mémoire de « Annuler », comme un geste de la
+ * grille (audit 360°, C02-020). Un refus rend un état : rien à annuler. Hors de la grille (vue Mois), l'action reste telle quelle.
+ */
+export function useAnnulable() {
+  const h = useContext(Ctx)?.history;
+  return <S,>(action: (s: S, f: FormData) => Promise<S>, message: string) =>
+    async (s: S, f: FormData): Promise<S> => {
+      const drop = h?.expect(message);
+      try {
+        const r = await action(s, f);
+        drop?.();
+        return r;
+      } catch (e) {
+        // Réseau coupé : rien n'a changé. Toute autre sortie est la redirection d'une réussite.
+        if (estCoupureReseau(e)) drop?.();
+        throw e;
+      }
+    };
 }
 
 /* ───────── Fenêtre flottante ancrée sur l'élément cliqué ───────── */
@@ -2108,10 +2129,18 @@ const cellKey = (c: { employeeId: string | null; team: string; date: string }) =
 const hover: { shift: string | null; cell: CellInfo | null } = { shift: null, cell: null };
 
 type UndoEntry = { before: ShiftState[]; after: ShiftState[] };
-type Armed = { before: Map<string, ShiftState>; message: string | null; entry: UndoEntry | null; until: number };
+type Armed = {
+  before: Map<string, ShiftState>;
+  week: string;
+  message: string | null;
+  entry: UndoEntry | null;
+  until: number;
+};
 type History = {
   arm: () => Armed | null;
   settle: (a: Armed, r: DndResult) => void;
+  /** Fenêtre « Modifier le shift » : la réussite redirige sans rien rendre, le message est donc donné d'avance. */
+  expect: (message: string) => () => void;
   undo: () => void;
   redo: () => void;
   canUndo: boolean;
@@ -2140,10 +2169,11 @@ function diffStates(a: Map<string, ShiftState>, b: Map<string, ShiftState>): Und
  * des shifts de la semaine avant et après ; « Annuler » remet l'état d'avant, « Rétablir » celui d'après. Les absences
  * ne sont pas concernées. 50 changements au plus ; tout passe par le serveur, avec les contrôles habituels.
  */
-function useHistory(establishmentId: string, state: ShiftState[], enabled: boolean): History {
+function useHistory(establishmentId: string, week: string, state: ShiftState[], enabled: boolean): History {
   // Photo de la semaine affichée, mise à jour après chaque rendu venu du serveur (lue seulement dans les événements).
   const now = useRef(new Map<string, ShiftState>());
   const armed = useRef<Armed | null>(null);
+  const shownWeek = useRef(week);
   // Mémoire propre à l'établissement affiché : changer d'établissement repart d'une mémoire vide.
   const [mem, setMem] = useState<{ est: string; undo: UndoEntry[]; redo: UndoEntry[] }>({
     est: establishmentId,
@@ -2204,9 +2234,11 @@ function useHistory(establishmentId: string, state: ShiftState[], enabled: boole
   useEffect(() => {
     const next = new Map(state.map((x) => [x.id, x]));
     now.current = next;
+    shownWeek.current = week;
     const a = armed.current;
     if (!a || a.entry) return;
-    if (Date.now() > a.until) {
+    // Autre semaine affichée entre-temps : la comparer à la précédente ferait passer tous ses shifts pour des changements.
+    if (Date.now() > a.until || a.week !== week) {
       armed.current = null;
       return;
     }
@@ -2222,8 +2254,28 @@ function useHistory(establishmentId: string, state: ShiftState[], enabled: boole
   return {
     arm: () => {
       if (!enabled) return null;
-      armed.current = { before: now.current, message: null, entry: null, until: Number.POSITIVE_INFINITY };
+      armed.current = {
+        before: now.current,
+        week: shownWeek.current,
+        message: null,
+        entry: null,
+        until: Number.POSITIVE_INFINITY,
+      };
       return armed.current;
+    },
+    expect: (message) => {
+      if (!enabled) return () => {};
+      const a: Armed = {
+        before: now.current,
+        week: shownWeek.current,
+        message,
+        entry: null,
+        until: Date.now() + 15_000,
+      };
+      armed.current = a;
+      return () => {
+        if (armed.current === a) armed.current = null;
+      };
     },
     settle: (a, r) => {
       if (armed.current !== a && !a.entry) return;
@@ -2289,6 +2341,7 @@ function GridKeys() {
 export function UndoButtons() {
   const g = useGrid();
   if (!g.canManage) return null;
+  // Téléphone : chaque bouton n'apparaît que s'il sert, la barre tient alors sur une rangée de moins.
   const cls =
     "inline-flex h-10 items-center gap-1.5 rounded-btn border border-border bg-surface px-3 text-meta font-medium text-fg shadow-xs hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-50";
   return (
@@ -2299,7 +2352,7 @@ export function UndoButtons() {
         disabled={!g.history.canUndo || g.history.pending}
         onClick={g.history.undo}
         title="Annuler le dernier changement (Ctrl+Z)"
-        className={cls}
+        className={cn(cls, !g.history.canUndo && "max-sm:hidden")}
       >
         <Undo2 aria-hidden className="h-4 w-4" /> <span className="max-sm:sr-only">Annuler</span>
       </button>
@@ -2309,7 +2362,7 @@ export function UndoButtons() {
         disabled={!g.history.canRedo || g.history.pending}
         onClick={g.history.redo}
         title="Rétablir le changement annulé (Ctrl+Y)"
-        className={cls}
+        className={cn(cls, !g.history.canRedo && "max-sm:hidden")}
       >
         <Redo2 aria-hidden className="h-4 w-4" /> <span className="max-sm:sr-only">Rétablir</span>
       </button>

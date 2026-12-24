@@ -1,3 +1,4 @@
+import { PHONE_CARDS } from "@/components/ui/phone-cards";
 import { Img } from "@/components/ui/img";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -179,7 +180,7 @@ export default async function MenusPage({
             </EmptyState>
           ) : (
             <div className="overflow-x-auto">
-              <table className={tableClass}>
+              <table className={`${tableClass} ${PHONE_CARDS}`}>
                 <thead>
                   <tr>
                     <th>Fiche</th>
@@ -229,21 +230,21 @@ export default async function MenusPage({
                               </Badge>
                             )}
                           </td>
-                          <td className="num text-right">
+                          <td data-label="Coût / portion" className="num text-right">
                             {cost.costPerPortion ? (
                               formatEUR(cost.costPerPortion)
                             ) : (
                               <span className="text-muted">Donnée manquante</span>
                             )}
                           </td>
-                          <td className="num text-right">
+                          <td data-label="Prix TTC" className="num text-right">
                             {r.sellingPriceTtc ? (
                               formatEUR(Money.of(r.sellingPriceTtc))
                             ) : (
                               <span className="text-muted">Non renseigné</span>
                             )}
                           </td>
-                          <td className="num text-right">
+                          <td data-label="Coût nourriture" className="num text-right">
                             {cost.foodCostPct ? (
                               <Badge tone={cost.foodCostPct.gte(FOOD_COST_ALERT_PCT) ? "warning" : "success"}>
                                 {pct(cost.foodCostPct)}
@@ -252,13 +253,13 @@ export default async function MenusPage({
                               "—"
                             )}
                           </td>
-                          <td className="num text-right">
+                          <td data-label="Coefficient" className="num text-right">
                             {cost.coefficient ? cost.coefficient.toString().replace(".", ",") : "—"}
                           </td>
-                          <td className="num text-right">
+                          <td data-label="Marge HT / portion" className="num text-right">
                             {cost.marginPerPortionHt ? formatEUR(cost.marginPerPortionHt) : "—"}
                           </td>
-                          <td className="max-w-56 text-xs text-muted">
+                          <td data-label="Allergènes" className="max-w-56 text-xs text-muted">
                             {allergens.contains.length ? allergens.contains.map(allergenLabel).join(", ") : "—"}
                             {allergens.traces.length > 0 && (
                               <span className="block text-xs text-muted">

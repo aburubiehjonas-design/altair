@@ -3,6 +3,7 @@ import { apeExample } from "@/lib/structure/naf";
 import { useActionState } from "react";
 import { updateEmployerAction, type ActionState } from "./actions";
 import { Alert, Button, Input, Label } from "@/components/ui/primitives";
+import { CHAMPS_LUS, champsLus } from "@/lib/web/saisie-fusion";
 import { sansCoupure } from "@/lib/web/coupure-reseau";
 import { PhoneFold } from "@/components/ui/phone-fold";
 import { useKeptSubmit } from "@/components/ui/kept-submit";
@@ -47,6 +48,19 @@ const ORGANISMES = [
   "mobilityArea",
 ] as const satisfies readonly (keyof V)[];
 
+const FIELD_NAMES = [
+  "representativeCivility",
+  "representativeName",
+  "representativeTitle",
+  "rcsCity",
+  "siret",
+  "apeCode",
+  "addressLine",
+  "postalCode",
+  "city",
+  ...ORGANISMES,
+] as const satisfies readonly (keyof V)[];
+
 /** `compact` (v0.286, Administration › établissement) : SIRET, APE et adresse sont dans la fiche de l'établissement juste au-dessus. */
 export function EmployerForm({
   establishmentId,
@@ -77,6 +91,11 @@ export function EmployerForm({
   return (
     <form action={a} onSubmit={aSubmit} className="space-y-8">
       <input type="hidden" name="establishmentId" value={establishmentId} />
+      <input
+        type="hidden"
+        name={CHAMPS_LUS}
+        value={champsLus(Object.fromEntries(FIELD_NAMES.map((k) => [k, values[k]])))}
+      />
       {compact && <input type="hidden" name="keepEstablishment" value="1" />}
       <fieldset className="grid gap-4 border-0 p-0 sm:grid-cols-2">
         <legend className="float-left col-span-full w-full border-b border-border px-0 pb-2.5 text-body font-semibold text-fg">

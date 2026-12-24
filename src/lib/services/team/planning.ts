@@ -2125,6 +2125,9 @@ export async function saveShiftTemplate(
       });
       return row!;
     }
+    const saisie = { ...d, organizationId: ctx.organizationId, createdBy: ctx.userId };
+    const deja = await dejaSaisi(tx, schema.shiftTemplates, `shift-predefini:${d.establishmentId}`, saisie);
+    if (deja) return deja;
     const [n] = await tx
       .select({ n: sql<number>`count(*)::int` })
       .from(schema.shiftTemplates)
@@ -2132,7 +2135,7 @@ export async function saveShiftTemplate(
     if ((n?.n ?? 0) >= 40) throw new PlanningError("40 shifts prédéfinis au maximum par établissement.");
     const [row] = await tx
       .insert(schema.shiftTemplates)
-      .values({ ...d, organizationId: ctx.organizationId, position: n?.n ?? 0, createdBy: ctx.userId })
+      .values({ ...saisie, position: n?.n ?? 0 })
       .returning();
     await writeAudit(tx, {
       organizationId: ctx.organizationId,

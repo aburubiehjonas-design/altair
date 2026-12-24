@@ -1,0 +1,37 @@
+import { readFileSync, readdirSync } from "node:fs";
+import { join } from "node:path";
+import { describe, expect, it } from "vitest";
+
+/** Audit 360° Achats, tour 2 : règles d'affichage tenues par toutes les pages du module, pas seulement par celles corrigées. */
+const ROOT = "src/app/(app)";
+const pages = ["achats", "stocks", "menus", "fournisseurs"].flatMap((d) =>
+  readdirSync(join(ROOT, d), { recursive: true, encoding: "utf8" })
+    .filter((f) => f.endsWith(".tsx"))
+    .map((f) => join(ROOT, d, f)),
+);
+
+/** Tableaux de moins de quatre colonnes ou déjà doublés d'une liste au téléphone : ils tiennent dans l'écran. */
+const FITS = new Set(["achats/page.tsx", "achats/tableau-de-bord/page.tsx", "stocks/inventaires/[id]/page.tsx"]);
+
+describe("tableaux Achats au téléphone (C03-044)", () => {
+  it("aucun tableau large ne reste sans présentation en cartes", () => {
+    const bare = pages.filter((f) => readFileSync(f, "utf8").includes("<table className={tableClass}"));
+    expect(bare.map((f) => f.slice(ROOT.length + 1)).filter((f) => !FITS.has(f))).toEqual([]);
+  });
+});
+
+describe("quantités et unités accordées (C03-045)", () => {
+  it("« 3 bouteilles » : aucune page n'écrit la quantité et l'unité côte à côte sans les accorder", () => {
+    const loose = /formatQuantity\([^`\n]*\)\} (?:\$)?\{[\w.!]*[uU]nit\}/;
+    const found = pages.filter((f) => loose.test(readFileSync(f, "utf8")));
+    expect(found.map((f) => f.slice(ROOT.length + 1))).toEqual([]);
+  });
+});
+
+describe("listes longues par page (C03-022)", () => {
+  it.each(["achats/prix/page.tsx", "stocks/page.tsx", "stocks/rotation/page.tsx"])("%s : 30 lignes par page", (f) => {
+    const s = readFileSync(join(ROOT, f), "utf8");
+    expect(s).toContain("const PAGE = 30;");
+    expect(s).toContain("<Pager");
+  });
+});
