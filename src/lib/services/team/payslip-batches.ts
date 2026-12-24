@@ -163,9 +163,13 @@ export async function createPayslipBatch(
       establishmentId: input.establishmentId,
       after: { period: finalPeriod, pages: count, recognized: pages.filter((p) => p.employeeId).length, sha256 },
     });
-    // Tout est sûr (chaque page reconnue par le NIR ou le nom, mois connu) : la distribution peut partir sans écran de vérification.
+    // Tout est sûr (chaque page reconnue par le NIR ou le nom, mois connu, aucun bulletin déjà rangé pour ce mois) : la
+    // distribution peut partir sans écran de vérification.
+    const recognized = [...new Set(pages.map((p) => p.employeeId).filter((x): x is string => !!x))];
+    const already = await employeesWithPayslip(ctx, recognized, finalPeriod, tx);
     const certain =
       !!detected &&
+      !already.length &&
       pages.every((p) => p.reason === "nir" || p.reason === "nom" || p.reason === "recap") &&
       pages.some((p) => p.employeeId);
     return { id: row!.id, period: finalPeriod, pages, certain };
@@ -183,25 +187,31 @@ async function loadBatch(ctx: AccessContext, id: string, dbx: DB) {
   return b;
 }
 
+/** Parmi ces salariés, ceux qui ont déjà un bulletin rangé pour ce mois. */
+async function employeesWithPayslip(ctx: AccessContext, ids: string[], period: string, dbx: DB): Promise<string[]> {
+  if (!ids.length) return [];
+  const F = schema.employeeFiles;
+  const rows = await dbx
+    .selectDistinct({ employeeId: F.employeeId })
+    .from(F)
+    .where(
+      and(
+        eq(F.organizationId, ctx.organizationId),
+        eq(F.category, "bulletin"),
+        eq(F.period, period),
+        inArray(F.employeeId, ids),
+      ),
+    );
+  return rows.map((r) => r.employeeId);
+}
+
 /** Un dépôt à vérifier : pages, salariés proposés, et qui a déjà un bulletin pour ce mois (pour éviter un doublon). */
 export async function getPayslipBatch(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "team.sensitive");
   const b = await loadBatch(ctx, id, dbx);
   const people = await candidatesFor(ctx, dbx);
   const ids = people.map((p) => p.id);
-  const existing = ids.length
-    ? await dbx
-        .select({ employeeId: schema.employeeFiles.employeeId })
-        .from(schema.employeeFiles)
-        .where(
-          and(
-            eq(schema.employeeFiles.organizationId, ctx.organizationId),
-            eq(schema.employeeFiles.category, "bulletin"),
-            eq(schema.employeeFiles.period, b.period),
-            inArray(schema.employeeFiles.employeeId, ids),
-          ),
-        )
-    : [];
+  const existing = await employeesWithPayslip(ctx, ids, b.period, dbx);
   const { data: _d, ...batch } = b;
   return {
     batch: { ...batch, hasFile: !!b.data },
@@ -214,7 +224,7 @@ export async function getPayslipBatch(ctx: AccessContext, id: string, dbx: DB = 
         hasAccount: !!p.userId,
       }))
       .sort((a, z) => Number(a.archived) - Number(z.archived) || a.name.localeCompare(z.name, "fr")),
-    alreadyFor: [...new Set(existing.map((x) => x.employeeId))],
+    alreadyFor: existing,
   };
 }
 

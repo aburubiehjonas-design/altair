@@ -134,6 +134,19 @@ describe("Bulletins en un seul dépôt", () => {
     await expect(payslipBatchPage(A.ctx, r.id, 1)).rejects.toThrow(/effacé/);
   });
 
+  it("même mois déposé deux fois : jamais redistribué sans vérification (C02-043)", async () => {
+    const r = await createPayslipBatch(A.ctx, {
+      establishmentId: est,
+      fileName: "paie-novembre-bis.pdf",
+      bytes: await pdf([`${head}\nM. Lou FICTIF`]),
+      today: "2026-12-13",
+    });
+    expect(r.pages[0]).toMatchObject({ employeeId: lou, reason: "nom" });
+    expect(r.certain).toBe(false);
+    expect((await getPayslipBatch(A.ctx, r.id)).alreadyFor).toContain(lou);
+    await cancelPayslipBatch(A.ctx, r.id);
+  });
+
   it("pages à classer : suite, inconnue ; correction à la main puis distribution", async () => {
     const bytes = await pdf([
       `${head}\nM. Lou FICTIF`,

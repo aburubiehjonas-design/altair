@@ -186,7 +186,7 @@ export async function deleteCompany(
     // La ligne de la société est aussi verrouillée (FOR UPDATE) : la création d'un établissement prend un verrou
     // FOR KEY SHARE sur la société (contrôle de clé étrangère), elle attend donc la fin de la suppression puis échoue.
     // Un établissement validé avant ce verrou est vu par la relecture ci-dessous (READ COMMITTED : nouvel instantané).
-    await tx.execute(sql`SELECT id FROM organizations WHERE id = ${ctx.organizationId} FOR UPDATE`);
+    await tx.execute(sql`SELECT id FROM organizations WHERE id = ${ctx.organizationId} FOR NO KEY UPDATE`);
     await tx.execute(
       sql`SELECT id FROM companies WHERE id = ${first.company.id} AND organization_id = ${ctx.organizationId} FOR UPDATE`,
     );

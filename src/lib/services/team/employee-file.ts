@@ -7,6 +7,7 @@ import { typedNumber } from "@/lib/format/nombre-saisi";
 import { and, asc, desc, eq, gte, isNull, lte, ne } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
+import { expectedShift } from "@/lib/services/team/expected-shifts";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { writeAudit } from "@/lib/services/core/audit";
 import { dejaSaisi } from "@/lib/services/core/double-geste";
@@ -158,6 +159,7 @@ export async function monthlyWorkedHours(
         and(
           eq(schema.shifts.organizationId, org),
           eq(schema.shifts.employeeId, e.id),
+          expectedShift(),
           gte(schema.shifts.date, from),
           lte(schema.shifts.date, today),
         ),

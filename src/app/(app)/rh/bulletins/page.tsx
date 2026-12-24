@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
 import { listPayslipBatches, payslipMonthStatus, previousMonth } from "@/lib/services/team/payslip-batches";
-import { monthLabel } from "@/lib/team/payslip-split";
+import { monthLabel, needsCheck } from "@/lib/team/payslip-split";
 import { todayParis } from "@/lib/web/scope";
 import { ActionForm } from "@/components/ui/action-form";
 import { Card, CardTitle, EmptyState, Input, Label, tableClass } from "@/components/ui/primitives";
@@ -86,7 +86,7 @@ export default async function RhPayslipsPage({
                 </Link>{" "}
                 · {monthLabel(b.period)} ·{" "}
                 {pluriel(
-                  b.pages.filter((p) => (!p.employeeId && p.reason !== "recap") || p.reason === "suite").length,
+                  b.pages.filter((p) => (!p.employeeId && p.reason !== "recap") || needsCheck(p.reason)).length,
                   "page",
                 )}
                 à vérifier
