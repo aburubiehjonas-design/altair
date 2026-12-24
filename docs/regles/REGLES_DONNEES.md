@@ -116,3 +116,9 @@ Sur une seule table sans jointure, Drizzle retire le nom de la table des colonne
 - Nouvelle table reliée à `customers` : la déplacer dans `mergeCustomers`.
 - Le nom d'un produit archivé reste réservé : un import passe par `restoreArchivedItemUnchecked` avant de créer.
 - Dans une transaction, toute lecture prend `tx`, jamais la connexion d'origine.
+
+## 13. Tâches automatiques (C12-026, C12-027)
+
+- Une tâche qui passe sur plusieurs restaurants les traite avec `chacun` (`src/lib/ops/chacun.ts`) : un échec n'arrête pas les
+  suivants, et `conclure()` le signale à la supervision. Jamais de `catch` qui se contente d'avaler l'erreur.
+- Une colonne « déjà prévenu » ou « déjà envoyé » s'écrit dans la même transaction que la notification ou l'e-mail mis en file.

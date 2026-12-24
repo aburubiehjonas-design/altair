@@ -2,6 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] Audit 360°, chantier 12, tour 5 (v0.1079) : tâches automatiques isolées par restaurant, alertes et envois jamais perdus.
 - [x] Audit 360°, chantier 12, tour 4, base (v0.1029, migration 0315) : prix d'un article au sachet accepté, journal de la plateforme lu sans tout relire, plus de liste recopiée à la main dans le schéma.
 - [x] Audit 360°, chantier 19 Finance, tour 6 (v0.1024) : charge récurrente qu'on arrête sans perdre le passé, factures payées tard ou supprimées dans Pennylane, jeton remplacé sans risque, solde illisible jamais à 0 € (C19-047 à C19-055). Reste : essai sur un vrai compte Pennylane.
 - [x] Audit 360°, chantier 12, tour 4, code (v0.1071) : suppression d'un salarié, fusion de clients, produit archivé réimporté, saisie refaite après suppression.

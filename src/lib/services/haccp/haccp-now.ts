@@ -7,6 +7,7 @@ import { serviceDayIs, serviceDayOf, serviceTimeOf } from "@/lib/db/service-day"
 import { and, eq, inArray, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
+import { chacun } from "@/lib/ops/chacun";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { HaccpError } from "@/lib/haccp/errors";
 import { cleaningDueNow } from "@/lib/haccp/rules";
@@ -506,65 +507,72 @@ export async function runHaccpLateAlerts(
     exists (select 1 from ${schema.equipment} q where q.establishment_id = "establishments"."id" and q.temp_tracked and q.archived_at is null)
     or exists (select 1 from ${schema.cleaningZones} z where z.establishment_id = "establishments"."id" and z.archived_at is null)
     or exists (select 1 from ${schema.checklistTemplates} t where t.establishment_id = "establishments"."id" and t.archived_at is null))`);
+  const suite = chacun("HACCP en retard");
   let sent = 0,
     touched = 0;
   for (const e of ests) {
-    const r = await computeNow(dbx, e.org, e.id, now, `?e=${e.id}`);
-    if (!r.open) continue;
-    const due = tasksToAlert(r.tasks, r.nowHHMM, r.settings.alertAfterMinutes);
-    if (!due.length) continue;
-    const already = new Set(
-      (
-        await dbx
-          .select({ k: A.taskKey })
-          .from(A)
-          .where(
-            and(
-              eq(A.establishmentId, e.id),
-              eq(A.day, today),
-              inArray(
-                A.taskKey,
-                due.map((t) => t.key),
+    await suite.essayer(`établissement ${e.id}`, async () => {
+      const r = await computeNow(dbx, e.org, e.id, now, `?e=${e.id}`);
+      if (!r.open) return;
+      const due = tasksToAlert(r.tasks, r.nowHHMM, r.settings.alertAfterMinutes);
+      if (!due.length) return;
+      const already = new Set(
+        (
+          await dbx
+            .select({ k: A.taskKey })
+            .from(A)
+            .where(
+              and(
+                eq(A.establishmentId, e.id),
+                eq(A.day, today),
+                inArray(
+                  A.taskKey,
+                  due.map((t) => t.key),
+                ),
               ),
-            ),
+            )
+        ).map((x) => x.k),
+      );
+      const fresh = due.filter((t) => !already.has(t.key));
+      if (!fresh.length) return;
+      // Marque et alerte ensemble (C12-027) : une coupure entre les deux perdait l'alerte pour toujours.
+      await dbx.transaction(async (tx) => {
+        const inserted = await tx
+          .insert(A)
+          .values(
+            fresh.map((t) => ({
+              organizationId: e.org,
+              establishmentId: e.id,
+              day: today,
+              taskKey: t.key,
+              title: t.title,
+            })),
           )
-      ).map((x) => x.k),
-    );
-    const fresh = due.filter((t) => !already.has(t.key));
-    if (!fresh.length) continue;
-    const inserted = await dbx
-      .insert(A)
-      .values(
-        fresh.map((t) => ({
-          organizationId: e.org,
-          establishmentId: e.id,
-          day: today,
-          taskKey: t.key,
-          title: t.title,
-        })),
-      )
-      .onConflictDoNothing()
-      .returning({ k: A.taskKey });
-    const keys = new Set(inserted.map((x) => x.k));
-    const items = fresh.filter((t) => keys.has(t.key));
-    if (!items.length) continue;
-    touched++;
-    const users = await membersWith(dbx, e.org, "haccp.manage", e.id);
-    const title =
-      items.length === 1
-        ? `HACCP en retard à ${e.name} : ${items[0]!.title}`
-        : `HACCP en retard à ${e.name} : ${items.length} tâches`;
-    const body = items
-      .map((t) => (t.kind === "releve" || !t.dueBy ? t.title : `${t.title} (${t.dueBy.replace(":", " h ")})`))
-      .join(" · ");
-    await dispatchNotification(dbx, e.org, users, {
-      category: "hygiene",
-      kind: "haccp_en_retard",
-      title,
-      body,
-      href: `/haccp?e=${e.id}`,
+          .onConflictDoNothing()
+          .returning({ k: A.taskKey });
+        const keys = new Set(inserted.map((x) => x.k));
+        const items = fresh.filter((t) => keys.has(t.key));
+        if (!items.length) return;
+        touched++;
+        const users = await membersWith(tx, e.org, "haccp.manage", e.id);
+        const title =
+          items.length === 1
+            ? `HACCP en retard à ${e.name} : ${items[0]!.title}`
+            : `HACCP en retard à ${e.name} : ${items.length} tâches`;
+        const body = items
+          .map((t) => (t.kind === "releve" || !t.dueBy ? t.title : `${t.title} (${t.dueBy.replace(":", " h ")})`))
+          .join(" · ");
+        await dispatchNotification(tx, e.org, users, {
+          category: "hygiene",
+          kind: "haccp_en_retard",
+          title,
+          body,
+          href: `/haccp?e=${e.id}`,
+        });
+        sent += items.length;
+      });
     });
-    sent += items.length;
   }
+  suite.conclure();
   return { sent, establishments: touched };
 }

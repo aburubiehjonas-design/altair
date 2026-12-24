@@ -133,7 +133,7 @@ export async function supplierReferenceCounts(
     .select({
       id: O.supplierId,
       n: sql<number>`count(*)::int`,
-      last: sql<string | null>`max(coalesce(${O.priceDate}::text, ${O.updatedAt}::date::text))`,
+      last: sql<string | null>`max(coalesce(${O.priceDate}, (${O.updatedAt} at time zone 'Europe/Paris')::date))::text`,
     })
     .from(O)
     .where(and(eq(O.organizationId, ctx.organizationId), isNull(O.archivedAt)))

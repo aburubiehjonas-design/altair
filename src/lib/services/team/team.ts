@@ -32,6 +32,7 @@ import {
 import { z } from "zod";
 import { trouveMots } from "@/lib/format/sans-accent";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
+import { chacun } from "@/lib/ops/chacun";
 import { assertPermission, canReadPayroll, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { encryptionAvailable, open, seal } from "@/lib/auth/secret-box";
 import {
@@ -966,26 +967,33 @@ export async function syncTeamsFromContracts(
     const b = latest.get(r.id);
     if (!b || r.startDate > b.startDate) latest.set(r.id, r);
   }
+  const suite = chacun("équipe selon le contrat");
   let changed = 0;
   for (const r of latest.values()) {
     const pole = hcrPosition(r.position)?.pole;
     if (!pole || pole === r.team) continue;
     if (scope.daily && !(HCR_POLES as readonly string[]).includes(r.team) && r.startDate !== today) continue;
-    await dbx.transaction(async (tx) => {
-      await tx.update(E).set({ team: pole, updatedAt: new Date() }).where(eq(E.id, r.id));
-      await writeAudit(tx, {
-        organizationId: r.organizationId,
-        userId: scope.userId ?? null,
-        action: "employee.team_from_contract",
-        entityType: "employee",
-        entityId: r.id,
-        establishmentId: r.establishmentId,
-        before: { team: r.team },
-        after: { team: pole, position: r.position },
+    const change = async () => {
+      await dbx.transaction(async (tx) => {
+        await tx.update(E).set({ team: pole, updatedAt: new Date() }).where(eq(E.id, r.id));
+        await writeAudit(tx, {
+          organizationId: r.organizationId,
+          userId: scope.userId ?? null,
+          action: "employee.team_from_contract",
+          entityType: "employee",
+          entityId: r.id,
+          establishmentId: r.establishmentId,
+          before: { team: r.team },
+          after: { team: pole, position: r.position },
+        });
       });
-    });
-    changed++;
+      changed++;
+    };
+    // Demande d'une personne : son erreur lui est rendue. Passage quotidien : les autres salariés sont traités.
+    if (scope.daily) await suite.essayer(`salarié ${r.id}`, change);
+    else await change();
   }
+  suite.conclure();
   return changed;
 }
 export type DpaeInput = {
