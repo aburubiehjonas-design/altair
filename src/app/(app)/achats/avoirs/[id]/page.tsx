@@ -83,7 +83,7 @@ export default async function CreditRequestPage({
                 <Mail className="h-4 w-4" /> E-mail au fournisseur
               </a>
             )}
-            <Link href="/achats/avoirs" className="text-sm text-muted hover:text-fg">
+            <Link href="/achats/avoirs" className="text-sm text-muted hover:text-fg max-sm:hidden">
               ← Demandes d&apos;avoir
             </Link>
           </div>

@@ -27,7 +27,7 @@ export const EXPIRY_KINDS = [
 ] as const;
 export const CLOSE_REASONS = [
   { code: "ecoule", label: "Écoulé (consommé)" },
-  { code: "perte", label: "Jeté (perte déclarée)" },
+  { code: "perte", label: "Jeté (perte déjà déclarée)" },
   { code: "retour", label: "Rendu au fournisseur" },
   { code: "erreur", label: "Saisie erronée" },
 ] as const;

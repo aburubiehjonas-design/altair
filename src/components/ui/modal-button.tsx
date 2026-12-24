@@ -1,5 +1,5 @@
 "use client";
-import { useRef, type ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import { Plus, X } from "lucide-react";
 import { buttonClass } from "@/components/ui/primitives";
 
@@ -12,13 +12,19 @@ export function ModalButton({
   title,
   children,
   id,
+  startOpen = false,
 }: {
   label: string;
   title: string;
   children: ReactNode;
   id?: string;
+  /** Ouverte dès l'arrivée sur la page (lien « Déclarer une perte » d'un lot). */
+  startOpen?: boolean;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    if (startOpen && !ref.current?.open) ref.current?.showModal();
+  }, [startOpen]);
   return (
     <>
       <button

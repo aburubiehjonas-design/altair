@@ -13,6 +13,7 @@ import {
   type ExpiryRow,
 } from "@/lib/services/haccp/stock-expiry";
 import { listItems } from "@/lib/services/purchasing/stock";
+import { D } from "@/lib/finance";
 import { todayParis } from "@/lib/web/scope";
 import {
   Badge,
@@ -217,7 +218,13 @@ export default async function ExpiryPage({
                           </ActionForm>
                           {(r.state === "perime" || r.state === "bientot") && (
                             <Link
-                              href={`/stocks/pertes?e=${est}&produit=${r.item.id}`}
+                              href={`/stocks/pertes?${new URLSearchParams({
+                                e: est,
+                                produit: r.item.id,
+                                // Motif « DLC dépassée » : la perte clôt aussi le lot.
+                                ...(r.state === "perime" ? { motif: "peremption" } : {}),
+                                quantite: new D(r.remaining ?? r.lot.quantity).toFixed(4),
+                              })}`}
                               className="text-xs text-accent hover:underline"
                             >
                               Déclarer une perte
