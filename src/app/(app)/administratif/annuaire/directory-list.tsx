@@ -63,15 +63,18 @@ export function DirectoryList({
   leads,
   establishmentId,
   manage,
+  search = "",
 }: {
   contacts: DirectoryContact[];
   linked: LinkedContact[];
   leads: ContactLead[];
   establishmentId: string;
   manage: boolean;
+  /** Mot cherché à l'ouverture (lien depuis la recherche d'ALTAIR). */
+  search?: string;
 }) {
   const [filter, setFilter] = useState("tous");
-  const [q, setQ] = useState("");
+  const [q, setQ] = useState(search);
   const [limit, setLimit] = useState(STEP);
   const loadedAt = useLoadedAt(contacts);
   const [draft, setDraft] = useState<ContactDraft | null>(null);
@@ -193,7 +196,10 @@ export function DirectoryList({
         </Card>
       )}
 
-      <div className="mb-3 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+      <div
+        id="prestataires"
+        className="mb-3 flex scroll-mt-24 flex-col gap-3 lg:flex-row lg:items-center lg:justify-between"
+      >
         <div
           role="group"
           aria-label="Filtrer l'annuaire"

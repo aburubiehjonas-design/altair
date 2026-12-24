@@ -268,7 +268,7 @@ describe("brouillons par modèle (déterministes)", () => {
       { rating: 5, author: "Paul", text: null },
       { rating: 2, author: "Nadia B. (démo)", text: "Plat arrivé tiède et serveur débordé samedi soir." },
     ])
-      expect(replyDraft(r, "Le Bistrot", "L'équipe")).toBe(oldReplyDraft(r, "Le Bistrot", "L'équipe"));
+      expect(replyDraft(r, "La Table", "L'équipe")).toBe(oldReplyDraft(r, "La Table", "L'équipe"));
     const nadia = replyDraft(
       { rating: 2, author: "Nadia B. (démo)", text: "Plat arrivé tiède et serveur débordé samedi soir." },
       "Brasserie",
@@ -278,13 +278,17 @@ describe("brouillons par modèle (déterministes)", () => {
       /^Bonjour Nadia,[\s\S]*désolés[\s\S]*vos remarques sur le service et les plats[\s\S]*L'équipe de la Brasserie \(démo\)$/,
     );
     const three = { rating: 3, author: null, text: "Correct" };
-    const old3 = oldReplyDraft(three, "Le Bistrot", "L'équipe");
-    expect(replyDraft(three, "Le Bistrot", "L'équipe")).toBe(
+    const old3 = oldReplyDraft(three, "La Table", "L'équipe");
+    expect(replyDraft(three, "La Table", "L'équipe")).toBe(
       old3.replace(
         "notre maison.",
         "notre maison. Si vous le souhaitez, dites-nous directement ce qui aurait rendu votre visite parfaite.",
       ),
     );
+    // « au Bistrot », jamais « à Le Bistrot ».
+    const one = replyDraft({ rating: 1, author: "Paul", text: null }, "Le Bistrot", "L'équipe");
+    expect(one).toContain("au Bistrot");
+    expect(one).not.toContain("à Le");
     expect(DEFAULT_LEVELS).toEqual({
       5: "remercier",
       4: "remercier_inviter",
@@ -322,7 +326,7 @@ describe("brouillons par modèle (déterministes)", () => {
     };
     const d = buildReplyDraft({ rating: 1, author: "Marie Dupont", text: "Plats froids et trop cher" }, o);
     // v0.329 : la réponse écrite par le porteur est publiée telle quelle (ni salutation ni signature ajoutées).
-    expect(d.text).toBe("Désolés Marie, votre avis sur les plats et les prix à Le Bistrot est entendu.");
+    expect(d.text).toBe("Désolés Marie, votre avis sur les plats et les prix au Bistrot est entendu.");
     expect(buildReplyDraft({ rating: 1, author: null, text: null }, o).text).toContain(
       "Désolés, votre avis sur votre visite",
     );

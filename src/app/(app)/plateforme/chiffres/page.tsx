@@ -67,9 +67,9 @@ export default async function PlatformDataRoomPage() {
           ))}
         </ul>
         <p className="mt-2 text-xs text-muted">
-          Actif = au moins une action enregistrée (relevé, commande, planning…), hors connexions, automatismes et
-          assistance ALTAIR. Comptes supprimés depuis l&apos;ouverture : {nf.format(d.accounts.deleted)} · fermetures
-          demandées : {nf.format(d.accounts.closing)}.
+          Actif = au moins une action enregistrée (relevé, commande, planning…), hors inscription, connexions,
+          automatismes et assistance ALTAIR. Comptes supprimés depuis l&apos;ouverture : {nf.format(d.accounts.deleted)}{" "}
+          · fermetures demandées : {nf.format(d.accounts.closing)}.
         </p>
       </section>
 
@@ -117,7 +117,7 @@ export default async function PlatformDataRoomPage() {
       </Card>
 
       <Card>
-        <CardTitle hint="Comptes inscrits chaque mois (y compris ceux supprimés depuis) et part encore active 1, 3 et 6 mois plus tard. « Donnée manquante » : mois pas encore atteint ou aucun inscrit.">
+        <CardTitle hint="Comptes inscrits chaque mois (y compris ceux supprimés depuis) et part encore active 1, 3 et 6 mois plus tard. « Donnée manquante » : mois pas encore terminé ou aucun inscrit.">
           Inscriptions et rétention
         </CardTitle>
         <div className="overflow-x-auto">

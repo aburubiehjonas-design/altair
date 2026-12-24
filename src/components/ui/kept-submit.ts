@@ -42,11 +42,14 @@ export function useKeptSubmit(state: unknown, dispatch: (fd: FormData) => void, 
     // Coupure : le message dit « votre saisie est gardée », le mot de passe aussi (il n'a pas quitté la page).
     if (estMessageCoupure(s?.error ?? s?.message)) return;
     // Erreur : la saisie reste, sauf les secrets (mots de passe, codes à usage unique, codes PIN, jetons d'API).
-    f.querySelectorAll<HTMLInputElement>(
+    const secrets = f.querySelectorAll<HTMLInputElement>(
       'input[type="password"], input[autocomplete="one-time-code"], input[data-secret]',
-    ).forEach((el) => {
+    );
+    secrets.forEach((el) => {
       el.value = "";
     });
+    // Le bouton désactivé pendant l'envoi a perdu le curseur : il revient sur le premier secret à retaper.
+    if (document.activeElement === document.body) secrets[0]?.focus();
   }, [state]);
   return (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();

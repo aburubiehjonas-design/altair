@@ -60,7 +60,7 @@ export default async function XiaohongshuPage({ searchParams }: { searchParams: 
           </>
         }
       />
-      <XhsNotLinked linked={profile.linked} name={est.name} />
+      <XhsNotLinked linked={profile.linked} name={est.name} manage={manage} />
       <dl className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
         {tiles.map((k) => (
           <div key={k.l} className="rounded-card border border-border bg-surface px-4 py-3">
@@ -96,8 +96,8 @@ export default async function XiaohongshuPage({ searchParams }: { searchParams: 
         </ol>
         {!all.length && (
           <p className="mt-4 text-sm text-muted">
-            Rien de prévu pour {est.name}. Touchez « Préparer une publication » : le texte chinois s&apos;écrit tout
-            seul.
+            Rien de prévu pour {est.name}.
+            {manage && " Touchez « Préparer une publication » : le texte chinois s'écrit tout seul."}
           </p>
         )}
         <ul className="mt-4 divide-y divide-border">

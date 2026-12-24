@@ -166,6 +166,30 @@ describe("export de Mon argent (C19-015)", () => {
     expect(table.footer).toBe("Estimation ALTAIR du 23/12/2026");
   });
 
+  it("détail par heure : les ventes sans heure ont leur ligne, la somme fait la journée (C19-109)", () => {
+    const hourly = {
+      ...data,
+      breakdown: {
+        ...data.breakdown!,
+        hourly: {
+          date: "2026-12-01",
+          compareDate: null,
+          previous: null,
+          current: {
+            rows: [{ hour: 12, label: "12 h – 13 h", line: line("700", "210", "250.5", "70", "169.5") }],
+            untimedRow: line("300", "90", "100", "30", "80"),
+          },
+        },
+      },
+    } as unknown as MyMoney;
+    const t = buildMoneyExport(hourly, { scopeName: "x", today: "2026-12-23", granularity: "hour" })!;
+    expect(t.rows.map((r) => [r[0], r[1], r[5]])).toEqual([
+      ["12 h – 13 h", "700,00", "169,50"],
+      ["Ventes sans heure", "300,00", "80,00"],
+      ["Journée du 01/12/2026", "1000,00", "249,50"],
+    ]);
+  });
+
   it("PDF lisible, et rien sans détail", async () => {
     const bytes = await renderExportPdf(table);
     expect(Buffer.from(bytes.slice(0, 5)).toString()).toBe("%PDF-");

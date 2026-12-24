@@ -262,6 +262,16 @@ describe("Avoirs reçus (AV-01 à AV-04)", () => {
         amount: "-31.65",
         tax: "-1.65",
       },
+      // Archivé dans Pennylane : jamais proposé (C19-114).
+      {
+        ...base,
+        externalId: "pl-av-archive",
+        number: "AV-PL-9",
+        thirdParty: "MAREE DUPONT",
+        date: "2026-11-25",
+        amount: "-31.65",
+        raw: { archived_at: "2026-11-26T10:00:00Z" },
+      },
       // Facture (montant positif), autre fournisseur, avoir daté avant la demande : jamais proposés.
       {
         ...base,

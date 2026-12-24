@@ -12,7 +12,7 @@ import {
   INCIDENT_QUIET_HOURS,
   mustAlert,
   planIncidents,
-  tasksCheck,
+  taskChecks,
   dailyChecks,
   waitsSecondPass,
   type Seen,
@@ -31,9 +31,8 @@ export async function recordIncidents(
   dbx: DB = defaultDb,
   dailyDone: readonly string[] = [],
 ): Promise<{ started: number; ended: number; notified: number }> {
-  const seen = [
+  const read = [
     ...(checks ?? (await collectChecks(now, process.env, dbx))),
-    tasksCheck(failed.filter((f) => !f.quotidienne)),
     ...dailyChecks(
       failed.filter((f) => f.quotidienne),
       dailyDone,
@@ -42,6 +41,14 @@ export async function recordIncidents(
   return withoutTenant(() =>
     dbx.transaction(async (tx) => {
       const open = await tx.select().from(I).where(isNull(I.endedAt));
+      const passes = failed.filter((f) => !f.quotidienne);
+      const seen = [
+        ...read,
+        ...taskChecks(
+          passes,
+          open.map((o) => o.code),
+        ),
+      ];
       const plan = planIncidents(seen, open);
       const alerts: { id: string; check: Seen }[] = [];
       for (const c of plan.start) {
