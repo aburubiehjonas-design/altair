@@ -25,6 +25,7 @@ import { csvCell, csvTable } from "@/lib/web/csv";
 import { safeZipName, type ZipEntry } from "@/lib/files/zip";
 import { todayParis } from "@/lib/web/scope";
 import { writeAudit } from "@/lib/services/core/audit";
+import { noticeOwners } from "@/lib/services/account/owner-notices";
 import { tableLabel } from "@/lib/services/account/establishment-deletion";
 import { assertCanDeleteStructure } from "@/lib/services/account/structure-deletion-rights";
 import { NotFoundError } from "@/lib/errors";
@@ -320,6 +321,13 @@ export async function exportOrganizationData(
       entityType: "organization",
       entityId: org.id,
       after: { fileName },
+    });
+    // Une session laissée ouverte suffit pour emporter toutes les données : le propriétaire l'apprend aussitôt (C13-076).
+    await noticeOwners(tx, org.id, {
+      kind: "export_complet",
+      title: "Toutes les données du compte ont été téléchargées",
+      body: `L'archive complète de « ${org.name} » vient d'être demandée. Si ce n'était pas voulu, changez votre mot de passe et prévenez tout de suite l'équipe ALTAIR.`,
+      href: "/administration/journal",
     });
   });
   return { fileName, entries: entries(dbx, org.id, intro, taken) };

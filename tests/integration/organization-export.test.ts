@@ -206,11 +206,11 @@ describe("Fermer mon compte (AUTONOMIE-004)", () => {
     const t0 = new Date("2026-12-13T10:00:00Z");
     const at = (days: number) => new Date(t0.getTime() + days * 86_400_000);
     await requestAccountClosure(R.ctx, { confirmName: "Rappelee" }, undefined, t0);
-    expect(await bell()).toEqual(["fermeture_demandee"]);
+    expect(await bell()).toEqual(["export_complet", "fermeture_demandee"]);
     expect(await remindAccountClosures(at(22))).toBe(0);
     expect(await remindAccountClosures(at(23.5))).toBe(1);
     expect(await remindAccountClosures(at(24))).toBe(0);
-    expect(await bell()).toEqual(["fermeture_demandee", "fermeture_rappel"]);
+    expect(await bell()).toEqual(["export_complet", "fermeture_demandee", "fermeture_rappel"]);
     await cancelAccountClosure(R.ctx);
     expect(await remindAccountClosures(at(25))).toBe(0);
     // Redemandée plus tard : nouveau rappel. Compte suspendu : aucun.
@@ -223,7 +223,7 @@ describe("Fermer mon compte (AUTONOMIE-004)", () => {
     expect(await remindAccountClosures(at(54))).toBe(1);
     await cancelAccountClosure(R.ctx);
     await deleteEstablishment(R.ctx, { establishmentId: est, confirmName: "Rappelee Paris" });
-    expect((await bell()).slice(2)).toEqual([
+    expect((await bell()).slice(3)).toEqual([
       "fermeture_annulee",
       "fermeture_demandee",
       "fermeture_rappel",

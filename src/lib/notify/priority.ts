@@ -82,6 +82,13 @@ const NIGHT_OK = new Set([
   "compte_identifiant",
   "compte_email",
   "iban_modifie",
+  // Décision grave sur tout le compte (C13-075, C13-076) : même raison.
+  "fermeture_demandee",
+  "restaurant_supprime",
+  "societe_supprimee",
+  "direction_transferee",
+  "acces_direction",
+  "export_complet",
   "oubli_pointage",
   "commande_a_valider",
   "resume_groupe",

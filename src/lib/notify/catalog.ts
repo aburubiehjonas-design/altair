@@ -339,7 +339,7 @@ export const CATEGORIES: readonly Category[] = [
     code: "securite",
     label: "Sécurité du compte",
     description:
-      "Connexion depuis un nouvel appareil, essais de mot de passe, mot de passe, identifiant ou e-mail changé, IBAN de votre fiche changé. Pour le propriétaire : fermeture du compte, suppression d'un restaurant ou d'une société, direction transférée. Pour les responsables : accès d'un salarié sorti, journal d'audit, durée de conservation des données. Quand votre mot de passe, identifiant ou e-mail change, l'e-mail part toujours.",
+      "Connexion depuis un nouvel appareil, essais de mot de passe, mot de passe, identifiant ou e-mail changé, IBAN de votre fiche changé. Pour le propriétaire : fermeture du compte, suppression d'un restaurant ou d'une société, direction transférée, accès de direction donné, export complet des données. Pour les responsables : accès d'un salarié sorti, journal d'audit, durée de conservation des données. Quand votre mot de passe, identifiant ou e-mail change, et pour ce qui concerne le propriétaire, l'e-mail part toujours.",
     kinds: [
       "connexion_nouvel_appareil",
       "essais_mot_de_passe",
@@ -357,6 +357,8 @@ export const CATEGORIES: readonly Category[] = [
       "restaurant_supprime",
       "societe_supprimee",
       "direction_transferee",
+      "acces_direction",
+      "export_complet",
     ],
     channels: { in_app: { mode: "always" }, email: on, push: on, sms: off },
   },
