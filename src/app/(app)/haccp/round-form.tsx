@@ -546,7 +546,7 @@ function Row({
       )}
       <div
         role="group"
-        aria-label={`Température ${r.name}`}
+        aria-label={`Saisie de ${r.name}`}
         className="mt-3 flex items-center gap-2"
         hidden={mode === "sonde" || folded}
       >
