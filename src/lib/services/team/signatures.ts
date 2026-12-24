@@ -14,6 +14,7 @@ import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { organisationOuverte } from "@/lib/services/core/access";
 import { chacun } from "@/lib/ops/chacun";
 import { assertPermission, PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
+import { JOB_SHEET_KIND, JOB_SHEET_LABEL } from "@/lib/administratif/job-sheets";
 import { HR_DOC_LABELS, type HrDocKind } from "@/lib/team/documents";
 import { fileSensitivity, managerCanReadFile, signatureFileCategory } from "@/lib/team/file-rules";
 import { sealSignedPdf, sha256 } from "@/lib/documents/sign";
@@ -34,6 +35,7 @@ import { requireEstablishment } from "@/lib/services/core/scope";
 import { generateHrDocument, type DocOptions } from "@/lib/services/team/hr-documents";
 import {
   activeMailConfig,
+  personalMailConfig,
   teamMailConfig,
   enqueueMail,
   mailLimitReached,
@@ -358,7 +360,49 @@ export async function cancelSheetSignatures(ctx: AccessContext, jobSheetId: stri
       entityId: r.employeeId,
       after: { id: r.id },
     });
+  // La cloche n'annonce plus un document que le salarié ne trouverait pas.
+  const users = rows.length
+    ? await tx
+        .select({ userId: schema.employees.userId })
+        .from(schema.employees)
+        .where(
+          and(
+            eq(schema.employees.organizationId, ctx.organizationId),
+            inArray(
+              schema.employees.id,
+              rows.map((r) => r.employeeId),
+            ),
+          ),
+        )
+    : [];
+  await settleNotifications(tx, ctx.organizationId, {
+    kinds: ["document_a_signer"],
+    title: `Document à signer : ${JOB_SHEET_LABEL}`,
+    userIds: users.flatMap((u) => u.userId ?? []),
+  });
   return rows.length;
+}
+
+/** Rappel dans la cloche et sur le téléphone du salarié, à la place de la demande précédente. */
+async function remindInApp(
+  tx: Parameters<Parameters<DB["transaction"]>[0]>[0],
+  r: Pick<Row, "organizationId" | "kind" | "title">,
+  userId: string | null,
+) {
+  if (!userId) return;
+  // Même titre que la demande : sinon l'ancienne notification d'une fiche de poste reste à côté du rappel.
+  const label = r.kind === JOB_SHEET_KIND ? JOB_SHEET_LABEL : (HR_DOC_LABELS[r.kind as HrDocKind] ?? r.title);
+  const title = `Document à signer : ${label}`;
+  const href = "/mon-planning/documents";
+  await settleNotifications(tx, r.organizationId, { kinds: ["document_a_signer"], title, href, userIds: [userId] });
+  await dispatchNotification(tx, r.organizationId, [userId], {
+    category: "documents_rh",
+    kind: "document_a_signer",
+    title,
+    body: "Rappel : il attend toujours votre signature dans Mon planning › Documents.",
+    href,
+    email: false,
+  });
 }
 
 /** Nouveau lien (l'ancien ne fonctionne plus), valable 14 jours. */
@@ -412,6 +456,7 @@ export async function resendSignature(ctx: AccessContext, id: string, dbx: DB = 
       ))
     )
       throw new SignatureError(await refusal(ctx.organizationId, cfg, tx));
+    await remindInApp(tx, r, e.userId);
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
       userId: ctx.userId,
@@ -533,24 +578,7 @@ export async function runSignatureReminders(
             cfg,
           );
           // La demande prévenait aussi le téléphone, la relance non : un salarié qui ne lit pas ses e-mails n'était pas relancé.
-          if (e?.userId) {
-            const title = `Document à signer : ${HR_DOC_LABELS[r.kind as HrDocKind] ?? r.title}`;
-            const href = "/mon-planning/documents";
-            await settleNotifications(tx, r.organizationId, {
-              kinds: ["document_a_signer"],
-              title,
-              href,
-              userIds: [e.userId],
-            });
-            await dispatchNotification(tx, r.organizationId, [e.userId], {
-              category: "documents_rh",
-              kind: "document_a_signer",
-              title,
-              body: "Rappel : il attend toujours votre signature dans Mon planning › Documents.",
-              href,
-              email: false,
-            });
-          }
+          await remindInApp(tx, r, e?.userId ?? null);
           await writeAudit(tx, {
             organizationId: r.organizationId,
             userId: null,
@@ -736,7 +764,7 @@ export async function sendSignatureCode(loc: Locator, meta: Meta, dbx: DB = defa
     throw new SignatureError("Trop de codes demandés : demandez un nouveau lien à votre responsable.");
   if (r.codeSentAt && Date.now() - r.codeSentAt.getTime() < 60_000)
     throw new SignatureError("Un code vient d'être envoyé : patientez une minute avant d'en demander un autre.");
-  const cfg = await teamMailConfig(r.organizationId, dbx);
+  const cfg = await personalMailConfig(r.organizationId, dbx);
   if (!cfg) throw new SignatureError("L'envoi d'e-mails est momentanément indisponible. Réessayez plus tard.");
   const code = String(randomInt(0, 1_000_000)).padStart(6, "0");
   await dbx.transaction(async (tx) => {

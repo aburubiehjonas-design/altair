@@ -44,7 +44,7 @@ import { writeAudit } from "@/lib/services/core/audit";
 import { insertReceptionLotsUnchecked, receptionExpirySchema } from "@/lib/services/haccp/stock-expiry";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { assertStockPeriodOpen } from "@/lib/services/finance/period-guard";
-import { stockLevels } from "@/lib/services/purchasing/products";
+import { countCovering, stockLevels } from "@/lib/services/purchasing/products";
 import { purchaseControlForUnchecked } from "@/lib/services/purchasing/purchase-settings";
 import { offerPricesFor } from "@/lib/services/purchasing/supplier-offers";
 import type { PriceSource } from "@/lib/services/purchasing/stock";
@@ -961,6 +961,12 @@ export async function receiveOrder(ctx: AccessContext, id: string, input: Recept
     });
   });
   return total;
+}
+
+/** Inventaire validé qui couvre déjà le jour de réception de cette commande (voir countCovering), ou null. */
+export async function receptionCountedOn(ctx: AccessContext, id: string, dbx: DB = defaultDb): Promise<string | null> {
+  const o = await mustLoad(ctx, id, dbx, ["received"]);
+  return o.receivedDate ? countCovering(ctx, o.establishmentId, o.receivedDate, dbx) : null;
 }
 
 /**

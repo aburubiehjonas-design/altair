@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { AnswerOnTop } from "@/components/ui/answer-on-top";
 import { notFound } from "next/navigation";
 import { OTHER, OtherEstablishment, unlessOtherEstablishment } from "@/components/purchasing/other-establishment";
 import { requirePage } from "@/lib/auth/session";
@@ -50,6 +51,7 @@ export default async function OrderTemplatePage({
           </Link>
         }
       />
+      <AnswerOnTop answer={sp.ok ? "1" : undefined} />
       {sp.ok && (
         <div className="mb-4">
           <Alert tone="success" title="Commande récurrente enregistrée.">

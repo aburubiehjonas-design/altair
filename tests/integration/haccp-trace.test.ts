@@ -17,6 +17,7 @@ import {
   traceStats,
 } from "@/lib/services/haccp/haccp-trace";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
+import { addDays } from "@/lib/team/planning";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 let A: Awaited<ReturnType<typeof makeTenant>>, B: Awaited<ReturnType<typeof makeTenant>>;
@@ -265,7 +266,7 @@ describe("dossier HACCP", () => {
   it("PDF de la période, cloisonné, période limitée à un an", async () => {
     const { haccpDossier } = await import("@/lib/services/haccp/haccp-dossier");
     const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(new Date()); // jour de Paris (le dossier compte en heure de Paris)
-    const d = await haccpDossier(A.ctx, est, { from: "2026-01-01", to: today > "2026-12-31" ? "2026-12-31" : today });
+    const d = await haccpDossier(A.ctx, est, { from: addDays(today, -300), to: today });
     expect(new TextDecoder().decode(d.bytes.slice(0, 5))).toBe("%PDF-");
     expect(total(d.counts.find((c) => c.label === "Températures produit")!)).toBe(3);
     expect(total(d.counts.find((c) => c.label === "Refroidissements rapides")!)).toBe(3);
@@ -311,7 +312,7 @@ describe("dossier HACCP", () => {
     const { haccpDossier } = await import("@/lib/services/haccp/haccp-dossier");
     const { db } = await import("@/lib/db/pool");
     const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(new Date());
-    const period = { from: "2026-01-01", to: today > "2026-12-31" ? "2026-12-31" : today };
+    const period = { from: addDays(today, -300), to: today };
     // 3 températures produit et 3 refroidissements sur la période : plafond 2 → refus explicite ; plafond 3 → dossier complet.
     await expect(haccpDossier(A.ctx, est, period, new Date(), db, 2)).rejects.toThrow(
       /Trop d'enregistrements.*températures produit, refroidissements.*Découpez/,

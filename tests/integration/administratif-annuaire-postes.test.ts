@@ -288,7 +288,19 @@ describe("fiches de poste", () => {
     const states = async () =>
       (await db.select({ s: S.status }).from(S).where(eq(S.jobSheetId, sheet))).map((x) => x.s).sort();
     expect(await states()).toEqual(["en_attente", "signe"]);
+    const N = schema.notifications;
+    await db.update(schema.employees).set({ userId: A.ctx.userId }).where(eq(schema.employees.id, serveuse));
+    await db.insert(N).values({
+      organizationId: A.ctx.organizationId,
+      userId: A.ctx.userId,
+      kind: "document_a_signer",
+      title: "Document à signer : Fiche de poste",
+      href: "/mon-planning/documents",
+    });
     await archiveJobSheet(A.ctx, sheet);
+    const [bell] = await db.select({ readAt: N.readAt }).from(N).where(eq(N.kind, "document_a_signer"));
+    expect(bell!.readAt).not.toBeNull();
+    await db.update(schema.employees).set({ userId: null }).where(eq(schema.employees.id, serveuse));
     expect(await states()).toEqual(["annule", "signe"]);
     await restoreJobSheet(A.ctx, sheet);
     expect(await sendJobSheetToAll(A.ctx, sheet)).toEqual(all);

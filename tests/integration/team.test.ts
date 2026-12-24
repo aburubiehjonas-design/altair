@@ -17,6 +17,8 @@ import {
   updateEmployee,
 } from "@/lib/services/team/team";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
+import { todayParis } from "@/lib/services/team/employee-space";
+import { addDays } from "@/lib/team/planning";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 // Données fictives uniquement.
@@ -209,11 +211,12 @@ describe("Fiches salariés", () => {
       await expect(addContract(A.ctx, id, { ...cdi, startDate: "2027-01-01", amendsId: cur.id })).rejects.toThrow(
         /sorti des effectifs/,
       );
+      const soon = addDays(todayParis(), 7);
       await addContract(A.ctx, id, {
         ...cdi,
         kind: "extra",
-        startDate: "2027-01-01",
-        endDate: "2027-01-01",
+        startDate: soon,
+        endDate: soon,
         cddReason: "usage",
       });
       expect((await getEmployee(A.ctx, id))!.employee.archivedAt).toBeNull();

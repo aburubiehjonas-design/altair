@@ -50,7 +50,14 @@ export async function setSignupOpenAction(_p: FormState, f: FormData): Promise<F
   if (refused) return refused;
   const open = f.get("open") === "1";
   try {
-    await setSignupOpen(a.userId, open, a.meta);
+    const r = await setSignupOpen(a.userId, open, a.meta);
+    if (!r.changed) {
+      revalidatePath("/plateforme/site");
+      return {
+        status: "success",
+        message: `Rien n'a changé : les inscriptions étaient déjà ${open ? "ouvertes" : "fermées"}.`,
+      };
+    }
   } catch (e) {
     return fail(e);
   }
@@ -95,12 +102,15 @@ export async function reactivateOrganizationAction(_p: FormState, f: FormData): 
   f = asForm(f);
   const a = await admin();
   try {
-    await reactivateOrganization(a.userId, String(f.get("organizationId") ?? ""), a.meta);
+    const r = await reactivateOrganization(a.userId, String(f.get("organizationId") ?? ""), a.meta);
+    revalidatePath("/plateforme", "layout");
+    return {
+      status: "success",
+      message: r.changed ? "Client réactivé." : "Ce client était déjà actif : rien n'a changé.",
+    };
   } catch (e) {
     return fail(e);
   }
-  revalidatePath("/plateforme", "layout");
-  return { status: "success", message: "Client réactivé." };
 }
 
 export async function setPlatformMailAction(_p: FormState, f: FormData): Promise<FormState> {
@@ -205,12 +215,10 @@ export async function setClientModulesAction(_p: FormState, f: FormData): Promis
   f = asForm(f);
   const a = await admin();
   try {
-    const r = await setClientModules(
-      a.userId,
-      String(f.get("organizationId") ?? ""),
-      f.getAll("packs").map(String),
-      a.meta,
-    );
+    const r = await setClientModules(a.userId, String(f.get("organizationId") ?? ""), f.getAll("packs").map(String), {
+      ...a.meta,
+      seen: f.getAll("seen").map(String),
+    });
     if (!r.changed) return { status: "success", message: "Aucun changement." };
   } catch (e) {
     return fail(e);

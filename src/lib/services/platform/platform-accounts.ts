@@ -234,23 +234,32 @@ export async function sendAccountResetLink(
 
 /**
  * Modules d'un client, choisis par l'administration (au téléphone, le restaurant demande d'ajouter un module). Rien n'est
- * effacé : un module retiré est masqué, ses données reviennent si on le remet. Au moins un module.
+ * effacé : un module retiré est masqué, ses données reviennent si on le remet. Au moins un module. `seen` : ses modules à
+ * l'ouverture de la page. Seuls les changements faits sur cette page s'appliquent : un module ajouté entre-temps par le
+ * restaurant était retiré sans un mot (C14-088).
  */
 export async function setClientModules(
   adminUserId: string,
   organizationId: string,
   packs: readonly string[],
-  meta: Meta = { ip: null },
+  meta: Meta & { seen?: readonly string[] } = { ip: null },
   dbx: DB = defaultDb,
 ): Promise<{ packs: PackCode[]; changed: boolean }> {
   await assertPlatformAdmin(adminUserId, dbx);
-  const next = PACK_CODES.filter((c) => packs.includes(c));
-  if (!next.length || packs.some((p) => !isPackCode(p)))
+  if (!packs.length || packs.some((p) => !isPackCode(p)))
     throw new PlatformActionError("Gardez au moins un module : pour fermer l'accès, utilisez « Suspendre ».");
   return withoutTenant(() =>
     dbx.transaction(async (tx) => {
       const org = await loadOrg(tx, organizationId, true);
       const before = normalizePacks(org.modulePacks);
+      const { seen } = meta;
+      const next = PACK_CODES.filter((c) =>
+        seen && seen.includes(c) === packs.includes(c) ? before.includes(c) : packs.includes(c),
+      );
+      if (!next.length)
+        throw new PlatformActionError(
+          "Ce client a changé ses modules entre-temps : rechargez la page, puis recommencez.",
+        );
       if (before.join() === next.join()) return { packs: next, changed: false };
       await tx
         .update(schema.organizations)
