@@ -28,6 +28,9 @@ describe("À faire maintenant (v0.383)", () => {
     expect(readingSlots(["08:30", "12:00", "15:00", "18:00"], 1)).toEqual(["08:30"]);
     expect(readingSlots(["08:30"], 3)).toEqual(["09:00", "14:00", "19:00"]);
     expect(normalizeTimes(["18:00", "08:30", "18:00", "25:00", "x", ""])).toEqual(["08:30", "18:00"]);
+    // C01-101 : la tournée de fermeture à 1 h vient après celle de 11 h, elle n'est pas la première du jour.
+    expect(normalizeTimes(["01:00", "11:00"])).toEqual(["11:00", "01:00"]);
+    expect(readingSlots(["01:00", "11:00", "18:00"], 1)).toEqual(["11:00"]);
   });
 
   it("état : en retard passé l'heure, maintenant dans l'heure ou sans heure, plus tard sinon", () => {

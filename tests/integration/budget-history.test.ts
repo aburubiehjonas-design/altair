@@ -12,6 +12,9 @@ import {
   budgetYear,
   saveBudget,
 } from "@/lib/services/finance/budget";
+import { withSideRatios } from "@/lib/services/team/my-money";
+import { getOperatingResult } from "@/lib/services/steering/reporting";
+import { compareEstablishments } from "@/lib/services/account/establishment-comparison";
 import { computedSituations } from "@/lib/services/steering/automation-triggers";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { makeTenant, resetTestDatabase } from "./helpers";
@@ -187,6 +190,18 @@ describe("objectifs automatiques depuis l'historique", () => {
       ).items.map((i) => i.title);
     expect(await alert()).toEqual([]);
     expect(await alert("29")).toEqual(["Bar à manger : coût nourriture 30 % (objectif 29 %)"]);
+    // Même chiffre dans le comparatif des restaurants et chez IA.LTAIR (C19-099).
+    const oct = { from: "2026-10-01", to: "2026-10-31" };
+    const cmp = await compareEstablishments(A.ctx, oct, "2026-11-29");
+    expect(cmp.rows.find((r) => r.establishmentId === e2)!.figures.foodCost.value).toBe("30.00");
+    const op = await getOperatingResult(A.ctx, [e2], oct);
+    expect(op.foodCostRatio.value).toBe("15.00");
+    expect(await withSideRatios(A.ctx, [e2], oct, op)).toMatchObject({
+      foodCostRatio: { value: "30.00" },
+      beverageCostRatio: { value: "20.00" },
+      foodBaseHt: "1000.00",
+      foodOnSide: true,
+    });
   });
 
   it("seuil de rentabilité d'un mois en cours : charges et ventes des jours écoulés (C19-096)", async () => {
