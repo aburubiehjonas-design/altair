@@ -181,3 +181,13 @@ describe("volets ouverts au téléphone", () => {
     expect(code).toContain('ref={body} className="min-h-0 overflow-auto"');
   });
 });
+
+it("écran bas (téléphone couché, zoom de l'ordinateur) : filtres du catalogue et total d'une fiche ne restent pas collés", () => {
+  for (const fin of ["achats/catalogue/shop.tsx", "menus/recipe-form.tsx"]) {
+    const colles = tsx
+      .find(({ f }) => f.endsWith(fin))!
+      .code.match(/"[^"]*(?:sticky top-16|sm:sticky)[^"]*"|"sticky \[[^"]*"/g);
+    expect(colles?.length, fin).toBeGreaterThan(0);
+    for (const c of colles!) expect(c).toContain("[@media(max-height:640px)]:static");
+  }
+});
