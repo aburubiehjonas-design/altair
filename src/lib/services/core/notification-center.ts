@@ -749,9 +749,19 @@ async function deliverOnePush(
   dbx: DB,
   d: typeof D.$inferSelect,
   s: typeof S.$inferSelect | null,
+  readAt: Date | null,
   keys: PushKeys | null,
   now: Date,
-): Promise<"envoye" | "echec" | "plus_tard"> {
+): Promise<"envoye" | "echec" | "plus_tard" | "deja_lue"> {
+  // Nouvel essai ou envoi retardé par une panne : ce qui a été lu ou réglé entre-temps ne sonne plus. Sauf la sécurité du
+  // compte : quelqu'un d'autre a pu la lire avec le mot de passe volé.
+  if (readAt && d.payload?.kind !== "test" && d.category !== "securite") {
+    await dbx
+      .update(D)
+      .set({ status: "desactive", error: "Déjà lue dans ALTAIR avant l'envoi.", payload: null, nextAttemptAt: null })
+      .where(eq(D.id, d.id));
+    return "deja_lue";
+  }
   if (!s || !d.payload) {
     await dbx
       .update(D)
@@ -922,9 +932,10 @@ export async function deliverPendingPush(
       const lease = new Date(Date.now() + 2 * 60_000);
       const rows = await dbx.transaction(async (tx) => {
         const r = await tx
-          .select({ d: D, s: S })
+          .select({ d: D, s: S, readAt: N.readAt })
           .from(D)
           .leftJoin(S, eq(S.id, D.pushSubscriptionId))
+          .leftJoin(N, eq(N.id, D.notificationId))
           .where(
             and(
               eq(D.channel, "push"),
@@ -950,7 +961,7 @@ export async function deliverPendingPush(
       const queue = [...rows];
       const worker = async () => {
         for (let x = queue.shift(); x; x = queue.shift()) {
-          const out = await deliverOnePush(dbx, x.d, x.s, keys, now);
+          const out = await deliverOnePush(dbx, x.d, x.s, x.readAt, keys, now);
           if (out === "envoye") sent++;
           else if (out === "echec") failed++;
         }
@@ -1723,7 +1734,7 @@ async function deliverTestPush(test: SQL | undefined, dbx: DB) {
   return Promise.all(
     rows.map(async (d) => {
       const [s] = d.pushSubscriptionId ? await dbx.select().from(S).where(eq(S.id, d.pushSubscriptionId)) : [];
-      const out = await deliverOnePush(dbx, d, s ?? null, keys, now);
+      const out = await deliverOnePush(dbx, d, s ?? null, null, keys, now);
       const [after] = out === "envoye" ? [] : await dbx.select({ error: D.error }).from(D).where(eq(D.id, d.id));
       return { label: s?.label ?? "Appareil", ok: out === "envoye", error: after?.error ?? null };
     }),
