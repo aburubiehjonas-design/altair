@@ -64,6 +64,30 @@ describe("corriger la saisie d'un contrat (v0.289)", () => {
     expect(log!.reason).toBe("mauvaise date de début");
   });
 
+  it("fin de contrat saisie par erreur puis corrigée : le salarié revient dans les effectifs (C02-081)", async () => {
+    const cdd = { ...base, kind: "cdd", cddReason: "accroissement" } as const;
+    const id = (
+      await createEmployee(A.ctx, {
+        establishmentId: est,
+        team: "Salle",
+        firstName: "Noé",
+        birthName: "Exemple",
+        contract: { ...cdd, startDate: "2025-01-06", endDate: "2199-01-31" },
+      })
+    ).id;
+    const archived = async () =>
+      (await db.select().from(schema.employees).where(eq(schema.employees.id, id)))[0]!.archivedAt;
+    const [c] = await contractsOf(id);
+    await endContract(A.ctx, c!.id, { endDate: "2025-12-31", endReason: "fin_cdd" });
+    expect(await archived()).not.toBeNull();
+    // Une correction qui laisse le contrat terminé ne le fait pas revenir.
+    const fix = { ...cdd, startDate: "2025-01-06", reason: "mauvaise date de fin" };
+    await correctContract(A.ctx, c!.id, { ...fix, endDate: "2026-01-31" });
+    expect(await archived()).not.toBeNull();
+    await correctContract(A.ctx, c!.id, { ...fix, endDate: "2199-01-31" });
+    expect(await archived()).toBeNull();
+  });
+
   it("avenant : la version précédente se termine la veille de la date corrigée ; l'avenant reste après le contrat", async () => {
     const [root] = await contractsOf(emp);
     const av = await addContract(A.ctx, emp, {

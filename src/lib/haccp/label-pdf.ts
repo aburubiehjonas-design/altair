@@ -14,6 +14,7 @@ import {
   labelFormat,
   labelStartTitle,
   allergenLine,
+  allergensToCheck,
   type KitchenLabelIngredient,
   type Segment,
 } from "./kitchen-labels";
@@ -68,17 +69,8 @@ interface Fonts {
   clean: (t: string) => string;
 }
 
-/** Texte riche (segments gras / normal) découpé en lignes ; renvoie le nombre de lignes posées (tronque avec « … » si la place manque). */
-function drawRich(
-  page: PDFPage,
-  f: Fonts,
-  segs: readonly Segment[],
-  x: number,
-  yTop: number,
-  width: number,
-  size: number,
-  maxLines: number,
-): number {
+/** Texte riche (segments gras / normal) découpé en lignes à la largeur donnée. */
+function wrapRich(f: Fonts, segs: readonly Segment[], width: number, size: number) {
   const words: { t: string; bold: boolean; space: boolean }[] = [];
   for (const s of segs) {
     const parts = f.clean(s.text).split(/(\s+)/);
@@ -107,6 +99,21 @@ function drawRich(
       w += prevSpace + ww;
     }
   }
+  return lines;
+}
+
+/** Pose un texte riche ; renvoie le nombre de lignes posées (tronque avec « … » si la place manque). */
+function drawRich(
+  page: PDFPage,
+  f: Fonts,
+  segs: readonly Segment[],
+  x: number,
+  yTop: number,
+  width: number,
+  size: number,
+  maxLines: number,
+): number {
+  const lines = wrapRich(f, segs, width, size);
   const lh = size * 1.18;
   const shown = lines.slice(0, maxLines);
   if (lines.length > maxLines && shown.length) {
@@ -156,8 +163,13 @@ function drawLabel(page: PDFPage, f: Fonts, l: LabelPrint, wMm: number, hMm: num
   const origin = l.originalDlc
     ? `${l.originalDateKind === "ddm" ? "DDM" : "DLC"} d'origine ${frDay(l.originalDlc)}`
     : null;
+  const doubt = (l.kind === "production" || l.kind === "temoin") && allergensToCheck(l.ingredients);
   const noAllergen =
-    l.kind === "ouverture" || l.kind === "decongelation" ? "voir l'emballage d'origine" : "aucun déclaré";
+    l.kind === "ouverture" || l.kind === "decongelation"
+      ? "voir l'emballage d'origine"
+      : doubt
+        ? "à vérifier, aucun déclaré"
+        : "aucun déclaré";
 
   if (small) {
     // 62 × 29 mm : nom, DLC en gros, lot, allergènes.
@@ -166,8 +178,13 @@ function drawLabel(page: PDFPage, f: Fonts, l: LabelPrint, wMm: number, hMm: num
     text(`${madeLabel} ${l.producedAt}${l.service ? ` (${l.service})` : ""} · ${l.lotNumber}`, 6);
     if (l.kind === "decongelation") text("Décongelé au froid · ne jamais recongeler", 6, true);
     else if (origin) text(origin, 6);
-    if (allergens) text(`Allergènes : ${allergens}`, 6, true);
-    else if (l.kind !== "ouverture" && l.kind !== "decongelation") text("Allergènes : aucun déclaré", 6);
+    // C01-102 : la liste va à la ligne dans la place libre. Sur une seule ligne, le 5e allergène disparaissait en « … ».
+    if (allergens) {
+      const lines = Math.max(1, Math.floor((y - MM - 6 * 1.25) / (6 * 1.18)));
+      const list = [{ text: `Allergènes${doubt ? " (à vérifier)" : ""} : ${allergens}`, bold: true }];
+      y -= drawRich(page, f, list, pad, y, inner, 6, lines) * 6 * 1.18 + 0.5;
+    }
+    if (!allergens && l.kind !== "ouverture" && l.kind !== "decongelation") text(`Allergènes : ${noAllergen}`, 6);
     text(`Préparé par ${l.printedBy}`, 6);
     return;
   }
@@ -190,9 +207,24 @@ function drawLabel(page: PDFPage, f: Fonts, l: LabelPrint, wMm: number, hMm: num
   const qrSize = qr ? (wMm >= 100 ? 22 : 14) * MM : 0;
   const footer = 7 * k + (qr ? qrSize : 0);
   const room = (sz: number) => Math.max(0, Math.floor((y - pad - footer) / (sz * 1.18)));
+  // C01-102 : la place des allergènes et des traces est réservée avant la composition, qui se coupe à leur place. Au-delà de
+  // trois lignes, les derniers allergènes disparaissaient en « … ».
+  const asz = 6.5 * k;
+  const allergenSegs: Segment[] = [
+    { text: allergens && doubt ? "Allergènes (liste à vérifier) : " : "Allergènes : ", bold: false },
+    { text: allergens || noAllergen, bold: !!allergens },
+  ];
+  const traceSegs: Segment[] = l.allergenTraces.length
+    ? [
+        { text: "Traces possibles : ", bold: false },
+        { text: allergenLine(l.allergenTraces), bold: true },
+      ]
+    : [];
+  const reserved =
+    wrapRich(f, allergenSegs, inner, asz).length + (traceSegs.length ? wrapRich(f, traceSegs, inner, asz).length : 0);
   if (l.ingredients.length) {
     const sz = 6 * k;
-    const lines = room(sz) - 2;
+    const lines = Math.floor(room(sz) - (reserved * asz) / sz - 0.5);
     if (lines > 0)
       y -=
         drawRich(
@@ -209,41 +241,8 @@ function drawLabel(page: PDFPage, f: Fonts, l: LabelPrint, wMm: number, hMm: num
           1.18 +
         2;
   }
-  const asz = 6.5 * k;
-  const aLines = Math.max(1, Math.min(3, room(asz)));
-  y -=
-    drawRich(
-      page,
-      f,
-      [
-        { text: "Allergènes : ", bold: false },
-        { text: allergens || noAllergen, bold: !!allergens },
-      ],
-      pad,
-      y,
-      inner,
-      asz,
-      aLines,
-    ) *
-    asz *
-    1.18;
-  if (l.allergenTraces.length && room(asz) > 0)
-    y -=
-      drawRich(
-        page,
-        f,
-        [
-          { text: "Traces possibles : ", bold: false },
-          { text: allergenLine(l.allergenTraces), bold: true },
-        ],
-        pad,
-        y,
-        inner,
-        asz,
-        2,
-      ) *
-      asz *
-      1.18;
+  y -= drawRich(page, f, allergenSegs, pad, y, inner, asz, Math.max(1, room(asz))) * asz * 1.18;
+  if (traceSegs.length && room(asz) > 0) y -= drawRich(page, f, traceSegs, pad, y, inner, asz, room(asz)) * asz * 1.18;
   // Pied : auteur et QR code du lot.
   page.drawText(fitText(f, `Préparé par ${l.printedBy}`, f.reg, 5.5 * k, inner - qrSize - 4), {
     x: pad,

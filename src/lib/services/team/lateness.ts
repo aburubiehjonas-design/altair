@@ -1,12 +1,14 @@
 /**
  * Retards et shifts non faits du mois, par salarié (audit 360°, C02-014). Un retard se lit à l'arrivée pointée, rattachée à
  * son shift comme dans l'Émargement, avec la même tolérance de 5 minutes. Si un responsable a validé d'autres heures, sa
- * correction l'emporte sur le pointage. Information seulement : aucune retenue n'est calculée ici.
+ * correction l'emporte sur le pointage. Un salarié absent au début du service (matinée de congé, par exemple) n'est pas en retard,
+ * et un shift « Pas venu » couvert par une absence posée n'est pas un shift manqué. Information seulement : aucune retenue n'est calculée ici.
  */
 import { and, asc, eq, gte, inArray, isNotNull, lte } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { requireEstablishment } from "@/lib/services/core/scope";
+import { awayAtStart, excusedShift } from "@/lib/services/team/expected-shifts";
 import { LATE_TOLERANCE_MINUTES, buildSessions, parisHHMM, type ClockKind } from "@/lib/team/clock";
 import { assignSessions, minutesApart, minutesLate } from "@/lib/team/emargement";
 import { monthEndOf } from "@/lib/team/rh";
@@ -33,8 +35,8 @@ export async function latenessOfMonth(
   const first = `${month}-01`,
     last = monthEndOf(month),
     now = opts.now ?? new Date();
-  const shifts = await dbx
-    .select()
+  const rows = await dbx
+    .select({ s: schema.shifts, away: awayAtStart(), excused: excusedShift() })
     .from(schema.shifts)
     .where(
       and(
@@ -46,6 +48,9 @@ export async function latenessOfMonth(
       ),
     )
     .orderBy(asc(schema.shifts.date), asc(schema.shifts.startTime));
+  const shifts = rows.map((r) => r.s);
+  const away = new Set(rows.filter((r) => r.away).map((r) => r.s.id)),
+    excused = new Set(rows.filter((r) => r.excused).map((r) => r.s.id));
   const ids = [...new Set(shifts.map((s) => s.employeeId!))];
   if (!ids.length) return [];
   const [emps, events] = await Promise.all([
@@ -88,9 +93,10 @@ export async function latenessOfMonth(
     const { byShift } = assignSessions(mine, sessions, now);
     for (const s of mine) {
       if (s.validatedAt && s.noShow) {
-        line.noShows.push(date);
+        if (!excused.has(s.id)) line.noShows.push(date);
         continue;
       }
+      if (away.has(s.id)) continue;
       const planned = s.startTime.slice(0, 5);
       const start = [...(byShift.get(s.id) ?? [])].sort((a, b) => a.start.getTime() - b.start.getTime())[0]?.start;
       const corrected = s.validatedAt && s.actualStart ? s.actualStart.slice(0, 5) : null;

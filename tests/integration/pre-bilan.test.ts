@@ -106,6 +106,11 @@ describe("pré-bilan de l'exercice (FIN-PREBILAN-001)", () => {
     expect(p.finished).toBe(false);
     expect(p.checks.find((c) => c.text.startsWith("Mois sans vente"))!.ok).toBe(false);
     expect(p.checks.find((c) => c.text.includes("Inventaire"))!.ok).toBeNull();
+    // Novembre a des ventes et aucun achat : signalé ; mars a ses achats (C19-108).
+    const short = p.checks.find((c) => c.text.startsWith("Achats bien plus bas"))!;
+    expect(short.ok).toBe(false);
+    expect(short.text).toMatch(/nov/i);
+    expect(short.text).not.toMatch(/mars/i);
     // FIN-018 : méthode de valorisation du stock final signalée (dernier prix : à revoir ; CUMP : à confirmer).
     expect(p.checks.find((c) => c.text.startsWith("Stock valorisé"))).toMatchObject({ ok: false });
     await setValuationMethod(A.ctx, "cump");
