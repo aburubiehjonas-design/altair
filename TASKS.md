@@ -1706,3 +1706,4 @@
 - [x] Tour 32 (v0.1375) : prévision après une ouverture exceptionnelle, « CA prévu » et ventes en retard dans IA.LTAIR, couverts identifiés sur les mêmes jours (C19-150 à C19-153).
 - [x] Tour 33 (v0.1375) : jour de fermeture changé depuis l'an dernier, « bénéfice prévu » d'IA.LTAIR arrêté à aujourd'hui et dit (C19-154, C19-155).
 - [x] Tour 34 (v0.1375) : commandes conseillées après une ouverture exceptionnelle, six réponses de finance d'IA.LTAIR (C19-156 à C19-161).
+- [x] Tour 35 (v0.1390) : TVA à payer, solde dans 30 jours et « combien j'ai dépensé » dans IA.LTAIR (C19-162 à C19-164).

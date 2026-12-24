@@ -430,6 +430,7 @@ Toute valeur de ce chapitre est une prévision de gestion : statut « Donnée pr
 - Ouverture exceptionnelle (C19-152) : un seul jour vendu ne change pas le jour de fermeture, ni dans les 60 jours récents, ni parmi les jours de référence (sauf la date J − 364 elle-même). Même règle pour les ventes en retard : une seule vente ce jour de semaine en six semaines.
 - Jour de fermeture changé (C19-154) : aucune vente ce jour de semaine (une au plus) sur les 6 dernières semaines vendues, alors que les mêmes semaines de l'an dernier en avaient au moins 3 → 0 €. Une fermeture de saison déjà présente l'an dernier, une semaine récente sans vente ou un couvert réservé : la prévision reste.
 - Fin de période dans IA.LTAIR (C19-153) : ventes reçues + prévision des jours passés dont les ventes ne sont pas arrivées + prévision des jours à venir, comme la tuile « Fin du mois » de l'accueil.
+- TVA à payer dans IA.LTAIR (C19-162) : l'estimation de la page Trésorerie (TVA des ventes − TVA des achats connus, régime renseigné), jamais la seule TVA encaissée ; sans régime, la réponse dit ce qu'il faut renseigner.
 
 ### FIN-CASH-001 — Trésorerie prévue (v0.899)
 

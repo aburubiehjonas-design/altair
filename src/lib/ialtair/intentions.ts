@@ -547,7 +547,10 @@ export const INTENTIONS: readonly Intention[] = [
         15,
         "(?:coute|cout|couts|coutent|revient) (?:\\w+ ){0,4}heures? de travail|(?:cout|taux) horaire(?: moyen)?(?: (?:de |d |du |des )(?:l |mon |ma |mes |nos |la )?\\w+)?",
       ],
-      [14, "depenses? (?:\\w+ )?en (?:salaires?|personnel)"],
+      [
+        15,
+        "depenses? (?:\\w+ )?(?:en|pour) (?:le |les |l |mon |mes |nos |notre )?(?:salaires?|personnel|equipe|salaries?|employes?)",
+      ],
       [13, "trop en salaires?"],
       [13, "(?:depenses?|trop) en (?:salaires?|personnel)"],
       [13, "(?:coute|cout) (?:d )?une heure de travail"],
@@ -651,6 +654,11 @@ export const INTENTIONS: readonly Intention[] = [
         "(?:gros|grosse|grosses|principaux|principales) (?:postes?|charges?|depenses?)(?: de (?:depenses?|charges?|cout))?(?! (?:chez|fournisseur))",
       ],
       [15, "(?:charges?|depenses?|postes?|frais) (?:\\w+ ){0,2}(?:a|ont) (?:le )?plus (?:augmente|monte|grimpe)"],
+      // « Combien j'ai dépensé en novembre ? », sans dire en quoi : toutes les charges, pas les seules factures d'achat.
+      [
+        15,
+        "combien (?:est ce que )?(?:j ai |on a |nous avons |ai je |a t on |avons nous |je |on )(?:au total |en tout )?depens(?:e|es|ons)(?!.* (?:(?:chez|pour|de|d|des|aux) |du (?!\\d|1er|mois)|au (?!total|\\d)|en (?!tout|20|janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre)))(?: \\w+)*$",
+      ],
       [15, "(?:est ce que )?(?:je |on )(?:depense|depenses|depensons) trop(?= |$)(?! (?:en|chez|de|pour))"],
       [
         15,
@@ -1723,6 +1731,9 @@ export function reconnaitre(texte: string): IntentionId[] {
     !/(?<= |^)(?:prix|tarifs?|chers?|fournisseurs?|hausses?)(?= |$)/.test(texte)
   )
     inutiles.add("hausses");
+  // « Combien de TVA je dois payer ce trimestre » : la TVA, pas les factures des fournisseurs.
+  if (gardes.some((g) => g.id === "tva") && !/(?<= |^)(?:factures?|fournisseurs?|impayes?|dettes?)(?= |$)/.test(texte))
+    inutiles.add("a_payer");
   // « Mon loyer représente combien du CA » : la part est dans la réponse sur les charges.
   if (
     gardes.some((g) => g.id === "charges") &&

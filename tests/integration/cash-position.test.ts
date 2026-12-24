@@ -246,6 +246,8 @@ describe("trésorerie automatique depuis Pennylane", () => {
     const finDeMois = (await poser("combien il me reste en banque le 15 décembre")).blocs[0]!;
     const le15 = p.series.find((j) => j.date === "2026-12-15")!.balance;
     expect(finDeMois.texte).toContain(`Solde prévu le 15/12/2026 : ${valeur({ ...p.figures.end, value: le15 })}`);
+    // « Dans 30 jours » est le chiffre de la page, pas celui d'un jour plus loin (C19-163).
+    expect((await poser("quel sera mon solde dans 30 jours ?")).blocs[0]!.texte).toBe(b.texte);
     const a = (await poser("y a-t-il des anomalies dans mes chiffres ?")).blocs[0]!;
     expect(a.constats!.some((c) => /trésorerie tendue/.test(c.titre))).toBe(p.breach !== null);
 
@@ -357,6 +359,32 @@ describe("trésorerie automatique depuis Pennylane", () => {
     expect(p.salesNote).toContain("Dernière vente lue le 10/11/2026.");
     expect(p.vat[0]).toMatchObject({ collected: "100.00", net: "300.00" }); // 10 € × 30 jours
     expect(p.vat[0]!.warnings.join(" ")).toContain("Dernière vente de caisse lue le 10/11/2026");
+
+    // La TVA à payer d'IA.LTAIR est celle de la page Trésorerie, dite estimée (C19-162).
+    const vue = { view: viewOf({ modulePacks: PACKS.map((x) => x.code) }), isDemo: false };
+    const ici = { ...B.ctx, establishmentIds: [e] };
+    const poser = async (q: string, ctx: typeof B.ctx = ici) =>
+      (await repondre(ctx, q, vue, null, new Date(`${TODAY}T11:00:00Z`))).blocs;
+    for (const q of ["combien de tva à reverser ?", "combien de tva je dois payer ce mois-ci ?"]) {
+      const blocs = await poser(q);
+      expect(blocs, q).toHaveLength(1);
+      expect(blocs[0]!.texte.replace(/\s/g, " "), q).toContain(
+        "Environ 300,00 € de TVA à payer le 19/12/2026 (novembre 2026), estimation. 100,00 € de TVA encaissée",
+      );
+      expect(blocs[0]!.certitude).toBe("partielle");
+    }
+    // Échéance d'octobre déjà passée, ou question sur la TVA encaissée : les ventes seules.
+    for (const q of ["combien de tva je dois en octobre ?", "tva collectée en novembre"])
+      expect((await poser(q))[0]!.texte, q).not.toContain("Environ");
+    // Sans le droit de voir la banque : la TVA encaissée seulement.
+    expect((await poser("combien de tva à reverser ?", { ...ici, role: "manager" }))[0]!.texte).not.toContain(
+      "Environ",
+    );
+    // Sans régime renseigné, aucune estimation : la réponse dit quoi remplir.
+    await saveCashSettings(B.ctx, e, { vatRegime: "", vatDueDay: "", alertThreshold: "" });
+    const sans = (await poser("combien de tva à reverser ?"))[0]!;
+    expect(sans.texte).not.toContain("Environ");
+    expect(sans.aSavoir!.join(" ")).toContain("renseignez le régime");
   });
 
   it("prévision complète : ventes ET salaires, loyer, cotisations, achats habituels, au centime (C19-001)", async () => {
