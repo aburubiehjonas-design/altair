@@ -33,6 +33,7 @@ import {
   type ReceptionExtra as Extra,
 } from "@/lib/purchasing/reception-draft";
 import { addDays } from "@/lib/reservations/rules";
+import { ReceptionMoment } from "./reception-moment";
 import { MinimumBar } from "@/components/purchasing/minimum-bar";
 
 const idle: OrderState = { status: "idle", message: null };
@@ -724,14 +725,6 @@ export function ReceptionForm({
     const t = signedTemp(l, temps[l.id] ?? "");
     return t !== null && l.temp && /^[+-]?\d+(\.\d+)?$/.test(t) && Number(t) > Number(l.temp.max);
   };
-  const now = new Intl.DateTimeFormat("fr-FR", { timeZone: "Europe/Paris", hour: "2-digit", minute: "2-digit" }).format(
-    new Date(),
-  );
-  const quarter = (() => {
-    const [h, m] = now.split(":").map(Number);
-    const mm = Math.floor((m ?? 0) / 15) * 15;
-    return `${String(h).padStart(2, "0")}:${String(mm).padStart(2, "0")}`;
-  })();
   return (
     <form
       action={a}
@@ -773,32 +766,7 @@ export function ReceptionForm({
       )}
       <input type="hidden" name="id" value={orderId} />
       {/* A-05 (audit Achats 14/12) : la réception commence par les produits ; date, heure et BL sont déjà remplis. */}
-      <details className="rounded-xl border border-border px-4 py-2 text-sm" data-reception-details>
-        <summary className="cursor-pointer py-1 font-medium text-muted">
-          Reçue aujourd&apos;hui à {quarter}
-          {deliveryNoteNumber ? ` · BL ${deliveryNoteNumber}` : ""} · modifier
-        </summary>
-        <div className="mt-2 grid gap-4 pb-2 sm:grid-cols-4">
-          <div>
-            <Label htmlFor="r-date" required>
-              Date de réception
-            </Label>
-            <Input id="r-date" type="date" name="receivedDate" defaultValue={today} max={today} required />
-          </div>
-          <div>
-            <Label htmlFor="r-time">Heure</Label>
-            <Input id="r-time" type="time" name="receivedTime" step={900} defaultValue={quarter} />
-          </div>
-          <div>
-            <Label htmlFor="r-bl">N° de bon de livraison</Label>
-            <Input id="r-bl" name="deliveryNoteNumber" defaultValue={deliveryNoteNumber ?? undefined} maxLength={60} />
-          </div>
-          <div>
-            <Label htmlFor="r-comment">Commentaire</Label>
-            <Input id="r-comment" name="comment" />
-          </div>
-        </div>
-      </details>
+      <ReceptionMoment today={today} deliveryNoteNumber={deliveryNoteNumber} />
       {prefill && (
         <Alert tone="info" title="Quantités et prix préremplis depuis le bon de livraison lu.">
           Vérifiez d&apos;un coup d&apos;œil puis validez : un produit absent du bon est à 0.
