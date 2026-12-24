@@ -863,7 +863,7 @@ export function FavoriteAbsenceToggle({ c, kind, label, on }: { c: Ctx; kind: st
         aria-pressed={on}
         title={on ? "Retirer des favoris" : "Mettre en favori"}
         className={cn(
-          "flex w-full items-center gap-2 rounded-lg border px-3 py-2 text-left text-meta font-medium disabled:opacity-50",
+          "flex w-full items-center gap-1.5 rounded-lg border px-2 py-2 text-left text-meta font-medium disabled:opacity-50",
           on ? "border-accent/40 bg-accent-soft text-accent" : "border-border bg-surface text-fg hover:bg-surface-2",
         )}
       >

@@ -8,7 +8,7 @@ import { PdfEngineError, oneJobAtATime, runEngine, withWorkDir } from "./exec";
 import { RENDER_MAX_PAGES } from "./limits";
 import { PDFDocument } from "pdf-lib";
 import { pdfLibCanLoad } from "@/lib/files/pdf-sandbox";
-import { hasBlockImages, listFields, listImages, type PageField, type PageImage } from "./page-objects";
+import { listFields, listImages, type PageField, type PageImage } from "./page-objects";
 import { preparePdf, type InputFile, type PreparedPdf } from "./prepare";
 import { readTextLines, type TextLine } from "./text-edit";
 
@@ -63,8 +63,6 @@ export interface PageRender {
   /** Images et champs de formulaire de la page (vides si la structure du PDF ne se laisse pas lire). */
   images: PageImage[];
   fields: PageField[];
-  /** D'autres images sont rangées dans un bloc du PDF : visibles, mais pas modifiables. */
-  blockImages?: boolean;
 }
 
 /**
@@ -119,11 +117,7 @@ export async function renderPage(f: InputFile, page: number, reading = false): P
 }
 
 /** Images et champs d'une page, lus sur un extrait d'une page (rapide même sur un gros document). */
-async function readObjects(
-  dir: string,
-  p: PreparedPdf,
-  n: number,
-): Promise<Pick<PageRender, "images" | "fields" | "blockImages">> {
+async function readObjects(dir: string, p: PreparedPdf, n: number): Promise<Pick<PageRender, "images" | "fields">> {
   const none = { images: [], fields: [] };
   const one = join(dir, "objets.pdf");
   const r = await runEngine("qpdf", [p.path, "--pages", ".", String(n), "--", one], { cwd: dir });
@@ -133,7 +127,7 @@ async function readObjects(
     if (!pdfLibCanLoad(bytes)) return none;
     const doc = await PDFDocument.load(bytes, { updateMetadata: false });
     const page = doc.getPage(0);
-    return { images: listImages(page), fields: listFields(doc, page), blockImages: hasBlockImages(page) };
+    return { images: listImages(page), fields: listFields(doc, page) };
   } catch {
     return none;
   }

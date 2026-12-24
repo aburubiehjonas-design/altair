@@ -455,7 +455,7 @@ function ReceptionFields({
   );
 
   return (
-    <form action={action} onSubmit={actionSubmit} className="space-y-5" data-reception-form>
+    <form action={action} onSubmit={actionSubmit} className="space-y-5" data-reception-form data-brouillon>
       <input type="hidden" name="payload" value={payload} />
       <div>
         <div className="flex gap-2" aria-hidden>

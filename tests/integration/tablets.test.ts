@@ -11,6 +11,7 @@ import {
   listTablets,
   loadTabletSession,
   chooseHaccpPerson,
+  offlineSignerContext,
   haccpPeople,
   normalizePairingCode,
   pairTablet,
@@ -356,6 +357,18 @@ describe("Tablettes de l'établissement", () => {
       })
     ).id;
     await expect(chooseHaccpPerson(t, lyon, at(22))).rejects.toThrow(TabletError);
+    // Appli HACCP, tour 12 : saisie faite sans réseau par Tom, envoyée quand Léa ou personne n'est choisi : signée Tom.
+    const byTom = withTom.ctx.userId;
+    expect((await offlineSignerContext(t, t.ctx, tom)).userId).toBe(byTom);
+    const opLea = (await chooseHaccpPerson(t, lea, at(22)))!;
+    const withLea = (await loadTabletSession(token, opLea, at(22)))!;
+    const signer = await offlineSignerContext(withLea, withLea.ctx, tom);
+    expect(signer.userId).toBe(byTom);
+    expect(signer.permissions).toEqual(withLea.ctx.permissions);
+    // Salarié d'un autre établissement, identifiant abîmé ou compte sans tablette : la session actuelle signe.
+    for (const id of [lyon, "abîmé", null, undefined])
+      expect((await offlineSignerContext(withLea, withLea.ctx, id)).userId).toBe(withLea.ctx.userId);
+    expect(await offlineSignerContext(null, A.ctx, tom)).toBe(A.ctx);
     // « Personne » : plus de nom.
     await chooseHaccpPerson(t, null, at(23));
     expect((await loadTabletSession(token, op, at(24)))!.operator?.employeeId).toBeNull();

@@ -1540,7 +1540,7 @@ export function CatalogShop({
           <span className="min-w-0 flex-1 basis-20">
             <span className="block text-lead font-bold">Voir mon panier</span>
             {/* Une seule ligne : sur un petit téléphone, la barre en prenait sept. Très grands textes : ligne masquée. */}
-            <span className={`block text-meta opacity-80 ${offline ? "" : "truncate max-[19.9rem]:hidden"}`}>
+            <span className={`block text-meta opacity-80 ${offline ? "" : "truncate [[data-grand-texte]_&]:hidden"}`}>
               {offline ? (
                 <span data-cart-offline>Sans réseau · gardé sur l&apos;appareil, envoi au retour</span>
               ) : posteGauge?.pct != null ? (
