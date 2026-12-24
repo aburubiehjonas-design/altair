@@ -125,3 +125,11 @@ Sur une seule table sans jointure, Drizzle retire le nom de la table des colonne
 - Une boucle qui a déjà son `catch` y appelle `suite.rater(quoi, e)`, puis `suite.conclure()` à la fin.
 - Une étape du planificateur qui ne tourne qu'une fois par jour porte `quotidienne: true` et rend `true` quand elle a tourné : son échec
   sonne tout de suite (C12-028). Sans cela la cloche attend un second échec qui ne viendra pas.
+
+## 15. Un restaurant qui a des années d'historique (C12-033)
+
+- Une page ne lit que les colonnes et la période qu'elle utilise : jamais `.select()` entier sur `pennylane_records`, dont la pièce
+  brute pèse plusieurs Ko.
+- Rapprocher deux longues listes passe par un index en mémoire (`indexInvoices`), jamais par un `filter` de l'une pour chaque ligne
+  de l'autre.
+- `loadtest/gros-restaurant.sql` crée un restaurant fictif de trois ans pour mesurer.
