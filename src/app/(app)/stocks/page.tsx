@@ -24,7 +24,7 @@ import {
   tableClass,
 } from "@/components/ui/primitives";
 import { Pager } from "@/components/ui/pager";
-import { PHONE_CARDS_TROIS } from "@/components/ui/phone-cards";
+import { PHONE_CARDS_TROIS, vide } from "@/components/ui/phone-cards";
 import { FigureCard } from "@/components/finance/figure";
 import { loadScope } from "../scope-data";
 
@@ -345,15 +345,22 @@ export default async function StockPage({
                         unitCount(r.quantity, r.item.unit)
                       )}
                     </td>
-                    <td data-label="Théorique" className="num text-right" data-theoretical={r.item.name}>
+                    <td
+                      data-label="Théorique"
+                      className={`num text-right ${vide(r.quantity === null)}`}
+                      data-theoretical={r.item.name}
+                    >
                       {theoCell(r)}
                     </td>
-                    <td data-label="Minimum / cible" className="num whitespace-nowrap text-right text-muted">
+                    <td
+                      data-label="Minimum / cible"
+                      className={`num whitespace-nowrap text-right text-muted ${vide(!r.minStock && !r.targetStock)}`}
+                    >
                       {r.minStock || r.targetStock
                         ? `${r.minStock ? formatQuantity(r.minStock) : "—"} / ${r.targetStock ? formatQuantity(r.targetStock) : "—"}`
                         : "—"}
                     </td>
-                    <td data-label="À commander" className="num text-right">
+                    <td data-label="À commander" className={`num text-right ${vide(!r.toOrder?.gt(0))}`}>
                       {r.toOrder && r.toOrder.gt(0) ? unitCount(r.toOrder, r.item.unit) : "—"}
                     </td>
                     <td data-label="Dernier prix HT" className="num text-right">
@@ -373,7 +380,7 @@ export default async function StockPage({
                         <span className="text-xs text-muted">Donnée manquante</span>
                       )}
                     </td>
-                    <td data-label="Valeur HT" className="num text-right">
+                    <td data-label="Valeur HT" className={`num text-right ${vide(r.quantity === null && !r.value)}`}>
                       {r.value ? (
                         <span
                           title={
