@@ -26,6 +26,7 @@ import { establishmentConnection, googleReviewUri } from "@/lib/services/marketi
 import { contactShown, googleListingInfo } from "@/lib/services/marketing/seo";
 import { reviewQrUrl } from "@/lib/services/marketing/review-platforms";
 import { DomainError } from "@/lib/errors";
+import { logged } from "@/lib/fallback";
 import { MAX_PDF_PNG_PIXELS, loadImageSafe, readImageHeader, safeToDecode } from "@/lib/images/safe-image";
 
 export class ReviewCardError extends DomainError {}
@@ -194,7 +195,7 @@ async function pdfLogo(m: { data: Buffer; mime: string } | null): Promise<CardLo
   // WebP : converti en PNG pour garder la transparence.
   const { createCanvas } = await import("@napi-rs/canvas");
   // Logo abîmé enregistré avant le contrôle : la carte se fait sans lui, jamais une page d'erreur.
-  const img = await loadImageSafe(bytes).catch(() => null);
+  const img = await loadImageSafe(bytes).catch(logged("carte d'avis, logo illisible", null));
   if (!img) return null;
   const c = createCanvas(img.width, img.height);
   c.getContext("2d").drawImage(img, 0, 0);
