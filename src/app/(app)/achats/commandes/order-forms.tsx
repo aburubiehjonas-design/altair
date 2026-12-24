@@ -1282,12 +1282,26 @@ export function ReorderForm({ id, defaultDate, today }: { id: string; defaultDat
   );
 }
 
+const NOTE_PHOTO = { maxSide: 2000, quality: 0.85 };
+/** Photo prise de travers : redressée sur l'appareil, puis relue une seule fois. */
+const readNote = async (p: OrderState, f: FormData): Promise<OrderState> => {
+  const r = await scanDeliveryNoteAction(p, f);
+  const photo = f.get("file");
+  if (!r?.turn || !(photo instanceof File)) return r;
+  const upright = await shrinkPhoto(photo, { ...NOTE_PHOTO, turn: r.turn });
+  // Navigateur incapable de la tourner : elle part telle quelle, et le refus est enregistré comme d'habitude.
+  if (upright !== photo)
+    f.set("file", new File([upright], photo.name, { type: "image/jpeg", lastModified: photo.lastModified }));
+  f.set("redressee", "1");
+  return scanDeliveryNoteAction(p, f);
+};
+
 export function DeliveryNoteForm({ orderId, hasScan }: { orderId: string; hasScan: boolean }) {
-  const [s, a, p] = useActionState(sansCoupure(scanDeliveryNoteAction, { uneFois: true }), idle);
+  const [s, a, p] = useActionState(sansCoupure(readNote, { uneFois: true }), idle);
   const [busy, setBusy] = useState(false);
   const onFile = async (f: File) => {
     setBusy(true);
-    const blob = f.type.startsWith("image/") ? await shrinkPhoto(f, { maxSide: 2000, quality: 0.85 }) : f;
+    const blob = f.type.startsWith("image/") ? await shrinkPhoto(f, NOTE_PHOTO) : f;
     const fd = new FormData();
     fd.set("id", orderId);
     fd.set(

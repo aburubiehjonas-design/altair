@@ -3,7 +3,13 @@ import { revalidatePath } from "next/cache";
 import { ZodError } from "zod";
 import { requestMeta, requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
-import { MAX_PRICE_LIST_BYTES, PriceListError, extractPriceRows, readTable } from "@/lib/imports/price-list";
+import {
+  MAX_PRICE_LIST_BYTES,
+  PriceListError,
+  extractPriceRows,
+  readTable,
+  type PriceList,
+} from "@/lib/imports/price-list";
 import {
   PriceImportError,
   applyPriceList,
@@ -18,7 +24,7 @@ import { PlatformAccessError, PlatformActionError } from "@/lib/services/platfor
 import { applyCatalogPriceList, previewCatalogPriceList } from "@/lib/services/platform/platform-price-list";
 import { priceRowsFromText, recognizeSupplier } from "@/lib/imports/price-list-text";
 import { listSuppliers } from "@/lib/services/purchasing/purchases";
-import { OcrError, ocrDocument, type OcrMime } from "@/lib/ocr/tesseract";
+import { OcrError, ocrDocument, photoTurn, type OcrMime } from "@/lib/ocr/tesseract";
 import { pluriel } from "@/lib/format/pluriel";
 import { isCalendarDay } from "@/lib/format/date-heure";
 import { asForm } from "@/lib/web/action-args";
@@ -54,7 +60,8 @@ export type PreviewRow = {
 };
 export type PriceImportState =
   | { status: "idle" }
-  | { status: "error"; message: string }
+  /** `turn` : photo prise de travers, à redresser d'autant de degrés avant de la relire. */
+  | { status: "error"; message: string; turn?: 90 | 180 | 270 }
   | {
       status: "preview";
       supplierId: string;
@@ -115,10 +122,18 @@ export async function previewPriceListAction(_p: PriceImportState, f: FormData):
     const text = mime ? await ocrDocument(bytes, mime) : null;
     const table = mime ? null : readTable(file.name, bytes);
     const col = Number(f.get("priceColumn") ?? 0);
-    const list =
-      text !== null
-        ? priceRowsFromText(text, Number.isInteger(col) && col >= 1 && col <= 6 ? col : undefined)
-        : extractPriceRows(table!);
+    let list: PriceList;
+    try {
+      list =
+        text !== null
+          ? priceRowsFromText(text, Number.isInteger(col) && col >= 1 && col <= 6 ? col : undefined)
+          : extractPriceRows(table!);
+    } catch (e) {
+      // Rien de lisible sur une photo : elle est peut-être couchée ou à l'envers. L'écran la redresse et la relit une fois.
+      const turn = e instanceof PriceListError && mime ? await photoTurn(bytes, mime) : null;
+      if (turn) return { status: "error", message: fail(e, "tarifs"), turn };
+      throw e;
+    }
     // Mercuriales › Importer : sans fournisseur choisi, il est reconnu par son nom dans le nom du fichier ou dans le document.
     if (!supplierId && !f.get("baseSupplierId")) {
       const found = recognizeSupplier(
