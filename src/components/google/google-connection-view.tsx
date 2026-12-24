@@ -36,12 +36,13 @@ export async function GoogleConnectionView({ s, back }: { s: Session; back: stri
   const canConnect = hasPermission(s.ctx, "connect.manage");
   const canSync = hasPermission(s.ctx, "reviews.manage");
   let locations: Awaited<ReturnType<typeof listGoogleLocations>> = [];
+  const skipped: string[] = []; // comptes que Google a refusé de lire
   let locError: string | null = null;
   // Compte relié mais Google n'a pas encore ouvert les API Business Profile au projet d'ALTAIR (quota 0 ou API non activées).
   let apiPending = false;
   if (st.connected && canConnect) {
     try {
-      locations = await listGoogleLocations(s.ctx);
+      locations = await listGoogleLocations(s.ctx, new Date(), undefined, undefined, skipped);
     } catch (e) {
       locError = e instanceof Error ? e.message : "Liste des établissements Google indisponible.";
       apiPending = (e instanceof GoogleError && e.detail === "quota") || /quota 0/.test(locError);
@@ -229,6 +230,13 @@ export async function GoogleConnectionView({ s, back }: { s: Session; back: stri
                 <Alert tone="danger" title={locError} />
               </div>
             )}
+            {skipped.length > 0 && (
+              <div className="mb-3">
+                <Alert tone="warning" title={`Compte Google illisible pour le moment : ${skipped.join(", ")}`}>
+                  Ses fiches n&apos;apparaissent pas dans la liste. Rechargez la page plus tard.
+                </Alert>
+              </div>
+            )}
             <ul className="space-y-5">
               {st.establishments.map((e) => (
                 <li key={e.id} className="space-y-2" data-establishment={e.name}>
@@ -279,6 +287,14 @@ export async function GoogleConnectionView({ s, back }: { s: Session; back: stri
                               <option key="" value="">
                                 Aucune
                               </option>,
+                              // Fiche reliée absente de la lecture : elle reste choisie, « Enregistrer » ne la délie pas.
+                              ...(e.location && !locations.some((l) => l.locationName === e.location)
+                                ? [
+                                    <option key={e.location} value={e.location}>
+                                      {e.title ?? "Fiche reliée"}
+                                    </option>,
+                                  ]
+                                : []),
                               ...locations.map((l) => (
                                 <option key={l.locationName} value={l.locationName}>
                                   {l.title}

@@ -61,6 +61,13 @@ describe("rapport du mois (MKX-14)", () => {
     social: { published: 8, failed: 1 },
     customers: null,
   };
+  it("mois pas encore complet chez Google : le dernier jour compté est écrit", () => {
+    const fiche = { views: 900, calls: 12, directions: 30, website: 8, bookings: 0 };
+    const lines = (until: string | null) =>
+      reportLines({ ...base, ficheMissing: false, fiche: { ...fiche, until } })[1]!.lines;
+    expect(lines("2026-11-28").join(" ")).toContain("jusqu'au 28/11");
+    expect(lines(null).join(" ")).not.toContain("jusqu'au");
+  });
   it("donnée manquante écrite, jamais 0 inventé ; parties sans droit absentes", () => {
     const sec = reportLines(base);
     expect(sec.map((s) => s.title)).toEqual(["Avis", "Fiche Google", "Instagram et Facebook"]);
