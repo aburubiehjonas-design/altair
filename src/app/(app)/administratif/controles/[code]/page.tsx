@@ -34,7 +34,11 @@ import { pickEstablishment } from "../../../rh/rh-shell";
 import { AdminShell, StateBadge, linkButton } from "../../admin-shell";
 import { GivePanel } from "../give-panel";
 
-export const metadata: Metadata = { title: "Administratif · Contrôle" };
+/** Un onglet par contrôle : son nom d'abord, sinon 14 onglets s'appellent pareil. */
+export async function generateMetadata({ params }: { params: Promise<{ code: string }> }): Promise<Metadata> {
+  const control = controlByCode((await params).code);
+  return { title: control ? `${control.label} · Contrôle` : "Contrôle" };
+}
 /** Pièces d'une famille montrées tout de suite au choix à la carte. */
 const FAMILY_FIRST = 15;
 /** Ce qu'il reste à faire sur une pièce, là où elle se tient. */
