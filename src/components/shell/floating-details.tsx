@@ -20,11 +20,13 @@ export function FloatingDetails() {
       if (e.key === "Escape" && !e.defaultPrevented && !document.querySelector("dialog[open]")) fermer(null);
     };
     // « toggle » ne remonte pas : écoute à la descente.
-    const ouvrir = (e: Event) => {
-      const d = e.target;
+    const placer = (d: EventTarget | null) => {
       if (!(d instanceof HTMLDetailsElement) || !d.open || !estFlottant(d, position)) return;
       for (const c of d.children) if (c instanceof HTMLElement && c.tagName !== "SUMMARY") garderDansEcran(c);
     };
+    const ouvrir = (e: Event) => placer(e.target);
+    // Volets ouverts avant que la page soit active (réseau lent) : personne ne les avait replacés.
+    document.querySelectorAll("details[open]").forEach(placer);
     document.addEventListener("toggle", ouvrir, true);
     document.addEventListener("pointerdown", toucher);
     document.addEventListener("keydown", touche);

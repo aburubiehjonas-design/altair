@@ -219,6 +219,9 @@ describe("volets ouverts au téléphone", () => {
     expect(de("ui/hint.tsx")).toMatch(/ref=\{placerVolet\}\s+role="tooltip"/);
     expect(de("shell/account-menu.tsx")).toMatch(/ref=\{placerVolet\}\s+role="menu"/);
   });
+  it("un volet ouvert avant que la page soit active est replacé lui aussi", () => {
+    expect(de("shell/floating-details.tsx")).toContain('document.querySelectorAll("details[open]").forEach(placer)');
+  });
   it("un volet ramené dans l'écran l'est par une marge : la page ne garde pas sa largeur d'avant", () => {
     const style: Record<string, string> = {};
     const volet = (droite: boolean) =>
