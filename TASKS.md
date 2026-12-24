@@ -1586,3 +1586,5 @@
 - [x] Commission jamais comptée deux fois avec une règle au nom libre, mois sans achats nommés au pré-bilan, premier mois de caisse et impôt estimé chez IA.LTAIR (C19-106 à C19-108)
 - [x] Tour 16 (v0.1162) : avoirs déduits des factures chez IA.LTAIR, ventes sans heure dans l'export par heure, seuil de l'établissement dans le compte rendu (C19-109 à C19-111)
 - [x] Tour 17 (v0.1155) : facture reçue deux fois comptée une fois en trésorerie et dite dans le résultat, caisse importée en retard, pièces archivées écartées, suivi de paie par restaurant, absents hors de « qui travaille » (C19-112 à C19-119)
+- [x] Tour 18 (v0.1192) : relevé bancaire en retard sans effet sur le rythme prévu, simulations qui disent les charges absentes, alertes de coût sur les jours vendus seulement, avertissements d'import comptés (C19-120 à C19-123)
+- [x] Tour 19 (v0.1188) : ventes en retard dites dans Résultat et Mon argent, restaurant en retard ni classé ni « moins bon », prix sans quantité à l'import (C19-124 à C19-126)

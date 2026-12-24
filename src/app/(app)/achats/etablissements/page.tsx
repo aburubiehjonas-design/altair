@@ -138,7 +138,13 @@ export default async function CompareEstablishmentsPage({
                       label={short("foodCost")}
                       f={r.figures.foodCost}
                       flag={f.foodCost.get(r.establishmentId)}
-                      sub={r.purchasesIncomplete ? "factures incomplètes" : null}
+                      sub={
+                        r.salesLateSince
+                          ? `ventes jusqu'au ${day(r.salesLateSince)}`
+                          : r.purchasesIncomplete
+                            ? "factures incomplètes"
+                            : null
+                      }
                     />
                     <Cell label={short("purchases")} f={r.figures.purchases} />
                     <Cell label={short("losses")} f={r.figures.losses} />
