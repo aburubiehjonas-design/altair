@@ -14,7 +14,8 @@
 import { pluriel } from "@/lib/format/pluriel";
 import { mkdir, readFile, readdir, writeFile } from "node:fs/promises";
 import { basename, join } from "node:path";
-import { strFromU8, strToU8, unzipSync, zipSync } from "fflate";
+import { strFromU8, strToU8, zipSync } from "fflate";
+import { openZip } from "@/lib/files/unzip";
 import { balisesSeules, remplacerBalises } from "@/lib/files/balises";
 import { PdfEngineError, oneJobAtATime, runEngine, withWorkDir } from "./exec";
 import { withoutExternalLinks } from "./external-links";
@@ -105,7 +106,7 @@ export function detectOffice(name: string, b: Uint8Array): OfficeFormat | null {
     let names: string[] = [];
     let mimetype = "";
     try {
-      const files = unzipSync(b, {
+      const files = openZip(b, {
         filter: (f) => {
           names.push(f.name);
           return f.name === "mimetype" && f.originalSize < 200;
@@ -384,7 +385,7 @@ async function roomyBook(dir: string, i: number, book: string): Promise<string> 
 export function hiddenSlides(bytes: Uint8Array): number {
   try {
     let size = 0;
-    const slides = unzipSync(bytes, {
+    const slides = openZip(bytes, {
       filter: (f) => /^ppt\/slides\/slide\d+\.xml$/.test(f.name) && (size += f.originalSize) <= MAX_UNZIPPED,
     });
     return Object.values(slides).filter((x) => {
@@ -399,7 +400,7 @@ export function hiddenSlides(bytes: Uint8Array): number {
 /** Corrections suivies de Word : elles s'impriment, texte supprimé compris. Règle pure. */
 export function hasTrackedChanges(bytes: Uint8Array): boolean {
   try {
-    const doc = unzipSync(bytes, {
+    const doc = openZip(bytes, {
       filter: (f) => f.name === "word/document.xml" && f.originalSize < 200 * 1024 * 1024,
     });
     return /<w:(ins|del|moveFrom)\s/.test(new TextDecoder().decode(doc["word/document.xml"]));
@@ -416,7 +417,7 @@ export function withoutHiddenText(bytes: Uint8Array): Uint8Array | null {
   const main = "word/document.xml";
   try {
     let size = 0;
-    const files = unzipSync(bytes, { filter: (f) => (size += f.originalSize) <= 200 * 1024 * 1024 });
+    const files = openZip(bytes, { filter: (f) => (size += f.originalSize) <= 200 * 1024 * 1024 });
     const xml = strFromU8(files[main]!);
     if (!xml.includes("<w:vanish")) return null;
     // Un passage qui en contient d'autres (zone de texte) reste entier.

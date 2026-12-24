@@ -8,7 +8,8 @@
  * valeurs nutritionnelles d'une fiche technique. Rien n'est inventé : sans aliment, sans poids connu ou sans valeur dans
  * la table, la valeur reste inconnue et la fiche dit quelle part de la recette est couverte.
  */
-import { unzipSync, strFromU8 } from "fflate";
+import { strFromU8 } from "fflate";
+import { openZip } from "@/lib/files/unzip";
 import { D } from "@/lib/finance/decimal";
 
 export const CIQUAL_XLSX_URL =
@@ -74,7 +75,7 @@ const texts = (xml: string) => [...xml.matchAll(/<t\b[^>]*>([\s\S]*?)<\/t>/g)].m
 
 /** Lignes de la première feuille d'un classeur .xlsx, cellule par lettre de colonne. */
 export function readXlsxRows(buf: Uint8Array): Record<string, string>[] {
-  const files = unzipSync(buf, {
+  const files = openZip(buf, {
     filter: (f) => f.name === "xl/sharedStrings.xml" || f.name === "xl/worksheets/sheet1.xml",
   });
   const sheet = files["xl/worksheets/sheet1.xml"];
