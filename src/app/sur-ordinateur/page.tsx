@@ -3,6 +3,7 @@ import { headers } from "next/headers";
 import { buttonClass } from "@/components/ui/primitives";
 import { siteUrl } from "@/lib/site/url";
 import { STORE_APPS, storeAppDesktopOnly, storeAppFromUserAgent } from "@/lib/pwa/store-apps";
+import { AltairWordmark } from "@/components/brand/logo";
 import { CopyLink } from "./copy-link";
 
 export const metadata = { title: "À faire sur ordinateur" };
@@ -58,7 +59,8 @@ export default async function DesktopOnlyPage({
   const short = url?.replace(/^https?:\/\//, "") ?? null;
   return (
     <main className="grid min-h-dvh place-items-center bg-canvas px-5 py-10">
-      <div className="w-full max-w-sm" data-sur-ordinateur={page ?? ""}>
+      <div className="w-full max-w-sm text-center" data-sur-ordinateur={page ?? ""}>
+        <AltairWordmark className="mb-6 justify-center" />
         <h1 className="text-xl font-semibold">
           {name} {name.startsWith("Les ") ? "se font" : "se fait"} sur ordinateur
         </h1>

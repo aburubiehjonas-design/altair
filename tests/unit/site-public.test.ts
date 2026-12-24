@@ -610,6 +610,11 @@ describe("site public : audit 360° (chantier 09)", () => {
     expect(dated.map((e) => new URL(e.url).pathname)).toEqual(CONSEILS.map((c) => conseilPath(c.slug)));
     for (const e of dated) expect(e.lastModified).toMatch(/^2026-\d\d-\d\d$/);
   });
+  it("petites pages publiques : le logo ALTAIR y est, et « Accès refusé » a son titre (tour 15)", () => {
+    for (const p of ["sur-ordinateur", "hors-application", "acces-refuse"])
+      expect(read(`src/app/${p}/page.tsx`), p).toContain("<AltairWordmark");
+    expect(read("src/app/acces-refuse/page.tsx")).toContain('title: "Accès refusé"');
+  });
   it("traçabilité : le site promet la lecture du lot et de la date, pas celle des allergènes ou du fournisseur (tour 13)", () => {
     for (const f of ["src/lib/site/catalog.ts", "src/lib/site/guides.ts", "src/lib/site/conseils.ts"]) {
       expect(read(f), f).not.toMatch(/photo de l'étiquette suffit/);
