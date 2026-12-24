@@ -11,16 +11,30 @@ const MAX_SIDE = 1600;
  */
 export const LABEL_PHOTO = { maxSide: 1200, quality: 0.7 } as const;
 
-export async function shrinkPhoto(file: File, opts: { maxSide?: number; quality?: number } = {}): Promise<Blob> {
+/** `turn` : photo à redresser, en degrés dans le sens des aiguilles d'une montre. */
+export async function shrinkPhoto(
+  file: File,
+  opts: { maxSide?: number; quality?: number; turn?: 90 | 180 | 270 } = {},
+): Promise<Blob> {
   const maxSide = opts.maxSide ?? MAX_SIDE,
     quality = opts.quality ?? 0.82;
   try {
     const bmp = await createImageBitmap(file);
     const k = Math.min(1, maxSide / Math.max(bmp.width, bmp.height));
     const c = document.createElement("canvas");
-    c.width = Math.round(bmp.width * k);
-    c.height = Math.round(bmp.height * k);
-    c.getContext("2d")!.drawImage(bmp, 0, 0, c.width, c.height);
+    const w = Math.round(bmp.width * k),
+      h = Math.round(bmp.height * k),
+      turn = opts.turn ?? 0,
+      lying = turn === 90 || turn === 270;
+    c.width = lying ? h : w;
+    c.height = lying ? w : h;
+    const g = c.getContext("2d")!;
+    if (turn) {
+      g.translate(c.width / 2, c.height / 2);
+      g.rotate((turn * Math.PI) / 180);
+      g.translate(-w / 2, -h / 2);
+    }
+    g.drawImage(bmp, 0, 0, w, h);
     bmp.close();
     const blob = await new Promise<Blob | null>((res) => c.toBlob(res, "image/jpeg", quality));
     return blob ?? file;

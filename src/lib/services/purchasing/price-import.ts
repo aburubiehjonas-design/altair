@@ -120,6 +120,9 @@ async function comparisonPrices(
   return out;
 }
 
+/** Référence aux signes que la lecture d'une photo confond (O et 0, I, L et 1) ramenés à un seul. */
+const lookalikeRef = (ref: string) => ref.trim().toLowerCase().replace(/o/g, "0").replace(/[il]/g, "1");
+
 /** Rapproche chaque ligne d'un produit (référence fournisseur, puis désignation) et calcule la variation (seuil de l'organisation). */
 export async function previewPriceList(
   ctx: AccessContext,
@@ -164,6 +167,13 @@ export async function previewPriceList(
       cur = byRef.get(k) ?? [];
     if (!cur.some((x) => x.id === it.id)) byRef.set(k, [...cur, it]);
   }
+  // Photo ou PDF : « VL0450 » est souvent lu « VLO450 ». Reconnue si un seul produit s'écrit ainsi et qu'aucune autre ligne du
+  // document ne porte sa référence exacte.
+  const written = new Set(rows.flatMap((r) => (r.ref ? [r.ref.trim().toLowerCase()] : [])));
+  const byLookalike = new Map<string, typeof items>();
+  if (rows.some((r) => r.scanned))
+    for (const [k, list] of byRef)
+      if (!written.has(k)) byLookalike.set(lookalikeRef(k), [...(byLookalike.get(lookalikeRef(k)) ?? []), ...list]);
   const prices = await comparisonPrices(ctx, supplierId, items, dbx);
   const threshold = await priceListThreshold(ctx, dbx);
   const used = new Set<string>();
@@ -179,8 +189,14 @@ export async function previewPriceList(
   };
   return rows.map((r) => {
     const repeated = alreadyRead(r);
-    const refHit = r.ref ? byRef.get(r.ref.trim().toLowerCase()) : undefined;
-    const nameHit = r.name ? byName.get(normalizeLabel(r.name)) : undefined;
+    const refHit = r.ref
+      ? (byRef.get(r.ref.trim().toLowerCase()) ?? (r.scanned ? byLookalike.get(lookalikeRef(r.ref)) : undefined))
+      : undefined;
+    // Produit créé avant que l'unité soit séparée du nom lu (« Bavette d'aloyau kg ») : retrouvé aussi, jamais créé deux fois.
+    const nameHit = r.name
+      ? (byName.get(normalizeLabel(r.name)) ??
+        (r.scanned && r.unit ? byName.get(normalizeLabel(`${r.name} ${r.unit}`)) : undefined))
+      : undefined;
     // Un rapprochement ambigu (plusieurs produits) ou déjà pris par une autre ligne n'est pas retenu.
     const pick = (l: typeof items | undefined) => (l && l.length === 1 && !used.has(l[0]!.id) ? l[0]! : null);
     const byR = pick(refHit),

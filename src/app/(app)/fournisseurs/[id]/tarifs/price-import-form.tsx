@@ -16,9 +16,21 @@ import { shrinkPhoto } from "@/lib/web/shrink-photo";
 import { MESSAGE_COUPURE, envoiSansCoupure, sansCoupure } from "@/lib/web/coupure-reseau";
 
 const idle: PriceImportState = { status: "idle" };
+/** Assez net pour lire un tarif, sous la limite d'envoi. */
+const READ_PHOTO = { maxSide: 2000, quality: 0.85 };
 // Tour 16 (v0.875) : une coupure de réseau pendant la lecture du fichier affiche un message au lieu de la page d'erreur.
-const previewSansCoupure = (p: PriceImportState, f: FormData) =>
+const readList = (p: PriceImportState, f: FormData): Promise<PriceImportState> =>
   envoiSansCoupure(previewPriceListAction(p, f), { status: "error" as const, message: MESSAGE_COUPURE });
+/** Photo prise de travers : redressée sur l'appareil, puis relue une seule fois. */
+const previewSansCoupure = async (p: PriceImportState, f: FormData): Promise<PriceImportState> => {
+  const r = await readList(p, f);
+  const photo = f.get("file");
+  if (r.status !== "error" || !r.turn || !(photo instanceof File)) return r;
+  const upright = await shrinkPhoto(photo, { ...READ_PHOTO, turn: r.turn });
+  if (upright === photo) return r;
+  f.set("file", new File([upright], photo.name, { type: "image/jpeg" }));
+  return readList(p, f);
+};
 const applyIdle: ApplyState = { status: "idle", message: null };
 const fr = (v: string) => v.replace(".", ",");
 const eur = (v: string | null) => {
@@ -178,7 +190,7 @@ function DropZone() {
     if (!raw || !input.current) return;
     setName(raw.name);
     // Photo de téléphone réduite dans le navigateur (2 000 px, JPEG) : sous la limite d'envoi et lue plus vite.
-    const blob = raw.type.startsWith("image/") ? await shrinkPhoto(raw, { maxSide: 2000, quality: 0.85 }) : raw;
+    const blob = raw.type.startsWith("image/") ? await shrinkPhoto(raw, READ_PHOTO) : raw;
     const f = blob === raw ? raw : new File([blob], raw.name.replace(/\.[^.]+$/, "") + ".jpg", { type: "image/jpeg" });
     const dt = new DataTransfer();
     dt.items.add(f);
