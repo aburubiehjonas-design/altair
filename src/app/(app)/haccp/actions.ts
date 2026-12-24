@@ -62,6 +62,7 @@ import {
 } from "@/lib/services/haccp/haccp-now";
 import type { FormState } from "@/components/ui/action-form";
 import { todayParis } from "@/lib/web/scope";
+import { LISTE_MODIFIEE } from "@/lib/haccp/checklist-draft";
 import type { OfflineAction } from "@/lib/haccp/offline-actions";
 import { photoTakenAt } from "@/lib/haccp/burst-photos";
 import { correctedDeviceTime } from "@/lib/haccp/offline-time";
@@ -564,7 +565,10 @@ export async function submitChecklistAction(_p: FormState, f: FormData): Promise
       )
     ).id;
   } catch (e) {
-    return toError(e);
+    const refus = toError(e);
+    // La page revient avec les points actuels, et le brouillon y remet les réponses (tour 24).
+    if (refus.message === LISTE_MODIFIEE) revalidatePath("/haccp/checklists", "layout");
+    return refus;
   }
   revalidatePath("/haccp", "layout");
   revalidatePath("/service", "layout");

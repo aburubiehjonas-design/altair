@@ -1,6 +1,6 @@
 "use client";
 import { LABEL_PHOTO, shrinkInputPhoto } from "@/lib/web/shrink-photo";
-import { useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Camera } from "lucide-react";
 import { submitChecklistAction } from "../actions";
 import { Alert } from "@/components/ui/primitives";
@@ -44,7 +44,9 @@ export function ChecklistFillForm(p: Props) {
     () => true,
     () => false,
   );
-  return <FillForm key={`${ready}`} {...p} ready={ready} />;
+  // Liste modifiée par le responsable pendant la saisie : l'écran repart du brouillon, où chaque réponse suit son point. Sans
+  // cela, un point ajouté en tête décalait toutes les réponses déjà cochées (tour 24).
+  return <FillForm key={JSON.stringify([ready, p.items])} {...p} ready={ready} />;
 }
 
 /** Remplissage d'une liste de contrôle au doigt : trois gros boutons par point, commentaire obligatoire sur « Non ». */
@@ -60,6 +62,11 @@ function FillForm({
   const [kept, setKept] = useState<ChecklistDraft | null>(() =>
     ready ? readChecklistDraft(readStored(draftKey), Date.now(), items) : null,
   );
+  // La personne vient souvent de toucher « Valider », tout en bas : l'écran remonte au message.
+  const reprise = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (kept?.modifiee) reprise.current?.scrollIntoView({ block: "center" });
+  }, [kept]);
   const form = useRef<HTMLFormElement>(null);
   const startedAt = useRef<number | null>(null);
   const saving = useRef<number | undefined>(undefined);
@@ -172,14 +179,20 @@ function FillForm({
     >
       {kept && (
         <div
+          ref={reprise}
           className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-accent-soft px-4 py-3 text-sm text-fg"
           role="status"
           data-checklist-reprise
         >
           <p className="min-w-0 flex-1 basis-56">
+            {kept.modifiee && "Cette liste vient d'être modifiée : répondez aux points sans réponse. "}
             Liste commencée à {heureParis(kept.at)} :{" "}
-            {pluriel(kept.answers.filter(Boolean).length, "réponse reprise", "réponses reprises")}, pas encore
-            enregistrées. Les photos sont à reprendre.
+            {pluriel(
+              kept.answers.filter(Boolean).length,
+              "réponse reprise, pas encore enregistrée",
+              "réponses reprises, pas encore enregistrées",
+            )}
+            . Les photos sont à reprendre.
           </p>
           <button
             type="button"
