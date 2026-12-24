@@ -1053,7 +1053,7 @@ export async function regenerateSuggestion(ctx: AccessContext, id: string, now =
   const d = await suggest(ctx.organizationId, facts, info, st, words, [p.summary], now, dbx);
   const bad = findForbiddenWords(d.summary, words);
   await dbx.transaction(async (tx) => {
-    await tx
+    const [change] = await tx
       .update(P)
       .set({
         summary: d.summary,
@@ -1069,7 +1069,20 @@ export async function regenerateSuggestion(ctx: AccessContext, id: string, now =
           : p.aiCostUsd,
         updatedAt: now,
       })
-      .where(and(eq(P.id, p.id), eq(P.organizationId, ctx.organizationId)));
+      .where(
+        and(
+          eq(P.id, p.id),
+          eq(P.organizationId, ctx.organizationId),
+          inArray(P.status, ["brouillon", "bloque"]),
+          eq(P.summary, p.summary),
+        ),
+      )
+      .returning({ id: P.id });
+    // Validée, publiée ou réécrite pendant la préparation du nouveau texte (C12-018) : ce qui a été relu ne bouge pas.
+    if (!change)
+      throw new GooglePostError(
+        "Cette actualité a changé entre-temps : rechargez la page avant de demander un autre texte.",
+      );
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
       userId: ctx.userId,
