@@ -27,7 +27,7 @@ import {
   sql,
 } from "drizzle-orm";
 import { z } from "zod";
-import { trouve } from "@/lib/format/sans-accent";
+import { trouveMots } from "@/lib/format/sans-accent";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, canReadPayroll, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { encryptionAvailable, open, seal } from "@/lib/auth/secret-box";
@@ -1381,7 +1381,7 @@ export async function listEmployees(
       (r) =>
         (!f.kind || r.contract?.kind === f.kind) &&
         (!q ||
-          trouve(
+          trouveMots(
             `${r.employee.firstName} ${r.employee.lastName} ${r.employee.birthName} ${r.employee.registryNumber}`,
             q,
           )),

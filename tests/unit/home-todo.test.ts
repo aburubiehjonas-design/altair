@@ -11,7 +11,8 @@ import {
   totalMinutes,
   type TodoTask,
 } from "@/lib/home/todo";
-import type { NowTask } from "@/lib/haccp/now";
+import { buildNowList, controlsIn, type NowTask } from "@/lib/haccp/now";
+import { dayTiles } from "@/components/home/service-briefing";
 
 const t = (o: Partial<TodoTask> & { key: string }): TodoTask => ({
   module: "rh",
@@ -268,5 +269,31 @@ describe("ordre selon le moment de la journée (UX-35)", () => {
   it("lit l'heure de Paris (hiver UTC+1, été UTC+2)", () => {
     expect(parisHourOf(new Date("2026-12-16T10:30:00Z"))).toBe(11);
     expect(parisHourOf(new Date("2026-07-01T10:30:00Z"))).toBe(12);
+  });
+});
+
+describe("tuile HACCP de l'accueil (audit 360°, chantier 08, tour 3)", () => {
+  const frigo = (id: string, todayCount: number) => ({ id, name: id, kind: "refrigerateur", perDay: 2, todayCount });
+  const left = (n: number) =>
+    controlsIn(
+      buildNowList({
+        nowHHMM: "10:00",
+        query: "",
+        readingTimes: [],
+        equipment: ["A", "B", "C"].map((id) => frigo(id, n)),
+        cleaning: [],
+        checklists: [],
+        deliveries: { expected: 2, controlled: 0 },
+      }),
+    );
+  it("compte chaque relevé et chaque livraison : le total ne change pas quand on avance", () => {
+    expect(left(0)).toBe(8);
+    // Une tournée faite : 3 relevés de plus, 3 contrôles de moins.
+    expect(3 + left(1)).toBe(8);
+  });
+  it("avant 4 h, la tuile dit qu'il s'agit du service d'hier", () => {
+    const label = (eve: boolean) => dayTiles({}, { done: 3, left: 5, late: 0, eve }, null)[0]!;
+    expect(label(true)).toMatchObject({ label: "HACCP, service d'hier", value: "3/8 faits" });
+    expect(label(false).label).toBe("HACCP");
   });
 });
