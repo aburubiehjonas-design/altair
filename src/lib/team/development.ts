@@ -112,6 +112,7 @@ export type ReviewDue = {
  * - professionnel : 12 mois après l'embauche si aucun n'a eu lieu, sinon 4 ans après le dernier réalisé ;
  * - état des lieux : à chaque tranche de 8 ans d'ancienneté non encore couverte par un état des lieux réalisé ;
  * - annuel : seulement si `withAnnual` (choix de l'organisation), 12 mois après le dernier ou l'embauche.
+ * Un entretien d'un emploi précédent (avant `hiredOn`, début de l'emploi sans interruption) ne compte pas (C02-061).
  * Un entretien prévu (non réalisé) de même nature est rattaché à l'échéance (« planifié »).
  */
 export function reviewsDue(
@@ -123,7 +124,7 @@ export function reviewsDue(
   if (!hiredOn) return [];
   const done = (k: ReviewKind) =>
     reviews
-      .filter((r) => r.kind === k && r.status === "realise" && r.doneOn)
+      .filter((r) => r.kind === k && r.status === "realise" && r.doneOn && r.doneOn >= hiredOn)
       .map((r) => r.doneOn!)
       .sort();
   const planned = (k: ReviewKind) => {

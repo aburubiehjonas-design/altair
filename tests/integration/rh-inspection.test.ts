@@ -6,7 +6,8 @@ import { db, pool, schema } from "@/lib/db/pool";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
 import { hashToken } from "@/lib/services/core/auth";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
-import { createEmployee } from "@/lib/services/team/team";
+import { addContract, createEmployee } from "@/lib/services/team/team";
+import { moveEmployee } from "@/lib/services/team/employee-move";
 import { createShift } from "@/lib/services/team/planning";
 import { acceptInvite, grantEmployeeAccess, uploadEmployeeFile } from "@/lib/services/team/employee-space";
 import { loadAccessContext } from "@/lib/services/core/access";
@@ -350,5 +351,77 @@ describe("affichage obligatoire (RH) et affichage numérique pour le salarié", 
     expect(get("harcelement").state).toBe("prete");
     expect(harassmentContacts({ service: "S" }, {})).toBe("");
     expect(l.headcount).toBeGreaterThanOrEqual(0);
+  });
+});
+
+describe("dossier de contrôle : tout le personnel de la période (C02-059, C02-060)", () => {
+  const contract = { kind: "cdi", position: "Serveur", weeklyHours: "35", hourlyRateGross: "13" } as const;
+  const person = async (firstName: string, c: object) =>
+    (
+      await createEmployee(A.ctx, {
+        establishmentId: est,
+        team: "Salle",
+        firstName,
+        birthName: "Test",
+        gender: "F",
+        birthDate: "1995-04-02",
+        nationality: "marocaine",
+        contract: { ...contract, ...c } as never,
+      })
+    ).id;
+  const file = (id: string, category: string, tag: string) =>
+    uploadEmployeeFile(A.ctx, id, { category, title: tag, fileName: `${tag}.pdf`, bytes: pdf(tag) });
+  const row = async (ctx: AccessContext, e: string, id: string) =>
+    (await rhInspectionCheck(ctx, e, { from: PREV, to: CUR })).rows.find((r) => r.id === id);
+
+  it("un salarié muté reste au dossier du restaurant quitté, sans ce qui a été ajouté depuis", async () => {
+    const [{ companyId } = { companyId: "" }] = await db
+      .select({ companyId: schema.establishments.companyId })
+      .from(schema.establishments)
+      .where(eq(schema.establishments.id, est));
+    const est2 = (await createEstablishment(A.ctx, { companyId, name: "Bistrot Deux" })).id;
+    const nora = await person("Nora", { startDate: `${addMonths(PREV, -2)}-01` });
+    await file(nora, "dpae", "dpae-nora");
+    await db
+      .update(schema.employeeFiles)
+      .set({ createdAt: new Date(`${PREV}-02T10:00:00Z`) })
+      .where(eq(schema.employeeFiles.employeeId, nora));
+    await db.transaction(async (tx) => {
+      await moveEmployee(tx, A.ctx, { id: nora, userId: null, establishmentId: est }, est2, `${PREV}-15`);
+      await tx.update(schema.employees).set({ establishmentId: est2 }).where(eq(schema.employees.id, nora));
+    });
+    await file(nora, "contrat", "contrat-nora-apres");
+    const left = await row(A.ctx, est, nora);
+    expect(left).toMatchObject({ leftOn: `${PREV}-14`, filesUntil: null });
+    expect(await row(A.ctx, est2, nora)).toMatchObject({ hiredOn: `${PREV}-15`, leftOn: null });
+    // Responsable du seul restaurant quitté : ni les fichiers d'après, ni titre, ni visite.
+    const here: AccessContext = { ...A.ctx, role: "admin", establishmentIds: [est] };
+    const seen = (await row(here, est, nora))!;
+    const st = Object.fromEntries(seen.pieces.map((p) => [p.code, p.status]));
+    expect(st).toMatchObject({ dpae: "ok", contrat: "manquant", titre: "reserve", visite: "reserve" });
+    const zip = await rhInspectionDossier(here, est, "inspection_travail", { from: PREV, to: CUR }, { author: "Test" });
+    const names = zip.files.join();
+    expect(names).toContain("dpae-nora");
+    expect(names).not.toContain("contrat-nora-apres");
+  });
+
+  it("deux embauches dans la période : un seul accusé ne suffit pas", async () => {
+    const lou = await person("Lou", { kind: "extra", startDate: `${PREV}-04`, endDate: `${PREV}-05`, weeklyHours: "" });
+    await addContract(A.ctx, lou, {
+      ...contract,
+      kind: "extra",
+      startDate: `${PREV}-18`,
+      endDate: `${PREV}-19`,
+      weeklyHours: "",
+    } as never);
+    const dpae = async () => (await row(A.ctx, est, lou))!.pieces.find((p) => p.code === "dpae")!;
+    expect(await dpae()).toMatchObject({ status: "manquant", detail: expect.stringContaining("2 embauches") });
+    await file(lou, "dpae", "dpae-lou-1");
+    expect(await dpae()).toMatchObject({ status: "alerte" });
+    await file(lou, "dpae", "dpae-lou-2");
+    expect(await dpae()).toMatchObject({ status: "ok" });
+    // Une seule ligne par personne dans le dossier.
+    const all = (await rhInspectionCheck(A.ctx, est, { from: PREV, to: CUR })).rows.filter((r) => r.id === lou);
+    expect(all).toHaveLength(1);
   });
 });
