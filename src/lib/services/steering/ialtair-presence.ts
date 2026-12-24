@@ -3,13 +3,15 @@ import { and, between, eq, inArray, ne, sql } from "drizzle-orm";
 import { db, schema } from "@/lib/db/pool";
 import { expectedShift } from "@/lib/services/team/expected-shifts";
 import { assertPermission, hasPermission } from "@/lib/auth/permissions";
+import { Money } from "@/lib/finance";
 import { pluriel } from "@/lib/format/pluriel";
 import { heuresDUnePersonne, motsPropres, momentDemande, serviceDemande } from "@/lib/ialtair/precision";
 import { normaliser } from "@/lib/ialtair/texte";
 import { lirePeriode, nomJour, type PeriodeLue } from "@/lib/ialtair/periode";
-import { heures, minuscule, type Bloc } from "@/lib/ialtair/reponse";
+import { chiffre, heures, minuscule, valeur, type Bloc } from "@/lib/ialtair/reponse";
 import { COUNTED_STATUSES, statusLabel } from "@/lib/reservations/rules";
 import { requireEstablishment } from "@/lib/services/core/scope";
+import { getOperatingResult } from "@/lib/services/steering/reporting";
 import { latenessOfMonth } from "@/lib/services/team/lateness";
 import { weekSignatures } from "@/lib/services/team/planning-signatures";
 import { whoWorks } from "@/lib/services/team/planning";
@@ -667,6 +669,47 @@ export const heuresSup: Reponseur = async (d) => {
 };
 
 /** « Combien d'heures a fait Alex ? » : la règle du relevé d'heures (validé, sinon pointage, sinon planning). */
+/** « Combien coûte une heure de travail ? » : le coût du personnel, divisé par les heures de la même période. */
+export const coutHoraire: Reponseur = async (d) => {
+  const lue = periodeDe(d, "personnel");
+  const p: PeriodeLue = { ...lue, enCours: false };
+  const ids = d.ids.slice(0, SITES_MAX);
+  const equipe = (await listEmployees(d.ctx, ids, { status: "tous" })).map((x) => x.employee);
+  const [r, joursDe] = await Promise.all([
+    getOperatingResult(d.ctx, ids, p.period),
+    joursTravailles(d, equipe, p.period.from, p.period.to),
+  ]);
+  const minutes = equipe.reduce((n, e) => n + joursDe(e.id).reduce((m, j) => m + j.minutes, 0), 0);
+  const cout = r.payrollChargesHt;
+  const parHeure = cout.value !== null && minutes > 0 ? Money.of(cout.value).mul(60).div(minutes).round() : null;
+  // Hors de ces bornes, des heures ou des salaires ne sont pas notés : le chiffre serait faux.
+  const connu = parHeure !== null && parHeure.amount.gte(12) && parHeure.amount.lte(60);
+
+  const f = chiffre({
+    key: "ialtair.cout_horaire",
+    label: "Coût d'une heure de travail",
+    value: connu ? parHeure.toFixed() : null,
+    unit: "EUR",
+    formula: "Coût du personnel, charges comprises ÷ heures de la période",
+    sources: cout.sources,
+    period: p.period,
+    isDemo: d.isDemo,
+    reliability: "medium",
+  });
+  return blocChiffres("personnel", d, p, {
+    titre: "Coût d'une heure de travail",
+    texte: connu
+      ? `Une heure de travail vous coûte environ ${valeur(f)}, charges comprises : ${valeur(cout)} pour ${heures(minutes)}.`
+      : parHeure
+        ? `Je ne peux pas le dire : ${valeur(cout)} de personnel pour ${heures(minutes)} notées donnerait un chiffre impossible. Des ${parHeure.amount.gt(60) ? "heures" : "salaires"} manquent sur la période.`
+        : "Je ne peux pas le calculer : il manque le coût du personnel ou les heures de la période.",
+    chiffres: connu ? [{ figure: f }, { figure: cout }] : [],
+    certitude: connu ? "partielle" : "absente",
+    aSavoir: ["Heures validées, sinon pointées, sinon prévues au planning. Une heure non notée ferait monter ce coût."],
+    liens: [lienSite(d, "/finance/masse-salariale", "Voir la masse salariale")],
+  });
+};
+
 export const heuresTravail: Reponseur = async (d) => {
   // Les pointages sont lus ici directement : même droit que la page Pointeuse (C13-025).
   assertPermission(d.ctx, "clock.view");

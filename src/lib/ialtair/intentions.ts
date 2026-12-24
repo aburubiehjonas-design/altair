@@ -38,6 +38,12 @@ export type IntentionId =
   | "reservations"
   | "allergenes"
   | "pannes"
+  | "caisse"
+  | "connexions"
+  | "acomptes"
+  | "meteo"
+  | "quartier"
+  | "echeances"
   | "clients"
   | "planning_propose"
   | "haccp"
@@ -231,6 +237,7 @@ export const INTENTIONS: readonly Intention[] = [
     page: "/ventes",
     defaut: "mois",
     motifs: [
+      [15, "combien (?:\\w+ ){0,2}rapporte(?:nt)? (?:le |les |mes )?(?:midis?|soirs?|services?)"],
       [15, `(?:ventes?|ca|chiffre(?: d affaires?)?|recettes?) ${BOUGE}`],
       [13, "combien (?:\\w+ ){0,2}en moyenne par (?:jour|semaine|mois)"],
       [
@@ -275,6 +282,8 @@ export const INTENTIONS: readonly Intention[] = [
     page: "/ventes/analyse",
     defaut: "mois",
     motifs: [
+      [15, "marche (?:mieux|plus|moins(?: bien)?) (?:le |a )?(?:midi|soir)"],
+      [15, "(?:meilleure|pire|plus (?:grosse|forte|faible)) journee|record (?:de |du )?(?:ventes?|ca|chiffre)?"],
       [
         15,
         "jour (?:par|apres) jour|(?:ventes?|ca|chiffre) (?:de )?chaque jour|detail (?:des ventes )?par jour(?! de la semaine)",
@@ -304,7 +313,7 @@ export const INTENTIONS: readonly Intention[] = [
       ],
       [
         12,
-        "(?:ventes?|ca|chiffre|chiffre d affaires) (?:par|au|du|des) (?:services?|midis?|soirs?|heures?|canaux|canal|categories?|familles?)|midi (?:et|ou|contre) (?:le |du |au )?soir|par (?:service|heure|canal|categorie|famille)|heures? de pointe|sur place|a emporter|livraisons? (?:uber|deliveroo)|uber|deliveroo|meilleurs? jours?|jours? (?:le|les) plus (?:forts?|faibles?|calmes?|charges?)|par jour(?: de la semaine)?",
+        "(?:ventes?|ca|chiffre|chiffre d affaires) (?:par|au|du|des) (?:services?|midis?|soirs?|heures?|canaux|canal|categories?|familles?)|midi (?:et|ou|contre) (?:le |du |au )?soir|par (?:service|heure|canal|categorie|famille)|heures? de pointe|sur place|a emporter|livraisons? (?:uber|deliveroo)|(?<!chez )(?:uber|deliveroo)|meilleurs? jours?|jours? (?:le|les) plus (?:forts?|faibles?|calmes?|charges?)|par jour(?: de la semaine)?",
       ],
     ],
     exemples: ["Quelle est la part du midi et du soir ?"],
@@ -369,6 +378,8 @@ export const INTENTIONS: readonly Intention[] = [
     page: "/finance/masse-salariale",
     defaut: "mois",
     motifs: [
+      [15, "quel(?:le)?s? \\w+ (?:\\w+ ){0,4}(?:plus|moins) d heures"],
+      [15, "salaires? (?:\\w+ )?a (?:payer|verser|sortir)|(?:payer|verser) (?:\\w+ ){0,2}salaires?"],
       [
         15,
         "(?:peux|peut|puis|dois|faut|devrais|devrait|possible|moyens?|budget)(?: \\w+){0,4} (?:embaucher|recruter)(?! un extra)",
@@ -378,6 +389,11 @@ export const INTENTIONS: readonly Intention[] = [
         "qui (?:\\w+ ){0,5}heures? sup(?:plementaires?)?|heures? sup(?:plementaires?)? (?:\\w+ ){0,1}(?:cette|ce|la semaine|le mois|en|du|hier|fait|faites|equipe|l equipe)",
       ],
       [15, `(?:salaires?|masse salariale|cout du personnel) ${BOUGE}`],
+      [15, "qui (?:\\w+ ){0,3}(?:plus|moins) d heures?"],
+      [
+        15,
+        "(?:coute|cout|couts|coutent|revient) (?:\\w+ ){0,4}heures? de travail|(?:cout|taux) horaire(?: moyen)?(?: (?:de |d |du |des )(?:l |mon |ma |mes |nos |la )?\\w+)?",
+      ],
       [14, "depenses? (?:\\w+ )?en (?:salaires?|personnel)"],
       [13, "trop en salaires?"],
       [13, "(?:depenses?|trop) en (?:salaires?|personnel)"],
@@ -460,7 +476,8 @@ export const INTENTIONS: readonly Intention[] = [
     defaut: "mois",
     motifs: [
       [15, "(?:coute|cout|revient|coutent) (?:\\w+ ){0,3}(?:un |par |chaque )couverts?"],
-      [15, "combien (?:\\w+ ){0,3}(?:de |d |le |l )(?:loyers?|electricite|gaz|energie|assurances?)"],
+      [15, "plus (?:grosses?|fortes?|lourdes?) (?:depenses?|charges?|couts?)|(?:charges?|couts?|frais) fixes?"],
+      [15, "combien (?:\\w+ ){0,3}(?:de |d |le |l |en )(?:loyers?|electricite|gaz|energie|assurances?)"],
       [15, `(?:charges?|loyers?|energie|electricite|depenses?|frais) ${BOUGE}`],
       [13, "(?:abonnements?|loyers?|electricite)(?= |$)"],
       [
@@ -495,6 +512,7 @@ export const INTENTIONS: readonly Intention[] = [
     defaut: null,
     sens: "futur",
     motifs: [
+      [15, "reste (?:\\w+ ){0,2}a (?:payer|regler)"],
       [13, "en retard (?:\\w+ ){0,3}(?:paiements?|reglements?|factures?)"],
       [12, "(?:pas|pas encore|jamais) payee?s?|reste a payer"],
       [11, "(?:dois|doit|devons|faut)(?: je| on| il| t il)? (?:regler|payer)"],
@@ -569,6 +587,7 @@ export const INTENTIONS: readonly Intention[] = [
         15,
         "dlc|ddm|dluo|dates? limites? de (?:mes |nos )?(?:produits?|stocks?)|produits? (?:\\w+ ){0,3}perim(?:er|es?|ent)",
       ],
+      [15, "(?:quels? )?produits? (?:\\w+ ){0,2}(?:perds?|perdons|perdus?|jettes?|jetons|jetes?)"],
       [14, "il (?:me |nous )?reste (?:de |du |des |d )(?!argent|sous)\\w+"],
       [
         12,
@@ -630,6 +649,7 @@ export const INTENTIONS: readonly Intention[] = [
     page: "/menus",
     defaut: "mois",
     motifs: [
+      [15, "(?:plats?|desserts?|entrees?) (?:\\w+ ){0,2}(?:plus|moins) chers?"],
       [
         15,
         "(?:mes|nos|les) prix (?:\\w+ ){0,3}(?:trop )?(?:bas|eleves|hauts|justes|corrects|bons)|(?:augmenter|revoir|monter) (?:mes|nos|les) prix",
@@ -679,7 +699,7 @@ export const INTENTIONS: readonly Intention[] = [
     motifs: [
       [
         15,
-        "assez (?:de |d )(?:monde|personnel|serveurs?|cuisiniers?|equipe|gens|bras)|(?:trop|pas assez) (?:de |d )(?:personnel|serveurs?|cuisiniers?)",
+        "manqu\\w* (?:de |du |d )(?:personnel|monde|bras|serveurs?|cuisiniers?)|assez (?:de |d )(?:monde|personnel|serveurs?|cuisiniers?|equipe|gens|bras)|(?:trop|pas assez) (?:de |d )(?:personnel|serveurs?|cuisiniers?)",
       ],
       [
         13,
@@ -744,7 +764,7 @@ export const INTENTIONS: readonly Intention[] = [
       ],
       [
         15,
-        "(?:soldes?|compteurs?) (?:de |des |d )?(?:jours? de )?(?:conges?|cp)|(?:conges?|cp) (?:\\w+ ){0,2}(?:restants?|restent?|reste)",
+        "(?:soldes?|compteurs?) (?:de |des |d )?(?:jours? de )?(?:conges?|cp)|(?:conges?|cp) (?:\\w+ ){0,2}(?:restants?|restent?|reste)|pas (?:encore )?(?:pris|pose) (?:\\w+ )?(?:conges?|cp|vacances)",
       ],
       [12, "absences?|absente?s?|conges?|vacances|arrets? maladie|malades?|demandes? de conges?"],
     ],
@@ -763,7 +783,7 @@ export const INTENTIONS: readonly Intention[] = [
       ],
       [
         15,
-        "qui (?:\\w+ ){0,3}(?:en retard|pointe)(?! de (?:paiement|livraison))|(?:pas (?:encore )?|oublie de |oublis? de )point(?:e|er|age)s?|retards? (?:de (?:l |mon |mes |ma )?|des |du )(?:equipe|salaries?|employes?|serveurs?|personnel|cuisiniers?)|(?:equipe|salaries?|employes?|serveurs?|cuisiniers?) (?:\\w+ ){0,2}en retard|(?<!livraisons? |commandes? |factures? |fournisseurs? )(?:est|arrive|arrivent|sont) (?:souvent|toujours|encore|jamais) en retard",
+        "qui (?:\\w+ ){0,3}(?:en retard|pointe)(?! de (?:paiement|livraison))|(?:pas (?:encore )?|oublie de |oublis? de |tout le monde (?:a |a bien )?)point(?:e|er|age)s?|retards? (?:de (?:l |mon |mes |ma )?|des |du )(?:equipe|salaries?|employes?|serveurs?|personnel|cuisiniers?)|(?:equipe|salaries?|employes?|serveurs?|cuisiniers?) (?:\\w+ ){0,2}en retard|(?<!livraisons? |commandes? |factures? |fournisseurs? )(?:est|arrive|arrivent|sont) (?:souvent|toujours|encore|jamais) en retard",
       ],
     ],
     exemples: ["Qui est arrivé en retard ce mois-ci ?"],
@@ -828,12 +848,98 @@ export const INTENTIONS: readonly Intention[] = [
     exemples: ["Combien de clients fidèles j'ai ?"],
   }),
   def({
+    id: "caisse",
+    label: "Tickets et remises",
+    droits: ["sales.view"],
+    page: "/ventes/tickets",
+    defaut: "mois",
+    motifs: [
+      [
+        15,
+        "(?:combien|nombre|total) (?:de |d )(?:(?:tickets?|additions?)(?! (?:moyen|resto|restaurants?|pour))|(?:articles?|produits?)(?: \\w+){0,2} vendu(?:e?s)?)|(?:combien |quelles? |mes |les |des )?(?:de |d )?(?:remises?|annulations?|ristournes?|gestes? commercia(?:l|ux))(?! (?:\\w+ ){0,3}(?:fournisseurs?|livraisons?|reservations?|metro))|tickets? annules?|combien d offerts",
+      ],
+    ],
+    exemples: ["Combien de tickets hier ?"],
+  }),
+  def({
+    id: "connexions",
+    label: "Services reliés",
+    droits: ["connect.view"],
+    page: null,
+    defaut: null,
+    motifs: [
+      [
+        15,
+        "(?:pennylane|cashpad|caisse|gmail|google|comptes?|services?|logiciels?|outils?) (?:\\w+ ){0,5}(?:reliee?s?|connectee?s?|branchee?s?|synchronisee?s?|(?:marche|fonctionne)(?:nt)?(?! bien)|deconnectee?s?)|(?:derniere? )?(?:synchro(?:nisation)?s?|connexions?|liaisons?) (?:\\w+ ){0,3}(?:pennylane|cashpad|caisse|google|gmail)|(?:donnees|chiffres|pennylane|cashpad) (?:\\w+ ){0,3}a jour",
+      ],
+    ],
+    exemples: ["Est-ce que Pennylane est relié ?"],
+  }),
+  def({
+    id: "acomptes",
+    label: "Acomptes",
+    droits: ["team.sensitive"],
+    page: "/rh/acomptes",
+    defaut: null,
+    motifs: [[15, "acomptes?(?! (?:\\w+ ){0,3}(?:fournisseurs?|clients?|reservations?|is|impots?|tva))"]],
+    exemples: ["Combien d'acomptes à verser ?"],
+  }),
+  def({
+    id: "meteo",
+    label: "Météo",
+    droits: ["team.view"],
+    page: "/planning",
+    sens: "futur",
+    defaut: "jour",
+    motifs: [
+      [
+        15,
+        "meteo|quel temps(?= (?:fait|fera|faisait|va|a t il|il|pour|ce|demain|samedi|dimanche|lundi|mardi|mercredi|jeudi|vendredi))(?: \\w+){0,2}|(?:fera|faire|fait)(?: t il)? (?:beau|froid|chaud|moche)(?! (?:en|dans|au|a la|sous) )|(?:il )?(?:va )?(?:t il )?(?:pleuvoir|pleut|pleuvra|neiger|neige)|(?:faire|fera) le plus (?:beau|chaud|froid)|ouvrir (?:la |ma |notre )?terrasse|(?:la |quand il y a de la )pluie|(?:beau|mauvais) temps",
+      ],
+    ],
+    exemples: ["Quel temps fera-t-il samedi ?"],
+  }),
+  def({
+    id: "quartier",
+    label: "Événements du quartier",
+    droits: ["team.view"],
+    page: "/planning",
+    sens: "futur",
+    defaut: "semaine",
+    motifs: [
+      [
+        15,
+        "evenements? (?:\\w+ ){0,3}(?:quartier|coin|autour|proximite|pres|a cote|alentours?)|(?:y a t il|il y a|y a) (?:un |des |quels? )?(?:evenements?|concerts?)|(?:concerts?|spectacles?|festivals?) (?:\\w+ ){0,3}(?:quartier|coin|autour|proximite|pres|a cote)|(?:passe|a) (?:quoi )?(?:dans le quartier|autour)",
+      ],
+    ],
+    exemples: ["Y a-t-il un événement dans le quartier ce week-end ?"],
+  }),
+  def({
+    id: "echeances",
+    label: "Dates à payer : TVA, URSSAF, impôts",
+    droits: ["compliance.view"],
+    page: null,
+    sens: "futur",
+    defaut: null,
+    motifs: [
+      [
+        15,
+        "(?:quand|quel jour|quelle date|avant quand|prochaine?) (?!.*controle)(?:\\w+ ){0,5}(?:tva|urssaf|impots?|cfe|dsn|cotisations?)|(?:dates?|echeances?|calendrier) (?:\\w+ ){0,4}(?:tva|urssaf|fiscale?s?|impots?|cfe|dsn|cotisations?)|(?<!controles? )(?<!controles? (?:de l|par l|l) )urssaf",
+      ],
+    ],
+    exemples: ["Quand dois-je payer la TVA et l'URSSAF ?"],
+  }),
+  def({
     id: "haccp",
     label: "Hygiène (HACCP)",
     droits: ["haccp.view"],
     page: "/haccp",
     defaut: null,
     motifs: [
+      [
+        15,
+        "alim ?confiance|(?:deja|derniers?|resultats?|note|quand) (?:\\w+ ){0,4}(?:controles? (?:sanitaires?|officiels?|d hygiene)|inspections?)",
+      ],
       [13, "taches? de nettoyage|nettoyages? (?:pas|non|en retard)"],
       [12, "(?:taches?|controles?) (?:d |de l )?(?:hygiene|haccp|nettoyage)"],
       [
@@ -868,6 +974,7 @@ export const INTENTIONS: readonly Intention[] = [
     page: "/administratif",
     defaut: null,
     motifs: [
+      [15, "periodes? d essai|titres? de sejour|autorisations? de travail"],
       [15, "(?:documents?|attestations?|assurances?|papiers?) (?:\\w+ ){0,3}(?:perimer|expirer)"],
       [14, "(?:echeance|fin) (?:du|des|de l|de mon|de mes) (?:bail|contrats?|assurances?|licences?)"],
       [13, "visites? medicales?"],
@@ -1091,6 +1198,12 @@ const CERTAINS = COMPILES.flatMap(({ i, motifs }) =>
   motifs.filter((m) => m.poids >= 15).map((m) => ({ id: i.id, re: new RegExp(m.re.source) })),
 );
 
+/** « Combien on fait quand il pleut ? », « la pluie fait-elle baisser mon chiffre ? » : l'effet de la pluie sur les ventes. */
+export const demandePluieEtVentes = (texte: string): boolean =>
+  /(?<= |^)(?:pluie|pleut|pleuvait|(?:beau|mauvais) temps)(?= |$)/.test(texte) &&
+  /(?<= |^)(?:ca|chiffre|ventes?|vend\w*|couverts?|clients?|(?:on|je) fai[ts]|baisse\w*|influence\w*|impact\w*|joue)(?= |$)/.test(
+    texte,
+  );
 /** Un sujet précis rend l'autre inutile : « CA prévu demain » ne demande pas le CA déjà réalisé. */
 const REMPLACE: Partial<Record<IntentionId, readonly IntentionId[]>> = {
   reservations: ["couverts", "ca", "prevision_ca"],
@@ -1115,6 +1228,13 @@ const REMPLACE: Partial<Record<IntentionId, readonly IntentionId[]>> = {
   absences: ["equipe_jour", "tresorerie"],
   pannes: ["haccp", "stock"],
   clients: ["couverts", "ventes_detail"],
+  personnel: ["a_payer", "charges", "prix_produit"],
+  connexions: ["ca", "tresorerie", "pannes", "a_payer", "achats"],
+  acomptes: ["personnel", "absences"],
+  caisse: ["ca", "couverts", "meilleures_ventes", "avoirs", "ventes_detail"],
+  meteo: ["haccp", "prevision_ca"],
+  quartier: ["anomalies", "prevision_ca"],
+  echeances: ["tva", "resultat", "a_payer", "charges", "documents", "personnel"],
 };
 
 /** Sujets reconnus dans une question normalisée, du plus sûr au moins sûr ; au plus 4. */
@@ -1142,6 +1262,15 @@ export function reconnaitre(texte: string): IntentionId[] {
     !/(?<= |^)(?:prix|tarifs?|chers?|fournisseurs?|hausses?)(?= |$)/.test(texte)
   )
     inutiles.add("hausses");
+  // « Mon loyer représente combien du CA » : la part est dans la réponse sur les charges.
+  if (
+    gardes.some((g) => g.id === "charges") &&
+    /(?<= |^)(?:represente\w*|part|pourcent\w*|poids|pese\w*)(?= |$)/.test(texte)
+  )
+    inutiles.add("ca");
+  // « Combien on fait quand il pleut » : une seule réponse, les ventes comparées avec et sans pluie.
+  if (gardes.some((g) => g.id === "meteo") && demandePluieEtVentes(texte))
+    for (const x of ["ca", "ventes_detail", "couverts", "anomalies", "resultat"] as const) inutiles.add(x);
   // « Que reste-t-il à faire en HACCP » : le module nommé passe devant la liste générale des tâches.
   if (gardes.some((g) => g.id !== "a_faire" && !inutiles.has(g.id))) inutiles.add("a_faire");
   return gardes
@@ -1229,7 +1358,9 @@ const BASE_DE_CALCUL =
   /(?<= |^)(part|pourcentage|proportion) (?:du|de mon|sur le) (?:ca|chiffre(?: d affaires?)?)(?= |$)/g;
 
 export function lireQuestion(brut: string): Lecture {
-  const texte = corriger(normaliser(brut), VOCABULAIRE, JUSTES);
+  const entier = corriger(normaliser(brut), VOCABULAIRE, JUSTES);
+  // « Bonjour, on en est où ce mois-ci » : la politesse ne cache pas la question.
+  const texte = entier.replace(/^(?:bonjour|bonsoir|salut|hello|coucou)(?: ia ltair| ialtair)? (?=\w+ \w)/, "");
   // « Il va faire beau demain ? » n'est pas une prévision de CA.
   const dehors = horsSujet(texte);
   const proche = dehors ? null : ressemblance(texte);

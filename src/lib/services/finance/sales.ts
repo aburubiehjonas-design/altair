@@ -1,5 +1,5 @@
 import { cache } from "react";
-import { and, desc, eq, gte, inArray, lte, sql } from "drizzle-orm";
+import { and, desc, eq, getTableColumns, gte, inArray, lte, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import type { ImportIssue } from "@/lib/imports/sales-csv";
@@ -344,6 +344,14 @@ export class SalesVolumeError extends DomainError {
   override name = "SalesVolumeError";
 }
 
+/** Sans les trois colonnes qu'aucun écran ne lit (organisation, empreinte d'import, date de création) : lecture plus légère. */
+const {
+  organizationId: _organization,
+  rowHash: _rowHash,
+  createdAt: _createdAt,
+  ...SALE_COLUMNS
+} = getTableColumns(schema.salesEntries);
+
 /**
  * Lignes de vente d'une période, pour les écrans de détail (analyse, tickets, serveurs, indicateurs).
  * Garde-fou mémoire (TEC-001) : au-delà de SALES_DETAIL_MAX_LINES, refus avec un message clair au lieu de faire tomber le
@@ -366,7 +374,7 @@ export async function listSales(ctx: AccessContext, establishmentIds: string[], 
     );
   }
   return dbx
-    .select()
+    .select(SALE_COLUMNS)
     .from(schema.salesEntries)
     .where(salesWhere(ctx, establishmentIds, period));
 }
@@ -452,6 +460,30 @@ export async function salesGrouped(
     .from(e)
     .where(salesWhere(ctx, establishmentIds, period))
     .groupBy(nom, groupe);
+}
+
+/** Les mêmes ventes par article, un total par jour de vente : « combien de desserts par jour ». */
+export async function salesGroupedByDay(
+  ctx: AccessContext,
+  establishmentIds: string[],
+  period: Period,
+  dbx: DB = defaultDb,
+) {
+  assertPermission(ctx, "sales.view");
+  if (!establishmentIds.length) return [];
+  for (const id of establishmentIds) await requireEstablishment(ctx, id, dbx);
+  const e = schema.salesEntries;
+  return dbx
+    .select({
+      jour: e.businessDate,
+      nom: e.product,
+      groupe: e.category,
+      quantity: sql<string | null>`CASE WHEN bool_and(${e.quantity} IS NOT NULL) THEN sum(${e.quantity})::text END`,
+      amountHt: sql<string>`sum(${e.amountHt})::text`,
+    })
+    .from(e)
+    .where(salesWhere(ctx, establishmentIds, period))
+    .groupBy(e.businessDate, e.product, e.category);
 }
 
 function salesWhere(ctx: AccessContext, establishmentIds: string[], period: Period) {

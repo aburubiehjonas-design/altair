@@ -1,21 +1,23 @@
+// Formats créés une seule fois (audit vitesse 360°, lot 7) : en créer un coûte bien plus que de s'en servir.
+const DATE_TIME = new Intl.DateTimeFormat("fr-FR", {
+  timeZone: "Europe/Paris",
+  day: "2-digit",
+  month: "2-digit",
+  year: "numeric",
+  hour: "2-digit",
+  minute: "2-digit",
+});
+const TIME = new Intl.DateTimeFormat("fr-FR", { timeZone: "Europe/Paris", hour: "2-digit", minute: "2-digit" });
+const FR_DAY = new Intl.DateTimeFormat("fr-FR", { timeZone: "Europe/Paris" });
+const ISO_DAY = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" });
+
+/** Jour à Paris, « AAAA-MM-JJ » (aujourd'hui par défaut). */
+export const jourParis = (d: Date = new Date()) => ISO_DAY.format(d);
 /** Date et heure à Paris : « 28/11/2026 09:42 ». */
-export const fmtDateTime = (d: Date | string) =>
-  new Intl.DateTimeFormat("fr-FR", {
-    timeZone: "Europe/Paris",
-    day: "2-digit",
-    month: "2-digit",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-  })
-    .format(new Date(d))
-    .replace(",", "");
-export const fmtTime = (d: Date | string) =>
-  new Intl.DateTimeFormat("fr-FR", { timeZone: "Europe/Paris", hour: "2-digit", minute: "2-digit" }).format(
-    new Date(d),
-  );
+export const fmtDateTime = (d: Date | string) => DATE_TIME.format(new Date(d)).replace(",", "");
+export const fmtTime = (d: Date | string) => TIME.format(new Date(d));
 /** Jour à Paris : « 28/11/2026 ». */
-export const frDate = (d: Date) => d.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" });
+export const frDate = (d: Date) => (Number.isNaN(d.getTime()) ? "Invalid Date" : FR_DAY.format(d));
 /** Date et heure courtes à Paris : « 12 déc. 09:42 » (idées, notifications). */
 export const frDateTime = (d: Date) =>
   d.toLocaleString("fr-FR", {

@@ -7,6 +7,8 @@ import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permission
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import {
   archiveContact,
+  restoreContact,
+  retiredContacts,
   contactDirectory,
   directorySummary,
   emergencySheet,
@@ -17,6 +19,8 @@ import {
 import {
   JobSheetError,
   archiveJobSheet,
+  restoreJobSheet,
+  retiredSheets,
   createMissingSheets,
   getJobSheet,
   importJobSheet,
@@ -100,6 +104,15 @@ describe("annuaire", () => {
     await archiveContact(A.ctx, id);
     expect((await contactDirectory(A.ctx, est)).contacts).toEqual([]);
     await expect(archiveContact(A.ctx, id)).rejects.toThrow(NotFoundError);
+    // Retiré par erreur : il revient tel qu'il était (C05-034).
+    expect((await retiredContacts(A.ctx, est)).map((c) => c.id)).toEqual([id]);
+    await expect(restoreContact(B.ctx, id)).rejects.toThrow(NotFoundError);
+    await expect(restoreContact(as("viewer"), id)).rejects.toThrow(PermissionDeniedError);
+    await expect(retiredContacts(as("viewer"), est)).rejects.toThrow(PermissionDeniedError);
+    await restoreContact(A.ctx, id);
+    expect((await contactDirectory(A.ctx, est)).contacts.map((c) => c.id)).toEqual([id]);
+    await expect(restoreContact(A.ctx, id)).rejects.toThrow(NotFoundError);
+    await archiveContact(A.ctx, id);
   });
   it("lit les fournisseurs et la dératisation dans leur module, propose les sociétés déjà citées une seule fois", async () => {
     const org = A.ctx.organizationId;
@@ -264,6 +277,16 @@ describe("fiches de poste", () => {
     expect((await listJobSheets(A.ctx, est)).without).toEqual([]);
     await archiveJobSheet(A.ctx, id);
     await expect(getJobSheet(A.ctx, id)).rejects.toThrow(NotFoundError);
+    // Remise en place avec son PDF, sauf si une autre fiche tient le poste depuis (C05-034).
+    expect((await retiredSheets(A.ctx, est)).map((x) => x.id)).toContain(id);
+    await expect(restoreJobSheet(B.ctx, id)).rejects.toThrow(NotFoundError);
+    await expect(restoreJobSheet(as("viewer"), id)).rejects.toThrow(PermissionDeniedError);
+    const other = await saveJobSheet(A.ctx, { ...f, title: "Chef sommelier", mission: "Tenir la cave." });
+    await expect(restoreJobSheet(A.ctx, id)).rejects.toThrow(/déjà rattaché/);
+    await archiveJobSheet(A.ctx, other.id);
+    await restoreJobSheet(A.ctx, id);
+    expect(Buffer.from((await jobSheetPdf(A.ctx, id)).bytes).equals(Buffer.from(realPdf))).toBe(true);
+    await archiveJobSheet(A.ctx, id);
   });
   it("droits et isolation : pas de salariés sans team.view, pas d'écriture en lecture seule", async () => {
     expect((await PDFDocument.load((await jobSheetPdf(A.ctx, sheet)).bytes)).getPageCount()).toBe(1);

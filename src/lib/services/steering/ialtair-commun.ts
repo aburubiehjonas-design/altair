@@ -124,3 +124,6 @@ export const avecDates = (dit: string, p: Period) => {
 };
 
 export const absent = (f: Figure) => f.value === null;
+
+/** « Brasserie : Hotte » dès que plusieurs établissements sont lus. */
+export const avecSite = (d: Demande, nom: string, texte: string) => (d.sites.length > 1 ? `${nom} : ${texte}` : texte);
