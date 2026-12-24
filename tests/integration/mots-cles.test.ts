@@ -95,6 +95,28 @@ describe("Mots-clés (v0.677)", () => {
     expect(await activity()).toBe(0);
     await db.insert(schema.googlePosts).values(post("2026-12-20"));
     expect(await activity()).toBeGreaterThan(0);
+    // Publiée puis retirée de Google : elle n'est plus sur la fiche.
+    await db
+      .update(schema.googlePosts)
+      .set({ status: "publie", googleState: "DELETED" })
+      .where(eq(schema.googlePosts.publicToken, "jeton-2026-12-20"));
+    expect(await activity()).toBe(0);
+  });
+
+  it("fiche Google reliée mais pas encore lue : jamais dite « non reliée »", async () => {
+    const IC = schema.integrationConnections;
+    await db.insert(IC).values({
+      organizationId: A.ctx.organizationId,
+      establishmentId: est,
+      provider: "google_business",
+      status: "connected",
+      publicConfig: { locationName: "accounts/1/locations/1", insightsError: "Google est indisponible." },
+    });
+    const k = await getKeywordPlan(A.ctx, est, TODAY, null);
+    expect(k).toMatchObject({ googleLinked: true, googlePending: { error: "Google est indisponible." } });
+    expect(k.views.value).toBeNull();
+    await db.delete(IC).where(eq(IC.establishmentId, est));
+    expect(await getKeywordPlan(A.ctx, est, TODAY, null)).toMatchObject({ googleLinked: false, googlePending: null });
   });
 
   it("ajoute et retire un mot-clé choisi, audité, 15 au plus", async () => {

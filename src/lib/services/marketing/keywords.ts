@@ -14,6 +14,8 @@ import { unSeulGeste } from "@/lib/services/core/double-geste";
 import { countFigure, missingFigure, percentFigure } from "@/lib/reports/closing";
 import { auditScore } from "@/lib/seo/rules";
 import { CHOSEN_MAX, keywordPlan, localScore, plainText, type MonthKeywords } from "@/lib/seo/keyword-plan";
+import type { GoogleEstConfig } from "./google-connection";
+import { READING_LATE_HOURS } from "./google-fiche";
 import { getSeo, SeoError } from "./seo";
 
 const addDays = (day: string, n: number) => {
@@ -60,6 +62,8 @@ export async function getKeywordPlan(
           eq(G.establishmentId, establishmentId),
           gte(G.scheduledFor, new Date(`${addDays(today, -27)}T00:00:00Z`)),
           inArray(G.status, ["planifie", "publishing", "publie"]),
+          // Publiée puis retirée de Google : elle n'est plus sur la fiche.
+          sql`${G.googleState} IS DISTINCT FROM 'DELETED'`,
         ),
       ),
     dbx
@@ -92,6 +96,8 @@ export async function getKeywordPlan(
       .where(eq(schema.organizations.id, ctx.organizationId)),
   ]);
   const ins = seo.insights;
+  const cfg = (seo.google?.publicConfig ?? {}) as GoogleEstConfig;
+  const linked = !!cfg.locationName;
   const history: MonthKeywords[] = ins?.keywordHistory?.length
     ? ins.keywordHistory
     : ins?.keywordsMonth
@@ -145,12 +151,16 @@ export async function getKeywordPlan(
         reliability: "high",
         sources: ["Google Business Profile, API Performance"],
         isDemo,
+        warnings:
+          cfg.insightsError && Date.now() - Date.parse(ins.fetchedAt) > READING_LATE_HOURS * 3_600_000
+            ? [`Google ne donne plus de nouveaux chiffres : ${cfg.insightsError}`]
+            : [],
       })
     : missingFigure(
         "seo.views_28",
         "Vues de la fiche Google (28 jours)",
         "count",
-        "Fiche Google non reliée ou pas encore lue.",
+        linked ? "Fiche Google reliée, chiffres pas encore lus." : "Fiche Google non reliée.",
         {
           period: { from: addDays(today, -28), to: addDays(today, -1) },
           formula: "affichages de la fiche sur Google Maps et Google Recherche, 28 jours glissants",
@@ -165,7 +175,9 @@ export async function getKeywordPlan(
     scoreFigure,
     views,
     viewsPrev: ins ? ins.prev28.views : null,
-    googleLinked: !!ins,
+    googleLinked: linked,
+    /** Fiche reliée mais aucun chiffre encore lu : la raison donnée par Google, si elle est connue. */
+    googlePending: linked && !ins ? { error: cfg.insightsError ?? null } : null,
     chosen: seo.input.keywords,
     chosenMax: CHOSEN_MAX,
   };
