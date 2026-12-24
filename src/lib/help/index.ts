@@ -73,43 +73,112 @@ export function termsForPage(path: string, limit = 6): GlossaryTerm[] {
 /** Mots vides d'une question tapée comme on parle : « comment je fais pour ajouter un frigo ? ». */
 const EMPTY = new Set(
   searchKey(
-    "a ai au aux avec c ca ce ces cette comment d dan de des do doi dois du elle en est et etre faire fai fait faut il ils j je l la le les leur m ma me mes mettre mon n ne nou nous on ou par pas plus pour pourquoi quand que quel quelle qui quoi s sa se ses si son sont suis sui sur t te tu un une utiliser veut veux vou vous y",
+    "a ai au aujourd aux avec c ca ce ces cette chez comment d dan de demain combien des do doi dois du elle en est et etre faire fai fait faut il ils j je l la le les leur m ma me mes mettre mon n ne nou nous on ou par pas plus pour pourquoi quand que quel quelle qui quoi s sa se samedi dimanche lundi mardi mercredi jeudi vendredi ses si soir son sont suis sui sur t te trop tu un une utiliser veut veux vou vous y",
   ).split(" "),
 );
 
-/** Note de 0 (rien) à 100+ : chaque mot utile de la question doit se retrouver, dans le titre de préférence. */
-function score(tokens: readonly string[], title: string, words: readonly string[], body: string): number {
-  const t = searchKey(title).split(" ");
-  const w = words.map(searchKey).join(" ").split(" ");
-  const b = searchKey(body).split(" ");
-  let total = 0;
-  for (const x of tokens) {
-    const start = (list: readonly string[]) => list.some((y) => y === x || (x.length >= 3 && y.startsWith(x)));
-    const near = (list: readonly string[]) => list.some((y) => nearWord(x, y));
-    const s = start(t) ? 10 : start(w) ? 8 : near(t) ? 6 : near(w) ? 5 : start(b) ? 2 : 0;
-    total += s === 0 ? -4 : s;
-  }
-  return total;
+const keyed = (o: Record<string, string>) =>
+  new Map(
+    Object.entries(o).flatMap(([to, from]) =>
+      searchKey(from)
+        .split(" ")
+        .map((x) => [x, searchKey(to)] as const),
+    ),
+  );
+
+/** Ce que les gens tapent → le mot des guides. Un mot trouvé tel quel dans un guide compte toujours. */
+const ALIASES = keyed({
+  collègue: "associé associée manager directeur directrice gérant gérante responsable patron",
+  salarié:
+    "employé employée serveur serveuse cuisinier cuisinière plongeur plongeuse barman barmaid commis chef équipier équipière personnel saisonnier",
+  pointage: "badger badgé badgeage pointé",
+  marchandise: "poisson viande légume fruit boisson vin bière pain café épicerie",
+  départ: "virer viré licencier licencié démissionner démissionne partir parti part",
+  absence: "malade absent absente",
+  loyer: "crédit leasing",
+  contrôleur: "inspecteur inspectrice sanitaire vétérinaire",
+});
+
+/** Verbes passe-partout : ils départagent deux guides, mais ne suffisent pas à en choisir un. */
+const VERBS = new Set(
+  searchKey(
+    "ajouter créer supprimer enlever retirer effacer changer modifier corriger voir trouver chercher poser noter envoyer imprimer mettre donner demander lancer ouvrir activer enregistrer gérer suivre avoir obtenir savoir marche marquer inscrire",
+  ).split(" "),
+);
+
+/** Mots complets sans guide, début ou voisins d'un autre (« prime » n'est pas « primeur », « météo » n'est pas « métro ») : jamais complétés. */
+const WHOLE = new Set(["prime", "meteo"]);
+
+type Indexed = { title: string[]; words: string[]; body: string[]; phrases: string[] };
+const indexed = (title: string, words: readonly string[], body = ""): Indexed => ({
+  title: searchKey(title).split(" "),
+  words: words.map(searchKey).join(" ").split(" "),
+  body: searchKey(body).split(" "),
+  phrases: words.map(searchKey).filter((x) => x.includes(" ")),
+});
+
+/** Un mot de la question dans un guide : 10 dans le titre, puis mots-clés, début de mot, faute de frappe, étapes. */
+function wordScore(x: string, d: Indexed): number {
+  const whole = WHOLE.has(x);
+  const start = (list: readonly string[]) => x.length >= 3 && !whole && list.some((y) => y.startsWith(x));
+  const near = (list: readonly string[]) => !whole && list.some((y) => nearWord(x, y));
+  if (d.title.includes(x)) return 10;
+  if (d.words.includes(x)) return 9;
+  if (start(d.title)) return 8;
+  if (start(d.words)) return 7;
+  if (near(d.title)) return 6;
+  if (near(d.words)) return 5;
+  return d.body.includes(x) ? 2 : 0;
 }
 
 export type HelpHits = { guides: HelpGuide[]; terms: GlossaryTerm[] };
 
-/** Recherche dans l'aide : accents, pluriels, fautes de frappe et phrases entières acceptés. */
+/** Recherche dans l'aide : accents, pluriels, fautes de frappe, mots de tous les jours et phrases entières acceptés. */
 export function searchHelp(raw: string, guides: readonly HelpGuide[], limit = 8): HelpHits {
   const all = searchKey(raw).split(" ").filter(Boolean);
-  const useful = all.filter((x) => !EMPTY.has(x));
+  const useful = [...new Set(all.filter((x) => !EMPTY.has(x)))].slice(0, 20);
   if (!useful.length || useful.join("").length < 2) return { guides: [], terms: [] };
-  const rank = <T>(items: readonly T[], of: (x: T) => number): T[] =>
-    items
-      .map((x, i) => ({ x, i, s: of(x) }))
-      // Une question longue peut contenir un ou deux mots inconnus : la moitié du sens doit être là.
-      .filter((r) => r.s >= Math.max(5, useful.length * 2.5))
-      .sort((p, q) => q.s - p.s || p.i - q.i)
+  const solid = useful.filter((x) => !VERBS.has(x));
+  const main = solid.length ? solid : useful;
+  const verbs = solid.length ? useful.filter((x) => VERBS.has(x)) : [];
+  const asked = ` ${all.join(" ")} `;
+  const rank = <T>(items: readonly T[], of: (x: T) => Indexed): T[] => {
+    const docs = items.map(of);
+    const scores = main.map((x) => {
+      const alias = ALIASES.get(x);
+      const s = docs.map((d) => Math.max(wordScore(x, d), alias ? wordScore(alias, d) - 2 : 0));
+      // « salarié » est partout, « retard » presque nulle part : le mot rare dit de quoi on parle. Un mot inconnu de
+      // tous les guides pèse peu : « combien il me reste en banque » parle de la banque.
+      const known = s.filter((v) => v >= 5).length;
+      return { s, weight: known ? 1 / Math.sqrt(known) : 0.4 };
+    });
+    const total = scores.reduce((n, w) => n + w.weight, 0);
+    const hits = items
+      .map((x, i) => {
+        let points = 0;
+        let found = 0;
+        for (const { s, weight } of scores) {
+          points += s[i]! * weight;
+          if (s[i]! >= 5) found += weight;
+        }
+        const share = found / total;
+        for (const v of verbs) points += wordScore(v, docs[i]!) * 0.15;
+        // Expression entière (« fin de CDD », « prix de revient ») : c'est ce guide.
+        if (docs[i]!.phrases.some((p) => asked.includes(` ${p} `))) points += 6;
+        return { x, i, points, share };
+      })
+      // Une question longue peut contenir un mot inconnu : une bonne part du sens doit être là.
+      .filter((r) => r.share >= 0.35)
+      .sort((p, q) => q.points - p.points || p.i - q.i);
+    // Des réponses bien moins bonnes que la première embrouillent plus qu'elles n'aident.
+    return hits
+      .filter((r) => r.points >= hits[0]!.points * 0.5)
       .slice(0, limit)
       .map((r) => r.x);
+  };
   return {
-    guides: rank(guides, (g) => score(useful, g.title, g.words, g.steps.join(" "))),
-    terms: rank(GLOSSARY, (t) => score(useful, t.term, t.words, "")).slice(0, 4),
+    guides: rank(guides, (g) => indexed(g.title, g.words, g.steps.join(" "))),
+    terms: rank(GLOSSARY, (t) => indexed(t.term, t.words)).slice(0, 4),
   };
 }
 
