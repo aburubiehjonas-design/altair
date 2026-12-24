@@ -281,7 +281,7 @@ describe("chiffres et supervision", () => {
     expect(mails).toMatchObject({ status: "attention" });
     expect(mails.items).toEqual([expect.objectContaining({ label: "Crêperie Émile", organizationId: R.org.id })]);
     const conn = c.find((x) => x.code === "connecteurs")!;
-    expect(conn.detail).toBe("1 en reprise espacée, 0 suspendu, 0 en erreur.");
+    expect(conn.detail).toBe("1 en reprise espacée, 0 en essai quotidien, 0 en erreur.");
     expect(conn.items).toEqual([expect.objectContaining({ label: "Café", organizationId: C.org.id })]);
     expect(conn.items![0]!.detail).toContain("Pennylane");
     expect(c.map((x) => x.code)).toEqual(expect.arrayContaining(["disque", "memoire", "charge"]));
