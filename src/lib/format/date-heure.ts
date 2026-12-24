@@ -24,6 +24,16 @@ export const fmtLabelTime = (d: Date | string) => {
   return t.toISOString().endsWith("T12:00:00.000Z") ? FR_DAY.format(t) : fmtDateTime(t);
 };
 export const fmtTime = (d: Date | string) => TIME.format(new Date(d));
+/**
+ * Moment d'une opération encore en cours : « à 19:40 » le jour même, « le 24/12 à 19:40 » ensuite. L'heure seule faisait
+ * croire qu'un refroidissement oublié depuis des semaines avait commencé dans la soirée (C01-195).
+ */
+export const aMoment = (d: Date | string, now: Date = new Date()) => {
+  const t = new Date(d);
+  return jourParis(t) === jourParis(now)
+    ? `à ${TIME.format(t)}`
+    : `le ${FR_DAY.format(t).slice(0, 5)} à ${TIME.format(t)}`;
+};
 /** Jour à Paris : « 28/11/2026 ». */
 export const frDate = (d: Date) => (Number.isNaN(d.getTime()) ? "Invalid Date" : FR_DAY.format(d));
 /** Date et heure courtes à Paris : « 12 déc. 09:42 » (idées, notifications). */

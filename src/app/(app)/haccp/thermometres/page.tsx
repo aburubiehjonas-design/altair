@@ -11,6 +11,7 @@ import {
   thermometerKindLabel,
   type ThermoStatus,
 } from "@/lib/haccp/thermometers";
+import { serviceDay } from "@/lib/haccp/service-time";
 import { todayParis } from "@/lib/web/scope";
 import { Badge, Card, CardTitle, EmptyState, PageHeader } from "@/components/ui/primitives";
 import { cn } from "@/components/ui/cn";
@@ -59,7 +60,7 @@ export default async function ThermometersPage({
     ? await Promise.all([
         listThermometers(s.ctx, est.id),
         listThermometerChecks(s.ctx, [est.id], { from, to: today }, { limit: 2000 }),
-        canRecord ? labelPreparers(s.ctx, est.id, today) : [],
+        canRecord ? labelPreparers(s.ctx, est.id, serviceDay(new Date())) : [],
       ])
     : [[], [], []];
   const me = s.tablet ? null : s.user.displayName;
