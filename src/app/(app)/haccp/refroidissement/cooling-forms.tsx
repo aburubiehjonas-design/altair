@@ -15,6 +15,8 @@ import { kgText } from "@/lib/haccp/cooling-text";
 import { HACCP_WAIT_MS, TECHNICAL_FAILURE, isOffline, keepOffline, useEnvoiGarde } from "../offline-sync";
 import { avecDelai } from "@/lib/web/coupure-reseau";
 import { coolingFromForm } from "@/lib/haccp/offline-actions";
+import { correctiveTextProblem } from "@/lib/haccp/corrective-text";
+import { impossibleTemperature } from "@/lib/haccp/offline-queue";
 import { sansCoupure } from "@/lib/web/coupure-reseau";
 
 const idle: FormState = { status: "idle", message: null };
@@ -205,6 +207,15 @@ export function MeasureForm({
           ? { status: "success", message: "Pas de réseau : mesure gardée sur l'appareil, envoyée au retour du réseau." }
           : { status: "error", message: "Pas de réseau et stockage indisponible : notez la mesure et refaites-la." };
       };
+      if (impossibleTemperature(String(fd.get("temperature") ?? "")))
+        return {
+          status: "error",
+          message: "Ce n'est pas une température possible (−60 à 300 °C). Corrigez la valeur.",
+        };
+      // Écart déjà visible à l'écran : l'action se demande pendant que la personne est là, pas au retour du réseau (C01-088).
+      const vague =
+        finishBad && fd.get("intent") === "fin" && correctiveTextProblem(String(fd.get("correctiveAction")));
+      if (vague) return { status: "error", message: `Action corrective : ${vague}` };
       if (isOffline()) return keep();
       try {
         const r = await avecDelai(coolingMeasureAction(prev, fd), HACCP_WAIT_MS);
@@ -216,7 +227,7 @@ export function MeasureForm({
     }),
     idle,
   );
-  const submit = useKeptSubmit(s, action);
+  const submit = useKeptSubmit(s, action, { offline: true });
   const [temp, setTemp] = useState("");
   const [note, setNote] = useState("");
   const [now, setNow] = useState(() => Date.now());

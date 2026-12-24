@@ -108,7 +108,7 @@ export default async function ResultPage({
       <PageHeader
         eyebrow="ALTAIR Finance"
         title="Résultat opérationnel estimé"
-        description="Compte de résultat de gestion simplifié : CA HT importé moins coût des marchandises (variation de stock si deux inventaires validés encadrent la période, sinon achats à la date de facture) et charges HT saisies, proratisées au jour. Ce n'est pas le résultat comptable (Pennylane fait foi)."
+        description="Ce que le restaurant gagne sur la période : les ventes hors taxes, moins le coût des produits et les charges, comptées au jour près. Avec deux inventaires validés, le coût des produits tient compte du stock. C'est une estimation : le résultat comptable vient de Pennylane."
         actions={
           <ScopeFilter
             action="/finance/resultat"
@@ -347,7 +347,7 @@ export default async function ResultPage({
 
       {r.payrollOverlaps.length > 0 && (
         <Card className="mt-6" data-section="payroll-overlap">
-          <CardTitle hint="Charges « salaires et cotisations » saisies sur des jours où ALTAIR estime aussi la masse salariale. Par défaut, la charge saisie fait foi et remplace l'estimation de ces jours ; une charge prévisionnelle ne compte que pour les semaines sans heures estimées injectées. Rien n'est supprimé, chaque décision est tracée.">
+          <CardTitle hint="Ces jours-là, vous avez saisi des salaires et ALTAIR les estime aussi. Par défaut, votre saisie remplace l'estimation. Une charge prévisionnelle ne compte que pour les semaines sans heures estimées ajoutées. Rien n'est supprimé et chaque choix est gardé.">
             Charges de personnel remplacées ou exclues
           </CardTitle>
           <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Tableau (défilement horizontal)">
@@ -435,7 +435,9 @@ export default async function ResultPage({
         </div>
       )}
       <Card className="mt-6">
-        <CardTitle hint="Montants HT proratisés à la période sélectionnée.">Détail par catégorie</CardTitle>
+        <CardTitle hint="Montants hors taxes, comptés au jour près sur la période choisie.">
+          Détail par catégorie
+        </CardTitle>
         <PhoneFold label="Voir le tableau des catégories">
           <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Tableau (défilement horizontal)">
             {/* Tour 17 (v0.881) : au téléphone, une carte par poste (la colonne Statut était hors de l'écran). */}
@@ -502,7 +504,7 @@ export default async function ResultPage({
 
       {flagged.length > 0 && (
         <Card className="mt-6" data-section="double-count">
-          <CardTitle hint="Charges « achats alimentaires » ou « boissons » recoupant des factures d'achat de la même catégorie. Rien n'est supprimé : une charge suspecte est exclue du résultat estimé tant que vous ne l'avez pas gardée ; les charges gardées restent listées avec le badge « Conservée ».">
+          <CardTitle hint="Ces charges ressemblent à des factures d'achat déjà comptées. Pour ne pas compter deux fois, ALTAIR les laisse de côté tant que vous ne les avez pas gardées. Rien n'est supprimé : celles que vous gardez portent le badge « Conservée ».">
             Charges suspectes de double comptage
           </CardTitle>
           <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Tableau (défilement horizontal)">

@@ -56,7 +56,7 @@ export default async function SalesSettingsPage({
       <PageHeader
         eyebrow="ALTAIR Ventes"
         title="Réglages des ventes"
-        description="Familles de reporting et horaires de service. Ils s'appliquent à la lecture des ventes importées, y compris le passé : aucune vente n'est modifiée, chaque changement est inscrit au journal."
+        description="Vos familles de produits et vos horaires de service. Ils servent à lire toutes vos ventes, même passées : aucune vente n'est modifiée, et chaque changement est noté au journal."
         actions={
           <Link href="/ventes" className={buttonClass("secondary", "sm")}>
             Retour à l&apos;import
@@ -73,9 +73,7 @@ export default async function SalesSettingsPage({
 
       <div className="mt-6 grid items-start gap-6 xl:grid-cols-2">
         <Card>
-          <CardTitle hint="Regroupent catégories et produits dans le reporting (Résultat › Ventes par famille).">
-            Familles
-          </CardTitle>
+          <CardTitle hint="Elles rangent vos produits dans Résultat › Ventes par famille.">Familles</CardTitle>
           {families.length === 0 ? (
             <EmptyState title="Aucune famille">
               Sans famille, les ventes par famille restent « Donnée manquante ».
@@ -239,7 +237,7 @@ export default async function SalesSettingsPage({
       </div>
 
       <Card className="mt-6">
-        <CardTitle hint="Déduit le service d'une vente horodatée quand le fichier ne l'indique pas. Une plage peut passer minuit (22:00 → 02:00) ; deux plages ne se chevauchent pas.">
+        <CardTitle hint="Quand le fichier ne dit pas si c'était le midi ou le soir, ALTAIR le trouve avec l'heure de la vente. Un service peut finir après minuit (22:00 → 02:00) ; deux services ne se chevauchent pas.">
           Horaires de service
         </CardTitle>
         {scope.establishments

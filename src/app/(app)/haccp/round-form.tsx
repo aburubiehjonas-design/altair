@@ -5,7 +5,7 @@ import { notifyStored, readStored, useStored, writeStored } from "@/lib/react/us
 import { submitRoundAction } from "./actions";
 import { HACCP_WAIT_MS, flushReadings, personOnScreen } from "./offline-sync";
 import { avecDelai } from "@/lib/web/coupure-reseau";
-import { CORRECTIVE_ACTIONS } from "@/lib/haccp/corrective-text";
+import { CORRECTIVE_ACTIONS, correctiveTextProblem } from "@/lib/haccp/corrective-text";
 import {
   batchFromForm,
   impossibleTemperature,
@@ -123,6 +123,21 @@ export function RoundForm({
         ?.scrollIntoView({ block: "center" });
       return;
     }
+    // Dit tout de suite, même sans réseau : au retour du réseau, l'équipe est partie (C01-088).
+    const vague = batch.entries.find((x) => {
+      const r = rows.find((y) => y.id === x.equipmentId);
+      const t = num(x.temperature);
+      const out = !!r && ((r.min !== null && t < num(r.min)) || (r.max !== null && t > num(r.max)));
+      return out && correctiveTextProblem(x.correctiveAction);
+    });
+    if (vague) {
+      const name = rows.find((r) => r.id === vague.equipmentId)?.name ?? "Équipement";
+      setS({ status: "error", message: `${name} : ${correctiveTextProblem(vague.correctiveAction)}` });
+      const field = form.querySelector<HTMLElement>(`[name="a:${vague.equipmentId}"]`);
+      field?.closest("li")?.scrollIntoView({ block: "center" });
+      field?.focus({ preventScroll: true });
+      return;
+    }
     const keepIt = () => {
       if (offline.keep(batch)) {
         setS({ status: "idle", message: null });
@@ -227,13 +242,17 @@ export function RoundForm({
         ))}
       </ul>
       {/* Audit applis AP2-06 (v0.741) : les messages collés en bas reposent sur un fond plein ; le texte des cartes ne passe
-          plus au travers (les fonds teintés d'Alert sont transparents à 92 %). */}
+          plus au travers (les fonds teintés d'Alert sont transparents à 92 %).
+          Tour 17 : téléphone couché ou clavier ouvert, la barre reste au bout de la liste ; collée, elle cachait les champs. */}
       <div
-        className="sticky bottom-[calc(var(--tabbar-h)+0.5rem)] z-10 space-y-2 lg:bottom-[calc(var(--tabbar-h)+1rem)]"
+        className="sticky [@media(max-height:520px)]:static bottom-[calc(var(--tabbar-h)+0.5rem)] z-10 space-y-2 lg:bottom-[calc(var(--tabbar-h)+1rem)]"
         data-round-sticky
       >
         <div aria-live="polite" className="rounded-tile bg-surface empty:hidden">
-          {offline.notice && <Alert tone={offline.notice.tone} title={offline.notice.text} />}
+          {/* Un refus se lit une seule fois : l'encadré du dessous donne le motif et les relevés concernés. */}
+          {offline.notice && !(offline.refused.length && offline.notice.tone === "danger") && (
+            <Alert tone={offline.notice.tone} title={offline.notice.text} />
+          )}
           {!offline.notice && s.message && (
             <Alert tone={s.status === "success" ? "success" : "danger"} title={s.message} />
           )}
@@ -241,16 +260,29 @@ export function RoundForm({
         {offline.pending > 0 && (
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-tile border border-warning/25 bg-[color-mix(in_srgb,var(--warning)_8%,var(--surface))] px-4 py-3 text-sm text-fg shadow-card">
             <span>
-              {pluriel(offline.pending, "relevé gardé")} sur cet appareil, en attente de réseau.
-              {offline.failed ? ` ${offline.failed}` : ""}
+              {offline.waiting > 0 &&
+                `${pluriel(offline.waiting, "relevé gardé")} sur cet appareil, en attente de réseau. `}
+              {offline.failed}
             </span>
+            {offline.refused.length > 0 && (
+              <ul className="max-h-32 w-full list-disc overflow-y-auto pl-5" data-releves-refuses>
+                {offline.refused.flatMap((b) =>
+                  b.entries.map((x) => (
+                    <li key={x.clientRef}>
+                      {rows.find((r) => r.id === x.equipmentId)?.name ?? "Équipement retiré"} :{" "}
+                      {x.temperature.replace("-", "−").replace(".", ",")} °C à {heureParis(Date.parse(b.readAt))}
+                    </li>
+                  )),
+                )}
+              </ul>
+            )}
             <span className="flex gap-2">
               <button
                 type="button"
-                onClick={offline.flush}
+                onClick={offline.failed ? offline.retryFailed : offline.flush}
                 className="min-h-11 rounded-btn border border-border bg-surface px-3 text-sm font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2"
               >
-                Envoyer maintenant
+                {offline.failed ? "Réessayer" : "Envoyer maintenant"}
               </button>
               {offline.failed && (
                 <button
@@ -258,7 +290,7 @@ export function RoundForm({
                   onClick={offline.dropFailed}
                   className="min-h-11 rounded-btn border border-danger/25 bg-danger/8 px-3 text-sm font-semibold text-danger hover:border-danger"
                 >
-                  Supprimer les relevés refusés
+                  Supprimer
                 </button>
               )}
             </span>
@@ -329,21 +361,36 @@ function useOfflineQueue(establishmentId: string) {
     return true;
   };
   const dropFailed = () => {
-    const q = readQueue(store()).filter((b) => !b.error);
+    // Seulement les refus de cet établissement : ceux d'un autre restaurant n'ont pas été montrés.
+    const q = readQueue(store()).filter((b) => !b.error || b.establishmentId !== establishmentId);
     writeQueue(store(), q);
     notifyStored();
     setNotice(null);
+  };
+  const retryFailed = () => {
+    writeQueue(
+      store(),
+      readQueue(store()).map((b) => (b.establishmentId === establishmentId ? { ...b, error: null } : b)),
+    );
+    notifyStored();
+    setNotice(null);
+    void flush();
   };
   const mine = queue.filter((b) => b.establishmentId === establishmentId && !others.includes(b.id));
   const failedN = pendingCount(mine.filter((b) => b.error));
   return {
     pending: pendingCount(mine),
-    failed: failedN ? `${pluriel(failedN, "refusé")} : ${mine.find((b) => b.error)?.error}` : "",
+    waiting: pendingCount(mine) - failedN,
+    failed: failedN
+      ? `${pluriel(failedN, "relevé pas enregistré", "relevés pas enregistrés")} : ${mine.find((b) => b.error)?.error}`
+      : "",
     notice,
     keep,
     clearNotice: () => setNotice(null),
     flush: () => void flush(),
     dropFailed,
+    retryFailed,
+    refused: mine.filter((b) => b.error),
   };
 }
 
