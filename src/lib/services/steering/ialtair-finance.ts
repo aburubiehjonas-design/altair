@@ -186,7 +186,7 @@ async function caHabituel(d: Demande, { dit, rangs }: { dit: string; rangs: read
   return blocChiffres("ca", d, p, {
     titre: `Chiffre d'affaires moyen ${dit}`,
     texte: moyenne
-      ? `${formatEUR(moyenne)} HT en moyenne ${rangs.length > 1 ? "par jour " : ""}${dit}, sur ${pluriel(jours.length, "jour")} de vente.${cesJoursLa(d.texte) ? ` En tout : ${formatEUR(Money.sum(jours.map(([, m]) => m)))} HT.` : ""}`
+      ? `${formatEUR(moyenne)} HT en moyenne ${rangs.length > 1 ? "par jour " : ""}${dit}, sur ${pluriel(jours.length, "jour")} de vente.${longue ? ` En tout : ${formatEUR(Money.sum(jours.map(([, m]) => m)))} HT.` : ""}`
       : `Aucune vente ${dit} sur cette période.`,
     points: jours.length > 1 ? [`Le plus fort : ${jour(jours[0]!)}.`, `Le plus faible : ${jour(jours.at(-1)!)}.`] : [],
     chiffres: moyenne ? [{ figure }] : [],
@@ -198,6 +198,12 @@ async function caHabituel(d: Demande, { dit, rangs }: { dit: string; rangs: read
     liens: [lienPeriode(d, "/ventes", "Voir les ventes", p)],
   });
 }
+
+/** « 71,6 % du total » ; rien si le total est nul. */
+const partDe = (ht: Money, total: Money) =>
+  total.isZero()
+    ? "0 % du total"
+    : `${ht.amount.div(total.amount).times(100).toDecimalPlaces(1, D.ROUND_HALF_UP).toString().replace(".", ",")} % du total`;
 
 /** « Quel restaurant marche le mieux ? », « par établissement » : la réponse se lit site par site. */
 const parRestaurant = (d: Demande) =>
@@ -282,7 +288,7 @@ export const ca: Reponseur = async (d) => {
     : [];
   const premier =
     sites.length > 1
-      ? `${sites[0]!.nom} vend le plus : ${formatEUR(sites[0]!.ht)} HT, contre ${formatEUR(sites[1]!.ht)} HT pour ${sites[1]!.nom}. En tout : `
+      ? `${sites[0]!.nom} vend le plus : ${formatEUR(sites[0]!.ht)} HT, soit ${partDe(sites[0]!.ht, Money.sum(sites.map((x) => x.ht)))}, contre ${formatEUR(sites[1]!.ht)} HT pour ${sites[1]!.nom}. En tout : `
       : "";
   const compare = (k: "ca" | "couverts" | "ticket"): Chiffre => ({
     figure: v[k],

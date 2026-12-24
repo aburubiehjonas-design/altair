@@ -7,6 +7,7 @@ import { SCHOOL_HOLIDAYS, easterSunday } from "@/lib/forecast/calendar";
 import type { Period } from "@/lib/finance";
 import { addDaysIso, monthOf, previousPeriod, sameYearsBack, weekOf } from "@/lib/reports/period";
 
+const PASSE = "dernier|derniere|passe|passee|precedent|precedente|d avant";
 export type Nature = "jour" | "semaine" | "mois" | "annee" | "plage";
 export interface PeriodeLue {
   nature: Nature;
@@ -231,6 +232,17 @@ export function lirePeriode(texte: string, today: string, futur = false): Period
   ) {
     const y = annee(today) - (futur || `${annee(today)}-12-25` <= today ? 0 : 1);
     return plage(`${y}-12-25`, `${y + 1}-01-01`);
+  }
+  // « Le lundi de la semaine dernière » : ce lundi-là, et non le dernier lundi passé.
+  m = has(
+    `(${JOURS.join("|")}) (?:de )?(?:la semaine (?:(${PASSE})|(prochaine|suivante|qui vient|d apres))|cette semaine)`,
+  );
+  if (m) {
+    const lundi = weekOf(addDaysIso(today, m[2] ? -7 : m[3] ? 7 : 0)).from;
+    return jour(
+      addDaysIso(lundi, (JOURS as readonly string[]).indexOf(m[1]!)),
+      `le ${m[1]} de ${m[2] ? "la semaine dernière" : m[3] ? "la semaine prochaine" : "cette semaine"}`,
+    );
   }
   // « La semaine de Noël », « la semaine avant Noël ».
   m = has("semaine (?:de |d )?(avant |apres )?noel(?: (20\\d\\d))?");
@@ -685,7 +697,6 @@ export function lirePeriode(texte: string, today: string, futur = false): Period
   if (has("demain")) return jour(addDaysIso(today, 1), "demain");
 
   // Semaine, mois, trimestre, année.
-  const PASSE = "dernier|derniere|passe|passee|precedent|precedente|d avant";
   if (has(`semaine (?:${PASSE})`) || has("s 1"))
     return faire("semaine", weekOf(addDaysIso(today, -7)), "la semaine dernière");
   if (has("semaine (?:prochaine|suivante|qui vient|d apres)"))

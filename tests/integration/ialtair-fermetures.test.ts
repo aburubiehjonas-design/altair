@@ -196,7 +196,9 @@ describe("La conversation", () => {
     expect(r[1]![0]!.texte).toContain("100,00 € HT");
     // La période seule est reprise, et non les mots de la première question.
     const c = await suite(["ticket moyen de la brasserie en novembre", "laquelle vend le plus ?"]);
-    expect(c[1]![0]!.texte).toContain("Brasserie Martin vend le plus : 9 000,00 € HT, contre 3 000,00 € HT");
+    expect(c[1]![0]!.texte).toContain(
+      "Brasserie Martin vend le plus : 9 000,00 € HT, soit 75 % du total, contre 3 000,00 € HT",
+    );
     expect(r[2]!.map((b) => [b.titre, b.portee, b.texte])).toEqual([
       ["Résultat estimé", "mercredi 23 décembre 2026 · Brasserie Martin", expect.stringContaining("300,00 €")],
       ["Résultat estimé", "mercredi 23 décembre 2026 · Café Martin", expect.stringContaining("100,00 €")],
@@ -228,6 +230,47 @@ describe("Une adresse ou un produit", () => {
     ["Quel restaurant a le plus gros stock ?", "stock"],
   ])("%s : pas le CA à la place", async (q, sujet) => {
     expect((await un(q)).sujet).toBe(sujet);
+  });
+});
+
+describe("Une adresse écartée, une part, un jour de la semaine", () => {
+  it.each([
+    ["CA de novembre sans le café", "Brasserie Martin", "9 000,00 € HT"],
+    ["CA de novembre sans la brasserie", "Café Martin", "3 000,00 € HT"],
+    ["CA du café en novembre", "Café Martin", "3 000,00 € HT"],
+    ["Couverts hors café hier", "Brasserie Martin", "25 couverts"],
+  ])("%s", async (q, nom, montant) => {
+    const b = await un(q);
+    expect(b.portee).toContain(nom);
+    expect(b.texte).toContain(montant);
+  });
+  it("n'inverse pas « sans la brasserie » sur la masse salariale", async () => {
+    const b = await un("Masse salariale sans la brasserie");
+    expect(b.portee).toContain("Café Martin");
+    expect(b.portee).not.toContain("Brasserie");
+  });
+  it("garde la boisson pour « ventes de café »", async () => {
+    expect((await un("ventes de café hier")).portee).toContain("tous les établissements");
+  });
+  it.each([
+    "Part de la brasserie dans le CA de novembre",
+    "Le café représente combien du chiffre en novembre",
+    "Quel pourcentage du CA fait la brasserie en novembre",
+  ])("%s", async (q) => {
+    expect((await un(q)).texte).toContain("Brasserie Martin vend le plus : 9 000,00 € HT, soit 75 % du total");
+  });
+  it.each(["CA des lundis de novembre", "CA du lundi en novembre", "ventes des lundis de novembre"])(
+    "%s : cinq lundis, et non le mois entier",
+    async (q) => {
+      expect((await un(q)).texte).toContain(
+        "400,00 € HT en moyenne le lundi, sur 5 jours de vente. En tout : 2 000,00 €",
+      );
+    },
+  );
+  it("prend le lundi de la semaine dite", async () => {
+    expect((await un("CA du lundi de la semaine dernière")).portee).toContain("14 décembre 2026");
+    expect((await un("CA du lundi de cette semaine")).portee).toContain("21 décembre 2026");
+    expect((await un("CA du lundi")).portee).toContain("21 décembre 2026");
   });
 });
 

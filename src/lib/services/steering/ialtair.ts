@@ -985,12 +985,41 @@ const sansSites = (texte: string, sites: readonly { name: string }[]): string =>
     .reduce((t, nom) => t.replaceAll(` ${nom} `, " "), ` ${texte} `)
     .trim();
 
+const VENTES = "(?:ca|chiffres?(?: d affaires)?|recettes?|couverts?|clients?|ticket moyen|panier moyen)";
+/** Tournures où un mot courant (« le café ») désigne une adresse ; le mot est le premier groupe. */
+const LIEUX_DITS = [
+  /(?<= |^)(?:sans|hors|sauf|hormis|excepte)(?: compter)? (?:le|la|l) ([a-z]{4,})(?=$| (?:en|hier|avant|aujourd|ce|cet|cette|la|le|l|de|du|au|sur|depuis|pendant|entre|combien|c|\d+|janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre)(?= |$))/,
+  /(?<= |^)(?:masse salariale|resultats?|benefices?|personnel|couverts?|charges|restaurants?|planning) (?:\w+ ){0,3}(?:sans|hors|sauf|hormis|excepte) (?:(?:le|la|l) )?([a-z]{4,})(?= |$)/,
+  /(?<= |^)(?:parts?|poids|pourcentages?|%) (?:du ca |du chiffre )?(?:du|de la|de l|fait la|fait le|represente la|represente le) ([a-z]{4,})(?= |$)/,
+  /^(?:est ce que )?(?:le|la|l) ([a-z]{4,}) (?=(?:represente|pese|fait (?:combien|quel \w+|quelle part) (?:du|de|dans|sur)) )/,
+  new RegExp(`^(?:le |les |mon |combien de |nombre de )?${VENTES} (?:du|de la|de l) ([a-z]{4,})(?= |$)`),
+];
+/** « CA sans la brasserie » : le nom entier de l'adresse remplace le mot courant qu'elle est seule à porter. */
+function nomEntier(texte: string, sites: readonly { name: string }[]): string {
+  if (sites.length < 2) return texte;
+  const noms = sites.map((s) => normaliser(s.name));
+  // Un nom déjà écrit en entier suffit.
+  if (noms.some((n) => n && ` ${texte} `.includes(` ${n} `))) return texte;
+  for (const re of LIEUX_DITS) {
+    const m = re.exec(texte);
+    const la = m ? noms.filter((n) => n.split(" ").includes(m[1]!)) : [];
+    if (la.length !== 1) continue;
+    const fin = m!.index + m![0].trimEnd().length;
+    // « Du bistrot rouge », pour « Le Bistrot Rouge » : la suite du nom est déjà écrite.
+    const suite = texte.slice(fin).trim().split(" ");
+    while (suite.length && la[0]!.split(" ").includes(suite[0]!) && suite[0]!.length > 2) suite.shift();
+    return `${texte.slice(0, fin - m![1]!.length)}${la[0]} ${suite.join(" ")}`.trim();
+  }
+  return texte;
+}
+
 /** L'établissement nommé dans la question (nom entier, ou mot qui n'appartient qu'à lui) ; retiré de la phrase lue. */
 export function trouverSite(
-  texte: string,
+  ecrit: string,
   sites: readonly { id: string; name: string }[],
   suite = false,
 ): { id: string | null; tous: boolean; texte: string; plusieurs?: string[] } {
+  const texte = nomEntier(ecrit, sites);
   if (/(?:tous|toutes) (?:les |mes )?(?:etablissements|restaurants|adresses)|(?:le |du )?groupe entier/.test(texte))
     return { id: null, tous: true, texte };
   const noms = sites.map((s) => ({ s, nom: normaliser(s.name) }));
@@ -1032,7 +1061,7 @@ export function trouverSite(
   if (
     entier &&
     sites.length > 1 &&
-    /(?<= |^)(?:parts?|poids|pourcentages?|%) (?:\w+ ){0,3}/.test(texte) &&
+    /(?<= |^)(?:parts?|poids|pourcentages?|%|represente|pese|fait combien (?:du|de|dans|sur))(?= )/.test(texte) &&
     /(?<= |^)(?:ca|chiffre|ventes?|total)(?= |$)/.test(texte)
   )
     return {
@@ -1041,8 +1070,8 @@ export function trouverSite(
       texte:
         ` ${texte} `
           .replace(` ${entier.nom} `, " ")
-          .replace(/ (?:parts?|poids|pourcentages?|%) /, " ")
-          .replace(/ (?:dans|du|de|le|la|total)(?= )/g, "")
+          .replace(/ (?:quel )?(?:parts?|poids|pourcentages?|%|(?:represente|pese)(?: combien)?) /, " ")
+          .replace(/ (?:dans|du|de|le|la|total|fait|represente)(?= )/g, "")
           .trim() + " par restaurant",
     };
   if (entier)

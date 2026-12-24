@@ -338,6 +338,23 @@ export const relireRaccourci = (texte: string): string =>
       /^((?:les |mes )?(?:factures?|achats?)) (?=(?:metro|transgourmet|promocash|sysco|pomona|davigel|episaveurs|terreazur|passionfroid)(?= |$))/,
       "$1 chez ",
     )
+    // « CA des lundis de novembre », « combien je fais le lundi » : ces jours-là, et non tout le mois ni le dernier lundi.
+    .replace(
+      /^(?:le |mon |les |mes )?(?:ca|chiffre(?: d affaires)?|ventes) (?:des|les|du|le|de tous les|tous les) (lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|week end)s? (?=(?:de |d |en |au mois |cette annee|l an|depuis |ce mois|le mois))(?!(?:de |d )?(?:la semaine|cette semaine|avant|apres))/,
+      "ca moyen des $1s ",
+    )
+    .replace(
+      /^(?:le |mon )?(?:ca|chiffre(?: d affaires)?|ventes) (?:des|tous les|de tous les) (lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|week end)s$/,
+      "ca moyen des $1s",
+    )
+    .replace(
+      /^combien (?:je|on) (?:fais|fait|vends|vend) (?:le|les) (lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|week end)s?$/,
+      "ca moyen le $1",
+    )
+    .replace(
+      /^(?:la )?(?:part|repartition) (?:de |du ca de )?(?:chaque|chacun des|mes|des) (?:restaurants?|etablissements?|adresses?)(?: dans le (?:ca|chiffre|total))?/,
+      "ca par restaurant",
+    )
     // « Achats boisson nov » : ce rayon seul, et non tous les achats.
     .replace(
       /^((?:les |mes )?(?:factures?|achats?)) (?=(?:viandes?|boissons?|alcools?|legumes?|fruits?|poissons?|vins?|bieres?|epicerie|cremerie|surgeles?)(?= |$))/,
