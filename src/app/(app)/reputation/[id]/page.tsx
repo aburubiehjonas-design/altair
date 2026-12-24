@@ -1,3 +1,4 @@
+import { ReponseVue } from "../reponse-vue";
 import { versionTexte } from "@/lib/marketing/version-vue";
 import { Img } from "@/components/ui/img";
 import type { Metadata } from "next";
@@ -196,10 +197,11 @@ export default async function ReviewPage({ params }: { params: Promise<{ id: str
                 <div className="space-y-3">
                   <ActionForm
                     action={editScheduledAction}
-                    hidden={{ id: r.id, vue: versionTexte(pub.text) }}
+                    hidden={{ id: r.id }}
                     submit={pub.status === "blocked" ? "J'ai relu : publier" : "Enregistrer la réponse prévue"}
                     buttonClass={pub.status === "blocked" ? primary : btn}
                   >
+                    <ReponseVue vue={versionTexte(pub.text)} texte={pub.text} />
                     <textarea
                       name="text"
                       aria-label="Réponse prévue"
@@ -398,12 +400,8 @@ export default async function ReviewPage({ params }: { params: Promise<{ id: str
               <CardTitle hint="Note visible seulement dans ALTAIR (cause, mesure prise, client recontacté…).">
                 Note interne
               </CardTitle>
-              <ActionForm
-                action={noteAction}
-                hidden={{ id: r.id, vue: versionTexte(r.internalNote) }}
-                submit="Enregistrer la note"
-                buttonClass={btn}
-              >
+              <ActionForm action={noteAction} hidden={{ id: r.id }} submit="Enregistrer la note" buttonClass={btn}>
+                <ReponseVue vue={versionTexte(r.internalNote)} texte={r.internalNote ?? ""} />
                 <textarea
                   id="note"
                   name="note"

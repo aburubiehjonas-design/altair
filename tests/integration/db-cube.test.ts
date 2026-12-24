@@ -43,6 +43,37 @@ describe("cube de données", () => {
     }
   });
 
+  it("deux clients ou deux restaurants du même nom restent sur deux lignes (C14-092)", async () => {
+    const twins = [await makeTenant("Jumeau"), await makeTenant("Jumeau")];
+    for (const t of twins) {
+      const est = await createEstablishment(t.ctx, {
+        companyId: (await createCompany(t.ctx, { legalName: "Jumeau SAS" })).id,
+        name: "Jumeau Centre",
+      });
+      await writeAudit(db, {
+        organizationId: t.org.id,
+        establishmentId: est!.id,
+        userId: t.userId,
+        action: "expense.update",
+        entityType: "expense",
+      });
+    }
+    for (const [lignes, name] of [
+      ["client", "Jumeau"],
+      ["etablissement", "Jumeau Centre"],
+    ] as const) {
+      const rows = (await runCube(admin.userId, { lignes, colonnes: "mois", mois: 1 })).rows.filter((r) =>
+        r.label.startsWith(`${name} (`),
+      );
+      expect(rows).toHaveLength(2);
+      expect(new Set(rows.map((r) => r.label)).size).toBe(2);
+    }
+    // Un nom unique reste affiché seul.
+    expect((await runCube(admin.userId, { lignes: "client", mois: 1 })).rows.map((r) => r.label)).toContain(
+      "Brasserie",
+    );
+  });
+
   it("activité du journal : domaine, filtre par client, dimensions et mesure inconnues remplacées", async () => {
     const c = await runCube(
       admin.userId,

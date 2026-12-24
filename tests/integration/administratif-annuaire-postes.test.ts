@@ -4,6 +4,7 @@ import { and, eq } from "drizzle-orm";
 import { PDFDocument } from "pdf-lib";
 import { db, pool, schema } from "@/lib/db/pool";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
+import { siretStillFits } from "@/lib/administratif/directory";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import {
   archiveContact,
@@ -162,6 +163,28 @@ describe("annuaire", () => {
       .set({ modulePacks: ["haccp", "rh", "achats"] })
       .where(eq(schema.organizations.id, org));
   });
+  it("la même société avec le même numéro n'entre qu'une fois, ni à l'ajout ni au retour (C05-062)", async () => {
+    const one = { name: "S.A.R.L. Doublon", phone: "01 99 00 45 30", urgent: false };
+    const { id } = await saveContact(A.ctx, contact(one));
+    await expect(saveContact(A.ctx, contact({ ...one, name: "doublon", phone: "+33199004530" }))).rejects.toThrow(
+      /déjà dans l'annuaire avec ce numéro/,
+    );
+    // Se modifier soi-même et noter un second numéro restent permis.
+    await saveContact(A.ctx, contact({ ...one, note: "Contrat" }), id);
+    const second = await saveContact(A.ctx, contact({ ...one, phone: "01 99 00 45 31" }));
+    await archiveContact(A.ctx, id);
+    const again = await saveContact(A.ctx, contact(one));
+    await expect(restoreContact(A.ctx, id)).rejects.toThrow(/déjà dans l'annuaire/);
+    for (const x of [second.id, again.id]) await archiveContact(A.ctx, x);
+    const both = await Promise.allSettled([saveContact(A.ctx, contact(one)), saveContact(A.ctx, contact(one))]);
+    expect(both.map((r) => r.status).sort()).toEqual(["fulfilled", "rejected"]);
+    for (const r of both) if (r.status === "fulfilled") await archiveContact(A.ctx, r.value.id);
+  });
+  it("le SIRET ne suit pas un autre nom (C05-063)", () => {
+    expect(siretStillFits("Dupont Froid", "SARL DUPONT")).toBe(true);
+    expect(siretStillFits("Martin Plomberie", "SARL DUPONT")).toBe(false);
+    expect(siretStillFits("", "SARL DUPONT")).toBe(false);
+  });
   it("droits et isolation", async () => {
     const { id } = await saveContact(A.ctx, contact());
     await expect(saveContact(as("viewer"), contact())).rejects.toThrow(PermissionDeniedError);
@@ -259,7 +282,28 @@ describe("fiches de poste", () => {
     expect((await saveJobSheet(A.ctx, input as never, sheet)).version).toBe(1);
     expect((await saveJobSheet(A.ctx, { ...input, mission: "Nouvelle mission." } as never, sheet)).version).toBe(2);
     expect((await getJobSheet(A.ctx, sheet)).holders).toMatchObject([{ state: "ancienne", signedVersion: 1 }]);
-    expect(await sendJobSheetToAll(A.ctx, sheet)).toEqual({ sent: 1, left: [], why: null, noMail: [] });
+    const all = { sent: 1, left: [], why: null, noMail: [] };
+    expect(await sendJobSheetToAll(A.ctx, sheet)).toEqual(all);
+    // Fiche retirée : plus rien à signer ni à relancer, la version signée reste au dossier (C05-061).
+    const states = async () =>
+      (await db.select({ s: S.status }).from(S).where(eq(S.jobSheetId, sheet))).map((x) => x.s).sort();
+    expect(await states()).toEqual(["en_attente", "signe"]);
+    const N = schema.notifications;
+    await db.update(schema.employees).set({ userId: A.ctx.userId }).where(eq(schema.employees.id, serveuse));
+    await db.insert(N).values({
+      organizationId: A.ctx.organizationId,
+      userId: A.ctx.userId,
+      kind: "document_a_signer",
+      title: "Document à signer : Fiche de poste",
+      href: "/mon-planning/documents",
+    });
+    await archiveJobSheet(A.ctx, sheet);
+    const [bell] = await db.select({ readAt: N.readAt }).from(N).where(eq(N.kind, "document_a_signer"));
+    expect(bell!.readAt).not.toBeNull();
+    await db.update(schema.employees).set({ userId: null }).where(eq(schema.employees.id, serveuse));
+    expect(await states()).toEqual(["annule", "signe"]);
+    await restoreJobSheet(A.ctx, sheet);
+    expect(await sendJobSheetToAll(A.ctx, sheet)).toEqual(all);
   });
   it("à l'embauche, la fiche part avec le contrat, une seule fois", async () => {
     const id = await hire("Alex", "Serveur", "alex@exemple.test", "2031-01-01");

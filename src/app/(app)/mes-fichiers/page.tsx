@@ -5,15 +5,16 @@ import { Download, FileText, Printer } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { photoPage } from "@/lib/social/photo-order";
+import { parisDay } from "@/lib/social/rules";
 import { Pager } from "@/components/ui/pager";
-import { listMarketingFiles } from "@/lib/services/marketing/marketing-files";
-import { FILE_KINDS, frSize, isFileKind, kindLabel, searchKey } from "@/lib/fichiers/rules";
+import { listArchivedMarketingFiles, listMarketingFiles } from "@/lib/services/marketing/marketing-files";
+import { FILE_KINDS, frSize, isFileKind, kindLabel, matchesSearch } from "@/lib/fichiers/rules";
 import { ActionForm } from "@/components/ui/action-form";
 import { Img } from "@/components/ui/img";
 import { Badge, Card, EmptyState, Input, Label, PageHeader, Select } from "@/components/ui/primitives";
 import { loadScope } from "../scope-data";
 import { EstablishmentPicker } from "@/components/ui/establishment-picker";
-import { archiveFileAction, updateFileAction } from "./actions";
+import { archiveFileAction, restoreFileAction, updateFileAction } from "./actions";
 import { UploadForm } from "./upload-form";
 
 export const metadata: Metadata = { title: "Mes fichiers" };
@@ -41,10 +42,8 @@ export default async function MesFichiersPage({
   const kind = isFileKind(sp.t) ? sp.t : null;
   const q = typeof sp.q === "string" ? sp.q.slice(0, 80) : "";
   const all = await listMarketingFiles(s.ctx, est.id);
-  const key = searchKey(q);
-  const rows = all.filter(
-    (f) => (!kind || f.kind === kind) && (!key || searchKey(`${f.title} ${f.fileName}`).includes(key)),
-  );
+  const removed = manage ? await listArchivedMarketingFiles(s.ctx, est.id) : [];
+  const rows = all.filter((f) => (!kind || f.kind === kind) && matchesSearch(`${f.title} ${f.fileName}`, q));
   const { items, page, pages } = photoPage(rows, sp.p);
   const count = (k: string | null) => all.filter((f) => !k || f.kind === k).length;
   const href = (t: string | null) => {
@@ -198,7 +197,7 @@ export default async function MesFichiersPage({
                         hidden={{ id: f.id }}
                         submit="Retirer"
                         pending="…"
-                        confirm={`Retirer « ${f.title} » de Mes fichiers ? Vous ne pourrez pas le remettre vous-même : téléchargez-le avant si vous en avez encore besoin.`}
+                        confirm={`Retirer « ${f.title} » de Mes fichiers ? Vous pourrez le remettre depuis « Fichiers retirés », en bas de la page.`}
                         buttonClass="inline-flex h-11 items-center rounded-btn border border-border bg-surface px-3 text-sm font-semibold text-danger hover:bg-surface-2 lg:h-10"
                       />
                     </div>
@@ -216,6 +215,31 @@ export default async function MesFichiersPage({
         label="Pages des fichiers"
         className="mt-4"
       />
+      {removed.length > 0 && (
+        <details className="mt-6 text-sm" data-files-removed>
+          <summary className="inline-flex min-h-11 cursor-pointer items-center text-muted hover:text-fg">
+            Fichiers retirés ({removed.length === 30 ? "30 derniers" : removed.length})
+          </summary>
+          <ul className="mt-2 divide-y divide-border rounded-card border border-border bg-surface px-3">
+            {removed.map((f) => (
+              <li key={f.id} className="flex items-center justify-between gap-3 py-2">
+                <span className="min-w-0">
+                  <span className="block truncate font-semibold">{f.title}</span>
+                  <span className="block text-xs text-muted">Retiré le {frDate(parisDay(f.archivedAt))}</span>
+                </span>
+                <ActionForm
+                  action={restoreFileAction}
+                  hidden={{ id: f.id }}
+                  submit="Remettre"
+                  pending="…"
+                  className="shrink-0"
+                  buttonClass="inline-flex h-11 items-center rounded-btn border border-border bg-surface px-3 text-sm font-semibold hover:bg-surface-2 lg:h-10"
+                />
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
     </>
   );
 }

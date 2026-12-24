@@ -151,6 +151,7 @@ export function MonthView({ m, establishments, estId, canManage, today }: Props)
                 >
                   <Link
                     href={`${base}&semaine=${d.monday}&vue=jour&jour=${d.date}`}
+                    aria-current={d.date === today ? "date" : undefined}
                     title={`Voir le ${longDay(d.date)}${d.holiday ? ` (${d.holiday})` : ""}`}
                     aria-label={`Voir le ${longDay(d.date)}${d.holiday ? `, ${d.holiday}` : ""}`}
                     className={cn(
@@ -323,6 +324,7 @@ function PhoneCalendar({
             <li key={d.date} style={i === 0 ? { gridColumnStart: lead + 1 } : undefined}>
               <Link
                 href={`${base}&semaine=${d.monday}&vue=jour&jour=${d.date}`}
+                aria-current={d.date === today ? "date" : undefined}
                 prefetch={false}
                 aria-label={`${longDay(d.date)}${d.holiday ? `, ${d.holiday}` : ""} : ${pluriel(d.people, "présent")}${d.open ? `, ${d.open} à pourvoir` : ""}`}
                 className={cn(

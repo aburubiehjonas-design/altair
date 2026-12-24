@@ -7,7 +7,8 @@
 import { balises, balisesSeules, contenuDe } from "@/lib/files/balises";
 import { euroCents } from "@/lib/format/nombre-saisi";
 import Papa from "papaparse";
-import { unzipSync, strFromU8 } from "fflate";
+import { strFromU8 } from "fflate";
+import { openZip } from "@/lib/files/unzip";
 import { D } from "@/lib/finance";
 import { DomainError } from "@/lib/errors";
 
@@ -112,11 +113,17 @@ export function readXlsx(bytes: Uint8Array, opts: XlsxReadOptions = {}): string[
 /**
  * Plafonds de décompression d'un .xlsx (audit cyber du 20/12/2026, CX-06) : un fichier de 1 Mo peut contenir 1 Go de
  * XML (mesuré : 1,2 Go de mémoire et 3,5 s de serveur bloqué pour un seul envoi ; 5 Mo autorisés = 5 Go, au-dessus des
- * 2 Go du conteneur). fflate n'écrit jamais plus que la taille annoncée dans l'archive : la limite porte sur elle.
+ * 2 Go du conteneur). `openZip` arrête un contenu qui dépasse la taille annoncée : la limite porte sur elle.
  * Un vrai classeur de 5 Mo reste bien en dessous (le XML d'une feuille se comprime environ 10 fois).
  */
 export const XLSX_MAX_ENTRY_BYTES = 80_000_000;
 export const XLSX_MAX_TOTAL_BYTES = 160_000_000;
+/** Feuilles lues au plus : chacune une seule fois, même citée plusieurs fois par le classeur. */
+const XLSX_MAX_SHEETS = 300;
+/** Texte des cases au plus : un même texte peut remplir des millions de cases sans alourdir le fichier. */
+export const XLSX_MAX_TEXT = 20_000_000;
+/** Longueur au plus d'une case (limite d'Excel). */
+const CELL_MAX_TEXT = 32_767;
 
 class XlsxTooBigError extends Error {}
 
@@ -125,7 +132,7 @@ export function readXlsxSheets(bytes: Uint8Array, opts: XlsxReadOptions = {}): {
   let files: Record<string, Uint8Array>;
   try {
     let total = 0;
-    files = unzipSync(bytes, {
+    files = openZip(bytes, {
       filter: (f) => {
         if (!((f.name.startsWith("xl/") && f.name.endsWith(".xml")) || f.name.endsWith(".rels"))) return false;
         total += f.originalSize;
@@ -141,25 +148,31 @@ export function readXlsxSheets(bytes: Uint8Array, opts: XlsxReadOptions = {}): {
   const read = (p: string) => (files[p] ? strFromU8(files[p]) : null);
   const wb = read("xl/workbook.xml"),
     rels = read("xl/_rels/workbook.xml.rels");
-  const relList = rels ? [...balisesSeules(rels, "Relationship")] : [];
-  const sheets = wb
-    ? [...balisesSeules(wb, "sheet")].map((a) => {
-        const rid = /\br:id="([^"]+)"/.exec(a)?.[1];
-        const target = rid ? attr(relList.find((r) => attr(r, "Id") === rid) ?? "", "Target") : null;
-        return {
-          name: unescapeXml(attr(a, "name") ?? ""),
-          path: target ? (target.startsWith("/") ? target.slice(1) : `xl/${target.replace(/^\.\//, "")}`) : null,
-        };
-      })
-    : [];
+  const targets = new Map<string | null, string | null>();
+  for (const r of rels ? balisesSeules(rels, "Relationship") : []) {
+    const id = attr(r, "Id");
+    if (!targets.has(id)) targets.set(id, attr(r, "Target"));
+  }
+  const sheets: { name: string; path: string | null }[] = [];
+  const known = new Set<string>();
+  for (const a of wb ? balisesSeules(wb, "sheet") : []) {
+    const rid = /\br:id="([^"]+)"/.exec(a)?.[1];
+    const target = (rid && targets.get(rid)) || null;
+    const path = target ? (target.startsWith("/") ? target.slice(1) : `xl/${target.replace(/^\.\//, "")}`) : null;
+    if (path && known.has(path)) continue;
+    if (path) known.add(path);
+    if (sheets.length >= XLSX_MAX_SHEETS) throw new PriceListError("Trop de feuilles dans ce classeur : découpez-le.");
+    sheets.push({ name: unescapeXml(attr(a, "name") ?? ""), path });
+  }
   if (!sheets.length || sheets.every((x) => !x.path))
     sheets.splice(0, sheets.length, { name: "", path: "xl/worksheets/sheet1.xml" });
   const shared = [...balises(read("xl/sharedStrings.xml") ?? "", "si")].map((b) => texts(b.contenu ?? ""));
   const styles = opts.typed || opts.percent ? cellStyles(read("xl/styles.xml") ?? "") : null;
   const out: { name: string; rows: string[][] }[] = [];
+  const room = { text: XLSX_MAX_TEXT };
   for (const sh of sheets) {
     const sheet = sh.path ? read(sh.path) : null;
-    if (sheet) out.push({ name: sh.name, rows: sheetRows(sheet, shared, styles, opts.maxRows, opts) });
+    if (sheet) out.push({ name: sh.name, rows: sheetRows(sheet, shared, styles, opts.maxRows, opts, room) });
   }
   if (!out.length) throw new PriceListError("Fichier Excel sans feuille lisible.");
   return out;
@@ -265,6 +278,8 @@ function sheetRows(
   styles: CellKind[] | null = null,
   maxRows: number = MAX_PRICE_LIST_ROWS,
   opts: XlsxReadOptions = { typed: true },
+  /** Texte encore permis dans le classeur. */
+  room = { text: XLSX_MAX_TEXT },
 ): string[][] {
   const out: string[][] = [];
   // Ligne vide écrite « <row r="11"/> » (exports Cashpad) : reconnue, sans avaler la ligne suivante.
@@ -287,7 +302,10 @@ function sheetRows(
         else if (opts.typed) value = kind && kind !== "percent" ? excelSerial(value, kind) : tidyNumber(value);
       }
       const col = ref ? colIndex(ref) : cells.length;
-      if (col < MAX_COLUMNS) cells[col] = value;
+      if (col >= MAX_COLUMNS) continue;
+      cells[col] = value.slice(0, CELL_MAX_TEXT);
+      room.text -= cells[col].length;
+      if (room.text < 0) throw new PriceListError("Ce fichier contient trop de texte : découpez-le.");
     }
     // Numéro de ligne et colonne écrits par le fichier : bornés, sinon « r="2000000000" » remplissait la mémoire du serveur.
     while (out.length < r - 1 && out.length <= maxRows + 20) out.push([]);

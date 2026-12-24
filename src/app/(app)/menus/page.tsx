@@ -165,10 +165,18 @@ export default async function MenusPage({
         />
         <Card>
           <div className="mb-3 flex gap-3 text-sm">
-            <Link href={href(activeId, false)} className={archived ? "text-muted hover:text-fg" : "font-medium"}>
+            <Link
+              href={href(activeId, false)}
+              aria-current={archived ? undefined : "true"}
+              className={archived ? "text-muted hover:text-fg" : "font-medium"}
+            >
               Actives
             </Link>
-            <Link href={href(activeId, true)} className={archived ? "font-medium" : "text-muted hover:text-fg"}>
+            <Link
+              href={href(activeId, true)}
+              aria-current={archived ? "true" : undefined}
+              className={archived ? "font-medium" : "text-muted hover:text-fg"}
+            >
               Archivées
             </Link>
           </div>

@@ -156,12 +156,14 @@ export default async function MyHoursPage({
               </li>
             ))}
           </ul>
-          <p className="mt-2 text-xs text-muted">Semaine entière, comparée au contrat, congés et arrêts déduits.</p>
+          {m.weeks.some((w) => w.contract !== null) && (
+            <p className="mt-2 text-xs text-muted">Semaine entière, comparée au contrat, congés et arrêts déduits.</p>
+          )}
         </section>
 
         <div className="space-y-4">
           {bank && (
-            <section className={card} data-my-bank>
+            <section className={cn(card, "@container")} data-my-bank>
               <p className="text-xs font-medium text-muted">Bande d&apos;heures au {shortDate(bank.until)}</p>
               <p
                 className={cn(
@@ -189,13 +191,14 @@ export default async function MyHoursPage({
                   <Alert tone="warning" title="À ramener à 0 avant le 1er janvier" />
                 </div>
               )}
+              {/* Très grand texte sur petit téléphone : « Fait » et « Contrat » s'effacent, « Semaine par semaine » les donne déjà. */}
               {bank.weeks.length > 0 && (
                 <table className="mt-3 w-full text-sm">
                   <thead>
                     <tr className="text-left text-xs text-muted">
                       <th className="py-1 font-medium">Semaine</th>
-                      <th className="py-1 text-right font-medium">Fait</th>
-                      <th className="py-1 text-right font-medium">Contrat</th>
+                      <th className="py-1 text-right font-medium @max-[15rem]:hidden">Fait</th>
+                      <th className="py-1 text-right font-medium @max-[15rem]:hidden">Contrat</th>
                       <th className="py-1 text-right font-medium">Écart</th>
                       <th className="py-1 text-right font-medium">Solde</th>
                     </tr>
@@ -204,8 +207,8 @@ export default async function MyHoursPage({
                     {bank.weeks.map((w) => (
                       <tr key={w.monday}>
                         <td className="py-1.5">{w.label}</td>
-                        <td className="num py-1.5 text-right">{fmtHours(w.done)}</td>
-                        <td className="num py-1.5 text-right text-muted">{fmtHours(w.base)}</td>
+                        <td className="num py-1.5 text-right @max-[15rem]:hidden">{fmtHours(w.done)}</td>
+                        <td className="num py-1.5 text-right text-muted @max-[15rem]:hidden">{fmtHours(w.base)}</td>
                         <td className={cn("num py-1.5 text-right", diffTone(w.diff))}>{signedHours(w.diff)}</td>
                         <td className="num py-1.5 text-right font-semibold">{signedHours(w.balance)}</td>
                       </tr>

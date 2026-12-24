@@ -34,26 +34,31 @@ export const anciennete: Reponseur = async (d) => {
     tous.map((x) => x.employee),
     d.ecrit,
   );
+  const nouveaux = !cites.length && demandeNouveaux(d.texte);
+  // « Embauches 2026 » : celles de l'année, et non la dernière en date.
+  const dans = nouveaux ? d.periode : null;
   const lus = tous
     .filter((x) => x.hiredOn && x.hiredOn <= d.today && (!cites.length || cites.includes(x.employee)))
+    .filter((x) => !dans || (x.hiredOn! >= dans.entiere.from && x.hiredOn! <= dans.entiere.to))
     .sort((a, b) => a.hiredOn!.localeCompare(b.hiredOn!));
-  const nouveaux = !cites.length && demandeNouveaux(d.texte);
   if (nouveaux) lus.reverse();
   const un = lus[0];
   const sans = tous.filter((x) => !x.hiredOn).length;
-  return blocChiffres("equipe_jour", d, null, {
-    titre: nouveaux ? "Dernières embauches" : "Ancienneté",
-    texte: !un
-      ? "Aucune date d'embauche n'est connue."
-      : cites.length
-        ? `${nomDe(un.employee)} est dans l'équipe depuis le ${frDate(un.hiredOn!)}.`
-        : nouveaux
-          ? `La dernière personne embauchée est ${nomDe(un.employee)}, le ${frDate(un.hiredOn!)}.`
-          : `Le plus ancien contrat est celui de ${nomDe(un.employee)}, depuis le ${frDate(un.hiredOn!)}.`,
+  return blocChiffres("equipe_jour", d, dans, {
+    titre: dans ? "Embauches" : nouveaux ? "Dernières embauches" : "Ancienneté",
+    texte: dans
+      ? `${lus.length ? pluriel(lus.length, "personne embauchée", "personnes embauchées") : "Personne n'a été embauché"} sur cette période, parmi l'équipe actuelle.`
+      : !un
+        ? "Aucune date d'embauche n'est connue."
+        : cites.length
+          ? `${nomDe(un.employee)} est dans l'équipe depuis le ${frDate(un.hiredOn!)}.`
+          : nouveaux
+            ? `La dernière personne embauchée est ${nomDe(un.employee)}, le ${frDate(un.hiredOn!)}.`
+            : `Le plus ancien contrat est celui de ${nomDe(un.employee)}, depuis le ${frDate(un.hiredOn!)}.`,
     chiffres: [],
-    certitude: un ? (sans ? "partielle" : "sure") : "absente",
+    certitude: dans ? (sans || !tous.length ? "partielle" : "sure") : un ? (sans ? "partielle" : "sure") : "absente",
     sources: ["Équipe › contrats"],
-    ...(lus.length > 1
+    ...(lus.length > (dans ? 0 : 1)
       ? {
           tableau: {
             colonnes: ["Personne", "Depuis le"],

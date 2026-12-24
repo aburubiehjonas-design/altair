@@ -1,3 +1,5 @@
+import { todayParis } from "@/lib/web/scope";
+import { HolidayDelivery } from "../holiday-delivery";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -97,6 +99,11 @@ export default async function OrderPage({
         }
       />
       <OrderNotices v={v} countedOn={compte} skipped={retires} />
+      {(status === "sent" || status === "confirmed") && o.expectedDate >= todayParis() && (
+        <div className="mb-4">
+          <HolidayDelivery date={o.expectedDate} />
+        </div>
+      )}
       <OrderDraftActions v={v} />
       <OrderDetails v={v} />
       {bl && !receiving && (
