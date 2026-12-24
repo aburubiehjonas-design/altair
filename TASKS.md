@@ -65,7 +65,7 @@
 - [x] Audit 360° chantier 10, vitesse, lot 3 (v0.914) : 11 Ko de JavaScript en moins sur chaque page, fenêtres de recherche et mesures chargées à la demande.
 - [x] Audit 360° chantier 10, vitesse, lot 2 (v0.914) : compteurs du planning gardés en mémoire avec empreinte des lignes, styles qui recalculaient toute la page ; en double rush, 4 % de pages au-dessus de 2 s au lieu de 18 à 21 %.
 - [x] Audit 360° chantier 10, vitesse, lot 1 (v0.914) : Pré-bilan, Bénéfice, Mon argent, Fin de mois, bande d'heures et planning plus rapides, contenu de 292 pages inchangé.
-- [x] Audit 360°, chantier 11, lot 13 (v0.1141) : objets et actions du journal tous en français, plus de « −0,00 € », formules des ventes sans nom technique, « d'octobre » et dates françaises.
+- [x] Audit 360°, chantier 11, lot 13 (v0.1152) : objets et actions du journal tous en français, plus de « −0,00 € », formules des ventes sans nom technique, « d'octobre » et dates françaises.
 - [x] Audit 360°, chantier 11, lot 12 (v0.1103) : fenêtres du planning fermées par Échap, clavier gardé dedans, page immobile derrière une fenêtre.
 - [x] Audit 360°, chantier 11, lot 11 (v0.1064) : plus de lien qui mène à « Accès refusé » (comptable, RH, chef, lecture seule), tableaux à imprimer lisibles au téléphone.
 - [x] Audit 360°, chantier 11, lots 8 à 10 (v0.1018) : très grand texte de l'iPhone suivi partout ; petit téléphone, plus de mot coupé net ni de colonne écrasée ; détecteurs de textes coupés fiabilisés (animations d'entrée).
