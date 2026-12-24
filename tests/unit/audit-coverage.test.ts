@@ -10,6 +10,8 @@ import { describe, expect, it } from "vitest";
 
 const DIR = "src/lib/services";
 const EXEMPT: Record<string, string> = {
+  "close-invites.ts":
+    "annule les liens d'invitation dans la transaction d'un service qui écrit déjà le retrait d'accès ou le mot de passe fixé",
   "connexions-coupees.ts":
     "repère technique « panne signalée » posé avec la notification, aucune donnée du restaurant modifiée",
   "account-erasure.ts":

@@ -797,14 +797,25 @@ export async function matchInvoice(ctx: AccessContext, id: string, invoiceId: st
   if (!inv) throw new BankError("Facture introuvable, annulée ou déjà payée.", { code: "introuvable" });
   if (!matchScore(t, inv)) throw new BankError("Le montant de l'opération ne correspond pas au TTC de la facture.");
   return dbx.transaction(async (tx) => {
-    await tx
-      .update(schema.bankTransactions)
-      .set({ purchaseInvoiceId: invoiceId, category: "fournisseurs", categorySource: "match" })
-      .where(eq(schema.bankTransactions.id, id));
-    await tx
+    // Facture d'abord, puis opération : une autre personne a pu rapprocher l'une ou l'autre au même moment (C12-063).
+    const [payee] = await tx
       .update(schema.purchaseInvoices)
       .set({ paidAt: t.bookingDate })
-      .where(eq(schema.purchaseInvoices.id, invoiceId));
+      .where(
+        and(
+          eq(schema.purchaseInvoices.id, invoiceId),
+          isNull(schema.purchaseInvoices.paidAt),
+          isNull(schema.purchaseInvoices.cancelledAt),
+        ),
+      )
+      .returning({ id: schema.purchaseInvoices.id });
+    if (!payee) throw new BankError("Facture introuvable, annulée ou déjà payée.", { code: "conflit" });
+    const [liee] = await tx
+      .update(schema.bankTransactions)
+      .set({ purchaseInvoiceId: invoiceId, category: "fournisseurs", categorySource: "match" })
+      .where(and(eq(schema.bankTransactions.id, id), isNull(schema.bankTransactions.purchaseInvoiceId)))
+      .returning({ id: schema.bankTransactions.id });
+    if (!liee) throw new BankError("Opération déjà rapprochée.", { code: "conflit" });
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
       userId: ctx.userId,
@@ -822,14 +833,20 @@ export async function unmatchInvoice(ctx: AccessContext, id: string, dbx: DB = d
   const t = await loadTx(ctx, id, dbx);
   if (!t.purchaseInvoiceId) throw new BankError("Opération non rapprochée.");
   await dbx.transaction(async (tx) => {
-    await tx
-      .update(schema.bankTransactions)
-      .set({ purchaseInvoiceId: null, categorySource: "manual" })
-      .where(eq(schema.bankTransactions.id, id));
+    // Même ordre qu'au rapprochement : la facture, puis l'opération.
     await tx
       .update(schema.purchaseInvoices)
       .set({ paidAt: null })
       .where(eq(schema.purchaseInvoices.id, t.purchaseInvoiceId!));
+    // Déjà retirée, puis rapprochée d'une autre facture par quelqu'un d'autre : ce nouveau lien reste.
+    const [retiree] = await tx
+      .update(schema.bankTransactions)
+      .set({ purchaseInvoiceId: null, categorySource: "manual" })
+      .where(
+        and(eq(schema.bankTransactions.id, id), eq(schema.bankTransactions.purchaseInvoiceId, t.purchaseInvoiceId!)),
+      )
+      .returning({ id: schema.bankTransactions.id });
+    if (!retiree) throw new BankError("Opération non rapprochée.", { code: "conflit" });
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
       userId: ctx.userId,
@@ -859,15 +876,19 @@ export async function setInvoicePaid(
     );
   if (!inv || inv.cancelledAt) throw new BankError("Facture introuvable.", { code: "introuvable" });
   await requireEstablishment(ctx, inv.establishmentId, dbx);
-  if (paidAt === null) {
-    const [linked] = await dbx
+  await dbx.transaction(async (tx) => {
+    // Facture tenue avant de chercher un rapprochement : il ne peut pas arriver entre le contrôle et l'écriture (C12-063).
+    await tx
+      .select({ id: schema.purchaseInvoices.id })
+      .from(schema.purchaseInvoices)
+      .where(eq(schema.purchaseInvoices.id, invoiceId))
+      .for("no key update");
+    const [linked] = await tx
       .select({ id: schema.bankTransactions.id })
       .from(schema.bankTransactions)
       .where(eq(schema.bankTransactions.purchaseInvoiceId, invoiceId));
-    if (linked)
+    if (linked && paidAt === null)
       throw new BankError("Facture rapprochée d'une opération bancaire : retirez le rapprochement depuis l'opération.");
-  }
-  await dbx.transaction(async (tx) => {
     await tx.update(schema.purchaseInvoices).set({ paidAt }).where(eq(schema.purchaseInvoices.id, invoiceId));
     await writeAudit(tx, {
       organizationId: ctx.organizationId,

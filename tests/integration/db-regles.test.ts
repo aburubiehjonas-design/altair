@@ -33,6 +33,17 @@ describe("règles de la base", () => {
     expect(rows.map((r) => r.fk)).toEqual([]);
   });
 
+  it("les fonctions d'isolation qui cherchent un compte sont annoncées coûteuses à la base (C12-064)", async () => {
+    // `CREATE OR REPLACE FUNCTION` remet le coût à 100 : la base contrôlerait de nouveau les comptes de tous les restaurants.
+    const rows = await q<{ f: string; c: number }>(
+      `SELECT proname AS f, procost::int AS c FROM pg_proc WHERE proname IN ('altair_tenant_user', 'altair_tenant_member') ORDER BY 1`,
+    );
+    expect(rows).toEqual([
+      { f: "altair_tenant_member", c: 1000 },
+      { f: "altair_tenant_user", c: 1000 },
+    ]);
+  });
+
   it("aucun nombre à virgule flottante (argent et quantités en numeric exact)", async () => {
     const rows = await q<{ c: string }>(`SELECT table_name || '.' || column_name AS c FROM information_schema.columns
       WHERE table_schema = 'public' AND data_type IN ('real', 'double precision')`);
