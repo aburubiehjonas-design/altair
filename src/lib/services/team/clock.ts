@@ -141,6 +141,12 @@ const PUNCH_AUDIT: Record<PunchSource, string> = {
   qr: "clock.punch_qr",
   telephone: "clock.punch_phone",
 };
+type Proof = { data: Buffer; mime: string };
+/**
+ * Pointage et preuves (signature, photo) ensemble ou pas du tout : enregistrés l'un après l'autre, une panne entre les deux
+ * laissait un pointage sans signature, annoncé « rien n'a été enregistré » (appli Pointeuse, tour 9). Les preuves de plus
+ * de 31 jours sont effacées par le planificateur (`purgeExpiredPunchProofs`), plus à chaque pointage.
+ */
 async function record(
   ctx: AccessContext,
   e: typeof schema.employees.$inferSelect,
@@ -148,7 +154,8 @@ async function record(
   kind: ClockKind,
   now: Date,
   dbx: DB,
-  source: PunchSource = "borne",
+  source: PunchSource,
+  proofs: { signature: Proof; photo?: Proof | null; photoMissing?: boolean },
   geo: { distanceM: number; accuracyM: number } | null = null,
   mealTaken: boolean | null = null,
 ) {
@@ -196,6 +203,18 @@ async function record(
         ...(mealTaken !== null ? { mealTaken } : {}),
       },
     });
+    const proof = { eventId: row!.id, organizationId: ctx.organizationId };
+    await tx.insert(schema.clockEventSignatures).values({ ...proof, ...proofs.signature });
+    if (proofs.photo) await tx.insert(schema.clockEventPhotos).values({ ...proof, ...proofs.photo });
+    if (proofs.photoMissing)
+      await writeAudit(tx, {
+        organizationId: ctx.organizationId,
+        userId: ctx.userId,
+        action: "clock.photo_missing",
+        entityType: "clock_event",
+        entityId: row!.id,
+        after: { employeeId: e.id, kind, reason: "photo tirée au sort mais absente" },
+      });
     return { id: row!.id, firstName: e.firstName, kind, time: parisHHMM(now) };
   });
 }
@@ -272,47 +291,10 @@ export async function punch(
     now,
     dbx,
     "borne",
+    { signature: sign, photo: shot, photoMissing },
     null,
     v.kind === "out" && typeof extra.mealTaken === "boolean" ? extra.mealTaken : null,
   );
-  if (photoMissing)
-    await writeAudit(dbx, {
-      organizationId: ctx.organizationId,
-      userId: ctx.userId,
-      action: "clock.photo_missing",
-      entityType: "clock_event",
-      entityId: r.id,
-      after: { employeeId: e.id, kind: v.kind, reason: "photo tirée au sort mais absente" },
-    });
-  const cutoff = new Date(now.getTime() - PHOTO_KEEP_DAYS * 86_400_000);
-  if (shot) {
-    await dbx
-      .insert(schema.clockEventPhotos)
-      .values({ eventId: r.id, organizationId: ctx.organizationId, mime: shot.mime, data: shot.data });
-    // Les photos ne servent qu'à lever un doute sur le moment : effacées après 31 jours.
-    await dbx
-      .delete(schema.clockEventPhotos)
-      .where(
-        and(
-          eq(schema.clockEventPhotos.organizationId, ctx.organizationId),
-          lte(schema.clockEventPhotos.createdAt, cutoff),
-        ),
-      );
-  }
-  if (sign) {
-    await dbx
-      .insert(schema.clockEventSignatures)
-      .values({ eventId: r.id, organizationId: ctx.organizationId, mime: sign.mime, data: sign.data });
-    // Même durée que les photos : la signature n'a d'utilité que le temps de valider l'émargement.
-    await dbx
-      .delete(schema.clockEventSignatures)
-      .where(
-        and(
-          eq(schema.clockEventSignatures.organizationId, ctx.organizationId),
-          lte(schema.clockEventSignatures.createdAt, cutoff),
-        ),
-      );
-  }
   return { ...r, photo: !!shot, signature: !!sign };
 }
 
@@ -664,22 +646,9 @@ export async function punchQr(
   if (!sign) throw new ClockError("Signature obligatoire pour pointer.");
   const { e } = await qrContext(ctx, v.establishmentId, v.token, now, dbx);
   // Le compte du salarié n'a pas forcément accès à l'établissement en gestion : la vérification porte sur sa fiche.
-  const r = await record(
-    { ...ctx, establishmentIds: [v.establishmentId] },
-    e,
-    v.establishmentId,
-    v.kind,
-    now,
-    dbx,
-    "qr",
-  );
-  await keepSignature(dbx, ctx.organizationId, r.id, sign);
-  return r;
-}
-
-/** Signature d'un pointage par QR code ou téléphone (RH-08) : même durée de conservation que celles de la borne. */
-async function keepSignature(dbx: DB, organizationId: string, eventId: string, sign: { data: Buffer; mime: string }) {
-  await dbx.insert(schema.clockEventSignatures).values({ eventId, organizationId, mime: sign.mime, data: sign.data });
+  return record({ ...ctx, establishmentIds: [v.establishmentId] }, e, v.establishmentId, v.kind, now, dbx, "qr", {
+    signature: sign,
+  });
 }
 
 const offlineSchema = z.object({
@@ -1584,7 +1553,7 @@ export async function punchPhone(
     geo = { distanceM: verdict.distanceM, accuracyM: verdict.accuracyM };
   }
   // Le compte du salarié n'a pas forcément accès à l'établissement en gestion : la vérification porte sur sa fiche.
-  const r = await record(
+  return record(
     { ...ctx, establishmentIds: [v.establishmentId] },
     e,
     v.establishmentId,
@@ -1592,10 +1561,9 @@ export async function punchPhone(
     now,
     dbx,
     "telephone",
+    { signature: sign },
     geo,
   );
-  await keepSignature(dbx, ctx.organizationId, r.id, sign);
-  return r;
 }
 
 const phoneOfflineSchema = phonePunchSchema.extend({

@@ -6,7 +6,7 @@
  */
 import { and, eq, isNotNull, ne, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
-import { open } from "@/lib/auth/secret-box";
+import { openPennylaneToken } from "@/lib/pennylane/token";
 import { PennylaneError, pennylaneGet, type Fetcher, type PennylaneKind } from "@/lib/pennylane/client";
 import { PENNYLANE_PROVIDER, runPennylaneSync } from "@/lib/services/finance/pennylane";
 
@@ -65,7 +65,7 @@ export async function runPennylaneChanges(now: Date = new Date(), dbx: DB = defa
     let next = now.toISOString();
     try {
       if (since) {
-        const r = await readChanges(open(c.secretEnc!), since, fetcher);
+        const r = await readChanges(openPennylaneToken(c.secretEnc!), since, fetcher);
         next = r.last;
         if (r.changed) {
           // FI-12 : seules les listes qui ont changé sont relues (pas tout Pennylane à chaque changement).

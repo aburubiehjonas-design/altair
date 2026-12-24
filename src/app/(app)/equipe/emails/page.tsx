@@ -13,6 +13,7 @@ import {
   recentMails,
   teamMailConfig,
 } from "@/lib/services/core/mail";
+import { mailKindLabel } from "@/lib/mail/kinds";
 import { ActionForm } from "@/components/ui/action-form";
 import { Alert, Badge, Card, CardTitle, Input, Label, PageHeader } from "@/components/ui/primitives";
 import { disconnectMailAction, retryMailAction, saveMailAction, testMailAction } from "./actions";
@@ -25,28 +26,6 @@ const STATUS: Record<string, { label: string; tone: "success" | "warning" | "dan
   error: { label: "En erreur", tone: "danger" },
   not_configured: { label: "Non configuré", tone: "neutral" },
   disabled: { label: "Désactivé", tone: "neutral" },
-};
-const KIND: Record<string, string> = {
-  test: "Test",
-  invitation: "Invitation",
-  planning: "Planning",
-  absence_demande: "Demande d'absence",
-  absence_reponse: "Réponse absence",
-  echange_shift: "Échange de shift (fonction retirée)",
-  signature_demande: "Document à signer",
-  signature_code: "Code de signature",
-  signature_faite: "Document signé",
-  signature_refus: "Signature refusée",
-  devis: "Devis",
-  devis_accepte: "Devis accepté",
-  avis_alerte: "Alerte avis client",
-  devis_refuse: "Devis refusé",
-  rapport: "Rapport de gestion",
-  campagne: "Campagne",
-  campagne_test: "Campagne (test)",
-  inscription: "Inscription (plateforme)",
-  inscription_existant: "Inscription : adresse déjà inscrite",
-  mot_de_passe_plateforme: "Nouveau mot de passe (plateforme)",
 };
 const OUT: Record<string, { label: string; tone: "success" | "warning" | "danger" }> = {
   envoye: { label: "Envoyé", tone: "success" },
@@ -76,15 +55,15 @@ export default async function MailSettingsPage() {
   return (
     <>
       <PageHeader
-        eyebrow="RH & Planning"
+        eyebrow={canEdit ? "Réglages" : "RH & Planning"}
         title="E-mails et signature"
         description="ALTAIR envoie les invitations, les plannings publiés, les réponses aux demandes d'absence et les documents à signer depuis votre boîte Gmail."
         actions={
           <Link
-            href="/equipe"
+            href={canEdit ? "/administration/connexions" : "/equipe"}
             className="inline-flex max-sm:hidden h-10 items-center justify-center rounded-btn border border-border bg-surface px-3 text-meta font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2"
           >
-            Retour à l&apos;équipe
+            {canEdit ? "Retour aux connexions" : "Retour à l'équipe"}
           </Link>
         }
       />
@@ -181,10 +160,10 @@ export default async function MailSettingsPage() {
                   />
                   <ActionForm
                     action={disconnectMailAction}
-                    submit="Désactiver l'envoi"
+                    submit="Délier cette boîte"
                     pending="…"
                     className="space-y-2"
-                    confirm="Arrêter l'envoi d'e-mails et effacer le mot de passe enregistré ?"
+                    confirm="Délier cette boîte et effacer le mot de passe enregistré ? Les e-mails en attente de cette boîte ne partiront pas."
                     buttonClass="h-10 rounded-btn border border-border bg-surface px-3 text-sm font-semibold text-danger shadow-xs hover:border-danger"
                   />
                 </div>
@@ -247,7 +226,7 @@ export default async function MailSettingsPage() {
                 <li key={x.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-sm">
                   <span className="min-w-0">
                     <span className="text-xs text-muted">
-                      {when(x.createdAt)} · {KIND[x.kind] ?? x.kind}
+                      {when(x.createdAt)} · {mailKindLabel(x.kind)}
                     </span>
                     <span className="block truncate">
                       {x.to} · {x.subject}

@@ -9,7 +9,8 @@ import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, lt, ne, or, sql } 
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { siLibre } from "@/lib/db/verrou";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
-import { encryptionAvailable, open, seal } from "@/lib/auth/secret-box";
+import { encryptionAvailable, seal } from "@/lib/auth/secret-box";
+import { openPennylaneToken } from "@/lib/pennylane/token";
 import { Money, type BooksPayrollMonth, type Figure } from "@/lib/finance";
 import { syncChargeRateFromBooks } from "@/lib/services/team/payroll-cost";
 import {
@@ -567,6 +568,41 @@ export async function pennylaneAnswers(ctx: AccessContext, dbx: DB = defaultDb):
   return !!r;
 }
 
+/**
+ * Établissements demandés dont ALTAIR n'a jamais rien lu dans Pennylane (C19-092) : leurs factures sont inconnues, pas
+ * « toutes payées ». Un raccord en panne garde ses factures déjà lues : il n'est pas dans la liste. Droit « finance.view ».
+ */
+export async function neverReadInPennylane(
+  ctx: AccessContext,
+  establishmentIds: readonly string[],
+  dbx: DB = defaultDb,
+): Promise<string[]> {
+  assertPermission(ctx, "finance.view");
+  const ids = establishmentIds.filter((id) => ctx.establishmentIds === null || ctx.establishmentIds.includes(id));
+  if (!ids.length) return [];
+  const [C, R] = [schema.integrationConnections, schema.pennylaneRecords];
+  const [read, held] = await Promise.all([
+    dbx
+      .selectDistinct({ id: C.establishmentId })
+      .from(C)
+      .where(
+        and(
+          eq(C.organizationId, ctx.organizationId),
+          eq(C.provider, PENNYLANE_PROVIDER),
+          inArray(C.establishmentId, ids),
+          isNotNull(C.lastSyncAt),
+          ne(C.status, "disabled"),
+        ),
+      ),
+    dbx
+      .selectDistinct({ id: R.establishmentId })
+      .from(R)
+      .where(and(eq(R.organizationId, ctx.organizationId), inArray(R.establishmentId, ids))),
+  ]);
+  const known = new Set([...read, ...held].map((r) => r.id));
+  return ids.filter((id) => !known.has(id));
+}
+
 /** Écrit seulement ces champs de la configuration, sur la valeur en base au moment d'écrire (jamais sur une copie ancienne). */
 export const mergeConfig = (patch: Partial<PennylaneConfig>) =>
   sql`coalesce(${schema.integrationConnections.publicConfig}, '{}'::jsonb) || ${JSON.stringify(patch)}::jsonb`;
@@ -686,7 +722,7 @@ export async function testPennylane(
   const c = await connection(ctx, establishmentId, dbx);
   if (!c?.secretEnc) throw new PennylaneError("Aucun jeton Pennylane enregistré.");
   try {
-    const me = parseMe(await pennylaneGet(open(c.secretEnc), "/me", {}, fetcher));
+    const me = parseMe(await pennylaneGet(openPennylaneToken(c.secretEnc), "/me", {}, fetcher));
     // Audit Finance FI-09 (v0.599) : une société Pennylane ne se relie qu'à un établissement, sinon ses factures, ses
     // opérations et ce qui reste à payer seraient comptés deux fois dans la vue « Tous les établissements ».
     if (me.companyId) {
@@ -846,15 +882,23 @@ async function runPennylaneSyncLocked(
   if (!c.secretEnc || !c.establishmentId)
     throw new PennylaneError("Pennylane n'est pas connecté pour cet établissement.");
   const establishmentId = c.establishmentId;
-  const token = open(c.secretEnc);
+  let fatal: string | null = null;
+  let token = "";
+  try {
+    token = openPennylaneToken(c.secretEnc);
+  } catch (e) {
+    // Jeton illisible (C19-088) : la lecture échoue comme un jeton refusé, dit pourquoi et espace les essais.
+    if (!(e instanceof PennylaneError)) throw e;
+    fatal = e.message;
+  }
   const result: Partial<Record<PennylaneKind, KindSync>> = {};
   const rechecked: Partial<Record<PennylaneKind, { refreshed: number; removed: string[] }>> = {};
-  let fatal: string | null = null;
   let lineSync: LineSync | null = null;
   const cfg0 = (c.publicConfig ?? {}) as PennylaneConfig;
   // F-18 : après une lecture complète réussie, seules les pièces des 400 derniers jours sont relues.
   const since = cfg0.fullSyncAt ? addDays(parisDay(now), -CATEGORY_SYNC_DAYS) : null;
   for (const k of PENNYLANE_KINDS) {
+    if (fatal) break;
     if (only && !only.includes(k.kind)) continue;
     try {
       const { items, truncated } = await pennylaneList(

@@ -16,6 +16,8 @@ import {
 import { Alert, Badge, EmptyState, PageHeader, Select } from "@/components/ui/primitives";
 import { cn } from "@/components/ui/cn";
 import { loadScope } from "../../scope-data";
+import { NeverReadAlert } from "@/components/finance/never-read";
+import { neverReadInPennylane } from "@/lib/services/finance/pennylane";
 import { ConfirmForm } from "@/components/finance/confirm-form";
 import { markPaidAction, payDecisionAction } from "./actions";
 
@@ -187,6 +189,8 @@ export default async function PayablesPage({
   const creditTotal = Money.sum(credits.map((c) => c.amountTtc));
   // Factures « à traiter » dans Pennylane : hors totaux, comme dans Pennylane, mais signalées (v0.634.10).
   const unprocessed = scope.error ? null : await unprocessedPayables(s.ctx, scope.establishmentIds);
+  const neverRead = await neverReadInPennylane(s.ctx, scope.establishmentIds);
+  const unknown = neverRead.length > 0 && neverRead.length === scope.establishmentIds.length;
   const canManage = hasPermission(s.ctx, "bank.manage");
   const canWrite = hasPermission(s.ctx, "pennylane.write");
   const names = new Map(scope.establishments.map((e) => [e.id, e.name] as const));
@@ -248,6 +252,12 @@ export default async function PayablesPage({
           <Alert tone={pl.ok ? "success" : "warning"} title={pl.text} />
         </div>
       )}
+      <NeverReadAlert
+        names={neverRead.map((id) => names.get(id) ?? "")}
+        all={unknown}
+        what="les factures"
+        canConnect={hasPermission(s.ctx, "bank.view")}
+      />
       {unprocessed && unprocessed.count > 0 && (
         <p className="mb-4 text-sm text-muted" data-section="payable-unprocessed">
           {unprocessed.count} facture{unprocessed.count > 1 ? "s" : ""} « à traiter » dans Pennylane (
@@ -256,26 +266,28 @@ export default async function PayablesPage({
           Pennylane.
         </p>
       )}
-      <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4" data-section="payable-tiles">
-        <Tile
-          label="En retard"
-          value={t.late}
-          sub={t.lateCount ? `${t.lateCount} facture${t.lateCount > 1 ? "s" : ""}` : undefined}
-          tone="danger"
-        />
-        <Tile label="Cette semaine" value={t.week} />
-        <Tile
-          label="En attente"
-          value={t.held}
-          sub={t.heldCount ? `${t.heldCount} facture${t.heldCount > 1 ? "s" : ""}` : undefined}
-          tone="warning"
-        />
-        <Tile
-          label="Total bon à payer"
-          value={t.total}
-          sub={credits.length ? `${formatEUR(t.total.sub(creditTotal))} après avoirs` : undefined}
-        />
-      </div>
+      {!unknown && (
+        <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4" data-section="payable-tiles">
+          <Tile
+            label="En retard"
+            value={t.late}
+            sub={t.lateCount ? `${t.lateCount} facture${t.lateCount > 1 ? "s" : ""}` : undefined}
+            tone="danger"
+          />
+          <Tile label="Cette semaine" value={t.week} />
+          <Tile
+            label="En attente"
+            value={t.held}
+            sub={t.heldCount ? `${t.heldCount} facture${t.heldCount > 1 ? "s" : ""}` : undefined}
+            tone="warning"
+          />
+          <Tile
+            label="Total bon à payer"
+            value={t.total}
+            sub={credits.length ? `${formatEUR(t.total.sub(creditTotal))} après avoirs` : undefined}
+          />
+        </div>
+      )}
       {credits.length > 0 && (
         <section className="mb-5" data-section="supplier-credits">
           <h2 className="mb-2 text-lead font-semibold text-fg">Avoirs à déduire · {formatEUR(creditTotal)}</h2>
@@ -333,9 +345,11 @@ export default async function PayablesPage({
             </section>
           );
         })
-      ) : (
+      ) : unknown ? null : (
         <EmptyState title="Rien à payer">
-          Toutes les factures Pennylane sont payées.{" "}
+          {unprocessed?.count
+            ? "Aucune facture « à payer » dans Pennylane."
+            : "Toutes les factures lues dans Pennylane sont payées."}{" "}
           <Link href="/finance/factures" className="font-medium text-accent hover:underline">
             Factures
           </Link>

@@ -3,6 +3,7 @@ import { X } from "lucide-react";
 import { DAY_LABELS, absenceLabel, shortDate } from "@/lib/team/planning";
 import { Card, CardTitle, buttonClass } from "@/components/ui/primitives";
 import { cn } from "@/components/ui/cn";
+import { DialogKeyboard } from "@/components/ui/dialog-keyboard";
 import { AbsenceEditor, BulkDeleteForm, ShiftEditor, ValidationForm } from "./editors";
 import { PART } from "./format";
 import type { LeaveRule } from "./holiday-hint";
@@ -44,7 +45,14 @@ export function planningPanel({
       className="fixed inset-0 z-40 flex items-start justify-center overflow-y-auto bg-fg/15 p-4 pt-[8vh]"
       data-planning-modal
     >
-      <Card className={cn("w-full", wide ? "max-w-4xl" : "max-w-2xl")}>
+      {/* Annoncée comme une fenêtre, Échap la ferme et Tab y reste : le clavier partait dans la grille cachée derrière. */}
+      <Card
+        role="dialog"
+        aria-modal="true"
+        aria-label={title}
+        className={cn("w-full", wide ? "max-w-4xl" : "max-w-2xl")}
+      >
+        <DialogKeyboard />
         <CardTitle
           action={
             <Link

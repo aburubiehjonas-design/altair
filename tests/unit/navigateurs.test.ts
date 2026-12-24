@@ -206,6 +206,23 @@ describe("texte du téléphone à 200 %", () => {
   });
 });
 
+describe("fenêtres posées par-dessus la page", () => {
+  it("chaque fenêtre `aria-modal` garde le clavier (DialogKeyboard)", () => {
+    const fautes = tsx
+      .filter(({ code }) => /aria-modal="true"/.test(code) && !code.includes("<DialogKeyboard"))
+      .map(({ f }) => f);
+    expect(fautes).toEqual([]);
+    expect(tsx.find(({ f }) => f.endsWith("planning/panel.tsx"))!.code).toContain('role="dialog"');
+  });
+  it("la page derrière ne défile pas", () => {
+    const css = readFileSync(join(process.cwd(), "src/app/globals.css"), "utf8");
+    expect(css).toMatch(/html:has\(\[aria-modal="true"\][^{]*\{ overflow: hidden;/);
+    expect(css).toMatch(/html:has\(dialog:modal\) \{ overflow: hidden;/);
+    // Le panneau d'aide s'ouvre à côté de la page sur grand écran (`show()`) : elle doit continuer à défiler.
+    expect(css).not.toMatch(/html:has\([^)]*dialog\[open\]/);
+  });
+});
+
 describe("grilles qui se remplissent seules", () => {
   it("une case ne demande jamais plus que la largeur disponible (sinon elle sort de la carte)", () => {
     const fautes = tsx.filter(({ code }) => /auto-fi(?:t|ll),minmax\([\d.]+rem,/.test(code)).map(({ f }) => f);

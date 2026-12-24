@@ -52,6 +52,10 @@ export async function publicReservationView(token: string, now = new Date(), dbx
   return {
     restaurant: e.name,
     address,
+    phone: e.contactPhone || null,
+    hasEmail: !!r.email,
+    /** Pour réserver à nouveau après une annulation, si la réservation en ligne est ouverte. */
+    bookingToken: s?.onlineEnabled ? s.onlineToken : null,
     name: r.name,
     day: r.day,
     time: r.time,

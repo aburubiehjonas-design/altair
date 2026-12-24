@@ -226,7 +226,7 @@ export async function updateEmployeeAction(_p: ActionState, f: FormData): Promis
       message:
         movedAccess === null
           ? "Fiche salarié enregistrée."
-          : `Fiche enregistrée. Mutation notée à la date du jour au registre du personnel.${movedAccess === "a_verifier" ? " Son accès à ALTAIR reste limité à l'ancien établissement : à changer dans Administration › Membres." : ""}`,
+          : `Fiche enregistrée. Mutation notée à la date du jour au registre du personnel.${movedAccess === "a_verifier" ? " Son accès à ALTAIR reste limité à l'ancien établissement : à changer dans Réglages › Équipe et accès." : ""}`,
     };
   } catch (e) {
     return toError(e);
@@ -298,9 +298,9 @@ function exitMessage(o: ExitOutcome): string {
           : o.membership === "kept_admin"
             ? "Accès administrateur conservé : seul le propriétaire peut le retirer (Administration)."
             : o.membership === "kept_role"
-              ? "Accès conservé : votre rôle ne permet pas de retirer l'accès d'un membre de la direction (Administration › Membres)."
+              ? "Accès conservé : votre rôle ne permet pas de retirer l'accès d'un membre de la direction (Réglages › Équipe et accès)."
               : o.membership === "kept_scope"
-                ? "Accès conservé : ce membre a accès à des établissements hors de votre périmètre (Administration › Membres)."
+                ? "Accès conservé : ce membre a accès à des établissements hors de votre périmètre (Réglages › Équipe et accès)."
                 : "";
   return access;
 }

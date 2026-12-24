@@ -10,7 +10,7 @@ import { createHash } from "node:crypto";
 import { and, desc, eq, gte, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
-import { open } from "@/lib/auth/secret-box";
+import { openPennylaneToken } from "@/lib/pennylane/token";
 import { PennylaneError, pennylanePut, pennylaneUpload, pennylaneWrite, type Fetcher } from "@/lib/pennylane/client";
 import { D, Money, fromHT } from "@/lib/finance";
 import { connection } from "@/lib/services/finance/pennylane";
@@ -45,7 +45,7 @@ async function target(ctx: AccessContext, recordId: string, dbx: DB) {
   const c = await connection(ctx, r.establishmentId, dbx);
   if (!c?.secretEnc || c.status === "disabled")
     throw new PennylaneError("Pennylane n'est pas connecté pour cet établissement.");
-  return { r, token: open(c.secretEnc), connId: c.id };
+  return { r, token: openPennylaneToken(c.secretEnc), connId: c.id };
 }
 
 /**
@@ -807,7 +807,7 @@ async function establishmentTarget(ctx: AccessContext, establishmentId: string, 
   const c = await connection(ctx, establishmentId, dbx);
   if (!c?.secretEnc || c.status === "disabled")
     throw new PennylaneError("Pennylane n'est pas connecté pour cet établissement.");
-  return { token: open(c.secretEnc), connId: c.id };
+  return { token: openPennylaneToken(c.secretEnc), connId: c.id };
 }
 
 /** Créer un fournisseur dans Pennylane (POST /suppliers, scope suppliers:all) ; rend son identifiant Pennylane. */
@@ -1045,7 +1045,7 @@ async function txTarget(ctx: AccessContext, recordId: string, dbx: DB) {
   const c = await connection(ctx, t.establishmentId, dbx);
   if (!c?.secretEnc || c.status === "disabled")
     throw new PennylaneError("Pennylane n'est pas connecté pour cet établissement.");
-  return { t, token: open(c.secretEnc), connId: c.id };
+  return { t, token: openPennylaneToken(c.secretEnc), connId: c.id };
 }
 
 /** Classer une opération bancaire (PUT /transactions/{id}/categories, toute l'opération ; scope transactions:all). */
@@ -1405,7 +1405,7 @@ async function saleTarget(ctx: AccessContext, recordId: string, dbx: DB) {
   const c = await connection(ctx, r.establishmentId, dbx);
   if (!c?.secretEnc || c.status === "disabled")
     throw new PennylaneError("Pennylane n'est pas connecté pour cet établissement.");
-  return { r, token: open(c.secretEnc), connId: c.id };
+  return { r, token: openPennylaneToken(c.secretEnc), connId: c.id };
 }
 
 export type SaleAction = "finalize" | "send" | "paid";

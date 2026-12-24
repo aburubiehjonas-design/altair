@@ -111,7 +111,7 @@ export async function deleteEmployerSignatureAction(_p: FormState, f: FormData):
   return runSig(() => deleteEmployerSignature(s.ctx, String(f.get("establishmentId") ?? "")), "Signature supprimée.");
 }
 
-/* v0.286 : paraphe et tampon de la société (Administration › établissement). */
+/* v0.286 : paraphe et tampon de la société (Réglages › Mes restaurants). */
 export async function saveEmployerInitialsAction(_p: FormState, f: FormData): Promise<FormState> {
   f = asForm(f);
   const s = await requirePage("team.manage");

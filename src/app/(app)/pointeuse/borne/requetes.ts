@@ -11,7 +11,7 @@ import type { ClockKind } from "@/lib/team/clock";
 
 /** Demandes de la borne, communes à la route /tablette/borne et aux actions (tablettes ouvertes avant cette route). */
 export type KioskResult =
-  { ok: true; firstName: string; kind: ClockKind; time: string } | { ok: false; message: string };
+  { ok: true; firstName: string; kind: ClockKind; time: string } | { ok: false; message: string; panne?: true };
 
 const isRefusal = (e: unknown) =>
   e instanceof ZodError || e instanceof ClockError || e instanceof PlanningError || e instanceof PermissionDeniedError;
@@ -51,7 +51,9 @@ export async function kioskPunchRequest(ctx: AccessContext, input: PunchInput): 
     revalidatePath("/pointeuse");
     return { ok: true, firstName: r.firstName, kind: r.kind, time: r.time };
   } catch (e) {
-    return { ok: false, message: clockErrorMessage(e, "borne") };
+    const message = clockErrorMessage(e, "borne");
+    // Panne d'ALTAIR et non refus : la tablette garde le pointage et le renvoie, au lieu de le laisser perdre.
+    return isRefusal(e) ? { ok: false, message } : { ok: false, message, panne: true };
   }
 }
 
