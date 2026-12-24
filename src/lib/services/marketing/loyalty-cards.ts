@@ -6,7 +6,7 @@
  */
 import { randomBytes, randomInt, timingSafeEqual } from "node:crypto";
 import { contientUnLien, surUneLigne } from "@/lib/format/saisie-publique";
-import { and, eq, gte, inArray, isNull, lt, lte, ne, or, sql } from "drizzle-orm";
+import { and, eq, gte, inArray, isNotNull, isNull, lt, lte, ne, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { organisationOuverte } from "@/lib/services/core/access";
@@ -31,7 +31,7 @@ import type { PassUpdates } from "@/lib/wallet/apple";
 import { updateObject } from "@/lib/wallet/google";
 import type { WalletCard } from "@/lib/wallet/card";
 import { siteUrl } from "@/lib/site/url";
-import { enqueueMail } from "@/lib/services/core/mail";
+import { activeMailConfig, enqueueMail } from "@/lib/services/core/mail";
 
 /** Pas deux tampons sur la même carte en moins de 2 heures (double scan). */
 export const STAMP_GAP_MINUTES = 120;
@@ -99,6 +99,24 @@ export type SignupResult = { card: string | null };
 export const CARD_LINK_MAIL_KIND = "carte_fidelite_lien";
 export const EXISTING_CUSTOMER_MESSAGE =
   "Vous avez déjà une fiche chez ce restaurant. Si une adresse e-mail y figure, le lien de votre carte vient d'y être envoyé ; sinon, demandez votre carte à l'équipe, elle l'ouvre en un instant.";
+export const EXISTING_CUSTOMER_NO_MAIL =
+  "Vous avez déjà une fiche chez ce restaurant. Demandez votre carte à l'équipe, elle l'ouvre en un instant.";
+
+/**
+ * Réponse à un client déjà connu, la même quelle que soit sa fiche. Un e-mail n'est annoncé que si le restaurant a une boîte
+ * d'envoi (C04-117) ; l'organisation sert à faire partir le lien tout de suite.
+ */
+export async function existingCustomerReply(code: string, dbx: DB = defaultDb) {
+  return withoutTenant(async () => {
+    const r = await programBySignup(code, dbx);
+    if (!r) return { message: EXISTING_CUSTOMER_NO_MAIL, organizationId: null };
+    const mails = !!(await activeMailConfig(r.p.organizationId, dbx));
+    return {
+      message: mails ? EXISTING_CUSTOMER_MESSAGE : EXISTING_CUSTOMER_NO_MAIL,
+      organizationId: mails ? r.p.organizationId : null,
+    };
+  });
+}
 
 export const signupSchema = z
   .object({
@@ -768,11 +786,43 @@ export async function refreshCustomerCards(
       .select({ id: lc.id, code: lc.code })
       .from(lc)
       .where(and(eq(lc.organizationId, organizationId), eq(lc.customerId, customerId)));
-    for (const c of cards) {
-      const card = await publicCard(c.code, today, dbx);
-      if (card) await refreshGoogle(card);
-      await refreshApple(c.id, dbx);
-    }
+    await refreshEach(cards, today, dbx);
+  } catch (e) {
+    console.error("[cartes de fidélité]", e);
+  }
+}
+
+async function refreshEach(cards: { id: string; code: string }[], today: string, dbx: DB) {
+  for (const c of cards) {
+    const card = await publicCard(c.code, today, dbx);
+    if (card) await refreshGoogle(card);
+    await refreshApple(c.id, dbx);
+  }
+}
+
+/**
+ * Règle du programme changée (nombre de visites, récompense, date de départ, arrêt) : les cartes déjà rangées dans un téléphone
+ * gardaient l'ancienne promesse (C04-123). Une carte jamais ajoutée à Apple ou Google Wallet se relit seule à l'ouverture.
+ */
+export async function refreshProgramCards(
+  organizationId: string,
+  establishmentId: string,
+  today: string,
+  dbx: DB = defaultDb,
+) {
+  const lc = schema.loyaltyCards;
+  try {
+    const cards = await dbx
+      .select({ id: lc.id, code: lc.code })
+      .from(lc)
+      .where(
+        and(
+          eq(lc.organizationId, organizationId),
+          eq(lc.establishmentId, establishmentId),
+          or(isNotNull(lc.appleWalletAt), isNotNull(lc.googleWalletAt)),
+        ),
+      );
+    await refreshEach(cards, today, dbx);
   } catch (e) {
     console.error("[cartes de fidélité]", e);
   }

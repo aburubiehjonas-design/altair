@@ -21,6 +21,7 @@ const watchPointer = (fn: () => void) => {
  */
 export function XhsPublishSteps({
   id,
+  establishmentId,
   title,
   text,
   photos,
@@ -28,6 +29,8 @@ export function XhsPublishSteps({
   confirmOnly,
 }: {
   id: string;
+  /** Retour à la liste du même établissement une fois publié. */
+  establishmentId: string;
   title: string;
   text: string;
   /** Adresses des photos déjà recadrées. */
@@ -105,7 +108,7 @@ export function XhsPublishSteps({
         return;
       }
       if (r.message) showToast(r.message);
-      router.push("/xiaohongshu");
+      router.push(`/xiaohongshu?e=${establishmentId}`);
       router.refresh();
     });
 

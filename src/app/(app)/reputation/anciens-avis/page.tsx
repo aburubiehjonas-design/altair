@@ -57,7 +57,7 @@ export default async function OldReviewsPreviewPage({
         title="Anciens avis sans réponse"
         description="Relisez ce qui partira sur Google. Les avis à relire ne partent pas : vous les validez un par un."
         actions={
-          <Link href="/reputation" className="text-sm text-accent underline">
+          <Link href={`/reputation?e=${est.id}`} className="text-sm text-accent underline">
             Retour aux avis
           </Link>
         }

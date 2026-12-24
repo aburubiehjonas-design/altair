@@ -35,7 +35,7 @@ export default async function LoyaltySignupPage({ params }: { params: Promise<{ 
             <p className="text-xs text-muted">
               Vos coordonnées servent à tenir votre carte chez {info.establishment}. Aucun e-mail d&apos;information
               sans votre accord. Vos droits :{" "}
-              <a href="/confidentialite" className="underline">
+              <a href="/confidentialite#clients" className="underline" target="_blank" rel="noopener">
                 confidentialité
               </a>
               .
