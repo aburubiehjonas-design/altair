@@ -47,6 +47,7 @@ import {
   weekDates,
   workedMinutes,
   type ComplianceAlert,
+  publishedForTeam,
   shortNoticeDays,
 } from "@/lib/team/planning";
 import { buildSessions, parisHHMM, workedMinutes as clockWorkedMinutes, type ClockKind } from "@/lib/team/clock";
@@ -1116,7 +1117,11 @@ async function fullWeek(ctx: AccessContext, establishmentId: string, anyDate: st
       for (const s of r.shifts) {
         // Shift émargé : sa dernière modification est la validation des heures réelles, pas un changement d'horaire.
         if (s.validatedAt) continue;
-        const left = shortNoticeDays(s.date, s.updatedAt ?? s.createdAt, week?.publishedAt ?? null);
+        const left = shortNoticeDays(
+          s.date,
+          s.updatedAt ?? s.createdAt,
+          publishedForTeam(week, s.team) ? week!.publishedAt : null,
+        );
         if (left !== null)
           alerts.push({
             employeeId: r.employee.id,
