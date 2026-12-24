@@ -133,7 +133,7 @@
 - [x] Audit 360° Finance, lot C (v0.909) : emprunts, objectif annuel, restaurants côte à côte, export Excel et PDF de Mon argent.
 - [x] Audit 360°, chantier 14, lot 1 (v0.905) : Administration ALTAIR, pages Comptes et Journal, modules et usage par client, conversion et résiliations, ressources du serveur, inscriptions de nouveau modifiables.
 - [x] Audit 360°, chantier 14, tours 10 et 11 (v0.1107) : e-mail de suspension qui part vraiment, alertes sans faux positif, accès de groupe fermés avec le dernier établissement.
-- [x] Audit 360°, chantier 14, tours 14 à 16 (v0.1175) : fermeture demandée par le client signalée, effacement en échec jamais silencieux, coûts comptés aux jours, un incident par tâche automatique.
+- [x] Audit 360°, chantier 14, tours 14 à 16 (v0.1156) : fermeture demandée par le client signalée, effacement en échec jamais silencieux, coûts comptés aux jours, un incident par tâche automatique.
 - [x] Audit 360°, chantier 14, tours 12 et 13 (v0.1128) : demandes classées sans réponse, message arrivé pendant la réponse jamais perdu, invitations de gérant fiables, dépannage au bon journal.
 - [x] Audit 360°, chantier 14, tour 9 (v0.1092) : journal de l'administration complet, chiffres d'usage justes.
 - [x] Audit 360°, chantier 14, tour 8 (v0.1070) : un geste de l'administration renvoyé après une coupure n'est fait qu'une fois.
