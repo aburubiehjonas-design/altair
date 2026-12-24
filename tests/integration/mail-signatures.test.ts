@@ -290,6 +290,16 @@ describe("Signature électronique", () => {
     expect(await signatureView({ token }, META)).toMatchObject({ status: "en_attente" });
   });
 
+  it("société suspendue : plus rien à signer par le lien, et tout reprend à la réouverture (C13-051)", async () => {
+    const set = (suspendedAt: Date | null) =>
+      db.update(schema.organizations).set({ suspendedAt }).where(eq(schema.organizations.id, A.org.id));
+    await set(new Date());
+    expect(await signatureView({ token }, META)).toBeNull();
+    await expect(sendSignatureCode({ token }, META)).rejects.toThrow(/plus valable/);
+    await set(null);
+    expect(await signatureView({ token }, META)).toMatchObject({ status: "en_attente" });
+  });
+
   it("code par e-mail : limité, vérifié, essais comptés", async () => {
     await expect(
       signDocument({ token }, { code: "123456", typedName: "Léa Fictive", consent: true }, META),

@@ -8,7 +8,7 @@
  * Chaque envoi laisse une ligne d'historique (`notification_deliveries`), sans le texte complet.
  */
 import { randomUUID } from "node:crypto";
-import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, lt, lte, ne, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, lt, lte, ne, or, sql, type SQL } from "drizzle-orm";
 import { z } from "zod";
 import { serviceDayIs } from "@/lib/db/service-day";
 import { serviceDay } from "@/lib/haccp/service-time";
@@ -68,7 +68,7 @@ import { withoutTenant } from "@/lib/db/tenant";
 import { assertNotAssistance } from "@/lib/services/core/assistance-guard";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireAllEstablishments } from "@/lib/services/core/scope";
-import { listUserOrganizations, loadAccessContext } from "@/lib/services/core/access";
+import { listUserOrganizations, loadAccessContext, organisationOuverte } from "@/lib/services/core/access";
 import {
   deliverOutbox,
   enqueueMailId,
@@ -99,6 +99,11 @@ export interface NotificationInput {
   href?: string | null;
   /** Restaurant concerné, sinon lu dans le lien (« ?e= ») : nommé dans l'alerte quand la société en a plusieurs. */
   establishmentId?: string | null;
+  /**
+   * Personne retenue au moment d'une saisie (qui a signalé la panne, qui a demandé le devis) : prévenue seulement si elle a
+   * encore accès à ce restaurant. Les listes de `membersWith` sont déjà triées.
+   */
+  stillAt?: string;
   /** Contenu d'e-mail préparé par le module (sinon : modèle). Un modèle personnalisé par l'organisation l'emporte. */
   /** false : l'e-mail de cette notification part déjà autrement (boîte de l'organisation, liste de destinataires). */
   email?:
@@ -196,6 +201,14 @@ export async function dispatchNotification(
         eq(schema.memberships.organizationId, organizationId),
         inArray(schema.users.id, ids),
         isNull(schema.users.disabledAt),
+        // Société suspendue ou supprimée : plus personne n'y entre, plus aucune alerte n'en part.
+        organisationOuverte(schema.memberships.organizationId),
+        n.stillAt
+          ? or(
+              eq(schema.memberships.allEstablishments, true),
+              sql`exists (select 1 from ${schema.membershipEstablishments} me where me.membership_id = ${schema.memberships.id} and me.establishment_id = ${n.stillAt})`,
+            )
+          : undefined,
       ),
     );
   if (!people.length) return res;
@@ -530,6 +543,7 @@ export async function pushKeys(dbx: DB | Tx = defaultDb): Promise<PushKeys | nul
 }
 
 export const PUSH_RETRY_MIN = [1, 5, 30] as const;
+const TEST_TITLE = "Notification d'essai";
 const BAD_ADDRESS = "Adresse e-mail incomplète ou mal écrite (ex. nom@exemple.fr).";
 const validEmail = (email: string) => z.string().email().safeParse(email.trim()).success;
 const PUSH_MAX_ATTEMPTS = PUSH_RETRY_MIN.length + 1;
@@ -554,13 +568,27 @@ async function stillReachable(dbx: DB, organizationId: string, userId: string): 
     .select({ id: M.id })
     .from(M)
     .innerJoin(U, eq(U.id, M.userId))
-    .where(and(eq(M.organizationId, organizationId), eq(M.userId, userId), isNull(U.disabledAt)))
+    .where(
+      and(
+        eq(M.organizationId, organizationId),
+        eq(M.userId, userId),
+        isNull(U.disabledAt),
+        organisationOuverte(M.organizationId),
+      ),
+    )
     .limit(1);
   if (member) return true;
   const [tablet] = await dbx
     .select({ id: T.id })
     .from(T)
-    .where(and(eq(T.organizationId, organizationId), eq(T.serviceUserId, userId), isNull(T.revokedAt)))
+    .where(
+      and(
+        eq(T.organizationId, organizationId),
+        eq(T.serviceUserId, userId),
+        isNull(T.revokedAt),
+        organisationOuverte(T.organizationId),
+      ),
+    )
     .limit(1);
   return !!tablet;
 }
@@ -644,9 +672,10 @@ async function deliverOnePush(
         status: "echec",
         attempts,
         error: out.error,
-        payload: null,
+        // L'appareil est retiré : son nom reste ici, pour que les réglages disent lequel ne reçoit plus rien, et son
+        // identifiant, pour que ce navigateur puisse prendre un abonnement neuf (pushNeedsRenewal).
+        payload: out.gone ? { body: "", href: null, device: s.id } : null,
         nextAttemptAt: null,
-        // L'appareil est retiré : son nom reste ici, pour que les réglages disent lequel ne reçoit plus rien.
         ...(out.gone ? { target: s.label } : {}),
       })
       .where(eq(D.id, d.id));
@@ -1036,10 +1065,8 @@ export async function getPreferences(ctx: AccessContext, dbx: DB = defaultDb) {
     mailActive: !!cfg,
     mailLimit,
     mailFailure,
-    // Réactivé depuis (même nom, inscrit après) : plus rien à signaler.
-    lostDevices: gone
-      .filter((g) => !subs.some((d) => d.label === g.label && d.createdAt > g.at))
-      .map((g) => ({ label: g.label!, at: g.at })),
+    // Un appareil du même nom est en place : application réinstallée ou abonnement changé, l'ancien peut s'éteindre après.
+    lostDevices: gone.filter((g) => !subs.some((d) => d.label === g.label)).map((g) => ({ label: g.label!, at: g.at })),
     quietNight: prefs.find((p) => p.category === NIGHT_PREF && p.channel === "push")?.enabled ?? true,
     pushAvailable: encryptionAvailable(),
     sms: { provider: sms.label, real: sms.real },
@@ -1368,13 +1395,64 @@ export async function forgetNativeDevice(id: string, userId: string, dbx: DB = d
   return detachDevice({ id, userId, after: { motif: "deconnexion" } }, dbx);
 }
 
-/** Notification d'essai envoyée à soi-même sur tous ses canaux activés. */
+/**
+ * Ce navigateur a perdu son abonnement sans que la personne le retire : il en a changé seul, ou Google ou Mozilla l'a
+ * éteint. `previousId` : appareil enregistré ici la dernière fois (témoin) ; `endpoint` : adresse actuelle, ou null.
+ * Jamais vrai après « Retirer » ou une déconnexion (la ligne n'existe plus et rien ne dit qu'elle s'est éteinte).
+ */
+export async function pushNeedsRenewal(
+  ctx: AccessContext,
+  previousId: string | null,
+  endpoint: string | null,
+  dbx: DB = defaultDb,
+): Promise<boolean> {
+  if (!previousId || !UUID.test(previousId)) return false;
+  const [row] = await withoutTenant(() =>
+    dbx.select({ userId: S.userId, endpoint: S.endpoint }).from(S).where(eq(S.id, previousId)),
+  );
+  if (row) return row.userId === ctx.userId && row.endpoint !== endpoint && !isNativeEndpoint(row.endpoint);
+  const [lost] = await dbx
+    .select({ id: D.id })
+    .from(D)
+    .where(
+      and(
+        eq(D.organizationId, ctx.organizationId),
+        eq(D.userId, ctx.userId),
+        eq(D.channel, "push"),
+        eq(D.status, "echec"),
+        sql`${D.payload} ->> 'device' = ${previousId}`,
+      ),
+    )
+    .limit(1);
+  return !!lost;
+}
+
+/** L'abonnement neuf remplace l'ancien de ce navigateur, dans toutes les sociétés de la personne. */
+export async function replacePushSubscription(
+  ctx: AccessContext,
+  input: z.input<typeof pushSubscriptionSchema>,
+  previousId: string | null,
+  dbx: DB = defaultDb,
+): Promise<string> {
+  const v = pushSubscriptionSchema.parse(input);
+  const replaced = await pushNeedsRenewal(ctx, previousId, v.endpoint, dbx);
+  const id = await savePushSubscription(ctx, v, dbx);
+  if (replaced)
+    await detachDevice({ id: previousId!, userId: ctx.userId, after: { motif: "abonnement renouvelé" } }, dbx);
+  return id;
+}
+
+/**
+ * Notification d'essai envoyée à soi-même sur tous ses canaux activés. Les appareils sont joints tout de suite : l'essai dit
+ * lequel a accepté l'envoi, au lieu d'annoncer « arrive dans la minute » à un téléphone qui ne reçoit plus rien.
+ */
 export async function sendTestNotification(ctx: AccessContext, dbx: DB = defaultDb) {
+  const since = new Date();
   const r = await dbx.transaction(async (tx) => {
     const out = await dispatchNotification(tx, ctx.organizationId, [ctx.userId], {
       category: "systeme",
       kind: "test",
-      title: "Notification d'essai",
+      title: TEST_TITLE,
       body: "Si vous lisez ceci, ce canal fonctionne.",
       href: "/notifications/preferences",
     });
@@ -1388,7 +1466,38 @@ export async function sendTestNotification(ctx: AccessContext, dbx: DB = default
     });
     return out;
   });
-  return r;
+  const test = and(
+    eq(D.organizationId, ctx.organizationId),
+    eq(D.userId, ctx.userId),
+    eq(D.title, TEST_TITLE),
+    gte(D.createdAt, since),
+  );
+  const [mail] = await dbx
+    .select({ error: D.error })
+    .from(D)
+    .where(and(test, eq(D.channel, "email"), inArray(D.status, ["echec", "indisponible"])))
+    .limit(1);
+  const devices = r.push ? await withoutTenant(() => deliverTestPush(test, dbx)) : [];
+  return { ...r, mailError: mail?.error ?? null, devices };
+}
+
+/** Envoi immédiat des push de l'essai ; réservés comme dans la file, pour ne pas sonner deux fois. */
+async function deliverTestPush(test: SQL | undefined, dbx: DB) {
+  const now = new Date();
+  const rows = await dbx
+    .update(D)
+    .set({ nextAttemptAt: new Date(now.getTime() + 2 * 60_000) })
+    .where(and(test, eq(D.channel, "push"), eq(D.status, "en_attente"), isNull(D.nextAttemptAt)))
+    .returning();
+  const keys = await pushKeys(dbx);
+  return Promise.all(
+    rows.map(async (d) => {
+      const [s] = d.pushSubscriptionId ? await dbx.select().from(S).where(eq(S.id, d.pushSubscriptionId)) : [];
+      const out = await deliverOnePush(dbx, d, s ?? null, keys, now);
+      const [after] = out === "envoye" ? [] : await dbx.select({ error: D.error }).from(D).where(eq(D.id, d.id));
+      return { label: s?.label ?? "Appareil", ok: out === "envoye", error: after?.error ?? null };
+    }),
+  );
 }
 
 /* ──────────────── Modèles (organisation) ──────────────── */

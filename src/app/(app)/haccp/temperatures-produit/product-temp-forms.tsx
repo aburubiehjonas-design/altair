@@ -5,12 +5,13 @@ import { finishProductTempAction, startProductTempAction } from "../actions";
 import { Alert, Input, Label } from "@/components/ui/primitives";
 import { TemperatureInput, signedTemperature } from "@/components/haccp/temperature-input";
 import type { FormState } from "@/components/ui/action-form";
+import { temperatureTapee } from "@/lib/haccp/offline-queue";
 import { useKeptSubmit } from "@/components/ui/kept-submit";
 import { sansCoupure } from "@/lib/web/coupure-reseau";
 
 const idle: FormState = { status: "idle", message: null };
 /** Aides à la saisie uniquement : la conformité officielle est recalculée par le serveur. */
-const num = (v: string) => Number(v.replace(",", ".").replace("−", "-"));
+const num = temperatureTapee;
 const big = "h-12 text-base";
 const signBtn = "h-12 w-12 shrink-0 rounded-btn border border-border bg-surface-2 text-xl font-semibold text-fg";
 const tempInput = "h-12 w-full min-w-0 rounded-btn border bg-field px-3 text-base text-fg shadow-xs";

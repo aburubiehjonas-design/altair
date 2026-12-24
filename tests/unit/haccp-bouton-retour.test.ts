@@ -28,4 +28,9 @@ describe("bouton retour de l'appli HACCP", () => {
       expect(s.slice(s.indexOf("<Pager"))).toContain("#registre`");
     },
   );
+
+  it("retour après une réception : la liste, pas le formulaire en deux étapes resté dans l'historique", () => {
+    const fiche = lire("(app)/haccp/receptions/[id]/page.tsx");
+    expect(fiche.slice(fiche.indexOf('sp.ok === "1"'))).toContain("<RetourApresReception");
+  });
 });

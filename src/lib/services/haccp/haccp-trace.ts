@@ -22,6 +22,8 @@ import {
   productTempCheck,
   type ProductTempKind,
   type TraceUsage,
+  DLC_TROP_LOIN,
+  dlcTropLoin,
 } from "@/lib/haccp/rules";
 import { ALLERGEN_CODES } from "@/lib/recipes/allergens";
 import type { Period } from "@/lib/finance";
@@ -74,7 +76,8 @@ export const traceSchema = z.object({
     .optional()
     .nullable()
     .transform((v) => v || null)
-    .refine((v) => v === null || isCalendarDay(v), "DLC invalide"),
+    .refine((v) => v === null || isCalendarDay(v), "DLC invalide")
+    .refine((v) => v === null || !dlcTropLoin(v), DLC_TROP_LOIN),
   usage: z.enum(TRACE_USAGES.map((u) => u.code) as [TraceUsage, ...TraceUsage[]], { message: "Utilisation invalide" }),
   lotNumber: optText(60),
   allergens: z.array(z.enum(ALLERGEN_CODES)).max(14).default([]),

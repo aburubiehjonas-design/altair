@@ -63,6 +63,8 @@ export interface Contexte {
   periode: string | null;
   /** Question d'avant, si elle visait un produit, un fournisseur, un service… : « et la semaine dernière ? » le garde. */
   precision?: string | null;
+  /** Question d'avant, en mots simplifiés : « pourquoi ? » ou « qui ? » la reposent telle quelle. */
+  question?: string | null;
   /** Établissements choisis (identifiants) ; null = tous. */
   etablissement: string | null;
 }
