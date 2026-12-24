@@ -8,6 +8,7 @@ import {
   createDeduction,
   decideAdvance,
   deleteDeduction,
+  endDeduction,
 } from "@/lib/services/team/payroll-deductions";
 import type { FormState } from "@/components/ui/action-form";
 import { asForm } from "@/lib/web/action-args";
@@ -27,6 +28,7 @@ async function run(fn: (ctx: Awaited<ReturnType<typeof requirePage>>["ctx"]) => 
     return { status: "error", message: "Erreur technique : rien n'a été enregistré." };
   }
   revalidatePath("/pointeuse/paie");
+  revalidatePath("/rh/acomptes");
   return { status: "success", message };
 }
 
@@ -44,6 +46,7 @@ export async function createDeductionAction(_p: FormState, f: FormData): Promise
       amount: str(f, "amount"),
       creditor: str(f, "creditor"),
       note: str(f, "note"),
+      paidOn: str(f, "paidOn"),
     });
     return kind === "saisie" ? "Saisie sur salaire enregistrée." : "Acompte enregistré.";
   });
@@ -54,6 +57,14 @@ export async function decideAdvanceAction(_p: FormState, f: FormData): Promise<F
     const ok = str(f, "accept") === "1";
     await decideAdvance(ctx, str(f, "id"), ok);
     return ok ? "Acompte accepté." : "Demande refusée.";
+  });
+}
+/** Dernier mois retenu d'une saisie : les mois déjà retenus restent. */
+export async function endDeductionAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
+  return run(async (ctx) => {
+    await endDeduction(ctx, str(f, "id"), str(f, "lastMonth"));
+    return "Saisie arrêtée : les mois déjà retenus sont gardés.";
   });
 }
 export async function deleteDeductionAction(_p: FormState, f: FormData): Promise<FormState> {

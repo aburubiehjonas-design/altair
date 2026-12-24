@@ -78,7 +78,7 @@ export function ClosedDays({
                 </Select>
               </div>
               <div>
-                <Label htmlFor="rg-close-note">Raison (facultatif)</Label>
+                <Label htmlFor="rg-close-note">Raison (facultatif, jamais publiée)</Label>
                 <Input id="rg-close-note" name="note" maxLength={200} />
               </div>
             </div>

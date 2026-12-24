@@ -223,14 +223,16 @@ export function keywordPlan(i: KeywordPlanInput): KeywordPlan {
   for (const t of cited.themes) add(at ? `${t} ${at}` : t, "avis");
 
   const history = [...i.history].sort((a, b) => a.month.localeCompare(b.month));
+  // Dernier mois pas encore publié par Google : il ne fait pas passer un mot-clé trouvé pour perdu.
+  while (history.length && !history[history.length - 1]!.keywords.length) history.pop();
   const last = history[history.length - 1];
   const branded: KeywordPlan["branded"] = [];
   for (const k of last?.keywords ?? []) {
-    if (isBranded(k.keyword, i.name)) branded.push(k);
+    if (isBranded(k.keyword, i.name, i.city)) branded.push(k);
     else add(k.keyword, "google");
   }
   for (const m of history.slice(0, -1))
-    for (const k of m.keywords) if (!isBranded(k.keyword, i.name)) add(k.keyword, "google");
+    for (const k of m.keywords) if (!isBranded(k.keyword, i.name, i.city)) add(k.keyword, "google");
 
   const posts = i.recentPosts.join("\n");
   const keywords: PlannedKeyword[] = [...out.entries()].map(([key, v]) => {

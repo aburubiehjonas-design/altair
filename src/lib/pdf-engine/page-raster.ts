@@ -2,7 +2,8 @@
  * Page rendue en image par Poppler sans passer par son PNG : il est compressé au maximum, 16 s pour une page scannée contre
  * 0,2 s pour le rendu lui-même. Serveur seulement.
  */
-import { readFile, rm, writeFile } from "node:fs/promises";
+import type { Image } from "@napi-rs/canvas";
+import { readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { randomBytes } from "node:crypto";
 import { join } from "node:path";
 import { promisify } from "node:util";
@@ -60,6 +61,53 @@ export async function renderPage(
   const image = r.code === 0 ? readPnm(await readFile(file).catch(() => new Uint8Array())) : null;
   await rm(file, { force: true });
   return image;
+}
+
+/** Plusieurs pages d'un coup, par suites (`runs`) : un seul lancement de Poppler pour chacune. */
+export async function renderPages(
+  dir: string,
+  pdf: string,
+  runs: [number, number][],
+  dpi: number,
+  gray = false,
+): Promise<Map<number, Raster>> {
+  const found = new Map<number, Raster>();
+  for (const [from, to] of runs) {
+    const name = `suite-${randomBytes(6).toString("hex")}`;
+    const args = ["-q", "-r", String(dpi), ...(gray ? ["-gray"] : []), "-f", String(from), "-l", String(to)];
+    await runEngine("pdftoppm", [...args, pdf, join(dir, name)], { cwd: dir });
+    for (const f of await readdir(dir)) {
+      const n = f.startsWith(`${name}-`) ? Number(/-(\d+)\.p[gp]m$/.exec(f)?.[1]) : 0;
+      if (!n) continue;
+      const image = readPnm(await readFile(join(dir, f)));
+      if (image) found.set(n, image);
+      await rm(join(dir, f), { force: true });
+    }
+  }
+  return found;
+}
+
+/** Part des points qui changent nettement entre deux images ; 1 si leur taille diffère, null si l'une manque. Règle pure. */
+export function changedShare(a: Raster | undefined, b: Raster | undefined): number | null {
+  if (!a || !b) return null;
+  if (a.width !== b.width || a.height !== b.height || a.per !== b.per) return 1;
+  let changed = 0;
+  for (let i = 0; i < a.data.length; i += a.per) {
+    let gap = 0;
+    for (let c = 0; c < a.per; c++) gap += Math.abs(a.data[i + c]! - b.data[i + c]!);
+    if (gap > 20 * a.per) changed++;
+  }
+  return changed / (a.data.length / a.per);
+}
+
+/** Points d'une image décodée si aucun n'est transparent, sinon null. */
+export async function opaquePixels(img: Image): Promise<Uint8ClampedArray | null> {
+  const { createCanvas } = await import("@napi-rs/canvas");
+  const g = createCanvas(img.width, img.height).getContext("2d");
+  g.drawImage(img, 0, 0);
+  const { data } = g.getImageData(0, 0, img.width, img.height);
+  for (let i = 3; i < data.length; i += 4) if (data[i] !== 255) return null;
+  return data;
 }
 
 function chunk(type: string, data: Uint8Array): Buffer {

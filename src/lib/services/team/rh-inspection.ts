@@ -52,7 +52,7 @@ import {
   shareState,
 } from "@/lib/services/compliance/compliance-share";
 import { postingsPdf } from "@/lib/services/compliance/compliance-postings";
-import { presenceSheet, presenceSheetPdf } from "@/lib/services/team/presence-sheet";
+import { presenceMonths, presenceSheetPdf } from "@/lib/services/team/presence-sheet";
 import { personnelRegister, seesCivilStatus } from "@/lib/services/team/team";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
@@ -153,18 +153,8 @@ export async function rhInspectionCheck(
     : [[], []];
   const has = (id: string, cat: string) => files.some((f) => f.employeeId === id && f.category === cat);
 
-  // Feuille de présence mois par mois : signature du planning et jours prévus sans pointage.
-  const presence = new Map<string, { month: string; signature: string; daysMissing: number; planned: boolean }[]>();
-  for (const m of months) {
-    const sheet = await presenceSheet(ctx, est.id, "mois", monthStart(m), now, dbx);
-    for (const r of sheet.rows) {
-      const planned = r.plannedMin > 0 || r.days.some((d) => d.absences.length > 0);
-      presence.set(r.employee.id, [
-        ...(presence.get(r.employee.id) ?? []),
-        { month: m, signature: r.signature.status, daysMissing: r.daysMissing, planned },
-      ]);
-    }
-  }
+  // Mois par mois : signature du planning et jours prévus sans pointage.
+  const presence = await presenceMonths(ctx, est.id, months, now, dbx);
 
   const out: PackRow[] = people.map(({ e, root, last }) => {
     const permits = employeeWorkPermits(e);

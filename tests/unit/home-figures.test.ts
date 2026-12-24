@@ -247,6 +247,7 @@ describe("Accueil › documents et liste vide", () => {
     title: `Doc ${id}`,
     expiresOn,
     noticeOn,
+    establishmentId: "e1",
     establishment: "Café",
     due: { state, days: null },
   });
@@ -261,6 +262,7 @@ describe("Accueil › documents et liste vide", () => {
       ["semaine", "Préavis à décider : Doc 3", "2026-12-30"],
     ]);
     expect(t[0]!.detail).toBe("depuis le 01/12/2026 · Café");
+    expect(t[0]!.href).toBe("/administratif/documents?e=e1&doc=1");
   });
   it("au-delà de deux, une seule ligne", () => {
     const t = fromDueDocuments(
@@ -268,7 +270,12 @@ describe("Accueil › documents et liste vide", () => {
       () => null,
     );
     expect(t).toHaveLength(1);
-    expect(t[0]).toMatchObject({ title: "3 documents échus", minutes: 30, detail: "Doc 1, Doc 2…" });
+    expect(t[0]).toMatchObject({
+      title: "3 documents échus",
+      minutes: 30,
+      detail: "Doc 1, Doc 2…",
+      href: "/administratif/documents",
+    });
   });
   it("« tout est à jour » seulement quand tout a été lu, pour quelqu'un qui peut agir", () => {
     expect(emptyTodoMessage(["haccp", "rh"], [])).toMatchObject({

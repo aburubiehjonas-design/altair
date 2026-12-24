@@ -28,6 +28,9 @@ const STOCK = [
 const TOUT =
   /^(?:produits?|articles?|marchandises?|matieres?|stocks?|fournisseurs?|fournitures?|choses?|trucs?|inventaires?|securite|alerte|depart|depense|total|cote|valeur|cuisine|bar|salle|reserve|quoi|combien)$/;
 
+/** « Combien de bouteilles de vin » : le produit est le vin, pas la bouteille. */
+const CONTENANTS =
+  /(?<= )(?:bouteilles?|kilos?|kg|litres?|cartons?|caisses?|boites?|paquets?|sacs?|futs?) (?:de |d |du )(?=[a-z])/;
 const premier = (motifs: readonly RegExp[], texte: string): string | null => {
   for (const re of motifs) {
     const brut = re.exec(texte)?.[1];
@@ -39,7 +42,7 @@ const premier = (motifs: readonly RegExp[], texte: string): string | null => {
 /** « dépensé en viande » donne « viande » ; `null` si la question porte sur tous les achats. */
 export const achatDemande = (texte: string) => premier(ACHAT, texte);
 /** « il me reste du beurre ? » donne « beurre » ; `null` si la question porte sur tout le stock. */
-export const stockDemande = (texte: string) => premier(STOCK, texte);
+export const stockDemande = (texte: string) => premier(STOCK, texte.replace(CONTENANTS, ""));
 
 /** Familles que les factures ne nomment pas toujours : « viande » retrouve « Bœuf haché », que rien ne range en viandes. */
 const FAMILLES: readonly [demande: RegExp, produits: RegExp][] = [
@@ -129,7 +132,7 @@ export function fournisseursDemandes(texte: string, noms: readonly string[]): st
 /** « chez Metro » : le nom écrit, pour dire qu'il n'est pas connu. */
 export function chezQui(texte: string): string | null {
   const m =
-    /(?<= |^)chez (?!nous |moi |vous |mes |les |nos |quels? |quelles? |qui )(?:le |la |l )?([a-z][a-z0-9]{2,})/.exec(
+    /(?<= |^)chez (?!nous |moi |vous |mes |les |nos |mon |ma |notre |un |chaque |quels? |quelles? |qui )(?:le |la |l )?([a-z][a-z0-9]{2,})/.exec(
       `${texte} `,
     );
   return m && !/^(?:nous|moi|vous|qui|quel|quels|fournisseurs?)$/.test(m[1]!) ? m[1]! : null;

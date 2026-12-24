@@ -119,4 +119,34 @@ describe("présence en ligne (v0.697)", () => {
       { code: "facebook.lecture", kind: "a_verifier", advice: "Jeton expiré" },
     ]);
   });
+
+  it("horaires différents : seulement les jours en cause", () => {
+    const line = (mon: string) => [
+      mon,
+      "mar. fermé",
+      "mer. fermé",
+      "jeu. fermé",
+      "ven. fermé",
+      "sam. fermé",
+      "dim. fermé",
+    ];
+    const r = presenceReport({
+      ...base,
+      google: {
+        ...base.google,
+        fields: [
+          {
+            field: "hours",
+            state: "different",
+            reference: line("lun. 12:00-14:30").join(" · "),
+            site: line("lun. fermé").join(" · "),
+            days: ["MONDAY"],
+          },
+        ],
+      },
+    });
+    expect(r.issues.find((x) => x.code === "google.hours")!.advice).toBe(
+      "Google affiche « lun. fermé » au lieu de « lun. 12:00-14:30 ».",
+    );
+  });
 });

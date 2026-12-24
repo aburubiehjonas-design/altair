@@ -13,14 +13,14 @@ import {
   type Demande,
 } from "@/lib/services/steering/ialtair-commun";
 import { pluriel } from "@/lib/format/pluriel";
-import { correspond } from "@/lib/ialtair/precision";
-import type { PeriodeLue } from "@/lib/ialtair/periode";
+import { correspond, demandeProduitParJour } from "@/lib/ialtair/precision";
+import { nomJour, rangJour, type PeriodeLue } from "@/lib/ialtair/periode";
 import { chiffre, evolution, minuscule, valeur, type Bloc } from "@/lib/ialtair/reponse";
 import { normaliser } from "@/lib/ialtair/texte";
 import { hasPermission } from "@/lib/auth/permissions";
 import { documentsContaining } from "@/lib/services/administratif/administratif-contenu";
 import { listDocuments } from "@/lib/services/finance/business-docs";
-import { salesGrouped } from "@/lib/services/finance/sales";
+import { salesGrouped, salesGroupedByDay } from "@/lib/services/finance/sales";
 import { getSalesMetrics } from "@/lib/services/steering/reporting";
 
 const SOURCES = ["Ventes importées dans ALTAIR (la caisse reste la référence)"];
@@ -39,6 +39,53 @@ function introuvable(d: Demande, p: PeriodeLue, mot: string, total: Money | null
     certitude: "absente",
     liens: [lienPeriode(d, "/ventes/analyse", "Analyser les ventes", p)],
   });
+}
+
+/** Les ventes de ce produit, une ligne par jour de vente, et son meilleur jour de la semaine en moyenne. */
+async function repartiesParJour(d: Demande, p: PeriodeLue, mot: string) {
+  const toutes = await salesGroupedByDay(d.ctx, d.ids, p.period);
+  const ouverts = new Set(toutes.map((x) => x.jour));
+  const par = new Map([...ouverts].map((j) => [j, toutes.slice(0, 0)]));
+  for (const x of toutes) if (correspond(x.nom, mot) || correspond(x.groupe, mot)) par.get(x.jour)!.push(x);
+  const jours = [...par]
+    .map(([jour, xs]) => ({
+      jour,
+      ht: Money.sum(xs.map((x) => Money.of(x.amountHt))),
+      quantite: xs.every((x) => x.quantity !== null)
+        ? xs.reduce((n, x) => n.plus(toDecimal(x.quantity!)), toDecimal("0"))
+        : null,
+    }))
+    .sort((a, b) => a.jour.localeCompare(b.jour));
+  if (!jours.length) return null;
+  const connues = jours.every((j) => j.quantite);
+  // Moyenne par jour ouvert : trois mardis ne doivent pas peser plus que deux samedis.
+  const mesure = (j: (typeof jours)[number]) => (connues ? j.quantite! : j.ht.amount);
+  const semaine = [0, 1, 2, 3, 4, 5, 6]
+    .map((r) => jours.filter((j) => rangJour(j.jour) === r))
+    .filter((xs) => xs.length)
+    .map((xs) => ({
+      nom: nomJour(xs[0]!.jour),
+      moyenne: xs.reduce((n, j) => n.plus(mesure(j)), toDecimal("0")).div(xs.length),
+    }))
+    .sort((a, b) => b.moyenne.comparedTo(a.moyenne));
+  const total = jours.reduce((n, j) => n.plus(mesure(j)), toDecimal("0"));
+  const dit = (n: typeof total) =>
+    connues ? n.toDecimalPlaces(1).toString().replace(".", ",") : `${formatEUR(Money.of(n.toFixed(2)))} HT`;
+  return {
+    texte: `En moyenne ${dit(total.div(jours.length))} par jour ouvert${semaine.length > 1 && semaine[0]!.moyenne.gt(semaine[1]!.moyenne) ? `, et ${dit(semaine[0]!.moyenne)} le ${semaine[0]!.nom}, votre meilleur jour` : ""}.${semaine.length > 1 && !semaine[0]!.moyenne.gt(semaine[1]!.moyenne) ? " Aucun jour ne se détache." : ""}`,
+    tableau: {
+      colonnes: ["Jour", "Quantité", "CA HT"],
+      nombres: [1, 2],
+      lignes: jours
+        .slice(0, 62)
+        .map((j) => [
+          `${nomJour(j.jour)} ${j.jour.split("-").reverse().join("/")}`,
+          j.quantite ? j.quantite.toString().replace(".", ",") : "Donnée manquante",
+          formatEUR(j.ht),
+        ]),
+      ...(jours.length > 62 ? { reste: `${jours.length - 62} autres jours.` } : {}),
+    },
+  };
 }
 
 /** Ventes d'un produit, d'une famille ou d'un endroit, nommés comme dans la caisse. */
@@ -95,10 +142,11 @@ export async function ventesDe(d: Demande, mot: string, par: "article" | "endroi
   // Trouvé par sa famille, le compte est complet ; par le seul nom des produits, un vin appelé « Bordeaux » manquerait.
   const complet = ici.lignes.every((x) => correspond(x.groupe, mot));
   const sansPrix = rangs.filter((r) => r.ht.isZero()).length;
+  const reparties = par === "article" && demandeProduitParJour(d.texte) ? await repartiesParJour(d, p, mot) : null;
   const classe = par === "article" && /(?:plus|moins|mieux|bien) (?:vend|command|demand)|se vend|marche/.test(d.texte);
   return blocChiffres("ca", d, p, {
     titre: `Ventes : ${mot}`,
-    texte: `${vendus && par === "article" ? `${valeur(vendus)} vendus, ` : ""}${valeur(ca)} HT, soit ${formatEUR(somme(ici.lignes, "amountTtc"))} TTC.${classe && rangs.length > 1 ? ` ${moins ? "En bas de la liste" : "En tête"} : ${rangs[0]!.nom}.` : ""}`,
+    texte: `${vendus && par === "article" ? `${valeur(vendus)} vendus, ` : ""}${valeur(ca)} HT, soit ${formatEUR(somme(ici.lignes, "amountTtc"))} TTC.${classe && rangs.length > 1 ? ` ${moins ? "En bas de la liste" : "En tête"} : ${rangs[0]!.nom}.` : ""}${reparties ? ` ${reparties.texte}` : ""}`,
     points: [
       ...(total.isZero()
         ? []
@@ -112,7 +160,7 @@ export async function ventesDe(d: Demande, mot: string, par: "article" | "endroi
       ...(vendus && par === "article" ? [{ figure: vendus }] : []),
     ],
     certitude: complet && !sansPrix ? "sure" : "partielle",
-    tableau: {
+    tableau: reparties?.tableau ?? {
       colonnes: [par === "article" ? "Produit" : "Endroit", "Quantité", "CA HT"],
       nombres: [1, 2],
       lignes: rangs.slice(0, LIGNES_MAX).map(({ nom, xs, ht }) => [

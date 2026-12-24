@@ -5,40 +5,10 @@
  * proches d'une ligne en cases, puis les cases en colonnes grâce aux couloirs vides qui traversent le tableau. Rien
  * n'est deviné : un mot n'est jamais perdu, et un nombre n'est écrit comme nombre que si son écriture est sans ambiguïté.
  */
-export type PlacedWord = { x0: number; y0: number; x1: number; y1: number; text: string };
-type Cell = { x0: number; x1: number; text: string };
-type Row = { y0: number; y1: number; cells: Cell[] };
+import { height, toRows, type Cell, type PlacedWord, type Row } from "./rows";
+import { ruledTables, type Rules } from "./ruled";
 
-const height = (w: { y0: number; y1: number }) => Math.max(0.1, w.y1 - w.y0);
-const numeric = (s: string) => /^[-−]?[\d.,\s]+$/.test(s) && /\d/.test(s);
-
-/** Mots regroupés en lignes (même hauteur sur la page), puis en cases (mots séparés par une simple espace). */
-export function toRows(words: PlacedWord[]): Row[] {
-  const lines: PlacedWord[][] = [];
-  for (const w of [...words].sort((a, b) => a.y0 + a.y1 - (b.y0 + b.y1))) {
-    const line = lines.at(-1);
-    const mid = (w.y0 + w.y1) / 2;
-    const ref = line?.[0];
-    if (line && ref && Math.abs(mid - (ref.y0 + ref.y1) / 2) < 0.5 * Math.min(height(ref), height(w))) line.push(w);
-    else lines.push([w]);
-  }
-  return lines.map((line) => {
-    const cells: Cell[] = [];
-    let last = "";
-    for (const w of line.sort((a, b) => a.x0 - b.x0)) {
-      const cell = cells.at(-1);
-      // Deux nombres voisins (« 3 » et « 150,00 ») ne se rejoignent que s'ils se touchent presque : jamais « 3 150,00 »
-      // fabriqué à partir de deux colonnes.
-      const max = height(w) * (numeric(last) && numeric(w.text) ? 0.4 : 0.7);
-      if (cell && w.x0 - cell.x1 < max) {
-        cell.text += ` ${w.text}`;
-        cell.x1 = Math.max(cell.x1, w.x1);
-      } else cells.push({ x0: w.x0, x1: w.x1, text: w.text });
-      last = w.text;
-    }
-    return { y0: Math.min(...line.map((w) => w.y0)), y1: Math.max(...line.map((w) => w.y1)), cells };
-  });
-}
+export type { PlacedWord };
 
 /** Colonnes d'un groupe de lignes : zones séparées par un couloir que `crossing` lignes au plus traversent. */
 function bands(rows: Row[], crossing: number): [number, number][] {
@@ -78,46 +48,92 @@ const columnOf = (c: Cell, cols: [number, number][]) => {
 const clashes = (rows: Row[], cols: [number, number][]) =>
   rows.reduce((n, r) => n + r.cells.length - new Set(r.cells.map((c) => columnOf(c, cols))).size, 0);
 
+/** Colonnes d'un groupe de lignes, et le nombre de cases qui y tomberaient à deux au même endroit. */
+function columnsOf(g: Row[]): { cols: [number, number][]; clash: number } {
+  const multi = g.filter((r) => r.cells.length > 1);
+  let cols: [number, number][] = [[-Infinity, Infinity]];
+  if (!multi.length) return { cols, clash: 0 };
+  // Une ligne d'en-tête ou de total peut enjamber un couloir : on tolère quelques traversées si cela sépare mieux.
+  let clash = Infinity;
+  for (let k = 0; k <= Math.floor(multi.length * 0.2); k++) {
+    const b = bands(multi, k);
+    const n = b.length ? clashes(multi, b) : Infinity;
+    if (n < clash) [clash, cols] = [n, b];
+  }
+  return { cols, clash };
+}
+
 /**
- * Grille d'une page. Les tableaux d'une page (en-tête, lignes, totaux) sont traités par groupes séparés par un grand
- * blanc, chacun avec ses colonnes ; une ligne vide les sépare dans la feuille.
+ * Relevé aux lignes espacées : chaque ligne formait son propre groupe, avec ses propres colonnes, et un crédit se rangeait
+ * sous « Débit ». Des lignes seules, à intervalle régulier et dont les colonnes s'accordent sont un seul tableau.
  */
-export function pageGrid(words: PlacedWord[]): { grid: string[][]; tables: number } {
-  const rows = toRows(words);
+function joinAiry(groups: Row[][]): Row[][] {
+  const out: Row[][] = [];
+  let pitch = 0;
+  for (const g of groups) {
+    const prev = out.at(-1);
+    const last = prev?.at(-1);
+    const alone = g.length <= 2 && g[0]!.cells.length > 1;
+    if (prev && last && alone && prev.some((r) => r.cells.length > 1) && (pitch || prev.length <= 2)) {
+      const gap = g[0]!.y0 - last.y1;
+      const merged = [...prev, ...g];
+      const [a, b, m] = [prev, g, merged].map(columnsOf);
+      const regular = pitch ? Math.abs(gap - pitch) <= 0.4 * pitch : gap < 5 * height(last);
+      if (regular && m!.clash === 0 && m!.cols.length >= Math.max(a!.cols.length, b!.cols.length)) {
+        pitch ||= gap;
+        out[out.length - 1] = merged;
+        continue;
+      }
+    }
+    pitch = 0;
+    out.push(g);
+  }
+  return out;
+}
+
+/** Lignes et colonnes de mots sans trait : groupes séparés par un grand blanc, chacun avec ses colonnes. */
+function freeGrids(words: PlacedWord[]): { grid: string[][]; table: boolean }[] {
   const groups: Row[][] = [];
-  for (const r of rows) {
+  for (const r of toRows(words)) {
     const g = groups.at(-1);
     const prev = g?.at(-1);
     if (g && prev && r.y0 - prev.y1 < 1.6 * height(prev)) g.push(r);
     else groups.push([r]);
   }
-  const grid: string[][] = [];
-  let tables = 0;
-  for (const g of groups) {
-    const multi = g.filter((r) => r.cells.length > 1);
-    let cols: [number, number][] = [[-Infinity, Infinity]];
-    if (multi.length) {
-      // Une ligne d'en-tête ou de total peut enjamber un couloir : on tolère quelques traversées si cela sépare mieux.
-      let best = Infinity;
-      for (let k = 0; k <= Math.floor(multi.length * 0.2); k++) {
-        const b = bands(multi, k);
-        const n = b.length ? clashes(multi, b) : Infinity;
-        if (n < best) [best, cols] = [n, b];
-      }
-      if (cols.length > 1 && multi.length > 1) tables++;
-    }
-    if (grid.length) grid.push([]);
-    for (const r of g) {
+  return joinAiry(groups).map((g) => {
+    const { cols } = columnsOf(g);
+    const grid = g.map((r) => {
       const line: string[] = [];
       for (const c of r.cells) {
         const i = columnOf(c, cols);
         while (line.length <= i) line.push("");
         line[i] = line[i] ? `${line[i]} ${c.text}` : c.text;
       }
-      grid.push(line);
-    }
+      return line;
+    });
+    return { grid, table: cols.length > 1 && g.filter((r) => r.cells.length > 1).length > 1 };
+  });
+}
+
+/**
+ * Grille d'une page. Les tableaux dont les traits sont dessinés suivent ces traits ; le reste (en-tête, lignes, totaux) est
+ * rangé par groupes séparés par un grand blanc. Une ligne vide les sépare dans la feuille.
+ */
+export function pageGrid(words: PlacedWord[], rules?: Rules): { grid: string[][]; tables: number } {
+  const ruled = rules ? ruledTables(words, rules) : [];
+  const taken = new Set(ruled.flatMap((t) => [...t.words]));
+  let free = words.filter((w) => !taken.has(w));
+  const blocks: { grid: string[][]; table: boolean }[] = [];
+  for (const t of ruled) {
+    const above = free.filter((w) => (w.y0 + w.y1) / 2 < t.y0);
+    free = free.filter((w) => !above.includes(w));
+    blocks.push(...freeGrids(above), { grid: t.rows, table: true });
   }
-  return { grid, tables };
+  blocks.push(...freeGrids(free));
+  return {
+    grid: blocks.flatMap((b, i) => (i ? [[], ...b.grid] : b.grid)),
+    tables: blocks.filter((b) => b.table).length,
+  };
 }
 
 /**
