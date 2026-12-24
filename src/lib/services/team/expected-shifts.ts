@@ -5,17 +5,26 @@
  * pointer ». Cette condition, ajoutée aux lectures d'heures, écarte ce service.
  */
 import { sql, type SQL } from "drizzle-orm";
+import { PgDialect } from "drizzle-orm/pg-core";
 import { schema } from "@/lib/db/pool";
+import { sqlInList } from "@/lib/db/value-lists";
 import { ABSENT_ALL_DAY_KINDS } from "@/lib/team/planning";
 
 const S = schema.shifts,
   A = schema.planningAbsences,
   C = schema.clockEvents;
-const absentKinds = () =>
-  sql.join(
-    [...ABSENT_ALL_DAY_KINDS].map((k) => sql`${k}`),
-    sql`, `,
-  );
+/** Motifs d'absence, constantes du code : écrits dans la requête, et non passés en paramètres. */
+const absentKinds = sql.raw(sqlInList([...ABSENT_ALL_DAY_KINDS]));
+
+/**
+ * Condition écrite une fois pour toutes (audit vitesse 360°, lot 10) : elle ne dépend de rien, mais ses 52 paramètres étaient
+ * remis en forme à chacune des lectures d'heures d'une page. Une valeur variable ne peut pas y entrer.
+ */
+function fixed(condition: SQL): SQL {
+  const q = new PgDialect().sqlToQuery(condition);
+  if (q.params.length) throw new Error("Condition variable : à ne pas figer.");
+  return sql.raw(q.sql);
+}
 /** Demi-journée d'un pointage d'arrivée, à l'heure de Paris : matin de 5 h à 14 h, sinon après-midi et soir. */
 const clockHalf = sql`case when (ck.at at time zone 'Europe/Paris')::time >= '05:00'
   and (ck.at at time zone 'Europe/Paris')::time < '14:00' then 'matin' else 'apres_midi' end`;
@@ -27,28 +36,30 @@ const clockHalf = sql`case when (ck.at at time zone 'Europe/Paris')::time >= '05
  * service à cheval (10 h - 19 h) reste compté : `halfAbsent` le signale. Un salarié venu quand même (pointage non annulé)
  * ou un service validé par le responsable compte comme avant.
  */
-export function expectedShift(): SQL {
+export const expectedShift = (): SQL => EXPECTED;
+const EXPECTED = fixed(
   // Le pointage n'est cherché que les jours d'absence : la base ne relit pas tous les pointages (mesuré sur 33 000 services).
-  return sql`(${S.validatedAt} is not null
+  sql`(${S.validatedAt} is not null
     or not exists (select 1 from ${A} pa where pa.employee_id = ${S.employeeId} and pa.date = ${S.date}
-      and pa.kind in (${absentKinds()})
+      and pa.kind in (${absentKinds})
       and (pa.part = 'journee'
         or (pa.part = 'matin' and ${S.startTime} < '14:00' and ${S.endTime} <= '16:00' and ${S.endTime} > ${S.startTime})
         or (pa.part = 'apres_midi' and ${S.startTime} >= '14:00')
         or exists (select 1 from ${A} pb where pb.employee_id = pa.employee_id and pb.date = pa.date
-          and pb.part <> pa.part and pb.kind in (${absentKinds()})))
+          and pb.part <> pa.part and pb.kind in (${absentKinds})))
       and not exists (select 1 from ${C} ck where ck.employee_id = pa.employee_id and ck.day = pa.date
         and ck.status <> 'annule'
-        and (pa.part = 'journee' or (ck.kind = 'in' and ${clockHalf} = pa.part)))))`;
-}
+        and (pa.part = 'journee' or (ck.kind = 'in' and ${clockHalf} = pa.part)))))`,
+);
 
 /**
  * Service non validé à cheval sur les deux demi-journées (commencé avant 14 h, fini après 16 h) un jour d'absence d'une
  * demi-journée : ses heures sont à vérifier à la main (CA02-10).
  */
-export function halfAbsent(): SQL {
-  return sql`(${S.validatedAt} is null and ${S.startTime} < '14:00'
+export const halfAbsent = (): SQL => HALF_ABSENT;
+const HALF_ABSENT = fixed(
+  sql`(${S.validatedAt} is null and ${S.startTime} < '14:00'
     and (${S.endTime} > '16:00' or ${S.endTime} <= ${S.startTime})
     and exists (select 1 from ${A} pa where pa.employee_id = ${S.employeeId} and pa.date = ${S.date}
-      and pa.part <> 'journee' and pa.kind in (${absentKinds()})))`;
-}
+      and pa.part <> 'journee' and pa.kind in (${absentKinds})))`,
+);
