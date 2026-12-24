@@ -8,6 +8,7 @@ import {
   MarketingFileError,
   addMarketingFile,
   archiveMarketingFile,
+  restoreMarketingFile,
   updateMarketingFile,
 } from "@/lib/services/marketing/marketing-files";
 import type { FormState } from "@/components/ui/action-form";
@@ -109,5 +110,17 @@ export async function archiveFileAction(_p: FormState, f: FormData): Promise<For
     return { status: "error", message: message(e) };
   }
   revalidatePath("/mes-fichiers");
-  return { status: "success", message: "Fichier retiré." };
+  return { status: "success", message: "Fichier retiré. Vous pouvez le remettre en bas de la page." };
+}
+
+export async function restoreFileAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
+  const s = await requirePage("marketing.manage");
+  try {
+    await restoreMarketingFile(s.ctx, str(f, "id"));
+  } catch (e) {
+    return { status: "error", message: message(e) };
+  }
+  revalidatePath("/mes-fichiers");
+  return { status: "success", message: "Fichier remis." };
 }

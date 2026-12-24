@@ -13,12 +13,14 @@ import { Alert, Badge, Card, CardTitle, EmptyState, Input, PageHeader, Select } 
 import { GoogleReadingAlert } from "@/components/google/reading-alert";
 import { googleReadingProblems } from "@/lib/services/marketing/google-fiche";
 import { loadScope } from "../../scope-data";
+import { removedPhotos } from "@/lib/services/marketing/media";
 import { listingPhotos } from "@/lib/services/marketing/google-listing-photos";
 import { LISTING_CATEGORIES, LISTING_PHOTO_UNSURE, listingCategoryLabel } from "@/lib/google/listing-photos";
 import {
   archiveGooglePhotoAction,
   removeFromListingAction,
   renameGooglePhotoAction,
+  restoreGooglePhotoAction,
   sendToListingAction,
 } from "./actions";
 import { GooglePhotoUpload } from "./upload";
@@ -52,6 +54,7 @@ export default async function GooglePhotosPage({
   ]);
   const publish = listing.linked && hasPermission(s.ctx, "reviews.manage");
   const manage = hasPermission(s.ctx, "marketing.manage");
+  const removed = manage ? await removedPhotos(s.ctx, est.id) : [];
   const { items, page, pages } = photoPage(nextThenNewest(lib.photos), sp.p);
   const tab = (on: boolean) =>
     `inline-flex h-10 shrink-0 items-center rounded-full border px-3 text-xs font-semibold lg:h-8 ${on ? "border-accent bg-accent-soft" : "border-border bg-surface hover:border-border-strong hover:bg-surface-2"}`;
@@ -186,7 +189,7 @@ export default async function GooglePhotosPage({
                       confirm={
                         listing.byMedia.get(p.id)?.state === "envoyee"
                           ? "Ne plus utiliser cette photo ? Elle reste sur votre fiche Google : vous pourrez l'en retirer en bas de cette page."
-                          : "Retirer cette photo ? Elle ne sera plus utilisée (les actualités déjà préparées la gardent)."
+                          : "Retirer cette photo ? Elle ne sera plus utilisée (les actualités déjà préparées la gardent). Vous pourrez la remettre en bas de la page."
                       }
                     />
                   </>
@@ -238,6 +241,34 @@ export default async function GooglePhotosPage({
             ))}
           </ul>
         </section>
+      )}
+      {removed.length > 0 && (
+        <details className="mt-6 text-sm" data-photos-removed>
+          <summary className="inline-flex min-h-11 cursor-pointer items-center text-muted hover:text-fg">
+            Photos retirées ({removed.length === 30 ? "30 dernières" : removed.length})
+          </summary>
+          <ul className="mt-2 divide-y divide-border rounded-card border border-border bg-surface px-3">
+            {removed.map((p) => (
+              <li key={p.id} className="flex items-center gap-3 py-2">
+                <Img
+                  src={`/media/${p.id}?vignette=1`}
+                  alt=""
+                  className="size-14 shrink-0 rounded-lg object-cover"
+                  loading="lazy"
+                />
+                <span className="min-w-0 flex-1 truncate font-semibold">{p.title}</span>
+                <ActionForm
+                  action={restoreGooglePhotoAction}
+                  hidden={{ id: p.id }}
+                  submit="Remettre"
+                  pending="…"
+                  className="shrink-0"
+                  buttonClass={small}
+                />
+              </li>
+            ))}
+          </ul>
+        </details>
       )}
     </Fragment>
   );
