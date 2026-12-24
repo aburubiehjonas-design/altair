@@ -104,7 +104,9 @@
 **24/12/2026 (v0.1177)** : Google : les réponses aux avis partent toujours (un établissement bloqué ne retient plus les autres, accès refusé = attente et une seule alerte), réponse retirée de Google signalée.
 **24/12/2026 (v0.1180)** : Pannes (audit 360°, chantier 06, tour 11) : signalement qui se corrige, saisie gardée après un refus.
 
-**24/12/2026 (v0.1411)** : AltairPDF, audit 360°, tour 24 : factures en tableau scannées et tickets de restaurant mieux vérifiés.
+**24/12/2026 (v0.1441)** : AltairPDF, audit 360°, tour 25 : photos dans l'ombre lues et caviardées, scans comparés, pages blanches retirées.
+
+**24/12/2026 (v0.1440)** : AltairPDF, audit 360°, tour 24 : factures en tableau scannées et tickets de restaurant mieux vérifiés.
 
 **24/12/2026 (v0.1380)** : AltairPDF : factures en tableau quadrillé reconnues par « Vérifier une facture », « Comparer » réduit aux lignes vraiment changées.
 

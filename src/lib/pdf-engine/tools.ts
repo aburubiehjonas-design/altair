@@ -91,7 +91,7 @@ import {
   TARGET_SIZE_MAX_ATTEMPTS,
   frBytes,
 } from "./limits";
-import { changedShare, hasInk, rasterRgba, renderPage, renderPages, withDpi } from "./page-raster";
+import { changedShare, hasInk, isBlankScan, rasterRgba, renderPage, renderPages, withDpi } from "./page-raster";
 import { hasActiveContent, parsePageRanges, parseSetting, plainDashes, splitPages } from "./parse";
 import {
   isOwnerPassword,
@@ -364,18 +364,44 @@ async function extraire(dir: string, inputs: InputFile[], o: Opts) {
   return reorder(dir, p, pages, `${stem(p.name)}-extrait.pdf`, `${pluriel(pages.length, "page gardée")}.`);
 }
 
+/** Rendu où se cherchent les pages blanches : le grain d'un scan s'y fond, un mot seul y reste visible. */
+const BLANK_DPI = 72;
+
+/** Pages sans rien de visible ni texte : dos vierges d'un scan recto verso. */
+async function blankPages(dir: string, p: PreparedPdf): Promise<number[]> {
+  const found: number[] = [];
+  for (let from = 1; from <= p.info.pages; from += 20) {
+    const to = Math.min(p.info.pages, from + 19);
+    reportStep(`Recherche des pages blanches, page ${from} sur ${p.info.pages}`);
+    const seen = await renderPages(dir, p.viewPath, [[from, to]], BLANK_DPI, true);
+    for (const [n, page] of seen) if (!p.textPages[n - 1]?.trim() && isBlankScan(page)) found.push(n);
+  }
+  return found.sort((a, b) => a - b);
+}
+
 async function supprimer(dir: string, inputs: InputFile[], o: Opts) {
   const p = await preparePdf(dir, 0, inputs[0]!);
-  const drop = new Set(pagesOrThrow(o.pages, p.info.pages, false));
+  const search = optBool(o, "blanches", false);
+  const asked = search && !o.pages?.trim() ? [] : pagesOrThrow(o.pages, p.info.pages, false);
+  const blank = search ? await blankPages(dir, p) : [];
+  const drop = new Set([...asked, ...blank]);
+  if (!drop.size) throw new PdfEngineError("Aucune page blanche trouvée : le document est resté tel quel.");
   const keep = Array.from({ length: p.info.pages }, (_, i) => i + 1).filter((n) => !drop.has(n));
   if (!keep.length) throw new PdfEngineError("Toutes les pages seraient retirées : gardez au moins une page.");
-  return reorder(
+  const r = await reorder(
     dir,
     p,
     keep,
     `${stem(p.name)}-sans-pages.pdf`,
     `${pluriel(drop.size, "page retirée")}, ${pluriel(keep.length, "gardée")}.`,
   );
+  if (search)
+    r.notes.push(
+      blank.length
+        ? `Pages blanches retirées : ${pageList(blank)} du document d'origine.`
+        : "Aucune page blanche trouvée.",
+    );
+  return r;
 }
 
 async function organiser(dir: string, inputs: InputFile[], o: Opts) {
@@ -1977,10 +2003,24 @@ async function comparer(dir: string, inputs: InputFile[]): Promise<ToolRun> {
   const b = await preparePdf(dir, 1, inputs[1]!);
   requirePdfPermission(a, "copy");
   requirePdfPermission(b, "copy");
-  const diff: DiffLine[] = lineDiff(a.textPages, b.textPages);
+  // Pages scannées : leur texte est lu, sinon un prix changé d'un scan à l'autre ne se verrait pas.
+  const bare = [a, b].map((p) => p.textPages.flatMap((t, i) => (t.trim() ? [] : [i + 1])));
+  const count = bare.flat().length;
+  const tooMany = count > OCR_MAX_PAGES_PER_JOB;
+  if (count && !tooMany) await assertLang(dir, "fra+eng");
+  const texts = [a.textPages, b.textPages].map((t) => [...t]);
+  for (const [i, p] of [a, b].entries())
+    for (const n of tooMany ? [] : bare[i]!) {
+      reportStep(`Lecture de la page scannée ${n} de ${p.name}`);
+      texts[i]![n - 1] = (await ocrImageFile(dir, (await pageForOcr(dir, p, n)).path, "fra+eng", n)).text;
+      await eraseImages(dir, `ocr-${n}`);
+    }
+  const [ta, tb] = [texts[0]!, texts[1]!];
+  const scans = !tooMany && texts.some((t, i) => bare[i]!.some((n) => t[n - 1]!.trim()));
+  const diff: DiffLine[] = lineDiff(ta, tb);
   const changed = diff.filter((d) => d.op !== "same");
   // Différence visuelle, pages mises face à face (rendu basse définition, part de pixels qui changent).
-  const pairs = pairPages(a.textPages, b.textPages);
+  const pairs = pairPages(ta, tb);
   const facing = pairs.flatMap((x) => (x.a !== null && x.b !== null ? [{ a: x.a, b: x.b }] : []));
   const seen = facing.slice(0, RENDER_MAX_PAGES);
   const added = pairs.flatMap((x) => (x.a === null ? [x.b!] : []));
@@ -2028,8 +2068,11 @@ async function comparer(dir: string, inputs: InputFile[]): Promise<ToolRun> {
       seen.length < facing.length
         ? `L'aspect est comparé sur les ${RENDER_MAX_PAGES} premières pages seulement ; le texte, sur toutes.`
         : "",
-      a.info.textPages.length < a.info.pages || b.info.textPages.length < b.info.pages
-        ? "Une partie des pages est scannée (sans texte) : seule la comparaison visuelle vaut pour elles."
+      tooMany
+        ? `Trop de pages scannées pour lire leur texte (${count}, ${OCR_MAX_PAGES_PER_JOB} au plus) : seule la comparaison visuelle vaut pour elles.`
+        : "",
+      scans
+        ? "Des pages scannées ont été lues par OCR : une différence peut venir de la lecture, vérifiez-la à l'œil."
         : "",
     ].filter(Boolean),
     data: {
@@ -2039,7 +2082,7 @@ async function comparer(dir: string, inputs: InputFile[]): Promise<ToolRun> {
       visual,
       pages: [a.info.pages, b.info.pages],
     },
-    engines: ["Poppler"],
+    engines: scans ? ["Poppler", "Tesseract"] : ["Poppler"],
   };
 }
 

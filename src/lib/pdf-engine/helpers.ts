@@ -12,6 +12,7 @@ import { tooManyAnnots } from "./stream-bytes";
 import { PdfEngineError, runEngine } from "./exec";
 import { ensureSize, jpegOrientation } from "./geometry";
 import { IMAGE_MAX_PIXELS, IMAGE_MAX_SIDE, RENDER_MAX_PIXELS, RENDER_MAX_SIDE, TIFF_MAX_PAGES } from "./limits";
+import { evenLight } from "./ocr-light";
 import { embedPixels, pixelsOf, renderPage, writeWorkPng } from "./page-raster";
 import { prepareFile, type InputFile, type PreparedPdf } from "./prepare";
 import { checkPdf, listFiles, type QcCheck } from "./qc";
@@ -309,10 +310,29 @@ export function parseOsd(out: string): 0 | 90 | 180 | 270 {
   return conf >= 2 && (rot === 90 || rot === 180 || rot === 270) ? rot : 0;
 }
 
-/** Page scannée de travers : image remise droite pour la lecture, avec le quart de tour appliqué (sens horaire). */
+/** Mots lus sans hésitation : départage deux lectures de la même page. */
+async function sureWords(dir: string, path: string): Promise<number> {
+  const { words } = await ocrImageFile(dir, path, "fra+eng", 1);
+  return words.filter((w) => w.conf >= 70 && /[\p{L}\d]{2}/u.test(w.text)).length;
+}
+
+/**
+ * Page scannée de travers : image remise droite pour la lecture, avec le quart de tour appliqué (sens horaire). Photo prise
+ * avec une ombre : éclairage aplani si elle se lit mieux ainsi.
+ */
 export async function uprightForOcr(dir: string, path: string): Promise<{ path: string; turn: 0 | 90 | 180 | 270 }> {
-  const r = await runEngine("tesseract", [path, "stdout", "--psm", "0", "-l", "osd"], { cwd: dir }).catch(() => null);
+  const even = await evenLight(path);
+  const osd = [even ?? path, "stdout", "--psm", "0", "-l", "osd"];
+  const r = await runEngine("tesseract", osd, { cwd: dir }).catch(() => null);
   const turn = r ? parseOsd(r.stdout.toString("utf8") + r.stderr) : 0;
+  const plain = await turned(path, turn);
+  if (!even) return plain;
+  const clear = await turned(even, turn);
+  if (clear.turn !== plain.turn) return plain;
+  return (await sureWords(dir, clear.path)) > (await sureWords(dir, plain.path)) ? clear : plain;
+}
+
+async function turned(path: string, turn: 0 | 90 | 180 | 270): Promise<{ path: string; turn: 0 | 90 | 180 | 270 }> {
   if (!turn) return { path, turn: 0 };
   const img = await loadImageSafe(await readFile(path)).catch(() => null);
   if (!img) return { path, turn: 0 };
