@@ -207,9 +207,9 @@ describe("petit téléphone (320 px) : aucun mot coupé net, aucune colonne écr
     );
   });
   it("les étiquettes passent à la ligne, le nom garde sa place", () => {
-    expect(de("administratif/controles/page.tsx")).toContain("flex-1 basis-44");
-    expect(de("administratif/postes/page.tsx")).toContain("flex-1 basis-32");
-    expect(de("banque/releves/page.tsx").match(/flex-1 basis-36/g)).toHaveLength(3);
+    expect(de("administratif/controles/page.tsx")).toContain("flex-1 basis-40");
+    expect(de("administratif/postes/page.tsx")).toContain("flex-1 basis-40");
+    expect(de("banque/releves/page.tsx").match(/flex-1 basis-20/g)).toHaveLength(3);
     for (const f of ["clients/nouvelle/page.tsx", "factures/deposer/page.tsx"])
       expect(de(f)).toMatch(/h-10 shrink-0[^>]*>\s*Changer/);
   });

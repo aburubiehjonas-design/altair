@@ -79,7 +79,7 @@ export default async function ControlesPage({
           >
             {/* Au téléphone : une ligne par contrôle ; à l'ordinateur : une carte. */}
             <span className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 sm:flex-nowrap sm:items-start">
-              <span className="flex min-w-0 flex-1 basis-44 items-center gap-3">
+              <span className="flex min-w-0 flex-1 basis-40 items-center gap-3">
                 <IconTile name={c.icon} />
                 <span className="min-w-0 sm:hidden">
                   <span className="block font-semibold">{c.label}</span>
