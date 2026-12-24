@@ -518,7 +518,7 @@ describe("immobilisations et crédit-bail", () => {
     expect(cat(after, "rent")).toBe("2400.00");
     expect(cat(await getOperatingResult(A.ctx, [est], year), "rent")).toBe(rentYear);
     expect(after.chargesHt.warnings.join(" ")).toMatch(
-      /1 bien du registre des immobilisations sans pièce d'achat liée \(Trancheuse\), mais amorti\. Si la facture est aussi saisie en charge .* comptée deux fois : vérifiez avec votre comptable/,
+      /1 bien du registre des immobilisations sans pièce d'achat liée \(Trancheuse\), mais amorti\. Si la facture est aussi saisie en charge .* comptée deux fois\.(?! *Conformité)/,
     );
   });
 

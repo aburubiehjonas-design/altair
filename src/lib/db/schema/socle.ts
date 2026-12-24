@@ -1059,7 +1059,7 @@ export const notificationDeliveries = pgTable(
     channel: text("channel").notNull(),
     status: text("status").notNull(),
     title: text("title").notNull(),
-    /** Push en attente : texte et lien à envoyer (vidés après l'envoi) ; `night` : gardé pour le matin. */
+    /** Push en attente : texte et lien à envoyer (vidés après l'envoi) ; `night` : gardé pour le matin. E-mail d'un rappel répété : sujet et lien. */
     payload: jsonb("payload").$type<{ body: string; href: string | null; kind?: string; night?: boolean } | null>(),
     notificationId: uuid("notification_id").references(() => notifications.id, { onDelete: "set null" }),
     emailOutboxId: uuid("email_outbox_id").references(() => emailOutbox.id, { onDelete: "set null" }),

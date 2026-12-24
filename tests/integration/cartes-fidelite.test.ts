@@ -299,4 +299,20 @@ describe("cartes de fidélité (v0.571)", () => {
     const [c] = await db.select().from(schema.customers).where(eq(schema.customers.id, a));
     expect(c!.consentEmail).toBe(false);
   });
+  it("accord retiré sur une fiche en cours de fusion : refus clair, jamais un faux succès (C12-039)", async () => {
+    const garde = (await createCustomer(A.ctx, { firstName: "Zoé", lastName: "Fictif" })).id;
+    const partie = (await createCustomer(A.ctx, { firstName: "Zoé", lastName: "Fictif bis", email: "zoe@example.com" }))
+      .id;
+    await setConsent(A.ctx, partie, { email: true, sms: false, source: "oral" });
+    let retrait: Promise<string> | null = null;
+    await db.transaction(async (tx) => {
+      await mergeCustomers(A.ctx, garde, partie, tx);
+      retrait = setConsent(A.ctx, partie, { email: false, sms: false, source: "oral" }).then(
+        () => "enregistré",
+        (e: Error) => e.message,
+      );
+      await new Promise((r) => setTimeout(r, 300));
+    });
+    expect(await retrait).toContain("vient d'être fusionnée");
+  });
 });

@@ -101,6 +101,17 @@ export function splitFamily(full: string): { family: string | null; name: string
 const sheetOf = (sheets: Sheet[], ...names: string[]) =>
   sheets.find((s) => names.some((n) => normalizeLabel(s.name) === normalizeLabel(n)));
 
+/** Familles d'achat reconnues devant un nom ; « Transgourmet - IDF » n'en a pas et garde son nom entier. */
+const FAMILY_WORD =
+  /\b(boissons?|vins?|champagnes?|bieres?|cafes?|thes?|spiritueux|viandes?|volailles?|boucherie|charcuterie|poissons?|maree|fruits?|legumes?|primeurs?|cremerie|fromages?|laitiers?|epicerie|surgeles?|glaces?|boulangerie|patisserie|pains?|traiteur|hygiene|consommables?|entretien|nettoyage|materiel|emballages?|divers|alimentaire|cuisine|bar)\b/;
+const splitKnownFamily = (full: string) => {
+  const s = splitFamily(full);
+  return s.family && FAMILY_WORD.test(normalizeLabel(s.family)) ? s : { family: null, name: full.trim() };
+};
+/** Excel retire le zéro de tête d'un nombre : « 06000 » devient 6000, « 06 12 34 56 78 » devient 612345678. */
+const postal = (v: string) => (/^\d{4}$/.test(v) ? `0${v}` : v) || null;
+const phoneOf = (v: string) => (/^[1-9]\d{8}$/.test(v) ? `0${v}` : v.slice(0, 30)) || null;
+
 /** Export en onglets (Fournisseurs / Profils / Sites / Contacts). Le profil rattaché à un site l'emporte, sinon le premier. */
 export function suppliersFromWorkbook(sheets: Sheet[]): SupplierCandidate[] | null {
   const main = sheetOf(sheets, "Fournisseurs");
@@ -204,7 +215,7 @@ export function suppliersFromTable(table: string[][]): SupplierCandidate[] {
   for (const r of table.slice(hi + 1)) {
     const full = cell(r, cName);
     if (!full) continue;
-    const { family, name } = splitFamily(full);
+    const { family, name } = splitKnownFamily(full);
     const mails = cell(r, cMail)
       .split(/[\s,;]+/)
       .map((m) => m.toLowerCase())
@@ -219,12 +230,12 @@ export function suppliersFromTable(table: string[][]): SupplierCandidate[] {
       orderEmails: mails.slice(0, 5),
       email: mails[0] ?? null,
       contactName: cell(r, h("Contact", "Interlocuteur")) || null,
-      phone: cell(r, h("Téléphone", "Tel", "Tél", "Mobile")).slice(0, 30) || null,
+      phone: phoneOf(cell(r, h("Téléphone", "Tel", "Tél", "Mobile"))),
       siret: /^\d{14}$/.test(siret) ? siret : null,
       addressLine: cell(r, h("Adresse")) || null,
-      postalCode: cell(r, h("Code postal", "CP")) || null,
+      postalCode: postal(cell(r, h("Code postal", "CP"))),
       city: cell(r, h("Ville")) || null,
-      minOrderHt: amount(cell(r, h("Minimum de commande", "Minimum", "Franco"))),
+      minOrderHt: parseFranco(cell(r, h("Minimum de commande", "Minimum", "Franco"))).minOrderHt,
       deliveryFeeHt: amount(cell(r, h("Frais de livraison", "Frais de port"))),
       feeWaivedAtMinimum: false,
       customerRef: cell(r, h("Numéro client", "Référence client", "N° client")) || null,
@@ -246,6 +257,17 @@ export function readPackaging(
   const l = label.trim().replace(/\s+/g, " ").slice(0, 200);
   const direct = unitFromText(l);
   if (direct && !["colis", "carton", "lot"].includes(direct)) return { unit: direct, packLabel: null, packSize: null };
+  // « Boite 4/4 », « Bac 1/2 » : un format, pas une contenance.
+  if (/\d\s*\/\s*\d/.test(l)) return { unit: "pièce", packLabel: null, packSize: null };
+  // « Carton 12x75cl », « Colis 6 x 1 L » : plusieurs contenants d'un même contenu, soit 9 L et 6 L (audit 24/12 : lu 0,75 et 1).
+  const many = /^(.*?)\s*(\d{1,4})\s*[x×*]\s*(\d{1,5}(?:[.,]\d{1,4})?)\s*(kg|g|gr|l|cl|ml)$/i.exec(l);
+  const each = many ? baseQuantity(`${many[3]} ${many[4]}`) : null;
+  if (many && each && Number(many[2]) > 0)
+    return {
+      unit: each.unit,
+      packLabel: many[1]!.trim().slice(0, 40) || "Colis",
+      packSize: each.qty.times(many[2]!).toDecimalPlaces(4).toFixed(4),
+    };
   // Contenu écrit dans le libellé : « Sac x5kg », « Sac 5kg », « 1 kg », « Boite X 40 sacs », « Colis x6l ».
   const m = /^(.*?)\s*(?:x\s*)?(\d+(?:[.,]\d+)?)\s*([a-zA-Zéèè]+)?\s*$/i.exec(l);
   if (m) {
@@ -549,7 +571,12 @@ export function parseOrderRule(raw: string): { leadTimeDays: number | null; orde
   return {
     leadTimeDays: lead !== null && lead >= 0 && lead <= 60 ? lead : null,
     orderCutoff:
-      h && hh >= 0 && hh <= 24 && mm < 60 ? `${String(hh % 24).padStart(2, "0")}:${String(mm).padStart(2, "0")}` : null,
+      // « 24 h » : jusqu'à la fin du jour. Lue « 00:00 », la limite était toujours passée (audit 24/12).
+      h && hh === 24 && mm === 0
+        ? "23:59"
+        : h && hh >= 0 && hh < 24 && mm < 60
+          ? `${String(hh).padStart(2, "0")}:${String(mm).padStart(2, "0")}`
+          : null,
   };
 }
 
@@ -557,9 +584,12 @@ export function parseOrderRule(raw: string): { leadTimeDays: number | null; orde
 export function parseFranco(raw: string): { minOrderHt: string | null; text: string | null } {
   const t = raw.trim().slice(0, 200);
   if (!t || /^(sans( franco)?|aucun|non|-|—|–)$/i.test(t)) return { minOrderHt: null, text: null };
-  const m = /^(\d[\d\s\u00a0\u202f.]*(?:,\d{1,2})?)\s*€\s*(?:HT)?\s*(?:[·\-–—,;]\s*(.*))?$/i.exec(t);
+  // Un nombre seul dans la colonne « Franco » (cas courant dans Excel) est en euros.
+  const m = /^(\d[\d\s\u00a0\u202f.]*(?:,\d{1,2})?)\s*(?:€\s*(?:HT)?\s*(?:[·\-–—,;]\s*(.*))?|HT)?$/i.exec(t);
   if (m) {
-    const v = amount(m[1]!);
+    // « 1.500 € » : le point sépare les milliers.
+    const n = m[1]!.trim();
+    const v = amount(/^\d{1,3}(\.\d{3})+(,\d{1,2})?$/.test(n) ? n.replace(/\./g, "") : n);
     return { minOrderHt: v && new D(v).gt(0) ? v : null, text: m[2]?.trim() || null };
   }
   return { minOrderHt: null, text: t };

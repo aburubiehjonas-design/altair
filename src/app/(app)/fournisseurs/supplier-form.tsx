@@ -74,11 +74,11 @@ function OrderConditions({ supplier }: { supplier?: Values }) {
       : [{ from: "0", fee: "" }],
   );
   return (
-    <fieldset className="space-y-3 rounded-lg border border-border p-4 sm:col-span-2">
+    <fieldset className="space-y-3 rounded-lg border border-border p-4 col-span-2">
       <legend className="px-1 text-sm font-semibold">Conditions de commande</legend>
-      <div className="grid items-end gap-4 sm:grid-cols-2">
+      <div className="grid grid-cols-2 items-end gap-4">
         {/* Franco en euros HT, en bouteilles ou en litres (v0.429) : vérifié au panier dans cette unité. */}
-        <div>
+        <div className="col-span-2 sm:col-span-1">
           <Label htmlFor="s-min">Franco (minimum de commande)</Label>
           <div className="flex gap-2">
             <Input
@@ -104,11 +104,11 @@ function OrderConditions({ supplier }: { supplier?: Values }) {
           </div>
         </div>
         <div>
-          <Label htmlFor="s-cutoff">Heure limite de commande</Label>
+          <Label htmlFor="s-cutoff">Heure limite</Label>
           <Input id="s-cutoff" name="orderCutoff" type="time" defaultValue={supplier?.orderCutoff ?? ""} />
         </div>
         <div>
-          <Label htmlFor="s-lead">Délai de livraison (jours)</Label>
+          <Label htmlFor="s-lead">Livraison sous (jours)</Label>
           <Input
             id="s-lead"
             name="leadTimeDays"
@@ -117,7 +117,7 @@ function OrderConditions({ supplier }: { supplier?: Values }) {
             placeholder="Ex. 1"
           />
         </div>
-        <div>
+        <div className="col-span-2 sm:col-span-1">
           <Label htmlFor="s-ordernote">Cas particulier</Label>
           <Input
             id="s-ordernote"
@@ -237,6 +237,8 @@ function OrderConditions({ supplier }: { supplier?: Values }) {
   );
 }
 
+const PAIRED = new Set<keyof Values>(["contactName", "phone", "postalCode", "city"]);
+
 export function SupplierForm({ supplier, families }: { supplier?: Values & { id: string }; families: string[] }) {
   const [s, a, p] = useActionState<ActionState, FormData>(
     sansCoupure(supplier ? updateSupplierAction : createSupplierAction, { uneFois: true }),
@@ -250,7 +252,8 @@ export function SupplierForm({ supplier, families }: { supplier?: Values & { id:
   const v = (k: keyof Values) => (supplier?.[k] ?? "") as string;
   const fe = s.fieldErrors;
   const field = (k: keyof Values, label: string, props: Record<string, unknown> = {}, required = false) => (
-    <div>
+    // Téléphone : les champs courts vont par deux, les autres gardent toute la largeur.
+    <div className={PAIRED.has(k) ? "min-w-0" : "col-span-2 sm:col-span-1"}>
       <Label htmlFor={`s-${k}`} required={required}>
         {label}
       </Label>
@@ -268,10 +271,10 @@ export function SupplierForm({ supplier, families }: { supplier?: Values & { id:
     <form action={a} onSubmit={aSubmit} className="space-y-4">
       {supplier && <OpenedSince />}
       {supplier && <input type="hidden" name="id" value={supplier.id} />}
-      <div className="grid items-end gap-4 sm:grid-cols-2">
+      <div className="grid grid-cols-2 items-end gap-4">
         <SupplierLookup />
         {field("name", "Nom", { placeholder: "Ex. Metro Paris Nation" }, true)}
-        <div>
+        <div className="col-span-2 sm:col-span-1">
           <Label htmlFor="s-cat">Catégorie proposée pour ses lignes</Label>
           <Select id="s-cat" name="defaultCategory" defaultValue={v("defaultCategory") || "food"}>
             {EXPENSE_CATEGORIES.map((c) => (
@@ -281,7 +284,7 @@ export function SupplierForm({ supplier, families }: { supplier?: Values & { id:
             ))}
           </Select>
         </div>
-        <div>
+        <div className="col-span-2 sm:col-span-1">
           <Label htmlFor="s-family">Famille</Label>
           <FamilyPicker id="s-family" name="family" options={families} defaultValue={v("family")} />
           {fe.family && <p className="mt-1 text-xs text-danger">{fe.family}</p>}
@@ -295,12 +298,12 @@ export function SupplierForm({ supplier, families }: { supplier?: Values & { id:
         {/* Numéro client : saisi par établissement dans Admin ALTAIR depuis la v0.296 ; l'ancien numéro du compte est gardé tel quel. */}
         <input type="hidden" name="customerRef" value={v("customerRef")} />
         {field("paymentTermsDays", "Délai de paiement (jours)", { inputMode: "numeric", placeholder: "Ex. 30" })}
-        <div className="sm:col-span-2 grid items-end gap-4 sm:grid-cols-2">
+        <div className="col-span-2 grid grid-cols-2 items-end gap-4">
           {field("siret", "SIRET", { inputMode: "numeric", placeholder: "14 chiffres : la fiche se remplit" })}
           {field("vatNumber", "N° de TVA intracommunautaire")}
           <SiretLookup />
         </div>
-        <div className="sm:col-span-2">
+        <div className="col-span-2">
           <Label htmlFor="s-addressLine">Adresse</Label>
           <AddressField
             id="s-addressLine"
@@ -317,7 +320,7 @@ export function SupplierForm({ supplier, families }: { supplier?: Values & { id:
         {field("postalCode", "Code postal")}
         {field("city", "Ville")}
         <OrderConditions supplier={supplier} />
-        <div className="sm:col-span-2">
+        <div className="col-span-2">
           <Label htmlFor="s-notes">Notes (jours de livraison…)</Label>
           <textarea
             id="s-notes"

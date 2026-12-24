@@ -274,3 +274,10 @@ describe("chiffres trop beaux quand des achats manquent", () => {
     expect(lisible((await suite("CA de cette année")).texte)).toContain("71 200,00 €");
   });
 });
+
+describe("meilleur mois", () => {
+  it("des mois complets restent classés", async () => {
+    const b = (await poser("quel est mon meilleur mois de l'année")).blocs[0]!;
+    expect(lisible(b.texte)).toMatch(/^Votre meilleur mois est \d{2}\/2026 \([\d ,]+ € HT\), le plus faible /);
+  });
+});

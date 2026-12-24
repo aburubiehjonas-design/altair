@@ -172,6 +172,8 @@ export interface CompositionRecipe {
 export interface CompositionItem {
   name: string;
   allergens: readonly string[];
+  /** Allergènes vérifiés sur l'emballage ou la fiche du fournisseur. */
+  verified: boolean;
 }
 
 /**
@@ -197,6 +199,7 @@ export function buildComposition(
         node: {
           name: it?.name ?? "Ingrédient",
           allergens: normalizeAllergens(it?.allergens ?? []),
+          ...(it?.verified ? {} : { toCheck: true }),
         } as KitchenLabelIngredient,
       };
     }
@@ -208,7 +211,8 @@ export function buildComposition(
       node: {
         name: sub?.name ?? "Préparation",
         allergens: normalizeAllergens(sub?.allergens ?? []),
-        ...(parts.length ? { parts } : {}),
+        // Sous-recette sans ingrédient : rien ne dit ce qu'elle contient.
+        ...(parts.length ? { parts } : { toCheck: true }),
       } as KitchenLabelIngredient,
     };
   });
@@ -220,6 +224,13 @@ export function buildComposition(
   });
   return rows.map((x) => x.node);
 }
+
+/**
+ * C01-096 : la liste des allergènes est-elle peut-être incomplète ? Même règle que la page Allergènes : un produit non
+ * vérifié, ou une fiche sans ingrédient. L'étiquette affichait « Allergènes : LAIT » comme une liste sûre.
+ */
+export const allergensToCheck = (list: readonly KitchenLabelIngredient[]): boolean =>
+  !list.length || list.some((x) => !!x.toCheck || (!!x.parts?.length && allergensToCheck(x.parts)));
 
 export type Segment = { text: string; bold: boolean };
 const fold = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();

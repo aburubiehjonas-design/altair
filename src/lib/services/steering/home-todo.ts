@@ -14,11 +14,13 @@ import { defaultCloseMonth, monthLabel } from "@/lib/team/month-close";
 import {
   dayMoment,
   fromAbsenceRequests,
+  fromClockToFix,
   fromDeliveries,
   fromDueDocuments,
   fromHaccpNow,
   fromOpenGaps,
   fromWatchItem,
+  fromWeekToPublish,
   groupAcrossPlaces,
   parisHourOf,
   plural,
@@ -34,6 +36,8 @@ import { controlsIn } from "@/lib/haccp/now";
 import { serviceDay } from "@/lib/haccp/service-time";
 import { openGaps } from "@/lib/services/haccp/haccp-corrective";
 import { pendingAbsenceRequests } from "@/lib/services/team/employee-space";
+import { clockToFix, transportToReview, weeksToPublish } from "@/lib/services/team/team-waiting";
+import { brokenConnections } from "@/lib/services/account/connect";
 import { pendingAdvancesByPlace } from "@/lib/services/team/payroll-deductions";
 import { haccpNow } from "@/lib/services/haccp/haccp-now";
 import { receptionsByDate } from "@/lib/services/purchasing/order-catalog";
@@ -42,7 +46,7 @@ import { pendingCredits } from "@/lib/services/purchasing/order-control";
 import { priceRiseAlerts } from "@/lib/services/purchasing/price-rise-alerts";
 import { maintenanceTodos } from "@/lib/services/administratif/administratif-entretien";
 import { safetyTodos } from "@/lib/services/administratif/administratif-securite";
-import { payables } from "@/lib/services/finance/payables";
+import { overduePayables } from "@/lib/services/finance/payables";
 import { dueDocuments } from "@/lib/services/finance/business-docs";
 import { listReviews } from "@/lib/services/marketing/reputation";
 
@@ -80,6 +84,7 @@ export async function homeTodo(
   const multi = allEsts.length > 1;
   const where = (name: string) => (multi ? name : null);
   const ids = allEsts.map((r) => r.e.id);
+  const whereId = (id: string) => where(allEsts.find((r) => r.e.id === id)!.e.name);
   const can = (p: Parameters<typeof hasPermission>[1]) => hasPermission(ctx, p);
   const jobs: Promise<TodoTask[]>[] = [];
   const covered = new Set<TodoModule>(),
@@ -103,10 +108,15 @@ export async function homeTodo(
     for (const e of ests)
       jobs.push(
         safe("rh", "rh", async () =>
-          (await rhWatch(ctx, e.id, today)).items.map((i) => {
-            const t = fromWatchItem(i, multi ? `-${e.id}` : "");
-            return multi ? { ...t, detail: `${t.detail} · ${e.name}`, place: e.name } : t;
-          }),
+          (await rhWatch(ctx, e.id, today)).items
+            // Les pointages sans réseau ont leur ligne plus bas, avec leur journée et le mois d'avant.
+            .filter((i) => i.key !== "pointages-a-valider" || !can("clock.manage"))
+            .map((i) => {
+              const t = fromWatchItem(i, multi ? `-${e.id}` : "");
+              // Plusieurs salariés : la page RH les nomme, la liste de l'équipe ne dit pas lesquels sont concernés.
+              if (t.href === "/equipe") t.href = `/rh?e=${e.id}`;
+              return multi ? { ...t, detail: `${t.detail} · ${e.name}`, place: e.name } : t;
+            }),
         ),
       );
     // Fin de mois : du 1er au 10, tant que le mois précédent n'est pas parti chez la comptable.
@@ -138,7 +148,45 @@ export async function homeTodo(
   }
 
   if (packs.includes("rh") && can("team.manage"))
-    jobs.push(safe("rh", "demandes-absence", async () => fromAbsenceRequests(await pendingAbsenceRequests(ctx, ids))));
+    jobs.push(
+      safe("rh", "demandes-absence", async () => fromAbsenceRequests(await pendingAbsenceRequests(ctx, ids))),
+      safe("rh", "planning", async () =>
+        (await weeksToPublish(ctx, ids, today)).map((w) => fromWeekToPublish(w, today, whereId(w.establishmentId))),
+      ),
+      safe("rh", "transport", async () =>
+        (await transportToReview(ctx, ids)).map(({ establishmentId, n, month }) => {
+          const name = whereId(establishmentId);
+          const tally = {
+            key: "rh-transport",
+            n,
+            one: "Justificatif de transport",
+            many: "Justificatifs de transport",
+            end: " à vérifier",
+          };
+          return {
+            key: `rh-transport-${establishmentId}`,
+            module: "rh" as const,
+            level: "semaine" as const,
+            title: n > 1 ? `${n} justificatifs de transport à vérifier` : "Justificatif de transport à vérifier",
+            tally,
+            detail: ["avant la paie", name].filter(Boolean).join(" · "),
+            date: null,
+            amount: null,
+            minutes: 2 * n,
+            href: `/rh/transports?e=${establishmentId}&mois=${month}`,
+            action: "Vérifier",
+            ...(name ? { place: name } : {}),
+          };
+        }),
+      ),
+    );
+  // Un pointage se corrige avec le droit de la pointeuse.
+  if (packs.includes("rh") && can("team.manage") && can("clock.manage"))
+    jobs.push(
+      safe("rh", "pointages", async () =>
+        (await clockToFix(ctx, ids, today, now)).map((c) => fromClockToFix(c, whereId(c.establishmentId))),
+      ),
+    );
   // Demandes d'acompte : la page des acomptes montre un restaurant à la fois, donc une ligne par restaurant.
   if (packs.includes("rh") && can("team.sensitive"))
     jobs.push(
@@ -312,6 +360,25 @@ export async function homeTodo(
     for (const e of ests)
       jobs.push(safe("administratif", "entretien", () => maintenanceTodos(ctx, e, { multi, today })));
 
+  // Un compte relié qui ne répond plus : les chiffres et les avis ne se mettent plus à jour, sans que rien d'autre ne le dise.
+  if (can("connect.manage"))
+    jobs.push(
+      safe("administratif", "connexions", async () =>
+        (await brokenConnections(ctx, ids, packs)).map((c) => ({
+          key: `administratif-connexion-${c.key}`,
+          module: "administratif" as const,
+          level: "semaine" as const,
+          title: c.key === "meta" ? `${c.name} ne répondent plus` : `${c.name} ne répond plus`,
+          detail: [c.stops, multi ? c.places.join(", ") : null].filter(Boolean).join(" · "),
+          date: null,
+          amount: null,
+          minutes: 5,
+          href: `/administration/connexions#cx-${c.key}`,
+          action: "Relier",
+        })),
+      ),
+    );
+
   if (packs.includes("marketing") && can("reviews.manage")) {
     jobs.push(
       safe("marketing", "avis", async () => {
@@ -342,9 +409,7 @@ export async function homeTodo(
     jobs.push(
       safe("finance", "a-payer", async () => {
         // Ni les factures mises en attente, ni celles dont le paiement est déjà parti.
-        const late = (await payables(ctx, ids, today)).filter(
-          (p) => p.bucket === "retard" && p.decision === "pay" && !p.onItsWay,
-        );
+        const late = await overduePayables(ctx, ids, today);
         if (!late.length) return [];
         const total = Money.sum(late.map((p) => p.remainingTtc));
         const oldest = late[0]!;

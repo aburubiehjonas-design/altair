@@ -194,6 +194,9 @@ export function isoWeek(d: string): { year: number; week: number } {
   return { year, week };
 }
 
+/** Jour du mois à la française : « 1er », « 24 ». */
+const dom = (d: string) => (d.endsWith("-01") ? "1er" : String(Number(d.slice(8))));
+
 /** Découpe une période en jours, semaines ISO (lundi → dimanche) ou mois calendaires, rognés aux bornes de la période. */
 export function profitBuckets(period: Period, granularity: Exclude<ProfitGranularity, "hour">): ProfitBucket[] {
   const days = eachDay(period);
@@ -210,7 +213,7 @@ export function profitBuckets(period: Period, granularity: Exclude<ProfitGranula
       const base = `${MONTHS[Number(k.slice(5, 7)) - 1]} ${k.slice(0, 4)}`;
       return {
         key: k,
-        label: full ? base : `${base} (du ${Number(p.from.slice(8))} au ${Number(p.to.slice(8))})`,
+        label: full ? base : `${base} (${p.from === p.to ? `le ${dom(p.from)}` : `du ${dom(p.from)} au ${dom(p.to)}`})`,
         period: p,
       };
     }

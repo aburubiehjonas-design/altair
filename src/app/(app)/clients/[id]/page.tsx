@@ -510,7 +510,7 @@ export default async function CustomerPage({
                 hidden={{ id: c.id }}
                 submit="Anonymiser la fiche"
                 buttonClass={`${btn} w-full border border-danger/50 bg-surface text-danger shadow-xs hover:bg-danger/8`}
-                confirm="Anonymiser définitivement cette fiche client ?"
+                confirm="Anonymiser définitivement cette fiche client ? Son nom, son téléphone, son e-mail et ses notes sont effacés, sans retour possible."
               >
                 <div>
                   <Label htmlFor="c-confirm" required>

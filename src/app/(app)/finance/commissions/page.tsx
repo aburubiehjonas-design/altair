@@ -294,7 +294,7 @@ export default async function CommissionsPage({
                         <td className="text-right">
                           <details>
                             <summary className="cursor-pointer text-xs text-accent">Modifier</summary>
-                            <div className="mt-2 min-w-[40rem] text-left">
+                            <div className="mt-2 text-left sm:min-w-[40rem]">
                               <ActionForm action={saveFeeRuleAction} hidden={{ id: r.id }} submit="Enregistrer">
                                 <RuleFields
                                   establishments={ests}
@@ -334,7 +334,8 @@ export default async function CommissionsPage({
         <p className="mt-3 text-xs text-muted">
           Formule : charge du jour = ventes concernées du jour × taux + forfait mensuel ÷ jours du mois. Statut : donnée
           estimée. Une facture ou une charge réelle du même poste (même établissement) remplace l&apos;estimation des
-          jours qu&apos;elle couvre ; une facture d&apos;achat couvre son mois.
+          jours qu&apos;elle couvre ; si elle nomme une plateforme (« Uber »), seule la règle de cette plateforme est
+          remplacée. Une facture d&apos;achat couvre son mois.
         </p>
       </Card>
       {canEdit && ests.length > 0 && (

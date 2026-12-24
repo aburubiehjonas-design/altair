@@ -102,7 +102,7 @@ export default async function RhInterviewsPage({
                   submit="Annuler"
                   buttonClass={buttonClass("ghost", "sm")}
                   className="space-y-0"
-                  confirm="Annuler cet entretien ?"
+                  confirm="Annuler cet entretien ? Il sort de la liste des entretiens prévus. Vous pourrez en prévoir un autre."
                 />
               </li>
             ))}

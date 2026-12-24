@@ -990,6 +990,8 @@ async function echeances(d: Demande): Promise<Bloc> {
   });
 }
 
+const DOCUMENT_NOMME =
+  /(?<= |^)(assurances?|bail|licences?|kbis|extincteurs?|hotte|ramonage|deratisation|sacem|duerp|terrasse|gaz|electricite)(?= |$)/;
 export const documents: Reponseur = async (d) => {
   if (
     /renouvel|expir|perime|echeances?|arrive(?:nt)? a (?:terme|echeance)/.test(d.texte) &&
@@ -998,6 +1000,36 @@ export const documents: Reponseur = async (d) => {
     return echeances(d);
   const tous = await Promise.all(lus(d).map(async (s) => ({ s, b: await adminBoard(d.ctx, s.id, { now: d.now }) })));
   const aTraiter = tous.flatMap(({ s, b }) => toHandle(b.pieces).map((x) => ({ s, x })));
+  // « Mon assurance est à jour ? » : ce document-là, et non les 80 autres.
+  const nomme = DOCUMENT_NOMME.exec(d.texte)?.[1];
+  const siens = nomme
+    ? tous.flatMap(({ s, b }) =>
+        b.pieces.filter((x) => x.state !== "na" && correspond(x.label, nomme)).map((x) => ({ s, x })),
+      )
+    : [];
+  if (nomme && siens.length)
+    return blocChiffres("documents", d, null, {
+      titre: `Documents : ${nomme}`,
+      texte: siens.every(({ x }) => x.state === "pret")
+        ? `${siens.length > 1 ? "Ces documents sont prêts" : "Ce document est prêt"} pour un contrôle.`
+        : `${pluriel(siens.filter(({ x }) => x.state !== "pret").length, "document")} à compléter ou à vérifier sur ${siens.length}.`,
+      chiffres: [],
+      certitude: "sure",
+      sources: ["Administratif › documents, affichage, HACCP et RH"],
+      tableau: {
+        colonnes: ["Document", "État", "Détail"],
+        lignes: siens
+          .slice(0, LIGNES_MAX)
+          .map(({ s, x }) => [
+            avecSite(d, s.name, x.label),
+            x.state === "pret" ? "Prêt" : x.state === "manquant" ? "Manquant" : "À vérifier",
+            x.detail || "—",
+          ]),
+        ...reste(siens.length, "documents"),
+      },
+      aSavoir: nonLus(d),
+      liens: [lienSite(d, "/administratif", "Ouvrir Administratif")],
+    });
   const prets = tous.reduce((n, { b }) => n + b.pieces.filter((x) => x.state === "pret").length, 0),
     total = tous.reduce((n, { b }) => n + b.pieces.filter((x) => x.state !== "na").length, 0);
   return blocChiffres("documents", d, null, {

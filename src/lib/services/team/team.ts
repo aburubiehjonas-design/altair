@@ -429,6 +429,40 @@ function withWorkPermits<T extends { workPermits?: z.output<typeof workPermitsSc
   return workPermits === undefined ? rest : { ...rest, workPermits, ...legacyWorkPermitFields(workPermits) };
 }
 
+/** La fiche déjà créée porte-t-elle exactement ce qui vient d'être envoyé (fiche, contrat, données chiffrées) ? */
+async function memeEmbauche(
+  tx: Parameters<Parameters<DB["transaction"]>[0]>[0],
+  deja: typeof schema.employees.$inferSelect,
+  envoi: {
+    fields: Omit<Partial<typeof schema.employees.$inferInsert>, "lastName"> & { lastName: string | null };
+    contract: z.output<typeof contractSchema> | null;
+    socialSecurity: string | undefined;
+    iban: string | undefined;
+    nextDue: string | null | undefined;
+  },
+) {
+  const sujet = `employees:${deja.organizationId}`;
+  const donnees = <T extends object>(o: T) =>
+    Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined)) as T;
+  const { team, ...reste } = envoi.fields;
+  const fiche = {
+    ...donnees(reste),
+    lastName: reste.lastName ?? reste.birthName,
+    id: deja.id,
+    medicalVisitNextDue: envoi.nextDue || null,
+    // Avec un contrat, l'équipe est déduite du poste aussitôt la fiche créée : elle ne se compare pas.
+    ...(envoi.contract ? {} : { team }),
+  };
+  if (!(await dejaSaisi(tx, schema.employees, sujet, fiche))) return false;
+  const clair = (chiffre: string | null) => (chiffre ? open(chiffre) : null);
+  const nir = envoi.socialSecurity?.trim() ? normalizeNir(envoi.socialSecurity) : null;
+  const iban = envoi.iban?.trim() ? normalizeIban(envoi.iban) : null;
+  if (clair(deja.socialSecurityEnc) !== nir || clair(deja.ibanEnc) !== iban) return false;
+  if (!envoi.contract) return true;
+  const contrat = { ...donnees(envoi.contract), employeeId: deja.id };
+  return !!(await dejaSaisi(tx, schema.employeeContracts, sujet, contrat));
+}
+
 export async function createEmployee(
   ctx: AccessContext,
   input: EmployeeInput & { contract?: ContractInput },
@@ -464,11 +498,17 @@ export async function createEmployee(
         birthName: fields.birthName,
         lastName: fields.lastName ?? fields.birthName,
         birthDate: fields.birthDate,
-        team: fields.team,
         email: fields.email,
         phone: fields.phone,
       });
-      if (deja) return deja;
+      if (deja) {
+        // Renvoyée avec une correction (C12-034) : la dire « créée » perdrait le nouveau taux, l'adresse ou l'IBAN.
+        if (!(await memeEmbauche(tx, deja, { fields, contract, socialSecurity: _s, iban: _i, nextDue })))
+          throw new TeamError(
+            `La fiche de ${deja.firstName} ${deja.lastName} vient d'être créée avec d'autres informations. Ouvrez-la dans Équipe pour la corriger.`,
+          );
+        return deja;
+      }
       const [m] = await tx
         .select({ n: max(schema.employees.registryNumber) })
         .from(schema.employees)
@@ -846,11 +886,26 @@ export async function correctContract(
     [emp.establishmentId],
     (m) => new TeamError(m),
   );
+  // DPAE déjà enregistrée pour une autre date d'embauche : la remarque du bloc DPAE le dit, jusqu'à la prochaine saisie (C02-080).
+  const frDay = (d: string) => d.split("-").reverse().join("/");
+  const dpaeNote =
+    c.dpaeStatus === "enregistree" && data.startDate !== c.startDate
+      ? `Date d'embauche corrigée après la DPAE (du ${frDay(c.startDate)} au ${frDay(data.startDate)}) : vérifiez la déclaration auprès de l'URSSAF.${c.dpaeNote ? ` ${c.dpaeNote}` : ""}`.slice(
+          0,
+          300,
+        )
+      : c.dpaeNote;
   return dbx
     .transaction(async (tx) => {
       const [row] = await tx
         .update(C)
-        .set({ ...data, endDate, endReason: next ? c.endReason : endDate ? c.endReason : null, updatedAt: new Date() })
+        .set({
+          ...data,
+          endDate,
+          endReason: next ? c.endReason : endDate ? c.endReason : null,
+          dpaeNote,
+          updatedAt: new Date(),
+        })
         .where(eq(C.id, c.id))
         .returning();
       if (prev && data.startDate !== c.startDate)
@@ -858,6 +913,23 @@ export async function correctContract(
           .update(C)
           .set({ endDate: dayBeforeIso(data.startDate), updatedAt: new Date() })
           .where(eq(C.id, prev.id));
+      // Sorti des effectifs par une fin saisie par erreur : le contrat corrigé court encore, le salarié revient (C02-081). Son
+      // accès ALTAIR et son code de pointeuse, retirés à la sortie, se redonnent depuis sa fiche.
+      if (emp.archivedAt && (c.endDate ?? "9999-12-31") < today() && (endDate ?? "9999-12-31") >= today()) {
+        await tx
+          .update(schema.employees)
+          .set({ archivedAt: null, updatedAt: new Date() })
+          .where(eq(schema.employees.id, emp.id));
+        await writeAudit(tx, {
+          organizationId: ctx.organizationId,
+          userId: ctx.userId,
+          action: "employee.restore",
+          entityType: "employee",
+          entityId: emp.id,
+          establishmentId: emp.establishmentId,
+          after: { contractId: c.id, endDate },
+        });
+      }
       await cancelPendingSignatures(tx, ctx.organizationId, c.id);
       await writeAudit(tx, {
         organizationId: ctx.organizationId,
@@ -1011,7 +1083,7 @@ export async function syncTeamsFromContracts(
       changed++;
     };
     // Demande d'une personne : son erreur lui est rendue. Passage quotidien : les autres salariés sont traités.
-    if (scope.daily) await suite.essayer(`salarié ${r.id}`, change);
+    if (scope.daily) await suite.essayer(`salarié ${r.id}`, change, r.organizationId);
     else await change();
   }
   suite.conclure();
@@ -1312,6 +1384,15 @@ export async function employeeDeletionBlockers(ctx: AccessContext, id: string, d
     },
     { count: () => count(schema.planningSignatures), label: (n) => `${pluriel(n, "signature")} de planning` },
     // C12-022 : ces preuves disparaissaient sans un mot avec la fiche (et un repas pris faisait échouer la suppression).
+    // C12-037 : sans cela, l'accident restait au registre sans son salarié.
+    {
+      count: () => count(schema.accidentRecords),
+      label: (n) => `${pluriel(n, "accident", "accidents")} du travail au registre`,
+    },
+    {
+      count: () => count(schema.registerEntries),
+      label: (n) => `${pluriel(n, "ligne")} au registre (équipement de protection remis)`,
+    },
     { count: () => count(schema.staffMeals), label: (n) => `${pluriel(n, "repas", "repas")} du personnel` },
     {
       count: () => count(schema.hygieneRuleSignatures),

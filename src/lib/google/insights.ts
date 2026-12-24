@@ -131,6 +131,13 @@ function addMetric(t: PerfTotals, metric: string, v: number) {
   t.interactions = t.calls + t.directions + t.website + t.bookings + t.menu;
 }
 
+/** Date de Google ({year, month, day}) en AAAA-MM-JJ, ou null si incomplète. */
+function isoDate(v: unknown): string | null {
+  const d = obj(v);
+  if (!d.year || !d.month || !d.day) return null;
+  return `${d.year}-${String(d.month).padStart(2, "0")}-${String(d.day).padStart(2, "0")}`;
+}
+
 /** Valeurs jour par jour (date ISO → métrique → valeur) entre deux jours inclus. */
 export async function fetchDailyMetrics(
   token: string,
@@ -155,13 +162,8 @@ export async function fetchDailyMetrics(
     for (const s of arr(multi.dailyMetricTimeSeries)) {
       const metric = String(s.dailyMetric ?? "");
       for (const dv of arr(obj(s.timeSeries).datedValues)) {
-        const d = obj(dv.date);
-        if (!d.year || !d.month || !d.day) continue;
-        out.push({
-          date: `${d.year}-${String(d.month).padStart(2, "0")}-${String(d.day).padStart(2, "0")}`,
-          metric,
-          value: num(dv.value),
-        });
+        const date = isoDate(dv.date);
+        if (date) out.push({ date, metric, value: num(dv.value) });
       }
     }
   return out;
@@ -219,6 +221,8 @@ export async function fetchFicheInfo(
   token: string,
   locationName: string,
   f: GoogleFetcher = defaultFetcher(),
+  /** Jour de Paris : un horaire exceptionnel déjà passé ne compte plus comme « rempli ». */
+  today = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(new Date()),
 ): Promise<FicheInfo> {
   const o = await get(token, `${GBP_INFO}/${locationId(locationName)}?readMask=${READ_MASK}`, f);
   const addr = obj(o.storefrontAddress);
@@ -258,7 +262,9 @@ export async function fetchFicheInfo(
     description: str(obj(o.profile).description),
     hours,
     openStatus: str(obj(o.openInfo).status),
-    hasSpecialHours: arr(obj(o.specialHours).specialHourPeriods).length > 0,
+    hasSpecialHours: arr(obj(o.specialHours).specialHourPeriods).some(
+      (p) => (isoDate(p.endDate) ?? isoDate(p.startDate) ?? "") >= today,
+    ),
     reviewUri: httpsUri(obj(o.metadata).newReviewUri),
     mapsUri: httpsUri(obj(o.metadata).mapsUri),
     week: open.length ? fromGoogleHours(o.regularHours) : null,
@@ -312,10 +318,10 @@ export async function fetchInsights(
   // Les premiers jours du mois, Google n'a pas encore publié le mois fini : le mois d'avant reste affiché, avec son nom.
   const latest = keywordHistory.filter((m) => m.keywords.length).at(-1);
   const keywords = (latest?.keywords ?? []).slice(0, 10);
-  const read = await fetchFicheInfo(token, locationName, f).catch(logged("insights", null));
+  const read = await fetchFicheInfo(token, locationName, f, today).catch(logged("insights", null));
   // Une coupure passagère n'efface pas la fiche déjà lue (horaires de la page publique, coordonnées).
   const info = read ?? prev?.info ?? null;
-  if (read) read.links = await fetchProfileLinks(token, locationName, f).catch(logged("insights", []));
+  if (read) read.links = await fetchProfileLinks(token, locationName, f, prev?.info?.links ?? []);
   return {
     fetchedAt: now.toISOString(),
     through,
@@ -331,7 +337,7 @@ export async function fetchInsights(
 
 /**
  * Recherches mois par mois (v0.677) : les mois plus anciens déjà relus dans l'instantané précédent sont repris tels quels, les autres
- * sont demandés à Google (6 appels la première fois, puis 1 seul : le dernier mois). Une erreur sur un mois le laisse absent : il sera
+ * sont demandés à Google (6 appels la première fois, puis 1 seul : le dernier mois). Une erreur sur un mois jamais lu le laisse absent : il sera
  * redemandé à la prochaine lecture, sans bloquer les autres.
  */
 async function keywordHistoryFor(
@@ -347,11 +353,13 @@ async function keywordHistoryFor(
     const month = addMonths(lastMonth, -n);
     const have = known.get(month);
     // Le dernier mois est relu à chaque fois : Google le complète encore quelques jours après sa fin.
-    if (have && month !== lastMonth) {
+    // Un mois resté vide a pu être lu avant sa publication : il est redemandé.
+    if (have?.length && month !== lastMonth) {
       out.push({ month, keywords: have });
       continue;
     }
-    const got = await fetchSearchKeywords(token, locationName, month, f, 30).catch(() => null);
+    // Une coupure n'efface pas ce qui était déjà lu pour ce mois.
+    const got = await fetchSearchKeywords(token, locationName, month, f, 30).catch(() => have ?? null);
     if (got) out.push({ month, keywords: got });
   }
   return out;
@@ -365,23 +373,29 @@ export const GBP_PLACE_ACTIONS = "https://mybusinessplaceactions.googleapis.com/
  * - Place Actions v1 : GET https://mybusinessplaceactions.googleapis.com/v1/locations/{id}/placeActionLinks → placeActionLinks[].uri
  *   (réservation, commande ; liens du restaurant ou de partenaires comme TheFork). API à activer dans le projet Google ;
  *   refusée ou absente : simplement moins de pages retrouvées.
- * Chaque lecture est indépendante : une erreur ne bloque pas l'autre.
+ * Chaque lecture est indépendante : une erreur ne bloque pas l'autre. Après une coupure passagère, les liens déjà connus
+ * (`known`) sont gardés jusqu'à la prochaine lecture complète.
  */
 export async function fetchProfileLinks(
   token: string,
   locationName: string,
   f: GoogleFetcher = defaultFetcher(),
+  known: string[] = [],
 ): Promise<string[]> {
   const id = locationId(locationName);
+  let cut = false;
+  const none = (e: unknown) => {
+    if (!(e instanceof GoogleError) || e.retryable) cut = true;
+    return {} as Record<string, unknown>;
+  };
   const [attrs, actions] = await Promise.all([
-    get(token, `${GBP_INFO}/${id}/attributes`, f).catch(() => ({}) as Record<string, unknown>),
-    get(token, `${GBP_PLACE_ACTIONS}/${id}/placeActionLinks?pageSize=100`, f).catch(
-      () => ({}) as Record<string, unknown>,
-    ),
+    get(token, `${GBP_INFO}/${id}/attributes`, f).catch(none),
+    get(token, `${GBP_PLACE_ACTIONS}/${id}/placeActionLinks?pageSize=100`, f).catch(none),
   ]);
   const uris = [
     ...arr(attrs.attributes).flatMap((a) => arr(a.uriValues).map((v) => v.uri)),
     ...arr(actions.placeActionLinks).map((l) => l.uri),
+    ...(cut ? known : []),
   ]
     .map(httpsUri)
     .filter((u): u is string => !!u);

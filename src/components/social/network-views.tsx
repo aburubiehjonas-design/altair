@@ -289,7 +289,7 @@ export async function NetworkHome({ s, network, sp }: { s: Session; network: Soc
                       hidden={{ id: p.id }}
                       submit="Écarter"
                       pending="…"
-                      confirm="Écarter cette publication ?"
+                      confirm="Écarter cette publication ? Elle ne partira pas. Ce qui est déjà en ligne y reste."
                       buttonClass={`${small} text-danger`}
                       className="space-y-0"
                     />

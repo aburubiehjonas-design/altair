@@ -57,6 +57,7 @@ describe("RG-15 : actions du journal en mots", () => {
       expect(moduleOfAction(`duerp.${a}`)).not.toBe("autres");
     }
     expect(describeAction("inconnu.truc")).toEqual({ label: "Action technique", known: false });
+    expect(describeAction("order_template.pause").label).toBe("Commande récurrente : mise en pause");
     expect(entityLabel("purchase_order")).toBe("Commande fournisseur");
     expect(entityLabel("zz_type")).toBe("zz_type");
   });

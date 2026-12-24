@@ -463,7 +463,8 @@ async function recheckUnlisted(
       const o = await pennylaneGet(token, `${k.path}/${encodeURIComponent(r.externalId)}`, {}, fetcher);
       const m = o && typeof o === "object" ? mapRecord(k.kind, o as Record<string, unknown>) : null;
       if (m?.externalId === r.externalId) {
-        await upsertRecords(c.organizationId, establishmentId, [m], new Date(), dbx);
+        if (!(await siTenue(c, dbx, (tx) => upsertRecords(c.organizationId, establishmentId, [m], new Date(), tx))))
+          return out;
         out.refreshed++;
       }
     } catch (e) {
@@ -476,8 +477,9 @@ async function recheckUnlisted(
         if (!ok) return out;
         controlled = true;
       }
-      if (invoice)
-        await dbx
+      const sortie = await siTenue(c, dbx, async (tx) => {
+        if (!invoice) return tx.delete(R).where(eq(R.id, r.id));
+        return tx
           .update(R)
           .set({
             paymentStatus: "unknown",
@@ -485,7 +487,8 @@ async function recheckUnlisted(
             syncedAt: new Date(),
           })
           .where(eq(R.id, r.id));
-      else await dbx.delete(R).where(eq(R.id, r.id));
+      });
+      if (!sortie) return out;
       out.removed.push(r.externalId);
     }
     if (!fetcher && process.env.ALTAIR_PENNYLANE_TRANSPORT !== "mock") await new Promise((ok) => setTimeout(ok, 220));
@@ -700,6 +703,18 @@ export async function savePennylaneToken(
   });
   const test = await testPennylane(ctx, establishmentId, dbx, fetcher);
   if (!test.ok) return { ...test, synced: null, background: false, kept: false };
+  // Une lecture commencée avec l'ancien jeton refuse celle-ci (C12-036) : le planificateur la reprend alors aussitôt.
+  await dbx
+    .update(schema.integrationConnections)
+    .set({ nextSyncAt: new Date() })
+    .where(
+      and(
+        eq(schema.integrationConnections.organizationId, ctx.organizationId),
+        eq(schema.integrationConnections.provider, PENNYLANE_PROVIDER),
+        eq(schema.integrationConnections.establishmentId, establishmentId),
+        eq(schema.integrationConnections.secretEnc, values.secretEnc),
+      ),
+    );
   // Audit Finance F-08 : la première lecture (toutes les pièces, lignes, catégories, PDF) peut dépasser la minute ;
   // elle continue seule après la réponse, pour ne jamais couper la page. Les tests l'attendent (fetcher fourni).
   if (fetcher || opts.wait || process.env.ALTAIR_PENNYLANE_TRANSPORT === "mock")
@@ -785,7 +800,6 @@ export async function testPennylane(
 }
 
 type Connection = typeof schema.integrationConnections.$inferSelect;
-type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
 
 /**
  * Lit les trois listes et met à jour la copie locale (insertion ou mise à jour par identifiant Pennylane).
@@ -861,15 +875,16 @@ export async function settleStoredPaid(
 }
 
 /**
- * Pennylane déconnecté pendant une lecture (audit 360° C12-017) : ce que la lecture a encore écrit après l'effacement est
- * retiré, comme promis à la déconnexion. Clé seulement remplacée : les pièces restent, la nouvelle connexion les relira.
+ * Écrit seulement si la connexion est encore celle du début de la lecture (C12-017, C12-036) : tenue jusqu'à la fin de
+ * l'écriture, une déconnexion attend puis efface tout. Rend false si elle a été coupée, ou reliée avec un autre jeton : sans
+ * cela, les factures d'une société déconnectée revenaient dans les comptes de la suivante.
  */
-async function oublierSiCoupee(tx: Tx, c: Connection, establishmentId: string) {
-  const IC = schema.integrationConnections,
-    R = schema.pennylaneRecords;
-  const [etat] = await tx.select({ secretEnc: IC.secretEnc }).from(IC).where(eq(IC.id, c.id)).for("update");
-  if (etat?.secretEnc) return;
-  await tx.delete(R).where(and(eq(R.organizationId, c.organizationId), eq(R.establishmentId, establishmentId)));
+async function siTenue(c: Connection, dbx: DB, ecrire: (tx: DB) => Promise<unknown>): Promise<boolean> {
+  return dbx.transaction(async (tx) => {
+    if (!(await connexionTenue(tx, c))) return false;
+    await ecrire(tx);
+    return true;
+  });
 }
 
 async function runPennylaneSyncLocked(
@@ -899,8 +914,9 @@ async function runPennylaneSyncLocked(
   const cfg0 = (c.publicConfig ?? {}) as PennylaneConfig;
   // F-18 : après une lecture complète réussie, seules les pièces des 400 derniers jours sont relues.
   const since = cfg0.fullSyncAt ? addDays(parisDay(now), -CATEGORY_SYNC_DAYS) : null;
+  let coupee = false;
   for (const k of PENNYLANE_KINDS) {
-    if (fatal) break;
+    if (fatal || coupee) break;
     if (only && !only.includes(k.kind)) continue;
     try {
       const { items, truncated } = await pennylaneList(
@@ -911,7 +927,8 @@ async function runPennylaneSyncLocked(
       );
       const rows = items.map((o) => mapRecord(k.kind, o)).filter((r) => r !== null);
       const at = new Date();
-      await upsertRecords(c.organizationId, establishmentId, rows, at, dbx);
+      coupee = !(await siTenue(c, dbx, (tx) => upsertRecords(c.organizationId, establishmentId, rows, at, tx)));
+      if (coupee) break;
       const re = await recheckUnlisted(
         c,
         establishmentId,
@@ -937,6 +954,8 @@ async function runPennylaneSyncLocked(
       }
     }
   }
+  // Le reste serait lu pour rien ; la nouvelle connexion, s'il y en a une, a sa propre lecture.
+  if (coupee) return result;
   // Pièces anciennes que la lecture partielle (F-18, 400 derniers jours) ne relit plus : leur état « payée » est recalculé
   // depuis la pièce gardée, pour que « payée hors Pennylane » et « paiement trouvé » ne restent jamais à payer (19/12/2026).
   if (!fatal) await settleStoredPaid(c.organizationId, establishmentId, dbx);
@@ -994,10 +1013,7 @@ async function runPennylaneSyncLocked(
   const gardee = await dbx.transaction(async (tx) => {
     // Configuration relue au moment d'écrire : un diagnostic ou une écriture a pu la compléter pendant la lecture.
     const fresh = await connexionTenue(tx, c);
-    if (!fresh) {
-      await oublierSiCoupee(tx, c, establishmentId);
-      return false;
-    }
+    if (!fresh) return false;
     await tx
       .update(schema.integrationConnections)
       .set({

@@ -2,6 +2,7 @@
 import { and, between, eq, inArray, notInArray, sql } from "drizzle-orm";
 import { db, schema } from "@/lib/db/pool";
 import { assertPermission, hasPermission } from "@/lib/auth/permissions";
+import { demandeNouveaux } from "@/lib/ialtair/precision";
 import { pluriel } from "@/lib/format/pluriel";
 import type { Bloc } from "@/lib/ialtair/reponse";
 import { CONTRACT_KINDS } from "@/lib/team/hr";
@@ -34,15 +35,19 @@ export const anciennete: Reponseur = async (d) => {
   const lus = tous
     .filter((x) => x.hiredOn && x.hiredOn <= d.today && (!cites.length || cites.includes(x.employee)))
     .sort((a, b) => a.hiredOn!.localeCompare(b.hiredOn!));
+  const nouveaux = !cites.length && demandeNouveaux(d.texte);
+  if (nouveaux) lus.reverse();
   const un = lus[0];
   const sans = tous.filter((x) => !x.hiredOn).length;
   return blocChiffres("equipe_jour", d, null, {
-    titre: "Ancienneté",
+    titre: nouveaux ? "Dernières embauches" : "Ancienneté",
     texte: !un
       ? "Aucune date d'embauche n'est connue."
       : cites.length
         ? `${nomDe(un.employee)} est dans l'équipe depuis le ${frDate(un.hiredOn!)}.`
-        : `Le plus ancien contrat est celui de ${nomDe(un.employee)}, depuis le ${frDate(un.hiredOn!)}.`,
+        : nouveaux
+          ? `La dernière personne embauchée est ${nomDe(un.employee)}, le ${frDate(un.hiredOn!)}.`
+          : `Le plus ancien contrat est celui de ${nomDe(un.employee)}, depuis le ${frDate(un.hiredOn!)}.`,
     chiffres: [],
     certitude: un ? (sans ? "partielle" : "sure") : "absente",
     sources: ["Équipe › contrats"],
