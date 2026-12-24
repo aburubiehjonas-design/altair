@@ -1,6 +1,6 @@
 # Feuille de route
 
-**24/12/2026 (v0.1357)** : Aide, audit 360°, tour 26 : 6 guides, nouveautés 0.1290 à 0.1314 relues.
+**24/12/2026 (v0.1340)** : Aide, audit 360°, tour 26 : 6 guides, nouveautés 0.1290 à 0.1314 relues.
 
 **24/12/2026 (v0.1312)** : Aide, audit 360°, tour 25 : 13 guides et une trentaine de questions sur les nouveautés 0.1264 à 0.1289.
 
