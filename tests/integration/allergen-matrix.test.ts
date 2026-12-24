@@ -184,6 +184,12 @@ describe("matrice des allergènes", () => {
       unverified: true,
     });
   });
+  it("C01-098 : un plat sans prix de vente est nommé à l'équipe, jamais passé sous silence", async () => {
+    await saveRecipe(A.ctx, null, { name: "Suggestion du soir", course: "plat", portions: "1", lines: [] });
+    const r = await haccpAllergens(A.ctx);
+    expect(r.unpriced).toEqual(["Suggestion du soir"]);
+    expect(r.dishes.map((d) => d.name)).not.toContain("Suggestion du soir");
+  });
   it("le dossier HACCP contient la rubrique allergènes et compte les plats à compléter", async () => {
     const all = (await haccpAllergens(A.ctx)).dishes;
     const r = await haccpDossier(A.ctx, est, { from: "2026-12-01", to: "2026-12-13" });
