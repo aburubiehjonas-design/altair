@@ -125,7 +125,11 @@ export function GroupRequest({
       </div>
       <p className="text-xs text-muted">
         Vos coordonnées servent uniquement à répondre à cette demande avec {info.restaurant}. Aucune publicité sans
-        votre accord.
+        votre accord. Vos droits :{" "}
+        <a href="/confidentialite#clients" className="underline" target="_blank" rel="noopener">
+          confidentialité
+        </a>
+        .
       </p>
       {state.status === "error" && (
         <p role="alert" className="rounded-tile border border-danger/25 bg-danger/8 px-4 py-3 text-sm text-danger">

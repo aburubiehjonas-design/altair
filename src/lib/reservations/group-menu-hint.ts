@@ -33,3 +33,10 @@ export function menuHint(m: PublicMenu): string {
     .filter(Boolean)
     .join(" · ");
 }
+
+/** « de 10 à 40 personnes », « à partir de 10 personnes » : une borne absente ne donne plus « 10 à plus de » (C04-119). */
+export function guestsRange(min: number | null, max: number | null): string {
+  if (min && max) return min === max ? `pour ${min} personnes` : `pour ${min} à ${max} personnes`;
+  if (min) return `à partir de ${min} personnes`;
+  return `pour ${max} personnes au plus`;
+}

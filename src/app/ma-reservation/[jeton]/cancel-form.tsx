@@ -6,15 +6,7 @@ import { cancelAction, type CancelState } from "./actions";
 
 const IDLE: CancelState = { status: "idle", message: null };
 
-export function CancelForm({
-  token,
-  deadline,
-  hasEmail,
-}: {
-  token: string;
-  deadline: string | null;
-  hasEmail: boolean;
-}) {
+export function CancelForm({ token, deadline }: { token: string; deadline: string | null }) {
   const [state, action, pending] = useActionState(sansCoupure(cancelAction), IDLE);
   const [sure, setSure] = useState(false);
   if (state.status === "done") {
@@ -25,7 +17,7 @@ export function CancelForm({
         data-cancel-done
       >
         Votre réservation est annulée. Merci de nous avoir prévenus : la table pourra profiter à d&apos;autres clients.
-        {hasEmail && " Un e-mail de confirmation vous est envoyé."}
+        {state.emailed && " Un e-mail de confirmation vous est envoyé."}
       </p>
     );
   }

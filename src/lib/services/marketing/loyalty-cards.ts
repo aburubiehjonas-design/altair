@@ -31,7 +31,7 @@ import type { PassUpdates } from "@/lib/wallet/apple";
 import { updateObject } from "@/lib/wallet/google";
 import type { WalletCard } from "@/lib/wallet/card";
 import { siteUrl } from "@/lib/site/url";
-import { enqueueMail } from "@/lib/services/core/mail";
+import { activeMailConfig, enqueueMail } from "@/lib/services/core/mail";
 
 /** Pas deux tampons sur la même carte en moins de 2 heures (double scan). */
 export const STAMP_GAP_MINUTES = 120;
@@ -99,6 +99,24 @@ export type SignupResult = { card: string | null };
 export const CARD_LINK_MAIL_KIND = "carte_fidelite_lien";
 export const EXISTING_CUSTOMER_MESSAGE =
   "Vous avez déjà une fiche chez ce restaurant. Si une adresse e-mail y figure, le lien de votre carte vient d'y être envoyé ; sinon, demandez votre carte à l'équipe, elle l'ouvre en un instant.";
+export const EXISTING_CUSTOMER_NO_MAIL =
+  "Vous avez déjà une fiche chez ce restaurant. Demandez votre carte à l'équipe, elle l'ouvre en un instant.";
+
+/**
+ * Réponse à un client déjà connu, la même quelle que soit sa fiche. Un e-mail n'est annoncé que si le restaurant a une boîte
+ * d'envoi (C04-117) ; l'organisation sert à faire partir le lien tout de suite.
+ */
+export async function existingCustomerReply(code: string, dbx: DB = defaultDb) {
+  return withoutTenant(async () => {
+    const r = await programBySignup(code, dbx);
+    if (!r) return { message: EXISTING_CUSTOMER_NO_MAIL, organizationId: null };
+    const mails = !!(await activeMailConfig(r.p.organizationId, dbx));
+    return {
+      message: mails ? EXISTING_CUSTOMER_MESSAGE : EXISTING_CUSTOMER_NO_MAIL,
+      organizationId: mails ? r.p.organizationId : null,
+    };
+  });
+}
 
 export const signupSchema = z
   .object({

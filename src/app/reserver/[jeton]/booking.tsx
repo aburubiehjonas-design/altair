@@ -13,6 +13,7 @@ type Info = {
   lastDay: string;
   autoConfirm: boolean;
   whatsapp?: string | null;
+  mails: boolean;
 };
 const frDay = (d: string) =>
   new Date(`${d}T12:00:00Z`).toLocaleDateString("fr-FR", {
@@ -75,8 +76,10 @@ export function PublicBooking({ token, info, via = null }: { token: string; info
         </p>
         <p className="text-muted">
           {state.confirmed
-            ? "À bientôt ! Une confirmation vous est envoyée par e-mail si vous l'avez indiqué."
-            : "Le restaurant vous confirme votre table très vite (par téléphone ou par e-mail)."}
+            ? state.emailed
+              ? "À bientôt ! Une confirmation vous est envoyée par e-mail."
+              : "À bientôt ! Aucun e-mail ne vous est envoyé : gardez le lien ci-dessous."
+            : `Le restaurant vous confirme votre table très vite, par téléphone${state.emailed ? " ou par e-mail" : ""}.`}
         </p>
         {state.manage && (
           <p>
@@ -233,7 +236,7 @@ export function PublicBooking({ token, info, via = null }: { token: string; info
             <Input id="bk-phone" name="phone" type="tel" required autoComplete="tel" />
           </div>
           <div>
-            <Label htmlFor="bk-email">E-mail (pour recevoir la confirmation)</Label>
+            <Label htmlFor="bk-email">{info.mails ? "E-mail (pour recevoir la confirmation)" : "E-mail"}</Label>
             <Input id="bk-email" name="email" type="email" autoComplete="email" />
           </div>
           <div>

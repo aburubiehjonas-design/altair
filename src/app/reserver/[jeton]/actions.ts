@@ -48,6 +48,8 @@ export type BookState = {
   status: "idle" | "done" | "error";
   message: string | null;
   confirmed?: boolean;
+  /** Un e-mail part vraiment (adresse donnée et boîte d'envoi reliée). */
+  emailed?: boolean;
   /** Page personnelle du client (voir, annuler) : donnée aussi à celui qui n'a pas laissé d'e-mail. */
   manage?: string;
 };
@@ -82,6 +84,7 @@ export async function bookAction(_p: BookState, f: FormData): Promise<BookState>
       status: "done",
       message: null,
       confirmed: r.status === "confirmee",
+      emailed: r.emailed,
       manage: `/ma-reservation/${r.manageToken}`,
     };
   } catch (e) {
