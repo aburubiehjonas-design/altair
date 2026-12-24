@@ -10,6 +10,7 @@ import { hasPermission } from "@/lib/auth/permissions";
 import {
   Money,
   PROFIT_COMPARE_MODES,
+  chargesWithoutSales,
   comparisonPeriod,
   explainProfit,
   PROFIT_DISCLAIMER,
@@ -244,6 +245,7 @@ export default async function ProfitPage({
     `/finance/benefice?${new URLSearchParams({ e: scope.selection, from: scope.period.from, to: scope.period.to, maille: granularity, cmp: compare, ...(hourDate ? { jour: hourDate } : {}), ...over })}`;
   const cmpLabel = PROFIT_COMPARE_MODES.find((m) => m.code === compare)!;
   const t = data?.total;
+  const idle = data ? chargesWithoutSales(data.rows, data.total.line, granularity) : null;
   // C-02 (audit 21/12) : achats bien plus bas que sur la période comparée = factures pas encore arrivées.
   const abs = (v: string | null) => (v ? v.replace(/^-/, "") : null);
   const gap =
@@ -455,7 +457,7 @@ export default async function ProfitPage({
                 {PROFIT_GRANULARITIES.find((g) => g.code === granularity)!.label} par{" "}
                 {granularity === "day" ? "jour" : granularity === "week" ? "semaine" : "mois"}
                 {data.comparePeriod && (
-                  <span className="font-normal text-muted"> · comparé : {cmpLabel.label.toLowerCase()}</span>
+                  <span className="font-normal text-muted"> · comparé&nbsp;: {cmpLabel.label.toLowerCase()}</span>
                 )}
               </CardTitle>
               <PhoneFold label="Voir le tableau détaillé">
@@ -519,6 +521,11 @@ export default async function ProfitPage({
                   }}
                 />
               </PhoneFold>
+              {idle && (
+                <p className="mt-3 text-xs text-muted" data-idle-charges>
+                  {idle}
+                </p>
+              )}
             </Card>
           )}
 
