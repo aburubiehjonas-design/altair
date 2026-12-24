@@ -111,6 +111,10 @@ describe("pré-bilan de l'exercice (FIN-PREBILAN-001)", () => {
     expect(short.ok).toBe(false);
     expect(short.text).toMatch(/nov/i);
     expect(short.text).not.toMatch(/mars/i);
+    // Dernière vente le 10 novembre : la fin de l'exercice manque (C19-138).
+    const late = p.checks.find((c) => c.text.startsWith("Ventes à vérifier"))!;
+    expect(late.ok).toBe(false);
+    expect(late.text).toContain("Dernière vente reçue le 10/11/2026");
     // FIN-018 : méthode de valorisation du stock final signalée (dernier prix : à revoir ; CUMP : à confirmer).
     expect(p.checks.find((c) => c.text.startsWith("Stock valorisé"))).toMatchObject({ ok: false });
     await setValuationMethod(A.ctx, "cump");
