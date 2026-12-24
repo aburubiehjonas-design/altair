@@ -97,7 +97,10 @@ Aucun écran ni service ne l'appelle encore ; aucune donnée déplacée. Prochai
 - Toute création faite par une personne passe par `dejaSaisi` (`src/lib/services/core/double-geste.ts`) avant l'insertion : même personne, mêmes valeurs, moins de 60 secondes = la ligne déjà enregistrée est rendue. Un fichier joint différent compte comme une autre saisie.
 - Table dont la suppression garde la ligne : ajouter `deletedAt: null` (ou `archivedAt`, `endedOn`, le statut attendu) aux valeurs comparées, sinon une saisie supprimée puis refaite aussitôt est perdue (C12-025).
 - Une action qui crée plusieurs lignes ou envoie un message utilise `uneSeuleFois` (`src/lib/web/une-seule-fois.ts`) avec `uneFois` sur le formulaire.
-- Tests : `double-geste-rh`, `double-geste-gestion`, `envois-uniques`.
+- Le fichier lui-même fait partie des valeurs comparées, pas seulement son type ou son nom (C12-034).
+- Une saisie qui ressemble sans être identique ne rend jamais l'ancienne ligne en silence : ajouter ce qui manque, ou refuser en le disant (`createEmployee`, `recordIntervention`).
+- Mouvements qui s'annulent (+1, −1, +1) : cinquième argument `dernierDe`.
+- Tests : `double-geste-rh`, `double-geste-gestion`, `envois-uniques`, `contre-audit-base-code`.
 
 ## 10. Sous-requête dans un champ de `.select()` (C12-016)
 
@@ -142,3 +145,14 @@ Sur une seule table sans jointure, Drizzle retire le nom de la table des colonne
 - Rapprocher deux longues listes passe par un index en mémoire (`indexInvoices`), jamais par un `filter` de l'une pour chaque ligne
   de l'autre.
 - `loadtest/gros-restaurant.sql` crée un restaurant fictif de trois ans pour mesurer.
+
+## 16. Une lecture dont la connexion change en route (C12-036)
+
+- Chaque écriture d'une lecture longue vérifie la connexion dans la même transaction (`connexionTenue`), et s'arrête si elle a été
+  coupée ou reliée avec un autre accès. Nettoyer après coup ne suffit pas : l'autre société est peut-être déjà reliée.
+- Après une nouvelle clé, `nextSyncAt` vaut maintenant : si la première lecture est refusée, le planificateur la reprend.
+
+## 17. Tâche automatique sur plusieurs éléments d'un même restaurant (C12-035)
+
+- `suite.essayer(quoi, run, restaurant)` : donner le restaurant, sinon vingt documents en échec chez un seul arrêtent tous les autres.
+- Après un échec, attendre avant de refaire la passe : jamais à chaque minute.

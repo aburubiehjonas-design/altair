@@ -490,7 +490,12 @@ export async function adjustLoyaltyChecked(
       createdBy: ctx.userId,
     };
     await unSeulGeste(tx, `fidelite:${v.customerId}`);
-    const deja = uneFois && (await dejaSaisi(tx, schema.loyaltyEvents, `fidelite:${v.customerId}`, saisie));
+    const deja =
+      uneFois &&
+      (await dejaSaisi(tx, schema.loyaltyEvents, `fidelite:${v.customerId}`, saisie, {
+        organizationId: ctx.organizationId,
+        customerId: v.customerId,
+      }));
     const p = await activeProgramFor(ctx, v.establishmentId, tx);
     await customerFor(ctx, v.customerId, v.establishmentId, tx);
     const x = (await counts(ctx.organizationId, p, today, [v.customerId], tx)).get(v.customerId) ?? {

@@ -6,6 +6,7 @@
  *
  * Réseau : API publique sans clé (data.economie.gouv.fr). Jamais appelée pendant les tests sans lecture simulée fournie.
  */
+import { chacun } from "@/lib/ops/chacun";
 import { and, desc, eq, gte, inArray, isNotNull, isNull, or, sql } from "drizzle-orm";
 import { contient } from "@/lib/db/contient";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
@@ -206,9 +207,9 @@ export async function matchRecallsForAll(
     );
   let opened = 0;
   if (!recent.length) return { opened, checked: 0 };
-  for (const e of ests) {
+  const croiser = async (e: (typeof ests)[number]) => {
     const products = await establishmentProducts(dbx, e.org, e.id, now);
-    if (!products.length) continue;
+    if (!products.length) return;
     for (const r of recent) {
       const m = matchRecall(r, products);
       if (!m) continue;
@@ -240,11 +241,20 @@ export async function matchRecallsForAll(
       });
       opened++;
     }
+  };
+  if (only) {
+    // Demande d'une personne : son erreur lui est rendue.
+    for (const e of ests) await croiser(e);
+  } else {
+    // Un restaurant en échec ne prive pas les suivants d'un rappel de produit (C12-038).
+    const suite = chacun("rappels de produits");
+    for (const e of ests) await suite.essayer(`établissement ${e.id}`, () => croiser(e));
+    suite.conclure();
   }
   return { opened, checked: recent.length };
 }
 
-/** Passe du planificateur : lecture au plus une fois toutes les 20 h (après 6 h), puis croisement. Ne lève jamais. */
+/** Passe du planificateur : lecture au plus une fois toutes les 20 h (après 6 h), puis croisement. RappelConso injoignable : noté, le croisement a lieu. */
 export async function runRecallWatch(
   now = new Date(),
   opts: { fetchImpl?: Fetch; hour?: number; force?: boolean } = {},
@@ -274,12 +284,8 @@ export async function runRecallWatch(
     }
   }
   // Le croisement tourne à chaque passe : une étiquette photographiée aujourd'hui est comparée aux rappels déjà connus.
-  let opened = 0;
-  try {
-    opened = (await matchRecallsForAll(now, dbx)).opened;
-  } catch (e) {
-    console.error("[rappelconso] croisement", e);
-  }
+  // Un échec remonte au planificateur, donc à la supervision (C12-038) : il restait dans le journal du serveur.
+  const { opened } = await matchRecallsForAll(now, dbx);
   return { fetched, opened };
 }
 

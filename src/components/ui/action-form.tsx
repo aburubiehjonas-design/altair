@@ -31,6 +31,7 @@ export function ActionForm({
 }: {
   action: (s: FormState, f: FormData) => Promise<FormState>;
   children?: ReactNode;
+  /** `null` : lecture seule, les champs restent visibles mais rien ne s'envoie. */
   submit: ReactNode;
   pending?: string;
   reset?: boolean;
@@ -84,16 +85,18 @@ export function ActionForm({
     >
       {hidden && Object.entries(hidden).map(([k, v]) => <input key={k} type="hidden" name={k} value={v} />)}
       {children}
-      <button
-        type="submit"
-        disabled={p}
-        className={
-          buttonClass ??
-          "inline-flex min-h-10 pointer-coarse:min-h-12 py-1 items-center justify-center rounded-btn bg-accent shadow-accent px-4 text-sm font-semibold text-white hover:bg-accent-strong disabled:opacity-50"
-        }
-      >
-        {p ? pending : submit}
-      </button>
+      {submit !== null && (
+        <button
+          type="submit"
+          disabled={p}
+          className={
+            buttonClass ??
+            "inline-flex min-h-10 pointer-coarse:min-h-12 py-1 items-center justify-center rounded-btn bg-accent shadow-accent px-4 text-sm font-semibold text-white hover:bg-accent-strong disabled:opacity-50"
+          }
+        >
+          {p ? pending : submit}
+        </button>
+      )}
       <div aria-live="polite" ref={live}>
         {s.message && <Alert tone={s.status === "success" ? "success" : "danger"} title={s.message} />}
         {s.link && <CopyLink url={s.link} label={s.linkLabel ?? undefined} />}

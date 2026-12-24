@@ -521,7 +521,8 @@ export async function addHourBankCorrection(
       reason,
       createdBy: ctx.userId,
     };
-    if (await dejaSaisi(tx, schema.hourBankAdjustments, `bande_heures:${input.employeeId}`, saisie)) return;
+    const suite = { employeeId: input.employeeId, establishmentId: input.establishmentId };
+    if (await dejaSaisi(tx, schema.hourBankAdjustments, `bande_heures:${input.employeeId}`, saisie, suite)) return;
     const [row] = await tx.insert(schema.hourBankAdjustments).values(saisie).returning();
     await writeAudit(tx, {
       organizationId: ctx.organizationId,

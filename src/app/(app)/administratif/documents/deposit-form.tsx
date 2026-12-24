@@ -43,16 +43,11 @@ export function DepositForm({
   const [several, setSeveral] = useState<File[]>([]);
   const [merging, setMerging] = useState(false);
   const live = useRef<HTMLDivElement>(null);
-  const [lit, startReading] = useTransition();
-  // Lire un scan prend plusieurs secondes : la personne peut remplir elle-même, la lecture en cours ne touche alors plus à rien.
-  const [skipped, setSkipped] = useState(false);
-  const turn = useRef(0);
-  const reading = lit && !skipped;
+  const [reading, startReading] = useTransition();
   const chosen = pieces.find((p) => p.code === piece);
   const pick = (first = true) =>
     startReading(async () => {
       const el = input.current;
-      const mine = ++turn.current;
       setWarn(null);
       if (!el?.files?.[0]) return setFile(null);
       // Assez net pour lire un papier au format A4.
@@ -64,7 +59,6 @@ export function DepositForm({
       // Trop lourd ou vide : pas de lecture, le message vient à l'enregistrement.
       const refused = formulaireRefuse(data);
       const g = refused ? null : await readDocumentAction(data).catch(() => null);
-      if (mine !== turn.current) return;
       setWarn(
         refused ??
           (!g?.duplicate
@@ -85,7 +79,6 @@ export function DepositForm({
     dt.items.add(f);
     input.current.files = dt.files;
     setPages(from);
-    setSkipped(false);
     // Page ajoutée : le document est déjà nommé et daté, une nouvelle lecture ferait attendre et effacerait la saisie.
     if (from.length > 1 && pages.length > 0) {
       setWarn(null);
@@ -228,25 +221,9 @@ export function DepositForm({
         </div>
       )}
       {(reading || merging) && (
-        <div className="mt-2 flex flex-wrap items-center gap-x-3">
-          <p role="status" className="text-sm text-muted">
-            {merging ? "Les photos sont réunies en un seul document…" : "Lecture du document…"}
-          </p>
-          {file && !merging && (
-            <button
-              type="button"
-              className="min-h-11 text-sm font-semibold text-accent hover:underline"
-              onClick={() => {
-                turn.current++;
-                setFound(false);
-                setDates(EMPTY);
-                setSkipped(true);
-              }}
-            >
-              Remplir sans attendre
-            </button>
-          )}
-        </div>
+        <p role="status" className="mt-2 text-sm text-muted">
+          {merging ? "Les photos sont réunies en un seul document…" : "Lecture du document…"}
+        </p>
       )}
       {file && !reading && (
         <div className="mt-3 rounded-[var(--radius-card)] border border-border bg-surface p-4" data-deposit-confirm>
