@@ -152,6 +152,7 @@
 - [x] AltairPDF, durées et réglages (v0.1041) : vérification et mise en image des scans accélérées, Word de plus de 300 pages, papier gris ou granuleux, mots non trouvés annoncés.
 - [x] AltairPDF, Excel et écritures (v0.1078) : traits des tableaux lus à l'image, relevés espacés, variantes de téléphone, date et montant dans « Caviarder », documents piégés essayés.
 - [x] AltairPDF, Word modifiable (v0.1110) : tableaux, paragraphes, titres et images, pages remises droites.
+- [x] AltairPDF, noms étrangers (v0.1323) : ß, ł, ø reconnus par « Caviarder », nom écrit dans l'autre sens signalé.
 - [x] AltairPDF, tableaux, images et sommaires (v0.1275) : montants à la française, colonnes élargies, diapositives masquées dites, PNG incomplets sans blocage, liens internes gardés, signature perdue dite.
 - [x] AltairPDF, protections et Excel (v0.1253) : restrictions gardées par « Réparer », mot de passe perdu signalé, feuilles masquées, CSV, images détourées, totaux de facture en colonne ; « Réparer » refait les PDF protégés abîmés, pages sans format acceptées, fichiers vides refusés clairement.
 - [x] AltairPDF, numérotation et tickets (v0.1209) : pages et premier numéro au choix, place déjà prise signalée, totaux en colonnes, tableaux de TVA, prix TTC, changements d'aspect dans le rapport de « Comparer ».
