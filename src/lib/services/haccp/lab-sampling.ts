@@ -4,7 +4,7 @@
  * Un passage n'est jamais effacé : il s'annule avec un motif ; seul le résultat se complète quand le rapport arrive.
  */
 import { estAdresseMail } from "@/lib/format/adresse-mail";
-import { and, asc, desc, eq, gte, inArray, isNull, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
@@ -14,6 +14,7 @@ import { HaccpError } from "@/lib/haccp/errors";
 import { sniffMime } from "@/lib/services/team/employee-space";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
+import { nextContractVisit } from "@/lib/haccp/contrat-passages";
 import { isCalendarDay } from "@/lib/format/date-heure";
 import { motifSaisi } from "@/lib/format/motif";
 
@@ -105,6 +106,8 @@ export async function saveLabContract(
           and(eq(C.id, id), eq(C.organizationId, ctx.organizationId), eq(C.establishmentId, data.establishmentId)),
         );
       if (!before) throw new HaccpError("Contrat introuvable.", { code: "introuvable" });
+      // Écran resté ouvert pendant un changement de prestataire : la modification partait dans l'ancien contrat, sans le dire.
+      if (before.archivedAt) throw new HaccpError("Ce contrat a été remplacé depuis. Rechargez la page.");
       const [after] = await tx
         .update(C)
         .set({ ...data, updatedAt: new Date() })
@@ -441,17 +444,7 @@ export async function readLabDocument(ctx: AccessContext, docId: string, dbx: DB
   return { bytes: d.data, mime: d.mime, name: d.name };
 }
 
-/** Prochain passage prévu : dernier passage (ou début du contrat) + 365 / passages par an. */
-export function nextLabVisitDue(
-  lastVisitOn: string | null,
-  startsOn: string | null,
-  visitsPerYear: number | null,
-): string | null {
-  if (!visitsPerYear) return null;
-  const base = lastVisitOn ?? startsOn;
-  if (!base) return null;
-  return addDays(base, Math.round(365 / visitsPerYear));
-}
+export { nextContractVisit as nextLabVisitDue } from "@/lib/haccp/contrat-passages";
 
 export async function labOverview(ctx: AccessContext, establishmentId: string, now = new Date(), dbx: DB = defaultDb) {
   assertPermission(ctx, "haccp.view");
@@ -475,9 +468,23 @@ export async function labOverview(ctx: AccessContext, establishmentId: string, n
       ),
     )
     .orderBy(desc(V.visitOn), desc(V.createdAt));
-  const ids = visits.map((x) => x.v.id);
+  const former = await dbx
+    .select({
+      id: C.id,
+      providerName: C.providerName,
+      startsOn: C.startsOn,
+      endsOn: C.endsOn,
+      archivedAt: C.archivedAt,
+    })
+    .from(C)
+    .where(
+      and(eq(C.organizationId, ctx.organizationId), eq(C.establishmentId, establishmentId), isNotNull(C.archivedAt)),
+    )
+    .orderBy(desc(C.archivedAt));
+  const ids = visits.map((x) => x.v.id),
+    contractIds = [...(c ? [c.id] : []), ...former.map((x) => x.id)];
   const docs =
-    c || ids.length
+    contractIds.length || ids.length
       ? await dbx
           .select({ id: D.id, contractId: D.contractId, visitId: D.visitId, mime: D.mime, name: D.fileName })
           .from(D)
@@ -485,7 +492,10 @@ export async function labOverview(ctx: AccessContext, establishmentId: string, n
             and(
               eq(D.organizationId, ctx.organizationId),
               isNull(D.removedAt),
-              or(c ? eq(D.contractId, c.id) : sql`false`, ids.length ? inArray(D.visitId, ids) : sql`false`),
+              or(
+                contractIds.length ? inArray(D.contractId, contractIds) : sql`false`,
+                ids.length ? inArray(D.visitId, ids) : sql`false`,
+              ),
             ),
           )
           .orderBy(asc(D.createdAt), asc(D.id))
@@ -496,9 +506,10 @@ export async function labOverview(ctx: AccessContext, establishmentId: string, n
     by.set(k, [...(by.get(k) ?? []), { id: d.id, mime: d.mime, name: d.name }]);
   }
   const live = visits.filter((x) => !x.v.cancelledAt);
-  const due = c ? nextLabVisitDue(live[0]?.v.visitOn ?? null, c.startsOn, c.visitsPerYear) : null;
+  const due = c ? nextContractVisit(live[0]?.v.visitOn ?? null, c.startsOn, c.visitsPerYear) : null;
   return {
     contract: c ? { ...c, documents: by.get(c.id) ?? [] } : null,
+    formerContracts: former.map((x) => ({ ...x, documents: by.get(x.id) ?? [] })),
     visits: visits.map(({ v, by: name }) => ({ ...v, recordedByName: name, documents: by.get(v.id) ?? [] })),
     nextDue: due,
     late: !!due && due < today,

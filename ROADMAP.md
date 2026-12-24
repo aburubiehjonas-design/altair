@@ -1,5 +1,7 @@
 # Feuille de route
 
+**24/12/2026 (v0.1292)** : HACCP, audit 360°, tours 17 et 18 : changement de prestataire sans réécrire les visites passées, lot rappelé livré plus tard signalé, retards de nettoyage et écarts plus justes.
+
 **24/12/2026 (v0.1255)** : Registre de sécurité (audit 360°, chantier 06, tour 16) : accident corrigé sans tout ressaisir, moyen de secours retiré par erreur remis.
 
 **24/12/2026 (v0.1221)** : Google : lien de réservation toujours à jour dans les actualités, réglages à plusieurs sans écrasement, fiche refusée dite « En erreur » dans Connexions.

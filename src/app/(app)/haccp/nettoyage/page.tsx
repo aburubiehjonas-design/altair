@@ -93,7 +93,7 @@ export default async function CleaningPage({
                     frequency: cleaningFrequencyLabel(t.frequency),
                     due: t.due,
                     late: t.late,
-                    dueBy: t.limit,
+                    dueBy: t.due ? t.limit : t.dueBy,
                     last: t.lastDoneAt ? `${fmtDateTime(t.lastDoneAt)} par ${t.lastBy}` : null,
                   })),
                 }))}

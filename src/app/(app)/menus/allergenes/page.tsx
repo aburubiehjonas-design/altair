@@ -236,6 +236,7 @@ export default async function AllergenMatrixPage({
                 <ul className="grid gap-1 sm:grid-cols-2">
                   {dishes.map((d) => (
                     <li key={d.id}>
+                      <input type="hidden" name="liste" value={d.id} />
                       <label className="flex min-h-11 items-center gap-2 text-sm">
                         <input
                           type="checkbox"

@@ -93,4 +93,15 @@ describe("prélèvements laboratoire (v0.252)", () => {
     await expect(addLabDocuments(staff, "rapport", v.id, [{ bytes: jpeg }])).rejects.toThrow(/annulé/);
     await expect(labOverview(B.ctx, est, now)).rejects.toThrow();
   });
+
+  it("C01-158 : changer de laboratoire garde l'ancien contrat, consultable et figé", async () => {
+    const { contract: old } = await labOverview(A.ctx, est, now);
+    const next = await saveLabContract(A.ctx, null, { establishmentId: est, providerName: "Labo Deux" });
+    const o = await labOverview(A.ctx, est, now);
+    expect(o.contract?.id).toBe(next.id);
+    expect(o.formerContracts.map((x) => [x.id, x.documents.length])).toEqual([[old!.id, old!.documents.length]]);
+    await expect(
+      saveLabContract(A.ctx, old!.id, { establishmentId: est, providerName: "Écran resté ouvert" }),
+    ).rejects.toThrow(/remplacé/);
+  });
 });

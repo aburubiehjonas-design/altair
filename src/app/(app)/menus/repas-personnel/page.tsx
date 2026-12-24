@@ -13,6 +13,7 @@ import {
   staffMealRecap,
 } from "@/lib/services/haccp/staff-meals";
 import { getPayrollParameters } from "@/lib/services/team/payroll-cost";
+import { mealValueFor } from "@/lib/team/meal-value";
 import { todayParis } from "@/lib/web/scope";
 import { Alert, Badge, Card, CardTitle, EmptyState, PageHeader, tableClass } from "@/components/ui/primitives";
 import { loadScope } from "../../scope-data";
@@ -71,7 +72,12 @@ export default async function StaffMealsPage({
         hasPermission(s.ctx, "finance.view") ? getPayrollParameters(s.ctx, est.id) : Promise.resolve(null),
       ])
     : [[], [], null, [], null];
-  const mealValue = params?.find((p) => p.effectiveFrom <= today && p.mealValue !== null)?.mealValue ?? null;
+  // C01-166 : même règle que l'enregistrement (au moins 1 minimum garanti). L'écran annonçait « non renseignée » ou un
+  // montant plus bas que celui retenu.
+  const mealValue = mealValueFor(
+    today,
+    params?.find((p) => p.effectiveFrom <= today && p.mealValue !== null)?.mealValue ?? null,
+  );
   const qs = (m: string) => `/menus/repas-personnel?${new URLSearchParams({ ...(est ? { e: est.id } : {}), mois: m })}`;
   return (
     <>
@@ -100,7 +106,7 @@ export default async function StaffMealsPage({
                 establishmentId={est.id}
                 today={today}
                 defaultService={parisHour() < 16 ? "midi" : "soir"}
-                mealValue={mealValue ? formatEUR(Money.of(mealValue)) : params === null ? "selon vos paramètres" : null}
+                mealValue={params === null ? "selon vos paramètres" : mealValue ? formatEUR(Money.of(mealValue)) : null}
                 initialRecipeId={recipes.some((r) => r.recipe.id === fiche) ? fiche : ""}
                 recipes={recipes
                   .filter((r) => r.recipe.course !== "preparation")

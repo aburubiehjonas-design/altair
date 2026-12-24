@@ -7,7 +7,7 @@
  */
 import { typedNumber } from "@/lib/format/nombre-saisi";
 import { mealValueFor } from "@/lib/team/meal-value";
-import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, lte, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, lte, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
@@ -382,7 +382,10 @@ export async function staffMealRecap(ctx: AccessContext, establishmentId: string
   return { month, period: { from, to }, people, totals, topDishes };
 }
 
-/** Salariés proposés à la saisie : actifs de l'établissement, ceux qui ont un shift ce jour-là en premier. */
+/**
+ * Salariés proposés à la saisie : actifs de l'établissement, plus ceux d'un autre restaurant de la société au planning ici
+ * ce jour-là (C01-165). Ceux qui ont un shift en premier.
+ */
 export async function mealBeneficiaryChoices(
   ctx: AccessContext,
   establishmentId: string,
@@ -393,15 +396,25 @@ export async function mealBeneficiaryChoices(
   await requireEstablishment(ctx, establishmentId, dbx);
   const E = schema.employees,
     S = schema.shifts;
+  const isDay = isCalendarDay(day);
   const [people, working] = await Promise.all([
     dbx
       .select({ id: E.id, firstName: E.firstName, lastName: E.lastName, team: E.team })
       .from(E)
       .where(
-        and(eq(E.organizationId, ctx.organizationId), eq(E.establishmentId, establishmentId), isNull(E.archivedAt)),
+        and(
+          eq(E.organizationId, ctx.organizationId),
+          or(
+            eq(E.establishmentId, establishmentId),
+            isDay
+              ? sql`EXISTS (SELECT 1 FROM shifts s WHERE s.employee_id = "employees"."id" AND s.organization_id = ${ctx.organizationId} AND s.establishment_id = ${establishmentId} AND s.date = ${day}::date)`
+              : undefined,
+          ),
+          isNull(E.archivedAt),
+        ),
       )
       .orderBy(asc(sql`lower(${E.firstName})`), asc(sql`lower(${E.lastName})`)),
-    /^\d{4}-\d{2}-\d{2}$/.test(day)
+    isDay
       ? dbx
           .selectDistinct({ id: S.employeeId })
           .from(S)
