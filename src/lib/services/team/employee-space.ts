@@ -761,7 +761,7 @@ export async function myFiles(ctx: AccessContext, dbx: DB = defaultDb) {
   const me = await myEmployee(ctx, dbx);
   if (!me) return [];
   const rows = await dbx
-    .select({ ...fileColumns, uploadedBy: schema.employeeFiles.uploadedBy })
+    .select(fileColumns)
     .from(schema.employeeFiles)
     .where(
       and(
@@ -772,11 +772,8 @@ export async function myFiles(ctx: AccessContext, dbx: DB = defaultDb) {
     )
     .orderBy(desc(schema.employeeFiles.period), desc(schema.employeeFiles.createdAt));
   const since = selfWithdrawSince();
-  return rows.map(({ uploadedBy, ...f }) => ({
-    ...f,
-    canWithdraw:
-      uploadedBy === ctx.userId && f.createdAt >= since && SELF_UPLOAD_CATEGORIES.some((c) => c.code === f.category),
-  }));
+  const sent = rows.some((f) => f.createdAt >= since) ? await selfSentFileIds(ctx, me.id, dbx) : [];
+  return rows.map((f) => ({ ...f, canWithdraw: f.createdAt >= since && sent.includes(f.id) }));
 }
 
 /** Documents que le salarié peut déposer lui-même depuis « Mon planning » (v0.236). */
@@ -788,6 +785,26 @@ export const SELF_UPLOAD_CATEGORIES = [
 /** Un document envoyé par erreur se retire soi-même pendant 24 heures ; ensuite, il fait partie du dossier. */
 const SELF_WITHDRAW_MS = 24 * 3_600_000;
 const selfWithdrawSince = () => new Date(Date.now() - SELF_WITHDRAW_MS);
+/**
+ * Documents envoyés par le salarié lui-même depuis Mon espace, d'après le journal. « Déposé par » ne suffit pas : un
+ * responsable qui signe sa propre demande est aussi l'auteur de l'exemplaire signé, et une preuve ne se retire pas.
+ */
+async function selfSentFileIds(ctx: AccessContext, employeeId: string, dbx: Pick<DB, "select">): Promise<string[]> {
+  const L = schema.auditLog;
+  const rows = await dbx
+    .select({ id: sql<string | null>`${L.after}->>'fileId'` })
+    .from(L)
+    .where(
+      and(
+        eq(L.organizationId, ctx.organizationId),
+        eq(L.userId, ctx.userId),
+        eq(L.action, "file.self_upload"),
+        eq(L.entityId, employeeId),
+        gte(L.createdAt, selfWithdrawSince()),
+      ),
+    );
+  return rows.flatMap((r) => (r.id ? [r.id] : []));
+}
 /** Même titre et même lien à l'envoi et quand le document est retiré. */
 const uploadNotice = (me: { id: string; firstName: string; lastName: string }) => ({
   title: `Document déposé par ${me.firstName} ${me.lastName}`,
@@ -869,11 +886,7 @@ export async function withdrawMyFile(ctx: AccessContext, fileId: string, dbx: DB
   const mine = and(
     eq(F.organizationId, ctx.organizationId),
     eq(F.employeeId, me.id),
-    eq(F.uploadedBy, ctx.userId),
-    inArray(
-      F.category,
-      SELF_UPLOAD_CATEGORIES.map((c) => c.code),
-    ),
+    inArray(F.id, await selfSentFileIds(ctx, me.id, dbx)),
     gte(F.createdAt, selfWithdrawSince()),
   );
   await dbx.transaction(async (tx) => {
