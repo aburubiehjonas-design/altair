@@ -10,7 +10,8 @@ import type { Period } from "./data-status";
  * Ventes concernées : toutes (redevance), ou celles du canal et/ou dont le moyen de paiement contient le texte réglé
  * (ex. « uber »). Base TTC (habituelle des plateformes) ou HT (habituelle des franchises).
  * Une charge réelle du même poste sur la même période et le même établissement (facture d'achat, Pennylane, saisie)
- * remplace l'estimation de ces jours : jamais de double comptage.
+ * remplace l'estimation de ces jours : jamais de double comptage. Une facture qui nomme une de vos plateformes (« Uber ») ne
+ * remplace que celle-là : la commission de Deliveroo disparaissait avec (C19-103). Une charge sans nom connu remplace tout.
  */
 export interface FeeRule {
   id: string;
@@ -38,6 +39,8 @@ export interface RealCharge {
   category: ExpenseCategory;
   periodStart: string;
   periodEnd: string;
+  /** Fournisseur et libellé : dit de quelle plateforme vient la facture. */
+  text?: string;
 }
 
 export const FEE_CATEGORY: Record<FeeRule["kind"], ExpenseCategory> = {
@@ -56,6 +59,17 @@ export function saleMatchesRule(
   if (rule.matchPayment && !(sale.paymentMethod && norm(sale.paymentMethod).includes(norm(rule.matchPayment.trim()))))
     return false;
   return true;
+}
+
+const PLATFORM_NAMES = ["uber", "deliveroo", "just eat", "thefork"];
+/** Mots qui désignent la plateforme d'une règle : nom, premier mot du nom (« uber » pour « Uber Eats »), moyen de paiement. */
+function ruleNames(rule: Pick<FeeRule, "label" | "matchPayment">): string[] {
+  const label = norm(rule.label).trim();
+  const first = label.split(/[^a-z0-9]+/)[0] ?? "";
+  const generic = ["commission", "commissions", "redevance", "redevances", "livraison", "plateforme", "franchise"];
+  return [label, generic.includes(first) ? "" : first, norm(rule.matchPayment ?? "").trim()].filter(
+    (x) => x.length >= 4,
+  );
 }
 
 const daysInMonth = (iso: string) =>
@@ -84,6 +98,22 @@ export function estimateFees(input: {
   const expenses: ExpenseInput[] = [];
   const detail: FeeEstimateResult["detail"] = [];
   const days = eachDay(input.period);
+  /** Règles nommées par chaque charge réelle, parmi celles du même établissement et du même poste. */
+  const named = new Map<RealCharge, Set<string> | null>(
+    input.real.map((r) => {
+      const text = norm(r.text ?? "");
+      const ids = input.rules
+        .filter(
+          (x) =>
+            FEE_CATEGORY[x.kind] === r.category &&
+            (!r.establishmentId || r.establishmentId === x.establishmentId) &&
+            ruleNames(x).some((n) => text.includes(n)),
+        )
+        .map((x) => x.id);
+      // Aucune règle nommée : la charge vaut pour toutes, sauf si elle nomme une autre plateforme connue.
+      return [r, ids.length || PLATFORM_NAMES.some((n) => text.includes(n)) ? new Set(ids) : null];
+    }),
+  );
   for (const rule of input.rules) {
     const cat = FEE_CATEGORY[rule.kind];
     const rate = new D(rule.ratePct).div(100);
@@ -92,6 +122,7 @@ export function estimateFees(input: {
         (r) =>
           r.category === cat &&
           (!r.establishmentId || r.establishmentId === rule.establishmentId) &&
+          (named.get(r)?.has(rule.id) ?? true) &&
           r.periodStart <= d &&
           r.periodEnd >= d,
       );

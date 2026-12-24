@@ -1523,5 +1523,6 @@
 ## Finance, audit 360° chantier 19, tour 12 (v0.1102, 24/12/2026)
 - [x] Catégories Pennylane au pluriel, objectifs de coût sur la même base que le réalisé, objectif annuel avec mois sans ventes, seuil du mois en cours, longues listes de factures (C19-093 à C19-098)
 
-## Finance, audit 360° chantier 19, tour 13 (v0.1134, 24/12/2026)
+## Finance, audit 360° chantier 19, tours 13 et 14 (v0.1144, 24/12/2026)
 - [x] Même coût nourriture chez IA.LTAIR et dans le comparatif des restaurants, reste à encaisser des factures client, messages d'adresse inconnus (C19-099 à C19-101)
+- [x] Mois clôturés anciens visibles, commission d'une plateforme remplacée par sa seule facture, alertes sans page morte, salarié absent hors du bénéfice par heure (C19-102 à C19-105)

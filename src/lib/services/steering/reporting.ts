@@ -695,14 +695,22 @@ export function operatingResultFromInputs(
     }
     return m;
   };
+  // Le tri des doubles retire fournisseur et libellé : relus par identifiant.
+  const textOf = new Map(expenses.map((e) => [e.id, `${e.supplier ?? ""} ${e.label ?? ""}`]));
   const real: RealCharge[] = [
     ...dedup.kept.map((e) => ({
+      text: textOf.get(e.id),
       establishmentId: e.establishmentId,
       category: e.category,
       periodStart: e.periodStart,
       periodEnd: e.periodEnd,
     })),
-    ...allPurchases.map((p) => ({ establishmentId: p.establishmentId, category: p.category, ...monthOf(p.date) })),
+    ...allPurchases.map((p) => ({
+      establishmentId: p.establishmentId,
+      category: p.category,
+      text: p.supplier ?? undefined,
+      ...monthOf(p.date),
+    })),
   ];
   // Dotations (FIN-008) : chaque bien acheté du registre, sa pièce d'achat (liée ou retrouvée) étant sortie des charges.
   const dotations = depreciationExpenses(assets, period);
@@ -726,11 +734,11 @@ export function operatingResultFromInputs(
         .map((a) => a.label)
         .join(
           ", ",
-        )}${unlinked.length > 5 ? "…" : ""}), mais amorti. Si la facture est aussi saisie en charge (achats, Pennylane ou charge saisie), elle est comptée deux fois : liez-la dans Conformité › Registres › Immobilisations.`,
+        )}${unlinked.length > 5 ? "…" : ""}), mais amorti. Si la facture est aussi saisie en charge (achats, Pennylane ou charge saisie), elle est comptée deux fois.`,
     );
   for (const m of mixedStatements.filter((x) => x.dates.some((d) => d >= period.from && d <= period.to)))
     extraWarnings.push(
-      `La pièce Pennylane ${m.label} liée au bien ${m.assets} récapitule ${m.count} factures ALTAIR pour ${m.total ? `${m.total.replace(".", ",")} € HT` : "un total inconnu"}, différent du coût du bien : rien n'est retiré des achats, le bien est donc compté deux fois (achat et dotation). Liez plutôt la facture ALTAIR du bien dans le registre des immobilisations.`,
+      `La pièce Pennylane ${m.label} liée au bien ${m.assets} récapitule ${m.count} factures ALTAIR pour ${m.total ? `${m.total.replace(".", ",")} € HT` : "un total inconnu"}, différent du coût du bien : rien n'est retiré des achats, le bien est donc compté deux fois (achat et dotation).`,
     );
   for (const x of assetNearTwins.filter(
     (t) =>
@@ -752,7 +760,7 @@ export function operatingResultFromInputs(
   const feeReplaced = fees.detail.filter((d) => d.replacedDays > 0).length;
   if (feeReplaced)
     extraWarnings.push(
-      `${pluriel(feeReplaced, "commission ou redevance estimée remplacée", "commissions ou redevances estimées remplacées")} par les charges réelles du même poste sur les jours qu'elles couvrent.`,
+      `${pluriel(feeReplaced, "commission ou redevance estimée remplacée", "commissions ou redevances estimées remplacées")} par les charges réelles de la même plateforme ou du même poste sur les jours qu'elles couvrent.`,
     );
   // Par établissement et par mois (audit Finance 18/12, C19-080) : un mois sans aucune vente de caisse prend le CA du
   // comptable, même si un autre mois ou un autre établissement de la vue en a.

@@ -96,4 +96,29 @@ describe("Commissions et redevances estimées (FIN-FEES-001)", () => {
     expect(r.expenses.map((e) => e.periodStart)).toEqual(["2026-11-02"]);
     expect(r.detail[0]).toMatchObject({ replacedDays: 1, days: 2 });
   });
+
+  it("la facture d'Uber ne remplace pas la commission de Deliveroo (C19-103)", () => {
+    const run = (text?: string) =>
+      estimateFees({
+        rules: [rule({}), rule({ id: "r2", label: "Deliveroo", matchPayment: "deliveroo" })],
+        sales: [sale("2026-11-01", "100", "uber"), sale("2026-11-01", "100", "deliveroo")],
+        real: [
+          {
+            establishmentId: "e1",
+            category: "platform_commissions",
+            periodStart: "2026-11-01",
+            periodEnd: "2026-11-30",
+            text,
+          },
+        ],
+        period: { from: "2026-11-01", to: "2026-11-01" },
+      }).detail.map((d) => d.replacedDays);
+    expect(run("UBER EATS FRANCE SAS Commissions novembre")).toEqual([1, 0]);
+    expect(run("Deliveroo")).toEqual([0, 1]);
+    // Plateforme connue sans règle : elle ne remplace aucune des deux.
+    expect(run("Just Eat")).toEqual([0, 0]);
+    // Rien ne dit d'où elle vient : elle remplace tout, comme avant, pour ne jamais compter deux fois.
+    expect(run("Commissions plateformes")).toEqual([1, 1]);
+    expect(run()).toEqual([1, 1]);
+  });
 });
