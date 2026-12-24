@@ -401,8 +401,12 @@ export async function dbSources(userId: string, dbx: DB = defaultDb, now: Date =
     );
     const runs = await rows<{ provider: string; outcome: string; finishedAt: Date }>(
       tx,
+      // Mêmes clients que la liste : l'échec d'un client suspendu s'affichait sur la ligne des clients ouverts (C14-087).
       sql`
-      SELECT DISTINCT ON (provider) provider, outcome, finished_at AS "finishedAt" FROM integration_sync_runs ORDER BY provider, finished_at DESC`,
+      SELECT DISTINCT ON (r.provider) r.provider, r.outcome, r.finished_at AS "finishedAt"
+      FROM integration_sync_runs r JOIN organizations o ON o.id = r.organization_id
+      WHERE o.deleted_at IS NULL AND o.suspended_at IS NULL
+      ORDER BY r.provider, r.finished_at DESC`,
     );
     const channels = await rows<{ source: string | null; n: number; orgs: number }>(
       tx,
@@ -414,7 +418,8 @@ export async function dbSources(userId: string, dbx: DB = defaultDb, now: Date =
     );
     const tablets = await rows<{ n: number }>(
       tx,
-      sql`SELECT count(*)::int AS n FROM tablet_devices WHERE revoked_at IS NULL`,
+      sql`SELECT count(*)::int AS n FROM tablet_devices t JOIN organizations o ON o.id = t.organization_id
+      WHERE t.revoked_at IS NULL AND o.deleted_at IS NULL AND o.suspended_at IS NULL`,
     );
     return {
       connectors: connectors.map((c) => ({ ...c, last: runs.find((r) => r.provider === c.provider) ?? null })),
