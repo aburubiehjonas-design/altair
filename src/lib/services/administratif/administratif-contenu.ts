@@ -60,11 +60,16 @@ export async function indexDocumentContents(dbx: DB = defaultDb, limit = PER_RUN
     if (!f) continue;
     const text = f.data ? await textOf(new Uint8Array(f.data), f.mime) : "";
     // Fichier remplacé pendant la lecture : rien n'est écrit, la nouvelle version passera au tour suivant.
-    await dbx
-      .update(B)
-      .set({ contentText: text || null, contentVersion: d.version })
-      .where(same);
-    read++;
+    const marquer = (contentText: string | null) =>
+      dbx.update(B).set({ contentText, contentVersion: d.version }).where(same);
+    try {
+      await marquer(text || null);
+      read++;
+    } catch (e) {
+      // Texte refusé par la base : marqué lu sans texte, sinon il reviendrait à chaque passage et bloquerait les suivants.
+      logged("contenu-document-base", null)(e);
+      await marquer(null);
+    }
   }
   return read;
 }

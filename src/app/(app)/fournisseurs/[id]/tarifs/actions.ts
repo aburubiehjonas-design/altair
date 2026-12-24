@@ -245,7 +245,7 @@ export async function applyPriceListAction(_p: ApplyState, f: FormData): Promise
     }
     const made = toCreate.length
       ? await createItemsFromPriceList(s.ctx, supplierId, toCreate)
-      : { created: 0, lines: [] };
+      : { created: 0, restored: 0, lines: [] };
     const known = new Set(lines.map((l) => l.itemId));
     for (const l of made.lines) if (!known.has(l.itemId)) lines.push(l);
     const r = await applyPriceList(s.ctx, supplierId, {
@@ -258,7 +258,7 @@ export async function applyPriceListAction(_p: ApplyState, f: FormData): Promise
     revalidatePath("/", "layout");
     return {
       status: "success",
-      message: `${made.created ? `${made.created} produit${made.created > 1 ? "s" : ""} créé${made.created > 1 ? "s" : ""} · ` : ""}${r.applied} prix mis à jour${r.strongIncreases ? `, dont ${pluriel(r.strongIncreases, "hausse")} de plus de ${threshold} %` : ""}. Les fiches techniques sont recalculées au nouveau prix et les offres du fournisseur mises à jour.`,
+      message: `${made.restored ? `${pluriel(made.restored, "produit archivé réactivé", "produits archivés réactivés")} · ` : ""}${made.created ? `${made.created} produit${made.created > 1 ? "s" : ""} créé${made.created > 1 ? "s" : ""} · ` : ""}${r.applied} prix mis à jour${r.strongIncreases ? `, dont ${pluriel(r.strongIncreases, "hausse")} de plus de ${threshold} %` : ""}. Les fiches techniques sont recalculées au nouveau prix et les offres du fournisseur mises à jour.`,
     };
   } catch (e) {
     return { status: "error", message: e instanceof SyntaxError ? "Sélection invalide." : fail(e, "tarifs") };

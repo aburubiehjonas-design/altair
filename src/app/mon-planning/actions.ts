@@ -11,6 +11,7 @@ import { SignatureError, signWithMySignature } from "@/lib/services/team/signatu
 import { TransportError, declareNoPass, submitMyPass } from "@/lib/services/team/transport";
 import { mergeReadPass, passKindLabel, readPassText } from "@/lib/team/transport";
 import { asForm } from "@/lib/web/action-args";
+import { deliverAfterResponse } from "@/lib/web/mail-after";
 import { uneSeuleFois } from "@/lib/web/une-seule-fois";
 
 const frDate = (iso: string) => iso.split("-").reverse().join("/");
@@ -77,10 +78,15 @@ export async function signMyPeriodAction(_p: FormState, f: FormData): Promise<Fo
       String(f.get("debut") ?? ""),
       f.get("drawing") ? String(f.get("drawing")) : null,
       await requestMeta(),
+      undefined,
+      String(f.get("empreinte") ?? ""),
     );
   } catch (e) {
-    if (e instanceof PlanningSignatureError || e instanceof PermissionDeniedError)
+    if (e instanceof PlanningSignatureError || e instanceof PermissionDeniedError) {
+      // Horaires changés depuis l'ouverture de la page : elle se met à jour avec ceux à relire.
+      revalidatePath("/mon-planning/signer");
       return { status: "error", message: e.message };
+    }
     console.error("[mon planning, signature]", e);
     return { status: "error", message: "Erreur technique : la signature n'a pas été enregistrée." };
   }
@@ -114,7 +120,8 @@ export async function signWithMySignatureAction(_p: FormState, f: FormData): Pro
   f = asForm(f);
   const s = await requirePage("self.view");
   try {
-    await signWithMySignature(s.ctx, String(f.get("id") ?? ""), await requestMeta());
+    const r = await signWithMySignature(s.ctx, String(f.get("id") ?? ""), await requestMeta());
+    deliverAfterResponse(r.organizationId);
   } catch (e) {
     if (e instanceof SignatureError || e instanceof PermissionDeniedError)
       return { status: "error", message: e.message };

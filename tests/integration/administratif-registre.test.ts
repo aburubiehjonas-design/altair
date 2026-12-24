@@ -23,6 +23,7 @@ import {
 } from "@/lib/services/administratif/administratif-registre";
 import { runSafetyReminders, safetyTodos } from "@/lib/services/administratif/administratif-securite";
 import { addRegisterEntry, cancelRegisterEntry } from "@/lib/services/compliance/registers";
+import { publishDuerp, saveDuerpRisk, saveDuerpUnit } from "@/lib/services/compliance/compliance-duerp";
 import { createEmployee } from "@/lib/services/team/team";
 import { extractText, getDocumentProxy } from "unpdf";
 import { strFromU8, unzipSync } from "fflate";
@@ -84,7 +85,13 @@ describe("registre de sécurité", () => {
     const r = await safetyRegister(A.ctx, est, T);
     expect(r.due.find((d) => d.topic === "extincteurs")!.state).toBe("ok");
     expect(r.due.find((d) => d.topic === "evacuation")!.state).toBe("expired");
-    expect(await secu()).toMatchObject({ state: "pret", source: "registre", available: true });
+    // Exercice en retard : la pièce part dans le dossier, mais n'est pas annoncée « Prête » (C06-042).
+    expect(await secu()).toMatchObject({
+      state: "verifier",
+      detail: "Exercice d'évacuation : à refaire",
+      source: "registre",
+      available: true,
+    });
     const o = { rh: false, multi: false, today: T };
     const todo = await safetyTodos(A.ctx, { id: est, name: "Bistrot Registre" }, o);
     expect(todo.map((t) => t.title)).toEqual(["Exercice d'évacuation : à refaire"]);
@@ -100,6 +107,7 @@ describe("registre de sécurité", () => {
     expect(pdf(zip[name]!)).toBe("%PDF-");
     await cancelRegisterEntry(A.ctx, drill.id, "Erreur de saisie");
     expect(await safetyTodos(A.ctx, { id: est, name: "Bistrot Registre" }, o)).toEqual([]);
+    expect(await secu()).toMatchObject({ state: "pret", available: true });
   });
 
   it("contrôle non conforme ou avec réserves : jamais « à jour », rappelé jusqu'au contrôle conforme suivant", async () => {
@@ -112,6 +120,10 @@ describe("registre de sécurité", () => {
     await add("non_conforme");
     expect(await gaz()).toMatchObject({ state: "ok", rework: "non_conforme" });
     expect(await todo()).toEqual([["Vérification des installations de gaz : non conforme, à reprendre", "urgent"]]);
+    expect(await secu()).toMatchObject({
+      state: "verifier",
+      detail: "Vérification des installations de gaz : non conforme",
+    });
     await add("reserves");
     expect(await todo()).toEqual([["Vérification des installations de gaz : réserves à lever", "semaine"]]);
     await add("conforme");
@@ -263,6 +275,32 @@ describe("accidents bénins", () => {
     await expect(addAccident(A.ctx, { ...accident, establishmentId: estB }, T)).rejects.toThrow(PermissionDeniedError);
     const [a] = await listAccidents(A.ctx, est);
     await expect(cancelAccident(B.ctx, a!.id, "Intrusion")).rejects.toThrow(/introuvable/);
+  });
+});
+
+describe("accident et document unique", () => {
+  it("un accident noté depuis la dernière version propose de relire le DUERP, jamais après une nouvelle version", async () => {
+    const co = await createCompany(A.ctx, { legalName: "Accident DUERP SAS" });
+    const e = (await createEstablishment(A.ctx, { companyId: co.id, name: "Bistrot Accident" })).id;
+    const before = async () => (await safetyRegister(A.ctx, e, T)).duerpBefore;
+    await addAccident(A.ctx, { ...accident, establishmentId: e }, T);
+    expect(await before()).toBeNull();
+    const u = await saveDuerpUnit(A.ctx, { establishmentId: e, name: "Cuisine" });
+    await saveDuerpRisk(A.ctx, { unitId: u.id, hazard: "coupure", situation: "Couteaux" });
+    const v = await publishDuerp(A.ctx, e, { note: "Création", authorName: "Direction Fictive" });
+    expect(await before()).toBeNull();
+    const piece = async () => (await adminBoard(A.ctx, e, { only: ["duerp"] })).pieces[0]!;
+    expect((await piece()).state).toBe("pret");
+    await saveDuerpRisk(A.ctx, { unitId: u.id, hazard: "brulure", situation: "Friteuse" });
+    expect(await piece()).toMatchObject({ state: "verifier", available: true });
+    expect((await piece()).detail).toMatch(/^Modifié depuis la version du /);
+    const old = new Date(Date.now() - 10 * 86_400_000);
+    await db.execute(sql`SET session_replication_role = replica`);
+    await db.execute(
+      sql`UPDATE duerp_versions SET published_at = ${old.toISOString()}::timestamptz WHERE id = ${v.id}`,
+    );
+    await db.execute(sql`SET session_replication_role = DEFAULT`);
+    expect(await before()).toBe(old.toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" }));
   });
 });
 
