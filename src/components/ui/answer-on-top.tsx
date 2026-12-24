@@ -1,4 +1,5 @@
 "use client";
+import { useSearchParams } from "next/navigation";
 import { useLayoutEffect } from "react";
 
 /**
@@ -7,8 +8,10 @@ import { useLayoutEffect } from "react";
  * KeepScroll, qui rend la position de lecture après un filtre, laisse cette page en haut.
  */
 export function AnswerOnTop({ answer }: { answer: string | undefined }) {
+  // Deux réponses identiques de suite : `n` change, la seconde se montre aussi.
+  const n = useSearchParams().get("n");
   useLayoutEffect(() => {
     if (answer && window.scrollY > 0) window.scrollTo({ top: 0, behavior: "instant" as ScrollBehavior });
-  }, [answer]);
+  }, [answer, n]);
   return answer ? <span hidden data-answer-on-top /> : null;
 }

@@ -52,7 +52,7 @@ export async function saveTemplateAction(_p: FormState, f: FormData): Promise<Fo
         : toError(e);
     }
     revalidatePath("/achats/commandes/recurrentes");
-    redirect(`/achats/commandes/recurrentes/${saved}?ok=1`);
+    redirect(`/achats/commandes/recurrentes/${saved}?ok=1&n=${Date.now().toString(36)}`);
   });
 }
 

@@ -10,7 +10,11 @@ import { useEffect, useRef } from "react";
  * la position est alors notée juste avant l'envoi (sessionStorage, 15 s) et reprise au chargement.
  */
 const KEY = "altair-keep-scroll";
-const okOf = (query: string) => new URLSearchParams(query).get("ok");
+/** Réponse portée par l'adresse ; `n` distingue deux réponses identiques de suite (deux enregistrements). */
+const okOf = (query: string) => {
+  const q = new URLSearchParams(query);
+  return q.has("ok") ? `${q.get("ok")}:${q.get("n") ?? ""}` : null;
+};
 export function KeepScroll() {
   const path = usePathname();
   const query = useSearchParams().toString();
