@@ -116,6 +116,17 @@ afterAll(async () => {
 });
 
 describe("les deux dernières périodes", () => {
+  it("« lequel est le pire ? » nomme la période la plus basse, même si c'est la première (CA15-11)", async () => {
+    const deux = ["CA du 16 décembre", "et hier ?"];
+    expect((await suite([...deux, "lequel est le pire ?"])).texte).toMatch(
+      /^Le plus bas : le mercredi 16\/12\/2026, 800,00 € HT, contre 2 500,00 € HT pour hier\./,
+    );
+    expect((await suite([...deux, "lequel est le pire ?", "le meilleur ?"])).texte).toMatch(/^Le plus haut : hier, /);
+  });
+  it("« la plus mauvaise journée du mois » donne une date, et non un jour de la semaine", async () => {
+    for (const q of ["la plus mauvaise journée du mois", "le jour le plus faible de décembre"])
+      expect((await suite([q])).texte, q).toBe("Votre journée la plus faible : mardi 15/12/2026, 300,00 € HT.");
+  });
   it("« lequel est le meilleur ? » compare les deux jours demandés", async () => {
     const b = await suite(["CA du 23 décembre", "et du 16 décembre", "lequel est le meilleur"]);
     expect(b.texte).toContain("800,00 € HT");
@@ -205,5 +216,17 @@ describe("questions du quotidien", () => {
   it("ne classe pas les personnes par salaire, et dit ce qu'il est", async () => {
     expect((await un("qui coûte le plus cher")).texte).toContain("donnée personnelle");
     expect((await un("t'es une vraie IA ?")).texte).toContain("sans service d'intelligence artificielle");
+  });
+  it("« qui travaille cette semaine » donne chaque jour, et les jours sans horaire", async () => {
+    const b = await un("qui travaille cette semaine");
+    expect(b.texte).toBe("1 personne prévue, sur 7 jours. 5 jours sans aucun horaire.");
+    expect(b.tableau?.lignes).toHaveLength(7);
+    expect(b.tableau?.lignes).toContainEqual(["samedi 26/12/2026", "Camille Fictif"]);
+  });
+  it("« les mercredis de décembre » : ces jours-là, leur moyenne et leur total", async () => {
+    // Mercredi 16 : 800 ; mercredi 23 : 2 500.
+    const b = await un("combien j'ai fait les mercredis de décembre");
+    expect(b.texte).toContain("1 650,00 € HT en moyenne");
+    expect(b.texte).toContain("En tout : 3 300,00 € HT.");
   });
 });
