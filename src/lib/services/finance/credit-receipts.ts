@@ -342,6 +342,8 @@ export async function pennylaneCreditCandidatesUnchecked(
         eq(R.establishmentId, req.establishmentId),
         eq(R.kind, "supplier_invoice"),
         sql`${R.amount} < 0`,
+        // Un avoir archivé ou supprimé dans Pennylane ne se propose plus (C19-114).
+        sql`${R.raw}->>'archived_at' IS NULL`,
         sql`${R.date} >= ${req.requestDate}`,
       ),
     )

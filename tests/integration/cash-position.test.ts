@@ -315,6 +315,46 @@ describe("trésorerie automatique depuis Pennylane", () => {
     expect(back.due.map((d) => [d.kind, d.date])).toContainEqual(["fournisseur", "2026-12-10"]);
   });
 
+  it("facture reçue deux fois : comptée une seule fois, dite, sauf décision de la payer (C19-116)", async () => {
+    const R = schema.pennylaneRecords;
+    const before = await cashPosition(A.ctx, est, TODAY, 30);
+    const [f80] = await db
+      .select()
+      .from(R)
+      .where(and(eq(R.organizationId, A.ctx.organizationId), eq(R.number, "F-80")));
+    const { id: _id, ...copy } = f80!;
+    const [dup] = await db
+      .insert(R)
+      .values({ ...copy, externalId: "80-bis", date: "2026-11-27", payDecision: null })
+      .returning({ id: R.id });
+    const p = await cashPosition(A.ctx, est, TODAY, 30);
+    expect(p.figures.payables.value).toBe(before.figures.payables.value);
+    expect(p.figures.end.warnings.join(" ")).toMatch(/1 facture reçue deux fois \(600,00\s€\) : non comptée/);
+    await setPayDecision(A.ctx, dup!.id, "pay", null);
+    const paid = await cashPosition(A.ctx, est, TODAY, 30);
+    expect(paid.due.filter((d) => d.date === "2026-12-10")).toHaveLength(2);
+    await db.delete(R).where(eq(R.id, dup!.id));
+  });
+
+  it("caisse importée en retard : ni la moyenne des ventes ni la TVA ne comptent les jours pas lus (C19-117)", async () => {
+    const co = await createCompany(B.ctx, { legalName: "Import en retard SAS" });
+    const e = (await createEstablishment(B.ctx, { companyId: co.id, name: "Import en retard" })).id;
+    const rows = ["date;reference;categorie;montant_ttc;taux_tva;couverts;mode_paiement"];
+    // 110 € TTC par jour, dont 10 € de TVA, jusqu'au 10 novembre seulement.
+    for (let d = "2026-09-01", k = 0; d <= "2026-11-10"; d = addDays(d, 1), k++)
+      rows.push(`${d};T${k};Cuisine;110,00;10;2;CB`);
+    expect(
+      (await importSalesFile(B.ctx, { establishmentId: e, fileName: "r.csv", today: TODAY, content: rows.join("\n") }))
+        .ok,
+    ).toBe(true);
+    await saveCashSettings(B.ctx, e, { vatRegime: "monthly", vatDueDay: "19" });
+    const p = await cashPosition(B.ctx, e, TODAY, 30);
+    expect(p.salesTotal).toBe("3300.00"); // 30 jours × 110 €
+    expect(p.salesNote).toContain("Dernière vente lue le 10/11/2026.");
+    expect(p.vat[0]).toMatchObject({ collected: "100.00", net: "300.00" }); // 10 € × 30 jours
+    expect(p.vat[0]!.warnings.join(" ")).toContain("Dernière vente de caisse lue le 10/11/2026");
+  });
+
   it("prévision complète : ventes ET salaires, loyer, cotisations, achats habituels, au centime (C19-001)", async () => {
     const co = await createCompany(B.ctx, { legalName: "Habitudes SAS" });
     const e = (await createEstablishment(B.ctx, { companyId: co.id, name: "Habitudes" })).id;

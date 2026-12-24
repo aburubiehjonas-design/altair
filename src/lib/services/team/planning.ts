@@ -1602,6 +1602,8 @@ export async function whoWorks(ctx: AccessContext, establishmentIds: string[], d
         eq(schema.shifts.organizationId, ctx.organizationId),
         inArray(schema.shifts.establishmentId, establishmentIds),
         eq(schema.shifts.date, isoDate.parse(date)),
+        // Un salarié absent garde son horaire au planning le temps du remplacement : il ne travaille pas (C19-118).
+        expectedShift(),
       ),
     )
     .orderBy(asc(schema.shifts.team), asc(schema.shifts.startTime));

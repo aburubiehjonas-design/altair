@@ -425,6 +425,8 @@ Toute valeur de ce chapitre est une prévision de gestion : statut « Donnée pr
 - Loyer jamais vu en banque ni dans les achats lus : loyer HT du dernier mois complet, au 1er du mois, avec le droit « finance.view ». Salaires : même secours, en fin de mois.
 - Avoirs fournisseurs (v0.932) : un avoir non utilisé diminue les factures à payer du même fournisseur, de la plus proche échéance à la plus lointaine. Il n'est jamais une entrée d'argent ; la part sans facture à diminuer est signalée et non comptée.
 - Relevés importés (v0.932) : mêmes règles pour les sorties habituelles, lues dans les opérations des relevés.
+- Facture fournisseur reçue deux fois (même fournisseur, même numéro, à 300 jours au plus) : comptée une seule fois et signalée, sauf si la direction a choisi « Bon à payer » (C19-116). Le résultat, lui, ne retire rien à Pennylane : il dit la charge comptée deux fois (C19-119).
+- Caisse importée en retard (plus de 4 jours sans vente) : la moyenne des encaissements et la TVA collectée s'arrêtent au dernier jour lu, qui est affiché (C19-117). Au-delà d'un mois de retard, la moyenne reste calculée jusqu'à aujourd'hui.
 - Statut « Donnée prévisionnelle », jamais un résultat comptable.
 
 ### FIN-LOAN-001 — Emprunts (v0.899)
