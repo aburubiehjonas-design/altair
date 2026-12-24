@@ -47,11 +47,9 @@ describe("réponses aux avis personnalisées selon l'avis", () => {
       forbiddenWords: [],
     };
     const d = buildReplyDraft({ rating: 5, author: "Julie Martin", text: "Les desserts sont délicieux" }, opts);
-    expect(d.text).toMatch(/^Merci Julie pour ces 5 étoiles ! .*les plats.* Toute l'équipe de Le Bistrot a hâte/);
+    expect(d.text).toMatch(/^Merci Julie pour ces 5 étoiles ! .*les plats.* Toute l'équipe du Bistrot a hâte/);
     const plainReview = buildReplyDraft({ rating: 5, author: "Julie", text: null }, opts);
-    expect(plainReview.text).toBe(
-      "Merci Julie pour ces 5 étoiles ! Toute l'équipe de Le Bistrot a hâte de vous revoir.",
-    );
+    expect(plainReview.text).toBe("Merci Julie pour ces 5 étoiles ! Toute l'équipe du Bistrot a hâte de vous revoir.");
   });
 });
 

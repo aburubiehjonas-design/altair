@@ -1,3 +1,4 @@
+import { deLieu } from "@/lib/format/lieu";
 import type { Metadata } from "next";
 import { Fragment } from "react";
 import QRCode from "qrcode";
@@ -84,7 +85,7 @@ export default async function ReviewLinkPage({
                   id="rs-sig"
                   name="signature"
                   defaultValue={cfg.signature ?? ""}
-                  placeholder={`L'équipe de ${est.name}`}
+                  placeholder={`L'équipe ${deLieu(est.name)}`}
                 />
               </div>
             </ActionForm>

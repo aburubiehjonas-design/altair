@@ -12,6 +12,7 @@
  * - Arrêt d'urgence des automatisations, organisation de démonstration : rien n'est publié. 5 essais au plus.
  * - Audit de chaque essai de publication (au nom de la personne qui a activé la publication automatique).
  */
+import { deLieu } from "@/lib/format/lieu";
 import { and, desc, eq, gte, inArray, isNotNull, isNull, lt, lte, ne, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
@@ -210,7 +211,7 @@ async function draftFor(
   const language = !level.template && detected ? detected : pol.language;
   const d = buildReplyDraft(review, {
     establishment: name,
-    signature: facts.signature || `L'équipe de ${name}`,
+    signature: facts.signature || `L'équipe ${deLieu(name)}`,
     action: level.action,
     template: level.template,
     keywords: await facts.keywords.get(lv)!,
