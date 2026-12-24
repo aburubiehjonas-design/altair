@@ -1623,6 +1623,7 @@
 - [x] Réglages : propriétaire prévenu d'une fermeture, d'une suppression ou d'un transfert, rappel avant l'effacement, anciens membres effacés (C07-055 et C07-056, v0.1223)
 - [x] Réglages : quatre réglages modifiés à deux sans perte, propriétaire prévenu d'une archive complète (C07-057 et C07-058, v0.1261)
 - [x] Réglages : page d'accès restée ouverte refusée si l'accès a changé, personne prévenue (C07-059 et C07-060, v0.1261)
+- [x] Réglages : fiches gardées nommées et libérées avec confirmation, archive complète rangée en français (C07-061 et C07-062, v0.1296)
 
 ## Mon compte, audit 360° chantier 18 (v0.908, 23/12/2026)
 - [x] Essais du mot de passe actuel limités, alertes au titulaire, liens en attente annulés
