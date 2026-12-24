@@ -56,7 +56,7 @@ export default async function ChargesPage({
       <PageHeader
         eyebrow="ALTAIR Finance"
         title="Charges d'exploitation"
-        description="Saisie de gestion en attendant la synchronisation Pennylane. Ces charges alimentent le résultat opérationnel estimé ; elles ne constituent pas une écriture comptable."
+        description="Notez ici vos charges en attendant de relier Pennylane. Elles comptent dans le résultat estimé, mais ce n'est pas de la comptabilité."
         actions={
           <ScopeFilter
             action="/finance/charges"

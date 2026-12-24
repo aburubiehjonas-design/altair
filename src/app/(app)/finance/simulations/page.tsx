@@ -215,7 +215,7 @@ export default async function SimulationsPage({
       </Card>
 
       <Card className="mt-6" data-sim-site>
-        <CardTitle hint="Le nouveau site reprend vos ratios actuels (coûts variables, masse salariale) et vos charges fixes hors loyer. Capacité = apport + ce que le résultat prévu du site permet de rembourser.">
+        <CardTitle hint="Le nouveau restaurant garde vos proportions actuelles (produits, salaires) et vos charges fixes, sauf le loyer. Capacité = votre apport, plus ce que son résultat prévu permet de rembourser.">
           Combien puis-je investir dans un deuxième restaurant ?
         </CardTitle>
         {site.error && (

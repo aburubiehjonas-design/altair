@@ -149,6 +149,9 @@ export default async function parcours({ browser, step, shot, loginAs }) {
     await p.waitForSelector("[data-page-guides]");
     const croix = await p.locator("[data-page-help] button[aria-label^=Fermer]").boundingBox();
     assert.ok(croix.x + croix.width <= 321, "la croix du volet d'aide reste dans l'écran");
+    // La phrase d'en-tête, coupée ou masquée au téléphone, se lit en entier dans le volet.
+    const phrase = (await p.locator("[data-page-desc]").first().textContent()).trim();
+    assert.equal((await p.locator("[data-page-intro]").textContent()).trim(), phrase);
     await ctx.close();
   });
 

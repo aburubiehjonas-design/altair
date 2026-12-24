@@ -29,7 +29,12 @@ export default async function SecurityPage() {
       <section className="st-wrap py-20 sm:py-28">
         <ul className="grid gap-4 sm:grid-cols-2">
           {SECURITY.map((s, i) => (
-            <li key={s.title} className="st-card st-spot flex gap-5 p-6 sm:p-8" data-reveal style={delay((i % 2) * 90)}>
+            <li
+              key={s.title}
+              className="st-card st-spot st-ligne flex gap-5 p-6 sm:p-8"
+              data-reveal
+              style={delay((i % 2) * 90)}
+            >
               <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-accent-soft text-accent">
                 <SiteIcon name={s.icon} className="h-5 w-5" />
               </span>

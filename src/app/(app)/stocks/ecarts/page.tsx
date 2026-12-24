@@ -45,7 +45,7 @@ export default async function GapPage({
     <PageHeader
       eyebrow="ALTAIR Stocks"
       title="Théorique / réel"
-      description="Entre deux inventaires validés : consommation réelle (comptée), pertes déclarées et consommation théorique (ventes × fiches). L'écart inexpliqué est valorisé au coût unitaire figé de l'inventaire final. Estimation de gestion, Pennylane reste la comptabilité officielle."
+      description="Entre deux inventaires, ALTAIR compare ce qui est vraiment sorti du stock avec ce que vos ventes et vos pertes expliquent. Le reste est l'écart inexpliqué, compté au prix de l'inventaire final. C'est une estimation de gestion : Pennylane reste la comptabilité officielle."
     />
   );
   if (!est)

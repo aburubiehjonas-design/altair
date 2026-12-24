@@ -430,7 +430,7 @@ export default async function RecipePage({
           </Card>
           {versions.length > 0 && (
             <Card className="print:hidden">
-              <CardTitle hint="Chaque vente utilise la composition en vigueur ce jour-là (stock théorique, menu engineering)">
+              <CardTitle hint="Chaque vente compte la recette qui servait ce jour-là.">
                 Versions de la composition
               </CardTitle>
               <ul className="space-y-1 text-sm" data-versions={versions.length}>

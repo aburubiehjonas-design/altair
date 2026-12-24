@@ -1,5 +1,6 @@
 import { FormPending } from "@/components/ui/form-pending";
 import { chooseHaccpPersonAction } from "./actions";
+import { HautDePage } from "@/components/haccp/haut-de-page";
 import { cn } from "@/components/ui/cn";
 
 /**
@@ -88,6 +89,7 @@ export function HaccpWhoGate({
       className="mx-auto max-w-2xl space-y-5 py-6 text-center"
       data-haccp-gate
     >
+      <HautDePage />
       <h1 id="haccp-gate-title" className="text-2xl font-bold">
         Qui êtes-vous ?
       </h1>

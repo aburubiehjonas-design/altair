@@ -73,7 +73,7 @@ export default async function NewInvoicePage({
       <PageHeader
         eyebrow="ALTAIR Achats"
         title="Saisir une facture ou un avoir"
-        description="Recopiez les lignes de la pièce reçue. Les totaux HT, TVA par taux et TTC sont calculés au centime par le moteur financier ; une pièce enregistrée n'est plus modifiable (annulation tracée)."
+        description="Recopiez les lignes de la facture. ALTAIR calcule les totaux au centime. Une fois enregistrée, elle ne se modifie plus : en cas d'erreur, vous l'annulez, et l'annulation reste visible."
       />
       <Card>
         {!scope.establishments.length ? (

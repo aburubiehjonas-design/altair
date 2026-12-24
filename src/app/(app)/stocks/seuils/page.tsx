@@ -49,11 +49,11 @@ export default async function SettingsPage({
       <PageHeader
         eyebrow="ALTAIR Stocks"
         title="Seuils de stock"
-        description="Mise à jour en masse du stock minimum (alerte) et du stock cible (quantité à commander) de chaque produit, par établissement. Le seuil de surstock (jours de couverture) est facultatif : vide, le réglage de l'établissement s'applique."
+        description="Pour chaque produit : le stock minimum, qui déclenche l'alerte, et le stock cible, qui donne la quantité à commander. Le seuil de surstock est facultatif : vide, ALTAIR prend le réglage de l'établissement."
       />
       {est && prefs && (
         <Card className="mb-6">
-          <CardTitle hint="Par défaut, le stock compté (dernier inventaire + entrées − pertes) fixe les états « rupture » et « sous le minimum » et les quantités à commander. Le stock théorique retire en plus les ventes × fiches depuis le dernier inventaire : plus réactif, mais une estimation, fiable seulement si les ventes sont bien associées aux fiches. La valeur du stock reste au stock compté.">
+          <CardTitle hint="Par défaut, ALTAIR se sert du stock compté : dernier inventaire, plus les livraisons, moins les pertes. Le stock théorique enlève aussi les plats vendus. Il réagit plus vite, mais il est juste seulement si vos ventes sont reliées aux fiches. La valeur du stock suit toujours le stock compté.">
             Base des alertes et des quantités à commander
           </CardTitle>
           <ActionForm

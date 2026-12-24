@@ -21,7 +21,7 @@ export default async function NewTransferPage() {
       <PageHeader
         eyebrow="ALTAIR Stocks"
         title="Nouveau transfert"
-        description="La quantité sort du stock de l'établissement de départ et entre dans celui d'arrivée, au coût de sortie (méthode de valorisation de l'organisation). Vous devez avoir accès aux deux établissements."
+        description="La quantité sort du stock de départ et entre dans celui d'arrivée, au même coût. Vous devez avoir accès aux deux établissements."
         actions={
           <Link href="/stocks/transferts" className="text-sm text-muted hover:text-fg">
             ← Transferts

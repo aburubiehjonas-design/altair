@@ -578,4 +578,15 @@ describe("site public : audit 360° (chantier 09)", () => {
       /\(width < 40rem\) and \(scripting: enabled\) \{\s*\.st-metiers-liste/,
     );
   });
+
+  it("impression : noir sur blanc, sans menu ni pied de page, réponses dépliées ; texte agrandi jamais coupé (tour 10)", () => {
+    const css = readFileSync("src/app/decouvrir/site.css", "utf8");
+    const impression = css.split("@media print")[1] ?? "";
+    expect(impression).toMatch(/\.st-head, \.site footer, \.st-ecran[^}]*display: none/);
+    expect(impression).toContain("details::details-content { content-visibility: visible");
+    expect(impression).toMatch(/\.st-night \*[^}]*color: #000/);
+    expect(css).toContain(".st-ligne { flex-wrap: wrap; }");
+    for (const f of ["src/app/decouvrir/securite/page.tsx", "src/app/decouvrir/modules/[slug]/page.tsx"])
+      expect(readFileSync(f, "utf8"), f).toContain("st-ligne");
+  });
 });
