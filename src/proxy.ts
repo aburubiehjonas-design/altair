@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { PATH_HEADER, PATH_SIG_HEADER, signPath } from "@/lib/auth/trusted-path";
+import { PATH_HEADER, PATH_SIG_HEADER, SEARCH_HEADER, signPath } from "@/lib/auth/trusted-path";
 import { storeAppFromUserAgent, storeAppRedirect } from "@/lib/pwa/store-apps";
 import { companySwitchUrl } from "@/lib/notify/company-link";
 import { legacyRedirect } from "@/lib/site/url";
@@ -117,6 +117,7 @@ export function proxy(request: NextRequest) {
   const path = request.nextUrl.pathname;
   requestHeaders.set(PATH_HEADER, path);
   requestHeaders.set(PATH_SIG_HEADER, signPath(path, nonce));
+  requestHeaders.set(SEARCH_HEADER, request.nextUrl.search);
   requestHeaders.set("Content-Security-Policy", csp);
   // Un seul choix du restaurant (audit UX lot 2c, UX-10) : l'établissement de la page (« ?e= ») est transmis à l'en-tête,
   // qui l'affiche ; il n'est retenu pour tous les modules que s'il vient d'un sélecteur (« choix=1 »), pas d'un simple lien.

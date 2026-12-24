@@ -6,6 +6,7 @@
  * dans les documents du salarié : rien n'est saisi deux fois. Ici, un responsable HACCP (haccp.manage) peut les ajouter
  * sans avoir les droits RH ; l'équipe (haccp.record, tablette comprise) fait signer les règles.
  */
+import { allFor } from "@/lib/db/concurrency";
 import { openFileData, sealFileData } from "@/lib/team/file-crypt";
 import { createHash } from "node:crypto";
 import { and, desc, eq, inArray, isNull } from "drizzle-orm";
@@ -70,31 +71,33 @@ export async function personnelBoard(
     .orderBy(E.lastName, E.firstName);
   const ids = staff.map((s) => s.id);
   const [trainings, signatures] = ids.length
-    ? await Promise.all([
-        dbx
-          .select({
-            id: T.id,
-            employeeId: T.employeeId,
-            title: T.title,
-            doneOn: T.doneOn,
-            validUntil: T.validUntil,
-            fileId: T.fileId,
-          })
-          .from(T)
-          .where(
-            and(
-              eq(T.organizationId, ctx.organizationId),
-              inArray(T.employeeId, ids),
-              eq(T.category, "hygiene"),
-              eq(T.status, "realisee"),
-            ),
-          )
-          .orderBy(desc(T.doneOn), desc(T.createdAt)),
-        dbx
-          .select({ employeeId: S.employeeId, version: S.rulesVersion, signedAt: S.signedAt })
-          .from(S)
-          .where(and(eq(S.organizationId, ctx.organizationId), inArray(S.employeeId, ids)))
-          .orderBy(desc(S.signedAt)),
+    ? await allFor(dbx, [
+        () =>
+          dbx
+            .select({
+              id: T.id,
+              employeeId: T.employeeId,
+              title: T.title,
+              doneOn: T.doneOn,
+              validUntil: T.validUntil,
+              fileId: T.fileId,
+            })
+            .from(T)
+            .where(
+              and(
+                eq(T.organizationId, ctx.organizationId),
+                inArray(T.employeeId, ids),
+                eq(T.category, "hygiene"),
+                eq(T.status, "realisee"),
+              ),
+            )
+            .orderBy(desc(T.doneOn), desc(T.createdAt)),
+        () =>
+          dbx
+            .select({ employeeId: S.employeeId, version: S.rulesVersion, signedAt: S.signedAt })
+            .from(S)
+            .where(and(eq(S.organizationId, ctx.organizationId), inArray(S.employeeId, ids)))
+            .orderBy(desc(S.signedAt)),
       ])
     : [[], []];
   // La formation la plus récente compte ; une attestation déposée sur une plus ancienne reste une preuve.

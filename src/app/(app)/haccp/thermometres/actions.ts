@@ -2,7 +2,7 @@
 import { uneSeuleFois } from "@/lib/web/une-seule-fois";
 import { revalidatePath } from "next/cache";
 import { ZodError } from "zod";
-import { requirePage } from "@/lib/auth/session";
+import { refusPrenom, requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { HaccpError } from "@/lib/haccp/errors";
 import {
@@ -29,6 +29,8 @@ const fmt = (v: string) => `${v.replace(".", ",").replace(/^-/, "−")} °C`;
 /** Vérification dans l'eau glacée. Sur la tablette partagée, la personne qui vérifie est obligatoire. */
 export async function checkThermometerAction(_p: ThermoCheckState, f: FormData): Promise<ThermoCheckState> {
   f = asForm(f);
+  const refus = await refusPrenom("haccp.record");
+  if (refus) return { status: "error", message: refus };
   const s = await requirePage("haccp.record");
   if (s.tablet && !str(f, "performedBy").trim())
     return { status: "error", message: "Touchez le prénom de la personne qui vérifie." };

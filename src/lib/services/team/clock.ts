@@ -836,6 +836,7 @@ export async function clockDayRowsUnchecked(
           endTime: s.endTime,
           breakMinutes: s.breakMinutes,
           validated: !!s.validatedAt,
+          meals: s.meals,
           minutes: plannedMinutes(s),
         })),
         events,
@@ -1226,17 +1227,30 @@ export async function applyToPlanning(
         last = mine[mine.length - 1]!;
       const span = Math.round((last.end!.getTime() - first.start.getTime()) / 60000);
       const worked = mine.reduce((t, x) => t + (x.workedMinutes ?? 0), 0);
-      await validateShift(
-        ctx,
-        s.id,
-        {
-          actualStart: parisHHMM(first.start),
-          actualEnd: parisHHMM(last.end!),
-          actualBreakMinutes: Math.min(240, Math.max(0, span - worked)),
-        },
-        dbx,
+      // Repas : ceux prévus sur le service, et au moins un si le salarié a coché son repas en partant, comme à l'émargement
+      // (C02-068 : le report les remettait à zéro, et l'avantage en nature manquait à la paie).
+      const ends = new Set(mine.map((x) => x.end!.getTime()));
+      const ate = r.events.some(
+        (e) => e.status === "ok" && e.kind === "out" && e.mealTaken === true && ends.has(e.at.getTime()),
       );
-      applied++;
+      try {
+        await validateShift(
+          ctx,
+          s.id,
+          {
+            actualStart: parisHHMM(first.start),
+            actualEnd: parisHHMM(last.end!),
+            actualBreakMinutes: Math.min(240, Math.max(0, span - worked)),
+            meals: ate ? Math.max(1, s.meals) : s.meals,
+          },
+          dbx,
+        );
+        applied++;
+      } catch (e) {
+        // Un service refusé (arrivée et départ à la même minute…) reste à la main, sans priver les autres du report (C02-069).
+        if (!(e instanceof DomainError)) throw e;
+        skipped.push(`${r.employee.name} : ${e.message}`);
+      }
     }
   }
   await writeAudit(dbx, {

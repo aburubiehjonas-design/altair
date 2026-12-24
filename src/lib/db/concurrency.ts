@@ -9,8 +9,9 @@ import { PgTransaction } from "drizzle-orm/pg-core";
 /** Vrai si `dbx` est une transaction (une seule connexion). */
 export const isTransaction = (dbx: unknown): boolean => dbx instanceof PgTransaction;
 
-/** Comme Promise.all sur des fonctions, mais séquentiel dans une transaction. L'ordre des résultats est conservé. */
-export async function allFor<const T extends readonly (() => PromiseLike<unknown>)[]>(
+/** Comme Promise.all sur des fonctions, mais séquentiel dans une transaction. L'ordre des résultats est conservé.
+ * Une fonction peut rendre une valeur déjà connue (`() => (utile ? lecture() : [])`). */
+export async function allFor<const T extends readonly (() => unknown)[]>(
   dbx: unknown,
   tasks: T,
 ): Promise<{ -readonly [K in keyof T]: Awaited<ReturnType<T[K]>> }> {

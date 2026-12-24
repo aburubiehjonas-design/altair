@@ -27,6 +27,9 @@ import {
   shiftColor,
   shortDate,
   addDays,
+  blocksLeave,
+  freeParts,
+  overlapsPart,
   fmtHours,
   checkEmployeeWeek,
   costPct,
@@ -385,11 +388,20 @@ export async function deleteShift(ctx: AccessContext, id: string, dbx: DB = defa
   });
 }
 
-/** Pose un repos ou une absence sur une ou plusieurs journées (du `date` au `until` inclus). Remplace l'existant sur ces jours. */
+/** Absence déjà posée un jour donné, gardée ou remplacée par une nouvelle. */
+export type PostedAbsence = { date: string; kind: string; part: string };
+type AbsencePart = "journee" | "matin" | "apres_midi";
+
+/**
+ * Pose un repos ou une absence sur une ou plusieurs journées (du `date` au `until` inclus). Une saisie directe remplace
+ * l'existant sur ces jours (`replaced` dit ce qui a disparu). Avec `keepExisting` (demande acceptée, C02-074), un arrêt
+ * maladie, un férié ou toute autre absence déjà posée reste : la nouvelle ne prend que les jours et demi-journées libres.
+ */
 export async function setAbsence(
   ctx: AccessContext,
   input: { employeeId: string; date: string; until?: string | null; kind: string; part?: string; note?: string | null },
   dbx: DB = defaultDb,
+  opts: { /** Motif de la demande acceptée. */ keepExisting?: string } = {},
 ) {
   assertPermission(ctx, "team.manage");
   if (!isUuid(input.employeeId)) throw new PlanningError("Salarié introuvable.", { code: "introuvable" });
@@ -408,30 +420,48 @@ export async function setAbsence(
   const days: string[] = [];
   for (let d = from; d <= until && days.length <= 62; d = addDays(d, 1)) days.push(d);
   if (days.length > 62) throw new PlanningError("62 jours au maximum en une fois.");
-  await dbx.transaction(async (tx) => {
+  const { kept, replaced, posted } = await dbx.transaction(async (tx) => {
     await unSeulGeste(tx, `absences:${e.id}`);
-    await tx
-      .delete(schema.planningAbsences)
-      .where(
-        and(
-          eq(schema.planningAbsences.employeeId, e.id),
-          inArray(schema.planningAbsences.date, days),
-          part === "journee"
-            ? undefined
-            : or(eq(schema.planningAbsences.part, part), eq(schema.planningAbsences.part, "journee")),
-        ),
-      );
-    await tx.insert(schema.planningAbsences).values(
-      days.map((date) => ({
-        organizationId: ctx.organizationId,
-        employeeId: e.id,
-        date,
-        kind: input.kind as AbsenceKindCode,
-        part,
-        note: input.note?.trim() || null,
-        createdBy: ctx.userId,
-      })),
+    const A = schema.planningAbsences;
+    const existing = await tx
+      .select({ date: A.date, kind: A.kind, part: A.part })
+      .from(A)
+      .where(and(eq(A.organizationId, ctx.organizationId), eq(A.employeeId, e.id), inArray(A.date, days)))
+      .orderBy(asc(A.date));
+    const strong = existing.filter(
+      (x) => overlapsPart(x.part, part) && blocksLeave(x.kind, opts.keepExisting ?? input.kind),
     );
+    const kept = opts.keepExisting ? strong : [];
+    const posted = days.flatMap((date) =>
+      freeParts(
+        part as AbsencePart,
+        kept.filter((x) => x.date === date).map((x) => x.part),
+      ).map((p) => ({ date, part: p })),
+    );
+    for (const p of ["journee", "matin", "apres_midi"] as const) {
+      const on = posted.filter((x) => x.part === p).map((x) => x.date);
+      if (!on.length) continue;
+      await tx
+        .delete(A)
+        .where(
+          and(
+            eq(A.employeeId, e.id),
+            inArray(A.date, on),
+            p === "journee" ? undefined : or(eq(A.part, p), eq(A.part, "journee")),
+          ),
+        );
+      await tx.insert(A).values(
+        on.map((date) => ({
+          organizationId: ctx.organizationId,
+          employeeId: e.id,
+          date,
+          kind: input.kind as AbsenceKindCode,
+          part: p,
+          note: input.note?.trim() || null,
+          createdBy: ctx.userId,
+        })),
+      );
+    }
     await markAbsenceChanged(tx, ctx, e.id, e.establishmentId, days);
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
@@ -439,11 +469,19 @@ export async function setAbsence(
       action: "absence.set",
       entityType: "employee",
       entityId: e.id,
-      after: { from, until, kind: input.kind, part },
+      // Ce qui a été remplacé reste lisible au journal (une saisie directe peut effacer un arrêt maladie).
+      before: existing.length ? { absences: existing } : undefined,
+      after: { from, until, kind: input.kind, part, ...(kept.length ? { kept } : {}) },
     });
+    return { kept, replaced: opts.keepExisting ? [] : strong, posted: posted.length };
   });
   // Congé payé posé sur un jour férié : compté comme un congé, le responsable en est averti (audit 360°, C02-011).
-  return { holidays: await countedHolidays(ctx, e.establishmentId, { ...input, part, from, until }, dbx) };
+  return {
+    holidays: await countedHolidays(ctx, e.establishmentId, { ...input, part, from, until }, dbx),
+    kept,
+    replaced,
+    posted,
+  };
 }
 
 async function countedHolidays(
@@ -700,8 +738,9 @@ export async function moveAbsences(
   await dbx.transaction(async (tx) => {
     await unSeulGeste(tx, `absences:${employeeId}`);
     if (!to.copy) await tx.delete(schema.planningAbsences).where(inArray(schema.planningAbsences.id, list));
+    const replaced: PostedAbsence[] = [];
     for (const m of moves) {
-      await tx
+      const gone = await tx
         .delete(schema.planningAbsences)
         .where(
           and(
@@ -711,7 +750,13 @@ export async function moveAbsences(
               ? undefined
               : or(eq(schema.planningAbsences.part, m.old.part), eq(schema.planningAbsences.part, "journee")),
           ),
-        );
+        )
+        .returning({
+          date: schema.planningAbsences.date,
+          kind: schema.planningAbsences.kind,
+          part: schema.planningAbsences.part,
+        });
+      replaced.push(...gone);
     }
     await tx.insert(schema.planningAbsences).values(
       moves.map((m) => ({
@@ -732,7 +777,12 @@ export async function moveAbsences(
       entityType: "employee",
       entityId: employeeId,
       before: rows.map((r) => r.a),
-      after: { employeeId, dates: moves.map((m) => m.date), kind: from.a.kind },
+      after: {
+        employeeId,
+        dates: moves.map((m) => m.date),
+        kind: from.a.kind,
+        ...(replaced.length ? { replaced } : {}),
+      },
     });
   });
   return { moved: moves.length };

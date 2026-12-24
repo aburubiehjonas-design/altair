@@ -1,5 +1,6 @@
 "use client";
-import { useActionState, useMemo, useState } from "react";
+import { FileDrop } from "@/components/purchasing/file-drop";
+import { useActionState, useMemo, useRef, useState } from "react";
 import { Alert, Badge, Button, Input, Label, Select } from "@/components/ui/primitives";
 import { PhoneTable } from "@/components/ui/phone-table";
 import { SearchHits, type SearchOption } from "@/components/purchasing/search-hits";
@@ -48,24 +49,46 @@ export function InventoryImportForm({
 }) {
   const [s, a, p] = useActionState(previewSansCoupure, { status: "idle" } as ImportState);
   const aSubmit = useKeptSubmit(s, a);
+  const input = useRef<HTMLInputElement>(null);
+  const [name, setName] = useState<string | null>(null);
+  /** Fichier choisi ou déposé : lu aussitôt, comme pour les prix d'un fournisseur. */
+  const chosen = () => {
+    const f = input.current?.files?.[0];
+    if (!f) return;
+    setName(f.name);
+    input.current!.form?.requestSubmit();
+  };
   // Chaque lecture repart de zéro : un fichier corrigé, au même nom et au même nombre de lignes, gardait les produits choisis
   // pour l'ancien, donc des quantités rangées sur le mauvais produit.
   const [reading, setReading] = useState(0);
   if (useChanged(s)) setReading((n) => n + 1);
   return (
     <div className="space-y-6">
-      <form action={a} onSubmit={aSubmit} className="flex flex-wrap items-end gap-3">
+      <form action={a} onSubmit={aSubmit} className="space-y-3">
         <div>
           <Label htmlFor="i-file" required>
             Fichier d&apos;inventaire
           </Label>
-          <Input
+          <FileDrop
+            htmlFor="i-file"
+            name={name}
+            reading={p}
+            hint="ou touchez pour choisir un fichier Excel, CSV ou PDF"
+            onFiles={(f) => {
+              if (!input.current || !f.length) return;
+              input.current.files = f;
+              chosen();
+            }}
+          />
+          <input
+            ref={input}
             id="i-file"
             type="file"
             name="file"
             accept=".xlsx,.csv,.txt,.pdf"
             required
-            className="h-11 py-1 pl-1.5 file:mr-3 file:h-full file:cursor-pointer file:rounded-btn file:border-0 file:bg-surface-2 file:px-3 file:text-sm file:font-semibold file:text-fg"
+            className="sr-only"
+            onChange={chosen}
           />
         </div>
         <Button type="submit" disabled={p}>

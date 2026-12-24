@@ -4,7 +4,7 @@ import { quietAction } from "@/lib/actions/quiet";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { ZodError, z } from "zod";
-import { currentSession, requirePage } from "@/lib/auth/session";
+import { currentSession, refusPrenom, requirePage } from "@/lib/auth/session";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { PermissionDeniedError, hasPermission } from "@/lib/auth/permissions";
 import { PurchaseError, findOrCreateSupplierByName } from "@/lib/services/purchasing/purchases";
@@ -62,6 +62,7 @@ import {
 import type { FormState } from "@/components/ui/action-form";
 import { todayParis } from "@/lib/web/scope";
 import type { OfflineAction } from "@/lib/haccp/offline-actions";
+import { photoTakenAt } from "@/lib/haccp/burst-photos";
 import { correctedDeviceTime } from "@/lib/haccp/offline-time";
 import { offlineSignerContext } from "@/lib/services/account/tablets";
 import { addCoolingPoint, finishCooling } from "@/lib/services/haccp/haccp-cooling";
@@ -85,6 +86,8 @@ const str = (f: FormData, k: string) => String(f.get(k) ?? "");
 export async function submitRoundAction(
   batch: OfflineBatch,
 ): Promise<{ ok: boolean; retry: boolean; message: string }> {
+  const refus = await refusPrenom("haccp.record");
+  if (refus) return { ok: false, retry: false, message: refus };
   const s = await requirePage("haccp.record");
   try {
     const r = await recordTemperatures(s.ctx, {
@@ -349,6 +352,8 @@ export async function deleteEquipmentAction(_p: FormState, f: FormData): Promise
 
 export async function createReceptionAction(_p: FormState, f: FormData): Promise<FormState> {
   f = asForm(f);
+  const refus = await refusPrenom("haccp.record");
+  if (refus) return { status: "error", message: refus };
   const s = await requirePage("haccp.record");
   let payload: ReceptionInput;
   try {
@@ -398,6 +403,8 @@ async function runUneFois(
   perm: "haccp.record" | "haccp.manage",
   fn: (ctx: Awaited<ReturnType<typeof requirePage>>["ctx"]) => Promise<string>,
 ): Promise<FormState> {
+  const refus = await refusPrenom(perm);
+  if (refus) return { status: "error", message: refus };
   const s = await requirePage(perm);
   return uneSeuleFois(f, s.ctx.userId, () => run(perm, fn));
 }
@@ -406,6 +413,9 @@ async function run(
   perm: "haccp.record" | "haccp.manage",
   fn: (ctx: Awaited<ReturnType<typeof requirePage>>["ctx"]) => Promise<string>,
 ): Promise<FormState> {
+  // C01-093 : le prénom de la tablette a expiré. Une réponse au lieu d'une redirection : la page garde ses photos.
+  const refus = await refusPrenom(perm);
+  if (refus) return { status: "error", message: refus };
   const s = await requirePage(perm);
   let message: string;
   try {
@@ -534,6 +544,8 @@ export async function cleaningPresetAction(_p: FormState, f: FormData): Promise<
 
 export async function submitChecklistAction(_p: FormState, f: FormData): Promise<FormState> {
   f = asForm(f);
+  const refus = await refusPrenom("haccp.record");
+  if (refus) return { status: "error", message: refus };
   const s = await requirePage("haccp.record");
   const n = Number(str(f, "count"));
   const answers = Array.from({ length: Number.isFinite(n) ? Math.min(n, 100) : 0 }, (_, i) => ({
@@ -736,6 +748,8 @@ export async function recordTraceQuickAction(f: FormData): Promise<FormState> {
         usage: str(f, "usage") as "reception",
       },
       new Uint8Array(await file.arrayBuffer()),
+      undefined,
+      photoTakenAt(f.get("age"), new Date()),
     );
     return "Étiquette enregistrée.";
   });
