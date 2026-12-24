@@ -1,6 +1,6 @@
 # Feuille de route
 
-**24/12/2026 (v0.1195)** : Pannes (audit 360°, chantier 06, tour 10) : devis validé qui peut être abandonné, facture de réparation oubliée rappelée.
+**24/12/2026 (v0.1175)** : Pannes (audit 360°, chantier 06, tour 10) : devis validé qui peut être abandonné, facture de réparation oubliée rappelée.
 
 **24/12/2026 (v0.1145)** : appli Pointeuse, tour 10 : l'émargement nomme les refus et garde la saisie.
 
