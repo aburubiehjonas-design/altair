@@ -60,7 +60,7 @@ export default async function SalesPage({
       />
       <div className="grid items-start gap-6 xl:grid-cols-[1.3fr_1fr]">
         <Card>
-          <CardTitle hint="Fichier Excel ou CSV : format ALTAIR ou export de votre caisse tel quel (colonnes associées une seule fois). Les exports « Synthèse » de Cashpad (par mois) vont dans l'historique mensuel. Import tout-ou-rien : une seule ligne invalide bloque le fichier entier.">
+          <CardTitle hint="Déposez le fichier de votre caisse (Excel ou CSV) tel quel : vous associez les colonnes une seule fois. Les exports « Synthèse » de Cashpad vont dans l'historique mensuel. Une seule ligne fausse, et rien n'est importé : ALTAIR vous dit laquelle.">
             Nouvel import
           </CardTitle>
           {!scope.establishments.length ? (

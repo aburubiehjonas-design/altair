@@ -138,7 +138,7 @@ export default async function PrevisionsPage({
       <PageHeader
         eyebrow="ALTAIR Finance"
         title="Prévisions"
-        description="Chiffre d'affaires attendu jour par jour, seuil de rentabilité et simulateur « et si ». Ce sont des prévisions de gestion : jamais un résultat réalisé ni comptable (Pennylane fait foi)."
+        description="Vos ventes attendues jour par jour, le montant à atteindre pour ne pas perdre d'argent, et un simulateur « et si ». Ce sont des prévisions, jamais un résultat réel ni comptable."
         actions={
           <form
             method="get"
@@ -196,7 +196,7 @@ export default async function PrevisionsPage({
       )}
 
       <Card data-forecast>
-        <CardTitle hint="Moyenne du même jour de semaine l'an dernier (la semaine correspondante et les 3 semaines avant et après), relevée par les couverts déjà réservés, puis corrigée des jours fériés, des vacances scolaires et de vos événements. Fourchette : moyenne ± écart type.">
+        <CardTitle hint="ALTAIR regarde le même jour de semaine l'an dernier, autour de la même date. Il tient compte des couverts déjà réservés, des jours fériés, des vacances scolaires et de vos événements. La fourchette montre l'écart habituel autour de cette moyenne.">
           Chiffre d&apos;affaires prévu, du {fmtDay(forecast.period.from)} au {fmtDay(forecast.period.to)}
         </CardTitle>
         <div className="mb-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">

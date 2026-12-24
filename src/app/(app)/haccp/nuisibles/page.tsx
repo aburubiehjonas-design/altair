@@ -51,7 +51,7 @@ export default async function PestPage({
       <PageHeader
         eyebrow="ALTAIR HACCP"
         title="Nuisibles"
-        description="Le contrat du prestataire (document, n° Certibiocide, passages prévus, plan des pièges) et chaque passage avec son bon, signé par le technicien sur un lien. Une activité constatée prévient les responsables. Tout est repris dans le dossier HACCP."
+        description="Le contrat de votre prestataire (numéro Certibiocide, passages prévus, plan des pièges) et chacun de ses passages, avec le bon que le technicien signe sur un lien. S'il trouve une activité, les responsables sont prévenus. Tout est repris dans le dossier HACCP."
         actions={
           <>
             <EstablishmentPicker
