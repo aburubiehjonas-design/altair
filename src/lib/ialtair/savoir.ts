@@ -232,6 +232,8 @@ export function jourFerie(texte: string): Definition | null {
         url: "https://code.travail.gouv.fr/contribution/1979-jours-feries-et-ponts-dans-le-secteur-prive",
       },
     };
+  // « Combien me coûte un dimanche ? » : le coût d'une journée, et non la paie du dimanche.
+  if (/(?<= |^)coute(?:nt)? (?:un|une|le|mes|les) (?:journee|dimanches?)(?= |$)(?! travaille)/.test(texte)) return null;
   if (!FERIE_PAYE.test(texte) || /(?<= |^)(?:factures?|fournisseurs?|tva|urssaf|ca|chiffre|ventes?)(?= |$)/.test(texte))
     return null;
   if (/(?<= |^)dimanches?(?= |$)/.test(texte))

@@ -5,7 +5,7 @@
 import { Money, formatEUR, toDecimal, type Period } from "@/lib/finance";
 import { suggestedPrice } from "@/lib/finance/recipe-graph";
 import { addDaysIso } from "@/lib/reports/period";
-import type { PeriodeLue } from "@/lib/ialtair/periode";
+import { JOURS_FR, rangJour, type PeriodeLue } from "@/lib/ialtair/periode";
 import { pluriel } from "@/lib/format/pluriel";
 import {
   achatDemande,
@@ -15,7 +15,7 @@ import {
   ligneCorrespond,
   stockDemande,
 } from "@/lib/ialtair/filtres";
-import { correspond, motsPropres, seuilMontant } from "@/lib/ialtair/precision";
+import { conditionFournisseur, correspond, motsPropres, seuilMontant } from "@/lib/ialtair/precision";
 import { normaliser } from "@/lib/ialtair/texte";
 import { chiffre, evolution, minuscule, valeur, type Bloc } from "@/lib/ialtair/reponse";
 import { listExpiryLots } from "@/lib/services/haccp/stock-expiry";
@@ -229,6 +229,103 @@ export async function fournisseurs(d: Demande): Promise<Bloc> {
   });
 }
 
+/** « Quel fournisseur livre le samedi ? », « minimum de commande », « délai de paiement » : les conditions de chaque fiche. */
+export async function conditions(d: Demande): Promise<Bloc> {
+  const quoi = conditionFournisseur(d.texte)!;
+  const tous = await listSuppliers(d.ctx);
+  const nomme =
+    chezQui(d.texte) ??
+    fournisseursDemandes(
+      d.texte,
+      tous.map((s) => s.name),
+    )[0] ??
+    null;
+  const vises = nomme ? tous.filter((s) => s.name === nomme || correspond(s.name, nomme)) : tous;
+  const liens = [{ href: "/fournisseurs", label: "Voir mes fournisseurs" }];
+  if (nomme && !vises.length)
+    return blocChiffres("achats", d, null, {
+      titre: "Conditions d'un fournisseur",
+      portee: null,
+      texte: `Je ne trouve pas de fournisseur « ${nomme} » dans votre liste.`,
+      chiffres: [],
+      certitude: "absente",
+      liens,
+    });
+  type F = (typeof tous)[number];
+  const jours = (s: F) =>
+    s.deliveryDays.length
+      ? [...s.deliveryDays]
+          .sort((a, b) => a - b)
+          .map((j) => JOURS_FR[j - 1])
+          .join(", ")
+      : null;
+  const lire: Record<typeof quoi, (s: F) => string | null> = {
+    jours,
+    minimum: (s) =>
+      s.minOrderQuantity && s.minOrderUnit
+        ? quantiteFr(s.minOrderQuantity, s.minOrderUnit)
+        : s.minOrderHt
+          ? `${formatEUR(Money.of(s.minOrderHt))} HT`
+          : null,
+    delai: (s) =>
+      s.paymentTermsDays === null ? null : s.paymentTermsDays ? pluriel(s.paymentTermsDays, "jour") : "À la livraison",
+    limite: (s) =>
+      s.orderCutoff
+        ? `Avant ${s.orderCutoff}${s.leadTimeDays ? `, ${pluriel(s.leadTimeDays, "jour")} avant la livraison` : ""}`
+        : null,
+  };
+  // La période lue passe avant le texte : dans « et le samedi ? », le jour de la question d'avant y est encore écrit.
+  const jour =
+    quoi !== "jours"
+      ? -1
+      : d.periode?.nature === "jour"
+        ? rangJour(d.periode.entiere.from)
+        : JOURS_FR.findIndex((j) => new RegExp(`(?<= |^)${j}s?(?= |$)`).test(d.texte));
+  const connus = vises
+    .map((s) => ({ s, dit: lire[quoi](s) }))
+    .filter((x) => x.dit !== null && (jour < 0 || x.s.deliveryDays.includes(jour + 1)));
+  const manque = vises.filter((s) => lire[quoi](s) === null).length;
+  const colonne = {
+    jours: "Jours de livraison",
+    minimum: "Minimum de commande",
+    delai: "Délai de paiement",
+    limite: "Heure limite",
+  }[quoi];
+  const seul = connus.length === 1 ? connus[0]! : null;
+  return blocChiffres("achats", d, null, {
+    titre: colonne,
+    portee: null,
+    texte: !tous.length
+      ? "Aucun fournisseur n'est encore dans votre liste."
+      : jour >= 0
+        ? connus.length
+          ? `${pluriel(connus.length, "fournisseur livre", "fournisseurs livrent")} le ${JOURS_FR[jour]} : ${connus
+              .slice(0, 5)
+              .map((x) => x.s.name)
+              .join(", ")}${connus.length > 5 ? "…" : ""}.`
+          : `Aucune fiche ne dit qu'un fournisseur livre le ${JOURS_FR[jour]}.`
+        : seul
+          ? `${seul.s.name} : ${minuscule(seul.dit!)}.`
+          : connus.length
+            ? `${pluriel(connus.length, "fournisseur")} avec cette information.`
+            : "Cette information n'est écrite dans aucune fiche fournisseur.",
+    chiffres: [],
+    certitude: connus.length ? (manque ? "partielle" : "sure") : "absente",
+    sources: ["Fournisseurs › conditions de commande"],
+    ...(connus.length > 1
+      ? {
+          tableau: {
+            colonnes: ["Fournisseur", colonne],
+            lignes: connus.slice(0, LIGNES_MAX).map((x) => [x.s.name, x.dit!]),
+            ...(connus.length > LIGNES_MAX ? { reste: `${connus.length - LIGNES_MAX} autres fournisseurs.` } : {}),
+          },
+        }
+      : {}),
+    aSavoir: manque ? [`${pluriel(manque, "fiche")} sans cette information : complétez-la dans Fournisseurs.`] : [],
+    liens,
+  });
+}
+
 /** « Quels produits ont baissé ? » : le même calcul que les hausses, dans l'autre sens. */
 export async function baisses(d: Demande): Promise<Bloc> {
   const { rows, control } = await organizationPriceRises(d.ctx, d.today);
@@ -382,7 +479,7 @@ export async function coutRecette(d: Demande): Promise<Bloc> {
   const fiches = (await listRecipes(d.ctx)).filter((x) => x.recipe.course !== "preparation");
   const mots = motsPropres(d.texte).filter(
     (w) =>
-      !/^(?:recettes?|fiches?|techniques?|revient|vendre|vends?|dois|faut|faire|chers?|cheres?|coute(?:nt)?|produire|preparer)$/.test(
+      !/^(?:recettes?|fiches?|techniques?|revient|couts?|prix|portions?|vendre|vends?|dois|faut|faire|chers?|cheres?|coute(?:nt)?|produire|preparer)$/.test(
         w,
       ),
   );
@@ -605,10 +702,13 @@ export async function achatsFiltres(d: Demande, f: Filtre): Promise<Bloc> {
         )
       : "—";
   const part = somme(ici.tout);
+  const vendeurs = [...new Set(ici.lignes.map((l) => l.supplier))];
   return blocChiffres("achats", d, p, {
     ...base,
     texte: `${valeur(total)} HT ${f.mot ? `d'achats ${dit}` : `d'achats chez ${chez}`}, en ${pluriel(factures, "facture")}${avoirs ? ` et ${pluriel(avoirs, "avoir")}` : ""}.`,
     points: [
+      // « Qui est mon fournisseur de viande ? » : son nom est la réponse.
+      ...(!f.fournisseurs.length && vendeurs.length <= 5 ? [`Chez ${vendeurs.join(", ")}.`] : []),
       ...(part.amount.gt(0)
         ? [
             `C'est ${nombreFr(toDecimal(total.value!).div(part.amount).times(100).toDecimalPlaces(1))} % de vos achats HT de la période (${formatEUR(part)}).`,

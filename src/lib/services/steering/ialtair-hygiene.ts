@@ -2,13 +2,15 @@
 import { toDecimal } from "@/lib/finance";
 import { frDate, fmtTime } from "@/lib/format/date-heure";
 import { pluriel } from "@/lib/format/pluriel";
+import { addDaysIso } from "@/lib/reports/period";
+import { OIL_POLAR_MAX } from "@/lib/haccp/rules";
 import { serviceDay } from "@/lib/haccp/service-time";
 import { correspond, motsPropres } from "@/lib/ialtair/precision";
-import { nomJour } from "@/lib/ialtair/periode";
+import { lirePeriode, nomJour } from "@/lib/ialtair/periode";
 import type { Bloc } from "@/lib/ialtair/reponse";
 import { listReadings, todayRound } from "@/lib/services/haccp/haccp";
 import { openRecallAlerts } from "@/lib/services/haccp/product-recalls";
-import { cleaningPlan } from "@/lib/services/haccp/haccp-routines";
+import { cleaningPlan, listFryers, listOilChecks } from "@/lib/services/haccp/haccp-routines";
 import {
   LIGNES_MAX,
   SITES_MAX,
@@ -85,6 +87,66 @@ export async function dernierNettoyage(d: Demande): Promise<Bloc> {
   });
 }
 
+/** « Quand changer l'huile de friteuse ? » : le dernier changement et le dernier contrôle de chaque friteuse. */
+export async function huiles(d: Demande): Promise<Bloc> {
+  const sites = lus(d);
+  const friteuses = (
+    await Promise.all(sites.map(async (s) => (await listFryers(d.ctx, s.id)).map((f) => ({ s, f }))))
+  ).flat();
+  const controles = (
+    await listOilChecks(
+      d.ctx,
+      sites.map((s) => s.id),
+      { from: addDaysIso(d.today, -180), to: d.today },
+    )
+  ).filter((x) => !x.check.cancelledAt);
+  const lignes = friteuses.map(({ s, f }) => {
+    const siens = controles.filter((x) => x.check.equipmentId === f.id);
+    return { s, f, change: siens.find((x) => x.check.kind === "changement"), dernier: siens[0] };
+  });
+  const refus = lignes.filter((x) => x.dernier && !x.dernier.check.conform);
+  const connus = lignes.filter((x) => x.dernier);
+  const une = lignes.length === 1 ? lignes[0]! : null;
+  return blocChiffres("haccp", d, null, {
+    titre: "Huile de friture",
+    texte: !friteuses.length
+      ? "Aucune friteuse n'est créée dans HACCP : je ne peux pas suivre l'huile."
+      : !connus.length
+        ? "Aucun contrôle d'huile n'est noté depuis 6 mois."
+        : refus.length
+          ? `L'huile est à changer : dernier contrôle non conforme pour ${refus.map((x) => avecSite(d, x.s.name, x.f.name)).join(", ")}.`
+          : une
+            ? une.change
+              ? `Dernier changement d'huile noté ${le(new Date(une.change.check.checkedAt))}. Dernier contrôle conforme.`
+              : "Dernier contrôle conforme. Aucun changement d'huile n'est noté depuis 6 mois."
+            : "Les derniers contrôles d'huile notés sont conformes.",
+    points: [
+      `L'huile se change dès que les composés polaires dépassent ${OIL_POLAR_MAX} %, limite fixée par la réglementation.`,
+    ],
+    chiffres: [],
+    certitude: connus.length ? (connus.length === lignes.length ? "sure" : "partielle") : "absente",
+    sources: ["HACCP › huiles de friture"],
+    ...(lignes.length
+      ? {
+          tableau: {
+            colonnes: ["Friteuse", "Dernier changement", "Dernier contrôle", "Résultat"],
+            lignes: lignes
+              .slice(0, LIGNES_MAX)
+              .map((x) => [
+                avecSite(d, x.s.name, x.f.name),
+                x.change ? frDate(x.change.check.checkedAt) : "Jamais noté",
+                x.dernier ? frDate(x.dernier.check.checkedAt) : "Jamais noté",
+                x.dernier ? (x.dernier.check.conform ? "Conforme" : "À changer") : "—",
+              ]),
+            ...(lignes.length > LIGNES_MAX ? { reste: `${lignes.length - LIGNES_MAX} autres friteuses.` } : {}),
+          },
+        }
+      : {}),
+    aSavoir: ["Je lis les 6 derniers mois.", ...nonLus(d)],
+    liens: [lienSite(d, "/haccp/huiles", "Voir les huiles")],
+  });
+}
+
 /** « Des produits rappelés ? » : les rappels officiels qui ressemblent à vos achats et ne sont pas encore traités. */
 export async function rappels(d: Demande): Promise<Bloc> {
   const xs = (
@@ -119,7 +181,11 @@ export async function rappels(d: Demande): Promise<Bloc> {
 }
 
 /** « Quelle température dans la chambre froide ? » : le dernier relevé de chaque appareil, ou les extrêmes d'une période passée. */
-export async function temperatures(d: Demande): Promise<Bloc> {
+export async function temperatures(d0: Demande): Promise<Bloc> {
+  // « Combien de fois la chambre froide a dépassé 4 degrés » : une limite dite, sur une période passée.
+  const seuil = /(?<= |^)(?:depasse\w*|au dessus|plus de) (?:\w+ ){0,2}(\d+(?:,\d+)?)(?= |$)/.exec(d0.texte)?.[1];
+  const compte = seuil || /(?<= |^)depasse\w*(?= |$)/.test(d0.texte);
+  const d = compte && !d0.periode ? { ...d0, periode: lirePeriode("30 derniers jours", d0.today) } : d0;
   const passee = d.periode && d.periode.entiere.from < serviceDay(d.now) ? d.periode : null;
   const mot = objet(d.texte);
   const vise = (nom: string) => !mot || correspond(nom, mot);
@@ -144,15 +210,24 @@ export async function temperatures(d: Demande): Promise<Bloc> {
       if (vise(x.equipmentName)) par.set(nom, [...(par.get(nom) ?? []), x]);
     }
     // Aucun appareil de ce nom : tous sont donnés, et la réponse le dit.
+    const au = seuil
+      ? [...par.values()]
+          .flat()
+          .filter((x) => toDecimal(x.reading.temperature).gt(toDecimal(seuil.replace(",", "."))))
+          .sort((a, b) => toDecimal(b.reading.temperature).comparedTo(toDecimal(a.reading.temperature)))
+      : [];
     const hors = [...par.values()].flat().filter((x) => !x.reading.conform).length;
     const total = [...par.values()].reduce((n, xs) => n + xs.length, 0);
     return blocChiffres("haccp", d, passee, {
       ...base,
-      texte: total
-        ? `${pluriel(total, "relevé")}, ${hors ? `dont ${hors} hors limites` : "tous dans les limites"}.`
-        : lignes.length && mot
-          ? `Aucun relevé ne porte le nom « ${mot} » sur cette période.`
-          : "Aucune température n'a été relevée sur cette période.",
+      texte:
+        total && seuil
+          ? `${au.length ? pluriel(au.length, "relevé") : "Aucun relevé"} au-dessus de ${seuil} °C, sur ${total}.${au[0] ? ` Le plus haut : ${degres(au[0].reading.temperature)}, ${le(new Date(au[0].reading.readAt))}.` : ""}`
+          : total
+            ? `${pluriel(total, "relevé")}, ${hors ? `dont ${hors} hors limites` : "tous dans les limites"}.`
+            : lignes.length && mot
+              ? `Aucun relevé ne porte le nom « ${mot} » sur cette période.`
+              : "Aucune température n'a été relevée sur cette période.",
       certitude: total ? (lignes.length >= 5000 ? "partielle" : "sure") : "absente",
       ...(total
         ? {
