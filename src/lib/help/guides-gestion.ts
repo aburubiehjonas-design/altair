@@ -280,6 +280,7 @@ export const GESTION_GUIDES: readonly HelpGuide[] = [
       "Des horaires différents ? Touchez « Modifier les horaires ».",
       "Cochez « Page ouverte », puis touchez « Enregistrer ».",
       "Votre fiche Google est reliée ? Touchez « Poser le bouton sur Google ».",
+      "Un client appelle ? Touchez « Ajouter une réservation » : sa table n'est plus proposée en ligne.",
     ],
     tip: "Sans « Confirmer tout de suite », chaque réservation attend votre accord sur cette page.",
     href: "/reservations-google",
