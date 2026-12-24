@@ -60,9 +60,15 @@ export function buildMoneyExport(
   ];
   const lines =
     opts.granularity === "hour" && b.hourly
-      ? b.hourly.current.rows.map((r) =>
-          row(r.label, r.line, b.hourly!.previous?.rows.find((x) => x.hour === r.hour)?.line),
-        )
+      ? [
+          ...b.hourly.current.rows.map((r) =>
+            row(r.label, r.line, b.hourly!.previous?.rows.find((x) => x.hour === r.hour)?.line),
+          ),
+          // Comme à l'écran : sans cette ligne, la somme des heures ne fait pas la journée (C19-109).
+          ...(b.hourly.current.untimedRow
+            ? [row("Ventes sans heure", b.hourly.current.untimedRow, b.hourly.previous?.untimedRow ?? undefined)]
+            : []),
+        ]
       : b.rows.map((r) => row(opts.granularity === "day" ? fr(r.period.from) : r.label, r.line, r.compare?.line));
   // Détail par heure : le total est celui de la journée montrée, pas celui de toute la période.
   const total =

@@ -166,7 +166,7 @@ describe("À faire maintenant (v0.383)", () => {
         ),
       );
     expect(notes).toHaveLength(1);
-    expect(notes[0]!.title).toBe("HACCP en retard à Le Bistrot : Ouverture");
+    expect(notes[0]!.title).toBe("HACCP en retard au Bistrot : Ouverture");
     expect(notes[0]!.userId).toBe(A.userId);
     const other = await db
       .select()

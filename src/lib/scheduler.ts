@@ -15,7 +15,7 @@ import { runWeeklyPurchasingDigest } from "@/lib/services/account/establishment-
 import { runWeeklyHaccpDigest } from "@/lib/services/haccp/haccp-weekly";
 import { runClubSyncs } from "@/lib/services/marketing/group-bookings";
 import { purgeUnverifiedSignups } from "@/lib/services/account/signup";
-import { runAccountClosures } from "@/lib/services/account/account-closure";
+import { closeDueAccounts } from "@/lib/services/account/account-closure";
 import { runEmployeeExits } from "@/lib/services/team/employee-exit";
 import { runDpaeReceipts } from "@/lib/services/team/dpae";
 import { runHaccpAutomation } from "@/lib/services/haccp/haccp-corrective";
@@ -671,8 +671,7 @@ export function schedulerSteps(now: Date): SchedulerStep[] {
     {
       name: "fermetures de compte",
       run: async () => {
-        const ac = await runAccountClosures(now);
-        if (ac.closed || ac.failed) info(`comptes fermés : ${ac.closed}, en échec : ${ac.failed}`);
+        await closeDueAccounts(info, now);
       },
     },
     // Inscriptions publiques jamais confirmées depuis 7 jours : compte et organisation vide supprimés.

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  baseGapsText,
   borrowableCapital,
   monthlyBase,
   monthlyPayment,
@@ -126,5 +127,20 @@ describe("simulations stratégiques (FIN-STRATEGY-001 à 003)", () => {
     expect(f.goal_payroll).toBe("50.0");
     expect(r.figures.find((x) => x.key === "goal_payroll")!.warnings.join(" ")).toMatch(/irréaliste/);
     expect(f.goal_price).toBe("16.8");
+  });
+});
+
+describe("charges absentes de la base (C19-121)", () => {
+  it("nomme ce qui manque, rien quand la base est complète", () => {
+    const full = { payroll: false, rent: false, goods: false, shortMonths: [] };
+    const name = (m: string) => m;
+    expect(baseGapsText(full, name)).toBeNull();
+    expect(baseGapsText(undefined, name)).toBeNull();
+    expect(baseGapsText({ ...full, payroll: true, rent: true }, name)).toBe(
+      "aucun salaire, aucun loyer (si vous en payez un) sur la période",
+    );
+    expect(baseGapsText({ ...full, goods: true, shortMonths: ["2026-11"] }, name)).toBe(
+      "aucun achat de marchandises sur la période ; factures d'achat sans doute incomplètes en 2026-11",
+    );
   });
 });

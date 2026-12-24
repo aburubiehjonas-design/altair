@@ -1,7 +1,14 @@
 /** Audit 360° chantier 14 (C14-020) : calcul du coût d'ALTAIR, à la main d'un côté, par `Money` de l'autre. */
 import { describe, expect, it } from "vitest";
 import { Money } from "@/lib/finance/money";
-import { activeInMonth, costCategoryLabel, costPerRestaurant, monthTotal, monthlyCost } from "@/lib/platform/costs";
+import {
+  activeInMonth,
+  costCategoryLabel,
+  costPerRestaurant,
+  monthTotal,
+  monthlyCost,
+  monthlyRate,
+} from "@/lib/platform/costs";
 
 const cost = (amount: string, period: string, startedOn: string, endedOn: string | null = null) => ({
   amount,
@@ -41,7 +48,22 @@ describe("coûts d'ALTAIR", () => {
     expect(monthTotal([cost("0", "mois", "2026-01-01")], "2026-12")!.toFixed()).toBe("0.00");
     expect(
       monthTotal([cost("12.50", "mois", "2026-01-01"), cost("120", "an", "2026-12-31")], "2026-12")!.toFixed(),
-    ).toBe("22.50");
+    ).toBe("12.82");
+  });
+  it("un prix changé en cours de mois n'est pas compté deux fois (C14-062)", () => {
+    const lines = [cost("10", "mois", "2026-01-01", "2026-12-14"), cost("20", "mois", "2026-12-15")];
+    // 14 jours à 10 € et 17 jours à 20 €, sur 31.
+    expect(monthTotal(lines, "2026-12")!.toFixed()).toBe("15.48");
+    expect(
+      monthTotal(
+        [cost("10", "mois", "2026-01-01", "2026-12-14"), cost("10", "mois", "2026-12-15")],
+        "2026-12",
+      )!.toFixed(),
+    ).toBe("10.00");
+    expect(monthTotal([cost("28", "mois", "2027-02-10", "2027-02-10")], "2027-02")!.toFixed()).toBe("1.00");
+    expect(monthlyRate(lines, "2026-12-14")!.toFixed()).toBe("10.00");
+    expect(monthlyRate(lines, "2026-12-24")!.toFixed()).toBe("20.00");
+    expect(monthlyRate(lines, "2025-12-24")).toBeNull();
   });
   it("par restaurant ouvert, manquant sans restaurant", () => {
     expect(costPerRestaurant(Money.of("22.50"), 9)!.toFixed()).toBe("2.50");

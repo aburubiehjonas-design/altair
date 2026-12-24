@@ -46,9 +46,10 @@ export async function addCostAction(_p: FormState, f: FormData): Promise<FormSta
 
 export async function stopCostAction(_p: FormState, f: FormData): Promise<FormState> {
   f = asForm(f);
-  return run(f, "Coût arrêté : les mois passés gardent leur montant.", (userId, meta) =>
-    stopPlatformCost(userId, str(f, "id"), str(f, "endedOn"), meta),
-  );
+  const message = str(f, "endedOn")
+    ? "Date de fin enregistrée : les mois passés gardent leur montant."
+    : "Coût remis en cours.";
+  return run(f, message, (userId, meta) => stopPlatformCost(userId, str(f, "id"), str(f, "endedOn"), meta));
 }
 
 export async function deleteCostAction(_p: FormState, f: FormData): Promise<FormState> {

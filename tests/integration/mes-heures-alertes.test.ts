@@ -268,3 +268,42 @@ describe("Mes heures : mois, bande d'heures, congés (v0.395)", () => {
     expect(c.leave?.cp.eligible).toBe(true);
   });
 });
+
+describe("Alertes de planning qui se remplacent (audit 360°, chantier 16)", () => {
+  it("plusieurs modifications non lues : une seule alerte, avec tous les jours ; planning retiré : le salarié sans e-mail l'apprend", async () => {
+    const mon = addDays(MON, 14);
+    const unread = async () =>
+      (await planningNotifs(ids.eva!)).filter((n) => !n.readAt && n.href === `/mon-planning?date=${mon}`);
+    const mk = (i: number) =>
+      createShift(A.ctx, {
+        establishmentId: est,
+        employeeId: ids.eva!,
+        date: addDays(mon, i),
+        startTime: "10:00",
+        endTime: "15:00",
+        team: "Salle",
+      });
+    await mk(0);
+    await setWeekPublished(A.ctx, est, mon, true);
+    await mk(1);
+    await runPlanningNotices(later(11));
+    await mk(3);
+    await runPlanningNotices(later(11));
+    const [one, ...rest] = await unread();
+    expect(rest).toEqual([]);
+    expect(one!.title).toMatch(/^Planning modifié : semaine du /);
+    expect(one!.body).toMatch(/^Jours changés : mar\. [\d/]+, jeu\. [\d/]+\. /);
+    // Alerte lue : la suivante ne redit que le nouveau jour.
+    await db.update(schema.notifications).set({ readAt: new Date() }).where(eq(schema.notifications.id, one!.id));
+    await mk(4);
+    await runPlanningNotices(later(11));
+    expect((await unread()).map((n) => n.body)).toEqual([expect.stringMatching(/^Jours changés : ven\. [\d/]+\. /)]);
+    await db.update(schema.employees).set({ email: null }).where(eq(schema.employees.id, ids.eva!));
+    await setWeekPublished(A.ctx, est, mon, false);
+    expect((await unread()).map((n) => n.title)).toEqual([expect.stringMatching(/^Planning retiré : semaine du /)]);
+    await setWeekPublished(A.ctx, est, mon, true);
+    expect((await unread()).map((n) => n.title)).toEqual([expect.stringMatching(/^Planning publié : semaine du /)]);
+    await setWeekPublished(A.ctx, est, mon, false);
+    await db.update(schema.employees).set({ email: "eva.h@test.local" }).where(eq(schema.employees.id, ids.eva!));
+  });
+});

@@ -67,6 +67,8 @@ export function PhotoPicker({
                 key={p.id}
                 type="button"
                 aria-pressed={on}
+                data-choix={p.id}
+                data-rang={on ? rank : undefined}
                 aria-label={`${p.title}${p.used ? "" : ", jamais publiée"}`}
                 disabled={multiple && !on && picked.length >= max}
                 onClick={() => toggle(p.id)}

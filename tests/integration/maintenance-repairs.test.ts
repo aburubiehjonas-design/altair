@@ -182,6 +182,15 @@ describe("cycle complet d'une panne", () => {
     await pennylaneInvoice(est, A.org.id, "FROID SERVICE 75", "2400.00", "2026-12-09"); // autre intervention, montant éloigné
     const good = await pennylaneInvoice(est, A.org.id, "Froid Service 75", "552.00", "2026-12-12", "460.00");
     await pennylaneInvoice(estB, B.org.id, "Froid Service 75", "552.00", "2026-12-12");
+    // C19-114 : la même facture archivée dans Pennylane ne compte pas, elle n'empêche pas non plus la bonne.
+    const old = await pennylaneInvoice(est, A.org.id, "Froid Service 75", "552.00", "2026-12-11", "460.00");
+    await db
+      .update(schema.pennylaneRecords)
+      .set({ raw: { currency_amount_before_tax: "460.00", archived_at: "2026-12-12T10:00:00Z" } })
+      .where(eq(schema.pennylaneRecords.id, old));
+    await expect(attachInvoice(A.ctx, { issueId: issue, pennylaneRecordId: old }, null, now)).rejects.toThrow(
+      /introuvable/,
+    );
     expect(await autoLinkInvoices(A.org.id, est, now)).toBe(1);
     expect(await autoLinkInvoices(A.org.id, est, now)).toBe(0); // idempotent
     const r = await issueRepairs(A.ctx, issue);

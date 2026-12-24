@@ -1,7 +1,7 @@
 "use client";
 import { estMessageCoupure, sansCoupureErreur } from "@/lib/web/coupure-reseau";
 import Link from "next/link";
-import { useActionState, useEffect } from "react";
+import { useActionState } from "react";
 import { loginAction, type LoginState } from "./actions";
 import { Button, Input, Label } from "@/components/ui/primitives";
 import { useKeptSubmit } from "@/components/ui/kept-submit";
@@ -15,10 +15,6 @@ export function LoginForm({ suite }: { suite?: string | null }) {
   );
   const submit = useKeptSubmit(state, action);
   const refused = !!state.error && !estMessageCoupure(state.error);
-  // Refus : le bouton désactivé pendant l'envoi a perdu le curseur, il revient sur le mot de passe à retaper.
-  useEffect(() => {
-    if (refused) document.getElementById("password")?.focus();
-  }, [state, refused]);
   return (
     <form action={action} onSubmit={submit} className="space-y-4" noValidate>
       {suite && <input type="hidden" name="suite" value={suite} />}
