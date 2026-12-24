@@ -182,6 +182,12 @@ describe("volets ouverts au téléphone", () => {
   });
 });
 
+it("bandeau du panier : une seule ligne de détail au téléphone, message hors ligne en entier", () => {
+  const { code } = tsx.find(({ f }) => f.endsWith("achats/catalogue/shop.tsx"))!;
+  const bandeau = code.slice(code.indexOf("data-cart-banner\n"));
+  expect(bandeau).toContain('${offline ? "" : "truncate max-[19.9rem]:hidden"}');
+});
+
 it("écran bas (téléphone couché, zoom de l'ordinateur) : filtres du catalogue et total d'une fiche ne restent pas collés", () => {
   for (const fin of ["achats/catalogue/shop.tsx", "menus/recipe-form.tsx"]) {
     const colles = tsx
