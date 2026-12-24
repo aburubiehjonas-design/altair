@@ -248,6 +248,42 @@ describe("planning proposé (TEAM-AUTO-001)", () => {
     expect(rh.warnings[0]).toMatch(/ne voit pas les prévisions/);
   });
 
+  it("disponibilités déclarées et shift dans un autre établissement (C02-024, C02-025)", async () => {
+    const tue = plus(MONDAY, 1);
+    const mine = (p: Awaited<ReturnType<typeof autoPlanningProposal>>) =>
+      p.shifts.filter((s) => s.employeeId === alice).map((s) => s.date);
+    const before = await autoPlanningProposal(A.ctx, est, MONDAY);
+    expect(mine(before)).toContain(tue);
+    const [av] = await db
+      .insert(schema.employeeAvailabilities)
+      .values({ organizationId: A.org.id, employeeId: alice, weekday: 2, status: "indisponible" })
+      .returning();
+    const [away] = await db
+      .insert(schema.shifts)
+      .values({
+        organizationId: A.org.id,
+        establishmentId: other,
+        employeeId: bruno,
+        team: "Salle",
+        date: tue,
+        startTime: "08:00",
+        endTime: "18:00",
+        breakMinutes: 60,
+        createdBy: A.userId,
+      })
+      .returning();
+    try {
+      const p = await autoPlanningProposal(A.ctx, est, MONDAY);
+      expect(mine(p)).not.toContain(tue);
+      expect(p.days[1]!.existingMinutes).toBe(before.days[1]!.existingMinutes);
+      expect(p.days[1]!.proposedMinutes).toBe(before.days[1]!.proposedMinutes);
+      expect(p.shifts.some((s) => s.date === tue && s.employeeId === bruno)).toBe(false);
+    } finally {
+      await db.delete(schema.employeeAvailabilities).where(eq(schema.employeeAvailabilities.id, av!.id));
+      await db.delete(schema.shifts).where(eq(schema.shifts.id, away!.id));
+    }
+  });
+
   it("mois clos (FIN-004) : la proposition ne s'ajoute pas dans un mois clôturé", async () => {
     const [closed] = await db
       .insert(schema.periodCloses)

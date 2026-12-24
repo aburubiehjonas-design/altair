@@ -702,7 +702,7 @@ export async function moveAbsences(
  * Audit RH v0.631 (P1-2) : date à contrôler pour le titre de travail. null = rien à contrôler (aucun titre saisi, ou titre
  * sans fin comme la carte de résident) ; "" = titre attendu mais pas encore reçu ; sinon la fin de validité.
  */
-function permitCheck(e: Parameters<typeof employeeWorkPermits>[0]): string | null {
+export function permitCheck(e: Parameters<typeof employeeWorkPermits>[0]): string | null {
   const cur = currentWorkPermit(employeeWorkPermits(e));
   if (!cur) return null;
   if (cur.pending) return "";
