@@ -9,9 +9,9 @@
  * organisation de démonstration. Rien n'est pointé à la place du salarié.
  */
 import { aLieu } from "@/lib/format/lieu";
-import { and, asc, eq, gte, inArray, isNull, ne } from "drizzle-orm";
+import { and, asc, eq, gte, inArray, isNull, ne, not } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
-import { expectedShift } from "@/lib/services/team/expected-shifts";
+import { awayAtStart, expectedShift } from "@/lib/services/team/expected-shifts";
 import { parisHHMM, serviceDay, type ClockKind } from "@/lib/team/clock";
 import { kioskStatus, missedClockDue } from "@/lib/team/emargement";
 import { mondayOf } from "@/lib/team/planning";
@@ -49,6 +49,8 @@ export async function runMissedClockAlerts(
         isNull(S.validatedAt),
         eq(S.noShow, false),
         expectedShift(),
+        // Absent le matin sur un service qui déborde l'après-midi : personne ne l'attend à cette heure (C02-075).
+        not(awayAtStart()),
       ),
     );
   const due = shifts.filter((s) => s.employeeId && missedClockDue(s.start, nowHHMM));

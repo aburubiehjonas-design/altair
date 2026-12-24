@@ -33,6 +33,7 @@ import {
 } from "@/lib/purchasing/establishment-ranking";
 import { todayParis } from "@/lib/web/scope";
 import { listEstablishments } from "@/lib/services/account/structure";
+import { withSideRatios } from "@/lib/services/team/my-money";
 import { getOperatingResult } from "@/lib/services/steering/reporting";
 import { queryPurchaseLines } from "@/lib/services/finance/expenses";
 import { theoreticalGap, validatedInventories } from "@/lib/services/purchasing/theoretical-stock";
@@ -297,22 +298,24 @@ export async function compareEstablishments(ctx: AccessContext, period: Period, 
           canFinance ? getOperatingResult(ctx, [e.id], period, dbx) : null,
           canStock ? lastStockGap(ctx, e.id, asOf, isDemo, dbx) : null,
         ]);
+        const shown = op ? await withSideRatios(ctx, [e.id], period, op, dbx) : null;
         const incomplete = op ? await foodInvoicesIncomplete(ctx, e.id, period, op.foodCostRatio.value, dbx) : false;
-        return { op, gap, incomplete };
+        return { op, gap, incomplete, foodCost: shown?.foodCostRatio ?? null };
       }),
     ),
   ]);
   const rows: ComparisonRow[] = [];
   for (const [i, e] of ests.entries()) {
-    const { op, incomplete } = perEst[i]!;
+    const { op, incomplete, foodCost: ratio } = perEst[i]!;
     const revenue = op ? op.revenueHt : noRight("compare.revenue", "Chiffre d'affaires HT", "EUR", "Finance");
-    const foodCost = op
+    // Même pourcentage que Mon argent, Budget et Résultat (C19-099) ; l'alerte « incomplet » garde la part du CA total.
+    const foodCost = ratio
       ? {
-          ...op.foodCostRatio,
+          ...ratio,
           key: "compare.food_cost",
           label: "Ratio matière (coût nourriture)",
-          warnings: incomplete ? [INCOMPLETE_WARNING, ...op.foodCostRatio.warnings] : op.foodCostRatio.warnings,
-          reliability: incomplete ? ("low" as const) : op.foodCostRatio.reliability,
+          warnings: incomplete ? [INCOMPLETE_WARNING, ...ratio.warnings] : ratio.warnings,
+          reliability: incomplete ? ("low" as const) : ratio.reliability,
         }
       : noRight("compare.food_cost", "Ratio matière (coût nourriture)", "percent", "Finance");
     const loss = canStock ? losses.get(e.id)! : noRight("compare.losses", "Pertes déclarées", "EUR", "Stocks");
@@ -414,7 +417,7 @@ export async function weeklyDigestFor(
       name: e.name,
       purchases: cur.get(e.id)!,
       previousPurchases: prev.get(e.id)!,
-      foodCost: op ? op.foodCostRatio : null,
+      foodCost: op ? (await withSideRatios(ctx, [e.id], week, op, dbx)).foodCostRatio : null,
       purchasesIncomplete: op ? await foodInvoicesIncomplete(ctx, e.id, week, op.foodCostRatio.value, dbx) : false,
       losses: losses?.get(e.id) ?? null,
       stockGap: fresh?.figure ?? null,

@@ -65,7 +65,14 @@ export async function advanceAttestationPdf(ctx: AccessContext, id: string, dbx:
       kind: "para",
       text: `Cet acompte sera déduit du salaire net du mois ${deMois(month)} et figurera sur le bulletin de paie correspondant.`,
     },
-    ...(r.d.note ? [{ kind: "para" as const, text: `Motif indiqué par le salarié : ${r.d.note}` }] : []),
+    ...(r.d.note
+      ? [
+          {
+            kind: "para" as const,
+            text: `Motif${r.d.requestedByEmployee ? " indiqué par le salarié" : ""} : ${r.d.note}`,
+          },
+        ]
+      : []),
     { kind: "space", size: 18 },
     { kind: "para", text: `Fait à ${employer.city ?? "…"}, le ${fr(r.d.paidOn)}.` },
     { kind: "space", size: 14 },
