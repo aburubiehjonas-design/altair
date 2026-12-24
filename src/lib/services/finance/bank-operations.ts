@@ -7,7 +7,7 @@ import { and, count, desc, eq, gte, inArray, lte, sql } from "drizzle-orm";
 import { contient } from "@/lib/db/contient";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
-import { open } from "@/lib/auth/secret-box";
+import { openPennylaneToken } from "@/lib/pennylane/token";
 import { Money, addDays } from "@/lib/finance";
 import { pennylaneList, transactionToJustify, type Fetcher } from "@/lib/pennylane/client";
 import { requireEstablishment } from "@/lib/services/core/scope";
@@ -112,7 +112,7 @@ export async function operationDetail(ctx: AccessContext, recordId: string, dbx:
   if (c?.secretEnc && c.status !== "disabled" && /^\d+$/.test(t.externalId)) {
     try {
       const { items } = await pennylaneList(
-        open(c.secretEnc),
+        openPennylaneToken(c.secretEnc),
         `/transactions/${t.externalId}/matched_invoices`,
         fetcher,
       );

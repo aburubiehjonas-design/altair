@@ -24,7 +24,7 @@ export async function transferEmployeeAction(_p: FormState, f: FormData): Promis
     if (r.mode === "meme_compte")
       return {
         status: "success",
-        message: `Salarié transféré à ${name?.name ?? "l'établissement choisi"}.${r.futureShifts ? ` ${pluriel(r.futureShifts, "shift déjà posé", "shifts déjà posés")} dans l'ancien établissement à partir de cette date : à déplacer ou supprimer au planning.` : ""}${r.access === "a_verifier" ? " Son accès à ALTAIR reste limité à l'ancien établissement : à changer dans Administration › Membres." : ""}`,
+        message: `Salarié transféré à ${name?.name ?? "l'établissement choisi"}.${r.futureShifts ? ` ${pluriel(r.futureShifts, "shift déjà posé", "shifts déjà posés")} dans l'ancien établissement à partir de cette date : à déplacer ou supprimer au planning.` : ""}${r.access === "a_verifier" ? " Son accès à ALTAIR reste limité à l'ancien établissement : à changer dans Réglages › Équipe et accès." : ""}`,
       };
     return {
       status: "success",

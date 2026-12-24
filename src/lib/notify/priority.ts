@@ -41,6 +41,7 @@ const NOT_URGENT = new Set([
   "panne_reparee",
   "panne_rouverte",
   "petite_panne",
+  "entretien_a_suivre",
   "conservation_preavis",
   "acces_conserve",
   "journal_altere",
