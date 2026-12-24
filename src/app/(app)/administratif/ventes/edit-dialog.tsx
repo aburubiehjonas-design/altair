@@ -52,7 +52,7 @@ export function EditDialog({
       aria-labelledby={id}
       onClose={onClose}
       onClick={(e) => e.target === dialog.current && close()}
-      className="m-auto w-[min(560px,calc(100vw-1.5rem))] rounded-3xl border border-border bg-surface p-0 text-fg shadow-float backdrop:bg-fg/30"
+      className="m-auto w-[min(560px,calc(100vw-2rem))] rounded-3xl border border-border bg-surface p-0 text-fg shadow-float backdrop:bg-fg/30"
       data-edit-dialog
     >
       <div className="flex items-center justify-between border-b border-border px-5 py-4">

@@ -31,6 +31,7 @@ import { isSensitive, recordSensitiveView } from "@/lib/services/compliance/sens
 import { assistanceAdmin, type PlatformAccess } from "@/lib/services/platform/platform";
 import { markAssistanceRequest } from "@/lib/web/request-meta";
 import { todayParis } from "@/lib/web/scope";
+import { REFUS_PRENOM, noteRefusal } from "@/lib/actions/refusal";
 
 const PROD = process.env.NODE_ENV === "production";
 export const SESSION_COOKIE = PROD ? "__Host-altair_session" : "altair_session";
@@ -370,7 +371,12 @@ export async function requirePage(permission?: Permission, opts?: { horsLigne?: 
   }
   if (permission && !hasPermission(s.ctx, permission))
     redirect(`/acces-refuse?permission=${encodeURIComponent(permission)}`);
-  if (!opts?.horsLigne && (await needsTabletPerson(s.tablet, permission))) redirect(await requestPath());
+  if (!opts?.horsLigne && (await needsTabletPerson(s.tablet, permission))) {
+    // Appli HACCP, tour 12 : sans témoin modifié, Next garde la mise en page affichée. Après 30 minutes sur la même page,
+    // le prénom restait allumé et chaque envoi vidait le formulaire sans rien enregistrer ni rien dire.
+    await noteRefusal(REFUS_PRENOM);
+    redirect(await requestPath());
+  }
   // Page protégée par un droit sensible : consultation tracée (journal des consultations, ADR-182), jamais bloquante.
   if (isSensitive(permission) && !s.tablet) {
     const path = await requestPath();

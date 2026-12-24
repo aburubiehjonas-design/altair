@@ -51,6 +51,13 @@ const subscribe = (l: () => void) => {
 };
 const useDock = () => useSyncExternalStore(subscribe, read, () => "ferme" as DockState);
 
+/** Écran bas : le panneau n'est plus collé, il s'ouvre sous la grille. On y amène l'écran, sinon rien ne semble se passer. */
+const montrer = () =>
+  requestAnimationFrame(() => {
+    const dock = document.getElementById("planning-stats-dock");
+    if (dock && getComputedStyle(dock).position === "static") dock.scrollIntoView({ block: "center" });
+  });
+
 /** Bouton de la barre du planning : ouvre ou ferme le panneau du bas. */
 export function StatsDockToggle({ title }: { title: string }) {
   const state = useDock();
@@ -58,7 +65,10 @@ export function StatsDockToggle({ title }: { title: string }) {
   return (
     <button
       type="button"
-      onClick={() => write(open ? "ferme" : "ouvert")}
+      onClick={() => {
+        write(open ? "ferme" : "ouvert");
+        if (!open) montrer();
+      }}
       aria-expanded={open}
       aria-controls="planning-stats-dock"
       aria-label={title}
@@ -206,7 +216,7 @@ export function PlanningStatsDock(p: DockProps) {
       aria-label={p.title}
       data-stats-dock={mode}
       // Au doigt : 60 % de l'écran au plus, au-dessus des onglets ; il cachait toute la grille (audit 360°, chantier 11).
-      className="sticky bottom-[var(--tabbar-h,0px)] z-20 mt-3 flex max-h-[60dvh] flex-col lg:pointer-fine:max-h-none rounded-t-tile border border-border bg-surface shadow-[0_-8px_24px_-16px_rgb(13_18_48/0.25)] print:hidden"
+      className="sticky [@media(max-height:640px)]:static bottom-[var(--tabbar-h,0px)] z-20 mt-3 flex max-h-[60dvh] flex-col lg:pointer-fine:max-h-none rounded-t-tile border border-border bg-surface shadow-[0_-8px_24px_-16px_rgb(13_18_48/0.25)] print:hidden"
     >
       <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-border px-3 py-1.5">
         <div className="flex rounded-full bg-surface-3 p-0.5" role="tablist" aria-label="Prévu ou réel">

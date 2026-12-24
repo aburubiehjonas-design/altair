@@ -5,6 +5,7 @@ import { Building2, Plus, Store } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { listCompanies, listEstablishments } from "@/lib/services/account/structure";
+import { coversCompany } from "@/lib/services/core/scope";
 import { employerOf } from "@/lib/services/team/hr-documents";
 import { contractMentionsMissing } from "@/lib/team/documents";
 import { Alert, Badge, PageHeader } from "@/components/ui/primitives";
@@ -36,6 +37,14 @@ export default async function AdminPage({
   // Depuis la v0.156, la dernière société et le dernier établissement peuvent aussi être supprimés (le compte reste, sans établissement) ;
   // l'écran de confirmation le signale.
   const [mayDelete, mayDeleteHolding] = await Promise.all([canDeleteStructure(s.ctx), canDeleteHolding(s.ctx)]);
+  // Une société se modifie quand on gère tous ses établissements (C13-022) ; sinon sa ligne reste en lecture.
+  const editable = new Set(
+    canManage
+      ? (await Promise.all(companies.map(async (c) => ((await coversCompany(s.ctx, c.id)) ? c.id : "")))).filter(
+          Boolean,
+        )
+      : [],
+  );
   const name = new Map(companies.map((c) => [c.id, c.legalName]));
   // v0.298 : mentions employeur réclamées par les contrats, par établissement (lien direct pour les compléter).
   // Calculées sur les fiches déjà lues : une requête par restaurant ralentissait la page d'un grand groupe (C07-020).
@@ -181,7 +190,7 @@ export default async function AdminPage({
                 </div>
               );
             });
-            if (!canManage)
+            if (!editable.has(c.id))
               return {
                 id: c.id,
                 search,

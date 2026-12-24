@@ -61,7 +61,7 @@ export default async function CoolingDetailPage({
           </Link>
         }
       />
-      <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,22rem)]">
+      <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_22rem]">
         <Card className="min-w-0">
           <CardTitle hint="mesures réelles, heures du serveur">Courbe de refroidissement</CardTitle>
           <CoolingChart
@@ -92,7 +92,7 @@ export default async function CoolingDetailPage({
                   <td className="text-xs">{r.by}</td>
                 </tr>
                 {r.points.map(({ point: x, by }) => (
-                  <tr key={x.id} className={x.cancelledAt ? "opacity-50" : undefined}>
+                  <tr key={x.id} className={x.cancelledAt ? "ligne-annulee" : undefined}>
                     <td className="num">{fmtTime(x.measuredAt)}</td>
                     <td className="num text-right">{x.temperature.replace(".", ",")} °C</td>
                     <td className="num text-right">

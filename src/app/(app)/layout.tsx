@@ -61,7 +61,7 @@ import {
 } from "@/components/shell/store-app-only";
 import { StoreAppUpdate } from "@/components/shell/store-app-update";
 import { RefusalNotice } from "@/components/shell/refusal-notice";
-import { REFUSAL_COOKIE } from "@/lib/actions/refusal";
+import { REFUSAL_COOKIE, REFUS_PRENOM } from "@/lib/actions/refusal";
 import { NotificationBell } from "@/components/notifications/bell";
 import { WebPushKeep } from "@/components/notifications/web-push-keep";
 import { isPlanningOnly } from "@/lib/team/access-parts";
@@ -126,8 +126,13 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         )}
         <main className="mx-auto max-w-[1400px] px-4 pb-24 pt-6 lg:px-8">
           <Suspense fallback={null}>
-            {/* Tour 9 : un envoi refusé vidait les formulaires de la tablette ; la saisie y revient comme au téléphone. */}
-            <KeepInput owner={`${s.user.id}:${s.org.id}:${s.tablet.operator?.employeeId ?? ""}`} />
+            {/* Tour 9 : un envoi refusé vidait les formulaires de la tablette ; la saisie y revient comme au téléphone. Elle est
+                rangée au nom de l'appareil, pas de la personne : elle revient aussi quand le prénom a expiré entre-temps. */}
+            <KeepInput
+              owner={`tablette:${s.tablet.device.id}`}
+              prenom={people.length > 0 ? (s.tablet.operator?.employeeId ?? null) : undefined}
+              prenomRefuse={!!refusal?.endsWith(REFUS_PRENOM)}
+            />
             <KeepScroll />
             <FloatingDetails />
             <ScrollRegions />
@@ -188,6 +193,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       centralPurchasing: isCentralPurchasing(s.user),
       platformConsole,
       purchasingManage: hasPermission(s.ctx, "purchases.manage"),
+      maintenance: hasPermission(s.ctx, "maintenance.view"),
       reglages: {
         members: hasPermission(s.ctx, "members.manage"),
         journal: hasPermission(s.ctx, "audit.view"),
@@ -410,11 +416,13 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         {/* RG-08 (audit Réglages, 16/12/2026) : plus de bandeau de double authentification pour les clients (aucune 2FA depuis le 04/12/2026 ; seul le compte administrateur ALTAIR garde son code). */}
         {/* En-tête : les catégories, et la pastille du compte à droite (les outils sont sous le logo, à gauche). */}
         {/* Encoche de l'iPhone (applications des stores, icône installée) : le bandeau descend sous l'heure, sinon la
-            déconnexion et le profil étaient cachés derrière la barre d'état (v0.364). */}
-        <header className="brand-stripe print:hidden sticky top-0 z-20 flex h-[calc(4rem+env(safe-area-inset-top))] items-center gap-2 bg-bg/90 px-3 pt-[env(safe-area-inset-top)] backdrop-blur-xl lg:h-[60px] lg:px-6">
+            déconnexion et le profil étaient cachés derrière la barre d'état (v0.364).
+            Petit téléphone et texte de l'iPhone au maximum (160 %) : le logo laisse sa place, sinon le compte sortait de
+            l'écran et élargissait toute la page (l'accueil reste dans la barre du bas). */}
+        <header className="@container brand-stripe print:hidden sticky top-0 z-20 flex h-[calc(4rem+env(safe-area-inset-top))] items-center gap-2 bg-bg/90 px-3 pt-[env(safe-area-inset-top)] backdrop-blur-xl lg:h-[60px] lg:px-6">
           <Link
             href="/"
-            className={`-m-1.5 shrink-0 p-1.5 lg:hidden ${storeApp ? "hidden sm:block" : ""}`}
+            className={`-m-1.5 shrink-0 p-1.5 @max-[12rem]:hidden lg:hidden ${storeApp ? "hidden sm:block" : ""}`}
             aria-label="ALTAIR, accueil"
           >
             <AltairMark className="h-8 w-8" title="" />

@@ -59,7 +59,7 @@ export default async function PlatformSitePage({
   const selectable = boxes.filter((b) => b.active);
   return (
     <>
-      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_380px]">
+      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_24rem]">
         <div className="grid gap-6">
           <Card data-supervision>
             <CardTitle

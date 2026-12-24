@@ -179,15 +179,71 @@ describe("images du document", () => {
       if (stays) expect(await colorAt(out, 0.3, 0.83, 2)).toBe("rouge");
     }
   });
-  it("image rangée dans un bloc du document : dite, pas proposée", async () => {
+  /** L'album posé en bloc, réduit de moitié, sur deux pages ; `deep` : le bloc est lui-même dans un bloc. */
+  const blocks = async (deep = false, rot = 0) => {
     const d = await PDFDocument.create();
-    const page = d.addPage([400, 600]);
-    const [bloc] = await d.embedPdf(await album(), [0]);
-    page.drawPage(bloc!, { x: 0, y: 0, width: 200, height: 400 });
-    const r = await renderPage(f("a.pdf", await d.save()), 1);
-    expect(r.images).toEqual([]);
-    expect(r.blockImages).toBe(true);
-    expect((await renderPage(f("a.pdf", await album()), 1)).blockImages).toBe(false);
+    let src = await album();
+    if (deep) {
+      const mid = await PDFDocument.create();
+      const [b] = await mid.embedPdf(src, [0]);
+      mid.addPage([400, 800]).drawPage(b!, { x: 0, y: 0 });
+      src = await mid.save();
+    }
+    const [bloc] = await d.embedPdf(src, [0]);
+    for (let n = 0; n < 2; n++) {
+      const page = d.addPage([400, 800]);
+      page.setRotation(degrees(rot));
+      page.drawPage(bloc!, { x: 0, y: 400, width: 200, height: 400 });
+    }
+    return d.save();
+  };
+  const mid = (o: { x: number; y: number; w: number; h: number }) => [o.x + o.w / 2, o.y + o.h / 2] as const;
+
+  it("image rangée dans un bloc du document : proposée à sa place, même tournée ou dans deux blocs", async () => {
+    for (const [deep, rot] of [
+      [false, 0],
+      [true, 0],
+      [false, 90],
+    ] as const) {
+      const pdf = await blocks(deep, rot);
+      const { images } = await renderPage(f("a.pdf", pdf), 1);
+      expect(images).toHaveLength(2);
+      if (!rot) expect(round(images[0]!)).toEqual([0.075, 0.063, 0.125, 0.063]);
+      expect(await colorAt(pdf, ...mid(images[0]!))).toBe("rouge");
+      expect(await colorAt(pdf, ...mid(images[1]!))).toBe("bleu");
+    }
+  });
+  it("image d'un bloc : déplacée dans le bloc ou au-dehors, l'autre page qui montre le même bloc ne change pas", async () => {
+    for (const deep of [false, true]) {
+      const pdf = await blocks(deep);
+      const [red] = (await renderPage(f("a.pdf", pdf), 1)).images;
+      for (const to of [
+        { x: 0.3, y: 0.38, w: 0.15, h: 0.08 },
+        { x: 0.7, y: 0.75, w: 0.2, h: 0.1 },
+      ]) {
+        const b = await edit(pdf, [{ t: "image-doc", p: 1, k: 0, ...to }]);
+        expect(await colorAt(b, ...mid(to))).toBe("rouge");
+        expect(await colorAt(b, ...mid(red!))).toBe("blanc");
+        expect(await colorAt(b, ...mid(red!), 2)).toBe("rouge");
+        expect(await colorAt(b, ...mid(to), 2)).toBe("blanc");
+      }
+    }
+  });
+  it("image d'un bloc : remplacée à sa place, ou retirée du fichier quand plus rien ne la montre", async () => {
+    const pdf = await blocks(true);
+    const [red] = (await renderPage(f("a.pdf", pdf), 1)).images;
+    const green = await edit(pdf, [{ t: "image-doc", p: 1, ...red!, i: 0 }], [await square("#0a0")]);
+    expect(await colorAt(green, ...mid(red!))).toBe("vert");
+    expect(await colorAt(green, ...mid(red!), 2)).toBe("rouge");
+    const off = { t: "image-doc", k: 0, x: 0, y: 0, w: 0.1, h: 0.1, d: true };
+    expect(imagesIn(pdf)).toBe(2);
+    expect(imagesIn(await edit(pdf, [{ ...off, p: 1 }]))).toBe(2);
+    const none = await edit(pdf, [
+      { ...off, p: 1 },
+      { ...off, p: 2 },
+    ]);
+    expect(imagesIn(none)).toBe(1);
+    expect(await colorAt(none, ...mid(red!))).toBe("blanc");
   });
   it("remplacer : droite et sans déformation, même sur une page tournée", async () => {
     for (const rot of [0, 90, 270]) {

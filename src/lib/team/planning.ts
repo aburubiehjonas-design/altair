@@ -147,6 +147,24 @@ export const ABSENCE_KINDS = [
   { code: "greve", label: "Grève", short: "Grève" },
 ] as const;
 /**
+ * Absences d'une journée entière pendant lesquelles le salarié ne travaille pas : un service resté au planning ce jour-là
+ * n'est plus attendu. N'y figurent pas le repos hebdomadaire et l'indisponibilité (préremplis, le responsable peut planifier
+ * quand même), ni la formation, l'examen, la visite médicale et le temps partiel thérapeutique (compatibles avec un service).
+ */
+export const ABSENT_ALL_DAY_KINDS: ReadonlySet<string> = new Set(
+  ABSENCE_KINDS.map((k) => k.code).filter(
+    (c) =>
+      ![
+        "repos_hebdo",
+        "indisponibilite",
+        "formation",
+        "examen",
+        "visite_medicale",
+        "temps_partiel_therapeutique",
+      ].includes(c),
+  ),
+);
+/**
  * Absences qui dispensent des heures du contrat dans le compteur (toutes sauf le repos hebdomadaire, l'indisponibilité et
  * l'absence injustifiée ; ni la récupération bande d'heures, v0.241). Payées ou non (sans solde, grève, mise à pied en font
  * partie) : la liste dit seulement que ces heures ne sont pas dues (audit RH RHP-22, v0.597, ancien nom PAID_ABSENCE_KINDS).

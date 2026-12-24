@@ -33,7 +33,7 @@ export default async function CoolingMethodsPage({
         title="Méthodes et volumes"
         description="Réglez le refroidissement selon votre matériel : cellule, bain glacé, paliers. Vous pouvez être plus strict que la règle (moins de 10 °C en 2 h), jamais moins."
         actions={
-          <div className="flex items-end gap-2">
+          <div className="flex flex-wrap items-end gap-2">
             <EstablishmentPicker
               action="/haccp/refroidissement/methodes"
               establishments={scope.establishments}
@@ -79,7 +79,7 @@ export default async function CoolingMethodsPage({
             ) : (
               <ul className="divide-y divide-border">
                 {methods.map(({ method: m, equipmentName }) => (
-                  <li key={m.id} className={`py-3 ${m.archivedAt ? "opacity-60" : ""}`} data-cooling-method={m.name}>
+                  <li key={m.id} className={`py-3 ${m.archivedAt ? "ligne-annulee" : ""}`} data-cooling-method={m.name}>
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <p className="font-medium">
                         {m.name} {m.archivedAt && <Badge>Retirée</Badge>}

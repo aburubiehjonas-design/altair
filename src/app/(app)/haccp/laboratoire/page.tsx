@@ -93,7 +93,7 @@ export default async function LabPage({
                 Renouvelez-le ou enregistrez le nouveau contrat.
               </Alert>
             )}
-            <div className="grid grid-cols-3 gap-3">
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
               <Card>
                 <p className="text-xs font-medium text-muted">Passages sur 12&nbsp;mois</p>
                 <p className="num mt-2 text-h2 font-bold leading-none tracking-tight text-fg">
@@ -111,7 +111,7 @@ export default async function LabPage({
                   {o.nonConform}
                 </p>
               </Card>
-              <Card>
+              <Card className="max-sm:col-span-2">
                 <p className="text-xs font-medium text-muted">Prochain passage</p>
                 <p className="num mt-2 text-sm font-bold tracking-tight sm:text-lg text-fg">
                   {o.nextDue ? (
@@ -134,7 +134,7 @@ export default async function LabPage({
               </EmptyState>
             ) : (
               o.visits.map((v) => (
-                <Card key={v.id} className={v.cancelledAt ? "opacity-60" : ""}>
+                <Card key={v.id} className={v.cancelledAt ? "ligne-annulee" : ""}>
                   <div className="flex flex-wrap items-start justify-between gap-2">
                     <div className="min-w-0">
                       <p className="font-semibold text-fg">
@@ -346,7 +346,7 @@ export default async function LabPage({
                         defaultValue={c?.providerName ?? ""}
                       />
                     </div>
-                    <div className="grid grid-cols-2 gap-2">
+                    <div className="grid grid-cols-1 min-[480px]:grid-cols-2 gap-2">
                       <div>
                         <Label htmlFor="lc-tel">Téléphone</Label>
                         <Input
