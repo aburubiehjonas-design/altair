@@ -200,6 +200,11 @@ export const INTENTIONS: readonly Intention[] = [
         15,
         "(?:estimation|projection|prevision)s? (?:du |de |d )(?:ca |chiffre |chiffre d affaires )?(?:de |pour |sur )?(?:l annee|fin d annee|cette annee)",
       ],
+      // « CA prévu ce mois-ci », « ventes prévues samedi » (C19-151) : la prévision, et non les ventes déjà faites.
+      [
+        20,
+        "(?<!etait |etaient |avait )(?:ca|chiffre(?: d affaires)?|ventes|recettes?) (?:(?:est|sont) )?(?:prevue?s?|attendue?s?)(?! en retard)",
+      ],
       [13, "(?:prochaine?|demain) (?:\\w+ )?sera"],
       [
         12,
@@ -250,7 +255,7 @@ export const INTENTIONS: readonly Intention[] = [
       ],
       [
         15,
-        "(?:a partir de quel|quel|a quel) (?:jour|moment|date) (?:\\w+ ){0,3}(?:gagne|commence a gagner|suis rentable|couvre)(?: de l argent)?",
+        "(?:a partir de quel|quel|a quel) (?:jour|moment|date) (?:\\w+ ){0,3}(?:gagne(?! le (?:plus|moins))|commence a gagner|suis rentable|couvre)(?: de l argent)?",
       ],
       [15, "combien (?:de |d )\\w+ (?:\\w+ )?pour payer"],
       [15, "(?:coute|cout|revient) (?:d )?(?:une |la |chaque )?journee(?: d ouverture| de travail| de service)?"],
