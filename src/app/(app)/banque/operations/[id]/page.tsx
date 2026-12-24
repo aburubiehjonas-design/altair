@@ -1,3 +1,5 @@
+import { InvoiceLink } from "@/components/purchasing/invoice-link";
+import { isCentralPurchasing } from "@/lib/purchasing/central";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -16,6 +18,7 @@ const btn = "inline-flex h-11 items-center justify-center rounded-btn border px-
 
 export default async function OperationPage({ params }: { params: Promise<{ id: string }> }) {
   const s = await requirePage("bank.view");
+  const central = isCentralPurchasing(s.user);
   const { id } = await params;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
   const row = await getBankTransaction(s.ctx, id);
@@ -76,9 +79,9 @@ export default async function OperationPage({ params }: { params: Promise<{ id: 
               <dt className="text-xs text-muted">Facture</dt>
               <dd>
                 {t.purchaseInvoiceId ? (
-                  <Link href={`/achats/factures/${t.purchaseInvoiceId}`} className="text-accent hover:underline">
+                  <InvoiceLink id={t.purchaseInvoiceId} central={central}>
                     {row.supplier} · {row.invoiceNumber}
-                  </Link>
+                  </InvoiceLink>
                 ) : (
                   "—"
                 )}

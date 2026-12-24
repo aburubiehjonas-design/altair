@@ -555,6 +555,8 @@ async function payrollTotals(
     days: pi.days,
     contextDays: pi.contextDays,
     leaveDays: pi.leaveDays,
+    siblingDays: pi.siblingDays,
+    companyOf: pi.companyOf,
     bonuses: pi.bonuses,
     versions: pi.versions,
     notes: pi.notes,

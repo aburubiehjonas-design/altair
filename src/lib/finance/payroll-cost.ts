@@ -25,6 +25,7 @@ import {
   addSplits,
   paidLeaveThresholdMinutes,
   splitWeek,
+  splitWeekAcross,
   subSplits,
   type WeekSplit,
 } from "@/lib/team/payroll";
@@ -148,6 +149,13 @@ export interface PayrollEstimateInput {
    * savoir où commencent les heures supplémentaires d'une semaine coupée par la fin du mois (mois A + mois B = A..B).
    */
   contextDays?: readonly PayrollDayInput[];
+  /**
+   * C19-021 : heures validées ou pointées des mêmes salariés dans les autres établissements. Jamais chiffrées ici ; dans une
+   * même société (`companyOf`), elles comptent dans le seuil de la semaine, comme sur la feuille de paie (FIN-012).
+   */
+  siblingDays?: readonly PayrollDayInput[];
+  /** Société de chaque établissement ; absente : chaque établissement garde sa semaine à lui. */
+  companyOf?: Readonly<Record<string, string>>;
   /** Congés payés posés dans les semaines de la période : comptés dans le seuil des heures supplémentaires (C02-001). */
   leaveDays?: readonly { employeeId: string; date: string; part: string }[];
   /** Taux de provision des congés payés, en % (défaut : règle du dixième). "0" : sans provision (tests de la mécanique de base). */
@@ -203,8 +211,10 @@ const splitWithLeave = (worked: number, contract: number | null, leaveMin: numbe
  * majorée selon le barème HCR, +10 % (36e-39e), +20 % (40e-43e), +50 % ensuite. Temps partiel : heures
  * complémentaires +10 % jusqu'au dixième du contrat, +25 % au-delà.
  */
-export function premiumMinutePct(worked: number, contract: number | null, leaveMin = 0): D {
-  const w = splitWithLeave(worked, contract, leaveMin);
+export const premiumMinutePct = (worked: number, contract: number | null, leaveMin = 0): D =>
+  splitPremiumPct(splitWithLeave(worked, contract, leaveMin));
+
+function splitPremiumPct(w: WeekSplit): D {
   return new D(w.comp10)
     .times(10)
     .plus(new D(w.comp25).times(25))
@@ -298,6 +308,17 @@ export function computePayrollEstimate(input: PayrollEstimateInput): PayrollEsti
     leaveByWeek.set(k, [...(leaveByWeek.get(k) ?? []), a]);
   }
 
+  // Heures faites ailleurs, par salarié et par semaine. Un planning non pointé dans un autre établissement ne déplace pas le
+  // seuil (même règle que la feuille de paie) : la somme des établissements reste égale au groupe.
+  const realByWeek = new Map<string, Map<string, PayrollDayInput>>();
+  if (input.companyOf)
+    for (const d of [...input.days, ...(input.contextDays ?? []), ...(input.siblingDays ?? [])]) {
+      if (d.minutes <= 0 || d.method === "planning") continue;
+      const k = `${d.employeeId}|${mondayKey(d.date)}`;
+      const g = realByWeek.get(k) ?? new Map<string, PayrollDayInput>();
+      g.set(`${d.establishmentId}|${d.date}`, d);
+      realByWeek.set(k, g);
+    }
   const byEstablishment = ests.map((est): PayrollEstablishmentEstimate => {
     const replaced = overlap.replacedDays.get(est) ?? new Set<string>();
     const counted = days.filter((d) => d.establishmentId === est && !replaced.has(d.date));
@@ -313,7 +334,13 @@ export function computePayrollEstimate(input: PayrollEstimateInput): PayrollEsti
       noCoefMinutes = 0;
     const weeks = new Map<
       string,
-      { minutes: number; contract: number | null; gross: D; valued: number; lastDay: string; dates: Set<string> }
+      {
+        contract: number | null;
+        gross: D;
+        valued: number;
+        lastDay: string;
+        parts: { date: string; establishmentId: string; minutes: number }[];
+      }
     >();
     const perEmployee = new Map<string, { minutes: number; missing: number; gross: D; method: RateMethod | null }>();
     for (const d of counted) {
@@ -362,15 +389,13 @@ export function computePayrollEstimate(input: PayrollEstimateInput): PayrollEsti
       seen.add(id);
       const wk = `${d.employeeId}|${mondayKey(d.date)}`;
       const w = weeks.get(wk) ?? {
-        minutes: 0,
         contract: null,
         gross: new D(0),
         valued: 0,
         lastDay: "",
-        dates: new Set<string>(),
+        parts: [],
       };
-      w.minutes += d.minutes;
-      w.dates.add(d.date);
+      w.parts.push({ date: d.date, establishmentId: est, minutes: d.minutes });
       if (d.date >= w.lastDay) {
         w.lastDay = d.date;
         w.contract = d.contractWeeklyMinutes;
@@ -382,12 +407,25 @@ export function computePayrollEstimate(input: PayrollEstimateInput): PayrollEsti
       weeks.set(wk, w);
     }
     for (const [k, w] of weeks) if (!inWindow(w.lastDay) || replaced.has(w.lastDay)) weeks.delete(k);
-    const leaveOf = (key: string, w: { contract: number | null; dates: Set<string> }) =>
-      paidLeaveThresholdMinutes(w.contract, leaveByWeek.get(key) ?? [], w.dates);
+    const company = input.companyOf?.[est];
+    /** Tranches de la semaine dues à cet établissement, seuil compté sur toutes les heures de la société (C19-021). */
+    const splits = new Map<string, WeekSplit>();
+    for (const [key, w] of weeks) {
+      const parts = [...w.parts];
+      if (company)
+        for (const d of realByWeek.get(key)?.values() ?? [])
+          if (d.establishmentId !== est && input.companyOf?.[d.establishmentId] === company) parts.push(d);
+      const leaveMin = paidLeaveThresholdMinutes(
+        w.contract,
+        leaveByWeek.get(key) ?? [],
+        new Set(parts.map((x) => x.date)),
+      );
+      splits.set(key, splitWeekAcross(parts, w.contract, splitWeek, leaveMin).get(est) ?? EMPTY_SPLIT);
+    }
     let premium = new D(0);
     for (const [key, w] of weeks) {
       if (!w.valued) continue;
-      const pct = premiumMinutePct(w.minutes, w.contract, leaveOf(key, w));
+      const pct = splitPremiumPct(splits.get(key)!);
       if (pct.isZero()) continue;
       const amount = w.gross.div(w.valued).times(pct).div(100);
       premium = premium.plus(amount);
@@ -435,10 +473,7 @@ export function computePayrollEstimate(input: PayrollEstimateInput): PayrollEsti
     for (const [d, v] of loadedByDay) loadedByDay.set(d, v.times(new D(1).plus(cp)));
     loaded = loaded.plus(mealCharges);
     for (const [d, v] of mealChargesByDay) loadedByDay.set(d, (loadedByDay.get(d) ?? new D(0)).plus(v));
-    const overtime = [...weeks].reduce(
-      (s, [key, w]) => addSplits(s, splitWithLeave(w.minutes, w.contract, leaveOf(key, w))),
-      EMPTY_SPLIT,
-    );
+    const overtime = [...splits.values()].reduce((s, w) => addSplits(s, w), EMPTY_SPLIT);
     const missingRate = [...missing.entries()]
       .map(([employeeId, minutes]) => ({ employeeId, minutes }))
       .sort((a, b) => b.minutes - a.minutes);

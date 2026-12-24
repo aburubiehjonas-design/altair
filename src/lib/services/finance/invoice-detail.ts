@@ -13,6 +13,7 @@ import { requireEstablishment } from "@/lib/services/core/scope";
 import { connection, defaultFileFetcher, type FileFetcher } from "@/lib/services/finance/pennylane";
 import { invoiceBoard, type InvoiceRow } from "@/lib/services/finance/invoice-board";
 import { getOrder, orderPdf } from "@/lib/services/purchasing/orders";
+import { parisDate } from "@/lib/team/clock";
 import type { OrderForPennylane } from "@/lib/services/finance/pennylane-write";
 
 /** Fenêtre des paiements proposés : 10 jours avant la facture, 90 jours après. */
@@ -184,7 +185,7 @@ export async function orderForPennylane(
   return {
     orderId,
     number: o.number ?? orderId.slice(0, 8),
-    orderedOn: (o.orderedAt ?? o.createdAt).toISOString().slice(0, 10),
+    orderedOn: parisDate(o.orderedAt ?? o.createdAt),
     expectedOn: o.expectedDate ?? null,
     pdf,
     address: { address: est.addressLine, postalCode: est.postalCode, city: est.city },

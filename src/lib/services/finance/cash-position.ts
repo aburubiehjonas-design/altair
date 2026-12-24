@@ -30,11 +30,18 @@ import {
   type VatRegime,
 } from "@/lib/bank/cash-rules";
 import { ESSENTIAL_CATEGORIES, habitualOutflows, upcomingPurchases, type PastTx } from "@/lib/bank/habitual";
+import {
+  applySupplierCredits,
+  creditNotes,
+  creditSuffix,
+  type OpenBill,
+  type OpenCredit,
+} from "@/lib/bank/supplier-credits";
 import { addDays } from "@/lib/reservations/rules";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { getPennylaneSettings } from "@/lib/services/finance/pennylane";
-import { listAccounts, listPlanItems, listRules } from "@/lib/services/finance/bank";
+import { listAccounts, listPlanItems, listRules, statementHistory } from "@/lib/services/finance/bank";
 import { getOperatingResult } from "@/lib/services/steering/reporting";
 import { DomainError } from "@/lib/errors";
 import { parisDate } from "@/lib/team/clock";
@@ -319,13 +326,14 @@ export async function cashPosition(
       })),
   ];
   const i = schema.purchaseInvoices;
-  const altairUnpaid = synced("supplier_invoice")
+  const altairOpen = synced("supplier_invoice")
     ? []
     : await dbx
         .select({
           id: i.id,
           number: i.invoiceNumber,
           kind: i.kind,
+          supplierId: i.supplierId,
           ttc: i.totalTtc,
           date: i.invoiceDate,
           due: i.dueDate,
@@ -340,12 +348,12 @@ export async function cashPosition(
             eq(i.establishmentId, establishmentId),
             isNull(i.cancelledAt),
             isNull(i.paidAt),
-            eq(i.kind, "invoice"),
             gte(i.invoiceDate, addDays(today, -365)),
             sql`not exists (select 1 from ${schema.bankTransactions} bt where bt.purchase_invoice_id = ${i.id})`,
           ),
         )
         .orderBy(asc(i.invoiceDate));
+  const altairUnpaid = altairOpen.filter((a) => a.kind !== "credit_note");
   if (!synced("supplier_invoice"))
     invoiceCands.push(
       ...altairUnpaid.map((a) => ({
@@ -417,13 +425,41 @@ export async function cashPosition(
   /* Échéancier */
   const due: DueItem[] = [];
   const dueOf = (r: Rec) => r.dueDate ?? (r.date ? addDays(r.date, 30) : today);
-  for (const r of suppliers.filter(isDue)) {
+  // C19-017 : un avoir diminue les factures à payer du même fournisseur, il n'est jamais une entrée d'argent.
+  const isCredit = (r: Rec) => Money.of(left(r)).isNegative();
+  const openSuppliers = suppliers.filter(isDue);
+  const bills: OpenBill[] = [
+    ...openSuppliers
+      .filter((r) => !isCredit(r))
+      .map((r) => ({ id: `pl:${r.externalId}`, supplier: r.thirdParty, due: dueOf(r), amount: Money.of(left(r)) })),
+    ...altairUnpaid.map((a) => ({
+      id: `al:${a.id}`,
+      supplier: a.supplierId,
+      due: a.due ?? addDays(a.date, a.terms ?? 30),
+      amount: Money.of(a.ttc),
+    })),
+  ];
+  const openCredits: OpenCredit[] = [
+    ...openSuppliers.filter(isCredit).map((r) => ({
+      supplier: r.thirdParty,
+      number: r.number,
+      date: r.date ?? today,
+      amount: Money.of(left(r)).negate(),
+    })),
+    ...altairOpen
+      .filter((a) => a.kind === "credit_note")
+      .map((a) => ({ supplier: a.supplierId, number: a.number, date: a.date, amount: Money.of(a.ttc) })),
+  ];
+  const credited = applySupplierCredits(bills, openCredits);
+  const supplierCreditNotes = creditNotes(credited);
+  for (const r of openSuppliers) {
     const d = dueOf(r);
-    if (d <= end)
+    const rest = credited.rest.get(`pl:${r.externalId}`);
+    if (d <= end && rest && !rest.isZero())
       due.push({
         date: d,
-        amount: Money.of(left(r)).negate().toFixed(),
-        label: `${r.thirdParty ?? r.label ?? "Fournisseur"}${r.number ? ` · ${r.number}` : ""}`,
+        amount: rest.negate().toFixed(),
+        label: `${r.thirdParty ?? r.label ?? "Fournisseur"}${r.number ? ` · ${r.number}` : ""}${creditSuffix(credited.usedOn.get(`pl:${r.externalId}`))}`,
         kind: "fournisseur",
         overdue: d < today,
         source: "Pennylane",
@@ -439,7 +475,8 @@ export async function cashPosition(
         amount: Money.of(left(r)).toFixed(),
         label: `${r.thirdParty ?? r.label ?? "Client"}${r.number ? ` · ${r.number}` : ""}`,
         kind: "client",
-        overdue: d < today,
+        // Un avoir client est une somme à rendre, pas une facture à relancer.
+        overdue: d < today && !Money.of(left(r)).isNegative(),
         source: "Pennylane",
         estimated: !r.dueDate,
         ref: r.externalId,
@@ -447,11 +484,12 @@ export async function cashPosition(
   }
   for (const a of altairUnpaid) {
     const d = a.due ?? addDays(a.date, a.terms ?? 30);
-    if (d <= end)
+    const rest = credited.rest.get(`al:${a.id}`)!;
+    if (d <= end && !rest.isZero())
       due.push({
         date: d,
-        amount: Money.of(a.ttc).negate().toFixed(),
-        label: `${a.supplier} · ${a.number}`,
+        amount: rest.negate().toFixed(),
+        label: `${a.supplier} · ${a.number}${creditSuffix(credited.usedOn.get(`al:${a.id}`))}`,
         kind: "fournisseur",
         overdue: d < today,
         source: "Achats ALTAIR (secours)",
@@ -509,6 +547,11 @@ export async function cashPosition(
       const custTax = customers.filter(inP);
       let collected: Money | null = s?.v ? Money.of(s.v) : null;
       if (!collected) w.push("Aucune vente de caisse sur la période : TVA collectée sur les ventes inconnue.");
+      const custNoTax = custTax.filter((r) => !r.tax).length;
+      if (custNoTax)
+        w.push(
+          `${pluriel(custNoTax, "facture client", "factures client")} sans TVA lue dans Pennylane : TVA collectée et TVA à payer peut-être sous-estimées.`,
+        );
       if (custTax.length)
         collected = (collected ?? Money.zero()).add(Money.sum(custTax.map((r) => Money.of(r.tax ?? "0"))));
       let deductible: Money | null = null;
@@ -666,6 +709,9 @@ export async function cashPosition(
           : classifyTransaction({ label: r.label, amount: r.amount!, categories: txCategories(r) }, rules).category,
         invoiced: invoicedIds.has(r.externalId),
       }));
+    // Sans transaction Pennylane, les relevés importés donnent les mêmes habitudes (salaires, loyer, achats).
+    const fromStatements = !past.length;
+    if (fromStatements) past.push(...(await statementHistory(ctx, establishmentId, addDays(today, -215), today, dbx)));
     const planned = new Set(
       planItems
         .filter((p) => Money.of(p.amount).isNegative() && p.category && occurrences(p, today, end).length)
@@ -690,7 +736,7 @@ export async function cashPosition(
         label: f.label,
         kind: "habituel",
         overdue: false,
-        source: "Moyenne des transactions Pennylane",
+        source: fromStatements ? "Moyenne des relevés importés" : "Moyenne des transactions Pennylane",
         estimated: true,
         ref: null,
       });
@@ -852,6 +898,7 @@ export async function cashPosition(
       {
         warnings: [
           salesNote,
+          ...supplierCreditNotes,
           ...habitualWarnings,
           ...(settings.vatRegime ? [] : ["Régime de TVA non renseigné : la TVA à payer n'est pas dans la prévision."]),
         ],
@@ -871,12 +918,15 @@ export async function cashPosition(
       `Fournisseurs à payer sous ${horizon} j`,
       synced("supplier_invoice") || altairUnpaid.length ? Money.of(sum(payables)).negate().toFixed() : null,
       "real_unvalidated",
-      "Reste à payer TTC des factures fournisseurs non payées dont l'échéance tombe dans la période (en retard comprises)",
+      "Reste à payer TTC des factures fournisseurs non payées dont l'échéance tombe dans la période (en retard comprises), avoirs du même fournisseur déduits",
       [synced("supplier_invoice") ? "Pennylane › factures fournisseurs" : "Achats ALTAIR (secours)"],
       {
-        warnings: payables.some((p) => p.overdue)
-          ? [`${pluriel(payables.filter((p) => p.overdue).length, "facture")} en retard.`]
-          : [],
+        warnings: [
+          ...(payables.some((p) => p.overdue)
+            ? [`${pluriel(payables.filter((p) => p.overdue).length, "facture")} en retard.`]
+            : []),
+          ...supplierCreditNotes,
+        ],
       },
     ),
     receivables: fig(
