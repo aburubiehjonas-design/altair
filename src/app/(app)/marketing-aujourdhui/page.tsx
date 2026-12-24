@@ -65,7 +65,7 @@ export default async function MarketingTodayPage({
       {t.alerts.length > 0 && (
         <div className="mb-4 space-y-2" data-today-alerts>
           {t.alerts.map((a) => (
-            <Link key={a.text} href={a.href} className="block">
+            <Link key={a.text} href={(inApp && a.appHref) || a.href} className="block">
               <Alert tone={a.tone} title={a.text} />
             </Link>
           ))}
