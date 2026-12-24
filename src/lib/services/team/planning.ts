@@ -73,6 +73,7 @@ import {
 import { changedDays } from "@/lib/team/planning-notices";
 import { teamMailConfig, enqueueMail } from "@/lib/services/core/mail";
 import { requireEstablishment } from "@/lib/services/core/scope";
+import { employeeForOthers } from "@/lib/services/team/team";
 import { assertPeriodOpen } from "@/lib/services/finance/period-guard";
 import { DomainError } from "@/lib/errors";
 import { currentWorkPermit, employeeWorkPermits } from "@/lib/team/work-permits";
@@ -712,21 +713,23 @@ export function permitCheck(e: Parameters<typeof employeeWorkPermits>[0]): strin
 
 /** Semaine complète d'un établissement : salariés présents, shifts, absences, alertes HCR, compteurs et coût brut estimé. */
 export async function getWeek(ctx: AccessContext, establishmentId: string, anyDate: string, dbx: DB = defaultDb) {
-  return hidePay(ctx, await fullWeek(ctx, establishmentId, anyDate, dbx));
+  return forViewer(ctx, await fullWeek(ctx, establishmentId, anyDate, dbx));
 }
 
 /**
  * Paie d'une personne (chantier 13, C13-008) : coût ÷ heures donnait le taux horaire de chacun à qui voit seulement
- * l'équipe. Sans lecture de la paie, ni taux, ni coût par salarié, ni montants du contrat ; les totaux restent.
+ * l'équipe. Sans lecture de la paie, ni taux, ni coût par salarié, ni montants du contrat ; les totaux restent. L'état civil
+ * et les titres suivent les mêmes droits que la fiche de la personne (C13-026).
  */
-function hidePay<W extends Awaited<ReturnType<typeof fullWeek>>>(ctx: AccessContext, w: W) {
+function forViewer<W extends Awaited<ReturnType<typeof fullWeek>>>(ctx: AccessContext, w: W) {
   const paySeen = canReadPayroll(ctx);
-  if (paySeen) return { ...w, paySeen };
+  const rows = w.rows.map((r) => ({ ...r, employee: employeeForOthers(ctx, r.employee) }));
+  if (paySeen) return { ...w, rows, paySeen };
   const bare = <C extends object | null>(c: C): C => (c ? { ...c, hourlyRateGross: null, monthlyGross: null } : c);
   return {
     ...w,
     paySeen,
-    rows: w.rows.map((r) => ({
+    rows: rows.map((r) => ({
       ...r,
       rate: null,
       cost: null,
@@ -1821,7 +1824,7 @@ export async function weekPerformance(
       : null,
   };
   return {
-    week: hidePay(ctx, w),
+    week: forViewer(ctx, w),
     canSales,
     laborSeen,
     days: laborSeen ? days : days.map((d) => ({ ...d, plannedCost: null, realCost: null, costPct: null })),

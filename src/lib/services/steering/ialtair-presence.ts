@@ -191,6 +191,8 @@ export const repos: Reponseur = async (d) => {
 
 /** « Combien d'heures a fait Alex ? » : la règle du relevé d'heures (validé, sinon pointage, sinon planning). */
 export const heuresTravail: Reponseur = async (d) => {
+  // Les pointages sont lus ici directement : même droit que la page Pointeuse (C13-025).
+  assertPermission(d.ctx, "clock.view");
   const lue = periodeDe(d, "personnel");
   // Aucune comparaison ici : la note habituelle « comparé à la même durée » serait fausse.
   const p: PeriodeLue = { ...lue, enCours: false };
