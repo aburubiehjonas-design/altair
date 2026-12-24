@@ -235,6 +235,8 @@ export async function adminDossier(ctx: AccessContext, o: DossierInput, dbx: DB 
   );
   for (const p of given) {
     if (p.source === "document") {
+      // Registre déposé en PDF puis continué dans ALTAIR : la commission reçoit aussi les lignes récentes (C06-105).
+      if (p.withRegister) plan.push(...(await modulePlan(ctx, est, p, folderOf(p.code), used, o, dbx)));
       if (p.purchases.length) {
         const days = periodDays(o.period, todayParis(now));
         plan.push({
