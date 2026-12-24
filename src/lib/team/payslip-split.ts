@@ -232,11 +232,11 @@ export function detectPeriod(text: string): string | null {
       counts.set(k, (counts.get(k) ?? 0) + w);
     }
   };
-  for (const m of text.matchAll(/p[ée]riode\s*(?:du|:)?\s*(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{4})/gi))
+  for (const m of text.matchAll(/p[ée]riode\s{0,20}(?:du|:)?\s{0,20}(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{4})/gi))
     add(Number(m[3]), Number(m[2]), 3);
   for (const m of norm.matchAll(new RegExp(`\\b(${MONTHS.join("|")}) (\\d{4})\\b`, "g")))
     add(Number(m[2]), MONTHS.indexOf(m[1]!) + 1, 2);
-  for (const m of text.matchAll(/(?:p[ée]riode|paie|mois)\s*(?:de|du|:)?\s*(\d{1,2})[\/.\-](\d{4})\b/gi))
+  for (const m of text.matchAll(/(?:p[ée]riode|paie|mois)\s{0,20}(?:de|du|:)?\s{0,20}(\d{1,2})[\/.\-](\d{4})\b/gi))
     add(Number(m[2]), Number(m[1]), 2);
   if (!counts.size) return null;
   return [...counts.entries()].sort((a, b) => b[1] - a[1] || b[0].localeCompare(a[0]))[0]![0];

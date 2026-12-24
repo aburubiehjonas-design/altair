@@ -3,11 +3,9 @@ import { useEffect, useRef, type MouseEvent } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import { activeEntry, type NavCategory } from "@/lib/shell/categories";
 import { adresseRetour, type ListeQuittee } from "@/lib/web/retour-liste";
-import { subPageActive, useSubPageLevels, type SubPage } from "./sub-pages";
-
-const bare = (href: string) => href.split("?")[0]!;
+import { crumbTrail, useNavCategories } from "./crumb-trail";
+import { useSubPageLevels } from "./sub-pages";
 
 /** Page et filtres d'où un lien touché a mené ici (null après un retour du téléphone ou une ouverture directe). */
 function useVenuDe(path: string) {
@@ -38,34 +36,18 @@ function useVenuDe(path: string) {
  * page de détail (une commande, un salarié, un fournisseur ouverts…), là où la colonne ne dit plus où l'on est.
  * Téléphone : seulement « ‹ page parente », en 44 px.
  */
-export function Breadcrumbs({ categories }: { categories: readonly NavCategory[] }) {
+export function Breadcrumbs() {
   const path = usePathname();
   const router = useRouter();
   const venuDe = useVenuDe(path);
   const levels = useSubPageLevels();
-  const cur = activeEntry(path, categories);
-  if (!cur || path === "/") return null;
-  const cat = categories.find((c) => c.code === cur.category);
-  const entry = cat?.entries.find((e) => e.href === cur.href);
-  if (!cat || !entry) return null;
-  const crumbs: { href: string; label: string }[] = [{ href: cat.href, label: cat.label }];
-  if (bare(entry.href) !== bare(cat.href) || entry.label !== cat.label)
-    crumbs.push({ href: entry.href, label: entry.label });
-  const subs: (readonly SubPage[])[] = [
-    ...(entry.children?.length ? [entry.children] : []),
-    ...levels.map((l) => l.items),
-  ];
-  // Parent tiré du choix de page (« Page ▾ ») : au téléphone, ce bouton le montre déjà juste en dessous (v0.680).
-  let fromPicker = false;
-  for (const items of subs) {
-    const hit = items.find((i) => subPageActive(path, i));
-    if (!hit || bare(hit.href) === bare(crumbs.at(-1)!.href)) continue;
-    crumbs.push({ href: hit.href, label: hit.label });
-    fromPicker = levels.some((l) => l.items === items);
-  }
-  // Page de la navigation elle-même : la colonne (ou le bouton « Page ▾ ») dit déjà où l'on est.
-  if (crumbs.some((c) => bare(c.href) === path) || [entry.href, ...entry.also].some((h) => bare(h) === path))
-    return null;
+  const trail = crumbTrail(
+    path,
+    useNavCategories(),
+    levels.map((l) => l.items),
+  );
+  if (!trail) return null;
+  const { crumbs, fromPicker } = trail;
   const parent = crumbs.at(-1)!;
   const versParent = (e: MouseEvent) => {
     const adresse = adresseRetour(parent.href, path, venuDe.current);

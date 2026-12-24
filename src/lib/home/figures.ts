@@ -287,6 +287,9 @@ export interface BriefLine {
   href: string;
 }
 
+/** Lignes de « En bref » au plus. */
+const BRIEF_MAX = 3;
+
 export interface BriefInput {
   /** Tâches urgentes de l'accueil et la première d'entre elles. */
   urgent: { count: number; first: string | null };
@@ -380,5 +383,12 @@ export function homeBrief(i: BriefInput): BriefLine[] {
       href: result.href,
       text: `Résultat estimé positif en ${i.monthName} : ${wholeEuros(result.figure.value)}.`,
     });
-  return out.slice(0, 3);
+  return out.slice(0, BRIEF_MAX);
 }
+
+/**
+ * Lignes de « En bref » à réserver pendant le calcul des chiffres : celles déjà connues, plus deux tirées des chiffres
+ * (ventes et résultat du mois), trois au plus. La suite de l'accueil ne descend pas quand elles arrivent.
+ */
+export const expectedBriefLines = (known: Pick<BriefInput, "urgent" | "openShifts" | "away" | "lateDeliveries">) =>
+  Math.min(BRIEF_MAX, homeBrief({ ...known, tiles: [], monthName: "" }).length + 2);

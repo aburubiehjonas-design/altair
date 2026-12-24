@@ -4,6 +4,10 @@
 
 **24/12/2026 (v0.1198)** : HACCP, audit 360°, tour 14 : plan sanitaire validable avec une action corrective ouverte, plan du contrôleur scellé, rappel de lot et imports plus sûrs.
 
+**24/12/2026 (v0.1204)** : Marketing (audit 360°, chantier 04, tour 15) : réponses aux avis qui comprennent les négations, choix gardés pour les vidéos, textes proposés sans rien inventer.
+**24/12/2026 (v0.1208)** : Aide, audit 360°, tour 14 : mots simples à la place du jargon, 14 mots au lexique.
+**24/12/2026 (v0.1209.1)** : Sécurité (audit 360°, chantier 13, tour 15) : salarié prévenu quand son RIB change, mot de passe redemandé avant de supprimer un restaurant ou une société, textes et fichiers anormaux sans effet sur la vitesse.
+
 **24/12/2026 (v0.1181)** : HACCP, audit 360°, tour 13 : dates limites des produits ouverts depuis longtemps, résumé du lundi juste, Suivi et dossier avec les mêmes règles.
 
 **24/12/2026 (v0.1186)** : Sécurité (audit 360°, chantier 13, tour 14) : photos et signatures de pointage plus gardées par le navigateur, journal du serveur sans adresse e-mail, refus sans nom d'un autre restaurant.
@@ -15,13 +19,15 @@
 
 
 
-**24/12/2026 (v0.1181)** : HACCP, audit 360°, tour 13 : dates limites des produits ouverts depuis longtemps, résumé du lundi juste, Suivi et dossier avec les mêmes règles.
+
 
 **24/12/2026 (v0.1161.1)** : HACCP, audit 360°, tour 12 : traces sur la petite étiquette, lots de rappel lisibles en entier, réimpression directe de 100 étiquettes.
 **24/12/2026 (v0.1175)** : Pannes (audit 360°, chantier 06, tour 10) : devis validé qui peut être abandonné, facture de réparation oubliée rappelée.
 **24/12/2026 (v0.1176)** : Sécurité (audit 360°, chantier 13, tour 13) : un compte suspendu ou supprimé n'a plus de lien public actif, de lecture automatique ni d'alerte.
 **24/12/2026 (v0.1177)** : Google : les réponses aux avis partent toujours (un établissement bloqué ne retient plus les autres, accès refusé = attente et une seule alerte), réponse retirée de Google signalée.
 **24/12/2026 (v0.1180)** : Pannes (audit 360°, chantier 06, tour 11) : signalement qui se corrige, saisie gardée après un refus.
+
+**24/12/2026 (v0.1209)** : AltairPDF : numérotation et filigrane sur les pages choisies ; factures en colonnes, tableaux de TVA et tickets vérifiés ; petites images nettes ; auteur et lieu des photos retirés par « Effacer les métadonnées ».
 
 **24/12/2026 (v0.1183)** : AltairPDF : « Vérifier une facture » comprend remises, frais, consignes et acomptes ; « Effacer les métadonnées » accepte les PDF à signets ; calques masqués respectés.
 
@@ -50,8 +56,6 @@
 **24/12/2026 (v0.1112)** : HACCP, audit 360°, tour 10 : heure réelle des photos d’étiquettes, saisie de la tablette gardée quand le prénom expire, écarts anciens au dossier de contrôle.
 **24/12/2026 (v0.1115)** : Sécurité (audit 360°, chantier 06, tour 8) : un contrôle et son rapport ne font qu'une ligne au registre, une réparation notée depuis la liste clôt la panne, la hotte se note une seule fois.
 
-**24/12/2026 (v0.1099)** : notifications : rappels de la semaine plus calmes.
-**24/12/2026 (v0.1110)** : AltairPDF : « PDF en Word » donne de vrais tableaux et paragraphes, une page posée de côté est remise droite.
 **24/12/2026 (v0.1089)** : notifications : la cloche ne compte plus les rappels déjà réglés.
 **24/12/2026 (v0.1165)** : Sécurité (audit 360°, chantier 13, tour 12) : aucune demande personnelle envoyée pendant une assistance ALTAIR, aperçu de la base sans salaire ni motif d'absence.
 
@@ -65,7 +69,6 @@
 
 **24/12/2026 (v0.1152)** : Sécurité (audit 360°, chantier 13, tour 10) : assistance ALTAIR mieux encadrée, liens personnels effacés des e-mails envoyés.
 
-**24/12/2026 (v0.1130)** : Sécurité (audit 360°, chantier 13, tour 9) : conversion de documents, déconnexion, formulaires et recherche publique de date renforcés.
 
 **24/12/2026 (v0.1091)** : HACCP, audit 360°, tour 9 : relevés, huiles et refroidissement saisis sans réseau jamais perdus.
 **24/12/2026 (v0.1095)** : Aide, audit 360°, lot 9 : 48 explications réécrites simplement, phrase d'introduction lisible en entier au téléphone.
@@ -88,7 +91,6 @@
 **24/12/2026 (v0.1085)** : Aide, audit 360°, lot 8 : guides justes pour chaque rôle, 16 mots de plus au lexique.
 **24/12/2026 (v0.1086)** : Sécurité (audit 360°, chantier 06, tour 7) : contrôles et entretiens annoncés à l'avance, qui appeler pour une panne, équipements retirés hors du suivi.
 
-**24/12/2026 (v0.1069)** : Aide, audit 360°, lot 7 : 8 guides pour les fonctions récentes, boutons cités vérifiés page par page.
 **24/12/2026 (v0.1041)** : AltairPDF : scans lourds et longs documents dix fois plus rapides, « Caviarder » dit les mots non trouvés, réglages impossibles refusés.
 **24/12/2026 (v0.1043)** : Aide, audit 360°, lot 6 : recherche dans l'aide des salariés, arrêt maladie expliqué, droit manquant dit clairement.
 **24/12/2026 (v0.1042)** : Aide, audit 360°, lot 5 : 18 guides de plus (153 au total), recherche réglée sur 248 questions tapées vite.
@@ -114,16 +116,11 @@
 **24/12/2026 (v0.1025)** : Aide, audit 360°, lot 4 : volet d'aide et bandeau du haut lisibles sur petit téléphone en très grand texte.
 **24/12/2026 (v0.1027)** : HACCP, audit 360°, tour 5 : historiques complets au-delà de 5 000 relevés, rappels anciens toujours visibles, lignes annulées lisibles.
 **24/12/2026 (v0.1031)** : Achats (audit 360°, tour 6) : budget de la semaine respecté même avec deux envois simultanés, commandes récurrentes reprises quand leur créateur est parti.
-**24/12/2026 (v0.1011)** : Achats (audit 360°, tours 4 et 5) : dates impossibles refusées (inventaire, facture, réception), gros imports d'inventaire sans ralentir le site, franco en litres gardé ; commandes oubliées, reste à livrer et prix à venir justes.
-**24/12/2026 (v0.1014)** : Google : fiche changée ou compte déconnecté pendant une lecture, avis réécrit par le client, alerte si l'accès s'arrête, anciens avis deux fois plus vite.
 **24/12/2026 (v0.1032)** : appli Planning (Mon espace) : planning d'un salarié prêté à un autre restaurant, sans jour annoncé libre à tort.
 **24/12/2026 (v0.1034)** : Pannes et entretien (audit 360°, chantier 06, tour 5) : l'accueil et la cloche rappellent les pannes bloquantes, les devis à valider et les entretiens en retard.
-**24/12/2026 (v0.1042)** : Aide, audit 360°, lot 5 : 18 guides de plus (153 au total), recherche réglée sur 248 questions tapées vite.
 **24/12/2026 (v0.1051)** : notifications : chacun ne règle que les sujets qui le concernent, et les pannes peuvent se couper.
 **24/12/2026 (v0.1050)** : notifications : un seul résumé au matin au lieu de plusieurs sonneries, liens ouverts sur le bon restaurant.
 **24/12/2026 (v0.1049)** : notifications : chaque alerte dit de quel restaurant il s'agit, et deux alertes différentes ne se cachent plus.
-**24/12/2026 (v0.1011)** : Achats (audit 360°, tours 4 et 5) : dates impossibles refusées (inventaire, facture, réception), gros imports d'inventaire sans ralentir le site, franco en litres gardé ; commandes oubliées, reste à livrer et prix à venir justes.
-**24/12/2026 (v0.1014)** : Google : fiche changée ou compte déconnecté pendant une lecture, avis réécrit par le client, alerte si l'accès s'arrête, anciens avis deux fois plus vite.
 **24/12/2026 (v0.988)** : appli Planning (Mon espace) : petit téléphone et très grand texte, justificatif de transport annuel, coordonnées vérifiées.
 **24/12/2026 (v0.1040)** : cybersécurité, tour 5 : le lien d'un contrat signé se ferme 14 jours après la signature, et le planning ne transporte plus les données personnelles vers les rôles qui n'y ont pas droit.
 

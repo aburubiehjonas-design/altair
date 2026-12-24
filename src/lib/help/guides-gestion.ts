@@ -1131,6 +1131,8 @@ export const GESTION_GUIDES: readonly HelpGuide[] = [
       "cashpad déconnecté",
       "pennylane ne marche plus",
       "synchronisation",
+      "jeton",
+      "token",
     ],
     pages: ["/administration/connexions", "/connect", "/notifications/preferences"],
   },

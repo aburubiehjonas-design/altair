@@ -92,7 +92,7 @@ const PL_MESSAGES: Record<string, { ok: boolean; text: string }> = {
   },
   lecture_seule: {
     ok: false,
-    text: "Jeton Pennylane en lecture seule : créez un jeton « Lecture et écriture » dans Pennylane, puis collez-le dans ALTAIR.",
+    text: "Clé Pennylane en lecture seule : créez une clé « Lecture et écriture » dans Pennylane, puis collez-la dans ALTAIR.",
   },
   refusee: {
     ok: false,
