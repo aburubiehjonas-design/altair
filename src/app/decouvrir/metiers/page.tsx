@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { sitePageMeta } from "@/lib/site/social";
 import { RoleExplorer } from "@/components/site/explorers";
 import { roleModules } from "@/lib/site/explorer-data";
-import { FinalCta, PageHero } from "@/components/site/parts";
+import { AdaptiveShot, Captured, FinalCta, PageHero, Phone } from "@/components/site/parts";
 import { ROLES } from "@/lib/site/catalog";
 import { siteSignupOpen } from "@/lib/site/signup";
 
@@ -12,6 +12,21 @@ export const metadata: Metadata = sitePageMeta({
     "Patron, gérant, directeur d'exploitation, chef de cuisine, serveur, plongeur, comptable, franchisé : ce qu'ALTAIR change dans la journée de chaque métier.",
   path: "/decouvrir/metiers",
 });
+
+/** Un écran réel par métier, sous sa fiche. */
+const ecrans = Object.fromEntries(
+  ROLES.map((r) => [
+    r.id,
+    <div key={r.id}>
+      {r.shot.src.endsWith("-m.webp") ? (
+        <Phone shot={r.shot} className="mx-auto w-[68%] max-w-[280px]" />
+      ) : (
+        <AdaptiveShot shot={r.shot} />
+      )}
+      <Captured />
+    </div>,
+  ]),
+);
 
 export default async function RolesPage() {
   const signupOpen = await siteSignupOpen();
@@ -27,10 +42,10 @@ export default async function RolesPage() {
         lead="ALTAIR n'est pas réservé à la direction. Chacun y trouve ce qui le concerne, et seulement cela."
       />
       <section className="st-wrap py-20 sm:py-28">
-        <RoleExplorer modules={roleModules()} />
+        <RoleExplorer modules={roleModules()} ecrans={ecrans} />
       </section>
-      {/* Version lisible sans script et par les moteurs de recherche : tous les métiers, en clair. Au téléphone, elle répétait
-          le choix par métier juste au-dessus sur plus de dix écrans : montrée seulement si le script est coupé. */}
+      {/* Version lisible sans script et par les moteurs de recherche : tous les métiers, en clair. Elle répète le choix
+          par métier juste au-dessus : montrée seulement si le script est coupé. */}
       <section className="st-metiers-liste border-t border-border bg-bg py-20 sm:py-28" aria-label="Tous les métiers">
         <div className="st-wrap grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {ROLES.map((r, i) => (
