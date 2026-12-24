@@ -1,4 +1,5 @@
 "use client";
+import { HolidayDelivery } from "./holiday-delivery";
 import { stillToMeasure } from "@/lib/purchasing/reception-temperatures";
 import { pluriel } from "@/lib/format/pluriel";
 import { unitCount } from "@/lib/format/quantite";
@@ -126,6 +127,7 @@ export function NewOrderForm({
             min={defaults.today}
             required
           />
+          <HolidayDelivery date={date} />
         </div>
         <div>
           <Label htmlFor="o-comment">Commentaire pour le fournisseur</Label>
@@ -419,6 +421,7 @@ export function OrderEditor({
             value={head.expectedDate}
             onChange={(e) => setHead({ ...head, expectedDate: e.target.value })}
           />
+          <HolidayDelivery date={head.expectedDate} />
         </div>
         <div>
           <Label htmlFor="e-comment">Commentaire pour le fournisseur</Label>
@@ -1371,6 +1374,7 @@ export function PrintButton() {
 /** Commander à nouveau : mêmes produits et quantités, derniers prix connus, nouveau brouillon à vérifier avant validation. */
 export function ReorderForm({ id, defaultDate, today }: { id: string; defaultDate: string; today: string }) {
   const [s, action, pending] = useActionState(sansCoupure(reorderAction, { uneFois: true }), idle);
+  const [date, setDate] = useState(defaultDate);
   const actionSubmit = useKeptSubmit(s, action);
   return (
     <form action={action} onSubmit={actionSubmit} className="space-y-2" data-reorder-form>
@@ -1379,7 +1383,16 @@ export function ReorderForm({ id, defaultDate, today }: { id: string; defaultDat
         <Label htmlFor="ro-date" required>
           Livraison souhaitée
         </Label>
-        <Input id="ro-date" name="expectedDate" type="date" required min={today} defaultValue={defaultDate} />
+        <Input
+          id="ro-date"
+          name="expectedDate"
+          type="date"
+          required
+          min={today}
+          value={date}
+          onChange={(e) => setDate(e.target.value)}
+        />
+        <HolidayDelivery date={date} />
       </div>
       <Button type="submit" variant="secondary" size="sm" disabled={pending}>
         {pending ? "Préparation…" : "Commander à nouveau"}

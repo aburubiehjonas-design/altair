@@ -1,4 +1,5 @@
 "use client";
+import { HolidayDelivery } from "../commandes/holiday-delivery";
 import { pluriel } from "@/lib/format/pluriel";
 import { trouve } from "@/lib/format/sans-accent";
 import { unitCount } from "@/lib/format/quantite";
@@ -887,6 +888,7 @@ export function CatalogShop({
                         aria-hidden
                       />
                     </button>
+                    <HolidayDelivery date={o.date} />
                     {o.pick && (
                       <div className="mt-2 rounded-2xl border border-border bg-surface p-2" data-cart-days>
                         {pairs && (
