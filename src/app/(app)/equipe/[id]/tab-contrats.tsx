@@ -1056,7 +1056,12 @@ export function DpaeBlock({
                 </Select>
               </div>
               <div>
-                <Label htmlFor={`dpae-d-${contract.id}`}>Date de la DPAE</Label>
+                <Label
+                  htmlFor={`dpae-d-${contract.id}`}
+                  aide="Le jour où l'embauche a été déclarée à l'URSSAF. La déclaration se fait toujours avant le début du travail."
+                >
+                  Date de la DPAE
+                </Label>
                 <Input
                   id={`dpae-d-${contract.id}`}
                   name="declaredOn"
@@ -1066,7 +1071,12 @@ export function DpaeBlock({
                 />
               </div>
               <div>
-                <Label htmlFor={`dpae-r-${contract.id}`}>N° d&apos;accusé (facultatif)</Label>
+                <Label
+                  htmlFor={`dpae-r-${contract.id}`}
+                  aide="Le numéro écrit sur l'accusé de réception envoyé par l'URSSAF après la déclaration."
+                >
+                  N° d&apos;accusé (facultatif)
+                </Label>
                 <Input
                   id={`dpae-r-${contract.id}`}
                   name="reference"

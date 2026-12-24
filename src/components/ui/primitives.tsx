@@ -2,6 +2,7 @@ import { KeptSelect } from "@/components/ui/kept-select";
 import type { ComponentProps, ReactNode } from "react";
 import { CircleAlert, CircleCheck, FlaskConical, Inbox, Info, TriangleAlert } from "lucide-react";
 import { cn } from "./cn";
+import { Bulle } from "./bulle";
 import { MonthInput } from "./month-input";
 
 type Variant = "primary" | "secondary" | "ghost" | "danger";
@@ -103,9 +104,20 @@ export function Badge({
   );
 }
 
-export function Label({ children, htmlFor, required }: { children: ReactNode; htmlFor: string; required?: boolean }) {
-  return (
-    <label htmlFor={htmlFor} className="mb-1.5 block text-meta font-medium text-fg">
+/** `aide` : une phrase pour une case difficile (où trouver l'information, ce qu'elle change), derrière un « ? » à côté du nom. */
+export function Label({
+  children,
+  htmlFor,
+  required,
+  aide,
+}: {
+  children: ReactNode;
+  htmlFor: string;
+  required?: boolean;
+  aide?: string | undefined;
+}) {
+  const label = (
+    <label htmlFor={htmlFor} className={cn("text-meta font-medium text-fg", aide ? "min-w-0" : "mb-1.5 block")}>
       {children}
       {required && (
         <span className="text-danger" aria-hidden>
@@ -114,6 +126,17 @@ export function Label({ children, htmlFor, required }: { children: ReactNode; ht
         </span>
       )}
     </label>
+  );
+  // Le « ? » reste hors du <label> : le toucher ouvre l'explication sans ouvrir le clavier.
+  return aide ? (
+    <div className="mb-1.5 flex items-center gap-1.5">
+      {label}
+      <Bulle name="Que mettre dans cette case ?" className="-my-1 shrink-0">
+        {aide}
+      </Bulle>
+    </div>
+  ) : (
+    label
   );
 }
 const field =

@@ -170,8 +170,12 @@ export function ExpenseForm({
           <FieldError id="x-vat-err" message={err("vatRate")} />
         </div>
         <div className="sm:col-span-2">
-          <Label htmlFor="x-status" required>
-            Nature de la donnée
+          <Label
+            htmlFor="x-status"
+            required
+            aide="Dit si le montant vient d'une vraie facture ou s'il reste à confirmer. Vous pourrez le changer plus tard."
+          >
+            Ce montant est
           </Label>
           <Select id="x-status" name="dataStatus" defaultValue={v("dataStatus", "real_unvalidated")}>
             <option value="real_unvalidated">Réelle (facture reçue), non validée</option>
