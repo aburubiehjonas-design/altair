@@ -1127,8 +1127,11 @@ export async function updateReservation(ctx: AccessContext, id: string, input: R
           status: tenue === "arrivee" ? "arrivee" : d.status,
           updatedAt: new Date(),
         })
-        .where(eq(schema.reservations.id, id))
+        // Condition sur l'étape lue : une annulation arrivée entre-temps (client, collègue) n'est jamais effacée.
+        .where(and(eq(schema.reservations.id, id), eq(schema.reservations.status, before.status)))
         .returning();
+      if (!row)
+        throw new ReservationError("Cette réservation vient d'être modifiée : rechargez la page avant de réessayer.");
       await tx
         .delete(schema.reservationTables)
         .where(and(eq(schema.reservationTables.reservationId, id), isNull(schema.reservationTables.releasedAt)));

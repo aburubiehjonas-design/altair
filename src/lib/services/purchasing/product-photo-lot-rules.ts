@@ -79,6 +79,36 @@ export function isLotImage(path: string): boolean {
   return IMAGE_EXT.test(path) && !path.split(/[\\/]/).some((p) => p.startsWith(".") || p === "__MACOSX");
 }
 
+/** Poids maximal d'une photo (même limite que la médiathèque). */
+export const PHOTO_LOT_MAX_IMAGE_BYTES = 5 * 1024 * 1024;
+const OTHER_IMAGE_EXT = /\.(heic|heif|avif|gif|bmp|tiff?|svg)$/i;
+export type SetAside = { file: string; reason: string };
+
+/**
+ * Tri des fichiers d'un lot avant l'aperçu : les images à garder, et celles écartées avec leur raison, à montrer à la personne.
+ * Les dossiers, les copies de macOS et les autres documents du ZIP ne sont pas des photos : ils ne sont pas signalés.
+ */
+export function sortLotFiles(files: readonly { path: string; size: number }[]): { keep: string[]; aside: SetAside[] } {
+  const keep: string[] = [],
+    aside: SetAside[] = [];
+  for (const { path, size } of files) {
+    const base = path.split(/[\\/]/).pop() ?? "";
+    if (!isLotImage(path)) {
+      if (OTHER_IMAGE_EXT.test(base) && isLotImage(path.replace(OTHER_IMAGE_EXT, ".jpg")))
+        aside.push({ file: path, reason: "format non pris en charge, enregistrez-la en JPEG, PNG ou WebP" });
+    } else if (size > PHOTO_LOT_MAX_IMAGE_BYTES)
+      aside.push({
+        file: path,
+        reason: `trop lourde, ${(size / (1024 * 1024)).toFixed(1).replace(".", ",")} Mo pour 5 Mo au plus`,
+      });
+    else if (path.length > 300) aside.push({ file: path, reason: "nom de dossier et de fichier trop long" });
+    else if (keep.length >= PHOTO_LOT_MAX_FILES)
+      aside.push({ file: path, reason: `au-delà de ${PHOTO_LOT_MAX_FILES} images, déposez-la dans un second lot` });
+    else keep.push(path);
+  }
+  return { keep, aside };
+}
+
 /** `photoSha` : empreinte SHA-256 de la photo actuelle du produit (pour ne jamais reposer la même image, v0.358). */
 export type LotItem = { id: string; name: string; photo: "aucune" | "lot" | "restaurant"; photoSha?: string | null };
 export type LotMatch =

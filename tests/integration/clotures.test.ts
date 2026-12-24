@@ -395,7 +395,7 @@ describe("Mois clos : chemins d'écriture indirects (FIN-004, revue d'intégrati
       validatedAt: new Date(),
     });
     await closePeriod(A.ctx, { establishmentId: est3, month: "2026-11", today: TODAY });
-    await createInventory(A.ctx, { establishmentId: est3, countDate: "2026-12-31" });
+    await createInventory(A.ctx, { establishmentId: est3, countDate: "2026-12-20" });
     await db.insert(schema.inventories).values({
       organizationId: A.org.id,
       establishmentId: est3,

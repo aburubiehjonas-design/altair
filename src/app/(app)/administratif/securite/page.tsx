@@ -23,6 +23,7 @@ import {
   archiveDeviceAction,
   cancelAccidentAction,
   cancelEntryAction,
+  updateDeviceAction,
 } from "./actions";
 
 export const metadata: Metadata = { title: "Administratif · Registre de sécurité" };
@@ -111,6 +112,9 @@ function EntryForm({ kind, est, today }: { kind: "controle" | "exercice_incendie
           </>
         ) : (
           <>
+            <Field id="co-title" label="Nom, si autre contrôle">
+              <Input id="co-title" name="title" maxLength={160} placeholder="Monte-charge, ascenseur" />
+            </Field>
             <Field id="co-org" label="Organisme ou technicien">
               <Input id="co-org" name="organism" maxLength={160} />
             </Field>
@@ -154,7 +158,7 @@ function DueCard({ due }: { due: SafetyRegister["due"] }) {
           .sort((a, b) => badgeOf(a).rank - badgeOf(b).rank)
           .map((l) => (
             <li
-              key={`${l.kind}-${l.topic}`}
+              key={`${l.kind}-${l.key}`}
               className="flex items-center justify-between gap-3 py-2.5 text-sm"
               data-topic={l.topic}
             >
@@ -166,12 +170,58 @@ function DueCard({ due }: { due: SafetyRegister["due"] }) {
                     {l.last.nextDueOn ? `, prochain le ${fr(l.last.nextDueOn)}` : ""}
                   </p>
                 )}
+                {l.reworkOn && (
+                  <p className="text-xs text-muted">
+                    {l.rework === "non_conforme" ? "Non conforme" : "Réserves"} le {fr(l.reworkOn)} : notez un contrôle
+                    « Conforme » une fois le défaut réparé.
+                  </p>
+                )}
               </div>
               <Badge tone={badgeOf(l).tone}>{badgeOf(l).label}</Badge>
             </li>
           ))}
       </ul>
     </Card>
+  );
+}
+
+function DeviceFields({ d }: { d?: SafetyRegister["devices"][number] }) {
+  const k = d?.id ?? "de";
+  return (
+    <div className="grid gap-3 sm:grid-cols-2">
+      <Field id={`${k}-k`} label="Type" required>
+        <Select id={`${k}-k`} name="kind" required defaultValue={d?.kind}>
+          {DEVICE_KINDS.map((x) => (
+            <option key={x.code} value={x.code}>
+              {x.label}
+            </option>
+          ))}
+        </Select>
+      </Field>
+      <Field id={`${k}-l`} label="Emplacement" required>
+        <Input
+          id={`${k}-l`}
+          name="location"
+          required
+          minLength={2}
+          maxLength={120}
+          defaultValue={d?.location}
+          placeholder="Cuisine, près du four"
+        />
+      </Field>
+      <Field id={`${k}-d`} label="Précision">
+        <Input
+          id={`${k}-d`}
+          name="detail"
+          maxLength={160}
+          defaultValue={d?.detail ?? ""}
+          placeholder="Eau 6 litres, n° 12"
+        />
+      </Field>
+      <Field id={`${k}-i`} label="Installé le">
+        <Input id={`${k}-i`} name="installedOn" type="date" defaultValue={d?.installedOn ?? ""} />
+      </Field>
+    </div>
   );
 }
 
@@ -184,25 +234,31 @@ function DevicesCard({ r, est, manage }: { r: SafetyRegister; est: string; manag
       {r.devices.length ? (
         <LongList
           rows={r.devices.map((d) => (
-            <li key={d.id} className="flex items-center justify-between gap-3 py-2.5 text-sm">
-              <div className="min-w-0">
-                <p className="break-words font-medium">
-                  {deviceLabel(d.kind)} <span className="font-normal text-muted">· {d.location}</span>
-                </p>
-                <p className="text-xs text-muted">
-                  {[d.detail, d.installedOn && `installé le ${fr(d.installedOn)}`].filter(Boolean).join(" · ") ||
-                    "Sans précision"}
-                </p>
-              </div>
+            <li key={d.id} className="py-2.5 text-sm" data-device={d.kind}>
+              <p className="break-words font-medium">
+                {deviceLabel(d.kind)} <span className="font-normal text-muted">· {d.location}</span>
+              </p>
+              <p className="break-words text-xs text-muted">
+                {[d.detail, d.installedOn && `installé le ${fr(d.installedOn)}`].filter(Boolean).join(" · ") ||
+                  "Sans précision"}
+              </p>
               {manage && (
-                <ActionForm
-                  action={archiveDeviceAction}
-                  hidden={{ id: d.id }}
-                  submit="Retirer"
-                  buttonClass={small}
-                  className="shrink-0 space-y-0"
-                  confirm="Retirer ce moyen de secours du registre ?"
-                />
+                <details>
+                  <summary className="flex min-h-11 cursor-pointer items-center text-xs text-muted lg:min-h-8">
+                    Modifier ou retirer
+                  </summary>
+                  <ActionForm action={updateDeviceAction} hidden={{ id: d.id }} submit="Enregistrer">
+                    <DeviceFields d={d} />
+                  </ActionForm>
+                  <ActionForm
+                    action={archiveDeviceAction}
+                    hidden={{ id: d.id }}
+                    submit="Retirer du registre"
+                    buttonClass={small}
+                    className="mt-3"
+                    confirm="Retirer ce moyen de secours du registre ?"
+                  />
+                </details>
               )}
             </li>
           ))}
@@ -214,33 +270,7 @@ function DevicesCard({ r, est, manage }: { r: SafetyRegister; est: string; manag
         <details className="mt-2">
           <summary className={opener}>Ajouter un moyen de secours</summary>
           <ActionForm action={addDeviceAction} hidden={{ establishmentId: est }} submit="Ajouter" reset uneFois>
-            <div className="grid gap-3 sm:grid-cols-2">
-              <Field id="de-k" label="Type" required>
-                <Select id="de-k" name="kind" required>
-                  {DEVICE_KINDS.map((k) => (
-                    <option key={k.code} value={k.code}>
-                      {k.label}
-                    </option>
-                  ))}
-                </Select>
-              </Field>
-              <Field id="de-l" label="Emplacement" required>
-                <Input
-                  id="de-l"
-                  name="location"
-                  required
-                  minLength={2}
-                  maxLength={120}
-                  placeholder="Cuisine, près du four"
-                />
-              </Field>
-              <Field id="de-d" label="Précision">
-                <Input id="de-d" name="detail" maxLength={160} placeholder="Eau 6 litres, n° 12" />
-              </Field>
-              <Field id="de-i" label="Installé le">
-                <Input id="de-i" name="installedOn" type="date" />
-              </Field>
-            </div>
+            <DeviceFields />
           </ActionForm>
         </details>
       )}
@@ -467,6 +497,16 @@ export default async function SafetyPage({
                         .filter(Boolean)
                         .join(" · ")}
                     </p>
+                    {e.file && (
+                      <a
+                        href={`/administratif/documents/fichier/${e.file}`}
+                        target="_blank"
+                        rel="noopener"
+                        className="inline-flex min-h-11 items-center text-xs text-accent hover:underline lg:min-h-8"
+                      >
+                        Voir le rapport
+                      </a>
+                    )}
                   </div>
                   <div className="flex shrink-0 items-center gap-3">
                     {e.result && (

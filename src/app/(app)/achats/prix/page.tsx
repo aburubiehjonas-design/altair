@@ -17,8 +17,8 @@ import { pluriel } from "@/lib/format/pluriel";
 
 export const metadata: Metadata = { title: "Historique des prix" };
 const day = (d: string) => d.split("-").reverse().join("/");
-/** 30 articles par page (C03-022) : 97 articles faisaient 31 000 px au téléphone. */
-const PAGE = 30;
+/** 20 articles par page (C03-022, C03-073) : 97 articles faisaient 31 000 px au téléphone. */
+const PAGE = 20;
 
 export default async function PricesPage({
   searchParams,

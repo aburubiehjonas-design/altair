@@ -1,0 +1,181 @@
+"use client";
+import { useState, type ReactNode } from "react";
+import { ActionForm, type FormState } from "@/components/ui/action-form";
+import { Input, Label, Select } from "@/components/ui/primitives";
+import { showToast } from "@/components/ui/toast";
+import { addBookingAction, editBookingAction, reservationStatusAction } from "./actions";
+
+type Action = (s: FormState, f: FormData) => Promise<FormState>;
+/** La ligne quitte souvent l'écran après l'action (refusée, déplacée) : le message s'affiche aussi en bas de l'écran. */
+const withToast =
+  (action: Action): Action =>
+  async (s, f) => {
+    const r = await action(s, f);
+    if (r.status === "success" && r.message) showToast(r.message);
+    return r;
+  };
+const statusAction = withToast(reservationStatusAction);
+const editAction = withToast(editBookingAction);
+
+export function StatusButton({
+  id,
+  status,
+  label,
+  confirm,
+  buttonClass,
+}: {
+  id: string;
+  status: string;
+  label: string;
+  confirm?: string;
+  buttonClass: string;
+}) {
+  return (
+    <ActionForm
+      action={statusAction}
+      hidden={{ id, status }}
+      submit={label}
+      pending="…"
+      className="space-y-1"
+      buttonClass={buttonClass}
+      confirm={confirm}
+    />
+  );
+}
+
+export type BookingValues = {
+  id: string;
+  day: string;
+  time: string;
+  covers: number;
+  name: string;
+  phone: string | null;
+  email: string | null;
+  request: string | null;
+};
+
+const Check = ({ name, on, children }: { name: string; on?: boolean; children: ReactNode }) => (
+  <label className="flex min-h-11 items-center gap-2 text-sm lg:min-h-9">
+    <input type="checkbox" name={name} value="1" defaultChecked={on} className="h-5 w-5 shrink-0" />
+    {children}
+  </label>
+);
+
+function Fields({ k, today, v }: { k: string; today: string; v?: BookingValues }) {
+  return (
+    <>
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+        <div className="col-span-2 sm:col-span-1">
+          <Label htmlFor={`${k}-day`}>Date</Label>
+          <Input id={`${k}-day`} name="day" type="date" min={today} defaultValue={v?.day ?? today} required />
+        </div>
+        <div>
+          <Label htmlFor={`${k}-time`}>Heure</Label>
+          <Input id={`${k}-time`} name="time" type="time" defaultValue={v?.time} required />
+        </div>
+        <div>
+          <Label htmlFor={`${k}-covers`}>Personnes</Label>
+          <Input
+            id={`${k}-covers`}
+            name="covers"
+            type="number"
+            inputMode="numeric"
+            min={1}
+            max={500}
+            defaultValue={v?.covers ?? 2}
+            required
+          />
+        </div>
+      </div>
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <div>
+          <Label htmlFor={`${k}-name`}>Nom</Label>
+          <Input id={`${k}-name`} name="name" maxLength={80} autoComplete="off" defaultValue={v?.name} required />
+        </div>
+        <div>
+          <Label htmlFor={`${k}-phone`}>Téléphone (facultatif)</Label>
+          <Input
+            id={`${k}-phone`}
+            name="phone"
+            type="tel"
+            maxLength={30}
+            autoComplete="off"
+            defaultValue={v?.phone ?? ""}
+          />
+        </div>
+        <div>
+          <Label htmlFor={`${k}-email`}>E-mail (facultatif)</Label>
+          <Input
+            id={`${k}-email`}
+            name="email"
+            type="email"
+            maxLength={200}
+            autoComplete="off"
+            defaultValue={v?.email ?? ""}
+          />
+        </div>
+        <div>
+          <Label htmlFor={`${k}-request`}>Demande (facultatif)</Label>
+          <Input id={`${k}-request`} name="request" maxLength={500} defaultValue={v?.request ?? ""} />
+        </div>
+      </div>
+    </>
+  );
+}
+
+/** Ajouter une réservation prise au téléphone, sur place ou par e-mail. */
+export function AddBooking({
+  establishmentId,
+  today,
+  buttonClass,
+}: {
+  establishmentId: string;
+  today: string;
+  buttonClass: string;
+}) {
+  return (
+    <details data-add-booking>
+      <summary className={`${buttonClass} cursor-pointer list-none`}>Ajouter une réservation</summary>
+      <div className="mt-3 rounded-card border border-border bg-surface p-5">
+        <ActionForm action={addBookingAction} hidden={{ establishmentId }} submit="Ajouter" reset uneFois>
+          <Fields k="rg-new" today={today} />
+          <div className="max-w-48">
+            <Label htmlFor="rg-new-source">Prise</Label>
+            <Select id="rg-new-source" name="source" defaultValue="telephone">
+              <option value="telephone">Au téléphone</option>
+              <option value="sur_place">Sur place</option>
+              <option value="email">Par e-mail</option>
+            </Select>
+          </div>
+          <Check name="sendEmail" on>
+            Envoyer la confirmation si l&apos;e-mail est rempli
+          </Check>
+          <Check name="force">Accepter quand même si c&apos;est complet ou fermé</Check>
+        </ActionForm>
+      </div>
+    </details>
+  );
+}
+
+/** Modifier une réservation : le formulaire n'existe qu'une fois ouvert (la liste peut compter des centaines de lignes). */
+export function EditBooking({ v, today, buttonClass }: { v: BookingValues; today: string; buttonClass: string }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button type="button" className={`mb-1 ${buttonClass}`} aria-expanded={open} onClick={() => setOpen(!open)}>
+        {open ? "Fermer" : "Modifier"}
+      </button>
+      {open && (
+        <div className="w-full border-t border-border pb-2 pt-3" data-edit-booking>
+          <ActionForm action={editAction} hidden={{ id: v.id }} submit="Enregistrer">
+            <Fields k={`rg-${v.id}`} today={today} v={v} />
+            <Check name="sendEmail" on>
+              Prévenir le client par e-mail si la date, l&apos;heure ou le nombre change
+            </Check>
+            <Check name="force">Accepter quand même si c&apos;est complet ou fermé</Check>
+          </ActionForm>
+        </div>
+      )}
+    </>
+  );
+}

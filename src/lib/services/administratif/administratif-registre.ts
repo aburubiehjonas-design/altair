@@ -16,8 +16,8 @@ import {
   SAFETY_TOPICS,
   deviceLabel,
   isSafetyTopic,
+  openReworks,
   resultLabel,
-  toRework,
   topicsOfDevices,
   type DeviceKind,
 } from "@/lib/admin/safety";
@@ -46,6 +46,9 @@ const opt = (max: number, label: string) =>
 const must = (max: number, label: string) =>
   z.string().trim().min(2, `${label} : à remplir.`).max(max, `${label} : ${max} caractères au plus.`);
 
+const labelOf = (kind: "controle" | "exercice_incendie", topic: string, title?: string) =>
+  (topic === "autre" && title) || (topicOf(kind, topic)?.label ?? topic);
+
 /* ───────────── Lecture ───────────── */
 
 export async function safetyRegister(
@@ -73,20 +76,41 @@ export async function safetyRegister(
     ...controls.entries.filter((e) => isSafetyTopic(e.topic)).map((e) => ({ ...e, kind: "controle" as const })),
     ...drills.entries.map((e) => ({ ...e, kind: "exercice_incendie" as const })),
   ].sort((a, b) => Number(!!a.cancelledAt) - Number(!!b.cancelledAt) || b.performedOn.localeCompare(a.performedOn));
+  const reworks = openReworks(entries.filter((e) => !e.cancelledAt));
   const due = [
+    // Un contrôle sans périodicité (commission de sécurité, « autre ») se suit dès qu'il a une date prévue ou un défaut ouvert.
     ...controls.latest
-      .filter((l) => isSafetyTopic(l.topic) && topicOf("controle", l.topic)?.months)
+      .filter(
+        (l) =>
+          isSafetyTopic(l.topic) && (topicOf("controle", l.topic)?.months || l.last?.nextDueOn || reworks.has(l.key)),
+      )
       .map((l) => ({ ...l, kind: "controle" as const })),
     ...drills.latest.map((l) => ({ ...l, kind: "exercice_incendie" as const })),
     ...topicsOfDevices(devices.map((d) => d.kind))
       .filter((t) => !controls.latest.some((l) => l.topic === t))
-      .map((topic) => ({ topic, last: null, state: "never" as const, days: null, kind: "controle" as const })),
+      .map((topic) => ({
+        key: topic,
+        topic,
+        last: null,
+        state: "never" as const,
+        days: null,
+        kind: "controle" as const,
+      })),
   ].map((l) => ({
     ...l,
-    label: topicOf(l.kind, l.topic)?.label ?? l.topic,
-    rework: toRework(l.last?.result) ? l.last.result : null,
+    label: labelOf(l.kind, l.topic, l.last?.title),
+    rework: reworks.get(l.key)?.result ?? null,
+    reworkOn: reworks.get(l.key)?.performedOn ?? null,
   }));
-  return { entries, due, devices, accidents };
+  // Le fichier d'un document est celui de sa dernière ligne : une ligne plus ancienne ne doit pas ouvrir le rapport suivant.
+  const opened = new Set<string>();
+  const shown = entries.map((e) => {
+    const file =
+      e.documentId && e.documentFile && e.documentReadable && !opened.has(e.documentId) ? e.documentId : null;
+    if (e.documentId) opened.add(e.documentId);
+    return { ...e, file };
+  });
+  return { entries: shown, due, devices, accidents };
 }
 export type SafetyRegister = Awaited<ReturnType<typeof safetyRegister>>;
 
@@ -116,6 +140,7 @@ export async function registerOverdue(organizationId: string, establishmentId: s
     .select({
       kind: R.kind,
       topic: R.topic,
+      title: R.title,
       performedOn: R.performedOn,
       nextDueOn: R.nextDueOn,
       source: R.source,
@@ -132,22 +157,24 @@ export async function registerOverdue(organizationId: string, establishmentId: s
     )
     .orderBy(desc(R.performedOn), desc(R.createdAt))
     .limit(1000);
-  return (["exercice_incendie", "controle"] as const).flatMap((kind) =>
-    latestByTopic(
-      rows.filter((x) => x.kind === kind),
-      [],
-      today,
-    )
-      // Un rapport déposé est déjà rappelé par sa pièce (Documents) : seules les lignes saisies comptent ici.
-      .filter((l) => l.last?.source === "saisie" && (l.state === "expired" || toRework(l.last.result)))
-      .map((l) => ({
-        topic: l.topic,
-        label: topicOf(kind, l.topic)?.label ?? l.topic,
-        performedOn: l.last!.performedOn,
-        dueOn: l.state === "expired" ? l.last!.nextDueOn : null,
-        rework: toRework(l.last!.result) ? l.last!.result : null,
-      })),
-  );
+  return (["exercice_incendie", "controle"] as const).flatMap((kind) => {
+    // La dératisation et les analyses se suivent dans HACCP : la page du registre ne les montre pas.
+    const mine = rows.filter((x) => x.kind === kind && (kind !== "controle" || isSafetyTopic(x.topic)));
+    const reworks = openReworks(mine);
+    return latestByTopic(mine, [], today).flatMap((l) => {
+      const rework = reworks.get(l.key);
+      // Un rapport déposé est déjà rappelé par sa pièce (Documents) : son échéance ne se répète pas ici.
+      const late = l.state === "expired" && l.last!.source === "saisie";
+      if (!late && !rework) return [];
+      return {
+        key: l.key,
+        label: labelOf(kind, l.topic, l.last!.title),
+        performedOn: rework && !late ? rework.performedOn : l.last!.performedOn,
+        dueOn: late ? l.last!.nextDueOn : null,
+        rework: rework?.result ?? null,
+      };
+    });
+  });
 }
 
 /* ───────────── Moyens de secours ───────────── */
@@ -185,8 +212,41 @@ export async function addSafetyDevice(ctx: AccessContext, input: z.input<typeof 
   });
 }
 
-export async function archiveSafetyDevice(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
+/** Corrige un moyen de secours (emplacement, précision, date) sans le retirer puis le ressaisir. */
+export async function updateSafetyDevice(
+  ctx: AccessContext,
+  id: string,
+  input: Omit<z.input<typeof deviceSchema>, "establishmentId">,
+  dbx: DB = defaultDb,
+) {
   assertPermission(ctx, "compliance.manage");
+  const before = await loadDevice(ctx, id, dbx);
+  const d = deviceSchema.omit({ establishmentId: true }).parse(input);
+  await dbx.transaction(async (tx) => {
+    const [row] = await tx
+      .update(D)
+      .set(d)
+      .where(and(eq(D.id, before.id), isNull(D.archivedAt)))
+      .returning({ id: D.id });
+    if (!row) throw new NotFoundError("Moyen de secours introuvable.");
+    await writeAudit(tx, {
+      organizationId: ctx.organizationId,
+      userId: ctx.userId,
+      action: "safety_device.update",
+      entityType: "safety_device",
+      entityId: before.id,
+      before: {
+        kind: before.kind,
+        location: before.location,
+        detail: before.detail,
+        installedOn: before.installedOn,
+      },
+      after: d,
+    });
+  });
+}
+
+async function loadDevice(ctx: AccessContext, id: string, dbx: DB) {
   if (!uuid.safeParse(id).success) throw new NotFoundError("Moyen de secours introuvable.");
   const [row] = await dbx
     .select()
@@ -194,6 +254,12 @@ export async function archiveSafetyDevice(ctx: AccessContext, id: string, dbx: D
     .where(and(eq(D.id, id), eq(D.organizationId, ctx.organizationId), isNull(D.archivedAt)));
   if (!row) throw new NotFoundError("Moyen de secours introuvable.");
   await requireEstablishment(ctx, row.establishmentId, dbx);
+  return row;
+}
+
+export async function archiveSafetyDevice(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "compliance.manage");
+  const row = await loadDevice(ctx, id, dbx);
   await dbx.transaction(async (tx) => {
     await tx.update(D).set({ archivedAt: new Date() }).where(eq(D.id, id));
     await writeAudit(tx, {
