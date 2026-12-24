@@ -1,0 +1,52 @@
+import { describe, expect, it } from "vitest";
+import { personalTouch, reviewFeel } from "@/lib/reputation/personal-touch";
+
+/** Tour 27 : la réponse d'avis (parfois publiée seule) ne remercie jamais d'un reproche et ne s'excuse pas d'un compliment. */
+describe("Phrase personnalisée : reproches sans mot négatif", () => {
+  it.each([
+    [4, "Bon restaurant même si les portions sont petites", "quantite"],
+    [4, "Très bien, sauf les toilettes", "proprete"],
+    [4, "Très bon, le prix est élevé", "prix"],
+    [4, "Prix un peu excessifs", "prix"],
+    [4, "Bonne adresse, seul le service laisse à désirer", "service"],
+    [4, "Super repas malgré l'attente", "attente"],
+    [4, "Plats froids", "cuisine"],
+    [4, "Service impeccable. Les desserts manquent d'originalité.", "cuisine"],
+    [3, "Pas terrible, le plat manquait de goût", "cuisine"],
+    [1, "Le service est tout sauf agréable", "service"],
+    [1, "Merci pour l'accueil glacial", "service"],
+    [1, "Bravo pour l'arnaque, addition gonflée", "prix"],
+  ] as const)("%s ★ « %s »", (rating, text, theme) => {
+    const f = reviewFeel(text, rating);
+    expect(f.regretted).toContain(theme);
+    expect(f.praised).not.toContain(theme);
+  });
+
+  it("un compliment et un reproche dans la même phrase restent séparés", () => {
+    expect(reviewFeel("Service au top, plat un peu trop salé", 4)).toEqual({
+      praised: ["service"],
+      regretted: ["cuisine"],
+    });
+    expect(reviewFeel("Très bon repas, un peu bruyant", 4)).toEqual({ praised: ["cuisine"], regretted: ["ambiance"] });
+    expect(reviewFeel("Accueil, cuisine et cadre parfaits", 4).praised).toEqual(["service", "cuisine", "ambiance"]);
+  });
+
+  it("un avis de 1 ★ ironique n'est jamais remercié", () => {
+    expect(personalTouch({ rating: 1, text: "Super le service, 45 minutes pour un café" })).not.toMatch(
+      /ravis|touchent|plaisir/,
+    );
+  });
+
+  it("aucune excuse quand le client ne se plaint pas", () => {
+    for (const t of [
+      "Impossible d'être déçu par cette cuisine",
+      "Bien mieux que le voisin où le service est lent et sale",
+      "Cher mais ça les vaut",
+      "On ne manque de rien, service adorable",
+      "Le service ne manque pas de charme",
+      "Malgré le monde, service rapide et efficace",
+    ])
+      expect(reviewFeel(t, 5).regretted, t).toEqual([]);
+    expect(reviewFeel("Service rapide mais froid", 4).regretted).not.toContain("cuisine");
+  });
+});
