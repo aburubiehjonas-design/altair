@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { CalendarCheck, MapPin, Phone, UtensilsCrossed } from "lucide-react";
 import { AltairMark } from "@/components/brand/logo";
@@ -168,9 +169,9 @@ export default async function RestaurantPage({ params }: Props) {
 
       <p className="mt-10 flex items-center gap-2 text-xs text-muted">
         <AltairMark className="h-4 w-4" /> Page tenue à jour par le restaurant avec{" "}
-        <a href="/decouvrir" className="font-semibold text-fg hover:underline" data-propulse>
+        <Link href="/decouvrir" prefetch={false} className="font-semibold text-fg hover:underline" data-propulse>
           ALTAIR, le système des restaurants
-        </a>
+        </Link>
         .
       </p>
     </main>
