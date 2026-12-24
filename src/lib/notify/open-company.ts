@@ -20,7 +20,9 @@ export async function openCompany(
   const trusted = !foreign || companyKeyValid(org, key);
   const s = await currentSession();
   if (!s) {
-    const back = trusted && /^[0-9a-f-]{36}$/i.test(org) ? companyReturnPath(org, to) : null;
+    const known = trusted && /^[0-9a-f-]{36}$/i.test(org) ? org : null;
+    // Page simple, sans société ni alerte : son adresse suffit.
+    const back = known || notice || to.includes("?") ? companyReturnPath(known, to, notice) : null;
     return loginUrlFor(back ?? to.split(/[?#]/)[0]!);
   }
   if (trusted && !s.assistance && !s.tablet && s.ctx?.organizationId !== org && s.orgs.some((o) => o.id === org))

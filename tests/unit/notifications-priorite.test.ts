@@ -226,6 +226,8 @@ describe("cloche et liste", () => {
     expect(planningOnlyPath("/mon-planning/absences")).toBe("/mon-planning/absences");
     expect(planningOnlyPath("/notifications/preferences")).toBe("/mon-planning/notifications/reglages");
     expect(planningOnlyPath("/haccp")).toBeNull();
+    const back = companyReturnPath(null, "/mon-planning/absences", "77777777-2222-4333-8444-555555555555")!;
+    expect(planningOnlyPath(back)).toBe(back);
   });
 });
 
@@ -291,8 +293,15 @@ describe("lien d'un e-mail pour une personne de plusieurs sociétés", () => {
     const to = `/haccp/actions-correctives?e=${org}`;
     const back = companyReturnPath(org, to)!;
     expect(safeReturnPath(back)).toBe(back);
-    expect(returnTarget(back.split("/").at(-1)!)).toBe(to);
+    expect(returnTarget(back.split("/").at(-1)!)).toEqual({ to, notice: null });
+    const notice = "77777777-2222-4333-8444-555555555555";
+    const alone = companyReturnPath(null, "/planning?d=2026-12-24", notice)!;
+    expect(safeReturnPath(alone)).toBe(alone);
+    expect(alone).toMatch(/^\/notifications\/ouvrir\/-\/-\//);
+    expect(returnTarget(alone.split("/").at(-1)!)).toEqual({ to: "/planning?d=2026-12-24", notice });
+    // Plus la place pour l'alerte : la page et ses paramètres passent d'abord.
+    expect(companyReturnPath(org, to, notice)).toBe(back);
     expect(companyReturnPath(org, `/x?${"a".repeat(200)}`)).toBeNull();
-    expect(returnTarget(Buffer.from("//evil.test").toString("base64url"))).toBe("/notifications");
+    expect(returnTarget(Buffer.from("//evil.test").toString("base64url")).to).toBe("/notifications");
   });
 });

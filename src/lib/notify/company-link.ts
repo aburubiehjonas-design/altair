@@ -29,6 +29,8 @@ export function companyKeyValid(organizationId: string, key: string | null): boo
   return want.length === got.length && timingSafeEqual(want, got);
 }
 
+const linkWith = (link: string, param: string): string => `${link}${link.includes("?") ? "&" : "?"}${param}`;
+
 /** Récrit les adresses d'ALTAIR d'un texte ; accueil et liens à jeton (« # ») laissés tels quels. */
 function eachLink(text: string, appUrl: string, param: (link: string) => string | null): string {
   if (!appUrl) return text;
@@ -38,7 +40,7 @@ function eachLink(text: string, appUrl: string, param: (link: string) => string 
     const end = /[.,;:!?)»]*$/.exec(url)![0];
     const link = url.slice(0, url.length - end.length);
     const add = link.includes("#") || link.length <= appUrl.length + 1 ? null : param(link);
-    return add ? `${link}${link.includes("?") ? "&" : "?"}${add}${end}` : url;
+    return add ? linkWith(link, add) + end : url;
   });
 }
 
@@ -75,11 +77,22 @@ export function companySwitchUrl(pathname: string, params: URLSearchParams): str
 }
 
 /**
- * Retour après connexion : la page de connexion n'accepte qu'un chemin simple de 200 caractères, sans paramètre. Trop long :
- * null, la page s'ouvre alors dans la dernière société utilisée.
+ * Retour après connexion : la page de connexion n'accepte qu'un chemin simple de 200 caractères, sans paramètre. L'adresse
+ * complète y est donc encodée, avec l'alerte à marquer comme lue s'il reste la place. Sans société (`null`) : « - ».
+ * Trop long : null, la page s'ouvre alors sans ses paramètres, dans la dernière société utilisée.
  */
-export function companyReturnPath(organizationId: string, to: string): string | null {
-  const path = `/notifications/ouvrir/${organizationId}/${companyKey(organizationId)}/${Buffer.from(to).toString("base64url")}`;
-  return path.length <= 200 ? path : null;
+export function companyReturnPath(organizationId: string | null, to: string, notice?: string | null): string | null {
+  const at = organizationId ? `${organizationId}/${companyKey(organizationId)}` : "-/-";
+  const asked = notice && NOTICE.test(notice) ? [linkWith(to, `${NOTICE_PARAM}=${notice}`), to] : [to];
+  const paths = asked.map((x) => `/notifications/ouvrir/${at}/${Buffer.from(x).toString("base64url")}`);
+  return paths.find((x) => x.length <= 200) ?? null;
 }
-export const returnTarget = (encoded: string): string => openTarget(Buffer.from(encoded, "base64url").toString("utf8"));
+
+/** Page et alerte encodées par `companyReturnPath`. */
+export function returnTarget(encoded: string): { to: string; notice: string | null } {
+  const u = new URL(openTarget(Buffer.from(encoded, "base64url").toString("utf8")), "https://altair.invalid");
+  const notice = u.searchParams.get(NOTICE_PARAM);
+  if (!notice || !NOTICE.test(notice)) return { to: u.pathname + u.search + u.hash, notice: null };
+  u.searchParams.delete(NOTICE_PARAM);
+  return { to: u.pathname + u.search + u.hash, notice };
+}
