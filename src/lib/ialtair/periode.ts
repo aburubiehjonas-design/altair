@@ -765,6 +765,12 @@ export function periodeParDefaut(nature: "jour" | "semaine" | "mois", today: str
   return { ...lue, parDefaut: true };
 }
 
+/** Même règle que Mon argent et Budget (C19-176) : mois entiers aux mêmes dates, sinon mêmes jours de la semaine. */
+function unAnAvant(p: Period): Period {
+  const entiers = p.from.endsWith("-01") && addDaysIso(p.to, 1).endsWith("-01");
+  return entiers ? sameYearsBack(p, 1) : { from: addDaysIso(p.from, -364), to: addDaysIso(p.to, -364) };
+}
+
 /** Les deux périodes de comparaison d'une période : la précédente de même durée, et la même un an plus tôt. */
 export function comparaisons(p: PeriodeLue): { avant: Period; avantDit: string; an: Period; anDit: string } {
   const decale = (n: number): Period => ({ from: addDaysIso(p.period.from, n), to: addDaysIso(p.period.to, n) });
@@ -784,15 +790,15 @@ export function comparaisons(p: PeriodeLue): { avant: Period; avantDit: string; 
       // Mois en cours : les mêmes premiers jours du mois d'avant (jamais au-delà de sa fin).
       avant: p.enCours ? { from: m.from, to: fin < m.to ? fin : m.to } : m,
       avantDit: "Mois d'avant",
-      an: sameYearsBack(p.period, 1),
+      an: unAnAvant(p.period),
       anDit: "Un an avant",
     };
   }
   if (p.nature === "annee")
     return {
-      avant: sameYearsBack(p.period, 1),
+      avant: unAnAvant(p.period),
       avantDit: "L'année d'avant",
-      an: sameYearsBack(p.period, 2),
+      an: unAnAvant(unAnAvant(p.period)),
       anDit: "Deux ans avant",
     };
   // « Le week-end dernier », « de jeudi à samedi » : les mêmes jours de la semaine, jamais un jeudi face à un samedi (C19-171).
@@ -806,7 +812,7 @@ export function comparaisons(p: PeriodeLue): { avant: Period; avantDit: string; 
   return {
     avant: previousPeriod(p.period),
     avantDit: "Période d'avant",
-    an: sameYearsBack(p.period, 1),
+    an: unAnAvant(p.period),
     anDit: "Un an avant",
   };
 }
