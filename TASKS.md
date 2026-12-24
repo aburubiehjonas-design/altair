@@ -1630,3 +1630,4 @@
 - [x] Tour 24 (v0.1269) : ventes manquantes dites avant de clôturer un mois (C19-137).
 - [x] Tour 25 (v0.1276) : ventes manquantes dites dans Bénéfice, Pré-bilan et les fichiers de Mon argent (C19-138).
 - [x] Tour 26 (v0.1277) : une vente ne paie qu'une commission de plateforme, mois clôturés et doublons protégés, ventes manquantes dites dans Masse salariale (C19-139 à 142).
+- [x] Tour 27 (v0.1278) : ventes manquantes dites dans Chiffres du comptable (C19-143).
