@@ -5,21 +5,33 @@
  * Tour 6 (v0.787) : le regroupement ne s'arrête plus quand une autre notification s'intercale (connexions depuis
  * deux navigateurs en alternance), pour que l'alerte d'un frigo ne se noie pas entre 20 connexions ; il reste limité
  * au même jour pour garder l'ordre de lecture.
+ * Tour 4 du chantier 16 : le texte compte aussi. « 2 équipements hors plage » le matin puis le soir n'était qu'une ligne
+ * « × 2 », et les deux premiers frigos n'étaient plus nommés. Seule l'heure écrite dans le texte est ignorée.
  * La liste reçue est triée de la plus récente à la plus ancienne ; le groupe garde la plus récente comme modèle et sa
  * place dans la liste.
  */
 export type GroupedNotification<T> = { first: T; count: number; oldestAt: Date; unread: boolean; ids: string[] };
 
+/** Texte sans les heures (« à 01:35 », « 9 h 05 ») : deux connexions identiques restent une seule ligne. */
+export const withoutTime = (body: string | null | undefined) => (body ?? "").replace(/\b\d{1,2}\s?[:h]\s?\d{2}\b/g, "");
+
 /** Jour de Paris « AAAA-MM-JJ ». */
 const parisDay = new Intl.DateTimeFormat("fr-CA", { timeZone: "Europe/Paris" });
 
 export function groupNotifications<
-  T extends { id: string; title: string; href: string | null; createdAt: Date; readAt: Date | null },
+  T extends {
+    id: string;
+    title: string;
+    body?: string | null;
+    href: string | null;
+    createdAt: Date;
+    readAt: Date | null;
+  },
 >(list: readonly T[]): GroupedNotification<T>[] {
   const out: GroupedNotification<T>[] = [];
   const byKey = new Map<string, GroupedNotification<T>>();
   for (const n of list) {
-    const key = `${parisDay.format(n.createdAt)}\u0000${n.href ?? ""}\u0000${n.title}`;
+    const key = `${parisDay.format(n.createdAt)}\u0000${n.href ?? ""}\u0000${n.title}\u0000${withoutTime(n.body)}`;
     const g = byKey.get(key);
     if (g) {
       g.count += 1;

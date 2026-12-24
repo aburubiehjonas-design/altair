@@ -23,6 +23,7 @@ import {
   type PDFPage,
 } from "pdf-lib";
 import { PdfEngineError, runEngine } from "./exec";
+import { renderPage, writeWorkPng } from "./page-raster";
 import { splitPages } from "./parse";
 
 const N = (s: string) => PDFName.of(s);
@@ -248,11 +249,11 @@ const IMAGE_DPI = 200;
 
 /** Image rendue seule depuis la copie de travail, prête pour l'OCR. */
 export async function storedImage(dir: string, copy: string, at: number): Promise<string> {
-  const prefix = join(dir, `image-${at}`);
-  const args = ["-q", "-r", String(IMAGE_DPI), "-gray", "-png", "-f", String(at), "-l", String(at), "-singlefile"];
-  const r = await runEngine("pdftoppm", [...args, copy, prefix], { cwd: dir });
-  if (r.code !== 0) throw new PdfEngineError("Une image du document n'a pas pu être lue.");
-  return `${prefix}.png`;
+  const image = await renderPage(dir, copy, at, IMAGE_DPI, true);
+  if (!image) throw new PdfEngineError("Une image du document n'a pas pu être lue.");
+  const path = join(dir, `image-${at}.png`);
+  await writeWorkPng(path, image, IMAGE_DPI);
+  return path;
 }
 
 export interface Exposed {

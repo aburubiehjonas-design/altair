@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { hasPermission, type Role } from "@/lib/auth/permissions";
 import { PERMISSION_GROUPS, visiblePermissionGroups } from "@/lib/auth/permission-catalog";
 import { CATEGORIES as TOPICS, topicShown } from "@/lib/notify/catalog";
 import { MODULES } from "@/lib/modules/registry";
@@ -54,6 +55,22 @@ describe("RG-06 : droits et sujets des seuls modules ouverts", () => {
     expect(shown).toEqual(expect.arrayContaining(["hygiene", "idees", "resume_haccp", "securite", "systeme"]));
     for (const c of ["entraide", "commandes", "challenges"]) expect(shown).not.toContain(c);
     expect(TOPICS.filter((t) => topicShown(t, () => true)).map((t) => t.code)).not.toContain("entraide");
+    // Les pannes arrivent avec toutes les offres : elles doivent pouvoir se couper.
+    expect(shown).toContain("maintenance");
+  });
+  it("notifications : seulement ce que le rôle peut recevoir", () => {
+    const of = (role: Role) =>
+      TOPICS.filter((t) =>
+        topicShown(
+          t,
+          () => true,
+          (p) => hasPermission(role, p),
+        ),
+      ).map((t) => t.code);
+    const staff = of("staff");
+    expect(staff).toEqual(expect.arrayContaining(["planning", "absences", "hygiene", "maintenance", "securite"]));
+    for (const c of ["achats", "commandes", "avis", "papiers", "publications"]) expect(staff).not.toContain(c);
+    expect(of("owner")).toEqual(expect.arrayContaining(["achats", "avis", "papiers", "publications", "reservations"]));
   });
 });
 

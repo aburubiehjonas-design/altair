@@ -46,7 +46,7 @@ import {
   parseNativeEndpoint,
   sendNativePush,
 } from "@/lib/notify/native-push";
-import { NIGHT_PREF, nightDeferral, pushLevel, pushTag } from "@/lib/notify/priority";
+import { NIGHT_PREF, nightDeferral, NIGHT_SUMMARY_OVER, nightSummary, pushLevel, pushTag } from "@/lib/notify/priority";
 import { devicesForHref } from "@/lib/notify/devices";
 import { linksToCompany } from "@/lib/notify/company-link";
 import { inSeveralCompanies } from "@/lib/services/core/company-mail";
@@ -84,6 +84,8 @@ export interface NotificationInput {
   title: string;
   body?: string | null;
   href?: string | null;
+  /** Restaurant concerné, sinon lu dans le lien (« ?e= ») : nommé dans l'alerte quand la société en a plusieurs. */
+  establishmentId?: string | null;
   /** Contenu d'e-mail préparé par le module (sinon : modèle). Un modèle personnalisé par l'organisation l'emporte. */
   /** false : l'e-mail de cette notification part déjà autrement (boîte de l'organisation, liste de destinataires). */
   email?:
@@ -121,6 +123,37 @@ const appUrlFallback = () =>
       ? `https://${process.env.ALTAIR_DOMAIN}`
       : null;
 
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** « ?e= » ajouté au lien d'une liste ; la page d'une fiche (adresse finie par son identifiant) sait déjà d'où elle vient. */
+function withPlace(href: string, id: string): string {
+  const u = new URL(href, "https://altair.invalid");
+  if (u.searchParams.has("e") || UUID.test(u.pathname.split("/").pop()!)) return href;
+  u.searchParams.set("e", id);
+  return `${u.pathname}${u.search}${u.hash}`;
+}
+
+/**
+ * Restaurant à écrire au début de l'alerte : « Chambre froide : 9 °C hors plage » ne disait pas où aller à une personne qui
+ * en suit plusieurs. Rien si la société n'en a qu'un, ou si le texte le nomme déjà. Le lien vers une liste ouvre aussi ce
+ * restaurant : sans « ?e= », elle s'ouvrait sur le dernier choisi, où l'alerte ne se retrouvait pas.
+ */
+async function placeOf(
+  dbx: DB | Tx,
+  organizationId: string,
+  n: NotificationInput,
+): Promise<{ name: string | null; href: string | null }> {
+  const none = { name: null, href: n.href ?? null };
+  const id = n.establishmentId ?? new URLSearchParams(n.href?.split(/[?#]/)[1] ?? "").get("e");
+  if (!id || !UUID.test(id)) return none;
+  const E = schema.establishments;
+  const all = await dbx.select({ id: E.id, name: E.name }).from(E).where(eq(E.organizationId, organizationId));
+  const name = all.length > 1 ? all.find((e) => e.id === id)?.name : null;
+  if (!name) return none;
+  const said = `${n.title} ${n.body ?? ""}`.toLowerCase().includes(name.toLowerCase());
+  return { name: said ? null : name, href: n.href ? withPlace(n.href, id) : null };
+}
+
 /**
  * Envoie une notification à des membres de l'organisation (les autres identifiants sont ignorés), dans la transaction
  * de l'action qui la provoque. Ne lève pas d'erreur pour un canal indisponible : l'historique le dit.
@@ -135,10 +168,7 @@ export async function dispatchNotification(
   const ids = [...new Set(userIds)];
   if (!ids.length) return res;
   const cat = categoryOf(n.category);
-  const title = n.title.slice(0, 200),
-    body = (n.body ?? "").slice(0, 500),
-    // Page retirée d'ALTAIR : la notification part sans lien, au lieu d'ouvrir l'accueil sans explication.
-    href = n.href && !pathRemoved(n.href.split(/[?#]/)[0]!) ? n.href : null;
+  const title = n.title.slice(0, 200);
   const people = await dbx
     .select({
       id: schema.users.id,
@@ -156,6 +186,10 @@ export async function dispatchNotification(
       ),
     );
   if (!people.length) return res;
+  const place = await placeOf(dbx, organizationId, n);
+  // Page retirée d'ALTAIR : la notification part sans lien, au lieu d'ouvrir l'accueil sans explication.
+  const href = place.href && !pathRemoved(place.href.split(/[?#]/)[0]!) ? place.href : null;
+  const body = [place.name, n.body].filter(Boolean).join(" · ").slice(0, 500);
   const [org] = await dbx
     .select({
       name: schema.organizations.name,
@@ -240,6 +274,7 @@ export async function dispatchNotification(
     : new Set<string>();
 
   for (const p of people) {
+    let noticeId: string | null = null;
     if (repeated.has(p.id)) continue;
     const link = href ? `${cfg?.appUrl ?? appUrlFallback() ?? ""}${href}` : null;
     const vars: TemplateVars = {
@@ -264,6 +299,7 @@ export async function dispatchNotification(
         notificationId: row!.id,
         sentAt: new Date(),
       });
+      noticeId = row!.id;
       res.inApp++;
     } else await dbx.insert(D).values({ ...base, userId: p.id, channel: "in_app", status: "desactive" });
     // E-mail (seulement si le centre le gère pour ce sujet)
@@ -285,7 +321,13 @@ export async function dispatchNotification(
           ? (({ subject, body: text }) => ({ subject, text }))(renderFor("email", custom, vars))
           : n.email
             ? n.email({ firstName: firstName(p.name), link, cfg })
-            : (({ subject, body: text }) => ({ subject, text }))(renderFor("email", DEFAULT_TEMPLATES.email, vars));
+            : (({ subject, body: text }) => ({ subject, text }))(
+                // Personne de plusieurs sociétés : l'e-mail dit laquelle, comme le téléphone.
+                renderFor("email", DEFAULT_TEMPLATES.email, {
+                  ...vars,
+                  message: several.has(p.id) ? [org?.name, body].filter(Boolean).join(" · ") : body,
+                }),
+              );
         const text = `${m.text}\n\n—\nChoisir les e-mails que je reçois : ${cfg.appUrl}/notifications/preferences`;
         const id = await enqueueMailId(
           dbx,
@@ -304,7 +346,11 @@ export async function dispatchNotification(
           channel: "email",
           status: id ? "en_attente" : "echec",
           emailOutboxId: id,
-          error: id ? null : "Adresse e-mail invalide.",
+          error: id
+            ? null
+            : z.string().email().safeParse(p.email.trim()).success
+              ? "Limite d'envoi d'e-mails atteinte."
+              : "Adresse e-mail invalide.",
         });
         if (id) res.email++;
       }
@@ -314,14 +360,16 @@ export async function dispatchNotification(
       const m = renderFor("push", tpl("push") ?? DEFAULT_TEMPLATES.push, vars);
       const mine = subs.filter((x) => x.userId === p.id);
       for (const s of pushLevel(cat.code, kind) === "urgent" ? mine : devicesForHref(mine, href)) {
+        const wait = quietNight(p.id) ? later : null;
         await dbx.insert(D).values({
           ...base,
           userId: p.id,
           channel: "push",
           status: "en_attente",
+          notificationId: noticeId,
           pushSubscriptionId: s.id,
-          payload: { body: m.body || m.subject, href, kind },
-          nextAttemptAt: quietNight(p.id) ? later : null,
+          payload: { body: m.body || m.subject, href, kind, ...(wait ? { night: true } : {}) },
+          nextAttemptAt: wait,
           title: (m.subject || title).slice(0, 200),
         });
         res.push++;
@@ -419,6 +467,26 @@ const PUSH_BATCH = 50;
 const PUSH_PARALLEL = 10;
 const PUSH_ROUNDS = 40;
 
+/** Membre actif de la société, ou tablette encore reliée (elle n'a pas d'accès de membre). */
+async function stillReachable(dbx: DB, organizationId: string, userId: string): Promise<boolean> {
+  const M = schema.memberships,
+    U = schema.users,
+    T = schema.tabletDevices;
+  const [member] = await dbx
+    .select({ id: M.id })
+    .from(M)
+    .innerJoin(U, eq(U.id, M.userId))
+    .where(and(eq(M.organizationId, organizationId), eq(M.userId, userId), isNull(U.disabledAt)))
+    .limit(1);
+  if (member) return true;
+  const [tablet] = await dbx
+    .select({ id: T.id })
+    .from(T)
+    .where(and(eq(T.organizationId, organizationId), eq(T.serviceUserId, userId), isNull(T.revokedAt)))
+    .limit(1);
+  return !!tablet;
+}
+
 /** Un push réservé : envoi, puis résultat écrit (parti, refusé pour de bon, ou nouvel essai plus tard). */
 async function deliverOnePush(
   dbx: DB,
@@ -442,6 +510,14 @@ async function deliverOnePush(
       .where(eq(D.id, d.id));
     return "echec";
   }
+  // Accès retiré ou compte fermé entre-temps (alerte de nuit gardée jusqu'à 8 h) : plus rien de la société n'arrive.
+  if (!(await stillReachable(dbx, d.organizationId, s.userId))) {
+    await dbx
+      .update(D)
+      .set({ status: "echec", error: "Accès retiré avant l'envoi.", payload: null, nextAttemptAt: null })
+      .where(eq(D.id, d.id));
+    return "echec";
+  }
   // Appareil rattaché à plusieurs sociétés : dire laquelle, et y ouvrir la page (la dernière ouverte peut être une autre).
   const [n] = await dbx
     .select({
@@ -456,7 +532,12 @@ async function deliverOnePush(
     title: d.title,
     body: many ? `${n.name}${d.payload.body ? ` · ${d.payload.body}` : ""}` : d.payload.body,
     href: many ? companyHref(s.organizationId, d.payload.href) : d.payload.href,
-    tag: pushTag(d.category, d.title, many ? `${s.organizationId}${d.payload.href ?? ""}` : d.payload.href),
+    tag: pushTag(
+      d.category,
+      d.title,
+      many ? `${s.organizationId}${d.payload.href ?? ""}` : d.payload.href,
+      d.payload.body,
+    ),
     category: d.category,
     level: pushLevel(d.category, d.payload.kind),
   };
@@ -496,6 +577,56 @@ async function deliverOnePush(
   return "plus_tard";
 }
 
+/**
+ * Au matin, avant l'envoi des push gardés la nuit : ceux déjà lus dans ALTAIR ne sonnent plus, et au-delà de trois sur un
+ * même appareil, un seul les résume. Tous restent dans la cloche.
+ */
+async function groupNightPush(dbx: DB, now: Date) {
+  await dbx.transaction(async (tx) => {
+    const rows = await tx
+      .select({ d: D, readAt: N.readAt })
+      .from(D)
+      .leftJoin(N, eq(N.id, D.notificationId))
+      .where(
+        and(
+          eq(D.channel, "push"),
+          eq(D.status, "en_attente"),
+          eq(D.attempts, 0),
+          lte(D.nextAttemptAt, now),
+          sql`${D.payload} ->> 'night' = 'true'`,
+        ),
+      )
+      .orderBy(asc(D.createdAt))
+      .for("update", { of: D, skipLocked: true });
+    const drop = (ids: string[], error: string) =>
+      ids.length
+        ? tx.update(D).set({ status: "desactive", error, payload: null, nextAttemptAt: null }).where(inArray(D.id, ids))
+        : null;
+    await drop(
+      rows.filter((r) => r.readAt).map((r) => r.d.id),
+      "Déjà lue dans ALTAIR avant le matin.",
+    );
+    const byDevice = new Map<string, (typeof D.$inferSelect)[]>();
+    for (const { d, readAt } of rows)
+      if (!readAt && d.pushSubscriptionId)
+        byDevice.set(d.pushSubscriptionId, [...(byDevice.get(d.pushSubscriptionId) ?? []), d]);
+    for (const list of byDevice.values()) {
+      if (list.length <= NIGHT_SUMMARY_OVER) continue;
+      const s = nightSummary(list.map((d) => ({ title: d.title, href: d.payload?.href ?? null })));
+      // La ligne gardée porte le sujet le plus important : un résumé où tout est « discret » reste sans bruit.
+      const keep = list.find((d) => pushLevel(d.category, d.payload?.kind) !== "discret") ?? list[0]!;
+      await tx
+        .update(D)
+        .set({ title: s.title, payload: { body: s.body, href: s.href, kind: "resume_nuit" }, notificationId: null })
+        .where(eq(D.id, keep.id));
+      await drop(
+        list.filter((d) => d !== keep).map((d) => d.id),
+        "Regroupée dans le résumé du matin.",
+      );
+    }
+  });
+}
+
 /** Envoie les push en attente (toutes organisations). Ne lève jamais d'erreur. Réservation des lignes comme la file d'e-mails. */
 export async function deliverPendingPush(
   dbx: DB = defaultDb,
@@ -515,6 +646,7 @@ export async function deliverPendingPush(
           lt(D.createdAt, new Date(now.getTime() - PUSH_EXPIRY_MS)),
         ),
       );
+    await groupNightPush(dbx, now);
     // Clés VAPID : seulement pour le Web Push (navigateurs) ; les applications des stores ont leurs propres clés (v0.414).
     const keys = await pushKeys(dbx);
     // Par paquets, 10 envois à la fois : l'un après l'autre, 200 envois dépassaient la réservation de 2 minutes, et la
@@ -736,6 +868,8 @@ export async function getPreferences(ctx: AccessContext, dbx: DB = defaultDb) {
               subs.map((x) => x.id),
             ),
             isNotNull(D.error),
+            // Retenue exprès (déjà lue, supprimée, résumée au matin) : ce n'est pas un refus de l'appareil.
+            ne(D.status, "desactive"),
           ),
         )
         .orderBy(desc(D.createdAt))
@@ -756,6 +890,7 @@ export async function getPreferences(ctx: AccessContext, dbx: DB = defaultDb) {
       label: c.label,
       description: c.description,
       modules: c.modules,
+      needs: c.needs,
       retired: c.retired,
       channels: CHANNEL_CODES.map((ch) => {
         const rule = c.channels[ch];

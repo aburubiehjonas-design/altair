@@ -10,7 +10,6 @@ import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { PdfEngineError, qpdfArgFile, runEngine } from "./exec";
 import {
-  parseCheckOutput,
   parsePdfFonts,
   imageShares,
   nativeTextPages,
@@ -19,6 +18,7 @@ import {
   type ActiveContent,
   type FontInfo,
 } from "./parse";
+import { checkStructure } from "./structure";
 
 export type PasswordKind = "aucun" | "ouverture" | "restrictions";
 
@@ -163,8 +163,7 @@ export async function inspectPdf(
     accessibility: caps.accessibility !== false,
   };
   const objectsText = meta.stdout.toString("utf8");
-  const check = await runEngine("qpdf", [...pw, "--check", file], { cwd: dir, maxOutputBytes: 8 * 1024 * 1024 });
-  const structure = parseCheckOutput(check.code, check.stdout.toString("utf8") + "\n" + check.stderr);
+  const structure = await checkStructure(dir, file, pw);
 
   // Texte natif par page (Poppler) ; un fichier chiffré passe par une copie déchiffrée temporaire.
   let textSource = file;
