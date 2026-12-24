@@ -199,7 +199,8 @@ async function* entries(
     for (const f of files) {
       const [row] = (
         await dbx.execute(
-          sql`SELECT ${sql.raw(q(f.col))} AS b FROM ${sql.raw(q(t.name))} WHERE organization_id = ${orgId}::uuid AND ${sql.raw(q(t.pk!))}::text = ${f.key}`,
+          // Clé comparée dans son propre type (C10-021) : convertie en texte, toute la table était relue pour chaque fichier.
+          sql`SELECT ${sql.raw(q(f.col))} AS b FROM ${sql.raw(q(t.name))} WHERE organization_id = ${orgId}::uuid AND ${sql.raw(q(t.pk!))} = ${f.key}`,
         )
       ).rows as { b: Buffer | null }[];
       if (!row?.b) continue;
