@@ -513,6 +513,7 @@ export const RH_GUIDES: readonly HelpGuide[] = [
       "Touchez « Charger le modèle restaurant » : les risques courants sont déjà écrits.",
       "Pour chaque lieu de travail, gardez ce qui vous concerne et retirez le reste.",
       "Touchez « Publier une nouvelle version » : elle est gardée avec sa date.",
+      "Une action de prévention est faite ? Touchez « Terminée » dans « Actions à mener ».",
     ],
     tip: "Le document unique est obligatoire dès le premier salarié.",
     href: "/rh/duerp",
