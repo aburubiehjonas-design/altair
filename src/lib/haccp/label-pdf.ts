@@ -185,7 +185,17 @@ function drawLabel(page: PDFPage, f: Fonts, l: LabelPrint, wMm: number, hMm: num
       y -= drawRich(page, f, list, pad, y, inner, 6, lines) * 6 * 1.18 + 0.5;
     }
     if (!allergens && l.kind !== "ouverture" && l.kind !== "decongelation") text(`Allergènes : ${noAllergen}`, 6);
-    text(`Préparé par ${l.printedBy}`, 6);
+    // CA01-05 : les traces suivent sur la petite étiquette aussi ; les allergènes contenus passent d'abord. Sans la place pour
+    // tout écrire, l'étiquette renvoie à la fiche au lieu de couper la liste ou de se taire.
+    let more = "";
+    if (l.allergenTraces.length) {
+      const segs = [{ text: `Traces : ${allergenLine(l.allergenTraces)}`, bold: false }];
+      const free = Math.floor((y - MM - 6 * 1.25) / (6 * 1.18));
+      const fits = wrapRich(f, segs, inner, 6).length <= free;
+      if (fits) y -= drawRich(page, f, segs, pad, y, inner, 6, free) * 6 * 1.18 + 0.5;
+      else more = "Traces : voir fiche · ";
+    }
+    text(`${more}Préparé par ${l.printedBy}`, 6);
     return;
   }
 

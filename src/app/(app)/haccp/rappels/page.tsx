@@ -1,3 +1,4 @@
+import { AllCodes } from "./all-codes";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
@@ -96,8 +97,7 @@ function RecallCard({ r, canRecord }: { r: RecallRow; canRecord: boolean }) {
           <div>
             <dt className="inline font-medium text-fg">Lots&nbsp;: </dt>
             <dd className="inline">
-              {r.lots.slice(0, 12).join(", ")}
-              {r.lots.length > 12 ? "…" : ""}
+              <AllCodes codes={r.lots} max={12} />
             </dd>
           </div>
         )}
@@ -105,11 +105,7 @@ function RecallCard({ r, canRecord }: { r: RecallRow; canRecord: boolean }) {
           <div>
             <dt className="inline font-medium text-fg">Codes-barres&nbsp;: </dt>
             <dd className="inline">
-              {r.gtins
-                .slice(0, 6)
-                .map((g) => g.replace(/^0+(?=\d{13})/, ""))
-                .join(", ")}
-              {r.gtins.length > 6 ? "…" : ""}
+              <AllCodes codes={r.gtins.map((g) => g.replace(/^0+(?=\d{13})/, ""))} max={6} />
             </dd>
           </div>
         )}

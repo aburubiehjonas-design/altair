@@ -353,6 +353,11 @@ export function LabelForm({
               </button>
             </li>
           ))}
+          {shown.length > 120 && (
+            <li className="col-span-full p-2 text-center text-sm text-muted">
+              120 affichés sur {shown.length}&nbsp;: cherchez le nom pour trouver les autres.
+            </li>
+          )}
         </ul>
       )}
 
