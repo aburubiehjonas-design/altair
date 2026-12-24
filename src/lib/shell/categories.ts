@@ -400,7 +400,7 @@ export function purchasingEntries(modules: readonly string[], central = true, ma
         ]
       : []),
     // Tableau de bord des achats (lot Achats 1, v0.407) : semaine, mois, N-1, fournisseurs, familles, top 10.
-    e("Achats", "/achats/tableau-de-bord", "Tableau de bord", "LayoutDashboard"),
+    e("Achats", "/achats/tableau-de-bord", "Tableau de bord", "LayoutDashboard", ["/achats/budgets"]),
     e("Achats", "/achats/commandes", "Commandes", "Receipt", ["/achats/commandes-groupees"]),
     // Contrôle commande ↔ bon de livraison ↔ facture Pennylane (lot Achats 3, v0.392).
     e("Achats", "/achats/controle", "Contrôle des commandes", "ShieldCheck"),

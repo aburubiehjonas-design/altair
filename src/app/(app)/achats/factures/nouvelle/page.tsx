@@ -101,7 +101,11 @@ export default async function NewInvoicePage({
             prefill={prefill}
             defaults={{
               establishmentId: estDefault,
-              supplierId: suppliers.some((x) => x.id === wanted) ? wanted : suppliers[0]!.id,
+              supplierId: suppliers.some((x) => x.id === wanted)
+                ? wanted
+                : suppliers.length === 1
+                  ? suppliers[0]!.id
+                  : "",
               invoiceDate: todayParis(),
             }}
           />

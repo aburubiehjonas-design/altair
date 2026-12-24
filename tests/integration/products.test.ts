@@ -168,6 +168,7 @@ describe("Stock en continu", () => {
       comment: "Sac percé",
     });
     expect([loss.quantity, loss.value]).toEqual(["1.5000", "1.6500"]); // au dernier prix facture 1,10
+    expect(loss.beyondStock).toBeNull();
     await saveStockSettings(A.ctx, est, [
       { itemId: farine, minStock: "40", targetStock: "60" },
       { itemId: creme, minStock: "", targetStock: "" },
@@ -413,5 +414,22 @@ describe("Famille en un geste", () => {
     await expect(setProductFamily(B.ctx, farine, "Piège")).rejects.toThrow("Produit introuvable");
     expect(await setProductFamily(A.ctx, farine, "")).toBeNull();
     expect((await getProduct(A.ctx, farine))!.item.family).toBeNull();
+  });
+});
+
+describe("Perte supérieure au stock connu", () => {
+  it("enregistrée, mais signalée avec le stock connu (1 500 kg tapés pour 1 500 g)", async () => {
+    const known = (await stockLevels(A.ctx, est, { asOf: "2026-11-30" })).find((r) => r.item.id === farine)!.quantity!;
+    const typo = await recordLoss(A.ctx, {
+      establishmentId: est,
+      itemId: farine,
+      lossDate: "2026-11-30",
+      quantity: "1500",
+      unit: "kg",
+      reason: "casse",
+    });
+    expect(typo.quantity).toBe("1500.0000");
+    expect(typo.beyondStock?.known.toString()).toBe(known.toString());
+    await cancelLoss(A.ctx, typo.id, "faute de frappe");
   });
 });

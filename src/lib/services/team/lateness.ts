@@ -8,7 +8,7 @@ import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { LATE_TOLERANCE_MINUTES, buildSessions, parisHHMM, type ClockKind } from "@/lib/team/clock";
-import { assignSessions, minutesLate, serviceMinutes } from "@/lib/team/emargement";
+import { assignSessions, minutesApart, minutesLate } from "@/lib/team/emargement";
 import { monthEndOf } from "@/lib/team/rh";
 
 export interface LatenessLine {
@@ -95,7 +95,7 @@ export async function latenessOfMonth(
       const start = [...(byShift.get(s.id) ?? [])].sort((a, b) => a.start.getTime() - b.start.getTime())[0]?.start;
       const corrected = s.validatedAt && s.actualStart ? s.actualStart.slice(0, 5) : null;
       if (!corrected && !start) continue;
-      const minutes = corrected ? serviceMinutes(corrected) - serviceMinutes(planned) : minutesLate(planned, start!);
+      const minutes = corrected ? minutesApart(planned, corrected) : minutesLate(planned, start!);
       if (minutes <= LATE_TOLERANCE_MINUTES) continue;
       line.late.push({ date, planned, arrived: corrected ?? parisHHMM(start!), minutes });
       line.totalMinutes += minutes;

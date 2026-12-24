@@ -1,3 +1,4 @@
+import { unitCount } from "@/lib/format/quantite";
 import { Badge, Card, CardTitle } from "@/components/ui/primitives";
 import { ActionForm } from "@/components/ui/action-form";
 import { SupplierAvatar } from "@/components/purchasing/supplier-avatar";
@@ -95,7 +96,7 @@ export function ProductOffers({
                     {r.normalized ? `${formatUnitPrice(r.normalized)} ${per}` : "Donnée manquante"}
                   </p>
                   <p className="num text-xs text-muted">
-                    {formatEUR(Money.of(o.priceHt))} / {formatQuantity(o.contentQuantity)} {o.contentUnit} ·{" "}
+                    {formatEUR(Money.of(o.priceHt))} / {unitCount(o.contentQuantity, o.contentUnit)} ·{" "}
                     {day(o.priceDate)}
                   </p>
                   {pack && unitPrice && (

@@ -1,3 +1,4 @@
+import { unitCount } from "@/lib/format/quantite";
 import { FormPending } from "@/components/ui/form-pending";
 import { Img } from "@/components/ui/img";
 import { isCentralPurchasing } from "@/lib/purchasing/central";
@@ -17,7 +18,7 @@ import {
   MAX_CREDIT_PHOTOS,
   type CreditStatus,
 } from "@/lib/services/finance/credit-requests";
-import { Money, formatEUR, formatQuantity, formatUnitPrice } from "@/lib/finance";
+import { Money, formatEUR, formatUnitPrice } from "@/lib/finance";
 import { Alert, Badge, Button, Card, CardTitle, PageHeader, buttonClass, tableClass } from "@/components/ui/primitives";
 import {
   CancelReceiptForm,
@@ -180,7 +181,7 @@ export default async function CreditRequestPage({
                     </td>
                     <td data-label="Motif">{creditReasonLabel(l.reason)}</td>
                     <td className="num text-right" data-label="Quantité">
-                      {formatQuantity(l.quantity)} {l.unit}
+                      {unitCount(l.quantity, l.unit)}
                     </td>
                     {priceGaps && (
                       <>

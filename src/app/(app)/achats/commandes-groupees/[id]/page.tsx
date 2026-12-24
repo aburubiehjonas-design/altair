@@ -6,7 +6,7 @@ import { OTHER, OtherEstablishment, unlessOtherEstablishment } from "@/component
 import { Mail } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
-import { D, formatEUR, Money } from "@/lib/finance";
+import { formatEUR, Money } from "@/lib/finance";
 import { ORDER_STATUS_LABELS, OrderError, type OrderStatus } from "@/lib/services/purchasing/orders";
 import { GROUP_STATUS, getOrderGroup, groupEmailText } from "@/lib/services/purchasing/order-groups";
 import { listEstablishments } from "@/lib/services/account/structure";
@@ -23,11 +23,13 @@ import {
   tableClass,
 } from "@/components/ui/primitives";
 import { addEstablishmentAction, cancelGroupAction, sendGroupAction } from "../actions";
+import { francoAmount } from "@/lib/purchasing/franco";
+import { lineQuantityText } from "@/lib/purchasing/order-note";
+import { orderMailboxes } from "@/lib/services/purchasing/purchases";
 import { pluriel } from "@/lib/format/pluriel";
 
 export const metadata: Metadata = { title: "Commande groupée" };
 const day = (d: string) => d.split("-").reverse().join("/");
-const fr = (v: D | string) => new D(v).toDecimalPlaces(4).toString().replace(".", ",");
 const small =
   "inline-flex h-8 items-center rounded-btn border border-border bg-surface shadow-xs hover:border-border-strong hover:bg-surface-2 px-3 text-meta font-semibold";
 
@@ -50,9 +52,11 @@ export default async function OrderGroupPage({ params }: { params: Promise<{ id:
   const { group: g, supplier, orders, items, totals } = d;
   const manage = hasPermission(s.ctx, "purchases.manage");
   const draft = g.status === "draft";
-  const mail = g.status === "sent" && supplier.email ? groupEmailText(d, s.org.name) : null;
+  // Même destinataire que les bons simples : la boîte « commandes » du fournisseur, sinon l'e-mail de sa fiche.
+  const boxes = orderMailboxes(supplier);
+  const mail = g.status === "sent" && boxes.length ? groupEmailText(d, s.org.name) : null;
   const mailto = mail
-    ? `mailto:${supplier.email}?subject=${encodeURIComponent(mail.subject)}&body=${encodeURIComponent(mail.body)}`
+    ? `mailto:${boxes.join(",")}?subject=${encodeURIComponent(mail.subject)}&body=${encodeURIComponent(mail.body)}`
     : null;
   const others =
     manage && draft
@@ -82,11 +86,28 @@ export default async function OrderGroupPage({ params }: { params: Promise<{ id:
           </div>
         }
       />
-      {g.status === "sent" && !supplier.email && (
+      {mailto && orders.every(({ order: o }) => o.status === "sent") && (
+        <div className="mb-4">
+          <Alert
+            tone="info"
+            title="Commande validée, pas encore chez le fournisseur : envoyez-lui l'e-mail prérempli (bouton ci-dessus)."
+          />
+        </div>
+      )}
+      {g.status === "sent" && !boxes.length && (
         <div className="mb-4">
           <Alert
             tone="info"
             title="Pas d'adresse e-mail sur la fiche du fournisseur : transmettez les bons imprimables de chaque établissement."
+          />
+        </div>
+      )}
+
+      {d.franco && !d.franco.ok && (
+        <div className="mb-4">
+          <Alert
+            tone="warning"
+            title={`Minimum de ${supplier.name} non atteint : ${francoAmount(d.franco.franco.unit, d.franco.franco.min)} pour l'ensemble des établissements, encore ${francoAmount(d.franco.franco.unit, d.franco.missing)}.`}
           />
         </div>
       )}
@@ -185,10 +206,7 @@ export default async function OrderGroupPage({ params }: { params: Promise<{ id:
                   {i.supplierRef ? <span className="text-xs text-muted"> · réf. {i.supplierRef}</span> : null}
                 </span>
                 <span className="num">
-                  {i.packs
-                    ? `${fr(i.packs)} ${(i.packLabel ?? "colis").toLowerCase()} de ${fr(i.packSize!)} ${i.unit}`
-                    : `${fr(i.quantity)} ${i.unit}`}{" "}
-                  · {formatEUR(i.lineHt.round())}
+                  {lineQuantityText(i, i.unit)} · {formatEUR(i.lineHt.round())}
                 </span>
               </li>
             ))}

@@ -1,9 +1,10 @@
+import { unitCount } from "@/lib/format/quantite";
 import { requireCentralPurchasingPage } from "@/lib/purchasing/central-guard";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
-import { formatEUR, formatQuantity } from "@/lib/finance";
+import { formatEUR } from "@/lib/finance";
 import { stockRotation, type RotationRow } from "@/lib/services/purchasing/theoretical-stock";
 import { todayParis } from "@/lib/web/scope";
 import {
@@ -28,7 +29,7 @@ import { SubmitOnChange } from "@/components/ui/submit-on-change";
 export const metadata: Metadata = { title: "Rotation du stock" };
 const day = (d: string) => d.split("-").reverse().join("/");
 /** Produits par page : 210 lignes faisaient 15 500 px au téléphone (C03-022). */
-const PAGE = 50;
+const PAGE = 30;
 const missing = <span className="text-xs text-muted">Donnée manquante</span>;
 const STATE: Record<RotationRow["state"], React.ReactNode> = {
   ok: <Badge tone="success">OK</Badge>,
@@ -204,7 +205,7 @@ export default async function RotationPage({
                               : "Stock en continu (dernier inventaire + entrées − pertes)"
                           }
                         >
-                          {formatQuantity(x.stock)} {x.row.item.unit}
+                          {unitCount(x.stock, x.row.item.unit)}
                           {x.stockSource === "theorique" && <span className="ml-1 text-xs text-muted">théo.</span>}
                         </span>
                       )}
@@ -215,7 +216,7 @@ export default async function RotationPage({
                       ) : x.daily === null ? (
                         missing
                       ) : (
-                        `${formatQuantity(x.daily)} ${x.row.item.unit}`
+                        unitCount(x.daily, x.row.item.unit)
                       )}
                     </td>
                     <td data-label="Jours de couverture" className="num text-right font-medium">

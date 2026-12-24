@@ -79,13 +79,19 @@ export async function inviteMemberAction(_p: FormState, f: FormData): Promise<Fo
 export async function updateMemberAction(_p: FormState, f: FormData): Promise<FormState> {
   f = asForm(f);
   const s = await requirePage("members.manage");
+  let changed: boolean;
   try {
-    await updateMember(s.ctx, str(f, "id"), scope(f));
+    changed = await updateMember(s.ctx, str(f, "id"), scope(f));
   } catch (e) {
     return fail(e);
   }
   revalidatePath("/administration", "layout");
-  return { status: "success", message: "Accès mis à jour. La personne devra se reconnecter." };
+  return {
+    status: "success",
+    message: changed
+      ? "Accès mis à jour. La personne devra se reconnecter."
+      : "Rien à changer : cet accès est déjà réglé ainsi.",
+  };
 }
 
 export async function resendInviteAction(_p: FormState, f: FormData): Promise<FormState> {

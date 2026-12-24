@@ -126,24 +126,33 @@ export function minutesAfterMidnight(start: string, end: string): number {
   return hm(end) <= hm(start) ? hm(end) : 0;
 }
 
+/**
+ * Service validé dont l'arrivée réelle est après minuit (prévu 18:00, arrivé 00:15) : il commence le lendemain. Une arrivée
+ * « en avance » de plus de 12 h n'existe pas ; en deçà, c'est bien le même jour (prévu 10:00, arrivé 08:00).
+ */
+const startsNextDay = (s: DayShift) => s.actualStart !== null && hm(s.startTime) - hm(s.actualStart) > 720;
+
 /** Minutes d'une journée de service qui tombent dans une plage, selon la méthode retenue par `chooseDayMinutes`. */
 function dayMinutesIn(
   shifts: readonly DayShift[],
   events: readonly DayClockEvent[],
   hours: Pick<DayHours, "minutes" | "method">,
-  between: (start: string, end: string, clockedFrom?: Date) => number,
+  between: (start: string, end: string, from: { at?: Date; nextDay?: boolean }) => number,
 ): number {
   if (!hours.method || hours.minutes <= 0) return 0;
   let total = 0;
   const ofShift = (s: DayShift, real: boolean) =>
     s.noShow
       ? 0
-      : between(real ? (s.actualStart ?? s.startTime) : s.startTime, real ? (s.actualEnd ?? s.endTime) : s.endTime);
+      : between(real ? (s.actualStart ?? s.startTime) : s.startTime, real ? (s.actualEnd ?? s.endTime) : s.endTime, {
+          nextDay: real && startsNextDay(s),
+        });
   if (hours.method === "validated") total = shifts.reduce((t, s) => t + ofShift(s, true), 0);
   else if (hours.method === "clock") {
     const ok = events.filter((e) => e.status === "ok").map((e) => ({ kind: e.kind as ClockKind, at: e.at }));
     for (const x of buildSessions(ok).sessions)
-      if (x.end) total += Math.min(x.workedMinutes ?? 0, between(parisHHMM(x.start), parisHHMM(x.end), x.start));
+      if (x.end)
+        total += Math.min(x.workedMinutes ?? 0, between(parisHHMM(x.start), parisHHMM(x.end), { at: x.start }));
   } else total = shifts.reduce((t, s) => t + ofShift(s, Boolean(s.validatedAt)), 0);
   return Math.min(total, hours.minutes);
 }
@@ -166,6 +175,8 @@ export const dayMinutesAfterMidnight = (
   hours: Pick<DayHours, "minutes" | "method">,
 ): number =>
   dayMinutesIn(shifts, events, hours, (start, end, from) =>
-    // Pointage commencé après minuit, rattaché à la journée de la veille : tout tombe le lendemain.
-    from && parisDate(from) > day ? Math.max(0, hm(end) - hm(start)) : minutesAfterMidnight(start, end),
+    // Commencé après minuit, rattaché à la journée de la veille : tout tombe le lendemain.
+    from.nextDay || (from.at && parisDate(from.at) > day)
+      ? Math.max(0, hm(end) - hm(start))
+      : minutesAfterMidnight(start, end),
   );

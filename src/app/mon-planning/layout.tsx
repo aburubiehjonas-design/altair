@@ -105,8 +105,8 @@ export default async function MyPlanningAppLayout({ children }: { children: Reac
         aria-label="Se déconnecter"
       >
         <LogOut className="h-4 w-4" aria-hidden />
-        {/* Très grand texte ou petit téléphone : l'icône seule, sinon le bouton sortait de l'écran. */}
-        <span className="@max-[16rem]:hidden">Déconnexion</span>
+        {/* Très grand texte ou téléphone de moins de 376 px : l'icône seule, sinon le bouton sortait de l'écran. */}
+        <span className="@max-[21.5rem]:hidden">Déconnexion</span>
       </button>
     </form>
   );

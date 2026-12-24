@@ -248,7 +248,7 @@ export default async function PlatformPage({
                 {modules(o).length > 0 && <div className="mt-1.5">{moduleChips(o)}</div>}
                 <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 text-xs">
                   <dt className="text-muted">Propriétaire</dt>
-                  <dd className="truncate">{o.ownerEmail ?? "Aucun propriétaire"}</dd>
+                  <dd className="min-w-0 [overflow-wrap:anywhere]">{o.ownerEmail ?? "Aucun propriétaire"}</dd>
                   {o.groups.length > 0 && (
                     <>
                       <dt className="text-muted">Groupe</dt>

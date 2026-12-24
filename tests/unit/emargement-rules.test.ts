@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { buildSessions } from "@/lib/team/clock";
 import {
+  minutesApart,
   missedShift,
   kioskEveLabel,
   assignSessions,
@@ -159,5 +160,19 @@ describe("kioskEveLabel (borne la nuit)", () => {
   it("ne dit rien en journée", () => {
     expect(kioskEveLabel(new Date("2026-12-23T04:00:00Z"))).toBeNull();
     expect(kioskEveLabel(new Date("2026-12-23T22:30:00Z"))).toBeNull();
+  });
+});
+
+describe("écart autour de 5 h, début de la journée de service (C02-021)", () => {
+  it.each([
+    ["05:30", "04:55", -35],
+    ["04:45", "05:20", 35],
+    ["23:30", "00:20", 50],
+    ["00:15", "23:55", -20],
+    ["10:00", "23:00", 780],
+    ["18:00", "04:00", 600],
+    ["10:00", "10:07", 7],
+  ])("prévu %s, arrivé %s : %i min", (planned, actual, gap) => {
+    expect(minutesApart(planned, actual)).toBe(gap);
   });
 });

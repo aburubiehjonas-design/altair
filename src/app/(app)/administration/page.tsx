@@ -5,7 +5,7 @@ import { Building2, Plus, Store } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { listCompanies, listEstablishments } from "@/lib/services/account/structure";
-import { getEmployer } from "@/lib/services/team/hr-documents";
+import { employerOf } from "@/lib/services/team/hr-documents";
 import { contractMentionsMissing } from "@/lib/team/documents";
 import { Alert, Badge, PageHeader } from "@/components/ui/primitives";
 import { LongList } from "@/components/ui/long-list";
@@ -38,19 +38,14 @@ export default async function AdminPage({
   const [mayDelete, mayDeleteHolding] = await Promise.all([canDeleteStructure(s.ctx), canDeleteHolding(s.ctx)]);
   const name = new Map(companies.map((c) => [c.id, c.legalName]));
   // v0.298 : mentions employeur réclamées par les contrats, par établissement (lien direct pour les compléter).
+  // Calculées sur les fiches déjà lues : une requête par restaurant ralentissait la page d'un grand groupe (C07-020).
+  const companyOf = new Map(companies.map((c) => [c.id, c]));
   const contractNeeds = new Map(
     canTeam
-      ? await Promise.all(
-          ests.map(
-            async ({ e }) =>
-              [
-                e.id,
-                await getEmployer(s.ctx, e.id)
-                  .then((x) => contractMentionsMissing(x.employer))
-                  .catch(() => [] as string[]),
-              ] as const,
-          ),
-        )
+      ? ests.flatMap(({ e }) => {
+          const company = companyOf.get(e.companyId);
+          return company ? [[e.id, contractMentionsMissing(employerOf(e, company))] as const] : [];
+        })
       : [],
   );
   return (
@@ -82,10 +77,10 @@ export default async function AdminPage({
               [e.addressLine, e.postalCode, e.city].filter(Boolean).join(", ") || "Adresse non renseignée";
             const where = (
               <>
-                <span className="block truncate">
+                <span className="block sm:truncate">
                   {address} · {companyName} <span className="capitalize">· {e.kind}</span>
                 </span>
-                <span className="num block truncate">
+                <span className="num block sm:truncate">
                   SIRET {e.siret ?? "non renseigné"} · APE {e.apeCode ?? "non renseigné"} ·{" "}
                   {e.idcc ? `IDCC ${e.idcc}` : "convention non renseignée"}
                 </span>
