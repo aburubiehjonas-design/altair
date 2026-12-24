@@ -8,6 +8,7 @@ import {
   cancelEvent,
   setPhotoMode,
   setQrEnabled,
+  validatedHoursNotice,
 } from "@/lib/services/team/clock";
 import { EmargementError, kioskBoard, reopenEmargement, validateEmargement } from "@/lib/services/team/emargement";
 import { CLOCK_KIND_LABEL, type ClockKind } from "@/lib/team/clock";
@@ -58,21 +59,21 @@ export async function manualEventAction(_p: FormState, f: FormData): Promise<For
       reason: str(f, "reason"),
       dst: str(f, "dst") === "ete" || str(f, "dst") === "hiver" ? (str(f, "dst") as "ete" | "hiver") : undefined,
     });
-    return `${CLOCK_KIND_LABEL[r.kind as ClockKind]} ajoutée.`;
+    return `${CLOCK_KIND_LABEL[r.kind as ClockKind]} ajoutée.${await validatedHoursNotice(ctx, r)}`;
   });
 }
 export async function cancelEventAction(_p: FormState, f: FormData): Promise<FormState> {
   f = asForm(f);
   return run("clock.manage", "cancel", async (ctx) => {
-    await cancelEvent(ctx, str(f, "id"), str(f, "reason"));
-    return "Pointage annulé (reste visible avec le motif).";
+    const e = await cancelEvent(ctx, str(f, "id"), str(f, "reason"));
+    return `Pointage annulé (reste visible avec le motif).${await validatedHoursNotice(ctx, e)}`;
   });
 }
 export async function approveEventAction(_p: FormState, f: FormData): Promise<FormState> {
   f = asForm(f);
   return run("clock.manage", "approve", async (ctx) => {
-    await approveEvent(ctx, str(f, "id"));
-    return "Pointage validé.";
+    const e = await approveEvent(ctx, str(f, "id"));
+    return `Pointage validé.${await validatedHoursNotice(ctx, e)}`;
   });
 }
 export async function applyPlanningAction(_p: FormState, f: FormData): Promise<FormState> {

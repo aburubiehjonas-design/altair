@@ -21,6 +21,7 @@ import { userColumns } from "@/lib/db/user-columns";
 import { passwordResetMail } from "@/lib/mail/messages";
 import { PURGED_SIGNUP_NAME } from "@/lib/platform/client-filters";
 import { writeAudit } from "@/lib/services/core/audit";
+import { forgetPushAfterPassword } from "@/lib/services/core/notification-center";
 import {
   clearAccountFailures,
   hashPassword,
@@ -361,7 +362,14 @@ export async function resetInfo(token: string, dbx: DB = defaultDb) {
   return r ? { name: r.user.displayName, email: r.user.email } : null;
 }
 
-export async function completePasswordReset(token: string, password: string, meta: Meta, dbx: DB = defaultDb) {
+export async function completePasswordReset(
+  token: string,
+  password: string,
+  meta: Meta,
+  dbx: DB = defaultDb,
+  /** Notifications de l'appareil d'où part la demande : gardées s'il était déjà celui de la personne. */
+  keepPushId: string | null = null,
+) {
   const policy = validatePasswordPolicy(password);
   if (policy) throw new ResetError(policy);
   const r = await loadReset(token, dbx);
@@ -389,6 +397,7 @@ export async function completePasswordReset(token: string, password: string, met
       })
       .where(eq(schema.users.id, r.user.id));
     await tx.delete(schema.sessions).where(eq(schema.sessions.userId, r.user.id));
+    await forgetPushAfterPassword(r.user.id, keepPushId, tx as unknown as DB);
     // Audit sécurité S-02 : le compte protégé après des essais depuis plusieurs IP se rouvre avec le nouveau mot de passe.
     await clearAccountFailures(r.user.id, tx, [r.user.email, r.user.username]);
     await writeAudit(tx, {

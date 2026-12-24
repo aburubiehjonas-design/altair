@@ -27,13 +27,14 @@ type View = (typeof VIEWS)[number]["key"];
 export async function TeamPlanningScreen({
   sp,
   base,
-  profileHref,
+  signHref,
   title,
   description,
 }: {
   sp: Record<string, string | undefined>;
   base: string;
-  profileHref: string;
+  /** Page où se signent les documents en attente. */
+  signHref: string;
   /** Titre de la page (audit RH du 21/12, RH-13 : « L'équipe » ne doit pas s'ouvrir sur « Bonjour … »). */
   title?: string;
   description?: string;
@@ -63,6 +64,8 @@ export async function TeamPlanningScreen({
   const step = view === "jour" ? 1 : 7;
   const href = (d: string, v: View = view) => `${base}?vue=${v}&date=${d}`;
   const monday = mondayOf(date);
+  // « Aujourd'hui » ne ramène nulle part quand la semaine affichée est déjà la bonne.
+  const current = view === "semaine" ? monday === mondayOf(today) : date === today;
   return (
     <>
       <PageHeader
@@ -73,7 +76,7 @@ export async function TeamPlanningScreen({
       {toSign > 0 && (
         <div className="mb-4">
           <Alert tone="info" title={`${toSign} document${toSign > 1 ? "s" : ""} à signer`}>
-            <Link href={profileHref} className="text-accent underline">
+            <Link href={signHref} className="text-accent underline">
               Les lire et les signer
             </Link>
           </Alert>
@@ -119,7 +122,7 @@ export async function TeamPlanningScreen({
         >
           <ChevronRight className="h-4 w-4" />
         </Link>
-        {date !== today && (
+        {!current && (
           <Link
             href={href(today)}
             className="inline-flex h-10 shrink-0 items-center rounded-btn border border-border px-3 text-xs pointer-coarse:h-11 bg-surface font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2"
@@ -152,7 +155,8 @@ export async function TeamPlanningScreen({
                     abs: p.absences.filter((a) => a.date === date),
                   }))
                   .filter((p) => p.day.length || p.abs.length);
-                if (!people.length)
+                const open = w.unassigned.filter((x) => x.date === date);
+                if (!people.length && !open.length)
                   return <p className="text-sm text-muted">Personne n&apos;est planifié ce jour-là.</p>;
                 return (
                   <ul className="divide-y divide-border">
@@ -169,8 +173,24 @@ export async function TeamPlanningScreen({
                           {p.isMe && " (moi)"} <span className="text-xs font-normal text-muted">· {p.team}</span>
                         </span>
                         <span className="text-right">
-                          {p.day.map((x) => `${x.startTime} – ${x.endTime}`).join(" · ")}
-                          {[...new Set(p.abs.map((a) => absenceShort(a.kind)))].join(" · ")}
+                          {[
+                            ...p.day.map((x) => `${x.startTime} – ${x.endTime}`),
+                            ...new Set(p.abs.map((a) => absenceShort(a.kind))),
+                          ].join(" · ")}
+                        </span>
+                      </li>
+                    ))}
+                    {open.map((x) => (
+                      <li
+                        key={x.id}
+                        className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-sm text-warning"
+                        data-open-shift
+                      >
+                        <span>
+                          À pourvoir <span className="text-xs">· {x.team}</span>
+                        </span>
+                        <span className="text-right">
+                          {x.startTime} – {x.endTime}
                         </span>
                       </li>
                     ))}

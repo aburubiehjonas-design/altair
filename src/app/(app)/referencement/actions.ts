@@ -122,7 +122,8 @@ export async function saveGoogleSectionAction(_p: FormState, f: FormData): Promi
   f = asForm(f);
   const s = await requirePage("marketing.manage");
   const section = str(f, "section") as GoogleSection;
-  if (!Object.hasOwn(GOOGLE_SECTIONS, section)) return { status: "error", message: "Partie de la fiche inconnue." };
+  if (!Object.hasOwn(GOOGLE_SECTIONS, section))
+    return { status: "error", message: "Partie de la fiche non reconnue : rechargez la page." };
   const est = str(f, "establishmentId");
   if ((SENSITIVE_PARTS as readonly string[]).includes(section) && str(f, "confirm") !== "1")
     return {

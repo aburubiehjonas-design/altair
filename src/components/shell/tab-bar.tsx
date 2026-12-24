@@ -105,7 +105,8 @@ export function purchasingTabs(path: string, opts: PurchasingTabsOptions | null)
   // les fiches techniques passent alors dans « Plus » (menu Achats). La tablette appairée, sans menu, les garde en bas.
   const recipes = opts.recipes && (opts.tablet || !opts.inventory);
   return [
-    "/achats/catalogue",
+    // Sans droit sur le stock (rôle « Finance »), « Commander » serait refusé : la liste des commandes à la place (C08-081).
+    opts.inventory ? "/achats/catalogue" : "/achats/commandes",
     "/achats/receptions",
     "/achats/accueil",
     ...(opts.inventory ? ["/stocks/inventaires"] : []),
@@ -478,7 +479,7 @@ const MODULE_LABELS: Record<string, string> = {
 function ModuleTabBar({ hrefs, path, more }: { hrefs: string[]; path: string; more: boolean }) {
   const current =
     activeTab(path, hrefs) ??
-    (path.startsWith("/achats/commandes")
+    (path.startsWith("/achats/commandes") && hrefs.includes("/achats/catalogue")
       ? "/achats/catalogue"
       : path.startsWith("/fournisseurs") || path.startsWith("/achats")
         ? "/achats/accueil"
