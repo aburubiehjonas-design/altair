@@ -4,6 +4,7 @@
 
 - [x] Notifications, tour 10 (v0.1099) : rappels de la semaine sans « Urgent » et sans empilement.
 - [x] Notifications, tour 9 (v0.1089) : un rappel dont le problème est réglé n'est plus « non lu ».
+- [x] Audit 360°, chantier 06 Sécurité, tour 8 (v0.1115) : une seule ligne par contrôle, réparation, panne et registre notés ensemble, trousse de secours et défibrillateur suivis.
 - [x] Audit 360°, chantier 17, Aide, lot 9 (v0.1095) : 48 textes simplifiés, introduction des pages en entier dans le volet d'aide, fautes de frappe.
 - [x] Audit 360°, chantier 17, Aide, lot 8 (v0.1095) : guides vérifiés avec 9 rôles, lexique à 52 mots.
 - [x] Audit 360°, chantier 13, tour 8 (v0.1104) : limites par connexion tenues sous une rafale, tables communes en lecture seule pour les restaurants (C13-035, C13-036).
@@ -31,7 +32,6 @@
 - [x] Audit 360°, chantier 06 Sécurité, tour 6 (v0.1068) : pièces « Registre » et « DUERP » jamais prêtes à tort, DUERP à plusieurs, réparation annulée, accident et DUERP.
 - [x] Audit 360°, chantier 06 Sécurité, tour 4 (v0.1016) : rapport remplacé dans Documents repris au registre, non-conformités jamais masquées, moyens de secours modifiables, DUERP sans modèle.
 - [x] Audit 360°, chantier 17, Aide, lot 4 (v0.1025) : volet d'aide en très grand texte (boutons, croix), bandeau du haut sur petit iPhone.
-- [x] Audit 360°, chantier 06 Sécurité, tour 3 (v0.995) : fiche d'entretien de chaque équipement, dates d'entretien justes, intervention annulable, devis et factures sûrs en double geste.
 - [x] Notifications, tour 3 (v0.999) : compteur qui ne cache plus la cloche, activation du téléphone en haut des réglages, rapports par e-mail dans la bonne société.
 - [x] Audit 360°, chantier 06 Sécurité (v0.961) : registre de sécurité, moyens de secours, accidents bénins, pannes et entretien dans Administratif.
 - [x] Audit 360°, chantier 13, tour 5 (v0.1040) : lectures rejouées avec neuf rôles et liens publics relus ; lien d'un contrat signé, heures dans IA.LTAIR, planning, registre et réservations (C13-024 à C13-027).
