@@ -1,5 +1,5 @@
 "use client";
-import { useActionState, useMemo, useRef, useState } from "react";
+import { memo, useActionState, useCallback, useMemo, useRef, useState } from "react";
 import { AlertTriangle, Camera, FileSpreadsheet, Upload } from "lucide-react";
 import {
   applyPriceListAction,
@@ -43,6 +43,7 @@ const statusOf = (
   nouveau: { label: "Premier prix", tone: "info" },
   non_reconnu: { label: "Produit non reconnu", tone: "neutral" },
   prix_illisible: { label: "Prix illisible", tone: "neutral" },
+  doublon: { label: "Déjà lu plus haut", tone: "neutral" },
   sans_colis: { label: "Colis non renseigné", tone: "neutral" },
 });
 const applicable = (r: PreviewRow) => r.itemId !== null && r.newPrice !== null;
@@ -255,6 +256,102 @@ function DropZone() {
   );
 }
 
+/** Une ligne du fichier, redessinée seulement quand sa case change (une mercuriale compte des centaines de lignes). */
+const PriceRow = memo(function PriceRow({
+  row: x,
+  status,
+  checked,
+  onToggle,
+}: {
+  row: PreviewRow;
+  status: ReturnType<typeof statusOf>[PreviewRow["status"]];
+  checked: boolean;
+  onToggle: (line: number) => void;
+}) {
+  const ok = applicable(x);
+  return (
+    <tr className={cn(x.status === "hausse_forte" && "bg-danger/8", !ok && "text-muted")}>
+      <td>
+        {ok ? (
+          <input
+            type="checkbox"
+            aria-label={`Appliquer ${x.itemName}`}
+            checked={checked}
+            onChange={() => onToggle(x.line)}
+            className="h-4 w-4 accent-[var(--accent)]"
+          />
+        ) : x.proposal ? (
+          <input
+            type="checkbox"
+            aria-label={`Créer ${x.proposal.name}`}
+            checked={checked}
+            onChange={() => onToggle(x.line)}
+            className="h-4 w-4 accent-[var(--accent)]"
+            data-price-create
+          />
+        ) : null}
+      </td>
+      <td>
+        <span className="font-medium">{x.name ?? x.ref}</span>
+        {x.ref && x.name && <span className="ml-1.5 text-xs text-muted">{x.ref}</span>}
+        <span className="block text-xs text-muted">
+          ligne {x.line} · {x.rawPrice || "sans prix"}
+        </span>
+      </td>
+      <td data-label="Produit ALTAIR">
+        {x.itemName ? (
+          <>
+            {x.itemName}
+            <span className="block text-xs text-muted">par {x.matchedBy === "ref" ? "référence" : "désignation"}</span>
+          </>
+        ) : x.proposal ? (
+          <>
+            <span className="font-medium text-accent">Nouveau produit</span>
+            <span className="block text-xs text-muted">
+              {[x.proposal.family, `par ${x.proposal.unit}`].filter(Boolean).join(" · ")}
+            </span>
+          </>
+        ) : (
+          "—"
+        )}
+      </td>
+      <td data-label="Ancien prix" className="num text-right">
+        {x.oldPrice ? eur(x.oldPrice) : <span className="text-xs">Donnée manquante</span>}
+      </td>
+      <td data-label="Nouveau prix" className="num text-right font-medium">
+        {x.proposal
+          ? `${eur(x.proposal.priceHt)} / ${x.proposal.unit}`
+          : x.newPrice
+            ? `${eur(x.newPrice)}${x.unit ? ` / ${x.unit}` : ""}`
+            : "—"}
+      </td>
+      <td
+        data-label="Variation"
+        className={cn(
+          "num text-right",
+          x.status === "hausse_forte" && "font-semibold text-danger",
+          x.status === "baisse" && "text-success",
+        )}
+      >
+        {x.variation !== null ? (
+          <>
+            {x.status === "hausse_forte" && <AlertTriangle className="mr-1 inline h-3.5 w-3.5" aria-hidden />}
+            {x.variation.startsWith("-") ? "−" + fr(x.variation.slice(1)) : "+" + fr(x.variation)} %
+          </>
+        ) : (
+          "—"
+        )}
+      </td>
+      <td data-label="État">
+        {x.proposal ? <Badge tone="info">À créer</Badge> : <Badge tone={status.tone}>{status.label}</Badge>}
+      </td>
+    </tr>
+  );
+});
+
+/** Lignes montrées d'un coup : au-delà, le bouton « Enregistrer » se retrouvait 60 écrans plus bas. */
+const PAGE = 50;
+
 function Preview({
   supplierId,
   baseSupplierId,
@@ -266,7 +363,16 @@ function Preview({
   state: Extract<PriceImportState, { status: "preview" }>;
   thresholdPct: string;
 }) {
-  const STATUS = statusOf(thresholdPct);
+  const STATUS = useMemo(() => statusOf(thresholdPct), [thresholdPct]);
+  const [shown, setShown] = useState(PAGE);
+  // Les fortes hausses d'abord : ce sont elles qu'il faut vérifier avant d'appliquer.
+  const rows = useMemo(
+    () => [
+      ...state.rows.filter((x) => x.status === "hausse_forte"),
+      ...state.rows.filter((x) => x.status !== "hausse_forte"),
+    ],
+    [state.rows],
+  );
   const t = pctLabel(thresholdPct);
   const [r, a, p] = useActionState(sansCoupure(applyPriceListAction), applyIdle);
   const aSubmit = useKeptSubmit(r, a);
@@ -291,13 +397,16 @@ function Preview({
   const createPayload = JSON.stringify(
     toCreate.map((x) => ({ name: x.proposal!.name, unit: x.proposal!.unit, ref: x.ref, priceHt: x.proposal!.priceHt })),
   );
-  const toggleCreate = (line: number) =>
-    setCreating((v) => {
-      const n = new Set(v);
-      if (n.has(line)) n.delete(line);
-      else n.add(line);
-      return n;
-    });
+  const toggleCreate = useCallback(
+    (line: number) =>
+      setCreating((v) => {
+        const n = new Set(v);
+        if (n.has(line)) n.delete(line);
+        else n.add(line);
+        return n;
+      }),
+    [],
+  );
   const payload = JSON.stringify(
     selected.map((x) => ({
       itemId: x.itemId,
@@ -306,13 +415,16 @@ function Preview({
       offerPriceHt: state.basis === "pack" ? x.filePrice : null,
     })),
   );
-  const toggle = (line: number) =>
-    setChecked((v) => {
-      const n = new Set(v);
-      if (n.has(line)) n.delete(line);
-      else n.add(line);
-      return n;
-    });
+  const toggle = useCallback(
+    (line: number) =>
+      setChecked((v) => {
+        const n = new Set(v);
+        if (n.has(line)) n.delete(line);
+        else n.add(line);
+        return n;
+      }),
+    [],
+  );
 
   if (r.status === "success") return <Alert tone="success" title={r.message!}></Alert>;
   return (
@@ -379,8 +491,11 @@ function Preview({
           Vérifiez ces lignes avant d&apos;appliquer : erreur d&apos;unité, de colis, ou vraie hausse à négocier.
         </Alert>
       )}
-      <div className="overflow-x-auto rounded-xl border border-border">
-        <table className="w-full border-collapse text-sm [&_td]:border-t [&_td]:border-border/60 [&_td]:px-3 [&_td]:py-2.5 [&_th]:bg-surface-2/70 [&_th]:px-3 [&_th]:py-2.5 [&_th]:text-left [&_th]:text-xs [&_th]:font-semibold [&_th]:text-muted">
+      <div className="@container overflow-x-auto rounded-xl border border-border px-3 lg:px-0">
+        <table
+          data-phone-cards
+          className="@max-3xl:table-cartes w-full border-collapse text-sm [&_td]:border-t [&_td]:border-border/60 [&_td]:px-3 [&_td]:py-2.5 [&_th]:bg-surface-2/70 [&_th]:px-3 [&_th]:py-2.5 [&_th]:text-left [&_th]:text-xs [&_th]:font-semibold [&_th]:text-muted"
+        >
           <thead>
             <tr>
               <th className="w-8">
@@ -395,97 +510,31 @@ function Preview({
             </tr>
           </thead>
           <tbody>
-            {state.rows.map((x) => {
-              const ok = applicable(x);
-              return (
-                <tr key={x.line} className={cn(x.status === "hausse_forte" && "bg-danger/8", !ok && "text-muted")}>
-                  <td>
-                    {ok ? (
-                      <input
-                        type="checkbox"
-                        aria-label={`Appliquer ${x.itemName}`}
-                        checked={checked.has(x.line)}
-                        onChange={() => toggle(x.line)}
-                        className="h-4 w-4 accent-[var(--accent)]"
-                      />
-                    ) : x.proposal ? (
-                      <input
-                        type="checkbox"
-                        aria-label={`Créer ${x.proposal.name}`}
-                        checked={creating.has(x.line)}
-                        onChange={() => toggleCreate(x.line)}
-                        className="h-4 w-4 accent-[var(--accent)]"
-                        data-price-create
-                      />
-                    ) : null}
-                  </td>
-                  <td>
-                    <span className="font-medium">{x.name ?? x.ref}</span>
-                    {x.ref && x.name && <span className="ml-1.5 text-xs text-muted">{x.ref}</span>}
-                    <span className="block text-xs text-muted">
-                      ligne {x.line} · {x.rawPrice || "sans prix"}
-                    </span>
-                  </td>
-                  <td>
-                    {x.itemName ? (
-                      <>
-                        {x.itemName}
-                        <span className="block text-xs text-muted">
-                          par {x.matchedBy === "ref" ? "référence" : "désignation"}
-                        </span>
-                      </>
-                    ) : x.proposal ? (
-                      <>
-                        <span className="font-medium text-accent">Nouveau produit</span>
-                        <span className="block text-xs text-muted">
-                          {[x.proposal.family, `par ${x.proposal.unit}`].filter(Boolean).join(" · ")}
-                        </span>
-                      </>
-                    ) : (
-                      "—"
-                    )}
-                  </td>
-                  <td className="num text-right">
-                    {x.oldPrice ? eur(x.oldPrice) : <span className="text-xs">Donnée manquante</span>}
-                  </td>
-                  <td className="num text-right font-medium">
-                    {x.proposal
-                      ? `${eur(x.proposal.priceHt)} / ${x.proposal.unit}`
-                      : x.newPrice
-                        ? `${eur(x.newPrice)}${x.unit ? ` / ${x.unit}` : ""}`
-                        : "—"}
-                  </td>
-                  <td
-                    className={cn(
-                      "num text-right",
-                      x.status === "hausse_forte" && "font-semibold text-danger",
-                      x.status === "baisse" && "text-success",
-                    )}
-                  >
-                    {x.variation !== null ? (
-                      <>
-                        {x.status === "hausse_forte" && (
-                          <AlertTriangle className="mr-1 inline h-3.5 w-3.5" aria-hidden />
-                        )}
-                        {x.variation.startsWith("-") ? "−" + fr(x.variation.slice(1)) : "+" + fr(x.variation)} %
-                      </>
-                    ) : (
-                      "—"
-                    )}
-                  </td>
-                  <td>
-                    {x.proposal ? (
-                      <Badge tone="info">À créer</Badge>
-                    ) : (
-                      <Badge tone={STATUS[x.status].tone}>{STATUS[x.status].label}</Badge>
-                    )}
-                  </td>
-                </tr>
-              );
-            })}
+            {rows.slice(0, shown).map((x) => (
+              <PriceRow
+                key={x.line}
+                row={x}
+                status={STATUS[x.status]}
+                checked={(applicable(x) ? checked : creating).has(x.line)}
+                onToggle={applicable(x) ? toggle : toggleCreate}
+              />
+            ))}
           </tbody>
         </table>
       </div>
+      {rows.length > shown && (
+        <div className="flex flex-wrap items-center gap-2 text-sm" data-price-more>
+          <Button type="button" variant="secondary" size="sm" onClick={() => setShown(shown + PAGE)}>
+            Voir {Math.min(PAGE, rows.length - shown)} lignes de plus
+          </Button>
+          <Button type="button" variant="ghost" size="sm" onClick={() => setShown(rows.length)}>
+            Tout afficher
+          </Button>
+          <span className="text-muted">
+            {shown} lignes affichées sur {rows.length}. Les lignes cochées plus bas seront aussi enregistrées.
+          </span>
+        </div>
+      )}
       <p className="text-xs text-muted">
         Produit non reconnu : renseignez sa référence fournisseur ou un nom identique sur la fiche produit, puis
         relancez l&apos;import. Les factures restent la référence pour la valeur du stock.
