@@ -95,4 +95,30 @@ describe("Fiche technique en L, cl et ml (v0.327)", () => {
     row = await updateProduct(A.ctx, sirop, { ...base, netQuantity: "", netUnit: "cl" });
     expect([row.netQuantity, row.netUnit]).toEqual([null, null]);
   });
+
+  it("changer l'unité d'un produit garde le coût des plats qui l'utilisent (« bouteille » devient « fût »)", async () => {
+    const base = { name: "Bière de garde", category: "beverage" as const, catalogPriceHt: "8" };
+    const biere = (await createProduct(A.ctx, { ...base, unit: "bouteille" })).id;
+    const id = (
+      await saveRecipe(A.ctx, null, {
+        name: "Carbonade",
+        course: "plat",
+        portions: "1",
+        lines: [{ itemId: biere, quantity: "0.5", unit: "bouteille" }],
+      })
+    ).id;
+    expect((await getRecipe(A.ctx, id))!.cost.totalCost!.toFixed()).toBe("4.00");
+    await updateProduct(A.ctx, biere, { ...base, unit: "fût" });
+    expect((await getRecipe(A.ctx, id))!.cost.totalCost?.toFixed()).toBe("4.00");
+    // La composition datée (ventes passées, stock théorique) suit aussi, et la fiche s'enregistre de nouveau.
+    const { rows } = await pool.query("SELECT lines FROM recipe_versions WHERE recipe_id = $1", [id]);
+    expect(rows.flatMap((r) => r.lines.map((l: { unit: string }) => l.unit))).toEqual(rows.map(() => "fût"));
+    await saveRecipe(A.ctx, id, {
+      name: "Carbonade",
+      course: "plat",
+      portions: "1",
+      lines: [{ itemId: biere, quantity: "0.25", unit: "fût" }],
+    });
+    expect((await getRecipe(A.ctx, id))!.cost.totalCost!.toFixed()).toBe("2.00");
+  });
 });
