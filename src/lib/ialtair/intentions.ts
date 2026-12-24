@@ -257,6 +257,10 @@ export const INTENTIONS: readonly Intention[] = [
     motifs: [
       [
         15,
+        "compare\\w* (?:\\w+ ){0,2}(?:restaurants?|etablissements?|sites?|adresses?)|quel(?:le)? (?:est (?:le |mon )?(?:meilleur )?)?(?:restaurant|etablissement|site|adresse)(?: (?:marche|fait|vend|rapporte|tourne|est))?(?: (?:le |la )?(?:mieux|plus|moins|meilleure?))?",
+      ],
+      [
+        15,
         "part (?:des |du |de la |de l |de |d )(?:mes |nos )?(?:boissons?|alcools?|vins?|bieres?|desserts?|entrees?|plats|cocktails?|cafes?|pizzas?|menus?)",
       ],
       [
@@ -379,6 +383,10 @@ export const INTENTIONS: readonly Intention[] = [
     page: "/ventes/analyse",
     defaut: "mois",
     motifs: [
+      [
+        15,
+        "(?:plats?|desserts?|entrees?|boissons?|vins?|produits?) (?:\\w+ ){0,2}(?:le |la )?(?:plus|mieux|moins(?: bien)?) (?:marche|sorti|vendu|parti|plu)",
+      ],
       [
         12,
         "(?:classement|palmares) (?:des|de mes|de nos) (?:plats?|ventes?|produits?)|(?:se vend|se vendent) (?:bien|mal)",
@@ -671,6 +679,10 @@ export const INTENTIONS: readonly Intention[] = [
     page: "/stocks",
     defaut: null,
     motifs: [
+      [
+        15,
+        "perdu (?:\\w+ ){0,2}(?:marchandises?|nourriture|produits?)|(?:marchandises?|nourriture|produits?) (?:\\w+ ){0,3}perdue?s?",
+      ],
       [15, "(?:point|etat|bilan|inventaire) (?:\\w+ ){0,1}(?:sur |de |des |du )?(?:les |mes |nos |le |mon )?stocks?"],
       [15, "(?:dois|doit|faut|faudrait)(?: je| t on| il| on)? (?:\\w+ )?jeter"],
       [15, "(?:perime|perimes|perimer|periment|perimera|perimeront)(?: bientot| demain| aujourd hui| cette semaine)?"],
@@ -836,6 +848,10 @@ export const INTENTIONS: readonly Intention[] = [
     motifs: [
       [
         15,
+        "combien de (?:personnes|monde|gens|salaries|serveurs|cuisiniers) (?:\\w+ ){0,3}(?:mettre|prevoir|planifier|falloir)",
+      ],
+      [
+        15,
         "(?:mettre|prevoir|faut|faudrait|besoin|renforcer) (?:\\w+ ){0,3}(?:plus|moins|davantage) de (?:monde|personnel|serveurs?|cuisiniers?|gens|bras)",
       ],
       [15, "(?:heures?|shifts?|horaires?|services?) (?:\\w+ ){0,3}(?:a|reste a) planifier"],
@@ -867,6 +883,7 @@ export const INTENTIONS: readonly Intention[] = [
     sens: "futur",
     defaut: "jour",
     motifs: [
+      [15, "combien de (?:gens|personnes|monde) (?:\\w+ ){0,2}(?:dans|compose\\w*) (?:l |mon |notre )?equipe"],
       [
         15,
         "(?:qui|quelqu un|combien de (?:personnes|salaries|gens)|un salarie|des salaries|un mineur|des mineurs) (?:\\w+ ){0,6}(?:48 ?h(?:eures)?|11 ?h(?:eures)?|35 ?h(?:eures)? de repos|heures de repos|pauses?|repos quotidien|repos hebdomadaire)|alertes? (?:du |de |au |sur le |dans le )planning|planning (?:\\w+ ){0,3}(?:legal|conforme|en regle|respecte)",
@@ -1236,7 +1253,7 @@ export const INTENTIONS: readonly Intention[] = [
     motifs: [
       [
         3,
-        "^(?:bonjour|bonsoir|salut|coucou|hello|merci|merci beaucoup|super|parfait|ok|d accord|au revoir)(?: ialtair| ia ltair| altair)?$",
+        "^(?:bonjour|bonsoir|salut|coucou|hello|merci|merci beaucoup|super|parfait|ok|ok merci|d accord|au revoir|non|non merci|autre chose|rien|c est bon|c est tout|laisse tomber)(?: ialtair| ia ltair| altair)?$",
       ],
     ],
     exemples: [],

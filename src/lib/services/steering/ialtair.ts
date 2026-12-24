@@ -101,6 +101,7 @@ import {
   type Definition,
 } from "@/lib/ialtair/savoir";
 import { QUESTION_MAX, normaliser } from "@/lib/ialtair/texte";
+import { relance, relire } from "@/lib/ialtair/relance";
 import { enTexte, relireReponse, type Bloc, type Contexte, type Lien, type Reponse } from "@/lib/ialtair/reponse";
 import { pathHidden, type ModuleView } from "@/lib/modules/packs";
 import { addDaysIso } from "@/lib/reports/period";
@@ -406,6 +407,13 @@ const capacites = (ctx: AccessContext, view: ModuleView): Bloc => {
 
 /** Ce qu'ALTAIR ne sait pas répondre ici : le dire, plutôt qu'un chiffre voisin marqué « sûr ». */
 const LIMITES: readonly { mots: RegExp; titre: string; texte: string; lien?: { href: string; label: string } }[] = [
+  {
+    mots: /(?<= |^)si (?:je|on) (?:le|la|les) (?:vends?|vendais|vendait|met|mets|supprime|retire|enleve)(?= |$)/,
+    titre: "Simulation sur un seul plat",
+    texte:
+      "Je ne simule pas un changement sur un seul plat. Je sais calculer une hausse ou une baisse de toute la carte, par exemple « si j'augmente mes prix de 5 % ». Pour un plat, ouvrez sa fiche technique : la marge y suit le prix que vous écrivez.",
+    lien: { href: "/menus", label: "Ouvrir les fiches techniques" },
+  },
   {
     mots: /(?<= |^)coute(?:nt)? (?:un|une|le|mes|les) (?:journee|dimanches?|jours?)(?= |$)(?! (?:ferie|d ouverture))/,
     titre: "Coût d'une journée",
@@ -837,7 +845,7 @@ const precise = (texte: string): boolean =>
     demandeProductivite,
     motDansAvis,
   ].some((f) => f(texte) !== null) ||
-  /(?<= |^)evolution(?= |$)/.test(texte);
+  /(?<= |^)(?:evolution|moins vendus?|pires? ventes?|flops?)(?= |$)/.test(texte);
 /** Un angle du sujet que la question suivante ne redit pas : « combien de démissions ? », puis « et l'année dernière ? ». */
 const FACETTES = [
   demandeAlertesPlanning,
@@ -882,14 +890,33 @@ export async function repondre(
   const today = todayParis(now);
   const tousSites = (await listEstablishments(ctx)).map((r) => ({ id: r.e.id, name: r.e.name }));
   const site = trouverSite(normaliser(brut), tousSites);
-  let l = lireQuestion(site.texte || brut);
+  // « Pourquoi ? », « c'est trop ? », « montre-les » : la question ne se comprend qu'avec la réponse d'avant.
+  const rel = avant ? relance(normaliser(site.texte || brut), avant.sujets) : null;
+  let l = lireQuestion(rel?.genre === "autre" ? rel.question : site.texte || brut);
+  /** La question d'avant, reposée telle quelle. */
+  const redite = rel && rel.genre !== "autre" ? (avant!.question ?? avant!.precision ?? "et") : null;
+  if (rel && (rel.genre !== "autre" || rel.sujets))
+    l = {
+      texte: redite ?? l.texte,
+      intentions: redite ? [...avant!.sujets] : rel.genre === "autre" ? rel.sujets! : [],
+      autres: [],
+      suite: !redite,
+      devine: false,
+      incertain: false,
+      ordre: null,
+      ouComment: false,
+    };
   // « Et en novembre ? », « combien en novembre ? » : la question d'avant, sur une autre période.
   const court = l.texte.replace(/^combien /, "");
   if (avant && (l.suite || court !== l.texte) && l.intentions.length && seulementPeriode(court))
     l = { ...l, intentions: [], autres: [] };
+  // « Combien de réservations ce soir ? », puis « et demain midi ? » : la question d'avant, sur un autre service.
+  const sansService = court.replace(/(?<= |^)(?:midis?|soirs?|matins?)(?= |$)/g, "").trim();
+  if (avant && l.suite && l.devine && sansService !== court && seulementPeriode(sansService))
+    l = { ...l, intentions: [...avant.sujets], autres: [], devine: false };
   // « Et la semaine d'avant ? » part de la période de la réponse précédente.
   const base =
-    avant && (!l.intentions.length || l.devine)
+    avant && !rel && (!l.intentions.length || l.devine)
       ? avant.periode
         ? lirePeriode(avant.periode, today, INTENTION[avant.sujets[0]!]?.sens === "futur")
         : // Les départs se lisent sur un an : « et l'année dernière ? » n'est pas le même jour, un an avant.
@@ -947,6 +974,20 @@ export async function repondre(
   if (!l.texte)
     return fin([bloc({ sujet: "incompris", titre: "Question vide", texte: "Écrivez votre question." })], propose());
 
+  // « D'où vient ce chiffre ? » en première question : aucun chiffre n'a été donné, donc aucun n'est choisi au hasard.
+  const seule = avant?.sujets.length ? null : relance(l.texte, ["ca"]);
+  if (seule && ["pourquoi", "juger", "formule"].includes(seule.genre) && l.texte !== "ca va")
+    return fin(
+      [
+        bloc({
+          sujet: "incompris",
+          titre: "De quoi parlez-vous ?",
+          texte:
+            "Je n'ai pas encore donné de chiffre dans cette conversation. Posez d'abord votre question, puis demandez-moi de l'expliquer.",
+        }),
+      ],
+      propose(),
+    );
   const calcul = calculer(l.texte);
   if (calcul)
     return fin(
@@ -1012,7 +1053,7 @@ export async function repondre(
   const pages = (q: string) =>
     (vue.chercherPages?.(q) ?? []).filter((x) => !pathHidden(x.href.split("?")[0]!, vue.view)).slice(0, 5);
   // Mots cherchés dans les documents : lus tels qu'ils sont écrits, sans correction d'orthographe.
-  const ecrit = normaliser(site.texte || brut);
+  const ecrit = redite ?? normaliser(site.texte || brut);
   const dansDocuments = documentDemande(ecrit) !== null;
   if (l.ordre) {
     const objet = l.texte.slice(l.texte.indexOf(" ") + 1);
@@ -1192,7 +1233,17 @@ export async function repondre(
       : !l.intentions.length && quantiteVendue(l.texte)
         ? ["ca"]
         : l.intentions;
-  const reprend = !!avant && (l.suite || !sujets.length) && (aPeriode || !!site.id || site.tous || sujets.length > 0);
+  // « Combien hier ? », puis « quel plat a le mieux marché ? » ou « qui travaillait ? » : le passé parle du même jour.
+  const memeMoment =
+    !!avant?.periode &&
+    !aPeriode &&
+    /(?<= |^)(?:ce jour|cette semaine|ce mois|cette annee|ce moment) la(?= |$)|^(?:et )?(?:qui (?:travaillait|etait|bossait|servait)|(?:quels?|quelles?) .*(?:a|ont|avai(?:t|ent)) (?:le |la )?(?:plus|mieux|moins)(?= |$))/.test(
+      l.texte,
+    );
+  const reprend =
+    !!rel ||
+    memeMoment ||
+    (!!avant && (l.suite || !sujets.length) && (aPeriode || !!site.id || site.tous || sujets.length > 0));
   if (!sujets.length && reprend) sujets = avant!.sujets;
   // « Le CA de samedi et de dimanche » : une réponse pour chacune des deux périodes.
   const paire = contre || relative || /(?<= |^)entre(?= )/.test(principal) ? null : / et (.+)$/.exec(principal);
@@ -1205,21 +1256,28 @@ export async function repondre(
       : null;
   const face = contre ? lirePeriode(contre, today) : null;
   const deduite =
-    !aPeriode && !(reprend && avant!.periode) && face
+    !aPeriode && !reprend && face
       ? face.nature === "jour" && face.period.from === addDaysIso(today, -1)
         ? "aujourd hui"
         : (EN_FACE[face.nature] ?? null)
       : null;
+  // Relue plus tard par un autre sujet, « samedi » resterait celui de la réponse d'avant, passé ou à venir.
+  const dAvant =
+    reprend && avant!.periode
+      ? periodeEcrite(
+          avant!.periode,
+          lirePeriode(avant!.periode, today, INTENTION[avant!.sujets[0]!]?.sens === "futur"),
+        )
+      : null;
   const textePeriode = relative
     ? relative
-    : aPeriode
+    : aPeriode && !(redite && dAvant)
       ? seconde
         ? principal.slice(0, paire!.index)
         : principal
-      : reprend && avant!.periode
-        ? avant!.periode
-        : deduite;
+      : (dAvant ?? deduite);
   // « CA des desserts hier », puis « et la semaine dernière ? » : la seconde question porte toujours sur les desserts.
+  const suiteAVenir = !!dAvant && (lirePeriode(dAvant, today)?.period.from ?? today) > today;
   const garde = reprend && !l.intentions.length && !precise(l.texte) ? (avant!.precision ?? null) : null;
   const choisi = site.id ?? (site.tous ? null : reprend ? avant!.etablissement : null);
   const sites = choisi && tousSites.some((s) => s.id === choisi) ? tousSites.filter((s) => s.id === choisi) : tousSites;
@@ -1259,7 +1317,8 @@ export async function repondre(
   const lire = (texte: string | null, sujet: IntentionId): PeriodeLue | null => {
     if (!texte) return null;
     // « Combien de TVA je vais payer en janvier » : le mois qui vient, même pour un sujet qui regarde d'habitude en arrière.
-    const futur = INTENTION[sujet].sens === "futur" || AVENIR.test(l.texte);
+    // « Combien ça coûte samedi qui vient ? », puis « et dimanche ? » : le dimanche d'après.
+    const futur = INTENTION[sujet].sens === "futur" || AVENIR.test(l.texte) || (reprend && suiteAVenir);
     const lue = lirePeriode(texte, today, futur);
     // « Solde au 15 novembre » demandé en décembre : le mois passé, et non dans onze mois.
     const passee =
@@ -1309,7 +1368,7 @@ export async function repondre(
           ];
         const periode = lire(ecritPeriode, id);
         try {
-          return await repondreSujet(id, {
+          const lus = await repondreSujet(id, {
             ctx,
             sites,
             ids: sites.map((s) => s.id),
@@ -1324,6 +1383,7 @@ export async function repondre(
             view: vue.view,
             isDemo: vue.isDemo,
           });
+          return rel ? lus.map((b) => relire(b, rel.genre)) : lus;
         } catch (e) {
           if (e instanceof PermissionDeniedError)
             return [
@@ -1362,10 +1422,20 @@ export async function repondre(
   const gardes = sujets.filter((s) => !SANS_SUITE.has(s));
   return fin(blocs.flat(), suites, {
     sujets: gardes,
-    periode: textePeriode,
-    precision: precise(l.texte) ? l.texte : garde,
+    periode: textePeriode && gardes[0] ? periodeEcrite(textePeriode, lire(textePeriode, gardes[0])) : textePeriode,
+    // « Prix du beurre », puis « chez qui ? » : le produit reste celui de la question d'avant.
+    precision: precise(l.texte) || (gardes.includes("prix_produit") && !garde) ? l.texte : garde,
+    question: redite ?? (reprend && !l.intentions.length ? (avant!.question ?? null) : l.texte),
     etablissement: sites.length === 1 && tousSites.length > 1 ? sites[0]!.id : null,
   });
+}
+
+/** Période de la réponse d'avant. Un jour nommé y est remplacé par sa date. */
+function periodeEcrite(texte: string, p: PeriodeLue | null): string {
+  // « Hier » et « demain » restent relus à la date du jour.
+  return p?.nature === "jour" && !/(?<= |^)(?:hier|aujourd|demain|veille)(?= |$)/.test(texte)
+    ? p.entiere.from.split("-").reverse().join("/")
+    : texte;
 }
 
 /** Période de comparaison écrite, ramenée à la même durée quand la première est en cours. */

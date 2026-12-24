@@ -27,6 +27,9 @@ const STOCK = [
   new RegExp(
     `(?<= |^)(?:ai je|a t on|j ai|on a|avons nous|y a t il|il y a) (?:encore |assez |toujours |plus )+${DE} (.+)$`,
   ),
+  new RegExp(
+    `(?<= |^)(?:faut il|il faut|je dois|dois je|on doit|doit on) (?:re)?(?:commander|acheter|prendre) ${DE} (.+)$`,
+  ),
 ];
 /** Mots génériques : « stock de produits », « achats de marchandises » portent sur tout. */
 const TOUT =

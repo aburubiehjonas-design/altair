@@ -247,7 +247,7 @@ export const ventesParServeur = (texte: string): boolean =>
   /(?<= |^)(?:vend\w*|ventes?|ca|chiffre|couverts?|ticket|meilleure?s?|encaisse\w*|rapporte\w*)(?= |$)/.test(texte);
 /** « Combien de salariés j'ai ? » : l'effectif, et non leur coût ni qui travaille un jour donné. */
 export const demandeEffectif = (texte: string): boolean =>
-  /(?<= |^)(?:effectif total|(?:combien|nombre|liste) (?:de |d |des |de mes )(?:salaries?|employes?|apprenties?|apprentis|stagiaires?|cdi|cdd|extras|personnes? dans (?:mon |l )equipe)(?= (?:j ai|ai je|on a|a t on|nous avons|y a t il|avons nous|en tout|au total|dans|en (?:cdi|cdd|apprentissage|stage|extra))|$)|on est combien dans l equipe|combien (?:j ai|on a|ai je|nous avons) (?:de |d )(?:salaries?|employes?|apprenties?|apprentis|stagiaires?|cdi|cdd|extras))(?= |$)/.test(
+  /(?<= |^)(?:effectif total|combien de (?:gens|personnes|monde) (?:\w+ ){0,2}(?:dans|compose\w*) (?:l |mon |notre |une? )?equipe|(?:combien|nombre|liste) (?:de |d |des |de mes )(?:salaries?|employes?|apprenties?|apprentis|stagiaires?|cdi|cdd|extras|personnes? dans (?:mon |l )equipe)(?= (?:j ai|ai je|on a|a t on|nous avons|y a t il|avons nous|en tout|au total|dans|en (?:cdi|cdd|apprentissage|stage|extra))|$)|on est combien dans l equipe|combien (?:j ai|on a|ai je|nous avons) (?:de |d )(?:salaries?|employes?|apprenties?|apprentis|stagiaires?|cdi|cdd|extras))(?= |$)/.test(
     texte,
   );
 /** « Quels contrats se terminent bientôt », « qui a un titre de séjour à renouveler » : des échéances de l'équipe. */
@@ -312,7 +312,7 @@ export const demandeDlc = (texte: string): boolean =>
   !/(?<= |^)(?:contrats?|documents?|assurances?|permis|papiers?)(?= |$)/.test(texte);
 /** « Combien j'ai perdu en gaspillage ? » */
 export const demandePertes = (texte: string): boolean =>
-  /(?<= |^)(?:gaspill\w*|(?:perds?|perdons|jette|jetons) (?:on )?le plus|produits? (?:\w+ ){0,2}(?:perds?|perdons|perdus?)|(?:les |mes |des |nos |de )pertes?(?! d argent)|casse|jete(?!r)\w*)(?= |$)/.test(
+  /(?<= |^)(?:gaspill\w*|(?:perds?|perdons|jette|jetons) (?:on )?le plus|produits? (?:\w+ ){0,2}(?:perds?|perdons|perdus?)|perdu combien d(?:e)? (?!l |temps|argent|clients?)\w+|perdu (?:\w+ ){0,2}(?:marchandises?|nourriture|produits?)|(?:les |mes |des |nos |de )pertes?(?! d argent)|casse|jete(?!r)\w*)(?= |$)/.test(
     texte,
   );
 

@@ -186,6 +186,10 @@ async function caHabituel(d: Demande, { dit, rangs }: { dit: string; rangs: read
   });
 }
 
+/** « Quel restaurant marche le mieux ? », « par établissement » : la réponse se lit site par site. */
+const parRestaurant = (d: Demande) =>
+  d.sites.length > 1 && /(?<= |^)(?:restaurants?|etablissements?|sites?|adresses?)(?= |$)/.test(d.texte);
+
 export const ca: Reponseur = async (d) => {
   const habituels = joursHabituels(d.texte);
   if (habituels) return caHabituel(d, habituels);
@@ -204,6 +208,13 @@ export const ca: Reponseur = async (d) => {
   const verdict =
     d.contre && !absent(v.ca) ? evolution(v.ca, avant.ca, avecDates(minuscule(c.avantDit), c.avant)) : null;
   if (verdict) points.shift();
+  // Comparaison à l'an dernier : déjà calculée, elle passe devant.
+  else if (
+    /(?<= |^)(?:par rapport|que|qu) (?:\w+ ){0,3}(?:an dernier|annee derniere|an passe|annee passee)(?= |$)/.test(
+      d.texte,
+    )
+  )
+    points.reverse();
   // D'où vient l'écart : plus de clients, ou des clients qui dépensent plus.
   const dc = figureChange(v.couverts, avant.couverts),
     dt = figureChange(v.ticket, avant.ticket);
@@ -221,6 +232,17 @@ export const ca: Reponseur = async (d) => {
           .div(v.parJour.size)
           .round()
       : null;
+  // « Quel restaurant marche le mieux ? » : son nom est la réponse.
+  const sites = parRestaurant(d)
+    ? d.sites
+        .map((s) => ({ nom: s.name, ht: v.parSite.get(s.id) }))
+        .filter((x): x is { nom: string; ht: Money } => !!x.ht)
+        .sort((a, b) => b.ht.compare(a.ht))
+    : [];
+  const premier =
+    sites.length > 1
+      ? `${sites[0]!.nom} vend le plus : ${formatEUR(sites[0]!.ht)} HT, contre ${formatEUR(sites[1]!.ht)} HT pour ${sites[1]!.nom}. En tout : `
+      : "";
   const compare = (k: "ca" | "couverts" | "ticket"): Chiffre => ({
     figure: v[k],
     avant: avant[k],
@@ -231,7 +253,7 @@ export const ca: Reponseur = async (d) => {
   return blocChiffres("ca", d, p, {
     texte: absent(v.ca)
       ? `Je n'ai aucune vente (${dit}) : je ne peux pas donner de chiffre d'affaires.`
-      : `${moyenne ? `${formatEUR(moyenne)} HT en moyenne par jour de vente (${v.parJour.size} jours). En tout : ` : ""}${valeur(v.ca)} HT, soit ${valeur(v.caTtc)} TTC (${dit}).${verdict ? ` C'est ${verdict}.` : ""}`,
+      : `${moyenne ? `${formatEUR(moyenne)} HT en moyenne par jour de vente (${v.parJour.size} jours). En tout : ` : premier}${valeur(v.ca)} HT, soit ${valeur(v.caTtc)} TTC (${dit}).${verdict ? ` C'est ${verdict}.` : ""}`,
     points,
     chiffres: absent(v.ca) ? [] : [compare("ca"), compare("couverts"), compare("ticket")],
     certitude: absent(v.ca) ? "absente" : v.jours < v.attendus && v.jours < 0.6 * v.attendus ? "partielle" : "sure",
@@ -354,7 +376,27 @@ export const couverts: Reponseur = async (d) => {
     [evolution(v[x], avant[x], minuscule(c.avantDit)), evolution(v[x], an[x], minuscule(c.anDit))]
       .filter((t) => t !== null)
       .map((t) => `${nom} ${t}.`);
+  const sites =
+    parRestaurant(d) && !absent(v.couverts)
+      ? (
+          await Promise.all(
+            d.sites.map(async (s) => ({ nom: s.name, v: await ventes({ ...d, ids: [s.id] }, p.period) })),
+          )
+        ).sort((a, b) => Number(b.v.couverts.value ?? -1) - Number(a.v.couverts.value ?? -1))
+      : [];
+  if (sites.length && !absent(sites[0]!.v.couverts))
+    texte = `${sites[0]!.nom} reçoit le plus de monde : ${valeur(sites[0]!.v.couverts)} couverts. En tout : ${texte}`;
   return blocChiffres("couverts", d, p, {
+    ...(sites.length
+      ? {
+          tableau: {
+            titre: "Par établissement",
+            colonnes: ["Établissement", "Couverts", "Ticket moyen TTC"],
+            nombres: [1, 2],
+            lignes: sites.map((x) => [x.nom, valeur(x.v.couverts), valeur(x.v.ticket)]),
+          },
+        }
+      : {}),
     texte,
     points: [...deux("couverts", "Couverts"), ...deux("ticket", "Ticket moyen").slice(0, 1)],
     chiffres: [k("couverts"), k("ticket")],
@@ -768,7 +810,7 @@ export const personnel: Reponseur = async (d) => {
     : "";
   return blocChiffres("personnel", d, p, {
     texte: connu
-      ? `${sup ? `${sup}le` : "Le"} personnel a coûté ${valeur(r.payrollChargesHt)}${absent(r.laborCostRatio) ? "" : `, soit ${valeur(r.laborCostRatio)} du CA HT`}.`
+      ? `${sup ? `${sup}le` : "Le"} personnel ${aVenir(d, p) ? "devrait coûter" : "a coûté"} ${valeur(r.payrollChargesHt)}${absent(r.laborCostRatio) ? "" : `, soit ${valeur(r.laborCostRatio)} du CA HT`}.`
       : "Je n'ai pas de coût du personnel sur cette période : aucun salaire comptable, ni heures planifiées avec un taux horaire.",
     points,
     chiffres: connu ? [k("payrollChargesHt", true), k("laborCostRatio", true), k("revenueHt")] : [],

@@ -389,6 +389,14 @@ export const seulementPeriode = (texte: string): boolean =>
  * d'aujourd'hui. Rend une période écrite en toutes lettres, relisible plus tard ; `null` si la phrase n'est pas un décalage.
  */
 export function periodeRelative(texte: string, base: PeriodeLue): string | null {
+  // « Et le samedi d'avant ? » : le samedi juste avant (ou après) le jour de la réponse.
+  const nomme = new RegExp(`(?<= |^)(${JOURS.join("|")}) (d avant|precedent|d apres|suivant)(?= |$)`).exec(texte);
+  if (nomme) {
+    const jour = /apres|suivant/.test(nomme[2]!)
+      ? prochainJour(nomme[1]!, base.entiere.to, true)
+      : dernierJour(nomme[1]!, addDaysIso(base.entiere.from, -1));
+    return `${Number(jour.slice(8))} ${MOIS[Number(jour.slice(5, 7)) - 1]} ${jour.slice(0, 4)}`;
+  }
   const m =
     /(?<= |^)(?:(jour|semaine|mois|annee|an|celle|celui) (d avant|precedente?|d apres|suivante?)|(veille|lendemain)|(annee derniere|an dernier|annee passee|an passe))(?= |$)/.exec(
       texte,
