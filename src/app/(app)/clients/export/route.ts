@@ -1,6 +1,6 @@
 import { routeSession } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
-import { consentSourceLabel, exportCustomers } from "@/lib/services/reservations/customers";
+import { consentSourceLabel, customerView, exportCustomers } from "@/lib/services/reservations/customers";
 import { formatPhone } from "@/lib/reservations/rules";
 import { todayParis } from "@/lib/web/scope";
 import { csvCell as cell } from "@/lib/web/csv";
@@ -11,13 +11,19 @@ const day = (d: string | null | undefined) => (d ? d.split("-").reverse().join("
 const stamp = (d: Date | null) =>
   d ? new Intl.DateTimeFormat("fr-FR", { timeZone: "Europe/Paris", dateStyle: "short" }).format(d) : "";
 
-/** Export des fiches clients (CSV, séparateur « ; », ouvrable dans Excel). L'export est tracé dans le journal. */
+/** Export des fiches clients (CSV, séparateur « ; », ouvrable dans Excel). Mêmes recherche et filtres que la liste. L'export est tracé dans le journal. */
 export async function GET(req: Request) {
   const s = await routeSession();
   if (!s?.ctx) return new Response("Non authentifié", { status: 401 });
   if (!hasPermission(s.ctx, "customers.manage")) return new Response("Accès refusé", { status: 403 });
   const today = todayParis();
-  const rows = await exportCustomers(s.ctx, today);
+  const params = new URL(req.url).searchParams;
+  const rows = await exportCustomers(
+    s.ctx,
+    today,
+    undefined,
+    customerView((k) => params.get(k)),
+  );
   const head = [
     "Nom",
     "Prénom",

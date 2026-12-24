@@ -1,5 +1,7 @@
 # Feuille de route
 
+**24/12/2026 (v0.1422)** : Marketing (audit 360°, chantier 04, tour 23) : export des clients filtré, commentaires lus en entier, rapport du mois et idées de publication.
+
 **24/12/2026 (v0.1421)** : Marketing (audit 360°, chantier 04, tour 22) : fidélité après une nouvelle date de départ, newsletter et fiches en double, résultats de campagne.
 
 **24/12/2026 (v0.1340)** : Aide, audit 360°, tour 26 : 6 guides, nouveautés 0.1290 à 0.1314 relues.

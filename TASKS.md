@@ -2,6 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] Audit 360°, chantier 04 Marketing, tour 23 (v0.1422) : 9 défauts des clients, des commentaires, du rapport et des idées (C04-162 à C04-170).
 - [x] Audit 360°, chantier 04 Marketing, tour 22 (v0.1421) : 6 défauts de la fidélité, de la newsletter et des campagnes de groupe (C04-156 à C04-161).
 - [x] Audit 360°, chantier 17, Aide, lot 26 (v0.1340) : guides alignés sur les notes 0.1290 à 0.1314.
 - [x] Audit 360°, chantier 06 Sécurité, tour 23 (v0.1342) : actions du document unique et moyens de secours jamais contrôlés rappelés (C06-112, C06-113).
