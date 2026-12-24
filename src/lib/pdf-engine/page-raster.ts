@@ -1,0 +1,132 @@
+/**
+ * Page rendue en image par Poppler sans passer par son PNG : il est compressé au maximum, 16 s pour une page scannée contre
+ * 0,2 s pour le rendu lui-même. Serveur seulement.
+ */
+import { readFile, rm, writeFile } from "node:fs/promises";
+import { randomBytes } from "node:crypto";
+import { join } from "node:path";
+import { promisify } from "node:util";
+import { crc32, deflate } from "node:zlib";
+import { PDFRawStream, type PDFDocument, type PDFRef } from "pdf-lib";
+import { runEngine } from "./exec";
+
+const pack = promisify(deflate);
+
+export interface Raster {
+  width: number;
+  height: number;
+  /** Octets par point : 1 en gris, 3 en couleurs. */
+  per: 1 | 3;
+  data: Uint8Array;
+}
+const PNG_HEAD = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+
+/** Image PGM ou PPM (8 bits) écrite par Poppler ; null si ce n'en est pas une entière. Règle pure. */
+export function readPnm(b: Uint8Array): Raster | null {
+  const head = /^P([56])\s+(\d+)\s+(\d+)\s+255\s/.exec(Buffer.from(b.subarray(0, 64)).toString("latin1"));
+  if (!head) return null;
+  const [width, height] = [Number(head[2]), Number(head[3])];
+  const per = head[1] === "5" ? 1 : 3;
+  const start = head[0].length;
+  const size = width * height * per;
+  return size && b.length >= start + size ? { width, height, per, data: b.subarray(start, start + size) } : null;
+}
+
+/** Points d'une image, en RVBA opaque pour un canevas. Règle pure. */
+export function rasterRgba({ width, height, per, data }: Raster): Uint8ClampedArray<ArrayBuffer> {
+  const rgba = new Uint8ClampedArray(width * height * 4);
+  for (let i = 0, o = 0; o < rgba.length; i += per, o += 4) {
+    rgba[o] = data[i]!;
+    rgba[o + 1] = data[per === 1 ? i : i + 1]!;
+    rgba[o + 2] = data[per === 1 ? i : i + 2]!;
+    rgba[o + 3] = 255;
+  }
+  return rgba;
+}
+
+/** Page `page` d'un PDF rendue à `dpi` points par pouce ; null si elle n'a pas pu l'être. */
+export async function renderPage(
+  dir: string,
+  pdf: string,
+  page: number,
+  dpi: number,
+  gray: boolean,
+): Promise<Raster | null> {
+  const prefix = join(dir, `page-${randomBytes(6).toString("hex")}`);
+  const n = String(page);
+  const args = ["-q", "-r", String(dpi), ...(gray ? ["-gray"] : []), "-f", n, "-l", n, "-singlefile", pdf, prefix];
+  const file = `${prefix}.${gray ? "pgm" : "ppm"}`;
+  const r = await runEngine("pdftoppm", args, { cwd: dir });
+  const image = r.code === 0 ? readPnm(await readFile(file).catch(() => new Uint8Array())) : null;
+  await rm(file, { force: true });
+  return image;
+}
+
+function chunk(type: string, data: Uint8Array): Buffer {
+  const body = Buffer.concat([Buffer.from(type, "latin1"), data]);
+  const out = Buffer.alloc(body.length + 8);
+  out.writeUInt32BE(data.length, 0);
+  body.copy(out, 4);
+  out.writeUInt32BE(crc32(body), body.length + 4);
+  return out;
+}
+
+/** Image de travail en PNG, à peine compressée : elle ne sort pas du serveur. La résolution compte pour la lecture OCR. */
+export async function writeWorkPng(path: string, { width, height, per, data }: Raster, dpi: number): Promise<void> {
+  const row = width * per;
+  const lines = Buffer.alloc((row + 1) * height); // premier octet de chaque ligne à 0 : aucun filtre
+  for (let y = 0; y < height; y++) lines.set(data.subarray(y * row, (y + 1) * row), y * (row + 1) + 1);
+  const head = Buffer.alloc(13);
+  head.writeUInt32BE(width, 0);
+  head.writeUInt32BE(height, 4);
+  head.set([8, per === 1 ? 0 : 2], 8);
+  const body = await pack(lines, { level: 1 });
+  const png = Buffer.concat([PNG_HEAD, chunk("IHDR", head), chunk("IDAT", body), chunk("IEND", new Uint8Array())]);
+  await writeFile(path, withDpi(png, dpi));
+}
+
+/** Résolution inscrite dans un PNG (celui du canevas n'en porte pas), pour qu'il s'imprime à sa taille. Règle pure. */
+export function withDpi(png: Uint8Array, dpi: number): Buffer {
+  const perMeter = Math.round(dpi / 0.0254);
+  const size = Buffer.alloc(9);
+  size.writeUInt32BE(perMeter, 0);
+  size.writeUInt32BE(perMeter, 4);
+  size[8] = 1;
+  const afterHead = PNG_HEAD.length + 25;
+  return Buffer.concat([png.subarray(0, afterHead), chunk("pHYs", size), png.subarray(afterHead)]);
+}
+
+/** Pixels opaques → trois octets par point, ou un seul si l'image est en noir et gris (fichier plus léger). Règle pure. */
+export function packPixels(rgba: Uint8ClampedArray): { gray: boolean; data: Uint8Array } {
+  let gray = true;
+  for (let i = 0; gray && i < rgba.length; i += 4) gray = rgba[i] === rgba[i + 1] && rgba[i] === rgba[i + 2];
+  const per = gray ? 1 : 3;
+  const data = new Uint8Array((rgba.length / 4) * per);
+  for (let i = 0, o = 0; i < rgba.length; i += 4, o += per) {
+    data[o] = rgba[i]!;
+    if (gray) continue;
+    data[o + 1] = rgba[i + 1]!;
+    data[o + 2] = rgba[i + 2]!;
+  }
+  return { gray, data };
+}
+
+/** Range l'image dans le document, sans perte. */
+export async function embedPixels(
+  doc: PDFDocument,
+  rgba: Uint8ClampedArray,
+  width: number,
+  height: number,
+): Promise<PDFRef> {
+  const { gray, data } = packPixels(rgba);
+  const dict = doc.context.obj({
+    Type: "XObject",
+    Subtype: "Image",
+    Width: width,
+    Height: height,
+    BitsPerComponent: 8,
+    ColorSpace: gray ? "DeviceGray" : "DeviceRGB",
+    Filter: "FlateDecode",
+  });
+  return doc.context.register(PDFRawStream.of(dict, await pack(data)));
+}

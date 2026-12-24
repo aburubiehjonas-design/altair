@@ -21,7 +21,16 @@ export const TOOL_CATEGORIES: { code: ToolCategory; label: string; icon: string 
 export type OptionSpec = (
   | { key: string; label: string; type: "select"; choices: { value: string; label: string }[]; default: string }
   | { key: string; label: string; type: "text"; placeholder?: string; default?: string; max?: number }
-  | { key: string; label: string; type: "number"; min: number; max: number; default: number; unit?: string }
+  | {
+      key: string;
+      label: string;
+      type: "number";
+      min: number;
+      max: number;
+      default: number;
+      unit?: string;
+      step?: number;
+    }
   | { key: string; label: string; type: "password"; optional?: boolean }
   | { key: string; label: string; type: "checkbox"; default: boolean }
   | { key: string; label: string; type: "pages" }
@@ -263,7 +272,7 @@ export const TOOLS: ToolDef[] = [
     icon: "Crop",
     ...PDF1,
     options: [
-      { key: "marge", label: "Marge à rogner", type: "number", min: 1, max: 80, default: 10, unit: "mm" },
+      { key: "marge", label: "Marge à rogner", type: "number", min: 1, max: 80, default: 10, unit: "mm", step: 0.5 },
       { key: "pages", label: "Pages (toutes si vide)", type: "pages" },
     ],
     keywords: "rogner marges couper bords crop",
@@ -572,7 +581,8 @@ export const TOOLS: ToolDef[] = [
         key: "cible",
         label: "Taille cible",
         type: "number",
-        min: 1,
+        min: 0.1,
+        step: 0.1,
         max: 100,
         default: 2,
         unit: "Mo",

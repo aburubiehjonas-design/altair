@@ -12,7 +12,8 @@ import { pluriel } from "@/lib/format/pluriel";
 import { readFile, readdir, rm, stat } from "node:fs/promises";
 import { join } from "node:path";
 import { runEngine, qpdfArgFile } from "./exec";
-import { missingAmounts, parseCheckOutput, splitPages, wordRetention } from "./parse";
+import { missingAmounts, splitPages, wordRetention } from "./parse";
+import { checkStructure } from "./structure";
 import { sniffFormat, type RealFormat } from "./sniff";
 
 export type CheckStatus = "ok" | "attention" | "echec";
@@ -106,8 +107,8 @@ export interface PdfExpectations {
   removedLines?: { p: number; text: string }[];
   /** Part minimale des mots retrouvés (défaut 0,98). */
   minRetention?: number;
-  /** Encre des pages source (même ordre que pageMap) : une page encrée devenue blanche est une erreur. */
-  sourceInk?: (number | null)[] | null;
+  /** Mesure l'encre de pages de la source : une page encrée devenue blanche est une erreur. */
+  sourceInk?: ((pages: number[]) => Promise<(number | null)[]>) | null;
   /** Mot de passe d'ouverture posé sur le fichier produit (contrôle d'ouverture). */
   openPassword?: string | null;
   /** Le fichier produit doit être chiffré (protection). */
@@ -170,8 +171,7 @@ export async function checkPdf(dir: string, file: string, expect: PdfExpectation
     });
   }
 
-  const check = await runEngine("qpdf", [...pw, "--check", file], { cwd: dir, maxOutputBytes: 8 * 1024 * 1024 });
-  const st = parseCheckOutput(check.code, check.stdout.toString("utf8") + "\n" + check.stderr);
+  const st = await checkStructure(dir, file, pw);
   checks.push({
     label: "Structure du PDF",
     status: st.state === "saine" ? "ok" : st.state === "avertissements" ? "attention" : "echec",
@@ -211,11 +211,10 @@ export async function checkPdf(dir: string, file: string, expect: PdfExpectation
   });
   if (expect.sourceInk) {
     const map = expect.pageMap ?? Array.from({ length: pages }, (_, i) => i + 1);
-    const blanks = sample.filter((p, i) => {
-      const srcIdx = map[p - 1];
-      const before = srcIdx ? expect.sourceInk![srcIdx - 1] : null;
-      return before != null && before > 0.002 && ink[i] != null && ink[i]! < 0.0005;
-    });
+    // Seules les pages sorties blanches sont comparées à leur source : le plus souvent aucune.
+    const white = sample.filter((p, i) => map[p - 1] && ink[i] != null && ink[i]! < 0.0005);
+    const before = white.length ? await expect.sourceInk(white.map((p) => map[p - 1]!)) : [];
+    const blanks = white.filter((_, i) => before[i] != null && before[i]! > 0.002);
     checks.push({
       label: "Pages blanches involontaires",
       status: blanks.length ? "echec" : "ok",
