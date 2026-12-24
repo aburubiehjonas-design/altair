@@ -252,7 +252,7 @@ export interface ComplianceAlert {
 }
 
 /**
- * Contrôles d'une semaine pour un salarié. `shifts` peut inclure la veille (dimanche précédent) pour le repos de 11 h.
+ * Contrôles d'une semaine pour un salarié. `shifts` peut inclure la veille (dimanche précédent) et le lundi suivant pour le repos de 11 h.
  */
 export function checkEmployeeWeek(
   employeeId: string,
@@ -266,6 +266,7 @@ export function checkEmployeeWeek(
   const minorAge = opts.birthDate ? ageOn(opts.birthDate, monday) : null;
   const minor = minorAge !== null && minorAge < 18 ? (minorAge < 16 ? MINOR_UNDER_16 : MINOR_16_17) : null;
   const days = weekDates(monday);
+  const nextMonday = addDays(monday, 7);
   const own = shifts
     .filter((s) => s.employeeId === employeeId)
     .map((s) => {
@@ -299,7 +300,9 @@ export function checkEmployeeWeek(
   for (let i = 1; i < own.length; i++) {
     const prev = own[i - 1]!,
       cur = own[i]!;
-    if (!days.includes(cur.s.date)) continue;
+    // Lundi suivant : seul le repos après le dernier shift de cette semaine se vérifie ici (C02-026).
+    const after = cur.s.date === nextMonday && days.includes(prev.s.date);
+    if (!days.includes(cur.s.date) && !after) continue;
     if (cur.start < prev.end) {
       out.push({
         employeeId,

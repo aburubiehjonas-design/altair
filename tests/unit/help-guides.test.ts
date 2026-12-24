@@ -275,7 +275,7 @@ describe("aide : recherche comme on parle", () => {
     ["changer les horaires d'un serveur", "faire-le-planning"],
     ["comment les salariés voient leur planning", "donner-un-acces-a-un-salarie"],
     ["salarié a perdu son mot de passe", "changer-son-mot-de-passe"],
-    ["déclarer un accident du travail", "faire-le-duerp"],
+    ["déclarer un accident du travail", "tenir-le-registre-de-securite"],
     ["j'ai reçu une facture par mail", "deposer-une-facture"],
     ["je n'ai pas reçu ma marchandise", "recevoir-une-livraison"],
     ["produit abîmé remboursement", "demander-un-avoir"],
@@ -297,10 +297,50 @@ describe("aide : recherche comme on parle", () => {
     ["ouvrir le restaurant le matin check list", "remplir-une-liste-de-controle"],
     ["trouver un fournisseur moins cher", "comparer-les-prix"],
     ["budget nourriture semaine", "fixer-un-budget-dachat"],
+    // Tour 3 : questions neuves et CA17-04.
+    ["mon cuisinier s'est coupé", "tenir-le-registre-de-securite"],
+    ["qui travaille demain", "demander-un-chiffre"],
+    ["un client a eu une intoxication", "declarer-une-intoxication"],
+    ["fermeture annuelle", "indiquer-les-jours-fermes"],
+    ["fermer le restaurant pendant les vacances", "indiquer-les-jours-fermes"],
+    ["jour férié", "indiquer-les-jours-fermes"],
+    ["un salarié veut un acompte", "traiter-un-acompte"],
+    ["combien coûte mon équipe", "voir-le-cout-de-lequipe"],
+    ["faire signer un avenant", "faire-un-avenant"],
+    ["renouveler un cdd", "faire-un-avenant"],
+    ["titre de séjour expiré", "suivre-un-titre-de-sejour"],
+    ["ajouter une photo sur google", "ajouter-des-photos"],
+    ["annuler une commande", "annuler-une-commande"],
+    ["modifier une commande envoyée", "annuler-une-commande"],
+    ["le fournisseur s'est trompé de prix", "demander-un-avoir"],
+    ["dératisation", "suivre-les-nuisibles"],
+    ["envoyer un message à mes clients", "ecrire-sur-whatsapp"],
+    ["demande de groupe", "repondre-a-un-groupe"],
+    ["mariage 60 personnes", "repondre-a-un-groupe"],
+    ["soirée privée", "repondre-a-un-groupe"],
+    ["tva à payer", "prevoir-la-tva"],
+    ["combien j'ai vendu hier", "demander-un-chiffre"],
+    ["registre du personnel", "telecharger-le-registre-du-personnel"],
+    ["extincteurs périmés", "tenir-le-registre-de-securite"],
+    ["comparer mes restaurants", "comparer-ses-restaurants"],
+    ["j'ai reçu moins que prévu", "recevoir-une-livraison"],
+    ["un cuisinier s'en va", "enregistrer-un-depart"],
+    ["client allergique", "montrer-les-allergenes"],
+    ["prime", "saisir-une-prime"],
+    ["prime de noël", "saisir-une-prime"],
+    ["signature électronique", "faire-signer-un-contrat"],
+    ["salarié malade depuis hier", "poser-une-absence"],
+    ["rupture de stock", "faire-un-inventaire"],
+    ["passer un salarié à temps partiel", "faire-un-avenant"],
+    ["frigoriste", "trouver-un-numero-utile"],
+    ["fuite d'eau", "suivre-une-panne"],
+    ["cafards en cuisine", "suivre-les-nuisibles"],
+    ["faire une facture client", "faire-une-facture-client"],
+    ["stagiaire", "ajouter-un-salarie"],
   ])("« %s »", (q, slug) => {
     expect(first(q)).toBe(slug);
   });
-  it.each(["prime", "xylophone", "climatisation", "météo", "plus d'internet"])(
+  it.each(["xylophone", "climatisation", "météo", "plus d'internet"])(
     "aucun guide plutôt qu'un guide à côté : « %s »",
     (q) => {
       expect(searchHelp(q, manager).guides).toEqual([]);
@@ -309,8 +349,29 @@ describe("aide : recherche comme on parle", () => {
   it.each([
     ["maladie", "demander-une-absence"],
     ["poser un congé", "demander-une-absence"],
+    ["je serai en retard", "prevenir-dun-retard"],
+    ["j'ai oublié de pointer", "prevenir-dun-retard"],
+    ["combien d'heures j'ai fait", "voir-mes-heures"],
+    ["mes congés restants", "voir-mes-heures"],
+    ["changer mon mot de passe", "changer-mon-mot-de-passe"],
+    ["changer mon rib", "changer-mes-coordonnees"],
+    ["changer mon numéro de téléphone", "changer-mes-coordonnees"],
+    ["signer mon contrat", "signer-un-document"],
+    ["sans internet", "planning-sans-internet"],
   ])("un salarié qui cherche « %s » trouve son guide", (q, slug) => {
     expect(searchHelp(q, SALARIE_GUIDES).guides[0]?.slug).toBe(slug);
+  });
+  it.each(["pourboires", "changer la langue", "traduire en anglais", "tickets resto", "ticket restaurant"])(
+    "ce qu'ALTAIR ne fait pas est dit franchement : « %s »",
+    (q) => {
+      const hits = searchHelp(q, manager);
+      expect(hits.missing).toMatch(/ALTAIR/);
+      expect(hits.guides).toEqual([]);
+    },
+  );
+  it("la phrase « ALTAIR ne gère pas » n'apparaît pas pour le reste", () => {
+    expect(searchHelp("ajouter un frigo", manager).missing).toBeNull();
+    expect(searchHelp("restaurant", manager).missing).toBeNull();
   });
   it("la même question d'un salarié mène à son espace", () => {
     expect(searchHelp("fiche de paie", SALARIE_GUIDES).guides[0]?.slug).toBe("trouver-ma-fiche-de-paie");

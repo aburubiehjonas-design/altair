@@ -10,7 +10,12 @@ import { db, pool, schema } from "@/lib/db/pool";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import type { GoogleFetcher } from "@/lib/google/business";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
-import { beginGoogleConnect, finishGoogleConnect, type HttpFetcher } from "@/lib/services/account/google-account";
+import {
+  beginGoogleConnect,
+  disconnectGoogleAccount,
+  finishGoogleConnect,
+  type HttpFetcher,
+} from "@/lib/services/account/google-account";
 import { setEstablishmentLocation, syncGoogleReviews } from "@/lib/services/marketing/google-business";
 import { addReview } from "@/lib/services/marketing/reputation";
 import { saveReplyTexts } from "@/lib/services/marketing/reputation-policy";
@@ -451,5 +456,27 @@ describe("répondre à tous les anciens avis", () => {
     expect(pub).toMatchObject({ status: "skipped", lastError: REVIEW_GONE, nextAttemptAt: null });
     expect(puts.some((x) => x.name === gid)).toBe(false);
     expect(await mine()).toBeUndefined();
+  });
+
+  it("compte Google déconnecté pendant une lecture : les avis retirés ne reviennent pas (C12-017)", async () => {
+    const lus = () =>
+      db.$count(
+        schema.reviews,
+        and(eq(schema.reviews.organizationId, A.ctx.organizationId), isNotNull(schema.reviews.externalId)),
+      );
+    expect(await lus()).toBeGreaterThan(0);
+    add(5, later(60 * 24 * 20));
+    let coupe = false;
+    const pendant: GoogleFetcher = async (url, init) => {
+      const r = await fake(url, init);
+      if (!coupe && url.includes("/reviews")) {
+        coupe = true;
+        await disconnectGoogleAccount(A.ctx, db, http);
+      }
+      return r;
+    };
+    await syncGoogleReviews(A.ctx, est1, later(60 * 24 * 20 + 5), db, pendant);
+    expect(coupe).toBe(true);
+    expect(await lus()).toBe(0);
   });
 });

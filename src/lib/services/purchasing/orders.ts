@@ -97,7 +97,14 @@ async function mustLoad(ctx: AccessContext, id: string, dbx: DB, allowed: OrderS
   const o = await loadOrder(ctx, id, dbx);
   if (!o) throw new OrderError("Bon de commande introuvable.", { code: "introuvable" });
   if (!allowed.includes(o.status as OrderStatus))
-    throw new OrderError(`Action impossible : commande ${ORDER_STATUS_LABELS[o.status as OrderStatus].toLowerCase()}.`);
+    throw new OrderError(
+      `Action impossible : commande ${ORDER_STATUS_LABELS[o.status as OrderStatus].toLowerCase()}.${
+        // Deux personnes sur la même livraison : la seconde doit savoir que rien n'est compté deux fois, et quoi faire.
+        o.status === "received"
+          ? " La réception a déjà été enregistrée, sans doute depuis un autre appareil. Rechargez la page pour voir les quantités retenues."
+          : ""
+      }`,
+    );
   return o;
 }
 
@@ -1460,6 +1467,7 @@ export async function otherOrderableItems(
       packLabel: schema.purchaseItems.packLabel,
       catalogPriceHt: schema.purchaseItems.catalogPriceHt,
       supplierRef: schema.purchaseItems.supplierRef,
+      defaultSupplierId: schema.purchaseItems.defaultSupplierId,
     })
     .from(schema.purchaseItems)
     .where(

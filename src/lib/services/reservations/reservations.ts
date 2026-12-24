@@ -1073,6 +1073,18 @@ export async function getReservation(ctx: AccessContext, id: string, dbx: DB = d
   };
 }
 
+const CHANGEE = "Cette réservation a changé entre-temps : rechargez la page.";
+
+/** Statut actuel, la ligne étant tenue jusqu'à la fin de la transaction. */
+async function statutTenu(tx: Tx, id: string) {
+  const [r] = await tx
+    .select({ status: schema.reservations.status })
+    .from(schema.reservations)
+    .where(eq(schema.reservations.id, id))
+    .for("update");
+  return (r?.status as ReservationStatus | undefined) ?? null;
+}
+
 /** Modifie date, heure, couverts, tables, coordonnées ou notes d'une réservation encore à venir ou en cours. */
 export async function updateReservation(ctx: AccessContext, id: string, input: ReservationInput, dbx: DB = defaultDb) {
   assertPermission(ctx, "reservations.manage");
@@ -1088,6 +1100,9 @@ export async function updateReservation(ctx: AccessContext, id: string, input: R
   try {
     return await dbx.transaction(async (tx) => {
       await lockServiceDay(tx, d.establishmentId, d.day);
+      // Statut relu en tenant la ligne (C12-018) : annulée entre-temps, elle ne redevient pas confirmée.
+      const tenue = await statutTenu(tx, id);
+      if (!tenue || !isActive(tenue)) throw new ReservationError(CHANGEE);
       const slot = await checkSlot(ctx, d, id, tx);
       const name = d.firstName ? `${d.firstName} ${d.name}` : d.name;
       const customerId =
@@ -1109,7 +1124,7 @@ export async function updateReservation(ctx: AccessContext, id: string, input: R
           email: d.email,
           request: d.request,
           internalNote: d.internalNote,
-          status: before.status === "arrivee" ? "arrivee" : d.status,
+          status: tenue === "arrivee" ? "arrivee" : d.status,
           updatedAt: new Date(),
         })
         .where(eq(schema.reservations.id, id))
@@ -1181,6 +1196,11 @@ export async function setReservationStatus(
     throw new ReservationError("Indiquez le motif de l'annulation.");
   try {
     return await dbx.transaction(async (tx) => {
+      // Double appui ou deux personnes au même moment (C12-018) : un seul e-mail, une seule place proposée à la liste d'attente.
+      const tenue = await statutTenu(tx, id);
+      if (tenue === status)
+        return { reservation: await loadReservation(ctx, id, tx), emailed: false, waitlistOffered: null };
+      if (tenue !== r.status) throw new ReservationError(CHANGEE);
       const rt = schema.reservationTables;
       const patch: Partial<typeof schema.reservations.$inferInsert> = { status, updatedAt: now };
       if (status === "arrivee") {

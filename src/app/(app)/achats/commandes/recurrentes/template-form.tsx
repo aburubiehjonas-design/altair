@@ -1,5 +1,5 @@
 "use client";
-import { useActionState, useState } from "react";
+import { useActionState, useMemo, useState } from "react";
 import { Alert, Button, Input, Label, Select } from "@/components/ui/primitives";
 import { Stepper } from "@/components/ui/stepper";
 import { IDLE } from "@/components/ui/action-form";
@@ -7,10 +7,17 @@ import { useKeptSubmit } from "@/components/ui/kept-submit";
 import { WEEKDAYS } from "@/lib/purchasing/order-day";
 import { frNum, isNum, normNum } from "@/lib/ui/quantity-input";
 import { saveTemplateAction } from "./actions";
-import { ProductPicker } from "@/components/purchasing/product-picker";
+import { SearchHits } from "@/components/purchasing/search-hits";
 import { sansCoupure } from "@/lib/web/coupure-reseau";
 
-type Item = { id: string; name: string; unit: string; packSize: string | null; packLabel: string | null };
+type Item = {
+  id: string;
+  name: string;
+  unit: string;
+  packSize: string | null;
+  packLabel: string | null;
+  supplierId: string | null;
+};
 
 export function TemplateForm({
   id,
@@ -40,8 +47,13 @@ export function TemplateForm({
   });
   const [days, setDays] = useState<number[]>(initial.weekdays);
   const [lines, setLines] = useState(initial.lines.map((l) => ({ itemId: l.itemId, amount: frNum(l.amount) })));
-  const [toAdd, setToAdd] = useState("");
-  const byId = new Map(items.map((i) => [i.id, i]));
+  const byId = useMemo(() => new Map(items.map((i) => [i.id, i])), [items]);
+  const free = useMemo(() => {
+    const taken = new Set(lines.map((l) => l.itemId));
+    return items
+      .filter((x) => !taken.has(x.id))
+      .map((x) => ({ value: x.id, name: x.name, hint: x.unit, supplierId: x.supplierId }));
+  }, [items, lines]);
   const invalid = lines.some((l) => !isNum(l.amount));
   const payload = JSON.stringify({
     ...head,
@@ -62,6 +74,7 @@ export function TemplateForm({
             value={head.name}
             onChange={(e) => setHead({ ...head, name: e.target.value })}
             placeholder="Ex. Crèmerie du lundi"
+            required
             maxLength={80}
           />
         </div>
@@ -155,29 +168,16 @@ export function TemplateForm({
           <li className="px-3 py-4 text-sm text-muted">Ajoutez les produits que vous commandez d&apos;habitude.</li>
         )}
       </ul>
-      <div className="flex flex-wrap items-end gap-2">
-        <div className="w-full max-w-md">
-          <Label htmlFor="t-add">Ajouter un produit</Label>
-          <ProductPicker
-            key={lines.length}
-            id="t-add"
-            name=""
-            items={items.filter((x) => !lines.some((l) => l.itemId === x.id)).map((x) => ({ id: x.id, name: x.name }))}
-            value={toAdd}
-            onChange={setToAdd}
-          />
-        </div>
-        <Button
-          type="button"
-          variant="secondary"
-          disabled={!toAdd}
-          onClick={() => {
-            setLines((x) => [...x, { itemId: toAdd, amount: "1" }]);
-            setToAdd("");
-          }}
-        >
-          Ajouter
-        </Button>
+      <div className="space-y-2" data-template-add>
+        <p className="text-meta font-medium">Ajouter un produit</p>
+        <SearchHits
+          adding
+          label="Rechercher un produit à ajouter"
+          noun="produit"
+          options={free}
+          suggestions={head.supplierId ? free.filter((x) => x.supplierId === head.supplierId) : []}
+          onChoose={(itemId) => setLines((x) => [...x, { itemId, amount: "1" }])}
+        />
       </div>
       <Button type="submit" disabled={p || invalid}>
         {p ? "Enregistrement…" : "Enregistrer la commande récurrente"}
