@@ -154,8 +154,12 @@ export async function getOperatingResult(
   assertPermission(ctx, "finance.view");
   for (const id of establishmentIds) await requireEstablishment(ctx, id, dbx);
   const loaded = await loadOperatingInputs(ctx, establishmentIds, period, dbx);
-  // Comparaison avec le comptable : l'estimation ALTAIR ne reprend pas le CA du comptable (sinon elle se comparerait à lui-même).
-  const inputs = opts.withBooks === false ? { ...loaded, books: [] } : loaded;
+  // Comparaison avec le comptable : l'estimation ALTAIR ne reprend ni son CA ni ses salaires (C19-079), sinon elle se
+  // comparerait à lui-même et afficherait un écart nul.
+  const inputs =
+    opts.withBooks === false
+      ? { ...loaded, books: [], booksPayroll: undefined, booksPayrollShared: undefined }
+      : loaded;
   return operatingResultFromInputs(inputs, period, establishmentIds, hasPermission(ctx, "team.view"));
 }
 
@@ -279,10 +283,10 @@ async function booksRevenueInputs(ctx: AccessContext, establishmentIds: string[]
       ),
     );
   const seen = new Set<string>();
-  const out: { establishmentId: string; month: string; amountHt: string }[] = [];
+  const out: BooksRevenueInput[] = [];
   const payroll: BooksPayrollInput[] = [];
   const payrollShared: string[] = [];
-  const several = rows.length ? await companyStaffElsewhere(ctx, establishmentIds, dbx) : new Set<string>();
+  const siblings = rows.length ? await companySiblings(ctx, establishmentIds, dbx) : [];
   for (const r of rows.sort((a, b) => String(a.establishmentId).localeCompare(String(b.establishmentId)))) {
     const cfg = (r.cfg ?? {}) as {
       companyId?: string | null;
@@ -292,10 +296,13 @@ async function booksRevenueInputs(ctx: AccessContext, establishmentIds: string[]
     const key = cfg.companyId ? `pl:${cfg.companyId}` : `est:${r.establishmentId}`;
     if (seen.has(key) || !r.establishmentId) continue;
     seen.add(key);
+    const others = siblings.filter((x) => x.id === r.establishmentId);
+    const sharedWith = others.map((x) => x.other);
     for (const [month, amountHt] of Object.entries(cfg.booksRevenue ?? {}))
-      if (amountHt && /^\d{4}-\d{2}$/.test(month)) out.push({ establishmentId: r.establishmentId, month, amountHt });
+      if (amountHt && /^\d{4}-\d{2}$/.test(month))
+        out.push({ establishmentId: r.establishmentId, month, amountHt, sharedWith });
     const months = Object.entries(cfg.booksPayroll ?? {}).filter(([month, p]) => p && /^\d{4}-\d{2}$/.test(month));
-    if (several.has(r.establishmentId)) {
+    if (others.some((x) => x.staff)) {
       if (months.length) payrollShared.push(r.establishmentId);
       continue;
     }
@@ -305,24 +312,29 @@ async function booksRevenueInputs(ctx: AccessContext, establishmentIds: string[]
 }
 
 /**
- * C19-077 : établissements dont la société emploie aussi du personnel dans un autre restaurant qui n'a pas son propre
- * Pennylane. Les comptes 64 de la société couvrent alors tous ses restaurants : les reprendre sur un seul lui donnerait les
- * salaires des autres, et les compterait deux fois dans la vue du groupe. Chaque restaurant garde son estimation.
+ * Autres restaurants de la même société, sans Pennylane à eux, qui emploient du personnel ou enregistrent des ventes. Les
+ * comptes de la société les couvrent tous : reprendre ses salaires (C19-077) ou son chiffre d'affaires (C19-081) sur un seul
+ * restaurant lui donnerait ceux des autres, et les compterait deux fois dans la vue du groupe.
  */
-async function companyStaffElsewhere(ctx: AccessContext, establishmentIds: string[], dbx: DB): Promise<Set<string>> {
-  const { rows } = await dbx.execute<{ id: string }>(sql`
-    SELECT e.id FROM establishments e
-    WHERE e.organization_id = ${ctx.organizationId} AND e.id IN ${establishmentIds}
-      AND EXISTS (
-        SELECT 1 FROM establishments o
-        JOIN employees p ON p.establishment_id = o.id AND p.organization_id = o.organization_id
-        WHERE o.organization_id = e.organization_id AND o.company_id = e.company_id AND o.id <> e.id
-          AND NOT EXISTS (
-            SELECT 1 FROM integration_connections c
-            WHERE c.establishment_id = o.id AND c.provider = 'pennylane' AND c.secret_enc IS NOT NULL
-          )
-      )`);
-  return new Set(rows.map((x) => x.id));
+async function companySiblings(ctx: AccessContext, establishmentIds: string[], dbx: DB) {
+  const { rows } = await dbx.execute<{ id: string; other: string; staff: boolean }>(sql`
+    SELECT id, other, staff FROM (
+      SELECT e.id, o.id AS other,
+        EXISTS (SELECT 1 FROM employees p
+          WHERE p.establishment_id = o.id AND p.organization_id = o.organization_id) AS staff,
+        EXISTS (SELECT 1 FROM sales_entries s
+          WHERE s.establishment_id = o.id AND s.organization_id = o.organization_id) AS sales
+      FROM establishments e
+      JOIN establishments o
+        ON o.organization_id = e.organization_id AND o.company_id = e.company_id AND o.id <> e.id
+      WHERE e.organization_id = ${ctx.organizationId} AND e.id IN ${establishmentIds}
+        AND NOT EXISTS (
+          SELECT 1 FROM integration_connections c
+          WHERE c.establishment_id = o.id AND c.provider = 'pennylane' AND c.secret_enc IS NOT NULL
+        )
+    ) t
+    WHERE staff OR sales`);
+  return rows;
 }
 
 /** Mois (AAAA-MM) : premier et dernier jour. */
@@ -330,41 +342,71 @@ function monthBounds(month: string): Period {
   return { from: `${month}-01`, to: addDays(`${addDays(`${month}-28`, 4).slice(0, 7)}-01`, -1) };
 }
 
+/** CA du comptable d'un mois ; `sharedWith` : autres restaurants de la société que ce montant couvre aussi (C19-081). */
+export interface BooksRevenueInput {
+  establishmentId: string;
+  month: string;
+  amountHt: string;
+  sharedWith?: readonly string[];
+}
+
 /**
- * Sans aucune vente de caisse sur la période, le chiffre d'affaires du comptable tient lieu de ventes, pour chaque
- * établissement donné (ceux sans caisse). Audit Finance FI-06 (v0.599) : le comptable donne un montant par mois, jamais
- * par jour. Un mois n'est donc compté que s'il est entièrement dans la période (aucun CA inventé jour par jour ou heure
- * par heure) ; un mois pas encore fini (mois en cours) est « provisoire ». Les mois coupés par la période sont rendus
- * pour l'avertissement.
+ * Le chiffre d'affaires du comptable tient lieu de ventes, mois par mois, pour un établissement sans vente de caisse ce
+ * mois-là (C19-080 : une caisse branchée en juin ne fait pas disparaître janvier à mai). Audit Finance FI-06 (v0.599) : le
+ * comptable donne un montant par mois, jamais par jour. Un mois n'est donc compté que s'il est entièrement dans la période
+ * (aucun CA inventé jour par jour ou heure par heure) ; un mois pas encore fini (mois en cours) est « provisoire ». Les mois
+ * coupés par la période sont rendus pour l'avertissement.
+ * Société à plusieurs restaurants (C19-081) : le montant les couvre tous. Il ne compte que si tous sont dans la vue, moins
+ * les ventes de caisse déjà comptées ce mois-là ; sinon le mois est rendu dans `sharedMonths`, pour l'avertissement.
  */
 export function booksSales(
-  books: readonly { establishmentId: string; month: string; amountHt: string }[],
+  books: readonly BooksRevenueInput[],
   ests: Set<string>,
   period: Period,
   today: string,
-): { sales: SaleInput[]; cutMonths: string[] } {
+  till: readonly { establishmentId: string; businessDate: string; amountHt: string }[] = [],
+): { sales: SaleInput[]; cutMonths: string[]; sharedMonths: string[] } {
   const sales: SaleInput[] = [];
   const cut = new Set<string>();
+  const shared = new Set<string>();
+  const tillOf = new Map<string, Money>();
+  if (books.length)
+    for (const x of till) {
+      if (x.businessDate < period.from || x.businessDate > period.to) continue;
+      const k = `${x.establishmentId}|${x.businessDate.slice(0, 7)}`;
+      tillOf.set(k, (tillOf.get(k) ?? Money.zero()).add(Money.of(x.amountHt)));
+    }
   for (const b of books) {
     if (!ests.has(b.establishmentId)) continue;
     const m = monthBounds(b.month);
     if (m.to < period.from || m.from > period.to) continue;
+    const covered = [b.establishmentId, ...(b.sharedWith ?? [])];
+    const tillFor = (id: string) => tillOf.get(`${id}|${b.month}`);
+    if (!covered.every((id) => ests.has(id))) {
+      if (!tillFor(b.establishmentId)) shared.add(b.month);
+      continue;
+    }
+    if (covered.every((id) => tillFor(id))) continue;
     if (m.from < period.from || m.to > period.to) {
       cut.add(b.month);
       continue;
     }
+    const known = covered.map(tillFor).filter((x): x is Money => !!x);
+    const rest = Money.of(b.amountHt).sub(Money.sum(known)).round();
+    // La caisse dépasse déjà la saisie du comptable (mois pas fini de saisir) : elle suffit.
+    if (known.length && (rest.isNegative() || rest.isZero())) continue;
     sales.push({
       id: `compta:${b.establishmentId}:${b.month}`,
       businessDate: m.from,
-      amountHt: Money.of(b.amountHt).round().toFixed(),
-      amountTtc: Money.of(b.amountHt).round().toFixed(),
+      amountHt: rest.toFixed(),
+      amountTtc: rest.toFixed(),
       covers: null,
       status: m.to >= today ? "provisional" : "real_unvalidated",
       batchId: BOOKS_BATCH,
       fromBooks: true,
     });
   }
-  return { sales, cutMonths: [...cut].sort() };
+  return { sales, cutMonths: [...cut].sort(), sharedMonths: [...shared].sort() };
 }
 
 const MONTH_NAMES = [
@@ -662,21 +704,17 @@ export function operatingResultFromInputs(
     extraWarnings.push(
       `${pluriel(feeReplaced, "commission ou redevance estimée remplacée", "commissions ou redevances estimées remplacées")} par les charges réelles du même poste sur les jours qu'elles couvrent.`,
     );
-  // Par établissement (audit Finance 18/12) : celui qui n'a aucune vente de caisse sur la période prend le CA du comptable,
-  // même si un autre établissement de la vue en a.
-  const withSales = new Set(
-    sales.filter((x) => x.businessDate >= period.from && x.businessDate <= period.to).map((x) => x.establishmentId),
-  );
-  const books = booksSales(
-    inp.books ?? [],
-    new Set([...ests].filter((e) => !withSales.has(e))),
-    period,
-    inp.today ?? parisToday(),
-  );
+  // Par établissement et par mois (audit Finance 18/12, C19-080) : un mois sans aucune vente de caisse prend le CA du
+  // comptable, même si un autre mois ou un autre établissement de la vue en a.
+  const books = booksSales(inp.books ?? [], ests, period, inp.today ?? parisToday(), sales);
   const fromBooks = books.sales;
   if (books.cutMonths.length)
     extraWarnings.push(
       `Chiffre d'affaires du comptable connu par mois entier seulement : ${books.cutMonths.map(monthName).join(", ")} non compté sur cette période (aucun CA inventé jour par jour).`,
+    );
+  if (books.sharedMonths.length)
+    extraWarnings.push(
+      `Chiffre d'affaires du comptable non repris (${books.sharedMonths.map(monthName).join(", ")}) : il couvre plusieurs restaurants de la même société. Affichez tous ses restaurants ensemble pour le compter.`,
     );
   if (fromBooks.some((x) => x.status === "provisional"))
     extraWarnings.push(

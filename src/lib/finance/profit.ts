@@ -124,7 +124,7 @@ export function effectiveTaxRate(
   const annualised = periodProfit.mul(new D(365).div(periodDays));
   const tax = corporateTaxOnAnnual(annualised, s);
   const rate = annualised.isNegative() || annualised.isZero() ? new D(0) : tax.amount.div(annualised.amount).times(100);
-  const partial = !!(basis && covered && covered.from > basis.from);
+  const partial = !!(basis && covered && (covered.from > basis.from || covered.to < basis.to));
   return {
     ratePct: rate.toString(),
     annualisedProfit: annualised.round().toFixed(),
@@ -228,7 +228,14 @@ export function profitBuckets(period: Period, granularity: Exclude<ProfitGranula
 export function comparisonPeriod(p: Period, mode: ProfitCompareMode): Period | null {
   if (mode === "none") return null;
   if (mode === "same_weekday") return { from: addDays(p.from, -364), to: addDays(p.to, -364) };
-  if (mode === "same_date") return { from: addMonthsClamped(p.from, -12), to: addMonthsClamped(p.to, -12) };
+  if (mode === "same_date") {
+    // Mois entiers : le dernier jour reste une fin de mois (février 2029 face au 29 février 2028 compris, C19-087).
+    const wholeMonths = p.from.endsWith("-01") && addDays(p.to, 1).endsWith("-01");
+    return {
+      from: addMonthsClamped(p.from, -12),
+      to: wholeMonths ? addDays(addMonthsClamped(addDays(p.to, 1), -12), -1) : addMonthsClamped(p.to, -12),
+    };
+  }
   // Mois calendaire complet : le mois précédent complet (février face à janvier), sinon la même durée juste avant.
   if (p.from.endsWith("-01") && addDays(p.to, 1).endsWith("-01") && p.from.slice(0, 7) === p.to.slice(0, 7)) {
     const from = addMonthsClamped(p.from, -1);
@@ -312,7 +319,7 @@ export function profitLineFromResult(r: OperatingResult, tax: EffectiveTaxRate):
           : []),
         ...(tax.partial && tax.covered
           ? [
-              `Exercice partiel : ALTAIR n'a des ventes que depuis le ${frDate(tax.covered.from)}. Le bénéfice de ces ${pluriel(daysInPeriod(tax.covered), "jour")} est ramené à une année : taux fragile, à confirmer par l'expert-comptable.`,
+              `Exercice partiel : ALTAIR n'a des ventes que ${tax.basis && tax.covered.to < tax.basis.to ? `du ${frDate(tax.covered.from)} au ${frDate(tax.covered.to)}` : `depuis le ${frDate(tax.covered.from)}`}. Le bénéfice de ces ${pluriel(daysInPeriod(tax.covered), "jour")} est ramené à une année : taux fragile, à confirmer par l'expert-comptable.`,
             ]
           : []),
       ];
