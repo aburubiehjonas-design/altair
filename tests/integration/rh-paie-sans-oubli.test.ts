@@ -4,7 +4,7 @@ import { createEmployee } from "@/lib/services/team/team";
 import { createShift, validateShift } from "@/lib/services/team/planning";
 import { payrollMonth } from "@/lib/services/team/payroll";
 import { monthCloseView, yearCounters } from "@/lib/services/finance/month-close";
-import { inArray } from "drizzle-orm";
+import { eq, inArray } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
@@ -133,5 +133,41 @@ describe("audit RH 21/12 · paie sans oubli", () => {
     ]);
     const row = (await monthCloseView(A.ctx, est, "2026-12")).rows.find((x) => x.employeeId === zoe)!.values;
     expect(row.feries).toMatch(/^01\/01 .+ 2,00 \(après minuit, service du 31\/12\)$/);
+  });
+
+  it("extra prêté par un autre restaurant : son nom dans l'alerte des 60 jours, pas « Salarié » (C02-106)", async () => {
+    const companyId = (await db.select().from(schema.establishments).where(eq(schema.establishments.id, est)))[0]!
+      .companyId;
+    const host = (await createEstablishment(A.ctx, { companyId, name: "Bistrot Voisin" })).id;
+    const ana = (
+      await createEmployee(A.ctx, {
+        establishmentId: est,
+        team: "Salle",
+        firstName: "Ana",
+        birthName: "Fictif",
+        contract: {
+          kind: "extra",
+          startDate: "2026-10-01",
+          endDate: "2026-12-31",
+          position: "Extra",
+          hourlyRateGross: "13",
+        },
+      })
+    ).id;
+    const days = Array.from({ length: 52 }, (_, i) => new Date(Date.UTC(2026, 9, 1 + i)).toISOString().slice(0, 10));
+    await db.insert(schema.shifts).values(
+      days.map((date) => ({
+        organizationId: A.org.id,
+        establishmentId: host,
+        employeeId: ana,
+        team: "Salle",
+        date,
+        startTime: "18:00",
+        endTime: "22:00",
+        createdBy: A.ctx.userId,
+      })),
+    );
+    const check = (await monthCloseView(A.ctx, host, "2026-11")).checks.find((c) => c.key === "extras");
+    expect(check!.detail).toMatch(/^Ana Fictif 52 j/);
   });
 });

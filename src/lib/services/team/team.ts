@@ -850,13 +850,23 @@ async function assertNotSigned(dbx: DB, organizationId: string, contractId: stri
     );
 }
 
-/** Annule les demandes de signature encore en attente : le document envoyé ne correspond plus au contrat. */
-async function cancelPendingSignatures(tx: DB, organizationId: string, contractId: string) {
+/**
+ * Annule les demandes de signature encore en attente : le document envoyé ne correspond plus au contrat. Inscrit au journal de
+ * preuve de la demande ; renvoie le nombre de demandes annulées, pour dire à la direction qu'il faut renvoyer le document.
+ */
+export async function cancelPendingSignatures(
+  tx: Pick<DB, "update">,
+  organizationId: string,
+  contractId: string,
+): Promise<number> {
   const SR = schema.signatureRequests;
-  await tx
+  const event = { at: new Date().toISOString(), event: "annulation", ip: null, ua: null };
+  const rows = await tx
     .update(SR)
-    .set({ status: "annule", codeHash: null })
-    .where(and(eq(SR.organizationId, organizationId), eq(SR.contractId, contractId), eq(SR.status, "en_attente")));
+    .set({ status: "annule", codeHash: null, events: sql`${SR.events} || ${JSON.stringify([event])}::jsonb` })
+    .where(and(eq(SR.organizationId, organizationId), eq(SR.contractId, contractId), eq(SR.status, "en_attente")))
+    .returning({ id: SR.id });
+  return rows.length;
 }
 
 const dayBeforeIso = (d: string) => new Date(Date.parse(`${d}T00:00:00Z`) - 86_400_000).toISOString().slice(0, 10);
@@ -962,7 +972,7 @@ export async function correctContract(
           after: { contractId: c.id, endDate },
         });
       }
-      await cancelPendingSignatures(tx, ctx.organizationId, c.id);
+      const signaturesCancelled = await cancelPendingSignatures(tx, ctx.organizationId, c.id);
       await writeAudit(tx, {
         organizationId: ctx.organizationId,
         userId: ctx.userId,
@@ -974,7 +984,7 @@ export async function correctContract(
         after: row,
         reason,
       });
-      return row!;
+      return { ...row!, signaturesCancelled };
     })
     .then(async (r) => {
       await syncTeamsFromContracts(
