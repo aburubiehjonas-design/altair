@@ -1361,7 +1361,7 @@ export function timesheetDoc(
   p: Person,
   month: string,
   days: readonly TimesheetDay[],
-  info: { contractLabel: string | null; position: string | null },
+  info: { contractLabel: string | null; position: string | null; until?: string | null },
   now: Date,
 ): Block[] {
   return [
@@ -1373,7 +1373,7 @@ export function timesheetDoc(
       text: `${em.companyName} · ${em.establishmentName}${em.address ? `, ${em.address}` : ""}`,
       size: 9,
     },
-    ...timesheetBlocks(month, days, { contractLabel: info.contractLabel }),
+    ...timesheetBlocks(month, days, { contractLabel: info.contractLabel, until: info.until }),
     ...signatures(em, p, { hr: true, mention: "(« Relevé conforme »)", esign: esignNote(p, "relevé") }),
   ];
 }

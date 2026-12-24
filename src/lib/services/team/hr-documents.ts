@@ -30,7 +30,14 @@ import {
   warningDoc,
   workAttestationDoc,
 } from "@/lib/team/templates";
-import { categoryLabel, chainToday, contractChains, contractKindLabel, versionToday } from "@/lib/team/hr";
+import {
+  categoryLabel,
+  chainToday,
+  contractChains,
+  contractKindLabel,
+  versionInPeriod,
+  versionToday,
+} from "@/lib/team/hr";
 import { monthDays, timesheetDays } from "@/lib/team/timesheet";
 import {
   HR_DOC_INPUTS,
@@ -880,15 +887,19 @@ async function generate(
             ),
           ),
       ]);
-      const inMonth =
-        chain.versions.filter((v) => v.startDate <= to && (!v.endDate || v.endDate >= from)).at(-1) ?? current;
-      const contractLabel = `${contractKindLabel(inMonth.kind)}${inMonth.weeklyHours ? `, ${inMonth.weeklyHours.replace(/\.0+$/, "").replace(".", ",")} h par semaine` : ""}`;
+      // Contrat du mois demandé, même d'une embauche précédente (C02-073).
+      const inMonth = versionInPeriod(chains, from, to);
+      // Mois en cours : les services à venir ne sont pas des heures faites, le relevé signé s'arrête à aujourd'hui (C02-072).
+      const until = to > t ? t : null;
+      const contractLabel =
+        inMonth &&
+        `${contractKindLabel(inMonth.kind)}${inMonth.weeklyHours ? `, ${inMonth.weeklyHours.replace(/\.0+$/, "").replace(".", ",")} h par semaine` : ""}`;
       blocks = timesheetDoc(
         employer,
         person,
         month,
-        timesheetDays(month, shifts, events, absences),
-        { contractLabel, position: inMonth.position },
+        timesheetDays(month, shifts, events, absences).filter((d) => !until || d.date <= until),
+        { contractLabel, position: inMonth?.position ?? null, until },
         now,
       );
       titleSuffix = ` · ${month.split("-").reverse().join("/")}`;
