@@ -8,7 +8,7 @@
  */
 import { typedNumber } from "@/lib/format/nombre-saisi";
 import { isCalendarDay } from "@/lib/format/date-heure";
-import { and, asc, desc, eq, gte, inArray, isNull, lte, or } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, isNull, lte, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, canAccessEstablishment, type AccessContext } from "@/lib/auth/permissions";
@@ -444,6 +444,30 @@ export async function pendingAdvanceCount(ctx: AccessContext, establishmentId: s
       ),
     );
   return rows.length;
+}
+
+/** Demandes d'acompte en attente, par restaurant (accueil « À faire »). */
+export async function pendingAdvancesByPlace(
+  ctx: AccessContext,
+  establishmentIds: readonly string[],
+  dbx: DB = defaultDb,
+): Promise<{ establishmentId: string; n: number }[]> {
+  assertPermission(ctx, "team.sensitive");
+  const allowed = establishmentIds.filter((id) => canAccessEstablishment(ctx, id));
+  if (!allowed.length) return [];
+  const T = schema.payrollDeductions;
+  return dbx
+    .select({ establishmentId: T.establishmentId, n: sql<number>`count(*)::int` })
+    .from(T)
+    .where(
+      and(
+        eq(T.organizationId, ctx.organizationId),
+        inArray(T.establishmentId, allowed),
+        eq(T.kind, "acompte"),
+        eq(T.status, "demande"),
+      ),
+    )
+    .groupBy(T.establishmentId);
 }
 
 /** Acomptes et saisies d'un établissement : demandes en attente, puis lignes actives sur `monthIso` ou à venir. */

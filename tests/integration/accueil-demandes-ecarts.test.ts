@@ -1,0 +1,117 @@
+/** Audit 360°, chantier 08, tour 11 : rappels de produits, écarts et demandes de l'équipe dans « À faire ». Données fictives. */
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { eq } from "drizzle-orm";
+import { db, pool, schema } from "@/lib/db/pool";
+import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
+import { createCompany, createEstablishment } from "@/lib/services/account/structure";
+import { createEmployee } from "@/lib/services/team/team";
+import { pendingAbsenceRequests } from "@/lib/services/team/employee-space";
+import { pendingAdvancesByPlace } from "@/lib/services/team/payroll-deductions";
+import { openGaps } from "@/lib/services/haccp/haccp-corrective";
+import { homeTodo } from "@/lib/services/steering/home-todo";
+import { makeTenant, resetTestDatabase } from "./helpers";
+
+const now = new Date("2026-12-23T10:00:00Z");
+type Tenant = Awaited<ReturnType<typeof makeTenant>>;
+let A: Tenant, B: Tenant;
+let est: string, estB: string;
+
+const gap = (t: Tenant, establishmentId: string, source: string, title: string, extra = {}) =>
+  db
+    .insert(schema.haccpCorrectiveActions)
+    .values({ organizationId: t.ctx.organizationId, establishmentId, source, title, detectedAt: now, ...extra });
+
+async function team(t: Tenant, establishmentId: string) {
+  const e = await createEmployee(t.ctx, {
+    establishmentId,
+    team: "Salle",
+    firstName: "Lina",
+    birthName: "Exemple",
+    contract: { kind: "cdi", startDate: "2026-01-05", position: "Serveur", weeklyHours: "35", hourlyRateGross: "13" },
+  });
+  await db.insert(schema.absenceRequests).values({
+    organizationId: t.ctx.organizationId,
+    employeeId: e.id,
+    kind: "maladie",
+    startDate: "2027-01-04",
+    endDate: "2027-01-06",
+    createdBy: t.ctx.userId,
+  });
+  await db.insert(schema.payrollDeductions).values({
+    organizationId: t.ctx.organizationId,
+    establishmentId,
+    employeeId: e.id,
+    kind: "acompte",
+    monthFrom: "2026-12",
+    monthTo: "2026-12",
+    amount: "150.00",
+  });
+}
+
+beforeAll(async () => {
+  await resetTestDatabase();
+  const make = async (name: string) => {
+    const t = await makeTenant(name);
+    const co = await createCompany(t.ctx, { legalName: `${name} SAS` });
+    return { t, id: (await createEstablishment(t.ctx, { companyId: co.id, name })).id };
+  };
+  ({ t: A, id: est } = await make("Accueil Fictif"));
+  ({ t: B, id: estB } = await make("Voisin"));
+  await gap(A, est, "rappel_produit", "Rappel produit (concerné) : Comté · Fromagerie Fictive");
+  await gap(A, est, "releves_manquants", "Relevés manquants le 22/12");
+  await gap(A, est, "nettoyage_manquant", "Déjà traité", {
+    closedAt: now,
+    closedBy: A.ctx.userId,
+    actionTaken: "Nettoyage refait",
+  });
+  await gap(B, estB, "rappel_produit", "Rappel produit (concerné) : Produit du voisin");
+  await team(A, est);
+  await team(B, estB);
+});
+afterAll(async () => {
+  await pool.end();
+});
+
+describe("« À faire » reprend ce que les modules attendent", () => {
+  it("un produit rappelé passe en premier, avec les écarts ouverts et les demandes, sans rien du voisin", async () => {
+    const { tasks, failed } = await homeTodo(A.ctx, ["haccp", "rh"], now);
+    expect(failed).toEqual([]);
+    expect(tasks[0]).toMatchObject({
+      title: "Produit rappelé : ne pas servir",
+      detail: "Comté · Fromagerie Fictive",
+      level: "urgent",
+      href: `/haccp/rappels?e=${est}`,
+    });
+    const by = (key: string) => tasks.find((t) => t.key.startsWith(key));
+    expect(by("haccp-ecarts")).toMatchObject({ title: "Écart d'hygiène à traiter", level: "semaine" });
+    expect(by("rh-demandes-absence")).toMatchObject({
+      title: "Demande d'absence : Lina Exemple",
+      detail: "du 04/01/2027 au 06/01/2027",
+      href: "/equipe/demandes",
+    });
+    expect(by("rh-acomptes")).toMatchObject({ title: "Demande d'acompte", href: expect.stringContaining(est) });
+    // Ni le motif de l'absence, ni le montant demandé, ni les données du voisin.
+    expect(JSON.stringify(tasks)).not.toMatch(/maladie|150|voisin/i);
+  });
+
+  it("disparaît une fois la demande décidée", async () => {
+    await db
+      .update(schema.payrollDeductions)
+      .set({ status: "refuse" })
+      .where(eq(schema.payrollDeductions.establishmentId, est));
+    const { tasks } = await homeTodo(A.ctx, ["haccp", "rh"], now);
+    expect(tasks.some((t) => t.key.startsWith("rh-acomptes"))).toBe(false);
+    // La comptabilité ne lit de l'équipe que les acomptes : on ne lui dit pas que « RH est à jour ».
+    const accountant = await homeTodo({ ...A.ctx, role: "accountant" }, ["rh"], now);
+    expect(accountant.covered).not.toContain("rh");
+  });
+
+  it("isole les organisations et exige les droits de chaque module", async () => {
+    expect(await openGaps(A.ctx, [estB])).toEqual([]);
+    expect(await pendingAbsenceRequests(A.ctx, [estB])).toEqual([]);
+    expect(await pendingAdvancesByPlace(A.ctx, [estB])).toEqual([]);
+    const staff: AccessContext = { ...A.ctx, role: "staff" };
+    await expect(pendingAbsenceRequests(staff, [est])).rejects.toBeInstanceOf(PermissionDeniedError);
+    await expect(pendingAdvancesByPlace(staff, [est])).rejects.toBeInstanceOf(PermissionDeniedError);
+  });
+});
