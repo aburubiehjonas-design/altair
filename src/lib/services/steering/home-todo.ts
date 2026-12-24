@@ -13,6 +13,7 @@ import { todayParis } from "@/lib/web/scope";
 import { defaultCloseMonth, monthLabel } from "@/lib/team/month-close";
 import {
   dayMoment,
+  fromDeliveries,
   fromDueDocuments,
   fromHaccpNow,
   fromWatchItem,
@@ -156,28 +157,10 @@ export async function homeTodo(
     // Plus de rappel « Commander <fournisseur> » (Jonas 15/12/2026 : « on sait ce qu'on doit commander et quand »).
     jobs.push(
       safe("achats", "receptions", async () =>
-        (await receptionsByDate(ctx, ids, now)).days
-          .flatMap((d) => d.orders)
-          .filter((o) => o.state === "en_retard" || o.state === "aujourdhui")
-          .map((o) => ({
-            key: `achats-recevoir-${o.id}`,
-            module: "achats" as const,
-            level: "semaine" as const,
-            title: `Recevoir ${o.supplierName}`,
-            detail: [
-              o.state === "en_retard"
-                ? `attendue le ${o.expectedDate.split("-").reverse().join("/")}`
-                : "attendue aujourd'hui",
-              where(o.establishmentName),
-            ]
-              .filter(Boolean)
-              .join(" · "),
-            date: o.expectedDate,
-            amount: o.totalHt,
-            minutes: 5,
-            href: `/achats/commandes/${o.id}#reception`,
-            action: "Recevoir",
-          })),
+        fromDeliveries(
+          (await receptionsByDate(ctx, ids, now)).days.flatMap((d) => d.orders),
+          (o) => where(o.establishmentName),
+        ),
       ),
     );
     jobs.push(

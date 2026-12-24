@@ -5,8 +5,12 @@
 **24/12/2026 (v0.1041)** : AltairPDF : scans lourds et longs documents dix fois plus rapides, « Caviarder » dit les mots non trouvés, réglages impossibles refusés.
 **24/12/2026 (v0.1043)** : Aide, audit 360°, lot 6 : recherche dans l'aide des salariés, arrêt maladie expliqué, droit manquant dit clairement.
 **24/12/2026 (v0.1042)** : Aide, audit 360°, lot 5 : 18 guides de plus (153 au total), recherche réglée sur 248 questions tapées vite.
+**24/12/2026 (v0.1056)** : HACCP, audit 360°, tours 6 et 7 : alertes intoxication, rappels, laboratoire et sondes qui n'oublient plus rien.
+**24/12/2026 (v0.1057)** : Sécurité (audit 360°, chantier 13, tour 7) : une adresse, un prix ou un fichier fabriqués pour occuper le serveur sont refusés aussitôt.
+
 **24/12/2026 (v0.1036)** : Achats (audit 360°, tour 7) : « Compter en litres » convertit prix, seuils, recettes et cartons.
 
+**24/12/2026 (v0.1052)** : cybersécurité, tour 6 : pas de faux lien dans les e-mails de réservation, et un journal technique sans donnée personnelle.
 **24/12/2026 (v0.1011)** : Achats (audit 360°, tours 4 et 5) : dates impossibles refusées (inventaire, facture, réception), gros imports d'inventaire sans ralentir le site, franco en litres gardé ; commandes oubliées, reste à livrer et prix à venir justes.
 **24/12/2026 (v0.1014)** : Google : fiche changée ou compte déconnecté pendant une lecture, avis réécrit par le client, alerte si l'accès s'arrête, anciens avis deux fois plus vite.
 **24/12/2026 (v0.1016)** : Registre de sécurité (audit 360°, chantier 06, tour 4) : le rapport de chaque année y entre tout seul, un défaut reste signalé jusqu'au contrôle conforme.

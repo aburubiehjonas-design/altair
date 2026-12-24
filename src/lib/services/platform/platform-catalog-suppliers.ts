@@ -15,6 +15,7 @@
  *   puis la fiche est archivée chez les abonnés qui n'ont ni commande ni facture ni autre prix chez lui.
  * - Masquer : plus proposé aux nouveaux abonnés.
  */
+import { estAdresseMail } from "@/lib/format/adresse-mail";
 import { typedNumber } from "@/lib/format/nombre-saisi";
 import { and, asc, eq, inArray, isNull, ne, sql } from "drizzle-orm";
 import { z } from "zod";
@@ -92,13 +93,12 @@ const amount = (label: string) =>
     .nullable()
     .transform((v) => (v === undefined || v === null || v === "" ? null : typedNumber(String(v))))
     .refine((v) => v === null || /^\d{1,9}(\.\d{1,2})?$/.test(v), `${label} invalide (ex. 150)`);
-const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 export const catalogSupplierSchema = z
   .object({
     name: z.string().trim().min(2, "Nom du fournisseur obligatoire").max(120),
     family: optText(60),
     defaultCategory: z.enum(CATALOG_CATEGORIES).default("food"),
-    email: optText(200).refine((v) => v === null || EMAIL.test(v), "E-mail invalide"),
+    email: optText(200).refine((v) => v === null || estAdresseMail(v), "E-mail invalide"),
     orderEmail: z
       .string()
       .trim()
@@ -117,7 +117,7 @@ export const catalogSupplierSchema = z
           : null,
       )
       .refine(
-        (v) => v === null || (v.split(", ").length <= 5 && v.split(", ").every((x) => EMAIL.test(x))),
+        (v) => v === null || (v.split(", ").length <= 5 && v.split(", ").every((x) => estAdresseMail(x))),
         "E-mails des commandes invalides (5 au plus, séparés par une virgule)",
       ),
     phone: optText(30),

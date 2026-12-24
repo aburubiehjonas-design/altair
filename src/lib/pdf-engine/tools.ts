@@ -46,7 +46,7 @@ import {
 import { EDIT_COLORS, parseEdits, shownSize, toPdfPoint, type Edit } from "./annotate";
 import { alignShift, docFonts, encodeWith, fontVerdict, textFreeCopy, textWidth, type FontVerdict } from "./text-edit";
 import { checkFinancialText, type FinanceReport } from "./finance-check";
-import { PdfEngineError, oneJobAtATime, qpdfArgFile, reportStep, runEngine, withWorkDir } from "./exec";
+import { PdfEngineError, oneJobAtATime, qpdfArgFile, qpdfJobFile, reportStep, runEngine, withWorkDir } from "./exec";
 import { addNote, changeImages, dropImages, fillFields, type ImageChange } from "./page-objects";
 import { fullPagePlacement, pageView } from "./geometry";
 import {
@@ -1250,17 +1250,12 @@ async function encryptTo(dir: string, src: string, out: string, user: string, ow
   const print = optBool(o, "impression", true) ? "full" : "none";
   const extract = optBool(o, "copie", false) ? "y" : "n";
   const modify = optBool(o, "modification", false) ? "all" : "none";
-  const args = await qpdfArgFile(dir, [
-    "--encrypt",
-    user,
-    owner,
-    "256",
-    `--print=${print}`,
-    `--extract=${extract}`,
-    `--modify=${modify}`,
-    "--",
-  ]);
-  await qpdfOk(dir, [src, args, out], "Protection");
+  const job = await qpdfJobFile(dir, {
+    inputFile: src,
+    outputFile: out,
+    encrypt: { userPassword: user, ownerPassword: owner, "256bit": { print, extract, modify } },
+  });
+  await qpdfOk(dir, [job], "Protection");
 }
 
 async function proteger(dir: string, inputs: InputFile[], o: Opts): Promise<ToolRun> {

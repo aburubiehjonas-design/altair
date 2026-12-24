@@ -345,7 +345,7 @@ export async function recallOverview(
     .from(RC)
     .where(and(...where))
     .orderBy(desc(RC.publishedAt))
-    .limit(500);
+    .limit(2000);
   const [state] = await dbx.select().from(schema.contextSources).where(eq(schema.contextSources.source, SOURCE));
   const [cnt] = await dbx
     .select({ n: sql<number>`count(*)::int` })
@@ -411,8 +411,9 @@ export async function openRecallAlerts(
         isNull(CA.closedAt),
       ),
     )
+    // Tous les rappels ouverts (C01-073) : au-delà de 20, un rappel certain mais ancien passait derrière des « à vérifier ».
     .orderBy(desc(CA.detectedAt))
-    .limit(20);
+    .limit(2000);
   const rank = { certain: 0, probable: 1, a_verifier: 2 } as const;
   return rows
     .map((r) => ({
