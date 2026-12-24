@@ -68,6 +68,9 @@ export default async function parcours({ browser, step, loginAs }) {
     // Audit 360° (chantier 08, tour 4) : une recherche sans résultat le dit ; la ligne choisie aux flèches reste visible.
     await box.getByRole("combobox").fill("zzqx");
     await box.locator("[data-quick-notice]").filter({ hasText: "Aucun résultat" }).waitFor();
+    // Tour 8 : une faute de frappe propose le mot connu le plus proche.
+    await box.getByRole("combobox").fill("buerre");
+    await box.locator('[data-quick-row="all"]').filter({ hasText: "Vouliez-vous dire « beurre »" }).waitFor();
     await box.getByRole("combobox").fill("de");
     await box.locator('[data-quick-row="result"]').first().waitFor();
     for (let i = 0; i < 14; i++) await d.page.keyboard.press("ArrowDown");

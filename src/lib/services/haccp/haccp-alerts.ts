@@ -13,10 +13,11 @@ import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { requireEstablishment } from "@/lib/services/core/scope";
-import { alertDetail, lotKey, RECALL_STEPS, TIAC_STEPS } from "@/lib/haccp/alerts";
+import { alertDetail, listeCourte, lotKey, RECALL_STEPS, TIAC_STEPS } from "@/lib/haccp/alerts";
 import { openCorrectiveActionTx } from "@/lib/services/haccp/haccp-corrective";
 import { dispatchNotification, membersWith } from "@/lib/services/core/notification-center";
 import { searchLot } from "@/lib/services/haccp/haccp-lot-search";
+import { serviceDay } from "@/lib/haccp/service-time";
 import { HaccpError } from "@/lib/haccp/errors";
 import { isCalendarDay } from "@/lib/format/date-heure";
 import { pluriel } from "@/lib/format/pluriel";
@@ -119,10 +120,10 @@ export async function startSupplierRecall(
     const out: { establishmentId: string; establishmentName: string; actionId: string }[] = [];
     for (const e of targets) {
       const s = perSite(e.id);
-      const preps = s.preparations.map((p) => `${p.productLabel} (${p.lotNumber})`).join(", ");
+      const preps = listeCourte(s.preparations.map((p) => `${p.productLabel} (${p.lotNumber})`));
       const lines = [
         `${data.product}, lot ${data.lot}${data.supplier ? `, fournisseur ${data.supplier}` : ""}${data.reason ? ` : ${data.reason}` : ""}.`,
-        `Trouvé ici : ${pluriel(s.receptions, "livraison")}, ${pluriel(s.labels, "étiquette")}, ${pluriel(s.lots, "lot")} en stock, ${pluriel(s.preparations.length, "préparation")}${preps ? ` : ${preps}`.slice(0, 300) : ""}.`,
+        `Trouvé ici : ${pluriel(s.receptions, "livraison")}, ${pluriel(s.labels, "étiquette")}, ${pluriel(s.lots, "lot")} en stock, ${pluriel(s.preparations.length, "préparation")}${preps ? ` : ${preps}` : ""}.`,
         ...(found.incomplete
           ? ["Recherche incomplète : trop de résultats pour ce n° de lot. Vérifiez aussi les registres à la main."]
           : []),
@@ -209,16 +210,19 @@ export async function startTiacSuspicion(
         lt(K.producedAt, to),
       ),
     )
-    .orderBy(asc(K.producedAt))
-    .limit(200);
-  const witnesses = labels.filter((l) => l.kind === "temoin");
+    // Sans plafond (C01-072) : cinq jours d'un seul site ; à 200, les étiquettes du jour du repas disparaissaient.
+    .orderBy(asc(K.producedAt));
+  // Les plats témoins du jour du repas d'abord : ce sont eux que l'enquête demande.
+  const mealDay = (l: { producedAt: Date }) => serviceDay(new Date(l.producedAt)) === data.mealDate;
+  const temoins = labels.filter((l) => l.kind === "temoin");
+  const witnesses = [...temoins.filter(mealDay), ...temoins.filter((l) => !mealDay(l))];
   const productions = labels.filter((l) => l.kind === "production");
   const sick = data.sickCount === null ? null : pluriel(data.sickCount, "malade signalé");
   const lines = [
     `Repas du ${frDay(data.mealDate)} : ${data.dishes}.`,
     `${sick ?? "Nombre de malades non renseigné"}${data.symptoms ? `, symptômes : ${data.symptoms}` : ""}.`,
     witnesses.length
-      ? `Plats témoins : ${witnesses.map((w) => `${w.productLabel} (${w.lotNumber})`).join(", ")}.`.slice(0, 300)
+      ? `${pluriel(witnesses.length, "plat témoin", "plats témoins")} : ${listeCourte(witnesses.map((w) => `${w.productLabel} (${w.lotNumber})`))}.`
       : "Aucun plat témoin étiqueté dans ALTAIR pour ces jours.",
   ];
   const title = `Suspicion d'intoxication (TIAC) : repas du ${frDay(data.mealDate)}`;

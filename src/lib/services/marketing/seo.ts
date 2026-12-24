@@ -43,7 +43,10 @@ const url = z
   .string()
   .trim()
   .max(300, "Lien trop long")
-  .refine((v) => v === "" || /^https:\/\/[^\s]+\.[^\s]+$/i.test(v), "Lien invalide (il doit commencer par https://)");
+  .refine(
+    (v) => v === "" || (v.length <= 300 && /^https:\/\/[^\s]+\.[^\s]+$/i.test(v)),
+    "Lien invalide (il doit commencer par https://)",
+  );
 const list = (max: number, each: number, label: string) =>
   z
     .string()

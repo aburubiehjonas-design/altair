@@ -58,7 +58,7 @@ export default async function ThermometersPage({
   const [list, checks, preparers] = est
     ? await Promise.all([
         listThermometers(s.ctx, est.id),
-        listThermometerChecks(s.ctx, [est.id], { from, to: today }, { limit: 200 }),
+        listThermometerChecks(s.ctx, [est.id], { from, to: today }, { limit: 2000 }),
         canRecord ? labelPreparers(s.ctx, est.id, today) : [],
       ])
     : [[], [], []];

@@ -4,6 +4,7 @@
  * une activité constatée ou un passage en retard ouvre une action corrective HACCP et prévient les responsables.
  * Rien ici n'est une obligation réglementaire chiffrée : la fréquence est celle du contrat (« à valider par un professionnel », K-060).
  */
+import { estAdresseMail } from "@/lib/format/adresse-mail";
 import { randomBytes } from "node:crypto";
 import { and, asc, desc, eq, gte, inArray, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
@@ -80,7 +81,7 @@ export const contractSchema = z
       .optional()
       .nullable()
       .transform((v) => v || null)
-      .refine((v) => v === null || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v), "E-mail invalide"),
+      .refine((v) => v === null || estAdresseMail(v, 160), "E-mail invalide"),
     startsOn: optDay,
     endsOn: optDay,
     visitsPerYear: z
@@ -247,6 +248,19 @@ async function docTarget(ctx: AccessContext, kind: PestDocKind, id: string, dbx:
   return { establishmentId: v.est, contractId: null, visitId: id };
 }
 
+/** Fichiers relus avant toute écriture : un refus après l'enregistrement ferait saisir le passage deux fois (C01-077). */
+export function checkPestFiles(files: PestDocFile[]) {
+  const list = files.filter((f) => f.bytes.length > 0);
+  if (!list.length) throw new HaccpError("Choisissez au moins un fichier.");
+  if (list.length > MAX_PEST_DOCS) throw new HaccpError(`${MAX_PEST_DOCS} fichiers au maximum.`);
+  return list.map((f) => {
+    if (f.bytes.length > MAX_PLAN_BYTES) throw new HaccpError("Fichier trop lourd : 5 Mo au maximum.");
+    const mime = sniffMime(f.bytes);
+    if (!mime || !PLAN_MIME.includes(mime)) throw new HaccpError("Photo (JPEG, PNG, WebP) ou PDF seulement.");
+    return { ...f, mime };
+  });
+}
+
 /** Joindre un ou plusieurs fichiers (photo ou PDF, 5 Mo chacun) au contrat ou à un passage. Type lu dans le fichier, pas dans son nom. */
 export async function addPestDocuments(
   ctx: AccessContext,
@@ -256,14 +270,7 @@ export async function addPestDocuments(
   dbx: DB = defaultDb,
 ) {
   const t = await docTarget(ctx, kind, targetId, dbx);
-  const list = files.filter((f) => f.bytes.length > 0);
-  if (!list.length) throw new HaccpError("Choisissez au moins un fichier.");
-  const checked = list.map((f) => {
-    if (f.bytes.length > MAX_PLAN_BYTES) throw new HaccpError("Fichier trop lourd : 5 Mo au maximum.");
-    const mime = sniffMime(f.bytes);
-    if (!mime || !PLAN_MIME.includes(mime)) throw new HaccpError("Photo (JPEG, PNG, WebP) ou PDF seulement.");
-    return { ...f, mime };
-  });
+  const checked = checkPestFiles(files);
   return dbx.transaction(async (tx) => {
     const owner = kind === "contrat" ? eq(D.contractId, targetId) : eq(D.visitId, targetId);
     const [{ n }] = (await tx

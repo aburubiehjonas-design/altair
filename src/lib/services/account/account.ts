@@ -1,3 +1,4 @@
+import { estAdresseMail } from "@/lib/format/adresse-mail";
 import { mfaAvailableFor } from "@/lib/auth/permissions";
 /**
  * Sécurité du compte de l'utilisateur connecté : mot de passe, double authentification (TOTP),
@@ -177,8 +178,7 @@ async function changeLoginUnscoped(
   const u = await loadUser(userId, dbx);
   await requireCurrentPassword(u, input.current, dbx);
   const email = input.email.trim().toLowerCase();
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 200)
-    throw new AccountError("Adresse e-mail invalide.");
+  if (!estAdresseMail(email)) throw new AccountError("Adresse e-mail invalide.");
   const username = input.username.trim().toLowerCase();
   if (username && !USERNAME_RE.test(username))
     throw new AccountError(

@@ -7,6 +7,7 @@
  * - une ligne sans date lisible, ou datée dans le futur, n'est pas importée, elle est comptée et montrée ;
  * - une colonne non reconnue n'est pas perdue : son contenu est ajouté au détail de la ligne.
  */
+import { contenuDe } from "@/lib/files/balises";
 import { D } from "@/lib/finance";
 import { DomainError } from "@/lib/errors";
 import { formatTemperature } from "@/lib/haccp/rules";
@@ -243,17 +244,20 @@ export function parseConform(raw: string): boolean | null {
 
 /** « 2 Oui 0 Non 0 Non évalué » → non conforme au premier « Non », conforme si tout est « Oui », sinon non indiqué. */
 export function checklistConform(raw: string): boolean | null {
-  const n = (re: RegExp) => Number(re.exec(raw)?.[1] ?? 0);
+  const court = raw.slice(0, 200);
+  const n = (re: RegExp) => Number(re.exec(court)?.[1] ?? 0);
   if (n(/(\d+)\s*(?:[^\w\s]\s*)?non(?!\s*[ée]valu)/i) > 0) return false;
   return n(/(\d+)\s*(?:[^\w\s]\s*)?oui/i) > 0 && n(/(\d+)\s*(?:[^\w\s]\s*)?non\s*[ée]valu/i) === 0 ? true : null;
 }
 
 /** Plage de l'équipement : « Frigo [0.00°C->4.00°C] » → « Frigo (0 °C à 4 °C) ». */
 const equipmentType = (raw: string) =>
-  raw.replace(
-    /\[\s*([-+\d.,]+)\s*°?C?\s*->\s*([-+\d.,]+)\s*°?C?\s*\]/i,
-    (_, a: string, b: string) => `(${temperatureText(a)} à ${temperatureText(b)})`,
-  );
+  raw
+    .slice(0, 500)
+    .replace(
+      /\[\s*([-+\d.,]+)\s*°?C?\s*->\s*([-+\d.,]+)\s*°?C?\s*\]/i,
+      (_, a: string, b: string) => `(${temperatureText(a)} à ${temperatureText(b)})`,
+    );
 
 const cut = (s: string, n: number) => (s.length > n ? `${s.slice(0, n - 1)}…` : s);
 
@@ -480,7 +484,7 @@ export const unescapeMarkup = (s: string) =>
     return n > 0 && n <= 0x10ffff ? String.fromCodePoint(n) : whole;
   });
 const strip = (s: string) =>
-  unescapeMarkup(s.replace(/<br\s*\/?>/gi, " ").replace(/<[^>]*>/g, " "))
+  unescapeMarkup(s.replace(/<br\s*\/?>/gi, " ").replace(/<[^<>]*>/g, " "))
     .replace(/\s+/g, " ")
     .trim();
 
@@ -500,7 +504,7 @@ export function readMarkupTable(text: string): ImportTable[] {
             for (const part of row.split(/<Cell\b/i).slice(1)) {
               const idx = Number(/^[^>]*ss:Index="(\d+)"/i.exec(part)?.[1] ?? 0);
               if (idx > cells.length + 1 && idx <= 200) while (cells.length < idx - 1) cells.push("");
-              const data = /<(?:ss:)?Data\b[^>]*>([^]*?)<\/(?:ss:)?Data>/i.exec(part)?.[1] ?? "";
+              const data = contenuDe(part, "Data", true) ?? "";
               cells.push(strip(data));
             }
             return cells;
