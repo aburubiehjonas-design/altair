@@ -8,6 +8,7 @@ import { beforeAll, describe, expect, it, vi } from "vitest";
 import { db, type DB } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { queryPurchaseLines } from "@/lib/services/finance/expenses";
+import { loadOperatingInputs, operatingResultFromInputs } from "@/lib/services/steering/reporting";
 import { hourBankBalances } from "@/lib/services/team/hour-bank";
 import { payrollCostInputs } from "@/lib/services/team/payroll-cost";
 import { createEmployee } from "@/lib/services/team/team";
@@ -141,6 +142,28 @@ describe("masse salariale d'une année", () => {
     expect((await payrollCostInputs(B.ctx, [est], YEAR)).days).toEqual([]);
     expect((await payrollCostInputs(B.ctx, [estB], YEAR)).days).toEqual([]);
     expect((await lire()).days.length).toBeGreaterThan(0);
+  });
+});
+
+describe("résultat d'une année, montant seul (taux d'impôt de Bénéfice)", () => {
+  const montants = async () => {
+    const inp = await loadOperatingInputs(A.ctx, [est], YEAR);
+    const v = (p: typeof YEAR, amountOnly: boolean) =>
+      operatingResultFromInputs(inp, p, [est], false, { amountOnly }).payrollChargesHt.value;
+    const mars = { from: "2026-03-01", to: "2026-03-31" };
+    // Deux fois : le second passage relit la masse salariale déjà calculée.
+    for (const p of [YEAR, mars, YEAR, mars]) expect(v(p, true)).toBe(v(p, false));
+    return v(YEAR, true);
+  };
+
+  it("égal au calcul complet, et suit une modification de shift", async () => {
+    await run(sql`UPDATE payroll_parameters SET employer_charge_pct = 40`);
+    const avant = await montants();
+    expect(avant).not.toBeNull();
+    expect(await montants()).toBe(avant);
+    await run(sql`UPDATE shifts SET actual_end = '17:00' WHERE establishment_id = ${est2}`);
+    await run(sql`UPDATE shifts SET end_time = '17:00' WHERE employee_id = ${lea} AND establishment_id = ${est}`);
+    expect(await montants()).not.toBe(avant);
   });
 });
 

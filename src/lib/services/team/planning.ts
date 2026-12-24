@@ -78,7 +78,7 @@ import { assertPeriodOpen } from "@/lib/services/finance/period-guard";
 import { DomainError } from "@/lib/errors";
 import { currentWorkPermit, employeeWorkPermits } from "@/lib/team/work-permits";
 import { rankReplacements, type ReplacementCandidate } from "@/lib/team/replacement";
-import { isCalendarDay } from "@/lib/format/date-heure";
+import { isCalendarDay, jourParis } from "@/lib/format/date-heure";
 
 export class PlanningError extends DomainError {}
 type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
@@ -1473,7 +1473,7 @@ export async function whoWorks(ctx: AccessContext, establishmentIds: string[], d
 
 /* ───────────── Étape 3 : heures réelles, budget, productivité ───────────── */
 
-const todayParis = () => new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" });
+const todayParis = () => jourParis();
 
 export const validationSchema = z.object({
   noShow: z
