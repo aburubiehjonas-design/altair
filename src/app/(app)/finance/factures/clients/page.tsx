@@ -112,6 +112,9 @@ export default async function SalesInvoicesPage({
                     <p className="truncate text-xs text-muted">
                       {r.number ? `${r.number} · ` : ""}
                       {day(r.date)}
+                      {r.paymentStatus === "partial"
+                        ? ` · ${r.remaining ? `reste ${formatEUR(Money.of(r.remaining))}` : "payée en partie, reste inconnu"}`
+                        : ""}
                       {r.label ? ` · ${r.label}` : ""}
                     </p>
                   </div>
