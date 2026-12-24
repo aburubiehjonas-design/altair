@@ -270,4 +270,24 @@ describe("alertes réglées", () => {
     await runHaccpLateAlerts(at("10:20"));
     expect(await unread()).toEqual(["13"]);
   });
+
+  it("HACCP en retard : le nouveau rappel dit tout ce qui reste et remplace le précédent du jour", async () => {
+    await db.delete(N);
+    const day = "2026-12-15";
+    const at = (h: string) => new Date(`${day}T${h}:00Z`);
+    await db.update(schema.haccpDaySettings).set({ alertAfterMinutes: 15 });
+    for (const [name, dueBy] of [
+      ["Midi", "13:00"],
+      ["Après-midi", "16:00"],
+    ] as const)
+      await saveChecklistTemplate(A.ctx, null, { establishmentId: est, name, items: ["Lavabo"], dueBy });
+    await db.update(schema.checklistTemplates).set({ createdAt: new Date("2026-12-01") });
+    expect((await runHaccpLateAlerts(at("12:20"))).sent).toBe(1);
+    expect(await unread()).toEqual(["HACCP en retard à Bistrot du Port : Midi"]);
+    await db.update(N).set({ createdAt: at("12:20") });
+    expect((await runHaccpLateAlerts(at("15:20"))).sent).toBe(1);
+    expect(await unread()).toEqual(["HACCP en retard à Bistrot du Port : Après-midi et 1 autre"]);
+    const all = await db.select({ body: N.body }).from(N);
+    expect(all.map((x) => x.body).sort()).toEqual(["Après-midi (16 h 00) · Midi (13 h 00)", "Midi (13 h 00)"]);
+  });
 });
