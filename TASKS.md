@@ -199,7 +199,6 @@
 - [x] Audit 360° chantier 10, vitesse, lot 1 (v0.914) : Pré-bilan, Bénéfice, Mon argent, Fin de mois, bande d'heures et planning plus rapides, contenu de 292 pages inchangé.
 - [x] Audit 360°, chantier 11, lot 23 (v0.1356) : au téléphone, les résultats d'une recherche ne sont plus sous le clavier (35 champs essayés) ; une commande dit quand aucun produit ne correspond.
 - [x] Audit 360°, chantier 11, lots 25 et 26 (v0.1396) : restaurant sans donnée, plus de faux « 0,00 € » dans Groupes ; au téléphone, le champ suivant n'est plus caché sous la barre du bas (6 980 éléments essayés).
-- [x] Audit 360°, chantier 11, lot 23 (v0.1378) : au téléphone, les résultats d'une recherche ne sont plus sous le clavier (35 champs essayés) ; une commande dit quand aucun produit ne correspond.
 - [x] Audit 360°, chantier 11, lot 22 (v0.1328) : l'onglet, le filtre ou le restaurant choisi est annoncé aux lecteurs d'écran (482 choix essayés, 81 muets avant, 0 après).
 - [x] Audit 360°, chantier 11, lot 21 (v0.1294) : changer de restaurant garde la période, l'onglet et le filtre (429 filtres essayés sur 543 pages).
 - [x] Audit 360°, chantier 11, lot 19 (v0.1260) : au téléphone, la réponse d'un formulaire n'est plus cachée sous la barre du bas (329 formulaires envoyés, 11 réponses cachées avant, 0 après).
@@ -1692,7 +1691,6 @@
 - [x] Réglages : fiches gardées nommées et libérées avec confirmation, archive complète rangée en français (C07-061 et C07-062, v0.1296)
 - [x] Réglages : titres de colonnes de l'archive complète en français (C07-063, v0.1330)
 - [x] Réglages : invitation expirée visible, type de restaurant bien écrit (C07-064 et C07-065, v0.1363)
-- [x] Réglages : invitation expirée visible, type de restaurant bien écrit (C07-064 et C07-065, v0.1381)
 - [x] Réglages : lien d'invitation annulé pour de bon, invitations en attente en haut de la liste (C07-066 à C07-069, v0.1391)
 
 ## Mon compte, audit 360° chantier 18 (v0.908, 23/12/2026)
@@ -1759,7 +1757,6 @@
 - [x] Tour 37 (v0.1374) : « par an », « par mois » et « à la fin de l'année » dans IA.LTAIR (C19-167, C19-168).
 - [x] Tour 39 (v0.1381) : week-ends comparés entre eux, durée sans vente, coût d'un serveur, seuil (C19-171..174).
 - [x] Tour 40 (v0.1392) : comparaisons de quelques jours et N-1 identiques entre pages et IA.LTAIR (C19-175, C19-176).
-- [x] Tour 39 (v0.1431) : week-ends comparés entre eux, durée sans vente, coût d'un serveur, seuil (C19-171..174).
 - [x] Tour 32 (v0.1351) : prévision après une ouverture exceptionnelle, « CA prévu » et ventes en retard dans IA.LTAIR, couverts identifiés sur les mêmes jours (C19-150 à C19-153).
 - [x] Tour 38 (v0.1378) : classement des restaurants et part des espèces dans IA.LTAIR (C19-169, C19-170).
 - [x] Tour 33 (v0.1351) : jour de fermeture changé depuis l'an dernier, « bénéfice prévu » d'IA.LTAIR arrêté à aujourd'hui et dit (C19-154, C19-155).
