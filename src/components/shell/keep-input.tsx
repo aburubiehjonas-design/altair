@@ -290,6 +290,8 @@ export function KeepInput({
       const form = trouverFormulaire(s, document);
       if (!form) return false;
       oublier();
+      // Téléphone lent : la personne écrit déjà dans le formulaire, son nouveau texte passe avant l'ancien.
+      if (touche.current?.form === form) return true;
       remettreSaisie(form, sansDatesDeLaVeille(s, Date.now()));
       showToast("Votre saisie est retrouvée. Vérifiez-la, puis enregistrez.");
       return true;
