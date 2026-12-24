@@ -7,10 +7,11 @@ import Link from "next/link";
 import type { Metadata } from "next";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
+import { revenueSplit } from "@/lib/services/team/my-money";
 import { getOperatingResult, getSalesMetrics } from "@/lib/services/steering/reporting";
 import { SalesVolumeError } from "@/lib/services/finance/sales";
 import { doubleCountFlags, listExpenses } from "@/lib/services/finance/expenses";
-import { COGS_METHOD_LABEL, EXPENSE_CATEGORIES, Money, fmtPayrollHours, formatEUR } from "@/lib/finance";
+import { COGS_METHOD_LABEL, EXPENSE_CATEGORIES, costOnSide, Money, fmtPayrollHours, formatEUR } from "@/lib/finance";
 import { Alert, Badge, Card, CardTitle, PageHeader, buttonClass, tableClass } from "@/components/ui/primitives";
 import { PhoneFold } from "@/components/ui/phone-fold";
 import { FigureCard, StatusBadge, formatFigure } from "@/components/finance/figure";
@@ -36,7 +37,7 @@ export default async function ResultPage({
   const canStock = hasPermission(s.ctx, "stock.view");
   const canTeam = hasPermission(s.ctx, "team.view");
   const canPayrollSettings = hasPermission(s.ctx, "budget.manage");
-  const [r, salesOrVolume, flags, expenses] = await Promise.all([
+  const [r, salesOrVolume, flags, expenses, split] = await Promise.all([
     getOperatingResult(s.ctx, scope.establishmentIds, scope.period),
     // Période trop volumineuse pour le détail ligne à ligne (TEC-001) : message, le résultat reste calculé en base.
     canSales
@@ -47,6 +48,7 @@ export default async function ResultPage({
       : null,
     canExpenses ? doubleCountFlags(s.ctx, scope.establishmentIds, scope.period) : null,
     canExpenses ? listExpenses(s.ctx, scope.establishmentIds, scope.period) : [],
+    revenueSplit(s.ctx, scope.establishmentIds, scope.period),
   ]);
   const sales = typeof salesOrVolume === "string" ? null : salesOrVolume;
   const volumeNotice = typeof salesOrVolume === "string" ? salesOrVolume : null;
@@ -584,8 +586,8 @@ export default async function ResultPage({
       )}
 
       <div className="mt-6 grid items-start grid-cols-2 gap-3 sm:gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <FigureCard compact figure={r.foodCostRatio} />
-        <FigureCard compact figure={r.beverageCostRatio} />
+        <FigureCard compact figure={costOnSide(r, split, "food")} />
+        <FigureCard compact figure={costOnSide(r, split, "beverage")} />
         <FigureCard compact figure={r.laborCostRatio} />
         <FigureCard compact figure={r.primeCostRatio} />
       </div>

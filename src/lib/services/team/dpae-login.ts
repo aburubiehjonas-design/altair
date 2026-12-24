@@ -342,9 +342,9 @@ export async function testDpaeLink(
 }
 
 const NOT_LINKED =
-  "Envoi par l'API de l'URSSAF pas encore relié : renseignez les identifiants de votre espace urssaf.fr dans Administration › établissement › Employeur (ou Équipe › Mentions employeur).";
+  "Envoi par l'API de l'URSSAF pas encore relié : renseignez les identifiants de votre espace urssaf.fr dans Réglages › Mes restaurants › Employeur.";
 const NOT_AUTHORISED =
-  "Pour envoyer la DPAE d'ici, autorisez ALTAIR à la transmettre à l'URSSAF (sans mot de passe) dans Administration › établissement › Employeur (ou Équipe › Mentions employeur).";
+  "Pour envoyer la DPAE d'ici, autorisez ALTAIR à la transmettre à l'URSSAF (sans mot de passe) dans Réglages › Mes restaurants › Employeur.";
 
 /**
  * Compte et mode d'envoi pour un établissement employeur : son propre espace urssaf.fr d'abord, sinon le concentrateur ALTAIR

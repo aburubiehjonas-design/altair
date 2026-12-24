@@ -7,9 +7,11 @@ import { requirePage } from "@/lib/auth/session";
 import {
   DEFAULT_PERIOD,
   FREE_CONTROL,
+  MAX_PIECES,
   PERIOD_CHOICES,
   cleanPieces,
   controlByCode,
+  extraPieces,
   pieceByCode,
   progressOf,
 } from "@/lib/administratif/catalogue";
@@ -24,7 +26,7 @@ import { canGive } from "@/lib/services/administratif/administratif-dossier";
 import { consentedPieces, listAdminShares } from "@/lib/services/administratif/administratif-share";
 import { SHARE_DURATIONS } from "@/lib/services/compliance/compliance-share";
 import { pluriel } from "@/lib/format/pluriel";
-import { Card, CardTitle, EmptyState, buttonClass } from "@/components/ui/primitives";
+import { Alert, Card, CardTitle, EmptyState, buttonClass } from "@/components/ui/primitives";
 import { PhoneFold } from "@/components/ui/phone-fold";
 import { FilterChips } from "@/components/ui/filter-chips";
 import { loadScope } from "../../../scope-data";
@@ -64,6 +66,7 @@ export default async function ControlePage({
   const n = PERIOD_CHOICES.find((x) => String(x.n) === sp.p)?.n ?? DEFAULT_PERIOD;
   const period = lastMonths(n);
   const custom = cleanPieces([sp.pieces ?? []].flat());
+  const extra = extraPieces([sp.pieces ?? []].flat());
   const codes = custom.length ? custom : [...control.pieces];
   const free = control.code === FREE_CONTROL.code;
   const consent = sp.accord === "1";
@@ -127,6 +130,14 @@ export default async function ControlePage({
           href: `${here}?${query({ p: x.n, choisir: sp.choisir === "1" })}`,
         }))}
       />
+      {extra > 0 && (
+        <div className="mb-4" data-extra-pieces>
+          <Alert
+            tone="warning"
+            title={`Un dossier contient ${MAX_PIECES} pièces au plus : ${pluriel(extra, "pièce cochée n'y est pas", "pièces cochées n'y sont pas")}. Préparez un second dossier pour la suite.`}
+          />
+        </div>
+      )}
       {choosing && (
         <form method="get" action={here} className="mb-5" data-choose>
           <FormPending />

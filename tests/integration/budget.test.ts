@@ -144,6 +144,9 @@ describe("budget mensuel", () => {
     const next = await budgetYearGoal(A.ctx, [est1], 2027, "2026-12-23");
     expect(next).toMatchObject({ target: "12006.00", targetToDate: null, missingMonths: [], actual: null });
     expect(await budgetYearGoal(A.ctx, [est1], 2025, "2026-12-23")).toMatchObject({ any: false, actual: null });
+    // C19-095 : objectifs toute l'année 2027, aucune vente connue en janvier : pas de pourcentage trompeur.
+    const gap = await budgetYearGoal(A.ctx, [est1], 2027, "2027-02-15");
+    expect(gap).toMatchObject({ unknownMonths: ["2027-01"], attainment: null });
     await expect(budgetYearGoal(B.ctx, [est1], 2027, "2026-12-23")).rejects.toThrow();
   });
 

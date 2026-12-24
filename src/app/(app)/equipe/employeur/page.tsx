@@ -29,10 +29,10 @@ export default async function EmployerPage({
       <PageHeader
         eyebrow="RH & Planning"
         title="Mentions employeur"
-        description="Créez d'abord un établissement dans Administration."
+        description="Créez d'abord un restaurant dans Réglages › Mes restaurants."
       />
     );
-  // v0.286 (demande du porteur, 08/12) : les mentions employeur sont celles de l'établissement → Administration › établissement.
+  // v0.286 (demande du porteur, 08/12) : les mentions employeur sont celles de l'établissement → Réglages › Mes restaurants.
   if (hasPermission(s.ctx, "structure.manage")) redirect(`/administration/etablissements/${est.id}?onglet=employeur`);
   const { employer, establishment } = await getEmployer(s.ctx, est.id);
   const locked = !(await coversCompany(s.ctx, establishment.companyId));
@@ -93,7 +93,7 @@ export default async function EmployerPage({
         />
       </Card>
       <Card className="mt-6 max-w-3xl" id="signature">
-        <CardTitle hint="Aussi dans Administration › établissement">Signataire, signature, paraphe et tampon</CardTitle>
+        <CardTitle hint="Aussi dans Réglages › Mes restaurants">Signataire, signature, paraphe et tampon</CardTitle>
         <EmployerSignatory establishmentId={est.id} info={sig} locked={locked} />
       </Card>
       <Card className="mt-6 max-w-3xl" id="dpae-urssaf">
