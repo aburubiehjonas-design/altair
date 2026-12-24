@@ -201,7 +201,8 @@ Estimation de gestion : elle ne remplace ni les bulletins de paie (cabinet de pa
 - Taux = contrat en vigueur **le jour travaillé** (`isActiveOn`, avenant : la version la plus récente qui couvre le jour) : `hourly_rate_gross` (méthode `hourly`) ; sinon salaire mensuel brut ÷ (durée hebdomadaire du contrat × 52 ÷ 12) (méthode `monthly_converted`, règle déjà appliquée par `hourlyRate()` au planning, documentée ici ; fiabilité au plus moyenne) ; sinon **Donnée manquante** pour ces heures (dirigeant, stagiaire sans gratification saisie, contrat sans taux, aucun contrat ce jour-là) : elles sont comptées dans les heures mais pas valorisées, avertissement « masse salariale sous-estimée », fiabilité faible.
 - Brut = Σ taux × minutes ÷ 60 en décimal, **sans arrondi intermédiaire** (§2 ; `grossCost()`, qui arrondit à chaque appel, n'est pas utilisé) ; arrondi au centime seulement sur les totaux (établissement, sélection, salarié du détail).
 - Inclus depuis le lot 8 (v0.187, FIN-011) : majorations des heures au-delà de 35 h (HCR +10/+20/+50 %) et des heures complémentaires (+10 % puis +25 %), calculées sur la **semaine entière** (lundi → dimanche, jours hors période lus sans être chiffrés) et rattachées au dernier jour travaillé de la semaine, dans le mois qui le contient ; provision de congés payés de 10 % (règle du dixième) ; primes saisies. Repas validés : la nourriture est déjà dans le coût des marchandises et l'avantage est repris sur le net, seules les **cotisations patronales** sur l'avantage s'ajoutent à la masse chargée (jamais au brut).
-- Plusieurs établissements d'une même société (v0.932) : le seuil de la semaine compte aussi les heures validées ou pointées des autres établissements, comme la feuille de paie (FIN-012, `splitWeekAcross`). Chaque établissement garde les heures majorées faites chez lui ; un planning non pointé ailleurs ne compte pas. Deux sociétés = deux employeurs, donc deux semaines séparées.
+- Plusieurs établissements d'une même société (v0.932) : le seuil de la semaine compte aussi les heures validées ou pointées des autres établissements, comme la feuille de paie (FIN-012, `splitWeekAcross`). Chaque établissement garde les heures majorées faites chez lui ; un planning non pointé ailleurs ne compte pas. Deux sociétés = deux employeurs, donc deux semaines séparées. Même règle dans le suivi prévu / réel depuis la v0.1075 (C19-074), congés payés de la semaine compris.
+- Salaires du comptable (comptes 64) : repris sur un restaurant seulement si la société n'emploie personne dans un autre restaurant sans Pennylane à lui (v0.1075, C19-077) ; sinon chaque restaurant garde son estimation, et l'avertissement le dit.
 - Non inclus, cité dans les avertissements : absences rémunérées hors congés payés, intérimaires, réductions de cotisations propres à chaque salarié (voir FIN-PAYROLL-003).
 - Fiabilité : faible si un taux manque ou si des pointages sont à valider ; moyenne si des heures viennent du planning, d'un salaire mensuel converti, ou si des heures majorées existent ; élevée sinon.
 
@@ -236,12 +237,12 @@ Estimation de gestion : elle ne remplace ni les bulletins de paie (cabinet de pa
 - Calcul en décimal, arrondi au centime sur chaque tranche affichée (jour, équipe, semaine, total) seulement.
 
 ### FIN-PAYROLL-006 — écart et projection
-- **Écart** = réel chargé − prévu chargé **limité aux jours où le réel est connu** (périmètre comparable). Positif : plus cher que prévu.
-- **Projection** = réel chargé à date + prévu chargé des jours **après** aujourd'hui ; statut `forecast`. Un jour passé sans réel n'est pas compté (ni en réel, ni en prévu).
+- **Écart** = réel chargé − prévu chargé **limité aux personnes et aux jours où le réel est connu** (périmètre comparable, personne par personne depuis la v0.1075 : un seul pointage ne rend pas toute la journée comparable). Positif : plus cher que prévu.
+- **Projection** = réel chargé à date + prévu chargé des shifts d'aujourd'hui pas encore pointés et des jours **après** aujourd'hui ; statut `forecast`. Un jour passé sans réel n'est pas compté (ni en réel, ni en prévu).
 
 ### FIN-PAYROLL-007 — ratio au CA et seuil
 - CA HT = Σ ventes importées du jour (« sales.view » requis, sinon « Donnée manquante »).
-- Ratio réel = Σ chargé réel ÷ Σ CA HT × 100, sur les seuls jours qui ont **les deux** ; ratio planning = même calcul avec le prévu. 2 décimales, arrondi au plus proche.
+- Ratio réel = Σ chargé réel ÷ Σ CA HT × 100, sur les seuls jours complets (aucune heure planifiée sans validation ni pointage) qui ont **les deux** ; un jour incomplet déjà au-dessus du seuil reste signalé ; ratio planning = même calcul avec le prévu. 2 décimales, arrondi au plus proche.
 - Seuil = celui de FIN-PAYROLL-004 (paramètre, sinon objectif labor cost du budget du mois). Un jour est « au-dessus du seuil » si son ratio réel dépasse strictement le seuil. Sans seuil : aucun signalement.
 
 ### FIN-PAYROLL-008 — regroupements et droits

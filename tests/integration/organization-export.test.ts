@@ -119,6 +119,45 @@ describe("Export complet du compte (AUTONOMIE-001)", () => {
     );
   });
 
+  it("garde le format d'une pièce chiffrée et signale une pièce illisible sans perdre le reste (C07-030)", async () => {
+    const [emp] = await db.select().from(schema.employees).where(eq(schema.employees.organizationId, A.org.id));
+    const [bad] = await db
+      .insert(schema.employeeFiles)
+      .values({
+        organizationId: A.org.id,
+        employeeId: emp!.id,
+        category: "autre",
+        title: "Abîmée (fictive)",
+        fileName: "abimee.pdf",
+        mime: "application/pdf",
+        size: 3,
+        data: Buffer.from("ALTAIR-CHIFFRE-1:contenu-abime"),
+        uploadedBy: A.userId,
+      })
+      .returning({ id: schema.employeeFiles.id });
+    const { files } = await unzip(A);
+    const names = Object.keys(files);
+    const piece = names.find(
+      (n) => n.startsWith("Fichiers/") && strFromU8(files[n]!).includes("PIECE-FICTIVE-EXPORT"),
+    )!;
+    expect(piece).toMatch(/\.pdf$/);
+    expect(strFromU8(files["FICHIERS-ILLISIBLES.txt"]!)).toContain(bad!.id);
+    expect(names.some((n) => n.endsWith("/salariés.csv"))).toBe(true);
+    await db.delete(schema.employeeFiles).where(eq(schema.employeeFiles.id, bad!.id));
+  });
+
+  it("un téléchargement coupé ne vaut pas archive (C07-029)", async () => {
+    const D = await makeTenant("Coupee");
+    await setup(D, "Coupee");
+    const out = await exportOrganizationData(D.ctx);
+    const reader = zipStream(out.entries).getReader();
+    await reader.read();
+    await reader.cancel();
+    expect(await hasRecentExport(D.org.id)).toBe(false);
+    await unzip(D);
+    expect(await hasRecentExport(D.org.id)).toBe(true);
+  });
+
   it("reconnaît les formats de fichiers courants", () => {
     expect(extensionFromHeader("255044462d")).toBe("pdf");
     expect(extensionFromHeader("89504e470d0a")).toBe("png");
@@ -195,6 +234,35 @@ describe("Fermer mon compte (AUTONOMIE-004)", () => {
       )
     ).rows as { n: number }[];
     expect(n!.n).toBe(1);
+  });
+
+  it("deux demandes en même temps : une seule programme la fermeture ; plus d'annulation après l'effacement (C07-031)", async () => {
+    const D = await makeTenant("Double");
+    await setup(D, "Double");
+    await unzip(D);
+    const twice = await Promise.allSettled([
+      requestAccountClosure(D.ctx, { confirmName: "Double" }),
+      requestAccountClosure(D.ctx, { confirmName: "Double" }),
+    ]);
+    expect(twice.filter((r) => r.status === "fulfilled").length).toBe(1);
+    const lines = await db
+      .select()
+      .from(schema.auditLog)
+      .where(
+        and(eq(schema.auditLog.organizationId, D.org.id), eq(schema.auditLog.action, "organization.closure_request")),
+      );
+    expect(lines.length).toBe(1);
+    // L'effacement passe pendant que l'annulation attend : elle ne doit pas annoncer un compte resté ouvert.
+    let cancel!: Promise<unknown>;
+    await db.transaction(async (tx) => {
+      await tx.update(schema.organizations).set({ deletedAt: new Date() }).where(eq(schema.organizations.id, D.org.id));
+      cancel = cancelAccountClosure(D.ctx).then(
+        () => "annulée",
+        (e: unknown) => e,
+      );
+      await new Promise((r) => setTimeout(r, 400));
+    });
+    expect(await cancel).toBeInstanceOf(AccountClosureError);
   });
 
   it("ne ferme jamais le compte de test interne", async () => {

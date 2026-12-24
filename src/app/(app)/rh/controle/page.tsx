@@ -1,3 +1,4 @@
+import { lienOuvrable } from "@/lib/auth/lien-ouvrable";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Download } from "lucide-react";
@@ -82,7 +83,7 @@ export default async function RhControlePage({
     .sort((a, b) => (a.worst === b.worst ? 0 : a.worst === "manquant" ? -1 : 1));
   const fix = (code: string, id: string) =>
     code === "planning"
-      ? `/planning/signatures?e=${est.id}`
+      ? (lienOuvrable(s.ctx, `/planning/signatures?e=${est.id}`) ?? `/planning?e=${est.id}`)
       : code === "presence"
         ? `/rh/presence?e=${est.id}`
         : `/equipe/${id}${code === "dpae" || code === "contrat" ? "?onglet=contrats" : ""}`;
