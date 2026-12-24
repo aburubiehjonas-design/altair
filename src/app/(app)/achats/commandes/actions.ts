@@ -11,6 +11,7 @@ import {
   SupplierControlError,
   acknowledgeSupplierGaps,
   removeDeliveryNoteScan,
+  PhotoTurnedError,
   scanDeliveryNote,
 } from "@/lib/services/purchasing/supplier-control";
 import { autoCreditFromReception } from "@/lib/services/finance/credit-auto";
@@ -40,7 +41,12 @@ import {
 import { asForm } from "@/lib/web/action-args";
 import { logged } from "@/lib/fallback";
 
-export type OrderState = { status: "idle" | "success" | "error"; message: string | null };
+export type OrderState = {
+  status: "idle" | "success" | "error";
+  message: string | null;
+  /** Photo prise de travers : à redresser d'autant de degrés avant de la relire. */
+  turn?: 90 | 180 | 270;
+};
 
 function toError(e: unknown): OrderState {
   if (e instanceof ZodError)
@@ -264,8 +270,16 @@ export async function scanDeliveryNoteAction(_p: OrderState, f: FormData): Promi
       return { status: "error", message: "Choisissez ou prenez une photo du bon de livraison." };
     let r: Awaited<ReturnType<typeof scanDeliveryNote>>;
     try {
-      r = await scanDeliveryNote(s.ctx, id, new Uint8Array(await file.arrayBuffer()));
+      r = await scanDeliveryNote(
+        s.ctx,
+        id,
+        new Uint8Array(await file.arrayBuffer()),
+        undefined,
+        undefined,
+        str(f, "redressee") === "1",
+      );
     } catch (e) {
+      if (e instanceof PhotoTurnedError) return { status: "error", message: e.message, turn: e.turn };
       return toError(e);
     }
     if (r.status !== "lu") return { status: "error", message: r.error ?? "Lecture impossible." };

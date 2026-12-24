@@ -10,6 +10,7 @@
 import { randomUUID } from "node:crypto";
 import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, lt, lte, ne, or, sql } from "drizzle-orm";
 import { z } from "zod";
+import { serviceDayIs } from "@/lib/db/service-day";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import {
   assertPermission,
@@ -408,7 +409,7 @@ export async function dispatchNotification(
 export async function settleNotifications(
   dbx: DB | Tx,
   organizationId: string,
-  n: { kinds: readonly string[]; title?: string; body?: string; href?: string },
+  n: { kinds: readonly string[]; title?: string; body?: string; href?: string; serviceDay?: string },
 ): Promise<number> {
   const done = await dbx
     .update(N)
@@ -422,6 +423,7 @@ export async function settleNotifications(
         isNull(N.readAt),
         n.title === undefined ? undefined : eq(N.title, n.title.slice(0, 200)),
         n.href === undefined ? undefined : eq(N.href, n.href),
+        n.serviceDay === undefined ? undefined : serviceDayIs(N.createdAt, n.serviceDay),
         n.body === undefined ? undefined : sql`right(${N.body}, ${n.body.length}::int) = ${n.body}`,
       ),
     )

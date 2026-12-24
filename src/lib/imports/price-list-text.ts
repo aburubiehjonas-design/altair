@@ -9,12 +9,37 @@ import { parseProductLine } from "@/lib/ocr/delivery-note-text";
 import { MAX_PRICE_LIST_ROWS, PriceListError, normalizeLabel, type PriceList, type PriceListRow } from "./price-list";
 
 const PRICE = /(?<![\w,.])(\d{1,3}(?:[  .]\d{3})+,\d{2}|\d+[.,]\d{2})(?:\s?€)?(?![\w,.]?\d)/g;
+/** Prix à trois ou quatre décimales (« 9,125 ») : à la virgule seulement, et jamais un poids (« 2,500 kg »). */
+const FINE_PRICE = /(?<![\w,.])(\d{1,6},\d{3,4})(?:\s?€)?(?![\w,.]?\d)(?!\s?(?:kg|g|l|cl|ml)\b)/gi;
+/** Nombre en fin de ligne dont la virgule n'a pas été lue (« 849€ » pour « 8,49 € »). */
+const LOST_COMMA = /(?<![\w,.])(\d{3,5})(\s?€)?[\s|]*$/;
 
 const normalize = (raw: string): string | null => {
   let s = raw.replace(/[  ]/g, "");
   if (/^\d{1,3}(\.\d{3})+,\d{2}$/.test(s)) s = s.replace(/\./g, "");
   s = s.replace(",", ".");
-  return /^\d{1,13}\.\d{2}$/.test(s) ? s.replace(/^0+(?=\d)/, "") : null;
+  return /^\d{1,13}\.\d{2,4}$/.test(s) ? s.replace(/^0+(?=\d)/, "") : null;
+};
+
+/** Colonne « Unité » collée à la désignation (« Bavette d'aloyau kg ») : sans elle, le produit n'est pas reconnu par son nom. */
+const TRAILING_UNIT = /^(.{3,}\D)\s(kg|pi[èe]ces?|pces?|litres?|unit[ée]s?)$/i;
+const splitUnit = (name: string, unit: string | null): { name: string; unit: string | null } => {
+  const m = unit ? null : name.match(TRAILING_UNIT);
+  return m ? { name: m[1]!.trim(), unit: m[2]! } : { name, unit };
+};
+
+type Found = { index: number; raw: string; price: string };
+const readable = (raw: string, pattern: RegExp): Found[] =>
+  [...raw.matchAll(pattern)].flatMap((m) => {
+    const price = normalize(m[1]!);
+    return price === null || /^0\.0+$/.test(price) ? [] : [{ index: m.index ?? 0, raw: m[1]!, price }];
+  });
+
+/** Nombre de prix que portent le plus souvent les lignes du document (lignes sans prix exclues) ; 0 si aucune n'en a. */
+const usualCount = (counts: number[]): number => {
+  const seen = new Map<number, number>();
+  for (const n of counts) if (n) seen.set(n, (seen.get(n) ?? 0) + 1);
+  return [...seen].sort((a, b) => b[1] - a[1] || b[0] - a[0])[0]?.[0] ?? 0;
 };
 
 /**
@@ -25,25 +50,33 @@ const normalize = (raw: string): string | null => {
 export function priceRowsFromText(text: string, column?: number): PriceList {
   const rows: PriceListRow[] = [];
   let count = 1;
-  text.split(/\r?\n/).forEach((raw, i) => {
+  const lines = text.split(/\r?\n/).flatMap((raw, i) => {
     const p = parseProductLine(raw);
-    if (!p) return;
-    const prices = [...raw.matchAll(PRICE)].filter((m) => {
-      const v = normalize(m[1]!);
-      return v !== null && v !== "0.00";
-    });
-    if (!prices.length) return;
-    count = Math.max(count, prices.length);
-    const pick = column ? prices[column - 1] : prices[prices.length - 1];
-    rows.push({
-      line: i + 1,
-      ref: p.reference,
-      name: p.label,
-      unit: p.unit,
-      price: pick ? normalize(pick[1]!) : null,
-      rawPrice: pick?.[1] ?? "",
-    });
+    return p ? [{ raw, line: i + 1, p, prices: readable(raw, PRICE) }] : [];
   });
+  const usual = usualCount(lines.map((l) => l.prices.length));
+  for (const { raw, line, p, prices } of lines) {
+    let found = prices;
+    let lost: string | null = null;
+    if (usual && prices.length < usual) {
+      // Il manque un prix à cette ligne : un prix fin, puis une virgule perdue. Sans cela, la ligne prenait le prix de la
+      // colonne d'à côté (prix public au lieu du net) ou disparaissait sans un mot.
+      found = [...prices, ...readable(raw, FINE_PRICE)].sort((a, b) => a.index - b.index);
+      const m = found.length < usual ? raw.match(LOST_COMMA) : null;
+      if (m && (p.reference || m[2])) lost = m[0].replace(/[\s|]+$/, "");
+    }
+    if (!found.length && lost === null) continue;
+    count = Math.max(count, found.length);
+    const pick = column ? found[column - 1] : lost === null ? found[found.length - 1] : undefined;
+    rows.push({
+      line,
+      ref: p.reference,
+      ...splitUnit(p.label, p.unit),
+      price: pick?.price ?? null,
+      rawPrice: pick?.raw ?? lost ?? "",
+      scanned: true,
+    });
+  }
   if (!rows.length)
     throw new PriceListError(
       "Aucun prix lu sur ce document. Reprenez une photo nette, bien à plat, ou déposez le fichier Excel du fournisseur.",

@@ -158,9 +158,15 @@ export async function registerDigest(organizationId: string, establishmentId: st
 
 /**
  * Lignes saisies à la main (contrôles, exercices) dont l'échéance est passée, ou dont le dernier résultat est à reprendre :
- * rappels de l'accueil et de la cloche.
+ * rappels de l'accueil et de la cloche. `within` ajoute celles prévues dans ce nombre de jours (`soon`).
  */
-export async function registerOverdue(organizationId: string, establishmentId: string, today: string, dbx: DB) {
+export async function registerOverdue(
+  organizationId: string,
+  establishmentId: string,
+  today: string,
+  dbx: DB,
+  within?: number,
+) {
   const rows = await dbx
     .select({
       kind: R.kind,
@@ -190,12 +196,15 @@ export async function registerOverdue(organizationId: string, establishmentId: s
       const rework = reworks.get(l.key);
       // Un rapport déposé est déjà rappelé par sa pièce (Documents) : son échéance ne se répète pas ici.
       const late = l.state === "expired" && l.last!.source === "saisie";
-      if (!late && !rework) return [];
+      const soon =
+        !late && !rework && within !== undefined && l.last!.source === "saisie" && l.days !== null && l.days <= within;
+      if (!late && !rework && !soon) return [];
       return {
         key: l.key,
         label: labelOf(kind, l.topic, l.last!.title),
         performedOn: rework && !late ? rework.performedOn : l.last!.performedOn,
-        dueOn: late ? l.last!.nextDueOn : null,
+        dueOn: late || soon ? l.last!.nextDueOn : null,
+        soon,
         rework: rework?.result ?? null,
       };
     });

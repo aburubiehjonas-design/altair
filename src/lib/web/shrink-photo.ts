@@ -11,12 +11,19 @@ const MAX_SIDE = 1600;
  */
 export const LABEL_PHOTO = { maxSide: 1200, quality: 0.7 } as const;
 
-export async function shrinkPhoto(file: File, opts: { maxSide?: number; quality?: number } = {}): Promise<Blob> {
+interface Redraw {
+  maxSide?: number;
+  quality?: number;
+  /** Photo à redresser, en degrés dans le sens des aiguilles d'une montre. */
+  turn?: 90 | 180 | 270;
+}
+
+export async function shrinkPhoto(file: File, opts: Redraw = {}): Promise<Blob> {
   return (await redrawPhoto(file, opts)) ?? file;
 }
 
 /** Photo redessinée en JPEG, ou `null` si l'appareil ne sait pas la lire (HEIC sur Android, fichier abîmé ou vide). */
-async function redrawPhoto(file: File, opts: { maxSide?: number; quality?: number }): Promise<Blob | null> {
+async function redrawPhoto(file: File, opts: Redraw): Promise<Blob | null> {
   const maxSide = opts.maxSide ?? MAX_SIDE,
     quality = opts.quality ?? 0.82;
   try {
@@ -24,15 +31,24 @@ async function redrawPhoto(file: File, opts: { maxSide?: number; quality?: numbe
     try {
       const k = Math.min(1, maxSide / Math.max(width, height));
       const c = document.createElement("canvas");
-      c.width = Math.max(1, Math.round(width * k));
-      c.height = Math.max(1, Math.round(height * k));
+      const w = Math.max(1, Math.round(width * k)),
+        h = Math.max(1, Math.round(height * k)),
+        turn = opts.turn ?? 0,
+        lying = turn === 90 || turn === 270;
+      c.width = lying ? h : w;
+      c.height = lying ? w : h;
       const g = c.getContext("2d")!;
       // Une capture d'écran à fond transparent devenait noire en JPEG.
       if (!isCameraPhoto(file)) {
         g.fillStyle = "#fff";
         g.fillRect(0, 0, c.width, c.height);
       }
-      g.drawImage(image, 0, 0, c.width, c.height);
+      if (turn) {
+        g.translate(c.width / 2, c.height / 2);
+        g.rotate((turn * Math.PI) / 180);
+        g.translate(-w / 2, -h / 2);
+      }
+      g.drawImage(image, 0, 0, w, h);
       return await new Promise<Blob | null>((res) => c.toBlob(res, "image/jpeg", quality));
     } finally {
       free();

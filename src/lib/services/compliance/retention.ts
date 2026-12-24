@@ -293,7 +293,15 @@ export async function runRetention(
   opts: { hour?: number; force?: boolean } = {},
   dbx: DB = defaultDb,
 ) {
-  const out = { organizations: 0, notified: 0, applied: 0, technical: 0, auditIps: 0, healthSealed: 0 };
+  const out = {
+    organizations: 0,
+    notified: 0,
+    applied: 0,
+    technical: 0,
+    auditIps: 0,
+    healthSealed: 0,
+    failed: [] as string[],
+  };
   if (!opts.force && (opts.hour ?? 2) < 2) return out;
   const S = schema.retentionStates;
   const orgs = await dbx
@@ -313,44 +321,52 @@ export async function runRetention(
         out.notified += x.notified;
         out.applied += x.applied;
       } catch (e) {
+        out.failed.push(r.label);
         console.error(`[conservation] règle ${r.key} en échec pour ${o.id}`, e);
       }
     }
   }
-  // Traces techniques hors organisation, sans préavis : appareils connus, essais de connexion, sessions et codes expirés.
-  try {
-    const dev = await dbx.execute(
+  // Traces techniques hors organisation, sans préavis. Chacune à part (C12-028) : une qui échoue n'empêche pas les suivantes.
+  const avant = (ms: number) => new Date(now.getTime() - ms).toISOString();
+  // Une session expirée ne sert plus à rien, mais gardait l'adresse IP et l'appareil sans limite (audit du 23/12/2026).
+  const old = avant(EXPIRED_SESSION_DAYS * DAY);
+  const traces: [label: string, counted: boolean, query: SQL][] = [
+    [
+      "appareils connus",
+      true,
       sql`DELETE FROM known_devices WHERE last_seen_at < ${monthsAgo(now, DEVICE_MONTHS).toISOString()}`,
-    );
-    const thr = await dbx.execute(
-      sql`DELETE FROM auth_throttle WHERE created_at < ${new Date(now.getTime() - THROTTLE_HOURS * 3600_000).toISOString()}`,
-    );
-    // Une session expirée ne sert plus à rien, mais gardait l'adresse IP et l'appareil sans limite (audit du 23/12/2026).
-    const old = new Date(now.getTime() - EXPIRED_SESSION_DAYS * DAY).toISOString();
-    const ses = await dbx.execute(sql`DELETE FROM sessions WHERE expires_at < ${old}`);
-    const mfa = await dbx.execute(sql`DELETE FROM mfa_challenges WHERE expires_at < ${old}`);
+    ],
+    [
+      "essais de connexion",
+      true,
+      sql`DELETE FROM auth_throttle WHERE created_at < ${avant(THROTTLE_HOURS * 3600_000)}`,
+    ],
+    ["sessions expirées", true, sql`DELETE FROM sessions WHERE expires_at < ${old}`],
+    ["codes expirés", true, sql`DELETE FROM mfa_challenges WHERE expires_at < ${old}`],
     // Conversations avec IA.LTAIR : un an sans question (v0.907). Leur auteur peut les effacer avant.
-    const ia = await dbx.execute(
-      sql`DELETE FROM ai_conversations WHERE updated_at < ${new Date(now.getTime() - CONVERSATION_DAYS * DAY).toISOString()}`,
-    );
+    [
+      "conversations IA.LTAIR",
+      true,
+      sql`DELETE FROM ai_conversations WHERE updated_at < ${avant(CONVERSATION_DAYS * DAY)}`,
+    ],
     // Réponses des envois de formulaire (15 minutes utiles) : elles peuvent citer un nom.
-    await dbx.execute(
-      sql`DELETE FROM envois_uniques WHERE created_at < ${new Date(now.getTime() - ENVOI_GARDE_MS).toISOString()}`,
-    );
+    ["envois de formulaire", false, sql`DELETE FROM envois_uniques WHERE created_at < ${avant(ENVOI_GARDE_MS)}`],
     // Pièces jointes dont l'e-mail a été effacé (C12-019) : plus personne ne peut les ouvrir, mais elles portaient des noms.
-    const pj = await dbx.execute(
-      sql`DELETE FROM email_attachments a WHERE a.created_at < ${new Date(now.getTime() - ORPHAN_ATTACHMENT_DAYS * DAY).toISOString()}
+    [
+      "pièces jointes sans e-mail",
+      true,
+      sql`DELETE FROM email_attachments a WHERE a.created_at < ${avant(ORPHAN_ATTACHMENT_DAYS * DAY)}
         AND NOT EXISTS (SELECT 1 FROM email_outbox o WHERE o.attachment_id = a.id)`,
-    );
-    out.technical =
-      (pj.rowCount ?? 0) +
-      (ia.rowCount ?? 0) +
-      (dev.rowCount ?? 0) +
-      (thr.rowCount ?? 0) +
-      (ses.rowCount ?? 0) +
-      (mfa.rowCount ?? 0);
-  } catch (e) {
-    console.error("[conservation] traces techniques", e);
+    ],
+  ];
+  for (const [label, counted, query] of traces) {
+    try {
+      const r = await dbx.execute(query);
+      if (counted) out.technical += r.rowCount ?? 0;
+    } catch (e) {
+      out.failed.push(label);
+      console.error(`[conservation] ${label}`, e);
+    }
   }
   // Adresse IP du journal « qui a fait quoi » après 1 an (AUDIT_IP_MONTHS, durée tenue par la base) ; le reste de la ligne reste.
   try {
@@ -361,12 +377,14 @@ export async function runRetention(
     if (Number(r.rows[0]?.skipped ?? 0) > 0)
       console.error(`[conservation] ${pluriel(r.rows[0]?.skipped, "ligne")} du journal non intactes : IP gardée`);
   } catch (e) {
+    out.failed.push("adresses IP du journal");
     console.error("[conservation] IP du journal", e);
   }
   // Données de santé écrites en clair avant leur chiffrement (allergies, audit sécurité tour 1) : scellées par lots.
   try {
     out.healthSealed = await sealPlainHealthData(dbx);
   } catch (e) {
+    out.failed.push("chiffrement des données de santé");
     console.error("[conservation] chiffrement des données de santé", e);
   }
   return out;
