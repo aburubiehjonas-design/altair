@@ -578,10 +578,13 @@ async function importMercuriale(
     (i) => neededItems.has(i.key) && (PURCHASE_UNITS as readonly string[]).includes(i.unit),
   );
   const existing = await dbx
-    .select({ id: I.id, name: I.name, unit: I.unit, barcode: I.barcode })
+    .select({ id: I.id, name: I.name, unit: I.unit, archivedAt: I.archivedAt })
     .from(I)
-    .where(and(eq(I.organizationId, org), isNull(I.archivedAt)));
-  const byName = new Map(existing.map((r) => [`${nameKey(r.name)}|${r.unit}`, r.id]));
+    .where(eq(I.organizationId, org));
+  const byName = new Map(existing.filter((r) => !r.archivedAt).map((r) => [`${nameKey(r.name)}|${r.unit}`, r.id]));
+  const archived = new Set(existing.filter((r) => r.archivedAt).map((r) => `${nameKey(r.name)}|${r.unit}`));
+  /** Produits et prix refusés : dits à la fin, 20 noms au plus (C03-080). */
+  const refused: string[] = [];
   const barcodes = new Set(
     (await dbx.select({ b: I.barcode }).from(I).where(eq(I.organizationId, org))).map((r) => r.b).filter(Boolean),
   );
@@ -593,6 +596,11 @@ async function importMercuriale(
     const found = byName.get(`${nameKey(it.name)}|${it.unit}`);
     if (found) {
       itemIds.set(it.key, found);
+      continue;
+    }
+    // Un nom reste pris par un produit archivé : c'est à la personne de décider de le réactiver.
+    if (archived.has(`${nameKey(it.name)}|${it.unit}`)) {
+      refused.push(`${it.name} (produit archivé, à réactiver)`);
       continue;
     }
     try {
@@ -636,6 +644,7 @@ async function importMercuriale(
       out.productsCreated++;
     } catch (e) {
       console.error("[import paquet fournisseurs] produit", it.name, e);
+      refused.push(it.name);
     }
   }
 
@@ -688,8 +697,11 @@ async function importMercuriale(
       out.offers++;
     } catch (e) {
       console.error("[import paquet fournisseurs] prix", o.itemKey, e);
+      refused.push(`prix de ${pkg.data.items.find((i) => i.key === o.itemKey)?.name ?? "?"}`);
     }
   }
+  out.skipped.push(...refused.slice(0, 20));
+  if (refused.length > 20) out.skipped.push(`et ${refused.length - 20} autres`);
 
   // Catégories : ordre, icône et image repris seulement si le restaurant n'a pas déjà réglé cette catégorie.
   const own = new Set((await dbx.select({ k: F.familyKey }).from(F).where(eq(F.organizationId, org))).map((r) => r.k));
