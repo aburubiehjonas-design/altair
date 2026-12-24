@@ -513,6 +513,7 @@ export const GESTION_GUIDES: readonly HelpGuide[] = [
     steps: [
       "Touchez le document à ajouter : Kbis, bail, assurance, licence…",
       "Choisissez le fichier ou prenez le papier en photo.",
+      "Le papier a plusieurs pages ? Touchez « Ajouter une page » pour chacune.",
       "Vérifiez la date de fin, puis touchez « Enregistrer le document ».",
     ],
     tip: "ALTAIR vous prévient 30 jours avant chaque échéance.",
@@ -520,6 +521,12 @@ export const GESTION_GUIDES: readonly HelpGuide[] = [
     open: "Documents du restaurant",
     needs: ["compliance.view", "documents.manage"],
     words: [
+      "plusieurs pages",
+      "ajouter une page",
+      "photographier un papier",
+      "permis d'exploitation",
+      "autorisation de terrasse",
+      "terrasse",
       "contrat d'assurance",
       "retrouver un document",
       "règlement intérieur",
@@ -557,7 +564,7 @@ export const GESTION_GUIDES: readonly HelpGuide[] = [
     steps: [
       "Touchez « Noter un contrôle ou une visite » ou « Noter un exercice d'évacuation ».",
       "Remplissez la date et l'organisme, puis touchez « Ajouter au registre ».",
-      "Inscrivez vos extincteurs et alarmes avec « Ajouter un moyen de secours ».",
+      "Inscrivez vos extincteurs, alarmes, trousse de secours et défibrillateur avec « Ajouter un moyen de secours ».",
       "Une petite blessure sans arrêt de travail se note dans « Noter un accident bénin ».",
     ],
     tip: "Un accident avec arrêt de travail ou soins se déclare sous 48 heures sur net-entreprises.fr, pas dans ALTAIR.",
@@ -565,6 +572,9 @@ export const GESTION_GUIDES: readonly HelpGuide[] = [
     open: "Registre de sécurité",
     needs: ["compliance.view", "compliance.manage"],
     words: [
+      "trousse de secours",
+      "défibrillateur",
+      "pansements",
       "contrôle électrique",
       "contrôle périodique",
       "où sont les extincteurs",
@@ -737,6 +747,9 @@ export const GESTION_GUIDES: readonly HelpGuide[] = [
     open: "IA.LTAIR",
     needs: [],
     words: [
+      "SMIC",
+      "question de droit",
+      "mineur",
       "chiffre du mois",
       "chiffre de la semaine",
       "combien j'ai vendu",

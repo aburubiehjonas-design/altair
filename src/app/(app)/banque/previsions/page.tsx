@@ -61,6 +61,7 @@ export default async function PlanPage({
                       action={archivePlanAction}
                       hidden={{ id: p.id }}
                       submit="Retirer"
+                      confirm="Retirer cette ligne ? Elle ne compte plus dans la prévision de trésorerie. Pour la remettre, il faudra la saisir à nouveau."
                       className="space-y-1 [&>button]:mb-0 [&>div:not(:empty)]:mt-2"
                       buttonClass="h-10 rounded-btn border border-border bg-surface font-semibold shadow-xs hover:border-danger hover:bg-surface-2 px-3 text-xs"
                     />

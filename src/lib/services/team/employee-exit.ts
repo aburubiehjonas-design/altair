@@ -241,31 +241,35 @@ export async function runEmployeeExits(today: string, dbx: DB = defaultDb): Prom
   const suite = chacun("sorties de salariés");
   let n = 0;
   for (const emp of due) {
-    await suite.essayer(`salarié ${emp.id}`, async () => {
-      await dbx.transaction(async (tx) => {
-        const [row] = await tx
-          .update(e)
-          .set({ archivedAt: new Date(), updatedAt: new Date() })
-          .where(and(eq(e.id, emp.id), eq(e.organizationId, emp.organizationId), isNull(e.archivedAt)))
-          .returning({ id: e.id });
-        if (!row) return;
-        await writeAudit(tx, {
-          organizationId: emp.organizationId,
-          userId: null,
-          action: "employee.archive",
-          entityType: "employee",
-          entityId: emp.id,
-          after: { reason: "contrat terminé", today },
+    await suite.essayer(
+      `salarié ${emp.id}`,
+      async () => {
+        await dbx.transaction(async (tx) => {
+          const [row] = await tx
+            .update(e)
+            .set({ archivedAt: new Date(), updatedAt: new Date() })
+            .where(and(eq(e.id, emp.id), eq(e.organizationId, emp.organizationId), isNull(e.archivedAt)))
+            .returning({ id: e.id });
+          if (!row) return;
+          await writeAudit(tx, {
+            organizationId: emp.organizationId,
+            userId: null,
+            action: "employee.archive",
+            entityType: "employee",
+            entityId: emp.id,
+            after: { reason: "contrat terminé", today },
+          });
+          const rightsOf = await endEnteredBy(tx, emp.organizationId, emp.id);
+          await offboardEmployee(
+            tx,
+            { organizationId: emp.organizationId, userId: null, role: null, establishmentIds: null, rightsOf },
+            emp,
+          );
+          n++;
         });
-        const rightsOf = await endEnteredBy(tx, emp.organizationId, emp.id);
-        await offboardEmployee(
-          tx,
-          { organizationId: emp.organizationId, userId: null, role: null, establishmentIds: null, rightsOf },
-          emp,
-        );
-        n++;
-      });
-    });
+      },
+      emp.organizationId,
+    );
   }
   suite.conclure();
   return n;

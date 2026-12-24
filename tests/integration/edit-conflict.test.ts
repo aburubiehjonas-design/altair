@@ -2,6 +2,8 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { createSupplier, updateSupplier } from "@/lib/services/purchasing/purchases";
 import { changedByOther, OPENED_SINCE } from "@/lib/services/core/edit-conflict";
+import { createProduct } from "@/lib/services/purchasing/products";
+import { createOrder, orderDraftDifferences, saveOrderDraft } from "@/lib/services/purchasing/orders";
 import { createUser } from "@/lib/services/core/auth";
 import { depositPiece, editDocument } from "@/lib/services/administratif/administratif-documents";
 import { saveContact, type ContactInput } from "@/lib/services/administratif/administratif-annuaire";
@@ -94,5 +96,46 @@ describe("fiche modifiée par deux personnes en même temps", () => {
     await saveContact(deMarie, { ...contact, phone: "01 99 00 45 11" }, c.id);
     await saveJobSheet(deMarie, { ...sheet, mission: "Aider partout" }, j.id);
     for (const w of cases) expect(await changedByOther(A.ctx, w, form(60_000)), w.action).toMatch(/^Marie Fictive a/);
+  });
+  it("commande en brouillon : dit ce qui diffère entre les deux versions", async () => {
+    const item = async (name: string) =>
+      (await createProduct(A.ctx, { name, unit: "kg", category: "food" } as never)).id;
+    const beurre = await item("Beurre fictif"),
+      sel = await item("Sel fictif"),
+      riz = await item("Riz fictif");
+    const day = "2030-01-15";
+    const order = (
+      await createOrder(A.ctx, { establishmentId: est, supplierId: supplier, expectedDate: day, comment: "" })
+    ).id;
+    const lines = (l: [string, string][]) => ({
+      expectedDate: day,
+      comment: "",
+      lines: l.map(([itemId, amount]) => ({ itemId, amount, unitPriceHt: "2" })),
+    });
+    await saveOrderDraft(
+      { ...A.ctx, userId: marie },
+      order,
+      lines([
+        [beurre, "3.5"],
+        [sel, "1"],
+      ]),
+    );
+    const mine = lines([
+      [beurre, "2"],
+      [riz, "4"],
+    ]);
+    const w = {
+      entityType: "purchase_order",
+      entityId: order,
+      action: "purchase_order.save",
+      label: "cette commande",
+      detail: () => orderDraftDifferences(A.ctx, order, mine),
+    };
+    const message = await changedByOther(A.ctx, w, form(60_000));
+    expect(message).toMatch(/^Marie Fictive a modifié cette commande à/);
+    expect(message).toContain(
+      "Dans sa version : Beurre fictif\u00a0: 3,5 (vous\u00a0: 2), Sel fictif\u00a0: 1 (vous\u00a0: rien). Un de vos produits n'y est pas.",
+    );
+    await expect(orderDraftDifferences(B.ctx, order, mine)).rejects.toThrow();
   });
 });

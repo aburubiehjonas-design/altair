@@ -151,7 +151,12 @@ export default async function AdsPage({
               >
                 Relier de nouveau
               </a>
-              <ActionForm action={disconnectAdsAction} hidden={{ establishmentId: est.id }} submit="Retirer l'accès" />
+              <ActionForm
+                action={disconnectAdsAction}
+                hidden={{ establishmentId: est.id }}
+                submit="Retirer l'accès"
+                confirm="Retirer l'accès ? ALTAIR ne lira plus vos dépenses Meta. Celles déjà lues sont gardées et vous pourrez relier le compte de nouveau."
+              />
             </div>
           )}
         </Card>

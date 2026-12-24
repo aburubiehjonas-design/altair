@@ -184,6 +184,8 @@ export async function addQuote(
       note: d.note,
       documentMime: file?.mime ?? null,
       documentName: file?.name ?? null,
+      // Le fichier compte aussi (C12-034) : au téléphone, toutes les photos s'appellent « image.jpg ».
+      document: file?.bytes ?? null,
       createdBy: ctx.userId,
     };
     const deja = await dejaSaisi(tx, Q, `devis:${issue.id}`, { ...saisie, status: "a_valider" });
@@ -195,7 +197,7 @@ export async function addQuote(
       );
     const [row] = await tx
       .insert(Q)
-      .values({ ...saisie, document: file?.bytes ?? null, extracted: extractedJson(read) })
+      .values({ ...saisie, extracted: extractedJson(read) })
       .returning({ id: Q.id });
     await takenInCharge(tx, ctx, issue.id);
     await writeAudit(tx, {
@@ -734,7 +736,7 @@ export async function attachInvoice(
   }
   return dbx.transaction(async (tx) => {
     // Double appui, ou deux personnes à la fois : une seule facture par panne, vérifié une fois son tour venu.
-    const { document, extracted, ...typed } = values;
+    const { extracted, ...typed } = values;
     const saisie = {
       ...typed,
       organizationId: ctx.organizationId,
@@ -755,7 +757,7 @@ export async function attachInvoice(
     }
     const [row] = await tx
       .insert(I)
-      .values({ ...saisie, document, extracted })
+      .values({ ...saisie, extracted })
       .returning({ id: I.id, amountHt: I.amountHt, amountTtc: I.amountTtc, source: I.source });
     await writeAudit(tx, {
       organizationId: ctx.organizationId,

@@ -157,6 +157,25 @@ const NOT_IN_ALTAIR: readonly Answer[] = [
     words: ["ticket-restaurant", "titre-restaurant", "ticket-resto"],
     text: "ALTAIR ne gère pas les titres-restaurant. Voyez avec votre comptable.",
   },
+  {
+    words: [
+      "texte trop petit",
+      "écrit trop petit",
+      "agrandir le texte",
+      "agrandir les lettres",
+      "taille du texte",
+      "je vois mal",
+    ],
+    text: "Sur téléphone, agrandissez le texte dans les réglages du téléphone : ALTAIR suit. Sur ordinateur, appuyez sur Ctrl et + (Cmd et + sur Mac).",
+  },
+  {
+    words: ["entretien annuel", "entretien professionnel", "entretien individuel"],
+    text: "Les entretiens annuels ne se font pas encore dans ALTAIR. Rangez le compte rendu dans les documents du salarié.",
+  },
+  {
+    words: ["mode sombre", "mode nuit", "écran noir et blanc"],
+    text: "ALTAIR s'affiche toujours sur fond clair, sans mode sombre.",
+  },
 ];
 /** Questions d'un salarié qui se règlent avec son responsable : l'aide de Mon espace le dit tout de suite. */
 export const SALARIE_ANSWERS: readonly Answer[] = [
@@ -179,6 +198,18 @@ export const SALARIE_ANSWERS: readonly Answer[] = [
   {
     words: ["payé quand", "quand je suis payé", "date de paie", "salaire pas reçu", "pas été payé"],
     text: "ALTAIR ne verse pas les salaires. Demandez la date du virement à votre responsable.",
+  },
+  {
+    words: ["harcèlement", "harcelé", "harcelée", "agression", "agressé", "agressée"],
+    text: "Ne gardez pas cela pour vous : parlez-en à une personne de confiance, à la médecine du travail ou à l'inspection du travail. En danger, appelez le 17.",
+  },
+  {
+    words: ["formation", "entretien", "tenue", "uniforme", "prime"],
+    text: "Cela ne se demande pas dans ALTAIR. Parlez-en à votre responsable.",
+  },
+  {
+    words: ["application android", "app android", "app iphone", "application iphone", "installer l'application"],
+    text: "Cherchez « ALTAIR Planning » dans l'App Store ou sur Google Play, puis connectez-vous avec votre compte.",
   },
   ...NOT_IN_ALTAIR,
 ];

@@ -15,6 +15,23 @@ export interface ConfirmOptions {
   danger?: boolean;
 }
 
+/** « Retirer « Tablette » ? » : le guillemet ou le point d'interrogation ne passe jamais seul à la ligne. */
+const glue = (s: string) => s.replace(/« /g, "«\u00a0").replace(/ (?=[»?!:;])/g, "\u00a0");
+
+/**
+ * « Supprimer cette prime ? Elle ne compte plus… » : la question en titre, la conséquence dessous. Une question qui commence par
+ * « Annuler » ne propose pas un second bouton « Annuler » : on ne saurait plus lequel arrête quoi.
+ */
+export function confirmTexts(o: ConfirmOptions): { title: string; message: string; dismiss: string } {
+  const [, question, rest] = /^([^?]{3,90}\?)\s+(\S[\s\S]*)$/.exec(o.message) ?? [];
+  const title = o.title ?? question ?? "Confirmer";
+  return {
+    title: glue(title),
+    message: glue(!o.title && rest ? rest : o.message),
+    dismiss: /^(Annuler|Continuer)\b/.test(o.title ?? o.message) ? "Revenir" : "Annuler",
+  };
+}
+
 type Pending = ConfirmOptions & { resolve: (ok: boolean) => void };
 let pending: Pending | null = null;
 let hosted = 0;
@@ -94,6 +111,7 @@ export function ConfirmHost() {
     emit();
     p?.resolve(ok);
   };
+  const texts = current && confirmTexts(current);
   return (
     <dialog
       ref={(el) => {
@@ -108,13 +126,14 @@ export function ConfirmHost() {
       }}
       data-confirm-dialog
       aria-labelledby="confirm-dialog-title"
+      aria-describedby="confirm-dialog-text"
       onCancel={(e) => {
         e.preventDefault();
         done(false);
       }}
       className="m-auto w-[min(440px,calc(100vw-2rem))] rounded-3xl border border-border bg-surface p-0 text-fg shadow-float backdrop:bg-fg/30 backdrop:backdrop-blur-sm"
     >
-      {current && (
+      {current && texts && (
         <div className="p-6">
           <div className="flex items-start gap-3">
             {current.danger !== false && (
@@ -127,9 +146,11 @@ export function ConfirmHost() {
             )}
             <div className="min-w-0">
               <h2 id="confirm-dialog-title" className="text-lg font-bold">
-                {current.title ?? "Confirmer"}
+                {texts.title}
               </h2>
-              <p className="mt-1 text-sm text-muted">{current.message}</p>
+              <p id="confirm-dialog-text" className="mt-1 text-sm text-muted">
+                {texts.message}
+              </p>
             </div>
           </div>
           <div className="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
@@ -140,7 +161,7 @@ export function ConfirmHost() {
               className={buttonClass("secondary", "md")}
               data-confirm-cancel
             >
-              Annuler
+              {texts.dismiss}
             </button>
             <button
               type="button"

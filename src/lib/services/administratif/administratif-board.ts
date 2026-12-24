@@ -135,8 +135,7 @@ export function documentVerdict(
     notice = act.find((r) => r.kind === "preavis");
   if (due && due.days < 0)
     return { ...v("manquant", `Expiré le ${fr(due.on)}`, true), badge: "Expiré", days: due.days };
-  // La date la plus proche d'abord : le préavis d'un contrat dans trois semaines cachait l'assurance qui expire dans trois jours.
-  const next = act.find((r) => r.days >= 0) ?? notice ?? due;
+  const next = notice ?? due;
   if (next) {
     const text = reminderText(next);
     return { ...v("verifier", text.charAt(0).toUpperCase() + text.slice(1)), days: next.days };

@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { and, eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
-import { savePennylaneToken } from "@/lib/services/finance/pennylane";
+import { savePennylaneToken, testPennylane } from "@/lib/services/finance/pennylane";
 import {
   ConnectError,
   connectOverview,
@@ -151,7 +151,7 @@ describe("centre des connexions", () => {
     expect(audit).toHaveLength(1);
   });
 
-  it("planificateur : lit ce qui est dû, reprise progressive après erreur, suspendue après 6 échecs, reprise au succès", async () => {
+  it("planificateur : lit ce qui est dû, reprise progressive après erreur, une fois par jour après 6 échecs, reprise seule", async () => {
     const c0 = await conn(est1);
     const t0 = new Date(c0.nextSyncAt!.getTime() + 1000);
     expect(await runAutoSyncs(new Date(c0.nextSyncAt!.getTime() - 60_000), db, fake)).toEqual({ ok: 0, failed: 0 });
@@ -176,11 +176,11 @@ describe("centre des connexions", () => {
       c = await conn(est1);
       expect(c.consecutiveFailures).toBe(i);
     }
-    expect(c.nextSyncAt).toBeNull();
+    expect(c.nextSyncAt!.getTime() - t.getTime()).toBe(86_400_000);
     expect(
       (await connectorDetail(A.ctx, "pennylane"))!.connections.find((x) => x.establishmentId === est1)!.health,
     ).toBe("suspended");
-    expect(await runAutoSyncs(new Date(t.getTime() + 86_400_000 * 30), db, fake)).toEqual({ ok: 0, failed: 0 });
+    expect(await runAutoSyncs(new Date(t.getTime() + 80_000_000), db, fake)).toEqual({ ok: 0, failed: 0 });
     // Les données déjà lues restent (aucune perte sur erreur) ; une lecture manuelle réussie relance la reprise.
     expect((await connectorDetail(A.ctx, "pennylane"))!.held[0]!.count).toBe(1);
     down = false;
@@ -188,6 +188,24 @@ describe("centre des connexions", () => {
     c = await conn(est1);
     expect(c).toMatchObject({ status: "connected", consecutiveFailures: 0 });
     expect(c.nextSyncAt).not.toBeNull();
+    // C07-051 : arrêtée par l'ancienne règle (6 échecs, aucune date), elle reprend sans que personne la relance.
+    await db
+      .update(schema.integrationConnections)
+      .set({ status: "error", consecutiveFailures: 6, nextSyncAt: null })
+      .where(eq(schema.integrationConnections.id, c.id));
+    expect(await runAutoSyncs(t, db, fake)).toEqual({ ok: 1, failed: 0 });
+    expect(await conn(est1)).toMatchObject({ status: "connected", consecutiveFailures: 0 });
+    // C07-052 : « Tester » pendant une panne passagère ne coupe pas une connexion qui marche ; un jeton refusé, si.
+    const panne =
+      (status: number): Fetcher =>
+      async () =>
+        res(status, {});
+    expect((await testPennylane(A.ctx, est1, db, panne(503))).ok).toBe(false);
+    expect((await testPennylane(A.ctx, est1, db, async () => Promise.reject(new Error("réseau")))).ok).toBe(false);
+    expect(await conn(est1)).toMatchObject({ status: "connected", lastError: null });
+    expect((await testPennylane(A.ctx, est1, db, panne(401))).ok).toBe(false);
+    expect((await conn(est1)).status).toBe("error");
+    expect((await testPennylane(A.ctx, est1, db, fake)).ok).toBe(true);
   });
 
   it("déconnexion : jeton, données lues, historique et réglage automatique effacés ; l'autre établissement intact", async () => {

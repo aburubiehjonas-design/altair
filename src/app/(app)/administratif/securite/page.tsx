@@ -256,7 +256,7 @@ function DevicesCard({ r, est, manage }: { r: SafetyRegister; est: string; manag
                     submit="Retirer du registre"
                     buttonClass={small}
                     className="mt-3"
-                    confirm="Retirer ce moyen de secours du registre ?"
+                    confirm="Retirer ce moyen de secours du registre ? Il ne sera plus suivi. Pour le suivre de nouveau, il faudra l'ajouter."
                   />
                 </details>
               )}
