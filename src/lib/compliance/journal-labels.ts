@@ -393,6 +393,7 @@ const EXACT: Record<string, string> = {
   "transport.pass_delete": "Navigo et transports : justificatif supprimé",
   "transport.request": "Navigo et transports : justificatif demandé au salarié",
   "transport.self_submit": "Navigo et transports : justificatif déposé par le salarié",
+  "transport.self_withdraw": "Navigo et transports : justificatif retiré par le salarié",
   "transport.no_pass": "Navigo et transports : le salarié n'a plus d'abonnement",
   "auth.login": "Connexion",
   "auth.new_device": "Connexion depuis un nouvel appareil",
