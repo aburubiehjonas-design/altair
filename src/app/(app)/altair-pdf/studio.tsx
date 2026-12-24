@@ -805,7 +805,7 @@ function ToolPanel({
     try {
       const ids = await upload();
       if (!ids) return;
-      setStep("Traitement sur le serveur…");
+      setStep("Traitement en cours…");
       const options = { ...opts };
       if (tool.pageOrder && order) options.ordre = order.join(",");
       const packed = packImages(edits, images);
@@ -821,7 +821,7 @@ function ToolPanel({
           again.push(got.uploadId);
           setImages((c) => c.map((x) => (x.url === m.url ? { ...x, uploadId: got.uploadId } : x)));
         }
-        setStep("Traitement sur le serveur…");
+        setStep("Traitement en cours…");
         r = await send(again);
       }
       if (!r.ok) {
@@ -1233,8 +1233,7 @@ async function followJob(id: string, onStep: (step: string, seconds: number) => 
         { state: "cours"; step: string; seconds: number } | { state: "fini"; value: JobEnd } | { state: "perdu" };
       failures = 0;
       if (j.state === "fini") return j.value;
-      if (j.state === "perdu")
-        return { ok: false, message: "Le traitement a été interrompu sur le serveur : relancez-le." };
+      if (j.state === "perdu") return { ok: false, message: "Le traitement a été interrompu : relancez-le." };
       onStep(j.step, j.seconds);
     } catch {
       if (++failures > 50) return { ok: false, message: "Connexion perdue : vérifiez le réseau, puis relancez." };
@@ -1910,7 +1909,7 @@ function EraseNow({ onErased }: { onErased?: () => void }) {
         <Trash2 className="h-4 w-4" aria-hidden /> Effacer maintenant
       </Button>
       <span className="text-xs text-muted" role="status">
-        {state === "done" ? "Vos fichiers sont effacés du serveur." : state === "error" ? "Échec : réessayez." : ""}
+        {state === "done" ? "Vos fichiers sont effacés." : state === "error" ? "Échec : réessayez." : ""}
       </span>
     </div>
   );

@@ -99,9 +99,11 @@ describe("budget mensuel", () => {
       target: "1250.00",
       targetToDate: null,
       attainment: "80.0",
-      favourable: false,
+      favourable: null,
     });
-    expect(line("covers")).toMatchObject({ target: "25", attainment: "80.0", favourable: false });
+    // C19-131 : dernière vente le 10, le mois n'est pas complet. Le pourcentage reste, sans être annoncé en rouge.
+    expect(b.salesLate).toMatchObject([{ id: est1, until: "2026-11-10" }]);
+    expect(line("covers")).toMatchObject({ target: "25", attainment: "80.0", favourable: null });
     expect(line("chargesHt")).toMatchObject({ target: "300.00", attainment: "83.3", favourable: true });
     expect(line("foodCostPct")).toMatchObject({ target: "28.50", gapPts: "-3.50", favourable: true });
     expect(line("laborCostPct")).toMatchObject({ target: null, gapPts: null, favourable: null });
@@ -110,7 +112,7 @@ describe("budget mensuel", () => {
   });
 
   it("mois en cours : objectif au prorata des jours écoulés", async () => {
-    const b = await budgetVsActual(A.ctx, [est1], "2026-11", "2026-11-15");
+    const b = await budgetVsActual(A.ctx, [est1], "2026-11", "2026-11-16");
     const rev = b.lines.find((l) => l.key === "revenueHt")!;
     expect(b).toMatchObject({ current: true, elapsed: 15, daysInMonth: 30 });
     expect(rev).toMatchObject({ target: "1250.00", targetToDate: "625.00", attainment: "160.0", favourable: true });
@@ -119,6 +121,36 @@ describe("budget mensuel", () => {
     expect(charges.actual.value).toBe("125.00");
     expect(charges).toMatchObject({ targetToDate: "150.00", attainment: "83.3", favourable: true });
     expect(b.lines.find((l) => l.key === "foodCostPct")!).toMatchObject({ gapPts: "-16.00", favourable: true });
+  });
+
+  it("C19-130 : la journée en cours ne compte pas dans l'objectif à date", async () => {
+    const goal = (revenueHt: string) => saveBudget(A.ctx, { establishmentId: est2, month: "2026-11", revenueHt });
+    await importSalesFile(A.ctx, {
+      establishmentId: est2,
+      fileName: "cafe.csv",
+      content: [
+        "date;reference;categorie;montant_ttc;taux_tva;couverts",
+        "2026-11-01;C1;Cuisine;110,00;10;1",
+        "2026-11-02;C2;Cuisine;110,00;10;1",
+      ].join("\n"),
+      today: "2026-11-29",
+    });
+    await goal("3000");
+    const at = async (today: string) => {
+      const b = await budgetVsActual(A.ctx, [est2], "2026-11", today);
+      return { elapsed: b.elapsed, late: b.salesLate.length, line: b.lines.find((l) => l.key === "revenueHt")! };
+    };
+    // Le 3 au matin : 200 € sur 2 jours terminés à 100 €, objectif tenu (67 % et en rouge avant).
+    expect(await at("2026-11-03")).toMatchObject({
+      elapsed: 2,
+      late: 0,
+      line: { targetToDate: "200.00", attainment: "100.0", favourable: true },
+    });
+    await goal("6000");
+    expect((await at("2026-11-03")).line).toMatchObject({ attainment: "50.0", favourable: false });
+    // Le 1er : rien à comparer.
+    expect(await at("2026-11-01")).toMatchObject({ elapsed: 0, line: { attainment: null, favourable: null } });
+    await saveBudget(A.ctx, { establishmentId: est2, month: "2026-11" });
   });
 
   it("plusieurs établissements : cumul partiel signalé, ratios pondérés ; suppression d'un mois vide", async () => {

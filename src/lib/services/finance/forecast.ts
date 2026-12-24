@@ -114,23 +114,9 @@ export async function salesArrivals(
     from: [addDays(to, -LATE_SALES_DAYS), addDays(period.from, -HABIT_DAYS)].sort()[0]!,
     to: yesterday,
   };
-  const x = schema.reservationExceptions;
   const [rows, noted] = await allFor(dbx, [
     () => dailyActuals(ctx, establishmentIds, window, dbx),
-    () =>
-      dbx
-        .select({ establishmentId: x.establishmentId, date: x.day })
-        .from(x)
-        .where(
-          and(
-            eq(x.organizationId, ctx.organizationId),
-            inArray(x.establishmentId, establishmentIds),
-            gte(x.day, period.from),
-            lte(x.day, to),
-            eq(x.closed, true),
-            isNull(x.serviceId),
-          ),
-        ),
+    () => enteredClosures(ctx, establishmentIds, { from: period.from, to }, dbx),
   ]);
   const closed = { from: period.from, to };
   return {
@@ -150,6 +136,16 @@ export async function enteredClosures(
   dbx: DB = defaultDb,
 ): Promise<{ establishmentId: string; date: string }[]> {
   await checkScope(ctx, establishmentIds, dbx);
+  return enteredClosuresUnchecked(ctx, establishmentIds, period, dbx);
+}
+
+/** Même lecture pour un service qui a déjà vérifié son propre droit et chaque établissement (écart de stock). */
+export async function enteredClosuresUnchecked(
+  ctx: AccessContext,
+  establishmentIds: string[],
+  period: Period,
+  dbx: DB,
+): Promise<{ establishmentId: string; date: string }[]> {
   if (!establishmentIds.length) return [];
   const x = schema.reservationExceptions,
     h = schema.haccpDaySettings;

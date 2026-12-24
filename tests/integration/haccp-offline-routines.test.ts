@@ -166,7 +166,8 @@ describe("Nettoyage et listes saisis sans réseau (H-12)", () => {
     await db.update(schema.cleaningTasks).set(at("2026-12-13T10:00:00Z")).where(eq(schema.cleaningTasks.id, mur));
     const both = { establishmentId: est, taskIds: [sol, mur] };
     expect(await recordCleaning(A.ctx, { ...both, offline: mark(1) }, db, {}, now)).toBe(1);
-    await expect(recordCleaning(A.ctx, both, db, {}, now)).rejects.toThrow(/archivé/);
+    // Tour 23 : avec du réseau aussi, le poste retiré est écarté ; seul dans l'envoi, il est refusé.
+    await expect(recordCleaning(A.ctx, { ...both, taskIds: [mur] }, db, {}, now)).rejects.toThrow(/archivé/);
     await saveChecklistTemplate(A.ctx, null, { establishmentId: est, name: "Retirée", items: ["Gaz"] });
     const t = (await listChecklistTemplates(A.ctx, est)).find((x) => x.template.name === "Retirée")!.template.id;
     await db

@@ -268,7 +268,11 @@ export default async function OrderControlPage({
           </p>
         )}
         {!shown.length ? (
-          <EmptyState title={rows.length ? "Rien dans cet onglet" : "Aucune livraison sur la période"} />
+          <EmptyState title={rows.length ? "Rien dans cet onglet" : "Aucune livraison sur la période"}>
+            {rows.length
+              ? "Les autres onglets, juste au-dessus, disent combien de livraisons ils contiennent."
+              : "Élargissez les dates pour retrouver des livraisons plus anciennes."}
+          </EmptyState>
         ) : (
           <OrderCards rows={shown.map((r) => toView(r, multi))} canManage={canManage} />
         )}

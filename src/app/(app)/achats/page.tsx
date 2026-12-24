@@ -144,7 +144,9 @@ export default async function PurchasesPage({
         <Card>
           <CardTitle hint="HT, factures moins avoirs">Par fournisseur</CardTitle>
           {!summary.bySupplier.length ? (
-            <EmptyState title="Aucun achat sur la période" />
+            <EmptyState title="Aucun achat sur la période">
+              Les factures datées de ces jours s&apos;ajoutent ici. Essayez une période plus longue.
+            </EmptyState>
           ) : (
             <table className={tableClass}>
               <thead>

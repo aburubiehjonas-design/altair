@@ -110,7 +110,7 @@ export default async function InvoicePage({
                 <tr>
                   <th>Désignation</th>
                   <th className="text-right">Qté</th>
-                  <th className="text-right">PU HT</th>
+                  <th className="text-right">Prix unitaire HT</th>
                   <th className="text-right">TVA</th>
                   <th className="text-right">Total HT</th>
                 </tr>
@@ -135,7 +135,7 @@ export default async function InvoicePage({
                     <td data-label="Qté" className="num text-right whitespace-nowrap">
                       {unitCount(l.quantity, l.unit)}
                     </td>
-                    <td data-label="PU HT" className="num text-right">
+                    <td data-label="Prix unitaire HT" className="num text-right">
                       {formatUnitPrice(l.unitPriceHt)}
                     </td>
                     <td data-label="TVA" className="num text-right">

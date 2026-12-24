@@ -31,7 +31,7 @@ const objet = (phrase: string) => {
   // « Trop chauds » décrit l'appareil, il ne le nomme pas.
   const texte = phrase
     .replace(
-      /(?<= |^)(?:(?:trop|assez) (?:chaude?s?|froide?s?)|(?:bien )?(?:bons?|bonnes?|ok|corrects?|dans les normes))(?= |$)/g,
+      /(?<= |^)(?:(?:trop|assez) (?:chaude?s?|froide?s?)|(?:bien )?(?:bons?|bonnes?|ok|corrects?|dans les normes)|anorma(?:les?|l|ux)|normales?)(?= |$)/g,
       "",
     )
     .trim();

@@ -176,7 +176,7 @@ export function imageShares(list: string, info: string, pages: number): number[]
 /** Mots d'un texte, normalisés (casse, accents, ponctuation) pour comparer deux textes. */
 export function normalizedWords(text: string): string[] {
   return text
-    .normalize("NFD")
+    .normalize("NFKD")
     .replace(/\p{M}/gu, "")
     .toLowerCase()
     .split(/[^\p{L}\p{N}€$£%.,-]+/u)
@@ -219,9 +219,34 @@ export function wordRetention(before: string, after: string): number {
   return kept / a.length;
 }
 
-/** Montants (« 12,50 », « 1 234.00 », « 12,50 € ») présents dans un texte, tels qu'écrits, pour vérifier leur conservation. */
+const isDigit = (c: string | undefined) => c !== undefined && c >= "0" && c <= "9";
+
+/**
+ * Montants (« 12,50 », « 1 234.00 », « 12,50 € ») présents dans un texte, tels qu'écrits, pour vérifier leur conservation.
+ * Lus à reculons depuis leurs centimes : une page de chiffres sans centimes ne se relit pas à chaque chiffre (C13-057).
+ */
 export function amountsIn(text: string): string[] {
-  return (text.match(/\d{1,3}(?:[  .]\d{3})*[.,]\d{2}(?!\d)/g) ?? []).map((s) => s.replace(/[  ]/g, ""));
+  const out: string[] = [];
+  let end = 0;
+  /** Début du groupe de 1 à 3 chiffres qui finit juste avant `at` ; `at` s'il n'y en a pas. */
+  const group = (at: number) => {
+    let from = at;
+    while (at - from < 3 && from > end && isDigit(text[from - 1])) from--;
+    return from;
+  };
+  for (const m of text.matchAll(/[.,]\d{2}(?!\d)/g)) {
+    let from = group(m.index);
+    if (from === m.index) continue;
+    for (let size = m.index - from; size === 3 && from > end && /[  .]/.test(text[from - 1]!);) {
+      const next = group(from - 1);
+      if (next === from - 1) break;
+      size = from - 1 - next;
+      from = next;
+    }
+    end = m.index + 3;
+    out.push(text.slice(from, end).replace(/[  ]/g, ""));
+  }
+  return out;
 }
 
 /** Montants de `before` absents de `after` (multiensemble). */

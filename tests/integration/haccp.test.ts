@@ -150,7 +150,7 @@ describe("relevés de température", () => {
     await setEquipmentArchived(A.ctx, congel, true);
     await expect(
       recordTemperatures(cook, { establishmentId: est, entries: [{ equipmentId: congel, temperature: "-19" }] }),
-    ).rejects.toThrow(/archivé/);
+    ).rejects.toThrow(/« Congélateur glaces » n'est plus suivi/);
     await setEquipmentArchived(A.ctx, congel, false);
   });
 });

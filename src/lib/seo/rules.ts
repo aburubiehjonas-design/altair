@@ -5,6 +5,7 @@
  */
 import { createHash } from "node:crypto";
 import { DIRECTORY_CATALOG } from "./directories";
+import { textCovers } from "./keyword-plan";
 
 /** Catalogue complet des sites (v0.153) : voir directories.ts. */
 export const DIRECTORIES = DIRECTORY_CATALOG;
@@ -169,16 +170,20 @@ export function suggestKeywords(city: string | null, cuisines: readonly string[]
   return [...out].slice(0, 15);
 }
 
-/** Description proposée à partir des données de la fiche (à relire et personnaliser). */
+/**
+ * Description proposée à partir des seules données de la fiche (à relire et personnaliser) : jamais « fait maison »,
+ * « produits frais », téléphone ou privatisation si la fiche ne le dit pas.
+ */
 export function draftDescription(
   i: Pick<SeoInput, "name" | "city" | "cuisines" | "priceRange" | "bookingUrl">,
 ): string {
-  const cuisine = i.cuisines.length ? `cuisine ${i.cuisines.slice(0, 3).join(", ")}` : "cuisine maison";
+  const cuisine = i.cuisines.length ? `cuisine ${i.cuisines.slice(0, 3).join(", ")}` : null;
   const where = i.city ? ` à ${i.city}` : "";
   return (
-    `${i.name} est un restaurant${where} qui propose une ${cuisine}, préparée avec des produits frais. ` +
-    "Une adresse pour déjeuner, dîner entre amis, en famille ou fêter un événement ; groupes et privatisations sur demande. " +
-    (i.bookingUrl ? "Réservez votre table en ligne en quelques secondes." : "Réservez votre table par téléphone.")
+    `${i.name} est un restaurant${where}${cuisine ? ` qui propose une ${cuisine}` : ""}. ` +
+    "Une adresse pour déjeuner ou dîner, entre amis, en famille ou entre collègues. " +
+    (i.bookingUrl ? "Réservez votre table en ligne en quelques secondes. " : "") +
+    "Toute l'équipe sera ravie de vous accueillir."
   );
 }
 
@@ -212,6 +217,8 @@ export function auditChecks(a: AuditContext): AuditCheck[] {
   const desc = (i.description?.trim() || g?.description?.trim()) ?? "";
   const online = a.listings.filter((l) => l.status === "en_ligne");
   const lc = desc.toLocaleLowerCase("fr-FR");
+  // Sans accents ni pluriel, comme la page Mots-clés : « Crêperie » cite bien « creperie ».
+  const cites = (w: string) => lc.includes(w.toLocaleLowerCase("fr-FR")) || textCovers(desc, w);
   return [
     {
       code: "nap",
@@ -245,11 +252,7 @@ export function auditChecks(a: AuditContext): AuditCheck[] {
     {
       code: "local_words",
       label: "La description cite la ville et la cuisine",
-      ok:
-        !!desc &&
-        !!i.city &&
-        lc.includes(i.city.toLocaleLowerCase("fr-FR")) &&
-        i.cuisines.some((c) => lc.includes(c.toLocaleLowerCase("fr-FR"))),
+      ok: !!desc && !!i.city && cites(i.city) && i.cuisines.some(cites),
       weight: 2,
       advice: "Les recherches sont locales (« restaurant italien Lyon ») : citez la ville et le type de cuisine.",
     },

@@ -22,7 +22,15 @@ export interface NapRecord {
   hours: WeekHours | null;
 }
 
-const plain = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLocaleLowerCase("fr-FR");
+const plain = (s: string) =>
+  s
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLocaleLowerCase("fr-FR")
+    // « Cœur » et « Coeur », « Café & Co » et « Café et Co » : la même chose pour un client.
+    .replace(/œ/g, "oe")
+    .replace(/æ/g, "ae")
+    .replace(/&/g, " et ");
 
 export function normName(s: string | null | undefined): string {
   return plain(s ?? "")
@@ -67,10 +75,8 @@ export function normAddress(s: string | null | undefined): string {
 
 /** Téléphone comparable : chiffres seuls, +33 / 0033 ramenés à 0. */
 export function normPhone(s: string | null | undefined): string {
-  let d = (s ?? "").replace(/\D/g, "");
-  if (d.startsWith("0033")) d = `0${d.slice(4)}`;
-  else if (d.startsWith("33") && d.length === 11) d = `0${d.slice(2)}`;
-  return d;
+  // « +33 (0)1 40… » : le zéro entre parenthèses ne se compose pas.
+  return (s ?? "").replace(/\D/g, "").replace(/^(?:00)?330?(\d{9})$/, "0$1");
 }
 
 /** Site comparable : sans http(s), www, barre finale ni paramètres de suivi. */
@@ -143,9 +149,13 @@ export function bookingConflicts(
         to = minutes(s.close);
       return { from, to: to <= from ? to + 1440 : to };
     });
-    return day.some((s) =>
-      [s.firstTime, s.lastTime].some((t) => !open.some((o) => minutes(t) >= o.from && minutes(t) <= o.to)),
-    );
+    // Dernière arrivée après minuit (« 00:30 » pour une soirée jusqu'à 2 h) : elle appartient à la soirée commencée la veille.
+    const inside = (t: number) => open.some((o) => t >= o.from && t <= o.to);
+    return day.some((s) => {
+      const first = minutes(s.firstTime),
+        last = minutes(s.lastTime);
+      return !inside(first) || !inside(last < first ? last + 1440 : last);
+    });
   });
 }
 

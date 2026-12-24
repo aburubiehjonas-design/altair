@@ -100,6 +100,7 @@ describe("outils du plan", () => {
     expect(textCovers("Les meilleures pizzas du 11e à Paris", "pizza paris 11e")).toBe(true);
     expect(textCovers("Brasserie à Lyon", "brasserie paris")).toBe(false);
     expect(textCovers(null, "x")).toBe(false);
+    expect(textCovers("Des œufs cocotte à Paris", "oeuf paris")).toBe(true);
   });
   it("un plat ou un thème doit être cité dans au moins deux bons avis", () => {
     expect(citedInReviews(["tiramisu", "Tiramisu !", "brunch"], ["Tiramisu", "Tiramisu"])).toEqual({

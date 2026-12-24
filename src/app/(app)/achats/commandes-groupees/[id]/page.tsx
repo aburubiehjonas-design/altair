@@ -3,7 +3,7 @@ import { PHONE_CARDS } from "@/components/ui/phone-cards";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { OTHER, OtherEstablishment, unlessOtherEstablishment } from "@/components/purchasing/other-establishment";
-import { Mail } from "lucide-react";
+import { Mail, Phone } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { formatEUR, Money } from "@/lib/finance";
@@ -16,13 +16,22 @@ import {
   Badge,
   Card,
   CardTitle,
+  Input,
   Label,
   PageHeader,
   Select,
   buttonClass,
   tableClass,
 } from "@/components/ui/primitives";
-import { addEstablishmentAction, cancelGroupAction, sendGroupAction } from "../actions";
+import {
+  addEstablishmentAction,
+  cancelGroupAction,
+  confirmGroupAction,
+  sendGroupAction,
+  setGroupDateAction,
+} from "../actions";
+import { telHref } from "@/components/purchasing/order-mail-notice";
+import { todayParis } from "@/lib/web/scope";
 import { francoAmount } from "@/lib/purchasing/franco";
 import { lineQuantityText } from "@/lib/purchasing/order-note";
 import { orderMailboxes } from "@/lib/services/purchasing/purchases";
@@ -49,12 +58,15 @@ export default async function OrderGroupPage({ params }: { params: Promise<{ id:
       <OtherEstablishment what="commande groupée" back="/achats/commandes-groupees" backLabel="Commandes groupées" />
     );
   const d = loaded;
-  const { group: g, supplier, orders, items, totals } = d;
+  const { group: g, status, unpriced, supplier, orders, items, totals } = d;
   const manage = hasPermission(s.ctx, "purchases.manage");
   const draft = g.status === "draft";
   // Même destinataire que les bons simples : la boîte « commandes » du fournisseur, sinon l'e-mail de sa fiche.
   const boxes = orderMailboxes(supplier);
-  const mail = g.status === "sent" && boxes.length ? groupEmailText(d, s.org.name) : null;
+  // Rien à transmettre quand tous les bons sont reçus ou annulés.
+  const toSend = status === "sent" && orders.some(({ order: o }) => o.status === "sent" || o.status === "confirmed");
+  const waiting = orders.some(({ order: o }) => o.status === "sent");
+  const mail = toSend && boxes.length ? groupEmailText(d, s.org.name) : null;
   const mailto = mail
     ? `mailto:${boxes.join(",")}?subject=${encodeURIComponent(mail.subject)}&body=${encodeURIComponent(mail.body)}`
     : null;
@@ -72,8 +84,8 @@ export default async function OrderGroupPage({ params }: { params: Promise<{ id:
         meta={`${pluriel(orders.length, "établissement")} · livraison le ${day(g.expectedDate)}${g.comment ? ` · ${g.comment}` : ""}`}
         actions={
           <div className="flex flex-wrap items-center gap-2">
-            <Badge tone={g.status === "sent" ? "warning" : g.status === "cancelled" ? "danger" : "neutral"}>
-              {GROUP_STATUS[g.status]}
+            <Badge tone={status === "sent" ? "warning" : status === "cancelled" ? "danger" : "neutral"}>
+              {GROUP_STATUS[status]}
             </Badge>
             {mailto && (
               <a href={mailto} className={buttonClass("secondary", "sm")}>
@@ -86,19 +98,63 @@ export default async function OrderGroupPage({ params }: { params: Promise<{ id:
           </div>
         }
       />
-      {mailto && orders.every(({ order: o }) => o.status === "sent") && (
+      {toSend && waiting && (
         <div className="mb-4">
           <Alert
             tone="info"
-            title="Commande validée, pas encore chez le fournisseur : envoyez-lui l'e-mail prérempli (bouton ci-dessus)."
-          />
+            title={
+              mailto
+                ? "Commande validée, pas encore chez le fournisseur : envoyez-lui l'e-mail prérempli (bouton ci-dessus)."
+                : "Pas d'adresse e-mail sur la fiche du fournisseur : transmettez les bons imprimables de chaque établissement."
+            }
+          >
+            <div className="mt-2 flex flex-wrap items-center gap-2">
+              {supplier.phone && (
+                <a href={telHref(supplier.phone)} className={buttonClass("secondary", "sm")} data-group-call>
+                  <Phone className="h-4 w-4" aria-hidden /> Appeler {supplier.phone}
+                </a>
+              )}
+              {manage && (
+                <ActionForm
+                  action={confirmGroupAction}
+                  uneFois
+                  hidden={{ id: g.id }}
+                  submit="Le fournisseur a confirmé"
+                  buttonClass={small}
+                />
+              )}
+            </div>
+          </Alert>
         </div>
       )}
-      {g.status === "sent" && !boxes.length && (
-        <div className="mb-4">
+      {manage && draft && (
+        <ActionForm
+          action={setGroupDateAction}
+          hidden={{ id: g.id }}
+          submit="Changer la date"
+          buttonClass={small}
+          className="mb-4 flex flex-wrap items-end gap-2 space-y-0"
+        >
+          <div>
+            <Label htmlFor="g-date">Livraison pour tous les établissements</Label>
+            <Input
+              key={g.expectedDate}
+              id="g-date"
+              name="expectedDate"
+              type="date"
+              min={todayParis()}
+              defaultValue={g.expectedDate}
+              required
+              className="w-44!"
+            />
+          </div>
+        </ActionForm>
+      )}
+      {manage && unpriced.length > 0 && (
+        <div className="mb-4" data-group-unpriced>
           <Alert
-            tone="info"
-            title="Pas d'adresse e-mail sur la fiche du fournisseur : transmettez les bons imprimables de chaque établissement."
+            tone="warning"
+            title={`${pluriel(unpriced.length, "produit")} à 0 € : ${unpriced.slice(0, 5).join(", ")}${unpriced.length > 5 ? ` et ${pluriel(unpriced.length - 5, "autre")}` : ""}. Saisissez ${unpriced.length > 1 ? "leur prix" : "son prix"} avec « Compléter » avant de valider.`}
           />
         </div>
       )}
@@ -202,13 +258,14 @@ export default async function OrderGroupPage({ params }: { params: Promise<{ id:
         ) : (
           <ul className="divide-y divide-border text-sm">
             {items.map((i) => (
-              <li key={i.name} className="flex justify-between py-2">
+              <li key={i.name} className="flex justify-between gap-3 py-2">
                 <span>
                   {i.name}
                   {i.supplierRef ? <span className="text-xs text-muted"> · réf. {i.supplierRef}</span> : null}
                 </span>
-                <span className="num">
-                  {lineQuantityText(i, i.unit)} · {formatEUR(i.lineHt.round())}
+                <span className="num text-right">
+                  {lineQuantityText(i, i.unit)} ·{" "}
+                  <span className="whitespace-nowrap">{formatEUR(i.lineHt.round())}</span>
                 </span>
               </li>
             ))}

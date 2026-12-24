@@ -5,7 +5,8 @@ import { formatPhone } from "@/lib/contact";
 
 export const metadata: Metadata = {
   title: "Mentions légales",
-  description: "Éditeur, hébergeur et contact d'ALTAIR, logiciel de gestion de restaurant.",
+  description:
+    "Éditeur, hébergeur et contact d'ALTAIR, logiciel de gestion de restaurant : société AJM, siège, immatriculation, téléphone et e-mail.",
   alternates: { canonical: "/mentions-legales" },
 };
 

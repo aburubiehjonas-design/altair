@@ -3,6 +3,7 @@
  * Longueurs en points. Règles pures : aucune lecture de fichier, aucun calcul d'argent.
  */
 import { strToU8, zipSync, type Zippable } from "fflate";
+import { isRtl } from "./right-to-left";
 
 export type Run = {
   text: string;
@@ -107,12 +108,15 @@ export function docx(sections: Section[], title: string, paper: string | null = 
   };
   const run = (r: Run) => {
     const font = esc(r.font);
+    const size = Math.max(2, Math.round(r.size * k * 2));
     const props = [
       `<w:rFonts w:ascii="${font}" w:hAnsi="${font}" w:eastAsia="${font}" w:cs="${font}"/>`,
       r.bold ? "<w:b/>" : "",
       r.italic ? "<w:i/>" : "",
       `<w:color w:val="${r.color}"/>`,
-      `<w:sz w:val="${Math.max(2, Math.round(r.size * k * 2))}"/>`,
+      `<w:sz w:val="${size}"/>`,
+      // Arabe, hébreu : Word prend alors sa propre taille pour ces écritures, et lit la suite de droite à gauche.
+      isRtl(r.text) ? `<w:szCs w:val="${size}"/><w:rtl/>` : "",
     ].join("");
     const xml = `<w:r><w:rPr>${props}</w:rPr><w:t xml:space="preserve">${esc(r.text)}</w:t></w:r>`;
     const href = safeLink(r.link);

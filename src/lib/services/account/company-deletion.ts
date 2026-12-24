@@ -14,6 +14,7 @@
 import { and, asc, eq, inArray, ne, or, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
+import { noticeOwners } from "@/lib/services/account/owner-notices";
 import { writeAudit } from "@/lib/services/core/audit";
 import { archiveHaccpBeforePurge } from "@/lib/services/haccp/haccp-archive";
 import { assertRecentExport } from "@/lib/services/account/export-archive-gate";
@@ -244,6 +245,12 @@ export async function deleteCompany(
         accessesRemoved: s.accessesRemoved,
         counts: Object.fromEntries([...counts].filter(([, n]) => n > 0)),
       },
+    });
+    await noticeOwners(tx, ctx.organizationId, {
+      kind: "societe_supprimee",
+      title: `Société supprimée : ${legalName}`,
+      body: `${establishments.length ? `Restaurants effacés avec elle : ${establishments.map((e) => e.name).join(", ")}. ` : ""}Si ce n'était pas voulu, changez votre mot de passe et prévenez l'équipe ALTAIR.`,
+      href: "/administration",
     });
     return { legalName, establishments: establishments.length, ...s };
   });

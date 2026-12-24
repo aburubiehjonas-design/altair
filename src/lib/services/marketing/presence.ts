@@ -115,7 +115,16 @@ export async function copyPresence(
     )[0] ?? null;
   const src = await read(input.from);
   if (!src) throw new SeoError("La fiche Référencement de l'établissement source est vide.");
-  const values = Object.fromEntries(fields.map((f) => [f, src[f]])) as Partial<typeof src>;
+  // Une information vide dans l'établissement source n'efface jamais celle de l'autre.
+  const isEmpty = (v: unknown) =>
+    v == null || v === "" || (typeof v === "object" && Object.values(v as object).every((x) => !x));
+  const copied = fields.filter((f) => !isEmpty(src[f]));
+  const skipped = fields.filter((f) => isEmpty(src[f]));
+  if (!copied.length)
+    throw new SeoError(
+      "Rien à copier : ces informations sont vides dans la fiche Référencement de l'établissement source.",
+    );
+  const values = Object.fromEntries(copied.map((f) => [f, src[f]])) as Partial<typeof src>;
   return dbx.transaction(async (tx) => {
     // Deux personnes sur la même fiche : la seconde repart de ce que la première a enregistré (C12-018).
     await unSeulGeste(tx, `fiche-seo:${input.to}`);
@@ -136,9 +145,9 @@ export async function copyPresence(
       action: "seo.profile.copy",
       entityType: "seo_profile",
       entityId: row!.id,
-      after: { from: input.from, to: input.to, fields },
+      after: { from: input.from, to: input.to, fields: copied },
     });
-    return fields;
+    return { copied, skipped };
   });
 }
 

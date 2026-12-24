@@ -47,9 +47,9 @@ export async function saveTokenAction(_p: FormState, f: FormData): Promise<FormS
     if (!r.ok && r.kept)
       return {
         status: "error",
-        message: `Nouveau jeton non enregistré, l'ancien reste en place : ${r.error}`,
+        message: `Nouvelle clé non enregistrée, l'ancienne reste en place : ${r.error}`,
       };
-    if (!r.ok) return { status: "error", message: `Jeton enregistré, mais Pennylane le refuse : ${r.error}` };
+    if (!r.ok) return { status: "error", message: `Clé enregistrée, mais Pennylane la refuse : ${r.error}` };
     // Vérification complète lancée seule (lot 0) : la page montre ce qui arrive et ce qui manque.
     try {
       await diagnosePennylane(s.ctx, str(f, "establishmentId"), todayParis());

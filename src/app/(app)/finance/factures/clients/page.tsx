@@ -30,7 +30,7 @@ const PL: Record<string, { ok: boolean; text: string }> = {
   pas_pret: { ok: false, text: "Pennylane prépare encore le PDF : réessayez dans quelques minutes." },
   droit: {
     ok: false,
-    text: "Le token Pennylane n'a pas ce droit : recréez-le avec les cases de la page Finance › Pennylane.",
+    text: "La clé d'accès Pennylane n'a pas ce droit : recréez-la en suivant la page Finance › Pennylane.",
   },
   refusee: { ok: false, text: "Pennylane refuse ce changement." },
   erreur: {
@@ -166,7 +166,9 @@ export default async function SalesInvoicesPage({
           </ul>
         </Card>
       ) : unknown ? null : (
-        <EmptyState title="Aucune facture client" />
+        <EmptyState title="Aucune facture client">
+          Les factures que vous faites à vos clients dans Pennylane s&apos;affichent ici à la prochaine lecture.
+        </EmptyState>
       )}
     </>
   );

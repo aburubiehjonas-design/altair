@@ -14,12 +14,19 @@ import { parsePriceCell, readTable, readXlsxSheets } from "@/lib/imports/price-l
 import { parseFranco, readEquivalence, readPackaging } from "@/lib/imports/supplier-file";
 import { parseFacturX, parseInvoiceText } from "@/lib/maintenance/invoice-text";
 import { masquerTexte } from "@/lib/monitoring/masquer";
-import { normalizedWords } from "@/lib/pdf-engine/parse";
+import { relance } from "@/lib/ialtair/relance";
+import { drawings } from "@/lib/pdf-engine/hidden";
+import { toUtf8 } from "@/lib/pdf-engine/office";
+import { amountsIn, normalizedWords } from "@/lib/pdf-engine/parse";
+import { fitSheets } from "@/lib/pdf-engine/sheet-fit";
+import { verifySignatures } from "@/lib/pdf-engine/signatures";
 import { parseToUnicode } from "@/lib/pdf-engine/text-edit";
 import { parseFacturXLines } from "@/lib/pennylane/invoice-file";
 import { bareEmail } from "@/lib/purchasing/price-list-inbox";
 import { paragraphs } from "@/lib/team/contract-trames";
+import { detectPeriod } from "@/lib/team/payslip-split";
 import { parseTypedHours } from "@/lib/team/planning";
+import { readPassText } from "@/lib/team/transport";
 
 /**
  * Textes et fichiers fabriqués pour occuper le serveur sans fin (audit cyber du 24/12/2026, tour 7, C13-030 à C13-032).
@@ -111,6 +118,91 @@ describe("fichiers fabriqués", () => {
     const pdf = (flux: Uint8Array) => Buffer.concat([tete, flux, strToU8("\nendstream")]);
     expect(pdfText(pdf(lisible))).toBe("Bonjoura) b");
     vite(() => expect(pdfText(pdf(bombe))).toBe(""));
+  });
+});
+
+describe("tour 15 (C13-056, C13-057)", () => {
+  it("une question répétée à l'assistant ne bloque pas le serveur", () => {
+    vite(() => expect(relance(`montre${" moi les".repeat(30)} x`, ["ca"])).toBeNull());
+    for (const mots of ["et ", "non de ", "je voulais dire ", "le la ", "c est ", "explique "])
+      vite(() => relance(`${mots.repeat(500 / mots.length)}x`, ["ca", "haccp", "equipe_jour"]));
+    expect(relance("montre moi les", ["ca"])).toEqual({ genre: "meme" });
+    expect(relance("et donne les moi", ["ca"])).toEqual({ genre: "meme" });
+  });
+
+  const fiches = (n: number, feuille: string, dessin = "") => {
+    const lien = (id: string, type: string, vers: string) =>
+      `<Relationship Id="${id}" Type="x/${type}" Target="${vers}"/>`;
+    return zipSync({
+      "xl/workbook.xml": strToU8(
+        `<workbook><sheets>${'<sheet name="A" r:id="r1"/>'.repeat(n)}</sheets><calcPr/></workbook>`,
+      ),
+      "xl/_rels/workbook.xml.rels": strToU8(lien("r1", "worksheet", "worksheets/s.xml")),
+      "xl/worksheets/s.xml": strToU8(feuille),
+      "xl/worksheets/_rels/s.xml.rels": strToU8(lien("d", "drawing", "../drawings/d.xml")),
+      "xl/drawings/d.xml": strToU8(dessin),
+    });
+  };
+  const debut = "<worksheet><sheetData/>";
+  const M = 60_000;
+  it.each([
+    ["colonnes jamais fermées", fiches(1, debut + "<col ".repeat(M))],
+    ["cellules jamais fermées", fiches(1, debut + "<c ".repeat(M))],
+    ["lignes jamais fermées", fiches(1, debut + '<row r="1">'.repeat(M))],
+    ["mises en page jamais fermées", fiches(1, debut + "<pageSetup ".repeat(M))],
+    ["dessins jamais fermés", fiches(1, `${debut}</worksheet>`, "<oneCellAnchor>".repeat(M))],
+    [
+      "colonnes et dessins par milliers",
+      fiches(
+        1,
+        `${debut}${'<col min="1" max="2" width="9"/>'.repeat(M)}</worksheet>`,
+        "<oneCellAnchor><from><col>3</col></from></oneCellAnchor>".repeat(M),
+      ),
+    ],
+    [
+      "mille feuilles qui sont la même",
+      fiches(900, `${debut}${'<row r="1"><c r="A1"><v>1</v></c></row>'.repeat(M)}</worksheet>`),
+    ],
+  ])("classeur à mettre en page : %s", (_nom, livre) => vite(() => fitSheets(livre)));
+});
+
+describe("tour 15 (C13-061) : textes et contenus lus dans un fichier", () => {
+  const N = 200_000;
+  it.each<[string, () => unknown]>([
+    ["montants jamais finis", () => amountsIn(`1${".234".repeat(N)}`)],
+    ["images jamais commencées", () => drawings("BI ".repeat(N * 5))],
+    ["période suivie de blancs", () => detectPeriod(`période${" ".repeat(N)}x`)],
+    ["attestation de transport très longue", () => readPassText(`mois${" 234".repeat(N)}`)],
+    ["titre jamais fermé", () => readMarkupTable("<title ".repeat(N))],
+    ["page web aux en-têtes jamais fermés", () => toUtf8("a.html", Buffer.from(`é${"<meta ".repeat(N)}`, "latin1"))],
+  ])("%s", (_nom, lire) => vite(lire));
+
+  it("signature remplie de zéros", async () => {
+    const zeros = `${"0".repeat(N * 2)}f`;
+    const tete = "%PDF-1.7 /ByteRange [0 60 ";
+    const debut = `${tete}${60 + zeros.length} 1]`.padEnd(60);
+    const t = performance.now();
+    const r = await verifySignatures(Buffer.from(`${debut}${zeros} `, "latin1"));
+    expect(performance.now() - t).toBeLessThan(SEUIL_MS);
+    expect(JSON.stringify(r)).toContain('"signatureOk":null');
+  });
+  it("les montants se lisent comme avant", () => {
+    expect(amountsIn("Total 1 234,50 € dont 12.345.678,90 puis 1234,56 et 3,5 et 12,345 et 7,10,20")).toEqual([
+      "1234,50",
+      "12.345.678,90",
+      "234,56",
+      "7,10",
+    ]);
+  });
+  it("une image posée dans la page est toujours vue", () => {
+    expect(drawings("q BI /W 1 /H 1 ID x EI Q").inlineImage).toBe(true);
+    expect(drawings("BI /W 1 BI /H 1\nID x").inlineImage).toBe(true);
+    expect(drawings("(BI) Tj ID x").inlineImage).toBe(false);
+    expect(drawings(`BI ${"x".repeat(3000)} ID x`).inlineImage).toBe(false);
+  });
+  it("période et attestation se lisent comme avant", () => {
+    expect(detectPeriod("Période du 01/11/2026 au 30/11/2026")).toBe("2026-11");
+    expect(readPassText("Navigo mois 90,80 € du 01/12/2026 au 31/12/2026").amount).toBe("90.80");
   });
 });
 

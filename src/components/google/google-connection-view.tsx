@@ -315,7 +315,7 @@ export async function GoogleConnectionView({ s, back }: { s: Session; back: stri
                       <ActionForm
                         action={syncNowAction}
                         hidden={{ establishmentId: e.id }}
-                        submit="Synchroniser maintenant"
+                        submit="Lire maintenant"
                         pending="Lecture…"
                         buttonClass={btn}
                       />
