@@ -2,7 +2,7 @@ import { and, asc, eq, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { writeAudit } from "@/lib/services/core/audit";
-import { requireEstablishment } from "@/lib/services/core/scope";
+import { requireAllEstablishments, requireEstablishment } from "@/lib/services/core/scope";
 import { importSalesFile } from "@/lib/services/finance/sales";
 import {
   convertWithMapping,
@@ -76,6 +76,7 @@ export async function deleteImportProfile(ctx: AccessContext, id: string, dbx: D
     .from(P)
     .where(and(eq(P.id, id), eq(P.organizationId, ctx.organizationId)));
   if (!p) throw new ImportProfileError("Profil introuvable.", { code: "introuvable" });
+  await requireAllEstablishments(ctx, dbx);
   await dbx.transaction(async (tx) => {
     await tx.delete(P).where(and(eq(P.id, id), eq(P.organizationId, ctx.organizationId)));
     await writeAudit(tx, {

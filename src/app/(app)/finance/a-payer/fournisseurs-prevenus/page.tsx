@@ -4,6 +4,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
+import { coversAllEstablishments } from "@/lib/services/core/scope";
 import { Money, formatEUR } from "@/lib/finance";
 import {
   NOTICE_STATUS_LABELS,
@@ -43,7 +44,7 @@ export default async function SupplierNoticesPage() {
     paymentNoticeSuppliers(s.ctx),
     paymentNoticeLog(s.ctx, 200),
   ]);
-  const canManage = hasPermission(s.ctx, "pennylane.write");
+  const canManage = hasPermission(s.ctx, "pennylane.write") && (await coversAllEstablishments(s.ctx));
   const withoutEmail = suppliers.filter((x) => x.enabled && !x.to).length;
 
   return (
