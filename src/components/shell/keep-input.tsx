@@ -323,6 +323,7 @@ export function KeepInput({
       // Formulaire dans une fenêtre fermée par le rechargement : elle se rouvre, sinon personne ne voit la saisie revenue.
       const fenetre = form.closest("dialog");
       if (fenetre && !fenetre.open) fenetre.showModal();
+      for (let d = form.closest("details"); d; d = d.parentElement?.closest("details") ?? null) d.open = true;
       remettreSaisie(form, sansDatesDeLaVeille(s, Date.now()));
       showToast("Votre saisie est retrouvée. Vérifiez-la, puis enregistrez.");
       return true;
