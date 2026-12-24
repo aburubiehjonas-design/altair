@@ -111,6 +111,23 @@ describe("planning à publier", () => {
       { establishmentId: est, weekStart: NEXT, empty: false },
     ]);
   });
+
+  it("C02-108 : publiée pour la salle seulement, elle reste à publier tant que la cuisine y a des shifts", async () => {
+    const W = schema.planningWeeks;
+    await publish(A, est, NEXT);
+    const next = and(eq(W.establishmentId, est), eq(W.weekStart, NEXT));
+    await db
+      .update(W)
+      .set({ publishedTeams: ["Salle"] })
+      .where(next);
+    expect(await weeksToPublish(A.ctx, [est], TODAY)).toEqual([]);
+    await shift("2026-12-23", { team: "Cuisine" });
+    expect(await weeksToPublish(A.ctx, [est], TODAY)).toEqual([
+      { establishmentId: est, weekStart: NEXT, empty: false },
+    ]);
+    await db.delete(W).where(next);
+    await db.delete(schema.shifts).where(eq(schema.shifts.team, "Cuisine"));
+  });
 });
 
 describe("pointages à corriger", () => {

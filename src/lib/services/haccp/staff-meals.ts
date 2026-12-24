@@ -152,7 +152,14 @@ export async function recordStaffMeals(
     const found = await dbx
       .select({ id: E.id })
       .from(E)
-      .where(and(eq(E.organizationId, ctx.organizationId), inArray(E.id, employeeIds)));
+      .where(
+        and(
+          eq(E.organizationId, ctx.organizationId),
+          inArray(E.id, employeeIds),
+          // Un responsable limité à ses établissements n'ajoute pas un avantage en nature à un salarié d'un autre.
+          ctx.establishmentIds === null ? undefined : inArray(E.establishmentId, [...ctx.establishmentIds]),
+        ),
+      );
     if (found.length !== employeeIds.length) throw new StaffMealError("Salarié introuvable.", { code: "introuvable" });
   }
   const unitCost = recipe.cost.costPerPortion;

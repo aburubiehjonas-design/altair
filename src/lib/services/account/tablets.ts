@@ -9,8 +9,10 @@
  * - Tablette ou téléphone Achats (v0.202) : même principe, ouvert sur l'accueil Achats (commander, réceptions, inventaire).
  * - Si la personne qui a créé la tablette perd son accès (départ, droits retirés), la tablette cesse de fonctionner.
  */
+import { serviceDay } from "@/lib/haccp/service-time";
+import { personNames } from "@/lib/haccp/prenoms";
 import { createHash, randomBytes, randomInt } from "node:crypto";
-import { and, asc, eq, gt, isNotNull, isNull } from "drizzle-orm";
+import { and, asc, eq, gt, isNotNull, isNull, sql, or } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, hasPermission, type AccessContext, type Permission } from "@/lib/auth/permissions";
@@ -501,7 +503,7 @@ export async function loadTabletSession(
     d.operatorUntil &&
     d.operatorUntil > now
   ) {
-    const person = await haccpPersonUser(d, d.operatorEmployeeId, dbx);
+    const person = await haccpPersonUser(d, d.operatorEmployeeId, now, dbx);
     if (person) {
       let until = d.operatorUntil;
       if (prolonger && until.getTime() - now.getTime() < (HACCP_PERSON_MINUTES - 5) * 60_000) {
@@ -561,7 +563,18 @@ export async function tabletServiceUser(deviceId: string, dbx: DB = defaultDb): 
 
 /** Durée pendant laquelle la personne choisie sur la tablette HACCP signe les relevés, prolongée à chaque page (A-08). */
 export const HACCP_PERSON_MINUTES = 30;
-const shortName = (first: string, last: string) => `${first.trim()} ${last.trim().charAt(0).toUpperCase()}.`.trim();
+
+const shiftDay = (day: string, n: number) =>
+  new Date(Date.parse(`${day}T12:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
+/**
+ * Salarié de l'établissement, ou prêté par un autre restaurant de la société et au planning ici : il ne trouvait pas son
+ * prénom sur la tablette et ne pouvait rien enregistrer à son nom (C01-157).
+ */
+const worksHere = (establishmentId: string, from: string, to: string) =>
+  or(
+    eq(schema.employees.establishmentId, establishmentId),
+    sql`EXISTS (SELECT 1 FROM shifts s WHERE s.employee_id = "employees"."id" AND s.organization_id = "employees"."organization_id" AND s.establishment_id = ${establishmentId} AND s.date BETWEEN ${from}::date AND ${to}::date)`,
+  );
 
 /**
  * Compte technique « Prénom N. · Tablette HACCP <appareil> » (désactivé pour la connexion), un par salarié et par appareil :
@@ -571,22 +584,29 @@ const shortName = (first: string, last: string) => `${first.trim()} ${last.trim(
 async function haccpPersonUser(
   d: { id: string; name: string; organizationId: string; establishmentId: string },
   employeeId: string,
+  now: Date,
   dbx: DB,
   partis = false,
 ): Promise<{ userId: string; label: string; name: string } | null> {
-  const [e] = await dbx
-    .select({ first: schema.employees.firstName, last: schema.employees.lastName })
+  const today = serviceDay(now);
+  // La personne et ses homonymes éventuels (même prénom) : son nom est entier s'il faut la distinguer (C01-155).
+  const same = await dbx
+    .select({ id: schema.employees.id, first: schema.employees.firstName, last: schema.employees.lastName })
     .from(schema.employees)
     .where(
       and(
-        eq(schema.employees.id, employeeId),
+        sql`lower(trim(${schema.employees.firstName})) = (SELECT lower(trim(x.first_name)) FROM employees x WHERE x.id = ${employeeId})`,
         eq(schema.employees.organizationId, d.organizationId),
-        eq(schema.employees.establishmentId, d.establishmentId),
-        partis ? undefined : isNull(schema.employees.archivedAt),
+        // Prêt : une saisie sans réseau arrive jusqu'à trois jours après le service.
+        worksHere(d.establishmentId, shiftDay(today, -3), shiftDay(today, 1)),
+        // `partis` : cette personne-là seulement ; un ancien homonyme ne change pas le nom des autres.
+        partis
+          ? or(isNull(schema.employees.archivedAt), eq(schema.employees.id, employeeId))
+          : isNull(schema.employees.archivedAt),
       ),
     );
-  if (!e) return null;
-  const name = shortName(e.first, e.last);
+  const name = personNames(same).get(employeeId);
+  if (!name) return null;
   const label = `${name} · ${TABLET_MODE_LABEL.haccp} ${d.name}`;
   const email = `personne-${d.id}-${employeeId}@tablettes.altair.invalid`;
   return withoutTenant(async () => {
@@ -628,12 +648,12 @@ export async function haccpPeople(t: TabletSession, today: string, dbx: DB = def
       .where(
         and(
           eq(schema.employees.organizationId, t.device.organizationId),
-          eq(schema.employees.establishmentId, t.device.establishmentId),
+          worksHere(t.device.establishmentId, today, today),
           isNull(schema.employees.archivedAt),
         ),
       )
-      .orderBy(asc(schema.employees.firstName))
-      .limit(60),
+      // Toute l'équipe : au-delà de 60 personnes, un prénom manquait et ne pouvait rien enregistrer (C01-154).
+      .orderBy(asc(schema.employees.firstName), asc(schema.employees.lastName)),
     dbx
       .select({ e: schema.shifts.employeeId })
       .from(schema.shifts)
@@ -645,9 +665,10 @@ export async function haccpPeople(t: TabletSession, today: string, dbx: DB = def
         ),
       ),
   ]);
-  const today_ = new Set(planned.map((p) => p.e));
+  const today_ = new Set(planned.map((p) => p.e)),
+    names = personNames(emps);
   return emps
-    .map((e) => ({ id: e.id, name: shortName(e.first, e.last), today: today_.has(e.id) }))
+    .map((e) => ({ id: e.id, name: names.get(e.id)!, today: today_.has(e.id) }))
     .sort((a, b) => Number(b.today) - Number(a.today));
 }
 
@@ -670,7 +691,7 @@ export async function chooseHaccpPerson(
     return null;
   }
   if (!isUuid(employeeId)) throw new TabletError("Salarié inconnu.");
-  const person = await haccpPersonUser(t.device, employeeId, dbx);
+  const person = await haccpPersonUser(t.device, employeeId, now, dbx);
   if (!person) throw new TabletError("Salarié inconnu dans cet établissement.");
   const token = randomBytes(24).toString("base64url");
   await dbx
@@ -696,22 +717,23 @@ export async function chooseHaccpPerson(
 /**
  * Appli HACCP, tour 12 : une saisie faite sans réseau est signée par la personne choisie au moment de la saisie, pas par
  * celle qui l'est au retour du réseau (ou par la tablette seule : le choix expire en 30 minutes). Partie depuis : elle signe
- * encore ce qu'elle a fait (tour 28, le relevé prenait le nom de la personne présente au retour du réseau). Inconnue de
- * l'établissement : la tablette signe, jamais quelqu'un d'autre. La saisie n'est perdue dans aucun cas.
+ * encore ce qu'elle a fait (tour 28). Inconnue de l'établissement : l'appareil signe, la saisie n'est jamais perdue et ne
+ * porte pas le nom d'un collègue qui ne l'a pas faite (C01-156).
  */
 export async function offlineSignerContext(
   t: TabletSession | null | undefined,
   current: AccessContext,
   employeeId: unknown,
+  now: Date = new Date(),
   dbx: DB = defaultDb,
 ): Promise<AccessContext> {
   // Saisie gardée avant que le prénom soit noté avec elle : on ne sait pas mieux que la session actuelle.
   if (!t || t.device.mode !== "haccp" || employeeId === undefined) return current;
   if (t.operator?.employeeId === employeeId) return current;
   const connu = typeof employeeId === "string" && isUuid(employeeId);
-  const person = connu ? await haccpPersonUser(t.device, employeeId, dbx, true) : null;
-  const signataire = person?.userId ?? (t.operator?.employeeId ? await tabletServiceUser(t.device.id, dbx) : null);
-  return signataire ? { ...current, userId: signataire } : current;
+  const person = connu ? await haccpPersonUser(t.device, employeeId, now, dbx, true) : null;
+  const signer = person?.userId ?? (await tabletServiceUser(t.device.id, dbx));
+  return signer ? { ...current, userId: signer } : current;
 }
 
 /**

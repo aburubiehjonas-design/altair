@@ -182,6 +182,10 @@ export function RecipeImport() {
               </>
             )}
           </p>
+          <p className="text-xs text-muted">
+            TVA à la création : 20 % pour les boissons alcoolisées reconnues, 10 % pour le reste. Vérifiez-la sur chaque
+            fiche.
+          </p>
           <ul className="divide-y divide-border rounded-xl border border-border">
             {recipes.map((r) => (
               <li key={r.name} className="p-3">

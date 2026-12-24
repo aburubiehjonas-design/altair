@@ -8,6 +8,7 @@
 - [x] Audit 360°, chantier 04 Marketing, tour 17 (v0.1248) : 8 défauts des pages ouvertes au client et de la fidélité (C04-116 à C04-123).
 - [x] Audit 360°, chantier 04 Marketing, tour 16 (v0.1260) : 10 défauts des pages publiques, des liens et des formulaires (C04-106 à C04-115).
 - [x] Audit 360°, chantier 06 Sécurité, tour 16 (v0.1255) : accidents corrigés, moyens de secours remis (C06-086, C06-087).
+- [x] Audit 360°, chantier 13, tour 18 (v0.1257) : plafonds sur les fichiers, la boîte des mercuriales, les liens des fournisseurs et les cartes de fidélité (C13-070 à C13-074).
 - [x] Audit 360°, chantier 04 Marketing, tour 15 (v0.1204) : 18 défauts des textes automatiques et des liens (C04-088 à C04-105).
 - [x] Audit 360°, chantier 08, tour 17 (v0.1206) : toutes les pages se trouvent par la recherche, titre exact en premier (C08-070 à C08-072).
 - [x] Audit 360°, chantier 17, Aide, lot 14 (v0.1208) : jargon remplacé, lexique à 66 mots.
@@ -59,6 +60,7 @@
 - [x] Audit 360°, chantier 13, tour 8 (v0.1104) : limites par connexion tenues sous une rafale, tables communes en lecture seule pour les restaurants (C13-035, C13-036).
 - [x] Audit 360°, chantier 12, tours 4 et 5, code (v0.1066) : suppression d'un salarié, fusion de clients, produit archivé réimporté, saisie refaite après suppression, tâches automatiques isolées par restaurant, alertes jamais perdues.
 - [x] Audit 360°, chantier 17, Aide, lots 5 à 7 (v0.1042, v0.1043, v0.1069) : 29 guides, recherche dans Mon espace, boutons cités vérifiés sur la page du guide. Reste : essai par de vrais salariés.
+- [x] Audit 360°, chantier 03, tours 13 et 14 (v0.1259) : faux écarts de prix retirés, livraison en deux fois suivie, type de plat et TVA à l'import, coût des plats protégé, pertes par pages.
 - [x] Audit 360°, chantier 03, tour 12 (v0.1225) : commande groupée et réception fiabilisées, reliquats hors des habitudes, note du fournisseur juste après un passage au litre.
 - [x] Audit 360°, chantier 03, tour 11 (v0.1178) : colis, contenances, familles, mise en place et rapprochement des bons fiabilisés ; pages plus courtes au téléphone.
 - [x] Audit 360°, chantier 03, tour 10 (v0.1148) : lecture des mercuriales, inventaires, fiches, fournisseurs, bons et factures fiabilisée ; unités accordées.
@@ -129,6 +131,7 @@
 - [x] Audit 360° chantier 10, vitesse, lot 3 (v0.914) : 11 Ko de JavaScript en moins sur chaque page, fenêtres de recherche et mesures chargées à la demande.
 - [x] Audit 360° chantier 10, vitesse, lot 2 (v0.914) : compteurs du planning gardés en mémoire avec empreinte des lignes, styles qui recalculaient toute la page ; en double rush, 4 % de pages au-dessus de 2 s au lieu de 18 à 21 %.
 - [x] Audit 360° chantier 10, vitesse, lot 1 (v0.914) : Pré-bilan, Bénéfice, Mon argent, Fin de mois, bande d'heures et planning plus rapides, contenu de 292 pages inchangé.
+- [x] Audit 360°, chantier 11, lot 19 (v0.1260) : au téléphone, la réponse d'un formulaire n'est plus cachée sous la barre du bas (329 formulaires envoyés, 11 réponses cachées avant, 0 après).
 - [x] Audit 360°, chantier 11, lots 16 à 18 (v0.1229) : ce qu'on ouvre est toujours à l'écran ; au retour en arrière, listes déroulées, favoris, replis et position retrouvés ; trois boutons montrent qu'ils attendent.
 - [x] Audit 360°, chantier 11, lot 15 (v0.1185) : chaque page s'ouvre par le haut, fiche de poste d'un autre restaurant introuvable, raccourcis clavier sans erreur.
 - [x] Audit 360°, chantier 11, lot 14 (v0.1151) : textes d'un seul tenant repliés, pas de bouton d'envoi en lecture seule, onglets nommés par contrôle.
@@ -1593,6 +1596,8 @@
 - [x] Réglages : lecture reprise seule après une longue panne, « Tester » sans coupure (C07-051 et C07-052, v0.1147)
 - [x] Réglages : exercice et impôt de la société de nouveau réglables, consignes vers des menus disparus corrigées (C07-053 et C07-054, v0.1179)
 - [x] Réglages : propriétaire prévenu d'une fermeture, d'une suppression ou d'un transfert, rappel avant l'effacement, anciens membres effacés (C07-055 et C07-056, v0.1223)
+- [x] Réglages : quatre réglages modifiés à deux sans perte, propriétaire prévenu d'une archive complète (C07-057 et C07-058, v0.1261)
+- [x] Réglages : page d'accès restée ouverte refusée si l'accès a changé, personne prévenue (C07-059 et C07-060, v0.1261)
 
 ## Mon compte, audit 360° chantier 18 (v0.908, 23/12/2026)
 - [x] Essais du mot de passe actuel limités, alertes au titulaire, liens en attente annulés

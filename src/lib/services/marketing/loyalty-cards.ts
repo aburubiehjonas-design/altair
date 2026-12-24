@@ -6,7 +6,7 @@
  */
 import { randomBytes, randomInt, timingSafeEqual } from "node:crypto";
 import { contientUnLien, surUneLigne } from "@/lib/format/saisie-publique";
-import { and, eq, gte, inArray, isNotNull, isNull, lt, lte, ne, or, sql } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, isNotNull, isNull, lt, lte, ne, notInArray, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { organisationOuverte } from "@/lib/services/core/access";
@@ -595,6 +595,8 @@ export async function redeemCard(ctx: AccessContext, code: string, today: string
 
 const WALLET_WS_PATH = "/api/wallet/apple/ws";
 const SERIAL_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+/** Appareils prévenus par carte, au plus. */
+export const WALLET_MAX_DEVICES = 10;
 const DEVICE_RE = /^[A-Za-z0-9._-]{1,200}$/;
 
 /** Adresse et jeton à mettre dans la carte ; jeton créé au premier téléchargement. null si le site n'est pas en https. */
@@ -678,6 +680,24 @@ export async function registerWalletDevice(
         target: [R.cardId, R.deviceLibraryId],
         set: { pushToken: a.pushToken, updatedAt: new Date() },
       });
+    // Une carte vit sur quelques appareils : au-delà, les plus anciens sont oubliés (chaque tampon les prévient tous).
+    if (!prev)
+      await dbx
+        .delete(R)
+        .where(
+          and(
+            eq(R.cardId, c.id),
+            notInArray(
+              R.id,
+              dbx
+                .select({ id: R.id })
+                .from(R)
+                .where(eq(R.cardId, c.id))
+                .orderBy(desc(R.updatedAt), desc(R.id))
+                .limit(WALLET_MAX_DEVICES),
+            ),
+          ),
+        );
     await markWallet(c.code, "apple", new Date(), dbx);
     return prev ? 200 : 201;
   });

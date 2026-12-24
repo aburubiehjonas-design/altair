@@ -361,10 +361,13 @@ export async function hygieneProofFile(ctx: AccessContext, trainingId: string, d
 export async function hygieneSignatureImage(ctx: AccessContext, employeeId: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "haccp.view");
   if (!isUuid(employeeId)) return null;
-  const S = schema.hygieneRuleSignatures;
+  const S = schema.hygieneRuleSignatures,
+    E = schema.employees;
+  // L'établissement du salarié, comme le tableau : signé avant une mutation, le lien « Signé » était refusé (C01-152).
   const [r] = await dbx
-    .select({ png: S.signaturePng, establishmentId: S.establishmentId })
+    .select({ png: S.signaturePng, establishmentId: E.establishmentId })
     .from(S)
+    .innerJoin(E, eq(E.id, S.employeeId))
     .where(and(eq(S.organizationId, ctx.organizationId), eq(S.employeeId, employeeId)))
     .orderBy(desc(S.signedAt))
     .limit(1);

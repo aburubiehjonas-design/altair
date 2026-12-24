@@ -204,10 +204,34 @@ export function LabelForm({
       );
   }, [choices, q, recents, kind]);
 
+  /** Produit ou plat hors de la base ; le nom déjà cherché est repris. */
+  const freeChoice = (name: string): Choice => ({
+    key: "autre",
+    id: "",
+    name,
+    days: kind === "temoin" ? 5 : null,
+    allergens: [],
+    toCheck: true,
+    traces: [],
+    storageNote: null,
+    group: "",
+  });
   const open = (c: Choice) => {
     setPicked(c);
     dialog.current?.showModal();
   };
+  /** Base vide ou nom introuvable : l'étiquette se fait quand même, au nom tapé (jamais une préparation, faute de composition). */
+  const freeButton = (text: string) =>
+    kind !== "production" && (
+      <button
+        type="button"
+        onClick={() => open(freeChoice(q.trim()))}
+        className="min-h-11 rounded-btn border border-border bg-surface px-4 font-semibold text-fg shadow-xs touch-manipulation hover:bg-surface-2"
+        data-label-free
+      >
+        {text}
+      </button>
+    );
   const opensWithChoice = useRef(picked !== null);
   useEffect(() => {
     if (opensWithChoice.current) dialog.current?.showModal();
@@ -294,32 +318,26 @@ export function LabelForm({
       )}
 
       {!choices.length ? (
-        <p className="rounded-xl border border-dashed border-border p-6 text-center text-sm text-muted">
-          {fromItems(kind)
-            ? "Aucun produit dans la base : ils arrivent avec les factures et les commandes."
-            : `Aucune fiche technique. ${sansFiche}`}
-        </p>
+        <div className="space-y-3 rounded-xl border border-dashed border-border p-6 text-center text-sm text-muted">
+          <p>
+            {fromItems(kind)
+              ? "Aucun produit dans la base : ils arrivent avec les factures et les commandes."
+              : `Aucune fiche technique. ${sansFiche}`}
+          </p>
+          {freeButton(`Taper le nom du ${kind === "temoin" ? "plat" : "produit"}`)}
+        </div>
       ) : !shown.length ? (
-        <p className="p-6 text-center text-sm text-muted">Aucun résultat pour « {q} ».</p>
+        <div className="space-y-3 p-6 text-center text-sm text-muted">
+          <p>Aucun résultat pour « {q} ».</p>
+          {freeButton("Faire l'étiquette à ce nom")}
+        </div>
       ) : (
         <ul className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 2xl:grid-cols-4" aria-label="Produits">
           {kind !== "production" && !q && (
             <li>
               <button
                 type="button"
-                onClick={() =>
-                  open({
-                    key: "autre",
-                    id: "",
-                    name: "",
-                    days: kind === "temoin" ? 5 : null,
-                    allergens: [],
-                    toCheck: true,
-                    traces: [],
-                    storageNote: null,
-                    group: "",
-                  })
-                }
+                onClick={() => open(freeChoice(""))}
                 className="flex h-full min-h-[88px] w-full flex-col items-start justify-center rounded-2xl border border-dashed border-border bg-surface p-3 text-left text-sm text-muted touch-manipulation hover:bg-surface-2"
               >
                 <span className="font-semibold text-fg">Autre {kind === "temoin" ? "plat" : "produit"}</span>hors de la
@@ -482,6 +500,7 @@ function CheckSheet({
             <Input
               name="productLabel"
               required
+              defaultValue={choice.name}
               maxLength={160}
               aria-label={kind === "temoin" ? "Nom du plat" : "Nom du produit"}
               placeholder={kind === "temoin" ? "Nom du plat servi" : "Nom du produit"}
@@ -516,6 +535,11 @@ function CheckSheet({
                 {kind === "temoin" ? "5 jours, entre 0 et 3 °C" : `J+${preview.days}`}
                 {preview.capped && ` · ${dateKind === "ddm" ? "DDM" : "DLC"} d'origine, plus courte`}
               </span>
+              {kind !== "temoin" && preview.dlc < today && (
+                <span className="basis-full text-sm font-semibold text-danger" data-label-passed>
+                  Date déjà dépassée&nbsp;: s&apos;il en reste, jetez-le.
+                </span>
+              )}
             </p>
           ) : (
             <p className="mt-1 text-sm font-semibold text-warning">Indiquez la durée de conservation ci-dessous.</p>
