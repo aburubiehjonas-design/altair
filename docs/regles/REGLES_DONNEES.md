@@ -186,3 +186,7 @@ Sur une seule table sans jointure, Drizzle retire le nom de la table des colonne
   suivante : envoi interrompu, à faire vérifier par une personne, jamais à refaire seul.
 - Un réglage gardé dans une seule colonne (liste ou objet) se modifie ligne tenue : créer la ligne si besoin, la relire
   `FOR UPDATE`, puis écrire (C12-053). Après un appel extérieur, relire la fiche avant de la compléter.
+- Le doute sur un envoi se garde en base, par destination, jusqu'à ce qu'une personne demande un nouvel essai (C12-054) : gardé en
+  mémoire, il est perdu à la passe suivante.
+- Avant chaque destination et avant d'écrire le résultat, vérifier que la ligne est encore celle qui a été lue (`updated_at`), pas
+  seulement son état : une correction garde le même état.
