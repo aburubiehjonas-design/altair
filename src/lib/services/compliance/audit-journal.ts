@@ -352,10 +352,10 @@ export async function auditFilterOptions(ctx: AccessContext, dbx: DB = defaultDb
   const where = and(...conditions(ctx, {}));
   const [authors, entities] = await Promise.all([
     dbx
-      .selectDistinct({ id: schema.users.id, name: schema.users.displayName })
-      .from(A)
-      .innerJoin(schema.users, eq(schema.users.id, A.userId))
-      .where(where)
+      .select({ id: schema.users.id, name: schema.users.displayName })
+      .from(schema.users)
+      // Auteurs réunis d'abord, comptes lus ensuite : sinon l'isolation contrôle chaque compte de tous les restaurants (C12-064).
+      .where(inArray(schema.users.id, dbx.select({ id: A.userId }).from(A).where(where).groupBy(A.userId)))
       .orderBy(schema.users.displayName)
       .limit(300),
     dbx.selectDistinct({ t: A.entityType }).from(A).where(where).orderBy(A.entityType).limit(300),
