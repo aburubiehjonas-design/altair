@@ -102,7 +102,7 @@ export default async function HaccpHistoryPage({
           Rechercher
         </button>
       </form>
-      <Card>
+      <Card id="registre" className="scroll-mt-20">
         <div className="mb-3 flex items-center justify-between gap-3">
           <p className="text-xs text-muted">
             {mod.label} · {pluriel(nombre(h.active), "enregistrement")}
@@ -234,7 +234,7 @@ export default async function HaccpHistoryPage({
           page={page}
           pages={pages}
           label="Pages de l'historique"
-          href={(n) => (n === 1 ? href({}) : href({ p: String(n) }))}
+          href={(n) => `${n === 1 ? href({}) : href({ p: String(n) })}#registre`}
         />
       </Card>
     </>

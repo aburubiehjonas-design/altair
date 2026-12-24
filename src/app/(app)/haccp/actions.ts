@@ -2,7 +2,7 @@
 import { uneSeuleFois } from "@/lib/web/une-seule-fois";
 import { quietAction } from "@/lib/actions/quiet";
 import { revalidatePath } from "next/cache";
-import { redirect } from "next/navigation";
+import { redirect, RedirectType } from "next/navigation";
 import { ZodError, z } from "zod";
 import { currentSession, refusPrenom, requirePage } from "@/lib/auth/session";
 import { requireEstablishment } from "@/lib/services/core/scope";
@@ -280,7 +280,7 @@ export async function saveEquipmentAction(_p: FormState, f: FormData): Promise<F
       return toError(e);
     }
     revalidatePath("/haccp", "layout");
-    if (id) redirect(`/haccp/equipements?e=${input.establishmentId}`);
+    if (id) redirect(`/haccp/equipements?e=${input.establishmentId}`, RedirectType.replace);
     return { status: "success", message: `« ${input.name.trim()} » ajouté.` };
   });
 }
@@ -380,7 +380,7 @@ export async function createReceptionAction(_p: FormState, f: FormData): Promise
     return toError(e);
   }
   revalidatePath("/haccp", "layout");
-  redirect(`/haccp/receptions/${id}?ok=1`);
+  redirect(`/haccp/receptions/${id}?ok=1`, RedirectType.replace);
 }
 
 export async function cancelReceptionAction(_p: FormState, f: FormData): Promise<FormState> {
@@ -507,7 +507,7 @@ export async function editCleaningAction(_p: FormState, f: FormData): Promise<Fo
     return toError(e);
   }
   revalidatePath("/haccp", "layout");
-  redirect(`/haccp/nettoyage/plan?e=${est}`);
+  redirect(`/haccp/nettoyage/plan?e=${est}`, RedirectType.replace);
 }
 export async function deleteCleaningAction(_p: FormState, f: FormData): Promise<FormState> {
   f = asForm(f);
@@ -580,7 +580,7 @@ export async function submitChecklistAction(_p: FormState, f: FormData): Promise
   }
   revalidatePath("/haccp", "layout");
   revalidatePath("/service", "layout");
-  redirect(`/haccp/checklists/resultats/${id}?ok=1`);
+  redirect(`/haccp/checklists/resultats/${id}?ok=1`, RedirectType.replace);
 }
 export async function cancelChecklistAction(_p: FormState, f: FormData): Promise<FormState> {
   f = asForm(f);
@@ -613,7 +613,7 @@ export async function saveChecklistTemplateAction(_p: FormState, f: FormData): P
     return toError(e);
   }
   revalidatePath("/haccp", "layout");
-  redirect(`/haccp/checklists?e=${est}`);
+  redirect(`/haccp/checklists?e=${est}`, RedirectType.replace);
 }
 export async function archiveChecklistTemplateAction(f: FormData): Promise<void> {
   f = asForm(f);
@@ -811,7 +811,10 @@ export async function finishProductTempAction(_p: FormState, f: FormData): Promi
   });
   if (r.status !== "success") return r;
   // Le contrôle quitte la liste « En cours » : le résultat s'affiche en haut de la page.
-  redirect(`/haccp/temperatures-produit?${new URLSearchParams({ ...(e ? { e } : {}), fin: id })}`);
+  redirect(
+    `/haccp/temperatures-produit?${new URLSearchParams({ ...(e ? { e } : {}), fin: id })}`,
+    RedirectType.replace,
+  );
 }
 export async function cancelProductTempAction(_p: FormState, f: FormData): Promise<FormState> {
   f = asForm(f);

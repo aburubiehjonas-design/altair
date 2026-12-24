@@ -1,7 +1,7 @@
 "use server";
 import { uneSeuleFois } from "@/lib/web/une-seule-fois";
 import { revalidatePath } from "next/cache";
-import { redirect } from "next/navigation";
+import { redirect, RedirectType } from "next/navigation";
 import { ZodError } from "zod";
 import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
@@ -77,7 +77,7 @@ export async function coolingMeasureAction(_p: FormState, f: FormData): Promise<
       return "ok";
     });
     if (r.status !== "success") return r;
-    redirect(`/haccp/refroidissement?${new URLSearchParams({ ...(e ? { e } : {}), fin: id })}`);
+    redirect(`/haccp/refroidissement?${new URLSearchParams({ ...(e ? { e } : {}), fin: id })}`, RedirectType.replace);
   }
   return run("haccp.record", async (ctx) => {
     const p = await addCoolingPoint(ctx, {
