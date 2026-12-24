@@ -43,6 +43,8 @@ export default async function MySignaturePage() {
       <div className="grid gap-4 md:grid-cols-2 md:items-start">
         <section className={card} data-ma-signature>
           <MySignatureForm
+            // Signature enregistrée ou refaite : le cadre à tracer laisse la place à la nouvelle signature.
+            key={onFile?.createdAt.getTime() ?? 0}
             dataUrl={onFile?.dataUrl ?? null}
             initials={onFile?.initials ?? auto}
             autoInitials={auto}

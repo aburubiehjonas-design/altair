@@ -60,7 +60,7 @@ async function sendLoginAlerts(a: { accountUserId: string | null; burst: boolean
 }
 
 const LOGIN_REFUSED_MESSAGE =
-  "Identifiant ou mot de passe incorrect, ou trop d'essais. Réessayez plus tard, ou choisissez un nouveau mot de passe avec « Mot de passe oublié ».";
+  "Identifiant ou mot de passe incorrect, ou trop d'essais. Réessayez plus tard, ou choisissez un nouveau mot de passe avec «\u00a0Mot de passe oublié\u00a0».";
 export type LoginState = { error: string | null; email: string; unverified?: boolean };
 
 // Identifiant (v0.303) : l'adresse e-mail, ou le nom d'utilisateur choisi dans Mon compte.

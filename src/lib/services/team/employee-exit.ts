@@ -13,6 +13,7 @@
  */
 import { and, desc, eq, isNull, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
+import { chacun } from "@/lib/ops/chacun";
 import { hasPermission, memberSubject, type Permission, type Role } from "@/lib/auth/permissions";
 import { writeAudit } from "@/lib/services/core/audit";
 import { dispatchNotification, membersWith } from "@/lib/services/core/notification-center";
@@ -237,31 +238,35 @@ export async function runEmployeeExits(today: string, dbx: DB = defaultDb): Prom
         AND ${a.createdAt} >= (${lastEnd}::timestamp AT TIME ZONE 'Europe/Paris'))`,
       ),
     );
+  const suite = chacun("sorties de salariés");
   let n = 0;
   for (const emp of due) {
-    await dbx.transaction(async (tx) => {
-      const [row] = await tx
-        .update(e)
-        .set({ archivedAt: new Date(), updatedAt: new Date() })
-        .where(and(eq(e.id, emp.id), eq(e.organizationId, emp.organizationId), isNull(e.archivedAt)))
-        .returning({ id: e.id });
-      if (!row) return;
-      await writeAudit(tx, {
-        organizationId: emp.organizationId,
-        userId: null,
-        action: "employee.archive",
-        entityType: "employee",
-        entityId: emp.id,
-        after: { reason: "contrat terminé", today },
+    await suite.essayer(`salarié ${emp.id}`, async () => {
+      await dbx.transaction(async (tx) => {
+        const [row] = await tx
+          .update(e)
+          .set({ archivedAt: new Date(), updatedAt: new Date() })
+          .where(and(eq(e.id, emp.id), eq(e.organizationId, emp.organizationId), isNull(e.archivedAt)))
+          .returning({ id: e.id });
+        if (!row) return;
+        await writeAudit(tx, {
+          organizationId: emp.organizationId,
+          userId: null,
+          action: "employee.archive",
+          entityType: "employee",
+          entityId: emp.id,
+          after: { reason: "contrat terminé", today },
+        });
+        const rightsOf = await endEnteredBy(tx, emp.organizationId, emp.id);
+        await offboardEmployee(
+          tx,
+          { organizationId: emp.organizationId, userId: null, role: null, establishmentIds: null, rightsOf },
+          emp,
+        );
+        n++;
       });
-      const rightsOf = await endEnteredBy(tx, emp.organizationId, emp.id);
-      await offboardEmployee(
-        tx,
-        { organizationId: emp.organizationId, userId: null, role: null, establishmentIds: null, rightsOf },
-        emp,
-      );
-      n++;
     });
   }
+  suite.conclure();
   return n;
 }

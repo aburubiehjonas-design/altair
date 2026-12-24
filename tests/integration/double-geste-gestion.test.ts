@@ -2,10 +2,15 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { eq, sql } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
-import { publishDuerp, saveDuerpRisk, saveDuerpUnit } from "@/lib/services/compliance/compliance-duerp";
+import {
+  archiveDuerpRisk,
+  publishDuerp,
+  saveDuerpRisk,
+  saveDuerpUnit,
+} from "@/lib/services/compliance/compliance-duerp";
 import { recordIntervention, reportIssue } from "@/lib/services/compliance/maintenance";
-import { addQuote } from "@/lib/services/compliance/maintenance-repairs";
-import { createExpense } from "@/lib/services/finance/expenses";
+import { addQuote, decideQuote } from "@/lib/services/compliance/maintenance-repairs";
+import { createExpense, deleteExpense } from "@/lib/services/finance/expenses";
 import { createForecastEvent } from "@/lib/services/finance/forecast-calendar";
 import { adjustLoyalty, redeemReward, saveProgram } from "@/lib/services/marketing/loyalty";
 import { createCampaign } from "@/lib/services/marketing/marketing";
@@ -171,5 +176,28 @@ describe("un geste répété n'enregistre qu'une ligne (gestion)", () => {
         startedOn: "2026-12-01",
       }),
     );
+  });
+
+  // C12-025 : la ligne supprimée reste en base ; la saisie refaite aussitôt recevait « enregistré » sans rien enregistrer.
+  it("supprimée puis ressaisie dans la minute : la nouvelle compte bien", async () => {
+    const charge = () => createExpense(A.ctx, { ...loyer(), label: "Loyer ressaisi" });
+    const c1 = await charge();
+    await deleteExpense(A.ctx, { id: c1.id, reason: "Erreur de saisie" });
+    const c2 = await charge();
+    expect(c2.id).not.toBe(c1.id);
+    expect(c2.deletedAt).toBeNull();
+
+    const u = await saveDuerpUnit(A.ctx, { establishmentId: est, name: "Plonge fictive" });
+    const risque = () =>
+      saveDuerpRisk(A.ctx, { unitId: u.id, hazard: "chute", situation: "Sol mouillé", gravity: "2", probability: "2" });
+    const r1 = await risque();
+    await archiveDuerpRisk(A.ctx, r1.id);
+    expect((await risque()).id).not.toBe(r1.id);
+
+    const panne = await reportIssue(A.ctx, { equipmentId: equipment, title: "Joint fictif", severity: "mineur" }, null);
+    const devis = () => addQuote(A.ctx, { issueId: panne.id, repairer: "Réparateur fictif", amountHt: "120" }, null);
+    const d1 = await devis();
+    await decideQuote(A.ctx, { id: d1.id, decision: "refuse", note: "Trop cher" });
+    expect((await devis()).id).not.toBe(d1.id);
   });
 });

@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
@@ -19,7 +19,15 @@ import {
 import { sosDossier } from "@/lib/services/compliance/compliance-sos";
 import { deleteEstablishment } from "@/lib/services/account/establishment-deletion";
 import { DUERP_TEMPLATE } from "@/lib/compliance/duerp";
+import { createUser } from "@/lib/services/core/auth";
+import { saveRiskAction, saveUnitAction } from "@/app/(app)/rh/duerp/actions";
 import { makeTenant, resetTestDatabase, markArchivesTaken } from "./helpers";
+
+let current: Awaited<ReturnType<typeof makeTenant>>["ctx"];
+vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
+vi.mock("@/lib/auth/session", () => ({
+  requirePage: async () => ({ ctx: current, user: { displayName: "Direction Fictive", email: "x@test.local" } }),
+}));
 
 // REG-013 : archive marquée comme prise avant chaque test (organisations créées dans les tests comprises).
 beforeEach(markArchivesTaken);
@@ -221,5 +229,45 @@ describe("DUERP : versions publiées", () => {
     expect(
       await db.select().from(schema.duerpVersions).where(eq(schema.duerpVersions.establishmentId, tmp)),
     ).toHaveLength(0);
+  });
+});
+
+describe("DUERP, audit 360° tour 6", () => {
+  it("un responsable ou une échéance sans action est refusé avec un message, jamais gardé sans être montré", async () => {
+    const u = await saveDuerpUnit(A.ctx, { establishmentId: lyon, name: "Unité tour 6" });
+    const base = { unitId: u.id, hazard: "bruit", situation: "Hotte bruyante" };
+    await expect(saveDuerpRisk(A.ctx, { ...base, actionDue: T })).rejects.toThrow(/Décrivez l'action prévue/);
+    await expect(saveDuerpRisk(A.ctx, { ...base, actionOwner: "Chef" })).rejects.toThrow(/Décrivez l'action prévue/);
+    await saveDuerpRisk(A.ctx, { ...base, plannedAction: "Régler la hotte", actionDue: T });
+  });
+  it("deux personnes sur le même risque ou la même unité : la seconde est prévenue", async () => {
+    const u = await saveDuerpUnit(A.ctx, { establishmentId: lyon, name: "Unité partagée" });
+    const r = await saveDuerpRisk(A.ctx, { unitId: u.id, hazard: "bruit", situation: "Sono" });
+    const marie = await createUser({
+      email: "marie.duerp@test.local",
+      displayName: "Marie Fictive",
+      password: "MotDePasseTest-123",
+    });
+    const other = { ...A.ctx, userId: marie };
+    await saveDuerpRisk(other, { unitId: u.id, id: r.id, hazard: "bruit", situation: "Sono trop forte" });
+    await saveDuerpUnit(other, { establishmentId: lyon, id: u.id, name: "Unité de Marie" });
+    current = A.ctx;
+    const form = (o: Record<string, string>) => {
+      const f = new FormData();
+      for (const [k, v] of Object.entries({ ouvertDepuis: "60000", ...o })) f.set(k, v);
+      return f;
+    };
+    const idle = { status: "idle", message: null } as const;
+    const risk = () => form({ id: r.id, unitId: u.id, hazard: "bruit", situation: "Ma version" });
+    expect(await saveRiskAction(idle, risk())).toMatchObject({
+      status: "error",
+      message: expect.stringMatching(/^Marie Fictive a modifié/),
+    });
+    expect(await saveUnitAction(idle, form({ id: u.id, establishmentId: lyon, name: "Ma version" }))).toMatchObject({
+      status: "error",
+    });
+    const again = risk();
+    again.set("ouvertDepuis", "0");
+    expect(await saveRiskAction(idle, again)).toMatchObject({ status: "success" });
   });
 });
