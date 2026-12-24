@@ -224,6 +224,12 @@ export default async function SiteHome() {
           Vos chiffres ne partent vers aucun service d&apos;intelligence artificielle. IA.LTAIR ne modifie,
           n&apos;envoie et ne paie jamais rien, et vous dit quand une donnée manque.
         </p>
+        <p className="mt-5 text-center">
+          <Link href="/decouvrir/ia-ltair" className="st-link">
+            Tout ce que vous pouvez demander
+            <ArrowRight className="h-4 w-4" aria-hidden />
+          </Link>
+        </p>
       </section>
 
       {/* 9. Groupes */}
