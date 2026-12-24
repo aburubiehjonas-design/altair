@@ -16,7 +16,7 @@
  *   sinon la suppression est refusée (rien n'est effacé).
  * - Les comptes utilisateurs restent ; seuls leurs accès à cet établissement disparaissent.
  */
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, notExists, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { type AccessContext } from "@/lib/auth/permissions";
 import { writeAudit } from "@/lib/services/core/audit";
@@ -457,6 +457,40 @@ export async function purgeScope(tx: Tx, root: PurgeRoot, scope: string[]) {
   return { counts, blockers };
 }
 
+/**
+ * Gérants de groupe (Admin ALTAIR) dont le dernier établissement ici vient d'être effacé : leur accès est retiré (C14-050).
+ * Il restait ouvert sur le compte, sans établissement, et le propriétaire ne pouvait pas le retirer lui-même (`viaGroup`).
+ * À appeler dans la transaction de la suppression, après `purgeScope`.
+ */
+export async function closeEmptyGroupAccess(tx: Tx, ctx: AccessContext) {
+  const M = schema.memberships,
+    ME = schema.membershipEstablishments,
+    S = schema.sessions;
+  const gone = await tx
+    .delete(M)
+    .where(
+      and(
+        eq(M.organizationId, ctx.organizationId),
+        eq(M.viaGroup, true),
+        eq(M.allEstablishments, false),
+        notExists(tx.select({ id: ME.membershipId }).from(ME).where(eq(ME.membershipId, M.id))),
+      ),
+    )
+    .returning({ id: M.id, userId: M.userId });
+  for (const m of gone) {
+    await tx.delete(S).where(and(eq(S.userId, m.userId), eq(S.organizationId, ctx.organizationId)));
+    await writeAudit(tx, {
+      organizationId: ctx.organizationId,
+      userId: ctx.userId,
+      // Geste du restaurant, pas de l'administration ALTAIR : son propre journal, pas « platform. ».
+      action: "member.remove",
+      entityType: "membership",
+      entityId: m.id,
+      before: { userId: m.userId },
+    });
+  }
+}
+
 export function summarize(counts: Map<string, number>, internal: Set<string> = INTERNAL) {
   const groups = new Map<string, DeletionGroup>(
     GROUPS.map((g) => [g.key, { key: g.key, label: g.label, total: 0, items: [] }]),
@@ -544,6 +578,7 @@ export async function deleteEstablishment(
       .from(schema.establishments)
       .where(and(eq(schema.establishments.id, e.id), eq(schema.establishments.organizationId, ctx.organizationId)));
     if (still) throw new EstablishmentDeletionError("Suppression incomplète : rien n'a été effacé.");
+    await closeEmptyGroupAccess(tx, ctx);
     const s = summarize(counts);
     await writeAudit(tx, {
       organizationId: ctx.organizationId,

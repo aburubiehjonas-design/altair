@@ -18,10 +18,11 @@
 import { pluriel } from "@/lib/format/pluriel";
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { and, count, eq, gt, isNull, lt, or, sql } from "drizzle-orm";
+import { and, count, eq, gt, isNull, like, lt, ne, or, sql } from "drizzle-orm";
 import { db as defaultDb, pool, schema, type DB } from "@/lib/db/pool";
 import { withoutTenant } from "@/lib/db/tenant";
 import { MAX_AUTO_FAILURES } from "@/lib/integrations/health";
+import { STALE_DAYS, STALE_REASON, SUSPENSION_KIND } from "@/lib/services/core/mail";
 import { assertPlatformAdmin } from "@/lib/services/platform/platform";
 import { dbGuardCheck } from "@/lib/services/platform/db-guard";
 import { serverResources } from "@/lib/platform/server-resources";
@@ -219,25 +220,41 @@ export async function collectChecks(
         detail: `Dernière passe il y a ${Math.round(late)} min${s.durationMs !== null ? ` (${Math.round(s.durationMs / 1000)} s)` : ""}.${s.lastError ? ` Erreur : ${s.lastError}` : ""}`,
       });
     }
-    // E-mails en retard
+    // E-mails en retard. Ceux d'un client suspendu attendent exprès sa réactivation (mail.ts) : ce n'est pas un retard (C14-046).
     const O = schema.emailOutbox;
+    const org = schema.organizations;
+    const active = and(isNull(org.deletedAt), isNull(org.suspendedAt));
+    // Seule l'annonce de la suspension part d'un client suspendu : bloquée, elle se signale aussi.
+    const mailActive = or(active, and(isNull(org.deletedAt), eq(O.kind, SUSPENSION_KIND)));
+    const daysAgo = (n: number) => new Date(now.getTime() - n * 86_400_000);
     const [late] = await dbx
       .select({ n: count() })
       .from(O)
+      .innerJoin(org, eq(org.id, O.organizationId))
       .where(
         and(
+          mailActive,
           eq(O.status, "en_attente"),
           lt(O.createdAt, new Date(now.getTime() - OUTBOX_LATE_MINUTES * 60_000)),
-          gt(O.createdAt, new Date(now.getTime() - 7 * 86_400_000)),
+          gt(O.createdAt, daysAgo(STALE_DAYS)),
         ),
       );
     // Échecs définitifs : quelqu'un n'a pas reçu son e-mail. Rangés par restaurant (C14-011 : comptés mais sans alerte).
-    const org = schema.organizations;
+    // Un e-mail abandonné au bout de 7 jours compte aussi, le jour de son abandon : il disparaissait sans être signalé (C14-046).
     const failedBy = await dbx
       .select({ id: org.id, name: org.name, n: count(), last: sql<string>`max(${O.createdAt})` })
       .from(O)
       .innerJoin(org, eq(org.id, O.organizationId))
-      .where(and(eq(O.status, "echec"), gt(O.createdAt, new Date(now.getTime() - 86_400_000))))
+      .where(
+        and(
+          mailActive,
+          eq(O.status, "echec"),
+          or(
+            gt(O.createdAt, daysAgo(1)),
+            and(gt(O.createdAt, daysAgo(STALE_DAYS + 1)), like(O.lastError, `${STALE_REASON}%`)),
+          ),
+        ),
+      )
       .groupBy(org.id, org.name)
       .orderBy(sql`count(*) DESC`, org.name);
     const failed = failedBy.reduce((n, r) => n + r.n, 0);
@@ -252,7 +269,8 @@ export async function collectChecks(
         organizationId: r.id,
       })),
     });
-    // Connecteurs : une connexion compte une fois, dans son état le plus grave (elle était comptée deux fois).
+    // Connecteurs : une connexion compte une fois, dans son état le plus grave (elle était comptée deux fois). Ni un compte
+    // débranché exprès, ni un client suspendu : personne ne peut les rebrancher, l'alerte ne s'éteignait jamais (C14-046).
     const IC = schema.integrationConnections;
     const down = await dbx
       .select({
@@ -265,7 +283,7 @@ export async function collectChecks(
       })
       .from(IC)
       .innerJoin(org, eq(org.id, IC.organizationId))
-      .where(and(isNull(org.deletedAt), or(gt(IC.consecutiveFailures, 0), eq(IC.status, "error"))))
+      .where(and(active, ne(IC.status, "disabled"), or(gt(IC.consecutiveFailures, 0), eq(IC.status, "error"))))
       .orderBy(sql`${IC.consecutiveFailures} DESC`, org.name);
     const suspended = down.filter((c) => c.failures >= MAX_AUTO_FAILURES);
     const failing = down.filter((c) => c.failures > 0 && c.failures < MAX_AUTO_FAILURES);

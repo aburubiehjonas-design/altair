@@ -31,6 +31,10 @@ describe("tableau de bord sécurité (CY-16)", () => {
     const assist = o.events.find((e) => e.action === "platform.assistance_start");
     expect(assist?.count).toBe(1);
     expect(o.assistances[0]).toMatchObject({ organization: R.org.name, reason: "Appel du gérant" });
+    // Le code de secours et le retrait de la double authentification de l'administrateur se voient ici (C14-047).
+    const codes = o.events.map((e) => e.action);
+    expect(codes).toEqual(expect.arrayContaining(["auth.recovery_code_used", "account.mfa_disabled"]));
+    expect(o.events.find((e) => e.action === "auth.suspended")!.label).toContain("Connexions refusées");
     expect(o.nextVersion).toMatch(/^\d+\.\d+\.\d+/);
   });
 

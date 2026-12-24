@@ -204,7 +204,8 @@ export async function clientMeasuresReport(days = 7, now: Date = new Date(), dbx
     dbx
       .select({ platform: C.platform, n: sql<number>`count(*)::int` })
       .from(C)
-      .where(sql`${C.createdAt} >= ${since}`)
+      // Mesures de vitesse seulement : les erreurs ont leur propre liste (C14-047).
+      .where(sql`${C.createdAt} >= ${since} AND ${C.metric} <> 'error'`)
       .groupBy(C.platform),
   ]);
   return {

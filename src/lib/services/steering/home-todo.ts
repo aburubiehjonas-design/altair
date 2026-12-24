@@ -13,9 +13,11 @@ import { todayParis } from "@/lib/web/scope";
 import { defaultCloseMonth, monthLabel } from "@/lib/team/month-close";
 import {
   dayMoment,
+  fromAbsenceRequests,
   fromDeliveries,
   fromDueDocuments,
   fromHaccpNow,
+  fromOpenGaps,
   fromWatchItem,
   groupAcrossPlaces,
   parisHourOf,
@@ -30,6 +32,9 @@ import { rhWatch } from "@/lib/services/team/rh-overview";
 import { monthAlreadySent } from "@/lib/services/finance/month-close";
 import { controlsIn } from "@/lib/haccp/now";
 import { serviceDay } from "@/lib/haccp/service-time";
+import { openGaps } from "@/lib/services/haccp/haccp-corrective";
+import { pendingAbsenceRequests } from "@/lib/services/team/employee-space";
+import { pendingAdvancesByPlace } from "@/lib/services/team/payroll-deductions";
 import { haccpNow } from "@/lib/services/haccp/haccp-now";
 import { receptionsByDate } from "@/lib/services/purchasing/order-catalog";
 import { pendingApprovals } from "@/lib/services/purchasing/purchase-budgets";
@@ -131,6 +136,45 @@ export async function homeTodo(
         );
     }
   }
+
+  if (packs.includes("rh") && can("team.manage"))
+    jobs.push(safe("rh", "demandes-absence", async () => fromAbsenceRequests(await pendingAbsenceRequests(ctx, ids))));
+  // Demandes d'acompte : la page des acomptes montre un restaurant à la fois, donc une ligne par restaurant.
+  if (packs.includes("rh") && can("team.sensitive"))
+    jobs.push(
+      safe("rh", "acomptes", async () =>
+        (await pendingAdvancesByPlace(ctx, ids)).map(({ establishmentId, n }) => {
+          const name = allEsts.find((r) => r.e.id === establishmentId)!.e.name;
+          return {
+            key: `rh-acomptes-${establishmentId}`,
+            module: "rh" as const,
+            level: "semaine" as const,
+            title: n > 1 ? `${n} demandes d'acompte` : "Demande d'acompte",
+            tally: { key: "rh-acomptes", n, one: "Demande d'acompte", many: "Demandes d'acompte", end: "" },
+            detail: ["à accepter ou refuser", where(name)].filter(Boolean).join(" · "),
+            date: null,
+            amount: null,
+            minutes: 2 * n,
+            href: `/rh/acomptes?e=${establishmentId}&filtre=a_traiter`,
+            action: "Répondre",
+            ...(multi ? { place: name } : {}),
+          };
+        }),
+      ),
+    );
+
+  if (packs.includes("haccp") && can("haccp.record"))
+    jobs.push(
+      safe("haccp", "ecarts", async () => {
+        const gaps = await openGaps(ctx, ids);
+        return allEsts.flatMap(({ e }) =>
+          fromOpenGaps(
+            gaps.filter((g) => g.establishmentId === e.id),
+            { establishmentId: e.id, place: where(e.name), manage: can("haccp.manage") },
+          ),
+        );
+      }),
+    );
 
   if (packs.includes("haccp") && can("haccp.view")) {
     const act = can("haccp.record");
@@ -334,7 +378,9 @@ export async function homeTodo(
   }
 
   // Compte qui consulte le HACCP sans pouvoir y saisir : ses tâches ne lui sont pas montrées, on ne dit pas « tout est à jour ».
-  const handled = (m: TodoModule) => covered.has(m) && (m !== "haccp" || can("haccp.record"));
+  // De même pour la comptabilité, qui ne voit de l'équipe que les demandes d'acompte.
+  const handled = (m: TodoModule) =>
+    covered.has(m) && (m !== "haccp" || can("haccp.record")) && (m !== "rh" || can("team.manage"));
   // UX-28 (lot 4) : la même tâche dans plusieurs restaurants, une seule ligne.
   const moment = dayMoment(parisHourOf(now));
   const tasks = groupAcrossPlaces(rankTodos((await Promise.all(jobs)).flat(), moment));

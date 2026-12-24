@@ -13,7 +13,7 @@ import { and, eq, inArray, isNull, ne, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { writeAudit } from "@/lib/services/core/audit";
-import { enqueueMail, mailboxSummary, platformMail, teamMailConfig } from "@/lib/services/core/mail";
+import { SUSPENSION_KIND, enqueueMail, mailboxSummary, platformMail, teamMailConfig } from "@/lib/services/core/mail";
 import { suspensionMail } from "@/lib/mail/messages";
 import { getPlatformSettings, platformMailOrganizationId } from "@/lib/services/platform/platform-settings";
 import { PURGED_SIGNUP_NAME } from "@/lib/platform/client-filters";
@@ -188,7 +188,7 @@ async function listPlatformOrganizationsUnscoped(
       admins: sql<number>`count(*) filter (where ${u.platformAdmin})::int`,
       ownerEmail: sql<
         string | null
-      >`(array_agg(${u.email} order by ${m.createdAt}) filter (where ${m.role} = 'owner'))[1]`,
+      >`(array_agg(${u.email} order by (${u.disabledAt} is not null), ${m.createdAt}) filter (where ${m.role} = 'owner'))[1]`,
     })
     .from(m)
     .innerJoin(u, eq(u.id, m.userId))
@@ -443,7 +443,7 @@ async function suspendOrganizationUnscoped(
             tx,
             org.id,
             {
-              kind: "suspension",
+              kind: SUSPENSION_KIND,
               to: o.email,
               ...suspensionMail({ name: o.name, organization: org.name, reason, sender: cfg!.senderName }),
             },
@@ -506,6 +506,21 @@ async function reactivateOrganizationUnscoped(
         throw new PlatformActionError("Suppression prévue : annulez-la d'abord, puis réactivez le client.");
     }
     await tx.update(schema.organizations).set({ suspendedAt: null }).where(eq(schema.organizations.id, org.id));
+    // Annonce de suspension pas encore partie (boîte coupée) : elle serait fausse après la réactivation.
+    await tx
+      .update(schema.emailOutbox)
+      .set({
+        status: "echec",
+        nextAttemptAt: null,
+        lastError: "Compte réactivé avant l'envoi : e-mail devenu inutile.",
+      })
+      .where(
+        and(
+          eq(schema.emailOutbox.organizationId, org.id),
+          eq(schema.emailOutbox.kind, SUSPENSION_KIND),
+          eq(schema.emailOutbox.status, "en_attente"),
+        ),
+      );
     await writeAudit(tx, {
       organizationId: org.id,
       userId: adminUserId,

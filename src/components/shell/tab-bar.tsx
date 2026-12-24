@@ -331,7 +331,7 @@ export function TabBar({
                 <NavIcon name={t.iconName ?? ""} className="h-5 w-5" />
               )}
             </span>
-            <span className="max-w-full truncate px-0.5">{t.label}</span>
+            <span className="max-w-full truncate px-0.5 max-[359px]:px-0 max-[359px]:tracking-tighter">{t.label}</span>
           </Link>
         );
       })}
@@ -390,7 +390,7 @@ function UnifiedTabBar({
         >
           <NavIcon name={t.iconName} className="h-5 w-5" />
         </span>
-        <span className="max-w-full truncate px-0.5">{t.label}</span>
+        <span className="max-w-full truncate px-0.5 max-[359px]:px-0 max-[359px]:tracking-tighter">{t.label}</span>
       </Link>
     );
   };
