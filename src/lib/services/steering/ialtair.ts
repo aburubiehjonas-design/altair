@@ -28,8 +28,12 @@ import {
 import { achatDemande, chezQui, produitDeSuite, stockDemande } from "@/lib/ialtair/filtres";
 import { peutDemander } from "@/lib/ialtair/droits";
 import {
+  demandeEcheancesRh,
+  demandeEffectif,
   demandeHeures,
+  demandePertes,
   demandeRepos,
+  demandeSoldeConges,
   documentDemande,
   canalDemande,
   heuresDUnePersonne,
@@ -40,6 +44,7 @@ import {
   quantiteVendue,
   salaireDUnePersonne,
   serviceDemande,
+  ventesParServeur,
 } from "@/lib/ialtair/precision";
 import { calculer, definir, regleDuTravail, type Definition } from "@/lib/ialtair/savoir";
 import { QUESTION_MAX, normaliser } from "@/lib/ialtair/texte";
@@ -54,6 +59,8 @@ import { AI_DELETE_ACTION } from "@/lib/services/steering/ai-budget";
 import * as finance from "@/lib/services/steering/ialtair-finance";
 import { documentsQuiParlent, ventesDe, ventesDuService } from "@/lib/services/steering/ialtair-precision";
 import * as terrain from "@/lib/services/steering/ialtair-terrain";
+import * as achats from "@/lib/services/steering/ialtair-achats";
+import * as rh from "@/lib/services/steering/ialtair-rh";
 import * as presence from "@/lib/services/steering/ialtair-presence";
 import { anomalies, compteRendu, rentabilite, type DemandeVue } from "@/lib/services/steering/ialtair-synthese";
 
@@ -88,16 +95,25 @@ const REPONSEURS: Partial<Record<IntentionId, (d: DemandeVue) => Promise<Bloc | 
   prix_produit: terrain.prixProduit,
   livraisons: terrain.livraisons,
   avoirs: terrain.avoirs,
-  stock: terrain.stock,
+  stock: (d) => (demandePertes(d.texte) ? achats.pertes(d) : terrain.stock(d)),
+  allergenes: achats.allergenes,
   plats: terrain.plats,
-  equipe_jour: (d) => (demandeRepos(d.texte) ? presence.repos(d) : terrain.equipeJour(d)),
-  absences: (d) => (demandeRepos(d.texte) ? presence.repos(d) : terrain.absences(d)),
+  equipe_jour: (d) =>
+    demandeRepos(d.texte) ? presence.repos(d) : demandeEffectif(d.texte) ? rh.effectif(d) : terrain.equipeJour(d),
+  absences: (d) =>
+    demandeRepos(d.texte) ? presence.repos(d) : demandeSoldeConges(d.texte) ? rh.soldeConges(d) : terrain.absences(d),
   retards: presence.retards,
   reservations: presence.reservations,
   planning_propose: terrain.planningPropose,
   haccp: terrain.haccp,
   avis: terrain.avis,
-  documents: terrain.documents,
+  documents: async (d) => {
+    const equipe = demandeEcheancesRh(d.texte) ? await rh.echeancesRh(d) : null;
+    // Un titre de séjour n'est que dans les fiches de l'équipe ; un contrat peut aussi être un bail ou une assurance.
+    if (equipe && !/contrats?/.test(d.texte)) return equipe;
+    const papiers = await terrain.documents(equipe ? { ...d, texte: `${d.texte} echeance` } : d);
+    return equipe ? [equipe, papiers] : papiers;
+  },
   a_faire: terrain.aFaire,
   anomalies,
   rentabilite,
@@ -138,6 +154,7 @@ const SUITES: Partial<Record<IntentionId, readonly string[]>> = {
   equipe_jour: ["Qui travaille demain ?", "Qui est absent ce mois-ci ?"],
   absences: ["Qui travaille demain ?"],
   retards: ["Qui travaille demain ?", "Et le mois dernier ?"],
+  allergenes: ["Que reste-t-il à faire en HACCP aujourd'hui ?"],
   reservations: ["Et demain ?", "Qui travaille demain ?"],
   planning_propose: ["Quel CA est prévu la semaine prochaine ?", "Analyse ma masse salariale du mois"],
   haccp: ["Et la semaine dernière ?", "Quels documents administratifs sont à renouveler ?"],
@@ -348,6 +365,8 @@ const sansPrecision = (b: Bloc, mots: readonly string[]): Bloc =>
         certitude: "partielle",
       };
 
+const AVENIR =
+  /(?<= |^)(?:(?:vais|va|allons|vont) (?:\w+ ){0,2}\w+(?:er|ir|re|oir)|devrai|devrons|paierai|paierons|sera|seront|aurai|aurons)(?= |$)/;
 const SANS_SUITE = new Set<IntentionId>(["capacites", "politesse", "definition", "calcul", "page", "action"]);
 
 /** Répond à une question. Aucune écriture : l'historique est tenu par `demander`. */
@@ -362,7 +381,10 @@ export async function repondre(
   const tousSites = (await listEstablishments(ctx)).map((r) => ({ id: r.e.id, name: r.e.name }));
   const site = trouverSite(normaliser(brut), tousSites);
   let l = lireQuestion(site.texte || brut);
-  if (avant && l.suite && l.intentions.length && seulementPeriode(l.texte)) l = { ...l, intentions: [], autres: [] };
+  // « Et en novembre ? », « combien en novembre ? » : la question d'avant, sur une autre période.
+  const court = l.texte.replace(/^combien /, "");
+  if (avant && (l.suite || court !== l.texte) && l.intentions.length && seulementPeriode(court))
+    l = { ...l, intentions: [], autres: [] };
   // « Et la semaine d'avant ? » part de la période de la réponse précédente.
   const base =
     avant && (!l.intentions.length || l.devine)
@@ -514,6 +536,17 @@ export async function repondre(
       ],
       sujetPermis(ctx, vue.view, "personnel") === "oui" ? [INTENTION.personnel.exemples[0]!] : [],
     );
+  if (ventesParServeur(l.texte))
+    return fin(
+      [
+        bloc({
+          sujet: "incompris",
+          titre: "Ventes par serveur",
+          texte: "ALTAIR ne sait pas qui a fait chaque vente : je ne peux pas donner de chiffre par serveur.",
+        }),
+      ],
+      sujetPermis(ctx, vue.view, "ca") === "oui" ? [INTENTION.ca.exemples[0]!] : [],
+    );
   if (/(?<= |^)pourboires?(?= |$)/.test(l.texte))
     return fin(
       [
@@ -588,7 +621,9 @@ export async function repondre(
 
   const lire = (texte: string | null, sujet: IntentionId): PeriodeLue | null => {
     if (!texte) return null;
-    const lue = lirePeriode(texte, today, INTENTION[sujet].sens === "futur");
+    // « Combien de TVA je vais payer en janvier » : le mois qui vient, même pour un sujet qui regarde d'habitude en arrière.
+    const futur = INTENTION[sujet].sens === "futur" || AVENIR.test(l.texte);
+    const lue = lirePeriode(texte, today, futur);
     // « Solde au 15 novembre » demandé en décembre : le mois passé, et non dans onze mois.
     const passee =
       lue && (sujet === "tresorerie" || INTENTION[sujet].sens === "futur") && lue.entiere.from > addDaysIso(today, 183)

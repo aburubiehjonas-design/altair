@@ -222,6 +222,28 @@ export function heuresDUnePersonne(texte: string): string | null {
 export const motsPropres = (texte: string): string[] =>
   texte.split(" ").filter((w) => w.length > 2 && !PAS_UN_PRODUIT.has(w) && !SANS_PORTEE.has(w) && !VOCABULAIRE.has(w));
 
+/** « Quel serveur vend le plus ? » : la caisse importée ne dit pas qui a fait chaque vente. */
+export const ventesParServeur = (texte: string): boolean =>
+  /(?<= |^)(?:(?:quels?|quelles?|meilleure?s?|chaque|par|mon|mes) serveu(?:r|se)s?)(?= |$)/.test(texte) &&
+  /(?<= |^)(?:vend\w*|ventes?|ca|chiffre|couverts?|ticket|meilleure?s?|encaisse\w*|rapporte\w*)(?= |$)/.test(texte);
+/** « Combien de salariés j'ai ? » : l'effectif, et non leur coût ni qui travaille un jour donné. */
+export const demandeEffectif = (texte: string): boolean =>
+  /(?<= |^)(?:effectif total|(?:combien|nombre) (?:de |d )(?:salaries?|employes?|personnes? dans (?:mon |l )equipe)(?= (?:j ai|ai je|on a|a t on|nous avons|y a t il|avons nous|en tout|au total|dans)|$)|on est combien dans l equipe)(?= |$)/.test(
+    texte,
+  );
+/** « Quels contrats se terminent bientôt », « qui a un titre de séjour à renouveler » : des échéances de l'équipe. */
+export const demandeEcheancesRh = (texte: string): boolean =>
+  /(?<= |^)(?:titres? de sejour|autorisations? de travail|periodes? d essai|(?:contrats?|cdd) (?:\w+ ){0,4}(?:terminent?|finissent|finit|expirent?|fin|bientot|renouveler|echeance)|fins? de (?:cdd|contrats?))(?= |$)/.test(
+    texte,
+  );
+/** « Combien de jours de congés reste-t-il à Camille ? » : un solde, et non les absences posées. */
+export const demandeSoldeConges = (texte: string): boolean =>
+  /(?<= |^)(?:conges?|cp|vacances)(?= |$)/.test(texte) &&
+  /(?<= |^)(?:reste|restent|restants?|soldes?|compteurs?)(?= |$)/.test(texte);
+/** « Combien j'ai perdu en gaspillage ? » */
+export const demandePertes = (texte: string): boolean =>
+  /(?<= |^)(?:gaspill\w*|(?:les |mes |des |nos |de )pertes?(?! d argent)|casse|jete\w*)(?= |$)/.test(texte);
+
 /** « Combien d'heures a fait l'équipe ? » : un temps de travail, et non un coût ni des heures supplémentaires. */
 export const demandeHeures = (texte: string): boolean =>
   !/(?<= |^)(?:sup\w*|complementaires?|majorees?|creuses?|ouverture|repos)(?= |$)/.test(texte) &&

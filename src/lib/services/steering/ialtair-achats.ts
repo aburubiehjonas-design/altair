@@ -12,10 +12,12 @@ import {
   ligneCorrespond,
   stockDemande,
 } from "@/lib/ialtair/filtres";
-import { correspond } from "@/lib/ialtair/precision";
+import { correspond, motsPropres } from "@/lib/ialtair/precision";
 import { chiffre, evolution, minuscule, valeur, type Bloc } from "@/lib/ialtair/reponse";
+import { allergenMatrix } from "@/lib/services/haccp/allergen-matrix";
+import { ALLERGENS } from "@/lib/recipes/allergens";
 import { listSuppliers, purchaseLinesOf, signed } from "@/lib/services/purchasing/purchases";
-import { stockLevels } from "@/lib/services/purchasing/products";
+import { LOSS_REASONS, listLosses, stockLevels } from "@/lib/services/purchasing/products";
 import {
   LIGNES_MAX,
   SITES_MAX,
@@ -61,6 +63,81 @@ export function fournisseurInconnu(sujet: "achats" | "a_payer" | "livraisons", d
     certitude: "absente",
     sources: [],
     liens: [{ href: "/fournisseurs", label: "Voir mes fournisseurs" }],
+  });
+}
+
+/** « Combien j'ai perdu en gaspillage ? » : les pertes notées dans le stock, par motif. */
+export async function pertes(d: Demande): Promise<Bloc> {
+  const p = periodeDe(d, "achats");
+  const { total, unvalued, byReason } = await listLosses(d.ctx, d.ids, p.period);
+  const n = byReason.reduce((t, r) => t + r.count, 0);
+  return blocChiffres("stock", d, p, {
+    titre: "Pertes et gaspillage",
+    texte: n
+      ? `${formatEUR(total)} HT de pertes notées, en ${pluriel(n, "saisie")}.`
+      : "Aucune perte n'a été notée sur cette période : cela ne veut pas dire qu'il n'y en a pas eu.",
+    chiffres: [],
+    certitude: n ? "partielle" : "absente",
+    sources: ["Stocks › pertes"],
+    ...(n
+      ? {
+          tableau: {
+            colonnes: ["Motif", "Valeur HT", "Saisies"],
+            nombres: [1, 2],
+            lignes: byReason.map((r) => [
+              LOSS_REASONS.find((x) => x.code === r.reason)?.label ?? r.reason,
+              formatEUR(r.value),
+              String(r.count),
+            ]),
+          },
+        }
+      : {}),
+    aSavoir: [
+      ...(n ? ["Seules les pertes saisies sont comptées."] : []),
+      ...(unvalued ? [`${pluriel(unvalued, "perte")} sans prix connu : non comptée dans le total.`] : []),
+    ],
+    liens: [lienSite(d, "/stocks/pertes", "Voir les pertes")],
+  });
+}
+
+/** « Quels allergènes dans la blanquette ? » : jamais « sans allergène » tant qu'un ingrédient n'est pas vérifié. */
+export async function allergenes(d: Demande): Promise<Bloc> {
+  const { dishes } = await allergenMatrix(d.ctx);
+  const mots = motsPropres(d.texte).filter((w) => !/^(?:allerg|contien)/.test(w));
+  const plats = mots.length ? dishes.filter((x) => mots.some((m) => correspond(x.name, m))) : [];
+  const nom = (c: string) => ALLERGENS.find((a) => a.code === c)?.label ?? c;
+  const lus = plats.length ? plats : mots.length ? [] : dishes;
+  return blocChiffres("allergenes", d, null, {
+    texte: !lus.length
+      ? mots.length
+        ? `Je ne trouve pas « ${mots.join(" ")} » dans les plats de votre carte.`
+        : "Aucun plat de votre carte n'a de fiche technique."
+      : lus.length === 1
+        ? `${lus[0]!.name} : ${lus[0]!.contains.length ? lus[0]!.contains.map(nom).join(", ") : "aucun allergène déclaré"}.${lus[0]!.undeclared.length ? " Liste incomplète : des ingrédients ne sont pas vérifiés." : ""}`
+        : `${pluriel(lus.length, "plat")} dans votre carte.`,
+    chiffres: [],
+    certitude: !lus.length ? "absente" : lus.some((x) => x.undeclared.length) ? "partielle" : "sure",
+    sources: ["Fiches techniques › allergènes"],
+    ...(lus.length
+      ? {
+          tableau: {
+            colonnes: ["Plat", "Contient", "Traces", "À vérifier"],
+            lignes: lus
+              .slice(0, LIGNES_MAX)
+              .map((x) => [
+                x.name,
+                x.contains.map(nom).join(", ") || "—",
+                x.traces.map(nom).join(", ") || "—",
+                x.undeclared.length ? pluriel(x.undeclared.length, "ingrédient") : "Non",
+              ]),
+            ...(lus.length > LIGNES_MAX ? { reste: `${lus.length - LIGNES_MAX} autres plats.` } : {}),
+          },
+        }
+      : {}),
+    aSavoir: lus.some((x) => x.undeclared.length)
+      ? ["Ne dites jamais « sans allergène » à un client tant qu'un ingrédient reste à vérifier."]
+      : [],
+    liens: [lienSite(d, "/haccp/allergenes", "Voir les allergènes")],
   });
 }
 

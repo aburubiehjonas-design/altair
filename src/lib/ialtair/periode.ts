@@ -218,6 +218,20 @@ export function lirePeriode(texte: string, today: string, futur = false): Period
     if (d) return jour(d, fr(d));
   }
 
+  // « Combien on fera le 31 » : le jour du mois seul, le plus proche dans le sens demandé.
+  m = has(
+    "(?:le|du) (1er|[12]?\\d|3[01])(?! (?:heures?|h|mois|jours?|semaines?|ans?|euros?|dernier\\w*|premier\\w*)(?= ))",
+  );
+  if (m) {
+    const n = m[1] === "1er" ? 1 : Number(m[1]);
+    let debut = monthOf(today).from;
+    for (let i = 0; i < 3; i++) {
+      const d = dateDe(annee(debut), Number(debut.slice(5, 7)), n);
+      if (d && (futur ? d >= today : d <= today)) return jour(d, fr(d));
+      debut = futur ? addDaysIso(monthOf(debut).to, 1) : monthOf(addDaysIso(debut, -1)).from;
+    }
+  }
+
   const fete = has("noel") ? "25 decembre" : has("saint sylvestre|reveillon du nouvel an") ? "31 decembre" : null;
   if (fete) {
     const [d, mois] = fete.split(" ");
