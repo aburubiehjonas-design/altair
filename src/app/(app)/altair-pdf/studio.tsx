@@ -223,7 +223,7 @@ export function Studio(props: {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      const typing = (e.target as HTMLElement | null)?.closest("input, textarea, select");
+      const typing = (e.target as HTMLElement | null)?.closest?.("input, textarea, select");
       if (e.key === "/" && !typing) {
         e.preventDefault();
         setToolId(null);

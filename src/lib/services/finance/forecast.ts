@@ -22,6 +22,7 @@ import {
   type SimulationLevers,
 } from "@/lib/finance";
 import { goodsHt, purchasesGap } from "@/lib/finance/purchases-check";
+import { missingSales, type LateSales } from "@/lib/home/late-sales";
 import { comparisonPeriod } from "@/lib/finance/profit";
 import { yearCompareMode } from "@/lib/services/team/my-money";
 import { getOperatingResult } from "@/lib/services/steering/reporting";
@@ -78,6 +79,44 @@ export async function dailyActuals(
     covers: r.missingCovers !== "0" || r.covers === null ? null : Number(r.covers),
     status: (r.statuses.sort((a, b) => statusRank.indexOf(b) - statusRank.indexOf(a))[0] ?? "missing") as DataStatus,
   }));
+}
+
+/** Fenêtre lue pour trouver la dernière vente et les jours de fermeture habituels. */
+const LATE_SALES_DAYS = 92;
+/**
+ * Restaurants dont les ventes s'arrêtent avant la fin d'une période (C19-124, C19-125) : jours clos seulement, fermetures
+ * habituelles, fériées ou notées écartées.
+ */
+export async function lateSalesOn(
+  ctx: AccessContext,
+  establishmentIds: string[],
+  period: Period,
+  today: string,
+  dbx: DB = defaultDb,
+): Promise<LateSales[]> {
+  const yesterday = addDays(today, -1);
+  const to = period.to < yesterday ? period.to : yesterday;
+  if (to < period.from || !establishmentIds.length) return [];
+  const window = { from: addDays(to, -LATE_SALES_DAYS), to: yesterday };
+  const x = schema.reservationExceptions;
+  const [rows, noted] = await allFor(dbx, [
+    () => dailyActuals(ctx, establishmentIds, window, dbx),
+    () =>
+      dbx
+        .select({ establishmentId: x.establishmentId, date: x.day })
+        .from(x)
+        .where(
+          and(
+            eq(x.organizationId, ctx.organizationId),
+            inArray(x.establishmentId, establishmentIds),
+            gte(x.day, period.from),
+            lte(x.day, to),
+            eq(x.closed, true),
+            isNull(x.serviceId),
+          ),
+        ),
+  ]);
+  return missingSales(rows, establishmentIds, { from: period.from, to }, noted);
 }
 
 /**
