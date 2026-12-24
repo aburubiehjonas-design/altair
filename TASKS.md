@@ -4,6 +4,7 @@
 
 - [x] Audit 360°, chantier 17, Aide, lot 17 (v0.1238) : messages après une action.
 - [x] Audit 360°, chantier 17, Aide, lot 16 (v0.1249) : chiffres expliqués en clair.
+- [x] Audit 360°, chantier 13, tour 20 (v0.1311) : lecture bornée des classeurs à imprimer (C13-077).
 - [x] Audit 360°, chantier 13, tour 17 (v0.1243) : alertes de compte modifié jamais retardées ni coupées, factures et photos anormales bornées dans AltairPDF, document d'un salarié protégé pendant une assistance (C13-065 à C13-069).
 - [x] Audit 360°, chantier 04 Marketing, tour 17 (v0.1248) : 8 défauts des pages ouvertes au client et de la fidélité (C04-116 à C04-123).
 - [x] Audit 360°, chantier 04 Marketing, tour 16 (v0.1260) : 10 défauts des pages publiques, des liens et des formulaires (C04-106 à C04-115).
