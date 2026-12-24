@@ -173,6 +173,41 @@ describe("recherche globale", () => {
     expect(await items(A.ctx, "1200,00", "factures")).toEqual([]);
   });
 
+  it("le nom exact d'abord, puis ceux qui commencent ainsi : « riz » avant six noms qui le contiennent", async () => {
+    const row = (name: string) => ({ organizationId: A.org.id, name, unit: "kg" as const, category: "food" as const });
+    const others = ["A", "B", "C", "D", "E", "F"].map((x) => row(`${x} chorizo`));
+    await db.insert(schema.purchaseItems).values([...others, row("Farine de riz"), row("Riz rond"), row("Riz")]);
+    const { groups } = await globalSearch(A.ctx, "riz", TODAY);
+    const names = groups.find((g) => g.key === "produits")!.items.map((x) => x.title);
+    expect(names.slice(0, 4)).toEqual(["Riz", "Riz rond", "Farine de riz", "A chorizo"]);
+    // Un caractère spécial tapé reste un caractère.
+    expect((await globalSearch(A.ctx, "riz%", TODAY)).groups).toEqual([]);
+  });
+
+  it("une réservation ou un salarié par téléphone ou e-mail ; jamais ceux d'un autre compte", async () => {
+    await createReservation(A.ctx, {
+      establishmentId: est2,
+      day: "2026-12-06",
+      time: "20:00",
+      covers: 2,
+      name: "Client Fictif",
+      phone: "06 99 88 77 66",
+    });
+    await createEmployee(A.ctx, {
+      establishmentId: est,
+      team: "Salle",
+      firstName: "Zoé",
+      birthName: "Fictive",
+      phone: "07 11 22 33 44",
+      email: "zoe.fictive@exemple.test",
+    });
+    expect(await keys(A.ctx, "06 99 88 77 66")).toContain("reservations");
+    expect(await keys(A.ctx, "+33 7 11 22 33 44")).toContain("equipe");
+    expect(await keys(A.ctx, "zoe.fictive@exemple.test")).toEqual(["equipe"]);
+    expect(await keys(B.ctx, "06 99 88 77 66")).not.toContain("reservations");
+    expect(await keys(B.ctx, "+33 7 11 22 33 44")).not.toContain("equipe");
+  });
+
   it("faute de frappe : proposition selon les droits, jamais avec un nom d'un autre compte", async () => {
     expect(await searchSuggestion(A.ctx, "guérnade", TODAY)).toBe("guérande");
     expect(await searchSuggestion(A.ctx, "sel guérnade", TODAY)).toBe("sel guérande");
@@ -243,6 +278,7 @@ describe("recherche globale", () => {
       ["Grand froid", "Congélateur · Réserve · Le Phare"],
     ]);
     expect(r.groups.some((g) => g.key === "lots")).toBe(false);
+    expect(await keys(A.ctx, "congélateurs")).toContain("haccp");
     expect((await globalSearch(A.ctx, "LOT-2412", TODAY)).groups.find((g) => g.key === "lots")!.items[0]!.href).toBe(
       "/haccp/tracabilite/lot?q=LOT-2412",
     );
