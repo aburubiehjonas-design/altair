@@ -147,13 +147,20 @@ const optDate = z
   .transform((v) => v || null)
   .refine((v) => v === null || isCalendarDay(v), "Date invalide");
 /** Durée en heures : « 39 », « 24,5 » ou « 35h30 ». */
+/** Aucun contrat ne dépasse la durée maximale d'une semaine exceptionnelle (60 h, art. L3121-21 du code du travail). */
+const MAX_WEEKLY_HOURS = 60;
 const optHours = (label: string) =>
   z
     .string()
     .optional()
     .nullable()
     .transform((v) => (v?.trim() ? heuresSaisies(v) : null))
-    .refine((v) => v === null || /^\d{1,4}(\.\d{1,2})?$/.test(v), `${label} invalide (ex. 39, 24,5 ou 35h30)`);
+    .refine((v) => v === null || /^\d{1,4}(\.\d{1,2})?$/.test(v), `${label} invalide (ex. 39, 24,5 ou 35h30)`)
+    // Une durée du mois (151,67) acceptée comme durée de la semaine faussait compteurs, seuils et masse salariale (C02-032).
+    .refine(
+      (v) => v === null || !(Number(v) > MAX_WEEKLY_HOURS),
+      `${label} supérieure à ${MAX_WEEKLY_HOURS} h : indiquez les heures par semaine, pas par mois (35 h par semaine = 151,67 h par mois)`,
+    );
 /** Au-delà, c'est une virgule oubliée (1250 au lieu de 12,50) ou un salaire du mois tapé dans le taux horaire. */
 const MAX_HOURLY_GROSS = 500;
 const MAX_MONTHLY_GROSS = 100_000;

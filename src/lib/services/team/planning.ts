@@ -16,6 +16,7 @@ import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, canReadPayroll, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { D, chargeRateAt } from "@/lib/finance";
 import { contractChains, isActiveOn } from "@/lib/team/hr";
+import { contractWeek, paidAbsenceTenths } from "@/lib/team/hour-bank-absences";
 import {
   ABSENCE_KINDS,
   CONTRACT_EXEMPT_ABSENCE_KINDS,
@@ -2968,35 +2969,27 @@ export async function cumulativeBalances(
       out.set(id, null);
       continue;
     }
-    // Semaine par semaine, avec le contrat en vigueur le lundi (ou le premier jour couvert de la semaine).
+    // Semaine par semaine, chaque jour avec son contrat (avenant en milieu de semaine : C02-027).
     for (let m = mondayOf(first); m <= monday; m = addDays(m, 7)) {
       const days = weekDates(m).filter((d) => d >= yearStart && d <= sunday);
-      const c = days.map((d) => own.find((x) => isActiveOn(x, d))).find(Boolean);
-      if (!c) continue;
-      if (!c.weeklyHours) {
+      const week = contractWeek(
+        days.map((date) => {
+          const c = own.find((x) => isActiveOn(x, date));
+          return { date, weeklyMinutes: c && (c.weeklyHours ? Math.round(Number(c.weeklyHours) * 60) : null) };
+        }),
+      );
+      if (week.unknown.size) {
         unknown = true;
         break;
       }
-      const covered = days.filter((d) => isActiveOn(c, d)).length;
-      since ??= days.find((d) => isActiveOn(c, d)) ?? null;
-      // Congés, maladie, formation… posés au planning : la journée compte pour 1/5 de l'horaire hebdomadaire (demi-journée : 1/10).
-      const excused = days
-        .flatMap((d) => myAbs.get(d) ?? [])
-        .filter((a) => CONTRACT_EXEMPT_ABSENCE_KINDS.has(a.kind))
-        .reduce((n, a) => n + (a.part === "journee" ? 2 : 1), 0);
-      const due = Math.max(
-        0,
-        Math.round(
-          Number(
-            new D(c.weeklyHours)
-              .times(60)
-              .times(covered)
-              .div(7)
-              .minus(new D(c.weeklyHours).times(60).times(excused).div(10))
-              .toFixed(0),
-          ),
-        ),
+      if (week.base === null) continue;
+      since ??= days.find((d) => own.some((c) => isActiveOn(c, d))) ?? null;
+      // Congés, maladie, formation… : même crédit que la bande d'heures (1/5 de semaine par jour, 5 jours au plus, jamais le
+      // dimanche). Un congé du mercredi au dimanche ne dispense donc plus du lundi et du mardi (C02-029).
+      const excused = paidAbsenceTenths(
+        days.flatMap((d) => myAbs.get(d) ?? []).filter((a) => CONTRACT_EXEMPT_ABSENCE_KINDS.has(a.kind)),
       );
+      const due = Math.max(0, week.base - Math.round([...excused].reduce((n, [d, t]) => n + week.credit(d, t), 0)));
       total += (myDone.get(m) ?? 0) - due;
     }
     out.set(id, unknown || !since ? null : { minutes: total, since });
