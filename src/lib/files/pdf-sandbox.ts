@@ -184,17 +184,19 @@ function runChild(
       stdio: ["pipe", "pipe", "ignore"],
     });
     const results: (Raw | null)[] = [];
-    let buf = "";
+    // Morceaux de la réponse en cours : assemblés une seule fois, à sa fin.
+    let parts: string[] = [];
     let size = 0;
     const timer = setTimeout(() => child.kill("SIGKILL"), PDF_SANDBOX_TIMEOUT_MS + files.length * 1_000);
     child.stdout.setEncoding("utf8");
     child.stdout.on("data", (c: string) => {
       size += c.length;
       if (size > 50_000_000 * Math.max(1, files.length)) return void child.kill("SIGKILL");
-      buf += c;
-      for (let nl = buf.indexOf("\n"); nl >= 0; nl = buf.indexOf("\n")) {
-        const line = buf.slice(0, nl);
-        buf = buf.slice(nl + 1);
+      let from = 0;
+      for (let nl = c.indexOf("\n"); nl >= 0; nl = c.indexOf("\n", from)) {
+        const line = parts.join("") + c.slice(from, nl);
+        parts = [];
+        from = nl + 1;
         try {
           const j = JSON.parse(line) as { ok?: Raw };
           results.push(j.ok ?? null);
@@ -202,6 +204,7 @@ function runChild(
           results.push(null);
         }
       }
+      parts.push(c.slice(from));
     });
     const done = (crashed: boolean) => {
       clearTimeout(timer);

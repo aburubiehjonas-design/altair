@@ -3,6 +3,7 @@
  * recopiés. AUCUN appel à Xiaohongshu : publier et commenter depuis un logiciel n'est pas ouvert (vérifié le 22/12/2026) et
  * les comptes tenus par un robot sont fermés. ALTAIR prépare et sonne ; une personne appuie sur Publier.
  */
+import { CHANGE_AVANT_SAISIE, CHANGE_AVANT_VALIDATION, versionXhs } from "@/lib/marketing/version-vue";
 import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, lt, lte, ne, or, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { pluriel } from "@/lib/format/pluriel";
@@ -295,11 +296,15 @@ export async function getXhsFacts(
 }
 
 type SetMenu = typeof schema.setMenus.$inferSelect;
-const menuSubject = (m: Pick<SetMenu, "name" | "lines" | "courses">): Subject => ({
+const menuSubject = (
+  m: Pick<SetMenu, "name" | "lines" | "courses" | "availableFrom" | "availableTo">,
+): Extract<Subject, { kind: "menu" }> => ({
   kind: "menu",
   name: m.name,
   price: m.lines.length === 1 ? m.lines[0]!.unitPriceTtc : null,
   courses: m.courses.length,
+  from: m.availableFrom,
+  to: m.availableTo,
 });
 
 /** Tout ce que l'écran « Préparer » propose : plats et menus avec leur prix, photos (jamais utilisées d'abord), faits. */
@@ -323,7 +328,7 @@ export async function xhsComposer(ctx: AccessContext, establishmentId: string, n
     profile,
     facts,
     dishes: dishes.map((d) => ({ ...d, zh: dishInChinese(d.name, profile.dishNames) })),
-    menus: menus.map((m) => ({ id: m.id, subject: menuSubject(m) as Extract<Subject, { kind: "menu" }> })),
+    menus: menus.map((m) => ({ id: m.id, subject: menuSubject(m) })),
     photos: photos.map((p) => ({
       id: p.id,
       title: photoSubject(p.title),
@@ -371,12 +376,14 @@ function photoQueue(organizationId: string, establishmentId: string, limit: numb
 
 /* ──────────────── Publications ──────────────── */
 
-async function loadPost(ctx: AccessContext, id: string, dbx: DB | Tx): Promise<Row> {
+/** `tenir` : la ligne reste à nous jusqu'à la fin de la transaction, le contrôle « rien n'a changé » vaut encore à l'écriture. */
+async function loadPost(ctx: AccessContext, id: string, dbx: DB | Tx, tenir = false): Promise<Row> {
   if (!isUuid(id)) throw notFound();
-  const [r] = await dbx
+  const q = dbx
     .select()
     .from(P)
     .where(and(eq(P.id, id), eq(P.organizationId, ctx.organizationId)));
+  const [r] = tenir ? await q.for("no key update") : await q;
   if (!r) throw notFound();
   await requireEstablishment(ctx, r.establishmentId, dbx as DB);
   return r;
@@ -424,6 +431,8 @@ export interface XhsPostInput {
   time: string;
   /** Nom chinois écrit par le restaurant pour un plat : gardé pour la prochaine fois. */
   dish?: { name: string; zh: string } | null;
+  /** Empreinte de la publication affichée (`versionXhs`) : modifiée depuis par un collègue, rien n'est écrasé. */
+  vue?: string | null;
 }
 
 /** Programme une publication (ou modifie une publication pas encore publiée) : prête, avec sa sonnerie. */
@@ -486,8 +495,13 @@ export async function saveXhsPost(ctx: AccessContext, input: XhsPostInput, now =
     let id = input.id ?? null;
     let before: Row | null = null;
     if (id) {
-      before = await loadPost(ctx, id, tx);
+      before = await loadPost(ctx, id, tx, true);
       if (before.establishmentId !== e.id) throw notFound();
+      if (input.vue && input.vue !== versionXhs(before)) {
+        // Même enregistrement renvoyé après une coupure de réseau : déjà fait.
+        if (versionXhs({ ...values, scheduledAt: at! }) === versionXhs(before)) return id;
+        throw new XiaohongshuError(CHANGE_AVANT_SAISIE, { code: "conflit" });
+      }
       const done = await tx
         .update(P)
         .set(values)
@@ -543,7 +557,7 @@ async function move(
 ) {
   assertPermission(ctx, "marketing.manage");
   return dbx.transaction(async (tx) => {
-    const r = await loadPost(ctx, id, tx);
+    const r = await loadPost(ctx, id, tx, true);
     const set = change(r, await loadProfile(ctx.organizationId, r.establishmentId, tx));
     const done = await tx
       .update(P)
@@ -567,13 +581,20 @@ const needAccount = (p: XhsProfile) => {
   if (!p.linked) throw new XiaohongshuError("Reliez d'abord le compte Xiaohongshu (Réglages › Connexions).");
 };
 
-export const approveXhsPost = (ctx: AccessContext, id: string, now = new Date(), dbx: DB = defaultDb) =>
+export const approveXhsPost = (
+  ctx: AccessContext,
+  id: string,
+  now = new Date(),
+  dbx: DB = defaultDb,
+  vue?: string | null,
+) =>
   move(
     ctx,
     id,
     "xiaohongshu.post_approve",
     ["a_valider"],
     (r, p) => {
+      if (vue && vue !== versionXhs(r)) throw new XiaohongshuError(CHANGE_AVANT_VALIDATION, { code: "conflit" });
       if (r.scheduledAt.getTime() < now.getTime())
         throw new XiaohongshuError("L'heure prévue est passée : ouvrez la publication et choisissez une autre date.");
       return { status: "prete", approvedBy: ctx.userId, remindAt: p.remindPublish ? r.scheduledAt : null };
@@ -956,6 +977,10 @@ async function prepareFor(f: typeof F.$inferSelect, now: Date, dbx: DB): Promise
   if (f.autoMenus && f.autoSince && fallback) {
     for (const m of await activeMenus(org, est, today, dbx)) {
       if (m.createdAt < f.autoSince || known.has(`menu|${m.id}`)) continue;
+      // Un menu réservé aux groupes n'est pas une offre pour tout le monde.
+      if (m.category === "groupe" || (m.minGuests ?? 1) > 2) continue;
+      // Menu de Noël saisi en octobre : annoncé dans la semaine qui précède, pas deux mois trop tôt.
+      if (m.availableFrom && m.availableFrom > addDaysIso(today, 7)) continue;
       const day = freeDay(m.availableTo ?? undefined);
       const own = queue.find((q) => q.recipeId && m.recipeIds.includes(q.recipeId));
       if (day) await add("menu", m.id, menuSubject(m), [own?.id ?? fallback], day, "11:00");

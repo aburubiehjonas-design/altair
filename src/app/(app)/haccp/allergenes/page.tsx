@@ -40,14 +40,14 @@ export default async function HaccpAllergensPage({
   const est = scope.establishments.find((e) => e.id === scope.selection) ?? scope.establishments[0];
   const { dishes, unpriced, updatedAt } = await haccpAllergens(s.ctx, est?.id);
   const toComplete = dishesToComplete(dishes);
-  const canFix = !s.tablet && hasPermission(s.ctx, "recipes.manage");
+  const canFix = !s.tablet && hasPermission(s.ctx, "recipes.manage") && !pathHidden("/menus", viewOf(s.org!));
   return (
     <>
       <PageHeader eyebrow="ALTAIR HACCP" title="Allergènes" description="Touchez ce que le client ne mange pas." />
       {!dishes.length ? (
         <EmptyState title="Aucun plat à la carte">
           {sansFicheTechnique(viewOf(s.org!), !!s.tablet)}
-          {canFix && !pathHidden("/menus", viewOf(s.org!)) && (
+          {canFix && (
             <>
               {" "}
               <Link href="/menus" className="text-accent underline underline-offset-2">

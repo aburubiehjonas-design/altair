@@ -1,6 +1,7 @@
 import { OpenedSince } from "@/components/ui/opened-since";
 import type { Metadata } from "next";
 import Link from "next/link";
+import { pathHidden, viewOf } from "@/lib/modules/packs";
 import { requirePage } from "@/lib/auth/session";
 import { listEquipment } from "@/lib/services/haccp/haccp";
 import { cleaningPlan, listChecklistTemplates } from "@/lib/services/haccp/haccp-routines";
@@ -45,6 +46,8 @@ export default async function HaccpHoursPage({
         listChecklistTemplates(s.ctx, est.id),
       ])
     : [null, [], [], []];
+  // Offre sans planning : l'autre choix se lit pour ce qu'il fait, ouvert tous les jours (C01-185).
+  const sansPlanning = pathHidden("/planning", viewOf(s.org!));
   const tracked = equipment.filter((e) => e.tempTracked && !e.archivedAt);
   // H-20 : les tâches sans heure prennent une heure automatique (ouverture 11 h, fermeture 23 h 30, le reste à l'heure ci-dessous).
   const fallback = settings?.defaultDueBy ?? DEFAULT_DUE_BY;
@@ -131,7 +134,7 @@ export default async function HaccpHoursPage({
               Jours d&apos;ouverture
             </CardTitle>
             <ActionForm action={saveClosedWeekdaysAction} submit="Enregistrer" hidden={{ establishmentId: est.id }}>
-              <fieldset className="grid gap-2 sm:grid-cols-2">
+              <fieldset className="grid gap-2 sm:grid-cols-2" data-mode-jours>
                 <legend className="sr-only">Comment savoir si l&apos;établissement est ouvert</legend>
                 <label className="flex min-h-12 items-center gap-3 rounded-xl border border-border px-3">
                   <input
@@ -141,7 +144,7 @@ export default async function HaccpHoursPage({
                     defaultChecked={settings.closedWeekdays === null}
                     className="h-5 w-5"
                   />
-                  Selon le planning
+                  {sansPlanning ? "Tous les jours" : "Selon le planning"}
                 </label>
                 <label className="flex min-h-12 items-center gap-3 rounded-xl border border-border px-3">
                   <input
@@ -154,8 +157,9 @@ export default async function HaccpHoursPage({
                   Jours fixes
                 </label>
               </fieldset>
-              <fieldset>
-                <legend className="mb-2 text-sm font-medium">Fermé le (jours fixes)</legend>
+              {/* Cocher « Lundi » en laissant « Selon le planning » disait « Enregistré » sans rien garder (C01-185). */}
+              <fieldset className="hidden [[data-mode-jours]:has([value=fixe]:checked)~&]:block" data-jours-fermes>
+                <legend className="mb-2 text-sm font-medium">Fermé le</legend>
                 <div className="flex flex-wrap gap-2">
                   {WEEKDAYS.map((d, i) => (
                     <label

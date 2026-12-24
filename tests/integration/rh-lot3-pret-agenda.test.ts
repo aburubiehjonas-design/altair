@@ -18,11 +18,21 @@ import { runPlanningNotices } from "@/lib/services/team/planning-notices";
 import { punch } from "@/lib/services/team/clock";
 import { loadAccessContext } from "@/lib/services/core/access";
 import type { AccessContext } from "@/lib/auth/permissions";
+import { addDays } from "@/lib/team/planning";
+import { todayParis } from "@/lib/web/scope";
 
 // Données fictives uniquement.
 let A: Awaited<ReturnType<typeof makeTenant>>;
 let a1: string, a2: string, omar: string, zoe: string;
-const MON = "2027-01-11";
+/** Premier lundi du mois d'après le mois prochain : toujours à venir, et la semaine reste dans un seul mois (CA02-15). */
+const MON = (() => {
+  const [y, m] = todayParis().split("-").map(Number) as [number, number];
+  const first = new Date(Date.UTC(y, m + 1, 1));
+  return addDays(first.toISOString().slice(0, 10), (8 - first.getUTCDay()) % 7);
+})();
+const TUE = addDays(MON, 1),
+  WED = addDays(MON, 2),
+  MONTH = MON.slice(0, 7);
 const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0x0d, 0x49, 0x48, 0x44, 0x52]);
 const contract = {
   kind: "cdi" as const,
@@ -70,7 +80,7 @@ beforeAll(async () => {
     establishmentId: a1,
     employeeId: omar,
     team: "Salle",
-    date: "2027-01-12",
+    date: TUE,
     startTime: "10:00",
     endTime: "15:00",
     breakMinutes: 0,
@@ -79,7 +89,7 @@ beforeAll(async () => {
     establishmentId: a2,
     employeeId: omar,
     team: "Salle",
-    date: "2027-01-13",
+    date: WED,
     startTime: "18:00",
     endTime: "23:00",
     breakMinutes: 0,
@@ -94,12 +104,12 @@ describe("salarié prêté à un autre restaurant", () => {
     const me = await ctxOf(omar);
     await setWeekPublished(A.ctx, a1, MON, true);
     let w = await myPlanningWeek(me, MON);
-    expect(w.shifts.map((s) => s.date)).toEqual(["2027-01-12"]);
+    expect(w.shifts.map((s) => s.date)).toEqual([TUE]);
     await setWeekPublished(A.ctx, a2, MON, true);
     w = await myPlanningWeek(me, MON);
     expect(w.shifts.map((s) => [s.date, s.place])).toEqual([
-      ["2027-01-12", null],
-      ["2027-01-13", "Resto A2"],
+      [TUE, null],
+      [WED, "Resto A2"],
     ]);
     expect(w.minutes).toBe(600);
     expect(w.ownPublished).toBe(true);
@@ -124,17 +134,17 @@ describe("salarié prêté à un autre restaurant", () => {
     ).id;
     await grantEmployeeAccess(A.ctx, host, undefined, ["planning"], "soleil75-paris");
     const w = await publishedWeek(await ctxOf(host), MON);
-    expect(w.people.map((p) => [p.firstName, p.shifts.map((s) => s.date)])).toEqual([["Omar", ["2027-01-13"]]]);
+    expect(w.people.map((p) => [p.firstName, p.shifts.map((s) => s.date)])).toEqual([["Omar", [WED]]]);
   });
 
   it("Mes heures : le shift en prêt suit la publication du restaurant où il est", async () => {
     const me = await ctxOf(omar);
-    expect((await myMonthHours(me, "2027-01"))!.total).toBe(600);
+    expect((await myMonthHours(me, MONTH))!.total).toBe(600);
     await setWeekPublished(A.ctx, a2, MON, false);
-    expect((await myMonthHours(me, "2027-01"))!.total).toBe(300);
+    expect((await myMonthHours(me, MONTH))!.total).toBe(300);
     await setWeekPublished(A.ctx, a2, MON, true);
     await setWeekPublished(A.ctx, a1, MON, false);
-    const m = (await myMonthHours(me, "2027-01"))!;
+    const m = (await myMonthHours(me, MONTH))!;
     expect(m.total).toBe(300);
     expect(m.weeks.find((w) => w.monday === MON)).toMatchObject({ published: true, minutes: 300, contract: null });
     await setWeekPublished(A.ctx, a1, MON, true);
@@ -147,14 +157,15 @@ describe("salarié prêté à un autre restaurant", () => {
         .filter((n) => n.kind === "planning")
         .map((n) => n.title);
     const count = async (t: string) => (await titles()).filter((x) => x === t).length;
-    const published = "Planning publié à Resto A2 : semaine du 11/01",
-      modified = "Planning modifié à Resto A2 : semaine du 11/01";
+    const label = `${MON.slice(8)}/${MON.slice(5, 7)}`;
+    const published = `Planning publié à Resto A2 : semaine du ${label}`,
+      modified = `Planning modifié à Resto A2 : semaine du ${label}`;
     // Une version gardée par restaurant, sans mélange : la sienne ne contient pas le shift en prêt.
     const versions = await db.select().from(schema.planningNotices).where(eq(schema.planningNotices.employeeId, omar));
     expect(versions.map((v) => [v.establishmentId, v.lines.map((l) => l.date)]).sort()).toEqual(
       [
-        [a1, ["2027-01-12"]],
-        [a2, ["2027-01-13"]],
+        [a1, [TUE]],
+        [a2, [WED]],
       ].sort(),
     );
     expect(await count(published)).toBeGreaterThan(0);
@@ -167,7 +178,7 @@ describe("salarié prêté à un autre restaurant", () => {
       establishmentId: a2,
       employeeId: omar,
       team: "Salle",
-      date: "2027-01-14",
+      date: addDays(MON, 3),
       startTime: "18:00",
       endTime: "23:00",
       breakMinutes: 0,
@@ -184,13 +195,13 @@ describe("salarié prêté à un autre restaurant", () => {
   });
 
   it("agenda : les deux shifts, lieu compris ; personne d'autre", async () => {
-    const r = await myCalendarShifts(await ctxOf(omar), "2027-01-12");
+    const r = await myCalendarShifts(await ctxOf(omar), TUE);
     expect(r.home).toBe("Resto A1");
     expect(r.shifts.map((s) => s.place)).toEqual([null, "Resto A2"]);
   });
 
   it("borne de l'autre restaurant : proposé le jour de son shift et peut pointer ; un collègue sans shift, non", async () => {
-    const at = new Date("2027-01-13T17:55:00Z");
+    const at = new Date(`${WED}T17:55:00Z`);
     const board = await kioskBoard(A.ctx, a2, at);
     expect(board.cards.map((c) => c.employeeId)).toContain(omar);
     expect(board.cards.map((c) => c.employeeId)).not.toContain(zoe);

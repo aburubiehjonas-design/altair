@@ -23,6 +23,8 @@ const norm = (s: string) =>
     .toLowerCase()
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
+    .replace(/œ/g, "oe")
+    .replace(/æ/g, "ae")
     .replace(/[\u2018\u2019\u02BC]/g, "'");
 
 const NUM: Record<string, number> = {
@@ -58,8 +60,11 @@ export function ratingMismatch(text: string | null | undefined, rating: number):
   return citedRatings(text).filter((n) => n !== Math.round(rating));
 }
 
-/** Sujets qui demandent toujours une personne (jamais de réponse automatique). Mots en début de mot, sans accents. */
-export const SENSITIVE_TOPICS: { code: string; label: string; words: string[] }[] = [
+/**
+ * Sujets qui demandent toujours une personne (jamais de réponse automatique). `words` : débuts de mot, sans accents ;
+ * `patterns` : tournures où le début du mot ne suffit pas (« volé » mais pas « volaille »). Dans le doute, l'avis est retenu.
+ */
+export const SENSITIVE_TOPICS: { code: string; label: string; words: string[]; patterns?: RegExp[] }[] = [
   {
     code: "facturation",
     label: "facturation",
@@ -83,6 +88,14 @@ export const SENSITIVE_TOPICS: { code: string; label: string; words: string[] }[
       "rip-off",
       "the bill",
       "our bill",
+      "trop percu",
+      "double debit",
+      "double paiement",
+      "double prelevement",
+    ],
+    // « débité 2 fois », sans retenir « payer deux fois plus cher ».
+    patterns: [
+      /\b(?:debit|prelev|pay|encaiss|compt|charged)\w* (?:\w+ ){0,3}(?:2|3|deux|trois|two|plusieurs) (?:fois|times)\b(?! (?:plus|moins|trop|more|the))/,
     ],
   },
   {
@@ -115,17 +128,62 @@ export const SENSITIVE_TOPICS: { code: string; label: string; words: string[] }[
       "hygiene",
       "unhygien",
       "filthy",
+      "asticot",
+      "moucheron",
+      "punaise",
+      "moisi",
+      "perime",
+      "avarie",
+      "mouldy",
+      "moldy",
+      "maggot",
+    ],
+    patterns: [
+      /\brats?\b/,
+      /(?<!bateau[x]?[ -])\bmouches?\b/,
+      /\b(?:cheveux?|poils?|hairs?)\b[^.]{0,20}\b(?:dans|sur|in|on)\b/,
+      /\b(?:trouve|decouvert|avait|avec|found)\b[^.]{0,20}\b(?:cheveux?|poils?|hairs?)\b/,
+      /\b(?:fly|flies|bugs?) in\b/,
+      /\b(?:bouts?|morceaux?|eclats?) d[e'] ?(?:verre|plastique|metal|ferraille)\b/,
     ],
   },
   {
     code: "allergie",
     label: "allergie",
-    words: ["allerg", "anaphyla", "arachide", "cacahuete", "coeliaque", "celiac", "peanut", "epipen"],
+    words: [
+      "allerg",
+      "anaphyla",
+      "arachide",
+      "cacahuete",
+      "coeliaque",
+      "celiac",
+      "peanut",
+      "epipen",
+      "gluten",
+      "intoleran",
+      "lactose",
+    ],
   },
   {
     code: "malaise",
     label: "malaise ou urgence",
-    words: ["malaise", "ambulance", "urgences", "hopital", "pompiers", "samu", "hospital", "emergency", "fainted"],
+    words: [
+      "malaise",
+      "ambulance",
+      "urgences",
+      "hopital",
+      "pompiers",
+      "samu",
+      "hospital",
+      "emergency",
+      "fainted",
+      "evanoui",
+      "etrangle",
+      "choked",
+      "choking",
+    ],
+    // « s'est étouffée », sans retenir « une chaleur étouffante » ni un plat « à l'étouffée ».
+    patterns: [/(?<!a l')\betouff(?:er|ee?s?)\b/],
   },
   {
     code: "conflit",
@@ -148,6 +206,27 @@ export const SENSITIVE_TOPICS: { code: string; label: string; words: string[] }[
       "assault",
       "rude",
       "insulted",
+      "homophob",
+      "transphob",
+      "xenophob",
+      "islamophob",
+      "grossophob",
+      "antisemit",
+      "sexis",
+      "misogyn",
+      "attouchement",
+      "tribunal",
+      "huissier",
+      "mise en demeure",
+      "pickpocket",
+      "stolen",
+      "stole ",
+    ],
+    // Vol : « on m'a volé mon sac », « c'est du vol », sans retenir « volaille » ni « à la volée ».
+    patterns: [
+      /(?<!a la )\bvol(?:ee?s?|eurs?|euses?)\b/,
+      /\bfai(?:t|re|sait) voler\b/,
+      /\b(?:du|le|un) vol\b(?! au vent|-au-vent)/,
     ],
   },
 ];
@@ -157,7 +236,9 @@ export function sensitiveTopics(reviewText: string | null | undefined): { code: 
   const t = ` ${norm(reviewText)
     .replace(/[^a-z0-9'/ -]+/g, " ")
     .replace(/\s+/g, " ")} `;
-  return SENSITIVE_TOPICS.filter((s) => s.words.some((w) => t.includes(` ${w}`))).map(({ code, label }) => ({
+  return SENSITIVE_TOPICS.filter(
+    (s) => s.words.some((w) => t.includes(` ${w}`)) || s.patterns?.some((p) => p.test(t)),
+  ).map(({ code, label }) => ({
     code,
     label,
   }));

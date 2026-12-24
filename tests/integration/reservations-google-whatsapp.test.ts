@@ -11,7 +11,7 @@ import type { GoogleFetcher } from "@/lib/google/business";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { beginGoogleConnect, finishGoogleConnect, type HttpFetcher } from "@/lib/services/account/google-account";
 import { setEstablishmentLocation } from "@/lib/services/marketing/google-business";
-import { createDefaultServices, listServices, saveService } from "@/lib/services/reservations/reservations";
+import { closeDays, createDefaultServices, listServices, saveService } from "@/lib/services/reservations/reservations";
 import { publicBook, publicBookingPage, saveOnlineSettings } from "@/lib/services/reservations/online-booking";
 import { getGoogleButton, placeGoogleButton } from "@/lib/services/marketing/google-booking-button";
 import { bookingClients, upcomingReservations } from "@/lib/services/reservations/reservations-google";
@@ -291,6 +291,28 @@ it("page ouverte : un service ne peut pas perdre sa limite de couverts", async (
   await expect(saveService(A.ctx, midi!.id, service({ serviceCapacity: "" }))).rejects.toThrow(/nombre de couverts/);
   await expect(saveService(A.ctx, null, service({ name: "Brunch", serviceCapacity: "" }))).rejects.toThrow(/Brunch/);
   expect(await saveService(A.ctx, midi!.id, service({}))).toMatchObject({ serviceCapacity: 500 });
+  // Un collègue passe à 400 couverts, sans le dimanche ; l'autre, page ouverte avant, ne change que la dernière arrivée.
+  const jours = midi!.weekdays.filter((d) => d !== 7);
+  await saveService(A.ctx, midi!.id, service({ serviceCapacity: "400", weekdays: jours }));
+  const lu = new Set(["name", "weekdays", "firstTime", "slotCapacity", "serviceCapacity", "active"]);
+  expect(await saveService(A.ctx, midi!.id, service({ lastTime: "14:30" }), undefined, lu)).toMatchObject({
+    lastTime: "14:30",
+    serviceCapacity: 400,
+    weekdays: jours,
+  });
+  await saveService(A.ctx, midi!.id, service({}));
+});
+
+it("deux personnes en même temps : services et fermetures créés une seule fois", async () => {
+  const co = await createCompany(A.ctx, { legalName: "Double SAS" });
+  const e = (await createEstablishment(A.ctx, { companyId: co.id, name: "Double" })).id;
+  const twice = await Promise.allSettled([1, 2].map(() => createDefaultServices(A.ctx, e, { serviceCapacity: 40 })));
+  expect(twice.filter((r) => r.status === "fulfilled")).toHaveLength(1);
+  expect(await listServices(A.ctx, e)).toHaveLength(2);
+  const closed = await Promise.all(
+    [1, 2].map(() => closeDays(A.ctx, { establishmentId: e, from: "2026-12-30", to: "2026-12-31" }, "2026-12-20")),
+  );
+  expect(closed.map((c) => c.closed).sort()).toEqual([0, 2]);
 });
 
 describe("accords pris en réservant et réservations à venir", () => {

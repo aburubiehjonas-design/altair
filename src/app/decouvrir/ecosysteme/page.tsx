@@ -118,7 +118,7 @@ export default async function EcosystemPage() {
                 "Tapez un nom, un montant ou une date : la fiche du salarié, la facture ou les ventes de ce jour-là s'ouvrent, quel que soit le module.",
               ],
               [
-                "Administration → tout",
+                "Réglages → tout",
                 "Vos sociétés, vos établissements et vos membres sont créés une fois. Chaque module les retrouve, avec les droits que vous avez donnés.",
               ],
             ].map(([t, d], i) => (

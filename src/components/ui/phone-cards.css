@@ -19,6 +19,11 @@
     .cartes-tel.cartes-tel-trois td[data-label] { flex-direction: column; justify-content: space-between; align-items: flex-start; gap: 0.25rem; }
     .cartes-tel.cartes-tel-trois td input { width: 100%; }
     .cartes-tel.cartes-tel-trois td[data-label]:has(input) { justify-content: flex-start; }
+    /* La largeur minimale des cases de tableau (tableClass) poussait la troisième case hors de l'écran (C03-164). */
+    .cartes-tel.cartes-tel-trois td { min-width: 0; }
+    .cartes-tel.cartes-tel-trois td[data-label]::before { white-space: normal; }
+    /* Une pastille longue (« Sous le minimum ») passe sur deux lignes au lieu d'être coupée au bord. */
+    .cartes-tel.cartes-tel-trois td > .rounded-full { white-space: normal; }
     .cartes-tel.cartes-tel-trois td.case-large { grid-column: span 2 / span 2; }
     .cartes-tel.cartes-tel-trois td > div { flex-direction: column; align-items: flex-start; gap: 0.125rem; }
   }

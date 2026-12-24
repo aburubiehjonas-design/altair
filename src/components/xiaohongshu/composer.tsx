@@ -36,6 +36,7 @@ type Menu = { id: string; subject: Extract<Subject, { kind: "menu" }> };
 type Photo = { id: string; title: string | null; recipeId: string | null; used: boolean };
 export type Initial = {
   id: string;
+  vue: string;
   kind: string;
   label: string;
   title: string;
@@ -79,6 +80,8 @@ export function XhsComposer({
 }) {
   const router = useRouter();
   const [busy, start] = useTransition();
+  // Figée à l'ouverture, comme la saisie : la page peut se mettre à jour derrière.
+  const [vue] = useState(initial?.vue);
   const [error, setError] = useState<string | null>(null);
   const tomorrow = addDaysIso(today, 1);
   const nextClosure = facts.closedDays.find((d) => d > today) ?? addDaysIso(today, 7);
@@ -149,8 +152,11 @@ export function XhsComposer({
   const [day, setDay] = useState(initial?.day ?? tomorrow);
   const [time, setTime] = useState(initial?.time ?? AUTO_TIME);
 
+  // Publication rouverte : la date de sa soirée n'est pas connue tant qu'un sujet n'a pas été choisi de nouveau.
+  const [sujetConnu, setSujetConnu] = useState(!initial);
   const load = (o: Parameters<typeof subjectFor>[0], photo?: Photo) => {
     const p = propose(subjectFor(o), facts);
+    setSujetConnu(true);
     setProposal(p);
     setTitle(p.title);
     setBody(p.body);
@@ -220,6 +226,8 @@ export function XhsComposer({
   const edited = title !== proposal.title || body !== proposal.body;
   const french = edited ? "" : proposal.fr;
   const at = /^\d{4}-\d{2}-\d{2}$/.test(day) && isHHMM(time) ? parisInstant(day, time) : null;
+  const sujet = sujetConnu ? subjectFor({ kind }) : null;
+  const eventDay = sujet?.kind === "soiree" ? sujet.day : null;
   const checks = checkPost({
     kind,
     title,
@@ -229,6 +237,8 @@ export function XhsComposer({
     at,
     now: new Date(nowIso),
     closedDays: facts.closedDays,
+    eventDay,
+    lastDay: eventDay ?? (sujet?.kind === "fermeture" || sujet?.kind === "menu" ? sujet.to : null),
   });
   const blocked = firstBlocking(checks);
   const unknownDish = kind === "plat" && !!dish && !dish.zh;
@@ -245,6 +255,7 @@ export function XhsComposer({
       try {
         r = await saveXhsPostAction({
           id: initial?.id ?? null,
+          vue: vue ?? null,
           establishmentId,
           kind,
           label: edited && !initial ? `${proposal.label} (texte modifié)` : proposal.label,

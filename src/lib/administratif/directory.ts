@@ -68,12 +68,24 @@ export function formatPhone(raw: string | null | undefined): string | null {
 }
 export const telHref = (phone: string) => `tel:${phone.replace(/\(0\)/, "").replace(/[^\d+]/g, "")}`;
 
+/**
+ * Le SIRET repris de l'annuaire public vaut-il encore pour le nom affiché ? Un nom raccourci ou complété le garde ; un autre
+ * nom le fait tomber : il n'est écrit nulle part sur la fiche et partirait avec la mauvaise société.
+ */
+export function siretStillFits(name: string, foundName: string): boolean {
+  const a = companyKey(name),
+    b = companyKey(foundName);
+  return a === b || (a.length > 1 && b.length > 1 && (a.includes(b) || b.includes(a)));
+}
+
 /** Clé de rapprochement d'un nom de société (accents, casse, forme juridique et ponctuation ignorés). */
 export const companyKey = (name: string) =>
   name
     .normalize("NFD")
     .replace(/[̀-ͯ]/g, "")
     .toLowerCase()
+    // « S.A.R.L. » se lit comme « SARL ».
+    .replace(/\b(?:[a-z]\.){2,}/g, (x) => x.replaceAll(".", "") + " ")
     .replace(/\b(?:sarl|sas|sasu|eurl|sa|sci|ets|etablissements|societe)\b/g, " ")
     .replace(/[^a-z0-9]+/g, " ")
     .trim();
