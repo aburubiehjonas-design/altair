@@ -1692,7 +1692,7 @@
 - [x] Réglages : fiches gardées nommées et libérées avec confirmation, archive complète rangée en français (C07-061 et C07-062, v0.1296)
 - [x] Réglages : titres de colonnes de l'archive complète en français (C07-063, v0.1330)
 - [x] Réglages : invitation expirée visible, type de restaurant bien écrit (C07-064 et C07-065, v0.1363)
-- [x] Réglages : lien d'invitation annulé pour de bon, invitations en attente en haut de la liste (C07-066 à C07-069, v0.1391)
+- [x] Réglages : lien d'invitation annulé pour de bon, invitations en attente en haut de la liste (C07-066 à C07-071, v0.1391)
 
 ## Mon compte, audit 360° chantier 18 (v0.908, 23/12/2026)
 - [x] Essais du mot de passe actuel limités, alertes au titulaire, liens en attente annulés
