@@ -12,7 +12,7 @@ import { plain } from "@/lib/administratif/read-document";
 import { cents } from "@/lib/administratif/objectives";
 import { todayParis } from "@/lib/web/scope";
 import { ActionForm } from "@/components/ui/action-form";
-import { Alert, Card, CardTitle, EmptyState, Input, Label, buttonClass } from "@/components/ui/primitives";
+import { Alert, Card, CardTitle, EmptyState, Input, buttonClass } from "@/components/ui/primitives";
 import { FilterChips } from "@/components/ui/filter-chips";
 import { PhoneFold } from "@/components/ui/phone-fold";
 import { pluriel } from "@/lib/format/pluriel";
@@ -20,8 +20,10 @@ import { cn } from "@/components/ui/cn";
 import { loadScope } from "../../scope-data";
 import { pickEstablishment } from "../../rh/rh-shell";
 import { AdminShell, StateBadge, linkButton } from "../admin-shell";
-import { archiveDocumentAction, editDocumentAction, restoreDocumentAction } from "./actions";
+import { archiveDocumentAction, restoreDocumentAction } from "./actions";
 import { DepositForm } from "./deposit-form";
+import { EditDocument } from "./edit-document";
+import { summaryLink } from "./summary-link";
 
 export const metadata: Metadata = { title: "Administratif · Documents" };
 const TODO_MAX = 6;
@@ -30,8 +32,6 @@ const fr = (iso: string) => iso.split("-").reverse().join("/");
 type Extras = Map<string, DocumentExtra>;
 const file = (id: string, version?: string) =>
   `/administratif/documents/fichier/${id}${version ? `?v=${version}` : ""}`;
-const summaryLink =
-  "inline-flex min-h-11 cursor-pointer items-center text-xs font-semibold text-accent lg:min-h-8 rounded-btn";
 
 function DocRow({ d, extra, est, manage }: { d: AdminDoc; extra?: DocumentExtra; est: string; manage: boolean }) {
   const about = [
@@ -41,7 +41,6 @@ function DocRow({ d, extra, est, manage }: { d: AdminDoc; extra?: DocumentExtra;
   ]
     .filter(Boolean)
     .join(" · ");
-  const field = (name: string) => `${name}-${d.id}`;
   return (
     <li className="py-3" data-doc={d.id}>
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -88,77 +87,21 @@ function DocRow({ d, extra, est, manage }: { d: AdminDoc; extra?: DocumentExtra;
       )}
       {manage && (
         <div className="mt-1 flex flex-wrap items-start gap-x-3">
-          <details className="open:basis-full">
-            <summary className={summaryLink}>Modifier</summary>
-            <ActionForm
-              action={editDocumentAction}
-              hidden={{ id: d.id, e: est }}
-              submit="Enregistrer"
-              className="mt-2 rounded-xl border border-border bg-surface p-3"
-            >
-              <div className="grid gap-3 sm:grid-cols-2">
-                <div className="sm:col-span-2">
-                  <Label htmlFor={field("t")} required>
-                    Nom du document
-                  </Label>
-                  <Input id={field("t")} name="title" required minLength={2} maxLength={120} defaultValue={d.title} />
-                </div>
-                <div>
-                  <Label htmlFor={field("p")}>Prestataire ou organisme</Label>
-                  <Input id={field("p")} name="party" maxLength={120} defaultValue={d.party ?? ""} />
-                </div>
-                <div>
-                  <Label htmlFor={field("r")}>Référence ou numéro de contrat</Label>
-                  <Input id={field("r")} name="reference" maxLength={80} defaultValue={d.reference ?? ""} />
-                </div>
-                <div>
-                  <Label htmlFor={field("i")}>Date du document</Label>
-                  <Input id={field("i")} type="date" name="issuedOn" defaultValue={d.issuedOn ?? ""} />
-                </div>
-                <div>
-                  <Label htmlFor={field("x")}>Échéance</Label>
-                  <Input id={field("x")} type="date" name="expiresOn" defaultValue={d.expiresOn ?? ""} />
-                </div>
-                <div>
-                  <Label htmlFor={field("n")}>Préavis à envoyer avant le</Label>
-                  <Input id={field("n")} type="date" name="noticeOn" defaultValue={d.noticeOn ?? ""} />
-                </div>
-                <div>
-                  <Label htmlFor={field("d")}>Me prévenir (jours avant)</Label>
-                  <Input
-                    id={field("d")}
-                    type="number"
-                    inputMode="numeric"
-                    min={0}
-                    max={365}
-                    name="reminderDays"
-                    defaultValue={d.reminderDays}
-                  />
-                </div>
-                <div>
-                  <Label htmlFor={field("c")}>Montant par an, TTC (€)</Label>
-                  <Input
-                    id={field("c")}
-                    name="annualCost"
-                    inputMode="decimal"
-                    placeholder="1 250,00"
-                    defaultValue={extra?.annualCost?.replace(".", ",") ?? ""}
-                  />
-                </div>
-                <div className="sm:col-span-2">
-                  <Label htmlFor={field("o")}>Notes</Label>
-                  <textarea
-                    id={field("o")}
-                    name="notes"
-                    rows={3}
-                    maxLength={2000}
-                    defaultValue={extra?.notes ?? ""}
-                    className="w-full rounded-btn border border-border bg-field px-3 py-2 text-sm text-fg shadow-xs"
-                  />
-                </div>
-              </div>
-            </ActionForm>
-          </details>
+          <EditDocument
+            est={est}
+            d={{
+              id: d.id,
+              title: d.title,
+              party: d.party,
+              reference: d.reference,
+              issuedOn: d.issuedOn,
+              expiresOn: d.expiresOn,
+              noticeOn: d.noticeOn,
+              reminderDays: d.reminderDays,
+              annualCost: extra?.annualCost ?? null,
+              notes: extra?.notes ?? null,
+            }}
+          />
           <ActionForm
             action={archiveDocumentAction}
             hidden={{ id: d.id, e: est }}

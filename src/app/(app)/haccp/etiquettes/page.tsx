@@ -16,7 +16,10 @@ import {
 import { allergenLabel } from "@/lib/recipes/allergens";
 import { todayParis } from "@/lib/web/scope";
 import { Badge, Card, CardTitle, EmptyState, PageHeader } from "@/components/ui/primitives";
+import { pluriel } from "@/lib/format/pluriel";
 import { PhoneMore } from "@/components/ui/phone-more";
+import { Pager } from "@/components/ui/pager";
+import { pageDemandee } from "@/lib/format/pagination";
 import { loadScope } from "../../scope-data";
 import { CancelForm } from "../cancel-form";
 import { EstablishmentPicker } from "@/components/ui/establishment-picker";
@@ -32,6 +35,9 @@ const parisHour = () =>
   Number(
     new Intl.DateTimeFormat("fr-FR", { timeZone: "Europe/Paris", hour: "2-digit", hour12: false }).format(new Date()),
   );
+
+/** Trente jours tiennent rarement en 200 étiquettes : tout est lu, cinquante lignes par page (audit 360° C01-060). */
+const PAGE_SIZE = 50;
 
 export default async function LabelsPage({
   searchParams,
@@ -63,6 +69,8 @@ export default async function LabelsPage({
       ? (sp.type as KitchenLabelKind)
       : "production";
   const fiche = typeof sp.fiche === "string" && choices?.recipes.some((r) => r.id === sp.fiche) ? sp.fiche : "";
+  const { page, pages, debut } = pageDemandee(sp.p, rows.length, PAGE_SIZE);
+  const shown = rows.slice(debut, debut + PAGE_SIZE);
   const todayIds = rows.filter((r) => !r.cancelledAt && todayParis(r.producedAt) === today).map((r) => r.id);
   return (
     <>
@@ -117,9 +125,9 @@ export default async function LabelsPage({
               />
             </section>
           )}
-          <Card className="min-w-0">
+          <Card id="registre" className="scroll-mt-20 min-w-0">
             <CardTitle
-              hint={q ? "3 dernières années" : "30 derniers jours"}
+              hint={`${q ? "3 dernières années" : "30 derniers jours"}${rows.length ? ` · ${pluriel(rows.length, "étiquette")}` : ""}`}
               action={
                 todayIds.length > 1 ? (
                   <ReprintButton
@@ -158,9 +166,9 @@ export default async function LabelsPage({
                   : "La première étiquette apparaîtra ici avec son lot et sa DLC."}
               </EmptyState>
             ) : (
-              <PhoneMore count={rows.length} tablet>
+              <PhoneMore key={page} count={shown.length} partout>
                 <ul className="divide-y divide-border">
-                  {rows.map((r) => {
+                  {shown.map((r) => {
                     const expired =
                       !r.cancelledAt && r.dlc < today && !(r.kind === "ouverture" && r.originalDateKind === "ddm");
                     return (
@@ -215,6 +223,15 @@ export default async function LabelsPage({
                 </ul>
               </PhoneMore>
             )}
+            <Pager
+              className="mt-4"
+              page={page}
+              pages={pages}
+              label="Pages du registre"
+              href={(n) =>
+                `/haccp/etiquettes?${new URLSearchParams({ e: est.id, ...(q ? { q } : {}), ...(n > 1 ? { p: String(n) } : {}) })}#registre`
+              }
+            />
           </Card>
         </div>
       )}

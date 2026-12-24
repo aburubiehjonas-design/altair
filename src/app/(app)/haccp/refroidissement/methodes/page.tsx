@@ -42,9 +42,9 @@ export default async function CoolingMethodsPage({
             {est && (
               <Link
                 href={`/haccp/refroidissement?e=${est.id}`}
-                className="inline-flex h-10 items-center rounded-btn border border-border bg-surface px-3 text-sm font-semibold text-fg shadow-xs hover:bg-surface-2"
+                className="inline-flex h-10 items-center justify-center whitespace-nowrap rounded-btn border border-border bg-surface px-4 text-sm font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2"
               >
-                Retour
+                Retour au refroidissement
               </Link>
             )}
           </div>
@@ -82,7 +82,7 @@ export default async function CoolingMethodsPage({
                   <li key={m.id} className={`py-3 ${m.archivedAt ? "opacity-60" : ""}`} data-cooling-method={m.name}>
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <p className="font-medium">
-                        {m.name} {m.archivedAt && <Badge>retirée</Badge>}
+                        {m.name} {m.archivedAt && <Badge>Retirée</Badge>}
                         <span className="block text-xs font-normal text-muted">
                           {[
                             coolingMethodLabel(m.method),

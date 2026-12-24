@@ -114,10 +114,10 @@ export default async function LotSearchPage({
                         <td data-label="DLC">{fr(x.dlc)}</td>
                         <td data-label="Lien avec le lot" className="text-sm">
                           {x.link === "lot" ? (
-                            <Badge tone="danger">lot noté sur l&apos;étiquette</Badge>
+                            <Badge tone="danger">Lot noté sur l&apos;étiquette</Badge>
                           ) : (
                             <>
-                              <Badge tone="warning">à vérifier</Badge>{" "}
+                              <Badge tone="warning">À vérifier</Badge>{" "}
                               {x.link === "ingredient"
                                 ? `contient « ${x.via} », faite pendant la vie du lot`
                                 : "production notée sur la photo d'étiquette"}
@@ -160,7 +160,7 @@ export default async function LotSearchPage({
                           {!x.line.conform && (
                             <>
                               {" "}
-                              <Badge tone="danger">non conforme</Badge>
+                              <Badge tone="danger">Non conforme</Badge>
                             </>
                           )}
                         </td>
@@ -257,9 +257,9 @@ export default async function LotSearchPage({
                         <td data-label="Reçu le">{fr(x.receivedOn)}</td>
                         <td data-label="État">
                           {x.closedReason ? (
-                            <Badge>clos ({x.closedReason})</Badge>
+                            <Badge>Clos ({x.closedReason})</Badge>
                           ) : (
-                            <Badge tone="warning">ouvert</Badge>
+                            <Badge tone="warning">Ouvert</Badge>
                           )}
                         </td>
                       </tr>

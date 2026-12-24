@@ -122,7 +122,7 @@ export default async function OilsPage({
                             {c.comment && <p className="text-xs text-muted">{c.comment}</p>}
                             {c.cancelledAt && (
                               <p className="text-xs">
-                                <Badge>annulé</Badge> {c.cancelReason}
+                                <Badge>Annulé</Badge> {c.cancelReason}
                               </p>
                             )}
                           </td>

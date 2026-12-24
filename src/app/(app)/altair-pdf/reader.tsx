@@ -2,6 +2,7 @@
 /** AltairPDF, « Lire » : le document page après page, chargé à mesure du défilement (rien n'est modifié ni gardé). */
 import { useEffect, useRef, useState } from "react";
 import { LoaderCircle, ZoomIn, ZoomOut } from "lucide-react";
+import { Button } from "@/components/ui/primitives";
 import type { PageRender } from "@/lib/pdf-engine/preview";
 
 const ZOOMS = [0.6, 0.8, 1, 1.5, 2, 3];
@@ -17,15 +18,19 @@ export function PdfReader({
 }) {
   const [zoom, setZoom] = useState(1);
   const [current, setCurrent] = useState(1);
+  /** Numéro en cours de frappe : vide ou incomplet, il ne fait pas bouger le document. */
+  const [typed, setTyped] = useState<string | null>(null);
   const box = useRef<HTMLDivElement>(null);
   const go = (n: number) => {
     const page = box.current?.querySelector<HTMLElement>(`[data-pdf-read="${n}"]`);
-    if (page && box.current) box.current.scrollTo({ top: page.offsetTop - box.current.offsetTop - 8 });
+    // Positions lues à l'écran : `offsetTop` ne part pas du même repère selon les réglages de la page.
+    if (page && box.current)
+      box.current.scrollBy({ top: page.getBoundingClientRect().top - box.current.getBoundingClientRect().top - 8 });
   };
   const at = ZOOMS.indexOf(zoom);
   return (
     <div data-pdf-reader>
-      <div className="mb-3 flex items-center gap-1 rounded-card border border-border bg-surface p-1.5 text-sm">
+      <div className="mb-3 flex flex-wrap items-center gap-1 rounded-card border border-border bg-surface p-1.5 text-sm">
         <label className="flex items-center gap-2 pl-2">
           Page
           <input
@@ -33,12 +38,15 @@ export function PdfReader({
             inputMode="numeric"
             min={1}
             max={pages}
-            value={current}
+            value={typed ?? current}
             onChange={(e) => {
-              const n = Math.min(pages, Math.max(1, Math.floor(Number(e.target.value)) || 1));
+              setTyped(e.target.value);
+              const n = Math.min(pages, Math.floor(Number(e.target.value)));
+              if (!(n >= 1)) return;
               setCurrent(n);
               go(n);
             }}
+            onBlur={() => setTyped(null)}
             className="num h-10 w-16 rounded-btn border border-border bg-surface px-2 text-center"
           />
           <span className="num whitespace-nowrap text-muted">sur {pages}</span>
@@ -73,8 +81,8 @@ export function PdfReader({
         className="max-h-[80vh] space-y-3 overflow-auto rounded-card bg-surface-2 p-2"
         onScroll={(e) => {
           const el = e.currentTarget;
-          const line = el.scrollTop + el.clientHeight / 3 + el.offsetTop;
-          const seen = [...el.querySelectorAll<HTMLElement>("[data-pdf-read]")].filter((x) => x.offsetTop <= line);
+          const line = el.getBoundingClientRect().top + el.clientHeight / 3;
+          const seen = [...el.querySelectorAll("[data-pdf-read]")].filter((x) => x.getBoundingClientRect().top <= line);
           setCurrent(seen.length || 1);
         }}
       >
@@ -130,9 +138,14 @@ function ReaderPage({
         // eslint-disable-next-line @next/next/no-img-element -- page rendue par le serveur en data: URL
         <img src={page.image} alt={`Page ${n}`} className="block h-full w-full" />
       ) : typeof r === "string" ? (
-        <p className="p-4 text-danger">
-          Page {n} : {r}
-        </p>
+        <div className="space-y-3 p-4 text-center">
+          <p className="text-danger">
+            Page {n} : {r}
+          </p>
+          <Button type="button" variant="secondary" onClick={() => setR(null)}>
+            Réessayer
+          </Button>
+        </div>
       ) : (
         <LoaderCircle className="h-5 w-5 animate-spin" aria-label={`Page ${n} en cours d'affichage`} />
       )}

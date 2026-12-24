@@ -476,6 +476,8 @@ export async function labOverview(ctx: AccessContext, establishmentId: string, n
     nextDue: due,
     late: !!due && due < today,
     contractExpired: !!c?.endsOn && c.endsOn < today,
+    // C01-055 : prévenir 30 jours avant la fin, pas le lendemain.
+    contractEndsSoon: !!c?.endsOn && c.endsOn >= today && c.endsOn <= addDays(today, 30),
     last12: live.filter((x) => x.v.visitOn >= addDays(today, -365)).length,
     nonConform: live.filter((x) => x.v.result === "non_conforme" && x.v.visitOn >= addDays(today, -365)).length,
     pending: live.filter((x) => x.v.result === "en_attente").length,
