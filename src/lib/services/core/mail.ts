@@ -6,7 +6,7 @@
  *
  * ALTAIR_MAIL_TRANSPORT=log (tests, e2e, poste de développement) : aucun envoi réseau, le message est seulement construit.
  */
-import { and, asc, desc, eq, gt, inArray, isNull, lt, lte, notInArray, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, inArray, isNotNull, isNull, lt, lte, notInArray, or, sql } from "drizzle-orm";
 import { openFileData } from "@/lib/team/file-crypt";
 import nodemailer, { type Transporter } from "nodemailer";
 import { z } from "zod";
@@ -536,6 +536,8 @@ export interface OutgoingMail {
     string | null;
   /** Alerte du centre de notifications : ne prend pas la part du quota gardée aux invitations et aux documents. */
   alert?: boolean;
+  /** Pas avant cette heure (alerte de la nuit gardée pour le matin). */
+  notBefore?: Date | null;
 }
 
 /**
@@ -578,9 +580,61 @@ export async function enqueueMailId(
       listUnsubscribe: mail.listUnsubscribe?.startsWith("https://") ? mail.listUnsubscribe : null,
       trackingPixel: mail.trackingPixel?.startsWith("https://") ? mail.trackingPixel : null,
       via: active.via ?? null,
+      nextAttemptAt: mail.notBefore ?? null,
     })
     .returning({ id: schema.emailOutbox.id });
   return row?.id ?? null;
+}
+
+/**
+ * Au matin, e-mails d'alerte gardés la nuit : ceux dont la notification a été lue, réglée ou supprimée entre-temps ne partent
+ * plus, ni ceux d'une personne qui n'a plus accès à la société.
+ */
+async function dropNightMails(organizationId: string, dbx: DB, now: Date) {
+  const o = schema.emailOutbox,
+    D = schema.notificationDeliveries,
+    N = schema.notifications,
+    M = schema.memberships;
+  await dbx.transaction(async (tx) => {
+    const rows = await tx
+      .select({ id: o.id, delivery: D.id })
+      .from(D)
+      .innerJoin(o, eq(o.id, D.emailOutboxId))
+      .leftJoin(N, eq(N.id, D.notificationId))
+      .where(
+        and(
+          eq(D.organizationId, organizationId),
+          eq(D.channel, "email"),
+          gt(D.createdAt, new Date(now.getTime() - 86_400_000)),
+          sql`${D.payload} ->> 'night' = 'true'`,
+          eq(o.status, "en_attente"),
+          eq(o.attempts, 0),
+          lte(o.nextAttemptAt, now),
+          or(
+            isNull(N.id),
+            isNotNull(N.readAt),
+            sql`not exists (select 1 from ${M} m join users u on u.id = m.user_id where m.organization_id = ${D.organizationId} and m.user_id = ${D.userId} and u.disabled_at is null)`,
+          ),
+        ),
+      )
+      .for("update", { of: o, skipLocked: true });
+    if (!rows.length) return;
+    await tx
+      .update(D)
+      .set({ status: "desactive", error: "Lue, réglée ou supprimée avant le matin.", payload: null })
+      .where(
+        inArray(
+          D.id,
+          rows.map((r) => r.delivery),
+        ),
+      );
+    await tx.delete(o).where(
+      inArray(
+        o.id,
+        rows.map((r) => r.id),
+      ),
+    );
+  });
 }
 
 const logTransport = () => process.env.ALTAIR_MAIL_TRANSPORT === "log";
@@ -658,6 +712,7 @@ export async function deliverOutbox(
   try {
     const block = await sendingBlock(organizationId, dbx);
     if (block === "demo") return { sent, failed };
+    await dropNightMails(organizationId, dbx, now);
     const c = await connection(organizationId, dbx);
     const own =
       c?.secretEnc && c.status === "connected"

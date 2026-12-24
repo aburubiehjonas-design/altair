@@ -61,6 +61,7 @@ import {
   partsOfMembership,
   type AccessPart,
 } from "@/lib/team/access-parts";
+import { employeeTransfers, homeOn } from "@/lib/services/team/employee-homes";
 import { DomainError } from "@/lib/errors";
 import { contactInputError } from "@/lib/contact";
 import { isCalendarDay, jourParis } from "@/lib/format/date-heure";
@@ -315,6 +316,42 @@ async function myAwayShifts(ctx: AccessContext, me: { id: string; establishmentI
     }));
 }
 
+/**
+ * Semaine d'avant une mutation : le restaurant actuel ne l'a pas publiée pour lui, l'ancien oui. Ses absences y restent
+ * visibles (C02-097). `complete` : tous les jours de la semaine relèvent d'un restaurant qui l'a publiée.
+ */
+async function myWeekBeforeTransfer(
+  ctx: AccessContext,
+  me: { id: string; establishmentId: string; team: string },
+  monday: string,
+  dbx: DB,
+) {
+  const transfers = await employeeTransfers(ctx.organizationId, dbx, me.id);
+  if (!transfers.length) return null;
+  const homes = new Map(weekDates(monday).map((d) => [d, homeOn(transfers, me, d)]));
+  const W = schema.planningWeeks;
+  const weeks = await dbx
+    .select({ est: W.establishmentId, publishedAt: W.publishedAt, teams: W.publishedTeams })
+    .from(W)
+    .where(
+      and(
+        eq(W.organizationId, ctx.organizationId),
+        inArray(W.establishmentId, [...new Set(homes.values())]),
+        eq(W.weekStart, monday),
+      ),
+    );
+  const open = new Set(weeks.filter((x) => x.publishedAt && (!x.teams || x.teams.includes(me.team))).map((x) => x.est));
+  const days = [...homes].filter(([, est]) => open.has(est)).map(([d]) => d);
+  if (!days.length) return null;
+  const P = schema.planningAbsences;
+  const absences = await dbx
+    .select({ date: P.date, kind: P.kind, part: P.part })
+    .from(P)
+    .where(and(eq(P.organizationId, ctx.organizationId), eq(P.employeeId, me.id), inArray(P.date, days)))
+    .orderBy(asc(P.date));
+  return { absences, complete: days.length === homes.size };
+}
+
 /** Jours fériés de la semaine dans le restaurant du salarié (Vendredi saint et 26 décembre en Alsace-Moselle seulement). */
 async function weekHolidays(establishmentId: string, days: string[], dbx: DB): Promise<Record<string, string>> {
   // Le code postal n'est lu que si la semaine peut contenir un jour férié (Alsace-Moselle : la liste la plus large).
@@ -346,6 +383,8 @@ export async function myPlanningWeek(ctx: AccessContext, anyDate: string, dbx: D
       (a, b) => a.date.localeCompare(b.date) || a.startTime.localeCompare(b.startTime),
     ),
     absences = mine?.absences ?? [];
+  const before = w.published ? null : await myWeekBeforeTransfer(ctx, w.me, w.monday, dbx);
+  if (before) absences.push(...before.absences);
   // v0.395 : SES jours changés (dernière alerte reçue, et changements pas encore signalés : l'alerte part 10 min après).
   let myChange: { at: Date; days: string[] } | null = null;
   if (w.published) {
@@ -369,9 +408,9 @@ export async function myPlanningWeek(ctx: AccessContext, anyDate: string, dbx: D
     monday: w.monday,
     days: w.days,
     holidays: await weekHolidays(w.me.establishmentId, w.days, dbx),
-    published: w.published || away.length > 0,
+    published: w.published || !!before || away.length > 0,
     // Prêté ailleurs, mais son propre restaurant n'a rien publié : ses autres jours ne sont pas libres, ils sont inconnus.
-    ownPublished: w.published,
+    ownPublished: w.published || !!before?.complete,
     changedAt: w.changedAt,
     myChange,
     notes: w.notes,
@@ -716,8 +755,8 @@ export async function listEmployeeFiles(ctx: AccessContext, employeeId: string, 
 export async function myFiles(ctx: AccessContext, dbx: DB = defaultDb) {
   const me = await myEmployee(ctx, dbx);
   if (!me) return [];
-  return dbx
-    .select(fileColumns)
+  const rows = await dbx
+    .select({ ...fileColumns, uploadedBy: schema.employeeFiles.uploadedBy })
     .from(schema.employeeFiles)
     .where(
       and(
@@ -727,6 +766,12 @@ export async function myFiles(ctx: AccessContext, dbx: DB = defaultDb) {
       ),
     )
     .orderBy(desc(schema.employeeFiles.period), desc(schema.employeeFiles.createdAt));
+  const since = selfWithdrawSince();
+  return rows.map(({ uploadedBy, ...f }) => ({
+    ...f,
+    canWithdraw:
+      uploadedBy === ctx.userId && f.createdAt >= since && SELF_UPLOAD_CATEGORIES.some((c) => c.code === f.category),
+  }));
 }
 
 /** Documents que le salarié peut déposer lui-même depuis « Mon planning » (v0.236). */
@@ -735,6 +780,14 @@ export const SELF_UPLOAD_CATEGORIES = [
   { code: "identite", label: "Pièce d'identité, titre de séjour" },
   { code: "autre", label: "Autre justificatif" },
 ] as const;
+/** Un document envoyé par erreur se retire soi-même pendant 24 heures ; ensuite, il fait partie du dossier. */
+const SELF_WITHDRAW_MS = 24 * 3_600_000;
+const selfWithdrawSince = () => new Date(Date.now() - SELF_WITHDRAW_MS);
+/** Même titre et même lien à l'envoi et quand le document est retiré. */
+const uploadNotice = (me: { id: string; firstName: string; lastName: string }) => ({
+  title: `Document déposé par ${me.firstName} ${me.lastName}`,
+  href: `/equipe/${me.id}?onglet=documents`,
+});
 
 /**
  * Le salarié dépose un document sur sa propre fiche (arrêt maladie, pièce d'identité…). Visible de lui et de la direction
@@ -795,12 +848,49 @@ export async function uploadMyFile(
       await dispatchNotification(tx, ctx.organizationId, managers, {
         category: "absences",
         kind: "document_salarie",
-        title: `Document déposé par ${me.firstName} ${me.lastName}`,
         body: "À consulter sur sa fiche, onglet Documents.",
-        href: `/equipe/${me.id}?onglet=documents`,
+        ...uploadNotice(me),
         email: false,
       });
     return row!.id;
+  });
+}
+
+/** Le salarié retire un document qu'il vient d'envoyer (mauvaise photo, mauvais fichier), dans les 24 heures. */
+export async function withdrawMyFile(ctx: AccessContext, fileId: string, dbx: DB = defaultDb) {
+  const me = await requireMe(ctx, dbx);
+  if (!isUuid(fileId)) throw new SpaceError("Document introuvable.", { code: "introuvable" });
+  const F = schema.employeeFiles;
+  const mine = and(
+    eq(F.organizationId, ctx.organizationId),
+    eq(F.employeeId, me.id),
+    eq(F.uploadedBy, ctx.userId),
+    inArray(
+      F.category,
+      SELF_UPLOAD_CATEGORIES.map((c) => c.code),
+    ),
+    gte(F.createdAt, selfWithdrawSince()),
+  );
+  await dbx.transaction(async (tx) => {
+    const [f] = await tx
+      .delete(F)
+      .where(and(eq(F.id, fileId), mine))
+      .returning({ category: F.category, sha256: F.sha256 });
+    if (!f)
+      throw new SpaceError(
+        "Ce document ne peut plus être retiré ici : demandez à votre responsable de le supprimer de votre fiche.",
+      );
+    await writeAudit(tx, {
+      organizationId: ctx.organizationId,
+      userId: ctx.userId,
+      action: "file.self_withdraw",
+      entityType: "employee",
+      entityId: me.id,
+      before: { fileId, category: f.category, sha256: f.sha256 },
+    });
+    // L'alerte du responsable ne mène plus à rien, sauf si un autre document récent l'attend sur la fiche.
+    const [other] = await tx.select({ id: F.id }).from(F).where(mine).limit(1);
+    if (!other) await settleNotifications(tx, ctx.organizationId, { kinds: ["document_salarie"], ...uploadNotice(me) });
   });
 }
 

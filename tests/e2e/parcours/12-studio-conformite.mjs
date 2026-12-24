@@ -64,6 +64,33 @@ export default async function parcours({ step, shot, loginAs }) {
     },
   );
 
+  await step("registre de sécurité : une liste modifiée garde son nouveau choix après l'enregistrement", async () => {
+    const g = await loginAs("demo.direction@altair.local");
+    await g.page.waitForURL(BASE + "/");
+    await g.page.goto(BASE + "/administratif/securite", { waitUntil: "networkidle" });
+    const card = g.page.locator("[data-safety-devices]");
+    const place = `Bar e2e ${Date.now() % 100000}`;
+    await card.locator("summary", { hasText: "Ajouter un moyen de secours" }).click();
+    const add = card.locator("form").last();
+    await add.locator("[name=kind]").selectOption("extincteur");
+    await add.locator("[name=location]").fill(place);
+    await add.locator("button[type=submit]").click();
+    const row = card.locator("[data-device]", { hasText: place });
+    await row.waitFor();
+    await row.locator("summary").click();
+    await row.locator("[name=kind]").selectOption("couverture");
+    await row.locator("button", { hasText: "Enregistrer" }).click();
+    await card.locator('[data-device="couverture"]', { hasText: place }).waitFor();
+    await row.getByText("Moyen de secours corrigé.").waitFor();
+    // C06-071 : la liste revenait à « Extincteur », et un second envoi le remettait.
+    assert.equal(await row.locator("[name=kind]").inputValue(), "couverture");
+    await row.locator("button", { hasText: "Enregistrer" }).click();
+    await g.page.waitForLoadState("networkidle");
+    await g.page.reload();
+    await card.locator('[data-device="couverture"]', { hasText: place }).waitFor();
+    await g.ctx.close();
+  });
+
   await step("masse salariale : prévu, réel, ratio et détail par jour", async () => {
     const g = await loginAs("demo.direction@altair.local");
     await g.page.waitForURL(BASE + "/");

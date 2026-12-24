@@ -1,3 +1,4 @@
+import { KeptSelect } from "@/components/ui/kept-select";
 import { FormPending } from "@/components/ui/form-pending";
 import type { Metadata } from "next";
 import { ownKey } from "@/lib/web/params";
@@ -158,7 +159,7 @@ export default async function OperationPage({
             <form action={categoryAction} className="mt-3 flex gap-2">
               <FormPending />
               {hidden}
-              <select
+              <KeptSelect
                 name="category"
                 aria-label="Catégorie"
                 defaultValue={(t.categories ?? [])[0]?.id ?? ""}
@@ -173,7 +174,7 @@ export default async function OperationPage({
                     {c.label}
                   </option>
                 ))}
-              </select>
+              </KeptSelect>
               <button className={btn}>Ranger</button>
             </form>
           )}

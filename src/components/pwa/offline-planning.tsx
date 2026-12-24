@@ -2,12 +2,13 @@
 import { effacerCopies } from "@/lib/pwa/effacer-copies";
 import { useEffect, useState } from "react";
 import { showToast } from "@/components/ui/toast";
+import { signalApres } from "@/lib/web/demande-json";
 
 const SANS_RESEAU = "Pas de réseau : réessayez dès le retour de la connexion.";
 
 /** Le téléphone se dit hors ligne : on vérifie en 3 secondes (certains le disent à tort), sans jamais bloquer un lien qui marche. */
 const reseauRevenu = () =>
-  fetch("/api/health", { cache: "no-store", signal: AbortSignal.timeout(3000) }).then(
+  fetch("/api/health", { cache: "no-store", signal: signalApres(3000) }).then(
     (r) => r.ok,
     () => false,
   );
