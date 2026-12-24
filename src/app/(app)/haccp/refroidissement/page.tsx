@@ -152,6 +152,7 @@ export default async function CoolingPage({
                           </p>
                           <Link
                             href={`/haccp/refroidissement/${p.id}${q}`}
+                            aria-label={`Détail de ${p.productLabel}`}
                             className="-my-3 -mr-2 inline-flex min-h-11 shrink-0 items-center px-2 text-xs text-accent underline underline-offset-2"
                           >
                             Détail
@@ -209,6 +210,7 @@ export default async function CoolingPage({
                                         id={x.id}
                                         action={cancelCoolingPointAction}
                                         label="Annuler cette mesure"
+                                        quoi={fmtTime(x.measuredAt)}
                                       />
                                     </div>
                                   )}
@@ -219,7 +221,12 @@ export default async function CoolingPage({
                         )}
                         {canManage && (
                           <div className="mt-2">
-                            <CancelForm id={p.id} action={cancelProductTempAction} label="Annuler le refroidissement" />
+                            <CancelForm
+                              id={p.id}
+                              action={cancelProductTempAction}
+                              label="Annuler le refroidissement"
+                              quoi={p.productLabel}
+                            />
                           </div>
                         )}
                       </li>

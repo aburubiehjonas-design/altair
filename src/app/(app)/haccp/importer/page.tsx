@@ -96,7 +96,7 @@ export default async function HaccpImportPage({
                     {x.cancelledAt ? (
                       <Badge tone="neutral">Annulé</Badge>
                     ) : (
-                      <CancelForm id={x.id} action={cancelImportAction} />
+                      <CancelForm id={x.id} action={cancelImportAction} quoi={x.fileName} />
                     )}
                   </li>
                 ))}

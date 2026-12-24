@@ -177,7 +177,13 @@ export default async function TemperaturesPage({
                         <Badge>Annulé</Badge> {r.cancelReason}
                       </p>
                     )}
-                    {canManage && !r.cancelledAt && <CancelForm id={r.id} action={cancelReadingAction} />}
+                    {canManage && !r.cancelledAt && (
+                      <CancelForm
+                        id={r.id}
+                        action={cancelReadingAction}
+                        quoi={`${equipmentName}, ${fmtDateTime(r.readAt)}`}
+                      />
+                    )}
                   </li>
                 ))}
               </ul>
@@ -237,7 +243,13 @@ export default async function TemperaturesPage({
                         </td>
                         <td className="text-xs">{by}</td>
                         <td className="text-right">
-                          {canManage && !r.cancelledAt && <CancelForm id={r.id} action={cancelReadingAction} />}
+                          {canManage && !r.cancelledAt && (
+                            <CancelForm
+                              id={r.id}
+                              action={cancelReadingAction}
+                              quoi={`${equipmentName}, ${fmtDateTime(r.readAt)}`}
+                            />
+                          )}
                         </td>
                       </tr>
                     ))}
