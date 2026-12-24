@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { AutoForm } from "@/components/purchasing/auto-form";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
+import { redirect } from "next/navigation";
 import { hasPermission } from "@/lib/auth/permissions";
 import { orderingCatalog } from "@/lib/services/purchasing/order-catalog";
 import { suppliersWithLogo } from "@/lib/services/purchasing/supplier-directory";
@@ -55,6 +56,8 @@ export default async function CataloguePage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const s = await requirePage("purchases.view");
+  // Les produits et les pertes sont lus aussi : refus expliqué plutôt qu'une page en erreur (audit 360°, C08-081).
+  if (!hasPermission(s.ctx, "stock.view")) redirect("/acces-refuse?permission=stock.view");
   const sp = await searchParams;
   const scope = await loadScope(s.ctx, sp, { allowAll: false });
   const est = scope.selection === "all" ? scope.establishments[0]?.id : scope.selection;

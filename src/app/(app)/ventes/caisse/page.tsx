@@ -1,3 +1,4 @@
+import { lienOuvrable } from "@/lib/auth/lien-ouvrable";
 import { PhoneTable } from "@/components/ui/phone-table";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -83,7 +84,7 @@ export default async function CashpadPage({
     { slug: "masse-salariale", href: "/finance/masse-salariale", label: "Masse salariale prévue et réelle" },
     { slug: "stocks", href: "/stocks/ratio-matiere", label: "Stocks : consommation théorique et coût matière" },
     { slug: "benefice", href: "/finance/benefice", label: "Bénéfice du jour, de la semaine, du mois" },
-  ].filter((l) => moduleVisible(l.slug, view));
+  ].filter((l) => moduleVisible(l.slug, view) && lienOuvrable(s.ctx, l.href));
 
   return (
     <>
