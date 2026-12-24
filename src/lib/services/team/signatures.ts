@@ -906,10 +906,7 @@ async function finalizeSignature(
       .returning({ id: schema.signatureRequests.id });
     if (!done) {
       // Annulée par l'employeur pendant la signature : ne jamais laisser croire au salarié que son document est signé.
-      const [reste] = await tx
-        .select()
-        .from(schema.signatureRequests)
-        .where(eq(schema.signatureRequests.id, r.id));
+      const [reste] = await tx.select().from(schema.signatureRequests).where(eq(schema.signatureRequests.id, r.id));
       if (reste) assertOpen(reste);
       throw new SignatureError("Cette demande de signature a été annulée ou refusée.");
     }
