@@ -297,6 +297,19 @@ export async function recipeVersionHistory(ctx: AccessContext, recipeId: string,
     .orderBy(desc(V.version));
 }
 
+/** Nom déjà pris : dit aussi quand la fiche est archivée, donc absente de la liste. */
+async function nameTaken(ctx: AccessContext, name: string, dbx: DB): Promise<string> {
+  const [r] = await dbx
+    .select({ archivedAt: schema.recipes.archivedAt })
+    .from(schema.recipes)
+    .where(
+      and(eq(schema.recipes.organizationId, ctx.organizationId), sql`lower(${schema.recipes.name}) = lower(${name})`),
+    );
+  return r?.archivedAt
+    ? "Une fiche archivée porte déjà ce nom. Restaurez-la depuis les fiches archivées, ou choisissez un autre nom."
+    : "Une fiche technique porte déjà ce nom.";
+}
+
 async function validateRecipeLines(ctx: AccessContext, recipeId: string | null, lines: RecipeLineData[], dbx: DB) {
   if (!lines.length) return;
   const itemIds = lines.flatMap((l) => (l.itemId ? [l.itemId] : []));
@@ -312,6 +325,9 @@ async function validateRecipeLines(ctx: AccessContext, recipeId: string | null, 
   const graph = lines.some((l) => l.subRecipeId) ? await loadRecipeGraph(ctx, dbx) : [];
   const recipesById = new Map(graph.map((g) => [g.recipe.id, g.recipe]));
   const plain = graph.map((g) => ({ id: g.recipe.id, lines: g.lines }));
+  // Plats encore calculables avant ce changement : une préparation allongée ne doit pas leur faire perdre leur coût sans un mot.
+  const depths = () => new Map(plain.map((g) => [g.id, recipeDepth(plain, g.id)]));
+  const depthsBefore = recipeId ? depths() : null;
   if (recipeId) {
     const me = plain.find((g) => g.id === recipeId);
     if (me) me.lines = lines.map((l) => ({ ...l, recipeId })) as typeof me.lines;
@@ -340,6 +356,12 @@ async function validateRecipeLines(ctx: AccessContext, recipeId: string | null, 
         `« ${sub.name} » contient trop de niveaux de préparations (${MAX_RECIPE_DEPTH} au maximum).`,
       );
   });
+  if (!depthsBefore) return;
+  for (const [id, depth] of depths())
+    if (id !== recipeId && depth > MAX_RECIPE_DEPTH && depthsBefore.get(id)! <= MAX_RECIPE_DEPTH)
+      throw new StockError(
+        `« ${recipesById.get(id)!.name} » utilise cette fiche et dépasserait ${MAX_RECIPE_DEPTH} niveaux de préparations : son coût ne se calculerait plus.`,
+      );
 }
 
 export async function saveRecipe(ctx: AccessContext, id: string | null, input: RecipeInput, dbx: DB = defaultDb) {
@@ -513,7 +535,7 @@ export async function saveRecipe(ctx: AccessContext, id: string | null, input: R
     });
   } catch (e) {
     if (/recipes_org_name_uq|duplicate key/.test(String(e) + String((e as { cause?: unknown }).cause ?? "")))
-      throw new StockError("Une fiche technique porte déjà ce nom.");
+      throw new StockError(await nameTaken(ctx, data.name, dbx));
     throw e;
   }
 }
