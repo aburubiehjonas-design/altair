@@ -2,7 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
-- [x] Audit 360°, chantier 04 Marketing, tour 17 (v0.1261) : 7 défauts des pages ouvertes au client (C04-116 à C04-122).
+- [x] Audit 360°, chantier 04 Marketing, tour 17 (v0.1261) : 8 défauts des pages ouvertes au client et de la fidélité (C04-116 à C04-123).
 - [x] Audit 360°, chantier 04 Marketing, tour 16 (v0.1260) : 10 défauts des pages publiques, des liens et des formulaires (C04-106 à C04-115).
 - [x] Audit 360°, chantier 04 Marketing, tour 15 (v0.1204) : 18 défauts des textes automatiques et des liens (C04-088 à C04-105).
 - [x] Audit 360°, chantier 08, tour 17 (v0.1206) : toutes les pages se trouvent par la recherche, titre exact en premier (C08-070 à C08-072).
