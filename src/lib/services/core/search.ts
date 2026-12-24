@@ -1,6 +1,7 @@
 /**
  * Recherche globale : un seul champ pour retrouver un client, un salarié, un fournisseur, un produit, une fiche technique,
- * une réservation, un devis, une demande commerciale, un document ou un ticket de caisse importé. Chaque famille n'est cherchée que si le rôle peut la
+ * une réservation, un devis, une demande commerciale, un document, un ticket de caisse, une facture ou une opération Pennylane,
+ * un prestataire, une panne, une fiche de poste, un avis ou un groupe. Chaque famille n'est cherchée que si le rôle peut la
  * consulter ; tout est filtré par organisation et par établissements accessibles. Lecture seule, 6 résultats par famille ;
  * une famille demandée seule (« Voir tous ») en montre jusqu'à 100, avec les mêmes droits et les mêmes règles.
  */
@@ -15,6 +16,7 @@ import { hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { listCustomers } from "@/lib/services/reservations/customers";
 import { listEmployees } from "@/lib/services/team/team";
 import { resolveEstablishmentScope } from "@/lib/services/core/scope";
+import { moreFamilies } from "@/lib/services/core/search-more";
 import { normalizeBarcode } from "@/lib/stock/barcode";
 import { Money, formatEUR } from "@/lib/finance";
 import { logged } from "@/lib/fallback";
@@ -38,6 +40,13 @@ const SEARCH_FAMILIES = [
   "factures",
   "commandes",
   "haccp",
+  "pennylane",
+  "operations",
+  "annuaire",
+  "pannes",
+  "postes",
+  "avis",
+  "groupes",
 ] as const;
 export type SearchFamily = (typeof SEARCH_FAMILIES)[number];
 /** Famille lue dans l'adresse ; une valeur inconnue revient à la recherche complète. */
@@ -538,6 +547,9 @@ export async function globalSearch(
         }),
       );
   }
+
+  for (const f of moreFamilies({ ctx, q, montant, ests, dbx }))
+    chercher(f.key, async (max) => ({ key: f.key, label: f.label, items: await f.run(max) }));
 
   // Une famille en panne ne cache plus les autres : la page dit que la liste est incomplète.
   const found = await Promise.all(tasks.map((t) => t.catch(logged("recherche", "error" as const))));
