@@ -4,6 +4,7 @@ import type { Metadata } from "next";
 import { isCentralPurchasing } from "@/lib/purchasing/central";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
+import { coversAllEstablishments } from "@/lib/services/core/scope";
 import { listEstablishments } from "@/lib/services/account/structure";
 import { landingFor } from "@/lib/shell/navigation";
 import { pathHidden, viewOf } from "@/lib/modules/packs";
@@ -46,8 +47,9 @@ export default async function Dashboard({
   // Compte sans centre de commande : sa page d'arrivée (espace salarié, HACCP, ou premier onglet permis, MET-011).
   if (!hasPermission(s0.ctx, "dashboard.view"))
     redirect(landingFor(s0.ctx, { hasEmployee: false, view, centralPurchasing: isCentralPurchasing(s0.user) }));
+  const canManageModules = hasPermission(s0.ctx, "structure.manage") && (await coversAllEstablishments(s0.ctx));
   // Restaurant inscrit qui n'a pas encore choisi ses modules (v0.348) : écran de choix à la première connexion.
-  if (!s0.org.modulesChosenAt && hasPermission(s0.ctx, "structure.manage")) {
+  if (!s0.org.modulesChosenAt && canManageModules) {
     return <ModuleChooser firstName={s0.user.displayName.split(" ")[0] ?? ""} summary={await chooserSummary(s0.ctx)} />;
   }
   // Accueil des modules choisis (le centre de commande Finance et Pilotage a été retiré, v0.747).
@@ -94,6 +96,7 @@ export default async function Dashboard({
       time={parseTimeChoice(sp.temps)}
       longDay={frDate(today, "long")}
       placeName={scope.establishments.length > 1 ? (one?.name ?? "Tous les restaurants") : null}
+      canManage={canManageModules}
       manageOpen={sp.modules === "1"}
       central={isCentralPurchasing(s0.user)}
       hidden={hidden}

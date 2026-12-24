@@ -633,6 +633,7 @@ export async function setOfferHidden(ctx: AccessContext, id: string, hidden: boo
 
 export async function archiveOffer(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "purchases.manage");
+  await requireAllEstablishments(ctx, dbx);
   if (!isUuid(id)) throw new SupplierOfferError("Offre introuvable.", { code: "introuvable" });
   await dbx.transaction(async (tx) => {
     const r = await tx
@@ -687,6 +688,7 @@ export async function bulkOffers(
     if (!hasPermission(ctx, "stock.manage") && !hasPermission(ctx, "purchases.manage"))
       throw new PermissionDeniedError("purchases.manage");
   } else assertPermission(ctx, "purchases.manage");
+  if (op.kind === "delete") await requireAllEstablishments(ctx, dbx);
   const list = [...new Set(ids)].filter(isUuid);
   if (!list.length) throw new SupplierOfferError("Cochez au moins une référence.");
   if (list.length > OFFER_BULK_MAX)
@@ -785,6 +787,7 @@ export async function replaceSupplierOffers(
   dbx: DB = defaultDb,
 ): Promise<number> {
   assertPermission(ctx, "purchases.manage");
+  await requireAllEstablishments(ctx, dbx);
   if (!isUuid(supplierId)) throw new SupplierOfferError("Fournisseur introuvable.", { code: "introuvable" });
   return dbx.transaction(async (tx) => {
     const O = schema.supplierOffers;
