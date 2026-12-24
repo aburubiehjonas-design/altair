@@ -113,7 +113,15 @@ export default async function ProductPage({
             tone="success"
             title={`Compté en ${item.unit} : 1 ${item.packLabel ?? "colis"} = ${unitCount(item.packSize ?? "1", item.unit)}.`}
           >
-            Les commandes pas encore reçues sont converties. Les inventaires et réceptions passés gardent leur nombre.
+            Le prix, les seuils de stock, les fiches techniques et les commandes en cours sont convertis. Recomptez ce
+            produit au prochain inventaire : son dernier comptage était dans l&apos;ancienne unité.
+          </Alert>
+        </div>
+      )}
+      {sp.contenance === "doublon" && (
+        <div className="mb-4">
+          <Alert tone="danger" title="Conversion impossible : ce produit existe déjà dans cette unité.">
+            Archivez ou renommez l&apos;un des deux, puis recommencez.
           </Alert>
         </div>
       )}
@@ -121,7 +129,7 @@ export default async function ProductPage({
         <div className="mb-4">
           <Alert
             tone="danger"
-            title="Ce produit est dans une commande en cours d'un autre établissement : demandez à un responsable de tous les établissements."
+            title="Un autre établissement a une commande en cours ou des seuils de stock pour ce produit : demandez à un responsable de tous les établissements."
           />
         </div>
       )}
