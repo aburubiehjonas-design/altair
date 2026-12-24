@@ -6,6 +6,7 @@
  * salariale » l'emporte sur « salaires »). Plusieurs sujets dans la même question donnent plusieurs réponses.
  */
 import { horsSujet, MOTS_DU_LEXIQUE, parLesMots, possibles } from "./lexique";
+import { phrasesConnues, ressemblance, type Ressemblance } from "./ressemblance";
 import type { Permission } from "@/lib/auth/permissions";
 import { corriger, normaliser } from "./texte";
 
@@ -901,6 +902,9 @@ export const VOCABULAIRE: ReadonlySet<string> = new Set([
     .filter((w) => w.length >= 5),
 ]);
 
+/** Mots des phrases connues : justes tels quels, sans rejoindre le vocabulaire (un prénom ou un plat s'y trouve). */
+const JUSTES: ReadonlySet<string> = new Set(phrasesConnues().flatMap(([, p]) => p.split(" ")));
+
 interface Trouve {
   id: IntentionId;
   poids: number;
@@ -994,31 +998,72 @@ const PAGE =
   /^(?:ou (?:est|sont|se trouve|se trouvent|trouver|je trouve|puis je|voir|peut on|on|je)|comment (?:faire|je|on|puis je|ajouter|creer|modifier|supprimer|changer|imprimer|envoyer|saisir|importer|relier|connecter|voir|commander|exporter|telecharger|inviter|valider|enregistrer|declarer|publier|repondre)|ouvre|ouvrir|va sur|aller (?:sur|a|dans))(?= |$)/;
 const CHERCHE = /^(?:affiche|montre|je cherche|trouve|cherche|recherche)(?: moi)?(?= )/;
 
-/** Les tournures vagues d'abord, puis les mots du métier. */
-const autresSujets = (texte: string): IntentionId[] =>
-  horsSujet(texte)
-    ? []
-    : [...new Set([...INDICES.filter(([, re]) => re.test(texte)).map(([id]) => id), ...possibles(texte)])];
+/** Les phrases proches d'abord, puis les tournures vagues et les mots du métier. */
+const autresSujets = (texte: string, { classement: proches, score }: Ressemblance): IntentionId[] => [
+  ...new Set([
+    ...(score >= 0.2 ? proches.slice(0, 1) : []),
+    ...INDICES.filter(([, re]) => re.test(texte)).map(([id]) => id),
+    ...(score >= 0.2 ? proches.slice(1, 2) : []),
+    ...possibles(texte),
+    ...proches,
+  ]),
+];
+
+/**
+ * Seuils réglés le 24/12/2026 sur des questions jamais vues. En dessous de « suffit », la ressemblance se trompe trop
+ * souvent : les sujets proches sont proposés sans répondre. Un mot jamais lu demande plus de certitude.
+ */
+const suffit = (r: Ressemblance) => r.score >= (r.inconnus ? 0.5 : 0.3) && r.lus > r.inconnus;
+/** Une tournure reconnue est corrigée quand les phrases connues disent nettement autre chose. */
+const contredit = (r: Ressemblance, reconnus: number) =>
+  r.lus > r.inconnus && r.score >= (reconnus > 1 ? 0.75 : r.inconnus ? 0.7 : 0.5);
+
+/** Sujets retenus : la tournure reconnue, corrigée ou remplacée par les phrases connues les plus proches. */
+function trancher(texte: string, reconnus: IntentionId[], r: Ressemblance, suite: boolean) {
+  const { identique, sujet } = r;
+  const net = (s: IntentionId | "rien" | null) => (s && s !== "rien" ? [s] : []);
+  if (reconnus.length) {
+    // Deux sujets demandés ensemble (« le CA et la masse salariale ») : les deux restent.
+    const ensemble = reconnus.length > 1 && / (?:et|avec|puis) /.test(texte);
+    if (identique) return { precis: net(identique) };
+    if (sujet && reconnus.includes(sujet))
+      return { precis: ensemble ? reconnus : [sujet, ...reconnus.filter((x) => x !== sujet)] };
+    return { precis: !ensemble && contredit(r, reconnus.length) ? net(sujet) : reconnus };
+  }
+  if (identique) return { precis: [], seul: net(identique)[0] ?? null };
+  // Phrases connues hors d'ALTAIR (« quel film regarder ») : ne rien répondre.
+  if (!sujet && r.score >= 0.5) return { precis: [] };
+  // « Et la semaine dernière ? » reprend le sujet d'avant : une simple ressemblance ne le change pas.
+  if (!suite && suffit(r)) return { precis: [], seul: sujet };
+  const vague = r.lus > r.inconnus ? indice(texte) : null;
+  return { precis: [], seul: vague ?? (r.lus > r.inconnus ? parLesMots(texte) : null), vague: !!vague };
+}
 
 export function lireQuestion(brut: string): Lecture {
-  const texte = corriger(normaliser(brut), VOCABULAIRE);
+  const texte = corriger(normaliser(brut), VOCABULAIRE, JUSTES);
   // « Il va faire beau demain ? » n'est pas une prévision de CA.
-  const precis = horsSujet(texte) ? [] : reconnaitre(texte);
-  const verbe = ORDRE.exec(texte)?.[1] ?? null;
-  const ordre = verbe && DOCUMENT.test(verbe) && precis.length ? null : verbe;
-  const ouComment = PAGE.test(texte) || (CHERCHE.test(texte) && !precis.length);
-  const vague = precis.length || ordre || ouComment || horsSujet(texte) ? null : indice(texte);
-  const devine = precis.length || vague || ordre || ouComment || horsSujet(texte) ? null : parLesMots(texte);
-  const seul = vague ?? devine;
-  const intentions = seul ? [seul] : precis;
+  const dehors = horsSujet(texte);
+  const proche = dehors ? null : ressemblance(texte);
+  const reconnus = dehors ? [] : reconnaitre(texte);
+  const identique = proche?.identique ?? null;
+  const verbe = identique ? null : (ORDRE.exec(texte)?.[1] ?? null);
+  const ordre = verbe && DOCUMENT.test(verbe) && reconnus.length ? null : verbe;
+  const ouComment = !identique && (PAGE.test(texte) || (CHERCHE.test(texte) && !reconnus.length));
+  const suite = /^(?:et|puis|ainsi que|meme chose|pareil|idem)(?= |$)/.test(texte);
+  const lu = proche && !ordre && !ouComment ? trancher(texte, reconnus, proche, suite) : { precis: reconnus };
+  const seul = "seul" in lu ? (lu.seul ?? null) : null;
+  const intentions = seul ? [seul] : lu.precis;
   return {
     texte,
     intentions,
-    suite: /^(?:et|puis|ainsi que|meme chose|pareil|idem)(?= |$)/.test(texte),
+    suite,
     ordre,
     ouComment,
-    autres: ordre || ouComment ? [] : autresSujets(texte).filter((x) => !intentions.includes(x)),
-    devine: !!devine,
-    incertain: !precis.length,
+    autres:
+      ordre || ouComment || !proche || (!proche.sujet && proche.score >= 0.5 && !intentions.length)
+        ? []
+        : autresSujets(texte, proche).filter((x) => !intentions.includes(x)),
+    devine: !!seul && !lu.vague,
+    incertain: !lu.precis.length,
   };
 }
