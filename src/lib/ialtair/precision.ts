@@ -252,11 +252,26 @@ export const demandePertes = (texte: string): boolean =>
 
 /** « Combien d'heures a fait l'équipe ? » : un temps de travail, et non un coût ni des heures supplémentaires. */
 export const demandeHeures = (texte: string): boolean =>
-  !/(?<= |^)(?:sup\w*|complementaires?|majorees?|creuses?|ouverture|repos)(?= |$)/.test(texte) &&
+  !/(?<= |^)(?:sup\w*|complementaires?|majorees?|creuses?|ouverture|repos|couts?|coutent|coute)(?= |$)/.test(texte) &&
   (heuresDUnePersonne(texte) !== null ||
     /(?<= |^)(?:combien d heures?|heures? (?:de travail|travaillees?|faites?)|(?:nombre|total) (?:d |des )heures?)(?= |$)/.test(
       texte,
     ));
+
+/** « Le numéro de Camille », « l'anniversaire de Camille » : une donnée personnelle de la fiche. */
+export const donneePersonnelle = (texte: string): boolean =>
+  /(?<= |^)(?:(?:numero|tel|telephone|portable|adresse|mail|email|rib|iban|date de naissance|anniversaire|age|numero de secu\w*) (?:\w+ ){0,3}(?:de |d )(?!mon |ma |mes |notre |nos |l |la |le |les |fournisseurs?|clients?|restaurant)[a-z]{3,})(?= |$)/.test(
+    texte,
+  );
+/** « Qui est le plus ancien de l'équipe ? » */
+export const demandeAnciennete = (texte: string): boolean =>
+  /(?<= |^)(?:plus anciens?|anciennetes?|depuis quand (?:\w+ ){1,3}travaille)(?= |$)/.test(texte);
+/** « Le planning de la semaine prochaine est-il fait ? » */
+export const demandePlanningFait = (texte: string): boolean =>
+  /(?<= |^)plannings? (?:\w+ ){0,6}(?:faits?|finis?|termines?|prets?|vides?)(?= |$)/.test(texte);
+/** « Les ventes jour par jour » : une ligne par date, et non par jour de la semaine. */
+export const demandeParDate = (texte: string): boolean =>
+  /(?<= |^)(?:jour (?:par|apres) jour|chaque jour)(?= |$)/.test(texte);
 
 /** « Combien d'heures sup cette semaine ? » : le compte, et non la règle (« les heures sup sont payées combien »). */
 export const demandeHeuresSup = (texte: string, periode: boolean): boolean =>
@@ -280,6 +295,20 @@ export function seuilMontant(texte: string): { plus: boolean; montant: string } 
   const m = /(?<= |^)(plus|moins) de (\d{1,7})(?: ?(?:€|euros?|eur|e))?(?= |$)/.exec(texte);
   return m ? { plus: m[1] === "plus", montant: m[2]! } : null;
 }
+
+/** « Mes prix sont-ils trop bas ? » : les plats vendus sous le prix qui garde leur marge visée. */
+export const demandePrixCarte = (texte: string): boolean =>
+  /(?<= |^)(?:mes|nos|les) prix (?:\w+ ){0,3}(?:bas|eleves|hauts|justes|corrects|bons)|(?:augmenter|revoir|monter) (?:mes|nos|les) prix(?= |$)/.test(
+    texte,
+  ) && !/fournisseurs?|achats?/.test(texte);
+/** « Qui a oublié de pointer ? », « qui n'a pas pointé » : les pointages qui manquent, et non les retards. */
+export const demandePointages = (texte: string): boolean =>
+  /(?<= |^)(?:pas (?:encore )?|oublie\w* (?:de |le |son )?|manqu\w* |oublis? de )point\w*|pointages? (?:manquants?|oublies?)(?= |$)/.test(
+    texte,
+  );
+/** « Qui a signé son planning ? » */
+export const demandeSignatures = (texte: string): boolean =>
+  /(?<= |^)sign\w*(?= |$)/.test(texte) && /(?<= |^)plannings?(?= |$)/.test(texte);
 
 /** « Combien coûte ma recette de burger ? », « à combien vendre mon burger » : le coût d'une fiche technique. */
 export const demandeCoutRecette = (texte: string): boolean =>

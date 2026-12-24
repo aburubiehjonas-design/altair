@@ -5,7 +5,7 @@
  */
 import { pluriel } from "@/lib/format/pluriel";
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
-import { and, asc, desc, eq, gte, inArray, isNull, lte, ne, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, exists, gte, inArray, isNull, lte, ne, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { expectedShift } from "@/lib/services/team/expected-shifts";
@@ -1402,6 +1402,46 @@ export async function setPhoneSettings(
       },
     });
   });
+}
+
+/**
+ * Le compte connecté peut-il pointer avec son téléphone, chez lui ou là où il est prêté aujourd'hui ? Une seule lecture : le
+ * cadre de Mon espace la demande à chaque page pour l'onglet « Pointer », et lisait avant tous les pointages du jour.
+ */
+export async function phoneClockOpen(ctx: AccessContext, now: Date = new Date(), dbx: DB = defaultDb) {
+  assertPermission(ctx, "self.view");
+  const E = schema.employees,
+    S = schema.shifts,
+    Q = schema.clockQrSettings;
+  const [r] = await dbx
+    .select({ id: E.id })
+    .from(E)
+    .innerJoin(
+      Q,
+      and(
+        eq(Q.organizationId, E.organizationId),
+        eq(Q.phoneEnabled, true),
+        or(
+          eq(Q.establishmentId, E.establishmentId),
+          exists(
+            dbx
+              .select({ one: sql`1` })
+              .from(S)
+              .where(
+                and(
+                  eq(S.organizationId, E.organizationId),
+                  eq(S.employeeId, E.id),
+                  eq(S.establishmentId, Q.establishmentId),
+                  inArray(S.date, [...new Set(punchDayCandidates(now))]),
+                ),
+              ),
+          ),
+        ),
+      ),
+    )
+    .where(and(eq(E.organizationId, ctx.organizationId), eq(E.userId, ctx.userId), isNull(E.archivedAt)))
+    .limit(1);
+  return !!r;
 }
 
 /** Fiches salarié du compte connecté et ce qu'il peut pointer depuis son téléphone, établissement par établissement. */

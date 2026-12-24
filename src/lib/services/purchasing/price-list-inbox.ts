@@ -12,6 +12,7 @@
  * - Jamais : aucun prix de vente modifié, aucune commande passée, aucune réponse au fournisseur.
  */
 import { pluriel } from "@/lib/format/pluriel";
+import { mapLimit } from "@/lib/db/concurrency";
 import { and, desc, eq, inArray, isNull } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import type { PendingPriceLine } from "@/lib/db/schema/achats";
@@ -544,7 +545,7 @@ async function saveOutcome(mailId: string, inbox: Inbox, out: OrgOutcome, msg: I
           .from(schema.memberships)
           .where(eq(schema.memberships.organizationId, out.organizationId))
       ).map((m) => m.userId);
-      const ctxs = await Promise.all(recipients.map((u) => loadAccessContext(u, out.organizationId, dbx)));
+      const ctxs = await mapLimit(tx, recipients, 1, (u) => loadAccessContext(u, out.organizationId, tx));
       const who = ctxs.filter((c) => c && hasPermission(c, "stock.manage")).map((c) => c!.userId);
       await dispatchNotification(tx, out.organizationId, who, {
         category: "commandes",

@@ -1,3 +1,4 @@
+import { lienOuvrable } from "@/lib/auth/lien-ouvrable";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ChevronDown, ExternalLink, Search } from "lucide-react";
@@ -163,20 +164,26 @@ function Archives({ rows, est, manage }: { rows: Archived[]; est: string; manage
   );
 }
 
+/** Adresse d'une pièce tenue ailleurs, ou null si ce compte n'ouvre pas la page. */
+type Ouvrir = (href: string) => string | null;
+
 function Piece({
   p,
   est,
   manage,
   open,
   extras,
+  ouvrir,
 }: {
   p: PieceView;
   est: string;
   manage: boolean;
   open: boolean;
   extras: Extras;
+  ouvrir: Ouvrir;
 }) {
   const held = p.source !== "document";
+  const tenu = held ? ouvrir(p.href) : null;
   const def = pieceByCode(p.code);
   return (
     <li data-piece={p.code} data-state={p.state} data-source={p.source}>
@@ -204,8 +211,8 @@ function Piece({
             </ul>
           )}
           <div className="mt-2 flex flex-wrap gap-2">
-            {held ? (
-              <Link href={p.href} className={linkButton()}>
+            {tenu ? (
+              <Link href={tenu} className={linkButton()}>
                 <ExternalLink className="h-4 w-4" aria-hidden />
                 {p.source === "affichage"
                   ? "Préparer les affiches"
@@ -214,6 +221,7 @@ function Piece({
                     : `Ouvrir dans ${p.source === "haccp" ? "HACCP" : "RH"}`}
               </Link>
             ) : (
+              !held &&
               manage &&
               p.state !== "reserve" &&
               def && (
@@ -249,6 +257,7 @@ function Group({
   manage: boolean;
   open: boolean;
   extras: Extras;
+  ouvrir: Ouvrir;
 }) {
   return (
     <section
@@ -342,7 +351,7 @@ export default async function DocumentsPage({
   const shown = families.filter((f) => view === "tout" || f.code === view);
   const active = view === "traiter" || (sees && view === "archives") || shown.length ? view : "tout";
   const href = (v: string) => `/administratif/documents?e=${est.id}${v === "tout" ? "" : `&voir=${v}`}`;
-  const common = { est: est.id, manage, open: false, extras };
+  const common = { est: est.id, manage, open: false, extras, ouvrir: (h: string) => lienOuvrable(s.ctx, h) };
   const back = (
     <Link
       href={href("tout")}

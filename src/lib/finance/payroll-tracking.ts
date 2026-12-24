@@ -7,9 +7,9 @@
  *   Un jour passé planifié sans validation ni pointage n'a pas de réel : « Donnée manquante », jamais 0.
  * - **Chargé** : × (1 + coefficient de charges patronales ÷ 100), version en vigueur le jour travaillé (à valider par
  *   l'expert-comptable, aucun taux par défaut). Sans coefficient : chargé « Donnée manquante », le brut reste affiché.
- * - **Écart** : réel − prévu sur les seuls jours où le réel est connu (périmètre comparable).
- * - **Projection** : réel à date + prévu des jours restants de la période (statut « prévisionnel »).
- * - **Ratio** : masse salariale chargée ÷ CA HT importé, sur les jours qui ont les deux.
+ * - **Écart** : réel − prévu, sur les seules personnes et les seuls jours où le réel est connu (périmètre comparable).
+ * - **Projection** : réel à date + prévu des shifts d'aujourd'hui pas encore pointés et des jours restants (« prévisionnel »).
+ * - **Ratio** : masse salariale chargée ÷ CA HT importé, sur les jours complets qui ont les deux.
  * Aucun flottant ; arrondi au centime sur les totaux seulement. Ce n'est ni une paie ni une écriture comptable.
  */
 import { memoize } from "@/lib/cache/memo";
@@ -19,6 +19,7 @@ import { Money } from "./money";
 import type { Figure, Period, Reliability } from "./data-status";
 import { eachDay } from "./period";
 import { premiumSegments } from "./shift-cost";
+import { paidLeaveThresholdMinutes } from "@/lib/team/payroll";
 import {
   chargeRateAt,
   type ChargeRateVersion,
@@ -86,6 +87,13 @@ export interface PayrollTrackingInput {
   extras?: readonly ExtraItem[];
   /** Repas validés non valorisés (valeur du repas non renseignée). */
   unvaluedMeals?: number;
+  /**
+   * C19-074 : heures validées ou pointées des mêmes salariés dans les autres établissements de la même société. Jamais
+   * chiffrées ici : elles avancent la position dans la semaine (seuils), comme `computePayrollEstimate` (FIN-012).
+   */
+  elsewhere?: readonly { employeeId: string; date: string; minutes: number }[];
+  /** Congés payés posés dans les semaines de la période : comptés dans le seuil des heures supplémentaires (C02-001). */
+  leaveDays?: readonly { employeeId: string; date: string; part: string }[];
   /** Provision de congés payés en % (FIN-06 : 10 % par défaut, comme `computePayrollEstimate`). */
   paidLeavePct?: string;
   isDemo: boolean;
@@ -209,6 +217,18 @@ export function computePayrollTracking(input: PayrollTrackingInput): PayrollTrac
   let premiumMinutes = 0;
   const fullPlanned = input.planned.filter((r) => r.minutes > 0),
     fullActual = input.actual.filter((r) => r.date <= today);
+  const byWeek = <T extends { employeeId: string; date: string }>(xs: readonly T[]) => {
+    const m = new Map<string, T[]>();
+    for (const x of xs) {
+      const k = `${x.employeeId}|${mondayKey(x.date)}`;
+      const g = m.get(k);
+      if (g) g.push(x);
+      else m.set(k, [x]);
+    }
+    return m;
+  };
+  const leaveByWeek = byWeek(input.leaveDays ?? []);
+  const elsewhereByWeek = byWeek((input.elsewhere ?? []).filter((x) => x.minutes > 0 && x.date <= today));
   for (const set of [fullPlanned, fullActual] as readonly TrackingRow[][]) {
     const groups = new Map<string, TrackingRow[]>();
     for (const r of set)
@@ -216,19 +236,37 @@ export function computePayrollTracking(input: PayrollTrackingInput): PayrollTrac
         const k = `${r.employeeId}|${mondayKey(r.date)}`;
         groups.set(k, [...(groups.get(k) ?? []), r]);
       }
-    for (const rows of groups.values()) {
+    for (const [key, rows] of groups) {
       rows.sort((a, b) =>
         a.date === b.date ? ((a.startTime ?? "") < (b.startTime ?? "") ? -1 : 1) : a.date < b.date ? -1 : 1,
       );
-      let pos = 0;
+      // Heures faites ailleurs, jour par jour (réel seulement : un planning ailleurs ne déplace pas le seuil).
+      const away = new Map<string, number>();
+      if (set === fullActual)
+        for (const x of elsewhereByWeek.get(key) ?? []) away.set(x.date, (away.get(x.date) ?? 0) + x.minutes);
+      let pos = paidLeaveThresholdMinutes(
+        rows.at(-1)!.contractWeeklyMinutes ?? null,
+        leaveByWeek.get(key) ?? [],
+        new Set([...rows.map((r) => r.date), ...away.keys()]),
+      );
       for (const r of rows) {
-        let weighted = new D(0);
-        for (const seg of premiumSegments(pos, pos + r.minutes, r.contractWeeklyMinutes ?? null)) {
+        for (const [d, m] of away)
+          if (d < r.date) {
+            pos += m;
+            away.delete(d);
+          }
+        // Même jour dans deux établissements : la majoration du jour est partagée au prorata des minutes.
+        const span = r.minutes + (away.get(r.date) ?? 0);
+        away.delete(r.date);
+        let weighted = new D(0),
+          premium = 0;
+        for (const seg of premiumSegments(pos, pos + span, r.contractWeeklyMinutes ?? null)) {
           weighted = weighted.plus(new D(seg.minutes).times(new D(1).plus(new D(seg.pct).div(100))));
-          if (seg.pct !== "0" && set === fullActual && inWin(r.date)) premiumMinutes += seg.minutes;
+          if (seg.pct !== "0") premium += seg.minutes;
         }
-        factor.set(r, weighted.div(r.minutes));
-        pos += r.minutes;
+        if (set === fullActual && inWin(r.date)) premiumMinutes += Math.round((premium * r.minutes) / span);
+        factor.set(r, weighted.div(span));
+        pos += span;
       }
     }
   }
@@ -278,10 +316,10 @@ export function computePayrollTracking(input: PayrollTrackingInput): PayrollTrac
 
   // Jour par jour.
   const actualKeys = new Set(actual.map((r) => `${r.employeeId}|${r.date}`));
-  const actualDates = new Set([
-    ...actual.map((r) => r.date),
-    ...extras.filter((x) => x.date <= today).map((x) => x.date),
-  ]);
+  // C19-075 : le réel est connu personne par personne. Un seul pointage (ou une prime) ne rend pas toute la journée comparable.
+  const known = (r: TrackingRow) => actualKeys.has(`${r.employeeId}|${r.date}`);
+  const workedDates = new Set(actual.map((r) => r.date));
+  const actualDates = new Set([...workedDates, ...extras.filter((x) => x.date <= today).map((x) => x.date)]);
   const sales = input.salesByDay;
   const thresholdPct = input.threshold ? new D(input.threshold.pct) : null;
   const days: TrackingDay[] = window.map((date) => {
@@ -302,7 +340,11 @@ export function computePayrollTracking(input: PayrollTrackingInput): PayrollTrac
     const pa = toAmounts(p);
     const aa = actualDates.has(date) ? toAmounts(a) : null;
     const salesHt = sales?.get(date) ?? null;
-    const ratioActual = ratio(aa?.loaded ?? null, salesHt);
+    // C19-075 : sur une journée où des heures restent à confirmer, le ratio serait trop bas. Il n'est gardé que s'il dépasse
+    // déjà le seuil (les heures manquantes ne peuvent que l'augmenter).
+    const raw = workedDates.has(date) ? ratio(aa?.loaded ?? null, salesHt) : null;
+    const over = !!(raw && thresholdPct && new D(raw).gt(thresholdPct));
+    const ratioActual = unconfirmed === 0 || over ? raw : null;
     return {
       date,
       past: date <= today,
@@ -312,7 +354,7 @@ export function computePayrollTracking(input: PayrollTrackingInput): PayrollTrac
       salesHt,
       ratioActual,
       ratioPlanned: ratio(pa.loaded, salesHt),
-      overThreshold: !!(ratioActual && thresholdPct && new D(ratioActual).gt(thresholdPct)),
+      overThreshold: over,
     };
   });
 
@@ -327,7 +369,7 @@ export function computePayrollTracking(input: PayrollTrackingInput): PayrollTrac
     for (const r of planned) {
       const g = get(keyOf(r));
       add(g.p, r);
-      if (actualDates.has(r.date)) add(g.c, r);
+      if (known(r)) add(g.c, r);
     }
     for (const r of actual) add(get(keyOf(r)).a, r);
     for (const x of extras) {
@@ -370,8 +412,9 @@ export function computePayrollTracking(input: PayrollTrackingInput): PayrollTrac
     R = acc();
   for (const r of planned) {
     add(P, r);
-    if (actualDates.has(r.date)) add(C, r);
-    if (r.date > today) add(R, r);
+    if (known(r)) add(C, r);
+    // Reste à faire : les jours à venir, et les shifts d'aujourd'hui pas encore pointés (C19-076).
+    if (r.date > today || (r.date === today && !known(r))) add(R, r);
   }
   for (const r of actual) add(A, r);
   const X = acc();
@@ -488,7 +531,7 @@ export function computePayrollTracking(input: PayrollTrackingInput): PayrollTrac
     cT.loaded,
     "forecast",
     relOf(C, "planned"),
-    "Masse salariale chargée prévue, limitée aux jours où le réel est connu",
+    "Masse salariale chargée prévue, limitée aux personnes et aux jours où le réel est connu",
   );
   const varianceValue = aT.loaded !== null && cT.loaded !== null ? new D(aT.loaded).minus(cT.loaded).toFixed(2) : null;
   const variance = fig(
@@ -497,7 +540,7 @@ export function computePayrollTracking(input: PayrollTrackingInput): PayrollTrac
     varianceValue,
     "estimated",
     weakestRel(relOf(A, "actual"), relOf(C, "planned")),
-    "Masse salariale chargée réelle estimée − prévue, sur les mêmes jours (positif : plus cher que prévu)",
+    "Masse salariale chargée réelle estimée − prévue, sur les mêmes personnes et les mêmes jours (positif : plus cher que prévu)",
   );
   const projValue =
     aT.loaded !== null && (rT.loaded !== null || (R.minutes === 0 && R.items === 0))
@@ -509,7 +552,7 @@ export function computePayrollTracking(input: PayrollTrackingInput): PayrollTrac
     projValue,
     "forecast",
     weakestRel(relOf(A, "actual"), R.minutes ? "medium" : "high"),
-    "Réel estimé à date + prévu (planning) des jours restants de la période",
+    "Réel estimé à date + prévu (planning) des shifts d'aujourd'hui pas encore pointés et des jours restants de la période",
   );
 
   const salesDays = sales ? window.filter((d) => sales.has(d)) : [];
@@ -530,7 +573,9 @@ export function computePayrollTracking(input: PayrollTrackingInput): PayrollTrac
       : [sales ? "Aucune vente importée sur la période." : "Ventes non visibles avec votre rôle."],
   };
   // Ratios sur les jours qui ont à la fois le réel chargé et le CA (sinon le ratio mélangerait des jours différents).
-  const both = days.filter((d) => d.actual?.loaded != null && d.salesHt !== null);
+  const both = days.filter(
+    (d) => workedDates.has(d.date) && d.unconfirmedMinutes === 0 && d.actual?.loaded != null && d.salesHt !== null,
+  );
   const sumOf = (xs: (string | null)[]) => Money.sum(xs.map((x) => Money.of(x!))).toFixed();
   const ratioA = both.length
     ? ratio(sumOf(both.map((d) => d.actual!.loaded)), sumOf(both.map((d) => d.salesHt)))
@@ -559,7 +604,9 @@ export function computePayrollTracking(input: PayrollTrackingInput): PayrollTrac
     evidence: [],
     warnings:
       value === null
-        ? ["Il faut, sur au moins un jour, la masse salariale chargée et des ventes importées."]
+        ? [
+            "Il faut, sur au moins un jour, la masse salariale chargée (heures toutes validées ou pointées) et des ventes importées.",
+          ]
         : [`Calculé sur ${pluriel(n, "jour")} qui ont les deux.`, TRACKING_NOT_INCLUDED],
   });
   const ratioActual = pctFig(
@@ -567,7 +614,7 @@ export function computePayrollTracking(input: PayrollTrackingInput): PayrollTrac
     "Masse salariale / CA (réel)",
     ratioA,
     "estimated",
-    "Σ masse salariale chargée réelle estimée ÷ Σ CA HT importé × 100, jours qui ont les deux",
+    "Σ masse salariale chargée réelle estimée ÷ Σ CA HT importé × 100, jours complets (toutes les heures planifiées validées ou pointées) qui ont les deux",
     both.length,
   );
   const ratioPlanned = pctFig(

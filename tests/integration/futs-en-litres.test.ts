@@ -143,4 +143,43 @@ describe("Retirer un bon de livraison lu", () => {
       .where(eq(schema.auditLog.action, "purchase_order.delivery_note_removed"));
     expect(audit).toHaveLength(1);
   });
+
+  it("deux clics au même instant : la commande n'est convertie qu'une fois (C12-024)", async () => {
+    const id = (await createProduct(A.ctx, { name: "Fût cidre fictif 20L", unit: "fût", category: "beverage" })).id;
+    await saveOffer(A.ctx, {
+      itemId: id,
+      supplierId: sup,
+      priceHt: "40",
+      contentQuantity: "1",
+      contentUnit: "fût",
+      priceMode: "unite",
+      packCount: "",
+      packLabel: "",
+    });
+    const [order] = await db
+      .insert(schema.purchaseOrders)
+      .values({
+        organizationId: A.org.id,
+        establishmentId: est,
+        supplierId: sup,
+        number: "BC-FICTIF-1",
+        expectedDate: "2026-12-20",
+        createdBy: A.ctx.userId!,
+      })
+      .returning();
+    await db.insert(schema.purchaseOrderLines).values({
+      organizationId: A.org.id,
+      orderId: order!.id,
+      itemId: id,
+      quantity: "6",
+      unitPriceHt: "40",
+      lineHt: "240",
+      packSize: "2",
+      position: 0,
+    });
+    const r = await Promise.allSettled([convertItemToContentUnit(A.ctx, id), convertItemToContentUnit(A.ctx, id)]);
+    expect(r.filter((x) => x.status === "fulfilled")).toHaveLength(1);
+    const [line] = await db.select().from(schema.purchaseOrderLines).where(eq(schema.purchaseOrderLines.itemId, id));
+    expect(Number(line!.quantity)).toBe(120);
+  });
 });

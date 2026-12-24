@@ -31,7 +31,7 @@ export default async function DeleteEstablishmentPage({ params }: { params: Prom
   if (!(await canDeleteStructure(s.ctx))) {
     return (
       <>
-        <PageHeader eyebrow="Administration" title="Supprimer un établissement" />
+        <PageHeader eyebrow="Réglages" title="Supprimer un établissement" />
         <Alert tone="warning" title={DELETE_RIGHT_MESSAGE} />
         <p className="mt-4 text-sm">
           <Link href="/administration" className="underline">
@@ -52,7 +52,7 @@ export default async function DeleteEstablishmentPage({ params }: { params: Prom
   return (
     <>
       <PageHeader
-        eyebrow="Administration"
+        eyebrow="Réglages"
         title={`Supprimer « ${p.establishment.name} »`}
         description="La suppression est définitive : rien ne pourra être récupéré ensuite."
       />

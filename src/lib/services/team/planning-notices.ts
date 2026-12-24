@@ -86,6 +86,22 @@ export async function weekNotices(dbx: DB | Tx, organizationId: string, establis
     );
 }
 
+/** Compte encore ouvert dans cette organisation : ses préférences décident, on n'écrit pas à l'adresse de la fiche à sa place. */
+export async function hasActiveAccount(dbx: DB | Tx, organizationId: string, userId: string): Promise<boolean> {
+  const [acc] = await dbx
+    .select({ id: schema.memberships.userId })
+    .from(schema.memberships)
+    .innerJoin(schema.users, eq(schema.users.id, schema.memberships.userId))
+    .where(
+      and(
+        eq(schema.memberships.organizationId, organizationId),
+        eq(schema.memberships.userId, userId),
+        isNull(schema.users.disabledAt),
+      ),
+    );
+  return !!acc;
+}
+
 /**
  * Prévient un salarié de son planning de la semaine (publié ou modifié). Salarié avec un accès : centre de notifications
  * (ses préférences) ; sinon e-mail à l'adresse de la fiche si la boîte de l'organisation est reliée. Renvoie true si un
@@ -139,18 +155,7 @@ export async function sendWeekNotice(
     });
     if (r.email) return true;
     // Compte rattaché mais e-mail coupé ou compte désactivé : on n'écrit pas à l'adresse de la fiche à sa place.
-    const [acc] = await dbx
-      .select({ id: schema.memberships.userId })
-      .from(schema.memberships)
-      .innerJoin(schema.users, eq(schema.users.id, schema.memberships.userId))
-      .where(
-        and(
-          eq(schema.memberships.organizationId, organizationId),
-          eq(schema.memberships.userId, e.userId),
-          isNull(schema.users.disabledAt),
-        ),
-      );
-    if (acc) return false;
+    if (await hasActiveAccount(dbx, organizationId, e.userId)) return false;
   }
   return !!(
     o.cfg &&

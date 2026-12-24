@@ -27,7 +27,7 @@ import {
   type GoogleLocation,
 } from "@/lib/google/business";
 import { reviewFingerprint } from "@/lib/reputation/rules";
-import { fetchInsights } from "@/lib/google/insights";
+import { fetchInsights, locationId } from "@/lib/google/insights";
 import { todayParis } from "@/lib/web/scope";
 import { writeAudit } from "@/lib/services/core/audit";
 import { notify } from "@/lib/services/core/feedback";
@@ -142,13 +142,32 @@ export async function listGoogleLocations(
   now: Date = new Date(),
   dbx: DB = defaultDb,
   f?: GoogleFetcher,
+  /** Comptes que Google a refusé de lire : à dire à l'écran, sans cacher les fiches des autres. */
+  skipped: string[] = [],
 ): Promise<GoogleLocation[]> {
   assertPermission(ctx, "connect.manage");
   await requireConnected(ctx, dbx);
   const token = await accessToken(ctx.organizationId, dbx, f, now);
   const out: GoogleLocation[] = [];
-  for (const a of await listAccounts(token, f)) out.push(...(await listLocations(token, a.name, f)));
-  return out;
+  let refused: unknown = null;
+  for (const a of await listAccounts(token, f)) {
+    try {
+      out.push(...(await listLocations(token, a.name, f)));
+    } catch (e) {
+      if (!(e instanceof GoogleError)) throw e;
+      refused = e;
+      skipped.push(a.accountName ?? a.name);
+    }
+  }
+  if (!out.length && refused) throw refused;
+  // Une même fiche vue par deux comptes (personnel et groupe) n'apparaît qu'une fois : celle déjà choisie, sinon la première.
+  const used = new Set((await establishmentConnections(ctx.organizationId, dbx)).map(locationOf));
+  const byId = new Map<string, GoogleLocation>();
+  for (const l of out) {
+    const id = locationId(l.locationName);
+    if (!byId.has(id) || used.has(l.locationName)) byId.set(id, l);
+  }
+  return [...byId.values()];
 }
 
 /**
@@ -168,13 +187,14 @@ export async function setEstablishmentLocation(
   let loc: GoogleLocation | null = null;
   if (locationName !== null) {
     if (!isLocationName(locationName)) throw new GoogleError("Établissement Google invalide.");
-    loc = (await listGoogleLocations(ctx, now, dbx, f)).find((l) => l.locationName === locationName) ?? null;
-    if (!loc) throw new GoogleError("Établissement Google introuvable avec cette connexion.");
-    const others = (await establishmentConnections(ctx.organizationId, dbx)).filter(
-      (c) => c.establishmentId !== establishmentId && locationOf(c) === locationName,
-    );
+    const others = (await establishmentConnections(ctx.organizationId, dbx)).filter((c) => {
+      const other = locationOf(c);
+      return c.establishmentId !== establishmentId && !!other && locationId(other) === locationId(locationName);
+    });
     if (others.length)
       throw new GoogleError("Cet établissement Google est déjà relié à un autre établissement ALTAIR.");
+    loc = (await listGoogleLocations(ctx, now, dbx, f)).find((l) => l.locationName === locationName) ?? null;
+    if (!loc) throw new GoogleError("Établissement Google introuvable avec cette connexion.");
   }
   return dbx.transaction(async (tx) => {
     const before = await establishmentConnection(ctx.organizationId, establishmentId, tx);

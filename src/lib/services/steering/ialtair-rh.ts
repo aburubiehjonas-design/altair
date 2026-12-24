@@ -20,6 +20,41 @@ const LIGNES = 40;
 const frDate = (d: string) => d.split("-").reverse().join("/");
 const fiches = async (d: Demande) => listEmployees(d.ctx, d.ids.slice(0, SITES_MAX));
 
+/** « Qui est le plus ancien ? » : la date d'embauche des contrats, de la plus ancienne à la plus récente. */
+export const anciennete: Reponseur = async (d) => {
+  const tous = await fiches(d);
+  const cites = nommees(
+    tous.map((x) => x.employee),
+    d.ecrit,
+  );
+  const lus = tous
+    .filter((x) => x.hiredOn && x.hiredOn <= d.today && (!cites.length || cites.includes(x.employee)))
+    .sort((a, b) => a.hiredOn!.localeCompare(b.hiredOn!));
+  const un = lus[0];
+  const sans = tous.filter((x) => !x.hiredOn).length;
+  return blocChiffres("equipe_jour", d, null, {
+    titre: "Ancienneté",
+    texte: !un
+      ? "Aucune date d'embauche n'est connue."
+      : cites.length
+        ? `${nomDe(un.employee)} est dans l'équipe depuis le ${frDate(un.hiredOn!)}.`
+        : `Le plus ancien contrat est celui de ${nomDe(un.employee)}, depuis le ${frDate(un.hiredOn!)}.`,
+    chiffres: [],
+    certitude: un ? (sans ? "partielle" : "sure") : "absente",
+    sources: ["Équipe › contrats"],
+    ...(lus.length > 1
+      ? {
+          tableau: {
+            colonnes: ["Personne", "Depuis le"],
+            lignes: lus.slice(0, LIGNES).map((x) => [nomDe(x.employee), frDate(x.hiredOn!)]),
+            ...(lus.length > LIGNES ? { reste: `${lus.length - LIGNES} autres personnes.` } : {}),
+          },
+        }
+      : {}),
+    liens: [lienSite(d, "/equipe", "Voir l'équipe")],
+  });
+};
+
 /** « Combien de salariés j'ai ? » : les fiches ouvertes, par type de contrat. */
 export const effectif: Reponseur = async (d) => {
   // « Combien d'apprentis » : ce type de contrat seulement.

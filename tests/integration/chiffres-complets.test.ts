@@ -14,6 +14,7 @@ import { saveRecipe } from "@/lib/services/purchasing/recipes";
 import { applyNameLinks, listProductMappings, nameLinkProposals } from "@/lib/services/purchasing/sales-recipes";
 import { savePayrollParameters, syncChargeRateFromBooks } from "@/lib/services/team/payroll-cost";
 import { getOperatingResult } from "@/lib/services/steering/reporting";
+import { createEmployee } from "@/lib/services/team/team";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 let A: Awaited<ReturnType<typeof makeTenant>>;
@@ -111,6 +112,35 @@ describe("Lot C : salaires du comptable", () => {
     const payroll = r.chargesByCategory.find((c) => c.category === "payroll");
     expect(payroll && Money.of(payroll.amountHt).equals(Money.of("30800"))).toBe(true);
     expect(r.operatingResult.warnings.join(" ")).toContain("comptes 64");
+  });
+  it("société à plusieurs restaurants avec du personnel : ses salaires ne vont pas à un seul (C19-077)", async () => {
+    const e = await createEmployee(A.ctx, {
+      establishmentId: est2,
+      team: "Salle",
+      firstName: "Lou",
+      birthName: "Fictif",
+      contract: { kind: "cdi", startDate: "2026-01-01", position: "Commis", weeklyHours: "35", hourlyRateGross: "12" },
+    });
+    const r = await getOperatingResult(A.ctx, [est], NOV);
+    expect(r.chargesByCategory.find((c) => c.category === "payroll")).toBeUndefined();
+    expect(r.operatingResult.warnings.join(" ")).toContain("couvrent plusieurs restaurants");
+    // L'autre restaurant a son propre Pennylane : les comptes redeviennent ceux d'un seul.
+    const [own] = await db
+      .insert(schema.integrationConnections)
+      .values({
+        organizationId: A.ctx.organizationId,
+        establishmentId: est2,
+        provider: "pennylane",
+        status: "connected",
+        secretEnc: "autre-jeton-fictif",
+        publicConfig: { companyId: "pl-fictif-lyon" },
+      })
+      .returning();
+    const again = await getOperatingResult(A.ctx, [est], NOV);
+    expect(again.chargesByCategory.some((c) => c.category === "payroll")).toBe(true);
+    await db.delete(schema.integrationConnections).where(eq(schema.integrationConnections.id, own!.id));
+    await db.delete(schema.employeeContracts).where(eq(schema.employeeContracts.employeeId, e.id));
+    await db.delete(schema.employees).where(eq(schema.employees.id, e.id));
   });
   it("coefficient calculé et enregistré une seule fois, avec audit", async () => {
     const P = schema.payrollParameters;

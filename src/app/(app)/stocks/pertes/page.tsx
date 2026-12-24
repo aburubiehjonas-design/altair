@@ -9,7 +9,7 @@ import { LOSS_REASONS, listLosses } from "@/lib/services/purchasing/products";
 import { listItems } from "@/lib/services/purchasing/stock";
 import { itemDisplayPhotos } from "@/lib/services/purchasing/product-photo-library";
 import { productImage } from "@/lib/purchasing/product-images";
-import { Money, formatEUR } from "@/lib/finance";
+import { Money, formatEUR, formatQuantity } from "@/lib/finance";
 import { todayParis } from "@/lib/web/scope";
 import { Alert, Badge, EmptyState } from "@/components/ui/primitives";
 import { ModalButton } from "@/components/ui/modal-button";
@@ -44,6 +44,10 @@ export default async function LossesPage({
   const sp = await searchParams;
   const scope = await loadScope(s.ctx, sp);
   const preItem = typeof sp.produit === "string" ? sp.produit : undefined;
+  const preQuantity =
+    typeof sp.quantite === "string" && /^\d{1,9}(\.\d{1,4})?$/.test(sp.quantite)
+      ? formatQuantity(sp.quantite)
+      : undefined;
   const canManage = hasPermission(s.ctx, "stock.manage");
   const [losses, items, own] = await Promise.all([
     listLosses(s.ctx, scope.establishmentIds, scope.period),
@@ -70,7 +74,12 @@ export default async function LossesPage({
     <>
       <ModuleHeader title="Déclarations">
         {canManage && items.length > 0 && scope.establishments.length > 0 && (
-          <ModalButton label="Nouvelle déclaration" title="Nouvelle déclaration" id="nouvelle-declaration">
+          <ModalButton
+            label="Nouvelle déclaration"
+            title="Nouvelle déclaration"
+            id="nouvelle-declaration"
+            startOpen={!!preItem && items.some((i) => i.id === preItem)}
+          >
             <LossForm
               establishments={scope.establishments}
               items={items.map((i) => ({ id: i.id, name: i.name, unit: i.unit, units: lossUnits(i) }))}
@@ -79,6 +88,7 @@ export default async function LossesPage({
                 establishmentId: scope.selection === "all" ? scope.establishments[0]!.id : scope.selection,
                 lossDate: todayParis(),
                 reason: motif || undefined,
+                quantity: preQuantity,
                 itemId: preItem && items.some((i) => i.id === preItem) ? preItem : undefined,
               }}
             />

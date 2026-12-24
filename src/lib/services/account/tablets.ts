@@ -261,7 +261,8 @@ const stillManages = (creator: AccessContext | null, d: { mode: string; establis
   hasPermission(creator, TABLET_MANAGE_PERMISSION[d.mode as TabletMode]) &&
   (creator.establishmentIds === null || creator.establishmentIds.includes(d.establishmentId));
 
-const pairedBy = (ctx: AccessContext, userId: string, dbx: DB) =>
+/** Appareils en service ajoutés par cette personne (sans contrôle de droit : réservé aux services). */
+export const pairedBy = (ctx: Pick<AccessContext, "organizationId">, userId: string, dbx: DB) =>
   dbx
     .select({
       id: schema.tabletDevices.id,
