@@ -4,6 +4,7 @@ import { OpenedSince } from "@/components/ui/opened-since";
 import { Img } from "@/components/ui/img";
 import { useActionState, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ArrowDown, ArrowUp, ImagePlus, Plus, Trash2 } from "lucide-react";
+import { IngredientSelect } from "./ingredient-select";
 import { saveRecipeAction, type StockState } from "../stocks/actions";
 import { Alert, Badge, Button, Input, Label, Select } from "@/components/ui/primitives";
 import { cn } from "@/components/ui/cn";
@@ -209,11 +210,8 @@ export function RecipeForm({
   };
   const update = (key: number, patch: Partial<Line>) =>
     setLines((ls) => ls.map((l) => (l.key === key ? { ...l, ...patch } : l)));
-  const add = () => {
-    const first = items[0];
-    if (first)
-      setLines((ls) => [...ls, { key: seq++, source: `item:${first.id}`, quantity: "", unit: first.unit, waste: "" }]);
-  };
+  // Rien n'est choisi d'avance : le premier produit de la liste restait dans la fiche quand on oubliait de le changer.
+  const add = () => setLines((ls) => [...ls, { key: seq++, source: "", quantity: "", unit: "", waste: "" }]);
 
   // Aperçu par le même moteur que le serveur (decimal.js).
   const preview = useMemo(() => {
@@ -584,55 +582,34 @@ export function RecipeForm({
                   key={l.key}
                   className="grid grid-cols-[1fr_auto] items-center gap-2 rounded-xl border border-border bg-surface-2/60 p-3 lg:grid-cols-[1fr_7rem_6rem_5rem_6rem_4rem_2.5rem] lg:rounded-none lg:border-0 lg:bg-transparent lg:p-0"
                 >
-                  <Select
-                    aria-label={`Ingrédient ${i + 1}`}
-                    value={l.source}
-                    onChange={(e) => {
-                      const u = unitsFor(e.target.value);
-                      update(l.key, { source: e.target.value, unit: u.includes(l.unit) ? l.unit : (u[0] ?? l.unit) });
+                  <IngredientSelect
+                    index={i + 1}
+                    source={l.source}
+                    items={items}
+                    subs={allowedSubs}
+                    onChoose={(source) => {
+                      const u = unitsFor(source);
+                      update(l.key, { source, unit: u.includes(l.unit) ? l.unit : (u[0] ?? l.unit) });
                     }}
-                    className="col-span-2 h-10 text-meta lg:col-span-1 lg:h-9"
-                  >
-                    {items.length > 0 && (
-                      <optgroup label="Produits">
-                        {items.map((x) => (
-                          <option key={x.id} value={`item:${x.id}`}>
-                            {x.name}
-                            {x.price ? "" : " (prix inconnu)"}
-                          </option>
-                        ))}
-                      </optgroup>
-                    )}
-                    {allowedSubs.length > 0 && (
-                      <optgroup label="Préparations">
-                        {allowedSubs.map((x) => (
-                          <option key={x.id} value={`recipe:${x.id}`}>
-                            {x.name}
-                            {x.totalCost ? "" : " (coût incomplet)"}
-                          </option>
-                        ))}
-                      </optgroup>
-                    )}
-                    {!r.item && !r.sub && <option value={l.source}>Ingrédient indisponible</option>}
-                  </Select>
-                  <div className="flex items-center gap-2 lg:contents">
+                  />
+                  <div className="col-span-2 flex flex-wrap items-center gap-2 lg:contents">
                     <Input
                       aria-label={`Quantité ${i + 1}`}
                       inputMode="decimal"
                       value={l.quantity}
                       onChange={(e) => update(l.key, { quantity: e.target.value })}
-                      className="h-10 w-24 text-right text-meta lg:h-9 lg:w-full"
+                      className="h-10 min-w-0 flex-1 basis-20 text-right text-meta lg:h-9"
                       placeholder="0,250"
                     />
                     <Select
                       aria-label={`Unité ${i + 1}`}
                       value={l.unit}
                       onChange={(e) => update(l.key, { unit: e.target.value })}
-                      className="h-10 w-24 text-meta lg:h-9 lg:w-full"
+                      className="h-10 min-w-0 flex-1 basis-20 text-meta lg:h-9"
                     >
                       {(unitsFor(l.source).length ? unitsFor(l.source) : [l.unit]).map((u) => (
                         <option key={u} value={u}>
-                          {u === PORTION_UNIT ? "portion(s)" : u}
+                          {u === PORTION_UNIT ? "portion(s)" : u || "—"}
                         </option>
                       ))}
                     </Select>
@@ -641,15 +618,15 @@ export function RecipeForm({
                       inputMode="decimal"
                       value={l.waste}
                       onChange={(e) => update(l.key, { waste: e.target.value })}
-                      className="h-10 w-20 text-right text-meta lg:h-9 lg:w-full"
-                      placeholder="0"
+                      className="h-10 min-w-0 flex-1 basis-20 text-right text-meta lg:h-9"
+                      placeholder="Perte %"
                       title="Perte de préparation en % du brut (épluchage, parage, cuisson). Renseignée, la quantité est nette."
                     />
                   </div>
-                  <span className="num text-right text-sm">
-                    {cost ? (
+                  <span className="num text-sm lg:text-right">
+                    {cost && l.quantity.trim() ? (
                       formatEUR(cost)
-                    ) : cost === null ? (
+                    ) : cost === null && l.source ? (
                       <span className="text-xs text-warning">{issue ? "unité ?" : "prix ?"}</span>
                     ) : (
                       "—"
