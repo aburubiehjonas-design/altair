@@ -3,6 +3,9 @@ import { and, eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { addDocument } from "@/lib/services/finance/business-docs";
+import { createShift, setAbsence } from "@/lib/services/team/planning";
+import { createEmployee } from "@/lib/services/team/team";
+import { createSupplier } from "@/lib/services/purchasing/purchases";
 import * as payablesService from "@/lib/services/finance/payables";
 import { homeFigures } from "@/lib/services/steering/home-figures";
 import { homeHidden, saveHomeVisible } from "@/lib/services/steering/home-prefs";
@@ -201,6 +204,76 @@ describe("Accueil › À faire et Aujourd'hui", () => {
     expect(plain(todo.tasks[1]!.detail)).toBe("201,00 € TTC · la plus ancienne était due le 10/12/2026");
     expect(todo).toMatchObject({ covered: ["finance", "administratif"], failed: [], sites: { read: 1, total: 1 } });
     expect((await homeTodo(A.ctx, FINANCE, NOW, [bistrot])).tasks).toEqual([]);
+  });
+
+  it("salarié au planning puis déclaré malade : compté absent, pas présent ; un repos travaillé reste présent", async () => {
+    const D = await makeTenant("Équipe fictive");
+    const co = await createCompany(D.ctx, { legalName: "Équipe SAS" });
+    const est = (await createEstablishment(D.ctx, { companyId: co.id, name: "Salle" })).id;
+    const person = (firstName: string) =>
+      createEmployee(D.ctx, {
+        establishmentId: est,
+        team: "Salle",
+        firstName,
+        birthName: "Fictif",
+        contract: {
+          kind: "cdi",
+          startDate: "2026-01-05",
+          position: "Serveur",
+          weeklyHours: "35",
+          hourlyRateGross: "13",
+        },
+      });
+    const [malade, repos] = [await person("Ana"), await person("Luc")];
+    for (const e of [malade, repos])
+      await createShift(D.ctx, {
+        establishmentId: est,
+        employeeId: e.id,
+        date: TODAY,
+        startTime: "18:00",
+        endTime: "23:00",
+      } as never);
+    await setAbsence(D.ctx, { employeeId: malade.id, date: TODAY, kind: "maladie" });
+    await setAbsence(D.ctx, { employeeId: repos.id, date: TODAY, kind: "repos_hebdo" });
+    expect((await serviceBriefing(D.ctx, ["rh"], NOW)).team).toEqual({ midi: 0, soir: 1, open: 0, away: 1 });
+  });
+
+  it("commande jamais partie chez le fournisseur : à transmettre, jamais « attendue aujourd'hui » ; retards de 60 jours", async () => {
+    const D = await makeTenant("Achats fictifs");
+    const co = await createCompany(D.ctx, { legalName: "Achats SAS" });
+    const est = (await createEstablishment(D.ctx, { companyId: co.id, name: "Cuisine" })).id;
+    const supplier = async (name: string) => (await createSupplier(D.ctx, { name })).id;
+    const [parti, muet, vieux] = [await supplier("Primeur A"), await supplier("Marée B"), await supplier("Cave C")];
+    const order = (supplierId: string, number: string, expectedDate: string, emailedTo: string | null) => ({
+      organizationId: D.org.id,
+      establishmentId: est,
+      supplierId,
+      number,
+      expectedDate,
+      emailedTo,
+      status: "sent" as const,
+      orderedAt: NOW,
+      createdBy: D.userId,
+    });
+    await db
+      .insert(schema.purchaseOrders)
+      .values([
+        order(parti, "F-1", TODAY, "a@exemple.test"),
+        order(muet, "F-2", TODAY, null),
+        order(vieux, "F-3", addDaysIso(TODAY, -40), "c@exemple.test"),
+        order(vieux, "F-4", addDaysIso(TODAY, -90), "c@exemple.test"),
+      ]);
+    expect((await serviceBriefing(D.ctx, ["achats"], NOW)).deliveries).toEqual({
+      today: ["Primeur A"],
+      late: 1,
+      unsent: 1,
+    });
+    const todo = await homeTodo(D.ctx, ["achats"], NOW);
+    expect(todo.tasks.map((t) => [t.level, t.title])).toEqual([
+      ["urgent", "Transmettre la commande à Marée B"],
+      ["semaine", "Recevoir Cave C"],
+      ["semaine", "Recevoir Primeur A"],
+    ]);
   });
 
   it("neuf restaurants : la tâche urgente du dernier est bien dans « À faire »", async () => {

@@ -17,12 +17,18 @@ type Tile = {
   warn?: boolean;
 };
 
+/** « 1 absent à remplacer · 2 à pourvoir ». */
+const missingStaff = (t: { open: number; away: number }) =>
+  [t.away ? `${t.away} ${t.away > 1 ? "absents" : "absent"} à remplacer` : "", t.open ? `${t.open} à pourvoir` : ""]
+    .filter(Boolean)
+    .join(" · ");
+
 /** Les tuiles « Aujourd'hui » : équipe, HACCP, livraisons, réservations, selon les modules et les droits. */
 export function dayTiles(b: ServiceBriefing, haccp: HomeTodo["haccp"], bookingsHref: string | null): Tile[] {
   const out: Tile[] = [];
   if (b.team !== undefined) {
     const t = b.team;
-    const none = t !== null && t.midi + t.soir + t.open === 0;
+    const none = t !== null && t.midi + t.soir + t.open + t.away === 0;
     out.push({
       key: "team",
       label: "Équipe",
@@ -30,8 +36,8 @@ export function dayTiles(b: ServiceBriefing, haccp: HomeTodo["haccp"], bookingsH
       icon: CalendarRange,
       tone: "rh",
       value: t === null ? MISSING : none ? "Personne" : `${t.midi} midi · ${t.soir} soir`,
-      detail: t === null ? null : none ? "aucun shift prévu" : t.open ? `${t.open} à pourvoir` : "au complet",
-      warn: !!t?.open,
+      detail: t === null ? null : none ? "aucun shift prévu" : t.open + t.away ? missingStaff(t) : "au complet",
+      warn: !!t && t.open + t.away > 0,
     });
   }
   if (haccp !== undefined)
@@ -72,14 +78,16 @@ export function dayTiles(b: ServiceBriefing, haccp: HomeTodo["haccp"], bookingsH
       detail:
         d === null
           ? null
-          : d.late
-            ? `${d.late} en retard`
+          : d.late + d.unsent
+            ? [d.unsent ? `${pluriel(d.unsent, "commande")} à transmettre` : "", d.late ? `${d.late} en retard` : ""]
+                .filter(Boolean)
+                .join(" · ")
             : d.today.length > 1
               ? d.today.join(", ")
               : d.today.length
                 ? "attendue ce jour"
                 : "rien d'attendu",
-      warn: !!d?.late,
+      warn: !!d && d.late + d.unsent > 0,
     });
   }
   if (b.bookings !== undefined)
