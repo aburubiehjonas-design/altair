@@ -1,6 +1,6 @@
 # Feuille de route
 
-**24/12/2026 (v0.1165)** : Aide : avant de supprimer ou d'annuler, la question dit ce qui est perdu et ce qui reste ; 5 guides (173), réponses directes aux questions fréquentes.
+**24/12/2026 (v0.1146)** : Aide : avant de supprimer ou d'annuler, la question dit ce qui est perdu et ce qui reste ; 5 guides (173), réponses directes aux questions fréquentes.
 
 **24/12/2026 (v0.1122)** : Google : délier un restaurant ne coupe plus les autres du même compte, accès refusé renouvelé tout de suite, actualité jamais publiée deux fois après une panne de Google.
 
