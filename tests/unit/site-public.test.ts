@@ -1,7 +1,7 @@
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { APPS, COMING_SOON, FAQ, HOME_FAQ, MODULES, ROLES, SECURITY, moduleBySlug } from "@/lib/site/catalog";
+import { APPS, COMING_SOON, FAQ, HOME_FAQ, IALTAIR, MODULES, ROLES, SECURITY, moduleBySlug } from "@/lib/site/catalog";
 import { ALL_SITE_PATHS } from "@/lib/site/nav";
 import { formatEuros } from "@/lib/site/format";
 import { PHONE_TWINS, phoneVariant } from "@/lib/site/shots";
@@ -365,7 +365,7 @@ describe("site public : vitesse et finitions (audit SV, v0.586)", () => {
   });
 
   it("site 100/100 (tour 3) : les onglets de modules de l'accueil restent tous visibles sur tablette", () => {
-    // À 820 px, une seule ligne défilante cachait « Multi-établissements » : on passe à la ligne jusqu'à 1280 px (7 modules depuis v0.936).
+    // À 820 px, une seule ligne défilante cachait « Multi-établissements » : on passe à la ligne jusqu'à 1280 px (7 modules depuis v0.948).
     const ex = readFileSync("src/components/site/explorers.tsx", "utf8");
     expect(ex).toContain("xl:flex-nowrap xl:overflow-x-auto");
     expect(ex).not.toContain("sm:flex-nowrap");
@@ -491,5 +491,11 @@ describe("site public : audit 360° (chantier 09)", () => {
       { id: "article-2", title: "2. Prix" },
     ]);
     expect(body).toHaveLength(3);
+  });
+  it("IA.LTAIR : le site dit qu'aucun service d'intelligence artificielle ne reçoit les chiffres", () => {
+    const home = readFileSync("src/app/decouvrir/page.tsx", "utf8").replace(/\s+/g, " ");
+    expect(home).toContain("ne partent vers aucun service d&apos;intelligence artificielle");
+    expect(IALTAIR.questions).toHaveLength(4);
+    for (const f of ["d", "m"]) expect(existsSync(`public/site/ialtair-${f}.webp`)).toBe(true);
   });
 });

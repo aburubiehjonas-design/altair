@@ -131,7 +131,7 @@ export const MODULES: SiteModule[] = frDeep<SiteModule[]>([
     moments: [
       {
         title: "En plein coup de feu",
-        text: "Entre la mise en place et le service, personne n'a le temps d'ouvrir un classeur. Un relevé prend quelques secondes sur la tablette ou le téléphone. Si le réseau coupe pendant la tournée des températures, les relevés restent sur l'appareil et partent dès qu'il revient.",
+        text: "Entre la mise en place et le service, personne n'a le temps d'ouvrir un classeur. Un relevé prend quelques secondes sur la tablette ou le téléphone. Si le réseau coupe pendant la tournée des températures, les relevés restent sur l'appareil et partent dès qu'il revient. Les listes de contrôle aussi.",
       },
       {
         title: "Une équipe qui change",
@@ -184,7 +184,7 @@ export const MODULES: SiteModule[] = frDeep<SiteModule[]>([
     features: [
       {
         title: "Grille de la semaine",
-        text: "Glissez un shift pour le déplacer ou le dupliquer. Repos, absences et notes du jour sur la même grille.",
+        text: "Glissez un shift pour le déplacer ou le dupliquer. Repos, absences et notes du jour sur la même grille. Une vue du mois montre les heures et les absences de chacun.",
       },
       {
         title: "Repères de la convention HCR",
@@ -410,7 +410,7 @@ export const MODULES: SiteModule[] = frDeep<SiteModule[]>([
     features: [
       {
         title: "Mon argent",
-        text: "Chiffre d'affaires, bénéfice avant et après impôt, masse salariale et coût d'achat, comparés à l'an dernier.",
+        text: "Chiffre d'affaires, bénéfice avant et après impôt, masse salariale et coût d'achat, comparés à l'an dernier. Avec plusieurs restaurants, ils s'affichent côte à côte.",
       },
       {
         title: "Factures reliées",
@@ -479,7 +479,7 @@ export const MODULES: SiteModule[] = frDeep<SiteModule[]>([
       },
       {
         title: "Documents et échéances",
-        text: "Bail, licence, terrasse, assurances, rapports : ce qui manque ou expire bientôt passe en tête de liste.",
+        text: "Bail, licence, terrasse, assurances, rapports : ce qui manque ou expire bientôt passe en tête de liste, et une notification vous prévient avant l'échéance.",
       },
       {
         title: "Affichage obligatoire",
@@ -652,6 +652,10 @@ export const FAQ: { q: string; a: string }[] = frDeep([
     a: "Non. ALTAIR fonctionne dans le navigateur, sur ordinateur, tablette et téléphone. Chaque module peut aussi s'installer comme une application, avec sa propre icône sur l'écran d'accueil.",
   },
   {
+    q: "Comment apprendre à s'en servir ?",
+    a: "L'aide est dans l'application : sur chaque page, un bouton explique les gestes de cette page, étape par étape, avec le nom exact des boutons. Vous pouvez aussi écrire votre question comme vous parlez, et les mots difficiles sont expliqués en une phrase. Vos salariés ont leur propre aide.",
+  },
+  {
     q: "Les applications sont-elles sur l'App Store et Google Play ?",
     a: `${storesSentence()}. Les applications ALTAIR (HACCP, Planning, Pointeuse, Commande et Marketing) existent pour iPhone, iPad et Android, en France. Les liens de chaque application sont sur l'accueil, partie Applications. Chaque module s'installe aussi depuis le navigateur, avec sa propre icône.`,
   },
@@ -680,6 +684,24 @@ export const FAQ: { q: string; a: string }[] = frDeep([
 /** Les cinq questions montrées sur l'accueil : celles qui décident un restaurateur (début de la question). */
 const HOME_QUESTIONS = ["Quels modules", "Dois-je utiliser", "ALTAIR remplace", "Faut-il installer", "Mes données"];
 export const HOME_FAQ = HOME_QUESTIONS.flatMap((q) => FAQ.filter((f) => f.q.startsWith(q)));
+
+/**
+ * IA.LTAIR sur l'accueil (v0.948). Des règles et des calculs, aucun service d'intelligence artificielle : le site le dit.
+ * Chaque question ci-dessous a été posée dans l'application et a reçu une réponse.
+ */
+export const IALTAIR = frDeep({
+  shot: shot(
+    "ialtair",
+    "d",
+    "Question posée à IA.LTAIR : le chiffre d'affaires du mois dernier, avec ses comparaisons",
+  ),
+  questions: [
+    "Combien ai-je vendu hier ?",
+    "Qui travaille demain ?",
+    "Quel fournisseur a augmenté ses prix ?",
+    "Quel est mon bénéfice du mois dernier ?",
+  ],
+});
 
 /** Mécanismes réellement en place (SECURITY.md, ADR-180, deploy/backup.sh). Aucune certification revendiquée. */
 export const SECURITY: {
