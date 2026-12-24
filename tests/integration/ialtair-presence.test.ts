@@ -207,6 +207,11 @@ describe("repos", () => {
   it("les personnes sans horaire ce jour-là, et non la règle des 11 h", async () => {
     for (const q of ["qui est off demain", "qui est en repos demain", "qui ne travaille pas demain"])
       expect(personnes(await un(q)), q).toEqual(["Alex Fictif", "Sacha Fictif"]);
+    // Sur plusieurs jours : chacun et ses jours sans horaire, et non la seule journée d'aujourd'hui.
+    const semaine = await un("qui est en repos cette semaine");
+    expect(semaine.portee).toContain("du 21 au 27 décembre 2026");
+    expect(semaine.texte).toMatch(/au moins un jour sans horaire, sur \d+ jours? planifiés?/);
+    expect(semaine.tableau?.colonnes).toEqual(["Personne", "Jours sans horaire"]);
     expect((await un("combien d'heures de repos entre deux shifts")).texte).toMatch(/11 h/);
   });
   it("un jour sans planning", async () => {

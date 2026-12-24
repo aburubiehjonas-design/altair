@@ -672,7 +672,13 @@ export const ventesDetail: Reponseur = async (d) => {
   const rows = choix.b.rows.filter((r) => r.ht.value !== null);
   // « Non renseigné » n'est pas un service : il ne peut pas être « le plus fort ».
   const connues = rows.filter((r) => r.label !== NOT_PROVIDED && r.label !== UNCLASSIFIED);
-  const tete = [...connues].sort((a, b) => toDecimal(b.ht.value!).comparedTo(toDecimal(a.ht.value!)))[0];
+  // « Mes heures creuses » : la plus faible, et non la plus forte.
+  const creux =
+    (choix.nom === "heure" || choix.nom === "service") &&
+    /(?<= |^)(?:creu(?:x|se)s?|calmes?|faibles?|mortes?|vides?|pires?|moins)(?= |$)/.test(d.texte);
+  const classees = [...connues].sort((a, b) => toDecimal(b.ht.value!).comparedTo(toDecimal(a.ht.value!)));
+  const tete = creux ? classees.findLast((r) => toDecimal(r.ht.value!).gt(0)) : classees[0];
+  const rang = creux ? "faible" : "fort";
   // Un canal nommé (« à emporter ») reçoit son montant, pas celui du canal le plus fort.
   const canal = choix.nom === "canal" ? canalDemande(d.texte) : null;
   const duCanal = canal ? connues.find((r) => canal.libelle.test(normaliser(r.label))) : undefined;
@@ -691,8 +697,8 @@ export const ventesDetail: Reponseur = async (d) => {
         ? `Midi : ${valeur(deux.midi.ht)} HT. Soir : ${valeur(deux.soir.ht)} HT.${couvre.gte(90) ? "" : " Une partie des ventes n'a pas cette information."}`
         : tete
           ? couvre.gte(90)
-            ? `Le plus fort : ${tete.label}, ${valeur(tete.ht)} HT, soit ${valeur(tete.sharePct)} du CA.`
-            : `Parmi les ventes dont ce détail est connu, le plus fort est « ${tete.label} » : ${valeur(tete.ht)} HT. Les autres ventes n'ont pas cette information.`
+            ? `Le plus ${rang} : ${tete.label}, ${valeur(tete.ht)} HT, soit ${valeur(tete.sharePct)} du CA.`
+            : `Parmi les ventes dont ce détail est connu, le plus ${rang} est « ${tete.label} » : ${valeur(tete.ht)} HT. Les autres ventes n'ont pas cette information.`
           : `Vos ventes importées ne donnent pas le détail par ${choix.nom}.`,
     chiffres: [],
     certitude: canal && !duCanal ? "absente" : tete ? (couvre.gte(90) ? "sure" : "partielle") : "absente",
@@ -745,6 +751,48 @@ export const meilleuresVentes: Reponseur = async (d) => {
   });
 };
 
+/** « La TVA à reverser », « à mettre de côté » : ce qui sort de la banque, et non la TVA encaissée sur les ventes. */
+const demandeTvaDue = (texte: string) =>
+  /(?<= |^)(?:pay(?:e|er|e?rai|ons)|paie|revers\w*|dois|doit|devons|dus?|due|devoir|cote|declarer?)(?= |$)/.test(texte);
+
+/**
+ * C19-162 : la TVA à payer estimée par la page Trésorerie (ventes moins achats, régime renseigné). La période nommée
+ * d'abord ; sans période, la prochaine échéance. Un établissement sans estimation : aucun total, chacun est nommé.
+ */
+async function tvaDue(d: Demande, p: PeriodeLue) {
+  const lus = await Promise.all(
+    d.sites.map(async (s) => {
+      const { settings, vat } = await cashPosition(d.ctx, s.id, d.today, 90);
+      const v = vat.find((x) =>
+        p.parDefaut
+          ? x.dueDate >= d.today
+          : x.dueDate >= d.today &&
+            ((x.period.from <= p.entiere.from && x.period.to >= p.entiere.to) ||
+              (x.period.from >= p.entiere.from && x.period.to <= p.entiere.to)),
+      );
+      return { s, regle: !!settings.vatRegime, v: v?.net ? { ...v, net: Money.of(v.net) } : null };
+    }),
+  );
+  const connus = lus.flatMap(({ s, v }) => (v ? [{ s, v }] : []));
+  const premier = connus[0]?.v;
+  const ensemble =
+    premier &&
+    connus.length === lus.length &&
+    connus.every(
+      ({ v }) =>
+        v.dueDate === premier.dueDate && v.period.from === premier.period.from && v.period.to === premier.period.to,
+    );
+  return {
+    sansRegime: lus.filter((x) => !x.regle).map((x) => x.s.name),
+    connus,
+    total: ensemble ? { ...premier, net: Money.sum(connus.map(({ v }) => v.net)) } : null,
+  };
+}
+const phraseTva = (v: { net: Money; dueDate: string; period: Period }) =>
+  v.net.isNegative()
+    ? `environ ${formatEUR(v.net.negate())} de TVA en votre faveur (${periodeTexte(v.period)})`
+    : `environ ${formatEUR(v.net)} de TVA à payer le ${frDate(v.dueDate)} (${periodeTexte(v.period)})`;
+
 export const tva: Reponseur = async (d) => {
   const voulue = periodeDe(d, "tva");
   // « La TVA que je vais payer en janvier » : celle des ventes du mois d'avant, quand la déclaration est mensuelle.
@@ -753,13 +801,40 @@ export const tva: Reponseur = async (d) => {
       ? lirePeriode(normaliser(nomMois(addDaysIso(voulue.entiere.from, -1))), d.today)
       : null;
   const p = deja && !aVenir(d, deja) ? deja : voulue;
-  const m = await metriques(d, p.period);
+  const [m, due] = await Promise.all([
+    metriques(d, p.period),
+    demandeTvaDue(d.texte) && hasPermission(d.ctx, "bank.view") ? tvaDue(d, p) : null,
+  ]);
+  const aPayerTva = due?.total ? `${majuscule(phraseTva(due.total))}, estimation. ` : "";
   return blocChiffres("tva", d, p, {
+    ...(due?.connus.length ? { titre: "TVA à payer, estimation" } : {}),
+    points: due && !due.total ? due.connus.map(({ s, v }) => `${s.name} : ${phraseTva(v)}, estimation.`) : [],
     texte: absent(m.vatCollected)
-      ? "Aucune vente importée sur cette période : pas de TVA à calculer."
-      : `${valeur(m.vatCollected)} de TVA encaissée sur vos ventes${p === voulue ? "" : ` (${periodeTexte(p.period)}), celles que vous déclarez le mois suivant si votre déclaration est mensuelle`}.`,
-    chiffres: absent(m.vatCollected) ? [] : [{ figure: m.vatCollected }],
-    certitude: absent(m.vatCollected) ? "absente" : "sure",
+      ? aPayerTva || "Aucune vente importée sur cette période : pas de TVA à calculer."
+      : `${aPayerTva}${valeur(m.vatCollected)} de TVA encaissée sur vos ventes${due?.total && p.enCours && p === voulue ? " jusqu'à hier" : ""}${p === voulue ? "" : ` (${periodeTexte(p.period)}), celles que vous déclarez le mois suivant si votre déclaration est mensuelle`}.`,
+    chiffres: [
+      ...(due?.total
+        ? [
+            {
+              figure: chiffre({
+                key: "ialtair.tva_a_payer",
+                label: due.total.net.isNegative() ? "TVA en votre faveur, estimation" : "TVA à payer, estimation",
+                value: (due.total.net.isNegative() ? due.total.net.negate() : due.total.net).toFixed(),
+                unit: "EUR",
+                formula:
+                  "TVA collectée (ventes de caisse + factures clients) − TVA déductible (factures fournisseurs) de la période, prolongée si elle est en cours",
+                sources: ["Ventes de caisse", "Factures fournisseurs", "Pennylane, s'il est relié"],
+                period: due.total.period,
+                status: "estimated",
+                reliability: "low",
+                isDemo: d.isDemo,
+              }),
+            },
+          ]
+        : []),
+      ...(absent(m.vatCollected) ? [] : [{ figure: m.vatCollected }]),
+    ],
+    certitude: due?.connus.length ? "partielle" : absent(m.vatCollected) ? "absente" : "sure",
     ...(m.vatByRate.length
       ? {
           tableau: {
@@ -770,9 +845,26 @@ export const tva: Reponseur = async (d) => {
         }
       : {}),
     aSavoir: [
-      "C'est la TVA des ventes seulement. La TVA à déclarer retire celle de vos achats : elle se lit dans Pennylane, votre comptabilité officielle.",
+      ...(due?.connus.length
+        ? [
+            "TVA à payer : celle des ventes moins celle des achats connus. La déclaration officielle se fait dans Pennylane ou avec votre expert-comptable.",
+            ...new Set(
+              due.connus.flatMap(({ s, v }) => v.warnings.map((w) => (d.sites.length > 1 ? `${s.name} : ${w}` : w))),
+            ),
+          ]
+        : [
+            "C'est la TVA des ventes seulement. La TVA à déclarer retire celle de vos achats : elle se lit dans Pennylane, votre comptabilité officielle.",
+          ]),
+      ...(due?.sansRegime.length
+        ? [
+            `Pour estimer la TVA à payer, renseignez le régime et le jour d'échéance dans les réglages de Trésorerie (${due.sansRegime.join(", ")}).`,
+          ]
+        : []),
     ],
-    liens: [lienPeriode(d, "/ventes", "Voir les ventes", p)],
+    liens: [
+      ...(due ? [lienSite(d, "/banque", "Voir la trésorerie")] : []),
+      lienPeriode(d, "/ventes", "Voir les ventes", p),
+    ],
   });
 };
 
@@ -1316,8 +1408,11 @@ export const tresorerie: Reponseur = async (d) => {
   if (MOUVEMENTS.test(d.texte) && !(d.periode && d.periode.entiere.from > d.today)) return mouvements(d);
   // La position de la page Trésorerie : Pennylane d'abord, relevés importés en secours.
   // « À la fin du mois » : le solde prévu ce jour-là, en plus de la prévision de la page.
-  const visee = d.periode && d.periode.entiere.to > d.today ? d.periode.entiere.to : null;
-  const horizon = CASH_HORIZONS.find((h) => !visee || addDaysIso(d.today, h - 1) >= visee) ?? 90;
+  // « Dans 30 jours » est la prévision de la page elle-même : un jour plus loin, la réponse la contredisait (C19-163).
+  const demandee = d.periode && d.periode.entiere.to > d.today ? d.periode.entiere.to : null;
+  const rond = CASH_HORIZONS.find((h) => demandee === addDaysIso(d.today, h));
+  const visee = rond ? null : demandee;
+  const horizon = rond ?? CASH_HORIZONS.find((h) => !visee || addDaysIso(d.today, h - 1) >= visee) ?? 90;
   const lus = await Promise.all(
     d.sites.map(async (s) => ({ s, t: await cashPosition(d.ctx, s.id, d.today, horizon) })),
   );
@@ -1515,7 +1610,11 @@ export const prevision: Reponseur = async (d) => {
 
 export const objectif: Reponseur = async (d) => {
   const p = periodeDe(d, "objectif");
-  const mois = p.entiere.to.slice(0, 7) > d.today.slice(0, 7) ? d.today.slice(0, 7) : p.entiere.to.slice(0, 7);
+  // Une année en cours finit plus tard : son objectif est celui du mois. « Objectif janvier » garde le mois demandé.
+  const mois =
+    p.nature !== "mois" && p.entiere.to.slice(0, 7) > d.today.slice(0, 7)
+      ? d.today.slice(0, 7)
+      : p.entiere.to.slice(0, 7);
   const b = await budgetVsActual(d.ctx, d.ids, mois, d.today);
   const lue: PeriodeLue = { ...p, nature: "mois", period: b.period, entiere: monthOf(`${mois}-01`), enCours: false };
   const l = b.lines.find((x) => x.key === "revenueHt");

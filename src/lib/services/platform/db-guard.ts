@@ -12,7 +12,7 @@
  * échec et prévient le porteur par e-mail, la supervision de la plateforme l'affiche. La croissance n'est qu'un avertissement.
  */
 import { pluriel } from "@/lib/format/pluriel";
-import { desc, sql } from "drizzle-orm";
+import { desc, lt, sql } from "drizzle-orm";
 import { db as defaultDb, poolLimits, schema, type DB } from "@/lib/db/pool";
 import { withoutTenant } from "@/lib/db/tenant";
 import { RLS_EXEMPT, assertDbAdmin } from "@/lib/services/platform/db-explorer";
@@ -26,6 +26,8 @@ export const GROWTH_FACTOR = 3;
 export const GROWTH_MIN_BYTES = 100 * 1024 ** 2;
 /** Mesures quotidiennes gardées 400 jours (une année de comparaison). */
 export const STATS_KEEP_DAYS = 400;
+/** Nuits manquées tolérées pour comparer à 7 ou 30 jours : une mesure plus vieille ne dirait plus « en 7 jours » (C14-098). */
+const STATS_GAP_DAYS = 3;
 
 const rows = async <T>(dbx: DB, q: ReturnType<typeof sql>) => (await dbx.execute(q)).rows as T[];
 const isoDay = (d: Date) => d.toISOString().slice(0, 10);
@@ -107,7 +109,8 @@ export async function isolationProblems(dbx: DB = defaultDb): Promise<string[]> 
 /**
  * HX-23 (v0.612) : gardes des registres. Le rôle propriétaire de la base (planificateur, migrations) peut désactiver un
  * déclencheur ; les pages, elles, passent sous `altair_tenant` qui n'est pas propriétaire et ne le peut pas. Ce contrôle,
- * lancé à chaque passe du planificateur, signale tout déclencheur de garde ALTAIR désactivé et tout registre sans garde.
+ * lancé à chaque passe du planificateur, signale tout déclencheur de garde ALTAIR désactivé et tout registre auquel il
+ * manque une de ses trois gardes : modification, suppression, vidage (C14-095 : une seule des deux premières suffisait).
  */
 export const GUARDED_REGISTRIES = [
   "audit_log",
@@ -126,6 +129,30 @@ export const GUARDED_REGISTRIES = [
   "equipment_threshold_changes",
   "haccp_import_batches",
   "haccp_imported_records",
+  "checklist_run_photos",
+  "cleaning_record_photos",
+  "kitchen_labels",
+  "product_temperature_points",
+  "reception_control_lines",
+  "reception_control_photos",
+  "trace_label_photos",
+  "staff_meals",
+  "task_completions",
+  "maintenance_interventions",
+  "lab_documents",
+  "lab_visits",
+  "pest_control_documents",
+  "pest_control_visits",
+  "duerp_versions",
+  "clock_events",
+  "sensitive_views",
+  "file_downloads",
+] as const;
+
+const GUARD_EVENTS = [
+  [16, "la modification"],
+  [8, "la suppression"],
+  [32, "le vidage"],
 ] as const;
 
 export async function registryGuardProblems(dbx: DB = defaultDb): Promise<string[]> {
@@ -137,12 +164,14 @@ export async function registryGuardProblems(dbx: DB = defaultDb): Promise<string
     WHERE c.relnamespace = 'public'::regnamespace AND NOT g.tgisinternal AND f.proname LIKE 'altair\_%'`,
   );
   const out: string[] = [];
-  for (const g of trig) if (g.enabled === "D") out.push(`${g.t} : garde « ${g.name} » désactivée`);
-  // tgtype : 8 = DELETE, 16 = UPDATE (déclencheur par ligne ou par instruction).
+  // « D » : désactivé ; « R » : actif seulement en réplication, donc jamais ici.
+  const active = (g: (typeof trig)[number]) => g.enabled !== "D" && g.enabled !== "R";
+  for (const g of trig) if (!active(g)) out.push(`${g.t} : garde « ${g.name} » désactivée`);
+  // tgtype : 8 = DELETE, 16 = UPDATE, 32 = TRUNCATE.
   for (const t of GUARDED_REGISTRIES) {
-    const mine = trig.filter((g) => g.t === t && g.enabled !== "D" && g.fn !== "altair_forbid_truncate");
-    if (!mine.some((g) => (g.type & 8) !== 0) && !mine.some((g) => (g.type & 16) !== 0))
-      out.push(`${t} : aucune garde active contre la modification ou la suppression`);
+    const mine = trig.filter((g) => g.t === t && active(g));
+    const missing = GUARD_EVENTS.filter(([bit]) => !mine.some((g) => (g.type & bit) !== 0)).map(([, name]) => name);
+    if (missing.length) out.push(`${t} : aucune garde active contre ${missing.join(" ni ")}`);
   }
   return out;
 }
@@ -215,7 +244,7 @@ export async function runDbGuard(
     const before = await rows<{ t: string; bytes: string }>(
       dbx,
       sql`
-      SELECT DISTINCT ON (table_name) table_name AS t, bytes FROM db_table_stats WHERE day <= ${weekDay}::date ORDER BY table_name, day DESC`,
+      SELECT DISTINCT ON (table_name) table_name AS t, bytes FROM db_table_stats WHERE day <= ${weekDay}::date AND day > ${weekDay}::date - ${STATS_GAP_DAYS}::int ORDER BY table_name, day DESC`,
     );
     warnings.push(
       ...growthWarnings(
@@ -226,6 +255,8 @@ export async function runDbGuard(
     await dbx.execute(
       sql`DELETE FROM db_table_stats WHERE day < ${isoDay(new Date(now.getTime() - STATS_KEEP_DAYS * DAY_MS))}::date`,
     );
+    // Après un échec, chaque passe recontrôle (toutes les 15 minutes) : les contrôles sont gardés aussi longtemps que les mesures.
+    await dbx.delete(G).where(lt(G.checkedAt, new Date(now.getTime() - STATS_KEEP_DAYS * DAY_MS)));
     const bytes = sizes.reduce((a, s) => a + Number(s.bytes), 0);
     await dbx.insert(G).values({
       checkedAt: now,
@@ -238,7 +269,7 @@ export async function runDbGuard(
     });
     if (problems.length)
       throw new Error(
-        `Garde de la base : ${pluriel(problems.length, "problème")} de cloisonnement : ${problems.slice(0, 5).join(" ; ")}`,
+        `Garde de la base : ${pluriel(problems.length, "problème")} à réparer : ${problems.slice(0, 5).join(" ; ")}`,
       );
     return { problems, warnings, tables: sizes.length };
   });
@@ -246,7 +277,7 @@ export async function runDbGuard(
 
 /** Ligne de la supervision de la plateforme : dernier contrôle de la nuit. */
 export async function dbGuardCheck(dbx: DB = defaultDb, now: Date = new Date()): Promise<Check> {
-  const label = "Cloisonnement et croissance de la base";
+  const label = "Cloisonnement, registres et croissance de la base";
   try {
     const [last] = await withoutTenant(async () =>
       dbx.select().from(schema.dbGuardRuns).orderBy(desc(schema.dbGuardRuns.checkedAt)).limit(1),
@@ -268,7 +299,7 @@ export async function dbGuardCheck(dbx: DB = defaultDb, now: Date = new Date()):
       code: "garde_base",
       label,
       status: "ok",
-      detail: `Cloisonnement intact sur toutes les tables, ${last.tables} tables mesurées.`,
+      detail: `Cloisonnement intact sur toutes les tables, registres protégés, ${last.tables} tables mesurées.`,
     };
   } catch {
     return { code: "garde_base", label, status: "inconnu", detail: "Contrôle illisible." };
@@ -287,8 +318,8 @@ export async function dbGuardOverview(userId: string, dbx: DB = defaultDb) {
           dbx,
           sql`
       SELECT s.table_name AS t, s.bytes,
-        (SELECT x.bytes FROM db_table_stats x WHERE x.table_name = s.table_name AND x.day <= s.day - 7 ORDER BY x.day DESC LIMIT 1) AS w,
-        (SELECT x.bytes FROM db_table_stats x WHERE x.table_name = s.table_name AND x.day <= s.day - 30 ORDER BY x.day DESC LIMIT 1) AS m
+        (SELECT x.bytes FROM db_table_stats x WHERE x.table_name = s.table_name AND x.day <= s.day - 7 AND x.day > s.day - 7 - ${STATS_GAP_DAYS}::int ORDER BY x.day DESC LIMIT 1) AS w,
+        (SELECT x.bytes FROM db_table_stats x WHERE x.table_name = s.table_name AND x.day <= s.day - 30 AND x.day > s.day - 30 - ${STATS_GAP_DAYS}::int ORDER BY x.day DESC LIMIT 1) AS m
       FROM db_table_stats s WHERE s.day = ${last}::date`,
         )
       : [];

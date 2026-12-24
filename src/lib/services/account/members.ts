@@ -257,6 +257,7 @@ export async function listMembers(ctx: AccessContext, dbx: DB = defaultDb) {
         .where(inArray(schema.membershipEstablishments.membershipId, ids))
     : [];
   const userIds = rows.map((r) => r.userId);
+  // Invitation jamais ouverte, encore valable ou non : l'écran dit « expirée, à renvoyer » (C07-064).
   const invites = userIds.length
     ? await dbx
         .select({ userId: schema.accountInvites.userId, expiresAt: sql<Date>`max(${schema.accountInvites.expiresAt})` })
@@ -266,7 +267,6 @@ export async function listMembers(ctx: AccessContext, dbx: DB = defaultDb) {
             inArray(schema.accountInvites.userId, userIds),
             eq(schema.accountInvites.organizationId, ctx.organizationId),
             isNull(schema.accountInvites.usedAt),
-            sql`${schema.accountInvites.expiresAt} > now()`,
           ),
         )
         .groupBy(schema.accountInvites.userId)
@@ -282,6 +282,11 @@ export async function listMembers(ctx: AccessContext, dbx: DB = defaultDb) {
         ).map((r) => r.userId),
       )
     : new Set<string>();
+  // `max()` rend un texte : remis en date pour l'écran.
+  const inviteUntil = (userId: string) => {
+    const at = invites.find((i) => i.userId === userId)?.expiresAt;
+    return at ? new Date(at) : null;
+  };
   return rows.map(({ createdBy, ...r }) => {
     const establishments = scopes.filter((s) => s.membershipId === r.id).map((s) => ({ id: s.id, name: s.name }));
     // Compte partagé créé ailleurs : sa dernière connexion et sa double authentification ne regardent pas cette organisation.
@@ -293,7 +298,7 @@ export async function listMembers(ctx: AccessContext, dbx: DB = defaultDb) {
       lastLoginAt: hidden ? null : r.lastLoginAt,
       disabledAt: hidden ? null : r.disabledAt,
       mfaAt: hidden ? null : r.mfaAt,
-      pendingInviteUntil: invites.find((i) => i.userId === r.userId)?.expiresAt ?? null,
+      inviteUntil: inviteUntil(r.userId),
       self: r.userId === ctx.userId,
       mfa: !hidden && !!r.mfaAt,
       hidden,

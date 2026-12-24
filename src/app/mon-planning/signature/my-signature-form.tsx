@@ -51,6 +51,8 @@ export function MySignatureForm({
         <Input
           id="my-ini"
           name="initials"
+          autoComplete="off"
+          autoCapitalize="characters"
           defaultValue={custom ? initials : ""}
           placeholder={autoInitials}
           maxLength={12}

@@ -142,7 +142,7 @@ export async function completeMyFile(ctx: AccessContext, input: z.input<typeof s
   if (!me) throw new TeamError("Votre compte n'est relié à aucune fiche salarié.");
   if (me.archivedAt) throw new TeamError("Votre fiche est close : adressez-vous à votre responsable.");
   const v = selfFillSchema.parse(input);
-  const wrong = contactInputError(v);
+  const wrong = contactInputError(v, { phone: me.phone });
   if (wrong) throw new TeamError(wrong);
   const set: Record<string, unknown> = {};
   const filled: string[] = [];

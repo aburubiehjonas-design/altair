@@ -21,6 +21,7 @@ import {
   orgConnection,
 } from "@/lib/services/marketing/google-connection";
 import { brokenPublishedReplies } from "@/lib/services/marketing/review-autopublish";
+import { googlePostQueue, isStoppedGooglePost } from "@/lib/services/marketing/google-posts";
 import { needsPerson } from "@/lib/services/marketing/reputation";
 import { listGroupBookings } from "@/lib/services/marketing/group-bookings";
 import { getMetaStatus, listPosts, pendingApprovalCount } from "@/lib/services/marketing/social";
@@ -172,6 +173,19 @@ export async function marketingToday(
 
   const failedAlert = social ? failedPostsAlert(await failedPosts(ctx, est.id, now, dbx), est.id) : null;
   if (failedAlert) alerts.push(failedAlert);
+
+  // Actualités Google arrêtées (tour 24) : elles expirent si personne ne les relance ou ne les corrige à temps. Un nouvel
+  // essai déjà prévu n'est pas annoncé.
+  const stuckPosts = reviewsOk ? (await googlePostQueue(ctx, [est.id], dbx)).filter(isStoppedGooglePost) : [];
+  if (stuckPosts.length)
+    alerts.push({
+      tone: "danger",
+      text: `${stuckPosts.length} actualité${stuckPosts.length > 1 ? "s" : ""} Google non partie${stuckPosts.length > 1 ? "s" : ""} : corriger ou relancer.`,
+      href:
+        stuckPosts.length === 1
+          ? `/reputation/actualites/${stuckPosts[0]!.id}`
+          : `/reputation/actualites?e=${est.id}#en-echec`,
+    });
 
   // Publicité en lecture (v0.639) : budget prévu dépassé ou presque, accès Meta en erreur ou bientôt expiré.
   const ads = social ? (await adsOverview(ctx, est.id, today, dbx, now)).meta : null;

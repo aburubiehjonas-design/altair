@@ -181,7 +181,7 @@ describe("une question, sa réponse", () => {
   it("« et sans les livraisons ? » après un CA parle toujours des ventes", async () => {
     const b = await poser("et sans les livraisons ?", (await poser("CA de novembre")).contexte);
     expect(b.sujet).toBe("ca");
-    expect(b.texte).toContain("je ne sais pas isoler « livraison »");
+    expect(b.texte).toContain("Je ne peux pas retirer « livraisons »");
   });
   it.each([
     ["mutuelle de l'équipe", "Mutuelle"],

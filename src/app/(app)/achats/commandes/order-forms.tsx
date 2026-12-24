@@ -469,6 +469,11 @@ export function OrderEditor({
             <span>Prix HT / unité</span>
             <span className="text-right">Montant HT</span>
           </div>
+          {!shown.length && (
+            <p className="px-3 py-4 text-sm text-muted" role="status">
+              {q ? `Aucun produit ne correspond à « ${q} ».` : "Aucune quantité saisie pour l'instant."}
+            </p>
+          )}
           <ul className="divide-y divide-border/60">
             {drawn.map((r) => {
               const v = values[r.itemId] ?? { amount: "", price: "" };

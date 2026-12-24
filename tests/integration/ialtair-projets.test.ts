@@ -5,6 +5,7 @@ import type { AccessContext, Permission } from "@/lib/auth/permissions";
 import { PACKS, viewOf } from "@/lib/modules/packs";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { createInvoice, createSupplier } from "@/lib/services/purchasing/purchases";
+import { createExpense, setDoubleCountDecision } from "@/lib/services/finance/expenses";
 import { saveBudgets } from "@/lib/services/purchasing/purchase-budgets";
 import { createShift } from "@/lib/services/team/planning";
 import { createEmployee } from "@/lib/services/team/team";
@@ -274,6 +275,53 @@ describe("achats", () => {
     const b = await un("quel est mon budget achats");
     expect(plat(b.texte)).toBe("0,00 € HT engagés sur 500,00 €. Aucun budget dépassé.");
     expect(b.tableau!.lignes).toHaveLength(1);
+  });
+  it("dit les marchandises notées en charges quand aucune facture détaillée ne les porte (C19-166)", async () => {
+    const charge = (category: "food" | "bank_fees", amountHt: string) =>
+      createExpense(B.ctx, {
+        establishmentId: estB,
+        category,
+        label: "Fictif",
+        periodStart: "2026-10-01",
+        periodEnd: "2026-10-31",
+        amountHt,
+        vatRate: "0",
+        dataStatus: "real_unvalidated",
+      });
+    const food = await charge("food", "3100");
+    await charge("bank_fees", "62");
+    const b = await un("combien d'achats en octobre ?", B.ctx);
+    expect(plat(b.texte)).toBe(
+      "3 100,00 € HT de marchandises dans vos charges. Aucune facture d'achat détaillée dans ALTAIR sur cette période.",
+    );
+    expect(b.certitude).toBe("partielle");
+    expect(b.liens![0]!.href).toContain("/finance/charges");
+    // Sans le droit de voir la finance, le montant des charges ne sort pas.
+    const sans = await un("combien d'achats en octobre ?", {
+      ...B.ctx,
+      role: "staff",
+      permissions: new Set<Permission>(["purchases.view"]),
+    });
+    expect(sans.texte).toBe("Aucune facture d'achat sur cette période.");
+    // Une facture détaillée en plus d'une charge gardée : les deux montants sont dits.
+    const s = (await createSupplier(B.ctx, { name: "Maraîcher Fictif" })).id;
+    await createInvoice(B.ctx, {
+      establishmentId: estB,
+      supplierId: s,
+      invoiceNumber: "OCT1",
+      invoiceDate: "2026-10-12",
+      lines: [
+        { label: "Tomates", quantity: "10", unit: "kg", unitPriceHt: "10", vatRate: "5,5", category: "food" },
+      ] as never,
+    });
+    await setDoubleCountDecision(B.ctx, { id: food.id, decision: "keep" });
+    const deux = await un("combien d'achats en octobre ?", B.ctx);
+    expect(plat(deux.texte)).toContain("100,00 € HT d'achats en 1 facture");
+    expect(plat(deux.points!.join(" "))).toMatch(/Vos charges comptent 3 [12]00,00 € HT de marchandises/);
+    // C19-165 : la charge est donnée à part, la réponse ne dit plus qu'elle ne sait pas l'isoler.
+    const frais = await un("combien de frais bancaires en octobre ?", B.ctx);
+    expect(plat(frais.texte)).toContain("62,00 € HT");
+    expect(frais.texte).not.toContain("je ne sais pas isoler");
   });
   it("trouve le produit qui a baissé, la boucherie sous le nom du boucher, et la liste des fournisseurs", async () => {
     const b = await un("quels produits ont baissé");
