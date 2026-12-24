@@ -9,6 +9,7 @@ import {
   type PresenceProof,
   type PresenceSignature,
 } from "@/lib/services/team/presence-sheet";
+import { CLOCK_KIND_LABEL } from "@/lib/team/clock";
 import { absenceLabel, fmtHours } from "@/lib/team/planning";
 import { gridStyle } from "@/lib/team/planning-month-pdf";
 import type { MonthCellData } from "./month-rows";
@@ -23,6 +24,7 @@ export const PROOF_DOT: Record<PresenceProof, string> = {
   pointe: "bg-accent",
   valide: "bg-accent",
   absent: "bg-ko-bright",
+  a_valider: "bg-rust",
   manquant: "bg-ko-bright",
   a_venir: "bg-stone",
   absence: "",
@@ -150,7 +152,18 @@ export function DayContent({ d, proof }: { d: PresenceDay; proof: boolean }) {
       {(d.proof === "manquant" || d.proof === "absent") && (
         <p className="font-semibold text-ko-bright">{PROOF_LABELS[d.proof]}</p>
       )}
+      <PendingPunches d={d} />
     </>
+  );
+}
+
+/** Pointages faits hors ligne, encore à accepter dans l'Émargement. */
+export function PendingPunches({ d }: { d: PresenceDay }) {
+  if (!d.pending.length) return null;
+  return (
+    <p className="font-semibold text-rust" data-presence-pending={d.pending.length}>
+      À valider : {d.pending.map((x) => `${CLOCK_KIND_LABEL[x.kind].toLowerCase()} ${x.time}`).join(", ")}
+    </p>
   );
 }
 
@@ -188,18 +201,23 @@ export function Punch({ p, proof }: { p: PresencePunch | null; proof: boolean })
 
 export function ProofBadge({ d }: { d: PresenceDay }) {
   return (
-    <span
-      className={cn(
-        "inline-flex items-center gap-1.5 font-semibold",
-        d.proof === "emarge"
-          ? "text-ok"
-          : d.proof === "manquant" || d.proof === "absent"
-            ? "text-ko-bright"
-            : "text-fg",
-      )}
-    >
-      {PROOF_DOT[d.proof] && <span className={cn("h-2 w-2 rounded-full", PROOF_DOT[d.proof])} aria-hidden />}
-      {PROOF_LABELS[d.proof]}
-    </span>
+    <>
+      <span
+        className={cn(
+          "inline-flex items-center gap-1.5 font-semibold",
+          d.proof === "emarge"
+            ? "text-ok"
+            : d.proof === "manquant" || d.proof === "absent"
+              ? "text-ko-bright"
+              : d.proof === "a_valider"
+                ? "text-rust"
+                : "text-fg",
+        )}
+      >
+        {PROOF_DOT[d.proof] && <span className={cn("h-2 w-2 rounded-full", PROOF_DOT[d.proof])} aria-hidden />}
+        {PROOF_LABELS[d.proof]}
+      </span>
+      <PendingPunches d={d} />
+    </>
   );
 }
