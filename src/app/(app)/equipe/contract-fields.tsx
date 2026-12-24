@@ -279,7 +279,12 @@ export function ContractFields({
       ) : (
         <>
           <div>
-            <Label htmlFor={`${prefix}k-level`}>Niveau HCR</Label>
+            <Label
+              htmlFor={`${prefix}k-level`}
+              aide="La place du poste dans la grille des hôtels, cafés et restaurants, de 1 à 5. Avec l'échelon, elle fixe le salaire minimum."
+            >
+              Niveau HCR
+            </Label>
             <Select
               id={`${prefix}k-level`}
               name={prefix + "level"}
@@ -293,7 +298,12 @@ export function ContractFields({
             </Select>
           </div>
           <div>
-            <Label htmlFor={`${prefix}k-step`}>Échelon</Label>
+            <Label
+              htmlFor={`${prefix}k-step`}
+              aide="L'expérience dans le niveau, de 1 à 3. Le bulletin de paie l'indique à côté du niveau."
+            >
+              Échelon
+            </Label>
             <Select
               id={`${prefix}k-step`}
               name={prefix + "step"}
@@ -467,7 +477,12 @@ export function RectifyPositionFields({
       ) : (
         <>
           <div>
-            <Label htmlFor="r-level">Niveau HCR</Label>
+            <Label
+              htmlFor="r-level"
+              aide="La place du poste dans la grille des hôtels, cafés et restaurants, de 1 à 5. Avec l'échelon, elle fixe le salaire minimum."
+            >
+              Niveau HCR
+            </Label>
             <Select
               id="r-level"
               name="level"
@@ -483,7 +498,12 @@ export function RectifyPositionFields({
             </Select>
           </div>
           <div>
-            <Label htmlFor="r-step">Échelon</Label>
+            <Label
+              htmlFor="r-step"
+              aide="L'expérience dans le niveau, de 1 à 3. Le bulletin de paie l'indique à côté du niveau."
+            >
+              Échelon
+            </Label>
             <Select id="r-step" name="step" value={cls.step} onChange={(e) => setCls({ ...cls, step: e.target.value })}>
               <option value="">—</option>
               {HCR_STEPS.map((l) => (

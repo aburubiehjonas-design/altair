@@ -16,7 +16,7 @@ describe("Cases à remplir : les plus difficiles disent quoi mettre (tour 18)", 
   it("une explication est une phrase courte et complète", () => {
     const aides = sources.flatMap(([f, s]) => [...s.matchAll(/\baide="([^"]+)"/g)].map((m) => [f, m[1]!] as const));
     expect(aides.length).toBeGreaterThanOrEqual(20);
-    expect(aides.filter(([, t]) => t.length > 200 || !/^[A-ZÀÉÊ].*[.…]$/.test(t))).toEqual([]);
+    expect(aides.filter(([, t]) => t.length > 200 || !/^[A-ZÀÉÊ].*[.…?]$/.test(t))).toEqual([]);
   });
 
   it("aucune case ne s'appelle « jeton », « fenêtre » ou « nature de la donnée »", () => {

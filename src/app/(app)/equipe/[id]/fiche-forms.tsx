@@ -178,11 +178,21 @@ export function CoverageForm({
             <Input id="cov-insurer" name="insurer" maxLength={120} placeholder="Nom de l'organisme" />
           </div>
           <div>
-            <Label htmlFor="cov-er">Part employeur (€ / mois)</Label>
+            <Label
+              htmlFor="cov-er"
+              aide="Ce que le restaurant paie chaque mois pour la mutuelle de ce salarié. Le montant est sur le bulletin de paie."
+            >
+              Part employeur (€ / mois)
+            </Label>
             <Input id="cov-er" name="employerShare" inputMode="decimal" />
           </div>
           <div>
-            <Label htmlFor="cov-ee">Part salarié (€ / mois)</Label>
+            <Label
+              htmlFor="cov-ee"
+              aide="Ce qui est retiré chaque mois du salaire pour la mutuelle. Le montant est sur le bulletin de paie."
+            >
+              Part salarié (€ / mois)
+            </Label>
             <Input id="cov-ee" name="employeeShare" inputMode="decimal" />
           </div>
         </div>
