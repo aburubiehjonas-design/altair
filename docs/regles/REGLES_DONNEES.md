@@ -122,3 +122,6 @@ Sur une seule table sans jointure, Drizzle retire le nom de la table des colonne
 - Une tâche qui passe sur plusieurs restaurants les traite avec `chacun` (`src/lib/ops/chacun.ts`) : un échec n'arrête pas les
   suivants, et `conclure()` le signale à la supervision. Jamais de `catch` qui se contente d'avaler l'erreur.
 - Une colonne « déjà prévenu » ou « déjà envoyé » s'écrit dans la même transaction que la notification ou l'e-mail mis en file.
+- Une boucle qui a déjà son `catch` y appelle `suite.rater(quoi, e)`, puis `suite.conclure()` à la fin.
+- Une étape du planificateur qui ne tourne qu'une fois par jour porte `quotidienne: true` et rend `true` quand elle a tourné : son échec
+  sonne tout de suite (C12-028). Sans cela la cloche attend un second échec qui ne viendra pas.

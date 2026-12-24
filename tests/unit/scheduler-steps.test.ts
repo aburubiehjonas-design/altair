@@ -46,6 +46,25 @@ describe("planificateur : étapes isolées", () => {
     expect(String(log.error.mock.calls[0]![0])).toMatch(/« HACCP » en échec/);
   });
 
+  it("une tâche du jour dit si elle a vraiment tourné, son échec est marqué (C12-028)", async () => {
+    const r = await runSchedulerSteps(
+      [
+        { name: "faite", quotidienne: true, run: async () => true },
+        { name: "pas encore l'heure", quotidienne: true, run: async () => false },
+        {
+          name: "ratée",
+          quotidienne: true,
+          run: async () => {
+            throw new Error("panne fictive");
+          },
+        },
+      ],
+      { error: vi.fn(), warn: vi.fn() },
+    );
+    expect(r.dailyDone).toEqual(["faite"]);
+    expect(r.failed).toEqual([{ name: "ratée", error: "panne fictive", quotidienne: true }]);
+  });
+
   it("toutes les étapes de la passe ont un nom unique", async () => {
     const { schedulerSteps } = await import("@/lib/scheduler");
     const names = schedulerSteps(new Date()).map((s) => s.name);

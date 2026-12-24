@@ -7,6 +7,7 @@ import { DomainError } from "@/lib/errors";
 import { saveEquipment, type EquipmentInput } from "@/lib/services/haccp/haccp";
 import { saveEquipmentDetails } from "@/lib/services/compliance/maintenance";
 import type { FormState } from "@/components/ui/action-form";
+import { changedByOther } from "@/lib/services/core/edit-conflict";
 import { asForm } from "@/lib/web/action-args";
 import { uneSeuleFois } from "@/lib/web/une-seule-fois";
 
@@ -45,6 +46,12 @@ export async function saveSheetAction(_p: FormState, f: FormData): Promise<FormS
   f = asForm(f);
   const s = await requirePage("maintenance.manage");
   try {
+    const other = await changedByOther(
+      s.ctx,
+      { entityType: "equipment", entityId: str(f, "id"), action: "equipment.details" },
+      f,
+    );
+    if (other) return { status: "error", message: other };
     await saveEquipmentDetails(s.ctx, str(f, "id"), {
       serviceEveryMonths: str(f, "serviceEveryMonths"),
       servicePartner: str(f, "servicePartner"),
