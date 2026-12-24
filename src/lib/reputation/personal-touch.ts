@@ -165,6 +165,14 @@ const NEGATIVE = [
   "regret",
   "helas",
   "malheureusement",
+  "bemol",
+  "deception",
+  "catastrophique",
+  "infect",
+  "infecte",
+  "immangeable",
+  "minuscule",
+  "minuscules",
   "bad",
   "slow",
   "cold",
@@ -214,6 +222,12 @@ const POSITIVE = [
   "recommande",
   "bravo",
   "magnifique",
+  "joli",
+  "jolie",
+  "beau",
+  "belle",
+  "charmant",
+  "charmante",
   "savoureux",
   "savoureuse",
   "incroyable",
@@ -249,6 +263,9 @@ const POSITIVE_PHRASES = [
   " pas attendu ",
   " sans attendre ",
   " no wait ",
+  " aucun bemol ",
+  " sans bemol ",
+  " pas de bemol ",
 ];
 /** Excès et manques : un vrai reproche, même dans un avis de 4 ou 5 étoiles. */
 const NEGATIVE_PHRASES = [
@@ -295,10 +312,17 @@ export function reviewPlain(s: string): string {
 const has = (p: string, words: readonly string[]) => words.some((w) => p.includes(` ${w} `));
 const count = (p: string, words: readonly string[]) => words.filter((w) => p.includes(` ${w} `)).length;
 
-/** Passages de l'avis : phrases, coupées aussi sur « mais » / « but » (« plats délicieux mais service lent »). */
+/**
+ * Passages de l'avis : phrases, coupées aussi sur « mais » / « but » (« plats délicieux mais service lent ») et avant
+ * « seul bémol », « dommage », « malheureusement » (« très bon repas, seul bémol le bruit »).
+ */
 function clauses(text: string): string[] {
   return text
-    .split(/[.!?;\n]+|\s(?:mais|but|par contre|cependant|however)\s/i)
+    .normalize("NFC")
+    .replace(/(?<!\p{L})dommage,? (?:car|parce qu(?:e |['’]))/giu, " ; ")
+    .split(
+      /[.!?;\n]+|\s(?:mais|but|par contre|cependant|however)\s|(?<!(?:pas de|aucun|sans|zéro)\s)(?<!\p{L})(?=(?:(?:seul|petit|unique)\s+)*b[ée]mol(?!\p{L})|(?:dommage|hélas|malheureusement)(?!\p{L}))/iu,
+    )
     .map((c) => c.trim())
     .filter(Boolean);
 }
@@ -323,19 +347,46 @@ function feelOf(p: string, rating: number): "good" | "bad" | null {
   return rating <= 2 ? "bad" : null;
 }
 
+/** « Long comptoir en zinc », « froid dehors mais chaleureux dedans » : ni attente, ni plat froid. */
+const WAITING =
+  / (?:service|attente|attendu|attendre|temps|delai|commande|servis?|trop|tres|peu|minutes?|heures?|plats?) /;
+const COLD_WEATHER = / (?:dehors|exterieur|hiver|terrasse|salle|faisait|fait) /;
+const COLD_FOOD = / (?:plats?|viande|poisson|cuisine|assiettes?|repas|entrees?|desserts?|servie?s?) /;
+function withoutFalseFriends(p: string, rating: number): string {
+  let out = p;
+  if (rating >= 4 && !WAITING.test(out)) out = out.replace(/ long(?:ue)? /g, " ");
+  if (COLD_WEATHER.test(out) && !COLD_FOOD.test(out)) out = out.replace(/ froide? /g, " ");
+  return out;
+}
+/** On ne remercie pour la rapidité que si le client en parle : « un peu d'attente » n'est pas un compliment. */
+const FAST = / (?:rapides?|rapidement|rapidite|vite|prompt|promptly|fast|quick|quickly) /;
+const NO_WAIT = / (?:pas|sans|aucune|no|peu) (?:d )?(?:attente|attendu|attendre|wait) /;
+const SOME_WAIT = / un peu (?:trop )?(?:d attente|attendu|long|longue|lent|lente) /;
+const EASY = / (?:facile|facilement|simple|pratique|easy) /;
+const QUIET = / (?:sans|pas de|peu de|aucun) bruit /;
+const PLEASANT_PLACE = THEME_WORDS.ambiance.filter((w) => !["bruit", "bruyant", "bruyante", "noisy"].includes(w));
+function reallyPraised(t: ReviewTheme, p: string): boolean {
+  if (t === "attente") return !SOME_WAIT.test(p) && (FAST.test(p) || NO_WAIT.test(p) || NOT_BAD.test(p));
+  if (t === "reservation") return EASY.test(p);
+  if (t === "ambiance") return has(p, PLEASANT_PLACE) || QUIET.test(p) || NOT_BAD.test(p);
+  return true;
+}
+
 /** Ce que le client a aimé et regretté, thème par thème. */
 export function reviewFeel(text: string | null, rating: number): ReviewFeel {
   const praised = new Set<ReviewTheme>(),
     regretted = new Set<ReviewTheme>();
   if (!text?.trim()) return { praised: [], regretted: [] };
   for (const c of clauses(text)) {
-    const p = reviewPlain(c);
+    const p = withoutFalseFriends(reviewPlain(c), rating);
     const themes = (Object.keys(THEME_WORDS) as ReviewTheme[]).filter((t) => has(p, THEME_WORDS[t]));
     if (!themes.length) continue;
     const feel = feelOf(p, rating);
     for (const t of themes) {
-      if (feel === "good") praised.add(t);
-      else if (feel === "bad") regretted.add(t);
+      if (t === "attente" && SOME_WAIT.test(p)) regretted.add(t);
+      else if (feel === "good") {
+        if (reallyPraised(t, p)) praised.add(t);
+      } else if (feel === "bad") regretted.add(t);
     }
   }
   for (const t of regretted) praised.delete(t);
@@ -372,7 +423,7 @@ export function personalTouch(r: { rating: number; text: string | null }, lang: 
         ? pick(
             [
               `We are delighted you enjoyed ${x}.`,
-              `Thank you for your kind words about ${x}: the whole team will be happy to read them.`,
+              `Your comments about ${x} mean a lot to us.`,
               `It means a lot that ${x} stood out for you.`,
             ],
             seed,
@@ -380,7 +431,7 @@ export function personalTouch(r: { rating: number; text: string | null }, lang: 
         : pick(
             [
               `Nous sommes ravis que ${x} vous ${plural ? "aient" : "ait"} plu.`,
-              `Merci pour vos mots sur ${x} : toute l'équipe sera heureuse de les lire.`,
+              `Vos mots sur ${x} nous touchent beaucoup.`,
               `Cela nous fait très plaisir que vous ayez apprécié ${x}.`,
             ],
             seed,

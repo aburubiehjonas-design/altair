@@ -219,6 +219,12 @@ export async function savePurchaseControlAction(_p: FormState, f: FormData): Pro
 export async function saveOfferAction(_p: FormState, f: FormData): Promise<FormState> {
   f = asForm(f);
   const s = await requirePage("purchases.manage");
+  const autre = await changedByOther(
+    s.ctx,
+    { entityType: "supplier_offer", entityId: String(f.get("id") ?? ""), action: "supplier_offer.update" },
+    f,
+  );
+  if (autre) return { status: "error", message: autre };
   const keys = [
     "id",
     "itemId",

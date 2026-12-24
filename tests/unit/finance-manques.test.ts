@@ -1,6 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { unzipSync, strFromU8 } from "fflate";
-import { attainmentPct, isLoanAccount, loansFromBalance, yearGoal, type Figure, type ProfitLine } from "@/lib/finance";
+import {
+  attainmentPct,
+  chargesWithoutSales,
+  isLoanAccount,
+  loansFromBalance,
+  yearGoal,
+  type Figure,
+  type ProfitLine,
+} from "@/lib/finance";
 import { buildMoneyExport } from "@/lib/services/finance/money-export";
 import { renderExportPdf } from "@/lib/purchasing/mercuriale-export";
 import { xlsxDoc } from "@/lib/reports/xlsx";
@@ -169,6 +177,26 @@ describe("export de Mon argent (C19-015)", () => {
     expect(buildMoneyExport(data, { ...opts, salesNote })!.note).toContain(salesNote);
     const books = { ...data, years: [{ ...data.years[0]!, revenueFromBooks: true }] } as unknown as MyMoney;
     expect(buildMoneyExport(books, { ...opts, salesNote })!.note).toBeNull();
+  });
+
+  it("jour sans vente : ses charges, comptées dans le total seulement, sont dites (C19-148)", () => {
+    const closed = {
+      ...data,
+      breakdown: {
+        ...data.breakdown!,
+        rows: [
+          data.breakdown!.rows[0]!,
+          day("2026-12-02", line(null, null, "350.5", "100.25", null), null),
+          day("2026-12-03", line(null, null, null, "0", null), null),
+        ],
+      },
+    } as unknown as MyMoney;
+    const note = buildMoneyExport(closed, { scopeName: "x", today: "2026-12-23", granularity: "day" })!.note!;
+    expect(note.replace(/\s/g, " ")).toBe("1 jour sans vente : 450,75 € de charges, comptées dans le total seulement.");
+    expect(table.note).toBeNull();
+    const { rows, total } = closed.breakdown!;
+    expect(chargesWithoutSales(rows, total.line, "month")).toMatch(/^1 mois sans vente/);
+    expect(chargesWithoutSales(rows, line(null, null, null, "1", null), "day")).toBeNull();
   });
 
   it("détail par heure : les ventes sans heure ont leur ligne, la somme fait la journée (C19-109)", () => {

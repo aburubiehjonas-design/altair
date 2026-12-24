@@ -15,7 +15,7 @@ import { resolveEstablishmentScope } from "@/lib/services/core/scope";
 import { listEstablishments } from "@/lib/services/account/structure";
 import { serviceDay } from "@/lib/haccp/service-time";
 import { parseScope, todayParis } from "@/lib/web/scope";
-import { csvCell as cell, csvNum as num, EXPORT_MAX_ROWS, exportCutLine } from "@/lib/web/csv";
+import { csvCell as cell, csvNum as num, EXPORT_MAX_ROWS, exportCutLine, fileScope } from "@/lib/web/csv";
 
 /** Export CSV : une ligne par température relevée (une seule pour une réception sans température), avec les informations de la livraison. */
 export async function GET(req: Request) {
@@ -110,7 +110,11 @@ export async function GET(req: Request) {
     return new Response("Accès refusé", { status: 403 });
   }
   const body = "﻿" + [head.join(";"), ...out].join("\r\n");
-  const fileName = `altair-controles-reception-${scope.period.from}-${scope.period.to}-${todayParis()}.csv`;
+  const lieu = fileScope(
+    scope.selection,
+    ests.map((e) => e.e),
+  );
+  const fileName = `altair-controles-reception-${lieu}-${scope.period.from}-${scope.period.to}-${todayParis()}.csv`;
   // Journal des fichiers générés (TRA-005) : inscrit avant de remettre le fichier.
   await logGeneratedDownload(s.ctx, {
     permission: "haccp.view",

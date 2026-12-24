@@ -1,5 +1,4 @@
 import Link from "next/link";
-import { ChevronLeft } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { mySignatures } from "@/lib/services/team/signatures";
 import { myAutoInitials, mySignatureOnFile } from "@/lib/services/team/planning-signatures";
@@ -8,6 +7,7 @@ import { ActionForm } from "@/components/ui/action-form";
 import { signWithMySignatureAction } from "../actions";
 import { MySignatureForm } from "./my-signature-form";
 import { NotLinked } from "@/components/team/my-space/not-linked";
+import { BackLink } from "@/components/team/my-space/back-link";
 
 export const metadata = { title: "Ma signature" };
 const card = "rounded-2xl border border-border bg-surface px-4 py-4 shadow-xs";
@@ -29,13 +29,7 @@ export default async function MySignaturePage() {
   const toSign = signatures.filter((x) => x.status === "en_attente" && x.expiresAt > new Date());
   return (
     <>
-      <Link
-        href="/mon-planning/moi"
-        className="-mt-3 inline-flex min-h-11 items-center gap-1 pr-3 text-sm font-medium text-muted hover:text-fg"
-      >
-        <ChevronLeft className="h-4 w-4" aria-hidden />
-        Moi
-      </Link>
+      <BackLink href="/mon-planning/moi">Moi</BackLink>
       <h1 className="text-h3 font-bold tracking-[-0.02em] text-fg">Ma signature</h1>
       <p className="mb-4 text-sm text-muted">
         Tracée une fois, elle sert au planning et à tous vos documents (contrats, avenants…).

@@ -242,7 +242,13 @@ export default async function parcours({ step, shot, loginAs, owner }) {
     await owner.page.goto(BASE + "/finance/budget");
     const vs = owner.page.locator("[data-budget-vs-actual]");
     await vs.getByText(/Budget et réalisé/).waitFor();
-    assert.match(await vs.locator('[data-budget-line="revenueHt"] [data-gap]').innerText(), /% de l'objectif/);
+    // Le 1er du mois, aucune journée n'est terminée : la page l'annonce et ne compare pas encore.
+    const first = new Date().toLocaleDateString("en-CA", { timeZone: "Europe/Paris" }).endsWith("-01");
+    if (first) await vs.getByText("la comparaison démarre demain").waitFor();
+    assert.match(
+      await vs.locator('[data-budget-line="revenueHt"] [data-gap]').innerText(),
+      first ? /^—$/ : /% de l'objectif/,
+    );
     await pickFilter(owner.page, "#b-e", { label: "Brasserie Démo" }, /e=/);
     const month = new Date().toISOString().slice(0, 7);
     const box = owner.page.locator(`[data-budget-month="${month}"]`);

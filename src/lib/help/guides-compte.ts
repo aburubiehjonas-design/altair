@@ -353,7 +353,7 @@ export const COMPTE_GUIDES: readonly HelpGuide[] = [
     href: "/equipe/emails",
     open: "Boîte d'envoi",
     needs: ["team.view", "connect.manage"],
-    words: ["gmail", "e-mail", "expéditeur", "envoi", "boîte mail", "signature"],
+    words: ["relier gmail pour envoyer", "gmail", "e-mail", "expéditeur", "envoi", "boîte mail", "signature"],
     pages: ["/administration/connexions"],
   },
   {
@@ -576,6 +576,21 @@ export const COMPTE_GUIDES: readonly HelpGuide[] = [
       "notification en congé",
       "rappels pendant mes congés",
     ],
+  },
+  {
+    slug: "personnaliser-laccueil",
+    area: "reglages",
+    title: "Choisir ce que montre votre accueil",
+    steps: [
+      "En haut de l'accueil, touchez « Personnaliser ».",
+      "Décochez ce que vous ne voulez plus voir, par exemple « Mise en place ».",
+      "Touchez « Enregistrer ».",
+    ],
+    tip: "Ce choix est pour vous seulement. « À faire » reste toujours affiché.",
+    href: "/",
+    open: "Accueil",
+    needs: [],
+    words: ["personnaliser l'accueil", "masquer mise en place", "cacher un bloc", "enlever de l'accueil", "accueil"],
   },
 ];
 
@@ -814,6 +829,8 @@ export const SALARIE_GUIDES: readonly HelpGuide[] = [
     open: "Mes heures",
     needs: ["self.view"],
     words: [
+      "mes heures du mois",
+      "bande d'heures",
       "heures",
       "combien d'heures",
       "congés restants",
@@ -840,6 +857,9 @@ export const SALARIE_GUIDES: readonly HelpGuide[] = [
     open: "Pointer",
     needs: ["self.view"],
     words: [
+      "position introuvable",
+      "pointer sans réseau",
+      "se reconnecter pour pointer",
       "pointer depuis mon téléphone",
       "badger avec mon téléphone",
       "mon badge",
@@ -1027,6 +1047,7 @@ export const SALARIE_GUIDES: readonly HelpGuide[] = [
     open: "Documents",
     needs: ["self.view"],
     words: [
+      "retirer un document signé",
       "mauvaise photo",
       "mauvais fichier",
       "retirer mon document",

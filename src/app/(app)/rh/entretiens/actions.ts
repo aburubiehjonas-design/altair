@@ -1,4 +1,5 @@
 "use server";
+import { changedByOther } from "@/lib/services/core/edit-conflict";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { ZodError } from "zod";
@@ -114,6 +115,12 @@ export async function interviewSheetAction(_p: FormState, f: FormData): Promise<
   const id = str(f, "id");
   return run(
     async (ctx) => {
+      const autre = await changedByOther(
+        ctx,
+        { entityType: "employee_review", entityId: id, action: "review.sheet.save" },
+        f,
+      );
+      if (autre) throw new TalentError(autre);
       if (str(f, "intent") !== "sign") {
         await saveReviewSheet(ctx, id, sheetOf(f));
         return "Fiche enregistrée (pas encore signée).";

@@ -1,3 +1,4 @@
+import { fileSlug } from "@/lib/web/csv";
 import { readForm } from "@/lib/web/read-form";
 import { clientIpFrom } from "@/lib/web/request-ip";
 import { HaccpError } from "@/lib/haccp/errors";
@@ -17,14 +18,6 @@ const text = (body: string, status: number) =>
       "Referrer-Policy": "no-referrer",
     },
   });
-const slug = (s: string) =>
-  s
-    .normalize("NFD")
-    .replace(/[̀-ͯ]/g, "")
-    .replace(/[^a-zA-Z0-9]+/g, "-")
-    .replace(/^-|-$/g, "")
-    .toLowerCase();
-
 /** Dossier HACCP scellé de l'accès contrôleur, demandé en POST pour que le jeton n'apparaisse jamais dans une URL. */
 export async function POST(req: Request) {
   const ip = clientIpFrom(req.headers.get("x-forwarded-for")) ?? null;
@@ -35,7 +28,7 @@ export async function POST(req: Request) {
     return new Response(new Uint8Array(d.bytes), {
       headers: {
         "Content-Type": "application/pdf",
-        "Content-Disposition": `attachment; filename="dossier-haccp-${slug(d.establishmentName)}-${todayParis()}.pdf"`,
+        "Content-Disposition": `attachment; filename="dossier-haccp-${fileSlug(d.establishmentName)}-${todayParis()}.pdf"`,
         "Cache-Control": "private, no-store",
         "X-Content-Type-Options": "nosniff",
         "Referrer-Policy": "no-referrer",

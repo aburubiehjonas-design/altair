@@ -1,3 +1,4 @@
+import { pourquoiManque } from "@/lib/help/manques";
 import { PhoneTable } from "@/components/ui/phone-table";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -29,7 +30,7 @@ function V({ f }: { f: Figure }) {
   const title = [f.formula, ...f.warnings].join(" · ");
   if (f.value === null)
     return (
-      <span className="text-xs text-muted" title={title} data-figure={f.key}>
+      <span data-manque={pourquoiManque(f)} className="text-xs text-muted" title={title} data-figure={f.key}>
         Donnée manquante
       </span>
     );

@@ -14,7 +14,7 @@ import type { PgUpdateSetSource } from "drizzle-orm/pg-core";
 import { connexionInchangee } from "@/lib/services/core/sync-journal";
 import { estAdresseMail } from "@/lib/format/adresse-mail";
 import { PHOTO_LIBRARY_MAX } from "@/lib/social/photo-order";
-import { randomBytes } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import { and, asc, desc, eq, exists, gte, inArray, isNotNull, isNull, lte, lt, ne, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
@@ -71,6 +71,8 @@ import {
   publishFacebookVideo,
   publishInstagram,
   publishInstagramReel,
+  REEL_EXPIRE,
+  REEL_ILLISIBLE,
   readPageInfo,
   readPageRatings,
   updatePageInfo,
@@ -108,6 +110,8 @@ const isUuid = (v: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-
 const newToken = () => randomBytes(24).toString("base64url");
 /** Conteneur d'un reel Instagram en préparation, gardé dans `external` entre deux passages (v0.637). */
 const REEL_CONTAINER = "instagram_reel_container";
+/** Légende du conteneur : Instagram la garde telle quelle, une correction faite ensuite n'y entre jamais (C12-059). */
+const empreinte = (legende: string) => createHash("sha256").update(legende).digest("hex").slice(0, 16);
 /**
  * Réseau en cours d'envoi, noté avant l'appel à Meta (C12-051) : si le serveur s'arrête avant la réponse (mise à jour du
  * site, coupure), la publication est peut-être en ligne. Elle n'est alors jamais renvoyée seule : la personne vérifie.
@@ -2238,16 +2242,24 @@ export async function runSocialPublisher(
       try {
         if (reel && n === "instagram") {
           // Reel : Instagram prépare la vidéo ; conteneur gardé pour le passage suivant s'il n'est pas prêt.
+          const deja = external[REEL_CONTAINER];
+          const autreCompte = !!deja?.compte && deja.compte !== conn.igUserId;
           const r = await publishInstagramReel(
             conn,
             videoUrl,
             p.caption,
-            external[REEL_CONTAINER]?.id ?? null,
+            deja && !autreCompte
+              ? { id: deja.id, perime: !!deja.legende && deja.legende !== empreinte(p.caption) }
+              : null,
             fetcher,
             publishWait,
           );
           if ("pending" in r) {
-            external[REEL_CONTAINER] = { id: r.pending };
+            external[REEL_CONTAINER] = {
+              id: r.pending,
+              legende: empreinte(p.caption),
+              ...(conn.igUserId ? { compte: conn.igUserId } : {}),
+            };
             pending = true;
           } else {
             external[n] = r;
@@ -2266,6 +2278,8 @@ export async function runSocialPublisher(
         if (!(e instanceof MetaError)) console.error("[réseaux sociaux] publication", p.id, e);
         errors.push(`${reseau} : ${me.message}`);
         retryable ||= me.retryable;
+        // Vidéo refusée ou expirée : relire le même conteneur échouerait toujours, le prochain essai en prépare un autre.
+        if ([REEL_EXPIRE, REEL_ILLISIBLE].includes(me.message)) delete external[REEL_CONTAINER];
         if (me.message === UNCERTAIN) external[doute(n)] = { id: n, at: new Date().toISOString() };
       }
     }

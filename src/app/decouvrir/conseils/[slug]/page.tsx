@@ -83,8 +83,8 @@ export default async function ConseilPage({ params }: Props) {
         </div>
         <div className="mx-auto mt-3 max-w-3xl space-y-12">
           <p className="text-sm text-muted">
-            Sources relues le {dayFr(c.checkedOn)}. Ces repères informent : ils ne remplacent ni les textes officiels ni
-            l&apos;avis d&apos;un professionnel.
+            Sources relues le {dayFr(c.checkedOn)}. Ces repères informent&nbsp;: ils ne remplacent ni les textes
+            officiels ni l&apos;avis d&apos;un professionnel.
           </p>
           {c.sections.map((s) => (
             <section key={s.h2}>

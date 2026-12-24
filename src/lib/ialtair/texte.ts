@@ -12,6 +12,24 @@ const ABREGES: Record<string, string> = {
   ajd: "aujourd hui",
   aujourdhui: "aujourd hui",
   sem: "semaine",
+  aprem: "apres midi",
+  dern: "dernier",
+  ya: "il y a",
+  yaura: "il y aura",
+  kombien: "combien",
+  dem: "demain",
+  st: "saint",
+  ste: "sainte",
+  previ: "prevision",
+  previs: "previsions",
+  treso: "tresorerie",
+  ms: "masse salariale",
+  benef: "benefice",
+  benefs: "benefices",
+  renta: "rentabilite",
+  fe: "fait",
+  trim: "trimestre",
+  ytd: "depuis le debut de l annee",
   resto: "restaurant",
   cb: "carte bancaire",
   qd: "quand",
@@ -34,16 +52,115 @@ const ABREGES: Record<string, string> = {
   chifre: "chiffre",
 };
 
+const MOIS_ECRITS = "janvier fevrier mars avril mai juin juillet aout septembre octobre novembre decembre".split(" ");
+const moisNumero = (n: string) => MOIS_ECRITS[Number(n) - 1]!;
+const MOIS_COURTS: Record<string, string> = {
+  janv: "janvier",
+  fev: "fevrier",
+  fevr: "fevrier",
+  avr: "avril",
+  juil: "juillet",
+  juill: "juillet",
+  oct: "octobre",
+  nov: "novembre",
+  dec: "decembre",
+};
+const NUMERO_MOIS = "0?[1-9]|1[0-2]";
+const JOURS_COURTS: Record<string, string> = {
+  lun: "lundi",
+  mar: "mardi",
+  mer: "mercredi",
+  jeu: "jeudi",
+  ven: "vendredi",
+  sam: "samedi",
+  dim: "dimanche",
+};
+/** Avant de retirer les tirets : « 2025-11 », « 2025-11-08 », « J-1 », « S-1 », « M-1 ». */
+const datesATirets = (v: string): string =>
+  v
+    .replace(/\b(20\d\d)-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])\b/g, "$3/$2/$1")
+    .replace(/\b(20\d\d)-(0[1-9]|1[0-2])\b(?!-)/g, (_m, an: string, n: string) => `${moisNumero(n)} ${an}`)
+    .replace(
+      new RegExp(`\\b(${NUMERO_MOIS})-(20\\d\\d)\\b`, "g"),
+      (m, n: string, an: string, i: number, tout: string) =>
+        /[\d-]$/.test(tout.slice(0, i)) ? m : `${moisNumero(n)} ${an}`,
+    )
+    .replace(/\b(0?[1-9]|[12]\d|3[01])-(0[1-9]|1[0-2])-(20\d\d)\b/g, "$1/$2/$3")
+    // « Le 24.12 » est un jour ; « 24.12 € » reste un montant.
+    .replace(
+      /(?<=\b(?:le|du|au|ca) )(0?[1-9]|[12]\d|3[01])\.(0[1-9]|1[0-2])(?:\.(\d{2}|\d{4}))?(?![\d.]| ?(?:€|%|eur|h\b))/g,
+      (_m, j: string, mo: string, an?: string) => [j, mo, an].filter(Boolean).join("/"),
+    )
+    .replace(/\bj ?- ?1\b/g, "hier")
+    .replace(/\bs ?- ?1\b/g, "semaine derniere")
+    .replace(/\bm ?- ?1\b/g, "mois dernier");
+/**
+ * Les périodes écrites en abrégé, en toutes lettres : « nov 2025 », « 11/2025 », « novembre 25 », « S48 », « weekend ».
+ * Sans cette lecture, le chiffre donné est juste, mais pour d'autres jours que ceux demandés.
+ */
+const periodesEnLettres = (texte: string): string =>
+  texte
+    .split(" ")
+    .map((w) => (Object.hasOwn(MOIS_COURTS, w) ? MOIS_COURTS[w]! : w))
+    .join(" ")
+    // « Sept » est un mois ou un nombre : « en sept », « CA sept 2025 », mais « sept jours ».
+    .replace(
+      /(?<= |^)sept(?=$| 20\d\d| \d\d$| (?:derniere?|prochaine?|vs|contre)(?= |$)| (?:a|au|et|octobre) ?(?:octobre|novembre|decembre)?(?= |$))/g,
+      "septembre",
+    )
+    .replace(
+      /(?<=(?: |^)(?:en|debut|fin|mois de) )sept(?= (?!jours?|semaines?|mois|ans|heures?|minutes?))/g,
+      "septembre",
+    )
+    .replace(/(?<= |^)jan(?= 20\d\d|$)/g, "janvier")
+    .replace(
+      new RegExp(`(?<= |^)(${NUMERO_MOIS})/(20\\d\\d)(?= |$)`, "g"),
+      (_m, n: string, an: string) => `${moisNumero(n)} ${an}`,
+    )
+    // « CA 11/25 » : aucun mois n'a le numéro 25, c'est donc novembre 2025.
+    .replace(new RegExp(`(?<= |^)(${NUMERO_MOIS})/(2\\d)(?= |$)`, "g"), (m, n: string, an: string) =>
+      Number(an) > 12 ? `${moisNumero(n)} 20${an}` : m,
+    )
+    // « CA sam dernier » ; « fruits de mer » et le prénom Sam restent tels quels.
+    .replace(
+      /(?<=(?: |^)(?:ca|couverts?|ventes?|chiffre|resultat|marge|planning|reservations?|resas?|qui bosse|qui travaille|prevision|meteo|livraisons?|equipe|par heure) (?:moyens? )?(?:du |de |ce )?)(lun|mar|mer|jeu|ven|sam|dim)(?=$| (?:dernier|prochain|midi|soir|\d{1,2}(?= |$)))/g,
+      (j) => JOURS_COURTS[j]!,
+    )
+    .replace(/^((?:et )?)(lun|mer|jeu|ven|sam|dim)$/, (_m, et: string, j: string) => et + JOURS_COURTS[j]!)
+    // En fin de question, « lun », « ven » ou « dim » ne peuvent être qu'un jour ; « Sam » reste un prénom après « de », « pour »…
+    .replace(/(?<= )(lun|ven|dim)(?=$| (?:midi|soir|matin)$)/g, (j) => JOURS_COURTS[j]!)
+    .replace(
+      /(?<!(?: |^)(?:de|d|a|pour|avec|et|heures|heure|conges|salaire|contrat|absences?|sup|payes|remplacer|chez|fait|bosse|travaille|est|pointe|gagne|que|par) )(?<= )sam(?=$| (?:midi|soir|matin)$)/g,
+      "samedi",
+    )
+    .replace(/(?<= |^)g (?=(?:fait|vendu|encaisse|paye|achete|besoin|depense|combien|gagne|perdu|eu)(?= |$))/g, "j ai ")
+    .replace(/(?<=(?: |^)le )perso(?= |$)/g, "personnel")
+    .replace(/(?<= |^)masse sal(?= |$)/g, "masse salariale")
+    .replace(/(?<= |^)temp (?=(?:du |des |de la )?(?:frigos?|congel\w*|chambres?|vitrines?))/g, "temperature ")
+    // « Novembre 25 » : l'année 2025. « 25 novembre » reste un jour.
+    .replace(
+      new RegExp(
+        `(?<= |^)(${MOIS_ECRITS.join("|")}|ete|hiver|printemps|automne|noel|trimestre|[tq][1-4]) (2\\d)(?=$| (?:vs|contre|et|par rapport|compare\\w*)(?= |$))`,
+        "g",
+      ),
+      "$1 20$2",
+    )
+    .replace(/(?<= |^)[sw] ?(0?[1-9]|[1-4]\d|5[0-3])(?= |$)/g, (_m, n: string) => `semaine ${Number(n)}`)
+    .replace(/(?<= |^)(?:week|wk|w) ?ends?(?= |$)/g, "week end")
+    .replace(/(?<=(?: |^)(?:ce|le|du|ca|chaque|les) )we(?= |$)/g, "week end");
+
 /** « Où en est l'œuf ? » → « ou en est l oeuf ». Les séparateurs des dates (15/11) et des nombres (12,5) sont gardés. */
 export function normaliser(v: string): string {
-  return (
-    v
-      .slice(0, QUESTION_MAX)
+  return periodesEnLettres(
+    datesATirets(
+      v
+        .slice(0, QUESTION_MAX)
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .toLowerCase(),
+    )
       .replace(/œ/gi, "oe")
       .replace(/æ/gi, "ae")
-      .normalize("NFD")
-      .replace(/[\u0300-\u036f]/g, "")
-      .toLowerCase()
       // « Le plat le + vendu » : le signe remplace le mot. Un calcul (« 5 + 3 ») garde le sien.
       .replace(/(?<=\b(?:le|la|les|de|en) ?)\+(?= ?[a-z])/g, " plus ")
       .replace(/\bc\.\s?a\.?(?=\W|$)/g, "ca")
@@ -57,7 +174,7 @@ export function normaliser(v: string): string {
       .filter(Boolean)
       .map((w) => (Object.hasOwn(ABREGES, w) ? ABREGES[w]! : w))
       .join(" ")
-      .replace(/(?<= |^)carte bancaire(?= (?:j|on|je|de|d|tu|ca|il|nous|coute|reste) )/, "combien")
+      .replace(/(?<= |^)carte bancaire(?= (?:j|on|je|de|d|tu|ca|il|nous|coute|reste) )/, "combien"),
   );
 }
 

@@ -11,7 +11,10 @@ const OPEN = [PLANNING_APP, PHONE_PUNCH, "/idees", "/notifications/ouvrir"] as c
 const SAME_PAGE: Record<string, string> = {
   "/notifications": "/mon-planning/notifications",
   "/notifications/preferences": "/mon-planning/notifications/reglages",
-  "/profil": "/mon-planning/moi",
+  // « Changez votre mot de passe dans Mon compte » (nouvelle connexion) ouvrait Moi, où il n'y a que la fiche.
+  "/profil": "/mon-planning/compte",
+  "/profil/appareils": "/mon-planning/compte/appareils",
+  "/aide": "/mon-planning/aide",
   "/moi/profil": "/mon-planning/moi",
 };
 /** Sujets de notification utiles à ce compte. */

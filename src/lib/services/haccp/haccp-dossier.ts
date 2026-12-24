@@ -2,6 +2,7 @@
  * Dossier HACCP (lot 5, étape 3) : tous les enregistrements d'un établissement sur une période, en un PDF à présenter
  * lors d'un contrôle sanitaire (DDPP). Les enregistrements annulés restent présents, marqués avec leur motif.
  */
+import { shelfText } from "@/lib/haccp/kitchen-labels";
 import { allFor } from "@/lib/db/concurrency";
 import { serviceDayBetween } from "@/lib/db/service-day";
 import { and, asc as ascOrder, between, eq, inArray, sql } from "drizzle-orm";
@@ -693,7 +694,7 @@ export async function haccpDossier(
               join(k.productLabel, k.quantity, k.supplierLot ? `lot fournisseur ${k.supplierLot}` : null) +
                 cancelled(k),
               k.lotNumber,
-              `${fr(k.dlc)} (J+${k.shelfLifeDays})`,
+              `${fr(k.dlc)} (${shelfText(k)})`,
               k.originalDlc ? `${k.originalDateKind === "ddm" ? "DDM" : "DLC"} ${fr(k.originalDlc)}` : "-",
               by,
             ]),
@@ -801,7 +802,7 @@ export async function haccpDossier(
         ]
       : [none("laboratoire")]),
     // H-15 (audit HACCP v0.429) : formation hygiène et règles d'hygiène signées de l'équipe, dans le dossier remis au contrôleur.
-    ...personnelBlocks(personnel),
+    ...personnelBlocks(personnel, now),
     ...importedBlocks(imported, files),
     { kind: "space", size: 10 },
     {
@@ -936,7 +937,7 @@ function fr(iso: string) {
 }
 
 /** Personnel (H-15) : formation hygiène la plus récente, attestation déposée, règles d'hygiène signées. */
-function personnelBlocks(p: Awaited<ReturnType<typeof personnelBoard>>): Block[] {
+function personnelBlocks(p: Awaited<ReturnType<typeof personnelBoard>>, now: Date): Block[] {
   const heading: Block = { kind: "heading", text: "Personnel : formation à l'hygiène et règles d'hygiène signées" };
   if (!p.rows.length)
     return [
@@ -945,6 +946,8 @@ function personnelBlocks(p: Awaited<ReturnType<typeof personnelBoard>>): Block[]
     ];
   return [
     heading,
+    // Un dossier de l'an dernier liste l'équipe d'aujourd'hui : c'est écrit, comme pour les allergènes (C01-183).
+    { kind: "para", size: 9, text: `Équipe présente au ${fr(serviceDay(now))}, jour d'édition de ce dossier.` },
     {
       kind: "table",
       columns: [

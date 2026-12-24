@@ -1,4 +1,5 @@
 "use client";
+import { OpenedSince } from "@/components/ui/opened-since";
 import { useHeureServeur } from "@/lib/haccp/heure-serveur";
 import { dureeMinutes as dur } from "@/lib/haccp/service-time";
 import { useActionState, useRef, useState } from "react";
@@ -393,6 +394,7 @@ export function MethodForm({
     >
       <input type="hidden" name="establishmentId" value={establishmentId} />
       {initial && <input type="hidden" name="id" value={initial.id} />}
+      {initial && <OpenedSince />}
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <div>
           <Label htmlFor={`m-n-${p}`} required>

@@ -190,3 +190,14 @@ Sur une seule table sans jointure, Drizzle retire le nom de la table des colonne
   mémoire, il est perdu à la passe suivante.
 - Avant chaque destination et avant d'écrire le résultat, vérifier que la ligne est encore celle qui a été lue (`updated_at`), pas
   seulement son état : une correction garde le même état.
+
+## 21. Un formulaire que deux personnes peuvent remplir (C12-057)
+
+- Un formulaire qui renvoie toute la fiche écrase la saisie d'un collègue. Il pose `<OpenedSince />`, et son action appelle
+  `changedByOther` avant d'enregistrer : la deuxième personne est prévenue une fois, puis sa version passe.
+- L'action et le type sont ceux que le service écrit au journal : un nom mal écrit ne prévient jamais (`edit-conflict-names`).
+- Une fiche dont l'identifiant est l'établissement est déclarée dans `PAR_ETABLISSEMENT` (`edit-conflict.ts`).
+- Une fiche qui fusionne déjà champ par champ (`champsInchanges`) ou qui porte sa propre version (`vue`) n'en a pas besoin.
+- Formulaire ouvert par un bouton : `<OpenedSince loadedAt={useLoadedAt(donnees)} />`, car la fiche affichée date de l'arrivée de la page.
+- Ce qu'un service extérieur garde préparé (vidéo Instagram) porte l'empreinte du texte et le compte : corrigé, on le refait ;
+  refusé ou expiré, on l'oublie (C12-059).

@@ -1,3 +1,4 @@
+import { OpenedSince } from "@/components/ui/opened-since";
 import type { Metadata } from "next";
 import { and, asc, eq, isNull } from "drizzle-orm";
 import { Printer } from "lucide-react";
@@ -281,6 +282,7 @@ function DevicesCard({
                     Modifier ou retirer
                   </summary>
                   <ActionForm action={updateDeviceAction} hidden={{ id: d.id }} submit="Enregistrer">
+                    <OpenedSince />
                     <DeviceFields d={d} />
                   </ActionForm>
                   <ActionForm

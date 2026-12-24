@@ -12,6 +12,7 @@ import { CopyButton } from "@/components/ui/copy-button";
 import { getSeo } from "@/lib/services/marketing/seo";
 import { todayParis } from "@/lib/web/scope";
 import { FigureCard } from "@/components/finance/figure";
+import { CHAMPS_LUS, champsLus } from "@/lib/web/saisie-fusion";
 import { ActionForm } from "@/components/ui/action-form";
 import {
   Alert,
@@ -157,6 +158,7 @@ export default async function SeoPage({
             <RestaurantLink
               key={e.id}
               href={`/referencement?e=${e.id}`}
+              aria-current={e.id === est.id ? "true" : undefined}
               className={`inline-flex min-h-11 items-center rounded-full border px-3 py-1.5 text-sm lg:min-h-0 ${e.id === est.id ? "border-accent bg-accent-soft font-medium text-accent" : "border-border bg-surface hover:border-border-strong"}`}
             >
               {e.name}
@@ -302,7 +304,21 @@ export default async function SeoPage({
               {manage ? (
                 <ActionForm
                   action={saveSeoAction}
-                  hidden={{ establishmentId: est.id, ...(gf ? { googleOwned: "1" } : {}) }}
+                  hidden={{
+                    establishmentId: est.id,
+                    ...(gf ? { googleOwned: "1" } : {}),
+                    // Textes proposés par ALTAIR (rien d'enregistré) : absents d'ici, ils s'enregistrent même sans retouche.
+                    [CHAMPS_LUS]: champsLus({
+                      cuisines: p?.cuisines.join(", "),
+                      priceRange: p?.priceRange,
+                      email: p?.email,
+                      menuUrl: p?.menuUrl,
+                      ...Object.fromEntries(LINK_KEYS.map((l) => [`link_${l.code}`, p?.links[l.code]])),
+                      ...(p?.keywords.length ? { keywords: keywords.join(", ") } : {}),
+                      ...(gf ? {} : { phone: formatPhone(p?.phone), website: p?.website }),
+                      ...(!gf && p?.description ? { description: p.description } : {}),
+                    }),
+                  }}
                   submit={gf ? "Enregistrer dans ALTAIR (sans toucher Google)" : "Enregistrer la fiche"}
                   buttonClass={`${btn} w-full bg-accent text-white shadow-accent hover:bg-accent-strong sm:w-auto`}
                 >
@@ -439,6 +455,7 @@ export default async function SeoPage({
                 <Link
                   key={c.code || "all"}
                   href={href({ cat: c.code, p: 1 })}
+                  aria-current={cat === c.code ? "true" : undefined}
                   className={`inline-flex min-h-11 items-center rounded-full border px-3 py-1.5 text-sm lg:min-h-0 ${cat === c.code ? "border-accent bg-accent-soft font-medium text-accent" : "border-border bg-surface hover:border-border-strong"}`}
                 >
                   {c.label}
@@ -450,6 +467,7 @@ export default async function SeoPage({
                 <Link
                   key={f.code || "all"}
                   href={href({ statut: f.code, p: 1 })}
+                  aria-current={statut === f.code ? "true" : undefined}
                   className={`inline-flex min-h-11 items-center rounded-full border px-3 py-1 text-xs lg:min-h-0 ${statut === f.code ? "border-accent bg-accent-soft font-medium text-accent" : "border-border bg-surface hover:border-border-strong text-muted"}`}
                 >
                   {f.label}

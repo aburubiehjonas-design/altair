@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Settings2, Snowflake } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
+import { shelfText } from "@/lib/haccp/kitchen-labels";
 import { listKitchenLabels } from "@/lib/services/haccp/kitchen-labels";
 import { todayParis } from "@/lib/web/scope";
 import { Badge, Card, CardTitle, EmptyState, PageHeader } from "@/components/ui/primitives";
@@ -144,7 +145,7 @@ export default async function ThawPage({
                           </p>
                           <p className="text-xs text-muted">
                             Mis à décongeler le {fmtLabelTime(r.producedAt)} · à consommer jusqu&apos;au{" "}
-                            <strong className="text-fg">{frDay(r.dlc)}</strong> (J+{r.shelfLifeDays})
+                            <strong className="text-fg">{frDay(r.dlc)}</strong> ({shelfText(r)})
                           </p>
                           <p className="text-xs text-muted">
                             <span className="font-mono">{r.lotNumber}</span> · {r.by}

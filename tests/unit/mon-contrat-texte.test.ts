@@ -1,0 +1,16 @@
+import { describe, expect, it } from "vitest";
+import { emptyContractText } from "@/app/mon-planning/documents/contract-text";
+
+const c = { kind: "cdi", weeklyHours: "39.00", startDate: "2026-06-06", endDate: null as string | null };
+describe("Mes documents : contrat sans document déposé", () => {
+  it("dit si le contrat est en cours, terminé, à venir ou absent", () => {
+    expect(emptyContractText(c, "2026-12-24")).toMatch(/39 h depuis le 06\/06\/2026\. Le document signé/);
+    expect(emptyContractText({ ...c, endDate: "2026-12-20" }, "2026-12-24")).toMatch(
+      /du 06\/06\/2026 au 20\/12\/2026, terminé/,
+    );
+    // Le dernier jour compte encore.
+    expect(emptyContractText({ ...c, endDate: "2026-12-24" }, "2026-12-24")).toMatch(/jusqu'au 24\/12\/2026/);
+    expect(emptyContractText({ ...c, startDate: "2027-01-04" }, "2026-12-24")).toMatch(/à partir du 04\/01\/2027/);
+    expect(emptyContractText(null, "2026-12-24")).toMatch(/Pas encore de contrat/);
+  });
+});

@@ -11,6 +11,7 @@ import {
   type LocalPostAction,
   type LocalPostTopic,
 } from "@/lib/google/business";
+import { splitTranslation } from "@/lib/google/moderation";
 import { addDaysIso, frLongDay, isHHMM, parisInstant } from "@/lib/social/rules";
 
 export const SUMMARY_MAX = LOCAL_POST_SUMMARY_MAX;
@@ -567,9 +568,10 @@ const tidy = (s: string) =>
     .replace(/\n{3,}/g, "\n\n")
     .trim();
 
-/** Extrait d'avis publiable : sans le nom de l'auteur, sans adresse e-mail ni téléphone, 200 caractères au plus. */
-export function anonymizeReviewExcerpt(text: string, author: string | null): string {
-  let t = text.replace(/\s+/g, " ").trim();
+/** Extrait d'avis publiable : sans le nom de l'auteur, sans adresse e-mail ni téléphone, `max` caractères au plus. */
+export function anonymizeReviewExcerpt(text: string, author: string | null, max = 200): string {
+  // Avis traduit par Google : les mots du client seulement, jamais « (Translated by Google) » (C04-141).
+  let t = (splitTranslation(text).original ?? text).replace(/\s+/g, " ").trim();
   t = t.replace(/[\w.+-]+@[\w-]+\.[\w.-]+/g, "").replace(/(?:\+33|0)\s?[1-9](?:[\s.-]?\d{2}){4}/g, "");
   // Les particules d'un nom (« Marie de la Tour ») ne désignent personne : les retirer mangerait tous les « de », « la ».
   const PARTICLES = /^(?:de|du|des|la|le|les|el|al|van|von|den|der|da|di|dos|et|and|the|en|au|un|une)$/i;
@@ -581,7 +583,7 @@ export function anonymizeReviewExcerpt(text: string, author: string | null): str
     .replace(/(\p{L})([!?;:])/gu, "$1 $2")
     .replace(/\s+/g, " ")
     .trim();
-  return clip(t, 200);
+  return clip(t, max);
 }
 
 /** Rotation des sources : une information pratique (fermeture) d'abord, puis un événement, puis la source la moins récente. */

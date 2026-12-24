@@ -2,6 +2,7 @@
 import { copyText } from "@/components/ui/copy-text";
 import { Img } from "@/components/ui/img";
 import { useActionState, useState } from "react";
+import { ShareButton } from "@/components/ui/share-button";
 import { Alert } from "@/components/ui/primitives";
 import { createHaccpShareAction, revokeHaccpShareAction, type ShareFormState } from "./actions";
 import { confirmSubmit } from "@/components/ui/confirm-dialog";
@@ -91,7 +92,7 @@ export function HaccpShareForm({
             {s.qr && (
               <Img src={s.qr} alt="QR code de l'accès contrôleur" className="h-40 w-40 rounded-lg bg-white p-1" />
             )}
-            <div className="min-w-0 flex-1 text-xs">
+            <div className="w-full min-w-0 text-xs sm:flex-1">
               <p className="mb-1 font-medium text-fg">Lien en lecture seule, valable jusqu&apos;au {s.until} :</p>
               <div className="flex gap-2">
                 <input
@@ -108,6 +109,7 @@ export function HaccpShareForm({
                 >
                   Copier
                 </button>
+                <ShareButton url={s.link} />
               </div>
               <p className="mt-2 text-muted">
                 Le contrôleur scanne le QR code avec son téléphone, ou vous lui envoyez le lien. Aucun compte n&apos;est

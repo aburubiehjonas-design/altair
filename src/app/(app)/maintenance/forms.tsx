@@ -19,7 +19,7 @@ import { Alert, Button, Input, Label, Select } from "@/components/ui/primitives"
 import type { FormState } from "@/components/ui/action-form";
 import { shrinkPhoto } from "@/lib/web/shrink-photo";
 import { useKeptSubmit } from "@/components/ui/kept-submit";
-import { OpenedSince } from "@/components/ui/opened-since";
+import { OpenedSince, useLoadedAt } from "@/components/ui/opened-since";
 
 const idle: FormState = { status: "idle", message: null };
 const big = "h-12 text-base";
@@ -199,6 +199,7 @@ export function CorrectIssueForm({
 }) {
   const [s, action, pending] = useActionState(sansCoupure(correctIssueAction), idle);
   const [open, setOpen] = useState(false);
+  const loadedAt = useLoadedAt(issue);
   const actionSubmit = useKeptSubmit(s, action);
   if (!open)
     return (
@@ -212,7 +213,7 @@ export function CorrectIssueForm({
     );
   return (
     <form action={action} onSubmit={actionSubmit} className="space-y-3" data-correct-issue>
-      <OpenedSince />
+      <OpenedSince loadedAt={loadedAt} />
       <input type="hidden" name="id" value={issue.id} />
       {equipment.length > 1 ? (
         <div>

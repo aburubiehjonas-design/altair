@@ -631,4 +631,27 @@ export const ACHATS_GUIDES: readonly HelpGuide[] = [
       "ligne de facture inconnue",
     ],
   },
+  {
+    slug: "noter-un-repas-du-personnel",
+    area: "achats",
+    title: "Noter un repas du personnel",
+    steps: [
+      "Cherchez le plat servi, puis choisissez la date et le service.",
+      "Dans « Pour qui ? », touchez les personnes qui ont mangé.",
+      "Choisissez le prix : « Offert », « Au coût » ou « Prix libre ».",
+      "Touchez « Enregistrer le repas ».",
+    ],
+    tip: "Un salarié prêté par un autre restaurant est proposé aussi.",
+    href: "/menus/repas-personnel",
+    open: "Repas du personnel",
+    needs: ["recipes.view", "stock.manage", "team.view"],
+    words: [
+      "repas du personnel",
+      "repas de l'équipe",
+      "repas offert",
+      "avantage en nature",
+      "salarié prêté",
+      "nourrir l'équipe",
+    ],
+  },
 ];

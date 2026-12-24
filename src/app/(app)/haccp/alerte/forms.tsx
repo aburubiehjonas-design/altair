@@ -83,7 +83,7 @@ export function RecallForm({
         </label>
       </div>
       <button type="submit" disabled={pending} className={submit}>
-        {pending ? "Enregistrement…" : "Bloquer le lot"}
+        {pending ? "Enregistrement…" : "Signaler le lot à l'équipe"}
       </button>
       <Result s={s} testId="alerte-rappel-resultat" />
     </form>

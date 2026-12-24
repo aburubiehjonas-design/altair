@@ -59,7 +59,11 @@ export const PAGES = {
     hint: "Essayez ALTAIR sans créer de compte",
   },
   securite: { href: "/decouvrir/securite", label: "Sécurité", hint: "Ce qui protège vos données" },
-  pourquoi: { href: "/decouvrir/pourquoi", label: "Pourquoi ALTAIR ?", hint: "Créé par un restaurateur, pour tous" },
+  pourquoi: {
+    href: "/decouvrir/pourquoi",
+    label: "Pourquoi ALTAIR\u00a0?",
+    hint: "Créé par un restaurateur, pour tous",
+  },
   faq: { href: "/decouvrir/faq", label: "FAQ", hint: "Les questions que l'on nous pose" },
   conseils: {
     href: "/decouvrir/conseils",
