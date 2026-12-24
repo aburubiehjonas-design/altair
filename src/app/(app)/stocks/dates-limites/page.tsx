@@ -201,6 +201,7 @@ export default async function ExpiryPage({
                             hidden={{ id: r.lot.id }}
                             submit="Clore"
                             pending="…"
+                            confirm={`Clore ce lot de ${r.item.name} ? Il sort des dates limites et ne peut pas être rouvert.`}
                             className="flex items-center gap-1 space-y-0"
                             buttonClass={small}
                           >
