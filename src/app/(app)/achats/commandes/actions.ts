@@ -266,14 +266,14 @@ export async function reorderAction(_p: OrderState, f: FormData): Promise<OrderS
   f = asForm(f);
   const s = await requirePage("purchases.manage");
   return uneSeuleFois(f, s.ctx.userId, async () => {
-    let id: string;
+    let id: string, skipped: number;
     try {
-      id = (await reorderOrder(s.ctx, str(f, "id"), str(f, "expectedDate"))).id;
+      ({ id, skipped } = await reorderOrder(s.ctx, str(f, "id"), str(f, "expectedDate")));
     } catch (e) {
       return toError(e);
     }
     revalidatePath("/achats", "layout");
-    redirect(`/achats/commandes/${id}?ok=recommande`);
+    redirect(`/achats/commandes/${id}?ok=recommande${skipped ? `&retires=${skipped}` : ""}`);
   });
 }
 

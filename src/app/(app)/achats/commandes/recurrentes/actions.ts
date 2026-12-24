@@ -60,14 +60,14 @@ export async function prepareTemplateAction(_p: FormState, f: FormData): Promise
   f = asForm(f);
   const s = await requirePage("purchases.manage");
   return uneSeuleFois(f, s.ctx.userId, async () => {
-    let id: string;
+    let id: string, skipped: number;
     try {
-      id = (await prepareFromTemplate(s.ctx, String(f.get("id") ?? ""))).id;
+      ({ id, skipped } = await prepareFromTemplate(s.ctx, String(f.get("id") ?? "")));
     } catch (e) {
       return toError(e);
     }
     revalidatePath("/achats", "layout");
-    redirect(`/achats/commandes/${id}`);
+    redirect(`/achats/commandes/${id}${skipped ? `?retires=${skipped}` : ""}`);
   });
 }
 

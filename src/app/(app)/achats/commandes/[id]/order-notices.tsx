@@ -13,7 +13,7 @@ import { day } from "./order-format";
 import type { OrderView } from "./view-data";
 
 /** Historique et messages du bon : validation, envoi, réception, reliquats, retard. */
-export function OrderNotices({ v, countedOn }: { v: OrderView; countedOn?: string }) {
+export function OrderNotices({ v, countedOn, skipped }: { v: OrderView; countedOn?: string; skipped?: string }) {
   const {
     s,
     id,
@@ -64,6 +64,20 @@ export function OrderNotices({ v, countedOn }: { v: OrderView; countedOn?: strin
         <div className="mb-4">
           <Alert tone="success" title="Nouveau brouillon prérempli depuis la commande précédente.">
             Vérifiez les quantités et les prix (derniers prix connus), puis validez la commande.
+          </Alert>
+        </div>
+      )}
+      {status === "draft" && typeof skipped === "string" && /^[1-9]\d{0,2}$/.test(skipped) && (
+        <div className="mb-4" data-order-skipped>
+          <Alert
+            tone="warning"
+            title={
+              skipped === "1"
+                ? "Un produit archivé n'a pas été repris."
+                : `${skipped} produits archivés n'ont pas été repris.`
+            }
+          >
+            Ajoutez au besoin le produit qui le remplace avant de valider.
           </Alert>
         </div>
       )}
