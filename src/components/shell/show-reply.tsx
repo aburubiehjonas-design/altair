@@ -33,11 +33,20 @@ export function ShowReply() {
       if (!(f instanceof HTMLFormElement) || f.method === "dialog" || f.closest("dialog,[role=dialog]")) return;
       arrete();
       const depart = window.scrollY;
+      // Certaines réponses s'écrivent juste à côté du formulaire, et non dedans.
+      const autour = f.parentElement ?? f;
       const montre = new MutationObserver((changes) => {
-        const zones = changes.map(({ target: t }) =>
-          (t instanceof Element ? t : t.parentElement)?.closest<HTMLElement>(REPONSE),
-        );
-        const zone = zones.find((z) => z && f.contains(z) && z.innerText.trim());
+        // La réponse change dans sa zone (cible), ou la zone entière vient d'apparaître (nœuds ajoutés).
+        const zone = changes
+          .flatMap(({ target, addedNodes }) => [target, ...addedNodes])
+          .map((n) => {
+            const el = n instanceof Element ? n : n.parentElement;
+            return (
+              el?.closest<HTMLElement>(REPONSE) ??
+              (n === el && el !== autour ? el.querySelector<HTMLElement>(REPONSE) : null)
+            );
+          })
+          .find((z) => z && autour.contains(z) && z.innerText.trim());
         if (!zone) return;
         arrete();
         // La personne a fait défiler la page entre-temps : elle reste où elle est.
@@ -45,7 +54,7 @@ export function ShowReply() {
         const dy = defilementUtile(zone.getBoundingClientRect(), visible());
         if (dy) window.scrollBy({ top: dy, behavior: "smooth" });
       });
-      montre.observe(f, { childList: true, subtree: true, characterData: true });
+      montre.observe(autour, { childList: true, subtree: true, characterData: true });
       const fin = setTimeout(() => arrete(), ATTENTE_MS);
       arrete = () => {
         montre.disconnect();
