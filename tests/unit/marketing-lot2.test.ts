@@ -137,4 +137,9 @@ describe("score de référencement nourri par la fiche Google (MKX-10)", () => {
     });
     expect([ok(after, "phone"), ok(after, "website"), ok(after, "hours")]).toEqual([true, true, true]);
   });
+  it("ne dit pas qu'une information a changé quand aucun annuaire n'a jamais été vérifié (audit 360°, lot 25)", () => {
+    const c = auditChecks(ctx).find((x) => x.code === "consistent")!;
+    expect(c.ok).toBe(false);
+    expect(c.advice).toContain("Aucun annuaire vérifié");
+  });
 });
