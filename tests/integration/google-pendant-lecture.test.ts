@@ -295,6 +295,44 @@ describe("réponses aux avis", () => {
     expect((await pubs())[0]).toMatchObject({ status: "scheduled", text: "Merci, écrit par une personne." });
   });
 
+  it("120 réponses en attente dans un établissement sans fiche Google : celles des autres partent (C12-041)", async () => {
+    const [e] = await db.select().from(schema.establishments).where(eq(schema.establishments.id, est));
+    const { id: _id, ...base } = e!;
+    const [autre] = await db
+      .insert(schema.establishments)
+      .values({ ...base, name: "Sans fiche" })
+      .returning({ id: schema.establishments.id });
+    const lieu = { organizationId: A.ctx.organizationId, establishmentId: autre!.id };
+    const avis = await db
+      .insert(V)
+      .values(
+        Array.from({ length: 120 }, (_, i) => ({
+          ...lieu,
+          source: "google",
+          rating: 5,
+          reviewedOn: "2026-11-01",
+          externalId: `x${i}`,
+          fingerprint: `x${i}`,
+          createdBy: A.ctx.userId,
+        })),
+      )
+      .returning({ id: V.id });
+    await db.insert(P).values(
+      avis.map((a) => ({
+        ...lieu,
+        reviewId: a.id,
+        status: "scheduled",
+        rating: 5,
+        text: "Merci à vous.",
+        nextAttemptAt: later(-600),
+      })),
+    );
+    await auto5();
+    add(L10, 5, "Très bon repas", later(5));
+    await syncGoogleReviews(A.ctx, est, later(6), db, fake);
+    expect(await publishDueReplies(A.ctx.organizationId, later(120), db, fake)).toMatchObject({ published: 1 });
+  });
+
   it("réponse arrivée chez Google malgré une panne : publiée, jamais envoyée deux fois", async () => {
     await auto5();
     add(L10, 5, "Très bon repas", later(5));

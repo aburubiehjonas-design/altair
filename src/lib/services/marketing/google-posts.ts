@@ -1671,8 +1671,7 @@ export async function expireGoogleDrafts(now = new Date(), dbx: DB = defaultDb):
       topicType: P.topicType,
     })
     .from(P)
-    .where(and(inArray(P.status, ["planifie", "echec"]), lt(P.scheduledFor, now)))
-    .limit(500);
+    .where(and(inArray(P.status, ["planifie", "echec"]), lt(P.scheduledFor, now)));
   const byEst = new Map<string, { organizationId: string; n: number }>();
   let expiredLate = 0;
   for (const p of late) {
@@ -1983,6 +1982,8 @@ async function alert(
 /* ──────────────── Publication (planificateur) ──────────────── */
 
 type DuePost = typeof P.$inferSelect;
+/** Envois à Google par passe ; les suivantes partent à la passe d'après. */
+const SENDS_PER_PASS = 200;
 export interface GooglePostPublishResult {
   published: number;
   failed: number;
@@ -2040,8 +2041,18 @@ export async function publishDueGooglePosts(
   }
   const O = schema.organizations;
   const stale = new Date(now.getTime() - 30 * 60_000);
+  // Sans l'image ni limite ici : une actualité en attente d'accès ne retient jamais les suivantes (C12-041). L'actualité
+  // complète est relue une par une, juste avant son envoi.
   const rows = await dbx
-    .select({ p: P })
+    .select({
+      p: {
+        id: P.id,
+        organizationId: P.organizationId,
+        establishmentId: P.establishmentId,
+        status: P.status,
+        lastError: P.lastError,
+      },
+    })
     .from(P)
     .innerJoin(O, eq(O.id, P.organizationId))
     .where(
@@ -2052,9 +2063,10 @@ export async function publishDueGooglePosts(
       OR (${P.status} = 'publishing' AND ${P.updatedAt} < ${stale}))`,
       ),
     )
-    .orderBy(asc(P.nextAttemptAt))
-    .limit(200);
-  const byOrg = new Map<string, DuePost[]>();
+    .orderBy(asc(P.nextAttemptAt));
+  type Due = (typeof rows)[number]["p"];
+  let sends = 0;
+  const byOrg = new Map<string, Due[]>();
   for (const { p } of rows) byOrg.set(p.organizationId, [...(byOrg.get(p.organizationId) ?? []), p]);
   for (const [organizationId, posts] of byOrg) {
     if ((await automationState(organizationId, dbx)).paused) {
@@ -2064,11 +2076,11 @@ export async function publishDueGooglePosts(
     const connected = googleConfigured() && isConnected(await orgConnection(organizationId, dbx));
     let token: string | null = null,
       tokenError: string | null = null;
-    const byEst = new Map<string, DuePost[]>();
+    const byEst = new Map<string, Due[]>();
     for (const p of posts) byEst.set(p.establishmentId, [...(byEst.get(p.establishmentId) ?? []), p]);
     for (const [establishmentId, list] of byEst) {
       const loc = locationOf(await establishmentConnection(organizationId, establishmentId, dbx));
-      const wait = async (p: DuePost, msg: string) => {
+      const wait = async (p: Due, msg: string) => {
         if (p.status === "publishing") return;
         if (p.lastError !== msg)
           await dbx
@@ -2093,7 +2105,12 @@ export async function publishDueGooglePosts(
         continue;
       }
       const st = await settingsRow(organizationId, establishmentId, dbx);
-      for (const p of list) {
+      for (const { id, status: was } of list) {
+        if (sends >= SENDS_PER_PASS) return res;
+        const [p] = await dbx.select().from(P).where(eq(P.id, id));
+        // Annulée ou reprise par une personne depuis le début de la passe.
+        if (!p || p.status !== was) continue;
+        sends++;
         let r: Awaited<ReturnType<typeof publishOne>> | "reconciled";
         try {
           r =
