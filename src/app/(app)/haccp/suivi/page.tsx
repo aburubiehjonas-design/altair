@@ -1,8 +1,8 @@
+import { lienOuvrable } from "@/lib/auth/lien-ouvrable";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
-import { hasPermission } from "@/lib/auth/permissions";
 import { dailyStatus, haccpDailyGrid } from "@/lib/services/haccp/haccp-daily";
 import { haccpDashboard } from "@/lib/services/haccp/haccp";
 import { routineStats } from "@/lib/services/haccp/haccp-routines";
@@ -41,7 +41,6 @@ export default async function HaccpDailyPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const s = await requirePage("haccp.view");
-  const canRecord = hasPermission(s.ctx, "haccp.record");
   const sp = await searchParams;
   const scope = await loadScope(s.ctx, sp, { allowAll: false });
   const est = scope.establishments.find((e) => e.id === scope.selection) ?? scope.establishments[0];
@@ -133,7 +132,7 @@ export default async function HaccpDailyPage({
                     >
                       {/* Tour 5 HACCP (v0.857) : 17 px de haut sur la tablette ; au doigt, la ligne entière devient touchable (44 px). */}
                       <Link
-                        href={canRecord ? r.href : readHref(r.href)}
+                        href={lienOuvrable(s.ctx, r.href) ?? r.href}
                         className="hover:underline pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center"
                       >
                         {r.label}
@@ -250,10 +249,3 @@ export default async function HaccpDailyPage({
 
 /** Colonnes de « État des enregistrements », dans l'ordre des cellules ; servent d'étiquettes sur téléphone et tablette. */
 const BOARD_COLUMNS = ["Températures", "Livraisons", "Nettoyage", "Contrôles", "Huiles", "T° plats", "Traçabilité"];
-
-/** Accès en lecture seule (AP-10, audit applis v0.571) : la ligne mène à la page de consultation, pas à la saisie. */
-function readHref(href: string): string {
-  return href
-    .replace("/haccp/releves", "/haccp/temperatures")
-    .replace("/haccp/receptions/nouvelle", "/haccp/receptions");
-}

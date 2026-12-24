@@ -14,7 +14,7 @@ import {
   resolveFamilies,
   STEPS,
 } from "@/lib/haccp/ccp";
-import { alertDetail, lotKey, RECALL_STEPS, TIAC_STEPS } from "@/lib/haccp/alerts";
+import { alertDetail, listeCourte, lotKey, RECALL_STEPS, TIAC_STEPS } from "@/lib/haccp/alerts";
 import { CORRECTIVE_SOURCES } from "@/lib/haccp/automation";
 import { COOLING_RULE_SCOPE } from "@/lib/haccp/cooling";
 import { HYGIENE_TRAINING_SOURCE } from "@/lib/haccp/personnel";
@@ -135,7 +135,21 @@ describe("HX-09 : alertes sanitaires", () => {
     expect(RECALL_STEPS.join(" ")).toMatch(/DDPP/);
     expect(lotKey(" Lot-ABC 123 ")).toBe(lotKey("lot-abc123"));
     const d = alertDetail(["x".repeat(2000)], RECALL_STEPS);
-    expect(d.length).toBe(1000);
+    expect(d.length).toBe(2000);
+    // C01-072 : textes au plus long, les quatre étapes restent entières.
+    const plein = alertDetail(["x".repeat(330), "x".repeat(270), "x".repeat(310)], TIAC_STEPS);
+    expect(plein.endsWith(TIAC_STEPS.at(-1)!)).toBe(true);
+  });
+
+  it("C01-072 : une liste trop longue compte ce qu'elle ne montre pas, sans couper un n° de lot", () => {
+    expect(listeCourte([])).toBe("");
+    expect(listeCourte(["Riz (L-1)", "Bœuf (L-2)"])).toBe("Riz (L-1), Bœuf (L-2)");
+    const noms = Array.from({ length: 40 }, (_, i) => `Plat ${i} (LOT-${i})`);
+    const t = listeCourte(noms, 100);
+    expect(t.length).toBeLessThanOrEqual(100);
+    const [, reste] = /^(?:Plat \d+ \(LOT-\d+\)(?:, | ))+et (\d+) autres$/.exec(t)!;
+    expect(t.match(/LOT-/g)!.length + Number(reste)).toBe(40);
+    expect(listeCourte(["x".repeat(50), "y"], 20)).toBe("2 au total");
   });
 });
 

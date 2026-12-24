@@ -425,6 +425,28 @@ describe("protéger", () => {
     expect(isEncrypted(b)).toBe(true);
     expect(text(b, "motdepasse1")).toContain("Tomates");
   });
+  it("protéger : un mot de passe qui commence par un tiret n'est pas pris pour une option", async () => {
+    const r = await run("proteger", [f("a.pdf", txt)], { ouverture: "-Tiret-é 12", proprietaire: "--print=none" });
+    okish(r);
+    const b = await out(r);
+    expect(text(b, "-Tiret-é 12")).toContain("Tomates");
+    const libre = await run("deverrouiller", [f("p.pdf", b)], { password: "--print=none" });
+    expect(isEncrypted(await out(libre))).toBe(false);
+    const limite = run("deverrouiller", [f("p.pdf", b)], { password: "-Tiret-é 12" });
+    await expect(limite).rejects.toMatchObject({ reason: "restriction" });
+  });
+  it.each([
+    ["-HL23ww9l_TEqBvRdpK6", "--proprio-1"],
+    ['mot de passe "é"', "@proprio\\ 1"],
+  ])("protéger : mot de passe avec un tiret ou un signe au début (%s)", async (ouverture, proprietaire) => {
+    const r = await run("proteger", [f("a.pdf", txt)], { ouverture, proprietaire });
+    okish(r);
+    const b = await out(r);
+    expect(isEncrypted(b)).toBe(true);
+    const lu = await run("analyser", [f("a.pdf", b)], { password: ouverture });
+    expect(lu.data).toMatchObject({ info: { locked: false } });
+    expect(isEncrypted(await out(await run("deverrouiller", [f("a.pdf", b)], { password: proprietaire })))).toBe(false);
+  });
   it("déverrouiller : refuse un mauvais mot de passe, ne cherche jamais à le retrouver", async () => {
     await expect(run("deverrouiller", [f("e.pdf", enc)], { password: "faux" })).rejects.toMatchObject({
       reason: "mot_de_passe",

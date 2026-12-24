@@ -303,7 +303,7 @@ export default async function ReservationsGooglePage({
           <Card data-google-button>
             {button.google === "non_relie" ? (
               <Alert tone="info" title="Fiche Google pas encore reliée">
-                <Link href="/reputation" className="text-accent underline">
+                <Link href="/administration/connexions" className="text-accent underline">
                   Reliez votre fiche Google
                 </Link>
                 , puis revenez ici : un clic suffit pour poser le bouton.
@@ -320,6 +320,11 @@ export default async function ReservationsGooglePage({
                 {button.placed ? (
                   <p className="mb-3 text-sm">
                     <Badge tone="success">Posé</Badge> Votre fiche Google mène à votre page ALTAIR.
+                  </p>
+                ) : button.error ? (
+                  <p className="mb-3 text-sm text-muted">
+                    ALTAIR ne sait pas si le bouton est posé tant que Google ne répond pas : rechargez la page plus
+                    tard.
                   </p>
                 ) : (
                   <p className="mb-3 text-sm text-muted">
@@ -344,6 +349,7 @@ export default async function ReservationsGooglePage({
                 )}
                 {canPlace &&
                   !button.placed &&
+                  !button.error &&
                   (ready ? (
                     <ActionForm
                       action={googleButtonAction}

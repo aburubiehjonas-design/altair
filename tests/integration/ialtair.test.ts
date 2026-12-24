@@ -210,6 +210,46 @@ describe("exactitude", () => {
     expect(mois.tableau!.lignes.map((l) => l[0])).toEqual(["09/2026", "11/2026", "12/2026 (en cours)"]);
   });
 
+  it("ouvrir un jour : ce jour comparé aux autres, et non sa dernière vente", async () => {
+    const b = (await poser("le lundi vaut-il le coup d'ouvrir")).blocs[0]!;
+    expect(plat(b.texte)).toMatch(/^Le lundi, vous faites 1 500,00 € HT en moyenne : c'est votre jour n° \d sur 7\./);
+    expect(b.certitude).toBe("partielle");
+    expect(b.aSavoir!.join(" ")).toMatch(/pas le bénéfice/);
+  });
+
+  it("le soir par rapport au midi donne les deux montants", async () => {
+    const b = (await poser("combien je fais le soir par rapport au midi en septembre")).blocs[0]!;
+    expect(plat(b.texte)).toBe("Midi : 40,00 € HT. Soir : 160,00 € HT.");
+  });
+
+  it("les ventes jour par jour, et le coût d'un couvert", async () => {
+    const b = (await poser("montre-moi les ventes de novembre jour par jour")).blocs[0]!;
+    expect(b.titre).toBe("Ventes jour par jour");
+    expect(b.tableau!.lignes).toHaveLength(30);
+    expect(plat(b.tableau!.lignes[0]![1]!)).toBe("1 500,00 €");
+    const c = (await poser("combien me coûte un couvert en novembre")).blocs[0]!;
+    expect(c.sujet).toBe("charges");
+    expect(plat(c.texte)).toMatch(
+      /^Un couvert vous coûte environ [\d,]+ € HT, toutes charges comprises, pour 2 400 couverts\./,
+    );
+    expect(c.certitude).toBe("partielle");
+  });
+
+  it("les jours fériés d'un mois, et les limites dites plutôt qu'un chiffre voisin", async () => {
+    const b = (await poser("combien de jours fériés en mai")).blocs[0]!;
+    expect(b.texte).toBe("4 jours fériés (mai 2027).");
+    for (const [q, titre] of [
+      ["combien de repas du personnel", "Repas du personnel"],
+      ["quels produits je n'ai pas vendus ce mois-ci", "Produits non vendus"],
+      ["est-ce que j'ai été payé par mes clients", "Factures de vos clients"],
+    ])
+      expect((await poser(q!)).blocs[0]!, q).toMatchObject({ titre, certitude: "absente" });
+  });
+
+  it("peut-on embaucher : le poids des salaires", async () => {
+    expect((await poser("est-ce que je peux embaucher quelqu'un")).blocs[0]!.sujet).toBe("personnel");
+  });
+
   it("deux périodes dans une question donnent deux réponses", async () => {
     const r = await poser("le CA du 20 novembre et du 21 décembre");
     expect(r.blocs.map((b) => b.portee!.split(" · ")[0])).toEqual([

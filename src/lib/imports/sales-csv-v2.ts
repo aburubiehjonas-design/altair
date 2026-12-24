@@ -318,7 +318,7 @@ export function parseClockTime(raw: string): string {
  * seconde sont ignorées.
  */
 export function parseDateTime(raw: string): { date: string; time: string | null } {
-  const s = raw.trim();
+  const s = raw.trim().slice(0, 60);
   const m = /^(\S+?)(?:[ T]+(\S+))?$/.exec(s);
   if (!m || !m[2]) return { date: parseDate(s), time: null };
   const iso = /^(\d{2}:\d{2}(?::\d{2})?)(?:\.\d{1,9})?(Z|[+-]\d{2}:?\d{2})?$/i.exec(m[2]);

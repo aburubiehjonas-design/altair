@@ -11,6 +11,7 @@ import { heures, minuscule, type Bloc } from "@/lib/ialtair/reponse";
 import { COUNTED_STATUSES, statusLabel } from "@/lib/reservations/rules";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { latenessOfMonth } from "@/lib/services/team/lateness";
+import { weekSignatures } from "@/lib/services/team/planning-signatures";
 import { whoWorks } from "@/lib/services/team/planning";
 import { absencesOfPeriod } from "@/lib/services/team/rh-overview";
 import { listEmployees } from "@/lib/services/team/team";
@@ -126,6 +127,207 @@ function moisDe(from: string, to: string): string[] {
   }
   return out;
 }
+
+/** « Qui n'a pas pointé hier ? » : un horaire prévu et commencé, sans aucune arrivée pointée ce jour-là. */
+export const pointagesManquants: Reponseur = async (d) => {
+  assertPermission(d.ctx, "clock.manage");
+  const lue = d.periode ?? { ...lirePeriode("aujourd hui", d.today)!, parDefaut: true };
+  const from = lue.entiere.from,
+    to = lue.entiere.to < d.today ? lue.entiere.to : d.today;
+  const p: PeriodeLue = { ...lue, period: { from, to: to < from ? from : to }, enCours: false };
+  const ids = lus(d).map((s) => s.id);
+  const equipe = (await listEmployees(d.ctx, ids, { status: "tous" })).map((x) => x.employee);
+  const S = schema.shifts,
+    E = schema.clockEvents;
+  const [shifts, pointes] = await Promise.all([
+    db
+      .select({ employeeId: S.employeeId, est: S.establishmentId, date: S.date, start: S.startTime })
+      .from(S)
+      .where(
+        and(
+          eq(S.organizationId, d.ctx.organizationId),
+          inArray(S.establishmentId, ids),
+          between(S.date, from, to),
+          eq(S.noShow, false),
+        ),
+      )
+      .orderBy(S.date, S.startTime),
+    db
+      .select({ employeeId: E.employeeId, est: E.establishmentId, day: E.day })
+      .from(E)
+      .where(
+        and(
+          eq(E.organizationId, d.ctx.organizationId),
+          inArray(E.establishmentId, ids),
+          between(E.day, from, to),
+          eq(E.kind, "in"),
+          ne(E.status, "annule"),
+        ),
+      ),
+  ]);
+  const heure = d.now.toLocaleTimeString("fr-FR", { timeZone: "Europe/Paris", hour: "2-digit", minute: "2-digit" });
+  // Sans un seul pointage, l'établissement ne se sert sans doute pas de la pointeuse : ne nommer personne.
+  const suivis = new Set(pointes.map((x) => x.est));
+  const venus = new Set(pointes.map((x) => `${x.employeeId} ${x.day}`));
+  const vus = new Set<string>();
+  const manquants = shifts.filter((s) => {
+    const cle = `${s.employeeId} ${s.date}`;
+    if (!s.employeeId || !suivis.has(s.est) || venus.has(cle) || vus.has(cle)) return false;
+    if (s.date === d.today && s.start.slice(0, 5) > heure) return false;
+    vus.add(cle);
+    return true;
+  });
+  const nom = (id: string | null) => {
+    const e = equipe.find((x) => x.id === id);
+    return e ? nomDe(e) : "Personne retirée";
+  };
+  return blocChiffres("retards", d, p, {
+    titre: "Pointages manquants",
+    texte: !suivis.size
+      ? "Aucun pointage enregistré sur cette période : je ne peux pas dire qui a oublié."
+      : manquants.length
+        ? `${pluriel(manquants.length, "journée prévue sans pointage", "journées prévues sans pointage")}.`
+        : "Toutes les personnes prévues ont pointé.",
+    chiffres: [],
+    certitude: !suivis.size ? "absente" : to === d.today ? "partielle" : "sure",
+    sources: ["Pointeuse et planning"],
+    ...(manquants.length
+      ? {
+          tableau: {
+            colonnes: ["Personne", "Jour", "Prévu à"],
+            lignes: manquants.slice(0, 20).map((s) => [nom(s.employeeId), frDate(s.date), s.start.slice(0, 5)]),
+            ...(manquants.length > 20 ? { reste: `${manquants.length - 20} autres journées.` } : {}),
+          },
+        }
+      : {}),
+    aSavoir: [...(manquants.length ? ["Un oubli de pointage n'est pas forcément une absence."] : []), ...nonLus(d)],
+    liens: [lienSite(d, "/pointeuse/emargement", "Voir l'émargement")],
+  });
+};
+
+/** « Le planning de la semaine prochaine est-il fait ? » : ce qui est posé, et si les équipes l'ont reçu. */
+export const planningFait: Reponseur = async (d) => {
+  assertPermission(d.ctx, "team.view");
+  const semaine = weekOf((d.periode ?? lirePeriode("semaine prochaine", d.today, true)!).entiere.from);
+  const p: PeriodeLue = {
+    nature: "semaine",
+    period: semaine,
+    entiere: semaine,
+    enCours: false,
+    dit: "la semaine",
+    parDefaut: d.periode === null,
+  };
+  const S = schema.shifts,
+    W = schema.planningWeeks;
+  const ids = lus(d).map((s) => s.id);
+  const [poses, publies] = await Promise.all([
+    db
+      .select({
+        est: S.establishmentId,
+        n: sql<number>`count(*)::int`,
+        gens: sql<number>`count(distinct ${S.employeeId})::int`,
+        jours: sql<number>`count(distinct ${S.date})::int`,
+      })
+      .from(S)
+      .where(
+        and(
+          eq(S.organizationId, d.ctx.organizationId),
+          inArray(S.establishmentId, ids),
+          between(S.date, semaine.from, semaine.to),
+        ),
+      )
+      .groupBy(S.establishmentId),
+    db
+      .select({ est: W.establishmentId, at: W.publishedAt, equipes: W.publishedTeams })
+      .from(W)
+      .where(
+        and(eq(W.organizationId, d.ctx.organizationId), inArray(W.establishmentId, ids), eq(W.weekStart, semaine.from)),
+      ),
+  ]);
+  const lignes = lus(d).map((s) => {
+    const x = poses.find((y) => y.est === s.id);
+    const w = publies.find((y) => y.est === s.id && y.at);
+    return { nom: s.name, n: x?.n ?? 0, gens: x?.gens ?? 0, jours: x?.jours ?? 0, publie: w ? (w.equipes ? 1 : 2) : 0 };
+  });
+  const n = lignes.reduce((t, l) => t + l.n, 0);
+  const vides = lignes.filter((l) => !l.n).length;
+  return blocChiffres("equipe_jour", d, p, {
+    titre: "Avancement du planning",
+    texte: !n
+      ? "Non : aucun horaire n'est posé sur cette semaine."
+      : `${pluriel(n, "horaire posé", "horaires posés")}${vides ? `, mais rien pour ${pluriel(vides, "établissement")}` : ""}. ${lignes.some((l) => l.n && l.publie < 2) ? "Il n'est pas encore publié à toute l'équipe." : "Il est publié."}`,
+    chiffres: [],
+    certitude: "sure",
+    sources: ["Planning"],
+    ...(n
+      ? {
+          tableau: {
+            colonnes: ["Établissement", "Horaires", "Personnes", "Jours couverts", "Publié"],
+            nombres: [1, 2, 3],
+            lignes: lignes.map((l) => [
+              l.nom,
+              String(l.n),
+              String(l.gens),
+              String(l.jours),
+              l.publie === 2 ? "Oui" : l.publie ? "En partie" : "Non",
+            ]),
+          },
+        }
+      : {}),
+    aSavoir: nonLus(d),
+    liens: [lienSite(d, "/planning", "Voir le planning")],
+  });
+};
+
+/** « Qui a signé son planning ? » : l'état de chaque signature de la semaine. */
+export const signaturesPlanning: Reponseur = async (d) => {
+  const semaine = weekOf((d.periode ?? lirePeriode("cette semaine", d.today)!).entiere.from);
+  const p: PeriodeLue = {
+    nature: "semaine",
+    period: semaine,
+    entiere: semaine,
+    enCours: false,
+    dit: "la semaine",
+    parDefaut: false,
+  };
+  const equipe = (await listEmployees(d.ctx, d.ids.slice(0, SITES_MAX), { status: "tous" })).map((x) => x.employee);
+  const etats = (await Promise.all(lus(d).map((s) => weekSignatures(d.ctx, s.id, semaine.from)))).flatMap((m) => [
+    ...m,
+  ]);
+  const DIT: Record<string, string> = {
+    signe: "Signé",
+    a_resigner: "À signer de nouveau : planning modifié",
+    envoye: "Envoyé, pas encore signé",
+    non_envoye: "Pas encore envoyé",
+  };
+  const lignes = etats.flatMap(([id, x]) => {
+    const e = equipe.find((y) => y.id === id);
+    return e ? [{ nom: nomDe(e), etat: x.status }] : [];
+  });
+  const signes = lignes.filter((l) => l.etat === "signe").length;
+  return blocChiffres("equipe_jour", d, p, {
+    titre: "Plannings signés",
+    texte: lignes.length
+      ? `${pluriel(signes, "planning signé", "plannings signés")} sur ${lignes.length} cette semaine-là.`
+      : "Personne n'est au planning cette semaine-là.",
+    chiffres: [],
+    certitude: lignes.length ? "sure" : "absente",
+    sources: ["Planning › signatures"],
+    ...(lignes.length
+      ? {
+          tableau: {
+            colonnes: ["Personne", "État"],
+            lignes: lignes
+              .sort((a, b) => Number(a.etat === "signe") - Number(b.etat === "signe") || a.nom.localeCompare(b.nom))
+              .slice(0, 40)
+              .map((l) => [l.nom, DIT[l.etat] ?? l.etat]),
+          },
+        }
+      : {}),
+    aSavoir: nonLus(d),
+    liens: [lienSite(d, "/planning", "Voir le planning")],
+  });
+};
 
 export const retards: Reponseur = async (d) => {
   const lue = periodeDe(d, "retards");
@@ -291,6 +493,7 @@ export async function horairesDe(d: Demande): Promise<Bloc | null> {
         inArray(S.establishmentId, ids),
         between(S.date, from, to),
         eq(S.noShow, false),
+        expectedShift(),
       ),
     )
     .orderBy(S.date, S.startTime);

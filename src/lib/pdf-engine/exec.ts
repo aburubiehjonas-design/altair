@@ -200,3 +200,13 @@ export async function qpdfArgFile(dir: string, args: string[]): Promise<string> 
   await writeFile(path, args.join("\n") + "\n", { mode: 0o600 });
   return `@${path}`;
 }
+
+/**
+ * Travail qpdf décrit en JSON (`--job-json-file`), droits 600. Pour chiffrer : dans un fichier d'arguments, un mot de
+ * passe qui commence par « - » est pris pour une option, et qpdf le recopie dans son message d'erreur.
+ */
+export async function qpdfJobFile(dir: string, job: Record<string, unknown>): Promise<string> {
+  const path = join(dir, `travail-${randomBytes(8).toString("hex")}.json`);
+  await writeFile(path, JSON.stringify(job), { mode: 0o600 });
+  return `--job-json-file=${path}`;
+}
