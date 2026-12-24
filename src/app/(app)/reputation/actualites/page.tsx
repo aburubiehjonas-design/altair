@@ -133,7 +133,7 @@ export default async function GooglePostsPage({
       <PageHeader
         eyebrow="Marketing · Google"
         title="Actualités Google"
-        description="ALTAIR prépare des actualités pour votre fiche Google, aux jours choisis, avec vos vraies données : menu du jour, événements, fermetures, plats les plus vendus, beaux avis. Vous relisez et validez, ou vous laissez partir automatiquement."
+        description="Préparées avec vos vraies données. Vous validez, ou elles partent seules."
         actions={
           manage ? (
             <div className="flex flex-wrap gap-2">
