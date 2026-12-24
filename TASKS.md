@@ -10,6 +10,8 @@
 - [x] Audit 360°, chantier 06 Sécurité, tour 9 (v0.1143) : actions du document unique réunies, brouillon jamais publié rappelé.
 - [x] Audit 360°, chantier 13, tour 11 (v0.1159) : changement de clé complet, messages d'erreur sans texte technique, motif de départ et primes selon les droits (C13-045 à C13-048).
 - [x] Audit 360°, chantier 13, tour 10 (v0.1152) : assistance ALTAIR sans signature, pointage ni notifications à la place du client, conversations IA.LTAIR privées, liens personnels effacés des e-mails envoyés (C13-041 à C13-044).
+- [x] Audit 360°, chantier 13, tour 12 (v0.1165) : « Mon espace » en lecture pendant une assistance, aperçu de la base masqué pour les salaires et absences (C13-049, C13-050).
+- [x] Audit 360°, chantier 13, tour 11 (v0.1173) : changement de clé complet, messages d'erreur sans texte technique, motif de départ et primes selon les droits (C13-045 à C13-048).
 - [x] Audit 360°, chantier 06 Sécurité, tour 8 (v0.1115) : une seule ligne par contrôle, réparation, panne et registre notés ensemble, trousse de secours et défibrillateur suivis.
 - [x] Audit 360°, chantier 13, tour 9 (v0.1130) : documents convertis sans lien extérieur, copies de l'appareil effacées à toute déconnexion, réponses de formulaire gardées chiffrées, recherche de date limitée (C13-037 à C13-040).
 - [x] Audit 360°, chantier 13, tour 10 (v0.1134) : assistance ALTAIR sans signature, pointage ni notifications à la place du client, conversations IA.LTAIR privées, liens personnels effacés des e-mails envoyés (C13-041 à C13-044).

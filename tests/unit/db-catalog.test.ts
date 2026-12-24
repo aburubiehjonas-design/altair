@@ -40,6 +40,26 @@ describe("catalogue de la base", () => {
     expect(classifyColumn("employees", "reinforced_medical", "boolean")).toBe("personnel");
   });
 
+  it("salaire, prime, motif d'absence, mutuelle et code de carte client sont masqués, même en nombre ou en code (C13-049)", () => {
+    for (const [t, c, ty] of [
+      ["employee_contracts", "hourly_rate_gross", "numeric"],
+      ["employee_contracts", "monthly_gross", "numeric"],
+      ["payroll_bonuses", "amount_gross", "numeric"],
+      ["payroll_deductions", "amount", "numeric"],
+      ["payroll_deductions", "kind", "text"],
+      ["planning_absences", "kind", "text"],
+      ["absence_requests", "kind", "text"],
+      ["employee_health_coverages", "kind", "text"],
+      ["employee_files", "category", "text"],
+      ["loyalty_cards", "code", "text"],
+    ] as const) {
+      expect(classifyColumn(t, c, ty), `${t}.${c}`).toBe("personnel");
+      expect(previewShowsValue(t, c, ty), `${t}.${c}`).toBe(false);
+    }
+    expect(previewShowsValue("employee_contracts", "kind", "text")).toBe(true);
+    expect(previewShowsValue("purchase_invoices", "kind", "text")).toBe(true);
+  });
+
   it("l'aperçu ne montre jamais une valeur personnelle ou secrète, coupe les textes longs", () => {
     expect(previewCell("employees", "last_name", "Durand", "text")).toBe("••••");
     expect(previewCell("employees", "iban_enc", "x", "text")).toBe("[secret]");

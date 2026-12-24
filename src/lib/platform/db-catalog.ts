@@ -143,6 +143,13 @@ const NAME_IS_THING =
 const ALWAYS_PERSONAL =
   /^(gender|sex|work_permit_.*|birth_.*|nationality|social_security.*|disability|medical_.*|reinforced_medical|family_situation)$/;
 
+/**
+ * Nombres et codes qui parlent d'une seule personne : salaire, prime, acompte, motif d'absence, mutuelle, dossier rangé en
+ * « Santé », carte de fidélité (son code ouvre la carte du client). Le type de la colonne ne les protège pas (C13-049).
+ */
+const PERSONAL_COLUMNS =
+  /^(employee_contracts\.(hourly_rate_gross|monthly_gross)|payroll_bonuses\.amount_gross|payroll_deductions\.(amount|kind)|(planning_absences|absence_requests)\.kind|employee_health_coverages\.(kind|employee_share|employer_share)|employee_files\.category|employee_transport_(allowances|passes)\.(amount|monthly_amount)|loyalty_cards\.code)$/;
+
 export type ColumnClass = "secret" | "personnel" | "normal";
 /** Types qui ne portent jamais une donnée personnelle à eux seuls (oui/non, nombres, identifiants, horodatages). */
 // ALWAYS_PERSONAL passe avant : une date de naissance ou un titre de séjour reste personnel.
@@ -162,7 +169,7 @@ const PLAIN_TYPES = new Set([
 export function classifyColumn(table: string, column: string, dataType?: string): ColumnClass {
   const c = column.toLowerCase();
   if (/_enc$/.test(c)) return "secret";
-  if (ALWAYS_PERSONAL.test(c)) return "personnel";
+  if (ALWAYS_PERSONAL.test(c) || PERSONAL_COLUMNS.test(`${table}.${c}`)) return "personnel";
   if (
     c === "id" ||
     /(_id|_at|_on|_count|_kind|_status|_type|_mime|_size|_required|_enabled|_mode|_format|_tokens|_last4)$/.test(c)
