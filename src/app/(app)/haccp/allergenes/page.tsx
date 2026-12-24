@@ -36,7 +36,7 @@ export default async function HaccpAllergensPage({
   const s = await requirePage("haccp.view");
   const scope = await loadScope(s.ctx, await searchParams, { allowAll: false });
   const est = scope.establishments.find((e) => e.id === scope.selection) ?? scope.establishments[0];
-  const { dishes, updatedAt } = await haccpAllergens(s.ctx, est?.id);
+  const { dishes, unpriced, updatedAt } = await haccpAllergens(s.ctx, est?.id);
   const toComplete = dishesToComplete(dishes);
   const canFix = !s.tablet && hasPermission(s.ctx, "recipes.manage");
   return (
@@ -93,6 +93,18 @@ export default async function HaccpAllergensPage({
               undeclared: missing({ name, undeclared }),
             }))}
           />
+          {unpriced.length > 0 && (
+            <details className="text-sm" data-allergens-unpriced>
+              <summary className="inline-flex min-h-11 cursor-pointer items-center underline underline-offset-2">
+                {pluriel(unpriced.length, "plat")} sans prix de vente, absent{unpriced.length > 1 ? "s" : ""} de cette
+                liste
+              </summary>
+              <p className="mt-1 text-muted">
+                {unpriced.slice(0, 30).join(", ")}
+                {unpriced.length > 30 ? "…" : ""}. Ne rien garantir au client sur ces plats.
+              </p>
+            </details>
+          )}
           <p className="text-xs text-muted">
             {scope.establishments.length > 1 && est ? `Carte de ${est.name}. ` : ""}Depuis les fiches techniques
             {updatedAt ? `, mises à jour le ${fmt(updatedAt)}` : ""}. En cas de doute, ne rien garantir.

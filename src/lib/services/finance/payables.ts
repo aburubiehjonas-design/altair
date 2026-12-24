@@ -74,7 +74,24 @@ export function dueBucket(dueDate: string | null, today: string): { bucket: DueB
  * sans reste écrit disparaissait de « À payer » alors qu'elle comptait dans la prévision (C19-065).
  */
 const leftOf = (r: { remaining: string | null; amount: string | null }) => r.remaining ?? r.amount;
+const isManual = (d: string | null): d is "pay" | "hold" => d === "pay" || d === "hold";
 const isOpen = (left: string | null) => !!left && !Money.of(left).isZero() && !Money.of(left).isNegative();
+
+/** Facture à montrer comme « en retard de paiement » : échue, à payer, paiement pas encore parti. */
+export const isOverdue = (p: Payable) => p.bucket === "retard" && p.decision === "pay" && !p.onItsWay;
+
+/**
+ * Factures en retard de paiement (accueil). Le contrôle des commandes, la partie lente, ne sert qu'à en retenir : il n'est
+ * fait que s'il en reste au moins une à juger, sur la même période que « À payer », donc la liste est la même.
+ */
+export async function overduePayables(
+  ctx: AccessContext,
+  establishmentIds: string[],
+  today: string,
+  dbx: DB = defaultDb,
+): Promise<Payable[]> {
+  return (await payables(ctx, establishmentIds, today, dbx, { overdueOnly: true })).filter(isOverdue);
+}
 
 /**
  * Factures fournisseurs non payées (reste à payer > 0) de toutes dates, la plus urgente d'abord. Droit « finance.view » ;
@@ -85,6 +102,8 @@ export async function payables(
   establishmentIds: string[],
   today: string,
   dbx: DB = defaultDb,
+  /** `overdueOnly` : l'appelant ne garde que les factures en retard (`isOverdue`) ; les autres n'ont pas de proposition. */
+  opts: { overdueOnly?: boolean } = {},
 ): Promise<Payable[]> {
   assertPermission(ctx, "finance.view");
   const scope = establishmentIds.filter((id) => ctx.establishmentIds === null || ctx.establishmentIds.includes(id));
@@ -122,7 +141,16 @@ export async function payables(
   if (!rows.length) return [];
   // Proposition automatique : écarts et doublons des factures (lot 1), sur la période couverte par les factures à payer.
   const auto = new Map<string, string>();
-  if (hasPermission(ctx, "purchases.view")) {
+  // Seule une facture en retard, sans décision posée et dont le paiement n'est pas parti attend cette proposition.
+  const toJudge =
+    !opts.overdueOnly ||
+    rows.some(
+      (r) =>
+        dueBucket(r.dueDate, today).bucket === "retard" &&
+        !isManual(r.payDecision) &&
+        !ON_ITS_WAY.has(r.rawStatus ?? ""),
+    );
+  if (toJudge && hasPermission(ctx, "purchases.view")) {
     const dates = rows
       .map((r) => r.date)
       .filter((d): d is string => !!d)
@@ -141,7 +169,7 @@ export async function payables(
       const { bucket, daysLate } = dueBucket(r.dueDate, today);
       // Test de charge 20 restaurants (v0.468) : seul le statut brut est lu, pas toute la pièce Pennylane.
       const st = r.rawStatus ?? "";
-      const manual = r.payDecision === "pay" || r.payDecision === "hold" ? r.payDecision : null;
+      const manual = isManual(r.payDecision) ? r.payDecision : null;
       const autoHold = auto.get(r.id) ?? null;
       return {
         id: r.id,

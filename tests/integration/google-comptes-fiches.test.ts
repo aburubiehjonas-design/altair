@@ -89,6 +89,27 @@ describe("plusieurs comptes Google", () => {
     );
     await setEstablishmentLocation(A.ctx, brasserie, "accounts/2/locations/12", NOW, db, fake);
   });
+  it("même fiche choisie à nouveau : note et chiffres restent ; une autre fiche repart de zéro", async () => {
+    const choose = (l: string) => setEstablishmentLocation(A.ctx, bistrot, l, NOW, db, fake);
+    const cfg = async () => (await db.select().from(IC).where(eq(IC.establishmentId, bistrot)))[0]!;
+    const rating = { average: 4.5, total: 12, at: NOW.toISOString() };
+    await choose("accounts/1/locations/10");
+    const c = await cfg();
+    await db
+      .update(IC)
+      .set({ publicConfig: { ...(c.publicConfig as object), rating, backfillDone: true }, lastSyncAt: NOW })
+      .where(eq(IC.id, c.id));
+    await choose("accounts/1/locations/10");
+    expect(await cfg()).toMatchObject({ lastSyncAt: null, publicConfig: { rating, backfillDone: true } });
+    await choose("accounts/1/locations/11");
+    expect((await cfg()).publicConfig).not.toHaveProperty("rating");
+  });
+  it("deux établissements reliés à la même fiche au même moment : un seul l'obtient", async () => {
+    const r = await Promise.allSettled(
+      [bistrot, brasserie].map((e) => setEstablishmentLocation(A.ctx, e, "accounts/1/locations/10", NOW, db, fake)),
+    );
+    expect(r.map((x) => x.status).sort()).toEqual(["fulfilled", "rejected"]);
+  });
   it("un compte refusé ne cache pas les fiches de l'autre et il est nommé ; tous refusés : erreur", async () => {
     refused = ["2"];
     const skipped: string[] = [];

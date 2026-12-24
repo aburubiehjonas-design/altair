@@ -382,7 +382,7 @@ export const TOOLS: ToolDef[] = [
     id: "pdf-vers-word",
     category: "convertir",
     label: "PDF en Word",
-    hint: "Textes, tableaux et images modifiables",
+    hint: "Textes et tableaux modifiables, scans compris",
     icon: "FileType",
     ...PDF1,
     options: [

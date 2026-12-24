@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { sql } from "drizzle-orm";
+import { eq, inArray, sql } from "drizzle-orm";
+import { kitchenLabels, purchaseItems } from "@/lib/db/schema";
 import { db, pool } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { createInvoice, createSupplier } from "@/lib/services/purchasing/purchases";
@@ -17,7 +18,7 @@ import {
   printKitchenLabel,
   saveShelfLife,
 } from "@/lib/services/haccp/kitchen-labels";
-import { listTraces } from "@/lib/services/haccp/haccp-trace";
+import { cancelTrace, listTraces } from "@/lib/services/haccp/haccp-trace";
 import { searchLot } from "@/lib/services/haccp/haccp-lot-search";
 import {
   cancelStaffMeal,
@@ -26,14 +27,21 @@ import {
   staffMealRecap,
 } from "@/lib/services/haccp/staff-meals";
 import { renderKitchenLabelsPdf } from "@/lib/haccp/label-pdf";
-import { compositionText } from "@/lib/haccp/kitchen-labels";
+import { allergensToCheck, compositionText } from "@/lib/haccp/kitchen-labels";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
 import { PDFDocument } from "pdf-lib";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 let A: Awaited<ReturnType<typeof makeTenant>>, B: Awaited<ReturnType<typeof makeTenant>>;
 let est: string, cook: AccessContext, chef: AccessContext;
-let creme: string, beurre: string, sauce: string, plat: string, eva: string, max: string;
+let creme: string,
+  beurre: string,
+  farine: string,
+  poulet: string,
+  sauce: string,
+  plat: string,
+  eva: string,
+  max: string;
 const NOW = new Date("2026-12-01T10:30:00Z");
 const all = { from: "2020-01-01", to: "2030-12-31" };
 
@@ -48,10 +56,9 @@ beforeAll(async () => {
   const sup = (await createSupplier(A.ctx, { name: "Halles" })).id;
   creme = (await createProduct(A.ctx, { name: "Crème fraîche", unit: "kg", category: "food", allergens: ["lait"] })).id;
   beurre = (await createProduct(A.ctx, { name: "Beurre doux", unit: "kg", category: "food", allergens: ["lait"] })).id;
-  const farine = (
-    await createProduct(A.ctx, { name: "Farine de blé", unit: "kg", category: "food", allergens: ["gluten"] })
-  ).id;
-  const poulet = (await createProduct(A.ctx, { name: "Suprême de volaille", unit: "kg", category: "food" })).id;
+  farine = (await createProduct(A.ctx, { name: "Farine de blé", unit: "kg", category: "food", allergens: ["gluten"] }))
+    .id;
+  poulet = (await createProduct(A.ctx, { name: "Suprême de volaille", unit: "kg", category: "food" })).id;
   const l = (label: string, price: string) => ({
     label,
     category: "food" as const,
@@ -184,6 +191,9 @@ describe("étiquettes cuisine", () => {
     expect(compositionText(labels[0]!.ingredients)).toBe(
       "Suprême de volaille, Sauce suprême [Crème fraîche (lait), Beurre doux (lait), Farine de blé (gluten)]",
     );
+    // C01-096 : aucun produit vérifié sur l'emballage : l'étiquette et l'écran de choix disent que la liste reste à vérifier.
+    expect(allergensToCheck(labels[0]!.ingredients)).toBe(true);
+    expect((await labelChoices(cook)).recipes.find((r) => r.id === plat)!.toCheck).toBe(true);
     // La durée n'est mémorisée que par un responsable HACCP.
     await expect(
       printKitchenLabel(
@@ -245,6 +255,31 @@ describe("étiquettes cuisine", () => {
     const pdf2 = await PDFDocument.load(await renderKitchenLabelsPdf(big.labels, big.format));
     expect(pdf2.getPageCount()).toBe(3);
     expect(Math.round((pdf2.getPage(0).getSize().width / 72) * 25.4)).toBe(102);
+  });
+
+  it("C01-097 : annuler la ligne de traçabilité annule aussi l'étiquette de cuisine liée", async () => {
+    const r = await printKitchenLabel(
+      cook,
+      { establishmentId: est, kind: "production", recipeId: sauce, days: "2" },
+      new Date("2026-12-20T10:00:00Z"),
+    );
+    const [trace] = await listTraces(A.ctx, [est], all, { search: r.lotNumber });
+    await cancelTrace(A.ctx, trace!.id, "Mauvais bac étiqueté");
+    await expect(labelsForPrint(A.ctx, [r.id])).rejects.toThrow(/annulée/);
+    const [k] = await db.select().from(kitchenLabels).where(eq(kitchenLabels.id, r.id));
+    expect(k!.cancelReason).toBe("Annulée depuis la traçabilité : Mauvais bac étiqueté");
+    expect(k!.cancelledBy).toBe(A.ctx.userId);
+  });
+
+  it("C01-096 : tous les produits vérifiés, plus aucun doute sur l'étiquette", async () => {
+    const lines = [farine, creme, beurre, poulet];
+    await db.update(purchaseItems).set({ allergensVerifiedAt: new Date() }).where(inArray(purchaseItems.id, lines));
+    expect((await labelChoices(cook)).recipes.find((r) => r.id === plat)!.toCheck).toBe(false);
+    await db.update(purchaseItems).set({ allergensVerifiedAt: null }).where(eq(purchaseItems.id, farine));
+    // La farine n'est que dans la sauce : le doute remonte jusqu'au plat.
+    expect((await labelChoices(cook)).recipes.find((r) => r.id === plat)!.toCheck).toBe(true);
+    expect((await labelChoices(cook)).items.find((i) => i.id === farine)!.toCheck).toBe(true);
+    expect((await labelChoices(cook)).items.find((i) => i.id === creme)!.toCheck).toBe(false);
   });
 
   it("annulation avec motif (étiquette et traçabilité), jamais modifiée, isolée par organisation", async () => {

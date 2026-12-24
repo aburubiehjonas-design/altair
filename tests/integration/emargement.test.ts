@@ -276,7 +276,12 @@ describe("Émargement", () => {
       { shiftId: a.shiftId!, actualStart: "22:00", actualEnd: "22:00" },
     ]);
     expect(r.validated).toBe(2);
-    expect(r.errors).toHaveLength(1);
+    // Tour 10 : le refus nomme le salarié et le jour, et la page sait quelle ligne garder cochée.
+    expect(r.errors).toEqual([expect.stringMatching(/^Ana .+, \d\d\/\d\d : \S/)]);
+    expect(r.failed).toEqual([a.shiftId]);
+    const illisible = await validateEmargement(A.ctx, [{ shiftId: a.shiftId!, actualStart: "25:99", actualEnd: "x" }]);
+    expect(illisible.errors.join()).toMatch(/Heure au format HH:MM/);
+    expect(illisible.errors.join()).not.toMatch(/[{\[]/);
     const after = await emargementDay(A.ctx, est, DAY, t("23:30"));
     expect(after.rows.find((x) => x.employee.id === ana)).toMatchObject({
       status: "valide",

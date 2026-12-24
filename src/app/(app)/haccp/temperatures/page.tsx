@@ -122,7 +122,7 @@ export default async function TemperaturesPage({
           Export CSV
         </a>
       </form>
-      <Card>
+      <Card id="registre" className="scroll-mt-20">
         <p className="mb-3 text-xs text-muted">
           {pluriel(nombre(n.total - n.cancelled), "relevé")} · {nombre(n.nonConform)} hors plage
           {n.cancelled ? ` · ${pluriel(n.cancelled, "annulé")}` : ""}
@@ -251,7 +251,7 @@ export default async function TemperaturesPage({
           page={page}
           pages={pages}
           label="Pages des relevés"
-          href={(n) => `/haccp/temperatures?${qs}${n === 1 ? "" : `&p=${n}`}`}
+          href={(n) => `/haccp/temperatures?${qs}${n === 1 ? "" : `&p=${n}`}#registre`}
         />
       </Card>
     </>

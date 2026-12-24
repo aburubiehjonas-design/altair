@@ -40,6 +40,8 @@ export interface LabelRecipe {
   storageNote: string | null;
   allergens: string[];
   traces: string[];
+  /** Un produit au moins n'a pas ses allergènes vérifiés sur l'emballage. */
+  toCheck: boolean;
 }
 export interface LabelItem {
   id: string;
@@ -48,6 +50,8 @@ export interface LabelItem {
   thawedShelfLifeDays: number | null;
   allergens: string[];
   traces: string[];
+  /** Un produit au moins n'a pas ses allergènes vérifiés sur l'emballage. */
+  toCheck: boolean;
 }
 export interface LabelPreparer {
   id: string;
@@ -62,6 +66,7 @@ type Choice = {
   days: number | null;
   allergens: string[];
   traces: string[];
+  toCheck: boolean;
   storageNote: string | null;
   group: string;
 };
@@ -145,6 +150,7 @@ export function LabelForm({
         days: i.openedShelfLifeDays,
         allergens: i.allergens,
         traces: i.traces,
+        toCheck: i.toCheck,
         storageNote: null,
         group: "Produits",
       }));
@@ -156,6 +162,7 @@ export function LabelForm({
         days: i.thawedShelfLifeDays,
         allergens: i.allergens,
         traces: i.traces,
+        toCheck: i.toCheck,
         storageNote: THAW_STORAGE,
         group: "Produits",
       }));
@@ -170,6 +177,7 @@ export function LabelForm({
       days: kind === "temoin" ? 5 : r.shelfLifeDays,
       allergens: r.allergens,
       traces: r.traces,
+      toCheck: r.toCheck,
       storageNote: r.storageNote,
       group: r.course === "preparation" ? "Préparations" : r.course.charAt(0).toUpperCase() + r.course.slice(1),
     }));
@@ -304,6 +312,7 @@ export function LabelForm({
                     name: "",
                     days: kind === "temoin" ? 5 : null,
                     allergens: [],
+                    toCheck: true,
                     traces: [],
                     storageNote: null,
                     group: "",
@@ -594,6 +603,13 @@ function CheckSheet({
               {fromItems(kind)
                 ? "Aucun déclaré dans la base produit : voir l'emballage d'origine."
                 : "Aucun déclaré sur la fiche."}
+            </p>
+          )}
+          {choice.toCheck && (!fromItems(kind) || choice.allergens.length > 0) && (
+            <p className="text-sm font-medium text-warning" data-label-allergens-check>
+              {fromItems(kind)
+                ? "Liste à vérifier sur l'emballage d'origine."
+                : "Liste à vérifier\u00a0: fiche incomplète ou produit non contrôlé."}
             </p>
           )}
           {choice.traces.length > 0 && (
