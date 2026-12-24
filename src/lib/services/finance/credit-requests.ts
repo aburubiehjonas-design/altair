@@ -819,6 +819,7 @@ export async function suggestionsFromOrder(ctx: AccessContext, orderId: string, 
     order: o,
     suggestions: [...out, ...fromPennylane],
     received: all,
+    hasBackorder: reception.hasBackorder,
     pennylane: pl.invoice ? { number: pl.invoice.number, added: fromPennylane.length } : null,
   };
 }

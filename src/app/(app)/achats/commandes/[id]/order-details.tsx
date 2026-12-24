@@ -15,6 +15,10 @@ import { day } from "./order-format";
 import { proposedDelivery } from "@/lib/purchasing/order-day";
 import type { OrderView } from "./view-data";
 
+/** Le reste est arrivé avec le reliquat et la facture tombe juste : plus rien à réclamer sur cette ligne. */
+const inTwoParts = (l: NonNullable<OrderView["control"]>["lines"][number]) =>
+  l.receivedLater.gt(0) && !l.control.invoicedOutside && l.received.plus(l.receivedLater).gte(l.ordered);
+
 /** Détail d'une commande envoyée ou reçue : lignes, contrôle, avoirs, recommande. */
 export function OrderDetails({ v }: { v: OrderView }) {
   const {
@@ -226,7 +230,7 @@ export function OrderDetails({ v }: { v: OrderView }) {
                           <td data-label="État">
                             <Badge
                               tone={
-                                l.control.status === "ok"
+                                l.control.status === "ok" || inTwoParts(l)
                                   ? "success"
                                   : l.control.status === "ecart"
                                     ? "warning"
@@ -236,7 +240,9 @@ export function OrderDetails({ v }: { v: OrderView }) {
                               {l.control.status === "ok"
                                 ? "OK"
                                 : l.control.status === "ecart"
-                                  ? "Hors tolérance"
+                                  ? inTwoParts(l)
+                                    ? "Livré en deux fois"
+                                    : "Hors tolérance"
                                   : "Donnée manquante"}
                             </Badge>
                           </td>
