@@ -9,6 +9,7 @@
 **24/12/2026 (v0.1380)** : Marketing (audit 360°, chantier 04, tour 23) : export des clients filtré, commentaires lus en entier, rapport du mois et idées de publication.
 
 **24/12/2026 (v0.1421)** : Marketing (audit 360°, chantier 04, tour 22) : fidélité après une nouvelle date de départ, newsletter et fiches en double, résultats de campagne.
+**24/12/2026 (v0.1384)** : HACCP, audit 360°, tour 21 : décision demandée sur une livraison trop chaude, méthode de refroidissement sans rappel respectée, « 0 % gluten » sur les étiquettes.
 
 **24/12/2026 (v0.1340)** : Aide, audit 360°, tour 26 : 6 guides, nouveautés 0.1290 à 0.1314 relues.
 **24/12/2026 (v0.1342)** : Rappels de sécurité (audit 360°, chantier 06, tour 23) : action de prévention annoncée à l'avance, moyen de secours jamais contrôlé rappelé.
