@@ -1,5 +1,6 @@
 import { FormPending } from "@/components/ui/form-pending";
 import type { Metadata } from "next";
+import { ownKey } from "@/lib/web/params";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
@@ -46,7 +47,8 @@ export default async function OperationPage({
   if (!d) notFound();
   const t = d.record;
   const write = hasPermission(s.ctx, "pennylane.write");
-  const pl = typeof sp.pl === "string" ? (PL[sp.pl] ?? null) : null;
+  const plKey = ownKey(PL, sp.pl);
+  const pl = plKey ? PL[plKey]! : null;
   const want = d.out ? "out" : "in";
   const cats = write
     ? (await pennylaneAllCategories(s.ctx, t.establishmentId).catch(logged("mouvements/[id]", null)))?.filter(

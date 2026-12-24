@@ -7,6 +7,7 @@
 import { groupBy } from "@/lib/cache/memo";
 import { and, asc, eq, gte, inArray, lte, ne } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
+import { allFor } from "@/lib/db/concurrency";
 import { expectedShift, halfAbsent } from "@/lib/services/team/expected-shifts";
 import { assertPayrollRead, canAccessEstablishment, type AccessContext } from "@/lib/auth/permissions";
 import { ABSENCE_KINDS, addDays } from "@/lib/team/planning";
@@ -89,6 +90,101 @@ export type PayrollRow = {
   /** Jours comptés d'après le planning alors que le salarié est absent une partie du service : heures à vérifier (CA02-10). */
   halfAbsentDays: string[];
 };
+
+/**
+ * Ce qui reste à confirmer dans les heures du mois : journées passées comptées d'après le planning seul et pointages « à
+ * valider », par salarié. Mêmes semaines, mêmes règles et même ordre que `payrollMonth`, sans ses heures supplémentaires,
+ * ses congés ni ses contrats : l'accueil ne montre que ces deux nombres (audit vitesse 360°, lot 10).
+ */
+export async function payrollToConfirm(
+  ctx: AccessContext,
+  establishmentId: string,
+  month: string,
+  dbx: DB = defaultDb,
+): Promise<{ name: string; plannedPast: number; pendingClock: number; firstPlannedPast?: string }[]> {
+  assertPayrollRead(ctx);
+  await requireEstablishment(ctx, establishmentId, dbx);
+  if (!/^(19|20|21)\d{2}-(0[1-9]|1[0-2])$/.test(month)) throw new PayrollError("Mois invalide.");
+  const mondays = mondaysOfMonth(month);
+  const from = mondays[0]!,
+    to = addDays(mondays[mondays.length - 1]!, 6);
+  const today = serviceDay(new Date());
+  const S = schema.shifts,
+    C = schema.clockEvents,
+    E = schema.employees;
+  const [shifts, events] = await allFor(dbx, [
+    () =>
+      dbx
+        .select({
+          employeeId: S.employeeId,
+          date: S.date,
+          startTime: S.startTime,
+          endTime: S.endTime,
+          breakMinutes: S.breakMinutes,
+          actualStart: S.actualStart,
+          actualEnd: S.actualEnd,
+          actualBreakMinutes: S.actualBreakMinutes,
+          noShow: S.noShow,
+          validatedAt: S.validatedAt,
+        })
+        .from(S)
+        .where(
+          and(
+            eq(S.organizationId, ctx.organizationId),
+            eq(S.establishmentId, establishmentId),
+            expectedShift(),
+            gte(S.date, from),
+            lte(S.date, to),
+          ),
+        ),
+    () =>
+      dbx
+        .select({ employeeId: C.employeeId, day: C.day, kind: C.kind, at: C.at, status: C.status })
+        .from(C)
+        .where(
+          and(
+            eq(C.organizationId, ctx.organizationId),
+            eq(C.establishmentId, establishmentId),
+            gte(C.day, from),
+            lte(C.day, to),
+          ),
+        )
+        .orderBy(asc(C.at)),
+  ] as const);
+  const cell = (employeeId: string, day: string) => `${employeeId}|${day}`;
+  const eventsBy = groupBy(events, (e) => cell(e.employeeId, e.day));
+  const out = new Map<string, { plannedPast: number; pendingClock: number; firstPlannedPast?: string }>();
+  const add = (id: string, plannedPast: number, pendingClock: number) => {
+    if (!plannedPast && !pendingClock) return;
+    const r = out.get(id) ?? { plannedPast: 0, pendingClock: 0 };
+    out.set(id, { ...r, plannedPast: r.plannedPast + plannedPast, pendingClock: r.pendingClock + pendingClock });
+  };
+  for (const e of events) add(e.employeeId, 0, e.status === "a_valider" ? 1 : 0);
+  // Une journée ne compte « d'après le planning » que si elle est passée et a un shift : les autres ne sont pas calculées.
+  const past = shifts.flatMap((s) => (s.employeeId && s.date < today ? [{ ...s, employeeId: s.employeeId }] : []));
+  for (const [k, mine] of groupBy(past, (s) => cell(s.employeeId, s.date))) {
+    const h = chooseDayMinutes(mine, eventsBy.get(k) ?? [], { plannedFallback: "any" });
+    if (h.method !== "planning" || h.minutes <= 0) continue;
+    const { employeeId, date } = mine[0]!;
+    add(employeeId, 1, 0);
+    const r = out.get(employeeId)!;
+    if (!r.firstPlannedPast || date < r.firstPlannedPast) r.firstPlannedPast = date;
+  }
+  if (!out.size) return [];
+  const people = await dbx
+    .select({ id: E.id, team: E.team, firstName: E.firstName, lastName: E.lastName, birthName: E.birthName })
+    .from(E)
+    .where(and(eq(E.organizationId, ctx.organizationId), inArray(E.id, [...out.keys()])));
+  return people
+    .map((p) => ({ name: fullName(p), team: p.team, ...out.get(p.id)! }))
+    .sort((a, b) => a.team.localeCompare(b.team) || a.name.localeCompare(b.name))
+    .map(({ name, plannedPast, pendingClock, firstPlannedPast }) => ({
+      name,
+      plannedPast,
+      pendingClock,
+      ...(firstPlannedPast ? { firstPlannedPast } : {}),
+    }));
+}
 
 /** Tableau de préparation de paie d'un mois (« AAAA-MM ») pour un établissement. */
 export async function payrollMonth(ctx: AccessContext, establishmentId: string, month: string, dbx: DB = defaultDb) {

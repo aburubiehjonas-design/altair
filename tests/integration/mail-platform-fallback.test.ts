@@ -4,6 +4,7 @@ import { db, pool, schema } from "@/lib/db/pool";
 import { seal } from "@/lib/auth/secret-box";
 import { withTenant } from "@/lib/db/tenant";
 import {
+  PLATFORM_FALLBACK_ALERT_SHARE,
   PLATFORM_FALLBACK_NEW_PER_DAY,
   PLATFORM_FALLBACK_NEW_PER_HOUR,
   PLATFORM_FALLBACK_PER_HOUR,
@@ -184,6 +185,50 @@ describe("boîte ALTAIR en secours", () => {
       day: PLATFORM_FALLBACK_NEW_PER_DAY,
     });
     expect(fallbackLimits(new Date("2026-12-01T12:00:00Z"), now).hour).toBe(PLATFORM_FALLBACK_PER_HOUR);
+  });
+
+  it("les alertes laissent un tiers du quota aux invitations et aux documents", async () => {
+    const L = await makeTenant("Alertes");
+    const cfg = (await teamMailConfig(L.org.id))!;
+    const alertMax = Math.floor(PLATFORM_FALLBACK_NEW_PER_HOUR * PLATFORM_FALLBACK_ALERT_SHARE);
+    let sent = 0;
+    for (let i = 0; i < alertMax + 3; i++)
+      sent += (
+        await dispatchNotification(db, L.org.id, [L.userId], {
+          category: "maintenance",
+          kind: "panne_reparee",
+          title: `Panne ${i}`,
+        })
+      ).email;
+    expect(sent).toBe(alertMax);
+    // L'alerte refusée par e-mail reste dans la cloche, et l'invitation part.
+    const bell = await db.select().from(schema.notifications).where(eq(schema.notifications.organizationId, L.org.id));
+    expect(bell).toHaveLength(alertMax + 3);
+    const invite = { kind: "invitation", to: "nouveau@example.com", subject: "Invitation", text: "Bonjour" };
+    expect(await enqueueMailId(db, L.org.id, invite, cfg)).toBeTruthy();
+  });
+
+  it("rappel HACCP répété : un seul e-mail par jour et par restaurant, la cloche garde tout", async () => {
+    const send = (title: string, est: string, kind = "haccp_en_retard") =>
+      dispatchNotification(db, R.org.id, [R.userId], { category: "hygiene", kind, title, href: `/haccp?e=${est}` });
+    const D = schema.notificationDeliveries;
+    expect((await send("Ouverture", "a")).email).toBe(1);
+    expect(await send("Midi et 1 autre", "a")).toMatchObject({ email: 0, inApp: 1 });
+    // Autre restaurant, autre sujet, ou premier e-mail refusé : il part.
+    expect((await send("Ouverture", "b")).email).toBe(1);
+    expect((await send("Écart", "a", "ecart_en_retard")).email).toBe(1);
+    await db
+      .update(O)
+      .set({ status: "echec" })
+      .where(and(eq(O.organizationId, R.org.id), eq(O.kind, "haccp_en_retard")));
+    expect((await send("Soir et 2 autres", "a")).email).toBe(1);
+    expect((await send("Nuit et 3 autres", "a")).email).toBe(0);
+    // Le lendemain, de nouveau.
+    await db
+      .update(D)
+      .set({ createdAt: new Date(Date.now() - 86_400_000) })
+      .where(eq(D.organizationId, R.org.id));
+    expect((await send("Ouverture du lendemain", "a")).email).toBe(1);
   });
 
   it("le nom du restaurant dans l'expéditeur ne peut imiter ni une adresse ni un lien (S-03)", () => {

@@ -46,7 +46,7 @@ import { pendingCredits } from "@/lib/services/purchasing/order-control";
 import { priceRiseAlerts } from "@/lib/services/purchasing/price-rise-alerts";
 import { maintenanceTodos } from "@/lib/services/administratif/administratif-entretien";
 import { safetyTodos } from "@/lib/services/administratif/administratif-securite";
-import { payables } from "@/lib/services/finance/payables";
+import { overduePayables } from "@/lib/services/finance/payables";
 import { dueDocuments } from "@/lib/services/finance/business-docs";
 import { listReviews } from "@/lib/services/marketing/reputation";
 
@@ -409,9 +409,7 @@ export async function homeTodo(
     jobs.push(
       safe("finance", "a-payer", async () => {
         // Ni les factures mises en attente, ni celles dont le paiement est déjà parti.
-        const late = (await payables(ctx, ids, today)).filter(
-          (p) => p.bucket === "retard" && p.decision === "pay" && !p.onItsWay,
-        );
+        const late = await overduePayables(ctx, ids, today);
         if (!late.length) return [];
         const total = Money.sum(late.map((p) => p.remainingTtc));
         const oldest = late[0]!;
