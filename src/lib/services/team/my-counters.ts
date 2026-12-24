@@ -12,7 +12,8 @@ import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { allFor } from "@/lib/db/concurrency";
 import { isActiveOn } from "@/lib/team/hr";
 import { chooseDayMinutes } from "@/lib/team/day-hours";
-import { absenceLabel, addDays, isoWeekNumber, mondayOf, realWorkedMinutes } from "@/lib/team/planning";
+import { absenceLabel, addDays, isoWeekNumber, mondayOf, realWorkedMinutes, weekDates } from "@/lib/team/planning";
+import { weekDue } from "@/lib/services/team/planning";
 import { myEmployee, todayParis } from "@/lib/services/team/employee-space";
 import { myHourBank } from "@/lib/services/team/hour-bank";
 import { myLeaveBalance } from "@/lib/services/team/leave";
@@ -46,7 +47,7 @@ export interface MyWeekHours {
   published: boolean;
   /** Minutes de la semaine entière (validé réel + prévu). */
   minutes: number;
-  /** Base hebdomadaire du contrat (minutes), null si inconnue. */
+  /** Heures attendues : contrat de la semaine moins les congés et arrêts, comme pour le responsable ; null si inconnues. */
   contract: number | null;
 }
 export interface MyMonthHours {
@@ -213,14 +214,19 @@ export async function myMonthHours(ctx: AccessContext, ym: string, dbx: DB = def
     const mine = shifts.filter((s) => mondayOf(s.date) === m && shownShift(s));
     const published = shown(m) || mine.length > 0;
     if (!published) unpublished++;
-    const c = contractOn(addDays(m, 6) > to ? to : addDays(m, 6)) ?? contractOn(m);
+    // Une semaine de congés affichait « - 35 h » au salarié, quand son responsable voyait un écart nul (C02-095).
+    const due = weekDue(
+      weekDates(m),
+      (d) => contractOn(d) ?? undefined,
+      absences.filter((a) => mondayOf(a.date) === m),
+    );
     weekRows.push({
       monday: m,
       label: `S${isoWeekNumber(m)}`,
       published,
       minutes: days.filter((d) => mondayOf(d.date) === m).reduce((n, d) => n + minutesOf(d), 0),
       // Seulement un shift en prêt, son restaurant n'a pas publié : pas d'écart au contrat, la semaine n'est pas complète.
-      contract: shown(m) && c?.weeklyHours ? Math.round(Number(c.weeklyHours) * 60) : null,
+      contract: shown(m) && due !== "inconnu" ? due : null,
     });
   }
   return {

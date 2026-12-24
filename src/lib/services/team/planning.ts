@@ -2860,7 +2860,7 @@ export async function monthPlanningXlsx(
  * dimanche ; un congé du mercredi au dimanche ne dispense donc pas du lundi et du mardi, C02-029).
  * Null sans contrat cette semaine-là ; « inconnu » si la durée du contrat n'est pas saisie.
  */
-function weekDue(
+export function weekDue(
   days: string[],
   contractOn: (day: string) => { weeklyHours: string | null } | undefined,
   absences: { date: string; kind: string; part: string }[],

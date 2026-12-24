@@ -10,6 +10,7 @@ import {
   createShift,
   cumulativeBalances,
   duplicateWeek,
+  getWeek,
   moveAbsences,
   moveShift,
   setAbsence,
@@ -24,7 +25,9 @@ import {
 import { autoPlanningProposal } from "@/lib/services/team/auto-planning";
 import { planningRealStrip } from "@/lib/services/team/planning-strip";
 import { addDays, mondayOf, shiftInstants } from "@/lib/team/planning";
-import { todayParis } from "@/lib/services/team/employee-space";
+import { loadAccessContext } from "@/lib/services/core/access";
+import { myMonthHours } from "@/lib/services/team/my-counters";
+import { grantEmployeeAccess, todayParis } from "@/lib/services/team/employee-space";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 let A: Awaited<ReturnType<typeof makeTenant>>;
@@ -253,6 +256,36 @@ describe("vue Réel, planning proposé et remplaçant", () => {
     const open = await shift(addDays(week, 4));
     const r = await suggestReplacements(A.ctx, open.id);
     expect(r.suggestions.find((x) => x.id === zoe)!.weekMinutes).toBe(0);
+  });
+});
+
+describe("« Mes heures » côté salarié", () => {
+  it("une semaine de congés n'affiche pas un écart de 35 h, même chiffre que le responsable (C02-095)", async () => {
+    const lea = await createEmployee(A.ctx, {
+      establishmentId: est,
+      team: "Salle",
+      firstName: "Léa",
+      birthName: "Fictif",
+      email: "lea18@test.local",
+      contract: {
+        kind: "cdi",
+        startDate: addDays(PAST, -60),
+        position: "Équipier",
+        weeklyHours: "35",
+        hourlyRateGross: "13",
+      },
+    });
+    await grantEmployeeAccess(A.ctx, lea.id, undefined, ["planning"], "soleil75-paris");
+    const week = addDays(PAST, 7);
+    await setAbsence(A.ctx, { employeeId: lea.id, date: week, until: addDays(week, 2), kind: "conge_paye" });
+    await shift(addDays(week, 3), { employeeId: lea.id });
+    await setWeekPublished(A.ctx, est, week, true);
+    const [e] = await db.select().from(schema.employees).where(eq(schema.employees.id, lea.id));
+    const me = (await loadAccessContext(e!.userId!, A.org.id))!;
+    const mine = (await myMonthHours(me, week.slice(0, 7)))!.weeks.find((w) => w.monday === week)!;
+    const seen = (await getWeek(A.ctx, est, week)).rows.find((r) => r.employee.id === lea.id)!;
+    expect(mine).toMatchObject({ published: true, minutes: 300, contract: 14 * 60 }); // 35 h − 3 jours de 7 h
+    expect(mine.contract).toBe(seen.dueMinutes);
   });
 });
 
