@@ -127,6 +127,8 @@
 
 **24/12/2026 (v0.1289)** : appli Planning (Mon espace) : titres lisibles dans Mes documents sur téléphone, bande d'heures et signature entières sur tablette.
 
+**24/12/2026 (v0.1325)** : appli Planning (Mon espace) : contrat terminé dit clairement, retours identiques, alerte de connexion qui ouvre Mon compte.
+
 **24/12/2026 (v0.1197)** : appli Planning (Mon espace) : un document envoyé par erreur se retire pendant 24 heures, message sans réseau sur les anciens iPhone.
 
 **24/12/2026 (v0.1169)** : appli Planning (Mon espace) : planning relu au retour dans l'appli, signature juste quand on tourne le téléphone, QCM interrompu qui reprend.
