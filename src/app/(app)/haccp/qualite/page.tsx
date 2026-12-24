@@ -5,6 +5,8 @@ import { Img } from "@/components/ui/img";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
+import { sansFicheTechnique } from "@/lib/haccp/hors-pack";
+import { pathHidden, viewOf } from "@/lib/modules/packs";
 import { hasPermission } from "@/lib/auth/permissions";
 import { DEFAULT_TOLERANCE_PCT, VERDICT_LABEL, deltaText, weightVerdict } from "@/lib/quality/dish";
 import { dishStats, dishTargets, listDishChecks } from "@/lib/services/compliance/dish-quality";
@@ -70,14 +72,14 @@ export default async function QualitePage({
         <EmptyState
           title="Aucune fiche technique"
           action={
-            canTarget ? (
+            canTarget && !pathHidden("/menus", viewOf(s.org!)) ? (
               <Link href="/menus" className="text-sm text-accent hover:underline">
                 Créer les fiches techniques
               </Link>
             ) : undefined
           }
         >
-          Les plats contrôlés viennent des fiches techniques (Menus).
+          {sansFicheTechnique(viewOf(s.org!), !!s.tablet)}
         </EmptyState>
       ) : (
         <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,26rem)_minmax(0,1fr)]">

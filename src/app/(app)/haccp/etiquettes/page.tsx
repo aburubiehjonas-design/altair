@@ -4,6 +4,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Settings2 } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
+import { sansFicheTechnique } from "@/lib/haccp/hors-pack";
+import { viewOf } from "@/lib/modules/packs";
 import { hasPermission } from "@/lib/auth/permissions";
 import { labelChoices, labelPreparers, listKitchenLabels } from "@/lib/services/haccp/kitchen-labels";
 import { getHaccpDaySettings } from "@/lib/services/haccp/haccp-now";
@@ -116,6 +118,7 @@ export default async function LabelsPage({
                 recipes={choices.recipes}
                 items={choices.items}
                 canManage={canManage}
+                sansFiche={sansFicheTechnique(viewOf(s.org!), !!s.tablet)}
                 today={today}
                 preparers={preparers}
                 me={s.tablet ? null : s.user.displayName}
