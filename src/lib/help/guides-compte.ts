@@ -244,6 +244,7 @@ export const COMPTE_GUIDES: readonly HelpGuide[] = [
     open: "Appareils connectés",
     needs: [],
     words: [
+      "appareil inconnu",
       "volé mon iPhone",
       "volé mon téléphone",
       "entré sur mon compte",
@@ -271,6 +272,7 @@ export const COMPTE_GUIDES: readonly HelpGuide[] = [
     open: "Mes notifications",
     needs: [],
     words: [
+      "je reçois pas les notifications",
       "notification sur iPhone",
       "son de notification",
       "notification",
@@ -369,6 +371,7 @@ export const COMPTE_GUIDES: readonly HelpGuide[] = [
     open: "Journal et données",
     needs: ["audit.view", "structure.manage"],
     words: [
+      "archive complète",
       "abonnement ALTAIR",
       "arrêter ALTAIR",
       "arrêter l'abonnement",
@@ -591,6 +594,41 @@ export const COMPTE_GUIDES: readonly HelpGuide[] = [
     open: "Accueil",
     needs: [],
     words: ["personnaliser l'accueil", "masquer mise en place", "cacher un bloc", "enlever de l'accueil", "accueil"],
+  },
+  {
+    slug: "etre-au-calme-en-conge",
+    area: "reglages",
+    title: "Ne plus être dérangé pendant vos congés",
+    steps: [
+      "Laissez allumé « Pendant mes congés, seulement les urgences ».",
+      "Votre congé doit être noté au planning.",
+      "Pour tout recevoir quand même, éteignez ce réglage.",
+    ],
+    tip: "Rien n'est perdu : toutes les alertes restent dans la cloche. Ce réglage n'agit que si un collègue présent est prévenu.",
+    href: "/notifications/preferences",
+    open: "Mes notifications",
+    needs: [],
+    words: ["notifications en congé", "notifications pendant mes vacances", "dérangé en congé", "je suis en congé"],
+  },
+  {
+    slug: "changer-de-restaurant-affiche",
+    area: "reglages",
+    title: "Passer d'un restaurant à l'autre",
+    steps: [
+      "En haut de l'écran, touchez le nom du restaurant.",
+      "Choisissez l'autre restaurant dans la liste.",
+      "La page reste la même, avec le même mois et le même filtre.",
+    ],
+    tip: "La liste n'apparaît que si votre compte a plusieurs restaurants.",
+    href: "/",
+    open: "Accueil",
+    needs: [],
+    words: [
+      "changer de restaurant",
+      "passer à l'autre restaurant",
+      "voir mon autre restaurant",
+      "choisir le restaurant",
+    ],
   },
 ];
 
@@ -905,10 +943,19 @@ export const SALARIE_GUIDES: readonly HelpGuide[] = [
       "Dans « Document à signer », touchez le document et lisez-le.",
       "Tracez votre signature au doigt, puis validez.",
     ],
+    tip: "Un code à 6 chiffres vous est demandé ? Il arrive par e-mail, de la part d'ALTAIR. Regardez aussi les indésirables.",
     href: "/mon-planning/signature",
     open: "Ma signature",
     needs: ["self.view"],
-    words: ["signer un contrat", "contrat", "avenant", "document à signer", "signature"],
+    words: [
+      "code pour signer",
+      "code pas reçu",
+      "signer un contrat",
+      "contrat",
+      "avenant",
+      "document à signer",
+      "signature",
+    ],
   },
   {
     slug: "etre-prevenu-sur-mon-telephone",
@@ -919,7 +966,15 @@ export const SALARIE_GUIDES: readonly HelpGuide[] = [
     href: "/mon-planning/notifications/reglages",
     open: "Notifications",
     needs: ["self.view"],
-    words: ["changer de téléphone", "notification", "alerte", "prévenir", "e-mail", "rappel"],
+    words: [
+      "notifications pendant mes congés",
+      "changer de téléphone",
+      "notification",
+      "alerte",
+      "prévenir",
+      "e-mail",
+      "rappel",
+    ],
     pages: ["/mon-planning/notifications"],
   },
   {

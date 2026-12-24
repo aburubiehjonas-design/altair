@@ -26,7 +26,12 @@ import {
   updateSafetyDevice,
 } from "@/lib/services/administratif/administratif-registre";
 import { runSafetyReminders, safetyTodos } from "@/lib/services/administratif/administratif-securite";
-import { addRegisterEntry, cancelRegisterEntry, restoreRegisterEntry } from "@/lib/services/compliance/registers";
+import {
+  addRegisterEntry,
+  cancelRegisterEntry,
+  correctRegisterEntry,
+  restoreRegisterEntry,
+} from "@/lib/services/compliance/registers";
 import { getDuerp, publishDuerp, saveDuerpRisk, saveDuerpUnit } from "@/lib/services/compliance/compliance-duerp";
 import { createEmployee } from "@/lib/services/team/team";
 import { extractText, getDocumentProxy } from "unpdf";
@@ -36,7 +41,7 @@ import { makeTenant, resetTestDatabase } from "./helpers";
 const T = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" });
 const lastYear = `${Number(T.slice(0, 4)) - 1}-01-10`;
 let A: Awaited<ReturnType<typeof makeTenant>>, B: Awaited<ReturnType<typeof makeTenant>>;
-let est: string, estB: string;
+let est: string, estB: string, company: string;
 const secu = async () => (await adminBoard(A.ctx, est, { only: ["secu"] })).pieces.find((p) => p.code === "secu")!;
 const accident = {
   personName: "Camille Fictif",
@@ -55,6 +60,7 @@ beforeAll(async () => {
   B = await makeTenant("RegistreVoisin");
   const make = async (t: typeof A, name: string) => {
     const co = await createCompany(t.ctx, { legalName: `${name} SAS` });
+    company ??= co.id;
     return (await createEstablishment(t.ctx, { companyId: co.id, name })).id;
   };
   est = await make(A, "Bistrot Registre");
@@ -585,5 +591,88 @@ describe("registre de sécurité, tour 16", () => {
     const logs = await db.select().from(schema.auditLog).where(eq(schema.auditLog.action, "accident.correct"));
     expect(logs.length).toBeGreaterThan(0);
     expect(JSON.stringify(logs)).not.toMatch(/Fictif|droite/);
+  });
+
+  it("C06-109 : un accident corrigé deux fois ne revient jamais en double", async () => {
+    const ici = await createEstablishment(A.ctx, { companyId: company, name: "Bistrot Versions" });
+    const said = {
+      personName: "Camille Fictif",
+      occurredOn: lastYear,
+      occurredTime: "11:20",
+      place: "Cuisine",
+      circumstances: "Coupure en épluchant",
+      injury: "Main gauche",
+    };
+    const one = await addAccident(A.ctx, { establishmentId: ici.id, ...said }, T);
+    const two = await correctAccident(A.ctx, one.id, { ...said, injury: "Main droite" }, T);
+    const three = await correctAccident(A.ctx, two.id, { ...said, injury: "Bras droit" }, T);
+    // La première renvoie à la deuxième, annulée : seule la troisième compte.
+    await expect(restoreAccident(A.ctx, one.id)).rejects.toThrow(/corrigé sous le n° 3/);
+    await cancelAccident(A.ctx, three.id, "Saisi sur le mauvais restaurant");
+    await restoreAccident(A.ctx, one.id);
+    await expect(restoreAccident(A.ctx, two.id)).rejects.toThrow(/corrigé sous le n° 1/);
+    await expect(restoreAccident(A.ctx, three.id)).rejects.toThrow(/corrigé sous le n° 1/);
+    expect((await listAccidents(A.ctx, ici.id)).filter((x) => !x.cancelledAt)).toHaveLength(1);
+  });
+
+  it("C06-110 : l'accident d'un salarié parti dans un autre établissement se corrige encore", async () => {
+    const from = await createEstablishment(A.ctx, { companyId: company, name: "Bistrot Départ" });
+    const to = await createEstablishment(A.ctx, { companyId: company, name: "Bistrot Arrivée" });
+    const person = await createEmployee(A.ctx, {
+      establishmentId: from.id,
+      team: "cuisine",
+      firstName: "Lou",
+      birthName: "Fictif",
+    });
+    const said = {
+      employeeId: person.id,
+      occurredOn: lastYear,
+      occurredTime: "11:20",
+      place: "Cuisine",
+      circumstances: "Glissade",
+      injury: "Genou",
+    };
+    const row = await addAccident(A.ctx, { establishmentId: from.id, ...said }, T);
+    await db.update(schema.employees).set({ establishmentId: to.id }).where(eq(schema.employees.id, person.id));
+    const next = await correctAccident(A.ctx, row.id, { ...said, injury: "Genou gauche" }, T);
+    expect(next).toMatchObject({ employeeId: person.id, personName: "Lou Fictif", injury: "Genou gauche" });
+    // Un nouvel accident demande toujours un salarié de l'établissement.
+    await expect(addAccident(A.ctx, { establishmentId: from.id, ...said }, T)).rejects.toThrow(/introuvable/);
+  });
+
+  it("C06-111 : une ligne du registre se corrige sans tout ressaisir", async () => {
+    const ici = (await createEstablishment(A.ctx, { companyId: company, name: "Bistrot Lignes" })).id;
+    const said = {
+      topic: "extincteurs",
+      organism: "Contrôle Fictif",
+      performedOn: lastYear,
+      result: "conforme" as const,
+    };
+    const first = await addRegisterEntry(A.ctx, { establishmentId: ici, kind: "controle", ...said }, T);
+    const kept = { ...said, nextDueOn: first.nextDueOn };
+    await expect(correctRegisterEntry(A.ctx, first.id, kept, T)).rejects.toThrow(/Rien n'a changé/);
+    await expect(correctRegisterEntry(B.ctx, first.id, { ...kept, organism: "X" }, T)).rejects.toThrow(/introuvable/);
+    // Une saisie refusée ne laisse pas l'ancienne ligne annulée.
+    await expect(
+      correctRegisterEntry(A.ctx, first.id, { ...kept, performedOn: `${Number(T.slice(0, 4)) + 1}-01-10` }, T),
+    ).rejects.toThrow(/futur/);
+    const day = lastYear.replace("-10", "-20");
+    const next = await correctRegisterEntry(A.ctx, first.id, { ...kept, performedOn: day }, T);
+    // L'échéance proposée suit la date corrigée.
+    expect(next).toMatchObject({ performedOn: day, organism: "Contrôle Fictif", result: "conforme" });
+    expect(next.nextDueOn).toBe(first.nextDueOn!.replace("-10", "-20"));
+    const { entries } = await safetyRegister(A.ctx, ici, T);
+    expect(entries.map((x) => [x.id, !!x.cancelledAt, x.typed])).toEqual([
+      [next.id, false, true],
+      [first.id, true, true],
+    ]);
+    await expect(restoreRegisterEntry(A.ctx, first.id)).rejects.toThrow(/déjà au registre, corrigée/);
+    const last = await correctRegisterEntry(A.ctx, next.id, { ...kept, performedOn: day, organism: "Autre" }, T);
+    await expect(restoreRegisterEntry(A.ctx, first.id)).rejects.toThrow(/déjà au registre, corrigée/);
+    // Tout annulé, la première revient et se corrige de nouveau.
+    await cancelRegisterEntry(A.ctx, last.id, "Mauvais établissement");
+    await restoreRegisterEntry(A.ctx, first.id);
+    await expect(restoreRegisterEntry(A.ctx, last.id)).rejects.toThrow(/déjà au registre, corrigée/);
+    await correctRegisterEntry(A.ctx, first.id, { ...kept, organism: "Encore un autre" }, T);
   });
 });

@@ -3,6 +3,7 @@
  * recopiés. AUCUN appel à Xiaohongshu : publier et commenter depuis un logiciel n'est pas ouvert (vérifié le 22/12/2026) et
  * les comptes tenus par un robot sont fermés. ALTAIR prépare et sonne ; une personne appuie sur Publier.
  */
+import { CHANGE_AVANT_SAISIE, CHANGE_AVANT_VALIDATION, versionXhs } from "@/lib/marketing/version-vue";
 import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, lt, lte, ne, or, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { pluriel } from "@/lib/format/pluriel";
@@ -371,12 +372,14 @@ function photoQueue(organizationId: string, establishmentId: string, limit: numb
 
 /* ──────────────── Publications ──────────────── */
 
-async function loadPost(ctx: AccessContext, id: string, dbx: DB | Tx): Promise<Row> {
+/** `tenir` : la ligne reste à nous jusqu'à la fin de la transaction, le contrôle « rien n'a changé » vaut encore à l'écriture. */
+async function loadPost(ctx: AccessContext, id: string, dbx: DB | Tx, tenir = false): Promise<Row> {
   if (!isUuid(id)) throw notFound();
-  const [r] = await dbx
+  const q = dbx
     .select()
     .from(P)
     .where(and(eq(P.id, id), eq(P.organizationId, ctx.organizationId)));
+  const [r] = tenir ? await q.for("no key update") : await q;
   if (!r) throw notFound();
   await requireEstablishment(ctx, r.establishmentId, dbx as DB);
   return r;
@@ -424,6 +427,8 @@ export interface XhsPostInput {
   time: string;
   /** Nom chinois écrit par le restaurant pour un plat : gardé pour la prochaine fois. */
   dish?: { name: string; zh: string } | null;
+  /** Empreinte de la publication affichée (`versionXhs`) : modifiée depuis par un collègue, rien n'est écrasé. */
+  vue?: string | null;
 }
 
 /** Programme une publication (ou modifie une publication pas encore publiée) : prête, avec sa sonnerie. */
@@ -486,8 +491,13 @@ export async function saveXhsPost(ctx: AccessContext, input: XhsPostInput, now =
     let id = input.id ?? null;
     let before: Row | null = null;
     if (id) {
-      before = await loadPost(ctx, id, tx);
+      before = await loadPost(ctx, id, tx, true);
       if (before.establishmentId !== e.id) throw notFound();
+      if (input.vue && input.vue !== versionXhs(before)) {
+        // Même enregistrement renvoyé après une coupure de réseau : déjà fait.
+        if (versionXhs({ ...values, scheduledAt: at! }) === versionXhs(before)) return id;
+        throw new XiaohongshuError(CHANGE_AVANT_SAISIE, { code: "conflit" });
+      }
       const done = await tx
         .update(P)
         .set(values)
@@ -543,7 +553,7 @@ async function move(
 ) {
   assertPermission(ctx, "marketing.manage");
   return dbx.transaction(async (tx) => {
-    const r = await loadPost(ctx, id, tx);
+    const r = await loadPost(ctx, id, tx, true);
     const set = change(r, await loadProfile(ctx.organizationId, r.establishmentId, tx));
     const done = await tx
       .update(P)
@@ -567,13 +577,20 @@ const needAccount = (p: XhsProfile) => {
   if (!p.linked) throw new XiaohongshuError("Reliez d'abord le compte Xiaohongshu (Réglages › Connexions).");
 };
 
-export const approveXhsPost = (ctx: AccessContext, id: string, now = new Date(), dbx: DB = defaultDb) =>
+export const approveXhsPost = (
+  ctx: AccessContext,
+  id: string,
+  now = new Date(),
+  dbx: DB = defaultDb,
+  vue?: string | null,
+) =>
   move(
     ctx,
     id,
     "xiaohongshu.post_approve",
     ["a_valider"],
     (r, p) => {
+      if (vue && vue !== versionXhs(r)) throw new XiaohongshuError(CHANGE_AVANT_VALIDATION, { code: "conflit" });
       if (r.scheduledAt.getTime() < now.getTime())
         throw new XiaohongshuError("L'heure prévue est passée : ouvrez la publication et choisissez une autre date.");
       return { status: "prete", approvedBy: ctx.userId, remindAt: p.remindPublish ? r.scheduledAt : null };
