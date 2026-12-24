@@ -8,6 +8,7 @@ import {
   partTimeFactor,
   passCostForMonth,
   payrollText,
+  mergeReadPass,
   readPassText,
   ruleFor,
   validatePassInput,
@@ -267,5 +268,20 @@ describe("transport : saisie et lecture d'un justificatif", () => {
   });
   it("plusieurs montants différents : aucun n'est proposé", () => {
     expect(readPassText("Navigo mois 90,80 € remise 10,00 €").amount).toBeUndefined();
+  });
+  it("dépôt par le salarié : une attestation annuelle garde ses dates, pas celles du mois proposé", () => {
+    const read = readPassText("Attestation Navigo Annuel du 01/01/2026 au 31/12/2026 Montant 1 000,00 €");
+    const form = { kind: "navigo_mois", amount: "", coverStart: "2026-12-01", coverEnd: "2026-12-31" };
+    expect(mergeReadPass(form, read, "2026-12")).toEqual({
+      kind: "navigo_annuel",
+      amount: "1000,00",
+      coverStart: "2026-01-01",
+      coverEnd: "2026-12-31",
+    });
+    // Ce que le salarié a changé lui-même reste.
+    const typed = { kind: "navigo_semaine", amount: "32,40", coverStart: "2026-12-07", coverEnd: "2026-12-13" };
+    expect(mergeReadPass(typed, read, "2026-12")).toEqual(typed);
+    // Photo ou PDF illisible : rien ne change.
+    expect(mergeReadPass(form, {}, "2026-12")).toEqual(form);
   });
 });

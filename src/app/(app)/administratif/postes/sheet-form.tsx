@@ -4,6 +4,7 @@ import { useActionState, useState } from "react";
 import { FileText, Upload } from "lucide-react";
 import { SHEET_SECTIONS, positionKey, type SheetSections } from "@/lib/administratif/job-sheets";
 import { IDLE } from "@/components/ui/action-form";
+import { OpenedSince } from "@/components/ui/opened-since";
 import { useKeptSubmit } from "@/components/ui/kept-submit";
 import { Alert, Card, CardTitle, Input, Label, Select, buttonClass } from "@/components/ui/primitives";
 import { saveSheetAction } from "./actions";
@@ -72,6 +73,7 @@ export function SheetForm({
       <input type="hidden" name="establishmentId" value={establishmentId} />
       <input type="hidden" name="id" value={draft.id ?? ""} />
       <input type="hidden" name="mode" value={mode} />
+      {draft.id && <OpenedSince />}
       {chosen.map((c) => (
         <input key={c} type="hidden" name="positions" value={c} />
       ))}

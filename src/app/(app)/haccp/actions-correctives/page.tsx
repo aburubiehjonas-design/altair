@@ -4,7 +4,7 @@ import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { correctiveCounts, listCorrectiveActions } from "@/lib/services/haccp/haccp-corrective";
 import { falseReadingGaps } from "@/lib/services/haccp/haccp-false-gaps";
-import { correctiveSourceLabel } from "@/lib/haccp/automation";
+import { correctiveSourceHref, correctiveSourceLabel } from "@/lib/haccp/automation";
 import { ActionForm } from "@/components/ui/action-form";
 import { Badge, Card, CardTitle, EmptyState, Input, Label, PageHeader } from "@/components/ui/primitives";
 import { loadScope } from "../../scope-data";
@@ -115,6 +115,14 @@ export default async function CorrectivePage({
                     )}
                   </div>
                   {a.detail && <Detail text={a.detail} />}
+                  {correctiveSourceHref(a.source, a.sourceId) && (
+                    <Link
+                      href={correctiveSourceHref(a.source, a.sourceId)!}
+                      className="mt-1 inline-flex min-h-11 items-center text-sm font-medium text-accent hover:underline"
+                    >
+                      {a.source === "liste_controle" ? "Voir la liste remplie" : "Voir le refroidissement"}
+                    </Link>
+                  )}
                   {a.closedAt ? (
                     <p className="mt-3 rounded-xl border border-border bg-surface-2/60 p-3 text-sm">
                       <span className="font-medium">Action menée&nbsp;:</span> {a.actionTaken}

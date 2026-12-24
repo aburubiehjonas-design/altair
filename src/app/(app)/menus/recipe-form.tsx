@@ -853,7 +853,7 @@ export function RecipeForm({
         />
       </div>
 
-      <div className="z-10 -mx-5 border-t border-border bg-surface/95 px-5 py-3 backdrop-blur sm:sticky sm:bottom-[var(--tabbar-h)] sm:-mx-6 sm:px-6">
+      <div className="[@media(max-height:640px)]:static z-10 -mx-5 border-t border-border bg-surface/95 px-5 py-3 backdrop-blur sm:sticky sm:bottom-[var(--tabbar-h)] sm:-mx-6 sm:px-6">
         <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
           <dl
             className="grid grid-cols-[1fr_auto] gap-x-6 gap-y-1 text-sm max-sm:w-full sm:grid-cols-[auto_auto_auto_auto] sm:gap-y-0.5"

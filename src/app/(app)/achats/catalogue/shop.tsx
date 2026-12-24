@@ -1252,7 +1252,7 @@ export function CatalogShop({
         {/* Audit Achats 23/12 : la colonne des produits est un conteneur ; sur iPad, panier ouvert à droite, elle ne fait
             que ~500 px et la ligne produit passait en colonnes trop tôt (nom écrasé, un mot par ligne). */}
         <div className="@container min-w-0">
-          <div className="sticky top-16 z-10 -mx-4 mb-2 space-y-2 bg-canvas/95 px-4 pb-2 pt-1 sm:mb-3 sm:space-y-3 sm:pt-2 backdrop-blur lg:static lg:mx-0 lg:bg-transparent lg:px-0 lg:backdrop-blur-none">
+          <div className="sticky [@media(max-height:640px)]:static top-16 z-10 -mx-4 mb-2 space-y-2 bg-canvas/95 px-4 pb-2 pt-1 sm:mb-3 sm:space-y-3 sm:pt-2 backdrop-blur lg:static lg:mx-0 lg:bg-transparent lg:px-0 lg:backdrop-blur-none">
             <div className="flex items-center gap-2">
               <button
                 type="button"
@@ -1528,7 +1528,7 @@ export function CatalogShop({
           type="button"
           onClick={() => setOpen(true)}
           data-cart-banner
-          className="fixed inset-x-3 bottom-[calc(var(--tabbar-h)+0.5rem)] z-30 mx-auto flex max-w-3xl flex-wrap items-center gap-x-4 gap-y-1 rounded-2xl bg-accent px-5 py-4 text-left text-white shadow-float touch-manipulation lg:hidden"
+          className="fixed inset-x-3 bottom-[calc(var(--tabbar-h)+0.5rem)] z-30 mx-auto flex max-w-3xl flex-wrap items-center gap-x-3 gap-y-1 rounded-2xl bg-accent px-4 py-4 text-left sm:px-5 text-white shadow-float touch-manipulation lg:hidden"
         >
           <span className="relative shrink-0">
             <ShoppingCart className="h-7 w-7" aria-hidden />
@@ -1539,8 +1539,8 @@ export function CatalogShop({
           {/* Grands textes : le total passe dessous au lieu d'écraser le libellé lettre par lettre. */}
           <span className="min-w-0 flex-1 basis-20">
             <span className="block text-lead font-bold">Voir mon panier</span>
-            {/* Très grands textes : une barre courte, elle couvrait la moitié de l'écran. */}
-            <span className={`block text-meta opacity-80 ${offline ? "" : "max-[19.9rem]:hidden"}`}>
+            {/* Une seule ligne : sur un petit téléphone, la barre en prenait sept. Très grands textes : ligne masquée. */}
+            <span className={`block text-meta opacity-80 ${offline ? "" : "truncate max-[19.9rem]:hidden"}`}>
               {offline ? (
                 <span data-cart-offline>Sans réseau · gardé sur l&apos;appareil, envoi au retour</span>
               ) : posteGauge?.pct != null ? (
@@ -1560,7 +1560,7 @@ export function CatalogShop({
             </span>
           </span>
           <span className="num ml-auto text-lead font-bold">{formatEUR(total)}</span>
-          <ArrowRight className="h-6 w-6 shrink-0" aria-hidden />
+          <ArrowRight className="hidden h-6 w-6 shrink-0 sm:block" aria-hidden />
         </button>
       )}
 

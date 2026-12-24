@@ -1,5 +1,6 @@
 "use server";
 import { uneSeuleFois } from "@/lib/web/une-seule-fois";
+import { changedByOther } from "@/lib/services/core/edit-conflict";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { ZodError } from "zod";
@@ -44,6 +45,12 @@ export async function saveSheetAction(_p: FormState, f: FormData): Promise<FormS
     };
     let saved: string;
     try {
+      const other = await changedByOther(
+        s.ctx,
+        { entityType: "job_sheet", entityId: id ?? "", action: "job_sheet.update" },
+        f,
+      );
+      if (other) return { status: "error", message: other };
       const file = f.get("file");
       if (str(f, "mode") === "pdf" && (!id || (file instanceof File && file.size))) {
         if (!(file instanceof File) || !file.size)

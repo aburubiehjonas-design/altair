@@ -181,3 +181,19 @@ describe("volets ouverts au téléphone", () => {
     expect(code).toContain('ref={body} className="min-h-0 overflow-auto"');
   });
 });
+
+it("bandeau du panier : une seule ligne de détail au téléphone, message hors ligne en entier", () => {
+  const { code } = tsx.find(({ f }) => f.endsWith("achats/catalogue/shop.tsx"))!;
+  const bandeau = code.slice(code.indexOf("data-cart-banner\n"));
+  expect(bandeau).toContain('${offline ? "" : "truncate max-[19.9rem]:hidden"}');
+});
+
+it("écran bas (téléphone couché, zoom de l'ordinateur) : filtres du catalogue et total d'une fiche ne restent pas collés", () => {
+  for (const fin of ["achats/catalogue/shop.tsx", "menus/recipe-form.tsx"]) {
+    const colles = tsx
+      .find(({ f }) => f.endsWith(fin))!
+      .code.match(/"[^"]*(?:sticky top-16|sm:sticky)[^"]*"|"sticky \[[^"]*"/g);
+    expect(colles?.length, fin).toBeGreaterThan(0);
+    for (const c of colles!) expect(c).toContain("[@media(max-height:640px)]:static");
+  }
+});
