@@ -179,6 +179,9 @@ async function haccpFallback(url) {
     const u = new URL(p + (url.searchParams.get("e") ? `?e=${encodeURIComponent(url.searchParams.get("e"))}` : ""), self.location.origin);
     if (p !== url.pathname && (await haccpCopy(u))) links.push(`<a href="${esc(u.pathname + u.search)}">${esc(label)}</a>`);
   }
+  // Restaurant jamais ouvert sur cet appareil avec du réseau (tour 30) : sans ce retour, l'appli iPhone, qui n'a pas de bouton
+  // « retour », restait bloquée ici jusqu'au réseau.
+  const autre = !links.length && url.searchParams.get("e") && (await haccpCopy(new URL("/haccp", self.location.origin)));
   // Réponse 200 : l'appli Android remplacerait une réponse 503 par sa propre page « Pas de connexion », sans ces écrans.
   return new Response(
     `<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Pas de réseau</title><style>
@@ -187,7 +190,7 @@ main{max-width:560px;margin:0 auto;padding:max(32px,calc(env(safe-area-inset-top
 h1{font-size:24px;margin:0 0 8px}h2{font-size:16px;margin:28px 0 12px}p{margin:0 0 20px;color:#4b5468}
 a,button{box-sizing:border-box;display:flex;align-items:center;min-height:56px;width:100%;padding:0 18px;border-radius:14px;font:inherit;font-weight:600;text-decoration:none;color:#13213f;border:1px solid #cfd5df;background:#fff;margin:0 0 10px}
 button{justify-content:center;border-color:#2c6e2f;background:#2c6e2f;color:#fff}
-</style></head><body><main data-haccp-secours><h1>Pas de réseau</h1><p>Cette page a besoin d'Internet. Elle s'ouvrira dès le retour du réseau.</p><button type="button" onclick="location.reload()">Réessayer</button>${links.length ? `<h2>Ces écrans marchent sans réseau</h2>${links.join("")}<p>Vos saisies y sont gardées sur l'appareil et partent toutes seules au retour du réseau.</p>` : ""}</main><script>addEventListener("online",function(){location.reload()})</script></body></html>`,
+</style></head><body><main data-haccp-secours><h1>Pas de réseau</h1><p>Cette page a besoin d'Internet. Elle s'ouvrira dès le retour du réseau.</p><button type="button" onclick="location.reload()">Réessayer</button>${links.length ? `<h2>Ces écrans marchent sans réseau</h2>${links.join("")}<p>Vos saisies y sont gardées sur l'appareil et partent toutes seules au retour du réseau.</p>` : ""}${autre ? `<h2>Ce restaurant n'a pas encore été ouvert sur cet appareil</h2><a href="/haccp">Revenir au dernier restaurant ouvert</a>` : ""}</main><script>addEventListener("online",function(){location.reload()})</script></body></html>`,
     { status: 200, headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" } },
   );
 }

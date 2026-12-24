@@ -4,9 +4,13 @@
 
 - [x] Audit 360°, chantier 06 Sécurité, tour 22 (v0.1320) : correction d'une ligne du registre, versions d'un accident (C06-109 à C06-111).
 - [x] Audit 360°, chantier 06 Sécurité, tour 21 (v0.1315) : registre complet dans le dossier, alertes d'un équipement retiré (C06-105 à C06-108).
-- [x] Audit 360°, chantier 06 Sécurité, tour 20 (v0.1310) : rappels urgents nommés d'abord (C06-104).
+- [x] Audit 360°, chantier 13, tour 22 (v0.1305) : code de signature envoyé par ALTAIR (C13-080).
 - [x] Audit 360°, chantier 06 Sécurité, tour 18 (v0.1269) : coûts, factures et devis des pannes, registre déposé en PDF (C06-095 à C06-098).
 - [x] Audit 360°, chantier 06 Sécurité, tour 19 (v0.1287) : document unique, échéances du registre, équipement à ajouter depuis une panne (C06-099 à C06-103).
+- [x] Audit 360°, chantier 06 Sécurité, tour 18 (v0.1300) : coûts, factures et devis des pannes, registre déposé en PDF (C06-095 à C06-098).
+- [x] Audit 360°, chantier 06 Sécurité, tour 20 (v0.1302) : rappels urgents nommés d'abord (C06-104).
+- [x] Audit 360°, chantier 06 Sécurité, tour 19 (v0.1305) : document unique, échéances du registre, équipement à ajouter depuis une panne (C06-099 à C06-103).
+- [x] Audit 360°, chantier 06 Sécurité, tour 18 (v0.1269) : coûts, factures et devis des pannes, registre déposé en PDF (C06-095 à C06-098).
 - [x] Audit 360°, chantier 06 Sécurité, tour 17 (v0.1295) : pannes et rappels de sécurité (C06-088 à C06-094).
 - [x] Audit 360°, chantier 17, Aide, lot 21 (v0.1277) : colonnes difficiles expliquées sous 17 tableaux.
 - [x] Audit 360°, chantier 17, Aide, lot 22 (v0.1281) : « Donnée manquante » expliquée, avec le geste.
@@ -18,6 +22,7 @@
 - [x] Audit 360°, chantier 08, tour 23 (v0.1284) : thermomètres, Marketing et réponse de l'équipe sur un rappel dans « À faire » (C08-090 à C08-092).
 - [x] Audit 360°, chantier 08, tours 21 et 22 (v0.1297) : carte « Mise en place » juste selon le rôle, mots courants trouvés, demandes non couvertes dites, bonne page en premier (C08-082 à C08-089).
 - [x] Audit 360°, chantier 08, tour 20 (v0.1240) : comptes limités à un module, pages Finance réparées, recherche ouverte, bonne page d'arrivée, plus de lien refusé (C08-076 à C08-081).
+- [x] Audit 360°, chantier 13, tour 21 (v0.1304) : appareil relié, boîte d'envoi changée, lien de mot de passe (C13-078, C13-079).
 - [x] Audit 360°, chantier 17, Aide, lot 17 (v0.1238) : messages après une action.
 - [x] Audit 360°, chantier 17, Aide, lot 16 (v0.1249) : chiffres expliqués en clair.
 - [x] Audit 360°, chantier 13, tour 20 (v0.1288) : lecture bornée des classeurs à imprimer (C13-077).
@@ -51,6 +56,7 @@
 - [x] Audit 360°, chantier 13, tour 14 (v0.1186) : journal du serveur, images du personnel et refus de l'émargement (C13-053 à C13-055).
 - [x] Audit 360°, chantier 17, Aide, lot 12 (v0.1187) : explications lisibles au doigt, 9 guides, droits des guides.
 - [x] Appli Pointeuse, tour 11 (v0.1190) : pointages sans réseau visibles sur la feuille de présence, refus gardés au téléphone (AP-101, AP-102).
+- [x] Audit 360°, chantier 14, tour 25 (v0.1306) : modules d'un client, suppression croisée avec une fermeture, réglages déjà en place (C14-088 à C14-091).
 - [x] Audit 360°, chantier 14, tour 23 (v0.1265) : nom d'utilisateur affiché, vitesse grise sous 10 mesures, demandes par client nommées, sources des clients ouverts seulement (C14-083 à C14-087).
 - [x] Audit 360°, chantier 14, tour 19 (v0.1191) : demandes triées par attente, client sans propriétaire actif, compte en fermeture réactivé, recherche du journal par groupe (C14-067 à C14-071).
 - [x] Audit 360°, chantier 17, Aide, lot 13 (v0.1195) : 19 guides, un par page fixe, raison des boutons gris.
@@ -80,6 +86,7 @@
 - [x] Audit 360°, chantier 13, tour 8 (v0.1104) : limites par connexion tenues sous une rafale, tables communes en lecture seule pour les restaurants (C13-035, C13-036).
 - [x] Audit 360°, chantier 12, tours 4 et 5, code (v0.1066) : suppression d'un salarié, fusion de clients, produit archivé réimporté, saisie refaite après suppression, tâches automatiques isolées par restaurant, alertes jamais perdues.
 - [x] Audit 360°, chantier 17, Aide, lots 5 à 7 (v0.1042, v0.1043, v0.1069) : 29 guides, recherche dans Mon espace, boutons cités vérifiés sur la page du guide. Reste : essai par de vrais salariés.
+- [x] Audit 360°, chantier 03, tours 15 et 16 (v0.1309) : lecture des photos de bons de livraison, références mal lues écartées, changement de fournisseur distingué d'une hausse, montants des alertes, « Lire la suite » au téléphone, stock en tête de fiche.
 - [x] Audit 360°, chantier 03, tours 13 et 14 (v0.1259) : faux écarts de prix retirés, livraison en deux fois suivie, type de plat et TVA à l'import, coût des plats protégé, pertes par pages.
 - [x] Audit 360°, chantier 03, tour 12 (v0.1225) : commande groupée et réception fiabilisées, reliquats hors des habitudes, note du fournisseur juste après un passage au litre.
 - [x] Audit 360°, chantier 03, tour 11 (v0.1178) : colis, contenances, familles, mise en place et rapprochement des bons fiabilisés ; pages plus courtes au téléphone.
@@ -192,6 +199,8 @@
 - [x] Audit 360°, chantier 16, notifications, tour 21 (v0.1249) : commande récurrente signalée à un autre responsable si son créateur est en congé.
 - [x] Audit 360°, chantier 16, notifications, tour 22 (v0.1294) : e-mails d'avis client et d'avis de paiement gardés pour 7 h.
 - [x] Audit 360°, chantier 16, notifications, tour 23 (v0.1271) : relance de signature sur le téléphone aussi, « au Bistrot » dans les alertes de livraison.
+- [x] Audit 360°, chantier 16, notifications, tour 24 (v0.1296) : document renvoyé à signer dit sur le téléphone, demande expirée éteinte.
+- [x] Audit 360°, chantier 16, notifications, tour 25 (v0.1301) : demandes des salariés calmes pendant un congé, un seul rappel de pointage pour un responsable en retard.
 - [x] Notifications, lot 2 (v0.935) : un téléphone rattaché à toutes les sociétés de la personne, alerte ouverte dans la bonne société (migration 0311, K-901).
 - [x] IA.LTAIR, assistant de direction (v0.913, chantier 15 de l'audit 360°) : questions, comptes rendus, points anormaux, pistes de rentabilité, historique privé ; ciel 3D allégé.
 - [ ] IA.LTAIR : enrichir les tournures comprises avec les questions réelles (K-915).

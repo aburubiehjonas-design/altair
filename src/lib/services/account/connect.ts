@@ -29,7 +29,8 @@ import {
   syncPennylane,
 } from "@/lib/services/finance/pennylane";
 import { GOOGLE_LISTING_PROVIDER } from "@/lib/services/marketing/google-review-cleanup";
-import { MAIL_PROVIDER, disconnectMail } from "@/lib/services/core/mail";
+import { MAIL_PROVIDER, disconnectMail, saveMailSettings } from "@/lib/services/core/mail";
+import { noticeOwners } from "@/lib/services/account/owner-notices";
 import { AI_PROVIDER, removeAiKey } from "@/lib/services/steering/ai-budget";
 import { GOOGLE_ACCOUNT_PROVIDER, disconnectGoogleAccount } from "@/lib/services/account/google-account";
 import { CASHPAD_PROVIDER, disconnectCashpad, runCashpadSync } from "@/lib/services/finance/cashpad";
@@ -482,6 +483,25 @@ export async function syncNow(
   if (provider !== PENNYLANE_PROVIDER) throw new ConnectError("Ce service ne se synchronise pas depuis ALTAIR.");
   return syncPennylane(ctx, establishmentId, dbx, fetcher);
 }
+
+/**
+ * Relie la boîte d'envoi. Invitations, commandes et codes de signature passent par elle et y laissent une copie : une nouvelle
+ * adresse s'annonce aux propriétaires (C13-079).
+ */
+export const connectMailbox = (
+  ctx: AccessContext,
+  input: Parameters<typeof saveMailSettings>[1],
+  appUrl: string,
+  dbx: DB = defaultDb,
+) =>
+  saveMailSettings(ctx, input, appUrl, dbx, (tx, address) =>
+    noticeOwners(tx, ctx.organizationId, {
+      kind: "boite_envoi_changee",
+      title: "Boîte d'envoi changée",
+      body: `Les e-mails du restaurant partent maintenant de ${address}, qui en garde une copie. Si personne chez vous ne l'a demandé, déliez cette boîte dans Connexions, puis changez votre mot de passe.`,
+      href: "/connect",
+    }),
+  );
 
 /**
  * Déconnexion depuis le centre : accès effacé et, pour un service qui lit des données (Pennylane), toutes les données lues

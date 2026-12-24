@@ -338,6 +338,9 @@ export default async function PlatformClientPage({ params }: { params: Promise<{
                       À faire à la demande du restaurant. Un module retiré est masqué, ses données restent et reviennent
                       si vous le remettez. Le changement est écrit à son journal.
                     </p>
+                    {packs.map((p) => (
+                      <input key={p} type="hidden" name="seen" value={p} />
+                    ))}
                     {PACK_CODES.map((p) => (
                       <label key={p} className="flex min-h-9 items-center gap-2 pointer-coarse:min-h-11">
                         <input
