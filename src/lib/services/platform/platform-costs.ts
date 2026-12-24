@@ -180,14 +180,15 @@ export async function stopPlatformCost(
   endedOn: string,
   meta: Meta = { ip: null },
   dbx: DB = defaultDb,
-): Promise<void> {
+): Promise<{ changed: boolean }> {
   await assertPlatformAdmin(adminUserId, dbx);
   const end = endedOn || null;
   if (end && !isoDay.safeParse(end).success) throw new PlatformActionError("Date de fin invalide.");
-  await withoutTenant(() =>
+  const changed = await withoutTenant(() =>
     dbx.transaction(async (tx) => {
       const c = await load(tx, id);
       if (!end && !c.endedOn) throw new PlatformActionError("Indiquez le dernier jour payé.");
+      if (end === c.endedOn) return false;
       if (end && end < c.startedOn) throw new PlatformActionError("La fin ne peut pas être avant le début.");
       await tx.update(C).set({ endedOn: end }).where(eq(C.id, c.id));
       await writeAudit(tx, {
@@ -200,8 +201,10 @@ export async function stopPlatformCost(
         after: { endedOn: end, name: c.label },
         ip: meta.ip,
       });
+      return true;
     }),
   );
+  return { changed };
 }
 
 /** Supprime une ligne saisie par erreur (elle disparaît aussi des mois passés) ; son contenu reste au journal. */
