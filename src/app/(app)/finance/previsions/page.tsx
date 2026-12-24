@@ -461,6 +461,15 @@ export default async function PrevisionsPage({
           Seuil de rentabilité — {monthLabel(month)}
           {prof.inProgress ? `, du 1er au ${fmtDay(prof.period.to)}` : ""}
         </CardTitle>
+        {prof.purchasesGap && (
+          <div className="mb-3" data-purchases-gap>
+            <Alert tone="warning" title="Achats sans doute incomplets : le seuil paraît trop bas">
+              Achats de marchandises à {prof.purchasesGap.currentPct.replace(".", ",")} % du CA, contre{" "}
+              {prof.purchasesGap.usualPct.replace(".", ",")} % l&apos;an dernier sur la même période. Des factures
+              d&apos;achat ne sont sans doute pas encore arrivées.
+            </Alert>
+          </div>
+        )}
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <FigureCard figure={be.breakEvenRevenue} emphasis />
           <FigureCard figure={be.contributionMarginRate} />

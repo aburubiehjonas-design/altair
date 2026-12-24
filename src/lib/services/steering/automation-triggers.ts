@@ -140,7 +140,7 @@ async function foodCostAbove(
         severity: "warning",
         title: `${N.get(id) ?? "Établissement"} : coût nourriture ${fr(fc.value)} % (objectif ${fr(target)} %)`,
         detail: `Depuis le ${frDay(from)} · ${params.thresholdPct ? "seuil de la règle" : "objectif du budget"} · estimation de gestion, pas la comptabilité`,
-        href: `/finance/resultat?e=${id}&from=${from}&to=${today}`,
+        href: `/finance/budget?e=${id}&m=${today.slice(0, 7)}`,
         occurrenceKey: foodCostKey(id, from),
       },
     ];

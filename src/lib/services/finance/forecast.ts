@@ -20,6 +20,9 @@ import {
   type ReservedDay,
   type SimulationLevers,
 } from "@/lib/finance";
+import { goodsHt, purchasesGap } from "@/lib/finance/purchases-check";
+import { comparisonPeriod } from "@/lib/finance/profit";
+import { yearCompareMode } from "@/lib/services/team/my-money";
 import { getOperatingResult } from "@/lib/services/steering/reporting";
 import { getOrganization } from "@/lib/services/account/structure";
 import { addDays } from "@/lib/reservations/rules";
@@ -172,12 +175,18 @@ export async function profitability(
   const inProgress = !!today && month.from <= today && today < month.to;
   const period = inProgress ? { from: month.from, to: today } : month;
   await checkScope(ctx, establishmentIds, dbx);
-  const [org, r] = await Promise.all([
+  const [org, r, lastYear] = await Promise.all([
     getOrganization(ctx, dbx),
     getOperatingResult(ctx, establishmentIds, period, dbx),
+    getOperatingResult(ctx, establishmentIds, comparisonPeriod(period, yearCompareMode(period))!, dbx),
   ]);
   const isDemo = org?.isDemo ?? false;
   return {
+    // C19-098 : factures d'achat pas encore arrivées = seuil bien trop bas. Même repère que Budget et Mon argent.
+    purchasesGap: purchasesGap(
+      { purchasesHt: goodsHt(r.chargesByCategory), revenueHt: r.revenueHt.value },
+      { purchasesHt: goodsHt(lastYear.chargesByCategory), revenueHt: lastYear.revenueHt.value },
+    ),
     period,
     inProgress,
     result: r,

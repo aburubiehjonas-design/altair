@@ -12,6 +12,7 @@ import {
   budgetYear,
   saveBudget,
 } from "@/lib/services/finance/budget";
+import { computedSituations } from "@/lib/services/steering/automation-triggers";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
@@ -173,6 +174,19 @@ describe("objectifs automatiques depuis l'historique", () => {
     const gapOf = (k: string) => b.lines.find((l) => l.key === k)!;
     expect(gapOf("foodCostPct")).toMatchObject({ gapPts: "0.00", favourable: true });
     expect(gapOf("beverageCostPct")).toMatchObject({ gapPts: "0.00", favourable: true });
+    // L'alerte lit le même ratio : 30 % n'alerte pas à 30, alerte à 29 (sur le CA total, 15 % ne l'aurait jamais fait).
+    const alert = async (thresholdPct?: string) =>
+      (
+        await computedSituations(
+          A.ctx,
+          { trigger: "food_cost", params: thresholdPct ? { thresholdPct } : {} },
+          [e2],
+          "2026-10-31",
+          new Date("2026-10-31T12:00:00Z"),
+        )
+      ).items.map((i) => i.title);
+    expect(await alert()).toEqual([]);
+    expect(await alert("29")).toEqual(["Bar à manger : coût nourriture 30 % (objectif 29 %)"]);
   });
 
   it("seuil de rentabilité d'un mois en cours : charges et ventes des jours écoulés (C19-096)", async () => {
@@ -184,5 +198,38 @@ describe("objectifs automatiques depuis l'historique", () => {
     const past = await profitability(A.ctx, [est], month, {}, db, "2026-01-05");
     expect(past).toMatchObject({ inProgress: false, period: month });
     expect(past.breakEven.fixedCharges.value).toBe("900.00");
+    // Aucune année de comparaison en 2024 : rien à conclure.
+    expect(past.purchasesGap).toBeNull();
+  });
+
+  it("achats bien plus bas que l'an dernier : le seuil est annoncé trop bas (C19-098)", async () => {
+    const co = await createCompany(A.ctx, { legalName: "Achats en retard SAS" });
+    const e3 = (await createEstablishment(A.ctx, { companyId: co.id, name: "Retard" })).id;
+    await importSalesFile(A.ctx, {
+      establishmentId: e3,
+      fileName: "retard.csv",
+      content: [
+        "date;reference;categorie;montant_ttc;taux_tva;couverts",
+        "2025-10-07;R1;Cuisine;1100,00;10;20",
+        "2026-10-06;R2;Cuisine;1100,00;10;20",
+      ].join("\n"),
+      today: "2026-11-29",
+    });
+    for (const [y, amountHt] of [
+      ["2025", "300"],
+      ["2026", "20"],
+    ] as const)
+      await createExpense(A.ctx, {
+        establishmentId: e3,
+        category: "food",
+        label: `Achats ${y}`,
+        periodStart: `${y}-10-01`,
+        periodEnd: `${y}-10-31`,
+        amountHt,
+        vatRate: "5.5",
+        dataStatus: "real_unvalidated",
+      });
+    const p = await profitability(A.ctx, [e3], { from: "2026-10-01", to: "2026-10-31" }, {}, db, "2026-11-29");
+    expect(p.purchasesGap).toEqual({ currentPct: "2.0", usualPct: "30.0", missingHt: "280.00" });
   });
 });

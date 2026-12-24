@@ -151,7 +151,6 @@ const AMBIGUOUS_DRINK_WORDS = new Set(["bar", "cafe", "cafes", "jus", "chaud", "
 const FRUIT_WORDS = new Set(["fruit", "fruits", "orange", "oranges", "pomme", "pommes", "presse", "presses", "frais"]);
 const STOP_WORDS = new Set(["le", "la", "les", "l", "de", "du", "des", "d", "et", "a", "au", "aux"]);
 
-/** Les huit cartes de « Mon argent » pour une période. */
 /**
  * Coût nourriture ou boissons en % de son propre CA quand la caisse distingue les deux (C-03), sinon en % du CA total.
  * Une seule règle pour Mon argent, Budget, les objectifs calculés et l'alerte de coût nourriture (C19-094).
@@ -171,6 +170,7 @@ export function costOnSide(r: OperatingResult, split: RevenueSplit | null, side:
   };
 }
 
+/** Les huit cartes de « Mon argent » pour une période. */
 export function moneyCards(r: OperatingResult, losses: LossTotal, split: RevenueSplit | null = null): MoneyCard[] {
   const base = r.revenueHt;
   const cat = (c: string) => r.chargesByCategory.find((x) => x.category === c);

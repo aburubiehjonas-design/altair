@@ -34,7 +34,7 @@ import { revenueSplit } from "@/lib/services/team/my-money";
 import { DomainError } from "@/lib/errors";
 import { comparisonPeriod } from "@/lib/finance/profit";
 import { yearCompareMode } from "@/lib/services/team/my-money";
-import { purchasesGap } from "@/lib/finance/purchases-check";
+import { goodsHt, purchasesGap } from "@/lib/finance/purchases-check";
 
 export class BudgetError extends DomainError {}
 
@@ -446,13 +446,9 @@ export async function budgetVsActual(
     ratio("laborCostPct", "Coût du personnel", r.laborCostRatio),
   ];
   // Achats bien plus bas que d'habitude = factures sans doute pas encore arrivées : les coûts « tenus » sont trompeurs.
-  const goods = (x: typeof r) => {
-    const v = x.chargesByCategory.filter((c) => c.category === "food" || c.category === "beverage");
-    return v.length ? v.reduce<D>((a, c) => a.plus(toDecimal(c.amountHt, c.category)), new D(0)).toFixed(2) : null;
-  };
   const gap = purchasesGap(
-    { purchasesHt: goods(r), revenueHt: r.revenueHt.value },
-    { purchasesHt: goods(lastYear), revenueHt: lastYear.revenueHt.value },
+    { purchasesHt: goodsHt(r.chargesByCategory), revenueHt: r.revenueHt.value },
+    { purchasesHt: goodsHt(lastYear.chargesByCategory), revenueHt: lastYear.revenueHt.value },
   );
   return {
     month,
