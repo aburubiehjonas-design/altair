@@ -5,7 +5,7 @@ export default defineConfig({
   resolve: { alias: { "@": path.resolve(import.meta.dirname, "src") } },
   test: {
     environment: "node",
-    include: ["tests/unit/**/*.test.ts", "tests/integration/**/*.test.ts"],
+    include: ["tests/unit/**/*.test.{ts,tsx}", "tests/integration/**/*.test.{ts,tsx}"],
     fileParallelism: false,
     setupFiles: ["tests/setup-env.ts", "tests/setup-sql.ts"],
     // `pnpm test:touche` (--changed) : relancer tout seulement si la config des tests change, pas à chaque numéro de

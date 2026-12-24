@@ -7,14 +7,19 @@ import { BehindGate } from "@/app/tablette/behind-gate";
 describe("tablette HACCP, prénom expiré", () => {
   it("chaque formulaire HACCP rend un message au lieu de quitter la page", () => {
     const oublis: string[] = [];
+    let gardes = 0;
     for (const f of globSync("src/app/(app)/haccp/**/*actions.ts")) {
-      const src = readFileSync(f, "utf8");
-      for (const m of src.matchAll(/export async function (\w+)\(_p[\s\S]*?\n}\n/g)) {
-        const garde = m[0].indexOf('requirePage("haccp.record")');
-        const refus = m[0].indexOf('refusPrenom("haccp.record")');
-        if (garde >= 0 && (refus < 0 || refus > garde)) oublis.push(`${f} ${m[1]}`);
+      // Un bloc par fonction, raccourcis `run` compris : le droit peut être une variable (C01-130, refroidissement).
+      for (const bloc of readFileSync(f, "utf8").split(/^(?=(?:export )?async function )/m)) {
+        const garde = bloc.match(/requirePage\(([^)]*)\)/);
+        // « Gérer » seul n'existe pas sur la tablette ; l'envoi hors ligne passe toujours sans prénom.
+        if (!garde || /^"haccp\.(manage|view)"$/.test(garde[1]!) || garde[1]!.includes("horsLigne")) continue;
+        gardes++;
+        const refus = bloc.indexOf("refusPrenom(");
+        if (refus < 0 || refus > garde.index!) oublis.push(`${f} ${bloc.match(/function (\w+)/)?.[1]}`);
       }
     }
+    expect(gardes).toBeGreaterThan(15);
     expect(oublis).toEqual([]);
     const principal = readFileSync("src/app/(app)/haccp/actions.ts", "utf8");
     // Les deux raccourcis `run` et `runUneFois`, qui portent la plupart des formulaires.
