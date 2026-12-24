@@ -202,10 +202,7 @@ export default async function SuppliersPage({
           </label>
           {famille && <input type="hidden" name="famille" value={famille} />}
           {showArchived && <input type="hidden" name="archives" value="1" />}
-          <Link
-            href={famHref(famille, !showArchived)}
-            className="text-xs text-muted hover:text-fg"
-          >
+          <Link href={famHref(famille, !showArchived)} className="text-xs text-muted hover:text-fg">
             {showArchived ? "Masquer les archivés" : "Afficher les archivés"}
           </Link>
         </form>
