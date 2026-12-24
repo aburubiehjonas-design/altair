@@ -1470,7 +1470,14 @@ export async function reorderOrder(ctx: AccessContext, sourceId: string, expecte
     );
     const lines = kept.map(({ line: l, item }) => {
       const packSize = packs.get(item.id) ?? null;
-      const amount = amountInCurrentPack(l, packSize);
+      // Bon clos avant que le produit passe au litre (C03-077) : 3 fûts restent 3 fûts, c'est le nombre de colis qui compte.
+      const oldUnit =
+        !!item.unitConvertedAt &&
+        ["received", "cancelled"].includes(src.status) &&
+        src.updatedAt < item.unitConvertedAt;
+      const amount = oldUnit
+        ? new D(l.packs ?? new D(l.quantity).div(l.packSize ?? 1))
+        : amountInCurrentPack(l, packSize);
       const price = prices.get(item.id) ?? l.unitPriceHt;
       return { itemId: item.id, amount: amount.toFixed(4), unitPriceHt: new D(price).toFixed(6) };
     });
