@@ -99,7 +99,7 @@
 - [x] IA.LTAIR, assistant de direction (v0.913, chantier 15 de l'audit 360°) : questions, comptes rendus, points anormaux, pistes de rentabilité, historique privé ; ciel 3D allégé.
 - [ ] IA.LTAIR : enrichir les tournures comprises avec les questions réelles (K-915).
 - [x] Audit 360° Achats, lots 1 à 4 (v0.911) : une seule règle du colis de commande, produit non compté jamais annoncé en rupture, avoirs partiels relancés, reliquat dans le budget du poste.
-- [x] Marketing, audit 360° tour 14 (v0.1200) : actualités et avis Google, référencement, Mes fichiers, recopie.
+- [x] Marketing, audit 360° tour 14 (v0.1164) : actualités et avis Google, référencement, Mes fichiers, recopie.
 - [x] Marketing, audit 360° tour 13 (v0.1190) : publicité, photos, WhatsApp, mots-clés, résumé du mois.
 - [x] Marketing, audit 360° tour 12 (v0.1180) : visites par la carte de fidélité comptées partout, une seule fois.
 - [x] Marketing, audit 360° tour 11 (v0.1120) : accords gardés canal par canal à la fusion, effacement d'un client complet.
