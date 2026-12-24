@@ -23,7 +23,7 @@ function DeviceName({ label, line, muted }: { label: string; line: string; muted
       >
         <Icon className="h-5 w-5" />
       </span>
-      <span className="min-w-[7rem] flex-1">
+      <span className="min-w-[8rem] flex-1">
         <span className="block text-body font-medium text-fg">{label}</span>
         <span className="block text-meta text-muted">{line}</span>
       </span>
