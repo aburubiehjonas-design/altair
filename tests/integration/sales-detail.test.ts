@@ -63,7 +63,12 @@ describe("Ventes détaillées (FIN-SALES-006 à 009)", () => {
   it("liste et détail des tickets, recherche par produit, paiements rattachés", async () => {
     const all = await listTickets(A.ctx, [est], nov);
     expect(all.total).toBe(4);
+    // Choix des filtres : les mêmes que Ventes détaillées, sans relire les ventes, et sans dépendre de la recherche.
+    const { options } = await getSalesDetail(A.ctx, [est], nov);
+    expect(all.options).toEqual(options);
+    expect(options.servers.length).toBeGreaterThan(0);
     const wine = await listTickets(A.ctx, [est], nov, { search: "vin" });
+    expect(wine.options).toEqual(options);
     expect(wine.rows.map((t) => t.ticketRef)).toEqual(["T-100"]);
     const t = await getTicket(A.ctx, est, "2026-11-02", "T-100");
     expect(t!.ticket).toMatchObject({ ttc: "39.00", covers: 2, table: "12", servers: ["Julie"] });
@@ -78,6 +83,7 @@ describe("Ventes détaillées (FIN-SALES-006 à 009)", () => {
     expect(d.servers).toBeNull();
     expect(d.kpis.tickets.value).toBe("4");
     const l = await listTickets(viewer, [est], nov, { server: "Marc" });
+    expect(l.options.servers).toEqual([]);
     expect(l.total).toBe(4);
     expect(l.rows.every((t) => t.servers.length === 0 && t.lines.every((x) => x.serverName === null))).toBe(true);
     const t = await getTicket(viewer, est, "2026-11-02", "T-100");

@@ -9,6 +9,8 @@ import { pluriel } from "@/lib/format/pluriel";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { DomainError } from "@/lib/errors";
 import { requireEstablishment } from "@/lib/services/core/scope";
+import { shownHours } from "@/lib/seo/consistency";
+import { googleListingWeek } from "@/lib/services/marketing/seo";
 import { writeAudit } from "@/lib/services/core/audit";
 import { notify } from "@/lib/services/core/feedback";
 import { membersWithAccess } from "@/lib/services/marketing/reputation-policy";
@@ -239,11 +241,12 @@ async function loadFacts(
 ): Promise<XhsFacts> {
   const S = schema.reservationServices;
   const today = parisDay(now);
-  const [[e], services, prices, closed] = await Promise.all([
+  const [[e], googleWeek, services, prices, closed] = await Promise.all([
     dbx
       .select({ line: E.addressLine, postalCode: E.postalCode, city: E.city, style: E.restaurantStyle })
       .from(E)
       .where(and(eq(E.id, establishmentId), eq(E.organizationId, organizationId))),
+    googleListingWeek(organizationId, establishmentId, dbx),
     dbx
       .select()
       .from(S)
@@ -261,7 +264,7 @@ async function loadFacts(
       ),
     closedDays(organizationId, establishmentId, today, addDaysIso(today, 90), dbx),
   ]);
-  const h = hoursSentences(openingHours(services));
+  const h = hoursSentences(shownHours(googleWeek, openingHours(services)));
   const list = prices
     .map((p) => p.price!)
     .filter((p) => toDecimal(p).gt(toDecimal("0")))

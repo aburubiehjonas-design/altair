@@ -76,6 +76,10 @@ describe("plan de mots-clés local (v0.677)", () => {
     expect(plan.months).toEqual(["2026-10", "2026-11"]);
   });
 
+  it("mois pas encore publié par Google : rien ne change dans le plan", () => {
+    expect(keywordPlan({ ...base, history: [...base.history, { month: "2099-01", keywords: [] }] })).toEqual(plan);
+  });
+
   it("sans ville ni données, le plan reste vide (pas de mot-clé inventé)", () => {
     const empty = keywordPlan({
       ...base,

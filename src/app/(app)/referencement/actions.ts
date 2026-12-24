@@ -91,6 +91,10 @@ function sectionChanges(section: GoogleSection, f: FormData): FicheChanges {
       return { openInfo: { status: str(f, "open_status") as OpenStatus, openingDate: str(f, "open_date") } };
     case "specialHours": {
       const n = Math.min(MAX_SPECIAL_ROWS, Number(str(f, "sh_count")) || 0);
+      // Date vidée sur une ligne déjà publiée = retirée ; sur une ligne ajoutée, c'est un oubli.
+      for (let i = Number(str(f, "sh_known")) || 0; i < n; i++)
+        if (!str(f, `sh_${i}_date`) && (str(f, `sh_${i}_closed`) || str(f, `sh_${i}_o`) || str(f, `sh_${i}_c`)))
+          throw new GoogleError("Horaires exceptionnels : une ligne remplie n'a pas de date.");
       return {
         specialHours: Array.from({ length: n }, (_, i) => ({
           date: str(f, `sh_${i}_date`),
@@ -118,7 +122,7 @@ export async function saveGoogleSectionAction(_p: FormState, f: FormData): Promi
   f = asForm(f);
   const s = await requirePage("marketing.manage");
   const section = str(f, "section") as GoogleSection;
-  if (!(section in GOOGLE_SECTIONS)) return { status: "error", message: "Partie de la fiche inconnue." };
+  if (!Object.hasOwn(GOOGLE_SECTIONS, section)) return { status: "error", message: "Partie de la fiche inconnue." };
   const est = str(f, "establishmentId");
   if ((SENSITIVE_PARTS as readonly string[]).includes(section) && str(f, "confirm") !== "1")
     return {
@@ -132,7 +136,8 @@ export async function saveGoogleSectionAction(_p: FormState, f: FormData): Promi
       await saveSeoProfileField(s.ctx, est, section, str(f, section));
       kept = true;
     }
-    const r = await saveGoogleFiche(s.ctx, est, changes);
+    const seen = f.has("seen") ? { section, value: str(f, "seen") } : undefined;
+    const r = await saveGoogleFiche(s.ctx, est, changes, undefined, undefined, undefined, seen);
     revalidatePath("/referencement");
     revalidatePath("/reputation/fiche");
     // Horaires saisis une seule fois (v0.635, MKX-12) : mêmes horaires sur la page Facebook reliée, si la case est cochée.

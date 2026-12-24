@@ -4,14 +4,15 @@ import { ChevronRight, FileDown, PenLine, Upload } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { SHEET_TEMPLATES, positionKey, templateFor } from "@/lib/administratif/job-sheets";
-import { listJobSheets, type JobSheetRow } from "@/lib/services/administratif/administratif-postes";
+import { listJobSheets, retiredSheets, type JobSheetRow } from "@/lib/services/administratif/administratif-postes";
 import { ActionForm } from "@/components/ui/action-form";
 import { Badge, Card, CardTitle, EmptyState, buttonClass } from "@/components/ui/primitives";
 import { pluriel } from "@/lib/format/pluriel";
 import { loadScope } from "../../scope-data";
 import { pickEstablishment } from "../../rh/rh-shell";
 import { AdminShell, linkButton } from "../admin-shell";
-import { createMissingAction } from "./actions";
+import { RetiredList } from "../retired-list";
+import { createMissingAction, restoreSheetAction } from "./actions";
 
 export const metadata: Metadata = { title: "Administratif · Fiches de poste" };
 
@@ -36,8 +37,11 @@ export default async function PostesPage({
   const scope = await loadScope(s.ctx, await searchParams, { allowAll: false });
   const est = pickEstablishment(scope.establishments, scope.selection);
   if (!est) return <EmptyState title="Aucun établissement" />;
-  const { sheets, without } = await listJobSheets(s.ctx, est.id);
   const manage = hasPermission(s.ctx, "compliance.manage");
+  const [{ sheets, without }, retired] = await Promise.all([
+    listJobSheets(s.ctx, est.id),
+    manage ? retiredSheets(s.ctx, est.id) : [],
+  ]);
   const q = `?e=${est.id}`;
   const used = new Set(sheets.flatMap((x) => [x.title, ...x.positions]).map(positionKey));
   const ready = without.filter((w) => {
@@ -165,6 +169,12 @@ export default async function PostesPage({
           </ul>
         </Card>
       )}
+      <RetiredList
+        label="Fiches retirées"
+        rows={retired.map((r) => ({ id: r.id, name: r.title, detail: r.team, archivedAt: r.archivedAt! }))}
+        establishmentId={est.id}
+        action={restoreSheetAction}
+      />
       {!manage && !sheets.length && <EmptyState title="Aucune fiche de poste pour le moment" />}
     </AdminShell>
   );

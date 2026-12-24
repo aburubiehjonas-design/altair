@@ -255,7 +255,7 @@ describe("AltairPDF, traitements longs", () => {
     await oneJobAtATime(async () => order.push("court"), "court");
     await Promise.all([long, second]);
     expect(order).toEqual(["court", "long", "second"]);
-    expect(steps).toEqual(["En attente d'un autre traitement"]);
+    expect(steps).toEqual(["En attente : un traitement avant le vôtre", "Traitement en cours"]);
   });
 });
 

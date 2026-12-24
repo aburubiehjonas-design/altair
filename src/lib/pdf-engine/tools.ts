@@ -14,9 +14,9 @@
  */
 import { pluriel } from "@/lib/format/pluriel";
 import { randomBytes } from "node:crypto";
-import { readFile, writeFile, stat } from "node:fs/promises";
+import { open, readFile, writeFile, stat } from "node:fs/promises";
 import { basename, join } from "node:path";
-import { zipSync } from "fflate";
+import { Zip, ZipDeflate, ZipPassThrough } from "fflate";
 import fontkit from "@pdf-lib/fontkit";
 import {
   LineCapStyle,
@@ -40,7 +40,7 @@ import {
   StandardFonts,
   degrees,
   rgb,
-  type PDFImage,
+  drawImage,
   type PDFObject,
 } from "pdf-lib";
 import { EDIT_COLORS, parseEdits, shownSize, toPdfPoint, type Edit } from "./annotate";
@@ -54,7 +54,9 @@ import {
   assertLang,
   embedImage,
   imageForOcr,
+  eraseImages,
   mapLanes,
+  type EmbeddedImage,
   ocrImageFile,
   pageForOcr,
   pageImage,
@@ -73,15 +75,22 @@ import {
   type Produced,
   type ToolRun,
 } from "./helpers";
-import { caviarder, parseBbox } from "./redact";
+import { caviarder, pageList, parseBbox } from "./redact";
 import { inspectPdf, passwordArgs, type PdfInspection } from "./inspect";
-import { IMAGE_MAX_PIXELS, OCR_MAX_PAGES_PER_JOB, RENDER_MAX_PAGES, TARGET_SIZE_MAX_ATTEMPTS, frBytes } from "./limits";
-import { rasterRgba, renderPage, withDpi } from "./page-raster";
+import {
+  IMAGES_MAX_TOTAL_BYTES,
+  IMAGE_MAX_PIXELS,
+  OCR_MAX_PAGES_PER_JOB,
+  RENDER_MAX_PAGES,
+  TARGET_SIZE_MAX_ATTEMPTS,
+  frBytes,
+} from "./limits";
+import { changedShare, rasterRgba, renderPage, renderPages, withDpi } from "./page-raster";
 import { hasActiveContent, parsePageRanges, parseSetting, plainDashes, splitPages } from "./parse";
 import { prepareFile, preparePdf, requirePdfPermission, type InputFile, type PreparedPdf } from "./prepare";
-import { checkImage, checkPdf, listFiles, pageInk, qcVerdict, type QcCheck } from "./qc";
+import { checkImage, checkPdf, listFiles, pageInk, pageRuns, qcVerdict, type QcCheck } from "./qc";
 import { verifySignatures, type SignatureReport } from "./signatures";
-import { lineDiff, type DiffLine } from "./diff";
+import { lineDiff, pairPages, type DiffLine } from "./diff";
 import { OFFICE_RUNNERS } from "./office";
 import { pdfVersExcel } from "./excel";
 import { loadImageSafe } from "@/lib/images/safe-image";
@@ -109,29 +118,57 @@ function pagesOrThrow(input: string | undefined, total: number, emptyMeansAll = 
 /** Encre des pages de la source, mesurée par le contrôle seulement pour les pages sorties blanches. */
 const inkOf = (dir: string, p: PreparedPdf) => (pages: number[]) => pageInk(dir, p.path, pages);
 
-function zipOut(dir: string, files: { name: string; data: Uint8Array }[], name: string): Promise<Produced> {
-  const used = new Set<string>();
-  const entries: Record<string, Uint8Array> = {};
-  for (const f of files) {
-    let n = f.name.replace(/[\\/:*?"<>|\u0000-\u001f]/g, "_").slice(0, 120) || "fichier";
-    while (used.has(n)) n = `1-${n}`;
-    used.add(n);
-    entries[n] = f.data;
-  }
-  const zip = zipSync(entries, { level: 6 });
+/** Fichiers déjà compressés : les recompresser bloquait tout le serveur plusieurs secondes sans rien gagner. */
+const PACKED = /\.(pdf|png|jpe?g|webp|tiff?|gif|jp2|zip|docx|xlsx|pptx)$/i;
+
+/** Archive écrite au fil de l'eau : un seul fichier en mémoire à la fois. */
+async function zipOut(
+  dir: string,
+  files: { name: string; read: () => Promise<Uint8Array> }[],
+  name: string,
+): Promise<Produced> {
   const path = join(dir, `sortie-${Date.now()}.zip`);
-  return writeFile(path, zip).then(() => ({
+  const file = await open(path, "w");
+  const used = new Set<string>();
+  let failed: Error | null = null;
+  let parts: Uint8Array[] = [];
+  const zip = new Zip((err, part) => {
+    if (err) failed = err;
+    else parts.push(part);
+  });
+  const flush = async () => {
+    if (failed) throw new PdfEngineError("L'archive n'a pas pu être écrite.");
+    const ready = parts;
+    parts = [];
+    for (const p of ready) await file.write(p);
+  };
+  try {
+    for (const f of files) {
+      let n = f.name.replace(/[\\/:*?"<>|\u0000-\u001f]/g, "_").slice(0, 120) || "fichier";
+      while (used.has(n)) n = `1-${n}`;
+      used.add(n);
+      const entry = PACKED.test(n) ? new ZipPassThrough(n) : new ZipDeflate(n, { level: 6 });
+      zip.add(entry);
+      entry.push(await f.read(), true);
+      await flush();
+    }
+    zip.end();
+    await flush();
+  } finally {
+    await file.close();
+  }
+  return {
     name,
     path,
     mime: "application/zip",
     checks: [
       {
         label: "Archive",
-        status: zip.length > 22 ? "ok" : "echec",
+        status: files.length ? "ok" : "echec",
         detail: `${files.length} fichier${files.length > 1 ? "s" : ""}`,
       },
-    ] as QcCheck[],
-  }));
+    ],
+  };
 }
 
 /** Fichiers proposés un par un au plus ; au-delà, seulement l'archive (une liste de 1 000 liens ne sert à personne). */
@@ -148,7 +185,7 @@ async function withZip(dir: string, outputs: Produced[], name: string): Promise<
   if (good.length < 2) return outputs;
   const zip = await zipOut(
     dir,
-    await Promise.all(good.map(async (x) => ({ name: x.name, data: await readFile(x.path) }))),
+    good.map((x) => ({ name: x.name, read: () => readFile(x.path) })),
     name,
   );
   const warned = good.filter((x) => qcVerdict(x.checks) === "attention");
@@ -507,10 +544,10 @@ async function applyContentEdits(
   if (!pics.length && !fields.length) return { p, tight, kept };
   const edited = await withPdfLib(dir, p, async (doc) => {
     if (fields.length) tight = fillFields(doc, fields);
-    const embedded = new Map<number, PDFImage>();
+    const embedded = new Map<number, EmbeddedImage>();
     const pageOf = new Map<number, ImageChange[]>();
     for (const e of pics) {
-      let image: PDFImage | undefined;
+      let image: EmbeddedImage | undefined;
       if (e.i !== undefined) {
         const f = images[e.i];
         if (!f) throw new PdfEngineError("Une image manque : choisissez-la à nouveau.");
@@ -774,9 +811,10 @@ async function extraireImages(dir: string, inputs: InputFile[]): Promise<ToolRun
   await runEngine("pdfimages", ["-q", "-all", p.path, join(dir, "img")], { cwd: dir });
   const files = await listFiles(dir, "img-");
   if (!files.length) throw new PdfEngineError("Aucune image n'a pu être extraite.");
-  const data = await Promise.all(
-    files.map(async (f) => ({ name: `${stem(p.name)}-${basename(f).replace(/^img-/, "")}`, data: await readFile(f) })),
-  );
+  const data = files.map((f) => ({
+    name: `${stem(p.name)}-${basename(f).replace(/^img-/, "")}`,
+    read: () => readFile(f),
+  }));
   return {
     outputs: [await zipOut(dir, data, `${stem(p.name)}-images.zip`)],
     notes: [`${pluriel(files.length, "image extraite")} dans leur format d'origine (pas de recompression).`],
@@ -793,10 +831,10 @@ async function extrairePiecesJointes(dir: string, inputs: InputFile[]): Promise<
       .attachments ?? {};
   const keys = Object.keys(att);
   if (!keys.length) return { outputs: [], notes: ["Ce PDF ne contient aucune pièce jointe."], engines: ["qpdf"] };
-  const files: { name: string; data: Uint8Array }[] = [];
+  const files: { name: string; read: () => Promise<Uint8Array> }[] = [];
   for (const k of keys.slice(0, 200)) {
     const r = await runEngine("qpdf", [p.path, await qpdfArgFile(dir, [`--show-attachment=${k}`])], { cwd: dir });
-    if (r.code === 0) files.push({ name: att[k]!.preferredname ?? k, data: r.stdout });
+    if (r.code === 0) files.push({ name: att[k]!.preferredname ?? k, read: () => Promise.resolve(r.stdout) });
   }
   return {
     outputs: [await zipOut(dir, files, `${stem(p.name)}-pieces-jointes.zip`)],
@@ -851,8 +889,22 @@ async function pdfVersImage(dir: string, inputs: InputFile[], o: Opts): Promise<
       checks: await checkImage(path, { format: fmt }),
     };
   };
-  // À 300 ppp les images pèsent lourd en mémoire : une à la fois.
-  const outputs = await mapLanes(wanted, convert, dpi === "300" ? 1 : 3);
+  let total = 0;
+  let count = 0;
+  const bounded = async (pg: number, i: number) => {
+    const made = await convert(pg, i);
+    total += (await stat(made.path)).size;
+    // Refus dès les premières pages quand la suite ne tiendra pas : inutile d'attendre plusieurs minutes.
+    count++;
+    const expected = count < 4 ? total : (total / count) * wanted.length;
+    if (total > IMAGES_MAX_TOTAL_BYTES || expected > 1.5 * IMAGES_MAX_TOTAL_BYTES)
+      throw new PdfEngineError(
+        `Ces images dépassent ${frBytes(IMAGES_MAX_TOTAL_BYTES)} au total : choisissez moins de pages, une résolution plus basse ou le format JPG.`,
+      );
+    return made;
+  };
+  // À 300 ppp les images pèsent lourd en mémoire : deux à la fois.
+  const outputs = await mapLanes(wanted, bounded, dpi === "300" ? 2 : 3);
   return {
     outputs: await withZip(dir, outputs, `${stem(p.name)}-images.zip`),
     notes: [`${pluriel(wanted.length, "page")} en ${format.toUpperCase()} à ${dpi} ppp.`],
@@ -881,13 +933,17 @@ async function imagesVersPdf(dir: string, files: InputFile[], o: Opts): Promise<
       page = doc.addPage([W, H]);
       [x, y] = [(W - w * s) / 2, (H - h * s) / 2];
     } else page = doc.addPage([w * s, h * s]);
-    page.drawImage(embedded, {
-      x: turn === 90 || turn === 180 ? x + w * s : x,
-      y: turn === 180 || turn === 270 ? y + h * s : y,
-      width: embedded.width * s,
-      height: embedded.height * s,
-      rotate: degrees(turn),
-    });
+    page.pushOperators(
+      ...drawImage(page.node.newXObject("Image", embedded.ref), {
+        x: turn === 90 || turn === 180 ? x + w * s : x,
+        y: turn === 180 || turn === 270 ? y + h * s : y,
+        width: embedded.width * s,
+        height: embedded.height * s,
+        rotate: degrees(turn),
+        xSkew: degrees(0),
+        ySkew: degrees(0),
+      }),
+    );
   }
   const out = join(dir, "images.pdf");
   await writeFile(out, await doc.save());
@@ -983,7 +1039,9 @@ async function readDocument(dir: string, f: InputFile, lang: string): Promise<Re
       continue;
     }
     reportStep(`Lecture de la page ${toOcr.indexOf(pg) + 1} sur ${toOcr.length}`);
-    const r = await ocrImageFile(dir, (await pageForOcr(dir, p, pg)).path, lang, pg);
+    const image = await pageForOcr(dir, p, pg);
+    const r = await ocrImageFile(dir, image.path, lang, pg);
+    await eraseImages(dir, `ocr-${pg}`);
     texts.push(r.text);
     words.push(...r.words);
   }
@@ -1010,7 +1068,7 @@ async function ocrTexte(dir: string, inputs: InputFile[], o: Opts): Promise<Tool
     {
       label: "Texte lu",
       status: r.text.replace(/\s/g, "").length ? "ok" : "echec",
-      detail: `${r.text.length} caractères`,
+      detail: r.text.trim() ? pluriel(r.text.length, "caractère") : "Aucun texte reconnu dans ce document.",
     },
   ];
   if (r.ocrPages.length)
@@ -1022,8 +1080,8 @@ async function ocrTexte(dir: string, inputs: InputFile[], o: Opts): Promise<Tool
   return {
     outputs: [{ name: `${stem(inputs[0]!.name)}-texte.txt`, path: out, mime: "text/plain; charset=utf-8", checks }],
     notes: [
-      r.nativePages.length ? `${pluriel(r.nativePages.length, "page")} avec texte natif, lues sans OCR.` : "",
-      r.ocrPages.length ? `${pluriel(r.ocrPages.length, "page")} lues par OCR (Tesseract, ${lang}).` : "",
+      r.nativePages.length ? `${pluriel(r.nativePages.length, "page")} avec texte natif, sans OCR.` : "",
+      r.ocrPages.length ? `${pluriel(r.ocrPages.length, "page lue", "pages lues")} par OCR (Tesseract, ${lang}).` : "",
     ].filter(Boolean),
     data: {
       kind: "ocr",
@@ -1091,6 +1149,7 @@ async function ocrPdf(dir: string, inputs: InputFile[], o: Opts): Promise<ToolRu
       { cwd: dir },
     );
     if (r.code !== 0) throw new PdfEngineError(`La lecture de la page ${pg} a échoué.`);
+    await eraseImages(dir, `ocr-${pg}`);
     layers.push(`${prefix}-texte.pdf`);
     try {
       words.push(...parseTesseractTsv(await readFile(`${prefix}-texte.tsv`, "utf8"), pg).words);
@@ -1616,52 +1675,29 @@ async function comparer(dir: string, inputs: InputFile[]): Promise<ToolRun> {
   requirePdfPermission(b, "copy");
   const diff: DiffLine[] = lineDiff(a.textPages, b.textPages);
   const changed = diff.filter((d) => d.op !== "same");
-  // Différence visuelle page par page (rendu basse définition, part de pixels qui changent).
+  // Différence visuelle, pages mises face à face (rendu basse définition, part de pixels qui changent).
+  const pairs = pairPages(a.textPages, b.textPages);
+  const facing = pairs.flatMap((x) => (x.a !== null && x.b !== null ? [{ a: x.a, b: x.b }] : []));
+  const seen = facing.slice(0, RENDER_MAX_PAGES);
+  const added = pairs.flatMap((x) => (x.a === null ? [x.b!] : []));
+  const removed = pairs.flatMap((x) => (x.b === null ? [x.a!] : []));
   const visual: { page: number; ratio: number | null }[] = [];
-  const n = Math.min(a.info.pages, b.info.pages, 60);
-  for (let pg = 1; pg <= n; pg++) {
-    reportStep(`Comparaison de la page ${pg} sur ${n}`);
-    const pa = join(dir, `va-${pg}`),
-      pb = join(dir, `vb-${pg}`);
-    await runEngine(
-      "pdftoppm",
-      ["-q", "-r", "40", "-png", "-f", String(pg), "-l", String(pg), "-singlefile", a.viewPath, pa],
-      { cwd: dir },
-    );
-    await runEngine(
-      "pdftoppm",
-      ["-q", "-r", "40", "-png", "-f", String(pg), "-l", String(pg), "-singlefile", b.viewPath, pb],
-      { cwd: dir },
-    );
-    try {
-      const [ia, ib] = await Promise.all([
-        loadImageSafe(await readFile(`${pa}.png`)),
-        loadImageSafe(await readFile(`${pb}.png`)),
-      ]);
-      if (ia.width !== ib.width || ia.height !== ib.height) {
-        visual.push({ page: pg, ratio: 1 });
-        continue;
-      }
-      const { createCanvas } = await import("@napi-rs/canvas");
-      const ca = createCanvas(ia.width, ia.height),
-        cb = createCanvas(ib.width, ib.height);
-      ca.getContext("2d").drawImage(ia, 0, 0);
-      cb.getContext("2d").drawImage(ib, 0, 0);
-      const da = ca.getContext("2d").getImageData(0, 0, ia.width, ia.height).data;
-      const db = cb.getContext("2d").getImageData(0, 0, ib.width, ib.height).data;
-      let diffPx = 0;
-      for (let k = 0; k < da.length; k += 4)
-        if (Math.abs(da[k]! - db[k]!) + Math.abs(da[k + 1]! - db[k + 1]!) + Math.abs(da[k + 2]! - db[k + 2]!) > 60)
-          diffPx++;
-      visual.push({ page: pg, ratio: diffPx / (da.length / 4) });
-    } catch {
-      visual.push({ page: pg, ratio: null });
-    }
+  const BATCH = 20;
+  for (let at = 0; at < seen.length; at += BATCH) {
+    const part = seen.slice(at, at + BATCH);
+    reportStep(`Comparaison des pages ${at + 1} à ${at + part.length} sur ${seen.length}`);
+    const [ia, ib] = [
+      await renderPages(dir, a.viewPath, pageRuns(part.map((x) => x.a)), 40),
+      await renderPages(dir, b.viewPath, pageRuns(part.map((x) => x.b)), 40),
+    ];
+    visual.push(...part.map((x) => ({ page: x.b, ratio: changedShare(ia.get(x.a), ib.get(x.b)) })));
   }
   const money = changed.filter((d) => /\d+[.,]\d{2}/.test(d.text));
   const report = [
     `Comparaison : ${a.name} → ${b.name}`,
     `Pages : ${a.info.pages} → ${b.info.pages}`,
+    ...(added.length ? [`Pages ajoutées : ${added.join(", ")}`] : []),
+    ...(removed.length ? [`Pages retirées : ${removed.join(", ")}`] : []),
     `Lignes ajoutées : ${changed.filter((d) => d.op === "add").length}, retirées : ${changed.filter((d) => d.op === "del").length}`,
     "",
     ...changed.map((d) => `${d.op === "add" ? "+" : "−"} p.${d.page} ${d.text}`),
@@ -1679,6 +1715,11 @@ async function comparer(dir: string, inputs: InputFile[]): Promise<ToolRun> {
     ],
     notes: [
       a.info.pages !== b.info.pages ? `Nombre de pages différent : ${a.info.pages} → ${b.info.pages}.` : "",
+      added.length ? `Ajoutées : ${pageList(added)}.` : "",
+      removed.length ? `Retirées de la première version : ${pageList(removed)}.` : "",
+      seen.length < facing.length
+        ? `L'aspect est comparé sur les ${RENDER_MAX_PAGES} premières pages seulement ; le texte, sur toutes.`
+        : "",
       a.info.textPages.length < a.info.pages || b.info.textPages.length < b.info.pages
         ? "Une partie des pages est scannée (sans texte) : seule la comparaison visuelle vaut pour elles."
         : "",

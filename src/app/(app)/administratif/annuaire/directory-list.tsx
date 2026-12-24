@@ -11,6 +11,8 @@ import { useLoadedAt } from "@/components/ui/opened-since";
 import { ContactDialog, EMPTY_CONTACT, type ContactDraft } from "./contact-dialog";
 
 const plain = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+/** Lignes montrées d'abord, puis autant à chaque « Afficher » : 150 contacts faisaient 21 écrans de téléphone. */
+const STEP = 30;
 const digits = (s: string) => s.replace(/\D/g, "");
 
 type Row = {
@@ -70,6 +72,7 @@ export function DirectoryList({
 }) {
   const [filter, setFilter] = useState("tous");
   const [q, setQ] = useState("");
+  const [limit, setLimit] = useState(STEP);
   const loadedAt = useLoadedAt(contacts);
   const [draft, setDraft] = useState<ContactDraft | null>(null);
   const suppliers = linked.filter((l) => l.source === "Achats").length;
@@ -259,7 +262,7 @@ export function DirectoryList({
           </p>
         ) : (
           <ul className="divide-y divide-border">
-            {found.map((r) => (
+            {found.slice(0, limit).map((r) => (
               <li
                 key={r.id}
                 className="grid grid-cols-[1fr_auto] items-center gap-x-4 px-4 py-2.5 sm:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_10.5rem_minmax(0,1fr)_auto]"
@@ -306,6 +309,17 @@ export function DirectoryList({
               </li>
             ))}
           </ul>
+        )}
+        {found.length > limit && (
+          <button
+            type="button"
+            onClick={() => setLimit(limit + STEP)}
+            className="flex min-h-12 w-full items-center justify-center border-t border-border px-4 text-sm font-semibold text-accent hover:bg-surface-2"
+          >
+            {found.length - limit > 1
+              ? `Afficher les ${Math.min(STEP, found.length - limit)} suivants sur ${found.length}`
+              : "Afficher le dernier"}
+          </button>
         )}
         {!needle && filter === "tous" && suppliers > 0 && (
           <button

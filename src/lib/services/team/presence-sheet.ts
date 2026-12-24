@@ -12,7 +12,7 @@ import { withVisibleKinds } from "@/lib/team/absence-privacy";
 import { groupBy } from "@/lib/cache/memo";
 import { isCalendarDay } from "@/lib/format/date-heure";
 import { pluriel } from "@/lib/format/pluriel";
-import { and, asc, eq, gte, inArray, lte, or } from "drizzle-orm";
+import { and, asc, eq, gte, inArray, isNotNull, lte, or } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { expectedShift } from "@/lib/services/team/expected-shifts";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
@@ -323,6 +323,111 @@ export async function presenceSheet(
       a.employee.team.localeCompare(b.employee.team, "fr") || a.employee.name.localeCompare(b.employee.name, "fr"),
   );
   return { view, start, end, today, establishment: { id: est.id, name: est.name }, dates, rows, canSeeProof };
+}
+
+/** Un mois d'un salarié, pour le dossier de contrôle : signature du planning et jours prévus sans aucun pointage. */
+export interface PresenceMonth {
+  month: string;
+  signature: MonthSignatureStatus;
+  daysMissing: number;
+  /** Des heures au planning ou une absence posée. */ planned: boolean;
+}
+
+/**
+ * Mêmes réponses que `presenceSheet` en vue mois (signature, jours manquants, mois prévu), sans construire les feuilles :
+ * le dossier de contrôle les calculait mois par mois, avec chaque pointage, photo et signature, pour n'en garder que ces
+ * trois valeurs (audit vitesse 360°, C10-019). `months` : mois qui se suivent, du plus ancien au plus récent.
+ */
+export async function presenceMonths(
+  ctx: AccessContext,
+  establishmentId: string,
+  months: readonly string[],
+  now: Date = new Date(),
+  dbx: DB = defaultDb,
+): Promise<Map<string, PresenceMonth[]>> {
+  assertPermission(ctx, "team.view");
+  await requireEstablishment(ctx, establishmentId, dbx);
+  const out = new Map<string, PresenceMonth[]>();
+  if (!months.length) return out;
+  const start = presenceBounds("mois", `${months[0]!}-01`).start,
+    end = presenceBounds("mois", `${months.at(-1)!}-01`).end;
+  const today = serviceDay(now);
+  const org = ctx.organizationId;
+  const S = schema.shifts,
+    CE = schema.clockEvents,
+    PA = schema.planningAbsences,
+    E = schema.employees;
+  const [shifts, punched, absences] = await Promise.all([
+    dbx
+      .select({
+        employeeId: S.employeeId,
+        date: S.date,
+        startTime: S.startTime,
+        endTime: S.endTime,
+        breakMinutes: S.breakMinutes,
+        noShow: S.noShow,
+        validated: isNotNull(S.validatedAt).mapWith(Boolean),
+      })
+      .from(S)
+      .where(
+        and(
+          eq(S.organizationId, org),
+          eq(S.establishmentId, establishmentId),
+          gte(S.date, start),
+          lte(S.date, end),
+          expectedShift(),
+        ),
+      ),
+    dbx
+      .selectDistinct({ employeeId: CE.employeeId, date: CE.day })
+      .from(CE)
+      .where(
+        and(
+          eq(CE.organizationId, org),
+          eq(CE.establishmentId, establishmentId),
+          gte(CE.day, start),
+          lte(CE.day, end),
+          eq(CE.status, "ok"),
+        ),
+      ),
+    dbx
+      .select({ employeeId: PA.employeeId, date: PA.date })
+      .from(PA)
+      .innerJoin(E, eq(E.id, PA.employeeId))
+      .where(
+        and(eq(PA.organizationId, org), eq(E.establishmentId, establishmentId), gte(PA.date, start), lte(PA.date, end)),
+      ),
+  ]);
+  const cell = (x: { employeeId: string | null; date: string }) => `${x.employeeId}|${x.date}`;
+  const punchedOn = new Set(punched.map(cell));
+  for (const month of months) {
+    const inMonth = (x: { date: string }) => x.date.startsWith(month);
+    const mine = shifts.filter((s) => s.employeeId && inMonth(s)),
+      off = absences.filter(inMonth);
+    const ids = [...new Set([...mine, ...punched.filter(inMonth), ...off].map((x) => x.employeeId!))];
+    const signatures = await monthSignatures(ctx, ids, month, dbx);
+    const planned = new Set(off.map((a) => a.employeeId));
+    const missing = new Map<string, number>();
+    for (const [key, day] of groupBy(mine, cell)) {
+      const id = day[0]!.employeeId!,
+        date = day[0]!.date;
+      if (day.some((s) => !s.noShow && workedMinutes(s) > 0)) planned.add(id);
+      // Même règle que `dayProof` : ni pointé, ni noté « pas venu », ni validé, et le jour est passé.
+      if (date >= today || punchedOn.has(key) || day.every((s) => s.noShow) || day.every((s) => s.validated)) continue;
+      missing.set(id, (missing.get(id) ?? 0) + 1);
+    }
+    for (const id of ids)
+      out.set(id, [
+        ...(out.get(id) ?? []),
+        {
+          month,
+          signature: signatures.get(id)?.status ?? "aucun",
+          daysMissing: missing.get(id) ?? 0,
+          planned: planned.has(id),
+        },
+      ]);
+  }
+  return out;
 }
 
 /** Signature du planning par salarié : celle du mois (vue mois), sinon celle de la semaine qui contient la période. */
