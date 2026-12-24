@@ -8,7 +8,7 @@ import Link from "next/link";
 import { memo, startTransition, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { useChanged } from "@/lib/react/use-changed";
 import { parseStringList, useStored, writeStored } from "@/lib/react/use-stored";
-import { estUnRetour } from "@/lib/web/ouvre-en-haut";
+import { estUnRetour } from "@/lib/web/retour-arriere";
 import { useRetrouve } from "@/lib/web/retrouve";
 import {
   AlertCircle,

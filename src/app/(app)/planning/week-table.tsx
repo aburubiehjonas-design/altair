@@ -2,15 +2,25 @@ import { Hint } from "@/components/ui/hint";
 import Link from "next/link";
 import { DAY_LABELS, fmtHours, isoWeekNumber, shortDate } from "@/lib/team/planning";
 import { cn } from "@/components/ui/cn";
+import { Ensuite } from "@/components/ui/ensuite";
 import { DayNoteForm } from "./editors";
 import { DAY3 } from "./format";
 import { DayMarks } from "./day-marks";
 import type { PlanningView } from "./view-data";
 import { TeamRows } from "./team-rows";
 
+/** Salariés dessinés avec le haut de la page : de quoi remplir un écran d'ordinateur. */
+const FIRST_ROWS = 9;
+const peopleBefore = ({ shownTeams, w }: PlanningView, i: number) =>
+  w.rows.filter((r) => shownTeams.slice(0, i).includes(r.employee.team)).length;
+
 /** Vue Semaine : la grille des 7 jours. */
 export function WeekTable({ v }: { v: PlanningView }) {
   const { zone, department, Events, today, monday, Groups, Weather, w, canManage, shownTeams, base, c, dayMinutes } = v;
+  // Les équipes qui remplissent l'écran d'abord, les suivantes juste après.
+  const cut = shownTeams.findIndex((_, i) => peopleBefore(v, i) >= FIRST_ROWS);
+  const first = cut < 0 ? shownTeams : shownTeams.slice(0, cut),
+    later = cut < 0 ? [] : shownTeams.slice(cut);
   return (
     <>
       <div
@@ -75,9 +85,16 @@ export function WeekTable({ v }: { v: PlanningView }) {
                 ))}
               </tr>
             )}
-            {shownTeams.map((team) => (
+            {first.map((team) => (
               <TeamRows v={v} key={team} team={team} />
             ))}
+            {later.length > 0 && (
+              <Ensuite lignes>
+                {later.map((team) => (
+                  <TeamRows v={v} key={team} team={team} />
+                ))}
+              </Ensuite>
+            )}
           </tbody>
         </table>
       </div>
