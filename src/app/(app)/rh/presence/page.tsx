@@ -191,10 +191,14 @@ export default async function RhPresencePage({
         Heures réalisées : validées à l&apos;émargement, sinon calculées sur les pointages. Photos et signatures de la
         borne : visibles des responsables, effacées après 31 jours ; les heures pointées et la signature du planning
         (date, heure, adresse IP, empreinte des horaires) restent.{" "}
-        <Link href={`/pointeuse/emargement?e=${est.id}`} className="text-accent hover:underline">
-          Émargement
-        </Link>{" "}
-        ·{" "}
+        {hasPermission(s.ctx, "clock.manage") && (
+          <>
+            <Link href={`/pointeuse/emargement?e=${est.id}`} className="text-accent hover:underline">
+              Émargement
+            </Link>{" "}
+            ·{" "}
+          </>
+        )}
         <Link href={`/planning?e=${est.id}`} className="text-accent hover:underline">
           Envoyer le planning à signer
         </Link>

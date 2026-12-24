@@ -9,6 +9,8 @@
 import { DomainError } from "@/lib/errors";
 import { and, eq, gte, isNotNull, isNull, lt, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
+import { insightsEnd } from "@/lib/google/insights";
+import { addDaysIso } from "@/lib/reputation/fiche";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { writeAudit } from "@/lib/services/core/audit";
@@ -111,8 +113,11 @@ export async function marketingMonthlyReport(
   }
 
   const perf = googleOk ? (cfg.insights?.months ?? []).find((x) => x.month === month) : undefined;
+  // Le 1er du mois, Google n'a pas encore compté les derniers jours : le rapport le dit au lieu de les compter pour zéro.
+  const counted = cfg.insights ? insightsEnd(cfg.insights) : null;
   const fiche = perf
     ? {
+        until: counted && addDaysIso(counted, 1) < to ? counted : null,
         views: perf.views,
         calls: perf.calls,
         directions: perf.directions,
