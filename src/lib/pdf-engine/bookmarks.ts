@@ -23,8 +23,16 @@ import type { PreparedPdf } from "./prepare";
 /** Position dans une page : les paramètres qui suivent la page dans une destination PDF (« XYZ 0 700 null »). */
 type Spot = { page: number; view: (string | number | null)[] };
 export type Bookmark = { title: string; to: Spot | null; url?: string; open: boolean; kids: Bookmark[] };
-/** `links` : par page, la page visée par chaque annotation dans l'ordre (null : pas un lien vers une page). */
-export type Guide = { marks: Bookmark[]; names: Map<string, Spot>; links: Map<number, (Spot | null)[]> };
+/**
+ * `links` : par page, la page visée par chaque annotation dans l'ordre (null : pas un lien vers une page).
+ * `lang` : langue du texte (« fr-FR »), dont se sert la lecture à voix haute.
+ */
+export type Guide = {
+  marks: Bookmark[];
+  names: Map<string, Spot>;
+  links: Map<number, (Spot | null)[]>;
+  lang?: string;
+};
 export const emptyGuide = (): Guide => ({ marks: [], names: new Map(), links: new Map() });
 
 /** Au-delà, le sommaire vient d'un fichier fabriqué pour nuire. */
@@ -137,7 +145,13 @@ export function readGuide(doc: PDFDocument): Guide {
     return out;
   };
   const root = c.lookup(doc.catalog.get(N("Outlines")));
-  return { marks: root instanceof PDFDict ? level(root.get(N("First")), 0) : [], names, links: linksOf(doc, pages) };
+  const lang = textOf(c.lookup(doc.catalog.get(N("Lang"))));
+  return {
+    marks: root instanceof PDFDict ? level(root.get(N("First")), 0) : [],
+    names,
+    links: linksOf(doc, pages),
+    ...(lang && /^[a-z]{2,3}(-[a-z0-9]{2,8})*$/i.test(lang) ? { lang } : {}),
+  };
 }
 
 /**
@@ -275,6 +289,9 @@ export function applyGuide(doc: PDFDocument, parts: Part[]): void {
     before += part.pages.length;
   }
   writeMarks(doc, marks);
+  // Langue commune à tous les documents réunis ; des langues différentes ne se résument pas en une seule.
+  const lang = parts[0]?.guide.lang;
+  if (lang && parts.every((p) => p.guide.lang === lang)) doc.catalog.set(N("Lang"), PDFString.of(lang));
   // Les liens portent maintenant leur page : les noms, qui citent parfois des chapitres retirés, ne servent plus.
   doc.catalog.delete(N("Dests"));
   const names = c.lookup(doc.catalog.get(N("Names")));
@@ -288,7 +305,7 @@ export async function guideOf(p: PreparedPdf): Promise<Guide | null> {
   const doc = await PDFDocument.load(bytes, { updateMetadata: false }).catch(() => null);
   if (!doc) return null;
   const guide = readGuide(doc);
-  return guide.marks.length || guide.names.size || guide.links.size ? guide : null;
+  return guide.marks.length || guide.names.size || guide.links.size || guide.lang ? guide : null;
 }
 
 /** Remet sommaire et liens dans `file` (réécrit sur place). Faux si le fichier ne s'y prête pas : il reste tel quel. */
