@@ -39,7 +39,9 @@ describe("listes fermées de la base = listes de l'application", () => {
   });
 
   it("aucune liste connue n'est recopiée à la main dans le schéma : la copie vieillit seule (C12-020)", () => {
-    const known = Object.entries(L).filter((e): e is [string, readonly string[]] => Array.isArray(e[1]));
+    const known = Object.entries(L).flatMap(([name, v]): [string, readonly string[]][] =>
+      Array.isArray(v) ? [[name, v]] : [],
+    );
     const copies: string[] = [];
     for (const f of readdirSync("src/lib/db/schema"))
       for (const m of readFileSync(`src/lib/db/schema/${f}`, "utf8").matchAll(/IN \(('[^)]*')\)/g)) {
