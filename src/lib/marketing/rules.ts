@@ -89,10 +89,20 @@ export function inSegment(segment: string, c: AudienceStats, today: string): boo
   }
 }
 
-/** Remplace {prénom} ; sans prénom connu, le mot disparaît proprement (« Bonjour {prénom}, » → « Bonjour, »). */
+/**
+ * Remplace {prénom} ; sans prénom connu, le mot disparaît proprement : « Bonjour {prénom}, » → « Bonjour, » et, en tête de
+ * phrase, « {prénom}, vous nous manquez » → « Vous nous manquez » (l'objet commençait par une virgule, C04-124).
+ */
 export function personalize(text: string, firstName: string | null): string {
   const f = firstName?.trim();
-  return f ? text.replace(/\{pr[ée]nom\}/gi, f) : text.replace(/[ \t]?\{pr[ée]nom\}/gi, "");
+  if (f) return text.replace(/\{pr[ée]nom\}/gi, () => f);
+  return text
+    .replace(
+      /(^[ \t]*|[.!?…][ \t]+)\{pr[ée]nom\}[ \t]*[,:!]*[ \t]*(\p{L}?)/gimu,
+      (_m, before: string, next: string) => before + next.toLocaleUpperCase("fr-FR"),
+    )
+    .replace(/,[ \t]*\{pr[ée]nom\}(?=[ \t]*(?:[,.!?;:]|$))/gimu, "")
+    .replace(/[ \t]?\{pr[ée]nom\}/gi, "");
 }
 
 export function campaignText(

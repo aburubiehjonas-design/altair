@@ -71,6 +71,11 @@ export default async function CampaignPage({ params }: { params: Promise<{ id: s
           <p className="mb-3 font-medium" data-preview-subject>
             {personalize(c.subject, "Camille")}
           </p>
+          {personalize(c.subject, null) !== c.subject && (
+            <p className="-mt-2 mb-3 text-xs text-muted" data-preview-sans-prenom>
+              Objet reçu par un client sans prénom connu : « {personalize(c.subject, null)} »
+            </p>
+          )}
           <p className="whitespace-pre-line text-sm" data-preview>
             {c.preview}
           </p>
