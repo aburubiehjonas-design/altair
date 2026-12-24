@@ -2,6 +2,7 @@
 import { FormPending } from "@/components/ui/form-pending";
 import { useRef } from "react";
 import { Store } from "lucide-react";
+import { vueGardee } from "@/lib/web/vue-gardee";
 
 /**
  * Choix de l'établissement HACCP en un geste (H-05, audit HACCP v0.429) : il s'applique dès qu'on le change, sans bouton
@@ -41,7 +42,19 @@ export function EstablishmentSelect({
           id="h-e"
           name="e"
           defaultValue={selected}
-          onChange={() => form.current?.requestSubmit()}
+          onChange={() => {
+            const f = form.current;
+            if (!f) return;
+            // Période, onglet et filtre affichés : gardés pour l'autre restaurant.
+            f.querySelectorAll("[data-vue]").forEach((x) => x.remove());
+            if (window.location.pathname === action)
+              for (const [k, v] of vueGardee(action, new URLSearchParams(window.location.search))) {
+                const x = Object.assign(document.createElement("input"), { type: "hidden", name: k, value: v });
+                x.dataset.vue = "";
+                f.append(x);
+              }
+            f.requestSubmit();
+          }}
           className="h-10 min-w-0 flex-1 truncate border-0 bg-transparent pr-7 text-sm font-semibold text-fg focus:ring-0 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
         >
           {establishments.map((e) => (

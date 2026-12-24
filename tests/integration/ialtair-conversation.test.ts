@@ -163,7 +163,8 @@ describe("comparer et corriger", () => {
   it("« et que l'an dernier ? » compare la même période, sans changer de chiffre", async () => {
     const b = await suite(["combien on a fait hier", "et que l'an dernier ?"]);
     expect(b.texte).toContain("2 500,00 €");
-    expect(b.points![0]).toContain("un an avant");
+    // La comparaison demandée est dans la phrase, et non en dessous.
+    expect(b.texte).toContain("un an avant");
   });
   it("« c'est mieux que le mois dernier ? » met la comparaison dans la réponse", async () => {
     const b = await suite(["quel est mon ca ce mois", "c'est mieux que le mois dernier ?"]);

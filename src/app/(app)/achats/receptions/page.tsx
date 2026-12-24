@@ -70,6 +70,7 @@ export default async function ReceptionsPage({
       <ModuleHeader title="Réceptions" addHref={canOrder ? "/achats/catalogue" : undefined} addLabel="Commander">
         {scope.establishments.length > 1 ? (
           <AutoForm className="flex items-center gap-2" label="Établissement">
+            {etat && <input type="hidden" name="etat" value={etat} />}
             <Select
               name="e"
               defaultValue={scope.selection}
