@@ -50,7 +50,7 @@ export async function openCorrectiveActionTx(tx: Tx | DB, o: OpenInput): Promise
       sourceId: o.sourceId ?? null,
       dedupKey: o.dedupKey,
       title: o.title.slice(0, 200),
-      detail: o.detail?.slice(0, 1000) ?? null,
+      detail: o.detail?.slice(0, 2000) ?? null,
       detectedAt: o.detectedAt ?? new Date(),
       createdBy: o.createdBy ?? null,
     })

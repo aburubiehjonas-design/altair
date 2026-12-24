@@ -89,7 +89,14 @@ export async function tiacAction(_p: AlertState, f: FormData): Promise<AlertStat
         detail: `Faite le ${at(new Date(p.producedAt))}, DLC ${fr(p.dlc)}`,
       })),
     ];
-    return { status: "success", message: `Écart ouvert : ${r.establishmentName}.`, steps: [...r.steps], items };
+    // C01-074 : l'absence de plat témoin se dit à l'écran, pas seulement dans l'écart.
+    const sansTemoin = r.witnesses.length ? "" : " Aucun plat témoin étiqueté dans ALTAIR pour ces jours.";
+    return {
+      status: "success",
+      message: `Écart ouvert : ${r.establishmentName}.${sansTemoin}`,
+      steps: [...r.steps],
+      items,
+    };
   } catch (e) {
     return fail(e);
   }
