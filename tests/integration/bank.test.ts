@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { eq } from "drizzle-orm";
+import { eq, inArray } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { createInvoice, createSupplier } from "@/lib/services/purchasing/purchases";
@@ -141,6 +141,37 @@ describe("banque", () => {
     await unmatchInvoice(A.ctx, tx.id);
     const [i2] = await db.select().from(schema.purchaseInvoices).where(eq(schema.purchaseInvoices.id, inv2));
     expect(i2!.paidAt).toBeNull();
+  });
+
+  it("une facture rapprochée au même moment de deux opérations : une seule la paie (C12-063)", async () => {
+    await importStatement(A.ctx, {
+      accountId: acc,
+      fileName: "deux.csv",
+      content: csv(["07/12/2026;VIREMENT UN;-316,50;", "08/12/2026;VIREMENT DEUX;-316,50;"]),
+    });
+    const ops = await Promise.all(
+      ["VIREMENT UN", "VIREMENT DEUX"].map(
+        async (q) => (await listTransactions(A.ctx, { establishmentId: est, q })).rows[0]!,
+      ),
+    );
+    const r = await Promise.allSettled(ops.map((o) => matchInvoice(A.ctx, o.id, inv2)));
+    expect(r.filter((x) => x.status === "fulfilled")).toHaveLength(1);
+    const T = schema.bankTransactions;
+    const liees = await db.select().from(T).where(eq(T.purchaseInvoiceId, inv2));
+    expect(liees).toHaveLength(1);
+    const payee = async () =>
+      (await db.select().from(schema.purchaseInvoices).where(eq(schema.purchaseInvoices.id, inv2)))[0]!.paidAt;
+    expect(await payee()).toBe(liees[0]!.bookingDate);
+    // Retiré à deux : une fois ; la facture redevient à payer et peut être rapprochée de l'autre opération.
+    const u = await Promise.allSettled([0, 1].map(() => unmatchInvoice(A.ctx, liees[0]!.id)));
+    expect(u.filter((x) => x.status === "fulfilled")).toHaveLength(1);
+    expect(await payee()).toBeNull();
+    await db.delete(T).where(
+      inArray(
+        T.id,
+        ops.map((o) => o.id),
+      ),
+    );
   });
 
   it("prévision : factures à payer, flux prévus récurrents, alerte sous le seuil, chiffres traçables", async () => {
