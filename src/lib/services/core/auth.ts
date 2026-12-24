@@ -312,12 +312,12 @@ export async function reserverPlace(
 export async function sousLimite<T>(
   limite: { ip: string | null; kind: string; minutes: number; max: number; refus: () => Error },
   dbx: DB,
-  travail: () => Promise<T>,
+  travail: (rendre: () => Promise<void>) => Promise<T>,
 ): Promise<T> {
   const rendre = await reserverPlace(limite.ip, limite.kind, limite.minutes, limite.max, dbx);
   if (!rendre) throw limite.refus();
   try {
-    return await travail();
+    return await travail(rendre);
   } catch (e) {
     await rendre();
     throw e;

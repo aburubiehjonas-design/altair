@@ -10,11 +10,7 @@ import { normalizeEmailLikeDb, normalizePhoneLikeDb } from "@/lib/contact";
 import { reservationNoticeHref } from "@/lib/reservations/links";
 import { publicGroupMenus } from "@/lib/services/purchasing/set-menus";
 import { randomBytes } from "node:crypto";
-<<<<<<< HEAD
-import { and, eq, sql } from "drizzle-orm";
-=======
 import { and, eq, gt, inArray, isNull, like, sql } from "drizzle-orm";
->>>>>>> origin/main
 import { z } from "zod";
 import { isLinkPlacement, linkPlacementLabel, linkPlacementSource } from "@/lib/reservations/channels";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
@@ -402,7 +398,7 @@ export async function publicBook(
   if (!p) throw new PublicBookingError("La réservation en ligne n'est pas disponible. Appelez le restaurant.");
   const d = publicBookingSchema.parse(input);
   if (d.website) throw new PublicBookingError("Demande refusée.");
-  return sousLimite(limiteEnLigne(meta), dbx, () => enregistrerReservation(p, d, now, dbx, via));
+  return sousLimite(limiteEnLigne(meta), dbx, (rendre) => enregistrerReservation(p, d, now, dbx, via, rendre));
 }
 
 async function enregistrerReservation(
@@ -411,41 +407,20 @@ async function enregistrerReservation(
   now: Date,
   dbx: DB,
   via: string | null,
+  rendre: () => Promise<void>,
 ) {
   if (d.covers > p.s.onlineMaxCovers)
     throw new PublicBookingError(`Au-delà de ${p.s.onlineMaxCovers} personnes, appelez le restaurant.`);
   // Avant le contrôle des places : la première demande a pu prendre les dernières.
   const twin = await twinBooking(p, d, dbx);
-  if (twin) return twin;
+  if (twin) {
+    await rendre();
+    return twin;
+  }
   const times = await openTimes(p, d.day, d.covers, now, dbx);
   if (!times.some((t) => t.time === d.time))
     throw new PublicBookingError("Cette heure vient d'être prise ou n'est plus disponible : choisissez-en une autre.");
   const status = p.s.onlineAutoConfirm ? ("confirmee" as const) : ("en_attente" as const);
-<<<<<<< HEAD
-  const { reservation } = await createReservation(
-    p.ctx,
-    {
-      establishmentId: p.e.id,
-      day: d.day,
-      time: d.time,
-      covers: d.covers,
-      name: d.name,
-      firstName: d.firstName,
-      phone: d.phone,
-      email: d.email,
-      source: isLinkPlacement(via) ? linkPlacementSource(via) : "site",
-      status,
-      request: d.request,
-      internalNote:
-        isLinkPlacement(via) && via !== "site"
-          ? `Réservation en ligne (${via === "google" ? "bouton Google" : via === "instagram" ? "bouton Instagram" : `lien ${linkPlacementLabel(via)}`})`
-          : "Réservation en ligne",
-      sendEmail: status === "confirmee" && !!d.email,
-      publicBooking: true,
-    },
-    dbx,
-  );
-=======
   const made = await dbx.transaction(async (tx) => {
     // Deux envois au même instant : le second attend, puis retrouve la réservation du premier.
     await tx.execute(
@@ -477,10 +452,11 @@ async function enregistrerReservation(
       tx as unknown as DB,
     );
   });
-  if ("again" in made) return made.again;
+  if ("again" in made) {
+    await rendre();
+    return made.again;
+  }
   const { reservation } = made;
-  if (meta.ip) await dbx.insert(schema.authThrottle).values({ ip: meta.ip, kind: "booking" });
->>>>>>> origin/main
   // Accords donnés par le client sur la page (RGPD) : ajoutés à sa fiche, jamais retirés ici (un retrait passe par le lien de désinscription ou l'équipe).
   // Fiche retrouvée par le téléphone OU l'e-mail : un visiteur qui tape le téléphone d'un vrai client ne doit pas inscrire
   // l'adresse de ce client. Chaque accord ne vaut que pour la coordonnée tapée ici (audit 17/12/2026, MKT-06).
@@ -686,7 +662,7 @@ export async function publicGroupRequest(
   if (!p) throw new PublicBookingError("Les demandes en ligne ne sont pas disponibles. Appelez le restaurant.");
   const d = publicGroupSchema.parse(input);
   if (d.website) throw new PublicBookingError("Demande refusée.");
-  return sousLimite(limiteEnLigne(meta), dbx, () => enregistrerDemandeGroupe(p, d, now, dbx));
+  return sousLimite(limiteEnLigne(meta), dbx, (rendre) => enregistrerDemandeGroupe(p, d, now, dbx, rendre));
 }
 
 async function enregistrerDemandeGroupe(
@@ -694,6 +670,7 @@ async function enregistrerDemandeGroupe(
   d: z.output<typeof publicGroupSchema>,
   now: Date,
   dbx: DB,
+  rendre: () => Promise<void>,
 ) {
   const today = todayParis(now);
   if (d.eventDate && (d.eventDate < today || d.eventDate > addDays(today, 730)))
@@ -743,7 +720,10 @@ async function enregistrerDemandeGroupe(
       ),
     )
     .limit(1);
-  if (twin) return { leadId: twin.id, organizationId: p.s.organizationId };
+  if (twin) {
+    await rendre();
+    return { leadId: twin.id, organizationId: p.s.organizationId };
+  }
   const lead = await createLead(
     p.ctx,
     {
