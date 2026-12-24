@@ -211,3 +211,9 @@ export function missingAmounts(before: string, after: string): string[] {
   }
   return missing;
 }
+
+/**
+ * Un mot par ligne : « 3 » (quantité) suivi de « 150,00 » (prix) ne se lit plus « 3 150,00 » dans la comparaison des
+ * montants, ni dans le PDF ni dans le classeur. Règle pure.
+ */
+export const oneWordPerLine = (text: string) => text.split(/\s+/).filter(Boolean).join("\n");

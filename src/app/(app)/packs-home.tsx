@@ -1,3 +1,4 @@
+import { FreshHome } from "@/components/home/fresh-home";
 import Link from "next/link";
 import {
   Boxes,
@@ -122,6 +123,7 @@ export function PacksHome({
   const empty = emptyTodoMessage(todo.covered, todo.failed, !!setup);
   return (
     <>
+      <FreshHome />
       <div className="mb-2 sm:mb-5" data-home-head>
         <p className="text-meta font-medium text-muted first-letter:uppercase">
           {longDay}
@@ -315,7 +317,7 @@ export function PacksHome({
               {/* Audit design D-17 (v0.754) : à partir de la tablette, les modules se partagent toute la largeur sur une ligne
           (3, 4 ou 5 tuiles), sans case vide au bout. */}
               <div
-                className="mt-2.5 grid grid-cols-[repeat(auto-fit,minmax(max(8rem,40%),1fr))] gap-2.5 sm:grid-cols-[repeat(auto-fit,minmax(max(9rem,30%),1fr))] md:grid-cols-[repeat(auto-fit,minmax(9rem,1fr))] xl:grid-cols-[repeat(auto-fit,minmax(max(8rem,40%),1fr))]"
+                className="mt-2.5 grid grid-cols-[repeat(auto-fit,minmax(max(8rem,40%),1fr))] gap-2.5 sm:grid-cols-[repeat(auto-fit,minmax(max(9rem,30%),1fr))] md:grid-cols-[repeat(auto-fit,minmax(min(9rem,100%),1fr))] xl:grid-cols-[repeat(auto-fit,minmax(max(8rem,40%),1fr))]"
                 data-packs-home
               >
                 {mine.map((p) => {
@@ -348,7 +350,7 @@ export function PacksHome({
                       href={main.href}
                       data-pack={p.code}
                       style={toneStyle(p.code)}
-                      className="flex min-h-14 items-center gap-2.5 rounded-xl border border-border bg-surface px-3 py-2.5 text-meta font-semibold text-fg hover:border-[var(--tone)]"
+                      className="flex min-h-14 items-center gap-1.5 rounded-xl border border-border bg-surface px-2 py-2.5 sm:gap-2.5 sm:px-3 text-meta font-semibold text-fg hover:border-[var(--tone)]"
                     >
                       {body}
                     </Link>

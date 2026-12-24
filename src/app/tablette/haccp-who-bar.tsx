@@ -38,6 +38,7 @@ export function HaccpWhoBar({
             <button
               type="submit"
               aria-pressed={current === p.id}
+              data-person={p.id}
               className={cn(
                 chip,
                 current === p.id

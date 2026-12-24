@@ -52,8 +52,12 @@ export function useOfflineSent(fn: () => void) {
 export const isOffline = () => typeof navigator !== "undefined" && navigator.onLine === false;
 
 /** Garde une saisie sur l'appareil ; false si le stockage est indisponible (saisie à refaire au retour du réseau). */
+/** Prénom allumé dans « Enregistré par » (tablette appairée) : il signe la saisie, même envoyée plus tard. */
+export const personOnScreen = (): string | null =>
+  document.querySelector<HTMLElement>('[data-haccp-who] [aria-pressed="true"]')?.dataset.person ?? null;
+
 export function keepOffline(a: OfflineAction): boolean {
-  const ok = writeActions(store(), [...readActions(store()), a]);
+  const ok = writeActions(store(), [...readActions(store()), { ...a, person: personOnScreen() }]);
   if (ok) window.dispatchEvent(new Event(OFFLINE_CHANGED_EVENT));
   return ok;
 }
@@ -139,7 +143,13 @@ export async function flushReadings(): Promise<{ sent: number; refused: string |
       let r: Awaited<ReturnType<typeof syncOfflineReadingsAction>>;
       try {
         r = await avecDelai(
-          syncOfflineReadingsAction({ establishmentId: b.establishmentId, readAt: b.readAt, entries: b.entries }),
+          syncOfflineReadingsAction({
+            establishmentId: b.establishmentId,
+            readAt: b.readAt,
+            entries: b.entries,
+            person: b.person,
+            sentAt: new Date().toISOString(),
+          }),
           HACCP_WAIT_MS,
         );
       } catch {
@@ -190,7 +200,7 @@ export function HaccpOfflineSync() {
         if (a.error) continue;
         let r: Awaited<ReturnType<typeof syncOfflineHaccpAction>>;
         try {
-          r = await avecDelai(syncOfflineHaccpAction(a), HACCP_WAIT_MS);
+          r = await avecDelai(syncOfflineHaccpAction(a, new Date().toISOString()), HACCP_WAIT_MS);
         } catch {
           break;
         }

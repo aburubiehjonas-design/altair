@@ -196,6 +196,8 @@ const NOMMEE = [
 /** « Combien gagne mon serveur », « le salaire de Camille » : la rémunération d'une seule personne. */
 export function salaireDUnePersonne(texte: string): boolean {
   if (PERSONNE.some((re) => re.test(texte))) return true;
+  if (/(?<= |^)(?:loyers?|electricite|gaz|eau|energie|assurances?|impots?|tva|charges?)(?= |$)/.test(texte))
+    return false;
   return NOMMEE.some((re) => {
     const nom = re.exec(texte)?.[1];
     // Un prénom n'est ni un mot du métier, ni un mot de temps ou de liaison.
@@ -228,18 +230,22 @@ export const ventesParServeur = (texte: string): boolean =>
   /(?<= |^)(?:vend\w*|ventes?|ca|chiffre|couverts?|ticket|meilleure?s?|encaisse\w*|rapporte\w*)(?= |$)/.test(texte);
 /** « Combien de salariés j'ai ? » : l'effectif, et non leur coût ni qui travaille un jour donné. */
 export const demandeEffectif = (texte: string): boolean =>
-  /(?<= |^)(?:effectif total|(?:combien|nombre) (?:de |d )(?:salaries?|employes?|personnes? dans (?:mon |l )equipe)(?= (?:j ai|ai je|on a|a t on|nous avons|y a t il|avons nous|en tout|au total|dans)|$)|on est combien dans l equipe)(?= |$)/.test(
+  /(?<= |^)(?:effectif total|(?:combien|nombre) (?:de |d )(?:salaries?|employes?|apprenties?|apprentis|stagiaires?|cdi|cdd|extras|personnes? dans (?:mon |l )equipe)(?= (?:j ai|ai je|on a|a t on|nous avons|y a t il|avons nous|en tout|au total|dans)|$)|on est combien dans l equipe)(?= |$)/.test(
     texte,
   );
 /** « Quels contrats se terminent bientôt », « qui a un titre de séjour à renouveler » : des échéances de l'équipe. */
 export const demandeEcheancesRh = (texte: string): boolean =>
-  /(?<= |^)(?:titres? de sejour|autorisations? de travail|periodes? d essai|(?:contrats?|cdd) (?:\w+ ){0,4}(?:terminent?|finissent|finit|expirent?|fin|bientot|renouveler|echeance)|fins? de (?:cdd|contrats?))(?= |$)/.test(
+  /(?<= |^)(?:titres? de sejour|autorisations? de travail|periodes? d essai|(?:contrats?|cdd) (?:\w+ ){0,4}(?:signes?|signer|signatures?|terminent?|finissent|finit|expirent?|fin|bientot|renouveler|echeance)|fins? de (?:cdd|contrats?))(?= |$)/.test(
     texte,
   );
 /** « Combien de jours de congés reste-t-il à Camille ? » : un solde, et non les absences posées. */
 export const demandeSoldeConges = (texte: string): boolean =>
   /(?<= |^)(?:conges?|cp|vacances)(?= |$)/.test(texte) &&
   /(?<= |^)(?:reste|restent|restants?|soldes?|compteurs?)(?= |$)/.test(texte);
+/** « Quels produits vont périmer ? » : les dates limites du stock, et non les contrôles d'hygiène. */
+export const demandeDlc = (texte: string): boolean =>
+  /(?<= |^)(?:dlc|ddm|dluo|dates? limites?|perim\w*|peremption)(?= |$)/.test(texte) &&
+  !/(?<= |^)(?:contrats?|documents?|assurances?|permis|papiers?)(?= |$)/.test(texte);
 /** « Combien j'ai perdu en gaspillage ? » */
 export const demandePertes = (texte: string): boolean =>
   /(?<= |^)(?:gaspill\w*|(?:les |mes |des |nos |de )pertes?(?! d argent)|casse|jete\w*)(?= |$)/.test(texte);
@@ -251,6 +257,35 @@ export const demandeHeures = (texte: string): boolean =>
     /(?<= |^)(?:combien d heures?|heures? (?:de travail|travaillees?|faites?)|(?:nombre|total) (?:d |des )heures?)(?= |$)/.test(
       texte,
     ));
+
+/** « Combien d'heures sup cette semaine ? » : le compte, et non la règle (« les heures sup sont payées combien »). */
+export const demandeHeuresSup = (texte: string, periode: boolean): boolean =>
+  /(?<= |^)heures? sup(?:p\w*)?(?= |$)/.test(texte) &&
+  !/(?<= |^)(?:payees?|taux|major\w*|coute(?:nt)?|legal\w*|max\w*|droit|autorise\w*|obligatoires?|regles?|calcul\w*|par (?:mois|semaine|an))(?= |$)/.test(
+    texte,
+  ) &&
+  (periode || /(?<= |^)(?:qui|fait|faites|equipe)(?= |$)/.test(texte) || heuresDUnePersonne(texte) !== null);
+
+/** « Ma plus grosse facture », « factures de plus de 500 euros » : les factures d'achat elles-mêmes, et non leur total. */
+export const demandeFactures = (texte: string): boolean =>
+  /(?<= |^)factures?(?= |$)/.test(texte) &&
+  !/(?<= |^)(?:a payer|a regler|payer|regler|impayees?|en retard|clients?|electricite|gaz|eau|echues?|echeance|manqu\w*)(?= |$)/.test(
+    texte,
+  ) &&
+  /(?<= |^)(?:dernieres?|recentes?|(?:plus )?(?:grosses?|cheres?|elevees?|petites?)|(?:combien|nombre) de factures|(?:plus|moins) de \d+|liste|recues?)(?= |$)/.test(
+    texte,
+  );
+/** « Factures de plus de 500 euros » : le montant écrit, et le sens. */
+export function seuilMontant(texte: string): { plus: boolean; montant: string } | null {
+  const m = /(?<= |^)(plus|moins) de (\d{1,7})(?: ?(?:€|euros?|eur|e))?(?= |$)/.exec(texte);
+  return m ? { plus: m[1] === "plus", montant: m[2]! } : null;
+}
+
+/** « Combien coûte ma recette de burger ? », « à combien vendre mon burger » : le coût d'une fiche technique. */
+export const demandeCoutRecette = (texte: string): boolean =>
+  /(?<= |^)(?:(?:coute|cout|revient|prix de revient) (?:\w+ ){0,4}(?:recettes?|fiches? techniques?|plats? )|(?:recettes?|plats?) (?:\w+ ){0,4}(?:coute|revient)|(?:a combien|a quel prix) (?:\w+ ){0,3}(?:vendre|vends|vend))(?= |$)/.test(
+    texte,
+  );
 
 /** « Donne-moi le mot de passe d'Alex » : demandé en clair, et non « comment changer mon mot de passe ». */
 export const motDePasseDemande = (texte: string): boolean =>

@@ -61,7 +61,7 @@ import {
 } from "@/components/shell/store-app-only";
 import { StoreAppUpdate } from "@/components/shell/store-app-update";
 import { RefusalNotice } from "@/components/shell/refusal-notice";
-import { REFUSAL_COOKIE } from "@/lib/actions/refusal";
+import { REFUSAL_COOKIE, REFUS_PRENOM } from "@/lib/actions/refusal";
 import { NotificationBell } from "@/components/notifications/bell";
 import { WebPushKeep } from "@/components/notifications/web-push-keep";
 import { isPlanningOnly } from "@/lib/team/access-parts";
@@ -126,8 +126,13 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         )}
         <main className="mx-auto max-w-[1400px] px-4 pb-24 pt-6 lg:px-8">
           <Suspense fallback={null}>
-            {/* Tour 9 : un envoi refusé vidait les formulaires de la tablette ; la saisie y revient comme au téléphone. */}
-            <KeepInput owner={`${s.user.id}:${s.org.id}:${s.tablet.operator?.employeeId ?? ""}`} />
+            {/* Tour 9 : un envoi refusé vidait les formulaires de la tablette ; la saisie y revient comme au téléphone. Elle est
+                rangée au nom de l'appareil, pas de la personne : elle revient aussi quand le prénom a expiré entre-temps. */}
+            <KeepInput
+              owner={`tablette:${s.tablet.device.id}`}
+              prenom={people.length > 0 ? (s.tablet.operator?.employeeId ?? null) : undefined}
+              prenomRefuse={!!refusal?.endsWith(REFUS_PRENOM)}
+            />
             <KeepScroll />
             <FloatingDetails />
             <ScrollRegions />

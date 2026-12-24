@@ -14,6 +14,7 @@ import { buildDeadlines, thresholdStatus, type CalendarCompany } from "@/lib/adm
 import type { VatRegime } from "@/lib/bank/cash-rules";
 import { listEstablishments } from "@/lib/services/account/structure";
 import { writeAudit } from "@/lib/services/core/audit";
+import { requireWholeCompany } from "@/lib/services/core/scope";
 import { DomainError } from "@/lib/errors";
 
 export class CalendarError extends DomainError {}
@@ -125,6 +126,7 @@ export async function saveCalendarSettings(
   const d = calendarSettingsSchema.parse(input);
   const visible = new Set((await listEstablishments(ctx, dbx)).map((r) => r.e.companyId));
   if (!visible.has(d.companyId)) throw new CalendarError("Société introuvable.", { code: "introuvable" });
+  await requireWholeCompany(ctx, d.companyId, dbx);
   const [before] = await dbx
     .select({ s: schema.companies.calendarSettings })
     .from(schema.companies)

@@ -8,6 +8,7 @@ import { consentProof } from "@/lib/reservations/consent-proof";
 import { allFor } from "@/lib/db/concurrency";
 import { and, asc, desc, eq, inArray, isNull, ne, or, sql, type SQL } from "drizzle-orm";
 import { z } from "zod";
+import { chiffresTelephone } from "@/lib/format/sans-accent";
 import { contient, contientMots } from "@/lib/db/contient";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
@@ -180,7 +181,7 @@ export async function listCustomers(
   const c = schema.customers;
   const st = statsQuery(ctx, dbx, opts.today);
   const term = (opts.q ?? "").trim().slice(0, 60);
-  const digits = /^[\d\s.+()-]+$/.test(term) ? term.replace(/\D/g, "").replace(/^0033|^0/, "") : "";
+  const digits = chiffresTelephone(term);
   const conds: (SQL | undefined)[] = [eq(c.organizationId, ctx.organizationId)];
   if (!opts.includeAnonymized) conds.push(isNull(c.anonymizedAt));
   if (ctx.establishmentIds !== null) conds.push(sql`${st.bookings} is not null`);

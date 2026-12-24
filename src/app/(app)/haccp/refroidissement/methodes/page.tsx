@@ -33,7 +33,7 @@ export default async function CoolingMethodsPage({
         title="Méthodes et volumes"
         description="Réglez le refroidissement selon votre matériel : cellule, bain glacé, paliers. Vous pouvez être plus strict que la règle (moins de 10 °C en 2 h), jamais moins."
         actions={
-          <div className="flex items-end gap-2">
+          <div className="flex flex-wrap items-end gap-2">
             <EstablishmentPicker
               action="/haccp/refroidissement/methodes"
               establishments={scope.establishments}
