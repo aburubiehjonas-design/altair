@@ -63,18 +63,23 @@ export function confusableNumber(token: string): string | null {
   return fixed !== token ? fixed : null;
 }
 
-const NUM_TOKEN = /(?<![\p{L}\d])(\d{1,3}(?:[  .]\d{3})+(?:,\d{1,3})?|\d+(?:[.,]\d{1,3})?)(?![\p{L}\d])/gu;
+/** Un « - » collé au nombre est un signe ; « 16-20 » ou « F-2026 » n'en porte pas. « 1,320.00 » : écriture anglaise. */
+const NUM_TOKEN =
+  /(?<![\p{L}\d]|[\p{L}\d][-−])((?:(?<![^\s(])[-−])?(?:\d{1,3}(?:,\d{3})+\.\d{2}|\d{1,3}(?:[  .]\d{3})+(?:,\d{1,3})?|\d+(?:[.,]\d{1,3})?))(?![\p{L}\d])/gu;
 
 function numbersOf(line: string): { raw: string; value: D; index: number }[] {
   const out: { raw: string; value: D; index: number }[] = [];
   for (const m of line.matchAll(NUM_TOKEN)) {
-    const raw = m[1]!;
+    const minus = /^[-−]/.test(m[1]!);
+    const raw = m[1]!.slice(minus ? 1 : 0);
     // 3 décimales tolérées pour les quantités (1,250 kg) ; les montants passent par parseFrenchAmount.
     const three = /^\d+[.,]\d{3}$/.test(raw);
-    const norm = three ? raw.replace(",", ".") : parseFrenchAmount(raw);
+    const english = /^\d{1,3}(,\d{3})+\.\d{2}$/.test(raw);
+    const norm = english ? raw.replaceAll(",", "") : three ? raw.replace(",", ".") : parseFrenchAmount(raw);
     if (norm == null) continue;
     try {
-      out.push({ raw, value: toDecimal(norm), index: m.index ?? 0 });
+      const value = toDecimal(norm);
+      out.push({ raw, value: minus ? value.negated() : value, index: (m.index ?? 0) + (minus ? 1 : 0) });
     } catch {
       /* nombre illisible */
     }
@@ -84,9 +89,39 @@ function numbersOf(line: string): { raw: string; value: D; index: number }[] {
 
 const LABEL = {
   ht: /\b(total\s*h\.?\s*t\.?|montant\s*h\.?\s*t\.?|total\s+hors\s+taxes?|sous[- ]total\s*h\.?t\.?|net\s+h\.?t\.?)\b/i,
-  ttc: /\b(total\s*t\.?\s*t\.?\s*c\.?|montant\s*t\.?t\.?c\.?|net\s+[àa]\s+payer|total\s+[àa]\s+payer|total\s+toutes\s+taxes)\b/i,
+  ttc: /\b(total\s*t\.?\s*t\.?\s*c\.?|montant\s*t\.?t\.?c\.?|total\s+toutes\s+taxes)\b/i,
   tva: /\b(t\.?v\.?a\.?|vat)\b/i,
+  du: /\b(net\s+[àa]\s+payer|total\s+[àa]\s+payer|reste\s+[àa]\s+payer|solde\s+(?:d[ûu]|[àa]\s+payer))/i,
 };
+/** Ce qui s'ajoute ou se retranche entre les lignes et les totaux d'une facture. */
+const LESS = /\b(remise|rabais|ristourne|escompte|acompte|arrhes|avoir|avance|d[ée]j[àa]\s+(?:r[ée]gl|pay|vers))/i;
+const MORE =
+  /\b(frais|port|livraison|transport|participation|[ée]co[- ]?(?:contribution|participation|taxe)|consignes?|emballages?|droits|accises?|vignette|s[ée]curit[ée]\s+sociale|timbre|gazole|surcharge)\b/i;
+const NO_VAT = /tva\s+non\s+applicable|293\s*B|exon[ée]r|autoliquidation/i;
+
+type Extra = { value: D; line: number };
+
+/**
+ * Quels frais, remises ou acomptes lus expliquent l'écart ? Les plus simples d'abord ; null si aucun. Règle pure. Dix
+ * éléments au plus : au-delà, une combinaison tomberait juste par hasard.
+ */
+export function explainGap(gap: D, extras: Extra[]): Extra[] | null {
+  const list = extras.slice(0, 10);
+  let best: Extra[] | null = null;
+  for (let mask = 1; mask < 1 << list.length; mask++) {
+    const some = list.filter((_, i) => mask & (1 << i));
+    if (best && some.length >= best.length) continue;
+    if (
+      close(
+        some.reduce((t, x) => t.plus(x.value), toDecimal(0)),
+        gap,
+        toDecimal("0.02"),
+      )
+    )
+      best = some;
+  }
+  return best;
+}
 const RATE = /(\d{1,2}(?:[.,]\d{1,2})?)\s*%/;
 
 const lastAmount = (line: string) => {
@@ -117,7 +152,8 @@ function matchLine(line: string, nums: { raw: string; value: D }[]): { q: D; pu:
         if (q.isZero() || pu.isZero()) continue;
         let total = q.times(pu);
         if (discount) total = total.times(toDecimal(100).minus(discount)).dividedBy(100);
-        if (close(total.toDecimalPlaces(2), amount)) return { q, pu, discount };
+        // Avoir : le signe est tantôt sur la quantité, tantôt sur le montant seul.
+        if (close(total.abs().toDecimalPlaces(2), amount.abs())) return { q, pu, discount };
       }
   return null;
 }
@@ -133,6 +169,8 @@ export function checkFinancialText(text: string): FinanceReport {
   let htLine = 0,
     ttcLine = 0;
   const articleAmounts: D[] = [];
+  let due: { value: D; line: number } | null = null;
+  const extras: Extra[] = [];
 
   rows.forEach((row, i) => {
     const n = i + 1;
@@ -150,6 +188,11 @@ export function checkFinancialText(text: string): FinanceReport {
           message: `« ${tok} » ressemble à un nombre mal lu`,
           suggestion: fix,
         });
+    }
+    if (LABEL.du.test(src)) {
+      const v = lastAmount(src);
+      if (v) due = { value: v, line: n };
+      return;
     }
     if (LABEL.ttc.test(src)) {
       const v = lastAmount(src);
@@ -176,6 +219,28 @@ export function checkFinancialText(text: string): FinanceReport {
         vat.push({ rate: toDecimal(parseFrenchAmount(rate[1]!) ?? "0"), amount, base, line: n, source: src });
       } else if (amount && /total/i.test(src)) tvaTotal = amount;
       return;
+    }
+    if (LESS.test(src) || MORE.test(src)) {
+      const less = LESS.test(src);
+      const plain = src.replace(DATE_RE, " ");
+      const known = matchLine(plain, numbersOf(plain));
+      const v = known ? null : lastAmount(plain);
+      if (v && /\d[.,]\d{2}(?!\d)/.test(plain)) {
+        extras.push({ value: less ? v.abs().negated() : v, line: n });
+        return;
+      }
+      const pct = known || v ? null : RATE.exec(plain);
+      if (less && pct && articleAmounts.length) {
+        const sum = articleAmounts.reduce((t, a) => t.plus(a), toDecimal(0));
+        const rate = toDecimal(parseFrenchAmount(pct[1]!) ?? "0");
+        extras.push({ value: sum.times(rate).dividedBy(100).toDecimalPlaces(2).negated(), line: n });
+        return;
+      }
+      // Consigne écrite comme un article : elle n'est pas toujours comprise dans le total HT.
+      if (known && /consigne|emballage/i.test(src)) {
+        const amount = numbersOf(plain).at(-1)!.value;
+        extras.push({ value: amount.negated(), line: n }, { value: amount, line: n });
+      }
     }
     // Ligne d'article : du texte puis au moins trois nombres ; on cherche quantité × prix (− remise) = montant.
     // Les dates sont retirées avant (« 12/12/2026 » n'est pas une quantité).
@@ -228,18 +293,27 @@ export function checkFinancialText(text: string): FinanceReport {
   });
 
   // Totaux.
-  const htV = ht as D | null,
-    ttcV = ttc as D | null;
+  const htV = ht as D | null;
+  const dueV = due as { value: D; line: number } | null;
+  // Facture qui n'écrit que « Net à payer » : c'est alors son total TTC.
+  const ttcV = (ttc as D | null) ?? dueV?.value ?? null;
+  if (!ttc && dueV) ttcLine = dueV.line;
+  const labels = (list: Extra[]) =>
+    [...new Set(list.map((x) => x.line))]
+      .map((l) => `« ${rows[l - 1]!.trim().replace(/\s+/g, " ").slice(0, 60)} »`)
+      .join(" et ");
   if (articleAmounts.length && htV) {
     const sum = articleAmounts.reduce((s, a) => s.plus(a), toDecimal(0));
+    const same = close(sum.abs(), htV.abs());
+    const why = same ? null : explainGap(htV.minus(sum), extras);
     findings.push(
-      close(sum, htV)
+      same || why
         ? {
             kind: "total_ht",
             status: "ok",
             line: htLine,
             source: rows[htLine - 1]!.trim(),
-            message: "Somme des lignes = total HT",
+            message: why ? `Somme des lignes et ${labels(why)} = total HT` : "Somme des lignes = total HT",
           }
         : {
             kind: "total_ht",
@@ -277,9 +351,17 @@ export function checkFinancialText(text: string): FinanceReport {
     : ((tvaTotal as D | null) ?? null);
   if (htV && ttcV && vatSum) {
     const expected = htV.plus(vatSum);
+    const same = close(expected, ttcV, toDecimal("0.02"));
+    const why = same ? null : explainGap(ttcV.minus(expected), extras);
     findings.push(
-      close(expected, ttcV, toDecimal("0.02"))
-        ? { kind: "ttc", status: "ok", line: ttcLine, source: rows[ttcLine - 1]!.trim(), message: "HT + TVA = TTC" }
+      same || why
+        ? {
+            kind: "ttc",
+            status: "ok",
+            line: ttcLine,
+            source: rows[ttcLine - 1]!.trim(),
+            message: why ? `HT + TVA et ${labels(why)} = TTC` : "HT + TVA = TTC",
+          }
         : {
             kind: "ttc",
             status: "incoherent",
@@ -289,6 +371,49 @@ export function checkFinancialText(text: string): FinanceReport {
           },
     );
   }
+
+  if (htV && ttcV && !vatSum && NO_VAT.test(text))
+    findings.push(
+      close(htV, ttcV)
+        ? {
+            kind: "ttc",
+            status: "ok",
+            line: ttcLine,
+            source: rows[ttcLine - 1]!.trim(),
+            message: "Sans TVA : HT = TTC",
+          }
+        : {
+            kind: "ttc",
+            status: "incoherent",
+            line: ttcLine,
+            source: rows[ttcLine - 1]!.trim(),
+            message: `Sans TVA, HT ${fr(htV)} devrait être égal au total ${fr(ttcV)}`,
+          },
+    );
+  // Reste à payer : acompte retranché, consigne ajoutée.
+  if (ttc && dueV) {
+    const same = close(dueV.value, ttcV!, toDecimal("0.02"));
+    const why = same ? null : explainGap(dueV.value.minus(ttcV!), extras);
+    findings.push({
+      kind: "ttc",
+      status: same || why ? "ok" : "a_verifier",
+      line: dueV.line,
+      source: rows[dueV.line - 1]!.trim(),
+      message: same
+        ? "Net à payer = TTC"
+        : why
+          ? `TTC et ${labels(why)} = net à payer`
+          : `Net à payer ${fr(dueV.value)}, TTC ${fr(ttcV!)} : rien sur la facture n'explique l'écart`,
+    });
+  }
+  if (!findings.some((f) => ["ligne", "total_ht", "tva", "ttc"].includes(f.kind)))
+    findings.push({
+      kind: "ttc",
+      status: "a_verifier",
+      line: null,
+      source: "",
+      message: "Aucun calcul n'a pu être vérifié : lignes ou totaux non reconnus dans ce document",
+    });
 
   // Dates.
   const dates: { iso: string; line: number }[] = [];
@@ -312,17 +437,17 @@ export function checkFinancialText(text: string): FinanceReport {
         });
     }
   });
-  const due = rows.findIndex((r) => /[ée]ch[ée]ance|[àa]\s+payer\s+avant|due\s+date/i.test(r));
+  const dueRow = rows.findIndex((r) => /[ée]ch[ée]ance|[àa]\s+payer\s+avant|due\s+date/i.test(r));
   const issued = rows.findIndex((r) => /date\s+(de\s+)?(facture|[ée]mission)|factur[ée]\s+le|invoice\s+date/i.test(r));
-  if (due >= 0 && issued >= 0) {
-    const dDue = dates.find((d) => d.line === due + 1),
+  if (dueRow >= 0 && issued >= 0) {
+    const dDue = dates.find((d) => d.line === dueRow + 1),
       dIss = dates.find((d) => d.line === issued + 1);
     if (dDue && dIss && dDue.iso < dIss.iso)
       findings.push({
         kind: "date",
         status: "incoherent",
-        line: due + 1,
-        source: rows[due]!.trim(),
+        line: dueRow + 1,
+        source: rows[dueRow]!.trim(),
         message: "L'échéance est avant la date d'émission",
       });
   }

@@ -16,6 +16,7 @@ import { hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { listCustomers } from "@/lib/services/reservations/customers";
 import { listEmployees } from "@/lib/services/team/team";
 import { resolveEstablishmentScope } from "@/lib/services/core/scope";
+import { dayGroup } from "@/lib/search/days";
 import { moreFamilies } from "@/lib/services/core/search-more";
 import { normalizeBarcode } from "@/lib/stock/barcode";
 import { Money, formatEUR } from "@/lib/finance";
@@ -82,10 +83,10 @@ const ORDER_STATE: Record<string, string> = {
   cancelled: "annulée",
 };
 const frDate = (iso: string) => iso.split("-").reverse().join("/");
-/** Montant tapé avec ses centimes (« 1 593,95 », « 185.26 € »), au format de la base ; null pour tout autre texte. */
+/** Montant tapé avec ses centimes ou son € (« 1 593,95 », « 185 € »), au format de la base ; null pour tout autre texte. */
 export const montantCherche = (q: string): string | null => {
-  const m = /^(\d{1,3}(?:[ .]\d{3})+|\d{1,8})[.,](\d{2})\s*€?$/.exec(q.trim());
-  return m ? `${m[1]!.replace(/\D/g, "")}.${m[2]}` : null;
+  const m = /^(\d{1,3}(?:[ .]\d{3})+|\d{1,8})(?:[.,](\d{2})\s*€?|\s*€)$/.exec(q.trim());
+  return m ? `${m[1]!.replace(/\D/g, "")}.${m[2] ?? "00"}` : null;
 };
 /** Motif ILIKE sûr : %, _ et \ sont échappés. */
 export const likePattern = (term: string) => `%${term.replace(/[%_\\]/g, (x) => `\\${x}`)}%`;
@@ -554,5 +555,7 @@ export async function globalSearch(
   // Une famille en panne ne cache plus les autres : la page dit que la liste est incomplète.
   const found = await Promise.all(tasks.map((t) => t.catch(logged("recherche", "error" as const))));
   const groups = found.filter((g): g is SearchGroup => !!g && g !== "error" && g.items.length > 0);
-  return { q, groups, incomplete: found.includes("error") };
+  // Une date tapée : la journée d'abord, puis ce qui contient ce texte.
+  const day = family ? null : dayGroup(q, today, (p) => can(p as Parameters<typeof can>[0]));
+  return { q, groups: day ? [day, ...groups] : groups, incomplete: found.includes("error") };
 }

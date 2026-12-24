@@ -1,6 +1,8 @@
 /**
  * Règles pures des photos de produits en lot (v0.353), partagées par le serveur et le navigateur (aucun accès à la base).
  */
+import { sansAccent } from "@/lib/format/sans-accent";
+
 /** Mot-clé des photos posées par un lot : elles seules peuvent être remplacées par un nouveau lot sans le demander. */
 export const PHOTO_LOT_TAG = "photo en lot";
 /** Images envoyées par appel (sous la limite de 5 Mo d'une action serveur). */
@@ -206,16 +208,10 @@ export function photoBatches<T extends { bytes: Uint8Array }>(images: readonly T
   return batches;
 }
 
-const plain = (v: string) =>
-  v
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .toLowerCase();
-
 /** Recherche dans la photothèque : chaque mot tapé se trouve dans le nom ou un autre nom, sans accents ni casse. */
 export function photoMatchesSearch(photo: { name: string; aliases: readonly string[] }, search: string): boolean {
-  const text = plain([photo.name, ...photo.aliases].join(" "));
-  return plain(search)
+  const text = sansAccent([photo.name, ...photo.aliases].join(" "));
+  return sansAccent(search)
     .split(/\s+/)
     .every((w) => text.includes(w));
 }

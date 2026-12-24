@@ -303,7 +303,7 @@ export function computeRevenueForecast(input: RevenueForecastInput): RevenueFore
           ]
         : []),
       ...(per.some((p) => p.closed && !p.closedByHabit)
-        ? ["Fermeture exceptionnelle saisie dans les réservations : CA prévu à zéro pour l'établissement fermé."]
+        ? ["Fermeture notée (Réservations, ou HACCP › Heures et jours) : CA prévu à zéro pour l'établissement fermé."]
         : []),
       ...(per.some((p) => p.drivenByReservations)
         ? [
