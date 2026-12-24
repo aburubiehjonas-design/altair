@@ -24,6 +24,7 @@ import {
   signatureReminderMail,
   signatureRequestMail,
 } from "@/lib/mail/messages";
+import { assertNotAssistance } from "@/lib/services/core/assistance-guard";
 import { writeAudit } from "@/lib/services/core/audit";
 import { unSeulGeste } from "@/lib/services/core/double-geste";
 import { dispatchNotification } from "@/lib/services/core/notification-center";
@@ -696,6 +697,7 @@ export async function signDocument(
   meta: Meta,
   dbx: DB = defaultDb,
 ) {
+  assertNotAssistance((m) => new SignatureError(m));
   const v = signInputSchema.parse(input);
   let drawing: Uint8Array | null;
   try {
@@ -867,6 +869,7 @@ async function finalizeSignature(
  * e-mail reste exigé pour un document ouvert depuis le lien reçu par e-mail.
  */
 export async function signWithMySignature(ctx: AccessContext, id: string, meta: Meta, dbx: DB = defaultDb) {
+  assertNotAssistance((m) => new SignatureError(m));
   const loc: Locator = { ctx, id };
   const r = await resolve(loc, dbx);
   assertOpen(r);
@@ -886,6 +889,7 @@ export async function signWithMySignature(ctx: AccessContext, id: string, meta: 
 }
 
 export async function refuseSignature(loc: Locator, note: string | null, meta: Meta, dbx: DB = defaultDb) {
+  assertNotAssistance((m) => new SignatureError(m));
   const r = await resolve(loc, dbx);
   assertOpen(r);
   const { e } = await employeeOf(r, dbx);

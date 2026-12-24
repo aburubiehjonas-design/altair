@@ -31,6 +31,8 @@ import {
   ruleOf,
   type RetentionRuleKey,
 } from "@/lib/privacy/retention";
+import { LINK_KEY_MASK, LINK_KEY_SQL } from "@/lib/mail/liens";
+import { STALE_DAYS } from "@/lib/services/core/mail";
 import { writeAudit } from "@/lib/services/core/audit";
 import { dispatchNotification, membersWith } from "@/lib/services/core/notification-center";
 import { DomainError } from "@/lib/errors";
@@ -357,6 +359,13 @@ export async function runRetention(
       true,
       sql`DELETE FROM email_attachments a WHERE a.created_at < ${avant(ORPHAN_ATTACHMENT_DAYS * DAY)}
         AND NOT EXISTS (SELECT 1 FROM email_outbox o WHERE o.attachment_id = a.id)`,
+    ],
+    // Liens personnels des e-mails partis, ou en échec et trop anciens pour être renvoyés (C13-041) : le message reste, sans la clé.
+    [
+      "liens des e-mails partis",
+      false,
+      sql`UPDATE email_outbox SET text = regexp_replace(text, ${LINK_KEY_SQL}, ${`\\1${LINK_KEY_MASK}`}, 'g')
+        WHERE (status = 'envoye' OR (status = 'echec' AND created_at < ${avant(STALE_DAYS * DAY)})) AND text ~ ${LINK_KEY_SQL}`,
     ],
   ];
   for (const [label, counted, query] of traces) {

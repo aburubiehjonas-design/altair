@@ -33,6 +33,7 @@ import {
   type ClockKind,
 } from "@/lib/team/clock";
 import { assignSessions, shiftRange } from "@/lib/team/emargement";
+import { assertNotAssistance } from "@/lib/services/core/assistance-guard";
 import { writeAudit } from "@/lib/services/core/audit";
 import { dejaSaisi } from "@/lib/services/core/double-geste";
 import { validateShift } from "@/lib/services/team/planning";
@@ -640,6 +641,7 @@ export async function punchQr(
   dbx: DB = defaultDb,
   signature: Uint8Array | null = null,
 ) {
+  assertNotAssistance((m) => new ClockError(m));
   const v = qrPunchSchema.parse(input);
   // RH-08 (v0.542) : comme à la borne, la signature au doigt fait preuve du pointage.
   const sign = punchSignature(signature);
@@ -1522,6 +1524,7 @@ export async function punchPhone(
   dbx: DB = defaultDb,
   signature: Uint8Array | null = null,
 ) {
+  assertNotAssistance((m) => new ClockError(m));
   assertPermission(ctx, "self.view");
   const v = phonePunchSchema.parse(input);
   const sign = punchSignature(signature);
@@ -1582,6 +1585,7 @@ export async function punchPhoneOffline(
   dbx: DB = defaultDb,
   signature: Uint8Array | null = null,
 ) {
+  assertNotAssistance((m) => new ClockError(m));
   assertPermission(ctx, "self.view");
   const v = phoneOfflineSchema.parse(input);
   const sign = punchSignature(signature);

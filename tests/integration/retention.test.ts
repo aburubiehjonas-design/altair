@@ -11,6 +11,7 @@ import {
   runRetentionRule,
   upcomingRecords,
 } from "@/lib/services/compliance/retention";
+import { maskLinkKeys } from "@/lib/mail/liens";
 import { RETENTION_RULES } from "@/lib/privacy/retention";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
@@ -260,5 +261,31 @@ describe("durées de conservation", () => {
       await q(`DROP FUNCTION zz_panne()`);
     }
     expect(await q(`SELECT 1 FROM email_attachments WHERE file_name = 'apres.pdf'`)).toEqual([]);
+  });
+
+  it("les liens personnels des e-mails partis ne se lisent plus ; un e-mail encore à envoyer ou à renvoyer garde le sien", async () => {
+    const lien = "Bonjour,\nhttps://altair.test/signer#jeton=clef-Fictive_1\nMerci.";
+    const add = async (status: string, days: number) =>
+      (
+        await q<{ id: string }>(
+          `INSERT INTO email_outbox (organization_id, kind, to_email, subject, text, status, created_at)
+          VALUES ($1, 'signature_demande', 'ines@test.local', 'À signer', $2, $3, $4) RETURNING id`,
+          [A.ctx.organizationId, lien, status, ago(days)],
+        )
+      )[0]!.id;
+    const [parti, vieilEchec, echec, attente] = [
+      await add("envoye", 1),
+      await add("echec", 8),
+      await add("echec", 2),
+      await add("en_attente", 1),
+    ];
+    expect((await runRetention(NOW, { force: true })).failed).toEqual([]);
+    const text = async (id: string) =>
+      (await q<{ text: string }>(`SELECT text FROM email_outbox WHERE id = $1`, [id]))[0]!.text;
+    for (const id of [parti, vieilEchec]) {
+      expect(await text(id)).toBe("Bonjour,\nhttps://altair.test/signer#jeton=(masqué)\nMerci.");
+      expect(maskLinkKeys(lien)).toBe(await text(id));
+    }
+    for (const id of [echec, attente]) expect(await text(id)).toBe(lien);
   });
 });

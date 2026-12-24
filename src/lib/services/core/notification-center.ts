@@ -56,6 +56,7 @@ import { companyHref } from "@/lib/notify/notification-href";
 import { createFlusher } from "@/lib/notify/flusher";
 import { STORE_APPS } from "@/lib/pwa/store-apps";
 import { withoutTenant } from "@/lib/db/tenant";
+import { assertNotAssistance } from "@/lib/services/core/assistance-guard";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireAllEstablishments } from "@/lib/services/core/scope";
 import { listUserOrganizations, loadAccessContext } from "@/lib/services/core/access";
@@ -1097,6 +1098,7 @@ export async function savePushSubscription(
   input: z.input<typeof pushSubscriptionSchema>,
   dbx: DB = defaultDb,
 ) {
+  assertNotAssistance((m) => new NotificationError(m));
   const v = pushSubscriptionSchema.parse(input);
   if (!safeEndpoint(v.endpoint)) throw new NotificationError("Adresse de notification refusée.");
   const label = v.label || "Appareil";
@@ -1177,6 +1179,7 @@ export async function saveNativePushSubscription(
   input: z.input<typeof nativePushSchema>,
   dbx: DB = defaultDb,
 ) {
+  assertNotAssistance((m) => new NotificationError(m));
   const v = nativePushSchema.parse(input);
   const app = STORE_APPS.find((a) => a.code === v.app);
   if (!app) throw new NotificationError("Application inconnue.");
