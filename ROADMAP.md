@@ -1,6 +1,6 @@
 # Feuille de route
 
-**24/12/2026 (v0.1098)** : Sécurité (audit 360°, chantier 13, tour 8) : limites de demandes en ligne tenues sous une rafale, tables communes protégées en écriture.
+**24/12/2026 (v0.1104)** : Sécurité (audit 360°, chantier 13, tour 8) : limites de demandes en ligne tenues sous une rafale, tables communes protégées en écriture.
 **24/12/2026 (v0.1069)** : Aide, audit 360°, lot 7 : 8 guides pour les fonctions récentes, boutons cités vérifiés page par page.
 **24/12/2026 (v0.1071)** : HACCP, audit 360°, tour 8 : emballage abîmé à la livraison, thermomètre non fiable et nuisibles aggravés préviennent toujours les responsables.
 **24/12/2026 (v0.1075)** : notifications : une demande traitée par un collègue n'attend plus les autres, envoi aux grandes équipes plus rapide.
