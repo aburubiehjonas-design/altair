@@ -112,6 +112,9 @@ Sur une seule table sans jointure, Drizzle retire le nom de la table des colonne
 - Une liste rangée dans une seule colonne (mots-clés, lignes à vérifier) se relit sous verrou avant d'être réécrite.
 - Lecture d'un service extérieur : l'état de la connexion s'écrit avec `connexionInchangee` ou `connexionTenue` (`src/lib/services/core/sync-journal.ts`). Si la personne déconnecte pendant la lecture, elle a le dernier mot.
 - Tests : `gestes-simultanes`.
+- Une fenêtre qui affiche une fiche renvoie aussi ce qu'elle montrait à l'ouverture (`shiftVu`, `versionXhs`, `versionReponse`) :
+  le service refuse si la fiche a changé depuis, sauf si le résultat demandé est déjà en place (renvoi après coupure). Cette valeur
+  est figée à l'ouverture, comme la saisie : la page se rafraîchit derrière (C12-061).
 
 ## 12. Supprimer, fusionner, recréer (C12-022 à C12-024)
 

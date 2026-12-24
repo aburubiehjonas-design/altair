@@ -533,6 +533,33 @@ describe("Signature électronique", () => {
     ).toBe(false);
   });
 
+  it("demande annulée par l'employeur pendant la signature : jamais annoncée « déjà signée » (C12-062)", async () => {
+    const id = (
+      await requestSignature(A.ctx, emp, "avertissement", contractId, {
+        warningKind: "retard",
+        rank: "1",
+        date: future(-1),
+        detail: "Annulée",
+      })
+    ).id;
+    await sendSignatureCode({ ctx: empCtx, id }, META);
+    const code = await lastCode();
+    const annulee = new Proxy(db, {
+      get(target, prop) {
+        if (prop === "transaction")
+          return async (fn: Parameters<typeof db.transaction>[0]) => {
+            await cancelSignature(A.ctx, id);
+            return target.transaction(fn);
+          };
+        const v = Reflect.get(target, prop, target);
+        return typeof v === "function" ? v.bind(target) : v;
+      },
+    }) as typeof db;
+    await expect(
+      signDocument({ ctx: empCtx, id }, { code, typedName: "Léa Fictive", consent: true }, META, annulee),
+    ).rejects.toThrow(/annulée ou refusée/);
+  });
+
   it("désactiver l'envoi efface le mot de passe et bloque les envois", async () => {
     await disconnectMail(A.ctx);
     expect(await activeMailConfig(A.org.id)).toBeNull();

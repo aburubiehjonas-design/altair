@@ -899,7 +899,15 @@ async function finalizeSignature(
       })
       .where(and(eq(schema.signatureRequests.id, r.id), eq(schema.signatureRequests.status, "en_attente")))
       .returning({ id: schema.signatureRequests.id });
-    if (!done) throw new SignatureError("Ce document est déjà signé.");
+    if (!done) {
+      // Annulée par l'employeur pendant la signature : ne jamais laisser croire au salarié que son document est signé.
+      const [reste] = await tx
+        .select()
+        .from(schema.signatureRequests)
+        .where(eq(schema.signatureRequests.id, r.id));
+      if (reste) assertOpen(reste);
+      throw new SignatureError("Cette demande de signature a été annulée ou refusée.");
+    }
     const [f] = await tx
       .insert(schema.employeeFiles)
       .values({

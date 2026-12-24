@@ -30,6 +30,7 @@ import {
   validateDay,
   validateShift,
   restoreShifts,
+  ShiftChangedError,
 } from "@/lib/services/team/planning";
 import { addDays, mondayOf } from "@/lib/team/planning";
 import { pluriel } from "@/lib/format/pluriel";
@@ -43,6 +44,8 @@ export type ActionState = {
   status: "idle" | "success" | "error";
   message: string | null;
   fieldErrors: Record<string, string>;
+  /** Le shift tel qu'il est enregistré maintenant (`shiftVu`), à renvoyer au prochain enregistrement de la fenêtre. */
+  vu?: string;
 };
 
 function toError(e: unknown): ActionState {
@@ -50,6 +53,11 @@ function toError(e: unknown): ActionState {
     const fieldErrors: Record<string, string> = {};
     for (const i of e.issues) fieldErrors[i.path.join(".") || "form"] ??= i.message;
     return { status: "error", message: [...new Set(Object.values(fieldErrors))].slice(0, 3).join(" · "), fieldErrors };
+  }
+  if (e instanceof ShiftChangedError) {
+    // Un collègue est passé avant : la page montre sa version, la saisie reste.
+    revalidatePath("/planning");
+    return { status: "error", message: e.message, fieldErrors: {}, vu: e.vu };
   }
   if (e instanceof DomainError) return { status: "error", message: e.message, fieldErrors: {} };
   console.error("[planning]", e);
@@ -82,7 +90,7 @@ export async function saveShiftAction(_p: ActionState, f: FormData): Promise<Act
   };
   try {
     const id = str(f, "id");
-    if (id) await updateShift(s.ctx, id, input);
+    if (id) await updateShift(s.ctx, id, input, undefined, str(f, "vu"));
     else await createShift(s.ctx, input);
   } catch (e) {
     return toError(e);
@@ -270,8 +278,11 @@ export async function bulkDeleteAction(_p: ActionState, f: FormData): Promise<Ac
   }
 }
 
-export type DndResult = { ok: boolean; message: string };
-const dndError = (e: unknown): DndResult => ({ ok: false, message: toError(e).message ?? "Erreur" });
+export type DndResult = { ok: boolean; message: string; vu?: string };
+const dndError = (e: unknown): DndResult => {
+  const { message, vu } = toError(e);
+  return { ok: false, message: message ?? "Erreur", ...(vu && { vu }) };
+};
 
 /** Glisser-déposer d'un shift (déplacer, ou copier avec Alt / Ctrl) : autre salarié, autre jour ou nouveaux horaires. */
 export async function moveShiftDnd(input: {
@@ -365,6 +376,8 @@ export type QuickShift = {
   note?: string | null;
   color?: string | null;
   meals?: string;
+  /** Ce que la fenêtre affichait (`shiftVu`). */
+  vu?: string;
 };
 
 export async function quickSaveShift(input: QuickShift): Promise<DndResult> {
@@ -384,7 +397,7 @@ export async function quickSaveShift(input: QuickShift): Promise<DndResult> {
     ...(input.meals != null ? { meals: String(input.meals) } : {}),
   };
   try {
-    if (input.id) await updateShift(s.ctx, String(input.id), data);
+    if (input.id) await updateShift(s.ctx, String(input.id), data, undefined, String(input.vu ?? ""));
     else await createShift(s.ctx, data);
   } catch (e) {
     return dndError(e);
@@ -476,24 +489,36 @@ export async function quickValidateShift(input: QuickShift & { id: string; chang
   const id = String(input.id);
   try {
     if (input.changed) {
-      await updateShift(s.ctx, id, {
-        establishmentId: String(input.establishmentId),
-        employeeId: input.employeeId ? String(input.employeeId) : null,
-        team: input.team ? String(input.team) : null,
-        date: String(input.date),
-        startTime: String(input.startTime),
-        endTime: String(input.endTime),
-        breakMinutes: String(input.breakMinutes ?? ""),
-        tag: String(input.tag ?? ""),
-        ...(input.meals != null ? { meals: String(input.meals) } : {}),
-      });
+      await updateShift(
+        s.ctx,
+        id,
+        {
+          establishmentId: String(input.establishmentId),
+          employeeId: input.employeeId ? String(input.employeeId) : null,
+          team: input.team ? String(input.team) : null,
+          date: String(input.date),
+          startTime: String(input.startTime),
+          endTime: String(input.endTime),
+          breakMinutes: String(input.breakMinutes ?? ""),
+          tag: String(input.tag ?? ""),
+          ...(input.meals != null ? { meals: String(input.meals) } : {}),
+        },
+        undefined,
+        String(input.vu ?? ""),
+      );
     }
-    await validateShift(s.ctx, id, {
-      actualStart: String(input.startTime),
-      actualEnd: String(input.endTime),
-      actualBreakMinutes: String(input.breakMinutes ?? "") || "0",
-      meals: String(input.meals ?? 0),
-    });
+    await validateShift(
+      s.ctx,
+      id,
+      {
+        actualStart: String(input.startTime),
+        actualEnd: String(input.endTime),
+        actualBreakMinutes: String(input.breakMinutes ?? "") || "0",
+        meals: String(input.meals ?? 0),
+      },
+      undefined,
+      input.changed ? "" : String(input.vu ?? ""),
+    );
   } catch (e) {
     return dndError(e);
   }

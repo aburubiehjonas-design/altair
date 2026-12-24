@@ -1,3 +1,5 @@
+import { ReponseVue } from "../reponse-vue";
+import { versionReponse } from "@/lib/marketing/version-vue";
 import { Img } from "@/components/ui/img";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
@@ -199,6 +201,7 @@ export default async function ReviewPage({ params }: { params: Promise<{ id: str
                     submit={pub.status === "blocked" ? "J'ai relu : publier" : "Enregistrer la réponse prévue"}
                     buttonClass={pub.status === "blocked" ? primary : btn}
                   >
+                    <ReponseVue vue={versionReponse(pub)} texte={pub.text} />
                     <textarea
                       name="text"
                       aria-label="Réponse prévue"

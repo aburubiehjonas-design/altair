@@ -12,6 +12,7 @@
  * - Arrêt d'urgence des automatisations, organisation de démonstration : rien n'est publié. 5 essais au plus.
  * - Audit de chaque essai de publication (au nom de la personne qui a activé la publication automatique).
  */
+import { CHANGE_AVANT_SAISIE, versionReponse } from "@/lib/marketing/version-vue";
 import { and, desc, eq, gte, inArray, isNotNull, isNull, lt, lte, ne, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
@@ -1293,7 +1294,7 @@ async function publishOne(
   // v0.611.4 : un marqueur resté tel quel (« @[Prénom] ») n'est jamais publié, même dans un texte modifié à la main.
   const markers = leftoverMarkers(p.text);
   if (bad.length || markers.length || bytes(p.text) > REPLY_MAX_BYTES) {
-    await finish("blocked", {
+    const bloquee = await finish("blocked", {
       blockedWords: bad.length ? bad : null,
       lastError: bad.length
         ? "Mot interdit dans la réponse."
@@ -1302,6 +1303,8 @@ async function publishOne(
           : `Réponse de plus de ${REPLY_MAX_BYTES} octets.`,
       nextAttemptAt: null,
     });
+    // Annulée entre-temps par quelqu'un : plus rien à relire, donc pas de sonnerie.
+    if (!bloquee) return "skipped";
     const [est] = await dbx
       .select({ name: schema.establishments.name })
       .from(schema.establishments)
@@ -1552,10 +1555,14 @@ export async function editScheduledReply(
   text: string,
   now: Date = new Date(),
   dbx: DB = defaultDb,
+  vue?: string | null,
 ) {
   const p = await loadPublication(ctx, reviewId, dbx);
   if (!EDITABLE.includes(p.status)) throw new AutopublishError("Cette réponse n'est plus modifiable.");
   const t = await checkReplyText(ctx, p.establishmentId, text, dbx);
+  // Réécrite entre-temps par un collègue : son texte n'est jamais remplacé sans le dire (C12-061).
+  if (vue && vue !== versionReponse(p) && t !== p.text)
+    throw new AutopublishError(CHANGE_AVANT_SAISIE, { code: "conflit" });
   const when = p.scheduledFor && p.scheduledFor > now ? p.scheduledFor : now;
   await dbx.transaction(async (tx) => {
     const [done] = await tx
@@ -1572,9 +1579,12 @@ export async function editScheduledReply(
         requestedBy: ctx.userId,
         updatedAt: now,
       })
-      .where(and(eq(P.id, p.id), inArray(P.status, EDITABLE)))
+      .where(and(eq(P.id, p.id), inArray(P.status, EDITABLE), eq(P.text, p.text)))
       .returning({ id: P.id });
-    if (!done) throw new AutopublishError(ALREADY_LEFT);
+    if (!done) {
+      const reste = await loadPublication(ctx, reviewId, tx as unknown as DB);
+      throw new AutopublishError(EDITABLE.includes(reste.status) ? CHANGE_AVANT_SAISIE : ALREADY_LEFT);
+    }
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
       userId: ctx.userId,
