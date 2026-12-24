@@ -1,4 +1,5 @@
 "use server";
+import { estAdresseMail } from "@/lib/format/adresse-mail";
 import { requestMeta } from "@/lib/auth/session";
 import { requestPasswordReset } from "@/lib/services/account/password-reset";
 import { deliverAfterResponse } from "@/lib/web/mail-after";
@@ -10,7 +11,7 @@ export type ForgotState = { done: boolean; error: string | null };
 export async function forgotAction(_p: ForgotState, f: FormData): Promise<ForgotState> {
   f = asForm(f);
   const email = String(f.get("email") ?? "").trim();
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { done: false, error: "Adresse e-mail invalide." };
+  if (!estAdresseMail(email)) return { done: false, error: "Adresse e-mail invalide." };
   try {
     const r = await requestPasswordReset(email, await requestMeta());
     if (r.sent && r.organizationId) deliverAfterResponse(r.organizationId);

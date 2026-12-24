@@ -22,6 +22,7 @@
 - [x] Audit 360°, chantier 13, tour 6 (v0.1052) : tablettes, journal technique, exports et formulaires publics (C13-028, C13-029).
 - [x] Audit 360°, chantier 13, tour 4 (v0.1021) : 662 services d'écriture rejoués jusqu'au bout avec six accès fictifs ; fiche de société, marques de l'employeur, impôt et conversion d'unité protégés (C13-022, C13-023).
 - [x] Audit 360°, chantier 13, tour 3 (v0.994) : autres réglages communs protégés, poids des envois mesuré, motif d'accident chiffré (C13-018 à C13-021).
+- [x] Audit 360°, chantier 13, tour 7 (v0.1057) : textes et fichiers fabriqués pour bloquer le serveur refusés aussitôt (C13-030 à C13-033).
 - [x] Audit 360°, chantier 13, tour 2 (v0.968) : actions d'écriture rejouées par rôle ; réglages et catalogue communs protégés des personnes limitées à un établissement (C13-015 à C13-017).
 - [x] Audit 360° Achats, tours 2 et 3 (v0.955) : 16 tableaux en cartes au téléphone, listes par 30 ; commande groupée (minimum, références, numéro client), brouillon dont le colis a changé, transferts simultanés, recherche du produit, fournisseur jamais choisi d'avance.
 - [x] Audit 360°, chantier 17, Aide, lot 2 (v0.963) : recherche plus juste, 8 guides ajoutés (contre-audit CA17-01 à 03). Reste : essai par de vrais salariés.

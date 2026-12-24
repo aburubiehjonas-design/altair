@@ -6,6 +6,7 @@
  * Un PDF scanné (sans texte) n'est pas lu (« illisible ») : rien n'est deviné. Sans IA, sans service externe.
  * Toutes les valeurs restent des chaînes décimales.
  */
+import { balises, contenuDe } from "@/lib/files/balises";
 import { D } from "@/lib/finance/decimal";
 import { normalizeLabel } from "@/lib/finance/document-match";
 import { parseFrenchAmount } from "@/lib/maintenance/invoice-text";
@@ -44,12 +45,13 @@ const UNIT: Record<string, string> = {
 const FEE = /\b(frais de (port|livraison|transport)|participation (au )?transport|port( et emballage)?|livraison)\b/;
 
 function tagIn(block: string, name: string): string | null {
-  const m = block.match(new RegExp(`<(?:\\w+:)?${name}\\b[^>]*>([^<]*)</(?:\\w+:)?${name}>`, "u"));
-  return m ? m[1]!.trim() : null;
+  for (const { contenu } of balises(block, name, true))
+    if (contenu !== null && !contenu.includes("<")) return contenu.trim();
+  return null;
 }
 function attrIn(block: string, name: string, attr: string): string | null {
-  const m = block.match(new RegExp(`<(?:\\w+:)?${name}\\b[^>]*\\b${attr}="([^"]*)"`, "u"));
-  return m ? m[1]! : null;
+  const b = balises(block, name, true).next().value;
+  return b ? (new RegExp(`\\b${attr}="([^"]*)"`, "u").exec(b.attributs)?.[1] ?? null) : null;
 }
 const dec = (v: string | null) => {
   if (!v) return null;
@@ -71,18 +73,12 @@ export function parseFacturXLines(xml: string): { lines: PennylaneLine[]; delive
   const lines: PennylaneLine[] = [];
   let fee = new D(0);
   let hasFee = false;
-  const items =
-    xml.match(
-      /<(?:\w+:)?IncludedSupplyChainTradeLineItem\b[^>]*>[\s\S]*?<\/(?:\w+:)?IncludedSupplyChainTradeLineItem>/gu,
-    ) ?? [];
+  const items = [...balises(xml, "IncludedSupplyChainTradeLineItem", true)].map((b) => b.contenu ?? "");
   for (const it of items) {
-    const product =
-      it.match(/<(?:\w+:)?SpecifiedTradeProduct\b[^>]*>([\s\S]*?)<\/(?:\w+:)?SpecifiedTradeProduct>/u)?.[1] ?? "";
+    const product = contenuDe(it, "SpecifiedTradeProduct", true) ?? "";
     const label = (tagIn(product, "Name") ?? "").slice(0, 300);
     if (!label) continue;
-    const netBlock =
-      it.match(/<(?:\w+:)?NetPriceProductTradePrice\b[^>]*>([\s\S]*?)<\/(?:\w+:)?NetPriceProductTradePrice>/u)?.[1] ??
-      "";
+    const netBlock = contenuDe(it, "NetPriceProductTradePrice", true) ?? "";
     let unitPrice = dec(tagIn(netBlock, "ChargeAmount"));
     const basis = dec(tagIn(netBlock, "BasisQuantity"));
     // Prix donné pour un lot (BasisQuantity 10 : prix pour 10 unités) → ramené à l'unité.
@@ -91,10 +87,7 @@ export function parseFacturXLines(xml: string): { lines: PennylaneLine[]; delive
     const quantity = dec(tagIn(it, "BilledQuantity"));
     const unitCode = attrIn(it, "BilledQuantity", "unitCode");
     const lineHt = dec(tagIn(it, "LineTotalAmount"));
-    const rate = tagIn(
-      it.match(/<(?:\w+:)?ApplicableTradeTax\b[^>]*>([\s\S]*?)<\/(?:\w+:)?ApplicableTradeTax>/u)?.[1] ?? "",
-      "RateApplicablePercent",
-    );
+    const rate = tagIn(contenuDe(it, "ApplicableTradeTax", true) ?? "", "RateApplicablePercent");
     if (isFee(label)) {
       if (lineHt) {
         fee = fee.plus(lineHt);
@@ -113,14 +106,10 @@ export function parseFacturXLines(xml: string): { lines: PennylaneLine[]; delive
     });
   }
   // Frais en pied de facture (SpecifiedTradeAllowanceCharge avec ChargeIndicator = true et un motif de transport).
-  const settlement =
-    xml.match(
-      /<(?:\w+:)?ApplicableHeaderTradeSettlement\b[^>]*>([\s\S]*?)<\/(?:\w+:)?ApplicableHeaderTradeSettlement>/u,
-    )?.[1] ?? "";
-  for (const ch of settlement.match(
-    /<(?:\w+:)?SpecifiedTradeAllowanceCharge\b[^>]*>[\s\S]*?<\/(?:\w+:)?SpecifiedTradeAllowanceCharge>/gu,
-  ) ?? []) {
-    if (!/<(?:\w+:)?Indicator\b[^>]*>\s*true\s*</u.test(ch)) continue;
+  const settlement = contenuDe(xml, "ApplicableHeaderTradeSettlement", true) ?? "";
+  for (const { contenu } of balises(settlement, "SpecifiedTradeAllowanceCharge", true)) {
+    const ch = contenu ?? "";
+    if (tagIn(ch, "Indicator") !== "true") continue;
     const reason = tagIn(ch, "Reason") ?? "";
     const amount = dec(tagIn(ch, "ActualAmount"));
     if (amount && (isFee(reason) || /^(FC|ABK|DL)$/.test(tagIn(ch, "ReasonCode") ?? ""))) {

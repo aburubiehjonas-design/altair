@@ -174,8 +174,10 @@ export class TemperatureInputError extends Error {}
 
 /** Lit une température saisie (« -18 », « −18,5 », « 3.2 », « +4 ») et la normalise au dixième : « -18.5 ». */
 export function parseTemperature(raw: string): string {
-  const v = typedNumber(raw.trim().replace(/\s*°\s*C?$/i, ""), "");
-  if (!/^[+-]?\d{1,3}(\.\d{1,2})?$/.test(v)) throw new TemperatureInputError(`Température illisible : « ${raw} »`);
+  const saisie = raw.trim();
+  const v = typedNumber(saisie.length > 60 ? saisie : saisie.replace(/\s*°\s*C?$/i, ""), "");
+  if (!/^[+-]?\d{1,3}(\.\d{1,2})?$/.test(v))
+    throw new TemperatureInputError(`Température illisible : « ${raw.slice(0, 60)} »`);
   const d = new D(v);
   if (d.lt(-60) || d.gt(300)) throw new TemperatureInputError(`Température hors limites (−60 à 300 °C) : « ${raw} »`);
   return d.toDecimalPlaces(1).toFixed(1);

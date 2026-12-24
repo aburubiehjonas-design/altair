@@ -79,7 +79,7 @@ export function pickPriceListAttachment<T extends MailAttachment>(list: T[]): T 
 
 /** Adresse e-mail seule, en minuscules (« Pêcherie Martin <commandes@peche.fr> » → « commandes@peche.fr »). */
 export function bareEmail(s: string | null | undefined): string | null {
-  const m = /([^\s<>"]+@[^\s<>"]+)/.exec(s ?? "");
+  const m = /([^\s<>"]+@[^\s<>"]+)/.exec((s ?? "").slice(0, 1000));
   return m ? m[1]!.toLowerCase() : null;
 }
 

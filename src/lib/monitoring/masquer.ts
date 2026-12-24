@@ -26,7 +26,7 @@ export function masquerTexte(texte: string, type = "Error"): string {
       .replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi, "<id>")
       .replace(/"([^"]*)"/g, (tout, c: string) => (sql && /^[a-z][a-z0-9_]*$/.test(c) ? tout : cite(tout, c)))
       .replace(/`([^`]*)`/g, cite)
-      .replace(/«\s*([^»]*?)\s*»/g, cite)
+      .replace(/«([^»]*)»/g, (tout, c: string) => cite(tout, c.trim()))
       .replace(/“([^”]*)”/g, cite)
       // Apostrophe : seulement une vraie citation ('…' entre deux espaces ou signes), pas « l'envoi d'un e-mail ».
       .replace(/(?<![\p{L}\p{N}])'([^']*)'(?![\p{L}\p{N}])/gu, cite)

@@ -187,4 +187,17 @@ describe("Duplication", () => {
     expect(got.cost.totalCost!.toFixed()).toBe("2.28");
     expect(got.recipe.allergenTraces).toEqual(["sesame"]);
   });
+
+  it("un nom de 120 signes se duplique aussi (la recherche d'un nom libre ne s'arrêtait jamais, C13-033)", async () => {
+    const long = await saveRecipe(A.ctx, null, {
+      name: "x".repeat(120),
+      course: "dessert",
+      portions: "1",
+      lines: [{ itemId: farine, quantity: "1", unit: "kg" }],
+    });
+    const c1 = await duplicateRecipe(A.ctx, long.id);
+    const c2 = await duplicateRecipe(A.ctx, long.id);
+    expect(c1.name).toBe(`${"x".repeat(100)} (copie)`);
+    expect(c2.name).toBe(`${"x".repeat(100)} (copie 2)`);
+  });
 });
