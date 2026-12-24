@@ -357,7 +357,8 @@ export function checkFinancialText(text: string): FinanceReport {
     read(`${LABEL.tva.test(name) && !RATE.test(name) ? "Total TVA" : name} ${amount}`, at + 1);
   /** Totaux l'un sous l'autre, puis leurs montants l'un sous l'autre (cadre lu colonne par colonne). */
   const inColumns = (from: number): boolean => {
-    const filled = rows.flatMap((x, j) => (j >= from && x.trim() ? [j] : []));
+    // Un cadre de totaux tient en quelques lignes : ne pas relire tout le document à chaque ligne.
+    const filled = rows.slice(from, from + 60).flatMap((x, j) => (x.trim() ? [from + j] : []));
     const count = filled.findIndex((j) => /\d[.,]\d{2}(?!\d)/.test(rows[j]!) || !isTotalName(rows[j]!));
     const amounts = filled.slice(count, 2 * count);
     if (count < 2 || amounts.length < count || !amounts.every((j) => AMOUNT_ALONE.test(rows[j]!.trim()))) return false;
