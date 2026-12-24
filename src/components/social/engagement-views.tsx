@@ -57,7 +57,11 @@ export async function NetworkComments({ s, network, sp }: { s: Session; network:
           {/* Une lecture ratée n'est pas « tout est répondu » (C04-125). */}
           {(r.toAnswer > 0 || !r.error) && (
             <Badge tone={r.toAnswer ? "warning" : "success"}>
-              {r.toAnswer ? `${r.toAnswer} sans réponse` : "Tout est répondu"}
+              {r.toAnswer
+                ? `${r.toAnswer} sans réponse`
+                : r.posts.some((p) => p.more)
+                  ? "Commentaires récents répondus"
+                  : "Tout est répondu"}
             </Badge>
           )}
           <Link
@@ -72,6 +76,18 @@ export async function NetworkComments({ s, network, sp }: { s: Session; network:
         <p className="mb-4 text-xs text-muted" data-comments-limit>
           Commentaires lus sous vos {COMMENT_POSTS_MAX} dernières publications ; {pluriel(r.notRead, "plus ancienne")}{" "}
           {r.notRead > 1 ? "sont" : "est"} à regarder directement sur {LABEL[network]}.
+        </p>
+      )}
+      {r && r.gone > 0 && (
+        <p className="mb-4 text-xs text-muted" data-comments-gone>
+          {pluriel(r.gone, "publication introuvable", "publications introuvables")} sur {LABEL[network]}, sans doute
+          supprimée{r.gone > 1 ? "s" : ""} : aucun commentaire à lire.
+        </p>
+      )}
+      {r?.posts.some((p) => p.more) && (
+        <p className="mb-4 text-xs text-muted" data-comments-more>
+          Une publication a trop de commentaires pour être lue en entier : les plus anciens sont à regarder sur{" "}
+          {LABEL[network]}.
         </p>
       )}
       {r && r.posts.every((p) => p.comments.length === 0) && !r.error && (

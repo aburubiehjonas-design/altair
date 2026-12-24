@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { Money, formatEUR, FinancialInputError, toDecimal } from "@/lib/finance";
+import { Money, formatEUR, formatEURRond, FinancialInputError, toDecimal } from "@/lib/finance";
 
 describe("Money — précision et arrondis", () => {
   it("évite l'erreur classique 0.1 + 0.2 des flottants", () => {
@@ -37,5 +37,10 @@ describe("Money — précision et arrondis", () => {
   it("formate en français", () => {
     expect(formatEUR(Money.of("1234567.891"))).toBe("1 234 567,89 €");
     expect(formatEUR(Money.of("-5"))).toBe("−5,00 €");
+  });
+  it("à l'euro près : arrondi, jamais tronqué (C03-165)", () => {
+    expect(formatEURRond(Money.of("12160.92"))).toBe(formatEUR(Money.of("12161")).replace(",00", ""));
+    expect(formatEURRond(Money.of("4082.40"))).toBe(formatEUR(Money.of("4082")).replace(",00", ""));
+    expect(formatEURRond(Money.of("0.50"))).toBe(formatEUR(Money.of("1")).replace(",00", ""));
   });
 });

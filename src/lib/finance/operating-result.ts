@@ -31,6 +31,11 @@ export const EXPENSE_CATEGORIES = [
   { code: "other", label: "Autres charges d'exploitation", group: "overhead", primeCost: false },
 ] as const;
 export type ExpenseCategory = (typeof EXPENSE_CATEGORIES)[number]["code"];
+/** Nom français d'une catégorie dans une formule affichée, jamais son code (C03-171). */
+const categoryName = (code: string) =>
+  code === "prime"
+    ? "achats alimentaires, achats boissons, salaires et cotisations"
+    : (EXPENSE_CATEGORIES.find((c) => c.code === code)?.label.toLowerCase() ?? code);
 export const EXPENSE_CATEGORY_CODES = EXPENSE_CATEGORIES.map((c) => c.code) as unknown as readonly [
   ExpenseCategory,
   ...ExpenseCategory[],
@@ -393,10 +398,10 @@ export function computeOperatingResult(input: OperatingResultInput): OperatingRe
                     : reliability,
           formula:
             cogsDetail.length && isCogs(code)
-              ? `${label} = ${catMethod(code as ExpenseCategory)} « ${code} », proratisée, ÷ CA HT × 100`
+              ? `${label} = ${catMethod(code as ExpenseCategory)} « ${categoryName(code)} », proratisée, ÷ CA HT × 100`
               : code === "payroll" && pay
-                ? `${label} = (charges « payroll » retenues + masse salariale chargée estimée) ÷ CA HT × 100 ; ${payrollMethodLabel}`
-                : `${label} = charges HT proratisées « ${code} » ÷ CA HT × 100`,
+                ? `${label} = (charges « salaires et cotisations » retenues + masse salariale chargée estimée) ÷ CA HT × 100 ; ${payrollMethodLabel}`
+                : `${label} = charges HT proratisées « ${categoryName(code)} » ÷ CA HT × 100`,
           sources: [...salesSources, ...expenseSources],
           validation: "not_validated",
           evidence: [...evidenceSales, ...evidenceExp],
@@ -747,7 +752,7 @@ const PENNYLANE_SOURCE_LABEL =
 const PAYROLL_SOURCE_LABEL =
   "Planning publié, pointages et contrats — module ALTAIR Équipe (masse salariale chargée estimée, coefficient à valider par l'expert-comptable)";
 const COEFFICIENT_MISSING_RESULT =
-  "Masse salariale chargée : Donnée manquante — coefficient de charges patronales non renseigné ; rien n'est injecté dans le résultat (catégorie « payroll » toujours manquante sans charge saisie).";
+  "Masse salariale chargée : Donnée manquante — coefficient de charges patronales non renseigné ; rien n'est injecté dans le résultat (catégorie « salaires et cotisations » toujours manquante sans charge saisie).";
 const PAYROLL_ESTIMATE_DISCLAIMER_RESULT =
   "Estimation de gestion : ne remplace ni les bulletins de paie (cabinet de paie / expert-comptable) ni la comptabilité Pennylane.";
 

@@ -73,6 +73,11 @@ export function skippedStages(i: { quotes: { status: string }[] }): Set<IssueSta
 export const AMOUNT_TOLERANCE_PCT = 10;
 /** Factures examinées : à partir de 15 jours avant le devis. */
 export const MATCH_DAYS_BEFORE = 15;
+/**
+ * Au-delà de six mois après la réparation, une facture du même réparateur au même prix est celle d'une autre visite : elle
+ * reste proposée, une personne choisit. Avant, elle se rattachait seule à la vieille panne jamais facturée (C06-116).
+ */
+export const MATCH_DAYS_AFTER_REPAIR = 180;
 export const NAME_MIN_SIMILARITY = 0.6;
 
 export interface MatchTarget {

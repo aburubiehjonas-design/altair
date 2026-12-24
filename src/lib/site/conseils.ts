@@ -8,13 +8,20 @@
  * aucune promesse sur le prix, aucun avis, aucun nom de restaurant. Ces pages informent : elles ne remplacent ni les
  * textes officiels ni l'avis d'un professionnel, et le disent.
  */
-import type { ModuleSlug } from "./catalog";
+import { moduleBySlug, type ModuleSlug, type Shot } from "./catalog";
 import { frDeep } from "./typo";
 
 export interface ConseilSource {
   label: string;
   url?: string;
 }
+
+/** Rubriques de l'index des conseils, dans l'ordre d'affichage. */
+export const CONSEIL_THEMES = [
+  { key: "hygiene", title: "Hygiène et cuisine" },
+  { key: "equipe", title: "Équipe et obligations" },
+  { key: "achats", title: "Achats et coûts" },
+] as const;
 
 export interface Conseil {
   slug: string;
@@ -26,6 +33,10 @@ export interface Conseil {
   h1: string;
   lead: string;
   module: ModuleSlug;
+  /** Rubrique de l'index : ce que le lecteur cherche, pas le module qui y répond. */
+  theme: (typeof CONSEIL_THEMES)[number]["key"];
+  /** Écran d'ALTAIR montré dans la fiche : nom d'une capture du module (« /site/<nom>-d.webp »). */
+  capture: string;
   /** Ce que le module fait à la place du papier, en une phrase. */
   altair: string;
   sections: {
@@ -45,6 +56,8 @@ export const CONSEILS: Conseil[] = frDeep<Conseil[]>([
     slug: "temperatures-conservation-restaurant",
     label: "Températures de conservation en restaurant",
     module: "haccp",
+    theme: "hygiene",
+    capture: "haccp_releves",
     metaTitle: "Températures de conservation en restaurant : tableau",
     metaDescription:
       "Viandes, volailles, plats préparés à l'avance, surgelés : les températures maximales de conservation en restaurant, et comment les relever chaque jour.",
@@ -114,6 +127,8 @@ export const CONSEILS: Conseil[] = frDeep<Conseil[]>([
     slug: "tracabilite-alimentaire-restaurant",
     label: "Traçabilité alimentaire en restaurant",
     module: "haccp",
+    theme: "hygiene",
+    capture: "haccp_tracabilite",
     metaTitle: "Traçabilité en restaurant : quoi garder, combien",
     metaDescription:
       "Étiquettes, bons de livraison, numéros de lot : ce que la traçabilité demande à un restaurant, combien de temps garder chaque preuve, et sans classeur.",
@@ -185,6 +200,8 @@ export const CONSEILS: Conseil[] = frDeep<Conseil[]>([
     slug: "plan-de-maitrise-sanitaire-restaurant",
     label: "Plan de maîtrise sanitaire (PMS)",
     module: "haccp",
+    theme: "hygiene",
+    capture: "haccp_nettoyage",
     metaTitle: "Plan de maîtrise sanitaire d'un restaurant : contenu",
     metaDescription:
       "Ce que doit contenir le plan de maîtrise sanitaire (PMS) d'un restaurant : bonnes pratiques, plan HACCP, traçabilité, non-conformités et preuves.",
@@ -250,6 +267,8 @@ export const CONSEILS: Conseil[] = frDeep<Conseil[]>([
     slug: "refroidissement-rapide-restaurant",
     label: "Refroidissement rapide et remise en température",
     module: "haccp",
+    theme: "hygiene",
+    capture: "haccp",
     metaTitle: "Refroidissement rapide en restaurant : règles et suivi",
     metaDescription:
       "De +63 °C à moins de +10 °C en moins de deux heures : les règles du refroidissement rapide et de la remise en température, et comment les tracer.",
@@ -302,6 +321,8 @@ export const CONSEILS: Conseil[] = frDeep<Conseil[]>([
     slug: "duree-du-travail-restaurant-hcr",
     label: "Durée du travail en restaurant (HCR)",
     module: "rh-planning",
+    theme: "equipe",
+    capture: "planning",
     metaTitle: "Durée du travail en restaurant : règles HCR",
     metaDescription:
       "Durée maximale par jour et par semaine, repos quotidien et jours de repos : les règles de la convention HCR à respecter en faisant le planning.",
@@ -366,6 +387,8 @@ export const CONSEILS: Conseil[] = frDeep<Conseil[]>([
     slug: "faire-planning-restaurant",
     label: "Faire le planning d'un restaurant",
     module: "rh-planning",
+    theme: "equipe",
+    capture: "planning",
     metaTitle: "Faire le planning d'un restaurant : la méthode",
     metaDescription:
       "Besoins par service, coupures, repos, heures contractuelles, publication : une méthode en six étapes pour faire le planning d'un restaurant sans erreur.",
@@ -419,6 +442,8 @@ export const CONSEILS: Conseil[] = frDeep<Conseil[]>([
     slug: "calcul-cout-matiere-restaurant",
     label: "Calculer le coût matière d'un plat",
     module: "achats",
+    theme: "achats",
+    capture: "fiches_techniques",
     metaTitle: "Calculer le coût matière d'un plat au restaurant",
     metaDescription:
       "La formule du coût matière (food cost), le coefficient multiplicateur et un exemple chiffré pas à pas pour fixer le prix de vente de vos plats.",
@@ -469,6 +494,8 @@ export const CONSEILS: Conseil[] = frDeep<Conseil[]>([
     slug: "commande-fournisseur-restaurant",
     label: "Bien commander chez ses fournisseurs",
     module: "achats",
+    theme: "achats",
+    capture: "achats_catalogue",
     metaTitle: "Commandes fournisseurs en restaurant : la méthode",
     metaDescription:
       "Stock minimum, jours de livraison, heure limite, franco, contrôle à réception, avoirs : comment organiser les commandes fournisseurs d'un restaurant.",
@@ -520,6 +547,8 @@ export const CONSEILS: Conseil[] = frDeep<Conseil[]>([
     slug: "embauche-restaurant-dpae-registre",
     label: "Embaucher en restaurant : DPAE et registre",
     module: "rh-planning",
+    theme: "equipe",
+    capture: "equipe",
     metaTitle: "Embaucher en restaurant : DPAE, registre, contrat",
     metaDescription:
       "Déclaration préalable à l'embauche, registre unique du personnel, contrat écrit, visite d'information : les démarches à faire pour chaque embauche.",
@@ -571,6 +600,8 @@ export const CONSEILS: Conseil[] = frDeep<Conseil[]>([
     slug: "controle-hygiene-restaurant",
     label: "Préparer un contrôle d'hygiène",
     module: "haccp",
+    theme: "hygiene",
+    capture: "haccp_visite",
     metaTitle: "Contrôle d'hygiène au restaurant : s'y préparer",
     metaDescription:
       "Les documents que l'inspecteur demande, les quatre niveaux d'Alim'confiance et ce qu'ils entraînent : comment préparer un contrôle d'hygiène au restaurant.",
@@ -655,6 +686,8 @@ export const CONSEILS: Conseil[] = frDeep<Conseil[]>([
     slug: "affichage-obligatoire-restaurant",
     label: "Affichage obligatoire en restaurant",
     module: "administratif",
+    theme: "equipe",
+    capture: "administratif_affichage",
     metaTitle: "Affichage obligatoire en restaurant : la liste",
     metaDescription:
       "Carte et horaires, prix des boissons, origine des viandes, allergènes, licence, espace sans tabac, eau potable : ce qu'un restaurant doit afficher.",
@@ -729,6 +762,8 @@ export const CONSEILS: Conseil[] = frDeep<Conseil[]>([
     slug: "allergenes-restaurant",
     label: "Allergènes en restaurant",
     module: "achats",
+    theme: "hygiene",
+    capture: "fiches_techniques",
     metaTitle: "Allergènes en restaurant : les 14 à déclarer",
     metaDescription:
       "La liste des 14 allergènes, l'information écrite que chaque restaurant doit donner à ses clients et une méthode simple pour la tenir à jour.",
@@ -793,5 +828,10 @@ export const CONSEILS: Conseil[] = frDeep<Conseil[]>([
 ]);
 
 export const conseilBySlug = (slug: string) => CONSEILS.find((c) => c.slug === slug);
+/** Capture montrée dans la fiche, prise dans celles du module (même texte de remplacement que sa page). */
+export const conseilShot = (c: Conseil): Shot | undefined => {
+  const shots = moduleBySlug(c.module)?.shots;
+  return shots && [shots.desktop, ...shots.extra].find((s) => s.src === `/site/${c.capture}-d.webp`);
+};
 export const conseilPath = (slug: string) => `/decouvrir/conseils/${slug}`;
 export const CONSEILS_HOME = "/decouvrir/conseils";

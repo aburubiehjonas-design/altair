@@ -303,7 +303,7 @@ function ReceptionFields({
         ),
         ...hotExtras.map(
           (e) =>
-            `${e.label || EXTRA_CHIPS.find((c) => c.code === e.category)?.label || "Contrôle"} : ${signedTemperature(e.t.neg, e.t.digits).replace("-", "−")} °C`,
+            `${e.label || EXTRA_CHIPS.find((c) => c.code === e.category)?.label || "Contrôle"} : ${signedTemperature(e.t.neg, e.t.digits).replace("-", "−").replace(".", ",")} °C`,
         ),
       ].join(" ; "),
     [hotFields, hotExtras, temps],
@@ -320,7 +320,8 @@ function ReceptionFields({
     declaredConform: declared,
     // Un problème écrit puis abandonné (« Conforme » touché ensuite) ne part pas avec une livraison conforme.
     problem: nonConform ? problem.trim() || (tooHot ? autoProblem : "") : "",
-    decision: nonConform ? decision || "accepte_reserve" : "accepte",
+    // Aucune décision touchée : le service la demande. Une livraison trop chaude était « acceptée avec réserves » toute seule (C01-192).
+    decision: nonConform ? decision || "accepte" : "accepte",
     correctiveAction: nonConform ? correctiveAction : "",
     comment,
     temperatures: Object.fromEntries(

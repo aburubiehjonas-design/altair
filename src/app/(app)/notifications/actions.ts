@@ -186,7 +186,7 @@ export async function deleteNotificationAction(ids: string[]): Promise<FormState
 export async function readNotificationsAction(ids: string[]): Promise<void> {
   ids = asTexts(ids);
   const s = await requirePage();
-  await markNotificationsRead(s.ctx, ids.filter((x) => /^[0-9a-f-]{36}$/i.test(x)).slice(0, 100));
+  await markNotificationsRead(s.ctx, ids.filter((x) => /^[0-9a-f-]{36}$/i.test(x)).slice(0, 2000));
 }
 
 export async function readAllNotificationsAction(_p: FormState): Promise<FormState> {

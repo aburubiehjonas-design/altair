@@ -167,7 +167,7 @@ export async function purchaseOrderAlerts(a: AlertScope, out: AlertItem[]): Prom
   for (const g of await supplierGaps(ctx, establishmentIds, today, dbx)) {
     out.push({
       kind: "ecart_fournisseur",
-      severity: g.impactHt.isNegative() || g.impactHt.isZero() ? "warning" : "danger",
+      severity: g.overchargedHt.isZero() ? "warning" : "danger",
       title: `${g.source === "pennylane" ? "Facture Pennylane" : "Bon de livraison"} ${g.supplierName}${g.orderNumber ? ` (commande ${g.orderNumber})` : ""} : ${g.gapCount} écart${g.gapCount > 1 ? "s" : ""}`,
       detail: `${g.establishmentName} · ${g.summary}`,
       href: `/achats/commandes/${g.orderId}`,
