@@ -13,6 +13,7 @@ async function text(
   kind: "production" | "temoin" | "ouverture",
   allergens: string[],
   ingredients: KitchenLabelIngredient[],
+  allergenTraces: string[] = [],
 ) {
   const b = await renderKitchenLabelsPdf(
     [
@@ -26,7 +27,7 @@ async function text(
         service: null,
         quantity: null,
         allergens,
-        allergenTraces: [],
+        allergenTraces,
         ingredients,
         storageNote: null,
         establishment: "Brasserie",
@@ -60,6 +61,12 @@ describe("allergènes à vérifier", () => {
     for (const a of ALLERGENS) expect(full).toContain(allergenLabel(a.code).toUpperCase());
     expect(full).not.toContain("...");
     expect(full).toContain("Préparé par Max F.");
+    // CA01-05 : les traces sont imprimées, ou l'étiquette dit où les lire ; jamais coupées, jamais passées sous silence.
+    const some = await text(format, "production", ["lait"], [beurre], ["soja", "sesame"]);
+    expect(some).toMatch(/Traces (possibles )?: SOJA, SÉSAME/);
+    const both = await text(format, "production", all, [beurre], all);
+    expect(both).not.toContain("...");
+    expect(both).toMatch(/Traces : voir fiche|MOLLUSQUES.*Traces.*MOLLUSQUES/);
     const long = Array.from({ length: 80 }, (_, i) => ({ ...beurre, name: `Ingrédient numéro ${i}` }));
     const busy = await text(format, "production", all, long);
     for (const a of ALLERGENS) expect(busy).toContain(allergenLabel(a.code).toUpperCase());
