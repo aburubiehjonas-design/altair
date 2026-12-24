@@ -389,7 +389,10 @@ async function buildVariables(ctx: AccessContext, establishmentId: string, month
   const paidIds = new Set(p.rows.map((r) => r.employee.id));
   const inMonth = (id: string) => {
     const own = byEmp(id);
-    return !own.length || paidIds.has(id) || own.some((c) => c.startDate <= last && (!c.endDate || c.endDate >= first));
+    if (!own.length || own.some((c) => c.startDate <= last && (!c.endDate || c.endDate >= first))) return true;
+    // Embauché après la fin du mois, présent ici pour la seule fin de sa première semaine : son titre part le mois
+    // suivant (C02-119).
+    return paidIds.has(id) && !own.some((c) => c.startDate > last);
   };
   const homeIds = staff.map((e) => e.id).filter(inMonth);
   const passText = sensitive
@@ -452,7 +455,12 @@ async function buildVariables(ctx: AccessContext, establishmentId: string, month
           )
           .join(" · ")
       : "";
+    // Semaines entières : embauché le 1er janvier, un vendredi, ses heures sont dans la semaine du 28 décembre. Sans mention,
+    // la comptable lisait une ligne de décembre sans contrat ni date d'entrée (C02-119).
+    const later = r && !current ? own.find((c) => c.startDate > last) : undefined;
+    const shown = current ?? later;
     const mouvement = [
+      later && `Embauche le ${fr(later.startDate)} : heures de la semaine commencée avant le 1er`,
       mv.entry && `Entrée le ${fr(mv.entry)}`,
       ...mv.amendments.map((a) => `Avenant au ${fr(a)}`),
       mv.exit && `Sortie le ${fr(mv.exit)}`,
@@ -460,8 +468,8 @@ async function buildVariables(ctx: AccessContext, establishmentId: string, month
       .filter(Boolean)
       .join(" · ");
     const values: Record<VariableKey, string> = {
-      contrat: current
-        ? `${contractKindLabel(current.kind)}${current.weeklyHours ? ` ${current.weeklyHours.replace(/\.00$/, "").replace(".", ",")} h` : ""}`
+      contrat: shown
+        ? `${contractKindLabel(shown.kind)}${shown.weeklyHours ? ` ${shown.weeklyHours.replace(/\.00$/, "").replace(".", ",")} h` : ""}`
         : "",
       mouvement,
       // RH-05 : en cours de mois, la part encore à venir (planning) est dite à côté du total.

@@ -4,6 +4,7 @@
  */
 import { categoryLabel, contractKindLabel } from "@/lib/team/hr";
 import { csvCell as cell } from "@/lib/web/csv";
+import { todayParis } from "@/lib/web/scope";
 import type { personnelRegister } from "@/lib/services/team/team";
 
 const day = (d: string | null | undefined) => (d ? d.split("-").reverse().join("/") : "");
@@ -13,6 +14,15 @@ const GENDER: Record<string, string> = { F: "F", M: "M", X: "X" };
 type RegisterRow = Awaited<ReturnType<typeof personnelRegister>>[number];
 /** Stagiaires : partie spécifique du registre (RH-004, audit 13/12/2026). */
 export const isIntern = (r: Pick<RegisterRow, "c">) => r.c.kind === "stage";
+/**
+ * Date de sortie telle qu'écrite au registre, en CSV comme en PDF (C02-117). Le terme d'un CDD en cours n'est pas une
+ * sortie faite : il porte « (prévue) ».
+ */
+export function exitCell(r: Pick<RegisterRow, "lastEndDate" | "transfer">, today: string): string {
+  if (!r.lastEndDate) return "";
+  const notes = [r.transfer === "depart" ? "mutation" : "", r.lastEndDate >= today ? "prévue" : ""].filter(Boolean);
+  return day(r.lastEndDate) + (notes.length ? ` (${notes.join(" ")})` : "");
+}
 /** Partie stagiaires (economie.gouv.fr, registre unique du personnel) : nom et prénoms, dates du stage, tuteur, lieu de présence. */
 export function internRows(rows: readonly RegisterRow[]) {
   return rows.filter(isIntern).map((r) => ({
@@ -30,6 +40,7 @@ export function registerCsv(
   allRows: Awaited<ReturnType<typeof personnelRegister>>,
   permitHidden: boolean,
   civilHidden = false,
+  today = todayParis(),
 ): string {
   const rows = allRows.filter((r) => !isIntern(r));
   // Fin réelle de l'embauche = fin de la dernière version (avenants compris).
@@ -70,7 +81,7 @@ export function registerCsv(
       ),
       cell(contractKindLabel(r.c.kind)),
       day(r.entryDate),
-      day(r.lastEndDate) + (r.transfer === "depart" ? " (mutation)" : ""),
+      exitCell(r, today),
       permitHidden ? HIDDEN : cell([r.e.workPermitType, r.e.workPermitNumber].filter(Boolean).join(" ")),
       permitHidden ? "" : day(r.e.workPermitExpiry),
     ].join(";"),

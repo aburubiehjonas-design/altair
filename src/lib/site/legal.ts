@@ -14,6 +14,12 @@ export const LEGAL_VERSION_LABEL = "24/12/2026";
  */
 export const SUIVI_ERREURS_DEBUT = new Date("2027-01-22T00:00:00+01:00");
 export const SUIVI_ERREURS_DEBUT_LABEL = "22/01/2027";
+/**
+ * L'annonce s'adresse aux restaurants déjà inscrits quand elle a paru : un compte créé après a accepté un contrat qui
+ * nomme déjà ce prestataire (tour 19 : ce bandeau était la première chose lue par un nouvel inscrit).
+ */
+export const annonceErreursUtile = (creeLe: Date, maintenant: Date): boolean =>
+  maintenant < SUIVI_ERREURS_DEBUT && creeLe < new Date("2026-12-25T00:00:00+01:00");
 /** Témoin « annonce lue » du propriétaire (bandeau de l'application). */
 export const COOKIE_ANNONCE_ERREURS = "altair_annonce_erreurs";
 
