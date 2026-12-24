@@ -298,7 +298,7 @@ export async function connectMetaAction(_p: FormState, f: FormData): Promise<For
   refresh();
   return r.ok
     ? { status: "success", message: "Page Facebook reliée et vérifiée." }
-    : { status: "error", message: `Jeton enregistré mais refusé par Meta : ${r.error}` };
+    : { status: "error", message: `Accès enregistré mais refusé par Meta : ${r.error}` };
 }
 
 export async function disconnectMetaAction(_p: FormState, f: FormData): Promise<FormState> {
@@ -309,5 +309,5 @@ export async function disconnectMetaAction(_p: FormState, f: FormData): Promise<
   } catch (e) {
     return fail(e);
   }
-  return done("Connexion Meta retirée : le jeton est effacé.");
+  return done("Connexion Meta retirée : l'accès est effacé.");
 }

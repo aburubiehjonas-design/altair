@@ -3,6 +3,8 @@
 **24/12/2026 (v0.1198)** : HACCP, audit 360°, tour 14 : plan sanitaire validable avec une action corrective ouverte, plan du contrôleur scellé, rappel de lot et imports plus sûrs.
 
 **24/12/2026 (v0.1204)** : Marketing (audit 360°, chantier 04, tour 15) : réponses aux avis qui comprennent les négations, choix gardés pour les vidéos, textes proposés sans rien inventer.
+**24/12/2026 (v0.1208)** : Aide, audit 360°, tour 14 : mots simples à la place du jargon, 14 mots au lexique.
+
 **24/12/2026 (v0.1181)** : HACCP, audit 360°, tour 13 : dates limites des produits ouverts depuis longtemps, résumé du lundi juste, Suivi et dossier avec les mêmes règles.
 
 **24/12/2026 (v0.1186)** : Sécurité (audit 360°, chantier 13, tour 14) : photos et signatures de pointage plus gardées par le navigateur, journal du serveur sans adresse e-mail, refus sans nom d'un autre restaurant.

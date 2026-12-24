@@ -675,7 +675,7 @@ export function ShiftKiosk({
                     : "Hors ligne"}
               </span>
               <span className="block text-xs text-muted">
-                {queued ? `${pluriel(queued, "pointage")} en attente d'envoi` : `Dernière synchronisation ${syncAgo}`}
+                {queued ? `${pluriel(queued, "pointage")} en attente d'envoi` : `Dernière mise à jour ${syncAgo}`}
               </span>
             </span>
           </div>
