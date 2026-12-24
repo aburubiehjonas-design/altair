@@ -5,9 +5,9 @@ import { randomBytes } from "node:crypto";
 import { readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { basename, join } from "node:path";
 import { PDFArray, PDFDict, PDFDocument, PDFName, PDFStream, type PDFRef } from "pdf-lib";
+import { openPdf } from "./open-pdf";
 import { cleanJpeg, cleanPhotos } from "./photo-metadata";
 import { completePng, loadImageSafe, readImageHeader } from "@/lib/images/safe-image";
-import { pdfLibCanLoad } from "@/lib/files/pdf-sandbox";
 import { tooManyAnnots } from "./stream-bytes";
 import { PdfEngineError, runEngine } from "./exec";
 import { ensureSize, jpegOrientation } from "./geometry";
@@ -102,14 +102,13 @@ export async function withPdfLib(
 ): Promise<string> {
   let doc: PDFDocument;
   const bytes = await readFile(p.path);
-  // Flux compressés bornés avant pdf-lib (audit cyber CX-08) : une « bombe » PDF ne gonfle plus la mémoire du serveur.
-  if (!pdfLibCanLoad(bytes))
-    throw new PdfEngineError(
-      "Ce PDF est trop lourd à ouvrir dans l'éditeur : essayez d'abord « Compresser » ou « Réparer ».",
-    );
   try {
-    doc = await PDFDocument.load(bytes, { updateMetadata: false });
-  } catch {
+    doc = await openPdf(bytes, { updateMetadata: false });
+  } catch (e) {
+    if (e instanceof PdfEngineError)
+      throw new PdfEngineError(
+        "Ce PDF est trop lourd à ouvrir dans l'éditeur : essayez d'abord « Compresser » ou « Réparer ».",
+      );
     throw new PdfEngineError("Ce PDF a une structure que l'éditeur ne sait pas lire : essayez d'abord « Réparer ».");
   }
   if (tooManyAnnots(doc))

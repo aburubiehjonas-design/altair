@@ -6,9 +6,8 @@ import { createHash } from "node:crypto";
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { setImmediate } from "node:timers/promises";
-import { PDFDocument } from "pdf-lib";
+import { openPdf } from "./open-pdf";
 import { loadImageSafe } from "@/lib/images/safe-image";
-import { pdfLibCanLoad } from "@/lib/files/pdf-sandbox";
 import { docx, type Section } from "./docx";
 import { PdfEngineError, reportStep, runEngine } from "./exec";
 import { assertLang, eraseImages, ocrImageFile, pageForOcr, qpdfOk, type OcrWord } from "./helpers";
@@ -38,8 +37,7 @@ type Where = PageImage & { page: number };
 /** Images de chaque page, avec leur cadre en fractions de la page. Vide si le document ne se laisse pas lire. */
 async function imagesOf(path: string): Promise<Where[]> {
   const bytes = await readFile(path);
-  if (!(await pdfLibCanLoad(bytes))) return [];
-  const doc = await PDFDocument.load(bytes, { updateMetadata: false }).catch(() => null);
+  const doc = await openPdf(bytes, { updateMetadata: false }).catch(() => null);
   if (!doc) return [];
   const found: Where[] = [];
   for (const [i, page] of doc.getPages().entries()) {

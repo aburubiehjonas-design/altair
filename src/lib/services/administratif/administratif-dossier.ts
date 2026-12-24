@@ -8,6 +8,7 @@ import { decodeImage, uprightCanvas } from "@/lib/pdf-engine/helpers";
 import { jpegOrientation } from "@/lib/pdf-engine/geometry";
 import { and, eq } from "drizzle-orm";
 import { PDFDocument, StandardFonts } from "pdf-lib";
+import { openPdf } from "@/lib/pdf-engine/open-pdf";
 import { pdfText } from "@/lib/documents/pdf-text";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { hasPermission, type AccessContext } from "@/lib/auth/permissions";
@@ -417,7 +418,7 @@ export async function printableDossier(entries: AsyncIterable<ZipEntry>, title: 
     const mime = fileMime(e.name, e.bytes);
     try {
       if (mime === MIME.pdf) {
-        const src = await PDFDocument.load(e.bytes);
+        const src = await openPdf(e.bytes);
         for (const p of await out.copyPages(src, src.getPageIndices())) out.addPage(p);
         continue;
       }

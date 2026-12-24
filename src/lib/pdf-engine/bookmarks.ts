@@ -17,7 +17,7 @@ import {
   type PDFContext,
   type PDFObject,
 } from "pdf-lib";
-import { pdfLibCanLoad } from "@/lib/files/pdf-sandbox";
+import { openPdf } from "./open-pdf";
 import type { PreparedPdf } from "./prepare";
 import { tooManyAnnots } from "./stream-bytes";
 
@@ -234,8 +234,8 @@ function layersShut(doc: PDFDocument): { all: PDFDict[]; off: Set<PDFDict> } {
 export async function tagLayers(path: string, copy: string): Promise<string> {
   const bytes = await readFile(path);
   // Un document sans calque, de loin le plus courant, n'est pas réécrit.
-  if (bytes.length > MAX_BYTES || !pdfLibCanLoad(bytes)) return path;
-  const doc = await PDFDocument.load(bytes, { updateMetadata: false }).catch(() => null);
+  if (bytes.length > MAX_BYTES) return path;
+  const doc = await openPdf(bytes, { updateMetadata: false }).catch(() => null);
   if (!doc) return path;
   const { off } = layersShut(doc);
   if (!off.size) return path;
@@ -302,8 +302,8 @@ export function applyGuide(doc: PDFDocument, parts: Part[]): void {
 /** Sommaire d'un document de travail ; null s'il n'en a pas, ou s'il est trop lourd pour être lu. */
 export async function guideOf(p: PreparedPdf): Promise<Guide | null> {
   const bytes = await readFile(p.path);
-  if (bytes.length > MAX_BYTES || !pdfLibCanLoad(bytes)) return null;
-  const doc = await PDFDocument.load(bytes, { updateMetadata: false }).catch(() => null);
+  if (bytes.length > MAX_BYTES) return null;
+  const doc = await openPdf(bytes, { updateMetadata: false }).catch(() => null);
   if (!doc || tooManyAnnots(doc)) return null;
   const guide = readGuide(doc);
   return guide.marks.length || guide.names.size || guide.links.size || guide.lang ? guide : null;
@@ -312,8 +312,8 @@ export async function guideOf(p: PreparedPdf): Promise<Guide | null> {
 /** Remet sommaire et liens dans `file` (réécrit sur place). Faux si le fichier ne s'y prête pas : il reste tel quel. */
 export async function carryGuide(file: string, parts: Part[]): Promise<boolean> {
   const bytes = await readFile(file);
-  if (bytes.length > MAX_BYTES || !pdfLibCanLoad(bytes)) return false;
-  const doc = await PDFDocument.load(bytes, { updateMetadata: false }).catch(() => null);
+  if (bytes.length > MAX_BYTES) return false;
+  const doc = await openPdf(bytes, { updateMetadata: false }).catch(() => null);
   if (!doc || doc.getPageCount() !== parts.reduce((n, p) => n + p.pages.length, 0)) return false;
   if (tooManyAnnots(doc)) return false;
   applyGuide(doc, parts);

@@ -18,6 +18,7 @@
 - [x] Audit 360°, chantier 08, tour 20 (v0.1240) : comptes limités à un module, pages Finance réparées, recherche ouverte, bonne page d'arrivée, plus de lien refusé (C08-076 à C08-081).
 - [x] Audit 360°, chantier 17, Aide, lot 17 (v0.1238) : messages après une action.
 - [x] Audit 360°, chantier 17, Aide, lot 16 (v0.1249) : chiffres expliqués en clair.
+- [x] Audit 360°, chantier 13, tour 24 (v0.1357) : ouverture des PDF bornée partout, une seule porte d'entrée `openPdf` (C13-084).
 - [x] Audit 360°, chantier 13, tour 23 (v0.1331) : lectures de PDF, d'Excel et de PowerPoint bornées, signature hors réseau d'une personne partie limitée à 72 h (C13-081 à C13-083).
 - [x] Audit 360°, chantier 13, tour 20 (v0.1288) : lecture bornée des classeurs à imprimer (C13-077).
 - [x] Audit 360°, chantier 13, tour 19 (v0.1295) : décisions graves annoncées au propriétaire, même la nuit, export complet et accès de direction compris (C13-075, C13-076).

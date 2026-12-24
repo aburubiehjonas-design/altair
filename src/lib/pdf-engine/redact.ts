@@ -29,6 +29,7 @@ import {
   type PDFObject,
   type PDFPage,
 } from "pdf-lib";
+import { openPdf } from "./open-pdf";
 import { loadImageSafe } from "@/lib/images/safe-image";
 import { PdfEngineError, reportStep, runEngine } from "./exec";
 import { readingOrder } from "./right-to-left";
@@ -353,7 +354,7 @@ async function findTargets(dir: string, p: PreparedPdf, terms: string[]) {
     cwd: dir,
     maxOutputBytes: 256 * 1024 * 1024,
   });
-  const view = await PDFDocument.load(await readFile(p.viewPath), { updateMetadata: false }).catch(() => null);
+  const view = await openPdf(await readFile(p.viewPath), { updateMetadata: false }).catch(() => null);
   // Mot lu dans la page mais dont la place n'a pas été trouvée : il pourrait rester visible.
   const unplaced = new Map<string, number[]>();
   for (const [i, pg] of parseBbox(bb.stdout.toString("utf8")).entries()) {

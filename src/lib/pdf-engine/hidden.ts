@@ -22,6 +22,7 @@ import {
   type PDFObject,
   type PDFPage,
 } from "pdf-lib";
+import { openPdf } from "./open-pdf";
 import { PdfEngineError, runEngine } from "./exec";
 import { ensureSize } from "./geometry";
 import { renderPage, writeWorkPng } from "./page-raster";
@@ -302,7 +303,7 @@ export interface Exposed {
 
 /** Lit tout le texte d'un PDF, y compris ce qu'aucun lecteur n'affiche. Le fichier d'origine n'est pas modifié. */
 export async function exposeText(dir: string, path: string): Promise<Exposed> {
-  const doc = await PDFDocument.load(await readFile(path), { updateMetadata: false });
+  const doc = await openPdf(await readFile(path), { updateMetadata: false });
   if (tooManyAnnots(doc)) throw tooRepeated();
   const off = layersOff(doc);
   const blocks = new Map<string, Block>();

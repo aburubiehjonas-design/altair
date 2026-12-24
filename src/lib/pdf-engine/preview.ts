@@ -6,8 +6,7 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { PdfEngineError, oneJobAtATime, runEngine, withWorkDir } from "./exec";
 import { RENDER_MAX_PAGES } from "./limits";
-import { PDFDocument } from "pdf-lib";
-import { pdfLibCanLoad } from "@/lib/files/pdf-sandbox";
+import { openPdf } from "./open-pdf";
 import { listFields, listImages, type PageField, type PageImage } from "./page-objects";
 import { preparePdf, type InputFile, type PreparedPdf } from "./prepare";
 import { readTextLines, type TextLine } from "./text-edit";
@@ -124,8 +123,7 @@ async function readObjects(dir: string, p: PreparedPdf, n: number): Promise<Pick
   if (r.code !== 0 && r.code !== 3) return none;
   try {
     const bytes = await readFile(one);
-    if (!pdfLibCanLoad(bytes)) return none;
-    const doc = await PDFDocument.load(bytes, { updateMetadata: false });
+    const doc = await openPdf(bytes, { updateMetadata: false });
     const page = doc.getPage(0);
     return { images: listImages(page), fields: listFields(doc, page) };
   } catch {
