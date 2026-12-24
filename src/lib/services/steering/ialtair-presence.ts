@@ -790,7 +790,7 @@ export const reservations: Reponseur = async (d) => {
   const lue = periodeDe(d, "reservations");
   const p: PeriodeLue = { ...lue, period: lue.entiere, enCours: false };
   // « Combien de no-shows » : les tables réservées qui ne sont pas venues.
-  const absents = /(?<= |^)no shows?(?= |$)/.test(d.texte);
+  const absents = /(?<= |^)(?:no shows?|pas (?:venue?s?|presentee?s?|honoree?s?))(?= |$)/.test(d.texte);
   const R = schema.reservations;
   const toutes = await db
     .select({ est: R.establishmentId, day: R.day, time: R.time, covers: R.covers, name: R.name, status: R.status })

@@ -314,18 +314,29 @@ export async function saveServicePeriod(
   if (!isClock(start) || !isClock(end)) throw new SalesSettingsError("Heures attendues au format HH:MM (ex. 11:30).");
   if (start === end) throw new SalesSettingsError("Le début et la fin du service doivent être différents.");
   const P = schema.salesServicePeriods;
-  const others = (
-    await dbx
-      .select()
-      .from(P)
-      .where(and(eq(P.organizationId, ctx.organizationId), eq(P.establishmentId, establishmentId)))
-  ).filter((p) => p.id !== input.id);
-  const clash = others.find((p) => p.name.toLowerCase() === name.toLowerCase());
-  if (clash) throw new SalesSettingsError(`Le service « ${name} » existe déjà pour cet établissement.`);
-  const overlap = others.find((p) => periodsOverlap({ start, end }, { start: p.startTime, end: p.endTime }));
-  if (overlap)
-    throw new SalesSettingsError(`Chevauchement avec « ${overlap.name} » (${overlap.startTime}–${overlap.endTime}).`);
   return dbx.transaction(async (tx) => {
+    // Deux personnes au même instant (C07-047) : l'une après l'autre, sinon deux services se chevauchent.
+    await tx
+      .select({ id: schema.establishments.id })
+      .from(schema.establishments)
+      .where(
+        and(
+          eq(schema.establishments.id, establishmentId),
+          eq(schema.establishments.organizationId, ctx.organizationId),
+        ),
+      )
+      .for("no key update");
+    const others = (
+      await tx
+        .select()
+        .from(P)
+        .where(and(eq(P.organizationId, ctx.organizationId), eq(P.establishmentId, establishmentId)))
+    ).filter((p) => p.id !== input.id);
+    const clash = others.find((p) => p.name.toLowerCase() === name.toLowerCase());
+    if (clash) throw new SalesSettingsError(`Le service « ${name} » existe déjà pour cet établissement.`);
+    const overlap = others.find((p) => periodsOverlap({ start, end }, { start: p.startTime, end: p.endTime }));
+    if (overlap)
+      throw new SalesSettingsError(`Chevauchement avec « ${overlap.name} » (${overlap.startTime}–${overlap.endTime}).`);
     if (input.id) {
       const [before] = await tx
         .select()

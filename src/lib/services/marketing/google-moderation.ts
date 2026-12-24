@@ -98,7 +98,10 @@ export async function recheckPublished(
   if (!replies.length && !posts.length) return out;
   if (!isConnected(await orgConnection(organizationId, dbx))) return out;
   const token = await accessToken(organizationId, dbx, f, now);
-  /** Une fiche changée depuis la publication n'est plus lisible avec ce choix : rien à relire. */
+  /**
+   * Une fiche changée depuis la publication n'est plus lisible avec ce choix : rien à relire. Elle repasse en fin de file,
+   * sinon ces anciennes publications prendraient toutes les places (RECHECK_MAX) et les nouvelles ne seraient jamais relues.
+   */
   const locations = new Map<string, string | null>();
   const sameListing = async (establishmentId: string, name: string) => {
     if (!locations.has(establishmentId))
@@ -117,7 +120,13 @@ export async function recheckPublished(
   };
 
   for (const { p, name, replyText } of replies) {
-    if (!(await sameListing(p.establishmentId, name!))) continue;
+    if (!(await sameListing(p.establishmentId, name!))) {
+      await dbx
+        .update(R)
+        .set({ updatedAt: now })
+        .where(and(eq(R.id, p.id), eq(R.status, "published")));
+      continue;
+    }
     out.checked++;
     try {
       const st = replyStateOf(await getReview(token, name!, f));
@@ -176,7 +185,13 @@ export async function recheckPublished(
   }
 
   for (const p of posts) {
-    if (!(await sameListing(p.establishmentId, p.googleName!))) continue;
+    if (!(await sameListing(p.establishmentId, p.googleName!))) {
+      await dbx
+        .update(G)
+        .set({ updatedAt: now })
+        .where(and(eq(G.id, p.id), eq(G.status, "publie")));
+      continue;
+    }
     out.checked++;
     let state: string | null = p.googleState,
       searchUrl = p.searchUrl;

@@ -66,6 +66,17 @@ export function defaultFetcher(): GoogleFetcher {
 
 /* ───────── Appels aux API ───────── */
 
+/**
+ * Jetons d'accès refusés par Google (401) avant leur date de fin : accès retiré ou jeton annulé. Le prochain appel demande un
+ * nouveau jeton au lieu de réutiliser celui-ci jusqu'à une heure. En mémoire seulement, partagé par les paquets de Next.js.
+ */
+const refusedTokens = ((globalThis as { __altairGoogleRefused?: Set<string> }).__altairGoogleRefused ??= new Set());
+export const isTokenRefused = (token: string) => refusedTokens.has(token);
+function markTokenRefused(token: string) {
+  if (refusedTokens.size >= 200) refusedTokens.clear();
+  refusedTokens.add(token);
+}
+
 /** Message d'erreur selon le code HTTP (et le corps de l'erreur Google, sans rien recopier d'autre que des codes). */
 export function classifyError(status: number, body: string): GoogleError {
   let reason = "",
@@ -78,7 +89,8 @@ export function classifyError(status: number, body: string): GoogleError {
   } catch {
     /* corps non JSON */
   }
-  if (status === 401) return new GoogleError("Jeton d'accès Google refusé.", 401, true);
+  if (status === 401)
+    return new GoogleError("Google a refusé l'accès : ALTAIR le renouvelle au prochain essai.", 401, true);
   if (status === 403) {
     // Débit dépassé (passager) : à distinguer d'une API fermée, sinon une réponse prévue échouait pour de bon.
     if (/RATE_LIMIT|rateLimitExceeded/i.test(reason) && !/limit 0\b/i.test(message))
@@ -131,11 +143,13 @@ export async function call(
   } catch {
     throw new GoogleError("Google injoignable depuis le serveur ALTAIR (réseau).", null, true);
   }
+  if (res.status === 401) markTokenRefused(token);
   if (res.status < 200 || res.status >= 300) throw classifyError(res.status, text);
   try {
     return (text ? JSON.parse(text) : {}) as Record<string, unknown>;
   } catch {
-    throw new GoogleError("Réponse illisible de Google.");
+    // Acceptée mais illisible : l'effet chez Google est inconnu, à revérifier comme après une coupure.
+    throw new GoogleError("Réponse illisible de Google.", null, true);
   }
 }
 
