@@ -1030,7 +1030,9 @@ export const pushSubscriptions = pgTable(
     createdAt: createdAt(),
   },
   (t) => [
-    uniqueIndex("push_subscriptions_endpoint_uq").on(t.endpoint),
+    // Un appareil par société : le téléphone d'une personne reçoit les alertes de toutes ses sociétés (K-901).
+    uniqueIndex("push_subscriptions_org_endpoint_uq").on(t.organizationId, t.endpoint),
+    index("push_subscriptions_endpoint_idx").on(t.endpoint),
     index("push_subscriptions_user_idx").on(t.organizationId, t.userId),
   ],
 );

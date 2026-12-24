@@ -136,6 +136,20 @@ describe("appareils connectés", () => {
     await disconnectDevices(client.userId, phone.id, null, PHONE, db, { endpoint: "https://push.test/ici", id: null });
     const left = await db.select().from(schema.pushSubscriptions);
     expect(left.map((p) => p.endpoint).sort()).toEqual(["https://push.test/ici", "https://push.test/voisin"]);
+    // Appareil connu par sa seule ligne (application des stores) : gardé dans toutes les sociétés de la personne (v0.935).
+    const here = left.find((p) => p.userId === client.userId)!;
+    await db
+      .insert(schema.pushSubscriptions)
+      .values([
+        push(client.userId, admin.org.id, "https://push.test/ici"),
+        push(client.userId, admin.org.id, "https://push.test/perdu"),
+      ]);
+    await disconnectDevices(client.userId, phone.id, null, PHONE, db, { endpoint: null, id: here.id });
+    const mine = await db
+      .select()
+      .from(schema.pushSubscriptions)
+      .where(eq(schema.pushSubscriptions.userId, client.userId));
+    expect(mine.map((p) => p.endpoint)).toEqual(["https://push.test/ici", "https://push.test/ici"]);
   });
 
   it("oublier : refusé tant que l'appareil est connecté, puis accepté", async () => {
