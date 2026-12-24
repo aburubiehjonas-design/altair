@@ -566,6 +566,9 @@ export function readMarkupTable(text: string): ImportTable[] {
 
 /* ───────────── PDF ───────────── */
 
+/** Textes comparés deux à deux au plus : 200 pages de 1 000 textes passent. */
+const MAX_PDF_PAIRS = 200_000_000;
+
 /**
  * Tableau d'un PDF, d'après la position des textes : l'en-tête donne le début de chaque colonne, chaque texte va dans la
  * colonne qui commence juste avant lui. Une ligne commence à chaque date de la première colonne ; un texte plus proche
@@ -576,12 +579,23 @@ export function tableFromPdfItems(pages: { str: string; x: number; y: number }[]
   let labels: string[] = [];
   const out: string[][] = [];
   const titles: string[][] = [];
+  let room = MAX_PDF_PAIRS;
   for (const page of pages) {
     const items = page.filter((i) => i.str.trim());
+    // Document qui n'est pas un registre (des dizaines de milliers de textes par page) : gardé tel quel.
+    room -= items.length ** 2;
+    if (room < 0) return [];
     const lines = new Map<number, typeof items>();
     for (const it of items) {
-      const y = [...lines.keys()].find((k) => Math.abs(k - it.y) <= 3) ?? it.y;
-      lines.set(y, [...(lines.get(y) ?? []), it]);
+      let y = it.y;
+      for (const k of lines.keys())
+        if (Math.abs(k - it.y) <= 3) {
+          y = k;
+          break;
+        }
+      const line = lines.get(y);
+      if (line) line.push(it);
+      else lines.set(y, [it]);
     }
     const ordered = [...lines.entries()].sort((a, b) => b[0] - a[0]);
     let top = Infinity;

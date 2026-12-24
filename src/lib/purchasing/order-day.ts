@@ -180,7 +180,8 @@ export function itemNeed(input: {
 
 /**
  * Chiffre d'affaires attendu par jour de la semaine : moyenne des jours de même nom de la fenêtre qui ont eu des ventes.
- * Un jour de la semaine sans aucune vente sur la fenêtre (fermeture habituelle) compte pour 0.
+ * Un jour de la semaine sans aucune vente sur la fenêtre (fermeture habituelle) compte pour 0. Un jour vendu une seule fois
+ * quand les autres l'ont été au moins trois est une ouverture exceptionnelle (C19-156) : on ne commande pas pour lui.
  */
 export function weekdayRevenue(history: readonly { date: string; amountHt: string }[]): Map<number, D> {
   const sums = new Map<number, { s: D; n: number }>();
@@ -191,7 +192,8 @@ export function weekdayRevenue(history: readonly { date: string; amountHt: strin
     cur.n += 1;
     sums.set(w, cur);
   }
-  return new Map([...sums].map(([w, x]) => [w, x.n ? x.s.div(x.n) : new D(0)]));
+  const most = Math.max(0, ...[...sums.values()].map((x) => x.n));
+  return new Map([...sums].map(([w, x]) => [w, x.n === 1 && most >= 3 ? new D(0) : x.s.div(x.n)]));
 }
 
 /**

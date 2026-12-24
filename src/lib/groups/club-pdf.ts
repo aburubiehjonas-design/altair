@@ -39,6 +39,9 @@ export const SHEET_FIELDS = [
 ] as const satisfies readonly (keyof ClubGroup)[];
 export type ClubSheet = Partial<Pick<ClubGroup, (typeof SHEET_FIELDS)[number]>>;
 
+/** Une ligne de la fiche tient en une centaine de signes. */
+const MAX_LINE = 1000;
+
 /** Regroupe les mots en lignes (même hauteur à 2 points près), de haut en bas puis de gauche à droite. */
 export function sheetLines(items: SheetItem[]): SheetLine[] {
   const sorted = items.filter((i) => i.s.trim()).sort((a, b) => b.y - a.y || a.x - b.x);
@@ -54,7 +57,8 @@ export function sheetLines(items: SheetItem[]): SheetLine[] {
       .map((i) => i.s)
       .join(" ")
       .replace(/\s+/g, " ")
-      .trim();
+      .trim()
+      .slice(0, MAX_LINE);
   }
   return lines;
 }
