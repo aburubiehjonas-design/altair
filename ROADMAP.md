@@ -1,9 +1,11 @@
 # Feuille de route
 
+**24/12/2026 (v0.942)** : HACCP, audit 360° : plus de fausse alerte « relevés incomplets », écarts ouverts à tort clos d'un geste.
 **23/12/2026 (v0.935)** : notifications : un même téléphone reçoit les alertes de toutes les sociétés de la personne.
 **23/12/2026 (v0.930)** : appli Planning (Mon espace) : s'ouvre sans réseau sur le planning gardé, tient en très grand texte.
 **23/12/2026 (v0.924)** : AltairPDF : images, formulaires, notes, annuler et rétablir, PDF vers Excel, lecture d'un PDF ; une ligne corrigée quitte vraiment le fichier.
 **23/12/2026 (v0.920)** : Administration ALTAIR : page Coûts (serveur, domaine, applications, IA), consommation par restaurant, incidents du site gardés un an et signalés dans la cloche.
+**23/12/2026 (v0.939)** : Google : une photo plus utilisée reste visible tant qu'elle est sur la fiche, raison d'un envoi raté écrite sous la photo.
 **23/12/2026 (v0.918)** : AltairPDF, « Caviarder » lit les images des pages qui ont aussi du texte et retire notes cachées et calques éteints (contre-audit du chantier 20).
 
 **23/12/2026 (v0.927)** : HACCP, audit 360°, lot 1 : journée de service de 5 h à 5 h, écarts clos avec la saisie annulée, réceptions corrigées sans doublon, poissons et viande hachée reconnus, historiques lisibles au téléphone.

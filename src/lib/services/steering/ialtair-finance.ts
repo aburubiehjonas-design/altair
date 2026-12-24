@@ -18,14 +18,17 @@ import { hasPermission } from "@/lib/auth/permissions";
 import { pluriel } from "@/lib/format/pluriel";
 import { addDaysIso, monthOf } from "@/lib/reports/period";
 import { JOURS_FR, lirePeriode, nomJour, periodeTexte, rangJour, type PeriodeLue } from "@/lib/ialtair/periode";
+import { canalDemande, paiementDemande } from "@/lib/ialtair/precision";
 import { monthPace } from "@/lib/ialtair/regles";
-import { chiffre, evolution, minuscule, valeur, type Chiffre } from "@/lib/ialtair/reponse";
+import { normaliser } from "@/lib/ialtair/texte";
+import { avertissements, chiffre, evolution, minuscule, valeur, type Chiffre } from "@/lib/ialtair/reponse";
 import { listSalesTotals } from "@/lib/services/finance/sales";
 import { profitability } from "@/lib/services/finance/forecast";
 import { calendarForecast } from "@/lib/services/finance/forecast-calendar";
+import { getProfitBreakdown } from "@/lib/services/finance/profit";
 import { budgetVsActual } from "@/lib/services/finance/budget";
 import { payableTotals, payables } from "@/lib/services/finance/payables";
-import { treasury } from "@/lib/services/finance/bank";
+import { cashPosition } from "@/lib/services/finance/cash-position";
 import { laborAlertThresholds } from "@/lib/services/team/payroll-cost";
 import { getOperatingResult, getSalesMetrics } from "@/lib/services/steering/reporting";
 import {
@@ -263,14 +266,21 @@ export const ventesDetail: Reponseur = async (d) => {
   // « Non renseigné » n'est pas un service : il ne peut pas être « le plus fort ».
   const connues = rows.filter((r) => r.label !== NOT_PROVIDED && r.label !== UNCLASSIFIED);
   const tete = [...connues].sort((a, b) => toDecimal(b.ht.value!).comparedTo(toDecimal(a.ht.value!)))[0];
+  // Un canal nommé (« à emporter ») reçoit son montant, pas celui du canal le plus fort.
+  const canal = choix.nom === "canal" ? canalDemande(d.texte) : null;
+  const duCanal = canal ? connues.find((r) => canal.libelle.test(normaliser(r.label))) : undefined;
   const couvre = choix.b.coverage.value === null ? new D(0) : toDecimal(choix.b.coverage.value);
   return blocChiffres("ventes_detail", d, p, {
     titre: `Ventes par ${choix.nom}`,
-    texte: tete
-      ? `Le plus fort : ${tete.label}, ${valeur(tete.ht)} HT, soit ${valeur(tete.sharePct)} du CA.`
-      : `Vos ventes importées ne donnent pas le détail par ${choix.nom}.`,
+    texte: canal
+      ? duCanal
+        ? `${duCanal.label} : ${valeur(duCanal.ht)} HT, soit ${valeur(duCanal.sharePct)} du CA.`
+        : `Aucune vente « ${canal.dit} » n'est connue sur cette période.`
+      : tete
+        ? `Le plus fort : ${tete.label}, ${valeur(tete.ht)} HT, soit ${valeur(tete.sharePct)} du CA.`
+        : `Vos ventes importées ne donnent pas le détail par ${choix.nom}.`,
     chiffres: [],
-    certitude: tete ? (couvre.gte(90) ? "sure" : "partielle") : "absente",
+    certitude: canal && !duCanal ? "absente" : tete ? (couvre.gte(90) ? "sure" : "partielle") : "absente",
     sources: tete ? tete.ht.sources : [],
     ...(rows.length
       ? {
@@ -351,13 +361,29 @@ export const paiements: Reponseur = async (d) => {
   const rows = m.paymentSplit.filter((r) => r.ttc.value !== null);
   const connu = rows.length > 0 && m.paymentCoverage.value !== null;
   const tete = [...rows].sort((a, b) => toDecimal(b.ttc.value!).comparedTo(toDecimal(a.ttc.value!)))[0];
+  // Un moyen nommé reçoit son montant, pas celui du moyen le plus utilisé.
+  const voulu = paiementDemande(d.texte);
+  const trouves = voulu ? rows.filter((r) => voulu.libelle.test(normaliser(r.method))) : [];
+  const mixte = voulu ? rows.find((r) => /mixte/.test(normaliser(r.method))) : undefined;
+  const montant = Money.sum(trouves.map((r) => Money.of(r.ttc.value!)));
   return blocChiffres("paiements", d, p, {
     texte:
-      connu && tete
-        ? `Moyen le plus utilisé : ${tete.method}, ${valeur(tete.ttc)} TTC (${valeur(tete.sharePct)}).`
-        : "Vos ventes importées ne disent pas comment les clients ont payé.",
+      connu && voulu
+        ? trouves.length
+          ? `${formatEUR(montant)} TTC en ${voulu.dit}${trouves.length === 1 ? `, soit ${valeur(trouves[0]!.sharePct)} des encaissements` : ""}.`
+          : `Aucun encaissement en ${voulu.dit} n'est connu sur cette période.`
+        : connu && tete
+          ? `Moyen le plus utilisé : ${tete.method}, ${valeur(tete.ttc)} TTC (${valeur(tete.sharePct)}).`
+          : "Vos ventes importées ne disent pas comment les clients ont payé.",
     chiffres: [],
-    certitude: connu ? "sure" : "absente",
+    certitude: !connu || (voulu && !trouves.length) ? "absente" : mixte ? "partielle" : "sure",
+    ...(mixte
+      ? {
+          aSavoir: [
+            `${valeur(mixte.ttc)} sont notés « ${mixte.method} » par la caisse : la part en ${voulu!.dit} n'y est pas connue.`,
+          ],
+        }
+      : {}),
     sources: tete?.ttc.sources ?? [],
     ...(connu
       ? {
@@ -506,7 +532,27 @@ export const marge: Reponseur = async (d) => {
   });
 };
 
+/** Impôt sur les bénéfices : l'estimation de la page Bénéfice, société par société. La TVA et la CFE n'y sont pas. */
+async function impot(d: Demande, p: PeriodeLue) {
+  const { total } = await getProfitBreakdown(d.ctx, d.ids, p.period, { granularity: "month", compare: "none" });
+  const { tax, profitBeforeTax } = total.line;
+  return blocChiffres("resultat", d, p, {
+    titre: "Impôt sur les bénéfices estimé",
+    texte: absent(tax)
+      ? "Je ne peux pas estimer l'impôt sur les bénéfices : il manque des ventes ou des charges."
+      : `Environ ${valeur(tax)} d'impôt sur les bénéfices, pour un bénéfice estimé de ${valeur(profitBeforeTax)}.`,
+    chiffres: absent(tax) ? [] : [{ figure: tax }, { figure: profitBeforeTax }],
+    certitude: absent(tax) ? "absente" : "partielle",
+    aSavoir: [
+      ...avertissements([tax], 2),
+      "La TVA et les autres taxes n'y sont pas. Le montant à payer est celui de votre expert-comptable.",
+    ],
+    liens: [lienPeriode(d, "/finance/benefice", "Voir le bénéfice", p)],
+  });
+}
+
 export const resultat: Reponseur = async (d) => {
+  if (/(?<= |^)impots?(?= |$)/.test(d.texte)) return impot(d, periodeDe(d, "resultat"));
   const p = periodeDe(d, "resultat");
   const { r, avant, c, k } = await resultats(d, p);
   const connu = !absent(r.operatingResult) && !absent(r.revenueHt);
@@ -574,13 +620,17 @@ export const charges: Reponseur = async (d) => {
 /* ───────── Banque et factures ───────── */
 
 export const tresorerie: Reponseur = async (d) => {
-  const lus = await Promise.all(d.sites.map(async (s) => ({ s, t: await treasury(d.ctx, s.id, d.today, 30) })));
-  const connus = lus.flatMap(({ s, t }) => (t.hasData ? [{ s, t }] : []));
+  // La position de la page Trésorerie : Pennylane d'abord, relevés importés en secours.
+  const lus = await Promise.all(d.sites.map(async (s) => ({ s, t: await cashPosition(d.ctx, s.id, d.today, 30) })));
+  const connus = lus.filter(({ t }) => t.figures.balance.value !== null);
   if (!connus.length)
     return blocChiffres("tresorerie", d, null, {
-      texte: "Aucun compte bancaire n'est relié : je ne connais pas votre solde.",
+      texte: lus.some(({ t }) => t.connected)
+        ? "Pennylane est relié, mais il ne me donne aucun solde bancaire."
+        : "Aucun compte bancaire n'est relié : je ne connais pas votre solde.",
       chiffres: [],
       certitude: "absente",
+      aSavoir: avertissements(lus.map(({ t }) => t.figures.balance)),
       liens: [{ href: "/banque", label: "Relier la banque" }],
     });
   const seul = connus.length === 1 ? connus[0]! : null;
@@ -612,9 +662,10 @@ export const tresorerie: Reponseur = async (d) => {
     chiffres: [{ figure: solde }, { figure: fin }],
     ...(manquants ? { certitude: "partielle" as const } : {}),
     aSavoir: [
-      ...(manquants ? [`${pluriel(manquants, "établissement")} sans compte bancaire relié.`] : []),
+      ...(manquants ? [`${pluriel(manquants, "établissement")} sans solde bancaire connu.`] : []),
       ...solde.warnings.slice(0, 2),
-      `La prévision compte les factures à payer et les mouvements prévus. ${connus[0]!.t.salesNote ?? ""}`.trim(),
+      "La prévision compte les factures à payer et à encaisser, les mouvements prévus, la TVA estimée, les ventes attendues et les sorties habituelles.",
+      ...fin.warnings.slice(0, 2),
     ],
     liens: [lienSite(d, "/banque/previsions", "Voir la prévision"), lienSite(d, "/banque", "Voir la banque")],
   });
@@ -748,12 +799,14 @@ export const objectif: Reponseur = async (d) => {
     daysInMonth: b.daysInMonth,
   });
   const cible = Money.of(l.target);
+  // Le budget compte la journée en cours, les autres réponses s'arrêtent à hier : l'écart est expliqué ici.
+  const jusquA = mois === d.today.slice(0, 7) ? ", journée d'aujourd'hui comprise" : "";
   return blocChiffres("objectif", d, lue, {
     texte: absent(l.actual)
       ? `Objectif : ${formatEUR(cible)} HT. Aucune vente n'est encore importée ce mois-ci.`
       : rythme
-        ? `${valeur(l.actual)} HT réalisés sur ${formatEUR(cible)}. Il reste ${formatEUR(rythme.remaining)}, soit ${formatEUR(rythme.perDay)} par jour pendant ${pluriel(rythme.daysLeft, "jour")}.`
-        : `${valeur(l.actual)} HT réalisés pour un objectif de ${formatEUR(cible)}.`,
+        ? `${valeur(l.actual)} HT réalisés sur ${formatEUR(cible)}${jusquA}. Il reste ${formatEUR(rythme.remaining)}, soit ${formatEUR(rythme.perDay)} par jour pendant ${pluriel(rythme.daysLeft, "jour")}.`
+        : `${valeur(l.actual)} HT réalisés pour un objectif de ${formatEUR(cible)}${jusquA}.`,
     points: l.attainment
       ? [
           b.elapsed >= b.daysInMonth

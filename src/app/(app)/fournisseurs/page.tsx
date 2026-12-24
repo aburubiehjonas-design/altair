@@ -184,7 +184,7 @@ export default async function SuppliersPage({
       {view === "panel" && (
         <form
           method="get"
-          className="mb-5 flex flex-wrap items-center gap-3"
+          className="flex flex-wrap items-center gap-x-3 sm:mb-5"
           role="search"
           aria-label="Rechercher un fournisseur"
         >

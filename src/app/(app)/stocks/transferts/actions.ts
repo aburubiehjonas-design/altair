@@ -1,4 +1,5 @@
 "use server";
+import { uneSeuleFois } from "@/lib/web/une-seule-fois";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { ZodError } from "zod";
@@ -24,29 +25,31 @@ function toError(e: unknown): TransferState {
 export async function createTransferAction(_p: TransferState, f: FormData): Promise<TransferState> {
   f = asForm(f);
   const s = await requirePage("stock.manage");
-  let id: string;
-  try {
-    const items = f.getAll("itemId").map(String),
-      qty = f.getAll("quantity").map(String),
-      units = f.getAll("unit").map(String);
-    const lines = items
-      .map((itemId, i) => ({ itemId, quantity: qty[i] ?? "", unit: units[i] ?? "" }))
-      .filter((l) => l.itemId && l.quantity.trim());
-    id = (
-      await createTransfer(s.ctx, {
-        fromEstablishmentId: String(f.get("fromEstablishmentId") ?? ""),
-        toEstablishmentId: String(f.get("toEstablishmentId") ?? ""),
-        transferDate: String(f.get("transferDate") ?? ""),
-        comment: String(f.get("comment") ?? ""),
-        allowBeyondStock: f.get("allowBeyondStock") === "on",
-        lines,
-      })
-    ).id;
-  } catch (e) {
-    return toError(e);
-  }
-  revalidatePath("/stocks", "layout");
-  redirect(`/stocks/transferts/${id}?cree=1`);
+  return uneSeuleFois(f, s.ctx.userId, async () => {
+    let id: string;
+    try {
+      const items = f.getAll("itemId").map(String),
+        qty = f.getAll("quantity").map(String),
+        units = f.getAll("unit").map(String);
+      const lines = items
+        .map((itemId, i) => ({ itemId, quantity: qty[i] ?? "", unit: units[i] ?? "" }))
+        .filter((l) => l.itemId && l.quantity.trim());
+      id = (
+        await createTransfer(s.ctx, {
+          fromEstablishmentId: String(f.get("fromEstablishmentId") ?? ""),
+          toEstablishmentId: String(f.get("toEstablishmentId") ?? ""),
+          transferDate: String(f.get("transferDate") ?? ""),
+          comment: String(f.get("comment") ?? ""),
+          allowBeyondStock: f.get("allowBeyondStock") === "on",
+          lines,
+        })
+      ).id;
+    } catch (e) {
+      return toError(e);
+    }
+    revalidatePath("/stocks", "layout");
+    redirect(`/stocks/transferts/${id}?cree=1`);
+  });
 }
 
 export async function cancelTransferAction(_p: TransferState, f: FormData): Promise<TransferState> {

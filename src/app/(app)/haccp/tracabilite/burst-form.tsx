@@ -10,11 +10,13 @@ import { Alert } from "@/components/ui/primitives";
 import { LABEL_PHOTO, shrinkPhoto as shrink } from "@/lib/web/shrink-photo";
 import { askConfirm } from "@/components/ui/confirm-dialog";
 import { pluriel } from "@/lib/format/pluriel";
+import { heureParis } from "@/lib/format/heure-paris";
+import { dropBurstPhoto, keepBurstPhoto, readBurstPhotos } from "@/lib/haccp/burst-photos";
 
 /** Photos gardées dans le navigateur avant l'enregistrement : au-delà, le téléphone risque de manquer de mémoire. */
 export const MAX_BURST = 40;
 /** `cle` : même clé à chaque essai de la même photo, le serveur ne l'enregistre jamais deux fois. */
-type Shot = { blob: Blob; url: string; cle: string };
+type Shot = { blob: Blob; url: string; cle: string; at: number; kept: boolean };
 
 const camera = (
   <svg viewBox="0 0 24 24" className="h-8 w-8" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden>
@@ -48,11 +50,30 @@ export function BurstForm({
     shotsRef.current = shots;
   }, [shots]);
   const full = shots.length >= MAX_BURST;
+  // Tour 8 : photos prises puis perdues (appareil photo qui vide la mémoire, onglet touché) : elles reviennent 3 heures.
+  const [resumed, setResumed] = useState<{ n: number; at: number } | null>(null);
+  useEffect(() => {
+    let gone = false;
+    void readBurstPhotos(establishmentId).then((l) => {
+      if (gone || !l.length) return;
+      setShots((p) => {
+        const here = new Set(p.map((x) => x.cle));
+        const back = l
+          .filter((x) => !here.has(x.cle))
+          .map((x) => ({ blob: x.blob, url: URL.createObjectURL(x.blob), cle: x.cle, at: x.at, kept: true }));
+        return [...back, ...p].slice(0, MAX_BURST);
+      });
+      setResumed({ n: l.length, at: l[0]!.at });
+    });
+    return () => {
+      gone = true;
+    };
+  }, [establishmentId]);
 
-  // Photos pas encore enregistrées : on prévient avant de quitter la page, et on libère la mémoire en partant.
+  // Photos que l'appareil n'a pas pu garder : on prévient avant de quitter la page, et on libère la mémoire en partant.
   useEffect(() => {
     const warn = (e: BeforeUnloadEvent) => {
-      if (shotsRef.current.length) e.preventDefault();
+      if (shotsRef.current.some((s) => !s.kept)) e.preventDefault();
     };
     window.addEventListener("beforeunload", warn);
     return () => {
@@ -72,18 +93,25 @@ export function BurstForm({
     setSaved(0);
     for (const f of list) {
       const blob = await shrink(f, LABEL_PHOTO);
-      const shot = { blob, url: URL.createObjectURL(blob), cle: crypto.randomUUID() };
+      const cle = crypto.randomUUID(),
+        at = Date.now();
+      const kept = await keepBurstPhoto({ cle, establishmentId, at, blob });
+      const shot = { blob, url: URL.createObjectURL(blob), cle, at, kept };
       setShots((p) => [...p, shot]); // chaque photo apparaît dès qu'elle est prête
     }
     setPreparing(false);
   };
-  const remove = (url: string) =>
+  const remove = ({ url, cle }: Shot) => {
+    void dropBurstPhoto(cle);
     setShots((p) => {
       URL.revokeObjectURL(url);
       return p.filter((s) => s.url !== url);
     });
+  };
   const clear = async () => {
     if (!(await askConfirm(`Retirer les ${shots.length} photos ? Rien n'a encore été enregistré.`))) return;
+    setResumed(null);
+    for (const s of shots) void dropBurstPhoto(s.cle);
     setShots((p) => {
       for (const s of p) URL.revokeObjectURL(s.url);
       return [];
@@ -109,14 +137,19 @@ export function BurstForm({
       );
       if (r.status !== "success") {
         // Refus du serveur (et non coupure) : le prochain essai est un nouvel envoi.
-        if (r.message !== MESSAGE_COUPURE)
-          setShots((all) => all.map((x) => (x.url === s.url ? { ...x, cle: crypto.randomUUID() } : x)));
+        if (r.message !== MESSAGE_COUPURE) {
+          const cle = crypto.randomUUID();
+          void dropBurstPhoto(s.cle);
+          void keepBurstPhoto({ cle, establishmentId, at: s.at, blob: s.blob });
+          setShots((all) => all.map((x) => (x.url === s.url ? { ...x, cle } : x)));
+        }
         setError(r.message ?? "Enregistrement impossible.");
         break;
       }
       n++;
-      remove(s.url);
+      remove(s);
     }
+    if (n) setResumed(null);
     setSaved(n);
     setSaving(false);
     if (n) router.refresh();
@@ -191,6 +224,16 @@ export function BurstForm({
 
       {shots.length > 0 && (
         <div className="space-y-3">
+          {resumed && (
+            <p
+              role="status"
+              data-burst-reprise
+              className="rounded-xl border border-border bg-accent-soft px-4 py-3 text-sm text-fg"
+            >
+              Série commencée à {heureParis(resumed.at)}&nbsp;: {pluriel(resumed.n, "photo reprise", "photos reprises")}
+              , pas encore {resumed.n > 1 ? "enregistrées" : "enregistrée"}.
+            </p>
+          )}
           <div className="flex items-center justify-between gap-2">
             <p className="text-sm font-semibold text-fg" aria-live="polite">
               {shots.length} photo{shots.length > 1 ? "s" : ""} à enregistrer
@@ -227,7 +270,7 @@ export function BurstForm({
                 </a>
                 <button
                   type="button"
-                  onClick={() => remove(s.url)}
+                  onClick={() => remove(s)}
                   disabled={saving}
                   aria-label={`Retirer la photo ${i + 1}`}
                   className="absolute -right-3 -top-3 grid h-11 w-11 place-items-center touch-manipulation disabled:opacity-50"

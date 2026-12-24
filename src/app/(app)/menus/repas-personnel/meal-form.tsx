@@ -45,7 +45,7 @@ export function MealForm({
   mealValue: string | null;
   initialRecipeId?: string;
 }) {
-  const [s, a, p] = useActionState(sansCoupure(recordStaffMealAction), idle);
+  const [s, a, p] = useActionState(sansCoupure(recordStaffMealAction, { uneFois: true }), idle);
   const aSubmit = useKeptSubmit(s, a);
   const ref = useRef<HTMLFormElement>(null);
   const [recipeId, setRecipeId] = useState(initialRecipeId);

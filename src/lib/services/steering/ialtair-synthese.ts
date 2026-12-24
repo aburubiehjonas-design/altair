@@ -14,7 +14,7 @@ import { chiffre, evolution, minuscule, valeur, type Bloc, type Chiffre, type Co
 import { INTENTION, type IntentionId } from "@/lib/ialtair/intentions";
 import { dailyActuals } from "@/lib/services/finance/forecast";
 import { payableTotals, payables } from "@/lib/services/finance/payables";
-import { treasury } from "@/lib/services/finance/bank";
+import { cashPosition } from "@/lib/services/finance/cash-position";
 import { priceRiseAlerts } from "@/lib/services/purchasing/price-rise-alerts";
 import { pendingCredits } from "@/lib/services/purchasing/order-control";
 import { menuEngineering } from "@/lib/services/purchasing/menu-engineering";
@@ -192,8 +192,8 @@ export async function anomalies(d: DemandeVue): Promise<Bloc> {
       if (!ouvert(d, "/banque", "bank.view")) return [];
       const out: Constat[] = [];
       for (const s of sites) {
-        const t = await treasury(d.ctx, s.id, d.today, 30);
-        if (!t.hasData) continue;
+        const t = await cashPosition(d.ctx, s.id, d.today, 30);
+        if (t.figures.balance.value === null) continue;
         const nom = seul ? "" : `${s.name} : `;
         if (t.figures.balance.value?.startsWith("-"))
           out.push({

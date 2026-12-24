@@ -1,4 +1,5 @@
 "use server";
+import { uneSeuleFois } from "@/lib/web/une-seule-fois";
 import { revalidatePath } from "next/cache";
 import { ZodError } from "zod";
 import { requirePage } from "@/lib/auth/session";
@@ -21,28 +22,30 @@ const str = (f: FormData, k: string) => String(f.get(k) ?? "");
 export async function recordStaffMealAction(_p: FormState, f: FormData): Promise<FormState> {
   f = asForm(f);
   const s = await requirePage("stock.manage");
-  try {
-    const r = await recordStaffMeals(s.ctx, {
-      establishmentId: str(f, "establishmentId"),
-      mealDate: str(f, "mealDate"),
-      service: str(f, "service"),
-      employeeIds: f.getAll("employeeId").map(String),
-      beneficiaryName: str(f, "beneficiaryName"),
-      recipeId: str(f, "recipeId"),
-      portions: str(f, "portions"),
-      pricing: str(f, "pricing") as "offert",
-      amountPaid: str(f, "amountPaid"),
-      comment: str(f, "comment"),
-    });
-    revalidatePath("/menus/repas-personnel");
-    const paid = r.paid.isZero() ? "offert" : `${formatEUR(r.paid)} payé${r.count > 1 ? "s par chacun" : ""}`;
-    return {
-      status: "success",
-      message: `${r.count} repas enregistré${r.count > 1 ? "s" : ""} (${paid}${r.totalCost ? ` · coût matière ${formatEUR(r.totalCost)} par repas` : " · coût matière inconnu"}).`,
-    };
-  } catch (e) {
-    return toError(e);
-  }
+  return uneSeuleFois(f, s.ctx.userId, async () => {
+    try {
+      const r = await recordStaffMeals(s.ctx, {
+        establishmentId: str(f, "establishmentId"),
+        mealDate: str(f, "mealDate"),
+        service: str(f, "service"),
+        employeeIds: f.getAll("employeeId").map(String),
+        beneficiaryName: str(f, "beneficiaryName"),
+        recipeId: str(f, "recipeId"),
+        portions: str(f, "portions"),
+        pricing: str(f, "pricing") as "offert",
+        amountPaid: str(f, "amountPaid"),
+        comment: str(f, "comment"),
+      });
+      revalidatePath("/menus/repas-personnel");
+      const paid = r.paid.isZero() ? "offert" : `${formatEUR(r.paid)} payé${r.count > 1 ? "s par chacun" : ""}`;
+      return {
+        status: "success",
+        message: `${r.count} repas enregistré${r.count > 1 ? "s" : ""} (${paid}${r.totalCost ? ` · coût matière ${formatEUR(r.totalCost)} par repas` : " · coût matière inconnu"}).`,
+      };
+    } catch (e) {
+      return toError(e);
+    }
+  });
 }
 
 export async function cancelStaffMealAction(_p: FormState, f: FormData): Promise<FormState> {

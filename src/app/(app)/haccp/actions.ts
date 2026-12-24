@@ -722,7 +722,7 @@ export async function recordTraceQuickAction(f: FormData): Promise<FormState> {
 /** Compléter une étiquette prise en rafale : nouvel enregistrement détaillé avec la même photo, la rafale est annulée « Complétée ». */
 export async function completeTraceAction(_p: FormState, f: FormData): Promise<FormState> {
   f = asForm(f);
-  return run("haccp.record", async (ctx) => {
+  return runUneFois(f, "haccp.record", async (ctx) => {
     await completeTrace(ctx, str(f, "completeId"), {
       productLabel: str(f, "productLabel"),
       brand: str(f, "brand"),

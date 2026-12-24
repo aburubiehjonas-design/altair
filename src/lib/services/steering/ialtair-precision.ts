@@ -1,0 +1,162 @@
+/**
+ * Réponses d'IA.LTAIR à une question de ventes qui précise un produit, un endroit ou un service (« combien de vin vendu
+ * hier », « le CA de la terrasse », « hier soir »). Ce qui ne se retrouve pas dans les ventes est dit, avec le total à côté.
+ */
+import { Money, formatEUR, toDecimal, type Period } from "@/lib/finance";
+import {
+  LIGNES_MAX,
+  blocChiffres,
+  lienPeriode,
+  periodeDe,
+  references,
+  type Demande,
+} from "@/lib/services/steering/ialtair-commun";
+import { correspond } from "@/lib/ialtair/precision";
+import type { PeriodeLue } from "@/lib/ialtair/periode";
+import { chiffre, evolution, minuscule, valeur, type Bloc } from "@/lib/ialtair/reponse";
+import { normaliser } from "@/lib/ialtair/texte";
+import { salesGrouped } from "@/lib/services/finance/sales";
+import { getSalesMetrics } from "@/lib/services/steering/reporting";
+
+const SOURCES = ["Ventes importées dans ALTAIR (la caisse reste la référence)"];
+type Ligne = Awaited<ReturnType<typeof salesGrouped>>[number];
+const somme = (xs: readonly Ligne[], cle: "amountHt" | "amountTtc") => Money.sum(xs.map((x) => Money.of(x[cle])));
+
+/** « Desserts », « terrasse » : le mot n'est dans aucune vente. Le total est donné, et dit comme tel. */
+function introuvable(d: Demande, p: PeriodeLue, mot: string, total: Money | null): Bloc {
+  return blocChiffres("ca", d, p, {
+    titre: `Ventes : ${mot}`,
+    texte: total
+      ? `Je ne peux pas isoler « ${mot} » : aucune vente de la période ne porte ce nom.`
+      : "Aucune vente n'est importée sur cette période.",
+    points: total ? [`Toutes ventes confondues : ${formatEUR(total)} HT.`] : [],
+    chiffres: [],
+    certitude: "absente",
+    liens: [lienPeriode(d, "/ventes/analyse", "Analyser les ventes", p)],
+  });
+}
+
+/** Ventes d'un produit, d'une famille ou d'un endroit, nommés comme dans la caisse. */
+export async function ventesDe(d: Demande, mot: string, par: "article" | "endroit"): Promise<Bloc> {
+  const p = periodeDe(d, "ca");
+  const c = references(d, p);
+  const lire = async (period: Period) => {
+    const tout = await salesGrouped(d.ctx, d.ids, period, par);
+    return { tout, lignes: tout.filter((x) => correspond(x.nom, mot) || correspond(x.groupe, mot)) };
+  };
+  const [ici, avant] = await Promise.all([lire(p.period), lire(c.avant)]);
+  if (!ici.lignes.length) return introuvable(d, p, mot, ici.tout.length ? somme(ici.tout, "amountHt") : null);
+  const f = (lignes: Ligne[], period: Period) =>
+    chiffre({
+      key: "ialtair.ventes_filtrees",
+      label: `CA HT « ${mot} »`,
+      value: lignes.length ? somme(lignes, "amountHt").toFixed() : null,
+      unit: "EUR",
+      formula: `Somme des ventes HT dont le nom ou la famille contient « ${mot} »`,
+      sources: SOURCES,
+      period,
+      isDemo: d.isDemo,
+      reliability: "high",
+    });
+  const ca = f(ici.lignes, p.period),
+    caAvant = f(avant.lignes, c.avant);
+  const quantite = ici.lignes.every((x) => x.quantity !== null)
+    ? ici.lignes.reduce((n, x) => n.plus(toDecimal(x.quantity!)), toDecimal("0"))
+    : null;
+  const vendus = quantite
+    ? chiffre({
+        key: "ialtair.quantite_filtree",
+        label: "Quantité vendue",
+        value: quantite.toFixed(),
+        unit: "count",
+        formula: "Somme des quantités de ces ventes",
+        sources: SOURCES,
+        period: p.period,
+        isDemo: d.isDemo,
+        reliability: "high",
+      })
+    : null;
+  const parNom = new Map<string, Ligne[]>();
+  for (const x of ici.lignes) {
+    const nom = x.nom ?? x.groupe ?? "Sans nom";
+    parNom.set(nom, [...(parNom.get(nom) ?? []), x]);
+  }
+  const moins = /(?:le |les )moins/.test(d.texte);
+  const rangs = [...parNom]
+    .map(([nom, xs]) => ({ nom, xs, ht: somme(xs, "amountHt") }))
+    .sort((a, b) => (moins ? a.ht.compare(b.ht) : b.ht.compare(a.ht)) || a.nom.localeCompare(b.nom, "fr"));
+  const e = evolution(ca, caAvant, minuscule(c.avantDit));
+  const total = somme(ici.tout, "amountHt");
+  // Trouvé par sa famille, le compte est complet ; par le seul nom des produits, un vin appelé « Bordeaux » manquerait.
+  const complet = ici.lignes.every((x) => correspond(x.groupe, mot));
+  const classe = par === "article" && /(?:plus|moins|mieux|bien) (?:vend|command|demand)|se vend|marche/.test(d.texte);
+  return blocChiffres("ca", d, p, {
+    titre: `Ventes : ${mot}`,
+    texte: `${vendus && par === "article" ? `${valeur(vendus)} vendus, ` : ""}${valeur(ca)} HT, soit ${formatEUR(somme(ici.lignes, "amountTtc"))} TTC.${classe && rangs.length > 1 ? ` ${moins ? "En bas de la liste" : "En tête"} : ${rangs[0]!.nom}.` : ""}`,
+    points: [
+      ...(total.isZero()
+        ? []
+        : [
+            `C'est ${toDecimal(ca.value!).div(total.amount).times(100).toDecimalPlaces(1).toString().replace(".", ",")} % du CA HT de la période (${formatEUR(total)}).`,
+          ]),
+      ...(e ? [`Ventes ${e}.`] : []),
+    ],
+    chiffres: [
+      { figure: ca, avant: caAvant, avantDit: c.avantDit },
+      ...(vendus && par === "article" ? [{ figure: vendus }] : []),
+    ],
+    certitude: complet ? "sure" : "partielle",
+    tableau: {
+      colonnes: [par === "article" ? "Produit" : "Endroit", "Quantité", "CA HT"],
+      nombres: [1, 2],
+      lignes: rangs.slice(0, LIGNES_MAX).map(({ nom, xs, ht }) => [
+        nom,
+        xs.every((x) => x.quantity !== null)
+          ? valeur({
+              ...ca,
+              unit: "count",
+              value: xs.reduce((n, x) => n.plus(toDecimal(x.quantity!)), toDecimal("0")).toFixed(),
+            })
+          : "Donnée manquante",
+        formatEUR(ht),
+      ]),
+      ...(rangs.length > LIGNES_MAX ? { reste: `${rangs.length - LIGNES_MAX} autres lignes.` } : {}),
+    },
+    aSavoir: [
+      `Compté : les ventes dont le nom ou la famille contient « ${mot} » dans votre caisse.${complet ? "" : ` ${par === "article" ? "Un produit" : "Une table"} qui porte un autre nom n'y est pas.`}`,
+    ],
+    liens: [lienPeriode(d, "/ventes/analyse", "Analyser les ventes", p)],
+  });
+}
+
+const SERVICES = { midi: /midi|dejeuner/, soir: /soir|diner/ } as const;
+
+/** Ventes d'un seul service, tel que la page Analyse le calcule (fichier de caisse, sinon heure de la vente). */
+export async function ventesDuService(d: Demande, service: keyof typeof SERVICES): Promise<Bloc> {
+  const p = periodeDe(d, "ca");
+  const m = await getSalesMetrics(d.ctx, d.ids, p.period);
+  const rows = m.byService.rows.filter((r) => r.ht.value !== null && SERVICES[service].test(normaliser(r.label)));
+  const dit = service === "midi" ? "le midi" : "le soir";
+  const connues = m.byService.rows.flatMap((r) => (r.ht.value === null ? [] : [Money.of(r.ht.value)]));
+  if (!rows.length) return introuvable(d, p, dit, connues.length ? Money.sum(connues) : null);
+  const ca = chiffre({
+    key: `ialtair.ventes_${service}`,
+    label: `CA HT, ${dit}`,
+    value: Money.sum(rows.map((r) => Money.of(r.ht.value!))).toFixed(),
+    unit: "EUR",
+    formula: "Somme des ventes HT du service, lu dans la caisse ou déduit de l'heure de vente",
+    sources: rows[0]!.ht.sources,
+    period: p.period,
+    isDemo: d.isDemo,
+    reliability: rows[0]!.ht.reliability,
+  });
+  const couvre = m.byService.coverage.value;
+  return blocChiffres("ca", d, p, {
+    titre: `Ventes : ${dit}`,
+    texte: `${valeur(ca)} HT ${dit}, sur ${formatEUR(Money.sum(connues))} HT pour tous les services.`,
+    chiffres: [{ figure: ca }],
+    certitude: couvre !== null && toDecimal(couvre).gte(90) ? "sure" : "partielle",
+    aSavoir: m.byService.coverage.warnings.slice(0, 2),
+    liens: [lienPeriode(d, "/ventes/analyse", "Analyser les ventes", p)],
+  });
+}
