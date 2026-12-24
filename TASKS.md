@@ -1714,7 +1714,7 @@
 - [x] Tour 26 (v0.1249.4) : une vente ne paie qu'une commission de plateforme, mois clôturés et doublons protégés, ventes manquantes dites dans Masse salariale (C19-139 à 142).
 - [x] Tour 27 (v0.1278) : ventes manquantes dites dans Chiffres du comptable (C19-143).
 - [x] Tour 28 (v0.1278) : TVA d'une facture reçue deux fois déduite une seule fois, ventes manquantes dites dans Simulations (C19-144, C19-145).
-- [x] Tour 35 (v0.1409) : TVA à payer, solde dans 30 jours et « combien j'ai dépensé » dans IA.LTAIR (C19-162 à C19-164).
-- [x] Tour 36 (v0.1409) : marchandises notées en charges et frais bancaires dans IA.LTAIR (C19-165, C19-166).
+- [x] Tour 35 (v0.1368) : TVA à payer, solde dans 30 jours et « combien j'ai dépensé » dans IA.LTAIR (C19-162 à C19-164).
+- [x] Tour 36 (v0.1368) : marchandises notées en charges et frais bancaires dans IA.LTAIR (C19-165, C19-166).
 - [x] Tour 29 (v0.1335) : demandes d'avoir, stock d'un mois clôturé protégé et produit offert manquant (C19-146, C19-147).
 - [x] Tour 30 (v0.1318) : charges des jours sans vente dites dans Bénéfice et Mon argent, part des ventes sans heure (C19-148, C19-149).
