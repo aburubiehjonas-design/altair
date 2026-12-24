@@ -2093,7 +2093,7 @@ async function expireLatePosts(now: Date, dbx: DB) {
             updatedAt: now,
           })
           .where(and(late, eq(P.organizationId, e.organizationId), eq(P.establishmentId, e.establishmentId)))
-          .returning({ id: P.id, status: P.status, doute: sql<boolean>`${EN_DOUTE}` });
+          .returning({ id: P.id, status: P.status, networks: P.networks, doute: sql<boolean>`${EN_DOUTE}` });
         if (!rows.length) return;
         for (const r of rows)
           await writeAudit(tx, {
@@ -2111,7 +2111,10 @@ async function expireLatePosts(now: Date, dbx: DB) {
           body: rows.some((r) => r.doute)
             ? "Une publication est peut-être déjà en ligne : regardez sur le réseau avant de demander un nouvel essai. Rien n'est envoyé en retard."
             : "L'heure prévue est passée depuis plus d'un jour : rien n'est envoyé en retard. Changez la date ou demandez un nouvel essai.",
-          href: rows.length > 1 ? "/reseaux-sociaux" : `/reseaux-sociaux/${rows[0]!.id}`,
+          href:
+            rows.length > 1
+              ? `/${rows.some((r) => r.networks.includes("instagram")) ? "instagram" : "facebook"}#en-echec`
+              : `/reseaux-sociaux/${rows[0]!.id}`,
         });
         expired += rows.length;
       }),

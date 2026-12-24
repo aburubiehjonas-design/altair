@@ -673,7 +673,7 @@ export async function replyToOldReviews(
           body: out.words.size
             ? `Mot interdit (« ${[...out.words].slice(0, 5).join(" », « ")} ») ou avis à relire. Rien n'a été publié pour ces avis.`
             : "Avis sensibles, dans une autre langue ou réponse à corriger : rien n'a été publié pour ces avis (filtre « À répondre »).",
-          href: "/reputation",
+          href: "/reputation?f=a_repondre",
           establishmentId: e.id,
         },
       );
