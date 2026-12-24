@@ -24,7 +24,7 @@
 - [x] Audit 360° HACCP, lot 3 (v0.966) : tour visuel, annulation d'un passage nuisibles visible au téléphone, dépôt de fichiers, rappels jamais lus, registres longs.
 - [x] Audit 360° HACCP, lot 2 (v0.951) : réponse « Non » d'une liste de contrôle suivie comme un écart (migration 0313).
 - [x] Marketing, audit 360° tour 1 (v0.904) : 27 anomalies corrigées (publication, idées, fidélité, campagne, statistiques, groupes, téléphone). Reste : essais réels Meta et Xiaohongshu (K-776).
-- [x] Audit 360°, chantier 12, tour 3 (v0.994) : deux gestes au même moment ne s'effacent plus, connexion coupée pendant une lecture respectée, pièces jointes effacées avec leur e-mail.
+- [x] Audit 360°, chantier 12, tour 3 (v0.1006) : deux gestes au même moment ne s'effacent plus, connexion coupée pendant une lecture respectée, pièces jointes effacées avec leur e-mail.
 - [x] Audit 360°, chantier 12, tour 2 (v0.956) : une saisie de gestion envoyée deux fois n'est enregistrée qu'une fois (11 services), garde-fou des sous-requêtes comparées à elles-mêmes.
 - [x] Audit 360°, chantier 12, lot 4 (v0.902) : suppressions sûres après une restauration (76 clés), liens entre restaurants surveillés dans Admin Santé.
 - [x] Audit 360° Achats, lots 1 et 2 (v0.911) : une seule règle du colis de commande, produit non compté jamais annoncé en rupture, avoirs partiels relancés, reliquat dans le budget du poste.
