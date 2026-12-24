@@ -31,6 +31,7 @@ export function ReprintButton({
       target="_blank"
       rel="noopener"
       className={className}
+      aria-label={quoi && !busy ? `${label} : ${quoi}` : undefined}
       aria-busy={busy || undefined}
       onClick={async (e) => {
         const p = readPrinter();
@@ -45,7 +46,6 @@ export function ReprintButton({
       }}
     >
       <Printer className="h-4 w-4" aria-hidden /> {busy ? "Impression…" : label}
-      {quoi && <span className="sr-only"> : {quoi}</span>}
     </a>
   );
 }

@@ -1,5 +1,5 @@
 "use client";
-import { useActionState, type ReactNode } from "react";
+import { useActionState } from "react";
 import type { FormState } from "@/components/ui/action-form";
 import { LazyDetails } from "@/components/ui/lazy-details";
 import { useKeptSubmit } from "@/components/ui/kept-submit";
@@ -16,7 +16,7 @@ export function CancelForm({
 }: {
   id: string;
   action: (s: FormState, f: FormData) => Promise<FormState>;
-  label?: ReactNode;
+  label?: string;
   /** Ce qui est annulé, lu par le lecteur d'écran : une liste contient autant de « Annuler » que de lignes. */
   quoi?: string;
 }) {
@@ -27,12 +27,8 @@ export function CancelForm({
     <LazyDetails
       className="relative text-left"
       summaryClassName="inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-end text-xs text-muted hover:text-danger"
-      summary={
-        <>
-          {label}
-          {quoi && <span className="sr-only"> : {quoi}</span>}
-        </>
-      }
+      summary={label}
+      summaryLabel={quoi ? `${label} : ${quoi}` : undefined}
     >
       {() => (
         <form

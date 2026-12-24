@@ -19,9 +19,9 @@ describe("boutons répétés dans les listes HACCP", () => {
     expect(muets).toEqual([]);
   });
 
-  it("le nom est lu sans rien changer à l'écran", () => {
+  it("le nom complet est réservé au lecteur d'écran et reprend l'intitulé visible", () => {
     for (const f of ["cancel-form.tsx", "etiquettes/reprint-button.tsx"]) {
-      expect(pages.find((p) => p.f === f)?.source).toContain('<span className="sr-only"> : {quoi}</span>');
+      expect(pages.find((p) => p.f === f)?.source).toContain("`${label} : ${quoi}`");
     }
   });
 });

@@ -588,8 +588,11 @@ function Row({
         </div>
       )}
       <details className="mt-2" hidden={folded} open={draft?.c ? true : undefined}>
-        <summary className="relative inline-flex min-h-8 cursor-pointer items-center text-xs text-muted">
-          Ajouter un commentaire<span className="sr-only"> : {r.name}</span>
+        <summary
+          aria-label={`Ajouter un commentaire : ${r.name}`}
+          className="inline-flex min-h-8 cursor-pointer items-center text-xs text-muted"
+        >
+          Ajouter un commentaire
         </summary>
         <input
           name={`c:${r.id}`}
