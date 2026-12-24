@@ -1,4 +1,5 @@
 "use client";
+import { OpenedSince, useLoadedAt } from "@/components/ui/opened-since";
 import { useState, type ReactNode } from "react";
 import { ActionForm } from "@/components/ui/action-form";
 import { Input, Label, Select } from "@/components/ui/primitives";
@@ -147,6 +148,7 @@ export function AddBooking({
 /** Modifier une réservation : le formulaire n'existe qu'une fois ouvert (la liste peut compter des centaines de lignes). */
 export function EditBooking({ v, today, buttonClass }: { v: BookingValues; today: string; buttonClass: string }) {
   const [open, setOpen] = useState(false);
+  const loadedAt = useLoadedAt(v);
   return (
     <>
       <button type="button" className={`mb-1 ${buttonClass}`} aria-expanded={open} onClick={() => setOpen(!open)}>
@@ -155,6 +157,7 @@ export function EditBooking({ v, today, buttonClass }: { v: BookingValues; today
       {open && (
         <div className="w-full border-t border-border pb-2 pt-3" data-edit-booking>
           <ActionForm action={editBookingAction} hidden={{ id: v.id }} submit="Enregistrer">
+            <OpenedSince loadedAt={loadedAt} />
             <Fields k={`rg-${v.id}`} today={today} v={v} />
             <Check name="sendEmail" on>
               Prévenir le client par e-mail si la date, l&apos;heure ou le nombre change

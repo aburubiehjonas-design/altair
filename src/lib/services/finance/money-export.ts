@@ -2,7 +2,7 @@
  * Export Excel et PDF de « Mon argent » (audit 360° C19-015) : les lignes du tableau de la page, dans la même maille, et le
  * total des cartes. Fonctions pures ; une valeur inconnue s'écrit « Donnée manquante », jamais 0.
  */
-import { Money, type Figure, type ProfitLine } from "@/lib/finance";
+import { Money, chargesWithoutSales, isProfitGranularity, type Figure, type ProfitLine } from "@/lib/finance";
 import type { MyMoney } from "@/lib/services/team/my-money";
 import type { ExportTable } from "@/lib/purchasing/mercuriale-export";
 import { purchasesGap } from "@/lib/finance/purchases-check";
@@ -86,7 +86,11 @@ export function buildMoneyExport(
     ? `Achats sans doute incomplets : ${gap.currentPct.replace(".", ",")} % du CA, contre ${gap.usualPct.replace(".", ",")} % en ${previous}. Bénéfice trop haut.`
     : null;
   // C19-138 : les ventes en retard, dites sur la page, suivent aussi le fichier.
-  const note = [cur?.revenueFromBooks ? null : opts.salesNote, purchases].filter(Boolean).join(" ") || null;
+  // C19-148 : sans cette phrase, la somme des bénéfices par ligne dépasse le total du fichier.
+  const idle = isProfitGranularity(opts.granularity)
+    ? chargesWithoutSales(b.rows, b.total.line, opts.granularity)
+    : null;
+  const note = [cur?.revenueFromBooks ? null : opts.salesNote, purchases, idle].filter(Boolean).join(" ") || null;
   return {
     title: `Mon argent - ${opts.scopeName}`,
     subtitle: `Du ${fr(data.period.from)} au ${fr(data.period.to)}, montants HT. Estimation de gestion : la comptabilité officielle est dans Pennylane.`,

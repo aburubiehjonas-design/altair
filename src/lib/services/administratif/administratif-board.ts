@@ -79,6 +79,8 @@ export interface PieceView {
   payslips: PayslipFile[];
   /** Factures reprises du module Achats (pièce « fact » seulement). */
   purchases: PurchaseRow[];
+  /** Registre de sécurité déposé en PDF et continué dans ALTAIR : les deux partent dans le dossier (C06-105). */
+  withRegister?: boolean;
   consent: boolean;
 }
 export type MonthPeriod = { from: string; to: string };
@@ -442,6 +444,8 @@ export async function adminBoard(
           return !!code && d.slots.includes(code.startsWith(SERIES_PREFIX) ? code.slice(SERIES_PREFIX.length) : code);
         });
     const docs = can.docs ? mine.filter((x) => canReadSensitivity(ctx, x.sensitivity)) : [];
+    const withRegister = d.code === "secu" && !kept && docs.length > 0 && !!register?.count;
+    const toFix = withRegister && reopen.length > 0;
     let verdict: Verdict;
     if (!concerned(d.flag, activity) && !docs.length) verdict = v("na", "Pas concerné d'après votre activité");
     else if (isLive) verdict = liveVerdict(d);
@@ -454,7 +458,8 @@ export async function adminBoard(
     else {
       verdict = documentVerdict(d, docs, today);
       // Registre déposé en PDF : il ne cache pas un défaut noté dans ALTAIR (C06-098).
-      if (d.code === "secu" && reopen.length && verdict.state === "pret") verdict = v("verifier", toReopen);
+      if (toFix && verdict.state === "pret") verdict = v("verifier", toReopen);
+      else if (withRegister) verdict = { ...verdict, detail: `${verdict.detail}, avec le registre tenu dans ALTAIR` };
     }
     const mineSlips = d.code === "paie" ? payslips : [];
     if (mineSlips.length) verdict = payslipVerdict(mineSlips, docs.length, period, today);
@@ -476,14 +481,16 @@ export async function adminBoard(
       source,
       sourceLabel: SOURCE_LABEL[source],
       ...verdict,
-      href: kept
-        ? `/administratif/securite?e=${est.id}`
-        : isLive
-          ? `${d.href}?e=${est.id}`
-          : `/administratif/documents?e=${est.id}&piece=${d.code}#deposer`,
+      href:
+        kept || (toFix && verdict.detail === toReopen)
+          ? `/administratif/securite?e=${est.id}`
+          : isLive
+            ? `${d.href}?e=${est.id}`
+            : `/administratif/documents?e=${est.id}&piece=${d.code}#deposer`,
       docs,
       payslips: mineSlips,
       purchases: mineBuys,
+      ...(withRegister ? { withRegister } : {}),
       consent: !!d.consent,
     };
   });

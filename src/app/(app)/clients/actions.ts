@@ -142,6 +142,12 @@ export async function saveLoyaltyProgramAction(_p: FormState, f: FormData): Prom
   try {
     const establishmentId = str(f, "establishmentId");
     const before = await getProgram(s.ctx, establishmentId);
+    const autre = await changedByOther(
+      s.ctx,
+      { entityType: "loyalty_program", entityId: before?.id ?? "", action: "loyalty.program.update" },
+      f,
+    );
+    if (autre) return { status: "error", message: autre };
     const saved = await saveProgram(s.ctx, {
       establishmentId,
       active: str(f, "active") === "1",

@@ -34,9 +34,6 @@ export const versionXhs = (p: {
   scheduledAt: Date;
 }) => empreinte([p.kind, p.title, p.body, p.hashtags, p.mediaIds, p.scheduledAt.toISOString()]);
 
-/** Réponse à un avis prévue sur Google : son texte seul (l'heure de départ peut bouger sans que personne n'écrive). */
-export const versionReponse = (p: { text: string }) => empreinte([p.text]);
-
 export const versionActualite = (p: {
   topicType: string;
   summary: string;
@@ -67,6 +64,9 @@ export const versionActualite = (p: {
     p.offerTerms,
     p.scheduledFor.toISOString(),
   ]);
+
+/** Texte seul (réponse prévue, note interne) : les retours à la ligne changés par le navigateur ne comptent pas. */
+export const versionTexte = (t: string | null) => empreinte([(t ?? "").replace(/\r\n?/g, "\n").trim()]);
 
 /** Geste sans saisie (envoyer, valider, publier). */
 export const CHANGE_AVANT_ENVOI =

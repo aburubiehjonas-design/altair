@@ -98,6 +98,8 @@ export async function saveSeoProfile(
   input: SeoProfileInput,
   dbx: DB = defaultDb,
   keep: readonly GoogleOwnedField[] = [],
+  /** Champs que la personne n'a pas touchés (`link_<réseau>` pour un lien) : un collègue a pu les changer entre-temps. */
+  inchanges: ReadonlySet<string> = new Set(),
 ) {
   assertPermission(ctx, "marketing.manage");
   const v = seoProfileSchema.parse(input);
@@ -123,15 +125,23 @@ export async function saveSeoProfile(
   };
   // Champs gardés tels quels (fiche Google reliée : ils ont leur propre bouton « Enregistrer »).
   const values = Object.fromEntries(
-    Object.entries(all).filter(([k]) => !(keep as readonly string[]).includes(k)),
+    Object.entries(all).filter(([k]) => !(keep as readonly string[]).includes(k) && !inchanges.has(k)),
   ) as typeof all;
   return dbx.transaction(async (tx) => {
     // Deux personnes sur la même fiche : la seconde repart de ce que la première a enregistré (C12-018).
     await unSeulGeste(tx, `fiche-seo:${v.establishmentId}`);
     const [cur] = await tx
-      .select({ id: sp.id })
+      .select({ id: sp.id, links: sp.links })
       .from(sp)
       .where(and(eq(sp.organizationId, ctx.organizationId), eq(sp.establishmentId, v.establishmentId)));
+    if (cur) {
+      const links: Record<string, string> = {};
+      for (const { code } of LINK_KEYS) {
+        const u = inchanges.has(`link_${code}`) ? cur.links[code] : v.links[code];
+        if (u) links[code] = u;
+      }
+      values.links = links;
+    }
     const [row] = cur
       ? await tx.update(sp).set(values).where(eq(sp.id, cur.id)).returning()
       : await tx

@@ -84,7 +84,7 @@ export default async function GuidePage({ params }: Props) {
             </section>
           ))}
           <p className="rounded-sheet border border-border bg-surface p-6 text-body leading-relaxed text-muted shadow-xs">
-            Tout le détail, avec les captures de l&apos;application :{" "}
+            Tout le détail, avec les captures de l&apos;application&nbsp;:{" "}
             <Link
               href={g.allModules ? "/decouvrir/ecosysteme" : `/decouvrir/modules/${m.slug}`}
               className="st-link font-semibold"

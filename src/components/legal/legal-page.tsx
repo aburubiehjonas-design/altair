@@ -6,6 +6,7 @@ import { ChevronDown } from "lucide-react";
 import { AltairWordmark } from "@/components/brand/logo";
 import { ALTAIR_COPYRIGHT, ALTAIR_ORIGIN } from "@/components/brand/origin";
 import { LEGAL_VERSION_LABEL } from "@/lib/site/legal";
+import { fr, frNode } from "@/lib/site/typo";
 
 type WithChildren = { children?: ReactNode; id?: string };
 
@@ -47,7 +48,7 @@ export async function LegalPage({ title, children }: { title: string; children: 
   // Dans une application des stores, aucun lien de création de compte (règle Apple 3.1.1, refus du 16/12/2026).
   const inStoreApp = !!storeAppFromUserAgent((await headers()).get("user-agent"));
   const home = inStoreApp ? "/login" : "/decouvrir";
-  const { outline, body } = legalOutline(children);
+  const { outline, body } = legalOutline(frNode(children, fr));
   return (
     <main className="texte-courant mx-auto max-w-3xl px-4 py-10">
       <div className="mb-6 flex flex-wrap items-center justify-between gap-3" data-legal-header>

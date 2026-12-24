@@ -1,5 +1,5 @@
 import { ReponseVue } from "../reponse-vue";
-import { versionReponse } from "@/lib/marketing/version-vue";
+import { versionTexte } from "@/lib/marketing/version-vue";
 import { Img } from "@/components/ui/img";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
@@ -201,7 +201,7 @@ export default async function ReviewPage({ params }: { params: Promise<{ id: str
                     submit={pub.status === "blocked" ? "J'ai relu : publier" : "Enregistrer la réponse prévue"}
                     buttonClass={pub.status === "blocked" ? primary : btn}
                   >
-                    <ReponseVue vue={versionReponse(pub)} texte={pub.text} />
+                    <ReponseVue vue={versionTexte(pub.text)} texte={pub.text} />
                     <textarea
                       name="text"
                       aria-label="Réponse prévue"
@@ -262,7 +262,12 @@ export default async function ReviewPage({ params }: { params: Promise<{ id: str
                     }
                     buttonClass={primary}
                   >
-                    <ReplyBox name="reply" initial={r.replyText ?? g.draft} forbiddenWords={g.forbiddenWords} />
+                    <ReplyBox
+                      key={r.replyText ?? ""}
+                      name="reply"
+                      initial={r.replyText ?? g.draft}
+                      forbiddenWords={g.forbiddenWords}
+                    />
                     {r.replyText ? (
                       <p className="text-xs text-muted">
                         {online
@@ -306,7 +311,12 @@ export default async function ReviewPage({ params }: { params: Promise<{ id: str
                   submit={r.repliedAt ? "Enregistrer" : "J'ai publié cette réponse"}
                   buttonClass={primary}
                 >
-                  <ReplyBox name="reply" initial={r.replyText ?? g.draft} forbiddenWords={g.forbiddenWords} />
+                  <ReplyBox
+                    key={r.replyText ?? ""}
+                    name="reply"
+                    initial={r.replyText ?? g.draft}
+                    forbiddenWords={g.forbiddenWords}
+                  />
                   {r.source !== "google" && platformOf(r.source) && (
                     <a
                       href={platformOf(r.source)!.manageUrl}
@@ -391,6 +401,7 @@ export default async function ReviewPage({ params }: { params: Promise<{ id: str
                 Note interne
               </CardTitle>
               <ActionForm action={noteAction} hidden={{ id: r.id }} submit="Enregistrer la note" buttonClass={btn}>
+                <ReponseVue vue={versionTexte(r.internalNote)} texte={r.internalNote ?? ""} />
                 <textarea
                   id="note"
                   name="note"
@@ -401,11 +412,29 @@ export default async function ReviewPage({ params }: { params: Promise<{ id: str
               </ActionForm>
             </Card>
             <Card>
+              {canPublish && (
+                <p className="mb-2 text-xs text-muted" data-review-report>
+                  Avis faux ou injurieux ? Signalez-le d&apos;abord depuis votre{" "}
+                  <a
+                    href={platformOf("google")!.manageUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-accent underline"
+                  >
+                    fiche Google
+                  </a>
+                  . Une fois retiré par Google, supprimez-le ici.
+                </p>
+              )}
               <ActionForm
                 action={deleteReviewAction}
                 hidden={{ id: r.id }}
                 submit="Supprimer cet avis d'ALTAIR"
-                confirm="Supprimer cet avis d'ALTAIR ? (Il reste sur la plateforme.)"
+                confirm={
+                  canPublish
+                    ? "Supprimer cet avis d'ALTAIR ? Il reste sur Google et peut revenir ici à la prochaine lecture."
+                    : "Supprimer cet avis d'ALTAIR ? (Il reste sur la plateforme.)"
+                }
                 buttonClass={`${btn} text-danger`}
               />
             </Card>

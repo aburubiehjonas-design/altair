@@ -11,7 +11,7 @@ import { createShift, moveShift, updateShift, validateShift, type ShiftInput } f
 import { shiftEncoreVu, shiftVu } from "@/lib/team/planning";
 import { approveXhsPost, getXhsPost, saveXhsPost, type XhsPostInput } from "@/lib/services/marketing/xiaohongshu";
 import { editScheduledReply } from "@/lib/services/marketing/review-autopublish";
-import { versionReponse, versionXhs } from "@/lib/marketing/version-vue";
+import { versionTexte, versionXhs } from "@/lib/marketing/version-vue";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 let A: Awaited<ReturnType<typeof makeTenant>>;
@@ -209,7 +209,7 @@ describe("réponse prévue sur Google", () => {
       requestedBy: A.userId,
     });
     const texte = async () => (await db.select().from(P).where(eq(P.reviewId, v!.id)))[0]!.text;
-    const vue = versionReponse({ text: "Merci beaucoup !" });
+    const vue = versionTexte("Merci beaucoup !");
     await editScheduledReply(A.ctx, v!.id, "Merci, à bientôt au restaurant.", NOW, undefined, vue);
     await expect(editScheduledReply(A.ctx, v!.id, "Merci pour tout.", NOW, undefined, vue)).rejects.toThrow(
       /modifié par quelqu'un d'autre/,
@@ -218,7 +218,7 @@ describe("réponse prévue sur Google", () => {
     await editScheduledReply(A.ctx, v!.id, "Merci, à bientôt au restaurant.", NOW, undefined, vue);
     expect(await texte()).toBe("Merci, à bientôt au restaurant.");
     // Deux envois au même instant.
-    const lue = versionReponse({ text: await texte() });
+    const lue = versionTexte(await texte());
     const r = await Promise.allSettled(
       ["Un texte.", "Deux textes.", "Trois textes."].map((t) =>
         editScheduledReply(A.ctx, v!.id, t, NOW, undefined, lue),

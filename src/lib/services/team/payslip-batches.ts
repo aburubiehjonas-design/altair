@@ -12,6 +12,8 @@ import { createHash } from "node:crypto";
 import { and, desc, eq, gte, inArray, isNull, lte, or } from "drizzle-orm";
 import { z } from "zod";
 import { PDFDocument } from "pdf-lib";
+import { PdfEngineError } from "@/lib/pdf-engine/exec";
+import { openPdf } from "@/lib/pdf-engine/open-pdf";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, canAccessEstablishment, type AccessContext } from "@/lib/auth/permissions";
 import { open as openSecret } from "@/lib/auth/secret-box";
@@ -55,18 +57,16 @@ async function pageTexts(bytes: Uint8Array, count: number): Promise<string[]> {
 }
 
 async function loadPdf(bytes: Uint8Array): Promise<PDFDocument> {
-  // Flux compressés bornés avant pdf-lib (audit cyber CX-08) : une « bombe » PDF ne peut plus arrêter le serveur.
-  const { pdfLibCanLoad } = await import("@/lib/files/pdf-sandbox");
-  if (!pdfLibCanLoad(bytes))
-    throw new PayslipBatchError(
-      "PDF illisible (fichier abîmé ou trop lourd à ouvrir) : téléchargez-le de nouveau, ou demandez au cabinet de l'exporter une autre fois.",
-    );
   try {
-    const pdf = await PDFDocument.load(bytes, { updateMetadata: false });
+    const pdf = await openPdf(bytes, { updateMetadata: false });
     // Fichier coupé en route : il s'ouvre, mais la liste des pages manque. Vu ici plutôt qu'en erreur technique plus loin.
     pdf.getPageCount();
     return pdf;
   } catch (e) {
+    if (e instanceof PdfEngineError)
+      throw new PayslipBatchError(
+        "PDF illisible (fichier abîmé ou trop lourd à ouvrir) : téléchargez-le de nouveau, ou demandez au cabinet de l'exporter une autre fois.",
+      );
     if (e instanceof Error && /encrypt/i.test(e.message))
       throw new PayslipBatchError(
         "PDF protégé par un mot de passe : demandez au cabinet le même fichier sans mot de passe.",

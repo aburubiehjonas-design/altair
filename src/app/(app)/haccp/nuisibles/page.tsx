@@ -1,3 +1,4 @@
+import { OpenedSince } from "@/components/ui/opened-since";
 import { cn } from "@/components/ui/cn";
 import { PhoneFileInput } from "@/components/team/phone-file-input";
 import { Img } from "@/components/ui/img";
@@ -490,6 +491,7 @@ function ContractForm({
       className="mt-2"
       reset={!c}
     >
+      <OpenedSince />
       <div>
         <Label htmlFor={`${p}-name`} required>
           Prestataire

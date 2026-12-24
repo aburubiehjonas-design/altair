@@ -1,4 +1,5 @@
 "use client";
+import { OpenedSince } from "@/components/ui/opened-since";
 import { useActionState, useEffect, useRef, useState } from "react";
 import { useChanged } from "@/lib/react/use-changed";
 import { saveEquipmentAction } from "../actions";
@@ -55,6 +56,7 @@ export function EquipmentForm({
     <form ref={ref} action={a} onSubmit={aSubmit} className="space-y-4">
       <input type="hidden" name="establishmentId" value={establishmentId} />
       {initial.id && <input type="hidden" name="id" value={initial.id} />}
+      {initial.id && <OpenedSince />}
       <div>
         <Label htmlFor="eq-name" required>
           Nom

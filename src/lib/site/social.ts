@@ -1,11 +1,11 @@
 import type { Metadata } from "next";
 
-/** Image de partage par défaut du site (capture HACCP, 1200 × 630). */
+/** Image de partage par défaut du site (logo, phrase et écran du téléphone, 1200 × 630, `scripts/site-partage.mjs`). */
 export const DEFAULT_OG_IMAGE = {
-  url: "/site/haccp-og.jpg",
+  url: "/site/accueil-og.jpg",
   width: 1200,
   height: 630,
-  alt: "Le tableau de bord HACCP d'ALTAIR",
+  alt: "ALTAIR : tout votre restaurant, un seul système",
 };
 
 type OgImage = { url: string; width: number; height: number; alt: string };

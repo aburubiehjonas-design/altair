@@ -42,7 +42,7 @@ export function columnNumber(ref: string): number {
 }
 
 /** Colonnes au plus dans une feuille Excel. */
-const MAX_COLUMNS = 16_384;
+export const MAX_COLUMNS = 16_384;
 
 /** Largeur en points des colonnes 1 à `last`, colonnes masquées exclues ; les colonnes ne sont lues qu'une fois. */
 function widths(xml: string): (last: number) => number {

@@ -1,4 +1,6 @@
 "use server";
+import { changedByOther } from "@/lib/services/core/edit-conflict";
+import { recalledLotNotice } from "@/lib/services/haccp/haccp-alerts";
 import { uneSeuleFois } from "@/lib/web/une-seule-fois";
 import { quietAction } from "@/lib/actions/quiet";
 import { revalidatePath } from "next/cache";
@@ -265,6 +267,12 @@ export async function saveEquipmentAction(_p: FormState, f: FormData): Promise<F
   const s = await requirePage("haccp.manage");
   return uneSeuleFois(f, s.ctx.userId, async () => {
     const id = str(f, "id") || null;
+    const autre = await changedByOther(
+      s.ctx,
+      { entityType: "equipment", entityId: id ?? "", action: "equipment.update" },
+      f,
+    );
+    if (autre) return { status: "error", message: autre };
     const input: EquipmentInput = {
       establishmentId: str(f, "establishmentId"),
       name: str(f, "name"),
@@ -486,9 +494,15 @@ export async function archiveCleaningAction(f: FormData): Promise<void> {
 export async function editCleaningAction(_p: FormState, f: FormData): Promise<FormState> {
   f = asForm(f);
   const s = await requirePage("haccp.manage");
+  const zone = str(f, "kind") === "zone";
+  const id = str(f, "id");
+  const autre = zone
+    ? await changedByOther(s.ctx, { entityType: "cleaning_zone", entityId: id, action: "cleaning_zone.update" }, f)
+    : await changedByOther(s.ctx, { entityType: "cleaning_task", entityId: id, action: "cleaning_task.update" }, f);
+  if (autre) return { status: "error", message: autre };
   const est = str(f, "establishmentId");
   try {
-    if (str(f, "kind") === "zone") await saveZone(s.ctx, str(f, "id"), { establishmentId: est, name: str(f, "name") });
+    if (zone) await saveZone(s.ctx, str(f, "id"), { establishmentId: est, name: str(f, "name") });
     else
       await saveCleaningTask(s.ctx, str(f, "id"), {
         zoneId: str(f, "zoneId"),
@@ -589,6 +603,12 @@ export async function cancelChecklistAction(_p: FormState, f: FormData): Promise
 export async function saveChecklistTemplateAction(_p: FormState, f: FormData): Promise<FormState> {
   f = asForm(f);
   const s = await requirePage("haccp.manage");
+  const autre = await changedByOther(
+    s.ctx,
+    { entityType: "checklist_template", entityId: str(f, "id"), action: "checklist_template.update" },
+    f,
+  );
+  if (autre) return { status: "error", message: autre };
   const id = str(f, "id") || null;
   const est = str(f, "establishmentId");
   // Un point qui se termine par « [photo] » exige une photo de preuve (v0.127).
@@ -668,6 +688,8 @@ export async function recordTraceAction(_p: FormState, f: FormData): Promise<For
       },
       photo,
     );
+    const rappel = await recalledLotNotice(ctx, str(f, "lotNumber"));
+    if (rappel) return `Étiquette enregistrée. ${rappel}`;
     return photo.length > 1
       ? `Étiquette enregistrée avec ${photo.length} photos.`
       : photo.length
@@ -771,7 +793,8 @@ export async function completeTraceAction(_p: FormState, f: FormData): Promise<F
       productionName: str(f, "productionName"),
       comment: str(f, "comment"),
     });
-    return "Étiquette complétée.";
+    const rappel = await recalledLotNotice(ctx, str(f, "lotNumber"));
+    return rappel ? `Étiquette complétée. ${rappel}` : "Étiquette complétée.";
   });
 }
 export async function cancelTraceAction(_p: FormState, f: FormData): Promise<FormState> {
@@ -829,6 +852,12 @@ export async function cancelProductTempAction(_p: FormState, f: FormData): Promi
 export async function saveHaccpDaySettingsAction(_p: FormState, f: FormData): Promise<FormState> {
   f = asForm(f);
   return run("haccp.manage", async (ctx) => {
+    const autre = await changedByOther(
+      ctx,
+      { entityType: "haccp_day_settings", entityId: str(f, "establishmentId"), action: "haccp_day_settings.save" },
+      f,
+    );
+    if (autre) throw new HaccpError(autre);
     const alert = str(f, "alertAfterMinutes");
     await saveHaccpDaySettings(ctx, {
       establishmentId: str(f, "establishmentId"),

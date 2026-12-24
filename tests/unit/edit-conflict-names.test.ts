@@ -17,7 +17,7 @@ describe("fiche modifiée par une autre personne : noms du journal", () => {
       ].map((m) => ({ type: m[1]!, action: m[2]! })),
     );
 
-  it("couvre les dix-neuf fiches (deux façons de changer une fiche de poste)", () => expect(asked).toHaveLength(20));
+  it("couvre chaque fiche gardée", () => expect(asked).toHaveLength(42));
   it.each(asked)("$action est écrit avec le type $type", ({ type, action }) => {
     // Forme courte du DUERP : `audit(tx, ctx, "action", "type", …)`, qui appelle `writeAudit` avec ces deux valeurs.
     const short = new RegExp(`\\baudit\\(\\s*tx,\\s*ctx,\\s*"${action.replace(".", "\\.")}",\\s*"${type}"`);
@@ -34,5 +34,26 @@ describe("fiche modifiée par une autre personne : noms du journal", () => {
         ),
     );
     expect(written).toBe(true);
+  });
+
+  // Sans le champ caché du formulaire, l'action ne sait pas depuis quand la fiche est ouverte et ne prévient jamais (C12-057).
+  const gardees = files("src/app")
+    .filter((f) => f.endsWith("actions.ts"))
+    .flatMap((f) =>
+      readFileSync(f, "utf8")
+        .split(/^export async function /m)
+        .slice(1)
+        .filter((corps) => corps.includes("changedByOther("))
+        .map((corps) => /^\w+/.exec(corps)![0]),
+    );
+  const ecrans = files("src")
+    .filter((f) => f.endsWith(".tsx"))
+    .map((f) => ({ f, s: readFileSync(f, "utf8") }));
+  it.each(gardees)("%s : son formulaire envoie le temps écoulé", (action) => {
+    const formulaires = ecrans.filter(({ s }) => new RegExp(`\\b${action}\\b`).test(s));
+    expect(formulaires.length).toBeGreaterThan(0);
+    expect(
+      formulaires.filter(({ s }) => s.includes("<OpenedSince") || s.includes("loadedAt={")).length,
+    ).toBeGreaterThan(0);
   });
 });

@@ -267,6 +267,19 @@ export async function reviewQrUrl(
   );
 }
 
+/** Choix du QR code d'avis : proposé seulement si plusieurs plateformes ont leur lien (page « Lien et QR code d'avis »). */
+export async function reviewQrChoice(ctx: AccessContext, establishmentId: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "reviews.view");
+  await requireEstablishment(ctx, establishmentId, dbx);
+  const { rows, settings } = await loadAll(ctx.organizationId, establishmentId, todayParis(), dbx);
+  const usable = rows.filter((r) => r.reviewUrl && r.inQr && r.qrAllowed);
+  if (usable.length < 2 || !usable.some((r) => r.code === "google")) return null;
+  return {
+    mode: (settings && isQrMode(settings.qrMode) ? settings.qrMode : "equilibre") as QrMode,
+    platforms: usable.map((r) => r.label),
+  };
+}
+
 async function ensureToken(tx: Tx, ctx: AccessContext, establishmentId: string) {
   await tx
     .insert(S)
