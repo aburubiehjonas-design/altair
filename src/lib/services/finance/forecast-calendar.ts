@@ -15,6 +15,7 @@ import { dailyActuals, revenueForecast } from "@/lib/services/finance/forecast";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { writeAudit } from "@/lib/services/core/audit";
 import { dejaSaisi } from "@/lib/services/core/double-geste";
+import { isCalendarDay } from "@/lib/format/date-heure";
 import { DomainError } from "@/lib/errors";
 
 export class ForecastEventError extends DomainError {}
@@ -34,10 +35,11 @@ export const eventSchema = z
       .nullable()
       .or(z.literal(""))
       .transform((v) => v || null),
-    fromDay: z.string().regex(DAY, "Date de début invalide"),
+    fromDay: z.string().regex(DAY, "Date de début invalide").refine(isCalendarDay, "Date de début invalide"),
     toDay: z
       .string()
       .regex(DAY, "Date de fin invalide")
+      .refine(isCalendarDay, "Date de fin invalide")
       .optional()
       .nullable()
       .or(z.literal(""))

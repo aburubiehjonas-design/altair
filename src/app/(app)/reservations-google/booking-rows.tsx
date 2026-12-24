@@ -1,0 +1,118 @@
+import { ActionForm } from "@/components/ui/action-form";
+import { Badge, Card } from "@/components/ui/primitives";
+import { formatPhone } from "@/lib/contact";
+import { sourceLabel, statusLabel } from "@/lib/reservations/rules";
+import type { upcomingReservations } from "@/lib/services/reservations/reservations-google";
+import { reservationStatusAction } from "./actions";
+
+type Day = Awaited<ReturnType<typeof upcomingReservations>>["days"][number];
+type Row = Day["rows"][number];
+
+const dayTitle = (iso: string) =>
+  new Intl.DateTimeFormat("fr-FR", { timeZone: "UTC", weekday: "long", day: "numeric", month: "long" }).format(
+    new Date(`${iso}T12:00:00Z`),
+  );
+const small =
+  "inline-flex h-11 items-center justify-center rounded-btn border border-border bg-surface px-3 text-xs font-semibold shadow-xs hover:bg-surface-2 disabled:opacity-50 lg:h-9";
+const TONE = { arrivee: "success", terminee: "success", no_show: "danger", en_attente: "warning" } as const;
+
+type Step = { status: "confirmee" | "annulee" | "arrivee" | "no_show"; label: string; tone?: string; confirm?: string };
+const MAIL = "Le client est prévenu par e-mail s'il l'a laissé.";
+const CONFIRM: Step = { status: "confirmee", label: "Confirmer", tone: "border-success/60 text-success" };
+const REFUSE: Step = {
+  status: "annulee",
+  label: "Refuser",
+  tone: "border-danger/50 text-danger",
+  confirm: `Refuser cette réservation ? ${MAIL}`,
+};
+const CANCEL: Step = {
+  status: "annulee",
+  label: "Annuler",
+  tone: "border-danger/50 text-danger",
+  confirm: `Annuler cette réservation ? ${MAIL}`,
+};
+const ARRIVED: Step = { status: "arrivee", label: "Arrivée", tone: "border-success/60 text-success" };
+const NO_SHOW: Step = { status: "no_show", label: "Non venue" };
+const UNDO: Step = { status: "confirmee", label: "Corriger" };
+
+/** Suites possibles : répondre à une demande, annuler avant le jour, noter la venue à partir du jour même. */
+function steps(status: string, day: string, today: string): Step[] {
+  if (status === "en_attente") return [CONFIRM, REFUSE];
+  if (status === "confirmee")
+    return day > today ? [CANCEL] : day === today ? [ARRIVED, NO_SHOW, CANCEL] : [ARRIVED, NO_SHOW];
+  if (status === "arrivee" || status === "no_show") return [UNDO];
+  return [];
+}
+
+export function BookingRow({
+  r,
+  today,
+  manage,
+  showDay,
+}: {
+  r: Row;
+  today: string;
+  manage: boolean;
+  showDay?: boolean;
+}) {
+  const next = manage ? steps(r.status, r.day, today) : [];
+  return (
+    <li className="flex flex-wrap items-center gap-x-3 gap-y-1 px-5 py-2.5 text-sm" data-booking={r.status}>
+      <span className="num w-16 shrink-0 whitespace-nowrap font-semibold">{r.time.replace(":", " h ")}</span>
+      <span className="min-w-0 flex-1 basis-52">
+        {showDay && <span className="block text-xs text-muted first-letter:uppercase">{dayTitle(r.day)}</span>}
+        <span className="font-medium">{r.name}</span> · {r.covers} pers.
+        {r.phone ? (
+          <span className="text-muted">
+            {" · "}
+            <a
+              href={`tel:${r.phone.replace(/[^+\d]/g, "")}`}
+              className="whitespace-nowrap text-accent underline underline-offset-2"
+            >
+              {formatPhone(r.phone)}
+            </a>
+          </span>
+        ) : null}
+        {r.request && <span className="block text-xs text-muted">{r.request}</span>}
+      </span>
+      {r.source === "google" ? <Badge tone="info">Google</Badge> : <Badge>{sourceLabel(r.source)}</Badge>}
+      {(r.status !== "en_attente" || !manage) && (
+        <Badge tone={TONE[r.status as keyof typeof TONE] ?? "neutral"}>{statusLabel(r.status)}</Badge>
+      )}
+      {next.length > 0 && (
+        <span className={`flex flex-wrap gap-1.5 sm:w-auto ${next.length > 1 ? "w-full" : ""}`}>
+          {next.map((n) => (
+            <ActionForm
+              key={n.label}
+              action={reservationStatusAction}
+              hidden={{ id: r.id, status: n.status }}
+              submit={n.label}
+              pending="…"
+              className="space-y-1"
+              buttonClass={`${small} ${n.tone ?? ""}`}
+              confirm={n.confirm}
+            />
+          ))}
+        </span>
+      )}
+    </li>
+  );
+}
+
+export function BookingDay({ d, today, manage }: { d: Day; today: string; manage: boolean }) {
+  return (
+    <Card className="!p-0" data-day={d.day}>
+      <div className="flex items-baseline justify-between gap-3 border-b border-border px-5 py-3">
+        <span className="font-semibold first-letter:uppercase">{dayTitle(d.day)}</span>
+        <span className="num text-sm">
+          <b>{d.covers}</b> couverts · {d.rows.length} rés.
+        </span>
+      </div>
+      <ul className="divide-y divide-border">
+        {d.rows.map((r) => (
+          <BookingRow key={r.id} r={r} today={today} manage={manage} />
+        ))}
+      </ul>
+    </Card>
+  );
+}

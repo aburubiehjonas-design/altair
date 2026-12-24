@@ -5,13 +5,17 @@
  *   ou libellé), sur les 26 derniers mois (deux échéances annuelles) : au moins 3 paiements (2 pour l'annuel), espacés régulièrement (mensuel 26 à 35 jours,
  *   trimestriel 84 à 97, annuel 350 à 380 ; au moins 80 % des écarts), d'un montant HT stable (chacun à ±20 % de la médiane).
  *   Les charges saisies comme récurrentes sont reprises telles quelles (« déclaré »).
- * - FIN-SUBS-002 (coût) : coût mensuel = dernier montant HT ÷ mois de la fréquence ; coût annuel = coût mensuel × 12 (estimation).
+ *   Un fournisseur payé à des jours différents par plusieurs établissements est cherché établissement par établissement.
+ *   Une charge récurrente saisie dont les paiements du même fournisseur sont déjà repérés n'est pas comptée deux fois.
+ * - FIN-SUBS-002 (coût) : coût mensuel = dernier montant HT ÷ mois de la fréquence ; coût annuel = dernier montant HT ×
+ *   échéances par an, sans passer par le coût mensuel arrondi (100 € par an restent 100 €, pas 99,96 €). Estimation.
  * - FIN-SUBS-003 (alertes) : prochaine échéance = dernier paiement + fréquence ; « à vérifier » si rien depuis l'échéance + 15 jours
  *   (arrêté, oublié ou facture manquante) ; hausse signalée si le dernier montant dépasse le précédent.
  */
 import { D } from "./decimal";
 import { Money } from "./money";
 import { addMonthsClamped } from "./recurrence";
+import { normalizeSupplier } from "./double-count";
 
 export const SUBSCRIPTION_FREQUENCIES = [
   { code: "monthly", label: "Mensuel", months: 1, min: 26, max: 35 },
@@ -33,6 +37,8 @@ export interface Payment {
 export interface DeclaredCharge {
   id: string;
   label: string;
+  /** Fournisseur saisi, pour reconnaître ses factures. */
+  supplier?: string | null;
   category: string;
   recurrence: string;
   amountHt: string;
@@ -53,7 +59,10 @@ export interface Subscription {
   lastHt: string;
   lastTtc: string;
   previousHt: string | null;
-  nextDate: string;
+  /** null : charge saisie dont la dernière échéance est passée (voir `endsOn`). */
+  nextDate: string | null;
+  /** Date de fin saisie d'une charge récurrente. */
+  endsOn: string | null;
   monthlyHt: string;
   yearlyHt: string;
   status: "actif" | "a_verifier";
@@ -92,11 +101,10 @@ function build(
   previousHt: D | null,
   today: string,
   ests: string[],
+  declared?: { nextDate: string | null; endsOn: string | null },
 ): Subscription {
   const f = freqOf(frequency)!;
-  // Prochaine échéance : la première après aujourd'hui pour une charge déclarée, sinon dernier paiement + fréquence.
-  let next = addMonthsClamped(lastDate, f.months);
-  if (origin === "declare") while (next < today) next = addMonthsClamped(next, f.months);
+  const next = declared ? declared.nextDate : addMonthsClamped(lastDate, f.months);
   const monthly = Money.of(lastHt.div(f.months)).round();
   const increase =
     previousHt && previousHt.gt(0) && lastHt.gt(previousHt)
@@ -114,12 +122,29 @@ function build(
     lastTtc: Money.of(lastTtc).round().toFixed(),
     previousHt: previousHt ? Money.of(previousHt).round().toFixed() : null,
     nextDate: next,
+    endsOn: declared?.endsOn ?? null,
     monthlyHt: monthly.toFixed(),
-    yearlyHt: Money.of(new D(monthly.toFixed()).times(12)).round().toFixed(),
-    status: origin !== "declare" && days(next, today) > LATE_DAYS ? "a_verifier" : "actif",
+    yearlyHt: Money.of(lastHt.times(12).div(f.months)).round().toFixed(),
+    status: !declared && next && days(next, today) > LATE_DAYS ? "a_verifier" : "actif",
     increasePct: increase,
     establishmentIds: ests,
   };
+}
+
+/** Abonnement actif déjà repéré dans les paiements du même fournisseur, au même rythme et au même montant (±20 %). */
+function alreadyPaid(found: readonly Subscription[], c: DeclaredCharge, frequency: SubscriptionFrequency) {
+  const name = normalizeSupplier(c.supplier);
+  if (!name) return undefined;
+  const amount = new D(c.amountHt);
+  return found.find(
+    (s) =>
+      s.origin !== "declare" &&
+      s.status === "actif" &&
+      s.frequency === frequency &&
+      s.establishmentIds.includes(c.establishmentId) &&
+      normalizeSupplier(s.label) === name &&
+      new D(s.lastHt).minus(amount).abs().lte(amount.times("0.2")),
+  );
 }
 
 /** FIN-SUBS-001 à 003 : abonnements détectés (paiements réguliers) et déclarés (charges récurrentes en cours). */
@@ -137,7 +162,7 @@ export function detectSubscriptions(
     groups.set(p.key, g);
   }
   const out: Subscription[] = [];
-  for (const [key, list] of groups) {
+  const detect = (key: string, list: readonly Payment[]): Subscription | null => {
     // Plusieurs paiements le même jour (deux établissements, facture et avoir) : additionnés.
     const byDay = new Map<string, { ht: D; ttc: D; ests: Set<string> }>();
     for (const p of list) {
@@ -148,46 +173,64 @@ export function detectSubscriptions(
       byDay.set(p.date, d);
     }
     const seq = [...byDay.entries()].sort(([a], [b]) => a.localeCompare(b));
-    if (seq.length < 2) continue;
+    if (seq.length < 2) return null;
     const gaps = seq.slice(1).map(([d], i) => classify(days(seq[i]![0], d)));
     const counts = new Map<SubscriptionFrequency, number>();
     for (const g of gaps) if (g) counts.set(g, (counts.get(g) ?? 0) + 1);
     const best = [...counts.entries()].sort((a, b) => b[1] - a[1])[0];
-    if (!best) continue;
+    if (!best) return null;
     const [frequency, n] = best;
-    if (n / gaps.length < 0.8) continue;
-    if (seq.length < (frequency === "yearly" ? 2 : 3)) continue;
+    if (n / gaps.length < 0.8) return null;
+    if (seq.length < (frequency === "yearly" ? 2 : 3)) return null;
     const med = median(seq.map(([, v]) => v.ht));
-    if (seq.some(([, v]) => v.ht.minus(med).abs().gt(med.times("0.2")))) continue;
+    if (seq.some(([, v]) => v.ht.minus(med).abs().gt(med.times("0.2")))) return null;
     const last = seq[seq.length - 1]!,
       prev = seq[seq.length - 2]!;
     const first = list[0]!;
-    out.push(
-      build(
-        key,
-        first.label,
-        first.source,
-        first.category ?? null,
-        frequency,
-        seq.length,
-        last[0],
-        last[1].ht,
-        last[1].ttc,
-        prev[1].ht,
-        today,
-        [...new Set(seq.flatMap(([, v]) => [...v.ests]))],
-      ),
+    return build(
+      key,
+      first.label,
+      first.source,
+      first.category ?? null,
+      frequency,
+      seq.length,
+      last[0],
+      last[1].ht,
+      last[1].ttc,
+      prev[1].ht,
+      today,
+      [...new Set(seq.flatMap(([, v]) => [...v.ests]))],
     );
+  };
+  for (const [key, list] of groups) {
+    const whole = detect(key, list);
+    if (whole) {
+      out.push(whole);
+      continue;
+    }
+    // Deux restaurants débités le 1er et le 15 : mélangés, les écarts n'ont plus rien de mensuel.
+    const ests = [...new Set(list.map((p) => p.establishmentId))];
+    if (ests.length < 2) continue;
+    for (const e of ests) {
+      const one = detect(
+        `${key}:${e}`,
+        list.filter((p) => p.establishmentId === e),
+      );
+      if (one) out.push(one);
+    }
   }
   for (const c of declared) {
     const f = freqOf(c.recurrence);
     if (!f || c.start > today || (c.until && c.until < today)) continue;
-    // Dernière échéance passée (ou la première si elle est à venir).
-    let last = c.start,
-      n = 1;
-    while (addMonthsClamped(last, f.months) <= today && n < 1200) {
-      last = addMonthsClamped(last, f.months);
-      n++;
+    // Dernière échéance passée, toujours comptée depuis la première (31/01, 28/02, 31/03 : aucune dérive).
+    let n = 1;
+    while (addMonthsClamped(c.start, n * f.months) <= today && n < 1200) n++;
+    const last = addMonthsClamped(c.start, (n - 1) * f.months);
+    const next = addMonthsClamped(c.start, n * f.months);
+    const paid = alreadyPaid(out, c, f.code);
+    if (paid) {
+      paid.category ??= c.category;
+      continue;
     }
     out.push(
       build(
@@ -203,6 +246,7 @@ export function detectSubscriptions(
         null,
         today,
         [c.establishmentId],
+        { nextDate: c.until && next > c.until ? null : next, endsOn: c.until },
       ),
     );
   }
@@ -222,4 +266,4 @@ export function subscriptionTotals(list: readonly Subscription[]) {
 }
 
 export const subscriptionDueSoon = (s: Subscription, today: string, within = 7) =>
-  s.status === "actif" && s.nextDate >= today && s.nextDate <= addDays(today, within);
+  s.status === "actif" && s.nextDate !== null && s.nextDate >= today && s.nextDate <= addDays(today, within);

@@ -212,12 +212,13 @@ export function FigureCard({
       )}
       {/* Visuel v0.445 (demande du porteur 14/12) : statut, fiabilité et avertissements dans « D'où vient ce chiffre ? », pas sur la carte. */}
       <div className="mt-auto pt-3">
-        <details className="group border-t border-border pt-2.5 text-xs text-muted">
+        <details className="group @container border-t border-border pt-2.5 text-xs text-muted">
           <summary className="inline-flex select-none items-center gap-1 rounded font-medium text-accent hover:underline">
             <ChevronRight className="h-3.5 w-3.5 transition-transform group-open:rotate-90" aria-hidden />
             D&apos;où vient ce chiffre ?
           </summary>
-          <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1.5 rounded-lg bg-surface-2 p-3 text-xs leading-snug">
+          {/* Carte étroite (deux par ligne au téléphone) : libellé au-dessus de sa valeur, sinon le texte était coupé. */}
+          <dl className="mt-2 grid grid-cols-1 [overflow-wrap:anywhere] @min-[15rem]:grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1.5 rounded-lg bg-surface-2 p-3 text-xs leading-snug">
             {term && (
               <>
                 <dt className="font-semibold text-muted">En clair</dt>
