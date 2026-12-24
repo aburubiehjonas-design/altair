@@ -219,6 +219,15 @@ describe("ventes en retard", () => {
   });
 });
 
+describe("résultat et salaires « prévus »", () => {
+  it("dit que le montant s'arrête à aujourd'hui, et seulement si on demande une prévision (C19-155)", async () => {
+    const debut = "Je ne prévois que le chiffre d'affaires. À ce jour : résultat estimé";
+    expect((await un("quel est mon bénéfice prévu ce mois-ci ?")).texte).toContain(debut);
+    expect((await un("quel est mon bénéfice ce mois-ci ?")).texte).not.toContain("Je ne prévois");
+    expect((await un("quel était mon bénéfice prévu en novembre ?")).texte).not.toContain("Je ne prévois");
+  });
+});
+
 describe("dates", () => {
   it("lit « le 22 décembre de l'an dernier » un an plus tôt, et non il y a deux jours", async () => {
     expect((await un("mon ca du 22 décembre l'an dernier")).portee).toContain("22 décembre 2025");

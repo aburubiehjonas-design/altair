@@ -863,6 +863,15 @@ const manque = (r: OperatingResult) => [
 ];
 const douteux = (r: OperatingResult) => r.missingCategories.length > 0 || achatsIncomplets(r);
 
+/** « Bénéfice prévu ce mois-ci ? » : le montant à ce jour n'est pas la fin du mois, et la réponse commence par le dire (C19-155). */
+const pasPrevu = (d: Demande, p: PeriodeLue) =>
+  !aVenir(d, p) &&
+  p.entiere.to >= d.today &&
+  /(?<= |^)(?<!etait |etaient |avait )(?:prevue?s?|attendue?s?|previsions?|previsionnel(?:le)?s?)(?= |$)/.test(d.texte)
+    ? "Je ne prévois que le chiffre d'affaires. À ce jour : "
+    : "";
+const suite = (debut: string, phrase: string) => (debut ? `${debut}${minuscule(phrase)}` : phrase);
+
 export const personnel: Reponseur = async (d) => {
   const p = periodeDe(d, "personnel");
   const [{ r, avant, c, k }, seuils] = await Promise.all([
@@ -896,7 +905,7 @@ export const personnel: Reponseur = async (d) => {
       : "";
   return blocChiffres("personnel", d, p, {
     texte: connu
-      ? `${parJour}${sup ? `${sup}le` : "Le"} personnel ${aVenir(d, p) ? "devrait coûter" : "a coûté"} ${valeur(r.payrollChargesHt)}${absent(r.laborCostRatio) ? "" : `, soit ${valeur(r.laborCostRatio)} du CA HT`}.`
+      ? `${parJour}${sup || pasPrevu(d, p) ? `${sup || pasPrevu(d, p)}le` : "Le"} personnel ${aVenir(d, p) ? "devrait coûter" : "a coûté"} ${valeur(r.payrollChargesHt)}${absent(r.laborCostRatio) ? "" : `, soit ${valeur(r.laborCostRatio)} du CA HT`}.`
       : "Je n'ai pas de coût du personnel sur cette période : aucun salaire comptable, ni heures planifiées avec un taux horaire.",
     points,
     chiffres: connu ? [k("payrollChargesHt", true), k("laborCostRatio", true), k("revenueHt")] : [],
@@ -1054,8 +1063,8 @@ export const resultat: Reponseur = async (d) => {
   return blocChiffres("resultat", d, p, {
     texte: connu
       ? perte
-        ? `${parCouvert}Perte estimée de ${valeur(r.operatingResult).replace(/^[−-]/, "")} : les charges connues dépassent les ventes.`
-        : `${achatsIncomplets(r) ? `${TROP_BEAU} ` : ""}${parCouvert}${e ? classement(d, p, r.operatingResult, avant.operatingResult, "") : ""}Résultat estimé : ${valeur(r.operatingResult)}, soit ${valeur(r.operatingMargin)} du CA HT.${e && d.contre ? ` C'est ${e}.` : ""}`
+        ? `${parCouvert}${suite(pasPrevu(d, p), "Perte estimée")} de ${valeur(r.operatingResult).replace(/^[−-]/, "")} : les charges connues dépassent les ventes.`
+        : `${achatsIncomplets(r) ? `${TROP_BEAU} ` : ""}${parCouvert}${e ? classement(d, p, r.operatingResult, avant.operatingResult, "") : ""}${suite(pasPrevu(d, p), "Résultat estimé")} : ${valeur(r.operatingResult)}, soit ${valeur(r.operatingMargin)} du CA HT.${e && d.contre ? ` C'est ${e}.` : ""}`
       : "Je ne peux pas estimer le résultat : aucune vente sur cette période.",
     points: connu
       ? [
