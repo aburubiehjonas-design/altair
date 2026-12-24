@@ -80,6 +80,7 @@ import {
   type MailConfig,
   ADDRESS_REFUSED,
 } from "@/lib/services/core/mail";
+import { aLieu } from "@/lib/format/lieu";
 import { DomainError } from "@/lib/errors";
 
 type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
@@ -174,7 +175,9 @@ async function placeOf(
   const all = await dbx.select({ id: E.id, name: E.name }).from(E).where(eq(E.organizationId, organizationId));
   const name = all.length > 1 ? all.find((e) => e.id === id)?.name : null;
   if (!name) return none;
-  const said = `${n.title} ${n.body ?? ""}`.toLowerCase().includes(name.toLowerCase());
+  // « au Bistrot » nomme déjà « Le Bistrot » : le nom n'est pas répété au début du texte.
+  const text = `${n.title} ${n.body ?? ""}`.toLowerCase();
+  const said = [name, aLieu(name)].some((x) => text.includes(x.toLowerCase()));
   return { name: said ? null : name, href: n.href ? withPlace(n.href, id) : null };
 }
 

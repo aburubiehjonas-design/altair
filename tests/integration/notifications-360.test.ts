@@ -238,6 +238,7 @@ describe("nom du restaurant dans l'alerte", () => {
     expect(await bodyOf({ body: "Fermer la porte", href })).toBe("Fermer la porte");
     const two = await createEstablishment(A.ctx, { companyId: c.id, name: "La Gare" });
     expect(await bodyOf({ body: "Fermer la porte", href })).toBe("Le Port · Fermer la porte");
+    expect(await bodyOf({ body: "Livraison attendue au Port", href })).toBe("Livraison attendue au Port");
     expect(await bodyOf({ href: "/maintenance/pannes/x", establishmentId: two.id })).toBe("La Gare");
     expect(await bodyOf({ body: "La gare : porte ouverte", establishmentId: two.id })).toBe("La gare : porte ouverte");
     // Une liste s'ouvre sur le bon restaurant ; une fiche garde son adresse.
