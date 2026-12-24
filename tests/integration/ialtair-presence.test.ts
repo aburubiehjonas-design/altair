@@ -1,7 +1,7 @@
 /** IA.LTAIR : heures d'une personne, retards, repos, réservations, hausse d'un produit (contre-audit du 24/12/2026). */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { db, pool, schema } from "@/lib/db/pool";
-import type { AccessContext } from "@/lib/auth/permissions";
+import { ROLE_PERMISSIONS, type AccessContext } from "@/lib/auth/permissions";
 import { PACKS, viewOf } from "@/lib/modules/packs";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { createInvoice, createSupplier } from "@/lib/services/purchasing/purchases";
@@ -143,6 +143,16 @@ afterAll(async () => {
 });
 
 describe("heures de travail", () => {
+  it("heures d'une personne : refusées à qui n'a pas le droit de voir les pointages (C13-025)", async () => {
+    const permissions = new Set([...ROLE_PERMISSIONS.manager].filter((p) => p !== "clock.view"));
+    const r = await poser("combien d'heures a fait Maël la semaine dernière", null, {
+      ...A.ctx,
+      role: "manager",
+      permissions,
+    });
+    expect(r.blocs[0]).toMatchObject({ sujet: "refus" });
+    expect(JSON.stringify(r)).not.toMatch(/\d+ h/);
+  });
   it("celles de la personne nommée, et non la masse salariale", async () => {
     const r = await poser("combien d'heures a fait Maël la semaine dernière");
     // 5 h pointées le 15, 5 h prévues le 16 sans pointage : le dire, et ne pas se dire sûr.

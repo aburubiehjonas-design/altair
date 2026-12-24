@@ -91,6 +91,8 @@ const HEADERS = [
   "mode_paiement",
 ] as const;
 type Cell = Partial<Record<(typeof HEADERS)[number], string>>;
+/** Longueurs acceptées par l'import des ventes : un nom de table trop long faisait refuser toute la clôture (C19-056). */
+const clip = (v: string, max: number) => v.slice(0, max).trim();
 const cell = (v: string) => (/[;"\n\r]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v);
 const fr = (d: D) => d.toFixed(2).replace(".", ",");
 
@@ -105,12 +107,25 @@ export interface ConvertResult {
   summarized: number;
   /** Tickets dont une formule ou une remise a été répartie sur les plats. */
   spread: number;
+  /** Tickets dont les paiements ne tombent pas sur le total (pourboire, avoir…) : le moyen de paiement n'est pas gardé. */
+  unpaid: number;
+  /** Tickets déjà dans les ventes d'ALTAIR au même montant : laissés tels quels. */
+  known: number;
+  knownTtc: D;
   /** Tickets refusés, avec la raison (en français). */
   refused: string[];
   totalTtc: D;
 }
 
-export function archiveToCsv(archive: CashpadArchive): ConvertResult {
+/** Clé d'un ticket déjà enregistré : jour de vente et numéro. */
+export const ticketKey = (date: string, ref: string) => `${date}|${ref}`;
+export const cashpadRef = (ref: string) => `CP-${ref}`;
+
+/** `existing` : tickets déjà dans les ventes (clé `ticketKey`, total TTC), pour relire une clôture sans rien doubler. */
+export function archiveToCsv(
+  archive: CashpadArchive,
+  existing: ReadonlyMap<string, string> = new Map(),
+): ConvertResult {
   const day = parisDateTime(archive.beginsAt)?.date ?? null;
   const lines: Cell[] = [];
   let tickets = 0,
@@ -118,6 +133,9 @@ export function archiveToCsv(archive: CashpadArchive): ConvertResult {
     staff = 0,
     summarized = 0,
     spread = 0,
+    unpaid = 0,
+    known = 0,
+    knownTtc = new D(0),
     total = new D(0);
   const refused: string[] = [];
   for (const r of archive.receipts) {
@@ -129,12 +147,26 @@ export function archiveToCsv(archive: CashpadArchive): ConvertResult {
       staff++;
       continue;
     }
+    // Ticket ouvert puis refermé sans rien vendre : ni une vente, ni un refus (C19-059).
+    if (isEmpty(r)) continue;
     const out = receiptLines(r, day);
     if ("error" in out) {
       refused.push(`Ticket ${r.ref} : ${out.error}`);
       continue;
     }
+    const before = existing.get(ticketKey(out.date, cashpadRef(r.ref)));
+    if (before !== undefined) {
+      if (new D(before).eq(out.total)) {
+        known++;
+        knownTtc = knownTtc.plus(out.total);
+      } else
+        refused.push(
+          `Ticket ${r.ref} : déjà dans vos ventes pour ${fr(new D(before))} €, Cashpad dit ${fr(out.total)} €.`,
+        );
+      continue;
+    }
     tickets++;
+    if (out.unpaid) unpaid++;
     if (out.summarized) summarized++;
     if (out.spread) spread++;
     total = total.plus(out.total);
@@ -143,13 +175,20 @@ export function archiveToCsv(archive: CashpadArchive): ConvertResult {
   const csv = lines.length
     ? [HEADERS.join(";"), ...lines.map((l) => HEADERS.map((h) => cell(l[h] ?? "")).join(";"))].join("\n") + "\n"
     : null;
-  return { csv, tickets, cancelled, staff, summarized, spread, refused, totalTtc: total };
+  return { csv, tickets, cancelled, staff, summarized, spread, unpaid, known, knownTtc, refused, totalTtc: total };
 }
+
+const isEmpty = (r: CashpadReceipt) =>
+  !r.items.length &&
+  !r.payments.length &&
+  (r.totalWithTaxes === null || new D(r.totalWithTaxes).isZero()) &&
+  r.taxes.every((t) => t.withTaxes === null || new D(t.withTaxes).isZero());
 
 function receiptLines(
   r: CashpadReceipt,
   closureDay: string | null,
-): { lines: Cell[]; summarized: boolean; spread: boolean; total: D } | { error: string } {
+):
+  { lines: Cell[]; date: string; summarized: boolean; spread: boolean; unpaid: boolean; total: D } | { error: string } {
   const when = parisDateTime(r.closedAt);
   const date = closureDay ?? when?.date;
   if (!date) return { error: "date de vente absente." };
@@ -158,10 +197,10 @@ function receiptLines(
   const base: Cell = {
     date,
     heure: when?.time ?? "",
-    reference: `CP-${r.ref}`,
+    reference: cashpadRef(r.ref),
     canal: channelOf(r.mode),
-    serveur: r.server ?? "",
-    table: r.table ?? "",
+    serveur: clip(r.server ?? "", 80),
+    table: clip(r.table ?? "", 20),
   };
   const articles = itemLines(r, total, base);
   let lines: Cell[];
@@ -180,7 +219,8 @@ function receiptLines(
   if (r.seats !== null && r.seats >= 0) lines[0] = { ...lines[0], couverts: String(r.seats) };
   const pays = r.payments.map((p) => ({ method: p.method, amount: toEuros(p.amount) }));
   const paid = pays.reduce((s, p) => s.plus(p.amount), new D(0));
-  if (pays.length && paid.eq(total))
+  const kept = pays.length > 0 && paid.eq(total);
+  if (kept)
     for (const p of pays)
       lines.push({
         type_ligne: "paiement",
@@ -189,7 +229,7 @@ function receiptLines(
         montant_ttc: fr(p.amount),
         mode_paiement: p.method,
       });
-  return { lines, summarized, spread, total };
+  return { lines, date, summarized, spread, unpaid: pays.length > 0 && !kept, total };
 }
 
 /**

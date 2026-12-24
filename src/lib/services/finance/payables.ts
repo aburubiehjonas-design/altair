@@ -70,6 +70,13 @@ export function dueBucket(dueDate: string | null, today: string): { bucket: DueB
 }
 
 /**
+ * Reste à payer : celui de Pennylane, sinon le montant TTC entier, comme sur la page Trésorerie. Une facture non payée
+ * sans reste écrit disparaissait de « À payer » alors qu'elle comptait dans la prévision (C19-065).
+ */
+const leftOf = (r: { remaining: string | null; amount: string | null }) => r.remaining ?? r.amount;
+const isOpen = (left: string | null) => !!left && !Money.of(left).isZero() && !Money.of(left).isNegative();
+
+/**
  * Factures fournisseurs non payées (reste à payer > 0) de toutes dates, la plus urgente d'abord. Droit « finance.view » ;
  * la proposition automatique a besoin aussi de « purchases.view » (sinon tout est « Bon à payer » sauf décision posée).
  */
@@ -111,7 +118,7 @@ export async function payables(
           sql`coalesce(${R.raw}->>'payment_status', '') <> ${UNPROCESSED_PAYMENT_STATUS}`,
         ),
       )
-  ).filter((r) => r.remaining && !Money.of(r.remaining).isZero() && !Money.of(r.remaining).isNegative());
+  ).filter((r) => isOpen(leftOf(r)));
   if (!rows.length) return [];
   // Proposition automatique : écarts et doublons des factures (lot 1), sur la période couverte par les factures à payer.
   const auto = new Map<string, string>();
@@ -143,7 +150,7 @@ export async function payables(
         number: r.number,
         date: r.date,
         dueDate: r.dueDate,
-        remainingTtc: Money.of(r.remaining!),
+        remainingTtc: Money.of(leftOf(r)!),
         bucket,
         daysLate,
         decision: manual ?? (autoHold ? "hold" : "pay"),
@@ -174,7 +181,7 @@ export async function unprocessedPayables(
   if (!scope.length) return { count: 0, totalTtc: Money.zero() };
   const R = schema.pennylaneRecords;
   const rows = await dbx
-    .select({ remaining: R.remaining })
+    .select({ remaining: R.remaining, amount: R.amount })
     .from(R)
     .where(
       and(
@@ -185,10 +192,8 @@ export async function unprocessedPayables(
         sql`${R.raw}->>'payment_status' = ${UNPROCESSED_PAYMENT_STATUS}`,
       ),
     );
-  const open = rows.filter(
-    (r) => r.remaining && !Money.of(r.remaining).isZero() && !Money.of(r.remaining).isNegative(),
-  );
-  return { count: open.length, totalTtc: open.reduce((t, r) => t.add(Money.of(r.remaining!)), Money.zero()) };
+  const open = rows.filter((r) => isOpen(leftOf(r)));
+  return { count: open.length, totalTtc: open.reduce((t, r) => t.add(Money.of(leftOf(r)!)), Money.zero()) };
 }
 
 /** Avoir fournisseur pas encore utilisé (reste négatif dans Pennylane) : à déduire du total à payer (audit FI-13). */
@@ -235,14 +240,14 @@ export async function supplierCredits(
       ),
     );
   return rows
-    .filter((r) => r.amount && r.remaining && Money.of(r.amount).isNegative() && Money.of(r.remaining).isNegative())
+    .filter((r) => r.amount && Money.of(r.amount).isNegative() && Money.of(leftOf(r)!).isNegative())
     .map((r) => ({
       id: r.id,
       establishmentId: r.establishmentId,
       supplier: r.supplier ?? r.label,
       number: r.number,
       date: r.date,
-      amountTtc: Money.of(r.remaining!).negate(),
+      amountTtc: Money.of(leftOf(r)!).negate(),
     }))
     .sort((a, b) => (b.date ?? "").localeCompare(a.date ?? ""));
 }

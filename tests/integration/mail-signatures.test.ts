@@ -304,6 +304,18 @@ describe("Signature électronique", () => {
     );
     const mine = await signatureDocument({ token }, META);
     expect(mine.fileName).toMatch(/-signe\.pdf$/);
+    // C13-024 : le lien de l'e-mail ne donne plus le contrat signé 14 jours après ; la personne le garde avec son compte.
+    const signedAt = row!.signedAt!;
+    const datedFrom = (d: Date) =>
+      db.update(schema.signatureRequests).set({ signedAt: d }).where(eq(schema.signatureRequests.id, reqId));
+    await datedFrom(new Date(Date.now() - 13 * 86_400_000));
+    expect((await signatureDocument({ token }, META)).fileName).toMatch(/-signe\.pdf$/);
+    await datedFrom(new Date(Date.now() - 15 * 86_400_000));
+    await expect(signatureDocument({ token }, META)).rejects.toThrow(/Ce lien a expiré/);
+    expect(await signatureView({ token }, META)).toMatchObject({ status: "signe", copyClosed: true });
+    expect((await signatureDocument({ ctx: empCtx, id: reqId }, META)).fileName).toMatch(/-signe\.pdf$/);
+    expect(await signatureView({ ctx: empCtx, id: reqId }, META)).toMatchObject({ copyClosed: false });
+    await datedFrom(signedAt);
     // L'exemplaire signé ouvert par la direction est inscrit au journal des téléchargements (contrat = restreint depuis v0.611.5), comme par /fichiers/[id].
     // v0.611.5 : un manager (sans team.sensitive) n'ouvre pas le contrat signé.
     await expect(signaturePdfForManager({ ...A.ctx, role: "manager" }, reqId)).rejects.toThrow();
