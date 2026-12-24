@@ -1,5 +1,6 @@
 # Feuille de route
 
+**24/12/2026 (v0.1435)** : Aide, audit 360°, tour 28 : 6 guides, nouveautés 0.1344 à 0.1370 relues.
 **24/12/2026 (v0.1367)** : Aide, audit 360°, tour 27 : 3 guides, nouveautés 0.1315 à 0.1343 relues.
 **24/12/2026 (v0.1369)** : Registre de sécurité et DUERP (audit 360°, chantier 06, tour 24) : pages trois à cinq fois plus légères, formulaires préparés à leur ouverture.
 
