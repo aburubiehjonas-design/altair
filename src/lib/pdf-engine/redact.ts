@@ -16,7 +16,7 @@
  */
 import { pluriel } from "@/lib/format/pluriel";
 import { readFile, writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import {
   PDFArray,
   PDFDict,
@@ -35,6 +35,7 @@ import { pageView } from "./geometry";
 import { dropHiddenAppearances, exposeText, storedImage, type StoredImage } from "./hidden";
 import {
   assertLang,
+  eraseImages,
   mapLanes,
   ocrImageFile,
   pageImage,
@@ -323,7 +324,7 @@ const UPRIGHT_WORDS = 5;
  * Cadres des mots cherchés dans une image, en fractions de l'image. Une lecture par paragraphes (remise droite si elle ne
  * donne rien), puis ce qui n'a pas été lu avec certitude est relu mot à mot : tel quel (tampon, signature), contraste
  * renforcé (écriture pâle), puis incliné. `thorough` : tout est relu, même ce qui paraît sûr (un mot penché se lit parfois
- * en morceaux), quand on sait que le mot est là. `seen` reçoit les termes vus.
+ * en morceaux), quand on sait que le mot est là. L'image et ses variantes sont effacées une fois lues. `seen` reçoit les termes vus.
  */
 async function readBoxes(
   dir: string,
@@ -363,6 +364,7 @@ async function readBoxes(
     if (turn) await read(path, "3", "fra+eng", (b) => unturn(back(b), turn));
   }
   for await (const v of variants(image, thorough ? [] : [...known])) await read(v.path, "11", "fra", v.back);
+  await eraseImages(dir, basename(image, ".png"));
   return boxes;
 }
 
@@ -555,7 +557,7 @@ export async function caviarder(dir: string, inputs: InputFile[], o: Opts): Prom
     res.checks.push({
       label: "Pages scannées ou avec image",
       status: "attention",
-      detail: `${pluriel(toRead.length, "page lue", "pages lues")} par OCR : relisez le résultat, un mot manuscrit, flou, très pâle ou très penché peut échapper à la lecture.`,
+      detail: `${pluriel(toRead.length, "page lue", "pages lues")} par OCR : relisez le résultat, un mot manuscrit, flou, très pâle ou très petit peut échapper à la lecture.`,
     });
   const many = targets.length > 1;
   return {

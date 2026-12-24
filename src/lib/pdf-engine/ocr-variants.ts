@@ -5,6 +5,7 @@
 import { readFile, writeFile } from "node:fs/promises";
 import { loadImageSafe } from "@/lib/images/safe-image";
 import { PdfEngineError } from "./exec";
+import { extent, findBlobs, tiltsOf } from "./ocr-blobs";
 
 type Box = { x0: number; y0: number; x1: number; y1: number };
 interface Size {
@@ -20,8 +21,8 @@ const PALE = 30;
 const GRAIN = 5;
 /** Écart habituel entre deux points voisins à partir duquel le papier est dit granuleux (0 ou 1 sur un scan net). */
 const GRAINY = 3;
-/** Inclinaisons essayées, en degrés ; Tesseract accepte de lui-même une dizaine de degrés autour de chacune. */
-export const TILTS = [90, 270, 20, -20] as const;
+/** Page couchée : relue en entier dans les deux sens. Les autres inclinaisons sont mesurées tache par tache. */
+export const TURNS = [90, 270] as const;
 
 /** Taille d'une image tournée de `deg` degrés, sans rien couper. Règle pure. */
 export function turnedSize({ w, h }: Size, deg: number): Size {
@@ -42,6 +43,11 @@ export function untilt(b: Box, size: Size, deg: number): Box {
     };
   };
   const corners = [at(b.x0, b.y0), at(b.x1, b.y0), at(b.x0, b.y1), at(b.x1, b.y1)];
+  return around(corners);
+}
+
+/** Plus petit cadre droit autour de ces points, borné à l'image. */
+function around(corners: { x: number; y: number }[]): Box {
   const clamp = (v: number) => Math.min(1, Math.max(0, v));
   return {
     x0: clamp(Math.min(...corners.map((c) => c.x))),
@@ -80,11 +86,90 @@ export interface Variant {
   back: (b: Box) => Box;
 }
 
+/** Morceau de page redressé : centre et taille dans l'image, tour appliqué (degrés, sens horaire). */
+export interface Cell {
+  cx: number;
+  cy: number;
+  w: number;
+  h: number;
+  turn: number;
+}
+type Placed = { cell: Cell; y: number }[];
+/** Côté de l'image réduite où les taches sont cherchées. */
+const BLOB_SIDE = 800;
+const MAX_CELLS = 40;
+const CELL_GAP = 40;
+const SHEET_HEIGHT = 5000;
+
+/** Taches écrites de travers ou à l'envers, chacune à redresser. Ce qui est droit est déjà lu par les autres variantes. */
+function tiltedCells({ data }: { data: Uint8ClampedArray }, size: Size): Cell[] {
+  const k = Math.max(1, Math.max(size.w, size.h) / BLOB_SIDE);
+  const [w, h] = [Math.ceil(size.w / k), Math.ceil(size.h / k)];
+  const ink = new Uint8Array(w * h);
+  for (let y = 0; y < size.h; y++)
+    for (let x = 0; x < size.w; x++)
+      if (!data[(y * size.w + x) * 4]) ink[Math.floor(y / k) * w + Math.floor(x / k)] = 1;
+  const cells: Cell[] = [];
+  // Deux écarts : les lettres serrées d'une petite écriture, puis celles, espacées, d'un gros tampon.
+  for (const gap of [2, 6])
+    for (const blob of findBlobs({ w, h, ink }, gap, 14))
+      for (const deg of tiltsOf(blob)) {
+        const e = extent(blob, deg);
+        const cell = { cx: e.cx * k, cy: e.cy * k, w: Math.ceil(e.w * k) + 24, h: Math.ceil(e.h * k) + 24 };
+        const known = cells.some(
+          (c) =>
+            Math.abs(c.cx - cell.cx) < 6 &&
+            Math.abs(c.cy - cell.cy) < 6 &&
+            Math.abs(c.w - cell.w) < 12 &&
+            c.turn === -deg,
+        );
+        if (known) continue;
+        if (Math.abs(deg) >= 3) cells.push({ ...cell, turn: -deg });
+        cells.push({ ...cell, turn: 180 - deg });
+      }
+  return cells.slice(0, MAX_CELLS);
+}
+
+/** Morceaux empilés sur une ou plusieurs planches, pour les lire en un seul lancement. Règle pure. */
+export function sheetsOf(cells: Cell[]): { width: number; height: number; placed: Placed }[] {
+  const sheets: { width: number; height: number; placed: Placed }[] = [];
+  for (const cell of cells) {
+    let sheet = sheets.at(-1);
+    if (!sheet || sheet.height + cell.h > SHEET_HEIGHT)
+      sheets.push((sheet = { width: 0, height: CELL_GAP, placed: [] }));
+    sheet.placed.push({ cell, y: sheet.height });
+    sheet.width = Math.max(sheet.width, cell.w);
+    sheet.height += cell.h + CELL_GAP;
+  }
+  return sheets;
+}
+
+/** Cadre lu sur une planche → cadre droit dans l'image de départ, en fractions. Règle pure. */
+export function fromSheet(b: Box, placed: Placed, size: Size): Box {
+  const middle = (b.y0 + b.y1) / 2;
+  const at = placed.findLast((p) => middle >= p.y - CELL_GAP / 2) ?? placed[0]!;
+  const { cell } = at;
+  const a = (-cell.turn * Math.PI) / 180;
+  const corners = [
+    [b.x0, b.y0],
+    [b.x1, b.y0],
+    [b.x0, b.y1],
+    [b.x1, b.y1],
+  ].map(([x, y]) => {
+    const [dx, dy] = [x! - cell.w / 2, y! - at.y - cell.h / 2];
+    return {
+      x: (dx * Math.cos(a) - dy * Math.sin(a) + cell.cx) / size.w,
+      y: (dx * Math.sin(a) + dy * Math.cos(a) + cell.cy) / size.h,
+    };
+  });
+  return around(corners);
+}
+
 /** Part de pixels foncés en dessous de laquelle il ne reste rien à lire (poussière d'un scan). */
 const NOTHING_LEFT = 0.0002;
 
 /**
- * Variantes d'une image, écrites une à une au fil de la lecture : telle quelle, contraste renforcé, puis inclinaisons.
+ * Variantes d'une image, écrites une à une au fil de la lecture : telle quelle, contraste renforcé, taches écrites de travers redressées, puis page couchée.
  * `known` : mots déjà lus avec certitude (en fractions de l'image), effacés pour ne chercher que dans ce qui reste ; rien à lire, aucune variante.
  */
 export async function* variants(path: string, known: Box[]): AsyncGenerator<Variant> {
@@ -129,7 +214,28 @@ export async function* variants(path: string, known: Box[]): AsyncGenerator<Vari
   const pale = createCanvas(size.w, size.h);
   pale.getContext("2d").putImageData(strong, 0, 0);
   yield await write("contraste", pale, 0);
-  for (const deg of TILTS) {
+  const cells = tiltedCells(strong, size);
+  for (const [i, sheet] of sheetsOf(cells).entries()) {
+    const { width, height } = sheet;
+    const c = createCanvas(width, height);
+    const g = c.getContext("2d");
+    g.fillStyle = "#fff";
+    g.fillRect(0, 0, width, height);
+    for (const { cell, y } of sheet.placed) {
+      g.save();
+      g.beginPath();
+      g.rect(0, y, cell.w, cell.h);
+      g.clip();
+      g.translate(cell.w / 2, y + cell.h / 2);
+      g.rotate((cell.turn * Math.PI) / 180);
+      g.drawImage(pale, -cell.cx, -cell.cy);
+      g.restore();
+    }
+    const out = `${base}-taches${i}.png`;
+    await writeFile(out, await c.encode("png"));
+    yield { path: out, back: (b) => fromSheet(b, sheet.placed, size) };
+  }
+  for (const deg of TURNS) {
     const t = turnedSize(size, deg);
     const c = createCanvas(t.w, t.h);
     const g = c.getContext("2d");

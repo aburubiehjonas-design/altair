@@ -28,6 +28,28 @@ export interface PdfToolResult {
   durationMs: number;
 }
 
+/** Outils de quelques secondes même sur un gros document : ils n'attendent pas derrière une lecture OCR ou une conversion. */
+export const QUICK_TOOLS = new Set([
+  "fusionner",
+  "diviser",
+  "extraire",
+  "supprimer",
+  "organiser",
+  "pivoter",
+  "pages-blanches",
+  "numeroter",
+  "filigrane",
+  "recadrer",
+  "metadonnees",
+  "modifier",
+  "proteger",
+  "deverrouiller",
+  "changer-mot-de-passe",
+  "signatures",
+  "analyser",
+  "extraire-pieces-jointes",
+]);
+
 export async function runPdfTool(
   owner: { organizationId: string; userId: string },
   toolId: string,
@@ -54,26 +76,28 @@ export async function runPdfTool(
   // Le mot de passe saisi vaut pour tous les documents déposés (fusion, comparaison) ; il n'est jamais écrit ni journalisé.
   if (options.password) inputs = inputs.map((f) => ({ ...f, password: f.password || options.password }));
   const started = Date.now();
-  return oneJobAtATime(() =>
-    withWorkDir(async (dir) => {
-      const run = await runner(dir, inputs, options);
-      const kept = run.outputs.filter((o) => qcVerdict(o.checks) !== "echec");
-      const rejected = run.outputs
-        .filter((o) => qcVerdict(o.checks) === "echec")
-        .map((o) => ({ name: o.name, checks: o.checks }));
-      const stored = kept.length ? await storeResults(owner, kept, toolId) : null;
-      const all = [...kept.flatMap((o) => o.checks), ...rejected.flatMap((r) => r.checks)];
-      return {
-        tool: toolId,
-        verdict: rejected.length ? "echec" : qcVerdict(all),
-        token: stored?.token ?? null,
-        files: (stored?.files ?? []).map((f, index) => ({ ...f, index })),
-        rejected,
-        notes: run.notes,
-        data: run.data ?? null,
-        engines: [...new Set(run.engines)],
-        durationMs: Date.now() - started,
-      };
-    }),
+  return oneJobAtATime(
+    () =>
+      withWorkDir(async (dir) => {
+        const run = await runner(dir, inputs, options);
+        const kept = run.outputs.filter((o) => qcVerdict(o.checks) !== "echec");
+        const rejected = run.outputs
+          .filter((o) => qcVerdict(o.checks) === "echec")
+          .map((o) => ({ name: o.name, checks: o.checks }));
+        const stored = kept.length ? await storeResults(owner, kept, toolId) : null;
+        const all = [...kept.flatMap((o) => o.checks), ...rejected.flatMap((r) => r.checks)];
+        return {
+          tool: toolId,
+          verdict: rejected.length ? "echec" : qcVerdict(all),
+          token: stored?.token ?? null,
+          files: (stored?.files ?? []).map((f, index) => ({ ...f, index })),
+          rejected,
+          notes: run.notes,
+          data: run.data ?? null,
+          engines: [...new Set(run.engines)],
+          durationMs: Date.now() - started,
+        };
+      }),
+    QUICK_TOOLS.has(toolId) ? "rapide" : "lourd",
   );
 }

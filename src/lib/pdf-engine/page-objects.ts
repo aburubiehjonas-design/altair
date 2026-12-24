@@ -23,9 +23,9 @@ import {
   decodePDFRawStream,
   layoutMultilineText,
   type PDFFont,
-  type PDFImage,
   type PDFPage,
 } from "pdf-lib";
+import type { EmbeddedImage } from "./helpers";
 import { toPdfPoint } from "./annotate";
 import { PdfEngineError } from "./exec";
 import { pageView, type Box } from "./geometry";
@@ -479,7 +479,7 @@ export type ImageChange = FracBox & {
   /** Image existante visée, ou null pour un ajout. */
   k: number | null;
   /** Nouvelle image, déjà incorporée au document. */
-  image?: PDFImage;
+  image?: EmbeddedImage;
   remove?: boolean;
 };
 
@@ -541,7 +541,7 @@ export function cutText(page: PDFPage, lines: FracBox[]): number {
 interface Edit extends Pick<Spot, "name" | "start" | "end" | "path"> {
   /** À appliquer avant le repère en place. */
   move: Matrix | null;
-  image?: PDFImage;
+  image?: EmbeddedImage;
 }
 
 /** Nom libre pour un objet, ajouté à une liste d'objets. */

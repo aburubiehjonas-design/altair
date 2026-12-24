@@ -324,13 +324,17 @@ describe("caviarder, contenus moins visibles", () => {
   it.each([
     ["pâle", "#bbb", 0],
     ["penché", "#000", 20],
+    ["à peine penché", "#000", -9],
+    ["très penché", "#a00", 27],
+    ["à l'envers", "#000", 180],
   ])(
     "mot %s dans une image : noirci lui aussi",
     async (_, color, deg) => {
       const b = await secondPage((page, image) => page.drawImage(image, box), color, deg);
       const g = gray(b, 2);
-      // Moitié droite de l'image, où se trouve le nom : un cadre noir et non plus des lettres.
-      expect(dark(g, 0.45, 0.24, 0.8, 0.52)).toBeGreaterThan(0.04);
+      // Moitié de l'image où se trouve le nom (à gauche s'il est à l'envers) : un cadre noir et non plus des lettres.
+      const [from, to] = deg === 180 ? [0.17, 0.52] : [0.45, 0.8];
+      expect(dark(g, from, 0.24, to, 0.52)).toBeGreaterThan(0.04);
     },
     90_000,
   );

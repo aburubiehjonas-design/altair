@@ -6,7 +6,7 @@ import { pluriel } from "@/lib/format/pluriel";
 import { dateSerial, xlsxBook, type BookCell } from "@/lib/reports/xlsx";
 import { contentChecks } from "./office";
 import { PdfEngineError, reportStep, runEngine } from "./exec";
-import { assertLang, ocrImageFile, pageForOcr, stem, type Opts, type ToolRun } from "./helpers";
+import { assertLang, eraseImages, ocrImageFile, pageForOcr, stem, type Opts, type ToolRun } from "./helpers";
 import { OCR_MAX_PAGES_PER_JOB } from "./limits";
 import { preparePdf, requirePdfPermission, type InputFile } from "./prepare";
 import type { QcCheck } from "./qc";
@@ -58,6 +58,7 @@ export async function pdfVersExcel(dir: string, inputs: InputFile[], o: Opts): P
   for (const [i, n] of scanned.entries()) {
     reportStep(`Lecture de la page scannée ${i + 1} sur ${scanned.length}`);
     const { words } = await ocrImageFile(dir, (await pageForOcr(dir, p, n)).path, "fra+eng", n);
+    await eraseImages(dir, `ocr-${n}`);
     pages[n - 1] = words.map((w) => ({
       x0: w.box.x,
       y0: w.box.y,
@@ -115,7 +116,7 @@ export async function pdfVersExcel(dir: string, inputs: InputFile[], o: Opts): P
     checks.push({
       label: "Pages scannées",
       status: "attention",
-      detail: `${pluriel(scanned.length, "page")} lues par OCR : vérifiez les chiffres avant de les utiliser.`,
+      detail: `${pluriel(scanned.length, "page lue", "pages lues")} par OCR : vérifiez les chiffres avant de les utiliser.`,
     });
   return {
     outputs: [

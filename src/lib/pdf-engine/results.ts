@@ -6,7 +6,7 @@
  * aucun document traité (sauf si l'utilisateur le range lui-même dans Mes fichiers). Aucun mot de passe n'y est écrit.
  */
 import { createHash, randomBytes } from "node:crypto";
-import { copyFile, mkdir, readFile, readdir, rm, stat, writeFile } from "node:fs/promises";
+import { copyFile, mkdir, readFile, link, readdir, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { RESULT_TTL_MS } from "./limits";
@@ -62,7 +62,8 @@ export async function storeResults(
   await mkdir(dir, { recursive: true, mode: 0o700 });
   const stored: StoredFile[] = [];
   for (const [i, f] of files.entries()) {
-    await copyFile(f.path, join(dir, String(i)));
+    // Même fichier sous un second nom, sans copie : deux exemplaires d'un gros fichier ne tiennent pas dans la mémoire du serveur.
+    await link(f.path, join(dir, String(i))).catch(() => copyFile(f.path, join(dir, String(i))));
     const data = await readFile(join(dir, String(i)));
     stored.push({
       name: f.name,

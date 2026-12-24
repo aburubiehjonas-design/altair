@@ -2,15 +2,15 @@
  * AltairPDF : briques communes aux outils (écriture, contrôle, images, lecture OCR). Serveur seulement.
  */
 import { randomBytes } from "node:crypto";
-import { readFile, writeFile } from "node:fs/promises";
+import { readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { basename, join } from "node:path";
-import { PDFDict, PDFDocument, PDFName } from "pdf-lib";
+import { PDFDict, PDFDocument, PDFName, type PDFRef } from "pdf-lib";
 import { loadImageSafe, readImageHeader } from "@/lib/images/safe-image";
 import { pdfLibCanLoad } from "@/lib/files/pdf-sandbox";
 import { PdfEngineError, runEngine } from "./exec";
 import { jpegOrientation } from "./geometry";
 import { IMAGE_MAX_PIXELS, IMAGE_MAX_SIDE, RENDER_MAX_PIXELS, RENDER_MAX_SIDE, TIFF_MAX_PAGES } from "./limits";
-import { renderPage, writeWorkPng } from "./page-raster";
+import { embedPixels, opaquePixels, renderPage, writeWorkPng } from "./page-raster";
 import { prepareFile, type InputFile, type PreparedPdf } from "./prepare";
 import { checkPdf, listFiles, type QcCheck } from "./qc";
 import { isImageFormat, type RealFormat } from "./sniff";
@@ -226,19 +226,37 @@ export async function uprightCanvas(img: { width: number; height: number }, orie
   return c;
 }
 
+/** Image rangée dans un document : son objet et sa taille en points d'image. */
+export interface EmbeddedImage {
+  ref: PDFRef;
+  width: number;
+  height: number;
+}
+
 /**
  * Incorpore une image dans un PDF. `turn` : quart de tour à appliquer au dessin pour la voir droite (photo de téléphone) ;
  * le JPEG d'origine est alors gardé tel quel, sans perte. `upright` : pixels redressés, pour un placement sans rotation.
  */
-export async function embedImage(doc: PDFDocument, dir: string, f: InputFile, i: number, upright = false) {
+export async function embedImage(
+  doc: PDFDocument,
+  dir: string,
+  f: InputFile,
+  i: number,
+  upright = false,
+): Promise<{ image: EmbeddedImage; turn: number }> {
   const file = await prepareFile(dir, i, f);
   if (!isImageFormat(file.format)) throw new PdfEngineError(`${f.name} n'est pas une image.`);
   const img = await decodeImage(f.bytes, f.name, file.format);
   const exif = file.format === "jpeg" ? jpegOrientation(f.bytes) : 1;
   if (file.format === "jpeg" && (exif === 1 || (!upright && [3, 6, 8].includes(exif))))
     return { image: await doc.embedJpg(f.bytes), turn: { 1: 0, 3: 180, 6: 270, 8: 90 }[exif]! };
+  // `decodeImage` rend déjà l'image droite. Sans transparence, les pixels sont rangés tels quels : dix fois plus vite.
+  const opaque = file.format === "jpeg" ? null : await opaquePixels(img);
+  if (opaque) {
+    const { width, height } = img;
+    return { image: { ref: await embedPixels(doc, opaque, width, height), width, height }, turn: 0 };
+  }
   if (file.format === "png") return { image: await doc.embedPng(f.bytes), turn: 0 };
-  // `decodeImage` rend déjà l'image droite.
   const c = await uprightCanvas(img, 1);
   return {
     image:
@@ -324,6 +342,16 @@ export async function pageImage(dir: string, p: PreparedPdf, page: number): Prom
   const path = join(dir, `ocr-${page}.png`);
   await writeWorkPng(path, image, dpi);
   return path;
+}
+
+/**
+ * Images de travail `<nom>.png` et `<nom>-….png` effacées dès qu'elles sont lues : le dossier de travail est en mémoire,
+ * et un scan de 60 pages y laissait plus d'un gigaoctet.
+ */
+export async function eraseImages(dir: string, name: string): Promise<void> {
+  for (const f of await readdir(dir))
+    if (f.endsWith(".png") && (f === `${name}.png` || f.startsWith(`${name}-`)))
+      await rm(join(dir, f), { force: true });
 }
 
 /** Même image, remise droite si la page est scannée de travers. */

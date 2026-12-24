@@ -247,4 +247,59 @@ describe("documents longs et lourds", () => {
     expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([1241, 1754]);
     expect(png.readUInt32BE(png.indexOf("pHYs") + 4)).toBe(5906);
   }, 30_000);
+  it("comparer : une page ajoutée au milieu ne décale pas les suivantes, à l'œil non plus", async () => {
+    const before = await C.textPdf(6);
+    const doc = await PDFDocument.load(before);
+    doc.insertPage(2, [595.28, 841.89]).drawText("Annexe neuve", { x: 50, y: 700 });
+    const r = await runPdfTool(
+      owner,
+      "comparer",
+      [
+        { name: "a.pdf", bytes: before },
+        { name: "b.pdf", bytes: await doc.save() },
+      ],
+      {},
+    );
+    const { diff, visual } = r.data as { diff: { page: number }[]; visual: { page: number; ratio: number }[] };
+    expect(diff.map((d) => d.page)).toEqual([3]);
+    expect(visual.map((v) => v.page)).toEqual([1, 2, 4, 5, 6, 7]);
+    expect(visual.every((v) => v.ratio === 0)).toBe(true);
+    expect(r.notes.join(" ")).toMatch(/Ajoutées : page 3\./);
+  }, 30_000);
+  it("images PNG : une image opaque et une transparente gardent leurs couleurs", async () => {
+    const { createCanvas } = await import("@napi-rs/canvas");
+    const image = async (alpha: boolean) => {
+      const g = createCanvas(300, 300).getContext("2d");
+      if (!alpha) {
+        g.fillStyle = "#fff";
+        g.fillRect(0, 0, 300, 300);
+      }
+      g.fillStyle = "#c00";
+      g.fillRect(100, 100, 100, 100);
+      return g.canvas.encode("png");
+    };
+    const files = [
+      { name: "a.png", bytes: new Uint8Array(await image(false)) },
+      { name: "b.png", bytes: new Uint8Array(await image(true)) },
+    ];
+    const pdf = await out(await runPdfTool(owner, "images-vers-pdf", files, {}));
+    for (const n of ["1", "2"]) {
+      const ppm = engine(pdf, "pdftoppm", (a, o) => ["-r", "36", "-f", n, "-l", n, "-singlefile", a, o], "b.ppm");
+      const colors = new Set<string>();
+      const start = ppm.length - 298 * 421 * 3;
+      for (let i = start; i < ppm.length; i += 3) colors.add(ppm.subarray(i, i + 3).join());
+      expect(colors).toContain("204,0,0");
+      expect(colors).toContain("255,255,255");
+      expect(colors).not.toContain("0,0,0");
+    }
+  }, 30_000);
+  it("archive : chaque fichier s'ouvre", async () => {
+    const r = await run("diviser", "a.pdf", await C.textPdf(3), { taille: "1" });
+    const { unzipSync } = await import("fflate");
+    const zip = (await readResult(owner, r.token!, r.files.length - 1))!;
+    expect(zip.mime).toBe("application/zip");
+    const files = Object.values(unzipSync(new Uint8Array(zip.data)));
+    expect(files).toHaveLength(3);
+    for (const b of files) expect((await PDFDocument.load(b)).getPageCount()).toBe(1);
+  }, 30_000);
 });
