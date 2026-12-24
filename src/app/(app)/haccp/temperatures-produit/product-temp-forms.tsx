@@ -1,6 +1,6 @@
 "use client";
 import { useHeureServeur } from "@/lib/haccp/heure-serveur";
-import { dureeMinutes } from "@/lib/haccp/service-time";
+import { dureeEcoulee, dureeMinutes } from "@/lib/haccp/service-time";
 import { useActionState, useEffect, useRef, useState } from "react";
 import { useChanged } from "@/lib/react/use-changed";
 import { finishProductTempAction, startProductTempAction } from "../actions";
@@ -174,7 +174,7 @@ export function FinishForm({
       <input type="hidden" name="id" value={id} />
       <input type="hidden" name="e" value={establishmentId} />
       <p className={`text-xs ${late ? "font-semibold text-danger" : "text-muted"}`}>
-        {dureeMinutes(minutes)} écoulées sur {dureeMinutes(limit)}
+        {dureeEcoulee(minutes)} sur {dureeMinutes(limit)}
         {late ? " : délai dépassé" : ""}
       </p>
       {/* Petit écran : le bouton passe dessous, le champ ne montrait plus que deux chiffres. */}

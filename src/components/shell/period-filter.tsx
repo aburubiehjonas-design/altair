@@ -18,6 +18,7 @@ export function ScopeFilter({
   action,
   hidden,
   compare,
+  today = todayParis(),
 }: {
   establishments: { id: string; name: string }[];
   selected: string;
@@ -29,6 +30,8 @@ export function ScopeFilter({
   hidden?: Record<string, string>;
   /** Choix « Comparer avec » dans le même filtre que les dates (v0.445, demande du porteur). */
   compare?: { name: string; value: string; options: { code: string; label: string }[] };
+  /** Jour de référence des pastilles : la journée HACCP va jusqu'à 4 h, « Ce mois » était vide la nuit du 1er (C01-196). */
+  today?: string;
 }) {
   const chipHref = (f: string, t: string) => {
     const q = new URLSearchParams({
@@ -95,7 +98,7 @@ export function ScopeFilter({
         Appliquer
       </button>
       <div className="col-span-2 flex basis-full flex-wrap items-center gap-1.5" data-period-chips>
-        {periodChips(todayParis()).map((c) => {
+        {periodChips(today).map((c) => {
           const on = c.from === from && c.to === to;
           return (
             <Link

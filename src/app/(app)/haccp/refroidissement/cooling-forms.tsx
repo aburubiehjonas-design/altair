@@ -1,7 +1,8 @@
 "use client";
 import { OpenedSince } from "@/components/ui/opened-since";
 import { useHeureServeur } from "@/lib/haccp/heure-serveur";
-import { dureeMinutes as dur } from "@/lib/haccp/service-time";
+import { aMoment } from "@/lib/format/date-heure";
+import { dureeEcoulee, dureeMinutes as dur } from "@/lib/haccp/service-time";
 import { useActionState, useRef, useState } from "react";
 import { useChanged } from "@/lib/react/use-changed";
 import {
@@ -263,11 +264,13 @@ export function MeasureForm({
         >
           {exitMin !== null
             ? `Sorti de la zone de danger en ${dur(exitMin)}`
-            : `${dur(elapsed)} écoulées sur ${dur(maxMinutes)}${late ? " : délai dépassé" : ""}`}
+            : `${dureeEcoulee(elapsed)} sur ${dur(maxMinutes)}${late ? " : délai dépassé" : ""}`}
         </span>
         {due && (
           <span className={now > due ? "font-semibold text-warning" : "text-muted"}>
-            {now > due ? `Mesure attendue depuis ${hm(due)}` : `Prochaine mesure vers ${hm(due)}`}
+            {now > due
+              ? `Mesure attendue depuis ${aMoment(new Date(due), new Date(now)).replace(/^à /, "")}`
+              : `Prochaine mesure vers ${hm(due)}`}
           </span>
         )}
       </div>

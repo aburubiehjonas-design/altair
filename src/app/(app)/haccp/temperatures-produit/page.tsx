@@ -11,7 +11,7 @@ import { loadScope } from "../../scope-data";
 import { cancelProductTempAction } from "../actions";
 import { CancelForm } from "../cancel-form";
 import { EstablishmentPicker } from "@/components/ui/establishment-picker";
-import { fmtDateTime, fmtTime } from "@/lib/format/date-heure";
+import { aMoment, fmtDateTime } from "@/lib/format/date-heure";
 import { FinishForm, StartForm } from "./product-temp-forms";
 
 export const metadata: Metadata = { title: "Températures produit" };
@@ -94,7 +94,7 @@ export default async function ProductTempPage({
                         <span className="text-xs font-normal text-muted">· {productTempKindLabel(p.kind)}</span>
                       </p>
                       <p className="mb-2 text-xs text-muted">
-                        Départ {formatTemperature(p.startTemp)} à {fmtTime(p.startAt)} par {by}
+                        Départ {formatTemperature(p.startTemp)} {aMoment(p.startAt)} par {by}
                       </p>
                       {canRecord ? (
                         <FinishForm
