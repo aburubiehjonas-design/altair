@@ -28,3 +28,7 @@ export const ACTIVITY_KINDS = [
   { code: "etape", label: "Étape" },
   { code: "devis", label: "Devis" },
 ] as const;
+
+/** Adresse d'une demande : la page Groupes, sur le bon établissement, ouverte sur cette demande. */
+export const leadHref = (establishmentId: string, leadId: string) =>
+  `/groupes?e=${establishmentId}&demande=${leadId}#demande-${leadId}`;

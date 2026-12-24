@@ -112,6 +112,15 @@ describe("cartes de fidélité (v0.571)", () => {
       .set({ createdAt: new Date("2026-11-30T23:30:00Z") })
       .where(eq(schema.loyaltyCards.establishmentId, est));
     expect((await cardKpis(A.ctx, p, TODAY)).newThisMonth).toBe(1);
+    // Une deuxième carte sans aucun passage n'est ni active ni revenue (audit 360°, C04-034 : elle comptait les
+    // passages des autres clients).
+    const [vide] = await db
+      .insert(schema.customers)
+      .values({ organizationId: A.ctx.organizationId, lastName: "Jamais venue" })
+      .returning();
+    await createCardForCustomer(A.ctx, { customerId: vide!.id, establishmentId: est });
+    expect(await cardKpis(A.ctx, p, TODAY)).toMatchObject({ cards: 2, active90: 1, returning: 1 });
+    await db.delete(schema.loyaltyCards).where(eq(schema.loyaltyCards.customerId, vide!.id));
   });
 
   it("e-mail d'un client et téléphone d'un autre : la fiche de l'e-mail est choisie, puis celle qui a déjà sa carte", async () => {
