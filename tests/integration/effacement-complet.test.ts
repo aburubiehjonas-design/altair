@@ -3,6 +3,11 @@ import { pool } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { anonymizeCustomer } from "@/lib/services/reservations/customers";
 import { runRetention, runRetentionRule } from "@/lib/services/compliance/retention";
+import { createDefaultServices } from "@/lib/services/reservations/reservations";
+import { publicBook, publicGroupRequest, saveOnlineSettings } from "@/lib/services/reservations/online-booking";
+import { publicCancelReservation } from "@/lib/services/reservations/reservation-self-service";
+import { addDays } from "@/lib/reservations/rules";
+import { todayParis } from "@/lib/web/scope";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 /**
@@ -138,6 +143,46 @@ describe("effacement complet", () => {
     expect(await tablesWith("barnabux")).toEqual(["quotes"]);
     const left = await q<{ number: string }>(`SELECT number FROM quotes WHERE client_name ILIKE '%barnabux%'`);
     expect(left).toEqual([{ number: "D-2" }]);
+  });
+
+  it("client venu par les pages publiques : demande de groupe, liste d'attente et alertes de l'équipe suivent", async () => {
+    const org = A.ctx.organizationId;
+    const mail = "quintelard@test.local";
+    const day = addDays(todayParis(), 5);
+    await createDefaultServices(A.ctx, est, { serviceCapacity: 20 });
+    const token = (await saveOnlineSettings(A.ctx, {
+      establishmentId: est,
+      enabled: true,
+      maxCovers: 8,
+      autoConfirm: false,
+      leadMinutes: 0,
+      days: 60,
+      groups: true,
+    }))!.onlineToken!;
+    const meta = { ip: null, userAgent: "vitest" };
+    const r = await publicBook(
+      token,
+      { day, time: "20:00", covers: 2, name: "Quintelard", phone: "0611223399", email: mail },
+      meta,
+    );
+    await publicCancelReservation(r.manageToken, meta);
+    await publicGroupRequest(
+      token,
+      { eventKind: "groupe", eventDate: day, guests: "20", contactName: "Quintelard", email: mail },
+      meta,
+    );
+    await q(
+      `INSERT INTO reservation_waitlist (organization_id, establishment_id, day, time_from, time_to, covers, name, phone, created_by) VALUES ($1, $2, $3, '19:00', '21:00', 2, 'Quintelard', '06 11 22 33 99', $4)`,
+      [org, est, day, A.userId],
+    );
+    expect(await tablesWith("quintelard")).toEqual(
+      expect.arrayContaining(["leads", "notifications", "reservation_waitlist", "reservations"]),
+    );
+    const [c] = await q<{ id: string }>(`SELECT id FROM customers WHERE email = $1`, [mail]);
+    await anonymizeCustomer(A.ctx, c!.id);
+    expect(await tablesWith("quintelard")).toEqual([]);
+    const [n] = await q<{ title: string }>(`SELECT title FROM notifications WHERE kind = 'reservation_annulee_client'`);
+    expect(n!.title).toBe("Réservation annulée par le client : Client anonymisé, 2 pers.");
   });
 
   it("sessions expirées depuis plus de 30 jours effacées, les autres gardées", async () => {
