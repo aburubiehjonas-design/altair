@@ -126,6 +126,14 @@ export function storeAppRedirect(app: StoreAppDef, path: string): string | null 
   return p === "/" ? app.startUrl : "/hors-application";
 }
 
+/** Chemin simple d'une page d'ALTAIR, ou null : jamais une adresse extérieure ni un fichier. */
+export const pageDuSite = (v: unknown): string | null =>
+  typeof v === "string" && v.length <= 200 && /^\/[\w-]+(\/[\w-]+)*$/.test(v) ? v : null;
+
+/** « Autre module » avec la page demandée : elle propose de l'ouvrir dans le navigateur (appli HACCP, tour 35). */
+export const avecPageDemandee = (away: string, path: string): string =>
+  away === "/hors-application" && pageDuSite(path) ? `${away}?${new URLSearchParams({ page: path })}` : away;
+
 /**
  * Appairage de l'application (v0.343, demande du porteur du 12/12/2026) : POINTEUSE, COMMANDE et HACCP proposent, en plus
  * de la connexion par compte, d'appairer l'appareil partagé du restaurant avec un QR code ou un code (sans compte personnel).

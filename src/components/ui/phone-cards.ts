@@ -11,3 +11,9 @@ export const PHONE_ROWS = "lignes-tel";
 
 /** Cartes à trois petites cases côte à côte sous le nom : listes longues de chiffres. `case-large` sur une case : deux places. */
 export const PHONE_CARDS_TROIS = "cartes-tel cartes-tel-trois";
+
+/**
+ * Case à passer au téléphone : vide (« — »), ou qui répète un manque déjà dit sur la même carte (C03-163). Une donnée
+ * manquante reste toujours écrite une fois ; à l'ordinateur, toutes les colonnes restent.
+ */
+export const vide = (oui: boolean) => (oui ? "max-md:hidden!" : "");

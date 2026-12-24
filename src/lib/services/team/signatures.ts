@@ -14,6 +14,7 @@ import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { organisationOuverte } from "@/lib/services/core/access";
 import { chacun } from "@/lib/ops/chacun";
 import { assertPermission, PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
+import { JOB_SHEET_KIND, JOB_SHEET_LABEL } from "@/lib/administratif/job-sheets";
 import { HR_DOC_LABELS, type HrDocKind } from "@/lib/team/documents";
 import { fileSensitivity, managerCanReadFile, signatureFileCategory } from "@/lib/team/file-rules";
 import { sealSignedPdf, sha256 } from "@/lib/documents/sign";
@@ -342,6 +343,46 @@ export async function cancelSignature(ctx: AccessContext, id: string, dbx: DB = 
   });
 }
 
+/** Fiche de poste retirée : personne ne doit plus la signer ni être relancé pour elle. Droits vérifiés par l'appelant. */
+export async function cancelSheetSignatures(ctx: AccessContext, jobSheetId: string, tx: DB): Promise<number> {
+  const R = schema.signatureRequests;
+  const rows = await tx
+    .update(R)
+    .set({ status: "annule", codeHash: null, events: appendEvent(event("annulation")) })
+    .where(and(eq(R.organizationId, ctx.organizationId), eq(R.jobSheetId, jobSheetId), eq(R.status, "en_attente")))
+    .returning({ id: R.id, employeeId: R.employeeId });
+  for (const r of rows)
+    await writeAudit(tx, {
+      organizationId: ctx.organizationId,
+      userId: ctx.userId,
+      action: "signature.cancel",
+      entityType: "employee",
+      entityId: r.employeeId,
+      after: { id: r.id },
+    });
+  // La cloche n'annonce plus un document que le salarié ne trouverait pas.
+  const users = rows.length
+    ? await tx
+        .select({ userId: schema.employees.userId })
+        .from(schema.employees)
+        .where(
+          and(
+            eq(schema.employees.organizationId, ctx.organizationId),
+            inArray(
+              schema.employees.id,
+              rows.map((r) => r.employeeId),
+            ),
+          ),
+        )
+    : [];
+  await settleNotifications(tx, ctx.organizationId, {
+    kinds: ["document_a_signer"],
+    title: `Document à signer : ${JOB_SHEET_LABEL}`,
+    userIds: users.flatMap((u) => u.userId ?? []),
+  });
+  return rows.length;
+}
+
 /** Rappel dans la cloche et sur le téléphone du salarié, à la place de la demande précédente. */
 async function remindInApp(
   tx: Parameters<Parameters<DB["transaction"]>[0]>[0],
@@ -349,7 +390,9 @@ async function remindInApp(
   userId: string | null,
 ) {
   if (!userId) return;
-  const title = `Document à signer : ${HR_DOC_LABELS[r.kind as HrDocKind] ?? r.title}`;
+  // Même titre que la demande : sinon l'ancienne notification d'une fiche de poste reste à côté du rappel.
+  const label = r.kind === JOB_SHEET_KIND ? JOB_SHEET_LABEL : (HR_DOC_LABELS[r.kind as HrDocKind] ?? r.title);
+  const title = `Document à signer : ${label}`;
   const href = "/mon-planning/documents";
   await settleNotifications(tx, r.organizationId, { kinds: ["document_a_signer"], title, href, userIds: [userId] });
   await dispatchNotification(tx, r.organizationId, [userId], {
@@ -904,7 +947,12 @@ async function finalizeSignature(
       })
       .where(and(eq(schema.signatureRequests.id, r.id), eq(schema.signatureRequests.status, "en_attente")))
       .returning({ id: schema.signatureRequests.id });
-    if (!done) throw new SignatureError("Ce document est déjà signé.");
+    if (!done) {
+      // Annulée par l'employeur pendant la signature : ne jamais laisser croire au salarié que son document est signé.
+      const [reste] = await tx.select().from(schema.signatureRequests).where(eq(schema.signatureRequests.id, r.id));
+      if (reste) assertOpen(reste);
+      throw new SignatureError("Cette demande de signature a été annulée ou refusée.");
+    }
     const [f] = await tx
       .insert(schema.employeeFiles)
       .values({

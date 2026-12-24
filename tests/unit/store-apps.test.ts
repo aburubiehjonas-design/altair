@@ -6,6 +6,8 @@ import {
   storeAppDesktopOnly,
   storeAppFromUserAgent,
   storeAppPairingMode,
+  avecPageDemandee,
+  pageDuSite,
   storeAppRedirect,
   storeAppVersion,
   storeAppOutdated,
@@ -228,5 +230,29 @@ describe("MARKETING : gestes rapides dans l'appli, le reste sur ordinateur (v0.6
       ),
     ).toBe("/hors-application");
     for (const a of STORE_APPS.filter((x) => x.code !== "marketing")) expect(a.desktop ?? []).toEqual([]);
+  });
+});
+
+describe("page d'un autre module (appli HACCP, tour 35)", () => {
+  it("garde la page demandée, pour l'ouvrir dans le navigateur", () => {
+    expect(avecPageDemandee("/hors-application", "/administration/fermer")).toBe(
+      "/hors-application?page=%2Fadministration%2Ffermer",
+    );
+    expect(avecPageDemandee("/haccp", "/")).toBe("/haccp");
+  });
+  it("n'accepte qu'un chemin d'ALTAIR", () => {
+    expect(pageDuSite("/menus")).toBe("/menus");
+    for (const v of [
+      "//pirate.test",
+      "https://pirate.test",
+      "/\\pirate.test",
+      "/a?b=1",
+      "/a#b",
+      "javascript:1",
+      "/",
+      ["/a"],
+      undefined,
+    ])
+      expect(pageDuSite(v), String(v)).toBeNull();
   });
 });

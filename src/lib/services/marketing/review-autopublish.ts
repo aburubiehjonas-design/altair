@@ -1295,7 +1295,7 @@ async function publishOne(
   // v0.611.4 : un marqueur resté tel quel (« @[Prénom] ») n'est jamais publié, même dans un texte modifié à la main.
   const markers = leftoverMarkers(p.text);
   if (bad.length || markers.length || bytes(p.text) > REPLY_MAX_BYTES) {
-    await finish("blocked", {
+    const bloquee = await finish("blocked", {
       blockedWords: bad.length ? bad : null,
       lastError: bad.length
         ? "Mot interdit dans la réponse."
@@ -1304,6 +1304,8 @@ async function publishOne(
           : `Réponse de plus de ${REPLY_MAX_BYTES} octets.`,
       nextAttemptAt: null,
     });
+    // Annulée entre-temps par quelqu'un : plus rien à relire, donc pas de sonnerie.
+    if (!bloquee) return "skipped";
     const [est] = await dbx
       .select({ name: schema.establishments.name })
       .from(schema.establishments)
@@ -1579,7 +1581,10 @@ export async function editScheduledReply(
       })
       .where(and(eq(P.id, p.id), inArray(P.status, EDITABLE), vue ? eq(P.text, p.text) : undefined))
       .returning({ id: P.id });
-    if (!done) throw new AutopublishError(ALREADY_LEFT);
+    if (!done) {
+      const reste = await loadPublication(ctx, reviewId, tx as unknown as DB);
+      throw new AutopublishError(EDITABLE.includes(reste.status) ? CHANGE_AVANT_SAISIE : ALREADY_LEFT);
+    }
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
       userId: ctx.userId,

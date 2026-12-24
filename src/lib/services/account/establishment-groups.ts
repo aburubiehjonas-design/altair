@@ -540,23 +540,27 @@ async function replaceEstablishments(
   kept: string[],
   meta: Meta,
 ): Promise<string[]> {
-  await tx
-    .delete(schema.establishmentGroupEstablishments)
-    .where(eq(schema.establishmentGroupEstablishments.groupId, groupId));
-  if (kept.length)
+  // Sélection inchangée : aucune ligne de journal, mais les accès des gérants sont quand même remis d'accord.
+  const same = before.length === kept.length && kept.every((id) => before.includes(id));
+  if (!same) {
     await tx
-      .insert(schema.establishmentGroupEstablishments)
-      .values(kept.map((establishmentId) => ({ groupId, establishmentId })));
-  await writeAudit(tx, {
-    organizationId: null,
-    userId: adminUserId,
-    action: "platform.group_establishments",
-    entityType: "establishment_group",
-    entityId: groupId,
-    before: { establishments: before },
-    after: { establishments: kept },
-    ip: meta.ip,
-  });
+      .delete(schema.establishmentGroupEstablishments)
+      .where(eq(schema.establishmentGroupEstablishments.groupId, groupId));
+    if (kept.length)
+      await tx
+        .insert(schema.establishmentGroupEstablishments)
+        .values(kept.map((establishmentId) => ({ groupId, establishmentId })));
+    await writeAudit(tx, {
+      organizationId: null,
+      userId: adminUserId,
+      action: "platform.group_establishments",
+      entityType: "establishment_group",
+      entityId: groupId,
+      before: { establishments: before },
+      after: { establishments: kept },
+      ip: meta.ip,
+    });
+  }
   for (const u of await managersOf(tx, groupId)) await syncManager(tx, adminUserId, u, meta);
   return kept;
 }
