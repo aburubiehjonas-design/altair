@@ -1283,18 +1283,18 @@ export function ReorderForm({ id, defaultDate, today }: { id: string; defaultDat
 }
 
 const NOTE_PHOTO = { maxSide: 2000, quality: 0.85 };
-/** Photo prise de travers : redressée sur l'appareil, puis relue une seule fois. */
-const readNote = async (p: OrderState, f: FormData): Promise<OrderState> => {
-  const r = await scanDeliveryNoteAction(p, f);
-  const photo = f.get("file");
-  if (!r?.turn || !(photo instanceof File)) return r;
-  const upright = await shrinkPhoto(photo, { ...NOTE_PHOTO, turn: r.turn });
-  // Navigateur incapable de la tourner : elle part telle quelle, et le refus est enregistré comme d'habitude.
-  if (upright !== photo)
-    f.set("file", new File([upright], photo.name, { type: "image/jpeg", lastModified: photo.lastModified }));
-  f.set("redressee", "1");
-  return scanDeliveryNoteAction(p, f);
-};
+/** Photo prise de travers : redressée sur l'appareil, puis relue une seule fois. Coupure de réseau : voir `sansCoupure`. */
+const readNote = (p: OrderState, f: FormData): Promise<OrderState> =>
+  scanDeliveryNoteAction(p, f).then(async (r) => {
+    const photo = f.get("file");
+    if (!r?.turn || !(photo instanceof File)) return r;
+    const upright = await shrinkPhoto(photo, { ...NOTE_PHOTO, turn: r.turn });
+    // Navigateur incapable de la tourner : elle part telle quelle, et le refus est enregistré comme d'habitude.
+    if (upright !== photo)
+      f.set("file", new File([upright], photo.name, { type: "image/jpeg", lastModified: photo.lastModified }));
+    f.set("redressee", "1");
+    return scanDeliveryNoteAction(p, f);
+  });
 
 export function DeliveryNoteForm({ orderId, hasScan }: { orderId: string; hasScan: boolean }) {
   const [s, a, p] = useActionState(sansCoupure(readNote, { uneFois: true }), idle);
