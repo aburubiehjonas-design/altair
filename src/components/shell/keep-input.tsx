@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useRef } from "react";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { remettreChoixSuivis } from "@/lib/web/choix-suivis";
 import { showToast } from "@/components/ui/toast";
 import { MESSAGE_COUPURE } from "@/lib/web/coupure-reseau";
@@ -13,6 +13,7 @@ import {
   gardeSiCachee,
   gardeSiQuittee,
   lireFormulaire,
+  rechercheUtile,
   remettreSaisie,
   remplir,
   saisieEnAttente,
@@ -42,6 +43,7 @@ export function KeepInput({
   prenomRefuse?: boolean;
 }) {
   const path = usePathname();
+  const router = useRouter();
   const dernier = useRef<Saisie | null>(null);
   const envoye = useRef<HTMLFormElement | null>(null);
   const touche = useRef<{ form: HTMLFormElement; path: string; at: number } | null>(null);
@@ -55,7 +57,13 @@ export function KeepInput({
       if (!(form instanceof HTMLFormElement)) return;
       const lu = lireFormulaire(form);
       if (!lu.champs.some((c) => c.value.trim()) || trouverFormulaire(lu, document) !== form) return;
-      dernier.current = { ...lu, path: location.pathname, owner, at: Date.now() };
+      dernier.current = {
+        ...lu,
+        path: location.pathname,
+        recherche: rechercheUtile(location.pathname, location.search),
+        owner,
+        at: Date.now(),
+      };
       envoye.current = form;
     };
     const garder = () => {
@@ -273,8 +281,12 @@ export function KeepInput({
     if (!s) return;
     if (s.owner !== owner) return oublier();
     if (s.path !== path) return;
+    // Revenu de la connexion sur la page nue : d'abord le bon format (carrousel, vidéo), puis la saisie.
+    const voulue = s.recherche && !location.search ? s.recherche : null;
+    if (voulue) router.replace(`${path}${voulue}`, { scroll: false });
     // Le formulaire peut arriver après la page, ou s'ouvrir dans une fenêtre.
     const essayer = () => {
+      if (voulue && location.search !== voulue) return false;
       const form = trouverFormulaire(s, document);
       if (!form) return false;
       oublier();
@@ -294,6 +306,6 @@ export function KeepInput({
       clearTimeout(t);
       obs?.disconnect();
     };
-  }, [owner, path]);
+  }, [owner, path, router]);
   return null;
 }

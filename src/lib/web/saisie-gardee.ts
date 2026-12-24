@@ -20,6 +20,19 @@ const GARDE_SI_QUITTEE = /^\/(instagram|facebook|reputation)(\/|$)/;
 export const gardeSiCachee = (path: string) => GARDE_SI_CACHEE.test(path);
 export const gardeSiQuittee = (path: string) => GARDE_SI_QUITTEE.test(path);
 
+/** Ce qui, dans l'adresse, change le formulaire affiché (jamais « ok=1 » ni une recherche). */
+export function rechercheUtile(path: string, search: string): string {
+  if (!gardeSiQuittee(path)) return "";
+  const lu = new URLSearchParams(search);
+  const garde = new URLSearchParams();
+  for (const k of ["type", "e"]) {
+    const v = lu.get(k);
+    if (v && /^[\w-]{1,40}$/.test(v)) garde.set(k, v);
+  }
+  const q = garde.toString();
+  return q && `?${q}`;
+}
+
 /** La page va se recharger : `KeepInput` garde d'abord la saisie commencée, et la remet ensuite. */
 export const SAISIE_A_GARDER = "altair:saisie-a-garder";
 
@@ -37,6 +50,8 @@ export type Saisie = {
   bouton: string;
   champs: Champ[];
   appuis?: string[];
+  /** Format et établissement ouverts (`?type=carrousel`) : la connexion ne ramène que sur la page. */
+  recherche?: string;
   /** Dernière frappe, quand la saisie est gardée plus tard qu'elle n'a été tapée. */
   tapeLe?: number;
 };
