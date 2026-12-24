@@ -10,6 +10,7 @@ import {
   addSafetyDevice,
   archiveSafetyDevice,
   cancelAccident,
+  updateSafetyDevice,
 } from "@/lib/services/administratif/administratif-registre";
 import type { DeviceKind } from "@/lib/admin/safety";
 import type { FormState } from "@/components/ui/action-form";
@@ -47,6 +48,7 @@ export async function addEntryAction(_p: FormState, f: FormData): Promise<FormSt
         establishmentId: str(f, "establishmentId"),
         kind: str(f, "kind") as RegisterEntryInput["kind"],
         topic: str(f, "topic"),
+        title: str(f, "topic") === "autre" ? str(f, "title") : null,
         organism: str(f, "organism"),
         performedOn: str(f, "performedOn"),
         nextDueOn: str(f, "nextDueOn"),
@@ -70,6 +72,18 @@ export async function addDeviceAction(_p: FormState, f: FormData): Promise<FormS
   return run(f, "Moyen de secours ajouté.", (ctx) =>
     addSafetyDevice(ctx, {
       establishmentId: str(f, "establishmentId"),
+      kind: str(f, "kind") as DeviceKind,
+      location: str(f, "location"),
+      detail: str(f, "detail"),
+      installedOn: str(f, "installedOn"),
+    }),
+  );
+}
+
+export async function updateDeviceAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
+  return run(f, "Moyen de secours corrigé.", (ctx) =>
+    updateSafetyDevice(ctx, str(f, "id"), {
       kind: str(f, "kind") as DeviceKind,
       location: str(f, "location"),
       detail: str(f, "detail"),

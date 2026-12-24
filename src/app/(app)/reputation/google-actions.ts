@@ -121,10 +121,15 @@ export async function publishReplyAction(_p: FormState, f: FormData): Promise<Fo
   return { status: "success", message: "Réponse en cours d'envoi : sur Google dans la minute, entre 8 h et 22 h." };
 }
 
-const parisTime = (d: Date) =>
-  new Intl.DateTimeFormat("fr-FR", { timeZone: "Europe/Paris", hour: "2-digit", minute: "2-digit" })
-    .format(d)
-    .replace(":", " h ");
+/** Heure de fin annoncée, avec le jour quand l'envoi reprend le lendemain. */
+const parisEnd = (d: Date) => {
+  const f = (o: Intl.DateTimeFormatOptions, x: Date = d) =>
+    new Intl.DateTimeFormat("fr-FR", { timeZone: "Europe/Paris", ...o }).format(x);
+  const time = f({ hour: "2-digit", minute: "2-digit" }).replace(":", " h ");
+  return f({ dateStyle: "short" }) === f({ dateStyle: "short" }, new Date())
+    ? time
+    : `${time} le ${f({ day: "numeric", month: "long" })}`;
+};
 
 /**
  * Règles de réponses simplifiées (v0.329) : les 5 réponses (5 ★ à 1 ★) et une case « Publier toute seule » par note
@@ -180,7 +185,7 @@ export async function replyToOldReviewsAction(_p: FormState, f: FormData): Promi
     const plural = r.scheduled > 1 ? "s" : "";
     return {
       status: "success",
-      message: `${r.scheduled} réponse${plural} en cours d'envoi sur Google (40 par minute, de 8 h à 22 h${r.scheduled > 40 ? `, fin vers ${parisTime(r.until)}` : ""}).${r.blocked ? ` ${pluriel(r.blocked, "réponse")} à relire (filtre « À répondre »).` : ""}`,
+      message: `${r.scheduled} réponse${plural} en cours d'envoi sur Google (40 par minute, de 8 h à 22 h${r.scheduled > 40 ? `, fin vers ${parisEnd(r.until)}` : ""}).${r.blocked ? ` ${pluriel(r.blocked, "réponse")} à relire (filtre « À répondre »).` : ""}`,
     };
   } catch (e) {
     return fail(e);
@@ -197,7 +202,7 @@ export async function correctPublishedRepliesAction(_p: FormState, f: FormData):
     revalidatePath("/reputation/reponses");
     return {
       status: "success",
-      message: `${pluriel(r.scheduled, "réponse corrigée")} en cours d'envoi sur Google (40 par minute, de 8 h à 22 h${r.scheduled > 40 ? `, fin vers ${parisTime(r.until)}` : ""}).`,
+      message: `${pluriel(r.scheduled, "réponse corrigée")} en cours d'envoi sur Google (40 par minute, de 8 h à 22 h${r.scheduled > 40 ? `, fin vers ${parisEnd(r.until)}` : ""}).`,
     };
   } catch (e) {
     return fail(e);

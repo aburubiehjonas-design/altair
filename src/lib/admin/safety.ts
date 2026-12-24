@@ -1,5 +1,5 @@
 /** Registre de sécurité (audit 360°, chantier 06) : règles pures, sans base de données. */
-import { TOPICS } from "./registers";
+import { TOPICS, topicKey } from "./registers";
 
 export const DEVICE_KINDS = [
   { code: "extincteur", label: "Extincteur", topic: "extincteurs" },
@@ -28,6 +28,15 @@ export const RESULTS = [
 /** Un contrôle non conforme, ou avec des réserves, reste à reprendre jusqu'à la prochaine ligne « Conforme » du même type. */
 export const toRework = (result: string | null | undefined): result is "reserves" | "non_conforme" =>
   result === "reserves" || result === "non_conforme";
+/**
+ * Défauts encore ouverts, par contrôle : le dernier résultat noté compte. Un rapport déposé ne porte pas de résultat, il
+ * ne lève donc pas une non-conformité notée avant lui ou le même jour. Lignes non annulées, la plus récente d'abord.
+ */
+export function openReworks<T extends { topic: string; title?: string; result: string | null }>(entries: readonly T[]) {
+  const seen = new Map<string, T>();
+  for (const e of entries) if (e.result && !seen.has(topicKey(e))) seen.set(topicKey(e), e);
+  return new Map([...seen].flatMap(([k, e]) => (toRework(e.result) ? [[k, { ...e, result: e.result }] as const] : [])));
+}
 /** Contrôles attendus parce qu'un moyen de secours les demande (éclairage de sécurité, alarme, extincteurs). */
 export const topicsOfDevices = (kinds: readonly string[]) => [
   ...new Set(DEVICE_KINDS.flatMap((k) => (k.topic && kinds.includes(k.code) ? [k.topic as string] : []))),

@@ -42,6 +42,15 @@ const fake: Fetcher = async (url, init) => {
         { label: "Marée", debit: "0.00", credit: "50.00", ledger_account: { number: "401MAREE" } },
       ],
     });
+  // Écriture de paie sur deux pages (plus de 100 lignes) ; un montant illisible.
+  if (path === "/ledger_entries/9502/ledger_entry_lines")
+    return new URL(url).searchParams.get("cursor")
+      ? res(200, { items: [{ label: "Net", debit: null, credit: "7.00", ledger_account: { number: "421" } }] })
+      : res(200, {
+          items: [{ label: "Brut", debit: "7.00", credit: "0.00", ledger_account: { number: "641" } }],
+          has_more: true,
+          next_cursor: "p2",
+        });
   if (path === "/exports/fecs" && init.method === "POST") return res(201, { id: 77, status: "pending" });
   if (path === "/exports/fecs/77")
     return res(200, { id: 77, status: "ready", file_url: "https://files.example.com/fec.txt" });
@@ -79,6 +88,11 @@ describe("Pennylane dans ALTAIR, lot 5 : comptabilité", () => {
     expect(await ledgerEntryLines(A.ctx, est, "9501", db, fake)).toEqual([
       { account: "601000", label: "Poisson", debit: "50.00", credit: "0.00" },
       { account: "401MAREE", label: "Marée", debit: "0.00", credit: "50.00" },
+    ]);
+    // C19-046 : toutes les pages sont lues, un montant illisible reste inconnu (jamais 0).
+    expect(await ledgerEntryLines(A.ctx, est, "9502", db, fake)).toEqual([
+      { account: "641", label: "Brut", debit: "7.00", credit: "0.00" },
+      { account: "421", label: "Net", debit: null, credit: "7.00" },
     ]);
     await expect(listLedgerEntries(B.ctx, est, { from: "2026-12-01", to: "2026-12-17" }, db, fake)).rejects.toThrow();
   });
