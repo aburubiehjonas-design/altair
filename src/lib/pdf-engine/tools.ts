@@ -645,7 +645,12 @@ async function applyContentEdits(
       if (e.i !== undefined) {
         const f = images[e.i];
         if (!f) throw new PdfEngineError("Une image manque : choisissez-la à nouveau.");
-        image = embedded.get(e.i) ?? (await embedImage(doc, dir, f, 100 + e.i, true)).image;
+        image = embedded.get(e.i);
+        if (!image) {
+          const read = await embedImage(doc, dir, f, 100 + e.i, true);
+          if (read.cut) throw new PdfEngineError(`${f.name} : image reçue incomplète. Choisissez-la à nouveau.`);
+          image = read.image;
+        }
         embedded.set(e.i, image);
       }
       const change = { x: e.x, y: e.y, w: e.w, h: e.h, k: e.t === "image" ? null : e.k, image };
@@ -1071,10 +1076,12 @@ async function imagesVersPdf(dir: string, files: InputFile[], o: Opts): Promise<
   for (const [i, f] of files.entries())
     inputs.push(...(sniffFormat(f.bytes.subarray(0, 2048)) === "tiff" ? await tiffPages(dir, 1000 + i, f) : [f]));
   const a4 = o.page !== "image";
+  const cut: string[] = [];
   for (const [i, f] of inputs.entries()) {
     reportStep(`Image ${i + 1} sur ${inputs.length}`);
     // Photo de téléphone : souvent rangée couchée avec une consigne d'orientation (EXIF) que le PDF ignore.
-    const { image: embedded, turn } = await embedImage(doc, dir, f, i);
+    const { image: embedded, turn, cut: missing } = await embedImage(doc, dir, f, i);
+    if (missing) cut.push(f.name);
     const [w, h] = turn === 90 || turn === 270 ? [embedded.height, embedded.width] : [embedded.width, embedded.height];
     let s = 72 / 150;
     let [x, y] = [0, 0];
@@ -1101,12 +1108,16 @@ async function imagesVersPdf(dir: string, files: InputFile[], o: Opts): Promise<
   }
   const out = join(dir, "images.pdf");
   await writeFile(out, await doc.save());
+  const name = `${stem(files[0]!.name)}${files.length > 1 ? "-et-autres" : ""}.pdf`;
+  const res = await pdfOut(dir, out, name, null, { pages: inputs.length });
+  if (cut.length)
+    res.checks.push({
+      label: "Image reçue incomplète",
+      status: "attention",
+      detail: `${cut.slice(0, 5).join(", ")} : la partie manquante est blanche. Envoyez-la à nouveau.`,
+    });
   return {
-    outputs: [
-      await pdfOut(dir, out, `${stem(files[0]!.name)}${files.length > 1 ? "-et-autres" : ""}.pdf`, null, {
-        pages: inputs.length,
-      }),
-    ],
+    outputs: [res],
     notes: [
       `${pluriel(inputs.length, "image")}, une par page${a4 ? " (A4)" : ""}. Pour rendre le texte cherchable, passez ensuite le PDF dans « Rendre un scan cherchable ».`,
     ],
