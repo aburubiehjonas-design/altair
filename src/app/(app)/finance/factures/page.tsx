@@ -1,3 +1,4 @@
+import { KeptSelect } from "@/components/ui/kept-select";
 import { FormPending } from "@/components/ui/form-pending";
 import type { Metadata } from "next";
 import { ownKey } from "@/lib/web/params";
@@ -171,7 +172,7 @@ function Dispute({ r, back }: { r: InvoiceRow; back: string }) {
         ) : (
           <>
             <input type="hidden" name="action" value="dispute" />
-            <select
+            <KeptSelect
               name="reason"
               defaultValue={suggested(r)}
               aria-label="Motif"
@@ -182,7 +183,7 @@ function Dispute({ r, back }: { r: InvoiceRow; back: string }) {
                   {x.label}
                 </option>
               ))}
-            </select>
+            </KeptSelect>
           </>
         )}
         <span className="basis-full text-xs text-muted">Le fournisseur sera prévenu par Pennylane.</span>

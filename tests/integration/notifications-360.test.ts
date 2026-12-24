@@ -28,6 +28,8 @@ import {
 } from "@/lib/services/core/feedback";
 import * as push from "@/lib/notify/push";
 import { sentPushLog } from "@/lib/notify/push";
+import { deliverOutbox } from "@/lib/services/core/mail";
+import { seal } from "@/lib/auth/secret-box";
 import type { AccessContext } from "@/lib/auth/permissions";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
@@ -594,5 +596,64 @@ describe("personne qui a quitté le restaurant (tour 17)", () => {
     expect((await send(left, staff.userId)).inApp).toBe(0);
     expect((await send(left, A.userId)).inApp).toBe(1);
     await db.update(M).set({ allEstablishments: true }).where(eq(M.id, m!.id));
+  });
+});
+
+describe("e-mails de la nuit (tour 18)", () => {
+  const O = schema.emailOutbox;
+  const mails = async () => (await db.select().from(O).where(eq(O.toEmail, "sam.360@test.local"))).map((m) => m);
+  const at = (iso: string) => {
+    process.env.ALTAIR_PUSH_NIGHT = "on";
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date(iso) });
+  };
+  beforeAll(async () => {
+    await db.insert(schema.integrationConnections).values({
+      organizationId: A.org.id,
+      provider: "gmail",
+      status: "connected",
+      secretEnc: seal("abcdabcdabcdabcd"),
+      publicConfig: { address: "resto.test@example.com", senderName: "Test", appUrl: "https://altair.example" },
+    });
+  });
+  beforeEach(async () => {
+    await db.delete(O);
+  });
+
+  it("à 2 h : une relance attend 7 h, une urgence part tout de suite", async () => {
+    at("2026-12-23T01:10:00Z");
+    await alert("Écart ouvert", "ecart_en_retard");
+    await alert("Chambre froide hors plage");
+    await deliverOutbox(A.org.id);
+    expect((await mails()).map((m) => [m.subject.includes("Écart"), m.status]).sort()).toEqual([
+      [false, "envoye"],
+      [true, "en_attente"],
+    ]);
+    vi.setSystemTime(new Date("2026-12-23T06:01:00Z"));
+    expect(await deliverOutbox(A.org.id)).toMatchObject({ sent: 1 });
+    expect((await mails()).every((m) => m.status === "envoye")).toBe(true);
+  });
+  it("au matin : ni ce qui est lu, ni ce qui est supprimé", async () => {
+    at("2026-12-23T01:10:00Z");
+    for (const x of ["Lue", "Supprimée", "Restée"]) await alert(x, "acces_conserve");
+    const id = async (x: string) => (await db.select().from(N).where(eq(N.title, x)))[0]!.id;
+    await markNotificationsRead(staff, [await id("Lue")]);
+    await deleteNotifications(staff, [await id("Supprimée")]);
+    vi.setSystemTime(new Date("2026-12-23T06:01:00Z"));
+    expect(await deliverOutbox(A.org.id)).toMatchObject({ sent: 1, failed: 0 });
+    expect((await mails()).map((m) => m.subject).join()).toContain("Restée");
+    expect(await mails()).toHaveLength(1);
+  });
+  it("cloche coupée : l'e-mail gardé part quand même au matin", async () => {
+    await setPreference(staff, { category: "hygiene", channel: "in_app", enabled: false });
+    at("2026-12-23T01:10:00Z");
+    await alert("Écart ouvert", "ecart_en_retard");
+    vi.setSystemTime(new Date("2026-12-23T06:01:00Z"));
+    expect(await deliverOutbox(A.org.id)).toMatchObject({ sent: 1 });
+  });
+  it("silence de nuit arrêté par la personne : l'e-mail part tout de suite", async () => {
+    await setPreference(staff, { category: "nuit", channel: "push", enabled: false });
+    at("2026-12-23T01:10:00Z");
+    await alert("Écart ouvert", "ecart_en_retard");
+    expect(await deliverOutbox(A.org.id)).toMatchObject({ sent: 1 });
   });
 });
