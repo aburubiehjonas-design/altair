@@ -7,7 +7,12 @@ import { useRouter } from "next/navigation";
 import { UtensilsCrossed, X } from "lucide-react";
 import { ActionForm } from "@/components/ui/action-form";
 import { CLOCK_KIND_LABEL, CLOCK_SOURCE_LABEL } from "@/lib/team/clock";
-import { EMARGEMENT_STATUS_LABEL, realDuration, type EmargementStatus } from "@/lib/team/emargement";
+import {
+  EMARGEMENT_STATUS_LABEL,
+  MAX_REAL_BREAK_MINUTES,
+  realDuration,
+  type EmargementStatus,
+} from "@/lib/team/emargement";
 import type { EmargementPunch, EmargementRow } from "@/lib/services/team/emargement";
 import { approveEventAction, reopenEmargementAction, validateEmargementAction } from "../actions";
 import { pluriel } from "@/lib/format/pluriel";
@@ -44,7 +49,7 @@ function initialDraft(r: EmargementRow): Draft {
     start: r.clocked.in?.time ?? r.planned?.start ?? "",
     end: r.planned?.end ?? "",
     pause: String(r.planned?.breakMinutes ?? 0),
-    meal: false,
+    meal: r.meals > 0 || r.mealTaken,
   };
 }
 const draftMinutes = (d: Draft) =>
@@ -107,7 +112,8 @@ export function EmargementTable({
         actualStart: d.mode === "hours" ? d.start : null,
         actualEnd: d.mode === "hours" ? d.end : null,
         actualBreakMinutes: d.mode === "hours" ? Number(d.pause) || 0 : null,
-        meals: d.mode === "hours" && d.meal ? 1 : 0,
+        // Deux repas prévus restent deux : la case dit seulement s'il y en a (AP-105).
+        meals: d.mode === "hours" && d.meal ? Math.max(1, r.meals) : 0,
       };
     });
     if (!items.length) return;
@@ -240,7 +246,7 @@ export function EmargementTable({
             <input
               type="number"
               min={0}
-              max={240}
+              max={MAX_REAL_BREAK_MINUTES}
               value={d.pause}
               onChange={(e) => set(r.key, { pause: e.target.value })}
               aria-label={`Pause réelle ${r.employee.name}`}

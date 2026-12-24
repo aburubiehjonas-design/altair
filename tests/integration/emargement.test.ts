@@ -2,8 +2,11 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { eq } from "drizzle-orm";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { createEmployee } from "@/lib/services/team/team";
-import { createShift } from "@/lib/services/team/planning";
+import { createShift, validateShift } from "@/lib/services/team/planning";
 import {
+  addManualEvent,
+  applyToPlanning,
+  cancelEvent,
   ClockError,
   clockEventSignature,
   getPhotoMode,
@@ -11,6 +14,7 @@ import {
   punch,
   punchSignature,
   setPhotoMode,
+  validatedHoursNotice,
 } from "@/lib/services/team/clock";
 import {
   EmargementError,
@@ -308,5 +312,47 @@ describe("Émargement", () => {
     expect((await emargementDay(A.ctx, est, DAY, t("23:30"))).rows.find((x) => x.employee.id === ana)!.status).toBe(
       "a_traiter",
     );
+  });
+
+  it("AP-103 à AP-106 : grande coupure, repas prévus, pointage changé après validation, deux responsables", async () => {
+    const JOUR = "2026-11-26";
+    const shift = await createShift(A.ctx, {
+      establishmentId: est,
+      employeeId: ana,
+      team: "Salle",
+      date: JOUR,
+      startTime: "10:00",
+      endTime: "23:00",
+      breakMinutes: 30,
+      meals: 2,
+    });
+    const pointe = (kind: "in" | "out", time: string) =>
+      addManualEvent(A.ctx, { employeeId: ana, kind, day: JOUR, time, reason: "Borne en panne" });
+    await pointe("in", "10:00");
+    await pointe("out", "14:30");
+    await pointe("in", "19:00");
+    const depart = await pointe("out", "23:00");
+    const ligne = async () => (await emargementDay(A.ctx, est, JOUR)).rows.find((r) => r.shiftId === shift.id)!;
+    // 4 h 30 de coupure : proposées en entier (avant : 4 h, donc 30 min payées en trop).
+    expect((await ligne()).real).toMatchObject({ breakMinutes: 270, breakClocked: true });
+    expect((await ligne()).duration).toBe(510);
+    expect(await validatedHoursNotice(A.ctx, depart)).toBe("");
+    expect((await applyToPlanning(A.ctx, est, JOUR)).applied).toBe(1);
+    expect(await ligne()).toMatchObject({ status: "valide", meals: 2, real: { breakMinutes: 270 } });
+
+    // Pointage annulé après la validation : les heures ne bougent pas, et c'est dit.
+    const annule = await cancelEvent(A.ctx, depart.id, "Départ à revoir");
+    expect(await validatedHoursNotice(A.ctx, annule)).toMatch(/déjà validées.*rouvrez le shift/);
+
+    // Rouvert pour corriger : les repas prévus restent.
+    await reopenEmargement(A.ctx, shift.id, "Départ à revoir");
+    expect(await ligne()).toMatchObject({ meals: 2 });
+
+    // Deux responsables au même moment : le second n'efface pas les heures du premier.
+    const r = await Promise.allSettled([
+      validateShift(A.ctx, shift.id, { actualStart: "10:00", actualEnd: "22:00", meals: 2 }),
+      validateShift(A.ctx, shift.id, { actualStart: "10:00", actualEnd: "23:30", meals: 2 }),
+    ]);
+    expect(r.filter((x) => x.status === "fulfilled")).toHaveLength(1);
   });
 });
