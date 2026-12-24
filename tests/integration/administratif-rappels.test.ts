@@ -14,6 +14,8 @@ import {
 import { readDeposit } from "@/lib/services/administratif/administratif-lecture";
 import { runDocumentReminders } from "@/lib/services/administratif/administratif-rappels";
 import { groupPapers } from "@/lib/services/administratif/administratif-ensemble";
+import { renderPdf } from "@/lib/documents/pdf";
+import { documentsContaining, indexDocumentContents } from "@/lib/services/administratif/administratif-contenu";
 import { purchaseTotals } from "@/lib/services/administratif/administratif-achats";
 import { adminDossier } from "@/lib/services/administratif/administratif-dossier";
 import { controlByCode } from "@/lib/administratif/catalogue";
@@ -319,5 +321,60 @@ describe("factures reprises d'Achats", () => {
     const text = await pdfText(files[name]!);
     expect(text).toContain("AV-1");
     expect(text).not.toContain("F-0");
+  });
+});
+
+describe("recherche dans le contenu", () => {
+  const B_ = schema.businessDocuments;
+  const image = (text: string) => {
+    const png = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
+    return new Uint8Array([...png, ...new TextEncoder().encode(`ALTAIR-OCR:${text}`)]);
+  };
+  it("PDF et photo lus une fois, droits et établissement respectés, relus après remplacement", async () => {
+    const before = process.env.ALTAIR_OCR_TRANSPORT;
+    process.env.ALTAIR_OCR_TRANSPORT = "mock";
+    try {
+      const site = await place(A, "Contenu Rappels");
+      const bytes = await renderPdf(
+        [{ kind: "para", text: "Contrat de maintenance de la chambre froide négative, société Frigorifique Exemple." }],
+        { title: "x", author: "x" },
+      );
+      const one = await depositPiece(
+        A.ctx,
+        { establishmentId: site, piece: "autre", title: "Papier un" },
+        { fileName: "a.pdf", bytes },
+      );
+      const two = await depositPiece(
+        A.ctx,
+        { establishmentId: site, piece: "autre", title: "Papier deux" },
+        { fileName: "b.png", bytes: image("Attestation de ramonage du conduit") },
+      );
+      while (await indexDocumentContents()) {
+        // Tous les documents déposés par les tests précédents passent aussi.
+      }
+      const ids = async (words: string[], ctx: AccessContext = A.ctx) => [
+        ...(await documentsContaining(ctx, site, words)),
+      ];
+      expect(await ids(["Négative", "frigorifique"])).toEqual([one.id]);
+      expect(await ids(["ramonage"])).toEqual([two.id]);
+      expect(await ids(["ramonage", "negative"])).toEqual([]);
+      expect(await ids(["100%"])).toEqual([]);
+      expect(await ids(["ramonage"], as("staff"))).toEqual([]);
+      await expect(documentsContaining(B.ctx, site, ["ramonage"])).rejects.toThrow();
+      expect((await globalSearch(A.ctx, "ramonage", T)).groups.flatMap((g) => g.items.map((x) => x.id))).toContain(
+        two.id,
+      );
+      // Déjà lu : rien à refaire. Devenu « restreint », ou fichier remplacé pas encore relu : ne répond plus.
+      expect(await indexDocumentContents()).toBe(0);
+      await db.update(B_).set({ sensitivity: "restreint" }).where(eq(B_.id, two.id));
+      expect(await ids(["ramonage"])).toEqual([]);
+      await db.update(B_).set({ sensitivity: "normal", fileVersion: 2 }).where(eq(B_.id, two.id));
+      expect(await ids(["ramonage"])).toEqual([]);
+      expect(await indexDocumentContents()).toBe(1);
+      expect(await ids(["ramonage"])).toEqual([two.id]);
+    } finally {
+      if (before === undefined) delete process.env.ALTAIR_OCR_TRANSPORT;
+      else process.env.ALTAIR_OCR_TRANSPORT = before;
+    }
   });
 });

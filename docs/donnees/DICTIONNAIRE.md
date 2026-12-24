@@ -5,7 +5,7 @@ Fichier généré par `pnpm db:dictionnaire` (scripts/dictionnaire-donnees.ts) d
 `src/lib/db/schema/`. Colonnes « personnel » et « secret » : même classement qu'Admin ALTAIR › Base de données
 (jamais affichées en clair).
 
-319 tables, 4238 colonnes, 1434 clés étrangères, 1514 index, 589 contrôles, 141 déclencheurs.
+319 tables, 4240 colonnes, 1434 clés étrangères, 1514 index, 589 contrôles, 141 déclencheurs.
 
 | Domaine | Tables | Schéma des relations |
 |---|---|---|
@@ -8723,7 +8723,7 @@ Mail, automatisations, intelligence, intégrations, documents.
 | [automation_runs](#t-automation_runs) | Journal des déclenchements : une situation n'est signalée qu'une fois par jour, par règle et par personne. | 10 | RLS par organisation |
 | [automation_settings](#t-automation_settings) | Arrêt d'urgence : tant qu'il est actif, aucune règle ne tourne. | 5 | RLS par organisation |
 | [business_document_versions](#t-business_document_versions) | Fichiers remplacés d'un document (lot 12) : le fichier en cours reste sur business_documents ; chaque remplacement y range l'ancien. | 12 | RLS par organisation |
-| [business_documents](#t-business_documents) | Documents de l'établissement et leurs échéances (lot 8, étape 2) : assurances, bail, licences, contrôles, contrats. | 26 | RLS par organisation |
+| [business_documents](#t-business_documents) | Documents de l'établissement et leurs échéances (lot 8, étape 2) : assurances, bail, licences, contrôles, contrats. | 28 | RLS par organisation |
 | [directory_contacts](#t-directory_contacts) | Annuaire de l'établissement (Administratif, v0.801) : prestataires et numéros utiles. | 18 | RLS par organisation |
 | [email_attachments](#t-email_attachments) | Pièces jointes de la file d'e-mails (PDF seulement, 5 Mo au plus) : contenu vidé après l'envoi (purgeSentAttachments). | 7 | RLS par organisation |
 | [email_outbox](#t-email_outbox) | E-mails à envoyer (notifications, invitations, signatures) : file d'attente et historique. | 17 | RLS par organisation |
@@ -9019,6 +9019,8 @@ Documents de l'établissement et leurs échéances (lot 8, étape 2) : assurance
 | `sensitivity` | text | non | `'normal'::text` |  |
 | `duplicate_of_id` | uuid | oui |  |  |
 | `checklist_code` | text | oui |  |  |
+| `content_text` | text | oui |  | personnel |
+| `content_version` | integer | oui |  |  |
 
 Clés étrangères : `created_by` → users(id), suppression aucune action ; `duplicate_of_id` → business_documents(id), suppression mise à vide ; `establishment_id` → establishments(id), suppression refusée ; `organization_id` → organizations(id), suppression en cascade ; `organization_id, duplicate_of_id` → business_documents(organization_id, id), suppression mise à vide ; `organization_id, establishment_id` → establishments(organization_id, id), suppression aucune action ; `organization_id, replaced_by_id` → business_documents(organization_id, id), suppression mise à vide ; `replaced_by_id` → business_documents(id), suppression mise à vide.
 
