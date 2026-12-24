@@ -404,6 +404,7 @@ export interface DueDocument {
   title: string;
   expiresOn: string | null;
   noticeOn: string | null;
+  establishmentId: string;
   establishment: string;
   due: { state: string; days: number | null };
 }
@@ -441,6 +442,8 @@ export function fromDueDocuments(docs: readonly DueDocument[], place: (d: DueDoc
       return {
         ...base,
         key: `administratif-document-${d.id}`,
+        // Un seul document en cause : le bouton l'ouvre, au lieu de la liste où il faut le retrouver.
+        href: `/administratif/documents?e=${d.establishmentId}&doc=${d.id}`,
         title: `${notice ? "Préavis à décider" : state === "expired" ? "Document échu" : "À renouveler"} : ${d.title}`,
         detail: [
           date ? `${notice ? "préavis le" : state === "expired" ? "depuis le" : "avant le"} ${fr(date)}` : null,
