@@ -1704,3 +1704,4 @@
 - [x] Tour 29 (v0.1335) : demandes d'avoir, stock d'un mois clôturé protégé et produit offert manquant (C19-146, C19-147).
 - [x] Tour 30 (v0.1318) : charges des jours sans vente dites dans Bénéfice et Mon argent, part des ventes sans heure (C19-148, C19-149).
 - [x] Tour 32 (v0.1348) : prévision après une ouverture exceptionnelle, « CA prévu » et ventes en retard dans IA.LTAIR, couverts identifiés sur les mêmes jours (C19-150 à C19-153).
+- [x] Tour 33 (v0.1348) : jour de fermeture changé depuis l'an dernier, « bénéfice prévu » d'IA.LTAIR arrêté à aujourd'hui et dit (C19-154, C19-155).
