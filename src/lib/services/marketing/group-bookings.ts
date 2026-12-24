@@ -663,6 +663,9 @@ export async function syncClub(
         },
       });
     const read = await r.read(creds);
+    // Compte retiré ou changé pendant la lecture (C12-036) : ses groupes ne sont pas ajoutés.
+    const [encore] = await dbx.select({ id: IC.id }).from(IC).where(connexionInchangee(c));
+    if (!encore) throw new GroupBookingError("Le compte du Club a été retiré ou changé pendant la lecture.");
     const s = await applyClubGroups(ctx, establishmentId, read, "compte", now, dbx);
     s.skipped.push(...(read.skipped ?? []));
     // Motif par groupe resté sans fiche (montré sur sa page) : remplacé à chaque lecture.

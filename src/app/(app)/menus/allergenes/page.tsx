@@ -202,7 +202,7 @@ export default async function AllergenMatrixPage({
                   action={setAllergenPageAction}
                   hidden={{ establishmentId: est.id, do: "nouvelle_adresse" }}
                   submit="Changer d'adresse"
-                  confirm="L'ancien QR ne fonctionnera plus. Continuer ?"
+                  confirm="Changer d'adresse ? Le QR déjà affiché ne fonctionnera plus : il faudra imprimer le nouveau et le mettre à la place."
                   buttonClass="inline-flex h-10 items-center justify-center rounded-btn border border-border bg-surface px-4 text-sm font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-50"
                 />
               )}
@@ -211,6 +211,7 @@ export default async function AllergenMatrixPage({
                   action={setAllergenPageAction}
                   hidden={{ establishmentId: est.id, do: "desactiver" }}
                   submit="Désactiver"
+                  confirm="Désactiver la page ? Les clients qui scannent le QR ne verront plus vos allergènes. Vous pourrez la réactiver : le même QR fonctionnera de nouveau."
                   buttonClass="inline-flex h-10 items-center justify-center rounded-btn border border-border bg-surface px-4 text-sm font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-50"
                 />
               )}

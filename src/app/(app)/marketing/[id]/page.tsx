@@ -255,7 +255,7 @@ export default async function CampaignPage({ params }: { params: Promise<{ id: s
                   pending="…"
                   className="space-y-1"
                   buttonClass={`${small} text-danger hover:border-danger`}
-                  confirm="Supprimer ce brouillon ?"
+                  confirm="Supprimer ce brouillon ? Son texte est perdu. Rien n'a été envoyé aux clients."
                 />
               )}
             </div>

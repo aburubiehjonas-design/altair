@@ -132,6 +132,20 @@ describe("Objectif du mois", () => {
     expect(Number(m.totals.goal)).toBeLessThan(33000);
     expect((await monthReview(A.ctx, est, "2026-11", TODAY)).totals.goal).toBeNull();
   });
+  it("bilan : un mois d'avant importé en cours de route n'est pas comparé (C05-042)", async () => {
+    // Ventes importées depuis le 1er octobre : novembre se compare à octobre.
+    expect(await monthReview(A.ctx, est, "2026-11", TODAY)).toMatchObject({
+      previousFrom: null,
+      previousGrowth: "-7.4",
+    });
+    const company = (await createCompany(A.ctx, { legalName: "Import SAS" })).id;
+    const late = (await createEstablishment(A.ctx, { companyId: company, name: "Bistrot importé en route" })).id;
+    await sell(daysBetween("2026-10-20", "2026-11-30"), late);
+    const r = await monthReview(A.ctx, late, "2026-11", TODAY);
+    expect(r).toMatchObject({ partial: false, previousFrom: "2026-10-20", previousGrowth: null });
+    expect(r.history[1]!.sales).toBe("13200.00");
+    expect((await objectivePdf(A.ctx, late, "bilan", "2026-11", TODAY)).length).toBeGreaterThan(1000);
+  });
   it("droits et cloisonnement", async () => {
     await expect(objectiveMonth(as("rh"), est, "2026-12", TODAY)).rejects.toBeInstanceOf(PermissionDeniedError);
     await expect(
