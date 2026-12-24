@@ -6,6 +6,9 @@
 **24/12/2026 (v0.1259)** : Achats (audit 360°, tours 13 et 14) : contrôle des livraisons et des factures plus juste, fiches techniques, import et pertes plus fiables.
 **24/12/2026 (v0.1262)** : HACCP, audit 360°, tour 16 : allergènes toujours écrits sur les étiquettes, date dépassée signalée, salariés prêtés et homonymes sur la tablette.
 **24/12/2026 (v0.1266)** : Google : un texte commencé pour un restaurant ne suit plus vers un autre, carte d'avis complétée par la fiche Google.
+**24/12/2026 (v0.1269)** : Coûts et devis des pannes (audit 360°, chantier 06, tour 18) : entretien facturé compté une seule fois, factures Pennylane suivies, devis mal saisi retiré.
+
+**24/12/2026 (v0.1295)** : Pannes et rappels de sécurité (audit 360°, chantier 06, tour 17) : date de réparation juste, panne oubliée rappelée, chaque rappel à la bonne personne.
 
 **24/12/2026 (v0.1221)** : Google : lien de réservation toujours à jour dans les actualités, réglages à plusieurs sans écrasement, fiche refusée dite « En erreur » dans Connexions.
 

@@ -1,6 +1,6 @@
 /**
  * Rappels de pannes et d'entretien (audit 360°, chantier 06, tour 5) : panne bloquante, panne que personne n'a prise en
- * charge, devis à valider, facture attendue après une réparation, entretien dont la date est passée. Une seule liste, lue par l'accueil « À faire » et par la cloche.
+ * charge, panne qui dure, devis à valider, facture attendue après une réparation, entretien dont la date est passée. Une seule liste, lue par l'accueil « À faire » et par la cloche.
  * Les pannes d'un équipement archivé ne sont plus rappelées.
  */
 import { chacun } from "@/lib/ops/chacun";
@@ -26,9 +26,11 @@ const PLAN_DAYS = 30;
 const PLAN_DAYS_BELL = 14;
 /** Un réparateur envoie sa facture après coup : elle n'est réclamée que deux semaines après la réparation. */
 const INVOICE_DAYS = 14;
+/** « Prise en charge » puis oubliée : une panne gênante ou petite est rappelée après un mois (C06-093). */
+const LONG_DAYS = 30;
 
 export interface MaintenanceReminder {
-  key: "bloquantes" | "a-prendre" | "devis" | "factures" | "entretiens" | "a-prevoir";
+  key: "bloquantes" | "a-prendre" | "qui-dure" | "devis" | "factures" | "entretiens" | "a-prevoir";
   title: string;
   detail: string;
   late: boolean;
@@ -150,6 +152,14 @@ async function remindersOf(
     "pannes à prendre en charge",
     { late: false, date: null, action: "Suivre" },
   );
+  const longAgo = todayParis(new Date(Date.parse(`${today}T12:00:00Z`) - LONG_DAYS * DAY));
+  add(
+    "qui-dure",
+    waiting.filter((i) => i.severity !== "bloquant" && i.status === "en_cours" && todayParis(i.at) <= longAgo),
+    "Panne qui dure",
+    "pannes durent depuis plus d'un mois",
+    { late: false, date: null, action: "Suivre" },
+  );
   // Une panne peut avoir plusieurs devis : elle ne compte qu'une fois.
   const byIssue = new Map<string, string[]>();
   const pending = quotes.filter((q) => old(q.at));
@@ -193,7 +203,7 @@ async function remindersOf(
   return out;
 }
 
-/** Tâches de l'accueil : pannes et entretiens pour qui les suit, devis pour qui les valide. Six lignes au plus. */
+/** Tâches de l'accueil : pannes et entretiens pour qui les suit, devis pour qui les valide. Sept lignes au plus. */
 export async function maintenanceTodos(
   ctx: AccessContext,
   establishment: { id: string; name: string },
