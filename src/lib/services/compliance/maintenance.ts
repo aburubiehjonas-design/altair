@@ -4,7 +4,7 @@
  * Coûts en Decimal (jamais de flottant) ; une intervention ne se modifie pas, elle s'annule avec un motif.
  */
 import { typedNumber } from "@/lib/format/nombre-saisi";
-import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, ne, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, ne, or, sql, type SQL } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { PermissionDeniedError, assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
@@ -174,6 +174,27 @@ export async function saveEquipmentDetails(
   });
 }
 
+/**
+ * Visite chiffrée dont la facture est déjà comptée (la facture fait foi). Panne : dès qu'elle a sa facture. Entretien : la
+ * facture déposée sur l'équipement avec le même numéro, ou le même montant HT de 7 jours avant à 60 jours après. Une facture
+ * ne remplace qu'une visite, la plus proche : deux passages au même prix restent deux dépenses (C06-095).
+ */
+export const billedVisit = (iv: SQL) => sql`(
+  (${iv}.issue_id IS NOT NULL AND EXISTS (
+    SELECT 1 FROM maintenance_invoices mi WHERE mi.issue_id = ${iv}.issue_id AND mi.cancelled_at IS NULL))
+  OR (${iv}.issue_id IS NULL AND EXISTS (
+    SELECT 1 FROM maintenance_invoices mi
+    WHERE mi.equipment_id = ${iv}.equipment_id AND mi.issue_id IS NULL AND mi.cancelled_at IS NULL
+      AND ${iv}.id = (
+        SELECT v.id FROM maintenance_interventions v
+        WHERE v.equipment_id = mi.equipment_id AND v.issue_id IS NULL AND v.cancelled_at IS NULL AND v.cost_ht IS NOT NULL
+          AND (lower(trim(v.invoice_ref)) = lower(trim(mi.invoice_number))
+            OR (v.cost_ht = mi.amount_ht AND mi.invoice_date BETWEEN v.performed_on - 7 AND v.performed_on + 60))
+        ORDER BY (lower(trim(v.invoice_ref)) = lower(trim(mi.invoice_number))) IS TRUE DESC,
+          abs(mi.invoice_date - v.performed_on), v.created_at
+        LIMIT 1)))
+)`;
+
 /** Registre : équipements avec pannes ouvertes, dernière intervention et prochaine échéance d'entretien. */
 export async function equipmentRegister(
   ctx: AccessContext,
@@ -227,7 +248,7 @@ export async function equipmentRegister(
           ids.map((x) => sql`${x}::uuid`),
           sql`, `,
         )}) AND cancelled_at IS NULL AND performed_on BETWEEN ${from}::date AND ${today}::date
-          AND (issue_id IS NULL OR NOT EXISTS (SELECT 1 FROM maintenance_invoices mi WHERE mi.issue_id = iv.issue_id AND mi.cancelled_at IS NULL))
+          AND NOT ${billedVisit(sql`iv`)}
         UNION ALL
         SELECT equipment_id, amount_ht AS cost, kind = 'reparation' AS repair FROM maintenance_invoices
         WHERE equipment_id IN (${sql.join(

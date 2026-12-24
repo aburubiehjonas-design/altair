@@ -167,6 +167,17 @@ describe("registre de sécurité", () => {
       { fileName: "registre.pdf", bytes: new TextEncoder().encode("%PDF-1.4\n% registre\n") },
     );
     expect(await secu()).toMatchObject({ state: "pret", source: "document" });
+    // Il ne cache pas pour autant un défaut noté dans ALTAIR (C06-098).
+    const gaz = { establishmentId: est, kind: "controle" as const, topic: "gaz", performedOn: T };
+    await addRegisterEntry(A.ctx, { ...gaz, result: "non_conforme" }, T);
+    expect(await secu()).toMatchObject({
+      state: "verifier",
+      source: "document",
+      available: true,
+      detail: "Vérification des installations de gaz : non conforme",
+    });
+    await addRegisterEntry(A.ctx, { ...gaz, result: "conforme" }, T);
+    expect((await secu()).state).toBe("pret");
   });
 
   it("moyens de secours : ajout, date impossible refusée, retrait", async () => {

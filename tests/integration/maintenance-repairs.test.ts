@@ -30,6 +30,7 @@ import {
   pendingQuotes,
   readRepairFile,
   releaseQuote,
+  withdrawQuote,
 } from "@/lib/services/compliance/maintenance-repairs";
 import { listAlerts } from "@/lib/services/core/alerts";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
@@ -684,5 +685,84 @@ describe("audit 360°, chantier 06, tour 15", () => {
     const after = await maintenanceCostReport(A.ctx, other.id, 2026, now);
     expect(after.committedFigure.value).toBeNull();
     expect(after.committedFigure.warnings[0]).toContain("sans montant HT");
+  });
+  it("entretien noté puis facturé : compté une fois ; deux passages au même prix restent deux (C06-095)", async () => {
+    const other = await createEstablishment(A.ctx, { companyId: company, name: "Terrasse" });
+    const { id: ice } = await saveEquipment(A.ctx, null, {
+      establishmentId: other.id,
+      name: "Machine à glaçons",
+      kind: "autre",
+      tempTracked: false,
+    });
+    const visit = (performedOn: string, over = {}) =>
+      recordIntervention(
+        A.ctx,
+        { equipmentId: ice, performedOn, kind: "preventive", description: `Détartrage ${performedOn}`, ...over },
+        now,
+      );
+    const totals = async () => [
+      (await maintenanceCostReport(A.ctx, other.id, 2026, now)).totalFigure.value,
+      Number((await equipmentRegister(A.ctx, other.id, now))[0]!.cost12Ht).toFixed(2),
+    ];
+    await visit("2026-10-05", { costHt: "80" });
+    await visit("2026-11-05", { costHt: "80" });
+    expect(await totals()).toEqual(["160.00", "160.00"]);
+    const bill = { equipmentId: ice, amountHt: "80", invoiceDate: "2026-11-10" };
+    const { id } = await attachInvoice(A.ctx, bill, null, now);
+    expect(await totals()).toEqual(["160.00", "160.00"]);
+    await detachInvoice(A.ctx, id, "essai");
+    expect(await totals()).toEqual(["160.00", "160.00"]);
+    // Montant final différent : le numéro de facture suffit. Une facture sans rapport s'ajoute.
+    await visit("2026-12-01", { costHt: "200", invoiceRef: "fa-77 " });
+    await attachInvoice(
+      A.ctx,
+      { ...bill, amountHt: "215", invoiceNumber: "FA-77", invoiceDate: "2026-12-08" },
+      null,
+      now,
+    );
+    expect(await totals()).toEqual(["375.00", "375.00"]);
+    await attachInvoice(A.ctx, { ...bill, amountHt: "50", invoiceDate: "2026-12-09" }, null, now);
+    expect(await totals()).toEqual(["425.00", "425.00"]);
+  });
+  it("facture Pennylane complétée puis archivée : le coût suit, puis la panne attend de nouveau sa facture (C06-096)", async () => {
+    const issue = await quoted(oven, "Ventilateur du four", "910");
+    const rec = await pennylaneInvoice(est, A.org.id, "Gaz Express", "1092", "2026-12-10");
+    expect(await autoLinkInvoices(A.org.id, est, now)).toBe(1);
+    const active = async () => (await issueRepairs(A.ctx, issue)).invoices.find((i) => !i.cancelledAt);
+    expect(await active()).toMatchObject({ amountHt: null, amountTtc: "1092.0000" });
+    const raw = (r: Record<string, string>) =>
+      db.update(schema.pennylaneRecords).set({ raw: r }).where(eq(schema.pennylaneRecords.id, rec));
+    await raw({ currency_amount_before_tax: "910.00" });
+    await autoLinkInvoices(A.org.id, est, now);
+    expect(await active()).toMatchObject({ amountHt: "910.0000", amountTtc: "1092.0000" });
+    await raw({ currency_amount_before_tax: "910.00", archived_at: "2026-12-12T10:00:00Z" });
+    const better = await pennylaneInvoice(est, A.org.id, "Gaz Express", "1080", "2026-12-11", "900");
+    expect(await autoLinkInvoices(A.org.id, est, now)).toBe(1);
+    expect(better).toBeTruthy();
+    const { invoices } = await issueRepairs(A.ctx, issue);
+    expect(invoices.map((i) => [i.amountHt, i.cancelReason]).sort()).toEqual([
+      ["900.0000", null],
+      ["910.0000", "Facture archivée ou supprimée dans Pennylane"],
+    ]);
+  });
+  it("devis mal saisi : retiré avant la décision par qui suit la panne, l'alerte s'éteint (C06-097)", async () => {
+    const i = await reportIssue(A.ctx, { equipmentId: oven, title: "Minuteur du four", severity: "genant" }, null);
+    const q = await addQuote(chef, { issueId: i.id, repairer: "Gaz Express", amountHt: "1500" }, null, now);
+    const mine = async () =>
+      (await bell(A.userId, "devis_a_valider")).filter((n) => n.href?.includes(i.id)).map((n) => !!n.readAt);
+    expect(await mine()).toEqual([false]);
+    await expect(withdrawQuote(cook, { id: q.id, reason: "faute" })).rejects.toThrow(PermissionDeniedError);
+    await expect(withdrawQuote(B.ctx, { id: q.id, reason: "faute" })).rejects.toThrow(/introuvable/);
+    await expect(withdrawQuote(chef, { id: q.id, reason: " " })).rejects.toThrow(/pourquoi/);
+    await withdrawQuote(chef, { id: q.id, reason: "un zéro de trop" }, now);
+    expect(await mine()).toEqual([true]);
+    expect((await issueRepairs(chef, i.id)).quotes[0]).toMatchObject({
+      status: "refuse",
+      decisionNote: "Retiré : un zéro de trop",
+    });
+    await expect(withdrawQuote(chef, { id: q.id, reason: "encore" })).rejects.toThrow(/déjà été traité/);
+    const ok = await addQuote(chef, { issueId: i.id, repairer: "Gaz Express", amountHt: "150" }, null, now);
+    await decideQuote(A.ctx, { id: ok.id, decision: "valide" }, now);
+    await expect(withdrawQuote(chef, { id: ok.id, reason: "trop tard" })).rejects.toThrow(/déjà été traité/);
   });
 });

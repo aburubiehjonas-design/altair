@@ -274,7 +274,10 @@ export default async function IssuePage({
                       <ReleaseQuoteForm id={q.id} repaired={issue.status === "resolu"} />
                     )}
                     {q.status === "a_valider" && !canApprove && issue.status !== "resolu" && (
-                      <p className="mt-1 text-xs text-muted">En attente de la direction.</p>
+                      <>
+                        <p className="mt-1 text-xs text-muted">En attente de la direction.</p>
+                        {canManage && <ReleaseQuoteForm id={q.id} withdraw />}
+                      </>
                     )}
                   </li>
                 ))}
