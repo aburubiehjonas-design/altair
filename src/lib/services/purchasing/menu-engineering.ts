@@ -27,6 +27,7 @@ import {
   recipeCostItemsUnchecked,
 } from "@/lib/services/purchasing/recipes";
 import { DomainError } from "@/lib/errors";
+import { isCalendarDay } from "@/lib/format/date-heure";
 
 export class MenuEngineeringError extends DomainError {}
 
@@ -57,7 +58,7 @@ export async function menuEngineering(
   assertPermission(ctx, "recipes.view");
   assertPermission(ctx, "sales.view");
   for (const id of establishmentIds) await requireEstablishment(ctx, id, dbx);
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(period.from) || !/^\d{4}-\d{2}-\d{2}$/.test(period.to) || period.from > period.to)
+  if (!isCalendarDay(period.from) || !isCalendarDay(period.to) || period.from > period.to)
     throw new MenuEngineeringError("Période invalide.");
   const [theo, recipes, costItems, [org]] = await Promise.all([
     computeTheoreticalUnchecked(ctx, establishmentIds, period.from, period.to, dbx),

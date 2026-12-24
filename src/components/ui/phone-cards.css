@@ -1,0 +1,23 @@
+/* Tableau en cartes au téléphone (PHONE_CARDS et PHONE_ROWS, src/components/ui/phone-cards.ts). Chargé seulement par les pages
+   qui s'en servent : écrites en classes Tailwind, ces règles pesaient sur toutes les pages de l'application. */
+@layer utilities {
+  @media not all and (min-width: 48rem) {
+    :is(.cartes-tel, .lignes-tel) { display: block; width: 100%; }
+    :is(.cartes-tel, .lignes-tel) thead { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border-width: 0; }
+    :is(.cartes-tel, .lignes-tel) tbody { display: block; }
+    :is(.cartes-tel, .lignes-tel) tbody tr { display: block; padding-block: 0.625rem; border-bottom: 1px solid var(--border); }
+    :is(.cartes-tel, .lignes-tel) td { max-width: none; border-width: 0; }
+    :is(.cartes-tel, .lignes-tel) td[data-label]::before { content: attr(data-label); flex-shrink: 0; font-size: var(--text-xs); line-height: var(--text-xs--line-height); font-weight: 400; color: var(--text-muted); }
+    .cartes-tel td { display: block; padding-inline: 0; padding-block: 0.25rem; text-align: left; }
+    .cartes-tel td[data-label] { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; }
+    .cartes-tel td:empty { display: none; }
+    .lignes-tel tbody tr { padding-block: 0.5rem; }
+    .lignes-tel td { display: flex; justify-content: space-between; gap: 0.75rem; padding-block: 0.125rem; }
+    /* Seuils de stock : trois petites cases par ligne, le nom au-dessus. */
+    .cartes-tel.cartes-tel-trois tbody tr { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); column-gap: 0.75rem; }
+    .cartes-tel.cartes-tel-trois td:first-child { grid-column: span 3 / span 3; }
+    .cartes-tel.cartes-tel-trois td[data-label] { flex-direction: column; justify-content: flex-start; align-items: flex-start; gap: 0.25rem; }
+    .cartes-tel.cartes-tel-trois td input { width: 100%; }
+    .cartes-tel.cartes-tel-trois td > div { flex-direction: column; align-items: flex-start; gap: 0.125rem; }
+  }
+}

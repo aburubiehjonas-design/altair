@@ -3,7 +3,8 @@
  * un deuxième restaurant ? », « Comment améliorer mon bénéfice de 5 000 € par mois ? »), règles FIN-STRATEGY-001 à 003.
  *
  * Base commune : moyenne mensuelle du résultat opérationnel estimé des 3 derniers mois complets (CA HT, charges par
- * catégorie). Variables : achats alimentaires et boissons, commissions bancaires (comme FIN-FORECAST-002) ; tout le reste
+ * catégorie), ou des seuls mois écoulés depuis la première vente. Variables : achats alimentaires et boissons, commissions
+ * bancaires et des plateformes, redevances de franchise (comme FIN-FORECAST-002) ; tout le reste
  * est fixe. Tout en décimal ; une base sans CA donne « Donnée manquante » partout. Jamais un résultat comptable.
  *
  * - FIN-STRATEGY-001 (embauche) : coût mensuel chargé = brut mensuel × (1 + taux de charges patronales). Résultat après
@@ -18,15 +19,18 @@
  */
 import { typedNumber } from "@/lib/format/nombre-saisi";
 import { D, toDecimal } from "./decimal";
+import { VARIABLE_CATEGORIES } from "./forecast";
 import { Money } from "./money";
 import type { Figure, Period, Reliability, DataStatus } from "./data-status";
 
 export const STRATEGY_DISCLAIMER =
-  "Simulation de gestion calculée par ALTAIR à partir de vos 3 derniers mois : ce n'est ni une prévision certaine ni un résultat comptable. Faites valider toute décision par votre expert-comptable.";
+  "Simulation de gestion calculée par ALTAIR à partir de vos derniers mois complets : ce n'est ni une prévision certaine ni un résultat comptable. Faites valider toute décision par votre expert-comptable.";
 
 export interface StrategyBase {
   period: Period;
   months: number;
+  /** Première vente connue quand elle a raccourci la base à moins de 3 mois, null sinon. */
+  salesStart?: string | null;
   revenueHt: string | null;
   covers: number | null;
   revenueStatus: DataStatus;
@@ -38,7 +42,8 @@ export interface StrategyBase {
   now?: string;
 }
 
-const VAR = ["food", "beverage", "bank_fees"];
+/** Même classement que le seuil de rentabilité (FIN-015) : commissions des plateformes et redevances comprises. */
+const VAR: readonly string[] = VARIABLE_CATEGORIES;
 const r2 = (x: D) => Money.of(x).round().toFixed();
 
 /** Moyennes mensuelles de la base (null si pas de CA). */
@@ -168,7 +173,11 @@ export function simulateHire(b: StrategyBase, input: HireInput) {
         ? after.gte(base!.result)
           ? "Oui : avec le CA supplémentaire attendu, l'embauche se paie seule."
           : "Oui, le résultat reste positif, mais il baisse : vérifiez que l'embauche apporte du chiffre d'affaires."
-        : `Pas sans activité en plus : il faudrait environ ${formatPlain(needed)} € HT de CA en plus par mois pour garder le même résultat.`;
+        : after.gte(base!.result)
+          ? "L'embauche se paie avec le CA supplémentaire attendu, mais le résultat mensuel reste négatif."
+          : needed === null
+            ? "Non : aujourd'hui, les coûts variables dépassent le chiffre d'affaires, aucune vente en plus ne paierait l'embauche."
+            : `Pas sans activité en plus : il faudrait environ ${formatPlain(needed)} € HT de CA en plus par mois pour garder le même résultat.`;
   return {
     base: base
       ? {
@@ -408,7 +417,7 @@ export function simulateProfitGoal(b: StrategyBase, targetHt: string | null) {
     ? []
     : ["Pas de chiffre d'affaires sur les 3 derniers mois : importez vos ventes pour simuler."];
   const bankRate = base ? base.variable.minus(base.cogs).div(base.revenue) : null;
-  // Prix : la hausse ne change pas le coût matière mais augmente les commissions bancaires.
+  // Prix : la hausse ne change pas le coût matière mais augmente les commissions et redevances.
   const pricePct =
     base && bankRate && new D(1).minus(bankRate).gt(0)
       ? target.div(base.revenue.times(new D(1).minus(bankRate))).times(100)
@@ -429,7 +438,7 @@ export function simulateProfitGoal(b: StrategyBase, targetHt: string | null) {
         "Hausse des prix de vente",
         pricePct,
         "percent",
-        "Bénéfice visé ÷ (CA HT × (1 − taux de commissions bancaires))",
+        "Bénéfice visé ÷ (CA HT × (1 − taux de commissions et redevances))",
         [...warnings, ...tooMuch(pricePct, "15")],
       ),
       makeFig(

@@ -17,6 +17,7 @@ import { connection } from "@/lib/services/finance/pennylane";
 import { clearPennylaneLists } from "@/lib/services/finance/pennylane-lists";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { writeAudit } from "@/lib/services/core/audit";
+import { isCalendarDay } from "@/lib/format/date-heure";
 
 /** Motifs de contestation acceptés par Pennylane (facturation électronique), libellés courts. */
 export const DISPUTE_REASONS = [
@@ -183,7 +184,6 @@ export async function markPaidInPennylane(
 
 /* ───────── v0.540 : la facture comme dans Pennylane (lu le 17/12/2026 sur pennylane.readme.io) ───────── */
 
-const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
 export interface InvoiceEdit {
   number: string;
   date: string;
@@ -205,7 +205,7 @@ export async function updateInvoiceInPennylane(
   const number = edit.number.trim().slice(0, 100);
   const label = edit.label?.trim().slice(0, 2000) || null;
   if (!number) throw new PennylaneError("Numéro de facture obligatoire.", 422);
-  if (!ISO_DAY.test(edit.date) || (edit.deadline && !ISO_DAY.test(edit.deadline)))
+  if (!isCalendarDay(edit.date) || (edit.deadline && !isCalendarDay(edit.deadline)))
     throw new PennylaneError("Date invalide.", 422);
   const { r, token, connId } = await target(ctx, recordId, dbx);
   const body: Record<string, unknown> = { invoice_number: number, date: edit.date, label };
@@ -806,7 +806,7 @@ export async function importInvoiceToPennylane(
   fetcher?: Fetcher,
 ): Promise<string> {
   if (!/^\d+$/.test(inv.supplierId)) throw new PennylaneError("Fournisseur inconnu.", 422);
-  if (!ISO_DAY.test(inv.date) || !ISO_DAY.test(inv.deadline)) throw new PennylaneError("Date invalide.", 422);
+  if (!isCalendarDay(inv.date) || !isCalendarDay(inv.deadline)) throw new PennylaneError("Date invalide.", 422);
   const code = pennylaneVatCode(inv.vatRate);
   if (!code) throw new PennylaneError("Taux de TVA inconnu.", 422);
   if (!/^\d{1,7}([.,]\d{1,2})?$/.test(inv.amountTtc.trim())) throw new PennylaneError("Montant invalide.", 422);
@@ -1209,7 +1209,7 @@ export async function createCustomerInvoiceInPennylane(
   fetcher?: Fetcher,
 ): Promise<string> {
   if (!/^\d+$/.test(inv.customerId)) throw new PennylaneError("Client inconnu.", 422);
-  if (!ISO_DAY.test(inv.date) || !ISO_DAY.test(inv.deadline) || inv.deadline < inv.date)
+  if (!isCalendarDay(inv.date) || !isCalendarDay(inv.deadline) || inv.deadline < inv.date)
     throw new PennylaneError("Date invalide.", 422);
   const lines = inv.lines
     .map((l) => ({

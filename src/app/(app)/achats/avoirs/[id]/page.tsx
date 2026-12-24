@@ -1,3 +1,4 @@
+import { PHONE_ROWS } from "@/components/ui/phone-cards";
 import { unitCount } from "@/lib/format/quantite";
 import { FormPending } from "@/components/ui/form-pending";
 import { Img } from "@/components/ui/img";
@@ -154,9 +155,7 @@ export default async function CreditRequestPage({
           <div className="overflow-x-auto">
             {/* Téléphone : une fiche par produit, chaque valeur avec son intitulé (le prix et le montant sortaient de
                 l'écran, audit Achats du 23/12, tour 7). */}
-            <table
-              className={`${tableClass} max-md:block max-md:w-full max-md:[&_tbody]:block max-md:[&_tbody_tr]:block max-md:[&_tbody_tr]:border-b max-md:[&_tbody_tr]:border-border max-md:[&_tbody_tr]:py-2 max-md:[&_td]:flex max-md:[&_td]:justify-between max-md:[&_td]:gap-3 max-md:[&_td]:border-0 max-md:[&_td]:py-0.5 max-md:[&_td[data-label]]:before:text-muted max-md:[&_td[data-label]]:before:content-[attr(data-label)] max-md:[&_thead]:sr-only`}
-            >
+            <table className={`${tableClass} ${PHONE_ROWS}`}>
               <thead>
                 <tr>
                   <th>Produit</th>
