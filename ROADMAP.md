@@ -1,6 +1,6 @@
 # Feuille de route
 
-**24/12/2026 (v0.1373)** : Google : avis graves toujours relus avant réponse automatique, réservations à plusieurs sans écrasement ni doublon, demande annulée jamais confirmée par erreur.
+**24/12/2026 (v0.1348)** : Google : avis graves toujours relus avant réponse automatique, réservations à plusieurs sans écrasement ni doublon, demande annulée jamais confirmée par erreur.
 
 **24/12/2026 (v0.1312)** : Aide, audit 360°, tour 25 : 13 guides et une trentaine de questions sur les nouveautés 0.1264 à 0.1289.
 
