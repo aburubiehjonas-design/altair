@@ -188,6 +188,22 @@ describe("Accueil › À faire et Aujourd'hui", () => {
     expect((await homeTodo(A.ctx, FINANCE, NOW, [bistrot])).tasks).toEqual([]);
   });
 
+  it("neuf restaurants : la tâche urgente du dernier est bien dans « À faire »", async () => {
+    const C = await makeTenant("Groupe fictif");
+    const company = await createCompany(C.ctx, { legalName: "Groupe fictif SAS" });
+    const ids: string[] = [];
+    for (let n = 1; n <= 9; n++)
+      ids.push((await createEstablishment(C.ctx, { companyId: company.id, name: `Restaurant fictif ${n}` })).id);
+    await addDocument(
+      C.ctx,
+      { establishmentId: ids[8], category: "assurance", title: "Assurance fictive", expiresOn: "2026-12-01" } as never,
+      null,
+    );
+    const todo = await homeTodo(C.ctx, FINANCE, NOW);
+    expect(todo.sites).toEqual({ read: 9, total: 9 });
+    expect(todo.tasks.map((t) => t.title)).toContain("Document échu : Assurance fictive");
+  });
+
   it("une lecture en échec est dite, les autres modules restent affichés", async () => {
     const log = vi.spyOn(console, "error").mockImplementation(() => {});
     const spy = vi.spyOn(payablesService, "payables").mockRejectedValue(new Error("panne"));

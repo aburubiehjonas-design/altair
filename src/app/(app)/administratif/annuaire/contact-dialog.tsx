@@ -1,10 +1,11 @@
 "use client";
 import { MESSAGE_COUPURE, estCoupureReseau, sansCoupure } from "@/lib/web/coupure-reseau";
-import { useActionState, useEffect, useId, useRef, useState, useTransition } from "react";
+import { useActionState, useEffect, useId, useRef, useState, useTransition, type RefObject } from "react";
 import { Search, X } from "lucide-react";
 import { CONTACT_TRADES, TRADE_GROUPS, tradeOf } from "@/lib/administratif/directory";
 import { confirmSubmit } from "@/components/ui/confirm-dialog";
 import { IDLE, type FormState } from "@/components/ui/action-form";
+import { OpenedSince } from "@/components/ui/opened-since";
 import { useKeptSubmit } from "@/components/ui/kept-submit";
 import { Alert, Input, Label, Select, buttonClass } from "@/components/ui/primitives";
 import { showToast } from "@/components/ui/toast";
@@ -43,10 +44,12 @@ type Company = Awaited<ReturnType<typeof findCompaniesAction>>["rows"][number];
 /** Fenêtre « Ajouter un contact » : le nom ou le SIRET remplit la fiche, il reste le téléphone. */
 export function ContactDialog({
   draft,
+  loadedAt,
   establishmentId,
   onClose,
 }: {
   draft: ContactDraft;
+  loadedAt: RefObject<number>;
   establishmentId: string;
   onClose: () => void;
 }) {
@@ -137,6 +140,7 @@ export function ContactDialog({
           <input type="hidden" name="establishmentId" value={establishmentId} />
           <input type="hidden" name="id" value={v.id ?? ""} />
           <input type="hidden" name="siret" value={v.siret} />
+          {v.id && <OpenedSince loadedAt={loadedAt} />}
           <div>
             <Label htmlFor={id("name")} required>
               Société (nom ou SIRET)

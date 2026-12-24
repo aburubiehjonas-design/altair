@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
-import { SEARCH_LIMIT, globalSearch } from "@/lib/services/core/search";
+import { SEARCH_LIMIT, globalSearch, searchFamily } from "@/lib/services/core/search";
 import { pluriel } from "@/lib/format/pluriel";
 import { todayParis } from "@/lib/web/scope";
+import { db } from "@/lib/db/pool";
 import { viewOf } from "@/lib/modules/packs";
 import { isCentralPurchasing } from "@/lib/purchasing/central";
 import { openSearchGroups } from "@/lib/search/visible";
@@ -26,20 +27,27 @@ export default async function SearchPage({
   const s = await requirePage("dashboard.view");
   const sp = await searchParams;
   const raw = typeof sp.q === "string" ? sp.q : "";
-  const found = await globalSearch(s.ctx, raw, todayParis());
+  // « Voir tous » (tour 5) : une seule famille, jusqu'à 100 résultats.
+  const family = searchFamily(sp.famille);
+  const found = await globalSearch(s.ctx, raw, todayParis(), db, family);
   const q = found.q;
   // Audit 100/100 C-12 : les pages du menu de ce compte d'abord (même calcul que le menu : aucune page refusée).
   const central = isCentralPurchasing(s.user);
-  const pages = searchPages(menuCategories(s), found.q, (permission) =>
-    hasPermission(s.ctx, permission as Parameters<typeof hasPermission>[1]),
-  );
-  const help = helpGroup(found.q, await guidesOf(s));
+  const pages = family
+    ? null
+    : searchPages(menuCategories(s), found.q, (permission) =>
+        hasPermission(s.ctx, permission as Parameters<typeof hasPermission>[1]),
+      );
+  const help = family ? null : helpGroup(found.q, await guidesOf(s));
   const groups = openSearchGroups(
-    [...withSettings(pages, searchSettings(settingEntries(s), found.q), found.groups), ...(help ? [help] : [])],
+    family
+      ? found.groups
+      : [...withSettings(pages, searchSettings(settingEntries(s), found.q), found.groups), ...(help ? [help] : [])],
     viewOf(s.org),
     central,
   );
   const total = groups.reduce((a, g) => a + g.items.length, 0);
+  const more = groups.some((g) => g.more);
   return (
     <>
       <PageHeader
@@ -101,12 +109,27 @@ export default async function SearchPage({
       ) : (
         <>
           <p className="mb-3 text-meta text-muted" role="status" data-search-count>
-            {pluriel(total, "résultat")} pour « {q} »
+            {more ? "Plus de " : ""}
+            {pluriel(total, "résultat")} pour « {q} »{" "}
+            {family && (
+              <Link
+                href={`/recherche?${new URLSearchParams({ q })}`}
+                className="ml-2 inline-flex min-h-11 items-center font-semibold text-accent sm:min-h-6"
+              >
+                Chercher partout
+              </Link>
+            )}
           </p>
-          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3" data-search-results>
+          <div className={family ? "max-w-3xl" : "grid gap-4 md:grid-cols-2 xl:grid-cols-3"} data-search-results>
             {groups.map((g) => (
               <Card key={g.key} data-search-group={g.key}>
-                <CardTitle hint={g.items.length >= SEARCH_LIMIT ? `${SEARCH_LIMIT} premiers résultats` : undefined}>
+                <CardTitle
+                  hint={
+                    g.more || (!searchFamily(g.key) && g.items.length >= SEARCH_LIMIT)
+                      ? `${g.items.length} premiers résultats`
+                      : undefined
+                  }
+                >
                   {g.label}
                 </CardTitle>
                 <ul className="divide-y divide-border">
@@ -119,6 +142,18 @@ export default async function SearchPage({
                     </li>
                   ))}
                 </ul>
+                {g.more &&
+                  (family ? (
+                    <p className="mt-2 text-meta text-muted">Ajoutez un mot à la recherche pour trouver les autres.</p>
+                  ) : (
+                    <Link
+                      href={`/recherche?${new URLSearchParams({ q, famille: g.key })}`}
+                      data-search-all={g.key}
+                      className="mt-1 inline-flex min-h-11 items-center text-meta font-semibold text-accent sm:min-h-8"
+                    >
+                      Voir tous<span className="sr-only"> les résultats : {g.label}</span>
+                    </Link>
+                  ))}
               </Card>
             ))}
           </div>
