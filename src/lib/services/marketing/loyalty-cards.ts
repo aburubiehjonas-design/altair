@@ -6,9 +6,10 @@
  */
 import { randomBytes, randomInt, timingSafeEqual } from "node:crypto";
 import { contientUnLien, surUneLigne } from "@/lib/format/saisie-publique";
-import { and, eq, gte, inArray, isNull, lt, or, sql } from "drizzle-orm";
+import { and, eq, gte, inArray, isNull, lt, lte, ne, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
+import { organisationOuverte } from "@/lib/services/core/access";
 import { withoutTenant } from "@/lib/db/tenant";
 import { assertPermission, hasPermission, PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
 import { normalizePhone } from "@/lib/reservations/rules";
@@ -22,6 +23,7 @@ import {
   redeemRewardChecked,
   type Program,
 } from "@/lib/services/marketing/loyalty";
+import { STAMP_LABEL, STAMP_VISIT_HOURS, visitNotStamped } from "@/lib/services/reservations/visits";
 import { VISIT_STATUSES } from "@/lib/loyalty/rules";
 import { appleWalletConfig, googleWalletConfig } from "@/lib/wallet/config";
 import { pushPassUpdates, tokenIsDead } from "@/lib/wallet/apns";
@@ -80,7 +82,7 @@ async function programBySignup(code: string, dbx: DB) {
     .select({ p: lp, establishment: schema.establishments.name })
     .from(lp)
     .innerJoin(schema.establishments, eq(schema.establishments.id, lp.establishmentId))
-    .where(and(eq(lp.signupCode, code), eq(lp.active, true)))
+    .where(and(eq(lp.signupCode, code), eq(lp.active, true), organisationOuverte(lp.organizationId)))
     .limit(1);
   return r ?? null;
 }
@@ -274,11 +276,13 @@ async function inscrire(
     // jamais montrée ici : son lien part à l'adresse e-mail déjà sur la fiche, sinon l'équipe l'ouvre au restaurant.
     // Même réponse dans les deux cas, pour ne pas révéler ce que contient la fiche.
     const to = (found.email ?? "").trim();
-    if (to)
+    const subject = `Votre carte de fidélité ${r.establishment}`;
+    // Le même lien demandé plusieurs fois de suite : un seul e-mail par quart d'heure (C04-070).
+    if (to && !(await linkJustSent(tx, org, to, subject)))
       await enqueueMail(tx, org, {
         kind: CARD_LINK_MAIL_KIND,
         to,
-        subject: `Votre carte de fidélité ${r.establishment}`,
+        subject,
         text: [
           `Bonjour ${found.firstName ?? ""},`.replace(" ,", ","),
           "",
@@ -290,6 +294,26 @@ async function inscrire(
       });
     return { card: null };
   });
+}
+
+/** Lien de carte déjà en route vers cette adresse depuis moins d'un quart d'heure (un envoi en échec ne compte pas). */
+async function linkJustSent(dbx: DB, org: string, to: string, subject: string) {
+  const o = schema.emailOutbox;
+  const [r] = await dbx
+    .select({ id: o.id })
+    .from(o)
+    .where(
+      and(
+        eq(o.organizationId, org),
+        eq(o.kind, CARD_LINK_MAIL_KIND),
+        eq(o.toEmail, to.toLowerCase()),
+        eq(o.subject, subject.slice(0, 200)),
+        ne(o.status, "echec"),
+        gte(o.createdAt, sql`now() - make_interval(mins => ${RESEND_MINUTES})`),
+      ),
+    )
+    .limit(1);
+  return !!r;
 }
 
 /** Carte créée par une inscription libre (pas par l'équipe) et encore sans tampon. */
@@ -489,12 +513,19 @@ export async function stampCard(
         eq(res.organizationId, ctx.organizationId),
         eq(res.establishmentId, r.card.establishmentId),
         eq(res.customerId, r.card.customerId),
-        eq(res.day, today),
+        // Après minuit, le dîner de la veille est encore la même visite.
+        or(
+          eq(res.day, today),
+          and(
+            gte(res.endsAt, new Date(now.getTime() - STAMP_VISIT_HOURS * 3_600_000)),
+            lte(res.startsAt, new Date(now.getTime() + STAMP_VISIT_HOURS * 3_600_000)),
+          ),
+        ),
         inArray(res.status, [...VISIT_STATUSES]),
       ),
     )
     .limit(1);
-  if (visit) throw new LoyaltyError("Visite déjà comptée aujourd'hui par sa réservation.");
+  if (visit) throw new LoyaltyError("Visite déjà comptée par sa réservation.");
   // Deux scans au même instant : un seul « prend » la carte (mise à jour conditionnelle), l'autre est refusé (MK-26).
   const lc = schema.loyaltyCards;
   const state = await dbx.transaction(async (tx) => {
@@ -511,7 +542,7 @@ export async function stampCard(
     if (!claimed.length) throw tooSoon();
     return adjustLoyaltyChecked(
       ctx,
-      { establishmentId: r.card.establishmentId, customerId: r.card.customerId, visits: 1, reason: "Tampon (carte)" },
+      { establishmentId: r.card.establishmentId, customerId: r.card.customerId, visits: 1, reason: STAMP_LABEL },
       today,
       tx,
     );
@@ -722,8 +753,8 @@ export async function refreshApple(cardId: string, dbx: DB = defaultDb, push = p
 }
 
 /**
- * Visites changées ailleurs que par la carte (fusion de fiches) : chaque carte du client se met à jour dans son téléphone.
- * Jamais bloquant : la fusion est déjà enregistrée.
+ * Visites changées ailleurs que par la carte (fusion de fiches, venue notée, correction ou récompense depuis la fiche) : chaque carte du client se met à jour dans son téléphone.
+ * Jamais bloquant : le changement est déjà enregistré.
  */
 export async function refreshCustomerCards(
   organizationId: string,
@@ -790,13 +821,14 @@ export async function cardKpis(
         select count(*) from ${le} where ${le.customerId} = ${card}.customer_id and ${le.establishmentId} = ${card}.establishment_id
           and ${le.kind} = 'ajustement' and ${le.visits} > 0) + (
         select count(*) from ${r} where ${r.customerId} = ${card}.customer_id and ${r.establishmentId} = ${card}.establishment_id
-          and ${r.status} in ('arrivee','terminee') and ${r.day} >= ${program.startsOn}::date and ${r.day} <= ${today}::date) >= 2)::int`,
+          and ${r.status} in ('arrivee','terminee') and ${r.day} >= ${program.startsOn}::date and ${r.day} <= ${today}::date
+          and ${visitNotStamped}) >= 2)::int`,
     })
     .from(lc)
     .where(and(eq(lc.organizationId, ctx.organizationId), eq(lc.establishmentId, program.establishmentId)));
   const [e] = await dbx
     .select({
-      stamps: sql<number>`count(*) filter (where ${le.kind} = 'ajustement' and ${le.label} = 'Tampon (carte)')::int`,
+      stamps: sql<number>`count(*) filter (where ${le.kind} = 'ajustement' and ${le.label} = ${STAMP_LABEL})::int`,
       rewards: sql<number>`count(*) filter (where ${le.kind} = 'recompense')::int`,
     })
     .from(le)

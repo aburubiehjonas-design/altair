@@ -322,7 +322,7 @@ export function watchItems(
         severity: "rouge",
         title: "DPAE non enregistrée",
         detail: `${e.name} · à déclarer avant l'embauche`,
-        href: `${fiche(e.id)}?onglet=contrats`,
+        href: `${fiche(e.id)}?onglet=contrats#dpae`,
         action: "Contrat",
       });
     // Entretien professionnel retiré du suivi à la demande du porteur (15/12/2026) : plus d'alerte ni de page ; données gardées.
@@ -353,7 +353,7 @@ export function watchItems(
         severity: "rouge",
         title: "Visite médicale en retard",
         detail: `${plural(late.length, "salarié")} sans visite à jour (${names(late)}) : à convoquer auprès du service de santé au travail`,
-        href: late.length === 1 ? fiche(late[0]!.id) : "/equipe",
+        href: late.length === 1 ? `${fiche(late[0]!.id)}#sante` : "/equipe",
         action: "Voir",
       });
     if (visits.length)
@@ -362,7 +362,7 @@ export function watchItems(
         severity: "orange",
         title: "Visite médicale",
         detail: `${plural(visits.length, "salarié")} à convoquer (${names(visits)})`,
-        href: visits.length === 1 ? fiche(visits[0]!.id) : "/equipe",
+        href: visits.length === 1 ? `${fiche(visits[0]!.id)}#sante` : "/equipe",
         action: "Voir",
       });
   }
@@ -373,7 +373,7 @@ export function watchItems(
         severity: "orange",
         title: `${e.name} : congés à lui indiquer après son arrêt`,
         detail: `Reprise après un arrêt fini le ${frShort(e.sickReturn.to)} · nombre de jours et date limite de report (15 mois) à lui donner avant le ${frShort(e.sickReturn.informBy)}`,
-        href: `/equipe/conges/${e.id}`,
+        href: `/equipe/conges/${e.id}#retour-arret`,
         action: "Congés",
         date: e.sickReturn.informBy,
       });

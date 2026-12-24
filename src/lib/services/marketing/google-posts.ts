@@ -107,6 +107,9 @@ type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
 /** Message affiché tant que Google ne permet pas de publier (aucun essai consommé). */
 export const AWAITING_GOOGLE =
   "En attente d'accès Google : rien n'est publié tant que l'accès aux API Business Profile n'est pas accordé, le compte Google relié et la fiche choisie.";
+/** Réglages enregistrés par une personne partie ou sans droit sur les avis : ses droits servent à la préparation. */
+export const PREPARER_GONE =
+  "La personne qui a enregistré ces réglages n'a plus accès aux avis de cet établissement : enregistrez-les de nouveau pour que la préparation reprenne.";
 /** Annulations par les réglages (le créneau peut alors être préparé de nouveau). */
 export const SETTINGS_RHYTHM_CHANGED =
   "Rythme des actualités modifié : créneau qui ne correspond plus, annulée sans être publiée.";
@@ -338,6 +341,8 @@ export async function getGooglePostSettings(ctx: AccessContext, establishmentId:
   return {
     configured: !!r,
     ...values,
+    /** Préparation active mais sans effet : la personne qui a enregistré les réglages n'a plus les droits. */
+    preparationStopped: !!r?.enabled && !(await activeCtx(r.updatedBy, ctx.organizationId, establishmentId, dbx)),
     autopublish: !!r?.autopublish,
     enabledAt: r?.enabledAt ?? null,
     pausedReason: r?.pausedReason ?? null,
@@ -1639,7 +1644,9 @@ export function outdatedFacts(
 }
 
 /**
- * Jamais de publication périmée. Brouillons ou bloquées dont le créneau est passé sans validation : « expirée ». Planifiées ou en
+ * Jamais de publication périmée. Brouillons dont le créneau est passé sans validation : « expirée ». Une actualité rendue à
+ * une personne avec une raison (mot interdit à l'envoi, validation à refaire) garde MAX_LATE_HOURS pour être corrigée : elle
+ * expirait au passage suivant, juste après l'alerte qui demandait de la corriger (C04-081). Planifiées ou en
  * échec (y compris en attente d'accès Google) dont le créneau est dépassé de plus de MAX_LATE_HOURS, ou dont le jour des faits est
  * passé : « expirée » aussi, avec une alerte (rien n'est publié en retard le jour où l'accès revient).
  */
@@ -1647,7 +1654,7 @@ export async function expireGoogleDrafts(now = new Date(), dbx: DB = defaultDb):
   const rows = await dbx
     .update(P)
     .set({ status: "expire", nextAttemptAt: null, lastError: "Créneau passé sans validation.", updatedAt: now })
-    .where(and(inArray(P.status, ["brouillon", "bloque"]), lt(P.scheduledFor, now)))
+    .where(and(eq(P.status, "brouillon"), isNull(P.lastError), lt(P.scheduledFor, now)))
     .returning({ id: P.id, organizationId: P.organizationId });
   for (const r of rows)
     await writeAudit(dbx, {
@@ -1671,8 +1678,7 @@ export async function expireGoogleDrafts(now = new Date(), dbx: DB = defaultDb):
       topicType: P.topicType,
     })
     .from(P)
-    .where(and(inArray(P.status, ["planifie", "echec"]), lt(P.scheduledFor, now)))
-    .limit(500);
+    .where(and(inArray(P.status, ["planifie", "echec", "brouillon", "bloque"]), lt(P.scheduledFor, now)));
   const byEst = new Map<string, { organizationId: string; n: number }>();
   let expiredLate = 0;
   for (const p of late) {
@@ -1700,6 +1706,8 @@ export async function expireGoogleDrafts(now = new Date(), dbx: DB = defaultDb):
     });
     if (!done) continue;
     expiredLate++;
+    // Rendue à une personne, déjà prévenue : Google n'y est pour rien, pas de seconde alerte.
+    if (p.status === "brouillon" || p.status === "bloque") continue;
     const e = byEst.get(p.establishmentId) ?? { organizationId: p.organizationId, n: 0 };
     byEst.set(p.establishmentId, { ...e, n: e.n + 1 });
   }
@@ -1745,6 +1753,29 @@ export async function generateGooglePostDrafts(now = new Date(), dbx: DB = defau
       const ctx = await activeCtx(st.updatedBy, st.organizationId, st.establishmentId, dbx);
       if (!ctx) {
         await dbx.update(S).set({ lastGeneratedAt: now }).where(eq(S.establishmentId, st.establishmentId));
+        // Prévenir une fois par enregistrement des réglages : la préparation s'arrêtait sans un mot (C04-082).
+        const L = schema.auditLog;
+        const [told] = await dbx
+          .select({ id: L.id })
+          .from(L)
+          .where(
+            and(
+              eq(L.organizationId, st.organizationId),
+              eq(L.action, "google_post.generate_skipped"),
+              eq(L.entityId, st.establishmentId),
+              gte(L.createdAt, st.updatedAt),
+            ),
+          )
+          .limit(1);
+        if (!told)
+          await alert(
+            dbx,
+            st.organizationId,
+            st.establishmentId,
+            "Actualités Google : plus rien ne se prépare",
+            PREPARER_GONE,
+            "/reputation/actualites/reglages",
+          );
         await writeAudit(dbx, {
           organizationId: st.organizationId,
           userId: null,
@@ -1983,6 +2014,8 @@ async function alert(
 /* ──────────────── Publication (planificateur) ──────────────── */
 
 type DuePost = typeof P.$inferSelect;
+/** Envois à Google par passe ; les suivantes partent à la passe d'après. */
+const SENDS_PER_PASS = 200;
 export interface GooglePostPublishResult {
   published: number;
   failed: number;
@@ -2040,8 +2073,18 @@ export async function publishDueGooglePosts(
   }
   const O = schema.organizations;
   const stale = new Date(now.getTime() - 30 * 60_000);
+  // Sans l'image ni limite ici : une actualité en attente d'accès ne retient jamais les suivantes (C12-041). L'actualité
+  // complète est relue une par une, juste avant son envoi.
   const rows = await dbx
-    .select({ p: P })
+    .select({
+      p: {
+        id: P.id,
+        organizationId: P.organizationId,
+        establishmentId: P.establishmentId,
+        status: P.status,
+        lastError: P.lastError,
+      },
+    })
     .from(P)
     .innerJoin(O, eq(O.id, P.organizationId))
     .where(
@@ -2052,9 +2095,10 @@ export async function publishDueGooglePosts(
       OR (${P.status} = 'publishing' AND ${P.updatedAt} < ${stale}))`,
       ),
     )
-    .orderBy(asc(P.nextAttemptAt))
-    .limit(200);
-  const byOrg = new Map<string, DuePost[]>();
+    .orderBy(asc(P.nextAttemptAt));
+  type Due = (typeof rows)[number]["p"];
+  let sends = 0;
+  const byOrg = new Map<string, Due[]>();
   for (const { p } of rows) byOrg.set(p.organizationId, [...(byOrg.get(p.organizationId) ?? []), p]);
   for (const [organizationId, posts] of byOrg) {
     if ((await automationState(organizationId, dbx)).paused) {
@@ -2064,11 +2108,11 @@ export async function publishDueGooglePosts(
     const connected = googleConfigured() && isConnected(await orgConnection(organizationId, dbx));
     let token: string | null = null,
       tokenError: string | null = null;
-    const byEst = new Map<string, DuePost[]>();
+    const byEst = new Map<string, Due[]>();
     for (const p of posts) byEst.set(p.establishmentId, [...(byEst.get(p.establishmentId) ?? []), p]);
     for (const [establishmentId, list] of byEst) {
       const loc = locationOf(await establishmentConnection(organizationId, establishmentId, dbx));
-      const wait = async (p: DuePost, msg: string) => {
+      const wait = async (p: Due, msg: string) => {
         if (p.status === "publishing") return;
         if (p.lastError !== msg)
           await dbx
@@ -2093,7 +2137,12 @@ export async function publishDueGooglePosts(
         continue;
       }
       const st = await settingsRow(organizationId, establishmentId, dbx);
-      for (const p of list) {
+      for (const { id, status: was } of list) {
+        if (sends >= SENDS_PER_PASS) return res;
+        const [p] = await dbx.select().from(P).where(eq(P.id, id));
+        // Annulée ou reprise par une personne depuis le début de la passe.
+        if (!p || p.status !== was) continue;
+        sends++;
         let r: Awaited<ReturnType<typeof publishOne>> | "reconciled";
         try {
           r =
@@ -2238,7 +2287,7 @@ async function publishOne(
         })
         .where(and(eq(P.id, p.id), inArray(P.status, ["planifie", "echec"])))
         .returning({ id: P.id });
-      if (r.length)
+      if (r.length) {
         await writeAudit(dbx, {
           organizationId: p.organizationId,
           userId: null,
@@ -2247,6 +2296,15 @@ async function publishOne(
           entityId: p.id,
           after: { reason: "rights" },
         });
+        await alert(
+          dbx,
+          p.organizationId,
+          p.establishmentId,
+          "Actualité Google à valider de nouveau",
+          `La personne qui l'avait validée n'a plus accès aux avis de cet établissement : rien n'est parti. Validez-la dans les ${MAX_LATE_HOURS} heures, sinon elle expire.`,
+          `/reputation/actualites/${p.id}`,
+        );
+      }
       return null;
     }
   } else if (st?.enabled && st.autopublish && !st.pausedReason) {

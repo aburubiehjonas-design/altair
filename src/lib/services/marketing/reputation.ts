@@ -868,9 +868,26 @@ export async function immediateReviewAlerts(
 
 /* ───────── Analyse : comparatif entre établissements et courbe mensuelle (Figures) ───────── */
 
-const SOURCES = ["Avis saisis ou importés (module Réputation)"];
-const MANUAL_WARNING = "Google et Meta ne sont pas connectés : avis saisis ou importés à la main.";
-const DELAY_WARNING = "Date d'enregistrement de la réponse dans ALTAIR, pas la date de publication sur la plateforme.";
+/**
+ * D'où viennent vraiment les avis comptés (C04-084) : lus chez Google (identifiant Google), ou saisis et importés à la main.
+ * L'avertissement « à la main » restait affiché alors que la fiche Google était reliée et lue.
+ */
+function reviewOrigins(rows: { fromGoogle: boolean }[]) {
+  const google = rows.some((r) => r.fromGoogle),
+    manual = rows.some((r) => !r.fromGoogle);
+  return {
+    sources: [
+      ...(google ? ["Avis lus sur la fiche Google reliée"] : []),
+      ...(manual || !google ? ["Avis saisis ou importés à la main"] : []),
+    ],
+    warnings: manual
+      ? [google ? "Une partie des avis a été saisie ou importée à la main." : "Avis saisis ou importés à la main."]
+      : [],
+  };
+}
+const FROM_GOOGLE = sql<boolean>`${V.externalId} IS NOT NULL`;
+const DELAY_WARNING =
+  "Réponse enregistrée à la main : c'est la date d'enregistrement dans ALTAIR qui compte, pas celle de la plateforme.";
 
 async function orgIsDemo(organizationId: string, dbx: DB) {
   const [o] = await dbx
@@ -929,7 +946,14 @@ export async function reputationComparison(
     .where(and(eq(schema.establishments.organizationId, ctx.organizationId), inArray(schema.establishments.id, ests)))
     .orderBy(schema.establishments.name);
   const all = await dbx
-    .select({ establishmentId: V.establishmentId, rating: V.rating, reviewedOn: V.reviewedOn, repliedAt: V.repliedAt })
+    .select({
+      establishmentId: V.establishmentId,
+      rating: V.rating,
+      reviewedOn: V.reviewedOn,
+      repliedAt: V.repliedAt,
+      replyOrigin: V.replyOrigin,
+      fromGoogle: FROM_GOOGLE,
+    })
     .from(V)
     .where(
       and(
@@ -939,10 +963,10 @@ export async function reputationComparison(
         lte(V.reviewedOn, period.to),
       ),
     );
-  const o: FigureOpts = {
+  const base: FigureOpts = {
     period: { from: period.from, to: period.to },
-    sources: SOURCES,
-    warnings: [MANUAL_WARNING],
+    sources: [],
+    warnings: [],
     reliability: "medium",
     isDemo: await orgIsDemo(ctx.organizationId, dbx),
     missingReason: "Aucun avis sur la période.",
@@ -950,6 +974,8 @@ export async function reputationComparison(
   };
   const line = (establishmentId: string | null, name: string, rows: typeof all) => {
     const st = establishmentReviewStats(rows, period);
+    const o: FigureOpts = { ...base, ...reviewOrigins(rows) };
+    const typed = rows.some((r) => r.repliedAt && r.replyOrigin !== "google" && r.replyOrigin !== "auto");
     return {
       establishmentId,
       name,
@@ -968,8 +994,8 @@ export async function reputationComparison(
       responseDelay: averageDaysFigure("reviews.cmp.response_days", "Délai moyen de réponse (jours)", st.delays, {
         ...o,
         reliability: "low",
-        formula: "moyenne (date d'enregistrement de la réponse, heure de Paris − date de l'avis), en jours entiers",
-        warnings: [DELAY_WARNING, MANUAL_WARNING],
+        formula: "moyenne (date de la réponse, heure de Paris − date de l'avis), en jours entiers",
+        warnings: [...(typed ? [DELAY_WARNING] : []), ...(o.warnings ?? [])],
         missingReason: st.count ? "Aucune réponse enregistrée sur la période." : "Aucun avis sur la période.",
       }),
     };
@@ -1011,7 +1037,7 @@ export async function reputationMonthly(
   const from = `${points[0]!.month}-01`;
   const rows = ests.length
     ? await dbx
-        .select({ rating: V.rating, reviewedOn: V.reviewedOn })
+        .select({ rating: V.rating, reviewedOn: V.reviewedOn, fromGoogle: FROM_GOOGLE })
         .from(V)
         .where(
           and(
@@ -1031,8 +1057,7 @@ export async function reputationMonthly(
       count: p.count,
       figure: ratingFigure("reviews.monthly.average", "Note moyenne du mois (sur 5)", p.ratings, {
         period: { from: `${p.month}-01`, to: last < today ? last : today },
-        sources: SOURCES,
-        warnings: [MANUAL_WARNING],
+        ...reviewOrigins(rows.filter((r) => r.reviewedOn.startsWith(p.month))),
         reliability: "medium",
         isDemo,
         formula: "somme des notes ÷ nombre d'avis du mois (1 décimale)",

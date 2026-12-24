@@ -30,12 +30,20 @@ describe("recherche comme on tape (audit 360°, chantier 08, tour 6)", () => {
   });
 
   it("un montant demande ses centimes", () => {
-    expect(["1 593,95", "1593.95 €", "185,26"].map(montantCherche)).toEqual(["1593.95", "1593.95", "185.26"]);
+    expect(["1 593,95", "1593.95 €", "185,26", "185 €", "1 200€"].map(montantCherche)).toEqual([
+      "1593.95",
+      "1593.95",
+      "185.26",
+      "185.00",
+      "1200.00",
+    ]);
     expect(["185", "23/12", "lot 1,20", "1,234"].map(montantCherche)).toEqual([null, null, null, null]);
   });
 
   it("l'accueil se relit au retour après dix minutes, pas avant", () => {
     expect([retourTardif(0, FRESH_MS - 1), retourTardif(0, FRESH_MS)]).toEqual([false, true]);
+    // Mon espace relit son planning après deux minutes hors de l'appli.
+    expect([retourTardif(0, 119_999, 120_000), retourTardif(0, 120_000, 120_000)]).toEqual([false, true]);
   });
 
   it("faute de frappe : le mot connu le plus proche, jamais un mot éloigné", () => {

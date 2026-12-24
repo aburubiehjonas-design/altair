@@ -1,4 +1,5 @@
 import { ReceptionDraftDone } from "../reception-form";
+import { RetourApresReception } from "@/components/haccp/retour-apres-reception";
 import { Img } from "@/components/ui/img";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -55,6 +56,7 @@ export default async function ReceptionPage({
       {sp.ok === "1" && (
         <div className="mb-4">
           <Alert tone="success" title="Contrôle enregistré." />
+          <RetourApresReception liste={`/haccp/receptions?e=${c.establishmentId}`} />
           {!c.replacesId && <ReceptionDraftDone establishmentId={c.establishmentId} />}
         </div>
       )}
@@ -136,7 +138,7 @@ export default async function ReceptionPage({
         </Card>
         <Card className="xl:self-start">
           <CardTitle>Livraison</CardTitle>
-          <dl className="space-y-2 text-sm">
+          <dl className="space-y-2 text-sm [&_dd]:min-w-0 [&_dd]:[overflow-wrap:anywhere] [&_dt]:shrink-0">
             <div className="flex justify-between gap-3">
               <dt className="text-muted">Décision</dt>
               <dd>

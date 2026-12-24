@@ -8,9 +8,10 @@
  */
 import { sansAccent } from "@/lib/format/sans-accent";
 import { randomBytes, randomInt, timingSafeEqual } from "node:crypto";
-import { and, desc, eq, gt, lt, sql } from "drizzle-orm";
+import { and, desc, eq, gt, lt, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
+import { organisationOuverte } from "@/lib/services/core/access";
 import { chacun } from "@/lib/ops/chacun";
 import { assertPermission, PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
 import { HR_DOC_LABELS, type HrDocKind } from "@/lib/team/documents";
@@ -31,7 +32,14 @@ import { dispatchNotification, membersWith } from "@/lib/services/core/notificat
 import { hashToken } from "@/lib/services/core/auth";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { generateHrDocument, type DocOptions } from "@/lib/services/team/hr-documents";
-import { activeMailConfig, teamMailConfig, enqueueMail, type MailConfig } from "@/lib/services/core/mail";
+import {
+  activeMailConfig,
+  teamMailConfig,
+  enqueueMail,
+  mailLimitReached,
+  mailQuotaLeft,
+  type MailConfig,
+} from "@/lib/services/core/mail";
 import { openFileData, sealFileData } from "@/lib/team/file-crypt";
 import { mustChangePassword, OWN_PASSWORD_REQUIRED } from "@/lib/services/team/own-password";
 import { DomainError } from "@/lib/errors";
@@ -82,11 +90,20 @@ const norm = (s: string) =>
     .replace(/[^\p{L}]+/gu, " ")
     .trim();
 
+const MAIL_LIMIT = "Limite d'envoi d'e-mails atteinte : réessayez plus tard, ou reliez votre propre boîte.";
 async function requireMail(organizationId: string, dbx: DB): Promise<MailConfig> {
   const cfg = await teamMailConfig(organizationId, dbx);
-  if (!cfg) throw new SignatureError("Activez d'abord l'envoi d'e-mails (Réglages › Connexions).");
-  return cfg;
+  if (cfg) return cfg;
+  // Boîte ALTAIR de secours pleine pour l'heure ou le jour : rien à activer, il suffit d'attendre.
+  if (await mailLimitReached(organizationId, dbx)) throw new SignatureError(MAIL_LIMIT);
+  throw new SignatureError("Activez d'abord l'envoi d'e-mails (Réglages › Connexions).");
 }
+
+/** Pourquoi l'e-mail n'a pas été mis en file. */
+const refusal = async (organizationId: string, cfg: MailConfig, dbx: Parameters<typeof mailQuotaLeft>[2]) =>
+  (await mailQuotaLeft(organizationId, cfg, dbx))
+    ? "L'e-mail du salarié est mal écrit : corrigez-le sur sa fiche."
+    : MAIL_LIMIT;
 
 /** E-mail de la fiche aujourd'hui, ou null s'il a été retiré. */
 const currentEmail = (email: string | null | undefined) => email?.trim().toLowerCase() || null;
@@ -219,12 +236,14 @@ export async function sendForSignature(
       expiresAt,
       sender: cfg.senderName,
     });
-    await enqueueMail(
+    const queued = await enqueueMail(
       tx,
       ctx.organizationId,
       { kind: "signature_demande", to: email, ...m, signatureRequestId: r!.id },
       cfg,
     );
+    // Sans e-mail en file, tout s'annule : la demande n'est pas dite envoyée et le lien d'avant reste valable.
+    if (!queued) throw new SignatureError(await refusal(ctx.organizationId, cfg, tx));
     // Audit RH R-19 (v0.438) : le salarié qui a Mon planning est aussi prévenu sur son téléphone (l'e-mail est déjà parti).
     const [emp] = await tx
       .select({ userId: schema.employees.userId })
@@ -364,7 +383,15 @@ export async function resendSignature(ctx: AccessContext, id: string, dbx: DB = 
       expiresAt,
       sender: cfg.senderName,
     });
-    await enqueueMail(tx, ctx.organizationId, { kind: "signature_demande", to, ...m, signatureRequestId: r.id }, cfg);
+    if (
+      !(await enqueueMail(
+        tx,
+        ctx.organizationId,
+        { kind: "signature_demande", to, ...m, signatureRequestId: r.id },
+        cfg,
+      ))
+    )
+      throw new SignatureError(await refusal(ctx.organizationId, cfg, tx));
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
       userId: ctx.userId,
@@ -559,7 +586,16 @@ async function resolve(loc: Locator, dbx: DB): Promise<Row> {
     [r] = await dbx
       .select()
       .from(schema.signatureRequests)
-      .where(eq(schema.signatureRequests.tokenHash, hashToken(loc.token)))
+      .where(
+        and(
+          eq(schema.signatureRequests.tokenHash, hashToken(loc.token)),
+          // Société fermée : plus rien à signer. Un document déjà signé reste lisible par la personne qui l'a signé.
+          or(
+            eq(schema.signatureRequests.status, "signe"),
+            organisationOuverte(schema.signatureRequests.organizationId),
+          ),
+        ),
+      )
       .limit(1);
     if (!r) throw new SignatureError("Ce lien n'est plus valable. Demandez-en un nouveau à votre responsable.");
   } else {

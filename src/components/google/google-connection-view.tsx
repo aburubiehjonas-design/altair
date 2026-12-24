@@ -270,6 +270,11 @@ export async function GoogleConnectionView({ s, back }: { s: Session; back: stri
                         action={setLocationAction}
                         hidden={{ establishmentId: e.id }}
                         submit="Enregistrer"
+                        confirm={
+                          e.location
+                            ? "Enregistrer ce choix ? Si vous changez ou retirez la fiche, les avis lus sur l'ancienne et les réponses prévues sont retirés d'ALTAIR, et les publications automatiques sont coupées. Rien n'est supprimé sur Google."
+                            : undefined
+                        }
                         buttonClass={btn}
                         className="flex flex-wrap items-end gap-2 space-y-0"
                       >

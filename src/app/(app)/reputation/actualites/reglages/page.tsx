@@ -3,7 +3,7 @@ import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { CTA_LABELS, CTA_TYPES, spreadWeekdays } from "@/lib/google-posts/rules";
-import { AUTOPUBLISH_CONFIRMATION, getGooglePostSettings } from "@/lib/services/marketing/google-posts";
+import { AUTOPUBLISH_CONFIRMATION, getGooglePostSettings, PREPARER_GONE } from "@/lib/services/marketing/google-posts";
 import { ActionForm } from "@/components/ui/action-form";
 import {
   Alert,
@@ -73,6 +73,11 @@ export default async function GooglePostSettingsPage({
           )}
         </Alert>
       </div>
+      {st.preparationStopped && (
+        <div className="mb-4">
+          <Alert tone="warning" title={PREPARER_GONE} />
+        </div>
+      )}
       <p className="mb-4 text-sm text-muted" data-ai-state>
         {st.state.aiReady
           ? "Textes proposés par l'IA (clé Anthropic de l'organisation, plafond mensuel commun à l'assistant). En cas de souci ou de plafond atteint, ALTAIR utilise ses modèles."

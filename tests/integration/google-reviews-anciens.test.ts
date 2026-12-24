@@ -25,6 +25,7 @@ import {
   brokenPublishedReplies,
   correctionProgress,
   correctPublishedReplies,
+  cancelScheduledReply,
   editScheduledReply,
   getAutopublish,
   oldReviewsPreview,
@@ -240,6 +241,25 @@ describe("répondre à tous les anciens avis", () => {
     expect(new Set(puts.map((p) => p.name)).size).toBe(89);
     expect(puts.find((p) => p.name === one)).toBeUndefined();
     expect(await oldReviewsState(A.ctx, est1)).toMatchObject({ unanswered: 0, pending: 0, published: 89 });
+    // Envoi commencé entre la lecture et l'enregistrement : la personne est prévenue, rien n'est noté comme fait (C04-083).
+    const R = schema.reviewPublications;
+    for (const gesture of [
+      () => editScheduledReply(A.ctx, v1.id, "Un texte qui arrive trop tard.", later(3)),
+      () => cancelScheduledReply(A.ctx, v1.id, later(3)),
+    ]) {
+      const client = await pool.connect();
+      try {
+        await client.query("BEGIN");
+        await client.query("UPDATE review_publications SET status = 'publishing' WHERE review_id = $1", [v1.id]);
+        const late = expect(gesture()).rejects.toThrow(/en train de partir ou déjà partie/);
+        await new Promise((r) => setTimeout(r, 300));
+        await client.query("COMMIT");
+        await late;
+      } finally {
+        client.release();
+      }
+      await db.update(R).set({ status: "blocked" }).where(eq(R.reviewId, v1.id));
+    }
     // La personne relit le 1 ★ et le publie.
     await editScheduledReply(A.ctx, v1.id, "Toutes nos excuses Paul, nous vous rappelons.", later(3));
     expect(await publishDueReplies(A.ctx.organizationId, later(3), db, fake)).toMatchObject({ published: 1 });

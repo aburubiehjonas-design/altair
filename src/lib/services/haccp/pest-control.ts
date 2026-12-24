@@ -9,6 +9,7 @@ import { randomBytes } from "node:crypto";
 import { and, asc, desc, eq, gte, inArray, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
+import { organisationOuverte } from "@/lib/services/core/access";
 import { chacun } from "@/lib/ops/chacun";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { HaccpError } from "@/lib/haccp/errors";
@@ -641,7 +642,7 @@ async function visitByToken(token: string, now: Date, dbx: DB) {
     .from(V)
     .innerJoin(schema.establishments, eq(schema.establishments.id, V.establishmentId))
     .leftJoin(C, eq(C.id, V.contractId))
-    .where(eq(V.signTokenHash, hashToken(token)));
+    .where(and(eq(V.signTokenHash, hashToken(token)), organisationOuverte(V.organizationId)));
   if (!row || row.v.cancelledAt || row.v.signedAt || !row.v.signTokenExpiresAt || row.v.signTokenExpiresAt <= now)
     return null;
   return row;
@@ -651,7 +652,7 @@ async function visitByToken(token: string, now: Date, dbx: DB) {
  * Réponse perdue (réseau coupé juste après l'écriture) : le technicien renvoie exactement la même signature dans le quart
  * d'heure. Elle est déjà enregistrée : il reçoit la confirmation, pas « lien plus valable », et rien n'est réécrit.
  */
-async function alreadySigned(token: string, name: string, png: Uint8Array, now: Date, dbx: DB) {
+async function alreadySigned(token: string, name: string, png: Uint8Array, now: Date, dbx: Pick<DB, "select">) {
   if (!/^[A-Za-z0-9_-]{20,64}$/.test(token)) return null;
   const [row] = await dbx
     .select({ v: V, est: schema.establishments.name })
@@ -745,7 +746,7 @@ export async function signVisit(
       .where(and(eq(V.id, row.v.id), isNull(V.signedAt)))
       .returning();
     if (!after) {
-      const deja = await alreadySigned(token, data.technicianName, png, now, dbx);
+      const deja = await alreadySigned(token, data.technicianName, png, now, tx);
       if (deja) return deja;
       throw new HaccpError("Ce passage vient d'être signé.");
     }

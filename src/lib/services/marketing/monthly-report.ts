@@ -8,6 +8,8 @@
  */
 import { chacun } from "@/lib/ops/chacun";
 import { DomainError } from "@/lib/errors";
+import { parisTime } from "@/lib/social/rules";
+import { todayParis } from "@/lib/web/scope";
 import { and, eq, gte, isNotNull, isNull, lt, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { insightsEnd } from "@/lib/google/insights";
@@ -162,7 +164,11 @@ export async function marketingMonthlyReport(
           sql`${day} >= ${from}::date AND ${day} < ${to}::date`,
         ),
       );
-    customers = { created: c?.n ?? 0, emailConsent: c?.mail ?? 0 };
+    const [e] = await dbx
+      .select({ n: sql<number>`count(*)::int` })
+      .from(schema.establishments)
+      .where(eq(schema.establishments.organizationId, ctx.organizationId));
+    customers = { created: c?.n ?? 0, emailConsent: c?.mail ?? 0, restaurants: e?.n ?? 1 };
   }
 
   const att = await bookingAttribution(ctx, est.id, from, to, dbx);
@@ -178,12 +184,21 @@ export async function marketingMonthlyReport(
   };
 }
 
-/** Envoi du rapport du mois à la personne connectée (true) ou arrêt (false). */
-export async function setMonthlyReport(ctx: AccessContext, establishmentId: string, on: boolean, dbx: DB = defaultDb) {
+/**
+ * Envoi du rapport du mois à la personne connectée (true) ou arrêt (false). Rend si un e-mail peut partir, et le mois
+ * écoulé quand son rapport part dès maintenant (rattrapage du planificateur) : l'écran l'annonce au lieu de surprendre.
+ */
+export async function setMonthlyReport(
+  ctx: AccessContext,
+  establishmentId: string,
+  on: boolean,
+  now = new Date(),
+  dbx: DB = defaultDb,
+): Promise<{ mailReady: boolean; sendsNow: string | null }> {
   assertPermission(ctx, "marketing.manage");
   const est = await requireEstablishment(ctx, establishmentId, dbx);
   const [before] = await dbx
-    .select({ by: RS.monthlyReportBy })
+    .select({ by: RS.monthlyReportBy, last: RS.monthlyReportLast })
     .from(RS)
     .where(and(eq(RS.organizationId, ctx.organizationId), eq(RS.establishmentId, est.id)));
   const by = on ? ctx.userId : null;
@@ -203,6 +218,13 @@ export async function setMonthlyReport(ctx: AccessContext, establishmentId: stri
     before: { monthlyReportBy: before?.by ?? null },
     after: { monthlyReportBy: by },
   });
+  const today = todayParis(now),
+    month = previousMonth(today.slice(0, 7));
+  const early = today.slice(8, 10) === "01" && parisTime(now) < "08:00";
+  return {
+    mailReady: !!(await activeMailConfig(ctx.organizationId, dbx)),
+    sendsNow: on && !early && (!before?.last || before.last < month) ? month : null,
+  };
 }
 
 export async function monthlyReportSetting(ctx: AccessContext, establishmentId: string, dbx: DB = defaultDb) {

@@ -691,12 +691,13 @@ export function CatalogShop({
 
   if (open)
     return (
-      <div className="pb-32 lg:pb-10" role="region" aria-label="Mon panier" data-cart>
+      <div className="pb-32 lg:pb-10" role="region" aria-label="Mon panier" data-cart data-back-closes>
         <div className="mb-4 flex items-center gap-2" data-cart-header>
           <button
             type="button"
             onClick={() => setOpen(false)}
             aria-label="Revenir aux produits"
+            data-dialog-close
             className="-ml-1 grid h-10 w-10 shrink-0 place-items-center rounded-full hover:bg-surface-2 touch-manipulation"
           >
             <ArrowLeft className="h-6 w-6" />

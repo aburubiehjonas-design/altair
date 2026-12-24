@@ -154,6 +154,35 @@ describe("publicité en lecture", () => {
     expect(audit.length).toBe(4);
   });
 
+  it("autre compte choisi : ses jours remplacent ceux de l'ancien ; un mois sans publicité est un vrai zéro", async () => {
+    await db
+      .update(schema.integrationConnections)
+      .set({ publicConfig: { accounts, accountId: null } })
+      .where(eq(schema.integrationConnections.provider, "meta_ads"));
+    await chooseMetaAdAccount(A.ctx, est, "act_222222");
+    // Le nouveau compte n'a tourné qu'un jour : 12,50 €, pas 12,50 € en plus des 760 € de l'ancien compte.
+    const one: MetaFetcher = async () => ({
+      status: 200,
+      text: async () =>
+        JSON.stringify({ data: [{ date_start: "2026-12-10", spend: "12.50", impressions: "10", clicks: "1" }] }),
+    });
+    const at = (h: number) => new Date(NOW.getTime() + h * 3_600_000);
+    expect(await syncAdSpend(TODAY, at(1), undefined, one)).toEqual({ read: 1, failed: 0 });
+    let m = (await adsOverview(A.ctx, est, TODAY, undefined, NOW)).meta;
+    expect(m.spend?.toFixed()).toBe("12.50");
+    expect(m.impressions).toBe(10);
+    // Lu avec succès, aucun jour rendu : zéro dépensé, avec la date de lecture (et non « Donnée manquante »).
+    const none: MetaFetcher = async () => ({ status: 200, text: async () => JSON.stringify({ data: [] }) });
+    await syncAdSpend(TODAY, at(8), undefined, none);
+    m = (await adsOverview(A.ctx, est, TODAY, undefined, NOW)).meta;
+    expect(m.spend?.toFixed()).toBe("0.00");
+    expect(m).toMatchObject({ currency: "EUR", lastReadAt: at(8) });
+    // Mois suivant, pas encore relu : la donnée manque.
+    expect((await adsOverview(A.ctx, est, "2027-01-01", undefined, NOW)).meta.spend).toBeNull();
+    // Compte de nouveau lu pour la suite.
+    await db.update(schema.integrationConnections).set({ lastSyncAt: null });
+  });
+
   it("accès refusé par Meta : arrêt et message ; isolation ; retrait de l'accès", async () => {
     const denied: MetaFetcher = async () => ({
       status: 403,

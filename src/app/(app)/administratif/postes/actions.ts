@@ -12,6 +12,7 @@ import {
   restoreJobSheet,
   createMissingSheets,
   importJobSheet,
+  leftText,
   saveJobSheet,
   sendJobSheet,
   sendJobSheetToAll,
@@ -119,7 +120,10 @@ export async function sendSheetAction(_p: FormState, f: FormData): Promise<FormS
       refresh();
       const skipped = r.noMail.length ? ` Sans e-mail sur leur fiche : ${r.noMail.join(", ")}.` : "";
       return r.sent
-        ? { status: "success", message: `${pluriel(r.sent, "fiche envoyée", "fiches envoyées")} à signer.${skipped}` }
+        ? {
+            status: "success",
+            message: `${pluriel(r.sent, "fiche envoyée", "fiches envoyées")} à signer.${leftText(r)}${skipped}`,
+          }
         : { status: "error", message: `Rien à envoyer.${skipped}` };
     } catch (e) {
       return fail(e);

@@ -23,6 +23,9 @@ import { preparePdf, requirePdfPermission, type InputFile } from "./prepare";
 import { checkPdf, type QcCheck } from "./qc";
 import { isImageFormat, sniffFormat } from "./sniff";
 import { PDF_MAX_FILE_BYTES, frBytes } from "./limits";
+import { fitSheets } from "./sheet-fit";
+import { scansWithText } from "./scan-slides";
+import { uprightText } from "./upright";
 import { editableWord } from "./word";
 
 export type OfficeFamily = "texte" | "tableur" | "presentation";
@@ -279,7 +282,25 @@ export function contentChecks(source: string, result: string, minRetention: numb
   return checks;
 }
 
-async function officeVersPdf(dir: string, inputs: InputFile[]): Promise<Run> {
+/**
+ * Classeur prêt à imprimer : feuilles trop larges ramenées à la largeur de la page, titres répétés. Un CSV ou un ancien
+ * classeur passe d'abord en .xlsx ; s'il n'y a rien à régler, c'est le fichier d'origine qui est converti.
+ */
+async function fittedBook(dir: string, i: number, src: string, label: string, fmt: OfficeFormat, infilter: string[]) {
+  let book = src;
+  if (!["xlsx", "xlsm"].includes(fmt.ext)) {
+    const out = join(dir, `classeur-${i}`);
+    await soffice(dir, [...infilter, "--convert-to", "xlsx:Calc MS Excel 2007 XML", src], out);
+    book = await onlyFile(out, "xlsx");
+  }
+  const fit = fitSheets(new Uint8Array(await readFile(book)), fmt.ext === "csv");
+  if (!fit) return null;
+  const inside = join(dir, `ajuste-${i}`);
+  await mkdir(inside);
+  return { path: await putInput(inside, `${label}.xlsx`, fit.bytes), fitted: fit.fitted };
+}
+
+async function officeVersPdf(dir: string, inputs: InputFile[], o: Record<string, string> = {}): Promise<Run> {
   const outputs: Out[] = [];
   const notes: string[] = [];
   for (const [i, f] of inputs.entries()) {
@@ -304,7 +325,13 @@ async function officeVersPdf(dir: string, inputs: InputFile[]): Promise<Run> {
       fmt.ext === "csv"
         ? [`--infilter=CSV:${csvSeparator(new TextDecoder().decode(bytes.subarray(0, 4096))).charCodeAt(0)},34,76,1`]
         : [];
-    await soffice(dir, [...infilter, "--convert-to", "pdf", src], out);
+    const fit =
+      fmt.family === "tableur" && o.feuilles !== "origine" ? await fittedBook(dir, i, src, label, fmt, infilter) : null;
+    if (fit?.fitted)
+      notes.push(
+        `${f.name} : ${pluriel(fit.fitted, "feuille trop large ramenée", "feuilles trop larges ramenées")} à la largeur de la page.`,
+      );
+    await soffice(dir, [...(fit ? [] : infilter), "--convert-to", "pdf", fit?.path ?? src], out);
     const pdf = await onlyFile(out, "pdf");
     // Texte de la source, exporté par LibreOffice lui-même (texte brut ou CSV de toutes les feuilles).
     let sourceText = "";
@@ -411,14 +438,28 @@ export async function pdfVersOffice(
   const p = await preparePdf(dir, 0, inputs[0]!);
   requirePdfPermission(p, "copy");
   const scanned = !p.info.textPages.length && !p.info.textChars.some((n) => n >= 20);
+  let scans = 0;
   const refuse = () => {
-    if (scanned)
+    if (scanned && !scans)
       throw new PdfEngineError(
-        `Ce PDF est scanné (aucun texte) : ${target === "docx" ? "choisissez « Facile à modifier », qui lit le texte de l'image" : "passez-le d'abord dans « Rendre un scan cherchable »"}.`,
+        target === "docx"
+          ? "Ce PDF est scanné (aucun texte) : choisissez « Facile à modifier », qui lit le texte de l'image."
+          : "Aucun texte n'a pu être lu sur ce scan : vérifiez qu'il est net et droit.",
       );
   };
+  let sourceText = p.textPages.join("\n");
+  let from = p.path;
+  if (target === "pptx") {
+    const upright = await uprightText(dir, p.viewPath);
+    const written = upright.pages.some((x) => !x.blocks.length)
+      ? await scansWithText(dir, p, upright.path, upright.pages)
+      : null;
+    if (written) {
+      ({ path: from, scans } = written);
+      sourceText += `\n${written.read}`;
+    }
+  }
   if (mode !== "modifiable") refuse();
-  const sourceText = p.textPages.join("\n");
   let file = "";
   let checks: QcCheck[] = [];
   // La durée de la mise en page croît comme le carré du nombre de pages : au-delà, le texte suivi, lui, reste rapide.
@@ -455,10 +496,10 @@ export async function pdfVersOffice(
   if (mode !== "texte" && !long) {
     const out = join(dir, "office");
     // LibreOffice refuse un PDF dont l'en-tête ne commence pas au premier octet : qpdf le réécrit proprement.
-    let clean = p.path;
-    if ((await readFile(p.path)).subarray(0, 5).toString("latin1") !== "%PDF-") {
+    let clean = from;
+    if ((await readFile(from)).subarray(0, 5).toString("latin1") !== "%PDF-") {
       clean = join(dir, "entete.pdf");
-      await runEngine("qpdf", [p.path, clean], { cwd: dir });
+      await runEngine("qpdf", [from, clean], { cwd: dir });
     }
     await soffice(
       dir,
@@ -483,6 +524,11 @@ export async function pdfVersOffice(
         : texte
           ? `${long ? `Plus de ${WORD_LAYOUT_MAX_PAGES} pages : t` : "T"}exte modifiable en paragraphes suivis (gras et italique gardés). La mise en page exacte et les images ne sont pas reprises.${long ? " Pour les garder, divisez le document." : ""}`
           : "Texte modifiable, mise en page approchée : chaque bloc du PDF devient un cadre de texte. Les tableaux ne sont pas reconstruits.",
+      ...(scans
+        ? [
+            `${pluriel(scans, "page scannée lue", "pages scannées lues")} par OCR : relisez le texte et les chiffres avant de vous en servir.`,
+          ]
+        : []),
     ],
     engines: ["LibreOffice", "Poppler", "qpdf"],
   };

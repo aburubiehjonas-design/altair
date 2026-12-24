@@ -4,7 +4,7 @@
  * aujourd'hui ou demain sont listés pour être vérifiés et jetés s'ils sont encore en cuisine.
  * La durée de conservation après ouverture reste celle notée par l'équipe : aucune règle réglementaire ici (K-060).
  */
-import { and, asc, between, eq, gte, inArray, isNull } from "drizzle-orm";
+import { and, asc, between, eq, inArray, isNull } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { previousDay } from "@/lib/haccp/automation";
@@ -25,7 +25,7 @@ export type OpenedProduct = {
   status: OpenedStatus;
 };
 
-/** Fermeture la plus longue remontée (congés compris) : l'étiquette elle-même n'est cherchée que sur 30 jours. */
+/** Fermeture la plus longue remontée (congés compris). */
 const CLOSED_LOOKBACK_DAYS = 30;
 
 /** Statut d'une DLC secondaire par rapport au jour (AAAA-MM-JJ). */
@@ -37,8 +37,8 @@ export function openedStatus(dlc: string, today: string): OpenedStatus | null {
 }
 
 /**
- * Entamés et préparations à vérifier : DLC d'hier, d'aujourd'hui ou de demain, étiquette prise dans les 30 derniers jours
- * et non annulée. Un produit dépassé reste rappelé jusqu'au dernier jour ouvert compris : après deux jours de fermeture, celui
+ * Entamés et préparations à vérifier : DLC d'hier, d'aujourd'hui ou de demain, étiquette non annulée, quel
+ * que soit son âge : une sauce ouverte il y a deux mois et valable deux mois est aussi à jeter (C01-109). Un produit dépassé reste rappelé jusqu'au dernier jour ouvert compris : après deux jours de fermeture, celui
  * qui a expiré le premier jour fermé est encore signalé (C01-006), alors qu'il disparaissait sans avoir été vu.
  */
 export async function openedProductsWatch(
@@ -71,7 +71,6 @@ export async function openedProductsWatch(
         isNull(T.cancelledAt),
         inArray(T.usage, ["ouverture", "production", "decongelation"]),
         between(T.dlc, from, nextDay(today)),
-        gte(T.takenAt, new Date(now.getTime() - 30 * 86_400_000)),
       ),
     )
     .orderBy(asc(T.dlc), asc(T.productLabel));

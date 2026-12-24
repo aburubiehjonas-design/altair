@@ -6,6 +6,7 @@
  */
 import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, lte, ne, or, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
+import { organisationOuverte } from "@/lib/services/core/access";
 import { assertPermission, hasPermission, type AccessContext, type Permission } from "@/lib/auth/permissions";
 import { SALES_READING_PACKS, type PackCode } from "@/lib/modules/packs";
 import { CONNECTORS, connectorAvailability, type ConnectorDef } from "@/lib/integrations/registry";
@@ -18,6 +19,7 @@ import {
 } from "@/lib/integrations/health";
 import { PENNYLANE_KINDS, type Fetcher } from "@/lib/pennylane/client";
 import { listEstablishments } from "@/lib/services/account/structure";
+import { connexionInchangee } from "@/lib/services/core/sync-journal";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { writeAudit } from "@/lib/services/core/audit";
 import {
@@ -531,6 +533,7 @@ export async function runAutoSyncs(now: Date = new Date(), dbx: DB = defaultDb, 
         inArray(IC.provider, [...SYNCABLE_PROVIDERS]),
         // Sans date et 6 échecs : lecture arrêtée par l'ancienne règle, elle reprend (C07-051).
         or(lte(IC.nextSyncAt, now), and(isNull(IC.nextSyncAt), gte(IC.consecutiveFailures, MAX_AUTO_FAILURES))),
+        organisationOuverte(IC.organizationId),
       ),
     )
     .orderBy(asc(IC.nextSyncAt))
@@ -561,7 +564,8 @@ export async function runAutoSyncs(now: Date = new Date(), dbx: DB = defaultDb, 
           lastError: "Erreur technique pendant la synchronisation automatique.",
           nextSyncAt: nextSyncAfter(now, true, c.syncIntervalHours, failures),
         })
-        .where(eq(IC.id, c.id));
+        // Déconnectée ou reliée autrement pendant la lecture : la personne a le dernier mot (C12-017).
+        .where(connexionInchangee(c));
     }
   }
   return { ok, failed };

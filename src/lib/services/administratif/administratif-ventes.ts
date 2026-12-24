@@ -25,7 +25,7 @@ import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { loadEmployer, withCompanyMarks } from "@/lib/services/team/hr-documents";
 import { sendForSignature } from "@/lib/services/team/signatures";
-import { staffOf } from "@/lib/services/administratif/administratif-postes";
+import { sendEach, staffOf } from "@/lib/services/administratif/administratif-postes";
 import { DomainError, NotFoundError } from "@/lib/errors";
 import { todayParis } from "@/lib/web/scope";
 
@@ -467,8 +467,7 @@ export async function sendQuizNotes(
   );
   const due = audience.filter((a) => (notes.get(a.id) ?? "a_envoyer") === "a_envoyer");
   const noMail = due.filter((a) => !a.email).map((a) => `${a.firstName} ${a.lastName}`);
-  let sent = 0;
-  for (const p of due.filter((a) => a.email)) {
+  const sendOne = async (p: (typeof due)[number]) => {
     const { bytes, employer } = await notePdf(ctx, est.id, p, dbx);
     await sendForSignature(
       ctx,
@@ -488,7 +487,11 @@ export async function sendQuizNotes(
       { kind: QUIZ_NOTE_KIND, label: QUIZ_NOTE_LABEL },
       dbx,
     );
-    sent++;
-  }
-  return { sent, noMail };
+  };
+  const r = await sendEach(
+    due.filter((a) => a.email),
+    (p) => `${p.firstName} ${p.lastName}`,
+    sendOne,
+  );
+  return { ...r, noMail };
 }

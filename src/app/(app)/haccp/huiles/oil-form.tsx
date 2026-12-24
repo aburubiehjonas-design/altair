@@ -1,4 +1,5 @@
 "use client";
+import { tauxTape, temperatureTapee } from "@/lib/haccp/offline-queue";
 import { useEffect, useRef, useState } from "react";
 import { useChanged } from "@/lib/react/use-changed";
 import { recordOilAction } from "../actions";
@@ -11,8 +12,6 @@ import { useKeptSubmit } from "@/components/ui/kept-submit";
 import { sansCoupure } from "@/lib/web/coupure-reseau";
 
 const idle: FormState = { status: "idle", message: null };
-/** Aide à la saisie : la conformité officielle est recalculée par le serveur. */
-const num = (v: string) => Number(v.replace(",", "."));
 
 export function OilForm({
   establishmentId,
@@ -69,7 +68,7 @@ export function OilForm({
       ref.current?.reset();
     }
   }, [s]);
-  const out = (temp && num(temp) > num(tempMax)) || (polar && num(polar) > num(polarMax));
+  const out = temperatureTapee(temp) > temperatureTapee(tempMax) || tauxTape(polar) > tauxTape(polarMax);
   const big = "h-12 text-base";
   return (
     <form ref={ref} action={action} onSubmit={actionSubmit} className="space-y-4">
