@@ -1494,5 +1494,5 @@
 ## Finance, audit 360° chantier 19, tour 10 (v0.1082, 24/12/2026)
 - [x] Chiffre d'affaires du comptable mois par mois et par société, comparaison honnête avec le comptable, impôt estimé sans caisse, fichiers de caisse (C19-079 à C19-087)
 
-## Finance, audit 360° chantier 19, tour 11 (v0.1099, 24/12/2026)
+## Finance, audit 360° chantier 19, tour 11 (v0.1103, 24/12/2026)
 - [x] Factures reçues deux fois d'un mois à l'autre, pages sans Pennylane, accès illisibles, biens immobilisés, moyenne des simulations (C19-088 à C19-092)
