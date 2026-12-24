@@ -1,15 +1,63 @@
 import Link from "next/link";
-import { TriangleAlert } from "lucide-react";
-import { absenceLabel, absenceShort, addDays, fmtHours, shiftColor, shortDate } from "@/lib/team/planning";
+import { addDays, fmtHours, shiftColor, shortDate } from "@/lib/team/planning";
 import { cn } from "@/components/ui/cn";
 import { TeamPublishButton } from "./editors";
-import { AbsenceBar, GridCell } from "./grid";
-import { signed, PART, norm } from "./format";
+import { GridCell } from "./grid";
 import type { PlanningView } from "./view-data";
+import { EmployeeRow, WeekShift, type WeekRowData } from "./week-row";
+
+/**
+ * Ligne d'un salarié réduite à ses données (v0.1256) : les cases sont dessinées par `EmployeeRow`. Envoyées déjà dessinées,
+ * elles partaient deux fois (page et copie pour React), soit la moitié du poids du planning.
+ */
+function rowData(v: PlanningView, r: PlanningView["w"]["rows"][number]): WeekRowData {
+  const { w, alertsBy, workedWeek, card, balances, hourBank, sigs, leave } = v;
+  const { id, firstName, lastName } = r.employee;
+  const alerts = alertsBy(id).map((a) => a.message);
+  const balance = balances.get(id);
+  const rc = leave.get(id)?.rc;
+  const signature = sigs.get(id);
+  const noContract = w.days.filter((d) => !r.contractByDay[d]);
+  // v0.283 : jours de fin de contrat (hors avenant).
+  const contractEnds = w.days.filter((d) => {
+    const contract = r.contractByDay[d];
+    return contract?.endDate === d && contract.endReason !== "avenant" && !r.contractByDay[addDays(d, 1)];
+  });
+  return {
+    id,
+    firstName,
+    lastName,
+    minutes: r.minutes,
+    worked: workedWeek(id),
+    diffMinutes: r.diffMinutes,
+    contractMinutes: r.contractMinutes,
+    dueMinutes: r.dueMinutes,
+    absences: r.absences.map((a) => ({ id: a.id, date: a.date, kind: a.kind, part: a.part })),
+    shifts: r.shifts.map(card),
+    ...(balance && { balance: { minutes: balance.minutes, since: balance.since, bank: !!hourBank } }),
+    ...(rc?.shown && { rc: rc.balanceMin }),
+    ...(alerts.length && { alerts }),
+    ...(signature && {
+      signature: {
+        status: signature.status,
+        ...(signature.via && { via: signature.via }),
+        ...(signature.signedAt && {
+          when: signature.signedAt.toLocaleString("fr-FR", {
+            timeZone: "Europe/Paris",
+            weekday: "short",
+            hour: "2-digit",
+            minute: "2-digit",
+          }),
+        }),
+      },
+    }),
+    ...(noContract.length && { noContract }),
+    ...(contractEnds.length && { contractEnds }),
+  };
+}
 
 export function TeamRows({ v, team }: { v: PlanningView; team: string }) {
-  const { est, monday, w, canManage, c, teamPublished, alertsBy, workedWeek, card, balances, hourBank, sigs, leave } =
-    v;
+  const { est, monday, w, canManage, c, teamPublished, card } = v;
   const rows = w.rows.filter((r) => r.employee.team === team);
   const open = w.unassigned.filter((x) => x.team === team);
   return (
@@ -62,231 +110,25 @@ export function TeamRows({ v, team }: { v: PlanningView; team: string }) {
               disabled={!canManage}
               className={cn("pl-cell", open.length ? "py-1" : "py-0")}
             >
-              {open.filter((x) => x.date === d).map(card)}
+              {open
+                .filter((x) => x.date === d)
+                .map((x) => (
+                  <WeekShift key={x.id} x={card(x)} employeeId={null} />
+                ))}
             </GridCell>
           ))}
         </tr>
       )}
-      {rows.map((r) => {
-        const al = alertsBy(r.employee.id);
-        const name = `${r.employee.firstName} ${r.employee.lastName}`;
-        const b = balances.get(r.employee.id);
-        const rc = leave.get(r.employee.id)?.rc;
-        const worked = workedWeek(r.employee.id);
-        const initials = `${r.employee.firstName[0] ?? ""}${r.employee.lastName[0] ?? ""}`.toUpperCase();
-        return (
-          <tr key={r.employee.id} className="border-b border-border/60 align-top" data-employee-name={norm(name)}>
-            <td className="sticky left-0 z-10 bg-surface px-3 py-1.5">
-              <div className="flex items-start gap-2">
-                <span
-                  aria-hidden
-                  className={cn(
-                    "mt-0.5 hidden h-6 w-6 xl:grid shrink-0 place-items-center rounded-full border text-xs font-semibold",
-                    shiftColor({ team }).cls,
-                  )}
-                >
-                  {initials}
-                </span>
-                <div className="min-w-0">
-                  <Link
-                    href={`/equipe/${r.employee.id}`}
-                    className="block truncate py-0.5 font-medium text-accent hover:underline"
-                  >
-                    {r.employee.firstName} {r.employee.lastName.toUpperCase()}
-                  </Link>
-                  {/* v0.431 (audit R-06) : compteurs, alertes et signature sur une seule ligne (2 lignes par salarié au lieu de 4). */}
-                  <p className="num mt-0.5 flex flex-wrap items-center gap-1 text-xs text-muted" data-employee-counters>
-                    <span title="Heures planifiées cette semaine">
-                      {/* RHP-14 (v0.596) : un mot court plutôt que des barres à deviner. */}
-                      Prévu {fmtHours(r.minutes)}
-                    </span>
-                    <span aria-hidden>·</span>
-                    <span title="Heures réalisées (validées, sinon pointées)">Fait {fmtHours(worked)}</span>
-                    {r.diffMinutes !== null ? (
-                      <span
-                        title={
-                          r.dueMinutes === r.contractMinutes
-                            ? `Écart avec le contrat (${fmtHours(r.contractMinutes!)} par semaine)`
-                            : `Écart avec les ${fmtHours(r.dueMinutes!)} attendues cette semaine (contrat ${fmtHours(r.contractMinutes!)}, absences et jours hors contrat déduits)`
-                        }
-                        className={cn(
-                          "rounded-full px-1.5 font-semibold",
-                          r.diffMinutes > 0
-                            ? "bg-warning/12 text-warning"
-                            : r.diffMinutes < 0
-                              ? "bg-danger/12 text-danger"
-                              : "bg-success/12 text-success",
-                        )}
-                      >
-                        {signed(r.diffMinutes)}
-                      </span>
-                    ) : (
-                      <span title="Durée du contrat inconnue">contrat ?</span>
-                    )}
-                    {b && hourBank ? (
-                      <Link
-                        href={`/planning/bande-heures?e=${est!.id}&salarie=${r.employee.id}`}
-                        title="Bande d'heures : solde cumulé depuis le 1er janvier"
-                        className="hover:text-fg hover:underline"
-                        data-cumul
-                      >
-                        Bande {signed(b.minutes)}
-                      </Link>
-                    ) : b ? (
-                      <span
-                        title={`Compteur : écart cumulé avec le contrat depuis le ${b.since.split("-").reverse().join("/")} (heures validées, sinon pointées, sinon planifiées). Indicateur de gestion, pas la paie.`}
-                        data-cumul
-                      >
-                        Cumul {signed(b.minutes)}
-                      </span>
-                    ) : null}
-                    {rc?.shown && (
-                      <span title="Solde de repos compensateur" data-rc>
-                        RC {signed(rc.balanceMin)}
-                      </span>
-                    )}
-                    {al.length > 0 && (
-                      <span className="font-semibold text-danger" title={al.map((a) => a.message).join("\n")}>
-                        <TriangleAlert aria-hidden className="inline h-4 w-4 -mt-0.5 shrink-0" /> {al.length}
-                      </span>
-                    )}
-                    {(() => {
-                      const sg = sigs.get(r.employee.id);
-                      if (!sg) return null;
-                      const when = sg.signedAt?.toLocaleString("fr-FR", {
-                        timeZone: "Europe/Paris",
-                        weekday: "short",
-                        hour: "2-digit",
-                        minute: "2-digit",
-                      });
-                      const badge = "rounded-full px-1.5 text-xs font-semibold";
-                      if (sg.status === "signe")
-                        return (
-                          <span
-                            className={cn(badge, "bg-ok-soft text-ok")}
-                            data-signature="signe"
-                            title={sg.via === "mois" ? "Horaires signés (mois)" : `Horaires signés ${when}`}
-                          >
-                            ✓ Signé
-                          </span>
-                        );
-                      if (sg.status === "a_resigner")
-                        return (
-                          <span
-                            className={cn(badge, "bg-ko-soft text-ko")}
-                            data-signature="a_resigner"
-                            title="Planning modifié après la signature"
-                          >
-                            À re-signer
-                          </span>
-                        );
-                      if (sg.status === "envoye")
-                        return (
-                          <span
-                            className={cn(badge, "bg-wait-tint text-wait-ink")}
-                            data-signature="envoye"
-                            title="Envoyé à signer, pas encore signé"
-                          >
-                            À signer
-                          </span>
-                        );
-                      return (
-                        <span className="sr-only" data-signature="non_envoye">
-                          Pas encore envoyé à signer
-                        </span>
-                      );
-                    })()}
-                  </p>
-                </div>
-              </div>
-            </td>
-            {w.days.map((d) => {
-              const abs = r.absences.filter((a) => a.date === d);
-              const sh = r.shifts.filter((x) => x.date === d);
-              const noContract = !r.contractByDay[d];
-              return (
-                <GridCell
-                  key={d}
-                  cell={{
-                    employeeId: r.employee.id,
-                    employeeName: name,
-                    team,
-                    date: d,
-                    dateLabel: shortDate(d),
-                    hasAbsence: abs.length > 0,
-                  }}
-                  disabled={!canManage || noContract}
-                  className={cn("pl-cell py-1", noContract && "bg-surface-2/40")}
-                >
-                  {abs.map((a) => {
-                    // Bande d'absence : les jours consécutifs du même type se lisent comme une seule bande (« Congé payé (5 jours) ») et se déplacent ensemble.
-                    const same = (dd: string) =>
-                      r.absences.find((x) => x.date === dd && x.kind === a.kind && x.part === a.part);
-                    const first = !same(addDays(d, -1)),
-                      last = !same(addDays(d, 1));
-                    let start = d;
-                    while (same(addDays(start, -1))) start = addDays(start, -1);
-                    const ids: string[] = [];
-                    for (let dd = start; same(dd); dd = addDays(dd, 1)) ids.push(same(dd)!.id);
-                    const label = `${absenceLabel(a.kind)}${PART[a.part] ?? ""}`;
-                    // Audit RH du 21/12 (RH-12) : sur tablette, « Repos he… » était coupé ; le nom court tient dans la
-                    // case, le nom complet reste au survol, à la lecture d'écran et sur les grands écrans.
-                    const short = `${absenceShort(a.kind)}${PART[a.part] ?? ""}`;
-                    const days = ids.length > 1 ? ` (${ids.length} jours)` : "";
-                    return (
-                      <AbsenceBar
-                        key={a.id}
-                        a={{
-                          ids,
-                          date: d,
-                          label,
-                          first,
-                          last,
-                          employeeId: r.employee.id,
-                          employeeName: name,
-                          kind: a.kind,
-                        }}
-                        className={cn(
-                          "-mx-1 truncate px-1.5 py-0.5 text-xs font-semibold [@media(pointer:coarse)]:py-1",
-                          a.kind === "repos_hebdo"
-                            ? "bg-fg/70 text-bg"
-                            : /conge|cp/i.test(a.kind)
-                              ? "bg-success text-white"
-                              : "bg-warning text-white",
-                          first && "ml-0 rounded-l-md",
-                          last && "mr-0 rounded-r-md",
-                        )}
-                      >
-                        {first ? (
-                          <>
-                            <span className="2xl:hidden">{`${short}${days}`}</span>
-                            <span className="hidden 2xl:inline">{`${label}${days}`}</span>
-                          </>
-                        ) : (
-                          <span className="opacity-0">.</span>
-                        )}
-                      </AbsenceBar>
-                    );
-                  })}
-                  {sh.map(card)}
-                  {/* v0.283 : jour de fin du contrat (hors avenant) affiché sur la ligne du salarié. */}
-                  {r.contractByDay[d]?.endDate === d &&
-                    r.contractByDay[d]?.endReason !== "avenant" &&
-                    !r.contractByDay[addDays(d, 1)] && (
-                      <p
-                        className="mt-0.5 rounded bg-danger/10 px-1 text-xs font-semibold text-danger"
-                        data-contract-end
-                        title="Dernier jour du contrat : plus de shift après cette date"
-                      >
-                        Fin de contrat
-                      </p>
-                    )}
-                </GridCell>
-              );
-            })}
-          </tr>
-        );
-      })}
+      {rows.map((r) => (
+        <EmployeeRow
+          key={r.employee.id}
+          r={rowData(v, r)}
+          days={w.days}
+          team={team}
+          canManage={canManage}
+          establishmentId={est!.id}
+        />
+      ))}
       {w.hidden.some((h) => h.team === team) && (
         <tr className="border-b border-border/60" data-hidden-employees>
           <td colSpan={w.days.length + 1} className="px-3 py-1.5 text-xs text-muted">
