@@ -43,7 +43,7 @@ import { dueFollowUps } from "@/lib/services/marketing/commercial";
 import { leadHref } from "@/lib/commercial/rules";
 import { loadAccessContext } from "@/lib/services/core/access";
 import { activeMailConfig, enqueueMail } from "@/lib/services/core/mail";
-import { dispatchNotification } from "@/lib/services/core/notification-center";
+import { dispatchNotification, leavePlan } from "@/lib/services/core/notification-center";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireAllEstablishments, requireEstablishment } from "@/lib/services/core/scope";
 import {
@@ -455,7 +455,18 @@ export async function runAutomations(
       if (fired) await dbx.update(R).set({ lastTriggeredAt: new Date() }).where(eq(R.id, rule.id));
       continue;
     }
-    for (const uid of rule.recipientIds) {
+    // Personne en congé : cloche seulement pour ce qu'un destinataire présent et joignable reçoit aussi (présents d'abord).
+    const plan = await leavePlan(
+      dbx,
+      organizationId,
+      rule.recipientIds,
+      "automatisations",
+      !!(rule.byEmail && cfg),
+      now,
+    );
+    const handled = new Set<string>();
+    const recipients = [...rule.recipientIds].sort((a, b) => +plan.resting.has(a) - +plan.resting.has(b));
+    for (const uid of recipients) {
       const person = await loadAccessContext(uid, organizationId, dbx);
       if (!person) continue;
       let found = (await situationsFor(person, rule, today, dbx, now)).filter(
@@ -463,6 +474,8 @@ export async function runAutomations(
       );
       // AUTO-ADV-002 : seulement les situations qui durent depuis le délai choisi.
       found = await afterDelay(rule, uid, found, dbx, now);
+      if (plan.covering.has(uid)) for (const s of found) handled.add(situationKey(s));
+      const quiet = (s: Situation) => plan.resting.has(uid) && handled.has(situationKey(s));
       if (found.length && isOnceTrigger(rule.trigger)) {
         // Un événement déjà signalé (un autre jour) ne revient pas.
         const seen = new Set(
@@ -501,7 +514,7 @@ export async function runAutomations(
               itemKey: situationKey(s),
               title: s.title.slice(0, 200),
               href: s.href,
-              emailed: !!(rule.byEmail && cfg),
+              emailed: !!(rule.byEmail && cfg) && !quiet(s),
             })
             .onConflictDoNothing()
             .returning({ id: schema.automationRuns.id });
@@ -516,6 +529,7 @@ export async function runAutomations(
             title: s.title,
             body: `${rule.name} · ${s.detail}`,
             href: s.href,
+            bellOnly: quiet(s) ? [uid] : [],
           });
         if (fresh.length > shown.length)
           await dispatchNotification(tx, organizationId, [uid], {
@@ -524,9 +538,11 @@ export async function runAutomations(
             title: `${rule.name} : ${pluriel(fresh.length - shown.length, "autre situation")}`,
             body: triggerLabel(rule.trigger),
             href: "/alertes",
+            bellOnly: fresh.slice(shown.length).every(quiet) ? [uid] : [],
           });
         res.notified += fresh.length;
-        if (rule.byEmail && cfg) {
+        const toMail = fresh.filter((s) => !quiet(s));
+        if (rule.byEmail && cfg && toMail.length) {
           const [u] = await tx
             .select({ email: schema.users.email, name: schema.users.displayName })
             .from(schema.users)
@@ -535,10 +551,10 @@ export async function runAutomations(
             // Pointage : l'e-mail ne nomme personne (K-139) ; les noms restent dans la cloche, réservée à « clock.view ».
             const clock = TRIGGERS.find((t) => t.code === rule.trigger)?.group === "pointage";
             // Un lien par établissement et par journée (l'URL ne contient ni nom ni salarié, seulement l'établissement et la date).
-            const clockLinks = [...new Map(fresh.map((s) => [s.href, 0])).keys()].slice(0, 10);
+            const clockLinks = [...new Map(toMail.map((s) => [s.href, 0])).keys()].slice(0, 10);
             const lines = clock
-              ? `• ${pluriel(fresh.length, "pointage")} à vérifier\n${clockLinks.map((h) => `  ${cfg.appUrl}${h}`).join("\n")}`
-              : fresh.map((s) => `• ${s.title}\n  ${s.detail}\n  ${cfg.appUrl}${s.href}`).join("\n\n");
+              ? `• ${pluriel(toMail.length, "pointage")} à vérifier\n${clockLinks.map((h) => `  ${cfg.appUrl}${h}`).join("\n")}`
+              : toMail.map((s) => `• ${s.title}\n  ${s.detail}\n  ${cfg.appUrl}${s.href}`).join("\n\n");
             const sent = await enqueueMail(
               tx,
               organizationId,
@@ -546,8 +562,8 @@ export async function runAutomations(
                 kind: "automatisation",
                 to: u.email,
                 subject: clock
-                  ? `${rule.name} : ${pluriel(fresh.length, "pointage")} à vérifier`
-                  : `${rule.name} : ${pluriel(fresh.length, "situation")} à regarder`,
+                  ? `${rule.name} : ${pluriel(toMail.length, "pointage")} à vérifier`
+                  : `${rule.name} : ${pluriel(toMail.length, "situation")} à regarder`,
                 text: `Bonjour ${u.name.split(" ")[0] ?? u.name},\n\nLa règle « ${rule.name} » a repéré :\n\n${lines}\n\nCet e-mail est envoyé par une automatisation d'ALTAIR. Pour la modifier ou tout arrêter : ${cfg.appUrl}/automatisations\n\n${cfg.senderName}`,
               },
               cfg,

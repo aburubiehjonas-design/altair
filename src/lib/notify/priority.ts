@@ -77,6 +77,8 @@ const NIGHT_OK = new Set([
   "panne_signalee",
   "essais_mot_de_passe",
   "connexion_nouvel_appareil",
+  "appareil_relie",
+  "boite_envoi_changee",
   // Compte ou IBAN changé : au matin, il serait trop tard pour réagir.
   "compte_mot_de_passe",
   "compte_identifiant",
@@ -116,6 +118,19 @@ const TEAM_WORK = new Set([
   "automatisations",
   "validations",
 ]);
+/** Même règle dans les sujets personnels et pour deux demandes pressées : ce que toute l'équipe de direction reçoit d'un salarié. */
+const TEAM_KINDS = new Set([
+  "absence_demande",
+  "acompte_demande",
+  "document_salarie",
+  "document_signe",
+  "document_refuse",
+  "fiche_correction",
+  "fiche_completee",
+  "transport_depose",
+  "oubli_pointage",
+  "commande_a_valider",
+]);
 /** Absences où la personne n'est pas joignable pour le travail (ni repos de la semaine, ni formation, ni visite médicale). */
 export const ON_LEAVE: readonly (typeof ABSENCE_KIND_CODES)[number][] = [
   "conge_paye",
@@ -140,7 +155,8 @@ export const ON_LEAVE: readonly (typeof ABSENCE_KIND_CODES)[number][] = [
   "repos_comp_nuit",
 ];
 /** Peut rester dans la cloche d'une personne en congé : travail de l'équipe, et rien d'urgent. */
-export const waitsForReturn = (category: string, kind: string) => TEAM_WORK.has(category) && !NIGHT_OK.has(kind);
+export const waitsForReturn = (category: string, kind: string) =>
+  TEAM_KINDS.has(kind) || (TEAM_WORK.has(category) && !NIGHT_OK.has(kind));
 
 /** Au-delà, les notifications gardées la nuit arrivent en une seule au matin : dix sonneries à 7 h ne sont plus lues. */
 export const NIGHT_SUMMARY_OVER = 3;

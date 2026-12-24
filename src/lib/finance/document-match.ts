@@ -140,7 +140,7 @@ function tokens(s: string): Set<string> {
   return new Set(
     normalizeLabel(s)
       .split(" ")
-      .filter((t) => t.length > 1 && !STOP.has(t) && !/^\d+$/.test(t))
+      .filter((t) => t.length > 1 && !STOP.has(t) && !/^x?\d+$/.test(t))
       .map((t) => (t.length > 3 ? t.replace(/s$/, "") : t)),
   );
 }

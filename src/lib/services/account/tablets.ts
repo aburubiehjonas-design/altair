@@ -19,6 +19,7 @@ import { assertPermission, hasPermission, type AccessContext, type Permission } 
 import { writeAudit } from "@/lib/services/core/audit";
 import { loadAccessContext } from "@/lib/services/core/access";
 import { requireEstablishment } from "@/lib/services/core/scope";
+import { noticeOwners } from "@/lib/services/account/owner-notices";
 import { countRecent, insertUser, recordFailure } from "@/lib/services/core/auth";
 import { ensureDeviceUser } from "@/lib/services/haccp/haccp-access";
 import { withoutTenant } from "@/lib/db/tenant";
@@ -50,6 +51,12 @@ export const TABLET_HOME: Record<TabletMode, string> = {
   pointeuse: "/tablette",
   haccp: "/haccp",
   achats: "/achats/accueil",
+};
+/** Page où l'appareil se retire. */
+const TABLET_DEVICES_PAGE: Record<TabletMode, string> = {
+  pointeuse: "/pointeuse/appareils",
+  haccp: "/haccp/appareils",
+  achats: "/achats/appareils",
 };
 /** Pages ouvertes par module (en plus de /tablette). */
 const TABLET_PATHS: Record<TabletMode, readonly string[]> = {
@@ -384,6 +391,32 @@ const MODE_APP_NAME: Record<TabletMode, string> = {
 export function pairingModeMismatch(codeMode: TabletMode): string {
   return `Ce code est pour un appareil ${codeMode === "achats" ? "Achats" : codeMode === "haccp" ? "HACCP" : "de pointage"} : ouvrez l'application ${MODE_APP_NAME[codeMode]} pour l'utiliser.`;
 }
+/**
+ * L'appareil relié s'ouvre ensuite sans mot de passe, même après un changement de mot de passe : la personne dont le compte a
+ * créé le code et les propriétaires l'apprennent (C13-078).
+ */
+async function noticePairedDevice(
+  tx: Parameters<typeof noticeOwners>[0],
+  d: typeof schema.tabletDevices.$inferSelect,
+): Promise<void> {
+  const mode = d.mode as TabletMode;
+  const [est] = await tx
+    .select({ name: schema.establishments.name })
+    .from(schema.establishments)
+    .where(eq(schema.establishments.id, d.establishmentId));
+  await noticeOwners(
+    tx,
+    d.organizationId,
+    {
+      kind: "appareil_relie",
+      title: `Nouvel appareil relié : ${d.name}`,
+      body: `${TABLET_MODE_LABEL[mode]}${est ? `, ${est.name}` : ""}. Il s'ouvre sans mot de passe. Si personne chez vous ne l'a ajouté, retirez-le dans Tablettes et téléphones, puis changez votre mot de passe.`,
+      href: TABLET_DEVICES_PAGE[mode],
+    },
+    [d.createdBy],
+  );
+}
+
 export async function pairTablet(
   rawCode: string,
   now: Date = new Date(),
@@ -408,24 +441,29 @@ export async function pairTablet(
     if (other && other.mode !== expectedMode) throw new TabletError(pairingModeMismatch(other.mode as TabletMode));
   }
   const token = randomBytes(32).toString("base64url");
-  const [d] = await dbx
-    .update(schema.tabletDevices)
-    .set({ tokenHash: sha(token), pairedAt: now, lastSeenAt: now, pairingCodeHash: null, pairingExpiresAt: null })
-    .where(expectedMode ? and(valid, eq(schema.tabletDevices.mode, expectedMode)) : valid)
-    .returning();
+  const d = await dbx.transaction(async (tx) => {
+    const [d] = await tx
+      .update(schema.tabletDevices)
+      .set({ tokenHash: sha(token), pairedAt: now, lastSeenAt: now, pairingCodeHash: null, pairingExpiresAt: null })
+      .where(expectedMode ? and(valid, eq(schema.tabletDevices.mode, expectedMode)) : valid)
+      .returning();
+    if (!d) return null;
+    await writeAudit(tx, {
+      organizationId: d.organizationId,
+      userId: d.createdBy,
+      action: "tablet.paired",
+      entityType: "tablet_device",
+      entityId: d.id,
+    });
+    await noticePairedDevice(tx, d);
+    return d;
+  });
   if (!d) {
     await recordFailure(ip, "tablet_pair", dbx);
     throw new TabletError(
       "Code inconnu ou expiré : créez un nouveau code dans ALTAIR, Tablettes et téléphones du module.",
     );
   }
-  await writeAudit(dbx, {
-    organizationId: d.organizationId,
-    userId: d.createdBy,
-    action: "tablet.paired",
-    entityType: "tablet_device",
-    entityId: d.id,
-  });
   return { token, mode: d.mode as TabletMode, name: d.name };
 }
 
