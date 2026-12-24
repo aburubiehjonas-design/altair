@@ -2,7 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
-- [x] Audit 360°, chantier 14, tour 19 (v0.1218) : demandes triées par attente, client sans propriétaire actif, compte en fermeture réactivé, recherche du journal par groupe (C14-067 à C14-071).
+- [x] Audit 360°, chantier 14, tour 19 (v0.1191) : demandes triées par attente, client sans propriétaire actif, compte en fermeture réactivé, recherche du journal par groupe (C14-067 à C14-071).
 - [x] Appli Pointeuse, tour 10 (v0.1145) : refus de l'émargement nommés, lignes gardées, lien vers la bonne journée.
 - [x] Audit 360°, chantier 17, Aide, lot 11 (v0.1146) : confirmations qui disent la conséquence, 5 guides, questions de salarié.
 - [x] Audit 360°, chantier 17, Aide, lot 10 (v0.1126) : environ 350 messages d'erreur réécrits, 4 guides, questions des nouveautés.
