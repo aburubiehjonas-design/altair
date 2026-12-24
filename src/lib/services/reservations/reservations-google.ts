@@ -37,6 +37,7 @@ export async function upcomingReservations(
       covers: R.covers,
       name: R.name,
       phone: R.phone,
+      email: R.email,
       status: R.status,
       source: R.source,
       request: R.request,

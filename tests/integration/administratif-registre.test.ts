@@ -8,7 +8,7 @@ import { CONTROLS } from "@/lib/administratif/catalogue";
 import { collectStream, zipStream } from "@/lib/files/zip";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { adminBoard, lastMonths } from "@/lib/services/administratif/administratif-board";
-import { depositPiece } from "@/lib/services/administratif/administratif-documents";
+import { depositPiece, setDocumentDates } from "@/lib/services/administratif/administratif-documents";
 import { adminDossier } from "@/lib/services/administratif/administratif-dossier";
 import {
   accidentsPdf,
@@ -19,6 +19,7 @@ import {
   listAccidents,
   safetyRegister,
   safetyRegisterPdf,
+  updateSafetyDevice,
 } from "@/lib/services/administratif/administratif-registre";
 import { runSafetyReminders, safetyTodos } from "@/lib/services/administratif/administratif-securite";
 import { addRegisterEntry, cancelRegisterEntry } from "@/lib/services/compliance/registers";
@@ -262,5 +263,84 @@ describe("accidents bénins", () => {
     await expect(addAccident(A.ctx, { ...accident, establishmentId: estB }, T)).rejects.toThrow(PermissionDeniedError);
     const [a] = await listAccidents(A.ctx, est);
     await expect(cancelAccident(B.ctx, a!.id, "Intrusion")).rejects.toThrow(/introuvable/);
+  });
+});
+
+describe("registre de sécurité, tour 4", () => {
+  let bistro: string;
+  const file = (n: string) => ({
+    bytes: new TextEncoder().encode(`%PDF-1.4 ${n}\n%%EOF`),
+    fileName: `${n}.pdf`,
+    mime: "application/pdf",
+  });
+  const lines = async (topic: string) =>
+    (await safetyRegister(A.ctx, bistro, T)).entries
+      .filter((e) => e.topic === topic && !e.cancelledAt)
+      .map((e) => e.performedOn);
+  const dueOf = async (topic: string) => (await safetyRegister(A.ctx, bistro, T)).due.filter((d) => d.topic === topic);
+  const note = (topic: string, performedOn: string, more: Partial<Parameters<typeof addRegisterEntry>[1]> = {}) =>
+    addRegisterEntry(A.ctx, { establishmentId: bistro, kind: "controle", topic, performedOn, ...more }, T);
+  beforeAll(async () => {
+    const co = await createCompany(A.ctx, { legalName: "Tour quatre SAS" });
+    bistro = (await createEstablishment(A.ctx, { companyId: co.id, name: "Bistrot Quatre" })).id;
+  });
+
+  it("le rapport de l'année suivante ajoute une ligne, une date corrigée corrige la ligne", async () => {
+    const put = (name: string, issuedOn: string) =>
+      depositPiece(A.ctx, { establishmentId: bistro, piece: "elec", issuedOn }, file(name));
+    const { id } = await put("rapport-2025", "2025-02-10");
+    expect(await lines("electricite")).toEqual(["2025-02-10"]);
+    await setDocumentDates(A.ctx, id, { issuedOn: "2025-02-12" });
+    expect(await lines("electricite")).toEqual(["2025-02-12"]);
+    expect((await put("rapport-2026", "2026-02-20")).id).toBe(id);
+    // Deux pages ouvertes en même temps : une seule ligne.
+    await Promise.all([lines("electricite"), lines("electricite")]);
+    expect(await lines("electricite")).toEqual(["2026-02-20", "2025-02-12"]);
+    expect((await dueOf("electricite"))[0]!.last!.nextDueOn).toBe("2027-02-20");
+    const files = (await safetyRegister(A.ctx, bistro, T)).entries.map((e) => [e.performedOn, e.file]);
+    expect(files).toEqual([
+      ["2026-02-20", id],
+      ["2025-02-12", null],
+    ]);
+    // Une ligne annulée ne revient pas seule ; une date corrigée ensuite la fait revenir.
+    const last = (await safetyRegister(A.ctx, bistro, T)).entries[0]!;
+    await cancelRegisterEntry(A.ctx, last.id, "mauvaise date");
+    expect(await lines("electricite")).toEqual(["2025-02-12"]);
+    await setDocumentDates(A.ctx, id, { issuedOn: "2026-02-25" });
+    expect(await lines("electricite")).toEqual(["2026-02-25", "2025-02-12"]);
+  });
+
+  it("un rapport déposé ne cache pas une non-conformité ; « Conforme » la lève", async () => {
+    await note("gaz", lastYear, { result: "non_conforme" });
+    await depositPiece(A.ctx, { establishmentId: bistro, piece: "gaz", issuedOn: lastYear }, file("gaz"));
+    expect((await dueOf("gaz"))[0]).toMatchObject({ rework: "non_conforme", reworkOn: lastYear });
+    const todo = async () =>
+      (await safetyTodos(A.ctx, { id: bistro, name: "Q" }, { rh: false, multi: false, today: T })).map((t) => t.title);
+    expect((await todo()).some((t) => t.startsWith("Vérification des installations de gaz : non conforme"))).toBe(true);
+    await note("gaz", T, { result: "conforme" });
+    expect((await dueOf("gaz"))[0]).toMatchObject({ rework: null, state: "ok" });
+  });
+
+  it("commission de sécurité et « autres contrôles » suivis chacun de leur côté", async () => {
+    expect(await dueOf("commission_securite")).toEqual([]);
+    await note("commission_securite", T, { result: "non_conforme" });
+    expect((await dueOf("commission_securite"))[0]!.rework).toBe("non_conforme");
+    await note("autre", lastYear, { title: "Monte-charge", nextDueOn: lastYear });
+    await note("autre", T, { title: "Rideau métallique", nextDueOn: "2099-01-01" });
+    const rows = await dueOf("autre");
+    expect(rows.map((x) => [x.label, x.state]).sort()).toEqual([
+      ["Monte-charge", "expired"],
+      ["Rideau métallique", "ok"],
+    ]);
+  });
+
+  it("moyen de secours corrigé sur place ; droits et isolation", async () => {
+    const d = await addSafetyDevice(A.ctx, { establishmentId: bistro, kind: "extincteur", location: "Bar" });
+    await updateSafetyDevice(A.ctx, d.id, { kind: "extincteur", location: "Cuisine", detail: "CO2" });
+    expect((await safetyRegister(A.ctx, bistro, T)).devices).toMatchObject([{ location: "Cuisine", detail: "CO2" }]);
+    await expect(updateSafetyDevice(B.ctx, d.id, { kind: "autre", location: "Vol" })).rejects.toThrow(/introuvable/);
+    await expect(
+      updateSafetyDevice({ ...A.ctx, role: "viewer" }, d.id, { kind: "autre", location: "Vol" }),
+    ).rejects.toThrow(PermissionDeniedError);
   });
 });

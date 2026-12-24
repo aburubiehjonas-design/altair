@@ -2,7 +2,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { and, eq } from "drizzle-orm";
 import { strFromU8, unzipSync } from "fflate";
-import { PDFDocument } from "pdf-lib";
+import { PDFDocument, PDFName, PDFRawStream } from "pdf-lib";
 import { db, pool, schema } from "@/lib/db/pool";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
 import { CONTROLS, controlByCode } from "@/lib/administratif/catalogue";
@@ -251,6 +251,32 @@ describe("dossier et accès du contrôleur", () => {
       yield { name: "02/b.pdf", bytes: new TextEncoder().encode("%PDF-1.4 abîmé") };
     }
     expect((await PDFDocument.load(await printableDossier(list(), "Test"))).getPageCount()).toBe(2);
+  });
+
+  it("impression : photo de téléphone couchée redressée, WebP imprimé (C05-029)", async () => {
+    const { createCanvas } = await import("@napi-rs/canvas");
+    const c = createCanvas(40, 20);
+    const g = c.getContext("2d");
+    g.fillStyle = "#c00";
+    g.fillRect(0, 0, 40, 20);
+    const jpeg = await c.encode("jpeg", 90);
+    // En-tête Exif minimal : sens 6, photo tenue debout.
+    const tiff = [0x4d, 0x4d, 0, 0x2a, 0, 0, 0, 8, 0, 1, 1, 0x12, 0, 3, 0, 0, 0, 1, 0, 6, 0, 0, 0, 0, 0, 0];
+    const app1 = [0xff, 0xe1, 0, 8 + tiff.length, 0x45, 0x78, 0x69, 0x66, 0, 0, ...tiff];
+    const photo = Buffer.concat([jpeg.subarray(0, 2), Buffer.from(app1), jpeg.subarray(2)]);
+    async function* list(): AsyncGenerator<ZipEntry> {
+      yield { name: "01/photo.jpg", bytes: photo };
+      yield { name: "02/carte.webp", bytes: await c.encode("webp", 90) };
+    }
+    const doc = await PDFDocument.load(await printableDossier(list(), "Test"));
+    const sizes = doc.context
+      .enumerateIndirectObjects()
+      .flatMap(([, o]) =>
+        o instanceof PDFRawStream && o.dict.get(PDFName.of("Subtype")) === PDFName.of("Image")
+          ? [`${o.dict.get(PDFName.of("Width"))}x${o.dict.get(PDFName.of("Height"))}`]
+          : [],
+      );
+    expect(sizes.sort()).toEqual(["20x40", "40x20"]);
   });
 
   it("le contrôleur voit seulement les pièces disponibles ; ouvertures comptées ; coupure immédiate", async () => {

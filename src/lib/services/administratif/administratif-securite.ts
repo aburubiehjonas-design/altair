@@ -73,7 +73,7 @@ async function remindersOf(
   const out = oldControls(docs.filter(o.readable), establishmentId, today);
   for (const x of register)
     out.push({
-      key: `registre-${x.topic}`,
+      key: `registre-${x.key}`,
       label: x.dueOn
         ? `${x.label} : à refaire`
         : `${x.label} : ${x.rework === "non_conforme" ? "non conforme, à reprendre" : "réserves à lever"}`,
