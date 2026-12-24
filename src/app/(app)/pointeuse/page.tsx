@@ -14,6 +14,7 @@ import {
   serviceDay,
   type ClockKind,
 } from "@/lib/team/clock";
+import { MotsDuTableau } from "@/components/help/mots-du-tableau";
 import { ActionForm } from "@/components/ui/action-form";
 import { Alert, Badge, Card, EmptyState, PageHeader, tableClass } from "@/components/ui/primitives";
 import { loadScope } from "../scope-data";
@@ -322,6 +323,14 @@ export default async function ClockDayPage({
                   </li>
                 ))}
               </ul>
+              <MotsDuTableau
+                mots={{
+                  Prévu: "L'horaire inscrit au planning.",
+                  Pointé: "Le temps vraiment travaillé, d'après les pointages.",
+                  Écart:
+                    "Le temps pointé moins le temps prévu. « + » : la personne a travaillé plus longtemps que prévu.",
+                }}
+              />
             </div>
           )}
           {canManage && (

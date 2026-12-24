@@ -65,6 +65,8 @@ export const ACHATS_GUIDES: readonly HelpGuide[] = [
     open: "Réceptions",
     needs: ["purchases.view", "purchases.manage"],
     words: [
+      "pas livré du tout",
+      "produit pas livré",
       "livraison en retard",
       "fournisseur ne livre pas",
       "reçu moins",
@@ -426,7 +428,14 @@ export const ACHATS_GUIDES: readonly HelpGuide[] = [
     href: "/achats/commandes-groupees",
     open: "Commandes groupées",
     needs: ["purchases.view", "purchases.manage"],
-    words: ["commande groupée", "plusieurs restaurants", "frais de livraison", "minimum de commande"],
+    words: [
+      "a confirmé",
+      "changer la date de livraison pour tous",
+      "commande groupée",
+      "plusieurs restaurants",
+      "frais de livraison",
+      "minimum de commande",
+    ],
   },
   {
     slug: "comparer-ses-restaurants",

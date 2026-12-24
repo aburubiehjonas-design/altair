@@ -1,3 +1,4 @@
+import { MotsDuTableau } from "@/components/help/mots-du-tableau";
 import { PhoneTable } from "@/components/ui/phone-table";
 import Link from "next/link";
 import type { Metadata } from "next";
@@ -218,6 +219,13 @@ export default async function PennylaneCategoriesPage({
                     ))}
                   </tbody>
                 </PhoneTable>
+                <MotsDuTableau
+                  mots={{
+                    "Poste ALTAIR": "La ligne du bénéfice où ALTAIR range ces factures : marchandises, loyer, énergie…",
+                    Étalement:
+                      "Sur combien de mois répartir la facture. Exemple : une assurance payée une fois par an se répartit sur 12 mois.",
+                  }}
+                />
               </div>
             )}
           </Card>

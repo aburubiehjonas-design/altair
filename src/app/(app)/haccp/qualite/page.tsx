@@ -1,5 +1,6 @@
 import { serviceDay } from "@/lib/haccp/service-time";
 import { PhoneFileInput } from "@/components/team/phone-file-input";
+import { MotsDuTableau } from "@/components/help/mots-du-tableau";
 import { Img } from "@/components/ui/img";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -293,6 +294,15 @@ export default async function QualitePage({
                       ))}
                     </tbody>
                   </table>
+                  <MotsDuTableau
+                    mots={{
+                      "Trop légères": "Les assiettes plus légères que le poids prévu, au-delà de la marge acceptée.",
+                      "Trop lourdes":
+                        "Les assiettes plus lourdes que le poids prévu : ce sont des ingrédients donnés en trop.",
+                      "Dressage KO": "Les assiettes dont la présentation ne convenait pas.",
+                      "Écart moyen": "De combien l'assiette s'éloigne du poids prévu, en moyenne. « + » : trop lourde.",
+                    }}
+                  />
                 </div>
               )}
             </Card>
