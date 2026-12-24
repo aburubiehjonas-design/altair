@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { createEmployee } from "@/lib/services/team/team";
 import { createShift } from "@/lib/services/team/planning";
@@ -144,6 +144,13 @@ describe("Oubli de pointage signalé (R-18)", () => {
     });
     // Trop tôt (11 h 10) : rien.
     expect((await runMissedClockAlerts(at(DAY, "11:10"))).sent).toBe(0);
+    // Panne simulée pendant l'envoi : le shift n'est pas marqué prévenu, le rappel part à la passe suivante (C12-027).
+    await db.execute(sql`ALTER TABLE notifications ADD CONSTRAINT zz_panne CHECK (kind <> 'oubli_pointage') NOT VALID`);
+    try {
+      await expect(runMissedClockAlerts(at(DAY, "11:20"))).rejects.toThrow();
+    } finally {
+      await db.execute(sql`ALTER TABLE notifications DROP CONSTRAINT zz_panne`);
+    }
     expect(await runMissedClockAlerts(at(DAY, "11:20"))).toEqual({ sent: 1, establishments: 1 });
     expect((await runMissedClockAlerts(at(DAY, "11:40"))).sent).toBe(0);
     const notes = await db

@@ -375,7 +375,7 @@ export async function saveDuerpRisk(
     }
     const u = await loadUnit(ctx, input.unitId, tx);
     const saisie = { organizationId: ctx.organizationId, establishmentId: u.establishmentId, unitId: u.id, ...v };
-    const deja = await dejaSaisi(tx, R, `risque:${u.id}`, saisie);
+    const deja = await dejaSaisi(tx, R, `risque:${u.id}`, { ...saisie, archivedAt: null });
     if (deja) return deja;
     const [row] = await tx.insert(R).values(saisie).returning();
     await audit(tx, ctx, "duerp.risk_create", "duerp_risk", row!.id, null, v);

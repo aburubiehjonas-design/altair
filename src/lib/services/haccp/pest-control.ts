@@ -9,6 +9,7 @@ import { randomBytes } from "node:crypto";
 import { and, asc, desc, eq, gte, inArray, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
+import { chacun } from "@/lib/ops/chacun";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { HaccpError } from "@/lib/haccp/errors";
 import { DrawnSignatureError, parseDrawnSignature } from "@/lib/documents/drawn-signature";
@@ -762,57 +763,61 @@ export async function runPestReminders(now = new Date(), dbx: DB = defaultDb) {
   const today = parisDay(now),
     month = today.slice(0, 7);
   const contracts = await dbx.select().from(C).where(isNull(C.archivedAt));
+  const suite = chacun("nuisibles");
   let opened = 0;
   for (const c of contracts) {
-    // C01-025 : passages de l'établissement (comme la page), pas du seul contrat : après un renouvellement, le passage fait
-    // sous l'ancien contrat compte encore et n'ouvre plus un faux retard.
-    const [last] = await dbx
-      .select({ d: V.visitOn })
-      .from(V)
-      .where(
-        and(
-          eq(V.organizationId, c.organizationId),
-          eq(V.establishmentId, c.establishmentId),
-          eq(V.kind, "contrat"),
-          isNull(V.cancelledAt),
-        ),
-      )
-      .orderBy(desc(V.visitOn))
-      .limit(1);
-    const due = nextVisitDue(last?.d ?? null, c.startsOn, c.visitsPerYear);
-    const items: { key: string; title: string; detail: string }[] = [];
-    if (due && addDays(due, 15) < today)
-      items.push({
-        key: `nuisibles_retard:${c.id}:${month}`,
-        title: `Passage nuisibles en retard (prévu vers le ${due.split("-").reverse().join("/")})`,
-        detail: `Contrat ${c.providerName} : ${pluriel(c.visitsPerYear, "passage")} par an. Appelez le prestataire, puis notez le passage dans ALTAIR (Nuisibles).`,
-      });
-    if (c.endsOn && c.endsOn < today)
-      items.push({
-        key: `nuisibles_contrat:${c.id}:${month}`,
-        title: `Contrat nuisibles échu le ${c.endsOn.split("-").reverse().join("/")}`,
-        detail: `Contrat ${c.providerName} : renouvelez-le ou enregistrez le nouveau contrat dans ALTAIR (Nuisibles).`,
-      });
-    for (const it of items) {
-      const [exists] = await dbx
-        .select({ id: CA.id })
-        .from(CA)
-        .where(and(eq(CA.organizationId, c.organizationId), eq(CA.dedupKey, it.key)));
-      if (exists) continue;
-      await dbx.transaction((tx) =>
-        openCorrectiveActionTx(tx, {
-          organizationId: c.organizationId,
-          establishmentId: c.establishmentId,
-          source: "nuisibles",
-          sourceId: c.id,
-          dedupKey: it.key,
-          title: it.title,
-          detail: it.detail,
-          detectedAt: now,
-        }),
-      );
-      opened++;
-    }
+    await suite.essayer(`contrat ${c.id}`, async () => {
+      // C01-025 : passages de l'établissement (comme la page), pas du seul contrat : après un renouvellement, le passage fait
+      // sous l'ancien contrat compte encore et n'ouvre plus un faux retard.
+      const [last] = await dbx
+        .select({ d: V.visitOn })
+        .from(V)
+        .where(
+          and(
+            eq(V.organizationId, c.organizationId),
+            eq(V.establishmentId, c.establishmentId),
+            eq(V.kind, "contrat"),
+            isNull(V.cancelledAt),
+          ),
+        )
+        .orderBy(desc(V.visitOn))
+        .limit(1);
+      const due = nextVisitDue(last?.d ?? null, c.startsOn, c.visitsPerYear);
+      const items: { key: string; title: string; detail: string }[] = [];
+      if (due && addDays(due, 15) < today)
+        items.push({
+          key: `nuisibles_retard:${c.id}:${month}`,
+          title: `Passage nuisibles en retard (prévu vers le ${due.split("-").reverse().join("/")})`,
+          detail: `Contrat ${c.providerName} : ${pluriel(c.visitsPerYear, "passage")} par an. Appelez le prestataire, puis notez le passage dans ALTAIR (Nuisibles).`,
+        });
+      if (c.endsOn && c.endsOn < today)
+        items.push({
+          key: `nuisibles_contrat:${c.id}:${month}`,
+          title: `Contrat nuisibles échu le ${c.endsOn.split("-").reverse().join("/")}`,
+          detail: `Contrat ${c.providerName} : renouvelez-le ou enregistrez le nouveau contrat dans ALTAIR (Nuisibles).`,
+        });
+      for (const it of items) {
+        const [exists] = await dbx
+          .select({ id: CA.id })
+          .from(CA)
+          .where(and(eq(CA.organizationId, c.organizationId), eq(CA.dedupKey, it.key)));
+        if (exists) continue;
+        await dbx.transaction((tx) =>
+          openCorrectiveActionTx(tx, {
+            organizationId: c.organizationId,
+            establishmentId: c.establishmentId,
+            source: "nuisibles",
+            sourceId: c.id,
+            dedupKey: it.key,
+            title: it.title,
+            detail: it.detail,
+            detectedAt: now,
+          }),
+        );
+        opened++;
+      }
+    });
   }
+  suite.conclure();
   return { opened };
 }

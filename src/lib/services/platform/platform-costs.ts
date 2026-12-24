@@ -141,7 +141,7 @@ export async function addPlatformCost(
   return withoutTenant(() =>
     dbx.transaction(async (tx) => {
       const saisie = { ...p.data, amount, createdBy: adminUserId };
-      const deja = await dejaSaisi(tx, C, "cout-altair", saisie);
+      const deja = await dejaSaisi(tx, C, "cout-altair", { ...saisie, endedOn: null });
       if (deja) return { id: deja.id };
       const [row] = await tx.insert(C).values(saisie).returning({ id: C.id });
       await writeAudit(tx, {
