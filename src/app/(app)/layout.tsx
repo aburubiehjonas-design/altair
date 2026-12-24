@@ -172,6 +172,15 @@ export default async function AppLayout({ children }: { children: React.ReactNod
               <HaccpWhoGate people={people} back={back} late={late} />
             </>
           )}
+          {s.tablet.device.mode === "haccp" && people.length === 0 && (
+            <p
+              className="mb-4 rounded-2xl border border-warning/30 bg-warning/8 px-4 py-3 text-sm font-medium"
+              data-haccp-sans-equipe
+            >
+              Aucun prénom enregistré&nbsp;: vos saisies ne disent pas qui les a faites. Le responsable ajoute
+              l&apos;équipe dans Personnel et hygiène.
+            </p>
+          )}
           <BehindGate closed={needPerson}>{children}</BehindGate>
         </main>
         {s.tablet.device.mode === "achats" ? (

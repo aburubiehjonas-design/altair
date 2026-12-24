@@ -89,7 +89,9 @@ export default async function EquipmentPage({
                 <StarterEquipment establishmentId={est.id} />
               ) : (
                 <EmptyState title="Aucun équipement">
-                  Ajoutez vos frigos et congélateurs&nbsp;: ils apparaîtront dans la tournée des relevés.
+                  {canManage
+                    ? "Ajoutez vos frigos et congélateurs : ils apparaîtront dans la tournée des relevés."
+                    : "Demandez à votre responsable d'ajouter les frigos et congélateurs."}
                 </EmptyState>
               )
             ) : (

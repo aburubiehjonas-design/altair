@@ -109,6 +109,7 @@ export function LabelForm({
   recipes,
   items,
   canManage,
+  sansFiche,
   today,
   defaultService,
   preparers,
@@ -122,6 +123,8 @@ export function LabelForm({
   recipes: LabelRecipe[];
   items: LabelItem[];
   canManage: boolean;
+  /** Quoi faire quand il n'y a aucune fiche technique (dépend des modules du restaurant). */
+  sansFiche: string;
   today: string;
   defaultService: "midi" | "soir";
   preparers: LabelPreparer[];
@@ -294,7 +297,7 @@ export function LabelForm({
         <p className="rounded-xl border border-dashed border-border p-6 text-center text-sm text-muted">
           {fromItems(kind)
             ? "Aucun produit dans la base : ils arrivent avec les factures et les commandes."
-            : "Aucune fiche technique : créez-la dans Menus pour imprimer sa composition."}
+            : `Aucune fiche technique. ${sansFiche}`}
         </p>
       ) : !shown.length ? (
         <p className="p-6 text-center text-sm text-muted">Aucun résultat pour « {q} ».</p>

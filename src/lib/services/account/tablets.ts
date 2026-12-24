@@ -565,12 +565,14 @@ const shortName = (first: string, last: string) => `${first.trim()} ${last.trim(
 
 /**
  * Compte technique « Prénom N. · Tablette HACCP <appareil> » (désactivé pour la connexion), un par salarié et par appareil :
- * les relevés gardent le nom de la personne et celui de la tablette. null si le salarié n'est plus dans l'établissement.
+ * les relevés gardent le nom de la personne et celui de la tablette. null si le salarié n'est plus dans l'établissement
+ * (`partis` : accepte aussi une personne sortie depuis, pour une saisie qu'elle a faite avant son départ).
  */
 async function haccpPersonUser(
   d: { id: string; name: string; organizationId: string; establishmentId: string },
   employeeId: string,
   dbx: DB,
+  partis = false,
 ): Promise<{ userId: string; label: string; name: string } | null> {
   const [e] = await dbx
     .select({ first: schema.employees.firstName, last: schema.employees.lastName })
@@ -580,7 +582,7 @@ async function haccpPersonUser(
         eq(schema.employees.id, employeeId),
         eq(schema.employees.organizationId, d.organizationId),
         eq(schema.employees.establishmentId, d.establishmentId),
-        isNull(schema.employees.archivedAt),
+        partis ? undefined : isNull(schema.employees.archivedAt),
       ),
     );
   if (!e) return null;
@@ -693,8 +695,9 @@ export async function chooseHaccpPerson(
 
 /**
  * Appli HACCP, tour 12 : une saisie faite sans réseau est signée par la personne choisie au moment de la saisie, pas par
- * celle qui l'est au retour du réseau (ou par la tablette seule : le choix expire en 30 minutes). Personne inconnue de
- * l'établissement, ou partie depuis : la session actuelle signe, la saisie n'est jamais perdue.
+ * celle qui l'est au retour du réseau (ou par la tablette seule : le choix expire en 30 minutes). Partie depuis : elle signe
+ * encore ce qu'elle a fait (tour 28, le relevé prenait le nom de la personne présente au retour du réseau). Inconnue de
+ * l'établissement : la tablette signe, jamais quelqu'un d'autre. La saisie n'est perdue dans aucun cas.
  */
 export async function offlineSignerContext(
   t: TabletSession | null | undefined,
@@ -702,10 +705,13 @@ export async function offlineSignerContext(
   employeeId: unknown,
   dbx: DB = defaultDb,
 ): Promise<AccessContext> {
-  if (!t || t.device.mode !== "haccp" || typeof employeeId !== "string" || !isUuid(employeeId)) return current;
+  // Saisie gardée avant que le prénom soit noté avec elle : on ne sait pas mieux que la session actuelle.
+  if (!t || t.device.mode !== "haccp" || employeeId === undefined) return current;
   if (t.operator?.employeeId === employeeId) return current;
-  const person = await haccpPersonUser(t.device, employeeId, dbx);
-  return person ? { ...current, userId: person.userId } : current;
+  const connu = typeof employeeId === "string" && isUuid(employeeId);
+  const person = connu ? await haccpPersonUser(t.device, employeeId, dbx, true) : null;
+  const signataire = person?.userId ?? (t.operator?.employeeId ? await tabletServiceUser(t.device.id, dbx) : null);
+  return signataire ? { ...current, userId: signataire } : current;
 }
 
 /**
