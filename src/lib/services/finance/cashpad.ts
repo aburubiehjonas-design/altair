@@ -96,7 +96,14 @@ const accessOf = (c: Connection): CashpadAccess => {
   const cfg = cfgOf(c);
   if (!c.secretEnc || !cfg.installationId || !cfg.email)
     throw new CashpadError("Cashpad n'est pas relié pour cet établissement.");
-  return { baseUrl: cfg.baseUrl ?? "", installationId: cfg.installationId, email: cfg.email, token: open(c.secretEnc) };
+  let token: string;
+  try {
+    token = open(c.secretEnc);
+  } catch (e) {
+    console.error("[cashpad] clé enregistrée illisible", (e as Error).message);
+    throw new CashpadError("Accès Cashpad enregistré illisible par ALTAIR : reliez la caisse de nouveau.");
+  }
+  return { baseUrl: cfg.baseUrl ?? "", installationId: cfg.installationId, email: cfg.email, token };
 };
 
 async function connection(ctx: AccessContext, establishmentId: string, dbx: DB) {

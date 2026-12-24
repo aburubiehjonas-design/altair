@@ -17,6 +17,8 @@ import { ScopeFilter } from "@/components/shell/period-filter";
 import { cn } from "@/components/ui/cn";
 import { DISPUTE_REASONS, type DisputeReason } from "@/lib/services/finance/pennylane-write";
 import { loadScope } from "../../scope-data";
+import { NeverReadAlert } from "@/components/finance/never-read";
+import { neverReadInPennylane } from "@/lib/services/finance/pennylane";
 import { ConfirmForm } from "@/components/finance/confirm-form";
 import { disputeAction } from "./actions";
 
@@ -284,6 +286,8 @@ export default async function InvoicesPage({
   const q = (voir: string) =>
     `/finance/factures?${new URLSearchParams({ e: scope.selection, from: scope.period.from, to: scope.period.to, ...(voir ? { voir } : {}) })}`;
   const names = new Map(scope.establishments.map((e) => [e.id, e.name] as const));
+  const neverRead = await neverReadInPennylane(s.ctx, scope.establishmentIds);
+  const unknown = neverRead.length > 0 && neverRead.length === scope.establishmentIds.length;
   const back = q(filter);
   const pl = typeof sp.pl === "string" ? (PL_MESSAGES[sp.pl] ?? null) : null;
 
@@ -327,7 +331,13 @@ export default async function InvoicesPage({
       {!canPurchases && (
         <Alert tone="warning" title="Il faut aussi le droit « Achats » pour relier les factures aux commandes." />
       )}
-      {board && (
+      <NeverReadAlert
+        names={neverRead.map((id) => names.get(id) ?? "")}
+        all={unknown}
+        what="les factures"
+        canConnect={hasPermission(s.ctx, "bank.view")}
+      />
+      {board && !unknown && (
         <>
           <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4" data-section="invoice-tiles">
             <Tile

@@ -12,6 +12,7 @@ import {
 } from "@/lib/finance";
 import { Alert, Card, CardTitle, Input, Label, PageHeader, Select, buttonClass } from "@/components/ui/primitives";
 import { FigureCard } from "@/components/finance/figure";
+import { monthLabel } from "@/lib/finance/fixed-charges";
 import { todayParis } from "@/lib/web/scope";
 import { loadScope } from "../../scope-data";
 import { pluriel } from "@/lib/format/pluriel";
@@ -157,6 +158,14 @@ export default async function SimulationsPage({
           <Alert
             tone="info"
             title={`Vos ventes commencent le ${fmtDay(base.salesStart)} : la moyenne porte sur ${pluriel(base.months, "mois", "mois")} au lieu de 3. Les réponses seront plus sûres avec le temps.`}
+          />
+        </div>
+      )}
+      {!!base.missingMonths?.length && (
+        <div className="mb-4" data-simulation-missing-months>
+          <Alert
+            tone="info"
+            title={`Aucun chiffre d'affaires connu en ${base.missingMonths.map((m) => monthLabel(m)).join(", ")} : la moyenne porte sur ${pluriel(base.months, "mois", "mois")} au lieu de 3.`}
           />
         </div>
       )}
