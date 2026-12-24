@@ -1,3 +1,4 @@
+import { fr } from "@/lib/site/typo";
 import type { Metadata } from "next";
 import { sitePageMeta } from "@/lib/site/social";
 import { SiteLink as Link } from "@/components/site/link";
@@ -33,7 +34,7 @@ export default async function WhyPage() {
   return (
     <>
       <PageHero
-        eyebrow="Pourquoi ALTAIR ?"
+        eyebrow={fr("Pourquoi ALTAIR ?")}
         title={
           <>
             Né dans un restaurant. <span className="st-grad">Fait pour tous.</span>
@@ -53,7 +54,7 @@ export default async function WhyPage() {
           <p className="st-lead mt-8" data-reveal>
             Dans la restauration, on utilise un logiciel pour le planning, un autre pour l&apos;hygiène, un troisième
             pour les commandes. Chacun a ses accès, ses écrans et ses habitudes. Pour beaucoup de restaurants,
-            c&apos;est trop : ils restent au papier, et prennent du retard.
+            c&apos;est trop&nbsp;: ils restent au papier, et prennent du retard.
           </p>
           <p className="st-lead mt-5" data-reveal>
             ALTAIR part de l&apos;idée inverse. Un seul outil, construit sur le terrain, ouvert à tous les restaurants,
@@ -71,16 +72,16 @@ export default async function WhyPage() {
             {BELIEFS.map(([t, d], i) => (
               <li key={t} className="st-card st-spot st-tilt p-7" data-reveal style={delay(i * 110)}>
                 <h3 className="font-display text-xl font-bold tracking-[-0.02em]">{t}</h3>
-                <p className="mt-3 text-body leading-relaxed text-muted">{d}</p>
+                <p className="mt-3 text-body leading-relaxed text-muted">{fr(d)}</p>
               </li>
             ))}
           </ul>
           <div className="mx-auto mt-6 max-w-5xl rounded-sheet border border-border bg-surface p-7 sm:p-9" data-reveal>
             <h3 className="font-display text-xl font-bold tracking-[-0.02em]">L&apos;entraide, concrètement</h3>
             <p className="mt-3 text-body leading-relaxed text-muted">
-              Chaque amélioration demandée par un restaurant arrive chez tous les autres, sans rien réinstaller : une
-              nouvelle version sort presque chaque semaine. Vos données, elles, restent les vôtres : fournisseurs,
-              produits et prix ne sont jamais partagés avec un autre restaurant.
+              Chaque amélioration demandée par un restaurant arrive chez tous les autres, sans rien réinstaller&nbsp;:
+              une nouvelle version sort presque chaque semaine. Vos données, elles, restent les vôtres&nbsp;:
+              fournisseurs, produits et prix ne sont jamais partagés avec un autre restaurant.
             </p>
             <Link href="/decouvrir/securite" className="st-link mt-5">
               Comment vos données sont protégées

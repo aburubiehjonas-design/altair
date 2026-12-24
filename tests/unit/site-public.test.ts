@@ -621,6 +621,20 @@ describe("site public : audit 360° (chantier 09)", () => {
     expect(read("src/components/site/parts.tsx")).toContain("!text-[clamp(min(10vw,2.4rem),6.4vw,5rem)]");
     expect(css).toMatch(/@media \(max-height: 340px\) \{ \.site \.st-head \{ position: absolute; \} \}/);
   });
+  it("images de partage : dessinées pour l'accueil, chaque module et chaque solution, en 1200 × 630 (tour 18)", () => {
+    const cartes = JSON.parse(read("scripts/site-partage.json")) as Record<string, { titre: string }>;
+    const attendues = [...MODULES.map((m) => m.shots.desktop.src), ...GUIDES.map((g) => g.shot.src)];
+    for (const src of ["/site/accueil-d.webp", ...attendues]) {
+      const nom = src.replace(/^\/site\/|-d\.webp$/g, "");
+      expect(cartes[nom]?.titre, nom).toBeTruthy();
+      expect(cartes[nom]?.titre.length, nom).toBeLessThanOrEqual(50);
+      expect(existsSync(`public/site/${nom}-og.jpg`), nom).toBe(true);
+    }
+  });
+  it("textes juridiques : l'espace avant « : » et « ; » ne se coupe pas, une adresse reste copiable (tour 18)", () => {
+    expect(read("src/components/legal/legal-page.tsx")).toContain("legalOutline(frNode(children, fr))");
+    expect(fr("Contact : a-b@exemple.fr ; merci")).toBe("Contact\u00a0: a-b@exemple.fr\u00a0; merci");
+  });
   it("traçabilité : le site promet la lecture du lot et de la date, pas celle des allergènes ou du fournisseur (tour 13)", () => {
     for (const f of ["src/lib/site/catalog.ts", "src/lib/site/guides.ts", "src/lib/site/conseils.ts"]) {
       expect(read(f), f).not.toMatch(/photo de l'étiquette suffit/);
