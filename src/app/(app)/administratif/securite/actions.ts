@@ -4,12 +4,18 @@ import { ZodError } from "zod";
 import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { DomainError } from "@/lib/errors";
-import { addRegisterEntry, cancelRegisterEntry, type RegisterEntryInput } from "@/lib/services/compliance/registers";
+import {
+  addRegisterEntry,
+  cancelRegisterEntry,
+  restoreRegisterEntry,
+  type RegisterEntryInput,
+} from "@/lib/services/compliance/registers";
 import {
   addAccident,
   addSafetyDevice,
   archiveSafetyDevice,
   cancelAccident,
+  restoreAccident,
   updateSafetyDevice,
 } from "@/lib/services/administratif/administratif-registre";
 import type { DeviceKind } from "@/lib/admin/safety";
@@ -48,7 +54,7 @@ export async function addEntryAction(_p: FormState, f: FormData): Promise<FormSt
         establishmentId: str(f, "establishmentId"),
         kind: str(f, "kind") as RegisterEntryInput["kind"],
         topic: str(f, "topic"),
-        title: str(f, "topic") === "autre" ? str(f, "title") : null,
+        title: str(f, "title"),
         organism: str(f, "organism"),
         performedOn: str(f, "performedOn"),
         nextDueOn: str(f, "nextDueOn"),
@@ -65,6 +71,11 @@ export async function addEntryAction(_p: FormState, f: FormData): Promise<FormSt
 export async function cancelEntryAction(_p: FormState, f: FormData): Promise<FormState> {
   f = asForm(f);
   return run(f, "Ligne annulée.", (ctx) => cancelRegisterEntry(ctx, str(f, "id"), str(f, "reason")));
+}
+
+export async function restoreEntryAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
+  return run(f, "Ligne remise au registre.", (ctx) => restoreRegisterEntry(ctx, str(f, "id")));
 }
 
 export async function addDeviceAction(_p: FormState, f: FormData): Promise<FormState> {
@@ -123,4 +134,9 @@ export async function addAccidentAction(_p: FormState, f: FormData): Promise<For
 export async function cancelAccidentAction(_p: FormState, f: FormData): Promise<FormState> {
   f = asForm(f);
   return run(f, "Accident annulé.", (ctx) => cancelAccident(ctx, str(f, "id"), str(f, "reason")));
+}
+
+export async function restoreAccidentAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
+  return run(f, "Accident remis au registre.", (ctx) => restoreAccident(ctx, str(f, "id")));
 }
