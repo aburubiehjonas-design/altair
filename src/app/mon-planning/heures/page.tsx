@@ -67,7 +67,7 @@ export default async function MyHoursPage({
         </div>
       </div>
 
-      <div className="grid gap-4 md:grid-cols-2 md:items-start">
+      <div className="grid gap-4 xl:grid-cols-2 xl:items-start">
         <section className={card} data-my-month>
           {/* Audit RH R-15 : rien de publié ce mois → on montre ce qui est prévu au contrat plutôt qu'un « 0 h » qui inquiète. */}
           {m.total === 0 && m.unpublished > 0 && m.contractMonth !== null ? (
