@@ -6,7 +6,7 @@ import { IALTAIR_CERTITUDES, IALTAIR_THEMES } from "@/lib/site/ialtair";
 import { CORRECTIVE_ACTIONS } from "@/lib/haccp/corrective-text";
 import { lireQuestion } from "@/lib/ialtair/intentions";
 import { ALL_SITE_PATHS, CONTACT } from "@/lib/site/nav";
-import { CONSEILS, conseilPath } from "@/lib/site/conseils";
+import { CONSEIL_THEMES, CONSEILS, conseilPath, conseilShot } from "@/lib/site/conseils";
 import sitemap from "@/app/sitemap";
 import nextConfig from "../../next.config";
 import { formatEuros } from "@/lib/site/format";
@@ -727,5 +727,21 @@ describe("site public : audit 360° (chantier 09)", () => {
     expect(css).toContain(".st-ligne { flex-wrap: wrap; }");
     for (const f of ["src/app/decouvrir/securite/page.tsx", "src/app/decouvrir/modules/[slug]/page.tsx"])
       expect(readFileSync(f, "utf8"), f).toContain("st-ligne");
+  });
+});
+
+describe("conseils pratiques illustrés (audit 360°, tour 20)", () => {
+  it.each(CONSEILS.map((c) => [c.slug, c] as const))(
+    "%s montre un écran de son module, et le fichier existe",
+    (_, c) => {
+      const shot = conseilShot(c);
+      expect(shot?.alt).toBeTruthy();
+      expect(existsSync(join(process.cwd(), "public", shot!.src))).toBe(true);
+    },
+  );
+  it("chaque rubrique de l'index a au moins deux fiches, et aucune fiche n'est oubliée", () => {
+    const parTheme = CONSEIL_THEMES.map((t) => CONSEILS.filter((c) => c.theme === t.key).length);
+    expect(Math.min(...parTheme)).toBeGreaterThan(1);
+    expect(parTheme.reduce((a, b) => a + b, 0)).toBe(CONSEILS.length);
   });
 });
