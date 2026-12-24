@@ -55,8 +55,10 @@ export default function PrivacyPage() {
           <li>
             <strong>Salariés</strong>, si le restaurant les saisit : identité, contrat, planning, heures, absences,
             documents ; numéro de sécurité sociale et IBAN chiffrés. Pointage : signature, et photo seulement si le
-            restaurant l&apos;active (au hasard ou à chaque pointage). Pour la gestion du personnel par le restaurant
-            (contrat de travail, obligations légales).
+            restaurant l&apos;active (au hasard ou à chaque pointage). Pointage au téléphone, si le restaurant a fixé
+            une zone : la position est lue au moment du geste, seulement pour vérifier la distance ; ALTAIR garde la
+            distance et la précision, jamais la position. Pour la gestion du personnel par le restaurant (contrat de
+            travail, obligations légales).
           </li>
           <li>
             <strong>Clients du restaurant</strong>, si le restaurant les saisit ou s&apos;ils réservent en ligne :
@@ -82,6 +84,15 @@ export default function PrivacyPage() {
         <ul>
           <li>
             <strong>Hébergement</strong> : {HOST.name}, France{HOST.datacenter ? ` (${HOST.datacenter})` : ""}.
+          </li>
+          <li>
+            <strong>Copie de secours</strong> : Backblaze, Union européenne. Elle est chiffrée avant l&apos;envoi :
+            Backblaze ne peut pas la lire.
+          </li>
+          <li>
+            <strong>Notifications</strong>, seulement si vous les activez sur votre appareil : leur texte passe par
+            Google ou Apple pour les applications, et par le service de votre navigateur (Google, Apple, Mozilla…) pour
+            le site.
           </li>
           <li>
             <strong>Suivi des pannes</strong> : à partir du {SUIVI_ERREURS_DEBUT_LABEL}, quand une erreur survient, son

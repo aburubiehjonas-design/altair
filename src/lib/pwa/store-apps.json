@@ -102,7 +102,7 @@
       "soft": "#dcf1ec",
       "camera": "La photo prise au moment du pointage prouve la présence du salarié.",
       "location": "Vérifier que vous êtes bien au restaurant au moment de pointer avec votre téléphone. La position n'est ni gardée ni suivie.",
-      "summary": "Pointage avec photo et signature, émargement et présences du jour."
+      "summary": "Pointage avec signature (photo au choix du restaurant), émargement et présences du jour."
     },
     {
       "code": "commande",

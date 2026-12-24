@@ -547,6 +547,43 @@ describe("site public : audit 360° (chantier 09)", () => {
     ]);
     expect(body).toHaveLength(3);
   });
+  it("pages légales : logo officiel, retour au site et liens assez hauts pour le doigt (tour 13)", () => {
+    const p = read("src/components/legal/legal-page.tsx");
+    expect(p).toContain("<AltairWordmark />");
+    expect(p).toContain("Retour au site");
+    expect(p).toMatch(/FOOT_LINK = "[^"]*pointer-coarse:min-h-11/);
+    expect(p).not.toContain('className="hover:text-fg"');
+    // Le menu réduit de l'application ne masque le mot « ALTAIR » que dans ce menu, jamais sur les pages publiques.
+    expect(read("src/components/shell/sidebar.tsx")).toContain("<AltairWordmark repliable />");
+    for (const f of [
+      "src/components/site/header.tsx",
+      "src/app/inscription/shell.tsx",
+      "src/components/brand/public-link.tsx",
+    ])
+      expect(read(f), f).not.toContain("repliable");
+  });
+  it("textes juridiques : d'accord entre eux et avec ce que fait l'application (tour 13)", () => {
+    const plain = (f: string) =>
+      read(f)
+        .replace(/&apos;/g, "'")
+        .replace(/\s+/g, " ");
+    const privacy = plain("src/app/confidentialite/page.tsx");
+    const contract = plain("src/app/sous-traitance/page.tsx");
+    // Aucun fournisseur d'IA dans le code : les deux textes disent la même chose.
+    expect(privacy).toContain("n'est transmis à un service d'intelligence artificielle");
+    expect(contract).toContain("aucun fournisseur d'intelligence artificielle ne reçoit de données");
+    expect(contract).not.toContain("sa propre clé");
+    // Destinataires nommés dans le contrat : la politique de confidentialité les nomme aussi.
+    for (const t of ["Backblaze", "Google Wallet", "Sentry", "Notifications"]) expect(privacy, t).toContain(t);
+    // Position du téléphone au pointage : lue, jamais gardée (clock.ts ne garde que distance et précision).
+    expect(privacy).toContain("garde la distance et la précision, jamais la position");
+    expect(plain("src/app/assistance/page.tsx")).toContain('href="/cgu#article-14"');
+    expect(plain("src/app/cgu/page.tsx")).toContain("<h2>14. Suggestions et retours</h2>");
+  });
+  it("pointeuse : la photo est au choix du restaurant dans tous les textes de présentation (tour 13)", () => {
+    for (const f of ["src/lib/pwa/store-apps.json", "src/lib/pwa/module-apps.ts", "src/lib/modules/packs.ts"])
+      expect(read(f), f).not.toMatch(/pointeuse avec photo et signature|Pointage avec photo et signature/);
+  });
   it("IA.LTAIR : le site dit qu'aucun service d'intelligence artificielle ne reçoit les chiffres", () => {
     const home = readFileSync("src/app/decouvrir/page.tsx", "utf8").replace(/\s+/g, " ");
     expect(home).toContain("ne partent vers aucun service d&apos;intelligence artificielle");
