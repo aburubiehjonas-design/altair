@@ -18,6 +18,9 @@ describe("Phrase d'explication d'une page (C03-160)", () => {
       "[data-page-desc][data-ouvert] { display: block; -webkit-line-clamp: none; overflow: visible; }",
     );
   });
+  it("« Lire la suite » arrive après la mesure du texte, sans pousser la page vers le bas", () => {
+    expect(readFileSync("src/components/ui/page-description.tsx", "utf8")).toContain("absolute bottom-0 right-0");
+  });
   it("sans explication, rien de plus sous le titre", () => {
     expect(renderToStaticMarkup(createElement(PageHeader, { title: "Stock" }))).not.toContain("data-page-desc");
   });

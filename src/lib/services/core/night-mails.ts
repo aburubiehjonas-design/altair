@@ -3,10 +3,10 @@
  * ceux dont la notification a été lue, réglée ou supprimée entre-temps ne partent plus, ni ceux d'une personne qui n'a plus
  * accès à la société ; au-delà de trois pour une même personne, un seul les résume.
  */
-import { and, asc, eq, gt, inArray, lte, sql } from "drizzle-orm";
+import { and, asc, eq, gt, inArray, isNull, lte, or, sql } from "drizzle-orm";
 import { schema, type DB } from "@/lib/db/pool";
 import { linksToCompany } from "@/lib/notify/company-link";
-import { NIGHT_SUMMARY_OVER, nightMail } from "@/lib/notify/priority";
+import { NIGHT_SUMMARY_OVER, nightMail, untilMorning } from "@/lib/notify/priority";
 import { inSeveralCompanies } from "@/lib/services/core/company-mail";
 
 const O = schema.emailOutbox,
@@ -21,6 +21,36 @@ export async function settleNightMails(
   /** Adresse du site écrite dans les liens ; lue seulement s'il y a un résumé à écrire. */
   appUrl: () => Promise<string | null>,
 ) {
+  // La nuit : un e-mail du soir dont l'envoi a échoué ou pris du retard rejoint ceux du matin, au lieu de sonner à 3 h.
+  const morning = untilMorning("", now);
+  if (morning)
+    return dbx.transaction(async (tx) => {
+      const late = await tx
+        .select({ id: D.id, mail: O.id, notice: D.notificationId })
+        .from(D)
+        .innerJoin(O, eq(O.id, D.emailOutboxId))
+        .where(
+          and(
+            eq(D.organizationId, organizationId),
+            eq(D.channel, "email"),
+            gt(D.createdAt, new Date(now.getTime() - 86_400_000)),
+            sql`${D.payload} ->> 'quiet' = 'true'`,
+            eq(O.status, "en_attente"),
+            or(isNull(O.nextAttemptAt), lte(O.nextAttemptAt, now)),
+          ),
+        )
+        .for("update", { of: O, skipLocked: true });
+      if (!late.length) return;
+      const mails = late.map((r) => r.mail);
+      await tx.update(O).set({ attempts: 0, nextAttemptAt: morning }).where(inArray(O.id, mails));
+      // Sans ligne dans la cloche, rien ne dira au matin si elle a été lue : l'e-mail part tel quel.
+      const known = late.filter((r) => r.notice).map((r) => r.id);
+      if (known.length)
+        await tx
+          .update(D)
+          .set({ payload: sql`${D.payload} || '{"night":true}'::jsonb` })
+          .where(inArray(D.id, known));
+    });
   await dbx.transaction(async (tx) => {
     const rows = await tx
       .select({

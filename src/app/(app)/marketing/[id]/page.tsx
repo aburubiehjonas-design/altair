@@ -166,7 +166,7 @@ export default async function CampaignPage({ params }: { params: Promise<{ id: s
                   <dd className="num">{nombre(c.recipientsCount)}</dd>
                 </div>
                 <div className="flex justify-between">
-                  <dt>Réservations des destinataires ({RESULT_DAYS} jours)</dt>
+                  <dt>Réservations des destinataires, hors annulées ({RESULT_DAYS} jours)</dt>
                   <dd className="num" data-result-bookings>
                     {c.results.bookings}
                   </dd>

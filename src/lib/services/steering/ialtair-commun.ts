@@ -6,7 +6,14 @@ import { majuscule, normaliser } from "@/lib/ialtair/texte";
 import { nomsProches, phraseLue, remplacer, type NomLu } from "@/lib/ialtair/noms";
 import type { AccessContext } from "@/lib/auth/permissions";
 import { D, Money, formatEUR, toDecimal, type Figure, type Period } from "@/lib/finance";
-import { comparaisons, nbJours, periodeParDefaut, periodeTexte, type PeriodeLue } from "@/lib/ialtair/periode";
+import {
+  comparaisons,
+  lirePeriode,
+  nbJours,
+  periodeParDefaut,
+  periodeTexte,
+  type PeriodeLue,
+} from "@/lib/ialtair/periode";
 import { addDaysIso, monthOf } from "@/lib/reports/period";
 import { INTENTION, type IntentionId } from "@/lib/ialtair/intentions";
 import { avertissements, certitudeDe, sourcesDe, type Bloc, type Chiffre, type Lien } from "@/lib/ialtair/reponse";
@@ -50,8 +57,23 @@ export function avecNomsProches(d: Demande, mots: string, noms: readonly string[
 }
 export type Reponseur = (d: Demande) => Promise<Bloc>;
 
+/** « Le loyer par an », « mes ventes par an » : douze mois entiers, et non le début du mois en cours (C19-167). */
+const PAR_AN = /(?<= |^)(?:par an|par annee|chaque annee|a l annee)(?= |$)/;
 export const periodeDe = (d: Demande, sujet: IntentionId): PeriodeLue =>
-  d.periode ?? periodeParDefaut(INTENTION[sujet].defaut ?? "mois", d.today);
+  d.periode ??
+  (PAR_AN.test(d.texte) ? lirePeriode("les 12 derniers mois", d.today) : null) ??
+  periodeParDefaut(INTENTION[sujet].defaut ?? "mois", d.today);
+
+/** « Combien me coûte le loyer par mois ? » : un mois entier, et non le début du mois en cours (C19-159, C19-167). */
+export function moisEntierDe(d: Demande, sujet: IntentionId): PeriodeLue {
+  const lue = periodeDe(d, sujet);
+  return lue.enCours &&
+    lue.nature === "mois" &&
+    /(?<= |^)(?:par mois|chaque mois|mensuel\w*)(?= |$)/.test(d.texte) &&
+    !/(?<= |^)(?:ce mois|mois en cours)(?= |$)/.test(d.texte)
+    ? (lirePeriode("le mois dernier", d.today) ?? lue)
+    : lue;
+}
 
 const sitesTexte = (d: Demande) =>
   d.total <= 1 ? null : d.sites.length === d.total ? "tous les établissements" : d.sites.map((s) => s.name).join(", ");

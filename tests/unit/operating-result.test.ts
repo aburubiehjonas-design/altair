@@ -204,7 +204,9 @@ describe("Coût des marchandises et marge brute sans inventaire (FIN-PURCH-001, 
       ],
     });
     expect(r.chargesHt.value).toBe("600.00");
-    expect(r.foodCostRatio.formula).toBe("Coût nourriture = charges HT proratisées « food » ÷ CA HT × 100");
+    expect(r.foodCostRatio.formula).toBe(
+      "Coût nourriture = charges HT proratisées « achats alimentaires » ÷ CA HT × 100",
+    );
     expect(r.costOfGoods).toMatchObject({ value: "400.00", status: "estimated", unit: "EUR" });
     expect(r.grossMargin).toMatchObject({ value: "600.00", status: "estimated" });
     expect(r.grossMarginRate).toMatchObject({ value: "60.00", unit: "percent" });

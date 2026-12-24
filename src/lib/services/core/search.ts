@@ -63,6 +63,8 @@ export type SearchGroup = {
   weak?: boolean;
   /** Vrai quand le premier résultat porte exactement le titre tapé. */
   exact?: boolean;
+  /** Vrai quand la période a été retirée pour trouver ces pages : une réponse à la phrase entière passe devant. */
+  shortened?: boolean;
 };
 
 /** Mots du type d'équipement HACCP (colonne `kind`) pour chercher « congélateur » ou « frigo ». */
@@ -110,7 +112,7 @@ export async function globalSearch(
   const whole = await searchOnce(ctx, rawQuery, today, dbx, family);
   const part = whole.groups.some((g) => g.key !== "lots") || whole.incomplete ? null : namedPart(whole.q);
   if (!part) return whole;
-  const named = await searchOnce(ctx, part.name, today, dbx, family);
+  const named = await searchOnce(ctx, part.name, today, dbx, family, whole.q);
   if (!named.groups.length) return { ...whole, incomplete: named.incomplete };
   const rank = (g: SearchGroup) => {
     const i = part.families.findIndex((f) => f === g.key);
@@ -125,6 +127,8 @@ async function searchOnce(
   today: string,
   dbx: DB,
   family: SearchFamily | null,
+  /** Phrase entière quand seul un nom ou une date en est cherché. */
+  phrase?: string,
 ): Promise<Found> {
   const q = rawQuery
     .replace(/[\s\p{Cc}]+/gu, " ")
@@ -585,6 +589,6 @@ async function searchOnce(
   const found = await Promise.all(tasks.map((t) => t.catch(logged("recherche", "error" as const))));
   const groups = found.filter((g): g is SearchGroup => !!g && g !== "error" && g.items.length > 0);
   // Une date tapée : la journée d'abord, puis ce qui contient ce texte.
-  const day = family ? null : dayGroup(q, today, (p) => can(p as Parameters<typeof can>[0]));
+  const day = family ? null : dayGroup(q, today, (p) => can(p as Parameters<typeof can>[0]), phrase);
   return { q, groups: day ? [day, ...groups] : groups, incomplete: found.includes("error") };
 }
