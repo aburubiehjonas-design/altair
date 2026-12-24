@@ -99,6 +99,11 @@ export interface NotificationInput {
   href?: string | null;
   /** Restaurant concerné, sinon lu dans le lien (« ?e= ») : nommé dans l'alerte quand la société en a plusieurs. */
   establishmentId?: string | null;
+  /**
+   * Personne retenue au moment d'une saisie (qui a signalé la panne, qui a demandé le devis) : prévenue seulement si elle a
+   * encore accès à ce restaurant. Les listes de `membersWith` sont déjà triées.
+   */
+  stillAt?: string;
   /** Contenu d'e-mail préparé par le module (sinon : modèle). Un modèle personnalisé par l'organisation l'emporte. */
   /** false : l'e-mail de cette notification part déjà autrement (boîte de l'organisation, liste de destinataires). */
   email?:
@@ -198,6 +203,12 @@ export async function dispatchNotification(
         isNull(schema.users.disabledAt),
         // Société suspendue ou supprimée : plus personne n'y entre, plus aucune alerte n'en part.
         organisationOuverte(schema.memberships.organizationId),
+        n.stillAt
+          ? or(
+              eq(schema.memberships.allEstablishments, true),
+              sql`exists (select 1 from ${schema.membershipEstablishments} me where me.membership_id = ${schema.memberships.id} and me.establishment_id = ${n.stillAt})`,
+            )
+          : undefined,
       ),
     );
   if (!people.length) return res;

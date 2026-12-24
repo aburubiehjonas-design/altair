@@ -339,6 +339,7 @@ export async function decideQuote(
         title: `Devis ${decision === "valide" ? "validé" : "refusé"} : ${issue.equipmentName}`,
         body: `${q.repairer} · ${amountText(q.amountHt, q.amountTtc)}${note ? ` · ${note}` : ""}`,
         establishmentId: q.establishmentId,
+        stillAt: q.establishmentId,
         href: `/maintenance/pannes/${issue.id}`,
       });
     }
