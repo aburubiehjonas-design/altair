@@ -368,7 +368,7 @@ export async function runPartnerBookingSyncs(now: Date = new Date(), dbx: DB = d
     const partner = BOOKING_PARTNERS.find((p) => p.provider === c.provider)!.code;
     const by = (c.publicConfig as { connectedBy?: string }).connectedBy;
     if (!c.establishmentId || !by) continue;
-    // Après un échec : on attend le prochain essai prévu ; suspendu après 6 échecs (reprise par une lecture manuelle).
+    // Après un échec : on attend le prochain essai prévu (une fois par jour après 6 échecs).
     if (retryPending(c, now)) continue;
     const [m] = await dbx
       .select({

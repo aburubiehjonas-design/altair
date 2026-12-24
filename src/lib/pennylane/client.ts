@@ -17,6 +17,7 @@
  *
  * ALTAIR_PENNYLANE_TRANSPORT=mock (tests, e2e, poste de développement) : aucune requête réseau, réponses fictives.
  */
+import { INJOIGNABLE } from "@/lib/integrations/health";
 import { D } from "@/lib/finance/decimal";
 import { Money } from "@/lib/finance";
 import { parseAmount, parseBankDate } from "@/lib/bank/statement";
@@ -89,7 +90,7 @@ export async function pennylaneGet(
     try {
       res = await fetcher(url, { headers: { Authorization: `Bearer ${token}`, Accept: "application/json" } });
     } catch {
-      throw new PennylaneError("Pennylane injoignable depuis le serveur ALTAIR (réseau).");
+      throw new PennylaneError("Pennylane injoignable depuis le serveur ALTAIR (réseau).", INJOIGNABLE);
     }
     if (res.status === 429 && attempt === 0) {
       await wait(Math.min(10, Number(res.headers.get("retry-after")) || 5) * 1000);

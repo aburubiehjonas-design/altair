@@ -35,7 +35,7 @@ import { addDays } from "@/lib/reservations/rules";
 import { parseCategoryLinks } from "@/lib/pennylane/categories";
 import { parseDiagnostic } from "@/lib/pennylane/diagnostic";
 import { INVOICE_FILE_MAX_BYTES, linesHaveQuantities, readInvoiceFile } from "@/lib/pennylane/invoice-file";
-import { nextSyncAfter, syncOutcome } from "@/lib/integrations/health";
+import { nextSyncAfter, pannePassagere, syncOutcome } from "@/lib/integrations/health";
 import { refreshPennylanePricesUnchecked } from "@/lib/services/finance/pennylane-prices";
 import { autoLinkInvoices } from "@/lib/services/compliance/maintenance-repairs";
 import { writeAudit } from "@/lib/services/core/audit";
@@ -765,10 +765,12 @@ export async function testPennylane(
   } catch (e) {
     const error = e instanceof PennylaneError ? e.message : "Erreur technique pendant le test.";
     if (!(e instanceof PennylaneError)) console.error("[pennylane] test", e);
-    await dbx
-      .update(schema.integrationConnections)
-      .set({ status: "error", lastError: error })
-      .where(connexionInchangee(c));
+    // Pennylane en panne une minute : la comptabilité reliée le reste (C07-052).
+    if (!(c.status === "connected" && e instanceof PennylaneError && pannePassagere(e.status)))
+      await dbx
+        .update(schema.integrationConnections)
+        .set({ status: "error", lastError: error })
+        .where(connexionInchangee(c));
     await writeAudit(dbx, {
       organizationId: ctx.organizationId,
       userId: ctx.userId,

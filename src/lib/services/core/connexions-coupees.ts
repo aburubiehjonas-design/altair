@@ -8,7 +8,7 @@ import { dispatchNotification, membersWith } from "@/lib/services/core/notificat
 
 /**
  * Connexion coupée (audit 360°, C07-048) : boîte d'envoi refusée par Gmail, caisse ou comptabilité dont la lecture automatique
- * s'est arrêtée après 6 échecs. Avant, seule la page Connexions le disait : les plannings ne partaient plus et les ventes
+ * a échoué 6 fois de suite. Avant, seule la page Connexions le disait : les plannings ne partaient plus et les ventes
  * n'arrivaient plus sans que personne soit prévenu. Passe du planificateur : un message par panne, jamais un par essai.
  */
 const TEXTE: Record<string, { title: string; body: string; href: string }> = {
@@ -19,12 +19,12 @@ const TEXTE: Record<string, { title: string; body: string; href: string }> = {
   },
   [CASHPAD_PROVIDER]: {
     title: "Caisse Cashpad : ventes plus lues",
-    body: "Six essais de suite ont échoué, ALTAIR a arrêté. Vérifiez l'accès, puis relancez la lecture.",
+    body: "Six essais de suite ont échoué. ALTAIR réessaie une fois par jour : vérifiez l'accès ou relancez la lecture.",
     href: "/ventes/caisse",
   },
   [PENNYLANE_PROVIDER]: {
     title: "Pennylane : données plus lues",
-    body: "Six essais de suite ont échoué, ALTAIR a arrêté. Vérifiez l'accès, puis relancez la lecture.",
+    body: "Six essais de suite ont échoué. ALTAIR réessaie une fois par jour : vérifiez l'accès ou relancez la lecture.",
     href: "/banque/pennylane",
   },
 };
