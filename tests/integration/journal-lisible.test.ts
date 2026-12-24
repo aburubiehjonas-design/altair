@@ -2,7 +2,12 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { db, pool } from "@/lib/db/pool";
 import { writeAudit } from "@/lib/services/core/audit";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
-import { exportAuditLogCsv, listAuditLog, parseAuditFilters } from "@/lib/services/compliance/audit-journal";
+import {
+  exportAuditLogCsv,
+  listAuditLog,
+  parseAuditFilters,
+  rowHistory,
+} from "@/lib/services/compliance/audit-journal";
 import type { AccessContext } from "@/lib/auth/permissions";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
@@ -72,6 +77,26 @@ describe("journal lisible", () => {
     expect(autres.rows.map((r) => r.action)).toContain("zz_inconnu.faire");
     expect(autres.rows.some((r) => r.action.startsWith("purchase_order"))).toBe(false);
     expect(parseAuditFilters({ module: "n'importe quoi" }).module).toBeNull();
+  });
+
+  it("dates à l'envers : remises dans l'ordre ; la ligne « modifié par » d'une fiche nomme l'assistance (C07-032)", async () => {
+    expect(parseAuditFilters({ du: "2026-12-20", au: "2026-12-01" })).toMatchObject({
+      from: "2026-12-01",
+      to: "2026-12-20",
+    });
+    const D = await makeTenant("Journal assistance");
+    const id = crypto.randomUUID();
+    await db.transaction((tx) =>
+      writeAudit(tx, {
+        organizationId: D.org.id,
+        userId: D.userId,
+        action: "supplier.update",
+        entityType: "supplier",
+        entityId: id,
+        source: "assistance",
+      }),
+    );
+    expect((await rowHistory(D.ctx, "supplier", id))!.last!.who).toMatch(/^Équipe ALTAIR \(pour /);
   });
 
   it("directeur limité à un établissement : seulement ses événements, même filtrés par module", async () => {

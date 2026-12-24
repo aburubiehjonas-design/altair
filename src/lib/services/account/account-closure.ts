@@ -57,10 +57,19 @@ export async function requestAccountClosure(
     throw new AccountClosureError(`Pour confirmer, retapez exactement le nom du compte : « ${org.name} ».`);
   await assertRecentExport(org.id, dbx);
   await dbx.transaction(async (tx) => {
-    await tx
+    const [done] = await tx
       .update(schema.organizations)
       .set({ closureRequestedAt: now, closureRequestedBy: ctx.userId })
-      .where(and(eq(schema.organizations.id, org.id), isNull(schema.organizations.closureRequestedAt)));
+      .where(
+        and(
+          eq(schema.organizations.id, org.id),
+          isNull(schema.organizations.closureRequestedAt),
+          isNull(schema.organizations.deletedAt),
+        ),
+      )
+      .returning({ id: schema.organizations.id });
+    // Deux envois en même temps : un seul programme la fermeture et l'écrit au journal (C07-031).
+    if (!done) throw new AccountClosureError("Fermeture déjà demandée : rechargez la page.");
     await writeAudit(tx, {
       organizationId: org.id,
       userId: ctx.userId,
@@ -79,10 +88,19 @@ export async function cancelAccountClosure(ctx: AccessContext, dbx: DB = default
   const requestedAt = org.closureRequestedAt;
   if (!requestedAt) return { cancelled: false };
   await dbx.transaction(async (tx) => {
-    await tx
+    const [done] = await tx
       .update(schema.organizations)
       .set({ closureRequestedAt: null, closureRequestedBy: null })
-      .where(eq(schema.organizations.id, org.id));
+      .where(
+        and(
+          eq(schema.organizations.id, org.id),
+          isNotNull(schema.organizations.closureRequestedAt),
+          isNull(schema.organizations.deletedAt),
+        ),
+      )
+      .returning({ id: schema.organizations.id });
+    // L'effacement est passé pendant la demande : ne jamais annoncer « votre compte reste ouvert » (C07-031).
+    if (!done) throw new AccountClosureError("Rien à annuler : rechargez la page pour voir l'état du compte.");
     await writeAudit(tx, {
       organizationId: org.id,
       userId: ctx.userId,
