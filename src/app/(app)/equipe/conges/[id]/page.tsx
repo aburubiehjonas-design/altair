@@ -363,11 +363,21 @@ export default async function LeaveDetailPage({ params }: { params: Promise<{ id
                 </Select>
               </div>
               <div>
-                <Label htmlFor="pb-p">Solde N-1 (jours)</Label>
+                <Label
+                  htmlFor="pb-p"
+                  aide="La ligne « CP N-1 » du bulletin de paie : les congés déjà gagnés et pas encore pris."
+                >
+                  Solde N-1 (jours)
+                </Label>
                 <Input id="pb-p" name="balancePrev" inputMode="decimal" placeholder="12,5" required />
               </div>
               <div>
-                <Label htmlFor="pb-c">Solde N (jours)</Label>
+                <Label
+                  htmlFor="pb-c"
+                  aide="La ligne « CP N » du bulletin de paie : les congés que le salarié est en train de gagner."
+                >
+                  Solde N (jours)
+                </Label>
                 <Input id="pb-c" name="balanceCur" inputMode="decimal" placeholder="10" required />
               </div>
             </ActionForm>
@@ -382,7 +392,12 @@ export default async function LeaveDetailPage({ params }: { params: Promise<{ id
             className="grid gap-3 sm:grid-cols-4 sm:items-end"
           >
             <div>
-              <Label htmlFor="adj-c">Compteur</Label>
+              <Label
+                htmlFor="adj-c"
+                aide="Le solde à corriger. « N-1 » : les congés déjà gagnés, à prendre maintenant. « N » : ceux que le salarié est en train de gagner."
+              >
+                Compteur
+              </Label>
               <Select id="adj-c" name="counter" defaultValue="cp_n1">
                 {ADJUSTMENT_COUNTERS.map((c) => (
                   <option key={c.code} value={c.code}>

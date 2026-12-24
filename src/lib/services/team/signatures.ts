@@ -28,7 +28,7 @@ import {
 import { assertNotAssistance } from "@/lib/services/core/assistance-guard";
 import { writeAudit } from "@/lib/services/core/audit";
 import { unSeulGeste } from "@/lib/services/core/double-geste";
-import { dispatchNotification, membersWith } from "@/lib/services/core/notification-center";
+import { dispatchNotification, membersWith, settleNotifications } from "@/lib/services/core/notification-center";
 import { hashToken } from "@/lib/services/core/auth";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { generateHrDocument, type DocOptions } from "@/lib/services/team/hr-documents";
@@ -468,7 +468,11 @@ export async function runSignatureReminders(
         const cfg = await teamMailConfig(r.organizationId, dbx);
         if (!cfg) return;
         const [e] = await dbx
-          .select({ firstName: schema.employees.firstName, email: schema.employees.email })
+          .select({
+            firstName: schema.employees.firstName,
+            email: schema.employees.email,
+            userId: schema.employees.userId,
+          })
           .from(schema.employees)
           .where(eq(schema.employees.id, r.employeeId));
         const to = currentEmail(e?.email);
@@ -509,6 +513,25 @@ export async function runSignatureReminders(
             { kind: "signature_relance", to, ...m, signatureRequestId: r.id },
             cfg,
           );
+          // La demande prévenait aussi le téléphone, la relance non : un salarié qui ne lit pas ses e-mails n'était pas relancé.
+          if (e?.userId) {
+            const title = `Document à signer : ${HR_DOC_LABELS[r.kind as HrDocKind] ?? r.title}`;
+            const href = "/mon-planning/documents";
+            await settleNotifications(tx, r.organizationId, {
+              kinds: ["document_a_signer"],
+              title,
+              href,
+              userIds: [e.userId],
+            });
+            await dispatchNotification(tx, r.organizationId, [e.userId], {
+              category: "documents_rh",
+              kind: "document_a_signer",
+              title,
+              body: "Rappel : il attend toujours votre signature dans Mon planning › Documents.",
+              href,
+              email: false,
+            });
+          }
           await writeAudit(tx, {
             organizationId: r.organizationId,
             userId: null,

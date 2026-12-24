@@ -238,7 +238,8 @@ describe("grilles qui se remplissent seules", () => {
 describe("volets ouverts au téléphone", () => {
   const de = (fin: string) => tsx.find(({ f }) => f.endsWith(fin))!.code;
   it("la bulle « ? » et le menu Mon compte sont ramenés dans l'écran à l'ouverture", () => {
-    expect(de("ui/hint.tsx")).toMatch(/ref=\{placerVolet\}\s+role="tooltip"/);
+    expect(de("ui/bulle.tsx")).toMatch(/ref=\{poser\}\s+role="tooltip"/);
+    expect(de("ui/bulle.tsx")).toMatch(/placerVolet\(bulle\)/);
     expect(de("shell/account-menu.tsx")).toMatch(/ref=\{placerVolet\}\s+role="menu"/);
   });
   it("un volet ouvert avant que la page soit active est replacé lui aussi", () => {

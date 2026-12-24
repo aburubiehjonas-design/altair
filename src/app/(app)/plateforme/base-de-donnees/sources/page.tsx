@@ -1,24 +1,17 @@
 import { notFound } from "next/navigation";
 import { requirePage } from "@/lib/auth/session";
+import { CONNECTORS } from "@/lib/integrations/registry";
 import { isPlatformAdmin } from "@/lib/services/platform/platform";
 import { dbSources } from "@/lib/services/platform/db-explorer";
 import { Badge, Card, CardTitle, EmptyState, tableClass } from "@/components/ui/primitives";
 import { dateTimeFr } from "../../tabs";
-import { READ_ONLY_NOTE, num } from "../format";
+import { CHANNEL, READ_ONLY_NOTE, num } from "../format";
 import { pluriel } from "@/lib/format/pluriel";
 import { platformMetadata } from "@/app/(app)/plateforme/metadata";
 
 export const generateMetadata = platformMetadata("Administration ALTAIR · Sources des données");
 export const dynamic = "force-dynamic";
 
-const CHANNEL: Record<string, string> = {
-  web: "Site (saisie ou clic)",
-  systeme: "Automatique (planificateur, synchronisations)",
-  assistance: "Assistance ALTAIR",
-  tablette: "Tablette",
-  api: "API",
-  import: "Import",
-};
 const OUTCOME: Record<string, ["success" | "warning" | "danger", string]> = {
   success: ["success", "Tout lu"],
   partial: ["warning", "En partie"],
@@ -64,7 +57,9 @@ export default async function DatabaseSourcesPage() {
                     const o = c.last ? OUTCOME[c.last.outcome] : undefined;
                     return (
                       <tr key={c.provider}>
-                        <td className="font-medium">{c.provider}</td>
+                        <td className="font-medium">
+                          {CONNECTORS.find((x) => x.provider === c.provider)?.name ?? c.provider}
+                        </td>
                         <td className="text-right tabular-nums">{num(c.orgs)}</td>
                         <td className="text-right tabular-nums">{num(c.connected)}</td>
                         <td className="text-right tabular-nums">
@@ -97,7 +92,7 @@ export default async function DatabaseSourcesPage() {
                   {CHANNEL[c.source ?? ""] ?? c.source ?? "Non précisé (anciennes lignes)"}
                 </p>
                 <p className="text-sm text-muted">
-                  {num(c.n)} écritures ({total ? Math.round((c.n / total) * 100) : 0} %) ·{" "}
+                  {pluriel(num(c.n), "écriture")} ({total ? Math.round((c.n / total) * 100) : 0} %) ·{" "}
                   {pluriel(num(c.orgs), "organisation")}
                 </p>
               </li>

@@ -5,6 +5,13 @@
 
 **24/12/2026 (v0.1259)** : Achats (audit 360°, tours 13 et 14) : contrôle des livraisons et des factures plus juste, fiches techniques, import et pertes plus fiables.
 **24/12/2026 (v0.1262)** : HACCP, audit 360°, tour 16 : allergènes toujours écrits sur les étiquettes, date dépassée signalée, salariés prêtés et homonymes sur la tablette.
+**24/12/2026 (v0.1266)** : Google : un texte commencé pour un restaurant ne suit plus vers un autre, carte d'avis complétée par la fiche Google.
+**24/12/2026 (v0.1269)** : Coûts et devis des pannes (audit 360°, chantier 06, tour 18) : entretien facturé compté une seule fois, factures Pennylane suivies, devis mal saisi retiré.
+
+**24/12/2026 (v0.1295)** : Pannes et rappels de sécurité (audit 360°, chantier 06, tour 17) : date de réparation juste, panne oubliée rappelée, chaque rappel à la bonne personne.
+**24/12/2026 (v0.1273)** : Aide, audit 360°, tour 19 : cases difficiles des fiches expliquées.
+
+**24/12/2026 (v0.1270)** : Aide, audit 360°, tour 18 : une trentaine de cases difficiles expliquées par un « ? ».
 
 **24/12/2026 (v0.1221)** : Google : lien de réservation toujours à jour dans les actualités, réglages à plusieurs sans écrasement, fiche refusée dite « En erreur » dans Connexions.
 
@@ -12,9 +19,6 @@
 
 **24/12/2026 (v0.1226)** : Aide, audit 360°, tour 16 : une phrase simple sous chaque grand chiffre.
 
-**24/12/2026 (v0.1237)** : Aide, audit 360°, tour 15 : une page vide dit quoi faire, 3 guides, une quarantaine de questions comprises en plus.
-
-**24/12/2026 (v0.1236)** : Aide, audit 360°, tour 14 : mots simples à la place du jargon, 14 mots au lexique.
 **24/12/2026 (v0.1228)** : Équipements et DUERP (audit 360°, chantier 06, tour 14) : périodicité prise en compte tout de suite, équipement renommé ou retiré, risque retiré par erreur remis.
 **24/12/2026 (v0.1233)** : HACCP, audit 360°, tour 15 : produits à jeter visibles sur la tablette, réponse aux rappels validée en un appui, non-conformités qui ouvrent le bon registre.
 **24/12/2026 (v0.1236)** : Réparations (audit 360°, chantier 06, tour 15) : page des coûts de l'année, avoir jamais pris pour une facture, facture jamais rattachée au hasard entre deux pannes.
@@ -51,11 +55,6 @@
 **24/12/2026 (v0.1214)** : Aide, audit 360°, tour 12 : explications au survol lisibles au doigt, 9 guides.
 **24/12/2026 (v0.1203)** : listes déroulantes (audit 360°, chantier 06, tour 12) : le choix enregistré reste affiché dans tous les formulaires.
 
-
-
-
-**24/12/2026 (v0.1181)** : HACCP, audit 360°, tour 13 : dates limites des produits ouverts depuis longtemps, résumé du lundi juste, Suivi et dossier avec les mêmes règles.
-
 **24/12/2026 (v0.1161.1)** : HACCP, audit 360°, tour 12 : traces sur la petite étiquette, lots de rappel lisibles en entier, réimpression directe de 100 étiquettes.
 **24/12/2026 (v0.1175)** : Pannes (audit 360°, chantier 06, tour 10) : devis validé qui peut être abandonné, facture de réparation oubliée rappelée.
 **24/12/2026 (v0.1176)** : Sécurité (audit 360°, chantier 13, tour 13) : un compte suspendu ou supprimé n'a plus de lien public actif, de lecture automatique ni d'alerte.
@@ -77,6 +76,8 @@
 **24/12/2026 (v0.1145)** : appli Pointeuse, tour 10 : l'émargement nomme les refus et garde la saisie.
 
 **24/12/2026 (v0.1242)** : appli Planning (Mon espace) : semaine lisible sur tablette, postes à pourvoir dans la vue Jour de l'équipe, lien des documents à signer, petit téléphone.
+
+**24/12/2026 (v0.1267)** : appli Planning (Mon espace) : pointage sans réseau ni position refusé tout de suite, demande d'absence lisible sur tablette, exemplaire signé jamais retirable.
 
 **24/12/2026 (v0.1197)** : appli Planning (Mon espace) : un document envoyé par erreur se retire pendant 24 heures, message sans réseau sur les anciens iPhone.
 
@@ -111,7 +112,6 @@
 **24/12/2026 (v0.1159)** : Sécurité (audit 360°, chantier 13, tour 11) : motif de départ réservé à ceux qui gèrent les dossiers, messages d'erreur sans texte technique, changement de clé de chiffrement complet.
 
 **24/12/2026 (v0.1152)** : Sécurité (audit 360°, chantier 13, tour 10) : assistance ALTAIR mieux encadrée, liens personnels effacés des e-mails envoyés.
-
 
 **24/12/2026 (v0.1091)** : HACCP, audit 360°, tour 9 : relevés, huiles et refroidissement saisis sans réseau jamais perdus.
 **24/12/2026 (v0.1095)** : Aide, audit 360°, lot 9 : 48 explications réécrites simplement, phrase d'introduction lisible en entier au téléphone.

@@ -4,7 +4,7 @@
  * Coûts en Decimal (jamais de flottant) ; une intervention ne se modifie pas, elle s'annule avec un motif.
  */
 import { typedNumber } from "@/lib/format/nombre-saisi";
-import { and, asc, desc, eq, inArray, isNotNull, isNull, ne, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, ne, or, sql, type SQL } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { PermissionDeniedError, assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
@@ -174,6 +174,27 @@ export async function saveEquipmentDetails(
   });
 }
 
+/**
+ * Visite chiffrée dont la facture est déjà comptée (la facture fait foi). Panne : dès qu'elle a sa facture. Entretien : la
+ * facture déposée sur l'équipement avec le même numéro, ou le même montant HT de 7 jours avant à 60 jours après. Une facture
+ * ne remplace qu'une visite, la plus proche : deux passages au même prix restent deux dépenses (C06-095).
+ */
+export const billedVisit = (iv: SQL) => sql`(
+  (${iv}.issue_id IS NOT NULL AND EXISTS (
+    SELECT 1 FROM maintenance_invoices mi WHERE mi.issue_id = ${iv}.issue_id AND mi.cancelled_at IS NULL))
+  OR (${iv}.issue_id IS NULL AND EXISTS (
+    SELECT 1 FROM maintenance_invoices mi
+    WHERE mi.equipment_id = ${iv}.equipment_id AND mi.issue_id IS NULL AND mi.cancelled_at IS NULL
+      AND ${iv}.id = (
+        SELECT v.id FROM maintenance_interventions v
+        WHERE v.equipment_id = mi.equipment_id AND v.issue_id IS NULL AND v.cancelled_at IS NULL AND v.cost_ht IS NOT NULL
+          AND (lower(trim(v.invoice_ref)) = lower(trim(mi.invoice_number))
+            OR (v.cost_ht = mi.amount_ht AND mi.invoice_date BETWEEN v.performed_on - 7 AND v.performed_on + 60))
+        ORDER BY (lower(trim(v.invoice_ref)) = lower(trim(mi.invoice_number))) IS TRUE DESC,
+          abs(mi.invoice_date - v.performed_on), v.created_at
+        LIMIT 1)))
+)`;
+
 /** Registre : équipements avec pannes ouvertes, dernière intervention et prochaine échéance d'entretien. */
 export async function equipmentRegister(
   ctx: AccessContext,
@@ -227,7 +248,7 @@ export async function equipmentRegister(
           ids.map((x) => sql`${x}::uuid`),
           sql`, `,
         )}) AND cancelled_at IS NULL AND performed_on BETWEEN ${from}::date AND ${today}::date
-          AND (issue_id IS NULL OR NOT EXISTS (SELECT 1 FROM maintenance_invoices mi WHERE mi.issue_id = iv.issue_id AND mi.cancelled_at IS NULL))
+          AND NOT ${billedVisit(sql`iv`)}
         UNION ALL
         SELECT equipment_id, amount_ht AS cost, kind = 'reparation' AS repair FROM maintenance_invoices
         WHERE equipment_id IN (${sql.join(
@@ -428,14 +449,16 @@ async function tellIssue(
   ctx: AccessContext,
   issue: { id: string; title: string; severity: IssueSeverity },
   equipment: { name: string; establishmentId: string },
-  how: "signalée" | "corrigée",
+  how: "signalée" | "corrigée" | "rouverte",
+  /** Personne déjà prévenue autrement (l'auteur du signalement, quand la panne est rouverte). */
+  told?: string,
 ) {
   const to = [
     ...new Set([
       ...(await membersWith(tx, ctx.organizationId, "maintenance.manage", equipment.establishmentId, ctx.userId)),
       ...(await membersWith(tx, ctx.organizationId, "maintenance.approve", equipment.establishmentId, ctx.userId)),
     ]),
-  ];
+  ].filter((u) => u !== told);
   if (!to.length) return;
   const [me] = await tx
     .select({ name: schema.users.displayName })
@@ -647,15 +670,24 @@ async function markRepaired(
   ctx: AccessContext,
   issue: { id: string; status: string; equipmentName: string },
   resolution: string,
-  interventionId?: string,
+  visit?: { id: string; performedOn: string },
 ) {
   const p = schema.maintenanceIssues;
+  // Visite notée après coup : la panne est réparée le jour de la visite, pas le jour de la saisie (C06-089).
+  const now = new Date();
+  const day = visit && visit.performedOn < parisDay(now) ? new Date(`${visit.performedOn}T12:00:00Z`) : now;
   const [row] = await tx
     .update(p)
-    .set({ status: "resolu", resolution, resolvedAt: new Date(), resolvedBy: ctx.userId })
+    .set({
+      status: "resolu",
+      resolution,
+      // Jamais avant le signalement : une panne peut être saisie après la visite.
+      resolvedAt: sql`greatest(${day.toISOString()}::timestamptz, ${p.reportedAt})`,
+      resolvedBy: ctx.userId,
+    })
     .where(and(eq(p.id, issue.id), ne(p.status, "resolu")))
     .returning({ by: p.reportedBy, establishmentId: p.establishmentId });
-  if (!row) return;
+  if (!row) return false;
   await writeAudit(tx, {
     organizationId: ctx.organizationId,
     userId: ctx.userId,
@@ -663,7 +695,7 @@ async function markRepaired(
     entityType: "maintenance_issue",
     entityId: issue.id,
     before: { status: issue.status },
-    after: { status: "resolu", resolution, ...(interventionId ? { interventionId } : {}) },
+    after: { status: "resolu", resolution, ...(visit ? { interventionId: visit.id } : {}) },
   });
   await settleNotifications(tx, ctx.organizationId, {
     kinds: ["panne_signalee", "petite_panne", "devis_a_valider"],
@@ -679,6 +711,7 @@ async function markRepaired(
       stillAt: row.establishmentId,
       href: `/maintenance/pannes/${issue.id}`,
     });
+  return true;
 }
 
 /** La personne qui a signalé avait reçu « Panne réparée » : elle apprend aussi que la panne est revenue (C06-044). */
@@ -702,9 +735,16 @@ async function tellReopened(
 
 /**
  * Réparation saisie par erreur puis annulée : la panne qu'elle avait close repasse « prise en charge ». Elle reste réparée si
- * la réparation vient d'ailleurs (suivi, autre intervention) ou si une autre intervention sur cette panne compte toujours.
+ * la réparation vient d'ailleurs (suivi, autre intervention) ou si une autre intervention a été notée après elle (doublon).
+ * Une visite notée avant n'avait pas réparé la panne : elle ne la garde pas close (C06-088).
  */
-async function reopenIfRepairedBy(tx: Tx, ctx: AccessContext, interventionId: string, issueId: string, why: string) {
+async function reopenIfRepairedBy(
+  tx: Tx,
+  ctx: AccessContext,
+  { id: interventionId, createdAt }: { id: string; createdAt: Date },
+  issueId: string,
+  why: string,
+) {
   const p = schema.maintenanceIssues,
     i = schema.maintenanceInterventions,
     J = schema.auditLog;
@@ -725,7 +765,14 @@ async function reopenIfRepairedBy(tx: Tx, ctx: AccessContext, interventionId: st
   const [other] = await tx
     .select({ id: i.id })
     .from(i)
-    .where(and(eq(i.issueId, issueId), eq(i.organizationId, ctx.organizationId), isNull(i.cancelledAt)))
+    .where(
+      and(
+        eq(i.issueId, issueId),
+        eq(i.organizationId, ctx.organizationId),
+        isNull(i.cancelledAt),
+        gte(i.createdAt, createdAt),
+      ),
+    )
     .limit(1);
   if (other) return false;
   const [row] = await tx
@@ -763,8 +810,10 @@ export async function setIssueStatus(
   if (status === "resolu" && !resolution) throw new MaintenanceError("Indiquez ce qui a été fait pour réparer.");
   return dbx.transaction(async (tx) => {
     if (status === "resolu") {
-      await markRepaired(tx, ctx, before, resolution!);
-      return { id: before.id, status };
+      if (await markRepaired(tx, ctx, before, resolution!)) return { id: before.id, status };
+      // Une autre personne l'a close entre-temps : son texte reste, et celui qui vient d'être écrit n'est pas dit « enregistré ».
+      const { resolution: kept } = await getIssue(ctx, before.id, tx as unknown as DB);
+      return { id: before.id, status, ...(kept === resolution ? {} : { kept }) };
     }
     // Page restée ouverte : « Prendre en charge » ne rouvre pas une panne réparée entre-temps, « Rouvrir » n'annule pas une prise en charge.
     const p = schema.maintenanceIssues;
@@ -790,7 +839,18 @@ export async function setIssueStatus(
       before: { status: before.status },
       after: { status, resolution: null },
     });
-    if (status === "ouvert") await tellReopened(tx, ctx, before, before.title);
+    if (status === "ouvert") {
+      await tellReopened(tx, ctx, before, before.title);
+      // Leur alerte s'était éteinte avec la réparation : les autres responsables apprennent que la panne est revenue (C06-090).
+      await tellIssue(
+        tx,
+        ctx,
+        { id: before.id, title: before.title, severity: before.severity as IssueSeverity },
+        { name: before.equipmentName, establishmentId: before.establishmentId },
+        "rouverte",
+        before.reportedBy,
+      );
+    }
     return row!;
   });
 }
@@ -872,7 +932,7 @@ export async function recordIntervention(
         after: row,
       });
     // Renvoyée en cochant « panne réparée » ou un contrôle (C12-034) : la visite existe, ce qui manque est ajouté.
-    if (issue && d.resolveIssue) await markRepaired(tx, ctx, issue, d.description, row!.id);
+    if (issue && d.resolveIssue) await markRepaired(tx, ctx, issue, d.description, row!);
     else if (issue) await takeCharge(tx, ctx, issue.id, row!.id);
     const observations = `${e.name} : ${d.description}`.slice(0, 2000);
     if (d.registerTopic && !(deja && (await auRegistre(tx, ctx, row!, d.registerTopic, observations))))
@@ -958,7 +1018,7 @@ export async function cancelIntervention(ctx: AccessContext, id: string, reason:
   if (!isUuid(id)) throw new MaintenanceError("Intervention introuvable.", { code: "introuvable" });
   const i = schema.maintenanceInterventions;
   const [r] = await dbx
-    .select({ establishmentId: i.establishmentId, issueId: i.issueId })
+    .select({ id: i.id, createdAt: i.createdAt, establishmentId: i.establishmentId, issueId: i.issueId })
     .from(i)
     .where(and(eq(i.id, id), eq(i.organizationId, ctx.organizationId)));
   if (!r) throw new MaintenanceError("Intervention introuvable.", { code: "introuvable" });
@@ -994,7 +1054,7 @@ export async function cancelIntervention(ctx: AccessContext, id: string, reason:
         before: { cancelledAt: null },
         after: { reason: why, interventionId: id },
       });
-    return { reopened: r.issueId ? await reopenIfRepairedBy(tx, ctx, id, r.issueId, why) : false };
+    return { reopened: r.issueId ? await reopenIfRepairedBy(tx, ctx, r, r.issueId, why) : false };
   });
 }
 

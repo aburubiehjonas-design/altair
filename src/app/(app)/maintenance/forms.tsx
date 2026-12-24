@@ -11,6 +11,7 @@ import {
   detachInvoiceAction,
   recordInterventionAction,
   releaseQuoteAction,
+  withdrawQuoteAction,
   reportIssueAction,
   setIssueStatusAction,
 } from "./actions";
@@ -582,9 +583,12 @@ export function DecideQuoteForm({ id }: { id: string }) {
   );
 }
 
-/** Devis validé par erreur, réparateur qui renonce, ou aucune facture à attendre (direction). */
-export function ReleaseQuoteForm({ id, repaired }: { id: string; repaired: boolean }) {
-  const [s, action, pending] = useActionState(sansCoupure(releaseQuoteAction), idle);
+/**
+ * Devis validé par erreur, réparateur qui renonce, ou aucune facture à attendre (direction). `withdraw` : devis mal saisi, pas
+ * encore décidé, retiré par qui suit la panne.
+ */
+export function ReleaseQuoteForm({ id, repaired, withdraw }: { id: string; repaired?: boolean; withdraw?: boolean }) {
+  const [s, action, pending] = useActionState(sansCoupure(withdraw ? withdrawQuoteAction : releaseQuoteAction), idle);
   const actionSubmit = useKeptSubmit(s, action);
   const [open, setOpen] = useState(false);
   if (!open)
@@ -594,7 +598,7 @@ export function ReleaseQuoteForm({ id, repaired }: { id: string; repaired: boole
         onClick={() => setOpen(true)}
         className="min-h-11 text-xs font-medium text-muted hover:text-danger lg:min-h-8"
       >
-        {repaired ? "Aucune facture à attendre" : "Ce devis ne tient plus"}
+        {withdraw ? "Retirer ce devis" : repaired ? "Aucune facture à attendre" : "Ce devis ne tient plus"}
       </button>
     );
   return (
@@ -609,11 +613,13 @@ export function ReleaseQuoteForm({ id, repaired }: { id: string; repaired: boole
         required
         minLength={3}
         maxLength={500}
-        placeholder={repaired ? "Ex. pris sous garantie" : "Ex. le réparateur ne vient plus"}
+        placeholder={
+          withdraw ? "Ex. mauvais montant" : repaired ? "Ex. pris sous garantie" : "Ex. le réparateur ne vient plus"
+        }
       />
       <div className="flex flex-wrap gap-2">
         <Button type="submit" variant="danger" disabled={pending}>
-          Abandonner ce devis
+          {withdraw ? "Retirer ce devis" : "Abandonner ce devis"}
         </Button>
         <Button type="button" variant="ghost" onClick={() => setOpen(false)}>
           Annuler

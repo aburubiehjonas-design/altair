@@ -175,7 +175,12 @@ export async function DeductionsCard({
             <Input id="d-to" name="monthTo" type="month" />
           </div>
           <div>
-            <Label htmlFor="d-cred">Créancier (saisie)</Label>
+            <Label
+              htmlFor="d-cred"
+              aide="Pour une saisie sur salaire : à qui l'argent doit être versé. Le nom est sur le courrier reçu. Vide pour un acompte."
+            >
+              Créancier (saisie)
+            </Label>
             <Input id="d-cred" name="creditor" maxLength={160} placeholder="Ex. Trésor public" />
           </div>
           <div>

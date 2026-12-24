@@ -16,8 +16,12 @@ export function CancelInvoiceForm({ id }: { id: string }) {
     <form action={a} onSubmit={aSubmit} className="space-y-3">
       <input type="hidden" name="id" value={id} />
       <div>
-        <Label htmlFor="c-reason" required>
-          Motif (conservé dans le journal d&apos;audit)
+        <Label
+          htmlFor="c-reason"
+          required
+          aide="La raison de l'annulation. Elle reste visible dans le journal, avec votre nom et la date."
+        >
+          Pourquoi annuler cette pièce ?
         </Label>
         <Input id="c-reason" name="reason" required minLength={3} placeholder="Ex. erreur de quantité ligne 2" />
       </div>

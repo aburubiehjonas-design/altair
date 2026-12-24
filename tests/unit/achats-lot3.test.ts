@@ -68,6 +68,9 @@ describe("Notifications Achats", () => {
     expect(deliveryMessage("du_jour", "Bistrot", [{ supplier: "Metro", expectedDate: "2026-12-21" }]).title).toBe(
       "Livraison attendue aujourd'hui à Bistrot : Metro",
     );
+    expect(deliveryMessage("en_retard", "Le Port", [{ supplier: "Metro", expectedDate: "2026-12-21" }]).title).toBe(
+      "Livraison en retard au Port : Metro",
+    );
     const late = deliveryMessage("en_retard", "Bistrot", [
       { supplier: "Metro", expectedDate: "2026-12-20" },
       { supplier: "Primeur", expectedDate: "2026-12-19" },

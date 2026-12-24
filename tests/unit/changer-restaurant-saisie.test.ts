@@ -1,0 +1,20 @@
+/**
+ * Boutons « restaurant » des pages (audit 360°, chantier 21, tour 17) : le changement ne recharge pas la page. Sans clé, un
+ * texte commencé pour un restaurant restait à l'écran de l'autre et pouvait y être enregistré.
+ */
+import { readFileSync, readdirSync } from "node:fs";
+import { join } from "node:path";
+import { expect, it } from "vitest";
+
+const pages = (dir: string): string[] =>
+  readdirSync(dir, { withFileTypes: true }).flatMap((d) =>
+    d.isDirectory() ? pages(join(dir, d.name)) : d.name === "page.tsx" ? [join(dir, d.name)] : [],
+  );
+
+it("une page qui change de restaurant par un lien repart de zéro pour chaque restaurant", () => {
+  const withLinks = pages("src/app/(app)").filter((p) =>
+    /<nav aria-label="Établissement"/.test(readFileSync(p, "utf8")),
+  );
+  expect(withLinks.length).toBeGreaterThanOrEqual(8);
+  expect(withLinks.filter((p) => !readFileSync(p, "utf8").includes("<Fragment key={est.id}>"))).toEqual([]);
+});
