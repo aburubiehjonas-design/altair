@@ -41,8 +41,13 @@ export async function runPdfTool(
     throw new PdfEngineError(
       tool.minFiles > 1 ? `Choisissez au moins ${tool.minFiles} fichiers.` : "Choisissez un fichier.",
     );
-  if (inputs.length > Math.min(tool.maxFiles, PDF_MAX_FILES))
-    throw new PdfEngineError(`${pluriel(Math.min(tool.maxFiles, PDF_MAX_FILES), "fichier")} au plus pour cet outil.`);
+  const most = Math.min(tool.maxFiles + (tool.extraImages ?? 0), PDF_MAX_FILES);
+  if (inputs.length > most)
+    throw new PdfEngineError(
+      tool.extraImages
+        ? `${pluriel(tool.extraImages, "image")} au plus.`
+        : `${pluriel(most, "fichier")} au plus pour cet outil.`,
+    );
   const total = inputs.reduce((s, f) => s + f.bytes.length, 0);
   if (total > PDF_MAX_TOTAL_BYTES)
     throw new PdfEngineError(`${frBytes(total)} au total, ${frBytes(PDF_MAX_TOTAL_BYTES)} au plus.`);
@@ -56,7 +61,7 @@ export async function runPdfTool(
       const rejected = run.outputs
         .filter((o) => qcVerdict(o.checks) === "echec")
         .map((o) => ({ name: o.name, checks: o.checks }));
-      const stored = kept.length ? await storeResults(owner, kept) : null;
+      const stored = kept.length ? await storeResults(owner, kept, toolId) : null;
       const all = [...kept.flatMap((o) => o.checks), ...rejected.flatMap((r) => r.checks)];
       return {
         tool: toolId,

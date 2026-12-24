@@ -1,4 +1,5 @@
 "use server";
+import { uneSeuleFois } from "@/lib/web/une-seule-fois";
 import { revalidatePath } from "next/cache";
 import { requirePage } from "@/lib/auth/session";
 import {
@@ -46,22 +47,24 @@ export async function saveLabContractAction(_p: FormState, f: FormData): Promise
 export async function recordLabVisitAction(_p: FormState, f: FormData): Promise<FormState> {
   f = asForm(f);
   const s = await requirePage("haccp.record");
-  try {
-    const v = await recordLabVisit(s.ctx, {
-      establishmentId: str(f, "establishmentId"),
-      visitOn: str(f, "visitOn"),
-      technicianName: str(f, "technicianName"),
-      samples: str(f, "samples"),
-      result: str(f, "result") as "en_attente",
-      resultNote: str(f, "resultNote"),
-    });
-    const docs = await docsOf(f);
-    if (docs.length) await addLabDocuments(s.ctx, "rapport", v.id, docs);
-  } catch (e) {
-    return toHygieneError(e);
-  }
-  revalidatePath("/haccp/laboratoire");
-  return { status: "success", message: "Passage enregistré." };
+  return uneSeuleFois(f, s.ctx.userId, async () => {
+    try {
+      const v = await recordLabVisit(s.ctx, {
+        establishmentId: str(f, "establishmentId"),
+        visitOn: str(f, "visitOn"),
+        technicianName: str(f, "technicianName"),
+        samples: str(f, "samples"),
+        result: str(f, "result") as "en_attente",
+        resultNote: str(f, "resultNote"),
+      });
+      const docs = await docsOf(f);
+      if (docs.length) await addLabDocuments(s.ctx, "rapport", v.id, docs);
+    } catch (e) {
+      return toHygieneError(e);
+    }
+    revalidatePath("/haccp/laboratoire");
+    return { status: "success", message: "Passage enregistré." };
+  });
 }
 
 export async function setLabResultAction(_p: FormState, f: FormData): Promise<FormState> {

@@ -214,6 +214,9 @@ export default async function parcours({ browser, step, shot, owner }) {
       await pick();
       const card = p.locator("section", { hasText: "Mesure de la sonde « Sonde e2e »" });
       // v0.611 (HX-01) : mesure choisie en un geste ; une sonde hors plage se clôt après retour dans la plage ou produits déplacés/jetés.
+      // C01-036 : seul le premier écart est déplié.
+      if (await card.getByText("Dire ce qui a été fait").isVisible())
+        await card.getByText("Dire ce qui a été fait").click();
       await card.getByText("Produits mis dans un autre froid").click();
       await card.getByLabel("En quelques mots").fill("Porte refermée, produits contrôlés à cœur (e2e)");
       await card.getByRole("button", { name: "Clore l'écart" }).click();

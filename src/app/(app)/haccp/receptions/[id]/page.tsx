@@ -4,7 +4,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requirePage } from "@/lib/auth/session";
-import { hasPermission } from "@/lib/auth/permissions";
+import { PermissionDeniedError, hasPermission } from "@/lib/auth/permissions";
 import { HaccpError, decisionLabel, getReceptionControl } from "@/lib/services/haccp/haccp";
 import { formatTemperature, receptionCategoryLabel, receptionGoodsLabel } from "@/lib/haccp/rules";
 import { Alert, Badge, Card, CardTitle, PageHeader, buttonClass, tableClass } from "@/components/ui/primitives";
@@ -30,7 +30,7 @@ export default async function ReceptionPage({
   try {
     r = await getReceptionControl(s.ctx, id);
   } catch (e) {
-    if (e instanceof HaccpError) notFound();
+    if (e instanceof HaccpError || e instanceof PermissionDeniedError) notFound();
     throw e;
   }
   const c = r.control;

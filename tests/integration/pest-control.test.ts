@@ -120,12 +120,28 @@ describe("nuisibles", () => {
       now,
     );
     await expect(
-      signVisit(token!, { technicianName: "Paul Tech", activity: "aucune", signature: pngDataUrl() }, {}, now),
+      signVisit(token!, { technicianName: "Paul Tek", activity: "aucune", signature: pngDataUrl() }, {}, now),
     ).rejects.toThrow(/plus valable/);
     expect(await publicVisitForSigning(token!, now)).toBeNull();
+    // Réponse perdue après l'écriture : la même signature renvoyée est confirmée, sans rien réécrire ; plus après 15 minutes.
+    const meme = {
+      technicianName: "Paul Tech",
+      activity: "faible" as const,
+      pests: ["rongeurs" as const],
+      findings: "Traces dans la réserve",
+      signature: pngDataUrl(),
+    };
+    expect((await signVisit(token!, meme, {}, now)).establishmentName).toBeTruthy();
+    await expect(signVisit(token!, { ...meme, technicianName: "Autre Tech" }, {}, now)).rejects.toThrow(/plus valable/);
+    await expect(signVisit(token!, meme, {}, new Date(now.getTime() + 16 * 60_000))).rejects.toThrow(/plus valable/);
+    const signatures = await db
+      .select()
+      .from(schema.auditLog)
+      .where(and(eq(schema.auditLog.action, "pest_visit.sign"), eq(schema.auditLog.entityId, visit.id)));
+    expect(signatures).toHaveLength(1);
     const [v] = await db.select().from(schema.pestControlVisits).where(eq(schema.pestControlVisits.id, visit.id));
     expect(v!.signedAt).not.toBeNull();
-    expect(v!.signTokenHash).toBeNull();
+    expect(v!.signTokenExpiresAt).toBeNull();
     expect(v!.correctiveActionId).not.toBeNull();
     const acts = await db
       .select()

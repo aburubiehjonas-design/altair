@@ -2,7 +2,8 @@
  * Teintes pâles sur les appareils restés sous iOS 15 (audit du 23/12, tour 23). Leur Safari ne connaît pas `color-mix` :
  * Tailwind y remplace « bg-danger/8 » par la couleur pleine, et le texte rouge d'une alerte disparaissait sur un fond
  * rouge. Mêmes teintes, écrites en clair (couleurs de :root dans globals.css). `tests/unit/vieux-navigateur.test.ts`
- * vérifie qu'aucune teinte utilisée dans les écrans ne manque ici.
+ * vérifie qu'aucune teinte utilisée dans les écrans ne manque ici. Fichier demandé seulement par ces appareils
+ * (`vieillesTeintesScript`, theme-toggle.tsx) : changer `?v=` là-bas à chaque modification.
  */
 @supports not (color: color-mix(in lab, red, red)) {
   [class~="bg-accent/5"] {

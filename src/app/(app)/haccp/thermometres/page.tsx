@@ -104,7 +104,7 @@ export default async function ThermometersPage({
                     <p className="mt-0.5 text-xs text-muted">{thermometerKindLabel(t.kind)}</p>
                     <p className="mt-2 text-sm">
                       {t.status === "non_fiable" ? (
-                        <span className="font-semibold text-danger">Ne pas utiliser : revérifier.</span>
+                        <span className="font-semibold text-danger">Ne pas utiliser&nbsp;: revérifier.</span>
                       ) : t.last ? (
                         <>
                           Vérifié le {fmtDateTime(t.last.at)} · <strong>{fmt(t.last.measured)}</strong>
@@ -162,16 +162,16 @@ export default async function ThermometersPage({
                         </Badge>
                       </p>
                       <p className="text-xs text-muted">
-                        {fmtDateTime(c.checkedAt)} · eau glacée : <strong className="text-fg">{fmt(c.measured)}</strong>{" "}
-                        (écart {fmt(c.deviation)}) · {c.by}
+                        {fmtDateTime(c.checkedAt)} · eau glacée&nbsp;:{" "}
+                        <strong className="text-fg">{fmt(c.measured)}</strong> (écart {fmt(c.deviation)}) · {c.by}
                       </p>
                       {c.action && (
                         <p className="text-xs">
-                          Action : {thermoActionLabel(c.action)}
+                          Action&nbsp;: {thermoActionLabel(c.action)}
                           {c.comment && ` · ${c.comment}`}
                         </p>
                       )}
-                      {c.cancelledAt && <p className="text-xs text-danger">Annulée : {c.cancelReason}</p>}
+                      {c.cancelledAt && <p className="text-xs text-danger">Annulée&nbsp;: {c.cancelReason}</p>}
                     </div>
                     {!c.cancelledAt && canManage && <CancelForm id={c.id} action={cancelThermometerCheckAction} />}
                   </li>
@@ -179,8 +179,8 @@ export default async function ThermometersPage({
               </ul>
             )}
             <p className="mt-4 text-xs text-muted">
-              Contrôle de routine, pas un étalonnage de laboratoire. Écart de plus de {THERMO_TOLERANCE} °C : inscrit
-              aux actions correctives.
+              Contrôle de routine, pas un étalonnage de laboratoire. Écart de plus de {THERMO_TOLERANCE} °C&nbsp;:
+              inscrit aux actions correctives.
             </p>
           </Card>
         </div>

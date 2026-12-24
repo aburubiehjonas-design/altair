@@ -19,6 +19,7 @@ export function ProductPicker({
   value,
   onChange,
   required,
+  initial = "",
 }: {
   id?: string;
   /** Nom lu par les lecteurs d'écran quand le champ n'a pas d'étiquette visible. */
@@ -29,8 +30,10 @@ export function ProductPicker({
   value?: string;
   onChange?: (id: string) => void;
   required?: boolean;
+  /** Produit remis après un enregistrement (fiche du produit) ; vide sinon. */
+  initial?: string;
 }) {
-  const [own, setOwn] = useState("");
+  const [own, setOwn] = useState(initial);
   const [query, setQuery] = useState("");
   const selected = value ?? own;
   const choose = (v: string) => {
@@ -47,11 +50,11 @@ export function ProductPicker({
     const form = select.current?.form;
     const clear = () => {
       setQuery("");
-      latest.current("");
+      latest.current(initial);
     };
     form?.addEventListener("reset", clear);
     return () => form?.removeEventListener("reset", clear);
-  }, []);
+  }, [initial]);
   const found = filterProducts(items, query);
   const kept = found.some((i) => i.id === selected) ? undefined : items.find((i) => i.id === selected);
   return (

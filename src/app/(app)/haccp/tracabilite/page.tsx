@@ -199,14 +199,16 @@ export default async function TracePage({
                             <Badge>annulé</Badge> {t.cancelReason}
                           </p>
                         )}
-                        <TracePhotos
-                          id={t.id}
-                          photoIds={t.photoIds}
-                          label={t.productLabel}
-                          canEdit={canRecord && !t.cancelledAt}
-                        />
+                        {t.photoIds.length > 0 && (
+                          <TracePhotos
+                            id={t.id}
+                            photoIds={t.photoIds}
+                            label={t.productLabel}
+                            canEdit={canRecord && !t.cancelledAt}
+                          />
+                        )}
                       </div>
-                      <div className="flex shrink-0 flex-col items-end gap-2">
+                      <div className="flex shrink-0 flex-col items-end gap-x-3 sm:flex-row-reverse sm:items-center">
                         {canRecord && !t.cancelledAt && t.productLabel === UNIDENTIFIED_TRACE_LABEL && (
                           <Link
                             href={`/haccp/tracabilite?e=${est.id}&completer=${t.id}`}
@@ -216,6 +218,15 @@ export default async function TracePage({
                           </Link>
                         )}
                         {canManage && !t.cancelledAt && <CancelForm id={t.id} action={cancelTraceAction} />}
+                        {/* Sans photo, le bouton « + Photo » se range à droite : la ligne perd un tiers de sa hauteur (C01-036). */}
+                        {!t.photoIds.length && (
+                          <TracePhotos
+                            id={t.id}
+                            photoIds={[]}
+                            label={t.productLabel}
+                            canEdit={canRecord && !t.cancelledAt}
+                          />
+                        )}
                       </div>
                     </li>
                   ))}

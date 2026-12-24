@@ -12,9 +12,10 @@ import { ABSENCE_PARTS, absenceLabel } from "@/lib/team/planning";
 import { LEAVE_UNITS, SICK_CARRY_MONTHS, cpDaysBetween, fmtDays, fmtRestHours, isNegative } from "@/lib/team/leave";
 import { todayParis } from "@/lib/web/scope";
 import { ActionForm } from "@/components/ui/action-form";
-import { Badge, EmptyState, Input, Label, Select } from "@/components/ui/primitives";
+import { Badge, Input, Label, Select } from "@/components/ui/primitives";
 import { LeaveCount } from "./leave-count";
 import { cancelMyRequestAction, requestMyAbsenceAction } from "../espace-actions";
+import { NotLinked } from "@/components/team/my-space/not-linked";
 
 export const metadata = { title: "Absences" };
 const day = (d: string) => d.split("-").reverse().join("/");
@@ -30,12 +31,7 @@ const card = "rounded-2xl border border-border bg-surface px-4 py-4 shadow-xs";
 export default async function MyAbsences() {
   const s = await requirePage("self.view");
   const me = await myEmployee(s.ctx);
-  if (!me)
-    return (
-      <EmptyState title="Votre compte n'est relié à aucune fiche salarié">
-        Demandez à votre responsable d&apos;ouvrir votre accès depuis votre fiche.
-      </EmptyState>
-    );
+  if (!me) return <NotLinked title="Absences" />;
   const [requests, leave] = await Promise.all([myAbsenceRequests(s.ctx), myLeaveBalance(s.ctx)]);
   const showLeave = !!leave && (leave.cp.eligible || leave.rc.enabled || leave.rc.adjustmentsMin !== 0);
   return (
@@ -56,15 +52,15 @@ export default async function MyAbsences() {
                   <dl className="mt-3 divide-y divide-border text-sm">
                     <div className="flex justify-between py-1.5">
                       <dt>Solde N-1</dt>
-                      <dd className="num font-semibold">{fmtDays(leave.cp.balancePrev)}</dd>
+                      <dd className="num whitespace-nowrap font-semibold">{fmtDays(leave.cp.balancePrev)}</dd>
                     </div>
                     <div className="flex justify-between py-1.5">
                       <dt>Solde N (en cours)</dt>
-                      <dd className="num font-semibold">{fmtDays(leave.cp.balanceCur)}</dd>
+                      <dd className="num whitespace-nowrap font-semibold">{fmtDays(leave.cp.balanceCur)}</dd>
                     </div>
                     <div className="flex justify-between py-1.5">
                       <dt>Après les congés déjà posés</dt>
-                      <dd className="num font-semibold">{fmtDays(leave.cp.projected)}</dd>
+                      <dd className="num whitespace-nowrap font-semibold">{fmtDays(leave.cp.projected)}</dd>
                     </div>
                   </dl>
                 </>

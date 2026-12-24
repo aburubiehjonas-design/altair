@@ -13,6 +13,7 @@ import { receptionCategoryLabel, receptionGoodsLabel } from "@/lib/haccp/rules";
 import { fmtDateTime } from "@/lib/format/date-heure";
 import { resolveEstablishmentScope } from "@/lib/services/core/scope";
 import { listEstablishments } from "@/lib/services/account/structure";
+import { serviceDay } from "@/lib/haccp/service-time";
 import { parseScope, todayParis } from "@/lib/web/scope";
 import { csvCell as cell, csvNum as num, EXPORT_MAX_ROWS, exportCutLine } from "@/lib/web/csv";
 
@@ -26,6 +27,7 @@ export async function GET(req: Request) {
   const scope = parseScope(
     sp,
     ests.map((e) => e.e.id),
+    { today: serviceDay(new Date()) },
   );
   const head = [
     "Date et heure",

@@ -121,6 +121,27 @@ describe("C07-005 : participations", () => {
       createHolding(A.ctx, { parentCompanyId: three, childCompanyId: h!.parentCompanyId, ownershipPct: "51" }),
     ).rejects.toThrow(/Boucle/);
   });
+  it("deux participations croisées enregistrées à la même seconde : une seule passe", async () => {
+    // Plusieurs paires à la fois : sans verrou commun, au moins une boucle s'enregistre.
+    const pairs = await Promise.all(
+      [1, 2, 3, 4].map(async (n) => [
+        (await createCompany(B.ctx, { legalName: `Mère ${n}` })).id,
+        (await createCompany(B.ctx, { legalName: `Fille ${n}` })).id,
+      ]),
+    );
+    const results = await Promise.all(
+      pairs.map(([a, b]) =>
+        Promise.allSettled([
+          createHolding(B.ctx, { parentCompanyId: a!, childCompanyId: b!, ownershipPct: "60" }),
+          createHolding(B.ctx, { parentCompanyId: b!, childCompanyId: a!, ownershipPct: "60" }),
+        ]),
+      ),
+    );
+    for (const r of results) {
+      expect(r.filter((x) => x.status === "fulfilled")).toHaveLength(1);
+      expect(String((r.find((x) => x.status === "rejected") as PromiseRejectedResult).reason)).toMatch(/Boucle/);
+    }
+  });
 });
 
 describe("C07-004 : un transfert annulé ne bloque plus une suppression", () => {

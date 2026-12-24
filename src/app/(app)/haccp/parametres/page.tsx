@@ -83,7 +83,7 @@ export default async function HaccpSettingsPage() {
               <dt className="text-muted">Établissement</dt>
               <dd>{t.device.establishmentName}</dd>
               <dt className="text-muted">Ouverture</dt>
-              <dd>Directe, sans code ; réglages depuis le compte du responsable</dd>
+              <dd>Directe, sans code&nbsp;; réglages depuis le compte du responsable</dd>
             </dl>
           </Card>
         )}

@@ -3,7 +3,7 @@
  * des tournées de relevés de l'établissement, et le rappel le jour même au responsable quand une tâche a dépassé son heure.
  * Avant ce lot, un oubli n'était signalé que le lendemain (action corrective de la passe HACCP).
  */
-import { parisDayIs } from "@/lib/db/paris-day";
+import { serviceDayIs, serviceDayOf, serviceTimeOf } from "@/lib/db/service-day";
 import { and, eq, inArray, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
@@ -12,13 +12,13 @@ import { HaccpError } from "@/lib/haccp/errors";
 import { cleaningDueNow } from "@/lib/haccp/rules";
 import { buildNowList, isHHMM, normalizeTimes, tasksToAlert, type NowTask } from "@/lib/haccp/now";
 import { addClosure, addOpenDay, type Closure } from "@/lib/haccp/opening";
-import { parisHHMM } from "@/lib/team/clock";
+import { serviceDay, serviceHHMM } from "@/lib/haccp/service-time";
 import { writeAudit } from "@/lib/services/core/audit";
 import { openOnDay } from "@/lib/services/haccp/haccp-corrective";
+import { countsAsRound } from "@/lib/db/reading-rounds";
 import { dispatchNotification, membersWith } from "@/lib/services/core/notification-center";
 import { requireEstablishment } from "@/lib/services/core/scope";
 
-const parisDay = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(d);
 const S = schema.haccpDaySettings;
 
 /** Rappel par défaut : 30 minutes après l'heure limite. */
@@ -272,7 +272,7 @@ export async function markOpenToday(
 ) {
   assertPermission(ctx, "haccp.record");
   await requireEstablishment(ctx, establishmentId, dbx);
-  const today = parisDay(now);
+  const today = serviceDay(now);
   return dbx.transaction(async (tx) => {
     const [before] = await tx.select().from(S).where(eq(S.establishmentId, establishmentId));
     // HACCP-02 : chaque jour rouvert est gardé (l'ancienne date unique était écrasée, l'historique changeait après coup).
@@ -313,8 +313,9 @@ async function computeNow(
   now: Date,
   query: string,
 ): Promise<{ open: boolean; settings: DaySettings; tasks: NowTask[]; nowHHMM: string; doneToday: number }> {
-  const today = parisDay(now),
-    nowHHMM = parisHHMM(now);
+  // Journée de service (4 h à 4 h) : à 0 h 30, l'écran montre encore la fermeture de la veille.
+  const today = serviceDay(now),
+    nowHHMM = serviceHHMM(now);
   const E = schema.equipment,
     R = schema.temperatureReadings,
     T = schema.cleaningTasks,
@@ -336,7 +337,7 @@ async function computeNow(
         perDay: E.readingsPerDay,
         since: sql<
           string | null
-        >`case when (${E.createdAt} AT TIME ZONE 'Europe/Paris')::date = ${today}::date then to_char(${E.createdAt} AT TIME ZONE 'Europe/Paris', 'HH24:MI') end`,
+        >`case when ${serviceDayOf(E.createdAt)} = ${today}::date then ${serviceTimeOf(E.createdAt)} end`,
       })
       .from(E)
       .where(
@@ -356,7 +357,8 @@ async function computeNow(
           eq(R.organizationId, organizationId),
           eq(R.establishmentId, establishmentId),
           isNull(R.cancelledAt),
-          parisDayIs(R.readAt, today),
+          serviceDayIs(R.readAt, today),
+          countsAsRound(R),
         ),
       )
       .groupBy(R.equipmentId),
@@ -370,10 +372,10 @@ async function computeNow(
         method: T.method,
         since: sql<
           string | null
-        >`case when (${T.createdAt} AT TIME ZONE 'Europe/Paris')::date = ${today}::date then to_char(${T.createdAt} AT TIME ZONE 'Europe/Paris', 'HH24:MI') end`,
+        >`case when ${serviceDayOf(T.createdAt)} = ${today}::date then ${serviceTimeOf(T.createdAt)} end`,
         lastAt: sql<
           string | null
-        >`(select to_char(max(c.done_at AT TIME ZONE 'Europe/Paris'), 'YYYY-MM-DD HH24:MI') from ${C} c where c.task_id = ${T.id} and c.cancelled_at is null)`,
+        >`(select ${serviceDayOf(sql`max(c.done_at)`)}::text || ' ' || ${serviceTimeOf(sql`max(c.done_at)`)} from ${C} c where c.task_id = ${T.id} and c.cancelled_at is null)`,
       })
       .from(T)
       .innerJoin(Z, eq(Z.id, T.zoneId))
@@ -394,8 +396,8 @@ async function computeNow(
         dueBy: CT.dueBy,
         since: sql<
           string | null
-        >`case when (${CT.createdAt} AT TIME ZONE 'Europe/Paris')::date = ${today}::date then to_char(${CT.createdAt} AT TIME ZONE 'Europe/Paris', 'HH24:MI') end`,
-        done: sql<number>`(select count(*)::int from ${CR} r where r.template_id = "checklist_templates"."id" and r.cancelled_at is null and (r.done_at AT TIME ZONE 'Europe/Paris')::date = ${today}::date)`,
+        >`case when ${serviceDayOf(CT.createdAt)} = ${today}::date then ${serviceTimeOf(CT.createdAt)} end`,
+        done: sql<number>`(select count(*)::int from ${CR} r where r.template_id = "checklist_templates"."id" and r.cancelled_at is null and ${serviceDayIs(sql`r.done_at`, today)})`,
       })
       .from(CT)
       .where(and(eq(CT.organizationId, organizationId), eq(CT.establishmentId, establishmentId), isNull(CT.archivedAt)))
@@ -421,7 +423,7 @@ async function computeNow(
           eq(RC.organizationId, organizationId),
           eq(RC.establishmentId, establishmentId),
           isNull(RC.cancelledAt),
-          parisDayIs(RC.receivedAt, today),
+          serviceDayIs(RC.receivedAt, today),
         ),
       ),
     // HACCP-03 : service du soir si quelqu'un est au planning après 18 h (ou de nuit).
@@ -495,7 +497,7 @@ export async function runHaccpLateAlerts(
   now: Date = new Date(),
   dbx: DB = defaultDb,
 ): Promise<{ sent: number; establishments: number }> {
-  const today = parisDay(now);
+  const today = serviceDay(now);
   const E = schema.establishments,
     A = schema.haccpLateAlerts;
   // Colonnes écrites en entier : sur une seule table, Drizzle ne préfixe pas les colonnes (la sous-requête les confondrait).

@@ -5,9 +5,9 @@ import { mySignatures } from "@/lib/services/team/signatures";
 import { myAutoInitials, mySignatureOnFile } from "@/lib/services/team/planning-signatures";
 import { myEmployee } from "@/lib/services/team/employee-space";
 import { ActionForm } from "@/components/ui/action-form";
-import { EmptyState } from "@/components/ui/primitives";
 import { signWithMySignatureAction } from "../actions";
 import { MySignatureForm } from "./my-signature-form";
+import { NotLinked } from "@/components/team/my-space/not-linked";
 
 export const metadata = { title: "Ma signature" };
 const card = "rounded-2xl border border-border bg-surface px-4 py-4 shadow-xs";
@@ -20,12 +20,7 @@ const day = (d: Date) => d.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris
 export default async function MySignaturePage() {
   const s = await requirePage("self.view");
   const me = await myEmployee(s.ctx);
-  if (!me)
-    return (
-      <EmptyState title="Votre compte n'est relié à aucune fiche salarié">
-        Demandez à votre responsable d&apos;ouvrir votre accès depuis votre fiche.
-      </EmptyState>
-    );
+  if (!me) return <NotLinked title="Ma signature" />;
   const [onFile, auto, signatures] = await Promise.all([
     mySignatureOnFile(s.ctx),
     myAutoInitials(s.ctx),

@@ -221,7 +221,7 @@ export const CATEGORIES: readonly Category[] = [
     code: "hygiene",
     label: "Hygiène : températures, tâches en retard, rappels de produits et nuisibles",
     description:
-      "Température relevée hors plage, tâche HACCP du jour en retard (relevé, nettoyage, liste de contrôle), produit acheté rappelé par l'État (RappelConso), nuisibles signalés lors d'un passage du prestataire, thermomètre à vérifier dans l'eau glacée, huile, température produit ou refroidissement non conforme, relevé saisi en retard, écart HACCP ouvert, à valider ou toujours ouvert.",
+      "Température relevée hors plage, tâche HACCP du jour en retard (relevé, nettoyage, liste de contrôle), produit acheté rappelé par l'État (RappelConso) ou par un fournisseur, suspicion d'intoxication alimentaire, nuisibles signalés lors d'un passage du prestataire, thermomètre à vérifier dans l'eau glacée, huile, température produit ou refroidissement non conforme, relevé saisi en retard, écart HACCP ouvert, à valider ou toujours ouvert.",
     kinds: [
       "temperature_hors_plage",
       "haccp_en_retard",
@@ -232,6 +232,8 @@ export const CATEGORIES: readonly Category[] = [
       "huile_non_conforme",
       "temperature_produit_non_conforme",
       "refroidissement_non_conforme",
+      "rappel_fournisseur",
+      "tiac",
       "ecart_ouvert",
       "ecart_a_valider",
       "ecart_en_retard",

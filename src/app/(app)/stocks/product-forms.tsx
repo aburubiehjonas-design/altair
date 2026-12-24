@@ -438,6 +438,7 @@ export function LossForm({
           items={items.map((i) => ({ id: i.id, name: i.name }))}
           value={itemId}
           onChange={setItemId}
+          initial={defaults.itemId}
           required
         />
       </div>

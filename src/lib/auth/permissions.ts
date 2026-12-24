@@ -3,6 +3,7 @@
  * Les permissions sont vérifiées côté serveur à chaque action ; l'interface
  * ne fait que masquer ce qui est interdit.
  */
+import { REFUS_DROIT, REFUS_ETABLISSEMENT } from "@/lib/web/refus-acces";
 import { DomainError } from "@/lib/errors";
 export const ROLES = [
   "owner",
@@ -525,10 +526,16 @@ export function memberSubject(m: {
   };
 }
 
+/**
+ * Référence transmise à l'écran d'erreur (Next garde la nôtre au lieu d'en calculer une) : un refus d'accès s'explique,
+ * il ne s'affiche pas comme une panne (audit 360°, chantier 11). Lue par `src/lib/web/refus-acces.ts`.
+ */
 export class PermissionDeniedError extends DomainError {
+  readonly digest: string;
   constructor(public readonly permission: Permission | "establishment") {
     super(permission === "establishment" ? "Accès refusé à cet établissement." : `Permission requise : ${permission}`);
     this.name = "PermissionDeniedError";
+    this.digest = permission === "establishment" ? REFUS_ETABLISSEMENT : REFUS_DROIT;
   }
 }
 

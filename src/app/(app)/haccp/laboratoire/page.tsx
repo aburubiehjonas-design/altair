@@ -79,7 +79,7 @@ export default async function LabPage({
             )}
             <div className="grid grid-cols-3 gap-3">
               <Card>
-                <p className="text-xs font-medium text-muted">Passages sur 12 mois</p>
+                <p className="text-xs font-medium text-muted">Passages sur 12&nbsp;mois</p>
                 <p className="num mt-2 text-h2 font-bold leading-none tracking-tight text-fg">
                   {o.last12}
                   {c?.visitsPerYear ? (
@@ -102,7 +102,7 @@ export default async function LabPage({
                 </p>
               </Card>
             </div>
-            <h2 className="pt-2 text-body font-semibold text-fg">Registre des passages (3 ans)</h2>
+            <h2 className="pt-2 text-body font-semibold text-fg">Registre des passages (3&nbsp;ans)</h2>
             {!o.visits.length ? (
               <EmptyState title="Aucun passage enregistré">
                 Notez le prochain passage du laboratoire avec le formulaire.
@@ -126,12 +126,12 @@ export default async function LabPage({
                   </div>
                   {v.samples && (
                     <p className="mt-2 text-sm text-fg">
-                      <span className="font-medium">Prélèvements :</span> {v.samples}
+                      <span className="font-medium">Prélèvements&nbsp;:</span> {v.samples}
                     </p>
                   )}
                   {v.resultNote && (
                     <p className="mt-1 text-sm text-muted">
-                      <span className="font-medium text-fg">Résultat :</span> {v.resultNote}
+                      <span className="font-medium text-fg">Résultat&nbsp;:</span> {v.resultNote}
                     </p>
                   )}
                   {(v.documents.length > 0 || (canRecord && !v.cancelledAt)) && (
@@ -146,7 +146,7 @@ export default async function LabPage({
                       />
                     </div>
                   )}
-                  {v.cancelledAt && <p className="mt-2 text-xs text-muted">Annulé : {v.cancelReason}</p>}
+                  {v.cancelledAt && <p className="mt-2 text-xs text-muted">Annulé&nbsp;: {v.cancelReason}</p>}
                   {!v.cancelledAt && (canRecord || canManage) && (
                     <div className="mt-3 flex flex-wrap items-start gap-3">
                       {(v.result === "en_attente" ? canRecord : canManage) && (
@@ -202,6 +202,7 @@ export default async function LabPage({
               <Card>
                 <CardTitle>Noter un passage</CardTitle>
                 <ActionForm
+                  uneFois
                   action={recordLabVisitAction}
                   hidden={{ establishmentId: est.id }}
                   submit="Enregistrer le passage"
@@ -258,7 +259,7 @@ export default async function LabPage({
                       className="h-auto py-2"
                     />
                     <p className="mt-1 text-xs text-muted">
-                      Facultatif, 5 Mo en tout ; vous pourrez l&apos;ajouter quand le rapport arrive.
+                      Facultatif, 5&nbsp;Mo en tout&nbsp;; vous pourrez l&apos;ajouter quand le rapport arrive.
                     </p>
                   </div>
                 </ActionForm>

@@ -21,7 +21,9 @@ export default async function HaccpArchivesPage() {
       {!full ? (
         <EmptyState title="Réservé aux personnes qui voient tous les établissements" />
       ) : !rows.length ? (
-        <EmptyState title="Aucune archive" />
+        <EmptyState title="Aucune archive">
+          Quand vous supprimez un établissement, ses registres HACCP restent consultables ici.
+        </EmptyState>
       ) : (
         <Card>
           <div className="overflow-x-auto">

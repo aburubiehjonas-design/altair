@@ -1,4 +1,5 @@
 "use server";
+import { uneSeuleFois } from "@/lib/web/une-seule-fois";
 import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import { requirePage } from "@/lib/auth/session";
@@ -56,38 +57,40 @@ export async function saveContractAction(_p: FormState, f: FormData): Promise<Fo
 export async function recordVisitAction(_p: FormState, f: FormData): Promise<FormState> {
   f = asForm(f);
   const s = await requirePage("haccp.record");
-  const withSignLink = f.get("signLink") === "1";
-  let token: string | null;
-  try {
-    let visitId: string;
-    ({
-      token,
-      visit: { id: visitId },
-    } = await recordVisit(
-      s.ctx,
-      {
-        establishmentId: str(f, "establishmentId"),
-        visitOn: str(f, "visitOn"),
-        kind: str(f, "kind") === "curatif" ? "curatif" : "contrat",
-        technicianName: str(f, "technicianName"),
-        activity: str(f, "activity"),
-        pests: f.getAll("pests").map(String),
-        findings: str(f, "findings"),
-        actions: str(f, "actions"),
-        recommendations: str(f, "recommendations"),
-        products: str(f, "products"),
-      },
-      { withSignLink },
-    ));
-    const docs = await docsOf(f);
-    if (docs.length) await addPestDocuments(s.ctx, "bon_passage", visitId, docs);
-  } catch (e) {
-    return toHygieneError(e);
-  }
-  revalidatePath("/haccp", "layout");
-  return token
-    ? { status: "success", message: "Passage enregistré.", link: await signUrl(token), linkLabel: LINK_LABEL }
-    : { status: "success", message: "Passage enregistré." };
+  return uneSeuleFois(f, s.ctx.userId, async () => {
+    const withSignLink = f.get("signLink") === "1";
+    let token: string | null;
+    try {
+      let visitId: string;
+      ({
+        token,
+        visit: { id: visitId },
+      } = await recordVisit(
+        s.ctx,
+        {
+          establishmentId: str(f, "establishmentId"),
+          visitOn: str(f, "visitOn"),
+          kind: str(f, "kind") === "curatif" ? "curatif" : "contrat",
+          technicianName: str(f, "technicianName"),
+          activity: str(f, "activity"),
+          pests: f.getAll("pests").map(String),
+          findings: str(f, "findings"),
+          actions: str(f, "actions"),
+          recommendations: str(f, "recommendations"),
+          products: str(f, "products"),
+        },
+        { withSignLink },
+      ));
+      const docs = await docsOf(f);
+      if (docs.length) await addPestDocuments(s.ctx, "bon_passage", visitId, docs);
+    } catch (e) {
+      return toHygieneError(e);
+    }
+    revalidatePath("/haccp", "layout");
+    return token
+      ? { status: "success", message: "Passage enregistré.", link: await signUrl(token), linkLabel: LINK_LABEL }
+      : { status: "success", message: "Passage enregistré." };
+  });
 }
 
 export async function renewSignLinkAction(_p: FormState, f: FormData): Promise<FormState> {

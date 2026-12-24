@@ -56,6 +56,8 @@ export async function uneSeuleFois<T>(f: FormData, userId: string, run: () => Pr
         if (!redirection) throw e;
         reponse = { redirection };
       }
+      // Un refus n'a rien écrit : la même saisie renvoyée est retentée au lieu de recevoir l'ancien refus.
+      if ((reponse.valeur as { status?: string } | null | undefined)?.status === "error") return reponse;
       // L'écriture demandée est faite : ne pas pouvoir garder la réponse ne doit pas la faire passer pour un échec.
       await db
         .insert(E)
