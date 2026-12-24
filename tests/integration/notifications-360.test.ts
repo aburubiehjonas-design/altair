@@ -29,6 +29,7 @@ import {
   nothingToRead,
   unreadNotificationCount,
 } from "@/lib/services/core/feedback";
+import { groupNotifications } from "@/lib/notifications/group";
 import * as push from "@/lib/notify/push";
 import { sentPushLog } from "@/lib/notify/push";
 import { deliverOutbox } from "@/lib/services/core/mail";
@@ -443,6 +444,31 @@ describe("lecture, pages et suppression", () => {
     expect(await unreadNotificationCount(staff)).toBe(34);
     await markNotificationsRead(staff);
     expect(await unreadNotificationCount(staff)).toBe(0);
+  });
+  it("28 connexions identiques ne prennent qu'une ligne de la page (CA16-01)", async () => {
+    await fill(40);
+    const noon = new Date(`${new Date(Date.now() - 2 * 86_400_000).toISOString().slice(0, 10)}T11:00:00Z`).getTime();
+    const same = (i: number, body: string) => ({
+      organizationId: staff.organizationId,
+      userId: staff.userId,
+      kind: "connexion",
+      title: "Nouvelle connexion",
+      body,
+      createdAt: new Date(noon - i * 60_000),
+    });
+    await db
+      .insert(N)
+      .values(Array.from({ length: 128 }, (_, i) => same(i, `Connexion à 12:${10 + (i % 40)} depuis Paris`)));
+    await db.insert(N).values(same(500, "Connexion à 12:00 depuis Lyon"));
+    const p1 = await listNotifications(staff);
+    expect([groupNotifications(p1.items).length, p1.total, p1.pages]).toEqual([30, 169, 2]);
+    const p2 = await listNotifications(staff, { page: 2 });
+    const lines = groupNotifications(p2.items);
+    expect(lines.map((g) => g.count)).toEqual([...Array(10).fill(1), 128, 1]);
+    // Toute la ligne se supprime d'un coup, même au-delà de cent répétitions.
+    expect(await deleteNotifications(staff, lines[10]!.ids)).toBe(128);
+    const unread = await listNotifications(staff, { filter: "non_lues", perPage: 100 });
+    expect([unread.items.length, unread.pages]).toEqual([41, 1]);
   });
   it("effacer les alertes de l'appareil : seulement si plus rien n'est à lire, dans aucune société", async () => {
     expect(await nothingToRead(staff.userId)).toBe(true);
