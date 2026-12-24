@@ -77,6 +77,8 @@ const NIGHT_OK = new Set([
   "panne_signalee",
   "essais_mot_de_passe",
   "connexion_nouvel_appareil",
+  "appareil_relie",
+  "boite_envoi_changee",
   // Compte ou IBAN changé : au matin, il serait trop tard pour réagir.
   "compte_mot_de_passe",
   "compte_identifiant",
