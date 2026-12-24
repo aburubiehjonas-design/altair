@@ -4,7 +4,15 @@ import { db, pool, schema } from "@/lib/db/pool";
 import type { AccessContext } from "@/lib/auth/permissions";
 import { createUser } from "@/lib/services/core/auth";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
-import { recordCleaning, saveCleaningTask, saveZone } from "@/lib/services/haccp/haccp-routines";
+import {
+  cancelChecklistRun,
+  checklistDoneToday,
+  recordCleaning,
+  saveChecklistTemplate,
+  saveCleaningTask,
+  saveZone,
+  submitChecklist,
+} from "@/lib/services/haccp/haccp-routines";
 import { addCoolingPoint, finishCooling, startCooling } from "@/lib/services/haccp/haccp-cooling";
 import { closeCorrectiveAction, openCorrectiveActionTx } from "@/lib/services/haccp/haccp-corrective";
 import { makeTenant, resetTestDatabase } from "./helpers";
@@ -59,6 +67,22 @@ describe("deux tablettes au même instant", () => {
       ]);
       expect(reussis(r)).toBe(1);
     }
+  });
+
+  it("liste déjà remplie : l'écran sait par qui, sans compter la veille ni un passage annulé", async () => {
+    const { id } = await saveChecklistTemplate(A.ctx, null, {
+      establishmentId: est,
+      name: "Ouverture",
+      items: ["Hotte allumée"],
+    });
+    expect(await checklistDoneToday(lea, id)).toBeNull();
+    const run = await submitChecklist(tom, { templateId: id, answers: [{ answer: "oui" }] });
+    expect(await checklistDoneToday(lea, id)).toMatchObject({ id: run.id, by: "Tom" });
+    expect(await checklistDoneToday(lea, id, { now: new Date(Date.now() + 48 * 3_600_000) })).toBeNull();
+    const autre = await makeTenant("Autre maison");
+    await expect(checklistDoneToday(autre.ctx, id)).rejects.toThrow(/introuvable/);
+    await cancelChecklistRun(A.ctx, run.id, "Rempli par erreur");
+    expect(await checklistDoneToday(lea, id)).toBeNull();
   });
 
   it("même écart : la proposition du premier reste, celle du second est refusée avec la raison", async () => {

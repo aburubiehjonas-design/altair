@@ -79,4 +79,59 @@ describe("relevés saisis hors ligne", () => {
       ),
     ).rejects.toThrow();
   });
+  it("C01-088 : un équipement retiré ou un mot trop court ne fait plus perdre toute la tournée", async () => {
+    const add = async (name: string) =>
+      (
+        await saveEquipment(A.ctx, null, {
+          establishmentId: est,
+          name,
+          kind: "refrigerateur",
+          tempMin: "0",
+          tempMax: "4",
+        })
+      ).id;
+    const [bar, cave, vieux] = [await add("Bar"), await add("Cave"), await add("Vieux")];
+    const retire = (id: string, at: string) =>
+      db
+        .update(schema.equipment)
+        .set({ archivedAt: new Date(at) })
+        .where(eq(schema.equipment.id, id));
+    // Bar : retiré après le relevé, il compte. Vieux : retiré la veille, l'écran de la tablette était ancien.
+    await retire(bar, "2026-12-01T10:00:00Z");
+    await retire(vieux, "2026-11-30T10:00:00Z");
+    const refs = { bar: randomUUID(), cave: randomUUID(), vieux: randomUUID() };
+    const batch = {
+      establishmentId: est,
+      entries: [
+        { equipmentId: bar, temperature: "3", clientRef: refs.bar },
+        { equipmentId: cave, temperature: "12", correctiveAction: "ok", clientRef: refs.cave },
+        { equipmentId: vieux, temperature: "3", clientRef: refs.vieux },
+      ],
+      offline: { readAt: "2026-12-01T08:00:00.000Z" },
+    };
+    const r = await recordTemperatures(A.ctx, batch, db, now);
+    expect(r).toMatchObject({ count: 2, nonConform: 1, refused: [{ clientRef: refs.vieux }] });
+    const [hot] = await db
+      .select()
+      .from(schema.temperatureReadings)
+      .where(eq(schema.temperatureReadings.clientRef, refs.cave));
+    expect(hot!.correctiveAction).toBe("« ok » : à préciser (saisi sans réseau)");
+    const [gap] = await db
+      .select()
+      .from(schema.haccpCorrectiveActions)
+      .where(eq(schema.haccpCorrectiveActions.sourceId, hot!.id));
+    expect(gap!.closedAt).toBeNull();
+    // En ligne, la personne est là : on lui demande toujours ce qui a été fait.
+    await expect(
+      recordTemperatures(A.ctx, { ...batch, entries: [batch.entries[1]!], offline: undefined }, db, now),
+    ).resolves.toMatchObject({ count: 0 });
+    await expect(
+      recordTemperatures(
+        A.ctx,
+        { establishmentId: est, entries: [{ equipmentId: cave, temperature: "12", correctiveAction: "ok" }] },
+        db,
+        now,
+      ),
+    ).rejects.toThrow(/Cave/);
+  });
 });
