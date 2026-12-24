@@ -91,7 +91,8 @@ describe("« À faire » reprend ce que les modules attendent", () => {
     });
     expect(by("rh-acomptes")).toMatchObject({ title: "Demande d'acompte", href: expect.stringContaining(est) });
     // Ni le motif de l'absence, ni le montant demandé, ni les données du voisin.
-    expect(JSON.stringify(tasks)).not.toMatch(/maladie|150|voisin/i);
+    // Textes affichés seulement : un identifiant tiré au hasard peut contenir « 150 ».
+    expect(tasks.map((t) => `${t.title} ${t.detail}`).join("\n")).not.toMatch(/maladie|150|voisin/i);
   });
 
   it("disparaît une fois la demande décidée", async () => {
