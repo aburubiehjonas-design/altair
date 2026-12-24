@@ -15,6 +15,7 @@ import {
   lastTransferPricesUnchecked,
   transferValuesByCategoryUnchecked,
 } from "@/lib/services/purchasing/stock-transfer-moves";
+import { allFor } from "@/lib/db/concurrency";
 import { writeAudit } from "@/lib/services/core/audit";
 import { closeConsumedLotsUnchecked } from "@/lib/services/haccp/stock-expiry-auto";
 import { requireEstablishment } from "@/lib/services/core/scope";
@@ -751,7 +752,7 @@ export async function consumptionBetween(
   dbx: DB = defaultDb,
 ) {
   assertPermission(ctx, "stock.view");
-  const [a, b] = await Promise.all([getInventory(ctx, openingId, dbx), getInventory(ctx, closingId, dbx)]);
+  const [a, b] = await allFor(dbx, [() => getInventory(ctx, openingId, dbx), () => getInventory(ctx, closingId, dbx)]);
   if (!a || !b) throw new StockError("Inventaire introuvable.", { code: "introuvable" });
   if (a.inv.status !== "validated" || b.inv.status !== "validated")
     throw new StockError("Les deux inventaires doivent être validés.");
