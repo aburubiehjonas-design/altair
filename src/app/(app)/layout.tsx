@@ -452,10 +452,11 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           {account}
         </header>
         <div className="flex flex-1 flex-col bg-canvas lg:rounded-tl-sheet lg:border-l lg:border-t lg:border-border">
+          {/* Barre du panier affichée : place gardée au bout de la page, sinon elle couvrait le lien d'aide. */}
           <main
             id="contenu"
             tabIndex={-1}
-            className="mx-auto w-full max-w-[1600px] flex-1 px-4 py-5 outline-none lg:px-8 lg:py-7"
+            className="mx-auto w-full max-w-[1600px] flex-1 px-4 py-5 outline-none max-lg:has-[[data-cart-banner]]:pb-24 lg:px-8 lg:py-7"
           >
             <Suspense fallback={null}>
               <DayWatch />

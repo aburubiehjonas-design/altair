@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { Input } from "@/components/ui/primitives";
+import { Card, Input } from "@/components/ui/primitives";
 import { aRefermer, decalage } from "@/lib/web/volets-flottants";
 import { ModuleError } from "@/components/shell/module-error";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
@@ -83,6 +83,21 @@ describe("petits volets flottants", () => {
     expect(decalage(150, 461, 390)).toBe(-79);
     // Plus large que l'écran : le bord gauche reste visible.
     expect(decalage(20, 500, 390)).toBe(-12);
+  });
+});
+
+describe("marge d'une carte", () => {
+  const classes = (className?: string) =>
+    renderToStaticMarkup(createElement(Card, { className }))
+      .match(/class="([^"]*)"/)![1]!
+      .split(" ");
+  it("la marge choisie par la page remplace celle de la carte (marge doublée au téléphone)", () => {
+    expect(classes()).toEqual(expect.arrayContaining(["p-4", "sm:p-5"]));
+    expect(classes("mt-4 sm:mt-6")).toContain("sm:p-5");
+    for (const p of ["p-0", "overflow-hidden !p-0", "p-0! sm:p-0!", "p-3.5", "space-y-3 p-3"]) {
+      expect(classes(p)).not.toContain("sm:p-5");
+      expect(classes(p)).not.toContain("p-4");
+    }
   });
 });
 
