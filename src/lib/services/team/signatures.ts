@@ -866,7 +866,8 @@ async function finalizeSignature(
   proof: "code" | "compte",
 ) {
   const signedAt = new Date();
-  const events = [...r.events, event("signature", meta)];
+  const signature = event("signature", meta);
+  const events = [...r.events, signature];
   const sealed = await sealSignedPdf(new Uint8Array(openFileData(r.documentPdf)), {
     requestId: r.id,
     title: r.title,
@@ -892,7 +893,8 @@ async function finalizeSignature(
         signedPdf: sealFileData(sealed),
         signedSha256: signedSha,
         codeHash: null,
-        events,
+        // Ajouté à la liste du moment : une lecture notée pendant le scellement du PDF n'est pas effacée (C12-056).
+        events: appendEvent(signature),
         drawnSignature: drawing ? Buffer.from(drawing) : null,
       })
       .where(and(eq(schema.signatureRequests.id, r.id), eq(schema.signatureRequests.status, "en_attente")))

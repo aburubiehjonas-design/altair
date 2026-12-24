@@ -1,9 +1,9 @@
-import Link from "next/link";
 import type { AccessContext } from "@/lib/auth/permissions";
 import { Money, evolutionText, formatEUR, profitDelta, type Figure, type MoneyCard, type Period } from "@/lib/finance";
 import { establishmentsMoney } from "@/lib/services/team/my-money";
 import { Card, CardTitle, tableClass } from "@/components/ui/primitives";
 import { PhoneTable } from "@/components/ui/phone-table";
+import { RestaurantLink } from "@/components/ui/restaurant-link";
 
 const card = (cards: MoneyCard[], key: MoneyCard["key"]) => cards.find((c) => c.key === key);
 const missing = <span className="whitespace-nowrap text-xs text-muted">Donnée manquante</span>;
@@ -75,12 +75,12 @@ export async function EstablishmentComparison({
             {rows.map((r) => (
               <tr key={r.id} data-establishment={r.id}>
                 <td className="font-medium">
-                  <Link
+                  <RestaurantLink
                     href={`/finance/mon-argent?${new URLSearchParams({ e: r.id, from: period.from, to: period.to })}`}
                     className="text-accent hover:underline"
                   >
                     {nameOf.get(r.id)}
-                  </Link>
+                  </RestaurantLink>
                 </td>
                 <td className="num text-right">
                   <Amount c={card(r.current, "revenue")} />
