@@ -53,12 +53,15 @@ describe("ce que la question précise", () => {
       "combien gagne mon serveur",
       "Alex gagne combien",
       "le salaire de Camille",
+      "combien coûte Maël",
       "mon chef est payé combien",
     ])
       expect(salaireDUnePersonne(n(q)), q).toBe(true);
     for (const q of [
       "salaires de décembre",
       "combien gagne le restaurant",
+      "combien coûte le beurre",
+      "combien coûte internet",
       "masse salariale du mois",
       "on gagne combien",
     ])

@@ -76,7 +76,7 @@ async function vendreDetail() {
       source: "csv",
       fileName: "detail.csv",
       fileSha256: "detail",
-      rowCount: 5,
+      rowCount: 6,
       totalHt: "0",
       totalTtc: "0",
       periodFrom: "2026-09-15",
@@ -91,6 +91,7 @@ async function vendreDetail() {
     ["Salade vinaigrette", "Entrées", "3", "30.00", "midi", "Salle 1"],
     ["Côte de bœuf", "Plats", "1", "60.00", "soir", "Terrasse 2"],
     ["Tarte au citron", "Desserts", "5", "20.00", "soir", "Salle 1"],
+    ["Café du menu", "Cafés", "7", "0.00", "midi", "Salle 1"],
   ] as const;
   await db.insert(schema.salesEntries).values(
     lignes.map(([product, category, quantity, ht, service, tableLabel], i) => ({
@@ -273,6 +274,12 @@ describe("contre-audit du 23/12/2026 : jamais un total à la place de ce qui est
     const c = await ca("couverts en terrasse en novembre");
     expect(c.certitude).toBe("partielle");
     expect(c.texte).toContain("je ne sais pas isoler « terrasse »");
+  });
+
+  it("des quantités vendues à 0 € ne donnent jamais un CA nul présenté comme sûr", async () => {
+    const b = await ca(`CA des cafés ${LE}`);
+    expect(b.certitude).toBe("partielle");
+    expect(b.aSavoir!.join(" ")).toContain("à 0 € dans la caisse");
   });
 
   it("un moyen de paiement ou un canal nommé reçoit son montant, jamais celui du plus utilisé", async () => {

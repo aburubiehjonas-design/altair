@@ -11,6 +11,7 @@ import {
   references,
   type Demande,
 } from "@/lib/services/steering/ialtair-commun";
+import { pluriel } from "@/lib/format/pluriel";
 import { correspond } from "@/lib/ialtair/precision";
 import type { PeriodeLue } from "@/lib/ialtair/periode";
 import { chiffre, evolution, minuscule, valeur, type Bloc } from "@/lib/ialtair/reponse";
@@ -89,6 +90,7 @@ export async function ventesDe(d: Demande, mot: string, par: "article" | "endroi
   const total = somme(ici.tout, "amountHt");
   // Trouvé par sa famille, le compte est complet ; par le seul nom des produits, un vin appelé « Bordeaux » manquerait.
   const complet = ici.lignes.every((x) => correspond(x.groupe, mot));
+  const sansPrix = rangs.filter((r) => r.ht.isZero()).length;
   const classe = par === "article" && /(?:plus|moins|mieux|bien) (?:vend|command|demand)|se vend|marche/.test(d.texte);
   return blocChiffres("ca", d, p, {
     titre: `Ventes : ${mot}`,
@@ -105,7 +107,7 @@ export async function ventesDe(d: Demande, mot: string, par: "article" | "endroi
       { figure: ca, avant: caAvant, avantDit: c.avantDit },
       ...(vendus && par === "article" ? [{ figure: vendus }] : []),
     ],
-    certitude: complet ? "sure" : "partielle",
+    certitude: complet && !sansPrix ? "sure" : "partielle",
     tableau: {
       colonnes: [par === "article" ? "Produit" : "Endroit", "Quantité", "CA HT"],
       nombres: [1, 2],
@@ -123,6 +125,11 @@ export async function ventesDe(d: Demande, mot: string, par: "article" | "endroi
       ...(rangs.length > LIGNES_MAX ? { reste: `${rangs.length - LIGNES_MAX} autres lignes.` } : {}),
     },
     aSavoir: [
+      ...(sansPrix
+        ? [
+            `${pluriel(sansPrix, "produit vendu", "produits vendus")} à 0 € dans la caisse : inclus dans un menu, offerts ou sans prix. Leur vrai CA n'est pas connu ici.`,
+          ]
+        : []),
       `Compté : les ventes dont le nom ou la famille contient « ${mot} » dans votre caisse.${complet ? "" : ` ${par === "article" ? "Un produit" : "Une table"} qui porte un autre nom n'y est pas.`}`,
     ],
     liens: [lienPeriode(d, "/ventes/analyse", "Analyser les ventes", p)],

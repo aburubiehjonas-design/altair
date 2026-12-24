@@ -181,6 +181,8 @@ const NOMMEE = [
     `(?:salaire|paie|paye|fiche de paie|bulletin|taux horaire|remuneration|prime) (?:brut |net |mensuel )?(?:de|d) ([a-z]{2,})`,
   ),
   ici("combien (?:gagne|touche|percoit) ([a-z]{2,})"),
+  // Un produit prend un article (« combien coûte le beurre »), un prénom non.
+  /(?<= |^)combien (?:me |nous )?coute (?!le |la |les |l |un |une |mon |ma |mes )([a-z]{3,})$/,
   ici("([a-z]{2,})(?: [a-z]{2,})? (?:gagne|touche|percoit|est paye|est payee) combien"),
 ];
 

@@ -124,7 +124,7 @@ export function SubmitForm({
                 <span className="orb">
                   <Icon aria-hidden />
                 </span>
-                <span className="text-body font-semibold text-fg">{k.label}</span>
+                <span className="text-body font-semibold text-fg max-[359px]:text-sm">{k.label}</span>
                 <span className="text-xs leading-snug text-muted">{k.hint}</span>
               </label>
             );
