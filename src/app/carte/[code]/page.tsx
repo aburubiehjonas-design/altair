@@ -61,7 +61,14 @@ export default async function CardPage({
                 Retour au scanner
               </a>
             )}
-            {staff && (
+            {!card.active && (
+              <Alert tone="warning" title="Programme de fidélité en pause.">
+                {staff
+                  ? "Réactivez-le dans la fidélité pour tamponner cette carte."
+                  : "Vos tampons sont gardés. Demandez au restaurant quand il reprend."}
+              </Alert>
+            )}
+            {staff && card.active && (
               <section
                 className="space-y-3 rounded-[var(--radius-card)] border border-border bg-surface p-4 shadow-xs"
                 data-staff-panel
@@ -130,10 +137,10 @@ export default async function CardPage({
                 <p className="num mt-1 text-sm font-semibold tracking-widest" data-card-code>
                   {formatCode(card.code)}
                 </p>
-                {!staff && <p className="text-xs text-muted">À montrer au personnel à chaque visite.</p>}
+                {!staff && card.active && <p className="text-xs text-muted">À montrer au personnel à chaque visite.</p>}
               </div>
             </section>
-            {!staff && (apple || google) && (
+            {!staff && card.active && (apple || google) && (
               <div className="space-y-2" data-wallet-buttons>
                 {apple && (
                   <a href={`/api/wallet/apple/${card.code}`} className={walletBtn}>
