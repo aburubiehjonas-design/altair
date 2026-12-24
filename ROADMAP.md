@@ -1,5 +1,7 @@
 # Feuille de route
 
+**24/12/2026 (v0.1215)** : listes déroulantes (audit 360°, chantier 06, tour 12) : le choix enregistré reste affiché dans tous les formulaires.
+
 **24/12/2026 (v0.1205)** : Pannes (audit 360°, chantier 06, tour 11) : signalement qui se corrige, saisie gardée après un refus.
 
 **24/12/2026 (v0.1195)** : Pannes (audit 360°, chantier 06, tour 10) : devis validé qui peut être abandonné, facture de réparation oubliée rappelée.

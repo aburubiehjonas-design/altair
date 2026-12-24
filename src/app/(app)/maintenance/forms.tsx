@@ -216,8 +216,7 @@ export function CorrectIssueForm({
       {equipment.length > 1 ? (
         <div>
           <Label htmlFor="ci-e">Équipement</Label>
-          {/* `key` : après l'enregistrement, la liste repart de la nouvelle valeur (sinon un second envoi remettait l'ancienne). */}
-          <Select key={issue.equipmentId} id="ci-e" name="equipmentId" defaultValue={issue.equipmentId}>
+          <Select id="ci-e" name="equipmentId" defaultValue={issue.equipmentId}>
             {equipment.map((e) => (
               <option key={e.id} value={e.id}>
                 {e.name}
@@ -230,7 +229,7 @@ export function CorrectIssueForm({
       )}
       <div>
         <Label htmlFor="ci-s">Gravité</Label>
-        <Select key={issue.severity} id="ci-s" name="severity" defaultValue={issue.severity}>
+        <Select id="ci-s" name="severity" defaultValue={issue.severity}>
           {severities.map((x) => (
             <option key={x.code} value={x.code}>
               {x.label}

@@ -1,4 +1,5 @@
 "use client";
+import { KeptSelect } from "@/components/ui/kept-select";
 import { sansCoupure } from "@/lib/web/coupure-reseau";
 import { useActionState, useState } from "react";
 import { Alert, Badge } from "@/components/ui/primitives";
@@ -29,11 +30,11 @@ function YesNo({ name, label, value }: { name: string; label: string; value: boo
   return (
     <label className="block text-meta font-medium text-fg">
       {label}
-      <select name={name} defaultValue={tri(value)} className={`${input} mt-1.5 font-normal`}>
+      <KeptSelect name={name} defaultValue={tri(value)} className={`${input} mt-1.5 font-normal`}>
         <option value="">Non renseigné</option>
         <option value="oui">Oui</option>
         <option value="non">Non</option>
-      </select>
+      </KeptSelect>
     </label>
   );
 }
@@ -69,14 +70,18 @@ export function PmsSettingsForm({
       </div>
       <label className="block text-meta font-medium text-fg">
         Origine de l&apos;eau
-        <select name="waterSource" defaultValue={settings.waterSource ?? ""} className={`${input} mt-1.5 font-normal`}>
+        <KeptSelect
+          name="waterSource"
+          defaultValue={settings.waterSource ?? ""}
+          className={`${input} mt-1.5 font-normal`}
+        >
           <option value="">Non renseignée</option>
           {waterSources.map((w) => (
             <option key={w.code} value={w.code}>
               {w.label}
             </option>
           ))}
-        </select>
+        </KeptSelect>
       </label>
       <label className="block text-meta font-medium text-fg">
         Précision sur l&apos;eau (facultatif)

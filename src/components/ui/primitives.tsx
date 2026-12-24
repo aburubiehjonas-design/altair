@@ -1,3 +1,4 @@
+import { KeptSelect } from "@/components/ui/kept-select";
 import type { ComponentProps, ReactNode } from "react";
 import { CircleAlert, CircleCheck, FlaskConical, Inbox, Info, TriangleAlert } from "lucide-react";
 import { cn } from "./cn";
@@ -132,7 +133,7 @@ export function Input({ className, ...props }: ComponentProps<"input">) {
   return <input className={cn(field, width(className), className)} {...props} />;
 }
 export function Select({ className, ...props }: ComponentProps<"select">) {
-  return <select className={cn(field, width(className), "pr-8", className)} {...props} />;
+  return <KeptSelect className={cn(field, width(className), "pr-8", className)} {...props} />;
 }
 export function FieldError({ id, message }: { id: string; message?: string | undefined }) {
   return message ? (

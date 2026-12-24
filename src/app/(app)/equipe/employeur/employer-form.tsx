@@ -1,4 +1,5 @@
 "use client";
+import { KeptSelect } from "@/components/ui/kept-select";
 import { apeExample } from "@/lib/structure/naf";
 import { useActionState } from "react";
 import { updateEmployerAction, type ActionState } from "./actions";
@@ -126,7 +127,7 @@ export function EmployerForm({
         </legend>
         <div>
           <Label htmlFor="em-representativeCivility">Civilité</Label>
-          <select
+          <KeptSelect
             id="em-representativeCivility"
             name="representativeCivility"
             disabled={locked}
@@ -136,7 +137,7 @@ export function EmployerForm({
             <option value="">Non précisé</option>
             <option value="Monsieur">Monsieur</option>
             <option value="Madame">Madame</option>
-          </select>
+          </KeptSelect>
         </div>
         {f("representativeName", "Nom et prénom", { placeholder: "Ex. NOM Prénom" }, true)}
         {f("representativeTitle", "Qualité", { placeholder: "Ex. Gérant, Président" })}
@@ -212,7 +213,7 @@ export function EmployerForm({
           })}
           <div>
             <Label htmlFor="em-videoSurveillance">Caméras dans l&apos;établissement</Label>
-            <select
+            <KeptSelect
               id="em-videoSurveillance"
               name="videoSurveillance"
               disabled={locked}
@@ -222,7 +223,7 @@ export function EmployerForm({
               <option value="">Non précisé</option>
               <option value="oui">Oui</option>
               <option value="non">Non</option>
-            </select>
+            </KeptSelect>
             <p className="mt-1 text-xs text-muted">Non : la clause vidéo n&apos;est pas écrite dans les contrats.</p>
           </div>
           <div className="sm:col-span-2">
