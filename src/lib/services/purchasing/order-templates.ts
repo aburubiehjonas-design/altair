@@ -4,10 +4,10 @@
  * le brouillon attend la relecture de la personne qui commande (rien ne part chez le fournisseur sans elle).
  */
 import { typedNumber } from "@/lib/format/nombre-saisi";
-import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm";
+import { and, asc, eq, gte, inArray, isNotNull, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
-import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
+import { assertPermission, canAccessEstablishment, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { D, packsFor } from "@/lib/finance";
 import { earliestDelivery, isoWeekdayOf, normalizeDays } from "@/lib/purchasing/order-day";
 import { writeAudit } from "@/lib/services/core/audit";
@@ -453,4 +453,40 @@ export async function runOrderTemplates(now = new Date(), dbx: DB = defaultDb): 
     }
   }
   return { prepared };
+}
+
+/** Brouillons préparés par une commande récurrente et jamais envoyés, livraison encore à venir (accueil « À faire »). */
+export async function recurringDrafts(
+  ctx: AccessContext,
+  establishmentIds: readonly string[],
+  today: string,
+  dbx: DB = defaultDb,
+) {
+  assertPermission(ctx, "purchases.view");
+  const ids = establishmentIds.filter((id) => canAccessEstablishment(ctx, id));
+  if (!ids.length) return [];
+  const O = schema.purchaseOrders;
+  return dbx
+    .select({
+      id: O.id,
+      establishmentId: O.establishmentId,
+      supplier: schema.suppliers.name,
+      expectedDate: O.expectedDate,
+    })
+    .from(O)
+    .innerJoin(schema.suppliers, eq(schema.suppliers.id, O.supplierId))
+    .where(
+      and(
+        eq(O.organizationId, ctx.organizationId),
+        inArray(O.establishmentId, ids),
+        isNotNull(O.templateId),
+        eq(O.status, "draft"),
+        isNull(O.cancelledAt),
+        // Déjà soumise à un responsable : elle a sa propre ligne « à valider ».
+        isNull(O.approvalRequestedAt),
+        gte(O.expectedDate, today),
+      ),
+    )
+    .orderBy(O.expectedDate, O.id)
+    .limit(50);
 }

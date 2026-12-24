@@ -6,7 +6,7 @@
  * et review-autopublish) ; l'accès à l'API Business Profile doit d'abord être accordé par Google (K-221).
  */
 import { deLieu } from "@/lib/format/lieu";
-import { and, desc, eq, gt, gte, inArray, isNull, lte, sql } from "drizzle-orm";
+import { and, desc, eq, gt, gte, inArray, isNull, lte, notInArray, or, sql, type SQL } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
@@ -44,6 +44,7 @@ import {
   ratingFigure,
   type FigureOpts,
 } from "@/lib/reports/closing";
+import { REVIEW_GONE } from "@/lib/google/moderation";
 import { sensitiveTopics } from "@/lib/reputation/reply-safety";
 import { writeAudit } from "@/lib/services/core/audit";
 import { replyKeywords } from "@/lib/services/marketing/reply-keywords";
@@ -577,8 +578,40 @@ export async function deleteReview(ctx: AccessContext, id: string, dbx: DB = def
   });
 }
 
-export const REVIEW_FILTERS = ["a_repondre", "negatifs", "tous", "transmis"] as const;
+export const REVIEW_FILTERS = ["a_repondre", "a_relire", "negatifs", "tous", "transmis"] as const;
 export type ReviewFilter = (typeof REVIEW_FILTERS)[number];
+
+/**
+ * Avis Google qui attendent une personne, sans réponse : réponse retenue (1-2 ★, sensible, autre langue, mot interdit) ;
+ * réponse que Google n'a pas prise et qui ne repartira plus seule (30 jours, hors avis supprimé) ; avis 1-2 ★ des 30
+ * derniers jours sans réponse prévue. À joindre à un filtre d'organisation et d'établissement.
+ */
+export function needsPerson(today: string, now: Date) {
+  const P = schema.reviewPublications;
+  const monthAgo = new Date(Date.parse(`${today}T12:00:00Z`) - 30 * 86_400_000).toISOString().slice(0, 10);
+  const publication = (where?: SQL) =>
+    sql`EXISTS (SELECT 1 FROM ${P} WHERE ${and(eq(P.reviewId, V.id), eq(P.organizationId, V.organizationId), where)})`;
+  return and(
+    eq(V.source, "google"),
+    isNull(V.replyText),
+    or(
+      publication(eq(P.status, "blocked")),
+      publication(
+        and(
+          eq(P.status, "failed"),
+          isNull(P.nextAttemptAt),
+          gte(P.updatedAt, new Date(now.getTime() - 30 * 86_400_000)),
+          sql`${P.lastError} IS DISTINCT FROM ${REVIEW_GONE}`,
+        ),
+      ),
+      and(
+        lte(V.rating, 2),
+        gte(V.reviewedOn, monthAgo),
+        sql`NOT ${publication(notInArray(P.status, ["cancelled", "skipped"]))}`,
+      ),
+    ),
+  );
+}
 
 /** « Voir tout » : au plus ce nombre d'avis sur une page. */
 export const REVIEWS_SHOW_ALL_MAX = 1000;
@@ -637,7 +670,9 @@ export async function listReviews(
         ? lte(V.rating, 2)
         : f === "transmis"
           ? and(eq(V.assignedTo, ctx.userId), isNull(V.repliedAt))
-          : undefined,
+          : f === "a_relire"
+            ? needsPerson(today, new Date())
+            : undefined,
     opts.source ? eq(V.source, opts.source) : undefined,
     // Même période que le nombre affiché à côté du thème (« 12 avis » puis 40 dans la liste).
     theme ? sql`${V.reviewedOn} > ${yearAgo}` : undefined,

@@ -7,7 +7,7 @@
  * Dépôt, retrait et téléchargement : `team.manage` sur l'établissement, chaque écriture tracée.
  */
 import { and, asc, eq } from "drizzle-orm";
-import { unzipSync } from "fflate";
+import { openZip } from "@/lib/files/unzip";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { HCR_POSITIONS } from "@/lib/team/hr";
 import { TrameError, parseTrame } from "@/lib/team/contract-trames";
@@ -36,7 +36,7 @@ function docxFiles(files: { name: string; bytes: Uint8Array }[]): { name: string
       try {
         // Audit cyber du 20/12/2026 (CX-06) : total décompressé plafonné, comme l'envoi direct de fichiers Word.
         let total = 0;
-        entries = unzipSync(f.bytes, {
+        entries = openZip(f.bytes, {
           filter: (e) => {
             if (!(/\.docx$/i.test(e.name) && !/(^|\/)(~\$|\.|__MACOSX)/.test(e.name) && e.originalSize <= MAX_DOCX))
               return false;

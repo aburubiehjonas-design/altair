@@ -12,7 +12,8 @@
  *
  * Fonctions pures (aucune base) : écriture et lecture contrôlée du paquet. Montants : chaînes décimales, jamais de flottant.
  */
-import { strFromU8, strToU8, unzipSync, zipSync } from "fflate";
+import { strFromU8, strToU8, zipSync } from "fflate";
+import { openZip } from "@/lib/files/unzip";
 import { z } from "zod";
 import { xlsxDoc } from "@/lib/reports/xlsx";
 import { WEEKDAYS } from "./order-day";
@@ -303,7 +304,7 @@ export function readSupplierPackage(bytes: Uint8Array): SupplierPackage {
   let files: Record<string, Uint8Array>;
   try {
     let total = 0;
-    files = unzipSync(bytes, {
+    files = openZip(bytes, {
       filter: (f) => {
         if (f.originalSize > MAX_ENTRY_BYTES) return false;
         total += f.originalSize;

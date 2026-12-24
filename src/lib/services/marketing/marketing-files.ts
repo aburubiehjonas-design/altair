@@ -1,11 +1,11 @@
 /**
  * Mes fichiers (Marketing, v0.523) : menus, affiches et visuels d'événement finis, rangés par établissement pour être
  * retrouvés et réimprimés. Rien n'est modifiable : on dépose (PDF ou image), on renomme, on ouvre, on télécharge, on retire.
- * Droits : `marketing.view` (voir, ouvrir, télécharger), `marketing.manage` (déposer, renommer, retirer) ; établissement
- * vérifié ; chaque écriture auditée. Un fichier retiré reste en base (`archived_at`) mais n'est plus montré.
+ * Droits : `marketing.view` (voir, ouvrir, télécharger), `marketing.manage` (déposer, renommer, retirer, remettre) ;
+ * établissement vérifié ; chaque écriture auditée. Un fichier retiré reste en base (`archived_at`) et peut être remis.
  */
 import { createHash } from "node:crypto";
-import { and, desc, eq, isNull } from "drizzle-orm";
+import { and, desc, eq, isNotNull, isNull } from "drizzle-orm";
 import { z } from "zod";
 import { makeThumbnail } from "@/lib/files/thumb";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
@@ -220,6 +220,52 @@ export async function archiveMarketingFile(ctx: AccessContext, id: string, dbx: 
       entityType: "marketing_file",
       entityId: cur.id,
       before: { title: cur.title },
+    });
+  });
+}
+
+/** Fichiers retirés, le dernier retiré d'abord : un geste de trop se rattrape (appli MARKETING, tour 21). */
+export async function listArchivedMarketingFiles(
+  ctx: AccessContext,
+  establishmentId: string,
+  dbx: DB = defaultDb,
+): Promise<{ id: string; title: string; archivedAt: Date }[]> {
+  assertPermission(ctx, "marketing.manage");
+  await requireEstablishment(ctx, establishmentId, dbx);
+  const rows = await dbx
+    .select({ id: F.id, title: F.title, archivedAt: F.archivedAt })
+    .from(F)
+    .where(
+      and(eq(F.organizationId, ctx.organizationId), eq(F.establishmentId, establishmentId), isNotNull(F.archivedAt)),
+    )
+    .orderBy(desc(F.archivedAt))
+    .limit(30);
+  return rows.map((r) => ({ ...r, archivedAt: r.archivedAt! }));
+}
+
+/** Remet un fichier retiré dans la liste. */
+export async function restoreMarketingFile(ctx: AccessContext, id: string, dbx: DB = defaultDb): Promise<void> {
+  assertPermission(ctx, "marketing.manage");
+  if (!isUuid(id)) throw new MarketingFileError("Fichier introuvable.", { code: "introuvable" });
+  const mine = and(eq(F.id, id), eq(F.organizationId, ctx.organizationId));
+  const [cur] = await dbx
+    .select({ establishmentId: F.establishmentId, title: F.title, archivedAt: F.archivedAt })
+    .from(F)
+    .where(mine);
+  if (!cur) throw new MarketingFileError("Fichier introuvable.", { code: "introuvable" });
+  await requireEstablishment(ctx, cur.establishmentId, dbx);
+  // Déjà remis (double toucher, autre téléphone) : rien à refaire.
+  if (!cur.archivedAt) return;
+  await dbx.transaction(async (tx) => {
+    await tx.update(F).set({ archivedAt: null, updatedBy: ctx.userId, updatedAt: new Date() }).where(mine);
+    await writeAudit(tx, {
+      organizationId: ctx.organizationId,
+      userId: ctx.userId,
+      establishmentId: cur.establishmentId,
+      action: "marketing_file.restore",
+      entityType: "marketing_file",
+      entityId: id,
+      after: { title: cur.title },
     });
   });
 }

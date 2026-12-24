@@ -17,7 +17,7 @@ import {
   removePhotoFromListing,
   sendPhotoToListing,
 } from "@/lib/services/marketing/google-listing-photos";
-import { setMediaArchived, uploadMedia } from "@/lib/services/marketing/media";
+import { removedPhotos, setMediaArchived, uploadMedia } from "@/lib/services/marketing/media";
 import { REPLY_CHANGED, cancelScheduledReply, publishReply } from "@/lib/services/marketing/review-autopublish";
 import { readReviewPhoto } from "@/lib/services/marketing/review-photos";
 import { makeTenant, resetTestDatabase } from "./helpers";
@@ -313,7 +313,11 @@ describe("photos de la fiche", () => {
     await remove();
     expect(await state()).toBeNull();
     expect(await left()).toEqual([]);
+    // Retirée par erreur : proposée à remettre, seulement chez soi (appli MARKETING, tour 22).
+    expect(await removedPhotos(A.ctx, est)).toContainEqual({ id: photo, title: "Pizza maison" });
+    await expect(removedPhotos(B.ctx, est)).rejects.toThrow();
     await setMediaArchived(A.ctx, photo, false);
+    expect((await removedPhotos(A.ctx, est)).map((p) => p.id)).not.toContain(photo);
     await expect(remove()).rejects.toThrow(/pas été ajoutée/);
   });
 

@@ -1,5 +1,3 @@
-import Link from "next/link";
-import { ChevronLeft } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { myEmployee } from "@/lib/services/team/employee-space";
 import { myTransport } from "@/lib/services/team/transport";
@@ -10,6 +8,7 @@ import { Input, Label, Select } from "@/components/ui/primitives";
 import { PhoneFileInput } from "@/components/team/phone-file-input";
 import { declareNoPassAction, submitMyPassAction, withdrawMyPassAction } from "../actions";
 import { NotLinked } from "@/components/team/my-space/not-linked";
+import { BackLink } from "@/components/team/my-space/back-link";
 
 export const metadata = { title: "Mon transport" };
 
@@ -33,13 +32,7 @@ export default async function MyTransport() {
   const card = "mb-4 rounded-2xl border border-border bg-surface px-4 py-3 shadow-xs";
   return (
     <>
-      <Link
-        href="/mon-planning/documents"
-        className="-mt-3 inline-flex min-h-11 items-center gap-1 pr-3 text-sm font-medium text-muted hover:text-fg"
-      >
-        <ChevronLeft className="h-4 w-4" aria-hidden />
-        Documents
-      </Link>
+      <BackLink href="/mon-planning/documents">Documents</BackLink>
       <h1 className="mb-4 text-h3 font-bold tracking-[-0.02em] text-fg">Mon transport</h1>
       {ask && (
         <section

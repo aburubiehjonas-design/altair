@@ -9,7 +9,7 @@ import {
   myPlanningWeek,
   publishedWeek,
 } from "@/lib/services/team/employee-space";
-import { runPlanningNotices } from "@/lib/services/team/planning-notices";
+import { runPlanningNotices, sendWeekNotice } from "@/lib/services/team/planning-notices";
 import { myCounters, myMonthHours } from "@/lib/services/team/my-counters";
 import { setHourBank } from "@/lib/services/team/hour-bank";
 import { loadAccessContext } from "@/lib/services/core/access";
@@ -270,6 +270,41 @@ describe("Mes heures : mois, bande d'heures, congés (v0.395)", () => {
 });
 
 describe("Alertes de planning qui se remplacent (audit 360°, chantier 16)", () => {
+  it("jours déjà passés corrigés après coup : la cloche seule ; un jour à venir : le téléphone aussi (tour 27)", async () => {
+    const [e] = await db.select().from(schema.employees).where(eq(schema.employees.id, ids.eva!));
+    const D = schema.notificationDeliveries;
+    await db.insert(schema.pushSubscriptions).values({
+      organizationId: A.org.id,
+      userId: e!.userId!,
+      endpoint: "https://fcm.googleapis.com/fcm/send/eva-passe",
+      p256dh: "B".repeat(87),
+      auth: "a".repeat(22),
+    });
+    const rang = async (days: string[]) => {
+      await db.delete(D);
+      await sendWeekNotice(db, A.org.id, e!, {
+        monday: MON,
+        lines: [],
+        minutes: 60 * days.length,
+        changed: true,
+        changedDays: days,
+        cfg: null,
+      });
+      const rows = await db.select().from(D);
+      return [
+        rows.filter((d) => d.channel === "in_app").length,
+        rows.filter((d) => d.channel === "push" && d.status === "en_attente").length,
+      ];
+    };
+    const today = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" });
+    expect(await rang([addDays(today, -1)])).toEqual([1, 0]);
+    expect(await rang([addDays(today, -1), today])).toEqual([1, 1]);
+    await db.delete(schema.pushSubscriptions);
+    await db
+      .delete(schema.notifications)
+      .where(eq(schema.notifications.title, `Planning modifié : semaine du ${MON.slice(8, 10)}/${MON.slice(5, 7)}`));
+  });
+
   it("plusieurs modifications non lues : une seule alerte, avec tous les jours ; planning retiré : le salarié sans e-mail l'apprend", async () => {
     const mon = addDays(MON, 14);
     const unread = async () =>

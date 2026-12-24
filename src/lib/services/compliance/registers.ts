@@ -10,7 +10,8 @@
  * - Prochaine échéance proposée selon une périodicité sourcée, à valider par un professionnel.
  * Jamais supprimé : une ligne erronée est annulée avec un motif (audit conservé).
  */
-import { and, desc, eq, gte, inArray, isNotNull, isNull, lte, or, sql } from "drizzle-orm";
+import { randomUUID } from "node:crypto";
+import { and, desc, eq, gte, inArray, isNotNull, isNull, like, lte, or, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
@@ -37,6 +38,7 @@ import { SERIES_PREFIX, baseCode } from "@/lib/business-docs/checklist";
 import { isCalendarDay } from "@/lib/format/date-heure";
 import { todayParis } from "@/lib/web/scope";
 import { motifSaisi } from "@/lib/format/motif";
+import { relatedTo } from "@/lib/admin/corrections";
 
 export class RegisterError extends DomainError {}
 const isUuid = (v: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
@@ -257,6 +259,103 @@ async function ownDocument(ctx: AccessContext, documentId: string, establishment
   if (!doc) throw new RegisterError("Document introuvable dans cet établissement.", { code: "introuvable" });
 }
 
+const correctionRef = (id: string) => `correction:${id}`;
+
+/**
+ * Corrige une ligne saisie à la main sans l'écraser : la ligne juste s'ajoute, l'ancienne reste, annulée. Avant, une faute
+ * de frappe obligeait à annuler puis à tout ressaisir (C06-111). Un rapport se corrige dans Documents, une intervention sur
+ * sa fiche : leur ligne suit toute seule.
+ */
+export async function correctRegisterEntry(
+  ctx: AccessContext,
+  id: string,
+  input: Omit<RegisterEntryInput, "establishmentId" | "kind">,
+  today: string,
+  dbx: DB = defaultDb,
+) {
+  assertPermission(ctx, "compliance.manage");
+  if (!isUuid(id)) throw new RegisterError("Ligne introuvable.", { code: "introuvable" });
+  const r = schema.registerEntries;
+  return dbx.transaction(async (tx) => {
+    const [old] = await tx
+      .select()
+      .from(r)
+      .where(and(eq(r.id, id), eq(r.organizationId, ctx.organizationId)))
+      .for("no key update");
+    if (!old) throw new RegisterError("Ligne introuvable.", { code: "introuvable" });
+    await requireEstablishment(ctx, old.establishmentId, tx);
+    if (old.cancelledAt) throw new RegisterError("Cette ligne est annulée ou déjà corrigée : rechargez la page.");
+    if (!isTyped(old))
+      throw new RegisterError("Cette ligne vient d'un rapport ou d'une intervention : corrigez-la à cet endroit.");
+    const kind = old.kind as RegisterKind;
+    const d = registerEntrySchema.parse({ ...input, establishmentId: old.establishmentId, kind });
+    const title = d.title ?? topicOf(kind, d.topic)?.label ?? old.title;
+    const same = (
+      [
+        "topic",
+        "organism",
+        "performedOn",
+        "nextDueOn",
+        "result",
+        "participants",
+        "durationMinutes",
+        "observations",
+      ] as const
+    ).every((k) => (d[k] ?? null) === (old[k] ?? null));
+    if (same && title === old.title) throw new RegisterError("Rien n'a changé : modifiez au moins un champ.");
+    // Date proposée par ALTAIR et laissée telle quelle : elle suit la date ou le type corrigé.
+    const proposed = old.nextDueOn === proposedNextDue(kind, old.topic, old.performedOn);
+    const nextDueOn = proposed && d.nextDueOn === old.nextDueOn ? null : d.nextDueOn;
+    await tx
+      .update(r)
+      .set({ cancelledAt: new Date(), cancelledBy: ctx.userId, cancelReason: "Corrigé, voir la ligne qui la remplace" })
+      .where(eq(r.id, id));
+    const row = await addRegisterEntry(
+      ctx,
+      { ...d, nextDueOn },
+      today,
+      tx as unknown as DB,
+      `${correctionRef(id)}#${randomUUID()}`,
+    );
+    await writeAudit(tx, {
+      organizationId: ctx.organizationId,
+      userId: ctx.userId,
+      action: "register.correct",
+      entityType: "register_entry",
+      entityId: row.id,
+      after: { corrects: id },
+    });
+    return row;
+  });
+}
+
+/** Ligne écrite à la main, sans rapport ni intervention derrière elle. */
+export const isTyped = (e: { source: string; sourceRef: string | null; documentId: string | null }) =>
+  e.source === "saisie" && !e.documentId && (!e.sourceRef || e.sourceRef.startsWith("correction:"));
+
+/** Les autres versions de la même ligne, avant et après chaque correction. */
+async function otherVersions(ctx: AccessContext, establishmentId: string, id: string, tx: Pick<DB, "select">) {
+  const r = schema.registerEntries;
+  const links = (
+    await tx
+      .select({ id: r.id, ref: r.sourceRef, cancelledAt: r.cancelledAt })
+      .from(r)
+      .where(
+        and(
+          eq(r.organizationId, ctx.organizationId),
+          eq(r.establishmentId, establishmentId),
+          like(r.sourceRef, "correction:%"),
+        ),
+      )
+  ).map((x) => ({ ...x, corrects: x.ref!.slice("correction:".length).split("#")[0]! }));
+  const family = relatedTo(
+    id,
+    links.map((x) => [x.id, x.corrects]),
+  );
+  family.delete(id);
+  return family;
+}
+
 /** Annule une ligne (jamais supprimée) avec un motif. */
 export async function cancelRegisterEntry(ctx: AccessContext, id: string, reason: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "compliance.manage");
@@ -320,6 +419,17 @@ export async function restoreRegisterEntry(ctx: AccessContext, id: string, dbx: 
       );
     if (row.cancelledAt && same.some((x) => topicKey(x) === topicKey(row)))
       throw new RegisterError("Une autre ligne existe déjà pour la même date : annulez-la d'abord.");
+    const versions = await otherVersions(ctx, row.establishmentId, id, tx);
+    if (row.cancelledAt && versions.size) {
+      const [active] = await tx
+        .select({ on: r.performedOn })
+        .from(r)
+        .where(and(eq(r.organizationId, ctx.organizationId), inArray(r.id, [...versions]), isNull(r.cancelledAt)));
+      if (active)
+        throw new RegisterError(
+          `Cette ligne est déjà au registre, corrigée à la date du ${active.on.split("-").reverse().join("/")} : annulez-la d'abord.`,
+        );
+    }
     const [done] = await tx
       .update(r)
       .set({ cancelledAt: null, cancelledBy: null, cancelReason: null })
@@ -575,6 +685,7 @@ export async function listRegister(
       durationMinutes: r.durationMinutes,
       observations: r.observations,
       source: r.source,
+      sourceRef: r.sourceRef,
       cancelledAt: r.cancelledAt,
       cancelReason: r.cancelReason,
       createdAt: r.createdAt,
@@ -598,8 +709,9 @@ export async function listRegister(
     .where(and(eq(r.organizationId, ctx.organizationId), eq(r.establishmentId, establishmentId), eq(r.kind, kind)))
     .orderBy(sql`${r.cancelledAt} IS NOT NULL`, desc(r.performedOn), desc(r.createdAt))
     .limit(limit);
-  const entries = rows.map((x) => ({
+  const entries = rows.map(({ sourceRef, ...x }) => ({
     ...x,
+    typed: isTyped({ ...x, sourceRef }),
     documentReadable: !!x.documentId && canReadSensitivity(ctx, x.documentSensitivity ?? "normal"),
   }));
   const active = entries.filter((x) => !x.cancelledAt);
