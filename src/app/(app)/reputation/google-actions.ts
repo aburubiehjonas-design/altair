@@ -1,4 +1,5 @@
 "use server";
+import { champsInchanges } from "@/lib/web/saisie-fusion";
 import { revalidatePath } from "next/cache";
 import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
@@ -145,7 +146,11 @@ export async function saveReplyRulesAction(_p: FormState, f: FormData): Promise<
   const was = (k: string) => f.get(`autoWas_${k}`) === "on";
   const any = LEVEL_KEYS.some(on);
   try {
-    await saveReplyTexts(s.ctx, establishmentId, Object.fromEntries(LEVEL_KEYS.map((k) => [k, str(f, `text_${k}`)])));
+    // Seulement les réponses touchées : celles qu'une autre personne vient de changer restent (C07-049).
+    const same = champsInchanges(f);
+    const changed = LEVEL_KEYS.filter((k) => !same.has(`text_${k}`));
+    if (changed.length)
+      await saveReplyTexts(s.ctx, establishmentId, Object.fromEntries(changed.map((k) => [k, str(f, `text_${k}`)])));
   } catch (e) {
     return fail(e);
   }

@@ -14,6 +14,11 @@ describe("Deux personnes sur la même fiche (audit 360° C07-017)", () => {
     expect([...same].sort()).toEqual(["holding", "nom"]);
   });
 
+  it("texte de plusieurs lignes non touché : le navigateur l'envoie avec d'autres retours à la ligne", () => {
+    const f = form({ [CHAMPS_LUS]: champsLus({ t: "Merci,\nà bientôt" }), t: "Merci,\r\nà bientôt" });
+    expect([...champsInchanges(f)]).toEqual(["t"]);
+  });
+
   it("ne garde rien d'une ancienne page ou d'un contenu illisible", () => {
     for (const raw of [undefined, "", "{", "null", "[1]", '"x"'])
       expect(champsInchanges(form(raw === undefined ? { nom: "a" } : { nom: "a", [CHAMPS_LUS]: raw })).size).toBe(0);
