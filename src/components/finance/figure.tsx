@@ -11,7 +11,7 @@ import { Badge } from "@/components/ui/primitives";
 import { ArrowDownRight, ArrowUpRight, ChevronRight, Minus } from "lucide-react";
 import { cn } from "@/components/ui/cn";
 import { fmtMinutes } from "@/lib/team/clock";
-import { termForFigure } from "@/lib/help/figure-terms";
+import { plainFigure } from "@/lib/help/figure-terms";
 import { pluriel } from "@/lib/format/pluriel";
 
 const STATUS_TONE: Record<DataStatus, "success" | "info" | "warning" | "accent" | "neutral" | "danger"> = {
@@ -139,7 +139,7 @@ export function FigureCard({
   previous2Label?: string;
 }) {
   const negative = figure.value?.startsWith("-");
-  const term = termForFigure(figure.label);
+  const plain = plainFigure(figure.label);
   return (
     <article
       className={cn(
@@ -217,17 +217,17 @@ export function FigureCard({
             <ChevronRight className="h-3.5 w-3.5 transition-transform group-open:rotate-90" aria-hidden />
             D&apos;où vient ce chiffre ?
           </summary>
+          {/* La phrase simple d'abord, sur toute la largeur : c'est elle que cherche un débutant (tour 16 de l'aide). */}
+          {plain && (
+            <p className="mt-2 text-sm leading-snug text-fg" data-figure-plain>
+              {plain}
+            </p>
+          )}
           {/* Carte étroite (deux par ligne au téléphone) : libellé au-dessus de sa valeur, sinon le texte était coupé. */}
           <dl
-            className="mt-2 grid grid-cols-1 [overflow-wrap:anywhere] @min-[15rem]:grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1.5 rounded-lg bg-surface-2 p-3 text-xs leading-snug"
+            className="mt-2 grid grid-cols-1 [overflow-wrap:anywhere] @min-[20rem]:grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1.5 rounded-lg bg-surface-2 p-3 text-xs leading-snug"
             style={{ hyphens: "auto", WebkitHyphens: "auto" }}
           >
-            {term && (
-              <>
-                <dt className="font-semibold text-muted">En clair</dt>
-                <dd data-figure-term={term.slug}>{term.text}</dd>
-              </>
-            )}
             <dt className="font-semibold text-muted">Statut</dt>
             <dd>
               {DATA_STATUS_LABEL[figure.status]} · fiabilité {RELIABILITY_LABEL[figure.reliability]}
@@ -284,7 +284,8 @@ export function FigureInline({
   /** `false` pour un simple comptage (nombre d'avis…), qui n'est pas une estimation. */
   estimate?: boolean;
 }) {
-  const title = [figure.formula, ...figure.warnings].join(" · ");
+  const plain = plainFigure(figure.label);
+  const title = [...(plain ? [plain] : []), figure.formula, ...figure.warnings].join(" · ");
   if (figure.value === null)
     return (
       // Tour 18 (v0.887) : interligne serré, sinon « Donnée manquante » sur 2 lignes prend l'interligne d'un grand chiffre.

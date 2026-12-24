@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { SubNav } from "@/components/shell/sub-nav";
+import { FreshPurchases } from "@/components/purchasing/fresh-purchases";
 import { requirePage } from "@/lib/auth/session";
 import { pathHidden, viewOf } from "@/lib/modules/packs";
 
@@ -26,6 +27,7 @@ export default async function MenusLayout({ children }: { children: ReactNode })
           { href: "/menus/repas-personnel", label: "Repas du personnel" },
         ].filter((i) => !pathHidden(i.href, view))}
       />
+      <FreshPurchases />
       {children}
     </>
   );

@@ -5,7 +5,7 @@
  * Les accidents touchent à la santé : textes chiffrés, page et PDF réservés à la gestion de la conformité, jamais joints au
  * dossier de la commission de sécurité.
  */
-import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
@@ -373,6 +373,9 @@ export async function addAccident(
   if (d.occurredOn > today) throw new SafetyError("La date de l'accident ne peut pas être dans le futur.");
   if (d.occurredOn === todayParis(now) && d.occurredTime > parisTime(now))
     throw new SafetyError("L'heure de l'accident n'est pas encore passée.");
+  // Le nom écrit était remplacé sans rien dire par celui du salarié choisi (C06-074).
+  if (d.employeeId && d.personName)
+    throw new SafetyError("Choisissez un salarié ou écrivez un autre nom, pas les deux.");
   let personName = d.personName;
   if (d.employeeId) {
     const E = schema.employees;
@@ -439,6 +442,34 @@ export async function cancelAccident(ctx: AccessContext, id: string, reason: str
       organizationId: ctx.organizationId,
       userId: ctx.userId,
       action: "accident.cancel",
+      entityType: "accident_record",
+      entityId: id,
+      after: { recordNo: row.recordNo },
+    });
+  });
+}
+
+/** Remet un accident annulé par erreur, avec son numéro et son récit d'origine (C06-075). */
+export async function restoreAccident(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "compliance.manage");
+  if (!uuid.safeParse(id).success) throw new NotFoundError("Accident introuvable.");
+  const [row] = await dbx
+    .select({ establishmentId: A.establishmentId, recordNo: A.recordNo })
+    .from(A)
+    .where(and(eq(A.id, id), eq(A.organizationId, ctx.organizationId)));
+  if (!row) throw new NotFoundError("Accident introuvable.");
+  await requireEstablishment(ctx, row.establishmentId, dbx);
+  await dbx.transaction(async (tx) => {
+    const [done] = await tx
+      .update(A)
+      .set({ cancelledAt: null, cancelledBy: null, cancelReason: null })
+      .where(and(eq(A.id, id), isNotNull(A.cancelledAt)))
+      .returning({ id: A.id });
+    if (!done) throw new SafetyError("Cette ligne n'est pas annulée.");
+    await writeAudit(tx, {
+      organizationId: ctx.organizationId,
+      userId: ctx.userId,
+      action: "accident.restore",
       entityType: "accident_record",
       entityId: id,
       after: { recordNo: row.recordNo },

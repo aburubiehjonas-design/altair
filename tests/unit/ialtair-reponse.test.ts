@@ -102,6 +102,13 @@ describe("calculs et définitions", () => {
     expect(calc("100 divisé par 0")).toBeNull();
     expect(calc("prix TTC de 120 euros HT à 10 %")).toContain("132,00 €");
   });
+  it("sans taux donné, le prix de vente suit le repère, annoncé comme un repère", () => {
+    const c = calc("combien je dois vendre une assiette qui me coûte 4,50 euros");
+    expect(c).toContain("repère courant de 30 %");
+    expect(c).toContain("15,00 € HT");
+    expect(calc("quel prix mettre pour un burger à 3 euros de coût")).toContain("10,00 € HT");
+    expect(calc("combien me coûte 5 euros")).toBeNull();
+  });
   it("TVA et pourcentages exacts", () => {
     expect(calc("combien fait 120 ht en ttc")).toContain("132,00 €");
     expect(calc("350 ttc ça fait combien hors taxe")).toContain("318,18 €");

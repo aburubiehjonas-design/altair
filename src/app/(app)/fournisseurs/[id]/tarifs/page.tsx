@@ -64,7 +64,9 @@ export default async function SupplierPricesPage({ params }: { params: Promise<{
         <Card>
           <CardTitle hint="12 derniers mois">Historique des prix</CardTitle>
           {!history.length ? (
-            <EmptyState title="Aucun changement de prix enregistré pour ce fournisseur" />
+            <EmptyState title="Aucun changement de prix enregistré pour ce fournisseur">
+              Importez son tarif ci-dessus : les prix suivants seront comparés à celui-là.
+            </EmptyState>
           ) : (
             <div className="overflow-x-auto">
               <table className={`${tableClass} ${PHONE_CARDS}`}>

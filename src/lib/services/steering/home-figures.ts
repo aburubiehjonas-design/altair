@@ -37,7 +37,8 @@ import {
 import { pluriel } from "@/lib/format/pluriel";
 import { purchasesGap } from "@/lib/finance/purchases-check";
 import { getOperatingResult } from "@/lib/services/steering/reporting";
-import { dailyActuals, enteredClosures, revenueForecast } from "@/lib/services/finance/forecast";
+import { dailyActuals, enteredClosures } from "@/lib/services/finance/forecast";
+import { calendarForecast } from "@/lib/services/finance/forecast-calendar";
 import { laborAlertThresholds } from "@/lib/services/team/payroll-cost";
 import { yearCompareMode } from "@/lib/services/team/my-money";
 
@@ -75,8 +76,8 @@ export async function homeFigures(
     getOperatingResult(ctx, establishmentIds, period, dbx),
     getOperatingResult(ctx, establishmentIds, previous, dbx),
     dailyActuals(ctx, establishmentIds, recent, dbx),
-    // Depuis le 1er : un restaurant dont les ventes arrivent en retard a aussi une prévision pour les jours non reçus.
-    revenueForecast(ctx, establishmentIds, month, dbx),
+    // Même calcul et même premier jour que la page Prévisions (fériés, vacances, événements) : les montants sont les mêmes.
+    calendarForecast(ctx, establishmentIds, { from: today, to: month.to }, dbx),
     monthGoals(ctx, establishmentIds, month.from, dbx),
     laborAlertThresholds(ctx, establishmentIds, today, dbx),
     firstSales(ctx, establishmentIds, dbx),
@@ -218,7 +219,19 @@ export async function homeFigures(
       return [id, received ? addDaysIso(received, 1) : month.from] as const;
     }),
   );
-  const landing = monthLanding({ month, from, actuals: rows, forecast, closed });
+  // Ventes en retard : les jours terminés mais pas encore reçus ont aussi leur prévision.
+  const waiting = [...from.values()].sort()[0]!;
+  const notReceived =
+    waiting < today
+      ? (await calendarForecast(ctx, establishmentIds, { from: waiting, to: addDaysIso(today, -1) }, dbx)).days
+      : [];
+  const landing = monthLanding({
+    month,
+    from,
+    actuals: rows,
+    forecast: { days: [...notReceived, ...forecast.days], total: forecast.total },
+    closed,
+  });
   const share = goalShare(landing.value, goals);
   tiles.push({
     key: "fin-mois",

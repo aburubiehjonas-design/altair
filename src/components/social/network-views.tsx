@@ -773,7 +773,9 @@ export async function SocialStatsAll({ s, sp }: { s: Session; sp: SP }) {
             ))}
           </div>
           {rows.length === 0 ? (
-            <EmptyState title="Aucune publication publiée sur la période" />
+            <EmptyState title="Aucune publication publiée sur la période">
+              Choisissez une période plus longue, ou programmez une publication.
+            </EmptyState>
           ) : (
             <>
               {/* Au téléphone, une carte par publication : le tableau de huit colonnes défilait sur le côté (C04-027). */}

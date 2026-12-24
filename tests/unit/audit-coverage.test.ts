@@ -35,6 +35,8 @@ const EXEMPT: Record<string, string> = {
   "file-encryption.ts":
     "chiffrement en place des anciennes pièces (A-06) : même contenu, seul le stockage change ; le planificateur trace le lot",
   "delivery-alerts.ts": "marque « notification envoyée » sur la commande, pour ne pas renvoyer deux fois",
+  "night-mails.ts":
+    "e-mails d'alerte gardés la nuit, regroupés ou retirés par la file d'envoi avant 7 h : aucune action d'une personne, et l'historique des envois en garde la trace",
   "missed-clock.ts": "marque « rappel envoyé » sur le shift, pour ne pas renvoyer deux fois",
   "establishment-comparison.ts": "marque « résumé de la semaine envoyé », pour ne pas renvoyer deux fois",
   "audit-chain.ts": "résultat du contrôle de la nuit (audit_chain_checks), lui-même une trace du journal",
