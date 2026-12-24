@@ -12,6 +12,7 @@
 - [x] Audit 360°, chantier 17, Aide, lot 14 (v0.1236) : jargon remplacé, lexique à 66 mots.
 - [x] Audit 360°, chantier 08, tours 18 et 19 (v0.1219) : la recherche comprend les phrases, prévisions de l'accueil et du planning égales à la page Prévisions (C08-073 à C08-075).
 - [x] Audit 360°, chantier 08, tour 17 (v0.1229) : toutes les pages se trouvent par la recherche, titre exact en premier (C08-070 à C08-072).
+- [x] Audit 360°, chantier 06 Sécurité, tour 14 (v0.1228) : équipements, entretien prévu et brouillon du DUERP (C06-077 à C06-080).
 - [x] Audit 360°, chantier 13, tour 14 (v0.1186) : journal du serveur, images du personnel et refus de l'émargement (C13-053 à C13-055).
 - [x] Audit 360°, chantier 17, Aide, lot 12 (v0.1187) : explications lisibles au doigt, 9 guides, droits des guides.
 - [x] Appli Pointeuse, tour 11 (v0.1190) : pointages sans réseau visibles sur la feuille de présence, refus gardés au téléphone (AP-101, AP-102).
