@@ -297,6 +297,15 @@ export function LabelForm({
         <PrinterPanel printer={printer} onChange={setPrinter} />
       </div>
 
+      {s.status === "success" && s.recalled && (
+        <p
+          role="alert"
+          data-label-recalled
+          className="rounded-xl border-2 border-danger bg-danger/[0.08] px-4 py-3 text-base font-bold text-danger"
+        >
+          {s.recalled}
+        </p>
+      )}
       {s.status === "success" && s.message && (
         <div
           className="flex flex-wrap items-center gap-3 rounded-xl border border-success/40 bg-success/[0.07] px-4 py-3 text-sm"

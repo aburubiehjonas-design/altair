@@ -1,4 +1,5 @@
 "use server";
+import { recalledLotNotice } from "@/lib/services/haccp/haccp-alerts";
 import { uneSeuleFois } from "@/lib/web/une-seule-fois";
 import { quietAction } from "@/lib/actions/quiet";
 import { revalidatePath } from "next/cache";
@@ -668,6 +669,8 @@ export async function recordTraceAction(_p: FormState, f: FormData): Promise<For
       },
       photo,
     );
+    const rappel = await recalledLotNotice(ctx, str(f, "lotNumber"));
+    if (rappel) return `Étiquette enregistrée. ${rappel}`;
     return photo.length > 1
       ? `Étiquette enregistrée avec ${photo.length} photos.`
       : photo.length
@@ -771,7 +774,8 @@ export async function completeTraceAction(_p: FormState, f: FormData): Promise<F
       productionName: str(f, "productionName"),
       comment: str(f, "comment"),
     });
-    return "Étiquette complétée.";
+    const rappel = await recalledLotNotice(ctx, str(f, "lotNumber"));
+    return rappel ? `Étiquette complétée. ${rappel}` : "Étiquette complétée.";
   });
 }
 export async function cancelTraceAction(_p: FormState, f: FormData): Promise<FormState> {

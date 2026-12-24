@@ -19,7 +19,13 @@ import {
 } from "@/lib/services/haccp/haccp-pms";
 import { searchLot } from "@/lib/services/haccp/haccp-lot-search";
 import { closeCorrectiveAction } from "@/lib/services/haccp/haccp-corrective";
-import { openSanitaryAlerts, startSupplierRecall, startTiacSuspicion } from "@/lib/services/haccp/haccp-alerts";
+import {
+  openSanitaryAlerts,
+  recalledLotNotice,
+  recalledLots,
+  startSupplierRecall,
+  startTiacSuspicion,
+} from "@/lib/services/haccp/haccp-alerts";
 import { answerKey } from "@/lib/haccp/ccp";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
@@ -323,8 +329,16 @@ describe("HX-09 : alertes sanitaires", () => {
     const sujets = async (e: string) => (await openSanitaryAlerts(cook, e)).map((a) => a.subject).sort();
     expect(await sujets(est)).toEqual(["Bavette (lot LOT-ABC123)", "Steak haché (lot LOT-ABC123)"]);
     expect(await sujets(est2)).toEqual(["Fromage (lot INCONNU-9)", "Steak haché (lot LOT-ABC123)"]);
+    // Tour 34 : le même lot étiqueté ou livré ensuite, quels que soient les espaces et la casse ; un morceau ne suffit pas.
+    expect(await recalledLots(cook, [" inconnu-9", "INCONNU", null, "lot-abc123"])).toEqual([
+      "inconnu-9",
+      "lot-abc123",
+    ]);
+    expect(await recalledLotNotice(cook, "INCONNU-9")).toContain("ne pas l'utiliser");
+    expect(await recalledLots(B.ctx, ["INCONNU-9"])).toEqual([]);
     await closeCorrectiveAction(A.ctx, none.opened[0]!.actionId, "Lot rendu au fournisseur, rien servi");
     expect(await sujets(est2)).toEqual(["Steak haché (lot LOT-ABC123)"]);
+    expect(await recalledLotNotice(cook, "INCONNU-9")).toBeNull();
     await expect(openSanitaryAlerts(B.ctx, est)).rejects.toThrow();
     await expect(
       startSupplierRecall(B.ctx, { establishmentIds: [est], product: "X produit", lot: "LOT-1" }),

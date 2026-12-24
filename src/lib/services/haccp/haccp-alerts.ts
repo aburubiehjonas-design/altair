@@ -296,3 +296,41 @@ export async function openSanitaryAlerts(
   }
   return [...parSujet.values()];
 }
+
+/**
+ * Parmi ces n° de lot, ceux qu'un rappel fournisseur encore ouvert concerne (appli HACCP, tour 34). Tous les sites de
+ * l'organisation comptent : un lot rappelé dans un restaurant l'est aussi pour l'autre, même s'il n'y était pas encore livré.
+ */
+export async function recalledLots(
+  ctx: AccessContext,
+  lots: readonly (string | null | undefined)[],
+  dbx: DB = defaultDb,
+): Promise<string[]> {
+  assertPermission(ctx, "haccp.view");
+  const demandes = [...new Set(lots.flatMap((l) => (l && lotKey(l).length >= 2 ? [l.trim()] : [])))];
+  if (!demandes.length) return [];
+  const CA = schema.haccpCorrectiveActions;
+  const rows = await dbx
+    .select({ key: CA.dedupKey, establishmentId: CA.establishmentId })
+    .from(CA)
+    .where(and(eq(CA.organizationId, ctx.organizationId), eq(CA.source, "rappel_fournisseur"), isNull(CA.closedAt)));
+  // Clé écrite par alertKeyTx : « rappel_fournisseur:<site>:<lot> », suivie de « #2 » pour un complément.
+  const rappeles = new Set(
+    rows.flatMap((r) => {
+      const k = (r.key ?? "").slice(`rappel_fournisseur:${r.establishmentId}:`.length);
+      return [k, k.replace(/#\d+$/, "")];
+    }),
+  );
+  return demandes.filter((l) => rappeles.has(lotKey(l)));
+}
+
+/** Avertissement après l'enregistrement d'un lot rappelé, ou null. Une lecture ratée ne fait pas échouer la saisie déjà faite. */
+export async function recalledLotNotice(ctx: AccessContext, lot: string, dbx: DB = defaultDb): Promise<string | null> {
+  try {
+    const [l] = await recalledLots(ctx, [lot], dbx);
+    return l ? `Attention, lot ${l} rappelé par le fournisseur : ne pas l'utiliser, le mettre à part.` : null;
+  } catch (e) {
+    console.error("[haccp] lot rappelé", e);
+    return null;
+  }
+}
