@@ -899,7 +899,9 @@ export async function createReceptionControl(
   const data = receptionSchema.parse(input);
   const photo = proofPhoto(photoBytes, "La photo de la livraison");
   await requireEstablishment(ctx, data.establishmentId, dbx);
-  if (!data.goods.length && !data.lines.length)
+  // C01-081 : un problème déclaré à la réception d'une commande s'enregistre même sans produit pointé ni température.
+  const reported = !!data.purchaseOrderId && data.declaredConform === false && !!data.problem;
+  if (!data.goods.length && !data.lines.length && !reported)
     throw new HaccpError("Cochez au moins une catégorie de produits livrés (frais, surgelé, sec ou autres).");
   let supplierName = data.supplierName;
   if (data.supplierId) {
@@ -1136,7 +1138,7 @@ export async function createReceptionControl(
         sourceId: row!.id,
         dedupKey: `reception:${row!.id}`,
         title: `Livraison ${supplierName} : ${decisionLabel(data.decision).toLowerCase()}`,
-        detail: `${what || "Non-conformité constatée"}. Action indiquée : ${data.correctiveAction}.`,
+        detail: `${what || "Non-conformité constatée"}. Action indiquée : ${data.correctiveAction!.replace(/\.+$/, "")}.`,
         detectedAt: replaced?.receivedAt ?? now,
         createdBy: ctx.userId,
       });

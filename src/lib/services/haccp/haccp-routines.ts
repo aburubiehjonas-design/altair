@@ -998,6 +998,8 @@ export const checklistRunSchema = z.object({
     z.object({ answer: z.enum(["oui", "non", "na"], { message: "Répondez à chaque point" }), comment: optText(300) }),
   ),
   comment: optText(1000),
+  /** Points tels qu'ils étaient à l'écran (C01-083). Absents : appareil resté sur l'ancienne version. */
+  labels: z.array(z.string().trim().min(1).max(200)).max(60).optional(),
 });
 
 /**
@@ -1029,27 +1031,31 @@ export async function submitChecklist(
   }
   const t = await loadTemplate(ctx, data.templateId, dbx);
   if (t.archivedAt) throw new HaccpError("Cette liste de contrôle est archivée.");
-  if (data.answers.length !== t.items.length)
+  // C01-083 : points renommés ou déplacés pendant la saisie (ou pendant l'attente du réseau) : la réponse allait au mauvais
+  // point. En ligne, on le dit. Gardée sans réseau, la liste a déjà été faite : elle est enregistrée avec les points lus.
+  const seen = data.labels ?? t.items.map((x) => x.trim());
+  const changed = seen.length !== t.items.length || seen.some((x, i) => x !== t.items[i]!.trim());
+  if (data.answers.length !== seen.length || (changed && !input.offline))
     throw new HaccpError("La liste de contrôle a changé pendant la saisie : rechargez la page.");
+  const items = seen;
   const missing = data.answers.findIndex((a, i) => a.answer === "non" && !a.comment && i >= 0);
-  if (missing >= 0) throw new HaccpError(`« ${t.items[missing]} » : réponse « Non », indiquez ce qui a été fait.`);
+  if (missing >= 0) throw new HaccpError(`« ${items[missing]} » : réponse « Non », indiquez ce qui a été fait.`);
   const vague = input.offline
     ? -1
     : data.answers.findIndex((a) => a.answer === "non" && correctiveTextProblem(a.comment));
-  if (vague >= 0)
-    throw new HaccpError(`« ${t.items[vague]} » : ${correctiveTextProblem(data.answers[vague]!.comment)}`);
+  if (vague >= 0) throw new HaccpError(`« ${items[vague]} » : ${correctiveTextProblem(data.answers[vague]!.comment)}`);
   const proofs: { index: number; data: Buffer; mime: string }[] = [];
   for (const [k, bytes] of Object.entries(photos)) {
     const index = Number(k);
-    if (!Number.isInteger(index) || index < 0 || index >= t.items.length) continue;
-    const p = proofPhoto(bytes, `La photo de « ${t.items[index]} »`);
+    if (!Number.isInteger(index) || index < 0 || index >= items.length) continue;
+    const p = proofPhoto(bytes, `La photo de « ${items[index]} »`);
     if (p) proofs.push({ index, ...p });
   }
-  const needPhoto = (t.photoItems ?? []).find(
-    (i) => i < t.items.length && data.answers[i]!.answer !== "na" && !proofs.some((p) => p.index === i),
+  const needPhoto = (changed ? [] : (t.photoItems ?? [])).find(
+    (i) => i < items.length && data.answers[i]!.answer !== "na" && !proofs.some((p) => p.index === i),
   );
-  if (needPhoto !== undefined) throw new HaccpError(`« ${t.items[needPhoto]} » : photo de preuve obligatoire.`);
-  const answers = t.items.map((label, i) => ({
+  if (needPhoto !== undefined) throw new HaccpError(`« ${items[needPhoto]} » : photo de preuve obligatoire.`);
+  const answers = items.map((label, i) => ({
     label,
     answer: data.answers[i]!.answer,
     comment: data.answers[i]!.comment,
@@ -1092,7 +1098,7 @@ export async function submitChecklist(
       action: "checklist.submit",
       entityType: "checklist_run",
       entityId: row!.id,
-      after: { ...row, photos: proofs.map((p) => p.index) },
+      after: { ...row, photos: proofs.map((p) => p.index), ...(changed ? { listChangedSince: true } : {}) },
     });
     const refused = answers.filter((a) => a.answer === "non");
     if (refused.length)

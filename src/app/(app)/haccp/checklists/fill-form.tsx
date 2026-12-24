@@ -214,6 +214,7 @@ function FillForm({
               {label}
             </p>
             <input type="hidden" name={`r:${i}`} value={answers[i] ?? ""} />
+            <input type="hidden" name="label" value={label} />
             <div className="grid grid-cols-3 gap-2" role="radiogroup" aria-label={label}>
               {OPTIONS.map((o) => (
                 <button
