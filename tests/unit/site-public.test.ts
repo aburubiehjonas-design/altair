@@ -615,6 +615,12 @@ describe("site public : audit 360° (chantier 09)", () => {
       expect(read(`src/app/${p}/page.tsx`), p).toContain("<AltairWordmark");
     expect(read("src/app/acces-refuse/page.tsx")).toContain('title: "Accès refusé"');
   });
+  it("petits écrans : titres réduits sous 345 px, en-tête non fixe sur un écran très bas (tour 16)", () => {
+    const css = read("src/app/decouvrir/site.css");
+    expect(css).toMatch(/@media \(max-width: 345px\) \{ \.st-display \{ font-size: 2rem; \}/);
+    expect(read("src/components/site/parts.tsx")).toContain("!text-[clamp(min(10vw,2.4rem),6.4vw,5rem)]");
+    expect(css).toMatch(/@media \(max-height: 340px\) \{ \.site \.st-head \{ position: absolute; \} \}/);
+  });
   it("traçabilité : le site promet la lecture du lot et de la date, pas celle des allergènes ou du fournisseur (tour 13)", () => {
     for (const f of ["src/lib/site/catalog.ts", "src/lib/site/guides.ts", "src/lib/site/conseils.ts"]) {
       expect(read(f), f).not.toMatch(/photo de l'étiquette suffit/);
