@@ -61,67 +61,7 @@ export async function NotificationSettings({
           />
         )}
       </div>
-      <div className="@container mt-4 rounded-[var(--radius-card)] border border-border bg-surface">
-        <div
-          aria-hidden
-          className={`hidden gap-x-3 border-b border-border px-4 py-2.5 text-xs font-semibold text-muted @2xl:grid ${cols}`}
-        >
-          <span>Sujet</span>
-          {channels.map((c) => (
-            <span key={c.code} title={c.hint} className="text-center">
-              {c.code === "push" ? "Téléphone, ordinateur" : c.label}
-            </span>
-          ))}
-        </div>
-        <ul className="divide-y divide-border">
-          {topics.map((c) => (
-            <li
-              key={c.code}
-              data-pref-topic={c.code}
-              className={`grid gap-x-3 gap-y-1 px-4 py-3 @2xl:items-center ${channels.length === 4 ? "grid-cols-2" : "grid-cols-3"} ${cols}`}
-            >
-              <div className="col-span-full @2xl:col-span-1">
-                <p className="text-sm font-semibold text-fg">{c.label}</p>
-                <p className="mt-0.5 text-xs leading-snug text-muted">{c.description}</p>
-              </div>
-              {c.channels
-                .filter((ch) => ch.channel !== "sms" || p.sms.real)
-                .map((ch) => (
-                  <div key={ch.channel} className="flex min-h-11 items-center gap-2 @2xl:justify-center">
-                    {ch.mode === "choice" ? (
-                      <PrefToggle
-                        category={c.code}
-                        channel={ch.channel}
-                        enabled={ch.enabled}
-                        short={SHORT[ch.channel] ?? ""}
-                        label={`${c.label} : ${CHANNELS.find((x) => x.code === ch.channel)?.label}`}
-                      />
-                    ) : ch.mode === "always" ? (
-                      <Badge tone="neutral" title="Toujours affiché dans ALTAIR">
-                        Toujours
-                      </Badge>
-                    ) : ch.mode === "elsewhere" ? (
-                      <Link
-                        href={ch.href!}
-                        className="inline-flex min-h-11 items-center text-xs text-accent hover:underline"
-                        title={`Réglé ${ch.where}`}
-                        aria-label={`Réglé ${ch.where}`}
-                      >
-                        Réglé ailleurs
-                      </Link>
-                    ) : (
-                      <span className="text-xs text-muted">
-                        <span className="sr-only">Pas envoyé par ce moyen</span>
-                        <span aria-hidden>—</span>
-                      </span>
-                    )}
-                  </div>
-                ))}
-            </li>
-          ))}
-        </ul>
-      </div>
-
+      {/* Avant la liste : au téléphone, activer et essayer l'appareil était tout en bas, après quatre écrans. */}
       <Card className="mt-4">
         <CardTitle>Téléphone et ordinateur</CardTitle>
         <div className="mb-3 flex items-start gap-3" data-pref-night>
@@ -185,6 +125,66 @@ export async function NotificationSettings({
           <ActionForm action={testNotificationAction} submit="M'envoyer un essai" pending="Envoi…" />
         </div>
       </Card>
+      <div className="@container mt-4 rounded-[var(--radius-card)] border border-border bg-surface">
+        <div
+          aria-hidden
+          className={`hidden gap-x-3 border-b border-border px-4 py-2.5 text-xs font-semibold text-muted @2xl:grid ${cols}`}
+        >
+          <span>Sujet</span>
+          {channels.map((c) => (
+            <span key={c.code} title={c.hint} className="text-center">
+              {c.code === "push" ? "Téléphone, ordinateur" : c.label}
+            </span>
+          ))}
+        </div>
+        <ul className="divide-y divide-border">
+          {topics.map((c) => (
+            <li
+              key={c.code}
+              data-pref-topic={c.code}
+              className={`grid gap-x-3 gap-y-1 px-4 py-3 @2xl:items-center ${channels.length === 4 ? "grid-cols-2" : "grid-cols-3"} ${cols}`}
+            >
+              <div className="col-span-full @2xl:col-span-1">
+                <p className="text-sm font-semibold text-fg">{c.label}</p>
+                <p className="mt-0.5 text-xs leading-snug text-muted">{c.description}</p>
+              </div>
+              {c.channels
+                .filter((ch) => ch.channel !== "sms" || p.sms.real)
+                .map((ch) => (
+                  <div key={ch.channel} className="flex min-h-11 items-center gap-2 @2xl:justify-center">
+                    {ch.mode === "choice" ? (
+                      <PrefToggle
+                        category={c.code}
+                        channel={ch.channel}
+                        enabled={ch.enabled}
+                        short={SHORT[ch.channel] ?? ""}
+                        label={`${c.label} : ${CHANNELS.find((x) => x.code === ch.channel)?.label}`}
+                      />
+                    ) : ch.mode === "always" ? (
+                      <Badge tone="neutral" title="Toujours affiché dans ALTAIR">
+                        Toujours
+                      </Badge>
+                    ) : ch.mode === "elsewhere" ? (
+                      <Link
+                        href={ch.href!}
+                        className="inline-flex min-h-11 items-center text-xs text-accent hover:underline"
+                        title={`Réglé ${ch.where}`}
+                        aria-label={`Réglé ${ch.where}`}
+                      >
+                        Réglé ailleurs
+                      </Link>
+                    ) : (
+                      <span className="text-xs text-muted">
+                        <span className="sr-only">Pas envoyé par ce moyen</span>
+                        <span aria-hidden>—</span>
+                      </span>
+                    )}
+                  </div>
+                ))}
+            </li>
+          ))}
+        </ul>
+      </div>
       {p.sms.real && (
         <Card className="mt-4">
           <CardTitle>SMS</CardTitle>
