@@ -54,7 +54,7 @@ async function purchaseLines(
   establishmentIds: string[],
   period: Period,
   dbx: DB,
-): Promise<CogsPurchaseInput[]> {
+): Promise<readonly CogsPurchaseInput[]> {
   assertPermission(ctx, "finance.view");
   return queryPurchaseLines(ctx, establishmentIds, period, dbx);
 }

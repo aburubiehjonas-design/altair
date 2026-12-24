@@ -1,0 +1,1 @@
+ALTER TABLE "purchase_items" ADD COLUMN "unit_converted_at" timestamp with time zone;

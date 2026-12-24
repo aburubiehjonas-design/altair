@@ -6,7 +6,12 @@ import { makeTenant, resetTestDatabase } from "./helpers";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { createEmployee } from "@/lib/services/team/team";
 import { createShift, deleteShift, setWeekPublished } from "@/lib/services/team/planning";
-import { grantEmployeeAccess, myCalendarShifts, myPlanningWeek } from "@/lib/services/team/employee-space";
+import {
+  grantEmployeeAccess,
+  myCalendarShifts,
+  myPlanningWeek,
+  publishedWeek,
+} from "@/lib/services/team/employee-space";
 import { myMonthHours } from "@/lib/services/team/my-counters";
 import { kioskBoard } from "@/lib/services/team/emargement";
 import { runPlanningNotices } from "@/lib/services/team/planning-notices";
@@ -97,6 +102,29 @@ describe("salarié prêté à un autre restaurant", () => {
       ["2027-01-13", "Resto A2"],
     ]);
     expect(w.minutes).toBe(600);
+    expect(w.ownPublished).toBe(true);
+    // Son restaurant n'a pas publié : le shift en prêt se voit, et la page ne dit pas que les autres jours sont libres.
+    await setWeekPublished(A.ctx, a1, MON, false);
+    w = await myPlanningWeek(me, MON);
+    expect(w).toMatchObject({ published: true, ownPublished: false });
+    expect(w.shifts.map((s) => s.place)).toEqual(["Resto A2"]);
+    await setWeekPublished(A.ctx, a1, MON, true);
+  });
+
+  it("planning de l'équipe : le collègue prêté apparaît dans le restaurant d'accueil", async () => {
+    const host = (
+      await createEmployee(A.ctx, {
+        establishmentId: a2,
+        team: "Salle",
+        firstName: "Hôte",
+        birthName: "Fictif",
+        email: "hote@test.local",
+        contract,
+      })
+    ).id;
+    await grantEmployeeAccess(A.ctx, host, undefined, ["planning"], "soleil75-paris");
+    const w = await publishedWeek(await ctxOf(host), MON);
+    expect(w.people.map((p) => [p.firstName, p.shifts.map((s) => s.date)])).toEqual([["Omar", ["2027-01-13"]]]);
   });
 
   it("Mes heures : le shift en prêt suit la publication du restaurant où il est", async () => {
@@ -108,7 +136,7 @@ describe("salarié prêté à un autre restaurant", () => {
     await setWeekPublished(A.ctx, a1, MON, false);
     const m = (await myMonthHours(me, "2027-01"))!;
     expect(m.total).toBe(300);
-    expect(m.weeks.find((w) => w.monday === MON)).toMatchObject({ published: true, minutes: 300 });
+    expect(m.weeks.find((w) => w.monday === MON)).toMatchObject({ published: true, minutes: 300, contract: null });
     await setWeekPublished(A.ctx, a1, MON, true);
   });
 

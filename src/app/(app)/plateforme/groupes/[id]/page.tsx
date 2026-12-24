@@ -109,7 +109,7 @@ export default async function GroupPage({ params }: { params: Promise<{ id: stri
               <GroupEstablishments
                 clients={clients}
                 selected={[...inGroup]}
-                elsewhere={Object.fromEntries([...elsewhere].map(([k, v]) => [k, v.join(", ")]))}
+                elsewhere={Object.fromEntries(elsewhere)}
               />
               <div className="grid gap-3 sm:grid-cols-[1fr_auto]">
                 <GroupRequestField id="grp-demande" required={false} />

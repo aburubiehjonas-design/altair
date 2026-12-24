@@ -227,6 +227,7 @@ export async function lastPricesUnchecked(
       supplier: schema.suppliers.name,
       supplierId: schema.purchaseItems.defaultSupplierId,
       createdAt: schema.purchaseItems.createdAt,
+      convertedAt: schema.purchaseItems.unitConvertedAt,
     })
     .from(schema.purchaseItems)
     .leftJoin(schema.suppliers, eq(schema.suppliers.id, schema.purchaseItems.defaultSupplierId))
@@ -281,7 +282,14 @@ export async function lastPricesUnchecked(
     if (!cand) continue;
     const cur = out.get(c.id);
     // À date égale, le prix catalogue l'emporte : une mercuriale appliquée le jour d'une réception est le prix du jour.
-    if (!cur || (opts.preferNewerCatalog && cand.date && cand.date >= cur.date && !typedAtCreation.has(c.id)))
+    // Produit passé au litre ou au kilo : un achat d'avant est un prix par fût, le prix converti de la fiche le remplace (C03-077).
+    const converted = c.convertedAt ? parisDate(c.convertedAt) : null;
+    const oldUnit = !!cur && !!converted && cur.date <= converted && cand.date >= converted;
+    if (
+      !cur ||
+      oldUnit ||
+      (opts.preferNewerCatalog && cand.date && cand.date >= cur.date && !typedAtCreation.has(c.id))
+    )
       out.set(c.id, {
         price: cand.price,
         date: cand.date,
