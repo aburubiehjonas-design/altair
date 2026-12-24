@@ -105,6 +105,7 @@ describe("Panier envoyé une seule fois (ACH100-05)", () => {
     expect((await ordersOf()).length).toBe(before + 1);
     expect(a[0]!.orderId).toBe(b[0]!.orderId);
     expect([a, b].filter((r) => r[0]!.alreadySubmitted)).toHaveLength(1);
+    expect([a, b].filter((r) => r[0]!.sameCart)).toHaveLength(1);
     await cancelOrder(A.ctx, a[0]!.orderId, "Erreur de saisie");
     await submitCart(A.ctx, cart("4e5f6a7b-8c9d-4e0f-9a2b-3c4d5e6f7a8b", "7"), "Panier");
     expect((await ordersOf()).length).toBe(before + 2);

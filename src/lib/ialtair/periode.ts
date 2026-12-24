@@ -102,6 +102,39 @@ function lireDate(g: readonly (string | undefined)[], today: string, futur: bool
   return ici > today ? dateDe(annee(today) - 1, month, day) : ici;
 }
 
+/**
+ * Ce qui empêche de lire la période écrite : « 31 février », « du 10 au 5 décembre ». Répondre sur une autre période, sans le
+ * dire, donnerait un chiffre faux. `null` : rien à signaler.
+ */
+export function periodeImpossible(texte: string, today: string): string | null {
+  const q = ` ${texte} `;
+  for (const m of q.matchAll(new RegExp(`(?<= )${DATE}(?= )`, "g"))) {
+    const g = m.slice(1, 7);
+    // « 50/50 » ou « 24/24 » n'est pas une date.
+    if (g[0] && (Number(g[0]) > 31 || Number(g[1]) > 31 || (g[0] === g[1] && Number(g[1]) > 12))) continue;
+    if (lireDate(g, today, false)) continue;
+    const mois = MOIS.indexOf(g[4] as (typeof MOIS)[number]);
+    const dit = g[0] ? m[0] : `${g[3]} ${MOIS_FR[mois]}${g[5] ? ` ${g[5]}` : ""}`;
+    return `Le ${dit} n'existe pas${/^29/.test(dit) && !g[5] ? ` en ${annee(today)}` : ""} : vérifiez la date.`;
+  }
+  const inverse = (de: string, a: string) =>
+    `La fin (${a}) vient avant le début (${de}). Écrivez par exemple « du ${a} au ${de} ».`;
+  let m = new RegExp(` (?:du|de|entre)(?: le)? ${DATE} (?:au|a|et)(?: le)? ${DATE}(?= )`).exec(q);
+  if (m) {
+    const a = lireDate(m.slice(1, 7), today, false)!,
+      b = lireDate(m.slice(7, 13), today, false)!;
+    const memeMois = a.slice(5, 7) === b.slice(5, 7) && a.slice(8) > b.slice(8) && !m[3] && !m[6] && !m[9] && !m[12];
+    return memeMois || (a > b && (m[3] ?? m[6]) && (m[9] ?? m[12])) ? inverse(frCourt(a), frCourt(b)) : null;
+  }
+  m = new RegExp(` (?:du|entre)(?: le)? (1er|\\d{1,2}) (?:au|et)(?: le)? ${DATE}(?= )`).exec(q);
+  const b = m && lireDate(m.slice(2, 8), today, false);
+  if (!m || !b) return null;
+  const debut = m[1] === "1er" ? 1 : Number(m[1]);
+  const a = dateDe(annee(b), Number(b.slice(5, 7)), debut);
+  if (!a) return `Le ${debut} ${MOIS_FR[Number(b.slice(5, 7)) - 1]} n'existe pas : vérifiez la date.`;
+  return a > b ? inverse(frCourt(a), frCourt(b)) : null;
+}
+
 export function lirePeriode(texte: string, today: string, futur = false): PeriodeLue | null {
   const q = ` ${texte} `;
   const has = (re: string) => new RegExp(` (?:${re})(?= )`).exec(q);

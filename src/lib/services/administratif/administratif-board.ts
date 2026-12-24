@@ -25,6 +25,8 @@ import { SERIES_PREFIX } from "@/lib/business-docs/checklist";
 import { viewOf } from "@/lib/modules/packs";
 import { pluriel } from "@/lib/format/pluriel";
 import { addMonths, monthEnd, monthStart, type PieceCheck } from "@/lib/team/inspection-pack";
+import { canReadPayslips, listPayslips, type PayslipFile } from "@/lib/services/administratif/administratif-paie";
+import { canReadPurchases, listPurchases, type PurchaseRow } from "@/lib/services/administratif/administratif-achats";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { haccpPms } from "@/lib/services/haccp/haccp-pms";
 import { haccpPeriodSummary } from "@/lib/services/haccp/haccp-period-summary";
@@ -72,6 +74,10 @@ export interface PieceView {
   /** Il y a quelque chose à donner au contrôleur, avec les droits de l'utilisateur. */
   available: boolean;
   docs: AdminDoc[];
+  /** Bulletins repris du module RH (pièce « paie » seulement). */
+  payslips: PayslipFile[];
+  /** Factures reprises du module Achats (pièce « fact » seulement). */
+  purchases: PurchaseRow[];
   consent: boolean;
 }
 export type MonthPeriod = { from: string; to: string };
@@ -199,6 +205,26 @@ export function teamVerdict(rows: readonly PackRow[], codes: readonly PieceCheck
   return v("pret", base);
 }
 
+/**
+ * Pièce « Bulletins de paie » nourrie par le module RH. Un mois terminé sans aucun bulletin est signalé ; le mois en cours et
+ * le mois passé (bulletins souvent établis dans les premiers jours) ne le sont pas.
+ */
+export function payslipVerdict(
+  slips: readonly Pick<PayslipFile, "period">[],
+  deposited: number,
+  period: MonthPeriod,
+  today: string,
+): Verdict {
+  const have = new Set(slips.map((s) => s.period));
+  const last = addMonths(today.slice(0, 7), -2);
+  const gaps: string[] = [];
+  for (let m = period.from; m <= period.to && m <= last; m = addMonths(m, 1)) if (!have.has(m)) gaps.push(m);
+  const text = `${pluriel(slips.length, "bulletin repris", "bulletins repris")} de RH${deposited ? `, ${pluriel(deposited, "fichier")} ajouté${deposited > 1 ? "s" : ""}` : ""}`;
+  return gaps.length
+    ? v("verifier", `${text}, aucun pour ${gaps.map((m) => m.split("-").reverse().join("/")).join(", ")}`)
+    : v("pret", text);
+}
+
 /* ── Affiches ──────────────────────────────────────────────────────── */
 
 type Postings = Awaited<ReturnType<typeof listPostings>>["postings"];
@@ -262,7 +288,13 @@ export async function loadActivity(
 export async function adminBoard(
   ctx: AccessContext,
   establishmentId: string,
-  opts: { period?: MonthPeriod; only?: readonly string[]; now?: Date } = {},
+  opts: {
+    period?: MonthPeriod;
+    only?: readonly string[];
+    /** Garde aussi les documents hors des pièces quand `only` est donné. */
+    withOthers?: boolean;
+    now?: Date;
+  } = {},
   dbx: DB = defaultDb,
 ): Promise<AdminBoard> {
   assertPermission(ctx, "compliance.view");
@@ -288,13 +320,13 @@ export async function adminBoard(
     loadDocs(ctx, est.id, dbx),
   ]);
   const packs = viewOf(org ?? { modulePacks: null }).packs;
-  const modules = { haccp: packs.includes("haccp"), rh: packs.includes("rh") };
+  const modules = { haccp: packs.includes("haccp"), rh: packs.includes("rh"), achats: packs.includes("achats") };
   const live = (src: PieceSource) =>
     src === "affichage" || (src === "haccp" && modules.haccp) || (src === "rh" && modules.rh);
 
   const haccp = modules.haccp && can.haccp;
   const rhNeeded = modules.rh && can.team && need(...Object.keys(RH_CODES));
-  const [pms, records, staff, pest, team, duerp, postings] = await Promise.all([
+  const [pms, records, staff, pest, team, duerp, postings, payslips, purchases] = await Promise.all([
     haccp && need("pms") ? haccpPms(ctx, est.id, now, dbx) : null,
     haccp && need("rel") ? haccpPeriodSummary(ctx.organizationId, est.id, days, dbx) : null,
     haccp && need("hyg") ? personnelBoard(ctx, est.id, today, dbx) : null,
@@ -302,6 +334,8 @@ export async function adminBoard(
     rhNeeded ? rhInspectionCheck(ctx, est.id, period, now, dbx, "inspection_travail") : null,
     modules.rh && need("duerp") ? getDuerpVersion(ctx, est.id, "latest", dbx) : null,
     defs.some((d) => d.postings) ? listPostings(ctx, est.id, dbx, {}, today) : null,
+    modules.rh && need("paie") ? listPayslips(ctx, est.id, period, dbx) : [],
+    modules.achats && need("fact") ? listPurchases(ctx, est.id, days, dbx) : [],
   ]);
 
   const liveVerdict = (d: PieceDef): Verdict => {
@@ -385,6 +419,18 @@ export async function adminBoard(
     else if (isLive) verdict = liveVerdict(d);
     else if (!can.docs || (mine.length && !docs.length)) verdict = RESERVED;
     else verdict = documentVerdict(d, docs, today);
+    const mineSlips = d.code === "paie" ? payslips : [];
+    if (mineSlips.length) verdict = payslipVerdict(mineSlips, docs.length, period, today);
+    // Bulletins peut-être rangés dans RH, que ce rôle ne voit pas : « Réservé », jamais « À déposer ».
+    else if (d.code === "paie" && modules.rh && !docs.length && !canReadPayslips(ctx)) verdict = RESERVED;
+    const mineBuys = d.code === "fact" ? purchases : [];
+    // La liste aide, elle ne remplace pas les originaux : jamais « Prêt » sans fichier déposé.
+    if (mineBuys.length) {
+      const list = `liste de ${pluriel(mineBuys.length, "facture")} reprise d'Achats`;
+      verdict = docs.length
+        ? { ...verdict, detail: `${verdict.detail}, avec la ${list}` }
+        : v("verifier", `${list.charAt(0).toUpperCase()}${list.slice(1)}, originaux à joindre`);
+    } else if (d.code === "fact" && modules.achats && !docs.length && !canReadPurchases(ctx)) verdict = RESERVED;
     return {
       code: d.code,
       label: d.label,
@@ -395,6 +441,8 @@ export async function adminBoard(
       ...verdict,
       href: isLive ? `${d.href}?e=${est.id}` : `/administratif/documents?e=${est.id}&piece=${d.code}#deposer`,
       docs,
+      payslips: mineSlips,
+      purchases: mineBuys,
       consent: !!d.consent,
     };
   });
@@ -415,6 +463,8 @@ export async function adminBoard(
       ...documentVerdict({}, [x], today),
       href: `/administratif/documents?e=${est.id}#autres`,
       docs: [x],
+      payslips: [],
+      purchases: [],
       consent: false,
     }));
   return {
@@ -422,7 +472,7 @@ export async function adminBoard(
     activity,
     period,
     pieces,
-    others: opts.only ? others.filter((o) => opts.only!.includes(o.code)) : others,
+    others: opts.only && !opts.withOthers ? others.filter((o) => opts.only!.includes(o.code)) : others,
     modules,
   };
 }

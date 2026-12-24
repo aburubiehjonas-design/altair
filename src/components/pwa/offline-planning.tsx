@@ -1,5 +1,7 @@
 "use client";
+import { ROUND_DRAFT_PREFIX } from "@/lib/haccp/round-draft";
 import { RECEPTION_DRAFT_PREFIX } from "@/lib/haccp/reception-draft";
+import { clearBurstPhotos } from "@/lib/haccp/burst-photos";
 import { useEffect, useState } from "react";
 import { showToast } from "@/components/ui/toast";
 
@@ -115,10 +117,12 @@ export function ClearOfflineCopy() {
       for (const k of ["altair-mon-planning-v1", "altair-mon-planning-v2"]) caches.delete(k).catch(() => {});
     // Réception HACCP commencée sur cet appareil : ne se montre pas à la personne suivante. Les relevés en attente d'envoi restent.
     try {
-      for (const k of Object.keys(localStorage)) if (k.startsWith(RECEPTION_DRAFT_PREFIX)) localStorage.removeItem(k);
+      for (const k of Object.keys(localStorage))
+        if (k.startsWith(RECEPTION_DRAFT_PREFIX) || k.startsWith(ROUND_DRAFT_PREFIX)) localStorage.removeItem(k);
     } catch {
       /* stockage indisponible */
     }
+    clearBurstPhotos();
   }, []);
   return null;
 }

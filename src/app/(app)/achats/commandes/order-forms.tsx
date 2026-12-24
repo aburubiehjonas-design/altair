@@ -5,7 +5,7 @@ import { sansCoupure } from "@/lib/web/coupure-reseau";
 import { DialogKeyboard } from "@/components/ui/dialog-keyboard";
 import { inPacks, stockQuantity, stockUnitPrice, type PackedLine } from "@/lib/purchasing/reception-packs";
 import { francoAmount, francoStatus, type Franco } from "@/lib/purchasing/franco";
-import { startTransition, useActionState, useMemo, useRef, useState } from "react";
+import { startTransition, useActionState, useMemo, useState } from "react";
 import { AlertTriangle, Check, Printer } from "lucide-react";
 import { OfflineNotice, useOfflineQueue } from "@/components/purchasing/offline-queue";
 import {
@@ -17,13 +17,15 @@ import {
   scanDeliveryNoteAction,
   type OrderState,
 } from "./actions";
-import { Alert, Badge, Button, Input, Label, Select, buttonClass } from "@/components/ui/primitives";
+import { Alert, Badge, Button, Input, Label, Select } from "@/components/ui/primitives";
 import { Stepper } from "@/components/ui/stepper";
 import { D, Money, deliveryFee, formatEUR, formatUnitPrice, type DeliveryFeeRule } from "@/lib/finance";
 import { frNum, isNum, normNum } from "@/lib/ui/quantity-input";
 import { useKeptSubmit } from "@/components/ui/kept-submit";
 import { useEnvoiGarde } from "@/lib/react/use-envoi-garde";
 import { useStored, writeStored } from "@/lib/react/use-stored";
+import { PhotoButtons } from "@/components/purchasing/photo-buttons";
+import { shrinkPhoto } from "@/lib/web/shrink-photo";
 import { isRedirect } from "@/lib/purchasing/offline-send";
 import {
   parseReceptionDraft,
@@ -53,7 +55,7 @@ export function NewOrderForm({
   suppliers: { id: string; name: string; cutoff: string | null; lead: number | null }[];
   defaults: { establishmentId: string; supplierId: string; expectedDate: string; today: string };
 }) {
-  const [s, a, p] = useActionState(sansCoupure(createOrderAction), idle);
+  const [s, a, p] = useActionState(sansCoupure(createOrderAction, { uneFois: true }), idle);
   const aSubmit = useKeptSubmit(s, a);
   const [sup, setSup] = useState(defaults.supplierId);
   const cur = suppliers.find((x) => x.id === sup);
@@ -386,9 +388,9 @@ export function OrderEditor({
               return (
                 <li
                   key={r.itemId}
-                  className={`${GRID} grid grid-cols-[1fr_auto] items-center gap-x-3 gap-y-2 px-3 py-2.5 ${ht ? "bg-success/8" : ""}`}
+                  className={`${GRID} flex flex-wrap items-center gap-x-3 gap-y-2 px-3 py-2.5 xl:grid ${ht ? "bg-success/8" : ""}`}
                 >
-                  <div className="order-1 min-w-0 xl:order-none">
+                  <div className="order-1 min-w-0 flex-1 basis-40 xl:order-none">
                     <span className="font-medium">{r.name}</span>
                     {r.supplierRef && <span className="ml-2 text-xs text-muted">{r.supplierRef}</span>}
                     {r.family && <p className="text-xs text-muted">{r.family}</p>}
@@ -440,7 +442,7 @@ export function OrderEditor({
                   <span className="num hidden text-right xl:block">
                     {r.suggested ? `${fmtQ(r.suggested)} ${r.packSize ? (r.packLabel ?? "colis") : r.unit}` : "—"}
                   </span>
-                  <div className="order-3 min-w-0 max-[359px]:col-span-2 xl:order-none">
+                  <div className="order-3 min-w-0 xl:order-none">
                     <Stepper
                       label={`Quantité ${r.name}`}
                       value={v.amount}
@@ -449,7 +451,7 @@ export function OrderEditor({
                     />
                     <p className="mt-0.5 text-xs text-muted">{orderUnit}</p>
                   </div>
-                  <div className="order-4 flex items-center justify-end gap-1 max-[359px]:col-span-2 xl:order-none xl:justify-start">
+                  <div className="order-4 flex grow items-center justify-end gap-1 xl:order-none xl:justify-start">
                     <Input
                       aria-label={`Prix ${r.name}`}
                       value={v.price}
@@ -467,7 +469,7 @@ export function OrderEditor({
                       </span>
                     )}
                   </div>
-                  <span className="num order-2 self-start text-right text-sm font-medium xl:order-none xl:self-auto xl:font-normal">
+                  <span className="num order-2 self-start text-right text-sm font-medium empty:hidden xl:order-none xl:self-auto xl:font-normal">
                     {ht ? formatEUR(ht) : ""}
                   </span>
                 </li>
@@ -489,7 +491,7 @@ export function OrderEditor({
           )}
           <p className="border-t border-border px-3 py-2 text-xs text-muted">
             Prix prérempli : offre de ce fournisseur si elle existe (« offre »), sinon dernier prix connu (« dernier »),
-            sinon prix catalogue (« cat. »). Survolez l&apos;étiquette pour le détail.
+            sinon prix catalogue (« cat. »).
           </p>
         </div>
       )}
@@ -1181,7 +1183,7 @@ export function PrintButton() {
 
 /** Commander à nouveau : mêmes produits et quantités, derniers prix connus, nouveau brouillon à vérifier avant validation. */
 export function ReorderForm({ id, defaultDate, today }: { id: string; defaultDate: string; today: string }) {
-  const [s, action, pending] = useActionState(sansCoupure(reorderAction), idle);
+  const [s, action, pending] = useActionState(sansCoupure(reorderAction, { uneFois: true }), idle);
   const actionSubmit = useKeptSubmit(s, action);
   return (
     <form action={action} onSubmit={actionSubmit} className="space-y-2" data-reorder-form>
@@ -1200,59 +1202,32 @@ export function ReorderForm({ id, defaultDate, today }: { id: string; defaultDat
   );
 }
 
-/** Réduit une photo dans le navigateur (2 000 px, JPEG) : envoi rapide, sous la limite de 5 Mo, lecture moins coûteuse. */
-async function shrink(file: File): Promise<Blob> {
-  if (!file.type.startsWith("image/")) return file;
-  try {
-    const bmp = await createImageBitmap(file);
-    const scale = Math.min(1, 2000 / Math.max(bmp.width, bmp.height));
-    const c = document.createElement("canvas");
-    c.width = Math.round(bmp.width * scale);
-    c.height = Math.round(bmp.height * scale);
-    c.getContext("2d")!.drawImage(bmp, 0, 0, c.width, c.height);
-    return await new Promise<Blob>((ok) => c.toBlob((b) => ok(b ?? file), "image/jpeg", 0.85));
-  } catch {
-    return file;
-  }
-}
-
 export function DeliveryNoteForm({ orderId, hasScan }: { orderId: string; hasScan: boolean }) {
-  const [s, a, p] = useActionState(sansCoupure(scanDeliveryNoteAction), idle);
+  const [s, a, p] = useActionState(sansCoupure(scanDeliveryNoteAction, { uneFois: true }), idle);
   const [busy, setBusy] = useState(false);
-  const input = useRef<HTMLInputElement>(null);
-  const onFile = async (f: File | undefined) => {
-    if (!f) return;
+  const onFile = async (f: File) => {
     setBusy(true);
-    const blob = await shrink(f);
+    const blob = f.type.startsWith("image/") ? await shrinkPhoto(f, { maxSide: 2000, quality: 0.85 }) : f;
     const fd = new FormData();
     fd.set("id", orderId);
-    fd.set("file", new File([blob], blob === f ? f.name : "bon-de-livraison.jpg", { type: blob.type || f.type }));
+    fd.set(
+      "file",
+      blob === f ? f : new File([blob], "bon-de-livraison.jpg", { type: blob.type, lastModified: f.lastModified }),
+    );
     startTransition(() => a(fd));
     setBusy(false);
-    if (input.current) input.current.value = "";
   };
   return (
     <div className="space-y-2" data-delivery-note-form>
-      <label className="inline-flex cursor-pointer">
-        <span className={`${buttonClass(p || busy ? "secondary" : "primary", "sm")} ${p || busy ? "opacity-70" : ""}`}>
-          {p || busy
-            ? "Lecture en cours…"
-            : hasScan
-              ? "Reprendre une photo du bon"
-              : "Photographier le bon de livraison"}
-        </span>
-        <input
-          ref={input}
-          type="file"
-          name="file"
-          accept="image/jpeg,image/png,image/webp,application/pdf"
-          capture="environment"
-          className="sr-only"
-          disabled={p || busy}
-          aria-label="Photo ou PDF du bon de livraison"
-          onChange={(e) => void onFile(e.target.files?.[0])}
-        />
-      </label>
+      <PhotoButtons
+        main
+        onFile={(f) => void onFile(f)}
+        busy={p || busy ? "Lecture en cours…" : null}
+        message={s.message}
+        take={hasScan ? "Reprendre une photo du bon" : "Photographier le bon de livraison"}
+        choose="Choisir une photo ou un PDF"
+        accept="image/jpeg,image/png,image/webp,application/pdf"
+      />
       <p className="text-xs text-muted">
         Photo à plat, en entier et nette, ou PDF. ALTAIR lit chaque ligne et la compare à la commande : manquants,
         quantités et prix au centime.

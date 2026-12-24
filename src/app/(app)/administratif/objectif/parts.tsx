@@ -97,7 +97,10 @@ export function KpiTile({ label, value, sub, note, good }: Kpi) {
     <Card data-kpi={label}>
       <p className="text-sm text-muted">{label}</p>
       <p
-        className={cn("num mt-1 break-words font-bold tracking-[-0.02em]", missing ? "text-lg text-muted" : "text-2xl")}
+        className={cn(
+          "num mt-1 break-words font-bold tracking-[-0.02em]",
+          missing ? "text-lg text-muted" : "text-2xl max-[359px]:text-lg",
+        )}
       >
         {value}
       </p>

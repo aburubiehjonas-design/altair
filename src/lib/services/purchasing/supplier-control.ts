@@ -11,6 +11,7 @@
 import { effectiveLines } from "@/lib/pennylane/invoice-file";
 import { and, desc, eq, gte, inArray, isNull, lte, ne, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
+import { groupBy } from "@/lib/cache/memo";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { open } from "@/lib/auth/secret-box";
 import {
@@ -81,34 +82,60 @@ async function expectedLines(
   });
 }
 
+type OrderLine = typeof schema.purchaseOrderLines.$inferSelect;
+/** Ligne de commande et ce que l'article en dit : seulement les colonnes utiles au rapprochement. */
+export interface ExpectedSource {
+  line: Pick<
+    OrderLine,
+    "id" | "orderId" | "itemId" | "packSize" | "quantity" | "unitPriceHt" | "receivedQuantity" | "receivedUnitPriceHt"
+  >;
+  name: string;
+  unit: string;
+  barcode: string | null;
+  supplierRef: string | null;
+  packSize: string | null;
+  netQuantity: string | null;
+  netUnit: string | null;
+}
+const offerKey = (supplierId: string, itemId: string) => `${supplierId}|${itemId}`;
+const noExpected = (): ExpectedPrefetch => ({
+  lines: new Map(),
+  aliases: new Map(),
+  offers: new Map(),
+  priceTolerance: new Map(),
+});
+
 /**
  * Test de charge 20 restaurants (v0.468) : lignes, alias et références de plusieurs commandes lus en 3 requêtes au lieu
  * de 3 par commande (À payer, Factures, Contrôle des commandes lisaient jusqu'à 1 200 requêtes par page).
  */
 export interface ExpectedPrefetch {
-  lines: {
-    line: typeof schema.purchaseOrderLines.$inferSelect;
-    name: string;
-    unit: string;
-    barcode: string | null;
-    supplierRef: string | null;
-    packSize: string | null;
-    netQuantity: string | null;
-    netUnit: string | null;
-  }[];
-  aliases: { itemId: string | null; label: string }[];
-  offers: { itemId: string; supplierId: string; ref: string | null; label: string | null }[];
+  /** Lignes rangées par commande, dans l'ordre du bon. */
+  lines: Map<string, ExpectedSource[]>;
+  /** Libellés déjà vus sur les factures, rangés par article. */
+  aliases: Map<string, { label: string }[]>;
+  /** Références fournisseur, rangées par fournisseur et article (`offerKey`). */
+  offers: Map<string, { ref: string | null; label: string | null }[]>;
   /** Tolérance d'écart de prix par établissement (audit Achats du 20/12/2026, lot 2) ; null = 0 %. */
   priceTolerance: Map<string, string | null>;
 }
 
 async function prefetchExpected(ctx: AccessContext, orders: readonly Order[], dbx: DB): Promise<ExpectedPrefetch> {
-  if (!orders.length) return { lines: [], aliases: [], offers: [], priceTolerance: new Map() };
+  if (!orders.length) return noExpected();
   const L = schema.purchaseOrderLines,
     I = schema.purchaseItems;
   const lines = await dbx
     .select({
-      line: L,
+      line: {
+        id: L.id,
+        orderId: L.orderId,
+        itemId: L.itemId,
+        packSize: L.packSize,
+        quantity: L.quantity,
+        unitPriceHt: L.unitPriceHt,
+        receivedQuantity: L.receivedQuantity,
+        receivedUnitPriceHt: L.receivedUnitPriceHt,
+      },
       name: I.name,
       unit: I.unit,
       barcode: I.barcode,
@@ -164,30 +191,35 @@ async function prefetchExpected(ctx: AccessContext, orders: readonly Order[], db
   const estIds = [...new Set(orders.map((o) => o.establishmentId))];
   const control = await purchaseControlForUnchecked(ctx, estIds, dbx);
   const priceTolerance = new Map(estIds.map((id) => [id, control.get(id)?.priceTolerancePct ?? null]));
-  return { lines, aliases, offers, priceTolerance };
+  return {
+    lines: groupBy(lines, (l) => l.line.orderId),
+    aliases: groupBy(aliases, (a) => a.itemId ?? ""),
+    offers: groupBy(offers, (x) => offerKey(x.supplierId, x.itemId)),
+    priceTolerance,
+  };
 }
 
 function buildExpected(o: Order, basis: "commande" | "facture", data: ExpectedPrefetch): ExpectedLine[] {
-  const own = data.lines.filter((l) => l.line.orderId === o.id).sort((a, b) => a.line.position - b.line.position);
-  const offers = data.offers.filter((x) => x.supplierId === o.supplierId);
+  const own = data.lines.get(o.id) ?? [];
   const received = basis === "facture" && o.status === "received";
-  return own.map(({ line: l, name, unit, barcode, supplierRef, packSize, netQuantity, netUnit }) => ({
-    lineId: l.id,
-    itemId: l.itemId,
-    name,
-    unit,
-    content: resolveItemContent({ name, unit, netQuantity, netUnit }),
-    aliases: [
-      ...data.aliases.filter((a) => a.itemId === l.itemId).map((a) => a.label),
-      ...offers.filter((x) => x.itemId === l.itemId && x.label).map((x) => x.label!),
-    ],
-    references: [barcode, supplierRef, ...offers.filter((x) => x.itemId === l.itemId).map((x) => x.ref)].filter(
-      (x): x is string => !!x,
-    ),
-    packSize: l.packSize ?? packSize,
-    quantity: received ? (l.receivedQuantity ?? "0") : l.quantity,
-    unitPriceHt: l.unitPriceHt,
-  }));
+  return own.map(({ line: l, name, unit, barcode, supplierRef, packSize, netQuantity, netUnit }) => {
+    const offers = data.offers.get(offerKey(o.supplierId, l.itemId)) ?? [];
+    return {
+      lineId: l.id,
+      itemId: l.itemId,
+      name,
+      unit,
+      content: resolveItemContent({ name, unit, netQuantity, netUnit }),
+      aliases: [
+        ...(data.aliases.get(l.itemId) ?? []).map((a) => a.label),
+        ...offers.filter((x) => x.label).map((x) => x.label!),
+      ],
+      references: [barcode, supplierRef, ...offers.map((x) => x.ref)].filter((x): x is string => !!x),
+      packSize: l.packSize ?? packSize,
+      quantity: received ? (l.receivedQuantity ?? "0") : l.quantity,
+      unitPriceHt: l.unitPriceHt,
+    };
+  });
 }
 
 /* ───────── Bon de livraison photographié ───────── */
@@ -614,7 +646,7 @@ export async function prefetchPennylaneInvoices(
     records: [],
     numbers: new Map(),
     suppliers: new Map(),
-    expected: { lines: [], aliases: [], offers: [], priceTolerance: new Map() },
+    expected: noExpected(),
   };
   if (!orders.length) return empty;
   const R = schema.pennylaneRecords,

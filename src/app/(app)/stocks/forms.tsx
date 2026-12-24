@@ -20,7 +20,7 @@ export function NewInventoryForm({
   establishments: { id: string; name: string }[];
   defaults: { establishmentId: string; countDate: string };
 }) {
-  const [s, a, p] = useActionState(sansCoupure(createInventoryAction), idle);
+  const [s, a, p] = useActionState(sansCoupure(createInventoryAction, { uneFois: true }), idle);
   const aSubmit = useKeptSubmit(s, a);
   return (
     <form action={a} onSubmit={aSubmit} className="space-y-3">

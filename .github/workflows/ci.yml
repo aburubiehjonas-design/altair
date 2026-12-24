@@ -212,7 +212,8 @@ jobs:
     needs: deja-teste
     if: ${{ !cancelled() && needs.deja-teste.outputs.ok != 'true' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    # 40 minutes d'attente au plus avant minuit (étape « Pas de parcours à cheval sur minuit »), puis 10 à 15 de parcours.
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
