@@ -31,4 +31,9 @@ describe("une nouvelle page s'ouvre en haut", () => {
         "e instanceof PermissionDeniedError) notFound()",
       );
   });
+
+  it("redessine d'emblée toute la page du catalogue au retour en arrière, pour retrouver le même produit", () => {
+    expect(readFileSync("src/app/(app)/achats/catalogue/shop.tsx", "utf8")).toContain("useState(estUnRetour)");
+    expect(readFileSync("src/lib/web/ouvre-en-haut.ts", "utf8")).toMatch(/\nif \(typeof window[^]*"popstate"/);
+  });
 });

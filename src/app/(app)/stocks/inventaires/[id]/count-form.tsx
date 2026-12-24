@@ -1,4 +1,5 @@
 "use client";
+import { NumberFault, numberFault } from "@/components/purchasing/number-fault";
 import { unitCount } from "@/lib/format/quantite";
 import { trouve } from "@/lib/format/sans-accent";
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -166,7 +167,8 @@ export function CountForm({
   const totalOf = (r: CountRow) => totals.get(r.itemId) ?? null;
   const invalidOf = (r: CountRow) => entryInvalid(entries[r.itemId]);
   const counted = rows.filter((r) => totalOf(r) !== null).length;
-  const invalid = rows.some(invalidOf);
+  const faulty = rows.filter(invalidOf);
+  const invalid = faulty.length > 0;
 
   const chipOf = (r: CountRow) => (byZone ? zoneOf(r.zone) : r.category);
   const chips = useMemo(() => {
@@ -439,7 +441,23 @@ export function CountForm({
             </Button>
           </div>
         </div>
-        {invalid && <p className="mt-2 text-xs text-danger">Une quantité est invalide (ex. 2,5).</p>}
+        {faulty[0] && (
+          <div className="mt-2">
+            <NumberFault
+              id={faulty[0].itemId}
+              name={faulty[0].name}
+              why={numberFault(
+                Object.values(entries[faulty[0].itemId] ?? {}).find((x) => x.trim() !== "" && !isNum(x)) ?? "",
+                "quantité",
+              )}
+              others={faulty.length - 1}
+              reveal={() => {
+                setQ("");
+                setCat("");
+              }}
+            />
+          </div>
+        )}
         {!invalid && !counted && (
           <p className="mt-2 text-xs text-muted">Comptez au moins un produit pour pouvoir valider.</p>
         )}
@@ -475,6 +493,7 @@ const CountLine = memo(function CountLine({
   const pack = r.packSize ? `${r.packLabel ?? "Colis"} de ${unitCount(r.packSize, r.unit)}` : null;
   return (
     <li
+      data-ligne={r.itemId}
       className={cn(
         // Lignes hors écran non dessinées par le navigateur (content-visibility) : avec 1 000 produits, chaque chiffre
         // tapé recalculait la mise en page des ~18 000 éléments de la page.

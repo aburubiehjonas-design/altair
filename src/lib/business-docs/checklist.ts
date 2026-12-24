@@ -303,6 +303,9 @@ export const CHECKLIST: ChecklistGroup[] = [
 
 /** Préfixe d'un fichier supplémentaire d'une pièce : plusieurs lignes en cours possibles (index unique en base). */
 export const SERIES_PREFIX = "serie_";
+/** Pièce d'un document, qu'il soit le premier ou « ajouté à côté ». */
+export const baseCode = (code: string | null) =>
+  code?.startsWith(SERIES_PREFIX) ? code.slice(SERIES_PREFIX.length) : code;
 export const CHECKLIST_SLOTS: ChecklistSlot[] = CHECKLIST.flatMap((g) => g.slots);
 export function checklistSlot(code: string): ChecklistSlot | null {
   const series = code.startsWith(SERIES_PREFIX);

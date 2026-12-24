@@ -14,6 +14,7 @@ import {
   cancelReceptionControl,
   createReceptionControl,
   recordTemperatures,
+  addStarterEquipment,
   saveEquipment,
   setEquipmentArchived,
   deleteEquipment,
@@ -49,7 +50,7 @@ import {
   recordTrace,
   startProductTemperature,
 } from "@/lib/services/haccp/haccp-trace";
-import { EQUIPMENT_KINDS, productTempKindLabel } from "@/lib/haccp/rules";
+import { productTempKindLabel } from "@/lib/haccp/rules";
 import { STARTER_EQUIPMENT } from "@/lib/haccp/starter";
 import {
   markOpenToday,
@@ -61,6 +62,7 @@ import {
 } from "@/lib/services/haccp/haccp-now";
 import type { FormState } from "@/components/ui/action-form";
 import { todayParis } from "@/lib/web/scope";
+import { LISTE_MODIFIEE } from "@/lib/haccp/checklist-draft";
 import type { OfflineAction } from "@/lib/haccp/offline-actions";
 import { photoTakenAt } from "@/lib/haccp/burst-photos";
 import { correctedDeviceTime } from "@/lib/haccp/offline-time";
@@ -98,7 +100,7 @@ export async function submitRoundAction(
     return {
       ok: true,
       retry: false,
-      message: `${pluriel(r.count, "relevé enregistré")}${r.nonConform ? `, dont ${r.nonConform} hors plage : action corrective ouverte et responsables prévenus` : ", tous conformes"}.`,
+      message: `${pluriel(r.count, "relevé enregistré")}${r.nonConform ? `, dont ${r.nonConform} hors plage : action corrective ouverte et responsables prévenus` : ", tous conformes"}.${"refused" in r && r.refused ? ` ${r.refused.map((x) => x.reason).join(", ")} : non enregistré.` : ""}`,
     };
   } catch (e) {
     const f = toError(e);
@@ -294,21 +296,7 @@ export async function addStarterEquipmentAction(_p: FormState, f: FormData): Pro
     const picked = STARTER_EQUIPMENT.filter((x) => codes.has(x.code));
     if (!picked.length) return { status: "error", message: "Cochez au moins un équipement." };
     try {
-      for (const x of picked) {
-        const k = EQUIPMENT_KINDS.find((e) => e.code === x.kind)!;
-        await saveEquipment(s.ctx, null, {
-          establishmentId,
-          name: x.name,
-          kind: x.kind,
-          location: x.location,
-          tempTracked: true,
-          tempMin: k.min ?? "",
-          tempMax: k.max ?? "",
-          readingsPerDay: "2",
-          foodCategory: null,
-          thresholdReason: "",
-        });
-      }
+      await addStarterEquipment(s.ctx, establishmentId, picked);
     } catch (e) {
       return toError(e);
     }
@@ -432,6 +420,7 @@ export async function recordCleaningAction(_p: FormState, f: FormData): Promise<
       const file = f.get(`p:${id}`);
       if (file instanceof File && file.size > 0) photos[id] = new Uint8Array(await file.arrayBuffer());
     }
+    let retires: string[] = [];
     const n = await recordCleaning(
       ctx,
       {
@@ -439,11 +428,15 @@ export async function recordCleaningAction(_p: FormState, f: FormData): Promise<
         taskIds,
         comment: str(f, "comment"),
         clientRef: str(f, "clientRef"),
+        auRetrait: (noms) => {
+          retires = noms;
+        },
       },
       undefined,
       photos,
     );
-    return `${pluriel(n, "poste nettoyé enregistré")}.`;
+    const ecartes = retires.length ? ` Plus au plan, non enregistré : ${retires.join(", ")}.` : "";
+    return `${pluriel(n, "poste nettoyé enregistré")}.${ecartes}`;
   });
 }
 export async function cancelCleaningAction(_p: FormState, f: FormData): Promise<FormState> {
@@ -572,7 +565,10 @@ export async function submitChecklistAction(_p: FormState, f: FormData): Promise
       )
     ).id;
   } catch (e) {
-    return toError(e);
+    const refus = toError(e);
+    // La page revient avec les points actuels, et le brouillon y remet les réponses (tour 24).
+    if (refus.message === LISTE_MODIFIEE) revalidatePath("/haccp/checklists", "layout");
+    return refus;
   }
   revalidatePath("/haccp", "layout");
   revalidatePath("/service", "layout");
@@ -679,6 +675,8 @@ export async function readTraceLabelAction(
   f: FormData,
 ): Promise<{ lot: string | null; dlc: string | null; dateKind: "dlc" | "ddm" | null }> {
   f = asForm(f);
+  // Prénom expiré : la lecture est abandonnée, les photos déjà prises restent à l'écran.
+  if (await refusPrenom("haccp.record")) return { lot: null, dlc: null, dateKind: null };
   const s = await requirePage("haccp.record");
   try {
     return await readTraceLabel(
@@ -695,6 +693,8 @@ export async function readTraceLabelAction(
 /** H-16 : produit retrouvé par son code-barres (traçabilité). */
 export async function traceItemByBarcodeAction(code: string): Promise<{ name: string | null; message: string }> {
   code = asText(code);
+  const refus = await refusPrenom("haccp.record");
+  if (refus) return { name: null, message: refus };
   const s = await requirePage("haccp.record");
   const r = await traceItemByBarcode(s.ctx, String(code ?? ""));
   if (r.error) return { name: null, message: r.error };

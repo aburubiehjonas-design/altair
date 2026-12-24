@@ -1,7 +1,7 @@
 "use client";
 import { Img } from "@/components/ui/img";
 import { SiteLink as Link } from "@/components/site/link";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ArrowRight, Check } from "lucide-react";
 import { ROLES, type RoleGroup } from "@/lib/site/roles";
 import type { ExplorerModule, RoleModule } from "@/lib/site/explorer-data";
@@ -173,6 +173,13 @@ const GROUPS: RoleGroup[] = ["Direction", "Salle et cuisine", "Gestion", "Groupe
 export function RoleExplorer({ compact = false, modules }: { compact?: boolean; modules: readonly RoleModule[] }) {
   const moduleBySlug = (slug: string) => modules.find((m) => m.slug === slug);
   const [id, setId] = useState("patron");
+  const fiche = useRef<HTMLDivElement>(null);
+  // Au téléphone, la fiche est sous la liste des métiers : on y descend, sinon le choix semblait ne rien faire.
+  const choisir = (metier: string) => {
+    setId(metier);
+    if (window.matchMedia("(max-width: 1023px)").matches)
+      requestAnimationFrame(() => fiche.current?.scrollIntoView({ block: "start", behavior: "smooth" }));
+  };
   const role = ROLES.find((r) => r.id === id) ?? ROLES[0]!;
   return (
     <div className="grid gap-8 lg:grid-cols-[1fr_1.3fr] lg:items-start">
@@ -186,7 +193,7 @@ export function RoleExplorer({ compact = false, modules }: { compact?: boolean; 
                   key={r.id}
                   type="button"
                   aria-pressed={r.id === id}
-                  onClick={() => setId(r.id)}
+                  onClick={() => choisir(r.id)}
                   className={`h-10 rounded-full border px-4 text-sm font-medium transition-all duration-200 ${r.id === id ? "border-accent bg-accent text-white shadow-accent" : "border-border bg-surface hover:-translate-y-0.5 hover:border-border-strong"}`}
                 >
                   {r.label}
@@ -196,7 +203,7 @@ export function RoleExplorer({ compact = false, modules }: { compact?: boolean; 
           </fieldset>
         ))}
       </div>
-      <div key={role.id} className="st-tab-in st-card st-spot p-6 sm:p-9" aria-live="polite">
+      <div ref={fiche} key={role.id} className="st-tab-in st-card st-spot scroll-mt-24 p-6 sm:p-9" aria-live="polite">
         <p className="st-eyebrow">{role.label}</p>
         <p className="st-h3 mt-3 font-display">{role.headline}</p>
         <ul className="mt-7 space-y-4">

@@ -124,6 +124,12 @@ async function hasValidQuote(tx: DB | Tx, issueId: string) {
   return !!v;
 }
 
+/** Panne relue et tenue dans l'opération (C12-044) : réparée pendant que la page était ouverte, plus de devis à décider. */
+async function pasEncoreReparee(tx: Tx, issueId: string) {
+  const [p] = await tx.select({ status: P.status }).from(P).where(eq(P.id, issueId)).for("no key update");
+  if (p?.status === "resolu") throw new MaintenanceError("Cette panne est déjà réparée.");
+}
+
 export const quoteSchema = z.object({
   issueId: z.string().uuid("Panne invalide"),
   repairer: optText(120),
@@ -190,6 +196,7 @@ export async function addQuote(
     };
     const deja = await dejaSaisi(tx, Q, `devis:${issue.id}`, { ...saisie, status: "a_valider" });
     if (deja) return { id: deja.id, repairer, amountHt, amountTtc, read };
+    await pasEncoreReparee(tx, issue.id);
     // Page restée ouverte pendant qu'un devis était validé : celui-ci ne pourrait plus jamais être décidé.
     if (await hasValidQuote(tx, issue.id))
       throw new MaintenanceError(
@@ -265,10 +272,10 @@ export async function decideQuote(
   if (decision === "refuse" && !note)
     throw new MaintenanceError("Indiquez pourquoi le devis est refusé (le réparateur pourra en refaire un).");
   await dbx.transaction(async (tx) => {
+    // Deux devis de la même panne validés au même moment : le second voit le premier (C12-018).
     await unSeulGeste(tx, `devis:${q.issueId}`);
+    await pasEncoreReparee(tx, q.issueId);
     if (decision === "valide") {
-      // Deux devis de la même panne validés au même moment : le second voit le premier (C12-018).
-      await unSeulGeste(tx, `devis:${q.issueId}`);
       if (await hasValidQuote(tx, q.issueId))
         throw new MaintenanceError("Un autre devis est déjà validé pour cette panne.");
     }
@@ -373,8 +380,10 @@ export async function releaseQuote(
       .where(and(eq(Q.id, q.id), eq(Q.status, "valide")))
       .returning({ id: Q.id });
     if (!row) throw new MaintenanceError("Ce devis n'est plus validé.");
+    // Panne relue ici : réparée pendant que cette page était ouverte, ses autres devis ne redeviennent pas à valider.
+    const [live] = await tx.select({ status: P.status }).from(P).where(eq(P.id, q.issueId)).for("no key update");
     const back =
-      issue.status === "resolu"
+      live?.status === "resolu"
         ? []
         : await tx
             .update(Q)

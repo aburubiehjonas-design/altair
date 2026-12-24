@@ -4,7 +4,7 @@ import { ZodError } from "zod";
 import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { DomainError } from "@/lib/errors";
-import { saveEquipment, type EquipmentInput } from "@/lib/services/haccp/haccp";
+import { saveEquipment, setEquipmentArchived, type EquipmentInput } from "@/lib/services/haccp/haccp";
 import { saveEquipmentDetails } from "@/lib/services/compliance/maintenance";
 import type { FormState } from "@/components/ui/action-form";
 import { changedByOther } from "@/lib/services/core/edit-conflict";
@@ -62,10 +62,25 @@ export async function saveSheetAction(_p: FormState, f: FormData): Promise<FormS
       model: str(f, "model"),
       serialNumber: str(f, "serialNumber"),
       purchasePriceHt: str(f, "purchasePriceHt"),
+      ...(f.has("name") ? { name: str(f, "name"), location: str(f, "location") } : {}),
     });
   } catch (e) {
     return refus(e);
   }
   revalidatePath("/administratif", "layout");
   return { status: "success", message: "Fiche enregistrée." };
+}
+
+/** Équipement vendu, remplacé ou ajouté par erreur : retiré du suivi, son historique reste (C06-078). */
+export async function retireEquipmentAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
+  const s = await requirePage("haccp.manage");
+  const retired = str(f, "archived") === "1";
+  try {
+    await setEquipmentArchived(s.ctx, str(f, "id"), retired);
+  } catch (e) {
+    return refus(e);
+  }
+  revalidatePath("/administratif", "layout");
+  return { status: "success", message: retired ? "Équipement retiré du suivi." : "Équipement remis en service." };
 }

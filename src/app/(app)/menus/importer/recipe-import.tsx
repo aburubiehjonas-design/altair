@@ -259,6 +259,13 @@ export function RecipeImport() {
               </li>
             ))}
           </ul>
+          {!ready && (
+            <p className="text-meta text-muted" data-why-off>
+              {plan.recipes.some((r) => r.status === "ready")
+                ? "Cochez au moins une fiche prête."
+                : "Aucune fiche prête : corrigez les lignes signalées dans votre fichier, puis relisez-le."}
+            </p>
+          )}
           <Button type="button" onClick={doImport} disabled={pending || !ready}>
             <CheckCircle2 className="h-4 w-4" /> Importer {ready} fiche{ready > 1 ? "s" : ""}
           </Button>

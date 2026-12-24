@@ -2,6 +2,7 @@
  * HACCP (lot 5, étape 2) : plan de nettoyage, listes de contrôle, huiles de friture.
  * Mêmes règles que les relevés : horodatage serveur, auteur enregistré, jamais modifié ni supprimé, annulation avec motif.
  */
+import { LISTE_MODIFIEE } from "@/lib/haccp/checklist-draft";
 import { serviceDayBetween, serviceDayIs, serviceDayOf, serviceTimeOf } from "@/lib/db/service-day";
 import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
@@ -29,14 +30,14 @@ import type { Period } from "@/lib/finance";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { serviceDay, serviceHHMM } from "@/lib/haccp/service-time";
-import { cleaningDueBy } from "@/lib/haccp/now";
+import { cleaningDueBy, effectiveDueBy } from "@/lib/haccp/now";
 import { isMoment } from "@/lib/ops/service";
 import { eveningServiceOn } from "@/lib/services/haccp/evening-service";
 import { proofPhoto } from "@/lib/services/haccp/photo-proof";
 
 import { offlineTime, type OfflineMark } from "@/lib/haccp/offline-time";
 import { activeAt, correctiveTextProblem, offlineCorrectiveText } from "@/lib/haccp/corrective-text";
-import { closeForCancelledSourceTx, openRecordedNcTx } from "@/lib/services/haccp/haccp-corrective";
+import { closeForCancelledSourceTx, openOnDay, openRecordedNcTx } from "@/lib/services/haccp/haccp-corrective";
 import { motifSaisi } from "@/lib/format/motif";
 export type { OfflineMark };
 
@@ -677,6 +678,8 @@ export async function recordCleaning(
     offline?: OfflineMark | null;
     /** HACCP-08 : identifiant d'appareil d'un envoi en ligne, pour qu'un renvoi (réponse perdue) ne crée pas de doublon. */
     clientRef?: string | null;
+    /** Postes retirés du plan pendant la saisie : écartés sans bloquer les autres, leurs noms sont rendus ici. */
+    auRetrait?: (noms: string[]) => void;
   },
   dbx: DB = defaultDb,
   photos: Record<string, Uint8Array> = {},
@@ -707,9 +710,12 @@ export async function recordCleaning(
       activeAt(r.zone.archivedAt, doneAt),
   );
   // C01-088 : validé sans réseau, un poste retiré du plan entre-temps ne fait plus perdre tous les autres.
-  if (doneAt ? !valid.length : valid.length !== ids.length)
+  // Tour 23 de l'appli HACCP : pareil avec du réseau, et la personne le lit. Un poste d'un autre établissement reste refusé.
+  const retires = rows.filter((r) => r.zone.establishmentId === data.establishmentId && !valid.includes(r));
+  if (!valid.length || (!doneAt && valid.length + retires.length !== ids.length))
     throw new HaccpError("Un poste est introuvable ou archivé : rechargez la page.", { code: "introuvable" });
-  if (doneAt) ids = ids.filter((id) => valid.some((r) => r.task.id === id));
+  ids = ids.filter((id) => valid.some((r) => r.task.id === id));
+  if (retires.length) input.auRetrait?.(retires.map((r) => r.task.name));
   // HX-16 (audit HACCP v0.610) : la validation en un geste reste, mais un poste déjà validé aujourd'hui ne se revalide
   // pas (pas de « tout cocher » qui gonfle le registre). Seul « après chaque service » accepte un 2e passage, le soir
   // (à partir de SERVICE_SPLIT) quand le 1er a été fait avant. Une heure dans le futur est déjà refusée (offlineTime).
@@ -1094,8 +1100,7 @@ export async function submitChecklist(
   // point. En ligne, on le dit. Gardée sans réseau, la liste a déjà été faite : elle est enregistrée avec les points lus.
   const seen = data.labels ?? t.items.map((x) => x.trim());
   const changed = seen.length !== t.items.length || seen.some((x, i) => x !== t.items[i]!.trim());
-  if (data.answers.length !== seen.length || (changed && !input.offline))
-    throw new HaccpError("La liste de contrôle a changé pendant la saisie : rechargez la page.");
+  if (data.answers.length !== seen.length || (changed && !input.offline)) throw new HaccpError(LISTE_MODIFIEE);
   const items = seen;
   const missing = data.answers.findIndex((a, i) => a.answer === "non" && !a.comment && i >= 0);
   if (missing >= 0) throw new HaccpError(`« ${items[missing]} » : réponse « Non », indiquez ce qui a été fait.`);
@@ -1411,6 +1416,8 @@ export const cancelOilCheck = (ctx: AccessContext, id: string, reason: string, d
 /* ──────────────── Tableau de bord ──────────────── */
 
 export type RoutineStats = {
+  /** Établissement ouvert aujourd'hui (réglage, puis planning) ; fermé, rien n'est attendu. */
+  open: boolean;
   cleaning: {
     last: Date | null;
     total: number;
@@ -1429,6 +1436,8 @@ export type RoutineStats = {
   };
   oils: { last: Date | null; total: number; freshness: Freshness; fryers: number };
   nonConform7d: number;
+  /** Même total, registre par registre. */
+  nonConform: { checklists: number; huiles: number };
 };
 
 export async function routineStats(
@@ -1467,31 +1476,48 @@ export async function routineStats(
   const plan = await cleaningPlan(ctx, establishmentId, { now }, dbx);
   const tasks = plan.flatMap((z0) => z0.tasks);
   const templates = await listChecklistTemplates(ctx, establishmentId, { now }, dbx);
+  // C01-146 : un jour fermé, rien n'est attendu ; et une liste sans heure a son heure automatique, comme « À faire maintenant ».
+  const open = await openOnDay(dbx, establishmentId, serviceDay(now));
+  const [day] = await dbx
+    .select({ defaultDueBy: schema.haccpDaySettings.defaultDueBy })
+    .from(schema.haccpDaySettings)
+    .where(eq(schema.haccpDaySettings.establishmentId, establishmentId));
+  const expectedTasks = open ? tasks : [];
+  const expectedLists = open
+    ? templates
+        .filter((t) => Number(t.doneToday) === 0)
+        .map((t) => ({
+          name: t.template.name,
+          due: effectiveDueBy(t.template.dueBy, t.template.name, day?.defaultDueBy),
+        }))
+    : [];
   const fryers = await listFryers(ctx, establishmentId, dbx);
   const cl = toDate(cs!.last),
     rl = toDate(rs!.last),
     ol = toDate(os!.last);
   return {
+    open,
     cleaning: {
       last: cl,
       total: Number(cs!.total),
       freshness: tasks.length || cl ? freshness(cl, now) : "missing",
-      dueToday: tasks.filter((t) => t.due).length,
+      dueToday: expectedTasks.filter((t) => t.due).length,
       tasks: tasks.length,
-      lateToday: tasks.filter((t) => t.late).map((t) => `${t.name} (avant ${t.limit})`),
+      lateToday: expectedTasks.filter((t) => t.late).map((t) => `${t.name} (avant ${t.limit})`),
     },
     checklists: {
       last: rl,
       total: Number(rs!.total),
       freshness: freshness(rl, now),
       templates: templates.length,
-      notDoneToday: templates.filter((t) => Number(t.doneToday) === 0).map((t) => t.template.name),
-      lateToday: templates
-        .filter((t) => checklistDue(t.template.dueBy, Number(t.doneToday) > 0, serviceHHMM(now)) === "en_retard")
-        .map((t) => `${t.template.name} (avant ${t.template.dueBy})`),
+      notDoneToday: expectedLists.map((l) => l.name),
+      lateToday: expectedLists
+        .filter((l) => checklistDue(l.due, false, serviceHHMM(now)) === "en_retard")
+        .map((l) => `${l.name} (avant ${l.due})`),
     },
     oils: { last: ol, total: Number(os!.total), freshness: freshness(ol, now), fryers: fryers.length },
     nonConform7d: Number(rs!.nc) + Number(os!.nc),
+    nonConform: { checklists: Number(rs!.nc), huiles: Number(os!.nc) },
   };
 }
 

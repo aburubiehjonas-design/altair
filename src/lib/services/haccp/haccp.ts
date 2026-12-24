@@ -222,6 +222,38 @@ export async function saveEquipment(ctx: AccessContext, id: string | null, input
   });
 }
 
+/** Équipements courants cochés à la mise en place : tous ajoutés, ou aucun si l'un échoue (l'écran dit alors vrai). */
+export async function addStarterEquipment(
+  ctx: AccessContext,
+  establishmentId: string,
+  picked: readonly { name: string; kind: string; location: string }[],
+  dbx: DB = defaultDb,
+) {
+  assertPermission(ctx, "haccp.manage");
+  await dbx.transaction(async (tx) => {
+    for (const x of picked) {
+      const k = EQUIPMENT_KINDS.find((e) => e.code === x.kind);
+      await saveEquipment(
+        ctx,
+        null,
+        {
+          establishmentId,
+          name: x.name,
+          kind: x.kind as EquipmentInput["kind"],
+          location: x.location,
+          tempTracked: true,
+          tempMin: k?.min ?? "",
+          tempMax: k?.max ?? "",
+          readingsPerDay: "2",
+          foodCategory: null,
+          thresholdReason: "",
+        },
+        tx,
+      );
+    }
+  });
+}
+
 export async function setEquipmentArchived(ctx: AccessContext, id: string, archived: boolean, dbx: DB = defaultDb) {
   assertPermission(ctx, "haccp.manage");
   const before = await loadEquipment(ctx, id, dbx);
@@ -427,6 +459,19 @@ export async function recordTemperatures(
       return !reason;
     });
     if (!filled.length) throw new HaccpError(`${refused[0]!.reason}.`, { code: "introuvable" });
+  } else {
+    // Tour 23 de l'appli HACCP : pareil avec du réseau. Un équipement retiré du suivi pendant la tournée est écarté et nommé ;
+    // celui d'un autre établissement reste refusé plus bas.
+    filled = filled.filter((e) => {
+      const q = byId.get(e.equipmentId);
+      const retire = !!q && q.establishmentId === data.establishmentId && !activeAt(q.archivedAt, null);
+      if (retire) refused.push({ clientRef: e.clientRef ?? "", reason: `« ${q.name} » n'est plus suivi` });
+      return !retire;
+    });
+    if (!filled.length)
+      throw new HaccpError(`${refused.map((r) => r.reason).join(", ")} : aucun relevé à enregistrer.`, {
+        code: "introuvable",
+      });
   }
   const rows = filled.map((e) => {
     const q = byId.get(e.equipmentId);
@@ -1526,6 +1571,8 @@ export type HaccpEstablishmentStatus = {
   /** Tournée du jour : relevés attendus et faits (équipements suivis). */
   today: { equipment: number; expected: number; done: number; missing: string[] };
   nonConform7d: number;
+  /** Même total, registre par registre. */
+  nonConform: { temperatures: number; receptions: number };
 };
 
 export async function haccpDashboard(
@@ -1600,6 +1647,7 @@ export async function haccpDashboard(
         missing: round.filter((x) => x.todayCount < x.expected).map((x) => x.equipment.name),
       },
       nonConform7d: Number(nc1!.n) + Number(nc2!.n),
+      nonConform: { temperatures: Number(nc1!.n), receptions: Number(nc2!.n) },
     });
   }
   return out;

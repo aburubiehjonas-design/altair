@@ -850,13 +850,23 @@ async function assertNotSigned(dbx: DB, organizationId: string, contractId: stri
     );
 }
 
-/** Annule les demandes de signature encore en attente : le document envoyé ne correspond plus au contrat. */
-async function cancelPendingSignatures(tx: DB, organizationId: string, contractId: string) {
+/**
+ * Annule les demandes de signature encore en attente : le document envoyé ne correspond plus au contrat. Inscrit au journal de
+ * preuve de la demande ; renvoie le nombre de demandes annulées, pour dire à la direction qu'il faut renvoyer le document.
+ */
+export async function cancelPendingSignatures(
+  tx: Pick<DB, "update">,
+  organizationId: string,
+  contractId: string,
+): Promise<number> {
   const SR = schema.signatureRequests;
-  await tx
+  const event = { at: new Date().toISOString(), event: "annulation", ip: null, ua: null };
+  const rows = await tx
     .update(SR)
-    .set({ status: "annule", codeHash: null })
-    .where(and(eq(SR.organizationId, organizationId), eq(SR.contractId, contractId), eq(SR.status, "en_attente")));
+    .set({ status: "annule", codeHash: null, events: sql`${SR.events} || ${JSON.stringify([event])}::jsonb` })
+    .where(and(eq(SR.organizationId, organizationId), eq(SR.contractId, contractId), eq(SR.status, "en_attente")))
+    .returning({ id: SR.id });
+  return rows.length;
 }
 
 const dayBeforeIso = (d: string) => new Date(Date.parse(`${d}T00:00:00Z`) - 86_400_000).toISOString().slice(0, 10);
@@ -917,17 +927,24 @@ export async function correctContract(
     [emp.establishmentId],
     (m) => new TeamError(m),
   );
-  // DPAE déjà enregistrée pour une autre date d'embauche : la remarque du bloc DPAE le dit, jusqu'à la prochaine saisie (C02-080).
-  const frDay = (d: string) => d.split("-").reverse().join("/");
-  const dpaeNote =
-    c.dpaeStatus === "enregistree" && data.startDate !== c.startDate
-      ? `Date d'embauche corrigée après la DPAE (du ${frDay(c.startDate)} au ${frDay(data.startDate)}) : vérifiez la déclaration auprès de l'URSSAF.${c.dpaeNote ? ` ${c.dpaeNote}` : ""}`.slice(
-          0,
-          300,
-        )
-      : c.dpaeNote;
   return dbx
     .transaction(async (tx) => {
+      // Contrat relu et tenu ici : la DPAE a pu être enregistrée depuis l'ouverture (C12-045).
+      const [live] = await tx
+        .select({ dpaeStatus: C.dpaeStatus, dpaeNote: C.dpaeNote })
+        .from(C)
+        .where(eq(C.id, c.id))
+        .for("no key update");
+      if (!live) throw new TeamError("Contrat introuvable.", { code: "introuvable" });
+      // DPAE déjà enregistrée pour une autre date d'embauche : la remarque du bloc DPAE le dit, jusqu'à la prochaine saisie (C02-080).
+      const frDay = (d: string) => d.split("-").reverse().join("/");
+      const dpaeNote =
+        live.dpaeStatus === "enregistree" && data.startDate !== c.startDate
+          ? `Date d'embauche corrigée après la DPAE (du ${frDay(c.startDate)} au ${frDay(data.startDate)}) : vérifiez la déclaration auprès de l'URSSAF.${live.dpaeNote ? ` ${live.dpaeNote}` : ""}`.slice(
+              0,
+              300,
+            )
+          : live.dpaeNote;
       const [row] = await tx
         .update(C)
         .set({
@@ -961,7 +978,7 @@ export async function correctContract(
           after: { contractId: c.id, endDate },
         });
       }
-      await cancelPendingSignatures(tx, ctx.organizationId, c.id);
+      const signaturesCancelled = await cancelPendingSignatures(tx, ctx.organizationId, c.id);
       await writeAudit(tx, {
         organizationId: ctx.organizationId,
         userId: ctx.userId,
@@ -973,7 +990,7 @@ export async function correctContract(
         after: row,
         reason,
       });
-      return row!;
+      return { ...row!, signaturesCancelled };
     })
     .then(async (r) => {
       await syncTeamsFromContracts(

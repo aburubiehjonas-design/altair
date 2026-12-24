@@ -9,6 +9,7 @@ import {
   AUTO_REPLY_DELAY_MINUTES,
   AutopublishError,
   LEVEL_KEYS,
+  NEVER_AUTO_LEVELS,
   cancelScheduledReply,
   correctPublishedReplies,
   editScheduledReply,
@@ -145,6 +146,8 @@ export async function saveReplyRulesAction(_p: FormState, f: FormData): Promise<
   const on = (k: string) => f.get(`auto_${k}`) === "on";
   const was = (k: string) => f.get(`autoWas_${k}`) === "on";
   const any = LEVEL_KEYS.some(on);
+  const touched = LEVEL_KEYS.filter((k) => on(k) !== was(k));
+  let enabled: string[] = [];
   try {
     // Seulement les réponses touchées : celles qu'une autre personne vient de changer restent (C07-049).
     const same = champsInchanges(f);
@@ -161,7 +164,13 @@ export async function saveReplyRulesAction(_p: FormState, f: FormData): Promise<
       const levels = Object.fromEntries(
         LEVEL_KEYS.map((k) => [k, { enabled: on(k), delayMinutes: AUTO_REPLY_DELAY_MINUTES }]),
       );
-      await saveAutopublish(s.ctx, establishmentId, { levels, confirmation: any ? AUTOPUBLISH_CONFIRMATION : "" });
+      // La phrase de confirmation ne vaut que pour une case cochée ici, jamais pour une note coupée entre-temps.
+      const r = await saveAutopublish(s.ctx, establishmentId, {
+        levels,
+        confirmation: touched.some(on) ? AUTOPUBLISH_CONFIRMATION : "",
+        touched,
+      });
+      enabled = LEVEL_KEYS.filter((k) => r.enabled.includes(Number(k)));
     } catch (e) {
       const r = fail(e);
       return {
@@ -171,11 +180,11 @@ export async function saveReplyRulesAction(_p: FormState, f: FormData): Promise<
     }
     refresh();
   }
-  const list = LEVEL_KEYS.filter(on).join(", ");
+  const negative = NEVER_AUTO_LEVELS.filter((k) => !enabled.includes(k)).sort();
   return {
     status: "success",
-    message: any
-      ? `Réponses enregistrées. Publiées toutes seules 1 heure après l'avis : ${list} ★. Les avis 1-2 ★, sensibles ou dans une autre langue vous attendent.`
+    message: enabled.length
+      ? `Réponses enregistrées. Publiées toutes seules 1 heure après l'avis : ${enabled.join(", ")} ★. Les avis ${negative.length ? `${negative.join(" et ")} ★, ` : ""}sensibles ou dans une autre langue vous attendent.`
       : "Réponses enregistrées. Rien n'est publié tout seul.",
   };
 }

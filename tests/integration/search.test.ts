@@ -272,6 +272,19 @@ describe("recherche globale", () => {
     ]);
   });
 
+  it("une phrase : la fiche citée, sa famille d'abord ; la date d'une phrase ouvre la journée", async () => {
+    const all = await keys(A.ctx, "congelateur");
+    expect(all).toContain("haccp");
+    // « température » n'est écrit dans aucune fiche : le nom de l'équipement suffit.
+    expect(await keys(A.ctx, "température du grand froid")).toContain("haccp");
+    const day = await globalSearch(A.ctx, "ventes du 15 décembre", TODAY);
+    expect(day.q).toBe("ventes du 15 décembre");
+    expect(day.groups[0]!.key).toBe("jour");
+    // Un mot inconnu de plus ne fait rien inventer, et l'autre organisation reste invisible.
+    expect(await keys(A.ctx, "contrat introuvablissime")).toEqual([]);
+    expect(await keys(B.ctx, "température du grand froid")).toEqual([]);
+  });
+
   it("C-12 : équipements HACCP par type sans accent, numéro de lot ; jamais l'autre organisation", async () => {
     const r = await globalSearch(A.ctx, "congelateur", TODAY);
     expect(r.groups.find((g) => g.key === "haccp")!.items.map((i) => [i.title, i.detail])).toEqual([

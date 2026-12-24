@@ -5,7 +5,7 @@
  * Chaque fonction : permission, filtrage organization_id, contrôle d'établissement, audit pour toute écriture.
  */
 import { pluriel } from "@/lib/format/pluriel";
-import { and, eq, gte, inArray, isNull, lte, max, min, sql } from "drizzle-orm";
+import { and, eq, gte, inArray, lte, max, min, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import {
@@ -24,6 +24,7 @@ import {
   type Reliability,
 } from "@/lib/finance";
 import { allFor } from "@/lib/db/concurrency";
+import { enteredClosuresUnchecked } from "@/lib/services/finance/forecast";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import {
@@ -190,8 +191,7 @@ async function daysWithoutSales(ctx: AccessContext, establishmentId: string, per
   const yesterday = addDays(today(), -1);
   const to = period.to < yesterday ? period.to : yesterday;
   if (to < period.from) return 0;
-  const S = schema.salesEntries,
-    X = schema.reservationExceptions;
+  const S = schema.salesEntries;
   const [sold, closed] = await allFor(dbx, [
     () =>
       dbx
@@ -205,25 +205,12 @@ async function daysWithoutSales(ctx: AccessContext, establishmentId: string, per
             lte(S.businessDate, yesterday),
           ),
         ),
-    () =>
-      dbx
-        .select({ day: X.day })
-        .from(X)
-        .where(
-          and(
-            eq(X.organizationId, ctx.organizationId),
-            eq(X.establishmentId, establishmentId),
-            gte(X.day, period.from),
-            lte(X.day, to),
-            eq(X.closed, true),
-            isNull(X.serviceId),
-          ),
-        ),
+    () => enteredClosuresUnchecked(ctx, [establishmentId], { from: period.from, to }, dbx),
   ]);
   return emptyOpenDays(
     sold.map((r) => String(r.day)),
     { from: period.from, to },
-    new Set(closed.map((r) => String(r.day))),
+    new Set(closed.map((r) => r.date)),
   ).length;
 }
 

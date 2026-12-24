@@ -1,3 +1,4 @@
+import { FormPending } from "@/components/ui/form-pending";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
@@ -94,6 +95,7 @@ export default async function HourBankPage({
             className="flex items-center gap-3 rounded-tile border border-border bg-surface p-3 shadow-xs"
             data-hour-bank-toggle
           >
+            <FormPending />
             <input type="hidden" name="establishmentId" value={est.id} />
             <input type="hidden" name="on" value={on ? "0" : "1"} />
             <button

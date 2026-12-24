@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { tauxTape, temperatureTapee } from "@/lib/haccp/offline-queue";
-import { signedTemperature } from "@/components/haccp/temperature-input";
+import { signedTemperature, typedTemperature } from "@/components/haccp/temperature-input";
 import { dlcTropLoin, parseTemperature } from "@/lib/haccp/rules";
 import { traceSchema } from "@/lib/services/haccp/haccp-trace";
 
@@ -12,6 +12,7 @@ describe("saisies inhabituelles", () => {
       ["190°", 190],
       ["−18,5", -18.5],
       ["-18.5 °c", -18.5],
+      ["— 18,5", -18.5],
       ["3", 3],
       ["- 18", -18],
       ["–18", -18],
@@ -19,6 +20,12 @@ describe("saisies inhabituelles", () => {
     ] as const) {
       expect(temperatureTapee(tapee), tapee).toBe(lue);
       expect(parseTemperature(tapee), tapee).toBe(lue.toFixed(1));
+    }
+  });
+  it("un tiret long garde le signe (C01-142)", () => {
+    for (const v of ["–18", "—18", "- 18", "−18"]) {
+      const t = typedTemperature(v, { neg: false, digits: "" });
+      expect(signedTemperature(t.neg, t.digits), v).toBe("-18");
     }
   });
   it("une faute de frappe n'est pas une température hors plage", () => {

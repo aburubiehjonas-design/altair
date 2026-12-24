@@ -16,7 +16,7 @@ export function GET() {
   const lines = [
     "# ALTAIR",
     "",
-    "> ALTAIR est un logiciel de gestion de restaurant tout-en-un : HACCP, planning, pointeuse, commandes fournisseurs, inventaires, fiches techniques et communication, sur ordinateur, tablette et téléphone. Idée originale d'un restaurateur, depuis 2021. Site en français.",
+    "> ALTAIR est un logiciel de gestion de restaurant tout-en-un : HACCP, planning, pointeuse, commandes fournisseurs, inventaires, fiches techniques, communication, finance et papiers du restaurant, sur ordinateur, tablette et téléphone. Idée originale d'un restaurateur, depuis 2021. Site en français.",
     "",
     "ALTAIR ne remplace ni la caisse ni la comptabilité, et ne fait pas la paie (il prépare un export pour le comptable).",
     "",

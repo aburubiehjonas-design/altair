@@ -4,6 +4,8 @@
  * primes, transport et mutuelle ; contrôle avant l'envoi ; envoi enregistré en version (photo des variables) et
  * corrections faites après l'envoi montrées par comparaison. ALTAIR ne fait pas la paie et ne bloque rien.
  */
+import { isDeepStrictEqual } from "node:util";
+import { DOUBLE_GESTE_SECONDES, unSeulGeste } from "@/lib/services/core/double-geste";
 import { LectureGardee, empreinteDe } from "@/lib/cache/empreinte";
 import { groupBy } from "@/lib/cache/memo";
 import { and, asc, desc, eq, exists, gte, inArray, isNull, lte, or, sql } from "drizzle-orm";
@@ -382,7 +384,14 @@ async function buildVariables(ctx: AccessContext, establishmentId: string, month
 
   // Navigo et transports (audit RH 20/12) : montant calculé à partir des seuls titres vérifiés, rattaché à l'établissement
   // du salarié (un seul remboursement s'il travaille ailleurs).
-  const homeIds = staff.map((e) => e.id);
+  // Seulement pendant son contrat : un Navigo annuel continuait d'être remboursé après le départ (C02-100). Une fiche sans aucun
+  // contrat saisi garde son titre : le contrôle « sans contrat » la signale déjà.
+  const paidIds = new Set(p.rows.map((r) => r.employee.id));
+  const inMonth = (id: string) => {
+    const own = byEmp(id);
+    return !own.length || paidIds.has(id) || own.some((c) => c.startDate <= last && (!c.endDate || c.endDate >= first));
+  };
+  const homeIds = staff.map((e) => e.id).filter(inMonth);
   const passText = sensitive
     ? await transportForPayroll(
         ctx.organizationId,
@@ -527,7 +536,19 @@ async function buildVariables(ctx: AccessContext, establishmentId: string, month
   }
   rows.sort((a, b) => a.team.localeCompare(b.team, "fr") || a.name.localeCompare(b.name, "fr"));
 
-  const { extrasDays, overtimeYear } = await yearCounters(ctx, ids, staff, contracts, last, dbx);
+  const { extrasDays, overtimeYear } = await yearCounters(
+    ctx,
+    ids,
+    // Salariés prêtés compris : ils s'affichaient « Salarié » dans les alertes de l'année.
+    [
+      ...p.rows.map((r) => ({ id: r.employee.id, firstName: r.employee.name, lastName: null, birthName: null })),
+      ...staff,
+      ...moved,
+    ],
+    contracts,
+    last,
+    dbx,
+  );
   const checks: MonthCheck[] = monthChecks({
     extrasDays,
     overtimeYear,
@@ -598,8 +619,10 @@ export async function closeMonth(ctx: AccessContext, input: z.input<typeof close
   if (!rows.length) throw new MonthCloseError("Aucune variable de paie ce mois-ci : rien à envoyer.");
   const C = schema.payrollMonthClosings;
   return dbx.transaction(async (tx) => {
+    // Double appui (C02-103) : le second envoi attend le premier, et la même photo dans la minute ne fait pas une version de plus.
+    await unSeulGeste(tx, `envoi-comptable:${data.establishmentId}:${data.month}`);
     const [prev] = await tx
-      .select({ version: C.version })
+      .select()
       .from(C)
       .where(
         and(
@@ -610,6 +633,14 @@ export async function closeMonth(ctx: AccessContext, input: z.input<typeof close
       )
       .orderBy(desc(C.version))
       .limit(1);
+    if (
+      prev &&
+      prev.sentBy === ctx.userId &&
+      prev.note === data.note &&
+      Date.now() - prev.sentAt.getTime() < DOUBLE_GESTE_SECONDES * 1000 &&
+      isDeepStrictEqual(prev.snapshot, JSON.parse(JSON.stringify(rows)))
+    )
+      return prev;
     const [row] = await tx
       .insert(C)
       .values({

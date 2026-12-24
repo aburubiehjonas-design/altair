@@ -20,7 +20,7 @@
  * - Refusée pour une organisation de test ou dont un administrateur de la plateforme est membre ; nom retapé exigé.
  */
 import { randomBytes } from "node:crypto";
-import { and, asc, desc, eq, inArray, isNull, ne, notInArray, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNull, ne, notInArray, notLike, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { contient } from "@/lib/db/contient";
@@ -626,6 +626,25 @@ export async function eraseOrganization(
     await tx
       .delete(schema.establishmentGroupManagers)
       .where(inArray(schema.establishmentGroupManagers.userId, orphans));
+  // Membres retirés avant la fermeture : leur nom et leur adresse restaient pour toujours, sans aucun compte pour les effacer
+  // (C07-056). Jamais une personne encore membre ou salariée ailleurs, ni un administrateur ALTAIR.
+  const L = schema.auditLog,
+    U = schema.users;
+  const former = (
+    await tx
+      .select({ id: U.id })
+      .from(U)
+      .where(
+        and(
+          eq(U.platformAdmin, false),
+          notLike(U.email, "%@altair.invalid"),
+          sql`${U.id}::text in (select ${L.before}->>'userId' from ${L} where ${L.organizationId} = ${org.id} and ${L.action} = 'member.remove')`,
+          sql`not exists (select 1 from ${schema.memberships} m where m.user_id = ${U.id})`,
+          sql`not exists (select 1 from ${schema.employees} e where e.user_id = ${U.id})`,
+        ),
+      )
+  ).map((u) => u.id);
+  orphans.push(...former.filter((id) => !orphans.includes(id)));
   await anonymizeAccounts(tx, orphans, now);
   await tx.delete(schema.sessions).where(eq(schema.sessions.organizationId, org.id));
   await tx

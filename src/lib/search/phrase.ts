@@ -1,0 +1,77 @@
+/**
+ * Une phrase tapée dans la recherche (audit 360° chantier 08, tour 19) : « contrat Alex », « facture boucherie »,
+ * « prix du saumon », « ventes du 15 décembre » ne donnaient aucune fiche, car « contrat » ou « prix » n'est pas écrit dans
+ * la fiche. Quand la phrase entière ne trouve rien, on cherche seulement le nom ou la date, et la famille citée passe
+ * devant. Règle pure, sans IA.
+ */
+import { sansAccent } from "@/lib/format/sans-accent";
+import type { SearchFamily } from "@/lib/services/core/search";
+
+const list = (v: string) => v.split(" ");
+
+/** Mots qui relient ou posent la question, sans rien nommer. */
+const LINK_WORDS = list(
+  "a ai as au aux avec avons avoir c ce ces cet cette chez combien comment d dans de des donne du elle en est et etait faire fait il j je l la le les leur m ma mes moi mon montre n nos notre nous on ont ou par pour qu quand que quel quelle quelles quels qui quoi s sa ses son sont sur t trouve trouver un une va voir vos votre",
+);
+/** Moments sans date précise : ils ne sont écrits dans aucune fiche. */
+const MOMENTS = list(
+  "matin midi soir jour jours semaine mois annee annees prochain prochaine dernier derniere passe passee cours maintenant",
+);
+/** Jour ou mois à côté d'un nom (« facture Metro novembre », « frigo hier ») : retiré, sauf s'il ne reste que lui. */
+const DATE_WORDS = new Set(
+  list(
+    "hier demain aujourd'hui avant-hier apres-demain janvier fevrier mars avril mai juin juillet aout septembre octobre novembre decembre",
+  ),
+);
+
+/** Mots qui disent quelle sorte de fiche est cherchée, et la famille à montrer d'abord. */
+const FAMILY_WORDS: readonly (readonly [string, readonly SearchFamily[]])[] = [
+  ["client clients cliente", ["clients"]],
+  [
+    "salarie salaries salariee employe employes employee contrat contrats paie bulletin bulletins salaire salaires conge conges absence absences absent absents planning horaire horaires heures shift travaille travaillent dpae acompte solde",
+    ["equipe"],
+  ],
+  ["fournisseur fournisseurs", ["fournisseurs"]],
+  ["prix tarif tarifs produit produits stock mercuriale coute", ["produits", "fournisseurs"]],
+  ["recette recettes plat plats allergene allergenes marge", ["fiches"]],
+  ["reservation reservations table couverts", ["reservations"]],
+  ["devis", ["devis"]],
+  ["document documents papier papiers attestation", ["documents"]],
+  ["ticket tickets addition", ["tickets"]],
+  ["facture factures avoir", ["factures", "pennylane"]],
+  ["commande commandes commander livraison livraisons reception receptions", ["commandes", "fournisseurs"]],
+  ["temperature temperatures releve releves", ["haccp"]],
+  ["virement virements paiement paiements paye", ["operations", "pennylane"]],
+  ["numero telephone tel adresse contact mail email", ["annuaire", "fournisseurs", "equipe"]],
+  ["panne pannes reparation", ["pannes"]],
+  ["avis", ["avis"]],
+  ["fiche fiches", []],
+  ["vente ventes vendu ca chiffre affaires pointage pointages", []],
+];
+const FAMILY_OF = new Map(FAMILY_WORDS.flatMap(([words, families]) => list(words).map((w) => [w, families] as const)));
+const DROPPED = new Set([...LINK_WORDS, ...MOMENTS, ...FAMILY_OF.keys()]);
+
+/** Nom ou date restant une fois les mots courants retirés, et familles citées ; null si la phrase n'en contient pas. */
+export function namedPart(q: string): { name: string; families: SearchFamily[] } | null {
+  // « l'avis d'Alex » : l'apostrophe sépare deux mots ; « aujourd'hui » reste entier.
+  const words = q
+    .replace(/(?<!\p{L})([cdjlmnst]|qu)['’]/giu, "$1 ")
+    .split(/\s+/)
+    .filter(Boolean);
+  const key = (w: string) => sansAccent(w).replace(/[?!.,;:]+$/, "");
+  const useful = words.filter((w) => key(w) && !DROPPED.has(key(w)));
+  const names = useful.filter((w) => !DATE_WORDS.has(key(w)));
+  // « 15 décembre » reste entier : le mois n'est retiré qu'à côté d'un vrai nom.
+  const kept = (names.some((w) => /\p{L}{2}/u.test(w)) ? names : useful).map((w) => w.replace(/[?!,;:]+$/, ""));
+  if (!kept.length || kept.length === words.length) return null;
+  const name = kept.join(" ");
+  return name.length < 2
+    ? null
+    : { name, families: [...new Set(words.flatMap((w) => [...(FAMILY_OF.get(key(w)) ?? [])]))] };
+}
+
+/** La personne pose une question : IA.LTAIR sait la calculer, la recherche ne fait que retrouver des pages et des fiches. */
+export const isQuestion = (q: string): boolean =>
+  /\?\s*$|^(?:combien|comment|pourquoi|quand|ou est|ou sont|qui|que|quel|quelle|quels|quelles|est-ce|y a-t-il)(?:\s|$)/.test(
+    sansAccent(q).trim(),
+  ) && q.trim().split(/\s+/).length >= 3;

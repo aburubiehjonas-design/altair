@@ -15,6 +15,7 @@
  *   rien n'est envoyé ; l'actualité reste « planifiée, en attente d'accès » sans consommer d'essai.
  * Droits : `reviews.view` (voir), `reviews.manage` (régler, rédiger, valider, publier). Chaque écriture est auditée.
  */
+import { chacun } from "@/lib/ops/chacun";
 import { PHOTO_LIBRARY_MAX } from "@/lib/social/photo-order";
 import { randomBytes } from "node:crypto";
 import { focusKeyword } from "@/lib/seo/keyword-plan";
@@ -94,6 +95,7 @@ import {
 import { loadImageSafe } from "@/lib/images/safe-image";
 import { logged } from "@/lib/fallback";
 import { DomainError } from "@/lib/errors";
+import { fusionner } from "@/lib/web/saisie-fusion";
 
 export class GooglePostError extends DomainError {}
 export { AUTOPUBLISH_CONFIRMATION };
@@ -232,6 +234,26 @@ async function bookingUrl(organizationId: string, establishmentId: string, dbx: 
   return b?.enabled && b.token && origin ? `${origin}/reserver/${b.token}/bouton/actualites` : null;
 }
 
+/**
+ * Bouton « Réserver » enregistré avant un nouveau lien de réservation : l'ancien jeton ne mène plus nulle part, alors que
+ * l'actualité reste des mois sur Google. Le jeton du moment le remplace ; tout autre lien est rendu tel quel, y compris
+ * celui d'un autre établissement de l'organisation.
+ */
+async function liveBookingLink(url: string | null, organizationId: string, establishmentId: string, dbx: DB) {
+  const origin = appUrlFromEnv();
+  const path = origin && url?.startsWith(`${origin}/reserver/`) ? url.slice(`${origin}/reserver/`.length) : null;
+  if (!path) return url;
+  const set = schema.reservationSettings;
+  const links = await dbx
+    .select({ establishmentId: set.establishmentId, token: set.onlineToken })
+    .from(set)
+    .where(eq(set.organizationId, organizationId));
+  const used = path.split(/[/?#]/)[0]!;
+  const token = links.find((l) => l.establishmentId === establishmentId)?.token;
+  if (!token || links.some((l) => l.token === used)) return url;
+  return `${origin}/reserver/${token}${path.slice(used.length)}`;
+}
+
 export interface GoogleAccessState {
   googleConfigured: boolean;
   googleConnected: boolean;
@@ -288,6 +310,8 @@ export function publishReadiness(s: GoogleAccessState): {
       text: "Prêt, en attente de l'accès API Google : les actualités se préparent et se valident, mais rien n'est publié tant que Google n'a pas ouvert l'accès.",
       href: "/administration/connexions",
     };
+  // Relié puis refusé par Google : la vraie raison, pas « compte non relié ».
+  if (s.apiError) return { ready: false, code: "error", text: s.apiError, href: "/administration/connexions" };
   if (!s.googleConnected)
     return {
       ready: false,
@@ -302,7 +326,6 @@ export function publishReadiness(s: GoogleAccessState): {
       text: "Fiche Google non choisie pour cet établissement.",
       href: "/administration/connexions",
     };
-  if (s.apiError) return { ready: false, code: "error", text: s.apiError, href: "/administration/connexions" };
   return {
     ready: true,
     code: "ready",
@@ -334,7 +357,7 @@ export async function getGooglePostSettings(ctx: AccessContext, establishmentId:
         srcPhotos: r.srcPhotos,
         reviewMinRating: r.reviewMinRating,
         defaultCtaType: r.defaultCtaType,
-        defaultCtaUrl: r.defaultCtaUrl,
+        defaultCtaUrl: await liveBookingLink(r.defaultCtaUrl, ctx.organizationId, establishmentId, dbx),
         language: r.language as "fr" | "en",
       }
     : { ...DEFAULT_SETTINGS, defaultCtaType: booking ? "BOOK" : null, defaultCtaUrl: booking };
@@ -359,21 +382,27 @@ export async function saveGooglePostSettings(
   input: GooglePostSettingsInput,
   now = new Date(),
   dbx: DB = defaultDb,
+  /** Champs que la personne n'a pas touchés : ils gardent la valeur enregistrée entre-temps par une autre personne. */
+  untouched: ReadonlySet<string> = new Set(),
 ) {
   assertPermission(ctx, "reviews.manage");
   await requireEstablishment(ctx, establishmentId, dbx);
-  const parsed = settingsSchema.safeParse(input);
-  if (!parsed.success) throw new GooglePostError(parsed.error.issues[0]?.message ?? "Réglages invalides.");
-  const v = parsed.data;
-  const weekdays = v.weekdays.length ? v.weekdays : DEFAULT_SETTINGS.weekdays;
-  // Réglages changés : la préparation repasse dès la prochaine passe (lastGeneratedAt remis à zéro).
-  const values = { ...v, weekdays, updatedBy: ctx.userId, updatedAt: now, lastGeneratedAt: null };
   return dbx.transaction(async (tx) => {
     const [before] = await tx
       .select()
       .from(S)
       .where(and(eq(S.establishmentId, establishmentId), eq(S.organizationId, ctx.organizationId)))
       .for("update");
+    const parsed = settingsSchema.safeParse(
+      before ? fusionner(input, before as Partial<typeof input>, untouched) : input,
+    );
+    if (!parsed.success) throw new GooglePostError(parsed.error.issues[0]?.message ?? "Réglages invalides.");
+    const v = parsed.data;
+    const weekdays = v.weekdays.length ? v.weekdays : DEFAULT_SETTINGS.weekdays;
+    // Réglages changés : la préparation repasse dès la prochaine passe (lastGeneratedAt remis à zéro).
+    const values = { ...v, weekdays, updatedBy: ctx.userId, updatedAt: now, lastGeneratedAt: null };
+    // Lien de réservation renouvelé : l'écran montre déjà le nouveau, ce n'est pas un changement de la personne.
+    const beforeUrl = await liveBookingLink(before?.defaultCtaUrl ?? null, ctx.organizationId, establishmentId, tx);
     await tx
       .insert(S)
       .values({ establishmentId, organizationId: ctx.organizationId, ...values })
@@ -418,7 +447,7 @@ export async function saveGooglePostSettings(
         before!.srcPhotos !== v.srcPhotos ||
         before!.reviewMinRating !== v.reviewMinRating ||
         before!.defaultCtaType !== v.defaultCtaType ||
-        before!.defaultCtaUrl !== v.defaultCtaUrl ||
+        (before!.defaultCtaUrl !== v.defaultCtaUrl && beforeUrl !== v.defaultCtaUrl) ||
         before!.language !== v.language;
       for (const p of pending) {
         // Rythme changé : un créneau qui n'en fait plus partie est annulé (le nouveau rythme est préparé à la prochaine passe).
@@ -521,7 +550,14 @@ export async function setGooglePostAutopublish(
       if (row)
         await tx
           .update(S)
-          .set({ autopublish: false, enabledBy: null, enabledAt: null, confirmation: null, updatedAt: now })
+          .set({
+            autopublish: false,
+            enabledBy: null,
+            enabledAt: null,
+            confirmation: null,
+            pausedReason: null,
+            updatedAt: now,
+          })
           .where(and(eq(S.establishmentId, establishmentId), eq(S.organizationId, ctx.organizationId)));
       const r = await tx
         .update(P)
@@ -1650,28 +1686,19 @@ export function outdatedFacts(
  * échec (y compris en attente d'accès Google) dont le créneau est dépassé de plus de MAX_LATE_HOURS, ou dont le jour des faits est
  * passé : « expirée » aussi, avec une alerte (rien n'est publié en retard le jour où l'accès revient).
  */
-export async function expireGoogleDrafts(now = new Date(), dbx: DB = defaultDb): Promise<number> {
-  const rows = await dbx
-    .update(P)
-    .set({ status: "expire", nextAttemptAt: null, lastError: "Créneau passé sans validation.", updatedAt: now })
-    .where(and(eq(P.status, "brouillon"), isNull(P.lastError), lt(P.scheduledFor, now)))
-    .returning({ id: P.id, organizationId: P.organizationId });
-  for (const r of rows)
-    await writeAudit(dbx, {
-      organizationId: r.organizationId,
-      userId: null,
-      action: "google_post.expire",
-      entityType: "google_post",
-      entityId: r.id,
-      after: { status: "expire" },
-    });
+export async function expireGoogleDrafts(
+  now = new Date(),
+  dbx: DB = defaultDb,
+  suite?: ReturnType<typeof chacun>,
+): Promise<number> {
   const today = parisDay(now);
-  const late = await dbx
+  const rows = await dbx
     .select({
       id: P.id,
       organizationId: P.organizationId,
       establishmentId: P.establishmentId,
       status: P.status,
+      lastError: P.lastError,
       scheduledFor: P.scheduledFor,
       facts: P.facts,
       eventEndDate: P.eventEndDate,
@@ -1679,53 +1706,79 @@ export async function expireGoogleDrafts(now = new Date(), dbx: DB = defaultDb):
     })
     .from(P)
     .where(and(inArray(P.status, ["planifie", "echec", "brouillon", "bloque"]), lt(P.scheduledFor, now)));
-  const byEst = new Map<string, { organizationId: string; n: number }>();
-  let expiredLate = 0;
-  for (const p of late) {
+  const byEst = new Map<
+    string,
+    { id: string; organizationId: string; from: string; motif: string; reason: string }[]
+  >();
+  for (const p of rows) {
     const tooLate = now.getTime() - p.scheduledFor.getTime() > MAX_LATE_HOURS * 3_600_000;
-    if (!tooLate && !outdatedFacts(p, today)) continue;
-    const reason = tooLate
-      ? `Non publiée dans les ${MAX_LATE_HOURS} h suivant son créneau : expirée pour ne pas publier un contenu périmé.`
-      : "Le jour de cette actualité est passé : expirée pour ne pas publier un contenu périmé.";
-    const done = await dbx.transaction(async (tx) => {
-      const [u] = await tx
-        .update(P)
-        .set({ status: "expire", nextAttemptAt: null, lastError: reason, updatedAt: now })
-        .where(and(eq(P.id, p.id), eq(P.status, p.status)))
-        .returning({ id: P.id });
-      if (u)
-        await writeAudit(tx, {
-          organizationId: p.organizationId,
-          userId: null,
-          action: "google_post.expire",
-          entityType: "google_post",
-          entityId: p.id,
-          after: { status: "expire", from: p.status, reason: tooLate ? "late" : "outdated" },
-        });
-      return !!u;
+    const unread = p.status === "brouillon" && p.lastError === null;
+    if (!unread && !tooLate && !outdatedFacts(p, today)) continue;
+    const list = byEst.get(p.establishmentId) ?? [];
+    list.push({
+      id: p.id,
+      organizationId: p.organizationId,
+      from: p.status,
+      motif: unread ? "unvalidated" : tooLate ? "late" : "outdated",
+      reason: unread
+        ? "Créneau passé sans validation."
+        : tooLate
+          ? `Non publiée dans les ${MAX_LATE_HOURS} h suivant son créneau : expirée pour ne pas publier un contenu périmé.`
+          : "Le jour de cette actualité est passé : expirée pour ne pas publier un contenu périmé.",
     });
-    if (!done) continue;
-    expiredLate++;
-    // Rendue à une personne, déjà prévenue : Google n'y est pour rien, pas de seconde alerte.
-    if (p.status === "brouillon" || p.status === "bloque") continue;
-    const e = byEst.get(p.establishmentId) ?? { organizationId: p.organizationId, n: 0 };
-    byEst.set(p.establishmentId, { ...e, n: e.n + 1 });
+    byEst.set(p.establishmentId, list);
   }
-  for (const [establishmentId, { organizationId, n }] of byEst) {
-    try {
-      await alert(
-        dbx,
-        organizationId,
-        establishmentId,
-        `${n} actualité${n > 1 ? "s" : ""} Google non publiée${n > 1 ? "s" : ""} à temps`,
-        "Google n'a pas pu les recevoir à leur heure (accès en attente ou erreur) : elles ont expiré pour ne pas publier un contenu périmé.",
-        "/reputation/actualites",
-      );
-    } catch (err) {
-      console.error("[actualités Google] alerte d'expiration", err);
-    }
-  }
-  return rows.length + expiredLate;
+  // Un établissement à la fois, avec son journal et son alerte (C12-048) : si l'un des trois échoue, rien n'est écrit et la
+  // passe suivante recommence ; les autres établissements continuent.
+  const passe = suite ?? chacun("actualités Google en retard");
+  let expired = 0;
+  for (const [establishmentId, list] of byEst)
+    await passe.essayer(`établissement ${establishmentId}`, async () => {
+      const done = await dbx.transaction(async (tx) => {
+        const { organizationId } = list[0]!;
+        let n = 0,
+          toTell = 0;
+        for (const p of list) {
+          const [u] = await tx
+            .update(P)
+            .set({ status: "expire", nextAttemptAt: null, lastError: p.reason, updatedAt: now })
+            .where(
+              and(
+                eq(P.id, p.id),
+                eq(P.status, p.from),
+                lt(P.scheduledFor, now),
+                p.motif === "unvalidated" ? isNull(P.lastError) : undefined,
+              ),
+            )
+            .returning({ id: P.id });
+          if (!u) continue;
+          n++;
+          await writeAudit(tx, {
+            organizationId,
+            userId: null,
+            action: "google_post.expire",
+            entityType: "google_post",
+            entityId: p.id,
+            after: { status: "expire", from: p.from, reason: p.motif },
+          });
+          // Rendue à une personne, déjà prévenue : Google n'y est pour rien, pas de seconde alerte.
+          if (p.from !== "brouillon" && p.from !== "bloque") toTell++;
+        }
+        if (toTell)
+          await alert(
+            tx,
+            organizationId,
+            establishmentId,
+            `${toTell} actualité${toTell > 1 ? "s" : ""} Google non publiée${toTell > 1 ? "s" : ""} à temps`,
+            "Google n'a pas pu les recevoir à leur heure (accès en attente ou erreur) : elles ont expiré pour ne pas publier un contenu périmé.",
+            "/reputation/actualites",
+          );
+        return n;
+      });
+      expired += done;
+    });
+  if (!suite) passe.conclure();
+  return expired;
 }
 
 /**
@@ -1806,6 +1859,7 @@ export async function generateGooglePostDrafts(now = new Date(), dbx: DB = defau
       if (slots.length) {
         const info = await estInfo(st.organizationId, st.establishmentId, now, dbx);
         const words = await forbiddenFor(ctx, st.establishmentId, dbx);
+        const defaultCtaUrl = await liveBookingLink(st.defaultCtaUrl, st.organizationId, st.establishmentId, dbx);
         // Annulées par un changement de rythme : ni leur source ni leur jour ne sont « pris ».
         const live = sql`NOT (${P.status} = 'annule' AND ${P.lastError} IS NOT DISTINCT FROM ${SETTINGS_RHYTHM_CHANGED})`;
         const used = new Set(
@@ -1867,9 +1921,7 @@ export async function generateGooglePostDrafts(now = new Date(), dbx: DB = defau
           const bad = findForbiddenWords(d.summary, words);
           const status: GooglePostStatus = bad.length ? "bloque" : autopublish ? "planifie" : "brouillon";
           const ctaType = (
-            st.defaultCtaType && (st.defaultCtaType === "CALL" || isHttpsUrl(st.defaultCtaUrl))
-              ? st.defaultCtaType
-              : null
+            st.defaultCtaType && (st.defaultCtaType === "CALL" || isHttpsUrl(defaultCtaUrl)) ? st.defaultCtaType : null
           ) as LocalPostAction | null;
           const visualId = facts.source === "menu_du_jour" || facts.source === "evenement" ? facts.visualId : null;
           let image: Buffer | null = null,
@@ -1915,7 +1967,7 @@ export async function generateGooglePostDrafts(now = new Date(), dbx: DB = defau
                 topicType: "STANDARD" as LocalPostTopic,
                 summary: d.summary,
                 ctaType,
-                ctaUrl: ctaType && ctaType !== "CALL" ? st.defaultCtaUrl : null,
+                ctaUrl: ctaType && ctaType !== "CALL" ? defaultCtaUrl : null,
                 visualId,
                 photoMediaId,
                 image,
@@ -2413,12 +2465,13 @@ async function publishOne(
     return "blocked";
   }
   const imageUrl = appUrl && claimed.image ? `${appUrl}/api/google-posts/image/${claimed.publicToken}` : null;
+  const ctaUrl = await liveBookingLink(claimed.ctaUrl, p.organizationId, p.establishmentId, dbx);
   let sent: Awaited<ReturnType<typeof createLocalPost>>;
   try {
     sent = await createLocalPost(
       token,
       loc,
-      inputOf(claimed, imageUrl, claimed.generator === "modele" ? "fr" : (st?.language ?? "fr")),
+      inputOf({ ...claimed, ctaUrl }, imageUrl, claimed.generator === "modele" ? "fr" : (st?.language ?? "fr")),
       f,
     );
   } catch (e) {
@@ -2465,6 +2518,7 @@ async function publishOne(
   // Hors du `try` : en ligne chez Google, une panne d'enregistrement ici ne doit jamais programmer un second envoi.
   // L'actualité reste « en cours » et `reconcile` la retrouve.
   await finish("publie", {
+    ctaUrl,
     googleName: sent.name,
     googleState: sent.state,
     searchUrl: sent.searchUrl,
@@ -2482,8 +2536,11 @@ export async function runGooglePosts(
   dbx: DB = defaultDb,
   f?: GoogleFetcher,
 ) {
-  const expired = await expireGoogleDrafts(now, dbx);
+  // Son échec est signalé à la fin : il n'empêche ni la préparation ni la publication des autres restaurants (C12-048).
+  const retard = chacun("actualités Google en retard");
+  const expired = await expireGoogleDrafts(now, dbx, retard);
   const generated = await generateGooglePostDrafts(now, dbx);
   const pub = await publishDueGooglePosts(now, appUrl, dbx, f);
+  retard.conclure();
   return { expired, generated, ...pub };
 }

@@ -9,8 +9,9 @@
  * - Le brouillon reste modifiable ; publier fige un instantané numéroté (duerp_versions, ajout seul en base) : l'historique
  *   demandé au §15.4 est donc conservé tel qu'il a été publié.
  */
-import { and, asc, desc, eq, gt, isNull, lt, max, ne, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, isNotNull, isNull, lt, max, ne, sql } from "drizzle-orm";
 import { z } from "zod";
+import { allFor } from "@/lib/db/concurrency";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
 import {
@@ -162,7 +163,7 @@ export async function duerpChangedSince(
       .from(t)
       .where(and(eq(t.organizationId, organizationId), eq(t.establishmentId, establishmentId), gt(t.updatedAt, at)))
       .limit(1);
-  const [units, risks] = await Promise.all([after(U), after(R)]);
+  const [units, risks] = await allFor(dbx, [() => after(U), () => after(R)]);
   return units.length + risks.length > 0;
 }
 
@@ -442,6 +443,94 @@ export async function archiveDuerpRisk(ctx: AccessContext, id: string, dbx: DB =
   });
 }
 
+/** Retirés du brouillon et encore récupérables : unités, puis risques dont l'unité est toujours là (C06-080). */
+export async function removedFromDuerp(ctx: AccessContext, establishmentId: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "compliance.manage");
+  const est = await requireEstablishment(ctx, establishmentId, dbx);
+  const units = await dbx
+    .select({
+      id: U.id,
+      name: U.name,
+      at: U.archivedAt,
+      risks: sql<number>`(select count(*)::int from duerp_risks x where x.unit_id = duerp_units.id and x.archived_at = duerp_units.archived_at)`,
+    })
+    .from(U)
+    .where(and(eq(U.organizationId, ctx.organizationId), eq(U.establishmentId, est.id), isNotNull(U.archivedAt)))
+    .orderBy(desc(U.archivedAt))
+    .limit(20);
+  const risks = await dbx
+    .select({ id: R.id, situation: R.situation, hazard: R.hazard, unit: U.name, at: R.archivedAt })
+    .from(R)
+    .innerJoin(U, eq(U.id, R.unitId))
+    .where(
+      and(
+        eq(R.organizationId, ctx.organizationId),
+        eq(R.establishmentId, est.id),
+        isNotNull(R.archivedAt),
+        isNull(U.archivedAt),
+      ),
+    )
+    .orderBy(desc(R.archivedAt))
+    .limit(20);
+  return { units, risks };
+}
+
+/** Remet un risque retiré par erreur, avec son évaluation et son action. */
+export async function restoreDuerpRisk(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "compliance.manage");
+  if (!isUuid(id)) throw new PermissionDeniedError("establishment");
+  return dbx.transaction(async (tx) => {
+    const [r] = await tx
+      .select({ establishmentId: R.establishmentId, hazard: R.hazard, situation: R.situation, unitGone: U.archivedAt })
+      .from(R)
+      .innerJoin(U, eq(U.id, R.unitId))
+      .where(and(eq(R.id, id), eq(R.organizationId, ctx.organizationId)));
+    if (!r) throw new ComplianceError("Risque introuvable.", { code: "introuvable" });
+    await requireEstablishment(ctx, r.establishmentId, tx);
+    if (r.unitGone) throw new ComplianceError("Remettez d'abord l'unité de travail de ce risque.");
+    const [row] = await tx
+      .update(R)
+      .set({ archivedAt: null, updatedAt: new Date() })
+      .where(and(eq(R.id, id), eq(R.organizationId, ctx.organizationId), isNotNull(R.archivedAt)))
+      .returning({ id: R.id });
+    if (row)
+      await audit(tx, ctx, "duerp.risk_restore", "duerp_risk", id, null, { hazard: r.hazard, situation: r.situation });
+  });
+}
+
+/** Remet une unité avec les risques partis en même temps ; un risque retiré avant elle reste retiré. */
+export async function restoreDuerpUnit(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "compliance.manage");
+  if (!isUuid(id)) throw new PermissionDeniedError("establishment");
+  try {
+    await dbx.transaction(async (tx) => {
+      const [u] = await tx
+        .select()
+        .from(U)
+        .where(and(eq(U.id, id), eq(U.organizationId, ctx.organizationId)))
+        .for("no key update");
+      if (!u) throw new ComplianceError("Unité de travail introuvable.", { code: "introuvable" });
+      await requireEstablishment(ctx, u.establishmentId, tx);
+      if (!u.archivedAt) return;
+      const back = { archivedAt: null, updatedAt: new Date() };
+      const risks = await tx
+        .update(R)
+        .set(back)
+        .where(and(eq(R.unitId, u.id), eq(R.organizationId, ctx.organizationId), eq(R.archivedAt, u.archivedAt)))
+        .returning({ id: R.id });
+      await tx
+        .update(U)
+        .set(back)
+        .where(and(eq(U.id, u.id), eq(U.organizationId, ctx.organizationId)));
+      await audit(tx, ctx, "duerp.unit_restore", "duerp_unit", u.id, null, { name: u.name, risks: risks.length });
+    });
+  } catch (e) {
+    if (uniqueName(e))
+      throw new ComplianceError("Une autre unité porte déjà ce nom : renommez-la d'abord, puis remettez celle-ci.");
+    throw e;
+  }
+}
+
 /* ───────────── Versions publiées ───────────── */
 
 export type DuerpSnapshot = {
@@ -481,34 +570,37 @@ export async function publishDuerp(
     throw new ComplianceError(
       "Indiquez le motif de cette version (création, mise à jour annuelle, accident, nouvel équipement…).",
     );
-  const d = await getDuerp(ctx, establishmentId, dbx);
-  if (!d.counts.risks) throw new ComplianceError("Le DUERP ne contient aucun risque : rien à publier.");
-  const snapshot: DuerpSnapshot = {
-    establishmentName: d.establishment.name,
-    disclaimer: DUERP_DISCLAIMER,
-    units: d.units.map((u) => ({
-      name: u.name,
-      description: u.description,
-      headcount: u.headcount,
-      risks: u.risks.map((r) => ({
-        hazard: r.hazard,
-        situation: r.situation,
-        existingMeasures: r.existingMeasures,
-        gravity: r.gravity,
-        probability: r.probability,
-        score: r.score,
-        priority: r.priority,
-        plannedAction: r.plannedAction,
-        actionOwner: r.actionOwner,
-        actionDue: r.actionDue,
-        actionStatus: r.actionStatus,
-        fromTemplate: r.fromTemplate,
-      })),
-    })),
-  };
+  const est = await requireEstablishment(ctx, establishmentId, dbx);
   return dbx.transaction(async (tx) => {
     // Verrou par établissement : deux publications simultanées ne prennent pas le même numéro.
-    await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${`duerp:${d.establishment.id}`}))`);
+    await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${`duerp:${est.id}`}))`);
+    // Contenu lu après l'heure de publication (début de la transaction) : un risque modifié pendant ce temps par une autre
+    // personne est dans la version, ou bien signalé « à publier ». Avant, il n'était ni l'un ni l'autre (C06-076).
+    const d = await getDuerp(ctx, est.id, tx);
+    if (!d.counts.risks) throw new ComplianceError("Le DUERP ne contient aucun risque : rien à publier.");
+    const snapshot: DuerpSnapshot = {
+      establishmentName: d.establishment.name,
+      disclaimer: DUERP_DISCLAIMER,
+      units: d.units.map((u) => ({
+        name: u.name,
+        description: u.description,
+        headcount: u.headcount,
+        risks: u.risks.map((r) => ({
+          hazard: r.hazard,
+          situation: r.situation,
+          existingMeasures: r.existingMeasures,
+          gravity: r.gravity,
+          probability: r.probability,
+          score: r.score,
+          priority: r.priority,
+          plannedAction: r.plannedAction,
+          actionOwner: r.actionOwner,
+          actionDue: r.actionDue,
+          actionStatus: r.actionStatus,
+          fromTemplate: r.fromTemplate,
+        })),
+      })),
+    };
     // Double appui : la même version, avec le même contenu, n'est figée qu'une fois (elle ne s'efface plus ensuite).
     const [deja] = await tx
       .select()

@@ -219,6 +219,7 @@ export const SETUP_ACTIONS = [
   "organization.onboarding_dismiss",
   "organization.closure_request",
   "organization.closure_cancel",
+  "organization.closure_reminder",
   "company.create",
   "establishment.create",
   "establishment.prefill_siret",

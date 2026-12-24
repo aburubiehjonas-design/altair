@@ -3,7 +3,7 @@ import { and, eq } from "drizzle-orm";
 import { db, pool, schema, type DB } from "@/lib/db/pool";
 import type { Fetcher } from "@/lib/pennylane/client";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
-import { addQuote, decideQuote } from "@/lib/services/compliance/maintenance-repairs";
+import { addQuote, decideQuote, releaseQuote } from "@/lib/services/compliance/maintenance-repairs";
 import { reportIssue } from "@/lib/services/compliance/maintenance";
 import { disconnectCashpad, saveCashpadAccess, syncCashpad } from "@/lib/services/finance/cashpad";
 import {
@@ -166,6 +166,42 @@ describe("deux personnes au même moment", () => {
     expect(String(refus[0]!.reason)).toMatch(/déjà/);
     const Q = schema.maintenanceQuotes;
     expect(await db.$count(Q, and(eq(Q.issueId, panne.id), eq(Q.status, "valide")))).toBe(1);
+    // Devis abandonné au moment où la panne est réparée : l'autre devis ne redevient pas à valider (C12-044).
+    const retenu = devis[r.findIndex((x) => x.status === "fulfilled")]!;
+    const P = schema.maintenanceIssues;
+    const abandon = await pendant(
+      (tx) => tx.update(P).set({ status: "resolu", resolvedAt: new Date() }).where(eq(P.id, panne.id)),
+      () => releaseQuote(A.ctx, { id: retenu.id, reason: "Le réparateur ne vient plus" }),
+    );
+    expect(abandon).toMatchObject({ status: "fulfilled", value: { reopened: 0 } });
+    expect(await db.$count(Q, and(eq(Q.issueId, panne.id), eq(Q.status, "a_valider")))).toBe(0);
+  });
+
+  it("panne réparée au même moment : son devis n'est plus validé, aucun autre n'est ajouté (C12-044)", async () => {
+    const [e] = await db.select({ id: schema.equipment.id }).from(schema.equipment).limit(1);
+    const panne = await reportIssue(A.ctx, { equipmentId: e!.id, title: "Fuite", severity: "genant" }, null);
+    const d = await addQuote(A.ctx, { issueId: panne.id, repairer: "Réparateur C", amountHt: "80" }, null);
+    const P = schema.maintenanceIssues;
+    const reparer = (status: string) => (tx: Tx) =>
+      tx
+        .update(P)
+        .set({ status, resolvedAt: status === "resolu" ? new Date() : null })
+        .where(eq(P.id, panne.id));
+    const refus = {
+      status: "rejected",
+      reason: expect.objectContaining({ message: expect.stringMatching(/déjà réparée/) }),
+    };
+    expect(await pendant(reparer("resolu"), () => decideQuote(A.ctx, { id: d.id, decision: "valide" }))).toMatchObject(
+      refus,
+    );
+    await db.transaction((tx) => reparer("en_cours")(tx));
+    expect(
+      await pendant(reparer("resolu"), () =>
+        addQuote(A.ctx, { issueId: panne.id, repairer: "Réparateur D", amountHt: "90" }, null),
+      ),
+    ).toMatchObject(refus);
+    const Q = schema.maintenanceQuotes;
+    expect(await db.select({ s: Q.status }).from(Q).where(eq(Q.issueId, panne.id))).toEqual([{ s: "a_valider" }]);
   });
 
   it("mercuriale vérifiée à deux : chaque ligne quitte la liste, le compte est juste", async () => {
