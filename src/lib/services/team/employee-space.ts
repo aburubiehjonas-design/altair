@@ -61,6 +61,7 @@ import {
   partsOfMembership,
   type AccessPart,
 } from "@/lib/team/access-parts";
+import { employeeTransfers, homeOn } from "@/lib/services/team/employee-homes";
 import { DomainError } from "@/lib/errors";
 import { contactInputError } from "@/lib/contact";
 import { isCalendarDay, jourParis } from "@/lib/format/date-heure";
@@ -315,6 +316,42 @@ async function myAwayShifts(ctx: AccessContext, me: { id: string; establishmentI
     }));
 }
 
+/**
+ * Semaine d'avant une mutation : le restaurant actuel ne l'a pas publiée pour lui, l'ancien oui. Ses absences y restent
+ * visibles (C02-097). `complete` : tous les jours de la semaine relèvent d'un restaurant qui l'a publiée.
+ */
+async function myWeekBeforeTransfer(
+  ctx: AccessContext,
+  me: { id: string; establishmentId: string; team: string },
+  monday: string,
+  dbx: DB,
+) {
+  const transfers = await employeeTransfers(ctx.organizationId, dbx, me.id);
+  if (!transfers.length) return null;
+  const homes = new Map(weekDates(monday).map((d) => [d, homeOn(transfers, me, d)]));
+  const W = schema.planningWeeks;
+  const weeks = await dbx
+    .select({ est: W.establishmentId, publishedAt: W.publishedAt, teams: W.publishedTeams })
+    .from(W)
+    .where(
+      and(
+        eq(W.organizationId, ctx.organizationId),
+        inArray(W.establishmentId, [...new Set(homes.values())]),
+        eq(W.weekStart, monday),
+      ),
+    );
+  const open = new Set(weeks.filter((x) => x.publishedAt && (!x.teams || x.teams.includes(me.team))).map((x) => x.est));
+  const days = [...homes].filter(([, est]) => open.has(est)).map(([d]) => d);
+  if (!days.length) return null;
+  const P = schema.planningAbsences;
+  const absences = await dbx
+    .select({ date: P.date, kind: P.kind, part: P.part })
+    .from(P)
+    .where(and(eq(P.organizationId, ctx.organizationId), eq(P.employeeId, me.id), inArray(P.date, days)))
+    .orderBy(asc(P.date));
+  return { absences, complete: days.length === homes.size };
+}
+
 /** Jours fériés de la semaine dans le restaurant du salarié (Vendredi saint et 26 décembre en Alsace-Moselle seulement). */
 async function weekHolidays(establishmentId: string, days: string[], dbx: DB): Promise<Record<string, string>> {
   // Le code postal n'est lu que si la semaine peut contenir un jour férié (Alsace-Moselle : la liste la plus large).
@@ -346,6 +383,8 @@ export async function myPlanningWeek(ctx: AccessContext, anyDate: string, dbx: D
       (a, b) => a.date.localeCompare(b.date) || a.startTime.localeCompare(b.startTime),
     ),
     absences = mine?.absences ?? [];
+  const before = w.published ? null : await myWeekBeforeTransfer(ctx, w.me, w.monday, dbx);
+  if (before) absences.push(...before.absences);
   // v0.395 : SES jours changés (dernière alerte reçue, et changements pas encore signalés : l'alerte part 10 min après).
   let myChange: { at: Date; days: string[] } | null = null;
   if (w.published) {
@@ -369,9 +408,9 @@ export async function myPlanningWeek(ctx: AccessContext, anyDate: string, dbx: D
     monday: w.monday,
     days: w.days,
     holidays: await weekHolidays(w.me.establishmentId, w.days, dbx),
-    published: w.published || away.length > 0,
+    published: w.published || !!before || away.length > 0,
     // Prêté ailleurs, mais son propre restaurant n'a rien publié : ses autres jours ne sont pas libres, ils sont inconnus.
-    ownPublished: w.published,
+    ownPublished: w.published || !!before?.complete,
     changedAt: w.changedAt,
     myChange,
     notes: w.notes,
