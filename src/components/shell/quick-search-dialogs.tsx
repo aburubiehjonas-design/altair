@@ -40,7 +40,11 @@ export function QuickSearchDialogs({
   const input = useRef<HTMLInputElement>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [query, setQuery] = useState("");
-  const [found, setFound] = useState<{ q: string; groups: SearchGroup[] }>({ q: "", groups: [] });
+  const [found, setFound] = useState<{ q: string; groups: SearchGroup[]; failed: boolean }>({
+    q: "",
+    groups: [],
+    failed: false,
+  });
   const [active, setActive] = useState(0);
   const [pending, startTransition] = useTransition();
   const listId = useId();
@@ -92,6 +96,15 @@ export function QuickSearchDialogs({
     return out;
   }, [query, found, pages, recent]);
   const current = Math.min(active, Math.max(rows.length - 1, 0));
+  // Réponse arrivée pour ce qui est tapé : panne ou coupure dite, liste vide dite (jamais une liste vide sans explication).
+  const answered = query.trim().length >= 2 && found.q === query.trim();
+  const notice = !answered
+    ? null
+    : found.failed
+      ? "Une partie de la recherche n'a pas répondu. Vérifiez le réseau, puis relancez."
+      : rows.every((r) => r.kind === "all")
+        ? "Aucun résultat. Vérifiez l'orthographe ou essayez une partie du nom."
+        : null;
 
   const onQuery = (v: string) => {
     setQuery(v);
@@ -102,8 +115,8 @@ export function QuickSearchDialogs({
     timer.current = setTimeout(
       () =>
         startTransition(async () => {
-          const groups = await quickSearchAction(q).catch(() => [] as SearchGroup[]);
-          setFound({ q, groups });
+          const r = await quickSearchAction(q).catch(() => ({ groups: [] as SearchGroup[], incomplete: true }));
+          setFound({ q, groups: r.groups, failed: r.incomplete });
         }),
       200,
     );
@@ -122,13 +135,19 @@ export function QuickSearchDialogs({
     router.push(href);
   };
 
+  /** La ligne choisie aux flèches reste visible quand la liste défile. */
+  const move = (i: number) => {
+    setActive(i);
+    const row = rows[i];
+    if (row) document.getElementById(`${listId}-${row.id}`)?.scrollIntoView({ block: "nearest" });
+  };
   const onListKey = (e: React.KeyboardEvent) => {
     if (e.key === "ArrowDown") {
       e.preventDefault();
-      setActive((current + 1) % Math.max(rows.length, 1));
+      move((current + 1) % Math.max(rows.length, 1));
     } else if (e.key === "ArrowUp") {
       e.preventDefault();
-      setActive((current - 1 + rows.length) % Math.max(rows.length, 1));
+      move((current - 1 + rows.length) % Math.max(rows.length, 1));
     } else if (e.key === "Enter") {
       const row = rows[current];
       if (row) {
@@ -186,6 +205,15 @@ export function QuickSearchDialogs({
             <X className="h-5 w-5" aria-hidden />
           </button>
         </div>
+        <p
+          role="status"
+          data-quick-notice
+          className={
+            notice ? `px-5 pt-3 text-sm ${found.failed ? "font-medium text-danger" : "text-muted"}` : "sr-only"
+          }
+        >
+          {notice}
+        </p>
         <ul
           id={listId}
           role="listbox"
