@@ -93,6 +93,7 @@ import { changedShare, hasInk, rasterRgba, renderPage, renderPages, withDpi } fr
 import { hasActiveContent, parsePageRanges, parseSetting, plainDashes, splitPages } from "./parse";
 import {
   isOwnerPassword,
+  passwordRoles,
   prepareFile,
   preparePdf,
   requirePdfPermission,
@@ -1424,6 +1425,10 @@ async function proteger(dir: string, inputs: InputFile[], o: Opts): Promise<Tool
   strongEnough(user, "Mot de passe d'ouverture");
   const owner = o.proprietaire || randomBytes(24).toString("base64url");
   if (o.proprietaire) strongEnough(owner, "Mot de passe propriétaire");
+  if (owner === user)
+    throw new PdfEngineError(
+      "Choisissez deux mots de passe différents : avec le même, toute personne qui ouvre le document pourrait lever ses restrictions.",
+    );
   const out = join(dir, "protege.pdf");
   await encryptTo(dir, p.path, out, user, owner, o);
   return {
@@ -1475,13 +1480,16 @@ async function changerMotDePasse(dir: string, inputs: InputFile[], o: Opts): Pro
     });
   const user = o.ouverture ?? "";
   strongEnough(user, "Nouveau mot de passe");
+  if (user === f.password) throw new PdfEngineError("Choisissez un nouveau mot de passe différent de l'actuel.");
+  // Document à un seul mot de passe : gardé comme propriétaire, l'ancien continuerait à ouvrir le document.
+  const single = (await passwordRoles(dir, p.originalPath, f.password)).opens;
   const out = join(dir, "nouveau.pdf");
   const perms = {
     impression: p.info.permissions.print ? "1" : "0",
     copie: p.info.permissions.copy ? "1" : "0",
     modification: p.info.permissions.modify ? "1" : "0",
   };
-  await encryptTo(dir, p.path, out, user, f.password, perms);
+  await encryptTo(dir, p.path, out, user, single ? user : f.password, perms);
   return {
     outputs: [
       await pdfOut(dir, out, `${stem(p.name)}-nouveau-mot-de-passe.pdf`, p, {
@@ -1490,7 +1498,11 @@ async function changerMotDePasse(dir: string, inputs: InputFile[], o: Opts): Pro
         mustBeEncrypted: true,
       }),
     ],
-    notes: ["Mêmes droits qu'avant ; le mot de passe propriétaire ne change pas."],
+    notes: [
+      single
+        ? "L'ancien mot de passe n'ouvre plus cette copie. Le document d'origine, lui, s'ouvre toujours avec l'ancien."
+        : "Mêmes droits qu'avant ; le mot de passe propriétaire ne change pas et ouvre toujours le document.",
+    ],
     engines: ["qpdf"],
   };
 }
