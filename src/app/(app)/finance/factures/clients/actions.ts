@@ -1,6 +1,7 @@
 "use server";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { requirePage } from "@/lib/auth/session";
 import { PennylaneError } from "@/lib/pennylane/client";
 import { pennylaneCustomers } from "@/lib/services/finance/pennylane-lists";
@@ -91,6 +92,8 @@ export async function newSaleAction(f: FormData): Promise<void> {
       })),
     });
   } catch (e) {
+    // Établissement hors de son périmètre (envoi fabriqué) : un refus lisible, pas une page d'erreur.
+    if (e instanceof PermissionDeniedError) redirect("/finance/factures/clients?pl=refusee");
     if (!(e instanceof PennylaneError)) throw e;
     return back(code(e));
   }

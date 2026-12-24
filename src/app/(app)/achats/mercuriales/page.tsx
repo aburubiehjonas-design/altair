@@ -13,6 +13,7 @@ import { ShowAllLink } from "@/components/ui/pager";
 import { cn } from "@/components/ui/cn";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
+import { coversAllEstablishments } from "@/lib/services/core/scope";
 import { listAllOffers } from "@/lib/services/purchasing/supplier-offers";
 import { listSuppliers } from "@/lib/services/purchasing/purchases";
 import { suppliersWithLogo } from "@/lib/services/purchasing/supplier-directory";
@@ -74,6 +75,8 @@ export default async function MercurialesPage({
   const per = (label: string) => label.replace(/^par /, "/ ");
   const canImport = hasPermission(s.ctx, "stock.manage");
   const canDelete = hasPermission(s.ctx, "purchases.manage");
+  // Toute la mercuriale, ou un produit chez tous ses fournisseurs : ce que tous les établissements utilisent (C13-015).
+  const canDeleteShared = canDelete && (await coversAllEstablishments(s.ctx));
   // Même droit que l'écran Catégories (stock.manage ou purchases.manage) : le crayon n'était montré qu'avec stock.manage.
   const canEditCategories = canImport || canDelete;
   const chosen = sp.fournisseur ? suppliers.find((x) => x.id === sp.fournisseur) : undefined;
@@ -269,7 +272,7 @@ export default async function MercurialesPage({
           fiche).
         </p>
       )}
-      {chosen && canDelete && chosenCount > 0 && (
+      {chosen && canDeleteShared && chosenCount > 0 && (
         <div
           className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-surface px-4 py-3 text-sm"
           data-mercuriale-delete
@@ -562,14 +565,16 @@ export default async function MercurialesPage({
                                 confirm={`Supprimer « ${r.offer.label ?? r.itemName} » de la mercuriale de ${r.supplierName} ? Il ne sera plus proposé chez ce fournisseur dans Commandes ; les commandes passées restent intactes.`}
                                 className="space-y-0"
                               />
-                              <ActionForm
-                                action={deleteProductAction}
-                                submit="Supprimer le produit"
-                                hidden={{ itemId: r.offer.itemId }}
-                                buttonClass="text-xs font-medium text-danger hover:underline"
-                                confirm={`Supprimer le produit « ${r.itemName} » chez tous les fournisseurs ? Il disparaît des mercuriales et de Commandes ; commandes, factures et historique des prix restent intacts, et il se réactive depuis sa fiche produit.`}
-                                className="space-y-0"
-                              />
+                              {canDeleteShared && (
+                                <ActionForm
+                                  action={deleteProductAction}
+                                  submit="Supprimer le produit"
+                                  hidden={{ itemId: r.offer.itemId }}
+                                  buttonClass="text-xs font-medium text-danger hover:underline"
+                                  confirm={`Supprimer le produit « ${r.itemName} » chez tous les fournisseurs ? Il disparaît des mercuriales et de Commandes ; commandes, factures et historique des prix restent intacts, et il se réactive depuis sa fiche produit.`}
+                                  className="space-y-0"
+                                />
+                              )}
                             </div>
                           </td>
                         )}

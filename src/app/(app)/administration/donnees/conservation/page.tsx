@@ -40,6 +40,14 @@ export default async function RetentionPage() {
           {durationLabel(AUDIT_IP_MONTHS)}. Pennylane et Cashpad ne sont jamais touchés.
         </Alert>
       </div>
+      {!o.wholeAccount && (
+        <div className="mb-4" data-retention-partial>
+          <Alert tone="info" title="Vous voyez les règles, pas les fiches.">
+            Les fiches gardées et celles qui arrivent au bout de leur durée concernent tous les établissements : seul un
+            responsable de tous les établissements les voit et peut en garder une.
+          </Alert>
+        </div>
+      )}
       {/* Audit 360° C07-011 : une ligne par règle, dépliée d'office quand une fiche approche de sa date ou est gardée
           (avant : cinq écrans de cartes au téléphone). Rien n'est retiré. */}
       <SettingsPage>
