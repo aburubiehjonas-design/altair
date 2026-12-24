@@ -7,6 +7,8 @@ import { and, eq } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import {
+  BALANCED_PHRASE,
+  DEFAULT_PHRASE,
   cardFileName,
   cardSheet,
   cardSize,
@@ -21,9 +23,10 @@ import { writeAudit } from "@/lib/services/core/audit";
 import { sniffMime } from "@/lib/services/team/employee-space";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { establishmentConnection, googleReviewUri } from "@/lib/services/marketing/google-connection";
+import { contactShown, googleListingInfo } from "@/lib/services/marketing/seo";
 import { reviewQrUrl } from "@/lib/services/marketing/review-platforms";
 import { DomainError } from "@/lib/errors";
-import { loadImageSafe } from "@/lib/images/safe-image";
+import { MAX_PDF_PNG_PIXELS, loadImageSafe, readImageHeader, safeToDecode } from "@/lib/images/safe-image";
 
 export class ReviewCardError extends DomainError {}
 const S = schema.reputationSettings;
@@ -43,15 +46,17 @@ async function defaultsFor(
   const adresse = [e.addressLine, [e.postalCode, e.city].filter(Boolean).join(" ")].filter(Boolean).join(", ");
   const P = schema.seoProfiles;
   const [seo] = await dbx
-    .select({ phone: P.phone, website: P.website, links: P.links })
+    .select({ phone: P.phone, website: P.website, description: P.description, links: P.links })
     .from(P)
     .where(and(eq(P.establishmentId, e.id), eq(P.organizationId, ctx.organizationId)));
+  // Téléphone et site : ceux d'ALTAIR, sinon ceux de la fiche Google reliée.
+  const contact = contactShown(seo, await googleListingInfo(ctx.organizationId, e.id, dbx));
   const insta = seo?.links?.instagram?.match(/instagram\.com\/([A-Za-z0-9._]+)/)?.[1];
   return {
     name: b?.name ?? e.name,
     adresse,
-    telephone: seo?.phone ?? "",
-    site: seo?.website ?? "",
+    telephone: contact.phone ?? "",
+    site: contact.website ?? "",
     reseau: insta ? `@${insta}` : "",
     brand: b ? { fond: b.background, texte: b.text, accent: b.primary } : null,
     studioLogo: !!b?.logoMime,
@@ -72,13 +77,16 @@ export async function getReviewCard(
     .from(S)
     .where(and(eq(S.establishmentId, establishmentId), eq(S.organizationId, ctx.organizationId)));
   const { studioLogo, ...defaults } = d;
+  const balanced = origin ? await reviewQrUrl(ctx, establishmentId, origin, dbx) : null;
+  const card = parseCard(s?.card ?? null, defaults);
+  if (balanced?.startsWith(`${origin}/avis/`) && card.phrase === DEFAULT_PHRASE) card.phrase = BALANCED_PHRASE;
   return {
-    card: parseCard(s?.card ?? null, defaults),
+    card,
     defaults,
     saved: !!s?.card,
     // QR « équilibré » (v0.396) : lien ALTAIR /avis/<jeton> dès que deux plateformes ont leur lien d'avis ; sinon Google.
     reviewUrl:
-      (origin ? await reviewQrUrl(ctx, establishmentId, origin, dbx) : null) ??
+      balanced ??
       googleReviewUri(await establishmentConnection(ctx.organizationId, establishmentId, dbx)) ??
       s?.reviewUrl ??
       null,
@@ -135,6 +143,11 @@ export async function saveCardLogo(
     const mime = sniffMime(logo);
     if (mime !== "image/png" && mime !== "image/jpeg" && mime !== "image/webp")
       throw new ReviewCardError("Le logo doit être une image PNG, JPEG ou WebP.");
+    // Trop de pixels : le PDF se ferait sans le logo, sans prévenir. Refusé ici, avec la raison.
+    const h = readImageHeader(logo);
+    if (!h || !safeToDecode(logo)) throw new ReviewCardError("Image de logo illisible ou trop grande.");
+    if (mime !== "image/jpeg" && h.width * h.height > MAX_PDF_PNG_PIXELS)
+      throw new ReviewCardError("Logo trop grand pour l'impression : 3 000 × 3 000 pixels suffisent.");
     set = { cardLogo: Buffer.from(logo), cardLogoMime: mime };
   }
   await dbx.transaction(async (tx) => {
@@ -180,7 +193,9 @@ async function pdfLogo(m: { data: Buffer; mime: string } | null): Promise<CardLo
   if (m.mime === "image/png") return { bytes, kind: "png" };
   // WebP : converti en PNG pour garder la transparence.
   const { createCanvas } = await import("@napi-rs/canvas");
-  const img = await loadImageSafe(bytes);
+  // Logo abîmé enregistré avant le contrôle : la carte se fait sans lui, jamais une page d'erreur.
+  const img = await loadImageSafe(bytes).catch(() => null);
+  if (!img) return null;
   const c = createCanvas(img.width, img.height);
   c.getContext("2d").drawImage(img, 0, 0);
   return { bytes: new Uint8Array(await c.encode("png")), kind: "png" };

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { Fragment } from "react";
 import Link from "next/link";
 import { headers } from "next/headers";
 import { requirePage } from "@/lib/auth/session";
@@ -45,8 +46,9 @@ export default async function MotsClesPage({
   const manage = hasPermission(s.ctx, "marketing.manage");
   const months = k.plan.months.slice(-6);
   const full = k.chosen.length >= k.chosenMax;
+  // Une saisie commencée pour un restaurant ne suit jamais vers un autre.
   return (
-    <>
+    <Fragment key={est.id}>
       <PageHeader
         eyebrow="Marketing · Google"
         title="Mots-clés"
@@ -227,6 +229,6 @@ export default async function MotsClesPage({
           <li>Revenez le mois suivant : la colonne du mois dit si Google montre votre fiche sur cette recherche.</li>
         </ol>
       </Card>
-    </>
+    </Fragment>
   );
 }

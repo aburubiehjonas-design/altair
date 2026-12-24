@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { Fragment } from "react";
 import Link from "next/link";
 import QRCode from "qrcode";
 import { Gift, Star } from "lucide-react";
@@ -63,8 +64,9 @@ export default async function LoyaltyPage({
   const signup = p?.signupCode ? signupUrl(p.signupCode) : null;
   const qr = signup ? await QRCode.toString(signup, { type: "svg", margin: 1 }) : null;
   const wallets = [appleWalletConfig() && "Apple Wallet", googleWalletConfig() && "Google Wallet"].filter(Boolean);
+  // Une saisie commencée pour un restaurant ne suit jamais vers un autre.
   return (
-    <>
+    <Fragment key={est.id}>
       <PageHeader
         eyebrow="Marketing · Clients"
         title="Programme de fidélité"
@@ -407,6 +409,6 @@ export default async function LoyaltyPage({
           </Card>
         </div>
       </div>
-    </>
+    </Fragment>
   );
 }
