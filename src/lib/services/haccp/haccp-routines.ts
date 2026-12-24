@@ -693,48 +693,50 @@ export async function recordCleaning(
   const day = serviceDay(at),
     hhmm = serviceHHMM(at);
   const R = schema.cleaningRecords;
-  const sameDay = await dbx
-    .select({
-      taskId: R.taskId,
-      clientRef: R.clientRef,
-      hhmm: sql<string>`${serviceTimeOf(R.doneAt)}`,
-    })
-    .from(R)
-    .where(
-      and(
-        eq(R.organizationId, ctx.organizationId),
-        inArray(R.taskId, ids),
-        isNull(R.cancelledAt),
-        serviceDayIs(R.doneAt, day),
-      ),
-    );
-  const freq = new Map(rows.map((r) => [r.task.id, r.task.frequency]));
-  const replay = sameDay.some((r) => clientRef && r.clientRef === clientRef);
-  const alreadyDone = new Set(
-    ids.filter((id) => {
-      const passes = sameDay.filter((r) => r.taskId === id && !(clientRef && r.clientRef === clientRef));
-      if (!passes.length) return false;
-      const eveningPass =
-        freq.get(id) === "service" && hhmm >= SERVICE_SPLIT && passes.length === 1 && passes[0]!.hhmm < SERVICE_SPLIT;
-      return !eveningPass;
-    }),
-  );
-  const todo = ids.filter((id) => !alreadyDone.has(id));
-  if (!todo.length) {
-    // Renvoi d'un envoi déjà reçu (réponse perdue, file hors ligne) : rien de plus, sans erreur.
-    if (replay || input.offline) return 0;
-    throw new HaccpError(
-      ids.length > 1 ? "Ces postes sont déjà validés aujourd'hui." : "Ce poste est déjà validé aujourd'hui.",
-    );
-  }
-  const names = new Map(rows.map((r) => [r.task.id, r.task.name]));
-  const proofs = new Map<string, { data: Buffer; mime: string }>();
-  for (const [taskId, bytes] of Object.entries(photos)) {
-    if (!names.has(taskId)) continue; // photo d'un poste décoché : ignorée
-    const p = proofPhoto(bytes, `La photo de « ${names.get(taskId)} »`);
-    if (p) proofs.set(taskId, p);
-  }
   return dbx.transaction(async (tx) => {
+    // Appli HACCP, tour 15 : deux tablettes valident le même poste au même instant. L'une après l'autre : la seconde voit la première.
+    await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${`cleaning:${data.establishmentId}`}))`);
+    const sameDay = await tx
+      .select({
+        taskId: R.taskId,
+        clientRef: R.clientRef,
+        hhmm: sql<string>`${serviceTimeOf(R.doneAt)}`,
+      })
+      .from(R)
+      .where(
+        and(
+          eq(R.organizationId, ctx.organizationId),
+          inArray(R.taskId, ids),
+          isNull(R.cancelledAt),
+          serviceDayIs(R.doneAt, day),
+        ),
+      );
+    const freq = new Map(rows.map((r) => [r.task.id, r.task.frequency]));
+    const replay = sameDay.some((r) => clientRef && r.clientRef === clientRef);
+    const alreadyDone = new Set(
+      ids.filter((id) => {
+        const passes = sameDay.filter((r) => r.taskId === id && !(clientRef && r.clientRef === clientRef));
+        if (!passes.length) return false;
+        const eveningPass =
+          freq.get(id) === "service" && hhmm >= SERVICE_SPLIT && passes.length === 1 && passes[0]!.hhmm < SERVICE_SPLIT;
+        return !eveningPass;
+      }),
+    );
+    const todo = ids.filter((id) => !alreadyDone.has(id));
+    if (!todo.length) {
+      // Renvoi d'un envoi déjà reçu (réponse perdue, file hors ligne) : rien de plus, sans erreur.
+      if (replay || input.offline) return 0;
+      throw new HaccpError(
+        ids.length > 1 ? "Ces postes sont déjà validés aujourd'hui." : "Ce poste est déjà validé aujourd'hui.",
+      );
+    }
+    const names = new Map(rows.map((r) => [r.task.id, r.task.name]));
+    const proofs = new Map<string, { data: Buffer; mime: string }>();
+    for (const [taskId, bytes] of Object.entries(photos)) {
+      if (!names.has(taskId)) continue; // photo d'un poste décoché : ignorée
+      const p = proofPhoto(bytes, `La photo de « ${names.get(taskId)} »`);
+      if (p) proofs.set(taskId, p);
+    }
     // Hors ligne : un renvoi (réponse perdue) ne crée rien de plus.
     const inserted = await tx
       .insert(schema.cleaningRecords)

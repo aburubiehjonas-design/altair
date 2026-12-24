@@ -8,7 +8,7 @@
 import { parisDayBetween } from "@/lib/db/paris-day";
 import { serviceDayIs, serviceDayOf, serviceTimeOf } from "@/lib/db/service-day";
 import { serviceDay } from "@/lib/haccp/service-time";
-import { and, desc, eq, gt, gte, inArray, isNotNull, isNull, lt, sql } from "drizzle-orm";
+import { and, desc, eq, gt, gte, inArray, isNotNull, isNull, lt, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
@@ -295,9 +295,23 @@ export async function closeCorrectiveAction(
     const [after] = await tx
       .update(CA)
       .set(set)
-      .where(and(eq(CA.id, id), isNull(CA.closedAt)))
+      .where(
+        and(
+          eq(CA.id, id),
+          isNull(CA.closedAt),
+          // Appli HACCP, tour 15 : la proposition d'un collègue attend sa réponse, une autre tablette ne l'efface pas.
+          manager ? undefined : or(isNull(CA.proposedAt), eq(CA.proposedBy, ctx.userId)),
+        ),
+      )
       .returning();
-    if (!after) throw new HaccpError("Cette action corrective est déjà close.");
+    if (!after) {
+      const [cur] = await tx.select({ closedAt: CA.closedAt }).from(CA).where(eq(CA.id, id));
+      throw new HaccpError(
+        cur?.closedAt
+          ? "Cette action corrective est déjà close."
+          : "Un collègue a déjà proposé une action pour cet écart : elle attend la réponse du responsable.",
+      );
+    }
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
       userId: ctx.userId,
@@ -358,9 +372,10 @@ export async function decideCorrectiveAction(
     const [after] = await tx
       .update(CA)
       .set(set)
-      .where(and(eq(CA.id, id), isNull(CA.closedAt)))
+      // Seulement la proposition lue : une autre, arrivée entre-temps, n'est ni validée ni refusée à sa place.
+      .where(and(eq(CA.id, id), isNull(CA.closedAt), eq(CA.proposedAt, row.proposedAt!)))
       .returning();
-    if (!after) throw new HaccpError("Cette action corrective vient d'être close : rechargez la page.");
+    if (!after) throw new HaccpError("Cette action corrective vient de changer : rechargez la page.");
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
       userId: ctx.userId,

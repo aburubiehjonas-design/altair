@@ -29,6 +29,7 @@ import { logoutAction } from "../login/actions";
 import { Avatar, photoUrl } from "@/components/shell/avatar";
 import { InstalledAppField } from "@/components/shell/installed-app-field";
 import { OperatorBar } from "../tablette/operator-bar";
+import { haccpNow } from "@/lib/services/haccp/haccp-now";
 import { HaccpWhoBar, HaccpWhoGate } from "../tablette/haccp-who-bar";
 import { haccpPeople } from "@/lib/services/account/tablets";
 import { todayParis } from "@/lib/web/scope";
@@ -92,6 +93,16 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     const back = await requestPath();
     // HX-10 (v0.618.2) : prénom obligatoire sur la tablette HACCP dès que l'établissement a des salariés.
     const needPerson = people.length > 0 && !s.tablet.operator?.employeeId;
+    // Tour 14 : l'écran qui attend un prénom dit aussi ce qui est en retard.
+    const late = needPerson
+      ? await haccpNow(s.ctx, s.tablet.device.establishmentId).then(
+          (n) => n.late,
+          (e) => {
+            console.error("[haccp] retards de l'écran d'attente", e);
+            return 0;
+          },
+        )
+      : 0;
     return (
       <div className="min-h-dvh" data-tablet={s.tablet.device.mode}>
         {/* Hauteur + encoche (iPhone, applications des stores) : le bandeau reste entier sous l'heure et la batterie (v0.364). */}
@@ -147,7 +158,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           {/* AP2-11 (v0.776) : la tablette HACCP de l'appli des stores reçoit les alertes de sonde hors plage. */}
           {s.tablet.device.mode === "haccp" &&
             storeAppFromUserAgent((await headers()).get("user-agent"))?.code === "haccp" && <AppPushBridge tablette />}
-          {needPerson ? <HaccpWhoGate people={people} back={back} /> : children}
+          {needPerson ? <HaccpWhoGate people={people} back={back} late={late} /> : children}
         </main>
         {s.tablet.device.mode === "achats" ? (
           <TabBar tabs={[]} purchasing={{ inventory: true, recipes: true, tablet: true }} />

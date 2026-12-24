@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import "./haccp.css";
 import { HaccpOfflineSync } from "./offline-sync";
 import { moduleAppMetadata } from "@/lib/pwa/module-apps";
+import { EcranAJour } from "@/components/haccp/ecran-a-jour";
 import { ToucheSuivant } from "@/components/haccp/touche-suivant";
 import { ManifestSync } from "@/components/shell/manifest-sync";
 import { SubNav } from "@/components/shell/sub-nav";
@@ -22,6 +23,7 @@ export default async function HaccpLayout({ children }: { children: ReactNode })
         <div data-haccp>
           <HaccpOfflineSync />
           <ToucheSuivant />
+          <EcranAJour />
           {children}
         </div>
       </>
@@ -43,6 +45,7 @@ export default async function HaccpLayout({ children }: { children: ReactNode })
       <div data-haccp>
         <HaccpOfflineSync />
         <ToucheSuivant />
+        <EcranAJour />
         {children}
       </div>
     </>

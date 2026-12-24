@@ -75,9 +75,12 @@ export function HaccpWhoBar({
 export function HaccpWhoGate({
   people,
   back,
+  late = 0,
 }: {
   people: { id: string; name: string; today: boolean }[];
   back: string;
+  /** Tâches HACCP en retard à cet instant. */
+  late?: number;
 }) {
   return (
     <section
@@ -88,6 +91,11 @@ export function HaccpWhoGate({
       <h1 id="haccp-gate-title" className="text-2xl font-bold">
         Qui êtes-vous ?
       </h1>
+      {late > 0 && (
+        <p className="rounded-2xl bg-danger px-4 py-3 font-semibold text-white" data-haccp-gate-late>
+          {late === 1 ? "1 tâche en retard" : `${late} tâches en retard`}
+        </p>
+      )}
       <p className="text-muted">Touchez votre prénom. Vos relevés seront signés à votre nom.</p>
       {/* Tour 6 HACCP (v0.863) : les prénoms en couleur sont au planning du jour ; sans cette phrase, les autres
           semblaient désactivés alors qu'ils se touchent aussi. */}
