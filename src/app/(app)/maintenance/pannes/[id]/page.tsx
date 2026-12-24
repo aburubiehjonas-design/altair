@@ -194,7 +194,7 @@ export default async function IssuePage({
           )}
           {issue.status === "resolu" && (
             <p className="text-sm text-success">
-              Réparée le {fmtDateTime(issue.resolvedAt!)} : {issue.resolution}
+              Réparée le {fr(todayParis(issue.resolvedAt!))} : {issue.resolution}
             </p>
           )}
           {canManage && (

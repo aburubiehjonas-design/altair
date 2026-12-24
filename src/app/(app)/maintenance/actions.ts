@@ -102,6 +102,8 @@ export async function setIssueStatusAction(_p: FormState, f: FormData): Promise<
       status: str(f, "status"),
       resolution: str(f, "resolution"),
     });
+    if ("kept" in r && r.kept)
+      return `Cette panne était déjà marquée réparée. Le premier texte est gardé : ${r.kept.slice(0, 200)}`;
     return r.status === "resolu"
       ? "Panne marquée réparée."
       : r.status === "en_cours"

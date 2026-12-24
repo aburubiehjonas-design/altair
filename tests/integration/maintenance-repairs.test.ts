@@ -406,6 +406,14 @@ describe("audit 360°, chantier 06, tour 3", () => {
     await fix(twice, { costHt: "80" });
     expect(await cancelIntervention(chef, first.id, "doublon")).toEqual({ reopened: false });
     expect((await status(twice)).status).toBe("resolu");
+    // Première visite sans réparer, puis réparation annulée : la première ne garde pas la panne close (C06-088).
+    const late = await report("Moteur qui siffle");
+    const look = await fix(late, { resolveIssue: false, description: "Diagnostic, pièce commandée" });
+    expect(await status(late)).toMatchObject({ status: "en_cours", resolvedAt: null });
+    const done = await fix(late);
+    expect(done.id).not.toBe(look.id);
+    expect(await cancelIntervention(chef, done.id, "pièce pas encore reçue")).toEqual({ reopened: true });
+    expect(await status(late)).toMatchObject({ status: "en_cours", resolution: null });
     // Réparée depuis le suivi, pas par l'intervention : elle reste réparée.
     const manual = await report("Filtre bouché");
     const seen = await fix(manual, { resolveIssue: false });
@@ -413,7 +421,45 @@ describe("audit 360°, chantier 06, tour 3", () => {
     expect(await cancelIntervention(chef, seen.id, "erreur")).toEqual({ reopened: false });
     expect((await status(manual)).status).toBe("resolu");
     await setIssueStatus(chef, { id: manual, status: "ouvert" });
-    expect(await bell(cook.userId, "panne_rouverte")).toHaveLength(base + 2);
+    expect(await bell(cook.userId, "panne_rouverte")).toHaveLength(base + 3);
+    // Les autres responsables sont prévenus aussi, pas la personne qui vient de rouvrir (C06-090).
+    const again = (u: string) =>
+      bell(u, "panne_signalee").then((l) => l.filter((n) => n.body?.startsWith("Filtre bouché · rouverte")));
+    expect((await again(A.ctx.userId)).map((n) => n.title)).toEqual(["Panne bloquante : Hotte"]);
+    expect(await again(chef.userId)).toEqual([]);
+  });
+
+  it("panne réparée : la date de la visite, jamais avant le signalement ; le premier texte est gardé et dit", async () => {
+    const mixer = { establishmentId: est, name: "Pétrin", kind: "autre" as const, tempTracked: false };
+    const { id: dough } = await saveEquipment(A.ctx, null, mixer);
+    const report = async (title: string) =>
+      (await reportIssue(cook, { equipmentId: dough, title, severity: "genant" }, null)).id;
+    const row = async (id: string) =>
+      (await db.select().from(schema.maintenanceIssues).where(eq(schema.maintenanceIssues.id, id)))[0]!;
+    const fix = (issueId: string, daysAgo: number) =>
+      recordIntervention(chef, {
+        equipmentId: dough,
+        issueId,
+        kind: "curative",
+        performedOn: new Date(Date.now() - daysAgo * 86_400_000).toISOString().slice(0, 10),
+        description: `Courroie changée il y a ${daysAgo} jours`,
+        resolveIssue: true,
+      });
+    const old = await report("Courroie usée");
+    const reportedAt = new Date(Date.now() - 20 * 86_400_000);
+    await db.update(schema.maintenanceIssues).set({ reportedAt }).where(eq(schema.maintenanceIssues.id, old));
+    const seen = await fix(old, 10);
+    expect((await row(old)).resolvedAt!.toISOString()).toBe(`${seen.performedOn}T12:00:00.000Z`);
+    const after = await report("Courroie détendue");
+    await fix(after, 10);
+    expect((await row(after)).resolvedAt).toEqual((await row(after)).reportedAt);
+    const twice = await report("Courroie cassée");
+    const say = (ctx: typeof chef, resolution: string) =>
+      setIssueStatus(ctx, { id: twice, status: "resolu", resolution });
+    expect(await say(chef, "Remplacée")).not.toHaveProperty("kept");
+    expect(await say(chef, "Remplacée")).not.toHaveProperty("kept");
+    expect(await say(A.ctx, "Resserrée")).toMatchObject({ kept: "Remplacée" });
+    expect((await row(twice)).resolution).toBe("Remplacée");
   });
 
   it("prochain entretien : le plus proche, honoré une fois fait ; une intervention annulée ne compte plus", async () => {
