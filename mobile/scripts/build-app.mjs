@@ -26,6 +26,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { createRequire } from "node:module";
 import { mobilePackage, varianteDe } from "./dependances.mjs";
+import { REGLES_EXTRACTION, sansCopie } from "./sauvegarde-android.mjs";
 
 const mobile = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const root = path.resolve(mobile, "..");
@@ -208,15 +209,11 @@ if (wantAndroid)
   });
 
 if (wantAndroid) {
-  // Audit cyber v0.610 (CY-12) : pas de sauvegarde Android de l'appli (Google Drive, transfert vers un nouveau téléphone) :
-  // le témoin de session de la vue web ne doit pas suivre une sauvegarde ou être restauré sur un autre appareil.
-  edit("android/app/src/main/AndroidManifest.xml", (s) =>
-    s.includes('android:allowBackup="false"')
-      ? s
-      : s.includes("android:allowBackup=")
-        ? s.replace(/android:allowBackup="[^"]*"/, 'android:allowBackup="false"')
-        : s.replace(/<application\b/, '<application android:allowBackup="false"'),
-  );
+  // Audit cyber v0.610 (CY-12), complété au tour 16 (C13-063) : ni sauvegarde Google Drive, ni copie vers un nouveau
+  // téléphone : le témoin de session de la vue web ne doit pas se retrouver sur un autre appareil.
+  mkdirSync(path.join(dir, "android/app/src/main/res/xml"), { recursive: true });
+  writeFileSync(path.join(dir, "android/app/src/main/res/xml/altair_extraction.xml"), REGLES_EXTRACTION);
+  edit("android/app/src/main/AndroidManifest.xml", sansCopie);
   edit("android/app/src/main/AndroidManifest.xml", (s) =>
     s.includes("android.permission.CAMERA")
       ? s

@@ -502,15 +502,19 @@ export async function saveXhsPost(ctx: AccessContext, input: XhsPostInput, now =
       id = r!.id;
     }
     if (key && /\p{Script=Han}/u.test(zh) && len(zh) <= 20 && profile.dishNames[key] !== zh) {
-      const dishNames = { ...profile.dishNames, [key]: zh };
-      if (Object.keys(dishNames).length <= 500)
-        await tx
-          .insert(F)
-          .values({ establishmentId: e.id, organizationId: ctx.organizationId, dishNames, updatedBy: ctx.userId })
-          .onConflictDoUpdate({
-            target: F.establishmentId,
-            set: { dishNames, updatedBy: ctx.userId, updatedAt: now },
-          });
+      // Ligne tenue avant la relecture (C12-054) : deux publications enregistrées en même temps gardent leurs deux noms.
+      await tx
+        .insert(F)
+        .values({ establishmentId: e.id, organizationId: ctx.organizationId, updatedBy: ctx.userId })
+        .onConflictDoNothing();
+      const [cur] = await tx
+        .select({ dishNames: F.dishNames })
+        .from(F)
+        .where(and(eq(F.establishmentId, e.id), eq(F.organizationId, ctx.organizationId)))
+        .for("update");
+      const dishNames = { ...cur?.dishNames, [key]: zh };
+      if (cur && Object.keys(dishNames).length <= 500)
+        await tx.update(F).set({ dishNames, updatedBy: ctx.userId, updatedAt: now }).where(eq(F.establishmentId, e.id));
     }
     await writeAudit(tx, {
       organizationId: ctx.organizationId,

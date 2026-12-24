@@ -63,6 +63,8 @@ export function ToastHost() {
         <div
           key={t.id}
           data-toast
+          // Posé sur le bouton du bas de l'écran : un toucher n'importe où l'efface, sans viser la croix (appli HACCP, tour 25).
+          onClick={() => hide(t.id)}
           className="pointer-events-auto flex max-w-[min(560px,100%)] animate-pop items-center gap-3 rounded-2xl bg-fg px-4 py-3 text-sm font-medium text-white shadow-float"
         >
           {t.ton === "erreur" ? (

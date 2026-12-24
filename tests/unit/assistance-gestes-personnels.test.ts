@@ -11,6 +11,7 @@ import {
   requestProfileCorrection,
   updateMyContact,
   uploadMyFile,
+  withdrawMyFile,
 } from "@/lib/services/team/employee-space";
 import { saveMyAvailability } from "@/lib/services/team/employee-file";
 import { cancelMyAdvance, requestAdvance } from "@/lib/services/team/payroll-deductions";
@@ -41,6 +42,7 @@ const gestes: Record<string, (...a: never[]) => Promise<unknown>> = {
   // « Mon espace » : demandes et déclarations faites au nom de la personne (C13-050).
   updateMyContact,
   uploadMyFile,
+  withdrawMyFile,
   requestAbsence,
   requestProfileCorrection,
   cancelAbsenceRequest,

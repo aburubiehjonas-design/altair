@@ -220,7 +220,7 @@ export default async function ReservationsGooglePage({
                         />
                         <span>
                           Accepter les demandes de groupe (reçues dans{" "}
-                          <Link href="/groupes" className="text-accent underline">
+                          <Link href={`/groupes?e=${est.id}`} className="text-accent underline">
                             Groupes
                           </Link>
                           )
@@ -395,7 +395,7 @@ export default async function ReservationsGooglePage({
                     Voir les clients
                   </Link>
                   {hasPermission(s.ctx, "marketing.manage") && (
-                    <Link href="/marketing/nouvelle" className={small}>
+                    <Link href={`/marketing/nouvelle?e=${est.id}`} className={small}>
                       Newsletter
                     </Link>
                   )}

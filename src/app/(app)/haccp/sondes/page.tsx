@@ -141,10 +141,10 @@ export default async function SensorsPage({
             </Link>
           </div>
           <Alert tone="info" title="Connecteur prêt, aucun fabricant vérifié">
-            ALTAIR reçoit les mesures sur une adresse sécurisée (une requête HTTPS par mesure, avec le jeton de la
-            sonde). Il faut une sonde ou une passerelle capable d&apos;envoyer ce type de requête&nbsp;: à vérifier sur
-            la documentation du fabricant avant tout achat. Une sonde muette depuis plus de {SENSOR_SILENT_MINUTES / 60}{" "}
-            h ouvre une action corrective.
+            ALTAIR reçoit les mesures sur une adresse sécurisée (une requête HTTPS par mesure, avec la clé de la sonde).
+            Il faut une sonde ou une passerelle capable d&apos;envoyer ce type de requête&nbsp;: à vérifier sur la
+            documentation du fabricant avant tout achat. Une sonde muette depuis plus de {SENSOR_SILENT_MINUTES / 60} h
+            ouvre une action corrective.
           </Alert>
           <div className="grid grid-cols-1 gap-6 xl:grid-cols-[1.6fr_1fr]">
             <Card className="xl:self-start">
@@ -177,7 +177,7 @@ export default async function SensorsPage({
                           <td className="font-medium">
                             {x.name}
                             <p className="text-xs font-normal text-muted">
-                              jeton …{x.tokenHint} · 1 relevé conforme gardé / {x.keepEveryMinutes} min
+                              clé …{x.tokenHint} · 1 relevé conforme gardé / {x.keepEveryMinutes} min
                             </p>
                           </td>
                           <td data-label="Équipement" className="text-sm">
@@ -228,8 +228,8 @@ export default async function SensorsPage({
                                 <ActionForm
                                   action={rotateSensorAction}
                                   hidden={{ id: x.id }}
-                                  submit="Nouveau jeton"
-                                  confirm="Créer un nouveau jeton ? L'ancien cesse aussitôt de fonctionner : la sonde n'enverra plus de température tant que le nouveau n'y sera pas réglé."
+                                  submit="Nouvelle clé"
+                                  confirm="Créer une nouvelle clé ? L'ancienne cesse aussitôt de fonctionner : la sonde n'enverra plus de température tant que la nouvelle n'y sera pas réglé."
                                   buttonClass="min-h-11 rounded-btn border border-border bg-surface px-3 text-sm font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2"
                                 />
                               )}
@@ -262,7 +262,7 @@ export default async function SensorsPage({
                       Ajoutez d&apos;abord vos frigos et congélateurs dans HACCP › Équipements.
                     </EmptyState>
                   ) : (
-                    <ActionForm action={createSensorAction} submit="Créer la sonde et son jeton" reset>
+                    <ActionForm action={createSensorAction} submit="Créer la sonde et sa clé" reset>
                       <div>
                         <Label htmlFor="sn-eq" required>
                           Équipement surveillé

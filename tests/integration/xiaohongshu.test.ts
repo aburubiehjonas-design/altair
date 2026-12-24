@@ -192,6 +192,13 @@ describe("préparer, publier, suivre", () => {
     expect([img.width, img.height]).toEqual([1080, 1440]);
     expect(await readXhsPhoto(A.ctx, id, 2)).toBeNull();
     expect(Object.values((await getXhsProfile(A.ctx, est)).dishNames)).toEqual(["主厨特选"]);
+    // Deux publications enregistrées en même temps (C12-054) : les deux noms restent.
+    await Promise.all(
+      ["一号菜", "二号菜", "三号菜"].map((zh, i) =>
+        saveXhsPost(A.ctx, draft({ dish: { name: `Plat numéro ${"abc"[i]}`, zh } }), NOW),
+      ),
+    );
+    expect(Object.values((await getXhsProfile(A.ctx, est)).dishNames)).toHaveLength(4);
     const c = await xhsComposer(A.ctx, est, NOW);
     expect(c.photos.find((p) => p.id === pic)?.used).toBe(true);
     expect((await getXhsFacts(A.ctx, est, NOW)).mains).toBeNull();

@@ -3,6 +3,7 @@
  * Publications (semaine), Programmer (photo, carrousel, story), Mes photos (photothèque commune avec Google),
  * Statistiques, Profil (Instagram, lecture seule) ou Ma page (Facebook, modifiable), Connexion et automatique.
  */
+import { lienOuvrable } from "@/lib/auth/lien-ouvrable";
 import { versionPublication } from "@/lib/marketing/version-vue";
 import { isCalendarDay } from "@/lib/format/date-heure";
 import { EstablishmentPicker } from "@/components/ui/establishment-picker";
@@ -687,7 +688,7 @@ export async function NetworkPhotos({ s, network, sp }: { s: Session; network: S
         label="Pages des photos"
         className="mt-4"
       />
-      {manage && (
+      {manage && lienOuvrable(s.ctx, "/reputation/photos") && (
         <p className="mt-3 text-xs">
           <Link href={`/reputation/photos?e=${est.id}`} className="text-accent underline underline-offset-2">
             Renommer ou retirer une photo
@@ -1017,7 +1018,7 @@ export async function FacebookPageView({ s, sp }: { s: Session; sp: SP }) {
                   </div>
                   <p className="mt-1.5 text-xs text-muted">
                     Plus simple : saisissez vos horaires une seule fois dans{" "}
-                    <a href="/referencement" className="underline">
+                    <a href={`/referencement?e=${est.id}`} className="underline">
                       Référencement
                     </a>{" "}
                     ; ils partent sur Google et sur cette page.

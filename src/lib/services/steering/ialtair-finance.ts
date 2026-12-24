@@ -34,6 +34,7 @@ import {
   canalDemande,
   deuxJours,
   demandeParDate,
+  cesJoursLa,
   demandeRecord,
   joursHabituels,
   paiementDemande,
@@ -41,6 +42,7 @@ import {
 import { monthPace } from "@/lib/ialtair/regles";
 import { normaliser } from "@/lib/ialtair/texte";
 import { avertissements, chiffre, evolution, minuscule, valeur, type Bloc, type Chiffre } from "@/lib/ialtair/reponse";
+import { listSuppliers } from "@/lib/services/purchasing/purchases";
 import { listSalesTotals } from "@/lib/services/finance/sales";
 import { profitability } from "@/lib/services/finance/forecast";
 import { calendarForecast } from "@/lib/services/finance/forecast-calendar";
@@ -52,6 +54,7 @@ import { laborAlertThresholds } from "@/lib/services/team/payroll-cost";
 import { withSideRatios } from "@/lib/services/team/my-money";
 import { getOperatingResult, getSalesMetrics } from "@/lib/services/steering/reporting";
 import {
+  avecNomsProches,
   ACHATS_INCOMPLETS,
   TROP_BEAU,
   avecDates,
@@ -149,7 +152,7 @@ export async function ventes(d: Demande, period: Period, rangs: readonly number[
 
 /** « Combien je fais un dimanche normal ? » : la moyenne de ces jours, sur la période dite ou les 8 dernières semaines. */
 async function caHabituel(d: Demande, { dit, rangs }: { dit: string; rangs: readonly number[] }): Promise<Bloc> {
-  const longue = d.periode && daysInPeriod(d.periode.period) >= 28 ? d.periode : null;
+  const longue = d.periode && (cesJoursLa(d.texte) || daysInPeriod(d.periode.period) >= 28) ? d.periode : null;
   const p = longue ?? lirePeriode("8 dernieres semaines", d.today)!;
   const v = await ventes(d, p.period, rangs);
   const jours = [...v.parJour].sort((a, b) => b[1].compare(a[1]));
@@ -173,7 +176,7 @@ async function caHabituel(d: Demande, { dit, rangs }: { dit: string; rangs: read
   return blocChiffres("ca", d, p, {
     titre: `Chiffre d'affaires moyen ${dit}`,
     texte: moyenne
-      ? `${formatEUR(moyenne)} HT en moyenne ${rangs.length > 1 ? "par jour " : ""}${dit}, sur ${pluriel(jours.length, "jour")} de vente.`
+      ? `${formatEUR(moyenne)} HT en moyenne ${rangs.length > 1 ? "par jour " : ""}${dit}, sur ${pluriel(jours.length, "jour")} de vente.${cesJoursLa(d.texte) ? ` En tout : ${formatEUR(Money.sum(jours.map(([, m]) => m)))} HT.` : ""}`
       : `Aucune vente ${dit} sur cette période.`,
     points: jours.length > 1 ? [`Le plus fort : ${jour(jours[0]!)}.`, `Le plus faible : ${jour(jours.at(-1)!)}.`] : [],
     chiffres: moyenne ? [{ figure }] : [],
@@ -189,6 +192,20 @@ async function caHabituel(d: Demande, { dit, rangs }: { dit: string; rangs: read
 /** « Quel restaurant marche le mieux ? », « par établissement » : la réponse se lit site par site. */
 const parRestaurant = (d: Demande) =>
   d.sites.length > 1 && /(?<= |^)(?:restaurants?|etablissements?|sites?|adresses?)(?= |$)/.test(d.texte);
+
+/** « Lequel est le pire ? » après deux périodes : celle qui est demandée est nommée, avec les deux montants. */
+function classement(d: Demande, p: PeriodeLue, ici: Figure, autre: Figure, unite: string): string {
+  if (!d.classer || !d.contre || ici.value === null || autre.value === null) return "";
+  const ecart = toDecimal(ici.value).comparedTo(toDecimal(autre.value));
+  if (ecart === 0) return "Les deux sont à égalité. ";
+  const nommee = (x: PeriodeLue) => (x.period.from === x.period.to ? x.dit : periodeTexte(x.period));
+  const rangs = [
+    { dit: nommee(p), f: ici },
+    { dit: nommee(d.contre), f: autre },
+  ];
+  const [un, deux] = ecart > 0 === (d.classer === "haut") ? rangs : rangs.reverse();
+  return `Le plus ${d.classer === "haut" ? "haut" : "bas"} : ${un!.dit}, ${valeur(un!.f)}${unite}, contre ${valeur(deux!.f)}${unite} pour ${deux!.dit}. `;
+}
 
 export const ca: Reponseur = async (d) => {
   const habituels = joursHabituels(d.texte);
@@ -260,7 +277,7 @@ export const ca: Reponseur = async (d) => {
   return blocChiffres("ca", d, p, {
     texte: absent(v.ca)
       ? `Je n'ai aucune vente (${dit}) : je ne peux pas donner de chiffre d'affaires.`
-      : `${moyenne ? `${formatEUR(moyenne)} HT en moyenne par jour de vente (${v.parJour.size} jours). En tout : ` : premier}${valeur(v.ca)} HT, soit ${valeur(v.caTtc)} TTC (${dit}).${verdict ? ` C'est ${verdict}.` : ""}`,
+      : `${verdict ? classement(d, p, v.ca, avant.ca, " HT") : ""}${moyenne ? `${formatEUR(moyenne)} HT en moyenne par jour de vente (${v.parJour.size} jours). En tout : ` : premier}${valeur(v.ca)} HT, soit ${valeur(v.caTtc)} TTC (${dit}).${verdict ? ` C'est ${verdict}.` : ""}`,
     points,
     chiffres: absent(v.ca) ? [] : [compare("ca"), compare("couverts"), compare("ticket")],
     certitude: absent(v.ca) ? "absente" : v.jours < v.attendus && v.jours < 0.6 * v.attendus ? "partielle" : "sure",
@@ -389,7 +406,7 @@ export const couverts: Reponseur = async (d) => {
       .map((t) => `${nom} ${t}.`);
   // Comparaison demandée : elle est la réponse, donc dans la phrase principale.
   const verdict = d.contre && !absent(v.couverts) ? evolution(v.couverts, avant.couverts, minuscule(c.avantDit)) : null;
-  if (verdict) texte += ` Couverts : ${verdict}.`;
+  if (verdict) texte = `${classement(d, p, v.couverts, avant.couverts, " couverts")}${texte} Couverts : ${verdict}.`;
   const sites =
     parRestaurant(d) && !absent(v.couverts)
       ? (
@@ -511,7 +528,7 @@ async function ventesParMois(d: Demande): Promise<Bloc> {
 async function record(d: Demande): Promise<Bloc> {
   const p = d.periode ?? lirePeriode("cette annee", d.today)!;
   const v = await ventes(d, p.period);
-  const pire = /(?<= |^)(?:pire|faible)(?= |$)/.test(d.texte);
+  const pire = /(?<= |^)(?:pire|faible|basse?|mauvaise?|moins bonne?)(?= |$)/.test(d.texte);
   const jours = [...v.parJour].sort(
     (a, b) => (pire ? a[1].compare(b[1]) : b[1].compare(a[1])) || a[0].localeCompare(b[0]),
   );
@@ -1011,7 +1028,7 @@ export const resultat: Reponseur = async (d) => {
     texte: connu
       ? perte
         ? `${parCouvert}Perte estimée de ${valeur(r.operatingResult).replace(/^[−-]/, "")} : les charges connues dépassent les ventes.`
-        : `${achatsIncomplets(r) ? `${TROP_BEAU} ` : ""}${parCouvert}Résultat estimé : ${valeur(r.operatingResult)}, soit ${valeur(r.operatingMargin)} du CA HT.${e && d.contre ? ` C'est ${e}.` : ""}`
+        : `${achatsIncomplets(r) ? `${TROP_BEAU} ` : ""}${parCouvert}${e ? classement(d, p, r.operatingResult, avant.operatingResult, "") : ""}Résultat estimé : ${valeur(r.operatingResult)}, soit ${valeur(r.operatingMargin)} du CA HT.${e && d.contre ? ` C'est ${e}.` : ""}`
       : "Je ne peux pas estimer le résultat : aucune vente sur cette période.",
     points: connu
       ? [
@@ -1228,6 +1245,12 @@ export const tresorerie: Reponseur = async (d) => {
   });
 };
 
+/** Noms de la liste des fournisseurs, pour reprendre un nom mal écrit ; rien sans le droit de la lire. */
+const fournisseursConnus = async (d: Demande) =>
+  hasPermission(d.ctx, "purchases.view")
+    ? (await listSuppliers(d.ctx, { includeArchived: true })).map((x) => x.name)
+    : [];
+
 const BORNES = { retard: "En retard", semaine: "Sous 7 jours", plus_tard: "Plus tard", sans_echeance: "Sans échéance" };
 
 export const aPayer: Reponseur = async (d) => {
@@ -1236,6 +1259,8 @@ export const aPayer: Reponseur = async (d) => {
   const nommes = [...new Set(toutes.flatMap((x) => (x.supplier ? [x.supplier] : [])))];
   const chez = [...new Set([...fournisseursDemandes(d.ecrit, nommes), ...fournisseursDemandes(d.texte, nommes)])];
   const inconnu = chez.length ? null : chezQui(d.ecrit);
+  const proche = inconnu ? avecNomsProches(d, inconnu, [...nommes, ...(await fournisseursConnus(d))]) : null;
+  if (proche) return aPayer(proche);
   const liste = chez.length ? toutes.filter((x) => x.supplier && chez.includes(x.supplier)) : inconnu ? [] : toutes;
   const t = payableTotals(liste);
   const horizon: PeriodeLue["period"] = { from: d.today, to: d.today };
@@ -1421,7 +1446,7 @@ export const seuil: Reponseur = async (d) => {
   // Les charges se comptent au mois : le seuil d'un seul jour est celui du mois, réparti sur ses jours.
   const unJour = d.periode?.nature === "jour";
   const p = unJour ? { ...periodeParDefaut("mois", d.today), parDefaut: false } : periodeDe(d, "seuil");
-  const { breakEven: s, result } = await profitability(d.ctx, d.ids, p.period, {});
+  const { breakEven: s, result, salesLate } = await profitability(d.ctx, d.ids, p.period, {}, undefined, d.today);
   const connu = !absent(s.breakEvenRevenue);
   // « Combien dois-je vendre par jour » : la période entière du seuil, répartie sur ses jours.
   const parJour =
@@ -1439,6 +1464,11 @@ export const seuil: Reponseur = async (d) => {
     certitude: connu ? "partielle" : "absente",
     aSavoir: [
       ...manque(result),
+      ...(salesLate.length
+        ? [
+            `Ventes pas toutes reçues (dernière journée le ${frDate(salesLate.map((x) => x.until).sort()[0]!)}) : le seuil est peut-être déjà atteint.`,
+          ]
+        : []),
       "Marchandises et commissions suivent les ventes ; loyer, énergie et salaires sont comptés comme fixes.",
     ],
     liens: [lienPeriode(d, "/finance/previsions", "Voir le calcul", p)],

@@ -5,6 +5,8 @@ import { withTenant } from "@/lib/db/tenant";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { inviteMember, removeMember } from "@/lib/services/account/members";
 import { acceptInvite } from "@/lib/services/team/employee-space";
+import { changePassword } from "@/lib/services/account/account";
+import { completePasswordReset, createResetToken } from "@/lib/services/account/password-reset";
 import { loadAccessContext } from "@/lib/services/core/access";
 import {
   deliverPendingPush,
@@ -279,6 +281,39 @@ describe("navigateur abonné", () => {
     await removePushSubscription(staff, id);
     expect(await keepPushDevice(staff, web("pc"), false)).toBeNull();
     expect(await keepPushDevice(staff, web("pc"), true)).toBeTruthy();
+  });
+
+  it("mot de passe changé : les autres appareils ne reçoivent plus rien, et reviennent à la reconnexion (C13-064)", async () => {
+    const ici = await savePushSubscription(staff, web("ici"));
+    await savePushSubscription(staff, web("perdu"));
+    await savePushSubscription(A.ctx, web("patron"));
+    const meta = { ip: null, userAgent: "vitest" };
+    const actifs = async (u: string) =>
+      (await db.select({ e: S.endpoint }).from(S).where(eq(S.userId, u))).map((x) => x.e.split("/").at(-1));
+    await changePassword(
+      staff.userId,
+      { current: "UnTresBonMotDePasse-42", next: "UnAutreBonMotDePasse-43", keepSessionId: "x", keepPushId: ici },
+      meta,
+    );
+    expect(await actifs(staff.userId)).toEqual(["ici"]);
+    expect(await actifs(A.ctx.userId)).toEqual(["patron"]);
+    // L'adresse d'envoi est un secret : jamais au journal.
+    const j = await db
+      .select({ after: schema.auditLog.after, before: schema.auditLog.before })
+      .from(schema.auditLog)
+      .where(eq(schema.auditLog.action, "notification.device_remove"));
+    expect(JSON.stringify(j)).not.toMatch(/fcm|perdu/);
+    // Le même appareil, une fois la personne reconnectée dessus ; jamais une autre personne.
+    expect(await keepPushDevice(A.ctx, web("perdu"), false)).toBeNull();
+    const revenu = await keepPushDevice(staff, web("perdu"), false);
+    expect(revenu).toBeTruthy();
+    // Retiré ensuite à la main : il ne revient plus tout seul.
+    await removePushSubscription(staff, revenu!);
+    expect(await keepPushDevice(staff, web("perdu"), false)).toBeNull();
+    // Mot de passe oublié, demandé depuis un appareil inconnu : tout s'éteint.
+    const lien = await createResetToken(db, A.org.id, staff.userId, A.ctx.userId, 3_600_000);
+    await completePasswordReset(lien.token, "EncoreUnBonMotDePasse-44", meta);
+    expect(await actifs(staff.userId)).toEqual([]);
   });
 
   it("une personne de deux sociétés : le même téléphone reçoit les alertes des deux (K-901)", async () => {

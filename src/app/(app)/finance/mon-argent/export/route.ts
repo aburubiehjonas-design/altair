@@ -3,6 +3,8 @@ import { PermissionDeniedError, hasPermission } from "@/lib/auth/permissions";
 import { isProfitGranularity } from "@/lib/finance";
 import { logGeneratedDownload } from "@/lib/services/core/file-downloads";
 import { buildMoneyExport, MONEY_EXPORT_FORMATS, type MoneyExportFormat } from "@/lib/services/finance/money-export";
+import { lateSalesNotice, salesHolesNotice } from "@/lib/home/late-sales";
+import { salesArrivals } from "@/lib/services/finance/forecast";
 import { myMoney } from "@/lib/services/team/my-money";
 import { renderExportPdf } from "@/lib/purchasing/mercuriale-export";
 import { xlsxDoc } from "@/lib/reports/xlsx";
@@ -30,11 +32,20 @@ export async function GET(req: Request) {
     const scope = await loadScope(s.ctx, Object.fromEntries(q));
     if (scope.error) return new Response(scope.error, { status: 400 });
     const data = await myMoney(s.ctx, scope.establishmentIds, scope.period, { granularity, hourDate: q.get("jour") });
+    const arrivals = await salesArrivals(s.ctx, scope.establishmentIds, scope.period, todayParis());
+    const names = new Map(
+      scope.establishments.filter((e) => scope.establishmentIds.includes(e.id)).map((e) => [e.id, e.name]),
+    );
+    const late = lateSalesNotice(arrivals.late, names);
+    const holes = salesHolesNotice(arrivals.holes, names);
     const table = buildMoneyExport(data, {
+      salesNote:
+        [late && `Ventes pas toutes reçues : ${late}`, holes && `Aucune vente ${holes}`].filter(Boolean).join(" ") ||
+        null,
       scopeName: scope.establishments.find((e) => e.id === scope.selection)?.name ?? "Tous les établissements",
       today: todayParis(),
       granularity,
-      // Le PDF porte l'alerte en bas de page ; Excel n'a pas de bas de page, elle suit le total.
+      // Le PDF écrit l'alerte sous le tableau ; dans Excel, elle suit le total.
       withNote: format === "xlsx",
     });
     if (!table) return new Response(data.breakdownError ?? "Période invalide", { status: 400 });

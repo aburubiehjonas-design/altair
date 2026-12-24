@@ -6,11 +6,16 @@ const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replac
 
 /** Plan des pages publiques des restaurants (v0.398) : seulement celles mises en ligne, hors démonstration et test. */
 export async function GET() {
-  let rows: { slug: string | null; updatedAt: Date }[] = [];
+  let rows: { slug: string | null; updatedAt: Date }[];
   try {
     rows = await publishedRestaurantSlugs();
   } catch (e) {
+    // Jamais un plan vide : un moteur de recherche croirait les pages retirées (C04-116).
     console.error("[restaurant sitemap]", e);
+    return new Response("Plan momentanément indisponible.", {
+      status: 503,
+      headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store", "Retry-After": "600" },
+    });
   }
   const body = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${rows
     .filter((r) => r.slug)

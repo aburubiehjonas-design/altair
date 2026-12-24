@@ -7,7 +7,7 @@ import { Img } from "@/components/ui/img";
 import { showToast } from "@/components/ui/toast";
 import { cn } from "@/components/ui/cn";
 import { addDaysIso, isHHMM, parisInstant } from "@/lib/social/rules";
-import { dishKey } from "@/lib/xiaohongshu/dishes";
+import { dishKey, photosDuSujet } from "@/lib/xiaohongshu/dishes";
 import {
   AUTO_TIME,
   BODY_MAX,
@@ -155,7 +155,7 @@ export function XhsComposer({
     setTitle(p.title);
     setBody(p.body);
     setTags(p.selected);
-    if (photo) setMedia([photo.id]);
+    setMedia((cur) => photosDuSujet(cur, kind === "plat" ? dishPhoto(dish)?.id : undefined, photo?.id));
     setError(null);
   };
 
@@ -332,7 +332,7 @@ export function XhsComposer({
                     aria-describedby="xhs-zh-help"
                     onChange={(e) => {
                       setOwnZh(e.target.value);
-                      load({ kind: "plat", zh: e.target.value });
+                      load({ kind: "plat", zh: e.target.value }, dishPhoto(dish));
                     }}
                   />
                   <p id="xhs-zh-help" className="mt-1 text-xs text-muted">
@@ -463,7 +463,7 @@ export function XhsComposer({
           ) : (
             <p className="text-sm">
               Aucune photo pour l&apos;instant.{" "}
-              <Link href="/instagram/photos" className="text-accent underline">
+              <Link href={`/instagram/photos?e=${establishmentId}`} className="text-accent underline">
                 Ajouter dans Mes photos
               </Link>
             </p>

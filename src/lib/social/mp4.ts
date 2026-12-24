@@ -61,6 +61,8 @@ export function inspectMp4(b: Uint8Array): Mp4Info {
     const v = new DataView(b.buffer, b.byteOffset, b.byteLength);
     const p = mvhd.start + mvhd.header;
     const version = b[p];
+    // En-tête coupé (fichier abîmé) : « durée illisible », pas une erreur technique.
+    if (mvhd.size - mvhd.header < (version === 1 ? 32 : 20)) return bad("Durée de la vidéo illisible.");
     const timescale = version === 1 ? v.getUint32(p + 20) : v.getUint32(p + 12);
     const duration = version === 1 ? Number(v.getBigUint64(p + 24)) : v.getUint32(p + 16);
     if (timescale > 0) seconds = duration / timescale;

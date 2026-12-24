@@ -5,6 +5,7 @@ import type { currentSession } from "@/lib/auth/session";
 import { pathHidden, viewOf } from "@/lib/modules/packs";
 import { isCentralPurchasing, isCentralPurchasingPath } from "@/lib/purchasing/central";
 import { storeAppAllows, storeAppFromUserAgent } from "@/lib/pwa/store-apps";
+import { canSearch } from "@/lib/shell/navigation";
 import { tabletOwnsPath } from "@/lib/services/account/tablets";
 import { guidesFor, searchHelp, type HelpGuide } from ".";
 
@@ -36,6 +37,7 @@ async function opener(s: Ready): Promise<(path: string) => boolean> {
   const mode = s.tablet?.device.mode ?? null;
   return (path) =>
     !pathHidden(path, view) &&
+    (path !== "/recherche" || (!s.tablet && canSearch(s.ctx))) &&
     (central || !isCentralPurchasingPath(path)) &&
     (!app || storeAppAllows(app, path)) &&
     (!mode || tabletOwnsPath(mode, path));

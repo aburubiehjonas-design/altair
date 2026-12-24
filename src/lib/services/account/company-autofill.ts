@@ -40,7 +40,7 @@ export async function prefillEstablishmentFromSiret(
   fetcher?: DirectoryFetcher,
 ): Promise<{ filled: string[]; record: DirectoryRecord }> {
   assertPermission(ctx, "structure.manage");
-  const est = await requireEstablishment(ctx, establishmentId, dbx);
+  const vu = await requireEstablishment(ctx, establishmentId, dbx);
   const record = await lookupSiret(siretRaw, fetcher);
   if (!record)
     throw new DirectoryError(
@@ -48,33 +48,43 @@ export async function prefillEstablishmentFromSiret(
     );
   const E = schema.establishments,
     C = schema.companies;
-  const [company] = await dbx
-    .select()
-    .from(C)
-    .where(and(eq(C.id, est.companyId), eq(C.organizationId, ctx.organizationId)));
-  const estSet: Partial<typeof E.$inferInsert> = {};
-  if (compactDigits(est.siret) !== record.siret) estSet.siret = record.siret;
-  for (const k of ["addressLine", "postalCode", "city", "apeCode", "idcc"] as const)
-    if (!est[k] && record[k]) estSet[k] = record[k];
-  // Ancien code APE (NAF rév. 2) : remplacé par celui que l'INSEE a attribué le 1er janvier 2027.
-  if (isOutdatedApe(est.apeCode) && isNaf2025(record.apeCode)) estSet.apeCode = record.apeCode;
-  const coSet: Partial<typeof C.$inferInsert> = {};
-  if (company && !company.siren) {
-    coSet.siren = record.siren;
-    if (record.legalName) coSet.legalName = record.legalName.slice(0, 160);
-  }
-  const hr = { ...(company?.hrSettings ?? {}) };
-  if (company && record.leader && !hr.representativeName?.trim()) {
-    hr.representativeName = record.leader.name;
-    if (!hr.representativeTitle?.trim() && record.leader.title) hr.representativeTitle = record.leader.title;
-    coSet.hrSettings = hr;
-  }
-  const filled = [
-    ...Object.keys(estSet),
-    ...Object.keys(coSet).filter((k) => k !== "hrSettings"),
-    ...(coSet.hrSettings ? ["representativeName"] : []),
-  ];
+  let filled: string[] = [];
   await dbx.transaction(async (tx) => {
+    // Fiche relue en la tenant après la réponse de l'annuaire (C12-053) : ce qui a été saisi entre-temps est gardé.
+    // Même ordre que « Mentions employeur » : la société, puis l'établissement.
+    const [company] = await tx
+      .select()
+      .from(C)
+      .where(and(eq(C.id, vu.companyId), eq(C.organizationId, ctx.organizationId)))
+      .for("no key update");
+    const [est] = await tx
+      .select()
+      .from(E)
+      .where(and(eq(E.id, vu.id), eq(E.organizationId, ctx.organizationId)))
+      .for("no key update");
+    if (!est) throw new DirectoryError("Établissement introuvable.");
+    const estSet: Partial<typeof E.$inferInsert> = {};
+    if (compactDigits(est.siret) !== record.siret) estSet.siret = record.siret;
+    for (const k of ["addressLine", "postalCode", "city", "apeCode", "idcc"] as const)
+      if (!est[k] && record[k]) estSet[k] = record[k];
+    // Ancien code APE (NAF rév. 2) : remplacé par celui que l'INSEE a attribué le 1er janvier 2027.
+    if (isOutdatedApe(est.apeCode) && isNaf2025(record.apeCode)) estSet.apeCode = record.apeCode;
+    const coSet: Partial<typeof C.$inferInsert> = {};
+    if (company && !company.siren) {
+      coSet.siren = record.siren;
+      if (record.legalName) coSet.legalName = record.legalName.slice(0, 160);
+    }
+    const hr = { ...(company?.hrSettings ?? {}) };
+    if (company && record.leader && !hr.representativeName?.trim()) {
+      hr.representativeName = record.leader.name;
+      if (!hr.representativeTitle?.trim() && record.leader.title) hr.representativeTitle = record.leader.title;
+      coSet.hrSettings = hr;
+    }
+    filled = [
+      ...Object.keys(estSet),
+      ...Object.keys(coSet).filter((k) => k !== "hrSettings"),
+      ...(coSet.hrSettings ? ["representativeName"] : []),
+    ];
     if (Object.keys(estSet).length)
       await tx
         .update(E)
