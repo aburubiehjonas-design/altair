@@ -2240,7 +2240,13 @@ export const dishQualityChecks = pgTable(
 );
 
 /** Ingrédient imprimé sur une étiquette (liste INCO) : allergènes « contient » de l'ingrédient, sous-ingrédients d'une préparation. */
-export type KitchenLabelIngredient = { name: string; allergens: string[]; parts?: KitchenLabelIngredient[] };
+export type KitchenLabelIngredient = {
+  name: string;
+  allergens: string[];
+  parts?: KitchenLabelIngredient[];
+  /** Allergènes jamais vérifiés sur l'emballage le jour de l'impression : la liste de l'étiquette peut être incomplète. */
+  toCheck?: true;
+};
 
 /**
  * Étiquette cuisine imprimée : préparation maison (DLC + liste INCO), produit entamé (DLC secondaire) ou plat témoin.

@@ -16,6 +16,7 @@ import { coversAllEstablishments, requireAllEstablishments } from "@/lib/service
 import { encryptionAvailable, open, seal } from "@/lib/auth/secret-box";
 import { writeAudit } from "@/lib/services/core/audit";
 import { connexionInchangee } from "@/lib/services/core/sync-journal";
+import { maskLinkKeys } from "@/lib/mail/liens";
 import { listHeaders, REPLY_HINT } from "@/lib/mail/messages";
 import { withoutTenant } from "@/lib/db/tenant";
 import { platformMailOrganizationId } from "@/lib/services/platform/platform-settings";
@@ -255,7 +256,18 @@ export function senderLabel(name: string): string {
   return clean || "Votre restaurant";
 }
 
-async function fallbackQuotaLeft(organizationId: string, dbx: DB | Tx, now = new Date()): Promise<boolean> {
+/**
+ * Part du quota de secours que les alertes peuvent prendre (audit 360°, chantier 16, tour 13) : une journée chargée en alertes
+ * empêchait d'envoyer une invitation ou un planning. Le reste est gardé pour eux ; l'alerte reste dans la cloche et sur le téléphone.
+ */
+export const PLATFORM_FALLBACK_ALERT_SHARE = 2 / 3;
+
+async function fallbackQuotaLeft(
+  organizationId: string,
+  dbx: DB | Tx,
+  now = new Date(),
+  alert = false,
+): Promise<boolean> {
   const [org] = await dbx
     .select({ createdAt: schema.organizations.createdAt })
     .from(schema.organizations)
@@ -276,7 +288,8 @@ async function fallbackQuotaLeft(organizationId: string, dbx: DB | Tx, now = new
         gt(o.createdAt, new Date(now.getTime() - 86_400_000)),
       ),
     );
-  return (r?.hour ?? 0) < limit.hour && (r?.day ?? 0) < limit.day;
+  const share = alert ? PLATFORM_FALLBACK_ALERT_SHARE : 1;
+  return (r?.hour ?? 0) < Math.floor(limit.hour * share) && (r?.day ?? 0) < Math.floor(limit.day * share);
 }
 
 /**
@@ -514,6 +527,8 @@ export interface OutgoingMail {
   trackingPixel?: string | null;
   /** Pièce jointe PDF déjà stockée dans email_attachments (rapports programmés, v0.88). */ attachmentId?:
     string | null;
+  /** Alerte du centre de notifications : ne prend pas la part du quota gardée aux invitations et aux documents. */
+  alert?: boolean;
 }
 
 /**
@@ -539,7 +554,8 @@ export async function enqueueMailId(
   const active = cfg === undefined ? await activeMailConfig(organizationId, dbx) : cfg;
   if (!active) return null;
   // Boîte ALTAIR en secours : limite par heure et par jour vérifiée à chaque e-mail (un envoi groupé ne la dépasse pas).
-  if (active.via === "plateforme" && !(await fallbackQuotaLeft(organizationId, dbx))) return null;
+  if (active.via === "plateforme" && !(await fallbackQuotaLeft(organizationId, dbx, new Date(), mail.alert)))
+    return null;
   const to = mail.to.trim().toLowerCase();
   if (!z.string().email().safeParse(to).success) return null;
   const [row] = await dbx
@@ -793,7 +809,7 @@ export async function deliverOutbox(
               ? { subject: "Votre code de signature", text: "(code masqué après envoi)" }
               : m.kind === "invitation" || m.kind === "inscription"
                 ? { text: SCRUBBED_TEXT }
-                : {};
+                : { text: maskLinkKeys(m.text) };
         done.add(m.id);
         await dbx
           .update(schema.emailOutbox)

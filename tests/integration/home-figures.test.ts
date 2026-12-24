@@ -294,7 +294,7 @@ describe("Accueil › À faire et Aujourd'hui", () => {
 
   it("une lecture en échec est dite, les autres modules restent affichés", async () => {
     const log = vi.spyOn(console, "error").mockImplementation(() => {});
-    const spy = vi.spyOn(payablesService, "payables").mockRejectedValue(new Error("panne"));
+    const spy = vi.spyOn(payablesService, "overduePayables").mockRejectedValue(new Error("panne"));
     const todo = await homeTodo(A.ctx, FINANCE, NOW, [cafe]);
     expect(todo.failed).toEqual(["finance"]);
     expect(todo.tasks.map((t) => t.module)).toEqual(["administratif"]);

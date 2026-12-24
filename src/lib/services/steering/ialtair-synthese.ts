@@ -19,6 +19,7 @@ import { priceRiseAlerts } from "@/lib/services/purchasing/price-rise-alerts";
 import { pendingCredits } from "@/lib/services/purchasing/order-control";
 import { menuEngineering } from "@/lib/services/purchasing/menu-engineering";
 import { laborAlertThresholds } from "@/lib/services/team/payroll-cost";
+import { withSideRatios } from "@/lib/services/team/my-money";
 import { getOperatingResult } from "@/lib/services/steering/reporting";
 import {
   ACHATS_INCOMPLETS,
@@ -100,27 +101,27 @@ export async function anomalies(d: DemandeVue): Promise<Bloc> {
     essai<Constat>("coûts", rates, async () => {
       if (!ouvert(d, "/finance/resultat", "finance.view")) return [];
       const [r, seuils] = await Promise.all([
-        getOperatingResult(d.ctx, d.ids, mois.period),
+        getOperatingResult(d.ctx, d.ids, mois.period).then((x) => withSideRatios(d.ctx, d.ids, mois.period, x)),
         laborAlertThresholds(d.ctx, d.ids, d.today),
       ]);
       const out: Constat[] = [];
       const perso = d.ids.length === 1 ? seuils.get(d.ids[0]!) : undefined;
       const lien = lienPeriode(d, "/finance/resultat", "Voir le résultat", mois);
-      const controle = (f: Figure, seuil: D, nom: string, origine: string) => {
+      const controle = (f: Figure, seuil: D, nom: string, origine: string, base = "du CA") => {
         if (f.value === null) return;
         const v = toDecimal(f.value);
         // Un ratio au-delà de 100 % vient presque toujours de ventes manquantes, pas d'un coût réel.
         if (v.gt(100))
           out.push({
             ton: "alerte",
-            titre: `${nom} impossible : ${pct(v)} du CA`,
+            titre: `${nom} impossible : ${pct(v)} ${base}`,
             texte: "Il manque sans doute des ventes sur la période : vérifiez les imports avant de lire ce chiffre.",
             lien,
           });
         else if (v.gt(seuil.plus(2)))
           out.push({
             ton: "attention",
-            titre: `${nom} élevé : ${pct(v)} du CA`,
+            titre: `${nom} élevé : ${pct(v)} ${base}`,
             texte: `C'est au-dessus de ${pct(seuil)} (${origine}), ${periodeTexte(mois.period)}.`,
             lien,
           });
@@ -132,7 +133,13 @@ export async function anomalies(d: DemandeVue): Promise<Bloc> {
         "Coût du personnel",
         perso ? "votre seuil" : usage,
       );
-      controle(r.foodCostRatio, BENCHMARKS.materialPct, "Coût de la nourriture", usage);
+      controle(
+        r.foodCostRatio,
+        BENCHMARKS.materialPct,
+        "Coût de la nourriture",
+        usage,
+        r.foodOnSide ? "des ventes de nourriture" : undefined,
+      );
       if (r.revenueHt.value !== null && r.missingCategories.length)
         out.push({
           ton: "attention",
@@ -268,23 +275,40 @@ export async function rentabilite(d: DemandeVue): Promise<Bloc> {
     essai<Constat>("coûts", rates, async () => {
       if (!ouvert(d, "/finance/resultat", "finance.view")) return [];
       const [r, seuils] = await Promise.all([
-        getOperatingResult(d.ctx, d.ids, p.period),
+        getOperatingResult(d.ctx, d.ids, p.period).then((x) => withSideRatios(d.ctx, d.ids, p.period, x)),
         laborAlertThresholds(d.ctx, d.ids, d.today),
       ]);
       if (r.revenueHt.value === null) return [];
       const perso = d.ids.length === 1 ? seuils.get(d.ids[0]!) : undefined;
       const ca = Money.of(r.revenueHt.value);
       const out: Constat[] = [];
-      const ecart = (f: Figure, seuil: D, cle: string, titre: string, action: string, href: string, label: string) => {
+      const ecart = (
+        f: Figure,
+        seuil: D,
+        cle: string,
+        titre: string,
+        action: string,
+        href: string,
+        label: string,
+        nourriture = false,
+      ) => {
         if (f.value === null) return;
         const v = toDecimal(f.value);
         if (v.lte(seuil) || v.gt(100)) return;
-        const m = ca.mul(v.minus(seuil)).div(100);
+        // Le ratio nourriture se lit sur les ventes de nourriture : l'écart en euros aussi (C19-099).
+        const surNourriture = nourriture && r.foodOnSide;
+        const m = (surNourriture ? Money.of(r.foodBaseHt!) : ca).mul(v.minus(seuil)).div(100);
         out.push({
           ton: "attention",
           titre,
-          texte: `${pct(v)} du CA HT contre ${pct(seuil)} visés. ${action}`,
-          impact: gain(cle, `Écart sur ${jours} jours`, m, "(ratio constaté − ratio visé) × CA HT", f.sources),
+          texte: `${pct(v)} ${surNourriture ? "des ventes de nourriture" : "du CA HT"} contre ${pct(seuil)} visés. ${action}`,
+          impact: gain(
+            cle,
+            `Écart sur ${jours} jours`,
+            m,
+            `(ratio constaté − ratio visé) × ${surNourriture ? "CA nourriture HT" : "CA HT"}`,
+            f.sources,
+          ),
           lien: lienPeriode(d, href, label, p),
         });
       };
@@ -305,6 +329,7 @@ export async function rentabilite(d: DemandeVue): Promise<Bloc> {
         "Vérifiez les portions, les pertes et les prix d'achat des plats les plus vendus.",
         "/stocks/pertes",
         "Voir les pertes",
+        true,
       );
       // Leviers : ce que vaut un petit progrès, calculé sur les vraies ventes de la période, même quand tout est dans les clous.
       if (!out.some((x) => x.impact?.key.endsWith("gain_personnel")) && r.laborCostRatio.value !== null)
@@ -407,7 +432,7 @@ export async function compteRendu(d: DemandeVue): Promise<Bloc[]> {
   const c = references(d, p);
   const avecPeriode: DemandeVue = { ...d, periode: { ...p, parDefaut: false } };
   const [r, avant, an] = await Promise.all([
-    getOperatingResult(d.ctx, d.ids, p.period),
+    getOperatingResult(d.ctx, d.ids, p.period).then((x) => withSideRatios(d.ctx, d.ids, p.period, x)),
     getOperatingResult(d.ctx, d.ids, c.avant),
     getOperatingResult(d.ctx, d.ids, c.an),
   ]);
@@ -435,7 +460,7 @@ export async function compteRendu(d: DemandeVue): Promise<Bloc[]> {
       absent(r.laborCostRatio) ? null : `Personnel : ${valeur(r.laborCostRatio)} du CA HT (repère courant : 35 %).`,
       absent(r.foodCostRatio) || trop
         ? null
-        : `Nourriture : ${valeur(r.foodCostRatio)} du CA HT (repère courant : 30 %).`,
+        : `Nourriture : ${valeur(r.foodCostRatio)} ${r.foodOnSide ? "des ventes de nourriture" : "du CA HT"} (repère courant : 30 %).`,
     ].filter((x) => x !== null),
     chiffres: [
       k("revenueHt"),

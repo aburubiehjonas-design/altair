@@ -1,5 +1,6 @@
 import { FormPending } from "@/components/ui/form-pending";
 import type { Metadata } from "next";
+import { ownKey } from "@/lib/web/params";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
@@ -196,7 +197,8 @@ export default async function PayablesPage({
   const names = new Map(scope.establishments.map((e) => [e.id, e.name] as const));
   const back = `/finance/a-payer?e=${encodeURIComponent(scope.selection)}`;
   const multi = scope.establishmentIds.length > 1;
-  const pl = typeof sp.pl === "string" ? (PL_MESSAGES[sp.pl] ?? null) : null;
+  const plKey = ownKey(PL_MESSAGES, sp.pl);
+  const pl = plKey ? PL_MESSAGES[plKey]! : null;
   const showAll = sp.tout === "1";
 
   return (
