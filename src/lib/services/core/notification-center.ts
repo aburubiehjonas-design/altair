@@ -68,7 +68,7 @@ import { withoutTenant } from "@/lib/db/tenant";
 import { assertNotAssistance } from "@/lib/services/core/assistance-guard";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireAllEstablishments } from "@/lib/services/core/scope";
-import { listUserOrganizations, loadAccessContext } from "@/lib/services/core/access";
+import { listUserOrganizations, loadAccessContext, organisationOuverte } from "@/lib/services/core/access";
 import {
   deliverOutbox,
   enqueueMailId,
@@ -196,6 +196,8 @@ export async function dispatchNotification(
         eq(schema.memberships.organizationId, organizationId),
         inArray(schema.users.id, ids),
         isNull(schema.users.disabledAt),
+        // Société suspendue ou supprimée : plus personne n'y entre, plus aucune alerte n'en part.
+        organisationOuverte(schema.memberships.organizationId),
       ),
     );
   if (!people.length) return res;
@@ -555,13 +557,27 @@ async function stillReachable(dbx: DB, organizationId: string, userId: string): 
     .select({ id: M.id })
     .from(M)
     .innerJoin(U, eq(U.id, M.userId))
-    .where(and(eq(M.organizationId, organizationId), eq(M.userId, userId), isNull(U.disabledAt)))
+    .where(
+      and(
+        eq(M.organizationId, organizationId),
+        eq(M.userId, userId),
+        isNull(U.disabledAt),
+        organisationOuverte(M.organizationId),
+      ),
+    )
     .limit(1);
   if (member) return true;
   const [tablet] = await dbx
     .select({ id: T.id })
     .from(T)
-    .where(and(eq(T.organizationId, organizationId), eq(T.serviceUserId, userId), isNull(T.revokedAt)))
+    .where(
+      and(
+        eq(T.organizationId, organizationId),
+        eq(T.serviceUserId, userId),
+        isNull(T.revokedAt),
+        organisationOuverte(T.organizationId),
+      ),
+    )
     .limit(1);
   return !!tablet;
 }
