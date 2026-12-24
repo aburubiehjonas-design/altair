@@ -24,7 +24,7 @@ export default async function ReportIssuePage({
   const [reg, open] = est
     ? await Promise.all([equipmentRegister(s.ctx, est.id), listIssues(s.ctx, est.id, { openOnly: true })])
     : [[], []];
-  const canManage = hasPermission(s.ctx, "maintenance.manage");
+  const canAdd = hasPermission(s.ctx, "maintenance.manage") && hasPermission(s.ctx, "haccp.manage");
   return (
     <>
       {!hasPermission(s.ctx, "compliance.view") && (
@@ -53,14 +53,16 @@ export default async function ReportIssuePage({
         <EmptyState
           title="Aucun équipement"
           action={
-            canManage ? (
-              <Link href={`/haccp/equipements?e=${est.id}`} className="text-sm text-accent hover:underline">
+            canAdd ? (
+              <Link href={`/administratif/pannes?e=${est.id}`} className="text-sm text-accent hover:underline">
                 Ajouter les équipements
               </Link>
             ) : undefined
           }
         >
-          Demandez à la direction d&apos;ajouter les équipements de l&apos;établissement.
+          {canAdd
+            ? "Ajoutez d'abord l'équipement concerné : hotte, four, lave-vaisselle, frigo…"
+            : "Demandez à la direction d'ajouter les équipements de l'établissement."}
         </EmptyState>
       ) : (
         <Card className="max-w-xl min-w-0">

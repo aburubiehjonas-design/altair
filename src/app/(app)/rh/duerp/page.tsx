@@ -364,7 +364,7 @@ export default async function DuerpPage({
                         </p>
                         <p className="mt-0.5 text-xs text-muted">
                           Mesures existantes : {r.existingMeasures ?? "à compléter"}
-                          {r.fromTemplate ? " · Proposé par le modèle" : ""}
+                          {r.fromTemplate && r.priority === "a_evaluer" ? " · Proposé par le modèle" : ""}
                         </p>
                         {r.plannedAction && (
                           <p className="mt-0.5 text-xs">

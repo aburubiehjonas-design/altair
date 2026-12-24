@@ -1,5 +1,7 @@
 # Feuille de route
 
+**24/12/2026 (v0.1305)** : Document unique (audit 360°, chantier 06, tour 19) : version publiée qui reste à jour, nouvelle action suivie, échéance passée notable au registre.
+
 **24/12/2026 (v0.1300)** : Coûts et devis des pannes (audit 360°, chantier 06, tour 18) : entretien facturé compté une seule fois, factures Pennylane suivies, devis mal saisi retiré.
 
 **24/12/2026 (v0.1295)** : Pannes et rappels de sécurité (audit 360°, chantier 06, tour 17) : date de réparation juste, panne oubliée rappelée, chaque rappel à la bonne personne.
@@ -23,6 +25,10 @@
 
 **24/12/2026 (v0.1249)** : Aide, audit 360°, tour 16 : une phrase simple sous chaque grand chiffre.
 **24/12/2026 (v0.1241)** : Sécurité (audit 360°, chantier 13, tour 16) : un téléphone perdu ne reçoit plus de notifications après un changement de mot de passe, connexion des applis Android jamais copiée.
+**24/12/2026 (v0.1243)** : Sécurité (audit 360°, chantier 13, tour 17) : alertes de mot de passe, d'e-mail ou de RIB changé envoyées tout de suite, même la nuit ; AltairPDF rapide même avec un fichier anormal.
+**24/12/2026 (v0.1248)** : Marketing (audit 360°, chantier 04, tour 17) : les pages du client n'annoncent un e-mail que s'il part, et une panne n'est plus présentée comme une absence.
+
+**24/12/2026 (v0.1260)** : Marketing (audit 360°, chantier 04, tour 16) : réservation et désabonnement honnêtes pendant une panne, restaurant affiché gardé dans les raccourcis.
 
 **24/12/2026 (v0.1198)** : HACCP, audit 360°, tour 14 : plan sanitaire validable avec une action corrective ouverte, plan du contrôleur scellé, rappel de lot et imports plus sûrs.
 

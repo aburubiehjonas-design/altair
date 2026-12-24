@@ -3,6 +3,7 @@ import { and, desc, eq, isNull } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { withTenant } from "@/lib/db/tenant";
 import { createSession, login } from "@/lib/services/core/auth";
+import { setPreference } from "@/lib/services/core/notification-center";
 import { PASSWORD_CHECK_MAX, changeLogin, changePassword } from "@/lib/services/account/account";
 import { accountOverview, deleteMyAccount, exportMyAccount, renameAccount } from "@/lib/services/account/my-account";
 import { disconnectDevices, listDevices } from "@/lib/services/account/connected-devices";
@@ -112,6 +113,14 @@ describe("Mot de passe et identifiant", () => {
     const [m] = await mails((await userRow(t.userId)).email);
     expect(m!.subject).toContain("mot de passe a été changé");
     expect(m!.text).toContain("/mot-de-passe-oublie");
+  });
+
+  it("sujet « Sécurité du compte » coupé : l'e-mail d'un compte modifié part quand même (C13-068)", async () => {
+    const t = await makeTenant("Coupe");
+    await setPreference(t.ctx, { category: "securite", channel: "email", enabled: false });
+    const r = await changePassword(t.userId, { current: PW, next: NEW, keepSessionId: t.userId }, meta);
+    expect(r.mailOrganizationId).toBe(t.org.id);
+    expect(await mails((await userRow(t.userId)).email)).toHaveLength(1);
   });
 
   it("changer l'e-mail prévient l'ancienne adresse, sans écrire la nouvelle en clair", async () => {

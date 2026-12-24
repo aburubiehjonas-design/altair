@@ -2,10 +2,14 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] Audit 360°, chantier 06 Sécurité, tour 19 (v0.1305) : document unique, échéances du registre, équipement à ajouter depuis une panne (C06-099 à C06-103).
 - [x] Audit 360°, chantier 06 Sécurité, tour 18 (v0.1300) : coûts, factures et devis des pannes, registre déposé en PDF (C06-095 à C06-098).
 - [x] Audit 360°, chantier 06 Sécurité, tour 17 (v0.1295) : pannes et rappels de sécurité (C06-088 à C06-094).
 - [x] Audit 360°, chantier 17, Aide, lot 17 (v0.1238) : messages après une action.
 - [x] Audit 360°, chantier 17, Aide, lot 16 (v0.1249) : chiffres expliqués en clair.
+- [x] Audit 360°, chantier 13, tour 17 (v0.1243) : alertes de compte modifié jamais retardées ni coupées, factures et photos anormales bornées dans AltairPDF, document d'un salarié protégé pendant une assistance (C13-065 à C13-069).
+- [x] Audit 360°, chantier 04 Marketing, tour 17 (v0.1248) : 8 défauts des pages ouvertes au client et de la fidélité (C04-116 à C04-123).
+- [x] Audit 360°, chantier 04 Marketing, tour 16 (v0.1260) : 10 défauts des pages publiques, des liens et des formulaires (C04-106 à C04-115).
 - [x] Audit 360°, chantier 04 Marketing, tour 15 (v0.1204) : 18 défauts des textes automatiques et des liens (C04-088 à C04-105).
 - [x] Audit 360°, chantier 08, tour 17 (v0.1206) : toutes les pages se trouvent par la recherche, titre exact en premier (C08-070 à C08-072).
 - [x] Audit 360°, chantier 17, Aide, lot 14 (v0.1208) : jargon remplacé, lexique à 66 mots.
@@ -158,6 +162,8 @@
 - [x] Audit 360°, chantier 16, notifications, tour 18 (v0.1199) : e-mails de rappel gardés pour 7 h, comme le téléphone.
 - [x] Audit 360°, chantier 16, notifications, tour 18 (v0.1212) : e-mails de rappel gardés pour 7 h, comme le téléphone.
 - [x] Audit 360°, chantier 16, notifications, tour 19 (v0.1211) : au-delà de trois e-mails gardés la nuit, un seul résumé à 7 h.
+- [x] Audit 360°, chantier 16, notifications, tour 19 (v0.1211) : au-delà de trois e-mails gardés la nuit, un seul résumé à 7 h.
+- [x] Audit 360°, chantier 16, notifications, tour 21 (v0.1249) : commande récurrente signalée à un autre responsable si son créateur est en congé.
 - [x] Notifications, lot 2 (v0.935) : un téléphone rattaché à toutes les sociétés de la personne, alerte ouverte dans la bonne société (migration 0311, K-901).
 - [x] IA.LTAIR, assistant de direction (v0.913, chantier 15 de l'audit 360°) : questions, comptes rendus, points anormaux, pistes de rentabilité, historique privé ; ciel 3D allégé.
 - [ ] IA.LTAIR : enrichir les tournures comprises avec les questions réelles (K-915).
@@ -1638,3 +1644,9 @@
 - [x] Tour 20 (v0.1224) : écart de stock non jugé quand des ventes manquent, trous de ventes signalés, achats lus en charges affichés dans la comparaison des restaurants (C19-127 à C19-129).
 - [x] Tour 21 (v0.1210) : budget et objectif annuel comparés sur les journées terminées, pas de faux retard quand des ventes manquent (C19-130, C19-131).
 - [x] Tour 19 (v0.1188) : ventes en retard dites dans Résultat et Mon argent, restaurant en retard ni classé ni « moins bon », prix sans quantité à l'import (C19-124 à C19-126)
+- [x] Tour 22 (v0.1267) : seuil de rentabilité arrêté à hier, ventes manquantes dites dans Prévisions et Charges fixes (C19-132, C19-133).
+- [x] Tour 23 (v0.1268) : congés HACCP dans l'objectif et les commandes, bilan du mois comparé aux mêmes jours de semaine (C19-134 à C19-136).
+- [x] Tour 24 (v0.1246) : ventes manquantes dites avant de clôturer un mois (C19-137).
+- [x] Tour 24 (v0.1269) : ventes manquantes dites avant de clôturer un mois (C19-137).
+- [x] Tour 25 (v0.1276) : ventes manquantes dites dans Bénéfice, Pré-bilan et les fichiers de Mon argent (C19-138).
+- [x] Tour 26 (v0.1249.4) : une vente ne paie qu'une commission de plateforme, mois clôturés et doublons protégés, ventes manquantes dites dans Masse salariale (C19-139 à 142).

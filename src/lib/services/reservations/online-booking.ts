@@ -8,6 +8,7 @@ import { normalizeEmailLikeDb, normalizePhoneLikeDb } from "@/lib/contact";
  * Garde-fous : limite de couverts, délai minimal, horizon, limitation par adresse IP, champ piège anti-robots.
  */
 import { reservationNoticeHref } from "@/lib/reservations/links";
+import { guestsRange } from "@/lib/reservations/group-menu-hint";
 import { publicGroupMenus } from "@/lib/services/purchasing/set-menus";
 import { randomBytes } from "node:crypto";
 import { and, eq, gt, inArray, isNull, like, sql } from "drizzle-orm";
@@ -222,6 +223,8 @@ export async function publicBookingPage(token: string, now = new Date(), dbx: DB
     .where(eq(schema.whatsappSettings.establishmentId, p.e.id));
   return {
     whatsapp: wa?.phone ?? null,
+    /** Boîte d'envoi reliée : sinon la page ne promet aucune confirmation par e-mail. */
+    mails: !!(await activeMailConfig(p.s.organizationId, dbx)),
     restaurant: p.e.name,
     address,
     maxCovers: p.s.onlineMaxCovers,
@@ -438,7 +441,7 @@ async function enregistrerReservation(
   const twin = await twinBooking(p, d, dbx);
   if (twin) {
     await rendre();
-    return twin;
+    return { ...twin, emailed: await mailPossible(p, d.email, dbx) };
   }
   const times = await openTimes(p, d.day, d.covers, now, dbx);
   if (!times.some((t) => t.time === d.time))
@@ -477,9 +480,10 @@ async function enregistrerReservation(
   });
   if ("again" in made) {
     await rendre();
-    return made.again;
+    return { ...made.again, emailed: await mailPossible(p, d.email, dbx) };
   }
   const { reservation } = made;
+  let emailed = made.emailed;
   // Accords donnés par le client sur la page (RGPD) : ajoutés à sa fiche, jamais retirés ici (un retrait passe par le lien de désinscription ou l'équipe).
   // Fiche retrouvée par le téléphone OU l'e-mail : un visiteur qui tape le téléphone d'un vrai client ne doit pas inscrire
   // l'adresse de ce client. Chaque accord ne vaut que pour la coordonnée tapée ici (audit 17/12/2026, MKT-06).
@@ -519,7 +523,7 @@ async function enregistrerReservation(
   if (status === "en_attente" && d.email) {
     const cfg = await activeMailConfig(p.s.organizationId, dbx);
     if (cfg)
-      await enqueueMail(
+      emailed = await enqueueMail(
         dbx,
         p.s.organizationId,
         {
@@ -547,8 +551,12 @@ async function enregistrerReservation(
     body: `${frDay} à ${d.time.replace(":", " h ")} · ${p.e.name}`,
     href: reservationNoticeHref(p.e.id, d.day),
   });
-  return { status, organizationId: p.s.organizationId, manageToken: reservation.manageToken };
+  return { status, organizationId: p.s.organizationId, manageToken: reservation.manageToken, emailed };
 }
+
+/** Un e-mail part-il vraiment vers ce client ? Sans boîte d'envoi reliée, la page ne doit pas l'annoncer (C04-117). */
+const mailPossible = async (p: Public, email: string | null, dbx: DB) =>
+  !!email && !!(await activeMailConfig(p.s.organizationId, dbx));
 
 /** Membres ayant `permission` sur cet établissement (destinataires de la cloche). */
 async function managersOf(
@@ -715,9 +723,7 @@ async function enregistrerDemandeGroupe(
   )
     throw new PublicBookingError(`Le menu « ${menu.name} » n'est pas servi à cette date.`);
   if (menu && ((menu.minGuests && d.guests < menu.minGuests) || (menu.maxGuests && d.guests > menu.maxGuests)))
-    throw new PublicBookingError(
-      `Le menu « ${menu.name} » est prévu pour ${menu.minGuests ?? 1} à ${menu.maxGuests ?? "plus de"} personnes.`,
-    );
+    throw new PublicBookingError(`Le menu « ${menu.name} » est prévu ${guestsRange(menu.minGuests, menu.maxGuests)}.`);
   const menuNote = menu
     ? `Menu choisi en ligne : ${menu.name} (${menu.perPerson.replace(".", ",")} € TTC par personne).`
     : null;

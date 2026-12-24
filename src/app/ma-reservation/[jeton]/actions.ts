@@ -5,7 +5,7 @@ import { SelfServiceError, publicCancelReservation } from "@/lib/services/reserv
 import { deliverAfterResponse } from "@/lib/web/mail-after";
 import { asForm } from "@/lib/web/action-args";
 
-export type CancelState = { status: "idle" | "done" | "error"; message: string | null };
+export type CancelState = { status: "idle" | "done" | "error"; message: string | null; emailed?: boolean };
 
 export async function cancelAction(_p: CancelState, f: FormData): Promise<CancelState> {
   f = asForm(f);
@@ -14,7 +14,7 @@ export async function cancelAction(_p: CancelState, f: FormData): Promise<Cancel
     const r = await publicCancelReservation(token, await requestMeta());
     deliverAfterResponse(r.organizationId);
     revalidatePath(`/ma-reservation/${encodeURIComponent(token)}`);
-    return { status: "done", message: null };
+    return { status: "done", message: null, emailed: r.emailed };
   } catch (e) {
     if (e instanceof SelfServiceError) return { status: "error", message: e.message };
     console.error("[annulation par le client]", e);

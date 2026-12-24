@@ -32,7 +32,7 @@ const fr = (iso: string) => iso.split("-").reverse().join("/");
 
 export function buildMoneyExport(
   data: MyMoney,
-  opts: { scopeName: string; today: string; granularity: string; withNote?: boolean },
+  opts: { scopeName: string; today: string; granularity: string; withNote?: boolean; salesNote?: string | null },
 ): ExportTable | null {
   const b = data.breakdown;
   if (!b) return null;
@@ -82,9 +82,11 @@ export function buildMoneyExport(
     { purchasesHt: value(cur, "purchases"), revenueHt: value(cur, "revenue") },
     { purchasesHt: value(before, "purchases"), revenueHt: value(before, "revenue") },
   );
-  const note = gap
+  const purchases = gap
     ? `Achats sans doute incomplets : ${gap.currentPct.replace(".", ",")} % du CA, contre ${gap.usualPct.replace(".", ",")} % en ${previous}. Bénéfice trop haut.`
     : null;
+  // C19-138 : les ventes en retard, dites sur la page, suivent aussi le fichier.
+  const note = [cur?.revenueFromBooks ? null : opts.salesNote, purchases].filter(Boolean).join(" ") || null;
   return {
     title: `Mon argent - ${opts.scopeName}`,
     subtitle: `Du ${fr(data.period.from)} au ${fr(data.period.to)}, montants HT. Estimation de gestion : la comptabilité officielle est dans Pennylane.`,
@@ -93,6 +95,7 @@ export function buildMoneyExport(
     rows: [...lines, total, ...(note && opts.withNote ? [[note, ...HEAD.slice(1).map(() => "")]] : [])],
     money: HEAD.slice(1),
     widths: [16, 12, 12, 12, 12, 14, 12, 12],
-    footer: [`Estimation ALTAIR du ${fr(opts.today)}`, note].filter(Boolean).join(" · "),
+    footer: `Estimation ALTAIR du ${fr(opts.today)}`,
+    note,
   };
 }

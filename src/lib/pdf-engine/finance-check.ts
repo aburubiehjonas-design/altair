@@ -174,9 +174,12 @@ function stackedTotals(row: string): string[] | null {
   return cells.length >= 2 && known.length >= 2 ? cells : null;
 }
 
+/** Une ligne de facture porte une dizaine de nombres : au-delà, ce n'en est pas une, et tout essayer prendrait des minutes. */
+const MAX_LINE_NUMBERS = 40;
+
 /** Cherche quantité × prix unitaire (avec ou sans la remise en % lue sur la ligne) = dernier nombre de la ligne. */
 function matchLine(line: string, nums: { raw: string; value: D }[]): Matched | null {
-  if (nums.length < 3) return null;
+  if (nums.length < 3 || nums.length > MAX_LINE_NUMBERS) return null;
   const amount = nums[nums.length - 1]!.value;
   const before = nums.slice(0, -1);
   const pct = line.match(/(\d{1,2}(?:[.,]\d{1,2})?)\s*%/);
@@ -206,7 +209,8 @@ export function checkFinancialText(text: string): FinanceReport {
   const vat: { rate: D; amount: D; base: D | null; line: number; source: string }[] = [];
   let htLine = 0,
     ttcLine = 0;
-  const articleAmounts: D[] = [];
+  let articles = 0;
+  let articleSum: D = toDecimal(0);
   let due: { value: D; line: number } | null = null;
   const extras: Extra[] = [];
 
@@ -282,10 +286,9 @@ export function checkFinancialText(text: string): FinanceReport {
         return;
       }
       const pct = known || v ? null : RATE.exec(plain);
-      if (less && pct && articleAmounts.length) {
-        const sum = articleAmounts.reduce((t, a) => t.plus(a), toDecimal(0));
+      if (less && pct && articles) {
         const rate = toDecimal(parseFrenchAmount(pct[1]!) ?? "0");
-        extras.push({ value: sum.times(rate).dividedBy(100).toDecimalPlaces(2).negated(), line: n });
+        extras.push({ value: articleSum.times(rate).dividedBy(100).toDecimalPlaces(2).negated(), line: n });
         return;
       }
       // Consigne écrite comme un article : elle n'est pas toujours comprise dans le total HT.
@@ -302,7 +305,8 @@ export function checkFinancialText(text: string): FinanceReport {
     const amount = nums[nums.length - 1]!;
     const matched = matchLine(clean, nums) ?? matchBeforeVat(clean, nums);
     if (!matched && IDENTITY.test(src)) return;
-    articleAmounts.push(matched?.amount ?? amount.value);
+    articles++;
+    articleSum = articleSum.plus(matched?.amount ?? amount.value);
     if (matched) {
       lines.push({
         line: n,
@@ -348,8 +352,9 @@ export function checkFinancialText(text: string): FinanceReport {
   rows.forEach((row, i) => {
     if (taken.has(i)) return;
     const names = stackedTotals(row);
-    const next = names ? rows.findIndex((x, j) => j > i && x.trim()) : -1;
-    const values = next > 0 ? amountCells(rows[next]!) : null;
+    let next = i + 1;
+    while (names && next < rows.length && !rows[next]!.trim()) next++;
+    const values = names && next < rows.length ? amountCells(rows[next]!) : null;
     if (!names || !values || values.length !== names.length) return read(row, i + 1);
     taken.add(next);
     names.forEach((name, k) =>
@@ -358,15 +363,16 @@ export function checkFinancialText(text: string): FinanceReport {
   });
 
   // Une TVA écrite en ligne puis reprise dans un tableau ne compte qu'une fois.
-  vat.splice(
-    0,
-    vat.length,
-    ...vat.filter((v, i) => {
-      const twin = vat.findIndex((x) => x.rate.eq(v.rate) && x.amount.eq(v.amount));
-      if (twin < i && !vat[twin]!.base) vat[twin]!.base = v.base;
-      return twin === i;
-    }),
-  );
+  const seen = new Map<string, (typeof vat)[number]>();
+  for (const v of vat.splice(0)) {
+    const key = `${v.rate}|${v.amount}`;
+    const twin = seen.get(key);
+    if (twin) twin.base ??= v.base;
+    else {
+      seen.set(key, v);
+      vat.push(v);
+    }
+  }
 
   // Totaux.
   const htV = ht as D | null;
@@ -378,8 +384,8 @@ export function checkFinancialText(text: string): FinanceReport {
     [...new Set(list.map((x) => x.line))]
       .map((l) => `« ${rows[l - 1]!.trim().replace(/\s+/g, " ").slice(0, 60)} »`)
       .join(" et ");
-  if (articleAmounts.length && htV) {
-    const sum = articleAmounts.reduce((s, a) => s.plus(a), toDecimal(0));
+  if (articles && htV) {
+    const sum = articleSum;
     const same = close(sum.abs(), htV.abs());
     const why = same ? null : explainGap(htV.minus(sum), extras);
     // Carte de restaurant, ticket : les prix des lignes sont déjà TTC.
