@@ -204,6 +204,23 @@ describe("bouton « Réserver » de la fiche Google", () => {
     expect(await getGoogleButton(A.ctx, est, ORIGIN, db, fake, T0)).toMatchObject({ placed: true });
   });
 
+  it("double appui : le lien créé par le premier est repris ; lien désactivé et verrouillé chez Google : dit clairement", async () => {
+    const before = links;
+    links = links.filter((l) => l.name !== "locations/10/placeActionLinks/altair");
+    const twice: GoogleFetcher = async (url, init) => {
+      const r = await fake(url, init);
+      return init.method === "POST" && url.includes("placeActionLinks") ? res(409, {}) : r;
+    };
+    expect((await placeGoogleButton(A.ctx, est, ORIGIN, db, twice, T0)).link.name).toBe(
+      "locations/10/placeActionLinks/altair",
+    );
+    links = links.map((l) =>
+      l.name === "locations/10/placeActionLinks/altair" ? { ...l, isDisabled: true, isEditable: false } : l,
+    );
+    await expect(placeGoogleButton(A.ctx, est, ORIGIN, db, fake, T0)).rejects.toThrow(/désactivé sur Google/);
+    links = before;
+  });
+
   it("bouton posé : la page dit où il mène vraiment (page fermée, autre plateforme choisie)", async () => {
     const online = (enabled: boolean) =>
       saveOnlineSettings(A.ctx, {
