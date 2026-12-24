@@ -4,6 +4,7 @@
  * Envoi au fournisseur : seulement quand la personne valide la commande (v0.196), par la boîte d'envoi de l'organisation
  * (Réglages › E-mails) à l'adresse de la fiche fournisseur ; sinon e-mail prérempli ou bon imprimable.
  */
+import { unitCount } from "@/lib/format/quantite";
 import { typedNumber } from "@/lib/format/nombre-saisi";
 import { amountInCurrentPack, orderPack } from "@/lib/purchasing/pack-count";
 import { lineQuantityText, supplierComment } from "@/lib/purchasing/order-note";
@@ -48,7 +49,7 @@ import { offerPricesFor } from "@/lib/services/purchasing/supplier-offers";
 import type { PriceSource } from "@/lib/services/purchasing/stock";
 import { teamMailConfig, enqueueMailId, mailQuotaLeft, mailLimitReached } from "@/lib/services/core/mail";
 import { orderMailboxes } from "@/lib/services/purchasing/purchases";
-import { renderOrderPdf, qty as pdfQty, type OrderPdfData } from "@/lib/purchasing/order-pdf";
+import { renderOrderPdf, type OrderPdfData } from "@/lib/purchasing/order-pdf";
 import { COST_CENTERS, COST_CENTER_LABELS, guessCostCenter } from "@/lib/purchasing/cost-centers";
 import { approvalCheckUnchecked } from "@/lib/services/purchasing/purchase-budgets";
 import { dispatchNotification, membersWith, settleNotifications } from "@/lib/services/core/notification-center";
@@ -1704,6 +1705,19 @@ export async function emailOrderToSupplier(
   });
 }
 
+/** « Société Alpha SAS » : la forme juridique n'est ajoutée que si le nom ne la porte pas déjà (« Alpha SAS SAS », audit 24/12). */
+export function legalTitle(name: string | null | undefined, form: string | null | undefined): string {
+  const n = name?.trim() ?? "",
+    f = form?.trim() ?? "";
+  const words = (v: string) =>
+    ` ${v
+      .toLowerCase()
+      .replace(/\./g, "")
+      .replace(/[^a-z0-9à-ÿ]+/g, " ")
+      .trim()} `;
+  return !n || !f || words(n).includes(words(f)) ? n || "" : `${n} ${f}`;
+}
+
 type LoadedOrder = NonNullable<Awaited<ReturnType<typeof getOrder>>>;
 
 /** Contenu du bon PDF d'une commande validée : l'établissement est l'adresse de livraison, montants du bon tels qu'enregistrés. */
@@ -1748,7 +1762,7 @@ async function orderPdfBytes(ctx: AccessContext, data: LoadedOrder, orgName: str
     delivery: { name: est?.name ?? data.establishmentName, lines: present([...estAddress, orgName]) },
     // Facturé à : la société de l'établissement (raison sociale, siège déclaré sinon adresse de l'établissement, SIREN, TVA).
     billing: {
-      name: present([est?.legalName, est?.legalForm]).join(" ") || orgName,
+      name: legalTitle(est?.legalName, est?.legalForm) || orgName,
       lines: present([
         ...(est?.hr?.registeredAddress ? [est.hr.registeredAddress] : estAddress),
         est?.siren ? `SIREN ${est.siren}` : null,
@@ -1765,7 +1779,7 @@ async function orderPdfBytes(ctx: AccessContext, data: LoadedOrder, orgName: str
         name: l.name,
         ref: l.supplierRef,
         quantity: packs ? l.line.packs! : l.line.quantity,
-        packaging: packs ? `${l.line.packLabel ?? "Colis"} de ${pdfQty(l.line.packSize!)} ${l.unit}` : null,
+        packaging: packs ? `${l.line.packLabel ?? "Colis"} de ${unitCount(l.line.packSize!, l.unit)}` : null,
         billedQuantity: l.line.quantity,
         billedUnit: l.unit,
         unitPriceHt: l.line.unitPriceHt,

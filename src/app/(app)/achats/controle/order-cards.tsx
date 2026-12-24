@@ -104,8 +104,8 @@ export function OrderCards({ rows, canManage }: { rows: OrderControlView[]; canM
 /** Une commande : commande, bon de livraison et facture Pennylane côte à côte (empilés sur téléphone, sans défilement de côté). */
 function OrderCard({ r, canManage }: { r: OrderControlView; canManage: boolean }) {
   return (
-    <li className="rounded-xl border border-border bg-surface p-4" data-order-control={r.status}>
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+    <li className="rounded-xl border border-border bg-surface p-4 max-md:p-3" data-order-control={r.status}>
+      <div className="mb-3 max-md:mb-2">
         <div className="min-w-0 [overflow-wrap:anywhere]">
           <Link
             href={`/achats/commandes/${r.orderId}`}
@@ -114,9 +114,10 @@ function OrderCard({ r, canManage }: { r: OrderControlView; canManage: boolean }
           >
             {r.title}
           </Link>
-          <p className="text-xs text-muted">{r.sub}</p>
         </div>
-        <div className="flex items-center gap-2">
+        {/* L'état sur la ligne de la date : une ligne de moins par commande au téléphone. */}
+        <div className="flex flex-wrap items-center gap-2">
+          <p className="min-w-0 flex-1 text-xs text-muted">{r.sub}</p>
           {r.gap && (
             <span
               className="num text-sm font-semibold text-warning"
@@ -169,7 +170,7 @@ function OrderCard({ r, canManage }: { r: OrderControlView; canManage: boolean }
           ) : r.invoice.state === "aucune_facture" ? (
             <p className={`mt-1 text-sm ${DOC_BODY}`}>
               {MISSING}
-              <span className="block text-xs text-muted">facture pas encore reçue</span>
+              <span className="block text-xs text-muted">pas encore reçue</span>
             </p>
           ) : (
             <div className={`mt-1 space-y-1 text-sm ${DOC_BODY}`}>

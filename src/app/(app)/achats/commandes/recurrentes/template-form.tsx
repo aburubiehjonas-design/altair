@@ -1,4 +1,5 @@
 "use client";
+import { unitCount } from "@/lib/format/quantite";
 import { useActionState, useMemo, useState } from "react";
 import { Alert, Button, Input, Label, Select } from "@/components/ui/primitives";
 import { Stepper } from "@/components/ui/stepper";
@@ -144,7 +145,7 @@ export function TemplateForm({
               <div className="min-w-0 max-sm:basis-full sm:flex-1">
                 <p className="font-medium">{it?.name ?? "Produit archivé"}</p>
                 <p className="text-xs text-muted">
-                  {it?.packSize ? `${it.packLabel ?? "colis"} de ${frNum(it.packSize)} ${it.unit}` : it?.unit}
+                  {it?.packSize ? `${it.packLabel ?? "colis"} de ${unitCount(it.packSize, it.unit)}` : it?.unit}
                 </p>
               </div>
               <Stepper

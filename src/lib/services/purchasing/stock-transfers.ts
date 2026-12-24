@@ -3,6 +3,7 @@
  * Mouvement figé : sortie de A, entrée dans B, même date, valorisé au coût de sortie de la méthode de l'organisation dans A.
  * Annulable avec un motif, jamais modifié. Le responsable doit avoir accès aux DEUX établissements pour créer ou annuler.
  */
+import { unitCount } from "@/lib/format/quantite";
 import { typedNumber } from "@/lib/format/nombre-saisi";
 import { and, asc, desc, eq, gte, inArray, isNull, lte, or, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
@@ -24,7 +25,6 @@ export class StockTransferError extends DomainError {}
 
 const isUuid = (v: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
 const today = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(new Date());
-const fmtQ = (d: D) => d.toDecimalPlaces(4).toString().replace(".", ",");
 const inScope = (ctx: AccessContext, id: string) => ctx.establishmentIds === null || ctx.establishmentIds.includes(id);
 const frDate = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}`;
 
@@ -167,13 +167,13 @@ async function createTransferLocked(ctx: AccessContext, input: TransferInput, db
       throw new StockTransferError(
         known === null
           ? `« ${it.name} » : stock inconnu à ${from.name} (${row?.uncounted ? "non compté au dernier inventaire" : "aucun inventaire validé"}). Cochez « dépasser le stock connu » pour confirmer.`
-          : `« ${it.name} » : ${fmtQ(quantity)} ${it.unit} demandés pour ${fmtQ(known)} ${it.unit} en stock à ${from.name}. Cochez « dépasser le stock connu » pour confirmer.`,
+          : `« ${it.name} » : ${unitCount(quantity, it.unit)} demandés pour ${unitCount(known, it.unit)} en stock à ${from.name}. Cochez « dépasser le stock connu » pour confirmer.`,
       );
     }
     const left = current?.get(it.id) ?? null;
     if (!data.allowBeyondStock && left !== null && left.lt(quantity))
       throw new StockTransferError(
-        `« ${it.name} » : ${fmtQ(quantity)} ${it.unit} demandés le ${frDate(data.transferDate)}, mais il n'en reste que ${fmtQ(left)} ${it.unit} aujourd'hui à ${from.name}. Cochez « dépasser le stock connu » pour confirmer.`,
+        `« ${it.name} » : ${unitCount(quantity, it.unit)} demandés le ${frDate(data.transferDate)}, mais il n'en reste que ${unitCount(left, it.unit)} aujourd'hui à ${from.name}. Cochez « dépasser le stock connu » pour confirmer.`,
       );
     const cost = row ? exitUnitCost(method, known, quantity, row.valuationInput) : null;
     if (cost === null)

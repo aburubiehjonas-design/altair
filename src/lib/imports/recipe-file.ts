@@ -7,7 +7,8 @@
  */
 import { euroCents } from "@/lib/format/nombre-saisi";
 import { MEASURE_UNITS } from "@/lib/finance/stock";
-import { PriceListError, normalizeLabel, readTable } from "./price-list";
+import { D } from "@/lib/finance";
+import { PriceListError, normalizeLabel, readTable, scientificCell } from "./price-list";
 
 export const MAX_RECIPE_FILE_ROWS = 5000;
 export class RecipeFileError extends Error {}
@@ -62,7 +63,12 @@ function classify(header: string): RecipeColumn | null {
   if (/^unite (de )?rendement$|^rendement unite$/.test(h)) return "yieldUnit";
   if (/\brendement\b/.test(h)) return "yield";
   if (/\b(portions?|couverts?|parts?)\b/.test(h) || h === "nb portions") return "portions";
-  if (/\b(prix|tarif)\b/.test(h)) return "price";
+  // Prix de vente TTC seulement : un prix d'achat, un coût ou un prix HT n'est pas le prix de la carte (audit 24/12).
+  if (/\b(prix|tarif)\b/.test(h))
+    return /\b(achat|revient|unitaire|kg|kilo|litre|ingredient|matiere|cout)\b/.test(h) ||
+      (/\bht\b/.test(h) && !/\bttc\b/.test(h))
+      ? null
+      : "price";
   if (/\b(categorie|famille|rubrique)\b/.test(h)) return "category";
   if (/\b(perte|dechet|freinte)\b/.test(h)) return "waste";
   if (/\b(quantite|qte|qty|poids|dose)\b/.test(h)) return "quantity";
@@ -74,11 +80,13 @@ function classify(header: string): RecipeColumn | null {
 
 /** Nombre décimal français ou anglais (« 0,25 », « 1 500 », « 12.5 ») ; null si illisible. */
 export function parseNumberCell(raw: string): string | null {
-  const v = euroCents(raw)
+  const v = euroCents(scientificCell(raw) ?? raw)
     .replace(/[\s  €%]/g, "")
     .replace(",", ".");
   if (!v) return null;
-  return /^\d{1,9}(\.\d{1,6})?$/.test(v) ? v.replace(/^0+(?=\d)/, "") : null;
+  // Un calcul Excel laisse parfois quinze décimales (0.30000000000000004) : arrondi à six.
+  if (!/^\d{1,9}(\.\d{1,20})?$/.test(v)) return null;
+  return /\.\d{7,}$/.test(v) ? new D(v).toDecimalPlaces(6).toFixed() : v.replace(/^0+(?=\d)/, "");
 }
 
 const UNIT_ALIASES: Record<string, string> = {
@@ -184,7 +192,7 @@ export function extractRecipes(table: string[][]): {
     const unit = rawU ? normalizeUnit(rawU) : null;
     const waste = rawW ? parseNumberCell(rawW) : null;
     const problem =
-      !quantity || quantity === "0"
+      !quantity || new D(quantity).isZero()
         ? `quantité « ${rawQ || "vide"} » illisible`
         : !rawU
           ? "unité manquante"
@@ -198,7 +206,7 @@ export function extractRecipes(table: string[][]): {
       ingredient: ingredient.slice(0, 120),
       quantity,
       unit,
-      wastePct: waste && waste !== "0" ? waste : null,
+      wastePct: waste && !new D(waste).isZero() ? waste : null,
       problem,
     });
   }
@@ -211,7 +219,7 @@ export function extractRecipes(table: string[][]): {
 
 export function readRecipeFile(fileName: string, bytes: Uint8Array) {
   try {
-    return extractRecipes(readTable(fileName, bytes));
+    return extractRecipes(readTable(fileName, bytes, { percent: true }));
   } catch (e) {
     if (e instanceof PriceListError) throw new RecipeFileError(e.message);
     throw e;
