@@ -219,7 +219,7 @@ function DeviceFields({ d }: { d?: SafetyRegister["devices"][number] }) {
         />
       </Field>
       <Field id={`${k}-i`} label="Installé le">
-        <Input id={`${k}-i`} name="installedOn" type="date" defaultValue={d?.installedOn ?? ""} />
+        <Input id={`${k}-i`} name="installedOn" type="date" max={todayParis()} defaultValue={d?.installedOn ?? ""} />
       </Field>
     </div>
   );
@@ -290,6 +290,8 @@ function AccidentRow({ a }: { a: NonNullable<SafetyRegister["accidents"]>[number
       <p className="break-words">{a.circumstances}</p>
       <p className="break-words text-xs text-muted">
         Blessure : {a.injury} · Soins : {a.care ?? "Donnée manquante"}
+        {a.caregiver && ` par ${a.caregiver}`}
+        {a.witness && ` · Témoin : ${a.witness}`}
       </p>
       {a.cancelledAt ? (
         <p className="text-xs text-muted">Annulé : {a.cancelReason}</p>
@@ -492,7 +494,7 @@ export default async function SafetyPage({
                         e.participants !== null && pluriel(e.participants, "participant"),
                         e.durationMinutes && `${e.durationMinutes} min`,
                         e.observations,
-                        e.source === "document" ? "repris de Documents" : `noté par ${e.by}`,
+                        e.source === "document" ? "rapport dans Documents" : `noté par ${e.by}`,
                         e.cancelledAt && `annulé : ${e.cancelReason}`,
                       ]
                         .filter(Boolean)
