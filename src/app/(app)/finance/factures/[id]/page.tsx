@@ -61,7 +61,7 @@ const PL: Record<string, { ok: boolean; text: string }> = {
   adresse: { ok: false, text: "Adresse de l'établissement incomplète : complétez-la dans Structure, puis réessayez." },
   droit: {
     ok: false,
-    text: "Le token Pennylane n'a pas ce droit : recréez-le avec les cases de la page Finance › Pennylane.",
+    text: "La clé d'accès Pennylane n'a pas ce droit : recréez-la en suivant la page Finance › Pennylane.",
   },
   refusee: { ok: false, text: "Pennylane refuse ce changement pour cette facture." },
   erreur: {

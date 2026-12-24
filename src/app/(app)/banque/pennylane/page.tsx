@@ -97,7 +97,7 @@ export default async function PennylanePage({
         <div className="mb-4" aria-live="polite">
           <Alert
             tone="success"
-            title={`Pennylane déconnecté. Jeton effacé et ${pluriel(erased, "pièce lue dans Pennylane effacée", "pièces lues dans Pennylane effacées")} d'ALTAIR. Rien n'a été supprimé dans Pennylane.`}
+            title={`Pennylane déconnecté. Clé effacée et ${pluriel(erased, "pièce lue dans Pennylane effacée", "pièces lues dans Pennylane effacées")} d'ALTAIR. Rien n'a été supprimé dans Pennylane.`}
           />
         </div>
       )}
@@ -112,7 +112,7 @@ export default async function PennylanePage({
           {o.settings.companyName && (
             <p className="mb-2 text-sm">
               Société Pennylane : <strong>{o.settings.companyName}</strong>
-              {o.settings.tokenHint && <span className="text-muted"> · jeton …{o.settings.tokenHint}</span>}
+              {o.settings.tokenHint && <span className="text-muted"> · clé …{o.settings.tokenHint}</span>}
             </p>
           )}
           {o.settings.lastError && (
@@ -124,7 +124,7 @@ export default async function PennylanePage({
             <div className="mb-3">
               <Alert
                 tone="warning"
-                title="Ce token ne permet pas de contester ni de marquer payée. Créez-en un avec « Factures fournisseurs » en « Lecture et écriture » et remplacez-le ici."
+                title="Cette clé ne permet pas de contester ni de marquer payée. Créez-en une avec « Factures fournisseurs » en « Lecture et écriture » et remplacez-la ici."
               />
             </div>
           )}
@@ -132,7 +132,7 @@ export default async function PennylanePage({
             <div className="mb-3" data-token-expiry>
               <Alert
                 tone="warning"
-                title={`Jeton enregistré le ${d(o.settings.tokenSavedAt)} : s'il dure 12 mois, il s'arrête bientôt. Créez-en un nouveau dans Pennylane et remplacez-le ici.`}
+                title={`Clé enregistrée le ${d(o.settings.tokenSavedAt)} : si elle dure 12 mois, elle s'arrête bientôt. Créez-en une nouvelle dans Pennylane et remplacez-la ici.`}
               />
             </div>
           )}
@@ -175,7 +175,7 @@ export default async function PennylanePage({
               <ActionForm
                 action={saveTokenAction}
                 hidden={hidden}
-                submit={connected ? "Remplacer le token" : "Connecter Pennylane"}
+                submit={connected ? "Remplacer la clé" : "Connecter Pennylane"}
                 pending="Connexion à Pennylane…"
                 reset
               >
@@ -189,7 +189,7 @@ export default async function PennylanePage({
                   required
                   autoComplete="off"
                   spellCheck={false}
-                  placeholder={connected ? "Nouveau token : remplace l'ancien" : "Collez le token ici"}
+                  placeholder={connected ? "Nouvelle clé : remplace l'ancienne" : "Collez la clé ici"}
                 />
               </ActionForm>
               {/* Audit total v0.700 AX-16 (v0.705) : trois étapes en mots simples d'abord ; les cases exactes de Pennylane
@@ -265,7 +265,7 @@ export default async function PennylanePage({
                     pending="Déconnexion…"
                     className="space-y-2"
                     buttonClass={`${small} text-danger hover:border-danger`}
-                    confirm="Déconnecter Pennylane ? Le jeton et toutes les pièces lues dans Pennylane seront effacés d'ALTAIR. Rien n'est supprimé dans Pennylane."
+                    confirm="Déconnecter Pennylane ? La clé et toutes les pièces lues dans Pennylane seront effacées d'ALTAIR. Rien n'est supprimé dans Pennylane."
                   />
                 </div>
               )}

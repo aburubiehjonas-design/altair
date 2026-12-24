@@ -17,7 +17,7 @@ const ISO = /^\d{4}-\d{2}-\d{2}$/;
 const field = "h-10 w-full rounded-lg border border-border bg-surface px-2 text-sm text-fg";
 const NAMES: Record<ExportKind, string> = { fec: "FEC", gl: "Grand livre" };
 const PL: Record<string, string> = {
-  droit: "Le token Pennylane n'a pas le droit d'export : recréez-le avec les cases de la page Finance › Pennylane.",
+  droit: "La clé d'accès Pennylane n'a pas le droit d'export : recréez-la en suivant la page Finance › Pennylane.",
   periode: "Période invalide : la date de fin doit suivre la date de début.",
   relier: "Pennylane n'est pas relié pour cet établissement : reliez-le dans Finance › Pennylane.",
   erreur: "Pennylane n'a pas répondu, réessayez.",

@@ -121,7 +121,7 @@ export default async function PennylanePricesPage({
           }
         >
           Reliez Pennylane à cet établissement : les lignes des factures fournisseurs des 120 derniers jours sont lues à
-          chaque synchronisation.
+          chaque lecture.
         </EmptyState>
       ) : (
         <>

@@ -57,7 +57,7 @@ const PL_MESSAGES: Record<string, { ok: boolean; text: string }> = {
   payee: { ok: true, text: "Facture marquée payée dans Pennylane." },
   lecture_seule: {
     ok: false,
-    text: "Jeton Pennylane en lecture seule : créez un jeton « Lecture et écriture » dans Pennylane, puis collez-le dans ALTAIR.",
+    text: "Clé Pennylane en lecture seule : créez une clé « Lecture et écriture » dans Pennylane, puis collez-la dans ALTAIR.",
   },
   refusee: { ok: false, text: "Pennylane refuse ce changement pour cette facture." },
   erreur: {

@@ -132,15 +132,15 @@ export default async function ConnectorPage({
                     </div>
                     <p className="mt-1 text-xs text-muted">
                       {c.health === "failing" && !c.autoSync
-                        ? "La dernière lecture a échoué. Vérifiez l'accès puis relancez une synchronisation."
+                        ? "La dernière lecture a échoué. Vérifiez l'accès puis relancez la lecture."
                         : HEALTH_HELP[c.health]}
                     </p>
                     <dl className="mt-2 grid grid-cols-[minmax(0,150px)_minmax(0,1fr)] [overflow-wrap:anywhere] gap-x-3 gap-y-1 text-xs">
-                      <dt className="text-muted">Dernière synchro réussie</dt>
+                      <dt className="text-muted">Dernière lecture réussie</dt>
                       <dd>{when(c.lastSyncAt)}</dd>
                       {d.syncable && (
                         <>
-                          <dt className="text-muted">Prochaine synchro</dt>
+                          <dt className="text-muted">Prochaine lecture</dt>
                           <dd>
                             {c.autoSync
                               ? c.nextSyncAt
@@ -184,7 +184,7 @@ export default async function ConnectorPage({
                         <ActionForm
                           action={syncNowAction}
                           hidden={hidden}
-                          submit="Synchroniser maintenant"
+                          submit="Lire maintenant"
                           pending="Lecture…"
                           className="space-y-2"
                           buttonClass={small}
@@ -200,7 +200,7 @@ export default async function ConnectorPage({
                         buttonClass={small}
                       >
                         <label className="text-xs">
-                          Synchronisation automatique
+                          Lecture automatique
                           <select
                             name="enabled"
                             defaultValue={c.autoSync ? "1" : "0"}
@@ -239,7 +239,7 @@ export default async function ConnectorPage({
                           submit={
                             d.syncable ? "Déconnecter et effacer les données lues" : "Déconnecter et effacer l'accès"
                           }
-                          confirm={`Déconnecter ${def.name}${c.establishmentName ? ` pour ${c.establishmentName}` : ""} ? L'accès${d.syncable ? ", toutes les données lues et l'historique des synchronisations" : ""} seront effacés d'ALTAIR.${def.provider === "google_account" ? " Les avis lus chez Google seront retirés d'ALTAIR, les réponses prévues annulées et la publication automatique désactivée." : ""} Rien n'est supprimé chez l'éditeur.`}
+                          confirm={`Déconnecter ${def.name}${c.establishmentName ? ` pour ${c.establishmentName}` : ""} ? L'accès${d.syncable ? ", toutes les données lues et l'historique des lectures" : ""} seront effacés d'ALTAIR.${def.provider === "google_account" ? " Les avis lus chez Google seront retirés d'ALTAIR, les réponses prévues annulées et la publication automatique désactivée." : ""} Rien n'est supprimé chez l'éditeur.`}
                         />
                       </div>
                     )}
@@ -341,7 +341,7 @@ export default async function ConnectorPage({
 
       {d.syncable && (
         <Card className="mt-6">
-          <CardTitle hint="50 dernières lectures. Effacé à la déconnexion.">Historique des synchronisations</CardTitle>
+          <CardTitle hint="50 dernières lectures. Effacé à la déconnexion.">Historique des lectures</CardTitle>
           {d.history.length ? (
             <div className="overflow-x-auto">
               <table className={tableClass} data-sync-history>
@@ -379,7 +379,7 @@ export default async function ConnectorPage({
               </table>
             </div>
           ) : (
-            <p className="text-sm text-muted">Aucune synchronisation enregistrée.</p>
+            <p className="text-sm text-muted">Aucune lecture enregistrée.</p>
           )}
         </Card>
       )}
