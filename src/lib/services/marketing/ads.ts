@@ -192,10 +192,13 @@ export async function chooseMetaAdAccount(
   const cfg = (row?.publicConfig ?? {}) as AdsConfig;
   const a = cfg.accounts?.find((x) => x.id === accountId);
   if (!row || !a) throw new AdsError("Compte publicitaire introuvable : reliez de nouveau la publicité Meta.");
-  await dbx
+  // Publicité reliée de nouveau entre l'affichage et le choix (C12-053) : la nouvelle liaison n'est pas écrasée.
+  const [fait] = await dbx
     .update(IC)
     .set({ publicConfig: { ...cfg, accountId: a.id, accountName: a.name, currency: a.currency }, lastSyncAt: null })
-    .where(eq(IC.id, row.id));
+    .where(connexionInchangee(row))
+    .returning({ id: IC.id });
+  if (!fait) throw new AdsError("La publicité Meta vient d'être reliée de nouveau : rechargez la page et choisissez.");
   await writeAudit(dbx, {
     organizationId: ctx.organizationId,
     userId: ctx.userId,
