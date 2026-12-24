@@ -134,6 +134,20 @@ export const consentSchema = z
     message: "Indiquez comment le client a donné son accord.",
   });
 
+/** Recherche, filtre et étiquette lus dans l'adresse : la liste et son export montrent les mêmes fiches. */
+export function customerView(get: (key: string) => unknown): { q: string; filter: CustomerFilter; tag: string } {
+  // Caractère nul retiré : PostgreSQL le refuse dans un texte (erreur 500 sinon, tour 8 Marketing).
+  const text = (key: string, max: number) => {
+    const v = get(key);
+    return typeof v === "string" ? v.replace(/\0/g, "").trim().slice(0, max) : "";
+  };
+  return {
+    q: text("q", 60),
+    filter: CUSTOMER_FILTERS.find((f) => f.code === get("f"))?.code ?? "tous",
+    tag: text("tag", 30),
+  };
+}
+
 /** Statistiques par client sur les établissements accessibles. */
 function statsQuery(ctx: AccessContext, dbx: DB, today: string) {
   const r = schema.reservations;
@@ -724,17 +738,27 @@ export async function anonymizeCustomer(ctx: AccessContext, id: string, now: Dat
 }
 
 /** Lignes d'export (fiches non anonymisées, établissements accessibles). */
-export async function exportCustomers(ctx: AccessContext, today: string, dbx: DB = defaultDb) {
+export async function exportCustomers(
+  ctx: AccessContext,
+  today: string,
+  dbx: DB = defaultDb,
+  view: { q?: string; filter?: CustomerFilter; tag?: string } = {},
+) {
   assertPermission(ctx, "customers.manage");
   // Une seule requête, toutes les fiches (audit Marketing MK-11 : avant, 200 pages de 50 au plus, coupées sans prévenir).
-  const { rows: all } = await listCustomers(ctx, { today, all: true }, dbx);
+  const { rows: all } = await listCustomers(ctx, { ...view, today, all: true }, dbx);
   await writeAudit(dbx, {
     organizationId: ctx.organizationId,
     userId: ctx.userId,
     action: "customer.export",
     entityType: "customer",
     entityId: null,
-    after: { count: all.length },
+    after: {
+      count: all.length,
+      ...(view.filter && view.filter !== "tous" ? { filter: view.filter } : {}),
+      ...(view.tag ? { tag: view.tag } : {}),
+      ...(view.q ? { search: true } : {}),
+    },
   });
   return all;
 }

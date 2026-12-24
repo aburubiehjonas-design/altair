@@ -136,6 +136,7 @@ const lastAmount = (line: string) => {
   return n.length ? n[n.length - 1]!.value : null;
 };
 
+const TIME = /\b\d{1,2}\s?[:hH]\s?\d{2}(?::\d{2})?\b/g;
 const DATE_RE = /\b(\d{1,2})[/.-](\d{1,2})[/.-](\d{2,4})\b/g;
 function validDate(d: number, m: number, y: number): boolean {
   const yy = y < 100 ? 2000 + y : y;
@@ -302,8 +303,8 @@ export function checkFinancialText(text: string): FinanceReport {
       }
     }
     // Ligne d'article : du texte puis au moins trois nombres ; on cherche quantité × prix (− remise) = montant.
-    // Les dates sont retirées avant (« 12/12/2026 » n'est pas une quantité).
-    const clean = src.replace(DATE_RE, " ").replace(PHONE, " ");
+    // Les dates sont retirées avant (« 12/12/2026 » n'est pas une quantité), les heures aussi.
+    const clean = src.replace(DATE_RE, " ").replace(TIME, " ").replace(PHONE, " ");
     const nums = numbersOf(clean);
     if (nums.length < 3 || !/\p{L}{3,}/u.test(clean)) return;
     const amount = nums[nums.length - 1]!;
@@ -323,12 +324,15 @@ export function checkFinancialText(text: string): FinanceReport {
       return;
     }
     // Même ligne avec les caractères confondus remplacés : cohérente ? On le propose, sans rien changer.
-    const fixedLine = clean
-      .split(/(\s+)/)
-      .map((t) => confusableNumber(t) ?? t)
-      .join("");
-    const fixedMatch = fixedLine !== clean ? matchLine(fixedLine, numbersOf(fixedLine)) : null;
-    if (fixedMatch) {
+    const tokens = clean.split(/(\s+)/);
+    // Un scan perd aussi la virgule : « 235 » pour « 2,35 ». Un seul nombre à la fois.
+    const fixedLine = [
+      tokens.map((t) => confusableNumber(t) ?? t).join(""),
+      ...tokens.flatMap((t, i) =>
+        /^\d{3,7}$/.test(t) ? [tokens.with(i, `${t.slice(0, -2)},${t.slice(-2)}`).join("")] : [],
+      ),
+    ].find((l) => l !== clean && matchLine(l, numbersOf(l)));
+    if (fixedLine) {
       findings.push({
         kind: "ligne",
         status: "a_verifier",
@@ -430,10 +434,23 @@ export function checkFinancialText(text: string): FinanceReport {
           },
     );
   }
+  // Ticket de caisse : les montants rangés par taux sont souvent TTC. Admis si, réunis, ils font bien le total TTC.
+  const bases = vat.flatMap((v) => (v.base ? [v.base] : []));
+  const withTax =
+    ttcV !== null &&
+    bases.length === vat.length &&
+    bases.length > 0 &&
+    close(
+      bases.reduce((s, b) => s.plus(b), toDecimal(0)),
+      ttcV,
+    );
   for (const v of vat) {
     const base = v.base ?? (vat.length === 1 ? htV : null);
     if (!base) continue;
-    const expected = base.times(v.rate).dividedBy(100).toDecimalPlaces(2);
+    const expected = base
+      .times(v.rate)
+      .dividedBy(withTax ? toDecimal(v.rate).plus(100) : 100)
+      .toDecimalPlaces(2);
     findings.push(
       close(expected, v.amount, toDecimal("0.02"))
         ? {
@@ -441,7 +458,7 @@ export function checkFinancialText(text: string): FinanceReport {
             status: "ok",
             line: v.line,
             source: v.source,
-            message: `TVA ${String(v.rate).replace(".", ",")} % = base × taux`,
+            message: `TVA ${String(v.rate).replace(".", ",")} % = base × taux${withTax ? " (base TTC)" : ""}`,
           }
         : {
             kind: "tva",

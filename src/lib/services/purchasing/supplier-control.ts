@@ -23,6 +23,7 @@ import {
   labelSimilarity,
   matchDocument,
   normalizeLabel,
+  overchargedHt,
   type DocumentLine,
   type DocumentMatch,
   type ExpectedLine,
@@ -1032,6 +1033,11 @@ export interface SupplierGap {
   summary: string;
   gapCount: number;
   impactHt: Money;
+  /**
+   * Montant facturé en trop, ligne à ligne : un manque de 15 € n'efface pas un surcoût de 9 € (C03-172). Le bon de livraison
+   * vaut 0 dès que la facture est comparée : c'est elle qui fait foi, le même surcoût ne compte pas deux fois (C03-173).
+   */
+  overchargedHt: Money;
 }
 
 /**
@@ -1092,6 +1098,7 @@ export async function supplierGaps(
       supplierName: r.supplierName,
     };
     const bl = await deliveryNoteControlUnchecked(ctx, o, dbx, { scans, expected });
+    const billed = o.status === "received" ? invoices.get(o.id)!.match : null;
     if (bl.match && bl.match.status === "ecart" && (!o.supplierGapsAckAt || bl.scan!.createdAt > o.supplierGapsAckAt))
       out.push({
         ...base,
@@ -1100,6 +1107,7 @@ export async function supplierGaps(
         summary: gapSummary(bl.match),
         gapCount: bl.match.gapCount,
         impactHt: bl.match.impactHt,
+        overchargedHt: billed ? Money.zero() : overchargedHt(bl.match),
       });
     if (o.status === "received" && !o.supplierGapsAckAt) {
       const pl = invoices.get(o.id)!;
@@ -1111,6 +1119,7 @@ export async function supplierGaps(
           summary: `Facture ${pl.invoice!.number ?? ""} : ${gapSummary(pl.match)}`.replace(/\s+/g, " "),
           gapCount: pl.match.gapCount,
           impactHt: pl.match.impactHt,
+          overchargedHt: overchargedHt(pl.match),
         });
     }
   }

@@ -155,6 +155,7 @@ async function counts(organizationId: string, program: Program, today: string, c
           adjustments: sql<number>`coalesce(sum(${le.visits}) filter (where ${le.kind} = 'ajustement'), 0)::int`,
           consumed: sql<number>`coalesce(-sum(${le.visits}) filter (where ${le.kind} = 'recompense'), 0)::int`,
           rewards: sql<number>`count(*) filter (where ${le.kind} = 'recompense')::int`,
+          before: sql<number>`coalesce(sum(${le.visits}) filter (where (${le.createdAt} at time zone 'Europe/Paris')::date < ${program.startsOn}::date), 0)::int`,
         })
         .from(le)
         .innerJoin(c, eq(c.id, le.customerId))
@@ -173,7 +174,10 @@ async function counts(organizationId: string, program: Program, today: string, c
     if (v.customerId) m.set(v.customerId, { visits: v.n, adjustments: 0, consumed: 0, rewards: 0 });
   for (const e of events) {
     const x = m.get(e.customerId) ?? { visits: 0, adjustments: 0, consumed: 0, rewards: 0 };
-    m.set(e.customerId, { ...x, adjustments: e.adjustments, consumed: e.consumed, rewards: e.rewards });
+    // Date de départ avancée (« nouvelle saison ») : les visites d'avant ne comptent plus, mais les récompenses déjà
+    // remises avec elles restaient à rembourser, et le client repartait avec une dette invisible (C04-156).
+    const debt = Math.max(0, -e.before);
+    m.set(e.customerId, { ...x, adjustments: e.adjustments, consumed: e.consumed - debt, rewards: e.rewards });
   }
   return m;
 }
@@ -522,7 +526,8 @@ export async function adjustLoyaltyChecked(
     };
     if (deja) return loyaltyState(x, p.visitsPerReward);
     const next = { ...x, adjustments: x.adjustments + v.visits };
-    if (next.visits + next.adjustments - next.consumed < 0)
+    // Seul un retrait est refusé : un tampon ajouté à un solde négatif (venue corrigée après une récompense) passe.
+    if (v.visits < 0 && next.visits + next.adjustments - next.consumed < 0)
       throw new LoyaltyError("Le solde de visites ne peut pas devenir négatif.");
     await tx.insert(schema.loyaltyEvents).values(saisie);
     await writeAudit(tx, {

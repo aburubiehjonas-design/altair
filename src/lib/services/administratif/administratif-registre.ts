@@ -119,7 +119,10 @@ export async function safetyRegister(
   return {
     entries: shown,
     due,
-    devices,
+    // « Zone 2 » avant « Zone 10 », comme on les compte en faisant le tour du restaurant (C06-122).
+    devices: devices.sort(
+      (a, b) => a.kind.localeCompare(b.kind) || a.location.localeCompare(b.location, "fr", { numeric: true }),
+    ),
     accidents,
     duerpBefore: await duerpBeforeAccident(ctx, establishmentId, accidents, today, dbx),
   };
@@ -749,8 +752,8 @@ export async function safetyRegisterPdf(
             columns: [
               { label: "Type", width: 1.4 },
               { label: "Emplacement", width: 2 },
-              { label: "Précision", width: 2 },
-              { label: "Installé le", width: 0.9 },
+              { label: "Précision", width: 1.7 },
+              { label: "Installé le", width: 1.2 },
             ],
             rows: r.devices.map((d) => [
               deviceLabel(d.kind),

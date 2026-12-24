@@ -277,11 +277,13 @@ const NAMED: Record<string, RegExp> = {
  */
 const LISTED = Object.values(NAMED)
   .map((r) => r.source.replaceAll("\\b", ""))
-  .join("|");
+  .join("|")
+  // « sans blé ni gluten » : la céréale fait partie de la liste, sans citer l'allergène à elle seule (C01-194).
+  .concat("|ble|froment|seigle|orge|avoine|epeautre");
 const FALSE_NAMES: readonly [RegExp, string][] = [
   [
     new RegExp(
-      `\\bsans (?:traces? d(?:e |'))?(?:${LISTED})\\b(?:(?: ni | et | ou |, )(?:sans )?(?:${LISTED})\\b)*`,
+      `(?:\\bsans (?:aucune? )?|\\b0 ?% (?:de )?)(?:traces? d(?:e |'))?(?:${LISTED})\\b(?:(?: ni | et | ou |, )(?:sans )?(?:aucune? )?(?:${LISTED})\\b)*`,
       "g",
     ),
     " ",

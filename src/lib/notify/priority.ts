@@ -68,7 +68,7 @@ export const NIGHT_TO = 7;
 export const NIGHT_PREF = "nuit";
 
 /** Notifications qui sonnent aussi la nuit : urgence réelle, sécurité du compte, ou heure choisie par la personne. */
-const NIGHT_OK = new Set([
+export const NIGHT_OK = new Set([
   "temperature_hors_plage",
   "temperature_produit_non_conforme",
   "refroidissement_non_conforme",
@@ -218,6 +218,10 @@ export function nightDeferral(kind: string, now: Date): Date | null {
   const got = Number(parisClock.format(at).slice(0, 2));
   return new Date(at.getTime() + (NIGHT_TO - got) * 3600_000);
 }
+
+/** Envoi automatique décidé à cette heure : 7 h la nuit, ou null pour tout de suite. Coupé pour les tests, lancés à toute heure. */
+export const untilMorning = (kind: string, now: Date): Date | null =>
+  process.env.ALTAIR_PUSH_NIGHT === "off" ? null : nightDeferral(kind, now);
 
 /** Rappels qui donnent la liste complète de ce qui reste à faire : le nouveau prend la place du précédent (et sonne). */
 export const FULL_LIST: ReadonlySet<string> = new Set(["haccp_en_retard", "ecart_en_retard"]);

@@ -46,7 +46,9 @@ export async function depositAction(_p: FormState, f: FormData): Promise<FormSta
           title: str(f, "title"),
           issuedOn: str(f, "issuedOn"),
           expiresOn: str(f, "expiresOn"),
-          mode: mode === "ajouter" || mode === "remplacer" ? mode : null,
+          // « remplacer:<document> » : la pièce peut en avoir plusieurs, la personne dit lequel.
+          mode: mode === "ajouter" ? mode : mode.startsWith("remplacer") ? "remplacer" : null,
+          replaceId: mode.split(":")[1] || null,
         },
         { fileName: file.name, bytes: new Uint8Array(await file.arrayBuffer()) },
       );

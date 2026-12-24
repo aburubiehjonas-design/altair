@@ -297,12 +297,17 @@ export async function loadDuerpTemplate(ctx: AccessContext, establishmentId: str
   });
 }
 
+/**
+ * Unité à modifier, verrouillée : un risque ajouté pendant que quelqu'un retire l'unité restait actif dans une unité
+ * retirée, compté et rappelé sans être visible nulle part (C06-121).
+ */
 async function loadUnit(ctx: AccessContext, id: string, dbx: DB) {
   if (!isUuid(id)) throw new PermissionDeniedError("establishment");
   const [u] = await dbx
     .select()
     .from(U)
-    .where(and(eq(U.id, id), eq(U.organizationId, ctx.organizationId)));
+    .where(and(eq(U.id, id), eq(U.organizationId, ctx.organizationId)))
+    .for("no key update");
   if (!u) throw new ComplianceError("Unité de travail introuvable.", { code: "introuvable" });
   await requireEstablishment(ctx, u.establishmentId, dbx);
   if (u.archivedAt) throw new ComplianceError("Unité de travail supprimée.");
@@ -515,7 +520,8 @@ export async function restoreDuerpRisk(ctx: AccessContext, id: string, dbx: DB =
       .select({ establishmentId: R.establishmentId, hazard: R.hazard, situation: R.situation, unitGone: U.archivedAt })
       .from(R)
       .innerJoin(U, eq(U.id, R.unitId))
-      .where(and(eq(R.id, id), eq(R.organizationId, ctx.organizationId)));
+      .where(and(eq(R.id, id), eq(R.organizationId, ctx.organizationId)))
+      .for("no key update", { of: U });
     if (!r) throw new ComplianceError("Risque introuvable.", { code: "introuvable" });
     await requireEstablishment(ctx, r.establishmentId, tx);
     if (r.unitGone) throw new ComplianceError("Remettez d'abord l'unité de travail de ce risque.");

@@ -11,7 +11,12 @@ import { shrinkInputPhoto } from "@/lib/web/shrink-photo";
 import { MAX_PAGES, reunirPhotos } from "@/lib/web/photos-pdf";
 import { depositAction, readDocumentAction } from "./actions";
 
-type Piece = { code: string; label: string; many: boolean; has: boolean };
+type Piece = {
+  code: string;
+  label: string;
+  many: boolean;
+  docs: { id: string; label: string }[];
+};
 const isPhoto = (f: File) => f.type.startsWith("image/");
 const EMPTY = { issuedOn: "", expiresOn: "" };
 
@@ -324,12 +329,12 @@ export function DepositForm({
                 <Input id="d-title" name="title" maxLength={120} placeholder="Contrat d'entretien, courrier…" />
               </div>
             )}
-            {chosen?.has && (
+            {chosen?.docs.length === 1 && (
               <fieldset key={chosen.code} className="text-sm sm:col-span-2">
                 <legend className="mb-1.5 text-meta font-medium">Un fichier existe déjà</legend>
                 <div className="flex flex-wrap gap-4">
                   {[
-                    { v: "remplacer", l: "Le remplacer (l'ancien est gardé)" },
+                    { v: `remplacer:${chosen.docs[0]!.id}`, l: "Le remplacer (l'ancien est gardé)" },
                     { v: "ajouter", l: "Ajouter à côté" },
                   ].map((o) => (
                     <label key={o.v} className="flex min-h-11 items-center gap-2">
@@ -337,13 +342,28 @@ export function DepositForm({
                         type="radio"
                         name="mode"
                         value={o.v}
-                        defaultChecked={(chosen.many ? "ajouter" : "remplacer") === o.v}
+                        defaultChecked={chosen.many === (o.v === "ajouter")}
                       />
                       {o.l}
                     </label>
                   ))}
                 </div>
               </fieldset>
+            )}
+            {chosen && chosen.docs.length > 1 && (
+              // Rien n'est remplacé sans avoir dit lequel : la responsabilité civile prenait la place de la multirisque.
+              <div className="sm:col-span-2">
+                <Label htmlFor="d-mode">{chosen.docs.length} fichiers existent déjà</Label>
+                <Select key={chosen.code} id="d-mode" name="mode" defaultValue="ajouter">
+                  <option value="ajouter">Ajouter à côté</option>
+                  {chosen.docs.map((d) => (
+                    <option key={d.id} value={`remplacer:${d.id}`}>
+                      Remplacer « {d.label} »
+                    </option>
+                  ))}
+                </Select>
+                <p className="mt-1 text-xs text-muted">Un fichier remplacé est gardé dans les anciennes versions.</p>
+              </div>
             )}
           </div>
           <button type="submit" disabled={pending || merging} className={buttonClass() + " mt-4 h-11"}>
