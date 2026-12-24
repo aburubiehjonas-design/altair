@@ -171,7 +171,7 @@
 - [x] Audit 360°, chantier 16, notifications, tour 21 (v0.1249) : commande récurrente signalée à un autre responsable si son créateur est en congé.
 - [x] Audit 360°, chantier 16, notifications, tour 22 (v0.1294) : e-mails d'avis client et d'avis de paiement gardés pour 7 h.
 - [x] Audit 360°, chantier 16, notifications, tour 23 (v0.1271) : relance de signature sur le téléphone aussi, « au Bistrot » dans les alertes de livraison.
-- [x] Audit 360°, chantier 16, notifications, tour 24 (v0.1296) : règles automatiques calmes pendant un congé, document renvoyé à signer dit sur le téléphone.
+- [x] Audit 360°, chantier 16, notifications, tour 24 (v0.1296) : document renvoyé à signer dit sur le téléphone, demande expirée éteinte.
 - [x] Audit 360°, chantier 16, notifications, tour 25 (v0.1301) : demandes des salariés calmes pendant un congé, un seul rappel de pointage pour un responsable en retard.
 - [x] Notifications, lot 2 (v0.935) : un téléphone rattaché à toutes les sociétés de la personne, alerte ouverte dans la bonne société (migration 0311, K-901).
 - [x] IA.LTAIR, assistant de direction (v0.913, chantier 15 de l'audit 360°) : questions, comptes rendus, points anormaux, pistes de rentabilité, historique privé ; ciel 3D allégé.
