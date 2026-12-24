@@ -224,6 +224,9 @@ describe("cloche et liste", () => {
   it("compte « Mon planning » seul : la page équivalente de Mon espace", () => {
     expect(planningOnlyPath("/mon-planning/absences")).toBe("/mon-planning/absences");
     expect(planningOnlyPath("/notifications/preferences")).toBe("/mon-planning/notifications/reglages");
+    expect(planningOnlyPath("/profil")).toBe("/mon-planning/compte");
+    expect(planningOnlyPath("/profil/appareils")).toBe("/mon-planning/compte/appareils");
+    expect(planningOnlyPath("/aide")).toBe("/mon-planning/aide");
     expect(planningOnlyPath("/haccp")).toBeNull();
   });
 });
