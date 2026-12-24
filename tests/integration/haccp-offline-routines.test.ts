@@ -5,12 +5,14 @@ import { createCompany, createEstablishment } from "@/lib/services/account/struc
 import {
   listCleaningRecords,
   recordCleaning,
+  recordOilCheck,
   saveChecklistTemplate,
   saveCleaningTask,
   saveZone,
   submitChecklist,
   listChecklistTemplates,
 } from "@/lib/services/haccp/haccp-routines";
+import { saveEquipment } from "@/lib/services/haccp/haccp";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 let A: Awaited<ReturnType<typeof makeTenant>>, B: Awaited<ReturnType<typeof makeTenant>>;
@@ -150,5 +152,39 @@ describe("Nettoyage et listes saisis sans réseau (H-12)", () => {
     expect(ca!.title).toContain("Portes");
     const same = { ...input, labels: ["Portes", "Gaz"] };
     expect((await submitChecklist(A.ctx, same, db, {}, now)).answers[1]!.label).toBe("Gaz");
+  });
+  it("C01-088 : poste ou liste retirés après la saisie sans réseau, huile sans action : enregistrés quand même", async () => {
+    const mark = (n: number) => ({
+      at: "2026-12-14T13:00:00.000Z",
+      clientRef: `66666666-6666-4666-8666-66666666666${n}`,
+    });
+    const zone = await saveZone(A.ctx, null, { establishmentId: est, name: "Cave" });
+    const task = async (name: string) =>
+      (await saveCleaningTask(A.ctx, null, { zoneId: zone.id, name, frequency: "jour" })).id;
+    const [sol, mur] = [await task("Sol"), await task("Mur")];
+    const at = (t: string) => ({ archivedAt: new Date(t) });
+    await db.update(schema.cleaningTasks).set(at("2026-12-13T10:00:00Z")).where(eq(schema.cleaningTasks.id, mur));
+    const both = { establishmentId: est, taskIds: [sol, mur] };
+    expect(await recordCleaning(A.ctx, { ...both, offline: mark(1) }, db, {}, now)).toBe(1);
+    await expect(recordCleaning(A.ctx, both, db, {}, now)).rejects.toThrow(/archivé/);
+    await saveChecklistTemplate(A.ctx, null, { establishmentId: est, name: "Retirée", items: ["Gaz"] });
+    const t = (await listChecklistTemplates(A.ctx, est)).find((x) => x.template.name === "Retirée")!.template.id;
+    await db
+      .update(schema.checklistTemplates)
+      .set(at("2026-12-14T14:00:00Z"))
+      .where(eq(schema.checklistTemplates.id, t));
+    const run = { templateId: t, answers: [{ answer: "oui" as const }] };
+    expect((await submitChecklist(A.ctx, { ...run, offline: mark(2) }, db, {}, now)).templateId).toBe(t);
+    await expect(submitChecklist(A.ctx, run, db, {}, now)).rejects.toThrow(/archivée/);
+    const fryer = (
+      await saveEquipment(A.ctx, null, { establishmentId: est, name: "Friteuse", kind: "friteuse", tempTracked: false })
+    ).id;
+    const oil = { establishmentId: est, equipmentId: fryer, kind: "controle" as const, temperature: "200" };
+    const kept = await recordOilCheck(A.ctx, { ...oil, offline: mark(3) }, db, now);
+    expect(kept).toMatchObject({
+      conform: false,
+      correctiveAction: "Action non indiquée : à préciser (saisi sans réseau)",
+    });
+    await expect(recordOilCheck(A.ctx, oil, db, now)).rejects.toThrow(/action corrective/);
   });
 });

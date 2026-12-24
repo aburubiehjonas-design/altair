@@ -34,7 +34,7 @@ import {
 } from "@/lib/haccp/rules";
 import { toDecimal, type Period } from "@/lib/finance";
 import { writeAudit } from "@/lib/services/core/audit";
-import { correctiveTextProblem } from "@/lib/haccp/corrective-text";
+import { activeAt, correctiveTextProblem, offlineCorrectiveText } from "@/lib/haccp/corrective-text";
 import { proofPhoto } from "@/lib/services/haccp/photo-proof";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { closeForCancelledSourceTx, openCorrectiveActionTx } from "@/lib/services/haccp/haccp-corrective";
@@ -402,9 +402,29 @@ export async function recordTemperatures(
       ),
     );
   const byId = new Map(eqs.map((e) => [e.id, e]));
+  // C01-088 : tournée faite sans réseau. Un seul équipement retiré entre-temps faisait refuser les vingt relevés. Les bons
+  // sont enregistrés, les autres restent sur l'appareil avec leur motif.
+  const refused: { clientRef: string; reason: string }[] = [];
+  if (readAt) {
+    filled = filled.filter((e) => {
+      const q = byId.get(e.equipmentId);
+      let reason: string | null = null;
+      if (!q || q.establishmentId !== data.establishmentId || !activeAt(q.archivedAt, readAt))
+        reason = `« ${q?.establishmentId === data.establishmentId ? q.name : "Équipement"} » n'est plus suivi`;
+      else
+        try {
+          parseTemperature(e.temperature);
+        } catch (err) {
+          reason = `${q.name} : ${(err as TemperatureInputError).message}`;
+        }
+      if (reason) refused.push({ clientRef: e.clientRef!, reason });
+      return !reason;
+    });
+    if (!filled.length) throw new HaccpError(`${refused[0]!.reason}.`, { code: "introuvable" });
+  }
   const rows = filled.map((e) => {
     const q = byId.get(e.equipmentId);
-    if (!q || q.establishmentId !== data.establishmentId || q.archivedAt)
+    if (!q || q.establishmentId !== data.establishmentId || !activeAt(q.archivedAt, readAt))
       throw new HaccpError("Un équipement est introuvable ou archivé : rechargez la page.", { code: "introuvable" });
     let t: string;
     try {
@@ -413,12 +433,12 @@ export async function recordTemperatures(
       throw new HaccpError(`${q.name} : ${(err as TemperatureInputError).message}`);
     }
     const conform = isConform(t, q.tempMin, q.tempMax);
-    if (!conform && !e.correctiveAction)
+    if (!conform && !readAt && !e.correctiveAction)
       throw new HaccpError(
         `${q.name} : température hors plage, indiquez l'action corrective (ex. porte fermée, produits déplacés, technicien appelé).`,
       );
     // HX-01 : « ok », « rien » ou « vu » ne disent pas ce qui a été fait.
-    if (!conform && correctiveTextProblem(e.correctiveAction))
+    if (!conform && !readAt && correctiveTextProblem(e.correctiveAction))
       throw new HaccpError(`${q.name} : ${correctiveTextProblem(e.correctiveAction)}`);
     return {
       organizationId: ctx.organizationId,
@@ -428,7 +448,7 @@ export async function recordTemperatures(
       tempMin: q.tempMin,
       tempMax: q.tempMax,
       conform,
-      correctiveAction: conform ? null : e.correctiveAction,
+      correctiveAction: conform ? null : readAt ? offlineCorrectiveText(e.correctiveAction) : e.correctiveAction,
       comment: e.comment,
       recordedBy: ctx.userId,
       clientRef: e.clientRef ?? null,
@@ -498,6 +518,7 @@ export async function recordTemperatures(
       count: inserted.length,
       nonConform: inserted.filter((r) => !r.conform).length,
       ...(duplicates ? { duplicates } : {}),
+      ...(refused.length ? { refused } : {}),
     };
   });
 }

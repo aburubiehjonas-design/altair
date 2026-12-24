@@ -13,7 +13,7 @@ import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { HaccpError } from "@/lib/haccp/errors";
-import { correctiveTextProblem } from "@/lib/haccp/corrective-text";
+import { correctiveTextProblem, offlineCorrectiveText } from "@/lib/haccp/corrective-text";
 import { openRecordedNcTx } from "@/lib/services/haccp/haccp-corrective";
 import { parseTemperature } from "@/lib/haccp/rules";
 import {
@@ -459,12 +459,14 @@ export async function finishCooling(
       throw new HaccpError("Heure de fin avant la dernière mesure : vérifiez l'heure de l'appareil.");
     const curve = [...curveOf(r, pts), { at: endAt, temp: t, kind: "fin" as const }];
     const a = analyseCooling(curve, { targetTemp: r.targetTemp, maxMinutes: r.maxMinutes, finished: true });
-    const action = input.correctiveAction?.trim() || null;
+    const typed = input.correctiveAction?.trim() || null;
+    // C01-088 : fin mesurée sans réseau, jamais refusée une fois l'équipe partie.
+    const action = input.offline && !a.conform ? offlineCorrectiveText(typed) : typed;
     if (!a.conform && !action)
       throw new HaccpError(
         `Non conforme (${a.problems.join(", ")}) : indiquez l'action corrective (produit jeté, consommé immédiatement…).`,
       );
-    if (!a.conform && correctiveTextProblem(action))
+    if (!a.conform && !input.offline && correctiveTextProblem(action))
       throw new HaccpError(`Action corrective : ${correctiveTextProblem(action)}`);
     const comment =
       [r.comment, input.comment?.trim(), input.offline ? `fin ${OFFLINE_NOTE}` : null].filter(Boolean).join(" · ") ||
