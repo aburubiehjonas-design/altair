@@ -115,4 +115,40 @@ describe("Reliquat et demande d'avoir", () => {
       [],
     );
   });
+
+  it("hausse d'un petit prix : l'avoir garde le montant exact au lieu de 0 € (C03-138)", async () => {
+    const frs = (await createSupplier(A.ctx, { name: "Emballages Imaginaires" })).id;
+    const gobelet = (await createProduct(A.ctx, { name: "Gobelet carton", unit: "pièce", category: "food" })).id;
+    const { id } = await createOrder(A.ctx, { establishmentId: est, supplierId: frs, expectedDate: T });
+    await saveOrderDraft(A.ctx, id, {
+      expectedDate: T,
+      lines: [{ itemId: gobelet, amount: "5000", unitPriceHt: "0.021" }],
+    });
+    await sendOrder(A.ctx, id);
+    const [l] = await db.select().from(schema.purchaseOrderLines).where(eq(schema.purchaseOrderLines.orderId, id));
+    await receiveOrder(A.ctx, id, {
+      receivedDate: T,
+      lines: [{ lineId: l!.id, receivedQuantity: "5000", receivedUnitPriceHt: "0.021" }],
+    });
+    await db.insert(schema.pennylaneRecords).values({
+      organizationId: A.ctx.organizationId,
+      establishmentId: est,
+      kind: "supplier_invoice",
+      externalId: "2",
+      number: "PF-2",
+      date: T,
+      amount: "120",
+      thirdParty: "EMBALLAGES IMAGINAIRES",
+      lines: [{ label: "Gobelet carton", quantity: "5000", unit: "pièce", unitPriceHt: "0.024", lineHt: "120" }],
+      raw: {},
+    } as never);
+    const [g] = (await suggestionsFromOrder(A.ctx, id))!.suggestions;
+    expect([g!.reason, g!.quantity, g!.unitPriceHt, g!.expectedUnitPriceHt, g!.deliveredUnitPriceHt]).toEqual([
+      "erreur_prix",
+      "5000",
+      "0.003",
+      "0.021",
+      "0.024",
+    ]);
+  });
 });
