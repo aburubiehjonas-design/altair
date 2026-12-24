@@ -129,7 +129,21 @@ export function fromGoogleHours(regularHours: unknown): WeekHours {
   for (const p of arr(obj(regularHours).periods)) {
     const d = str(p.openDay) as Day;
     if (!DAYS.includes(d)) continue;
-    w[d].push({ open: toHm(p.openTime), close: toHm(p.closeTime) });
+    const open = toHm(p.openTime),
+      close = toHm(p.closeTime);
+    const last = DAYS.indexOf(str(p.closeDay) as Day);
+    const span = last < 0 ? 0 : (last - DAYS.indexOf(d) + 7) % 7;
+    if (span < 1 || (span === 1 && close <= open)) {
+      w[d].push({ open, close });
+      continue;
+    }
+    // Plus de 24 h d'affilée (ex. lundi 8 h à mercredi 20 h) : une plage par jour, sinon les jours suivants seraient effacés.
+    w[d].push({ open, close: "00:00" });
+    for (let i = 1; i <= span; i++) {
+      const end = i === span ? close : "00:00";
+      const nothing = i === span && num(obj(p.closeTime).hours) !== 24 && close === "00:00";
+      if (!nothing) w[DAYS[(DAYS.indexOf(d) + i) % 7]!].push({ open: "00:00", close: end });
+    }
   }
   for (const d of DAYS) w[d].sort((a, b) => a.open.localeCompare(b.open));
   return w;
@@ -516,7 +530,10 @@ export function mapAttributeValues(o: Record<string, unknown>): AttributeValues 
   return out;
 }
 
-const attrKey = (v: AttributeValue) => JSON.stringify(Array.isArray(v) ? [...v].sort() : (v ?? null));
+/** Valeur vide (« », liste sans choix) = non renseigné ; l'ordre d'une liste ne compte pas. */
+const attrKey = (v: AttributeValue) =>
+  JSON.stringify(Array.isArray(v) ? (v.length ? [...v].sort() : null) : v === "" ? null : (v ?? null));
+export const sameAttribute = (a: AttributeValue, b: AttributeValue) => attrKey(a) === attrKey(b);
 
 /** Corps et masque : seulement les attributs modifiés ; un attribut vidé est dans le masque sans valeur (= retiré). */
 export function buildAttributesPatch(
@@ -530,6 +547,8 @@ export function buildAttributesPatch(
   for (const [name, raw] of Object.entries(next)) {
     const d = byName.get(name);
     if (!d) throw new GoogleError("Attribut inconnu pour cette fiche.");
+    // Inchangé : jamais contrôlé ni renvoyé, même si Google garde une valeur qu'ALTAIR n'accepterait pas (http://, choix retiré).
+    if (sameAttribute(raw, current[name] ?? null)) continue;
     let v: AttributeValue = raw;
     if (d.type === "URL" && Array.isArray(v)) {
       v = clean(v);
@@ -540,11 +559,13 @@ export function buildAttributesPatch(
     if (d.type === "ENUM" && typeof v === "string" && v && !d.options.some((o) => o.value === v))
       throw new GoogleError(`${d.label} : valeur inconnue.`);
     if (d.type === "REPEATED_ENUM" && Array.isArray(v)) {
-      if (v.some((x) => !d.options.some((o) => o.value === x))) throw new GoogleError(`${d.label} : valeur inconnue.`);
+      const known = Array.isArray(current[name]) ? (current[name] as string[]) : [];
+      if (v.some((x) => !d.options.some((o) => o.value === x) && !known.includes(x)))
+        throw new GoogleError(`${d.label} : valeur inconnue.`);
       v = [...new Set(v)].sort();
     }
     if (v === "") v = null;
-    if (attrKey(v) === attrKey(current[name] ?? null)) continue;
+    if (sameAttribute(v, current[name] ?? null)) continue;
     mask.push(name);
     if (v === null) continue;
     if (d.type === "BOOL") attributes.push({ name, values: [v === true] });

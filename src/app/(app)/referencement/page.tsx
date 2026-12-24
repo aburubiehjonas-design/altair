@@ -465,7 +465,7 @@ export default async function SeoPage({
                           <ExternalLink className="h-3.5 w-3.5" aria-hidden />
                         </a>
                         <span className="flex flex-wrap gap-1.5">
-                          <Badge tone={cost.tone} title={d.costNote}>
+                          <Badge tone={cost.tone} title={d.costNote} className="whitespace-normal!">
                             {cost.label}
                           </Badge>
                           <Badge tone={st.tone}>{st.label}</Badge>

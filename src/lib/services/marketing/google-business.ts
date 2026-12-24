@@ -370,14 +370,17 @@ export async function syncGoogleReviews(
     let insights = prevCfg.insights ?? null,
       insightsError = prevCfg.insightsError ?? null;
     // Relue aussi tout de suite si la fiche gardée date d'avant le lien d'avis (v0.303) ou les liens de la fiche (v0.430).
+    let insightsRefresh = prevCfg.insightsRefresh === true;
     if (
       !insights ||
+      insightsRefresh ||
       now.getTime() - Date.parse(insights.fetchedAt) > INSIGHTS_INTERVAL_MS ||
       (insights.info && (insights.info.reviewUri === undefined || insights.info.links === undefined))
     ) {
       try {
         insights = await fetchInsights(token, location, todayParis(now), now, f, prevCfg.insights ?? null);
         insightsError = null;
+        insightsRefresh = false;
       } catch (e) {
         insightsError = safeError(e);
       }
@@ -563,6 +566,7 @@ export async function syncGoogleReviews(
             lastSync: result,
             insights,
             insightsError,
+            insightsRefresh,
             backfillToken,
             backfillDone,
             backfillError,

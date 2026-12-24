@@ -8,7 +8,6 @@
  * Droits : lecture « recipes.view » ; écriture « recipes.manage » réservée aux membres sans restriction d'établissement.
  * Les montants de vente ne sont renvoyés qu'avec « sales.view » (le chef voit libellés et quantités, pas le CA).
  */
-import { isCalendarDay } from "@/lib/format/date-heure";
 import { typedNumber } from "@/lib/format/nombre-saisi";
 import { pluriel } from "@/lib/format/pluriel";
 import { and, asc, eq, gte, inArray, isNotNull, lte, max, sql } from "drizzle-orm";
@@ -36,10 +35,12 @@ import { requireEstablishment } from "@/lib/services/core/scope";
 import { recipeGraphMaps } from "@/lib/services/purchasing/recipes";
 import { DomainError } from "@/lib/errors";
 import { matchSoldProductsByName, type NameMatch } from "@/lib/finance/sales-name-match";
+import { isCalendarDay } from "@/lib/format/date-heure";
 
 export class SalesRecipeError extends DomainError {}
 
 const isUuid = (v: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
+const isoDate = (v: string) => isCalendarDay(v);
 
 function assertOrgWide(ctx: AccessContext) {
   assertPermission(ctx, "recipes.manage");
@@ -325,7 +326,7 @@ export async function listSoldProducts(
 ) {
   assertPermission(ctx, "recipes.view");
   for (const id of establishmentIds) await requireEstablishment(ctx, id, dbx);
-  if (!isCalendarDay(period.from) || !isCalendarDay(period.to)) throw new SalesRecipeError("Période invalide.");
+  if (!isoDate(period.from) || !isoDate(period.to)) throw new SalesRecipeError("Période invalide.");
   const showAmounts = hasPermission(ctx, "sales.view");
   const r = await computeTheoreticalUnchecked(ctx, establishmentIds, period.from, period.to, dbx);
   const mapByKey = new Map(r.mappings.map((m) => [m.matchKey, m]));

@@ -82,7 +82,7 @@ export default async function PlatformAccountsPage({
           ) : null}
         </EmptyState>
       ) : (
-        <Card className="p-0 sm:p-0">
+        <Card className="p-0!">
           <ul className="divide-y divide-border text-sm" data-comptes-plateforme>
             {r.items.map((a) => (
               <li

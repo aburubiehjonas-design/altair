@@ -1,4 +1,21 @@
 "use client";
+import type { KeyboardEvent } from "react";
+
+/**
+ * Touche « Suivant » (Entrée) du clavier : passe au champ visible suivant de la saisie (températures et actions correctives).
+ * Sans cela, elle envoyait le formulaire : la tournée partait avec un seul relevé (appli HACCP, tour 10). Sur le dernier
+ * champ, Entrée enregistre comme avant.
+ */
+export function champSuivant(e: KeyboardEvent<HTMLInputElement>) {
+  if (e.key !== "Enter" || e.nativeEvent.isComposing) return;
+  const ici = e.currentTarget;
+  const suivant = Array.from(
+    ici.form?.querySelectorAll<HTMLInputElement>("[data-temp-input], [data-temp-suite]") ?? [],
+  ).find((c) => ici.compareDocumentPosition(c) & Node.DOCUMENT_POSITION_FOLLOWING && c.offsetParent !== null);
+  if (!suivant) return;
+  e.preventDefault();
+  suivant.focus();
+}
 
 /**
  * Champ de température utilisable au clavier numérique de l'iPhone, qui n'a pas de touche « − » (v0.244).
@@ -54,6 +71,7 @@ export function TemperatureInput({
         required={required}
         value={`${neg ? "−" : ""}${digits}`}
         placeholder={placeholder}
+        onKeyDown={champSuivant}
         onChange={(e) => {
           const next = typedTemperature(e.target.value, { neg, digits }, defaultNeg);
           onChange(next.neg, next.digits);

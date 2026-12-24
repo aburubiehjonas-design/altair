@@ -1,3 +1,4 @@
+import { PHONE_ROWS } from "@/components/ui/phone-cards";
 import { InvoiceLink } from "@/components/purchasing/invoice-link";
 import { isCentralPurchasing } from "@/lib/purchasing/central";
 import { PhoneTable } from "@/components/ui/phone-table";
@@ -439,7 +440,7 @@ export default async function ResultPage({
           <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Tableau (défilement horizontal)">
             {/* Tour 17 (v0.881) : au téléphone, une carte par poste (la colonne Statut était hors de l'écran). */}
             <table
-              className={`${tableClass} max-md:block max-md:w-full max-md:[&_tbody]:block max-md:[&_tbody_tr]:block max-md:[&_tbody_tr]:border-b max-md:[&_tbody_tr]:border-border max-md:[&_tbody_tr]:py-2 max-md:[&_td]:flex max-md:[&_td:first-child]:block max-md:[&_td:first-child]:pl-0 max-md:[&_td]:justify-between max-md:[&_td]:gap-3 max-md:[&_td]:border-0 max-md:[&_td]:py-0.5 max-md:[&_td[data-label]]:before:shrink-0 max-md:[&_td[data-label]]:before:text-muted max-md:[&_td[data-label]]:before:font-normal max-md:[&_td[data-label]]:before:content-[attr(data-label)] max-md:[&_thead]:sr-only`}
+              className={`${tableClass} ${PHONE_ROWS} max-md:[&_td:first-child]:block max-md:[&_td:first-child]:pl-0`}
             >
               <thead>
                 <tr>

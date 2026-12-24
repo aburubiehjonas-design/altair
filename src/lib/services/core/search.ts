@@ -44,6 +44,14 @@ const HACCP_KIND_WORDS: readonly (readonly [string, string])[] = [
   ["cellule de refroidissement", "cellule"],
   ["maintien au chaud", "maintien_chaud"],
 ];
+/** État d'un bon de commande, en un mot. */
+const ORDER_STATE: Record<string, string> = {
+  draft: "brouillon",
+  sent: "envoyée",
+  confirmed: "confirmée",
+  received: "reçue",
+  cancelled: "annulée",
+};
 const frDate = (iso: string) => iso.split("-").reverse().join("/");
 /** Motif ILIKE sûr : %, _ et \ sont échappés. */
 export const likePattern = (term: string) => `%${term.replace(/[%_\\]/g, (x) => `\\${x}`)}%`;
@@ -357,6 +365,52 @@ export async function globalSearch(
               .filter(Boolean)
               .join(" · "),
             href: `/achats/factures/${x.id}`,
+          })),
+        })),
+    );
+  }
+
+  if (can("purchases.view")) {
+    // Bons de commande par numéro (BC-2026-0012), bon de livraison ou fournisseur, les plus récents d'abord.
+    const O = schema.purchaseOrders,
+      S = schema.suppliers;
+    tasks.push(
+      dbx
+        .select({
+          id: O.id,
+          number: O.number,
+          expected: O.expectedDate,
+          status: O.status,
+          cancelledAt: O.cancelledAt,
+          ht: O.totalHt,
+          supplier: S.name,
+        })
+        .from(O)
+        .innerJoin(S, eq(S.id, O.supplierId))
+        .where(
+          and(
+            eq(O.organizationId, org),
+            estIn(O.establishmentId),
+            contientMots([O.number, O.deliveryNoteNumber, S.name], q),
+          ),
+        )
+        .orderBy(desc(O.expectedDate), desc(O.id))
+        .limit(SEARCH_LIMIT)
+        .then((rows) => ({
+          key: "commandes",
+          label: "Commandes fournisseurs",
+          items: rows.map((x) => ({
+            id: x.id,
+            title: x.number ? `Commande ${x.number}` : `Commande ${x.supplier}`,
+            detail: [
+              x.number ? x.supplier : "",
+              x.cancelledAt ? "annulée" : ORDER_STATE[x.status],
+              `livraison ${frDate(x.expected)}`,
+              `${formatEUR(Money.of(x.ht))} HT`,
+            ]
+              .filter(Boolean)
+              .join(" · "),
+            href: `/achats/commandes/${x.id}`,
           })),
         })),
     );

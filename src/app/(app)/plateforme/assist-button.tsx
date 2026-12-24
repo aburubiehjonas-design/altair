@@ -36,7 +36,7 @@ export function AssistButton({
       triggerLabel={iconOnly ? `Se connecter en tant que ${who}` : undefined}
       trigger={
         <>
-          <LogIn className="h-4 w-4" aria-hidden />
+          <LogIn className="h-4 w-4 shrink-0" aria-hidden />
           {!iconOnly && "Se connecter"}
         </>
       }
