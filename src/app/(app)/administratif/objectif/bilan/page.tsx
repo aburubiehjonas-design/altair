@@ -220,8 +220,6 @@ export default async function BilanPage({
               <p className="mt-3 text-sm text-muted">
                 {r.previousGrowth !== null &&
                   `${signedPercent(r.previousGrowth)} de ventes sur ${monthName(shiftMonth(month, -1))}. `}
-                {r.previousFrom &&
-                  `Ventes ${ofMonth(shiftMonth(month, -1))} importées à partir du ${dayLabel(r.previousFrom)} : pas de comparaison. `}
                 {goalNext === null
                   ? `L'objectif ${ofMonth(next)} reste à fixer.`
                   : r.nextGrowth === null

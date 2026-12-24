@@ -479,8 +479,6 @@ export async function weekReview(
 }
 export type WeekReview = Awaited<ReturnType<typeof weekReview>>;
 
-/** Écart toléré, en jours de vente, entre deux mois que l'on compare. */
-const SAME_DAYS = 4;
 /** Ventes TTC des mêmes jours un an avant : ventes importées, sinon l'historique mensuel importé ; null si incomplet. */
 async function yearBefore(ctx: AccessContext, est: Est, month: string, until: string, soldDays: number, dbx: DB) {
   const back = shiftMonth(month, -12);
@@ -488,7 +486,7 @@ async function yearBefore(ctx: AccessContext, est: Est, month: string, until: st
   const to = until >= monthPeriod(month).to ? end : [`${back}-${until.slice(8)}`, end].sort()[0]!;
   const rows = await dailySales(ctx, est.id, `${back}-01`, to, dbx);
   // Un mois à moitié importé ferait croire à une forte hausse : il faut presque autant de jours de vente.
-  if (rows.length && rows.length + SAME_DAYS >= soldDays) return total(rows, "ttc").toFixed(2);
+  if (rows.length && rows.length + 4 >= soldDays) return total(rows, "ttc").toFixed(2);
   if (to !== end) return null;
   const H = schema.salesMonthHistory;
   const [h] = await dbx
@@ -638,11 +636,6 @@ export async function monthReview(
       until: t.sales !== null && through! < monthPeriod(x.month).to ? through : null,
     };
   });
-  // Premier mois d'import commencé en cours de route : le comparer au mois entier annoncerait une fausse hausse.
-  const firstSale = sales.reduce<string | null>((a, x) => (a === null || x.date < a ? x.date : a), null);
-  const previousSold = data[1]!.days.filter((d) => d.sales !== null).length;
-  const previousFrom =
-    firstSale && firstSale.startsWith(months[1]!) && previousSold + SAME_DAYS < sold ? firstSale : null;
   return {
     establishment: est.name,
     month,
@@ -661,9 +654,7 @@ export async function monthReview(
     weeks,
     insights: sold ? monthInsights({ totals, average, goalAverage, goalCovers, weeks }) : [],
     history,
-    previousGrowth: until === p.to && !previousFrom ? growth(totals.sales, history[1]!.sales) : null,
-    /** Premier jour de vente du mois d'avant quand il est trop incomplet pour être comparé. */
-    previousFrom,
+    previousGrowth: until === p.to ? growth(totals.sales, history[1]!.sales) : null,
     nextGrowth: until === p.to ? growth(history[3]!.goal, totals.sales) : null,
     categories: cats,
     team,

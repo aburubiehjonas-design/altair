@@ -99,21 +99,6 @@ export default async function ControlePage({
   const here = `/administratif/controles/${control.code}`;
   // La période est déjà dans query() (sauf la période par défaut, que le dossier reprend) : un seul « p » (AD-04).
   const file = (list: string[]) => `/administratif/controles/dossier?${query({ pieces: list })}&c=${control.code}`;
-  const choice = (x: PieceView) => (
-    <label key={x.code} className="flex min-h-11 items-center gap-3 text-sm lg:min-h-8">
-      <input
-        type="checkbox"
-        name="pieces"
-        value={x.code}
-        defaultChecked={codes.includes(x.code)}
-        className="h-5 w-5 shrink-0"
-      />
-      <span className="min-w-0">
-        {x.label}
-        {!x.available && <span className="text-muted"> (aucun fichier)</span>}
-      </span>
-    </label>
-  );
   const families = [...new Set([...b.pieces, ...b.others].map((x) => x.family))];
   return (
     <AdminShell
@@ -170,11 +155,6 @@ export default async function ControlePage({
               {families.map((f) => {
                 const list = [...b.pieces, ...b.others].filter((x) => x.family === f);
                 const ready = list.filter((x) => x.available).length;
-                // Longue famille (documents ajoutés à la main) : les pièces déjà cochées restent toujours en vue.
-                const long = list.length > FAMILY_FIRST + 3;
-                const first = new Set(list.slice(0, FAMILY_FIRST).map((x) => x.code));
-                const shown = long ? list.filter((x) => first.has(x.code) || codes.includes(x.code)) : list;
-                const more = list.filter((x) => !shown.includes(x));
                 return (
                   <fieldset key={f} className="mb-4 break-inside-avoid max-sm:mb-2" data-family={f}>
                     <legend className="mb-1 text-sm font-semibold max-sm:sr-only">{familyLabel(f)}</legend>
@@ -184,15 +164,21 @@ export default async function ControlePage({
                       open={list.some((x) => codes.includes(x.code))}
                     >
                       <div>
-                        {shown.map(choice)}
-                        {more.length > 0 && (
-                          <details data-more-pieces>
-                            <summary className="flex min-h-11 cursor-pointer items-center text-sm font-semibold text-accent">
-                              Voir les autres ({more.length})
-                            </summary>
-                            {more.map(choice)}
-                          </details>
-                        )}
+                        {list.map((x) => (
+                          <label key={x.code} className="flex min-h-11 items-center gap-3 text-sm lg:min-h-8">
+                            <input
+                              type="checkbox"
+                              name="pieces"
+                              value={x.code}
+                              defaultChecked={codes.includes(x.code)}
+                              className="h-5 w-5 shrink-0"
+                            />
+                            <span className="min-w-0">
+                              {x.label}
+                              {!x.available && <span className="text-muted"> (aucun fichier)</span>}
+                            </span>
+                          </label>
+                        ))}
                       </div>
                     </PhoneFold>
                   </fieldset>
