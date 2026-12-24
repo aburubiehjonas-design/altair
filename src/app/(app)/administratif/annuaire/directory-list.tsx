@@ -7,6 +7,7 @@ import type { ContactLead, DirectoryContact, LinkedContact } from "@/lib/service
 import { pluriel } from "@/lib/format/pluriel";
 import { Card, CardTitle, Input, buttonClass } from "@/components/ui/primitives";
 import { cn } from "@/components/ui/cn";
+import { useLoadedAt } from "@/components/ui/opened-since";
 import { ContactDialog, EMPTY_CONTACT, type ContactDraft } from "./contact-dialog";
 
 const plain = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
@@ -69,6 +70,7 @@ export function DirectoryList({
 }) {
   const [filter, setFilter] = useState("tous");
   const [q, setQ] = useState("");
+  const loadedAt = useLoadedAt(contacts);
   const [draft, setDraft] = useState<ContactDraft | null>(null);
   const suppliers = linked.filter((l) => l.source === "Achats").length;
   const rows = useMemo<Row[]>(
@@ -323,6 +325,7 @@ export function DirectoryList({
         <ContactDialog
           key={draft.id ?? draft.name}
           draft={draft}
+          loadedAt={loadedAt}
           establishmentId={establishmentId}
           onClose={() => setDraft(null)}
         />
