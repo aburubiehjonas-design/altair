@@ -27,7 +27,7 @@ import {
   sql,
 } from "drizzle-orm";
 import { z } from "zod";
-import { trouveMots } from "@/lib/format/sans-accent";
+import { chiffresTelephone, trouveMots } from "@/lib/format/sans-accent";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, canReadPayroll, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { encryptionAvailable, open, seal } from "@/lib/auth/secret-box";
@@ -1390,6 +1390,8 @@ export async function listEmployees(
     .orderBy(desc(schema.employeeContracts.startDate));
   const t = today();
   const q = f.q?.trim().toLowerCase();
+  // « 06 12 34 56 78 » retrouve le salarié qui appelle ; quatre chiffres au moins, comme pour les clients.
+  const phone = chiffresTelephone(q ?? "");
   // Mêmes masques que la fiche (getEmployee) : la liste ne transporte jamais ce que la personne ne peut pas ouvrir.
   const canSeePay = canReadPayroll(ctx),
     civil = seesCivilStatus(ctx),
@@ -1421,9 +1423,10 @@ export async function listEmployees(
         (!f.kind || r.contract?.kind === f.kind) &&
         (!q ||
           trouveMots(
-            `${r.employee.firstName} ${r.employee.lastName} ${r.employee.birthName} ${r.employee.registryNumber}`,
+            `${r.employee.firstName} ${r.employee.lastName} ${r.employee.birthName} ${r.employee.registryNumber} ${r.employee.email ?? ""}`,
             q,
-          )),
+          ) ||
+          (phone.length >= 4 && (r.employee.phone ?? "").replace(/\D/g, "").includes(phone))),
     );
 }
 
