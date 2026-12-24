@@ -16,6 +16,7 @@ import { writeAudit } from "@/lib/services/core/audit";
 import { dejaSaisi, unSeulGeste } from "@/lib/services/core/double-geste";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { dispatchNotification, membersWith } from "@/lib/services/core/notification-center";
+import { assertPeriodOpen, closedMonthsIn, monthBounds, monthLabel } from "@/lib/services/finance/period-guard";
 import { DomainError } from "@/lib/errors";
 
 export class PayrollDeductionError extends DomainError {}
@@ -30,6 +31,25 @@ async function myEmployee(ctx: AccessContext, dbx: DB) {
     .orderBy(sql`${schema.employees.archivedAt} IS NULL DESC`, desc(schema.employees.createdAt));
   return rows[0] ?? null;
 }
+/**
+ * Mois verrouillé (C02-053) : le montant est déjà parti chez la comptable, il ne change plus sans déverrouiller.
+ * `monthTo` null = ligne qui court « jusqu'à nouvel ordre ».
+ */
+const assertMonthsOpen = (
+  dbx: Pick<DB, "select">,
+  r: { organizationId: string; establishmentId: string; monthFrom: string; monthTo: string | null },
+) =>
+  assertPeriodOpen(
+    dbx,
+    r.organizationId,
+    r.establishmentId,
+    { from: `${r.monthFrom}-01`, to: r.monthTo ? monthBounds(r.monthTo).to : "9999-12-31" },
+    (m) => new PayrollDeductionError(m),
+  );
+const nextMonth = (month: string) => {
+  const [y, m] = month.split("-").map(Number) as [number, number];
+  return m === 12 ? `${y + 1}-01` : `${y}-${String(m + 1).padStart(2, "0")}`;
+};
 const isUuid = (v: string) => z.string().uuid().safeParse(v).success;
 const month = z.string().regex(/^(19|20|21)\d{2}-(0[1-9]|1[0-2])$/, "Mois au format AAAA-MM");
 const amount = z
@@ -64,6 +84,8 @@ export const deductionSchema = z
     amount,
     creditor: optText(160),
     note: optText(500),
+    /** Acompte déjà remis : date du versement. Vide : accordé, à verser depuis RH › Acomptes. */
+    paidOn: optText(10).refine((v) => v === null || isCalendarDay(v), "Date de versement invalide"),
   })
   .superRefine((d, ctx) => {
     if (d.kind === "saisie" && !d.creditor)
@@ -79,6 +101,7 @@ export const deductionSchema = z
     ...d,
     monthTo: d.kind === "acompte" ? d.monthFrom : d.monthTo,
     creditor: d.kind === "acompte" ? null : d.creditor,
+    paidOn: d.kind === "acompte" ? d.paidOn : null,
   }));
 
 export const advanceRequestSchema = z.object({ month, amount, note: optText(500) });
@@ -99,6 +122,7 @@ export async function createDeduction(ctx: AccessContext, input: z.input<typeof 
       ),
     );
   if (!emp) throw new PayrollDeductionError("Salarié introuvable dans cet établissement.", { code: "introuvable" });
+  await assertMonthsOpen(dbx, { ...d, organizationId: ctx.organizationId });
   return dbx.transaction(async (tx) => {
     const saisie = { organizationId: ctx.organizationId, ...d, status: "accepte", createdBy: ctx.userId };
     const deja = await dejaSaisi(tx, schema.payrollDeductions, `retenue:${d.employeeId}`, saisie);
@@ -109,6 +133,7 @@ export async function createDeduction(ctx: AccessContext, input: z.input<typeof 
         ...saisie,
         decidedBy: ctx.userId,
         decidedAt: new Date(),
+        paidBy: d.paidOn ? ctx.userId : null,
       })
       .returning();
     await writeAudit(tx, {
@@ -133,6 +158,11 @@ export async function requestAdvance(
   const me = await myEmployee(ctx, dbx);
   if (!me || me.archivedAt) throw new PayrollDeductionError("Votre compte n'est relié à aucune fiche salarié.");
   const v = advanceRequestSchema.parse(input);
+  const { from, to } = monthBounds(v.month);
+  if ((await closedMonthsIn(dbx, ctx.organizationId, me.establishmentId, from, to)).length)
+    throw new PayrollDeductionError(
+      `La paie de ${monthLabel(v.month).toLowerCase()} est déjà terminée : choisissez le mois suivant.`,
+    );
   return dbx.transaction(async (tx) => {
     await unSeulGeste(tx, `retenue:${me.id}`);
     const open = await tx
@@ -214,6 +244,7 @@ export async function decideAdvance(
     .where(and(eq(T.id, id), eq(T.organizationId, ctx.organizationId)));
   if (!r) throw new PayrollDeductionError("Demande introuvable.", { code: "introuvable" });
   await requireEstablishment(ctx, r.establishmentId, dbx);
+  if (accept) await assertMonthsOpen(dbx, r);
   await dbx.transaction(async (tx) => {
     const decisionNote = note?.trim().slice(0, 200) || null;
     const [done] = await tx
@@ -247,6 +278,46 @@ export async function decideAdvance(
   });
 }
 
+/**
+ * Arrête une saisie après un dernier mois retenu (C02-052) : mainlevée, dette soldée, ou montant qui change (on arrête puis
+ * on ajoute la nouvelle). Sans ce geste, seul « Supprimer » existait et il effaçait aussi les mois déjà retenus.
+ */
+export async function endDeduction(ctx: AccessContext, id: string, lastMonth: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "team.sensitive");
+  if (!isUuid(id)) throw new PayrollDeductionError("Saisie introuvable.", { code: "introuvable" });
+  const last = month.parse(lastMonth);
+  const T = schema.payrollDeductions;
+  const [seen] = await dbx
+    .select()
+    .from(T)
+    .where(and(eq(T.id, id), eq(T.organizationId, ctx.organizationId)));
+  if (!seen || seen.kind !== "saisie") throw new PayrollDeductionError("Saisie introuvable.", { code: "introuvable" });
+  await requireEstablishment(ctx, seen.establishmentId, dbx);
+  await dbx.transaction(async (tx) => {
+    const [r] = await tx.select().from(T).where(eq(T.id, id)).for("update");
+    if (!r) throw new PayrollDeductionError("Saisie introuvable.", { code: "introuvable" });
+    if (last < r.monthFrom)
+      throw new PayrollDeductionError(
+        "Le dernier mois retenu précède le début de la saisie. Pour retirer une ligne saisie par erreur : « Supprimer ».",
+      );
+    if (r.monthTo && last >= r.monthTo)
+      throw new PayrollDeductionError(`Cette saisie s'arrête déjà en ${monthLabel(r.monthTo).toLowerCase()}.`);
+    // Seuls les mois retirés changent : arrêter après un mois verrouillé reste possible.
+    await assertMonthsOpen(tx, { ...r, monthFrom: nextMonth(last) });
+    await tx.update(T).set({ monthTo: last }).where(eq(T.id, id));
+    await writeAudit(tx, {
+      organizationId: ctx.organizationId,
+      userId: ctx.userId,
+      action: "payroll.saisie.end",
+      entityType: "employee",
+      entityId: r.employeeId,
+      establishmentId: r.establishmentId,
+      before: { id, monthTo: r.monthTo },
+      after: { id, monthTo: last },
+    });
+  });
+}
+
 export async function deleteDeduction(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "team.sensitive");
   if (!isUuid(id)) throw new PayrollDeductionError("Ligne introuvable.", { code: "introuvable" });
@@ -257,6 +328,7 @@ export async function deleteDeduction(ctx: AccessContext, id: string, dbx: DB = 
     .where(and(eq(T.id, id), eq(T.organizationId, ctx.organizationId)));
   if (!r) throw new PayrollDeductionError("Ligne introuvable.", { code: "introuvable" });
   await requireEstablishment(ctx, r.establishmentId, dbx);
+  if (r.status === "accepte") await assertMonthsOpen(dbx, r);
   await dbx.transaction(async (tx) => {
     await tx.delete(T).where(eq(T.id, id));
     await writeAudit(tx, {

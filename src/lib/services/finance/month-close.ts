@@ -255,7 +255,35 @@ async function buildVariables(ctx: AccessContext, establishmentId: string, month
     .select()
     .from(E)
     .where(and(eq(E.organizationId, ctx.organizationId), eq(E.establishmentId, establishmentId)));
-  const ids = [...new Set([...staff.map((e) => e.id), ...p.rows.map((r) => r.employee.id)])];
+  // Montants du mois rattachés à cet établissement : acomptes et saisies acceptés, primes datées du mois.
+  const B = schema.payrollBonuses;
+  const [ded, bonuses] = sensitive
+    ? await Promise.all([
+        monthDeductions(ctx, [establishmentId], month, dbx),
+        dbx
+          .select()
+          .from(B)
+          .where(
+            and(
+              eq(B.organizationId, ctx.organizationId),
+              eq(B.establishmentId, establishmentId),
+              gte(B.date, first),
+              lte(B.date, last),
+            ),
+          ),
+      ])
+    : [new Map<string, { acompte: bigint; saisie: bigint }>(), []];
+  // Un salarié muté depuis, sans heure ici ce mois-là, garde sa prime ou son acompte dans cet export (C02-054) : ces
+  // montants ne sont lus que par l'établissement où ils sont rattachés, ils disparaissaient de la paie.
+  const known = new Set([...staff.map((e) => e.id), ...p.rows.map((r) => r.employee.id)]);
+  const movedIds = [...new Set([...ded.keys(), ...bonuses.map((b) => b.employeeId)])].filter((id) => !known.has(id));
+  const moved = movedIds.length
+    ? await dbx
+        .select()
+        .from(E)
+        .where(and(eq(E.organizationId, ctx.organizationId), inArray(E.id, movedIds)))
+    : [];
+  const ids = [...known, ...moved.map((e) => e.id)];
   const contracts = ids.length
     ? await dbx
         .select()
@@ -265,27 +293,11 @@ async function buildVariables(ctx: AccessContext, establishmentId: string, month
     : [];
   const byEmp = (id: string) => contracts.filter((c) => c.employeeId === id);
 
-  // Montants : acomptes et saisies acceptés du mois, primes datées du mois, transport et mutuelle en cours dans le mois.
-  const ded = sensitive
-    ? await monthDeductions(ctx, [establishmentId], month, dbx)
-    : new Map<string, { acompte: bigint; saisie: bigint }>();
-  const B = schema.payrollBonuses,
-    T = schema.employeeTransportAllowances,
+  const T = schema.employeeTransportAllowances,
     H = schema.employeeHealthCoverages;
-  const [bonuses, transports, health] =
+  const [transports, health] =
     sensitive && ids.length
       ? await Promise.all([
-          dbx
-            .select()
-            .from(B)
-            .where(
-              and(
-                eq(B.organizationId, ctx.organizationId),
-                eq(B.establishmentId, establishmentId),
-                gte(B.date, first),
-                lte(B.date, last),
-              ),
-            ),
           dbx
             .select()
             .from(T)
@@ -310,7 +322,7 @@ async function buildVariables(ctx: AccessContext, establishmentId: string, month
             )
             .orderBy(asc(H.startDate)),
         ])
-      : [[], [], []];
+      : [[], []];
 
   // Navigo et transports (audit RH 20/12) : montant calculé à partir des seuls titres vérifiés, rattaché à l'établissement
   // du salarié (un seul remboursement s'il travaille ailleurs).
@@ -341,7 +353,8 @@ async function buildVariables(ctx: AccessContext, establishmentId: string, month
     withoutHours: { id: string; name: string }[] = [],
     idle: { id: string; name: string }[] = [];
   for (const id of ids) {
-    const emp = staff.find((e) => e.id === id);
+    const away = moved.find((e) => e.id === id);
+    const emp = staff.find((e) => e.id === id) ?? away;
     const r = payroll.get(id);
     const own = byEmp(id);
     const mv = movements(own, first, last);
@@ -351,7 +364,9 @@ async function buildVariables(ctx: AccessContext, establishmentId: string, month
     const due = ded.get(id);
     const d = due && left ? { ...due, saisie: 0n } : due;
     const myBonuses = bonuses.filter((b) => b.employeeId === id);
-    const myTransport = transports.filter((t) => t.employeeId === id);
+    // Comme les titres vérifiés : un seul remboursement, par l'établissement de rattachement (C02-055). Un salarié prêté
+    // l'avait dans l'export des deux restaurants.
+    const myTransport = homeIds.includes(id) ? transports.filter((t) => t.employeeId === id) : [];
     const myHealth = health.filter((h) => h.employeeId === id).at(-1);
     const myPass = passText.get(id);
     const hasMoney = Boolean(d?.acompte || d?.saisie || myBonuses.length || myPass?.text);
@@ -360,7 +375,7 @@ async function buildVariables(ctx: AccessContext, establishmentId: string, month
     // ligne et il est signalé, au lieu de disparaître du fichier).
     const underContract = Boolean(current && current.kind !== "dirigeant");
     if (!r && !mv.entry && !mv.exit && !mv.amendments.length && !hasMoney && !underContract) continue;
-    if (!r && underContract && emp && !emp.archivedAt) idle.push({ id, name: fullName(emp) });
+    if (!r && underContract && emp && !away && !emp.archivedAt) idle.push({ id, name: fullName(emp) });
     const name = r?.employee.name ?? (emp ? fullName(emp) : "Salarié");
     const team = r?.employee.team ?? emp?.team ?? "";
     const absences = r
