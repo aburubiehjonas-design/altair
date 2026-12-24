@@ -31,7 +31,7 @@ import {
   type ValuationMethod,
 } from "@/lib/finance";
 import { writeAudit } from "@/lib/services/core/audit";
-import { requireEstablishment } from "@/lib/services/core/scope";
+import { requireAllEstablishments, requireEstablishment } from "@/lib/services/core/scope";
 import { PURCHASE_UNITS } from "@/lib/services/purchasing/purchases";
 import { lastPricesUnchecked, type PriceSource } from "@/lib/services/purchasing/stock";
 import { getValuationMethod, stockLotsUnchecked } from "@/lib/services/purchasing/valuation";
@@ -506,6 +506,7 @@ export async function setProductArchived(ctx: AccessContext, id: string, archive
 export async function deleteProduct(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "purchases.manage");
   if (!isUuid(id)) throw new ProductError("Produit introuvable.", { code: "introuvable" });
+  await requireAllEstablishments(ctx, dbx);
   return dbx.transaction(async (tx) => {
     const now = new Date();
     const [item] = await tx

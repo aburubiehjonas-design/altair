@@ -27,6 +27,8 @@ import {
 import { listEstablishments } from "@/lib/services/account/structure";
 import { rhWatch } from "@/lib/services/team/rh-overview";
 import { monthAlreadySent } from "@/lib/services/finance/month-close";
+import { controlsIn } from "@/lib/haccp/now";
+import { serviceDay } from "@/lib/haccp/service-time";
 import { haccpNow } from "@/lib/services/haccp/haccp-now";
 import { receptionsByDate } from "@/lib/services/purchasing/order-catalog";
 import { pendingApprovals } from "@/lib/services/purchasing/purchase-budgets";
@@ -52,7 +54,7 @@ export interface HomeTodo {
   covered: TodoModule[];
   failed: TodoModule[];
   /** Contrôles HACCP du jour : faits, restants, en retard ; null si illisible, undefined sans droit ou restaurant fermé. */
-  haccp?: { done: number; left: number; late: number } | null;
+  haccp?: { done: number; left: number; late: number; /** Service de la veille (avant 4 h). */ eve: boolean } | null;
 }
 
 export async function homeTodo(
@@ -83,7 +85,8 @@ export async function homeTodo(
       return [];
     }
   };
-  const haccpDay = { done: 0, left: 0, late: 0 };
+  // Avant 4 h, le HACCP est encore dans le service de la veille : l'accueil le dit.
+  const haccpDay = { done: 0, left: 0, late: 0, eve: serviceDay(now) !== today };
   let haccpOpen = false;
 
   if (packs.includes("rh") && can("team.manage")) {
@@ -133,8 +136,8 @@ export async function homeTodo(
           if (r.open) {
             haccpOpen = true;
             haccpDay.done += r.doneToday;
-            haccpDay.left += r.tasks.length;
-            haccpDay.late += r.late;
+            haccpDay.left += controlsIn(r.tasks);
+            haccpDay.late += controlsIn(r.tasks.filter((t) => t.state === "en_retard"));
           }
           return r.open && act
             ? fromHaccpNow(r.tasks, today, { establishment: where(e.name), homeHref: `/haccp?e=${e.id}` }).map((t) =>

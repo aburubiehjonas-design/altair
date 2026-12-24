@@ -461,7 +461,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           <main
             id="contenu"
             tabIndex={-1}
-            className="mx-auto w-full max-w-[1600px] flex-1 px-4 py-5 outline-none max-lg:has-[[data-cart-banner]]:pb-24 lg:px-8 lg:py-7"
+            className="mx-auto w-full max-w-[1600px] flex-1 px-4 py-5 outline-none max-lg:has-[[data-cart-banner]]:pb-32 lg:px-8 lg:py-7"
           >
             <Suspense fallback={null}>
               <DayWatch />

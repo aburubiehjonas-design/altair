@@ -1,5 +1,6 @@
 # Feuille de route
 
+**24/12/2026 (v0.968)** : cybersécurité, tour 2 : une personne limitée à un restaurant ne change ni ne supprime plus ce qui sert à tous les restaurants du compte.
 **24/12/2026 (v0.955)** : Achats (audit 360°, tours 2 et 3) : tableaux lisibles au téléphone sans glisser, historique des prix par 30 avec recherche, comparatif entier sur tablette ; commandes groupées, transferts, pertes et brouillons sans erreur de quantité ni de référence.
 **24/12/2026 (v0.962)** : AltairPDF, contre-audit de l'éditeur : champs sur plusieurs lignes lisibles, image retirée effacée même quand les pages la partagent, lecture juste au téléphone.
 
@@ -12,7 +13,7 @@
 **24/12/2026 (v0.946)** : Marketing, audit 360° (chantier 04), tour 4 : demandes de groupe des clients dans Groupes, chiffres de fidélité justes.
 
 **23/12/2026 (v0.950)** : site public (audit 360°, chantier 09, tour 1) : page Administratif, captures refaites, démonstration et pages légales plus lisibles, textes faux corrigés.
-**24/12/2026 (v0.972)** : site public (audit 360°, chantier 09, contre-audit en ligne) : pied de page et liste des applications plus courts au téléphone, mots composés jamais coupés.
+**24/12/2026 (v0.984)** : site public (audit 360°, chantier 09, contre-audit en ligne) : pied de page et liste des applications plus courts au téléphone, mots composés jamais coupés.
 **23/12/2026 (v0.930)** : appli Planning (Mon espace) : s'ouvre sans réseau sur le planning gardé, tient en très grand texte.
 **23/12/2026 (v0.924)** : AltairPDF : images, formulaires, notes, annuler et rétablir, PDF vers Excel, lecture d'un PDF ; une ligne corrigée quitte vraiment le fichier.
 **23/12/2026 (v0.920)** : Administration ALTAIR : page Coûts (serveur, domaine, applications, IA), consommation par restaurant, incidents du site gardés un an et signalés dans la cloche.

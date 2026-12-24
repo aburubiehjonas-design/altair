@@ -177,7 +177,7 @@ a.st-store:hover { transform: translateY(-2px); }
 }
 
 /*
- * Téléphone : liste des applications et pied de page plus courts (v0.972). Écrit ici et non en classes Tailwind : celles-ci
+ * Téléphone : liste des applications et pied de page plus courts (v0.984). Écrit ici et non en classes Tailwind : celles-ci
  * partiraient aussi dans la feuille de l'application, dont le poids est plafonné (scripts/budget-poids.mjs).
  */
 @media (width < 40rem) {

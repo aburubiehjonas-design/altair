@@ -3,18 +3,20 @@
 ## V2 · Préparation du restaurant pilote
 
 - [x] Audit 360°, chantier 06 Sécurité (v0.961) : registre de sécurité, moyens de secours, accidents bénins, pannes et entretien dans Administratif.
+- [x] Audit 360°, chantier 13, tour 2 (v0.968) : actions d'écriture rejouées par rôle ; réglages et catalogue communs protégés des personnes limitées à un établissement (C13-015 à C13-017).
 - [x] Audit 360° Achats, tours 2 et 3 (v0.955) : 16 tableaux en cartes au téléphone, listes par 30 ; commande groupée (minimum, références, numéro client), brouillon dont le colis a changé, transferts simultanés, recherche du produit, fournisseur jamais choisi d'avance.
 - [x] Audit 360°, chantier 17, Aide, lot 2 (v0.963) : recherche plus juste, 8 guides ajoutés (contre-audit CA17-01 à 03). Reste : essai par de vrais salariés.
 - [x] Notifications, tour 2 (v0.964) : liens des e-mails dans la bonne société, alerte touchée qui revient sur la page ouverte, service worker exécuté dans un navigateur.
 - [x] Audit 360° HACCP, C01-058 (v0.942) : fausse alerte « relevés incomplets » corrigée, écarts ouverts à tort clos avec l'explication.
 - [x] Audit 360°, chantier 06 Sécurité (v0.943) : contrôles périodiques trop anciens, rappels de sécurité, état du DUERP et lecture au téléphone.
 - [x] Audit 360°, chantier 09, site vitrine, tour 1 (v0.950) : module Administratif présenté, 17 écrans recapturés, typographie, démonstration au téléphone, sommaire des pages légales, œil sur le mot de passe à l'inscription.
-- [x] Audit 360°, chantier 09, site vitrine, contre-audit en ligne (v0.972) : 387 vues sur altair.paris sans défaut ; petits défauts du téléphone corrigés.
+- [x] Audit 360°, chantier 09, site vitrine, contre-audit en ligne (v0.984) : 387 vues sur altair.paris sans défaut ; petits défauts du téléphone corrigés.
 - [x] AltairPDF, audit 360° (v0.903 et v0.924) : caviardage définitif, longs traitements suivis, images, formulaires, notes, PDF vers Excel, lecture, ligne corrigée retirée du fichier. Reste : images d'un objet groupé, photos HEIC et TIFF.
 - [x] AltairPDF, contre-audit de l'éditeur, de « Lire » et de « Diviser » (v0.962) : 8 points corrigés ou expliqués à l'écran (K-924 reste ouvert).
 - [x] Audit 360° chantier 10, vitesse, lot 3 (v0.914) : 11 Ko de JavaScript en moins sur chaque page, fenêtres de recherche et mesures chargées à la demande.
 - [x] Audit 360° chantier 10, vitesse, lot 2 (v0.914) : compteurs du planning gardés en mémoire avec empreinte des lignes, styles qui recalculaient toute la page ; en double rush, 4 % de pages au-dessus de 2 s au lieu de 18 à 21 %.
 - [x] Audit 360° chantier 10, vitesse, lot 1 (v0.914) : Pré-bilan, Bénéfice, Mon argent, Fin de mois, bande d'heures et planning plus rapides, contenu de 292 pages inchangé.
+- [x] Audit 360°, chantier 11, lot 6 (v0.974) : fenêtres et menus ouverts sur 304 pages (petit téléphone, téléphone couché, texte à 200 %) ; panneau des chiffres du planning borné, bulles et menus gardés dans l'écran.
 - [x] Audit 360°, chantier 11, lot 5 (v0.958) : marge des cartes en liste corrigée dans le composant commun, 317 pages mesurées au téléphone et à l'ordinateur.
 - [x] Audit 360°, chantier 11, lots 2 à 4 (v0.928) : 317 adresses × 11 rôles, restaurant vide, 45 pages jamais ouvertes ; refus d'accès expliqué au lieu d'une panne, Masse salariale pour le rôle RH ; saisie faite pendant le chargement gardée ; texte du téléphone à 200 % sans débordement ; bandeau du haut en place au défilement.
 - [x] Audit 360°, chantier 20, correction du contre-audit (v0.918) : trois fuites de « Caviarder » fermées (image, note cachée, calque éteint), contrôle final sur tout le contenu.

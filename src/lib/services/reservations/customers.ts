@@ -8,7 +8,7 @@ import { consentProof } from "@/lib/reservations/consent-proof";
 import { allFor } from "@/lib/db/concurrency";
 import { and, asc, desc, eq, inArray, isNull, ne, or, sql, type SQL } from "drizzle-orm";
 import { z } from "zod";
-import { contient } from "@/lib/db/contient";
+import { contient, contientMots } from "@/lib/db/contient";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { normalizePhone } from "@/lib/reservations/rules";
@@ -180,7 +180,6 @@ export async function listCustomers(
   const c = schema.customers;
   const st = statsQuery(ctx, dbx, opts.today);
   const term = (opts.q ?? "").trim().slice(0, 60);
-  const like = `%${term.replace(/[%_\\]/g, (x) => `\\${x}`)}%`;
   const digits = /^[\d\s.+()-]+$/.test(term) ? term.replace(/\D/g, "").replace(/^0033|^0/, "") : "";
   const conds: (SQL | undefined)[] = [eq(c.organizationId, ctx.organizationId)];
   if (!opts.includeAnonymized) conds.push(isNull(c.anonymizedAt));
@@ -188,9 +187,7 @@ export async function listCustomers(
   if (term.length >= 2)
     conds.push(
       or(
-        contient(c.lastName, like),
-        contient(c.firstName, like),
-        contient(c.email, like),
+        contientMots([c.lastName, c.firstName, c.email], term),
         digits.length >= 2 ? contient(c.phone, `%${digits}%`) : undefined,
       ),
     );

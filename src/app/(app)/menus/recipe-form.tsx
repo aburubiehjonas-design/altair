@@ -2,7 +2,7 @@
 import { typedNumber } from "@/lib/format/nombre-saisi";
 import { OpenedSince } from "@/components/ui/opened-since";
 import { Img } from "@/components/ui/img";
-import { useActionState, useCallback, useMemo, useRef, useState } from "react";
+import { useActionState, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ArrowDown, ArrowUp, ImagePlus, Plus, Trash2 } from "lucide-react";
 import { saveRecipeAction, type StockState } from "../stocks/actions";
 import { Alert, Badge, Button, Input, Label, Select } from "@/components/ui/primitives";
@@ -27,7 +27,9 @@ import { ALLERGENS, allergenLabel, mergeAllergens } from "@/lib/recipes/allergen
 import { useKeptSubmit } from "@/components/ui/kept-submit";
 import { guessRecipeCategoryKey, recipeCategoryIconUrl } from "@/lib/recipes/categories";
 import { shrinkPhoto } from "@/lib/web/shrink-photo";
-import { sansCoupure } from "@/lib/web/coupure-reseau";
+import { isRedirect, sansCoupure } from "@/lib/web/coupure-reseau";
+import { useStored, writeStored } from "@/lib/react/use-stored";
+import { parseRecipeDraft, recipeDraftWorthKeeping, type RecipeDraft } from "@/lib/recipes/recipe-draft";
 
 export type RecipeCategoryOption = { id: string; key: string | null; name: string; icon: string };
 
@@ -93,20 +95,32 @@ export function RecipeForm({
   initial,
   defaultMarginPct,
   categories = [],
+  draftKey = null,
 }: {
   items: RecipeItemOption[];
   subs: SubRecipeOption[];
   initial: RecipeInitial;
   defaultMarginPct: string;
   categories?: RecipeCategoryOption[];
+  /** Création : saisie gardée sur l'appareil sous cette clé jusqu'à l'enregistrement. */
+  draftKey?: string | null;
 }) {
-  const [state, action, pending] = useActionState<StockState, FormData>(
-    sansCoupure(saveRecipeAction, { uneFois: true }),
-    {
-      status: "idle",
-      message: null,
+  const send = useMemo(
+    () => async (prev: StockState, f: FormData) => {
+      try {
+        return await saveRecipeAction(prev, f);
+      } catch (e) {
+        // Redirection : fiche créée, le brouillon n'a plus lieu d'être.
+        if (draftKey && isRedirect(e)) writeStored(draftKey, null);
+        throw e;
+      }
     },
+    [draftKey],
   );
+  const [state, action, pending] = useActionState<StockState, FormData>(sansCoupure(send, { uneFois: true }), {
+    status: "idle",
+    message: null,
+  });
   const actionSubmit = useKeptSubmit(state, action);
   const [head, setHead] = useState({
     name: initial.name,
@@ -291,8 +305,63 @@ export function RecipeForm({
       return n;
     });
 
+  // Brouillon : écrit une demi-seconde après la dernière frappe, relu seulement tant que rien n'est tapé.
+  const snapshot = JSON.stringify({
+    head,
+    lines: lines.map(({ source, quantity, unit, waste }) => ({ source, quantity, unit, waste })),
+    steps,
+    extra,
+  } satisfies RecipeDraft);
+  const [opened] = useState(snapshot);
+  const touched = snapshot !== opened;
+  const stored = useStored(draftKey ?? "altair.fiche");
+  const found =
+    draftKey && !touched
+      ? parseRecipeDraft(stored, Object.keys(head), (s) => itemsById.has(s.slice(5)) || subsById.has(s.slice(7)))
+      : null;
+  useEffect(() => {
+    if (!draftKey || !touched) return;
+    const keep = () =>
+      writeStored(draftKey, recipeDraftWorthKeeping(JSON.parse(snapshot) as RecipeDraft) ? snapshot : null);
+    const t = setTimeout(keep, 500);
+    // Appli mise de côté avant la demi-seconde : écrit tout de suite.
+    window.addEventListener("pagehide", keep);
+    return () => {
+      clearTimeout(t);
+      window.removeEventListener("pagehide", keep);
+    };
+  }, [draftKey, touched, snapshot]);
+
   return (
     <form action={action} onSubmit={actionSubmit} className="space-y-8">
+      {found && (
+        <Alert
+          tone="warning"
+          title={
+            found.head.name?.trim()
+              ? `Fiche commencée sur cet appareil : ${found.head.name.trim()}`
+              : "Une fiche commencée a été retrouvée sur cet appareil"
+          }
+        >
+          <div className="mt-2 flex flex-wrap gap-2" data-recipe-draft>
+            <Button
+              type="button"
+              size="sm"
+              onClick={() => {
+                setHead((h) => ({ ...h, ...found.head }));
+                setLines(found.lines.map((l) => ({ ...l, key: seq++ })));
+                setSteps(found.steps.length ? found.steps : [""]);
+                setExtra(found.extra);
+              }}
+            >
+              Reprendre
+            </Button>
+            <Button type="button" size="sm" variant="ghost" onClick={() => writeStored(draftKey!, null)}>
+              Effacer
+            </Button>
+          </div>
+        </Alert>
+      )}
       {initial.id && <input type="hidden" name="id" value={initial.id} />}
       {initial.id && <OpenedSince />}
       <input type="hidden" name="payload" value={payload} />

@@ -27,6 +27,8 @@
   box-shadow: 0 1px 0 rgb(255 255 255 / 0.22) inset, 0 4px 0 rgb(4 14 36 / 0.75), 0 16px 24px -10px rgb(0 5 20 / 0.8);
   transition: transform 380ms var(--ease-out-soft), border-color 200ms, box-shadow 300ms, background 300ms;
 }
+/* Très petit téléphone : « Modification » tient sur une ligne. */
+@media (max-width: 359px) { .glass { padding-inline: 0.75rem; } .tile { padding-inline: 0.55rem; } }
 .tile:hover { transform: translateY(-4px) translateZ(26px) rotateX(5deg); }
 .tile:active { transform: translateY(2px); }
 .tile:has(:checked) {

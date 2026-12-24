@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
   correspond,
+  documentDemande,
   lieuDemande,
+  momentDemande,
   nonPrisEnCompte,
   produitsVendus,
   salaireDUnePersonne,
@@ -33,6 +35,9 @@ describe("ce que la question précise", () => {
   it("service et lieu ; midi et soir ensemble demandent une comparaison", () => {
     expect(serviceDemande(n("on a fait combien hier soir"))).toBe("soir");
     expect(serviceDemande(n("ventes midi et soir"))).toBeNull();
+    expect(serviceDemande(n("CA de cet après-midi"))).toBeNull();
+    expect(nonPrisEnCompte(n("CA de cet après-midi"), "ca")).toEqual(["après-midi"]);
+    expect(momentDemande(n("qui travaille demain matin"))).toBe("matin");
     expect(lieuDemande(n("couverts en terrasse"))).toBe("terrasse");
     expect(nonPrisEnCompte(n("marge du midi"), "marge")).toEqual(["midi"]);
     expect(nonPrisEnCompte(n("marge de novembre"), "marge")).toEqual([]);
@@ -49,12 +54,15 @@ describe("ce que la question précise", () => {
       "combien gagne mon serveur",
       "Alex gagne combien",
       "le salaire de Camille",
+      "combien coûte Maël",
       "mon chef est payé combien",
     ])
       expect(salaireDUnePersonne(n(q)), q).toBe(true);
     for (const q of [
       "salaires de décembre",
       "combien gagne le restaurant",
+      "combien coûte le beurre",
+      "combien coûte internet",
       "masse salariale du mois",
       "on gagne combien",
     ])
@@ -86,5 +94,19 @@ describe("périodes impossibles", () => {
       "hier",
     ])
       expect(periodeImpossible(n(q), TODAY), q).toBeNull();
+  });
+});
+
+describe("IA.LTAIR : mots cherchés dans les documents", () => {
+  it.each([
+    ["quel document parle de ramonage", ["ramonage"]],
+    ["quels contrats mentionnent la chambre froide", ["chambre", "froide"]],
+    ["cherche préavis dans mes contrats", ["preavis"]],
+    ["dans quel contrat parle-t-on de la franchise", ["franchise"]],
+    ["où est écrit le numéro de police", ["numero", "police"]],
+    ["quels documents sont à renouveler", null],
+    ["quel contrat expire bientôt", null],
+  ])("%s", (q, mots) => {
+    expect(documentDemande(normaliser(q))).toEqual(mots);
   });
 });
