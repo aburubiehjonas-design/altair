@@ -524,7 +524,8 @@ export function readPassText(text: string): {
   coverEnd?: string;
   holder?: string;
 } {
-  const t = text.replace(/\s+/g, " ");
+  // Une attestation tient sur une ou deux pages.
+  const t = text.slice(0, 50_000).replace(/\s+/g, " ").slice(0, 20_000);
   const out: ReturnType<typeof readPassText> = {};
   if (/navigo\s+annuel/i.test(t)) out.kind = "navigo_annuel";
   else if (/navigo\s+semaine/i.test(t)) out.kind = "navigo_semaine";
