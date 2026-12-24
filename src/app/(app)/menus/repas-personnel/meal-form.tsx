@@ -96,8 +96,8 @@ export function MealForm({
           </p>
         )}
       </div>
-      <div className="grid grid-cols-3 gap-3">
-        <div className="col-span-1">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+        <div className="max-sm:col-span-2">
           <Label htmlFor="sm-date">Date</Label>
           <Input id="sm-date" name="mealDate" type="date" defaultValue={today} max={today} className={big} />
         </div>

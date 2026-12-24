@@ -187,13 +187,13 @@ export function CategoriesEditor({
         onChange={(e) => onFile(e.target.files?.[0])}
       />
       <ol
-        className="grid grid-cols-[repeat(auto-fill,minmax(min(11.5rem,100%),1fr))] gap-3"
+        className="grid grid-cols-2 gap-2 sm:grid-cols-[repeat(auto-fill,minmax(12rem,1fr))] sm:gap-3"
         aria-label="Catégories, de gauche à droite"
       >
         {order.map((r, i) => (
           <li
             key={r.family}
-            className="flex flex-col items-center gap-2 rounded-2xl border border-border bg-surface p-3 shadow-xs"
+            className="flex flex-col items-center gap-2 rounded-2xl border border-border bg-surface px-1 py-2 shadow-xs sm:p-3"
             data-category={r.family}
           >
             <div className="flex w-full items-center justify-between">
@@ -257,7 +257,7 @@ export function CategoriesEditor({
                 {r.family} <span className="num text-xs font-normal text-muted">{r.count}</span>
               </p>
             )}
-            <div className="flex flex-wrap items-center justify-center gap-1">
+            <div className="flex flex-wrap items-center justify-center">
               <button
                 type="button"
                 disabled={pending}

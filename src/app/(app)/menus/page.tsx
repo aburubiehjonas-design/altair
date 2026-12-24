@@ -307,7 +307,7 @@ export default async function MenusPage({
           />
         ) : (
           shown.map((g) => (
-            <section key={g.id}>
+            <section key={g.id} className="mt-6 first:mt-0">
               {groupTitle(g)}
               <ul className="grid grid-cols-2 gap-3 md:grid-cols-3">
                 {g.rows.map(({ recipe: r, cost, lines }) => {
