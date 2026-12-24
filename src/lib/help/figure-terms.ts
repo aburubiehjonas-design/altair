@@ -1,3 +1,4 @@
+import { textForFigure } from "./figure-texts";
 import { GLOSSARY } from "./glossary";
 import type { GlossaryTerm } from "./types";
 
@@ -20,3 +21,6 @@ export function termForFigure(label: string): GlossaryTerm | null {
   const slug = RULES.find(([re]) => re.test(label.trim()))?.[1];
   return slug ? (GLOSSARY.find((t) => t.slug === slug) ?? null) : null;
 }
+
+/** « En clair » d'un chiffre : la phrase écrite pour lui, sinon celle du lexique. */
+export const plainFigure = (label: string): string | null => textForFigure(label) ?? termForFigure(label)?.text ?? null;

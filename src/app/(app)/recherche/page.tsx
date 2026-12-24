@@ -11,6 +11,8 @@ import { viewOf } from "@/lib/modules/packs";
 import { isCentralPurchasing } from "@/lib/purchasing/central";
 import { openSearchGroups } from "@/lib/search/visible";
 import { searchPages } from "@/lib/search/pages";
+import { isQuestion } from "@/lib/search/phrase";
+import { peutDemander } from "@/lib/ialtair/droits";
 import { helpGroup } from "@/lib/help";
 import { guidesOf } from "@/lib/help/access";
 import { searchSettings, withSettings } from "@/lib/shell/settings-index";
@@ -67,6 +69,18 @@ export default async function SearchPage({
       ?
     </span>
   );
+  // « Combien j'ai vendu hier ? » : la recherche ouvre une page, IA.LTAIR donne le chiffre.
+  const ask = !family && isQuestion(q) && !s.tablet && peutDemander(s.ctx) && (
+    <p className="mb-3">
+      <Link
+        href={`/ialtair?${new URLSearchParams({ q })}`}
+        className="inline-flex min-h-11 items-center text-sm font-semibold text-accent underline underline-offset-2 sm:min-h-8"
+        data-search-ask
+      >
+        Poser cette question à IA.LTAIR
+      </Link>
+    </p>
+  );
   return (
     <>
       <PageHeader
@@ -109,6 +123,7 @@ export default async function SearchPage({
           </Alert>
         </div>
       )}
+      {ask}
       {q.length < 2 ? (
         <p className="text-sm text-muted">
           Tapez au moins 2 caractères, ou ouvrez un module depuis la page{" "}

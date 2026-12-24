@@ -17,6 +17,7 @@ import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { cashpadOffered, moduleVisible, viewOf } from "@/lib/modules/packs";
 import { getGoogleStatus } from "@/lib/services/marketing/google-business";
+import { googleReadingProblems } from "@/lib/services/marketing/google-fiche";
 import { getMetaStatus } from "@/lib/services/marketing/social";
 import { getMailSettings } from "@/lib/services/core/mail";
 import { getPennylaneSettings } from "@/lib/services/finance/pennylane";
@@ -177,13 +178,22 @@ export default async function ConnectionsPage({
     xhs ? xhsStates(s, ests) : null,
     pennylane ? Promise.all(ests.map((e) => getPennylaneSettings(s.ctx, e.id))) : null,
   ]);
+  // Fiche reliée que Google refuse depuis un jour : jamais « Connecté » dans la liste avec une erreur dans le détail.
+  const unread = gst?.connected
+    ? await googleReadingProblems(
+        s.ctx,
+        gst.establishments.map((e) => e.id),
+      )
+    : [];
   const googleState: State | null = !gst
     ? null
-    : gst.connected
-      ? countState(gst.establishments.filter((e) => e.location).length, gst.establishments.length)
-      : gst.hasToken
-        ? ERROR
-        : TO_LINK;
+    : unread.length
+      ? ERROR
+      : gst.connected
+        ? countState(gst.establishments.filter((e) => e.location).length, gst.establishments.length)
+        : gst.hasToken
+          ? ERROR
+          : TO_LINK;
   const metaState = metas ? countState(metas.filter((m) => m.state === "connected").length, metas.length) : null;
   const clubState = clubs ? countState(clubs.filter((c) => c.conn.connected).length, clubs.length) : null;
   const mailState: State | null = !mail
