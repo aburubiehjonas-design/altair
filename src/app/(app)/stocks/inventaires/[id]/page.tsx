@@ -1,5 +1,5 @@
+import { AskForm } from "@/components/ui/ask-form";
 import { unitCount } from "@/lib/format/quantite";
-import { FormPending } from "@/components/ui/form-pending";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -127,13 +127,17 @@ export default async function InventoryPage({
           ) : (
             <CountForm id={inv.id} rows={rows} zones={zones} />
           )}
-          <form action={deleteDraftAction} className="mt-6 border-t border-border pt-4">
-            <FormPending />
+          <AskForm
+            action={deleteDraftAction}
+            confirmLabel="Supprimer"
+            message="Supprimer ce comptage ? Toutes les quantités déjà comptées sont perdues, pour toute l'équipe."
+            className="mt-6 border-t border-border pt-4"
+          >
             <input type="hidden" name="id" value={inv.id} />
             <Button type="submit" variant="ghost" size="sm">
               Supprimer ce brouillon
             </Button>
-          </form>
+          </AskForm>
         </Card>
       ) : (
         <Card>

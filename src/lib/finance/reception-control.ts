@@ -35,6 +35,8 @@ const pct = (gap: D, ref: D) => (ref.isZero() ? null : gap.div(ref).times(100).t
 export function receptionLineControl(input: {
   ordered: DecimalInput;
   received: DecimalInput | null;
+  /** Arrivé plus tard (reliquat) sur la même facture. */
+  receivedLater?: DecimalInput;
   invoiced: DecimalInput | null;
   tolerancePct: DecimalInput | null;
 }): ReceptionLineControl {
@@ -46,9 +48,10 @@ export function receptionLineControl(input: {
 
   const receivedGap = received.minus(ordered);
   const receivedOutside = outside(receivedGap, ordered);
-  const invoicedGap = invoiced === null ? null : invoiced.minus(received);
-  const invoicedNotDelivered = invoiced !== null && received.isZero() && invoiced.gt(0);
-  const invoicedOutside = invoicedGap !== null && (invoicedNotDelivered || outside(invoicedGap, received));
+  const delivered = received.plus(toDecimal(input.receivedLater ?? "0", "quantité reçue en reliquat"));
+  const invoicedGap = invoiced === null ? null : invoiced.minus(delivered);
+  const invoicedNotDelivered = invoiced !== null && delivered.isZero() && invoiced.gt(0);
+  const invoicedOutside = invoicedGap !== null && (invoicedNotDelivered || outside(invoicedGap, delivered));
   const status: ReceptionLineStatus =
     receivedOutside || invoicedOutside ? "ecart" : invoiced === null ? "donnee_manquante" : "ok";
   const erreurQuantite = invoicedGap !== null && invoicedGap.gt(0) && invoicedOutside ? invoicedGap : new D(0);
@@ -58,7 +61,7 @@ export function receptionLineControl(input: {
     receivedGap,
     receivedGapPct: pct(receivedGap, ordered),
     invoicedGap,
-    invoicedGapPct: invoicedGap === null || invoicedNotDelivered ? null : pct(invoicedGap, received),
+    invoicedGapPct: invoicedGap === null || invoicedNotDelivered ? null : pct(invoicedGap, delivered),
     receivedOutside,
     invoicedOutside,
     invoicedNotDelivered,

@@ -31,7 +31,7 @@ import {
 import { convertQuantity } from "@/lib/finance/stock";
 import { priceRequestMail } from "@/lib/mail/messages";
 import { writeAudit } from "@/lib/services/core/audit";
-import { hashToken } from "@/lib/services/core/auth";
+import { hashToken, sousLimite } from "@/lib/services/core/auth";
 import { notify } from "@/lib/services/core/feedback";
 import { enqueueMail, teamMailConfig } from "@/lib/services/core/mail";
 import {
@@ -598,9 +598,31 @@ export async function publicPriceRequest(token: string, dbx: DB = defaultDb) {
   };
 }
 
+/** Envois au plus par lien et par 24 heures : chaque réponse s'inscrit au journal du restaurant, qui ne s'efface pas. */
+export const ANSWERS_PER_DAY = 20;
+/** Une réponse corrigée dans la foulée ne prévient pas les acheteurs une seconde fois : le comparatif est déjà à jour. */
+const NOTICE_GAP_MS = 15 * 60_000;
+
 /** Réponse en ligne du fournisseur ; modifiable tant que la demande est ouverte. Prévient les acheteurs. */
 export async function answerPriceRequest(token: string, input: z.input<typeof answerSchema>, dbx: DB = defaultDb) {
   const v = answerSchema.parse(input);
+  const { rs: link } = await byToken(token, dbx);
+  // Compté par lien et non par connexion : c'est le lien, transmissible, qui ouvre l'écriture.
+  return sousLimite(
+    {
+      ip: `demande-de-prix:${link.id}`,
+      kind: "prix_reponse",
+      minutes: 1440,
+      max: ANSWERS_PER_DAY,
+      refus: () =>
+        new PriceRequestError("Votre réponse a été modifiée trop de fois aujourd'hui : appelez le restaurant."),
+    },
+    dbx,
+    () => saveAnswer(token, v, dbx),
+  );
+}
+
+function saveAnswer(token: string, v: z.output<typeof answerSchema>, dbx: DB) {
   return dbx.transaction(async (tx) => {
     const { rs, r } = await byToken(token, tx);
     const [locked] = await tx.select({ status: R.status }).from(R).where(eq(R.id, r.id)).for("update");
@@ -619,6 +641,8 @@ export async function answerPriceRequest(token: string, input: z.input<typeof an
       entityId: r.id,
       after: { supplierId: rs.supplierId, priced, name: v.name },
     });
+    if (rs.answeredAt && Date.now() - rs.answeredAt.getTime() < NOTICE_GAP_MS)
+      return { organizationId: r.organizationId, priced };
     const [sup] = await tx
       .select({ name: schema.suppliers.name })
       .from(schema.suppliers)

@@ -4,7 +4,7 @@
  * Garde-fous : jamais sur soi-même ; le rôle Propriétaire ne se donne ni ne se retire ici ; un administrateur ne gère pas un autre administrateur.
  * Le lien d'invitation (7 jours, une seule utilisation) mène à /bienvenue, comme pour l'espace salarié.
  */
-import { randomBytes } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import { and, asc, eq, inArray, isNotNull, isNull, ne, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
@@ -34,6 +34,7 @@ import {
 import { memberInvitationMail } from "@/lib/mail/messages";
 import { noticeOwners } from "@/lib/services/account/owner-notices";
 import { writeAudit } from "@/lib/services/core/audit";
+import { dispatchNotification } from "@/lib/services/core/notification-center";
 import { assertNotAssistance } from "@/lib/services/core/assistance-guard";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { hashToken, insertUser } from "@/lib/services/core/auth";
@@ -47,6 +48,8 @@ import {
 } from "@/lib/services/account/password-reset";
 import { takeOverDevices } from "@/lib/services/account/tablets";
 import { DomainError } from "@/lib/errors";
+
+type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
 
 export class MemberError extends DomainError {}
 
@@ -445,6 +448,17 @@ export async function inviteMember(
           reason: invite.reason,
         },
       });
+      // Compte déjà utilisé : aucun lien ne part, la personne ne savait pas qu'elle venait d'être ajoutée.
+      if (invite.reason === "existing")
+        await noticeAccess(
+          tx,
+          ctx,
+          user.id,
+          "Un accès vous est ouvert",
+          d.role as Role,
+          ests,
+          " Connectez-vous avec votre mot de passe habituel.",
+        );
       return invite;
     })
     .catch((e: unknown) => {
@@ -498,12 +512,69 @@ async function loadMember(ctx: AccessContext, membershipId: string, dbx: DB, loc
   return m;
 }
 
+/**
+ * Accès tel qu'il était affiché (C07-059). Une page restée ouverte renvoie tout l'accès : si quelqu'un l'a changé entre-temps,
+ * l'enregistrer rendrait le rôle ou le restaurant qui vient d'être retiré.
+ */
+export const accessFingerprint = (a: {
+  role: string;
+  all: boolean;
+  establishmentIds: readonly string[];
+  added: readonly string[] | null;
+  removed: readonly string[] | null;
+}): string =>
+  createHash("sha256")
+    .update(
+      JSON.stringify([a.role, a.all, ...[a.establishmentIds, a.added, a.removed].map((l) => [...(l ?? [])].sort())]),
+    )
+    .digest("hex")
+    .slice(0, 16);
+
+const STALE_ACCESS =
+  "L'accès de cette personne vient de changer : rechargez la page avant de l'enregistrer. Rien n'a été modifié.";
+
+/** Prévient la personne : elle était déconnectée, ou ajoutée, sans savoir ce qui avait changé (C07-060). */
+async function noticeAccess(
+  tx: Tx,
+  ctx: AccessContext,
+  userId: string,
+  title: string,
+  role: Role,
+  establishmentIds: readonly string[],
+  after = "",
+) {
+  const E = schema.establishments;
+  const names = establishmentIds.length
+    ? (
+        await tx
+          .select({ name: E.name })
+          .from(E)
+          .where(and(eq(E.organizationId, ctx.organizationId), inArray(E.id, [...establishmentIds])))
+          .orderBy(asc(E.name))
+      ).map((e) => e.name)
+    : [];
+  const where = names.length
+    ? names.length > 3
+      ? `${names.slice(0, 3).join(", ")} et ${names.length - 3} de plus`
+      : names.join(", ")
+    : "tous les restaurants";
+  await dispatchNotification(tx, ctx.organizationId, [userId], {
+    category: "securite",
+    kind: "acces_change",
+    title,
+    body: `${role === "module" ? "Accès par module" : `Rôle : ${ROLE_LABEL[role]}`}, pour ${where}.${after}`,
+    href: "/profil",
+  });
+}
+
 /** Change le rôle et les restaurants d'un membre, puis ferme ses sessions. Faux si rien n'a changé. */
 export async function updateMember(
   ctx: AccessContext,
   membershipId: string,
   input: z.input<typeof memberSchema>,
   dbx: DB = defaultDb,
+  /** `accessFingerprint` de l'accès affiché. Absent (page chargée avant cette version) : pas de contrôle. */
+  shown?: string,
 ): Promise<boolean> {
   assertNotAssistance((m) => new MemberError(m));
   assertPermission(ctx, "members.manage");
@@ -517,6 +588,18 @@ export async function updateMember(
       .select({ id: schema.membershipEstablishments.establishmentId })
       .from(schema.membershipEstablishments)
       .where(eq(schema.membershipEstablishments.membershipId, membershipId));
+    if (
+      shown &&
+      shown !==
+        accessFingerprint({
+          role: before.m.role,
+          all: before.m.allEstablishments,
+          establishmentIds: prev.map((p) => p.id),
+          added: before.m.permissionsAdded,
+          removed: before.m.permissionsRemoved,
+        })
+    )
+      throw new MemberError(STALE_ACCESS);
     // Les accès personnalisés restent, ramenés au nouveau rôle (un ajout déjà compris dans le rôle disparaît).
     // Rôles par module : les droits sont exactement ceux des modules choisis ; en quittant ce rôle, ils ne suivent pas.
     const custom =
@@ -568,16 +651,19 @@ export async function updateMember(
       before: {
         role: before.m.role,
         permissionsAdded: before.m.permissionsAdded,
+        permissionsRemoved: before.m.permissionsRemoved,
         allEstablishments: before.m.allEstablishments,
         establishments: prev.map((p) => p.id),
       },
       after: {
         role: d.role,
         permissionsAdded: custom.added,
+        permissionsRemoved: custom.removed,
         allEstablishments: d.allEstablishments,
         establishments: ests,
       },
     });
+    await noticeAccess(tx, ctx, before.m.userId, "Vos accès ont changé", d.role as Role, ests);
     return true;
   });
 }
