@@ -17,6 +17,7 @@
  * depuis la boîte du restaurant ou, sans elle, la boîte d'envoi d'ALTAIR (« <Restaurant> via ALTAIR »).
  * En tests et en développement (ALTAIR_MAIL_TRANSPORT=log), aucun e-mail ne part réellement.
  */
+import { chacun } from "@/lib/ops/chacun";
 import { and, desc, eq, gte, inArray, isNotNull, isNull, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
@@ -724,14 +725,16 @@ export async function runSupplierPaymentNotices(
     .where(and(eq(T.enabled, true), eq(schema.organizations.isDemo, false), isNull(schema.organizations.suspendedAt)));
   let emails = 0,
     invoices = 0;
+  const suite = chacun("avis de paiement");
   for (const o of orgs) {
     try {
       const r = await runPaymentNoticesFor(o.id, now, dbx);
       emails += r.emails;
       invoices += r.invoices;
     } catch (e) {
-      console.error("[avis de paiement]", o.id, e);
+      suite.rater(`organisation ${o.id}`, e);
     }
   }
+  suite.conclure();
   return { emails, invoices, organizations: orgs.length };
 }

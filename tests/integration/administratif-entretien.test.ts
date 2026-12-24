@@ -7,7 +7,7 @@ import { createUser } from "@/lib/services/core/auth";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { saveEquipment } from "@/lib/services/haccp/haccp";
 import {
-  overdueServices,
+  servicesToPlan,
   recordIntervention,
   reportIssue,
   saveEquipmentDetails,
@@ -67,7 +67,7 @@ describe("rappels de pannes et d'entretien", () => {
 
   it("entretien dont la date est passée : une tâche qui ouvre la fiche, levée par l'entretien suivant", async () => {
     await saveEquipmentDetails(A.ctx, hood, { serviceEveryMonths: "6", installedOn: day(-400) });
-    expect((await overdueServices(A.ctx.organizationId, est.id, T, db)).map((x) => x.id)).toEqual([hood]);
+    expect((await servicesToPlan(A.ctx.organizationId, est.id, T, 0, db)).map((x) => x.id)).toEqual([hood]);
     const [t] = await maintenanceTodos(A.ctx, est, o);
     expect(t).toMatchObject({
       title: "Entretien en retard : Hotte",

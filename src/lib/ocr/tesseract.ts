@@ -149,6 +149,28 @@ async function ocrNow(bytes: Uint8Array, mime: OcrMime): Promise<string> {
   }
 }
 
+/** Réponse de Tesseract sur le sens de la page : degrés à tourner dans le sens des aiguilles, null si droite ou incertaine. */
+export function turnFromOsd(osd: string): 90 | 180 | 270 | null {
+  const turn = osd.match(/^Rotate:\s*(90|180|270)\s*$/m)?.[1];
+  const sure = Number.parseInt(osd.match(/^Orientation confidence:\s*(\d+)/m)?.[1] ?? "0", 10);
+  return turn && sure >= 2 ? (Number.parseInt(turn, 10) as 90 | 180 | 270) : null;
+}
+
+/** Photo prise de travers ou à l'envers : de combien la tourner pour la lire. Ne lève jamais d'erreur (null = on ne sait pas). */
+export async function photoTurn(bytes: Uint8Array, mime: OcrMime): Promise<90 | 180 | 270 | null> {
+  if (mime === "application/pdf" || process.env.ALTAIR_OCR_TRANSPORT === "mock" || !safeToDecode(bytes)) return null;
+  return oneAtATime(async () => {
+    const dir = await mkdtemp(join(tmpdir(), "altair-ocr-"));
+    try {
+      const src = join(dir, "photo");
+      await writeFile(src, bytes);
+      return turnFromOsd(await run("tesseract", [src, "stdout", "--psm", "0", "--dpi", "150"]));
+    } finally {
+      await rm(dir, { recursive: true, force: true }).catch(() => {});
+    }
+  }).catch(() => null);
+}
+
 /** Le serveur sait-il lire localement ? (affichage des réglages ; le transport simulé compte comme disponible). */
 export async function ocrAvailable(): Promise<boolean> {
   if (process.env.ALTAIR_OCR_TRANSPORT === "mock") return true;

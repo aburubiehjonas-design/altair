@@ -7,8 +7,8 @@
 import { pluriel } from "@/lib/format/pluriel";
 import { and, asc, desc, eq, inArray, isNull, or, sql } from "drizzle-orm";
 import { readableLevels } from "@/lib/business-docs/rules";
-import { chiffresTelephone } from "@/lib/format/sans-accent";
-import { contientCode, contientMots } from "@/lib/db/contient";
+import { chiffresTelephone, motsCherches, trouve } from "@/lib/format/sans-accent";
+import { contientCode, contientMots, pertinence } from "@/lib/db/contient";
 import { contentMatches } from "@/lib/services/administratif/administratif-contenu";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { hasPermission, type AccessContext } from "@/lib/auth/permissions";
@@ -50,12 +50,6 @@ export type SearchGroup = {
   more?: boolean;
 };
 
-/** Accents et casse ignorés (« congelateur » trouve « Congélateur »). */
-const normalize = (v: string) =>
-  v
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .toLowerCase();
 /** Mots du type d'équipement HACCP (colonne `kind`) pour chercher « congélateur » ou « frigo ». */
 const HACCP_KIND_WORDS: readonly (readonly [string, string])[] = [
   ["réfrigérateur", "refrigerateur"],
@@ -170,7 +164,7 @@ export async function globalSearch(
             ),
           ),
         )
-        .orderBy(sql`${s.archivedAt} is not null`, asc(s.name))
+        .orderBy(sql`${s.archivedAt} is not null`, pertinence(s.name, q), asc(s.name))
         .limit(max)
         .then((rows) => ({
           key: "fournisseurs",
@@ -204,7 +198,7 @@ export async function globalSearch(
             code ? or(contientMots([p.name], q), eq(p.barcode, code)) : contientMots([p.name], q),
           ),
         )
-        .orderBy(asc(p.name))
+        .orderBy(pertinence(p.name, q), asc(p.name))
         .limit(max)
         .then((rows) => ({
           key: "produits",
@@ -226,7 +220,7 @@ export async function globalSearch(
         .select({ id: r.id, name: r.name, course: r.course })
         .from(r)
         .where(and(eq(r.organizationId, org), isNull(r.archivedAt), contientMots([r.name], q)))
-        .orderBy(asc(r.name))
+        .orderBy(pertinence(r.name, q), asc(r.name))
         .limit(max)
         .then((rows) => ({
           key: "fiches",
@@ -243,7 +237,19 @@ export async function globalSearch(
       dbx
         .select({ id: r.id, name: r.name, day: r.day, time: r.time, covers: r.covers, status: r.status })
         .from(r)
-        .where(and(eq(r.organizationId, org), estIn(r.establishmentId), contientMots([r.name], q)))
+        .where(
+          and(
+            eq(r.organizationId, org),
+            estIn(r.establishmentId),
+            // Le client rappelle : son numéro ou son e-mail suffit, même s'il n'a pas de fiche client.
+            or(
+              contientMots([r.name, r.email], q),
+              telephone.length >= 4
+                ? sql`regexp_replace(${r.phone}, '\\D', '', 'g') LIKE ${`%${telephone}%`}`
+                : undefined,
+            ),
+          ),
+        )
         .orderBy(sql`${r.day} < ${today}`, sql`case when ${r.day} >= ${today} then ${r.day} end asc`, desc(r.day))
         .limit(max)
         .then((rows) => ({
@@ -476,7 +482,8 @@ export async function globalSearch(
     // Audit 100/100 C-12 : équipements HACCP (frigo, congélateur…) par nom, type ou emplacement ; un numéro (avec un
     // chiffre) propose aussi la recherche de lot de la traçabilité.
     const E = schema.equipment;
-    const kindLike = HACCP_KIND_WORDS.filter(([w]) => normalize(w).includes(normalize(q))).map(([, code]) => code);
+    const mots = motsCherches(q);
+    const kindLike = HACCP_KIND_WORDS.filter(([w]) => mots.every((m) => trouve(w, m))).map(([, code]) => code);
     chercher("haccp", (max) =>
       dbx
         .select({
@@ -500,7 +507,7 @@ export async function globalSearch(
             ),
           ),
         )
-        .orderBy(asc(E.name))
+        .orderBy(pertinence(E.name, q), asc(E.name))
         .limit(max)
         .then((rows) => ({
           key: "haccp",

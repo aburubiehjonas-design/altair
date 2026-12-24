@@ -24,6 +24,10 @@ import {
 } from "../../forms";
 import { InterventionList } from "../../intervention-list";
 
+import { Phone } from "lucide-react";
+import { formatPhone, telHref } from "@/lib/administratif/directory";
+import { linkButton } from "../../../administratif/admin-shell";
+
 export const metadata: Metadata = { title: "Panne" };
 const fr = (iso: string | null) => (iso ? iso.split("-").reverse().join("/") : "date inconnue");
 const amounts = (ht: string | null, ttc: string | null) =>
@@ -118,6 +122,42 @@ export default async function IssuePage({
             devis validé). Vous pouvez aussi déposer le PDF ci-dessous.
           </Alert>
         </div>
+      )}
+
+      {issue.status !== "resolu" && issue.retired && (
+        <div className="mb-4">
+          <Alert tone="info" title="Cet équipement a été retiré : sa panne n'est plus rappelée." />
+        </div>
+      )}
+      {issue.status !== "resolu" && !issue.retired && (
+        <Card className="mb-6" data-who-to-call>
+          <CardTitle>Qui appeler</CardTitle>
+          {issue.warrantyUntil && issue.warrantyUntil >= today && (
+            <div className="mb-3">
+              <Alert
+                tone="info"
+                title={`Sous garantie jusqu'au ${fr(issue.warrantyUntil)} : demandez la prise en charge avant de payer.`}
+              />
+            </div>
+          )}
+          <p className="break-words text-sm">
+            {issue.servicePartner ?? (issue.servicePhone ? "Dépanneur" : "Aucun dépanneur noté pour cet équipement.")}
+          </p>
+          <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-2">
+            {issue.servicePhone && (
+              <a href={telHref(issue.servicePhone)} className={linkButton()}>
+                <Phone className="h-4 w-4" aria-hidden />
+                Appeler le {formatPhone(issue.servicePhone) ?? issue.servicePhone}
+              </a>
+            )}
+            <Link
+              href={`/administratif/pannes/${issue.equipmentId}`}
+              className="inline-flex min-h-11 items-center text-sm font-medium text-accent hover:underline lg:min-h-8"
+            >
+              {canManage && !issue.servicePartner ? "Noter le dépanneur" : "Fiche de l'équipement"}
+            </Link>
+          </div>
+        </Card>
       )}
 
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">

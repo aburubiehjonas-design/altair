@@ -6,6 +6,7 @@
  * L'e-mail part seulement à la personne qui l'a demandé, avec ses droits relus au moment de l'envoi, un mois une seule fois.
  * Organisation de démonstration : jamais d'envoi. Chaque changement et chaque envoi sont audités.
  */
+import { chacun } from "@/lib/ops/chacun";
 import { DomainError } from "@/lib/errors";
 import { and, eq, gte, isNotNull, isNull, lt, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
@@ -241,6 +242,7 @@ export async function runMonthlyMarketingReports(
     );
   let sent = 0,
     skipped = 0;
+  const suite = chacun("rapport marketing du mois");
   for (const d of due) {
     const claim = async (tx: DB) =>
       tx
@@ -296,9 +298,10 @@ export async function runMonthlyMarketingReports(
       if (ok) sent++;
       else skipped++;
     } catch (e) {
-      console.error("[rapport marketing]", e);
+      suite.rater(`établissement ${d.establishmentId}`, e);
       skipped++;
     }
   }
+  suite.conclure();
   return { sent, skipped };
 }

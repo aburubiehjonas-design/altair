@@ -2,10 +2,15 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] Notifications, tour 9 (v0.1089) : un rappel dont le problème est réglé n'est plus « non lu ».
 - [x] Audit 360°, chantier 12, tours 4 et 5, code (v0.1066) : suppression d'un salarié, fusion de clients, produit archivé réimporté, saisie refaite après suppression, tâches automatiques isolées par restaurant, alertes jamais perdues.
 - [x] Audit 360°, chantier 17, Aide, lots 5 à 7 (v0.1042, v0.1043, v0.1069) : 29 guides, recherche dans Mon espace, boutons cités vérifiés sur la page du guide. Reste : essai par de vrais salariés.
 - [x] Audit 360°, chantier 03, tour 8 (v0.1072) : saisies commencées gardées sur l'appareil, inventaire à plusieurs, frais en %, dates de livraison.
 - [x] Notifications, tours 7 et 8 (v0.1075) : envoi à une grande équipe dix fois plus rapide, demande déjà traitée qui n'est plus « non lue » chez les autres responsables.
+- [x] Audit 360°, chantier 17, Aide, lot 8 (v0.1085) : guides vérifiés avec 9 rôles, lexique à 52 mots.
+- [x] Audit 360°, chantier 12, tour 6 (v0.1090) : échecs des tâches de nuit signalés tout de suite, effacements séparés.
+- [x] Audit 360°, chantier 12, tours 4 et 5, code (v0.1066) : suppression d'un salarié, fusion de clients, produit archivé réimporté, saisie refaite après suppression, tâches automatiques isolées par restaurant, alertes jamais perdues.
+- [x] Audit 360°, chantier 17, Aide, lots 5 à 7 (v0.1042, v0.1043, v0.1069) : 29 guides, recherche dans Mon espace, boutons cités vérifiés sur la page du guide. Reste : essai par de vrais salariés.
 - [x] Audit 360°, chantier 03, tour 7 (v0.1036) : « Compter en litres » juste partout (prix, stock, recettes, cartons).
 - [x] Audit 360°, chantier 12, tour 4, base (v0.1029, migration 0315) : prix d'un article au sachet accepté, journal de la plateforme lu sans tout relire, plus de liste recopiée à la main dans le schéma.
 - [x] Audit 360°, chantier 19 Finance, tour 6 (v0.1024) : charge récurrente qu'on arrête sans perdre le passé, factures payées tard ou supprimées dans Pennylane, jeton remplacé sans risque, solde illisible jamais à 0 € (C19-047 à C19-055). Reste : essai sur un vrai compte Pennylane.
@@ -17,6 +22,7 @@
 - [x] Notifications, tour 3 (v0.999) : compteur qui ne cache plus la cloche, activation du téléphone en haut des réglages, rapports par e-mail dans la bonne société.
 - [x] Audit 360°, chantier 17, Aide, lot 3 (v0.1001) : CA17-04 corrigé, 30 guides ajoutés. Reste : essai par de vrais salariés.
 - [x] Audit 360°, chantier 03, tours 4 et 5 (v0.1011) : dates vérifiées, quantités proposées justes, import d'inventaire et validation accélérés, messages d'import lisibles.
+- [x] Audit 360°, chantier 06 Sécurité, tour 7 (v0.1086) : échéances à prévoir, dépanneur et garantie sur la panne, équipement retiré, fiche à deux, tous les accidents.
 - [x] Audit 360°, chantier 06 Sécurité, tour 6 (v0.1068) : pièces « Registre » et « DUERP » jamais prêtes à tort, DUERP à plusieurs, réparation annulée, accident et DUERP.
 - [x] Audit 360°, chantier 06 Sécurité, tour 4 (v0.1016) : rapport remplacé dans Documents repris au registre, non-conformités jamais masquées, moyens de secours modifiables, DUERP sans modèle.
 - [x] Audit 360°, chantier 17, Aide, lot 4 (v0.1025) : volet d'aide en très grand texte (boutons, croix), bandeau du haut sur petit iPhone.

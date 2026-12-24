@@ -7,6 +7,7 @@
  * « Transmis » et « À régulariser » viennent de la dernière fin de mois envoyée (payroll_month_closings) : une validation
  * faite après l'envoi ne réécrit rien, elle apparaît comme une correction à transmettre.
  */
+import { chacun } from "@/lib/ops/chacun";
 import { typedNumber } from "@/lib/format/nombre-saisi";
 import { createHash } from "node:crypto";
 import { and, asc, desc, eq, gte, inArray, isNull, lte, sql } from "drizzle-orm";
@@ -727,6 +728,7 @@ export async function runTransportReminders(
     .where(and(eq(P.review, "valide"), eq(O.isDemo, false), isNull(E.archivedAt)));
   let sent = 0,
     establishments = 0;
+  const suite = chacun("relances transport");
   for (const p of places) {
     // Contexte du propriétaire pour lire le tableau (droits complets) ; la demande, elle, est notée « automatique ».
     const [owner] = await dbx
@@ -751,9 +753,12 @@ export async function runTransportReminders(
       sent += r.sent + again.sent;
       establishments++;
     } catch (e) {
-      console.error("[transport:relance-auto]", e);
+      suite.rater(`établissement ${p.establishmentId}`, e);
     }
   }
+  // En échec : reprise à la passe suivante plutôt que demain (les demandes déjà parties ne repartent pas, clé unique).
+  if (suite.rates()) lastRunDay = null;
+  suite.conclure();
   return { sent, establishments };
 }
 

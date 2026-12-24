@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { and, eq, sql } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
@@ -200,6 +200,7 @@ describe("durées de conservation", () => {
       technical: 0,
       auditIps: 0,
       healthSealed: 0,
+      failed: [],
     });
     await q(`INSERT INTO auth_throttle (ip, kind, created_at) VALUES ('192.0.2.1', 'login', $1)`, [ago(2)]);
     // Pièces jointes (C12-019) : celle d'un e-mail encore gardé reste, celle d'un e-mail effacé part, une toute récente reste.
@@ -236,5 +237,28 @@ describe("durées de conservation", () => {
         .where(eq(schema.retentionStates.organizationId, B.ctx.organizationId)),
     ).not.toHaveLength(0);
     void sql;
+  });
+
+  it("un effacement technique refusé par la base n'arrête pas les suivants, et il est signalé (C12-028)", async () => {
+    const vieux = ago(90);
+    await q(`INSERT INTO auth_throttle (ip, kind, created_at) VALUES ('192.0.2.9', 'login', $1)`, [vieux]);
+    await q(
+      `INSERT INTO email_attachments (organization_id, file_name, content, size, created_at) VALUES ($1, 'apres.pdf', '\\x00', 1, $2)`,
+      [A.ctx.organizationId, vieux],
+    );
+    await q(
+      `CREATE FUNCTION zz_panne() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'panne simulée'; END $$`,
+    );
+    await q(`CREATE TRIGGER zz_panne BEFORE DELETE ON auth_throttle FOR EACH ROW EXECUTE FUNCTION zz_panne()`);
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      const r = await runRetention(new Date(NOW.getTime() + 7200_000), { hour: 5 });
+      expect(r.failed).toEqual(["essais de connexion"]);
+    } finally {
+      log.mockRestore();
+      await q(`DROP TRIGGER zz_panne ON auth_throttle`);
+      await q(`DROP FUNCTION zz_panne()`);
+    }
+    expect(await q(`SELECT 1 FROM email_attachments WHERE file_name = 'apres.pdf'`)).toEqual([]);
   });
 });

@@ -115,6 +115,8 @@ export async function saveEquipmentDetails(
   assertPermission(ctx, "maintenance.manage");
   const before = await loadEquipment(ctx, id, dbx);
   const d = detailsSchema.parse(input);
+  if (d.installedOn && d.warrantyUntil && d.warrantyUntil < d.installedOn)
+    throw new MaintenanceError("La garantie ne peut pas finir avant la mise en service.");
   return dbx.transaction(async (tx) => {
     const [row] = await tx.update(schema.equipment).set(d).where(eq(schema.equipment.id, id)).returning();
     await writeAudit(tx, {
@@ -224,8 +226,18 @@ export async function equipmentRegister(
   });
 }
 
-/** Entretiens dont la date est passée, le plus ancien d'abord : rappels de l'accueil et de la cloche. L'appelant a vérifié les droits. */
-export async function overdueServices(organizationId: string, establishmentId: string, today: string, dbx: DB) {
+/**
+ * Entretiens dont la date est passée, ou prévue dans les `within` jours (`late` faux) : le plus ancien d'abord. Rappels de
+ * l'accueil et de la cloche. L'appelant a vérifié les droits.
+ */
+export async function servicesToPlan(
+  organizationId: string,
+  establishmentId: string,
+  today: string,
+  within: number,
+  dbx: DB,
+) {
+  const horizon = minusDays(today, -within);
   const e = schema.equipment,
     i = schema.maintenanceInterventions;
   const eqs = await dbx
@@ -257,7 +269,7 @@ export async function overdueServices(organizationId: string, establishmentId: s
   return eqs
     .flatMap((x) => {
       const dueOn = nextServiceOn(byEquipment.get(x.id) ?? [], x);
-      return dueOn && serviceDue(dueOn, today) === "overdue" ? [{ id: x.id, name: x.name, dueOn }] : [];
+      return dueOn && dueOn <= horizon ? [{ id: x.id, name: x.name, dueOn, late: dueOn < today }] : [];
     })
     .sort((a, b) => a.dueOn.localeCompare(b.dueOn));
 }
@@ -383,6 +395,8 @@ const issueCols = {
   resolvedAt: schema.maintenanceIssues.resolvedAt,
   resolution: schema.maintenanceIssues.resolution,
   hasPhoto: sql<boolean>`${schema.maintenanceIssues.photo} IS NOT NULL`,
+  /** Équipement retiré : sa panne n'est plus à suivre, elle reste dans l'historique. */
+  retired: sql<boolean>`${schema.equipment.archivedAt} IS NOT NULL`,
 };
 
 export async function listIssues(
@@ -403,7 +417,7 @@ export async function listIssues(
       and(
         eq(p.organizationId, ctx.organizationId),
         eq(p.establishmentId, establishmentId),
-        opts.openOnly ? sql`${p.status} <> 'resolu'` : undefined,
+        opts.openOnly ? sql`${p.status} <> 'resolu' AND ${schema.equipment.archivedAt} IS NULL` : undefined,
         opts.equipmentId && isUuid(opts.equipmentId) ? eq(p.equipmentId, opts.equipmentId) : undefined,
       ),
     )
@@ -423,6 +437,9 @@ export async function getIssue(ctx: AccessContext, id: string, dbx: DB = default
     .select({
       ...issueCols,
       reportedBy: p.reportedBy,
+      warrantyUntil: schema.equipment.warrantyUntil,
+      servicePartner: schema.equipment.servicePartner,
+      servicePhone: schema.equipment.servicePhone,
       equipmentName: schema.equipment.name,
       by: schema.users.displayName,
     })

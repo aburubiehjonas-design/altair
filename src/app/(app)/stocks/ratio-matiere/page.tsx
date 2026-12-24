@@ -3,6 +3,7 @@ import { unitCount } from "@/lib/format/quantite";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
+import { pluriel } from "@/lib/format/pluriel";
 import { formatEUR, valuationLabel, type Money } from "@/lib/finance";
 import { foodCostReport } from "@/lib/services/purchasing/food-cost";
 import { validatedInventories } from "@/lib/services/purchasing/theoretical-stock";
@@ -131,8 +132,8 @@ export default async function FoodCostPage({
       {header}
       {form}
       <p className="mb-4 text-sm text-muted" data-foodcost-period>
-        Du {day(r.gap.opening.countDate)} au {day(r.gap.closing.countDate)} · {r.gap.periodDays} jours · valorisation :{" "}
-        {valuationLabel(r.gap.method)}
+        Du {day(r.gap.opening.countDate)} au {day(r.gap.closing.countDate)} · {pluriel(r.gap.periodDays, "jour")} ·
+        valorisation : {valuationLabel(r.gap.method)}
       </p>
       {!r.canSeeSales && (
         <div className="mb-4">

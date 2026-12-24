@@ -1,6 +1,6 @@
 /** Audit 360°, chantier 06, tour 5 : un restaurant en erreur ne prive pas les autres de leurs rappels. Données fictives. */
 import { afterAll, beforeAll, expect, it, vi } from "vitest";
-import { eq } from "drizzle-orm";
+import { like } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 
 vi.mock("@/lib/services/core/notification-center", async (original) => {
@@ -51,14 +51,17 @@ afterAll(async () => {
 
 it("les restaurants sains reçoivent leur rappel, même entourés de restaurants en erreur", async () => {
   const log = vi.spyOn(console, "error").mockImplementation(() => {});
-  expect(await runMaintenanceReminders(now, 11)).toBe(1);
   // Le restaurant sain est prévenu, puis l'étape échoue pour que la supervision voie les deux autres (C12-026).
+  await expect(runMaintenanceReminders(now, 11)).rejects.toThrow("2 en échec");
   await expect(runSafetyReminders(now, 11)).rejects.toThrow("2 sur 3 en échec");
   const sent = await db
     .select({ title: schema.notifications.title })
     .from(schema.notifications)
-    .where(eq(schema.notifications.title, "Sain : sécurité à mettre à jour"));
-  expect(sent).toHaveLength(1);
+    .where(like(schema.notifications.title, "Sain : %"));
+  expect(sent.map((s) => s.title).sort()).toEqual([
+    "Sain : pannes et entretien à suivre",
+    "Sain : sécurité à mettre à jour",
+  ]);
   expect(log).toHaveBeenCalledTimes(4);
   log.mockRestore();
 });
