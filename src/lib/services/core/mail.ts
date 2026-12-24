@@ -616,6 +616,9 @@ export const isDailyQuota = (e: unknown) =>
 export const isPermanentRefusal = (e: unknown) =>
   [550, 551, 553].includes((e as SmtpError).responseCode ?? 0) && !isDailyQuota(e);
 
+/** Refus définitif du destinataire : seule la personne peut corriger son adresse (ses réglages le lui disent). */
+export const ADDRESS_REFUSED = "Adresse du destinataire refusée par Gmail.";
+
 function explain(e: unknown): string {
   const err = e as SmtpError;
   if (isDailyQuota(e)) return "Limite d'envoi du jour de Gmail atteinte : l'e-mail repart automatiquement plus tard.";
@@ -623,7 +626,7 @@ function explain(e: unknown): string {
     return "Gmail refuse l'identification : vérifiez l'adresse et le mot de passe d'application (validation en deux étapes activée sur le compte Google).";
   if (err.code === "ECONNECTION" || err.code === "ETIMEDOUT" || err.code === "ESOCKET" || err.code === "EDNS")
     return "Impossible de joindre le serveur de Gmail depuis ALTAIR pour l'instant.";
-  if (err.responseCode === 550 || err.responseCode === 553) return "Adresse du destinataire refusée par Gmail.";
+  if (isPermanentRefusal(e)) return ADDRESS_REFUSED;
   if (err.responseCode === 421 || err.responseCode === 454)
     return "Gmail limite temporairement les envois : nouvel essai plus tard.";
   return (err.message ?? "Erreur inconnue").slice(0, 300);
