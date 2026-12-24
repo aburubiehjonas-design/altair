@@ -99,6 +99,15 @@ describe("Tranches et comparaisons (FIN-PROFIT-004)", () => {
       from: "2027-02-28",
       to: "2027-02-28",
     });
+    // Mois entiers : une fin de mois reste une fin de mois, année bissextile comprise (C19-087).
+    expect(comparisonPeriod({ from: "2029-02-01", to: "2029-02-28" }, "same_date")).toEqual({
+      from: "2028-02-01",
+      to: "2028-02-29",
+    });
+    expect(comparisonPeriod({ from: "2029-01-01", to: "2029-12-31" }, "same_date")).toEqual({
+      from: "2028-01-01",
+      to: "2028-12-31",
+    });
     expect(comparisonPeriod(d, "none")).toBeNull();
   });
 });

@@ -16,7 +16,7 @@ import { Alert, Badge, Card, EmptyState, Input, Label, PageHeader } from "@/comp
 import { loadScope } from "../scope-data";
 import { EstablishmentPicker } from "@/components/ui/establishment-picker";
 import { ServiceForm } from "./service-form";
-import { BookingDay, BookingRow } from "./booking-rows";
+import { BookingDay, BookingRow, CancelledRow } from "./booking-rows";
 import { AddBooking } from "./booking-form";
 import { ClosedDays } from "./closed-days";
 import { googleButtonAction, openPageAction, servicesAction } from "./actions";
@@ -48,6 +48,8 @@ export default async function ReservationsGooglePage({
   const scope = await loadScope(s.ctx, sp, { allowAll: false });
   /** Audit Marketing MK-30 : la liste montre toutes les réservations, un filtre garde celles venues de Google. */
   const onlyGoogle = sp.v === "google";
+  /** Jour visé par une notification : le volet qui le contient s'ouvre. */
+  const jour = typeof sp.j === "string" ? sp.j : null;
   const est = scope.establishments.find((e) => e.id === scope.selection) ?? scope.establishments[0];
   if (!est) return <EmptyState title="Aucun établissement accessible" />;
   const today = todayParis();
@@ -428,7 +430,7 @@ export default async function ReservationsGooglePage({
             days.map((d) => <BookingDay key={d.day} d={d} today={today} manage={canManage} />)
           )}
           {later.length > 0 && (
-            <details data-later>
+            <details data-later open={later.some((d) => d.day === jour)}>
               <summary className={`${small} cursor-pointer list-none`}>
                 Plus tard : {pluriel(laterRows.length, "réservation")}
                 {laterPending ? ` · ${laterPending} à confirmer` : ""}
@@ -438,6 +440,20 @@ export default async function ReservationsGooglePage({
                   <BookingDay key={d.day} d={d} today={today} manage={canManage} />
                 ))}
               </div>
+            </details>
+          )}
+          {upcoming.cancelled.length > 0 && !onlyGoogle && (
+            <details data-cancelled-list open={upcoming.cancelled.some((r) => r.day === jour)}>
+              <summary className={`${small} cursor-pointer list-none`}>
+                Annulées : {pluriel(upcoming.cancelled.length, "réservation")}
+              </summary>
+              <Card className="mt-3 !p-0">
+                <ul className="divide-y divide-border">
+                  {upcoming.cancelled.map((r) => (
+                    <CancelledRow key={r.id} r={r} manage={canManage} />
+                  ))}
+                </ul>
+              </Card>
             </details>
           )}
           {canManage && upcoming.toRecord.length > 0 && (

@@ -690,9 +690,14 @@ export default async function ProfitPage({
                     {x.current.annualTax === null ? "Donnée manquante" : formatEUR(Money.of(x.current.annualTax))}
                     {x.current.partial && x.current.covered && (
                       <span className="block text-warning">
-                        Exercice partiel : ALTAIR n&apos;a des ventes que depuis le{" "}
-                        {x.current.covered.from.split("-").reverse().join("/")}, seuls ces jours sont ramenés à une
-                        année. Taux fragile, à confirmer par l&apos;expert-comptable.
+                        Exercice partiel : ALTAIR n&apos;a des ventes que{" "}
+                        {x.current.basis && x.current.covered.to < x.current.basis.to ? "du" : "depuis le"}{" "}
+                        {x.current.covered.from.split("-").reverse().join("/")}
+                        {x.current.basis && x.current.covered.to < x.current.basis.to
+                          ? ` au ${x.current.covered.to.split("-").reverse().join("/")}`
+                          : ""}
+                        , seuls ces jours sont ramenés à une année. Taux fragile, à confirmer par
+                        l&apos;expert-comptable.
                       </span>
                     )}
                     {x.previous && data!.total.compare?.line.profitBeforeTax.value != null && (

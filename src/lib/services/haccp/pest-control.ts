@@ -408,14 +408,19 @@ async function openForActivity(
   v: typeof V.$inferSelect,
   estName: string,
   by: string | null,
+  before: typeof V.$inferSelect | null = null,
 ) {
-  if (!v.activity || v.activity === "aucune" || v.correctiveActionId) return null;
+  if (!v.activity || v.activity === "aucune") return null;
+  // C01-084 : l'équipe avait noté une activité faible, le technicien constate une activité forte en signant. L'écart déjà
+  // ouvert (ou déjà clos) disait « faible » et personne n'était prévenu : l'aggravation ouvre le sien.
+  const worse = !!before && before.activity === "faible" && v.activity === "forte";
+  if (v.correctiveActionId && !worse) return null;
   const id = await openCorrectiveActionTx(tx, {
     organizationId: v.organizationId,
     establishmentId: v.establishmentId,
     source: "nuisibles",
     sourceId: v.id,
-    dedupKey: `nuisibles:${v.id}`,
+    dedupKey: v.correctiveActionId ? `nuisibles:${v.id}:aggrave` : `nuisibles:${v.id}`,
     title: `Nuisibles : ${activityLabel(v.activity).toLowerCase()} constatée le ${v.visitOn.split("-").reverse().join("/")}`,
     detail: [
       v.pests.length ? `Nuisibles : ${v.pests.map(pestLabel).join(", ")}.` : null,
@@ -426,12 +431,17 @@ async function openForActivity(
       .join(" "),
     createdBy: by,
   });
-  await tx.update(V).set({ correctiveActionId: id }).where(eq(V.id, v.id));
+  // Une aggravation garde le lien vers le premier écart : un passage signé ne se modifie plus (garde en base).
+  if (!v.correctiveActionId) await tx.update(V).set({ correctiveActionId: id }).where(eq(V.id, v.id));
   const who = await membersWith(tx, v.organizationId, "haccp.manage", v.establishmentId);
   await dispatchNotification(tx, v.organizationId, who, {
     category: "hygiene",
     kind: "nuisibles_activite",
-    title: `${estName} : nuisibles signalés`,
+    title:
+      `${estName} : ${worse ? "nuisibles, activité forte confirmée par le technicien" : "nuisibles signalés"}`.slice(
+        0,
+        200,
+      ),
     body: `${activityLabel(v.activity)}${v.pests.length ? ` · ${v.pests.map(pestLabel).join(", ")}` : ""}`,
     href: `/haccp/nuisibles?e=${v.establishmentId}`,
   });
@@ -750,7 +760,7 @@ export async function signVisit(
         signedAt: now.toISOString(),
       },
     });
-    await openForActivity(tx, after, row.est, null);
+    await openForActivity(tx, after, row.est, null, row.v);
     return { establishmentName: row.est };
   });
 }

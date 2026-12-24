@@ -7,6 +7,7 @@
  * - SMS (adaptateur de prestataire ; prestataire simulé tant que le porteur n'en a pas choisi : rien n'est envoyé).
  * Chaque envoi laisse une ligne d'historique (`notification_deliveries`), sans le texte complet.
  */
+import { randomUUID } from "node:crypto";
 import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, lt, lte, ne, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
@@ -226,6 +227,7 @@ export async function dispatchNotification(
                 body ? eq(N.body, body) : isNull(N.body),
                 href ? eq(N.href, href) : isNull(N.href),
                 gte(N.createdAt, new Date(now.getTime() - REPEAT_MS)),
+                or(isNull(N.readAt), ne(N.readAt, N.createdAt)),
               ),
             )
         ).map((r) => r.userId),
@@ -273,6 +275,9 @@ export async function dispatchNotification(
       )
     : new Set<string>();
 
+  // Écrites ensemble à la fin : publier le planning de 100 personnes faisait 300 écritures l'une après l'autre.
+  const notices: (typeof N.$inferInsert)[] = [];
+  const deliveries: (typeof D.$inferInsert)[] = [];
   for (const p of people) {
     let noticeId: string | null = null;
     if (repeated.has(p.id)) continue;
@@ -287,27 +292,23 @@ export async function dispatchNotification(
     };
     // Cloche
     if (want(p.id, "in_app")) {
-      const [row] = await dbx
-        .insert(N)
-        .values({ organizationId, userId: p.id, kind, title, body: body || null, href })
-        .returning({ id: N.id });
-      await dbx.insert(D).values({
+      noticeId = randomUUID();
+      notices.push({ id: noticeId, organizationId, userId: p.id, kind, title, body: body || null, href });
+      deliveries.push({
         ...base,
         userId: p.id,
         channel: "in_app",
         status: "envoye",
-        notificationId: row!.id,
+        notificationId: noticeId,
         sentAt: new Date(),
       });
-      noticeId = row!.id;
       res.inApp++;
-    } else await dbx.insert(D).values({ ...base, userId: p.id, channel: "in_app", status: "desactive" });
+    } else deliveries.push({ ...base, userId: p.id, channel: "in_app", status: "desactive" });
     // E-mail (seulement si le centre le gère pour ce sujet)
     if (mailByCentre) {
-      if (!want(p.id, "email"))
-        await dbx.insert(D).values({ ...base, userId: p.id, channel: "email", status: "desactive" });
+      if (!want(p.id, "email")) deliveries.push({ ...base, userId: p.id, channel: "email", status: "desactive" });
       else if (!cfg)
-        await dbx.insert(D).values({
+        deliveries.push({
           ...base,
           userId: p.id,
           channel: "email",
@@ -340,7 +341,7 @@ export async function dispatchNotification(
           },
           cfg,
         );
-        await dbx.insert(D).values({
+        deliveries.push({
           ...base,
           userId: p.id,
           channel: "email",
@@ -361,7 +362,7 @@ export async function dispatchNotification(
       const mine = subs.filter((x) => x.userId === p.id);
       for (const s of pushLevel(cat.code, kind) === "urgent" ? mine : devicesForHref(mine, href)) {
         const wait = quietNight(p.id) ? later : null;
-        await dbx.insert(D).values({
+        deliveries.push({
           ...base,
           userId: p.id,
           channel: "push",
@@ -379,7 +380,7 @@ export async function dispatchNotification(
     if (cat.channels.sms.mode === "choice" && want(p.id, "sms") && p.phone) {
       const m = renderFor("sms", tpl("sms") ?? (n.sms ? { subject: "", body: n.sms } : DEFAULT_TEMPLATES.sms), vars);
       const r = await sms.send(p.phone, m.body);
-      await dbx.insert(D).values({
+      deliveries.push({
         ...base,
         userId: p.id,
         channel: "sms",
@@ -392,9 +393,40 @@ export async function dispatchNotification(
       res.sms++;
     }
   }
+  for (let k = 0; k < notices.length; k += 500) await dbx.insert(N).values(notices.slice(k, k + 500));
+  for (let k = 0; k < deliveries.length; k += 500) await dbx.insert(D).values(deliveries.slice(k, k + 500));
   if (res.push) schedulePushFlush();
   if (res.email) scheduleMailFlush(organizationId);
   return res;
+}
+
+/**
+ * Demande traitée, retirée ou panne réparée : l'alerte devient « lue » chez tous ceux qui l'avaient reçue (elle reste dans la
+ * liste), et son push gardé pour le matin ne part plus. Avant, chaque responsable devait ouvrir la page pour découvrir
+ * qu'un collègue avait déjà répondu. `body` : fin du texte (le nom du restaurant peut le précéder).
+ */
+export async function settleNotifications(
+  dbx: DB | Tx,
+  organizationId: string,
+  n: { kinds: readonly string[]; title?: string; body?: string; href?: string },
+): Promise<number> {
+  const done = await dbx
+    .update(N)
+    // Heure de lecture = heure d'arrivée : repère « réglée sans être lue », qu'une nouvelle demande identique ne doit pas
+    // prendre pour un doublon (commande refusée puis renvoyée aussitôt).
+    .set({ readAt: sql`${N.createdAt}` })
+    .where(
+      and(
+        eq(N.organizationId, organizationId),
+        inArray(N.kind, [...n.kinds]),
+        isNull(N.readAt),
+        n.title === undefined ? undefined : eq(N.title, n.title.slice(0, 200)),
+        n.href === undefined ? undefined : eq(N.href, n.href),
+        n.body === undefined ? undefined : sql`right(${N.body}, ${n.body.length}::int) = ${n.body}`,
+      ),
+    )
+    .returning({ id: N.id });
+  return done.length;
 }
 
 /** Membres actifs ayant un droit (et l'accès à l'établissement, s'il est donné) : destinataires d'une notification d'équipe. */

@@ -10,7 +10,7 @@ import { normalizeEmailLikeDb, normalizePhoneLikeDb } from "@/lib/contact";
 import { reservationNoticeHref } from "@/lib/reservations/links";
 import { publicGroupMenus } from "@/lib/services/purchasing/set-menus";
 import { randomBytes } from "node:crypto";
-import { and, eq, gt, sql } from "drizzle-orm";
+import { and, eq, gt, inArray, isNull, like, sql } from "drizzle-orm";
 import { z } from "zod";
 import { isLinkPlacement, linkPlacementLabel, linkPlacementSource } from "@/lib/reservations/channels";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
@@ -233,6 +233,8 @@ export async function publicBookingPage(token: string, now = new Date(), dbx: DB
   };
 }
 
+type Public = NonNullable<Awaited<ReturnType<typeof loadPublic>>>;
+
 /** Heures proposées au public : créneau ouvert, places suffisantes, une table (ou des tables à rapprocher) libre si un plan existe, délai respecté. */
 async function openTimes(
   p: NonNullable<Awaited<ReturnType<typeof loadPublic>>>,
@@ -264,6 +266,28 @@ async function openTimes(
 export async function publicTimes(token: string, day: string, covers: number, now = new Date(), dbx: DB = defaultDb) {
   const p = await loadPublic(token, dbx);
   return p ? openTimes(p, day, covers, now, dbx) : [];
+}
+
+/** Jours parcourus pour proposer la prochaine date libre. */
+const NEXT_DAY_SEARCH = 31;
+
+/** Première date après `day` où il reste une table pour ce nombre de personnes ; null si rien dans le mois qui suit. */
+export async function publicNextDay(
+  token: string,
+  day: string,
+  covers: number,
+  now = new Date(),
+  dbx: DB = defaultDb,
+): Promise<string | null> {
+  const p = await loadPublic(token, dbx);
+  if (!p || !isCalendarDay(day)) return null;
+  const last = addDays(todayParis(now), p.s.onlineDays - 1);
+  for (let i = 1; i <= NEXT_DAY_SEARCH; i++) {
+    const d = addDays(day, i);
+    if (d > last) return null;
+    if ((await openTimes(p, d, covers, now, dbx)).length) return d;
+  }
+  return null;
 }
 
 export const publicBookingSchema = z.object({
@@ -331,6 +355,35 @@ export const publicBookingSchema = z.object({
 
 export class PublicBookingError extends DomainError {}
 
+/** Même demande renvoyée dans ce délai (réseau coupé, page rechargée) : une seule réservation, un seul e-mail. */
+const TWIN_MS = 15 * 60_000;
+
+async function twinBooking(p: Public, d: z.output<typeof publicBookingSchema>, dbx: DB) {
+  const R = schema.reservations;
+  const [r] = await dbx
+    .select({ status: R.status, manageToken: R.manageToken })
+    .from(R)
+    .where(
+      and(
+        eq(R.organizationId, p.s.organizationId),
+        eq(R.establishmentId, p.e.id),
+        eq(R.day, d.day),
+        eq(R.time, d.time),
+        eq(R.covers, d.covers),
+        eq(R.name, d.firstName ? `${d.firstName} ${d.name}` : d.name),
+        eq(R.phone, normalizePhone(d.phone) ?? ""),
+        d.email ? eq(R.email, d.email) : isNull(R.email),
+        inArray(R.status, ["en_attente", "confirmee"]),
+        like(R.internalNote, "Réservation en ligne%"),
+        gt(R.createdAt, new Date(Date.now() - TWIN_MS)),
+      ),
+    )
+    .limit(1);
+  return r
+    ? { status: r.status as "en_attente" | "confirmee", organizationId: p.s.organizationId, manageToken: r.manageToken }
+    : null;
+}
+
 /** Enregistre la demande du client. Renvoie le statut retenu (« en_attente » ou « confirmee »). */
 export async function publicBook(
   token: string,
@@ -347,33 +400,46 @@ export async function publicBook(
   await throttle(meta, dbx);
   if (d.covers > p.s.onlineMaxCovers)
     throw new PublicBookingError(`Au-delà de ${p.s.onlineMaxCovers} personnes, appelez le restaurant.`);
+  // Avant le contrôle des places : la première demande a pu prendre les dernières.
+  const twin = await twinBooking(p, d, dbx);
+  if (twin) return twin;
   const times = await openTimes(p, d.day, d.covers, now, dbx);
   if (!times.some((t) => t.time === d.time))
     throw new PublicBookingError("Cette heure vient d'être prise ou n'est plus disponible : choisissez-en une autre.");
   const status = p.s.onlineAutoConfirm ? ("confirmee" as const) : ("en_attente" as const);
-  const { reservation } = await createReservation(
-    p.ctx,
-    {
-      establishmentId: p.e.id,
-      day: d.day,
-      time: d.time,
-      covers: d.covers,
-      name: d.name,
-      firstName: d.firstName,
-      phone: d.phone,
-      email: d.email,
-      source: isLinkPlacement(via) ? linkPlacementSource(via) : "site",
-      status,
-      request: d.request,
-      internalNote:
-        isLinkPlacement(via) && via !== "site"
-          ? `Réservation en ligne (${via === "google" ? "bouton Google" : via === "instagram" ? "bouton Instagram" : `lien ${linkPlacementLabel(via)}`})`
-          : "Réservation en ligne",
-      sendEmail: status === "confirmee" && !!d.email,
-      publicBooking: true,
-    },
-    dbx,
-  );
+  const made = await dbx.transaction(async (tx) => {
+    // Deux envois au même instant : le second attend, puis retrouve la réservation du premier.
+    await tx.execute(
+      sql`select pg_advisory_xact_lock(hashtext(${`booking:${p.e.id}:${d.day}:${normalizePhone(d.phone)}`}))`,
+    );
+    const again = await twinBooking(p, d, tx as unknown as DB);
+    if (again) return { again };
+    return createReservation(
+      p.ctx,
+      {
+        establishmentId: p.e.id,
+        day: d.day,
+        time: d.time,
+        covers: d.covers,
+        name: d.name,
+        firstName: d.firstName,
+        phone: d.phone,
+        email: d.email,
+        source: isLinkPlacement(via) ? linkPlacementSource(via) : "site",
+        status,
+        request: d.request,
+        internalNote:
+          isLinkPlacement(via) && via !== "site"
+            ? `Réservation en ligne (${via === "google" ? "bouton Google" : via === "instagram" ? "bouton Instagram" : `lien ${linkPlacementLabel(via)}`})`
+            : "Réservation en ligne",
+        sendEmail: status === "confirmee" && !!d.email,
+        publicBooking: true,
+      },
+      tx as unknown as DB,
+    );
+  });
+  if ("again" in made) return made.again;
+  const { reservation } = made;
   if (meta.ip) await dbx.insert(schema.authThrottle).values({ ip: meta.ip, kind: "booking" });
   // Accords donnés par le client sur la page (RGPD) : ajoutés à sa fiche, jamais retirés ici (un retrait passe par le lien de désinscription ou l'équipe).
   // Fiche retrouvée par le téléphone OU l'e-mail : un visiteur qui tape le téléphone d'un vrai client ne doit pas inscrire
@@ -442,7 +508,7 @@ export async function publicBook(
     body: `${frDay} à ${d.time.replace(":", " h ")} · ${p.e.name}`,
     href: reservationNoticeHref(p.e.id, d.day),
   });
-  return { status, organizationId: p.s.organizationId };
+  return { status, organizationId: p.s.organizationId, manageToken: reservation.manageToken };
 }
 
 /** Membres ayant `permission` sur cet établissement (destinataires de la cloche). */
@@ -611,11 +677,37 @@ export async function publicGroupRequest(
   const menuNote = menu
     ? `Menu choisi en ligne : ${menu.name} (${menu.perPerson.replace(".", ",")} € TTC par personne).`
     : null;
+  // Même demande renvoyée (réseau coupé) : la première suffit.
+  const L = schema.leads;
+  const title = `${kind} : ${d.guests} pers.${d.company ? ` (${d.company})` : ""}`;
+  const notes = [
+    menuNote,
+    d.message ? `Message du client (demande en ligne) :\n${d.message}` : "Demande en ligne, sans message.",
+  ]
+    .filter(Boolean)
+    .join("\n\n");
+  const [twin] = await dbx
+    .select({ id: L.id })
+    .from(L)
+    .where(
+      and(
+        eq(L.organizationId, p.s.organizationId),
+        eq(L.establishmentId, p.e.id),
+        eq(L.title, title),
+        eq(L.contactName, d.contactName),
+        d.eventDate ? eq(L.eventDate, d.eventDate) : isNull(L.eventDate),
+        d.email ? eq(L.email, d.email) : isNull(L.email),
+        eq(L.notes, notes),
+        gt(L.createdAt, new Date(Date.now() - TWIN_MS)),
+      ),
+    )
+    .limit(1);
+  if (twin) return { leadId: twin.id, organizationId: p.s.organizationId };
   const lead = await createLead(
     p.ctx,
     {
       establishmentId: p.e.id,
-      title: `${kind} : ${d.guests} pers.${d.company ? ` (${d.company})` : ""}`,
+      title,
       eventKind: d.eventKind,
       eventDate: d.eventDate,
       guests: d.guests,
@@ -626,12 +718,7 @@ export async function publicGroupRequest(
       source: "site",
       nextActionOn: today,
       nextAction: menu ? "Envoyer le devis du menu choisi" : "Répondre à la demande en ligne",
-      notes: [
-        menuNote,
-        d.message ? `Message du client (demande en ligne) :\n${d.message}` : "Demande en ligne, sans message.",
-      ]
-        .filter(Boolean)
-        .join("\n\n"),
+      notes,
     },
     dbx,
   );

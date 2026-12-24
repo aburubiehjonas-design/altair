@@ -8,7 +8,7 @@ import { useRevokeDropped } from "@/lib/react/use-object-urls";
 import { Camera, Check } from "lucide-react";
 import { Alert } from "@/components/ui/primitives";
 import type { FormState } from "@/components/ui/action-form";
-import { shrinkPhoto } from "@/lib/web/shrink-photo";
+import { LABEL_PHOTO, preparerPhotos } from "@/lib/web/shrink-photo";
 import { cleaningFromForm } from "@/lib/haccp/offline-actions";
 import { cleaningWithFallback, isOffline, keepOffline, useEnvoiGarde, useOfflineSent } from "../offline-sync";
 import { pluriel } from "@/lib/format/pluriel";
@@ -55,6 +55,7 @@ export function CleaningForm({ establishmentId, zones }: { establishmentId: stri
   const [comment, setComment] = useState("");
   const [showAll, setShowAll] = useState(false);
   const [offlineMsg, setOfflineMsg] = useState<string | null>(null);
+  const [photoMsg, setPhotoMsg] = useState<string | null>(null);
   useOfflineSent(() => setOfflineMsg(null));
   // Tour 8 : un nouvel identifiant après chaque envoi, sans réseau aussi. Deux nettoyages gardés de suite portaient le même :
   // le second passait pour un renvoi du premier (passage du soir jamais enregistré) ou quittait la file avec lui.
@@ -87,11 +88,14 @@ export function CleaningForm({ establishmentId, zones }: { establishmentId: stri
     const f = files?.[0];
     if (!f) return;
     setBusy(id);
-    const blob = await shrinkPhoto(f);
+    setPhotoMsg(
+      // Même taille que les étiquettes : quinze postes avec photo tiennent dans un seul envoi.
+      await preparerPhotos([f], {
+        taille: LABEL_PHOTO,
+        prete: (blob) => setShots((m) => new Map(m).set(id, { blob, url: URL.createObjectURL(blob) })),
+      }),
+    );
     setBusy(null);
-    setShots((m) => {
-      return new Map(m).set(id, { blob, url: URL.createObjectURL(blob) });
-    });
   };
   const submit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -112,6 +116,7 @@ export function CleaningForm({ establishmentId, zones }: { establishmentId: stri
       return;
     }
     setOfflineMsg(null);
+    setPhotoMsg(null);
     for (const [id, x] of shots)
       if (checked.has(id))
         fd.append(`p:${id}`, new File([x.blob], `nettoyage-${id}.jpg`, { type: x.blob.type || "image/jpeg" }));
@@ -208,7 +213,14 @@ export function CleaningForm({ establishmentId, zones }: { establishmentId: stri
                       ) : (
                         <label className="my-3 mr-3 flex shrink-0 cursor-pointer items-center gap-1.5 self-center rounded-xl border-2 border-dashed border-accent/50 bg-accent-soft px-3 py-2 text-xs font-semibold text-accent touch-manipulation">
                           <Camera className="h-4 w-4" aria-hidden />
-                          {busy === t.id ? "Préparation…" : "Photo (facultatif)"}
+                          {/* Au téléphone, « (facultatif) » écrasait le nom du poste sur 5 lignes. */}
+                          {busy === t.id ? (
+                            "Préparation…"
+                          ) : (
+                            <span>
+                              Photo<span className="max-sm:hidden"> (facultatif)</span>
+                            </span>
+                          )}
                           <input
                             type="file"
                             accept="image/*"
@@ -243,9 +255,10 @@ export function CleaningForm({ establishmentId, zones }: { establishmentId: stri
           Audit design D-12 (v0.754) : tant qu'aucun poste n'est coché, le bouton gris reste en bas de la liste au lieu de
           flotter par-dessus les postes ; il colle au bas de l'écran dès qu'il y a quelque chose à valider. */}
       <div
-        className={`space-y-2 ${checked.size || offlineMsg || s.message ? "sticky bottom-[calc(var(--tabbar-h)+0.5rem)] z-10 lg:bottom-[calc(var(--tabbar-h)+1rem)]" : ""}`}
+        className={`space-y-2 ${checked.size || offlineMsg || photoMsg || s.message ? "sticky bottom-[calc(var(--tabbar-h)+0.5rem)] z-10 lg:bottom-[calc(var(--tabbar-h)+1rem)]" : ""}`}
       >
         <div aria-live="polite" className="rounded-tile bg-surface empty:hidden">
+          {photoMsg && <Alert tone="warning" title={photoMsg} />}
           {offlineMsg ? (
             <Alert tone="warning" title={offlineMsg} />
           ) : (
@@ -254,14 +267,16 @@ export function CleaningForm({ establishmentId, zones }: { establishmentId: stri
         </div>
         <button
           type="submit"
-          disabled={pending || !checked.size}
+          disabled={pending || busy !== null || !checked.size}
           className="h-14 w-full rounded-xl bg-accent text-base font-semibold text-white shadow-accent hover:bg-accent-strong disabled:border disabled:border-border-strong disabled:bg-surface-3 disabled:text-muted disabled:shadow-card"
         >
           {pending
             ? "Enregistrement…"
-            : checked.size
-              ? `Valider ${pluriel(checked.size, "poste nettoyé")}`
-              : "Cochez les postes nettoyés"}
+            : busy !== null
+              ? "Préparation de la photo…"
+              : checked.size
+                ? `Valider ${pluriel(checked.size, "poste nettoyé")}`
+                : "Cochez les postes nettoyés"}
         </button>
       </div>
     </form>

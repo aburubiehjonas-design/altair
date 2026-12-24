@@ -3,10 +3,11 @@ import type { Metadata } from "next";
 import { ScopeFilter } from "@/components/shell/period-filter";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
-import { Money, formatEUR, figureChange, type Figure, type GroupBreakdown } from "@/lib/finance";
+import { Money, comparisonPeriod, formatEUR, figureChange, type Figure, type GroupBreakdown } from "@/lib/finance";
 import { getSalesDetail } from "@/lib/services/finance/sales-detail";
 import { SalesVolumeError } from "@/lib/services/finance/sales";
-import { previousPeriod, sameLastYear } from "@/lib/reports/period";
+import { previousPeriod } from "@/lib/reports/period";
+import { yearCompareMode } from "@/lib/services/team/my-money";
 import {
   Alert,
   Badge,
@@ -207,7 +208,13 @@ export default async function SalesDetailPage({
   const scope = await loadScope(s.ctx, sp);
   const filters = parseDetailFilters(sp);
   const cmp = sp.cmp === "n1" ? "n1" : sp.cmp === "aucune" ? "aucune" : "prec";
-  const compare = cmp === "n1" ? sameLastYear(scope.period) : cmp === "prec" ? previousPeriod(scope.period) : null;
+  // C19-086 : même règle que Mon argent et Budget (mois entiers : mêmes dates ; sinon mêmes jours de la semaine).
+  const compare =
+    cmp === "n1"
+      ? comparisonPeriod(scope.period, yearCompareMode(scope.period))
+      : cmp === "prec"
+        ? previousPeriod(scope.period)
+        : null;
   const sort: SortKey = typeof sp.tri === "string" && sp.tri in SORTS ? (sp.tri as SortKey) : "ca";
   const d = await getSalesDetail(s.ctx, scope.establishmentIds, scope.period, { compare, filters }).catch(
     (e: unknown) => {
@@ -408,7 +415,8 @@ export default async function SalesDetailPage({
           </section>
           {compare && (
             <p className="mt-2 text-xs text-muted">
-              Comparaison : {cmpLabel.toLowerCase()} du {fmtDay(compare.from)} au {fmtDay(compare.to)}, mêmes filtres.
+              Comparaison : {cmp === "n1" ? "N-1" : "période précédente"} du {fmtDay(compare.from)} au{" "}
+              {fmtDay(compare.to)}, mêmes filtres.
             </p>
           )}
 

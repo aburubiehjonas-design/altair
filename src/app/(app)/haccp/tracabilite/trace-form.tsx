@@ -81,13 +81,14 @@ export function TraceForm({
     // eslint-disable-next-line react-hooks/exhaustive-deps -- une seule lecture au montage, pour les photos déjà enregistrées
   }, []);
   useEffect(() => {
-    if (complete || !shots.photos.length) return;
+    // Une seule lecture quand toutes les photos choisies sont prêtes, pas une par photo.
+    if (complete || busy || !shots.photos.length) return;
     const fd = new FormData();
     for (const [i, b] of shots.photos.slice(0, 3).entries()) fd.append("photo", b.blob, `etiquette-${i + 1}.jpg`);
     // eslint-disable-next-line react-hooks/set-state-in-effect -- lecture de l'étiquette par le serveur dès qu'une photo arrive
     void readLabel(fd);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- relancer seulement quand une photo est ajoutée, pas à chaque rendu de shots
-  }, [shots.photos.length]);
+  }, [shots.photos.length, busy]);
   if (useChanged(s) && s.status === "success") {
     setPicked([]);
     setUsage("reception");

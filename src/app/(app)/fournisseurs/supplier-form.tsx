@@ -12,6 +12,7 @@ import { lookupSupplierAddressAction } from "./actions";
 import { FamilyPicker } from "./family-picker";
 import { FRANCO_UNITS, FRANCO_UNIT_LABELS } from "@/lib/purchasing/franco";
 import { sansCoupure } from "@/lib/web/coupure-reseau";
+import { frNum, frPct } from "@/lib/ui/quantity-input";
 
 type Values = Partial<
   Record<
@@ -46,8 +47,8 @@ type Values = Partial<
   deliveryDays?: number[] | null;
 };
 
-const money = (v: string | null | undefined) => (v ? String(Number(v)).replace(".", ",") : "");
-const pct = (v: string | null | undefined) => (v ? String(Number(v) * 100).replace(".", ",") : "");
+const money = (v: string | null | undefined) => (v ? frNum(v) : "");
+const pct = (v: string | null | undefined) => (v ? frPct(v) : "");
 
 function OrderConditions({ supplier }: { supplier?: Values }) {
   const [mode, setMode] = useState(supplier?.deliveryFeeMode ?? "none");

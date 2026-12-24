@@ -30,6 +30,7 @@ import {
 } from "../credit-forms";
 import { emailCreditAction, markCreditSentAction, removeCreditPhotoAction } from "../actions";
 import { creditTone } from "../ui";
+import { HaccpReceptionAlert } from "@/components/purchasing/haccp-reception-alert";
 import { todayParis } from "@/lib/web/scope";
 
 export const metadata: Metadata = { title: "Demande d'avoir" };
@@ -40,12 +41,12 @@ export default async function CreditRequestPage({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ ok?: string }>;
+  searchParams: Promise<{ ok?: string; haccp?: string }>;
 }) {
   const s = await requirePage("purchases.view");
   const central = isCentralPurchasing(s.user);
   const { id } = await params;
-  const { ok } = await searchParams;
+  const { ok, haccp } = await searchParams;
   const loaded = await unlessOtherEstablishment(getCreditRequest(s.ctx, id));
   // Demande d'un autre établissement : page expliquée, plus d'erreur technique (ACH100-07).
   if (loaded === OTHER)
@@ -89,6 +90,7 @@ export default async function CreditRequestPage({
           </div>
         }
       />
+      {haccp === "erreur" && <HaccpReceptionAlert />}
       {ok === "auto" && (
         <div className="mb-4">
           <Alert
