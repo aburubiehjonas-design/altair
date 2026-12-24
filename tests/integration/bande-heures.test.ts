@@ -3,8 +3,8 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { and, eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
-import { createEmployee } from "@/lib/services/team/team";
-import { createShift, monthPlanningData, setAbsence } from "@/lib/services/team/planning";
+import { addContract, createEmployee } from "@/lib/services/team/team";
+import { createShift, cumulativeBalances, monthPlanningData, setAbsence } from "@/lib/services/team/planning";
 import {
   asBankDays,
   hourBankBalances,
@@ -151,5 +151,82 @@ describe("bande d'heures", () => {
     expect(hourBankYearEndAlert("2026-11-01")).toBe(true);
     expect(hourBankYearEndAlert("2027-01-03")).toBe(true);
     expect(hourBankYearEndAlert("2027-01-04")).toBe(false);
+  });
+
+  const hire = async (firstName: string) =>
+    (
+      await createEmployee(A.ctx, {
+        establishmentId: est,
+        team: "Salle",
+        firstName,
+        birthName: "Test",
+        contract: {
+          kind: "cdi",
+          startDate: "2026-04-06",
+          position: "Serveur",
+          weeklyHours: "35",
+          hourlyRateGross: "14",
+        },
+      })
+    ).id;
+  const shift = (employeeId: string, date: string) =>
+    createShift(A.ctx, { establishmentId: est, employeeId, date, startTime: "09:00", endTime: "16:00" });
+
+  it("C02-027 : avenant en milieu de semaine, les deux compteurs comptent chaque jour avec son contrat", async () => {
+    const id = await hire("Avenant");
+    const [c] = await db.select().from(schema.employeeContracts).where(eq(schema.employeeContracts.employeeId, id));
+    await addContract(A.ctx, id, {
+      kind: "cdi",
+      startDate: "2026-04-09",
+      position: "Serveur",
+      weeklyHours: "42",
+      hourlyRateGross: "14",
+      amendsId: c!.id,
+      retroReason: "Avenant signé le 8 avril",
+    });
+    for (let i = 0; i < 5; i++) await shift(id, addDays("2026-04-06", i));
+    const [k] = await hourBankBalances(A.ctx, est, "2026-04-12", { employeeId: id });
+    // 3 jours à 35 h et 4 jours à 42 h : 39 h dues, 35 h faites.
+    expect(k!.weeks.map((w) => [w.base / 60, w.done / 60])).toEqual([[39, 35]]);
+    expect(k!.balance).toBe(-4 * 60);
+    expect((await cumulativeBalances(A.ctx, est, "2026-04-06")).get(id)).toEqual({
+      minutes: -4 * 60,
+      since: "2026-04-06",
+    });
+  });
+
+  it("C02-028 : un salarié seulement pointé, jamais planifié, a bien un compteur", async () => {
+    const id = await hire("Pointage");
+    const punch = (day: string, kind: "in" | "out", hour: string) =>
+      db.insert(schema.clockEvents).values({
+        organizationId: A.ctx.organizationId,
+        establishmentId: est,
+        employeeId: id,
+        kind,
+        at: new Date(`${day}T${hour}:00+02:00`),
+        day,
+        source: "borne",
+        status: "ok",
+        createdBy: A.ctx.userId,
+      });
+    for (let i = 0; i < 4; i++) {
+      await punch(addDays("2026-04-13", i), "in", "09:00");
+      await punch(addDays("2026-04-13", i), "out", "18:00");
+    }
+    const [k] = await hourBankBalances(A.ctx, est, "2026-04-19", { employeeId: id });
+    expect(k!.weeks.map((w) => [w.monday, w.base / 60, w.done / 60])).toEqual([["2026-04-13", 35, 36]]);
+    expect(k!.balance).toBe(60);
+    expect((await cumulativeBalances(A.ctx, est, "2026-04-13")).get(id)!.minutes).toBe(60);
+  });
+
+  it("C02-029 : congé du mercredi au dimanche, le planning compte comme la bande d'heures (dimanche non crédité)", async () => {
+    const id = await hire("Conge");
+    await shift(id, "2026-04-20");
+    for (let i = 2; i < 7; i++)
+      await setAbsence(A.ctx, { employeeId: id, date: addDays("2026-04-20", i), kind: "conge_paye" });
+    const [k] = await hourBankBalances(A.ctx, est, "2026-04-26", { employeeId: id });
+    // 7 h faites + 4 jours de congé à 7 h = 35 h : écart nul (avant : + 7 h au planning).
+    expect(k!.balance).toBe(0);
+    expect((await cumulativeBalances(A.ctx, est, "2026-04-20")).get(id)!.minutes).toBe(0);
   });
 });

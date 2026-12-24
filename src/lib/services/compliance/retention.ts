@@ -21,6 +21,7 @@ import {
   CONVERSATION_DAYS,
   DEVICE_MONTHS,
   EXPIRED_SESSION_DAYS,
+  ORPHAN_ATTACHMENT_DAYS,
   NOTICE_DAYS,
   NOTICE_REPEAT_DAYS,
   NOTICE_WINDOW_DAYS,
@@ -336,8 +337,18 @@ export async function runRetention(
     await dbx.execute(
       sql`DELETE FROM envois_uniques WHERE created_at < ${new Date(now.getTime() - ENVOI_GARDE_MS).toISOString()}`,
     );
+    // Pièces jointes dont l'e-mail a été effacé (C12-019) : plus personne ne peut les ouvrir, mais elles portaient des noms.
+    const pj = await dbx.execute(
+      sql`DELETE FROM email_attachments a WHERE a.created_at < ${new Date(now.getTime() - ORPHAN_ATTACHMENT_DAYS * DAY).toISOString()}
+        AND NOT EXISTS (SELECT 1 FROM email_outbox o WHERE o.attachment_id = a.id)`,
+    );
     out.technical =
-      (ia.rowCount ?? 0) + (dev.rowCount ?? 0) + (thr.rowCount ?? 0) + (ses.rowCount ?? 0) + (mfa.rowCount ?? 0);
+      (pj.rowCount ?? 0) +
+      (ia.rowCount ?? 0) +
+      (dev.rowCount ?? 0) +
+      (thr.rowCount ?? 0) +
+      (ses.rowCount ?? 0) +
+      (mfa.rowCount ?? 0);
   } catch (e) {
     console.error("[conservation] traces techniques", e);
   }

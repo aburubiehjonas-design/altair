@@ -33,6 +33,7 @@ import { parseSalesImport } from "@/lib/imports/sales-format";
 import { nextSyncAfter } from "@/lib/integrations/health";
 import { addDays } from "@/lib/reservations/rules";
 import { writeAudit } from "@/lib/services/core/audit";
+import { connexionInchangee, connexionTenue } from "@/lib/services/core/sync-journal";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { importParsedSales } from "@/lib/services/finance/sales";
 import { Money, type Figure } from "@/lib/finance";
@@ -270,7 +271,7 @@ export async function testCashpad(
         // Seul l'exemple change : une lecture en cours garde sa dernière clôture et son journal (C19-060).
         ...(sample ? { publicConfig: sql`${IC.publicConfig} || ${JSON.stringify({ sample })}::jsonb` } : {}),
       })
-      .where(and(eq(IC.id, c.id), eq(IC.organizationId, ctx.organizationId), sql`${IC.secretEnc} is not null`));
+      .where(connexionInchangee(c));
     const shown = sample ?? cfg.sample ?? null;
     return {
       ok: true,
@@ -280,10 +281,7 @@ export async function testCashpad(
     };
   } catch (e) {
     if (!(e instanceof DomainError)) throw e;
-    await dbx
-      .update(IC)
-      .set({ status: "error", lastError: e.message })
-      .where(and(eq(IC.id, c.id), eq(IC.organizationId, ctx.organizationId)));
+    await dbx.update(IC).set({ status: "error", lastError: e.message }).where(connexionInchangee(c));
     return { ok: false, error: e.message, closures: 0, sample: null };
   }
 }
@@ -386,7 +384,7 @@ async function readClosure(
   cl: CashpadClosure,
   dbx: DB,
   fetcher?: Fetcher,
-): Promise<{ log: ClosureLog; added: number }> {
+): Promise<{ log: ClosureLog; added: number } | null> {
   const base = { sequentialId: cl.sequentialId, triedAt: at.today };
   let a;
   try {
@@ -397,6 +395,8 @@ async function readClosure(
     const day = parisDateTime(cl.beginsAt)?.date ?? (cl.beginsAt || null);
     return { log: { ...base, day, tickets: 0, totalTtc: "0.00", result: "refused", note: e.message }, added: 0 };
   }
+  // Caisse déconnectée ou reliée autrement pendant la lecture (C12-017) : plus aucune vente ajoutée.
+  if (!(await dbx.$count(IC, connexionInchangee(at.c)))) return null;
   a.beginsAt ??= cl.beginsAt;
   const refs = [...new Set(a.receipts.map((r) => cashpadRef(r.ref)))];
   const conv = archiveToCsv(a, await knownTickets(at.c, at.establishmentId, refs, dbx));
@@ -496,6 +496,7 @@ async function runLocked(
       }
       const read = async (cl: CashpadClosure) => {
         const r = await readClosure({ c, establishmentId, author, access, today }, cl, dbx, fetcher);
+        if (!r) return null;
         logs.push(r.log);
         if (r.log.result === "imported") {
           res.imported++;
@@ -505,6 +506,7 @@ async function runLocked(
       };
       for (const cl of list.slice(0, CLOSURES_PER_RUN)) {
         const log = await read(cl);
+        if (!log) break;
         res.refused += log.missed ?? 0;
         cursor = cl.sequentialId;
         res.closures++;
@@ -517,6 +519,7 @@ async function runLocked(
       );
       for (const l of again.slice(0, RETRIES_PER_RUN)) {
         const log = await read({ sequentialId: l.sequentialId, beginsAt: l.day, endsAt: null });
+        if (!log) break;
         if (by.only !== undefined) res.refused += log.missed ?? 0;
       }
     } catch (e) {
@@ -528,30 +531,24 @@ async function runLocked(
   const failures = okAny ? 0 : c.consecutiveFailures + 1;
   const finished = new Date();
   await dbx.transaction(async (tx) => {
-    const [fresh] = await tx
-      .select({ cfg: IC.publicConfig, secret: IC.secretEnc })
-      .from(IC)
-      .where(eq(IC.id, c.id))
-      .for("update");
-    const cur = (fresh?.cfg ?? {}) as Partial<CashpadConfig>;
-    // Caisse déconnectée ou autre installation reliée pendant la lecture : sa connexion n'est pas rétablie (C19-060).
-    const same = !!fresh?.secret && cur.installationId === cfg.installationId && cur.baseUrl === cfg.baseUrl;
-    if (same)
-      await tx
-        .update(IC)
-        .set({
-          publicConfig: {
-            ...cur,
-            lastSequentialId: cursor,
-            closures: mergeLogs(logs, cur.closures ?? []),
-          },
-          consecutiveFailures: failures,
-          nextSyncAt: nextSyncAfter(now, c.autoSync, c.syncIntervalHours, failures),
-          ...(okAny
-            ? { lastSyncAt: finished, status: "connected" as const, lastError: null }
-            : { status: "error" as const, lastError: res.error }),
-        })
-        .where(and(eq(IC.id, c.id), eq(IC.organizationId, c.organizationId)));
+    const fresh = await connexionTenue(tx, c);
+    if (!fresh) return;
+    const cur = fresh.publicConfig as Partial<CashpadConfig>;
+    await tx
+      .update(IC)
+      .set({
+        publicConfig: {
+          ...cur,
+          lastSequentialId: cursor,
+          closures: mergeLogs(logs, cur.closures ?? []),
+        },
+        consecutiveFailures: failures,
+        nextSyncAt: nextSyncAfter(now, c.autoSync, c.syncIntervalHours, failures),
+        ...(okAny
+          ? { lastSyncAt: finished, status: "connected" as const, lastError: null }
+          : { status: "error" as const, lastError: res.error }),
+      })
+      .where(and(eq(IC.id, c.id), eq(IC.organizationId, c.organizationId)));
     await tx.insert(schema.integrationSyncRuns).values({
       organizationId: c.organizationId,
       establishmentId,

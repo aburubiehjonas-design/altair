@@ -9,6 +9,7 @@ import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { writeAudit } from "@/lib/services/core/audit";
+import { unSeulGeste } from "@/lib/services/core/double-geste";
 import { countFigure, missingFigure, percentFigure } from "@/lib/reports/closing";
 import { auditScore } from "@/lib/seo/rules";
 import { CHOSEN_MAX, keywordPlan, localScore, plainText, type MonthKeywords } from "@/lib/seo/keyword-plan";
@@ -179,39 +180,43 @@ export async function setChosenKeyword(
   const kw = input.keyword.replace(/\s+/g, " ").trim().toLocaleLowerCase("fr-FR");
   if (kw.length < 3 || kw.length > 60) throw new SeoError("Mot-clé : 3 à 60 caractères.");
   const sp = schema.seoProfiles;
-  const [cur] = await dbx
-    .select({ id: sp.id, keywords: sp.keywords })
-    .from(sp)
-    .where(and(eq(sp.organizationId, ctx.organizationId), eq(sp.establishmentId, input.establishmentId)));
-  const list = cur?.keywords ?? [];
-  const key = plainText(kw);
-  const without = list.filter((k) => plainText(k) !== key);
-  if (input.on && without.length >= CHOSEN_MAX)
-    throw new SeoError(`${CHOSEN_MAX} mots-clés au plus : retirez-en un avant d'en ajouter un autre.`);
-  const next = input.on ? [...without, kw] : without;
-  if (next.length === list.length && next.every((k, n) => k === list[n])) return next;
-  const [row] = cur
-    ? await dbx
-        .update(sp)
-        .set({ keywords: next, updatedBy: ctx.userId, updatedAt: new Date() })
-        .where(eq(sp.id, cur.id))
-        .returning({ id: sp.id })
-    : await dbx
-        .insert(sp)
-        .values({
-          organizationId: ctx.organizationId,
-          establishmentId: input.establishmentId,
-          keywords: next,
-          updatedBy: ctx.userId,
-        })
-        .returning({ id: sp.id });
-  await writeAudit(dbx, {
-    organizationId: ctx.organizationId,
-    userId: ctx.userId,
-    action: input.on ? "seo.keyword.add" : "seo.keyword.remove",
-    entityType: "seo_profile",
-    entityId: row!.id,
-    after: { establishmentId: input.establishmentId, keyword: kw },
+  return dbx.transaction(async (tx) => {
+    // Deux personnes sur la même fiche : la seconde repart de ce que la première a enregistré (C12-018).
+    await unSeulGeste(tx, `fiche-seo:${input.establishmentId}`);
+    const [cur] = await tx
+      .select({ id: sp.id, keywords: sp.keywords })
+      .from(sp)
+      .where(and(eq(sp.organizationId, ctx.organizationId), eq(sp.establishmentId, input.establishmentId)));
+    const list = cur?.keywords ?? [];
+    const key = plainText(kw);
+    const without = list.filter((k) => plainText(k) !== key);
+    if (input.on && without.length >= CHOSEN_MAX)
+      throw new SeoError(`${CHOSEN_MAX} mots-clés au plus : retirez-en un avant d'en ajouter un autre.`);
+    const next = input.on ? [...without, kw] : without;
+    if (next.length === list.length && next.every((k, n) => k === list[n])) return next;
+    const [row] = cur
+      ? await tx
+          .update(sp)
+          .set({ keywords: next, updatedBy: ctx.userId, updatedAt: new Date() })
+          .where(eq(sp.id, cur.id))
+          .returning({ id: sp.id })
+      : await tx
+          .insert(sp)
+          .values({
+            organizationId: ctx.organizationId,
+            establishmentId: input.establishmentId,
+            keywords: next,
+            updatedBy: ctx.userId,
+          })
+          .returning({ id: sp.id });
+    await writeAudit(tx, {
+      organizationId: ctx.organizationId,
+      userId: ctx.userId,
+      action: input.on ? "seo.keyword.add" : "seo.keyword.remove",
+      entityType: "seo_profile",
+      entityId: row!.id,
+      after: { establishmentId: input.establishmentId, keyword: kw },
+    });
+    return next;
   });
-  return next;
 }

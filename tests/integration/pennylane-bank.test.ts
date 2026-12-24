@@ -86,6 +86,17 @@ beforeAll(async () => {
         raw: {},
       },
       {
+        // Même montant, déjà rapprochée d'un autre paiement : jamais proposée (C19-045).
+        ...base,
+        kind: "supplier_invoice",
+        externalId: "4702",
+        number: "F-8",
+        thirdParty: "Marée",
+        date: "2026-12-02",
+        amount: "60.00",
+        raw: { reconciled: true },
+      },
+      {
         ...base,
         kind: "customer_invoice",
         externalId: "3301",
@@ -97,7 +108,8 @@ beforeAll(async () => {
       },
     ])
     .returning();
-  [txOut, txIn, sup, cus] = rows.map((r) => r.id) as [string, string, string, string];
+  const id = (x: string) => rows.find((r) => r.externalId === x)!.id;
+  [txOut, txIn, sup, cus] = [id("8801"), id("8802"), id("4701"), id("3301")];
 });
 afterAll(async () => {
   await pool.end();
@@ -144,6 +156,9 @@ describe("Pennylane dans ALTAIR, lot 3 : la banque", () => {
     ]);
     const [t] = await db.select().from(schema.pennylaneRecords).where(eq(schema.pennylaneRecords.id, txOut));
     expect((t!.raw as Record<string, unknown>).attachment_required).toBe(false);
+    // C19-043 : sans paiement restant, la facture n'est plus dite rapprochée.
+    const [i] = await db.select().from(schema.pennylaneRecords).where(eq(schema.pennylaneRecords.id, sup));
+    expect(i!.raw).toMatchObject({ reconciled: false, altair_matched_transactions: [] });
     expect(t!.categories).toEqual([{ id: "701", label: "Achats matières", weight: "1", groupId: "70" }]);
     await expect(matchInvoiceToTransaction(A.ctx, txOut, txIn, db, fake)).rejects.toThrow(/Facture introuvable/);
     await expect(matchInvoiceToTransaction(B.ctx, txOut, sup, db, fake)).rejects.toThrow();
