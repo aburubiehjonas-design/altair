@@ -12,7 +12,7 @@
 - [x] Audit 360°, chantier 17, Aide, lot 13 (v0.1195) : 19 guides, un par page fixe, raison des boutons gris.
 - [x] Audit 360°, chantier 17, Aide, lot 12 (v0.1214) : explications lisibles au doigt, 9 guides, droits des guides.
 - [x] Appli Pointeuse, tour 10 (v0.1145) : refus de l'émargement nommés, lignes gardées, lien vers la bonne journée.
-- [x] Audit 360°, chantier 13, tour 16 (v0.1252) : notifications coupées avec le mot de passe, message de conflit sans nom d'un autre restaurant, applis Android sans copie de session (C13-062 à C13-064). Reste : publier une nouvelle version des applis Android.
+- [x] Audit 360°, chantier 13, tour 16 (v0.1241) : notifications coupées avec le mot de passe, message de conflit sans nom d'un autre restaurant, applis Android sans copie de session (C13-062 à C13-064). Reste : publier une nouvelle version des applis Android.
 - [x] Audit 360°, chantier 13, tour 15 (v0.1209.1) : changement de RIB annoncé au salarié, mot de passe avant une suppression définitive, lectures de textes et de fichiers bornées (C13-056 à C13-061).
 - [x] Audit 360°, chantier 17, Aide, lot 11 (v0.1146) : confirmations qui disent la conséquence, 5 guides, questions de salarié.
 - [x] Audit 360°, chantier 17, Aide, lot 10 (v0.1126) : environ 350 messages d'erreur réécrits, 4 guides, questions des nouveautés.
