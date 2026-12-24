@@ -106,6 +106,8 @@ export const plainText = (s: string) =>
     .normalize("NFD")
     .replace(/\p{M}/gu, "")
     .toLocaleLowerCase("fr-FR")
+    .replace(/œ/g, "oe")
+    .replace(/æ/g, "ae")
     .replace(/['’]/g, " ")
     .replace(/[^\p{L}\p{N}]+/gu, " ")
     .trim();

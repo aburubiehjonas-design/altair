@@ -111,6 +111,8 @@ describe("toutes les pages se trouvent par la recherche", () => {
     ["clôturer un mois", "/finance/clotures"],
     ["semaine type", "/planning/modeles"],
     ["contrôles", "/administratif/controles"],
+    ["où est mon kbis", "/administratif/documents"],
+    ["comment ajouter un salarié", "/equipe/nouveau"],
   ])("« %s » propose sa page", (q, href) =>
     expect(searchPages(fullMenu, q, () => true)?.items.map((i) => i.href)).toContain(href),
   );

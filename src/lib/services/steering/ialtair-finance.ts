@@ -387,6 +387,9 @@ export const couverts: Reponseur = async (d) => {
     [evolution(v[x], avant[x], minuscule(c.avantDit)), evolution(v[x], an[x], minuscule(c.anDit))]
       .filter((t) => t !== null)
       .map((t) => `${nom} ${t}.`);
+  // Comparaison demandée : elle est la réponse, donc dans la phrase principale.
+  const verdict = d.contre && !absent(v.couverts) ? evolution(v.couverts, avant.couverts, minuscule(c.avantDit)) : null;
+  if (verdict) texte += ` Couverts : ${verdict}.`;
   const sites =
     parRestaurant(d) && !absent(v.couverts)
       ? (
@@ -409,7 +412,7 @@ export const couverts: Reponseur = async (d) => {
         }
       : {}),
     texte,
-    points: [...deux("couverts", "Couverts"), ...deux("ticket", "Ticket moyen").slice(0, 1)],
+    points: [...deux("couverts", "Couverts").slice(verdict ? 1 : 0), ...deux("ticket", "Ticket moyen").slice(0, 1)],
     chiffres: [k("couverts"), k("ticket")],
     liens: [lienPeriode(d, "/ventes", "Voir les ventes", p)],
   });
@@ -537,8 +540,24 @@ async function record(d: Demande): Promise<Bloc> {
 export const ventesDetail: Reponseur = async (d) => {
   if (demandeRecord(d.texte)) return record(d);
   if (demandeParDate(d.texte)) return ventesParDate(d);
+  if (/(?<= |^)combien de jours (?:\w+ ){0,4}(?:ouverte?s?|fermee?s?|travaille|vendu)(?= |$)/.test(d.texte)) {
+    const p = periodeDe(d, "ca");
+    const v = await ventes(d, p.period);
+    return blocChiffres("ventes_detail", d, p, {
+      titre: "Jours avec des ventes",
+      texte: v.parJour.size
+        ? `${pluriel(v.parJour.size, "jour")} avec des ventes, sur ${pluriel(nbJours(p.period), "jour")}.`
+        : "Aucune vente n'est connue sur cette période.",
+      chiffres: [],
+      certitude: v.parJour.size ? "sure" : "absente",
+      sources: ["Ventes importées dans ALTAIR (la caisse reste la référence)"],
+      aSavoir: ["Un jour ouvert sans vente importée n'est pas compté."],
+      liens: [lienPeriode(d, "/ventes", "Voir les ventes", p)],
+    });
+  }
   // « Le meilleur jour de la semaine » parle d'un jour type, pas de la semaine en cours : 8 semaines entières.
-  const parJour = /jours?|(?<= |^)(?:ouvr\w+|ferm\w+)(?= |$)/.test(d.texte) && !/(?:hier|aujourd|heure)/.test(d.texte);
+  const parJour =
+    /(?<!tou)jours?|(?<= |^)(?:ouvr\w+|ferm\w+)(?= |$)/.test(d.texte) && !/(?:hier|aujourd|heure)/.test(d.texte);
   if (parJour || deuxJours(d.texte)) {
     const texte = d.texte.replace(/(?:jours?|par jour) (?:de |dans )?la semaine/g, "jour");
     // « Le lundi vaut-il le coup d'ouvrir ? » : tous les lundis, et non celui de cette semaine.
@@ -590,7 +609,12 @@ export const ventesDetail: Reponseur = async (d) => {
       liens: [lienPeriode(d, "/ventes/analyse", "Analyser les ventes", p)],
     });
   }
-  if (/(?<= |^)(?:(?:quel|meilleur|pire|par|chaque) mois|mensuel(?:le)?)(?= |$)/.test(d.texte)) return ventesParMois(d);
+  if (
+    /(?<= |^)(?:(?:quel|meilleur|pire|par|chaque) mois|mensuel(?:le)?|(?:toujours|souvent|d habitude|un mois) (?:\w+ )?(?:calme|creux|faible|mort|bon|fort|charge))(?= |$)/.test(
+      d.texte,
+    )
+  )
+    return ventesParMois(d);
   const p = periodeDe(d, "ventes_detail");
   const m = await metriques(d, p.period);
   const choix = /heure|pointe/.test(d.texte)
@@ -825,9 +849,13 @@ export const personnel: Reponseur = async (d) => {
   const sup = /heures? sup|heures? complementaires?|heures? majorees?/.test(d.texte)
     ? "Je ne compte pas les heures supplémentaires à part : elles sont dans les pages Heures de RH. Pour situer : "
     : "";
+  const parJour =
+    connu && /(?<= |^)(?:par|chaque) jour(?= |$)/.test(d.texte) && nbJours(p.period) > 1
+      ? `Environ ${formatEUR(Money.of(r.payrollChargesHt.value!).div(nbJours(p.period)).round())} par jour, jours de fermeture compris. `
+      : "";
   return blocChiffres("personnel", d, p, {
     texte: connu
-      ? `${sup ? `${sup}le` : "Le"} personnel ${aVenir(d, p) ? "devrait coûter" : "a coûté"} ${valeur(r.payrollChargesHt)}${absent(r.laborCostRatio) ? "" : `, soit ${valeur(r.laborCostRatio)} du CA HT`}.`
+      ? `${parJour}${sup ? `${sup}le` : "Le"} personnel ${aVenir(d, p) ? "devrait coûter" : "a coûté"} ${valeur(r.payrollChargesHt)}${absent(r.laborCostRatio) ? "" : `, soit ${valeur(r.laborCostRatio)} du CA HT`}.`
       : "Je n'ai pas de coût du personnel sur cette période : aucun salaire comptable, ni heures planifiées avec un taux horaire.",
     points,
     chiffres: connu ? [k("payrollChargesHt", true), k("laborCostRatio", true), k("revenueHt")] : [],
@@ -983,12 +1011,12 @@ export const resultat: Reponseur = async (d) => {
     texte: connu
       ? perte
         ? `${parCouvert}Perte estimée de ${valeur(r.operatingResult).replace(/^[−-]/, "")} : les charges connues dépassent les ventes.`
-        : `${achatsIncomplets(r) ? `${TROP_BEAU} ` : ""}${parCouvert}Résultat estimé : ${valeur(r.operatingResult)}, soit ${valeur(r.operatingMargin)} du CA HT.`
+        : `${achatsIncomplets(r) ? `${TROP_BEAU} ` : ""}${parCouvert}Résultat estimé : ${valeur(r.operatingResult)}, soit ${valeur(r.operatingMargin)} du CA HT.${e && d.contre ? ` C'est ${e}.` : ""}`
       : "Je ne peux pas estimer le résultat : aucune vente sur cette période.",
     points: connu
       ? [
           `${valeur(r.revenueHt)} de ventes HT moins ${valeur(r.chargesHt)} de charges.`,
-          ...(e ? [`Résultat ${e}.`] : []),
+          ...(e && !(d.contre && !perte) ? [`Résultat ${e}.`] : []),
         ]
       : [],
     chiffres: connu ? [k("operatingResult"), k("revenueHt"), k("chargesHt", true)] : [],
@@ -1061,6 +1089,44 @@ export const charges: Reponseur = async (d) => {
     ventesHt && !ventesHt.isZero() && /(?<= |^)(?:represente\w*|part|pourcent\w*|poids|pese\w*|ca)(?= |$)/.test(d.texte)
       ? `C'est ${pct1(Money.of(ligne!.amountHt).amount.div(ventesHt.amount).times(100))} du CA HT. `
       : "";
+  // « Quelle charge a le plus augmenté ? » : l'écart en euros avec la période d'avant.
+  const hausse = /(?<= |^)plus (?:augmente|monte|grimpe)/.test(d.texte);
+  const montees = !hausse
+    ? []
+    : rows
+        .map((x) => ({ x, de: avantPar.get(x.category) }))
+        .filter((y): y is { x: (typeof rows)[number]; de: string } => !!y.de)
+        .map(({ x, de }) => ({ x, de, ecart: Money.of(x.amountHt).sub(Money.of(de)) }))
+        .filter((y) => y.ecart.compare(Money.zero()) > 0)
+        .sort((a, b) => b.ecart.compare(a.ecart));
+  if (hausse && rows.length)
+    return blocChiffres("charges", d, p, {
+      titre: "Charges qui augmentent",
+      texte: montees.length
+        ? `${montees[0]!.x.label} : ${formatEUR(montees[0]!.ecart)} HT de plus que la période d'avant (${formatEUR(Money.of(montees[0]!.x.amountHt))} contre ${formatEUR(Money.of(montees[0]!.de))}).`
+        : "Aucune charge n'a augmenté par rapport à la période d'avant.",
+      chiffres: [],
+      sources: r.chargesHt.sources,
+      certitude: douteux(r) ? "partielle" : "sure",
+      ...(montees.length
+        ? {
+            tableau: {
+              colonnes: ["Charge", "Montant HT", "Avant", "En plus"],
+              nombres: [1, 2, 3],
+              lignes: montees
+                .slice(0, LIGNES_MAX)
+                .map((y) => [
+                  y.x.label,
+                  formatEUR(Money.of(y.x.amountHt)),
+                  formatEUR(Money.of(y.de)),
+                  formatEUR(y.ecart),
+                ]),
+            },
+          }
+        : {}),
+      aSavoir: manque(r),
+      liens: [lienPeriode(d, "/finance/charges", "Voir les charges", p)],
+    });
   return blocChiffres("charges", d, p, {
     ...(fixes ? { titre: "Charges fixes" } : {}),
     texte: rows.length

@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import { and, eq } from "drizzle-orm";
+import { and, eq, lt } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { addDocument } from "@/lib/services/finance/business-docs";
@@ -7,6 +7,7 @@ import { createShift, setAbsence } from "@/lib/services/team/planning";
 import { createEmployee } from "@/lib/services/team/team";
 import { createSupplier } from "@/lib/services/purchasing/purchases";
 import * as payablesService from "@/lib/services/finance/payables";
+import { calendarForecast, createForecastEvent, deleteForecastEvent } from "@/lib/services/finance/forecast-calendar";
 import { homeFigures } from "@/lib/services/steering/home-figures";
 import { homeHidden, saveHomeVisible } from "@/lib/services/steering/home-prefs";
 import { homeTodo } from "@/lib/services/steering/home-todo";
@@ -118,6 +119,34 @@ describe("Accueil › chiffres clés", () => {
     expect(tile("fin-mois").alert).toBe(true);
     expect(plain(tile("fin-mois").note)).toBe("73 % de l'objectif (40 000 €)");
     expect(Number(tile("fin-mois").figure.value)).toBe(29200);
+  });
+
+  it("un événement noté dans Prévisions compte aussi sur l'accueil : mêmes montants que la page", async () => {
+    const event = await createForecastEvent(A.ctx, {
+      establishmentId: cafe,
+      label: "Marché de Noël",
+      fromDay: TODAY,
+      toDay: TODAY,
+      impactPct: "50",
+    });
+    const { tile } = await tiles([cafe]);
+    const page = await calendarForecast(A.ctx, [cafe], { from: TODAY, to: "2027-01-05" });
+    await deleteForecastEvent(A.ctx, event.id);
+    // 800 € + 50 % = 1 200 € aujourd'hui ; fin de mois : 29 200 + 400.
+    expect(Number(tile("prevu-jour").figure.value)).toBe(1200);
+    expect(tile("prevu-jour").figure.value).toBe(page.days[0]!.revenue.value);
+    expect(Number(tile("fin-mois").figure.value)).toBe(29600);
+  });
+
+  it("ventes en retard : les jours pas encore reçus gardent leur prévision dans la fin de mois", async () => {
+    // Bistrot sans ventes l'an dernier : on le lui donne le temps du test, 400 € par jour.
+    await sales(A, bistrot, "2025-11-01", "2026-01-31", "400.00");
+    const { tile } = await tiles([bistrot]);
+    await db
+      .delete(schema.salesEntries)
+      .where(and(eq(schema.salesEntries.establishmentId, bistrot), lt(schema.salesEntries.businessDate, "2026-02-01")));
+    // 20 jours reçus × 500 € + 11 jours prévus (21 au 31) × 400 €.
+    expect(Number(tile("fin-mois").figure.value)).toBe(14400);
   });
 
   it("données absentes : « manquantes », jamais 0", async () => {
