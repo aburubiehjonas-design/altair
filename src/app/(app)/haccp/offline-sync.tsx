@@ -196,6 +196,9 @@ export async function flushReadings(): Promise<{ sent: number; refused: string |
   return out;
 }
 
+/** Un seul envoi à la fois : la page gardée derrière « Qui êtes-vous ? » a son propre bandeau, qui enverrait les mêmes saisies. */
+const envoi = { enCours: false };
+
 /**
  * Bandeau des saisies gardées sur l'appareil + envoi automatique (retour du réseau, écran rallumé, toutes les minutes).
  * `attente` : écran « Qui êtes-vous ? » (tour 18). Une tablette rouverte le matin y restait sans rien envoyer, et les saisies
@@ -218,15 +221,14 @@ export function HaccpOfflineSync({ attente = false }: { attente?: boolean }) {
     const t = window.setTimeout(() => void prepareOfflinePages().catch(() => {}), 4000);
     return () => window.clearTimeout(t);
   }, [path, offline, attente]);
-  const busy = useRef(false);
   /** Heure du dernier essai d'envoi (toutes les minutes), pour prévenir avant la limite. */
   const [vuA, setVuA] = useState(0);
   const flush = useCallback(async () => {
     setVuA(Date.now());
     setQueue(readActions(store()));
     setReadings(readQueue(store()));
-    if (busy.current || isOffline()) return;
-    busy.current = true;
+    if (envoi.enCours || isOffline()) return;
+    envoi.enCours = true;
     try {
       let sent = 0;
       const notMine: string[] = [];
@@ -264,7 +266,7 @@ export function HaccpOfflineSync({ attente = false }: { attente?: boolean }) {
         window.dispatchEvent(new Event(OFFLINE_SENT_EVENT));
       }
     } finally {
-      busy.current = false;
+      envoi.enCours = false;
       setQueue(readActions(store()));
       setReadings(readQueue(store()));
     }
