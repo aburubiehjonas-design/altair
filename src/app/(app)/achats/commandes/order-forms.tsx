@@ -7,7 +7,9 @@ import { sansCoupure } from "@/lib/web/coupure-reseau";
 import { DialogKeyboard } from "@/components/ui/dialog-keyboard";
 import { inPacks, stockQuantity, stockUnitPrice, type PackedLine } from "@/lib/purchasing/reception-packs";
 import { francoAmount, francoStatus, type Franco } from "@/lib/purchasing/franco";
-import { startTransition, useActionState, useMemo, useState } from "react";
+import { startTransition, useActionState, useMemo, useState, type FormEvent } from "react";
+import { confirmSubmit } from "@/components/ui/confirm-dialog";
+import { receptionDoubt } from "@/lib/purchasing/typing-doubts";
 import { useChanged } from "@/lib/react/use-changed";
 import { useDraft } from "@/lib/react/use-draft";
 import { parseOrderDraft, type OrderDraft } from "@/lib/purchasing/form-drafts";
@@ -859,7 +861,27 @@ export function ReceptionForm({
       data-brouillon
       action={a}
       onSubmit={(e) => {
-        if (!offline.keepIfOffline(e)) aSubmit(e);
+        const go = (ev: FormEvent<HTMLFormElement>) => {
+          if (!offline.keepIfOffline(ev)) aSubmit(ev);
+        };
+        const message = receptionDoubt(
+          lines.flatMap((l) => {
+            const v = vals[l.id]!;
+            if (!okNum(v.q) || !okNum(v.p)) return [];
+            return [
+              {
+                name: l.name,
+                unit: l.unit,
+                ordered: l.quantity,
+                received: norm(v.q),
+                orderedPrice: l.unitPriceHt,
+                receivedPrice: norm(v.p),
+              },
+            ];
+          }),
+        );
+        if (message) confirmSubmit(e, { message, confirmLabel: "Oui, enregistrer", danger: false }, go);
+        else go(e);
       }}
       className="space-y-4"
     >
