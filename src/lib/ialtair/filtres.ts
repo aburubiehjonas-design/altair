@@ -13,6 +13,8 @@ const ACHAT = [
   new RegExp(`(?<= |^)${ACHETER} (?:combien |plus |beaucoup )?(?:en |pour (?:le |la |les |l )?|${DE} )(.+)$`),
   // « achats de viande », « dépenses en boissons », « budget viande »
   new RegExp(`(?<= |^)(?:achats?|depenses?|factures?|budget)(?: ht| ttc)? (?:en |${DE} )(.+)$`),
+  // « combien m'a coûté le poisson ce mois-ci » : les achats de la famille ; un seul produit passe par son prix.
+  /(?<= |^)a(?:vait|vaient)? coute(?:nt)? (?:en )?(?:le |la |les |l )?(.+)$/,
   // « combien de viande j'ai achetée »
   new RegExp(`(?<= |^)combien ${DE} (.+?)(?= .*${ACHETER})`),
 ];
@@ -135,5 +137,16 @@ export function chezQui(texte: string): string | null {
     /(?<= |^)chez (?!nous |moi |vous |mes |les |nos |mon |ma |notre |un |chaque |quels? |quelles? |qui )(?:le |la |l )?([a-z][a-z0-9]{2,})/.exec(
       `${texte} `,
     );
-  return m && !/^(?:nous|moi|vous|qui|quel|quels|fournisseurs?)$/.test(m[1]!) ? m[1]! : null;
+  if (m && !/^(?:nous|moi|vous|qui|quel|quels|fournisseurs?)$/.test(m[1]!)) return m[1]!;
+  // « Combien je dois à Metro ? », « ma commande Metro est partie ? » : le nom sans « chez ».
+  const n =
+    /(?<= |^)(?:dois|doit|devons)(?: je| t on| on)?(?: encore| combien)* a (?:la |le |l )?(?!mes |mon |ma |nos |les |qui |chaque )([a-z][a-z0-9]{2,})(?= |$)/.exec(
+      texte,
+    ) ??
+    /(?<= |^)(?:ma|la|notre) (?:derniere )?commande ([a-z][a-z0-9]{2,}) (?:est|a|arrive|part|sera|n est)(?= |$)/.exec(
+      texte,
+    );
+  return n && !/^(?:qui|que|elle|fournisseurs?|payer|hier|demain|urgente|recurrente|groupee)$/.test(n[1]!)
+    ? n[1]!
+    : null;
 }

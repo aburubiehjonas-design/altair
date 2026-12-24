@@ -4,6 +4,7 @@
  */
 import { D, Money, formatEUR, toDecimal } from "@/lib/finance";
 import { RULE_HELP } from "@/lib/help/rules";
+import { SMIC_HISTORY, SMIC_REFERENCE } from "@/lib/team/minimum-wage";
 
 export interface Definition {
   titre: string;
@@ -190,9 +191,35 @@ const CONGES: Definition = {
   page: { href: "/equipe/conges", label: "Compteurs de congés" },
 };
 
+/** « C'est quoi le SMIC ? », « combien est le SMIC horaire » ; « combien de salariés au SMIC » demande autre chose. */
+export const demandeSmic = (texte: string): boolean =>
+  /^(?:(?:c est quoi|quel est|combien|est|fait|vaut|a|le|du|montant|taux) )*smic(?: (?:horaire|actuel|brut|est|a|combien|quoi|c est|aujourd hui|en ce moment))*$/.test(
+    texte,
+  );
+/** SMIC horaire en vigueur aujourd'hui, avec la date de départ du montant et celle de sa vérification. */
+export function smicDuJour(today: string): Definition | null {
+  const smic = SMIC_HISTORY.filter((s) => s.from <= today).at(-1);
+  if (!smic) return null;
+  const fr = (d: string) => d.split("-").reverse().join("/");
+  return {
+    titre: "SMIC",
+    texte: `${smic.hourlyGross.replace(".", ",")} € brut par heure depuis le ${fr(smic.from)}, pour un salarié majeur en métropole. Montant vérifié le ${fr(SMIC_REFERENCE.verifiedOn)}. Votre convention HCR peut prévoir plus selon le niveau du poste.`,
+  };
+}
+const MINEURS: Definition = {
+  titre: "Travail d'un mineur le soir",
+  texte:
+    "Entre 16 et 18 ans, le travail est interdit de 22 h à 6 h. Dans un restaurant, l'inspection du travail peut autoriser jusqu'à 23 h 30. Avant 16 ans, il est interdit de 20 h à 6 h. Sources : Code du travail, L3163-1, L3163-2 et R3163-2.",
+};
+
 /** Règle HCR demandée (« combien d'heures sup », « temps de pause ») ; `sujets` : la question a déjà un autre sens. */
 export function regleDuTravail(texte: string, sujets = 0): Definition | null {
   if (CONGES_DROIT.test(texte)) return CONGES;
+  if (
+    /(?<= |^)mineure?s?(?= |$)/.test(texte) &&
+    /(?<= |^)(?:soirs?|nuits?|tard|heures?|22 ?h|23 ?h)(?= |$)/.test(texte)
+  )
+    return MINEURS;
   if (sujets && !DROIT.test(texte)) return null;
   const r = REGLES.find((x) => x.mots.test(texte));
   if (!r) return null;

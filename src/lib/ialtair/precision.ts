@@ -24,6 +24,10 @@ const ici = (re: string) => new RegExp(`(?<= |^)(?:${re})(?= |$)`);
 
 const PRODUIT = [
   ici(`combien ${DE} ${NOM}(?= .*${VENDRE}|$)`),
+  // « Combien de cafés hier », « combien de desserts par jour » : une période suffit à dire qu'on parle de ventes.
+  ici(
+    `combien ${DE} ${NOM}(?= (?:hier|avant hier|aujourd hui|ce|cette|la semaine|le mois|le week end|par jour|en moyenne)(?= |$))`,
+  ),
   ici(`${VENDRE}(?: t on| on)? (?:combien |le plus |le moins |plus |beaucoup )?${DE} ${NOM}`),
   ici(
     `(?:ca|chiffres?(?: d affaires?)?|ventes?|recettes?|couverts?|marges?(?: brutes?)?|tva|quantites?)(?: ht| ttc)? (?:${DE}|sur (?:les|le|la|l)) ${NOM}`,
@@ -235,14 +239,32 @@ export const ventesParServeur = (texte: string): boolean =>
   /(?<= |^)(?:vend\w*|ventes?|ca|chiffre|couverts?|ticket|meilleure?s?|encaisse\w*|rapporte\w*)(?= |$)/.test(texte);
 /** « Combien de salariés j'ai ? » : l'effectif, et non leur coût ni qui travaille un jour donné. */
 export const demandeEffectif = (texte: string): boolean =>
-  /(?<= |^)(?:effectif total|(?:combien|nombre) (?:de |d )(?:salaries?|employes?|apprenties?|apprentis|stagiaires?|cdi|cdd|extras|personnes? dans (?:mon |l )equipe)(?= (?:j ai|ai je|on a|a t on|nous avons|y a t il|avons nous|en tout|au total|dans)|$)|on est combien dans l equipe)(?= |$)/.test(
+  /(?<= |^)(?:effectif total|(?:combien|nombre|liste) (?:de |d |des |de mes )(?:salaries?|employes?|apprenties?|apprentis|stagiaires?|cdi|cdd|extras|personnes? dans (?:mon |l )equipe)(?= (?:j ai|ai je|on a|a t on|nous avons|y a t il|avons nous|en tout|au total|dans|en (?:cdi|cdd|apprentissage|stage|extra))|$)|on est combien dans l equipe)(?= |$)/.test(
     texte,
   );
 /** « Quels contrats se terminent bientôt », « qui a un titre de séjour à renouveler » : des échéances de l'équipe. */
 export const demandeEcheancesRh = (texte: string): boolean =>
-  /(?<= |^)(?:titres? de sejour|autorisations? de travail|periodes? d essai|(?:contrats?|cdd) (?:\w+ ){0,4}(?:signes?|signer|signatures?|terminent?|finissent|finit|expirent?|fin|bientot|renouveler|echeance)|fins? de (?:cdd|contrats?))(?= |$)/.test(
+  /(?<= |^)(?:titres? de sejour|autorisations? de travail|periodes? d essai|visites? medicales?|medecine du travail|(?:contrats?|cdd) (?:\w+ ){0,4}(?:signes?|signer|signatures?|terminent?|finissent|finit|expirent?|fin|bientot|renouveler|echeance)|fins? de (?:cdd|contrats?))(?= |$)/.test(
     texte,
   );
+/** « Combien de personnes ont démissionné ? » : des départs, et non des clients. */
+export const demandeDeparts = (texte: string): boolean =>
+  ici(
+    "demission\\w*|licencie\\w*|turn ?over|(?:qui|combien) (?:\\w+ ){0,5}(?:parties?|partis?|quittes?|departs?)|departs? (?:de |des |du |dans )(?:salaries?|personnel|equipe|l equipe|mes )",
+  ).test(texte);
+/** « Des produits rappelés ? » : les rappels officiels rapprochés des achats, et non le stock. */
+export const demandeRappels = (texte: string): boolean =>
+  ici(
+    "rappels? (?:de |des |du )?(?:produits?|lots?|conso\\w*|officiels?|alimentaires?)|(?:produits?|lots?) (?:\\w+ ){0,2}rappell?ee?s?",
+  ).test(texte);
+/** « Quel est le meilleur avis ? », « lis-moi les derniers avis » : le texte des avis, et non la moyenne. */
+export function avisDemandes(texte: string): "meilleur" | "pire" | "derniers" | null {
+  if (ici("(?:meilleurs?|plus beaux?) (?:\\w+ )?avis").test(texte)) return "meilleur";
+  if (ici("pires? (?:\\w+ )?avis|avis (?:le |les )?plus (?:mauvais|negatifs?|severes?)").test(texte)) return "pire";
+  return ici("(?:lis|lire|montre|affiche|voir|donne) (?:\\w+ ){0,3}avis|derniers? avis").test(texte)
+    ? "derniers"
+    : null;
+}
 /** « Combien de jours de congés reste-t-il à Camille ? » : un solde, et non les absences posées. */
 export const demandeSoldeConges = (texte: string): boolean =>
   /(?<= |^)(?:conges?|cp|vacances)(?= |$)/.test(texte) &&
@@ -372,9 +394,15 @@ export function compteDeCaisse(texte: string): CompteCaisse | null {
 /** « Mon panier moyen le week-end » : tous les week-ends récents, et non le dernier seulement. Rang des jours, lundi = 0. */
 export function joursHabituels(texte: string): { dit: string; rangs: readonly number[] } | null {
   const m = ici(
-    "(?<!ce )(?:(?:le|les|en) )(week ends?|lundis?|mardis?|mercredis?|jeudis?|vendredis?|samedis?|dimanches?)(?! (?:dernier|passe|prochain|\\d))",
+    "(?<!ce )(?:(?:le|les|du|des|en|un|jours? de) )(week ends?|semaine(?= |$)|lundis?|mardis?|mercredis?|jeudis?|vendredis?|samedis?|dimanches?)(?! (?:dernier|passe|prochain|\\d))",
   ).exec(texte);
-  if (!m || !ici("moyen|moyenne|habitude|habituellement|en general").test(texte)) return null;
+  if (!m || !ici("moyen|moyenne|habitude|habituellement|en general|normal|normale|normalement|typique").test(texte))
+    return null;
+  // « En semaine » : du lundi au vendredi, et non la semaine en cours. « La semaine » seule reste une période.
+  if (m[1] === "semaine")
+    return /(?:en|jours? de) semaine/.test(m[0])
+      ? { dit: "en semaine (du lundi au vendredi)", rangs: [0, 1, 2, 3, 4] }
+      : null;
   const rang = "lundi mardi mercredi jeudi vendredi samedi dimanche".split(" ").indexOf(m[1]!.replace(/s$/, ""));
   return rang < 0 ? { dit: "le week-end", rangs: [5, 6] } : { dit: `le ${m[1]!.replace(/s$/, "")}`, rangs: [rang] };
 }
