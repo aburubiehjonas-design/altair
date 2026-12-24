@@ -384,7 +384,7 @@ export const demandeParDate = (texte: string): boolean =>
 /** « Ma meilleure journée de l'année », « mon record » : une date précise, et non un jour type de la semaine. */
 export const demandeRecord = (texte: string): boolean =>
   ici(
-    "(?:meilleure|pire|plus (?:grosse|forte|faible)) journee|record|meilleur chiffre|quel jour (?:de |du |d )(?:l annee|cette annee|mois|janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre)(?: \\w+){1,4}|(?:meilleur|pire) jour (?:de l annee|du mois|ce mois(?: ci)?|cette annee|en (?:janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre)|de (?:20\\d\\d|\\w+))(?! semaine)",
+    "(?:meilleure|pire|(?:plus )?mauvaise|plus (?:grosse|forte|faible)) journee|(?:pire|(?:plus )?mauvais) jour (?:cette annee|ce mois|en )|(?:jour|journee) (?:la |le )(?:plus|moins) (?:faible|forte?|basse?|bonne?|mauvaise?) (?:de |du |d )(?:l annee|cette annee|mois|janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre)|record|meilleur chiffre|quel jour (?:de |du |d )(?:l annee|cette annee|mois|janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre)(?: \\w+){1,4}|(?:meilleur|pire|mauvais) jour (?:de l annee|du mois|ce mois(?: ci)?|cette annee|en (?:janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre)|de (?:20\\d\\d|\\w+))(?! semaine)",
   ).test(texte) && !ici("la semaine").test(texte);
 /** « Combien d'heures sup cette semaine ? » : le compte, et non la règle (« les heures sup sont payées combien »). */
 export const demandeHeuresSup = (texte: string, periode: boolean): boolean =>

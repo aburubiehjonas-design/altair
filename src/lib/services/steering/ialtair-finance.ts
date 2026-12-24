@@ -193,6 +193,20 @@ async function caHabituel(d: Demande, { dit, rangs }: { dit: string; rangs: read
 const parRestaurant = (d: Demande) =>
   d.sites.length > 1 && /(?<= |^)(?:restaurants?|etablissements?|sites?|adresses?)(?= |$)/.test(d.texte);
 
+/** « Lequel est le pire ? » après deux périodes : celle qui est demandée est nommée, avec les deux montants. */
+function classement(d: Demande, p: PeriodeLue, ici: Figure, autre: Figure, unite: string): string {
+  if (!d.classer || !d.contre || ici.value === null || autre.value === null) return "";
+  const ecart = toDecimal(ici.value).comparedTo(toDecimal(autre.value));
+  if (ecart === 0) return "Les deux sont à égalité. ";
+  const nommee = (x: PeriodeLue) => (x.period.from === x.period.to ? x.dit : periodeTexte(x.period));
+  const rangs = [
+    { dit: nommee(p), f: ici },
+    { dit: nommee(d.contre), f: autre },
+  ];
+  const [un, deux] = ecart > 0 === (d.classer === "haut") ? rangs : rangs.reverse();
+  return `Le plus ${d.classer === "haut" ? "haut" : "bas"} : ${un!.dit}, ${valeur(un!.f)}${unite}, contre ${valeur(deux!.f)}${unite} pour ${deux!.dit}. `;
+}
+
 export const ca: Reponseur = async (d) => {
   const habituels = joursHabituels(d.texte);
   if (habituels) return caHabituel(d, habituels);
@@ -263,7 +277,7 @@ export const ca: Reponseur = async (d) => {
   return blocChiffres("ca", d, p, {
     texte: absent(v.ca)
       ? `Je n'ai aucune vente (${dit}) : je ne peux pas donner de chiffre d'affaires.`
-      : `${moyenne ? `${formatEUR(moyenne)} HT en moyenne par jour de vente (${v.parJour.size} jours). En tout : ` : premier}${valeur(v.ca)} HT, soit ${valeur(v.caTtc)} TTC (${dit}).${verdict ? ` C'est ${verdict}.` : ""}`,
+      : `${verdict ? classement(d, p, v.ca, avant.ca, " HT") : ""}${moyenne ? `${formatEUR(moyenne)} HT en moyenne par jour de vente (${v.parJour.size} jours). En tout : ` : premier}${valeur(v.ca)} HT, soit ${valeur(v.caTtc)} TTC (${dit}).${verdict ? ` C'est ${verdict}.` : ""}`,
     points,
     chiffres: absent(v.ca) ? [] : [compare("ca"), compare("couverts"), compare("ticket")],
     certitude: absent(v.ca) ? "absente" : v.jours < v.attendus && v.jours < 0.6 * v.attendus ? "partielle" : "sure",
@@ -392,7 +406,7 @@ export const couverts: Reponseur = async (d) => {
       .map((t) => `${nom} ${t}.`);
   // Comparaison demandée : elle est la réponse, donc dans la phrase principale.
   const verdict = d.contre && !absent(v.couverts) ? evolution(v.couverts, avant.couverts, minuscule(c.avantDit)) : null;
-  if (verdict) texte += ` Couverts : ${verdict}.`;
+  if (verdict) texte = `${classement(d, p, v.couverts, avant.couverts, " couverts")}${texte} Couverts : ${verdict}.`;
   const sites =
     parRestaurant(d) && !absent(v.couverts)
       ? (
@@ -514,7 +528,7 @@ async function ventesParMois(d: Demande): Promise<Bloc> {
 async function record(d: Demande): Promise<Bloc> {
   const p = d.periode ?? lirePeriode("cette annee", d.today)!;
   const v = await ventes(d, p.period);
-  const pire = /(?<= |^)(?:pire|faible)(?= |$)/.test(d.texte);
+  const pire = /(?<= |^)(?:pire|faible|basse?|mauvaise?|moins bonne?)(?= |$)/.test(d.texte);
   const jours = [...v.parJour].sort(
     (a, b) => (pire ? a[1].compare(b[1]) : b[1].compare(a[1])) || a[0].localeCompare(b[0]),
   );
@@ -1014,7 +1028,7 @@ export const resultat: Reponseur = async (d) => {
     texte: connu
       ? perte
         ? `${parCouvert}Perte estimée de ${valeur(r.operatingResult).replace(/^[−-]/, "")} : les charges connues dépassent les ventes.`
-        : `${achatsIncomplets(r) ? `${TROP_BEAU} ` : ""}${parCouvert}Résultat estimé : ${valeur(r.operatingResult)}, soit ${valeur(r.operatingMargin)} du CA HT.${e && d.contre ? ` C'est ${e}.` : ""}`
+        : `${achatsIncomplets(r) ? `${TROP_BEAU} ` : ""}${parCouvert}${e ? classement(d, p, r.operatingResult, avant.operatingResult, "") : ""}Résultat estimé : ${valeur(r.operatingResult)}, soit ${valeur(r.operatingMargin)} du CA HT.${e && d.contre ? ` C'est ${e}.` : ""}`
       : "Je ne peux pas estimer le résultat : aucune vente sur cette période.",
     points: connu
       ? [

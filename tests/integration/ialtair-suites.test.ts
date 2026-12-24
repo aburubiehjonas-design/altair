@@ -116,6 +116,17 @@ afterAll(async () => {
 });
 
 describe("les deux dernières périodes", () => {
+  it("« lequel est le pire ? » nomme la période la plus basse, même si c'est la première (CA15-11)", async () => {
+    const deux = ["CA du 16 décembre", "et hier ?"];
+    expect((await suite([...deux, "lequel est le pire ?"])).texte).toMatch(
+      /^Le plus bas : le mercredi 16\/12\/2026, 800,00 € HT, contre 2 500,00 € HT pour hier\./,
+    );
+    expect((await suite([...deux, "lequel est le pire ?", "le meilleur ?"])).texte).toMatch(/^Le plus haut : hier, /);
+  });
+  it("« la plus mauvaise journée du mois » donne une date, et non un jour de la semaine", async () => {
+    for (const q of ["la plus mauvaise journée du mois", "le jour le plus faible de décembre"])
+      expect((await suite([q])).texte, q).toBe("Votre journée la plus faible : mardi 15/12/2026, 300,00 € HT.");
+  });
   it("« lequel est le meilleur ? » compare les deux jours demandés", async () => {
     const b = await suite(["CA du 23 décembre", "et du 16 décembre", "lequel est le meilleur"]);
     expect(b.texte).toContain("800,00 € HT");

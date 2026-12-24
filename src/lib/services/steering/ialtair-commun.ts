@@ -32,6 +32,8 @@ export interface Demande {
   periode: PeriodeLue | null;
   /** Comparaison demandée en toutes lettres (« novembre par rapport à octobre »). */
   contre: PeriodeLue | null;
+  /** Deux périodes à départager : la plus haute ou la plus basse. */
+  classer?: "haut" | "bas";
   packs: readonly PackCode[];
   isDemo: boolean;
   /** Noms mal écrits repris sur ceux de l'établissement : dits dans la réponse. */

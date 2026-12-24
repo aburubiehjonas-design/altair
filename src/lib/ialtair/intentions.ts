@@ -371,6 +371,14 @@ export const INTENTIONS: readonly Intention[] = [
     motifs: [
       [
         15,
+        "(?:plus )?mauvaise journee|(?:pire|(?:plus )?mauvais) jour(?! de la semaine)|(?:jour|journee) (?:la |le )(?:plus|moins) (?:faible|forte?|basse?|bonne?|mauvaise?) (?:de |du |d )(?:l annee|cette annee|mois|janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre)",
+      ],
+      [
+        15,
+        "quels? jours? (?:je |on |nous )?(?:fais|fait|faisons|vends?|vendons) (?:je |on )?(?:\\w+ )?(?:le |du )?(?:moins|plus) (?:de |d )(?:chiffre|ca|ventes?|argent)",
+      ],
+      [
+        15,
         "(?:janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre) (?:est |c est )?(?:toujours |souvent |un mois |d habitude )+(?:calme|creux|faible|mort|bon|fort|charge)",
       ],
       [15, "combien de jours (?:\\w+ ){0,4}(?:ouverte?s?|fermee?s?|vendu)"],

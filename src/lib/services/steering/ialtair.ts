@@ -1090,13 +1090,22 @@ const PERSONNE: readonly (readonly [RegExp, string])[] = [
   [/^(?:et )?(?:ses heures|(?:il|elle) a fait combien d heures)$/, "combien d heures a fait"],
   [/^(?:et )?(?:son planning|ses horaires|(?:il|elle) travaille quand)$/, "planning de"],
 ];
+/** « Lequel est le pire ? » : le sens du classement ; `null` pour « quelle est la différence ? ». */
+const rangDemande = (texte: string): "haut" | "bas" | null =>
+  /(?<= |^)(?:pire|plus (?:bas|basse|faible|mauvaise?)|moins (?:forte?|haute?|gros|grosse|bonne?))$/.test(texte)
+    ? "bas"
+    : /(?<= |^)(?:meilleure?|mieux|plus (?:forte?|haute?|gros|grosse|bonne?)|moins (?:bas|basse|faible|mauvaise?))$/.test(
+          texte,
+        )
+      ? "haut"
+      : null;
 /** Une suite qui a besoin de plus que le sujet d'avant : les deux dernières périodes, le produit ou la personne. */
 function suiteDe(ecrit: string, avant: Contexte): Relance | null {
   const a = (...ids: IntentionId[]) => ids.some((i) => avant.sujets.includes(i));
   if (
     avant.periodeAvant &&
     a("ca", "resultat", "couverts") &&
-    /^(?:et )?(?:(?:c est )?(?:lequel|laquelle|quel mois|quelle semaine|quel jour)(?: des deux)? (?:est |etait )?(?:le |la )?(?:meilleure?|mieux|plus (?:fort|haut|gros|bas|faible)e?|pire)|la difference|quelle (?:est la )?difference|(?:compare|ca fait quoi) (?:les deux|la difference))$/.test(
+    /^(?:et )?(?:(?:c est )?(?:lequel|laquelle|quel mois|quelle semaine|quel jour)(?: des deux)? (?:est |etait )?(?:le |la )?(?:meilleure?|mieux|(?:plus|moins) (?:fort|haut|gros|bas|basse|faible|bon|bonne|mauvais|mauvaise)e?|pire)|(?:le |la )(?:meilleure?|pire|moins bonne?|plus mauvaise?)|la difference|quelle (?:est la )?difference|(?:compare|ca fait quoi) (?:les deux|la difference))$/.test(
       ecrit,
     )
   )
@@ -1193,6 +1202,10 @@ export async function repondre(
   const rel = avant
     ? (suiteDe(normaliser(site.texte || brut), avant) ?? relance(normaliser(site.texte || brut), avant.sujets))
     : null;
+  const rang =
+    rel?.genre === "autre" && rel.question.startsWith("et par rapport a ")
+      ? rangDemande(normaliser(site.texte || brut))
+      : null;
   let l = lireQuestion(rel?.genre === "autre" ? rel.question : site.texte || brut);
   // « Yanis et Lou travaillent samedi ? » : deux noms et une date suffisent, même sans mot connu.
   if (
@@ -1785,6 +1798,7 @@ export async function repondre(
             packs: vue.view.packs,
             view: vue.view,
             isDemo: vue.isDemo,
+            ...(rang ? { classer: rang } : {}),
             ...(personnes?.lus.length ? { lus: personnes.lus } : {}),
             ...(personnes?.absents.length ? { absents: personnes.absents } : {}),
           };
@@ -1849,12 +1863,14 @@ export async function repondre(
         : garde,
     question: redite ?? (reprend && !l.intentions.length ? (avant!.question ?? null) : l.texte),
     etablissement: sites.length === 1 && tousSites.length > 1 ? sites[0]!.id : null,
-    periodeAvant:
-      avant?.periode &&
-      reprend &&
-      avant.periode !== textePeriode &&
-      !contre &&
-      avant.sujets.some((x) => gardes.includes(x))
+    // Le classement garde ses deux périodes : « lequel est le pire ? », puis « et le meilleur ? ».
+    periodeAvant: rang
+      ? avant!.periodeAvant
+      : avant?.periode &&
+          reprend &&
+          avant.periode !== textePeriode &&
+          !contre &&
+          avant.sujets.some((x) => gardes.includes(x))
         ? avant.periode
         : null,
   });
