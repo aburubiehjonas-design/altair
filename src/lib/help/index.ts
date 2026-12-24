@@ -121,6 +121,14 @@ const indexed = (title: string, words: readonly string[], body = ""): Indexed =>
   phrases: words.map(searchKey).filter((x) => x.includes(" ")),
 });
 
+/** Préparés une seule fois : sans cela, chaque lettre tapée relisait les mots de tous les guides (tour 15). */
+const INDEX = new WeakMap<object, Indexed>();
+const once = <T extends object>(x: T, make: (x: T) => Indexed): Indexed => {
+  let d = INDEX.get(x);
+  if (!d) INDEX.set(x, (d = make(x)));
+  return d;
+};
+
 /** Un mot de la question dans un guide : 10 dans le titre, puis mots-clés, début de mot, faute de frappe, étapes. */
 function wordScore(x: string, d: Indexed): number {
   const whole = WHOLE.has(x);
@@ -256,8 +264,8 @@ export function searchHelp(
   const missing = missingFor(asked, answers);
   // La réponse est « non » : pas de guide voisin à côté.
   if (missing) return { guides: [], terms: [], missing };
-  const rank = <T>(items: readonly T[], of: (x: T) => Indexed): T[] => {
-    const docs = items.map(of);
+  const rank = <T extends object>(items: readonly T[], of: (x: T) => Indexed): T[] => {
+    const docs = items.map((x) => once(x, of));
     const scores = main.map((x) => {
       const alias = ALIASES.get(x);
       const s = docs.map((d) => Math.max(wordScore(x, d), alias ? wordScore(alias, d) - 2 : 0));
