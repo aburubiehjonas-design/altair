@@ -226,7 +226,7 @@ export async function revenueSplit(
   ctx: AccessContext,
   establishmentIds: string[],
   p: Period,
-  dbx: DB,
+  dbx: DB = defaultDb,
 ): Promise<RevenueSplit | null> {
   if (!establishmentIds.length) return null;
   const e = schema.salesEntries;

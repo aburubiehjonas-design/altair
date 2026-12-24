@@ -144,6 +144,13 @@ describe("Caisse Cashpad", () => {
     expect(JSON.stringify(row!.publicConfig)).not.toContain("cle-api");
   });
 
+  it("C07-044 : une faute dans la nouvelle clé ne coupe pas la caisse reliée", async () => {
+    await expect(saveCashpadAccess(A.ctx, est, { ...access, token: "mauvaise-cle-0000" }, db, fake)).rejects.toThrow(
+      /Rien n'a changé.*refuse ces identifiants/,
+    );
+    expect(await getCashpadSettings(A.ctx, est)).toMatchObject({ status: "connected", tokenHint: "1234" });
+  });
+
   it("chaque clôture arrive dans les ventes, une seule fois, sans les repas du personnel", async () => {
     const r1 = await syncCashpad(A.ctx, est, db, fake);
     expect(r1).toMatchObject({ closures: 1, imported: 1, tickets: 1, error: null });

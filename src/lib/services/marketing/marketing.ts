@@ -522,7 +522,8 @@ export async function unsubscribeInfo(token: string, dbx: DB = defaultDb) {
   const cr = schema.campaignRecipients;
   const [row] = await dbx
     .select({
-      done: cr.unsubscribedAt,
+      // Le client a pu redonner son accord depuis : l'ancien lien doit alors le désabonner, pas dire « c'est fait ».
+      done: sql<boolean>`${cr.unsubscribedAt} is not null and not coalesce(${schema.customers.consentEmail}, false)`,
       establishment: schema.establishments.name,
       measured: sql<boolean>`${cr.trackTokenHash} is not null and coalesce(${schema.customers.consentEmailTracking}, false)`,
     })
