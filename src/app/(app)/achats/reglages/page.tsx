@@ -12,6 +12,7 @@ import { getPurchaseControl } from "@/lib/services/purchasing/purchase-settings"
 import { loadScope } from "../../scope-data";
 import { ActionForm } from "@/components/ui/action-form";
 import { Card, CardTitle, Input, Label, PageHeader, Select } from "@/components/ui/primitives";
+import { CHAMPS_LUS, champsLus } from "@/lib/web/saisie-fusion";
 import { savePurchaseControlAction } from "../actions";
 
 export const metadata: Metadata = { title: "Réglages Achats" };
@@ -57,8 +58,17 @@ function Effective({ c, testId }: { c: PurchaseControl; testId: string }) {
 function Fields({ prefix, own, inherited }: { prefix: string; own: PurchaseControlRow | null; inherited: string }) {
   const v = (x: string | number | null | undefined) =>
     x === null || x === undefined ? "" : String(x).replace(".", ",");
+  const customerRef = own?.requireCustomerRef === true ? "oui" : own?.requireCustomerRef === false ? "non" : "";
+  const lus = champsLus({
+    riseThresholdPct: v(own?.riseThresholdPct),
+    riseWindowDays: v(own?.riseWindowDays),
+    receptionTolerancePct: v(own?.receptionTolerancePct),
+    priceTolerancePct: v(own?.priceTolerancePct),
+    requireCustomerRef: customerRef,
+  });
   return (
     <div className="grid gap-3 sm:grid-cols-3">
+      <input type="hidden" name={CHAMPS_LUS} value={lus} />
       <div>
         <Label htmlFor={`${prefix}-riseThresholdPct`}>Seuil de hausse (%)</Label>
         <Input
@@ -101,11 +111,7 @@ function Fields({ prefix, own, inherited }: { prefix: string; own: PurchaseContr
       </div>
       <div className="sm:col-span-2">
         <Label htmlFor={`${prefix}-requireCustomerRef`}>Commande sans numéro client</Label>
-        <Select
-          id={`${prefix}-requireCustomerRef`}
-          name="requireCustomerRef"
-          defaultValue={own?.requireCustomerRef === true ? "oui" : own?.requireCustomerRef === false ? "non" : ""}
-        >
+        <Select id={`${prefix}-requireCustomerRef`} name="requireCustomerRef" defaultValue={customerRef}>
           <option value="">{inherited}</option>
           <option value="non">Envoyer quand même, avec un avertissement</option>
           <option value="oui">Bloquer l&apos;envoi tant que le numéro manque</option>

@@ -78,6 +78,9 @@ describe("Tranches et comparaisons (FIN-PROFIT-004)", () => {
     expect(w[0]!.label).toMatch(/^Semaine 49 .*partielle$/);
     const m = profitBuckets({ from: "2026-01-15", to: "2026-03-31" }, "month");
     expect(m.map((b) => b.label)).toEqual(["janv. 2026 (du 15 au 31)", "févr. 2026", "mars 2026"]);
+    const one = (from: string, to: string) => profitBuckets({ from, to }, "month")[0]!.label;
+    expect(one("2026-12-01", "2026-12-24")).toBe("déc. 2026 (du 1er au 24)");
+    expect(one("2026-12-01", "2026-12-01")).toBe("déc. 2026 (le 1er)");
     expect(profitBuckets({ from: "2026-12-01", to: "2026-12-03" }, "day").map((b) => b.label)).toEqual([
       "mar. 1 déc.",
       "mer. 2 déc.",

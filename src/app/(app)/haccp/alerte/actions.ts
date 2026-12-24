@@ -25,7 +25,11 @@ function fail(e: unknown): AlertState {
   if (e instanceof HaccpError || e instanceof PermissionDeniedError)
     return { ...idleState, status: "error", message: e.message };
   console.error("[haccp alerte]", e);
-  return { ...idleState, status: "error", message: "Erreur technique : rien n'a été enregistré." };
+  return {
+    ...idleState,
+    status: "error",
+    message: "Erreur technique : rien n'a été enregistré. Réessayez dans un instant.",
+  };
 }
 
 /** Rappel ou retrait fournisseur : un écart par site concerné. */

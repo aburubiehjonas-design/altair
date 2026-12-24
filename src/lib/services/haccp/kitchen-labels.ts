@@ -18,6 +18,7 @@ import {
   KITCHEN_LABEL_KINDS,
   LABEL_FORMATS,
   THAW_STORAGE,
+  allergensToCheck,
   buildComposition,
   formatLotNumber,
   labelDlc,
@@ -123,6 +124,7 @@ async function labelSourcesUnchecked(ctx: AccessContext, dbx: DB) {
           unit: I.unit,
           allergens: I.allergens,
           traces: I.allergenTraces,
+          verifiedAt: I.allergensVerifiedAt,
           openedShelfLifeDays: I.openedShelfLifeDays,
           thawedShelfLifeDays: I.thawedShelfLifeDays,
           archivedAt: I.archivedAt,
@@ -173,7 +175,7 @@ async function labelSourcesUnchecked(ctx: AccessContext, dbx: DB) {
     }),
   );
   const compItems = new Map<string, CompositionItem>(
-    items.map((i) => [i.id, { name: i.name, allergens: i.allergens }]),
+    items.map((i) => [i.id, { name: i.name, allergens: i.allergens, verified: !!i.verifiedAt }]),
   );
   return { recipes: sourceRecipes, items: itemMap, compItems };
 }
@@ -193,6 +195,7 @@ export async function labelChoices(ctx: AccessContext, dbx: DB = defaultDb) {
       allergens: r.contains,
       traces: r.traces,
       lineCount: r.lines.length,
+      toCheck: allergensToCheck(buildComposition(r.id, src.recipes, src.compItems)),
     }))
     .sort((a, b) => a.name.localeCompare(b.name, "fr"));
   const items = [...src.items.values()]
@@ -204,6 +207,7 @@ export async function labelChoices(ctx: AccessContext, dbx: DB = defaultDb) {
       thawedShelfLifeDays: i.thawedShelfLifeDays,
       allergens: i.allergens,
       traces: i.traces,
+      toCheck: !i.verifiedAt,
     }))
     .sort((a, b) => a.name.localeCompare(b.name, "fr"));
   return { recipes, items };
@@ -256,14 +260,17 @@ export const printLabelSchema = z.object({
     .optional()
     .nullable()
     .transform((v) => v || null)
-    .refine((v) => v === null || isCalendarDay(v), "Date invalide"),
+    .refine((v) => v === null || isCalendarDay(v), "Date incomplète : choisissez le jour, le mois et l'année."),
   days: optDays(90),
   originalDlc: z
     .string()
     .optional()
     .nullable()
     .transform((v) => v || null)
-    .refine((v) => v === null || isCalendarDay(v), "Date d'origine invalide"),
+    .refine(
+      (v) => v === null || isCalendarDay(v),
+      "Date d'origine incomplète : choisissez le jour, le mois et l'année.",
+    ),
   /** Nature de la date d'origine (v0.399) : DLC (par défaut) ou DDM. */
   originalDateKind: z
     .string()

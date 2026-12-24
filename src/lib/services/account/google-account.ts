@@ -12,14 +12,18 @@
  * Déconnexion : publications de réponses en attente annulées, réglages de publication automatique supprimés et avis lus chez
  * Google retirés, dans la même transaction que l'effacement de l'accès (google-review-cleanup).
  * Remplacement par un autre compte Google sans déconnexion : même règle d'accès (tous les établissements) et mêmes effacements (ADR-143).
+ * Retrait chez Google (déconnexion ou remplacement) : seulement si aucune autre organisation n'utilise ce compte, car Google retire
+ * alors l'accès partout où le compte est relié à ALTAIR (guide « web-server », section Revoking a token, relu le 24/12/2026).
  */
 import { createHash, randomBytes } from "node:crypto";
-import { and, eq } from "drizzle-orm";
+import { and, eq, isNotNull, ne, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { PermissionDeniedError, assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { encryptionAvailable, open, seal } from "@/lib/auth/secret-box";
 import { writeAudit } from "@/lib/services/core/audit";
 import { releaseGoogleReviewData, type GoogleReviewRelease } from "@/lib/services/marketing/google-review-cleanup";
+import { isTokenRefused } from "@/lib/google/business";
+import { withoutTenant } from "@/lib/db/tenant";
 import { logged } from "@/lib/fallback";
 
 export const GOOGLE_ACCOUNT_PROVIDER = "google_account";
@@ -157,7 +161,7 @@ export async function finishGoogleConnect(
   fetcher: HttpFetcher = defaultFetcher,
   now: Date = new Date(),
   env: NodeJS.ProcessEnv = process.env,
-): Promise<{ email: string; scopes: string[] }> {
+): Promise<{ email: string; scopes: string[]; businessProfile: boolean }> {
   assertPermission(ctx, "connect.manage");
   const cfg = googleOAuthConfig(env);
   if (!cfg.ok) throw new GoogleAccountError(cfg.reason);
@@ -192,25 +196,20 @@ export async function finishGoogleConnect(
       code_verifier: flow.v,
     }).toString(),
   }).catch(logged("google-account", null));
-  const tok = tokenRes?.ok ? ((await tokenRes.json()) as Record<string, unknown>) : null;
+  const tok = tokenRes?.ok ? ((await tokenRes.json().catch(() => null)) as Record<string, unknown> | null) : null;
   const accessToken = typeof tok?.access_token === "string" ? tok.access_token : null;
-  if (!accessToken)
-    throw new GoogleAccountError(
-      "Google n'a pas confirmé la connexion (échange du code refusé) : relancez la connexion.",
-    );
+  if (!accessToken) throw new GoogleAccountError("Google n'a pas confirmé la connexion : recommencez.");
   const refreshToken = typeof tok?.refresh_token === "string" ? tok.refresh_token : null;
   const scopes = typeof tok?.scope === "string" ? tok.scope.split(/\s+/).filter(Boolean) : [];
   const expiresIn = typeof tok?.expires_in === "number" ? tok.expires_in : 3600;
   const meRes = await fetcher(GOOGLE_USERINFO_URL, { headers: { Authorization: `Bearer ${accessToken}` } }).catch(
     () => null,
   );
-  const me = meRes?.ok ? ((await meRes.json()) as Record<string, unknown>) : null;
+  const me = meRes?.ok ? ((await meRes.json().catch(() => null)) as Record<string, unknown> | null) : null;
   const email = typeof me?.email === "string" ? me.email : null;
   if (!email || me?.email_verified === false)
     throw new GoogleAccountError("Identité du compte Google illisible : connexion non enregistrée.");
-  const secret = seal(
-    JSON.stringify({ accessToken, refreshToken, expiresAt: new Date(now.getTime() + expiresIn * 1000).toISOString() }),
-  );
+  const expiresAt = new Date(now.getTime() + expiresIn * 1000).toISOString();
   const publicConfig = {
     connectedBy: ctx.userId,
     account: email,
@@ -218,22 +217,27 @@ export async function finishGoogleConnect(
     scopes,
     businessProfile: scopes.includes(GOOGLE_SCOPES[3]),
     connectedAt: now.toISOString(),
-    offline: !!refreshToken,
   };
-  await dbx.transaction(async (tx) => {
+  const replaced = await dbx.transaction(async (tx) => {
     const [row] = await tx
-      .select({ id: IC.id, publicConfig: IC.publicConfig })
+      .select({ id: IC.id, publicConfig: IC.publicConfig, secretEnc: IC.secretEnc })
       .from(IC)
       .where(and(eq(IC.organizationId, ctx.organizationId), eq(IC.provider, GOOGLE_ACCOUNT_PROVIDER)))
       .for("update");
     if (row && ctx.establishmentIds !== null) throw new GoogleAccountError(REPLACE_SCOPE_MESSAGE);
-    const values = { status: "connected" as const, secretEnc: secret, publicConfig, lastError: null, lastSyncAt: now };
     const previous = row ? (((row.publicConfig ?? {}) as { account?: string | null }).account ?? null) : null;
+    const sameAccount = previous?.toLowerCase() === email.toLowerCase();
+    // Google ne redonne pas toujours l'accès hors ligne au même compte : celui déjà reçu reste valable et est gardé.
+    const offlineToken = refreshToken ?? (sameAccount ? readGoogleTokens(row?.secretEnc)?.refreshToken : null) ?? null;
+    const values = {
+      status: "connected" as const,
+      secretEnc: sealGoogleTokens({ accessToken, refreshToken: offlineToken, expiresAt }),
+      publicConfig: { ...publicConfig, offline: !!offlineToken },
+      lastError: null,
+      lastSyncAt: now,
+    };
     // Autre compte Google : rien de ce qui a été lu ou confirmé avec l'ancien ne passe au nouveau (nouvelle confirmation exigée).
-    const released =
-      row && previous?.toLowerCase() !== email.toLowerCase()
-        ? await releaseGoogleReviewData(tx, ctx.organizationId, now)
-        : null;
+    const released = row && !sameAccount ? await releaseGoogleReviewData(tx, ctx.organizationId, now) : null;
     const id = row
       ? (
           await tx
@@ -262,8 +266,47 @@ export async function finishGoogleConnect(
       before: row ? { account: previous } : null,
       after: { account: email, scopes, ...(released ? { released } : {}) },
     });
+    return row && !sameAccount ? { account: previous, secretEnc: row.secretEnc } : null;
   });
-  return { email, scopes };
+  // L'ancien compte n'est plus utilisé ici : son accès est aussi retiré chez Google.
+  if (replaced) await revokeUnused(replaced.account, replaced.secretEnc, dbx, fetcher);
+  return { email, scopes, businessProfile: publicConfig.businessProfile };
+}
+
+/**
+ * Retire l'accès chez Google, au mieux, une fois effacé d'ALTAIR. Google retire l'accès du compte à TOUTE l'application :
+ * rien n'est retiré tant que ce compte est encore relié quelque part (autre organisation, ou relié à nouveau entre-temps).
+ */
+async function revokeUnused(account: string | null, secretEnc: string | null, dbx: DB, fetcher: HttpFetcher) {
+  const t = readGoogleTokens(secretEnc);
+  if (!t) return; // jeton illisible : effacé d'ALTAIR quand même
+  try {
+    if (account) {
+      // Traverse volontairement les organisations : seule l'existence d'un autre lien est lue, jamais montrée.
+      const [used] = await withoutTenant(() =>
+        dbx
+          .select({ id: IC.id })
+          .from(IC)
+          .where(
+            and(
+              eq(IC.provider, GOOGLE_ACCOUNT_PROVIDER),
+              isNotNull(IC.secretEnc),
+              ne(IC.status, "disabled"),
+              sql`lower(${IC.publicConfig}->>'account') = ${account.toLowerCase()}`,
+            ),
+          )
+          .limit(1),
+      );
+      if (used) return;
+    }
+    await fetcher(GOOGLE_REVOKE_URL, {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({ token: t.refreshToken ?? t.accessToken }).toString(),
+    });
+  } catch (e) {
+    logged("google-account", null)(e);
+  }
 }
 
 /* ───────── Jetons de la connexion (lecture des avis, publication des réponses) ───────── */
@@ -296,8 +339,8 @@ export const sealGoogleTokens = (t: GoogleTokens) => seal(JSON.stringify(t));
 
 /**
  * Jeton d'accès Google de l'organisation (sans contrôle de droits : réservé aux services qui ont déjà vérifié permission et
- * périmètre). Encore valable (marge de 60 s) : renvoyé tel quel. Sinon rafraîchi avec le jeton de rafraîchissement, et le nouveau
- * jeton d'accès est enregistré chiffré comme à la connexion (mise à jour conditionnelle : une reconnexion entre-temps l'emporte).
+ * périmètre). Encore valable (marge de 60 s) et pas refusé par Google (401) : renvoyé tel quel. Sinon rafraîchi avec le
+ * jeton de rafraîchissement, et le nouveau jeton d'accès est enregistré chiffré comme à la connexion (mise à jour conditionnelle : une reconnexion entre-temps l'emporte).
  * Pas d'audit pour ce renouvellement technique (K-226). `invalid_grant` : GoogleAccountError « revoked ».
  */
 export async function googleAccountAccessToken(
@@ -316,12 +359,9 @@ export async function googleAccountAccessToken(
   const t = readGoogleTokens(row.secretEnc);
   if (!t) throw new GoogleAccountError("Accès Google illisible : reliez à nouveau le compte Google.", "revoked");
   const exp = Date.parse(t.expiresAt);
-  if (Number.isFinite(exp) && exp - 60_000 > now.getTime()) return t.accessToken;
+  if (Number.isFinite(exp) && exp - 60_000 > now.getTime() && !isTokenRefused(t.accessToken)) return t.accessToken;
   if (!t.refreshToken)
-    throw new GoogleAccountError(
-      "Accès Google expiré sans accès hors ligne : reliez à nouveau le compte Google.",
-      "revoked",
-    );
+    throw new GoogleAccountError("L'accès à Google a expiré : reliez à nouveau le compte Google.", "revoked");
   const cfg = googleOAuthConfig(env);
   if (!cfg.ok) throw new GoogleAccountError(cfg.reason);
   const res = await fetcher(GOOGLE_TOKEN_URL, {
@@ -334,14 +374,14 @@ export async function googleAccountAccessToken(
       client_secret: cfg.clientSecret,
     }).toString(),
   }).catch(logged("google-account", null));
-  if (!res) throw new GoogleAccountError("Google injoignable depuis le serveur ALTAIR (réseau).", "retryable");
+  if (!res) throw new GoogleAccountError("Google ne répond pas : réessayez dans quelques minutes.", "retryable");
   const o = ((await res.json().catch(() => null)) ?? {}) as Record<string, unknown>;
   if (!res.ok) {
     if (o.error === "invalid_grant")
       throw new GoogleAccountError("Accès Google retiré ou expiré : reliez à nouveau le compte Google.", "revoked");
     if (o.error === "invalid_client" || o.error === "unauthorized_client")
       throw new GoogleAccountError(
-        "Application Google d'ALTAIR refusée par Google : vérifiez la configuration du serveur (docs/exploitation/DEPLOYMENT.md).",
+        "Google refuse la connexion d'ALTAIR pour le moment. Cela ne vient pas de votre compte : prévenez ALTAIR depuis l'aide.",
       );
     throw new GoogleAccountError(
       `Google a refusé le renouvellement de l'accès (code ${res.status}).`,
@@ -363,7 +403,7 @@ export async function googleAccountAccessToken(
   return accessToken;
 }
 
-/** Déconnexion : accès révoqué chez Google (au mieux) puis effacé d'ALTAIR avec la connexion. */
+/** Déconnexion : accès effacé d'ALTAIR avec la connexion, puis retiré chez Google (au mieux, voir `revokeUnused`). */
 export async function disconnectGoogleAccount(
   ctx: AccessContext,
   dbx: DB = defaultDb,
@@ -378,22 +418,14 @@ export async function disconnectGoogleAccount(
   // Les avis et publications de tous les établissements dépendent de cette connexion (ADR-143).
   if (ctx.establishmentIds !== null)
     throw Object.assign(new PermissionDeniedError("establishment"), { message: FULL_SCOPE_MESSAGE });
-  if (row.secretEnc) {
-    try {
-      const t = JSON.parse(open(row.secretEnc)) as { accessToken?: string; refreshToken?: string | null };
-      const token = t.refreshToken ?? t.accessToken;
-      if (token)
-        await fetcher(GOOGLE_REVOKE_URL, {
-          method: "POST",
-          headers: { "Content-Type": "application/x-www-form-urlencoded" },
-          body: new URLSearchParams({ token }).toString(),
-        }).catch(logged("google-account", null));
-    } catch {
-      /* jeton illisible : effacé quand même */
-    }
-  }
-  return dbx.transaction(async (tx) => {
-    await tx.delete(IC).where(and(eq(IC.id, row.id), eq(IC.organizationId, ctx.organizationId)));
+  const done = await dbx.transaction(async (tx) => {
+    // Ligne effacée telle qu'elle est maintenant : c'est son accès, peut-être renouvelé depuis la lecture, qui est retiré.
+    const [gone] = await tx
+      .delete(IC)
+      .where(and(eq(IC.id, row.id), eq(IC.organizationId, ctx.organizationId)))
+      .returning();
+    if (!gone) return null; // déjà déconnecté par quelqu'un d'autre
+    const account = (gone.publicConfig as { account?: string } | null)?.account ?? null;
     // Réputation : publications en attente annulées, publication automatique effacée, avis lus chez Google retirés (même transaction).
     const released = await releaseGoogleReviewData(tx, ctx.organizationId, new Date());
     await writeAudit(tx, {
@@ -402,9 +434,12 @@ export async function disconnectGoogleAccount(
       action: "connect.google_account_disconnect",
       entityType: "integration",
       entityId: row.id,
-      before: { account: (row.publicConfig as { account?: string })?.account ?? null },
+      before: { account },
       after: released,
     });
-    return released;
+    return { released, account, secretEnc: gone.secretEnc };
   });
+  if (!done) return null;
+  await revokeUnused(done.account, done.secretEnc, dbx, fetcher);
+  return done.released;
 }

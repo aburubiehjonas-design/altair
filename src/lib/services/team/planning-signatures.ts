@@ -18,6 +18,7 @@ import { assertPermission, canAccessEstablishment, hasPermission, type AccessCon
 import { DrawnSignatureError, cleanInitials, initialsOf, parseDrawnSignature } from "@/lib/documents/drawn-signature";
 import { absenceLabel, addDays, fmtHours, mondayOf, workedMinutes } from "@/lib/team/planning";
 import { frDate } from "@/lib/team/documents";
+import { assertNotAssistance } from "@/lib/services/core/assistance-guard";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { dispatchNotification, membersWith } from "@/lib/services/core/notification-center";
@@ -32,7 +33,8 @@ type Meta = { ip?: string | null; userAgent?: string | null };
 
 /** Bornes d'une période : la semaine du lundi de `anyDate`, ou le mois de `anyDate`. */
 export function periodBounds(period: SignPeriod, anyDate: string): { start: string; end: string } {
-  if (!isCalendarDay(anyDate)) throw new PlanningSignatureError("Date invalide.");
+  if (!isCalendarDay(anyDate))
+    throw new PlanningSignatureError("Date incomplète : choisissez le jour, le mois et l'année.");
   if (period === "semaine") {
     const start = mondayOf(anyDate);
     return { start, end: addDays(start, 6) };
@@ -225,6 +227,7 @@ export async function saveMySignature(
   meta: Meta = {},
   dbx: DB = defaultDb,
 ) {
+  assertNotAssistance((m) => new PlanningSignatureError(m));
   const e = await me(ctx, dbx);
   let png: Uint8Array | null, initials: string | null;
   try {
@@ -377,6 +380,7 @@ export async function signMyPeriod(
   /** Empreinte des horaires lus par le salarié : si le planning a changé depuis, rien n'est signé. */
   seenHash?: string | null,
 ) {
+  assertNotAssistance((m) => new PlanningSignatureError(m));
   const period = asPeriod(periodIn);
   const e = await me(ctx, dbx);
   const b = periodBounds(period, start);
@@ -973,7 +977,8 @@ export async function setSignatureAuto(
   assertPermission(ctx, "team.manage");
   await requireEstablishment(ctx, establishmentId, dbx);
   const mode: SignatureAuto = modeIn === "" || modeIn === "aucun" ? null : asPeriod(modeIn);
-  if (!isCalendarDay(today)) throw new PlanningSignatureError("Date invalide.");
+  if (!isCalendarDay(today))
+    throw new PlanningSignatureError("Date incomplète : choisissez le jour, le mois et l'année.");
   const before = await signatureAutoSetting(ctx, establishmentId, dbx);
   await dbx.transaction(async (tx) => {
     await tx

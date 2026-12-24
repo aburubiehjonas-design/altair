@@ -38,7 +38,7 @@ const startsWith = (prefixes: readonly string[]) =>
 const others = (actions: readonly string[]) =>
   and(
     inArray(schema.auditLog.action, [...actions]),
-    sql`(${schema.auditLog.action} = 'feedback.answer' OR ${schema.auditLog.entityType} = 'establishment_group')`,
+    sql`(starts_with(${schema.auditLog.action}, 'feedback.') OR ${schema.auditLog.entityType} = 'establishment_group')`,
   )!;
 
 export async function adminJournal(

@@ -20,6 +20,7 @@ import {
   updateSupplier,
   type InvoiceInput,
 } from "@/lib/services/purchasing/purchases";
+import { champsInchanges } from "@/lib/web/saisie-fusion";
 import { savePurchaseControl } from "@/lib/services/purchasing/purchase-settings";
 import { deleteProduct } from "@/lib/services/purchasing/products";
 import {
@@ -51,7 +52,11 @@ function toError(e: unknown, scope: string): ActionState {
   if (e instanceof PurchaseError || e instanceof FinancialInputError || e instanceof PermissionDeniedError)
     return { status: "error", message: e.message, fieldErrors: {} };
   console.error(`[${scope}]`, e);
-  return { status: "error", message: "Erreur technique : rien n'a été enregistré.", fieldErrors: {} };
+  return {
+    status: "error",
+    message: "Erreur technique : rien n'a été enregistré. Réessayez dans un instant.",
+    fieldErrors: {},
+  };
 }
 
 const SUPPLIER_FIELDS = [
@@ -183,7 +188,7 @@ const formError = (e: unknown, scope: string): FormState => {
     return { status: "error", message: "Vous n'avez pas le droit de modifier ce réglage." };
   if (e instanceof DomainError || e instanceof FinancialInputError) return { status: "error", message: e.message };
   console.error(`[${scope}]`, e);
-  return { status: "error", message: "Erreur technique : rien n'a été enregistré." };
+  return { status: "error", message: "Erreur technique : rien n'a été enregistré. Réessayez dans un instant." };
 };
 
 /** Seuils d'achat de l'organisation (establishmentId vide) ou d'un établissement. Champs vides = hériter. */
@@ -191,14 +196,19 @@ export async function savePurchaseControlAction(_p: FormState, f: FormData): Pro
   f = asForm(f);
   const s = await requirePage("purchases.manage");
   try {
-    await savePurchaseControl(s.ctx, {
-      establishmentId: String(f.get("establishmentId") ?? ""),
-      riseThresholdPct: String(f.get("riseThresholdPct") ?? ""),
-      riseWindowDays: String(f.get("riseWindowDays") ?? ""),
-      receptionTolerancePct: String(f.get("receptionTolerancePct") ?? ""),
-      priceTolerancePct: String(f.get("priceTolerancePct") ?? ""),
-      requireCustomerRef: String(f.get("requireCustomerRef") ?? ""),
-    });
+    await savePurchaseControl(
+      s.ctx,
+      {
+        establishmentId: String(f.get("establishmentId") ?? ""),
+        riseThresholdPct: String(f.get("riseThresholdPct") ?? ""),
+        riseWindowDays: String(f.get("riseWindowDays") ?? ""),
+        receptionTolerancePct: String(f.get("receptionTolerancePct") ?? ""),
+        priceTolerancePct: String(f.get("priceTolerancePct") ?? ""),
+        requireCustomerRef: String(f.get("requireCustomerRef") ?? ""),
+      },
+      undefined,
+      champsInchanges(f),
+    );
   } catch (e) {
     return formError(e, "seuils d'achat");
   }

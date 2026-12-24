@@ -27,9 +27,10 @@ async function guard(fn: () => Promise<string>, path: string): Promise<FormState
   } catch (e) {
     if (e instanceof NotificationError || e instanceof PermissionDeniedError)
       return { status: "error", message: e.message };
-    if ((e as { name?: string }).name === "ZodError") return { status: "error", message: "Données invalides." };
+    if ((e as { name?: string }).name === "ZodError")
+      return { status: "error", message: "Un champ n'a pas pu être lu : rechargez la page, puis recommencez." };
     console.error("[notifications]", e);
-    return { status: "error", message: "Erreur technique : rien n'a été modifié." };
+    return { status: "error", message: "Erreur technique : rien n'a été modifié. Réessayez dans un instant." };
   }
 }
 
@@ -132,7 +133,7 @@ export async function saveNativePushAction(input: { platform: string; token: str
     if ((e as { name?: string }).name === "ZodError")
       return { status: "error", message: "Jeton de notification refusé." };
     console.error("[notifications app]", e);
-    return { status: "error", message: "Erreur technique : rien n'a été modifié." };
+    return { status: "error", message: "Erreur technique : rien n'a été modifié. Réessayez dans un instant." };
   }
 }
 
@@ -162,7 +163,7 @@ export async function deleteNotificationAction(ids: string[]): Promise<FormState
     return { status: "success", message: n ? "Notification supprimée." : "Déjà supprimée." };
   } catch (e) {
     console.error("[notifications]", e);
-    return { status: "error", message: "Erreur technique : rien n'a été supprimé." };
+    return { status: "error", message: "Erreur technique : rien n'a été supprimé. Réessayez dans un instant." };
   }
 }
 

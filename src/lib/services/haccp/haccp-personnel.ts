@@ -27,6 +27,7 @@ import {
 import { DrawnSignatureError, parseDrawnSignature } from "@/lib/documents/drawn-signature";
 import { todayParis } from "@/lib/web/scope";
 import { MAX_FILE_BYTES, sniffMime } from "@/lib/services/team/employee-space";
+import { assertNotAssistance } from "@/lib/services/core/assistance-guard";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { isCalendarDay } from "@/lib/format/date-heure";
@@ -157,7 +158,10 @@ const proofSchema = z.object({
     .optional()
     .nullable()
     .transform((v) => v || null)
-    .refine((v) => v === null || isCalendarDay(v), "Date de rappel invalide"),
+    .refine(
+      (v) => v === null || isCalendarDay(v),
+      "Date de rappel incomplète : choisissez le jour, le mois et l'année.",
+    ),
 });
 
 /**
@@ -247,7 +251,8 @@ export async function setHygieneRenewal(
   assertPermission(ctx, "haccp.manage");
   await requireEstablishment(ctx, establishmentId, dbx);
   if (!isUuid(trainingId)) throw new HaccpError("Formation introuvable.", { code: "introuvable" });
-  if (validUntil !== null && !isCalendarDay(validUntil)) throw new HaccpError("Date de rappel invalide.");
+  if (validUntil !== null && !isCalendarDay(validUntil))
+    throw new HaccpError("Date de rappel incomplète : choisissez le jour, le mois et l'année.");
   const T = schema.employeeTrainings,
     E = schema.employees;
   const [t] = await dbx
@@ -290,6 +295,7 @@ export async function signHygieneRules(
   meta: { ip?: string | null; userAgent?: string | null } = {},
   dbx: DB = defaultDb,
 ) {
+  assertNotAssistance((m) => new HaccpError(m));
   assertPermission(ctx, "haccp.record");
   await requireEstablishment(ctx, input.establishmentId, dbx);
   const e = await staffMember(ctx, input.establishmentId, input.employeeId, dbx);

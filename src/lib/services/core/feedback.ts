@@ -13,7 +13,7 @@ import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { withoutTenant } from "@/lib/db/tenant";
 import { hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { CURRENT_RELEASE } from "@/lib/releases";
-import { DAILY_LIMIT, KIND_CODES, kindDef, safePagePath } from "@/lib/feedback/rules";
+import { DAILY_LIMIT, KIND_CODES, cleanText, isSilentClose, kindDef, safePagePath } from "@/lib/feedback/rules";
 import { moduleForPath } from "@/lib/feedback/module";
 import { sniffMime } from "@/lib/services/team/employee-space";
 import { writeAudit } from "@/lib/services/core/audit";
@@ -42,15 +42,11 @@ const { screenshot: _image, ...ITEM } = getTableColumns(F);
 
 /* ──────────────── Envoi ──────────────── */
 
-/** Texte propre : sans caractère de contrôle ni caractère invisible, qui casseraient l'enregistrement ou l'objet d'un e-mail. */
-const clean = (v: string) =>
-  v.replace(/[\u0000-\u0008\u000B-\u001F\u007F\u200B\u202A-\u202E\u2060\u2066-\u2069\uFEFF]/g, "");
-
 export const submitSchema = z.object({
   kind: z.enum(KIND_CODES, { message: "Choisissez : idée, modification, problème ou question" }),
   title: z
     .string()
-    .transform((v) => clean(v).replace(/\s+/g, " ").trim())
+    .transform((v) => cleanText(v).replace(/\s+/g, " ").trim())
     .pipe(z.string().min(5, "Le titre doit faire au moins 5 caractères").max(140, "Titre : 140 caractères au plus")),
   body: z
     .string()
@@ -58,7 +54,7 @@ export const submitSchema = z.object({
     .max(4000, "Détails : 4 000 caractères au plus")
     .optional()
     .nullable()
-    .transform((v) => (v && clean(v).trim()) || null),
+    .transform((v) => (v && cleanText(v).trim()) || null),
   /** Vide : la demande concerne tous les établissements du compte. */
   establishmentId: z
     .string()
@@ -251,7 +247,7 @@ export async function listFeedback(ctx: AccessContext, dbx: DB = defaultDb, want
       mine: sql<boolean>`${F.authorId} = ${ctx.userId}`,
       authorName: schema.users.displayName,
       establishment: schema.establishments.name,
-      answers: sql<number>`(select count(*)::int from ${C} c where c.feedback_id = ${F.id} and c.kind in ('reponse', 'statut'))`,
+      answers: sql<number>`(select count(*)::int from ${C} c where c.feedback_id = ${F.id} and c.kind in ('reponse', 'statut') and (c.kind <> 'statut' or c.from_status is distinct from c.to_status))`,
     })
     .from(F)
     .leftJoin(schema.users, eq(schema.users.id, F.authorId))
@@ -291,6 +287,7 @@ export async function getFeedback(ctx: AccessContext, id: string, dbx: DB = defa
         id: C.id,
         kind: C.kind,
         body: C.body,
+        fromStatus: C.fromStatus,
         toStatus: C.toStatus,
         createdAt: C.createdAt,
         name: U.displayName,
@@ -305,7 +302,7 @@ export async function getFeedback(ctx: AccessContext, id: string, dbx: DB = defa
     mine: item.authorId === ctx.userId,
     authorName: author?.name ?? "Ancien membre",
     establishment: est?.name ?? null,
-    thread,
+    thread: thread.filter((m) => !isSilentClose(m)),
     canWithdraw: item.authorId === ctx.userId && !item.firstResponseAt,
   };
 }
@@ -325,7 +322,7 @@ export async function readScreenshot(ctx: AccessContext, id: string, dbx: DB = d
 export const commentSchema = z.object({
   body: z
     .string()
-    .transform((v) => clean(v).trim())
+    .transform((v) => cleanText(v).trim())
     .pipe(z.string().min(2, "Message trop court").max(2000, "2 000 caractères au plus")),
 });
 
@@ -422,6 +419,31 @@ export async function unreadNotificationCount(ctx: AccessContext, dbx: DB = defa
     .from(N)
     .where(and(eq(N.organizationId, ctx.organizationId), eq(N.userId, ctx.userId), isNull(N.readAt)));
   return Number(r?.n ?? 0);
+}
+
+/**
+ * Plus rien à lire, dans aucune des sociétés de la personne (elles partagent ses appareils) ? Faux aussi si elle a coupé la
+ * cloche pour un sujet : une alerte de ce sujet n'existe que sur son téléphone, l'effacer la perdrait.
+ */
+export async function nothingToRead(userId: string, dbx: DB = defaultDb): Promise<boolean> {
+  const N = schema.notifications,
+    M = schema.memberships,
+    P = schema.notificationPreferences;
+  return withoutTenant(async () => {
+    const [unread] = await dbx
+      .select({ id: N.id })
+      .from(M)
+      .innerJoin(N, and(eq(N.organizationId, M.organizationId), eq(N.userId, M.userId), isNull(N.readAt)))
+      .where(eq(M.userId, userId))
+      .limit(1);
+    if (unread) return false;
+    const [cut] = await dbx
+      .select({ c: P.category })
+      .from(P)
+      .where(and(eq(P.userId, userId), eq(P.channel, "in_app"), eq(P.enabled, false)))
+      .limit(1);
+    return !cut;
+  });
 }
 
 export const NOTIFICATIONS_PER_PAGE = 30;

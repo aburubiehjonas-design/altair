@@ -66,6 +66,17 @@ export function defaultFetcher(): GoogleFetcher {
 
 /* ───────── Appels aux API ───────── */
 
+/**
+ * Jetons d'accès refusés par Google (401) avant leur date de fin : accès retiré ou jeton annulé. Le prochain appel demande un
+ * nouveau jeton au lieu de réutiliser celui-ci jusqu'à une heure. En mémoire seulement, partagé par les paquets de Next.js.
+ */
+const refusedTokens = ((globalThis as { __altairGoogleRefused?: Set<string> }).__altairGoogleRefused ??= new Set());
+export const isTokenRefused = (token: string) => refusedTokens.has(token);
+function markTokenRefused(token: string) {
+  if (refusedTokens.size >= 200) refusedTokens.clear();
+  refusedTokens.add(token);
+}
+
 /** Message d'erreur selon le code HTTP (et le corps de l'erreur Google, sans rien recopier d'autre que des codes). */
 export function classifyError(status: number, body: string): GoogleError {
   let reason = "",
@@ -78,14 +89,15 @@ export function classifyError(status: number, body: string): GoogleError {
   } catch {
     /* corps non JSON */
   }
-  if (status === 401) return new GoogleError("Jeton d'accès Google refusé.", 401, true);
+  if (status === 401)
+    return new GoogleError("Google a refusé l'accès : ALTAIR le renouvelle au prochain essai.", 401, true);
   if (status === 403) {
     // Débit dépassé (passager) : à distinguer d'une API fermée, sinon une réponse prévue échouait pour de bon.
     if (/RATE_LIMIT|rateLimitExceeded/i.test(reason) && !/limit 0\b/i.test(message))
       return new GoogleError("Trop de requêtes vers Google : nouvel essai plus tard.", 403, true);
     if (/quota|RATE_LIMIT|RESOURCE_EXHAUSTED|SERVICE_DISABLED/i.test(`${reason} ${message}`))
       return new GoogleError(
-        "Accès API non accordé par Google (quota 0 ou API non activée) : demande d'accès Business Profile à faire ou en attente.",
+        "Google n'a pas encore donné à ALTAIR l'accès aux fiches. Vous n'avez rien à faire : réessayez plus tard.",
         403,
         false,
         "no_access",
@@ -129,13 +141,15 @@ export async function call(
     });
     text = await res.text();
   } catch {
-    throw new GoogleError("Google injoignable depuis le serveur ALTAIR (réseau).", null, true);
+    throw new GoogleError("Google ne répond pas : réessayez dans quelques minutes.", null, true);
   }
+  if (res.status === 401) markTokenRefused(token);
   if (res.status < 200 || res.status >= 300) throw classifyError(res.status, text);
   try {
     return (text ? JSON.parse(text) : {}) as Record<string, unknown>;
   } catch {
-    throw new GoogleError("Réponse illisible de Google.");
+    // Acceptée mais illisible : l'effet chez Google est inconnu, à revérifier comme après une coupure.
+    throw new GoogleError("Réponse illisible de Google.", null, true);
   }
 }
 

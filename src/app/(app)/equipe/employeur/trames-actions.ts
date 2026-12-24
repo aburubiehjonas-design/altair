@@ -37,7 +37,7 @@ export async function uploadTramesAction(_p: FormState, f: FormData): Promise<Fo
     if (e instanceof TrameError) return { status: "error", message: e.message };
     if (e instanceof PermissionDeniedError) return { status: "error", message: e.message };
     console.error("[trames]", e);
-    return { status: "error", message: "Erreur technique : rien n'a été enregistré." };
+    return { status: "error", message: "Erreur technique : rien n'a été enregistré. Réessayez dans un instant." };
   }
 }
 
@@ -50,7 +50,7 @@ export async function deleteTrameAction(_p: FormState, f: FormData): Promise<For
   } catch (e) {
     if (e instanceof PermissionDeniedError) return { status: "error", message: e.message };
     console.error("[trames]", e);
-    return { status: "error", message: "Erreur technique : rien n'a été modifié." };
+    return { status: "error", message: "Erreur technique : rien n'a été modifié. Réessayez dans un instant." };
   }
   refresh(establishmentId);
   return { status: "success", message: "Trame retirée : ce poste reprend le modèle de contrat ALTAIR." };

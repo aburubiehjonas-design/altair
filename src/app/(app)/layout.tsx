@@ -508,7 +508,8 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             </Suspense>
             {storeApp && <StoreAppUpdate />}
             {storeApp && <PullToRefresh />}
-            {storeApp && <AppPushBridge />}
+            {/* Assistance : ce téléphone est celui de l'équipe ALTAIR, il ne s'abonne pas aux alertes du client (C13-042). */}
+            {storeApp && !s.assistance && <AppPushBridge />}
             {!storeApp && !s.assistance && <WebPushKeep userId={s.user.id} orgId={s.org.id} />}
             {storeApp && <StoreAppLinkGuard code={storeApp.code} />}
             {storeApp && <StoreAppFiles />}

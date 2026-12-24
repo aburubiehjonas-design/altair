@@ -30,7 +30,7 @@ function fail(e: unknown): FormState {
   if (e instanceof GooglePostError || e instanceof PermissionDeniedError)
     return { status: "error", message: e.message };
   console.error("[actualités Google]", e instanceof Error ? e.name : "erreur");
-  return { status: "error", message: "Erreur technique : rien n'a été enregistré." };
+  return { status: "error", message: "Erreur technique : rien n'a été enregistré. Réessayez dans un instant." };
 }
 const done = (message: string): FormState => {
   revalidatePath("/reputation", "layout");
@@ -126,7 +126,7 @@ export async function updateGooglePostAction(_p: FormState, f: FormData): Promis
   f = asForm(f);
   const s = await requirePage("reviews.manage");
   try {
-    await updateGooglePost(s.ctx, str(f, "id"), content(f));
+    await updateGooglePost(s.ctx, str(f, "id"), content(f), undefined, undefined, str(f, "vue"));
   } catch (e) {
     return fail(e);
   }
@@ -137,7 +137,7 @@ export async function approveGooglePostAction(_p: FormState, f: FormData): Promi
   f = asForm(f);
   const s = await requirePage("reviews.manage");
   try {
-    await approveGooglePost(s.ctx, str(f, "id"));
+    await approveGooglePost(s.ctx, str(f, "id"), undefined, undefined, str(f, "vue"));
   } catch (e) {
     return fail(e);
   }
@@ -170,7 +170,7 @@ export async function publishGooglePostNowAction(_p: FormState, f: FormData): Pr
   f = asForm(f);
   const s = await requirePage("reviews.manage");
   try {
-    await publishGooglePostNow(s.ctx, str(f, "id"));
+    await publishGooglePostNow(s.ctx, str(f, "id"), undefined, undefined, str(f, "vue"));
   } catch (e) {
     return fail(e);
   }

@@ -194,18 +194,27 @@ export interface PeriodCloseRow {
   current: Record<SnapshotKey, string | null>;
   drift: Record<SnapshotKey, string | null>;
   changed: boolean;
+  /** Mois verrouillé depuis RH › Fin de mois : aucun chiffre Finance n'a été figé. */
+  fromHr: boolean;
 }
 
-/** Mois des 12 derniers mois : clos (instantané, calcul du jour, écart) et mois terminés encore ouverts. */
+/**
+ * Mois des 12 derniers mois : clos (instantané, calcul du jour, écart) et mois terminés encore ouverts. `older` : mois clos plus
+ * anciens, sans recalcul. Ils refusent toujours les écritures : invisibles, on ne pouvait plus les rouvrir ici (C19-102).
+ */
 export async function periodCloseOverview(
   ctx: AccessContext,
   establishmentIds: string[],
   today: string,
   dbx: DB = defaultDb,
-): Promise<{ closed: PeriodCloseRow[]; open: { establishmentId: string; month: string }[] }> {
+): Promise<{
+  closed: PeriodCloseRow[];
+  open: { establishmentId: string; month: string }[];
+  older: { establishmentId: string; month: string }[];
+}> {
   assertPermission(ctx, "finance.view");
   for (const id of establishmentIds) await requireEstablishment(ctx, id, dbx);
-  if (!establishmentIds.length) return { closed: [], open: [] };
+  if (!establishmentIds.length) return { closed: [], open: [], older: [] };
   const months: string[] = [];
   const [ty, tm] = today.split("-").map(Number) as [number, number];
   for (let i = 1; i <= 12; i++) {
@@ -217,25 +226,24 @@ export async function periodCloseOverview(
     .select({ c: C, who: schema.users.displayName })
     .from(C)
     .leftJoin(schema.users, eq(schema.users.id, C.closedBy))
-    .where(
-      and(
-        eq(C.organizationId, ctx.organizationId),
-        inArray(C.establishmentId, establishmentIds),
-        inArray(C.month, months),
-      ),
-    )
+    .where(and(eq(C.organizationId, ctx.organizationId), inArray(C.establishmentId, establishmentIds)))
     .orderBy(desc(C.month));
+  const oldest = months.at(-1)!;
+  const older = rows
+    .filter((r) => r.c.month < oldest)
+    .map((r) => ({ establishmentId: r.c.establishmentId, month: r.c.month }));
   const closed: PeriodCloseRow[] = [];
-  for (const { c, who } of rows) {
+  for (const { c, who } of rows.filter((r) => r.c.month >= oldest)) {
     const current = await snapshotOf(ctx, c.establishmentId, c.month, dbx);
     const snapshot = Object.fromEntries(SNAPSHOT_KEYS.map((k) => [k, c.snapshot[k] ?? null])) as Record<
       SnapshotKey,
       string | null
     >;
     const drift = snapshotDelta(snapshot, current);
+    const fromHr = c.snapshot.source === "rh";
     // Verrou posé depuis RH › Fin de mois (v0.630) : pas d'instantané Finance, donc pas d'écart à signaler.
     const changed =
-      c.snapshot.source !== "rh" &&
+      !fromHr &&
       SNAPSHOT_KEYS.some(
         (k) => (snapshot[k] === null) !== (current[k] === null) || (drift[k] !== null && !new D(drift[k]!).isZero()),
       );
@@ -249,11 +257,12 @@ export async function periodCloseOverview(
       current,
       drift,
       changed,
+      fromHr,
     });
   }
   const isClosed = new Set(rows.map((r) => `${r.c.establishmentId}:${r.c.month}`));
   const open = establishmentIds.flatMap((e) =>
     months.filter((m) => !isClosed.has(`${e}:${m}`)).map((m) => ({ establishmentId: e, month: m })),
   );
-  return { closed, open };
+  return { closed, open, older };
 }

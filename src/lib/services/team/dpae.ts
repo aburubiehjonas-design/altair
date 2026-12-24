@@ -7,7 +7,7 @@
  */
 import { nomFichier } from "@/lib/format/sans-accent";
 import { isCalendarDay } from "@/lib/format/date-heure";
-import { and, desc, eq, gte, inArray, sql } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
@@ -141,7 +141,19 @@ export async function dpaeOverview(ctx: AccessContext, contractId: string, dbx: 
       ),
     )
     .orderBy(desc(F.createdAt));
-  const pick = (cat: string) => files.find((f) => f.category === cat) ?? null;
+  // Salarié réembauché : l'accusé de l'ancienne embauche n'est pas celui de la nouvelle (C02-078). Le titre écrit par ALTAIR
+  // porte la date d'embauche ; un fichier au titre libre va à l'embauche en cours de saisie quand il a été déposé.
+  const C = schema.employeeContracts;
+  const hires = await dbx
+    .select({ id: C.id, startDate: C.startDate, createdAt: C.createdAt })
+    .from(C)
+    .where(and(eq(C.organizationId, ctx.organizationId), eq(C.employeeId, e.id), isNull(C.amendsId)))
+    .orderBy(desc(C.createdAt));
+  const hireOf = (f: (typeof files)[number]) => {
+    const written = hires.find((h) => f.title.endsWith(`embauche le ${day(h.startDate)}`));
+    return (written ?? hires.find((h) => h.createdAt <= f.createdAt) ?? hires.at(-1))?.id;
+  };
+  const pick = (cat: string) => files.find((f) => f.category === cat && hireOf(f) === c.id) ?? null;
   const strip = (f: (typeof files)[number] | null) => (f ? { id: f.id, title: f.title, createdAt: f.createdAt } : null);
   // Le NIR n'est pas déchiffré pour un simple affichage : il est contrôlé au moment de l'envoi.
   const xmlMissing = dpaeXmlCheck(xmlInputOf(employer, establishment, e, c, null), todayParis())
@@ -212,7 +224,8 @@ export async function declareDpae(
   if (DPAE_NOT_APPLICABLE[c.kind]) throw new DpaeError(DPAE_NOT_APPLICABLE[c.kind]);
   const hireTime = input.hireTime?.trim() || null;
   if (hireTime && hireTime !== c.hireTime) {
-    if (!/^([01][0-9]|2[0-3]):[0-5][0-9]$/.test(hireTime)) throw new DpaeError("Heure d'embauche invalide (HH:MM).");
+    if (!/^([01][0-9]|2[0-3]):[0-5][0-9]$/.test(hireTime))
+      throw new DpaeError("Heure d'embauche incomplète : écrivez-la comme 14:30.");
     const before = c.hireTime;
     [c] = (await dbx.transaction(async (tx) => {
       const rows = await tx
@@ -369,7 +382,8 @@ export async function sendDpae(
   if (transport.mode !== "api" || !creds) throw new DpaeError(transport.reason);
   const hireTime = input.hireTime?.trim() || null;
   if (hireTime && hireTime !== c.hireTime) {
-    if (!/^([01][0-9]|2[0-3]):[0-5][0-9]$/.test(hireTime)) throw new DpaeError("Heure d'embauche invalide (HH:MM).");
+    if (!/^([01][0-9]|2[0-3]):[0-5][0-9]$/.test(hireTime))
+      throw new DpaeError("Heure d'embauche incomplète : écrivez-la comme 14:30.");
     const before = c.hireTime;
     [c] = (await dbx.transaction(async (tx) => {
       const rows = await tx

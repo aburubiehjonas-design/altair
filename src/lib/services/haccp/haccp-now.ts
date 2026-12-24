@@ -10,7 +10,7 @@ import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { chacun } from "@/lib/ops/chacun";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { HaccpError } from "@/lib/haccp/errors";
-import { cleaningDueNow } from "@/lib/haccp/rules";
+import { cleaningDueNow, eveningPassDue } from "@/lib/haccp/rules";
 import { buildNowList, isHHMM, normalizeTimes, tasksToAlert, type NowTask } from "@/lib/haccp/now";
 import { addClosure, addOpenDay, type Closure } from "@/lib/haccp/opening";
 import { serviceDay, serviceHHMM } from "@/lib/haccp/service-time";
@@ -19,6 +19,7 @@ import { openOnDay } from "@/lib/services/haccp/haccp-corrective";
 import { countsAsRound } from "@/lib/db/reading-rounds";
 import { dispatchNotification, membersWith, settleNotifications } from "@/lib/services/core/notification-center";
 import { requireEstablishment } from "@/lib/services/core/scope";
+import { eveningServiceOn } from "@/lib/services/haccp/evening-service";
 
 const S = schema.haccpDaySettings;
 
@@ -326,8 +327,7 @@ async function computeNow(
     CR = schema.checklistRuns,
     RC = schema.receptionControls,
     PO = schema.purchaseOrders;
-  const SH = schema.shifts;
-  const [settings, open, equip, readings, tasks, templates, [deliv], [ctrl], [evening]] = await Promise.all([
+  const [settings, open, equip, readings, tasks, templates, [deliv], [ctrl], hasEvening] = await Promise.all([
     readSettings(dbx, establishmentId),
     openOnDay(dbx, establishmentId, today),
     dbx
@@ -427,18 +427,7 @@ async function computeNow(
           serviceDayIs(RC.receivedAt, today),
         ),
       ),
-    // HACCP-03 : service du soir si quelqu'un est au planning après 18 h (ou de nuit).
-    dbx
-      .select({ n: sql<number>`count(*)::int` })
-      .from(SH)
-      .where(
-        and(
-          eq(SH.organizationId, organizationId),
-          eq(SH.establishmentId, establishmentId),
-          eq(SH.date, today),
-          sql`(${SH.endTime} > '18:00' OR ${SH.endTime} < ${SH.startTime})`,
-        ),
-      ),
+    eveningServiceOn(dbx, organizationId, establishmentId, today),
   ]);
   const count = new Map(readings.map((r) => [r.id, Number(r.n)]));
   const list = buildNowList({
@@ -448,8 +437,16 @@ async function computeNow(
     defaultDueBy: settings.defaultDueBy,
     equipment: equip.map((e) => ({ ...e, todayCount: count.get(e.id) ?? 0 })),
     cleaning: tasks
-      .filter((t) => cleaningDueNow(t.freq, t.lastAt, today, nowHHMM, Number(evening?.n ?? 0) > 0))
-      .map((t) => ({ id: t.id, name: t.name, zone: t.zone, dueBy: t.dueBy, method: t.method, since: t.since })),
+      .filter((t) => cleaningDueNow(t.freq, t.lastAt, today, nowHHMM, hasEvening))
+      .map((t) => ({
+        id: t.id,
+        name: t.name,
+        zone: t.zone,
+        dueBy: t.dueBy,
+        method: t.method,
+        since: t.since,
+        evening: eveningPassDue(t.freq, t.lastAt, today, nowHHMM, hasEvening),
+      })),
     checklists: templates.map((t) => ({
       id: t.id,
       name: t.name,
@@ -564,19 +561,26 @@ export async function runHaccpLateAlerts(
         if (!items.length) return;
         touched++;
         const users = await membersWith(tx, e.org, "haccp.manage", e.id);
+        // Le rappel dit tout ce qui reste en retard, la nouveauté d'abord, et remplace celui d'avant : un restaurant qui ne
+        // remplit rien gardait six rappels « non lus » par jour, un par heure limite.
+        const isNew = new Set(items.map((t) => t.key));
+        const all = [...items, ...due.filter((t) => !isNew.has(t.key))];
+        const others = all.length - 1;
         const title =
           items.length === 1
-            ? `HACCP en retard à ${e.name} : ${items[0]!.title}`
-            : `HACCP en retard à ${e.name} : ${items.length} tâches`;
-        const body = items
+            ? `HACCP en retard à ${e.name} : ${items[0]!.title}${others ? ` et ${others} autre${others > 1 ? "s" : ""}` : ""}`
+            : `HACCP en retard à ${e.name} : ${all.length} tâches`;
+        const body = all
           .map((t) => (t.kind === "releve" || !t.dueBy ? t.title : `${t.title} (${t.dueBy.replace(":", " h ")})`))
           .join(" · ");
+        const href = `/haccp?e=${e.id}`;
+        await settleNotifications(tx, e.org, { kinds: ["haccp_en_retard"], href, serviceDay: today, userIds: users });
         await dispatchNotification(tx, e.org, users, {
           category: "hygiene",
           kind: "haccp_en_retard",
           title,
           body,
-          href: `/haccp?e=${e.id}`,
+          href,
         });
         sent += items.length;
       });

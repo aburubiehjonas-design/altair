@@ -20,6 +20,7 @@ import {
   type Figure,
   type Period,
 } from "@/lib/finance";
+import { purchasesGap } from "@/lib/finance/purchases-check";
 import { getOperatingResult } from "@/lib/services/steering/reporting";
 import { getProfitBreakdown } from "@/lib/services/finance/profit";
 import { requireEstablishment } from "@/lib/services/core/scope";
@@ -218,6 +219,18 @@ export async function getPreBilan(
   const monthsWithoutSales = months.rows
     .filter((r) => r.line.revenueHt.value === null || Money.of(r.line.revenueHt.value).isZero())
     .map((r) => r.label);
+  // Un mois sans ses factures d'achat gonfle le résultat de l'exercice : même repère que Mon argent et Budget, avec la part des
+  // achats de tout l'exercice comme habitude (C19-108).
+  const goods = (l: typeof total) => ({
+    purchasesHt: l.costOfGoods.value?.replace(/^-/, "") ?? null,
+    revenueHt: l.revenueHt.value,
+  });
+  const monthsShortOfPurchases = months.rows
+    .filter((r) => {
+      const m = goods(r.line);
+      return purchasesGap({ ...m, purchasesHt: m.purchasesHt ?? "0" }, goods(total)) !== null;
+    })
+    .map((r) => r.label);
   const finished = period.to === end;
   const checks: { ok: boolean | null; text: string }[] = [
     {
@@ -226,6 +239,14 @@ export async function getPreBilan(
         ? `Mois sans vente importée : ${monthsWithoutSales.join(", ")}.`
         : "Ventes présentes chaque mois.",
     },
+    ...(monthsShortOfPurchases.length
+      ? [
+          {
+            ok: false,
+            text: `Achats bien plus bas que d'habitude, factures sans doute pas toutes arrivées : ${monthsShortOfPurchases.join(", ")}. Le résultat réel sera plus bas.`,
+          },
+        ]
+      : []),
     {
       ok: cur.missingCategories.length === 0,
       text: cur.missingCategories.length

@@ -1,3 +1,4 @@
+import { deMois } from "@/lib/home/dates";
 import type { Metadata } from "next";
 import { ChevronLeft, ChevronRight, Square, SquareCheck } from "lucide-react";
 import Link from "next/link";
@@ -113,7 +114,7 @@ export default async function RhTransportsPage({
         {tile(board.totals.expire_bientot, "Expire bientôt", board.totals.expire_bientot ? "warn" : undefined)}
         {board.totals.a_regulariser > 0 && tile(board.totals.a_regulariser, "À régulariser", "ko")}
         {board.payrollTotal != null &&
-          tile(euros(board.payrollTotal), `Sur la paie de ${monthName(month).split(" ")[0] ?? ""}`)}
+          tile(euros(board.payrollTotal), `Sur la paie ${deMois(monthName(month).split(" ")[0] ?? "")}`)}
       </div>
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <Link

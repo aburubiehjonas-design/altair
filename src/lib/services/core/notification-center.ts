@@ -11,6 +11,7 @@ import { randomUUID } from "node:crypto";
 import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, lt, lte, ne, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { serviceDayIs } from "@/lib/db/service-day";
+import { serviceDay } from "@/lib/haccp/service-time";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import {
   assertPermission,
@@ -48,7 +49,15 @@ import {
   parseNativeEndpoint,
   sendNativePush,
 } from "@/lib/notify/native-push";
-import { NIGHT_PREF, nightDeferral, NIGHT_SUMMARY_OVER, nightSummary, pushLevel, pushTag } from "@/lib/notify/priority";
+import {
+  FULL_LIST,
+  NIGHT_PREF,
+  nightDeferral,
+  NIGHT_SUMMARY_OVER,
+  nightSummary,
+  pushLevel,
+  pushTag,
+} from "@/lib/notify/priority";
 import { devicesForHref } from "@/lib/notify/devices";
 import { linksToCompany } from "@/lib/notify/company-link";
 import { inSeveralCompanies } from "@/lib/services/core/company-mail";
@@ -56,6 +65,7 @@ import { companyHref } from "@/lib/notify/notification-href";
 import { createFlusher } from "@/lib/notify/flusher";
 import { STORE_APPS } from "@/lib/pwa/store-apps";
 import { withoutTenant } from "@/lib/db/tenant";
+import { assertNotAssistance } from "@/lib/services/core/assistance-guard";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireAllEstablishments } from "@/lib/services/core/scope";
 import { listUserOrganizations, loadAccessContext } from "@/lib/services/core/access";
@@ -268,6 +278,30 @@ export async function dispatchNotification(
   const sms = activeSmsProvider();
   const base = { organizationId, category: cat.code, title };
 
+  // Rappel répété dans la journée (il redonne chaque fois toute la liste) : un seul e-mail par jour et par restaurant, la suite
+  // arrive dans la cloche et sur le téléphone. Une journée HACCP sans saisie envoyait huit e-mails à chaque responsable.
+  const onceADay = FULL_LIST.has(kind);
+  const E = schema.emailOutbox;
+  const mailedToday = new Set(
+    cfg && href && onceADay
+      ? (
+          await dbx
+            .select({ userId: D.userId })
+            .from(D)
+            .innerJoin(E, eq(E.id, D.emailOutboxId))
+            .where(
+              and(
+                eq(D.organizationId, organizationId),
+                eq(D.channel, "email"),
+                ne(E.status, "echec"),
+                serviceDayIs(D.createdAt, serviceDay(now)),
+                sql`${D.payload}->>'kind' = ${kind} and ${D.payload}->>'href' = ${href}`,
+              ),
+            )
+        ).map((r) => r.userId)
+      : [],
+  );
+
   // Leurs liens d'e-mail ouvrent la société de l'alerte.
   const several = cfg
     ? await inSeveralCompanies(
@@ -306,7 +340,7 @@ export async function dispatchNotification(
       res.inApp++;
     } else deliveries.push({ ...base, userId: p.id, channel: "in_app", status: "desactive" });
     // E-mail (seulement si le centre le gère pour ce sujet)
-    if (mailByCentre) {
+    if (mailByCentre && !mailedToday.has(p.id)) {
       if (!want(p.id, "email")) deliveries.push({ ...base, userId: p.id, channel: "email", status: "desactive" });
       else if (!cfg)
         deliveries.push({
@@ -339,6 +373,7 @@ export async function dispatchNotification(
             to: p.email,
             subject: m.subject,
             text: several.has(p.id) ? linksToCompany(text, cfg.appUrl, organizationId) : text,
+            alert: !n.email,
           },
           cfg,
         );
@@ -348,11 +383,12 @@ export async function dispatchNotification(
           channel: "email",
           status: id ? "en_attente" : "echec",
           emailOutboxId: id,
+          payload: onceADay ? { body: "", href, kind } : null,
           error: id
             ? null
             : z.string().email().safeParse(p.email.trim()).success
-              ? "Limite d'envoi d'e-mails atteinte."
-              : "Adresse e-mail invalide.",
+              ? "Limite d'envoi d'e-mails atteinte pour les alertes."
+              : "Adresse e-mail incomplète ou mal écrite (ex. nom@exemple.fr).",
         });
         if (id) res.email++;
       }
@@ -409,8 +445,16 @@ export async function dispatchNotification(
 export async function settleNotifications(
   dbx: DB | Tx,
   organizationId: string,
-  n: { kinds: readonly string[]; title?: string; body?: string; href?: string; serviceDay?: string },
+  n: {
+    kinds: readonly string[];
+    title?: string;
+    body?: string;
+    href?: string;
+    serviceDay?: string;
+    userIds?: readonly string[];
+  },
 ): Promise<number> {
+  if (n.userIds && !n.userIds.length) return 0;
   const done = await dbx
     .update(N)
     // Heure de lecture = heure d'arrivée : repère « réglée sans être lue », qu'une nouvelle demande identique ne doit pas
@@ -423,6 +467,7 @@ export async function settleNotifications(
         isNull(N.readAt),
         n.title === undefined ? undefined : eq(N.title, n.title.slice(0, 200)),
         n.href === undefined ? undefined : eq(N.href, n.href),
+        n.userIds === undefined ? undefined : inArray(N.userId, [...n.userIds]),
         n.serviceDay === undefined ? undefined : serviceDayIs(N.createdAt, n.serviceDay),
         n.body === undefined ? undefined : sql`right(${N.body}, ${n.body.length}::int) = ${n.body}`,
       ),
@@ -571,6 +616,7 @@ async function deliverOnePush(
       d.title,
       many ? `${s.organizationId}${d.payload.href ?? ""}` : d.payload.href,
       d.payload.body,
+      d.payload.kind,
     ),
     category: d.category,
     level: pushLevel(d.category, d.payload.kind),
@@ -1097,6 +1143,7 @@ export async function savePushSubscription(
   input: z.input<typeof pushSubscriptionSchema>,
   dbx: DB = defaultDb,
 ) {
+  assertNotAssistance((m) => new NotificationError(m));
   const v = pushSubscriptionSchema.parse(input);
   if (!safeEndpoint(v.endpoint)) throw new NotificationError("Adresse de notification refusée.");
   const label = v.label || "Appareil";
@@ -1177,6 +1224,7 @@ export async function saveNativePushSubscription(
   input: z.input<typeof nativePushSchema>,
   dbx: DB = defaultDb,
 ) {
+  assertNotAssistance((m) => new NotificationError(m));
   const v = nativePushSchema.parse(input);
   const app = STORE_APPS.find((a) => a.code === v.app);
   if (!app) throw new NotificationError("Application inconnue.");

@@ -44,8 +44,8 @@ export class PrivacyExportTooLargeError extends PrivacyError {}
 const isUuid = (v: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
 const isoDate = z
   .string()
-  .regex(/^\d{4}-\d{2}-\d{2}$/, "Date invalide")
-  .refine(isCalendarDay, "Date invalide");
+  .regex(/^\d{4}-\d{2}-\d{2}$/, "Date incomplète : choisissez le jour, le mois et l'année.")
+  .refine(isCalendarDay, "Date incomplète : choisissez le jour, le mois et l'année.");
 const optDate = isoDate
   .optional()
   .nullable()
@@ -1421,7 +1421,18 @@ export async function exportCustomerData(
   const leads = await dbx
     .select()
     .from(L)
-    .where(and(eq(L.organizationId, org), eq(L.customerId, c.id)))
+    // Une demande de groupe faite en ligne n'est liée à aucune fiche : retrouvée par l'adresse e-mail du client.
+    .where(
+      and(
+        eq(L.organizationId, org),
+        or(
+          eq(L.customerId, c.id),
+          c.email
+            ? and(isNull(L.customerId), sql`lower(trim(${L.email})) = ${c.email.trim().toLowerCase()}`)
+            : undefined,
+        ),
+      ),
+    )
     .orderBy(asc(L.createdAt));
   entries.push(
     csvEntry(

@@ -9,7 +9,7 @@ import { asForm, asText } from "@/lib/web/action-args";
 function fail(e: unknown): { ok: false; message: string } {
   if (e instanceof ReviewCardError || e instanceof PermissionDeniedError) return { ok: false, message: e.message };
   console.error("[carte d'avis]", e);
-  return { ok: false, message: "Erreur technique : la carte n'a pas été enregistrée." };
+  return { ok: false, message: "Erreur technique : la carte n'a pas été enregistrée. Réessayez dans un instant." };
 }
 
 /** Enregistre la carte telle qu'elle est à l'écran (après un message du chat, un format, une annulation). */

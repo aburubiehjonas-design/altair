@@ -1,3 +1,4 @@
+import { deMois } from "@/lib/home/dates";
 import Link from "next/link";
 import { Download, Eye, FileText, PenLine } from "lucide-react";
 import { mySignatures } from "@/lib/services/team/signatures";
@@ -82,15 +83,38 @@ function Section({
   files: File[];
   label: (f: File) => string;
 }) {
+  // Trois ans de fiches de paie poussaient « Envoyer un document » très bas : les six dernières, puis le reste d'un toucher.
+  const recent = files.length > 8 ? files.slice(0, 6) : files;
+  const older = files.slice(recent.length);
   return (
     <section className="mb-4 rounded-2xl border border-border bg-surface px-4 py-3 shadow-xs">
       <h2 className="text-body font-bold text-fg">{title}</h2>
       {files.length ? (
-        <ul className="divide-y divide-border">
-          {files.map((f) => (
-            <FileRow key={f.id} f={f} label={label(f)} />
-          ))}
-        </ul>
+        <>
+          <ul className="divide-y divide-border">
+            {recent.map((f) => (
+              <FileRow key={f.id} f={f} label={label(f)} />
+            ))}
+          </ul>
+          {older.length > 0 && (
+            <details className="group border-t border-border" data-older-files>
+              <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between text-sm font-semibold text-fg">
+                Plus anciens
+                <span className="text-sm font-semibold text-muted">
+                  {older.length}{" "}
+                  <span aria-hidden className="inline-block transition-transform group-open:rotate-90">
+                    ›
+                  </span>
+                </span>
+              </summary>
+              <ul className="divide-y divide-border">
+                {older.map((f) => (
+                  <FileRow key={f.id} f={f} label={label(f)} />
+                ))}
+              </ul>
+            </details>
+          )}
+        </>
       ) : (
         <p className="py-2 text-sm text-muted">{empty}</p>
       )}
@@ -178,7 +202,7 @@ export default async function MyDocuments() {
         title="Mes fiches de paie"
         empty="Aucune fiche de paie pour l'instant."
         files={payslips}
-        label={(f) => (f.period ? `Fiche de paie de ${monthLabel(f.period)}` : f.title)}
+        label={(f) => (f.period ? `Fiche de paie ${deMois(monthLabel(f.period) ?? f.period)}` : f.title)}
       />
       <Section
         title="Autres documents"

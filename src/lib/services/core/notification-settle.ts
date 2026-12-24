@@ -1,6 +1,7 @@
 import { sql, type SQL } from "drizzle-orm";
 import { GOOGLE_ACCOUNT_PROVIDER } from "@/lib/services/account/google-account";
 import { GOOGLE_LISTING_PROVIDER } from "@/lib/services/marketing/google-review-cleanup";
+import type { CorrectiveSource } from "@/lib/haccp/automation";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 
 /**
@@ -18,7 +19,80 @@ const HREF = sql`coalesce(n.href, '')`;
 const sameScope = (t: SQL) => sql`${t}.organization_id = ${N}.organization_id
   and (${HREF} !~ '[?&]e=' or ${HREF} ~ ('[?&]e=' || ${t}.establishment_id::text))`;
 
+/** Salarié à qui l'alerte s'adresse. */
+const mine = (t: SQL) => sql`${t}.organization_id = ${N}.organization_id and ${t}.user_id = ${N}.user_id`;
+
+/** Alertes HACCP qui ouvrent un écart au registre : réglées quand plus aucun écart de cette origine n'est ouvert. */
+const FROM_CORRECTIVE: readonly (readonly [kind: string, ...sources: CorrectiveSource[]])[] = [
+  ["temperature_hors_plage", "releve_hors_plage", "sonde_hors_plage"],
+  ["huile_non_conforme", "huile"],
+  ["temperature_produit_non_conforme", "temperature_produit"],
+  ["refroidissement_non_conforme", "refroidissement"],
+  ["liste_controle_non_conforme", "liste_controle"],
+  ["rappel_produit", "rappel_produit"],
+  ["rappel_fournisseur", "rappel_fournisseur"],
+  ["tiac", "tiac"],
+  ["nuisibles_activite", "nuisibles"],
+];
+
 const STILL_OPEN: readonly { kinds: readonly string[]; open: SQL }[] = [
+  ...FROM_CORRECTIVE.map(([kind, ...sources]) => ({
+    kinds: [kind],
+    open: sql`select 1 from ${schema.haccpCorrectiveActions} x where x.closed_at is null
+      and x.source in (${sql.join(
+        sources.map((c) => sql`${c}`),
+        sql`, `,
+      )}) and ${sameScope(sql`x`)}`,
+  })),
+  {
+    // Planning à signer : signé depuis l'envoi, pour la semaine demandée ou pour le mois qui la contient.
+    kinds: ["planning"],
+    open: sql`select 1 where ${HREF} not like '/mon-planning/signer?%' or not exists (
+      select 1 from ${schema.planningSignatures} x join ${schema.employees} e on e.id = x.employee_id
+      where ${mine(sql`e`)} and x.signed_at >= ${N}.created_at
+        and (x.period = 'mois' or ${HREF} like '%periode=' || x.period || '%')
+        and substring(${HREF} from 'debut=([0-9-]{10})') between x.week_start::text and coalesce(x.period_end, x.week_start + 6)::text)`,
+  },
+  {
+    // Le salarié a déposé un titre de transport, ou répondu qu'il n'en a pas, depuis la demande.
+    kinds: ["justificatif_transport"],
+    open: sql`select 1 where not exists (select 1 from ${schema.employeeTransportPasses} x
+        join ${schema.employees} e on e.id = x.employee_id where ${mine(sql`e`)} and x.created_at >= ${N}.created_at)
+      and not exists (select 1 from ${schema.employeeTransportRequests} x
+        join ${schema.employees} e on e.id = x.employee_id where ${mine(sql`e`)} and x.answered_at >= ${N}.created_at)`,
+  },
+  {
+    // Brouillon préparé par ALTAIR : réglé une fois envoyé, annulé, ou remis à un responsable pour validation.
+    kinds: ["commande_recurrente"],
+    open: sql`select 1 where ${HREF} like '/achats/commandes/recurrentes%' or exists (
+      select 1 from ${schema.purchaseOrders} x where x.organization_id = ${N}.organization_id and x.status = 'draft'
+        and x.approval_requested_at is null and ${HREF} like '/achats/commandes/' || x.id::text || '%')`,
+  },
+  {
+    kinds: ["mercuriale_recue"],
+    open: sql`select 1 from ${schema.priceListMailResults} x where x.organization_id = ${N}.organization_id
+      and x.reviewed_at is null and ${HREF} like '%#r-' || x.id::text || '%'`,
+  },
+  {
+    kinds: ["automatisation"],
+    open: sql`select 1 where ${HREF} not like '/automatisations/brouillons/%' or exists (
+      select 1 from ${schema.automationDrafts} x where x.organization_id = ${N}.organization_id and x.status = 'pending'
+        and ${HREF} like '/automatisations/brouillons/' || x.id::text || '%')`,
+  },
+  {
+    // Le titre nomme le salarié sorti : réglé quand cette personne n'a plus d'accès.
+    kinds: ["acces_conserve"],
+    open: sql`select 1 from ${schema.memberships} x join ${schema.employees} e
+        on e.user_id = x.user_id and e.organization_id = x.organization_id
+      where x.organization_id = ${N}.organization_id
+        and ${N}.title like '%' || trim(e.first_name || ' ' || coalesce(nullif(e.last_name, ''), e.birth_name))`,
+  },
+  {
+    // Équipe ALTAIR : demande d'un restaurant déjà traitée (elle appartient à la société qui l'a écrite).
+    kinds: ["feedback_nouveau"],
+    open: sql`select 1 from ${schema.feedbackItems} x where x.first_response_at is null
+      and ${HREF} like '/plateforme/demandes/' || x.id::text || '%'`,
+  },
   {
     // Lien vers une seule commande : elle seule compte. Sinon, toutes celles du restaurant attendues à ce jour.
     kinds: ["livraison_du_jour", "livraison_en_retard"],
@@ -68,7 +142,14 @@ const STILL_OPEN: readonly { kinds: readonly string[]; open: SQL }[] = [
     // Rappels de la semaine : le nouveau dit tout ce que disait l'ancien, un seul reste « non lu ».
     kinds: ["entretien_a_suivre", "securite_a_jour", "thermometre_a_verifier"],
     open: sql`select 1 where not exists (select 1 from ${schema.notifications} x where x.organization_id = ${N}.organization_id
-      and x.user_id = ${N}.user_id and x.kind = ${N}.kind and x.title = ${N}.title and x.created_at > ${N}.created_at)`,
+      and x.user_id = ${N}.user_id and x.kind = ${N}.kind and x.created_at > ${N}.created_at
+      and (x.title = ${N}.title or (x.href = ${N}.href and x.title like '%à vérifier' and ${N}.title like '%à vérifier')))`,
+  },
+  {
+    // Préavis d'effacement : même règle de conservation, seul le nombre de fiches change dans le titre.
+    kinds: ["conservation_preavis"],
+    open: sql`select 1 where not exists (select 1 from ${schema.notifications} x where x.organization_id = ${N}.organization_id
+      and x.user_id = ${N}.user_id and x.kind = ${N}.kind and x.href = ${N}.href and x.created_at > ${N}.created_at)`,
   },
   {
     // Rappel au salarié seulement : le responsable garde l'information d'une arrivée non pointée à l'heure.

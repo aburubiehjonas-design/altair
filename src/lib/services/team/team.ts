@@ -146,8 +146,8 @@ const isUuid = (v: string) => z.string().uuid().safeParse(v).success;
 const today = () => new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" });
 const isoDate = z
   .string()
-  .regex(/^\d{4}-\d{2}-\d{2}$/, "Date au format AAAA-MM-JJ")
-  .refine(isCalendarDay, "Date au format AAAA-MM-JJ");
+  .regex(/^\d{4}-\d{2}-\d{2}$/, "Date incomplète : choisissez le jour, le mois et l'année.")
+  .refine(isCalendarDay, "Date incomplète : choisissez le jour, le mois et l'année.");
 const optText = (max: number) =>
   z
     .string()
@@ -161,7 +161,7 @@ const optDate = z
   .optional()
   .nullable()
   .transform((v) => v || null)
-  .refine((v) => v === null || isCalendarDay(v), "Date invalide");
+  .refine((v) => v === null || isCalendarDay(v), "Date incomplète : choisissez le jour, le mois et l'année.");
 /** Durée en heures : « 39 », « 24,5 » ou « 35h30 ». */
 /** Aucun contrat ne dépasse la durée maximale d'une semaine exceptionnelle (60 h, art. L3121-21 du code du travail). */
 const MAX_WEEKLY_HOURS = 60;
@@ -247,7 +247,10 @@ export const employeeSchema = z.object({
     .optional()
     .nullable()
     .transform((v) => v || null)
-    .refine((v) => v === null || z.string().email().safeParse(v).success, "E-mail invalide"),
+    .refine(
+      (v) => v === null || z.string().email().safeParse(v).success,
+      "Adresse e-mail incomplète ou mal écrite (ex. nom@exemple.fr).",
+    ),
   phone: optText(30),
   addressLine: optText(160),
   postalCode: optText(10),
@@ -280,7 +283,10 @@ export const employeeSchema = z.object({
   medicalVisitNextDue: z
     .string()
     .optional()
-    .refine((v) => v === undefined || v === "" || isCalendarDay(v), "Date de prochaine visite invalide"),
+    .refine(
+      (v) => v === undefined || v === "" || isCalendarDay(v),
+      "Date de prochaine visite incomplète : choisissez le jour, le mois et l'année.",
+    ),
 });
 export type EmployeeInput = z.input<typeof employeeSchema>;
 
@@ -332,7 +338,10 @@ export const contractSchema = z
       .optional()
       .nullable()
       .transform((v) => v || null)
-      .refine((v) => v === null || /^([01][0-9]|2[0-3]):[0-5][0-9]$/.test(v), "Heure d'embauche invalide (HH:MM)"),
+      .refine(
+        (v) => v === null || /^([01][0-9]|2[0-3]):[0-5][0-9]$/.test(v),
+        "Heure d'embauche incomplète : écrivez-la comme 14:30.",
+      ),
   })
   .superRefine((c, ctx) => {
     const fixed = FIXED_TERM.includes(c.kind);
@@ -397,7 +406,9 @@ export function sealSensitive(kind: "nir" | "iban", raw: string | undefined): st
       kind === "nir" ? "Numéro de sécurité sociale invalide (15 caractères, clé de contrôle)." : "IBAN invalide.",
     );
   if (!encryptionAvailable())
-    throw new TeamError("Chiffrement indisponible sur ce serveur : impossible d'enregistrer une donnée sensible.");
+    throw new TeamError(
+      "Rien n'a été enregistré : la protection des données sensibles est arrêtée. Prévenez ALTAIR depuis l'aide.",
+    );
   return seal(v);
 }
 
@@ -835,11 +846,26 @@ export async function correctContract(
     [emp.establishmentId],
     (m) => new TeamError(m),
   );
+  // DPAE déjà enregistrée pour une autre date d'embauche : la remarque du bloc DPAE le dit, jusqu'à la prochaine saisie (C02-080).
+  const frDay = (d: string) => d.split("-").reverse().join("/");
+  const dpaeNote =
+    c.dpaeStatus === "enregistree" && data.startDate !== c.startDate
+      ? `Date d'embauche corrigée après la DPAE (du ${frDay(c.startDate)} au ${frDay(data.startDate)}) : vérifiez la déclaration auprès de l'URSSAF.${c.dpaeNote ? ` ${c.dpaeNote}` : ""}`.slice(
+          0,
+          300,
+        )
+      : c.dpaeNote;
   return dbx
     .transaction(async (tx) => {
       const [row] = await tx
         .update(C)
-        .set({ ...data, endDate, endReason: next ? c.endReason : endDate ? c.endReason : null, updatedAt: new Date() })
+        .set({
+          ...data,
+          endDate,
+          endReason: next ? c.endReason : endDate ? c.endReason : null,
+          dpaeNote,
+          updatedAt: new Date(),
+        })
         .where(eq(C.id, c.id))
         .returning();
       if (prev && data.startDate !== c.startDate)
@@ -847,6 +873,23 @@ export async function correctContract(
           .update(C)
           .set({ endDate: dayBeforeIso(data.startDate), updatedAt: new Date() })
           .where(eq(C.id, prev.id));
+      // Sorti des effectifs par une fin saisie par erreur : le contrat corrigé court encore, le salarié revient (C02-081). Son
+      // accès ALTAIR et son code de pointeuse, retirés à la sortie, se redonnent depuis sa fiche.
+      if (emp.archivedAt && (c.endDate ?? "9999-12-31") < today() && (endDate ?? "9999-12-31") >= today()) {
+        await tx
+          .update(schema.employees)
+          .set({ archivedAt: null, updatedAt: new Date() })
+          .where(eq(schema.employees.id, emp.id));
+        await writeAudit(tx, {
+          organizationId: ctx.organizationId,
+          userId: ctx.userId,
+          action: "employee.restore",
+          entityType: "employee",
+          entityId: emp.id,
+          establishmentId: emp.establishmentId,
+          after: { contractId: c.id, endDate },
+        });
+      }
       await cancelPendingSignatures(tx, ctx.organizationId, c.id);
       await writeAudit(tx, {
         organizationId: ctx.organizationId,
@@ -1041,7 +1084,7 @@ export async function recordDpae(ctx: AccessContext, contractId: string, input: 
   if (status === null) values = { dpaeStatus: null, dpaeDeclaredOn: null, dpaeReference: null, dpaeNote: null };
   else if (status === "enregistree") {
     const declaredOn = input.declaredOn?.trim() || "";
-    if (!isCalendarDay(declaredOn)) throw new TeamError("Indiquez la date de la DPAE (AAAA-MM-JJ).");
+    if (!isCalendarDay(declaredOn)) throw new TeamError("Indiquez la date de la DPAE.");
     if (declaredOn > today()) throw new TeamError("La date de la DPAE ne peut pas être dans le futur.");
     values = {
       dpaeStatus: status,

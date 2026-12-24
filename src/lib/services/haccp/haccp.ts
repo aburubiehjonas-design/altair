@@ -335,7 +335,11 @@ export const readingsSchema = z.object({
     .max(200),
   /** Saisie hors ligne (v0.172) : heure réelle du relevé sur l'appareil (HX-02 : 12 h au plus, 72 h pour un responsable). */
   offline: z
-    .object({ readAt: z.string().datetime({ offset: true, message: "Heure du relevé hors ligne invalide" }) })
+    .object({
+      readAt: z
+        .string()
+        .datetime({ offset: true, message: "Heure du relevé hors ligne incomplète : écrivez-la comme 14:30." }),
+    })
     .optional()
     .nullable(),
 });
@@ -1626,6 +1630,7 @@ export async function receptionChoices(ctx: AccessContext, dbx: DB = defaultDb) 
       ),
     )
     .orderBy(asc(schema.receptionControls.supplierName))
-    .limit(50);
+    // C01-099 : à 50, les fournisseurs de la fin de l'alphabet n'étaient jamais proposés.
+    .limit(500);
   return { suppliers, items, otherSuppliers: free.map((f) => f.name).filter((n) => !known.has(n.toLowerCase())) };
 }

@@ -375,7 +375,7 @@ export const cartSchema = z.object({
           .string()
           .trim()
           .transform((v) => v.replace(",", "."))
-          .refine((v) => /^\d{1,7}(\.\d{1,4})?$/.test(v) && new D(v).gt(0), "Quantité invalide"),
+          .refine((v) => /^\d{1,7}(\.\d{1,4})?$/.test(v) && new D(v).gt(0), "Quantité illisible (ex. 2,5)."),
       }),
     )
     .min(1, "Le panier est vide.")
@@ -396,8 +396,8 @@ export const cartSchema = z.object({
       z.object({
         expectedDate: z
           .string()
-          .regex(/^\d{4}-\d{2}-\d{2}$/, "Date de livraison invalide")
-          .refine(isCalendarDay, "Date de livraison invalide")
+          .regex(/^\d{4}-\d{2}-\d{2}$/, "Date de livraison incomplète : choisissez le jour, le mois et l'année.")
+          .refine(isCalendarDay, "Date de livraison incomplète : choisissez le jour, le mois et l'année.")
           .optional()
           .nullable(),
         comment: z.string().trim().max(500, "Commentaire : 500 caractères au plus").optional().nullable(),
@@ -692,7 +692,7 @@ export async function submitCart(
         error =
           e instanceof OrderError || e instanceof FinancialInputError
             ? e.message
-            : "Erreur technique : ce bon est resté en brouillon.";
+            : "Erreur technique : ce bon est resté en brouillon. Réessayez dans un instant.";
       }
       // E-mail du bon : une panne de préparation n'est pas une « adresse invalide » (AC-02) ; la commande est à transmettre.
       if (number && data.email)

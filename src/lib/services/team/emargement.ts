@@ -10,7 +10,7 @@ import { groupBy } from "@/lib/cache/memo";
 import { and, asc, eq, gte, inArray, isNotNull, isNull, lt, lte, ne, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
-import { expectedShift } from "@/lib/services/team/expected-shifts";
+import { awayAtStart, expectedShift } from "@/lib/services/team/expected-shifts";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import {
   buildSessions,
@@ -46,8 +46,8 @@ import { isCalendarDay } from "@/lib/format/date-heure";
 
 const isoDate = z
   .string()
-  .regex(/^\d{4}-\d{2}-\d{2}$/, "Date invalide")
-  .refine(isCalendarDay, "Date invalide");
+  .regex(/^\d{4}-\d{2}-\d{2}$/, "Date incomplète : choisissez le jour, le mois et l'année.")
+  .refine(isCalendarDay, "Date incomplète : choisissez le jour, le mois et l'année.");
 const nameOf = (e: { firstName: string; lastName: string; birthName: string }) =>
   `${e.firstName} ${(e.lastName || e.birthName).toUpperCase()}`.trim();
 
@@ -79,7 +79,7 @@ export async function kioskBoard(
   assertPermission(ctx, "clock.kiosk");
   const est = await requireEstablishment(ctx, establishmentId, dbx);
   const day = serviceDay(now);
-  const [staff, shifts, events] = await Promise.all([
+  const [staff, shiftRows, events] = await Promise.all([
     dbx
       .select({
         id: schema.employees.id,
@@ -116,7 +116,7 @@ export async function kioskBoard(
         ),
       ),
     dbx
-      .select()
+      .select({ s: schema.shifts, away: awayAtStart() })
       .from(schema.shifts)
       .where(
         and(
@@ -139,6 +139,8 @@ export async function kioskBoard(
       )
       .orderBy(asc(schema.clockEvents.at)),
   ]);
+  const shifts = shiftRows.map((r) => r.s),
+    away = new Set(shiftRows.filter((r) => r.away).map((r) => r.s.id));
   const cards: KioskCard[] = [];
   for (const p of staff) {
     const mine = shifts.filter((s) => s.employeeId === p.id).sort((a, b) => a.startTime.localeCompare(b.startTime));
@@ -168,12 +170,12 @@ export async function kioskBoard(
         breakMinutes: closed.length ? closed.reduce((t, s) => t + s.breakMinutes, 0) : null,
       },
       status: kioskStatus({
-        shifts: mine.map(toPlanned),
+        shifts: mine.map((s) => awaited(s, away)),
         last: last ? { kind: last.kind as ClockKind, at: last.at } : null,
         now,
       }),
       missed: missedShift({
-        shifts: mine.map(toPlanned),
+        shifts: mine.map((s) => awaited(s, away)),
         last: last ? { kind: last.kind as ClockKind, at: last.at } : null,
         now,
       }),
@@ -199,6 +201,16 @@ const toPlanned = (s: typeof schema.shifts.$inferSelect): PlannedShift => ({
   endTime: s.endTime,
   breakMinutes: s.breakMinutes,
 });
+
+/**
+ * Service tel qu'il est attendu : absent le matin, un salarié dont le service va jusqu'au soir n'est attendu qu'à 14 h, début
+ * de la demi-journée. Avant, la borne et l'Émargement le disaient en retard dès l'heure prévue (C02-075).
+ */
+const HALF_DAY = "14:00";
+const awaited = (s: typeof schema.shifts.$inferSelect, away: ReadonlySet<string>): PlannedShift =>
+  away.has(s.id) && s.startTime < HALF_DAY && (s.endTime > HALF_DAY || s.endTime <= s.startTime)
+    ? { ...toPlanned(s), startTime: HALF_DAY }
+    : toPlanned(s);
 
 /* ───────────── Responsable : rapport d'émargement ───────────── */
 
@@ -238,9 +250,9 @@ export type EmargementRow = {
 async function loadEmargement(ctx: AccessContext, establishmentId: string, days: string[], dbx: DB) {
   const S = schema.shifts,
     CE = schema.clockEvents;
-  const [shifts, events] = await Promise.all([
+  const [shiftRows, events] = await Promise.all([
     dbx
-      .select()
+      .select({ s: S, away: awayAtStart() })
       .from(S)
       .where(
         and(
@@ -258,6 +270,7 @@ async function loadEmargement(ctx: AccessContext, establishmentId: string, days:
       )
       .orderBy(asc(CE.at)),
   ]);
+  const shifts = shiftRows.map((r) => r.s);
   const ids = [
     ...new Set([...shifts.flatMap((s) => (s.employeeId ? [s.employeeId] : [])), ...events.map((e) => e.employeeId)]),
   ];
@@ -287,6 +300,7 @@ async function loadEmargement(ctx: AccessContext, establishmentId: string, days:
   ]);
   return {
     shiftsBy: groupBy(shifts, (s) => s.date),
+    away: new Set(shiftRows.filter((r) => r.away).map((r) => r.s.id)),
     eventsBy: groupBy(events, (e) => e.day),
     people,
     hasPhoto: new Set(photos.map((p) => p.id)),
@@ -311,7 +325,7 @@ export async function emargementDay(
 /** Lignes d'une journée à partir des données déjà lues. */
 function dayRows(ctx: AccessContext, d: string, now: Date, data: Awaited<ReturnType<typeof loadEmargement>>) {
   const today = serviceDay(now);
-  const { hasPhoto, hasSign } = data;
+  const { hasPhoto, hasSign, away } = data;
   const shifts = data.shiftsBy.get(d) ?? [],
     events = data.eventsBy.get(d) ?? [];
   const present = new Set([...shifts.map((s) => s.employeeId), ...events.map((e) => e.employeeId)]);
@@ -380,7 +394,7 @@ function dayRows(ctx: AccessContext, d: string, now: Date, data: Awaited<ReturnT
         meals: s?.meals ?? 0,
         mealTaken: valid.some((e) => e.kind === "out" && e.mealTaken === true),
         status: emargementStatus({
-          shift: s ? toPlanned(s) : null,
+          shift: s ? awaited(s, away) : null,
           validated: !!s?.validatedAt,
           noShow: !!s?.noShow,
           sessions: list,

@@ -812,7 +812,7 @@ export async function haccpDossier(
   const bytes = await renderPdf(blocks, {
     title: `Dossier HACCP · ${est.name}`,
     author: est.org,
-    subject: `Du ${period.from} au ${period.to}`,
+    subject: `Du ${fr(period.from)} au ${fr(period.to)}`,
     footer: `${est.name} · Dossier HACCP du ${fr(period.from)} au ${fr(period.to)}`,
   });
   return {

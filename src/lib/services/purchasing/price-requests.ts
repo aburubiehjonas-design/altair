@@ -57,13 +57,13 @@ type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
 const isUuid = (v: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
 const isoDate = z
   .string()
-  .regex(/^\d{4}-\d{2}-\d{2}$/, "Date invalide")
-  .refine(isCalendarDay, "Date invalide");
+  .regex(/^\d{4}-\d{2}-\d{2}$/, "Date incomplète : choisissez le jour, le mois et l'année.")
+  .refine(isCalendarDay, "Date incomplète : choisissez le jour, le mois et l'année.");
 const amount = z
   .string()
   .trim()
   .transform((v) => typedNumber(v, ""))
-  .refine((v) => /^\d{1,9}(\.\d{1,4})?$/.test(v), "Quantité invalide");
+  .refine((v) => /^\d{1,9}(\.\d{1,4})?$/.test(v), "Quantité illisible (ex. 2,5).");
 /** Prix proposé : vide = ne peut pas fournir. */
 const price = z
   .string()
@@ -90,7 +90,10 @@ export const priceRequestSchema = z.object({
     .optional()
     .nullable()
     .transform((v) => v || null)
-    .refine((v) => v === null || isCalendarDay(v), "Date de livraison invalide"),
+    .refine(
+      (v) => v === null || isCalendarDay(v),
+      "Date de livraison incomplète : choisissez le jour, le mois et l'année.",
+    ),
   note: z
     .string()
     .trim()

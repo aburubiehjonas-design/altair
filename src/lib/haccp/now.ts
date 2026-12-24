@@ -45,9 +45,14 @@ export const DEFAULT_READING_TIMES: Record<number, string[]> = {
   4: ["09:00", "12:00", "16:00", "20:00"],
 };
 
-/** Nettoie une saisie d'heures : format HH:MM, sans doublon, triées, 4 au plus. */
+/**
+ * Nettoie une saisie d'heures : format HH:MM, sans doublon, 4 au plus, dans l'ordre de la journée de service. C01-101 : une
+ * tournée de fermeture à 1 h passait avant celle de 11 h ; le relevé du matin couvrait la nuit et restait « en retard ».
+ */
 export function normalizeTimes(times: readonly string[]): string[] {
-  return [...new Set(times.map((t) => t.trim()).filter(isHHMM))].sort().slice(0, 4);
+  return [...new Set(times.map((t) => t.trim()).filter(isHHMM))]
+    .sort((a, b) => toMinutes(a) - toMinutes(b))
+    .slice(0, 4);
 }
 
 /**
@@ -95,6 +100,8 @@ export type NowCleaning = {
   dueBy: string | null;
   method: string | null;
   since?: string | null;
+  /** Second passage du jour (après le service du soir) : le midi est déjà fait. */
+  evening?: boolean;
 };
 export type NowChecklist = {
   id: string;
@@ -124,6 +131,8 @@ export type NowInput = {
 export const DEFAULT_DUE_BY = "15:00";
 const OPENING_DUE_BY = "11:00";
 const CLOSING_DUE_BY = "23:30";
+/** Une heure limite réglée avant 18 h vise le passage du midi. */
+const EVENING_FROM = "18:00";
 
 /**
  * Heure limite effective d'une tâche : la sienne si elle est réglée ; sinon une liste « ouverture » avant 11 h, une tâche
@@ -136,6 +145,17 @@ export function effectiveDueBy(dueBy: string | null | undefined, name: string, f
   if (/\bfermeture\b|\bfin de service\b|\bsoir\b/.test(n)) return CLOSING_DUE_BY;
   return fallback && isHHMM(fallback) ? fallback : DEFAULT_DUE_BY;
 }
+
+/**
+ * C01-100 : le passage du soir est dû à la fermeture. Il reprenait l'heure du midi (15 h) : « en retard » dès 17 h, avec un
+ * rappel aux responsables, alors que le service du soir n'avait pas commencé.
+ */
+export const cleaningDueBy = (c: Pick<NowCleaning, "dueBy" | "name" | "evening">, fallback?: string | null): string =>
+  c.evening
+    ? c.dueBy && isHHMM(c.dueBy) && toMinutes(c.dueBy) > toMinutes(EVENING_FROM)
+      ? c.dueBy
+      : CLOSING_DUE_BY
+    : effectiveDueBy(c.dueBy, c.name, fallback);
 
 /**
  * Tâches du jour restant à faire, dans l'ordre : en retard d'abord (la plus ancienne en premier), puis maintenant,
@@ -170,14 +190,16 @@ export function buildNowList(i: NowInput): NowTask[] {
     });
   }
   for (const c of i.cleaning) {
-    if (dueBeforeCreation(effectiveDueBy(c.dueBy, c.name, i.defaultDueBy), c.since)) continue;
+    const due = cleaningDueBy(c, i.defaultDueBy);
+    if (dueBeforeCreation(due, c.since)) continue;
     out.push({
-      key: `nettoyage:${c.id}`,
+      // Clé à part : un rappel du midi ne fait pas taire celui du soir.
+      key: `nettoyage:${c.id}${c.evening ? ":soir" : ""}`,
       kind: "nettoyage",
       title: c.name,
       detail: c.zone || null,
-      dueBy: effectiveDueBy(c.dueBy, c.name, i.defaultDueBy),
-      state: taskState(effectiveDueBy(c.dueBy, c.name, i.defaultDueBy), i.nowHHMM),
+      dueBy: due,
+      state: taskState(due, i.nowHHMM),
       href: `/haccp/nettoyage${i.query}`,
       cleaningTaskId: c.id,
       why: whyFor("nettoyage"),

@@ -124,14 +124,24 @@ export function nightDeferral(kind: string, now: Date): Date | null {
   return new Date(at.getTime() + (NIGHT_TO - got) * 3600_000);
 }
 
+/** Rappels qui donnent la liste complète de ce qui reste à faire : le nouveau prend la place du précédent (et sonne). */
+export const FULL_LIST: ReadonlySet<string> = new Set(["haccp_en_retard", "ecart_en_retard"]);
+
 /**
  * Étiquette de remplacement sur le téléphone : la même alerte envoyée deux fois n'occupe qu'une place, deux alertes
  * différentes restent affichées toutes les deux. Avant la v0.901, l'étiquette était le sujet : sur Android et dans les
  * navigateurs, une deuxième chambre froide hors plage effaçait la première, sans sonner.
  */
-export function pushTag(category: string, title: string, href: string | null, body?: string | null): string {
+export function pushTag(
+  category: string,
+  title: string,
+  href: string | null,
+  body?: string | null,
+  kind?: string | null,
+): string {
+  const what = kind && FULL_LIST.has(kind) ? kind : `${title}\u0000${withoutTime(body)}`;
   return `${category}-${createHash("sha256")
-    .update(`${title}\u0000${href ?? ""}\u0000${withoutTime(body)}`)
+    .update(`${href ?? ""}\u0000${what}`)
     .digest("hex")
     .slice(0, 16)}`;
 }

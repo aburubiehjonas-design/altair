@@ -21,7 +21,7 @@ function fail(e: unknown): FormState {
   if (e instanceof PriceListInboxError || e instanceof PriceImportError || e instanceof DomainError)
     return { status: "error", message: e.message };
   console.error("[mercuriales reçues]", e);
-  return { status: "error", message: "Erreur technique : rien n'a été modifié." };
+  return { status: "error", message: "Erreur technique : rien n'a été modifié. Réessayez dans un instant." };
 }
 const refresh = () => {
   revalidatePath("/achats", "layout");

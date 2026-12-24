@@ -37,13 +37,14 @@ import {
 import { laborAlertThresholds } from "@/lib/services/team/payroll-cost";
 import { revenueForecast } from "@/lib/services/finance/forecast";
 import { writeAudit } from "@/lib/services/core/audit";
+import { mapLimit } from "@/lib/db/concurrency";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { isCalendarDay } from "@/lib/format/date-heure";
 
 const isoDate = z
   .string()
-  .regex(/^\d{4}-\d{2}-\d{2}$/, "Date invalide")
-  .refine(isCalendarDay, "Date invalide");
+  .regex(/^\d{4}-\d{2}-\d{2}$/, "Date incomplète : choisissez le jour, le mois et l'année.")
+  .refine(isCalendarDay, "Date incomplète : choisissez le jour, le mois et l'année.");
 
 /** Coût d'un jour : un jour où une seule personne travaille donne son taux (C13-008) ; les totaux restent. */
 function hideDayCosts<S extends { days: StripCell[] }>(ctx: AccessContext, strip: S): S & { laborSeen: boolean } {
@@ -734,22 +735,24 @@ export async function planningMonthTotals(
   const first = `${month}-01`;
   const [y, m] = month.split("-").map(Number) as [number, number];
   const last = `${month}-${String(new Date(Date.UTC(y, m, 0)).getUTCDate()).padStart(2, "0")}`;
-  const cells: (StripCell & { date: string })[] = [];
-  for (let mon = mondayOf(first); mon <= last; mon = addDays(mon, 7)) {
-    const w =
-      opts.mode === "budget"
-        ? await fullCostStrip(ctx, establishmentId, mon, dbx)
-        : await fullRealStrip(
-            ctx,
-            establishmentId,
-            mon,
-            { today: opts.today, clocked: opts.clockedFor ? await opts.clockedFor(mon) : null },
-            dbx,
-          );
-    for (const d of w.days)
-      if (d.date >= first && d.date <= last && !(opts.mode === "reel" && d.date > opts.today)) cells.push(d);
-  }
+  const mondays: string[] = [];
+  for (let mon = mondayOf(first); mon <= last; mon = addDays(mon, 7)) mondays.push(mon);
+  // Semaines indépendantes : trois à la fois au lieu d'une (lot 10), sans prendre toutes les connexions à la base.
+  const weeks = await mapLimit(dbx, mondays, 3, async (mon) =>
+    opts.mode === "budget"
+      ? fullCostStrip(ctx, establishmentId, mon, dbx)
+      : fullRealStrip(
+          ctx,
+          establishmentId,
+          mon,
+          { today: opts.today, clocked: opts.clockedFor ? await opts.clockedFor(mon) : null },
+          dbx,
+        ),
+  );
   const p = await fullCostStrip(ctx, establishmentId, anyDate, dbx); // objectifs en vigueur la semaine affichée
+  const cells = weeks
+    .flatMap((w): (StripCell & { date: string })[] => w.days)
+    .filter((d) => d.date >= first && d.date <= last && !(opts.mode === "reel" && d.date > opts.today));
   const minutes = cells.reduce((n, c) => n + c.plannedMinutes, 0);
   const extra = cells.reduce((n, c) => n + c.extraMinutes, 0);
   const budgets = cells.map((c) => c.budget);

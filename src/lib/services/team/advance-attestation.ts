@@ -2,6 +2,7 @@
  * Attestation de versement d'un acompte (v0.295, RH › Acomptes) : reçu PDF à remettre au salarié, avec la mention que
  * l'acompte sera déduit du salaire du mois concerné. Montants en chaîne décimale exacte (aucun flottant).
  */
+import { deMois } from "@/lib/home/dates";
 import { nomFichier } from "@/lib/format/sans-accent";
 import { and, eq } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
@@ -58,13 +59,20 @@ export async function advanceAttestationPdf(ctx: AccessContext, id: string, dbx:
     { kind: "space", size: 10 },
     {
       kind: "para",
-      text: `${employer.companyName} atteste avoir versé à ${name} un acompte sur salaire de ${fmtAmount(r.d.amount)} le ${fr(r.d.paidOn)}, au titre du mois de ${month}.`,
+      text: `${employer.companyName} atteste avoir versé à ${name} un acompte sur salaire de ${fmtAmount(r.d.amount)} le ${fr(r.d.paidOn)}, au titre du mois ${deMois(month)}.`,
     },
     {
       kind: "para",
-      text: `Cet acompte sera déduit du salaire net du mois de ${month} et figurera sur le bulletin de paie correspondant.`,
+      text: `Cet acompte sera déduit du salaire net du mois ${deMois(month)} et figurera sur le bulletin de paie correspondant.`,
     },
-    ...(r.d.note ? [{ kind: "para" as const, text: `Motif indiqué par le salarié : ${r.d.note}` }] : []),
+    ...(r.d.note
+      ? [
+          {
+            kind: "para" as const,
+            text: `Motif${r.d.requestedByEmployee ? " indiqué par le salarié" : ""} : ${r.d.note}`,
+          },
+        ]
+      : []),
     { kind: "space", size: 18 },
     { kind: "para", text: `Fait à ${employer.city ?? "…"}, le ${fr(r.d.paidOn)}.` },
     { kind: "space", size: 14 },

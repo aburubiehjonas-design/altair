@@ -319,3 +319,24 @@ describe("chiffres et supervision", () => {
     expect((await read())[0]).toBe("ok");
   });
 });
+
+describe("client supprimé", () => {
+  it("dépannage écrit au journal du restaurant ouvert, jamais à celui d'un client supprimé (C14-055)", async () => {
+    const B = await makeTenant("Brasserie");
+    const old = await makeTenant("Ferme");
+    await db.update(schema.organizations).set({ deletedAt: new Date() }).where(eq(schema.organizations.id, old.org.id));
+    // Rattachement le plus ancien : celui du client supprimé.
+    await db.insert(schema.memberships).values({
+      organizationId: old.org.id,
+      userId: B.userId,
+      role: "staff",
+      createdAt: new Date("2020-01-01"),
+    });
+    const email = await emailOf(B.userId);
+    for (let i = 0; i < MAX_FAILED_LOGINS; i++) await login(email, "mauvais", { ip: "198.51.100.8", userAgent: null });
+    expect(await unlockAccount(A.userId, B.userId, META)).toEqual({ wasLocked: true });
+    expect((await audits("platform.account_unlock")).at(-1)).toMatchObject({ org: B.org.id });
+    // Personne qui n'a plus aucun restaurant ouvert : introuvable, comme dans la recherche.
+    await expect(unlockAccount(A.userId, old.userId, META)).rejects.toThrow(/introuvable/);
+  });
+});

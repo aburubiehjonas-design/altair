@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { Badge } from "@/components/ui/primitives";
 import { cn } from "@/components/ui/cn";
 import { frDateTime } from "@/lib/format/date-heure";
-import { kindDef, statusDef } from "@/lib/feedback/rules";
+import { isSilentClose, kindDef, statusDef } from "@/lib/feedback/rules";
 
 export function StatusBadge({ status }: { status: string }) {
   const d = statusDef(status);
@@ -16,6 +16,7 @@ type Message = {
   id: string;
   kind: string;
   body: string | null;
+  fromStatus: string | null;
   toStatus: string | null;
   createdAt: Date;
   name: string | null;
@@ -27,6 +28,12 @@ export function Thread({ messages, empty }: { messages: Message[]; empty: ReactN
   return (
     <ol className="space-y-3" data-thread>
       {messages.map((m) => {
+        if (isSilentClose(m))
+          return (
+            <li key={m.id} className="text-xs text-muted" data-silent-close>
+              Classé sans réponse le {frDateTime(m.createdAt)} : le restaurant n&apos;a rien reçu.
+            </li>
+          );
         const altair = m.kind !== "commentaire";
         return (
           <li

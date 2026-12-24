@@ -75,7 +75,7 @@ export async function createExpenseAction(_prev: ExpenseFormState, form: FormDat
     console.error("[charges] création", e);
     return {
       status: "error",
-      message: "Erreur technique : la charge n'a pas été enregistrée.",
+      message: "Erreur technique : la charge n'a pas été enregistrée. Réessayez dans un instant.",
       fieldErrors: {},
       values,
     };
@@ -102,7 +102,7 @@ export async function stopExpenseAction(_prev: FormState, form: FormData): Promi
     if (e instanceof StopExpenseError || e instanceof PermissionDeniedError || e instanceof PeriodClosedError)
       return { status: "error", message: e.message };
     console.error("[charges] arrêt", e);
-    return { status: "error", message: "Erreur technique : la charge n'a pas été arrêtée." };
+    return { status: "error", message: "Erreur technique : la charge n'a pas été arrêtée. Réessayez dans un instant." };
   }
   revalidatePath("/", "layout");
   return {

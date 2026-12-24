@@ -110,7 +110,11 @@ export function dpaeXmlCheck(x: DpaeXmlInput, today: string): DpaeAnomaly[] {
   if (!urssafText(p.birthName, NAME_CHARS)) add("31", "birthName", manque("Nom de naissance", p.birthName));
   if (!urssafText(p.firstName, NAME_CHARS)) add("32", "firstName", manque("Prénom", p.firstName));
   if (!isDate(p.birthDate) || p.birthDate! >= today)
-    add("33", "birthDate", "Date de naissance du salarié absente ou invalide.");
+    add(
+      "33",
+      "birthDate",
+      "Date de naissance du salarié absente ou incomplète : choisissez le jour, le mois et l'année.",
+    );
   if (!urssafText(p.birthPlace, PLACE_CHARS)) add("34", "birthPlace", "Commune de naissance du salarié absente.");
   if (p.gender !== "F" && p.gender !== "M") add("43", "gender", "Sexe du salarié absent (femme ou homme).");
   if (p.nir) {
