@@ -377,6 +377,8 @@ export async function saveMailSettings(
   input: z.input<typeof mailSettingsSchema>,
   appUrl: string,
   dbx: DB = defaultDb,
+  /** Adresse changée, dans la transaction (avis au propriétaire : `connectMailbox`). */
+  onNewAddress?: (tx: Tx, address: string) => Promise<void>,
 ) {
   assertPermission(ctx, "connect.manage");
   await requireAllEstablishments(ctx, dbx);
@@ -430,6 +432,7 @@ export async function saveMailSettings(
       entityId: null,
       after: { address: v.address, senderName: v.senderName, passwordChanged: !!v.appPassword },
     });
+    if (!sameAddress) await onNewAddress?.(tx, v.address);
   });
   return testMail(ctx, dbx);
 }
