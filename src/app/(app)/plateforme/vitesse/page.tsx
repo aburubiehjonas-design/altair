@@ -1,9 +1,16 @@
 import { notFound } from "next/navigation";
 import { Pager } from "@/components/ui/pager";
+import { pluriel } from "@/lib/format/pluriel";
 import { pageParam } from "@/lib/web/params";
 import { requirePage } from "@/lib/auth/session";
 import { isPlatformAdmin } from "@/lib/services/platform/platform";
-import { GOOD_P75, clientMeasuresReport, type ClientMeasureRow } from "@/lib/services/platform/client-measures";
+import {
+  GOOD_P75,
+  PEU_DE_MESURES,
+  verdict,
+  clientMeasuresReport,
+  type ClientMeasureRow,
+} from "@/lib/services/platform/client-measures";
 import { Badge, Card, CardTitle, EmptyState, tableClass } from "@/components/ui/primitives";
 import { dateTimeFr } from "../tabs";
 import { platformMetadata } from "@/app/(app)/plateforme/metadata";
@@ -16,6 +23,7 @@ const PER_PAGE = 25;
 const METRICS = ["LCP", "INP", "CLS"] as const;
 const METRIC_LABEL = { LCP: "Affichage", INP: "Réaction au toucher", CLS: "Stabilité" } as const;
 const PLATFORM: Record<string, string> = { web: "Navigateur", ios: "Appli iPhone", android: "Appli Android" };
+const affichages = (m: Partial<Record<string, ClientMeasureRow>>) => m.LCP?.n ?? m.INP?.n ?? m.CLS?.n ?? 0;
 const fmt = (m: ClientMeasureRow["metric"], v: number) =>
   m === "CLS"
     ? v.toFixed(2).replace(".", ",")
@@ -54,12 +62,12 @@ export default async function PlatformSpeedPage({
       <div className="grid gap-6" data-vitesse>
         <Card>
           <CardTitle
-            hint={`Mesuré chez les vrais utilisateurs depuis le ${dateTimeFr(r.since)} : 75 % des affichages font mieux que la valeur montrée. Vert : seuil « bon » de Google (affichage ${String(GOOD_P75.LCP / 1000).replace(".", ",")} s, réaction ${GOOD_P75.INP} ms, stabilité ${String(GOOD_P75.CLS).replace(".", ",")}).`}
+            hint={`Mesuré chez les vrais utilisateurs depuis le ${dateTimeFr(r.since)} : 75 % des affichages font mieux que la valeur montrée. Vert : seuil « bon » de Google (affichage ${String(GOOD_P75.LCP / 1000).replace(".", ",")} s, réaction ${GOOD_P75.INP} ms, stabilité ${String(GOOD_P75.CLS).replace(".", ",")}). Gris : moins de ${PEU_DE_MESURES} mesures, trop peu pour conclure.`}
           >
             Vitesse par écran (7 jours)
           </CardTitle>
           <p className="mb-3 text-sm text-muted">
-            {nf.format(total)} mesures ·{" "}
+            {pluriel(nf.format(total), "mesure")} ·{" "}
             {r.totals.map((t) => `${PLATFORM[t.platform] ?? t.platform} ${nf.format(t.n)}`).join(" · ") || "aucune"}
           </p>
           {screens.length === 0 ? (
@@ -72,19 +80,17 @@ export default async function PlatformSpeedPage({
                   <li key={`${x.platform}|${x.route}`} className="py-2.5 first:pt-0">
                     <p className="flex items-baseline justify-between gap-3 text-sm">
                       <code className="min-w-0 break-words">{x.route}</code>
-                      <span className="shrink-0 text-xs text-muted">{PLATFORM[x.platform] ?? x.platform}</span>
+                      <span className="shrink-0 text-right text-xs text-muted">
+                        {PLATFORM[x.platform] ?? x.platform}
+                        <span className="block">{pluriel(affichages(x.m), "affichage")}</span>
+                      </span>
                     </p>
                     <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted">
                       {METRICS.map((m) => {
                         const v = x.m[m];
                         return (
                           <span key={m}>
-                            {METRIC_LABEL[m]}{" "}
-                            {v ? (
-                              <Badge tone={v.p75 <= GOOD_P75[m] ? "success" : "warning"}>{fmt(m, v.p75)}</Badge>
-                            ) : (
-                              "non mesuré"
-                            )}
+                            {METRIC_LABEL[m]} {v ? <Badge tone={verdict(v)}>{fmt(m, v.p75)}</Badge> : "non mesuré"}
                           </span>
                         );
                       })}
@@ -121,16 +127,14 @@ export default async function PlatformSpeedPage({
                           return (
                             <td key={m} className="num text-right text-sm">
                               {v ? (
-                                <Badge tone={v.p75 <= GOOD_P75[m] ? "success" : "warning"}>{fmt(m, v.p75)}</Badge>
+                                <Badge tone={verdict(v)}>{fmt(m, v.p75)}</Badge>
                               ) : (
                                 <span className="text-xs text-muted">Non mesuré</span>
                               )}
                             </td>
                           );
                         })}
-                        <td className="num text-right text-xs">
-                          {nf.format(x.m.LCP?.n ?? x.m.INP?.n ?? x.m.CLS?.n ?? 0)}
-                        </td>
+                        <td className="num text-right text-xs">{nf.format(affichages(x.m))}</td>
                       </tr>
                     ))}
                   </tbody>
