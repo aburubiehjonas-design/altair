@@ -2113,7 +2113,8 @@ async function reconcile(
       : {
           status: "echec",
           lastError: `Publication interrompue et introuvable chez Google${final ? "." : " : nouvel essai."}`,
-          nextAttemptAt: final ? null : now,
+          // Premier essai repris tout de suite ; ensuite, délai croissant comme les autres échecs.
+          nextAttemptAt: final ? null : p.attempts <= 1 ? now : retryAt(now, p.attempts),
         };
     await tx
       .update(P)
@@ -2337,7 +2338,7 @@ async function publishOne(
     }
     // Pas de réponse de Google (délai dépassé, coupure, panne) : l'actualité est peut-être créée. Elle reste « en cours »
     // et `reconcile` la cherche chez Google avant tout nouvel essai, pour ne jamais la publier deux fois.
-    if (e instanceof GoogleError && e.retryable && (e.status === null || e.status === 502 || e.status === 504)) {
+    if (e instanceof GoogleError && e.retryable && (e.status === null || [500, 502, 504].includes(e.status))) {
       await dbx
         .update(P)
         .set({

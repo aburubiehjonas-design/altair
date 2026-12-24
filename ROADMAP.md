@@ -1,5 +1,7 @@
 # Feuille de route
 
+**24/12/2026 (v0.1135)** : Google : délier un restaurant ne coupe plus les autres du même compte, accès refusé renouvelé tout de suite, actualité jamais publiée deux fois après une panne de Google.
+
 **24/12/2026 (v0.1120)** : Google : le bouton « Réserver » dit où il mène et prévient si la page de réservation est fermée ; contrôle des publications plus rapide après un changement de fiche.
 **24/12/2026 (v0.1089)** : notifications : la cloche ne compte plus les rappels déjà réglés.
 **24/12/2026 (v0.1069)** : Aide, audit 360°, lot 7 : 8 guides pour les fonctions récentes, boutons cités vérifiés page par page.

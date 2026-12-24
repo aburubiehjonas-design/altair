@@ -849,6 +849,34 @@ describe("garde-fous : rythme, désactivation, annulation pendant l'envoi, retar
     expect(a.after).toMatchObject({ cancelledDuringSend: true });
   });
 
+  it.each([
+    ["panne 500", 500, "{}"],
+    ["réponse illisible", 200, "<html>"],
+  ])(
+    "%s alors que l'actualité est créée : retrouvée chez Google, jamais envoyée deux fois",
+    async (nom, status, corps) => {
+      const at = new Date("2026-12-03T13:05:00Z");
+      const id = await createGooglePost(
+        C.ctx,
+        estC,
+        { ...MANUAL("2026-12-03T14:00", `Soirée jazz en salle, réservation conseillée (${nom}).`), ctaType: "CALL" },
+        T,
+      );
+      let sends = 0;
+      const lost: GoogleFetcher = async (url, init) => {
+        const r = await fake(url, init);
+        if (init.method !== "POST" || !url.endsWith("/localPosts")) return r;
+        sends++;
+        return { ...r, status, text: async () => corps };
+      };
+      await publishDueGooglePosts(at, null, db, lost);
+      expect((await postOf(id)).status).toBe("publishing");
+      await publishDueGooglePosts(later(40, at), null, db, lost);
+      expect(await postOf(id)).toMatchObject({ status: "publie", googleName: expect.stringContaining("/localPosts/") });
+      expect(sends).toBe(1);
+    },
+  );
+
   it("jamais de contenu périmé : 24 h de retard ou jour passé (menu du jour) : expirée ; 403 droits insuffisants : échec et alerte", async () => {
     const late = await createGooglePost(
       C.ctx,
