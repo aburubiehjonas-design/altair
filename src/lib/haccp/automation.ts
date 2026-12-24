@@ -139,6 +139,7 @@ export const CORRECTIVE_SOURCES = [
   { code: "huile", label: "Huile de friture non conforme" },
   { code: "temperature_produit", label: "Température produit non conforme" },
   { code: "refroidissement", label: "Refroidissement rapide non conforme" },
+  { code: "liste_controle", label: "Point non conforme d'une liste de contrôle" },
 ] as const;
 export type CorrectiveSource = (typeof CORRECTIVE_SOURCES)[number]["code"];
 export const correctiveSourceLabel = (c: string) => CORRECTIVE_SOURCES.find((s) => s.code === c)?.label ?? c;
