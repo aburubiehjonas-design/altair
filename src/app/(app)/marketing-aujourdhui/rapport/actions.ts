@@ -5,6 +5,7 @@ import { PermissionDeniedError } from "@/lib/auth/permissions";
 import type { FormState } from "@/components/ui/action-form";
 import { setMonthlyReport } from "@/lib/services/marketing/monthly-report";
 import { monthTitle } from "@/lib/marketing/monthly-report";
+import { deMois } from "@/lib/home/dates";
 import { asForm } from "@/lib/web/action-args";
 
 /** Recevoir (ou ne plus recevoir) le rapport marketing du mois par e-mail. */
@@ -30,7 +31,7 @@ export async function setMonthlyReportAction(_p: FormState, f: FormData): Promis
   return {
     status: "success",
     message: r.sendsNow
-      ? `C'est noté : le résumé de ${monthTitle(r.sendsNow)} part dans quelques minutes, puis un nouveau le 1er de chaque mois.`
+      ? `C'est noté : le résumé ${deMois(monthTitle(r.sendsNow))} part dans quelques minutes, puis un nouveau le 1er de chaque mois.`
       : "C'est noté : vous recevrez ce résumé par e-mail le 1er de chaque mois, à partir de 8 h.",
   };
 }
