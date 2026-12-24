@@ -189,7 +189,16 @@ describe("Bon de commande", () => {
     await expect(sendOrder(A.ctx, empty)).rejects.toThrow(/au moins un produit/);
     await deleteDraftOrder(A.ctx, empty);
     const second = (await createOrder(A.ctx, { establishmentId: est, supplierId: sup, expectedDate: "2026-11-21" })).id;
-    expect((await orderCatalog(A.ctx, second)).find((c) => c.itemId === lait)!.incoming.toString()).toBe("24"); // en cours de livraison
+    // « En livraison » : prévue aujourd'hui (une commande en retard de plus de 14 jours n'est plus comptée).
+    const prevue = (expectedDate: string) =>
+      db.update(schema.purchaseOrders).set({ expectedDate }).where(eq(schema.purchaseOrders.id, po));
+    const [{ expectedDate: initiale }] = (await db
+      .select({ expectedDate: schema.purchaseOrders.expectedDate })
+      .from(schema.purchaseOrders)
+      .where(eq(schema.purchaseOrders.id, po))) as [{ expectedDate: string }];
+    await prevue(new Date().toISOString().slice(0, 10));
+    expect((await orderCatalog(A.ctx, second)).find((c) => c.itemId === lait)!.incoming.toString()).toBe("24");
+    await prevue(initiale);
     await saveOrderDraft(A.ctx, second, {
       expectedDate: "2026-11-21",
       lines: [{ itemId: oeufs, amount: "30", unitPriceHt: "0.25" }],

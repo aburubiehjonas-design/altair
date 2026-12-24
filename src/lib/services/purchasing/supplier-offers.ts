@@ -4,6 +4,8 @@
  * Chaque fonction : permission, filtrage organization_id, contrôle d'établissement pour les quantités, audit pour toute écriture.
  */
 import { typedNumber } from "@/lib/format/nombre-saisi";
+import { isCalendarDay } from "@/lib/format/date-heure";
+import { groupBy } from "@/lib/cache/memo";
 import { and, asc, desc, eq, inArray, isNull, lte, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
@@ -87,7 +89,7 @@ export const offerSchema = z.object({
     .optional()
     .nullable()
     .transform((v) => v || null)
-    .refine((v) => v === null || /^\d{4}-\d{2}-\d{2}$/.test(v), "Date invalide"),
+    .refine((v) => v === null || isCalendarDay(v), "Date invalide"),
   /** Nom du conditionnement (« Colis x40pcs ») depuis la fiche produit (v0.357) ; absent = inchangé. */
   packLabel: z
     .string()
@@ -332,6 +334,35 @@ export interface OfferPrice {
 }
 
 /**
+ * Prix daté du futur (mercuriale à venir) : jusqu'à ce jour, le prix d'avant reste celui des commandes et du comparatif (C03-025).
+ * Une offre sans prix antérieur garde le sien. Les offres sont déjà filtrées par organisation.
+ */
+async function offersInForce(ctx: AccessContext, offers: OfferRow[], dbx: DB): Promise<OfferRow[]> {
+  const now = today();
+  const upcoming = offers.filter((o) => o.priceDate && o.priceDate > now).map((o) => o.id);
+  if (!upcoming.length) return offers;
+  const P = schema.supplierOfferPrices;
+  const history = await dbx
+    .select()
+    .from(P)
+    .where(and(eq(P.organizationId, ctx.organizationId), inArray(P.offerId, upcoming), lte(P.effectiveDate, now)))
+    .orderBy(asc(P.effectiveDate), asc(P.createdAt));
+  const inForce = new Map(history.map((h) => [h.offerId, h]));
+  return offers.map((o) => {
+    const h = inForce.get(o.id);
+    return h
+      ? {
+          ...o,
+          priceHt: h.priceHt,
+          contentQuantity: h.contentQuantity,
+          contentUnit: h.contentUnit,
+          priceDate: h.effectiveDate,
+        }
+      : o;
+  });
+}
+
+/**
  * Prix des offres actives d'UN fournisseur pour des produits (préremplissage des bons de commande, K-122, FIN-PURCH-006).
  * Plusieurs offres actives pour un produit : celle dont la référence correspond à la référence fournisseur de la fiche produit
  * (casse ignorée), sinon la plus récente (date du prix, à défaut dernière modification). Les offres sont propres à
@@ -375,37 +406,14 @@ export async function offerPricesForSuppliers(
         isNull(schema.supplierOffers.archivedAt),
       ),
     );
-  // Prix daté du futur (mercuriale à venir) : jusqu'à ce jour, le prix d'avant reste celui des commandes (C03-025).
-  const now = today();
-  const upcoming = rows.filter((o) => o.priceDate && o.priceDate > now && wanted.has(o.itemId)).map((o) => o.id);
-  const inForce = new Map<string, typeof schema.supplierOfferPrices.$inferSelect>();
-  if (upcoming.length)
-    for (const h of await dbx
-      .select()
-      .from(schema.supplierOfferPrices)
-      .where(
-        and(
-          eq(schema.supplierOfferPrices.organizationId, ctx.organizationId),
-          inArray(schema.supplierOfferPrices.offerId, upcoming),
-          lte(schema.supplierOfferPrices.effectiveDate, now),
-        ),
-      )
-      .orderBy(asc(schema.supplierOfferPrices.effectiveDate), asc(schema.supplierOfferPrices.createdAt)))
-      inForce.set(h.offerId, h);
-  const grouped = new Map<string, Map<string, (typeof rows)[number][]>>();
-  for (const row of rows) {
-    if (!wanted.has(row.itemId)) continue;
-    const h = inForce.get(row.id);
-    const o = h
-      ? {
-          ...row,
-          priceHt: h.priceHt,
-          contentQuantity: h.contentQuantity,
-          contentUnit: h.contentUnit,
-          priceDate: h.effectiveDate,
-        }
-      : row;
-    const bySup = grouped.get(o.supplierId) ?? new Map<string, (typeof rows)[number][]>();
+  const current = await offersInForce(
+    ctx,
+    rows.filter((o) => wanted.has(o.itemId)),
+    dbx,
+  );
+  const grouped = new Map<string, Map<string, OfferRow[]>>();
+  for (const o of current) {
+    const bySup = grouped.get(o.supplierId) ?? new Map<string, OfferRow[]>();
     grouped.set(o.supplierId, bySup);
     const l = bySup.get(o.itemId);
     if (l) l.push(o);
@@ -894,7 +902,7 @@ async function compareItems(
   establishmentIds?: string[],
 ) {
   const ids = items.map((i) => i.id);
-  const offers = ids.length
+  const found = ids.length
     ? await dbx
         .select({
           offer: schema.supplierOffers,
@@ -912,6 +920,19 @@ async function compareItems(
         )
         .orderBy(asc(schema.suppliers.name))
     : [];
+  const current = new Map(
+    (
+      await offersInForce(
+        ctx,
+        found.map((x) => x.offer),
+        dbx,
+      )
+    ).map((o) => [o.id, o]),
+  );
+  const offersByItem = groupBy(
+    found.map((x) => ({ ...x, offer: current.get(x.offer.id)! })),
+    (x) => x.offer.itemId,
+  );
   // Établissements : ceux demandés (déjà contrôlés par l'appelant), sinon tous ceux accessibles.
   const ests = establishmentIds ?? (await listEstablishments(ctx, dbx)).map((r) => r.e.id);
   const t = today();
@@ -923,19 +944,17 @@ async function compareItems(
   ]);
   return items.map((item) => {
     const base = comparisonBaseForItem(item);
-    const all = offers
-      .filter((o) => o.offer.itemId === item.id)
-      .map((o) => ({
-        ...o,
-        priceHt: o.offer.priceHt,
-        contentQuantity: o.offer.contentQuantity,
-        contentUnit: o.offer.contentUnit,
-        excluded: (o.supplierArchivedAt
-          ? "fournisseur archivé"
-          : o.offer.hiddenAt
-            ? "masquée"
-            : null) as OfferExclusion | null,
-      }));
+    const all = (offersByItem.get(item.id) ?? []).map((o) => ({
+      ...o,
+      priceHt: o.offer.priceHt,
+      contentQuantity: o.offer.contentQuantity,
+      contentUnit: o.offer.contentUnit,
+      excluded: (o.supplierArchivedAt
+        ? "fournisseur archivé"
+        : o.offer.hiddenAt
+          ? "masquée"
+          : null) as OfferExclusion | null,
+    }));
     const cmp = compareOffers(
       all.filter((o) => !o.excluded),
       base,
