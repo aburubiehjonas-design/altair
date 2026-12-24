@@ -54,12 +54,13 @@ import {
   LEAVE_PREF,
   NIGHT_PREF,
   ON_LEAVE,
-  nightDeferral,
+  NIGHT_OK,
   NIGHT_SUMMARY_OVER,
   nightSummary,
   pushLevel,
   waitsForReturn,
   pushTag,
+  untilMorning,
 } from "@/lib/notify/priority";
 import { devicesForHref } from "@/lib/notify/devices";
 import { linksToCompany, linksToNotice } from "@/lib/notify/company-link";
@@ -137,11 +138,7 @@ export interface DispatchResult {
  * contenu à lui (horaires d'un planning) : deux textes identiques dans la cloche peuvent annoncer deux changements.
  */
 const REPEAT_MS = 10 * 60_000;
-/** Silence de la nuit coupé pour les tests, qui tournent à n'importe quelle heure. */
-const nightSilence = () => process.env.ALTAIR_PUSH_NIGHT !== "off";
-/** Envoi automatique décidé la nuit : 7 h, ou null pour tout de suite. */
-export const untilMorning = (kind: string, now: Date): Date | null =>
-  nightSilence() ? nightDeferral(kind, now) : null;
+export { untilMorning };
 
 const firstName = (name: string) => name.trim().split(/\s+/)[0] ?? name;
 const maskPhone = (p: string) => `${p.slice(0, 3)} •• •• ${p.slice(-2)}`;
@@ -389,6 +386,8 @@ export async function dispatchNotification(
     prefs.find((p) => p.userId === u && p.category === cat.code && p.channel === c)?.enabled;
   const quietNight = (u: string) => prefs.find((p) => p.userId === u && p.category === NIGHT_PREF)?.enabled ?? true;
   const later = n.nightOk ? null : untilMorning(kind, now);
+  // Attendra le matin si l'envoi, décidé le soir, glisse dans la nuit (nouvel essai, serveur redémarré).
+  const quiet = (u: string) => !n.nightOk && !NIGHT_OK.has(kind) && quietNight(u);
   const want = (u: string, c: Channel) => resolveEnabled(cat.code, c, saved(u, c));
   // Personnalisation des modèles retirée (v0.569, demande du porteur du 18/12/2026) : le texte par défaut part toujours ;
   // les modèles déjà enregistrés sont gardés en base mais plus utilisés.
@@ -543,12 +542,14 @@ export async function dispatchNotification(
           emailOutboxId: id,
           notificationId: noticeId,
           payload:
-            onceADay || (wait && noticeId)
+            onceADay || quiet(p.id)
               ? {
                   body: "",
                   href,
                   kind,
-                  ...(wait && noticeId ? { night: true, ...(n.email ? { own: true } : {}) } : {}),
+                  ...(quiet(p.id) ? { quiet: true } : {}),
+                  ...(quiet(p.id) && n.email ? { own: true } : {}),
+                  ...(wait && noticeId ? { night: true } : {}),
                 }
               : null,
           error: id ? null : validEmail(p.email) ? "Limite d'envoi d'e-mails atteinte pour les alertes." : BAD_ADDRESS,
@@ -569,7 +570,13 @@ export async function dispatchNotification(
           status: "en_attente",
           notificationId: noticeId,
           pushSubscriptionId: s.id,
-          payload: { body: m.body || m.subject, href, kind, ...(wait ? { night: true } : {}) },
+          payload: {
+            body: m.body || m.subject,
+            href,
+            kind,
+            ...(quiet(p.id) ? { quiet: true } : {}),
+            ...(wait ? { night: true } : {}),
+          },
           nextAttemptAt: wait,
           title: (m.subject || title).slice(0, 200),
         });
@@ -778,6 +785,15 @@ async function deliverOnePush(
       .set({ status: "echec", error: "Appareil passé à un autre compte.", payload: null, nextAttemptAt: null })
       .where(eq(D.id, d.id));
     return "echec";
+  }
+  // Décidé en soirée, mais son envoi a glissé dans la nuit : 7 h, comme une alerte née la nuit.
+  const morning = d.payload.quiet ? untilMorning(d.payload.kind ?? "", now) : null;
+  if (morning) {
+    await dbx
+      .update(D)
+      .set({ attempts: 0, nextAttemptAt: morning, payload: { ...d.payload, night: true } })
+      .where(eq(D.id, d.id));
+    return "plus_tard";
   }
   // Accès retiré ou compte fermé entre-temps (alerte de nuit gardée jusqu'à 8 h) : plus rien de la société n'arrive.
   if (!(await stillReachable(dbx, d.organizationId, s.userId))) {

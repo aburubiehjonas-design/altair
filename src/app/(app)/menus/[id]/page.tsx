@@ -158,10 +158,8 @@ export default async function RecipePage({
         title={r.name}
         meta={`${category?.name ?? COURSES.find((c) => c.code === r.course)?.label ?? r.course} · ${frDecimal(r.portions)} portion${frDecimal(r.portions) === "1" ? "" : "s"}${r.yieldQuantity ? ` · rendement ${frDecimal(r.yieldQuantity)} ${r.yieldUnit}` : ""}${r.archivedAt ? " · archivée" : ""}`}
         actions={
-          <div
-            className="-mx-4 flex items-center gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 sm:pb-0 [&>*]:shrink-0 print:hidden"
-            data-recipe-actions
-          >
+          // Tous les boutons visibles : au téléphone, « Imprimer » et « Dupliquer » étaient hors de l'écran, sans indice (C03-168).
+          <div className="flex flex-wrap items-center gap-2 print:hidden" data-recipe-actions>
             {canManage && opts && (
               <Link href={`/menus/${r.id}?modifier=1`} className={buttonClass("primary", "sm")} data-recipe-edit>
                 <Pencil className="h-4 w-4" /> Modifier

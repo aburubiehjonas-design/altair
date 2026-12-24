@@ -49,6 +49,13 @@ describe("période écrite dans une question", () => {
     expect(m.avant).toEqual({ from: "2026-11-01", to: "2026-11-22" });
   });
 
+  it("un week-end se compare à des week-ends (C19-171)", () => {
+    const c = comparaisons(lirePeriode("week end dernier", TODAY)!);
+    expect(c.avant).toEqual({ from: "2026-12-12", to: "2026-12-13" });
+    expect(c.an).toEqual({ from: "2025-12-20", to: "2025-12-21" });
+    expect(c.avantDit).toBe("Mêmes jours, la semaine d'avant");
+  });
+
   it("une date impossible n'est pas une période", () => {
     expect(lire("le 31/02")).toBeNull();
   });

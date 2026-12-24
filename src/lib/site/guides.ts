@@ -183,7 +183,7 @@ export const GUIDES: Guide[] = frDeep<Guide[]>([
         paragraphs: [],
         bullets: [
           "Vous publiez la semaine : chaque salarié la consulte et la signe depuis son téléphone.",
-          "L'application Mon planning montre à chacun ses shifts, et seulement les siens.",
+          "L'application Mon planning montre à chacun ses shifts dès que la semaine est publiée.",
           "La pointeuse compare ensuite le prévu et le réel, jour par jour.",
           "Congés payés, absences et acomptes sont suivis sans tableur.",
         ],

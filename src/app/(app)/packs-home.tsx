@@ -86,6 +86,7 @@ export function PacksHome({
   display = null,
   displayOpen = false,
   placeName = null,
+  administratifHref = null,
 }: {
   ctx: AccessContext;
   firstName: string;
@@ -113,6 +114,8 @@ export function PacksHome({
   displayOpen?: boolean;
   /** Restaurant choisi dans l'en-tête, null quand la page les montre tous. */
   placeName?: string | null;
+  /** Page d'ouverture d'Administratif, commun à tous les comptes ; null si la personne n'y a pas accès. */
+  administratifHref?: string | null;
 }) {
   // Audit design D-01 (v0.751) : même ordre que les onglets du haut et le menu (HACCP, RH, Achats, Finance, Marketing).
   const mine = PACKS.filter((p) => packs.includes(p.code)).sort(
@@ -366,6 +369,30 @@ export function PacksHome({
                     </span>
                   );
                 })}
+                {administratifHref && (
+                  <Link
+                    href={administratifHref}
+                    data-pack="administratif"
+                    style={toneStyle("administratif")}
+                    className="flex min-h-14 items-center gap-1.5 rounded-xl border border-border bg-surface px-2 py-2.5 text-meta font-semibold text-fg hover:border-[var(--tone)] sm:gap-2.5 sm:px-3"
+                  >
+                    <span
+                      aria-hidden
+                      className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-[var(--tone-soft)] text-[var(--tone)]"
+                    >
+                      <FileText className="h-4 w-4" />
+                    </span>
+                    <span className="line-clamp-2 min-w-0 flex-1 leading-snug">Administratif</span>
+                    {todo.byModule.administratif > 0 && (
+                      <span
+                        className="num text-xs font-medium text-muted"
+                        aria-label={plural(todo.byModule.administratif, "tâche")}
+                      >
+                        {todo.byModule.administratif}
+                      </span>
+                    )}
+                  </Link>
+                )}
               </div>
             </>
           )}

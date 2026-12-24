@@ -42,6 +42,9 @@ describe("Recherche des pages du menu (audit 100/100 C-12)", () => {
     expect(searchPages(cats, "loyer")?.items.map((i) => [i.title, i.detail])).toEqual([["Charges fixes", "Finance"]]);
     expect(searchPages(cats, "salaires")?.items[0]?.href).toBe("/finance/masse-salariale");
     expect(searchPages(cats, "semaine type")?.items[0]?.detail).toBe("RH › Planning");
+    // Avec une période (tour 25) : la page du mot, comme sans elle ; un titre complet garde sa période.
+    expect(searchPages(cats, "loyer d'août")?.items[0]?.href).toBe("/finance/charges-fixes");
+    expect(searchPages(cats, "août 2026")).toBeNull();
     // Page absente du menu de ce compte : jamais proposée.
     expect(searchPages(cats, "allergène")).toBeNull();
     const withHaccp = [

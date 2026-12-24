@@ -95,6 +95,7 @@ export const heures = (minutes: number) =>
 const article = (dit: string) => {
   const d = minuscule(dit);
   if (/^(?:l'|la |les )/.test(d)) return `à ${d}`.replace(/^à les /, "aux ");
+  if (/^mêmes /.test(d)) return `aux ${d}`;
   if (/^(?:même (?!semaine|période)|mois|trimestre|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)/.test(d))
     return `au ${d}`;
   if (/^(?:semaine|même|période)/.test(d)) return `à la ${d}`;

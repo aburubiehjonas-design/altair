@@ -5,10 +5,10 @@ import { ArrowRight, Check } from "lucide-react";
 import { shotOg } from "@/lib/site/shots";
 import { SiteLink as Link } from "@/components/site/link";
 import { JsonLd } from "@/components/site/json-ld";
-import { FinalCta, PageHero } from "@/components/site/parts";
+import { AdaptiveShot, Captured, FinalCta, PageHero } from "@/components/site/parts";
 import { FaqList } from "@/components/site/scenes";
 import { moduleBySlug } from "@/lib/site/catalog";
-import { CONSEILS, CONSEILS_HOME, conseilBySlug, conseilPath } from "@/lib/site/conseils";
+import { CONSEILS, CONSEILS_HOME, conseilBySlug, conseilPath, conseilShot } from "@/lib/site/conseils";
 import { article, breadcrumb, faqPage } from "@/lib/site/schema";
 import { siteSignupOpen } from "@/lib/site/signup";
 
@@ -55,11 +55,12 @@ export default async function ConseilPage({ params }: Props) {
   if (!c) notFound();
   const m = moduleBySlug(c.module)!;
   const signupOpen = await siteSignupOpen();
-  // Six au plus, ceux du même module d'abord : au téléphone, onze liens faisaient un écran et demi.
+  // Six au plus, ceux de la même rubrique d'abord : au téléphone, onze liens faisaient un écran et demi.
   const others = CONSEILS.filter((x) => x.slug !== c.slug)
-    .sort((a, b) => Number(b.module === c.module) - Number(a.module === c.module))
+    .sort((a, b) => Number(b.theme === c.theme) - Number(a.theme === c.theme))
     .slice(0, 6);
   const path = conseilPath(c.slug);
+  const ecran = conseilShot(c);
   return (
     <>
       <JsonLd
@@ -137,20 +138,28 @@ export default async function ConseilPage({ params }: Props) {
               )}
             </section>
           ))}
-          <p className="rounded-sheet border border-border bg-surface p-6 text-body leading-relaxed text-fg shadow-xs">
-            {c.altair}{" "}
-            <Link href={`/decouvrir/modules/${m.slug}`} className="st-link font-semibold">
-              Découvrir le module {m.name}
-              <ArrowRight className="h-4 w-4" aria-hidden />
-            </Link>
-          </p>
+          <aside aria-label="Avec ALTAIR">
+            <p className="rounded-sheet border border-border bg-surface p-6 text-body leading-relaxed text-fg shadow-xs">
+              {c.altair}{" "}
+              <Link href={`/decouvrir/modules/${m.slug}`} className="st-link font-semibold">
+                Découvrir le module {m.name}
+                <ArrowRight className="h-4 w-4" aria-hidden />
+              </Link>
+            </p>
+            {ecran && (
+              <div className="mt-8">
+                <AdaptiveShot shot={ecran} />
+                <Captured />
+              </div>
+            )}
+          </aside>
           <section aria-label="Sources">
             <h2 className="font-display text-xl font-bold text-fg">Sources</h2>
-            <ul className="mt-3 list-disc space-y-1 pl-5 text-sm leading-relaxed text-muted">
+            <ul className="mt-3 list-disc space-y-2 pl-5 text-sm leading-relaxed text-muted">
               {c.sources.map((s) => (
                 <li key={s.label}>
                   {s.url ? (
-                    <a href={s.url} rel="noopener nofollow" target="_blank" className="inline-block py-1.5 underline">
+                    <a href={s.url} rel="noopener nofollow" target="_blank" className="py-1.5 underline">
                       {s.label}
                     </a>
                   ) : (

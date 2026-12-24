@@ -427,7 +427,10 @@ export default async function DocumentsPage({
                 code: x.code,
                 label: x.label,
                 many: !!pieceByCode(x.code)?.many,
-                has: x.docs.length > 0,
+                docs: x.docs.map((d) => ({
+                  id: d.id,
+                  label: `${d.fileName ?? d.title}, ${d.expiresOn ? `échéance ${fr(d.expiresOn)}` : `du ${fr(d.issuedOn ?? d.createdOn)}`}`,
+                })),
               })),
           })).filter((f) => f.pieces.length)}
         />
