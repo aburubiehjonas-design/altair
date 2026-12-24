@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import * as customers from "@/lib/services/reservations/customers";
@@ -108,6 +109,30 @@ describe("recherche globale", () => {
     expect(await keys(A.ctx, "agrumes bar")).toEqual(["fiches"]);
     // Tous les mots sont exigés.
     expect(await keys(A.ctx, "sel agrumes")).toEqual([]);
+  });
+
+  it("un bon de commande par numéro ou fournisseur, selon le droit et le périmètre", async () => {
+    const [sup] = await db.select().from(schema.suppliers).where(eq(schema.suppliers.organizationId, A.org.id));
+    await db.insert(schema.purchaseOrders).values({
+      organizationId: A.org.id,
+      establishmentId: est2,
+      supplierId: sup!.id,
+      number: "BC-2026-0042",
+      status: "sent",
+      expectedDate: "2026-12-03",
+      totalHt: "120.5",
+      createdBy: A.ctx.userId,
+    });
+    const found = async (ctx: typeof A.ctx, q: string) =>
+      (await globalSearch(ctx, q, TODAY)).groups.find((g) => g.key === "commandes")?.items ?? [];
+    expect((await found(A.ctx, "bc-2026-0042"))[0]).toMatchObject({
+      title: "Commande BC-2026-0042",
+      detail: expect.stringMatching(/^Marée Marinier · envoyée · livraison 03\/12\/2026 · 120,50\s€ HT$/),
+    });
+    expect(await found(A.ctx, "0042 marée")).toHaveLength(1);
+    expect(await found({ ...A.ctx, role: "manager", establishmentIds: [est] }, "0042")).toEqual([]);
+    expect(await found(B.ctx, "0042")).toEqual([]);
+    await db.delete(schema.purchaseOrders).where(eq(schema.purchaseOrders.organizationId, A.org.id));
   });
 
   it("un document trouvé par son contenu le dit, et passe après ceux trouvés par leur titre", async () => {
