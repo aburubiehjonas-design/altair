@@ -2,47 +2,38 @@ import type { Metadata } from "next";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import {
-  ACTION_STATUSES,
   DUERP_DISCLAIMER,
   DUERP_UPDATE_RULE,
-  GRAVITY,
-  HAZARDS,
   PRIORITY_LABEL,
   PRIORITY_TONE,
-  PROBABILITY,
   actionStatusLabel,
   hazardLabel,
 } from "@/lib/compliance/duerp";
 import { getDuerp, removedFromDuerp } from "@/lib/services/compliance/compliance-duerp";
 import { ActionForm } from "@/components/ui/action-form";
-import { Alert, Badge, Card, CardTitle, EmptyState, Input, Label, Select } from "@/components/ui/primitives";
+import { Alert, Badge, Card, CardTitle, EmptyState, Input, Label } from "@/components/ui/primitives";
 import { loadScope } from "../../scope-data";
 import {
-  archiveRiskAction,
   archiveUnitAction,
   completeAction,
   loadTemplateAction,
   publishAction,
   restoreRiskAction,
   restoreUnitAction,
-  saveRiskAction,
   saveUnitAction,
 } from "./actions";
 import { pluriel } from "@/lib/format/pluriel";
 import { OpenedSince } from "@/components/ui/opened-since";
 import { PhoneFold } from "@/components/ui/phone-fold";
 import { LongList } from "../../administratif/long-list";
+import { RiskAdd, RiskEdit } from "./risk-forms";
+import { opener, small } from "./styles";
 import { RhShell, pickEstablishment } from "../rh-shell";
 
 export const metadata: Metadata = { title: "DUERP" };
-const small =
-  "inline-flex h-11 items-center justify-center lg:h-9 rounded-btn border border-border bg-surface px-3 text-xs font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2";
-const opener = "flex min-h-11 cursor-pointer items-center text-sm font-medium text-accent lg:min-h-8 lg:text-xs";
-const area = "w-full rounded-btn border border-border px-3 py-2 text-sm text-fg";
 const fr = (iso: string) => iso.split("-").reverse().join("/");
 
 type Duerp = Awaited<ReturnType<typeof getDuerp>>;
-type Risk = Awaited<ReturnType<typeof getDuerp>>["units"][number]["risks"][number];
 
 /** Où en est le document : jamais publié, modifié depuis, plus d'un an, ou à jour. Le rythme est celui de service-public. */
 function StateCard({ d, manage }: { d: Duerp; manage: boolean }) {
@@ -83,93 +74,6 @@ function StateCard({ d, manage }: { d: Duerp; manage: boolean }) {
           )}
         </div>
       </Alert>
-    </div>
-  );
-}
-
-function RiskFields({ k, r }: { k: string; r?: Risk }) {
-  return (
-    <div className="grid gap-2 md:grid-cols-2">
-      <div>
-        <Label htmlFor={`g-${k}`} aide="À quel point une personne peut se blesser si l'accident arrive.">
-          Gravité (évaluée par l&apos;établissement)
-        </Label>
-        <Select id={`g-${k}`} name="gravity" defaultValue={r?.gravity ? String(r.gravity) : ""}>
-          <option value="">À évaluer</option>
-          {GRAVITY.map((g, i) => (
-            <option key={g} value={i + 1}>
-              {i + 1} · {g}
-            </option>
-          ))}
-        </Select>
-      </div>
-      <div>
-        <Label htmlFor={`p-${k}`} aide="Est-ce que cet accident peut arriver souvent ou presque jamais ?">
-          Probabilité
-        </Label>
-        <Select id={`p-${k}`} name="probability" defaultValue={r?.probability ? String(r.probability) : ""}>
-          <option value="">À évaluer</option>
-          {PROBABILITY.map((p, i) => (
-            <option key={p} value={i + 1}>
-              {i + 1} · {p}
-            </option>
-          ))}
-        </Select>
-      </div>
-      <div>
-        <Label htmlFor={`hz-${k}`} required>
-          Famille de danger
-        </Label>
-        <Select id={`hz-${k}`} name="hazard" defaultValue={r?.hazard ?? "autre"}>
-          {HAZARDS.map((h) => (
-            <option key={h.code} value={h.code}>
-              {h.label}
-            </option>
-          ))}
-        </Select>
-      </div>
-      <div>
-        <Label htmlFor={`si-${k}`} required>
-          Situation dangereuse
-        </Label>
-        <Input id={`si-${k}`} name="situation" maxLength={500} required defaultValue={r?.situation ?? ""} />
-      </div>
-      <div className="md:col-span-2">
-        <Label htmlFor={`me-${k}`}>Mesures de prévention existantes</Label>
-        <textarea
-          id={`me-${k}`}
-          name="existingMeasures"
-          maxLength={1000}
-          rows={2}
-          className={area}
-          defaultValue={r?.existingMeasures ?? ""}
-        />
-      </div>
-      <div className="md:col-span-2">
-        <Label htmlFor={`a-${k}`}>Action de prévention prévue</Label>
-        <Input id={`a-${k}`} name="plannedAction" maxLength={1000} defaultValue={r?.plannedAction ?? ""} />
-      </div>
-      <div>
-        <Label htmlFor={`o-${k}`}>Responsable</Label>
-        <Input id={`o-${k}`} name="actionOwner" maxLength={120} defaultValue={r?.actionOwner ?? ""} />
-      </div>
-      <div className="grid grid-cols-2 gap-2">
-        <div>
-          <Label htmlFor={`d-${k}`}>Échéance</Label>
-          <Input id={`d-${k}`} name="actionDue" type="date" defaultValue={r?.actionDue ?? ""} />
-        </div>
-        <div>
-          <Label htmlFor={`s-${k}`}>État</Label>
-          <Select id={`s-${k}`} name="actionStatus" defaultValue={r?.actionStatus ?? ""}>
-            <option value="">—</option>
-            {ACTION_STATUSES.map((s) => (
-              <option key={s.code} value={s.code}>
-                {s.label}
-              </option>
-            ))}
-          </Select>
-        </div>
-      </div>
     </div>
   );
 }
@@ -386,29 +290,7 @@ export default async function DuerpPage({
                         </Badge>
                       </div>
                     </div>
-                    {manage && (
-                      <details className="mt-1">
-                        <summary className={opener}>Évaluer ou modifier</summary>
-                        <div className="mt-2 grid gap-3 lg:grid-cols-[1fr_auto]">
-                          <ActionForm
-                            action={saveRiskAction}
-                            hidden={{ id: r.id, unitId: u.id }}
-                            submit="Enregistrer"
-                            className="rounded-xl border border-border bg-surface-2/60 p-4"
-                          >
-                            <OpenedSince />
-                            <RiskFields k={r.id} r={r} />
-                          </ActionForm>
-                          <ActionForm
-                            action={archiveRiskAction}
-                            hidden={{ id: r.id }}
-                            submit="Retirer ce risque"
-                            buttonClass={small}
-                            confirm="Retirer ce risque du brouillon ? Les versions publiées restent intactes."
-                          />
-                        </div>
-                      </details>
-                    )}
+                    {manage && <RiskEdit r={r} unitId={u.id} />}
                   </li>
                 ))}
               </ul>
@@ -417,18 +299,7 @@ export default async function DuerpPage({
             )}
             {manage && (
               <div className="mt-3 grid gap-3 lg:grid-cols-2">
-                <details>
-                  <summary className={opener}>Ajouter un risque</summary>
-                  <ActionForm
-                    action={saveRiskAction}
-                    hidden={{ unitId: u.id }}
-                    submit="Ajouter"
-                    reset
-                    className="mt-2 rounded-xl border border-border bg-surface-2/60 p-4"
-                  >
-                    <RiskFields k={`new-${u.id}`} />
-                  </ActionForm>
-                </details>
+                <RiskAdd unitId={u.id} />
                 <details>
                   <summary className={opener}>Modifier ou supprimer l&apos;unité</summary>
                   <div className="mt-2 space-y-2">
