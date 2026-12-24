@@ -197,6 +197,45 @@ describe("suspension d'une organisation", () => {
     expect(await activeMailConfig(G.org.id)).not.toBeNull();
   });
 
+  it("prévenir le propriétaire : l'annonce part vraiment, seule, et jamais après la réactivation (C14-049)", async () => {
+    const G = await makeTenant("Auberge");
+    const O = schema.emailOutbox;
+    await db.insert(schema.integrationConnections).values({
+      organizationId: G.org.id,
+      provider: "gmail",
+      status: "connected",
+      secretEnc: seal("abcdabcdabcdabcd"),
+      publicConfig: { address: "g@example.com", senderName: "G", appUrl: "https://altair.example" },
+    });
+    await db
+      .insert(O)
+      .values({ organizationId: G.org.id, kind: "campagne", toEmail: "client@test.local", subject: "s", text: "t" });
+    const states = async () =>
+      Object.fromEntries(
+        (await db.select().from(O).where(eq(O.organizationId, G.org.id)).orderBy(O.createdAt)).map((m) => [
+          m.kind,
+          m.status,
+        ]),
+      );
+    let queued = "";
+    const r = await suspendOrganization(A.userId, G.org.id, {
+      ip: null,
+      notify: true,
+      onMailQueued: (id) => void (queued = id),
+    });
+    expect(r.emailed).toBe(1);
+    expect(queued).toBe(G.org.id);
+    // Ce que fait le site juste après la réponse (deliverAfterResponse).
+    expect(await deliverOutbox(G.org.id)).toEqual({ sent: 1, failed: 0 });
+    expect(await states()).toEqual({ campagne: "en_attente", suspension: "envoye" });
+    // Annonce pas encore partie quand le client est réactivé : elle ne part plus, le reste de la file reprend.
+    await db.update(O).set({ status: "en_attente" }).where(eq(O.kind, "suspension"));
+    await reactivateOrganization(A.userId, G.org.id);
+    expect(await states()).toEqual({ campagne: "en_attente", suspension: "echec" });
+    expect(await deliverOutbox(G.org.id)).toEqual({ sent: 1, failed: 0 });
+    expect(await states()).toEqual({ campagne: "envoye", suspension: "echec" });
+  });
+
   it("un compte membre d'une autre organisation active garde l'accès à celle-ci", async () => {
     const B = await makeTenant("Bistrot");
     await db.insert(schema.memberships).values({ userId: B.userId, organizationId: R.org.id, role: "manager" });
