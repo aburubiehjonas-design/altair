@@ -1,3 +1,4 @@
+import { MotsDuTableau } from "@/components/help/mots-du-tableau";
 import { PHONE_CARDS } from "@/components/ui/phone-cards";
 import { Img } from "@/components/ui/img";
 import type { Metadata } from "next";
@@ -282,6 +283,16 @@ export default async function MenusPage({
                   </tbody>
                 ))}
               </table>
+              <MotsDuTableau
+                mots={{
+                  "Coût / portion": "Le prix des ingrédients pour une assiette, hors taxes.",
+                  "Coût nourriture":
+                    "Sur 100 € vendus hors taxes, combien paient les ingrédients. Plus c'est bas, mieux c'est.",
+                  Coefficient: "Combien de fois le prix de vente hors taxes couvre le prix des ingrédients.",
+                  "Marge HT / portion":
+                    "Ce qu'il reste sur une assiette une fois les ingrédients payés, avant les salaires et les autres charges.",
+                }}
+              />
               <p className="mt-3 text-xs text-muted">
                 Source : dernières factures d&apos;achat validées · statut : estimation de gestion · seuil d&apos;alerte
                 coût nourriture : {pct(FOOD_COST_ALERT_PCT)} du prix HT.

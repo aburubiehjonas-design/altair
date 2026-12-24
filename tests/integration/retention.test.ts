@@ -135,6 +135,9 @@ describe("durées de conservation", () => {
       NOW,
     ))!;
     expect(hold.reason).toBe("Litige en cours (fictif)");
+    // C07-061 : la fiche gardée est nommée à l'écran.
+    const clients = (await retentionOverview(A.ctx, NOW)).rules.find((r) => r.key === "clients")!;
+    expect(clients.holds.map((h) => [h.label, h.reason])).toEqual([["Paul Fictif", "Litige en cours (fictif)"]]);
     // Gardée : ni préavis, ni effacement.
     expect(await runRetentionRule(A.ctx.organizationId, "clients", NOW)).toEqual({ notified: 0, applied: 0 });
     const later = new Date(NOW.getTime() + 31 * 86_400_000);

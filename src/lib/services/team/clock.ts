@@ -48,7 +48,7 @@ import {
   validLatLng,
   type GeoZone,
 } from "@/lib/team/geofence";
-import { assertPeriodOpen } from "@/lib/services/finance/period-guard";
+import { assertPeriodOpen, closedMonthsIn } from "@/lib/services/finance/period-guard";
 import { DomainError } from "@/lib/errors";
 import { isCalendarDay } from "@/lib/format/date-heure";
 import { motifSaisi } from "@/lib/format/motif";
@@ -832,6 +832,7 @@ export async function clockDayRowsUnchecked(
       const running = stillWorking(sessions, mineShifts, d, now);
       return {
         employee: { id: p.id, name: fullName(p), team: p.team },
+        home: p.establishmentId,
         shifts: mineShifts.map((s) => ({
           id: s.id,
           startTime: s.startTime,
@@ -916,7 +917,8 @@ export async function dayBoard(
     employees: [
       ...staff.map((s) => ({ id: s.id, name: fullName(s) })),
       ...rows
-        .filter((r) => r.shifts.length && !staff.some((s) => s.id === r.employee.id))
+        // Parti depuis (AP-111) : son départ oublié se corrige encore, même un jour sans shift.
+        .filter((r) => (r.shifts.length || r.home === establishmentId) && !staff.some((s) => s.id === r.employee.id))
         .map((r) => ({ id: r.employee.id, name: r.employee.name })),
     ],
   };
@@ -947,7 +949,7 @@ export async function weekBoard(
         eq(schema.clockEvents.establishmentId, establishmentId),
         gte(schema.clockEvents.day, days[0]!),
         lte(schema.clockEvents.day, days[6]!),
-        eq(schema.clockEvents.status, "ok"),
+        ne(schema.clockEvents.status, "annule"),
       ),
     )
     .orderBy(asc(schema.clockEvents.at));
@@ -975,14 +977,19 @@ export async function weekBoard(
   const rows = people
     .map((p) => {
       const cells = days.map((day) => {
-        const { sessions } = buildSessions(
-          ev
-            .filter((e) => e.employeeId === p.id && e.day === day)
-            .map((e) => ({ kind: e.kind as ClockKind, at: e.at })),
-        );
+        const valid = ev.filter((e) => e.employeeId === p.id && e.day === day);
+        const counted = valid.filter((e) => e.status === "ok");
+        const { sessions } = buildSessions(counted.map((e) => ({ kind: e.kind as ClockKind, at: e.at })));
         const mine = shifts.filter((s) => s.employeeId === p.id && s.date === day);
         const planned = mine.reduce((t, s) => t + plannedMinutes(s), 0);
-        return { day, worked: workedMinutes(sessions), planned, running: stillWorking(sessions, mine, day, now) };
+        return {
+          day,
+          worked: workedMinutes(sessions),
+          planned,
+          running: stillWorking(sessions, mine, day, now),
+          /** Pointages hors ligne pas encore acceptés : hors du compte, et la journée n'est ni vide ni sans départ (AP-110). */
+          pending: valid.length - counted.length,
+        };
       });
       // Le service en cours n'est pas encore compté ; un vrai départ oublié laisse le total inconnu.
       const worked = cells.some((c) => c.worked === null && !c.running)
@@ -1207,6 +1214,97 @@ export async function approveEvent(ctx: AccessContext, id: string, now: Date = n
     });
   });
   return before;
+}
+
+/**
+ * Journées où des pointages hors ligne attendent un accord, de la plus ancienne à la plus récente (AP-109). Celles d'un mois clos
+ * n'y sont pas : elles ne peuvent plus être acceptées.
+ */
+export async function pendingPunchDays(ctx: AccessContext, establishmentId: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "clock.manage");
+  await requireEstablishment(ctx, establishmentId, dbx);
+  const CE = schema.clockEvents;
+  const days = await dbx
+    .select({ day: CE.day, count: sql<number>`count(*)::int` })
+    .from(CE)
+    .where(
+      and(
+        eq(CE.organizationId, ctx.organizationId),
+        eq(CE.establishmentId, establishmentId),
+        eq(CE.status, "a_valider"),
+      ),
+    )
+    .groupBy(CE.day)
+    .orderBy(asc(CE.day));
+  if (!days.length) return days;
+  const closed = await closedMonthsIn(
+    dbx,
+    ctx.organizationId,
+    establishmentId,
+    days[0]!.day,
+    days[days.length - 1]!.day,
+  );
+  return days.filter((d) => !closed.includes(d.day.slice(0, 7)));
+}
+
+/**
+ * Accepte d'un coup les pointages hors ligne d'une journée (AP-107). Une soirée sans réseau en laissait plusieurs dizaines à
+ * accepter un par un. Renvoie aussi les salariés dont les heures du jour étaient déjà validées : elles n'ont pas changé.
+ */
+export async function approveDay(
+  ctx: AccessContext,
+  establishmentId: string,
+  day: string,
+  now: Date = new Date(),
+  dbx: DB = defaultDb,
+) {
+  assertPermission(ctx, "clock.manage");
+  await requireEstablishment(ctx, establishmentId, dbx);
+  const d = isoDate.parse(day);
+  await assertPeriodOpen(dbx, ctx.organizationId, establishmentId, d, (m) => new ClockError(m));
+  const CE = schema.clockEvents,
+    S = schema.shifts,
+    E = schema.employees;
+  const rows = await dbx.transaction(async (tx) => {
+    const done = await tx
+      .update(CE)
+      .set({ status: "ok", reviewedBy: ctx.userId, reviewedAt: now })
+      .where(
+        and(
+          eq(CE.organizationId, ctx.organizationId),
+          eq(CE.establishmentId, establishmentId),
+          eq(CE.day, d),
+          eq(CE.status, "a_valider"),
+        ),
+      )
+      .returning();
+    for (const row of done)
+      await writeAudit(tx, {
+        organizationId: ctx.organizationId,
+        userId: ctx.userId,
+        action: "clock.approve",
+        entityType: "clock_event",
+        entityId: row.id,
+        before: { ...row, status: "a_valider", reviewedBy: null, reviewedAt: null },
+        after: row,
+      });
+    return done;
+  });
+  if (!rows.length) throw new ClockError("Aucun pointage n'attend votre accord pour cette journée.");
+  const already = await dbx
+    .selectDistinct({ id: E.id, firstName: E.firstName, lastName: E.lastName, birthName: E.birthName })
+    .from(S)
+    .innerJoin(E, eq(E.id, S.employeeId))
+    .where(
+      and(
+        eq(S.organizationId, ctx.organizationId),
+        eq(S.establishmentId, establishmentId),
+        eq(S.date, d),
+        isNotNull(S.validatedAt),
+        inArray(E.id, [...new Set(rows.map((r) => r.employeeId))]),
+      ),
+    );
+  return { approved: rows.length, alreadyValidated: already.map(fullName) };
 }
 
 /**

@@ -24,7 +24,7 @@ export async function haccpStarterFacts(
     EM = schema.employees,
     D = schema.tabletDevices;
   const n = sql<number>`count(*)::int`;
-  const [[eq_], [cl], [tr], [dv], rd] = await Promise.all([
+  const [[eq_], [cl], [st], [tr], [dv], rd] = await Promise.all([
     dbx
       .select({ n })
       .from(E)
@@ -48,6 +48,10 @@ export async function haccpStarterFacts(
           isNull(Z.archivedAt),
         ),
       ),
+    dbx
+      .select({ n })
+      .from(EM)
+      .where(and(eq(EM.organizationId, org), eq(EM.establishmentId, establishmentId), isNull(EM.archivedAt))),
     dbx
       .select({ n })
       .from(TR)
@@ -83,6 +87,7 @@ export async function haccpStarterFacts(
   return {
     equipment: Number(eq_?.n ?? 0),
     cleaningTasks: Number(cl?.n ?? 0),
+    staff: Number(st?.n ?? 0),
     trained: Number(tr?.n ?? 0) > 0,
     devices: Number(dv?.n ?? 0),
     readings: rd.length,

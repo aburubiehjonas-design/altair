@@ -272,6 +272,9 @@ const EXTRA_OWNERS: readonly { prefix: string; owner: PackCode | Side }[] = [
   // Ventes ↔ fiches ouvert avec les fiches techniques du pack Achats (audit « chiffres complets », 20/12/2026) : sans ces
   // liaisons, ni marge par plat, ni stock théorique, ni ratio matière par plat.
   { prefix: "/menus/correspondances", owner: "achats" },
+  // Pertes, produits, dates limites (appli HACCP, tour 29) : seul Inventaires est au registre, le reste du stock restait ouvert
+  // sans le module Achats, avec des onglets qui ramenaient à l'accueil.
+  { prefix: "/stocks", owner: "achats" },
 ];
 /** Chemins jamais masqués (compte, idées, nouveautés, recherche, tablettes, accueil des modules). */
 const ALWAYS_OPEN = [
@@ -286,6 +289,8 @@ const ALWAYS_OPEN = [
   "/modules",
   "/recherche",
   "/tablettes",
+  // Boîte Gmail d'envoi (tour 29) : proposée à toutes les offres dans Administration › Connexions.
+  "/equipe/emails",
   "/acces-refuse",
   "/fichiers",
   "/media",

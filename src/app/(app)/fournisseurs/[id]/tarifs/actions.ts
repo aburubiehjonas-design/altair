@@ -22,9 +22,9 @@ import { fmtThreshold } from "@/lib/finance";
 import { BASE_ACHATS_ACTIVE, isCentralPurchasing } from "@/lib/purchasing/central";
 import { PlatformAccessError, PlatformActionError } from "@/lib/services/platform/platform";
 import { applyCatalogPriceList, previewCatalogPriceList } from "@/lib/services/platform/platform-price-list";
-import { priceRowsFromText, recognizeSupplier } from "@/lib/imports/price-list-text";
+import { priceCount, priceRowsFromText, recognizeSupplier } from "@/lib/imports/price-list-text";
 import { listSuppliers } from "@/lib/services/purchasing/purchases";
-import { OcrError, ocrDocument, photoTurn, type OcrMime } from "@/lib/ocr/tesseract";
+import { OcrError, ocrBest, photoTurn, type OcrMime } from "@/lib/ocr/tesseract";
 import { pluriel } from "@/lib/format/pluriel";
 import { isCalendarDay } from "@/lib/format/date-heure";
 import { asForm } from "@/lib/web/action-args";
@@ -120,7 +120,7 @@ export async function previewPriceListAction(_p: PriceImportState, f: FormData):
     return { status: "error", message: "Date d'application incomplète : choisissez le jour, le mois et l'année." };
   try {
     const bytes = new Uint8Array(await file.arrayBuffer());
-    const text = mime ? await ocrDocument(bytes, mime) : null;
+    const text = mime ? await ocrBest(bytes, mime, priceCount, Infinity) : null;
     const table = mime ? null : readTable(file.name, bytes);
     const col = Number(f.get("priceColumn") ?? 0);
     let list: PriceList;

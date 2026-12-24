@@ -24,6 +24,7 @@ export function RestaurantSwitcher({
   compact?: boolean;
 }) {
   const form = useRef<HTMLFormElement>(null);
+  const vue = useRef<HTMLInputElement>(null);
   return (
     <form
       ref={form}
@@ -33,6 +34,7 @@ export function RestaurantSwitcher({
       data-current-all={current === "e:all" ? "true" : "false"}
     >
       <input type="hidden" name="back" value={back} />
+      <input ref={vue} type="hidden" name="vue" defaultValue="" />
       <label className="flex h-9 pointer-coarse:h-11 w-full min-w-0 max-w-[60vw] items-center overflow-hidden gap-1.5 rounded-full border border-border bg-surface pl-3 pr-1 shadow-xs sm:max-w-xs">
         <Store className="h-4 w-4 shrink-0 text-muted" aria-hidden />
         <span className="sr-only">Restaurant</span>
@@ -40,7 +42,11 @@ export function RestaurantSwitcher({
           name="restaurant"
           defaultValue={current}
           title="Changer de restaurant"
-          onChange={() => form.current?.requestSubmit()}
+          onChange={() => {
+            // Lu au moment du choix : la barre d'adresse a pu changer depuis l'ouverture de la page.
+            if (vue.current) vue.current.value = window.location.pathname + window.location.search;
+            form.current?.requestSubmit();
+          }}
           className="h-8 min-w-0 flex-1 truncate border-0 bg-transparent pr-6 font-display text-meta font-semibold text-fg focus:ring-0 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
         >
           {groups.map((g) => (

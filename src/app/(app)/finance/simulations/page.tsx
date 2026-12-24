@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
+import { LateSalesAlert } from "@/components/finance/late-sales";
 import { strategyBase } from "@/lib/services/finance/strategy";
 import {
   STRATEGY_DISCLAIMER,
@@ -170,6 +171,15 @@ export default async function SimulationsPage({
             title={`Aucun chiffre d'affaires connu en ${base.missingMonths.map((m) => monthLabel(m)).join(", ")} : la moyenne porte sur ${pluriel(base.months, "mois", "mois")} au lieu de 3.`}
           />
         </div>
+      )}
+      {base.revenueHt !== null && base.sales && (
+        <LateSalesAlert
+          {...base.sales}
+          fromBooks={false}
+          names={new Map(scope.establishments.map((e) => [e.id, e.name]))}
+          effect="ces réponses sont sans doute trop prudentes"
+          holesEffect="ces réponses sont trop prudentes"
+        />
       )}
       {base.revenueHt !== null && gaps && (
         <div className="mb-4" data-simulation-gaps>

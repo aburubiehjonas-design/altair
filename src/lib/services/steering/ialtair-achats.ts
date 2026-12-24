@@ -139,6 +139,7 @@ export async function factures(d: Demande): Promise<Bloc> {
       if (correspond(s.name, nomme)) demandes.add(s.name);
     if (!demandes.size) return fournisseurInconnu("achats", d, nomme);
   }
+  const moyenne = /(?<= |^)moyenn?e?s?(?= |$)/.test(d.texte);
   const recente = /(?<= |^)(?:dernieres?|recentes?)(?= |$)/.test(d.texte);
   // « Ma dernière facture » : sans période écrite, elle peut dater de plusieurs mois.
   const an = { from: addDaysIso(d.today, -365), to: d.today };
@@ -151,7 +152,7 @@ export async function factures(d: Demande): Promise<Bloc> {
   const grosse = /(?<= |^)(?:grosses?|cheres?|elevees?)(?= |$)/.test(d.texte);
   // Un avoir diminue le total des achats ; il n'est jamais « la plus grosse facture » ni « la dernière » (C19-110).
   const estAvoir = (x: { inv: { kind: string } }) => x.inv.kind === "credit_note";
-  const sansAvoirs = recente || grosse || petite || !!borne;
+  const sansAvoirs = recente || grosse || petite || !!borne || moyenne;
   const lues = (await listInvoices(d.ctx, d.ids, p.period)).filter(
     (x) =>
       !(sansAvoirs && estAvoir(x)) &&
@@ -174,9 +175,15 @@ export async function factures(d: Demande): Promise<Bloc> {
     titre: "Factures d'achat",
     texte: !une
       ? `Aucune facture d'achat${montant}${chez} sur cette période.`
-      : recente || grosse || petite
-        ? `${recente ? "La plus récente" : petite ? "La plus petite" : "La plus grosse"} : ${decrire(une)}.`
-        : `${pluriel(lues.length - avoirs, "facture")}${montant}${avoirs ? ` et ${pluriel(avoirs, "avoir")}` : ""}${chez}, pour ${formatEUR(Money.sum(lues.map((x) => montantDe(x, "totalHt"))))} HT${avoirs ? ", avoirs déduits" : ""}.`,
+      : moyenne
+        ? `${formatEUR(
+            Money.sum(lues.map((x) => Money.of(x.inv.totalHt)))
+              .div(lues.length)
+              .round(),
+          )} HT par facture en moyenne${chez}, sur ${pluriel(lues.length, "facture")}.`
+        : recente || grosse || petite
+          ? `${recente ? "La plus récente" : petite ? "La plus petite" : "La plus grosse"} : ${decrire(une)}.`
+          : `${pluriel(lues.length - avoirs, "facture")}${montant}${avoirs ? ` et ${pluriel(avoirs, "avoir")}` : ""}${chez}, pour ${formatEUR(Money.sum(lues.map((x) => montantDe(x, "totalHt"))))} HT${avoirs ? ", avoirs déduits" : ""}.`,
     chiffres: [],
     certitude: une ? "sure" : "absente",
     sources: ["Achats › factures"],

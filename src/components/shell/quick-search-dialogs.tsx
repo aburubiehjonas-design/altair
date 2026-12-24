@@ -40,13 +40,17 @@ export function QuickSearchDialogs({
   const input = useRef<HTMLInputElement>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [query, setQuery] = useState("");
-  const [found, setFound] = useState<{ q: string; groups: SearchGroup[]; failed: boolean; suggestion?: string | null }>(
-    {
-      q: "",
-      groups: [],
-      failed: false,
-    },
-  );
+  const [found, setFound] = useState<{
+    q: string;
+    groups: SearchGroup[];
+    failed: boolean;
+    suggestion?: string | null;
+    answer?: string | null;
+  }>({
+    q: "",
+    groups: [],
+    failed: false,
+  });
   const [active, setActive] = useState(0);
   const [pending, startTransition] = useTransition();
   const listId = useId();
@@ -113,9 +117,11 @@ export function QuickSearchDialogs({
     ? null
     : found.failed
       ? "Une partie de la recherche n'a pas répondu. Vérifiez le réseau, puis relancez."
-      : rows.every((r) => r.kind === "all")
-        ? "Aucun résultat. Vérifiez l'orthographe ou essayez une partie du nom."
-        : null;
+      : found.answer
+        ? found.answer
+        : rows.every((r) => r.kind === "all")
+          ? "Aucun résultat. Vérifiez l'orthographe ou essayez une partie du nom."
+          : null;
 
   const onQuery = (v: string) => {
     setQuery(v);
@@ -130,8 +136,9 @@ export function QuickSearchDialogs({
             groups: [] as SearchGroup[],
             incomplete: true,
             suggestion: null,
+            answer: null,
           }));
-          setFound({ q, groups: r.groups, failed: r.incomplete, suggestion: r.suggestion });
+          setFound({ q, groups: r.groups, failed: r.incomplete, suggestion: r.suggestion, answer: r.answer });
         }),
       200,
     );

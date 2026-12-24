@@ -4,6 +4,7 @@ import { requirePage } from "@/lib/auth/session";
 import {
   addManualEvent,
   applyToPlanning,
+  approveDay,
   approveEvent,
   cancelEvent,
   setPhotoMode,
@@ -11,7 +12,7 @@ import {
   validatedHoursNotice,
 } from "@/lib/services/team/clock";
 import { EmargementError, kioskBoard, reopenEmargement, validateEmargement } from "@/lib/services/team/emargement";
-import { CLOCK_KIND_LABEL, type ClockKind } from "@/lib/team/clock";
+import { CLOCK_KIND_LABEL, parisHHMM, type ClockKind } from "@/lib/team/clock";
 import type { FormState } from "@/components/ui/action-form";
 import { pluriel } from "@/lib/format/pluriel";
 import { asForm, asText } from "@/lib/web/action-args";
@@ -59,7 +60,7 @@ export async function manualEventAction(_p: FormState, f: FormData): Promise<For
       reason: str(f, "reason"),
       dst: str(f, "dst") === "ete" || str(f, "dst") === "hiver" ? (str(f, "dst") as "ete" | "hiver") : undefined,
     });
-    return `${CLOCK_KIND_LABEL[r.kind as ClockKind]} ajoutée.${await validatedHoursNotice(ctx, r)}`;
+    return `Pointage ajouté : ${CLOCK_KIND_LABEL[r.kind as ClockKind].toLowerCase()} à ${parisHHMM(r.at)}.${await validatedHoursNotice(ctx, r)}`;
   });
 }
 export async function cancelEventAction(_p: FormState, f: FormData): Promise<FormState> {
@@ -74,6 +75,18 @@ export async function approveEventAction(_p: FormState, f: FormData): Promise<Fo
   return run("clock.manage", "approve", async (ctx) => {
     const e = await approveEvent(ctx, str(f, "id"));
     return `Pointage validé.${await validatedHoursNotice(ctx, e)}`;
+  });
+}
+export async function approveDayAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
+  return run("clock.manage", "approve_day", async (ctx) => {
+    const r = await approveDay(ctx, str(f, "establishmentId"), str(f, "day"));
+    const names = r.alreadyValidated;
+    return `${pluriel(r.approved, "pointage accepté")}.${
+      names.length
+        ? ` Heures déjà validées, non changées : ${names.slice(0, 5).join(", ")}${names.length > 5 ? ` et ${names.length - 5} de plus` : ""}. Rouvrez leur shift dans Émargement pour les reprendre.`
+        : ""
+    }`;
   });
 }
 export async function applyPlanningAction(_p: FormState, f: FormData): Promise<FormState> {

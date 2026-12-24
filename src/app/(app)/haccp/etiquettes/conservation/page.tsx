@@ -2,6 +2,8 @@ import { sansAccent } from "@/lib/format/sans-accent";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
+import { sansFicheTechnique } from "@/lib/haccp/hors-pack";
+import { viewOf } from "@/lib/modules/packs";
 import { hasPermission } from "@/lib/auth/permissions";
 import { shelfLifeSettings } from "@/lib/services/haccp/kitchen-labels";
 import { Card, CardTitle, EmptyState, PageHeader } from "@/components/ui/primitives";
@@ -67,7 +69,7 @@ export default async function ShelfLifePage({
             Préparations maison (après fabrication)
           </CardTitle>
           {!recipes.length ? (
-            <EmptyState title="Aucune fiche technique">Créez vos fiches dans Menus.</EmptyState>
+            <EmptyState title="Aucune fiche technique">{sansFicheTechnique(viewOf(s.org!), !!s.tablet)}</EmptyState>
           ) : (
             <ShelfList
               target="recipe"

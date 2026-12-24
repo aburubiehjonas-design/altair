@@ -108,3 +108,12 @@ export function recognizeSupplier<T extends { id: string; name: string }>(
   if (!hits.length || (hits[1] && hits[1].n.length === hits[0]!.n.length)) return null;
   return hits[0]!.s;
 }
+
+/** Nombre de prix lus dans un texte : départage deux lectures du même document (0 si rien n'est lisible). */
+export function priceCount(text: string): number {
+  try {
+    return priceRowsFromText(text).rows.filter((r) => r.price !== null).length;
+  } catch {
+    return 0;
+  }
+}

@@ -18,7 +18,7 @@ import { pendingCount, readQueue, writeQueue, type OfflineBatch } from "@/lib/ha
 import { useEnvoiGarde } from "@/lib/react/use-envoi-garde";
 import { notifyStored } from "@/lib/react/use-stored";
 import type { FormState } from "@/components/ui/action-form";
-import { limiteEnvoi, suiteDe } from "@/lib/haccp/offline-suite";
+import { attenteReprise, envoiRedirige, etatEnvoi, limiteEnvoi, suiteDe } from "@/lib/haccp/offline-suite";
 import { heureParis } from "@/lib/format/heure-paris";
 import { pluriel } from "@/lib/format/pluriel";
 import { avecDelai } from "@/lib/web/coupure-reseau";
@@ -48,6 +48,28 @@ export function useOfflineSent(fn: () => void) {
     const on = () => ref.current();
     window.addEventListener(OFFLINE_SENT_EVENT, on);
     return () => window.removeEventListener(OFFLINE_SENT_EVENT, on);
+  }, []);
+}
+
+/** Reprend un envoi coupé en route sans attendre la minute suivante (tour 26). À appeler à la fin de chaque envoi. */
+export function useRepriseEnvoi() {
+  const essais = useRef(0);
+  const timer = useRef<number | undefined>(undefined);
+  const affiche = useRef(true);
+  useEffect(() => {
+    affiche.current = true;
+    return () => {
+      affiche.current = false;
+      window.clearTimeout(timer.current);
+    };
+  }, []);
+  return useCallback((coupe: boolean, envoyes: number, reprendre: () => void) => {
+    window.clearTimeout(timer.current);
+    // Quelque chose est passé : le réseau revient, on repart de l'attente la plus courte.
+    if (!coupe || envoyes) essais.current = 0;
+    if (!coupe || !affiche.current) return;
+    const attente = attenteReprise(essais.current++);
+    if (attente) timer.current = window.setTimeout(reprendre, attente);
   }, []);
 }
 
@@ -156,8 +178,13 @@ let readingsBusy = false;
  * Envoie les tournées de température gardées sur l'appareil, depuis n'importe quelle page HACCP (avant, seulement depuis la
  * page Relevés : une tournée faite en chambre froide restait sur la tablette tant qu'on n'y revenait pas).
  */
-export async function flushReadings(): Promise<{ sent: number; refused: string | null; others: string[] }> {
-  const out = { sent: 0, refused: null as string | null, others: [] as string[] };
+export async function flushReadings(): Promise<{
+  sent: number;
+  refused: string | null;
+  others: string[];
+  coupe: boolean;
+}> {
+  const out = { sent: 0, refused: null as string | null, others: [] as string[], coupe: false };
   if (readingsBusy || isOffline()) return out;
   readingsBusy = true;
   try {
@@ -175,7 +202,8 @@ export async function flushReadings(): Promise<{ sent: number; refused: string |
           }),
           HACCP_WAIT_MS,
         );
-      } catch {
+      } catch (e) {
+        out.coupe = !envoiRedirige(e);
         break;
       }
       if (r.other) out.others.push(b.id);
@@ -223,54 +251,71 @@ export function HaccpOfflineSync({ attente = false }: { attente?: boolean }) {
   }, [path, offline, attente]);
   /** Heure du dernier essai d'envoi (toutes les minutes), pour prévenir avant la limite. */
   const [vuA, setVuA] = useState(0);
-  const flush = useCallback(async () => {
-    setVuA(Date.now());
-    setQueue(readActions(store()));
-    setReadings(readQueue(store()));
-    if (envoi.enCours || isOffline()) return;
-    envoi.enCours = true;
-    try {
-      let sent = 0;
-      const notMine: string[] = [];
-      // Une mesure pas encore reçue retient la suite du même refroidissement : la fin partait avant elle, puis la mesure
-      // était refusée (« déjà terminé »).
-      const retenues = new Set<string>();
-      for (const a of readActions(store())) {
-        const suite = suiteDe(a);
-        if (a.error || (suite && retenues.has(suite))) continue;
-        let r: Awaited<ReturnType<typeof syncOfflineHaccpAction>>;
-        try {
-          r = await avecDelai(syncOfflineHaccpAction(a, new Date().toISOString()), HACCP_WAIT_MS);
-        } catch {
-          break;
-        }
-        if (r.other) notMine.push(a.id);
-        if (r.retry && suite) retenues.add(suite);
-        if (r.other || r.retry) continue;
-        writeActions(
-          store(),
-          readActions(store()).flatMap((x) => (x.id !== a.id ? [x] : r.ok ? [] : [{ ...x, error: r.message }])),
-        );
-        if (r.ok) sent++;
-        // Le nombre restant descend à vue pendant un long envoi.
-        setQueue(readActions(store()));
-      }
-      if (!onReadings) {
-        const t = await flushReadings();
-        sent += t.sent;
-        notMine.push(...t.others);
-      }
-      setOthers(notMine);
-      if (sent) {
-        setNote(`${pluriel(sent, "saisie faite sans réseau envoyée", "saisies faites sans réseau envoyées")}.`);
-        window.dispatchEvent(new Event(OFFLINE_SENT_EVENT));
-      }
-    } finally {
-      envoi.enCours = false;
+  const [enCours, setEnCours] = useState(false);
+  const reprise = useRepriseEnvoi();
+  /** Total envoyé depuis le début, reprises comprises : « 115 envoyées » s'affichait pour 220 saisies. */
+  const cumul = useRef({ total: 0, suite: false });
+  const flush = useCallback(
+    async function envoyer() {
+      setVuA(Date.now());
       setQueue(readActions(store()));
       setReadings(readQueue(store()));
-    }
-  }, [onReadings]);
+      if (envoi.enCours || isOffline()) return;
+      envoi.enCours = true;
+      setEnCours(true);
+      let sent = 0;
+      let coupe = false;
+      try {
+        const notMine: string[] = [];
+        // Une mesure pas encore reçue retient la suite du même refroidissement : la fin partait avant elle, puis la mesure
+        // était refusée (« déjà terminé »).
+        const retenues = new Set<string>();
+        for (const a of readActions(store())) {
+          const suite = suiteDe(a);
+          if (a.error || (suite && retenues.has(suite))) continue;
+          let r: Awaited<ReturnType<typeof syncOfflineHaccpAction>>;
+          try {
+            r = await avecDelai(syncOfflineHaccpAction(a, new Date().toISOString()), HACCP_WAIT_MS);
+          } catch (e) {
+            if (envoiRedirige(e)) return;
+            coupe = true;
+            break;
+          }
+          if (r.other) notMine.push(a.id);
+          if (r.retry && suite) retenues.add(suite);
+          if (r.other || r.retry) continue;
+          writeActions(
+            store(),
+            readActions(store()).flatMap((x) => (x.id !== a.id ? [x] : r.ok ? [] : [{ ...x, error: r.message }])),
+          );
+          if (r.ok) sent++;
+          // Le nombre restant descend à vue pendant un long envoi.
+          setQueue(readActions(store()));
+        }
+        if (!onReadings) {
+          const t = await flushReadings();
+          sent += t.sent;
+          coupe ||= t.coupe;
+          notMine.push(...t.others);
+        }
+        setOthers(notMine);
+        cumul.current = { total: (cumul.current.suite ? cumul.current.total : 0) + sent, suite: coupe };
+        if (sent) {
+          setNote(
+            `${pluriel(cumul.current.total, "saisie faite sans réseau envoyée", "saisies faites sans réseau envoyées")}.`,
+          );
+          window.dispatchEvent(new Event(OFFLINE_SENT_EVENT));
+        }
+      } finally {
+        envoi.enCours = false;
+        setEnCours(false);
+        setQueue(readActions(store()));
+        setReadings(readQueue(store()));
+        reprise(coupe, sent, () => void envoyer());
+      }
+    },
+    [onReadings, reprise],
+  );
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- envoi des saisies gardées hors ligne dès l'ouverture (système externe : réseau)
     void flush();
@@ -281,7 +326,14 @@ export function HaccpOfflineSync({ attente = false }: { attente?: boolean }) {
     const visible = () => document.visibilityState === "visible" && on();
     document.addEventListener("visibilitychange", visible);
     const timer = window.setInterval(on, 60_000);
+    // Envoyé ou gardé depuis une autre page ouverte : le bandeau suit, au lieu d'annoncer des saisies déjà parties.
+    const ailleurs = () => {
+      setQueue(readActions(store()));
+      setReadings(readQueue(store()));
+    };
+    window.addEventListener("storage", ailleurs);
     return () => {
+      window.removeEventListener("storage", ailleurs);
       window.removeEventListener("online", on);
       window.removeEventListener(OFFLINE_CHANGED_EVENT, on);
       document.removeEventListener("visibilitychange", visible);
@@ -345,7 +397,7 @@ export function HaccpOfflineSync({ attente = false }: { attente?: boolean }) {
         {failed.length
           ? `Refusé : ${failed[0]!.label} (${failed[0]!.error})${failed.length > 1 ? `, et ${pluriel(failed.length - 1, "autre refus", "autres refus")}` : ""}`
           : pending > 0
-            ? `${pluriel(pending, "saisie gardée")} sur l'appareil : envoi dès le retour du réseau.`
+            ? `${pluriel(pending, "saisie gardée")} sur l'appareil : ${etatEnvoi(offline, enCours)}`
             : badTemps > 0
               ? `${pluriel(badTemps, "relevé refusé", "relevés refusés")} au retour du réseau.`
               : (note ??
@@ -362,7 +414,8 @@ export function HaccpOfflineSync({ attente = false }: { attente?: boolean }) {
           <button
             type="button"
             onClick={() => void flush()}
-            className="min-h-11 rounded-xl border border-border bg-surface px-3 font-semibold shadow-xs"
+            disabled={enCours}
+            className="min-h-11 rounded-xl border border-border bg-surface px-3 font-semibold shadow-xs disabled:opacity-60"
           >
             Envoyer
           </button>

@@ -34,6 +34,7 @@ import { requireEstablishment } from "@/lib/services/core/scope";
 import { generateHrDocument, type DocOptions } from "@/lib/services/team/hr-documents";
 import {
   activeMailConfig,
+  personalMailConfig,
   teamMailConfig,
   enqueueMail,
   mailLimitReached,
@@ -720,7 +721,7 @@ export async function sendSignatureCode(loc: Locator, meta: Meta, dbx: DB = defa
     throw new SignatureError("Trop de codes demandés : demandez un nouveau lien à votre responsable.");
   if (r.codeSentAt && Date.now() - r.codeSentAt.getTime() < 60_000)
     throw new SignatureError("Un code vient d'être envoyé : patientez une minute avant d'en demander un autre.");
-  const cfg = await teamMailConfig(r.organizationId, dbx);
+  const cfg = await personalMailConfig(r.organizationId, dbx);
   if (!cfg) throw new SignatureError("L'envoi d'e-mails est momentanément indisponible. Réessayez plus tard.");
   const code = String(randomInt(0, 1_000_000)).padStart(6, "0");
   await dbx.transaction(async (tx) => {
@@ -870,7 +871,8 @@ async function finalizeSignature(
   proof: "code" | "compte",
 ) {
   const signedAt = new Date();
-  const events = [...r.events, event("signature", meta)];
+  const signature = event("signature", meta);
+  const events = [...r.events, signature];
   const sealed = await sealSignedPdf(new Uint8Array(openFileData(r.documentPdf)), {
     requestId: r.id,
     title: r.title,
@@ -896,7 +898,8 @@ async function finalizeSignature(
         signedPdf: sealFileData(sealed),
         signedSha256: signedSha,
         codeHash: null,
-        events,
+        // Ajouté à la liste du moment : une lecture notée pendant le scellement du PDF n'est pas effacée (C12-056).
+        events: appendEvent(signature),
         drawnSignature: drawing ? Buffer.from(drawing) : null,
       })
       .where(and(eq(schema.signatureRequests.id, r.id), eq(schema.signatureRequests.status, "en_attente")))

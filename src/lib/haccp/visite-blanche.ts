@@ -65,7 +65,17 @@ export type VisiteInput = {
   productTempsInProgress: number;
   correctiveOpen: number;
   correctiveOldestDays: number | null;
-  pest: { contract: boolean; contractExpired: boolean; late: boolean; lastActivity: string | null };
+  pest: {
+    contract: boolean;
+    contractExpired: boolean;
+    late: boolean;
+    /** Au moins un passage au registre (24 mois). */
+    visited: boolean;
+    /** Une date de prochain passage est connue (fréquence et départ renseignés). */
+    scheduled: boolean;
+    /** Activité au dernier passage ; null si personne ne l'a renseignée. */
+    lastActivity: string | null;
+  };
   /** nonConform12m : analyses non conformes de l'année qu'aucune analyse conforme n'a suivies. */
   lab: { contract: boolean; late: boolean; nonConform12m: number };
 };
@@ -411,7 +421,30 @@ export function visiteBlanche(i: VisiteInput, q = ""): VisiteResult {
               href: `/haccp/nuisibles${q}`,
               cta: "Voir les passages",
             }
-          : null,
+          : // C01-159 : sans passage, ou sans constat, la visite blanche annonçait « Aucune activité ».
+            !i.pest.visited
+            ? {
+                id: "nuisibles-activite",
+                domain: "nuisibles",
+                severity: "mineur",
+                title: "Aucun passage du prestataire nuisibles au registre",
+                why: "L'inspecteur demande les bons de passage.",
+                todo: "Noter le dernier passage et joindre le bon.",
+                href: `/haccp/nuisibles${q}`,
+                cta: "Noter un passage",
+              }
+            : activity === null
+              ? {
+                  id: "nuisibles-activite",
+                  domain: "nuisibles",
+                  severity: "mineur",
+                  title: "Constat du dernier passage nuisibles non renseigné",
+                  why: "Sans constat, rien ne montre qu'il n'y a pas d'activité.",
+                  todo: "Faire signer le technicien sur son lien, ou joindre le bon de passage et noter l'activité.",
+                  href: `/haccp/nuisibles${q}`,
+                  cta: "Voir les passages",
+                }
+              : null,
       { id: "nuisibles-activite", domain: "nuisibles", title: "Aucune activité de nuisibles au dernier passage" },
     );
     check(
@@ -437,7 +470,18 @@ export function visiteBlanche(i: VisiteInput, q = ""): VisiteResult {
               href: `/haccp/nuisibles${q}`,
               cta: "Enregistrer un passage",
             }
-          : null,
+          : !i.pest.scheduled
+            ? {
+                id: "nuisibles-suivi",
+                domain: "nuisibles",
+                severity: "mineur",
+                title: "Fréquence des passages nuisibles non renseignée",
+                why: "Sans elle, un passage oublié ne se voit pas.",
+                todo: "Indiquer le nombre de passages par an et le début du contrat.",
+                href: `/haccp/nuisibles${q}`,
+                cta: "Compléter le contrat",
+              }
+            : null,
       { id: "nuisibles-suivi", domain: "nuisibles", title: "Passages du prestataire à jour" },
     );
   }
