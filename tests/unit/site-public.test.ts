@@ -5,6 +5,7 @@ import { APPS, COMING_SOON, FAQ, HOME_FAQ, IALTAIR, MODULES, ROLES, SECURITY, mo
 import { ALL_SITE_PATHS } from "@/lib/site/nav";
 import { formatEuros } from "@/lib/site/format";
 import { PHONE_TWINS, phoneVariant } from "@/lib/site/shots";
+import { GUIDES } from "@/lib/site/guides";
 import { PACKS } from "@/lib/modules/packs";
 import { fr, frDeep, frShown } from "@/lib/site/typo";
 import { legalOutline } from "@/components/legal/legal-page";
@@ -513,5 +514,17 @@ describe("site public : audit 360° (chantier 09)", () => {
     expect(f).toContain('aria-describedby="password-aide"');
     expect(f).toContain("Retour au site ALTAIR");
     expect(readFileSync("src/components/site/demo.tsx", "utf8")).toContain("grid grid-cols-3 gap-2");
+  });
+
+  it("solutions : chaque page montre une vraie capture, avec sa jumelle téléphone ; métiers sans doublon au téléphone", () => {
+    for (const g of GUIDES) {
+      expect(existsSync(`public${g.shot.src}`), g.slug).toBe(true);
+      expect(phoneVariant(g.shot.src), g.slug).toBeTruthy();
+      expect(g.shot.alt.length, g.slug).toBeGreaterThan(20);
+    }
+    // Sans script, la liste complète des métiers reste la seule lisible : elle n'est retirée que si le script tourne.
+    expect(readFileSync("src/app/decouvrir/site.css", "utf8")).toMatch(
+      /\(width < 40rem\) and \(scripting: enabled\) \{\s*\.st-metiers-liste/,
+    );
   });
 });
