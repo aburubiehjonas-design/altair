@@ -73,7 +73,7 @@ export function termsForPage(path: string, limit = 6): GlossaryTerm[] {
 /** Mots vides d'une question tapée comme on parle : « comment je fais pour ajouter un frigo ? ». */
 const EMPTY = new Set(
   searchKey(
-    "a ai au aujourd aux avec c ca ce ces cette chez comment d dan de demain depuis combien des do doi dois du elle en est hier et etre faire fai fait faut il ils j je l la le les leur m ma me mes mettre mon n ne nou nous on ou par pas plus pour pourquoi quand que quel quelle qui quoi s sa se samedi dimanche lundi mardi mercredi jeudi vendredi ses si soir son sont suis sui sur t te trop tu un une utiliser veut veux vou vous y",
+    "a ai altair au aujourd aux avec c ca ce ces cette chez comment d dan de demain depuis combien des do doi dois du elle en est hier et etre faire fai fait faut il ils j je l la le les leur m ma me mes mettre mis mon n ne nou nous on ou par pas plus pour pourquoi quand que quel quelle quelqu qui quoi s sa se samedi dimanche lundi mardi mercredi jeudi vendredi ses si soir son sont suis sui sur t te trop tu un une utiliser veut veux vou vous y",
   ).split(" "),
 );
 
@@ -96,6 +96,8 @@ const ALIASES = keyed({
   départ: "virer viré licencier licencié démissionner démissionne partir parti part",
   absence: "malade absent absente",
   loyer: "crédit leasing",
+  restaurant: "resto",
+  étiquette: "étiqueter",
   contrôleur: "inspecteur inspectrice sanitaire vétérinaire",
 });
 
@@ -140,6 +142,10 @@ export type HelpHits = {
 /** Demandes fréquentes qu'ALTAIR ne couvre pas : on le dit, au lieu de laisser chercher (contre-audit CA17-04). */
 const NOT_IN_ALTAIR: readonly { words: string; text: string }[] = [
   { words: "pourboire", text: "ALTAIR ne gère pas les pourboires. Voyez avec votre comptable comment les déclarer." },
+  {
+    words: "sms texto",
+    text: "ALTAIR n'envoie pas de SMS. Pour vos clients, utilisez l'e-mail ; pour l'équipe, les notifications.",
+  },
   { words: "langue anglais espagnol traduire traduction", text: "ALTAIR existe seulement en français pour l'instant." },
   {
     words: "ticket-restaurant titre-restaurant ticket-restaurant ticket-resto tickets-resto titres-restaurant",
@@ -153,7 +159,12 @@ const missingFor = (asked: string) =>
 export function searchHelp(raw: string, guides: readonly HelpGuide[], limit = 8): HelpHits {
   const all = searchKey(raw).split(" ").filter(Boolean);
   const useful = [...new Set(all.filter((x) => !EMPTY.has(x)))].slice(0, 20);
-  if (!useful.length || useful.join("").length < 2) return { guides: [], terms: [], missing: null };
+  if (useful.join("").length < 2) {
+    // « je dois combien ? » : que des petits mots, mais une expression connue d'un guide.
+    const said = ` ${all.join(" ")} `;
+    const known = guides.filter((g) => g.words.map(searchKey).some((p) => p.includes(" ") && said.includes(` ${p} `)));
+    return { guides: known.slice(0, limit), terms: [], missing: null };
+  }
   const solid = useful.filter((x) => !VERBS.has(x));
   const main = solid.length ? solid : useful;
   const verbs = solid.length ? useful.filter((x) => VERBS.has(x)) : [];
