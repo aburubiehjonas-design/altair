@@ -1,6 +1,6 @@
 # Feuille de route
 
-**24/12/2026 (v0.962)** : Google : une lecture arrêtée est signalée sur les pages, chiffres datés de leur vrai jour, équipements non touchés jamais renvoyés.
+**24/12/2026 (v0.978)** : Google : une lecture arrêtée est signalée sur les pages, chiffres datés de leur vrai jour, équipements non touchés jamais renvoyés.
 **24/12/2026 (v0.955)** : Achats (audit 360°, tours 2 et 3) : tableaux lisibles au téléphone sans glisser, historique des prix par 30 avec recherche, comparatif entier sur tablette ; commandes groupées, transferts, pertes et brouillons sans erreur de quantité ni de référence.
 **24/12/2026 (v0.951)** : HACCP, audit 360°, lot 2 : un « Non » dans une liste de contrôle ouvre un écart suivi (migration 0313).
 **24/12/2026 (v0.942)** : HACCP, audit 360° : plus de fausse alerte « relevés incomplets », écarts ouverts à tort clos d'un geste.
