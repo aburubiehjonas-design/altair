@@ -198,6 +198,7 @@ export default async function HaccpHoursPage({
                     <ActionForm
                       action={removeClosureAction}
                       submit="Retirer"
+                      confirm="Retirer cette fermeture ? Les contrôles HACCP de ces jours seront de nouveau attendus."
                       buttonClass={buttonClass("ghost", "sm")}
                       hidden={{ establishmentId: est.id, from: c.from }}
                     />

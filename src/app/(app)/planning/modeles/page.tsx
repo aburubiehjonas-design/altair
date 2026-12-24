@@ -102,7 +102,7 @@ export default async function ShiftTemplatesPage({
                         >
                           Modifier
                         </Link>
-                        <DeleteTemplateButton c={c} id={t.id} />
+                        <DeleteTemplateButton c={c} id={t.id} name={t.name} />
                       </span>
                     )}
                   </div>
