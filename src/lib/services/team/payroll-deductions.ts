@@ -372,7 +372,16 @@ export async function endDeduction(ctx: AccessContext, id: string, lastMonth: st
   });
 }
 
-export async function deleteDeduction(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
+/**
+ * Supprime une ligne saisie par erreur ou un acompte finalement non remis. `unpaidOnly` : la personne a confirmé « il n'a
+ * pas été versé » ; si un collègue a noté le versement entre-temps, rien n'est effacé (C02-123).
+ */
+export async function deleteDeduction(
+  ctx: AccessContext,
+  id: string,
+  dbx: DB = defaultDb,
+  { unpaidOnly = false }: { unpaidOnly?: boolean } = {},
+) {
   assertPermission(ctx, "team.sensitive");
   if (!isUuid(id)) throw new PayrollDeductionError("Ligne introuvable.", { code: "introuvable" });
   const T = schema.payrollDeductions;
@@ -384,7 +393,16 @@ export async function deleteDeduction(ctx: AccessContext, id: string, dbx: DB = 
   await requireEstablishment(ctx, r.establishmentId, dbx);
   if (r.status === "accepte") await assertMonthsOpen(dbx, r);
   await dbx.transaction(async (tx) => {
-    await tx.delete(T).where(eq(T.id, id));
+    const [gone] = await tx
+      .delete(T)
+      .where(and(eq(T.id, id), unpaidOnly ? isNull(T.paidOn) : undefined))
+      .returning({ id: T.id });
+    if (!gone)
+      throw new PayrollDeductionError(
+        unpaidOnly
+          ? "Cet acompte a été noté versé ou supprimé entre-temps : rechargez la page."
+          : "Cette ligne a déjà été supprimée.",
+      );
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
       userId: ctx.userId,
@@ -394,6 +412,21 @@ export async function deleteDeduction(ctx: AccessContext, id: string, dbx: DB = 
       establishmentId: r.establishmentId,
       before: r,
     });
+    // Le salarié avait reçu « Demande d'acompte acceptée » : il apprend aussi que l'acompte est annulé.
+    if (r.kind !== "acompte" || r.status !== "accepte" || !r.requestedByEmployee) return;
+    const [e] = await tx
+      .select({ userId: schema.employees.userId })
+      .from(schema.employees)
+      .where(eq(schema.employees.id, r.employeeId));
+    if (e?.userId)
+      await dispatchNotification(tx, ctx.organizationId, [e.userId], {
+        category: "absences",
+        kind: "acompte_reponse",
+        title: "Acompte annulé",
+        body: `${fmtAmount(r.amount)} sur ${r.monthFrom.slice(5)}/${r.monthFrom.slice(0, 4)} : il ne sera pas déduit de votre paie`,
+        href: "/mon-planning/acompte",
+        email: false,
+      });
   });
 }
 

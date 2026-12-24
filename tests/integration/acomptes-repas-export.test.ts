@@ -20,6 +20,7 @@ import {
   decideAdvance,
   deleteDeduction,
   listDeductions,
+  markAdvancePaid,
   monthDeductions,
   myAdvances,
   requestAdvance,
@@ -98,6 +99,30 @@ describe("acomptes et saisies sur salaire", () => {
       .from(schema.auditLog)
       .where(and(eq(schema.auditLog.organizationId, A.org.id), eq(schema.auditLog.action, "payroll.acompte.accept")));
     expect(log).toHaveLength(1);
+  });
+
+  it("acompte accordé puis supprimé : jamais s'il vient d'être versé, et le salarié est prévenu (C02-123)", async () => {
+    const annonces = () =>
+      db
+        .select({ title: schema.notifications.title, body: schema.notifications.body })
+        .from(schema.notifications)
+        .where(and(eq(schema.notifications.userId, linaCtx.userId), eq(schema.notifications.title, "Acompte annulé")));
+    const r = await requestAdvance(linaCtx, { month: "2027-01", amount: "120" });
+    await decideAdvance(A.ctx, r.id, true);
+    // Un collègue note le versement pendant que l'autre page affiche encore « à verser ».
+    await markAdvancePaid(A.ctx, r.id, "2027-01-10");
+    await expect(deleteDeduction(A.ctx, r.id, db, { unpaidOnly: true })).rejects.toThrow(/noté versé/);
+    expect((await myAdvances(linaCtx)).some((a) => a.id === r.id)).toBe(true);
+    expect(await annonces()).toEqual([]);
+    await markAdvancePaid(A.ctx, r.id, null);
+    await deleteDeduction(A.ctx, r.id, db, { unpaidOnly: true });
+    expect((await myAdvances(linaCtx)).some((a) => a.id === r.id)).toBe(false);
+    expect(await annonces()).toEqual([
+      {
+        title: "Acompte annulé",
+        body: "120 € sur 01/2027 : il ne sera pas déduit de votre paie",
+      },
+    ]);
   });
 
   it("saisie sur salaire sur une période, totaux du mois au centime", async () => {
