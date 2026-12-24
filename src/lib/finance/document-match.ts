@@ -137,6 +137,42 @@ export function labelSimilarity(a: string, b: string): number {
   return (common / Math.min(x.size, y.size)) * (common / Math.max(x.size, y.size)) ** 0.25;
 }
 
+/**
+ * Même ressemblance que `labelSimilarity`, pour comparer beaucoup de libellés à une grande liste : les mots de la liste sont
+ * préparés une fois, et seuls les libellés qui partagent un mot sont notés. À note égale, le premier de la liste l'emporte.
+ */
+export function labelMatcher<T extends { name: string }>(items: readonly T[]) {
+  const sizes = items.map((i) => tokens(i.name).size);
+  const same = new Map<string, number>(),
+    byToken = new Map<string, number[]>();
+  items.forEach((it, i) => {
+    const n = normalizeLabel(it.name);
+    if (n && !same.has(n)) same.set(n, i);
+    for (const t of tokens(it.name)) {
+      const list = byToken.get(t);
+      if (list) list.push(i);
+      else byToken.set(t, [i]);
+    }
+  });
+  return (name: string): { item: T; score: number } | null => {
+    const twin = same.get(normalizeLabel(name));
+    if (twin !== undefined) return { item: items[twin]!, score: 1 };
+    const wanted = tokens(name),
+      common = new Map<number, number>();
+    for (const t of wanted) for (const i of byToken.get(t) ?? []) common.set(i, (common.get(i) ?? 0) + 1);
+    let best = -1,
+      score = 0;
+    for (const [i, c] of common) {
+      const s = (c / Math.min(sizes[i]!, wanted.size)) * (c / Math.max(sizes[i]!, wanted.size)) ** 0.25;
+      if (s > score || (s === score && i < best)) {
+        score = s;
+        best = i;
+      }
+    }
+    return best < 0 ? null : { item: items[best]!, score };
+  };
+}
+
 export const MATCH_THRESHOLD = 0.6;
 
 function score(e: ExpectedLine, d: DocumentLine): number {

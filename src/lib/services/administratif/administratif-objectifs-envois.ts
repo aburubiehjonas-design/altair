@@ -4,12 +4,20 @@
  * le plan du mois qui commence. L'envoi attend les ventes du dernier jour jusqu'au lendemain, et ne part jamais sans vente.
  * Chaque membre reçoit ce que ses droits du moment lui montrent (sans « finance.view » : la version équipe, sans salaires).
  */
-import { and, eq, isNull, or, sql } from "drizzle-orm";
+import { and, asc, between, eq, isNull, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { addDays } from "@/lib/finance";
-import { WEEKDAYS, ofMonth, shiftMonth, weekLabel } from "@/lib/administratif/objectives";
+import {
+  HISTORY_DAYS,
+  WEEKDAYS,
+  isoWeekday,
+  ofMonth,
+  shiftMonth,
+  weekLabel,
+  weekdayProfile,
+} from "@/lib/administratif/objectives";
 import { planPdf, reviewPdf, weekPdf } from "@/lib/administratif/objective-pdf";
 import { mondayOf } from "@/lib/team/planning";
 import { loadGuide } from "@/lib/services/administratif/administratif-ventes";
@@ -300,20 +308,27 @@ export async function runObjectiveSendings(
         : []),
     ]) {
       const last = addDays(p.start, -1);
-      const [s] = await dbx
-        .select({ d: sql<string | null>`max(${S.businessDate})::text` })
+      const recent = await dbx
+        .select({ date: S.businessDate, ttc: sql<string>`sum(${S.amountTtc})::text` })
         .from(S)
         .where(
           and(
             eq(S.organizationId, t.organizationId),
             eq(S.establishmentId, t.establishmentId),
-            sql`${S.businessDate} BETWEEN ${p.from} AND ${last}`,
+            between(S.businessDate, addDays(last, 1 - HISTORY_DAYS), last),
           ),
-        );
+        )
+        .groupBy(S.businessDate)
+        .orderBy(asc(S.businessDate));
+      const sold = recent.filter((r) => r.date >= p.from).at(-1)?.date;
+      // Fermé d'habitude le dernier jour (le dimanche) : ses ventes n'arriveront jamais, on n'attend que le dernier jour ouvert.
+      const usual = weekdayProfile(recent).average;
+      let expected = last;
+      while (expected > p.from && usual[isoWeekday(expected) - 1] === null) expected = addDays(expected, -1);
       // Les ventes du dernier jour manquent encore : on attend le lendemain matin, puis on envoie avec la date des ventes.
       const nextDay = addDays(p.start, 1);
       const late = today > nextDay || (today === nextDay && hhmm >= SEND_AT);
-      if (s?.d !== last && !late) continue;
+      if ((!sold || sold < expected) && !late) continue;
       // La période est réservée avant l'envoi : deux passages du planificateur n'envoient jamais deux fois.
       const claimed = await dbx
         .update(T)
@@ -329,7 +344,7 @@ export async function runObjectiveSendings(
         .returning({ id: T.establishmentId });
       if (!claimed.length) continue;
       const cfg = isDemo ? null : await activeMailConfig(t.organizationId, dbx);
-      const kinds = s?.d ? p.kinds : p.kinds.filter((k) => k === "plan");
+      const kinds = sold ? p.kinds : p.kinds.filter((k) => k === "plan");
       if (!cfg || !kinds.length) {
         skipped++;
         continue;

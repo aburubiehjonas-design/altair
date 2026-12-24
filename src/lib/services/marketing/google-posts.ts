@@ -35,7 +35,15 @@ import {
   type LocalPostInput,
   type LocalPostTopic,
 } from "@/lib/google/business";
-import { AUTOPUBLISH_CONFIRMATION, MAX_ATTEMPTS, inPublishHours, parisHourOf, retryAt } from "@/lib/google/publishing";
+import {
+  AUTOPUBLISH_CONFIRMATION,
+  MAX_ATTEMPTS,
+  PUBLISH_HOURS,
+  inPublishHours,
+  parisHourOf,
+  retryAt,
+} from "@/lib/google/publishing";
+import { isGone } from "@/lib/google/moderation";
 import {
   CTA_LABELS,
   EDITABLE,
@@ -106,7 +114,15 @@ export const AWAITING_API =
 
 /* ──────────────── Réglages ──────────────── */
 
-const hhmm = z.string().trim().refine(isHHMM, "Heure invalide (HH:MM).");
+const hhmm = z
+  .string()
+  .trim()
+  .refine(isHHMM, "Heure invalide (HH:MM).")
+  // Hors de cette plage, l'actualité du jour attendrait le lendemain et expirerait sans jamais partir.
+  .refine(
+    (v) => !isHHMM(v) || (Number(v.slice(0, 2)) >= PUBLISH_HOURS.from && Number(v.slice(0, 2)) < PUBLISH_HOURS.to),
+    "Les actualités partent entre 8 h et 22 h : choisissez une heure dans cette plage.",
+  );
 const bool = z
   .union([z.boolean(), z.literal("on"), z.literal("")])
   .optional()
@@ -1010,7 +1026,10 @@ export async function removeFromGoogle(
     throw new GooglePostError("Organisation de démonstration : rien n'est envoyé à Google.");
   try {
     const token = await accessToken(ctx.organizationId, dbx, f, now);
-    await deleteLocalPost(token, p.googleName, f);
+    // Déjà supprimée directement sur Google (404) : elle est bien retirée.
+    await deleteLocalPost(token, p.googleName, f).catch((e) => {
+      if (!isGone(e)) throw e;
+    });
   } catch (e) {
     await writeAudit(dbx, {
       organizationId: ctx.organizationId,
@@ -1053,7 +1072,7 @@ export async function regenerateSuggestion(ctx: AccessContext, id: string, now =
   const d = await suggest(ctx.organizationId, facts, info, st, words, [p.summary], now, dbx);
   const bad = findForbiddenWords(d.summary, words);
   await dbx.transaction(async (tx) => {
-    await tx
+    const [change] = await tx
       .update(P)
       .set({
         summary: d.summary,
@@ -1069,7 +1088,20 @@ export async function regenerateSuggestion(ctx: AccessContext, id: string, now =
           : p.aiCostUsd,
         updatedAt: now,
       })
-      .where(and(eq(P.id, p.id), eq(P.organizationId, ctx.organizationId)));
+      .where(
+        and(
+          eq(P.id, p.id),
+          eq(P.organizationId, ctx.organizationId),
+          inArray(P.status, ["brouillon", "bloque"]),
+          eq(P.summary, p.summary),
+        ),
+      )
+      .returning({ id: P.id });
+    // Validée, publiée ou réécrite pendant la préparation du nouveau texte (C12-018) : ce qui a été relu ne bouge pas.
+    if (!change)
+      throw new GooglePostError(
+        "Cette actualité a changé entre-temps : rechargez la page avant de demander un autre texte.",
+      );
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
       userId: ctx.userId,

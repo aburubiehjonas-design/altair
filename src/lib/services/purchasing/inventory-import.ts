@@ -5,12 +5,12 @@
  * 2. Application : la personne corrige les rapprochements, choisit de créer les produits absents, puis ALTAIR crée un
  *    inventaire en BROUILLON. Il se relit et se valide comme un comptage normal ; validé, il est figé (triggers).
  */
-import { and, eq, isNull } from "drizzle-orm";
+import { and, eq, isNotNull, isNull } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { D } from "@/lib/finance";
-import { labelSimilarity, normalizeLabel, toStock, MATCH_THRESHOLD } from "@/lib/finance/document-match";
+import { labelMatcher, normalizeLabel, toStock, MATCH_THRESHOLD } from "@/lib/finance/document-match";
 import type { InventoryFileRow } from "@/lib/imports/inventory-file";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
@@ -131,6 +131,8 @@ export function matchInventoryRows(rows: readonly InventoryFileRow[], items: rea
     byName.set(normalizeLabel(it.name), it);
   }
   const seen = new Set<string>();
+  // 3 000 lignes × 1 000 produits comparés un à un bloquaient le serveur une douzaine de secondes, pour tout le monde.
+  const closest = labelMatcher(items);
   return rows.map((r) => {
     const label = r.name ?? r.ref ?? "";
     let it: Item | null = null,
@@ -147,18 +149,12 @@ export function matchInventoryRows(rows: readonly InventoryFileRow[], items: rea
       it = byName.get(normalizeLabel(r.name))!;
       matchedBy = "libelle";
     } else if (r.name) {
-      let best = 0;
-      for (const x of items) {
-        const s = labelSimilarity(x.name, r.name);
-        if (s > best) {
-          best = s;
-          it = x;
-        }
-      }
-      if (best >= MATCH_THRESHOLD) {
+      const best = closest(r.name);
+      if (best && best.score >= MATCH_THRESHOLD) {
+        it = best.item;
         matchedBy = "ressemblance";
-        score = Math.round(best * 100) / 100;
-      } else it = null;
+        score = Math.round(best.score * 100) / 100;
+      }
     }
     const base = {
       line: r.line,
@@ -199,8 +195,6 @@ export function matchInventoryRows(rows: readonly InventoryFileRow[], items: rea
       };
     }
     const conv = toStock({ unit: it.unit, packSize: it.packSize }, new D(r.quantity), r.unit);
-    const dup = seen.has(it.id);
-    seen.add(it.id);
     if (conv.q === null)
       return {
         ...base,
@@ -211,6 +205,8 @@ export function matchInventoryRows(rows: readonly InventoryFileRow[], items: rea
         status: "unite_incompatible" as const,
         note: conv.why,
       };
+    const dup = seen.has(it.id);
+    seen.add(it.id);
     const converted = !conv.q.eq(r.quantity);
     return {
       ...base,
@@ -296,6 +292,15 @@ export async function applyInventoryImport(ctx: AccessContext, input: ApplyImpor
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(new Date());
   if (data.countDate > today) throw new InventoryImportError("La date de l'inventaire ne peut pas être dans le futur.");
   const known = new Map((await activeItems(ctx, dbx)).map((i) => [normalizeLabel(i.name) + "|" + i.unit, i.id]));
+  const I = schema.purchaseItems;
+  const archived = new Set(
+    (
+      await dbx
+        .select({ name: I.name, unit: I.unit })
+        .from(I)
+        .where(and(eq(I.organizationId, ctx.organizationId), isNotNull(I.archivedAt)))
+    ).map((i) => normalizeLabel(i.name) + "|" + i.unit),
+  );
   return dbx.transaction(async (tx) => {
     const t = tx;
     let created = 0;
@@ -310,6 +315,10 @@ export async function applyInventoryImport(ctx: AccessContext, input: ApplyImpor
         else {
           const unit = stockUnitOf(l.create.unit);
           if (!unit) throw new InventoryImportError(`« ${l.create.name} » : unité « ${l.create.unit} » inconnue.`);
+          if (archived.has(normalizeLabel(l.create.name) + "|" + unit))
+            throw new InventoryImportError(
+              `« ${l.create.name} » (${unit}) existe déjà dans vos produits archivés : restaurez-le, ou décochez cette ligne.`,
+            );
           itemId = (
             await createProduct(
               ctx,

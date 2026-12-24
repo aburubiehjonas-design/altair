@@ -29,6 +29,7 @@ import {
   type RegisterKind,
 } from "@/lib/admin/registers";
 import { writeAudit } from "@/lib/services/core/audit";
+import { unSeulGeste } from "@/lib/services/core/double-geste";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { DomainError } from "@/lib/errors";
 import { isCalendarDay } from "@/lib/format/date-heure";
@@ -226,7 +227,9 @@ const CONTROL_BY_CHECKLIST = new Map(
 /**
  * Contrôles remplis tout seuls depuis Documents : chaque rapport daté (date d'émission) d'une ligne « Sécurité et
  * contrôles », de la dératisation, des analyses ou de la catégorie « Contrôles réglementaires » devient une ligne du
- * registre (une seule fois par document, versions remplacées comprises). Renvoie le nombre de lignes créées.
+ * registre. Le rapport de l'année suivante remplace le fichier du même document : il ajoute une ligne et garde l'ancienne.
+ * Une date ou un organisme corrigé dans Documents corrige la ligne. Une ligne annulée ne revient que si la date change.
+ * Renvoie le nombre de lignes créées ou corrigées.
  */
 export async function syncControlsFromDocuments(
   ctx: AccessContext,
@@ -245,6 +248,7 @@ export async function syncControlsFromDocuments(
       party: bd.party,
       issuedOn: bd.issuedOn,
       expiresOn: bd.expiresOn,
+      fileVersion: bd.fileVersion,
     })
     .from(bd)
     .where(
@@ -257,56 +261,109 @@ export async function syncControlsFromDocuments(
     );
   if (!docs.length) return 0;
   const r = schema.registerEntries;
-  const known = new Set(
-    (
-      await dbx
-        .select({ ref: r.sourceRef })
-        .from(r)
-        .where(and(eq(r.organizationId, ctx.organizationId), eq(r.kind, "controle"), eq(r.source, "document")))
-    ).map((x) => x.ref),
-  );
   // Le registre d'accessibilité n'est pas un contrôle daté : il reste dans Documents.
-  const todo = docs.filter(
-    (d) => !known.has(d.id) && d.checklistCode !== "accessibilite" && d.checklistCode !== "registre_securite",
-  );
-  if (!todo.length) return 0;
-  return dbx.transaction(async (tx) => {
-    let n = 0;
-    for (const d of todo) {
+  const wanted = docs
+    .filter((d) => d.checklistCode !== "accessibilite" && d.checklistCode !== "registre_securite")
+    .map((d) => {
       const topic = (d.checklistCode && CONTROL_BY_CHECKLIST.get(d.checklistCode)) || "autre";
       const performedOn = d.issuedOn!;
-      const nextDueOn =
-        d.expiresOn && d.expiresOn >= performedOn ? d.expiresOn : proposedNextDue("controle", topic, performedOn);
-      const ins = await tx
-        .insert(schema.registerEntries)
-        .values({
-          organizationId: ctx.organizationId,
-          establishmentId,
-          kind: "controle",
+      return {
+        documentId: d.id,
+        version: d.fileVersion ?? 1,
+        line: {
           topic,
           title: topic === "autre" ? d.title : topicOf("controle", topic)!.label,
           organism: d.party,
           performedOn,
-          nextDueOn,
-          documentId: d.id,
+          nextDueOn:
+            d.expiresOn && d.expiresOn >= performedOn ? d.expiresOn : proposedNextDue("controle", topic, performedOn),
+        },
+      };
+    });
+  const read = async (tx: Pick<DB, "select">) => {
+    const rows = await tx
+      .select({
+        id: r.id,
+        ref: r.sourceRef,
+        topic: r.topic,
+        title: r.title,
+        organism: r.organism,
+        performedOn: r.performedOn,
+        nextDueOn: r.nextDueOn,
+        cancelledAt: r.cancelledAt,
+      })
+      .from(r)
+      .where(
+        and(
+          eq(r.organizationId, ctx.organizationId),
+          eq(r.kind, "controle"),
+          eq(r.source, "document"),
+          isNotNull(r.sourceRef),
+        ),
+      )
+      .orderBy(desc(r.performedOn), desc(r.createdAt));
+    // Référence : « document », puis « document#version du fichier#date » pour chaque ligne suivante du même document.
+    const byDocument = new Map<string, ((typeof rows)[number] & { version: number })[]>();
+    for (const x of rows) {
+      const [id, version] = x.ref!.split("#") as [string, string | undefined];
+      const l = byDocument.get(id) ?? [];
+      l.push({ ...x, version: Number(version ?? 1) });
+      byDocument.set(id, l);
+    }
+    return wanted.flatMap((w) => {
+      const { line } = w;
+      const lines = byDocument.get(w.documentId) ?? [];
+      if (!lines.length) return { ...w, ref: w.documentId, fix: null };
+      const same = lines.find((x) => x.performedOn === line.performedOn);
+      if (same) {
+        const changed = (Object.keys(line) as (keyof typeof line)[]).some((k) => same[k] !== line[k]);
+        return changed && !same.cancelledAt ? { ...w, ref: null, fix: same } : [];
+      }
+      const last = lines.find((x) => !x.cancelledAt);
+      const renewed = !last || (w.version > last.version && line.performedOn > last.performedOn);
+      return renewed
+        ? { ...w, ref: `${w.documentId}#${w.version}#${line.performedOn}`, fix: null }
+        : { ...w, ref: null, fix: last };
+    });
+  };
+  if (!(await read(dbx)).length) return 0;
+  return dbx.transaction(async (tx) => {
+    // Deux pages ouvertes en même temps : la seconde relit après la première.
+    await unSeulGeste(tx, `registre-documents:${establishmentId}`);
+    let created = 0;
+    const fixed: { id: string; before: string; after: string }[] = [];
+    for (const { documentId, line, ref, fix } of await read(tx)) {
+      if (fix) {
+        await tx.update(r).set(line).where(eq(r.id, fix.id));
+        fixed.push({ id: fix.id, before: fix.performedOn, after: line.performedOn });
+        continue;
+      }
+      const ins = await tx
+        .insert(r)
+        .values({
+          ...line,
+          organizationId: ctx.organizationId,
+          establishmentId,
+          kind: "controle",
+          documentId,
           source: "document",
-          sourceRef: d.id,
+          sourceRef: ref,
           createdBy: ctx.userId,
         })
         .onConflictDoNothing()
-        .returning({ id: schema.registerEntries.id });
-      n += ins.length;
+        .returning({ id: r.id });
+      created += ins.length;
     }
-    if (n)
+    if (created || fixed.length)
       await writeAudit(tx, {
         organizationId: ctx.organizationId,
         userId: ctx.userId,
         action: "register.sync_documents",
         entityType: "establishment",
         entityId: establishmentId,
-        after: { created: n },
+        after: { created, ...(fixed.length ? { fixed } : {}) },
       });
-    return n;
+    return created + fixed.length;
   });
 }
 
@@ -356,6 +413,7 @@ export async function listRegister(
       documentId: r.documentId,
       documentTitle: bd.title,
       documentSensitivity: bd.sensitivity,
+      documentFile: sql<boolean>`${bd.fileName} IS NOT NULL`,
       by: creator.displayName,
     })
     .from(r)

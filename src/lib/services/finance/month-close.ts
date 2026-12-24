@@ -343,13 +343,16 @@ async function buildVariables(ctx: AccessContext, establishmentId: string, month
     const r = payroll.get(id);
     const own = byEmp(id);
     const mv = movements(own, first, last);
-    const d = ded.get(id);
+    const current = own.filter((c) => c.startDate <= last && (!c.endDate || c.endDate >= first)).at(-1) ?? null;
+    // Une saisie « jusqu'à nouvel ordre » s'arrête avec le contrat : sans salaire, rien à retenir (C02-034).
+    const left = own.length > 0 && !current && !r;
+    const due = ded.get(id);
+    const d = due && left ? { ...due, saisie: 0n } : due;
     const myBonuses = bonuses.filter((b) => b.employeeId === id);
     const myTransport = transports.filter((t) => t.employeeId === id);
     const myHealth = health.filter((h) => h.employeeId === id).at(-1);
     const myPass = passText.get(id);
     const hasMoney = Boolean(d?.acompte || d?.saisie || myBonuses.length || myPass?.text);
-    const current = own.filter((c) => c.startDate <= last && (!c.endDate || c.endDate >= first)).at(-1) ?? null;
     // Un salarié apparaît s'il a des heures ou absences, un mouvement, un montant à verser, ou un contrat en cours dans le
     // mois (audit RH 21/12, RH-04 : un salarié sous contrat sans aucune heure ni absence est payé quand même ; il garde sa
     // ligne et il est signalé, au lieu de disparaître du fichier).

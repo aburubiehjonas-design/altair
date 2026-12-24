@@ -674,8 +674,6 @@ export async function applyPendingPriceLines(
   if (!r.supplierId)
     throw new PriceListInboxError("Fournisseur inconnu : importez cette mercuriale depuis la fiche du fournisseur.");
   const pick = new Set(lines);
-  const chosen = r.pending.filter((p) => pick.has(p.line) && p.itemId && p.newPrice);
-  if (!chosen.length) throw new PriceListInboxError("Aucune ligne applicable cochée.");
   // Prix datés du jour de réception, pas du jour de la vérification : une mercuriale vérifiée en retard ne remplace pas une plus
   // récente (C03-028). En-tête de l'e-mail lu sans isolation (table de la plateforme), à partir du résultat de ce compte.
   const [mail] = await withoutTenant(() =>
@@ -685,25 +683,34 @@ export async function applyPendingPriceLines(
       .where(eq(schema.priceListMails.id, r.mailId)),
   );
   const now = new Date();
-  const res = await applyPriceList(
-    ctx,
-    r.supplierId,
-    {
-      fileName: "Mercuriale reçue par e-mail (vérifiée)",
-      effectiveDate: todayParis(mail && mail.receivedAt < now ? mail.receivedAt : now),
-      basis: "unit",
-      lines: chosen.map((p) => ({ itemId: p.itemId!, priceHt: p.newPrice!, ref: p.ref })),
-    },
-    dbx,
-  );
-  const left = r.pending.filter((p) => !chosen.includes(p));
-  await dbx.transaction(async (tx) => {
+  const supplierId = r.supplierId;
+  return dbx.transaction(async (tx) => {
+    // Liste relue en la tenant (C12-018) : deux personnes qui la vérifient ne remettent pas les lignes de l'autre.
+    const [encore] = await tx
+      .select()
+      .from(schema.priceListMailResults)
+      .where(eq(schema.priceListMailResults.id, r.id))
+      .for("update");
+    const chosen = (encore?.pending ?? []).filter((p) => pick.has(p.line) && p.itemId && p.newPrice);
+    if (!encore || !chosen.length) throw new PriceListInboxError("Aucune ligne applicable cochée.");
+    const res = await applyPriceList(
+      ctx,
+      supplierId,
+      {
+        fileName: "Mercuriale reçue par e-mail (vérifiée)",
+        effectiveDate: todayParis(mail && mail.receivedAt < now ? mail.receivedAt : now),
+        basis: "unit",
+        lines: chosen.map((p) => ({ itemId: p.itemId!, priceHt: p.newPrice!, ref: p.ref })),
+      },
+      tx as unknown as DB,
+    );
+    const left = encore.pending.filter((p) => !chosen.includes(p));
     await tx
       .update(schema.priceListMailResults)
       .set({
         pending: left,
-        applied: r.applied + res.applied,
-        increases: r.increases + res.increases,
+        applied: encore.applied + res.applied,
+        increases: encore.increases + res.increases,
         status: left.length ? "a_verifier" : "appliquee",
         reviewedAt: left.length ? null : new Date(),
       })
@@ -716,8 +723,8 @@ export async function applyPendingPriceLines(
       entityId: r.supplierId,
       after: { resultId: r.id, applied: res.applied, left: left.length },
     });
+    return { applied: res.applied, left: left.length, outdated: res.outdated };
   });
-  return { applied: res.applied, left: left.length, outdated: res.outdated };
 }
 
 /** Lignes restantes laissées de côté (rien n'est appliqué) : la mercuriale ne s'affiche plus comme à vérifier. */

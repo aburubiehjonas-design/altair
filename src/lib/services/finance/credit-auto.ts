@@ -215,7 +215,8 @@ export async function remindCreditRequest(
   const cfg = await teamMailConfig(ctx.organizationId, dbx); // AC-06 : boîte ALTAIR en secours, comme les commandes
   if (!cfg) return { emailed: false, reason: "sans_boite" };
   const mail = creditRequestEmailText(r, orgName);
-  const since = (r.req.lastRemindedAt ?? r.req.sentAt ?? r.req.createdAt).toLocaleDateString("fr-FR", {
+  // Date de la demande elle-même : la deuxième relance citait la date de la première (C19-044).
+  const since = (r.req.sentAt ?? r.req.createdAt).toLocaleDateString("fr-FR", {
     timeZone: "Europe/Paris",
   });
   // Avoir partiel reçu (audit Achats du 20/12/2026, AV-03) : la relance réclame le reste, avec les avoirs déjà reçus.

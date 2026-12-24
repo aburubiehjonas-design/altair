@@ -29,9 +29,13 @@ describe("quantités et unités accordées (C03-045)", () => {
 });
 
 describe("listes longues par page (C03-022)", () => {
-  it.each(["achats/prix/page.tsx", "stocks/page.tsx", "stocks/rotation/page.tsx"])("%s : 30 lignes par page", (f) => {
+  it.each([
+    ["achats/prix/page.tsx", 20],
+    ["stocks/page.tsx", 30],
+    ["stocks/rotation/page.tsx", 30],
+  ])("%s : %i lignes par page", (f, n) => {
     const s = readFileSync(join(ROOT, f), "utf8");
-    expect(s).toContain("const PAGE = 30;");
+    expect(s).toContain(`const PAGE = ${n};`);
     expect(s).toContain("<Pager");
   });
 });

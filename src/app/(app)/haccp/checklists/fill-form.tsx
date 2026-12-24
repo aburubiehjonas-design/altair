@@ -1,15 +1,24 @@
 "use client";
 import { shrinkInputPhoto } from "@/lib/web/shrink-photo";
-import { useState } from "react";
+import { useRef, useState, useSyncExternalStore } from "react";
 import { Camera } from "lucide-react";
 import { submitChecklistAction } from "../actions";
 import { Alert } from "@/components/ui/primitives";
 import type { FormState } from "@/components/ui/action-form";
 import { useKeptSubmit } from "@/components/ui/kept-submit";
 import { correctiveTextProblem } from "@/lib/haccp/corrective-text";
+import {
+  checklistDraftFromForm,
+  checklistDraftKey,
+  readChecklistDraft,
+  type ChecklistDraft,
+} from "@/lib/haccp/checklist-draft";
+import { readStored, writeStored } from "@/lib/react/use-stored";
+import { heureParis } from "@/lib/format/heure-paris";
+import { pluriel } from "@/lib/format/pluriel";
 import { checklistFromForm } from "@/lib/haccp/offline-actions";
 import { TECHNICAL_FAILURE, haccpWait, isOffline, keepOffline, useEnvoiGarde, useOfflineSent } from "../offline-sync";
-import { MESSAGE_COUPURE, avecDelai, estCoupureReseau, sansCoupure } from "@/lib/web/coupure-reseau";
+import { MESSAGE_COUPURE, avecDelai, estCoupureReseau, isRedirect, sansCoupure } from "@/lib/web/coupure-reseau";
 
 const idle: FormState = { status: "idle", message: null };
 type A = "oui" | "non" | "na";
@@ -19,24 +28,70 @@ const OPTIONS: { v: A; label: string; on: string }[] = [
   { v: "na", label: "Non évalué", on: "border-border-strong bg-surface-3 text-fg" },
 ];
 
-/** Remplissage d'une liste de contrôle au doigt : trois gros boutons par point, commentaire obligatoire sur « Non ». */
-export function ChecklistFillForm({
-  templateId,
-  items,
-  photoItems = [],
-  establishmentId = "",
-  name = "Liste de contrôle",
-}: {
+type Props = {
   templateId: string;
   items: string[];
   photoItems?: number[];
   establishmentId?: string;
   name?: string;
-}) {
+};
+const never = () => () => {};
+
+/** Lit sur l'appareil une liste interrompue (tour 11), puis affiche le formulaire. */
+export function ChecklistFillForm(p: Props) {
+  const ready = useSyncExternalStore(
+    never,
+    () => true,
+    () => false,
+  );
+  return <FillForm key={`${ready}`} {...p} ready={ready} />;
+}
+
+/** Remplissage d'une liste de contrôle au doigt : trois gros boutons par point, commentaire obligatoire sur « Non ». */
+function FillForm({
+  templateId,
+  items,
+  photoItems = [],
+  establishmentId = "",
+  name = "Liste de contrôle",
+  ready,
+}: Props & { ready: boolean }) {
+  const draftKey = checklistDraftKey(establishmentId, templateId);
+  const [kept, setKept] = useState<ChecklistDraft | null>(() =>
+    ready ? readChecklistDraft(readStored(draftKey), Date.now(), items) : null,
+  );
+  const form = useRef<HTMLFormElement>(null);
+  const startedAt = useRef<number | null>(null);
+  const saving = useRef<number | undefined>(undefined);
+  const forget = () => {
+    window.clearTimeout(saving.current);
+    startedAt.current = null;
+    writeStored(draftKey, null);
+  };
+  const remember = () => {
+    window.clearTimeout(saving.current);
+    // Après l'affichage : les champs cachés portent alors la réponse touchée.
+    saving.current = window.setTimeout(() => {
+      if (!form.current) return;
+      startedAt.current ??= kept?.at ?? Date.now();
+      const raw = checklistDraftFromForm(new FormData(form.current), items, startedAt.current);
+      if (raw !== null || readStored(draftKey) !== null) writeStored(draftKey, raw);
+    }, 200);
+  };
+  /** Liste gardée sans réseau, ou recommencée : tout repart à vide, commentaire et photos compris. */
+  const clear = () => {
+    forget();
+    setKept(null);
+    form.current?.reset();
+    setAnswers(items.map(() => null));
+    setPhotos(items.map(() => false));
+    setRef(crypto.randomUUID());
+  };
   // v0.896 : Wi-Fi sans Internet ou serveur injoignable, la liste est gardée sur l'appareil comme en mode avion. Le même
   // identifiant sert à l'envoi et à la copie gardée : jamais comptée deux fois.
-  const [ref, setRef] = useState(() => crypto.randomUUID());
+  const [ref, setRef] = useState(() => kept?.ref ?? crypto.randomUUID());
   const [s, action, pending] = useEnvoiGarde(
+    // eslint-disable-next-line react-hooks/refs -- fonction exécutée à l'envoi, jamais pendant l'affichage
     sansCoupure(async (prev: FormState, fd: FormData): Promise<FormState> => {
       const hasPhoto = [...fd.values()].some((v) => typeof v !== "string" && v.size > 0);
       const keep = (): FormState => {
@@ -45,15 +100,14 @@ export function ChecklistFillForm({
         const a = checklistFromForm(fd, establishmentId, name, () => ref, new Date());
         if (!a || !keepOffline(a)) return { status: "error", message: MESSAGE_COUPURE };
         setOfflineMsg("Envoi impossible : liste gardée sur l'appareil, envoi au retour du réseau.");
-        setAnswers(items.map(() => null));
-        setPhotos(items.map(() => false));
-        setRef(crypto.randomUUID());
+        clear();
         return { status: "idle", message: null };
       };
       try {
         const r = await avecDelai(submitChecklistAction(prev, fd), haccpWait(fd));
         return r?.status === "error" && r.message === TECHNICAL_FAILURE ? keep() : r;
       } catch (e) {
+        if (isRedirect(e)) forget(); // liste enregistrée
         if (estCoupureReseau(e)) return keep();
         throw e;
       }
@@ -99,16 +153,45 @@ export function ChecklistFillForm({
         ? "Pas de réseau : liste gardée sur l'appareil sans les photos, envoi au retour du réseau."
         : "Pas de réseau : liste gardée sur l'appareil, envoi au retour du réseau.",
     );
-    e.currentTarget.reset();
-    setAnswers(items.map(() => null));
-    setPhotos(items.map(() => false));
-    setRef(crypto.randomUUID());
+    clear();
   };
-  const [answers, setAnswers] = useState<(A | null)[]>(items.map(() => null));
+  const [answers, setAnswers] = useState<(A | null)[]>(() =>
+    items.map((_, i) => (kept?.answers[i] || null) as A | null),
+  );
   const [photos, setPhotos] = useState<boolean[]>(items.map(() => false));
   const done = answers.filter(Boolean).length;
   return (
-    <form action={action} onSubmit={actionSubmit} className="space-y-3">
+    <form
+      ref={form}
+      action={action}
+      onSubmit={actionSubmit}
+      onInput={remember}
+      onClick={remember}
+      className="space-y-3"
+    >
+      {kept && (
+        <div
+          className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-accent-soft px-4 py-3 text-sm text-fg"
+          role="status"
+          data-checklist-reprise
+        >
+          <p className="min-w-0 flex-1 basis-56">
+            Liste commencée à {heureParis(kept.at)} :{" "}
+            {pluriel(kept.answers.filter(Boolean).length, "réponse reprise", "réponses reprises")}, pas encore
+            enregistrées. Les photos sont à reprendre.
+          </p>
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              clear();
+            }}
+            className="inline-flex min-h-11 items-center rounded-btn border border-border bg-surface px-4 font-semibold shadow-xs"
+          >
+            Recommencer à vide
+          </button>
+        </div>
+      )}
       <input type="hidden" name="templateId" value={templateId} />
       <input type="hidden" name="clientRef" value={ref} />
       <input type="hidden" name="count" value={items.length} />
@@ -174,6 +257,7 @@ export function ChecklistFillForm({
               <>
                 <input
                   name={`c:${i}`}
+                  defaultValue={kept?.notes[i]}
                   required
                   maxLength={300}
                   aria-label={`Ce qui a été fait : ${label}`}
@@ -196,6 +280,7 @@ export function ChecklistFillForm({
       </ol>
       <input
         name="comment"
+        defaultValue={kept?.comment}
         maxLength={1000}
         placeholder="Commentaire général (facultatif)"
         aria-label="Commentaire général"

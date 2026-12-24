@@ -210,9 +210,20 @@ export async function updateEmployeeAction(_p: ActionState, f: FormData): Promis
       f,
     );
     if (other) return { ...idle, status: "error", message: other };
-    await updateEmployee(s.ctx, str(f, "id"), employeeValues(f, "", hasPermission(s.ctx, "team.sensitive")) as never);
+    const { movedAccess } = await updateEmployee(
+      s.ctx,
+      str(f, "id"),
+      employeeValues(f, "", hasPermission(s.ctx, "team.sensitive")) as never,
+    );
     revalidatePath("/equipe", "layout");
-    return { ...idle, status: "success", message: "Fiche salarié enregistrée." };
+    return {
+      ...idle,
+      status: "success",
+      message:
+        movedAccess === null
+          ? "Fiche salarié enregistrée."
+          : `Fiche enregistrée. Mutation notée à la date du jour au registre du personnel.${movedAccess === "a_verifier" ? " Son accès à ALTAIR reste limité à l'ancien établissement : à changer dans Administration › Membres." : ""}`,
+    };
   } catch (e) {
     return toError(e);
   }

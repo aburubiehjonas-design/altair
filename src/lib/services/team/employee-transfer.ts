@@ -2,7 +2,7 @@
  * Transfert d'un salarié vers un autre établissement du même groupe (v0.343, demande du porteur du 11/12/2026).
  *
  * - Même compte client : le salarié change simplement d'établissement à partir de la date choisie (contrats et historique
- *   inchangés ; les shifts déjà posés à partir de cette date dans l'ancien établissement sont signalés, jamais déplacés).
+ *   inchangés ; son accès d'équipe, ses saisies, acomptes et primes suivent ; les shifts déjà posés à partir de cette date dans l'ancien établissement sont signalés, jamais déplacés).
  * - Autre compte client du même groupe (autre employeur) : la fiche est recopiée dans le compte d'arrivée avec un nouveau
  *   contrat aux mêmes conditions à partir de la date choisie (DPAE à faire par le nouvel employeur, aucun envoi) ; le contrat
  *   d'origine se termine la veille, motif « Mutation dans le groupe ». Le compte de l'application salarié n'est pas recopié.
@@ -16,6 +16,7 @@ import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { withoutTenant } from "@/lib/db/tenant";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
+import { moveEmployee, type MovedAccess } from "@/lib/services/team/employee-move";
 import { addDays } from "@/lib/finance";
 import { loadAccessContext } from "@/lib/services/core/access";
 import { writeAudit } from "@/lib/services/core/audit";
@@ -39,7 +40,12 @@ export type TransferTarget = {
   sameAccount: boolean;
 };
 export type TransferResult =
-  | { mode: "meme_compte"; employeeId: string; futureShifts: number }
+  | {
+      mode: "meme_compte";
+      employeeId: string;
+      futureShifts: number;
+      access: MovedAccess;
+    }
   | { mode: "autre_compte"; employeeId: string; organizationId: string; sensitiveCopied: boolean };
 
 /** Établissements des groupes qui contiennent `establishmentId` (lui excepté). */
@@ -147,23 +153,15 @@ async function transferEmployeeUnscoped(
           gte(schema.shifts.date, date),
         ),
       )) as [{ n: number }];
-    await dbx.transaction(async (tx) => {
+    const access = await dbx.transaction(async (tx) => {
+      const followed = await moveEmployee(tx, ctx, e, target.id, date);
       await tx
         .update(schema.employees)
         .set({ establishmentId: target.id, updatedAt: new Date() })
         .where(eq(schema.employees.id, e.id));
-      await writeAudit(tx, {
-        organizationId: ctx.organizationId,
-        userId: ctx.userId,
-        action: "employee.transfer",
-        entityType: "employee",
-        entityId: e.id,
-        establishmentId: target.id,
-        before: { establishmentId: e.establishmentId },
-        after: { establishmentId: target.id, date },
-      });
+      return followed;
     });
-    return { mode: "meme_compte", employeeId: e.id, futureShifts: n };
+    return { mode: "meme_compte", employeeId: e.id, futureShifts: n, access };
   }
 
   // Autre compte client : nouvel employeur. Contrat en cours à la veille du transfert, recopié à partir de la date.
