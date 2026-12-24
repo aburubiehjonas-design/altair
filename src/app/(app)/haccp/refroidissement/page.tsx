@@ -287,7 +287,7 @@ export default async function CoolingPage({
                           </td>
                           <td data-label="Conformité">
                             {p.conform === null ? (
-                              <Badge>non terminé</Badge>
+                              <Badge>Non terminé</Badge>
                             ) : p.conform ? (
                               <Badge tone="success">Conforme</Badge>
                             ) : (
@@ -298,7 +298,7 @@ export default async function CoolingPage({
                             )}
                             {p.cancelledAt && (
                               <p className="text-xs">
-                                <Badge>annulé</Badge> {p.cancelReason}
+                                <Badge>Annulé</Badge> {p.cancelReason}
                               </p>
                             )}
                           </td>

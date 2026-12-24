@@ -312,7 +312,7 @@ export function AddThermometerForm({ establishmentId }: { establishmentId: strin
           required
           minLength={2}
           maxLength={80}
-          placeholder="ex. Sonde cuisine 1"
+          placeholder="Ex. Sonde cuisine 1"
           className="h-11"
         />
       </div>

@@ -171,7 +171,9 @@ const MONTHS = [
 ];
 export const monthLabel = (m: string) => `${MONTHS[Number(m.slice(5, 7)) - 1]} ${m.slice(0, 4)}`;
 export const periodLabel = (from: string, to: string) =>
-  from === to ? monthLabel(from) : `de ${monthLabel(from)} à ${monthLabel(to)}`;
+  from === to
+    ? monthLabel(from)
+    : `${/^[ao]/.test(monthLabel(from)) ? "d'" : "de "}${monthLabel(from)} à ${monthLabel(to)}`;
 const fr = (iso: string) => iso.split("-").reverse().join("/");
 
 /* ── Contrôles par salarié ───────────────────────────────────────────── */

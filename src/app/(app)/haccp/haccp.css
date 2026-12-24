@@ -74,6 +74,8 @@
     line-height: 1.25rem;
     color: var(--muted);
   }
+  /* Case sans objet (attestation d'une personne pas encore formée) : le tiret ne prend pas une ligne de la fiche. */
+  table[data-cartes] tbody > tr > td[data-vide],
   table[data-cartes] tbody > tr > td:empty {
     display: none;
   }
@@ -142,6 +144,13 @@
 @media screen and (max-width: 1199.98px) {
   [data-phone-more="closed"][data-more-tablet] ul > li:nth-child(n + 21),
   [data-phone-more="closed"][data-more-tablet] tbody > tr:nth-child(n + 21) {
+    display: none;
+  }
+}
+/* PhoneMore partout : registres de plus de cent lignes, repliés aussi à l'ordinateur. L'impression garde tout. */
+@media screen {
+  [data-phone-more="closed"][data-more-partout] ul > li:nth-child(n + 21),
+  [data-phone-more="closed"][data-more-partout] tbody > tr:nth-child(n + 21) {
     display: none;
   }
 }

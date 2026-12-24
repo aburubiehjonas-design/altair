@@ -1,5 +1,5 @@
 /** v0.897 (audit 360°, chantier 05) : rappels, préavis gardé, modification, archives, versions, lecture, recherche. Données fictives. */
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { and, eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
@@ -330,6 +330,23 @@ describe("recherche dans le contenu", () => {
     const png = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
     return new Uint8Array([...png, ...new TextEncoder().encode(`ALTAIR-OCR:${text}`)]);
   };
+  it("un caractère nul dans le texte lu ne bloque ni ce document ni les suivants", async () => {
+    vi.stubEnv("ALTAIR_OCR_TRANSPORT", "mock");
+    try {
+      const site = await place(A, "Caractère nul");
+      const { id } = await depositPiece(
+        A.ctx,
+        { establishmentId: site, piece: "autre", title: "Mal encodé" },
+        { fileName: "n.png", bytes: image("Assurance\u0000flotte") },
+      );
+      while (await indexDocumentContents()) {
+        // Jusqu'au dernier.
+      }
+      expect([...(await documentsContaining(A.ctx, site, ["assurance", "flotte"]))]).toEqual([id]);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
   it("PDF et photo lus une fois, droits et établissement respectés, relus après remplacement", async () => {
     const before = process.env.ALTAIR_OCR_TRANSPORT;
     process.env.ALTAIR_OCR_TRANSPORT = "mock";

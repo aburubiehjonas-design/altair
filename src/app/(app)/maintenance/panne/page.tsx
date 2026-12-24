@@ -24,8 +24,16 @@ export default async function ReportIssuePage({
   const canManage = hasPermission(s.ctx, "maintenance.manage");
   return (
     <>
+      {!hasPermission(s.ctx, "compliance.view") && (
+        // L'équipe n'a pas le menu Administratif, donc pas de fil d'Ariane.
+        <Link
+          href={`/administratif/pannes?e=${est?.id ?? ""}`}
+          className="mb-1 inline-flex min-h-11 items-center text-sm font-medium text-accent hover:underline lg:min-h-8"
+        >
+          ‹ Pannes et entretien
+        </Link>
+      )}
       <PageHeader
-        eyebrow="ALTAIR Maintenance"
         title="Signaler une panne"
         description="Choisissez l'équipement, la gravité, et ajoutez une photo si besoin. La direction reçoit une notification."
         actions={

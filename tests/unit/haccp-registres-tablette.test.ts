@@ -9,7 +9,7 @@ describe("appli HACCP, tour 7 : registres sur tablette et téléphone couché", 
     "%s : la liste du téléphone et le tableau de la tablette se replient ensemble",
     (page) => {
       const src = lire(`src/app/(app)/haccp/${page}/page.tsx`);
-      const bloc = /<PhoneMore count=\{\w+\.length\} tablet>([\s\S]*?)<\/PhoneMore>/.exec(src)?.[1] ?? "";
+      const bloc = /<PhoneMore count=\{\w+\.length\} tablet partout>([\s\S]*?)<\/PhoneMore>/.exec(src)?.[1] ?? "";
       expect(bloc).toContain("<ul");
       expect(bloc).toContain("<table");
     },
@@ -21,8 +21,8 @@ describe("appli HACCP, tour 7 : registres sur tablette et téléphone couché", 
 
   it("un registre imprimé garde toutes ses lignes", () => {
     const regles = [...css.matchAll(/@media ([^{]+)\{\s*\[data-phone-more="closed"\]/g)].map((m) => m[1]!.trim());
-    expect(regles).toHaveLength(2);
-    for (const r of regles) expect(r).toMatch(/^screen and/);
+    expect(regles).toHaveLength(3);
+    for (const r of regles) expect(r).toMatch(/^screen\b/);
     expect(lire("src/components/ui/phone-more.tsx")).toContain("print:hidden");
   });
 

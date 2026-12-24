@@ -12,6 +12,7 @@ export function PhoneMore({
   count,
   step = PHONE_MORE_STEP,
   tablet = false,
+  partout = false,
   children,
 }: {
   count: number;
@@ -19,6 +20,8 @@ export function PhoneMore({
   step?: 3 | 5 | 10 | 20;
   /** Replie aussi la liste sur tablette, jusqu'à 1200 px (registres HACCP de plusieurs centaines de lignes). */
   tablet?: boolean;
+  /** Replie la liste sur tous les écrans (audit 360° C01-052 : 12 800 px de haut à l'ordinateur). À l'impression, tout sort. */
+  partout?: boolean;
   children: React.ReactNode;
 }) {
   const [open, setOpen] = useState(false);
@@ -27,14 +30,15 @@ export function PhoneMore({
     <div
       data-phone-more={open || rest <= 0 ? "open" : "closed"}
       data-step={step}
-      data-more-tablet={tablet ? "" : undefined}
+      data-more-tablet={tablet || partout ? "" : undefined}
+      data-more-partout={partout ? "" : undefined}
     >
       {children}
       {rest > 0 && !open && (
         <button
           type="button"
           onClick={() => setOpen(true)}
-          className={`flex min-h-12 w-full items-center justify-center border-t border-border px-4 text-sm font-semibold text-accent touch-manipulation print:hidden ${tablet ? "min-[1200px]:hidden" : "sm:hidden"}`}
+          className={`flex min-h-12 w-full items-center justify-center border-t border-border px-4 text-sm font-semibold text-accent touch-manipulation print:hidden ${partout ? "" : tablet ? "min-[1200px]:hidden" : "sm:hidden"}`}
         >
           Afficher {rest > 1 ? `les ${rest} suivantes` : "la suivante"}
         </button>

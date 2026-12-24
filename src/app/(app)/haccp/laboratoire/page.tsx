@@ -1,4 +1,6 @@
+import { cn } from "@/components/ui/cn";
 import type { Metadata } from "next";
+import { PhoneFileInput } from "@/components/team/phone-file-input";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { LAB_RESULTS, labOverview, labResultLabel } from "@/lib/services/haccp/lab-sampling";
@@ -14,6 +16,7 @@ import {
   Label,
   PageHeader,
   Select,
+  buttonClass,
 } from "@/components/ui/primitives";
 import { loadScope } from "../../scope-data";
 import { CancelForm } from "../cancel-form";
@@ -50,11 +53,19 @@ export default async function LabPage({
         title="Prélèvements laboratoire"
         description="Le contrat du laboratoire et chaque passage : date, ce qui a été prélevé, le rapport (photo ou PDF) et le résultat. Tout reste au registre."
         actions={
-          <EstablishmentPicker
-            action="/haccp/laboratoire"
-            establishments={scope.establishments}
-            selected={est?.id ?? ""}
-          />
+          <>
+            <EstablishmentPicker
+              action="/haccp/laboratoire"
+              establishments={scope.establishments}
+              selected={est?.id ?? ""}
+            />
+            {/* C01-056 : le formulaire est sous le registre au téléphone et sur tablette ; un bouton y mène directement. */}
+            {canRecord && est && (
+              <a href="#noter" className={cn(buttonClass("primary"), "xl:hidden")}>
+                Noter un passage
+              </a>
+            )}
+          </>
         }
       />
       {!est || !o ? (
@@ -70,6 +81,11 @@ export default async function LabPage({
             {o.late && (
               <Alert tone="danger" title={`Passage prévu vers le ${fr(o.nextDue)} : en retard`}>
                 Appelez le laboratoire, puis notez le passage.
+              </Alert>
+            )}
+            {o.contractEndsSoon && (
+              <Alert tone="warning" title={`Contrat à renouveler avant le ${fr(c?.endsOn ?? null)}`}>
+                Appelez votre laboratoire, puis enregistrez la nouvelle date de fin.
               </Alert>
             )}
             {o.contractExpired && (
@@ -98,7 +114,16 @@ export default async function LabPage({
               <Card>
                 <p className="text-xs font-medium text-muted">Prochain passage</p>
                 <p className="num mt-2 text-sm font-bold tracking-tight sm:text-lg text-fg">
-                  {o.nextDue ? fr(o.nextDue) : "Donnée manquante"}
+                  {o.nextDue ? (
+                    <>
+                      {/* Au plus étroit, la date se coupe avant l'année, jamais au milieu. */}
+                      {fr(o.nextDue).slice(0, 6)}
+                      <wbr />
+                      {fr(o.nextDue).slice(6)}
+                    </>
+                  ) : (
+                    "Donnée manquante"
+                  )}
                 </p>
               </Card>
             </div>
@@ -119,7 +144,7 @@ export default async function LabPage({
                       <p className="text-xs text-muted">noté par {v.recordedByName}</p>
                     </div>
                     {v.cancelledAt ? (
-                      <Badge>annulé</Badge>
+                      <Badge>Annulé</Badge>
                     ) : (
                       <Badge tone={tone(v.result)}>{labResultLabel(v.result)}</Badge>
                     )}
@@ -190,14 +215,18 @@ export default async function LabPage({
                           </ActionForm>
                         </details>
                       )}
-                      {canManage && <CancelForm id={v.id} action={cancelLabVisitAction} />}
+                      {canManage && (
+                        <div className="ml-auto">
+                          <CancelForm id={v.id} action={cancelLabVisitAction} />
+                        </div>
+                      )}
                     </div>
                   )}
                 </Card>
               ))
             )}
           </div>
-          <div className="space-y-4 xl:self-start">
+          <div id="noter" className="scroll-mt-20 space-y-4 xl:self-start">
             {canRecord && (
               <Card>
                 <CardTitle>Noter un passage</CardTitle>
@@ -250,17 +279,15 @@ export default async function LabPage({
                   </div>
                   <div>
                     <Label htmlFor="lv-doc">Rapport ou dossier du passage (photo ou PDF)</Label>
-                    <Input
+                    <PhoneFileInput
                       id="lv-doc"
                       name="doc"
-                      type="file"
-                      multiple
                       accept="image/jpeg,image/png,image/webp,application/pdf"
-                      className="h-auto py-2"
+                      multiple
+                      required={false}
+                      hint="Facultatif, 5 Mo en tout"
                     />
-                    <p className="mt-1 text-xs text-muted">
-                      Facultatif, 5&nbsp;Mo en tout&nbsp;; vous pourrez l&apos;ajouter quand le rapport arrive.
-                    </p>
+                    <p className="mt-1 text-xs text-muted">Vous pourrez l&apos;ajouter quand le rapport arrive.</p>
                   </div>
                 </ActionForm>
               </Card>
@@ -365,13 +392,13 @@ export default async function LabPage({
                     {!c && (
                       <div>
                         <Label htmlFor="lc-doc">Contrat (photo ou PDF)</Label>
-                        <Input
+                        <PhoneFileInput
                           id="lc-doc"
                           name="doc"
-                          type="file"
-                          multiple
                           accept="image/jpeg,image/png,image/webp,application/pdf"
-                          className="h-auto py-2"
+                          multiple
+                          required={false}
+                          hint="Facultatif, 5 Mo en tout"
                         />
                       </div>
                     )}

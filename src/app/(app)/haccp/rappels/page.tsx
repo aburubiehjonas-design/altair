@@ -10,6 +10,8 @@ import { loadScope } from "../../scope-data";
 import { closeCorrectiveActionAction } from "../auto-actions";
 import { checkRecallsNowAction } from "../hygiene-actions";
 import { EstablishmentPicker } from "@/components/ui/establishment-picker";
+import { PhoneMore } from "@/components/ui/phone-more";
+import { pluriel } from "@/lib/format/pluriel";
 import { fmtDateTime } from "@/lib/format/date-heure";
 
 export const metadata: Metadata = { title: "Rappels de produits" };
@@ -56,14 +58,14 @@ function RecallCard({ r, canRecord }: { r: RecallRow; canRecord: boolean }) {
         </div>
         {r.action ? (
           r.action.closedAt ? (
-            <Badge tone="success">traité</Badge>
+            <Badge tone="success">Traité</Badge>
           ) : (
             <Badge tone={strength === "a_verifier" ? "warning" : "danger"}>
               {strength === "a_verifier"
-                ? "à vérifier"
+                ? "À vérifier"
                 : strength === "probable"
-                  ? "probablement concerné"
-                  : "concerné"}
+                  ? "Probablement concerné"
+                  : "Concerné"}
             </Badge>
           )
         ) : null}
@@ -199,6 +201,8 @@ export default async function RecallsPage({
   const open = data?.mine.filter((r) => !r.action?.closedAt) ?? [];
   const closed = data?.mine.filter((r) => r.action?.closedAt) ?? [];
   const recentCount = data?.recent.length ?? 0;
+  // C01-051 : tant que RappelConso n'a jamais répondu, un « 0 » laisserait croire qu'il n'y a aucun rappel.
+  const neverRead = !data?.state?.lastSuccessAt && !recentCount && !data?.mine.length;
   const pages = Math.max(1, Math.ceil(recentCount / RECALLS_PER_PAGE));
   const askedPage = Number.parseInt(typeof sp.page === "string" ? sp.page : "1", 10);
   const page = Number.isFinite(askedPage) ? Math.min(Math.max(askedPage, 1), pages) : 1;
@@ -239,25 +243,49 @@ export default async function RecallsPage({
       ) : (
         <div className="grid grid-cols-1 gap-6 xl:grid-cols-[1.6fr_1fr]">
           <div className="space-y-4">
-            <h2 className="text-lead font-semibold text-fg">Pour vous ({open.length} à traiter)</h2>
+            <h2 className="text-lead font-semibold text-fg">
+              Pour vous{neverRead ? "" : ` (${open.length} à traiter)`}
+            </h2>
             {!data.mine.length ? (
-              <EmptyState title="Aucun rappel pour vous">
+              <EmptyState title={neverRead ? "Pas encore vérifié" : "Aucun rappel pour vous"}>
                 {data.state?.lastSuccessAt
                   ? `Dernière vérification le ${fmtDateTime(new Date(data.state.lastSuccessAt))}.`
-                  : "Pas encore de vérification : la veille RappelConso démarre au premier passage du matin."}
+                  : "Vos achats seront comparés aux rappels officiels dès la première lecture de RappelConso."}
               </EmptyState>
             ) : (
-              [...open, ...closed].map((r) => <RecallCard key={r.id} r={r} canRecord={canRecord} />)
+              <>
+                <PhoneMore count={open.length} partout>
+                  <ul className="space-y-4">
+                    {open.map((r) => (
+                      <li key={r.id}>
+                        <RecallCard r={r} canRecord={canRecord} />
+                      </li>
+                    ))}
+                  </ul>
+                </PhoneMore>
+                {closed.length > 0 && (
+                  <details className="space-y-4" data-recalls-closed>
+                    <summary className="flex min-h-11 cursor-pointer items-center text-sm font-semibold text-accent">
+                      Voir {pluriel(closed.length, "rappel traité", "rappels traités")}
+                    </summary>
+                    {closed.map((r) => (
+                      <RecallCard key={r.id} r={r} canRecord={canRecord} />
+                    ))}
+                  </details>
+                )}
+              </>
             )}
             <h2 id="rappels-recents" className="scroll-mt-20 pt-2 text-body font-semibold text-fg">
-              {data.search ? `Résultats pour « ${data.search} »` : "Rappels alimentaires des 30 derniers jours"} (
-              {data.recent.length})
+              {data.search ? `Résultats pour « ${data.search} »` : "Rappels alimentaires des 30 derniers jours"}
+              {neverRead ? "" : ` (${data.recent.length})`}
             </h2>
             {!data.recent.length ? (
               <EmptyState title={data.search ? "Aucun rappel trouvé" : "Aucun rappel lu"}>
                 {data.search
                   ? "Aucune fiche récente ne correspond à cette recherche."
-                  : "Rien pour l'instant : la première lecture a lieu au premier passage du matin."}
+                  : data.state?.lastError
+                    ? "RappelConso n'a pas encore répondu : touchez « Vérifier maintenant »."
+                    : "La première lecture a lieu au premier passage du matin."}
               </EmptyState>
             ) : (
               <>
@@ -288,7 +316,7 @@ export default async function RecallsPage({
                 )}
                 <li>
                   Rappels alimentaires publiés sur 30&nbsp;jours&nbsp;:{" "}
-                  <span className="font-medium">{data.last30}</span>
+                  <span className="font-medium">{neverRead ? "Donnée manquante" : data.last30}</span>
                 </li>
               </ul>
               {canRecord && (

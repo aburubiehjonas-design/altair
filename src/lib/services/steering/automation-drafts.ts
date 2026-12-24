@@ -433,7 +433,7 @@ async function maintenanceCandidates(
     const e = r.equipment;
     add(
       maintenanceOccurrenceKey({ issueId: i.id }),
-      `/maintenance?e=${est}`,
+      `/administratif/pannes?e=${est}`,
       `Demande d'intervention : ${e.name} (${i.title})`,
       {
         establishmentId: est,
@@ -465,7 +465,7 @@ async function maintenanceCandidates(
     if (pending.some((p) => p.equipmentId === e.id && !p.issueId && p.nextDue === r.nextDue)) continue;
     add(
       maintenanceOccurrenceKey({ equipmentId: e.id, nextDue: r.nextDue }),
-      `/maintenance?e=${est}`,
+      `/administratif/pannes?e=${est}`,
       `Demande d'intervention : entretien de ${e.name}`,
       {
         establishmentId: est,

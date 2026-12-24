@@ -213,7 +213,8 @@ export function NoteBox({
       className="absolute z-20 w-52 rounded-btn border border-accent bg-white p-2 text-sm text-black shadow-md outline-none"
       style={{
         top: `calc(${y * 100}% + 1.75rem)`,
-        ...(x > 0.5 ? { right: `${(1 - x) * 100}%` } : { left: `${x * 100}%` }),
+        // Toujours entière sur la page (13 rem de large), même posée au milieu d'un petit écran.
+        left: `clamp(0px, ${x * 100}%, calc(100% - 13rem))`,
       }}
     />
   );

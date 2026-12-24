@@ -35,8 +35,11 @@ export default async function ShelfLifePage({
         title="Durées de conservation"
         description="Décidées par votre équipe (analyse des dangers, tests de vieillissement) : ALTAIR les reprend sur chaque étiquette et calcule la DLC. Laissez vide pour la saisir à chaque impression."
         actions={
-          <Link href={back} className="text-sm font-medium text-muted hover:text-fg">
-            ← Étiquettes
+          <Link
+            href={back}
+            className="inline-flex h-10 items-center justify-center whitespace-nowrap rounded-btn border border-border bg-surface px-4 text-sm font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2"
+          >
+            Retour aux étiquettes
           </Link>
         }
       />

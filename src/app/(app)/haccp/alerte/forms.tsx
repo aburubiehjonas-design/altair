@@ -79,7 +79,7 @@ export function RecallForm({
         </label>
         <label className={label}>
           Motif (facultatif)
-          <input name="reason" maxLength={300} placeholder="Ex. : listeria" className={`${input} mt-1.5 font-normal`} />
+          <input name="reason" maxLength={300} placeholder="Ex. listeria" className={`${input} mt-1.5 font-normal`} />
         </label>
       </div>
       <button type="submit" disabled={pending} className={submit}>
@@ -149,7 +149,7 @@ export function TiacForm({
         <input
           name="symptoms"
           maxLength={200}
-          placeholder="Ex. : vomissements, diarrhée"
+          placeholder="Ex. vomissements, diarrhée"
           className={`${input} mt-1.5 font-normal`}
         />
       </label>

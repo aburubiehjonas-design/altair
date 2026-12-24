@@ -7,6 +7,15 @@ import { nativeEndpoint } from "@/lib/notify/native-push";
 import { createFlusher } from "@/lib/notify/flusher";
 import { nightDays, nightDeferral, pushLevel, pushTag, showsUrgent } from "@/lib/notify/priority";
 import { STORE_APPS } from "@/lib/pwa/store-apps";
+import {
+  companyKey,
+  companyKeyValid,
+  companyReturnPath,
+  companySwitchUrl,
+  linksToCompany,
+  returnTarget,
+} from "@/lib/notify/company-link";
+import { safeReturnPath } from "@/lib/auth/return-path";
 import { companyHref, openTarget } from "@/lib/notify/notification-href";
 import { bellMayAsk } from "@/lib/notifications/bell-refresh";
 import { notificationDay } from "@/lib/notifications/group";
@@ -189,4 +198,35 @@ describe("lien d'une alerte vers sa société (v0.935)", () => {
     "/a/../api/x",
     "/\t/evil.test",
   ])("refuse %j", (raw) => expect(openTarget(raw)).toBe("/notifications"));
+});
+
+describe("lien d'un e-mail pour une personne de plusieurs sociétés", () => {
+  const org = "11111111-2222-4333-8444-555555555555";
+  const soc = `soc=${org}.${companyKey(org)}`;
+  const site = "https://altair.test";
+  it("garde la page et la ponctuation, laisse les liens à jeton et les autres sites", () => {
+    expect(linksToCompany(`Ouvrir : ${site}/planning?d=2026-12-24. Ou ${site}/haccp`, site, org)).toBe(
+      `Ouvrir : ${site}/planning?d=2026-12-24&${soc}. Ou ${site}/haccp?${soc}`,
+    );
+    for (const same of [`${site}/bienvenue#jeton=x`, "https://exemple.fr/haccp", `${site}/`, site])
+      expect(linksToCompany(same, site, org)).toBe(same);
+  });
+  it("l'adresse reçue ouvre la société puis la même page", () => {
+    const u = new URL(linksToCompany(`${site}/planning?d=2026-12-24`, site, org));
+    const q = new URL(companySwitchUrl(u.pathname, u.searchParams)!, site).searchParams;
+    expect([q.get("societe"), q.get("vers")]).toEqual([org, "/planning?d=2026-12-24"]);
+    expect(companyKeyValid(org, q.get("cle"))).toBe(true);
+    expect(companyKeyValid("99999999-2222-4333-8444-555555555555", q.get("cle"))).toBe(false);
+    expect(companyKeyValid(org, null)).toBe(false);
+    for (const bad of ["", "soc=x", `soc=${org}`, `soc=${org}.court`])
+      expect(companySwitchUrl("/planning", new URLSearchParams(bad))).toBeNull();
+  });
+  it("après une connexion : retour accepté par la page de connexion, jamais vers un autre site", () => {
+    const to = `/haccp/actions-correctives?e=${org}`;
+    const back = companyReturnPath(org, to)!;
+    expect(safeReturnPath(back)).toBe(back);
+    expect(returnTarget(back.split("/").at(-1)!)).toBe(to);
+    expect(companyReturnPath(org, `/x?${"a".repeat(200)}`)).toBeNull();
+    expect(returnTarget(Buffer.from("//evil.test").toString("base64url"))).toBe("/notifications");
+  });
 });
