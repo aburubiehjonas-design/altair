@@ -746,7 +746,7 @@ async function fullWeek(ctx: AccessContext, establishmentId: string, anyDate: st
     asc(sql`lower(${schema.employees.lastName})`),
     asc(sql`lower(${schema.employees.firstName})`),
   ];
-  const [localEmps, shiftRows, prevShifts, [week]] = await allFor(dbx, [
+  const [localEmps, shiftRows, edgeShifts, [week]] = await allFor(dbx, [
     () =>
       dbx
         .select()
@@ -775,7 +775,13 @@ async function fullWeek(ctx: AccessContext, establishmentId: string, anyDate: st
       dbx
         .select()
         .from(schema.shifts)
-        .where(and(eq(schema.shifts.organizationId, ctx.organizationId), eq(schema.shifts.date, addDays(monday, -1)))),
+        // Veille et lendemain de la semaine : repos de 11 h de chaque côté (C02-026).
+        .where(
+          and(
+            eq(schema.shifts.organizationId, ctx.organizationId),
+            inArray(schema.shifts.date, [addDays(monday, -1), addDays(monday, 7)]),
+          ),
+        ),
     () =>
       dbx
         .select()
@@ -921,7 +927,7 @@ async function fullWeek(ctx: AccessContext, establishmentId: string, anyDate: st
           ),
         )
     : [];
-  const weekShifts = [...prevShifts, ...shiftRows, ...elsewhere];
+  const weekShifts = [...edgeShifts, ...shiftRows, ...elsewhere];
   // A-15 (v0.559) : disponibilités déclarées, rappelées quand un shift tombe dessus.
   const AV = schema.employeeAvailabilities;
   const availabilityRows = rowIds.length
@@ -3044,7 +3050,7 @@ export async function suggestReplacements(ctx: AccessContext, shiftId: string, d
             eq(schema.shifts.organizationId, ctx.organizationId),
             inArray(schema.shifts.employeeId, ids),
             gte(schema.shifts.date, addDays(monday, -7)),
-            lte(schema.shifts.date, sunday),
+            lte(schema.shifts.date, addDays(sunday, 1)),
           ),
         ),
     () =>
