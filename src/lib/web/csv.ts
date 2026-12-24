@@ -25,3 +25,11 @@ export const fileSlug = (s: string) =>
 /** Tableau CSV complet (BOM UTF-8, séparateur « ; », fins de ligne CRLF), chaque cellule passée par csvCell. */
 export const csvTable = (head: string[], rows: (string | number | null | undefined)[][]) =>
   "\ufeff" + [head.map(csvCell).join(";"), ...rows.map((r) => r.map(csvCell).join(";"))].join("\r\n");
+/**
+ * Restaurant(s) d'un export, pour son nom de fichier (appli HACCP, tour 31) : les exports de deux restaurants portaient le
+ * même nom, sans moyen de les distinguer dans les téléchargements du téléphone.
+ */
+export function fileScope(selection: string, establishments: readonly { id: string; name: string }[]): string {
+  const un = establishments.length === 1 ? establishments[0] : establishments.find((e) => e.id === selection);
+  return un ? fileSlug(un.name) : "tous-les-restaurants";
+}

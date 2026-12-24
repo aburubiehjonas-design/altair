@@ -165,10 +165,18 @@ export default async function MenusPage({
         />
         <Card>
           <div className="mb-3 flex gap-3 text-sm">
-            <Link href={href(activeId, false)} className={archived ? "text-muted hover:text-fg" : "font-medium"}>
+            <Link
+              href={href(activeId, false)}
+              aria-current={archived ? undefined : "true"}
+              className={archived ? "text-muted hover:text-fg" : "font-medium"}
+            >
               Actives
             </Link>
-            <Link href={href(activeId, true)} className={archived ? "font-medium" : "text-muted hover:text-fg"}>
+            <Link
+              href={href(activeId, true)}
+              aria-current={archived ? "true" : undefined}
+              className={archived ? "font-medium" : "text-muted hover:text-fg"}
+            >
               Archivées
             </Link>
           </div>
@@ -244,7 +252,12 @@ export default async function MenusPage({
                             {cost.costPerPortion ? (
                               formatEUR(cost.costPerPortion)
                             ) : (
-                              <span className="text-muted">Donnée manquante</span>
+                              <span
+                                data-manque="Le prix ou l'unité d'un ingrédient manque : ouvrez la fiche pour voir lequel."
+                                className="text-muted"
+                              >
+                                Donnée manquante
+                              </span>
                             )}
                           </td>
                           <td data-label="Prix TTC" className="num text-right">

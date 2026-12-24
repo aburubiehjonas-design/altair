@@ -75,7 +75,7 @@ export async function editScheduledAction(_p: FormState, f: FormData): Promise<F
   f = asForm(f);
   const s = await requirePage("reviews.manage");
   try {
-    await editScheduledReply(s.ctx, str(f, "id"), str(f, "text"));
+    await editScheduledReply(s.ctx, str(f, "id"), str(f, "text"), undefined, undefined, str(f, "vue"));
   } catch (e) {
     return fail(e);
   }

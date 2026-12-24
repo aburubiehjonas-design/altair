@@ -97,7 +97,7 @@ describe("fin de mois : contrôle avant l'envoi", () => {
     expect(c[0]!.severity).toBe("rouge");
     expect(c[0]!.detail).toContain("Eva (12/11, 14/11)");
     expect(c[0]!.detail).not.toContain("Léo");
-    expect(c[0]!.href).toBe("/pointeuse/emargement?e=e1");
+    expect(c[0]!.href).toBe("/pointeuse/emargement?e=e1&d=2026-11-12"); // le premier jour à corriger
   });
 });
 

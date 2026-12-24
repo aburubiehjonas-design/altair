@@ -16,6 +16,7 @@ import {
   CreditRequestError,
   addCreditPhoto,
   createCreditRequest,
+  creditLineAmount,
   creditRequestEmailText,
   getCreditRequest,
   suggestionsFromOrder,
@@ -47,7 +48,8 @@ export async function autoCreditFromReception(ctx: AccessContext, orderId: strin
   const s = await suggestionsFromOrder(ctx, orderId, dbx);
   if (!s) return null;
   // Manquant livré plus tard (reliquat créé à la réception) : déjà écarté des propositions.
-  const lines = s.suggestions;
+  // Produit offert ou commandé sans prix : rien à réclamer, et cette ligne à 0 € faisait refuser toute la demande (C19-147).
+  const lines = s.suggestions.filter((x) => !creditLineAmount(x.quantity, x.unitPriceHt).isZero());
   if (!lines.length) return null;
   const C = schema.creditRequests;
   const [existing] = await dbx

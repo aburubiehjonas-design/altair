@@ -199,7 +199,12 @@ export default async function LossesPage({
                     {loss.value ? (
                       formatEUR(Money.of(loss.value))
                     ) : (
-                      <span className="text-xs font-normal text-muted">Donnée manquante</span>
+                      <span
+                        data-manque="Aucun prix d'achat connu pour ce produit."
+                        className="text-xs font-normal text-muted"
+                      >
+                        Donnée manquante
+                      </span>
                     )}
                   </td>
                   <td className="px-3 py-3 text-right">

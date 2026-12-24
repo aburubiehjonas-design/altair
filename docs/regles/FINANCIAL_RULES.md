@@ -175,6 +175,7 @@ Le format `csv_altair_v2` est un format pivot ALTAIR (aucune hypothèse sur l'ex
 
 ## 13. Demandes d'avoir (FIN-PURCH-003, `src/lib/services/finance/credit-requests.ts`)
 - Ligne = quantité × prix unitaire HT, arrondie au centime ; total = somme des lignes. Écarts proposés depuis une réception (contrôle FIN-PURCH-007 depuis v0.85) : erreur de quantité = (facturé − reçu) au prix facturé, si hors tolérance ; manquant = max(0, commandé − max(reçu, facturé)) × prix commandé, seulement si l'écart de réception sort de la tolérance (jamais deux fois la même quantité ; une ligne conforme ne propose rien) ; erreur de prix = reçu × (prix livré − prix commandé), si positif.
+- Mois clôturé (C19-146) : une demande qui retire des produits du stock, ou l'annulation qui les remet, est refusée si elle touche le coût des marchandises d'un mois clôturé. La demande sans retrait reste possible. Une ligne à 0 € n'est jamais réclamée (C19-147).
 - Une demande n'est ni un achat ni un avoir : elle n'entre ni dans les achats ni dans le résultat estimé. Seul l'avoir saisi (pièce du fournisseur) réduit les achats ; l'écart obtenu = avoir HT − demandé HT.
 - Stock : une demande ne le modifie pas, sauf option « retirer du stock » (perte « retour fournisseur », valorisée au dernier prix connu à la date de la demande). Un avoir lié à une livraison réceptionnée ne modifie pas le stock (la réception porte les quantités) ; un avoir sans réception diminue le stock de ses quantités.
 
@@ -512,6 +513,7 @@ Estimations de gestion : hors charges financières et éléments exceptionnels, 
 ### FIN-PROFIT-002 — impôt sur les sociétés estimé
 - IS annuel(B) = 0 si B ≤ 0 ; sinon taux réduit × min(B, plafond) + taux normal × max(B − plafond, 0) (taux normal seul si non éligible). Défaut : 15 %, 42 500 €, 25 % (art. 219 CGI, exercices ouverts depuis le 01/01/2023), à valider par l'expert-comptable.
 - Taux effectif = IS annuel(bénéfice de la période × 365 ÷ jours) ÷ (bénéfice × 365 ÷ jours), calculé par société sur la période affichée ; impôt de chaque tranche = bénéfice de la tranche × taux effectif (une tranche en perte réduit l'impôt de la période). Plusieurs sociétés : somme des lignes de chaque société.
+- Tranche sans vente (C19-148) : bénéfice « Donnée manquante », mais ses charges comptent dans le total. Le nombre de tranches et leurs charges sont écrits sous le tableau et dans les exports.
 
 ### FIN-PROFIT-003 — détail à l'heure
 - CA HT de l'heure = ventes dont l'heure tombe dans l'heure ; ventes sans heure comptées dans le jour seulement (signalé).

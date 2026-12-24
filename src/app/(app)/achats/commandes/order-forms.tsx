@@ -1,4 +1,5 @@
 "use client";
+import { HolidayDelivery } from "./holiday-delivery";
 import { stillToMeasure } from "@/lib/purchasing/reception-temperatures";
 import { pluriel } from "@/lib/format/pluriel";
 import { unitCount } from "@/lib/format/quantite";
@@ -7,7 +8,9 @@ import { sansCoupure } from "@/lib/web/coupure-reseau";
 import { DialogKeyboard } from "@/components/ui/dialog-keyboard";
 import { inPacks, stockQuantity, stockUnitPrice, type PackedLine } from "@/lib/purchasing/reception-packs";
 import { francoAmount, francoStatus, type Franco } from "@/lib/purchasing/franco";
-import { startTransition, useActionState, useMemo, useState } from "react";
+import { startTransition, useActionState, useMemo, useState, type FormEvent } from "react";
+import { confirmSubmit } from "@/components/ui/confirm-dialog";
+import { receptionDoubt } from "@/lib/purchasing/typing-doubts";
 import { useChanged } from "@/lib/react/use-changed";
 import { useDraft } from "@/lib/react/use-draft";
 import { parseOrderDraft, type OrderDraft } from "@/lib/purchasing/form-drafts";
@@ -124,6 +127,7 @@ export function NewOrderForm({
             min={defaults.today}
             required
           />
+          <HolidayDelivery date={date} />
         </div>
         <div>
           <Label htmlFor="o-comment">Commentaire pour le fournisseur</Label>
@@ -417,6 +421,7 @@ export function OrderEditor({
             value={head.expectedDate}
             onChange={(e) => setHead({ ...head, expectedDate: e.target.value })}
           />
+          <HolidayDelivery date={head.expectedDate} />
         </div>
         <div>
           <Label htmlFor="e-comment">Commentaire pour le fournisseur</Label>
@@ -859,7 +864,27 @@ export function ReceptionForm({
       data-brouillon
       action={a}
       onSubmit={(e) => {
-        if (!offline.keepIfOffline(e)) aSubmit(e);
+        const go = (ev: FormEvent<HTMLFormElement>) => {
+          if (!offline.keepIfOffline(ev)) aSubmit(ev);
+        };
+        const message = receptionDoubt(
+          lines.flatMap((l) => {
+            const v = vals[l.id]!;
+            if (!okNum(v.q) || !okNum(v.p)) return [];
+            return [
+              {
+                name: l.name,
+                unit: l.unit,
+                ordered: l.quantity,
+                received: norm(v.q),
+                orderedPrice: l.unitPriceHt,
+                receivedPrice: norm(v.p),
+              },
+            ];
+          }),
+        );
+        if (message) confirmSubmit(e, { message, confirmLabel: "Oui, enregistrer", danger: false }, go);
+        else go(e);
       }}
       className="space-y-4"
     >
@@ -942,7 +967,7 @@ export function ReceptionForm({
                       <>
                         {" "}
                         · reçu {okNum(v.q) ? unitCount(norm(v.q), l.unit) : `${v.q} ${l.unit}`}
-                        {priceGap && ` à ${v.p.trim() || "…"} €`}
+                        {priceGap && ` à ${okNum(v.p) ? formatUnitPrice(norm(v.p)) : `${v.p.trim() || "…"} €`}`}
                       </>
                     )}
                     {temps[l.id]?.trim() && <> · {signedTemp(l, temps[l.id]!)!.replace(".", ",")} °C</>}
@@ -1349,6 +1374,7 @@ export function PrintButton() {
 /** Commander à nouveau : mêmes produits et quantités, derniers prix connus, nouveau brouillon à vérifier avant validation. */
 export function ReorderForm({ id, defaultDate, today }: { id: string; defaultDate: string; today: string }) {
   const [s, action, pending] = useActionState(sansCoupure(reorderAction, { uneFois: true }), idle);
+  const [date, setDate] = useState(defaultDate);
   const actionSubmit = useKeptSubmit(s, action);
   return (
     <form action={action} onSubmit={actionSubmit} className="space-y-2" data-reorder-form>
@@ -1357,7 +1383,16 @@ export function ReorderForm({ id, defaultDate, today }: { id: string; defaultDat
         <Label htmlFor="ro-date" required>
           Livraison souhaitée
         </Label>
-        <Input id="ro-date" name="expectedDate" type="date" required min={today} defaultValue={defaultDate} />
+        <Input
+          id="ro-date"
+          name="expectedDate"
+          type="date"
+          required
+          min={today}
+          value={date}
+          onChange={(e) => setDate(e.target.value)}
+        />
+        <HolidayDelivery date={date} />
       </div>
       <Button type="submit" variant="secondary" size="sm" disabled={pending}>
         {pending ? "Préparation…" : "Commander à nouveau"}

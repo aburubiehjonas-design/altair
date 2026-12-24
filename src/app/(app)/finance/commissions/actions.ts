@@ -1,4 +1,5 @@
 "use server";
+import { changedByOther } from "@/lib/services/core/edit-conflict";
 import { revalidatePath } from "next/cache";
 import { ZodError } from "zod";
 import { requirePage } from "@/lib/auth/session";
@@ -19,6 +20,12 @@ function fail(e: unknown): FormState {
 export async function saveFeeRuleAction(_p: FormState, f: FormData): Promise<FormState> {
   f = asForm(f);
   const s = await requirePage("expenses.create");
+  const autre = await changedByOther(
+    s.ctx,
+    { entityType: "fee_rule", entityId: str(f, "id"), action: "fee_rule.update" },
+    f,
+  );
+  if (autre) return { status: "error", message: autre };
   try {
     await saveFeeRule(s.ctx, str(f, "id") || null, {
       establishmentId: str(f, "establishmentId"),

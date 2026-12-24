@@ -1,4 +1,5 @@
 "use server";
+import { changedByOther } from "@/lib/services/core/edit-conflict";
 import { uneSeuleFois } from "@/lib/web/une-seule-fois";
 import { revalidatePath } from "next/cache";
 import { refusPrenom, requirePage } from "@/lib/auth/session";
@@ -8,6 +9,7 @@ import {
   checkLabFiles,
   recordLabVisit,
   removeLabDocument,
+  activeLabContractId,
   saveLabContract,
   setLabResult,
   type LabDocKind,
@@ -26,6 +28,20 @@ export async function saveLabContractAction(_p: FormState, f: FormData): Promise
   f = asForm(f);
   const s = await requirePage("haccp.manage");
   try {
+    const id = str(f, "id");
+    const autre = id
+      ? await changedByOther(s.ctx, { entityType: "lab_contract", entityId: id, action: "lab_contract.update" }, f)
+      : await changedByOther(
+          s.ctx,
+          {
+            entityType: "lab_contract",
+            entityId: await activeLabContractId(s.ctx, str(f, "establishmentId")),
+            action: "lab_contract.create",
+            label: "le contrat",
+          },
+          f,
+        );
+    if (autre) return { status: "error", message: autre };
     const docs = await docsOf(f);
     if (docs.length) checkLabFiles(docs);
     const c = await saveLabContract(s.ctx, str(f, "id") || null, {

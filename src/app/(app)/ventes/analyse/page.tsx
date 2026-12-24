@@ -1,3 +1,4 @@
+import { pourquoiManque } from "@/lib/help/manques";
 import { MotsDuTableau } from "@/components/help/mots-du-tableau";
 import { PhoneTable } from "@/components/ui/phone-table";
 import type { Metadata } from "next";
@@ -34,7 +35,12 @@ function V({ f, className = "" }: { f: Figure; className?: string }) {
   const title = [f.formula, ...f.warnings].join(" · ");
   if (f.value === null)
     return (
-      <span className={`text-xs text-muted ${className}`} title={title} data-figure={f.key}>
+      <span
+        data-manque={pourquoiManque(f)}
+        className={`text-xs text-muted ${className}`}
+        title={title}
+        data-figure={f.key}
+      >
         Donnée manquante
       </span>
     );
@@ -438,6 +444,7 @@ export default async function SalesDetailPage({
                     <Link
                       key={sk}
                       href={`/ventes/analyse?${q({ tri: sk })}`}
+                      aria-current={sk === sort ? "true" : undefined}
                       className={
                         sk === sort
                           ? "whitespace-nowrap rounded-lg bg-surface px-2.5 py-1 font-semibold text-accent shadow-xs"

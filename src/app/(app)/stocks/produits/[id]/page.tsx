@@ -78,6 +78,16 @@ export default async function ProductPage({
       <PageHeader
         eyebrow="ALTAIR Stocks"
         title={item.name}
+        // Le stock d'abord : au téléphone, il fallait passer la photo, la fiche et les offres pour le trouver (C03-162).
+        meta={
+          <a href="#stock" className="underline-offset-2 hover:underline" data-stock-en-bref>
+            En stock :{" "}
+            <span className="font-semibold text-fg">
+              {r && r.quantity !== null ? unitCount(r.quantity, item.unit) : "Donnée manquante"}
+            </span>
+            {estName && ` · ${estName}`}
+          </a>
+        }
         description={[
           EXPENSE_CATEGORIES.find((c) => c.code === item.category)?.label,
           item.family,
@@ -248,7 +258,11 @@ export default async function ProductPage({
       )}
       <div className="mt-6 grid gap-6 xl:grid-cols-[1fr_1.3fr]">
         <Card>
-          <CardTitle hint={`${estName} · au ${day(todayParis())}`}>Stock en continu</CardTitle>
+          <CardTitle hint={`${estName} · au ${day(todayParis())}`}>
+            <span id="stock" className="scroll-mt-24">
+              Stock en continu
+            </span>
+          </CardTitle>
           {!r || r.quantity === null ? (
             <p className="text-sm text-muted">
               {r?.uncounted
@@ -263,6 +277,18 @@ export default async function ProductPage({
               </dd>
               <dt className="text-muted">+ Achats nets depuis</dt>
               <dd className="num text-right">{unitCount(r.purchased, item.unit)}</dd>
+              {r.transferredIn.gt(0) && (
+                <>
+                  <dt className="text-muted">+ Transferts reçus depuis</dt>
+                  <dd className="num text-right">{unitCount(r.transferredIn, item.unit)}</dd>
+                </>
+              )}
+              {r.transferredOut.gt(0) && (
+                <>
+                  <dt className="text-muted">− Transferts envoyés depuis</dt>
+                  <dd className="num text-right">{unitCount(r.transferredOut, item.unit)}</dd>
+                </>
+              )}
               <dt className="text-muted">− Pertes depuis</dt>
               <dd className="num text-right">{unitCount(r.lost, item.unit)}</dd>
               <dt className="font-semibold">= En stock</dt>
@@ -285,7 +311,9 @@ export default async function ProductPage({
                 </span>
               </>
             ) : (
-              <span className="text-muted">Donnée manquante</span>
+              <span data-manque="Aucun prix d'achat connu pour ce produit." className="text-muted">
+                Donnée manquante
+              </span>
             )}
           </p>
           {r && r.status !== "ok" && r.status !== "inconnu" && (

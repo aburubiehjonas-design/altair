@@ -1,3 +1,5 @@
+import { AlreadyCounted } from "@/components/purchasing/already-counted";
+import { AnswerOnTop } from "@/components/ui/answer-on-top";
 import { HaccpReceptionAlert } from "@/components/purchasing/haccp-reception-alert";
 import Link from "next/link";
 import { hasPermission } from "@/lib/auth/permissions";
@@ -11,7 +13,7 @@ import { day } from "./order-format";
 import type { OrderView } from "./view-data";
 
 /** Historique et messages du bon : validation, envoi, réception, reliquats, retard. */
-export function OrderNotices({ v }: { v: OrderView }) {
+export function OrderNotices({ v, countedOn, skipped }: { v: OrderView; countedOn?: string; skipped?: string }) {
   const {
     s,
     id,
@@ -31,6 +33,7 @@ export function OrderNotices({ v }: { v: OrderView }) {
   } = v;
   return (
     <>
+      <AnswerOnTop answer={ok} />
       <RowHistory ctx={s.ctx} entityType="purchase_order" entityId={id} className="-mt-3 mb-4" />
       {status === "draft" && o.approvalRequestedAt && (
         <div className="mb-4 rounded-2xl border border-warning/40 bg-warning/10 p-4" data-order-approval>
@@ -61,6 +64,20 @@ export function OrderNotices({ v }: { v: OrderView }) {
         <div className="mb-4">
           <Alert tone="success" title="Nouveau brouillon prérempli depuis la commande précédente.">
             Vérifiez les quantités et les prix (derniers prix connus), puis validez la commande.
+          </Alert>
+        </div>
+      )}
+      {status === "draft" && typeof skipped === "string" && /^[1-9]\d{0,2}$/.test(skipped) && (
+        <div className="mb-4" data-order-skipped>
+          <Alert
+            tone="warning"
+            title={
+              skipped === "1"
+                ? "Un produit archivé n'a pas été repris."
+                : `${skipped} produits archivés n'ont pas été repris.`
+            }
+          >
+            Ajoutez au besoin le produit qui le remplace avant de valider.
           </Alert>
         </div>
       )}
@@ -106,10 +123,11 @@ export function OrderNotices({ v }: { v: OrderView }) {
         <div className="mb-4">
           <Alert
             tone="success"
-            title={`Réception enregistrée : ${formatEUR(Money.of(o.receivedHt))} HT livrés. Le stock est à jour.`}
+            title={`Réception enregistrée : ${formatEUR(Money.of(o.receivedHt))} HT livrés.${countedOn ? "" : " Le stock est à jour."}`}
           />
         </div>
       )}
+      {ok === "recue" && status === "received" && <AlreadyCounted on={countedOn} />}
       {o.groupId && (
         <div className="mb-4">
           <Alert tone="info" title="Ce bon fait partie d'une commande groupée.">

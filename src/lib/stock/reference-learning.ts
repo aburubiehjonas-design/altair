@@ -44,14 +44,21 @@ export function barcodeOrNull(raw: string | null | undefined): string | null {
   }
 }
 
+/** Clé « ce produit porte cette référence ». */
+export const referenceKey = (itemId: string, reference: string | null | undefined): string =>
+  `${itemId}:${cleanReference(reference) ?? ""}`;
+
 /**
  * Ce qu'il faut apprendre. `takenBarcodes` : codes-barres déjà portés par un produit de l'organisation. Un même code lu
- * pour deux produits du bon n'est appris pour aucun (ambigu).
+ * pour deux produits du bon n'est appris pour aucun (ambigu). Une référence fournisseur n'a pas de clé de contrôle comme un
+ * code-barres : « FB01 » lu « FBO1 » serait ensuite imprimé sur les bons de commande. Elle n'est apprise que si un bon
+ * d'une autre commande portait déjà la même pour ce produit (`confirmed`, clés de `referenceKey`) (C03-159).
  */
 export function referencesToLearn(
   cands: readonly LearnCandidate[],
   orderSupplierId: string,
   takenBarcodes: ReadonlySet<string>,
+  confirmed: ReadonlySet<string>,
 ): Learned[] {
   const out: Learned[] = [];
   const seen = new Map<string, number>();
@@ -72,6 +79,7 @@ export function referencesToLearn(
     if (p.kind === "barcode") {
       if (p.c.itemBarcode || takenBarcodes.has(p.code)) continue;
     } else if (
+      !confirmed.has(referenceKey(p.c.itemId, p.code)) ||
       p.c.itemSupplierRef ||
       (p.c.itemDefaultSupplierId !== null && p.c.itemDefaultSupplierId !== orderSupplierId)
     )

@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { and, eq, like } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
@@ -387,5 +387,108 @@ describe("ce qui attend chez un restaurant ne retient pas les autres", () => {
       })),
     );
     expect((await runPennylaneChanges(NOW)).connections).toBe(205);
+  });
+});
+
+describe("vidéo Instagram préparée avant un échec ou une correction (C12-059)", () => {
+  const empreinte = (t: string) => createHash("sha256").update(t).digest("hex").slice(0, 16);
+  /** Instagram simulé : état de chaque conteneur ; un conteneur neuf est prêt tout de suite. */
+  const instagram =
+    (etats: Record<string, string>, envoyes: string[]): MetaFetcher =>
+    async (url, init) => {
+      const texte = decodeURIComponent(`${url} ${String(init.body ?? "")}`.replaceAll("+", " "));
+      if (init.method === "POST") envoyes.push(texte);
+      const lu = /\/(\d+)\?.*status_code/.exec(texte)?.[1];
+      const corps = lu
+        ? { status_code: etats[lu] ?? "FINISHED" }
+        : { id: init.method === "POST" && url.includes("media_publish") ? "999" : "222" };
+      return { status: 200, text: async () => JSON.stringify(corps) };
+    };
+  const reel = async (conteneur: Record<string, string>, caption = "Texte") => {
+    await db
+      .update(IC)
+      .set({
+        publicConfig: { pageId: "123456789", pageName: "P", igUserId: "777", igUsername: "p", tokenHint: "xxxx" },
+      })
+      .where(eq(IC.establishmentId, relie));
+    const [v] = await db
+      .insert(schema.socialVideos)
+      .values({
+        organizationId: B.ctx.organizationId,
+        establishmentId: relie,
+        fileName: "plat.mp4",
+        mime: "video/mp4",
+        size: 1,
+        parts: 1,
+        seconds: 8,
+        status: "pret",
+        publicToken: randomUUID(),
+      })
+      .returning({ id: schema.socialVideos.id });
+    const [id] = await add(
+      post(B, relie, {
+        kind: "reel",
+        mediaIds: [],
+        videoId: v!.id,
+        networks: ["instagram"],
+        caption,
+        external: { instagram_reel_container: { id: "111", ...conteneur } },
+      }),
+    );
+    return id!;
+  };
+  const publies = (e: string[]) => e.filter((x) => x.includes("media_publish"));
+
+  it("préparation expirée : la passe suivante en refait une et publie", async () => {
+    const id = await reel({});
+    const envoyes: string[] = [];
+    const f = instagram({ "111": "EXPIRED" }, envoyes);
+    await runSocialPublisher(NOW, URL_SITE, db, f);
+    expect((await read(id)).external).toEqual({});
+    if ((await read(id)).status !== "planifie") await retryPost(B.ctx, id);
+    await runSocialPublisher(new Date(NOW.getTime() + 3 * 3_600_000), URL_SITE, db, f);
+    expect(await read(id)).toMatchObject({ status: "publie", external: { instagram: { id: "999" } } });
+    expect(publies(envoyes)).toHaveLength(1);
+  });
+
+  it("vidéo refusée : « Nouvel essai » repart d'une nouvelle préparation", async () => {
+    const id = await reel({});
+    const envoyes: string[] = [];
+    const f = instagram({ "111": "ERROR" }, envoyes);
+    await runSocialPublisher(NOW, URL_SITE, db, f);
+    expect(await read(id)).toMatchObject({ status: "echec", external: {} });
+    await retryPost(B.ctx, id);
+    await runSocialPublisher(NOW, URL_SITE, db, f);
+    expect(await read(id)).toMatchObject({ status: "publie" });
+  });
+
+  it("légende corrigée pendant la préparation : c'est la nouvelle qui part", async () => {
+    const id = await reel({ legende: empreinte("Ancien texte"), compte: "777" }, "Nouveau texte");
+    const envoyes: string[] = [];
+    await runSocialPublisher(NOW, URL_SITE, db, instagram({}, envoyes));
+    expect(await read(id)).toMatchObject({ status: "publie" });
+    expect(envoyes[0]).toContain("Nouveau texte");
+    expect(publies(envoyes)[0]).toContain("creation_id=222");
+  });
+
+  it("légende corrigée alors que la vidéo est déjà en ligne : rien n'est renvoyé", async () => {
+    const id = await reel({ legende: empreinte("Ancien texte"), compte: "777" }, "Nouveau texte");
+    const envoyes: string[] = [];
+    await runSocialPublisher(NOW, URL_SITE, db, instagram({ "111": "PUBLISHED" }, envoyes));
+    expect(envoyes).toEqual([]);
+    expect((await read(id)).lastError).toMatch(/déjà en ligne/);
+  });
+
+  it("autre compte Instagram relié : préparation refaite pour lui, légende inchangée gardée sinon", async () => {
+    const autre = await reel({ legende: empreinte("Texte"), compte: "555" });
+    const envoyes: string[] = [];
+    await runSocialPublisher(NOW, URL_SITE, db, instagram({}, envoyes));
+    expect(await read(autre)).toMatchObject({ status: "publie" });
+    expect(publies(envoyes)[0]).toContain("creation_id=222");
+    const meme = await reel({ legende: empreinte("Texte"), compte: "777" });
+    envoyes.length = 0;
+    await runSocialPublisher(NOW, URL_SITE, db, instagram({}, envoyes));
+    expect(await read(meme)).toMatchObject({ status: "publie" });
+    expect(publies(envoyes)[0]).toContain("creation_id=111");
   });
 });

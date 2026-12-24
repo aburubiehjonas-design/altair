@@ -1,4 +1,5 @@
 "use client";
+import { OpenedSince } from "@/components/ui/opened-since";
 import { useActionState } from "react";
 import { SignaturePad } from "@/components/ui/signature-pad";
 import { Alert, buttonClass } from "@/components/ui/primitives";
@@ -50,6 +51,7 @@ export function SheetForm({
   return (
     <form action={action} onSubmit={submit} className="space-y-5" data-review-sheet>
       <input type="hidden" name="id" value={id} />
+      <OpenedSince />
       {POINTS.map((p) => (
         <label key={p.name} className="block">
           <span className="text-sm font-semibold">{p.title}</span>

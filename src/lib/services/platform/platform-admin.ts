@@ -532,8 +532,15 @@ async function deleteClientUnscoped(
       .where(and(eq(schema.memberships.organizationId, org.id), eq(schema.users.platformAdmin, true)))
       .limit(1);
     if (admin) throw new PlatformActionError("Un administrateur ALTAIR en est membre : suppression refusée.");
-    const eraseOn = new Date((org.closureRequestedAt ?? now).getTime() + CLIENT_DELETE_DAYS * 86_400_000);
-    if (org.closureRequestedAt) return { eraseOn, alreadyPlanned: true };
+    // Fermeture demandée par le restaurant pendant que cette page était ouverte : son compte resterait ouvert, et il pourrait
+    // annuler, alors que l'écran promet le contraire. La suppression la remplace, à la date affichée (C14-089).
+    const byClient = await requestedByClient(tx, org);
+    if (org.closureRequestedAt && !byClient)
+      return {
+        eraseOn: new Date(org.closureRequestedAt.getTime() + CLIENT_DELETE_DAYS * 86_400_000),
+        alreadyPlanned: true,
+      };
+    const eraseOn = new Date(now.getTime() + CLIENT_DELETE_DAYS * 86_400_000);
     await tx
       .update(schema.organizations)
       .set({ closureRequestedAt: now, closureRequestedBy: adminUserId, suspendedAt: org.suspendedAt ?? now })
@@ -546,7 +553,7 @@ async function deleteClientUnscoped(
       action: "platform.client_delete_planned",
       entityType: "organization",
       entityId: org.id,
-      before: { name: org.name, suspendedAt: org.suspendedAt?.toISOString() ?? null },
+      before: { name: org.name, suspendedAt: org.suspendedAt?.toISOString() ?? null, byClient },
       after: { eraseOn: eraseOn.toISOString(), suspendedAt: (org.suspendedAt ?? now).toISOString() },
       ip: meta.ip,
     });

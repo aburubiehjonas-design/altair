@@ -1,3 +1,4 @@
+import { pourquoiManque } from "@/lib/help/manques";
 import { FormPending } from "@/components/ui/form-pending";
 import type { Metadata } from "next";
 import { COMPARISON_KPIS, type ComparisonKpi } from "@/lib/purchasing/establishment-ranking";
@@ -38,7 +39,9 @@ function Cell({ f, label, flag, sub }: { f: Figure; label: string; flag?: "best"
     <td data-label={label} className="num text-right" title={tip(f)} data-flag={flag ?? ""}>
       <div className="min-w-0 max-md:text-right">
         {f.value === null ? (
-          <span className="text-xs text-muted">Donnée manquante</span>
+          <span data-manque={pourquoiManque(f)} className="text-xs text-muted">
+            Donnée manquante
+          </span>
         ) : (
           <span className={tone}>{formatFigure(f)}</span>
         )}

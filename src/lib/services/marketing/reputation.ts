@@ -5,7 +5,8 @@
  * Google (v0.132) : avis lus par API et réponses publiées automatiquement quand le porteur l'a activé (services google-business
  * et review-autopublish) ; l'accès à l'API Business Profile doit d'abord être accordé par Google (K-221).
  */
-import { and, desc, eq, gt, gte, inArray, isNull, lte, sql } from "drizzle-orm";
+import { deLieu } from "@/lib/format/lieu";
+import { and, desc, eq, gt, gte, inArray, isNull, lte, notInArray, or, sql, type SQL } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
@@ -43,6 +44,7 @@ import {
   ratingFigure,
   type FigureOpts,
 } from "@/lib/reports/closing";
+import { REVIEW_GONE } from "@/lib/google/moderation";
 import { sensitiveTopics } from "@/lib/reputation/reply-safety";
 import { writeAudit } from "@/lib/services/core/audit";
 import { replyKeywords } from "@/lib/services/marketing/reply-keywords";
@@ -57,6 +59,7 @@ import {
 } from "@/lib/services/marketing/reputation-policy";
 import { requireEstablishment, resolveEstablishmentScope } from "@/lib/services/core/scope";
 import { establishmentConnection, googleReviewUri } from "@/lib/services/marketing/google-connection";
+import { CHANGE_AVANT_SAISIE, versionTexte } from "@/lib/marketing/version-vue";
 import { DomainError } from "@/lib/errors";
 import { isCalendarDay } from "@/lib/format/date-heure";
 
@@ -536,11 +539,15 @@ export async function saveReply(
   });
 }
 
-export async function saveNote(ctx: AccessContext, id: string, note: string, dbx: DB = defaultDb) {
+/** `vue` : empreinte de la note affichée ; celle qu'un collègue vient d'écrire n'est jamais remplacée sans être lue. */
+export async function saveNote(ctx: AccessContext, id: string, note: string, dbx: DB = defaultDb, vue = "") {
   assertPermission(ctx, "reviews.manage");
   await load(ctx, id, dbx);
   const text = withinLimit(note, NOTE_MAX, "Note");
   await dbx.transaction(async (tx) => {
+    const [now] = await tx.select({ note: V.internalNote }).from(V).where(eq(V.id, id)).for("update");
+    if (vue && ![vue, versionTexte(note)].includes(versionTexte(now?.note ?? null)))
+      throw new ReviewError(CHANGE_AVANT_SAISIE);
     await tx
       .update(V)
       .set({ internalNote: text || null })
@@ -571,8 +578,40 @@ export async function deleteReview(ctx: AccessContext, id: string, dbx: DB = def
   });
 }
 
-export const REVIEW_FILTERS = ["a_repondre", "negatifs", "tous", "transmis"] as const;
+export const REVIEW_FILTERS = ["a_repondre", "a_relire", "negatifs", "tous", "transmis"] as const;
 export type ReviewFilter = (typeof REVIEW_FILTERS)[number];
+
+/**
+ * Avis Google qui attendent une personne, sans réponse : réponse retenue (1-2 ★, sensible, autre langue, mot interdit) ;
+ * réponse que Google n'a pas prise et qui ne repartira plus seule (30 jours, hors avis supprimé) ; avis 1-2 ★ des 30
+ * derniers jours sans réponse prévue. À joindre à un filtre d'organisation et d'établissement.
+ */
+export function needsPerson(today: string, now: Date) {
+  const P = schema.reviewPublications;
+  const monthAgo = new Date(Date.parse(`${today}T12:00:00Z`) - 30 * 86_400_000).toISOString().slice(0, 10);
+  const publication = (where?: SQL) =>
+    sql`EXISTS (SELECT 1 FROM ${P} WHERE ${and(eq(P.reviewId, V.id), eq(P.organizationId, V.organizationId), where)})`;
+  return and(
+    eq(V.source, "google"),
+    isNull(V.replyText),
+    or(
+      publication(eq(P.status, "blocked")),
+      publication(
+        and(
+          eq(P.status, "failed"),
+          isNull(P.nextAttemptAt),
+          gte(P.updatedAt, new Date(now.getTime() - 30 * 86_400_000)),
+          sql`${P.lastError} IS DISTINCT FROM ${REVIEW_GONE}`,
+        ),
+      ),
+      and(
+        lte(V.rating, 2),
+        gte(V.reviewedOn, monthAgo),
+        sql`NOT ${publication(notInArray(P.status, ["cancelled", "skipped"]))}`,
+      ),
+    ),
+  );
+}
 
 /** « Voir tout » : au plus ce nombre d'avis sur une page. */
 export const REVIEWS_SHOW_ALL_MAX = 1000;
@@ -631,12 +670,19 @@ export async function listReviews(
         ? lte(V.rating, 2)
         : f === "transmis"
           ? and(eq(V.assignedTo, ctx.userId), isNull(V.repliedAt))
-          : undefined,
+          : f === "a_relire"
+            ? needsPerson(today, new Date())
+            : undefined,
     opts.source ? eq(V.source, opts.source) : undefined,
+    // Même période que le nombre affiché à côté du thème (« 12 avis » puis 40 dans la liste).
+    theme ? sql`${V.reviewedOn} > ${yearAgo}` : undefined,
   );
   const perPage = opts.all ? REVIEWS_SHOW_ALL_MAX : (opts.perPage ?? 300);
-  const page = Math.max(1, Math.floor(opts.page ?? 1));
-  const offset = opts.all ? 0 : (page - 1) * perPage;
+  // Dernière page vidée par les réponses qu'on vient d'envoyer : la nouvelle dernière page, jamais « Rien à traiter ».
+  const offsetFor = (n: number) =>
+    opts.all
+      ? 0
+      : (Math.min(Math.max(1, Math.floor(opts.page ?? 1)), Math.max(1, Math.ceil(n / perPage))) - 1) * perPage;
   const base = () =>
     dbx
       .select({ r: V, est: schema.establishments.name })
@@ -652,17 +698,14 @@ export async function listReviews(
     // Les thèmes viennent du texte (mots-clés) : filtrés ici, sur les avis du filtre choisi.
     const matching = enrich(await base()).filter((r) => r.themes.includes(theme));
     total = matching.length;
-    rows = matching.slice(offset, offset + perPage);
+    rows = matching.slice(offsetFor(total), offsetFor(total) + perPage);
   } else {
-    const [list, [count]] = await Promise.all([
-      base().limit(perPage).offset(offset),
-      dbx
-        .select({ n: sql<number>`count(*)::int` })
-        .from(V)
-        .where(where),
-    ]);
-    rows = enrich(list);
+    const [count] = await dbx
+      .select({ n: sql<number>`count(*)::int` })
+      .from(V)
+      .where(where);
     total = count?.n ?? 0;
+    rows = enrich(await base().limit(perPage).offset(offsetFor(total)));
   }
   return { rows, total, stats, themes: themeStats(yearTexts), themeTrend: themeTrend(yearTexts, today), isDemo };
 }
@@ -680,7 +723,7 @@ export async function getReview(ctx: AccessContext, id: string, dbx: DB = defaul
   const level = policy.levels[Number(levelOf(r.rating)) as Level];
   const built = buildReplyDraft(r, {
     establishment: name,
-    signature: settings.signature || `L'équipe de ${name}`,
+    signature: settings.signature || `L'équipe ${deLieu(name)}`,
     action: level.action,
     template: level.template,
     keywords: await replyKeywords(ctx.organizationId, r.establishmentId, level.keywords, policy.forbiddenWords, dbx),

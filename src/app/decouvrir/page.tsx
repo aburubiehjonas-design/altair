@@ -126,7 +126,7 @@ export default async function SiteHome() {
             {
               icon: MonitorSmartphone,
               t: "Partout avec vous",
-              d: `Ordinateur, tablette, téléphone : rien d'obligatoire à installer, et une application par module. ${storesSentence()}.`,
+              d: `Ordinateur, tablette, téléphone\u00a0: rien d'obligatoire à installer, et une application par module. ${storesSentence()}.`,
             },
           ].map((x, i) => (
             <li key={x.t} className="st-card st-spot st-tilt p-7" data-reveal style={delay(i * 120)}>

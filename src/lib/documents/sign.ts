@@ -5,7 +5,8 @@
  */
 import { pdfCompose, pdfFallback } from "@/lib/documents/pdf-text";
 import { createHash } from "node:crypto";
-import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
+import { StandardFonts, rgb } from "pdf-lib";
+import { openPdf } from "@/lib/pdf-engine/open-pdf";
 import { signedAtCaption } from "./drawn-signature";
 import { embedPngSafe } from "@/lib/images/safe-image";
 
@@ -53,7 +54,7 @@ const paris = (d: Date) =>
   }) + " (heure de Paris)";
 
 export async function sealSignedPdf(original: Uint8Array, s: SealInput): Promise<Uint8Array> {
-  const doc = await PDFDocument.load(original);
+  const doc = await openPdf(original);
   const reg = await doc.embedFont(StandardFonts.Helvetica),
     bold = await doc.embedFont(StandardFonts.HelveticaBold);
   const charset = new Set(reg.getCharacterSet());

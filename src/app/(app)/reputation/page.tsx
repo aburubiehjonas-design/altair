@@ -36,6 +36,7 @@ const PER_PAGE_CHOICES = [5, 10, 20, 50, 100] as const;
 const DEFAULT_PER_PAGE = 5;
 const LABEL: Record<string, string> = {
   a_repondre: "À répondre",
+  a_relire: "À relire",
   negatifs: "Négatifs (1-2 ★)",
   tous: "Tous",
   transmis: "Transmis à moi",
@@ -191,7 +192,10 @@ export default async function ReputationPage({
           <FilterChips
             label="Filtrer les avis"
             active={filter}
-            items={REVIEW_FILTERS.filter((f) => f !== "transmis" || manage).map((f) => ({
+            items={REVIEW_FILTERS.filter(
+              // « À relire » : ouvert depuis Aujourd'hui, pas un choix de plus dans la barre le reste du temps.
+              (f) => (f !== "transmis" || manage) && (f !== "a_relire" || filter === f),
+            ).map((f) => ({
               key: f,
               label: LABEL[f]!,
               href: link(f, theme),
@@ -200,6 +204,7 @@ export default async function ReputationPage({
           {theme && (
             <p className="mb-3 flex flex-wrap items-center gap-2 text-sm" id="theme-choisi" data-theme-filter={theme}>
               Avis qui parlent de : <Badge tone="info">{themeLabel(theme)}</Badge>
+              <span className="text-xs text-muted">12 derniers mois</span>
               <Link href={link(filter)} className="text-accent underline">
                 Retirer ce thème
               </Link>

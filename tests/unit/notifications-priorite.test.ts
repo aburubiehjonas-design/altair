@@ -87,7 +87,7 @@ describe("priorité des notifications (audit 360°, chantier 16)", () => {
   it("compte ou IBAN changé : prévenu tout de suite, même en pleine nuit (C13-065)", () => {
     for (const kind of [
       ...["compte_mot_de_passe", "compte_identifiant", "compte_email", "iban_modifie"],
-      ...["essais_mot_de_passe", "connexion_nouvel_appareil"],
+      ...["essais_mot_de_passe", "connexion_nouvel_appareil", "appareil_relie", "boite_envoi_changee"],
       // Décisions graves sur le compte (C13-075, C13-076).
       ...["fermeture_demandee", "restaurant_supprime", "societe_supprimee", "direction_transferee"],
       ...["acces_direction", "archive_telechargee"],
@@ -224,6 +224,9 @@ describe("cloche et liste", () => {
   it("compte « Mon planning » seul : la page équivalente de Mon espace", () => {
     expect(planningOnlyPath("/mon-planning/absences")).toBe("/mon-planning/absences");
     expect(planningOnlyPath("/notifications/preferences")).toBe("/mon-planning/notifications/reglages");
+    expect(planningOnlyPath("/profil")).toBe("/mon-planning/compte");
+    expect(planningOnlyPath("/profil/appareils")).toBe("/mon-planning/compte/appareils");
+    expect(planningOnlyPath("/aide")).toBe("/mon-planning/aide");
     expect(planningOnlyPath("/haccp")).toBeNull();
   });
 });

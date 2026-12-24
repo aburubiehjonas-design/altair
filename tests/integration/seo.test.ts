@@ -73,6 +73,30 @@ describe("référencement", () => {
     expect(Number(g.score.value)).toBeLessThan(100);
   });
 
+  it("deux personnes sur la fiche : un champ non touché garde ce que l'autre vient d'enregistrer", async () => {
+    // Un collègue ajoute un mot-clé et un lien pendant que ce formulaire est ouvert ; ici, seul l'e-mail change.
+    await saveSeoProfile(
+      A.ctx,
+      profile({
+        keywords: "restaurant Lyon, bistrot quai",
+        links: { instagram: "https://instagram.com/bistrot", facebook: "https://facebook.com/bistrot" },
+      }),
+    );
+    await saveSeoProfile(
+      A.ctx,
+      profile({ email: "salle@exemple.fr", links: { instagram: "https://instagram.com/nouveau" } }),
+      undefined,
+      [],
+      new Set(["keywords", "link_facebook", "cuisines"]),
+    );
+    expect((await getSeo(A.ctx, est, TODAY, ORIGIN)).profile).toMatchObject({
+      email: "salle@exemple.fr",
+      keywords: ["restaurant Lyon", "bistrot quai"],
+      links: { instagram: "https://instagram.com/nouveau", facebook: "https://facebook.com/bistrot" },
+    });
+    await saveSeoProfile(A.ctx, profile());
+  });
+
   it("annuaires : vérifié puis « à corriger » quand le téléphone change", async () => {
     await expect(
       markListing(A.ctx, { establishmentId: est, directory: "inconnu", status: "en_ligne" }, TODAY, ORIGIN),

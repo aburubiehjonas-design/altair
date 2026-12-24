@@ -26,8 +26,8 @@ import { platformInboxBox } from "@/lib/services/core/mail";
 import { assertPlatformAdmin } from "@/lib/services/platform/platform";
 import { applyPriceList, previewPriceList } from "@/lib/services/purchasing/price-import";
 import { extractPriceRows, readTable, type PriceListRow } from "@/lib/imports/price-list";
-import { priceRowsFromText, recognizeSupplier } from "@/lib/imports/price-list-text";
-import { ocrDocument, type OcrMime } from "@/lib/ocr/tesseract";
+import { priceCount, priceRowsFromText, recognizeSupplier } from "@/lib/imports/price-list-text";
+import { ocrBest, type OcrMime } from "@/lib/ocr/tesseract";
 import { todayParis } from "@/lib/web/scope";
 import { DomainError } from "@/lib/errors";
 import {
@@ -316,7 +316,7 @@ async function readPriceList(a: { fileName: string; mime: string; content: Uint8
   if (attachmentKind(a) === "scan") {
     const mime = ocrMime(a);
     if (!mime) return null;
-    const text = await ocrDocument(a.content, mime);
+    const text = await ocrBest(a.content, mime, priceCount, Infinity);
     return { rows: priceRowsFromText(text).rows, text };
   }
   const table = readTable(a.fileName, a.content);

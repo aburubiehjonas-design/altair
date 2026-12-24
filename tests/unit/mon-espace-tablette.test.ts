@@ -13,4 +13,12 @@ describe("Mon espace sur tablette et téléphone", () => {
     const src = readFileSync("src/app/mon-planning/documents/page.tsx", "utf8");
     expect(src).toMatch(/href=\{`\/fichiers\/\$\{f\.id\}`\}[^>]*min-w-\[8rem\] flex-1/);
   });
+
+  it("retour : un seul composant pour toutes les pages, sans flèche tapée à la main", () => {
+    for (const page of ["compte", "compte/appareils", "aide", "qcm", "transport", "acompte", "signature", "signer"]) {
+      const src = readFileSync(`src/app/mon-planning/${page}/page.tsx`, "utf8");
+      expect(src, page).toContain("<BackLink ");
+      expect(src, page).not.toContain("←");
+    }
+  });
 });

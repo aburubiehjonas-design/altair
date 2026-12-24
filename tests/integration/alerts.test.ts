@@ -141,14 +141,24 @@ describe("Hausses de prix : seuil réglable, fenêtre glissante, impact annuel (
     });
   });
 
+  it("même hausse dans deux restaurants : l'impact annoncé est celui des deux (C03-150)", async () => {
+    const impact = async (ests: string[]) =>
+      (await listAlerts(T.ctx, ests, TODAY)).find((a) => a.title.startsWith("Poivre"))!.detail;
+    // (10,60 − 10,00) × 20 kg par restaurant.
+    expect(await impact([e1])).toMatch(/\+12,00\s€ HT par an/);
+    const both = await impact([e1, e2]);
+    expect(both).toContain("Seuil Lyon");
+    expect(both).toMatch(/\+24,00\s€ HT par an/);
+  });
+
   it("défaut du cahier des charges : plus de 5 % sur 90 jours ; +4 % muet, +6 % en alerte, regroupé par établissement", async () => {
     expect(await titles([e1, e2])).toEqual(["Poivre : +6 %", "Tomates E2E : +28,8 %"]);
     const poivre = (await listAlerts(T.ctx, [e1, e2], TODAY)).find((a) => a.title === "Poivre : +6 %")!;
     expect(poivre.detail).toMatch(
-      /^Seuil Paris, Seuil Lyon · 10 → 10,6 € HT \/ kg, du 01\/11\/2026 au 20\/11\/2026 \(facture, fenêtre 90 jours, seuil 5 %\)/,
+      /^Seuil Paris, Seuil Lyon · 10,00 € → 10,60 € HT \/ kg, du 01\/11\/2026 au 20\/11\/2026 \(facture, fenêtre 90 jours, seuil 5 %\)/,
     );
-    // (10,60 − 10) × 20 kg achetés sur 12 mois, moins de 12 mois d'historique : estimation sans extrapolation.
-    expect(poivre.detail).toMatch(/· À volume constant : \+12,00\s€ HT par an \(estimation\)$/);
+    // (10,60 − 10) × 20 kg achetés sur 12 mois dans chacun des deux restaurants (C03-150), moins de 12 mois d'historique : estimation sans extrapolation.
+    expect(poivre.detail).toMatch(/· À volume constant : \+24,00\s€ HT par an \(estimation\)$/);
   });
 
   it("seuil de l'organisation à 20 %, puis surcharge d'un établissement", async () => {

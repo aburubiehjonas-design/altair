@@ -91,7 +91,11 @@ export default async function MarketingTodayPage({
           </Link>
         )}
         {t.reviews && (
-          <Link href={`/reputation?f=a_repondre&${e}`} className={`${big} relative`} data-today-reply>
+          <Link
+            href={`/reputation?f=${t.toReviewCount > 0 ? "a_relire" : "a_repondre"}&${e}`}
+            className={`${big} relative`}
+            data-today-reply
+          >
             {t.toReviewCount > 0 && (
               <span className="absolute right-2 top-2 grid h-5 min-w-5 place-items-center rounded-full bg-aube px-1 text-xs font-bold text-white">
                 {t.toReviewCount}
@@ -181,7 +185,7 @@ export default async function MarketingTodayPage({
           {t.reviews && (
             <>
               <Card className="mb-4" data-today-review={t.toReviewCount}>
-                <CardTitle hint="Réponses retenues (avis 1-2 ★, sensibles, dans une autre langue) et avis 1-2 ★ du dernier mois sans réponse.">
+                <CardTitle hint="Réponses retenues (avis 1-2 ★, sensibles, dans une autre langue) ou non prises par Google, et avis 1-2 ★ du dernier mois sans réponse.">
                   {t.toReviewCount === 0
                     ? "Aucun avis à relire"
                     : `${t.toReviewCount.toLocaleString("fr-FR")} avis à relire`}
@@ -198,6 +202,14 @@ export default async function MarketingTodayPage({
                       </li>
                     ))}
                   </ul>
+                )}
+                {t.toReviewCount > t.toReview.length && (
+                  <Link
+                    href={`/reputation?f=a_relire&${e}`}
+                    className="inline-flex min-h-11 items-center text-sm font-semibold text-accent hover:underline"
+                  >
+                    Voir les {t.toReviewCount.toLocaleString("fr-FR")}
+                  </Link>
                 )}
               </Card>
 

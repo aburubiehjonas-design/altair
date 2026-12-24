@@ -12,16 +12,18 @@
 import { serviceDay } from "@/lib/haccp/service-time";
 import { personNames } from "@/lib/haccp/prenoms";
 import { createHash, randomBytes, randomInt } from "node:crypto";
-import { and, asc, eq, gt, isNotNull, isNull, sql, or } from "drizzle-orm";
+import { and, asc, eq, gte, gt, isNotNull, isNull, sql, or } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, hasPermission, type AccessContext, type Permission } from "@/lib/auth/permissions";
 import { writeAudit } from "@/lib/services/core/audit";
 import { loadAccessContext } from "@/lib/services/core/access";
 import { requireEstablishment } from "@/lib/services/core/scope";
+import { noticeOwners } from "@/lib/services/account/owner-notices";
 import { countRecent, insertUser, recordFailure } from "@/lib/services/core/auth";
 import { ensureDeviceUser } from "@/lib/services/haccp/haccp-access";
 import { withoutTenant } from "@/lib/db/tenant";
+import { OFFLINE_MAX_HOURS_MANAGER } from "@/lib/haccp/offline-time";
 import { DomainError } from "@/lib/errors";
 
 export class TabletError extends DomainError {}
@@ -50,6 +52,12 @@ export const TABLET_HOME: Record<TabletMode, string> = {
   pointeuse: "/tablette",
   haccp: "/haccp",
   achats: "/achats/accueil",
+};
+/** Page où l'appareil se retire. */
+const TABLET_DEVICES_PAGE: Record<TabletMode, string> = {
+  pointeuse: "/pointeuse/appareils",
+  haccp: "/haccp/appareils",
+  achats: "/achats/appareils",
 };
 /** Pages ouvertes par module (en plus de /tablette). */
 const TABLET_PATHS: Record<TabletMode, readonly string[]> = {
@@ -384,6 +392,32 @@ const MODE_APP_NAME: Record<TabletMode, string> = {
 export function pairingModeMismatch(codeMode: TabletMode): string {
   return `Ce code est pour un appareil ${codeMode === "achats" ? "Achats" : codeMode === "haccp" ? "HACCP" : "de pointage"} : ouvrez l'application ${MODE_APP_NAME[codeMode]} pour l'utiliser.`;
 }
+/**
+ * L'appareil relié s'ouvre ensuite sans mot de passe, même après un changement de mot de passe : la personne dont le compte a
+ * créé le code et les propriétaires l'apprennent (C13-078).
+ */
+async function noticePairedDevice(
+  tx: Parameters<typeof noticeOwners>[0],
+  d: typeof schema.tabletDevices.$inferSelect,
+): Promise<void> {
+  const mode = d.mode as TabletMode;
+  const [est] = await tx
+    .select({ name: schema.establishments.name })
+    .from(schema.establishments)
+    .where(eq(schema.establishments.id, d.establishmentId));
+  await noticeOwners(
+    tx,
+    d.organizationId,
+    {
+      kind: "appareil_relie",
+      title: `Nouvel appareil relié : ${d.name}`,
+      body: `${TABLET_MODE_LABEL[mode]}${est ? `, ${est.name}` : ""}. Il s'ouvre sans mot de passe. Si personne chez vous ne l'a ajouté, retirez-le dans Tablettes et téléphones, puis changez votre mot de passe.`,
+      href: TABLET_DEVICES_PAGE[mode],
+    },
+    [d.createdBy],
+  );
+}
+
 export async function pairTablet(
   rawCode: string,
   now: Date = new Date(),
@@ -408,24 +442,29 @@ export async function pairTablet(
     if (other && other.mode !== expectedMode) throw new TabletError(pairingModeMismatch(other.mode as TabletMode));
   }
   const token = randomBytes(32).toString("base64url");
-  const [d] = await dbx
-    .update(schema.tabletDevices)
-    .set({ tokenHash: sha(token), pairedAt: now, lastSeenAt: now, pairingCodeHash: null, pairingExpiresAt: null })
-    .where(expectedMode ? and(valid, eq(schema.tabletDevices.mode, expectedMode)) : valid)
-    .returning();
+  const d = await dbx.transaction(async (tx) => {
+    const [d] = await tx
+      .update(schema.tabletDevices)
+      .set({ tokenHash: sha(token), pairedAt: now, lastSeenAt: now, pairingCodeHash: null, pairingExpiresAt: null })
+      .where(expectedMode ? and(valid, eq(schema.tabletDevices.mode, expectedMode)) : valid)
+      .returning();
+    if (!d) return null;
+    await writeAudit(tx, {
+      organizationId: d.organizationId,
+      userId: d.createdBy,
+      action: "tablet.paired",
+      entityType: "tablet_device",
+      entityId: d.id,
+    });
+    await noticePairedDevice(tx, d);
+    return d;
+  });
   if (!d) {
     await recordFailure(ip, "tablet_pair", dbx);
     throw new TabletError(
       "Code inconnu ou expiré : créez un nouveau code dans ALTAIR, Tablettes et téléphones du module.",
     );
   }
-  await writeAudit(dbx, {
-    organizationId: d.organizationId,
-    userId: d.createdBy,
-    action: "tablet.paired",
-    entityType: "tablet_device",
-    entityId: d.id,
-  });
   return { token, mode: d.mode as TabletMode, name: d.name };
 }
 
@@ -579,7 +618,7 @@ const worksHere = (establishmentId: string, from: string, to: string) =>
 /**
  * Compte technique « Prénom N. · Tablette HACCP <appareil> » (désactivé pour la connexion), un par salarié et par appareil :
  * les relevés gardent le nom de la personne et celui de la tablette. null si le salarié n'est plus dans l'établissement
- * (`partis` : accepte aussi une personne sortie depuis, pour une saisie qu'elle a faite avant son départ).
+ * (`partis` : accepte aussi une personne sortie depuis moins de 72 h, durée au plus d'une saisie gardée sans réseau).
  */
 async function haccpPersonUser(
   d: { id: string; name: string; organizationId: string; establishmentId: string },
@@ -601,7 +640,13 @@ async function haccpPersonUser(
         worksHere(d.establishmentId, shiftDay(today, -3), shiftDay(today, 1)),
         // `partis` : cette personne-là seulement ; un ancien homonyme ne change pas le nom des autres.
         partis
-          ? or(isNull(schema.employees.archivedAt), eq(schema.employees.id, employeeId))
+          ? or(
+              isNull(schema.employees.archivedAt),
+              and(
+                eq(schema.employees.id, employeeId),
+                gte(schema.employees.archivedAt, new Date(now.getTime() - OFFLINE_MAX_HOURS_MANAGER * 3_600_000)),
+              ),
+            )
           : isNull(schema.employees.archivedAt),
       ),
     );

@@ -1,7 +1,8 @@
 /** AltairPDF, « PDF en Excel » : les tableaux d'un PDF, ou d'un scan, dans un classeur (chantier 20). Serveur seulement. */
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { unzipSync, strFromU8 } from "fflate";
+import { strFromU8 } from "fflate";
+import { openZip } from "@/lib/files/unzip";
 import { pluriel } from "@/lib/format/pluriel";
 import { loadImageSafe } from "@/lib/images/safe-image";
 import { dateSerial, xlsxBook, type BookCell } from "@/lib/reports/xlsx";
@@ -28,7 +29,7 @@ const toCell = (text: string): BookCell | null => {
 
 /** Relit le classeur produit : chaque case attendue y est, avec sa valeur. Rend le nombre de cases manquantes. */
 export function missingCells(book: Uint8Array, sheets: (BookCell | null)[][][]): number {
-  const files = unzipSync(book);
+  const files = openZip(book);
   let missing = 0;
   sheets.forEach((rows, i) => {
     const xml = strFromU8(files[`xl/worksheets/sheet${i + 1}.xml`] ?? new Uint8Array());

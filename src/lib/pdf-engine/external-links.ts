@@ -6,7 +6,8 @@
  *
  * Un document sans lien de ce genre n'est jamais réécrit. Règles pures.
  */
-import { strFromU8, strToU8, unzipSync, zipSync, type Zippable } from "fflate";
+import { strFromU8, strToU8, zipSync, type Zippable } from "fflate";
+import { openZip } from "@/lib/files/unzip";
 import { PdfEngineError } from "./exec";
 
 /** Contenu décompressé lu ou réécrit au plus : un document plus gros est refusé plutôt que de remplir la mémoire. */
@@ -123,7 +124,7 @@ export function withoutExternalLinks(ext: string, bytes: Uint8Array): { bytes: U
   const wanted = (name: string) => (open ? /\.(xml|rdf)$/i.test(name) : /\.rels$/i.test(name));
   const read = (keep: (name: string) => boolean) => {
     let total = 0;
-    return unzipSync(bytes, {
+    return openZip(bytes, {
       filter: (f) => {
         if (!keep(f.name)) return false;
         total += f.originalSize;

@@ -1,3 +1,4 @@
+import { fr } from "@/lib/site/typo";
 import { Img } from "@/components/ui/img";
 import type { Metadata } from "next";
 import { sitePageMeta } from "@/lib/site/social";
@@ -109,13 +110,21 @@ export default async function EcosystemPage() {
                 "Les relevés, les contrats et le registre du personnel entrent tout seuls dans le dossier de contrôle.",
               ],
               [
+                "Tous les modules → Accueil",
+                "Un planning à publier, un relevé en retard, un papier qui expire : ce qui reste à faire arrive sur l'accueil, et chaque ligne ouvre la bonne page.",
+              ],
+              [
+                "Recherche → tout",
+                "Tapez un nom, un montant ou une date : la fiche du salarié, la facture ou les ventes de ce jour-là s'ouvrent, quel que soit le module.",
+              ],
+              [
                 "Administration → tout",
                 "Vos sociétés, vos établissements et vos membres sont créés une fois. Chaque module les retrouve, avec les droits que vous avez donnés.",
               ],
             ].map(([t, d], i) => (
               <li key={t} className="st-card st-spot p-7" data-reveal style={delay(i * 120)}>
                 <h3 className="font-display text-xl font-bold tracking-[-0.02em]">{t}</h3>
-                <p className="mt-3 text-body leading-relaxed text-muted">{d}</p>
+                <p className="mt-3 text-body leading-relaxed text-muted">{fr(d ?? "")}</p>
               </li>
             ))}
           </ol>

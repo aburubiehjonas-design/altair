@@ -288,7 +288,12 @@ export function DirectoryList({
                       {r.email}
                     </a>
                   ) : (
-                    <span className="text-xs text-muted">Donnée manquante</span>
+                    <span
+                      data-manque="Aucun téléphone ni e-mail n'est noté sur cette fiche."
+                      className="text-xs text-muted"
+                    >
+                      Donnée manquante
+                    </span>
                   )}
                 </div>
                 <p className="min-w-0 break-words text-xs text-muted max-sm:hidden">{r.note}</p>

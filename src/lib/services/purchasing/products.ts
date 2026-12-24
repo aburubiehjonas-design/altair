@@ -8,7 +8,7 @@ import { familyKey } from "@/lib/purchasing/product-images";
  * Produits (articles stockés), stock en continu et pertes (lot 3 bis, étape 1).
  * Stock en continu = dernier inventaire validé + réceptions + achats nets hors réceptions − pertes (FINANCIAL_RULES §11).
  */
-import { and, asc, desc, eq, inArray, isNull, lt, lte, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, isNull, lt, lte, or, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { z } from "zod";
 import { normalizeAllergens } from "@/lib/recipes/allergens";
@@ -718,7 +718,7 @@ export async function stockMovementsUnchecked(
     if (!m.has(k) || m.get(k)! < d) m.set(k, d);
   };
   for (const t of totals) {
-    bump(last, t.itemId, t.last);
+    if (t.last) bump(last, t.itemId, t.last);
     if (t.lastInflow) bump(lastInflow, t.itemId, t.lastInflow);
     if (t.lastInflowBefore) bump(lastInflowBefore, t.itemId, t.lastInflowBefore);
     if (t.quantity === null) continue;
@@ -744,6 +744,33 @@ export async function stockMovementsUnchecked(
     transferIn: tr.transferIn,
     transferOut: tr.transferOut,
   };
+}
+
+/**
+ * Dernier inventaire validé daté de ce jour ou d'après, ou null. Un comptage vaut fin de journée : une livraison ou une perte
+ * datée du même jour ou d'avant est réputée déjà comptée et ne change plus le stock ; l'écran le dit au lieu de laisser croire
+ * à un oubli.
+ */
+export async function countCovering(
+  ctx: AccessContext,
+  establishmentId: string,
+  date: string,
+  dbx: DB = defaultDb,
+): Promise<string | null> {
+  await requireEstablishment(ctx, establishmentId, dbx);
+  const I = schema.inventories;
+  const [r] = await dbx
+    .select({ last: sql<string | null>`max(${I.countDate})::text` })
+    .from(I)
+    .where(
+      and(
+        eq(I.organizationId, ctx.organizationId),
+        eq(I.establishmentId, establishmentId),
+        eq(I.status, "validated"),
+        gte(I.countDate, date),
+      ),
+    );
+  return r?.last ?? null;
 }
 
 /** Dernier comptage validé de chaque produit avant une date (exclue). Ne vérifie aucun droit. */
@@ -817,8 +844,9 @@ async function purchaseMovementTotals(
       dbx
         .select({
           itemId: OL.itemId,
-          last: sql<string>`max(${O.receivedDate})::text`,
-          lastInflow: sql<string | null>`max(${O.receivedDate})::text`,
+          // Reçu 0 (manquant à la livraison) : rien n'est entré, ce n'est ni un mouvement ni un réapprovisionnement.
+          last: sql<string | null>`(max(${O.receivedDate}) filter (where ${OL.receivedQuantity} > 0))::text`,
+          lastInflow: sql<string | null>`(max(${O.receivedDate}) filter (where ${OL.receivedQuantity} > 0))::text`,
           lastInflowBefore: sql<
             string | null
           >`(max(${O.receivedDate}) filter (where ${OL.receivedQuantity} > 0 and ${O.receivedDate} <= ${since}))::text`,
@@ -1284,6 +1312,7 @@ export async function recordLoss(ctx: AccessContext, input: LossInput, dbx: DB =
     (r) => r.item.id === item.id,
   )?.quantity;
   const beyondStock = known && known.lt(quantity) ? { known, quantity, unit: item.unit } : null;
+  const countedOn = await countCovering(ctx, data.establishmentId, data.lossDate, dbx);
   return dbx.transaction(async (tx) => {
     const [row] = await tx
       .insert(schema.stockLosses)
@@ -1310,7 +1339,7 @@ export async function recordLoss(ctx: AccessContext, input: LossInput, dbx: DB =
       entityId: row!.id,
       after: { ...row, closedLots },
     });
-    return Object.assign(row!, { closedLots, beyondStock });
+    return Object.assign(row!, { closedLots, beyondStock, countedOn });
   });
 }
 

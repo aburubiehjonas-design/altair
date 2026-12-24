@@ -125,6 +125,33 @@ describe("Alertes de hausse de prix (lot Achats 5)", () => {
     expect(a.draft.text).not.toContain("Océan"); // le concurrent n'est jamais nommé
   });
 
+  it("autre fournisseur, plus cher : jamais accusé d'avoir augmenté son prix (C03-148)", async () => {
+    const T = await makeTenant("Changement");
+    const co = await createCompany(T.ctx, { legalName: "Changement SAS" });
+    const e = (await createEstablishment(T.ctx, { companyId: co.id, name: "Le Midi" })).id;
+    const a = (await createSupplier(T.ctx, { name: "Maraîcher Martin" })).id;
+    const b = (await createSupplier(T.ctx, { name: "Primeurs Dubois" })).id;
+    await createProduct(T.ctx, { name: "Poireau", unit: "kg", category: "food" });
+    for (const [supplierId, invoiceNumber, invoiceDate, price] of [
+      [a, "C1", "2026-11-01", "2.00"],
+      [b, "C2", "2026-11-20", "3.00"],
+    ] as const)
+      await createInvoice(T.ctx, {
+        establishmentId: e,
+        supplierId,
+        invoiceNumber,
+        invoiceDate,
+        lines: [line("Poireau", price)],
+      });
+    const [x] = (await priceRiseAlerts(T.ctx, TODAY)).alerts;
+    expect(x!.previousSupplier).toBe("Maraîcher Martin");
+    expect(x!.draft.supplierName).toBe("Primeurs Dubois");
+    expect(x!.draft.subject).toBe("Poireau : demande de proposition tarifaire");
+    expect(x!.draft.text).toContain("Votre prix pour « Poireau » est de 3,00 € HT / kg (20/11/2026).");
+    expect(x!.draft.text).toContain("Notre précédent prix d'achat était de 2,00 € HT / kg (01/11/2026).");
+    expect(x!.draft.text).not.toMatch(/hausse|est passé|ancien tarif|nous vous en achetons|Martin/i);
+  });
+
   it("droits et isolation", async () => {
     await expect(priceRiseAlerts({ ...A.ctx, role: "staff" }, TODAY)).rejects.toThrow(PermissionDeniedError);
     const other = await priceRiseAlerts(B.ctx, TODAY);

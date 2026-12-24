@@ -133,7 +133,7 @@ async function computeFor(
       .from(schema.establishments)
       .where(and(eq(schema.establishments.organizationId, org), inArray(schema.establishments.id, estIds))),
     settingsFor(ctx, estIds, dbx),
-    restRules(org, dbx),
+    restRules(org, dbx, today),
     employeeTransfers(org, dbx),
   ]);
   // Heures réelles (shift validé, sinon pointage « ok ») depuis l'embauche, seulement si un établissement convertit les

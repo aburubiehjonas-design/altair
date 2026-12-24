@@ -1,4 +1,5 @@
 "use server";
+import { changedByOther } from "@/lib/services/core/edit-conflict";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { ZodError } from "zod";
@@ -82,6 +83,12 @@ export async function rectifyContractAction(_p: FormState, f: FormData): Promise
   const s = await requirePage("team.manage");
   const id = str(f, "employeeId");
   let resend = "";
+  const autre = await changedByOther(
+    s.ctx,
+    { entityType: "employee_contract", entityId: str(f, "contractId"), action: "contract.rectify" },
+    f,
+  );
+  if (autre) return { status: "error", message: autre };
   try {
     const row = await rectifyContract(s.ctx, str(f, "contractId"), {
       position: str(f, "position"),

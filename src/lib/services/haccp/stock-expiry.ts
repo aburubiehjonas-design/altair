@@ -122,10 +122,11 @@ export async function addExpiryLot(ctx: AccessContext, input: ExpiryLotInput, db
   await requireEstablishment(ctx, data.establishmentId, dbx);
   if (data.receivedOn > today()) throw new ExpiryError("La date de réception ne peut pas être dans le futur.");
   const [item] = await dbx
-    .select({ id: schema.purchaseItems.id })
+    .select({ id: schema.purchaseItems.id, archivedAt: schema.purchaseItems.archivedAt })
     .from(schema.purchaseItems)
     .where(and(eq(schema.purchaseItems.id, data.itemId), eq(schema.purchaseItems.organizationId, ctx.organizationId)));
   if (!item) throw new ExpiryError("Produit introuvable.", { code: "introuvable" });
+  if (item.archivedAt) throw new ExpiryError("Ce produit est archivé : réactivez-le avant d'ajouter un lot.");
   return dbx.transaction(async (tx) => {
     const [row] = await tx
       .insert(schema.stockExpiryLots)

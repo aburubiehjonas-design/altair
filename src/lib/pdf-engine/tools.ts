@@ -45,6 +45,7 @@ import {
   drawImage,
   type PDFObject,
 } from "pdf-lib";
+import { openPdf } from "./open-pdf";
 import { EDIT_COLORS, parseEdits, shownSize, toPdfPoint, type Edit } from "./annotate";
 import { alignShift, docFonts, encodeWith, fontVerdict, textFreeCopy, textWidth, type FontVerdict } from "./text-edit";
 import { checkFinancialText, type FinanceReport } from "./finance-check";
@@ -689,7 +690,7 @@ export async function applyEdits(
   const covered = replaced.length - removed.size;
   // Fond exact des pages, sans aucun texte : posé sous chaque ligne qui n'a pas pu être retirée (du blanc seulement où la
   // page ne peint rien).
-  const background = covered ? await PDFDocument.load(await textFreeCopy(dir, p.path)) : null;
+  const background = covered ? await openPdf(await textFreeCopy(dir, p.path)) : null;
   const fontNotes: string[] = [];
   const out = await withPdfLib(dir, p, async (doc) => {
     doc.registerFontkit(fontkit);
@@ -1270,9 +1271,7 @@ async function hideOwnText(dir: string, p: PreparedPdf, page: number, image: str
     cwd: dir,
   });
   const words = parseBbox(r.stdout.toString("utf8"))[0]?.words ?? [];
-  const size = pageView(
-    (await PDFDocument.load(await readFile(p.viewPath), { updateMetadata: false })).getPage(page - 1),
-  );
+  const size = pageView((await openPdf(await readFile(p.viewPath), { updateMetadata: false })).getPage(page - 1));
   const img = await loadImageSafe(await readFile(image));
   const c = await uprightCanvas(img, 1);
   const g = c.getContext("2d");
@@ -1326,7 +1325,7 @@ async function ocrPdf(dir: string, inputs: InputFile[], o: Opts): Promise<ToolRu
   await qpdfOk(dir, ["--empty", "--pages", ...layers, "--", layer], "OCR");
   // La couche est mise à l'échelle de chaque page d'origine (pages de tailles différentes) par pdf-lib.
   const out = await withPdfLib(dir, p, async (doc) => {
-    const src = await PDFDocument.load(await readFile(layer));
+    const src = await openPdf(await readFile(layer));
     const embedded = await doc.embedPdf(src, src.getPageIndices());
     toOcr.forEach((pg, i) => {
       const page = doc.getPage(pg - 1);

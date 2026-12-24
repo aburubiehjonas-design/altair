@@ -1,9 +1,11 @@
 "use client";
 import { useEffect, useRef, type RefObject } from "react";
+import { REPONSE_RECUE } from "@/lib/web/coupure-reseau";
 
 /**
  * À poser dans le formulaire d'une fiche existante : envoie le temps passé depuis son ouverture, pour prévenir si une autre
  * personne l'a modifiée entre-temps (`changedByOther`). Une durée, pas une heure : l'horloge de l'appareil peut être fausse.
+ * Le compte ne repart qu'une fois la réponse du serveur reçue : un envoi coupé par le réseau n'use pas l'avertissement.
  * `loadedAt` (voir `useLoadedAt`) : pour un formulaire ouvert après l'affichage de la page, compte depuis l'arrivée des données.
  */
 export function OpenedSince({ loadedAt }: { loadedAt?: RefObject<number> }) {
@@ -13,12 +15,23 @@ export function OpenedSince({ loadedAt }: { loadedAt?: RefObject<number> }) {
     const form = input?.form;
     if (!input || !form) return;
     let since = loadedAt?.current || Date.now();
+    let sentAt = since;
+    // Gardée à part : React vide le champ après l'envoi.
+    let sent = "";
     const stamp = () => {
-      input.value = String(Math.max(0, Date.now() - since));
-      since = Date.now();
+      sentAt = Date.now();
+      sent = String(Math.max(0, sentAt - since));
+      input.value = sent;
+    };
+    const answered = (e: Event) => {
+      if ((e as CustomEvent<unknown>).detail === sent) since = sentAt;
     };
     form.addEventListener("submit", stamp, true);
-    return () => form.removeEventListener("submit", stamp, true);
+    window.addEventListener(REPONSE_RECUE, answered);
+    return () => {
+      form.removeEventListener("submit", stamp, true);
+      window.removeEventListener(REPONSE_RECUE, answered);
+    };
   }, [loadedAt]);
   return <input ref={ref} type="hidden" name="ouvertDepuis" defaultValue="" />;
 }

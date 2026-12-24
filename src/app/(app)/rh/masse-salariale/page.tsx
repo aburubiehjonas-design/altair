@@ -113,6 +113,7 @@ export default async function RhPayrollPage({
             <Link
               key={x.key}
               href={`${base}&p=${x.key}`}
+              aria-current={x.from === period.from && x.to === period.to ? "true" : undefined}
               className={cn(
                 "inline-flex h-11 shrink-0 items-center gap-1.5 rounded-full border px-3.5 text-sm touch-manipulation lg:h-8 font-semibold",
                 x.from === period.from && x.to === period.to

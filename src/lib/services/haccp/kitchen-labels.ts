@@ -30,7 +30,7 @@ import {
   type LabelFormat,
 } from "@/lib/haccp/kitchen-labels";
 import type { LabelPrint } from "@/lib/haccp/label-pdf";
-import { mergeAllergens } from "@/lib/recipes/allergens";
+import { mergeAllergens, normalizeAllergens } from "@/lib/recipes/allergens";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { personNames } from "@/lib/haccp/prenoms";
@@ -207,6 +207,56 @@ export async function labelChoices(ctx: AccessContext, dbx: DB = defaultDb) {
   return { recipes, items };
 }
 
+/** Préparations sans fiche gardées dans la liste : celles des six derniers mois. */
+const FREE_MONTHS_DAYS = 183,
+  FREE_MAX = 60;
+/**
+ * Préparations déjà étiquetées sans fiche technique, avec la durée et les allergènes de la dernière étiquette : on les
+ * retouche au lieu de les retaper chaque jour (C01-181). Une préparation qui a maintenant sa fiche n'est plus proposée.
+ */
+export async function freePreparations(
+  ctx: AccessContext,
+  establishmentId: string,
+  now: Date = new Date(),
+  dbx: DB = defaultDb,
+) {
+  assertPermission(ctx, "haccp.record");
+  await requireEstablishment(ctx, establishmentId, dbx);
+  const K = schema.kitchenLabels,
+    R = schema.recipes;
+  const key = sql<string>`lower(${K.productLabel})`;
+  const rows = await dbx
+    .selectDistinctOn([key], {
+      name: K.productLabel,
+      days: K.shelfLifeDays,
+      allergens: K.allergens,
+      last: K.producedAt,
+    })
+    .from(K)
+    .where(
+      and(
+        eq(K.organizationId, ctx.organizationId),
+        eq(K.establishmentId, establishmentId),
+        eq(K.kind, "production"),
+        isNull(K.recipeId),
+        isNull(K.cancelledAt),
+        gte(K.producedAt, new Date(now.getTime() - FREE_MONTHS_DAYS * 86_400_000)),
+      ),
+    )
+    .orderBy(key, desc(K.producedAt));
+  if (!rows.length) return [];
+  const named = await dbx
+    .select({ name: R.name })
+    .from(R)
+    .where(and(eq(R.organizationId, ctx.organizationId), isNull(R.archivedAt)));
+  const known = new Set(named.map((r) => r.name.trim().toLowerCase()));
+  return rows
+    .filter((r) => !known.has(r.name.trim().toLowerCase()))
+    .sort((a, b) => b.last.getTime() - a.last.getTime())
+    .slice(0, FREE_MAX)
+    .map(({ name, days, allergens }) => ({ name, days, allergens }));
+}
+
 /**
  * Préparateurs proposés sur l'écran d'impression : salariés actifs de l'établissement, ceux qui travaillent aujourd'hui
  * (planning) en premier. Prénom + initiale du nom seulement (lisible sur l'étiquette, rien de plus n'est exposé).
@@ -301,6 +351,9 @@ export const printLabelSchema = z.object({
   remember: z.boolean().optional().default(false),
   /** Préparateur imprimé (prénom et initiale) ; vide = la personne connectée. */
   preparedBy: optText(80),
+  /** Préparation sans fiche technique : allergènes cochés par l'équipe, ou « Aucun des 14 » (C01-181). */
+  allergens: z.array(z.string().max(40)).max(20).optional().default([]),
+  noAllergen: z.boolean().optional().default(false),
 });
 export type PrintLabelInput = z.input<typeof printLabelSchema>;
 
@@ -334,13 +387,24 @@ export async function printKitchenLabel(
   if (data.itemId && !item) throw new HaccpError("Produit introuvable.", { code: "introuvable" });
 
   if (data.kind === "production") {
-    if (!recipe) throw new HaccpError("Choisissez la fiche technique de la préparation.");
-    productLabel = recipe.name;
-    savedDays = recipe.shelfLifeDays;
-    storageNote = recipe.storageNote;
-    contains = recipe.contains;
-    traces = recipe.traces;
-    ingredients = buildComposition(recipe.id, src.recipes, src.compItems);
+    if (recipe) {
+      productLabel = recipe.name;
+      savedDays = recipe.shelfLifeDays;
+      storageNote = recipe.storageNote;
+      contains = recipe.contains;
+      traces = recipe.traces;
+      ingredients = buildComposition(recipe.id, src.recipes, src.compItems);
+    } else {
+      // Sans fiche technique (offre HACCP seule, préparation du jour) : l'équipe écrit le nom et déclare les allergènes.
+      // Rien n'est supposé : ni liste ni « Aucun », pas d'étiquette. Composition inconnue, l'étiquette dit « à vérifier ».
+      if (!data.productLabel) throw new HaccpError("Choisissez la préparation ou saisissez son nom.");
+      productLabel = data.productLabel;
+      contains = normalizeAllergens(data.allergens);
+      if (!contains.length && !data.noAllergen)
+        throw new HaccpError("Cochez les allergènes de la préparation, ou « Aucun des 14 ».");
+      if (contains.length && data.noAllergen)
+        throw new HaccpError("Allergènes cochés et « Aucun des 14 » : gardez l'un ou l'autre.");
+    }
   } else if (data.kind === "ouverture") {
     if (!item && !data.productLabel) throw new HaccpError("Choisissez le produit entamé ou saisissez son nom.");
     productLabel = item?.name ?? data.productLabel!;
@@ -385,7 +449,12 @@ export async function printKitchenLabel(
   if (data.kind === "temoin" && data.days !== null && data.days !== 5)
     throw new HaccpError("Plat témoin : conservation fixe de 5 jours.");
   const remember =
-    data.remember && data.days !== null && data.kind !== "temoin" && data.days !== savedDays && data.days > 0;
+    data.remember &&
+    !!(recipe || item) &&
+    data.days !== null &&
+    data.kind !== "temoin" &&
+    data.days !== savedDays &&
+    data.days > 0;
   if (remember) assertPermission(ctx, "haccp.manage");
   // Au-delà, la base refusait et l'écran disait « Erreur technique » (C01-148).
   const maxSaved = data.kind === "production" ? 90 : data.kind === "decongelation" ? THAWED_MAX_DAYS : OPENED_MAX_DAYS;
@@ -485,6 +554,7 @@ export async function printKitchenLabel(
         copies: data.copies,
         format: data.format,
         remembered: remember,
+        free: data.kind === "production" && !recipe,
         preparedBy: data.preparedBy,
       },
     });

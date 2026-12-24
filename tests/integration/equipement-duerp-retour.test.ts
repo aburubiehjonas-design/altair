@@ -10,6 +10,7 @@ import {
   equipmentSheet,
   interventionRef,
   recordIntervention,
+  reportIssue,
   retiredEquipment,
   saveEquipmentDetails,
 } from "@/lib/services/compliance/maintenance";
@@ -23,6 +24,7 @@ import {
   saveDuerpRisk,
   saveDuerpUnit,
 } from "@/lib/services/compliance/compliance-duerp";
+import { createUser } from "@/lib/services/core/auth";
 import { addMonths } from "@/lib/ops/rules";
 import { todayParis } from "@/lib/web/scope";
 import { makeTenant, resetTestDatabase } from "./helpers";
@@ -45,6 +47,28 @@ afterAll(async () => {
 });
 
 describe("équipement", () => {
+  it("C06-107 : équipement retiré, l'alerte de sa panne s'éteint dans la cloche", async () => {
+    const id = await add("Four à remplacer"),
+      kept = await add("Four gardé");
+    const userId = await createUser({
+      email: "equipe.retour@test.local",
+      displayName: "Équipe Fictive",
+      password: "MotDePasseTest-123",
+    });
+    const staff = { ...A.ctx, userId, role: "staff" as const };
+    const severity = "bloquant" as const;
+    const gone = await reportIssue(staff, { equipmentId: id, title: "Ne chauffe plus", severity }, null);
+    const still = await reportIssue(staff, { equipmentId: kept, title: "Porte cassée", severity }, null);
+    const unread = async () =>
+      (await db.select().from(schema.notifications).where(eq(schema.notifications.userId, A.ctx.userId)))
+        .filter((n) => n.kind === "panne_signalee" && !n.readAt)
+        .map((n) => n.href);
+    expect((await unread()).sort()).toEqual([gone, still].map((x) => `/maintenance/pannes/${x.id}`).sort());
+    await setEquipmentArchived(A.ctx, id, true);
+    expect(await unread()).toEqual([`/maintenance/pannes/${still.id}`]);
+    await setEquipmentArchived(A.ctx, id, false);
+  });
+
   it("C06-077 : la nouvelle périodicité compte tout de suite, une date choisie à la main est gardée", async () => {
     const id = await add("Hotte");
     const next = async () => (await equipmentSheet(A.ctx, id)).nextDue;

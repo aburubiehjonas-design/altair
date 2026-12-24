@@ -8,7 +8,7 @@ import { resolveEstablishmentScope } from "@/lib/services/core/scope";
 import { listEstablishments } from "@/lib/services/account/structure";
 import { serviceDay } from "@/lib/haccp/service-time";
 import { parseScope, todayParis } from "@/lib/web/scope";
-import { csvCell as cell, EXPORT_MAX_ROWS, exportCutLine } from "@/lib/web/csv";
+import { csvCell as cell, EXPORT_MAX_ROWS, exportCutLine, fileScope } from "@/lib/web/csv";
 import { fmtDateTime } from "@/lib/format/date-heure";
 
 /** Export Excel (CSV « ; », UTF-8 avec BOM, ouvert directement par Excel) de l'historique d'un module HACCP. */
@@ -73,7 +73,11 @@ export async function GET(req: Request) {
     ].join(";"),
   );
   const body = "﻿" + [head.join(";"), ...lines, ...exportCutLine(rows.length)].join("\r\n");
-  const fileName = `altair-haccp-${m}-${scope.period.from}-${scope.period.to}-${todayParis()}.csv`;
+  const lieu = fileScope(
+    scope.selection,
+    ests.map((e) => e.e),
+  );
+  const fileName = `altair-haccp-${m}-${lieu}-${scope.period.from}-${scope.period.to}-${todayParis()}.csv`;
   // Journal des fichiers générés (TRA-005) : inscrit avant de remettre le fichier.
   await logGeneratedDownload(s.ctx, {
     permission: "haccp.view",

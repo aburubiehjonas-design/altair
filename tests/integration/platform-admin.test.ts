@@ -293,6 +293,18 @@ describe("suppression définitive d'un client", () => {
       .set({ closureRequestedAt: new Date(Date.now() - ago * 86_400_000), closureRequestedBy: T.userId })
       .where(eq(schema.organizations.id, T.org.id));
 
+  it("supprimé pendant que le restaurant demandait sa fermeture : suspendu tout de suite, il ne peut plus annuler (C14-089)", async () => {
+    const G = await makeTenant("Croisée");
+    await askClosure(G, 10);
+    const r = await deleteClient(A.userId, { organizationId: G.org.id, confirmName: "Croisée" }, META);
+    expect(r.alreadyPlanned).toBe(false);
+    expect(Math.round((r.eraseOn.getTime() - Date.now()) / 86_400_000)).toBe(30);
+    const c = await getPlatformClient(A.userId, G.org.id);
+    expect(c.closureByClient).toBe(false);
+    expect(c.suspendedAt).not.toBeNull();
+    await cancelClientDeletion(A.userId, G.org.id, META);
+  });
+
   it("fermeture demandée par le restaurant : signalée comme telle, et son compte ouvert n'est pas dit suspendu (C14-060)", async () => {
     const F = await makeTenant("Fermant");
     await askClosure(F);
