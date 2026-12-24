@@ -4,7 +4,7 @@
  * signature existantes (Mon espace › Documents) et ne vaut que pour la version signée.
  */
 import { nomFichier } from "@/lib/format/sans-accent";
-import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
 import { PDFDocument } from "pdf-lib";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
@@ -192,12 +192,14 @@ export async function listJobSheets(
 }
 export type JobSheetRow = Awaited<ReturnType<typeof listJobSheets>>["sheets"][number];
 
-async function mustSheet(ctx: AccessContext, id: string, dbx: DB) {
+async function mustSheet(ctx: AccessContext, id: string, dbx: DB, retired = false) {
   const [s] = z.string().uuid().safeParse(id).success
     ? await dbx
         .select(columns)
         .from(J)
-        .where(and(eq(J.id, id), eq(J.organizationId, ctx.organizationId), isNull(J.archivedAt)))
+        .where(
+          and(eq(J.id, id), eq(J.organizationId, ctx.organizationId), (retired ? isNotNull : isNull)(J.archivedAt)),
+        )
     : [];
   if (!s) throw new NotFoundError("Fiche de poste introuvable.");
   await requireEstablishment(ctx, s.establishmentId, dbx);
@@ -409,6 +411,41 @@ export async function archiveJobSheet(ctx: AccessContext, id: string, dbx: DB = 
       after: { title: s.title },
     });
   });
+}
+
+/** Fiches retirées, les plus récentes d'abord. */
+export async function retiredSheets(ctx: AccessContext, establishmentId: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "compliance.manage");
+  const est = await requireEstablishment(ctx, establishmentId, dbx);
+  return dbx
+    .select({ id: J.id, title: J.title, team: J.team, archivedAt: J.archivedAt })
+    .from(J)
+    .where(and(eq(J.organizationId, ctx.organizationId), eq(J.establishmentId, est.id), isNotNull(J.archivedAt)))
+    .orderBy(desc(J.archivedAt))
+    .limit(50);
+}
+
+/** Remet une fiche retirée, avec sa version et ses signatures ; refusé si une autre fiche a pris le poste entre-temps. */
+export async function restoreJobSheet(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "compliance.manage");
+  const s = await mustSheet(ctx, id, dbx, true);
+  await dbx.transaction(async (tx) => {
+    await lockSheets(tx, s.establishmentId);
+    await assertFree(ctx, s.establishmentId, s, s.id, tx);
+    await tx
+      .update(J)
+      .set({ archivedAt: null })
+      .where(and(eq(J.id, s.id), eq(J.organizationId, ctx.organizationId)));
+    await writeAudit(tx, {
+      organizationId: ctx.organizationId,
+      userId: ctx.userId,
+      action: "job_sheet.restore",
+      entityType: "job_sheet",
+      entityId: s.id,
+      after: { title: s.title },
+    });
+  });
+  return { title: s.title };
 }
 
 async function sheetPdf(
