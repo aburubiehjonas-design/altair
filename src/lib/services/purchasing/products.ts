@@ -482,6 +482,7 @@ export async function setProductContent(
 
 export async function setProductArchived(ctx: AccessContext, id: string, archived: boolean, dbx: DB = defaultDb) {
   assertPermission(ctx, "stock.manage");
+  if (archived) await requireAllEstablishments(ctx, dbx);
   if (!isUuid(id)) throw new ProductError("Produit introuvable.", { code: "introuvable" });
   const r = await dbx
     .update(schema.purchaseItems)

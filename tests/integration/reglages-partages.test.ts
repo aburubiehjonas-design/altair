@@ -10,8 +10,21 @@ import {
   setPaymentNoticesEnabled,
   setSupplierPaymentNotice,
 } from "@/lib/services/purchasing/supplier-payment-notices";
-import { deleteProduct } from "@/lib/services/purchasing/products";
-import { archiveSupplierOffers } from "@/lib/services/purchasing/supplier-offers";
+import { setModulePacks } from "@/lib/services/account/module-packs";
+import { getValuationMethod, setValuationMethod } from "@/lib/services/purchasing/valuation";
+import { disconnectMail, recentMails, retryFailedMails, saveMailSettings, testMail } from "@/lib/services/core/mail";
+import { removeAiKey } from "@/lib/services/steering/ai-budget";
+import { setPennylaneCategorySpread, setPennylaneCategoryTarget } from "@/lib/services/finance/pennylane-categories";
+import { deleteRecipeCategory, listRecipeCategories } from "@/lib/services/purchasing/recipe-categories";
+import { setRecipeArchived } from "@/lib/services/purchasing/recipes";
+import { deleteProduct, setProductArchived } from "@/lib/services/purchasing/products";
+import {
+  archiveOffer,
+  archiveSupplierOffers,
+  bulkOffers,
+  replaceSupplierOffers,
+  saveOffer,
+} from "@/lib/services/purchasing/supplier-offers";
 import { deleteFamily } from "@/lib/services/purchasing/purchase-families";
 import { NO_FAMILY } from "@/lib/purchasing/family-settings";
 import { addRule, removeRule } from "@/lib/services/finance/bank";
@@ -21,7 +34,7 @@ import { makeTenant, resetTestDatabase } from "./helpers";
 
 /**
  * Ce qui sert à tous les établissements d'un compte n'est changé que par quelqu'un qui les voit tous (audit 360°,
- * chantier 13, tour 2 : C13-015 à C13-017). Données fictives uniquement.
+ * chantier 13, C13-015 à C13-018). Données fictives uniquement.
  */
 let A: Awaited<ReturnType<typeof makeTenant>>;
 let limited: AccessContext, covering: AccessContext;
@@ -102,6 +115,68 @@ describe("réglages partagés par tous les établissements", () => {
     expect((await read()).family).toBeNull();
     await deleteProduct(covering, item!.id);
     expect((await read()).archivedAt).not.toBeNull();
+  });
+
+  it("catalogue commun : ni offre, ni produit archivé, ni fiche technique, ni catégorie de carte", async () => {
+    const [item] = await db
+      .insert(schema.purchaseItems)
+      .values({ organizationId: A.ctx.organizationId, name: "Courgette essai", unit: "kg", category: "food" })
+      .returning();
+    const offer = await saveOffer(A.ctx, {
+      supplierId: supplier,
+      itemId: item!.id,
+      contentQuantity: "1",
+      contentUnit: "kg",
+      priceHt: "2.50",
+      priceDate: "2030-06-01",
+    });
+    const offerRow = async () =>
+      (await db.select().from(schema.supplierOffers).where(eq(schema.supplierOffers.id, offer.id)))[0]!;
+    await expect(setProductArchived(limited, item!.id, true)).rejects.toThrow(SharedSettingError);
+    await expect(archiveOffer(limited, offer.id)).rejects.toThrow(SharedSettingError);
+    await expect(bulkOffers(limited, [offer.id], { kind: "delete" })).rejects.toThrow(SharedSettingError);
+    await expect(replaceSupplierOffers(limited, supplier, [])).rejects.toThrow(SharedSettingError);
+    expect((await offerRow()).archivedAt).toBeNull();
+    // Masquer reste possible : l'offre n'est pas perdue.
+    expect((await bulkOffers(limited, [offer.id], { kind: "hide" })).offers).toBe(1);
+    expect((await bulkOffers(covering, [offer.id], { kind: "delete" })).offers).toBe(1);
+
+    const category = (await listRecipeCategories(A.ctx))[0]!;
+    await expect(deleteRecipeCategory(limited, category.id)).rejects.toThrow(SharedSettingError);
+    await expect(setRecipeArchived(limited, item!.id, true)).rejects.toThrow(SharedSettingError);
+    expect((await listRecipeCategories(A.ctx)).some((c) => c.id === category.id)).toBe(true);
+  });
+
+  it("compte entier : modules, valorisation, boîte d'envoi, clé d'IA et catégories Pennylane", async () => {
+    const boss: AccessContext = { ...limited, role: "owner" };
+    await expect(setModulePacks(boss, ["haccp"])).rejects.toThrow(SharedSettingError);
+    await expect(setValuationMethod(boss, "cump")).rejects.toThrow(SharedSettingError);
+    await expect(disconnectMail(boss)).rejects.toThrow(SharedSettingError);
+    await expect(testMail(boss)).rejects.toThrow(SharedSettingError);
+    await expect(retryFailedMails(boss, null)).rejects.toThrow(SharedSettingError);
+    await expect(
+      saveMailSettings(boss, { address: "essai@gmail.com", senderName: "Essai", appPassword: "" }, "http://localhost"),
+    ).rejects.toThrow(SharedSettingError);
+    await expect(removeAiKey(boss)).rejects.toThrow(SharedSettingError);
+    await expect(setPennylaneCategoryTarget(boss, { label: "Loyers", target: "none" })).rejects.toThrow(
+      SharedSettingError,
+    );
+    await expect(setPennylaneCategorySpread(boss, { label: "Loyers", months: 3 })).rejects.toThrow(SharedSettingError);
+    expect(await getValuationMethod(A.ctx)).not.toBe("cump");
+    await setValuationMethod({ ...covering, role: "owner" }, "cump");
+    expect(await getValuationMethod(A.ctx)).toBe("cump");
+  });
+
+  it("derniers e-mails : les destinataires des autres établissements ne sont pas listés", async () => {
+    await db.insert(schema.emailOutbox).values({
+      organizationId: A.ctx.organizationId,
+      kind: "planning",
+      toEmail: "zoe@exemple.test",
+      subject: "Planning de Zoé",
+      text: "Essai",
+    });
+    expect(await recentMails({ ...limited, role: "owner" })).toEqual([]);
+    expect((await recentMails(A.ctx)).map((m) => m.to)).toEqual(["zoe@exemple.test"]);
   });
 
   it("règles de banque : une personne limitée en ajoute, mais ne change ni ne retire celles des autres", async () => {
