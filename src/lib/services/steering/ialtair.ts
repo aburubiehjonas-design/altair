@@ -408,6 +408,32 @@ const capacites = (ctx: AccessContext, view: ModuleView): Bloc => {
 /** Ce qu'ALTAIR ne sait pas répondre ici : le dire, plutôt qu'un chiffre voisin marqué « sûr ». */
 const LIMITES: readonly { mots: RegExp; titre: string; texte: string; lien?: { href: string; label: string } }[] = [
   {
+    mots: /(?<= |^)(?:metres? carres?|m2|rotation des tables|temps (?:\w+ ){0,3}(?:un |les |mes )?clients? (?:\w+ )?restent?|duree (?:moyenne )?(?:d un repas|des repas))(?= |$)/,
+    titre: "Surface et durée des repas",
+    texte:
+      "Je n'ai ni la surface, ni la durée des repas : je ne peux pas faire ce calcul. Je sais donner les couverts, le ticket moyen et l'heure la plus chargée.",
+  },
+  {
+    mots: /(?<= |^)quand (?:\w+ ){0,3}(?:l inspecteur|l inspectrice|l inspection|les services veterinaires|la ddpp)(?= |$)(?! derniere)/,
+    titre: "Contrôle officiel",
+    texte:
+      "Un contrôle officiel n'est en général pas annoncé : je ne peux pas donner de date. Demandez-moi « Quels contrôles restent à faire ? » pour être prêt.",
+    lien: { href: "/haccp/controle-officiel", label: "Préparer un contrôle" },
+  },
+  {
+    mots: /(?<= |^)quand (?:est ce que )?(?:je |on )?(?:peux|peut|puis|pourrais|dois|doit) (?:je |on )?(?:\w+ )?(?:prendre|poser|partir|fermer)(?: \w+){0,3} (?:vacances|conges?|fermeture)(?= |$)|(?<= |^)partir en vacances(?= |$)/,
+    titre: "Choisir vos dates de vacances",
+    texte:
+      "Je ne choisis pas vos dates. Pour repérer une période calme, demandez-moi « Quel mois est le plus faible ? » ou « Quel jour est le plus calme ? ».",
+  },
+  {
+    mots: /(?<= |^)(?:cotisations? (?:sociales?|patronales?|salariales?)|charges? (?:sociales?|patronales?))(?= |$)/,
+    titre: "Cotisations sociales",
+    texte:
+      "Je compte les salaires et les cotisations ensemble : je ne donne pas les cotisations seules. La page Masse salariale montre le total, vos bulletins de paie le détail.",
+    lien: { href: "/finance/masse-salariale", label: "Voir la masse salariale" },
+  },
+  {
     mots: /(?<= |^)si (?:je|on) (?:le|la|les) (?:vends?|vendais|vendait|met|mets|supprime|retire|enleve)(?= |$)/,
     titre: "Simulation sur un seul plat",
     texte:
@@ -528,7 +554,7 @@ const LIMITES: readonly { mots: RegExp; titre: string; texte: string; lien?: { h
     lien: { href: "/achats/factures", label: "Relire les factures" },
   },
   {
-    mots: /^qui (?:a |s est )?(?:\w+ )?(?:fait|note|saisi|pris|occupe|nettoye|controle) (?:\w+ ){0,4}(?:releves?|temperatures?|controles?|nettoyages?|frigos?|hotte|haccp)(?= |$)/,
+    mots: /^qui (?:a |s est )?(?:\w+ )?(?:fait|note|saisi|pris|valide|signe|occupe|nettoye|controle) (?:\w+ ){0,4}(?:releves?|temperatures?|controles?|nettoyages?|frigos?|hotte|haccp)(?= |$)/,
     titre: "Qui a fait le contrôle",
     texte:
       "Je n'écris pas qui a fait chaque contrôle ici. Le nom est noté à côté de la ligne, dans l'historique HACCP.",
@@ -671,7 +697,7 @@ const LIMITES: readonly { mots: RegExp; titre: string; texte: string; lien?: { h
     lien: { href: "/finance/comptable/exports", label: "Ouvrir les exports" },
   },
   {
-    mots: /(?<= |^)taux d occupation(?= |$)|(?<= |^)(?:combien de|nombre de) (?:tables?|places?|chaises?)(?= (?:j ai|ai je|on a|a t on|nous avons|avons nous|dans|en salle|au total|en tout|y a)|$)/,
+    mots: /(?<= |^)taux (?:d occupation|de remplissage)(?= |$)|(?<= |^)(?:combien de|nombre de) (?:tables?|places?|chaises?)(?= (?:j ai|ai je|on a|a t on|nous avons|avons nous|dans|en salle|au total|en tout|y a)|$)/,
     titre: "Tables de la salle",
     texte:
       "ALTAIR ne connaît pas le nombre de vos tables ni de vos places : je ne peux pas calculer de taux d'occupation.",

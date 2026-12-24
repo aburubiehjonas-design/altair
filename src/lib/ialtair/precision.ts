@@ -182,7 +182,9 @@ export function nonPrisEnCompte(texte: string, sujet: IntentionId): string[] {
   const vendu = produitVendu(texte);
   // « Combien d'électricité » : la réponse sur les charges donne déjà cette charge à part.
   const produit = vendu && sujet === "charges" && CHARGE_NOMMEE.test(vendu) ? null : vendu;
-  const dits = [produit === lieu ? null : produit, service, lieu].filter((x) => x !== null);
+  const dits = [produit === lieu ? null : produit, service, lieu, canalDemande(texte)?.dit ?? null].filter(
+    (x) => x !== null,
+  );
   const mots = dits.join(" ").split(" ");
   return [...dits, ...conditions(texte).filter((w) => !mots.includes(w))];
 }
@@ -243,7 +245,9 @@ export const motsPropres = (texte: string): string[] =>
 
 /** « Quel serveur vend le plus ? » : la caisse importée ne dit pas qui a fait chaque vente. */
 export const ventesParServeur = (texte: string): boolean =>
-  /(?<= |^)(?:(?:quels?|quelles?|meilleure?s?|chaque|par|mon|mes) serveu(?:r|se)s?)(?= |$)/.test(texte) &&
+  /(?<= |^)(?:(?:quels?|quelles?|meilleure?s?|chaque|par|mon|mes) serveu(?:r|se)s?|meilleure?s? vendeu(?:r|se)s?)(?= |$)/.test(
+    texte,
+  ) &&
   /(?<= |^)(?:vend\w*|ventes?|ca|chiffre|couverts?|ticket|meilleure?s?|encaisse\w*|rapporte\w*)(?= |$)/.test(texte);
 /** « Combien de salariés j'ai ? » : l'effectif, et non leur coût ni qui travaille un jour donné. */
 export const demandeEffectif = (texte: string): boolean =>
@@ -308,7 +312,7 @@ export const demandeSoldeConges = (texte: string): boolean =>
   /(?<= |^)(?:reste|restent|restants?|soldes?|compteurs?|pas (?:encore )?(?:pris|pose))(?= |$)/.test(texte);
 /** « Quels produits vont périmer ? » : les dates limites du stock, et non les contrôles d'hygiène. */
 export const demandeDlc = (texte: string): boolean =>
-  /(?<= |^)(?:dlc|ddm|dluo|dates? limites?|perim\w*|peremption|jeter)(?= |$)/.test(texte) &&
+  /(?<= |^)(?:dlc|ddm|dluo|dates? limites?|perim\w*|peremption|jeter|expir\w*)(?= |$)/.test(texte) &&
   !/(?<= |^)(?:contrats?|documents?|assurances?|permis|papiers?)(?= |$)/.test(texte);
 /** « Combien j'ai perdu en gaspillage ? » */
 export const demandePertes = (texte: string): boolean =>
@@ -451,9 +455,9 @@ export function joursHabituels(texte: string): { dit: string; rangs: readonly nu
 }
 /** « Combien coûte une heure de travail ? » */
 export const demandeCoutHoraire = (texte: string): boolean =>
-  ici("(?:coute|cout|couts|coutent|revient) (?:\\w+ ){0,4}heures? de travail|(?:cout|taux) horaire(?: moyen)?").test(
-    texte,
-  );
+  ici(
+    "(?:coute|cout|couts|coutent|revient) (?:\\w+ ){0,4}heures? de travail|(?:coute|coutent|cout|revient) (?:\\w+ ){0,4}heures? (?:de |d )(?:salariee?s?|employee?s?|serveurs?|cuisiniers?|personnel|main d oeuvre)|(?:cout|taux) horaire(?: moyen)?",
+  ).test(texte);
 /** « J'ai déjà eu un contrôle sanitaire ? » : le résultat publié par l'État, et non les contrôles du jour. */
 export const demandeControleOfficiel = (texte: string): boolean =>
   ici(

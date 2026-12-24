@@ -389,7 +389,7 @@ export const stock: Reponseur = async (d) => {
   return blocChiffres("stock", d, null, {
     texte: !connus.length
       ? "Aucun inventaire validé : je ne connais pas votre stock."
-      : total && /(?<= |^)(?:vaut|valeur|argent)(?= |$)/.test(d.texte)
+      : total && /(?<= |^)(?:vaut|valeur|argent|euros?|montant)(?= |$)/.test(d.texte)
         ? `Votre stock vaut environ ${formatEUR(total)} HT.`
         : bas.length
           ? `${pluriel(bas.length, "produit")} à recommander, dont ${ruptures} en rupture.`

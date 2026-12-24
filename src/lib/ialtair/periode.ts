@@ -154,6 +154,16 @@ export function lirePeriode(texte: string, today: string, futur = false): Period
   const fr = (d: string) => `le ${nomJour(d)} ${d.split("-").reverse().join("/")}`;
   let m: RegExpExecArray | null;
 
+  // « Dans 10 jours » : ce jour-là. « Dans 3 mois » : d'aujourd'hui jusqu'à cette date.
+  m = has("(?:dans|d ici) (\\d{1,3}|un|une|deux|trois|six) (jours?|semaines?|mois)");
+  if (m && !has("(?:dans|d ici) \\w+ (?:jours?|semaines?|mois) (?:qui|dernier|passe)")) {
+    const n = Number({ un: 1, une: 1, deux: 2, trois: 3, six: 6 }[m[1]!] ?? m[1]);
+    const mois = m[2] === "mois";
+    const fin = addDaysIso(today, n * (mois ? 30 : m[2]!.startsWith("semaine") ? 7 : 1) - (mois ? 1 : 0));
+    if (n > 0 && n * (mois ? 30 : 1) <= 400)
+      return mois ? faire("plage", { from: today, to: fin }, `les ${n * 30} prochains jours`) : jour(fin, fr(fin));
+  }
+
   // « Le premier trimestre », « le T2 2025 », « le second semestre » : le plus récent déjà commencé, ou l'année dite.
   const RANGS: readonly (readonly [string, number])[] = [
     ["premier|1er|1ere|1", 1],
