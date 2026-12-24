@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, canAccessEstablishment, type AccessContext } from "@/lib/auth/permissions";
@@ -49,6 +50,7 @@ const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 export async function convertItemToContentUnit(ctx: AccessContext, itemId: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "stock.manage");
+  if (!z.uuid().safeParse(itemId).success) throw new ProductError("Produit introuvable.", { code: "introuvable" });
   const I = schema.purchaseItems,
     O = schema.supplierOffers,
     H = schema.supplierOfferPrices,

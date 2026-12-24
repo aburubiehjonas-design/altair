@@ -3,6 +3,7 @@
  * Chaque fonction : permission, filtrage organization_id, contrôle d'établissement, audit pour toute écriture.
  * Les factures ne sont jamais modifiées : on annule (motif obligatoire, tracé) puis on ressaisit.
  */
+import { estAdresseMail } from "@/lib/format/adresse-mail";
 import { typedNumber } from "@/lib/format/nombre-saisi";
 import type { PURCHASE_UNIT_CODES } from "@/lib/db/value-lists";
 type PurchaseUnit = (typeof PURCHASE_UNIT_CODES)[number];
@@ -89,7 +90,7 @@ export const supplierSchema = z
       .trim()
       .optional()
       .transform((v) => v || null)
-      .refine((v) => v === null || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v), "E-mail invalide"),
+      .refine((v) => v === null || estAdresseMail(v), "E-mail invalide"),
     /** Une à cinq adresses séparées par une virgule (v0.216) : chacune reçoit le bon. */
     orderEmail: z
       .string()
@@ -108,8 +109,7 @@ export const supplierSchema = z
           : null,
       )
       .refine(
-        (v) =>
-          v === null || (v.split(", ").length <= 5 && v.split(", ").every((x) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(x))),
+        (v) => v === null || (v.split(", ").length <= 5 && v.split(", ").every((x) => estAdresseMail(x))),
         "E-mails des commandes invalides (5 au plus, séparés par une virgule)",
       ),
     customerRef: optText(60),
@@ -263,7 +263,7 @@ export function orderMailboxes(s: { orderEmail?: string | null; email?: string |
   const list = (s.orderEmail ?? "")
     .split(/[\s,;]+/)
     .map((x) => x.trim().toLowerCase())
-    .filter((x) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(x));
+    .filter((x) => estAdresseMail(x));
   if (list.length) return [...new Set(list)].slice(0, 5);
   const e = s.email?.trim().toLowerCase();
   return e ? [e] : [];

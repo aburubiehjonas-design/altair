@@ -124,6 +124,7 @@ export function extractFreeLines(text: string): InventoryFile {
   const rows: InventoryFileRow[] = [];
   text.split(/\r?\n/).forEach((raw, i) => {
     const l = raw.replace(/\s+/g, " ").trim();
+    if (l.length > 300) return;
     const m = FREE_LINE.exec(l);
     if (!m || /^(total|page|date|inventaire)\b/i.test(m[1]!)) return;
     rows.push({

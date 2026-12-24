@@ -73,9 +73,11 @@ export async function homeSetup(
   ctx: AccessContext,
   packs: readonly PackCode[],
   dbx: DB = defaultDb,
+  /** Restaurant choisi dans l'en-tête : un deuxième restaurant a aussi sa mise en place. Le premier du compte sinon. */
+  chosen: string | null = null,
 ): Promise<HomeSetup | null> {
   const ests = await listEstablishments(ctx);
-  const first = ests[0]?.e;
+  const first = (ests.find((r) => r.e.id === chosen) ?? ests[0])?.e;
   if (!first) return null;
   const id = first.id;
   const can = (p: Parameters<typeof hasPermission>[1]) => hasPermission(ctx, p);
