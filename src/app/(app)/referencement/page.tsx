@@ -12,6 +12,7 @@ import { CopyButton } from "@/components/ui/copy-button";
 import { getSeo } from "@/lib/services/marketing/seo";
 import { todayParis } from "@/lib/web/scope";
 import { FigureCard } from "@/components/finance/figure";
+import { CHAMPS_LUS, champsLus } from "@/lib/web/saisie-fusion";
 import { ActionForm } from "@/components/ui/action-form";
 import {
   Alert,
@@ -301,7 +302,21 @@ export default async function SeoPage({
               {manage ? (
                 <ActionForm
                   action={saveSeoAction}
-                  hidden={{ establishmentId: est.id, ...(gf ? { googleOwned: "1" } : {}) }}
+                  hidden={{
+                    establishmentId: est.id,
+                    ...(gf ? { googleOwned: "1" } : {}),
+                    // Textes proposés par ALTAIR (rien d'enregistré) : absents d'ici, ils s'enregistrent même sans retouche.
+                    [CHAMPS_LUS]: champsLus({
+                      cuisines: p?.cuisines.join(", "),
+                      priceRange: p?.priceRange,
+                      email: p?.email,
+                      menuUrl: p?.menuUrl,
+                      ...Object.fromEntries(LINK_KEYS.map((l) => [`link_${l.code}`, p?.links[l.code]])),
+                      ...(p?.keywords.length ? { keywords: keywords.join(", ") } : {}),
+                      ...(gf ? {} : { phone: formatPhone(p?.phone), website: p?.website }),
+                      ...(!gf && p?.description ? { description: p.description } : {}),
+                    }),
+                  }}
                   submit={gf ? "Enregistrer dans ALTAIR (sans toucher Google)" : "Enregistrer la fiche"}
                   buttonClass={`${btn} w-full bg-accent text-white shadow-accent hover:bg-accent-strong sm:w-auto`}
                 >

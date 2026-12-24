@@ -4,6 +4,7 @@ import { headers } from "next/headers";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { publicOrigin } from "@/lib/http/public-origin";
+import { CHAMPS_LUS, champsLus } from "@/lib/web/saisie-fusion";
 import { todayParis } from "@/lib/web/scope";
 import { listServices, upcomingExceptions } from "@/lib/services/reservations/reservations";
 import { getOnlineSettings } from "@/lib/services/reservations/online-booking";
@@ -188,7 +189,22 @@ export default async function ReservationsGooglePage({
                   </details>
                 )}
                 {canSettings ? (
-                  <ActionForm action={openPageAction} hidden={{ establishmentId: est.id }} submit="Enregistrer">
+                  <ActionForm
+                    action={openPageAction}
+                    hidden={{
+                      establishmentId: est.id,
+                      [CHAMPS_LUS]: champsLus({
+                        enabled: online.enabled ? "1" : "",
+                        autoConfirm: online.autoConfirm ? "1" : "",
+                        maxCovers: String(online.maxCovers),
+                        leadMinutes: String(online.leadMinutes),
+                        days: String(online.days),
+                        message: online.message,
+                        ...(hasPermission(s.ctx, "quotes.manage") ? { groups: online.groups ? "1" : "" } : {}),
+                      }),
+                    }}
+                    submit="Enregistrer"
+                  >
                     <label className="flex items-center gap-2 text-sm">
                       <input
                         type="checkbox"

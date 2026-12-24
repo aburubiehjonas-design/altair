@@ -252,6 +252,26 @@ describe("bouton « Réserver » de la fiche Google", () => {
   });
 });
 
+it("page fermée par un collègue : enregistrer un autre réglage ne la rouvre pas", async () => {
+  const form = (extra: Record<string, unknown>) => ({
+    establishmentId: est,
+    enabled: true,
+    maxCovers: 8,
+    autoConfirm: true,
+    leadMinutes: 60,
+    days: 30,
+    message: "",
+    ...extra,
+  });
+  await saveOnlineSettings(A.ctx, form({ enabled: false }));
+  const lu = new Set(["enabled", "maxCovers", "autoConfirm", "leadMinutes", "days"]);
+  expect(await saveOnlineSettings(A.ctx, form({ message: "Terrasse ouverte" }), { inchanges: lu })).toMatchObject({
+    onlineEnabled: false,
+    onlineMessage: "Terrasse ouverte",
+  });
+  expect(await saveOnlineSettings(A.ctx, form({}))).toMatchObject({ onlineEnabled: true, onlineMessage: null });
+});
+
 describe("accords pris en réservant et réservations à venir", () => {
   it("cases non cochées = aucun accord ; cochées = e-mail (si adresse) et WhatsApp, origine « réservation en ligne »", async () => {
     const page = await publicBookingPage(token, T0);
