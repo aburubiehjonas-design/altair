@@ -25,6 +25,7 @@ import {
   deleteNotifications,
   listNotifications,
   markNotificationsRead,
+  markTouchedNotification,
   nothingToRead,
   unreadNotificationCount,
 } from "@/lib/services/core/feedback";
@@ -278,6 +279,31 @@ describe("envoi retardé par une panne (tour 26)", () => {
       .from(D)
       .where(and(eq(D.title, "Écart lu"), eq(D.channel, "push")));
     expect(d).toMatchObject({ status: "desactive", payload: null });
+  });
+});
+
+describe("alerte touchée sur le téléphone (tour 28)", () => {
+  it("devient lue dans la cloche avec ses répétitions, jamais chez quelqu'un d'autre", async () => {
+    await savePushSubscription(staff, web("touche"));
+    const relance = (body: string) =>
+      dispatchNotification(db, A.org.id, [staff.userId, A.ctx.userId], {
+        category: "hygiene",
+        kind: "ecart_en_retard",
+        title: "Écart ouvert",
+        body,
+        href: "/haccp/actions-correctives",
+      });
+    await relance("3 jours");
+    await relance("4 jours");
+    await alert("Autre alerte", "ecart_ouvert");
+    await deliverPendingPush();
+    const last = sentPushLog.find((x) => x.payload.body.includes("4 jours"))!;
+    expect(last.payload.notice).toMatch(/^[0-9a-f-]{36}$/);
+    expect(await markTouchedNotification(A.ctx.userId, last.payload.notice!)).toBe(0);
+    expect(await markTouchedNotification(staff.userId, "pas-un-identifiant")).toBe(0);
+    expect(await markTouchedNotification(staff.userId, last.payload.notice!)).toBe(2);
+    expect(await unreadNotificationCount(staff)).toBe(1);
+    expect(await unreadNotificationCount(A.ctx)).toBe(2);
   });
 });
 

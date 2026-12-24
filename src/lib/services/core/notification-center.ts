@@ -808,6 +808,7 @@ async function deliverOnePush(
     ),
     category: d.category,
     level: pushLevel(d.category, d.payload.kind),
+    ...(d.notificationId ? { notice: d.notificationId } : {}),
   };
   const isNative = isNativeEndpoint(s.endpoint);
   const native = isNative ? parseNativeEndpoint(s.endpoint) : null;
