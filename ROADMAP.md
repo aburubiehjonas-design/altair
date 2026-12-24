@@ -1,5 +1,6 @@
 # Feuille de route
 
+**24/12/2026 (v0.1158)** : AltairPDF : « PDF en Word » lit les scans et garde logos, graphiques, signatures et encadrés.
 **24/12/2026 (v0.1099)** : notifications : rappels de la semaine plus calmes.
 **24/12/2026 (v0.1110)** : AltairPDF : « PDF en Word » donne de vrais tableaux et paragraphes, une page posée de côté est remise droite.
 **24/12/2026 (v0.1112)** : HACCP, audit 360°, tour 10 : heure réelle des photos d’étiquettes, saisie de la tablette gardée quand le prénom expire, écarts anciens au dossier de contrôle.
