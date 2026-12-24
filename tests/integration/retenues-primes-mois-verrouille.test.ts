@@ -1,10 +1,17 @@
 /** Audit 360°, chantier 02, tour 13 (C02-052 à C02-055) : saisies, acomptes et primes dans la paie du mois. Données fictives. */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { createEmployee } from "@/lib/services/team/team";
-import { createShift, validateShift } from "@/lib/services/team/planning";
+import {
+  createShift,
+  getWeek,
+  moveAbsences,
+  removeAbsence,
+  setAbsence,
+  validateShift,
+} from "@/lib/services/team/planning";
 import { addTransport } from "@/lib/services/team/employee-file";
 import { monthCloseView } from "@/lib/services/finance/month-close";
 import { lockRhMonth } from "@/lib/services/team/rh-lock";
@@ -188,5 +195,83 @@ describe("mois verrouillé (C02-053)", () => {
     expect((await total("2026-11"))?.saisie).toBe(15240n);
     expect((await total("2026-12"))?.saisie).toBeUndefined();
     await createPayrollBonus(A.ctx, { ...prime, date: "2026-12-01" });
+  });
+});
+
+describe("absence d'un salarié prêté (C02-057, C02-058)", () => {
+  const monday = "2027-01-11";
+  const status = async (e: string) => (await getWeek(A.ctx, e, monday)).status;
+  const publish = () =>
+    db.transaction(async (tx) => {
+      const W = schema.planningWeeks;
+      for (const e of [est, autre]) {
+        await tx.delete(W).where(and(eq(W.establishmentId, e), eq(W.weekStart, monday)));
+        await tx
+          .insert(W)
+          .values({ organizationId: A.org.id, establishmentId: e, weekStart: monday, publishedAt: new Date() });
+      }
+    });
+
+  it("le planning du restaurant qui l'attend passe à « modifié »", async () => {
+    await createShift(A.ctx, {
+      establishmentId: autre,
+      employeeId: lea,
+      date: "2027-01-13",
+      startTime: "10:00",
+      endTime: "15:00",
+    });
+    await publish();
+    // Un jour sans service là-bas : son planning ne bouge pas.
+    await setAbsence(A.ctx, { employeeId: lea, date: "2027-01-12", kind: "maladie" });
+    expect([await status(est), await status(autre)]).toEqual(["modifie", "publie"]);
+    const A1 = schema.planningAbsences;
+    const [abs] = await db
+      .select()
+      .from(A1)
+      .where(and(eq(A1.employeeId, lea), eq(A1.date, "2027-01-12")));
+    await moveAbsences(A.ctx, [abs!.id], { dayOffset: 1 });
+    expect(await status(autre)).toBe("modifie");
+    await publish();
+    const [moved] = await db
+      .select()
+      .from(A1)
+      .where(and(eq(A1.employeeId, lea), eq(A1.date, "2027-01-13")));
+    await removeAbsence(A.ctx, moved!.id);
+    expect([await status(est), await status(autre)]).toEqual(["modifie", "modifie"]);
+  });
+
+  it("mois verrouillé dans le restaurant qui l'emploie : l'absence n'y retire pas d'heures en silence", async () => {
+    await createShift(A.ctx, {
+      establishmentId: autre,
+      employeeId: lea,
+      date: "2026-10-20",
+      startTime: "10:00",
+      endTime: "15:00",
+    });
+    await lockRhMonth(A.ctx, { establishmentId: autre, month: "2026-10", today: "2026-12-20" });
+    await expect(setAbsence(A.ctx, { employeeId: lea, date: "2026-10-20", kind: "maladie" })).rejects.toThrow(
+      /Octobre 2026 est clôturé/,
+    );
+  });
+
+  it("les alertes de durée ne comptent pas le service d'un absent, qui reste signalé", async () => {
+    // Six jours de 9 h : 54 h, au-delà de 48 h. Absent le samedi : 45 h.
+    for (let i = 0; i < 6; i++)
+      await createShift(A.ctx, {
+        establishmentId: est,
+        employeeId: tom,
+        date: `2027-01-${11 + i}`,
+        startTime: "09:00",
+        endTime: "18:00",
+        breakMinutes: 0,
+      });
+    const messages = async () =>
+      (await getWeek(A.ctx, est, monday)).alerts.filter((a) => a.employeeId === tom).map((a) => a.message);
+    expect((await messages()).join()).toContain("48 h maximum par semaine");
+    await setAbsence(A.ctx, { employeeId: tom, date: "2027-01-16", kind: "maladie" });
+    const after = (await messages()).join();
+    expect(after).not.toContain("48 h maximum par semaine");
+    expect(after).not.toContain("jour de repos dans la semaine");
+    expect(after).toContain("malgré");
   });
 });
