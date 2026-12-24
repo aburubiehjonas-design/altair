@@ -20,6 +20,7 @@ import {
   MAX_IMPORT_BYTES,
   MAX_IMPORT_ROWS,
   normalizeHeader,
+  parseCovers,
   parseDate,
   parseFrenchDecimal,
   sha256,
@@ -27,6 +28,7 @@ import {
   type ImportIssue,
   type ParsedSaleRow,
 } from "./sales-csv";
+import { parisDate, parisHHMM } from "@/lib/team/clock";
 
 export const SALES_CHANNELS = ["sur_place", "emporter", "livraison", "click_collect", "autre"] as const;
 export type SalesChannel = (typeof SALES_CHANNELS)[number];
@@ -310,12 +312,24 @@ export function parseClockTime(raw: string): string {
   return `${String(h).padStart(2, "0")}:${String(mi).padStart(2, "0")}:${String(se).padStart(2, "0")}`;
 }
 
-/** Date éventuellement suivie d'une heure (« 2026-11-02 12:31 », « 02/11/2026 12h31 », « 2026-11-02T12:31:00 »). */
+/**
+ * Date éventuellement suivie d'une heure (« 2026-11-02 12:31 », « 02/11/2026 12h31 », « 2026-11-02T12:31:00 »). Un horodatage
+ * international (« 2026-11-02T11:31:00.000Z », « …+01:00 ») est ramené à l'heure de Paris (C19-083) ; les fractions de
+ * seconde sont ignorées.
+ */
 export function parseDateTime(raw: string): { date: string; time: string | null } {
   const s = raw.trim().slice(0, 60);
   const m = /^(\S+?)(?:[ T]+(\S+))?$/.exec(s);
   if (!m || !m[2]) return { date: parseDate(s), time: null };
-  return { date: parseDate(m[1]!), time: parseClockTime(m[2]) };
+  const iso = /^(\d{2}:\d{2}(?::\d{2})?)(?:\.\d{1,9})?(Z|[+-]\d{2}:?\d{2})?$/i.exec(m[2]);
+  const date = parseDate(m[1]!);
+  const time = parseClockTime(iso ? iso[1]! : m[2]);
+  const zone = iso?.[2];
+  if (!zone) return { date, time };
+  const offset = /^z$/i.test(zone) ? "Z" : `${zone.slice(0, 3)}:${zone.slice(-2)}`;
+  const at = new Date(`${date}T${time}${offset}`);
+  if (Number.isNaN(at.getTime())) throw new FinancialInputError(`décalage horaire invalide « ${raw} »`);
+  return { date: parisDate(at), time: `${parisHHMM(at)}:${time.slice(6)}` };
 }
 
 const euro = (m: Money) => `${m.toFixed().replace(".", ",")} €`;
@@ -548,9 +562,8 @@ export function parseSalesCsvV2(content: string, opts: { today?: string; mappedE
     }
     let coversRaw: number | null = null;
     if (get("couverts")) {
-      const c = Number(get("couverts"));
-      if (!Number.isInteger(c) || c < 0 || c > 10_000)
-        err("couverts", `nombre de couverts invalide « ${get("couverts")} »`);
+      const c = parseCovers(get("couverts"));
+      if (c === null) err("couverts", `nombre de couverts invalide « ${get("couverts")} »`);
       else coversRaw = c;
     }
     let soldTime: string | null = null;

@@ -10,6 +10,9 @@ export const isNum = (v: string) => /^\d+(\.\d+)?$/.test(normNum(v));
 /** Décimal affiché à la française, sans zéros inutiles (2.5000 → « 2,5 »). */
 export const frNum = (v: string | D) => new D(v).toDecimalPlaces(4).toString().replace(".", ",");
 
+/** Fraction gardée en base (0.0350) vers une saisie en % : en décimal exact (0,035 × 100 en flottant donne 3,5000000000000004). */
+export const frPct = (fraction: string | D) => frNum(new D(fraction).times(100));
+
 /** Ajoute (ou retire) un pas à une saisie ; ne descend jamais sous 0. Une saisie vide décrémentée reste vide. */
 export function stepValue(value: string, delta: string): string {
   const cur = isNum(value) ? new D(normNum(value)) : null;

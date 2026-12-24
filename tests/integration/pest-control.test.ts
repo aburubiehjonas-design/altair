@@ -162,6 +162,35 @@ describe("nuisibles", () => {
     expect(await readVisitSignature(B.ctx, visit.id)).toBeNull();
   });
 
+  it("C01-084 : activité faible notée par l'équipe, forte constatée par le technicien : écart et alerte de plus", async () => {
+    const CA = schema.haccpCorrectiveActions,
+      N = schema.notifications;
+    const forEst = () => db.select().from(N).where(eq(N.kind, "nuisibles_activite"));
+    const { visit, token } = await recordVisit(
+      A.ctx,
+      { establishmentId: est, visitOn: "2026-11-29", kind: "curatif", activity: "faible", pests: ["rongeurs"] },
+      { withSignLink: true, now },
+    );
+    const before = (await forEst()).length;
+    await signVisit(
+      token!,
+      { technicianName: "Paul Tech", activity: "forte", pests: ["rongeurs"], signature: pngDataUrl() },
+      {},
+      now,
+    );
+    const acts = await db.select().from(CA).where(eq(CA.sourceId, visit.id));
+    expect(acts.map((a) => a.title).sort()).toEqual([
+      "Nuisibles : activité faible constatée le 29/11/2026",
+      "Nuisibles : activité forte constatée le 29/11/2026",
+    ]);
+    const notes = await forEst();
+    expect(notes.length).toBeGreaterThan(before);
+    expect(notes.some((n) => /activité forte confirmée/.test(n.title))).toBe(true);
+    // Passage annulé : ses deux écarts se ferment, et les tests suivants repartent sans lui.
+    await cancelVisit(A.ctx, visit.id, "Passage de test");
+    expect((await db.select().from(CA).where(eq(CA.sourceId, visit.id))).every((a) => a.closedAt)).toBe(true);
+  });
+
   it("lien expiré, renouvelé, puis annulation du passage", async () => {
     const { visit, token } = await recordVisit(
       A.ctx,

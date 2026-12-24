@@ -1,7 +1,7 @@
 /**
  * Températures relevées pendant la réception d'une commande (v0.250, demande du porteur 07/12/2026) : versées au registre
  * HACCP des contrôles à réception, rattachées à la commande, sans seconde saisie. Seules les lignes avec une température
- * relevée y entrent. Une température au-dessus du seuil : contrôle « accepté avec réserves » et action corrective notée.
+ * relevée y entrent. Un problème d'emballage ou d'étiquette y entre aussi sans aucune température (C01-081). Une température au-dessus du seuil : contrôle « accepté avec réserves » et action corrective notée.
  */
 import { and, eq } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
@@ -22,6 +22,9 @@ export const TEMPERATURE_ACTION =
 
 export const VISUAL_ACTION =
   "Emballage ou étiquette non conforme à la livraison : décision à compléter selon le PMS (refus, isolement ou acceptation motivée).";
+export const VISUAL_PROBLEM = "Emballage ou étiquette non conforme, constaté à la réception de la commande";
+export const DATE_ACTION =
+  "Date limite dépassée à la livraison : décision à compléter selon le PMS (refus, isolement ou acceptation motivée).";
 
 export async function recordReceptionTemperatures(
   ctx: AccessContext,
@@ -30,10 +33,13 @@ export async function recordReceptionTemperatures(
   now: Date = new Date(),
   dbx: DB = defaultDb,
   /** Contrôle visuel déclaré à la réception : « ok », « ko », ou null (non vérifié). */
-  opts: { visual?: "ok" | "ko" | null } = {},
+  opts: {
+    visual?: "ok" | "ko" | null;
+    /** Note écrite sur chaque ligne de la commande : dit quel produit est abîmé. */ notes?: Record<string, string>;
+  } = {},
 ) {
   const visual = opts.visual ?? null;
-  if (!temps.length || !hasPermission(ctx, "haccp.record")) return null;
+  if ((!temps.length && visual !== "ko") || !hasPermission(ctx, "haccp.record")) return null;
   const O = schema.purchaseOrders,
     L = schema.purchaseOrderLines,
     I = schema.purchaseItems;
@@ -61,11 +67,22 @@ export async function recordReceptionTemperatures(
       packagingOk: visual !== "ko",
       labelOk: visual !== "ko",
     }));
-  if (!rows.length) return null;
+  if (!rows.length && visual !== "ko") return null;
   const day = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(now);
-  const conform = rows.every(
-    (r) => receptionLineCheck({ ...r, temperature: r.temperature.replace(",", ".") }, day).conform,
+  const noted = lines.flatMap((l) => {
+    const note = opts.notes?.[l.id]?.trim();
+    return note ? [`${l.name} (${note})`] : [];
+  });
+  const problems = new Set(
+    rows.flatMap((r) => receptionLineCheck({ ...r, temperature: r.temperature.replace(",", ".") }, day).problems),
   );
+  const action = problems.has("température trop élevée")
+    ? TEMPERATURE_ACTION
+    : visual === "ko"
+      ? VISUAL_ACTION
+      : problems.has("DLC dépassée")
+        ? DATE_ACTION
+        : null;
   return createReceptionControl(
     ctx,
     {
@@ -73,8 +90,11 @@ export async function recordReceptionTemperatures(
       supplierId: o.supplierId,
       purchaseOrderId: o.id,
       deliveryNote: o.deliveryNoteNumber,
-      decision: conform && visual !== "ko" ? "accepte" : "accepte_reserve",
-      correctiveAction: conform ? (visual === "ko" ? VISUAL_ACTION : null) : TEMPERATURE_ACTION,
+      decision: action ? "accepte_reserve" : "accepte",
+      correctiveAction: action,
+      ...(visual === "ko"
+        ? { declaredConform: false, problem: [VISUAL_PROBLEM, ...noted].join(" ; ").slice(0, 1000) }
+        : {}),
       comment: `Relevé pendant la réception de la commande. Emballages et étiquettes : ${
         visual === "ok" ? "vérifiés, intacts et lisibles" : visual === "ko" ? "problème constaté" : "non vérifiés"
       }.`,

@@ -5,6 +5,7 @@ import { requirePage } from "@/lib/auth/session";
 import { listSuppliers } from "@/lib/services/purchasing/purchases";
 import { listTrackedItemNames } from "@/lib/services/purchasing/purchases-read";
 import { todayParis } from "@/lib/web/scope";
+import { invoiceDraftKey } from "@/lib/purchasing/form-drafts";
 import { Card, EmptyState, PageHeader, buttonClass } from "@/components/ui/primitives";
 import { loadScope } from "../../../scope-data";
 import { InvoiceForm, type InvoicePrefill } from "./invoice-form";
@@ -99,6 +100,7 @@ export default async function NewInvoicePage({
             }))}
             items={items}
             prefill={prefill}
+            draftKey={prefill ? null : invoiceDraftKey(s.ctx.organizationId, s.ctx.userId)}
             defaults={{
               establishmentId: estDefault,
               supplierId: suppliers.some((x) => x.id === wanted)

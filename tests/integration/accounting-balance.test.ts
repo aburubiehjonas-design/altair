@@ -6,6 +6,8 @@ import { importSalesFile } from "@/lib/services/finance/sales";
 import { seal } from "@/lib/auth/secret-box";
 import { savePennylaneToken } from "@/lib/services/finance/pennylane";
 import { accountingView, companyLoans } from "@/lib/services/finance/accounting-balance";
+import { getOperatingResult } from "@/lib/services/steering/reporting";
+import { Money } from "@/lib/finance";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import type { Fetcher } from "@/lib/pennylane/client";
 import { makeTenant, resetTestDatabase } from "./helpers";
@@ -112,6 +114,21 @@ describe("Finance › Chiffres du comptable (SIG)", () => {
     // Un seul des deux restaurants reliés à la même société choisi : l'autre est signalé aussi.
     expect((await accountingView(A.ctx, [e1], NOV, { fetcher: fake })).sharedBooks).toBe(2);
     expect(v.compare.find((c) => c.key === "payroll")!.altair).toBeNull(); // aucune estimation : Donnée manquante, jamais 0
+  });
+
+  it("les salaires du comptable ne se comparent jamais à eux-mêmes (C19-079)", async () => {
+    const IC = schema.integrationConnections;
+    const [c1] = await db.select().from(IC).where(eq(IC.establishmentId, e1));
+    const paid = { wages: "3000.00", social: "1000.00", total: "4000.00" };
+    await db
+      .update(IC)
+      .set({ publicConfig: { ...(c1!.publicConfig as object), booksPayroll: { "2026-11": paid } } })
+      .where(eq(IC.id, c1!.id));
+    const own = await getOperatingResult(A.ctx, [e1], NOV);
+    expect(Money.of(own.payrollChargesHt.value!).toFixed()).toBe("4000.00");
+    const v = await accountingView(A.ctx, [e1], NOV, { fetcher: fake });
+    expect(v.compare.find((c) => c.key === "payroll")!.altair).toBeNull();
+    await db.update(IC).set({ publicConfig: c1!.publicConfig }).where(eq(IC.id, c1!.id));
   });
 
   it("une société illisible sort des deux côtés de la comparaison (C19-004)", async () => {

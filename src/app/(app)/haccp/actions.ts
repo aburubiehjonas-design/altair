@@ -192,6 +192,7 @@ export async function syncOfflineHaccpAction(item: OfflineAction, sentAt?: strin
       await submitChecklist(ctx, {
         templateId: String(p.templateId ?? ""),
         answers: Array.isArray(p.answers) ? p.answers : [],
+        labels: Array.isArray(p.labels) ? p.labels.map(String) : undefined,
         comment: String(p.comment ?? ""),
         offline,
       });
@@ -546,6 +547,7 @@ export async function submitChecklistAction(_p: FormState, f: FormData): Promise
         {
           templateId: str(f, "templateId"),
           answers,
+          labels: f.has("label") ? f.getAll("label").map(String) : undefined,
           comment: str(f, "comment"),
           clientRef: str(f, "clientRef"),
         },
