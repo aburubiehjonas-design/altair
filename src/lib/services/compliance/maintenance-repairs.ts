@@ -28,7 +28,7 @@ import { MaintenanceError, cost, getIssue } from "@/lib/services/compliance/main
 import { dispatchNotification, membersWith } from "@/lib/services/core/notification-center";
 import { getOperatingResult } from "@/lib/services/steering/reporting";
 import { writeAudit } from "@/lib/services/core/audit";
-import { dejaSaisi } from "@/lib/services/core/double-geste";
+import { dejaSaisi, unSeulGeste } from "@/lib/services/core/double-geste";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { motifSaisi } from "@/lib/format/motif";
 
@@ -229,6 +229,8 @@ export async function decideQuote(
     throw new MaintenanceError("Indiquez pourquoi le devis est refusé (le réparateur pourra en refaire un).");
   await dbx.transaction(async (tx) => {
     if (decision === "valide") {
+      // Deux devis de la même panne validés au même moment : le second voit le premier (C12-018).
+      await unSeulGeste(tx, `devis:${q.issueId}`);
       const [already] = await tx
         .select({ id: Q.id })
         .from(Q)

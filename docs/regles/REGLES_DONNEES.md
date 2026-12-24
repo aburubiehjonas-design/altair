@@ -101,3 +101,10 @@ Aucun écran ni service ne l'appelle encore ; aucune donnée déplacée. Prochai
 ## 10. Sous-requête dans un champ de `.select()` (C12-016)
 
 Sur une seule table sans jointure, Drizzle retire le nom de la table des colonnes écrites directement dans `` sql`…` `` : une sous-requête corrélée se compare alors à elle-même, sans erreur. Écrire `` ${sql`${T.id}`} `` ou le nom complet. `tests/setup-sql.ts` fait échouer tout test qui lance une requête de ce genre.
+
+## 11. Deux gestes au même moment (C12-017, C12-018)
+
+- Lire un statut puis écrire ne suffit pas : une autre personne a pu agir entre les deux. Remettre le statut attendu dans le `WHERE` de l'écriture et vérifier `.returning()`, ou relire la ligne avec `.for("update")` dans la transaction, ou passer par `unSeulGeste`.
+- Une liste rangée dans une seule colonne (mots-clés, lignes à vérifier) se relit sous verrou avant d'être réécrite.
+- Lecture d'un service extérieur : l'état de la connexion s'écrit avec `connexionInchangee` ou `connexionTenue` (`src/lib/services/core/sync-journal.ts`). Si la personne déconnecte pendant la lecture, elle a le dernier mot.
+- Tests : `gestes-simultanes`.

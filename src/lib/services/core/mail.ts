@@ -14,6 +14,7 @@ import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { encryptionAvailable, open, seal } from "@/lib/auth/secret-box";
 import { writeAudit } from "@/lib/services/core/audit";
+import { connexionInchangee } from "@/lib/services/core/sync-journal";
 import { listHeaders, REPLY_HINT } from "@/lib/mail/messages";
 import { withoutTenant } from "@/lib/db/tenant";
 import { platformMailOrganizationId } from "@/lib/services/platform/platform-settings";
@@ -405,7 +406,7 @@ export async function testMail(
     await dbx
       .update(schema.integrationConnections)
       .set({ status: "connected", lastSyncAt: new Date(), lastError: null })
-      .where(eq(schema.integrationConnections.id, c.id));
+      .where(connexionInchangee(c));
     await writeAudit(dbx, {
       organizationId: ctx.organizationId,
       userId: ctx.userId,
@@ -419,7 +420,7 @@ export async function testMail(
     await dbx
       .update(schema.integrationConnections)
       .set({ status: "error", lastError: error })
-      .where(eq(schema.integrationConnections.id, c.id));
+      .where(connexionInchangee(c));
     await writeAudit(dbx, {
       organizationId: ctx.organizationId,
       userId: ctx.userId,

@@ -37,6 +37,7 @@ import { nextSyncAfter, syncOutcome } from "@/lib/integrations/health";
 import { refreshPennylanePricesUnchecked } from "@/lib/services/finance/pennylane-prices";
 import { autoLinkInvoices } from "@/lib/services/compliance/maintenance-repairs";
 import { writeAudit } from "@/lib/services/core/audit";
+import { connexionInchangee, connexionTenue } from "@/lib/services/core/sync-journal";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { BOOKS_RECENT_MONTHS, booksMonthsToRead, lastMonths, readBooksRevenue } from "@/lib/pennylane/trial-balance";
 
@@ -553,7 +554,7 @@ export async function testPennylane(
         lastError: null,
         publicConfig: { ...cfg, companyId: me.companyId, companyName: me.companyName },
       })
-      .where(eq(schema.integrationConnections.id, c.id));
+      .where(connexionInchangee(c));
     await writeAudit(dbx, {
       organizationId: ctx.organizationId,
       userId: ctx.userId,
@@ -568,7 +569,7 @@ export async function testPennylane(
     await dbx
       .update(schema.integrationConnections)
       .set({ status: "error", lastError: error })
-      .where(eq(schema.integrationConnections.id, c.id));
+      .where(connexionInchangee(c));
     await writeAudit(dbx, {
       organizationId: ctx.organizationId,
       userId: ctx.userId,
@@ -581,6 +582,7 @@ export async function testPennylane(
 }
 
 type Connection = typeof schema.integrationConnections.$inferSelect;
+type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
 
 /**
  * Lit les trois listes et met à jour la copie locale (insertion ou mise à jour par identifiant Pennylane).
@@ -653,6 +655,18 @@ export async function settleStoredPaid(
     )
     .returning({ id: R.id });
   return fixed.length;
+}
+
+/**
+ * Pennylane déconnecté pendant une lecture (audit 360° C12-017) : ce que la lecture a encore écrit après l'effacement est
+ * retiré, comme promis à la déconnexion. Clé seulement remplacée : les pièces restent, la nouvelle connexion les relira.
+ */
+async function oublierSiCoupee(tx: Tx, c: Connection, establishmentId: string) {
+  const IC = schema.integrationConnections,
+    R = schema.pennylaneRecords;
+  const [etat] = await tx.select({ secretEnc: IC.secretEnc }).from(IC).where(eq(IC.id, c.id)).for("update");
+  if (etat?.secretEnc) return;
+  await tx.delete(R).where(and(eq(R.organizationId, c.organizationId), eq(R.establishmentId, establishmentId)));
 }
 
 async function runPennylaneSyncLocked(
@@ -783,17 +797,18 @@ async function runPennylaneSyncLocked(
   const okAny = outcome !== "error";
   const failures = okAny ? 0 : c.consecutiveFailures + 1;
   const finished = new Date();
-  await dbx.transaction(async (tx) => {
+  const gardee = await dbx.transaction(async (tx) => {
     // Configuration relue au moment d'écrire : un diagnostic ou une écriture a pu la compléter pendant la lecture.
-    const [fresh] = await tx
-      .select({ cfg: schema.integrationConnections.publicConfig })
-      .from(schema.integrationConnections)
-      .where(eq(schema.integrationConnections.id, c.id));
+    const fresh = await connexionTenue(tx, c);
+    if (!fresh) {
+      await oublierSiCoupee(tx, c, establishmentId);
+      return false;
+    }
     await tx
       .update(schema.integrationConnections)
       .set({
         publicConfig: {
-          ...((fresh?.cfg ?? c.publicConfig) as PennylaneConfig),
+          ...(fresh.publicConfig as PennylaneConfig),
           lastSync: kept,
           ...(lineSync ? { lastLineSync: lineSync } : {}),
           ...(categorySync ? { lastCategorySync: categorySync } : {}),
@@ -856,7 +871,9 @@ async function runPennylaneSyncLocked(
         since,
       },
     });
+    return true;
   });
+  if (!gardee) return result;
   // Coefficient de charges patronales depuis la balance du comptable (20/12/2026) : jamais bloquant, jamais sur un coefficient
   // saisi à la main.
   if (!fatal && !booksRevenueError)
