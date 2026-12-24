@@ -55,7 +55,7 @@ export const PAGE_WORDS: Record<string, readonly string[]> = {
     "dpae",
   ],
   "/equipe/demandes": ["demande de congé", "vacances", "congé à accepter"],
-  "/pointeuse": ["pointage", "badgeuse", "heures"],
+  "/pointeuse": ["pointage", "badgeuse", "heures", "retard"],
   "/altair-pdf": ["pdf"],
   "/achats/receptions": ["livraison", "colis", "réception", "bon de livraison"],
   "/rh/bande-heures": ["heures supplémentaires", "heures sup"],
@@ -83,7 +83,7 @@ export const PAGE_WORDS: Record<string, readonly string[]> = {
   "/finance/commissions": ["redevance", "uber", "deliveroo"],
   "/finance/a-payer": ["facture impayée", "facture à payer", "retard de paiement", "échéance"],
   "/finance/charges-fixes": ["loyer", "bail", "électricité", "gaz", "eau", "assurance"],
-  "/finance/masse-salariale": ["salaires", "coût du personnel", "paie", "charges patronales"],
+  "/finance/masse-salariale": ["salaires", "prime", "coût du personnel", "paie", "charges patronales"],
   "/finance/abonnements": ["logiciel", "téléphone", "abonnement"],
   "/finance/factures": ["facture", "pennylane"],
   "/achats/factures": ["facture", "fournisseur"],
@@ -248,11 +248,13 @@ export const MODULE_PAGES: Record<string, readonly { href: string; label: string
 export function nearWord(a: string, b: string): boolean {
   if (a === b) return true;
   if (a.length < 4 || b.length < 4 || Math.abs(a.length - b.length) > 1) return false;
+  // Quatre lettres : une lettre changée donne souvent un autre mot (« pain » et « paie », « lait » et « fait »).
+  const short = a.length === 4 && b.length === 4;
   let i = 0;
   while (i < a.length && i < b.length && a[i] === b[i]) i++;
   const rest = (x: string, n: number) => x.slice(i + n);
   return (
-    rest(a, 1) === rest(b, 1) ||
+    (!short && rest(a, 1) === rest(b, 1)) ||
     rest(a, 1) === rest(b, 0) ||
     rest(a, 0) === rest(b, 1) ||
     (a[i] === b[i + 1] && a[i + 1] === b[i] && rest(a, 2) === rest(b, 2))

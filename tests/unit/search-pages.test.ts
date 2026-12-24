@@ -75,6 +75,11 @@ describe("Recherche des pages du menu (audit 100/100 C-12)", () => {
     expect(nearWord("planing", "planning")).toBe(true);
     expect(nearWord("plannnning", "planning")).toBe(false);
     expect(nearWord("ofri", "frigo")).toBe(false);
+    // Quatre lettres : « pain » n'est pas « paie », « lait » n'est pas « fait » ; deux lettres inversées restent une faute.
+    expect(nearWord("pain", "paie")).toBe(false);
+    expect(nearWord("lait", "fait")).toBe(false);
+    expect(nearWord("stcok", "stock")).toBe(true);
+    expect(nearWord("piae", "paie")).toBe(true);
     expect(searchPages(cats, "planing")?.items[0]?.href).toBe("/planning");
     expect(searchPages(cats, "chrages")?.items[0]?.href).toBe("/finance/charges-fixes");
   });

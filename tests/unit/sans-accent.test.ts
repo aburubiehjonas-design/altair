@@ -30,13 +30,11 @@ describe("recherche comme on tape (audit 360°, chantier 08, tour 6)", () => {
   });
 
   it("un montant demande ses centimes", () => {
-    expect(["1 593,95", "1593.95 €", "185,26", "185 €", "1 200€"].map(montantCherche)).toEqual([
-      "1593.95",
-      "1593.95",
-      "185.26",
-      "185.00",
-      "1200.00",
-    ]);
+    expect(
+      ["1 593,95", "1593.95 €", "185,26", "185 €", "1 200€", "185,26€ ttc", "185 euros", "154,38 HT"].map(
+        montantCherche,
+      ),
+    ).toEqual(["1593.95", "1593.95", "185.26", "185.00", "1200.00", "185.26", "185.00", "154.38"]);
     expect(["185", "23/12", "lot 1,20", "1,234"].map(montantCherche)).toEqual([null, null, null, null]);
   });
 
