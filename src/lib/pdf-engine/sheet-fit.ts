@@ -12,10 +12,10 @@ const LANDSCAPE = 740;
 /** En dessous de cette échelle, le texte ne se lit plus : la feuille prend alors deux pages de large, ou plus. */
 const SMALLEST = 0.5;
 /** Classeur décompressé en mémoire : au-delà, il est converti tel quel. */
-const MAX_UNZIPPED = 200 * 1024 * 1024;
+export const MAX_UNZIPPED = 200 * 1024 * 1024;
 
-const attr = (tag: string, name: string) => new RegExp(`\\s${name}="([^"]*)"`).exec(tag)?.[1];
-const plain = (s: string) =>
+export const attr = (tag: string, name: string) => new RegExp(`\\s${name}="([^"]*)"`).exec(tag)?.[1];
+export const plain = (s: string) =>
   s
     .replace(/&lt;/g, "<")
     .replace(/&gt;/g, ">")
@@ -120,7 +120,7 @@ function headRows(xml: string): number {
   return words && first!.every((t, i) => !second![i] || attr(t, "s") !== attr(second![i], "s")) ? 1 : 0;
 }
 
-const relsOf = (files: Record<string, Uint8Array>, part: string) => {
+export const relsOf = (files: Record<string, Uint8Array>, part: string) => {
   const cut = part.lastIndexOf("/");
   const rels = files[`${part.slice(0, cut)}/_rels/${part.slice(cut + 1)}.rels`];
   return [...(rels ? strFromU8(rels) : "").matchAll(/<Relationship\s[^>]*>/g)].map(([t]) => {

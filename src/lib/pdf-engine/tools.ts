@@ -90,7 +90,14 @@ import {
 } from "./limits";
 import { changedShare, hasInk, rasterRgba, renderPage, renderPages, withDpi } from "./page-raster";
 import { hasActiveContent, parsePageRanges, parseSetting, plainDashes, splitPages } from "./parse";
-import { prepareFile, preparePdf, requirePdfPermission, type InputFile, type PreparedPdf } from "./prepare";
+import {
+  isOwnerPassword,
+  prepareFile,
+  preparePdf,
+  requirePdfPermission,
+  type InputFile,
+  type PreparedPdf,
+} from "./prepare";
 import { checkImage, checkPdf, listFiles, pageInk, pageRuns, qcVerdict, type QcCheck } from "./qc";
 import { verifySignatures, type SignatureReport } from "./signatures";
 import { lineDiff, pairPages, type DiffLine } from "./diff";
@@ -890,20 +897,69 @@ async function recadrer(dir: string, inputs: InputFile[], o: Opts): Promise<Tool
   };
 }
 
+/** Au-delà, l'image et son masque restent deux fichiers : les réunir demanderait trop de mémoire. */
+const ALPHA_MAX_PIXELS = 12_000_000;
+
+/** Logo détouré : le PDF range à part les couleurs et la transparence, réunies ici dans un seul PNG. */
+async function withTransparency(dir: string, pdf: string, files: string[]): Promise<string[]> {
+  const list = await runEngine("pdfimages", ["-list", pdf], { cwd: dir, maxOutputBytes: 32 * 1024 * 1024 });
+  const rows = list.stdout
+    .toString("utf8")
+    .split("\n")
+    .slice(2)
+    .map((l) => l.trim().split(/\s+/));
+  if (rows.filter((r) => r.length > 5).length !== files.length) return files;
+  const { createCanvas } = await import("@napi-rs/canvas");
+  const out: string[] = [];
+  for (const [i, file] of files.entries()) {
+    const [mask, type] = [files[i + 1], rows[i + 1]?.[2]];
+    if (rows[i]![2] === "smask" && out.at(-1)?.endsWith("-detoure.png")) continue;
+    const pixels = Number(rows[i]![3]) * Number(rows[i]![4]);
+    if (rows[i]![2] !== "image" || type !== "smask" || !mask || pixels > ALPHA_MAX_PIXELS) {
+      out.push(file);
+      continue;
+    }
+    const [color, alpha] = await Promise.all([file, mask].map(async (f) => loadImageSafe(await readFile(f)))).catch(
+      () => [],
+    );
+    if (!color || !alpha) {
+      out.push(file);
+      continue;
+    }
+    const { width, height } = color;
+    const draw = (img: typeof color) => {
+      const ctx = createCanvas(width, height).getContext("2d");
+      ctx.drawImage(img, 0, 0, width, height);
+      return ctx;
+    };
+    const base = draw(color);
+    const pixelsOf = base.getImageData(0, 0, width, height);
+    const see = draw(alpha).getImageData(0, 0, width, height).data;
+    for (let k = 0; k < see.length; k += 4) pixelsOf.data[k + 3] = see[k]!;
+    base.putImageData(pixelsOf, 0, 0);
+    const path = file.replace(/\.\w+$/, "-detoure.png");
+    await writeFile(path, await base.canvas.encode("png"));
+    out.push(path);
+  }
+  return out;
+}
+
 async function extraireImages(dir: string, inputs: InputFile[]): Promise<ToolRun> {
   const p = await preparePdf(dir, 0, inputs[0]!);
   requirePdfPermission(p, "copy");
   if (!p.info.imagesCount) return { outputs: [], notes: ["Ce PDF ne contient aucune image."], engines: ["Poppler"] };
-  await runEngine("pdfimages", ["-q", "-all", p.path, join(dir, "img")], { cwd: dir });
-  const files = await listFiles(dir, "img-");
-  if (!files.length) throw new PdfEngineError("Aucune image n'a pu être extraite.");
+  // Les photos gardent leurs octets ; une page de fax (CCITT, JBIG2), illisible hors d'un PDF, devient un PNG sans perte.
+  await runEngine("pdfimages", ["-q", "-png", "-j", "-jp2", p.path, join(dir, "img")], { cwd: dir });
+  const all = await listFiles(dir, "img-");
+  if (!all.length) throw new PdfEngineError("Aucune image n'a pu être extraite.");
+  const files = await withTransparency(dir, p.path, all);
   const data = files.map((f) => ({
     name: `${stem(p.name)}-${basename(f).replace(/^img-/, "")}`,
     read: () => readFile(f),
   }));
   return {
     outputs: [await zipOut(dir, data, `${stem(p.name)}-images.zip`)],
-    notes: [`${pluriel(files.length, "image extraite")} dans leur format d'origine (pas de recompression).`],
+    notes: [`${pluriel(files.length, "image extraite")} sans perte de qualité.`],
     engines: ["Poppler"],
   };
 }
@@ -920,12 +976,19 @@ async function extrairePiecesJointes(dir: string, inputs: InputFile[]): Promise<
   const files: { name: string; read: () => Promise<Uint8Array> }[] = [];
   for (const k of keys.slice(0, 200)) {
     const r = await runEngine("qpdf", [p.path, await qpdfArgFile(dir, [`--show-attachment=${k}`])], { cwd: dir });
-    if (r.code === 0) files.push({ name: att[k]!.preferredname ?? k, read: () => Promise.resolve(r.stdout) });
+    if (r.code === 0 || r.code === 3)
+      files.push({ name: att[k]!.preferredname ?? k, read: () => Promise.resolve(r.stdout) });
   }
+  if (!files.length) throw new PdfEngineError("Les pièces jointes de ce PDF sont abîmées : aucune n'a pu être lue.");
   return {
     outputs: [await zipOut(dir, files, `${stem(p.name)}-pieces-jointes.zip`)],
     notes: [
       `${pluriel(files.length, "pièce jointe")}. ALTAÏR ne les ouvre pas : vérifiez leur provenance avant de les ouvrir (elles peuvent contenir un virus).`,
+      ...(files.length < keys.length
+        ? [
+            `${pluriel(keys.length - files.length, "pièce jointe")} de ce PDF ${keys.length - files.length > 1 ? "manquent" : "manque"} dans l'archive (abîmée, ou au-delà de 200).`,
+          ]
+        : []),
     ],
     engines: ["qpdf"],
   };
@@ -1594,6 +1657,13 @@ async function signatures(dir: string, inputs: InputFile[]): Promise<ToolRun> {
 
 // ───────────────────────────── Réparer et alléger ─────────────────────────────
 
+async function staysProtected(dir: string, file: { path: string; size: number }, password?: string | null) {
+  if (!(await readFile(file.path)).includes("/Encrypt")) return false;
+  const info = await inspectPdf(dir, file.path, { password, size: file.size }).catch(() => null);
+  if (info && !info.locked && Object.values(info.permissions).every(Boolean)) return false;
+  return !(await isOwnerPassword(dir, file.path, password));
+}
+
 async function reparer(dir: string, inputs: InputFile[]): Promise<ToolRun> {
   const file = await prepareFile(dir, 0, inputs[0]!);
   if (file.format !== "pdf")
@@ -1604,11 +1674,17 @@ async function reparer(dir: string, inputs: InputFile[]): Promise<ToolRun> {
       (await runEngine("qpdf", [...pw, "--show-npages", file.path], { cwd: dir })).stdout.toString("utf8").trim(),
     ) || null;
   const attempts: { engine: string; path: string }[] = [];
+  // Un PDF aux droits limités reste protégé une fois réparé : le reconstruire ne doit pas lever ses restrictions.
+  const keep = await staysProtected(dir, file, inputs[0]!.password);
   const q = join(dir, "repare-qpdf.pdf");
-  const r1 = await runEngine("qpdf", [...pw, "--decrypt", "--object-streams=generate", file.path, q], { cwd: dir });
+  const r1 = await runEngine(
+    "qpdf",
+    [...pw, ...(keep ? [] : ["--decrypt"]), "--object-streams=generate", file.path, q],
+    { cwd: dir },
+  );
   if (r1.code === 0 || r1.code === 3) attempts.push({ engine: "qpdf", path: q });
   const g = join(dir, "repare-gs.pdf");
-  if (!inputs[0]!.password) {
+  if (!inputs[0]!.password && !keep) {
     const r2 = await runEngine(
       "gs",
       ["-q", "-dSAFER", "-dNOPAUSE", "-dBATCH", "-sDEVICE=pdfwrite", `-sOutputFile=${g}`, file.path],
@@ -1618,9 +1694,9 @@ async function reparer(dir: string, inputs: InputFile[]): Promise<ToolRun> {
   }
   let best: { engine: string; path: string; checks: QcCheck[]; pages: number } | null = null;
   for (const a of attempts) {
-    const checks = await checkPdf(dir, a.path, { pages: null });
-    const pages =
-      Number((await runEngine("qpdf", ["--show-npages", a.path], { cwd: dir })).stdout.toString("utf8").trim()) || 0;
+    const checks = await checkPdf(dir, a.path, { pages: null, openPassword: keep ? inputs[0]!.password : null });
+    const count = await runEngine("qpdf", [...(keep ? pw : []), "--show-npages", a.path], { cwd: dir });
+    const pages = Number(count.stdout.toString("utf8").trim()) || 0;
     const v = qcVerdict(checks);
     const score = (v === "ok" ? 2 : v === "attention" ? 1 : 0) * 100000 + pages;
     const bestScore = best
@@ -1647,6 +1723,7 @@ async function reparer(dir: string, inputs: InputFile[]): Promise<ToolRun> {
       partial
         ? `Récupération PARTIELLE : ${pluriel(declared! - best.pages, "page perdue")}.`
         : `Reconstruit par ${best.engine}, structure vérifiée, pages affichées.`,
+      ...(keep ? ["Ses restrictions (impression, copie, modification) sont conservées."] : []),
     ],
     engines: attempts.map((a) => a.engine),
   };

@@ -57,6 +57,19 @@ export async function prepareFile(dir: string, i: number, f: InputFile): Promise
   return { name: f.name, path, format, size: f.bytes.length };
 }
 
+/** Le mot de passe fourni est-il celui du propriétaire du document, qui lève ses restrictions ? */
+export async function isOwnerPassword(dir: string, path: string, password?: string | null): Promise<boolean> {
+  if (!password) return false;
+  const pw = await passwordArgs(dir, password);
+  const j = await runEngine("qpdf", [...pw, "--json=2", "--json-key=encrypt", path], { cwd: dir });
+  try {
+    const { encrypt } = JSON.parse(j.stdout.toString("utf8")) as { encrypt?: { ownerpasswordmatched?: boolean } };
+    return Boolean(encrypt?.ownerpasswordmatched);
+  } catch {
+    return false;
+  }
+}
+
 /** Écrit, vérifie et analyse un PDF ; refuse un mot de passe manquant ou faux, sans jamais deviner. */
 export async function preparePdf(dir: string, i: number, f: InputFile): Promise<PreparedPdf> {
   const file = await prepareFile(dir, i, f);
@@ -83,17 +96,7 @@ export async function preparePdf(dir: string, i: number, f: InputFile): Promise<
     const pw = await passwordArgs(dir, f.password);
     const r = await runEngine("qpdf", [...pw, "--decrypt", file.path, path], { cwd: dir });
     if (r.code !== 0 && r.code !== 3) throw new PdfEngineError(`${f.name} : impossible d'ouvrir le document chiffré.`);
-    if (f.password) {
-      const j = await runEngine("qpdf", [...pw, "--json=2", "--json-key=encrypt", file.path], { cwd: dir });
-      try {
-        ownerMatched = Boolean(
-          (JSON.parse(j.stdout.toString("utf8")) as { encrypt?: { ownerpasswordmatched?: boolean } }).encrypt
-            ?.ownerpasswordmatched,
-        );
-      } catch {
-        ownerMatched = false;
-      }
-    }
+    ownerMatched = await isOwnerPassword(dir, file.path, f.password);
   }
   return {
     name: f.name,
