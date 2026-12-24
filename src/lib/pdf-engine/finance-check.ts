@@ -153,13 +153,17 @@ function matchBeforeVat(line: string, nums: { raw: string; value: D }[]): Matche
   return isCode ? matchLine(line, nums.slice(0, -1)) : null;
 }
 
+const AMOUNT_ALONE = /^[-−]?\d[\d  .,]*[.,]\d{2}\s*(€|EUR)?$/;
+const isTotalName = (row: string) =>
+  row.trim().length < 40 && !/\s{2,}\S/.test(row.trim()) && Object.values(LABEL).some((re) => re.test(row));
+
 /** Montants d'une ligne qui n'écrit rien d'autre, un par colonne ; null sinon. */
 function amountCells(row: string): string[] | null {
   const cells = row
     .trim()
     .split(/\s{2,}|\t|\s*\|\s*/)
     .filter(Boolean);
-  return cells.length >= 2 && cells.every((c) => /^[-−]?\d[\d  .,]*[.,]\d{2}\s*(€|EUR)?$/.test(c)) ? cells : null;
+  return cells.length >= 2 && cells.every((c) => AMOUNT_ALONE.test(c)) ? cells : null;
 }
 
 /** Totaux présentés en tableau : les noms sur une ligne, leurs montants dessous. */
@@ -349,17 +353,31 @@ export function checkFinancialText(text: string): FinanceReport {
     }
   };
   const taken = new Set<number>();
+  const pair = (name: string, amount: string, at: number) =>
+    read(`${LABEL.tva.test(name) && !RATE.test(name) ? "Total TVA" : name} ${amount}`, at + 1);
+  /** Totaux l'un sous l'autre, puis leurs montants l'un sous l'autre (cadre lu colonne par colonne). */
+  const inColumns = (from: number): boolean => {
+    // Un cadre de totaux tient en quelques lignes : ne pas relire tout le document à chaque ligne.
+    const filled = rows.slice(from, from + 60).flatMap((x, j) => (x.trim() ? [from + j] : []));
+    const count = filled.findIndex((j) => /\d[.,]\d{2}(?!\d)/.test(rows[j]!) || !isTotalName(rows[j]!));
+    const amounts = filled.slice(count, 2 * count);
+    if (count < 2 || amounts.length < count || !amounts.every((j) => AMOUNT_ALONE.test(rows[j]!.trim()))) return false;
+    if (AMOUNT_ALONE.test(rows[filled[2 * count] ?? -1]?.trim() ?? "")) return false;
+    amounts.forEach((j, k) => {
+      taken.add(filled[k]!).add(j);
+      pair(rows[filled[k]!]!.trim(), rows[j]!.trim(), j);
+    });
+    return true;
+  };
   rows.forEach((row, i) => {
-    if (taken.has(i)) return;
+    if (taken.has(i) || (isTotalName(row) && inColumns(i))) return;
     const names = stackedTotals(row);
     let next = i + 1;
     while (names && next < rows.length && !rows[next]!.trim()) next++;
     const values = names && next < rows.length ? amountCells(rows[next]!) : null;
     if (!names || !values || values.length !== names.length) return read(row, i + 1);
     taken.add(next);
-    names.forEach((name, k) =>
-      read(`${LABEL.tva.test(name) && !RATE.test(name) ? "Total TVA" : name} ${values[k]}`, next + 1),
-    );
+    names.forEach((name, k) => pair(name, values[k]!, next));
   });
 
   // Une TVA écrite en ligne puis reprise dans un tableau ne compte qu'une fois.
@@ -526,6 +544,18 @@ export function checkFinancialText(text: string): FinanceReport {
             : `Net à payer ${fr(dueV.value)}, TTC ${fr(ttcV!)} : rien sur la facture n'explique l'écart`,
     });
   }
+  // Total nommé mais montant introuvable : un « ok » laisserait croire qu'il a été vérifié.
+  const unread = [htV ? "" : "HT", ttcV ? "" : "TTC"].filter(
+    (n) => n && rows.some((r) => LABEL[n === "HT" ? "ht" : "ttc"].test(r) && isTotalName(r) && !/\d/.test(r)),
+  );
+  if (unread.length && findings.some((f) => f.kind === "ligne"))
+    findings.push({
+      kind: "ttc",
+      status: "a_verifier",
+      line: null,
+      source: "",
+      message: `Total ${unread.join(" et ")} écrit sur le document mais montant non lu : à vérifier`,
+    });
   if (!findings.some((f) => ["ligne", "total_ht", "tva", "ttc"].includes(f.kind)))
     findings.push({
       kind: "ttc",
