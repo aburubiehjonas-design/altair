@@ -2,13 +2,14 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Download } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
-import { HISTORY_MODULES, haccpHistory, isHistoryModule } from "@/lib/services/haccp/haccp-history";
+import { HISTORY_MODULES, haccpHistoryPage, isHistoryModule } from "@/lib/services/haccp/haccp-history";
 import { Alert, Badge, Card, EmptyState, PageHeader, tableClass } from "@/components/ui/primitives";
 import { PhoneMore } from "@/components/ui/phone-more";
 import { ScopeFilter } from "@/components/shell/period-filter";
 import { serviceDay } from "@/lib/haccp/service-time";
 import { loadScope } from "../../scope-data";
 import { fmtDateTime } from "@/lib/format/date-heure";
+import { nombre } from "@/lib/format/nombre";
 import { pluriel } from "@/lib/format/pluriel";
 import { Pager } from "@/components/ui/pager";
 
@@ -29,14 +30,15 @@ export default async function HaccpHistoryPage({
   const m = isHistoryModule(one("m")) ? (one("m") as (typeof HISTORY_MODULES)[number]["code"]) : "temperatures";
   const mod = HISTORY_MODULES.find((x) => x.code === m)!;
   const q = one("q").trim().slice(0, 80);
-  const rows = await haccpHistory(s.ctx, scope.establishmentIds, m, scope.period, q || null);
-  const active = rows.filter((r) => !r.cancelledAt);
+  const h = await haccpHistoryPage(s.ctx, scope.establishmentIds, m, scope.period, {
+    q: q || null,
+    page: one("p"),
+    size: PAGE_SIZE,
+  });
+  const { shown, page, pages } = h;
   const base = { e: scope.selection, from: scope.period.from, to: scope.period.to };
   const href = (o: Record<string, string>) =>
     `/haccp/historique?${new URLSearchParams({ ...base, m, ...(q ? { q } : {}), ...o })}`;
-  const pages = Math.max(1, Math.ceil(rows.length / PAGE_SIZE));
-  const page = Math.min(pages, Math.max(1, Number.parseInt(one("p"), 10) || 1));
-  const shown = rows.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
   return (
     <>
       <PageHeader
@@ -69,7 +71,7 @@ export default async function HaccpHistoryPage({
             key={x.code}
             href={`/haccp/historique?${new URLSearchParams({ ...base, m: x.code })}`}
             aria-current={x.code === m ? "page" : undefined}
-            className={`inline-flex min-h-10 shrink-0 items-center whitespace-nowrap rounded-full border px-4 text-sm font-medium ${x.code === m ? "border-accent bg-accent-soft text-fg" : "border-border text-muted hover:border-accent"}`}
+            className={`inline-flex min-h-10 shrink-0 items-center whitespace-nowrap rounded-full border px-4 text-sm font-medium ${x.code === m ? "border-accent bg-accent-soft text-fg max-sm:order-first" : "border-border text-muted hover:border-accent"}`}
           >
             {x.label}
           </Link>
@@ -103,14 +105,16 @@ export default async function HaccpHistoryPage({
       <Card>
         <div className="mb-3 flex items-center justify-between gap-3">
           <p className="text-xs text-muted">
-            {mod.label} · {pluriel(active.length, "enregistrement")}
-            {active.some((r) => r.conform === false)
-              ? ` · ${pluriel(active.filter((r) => r.conform === false).length, "non conforme", "non conformes")}`
-              : ""}
-            {active.some((r) => r.imported)
-              ? ` · dont ${pluriel(active.filter((r) => r.imported).length, "importé")} d'un autre logiciel`
-              : ""}
-            {rows.length > active.length ? ` · ${pluriel(rows.length - active.length, "annulé")}` : ""}
+            {mod.label} · {pluriel(nombre(h.active), "enregistrement")}
+            {h.nonConform ? ` · ${pluriel(h.nonConform, "non conforme", "non conformes")}` : ""}
+            {h.imported ? ` · dont ${pluriel(h.imported, "importé")} d'un autre logiciel` : ""}
+            {h.cancelled ? ` · ${pluriel(h.cancelled, "annulé")}` : ""}
+            {h.cut && (
+              <span className="block font-medium text-warning" data-history-cut>
+                Seuls les {nombre(h.cut)} plus récents sont lus ici. Choisissez une période plus courte ou l&apos;export
+                pour voir les autres.
+              </span>
+            )}
           </p>
           <a
             href={`/haccp/historique/export?${new URLSearchParams({ ...base, m, ...(q ? { q } : {}) })}`}
@@ -120,7 +124,7 @@ export default async function HaccpHistoryPage({
             Export Excel
           </a>
         </div>
-        {!rows.length ? (
+        {!shown.length ? (
           <EmptyState title="Aucun résultat">
             {q ? (
               <>
@@ -139,7 +143,7 @@ export default async function HaccpHistoryPage({
             <PhoneMore count={shown.length} tablet partout>
               <ul className="divide-y divide-border sm:hidden" data-history-list>
                 {shown.map((r) => (
-                  <li key={r.id} className={`py-3 ${r.cancelledAt ? "opacity-50" : ""}`}>
+                  <li key={r.id} className={`py-3 ${r.cancelledAt ? "ligne-annulee" : ""}`}>
                     <div className="flex items-baseline justify-between gap-3">
                       <p className="min-w-0 font-medium text-fg">{r.item}</p>
                       <p className="num shrink-0 font-semibold text-fg">{r.value || "—"}</p>
@@ -181,7 +185,7 @@ export default async function HaccpHistoryPage({
                   </thead>
                   <tbody>
                     {shown.map((r) => (
-                      <tr key={r.id} className={r.cancelledAt ? "opacity-50" : undefined}>
+                      <tr key={r.id} className={r.cancelledAt ? "ligne-annulee" : undefined}>
                         <td className="num whitespace-nowrap">
                           {r.hasTime === false ? fmtDateTime(r.at).slice(0, 10) : fmtDateTime(r.at)}
                           {scope.establishments.length > 1 && (

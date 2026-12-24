@@ -92,7 +92,7 @@ export default async function CoolingDetailPage({
                   <td className="text-xs">{r.by}</td>
                 </tr>
                 {r.points.map(({ point: x, by }) => (
-                  <tr key={x.id} className={x.cancelledAt ? "opacity-50" : undefined}>
+                  <tr key={x.id} className={x.cancelledAt ? "ligne-annulee" : undefined}>
                     <td className="num">{fmtTime(x.measuredAt)}</td>
                     <td className="num text-right">{x.temperature.replace(".", ",")} °C</td>
                     <td className="num text-right">

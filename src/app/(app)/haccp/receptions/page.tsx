@@ -78,7 +78,7 @@ export default async function ReceptionsPage({
                 </thead>
                 <tbody>
                   {rows.map(({ control: c, by, establishmentName, lines, nonConformLines }) => (
-                    <tr key={c.id} className={c.cancelledAt ? "opacity-50" : undefined}>
+                    <tr key={c.id} className={c.cancelledAt ? "ligne-annulee" : undefined}>
                       <td className="num whitespace-nowrap">
                         <Link href={`/haccp/receptions/${c.id}`} className="hover:text-accent">
                           {fmtDateTime(c.receivedAt)}

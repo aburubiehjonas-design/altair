@@ -158,7 +158,7 @@ export default async function ChecklistsPage({
                     </thead>
                     <tbody>
                       {runs.map(({ run: r, by }) => (
-                        <tr key={r.id} className={r.cancelledAt ? "opacity-50" : undefined}>
+                        <tr key={r.id} className={r.cancelledAt ? "ligne-annulee" : undefined}>
                           <td className="num whitespace-nowrap">
                             <Link href={`/haccp/checklists/resultats/${r.id}`} className="hover:text-accent">
                               {fmtDateTime(r.doneAt)}

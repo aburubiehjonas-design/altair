@@ -79,7 +79,7 @@ export default async function CoolingMethodsPage({
             ) : (
               <ul className="divide-y divide-border">
                 {methods.map(({ method: m, equipmentName }) => (
-                  <li key={m.id} className={`py-3 ${m.archivedAt ? "opacity-60" : ""}`} data-cooling-method={m.name}>
+                  <li key={m.id} className={`py-3 ${m.archivedAt ? "ligne-annulee" : ""}`} data-cooling-method={m.name}>
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <p className="font-medium">
                         {m.name} {m.archivedAt && <Badge>Retirée</Badge>}

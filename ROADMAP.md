@@ -1,5 +1,6 @@
 # Feuille de route
 
+**24/12/2026 (v0.1013)** : HACCP, audit 360°, tour 5 : historiques complets au-delà de 5 000 relevés, rappels anciens toujours visibles, lignes annulées lisibles.
 **24/12/2026 (v0.988)** : appli Planning (Mon espace) : petit téléphone et très grand texte, justificatif de transport annuel, coordonnées vérifiées.
 **24/12/2026 (v0.994)** : cybersécurité, tour 3 : le reste des réglages communs est réservé aux personnes qui gèrent tous les restaurants, et le motif d'annulation d'un accident est chiffré.
 **24/12/2026 (v0.997)** : AltairPDF : pages courtes, affiches et images TIFF acceptées, « Diviser » et « PDF vers image » trois fois plus rapides.
