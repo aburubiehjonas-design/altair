@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
 import { ActionForm } from "@/components/ui/action-form";
+import { OpenedSince, useLoadedAt } from "@/components/ui/opened-since";
 import { Input, Label } from "@/components/ui/primitives";
 import { editDocumentAction } from "./actions";
 import { summaryLink } from "./summary-link";
@@ -21,6 +22,7 @@ interface EditableDocument {
 /** « Modifier » : le formulaire n'est créé qu'à l'ouverture, la page reste légère avec des centaines de documents. */
 export function EditDocument({ d, est }: { d: EditableDocument; est: string }) {
   const [opened, setOpened] = useState(false);
+  const loadedAt = useLoadedAt(d);
   const field = (name: string) => `${name}-${d.id}`;
   return (
     <details className="open:basis-full" onToggle={(e) => e.currentTarget.open && setOpened(true)}>
@@ -32,6 +34,7 @@ export function EditDocument({ d, est }: { d: EditableDocument; est: string }) {
           submit="Enregistrer"
           className="mt-2 rounded-xl border border-border bg-surface p-3"
         >
+          <OpenedSince loadedAt={loadedAt} />
           <div className="grid gap-3 sm:grid-cols-2">
             <div className="sm:col-span-2">
               <Label htmlFor={field("t")} required>
