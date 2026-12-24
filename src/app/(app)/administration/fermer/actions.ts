@@ -17,7 +17,7 @@ const fail = (e: unknown): FormState => {
   if (e instanceof PermissionDeniedError)
     return { status: "error", message: "Seul le propriétaire du compte peut le fermer." };
   console.error("[fermeture de compte]", e);
-  return { status: "error", message: "Erreur technique : rien n'a changé." };
+  return { status: "error", message: "Erreur technique : rien n'a changé. Réessayez dans un instant." };
 };
 
 export async function requestClosureAction(_p: FormState, f: FormData): Promise<FormState> {

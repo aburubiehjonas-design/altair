@@ -20,7 +20,7 @@ export function clockErrorMessage(e: unknown, tag: string): string {
   if (e instanceof ZodError) return [...new Set(e.issues.map((i) => i.message))].slice(0, 3).join(" · ");
   if (e instanceof ClockError || e instanceof PlanningError || e instanceof PermissionDeniedError) return e.message;
   console.error(`[pointeuse:${tag}]`, e);
-  return "Erreur technique : rien n'a été enregistré.";
+  return "Erreur technique : rien n'a été enregistré. Réessayez dans un instant.";
 }
 
 const MAX_SIGNATURE = 82_000;

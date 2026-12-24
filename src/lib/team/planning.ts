@@ -71,7 +71,7 @@ const dayOfMs = memoize((t: number) => new Date(t).toISOString().slice(0, 10));
 export const addDays = (iso: string, n: number) => {
   const t = msOfDay(iso) + n * dayMs;
   // Date abîmée (lien modifié, envoi fabriqué) : refus lisible au lieu de « Invalid time value » (v0.883).
-  if (!Number.isFinite(t)) throw new DomainError("Date invalide.");
+  if (!Number.isFinite(t)) throw new DomainError("Date incomplète : choisissez le jour, le mois et l'année.");
   return dayOfMs(t);
 };
 /** Lundi de la semaine de `iso`. */

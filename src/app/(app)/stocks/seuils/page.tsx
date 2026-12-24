@@ -119,7 +119,9 @@ export default async function SettingsPage({
           {found.length} produit{found.length > 1 ? "s" : ""}
         </CardTitle>
         {!est || !shown.length ? (
-          <EmptyState title="Aucun produit" />
+          <EmptyState title="Aucun produit">
+            Changez de famille ou de recherche. Vos produits apparaissent ici dès qu&apos;ils sont dans Commander.
+          </EmptyState>
         ) : (
           <>
             <SettingsForm

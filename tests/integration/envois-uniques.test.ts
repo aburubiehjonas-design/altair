@@ -120,4 +120,20 @@ describe("une seule exécution par envoi, toutes copies du serveur confondues", 
     await runRetention(new Date(), { hour: 3 });
     expect(await db.select().from(E).where(eq(E.organizationId, A.org.id))).toHaveLength(0);
   });
+
+  it("un lien montré une seule fois n'est pas lisible dans la base, et le second envoi le reçoit quand même", async () => {
+    vi.stubEnv("ALTAIR_ENCRYPTION_KEY", "ab".repeat(32));
+    try {
+      const cle = crypto.randomUUID();
+      const run = vi.fn(async () => ({ status: "success", link: "https://exemple.test/bienvenue#jeton=fictif-123" }));
+      const envoyer = () => withTenant(A.org.id, () => uneSeuleFois(saisie(cle), A.ctx.userId, run));
+      const premier = await envoyer();
+      const [garde] = await db.select().from(schema.envoisUniques).where(eq(schema.envoisUniques.cle, cle));
+      expect(JSON.stringify(garde!.resultat)).not.toContain("jeton");
+      expect(await envoyer()).toEqual(premier);
+      expect(run).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
 });

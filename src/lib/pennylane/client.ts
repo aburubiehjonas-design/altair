@@ -90,7 +90,7 @@ export async function pennylaneGet(
     try {
       res = await fetcher(url, { headers: { Authorization: `Bearer ${token}`, Accept: "application/json" } });
     } catch {
-      throw new PennylaneError("Pennylane injoignable depuis le serveur ALTAIR (réseau).", INJOIGNABLE);
+      throw new PennylaneError("Pennylane ne répond pas : réessayez dans quelques minutes.", INJOIGNABLE);
     }
     if (res.status === 429 && attempt === 0) {
       await wait(Math.min(10, Number(res.headers.get("retry-after")) || 5) * 1000);
@@ -142,13 +142,11 @@ export async function pennylaneWrite(
       ...(body === null ? {} : { body: isForm ? (body as FormData) : JSON.stringify(body) }),
     });
   } catch {
-    throw new PennylaneError(
-      "Pennylane injoignable depuis le serveur ALTAIR (réseau). Vérifiez dans Pennylane avant de recommencer.",
-    );
+    throw new PennylaneError("Pennylane ne répond pas. Vérifiez dans Pennylane avant de recommencer.");
   }
   if (res.status === 403)
     throw new PennylaneError(
-      "Ce jeton Pennylane est en lecture seule pour ce geste. Recréez le token avec les cases de la page Finance › Pennylane d'ALTAIR, puis collez-le dans ALTAIR.",
+      "Ce jeton Pennylane est en lecture seule pour ce geste. Recréez le jeton dans Pennylane avec les cases de la page Finance › Pennylane d'ALTAIR, puis collez-le dans ALTAIR.",
       403,
     );
   if (res.status === 422 || res.status === 400)

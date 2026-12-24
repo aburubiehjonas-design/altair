@@ -196,7 +196,9 @@ export async function saveCashpadAccess(
   if (!keep && !validToken(token))
     throw new CashpadError("Clé API Cashpad invalide : copiez-la en entier, sans espace.");
   if (!encryptionAvailable())
-    throw new CashpadError("Chiffrement indisponible sur le serveur : enregistrement refusé.");
+    throw new CashpadError(
+      "Rien n'a été enregistré : la protection des mots de passe est arrêtée. Prévenez ALTAIR depuis l'aide.",
+    );
   const old = cfgOf(existing);
   // Une faute de frappe ne coupe pas une caisse qui marche (C07-044) : les nouveaux accès sont essayés avant de remplacer.
   if (existing?.secretEnc && existing.status === "connected") {

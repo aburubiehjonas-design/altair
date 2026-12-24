@@ -35,7 +35,7 @@ function fail(e: unknown): FormState {
   if (e instanceof ReservationError || e instanceof GoogleError || e instanceof PermissionDeniedError)
     return { status: "error", message: e.message };
   console.error("[réservations google]", e);
-  return { status: "error", message: "Erreur technique : rien n'a été changé." };
+  return { status: "error", message: "Erreur technique : rien n'a été changé. Réessayez dans un instant." };
 }
 
 /** Ouvrir ou fermer la page de réservation (les autres réglages restent tels quels). */
@@ -197,7 +197,8 @@ function bookingFields(f: FormData) {
     phone = str(f, "phone").trim(),
     email = str(f, "email").trim();
   if (day < todayParis()) throw new ReservationError("Choisissez aujourd'hui ou une date à venir.");
-  if (phone && !normalizePhone(phone)) throw new ReservationError("Numéro de téléphone invalide.");
+  if (phone && !normalizePhone(phone))
+    throw new ReservationError("Numéro de téléphone mal écrit (ex. 06 12 34 56 78).");
   return {
     day,
     time: str(f, "time"),

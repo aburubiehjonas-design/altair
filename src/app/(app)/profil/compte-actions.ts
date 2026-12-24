@@ -13,7 +13,7 @@ import { deliverAfterResponse } from "@/lib/web/mail-after";
 function refused(e: unknown): FormState {
   if (e instanceof AccountError) return { status: "error", message: e.message };
   console.error("[mon-compte]", e);
-  return { status: "error", message: "Erreur technique : rien n'a été modifié." };
+  return { status: "error", message: "Erreur technique : rien n'a été modifié. Réessayez dans un instant." };
 }
 
 export async function renameAccountAction(_p: FormState, f: FormData): Promise<FormState> {

@@ -14,7 +14,7 @@ function fail(e: unknown): PmsFormState {
   if (e instanceof ZodError) return { status: "error", message: e.issues[0]?.message ?? "Saisie invalide." };
   if (e instanceof HaccpError || e instanceof PermissionDeniedError) return { status: "error", message: e.message };
   console.error("[haccp pms]", e);
-  return { status: "error", message: "Erreur technique : rien n'a été enregistré." };
+  return { status: "error", message: "Erreur technique : rien n'a été enregistré. Réessayez dans un instant." };
 }
 
 /** Réglages du plan : responsable, activité, eau, déchets. */

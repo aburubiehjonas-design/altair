@@ -253,13 +253,13 @@ const qty = z
   .string()
   .trim()
   .transform((v) => v.replace(",", "."))
-  .refine((v) => /^\d{1,13}(\.\d{1,4})?$/.test(v), "Quantité invalide");
+  .refine((v) => /^\d{1,13}(\.\d{1,4})?$/.test(v), "Quantité illisible (ex. 2,5).");
 export const applyImportSchema = z.object({
   establishmentId: z.string().uuid("Établissement obligatoire"),
   countDate: z
     .string()
-    .regex(/^\d{4}-\d{2}-\d{2}$/, "Date invalide")
-    .refine(isCalendarDay, "Date invalide"),
+    .regex(/^\d{4}-\d{2}-\d{2}$/, "Date incomplète : choisissez le jour, le mois et l'année.")
+    .refine(isCalendarDay, "Date incomplète : choisissez le jour, le mois et l'année."),
   fileName: z.string().trim().max(200).default(""),
   lines: z
     .array(

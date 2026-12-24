@@ -8,12 +8,12 @@ import { getRequest } from "@/lib/services/platform/platform-feedback";
 import { moduleLabel } from "@/lib/feedback/module";
 import { FEEDBACK_STATUSES } from "@/lib/feedback/rules";
 import { ActionForm } from "@/components/ui/action-form";
-import { Alert, Card, CardTitle, Label, Select } from "@/components/ui/primitives";
+import { Alert, Card, CardTitle, Label, Select, buttonClass } from "@/components/ui/primitives";
 import { Img } from "@/components/ui/img";
 import { platformMetadata } from "@/app/(app)/plateforme/metadata";
 import { textareaClass } from "@/components/feedback/textarea";
 import { KindBadge, StatusBadge, Thread } from "@/components/feedback/thread";
-import { answerRequestAction } from "../actions";
+import { answerRequestAction, closeWithoutAnswerAction } from "../actions";
 import { dateTimeFr } from "../../tabs";
 
 export const generateMetadata = platformMetadata("Demande · Administration ALTAIR");
@@ -27,6 +27,12 @@ export default async function RequestPage({ params }: { params: Promise<{ id: st
     if (e instanceof PlatformActionError) notFound();
     throw e;
   });
+  const last = r.thread.at(-1);
+  const seenMessage = last?.id ?? "";
+  // « Merci » du restaurant : à classer sans lui envoyer de message (C14-053). Une première demande attend toujours une réponse.
+  const canClose = last?.kind === "commentaire" && r.replied;
+  // L'arrivée d'un message du restaurant ne remet pas le formulaire à zéro : la réponse en cours d'écriture reste (C14-054).
+  const answers = r.thread.filter((m) => m.kind !== "commentaire").length;
   const context: [string, React.ReactNode][] = [
     [
       "Client",
@@ -93,14 +99,22 @@ export default async function RequestPage({ params }: { params: Promise<{ id: st
                 <Alert tone="warning" title="L'auteur n'a plus accès à ce restaurant : il ne sera pas prévenu." />
               </div>
             )}
+            {r.organizationSuspended && (
+              <div className="mb-3">
+                <Alert
+                  tone="warning"
+                  title="Client suspendu : il lira la réponse à sa réactivation, aucun e-mail ne part d'ici là."
+                />
+              </div>
+            )}
             {/* `key` : après l'envoi, le statut affiché repart de celui enregistré. */}
             <ActionForm
-              key={`${r.status}-${r.thread.length}`}
+              key={`${r.status}-${answers}`}
               action={answerRequestAction}
               uneFois
               submit="Envoyer et prévenir"
               pending="Envoi…"
-              hidden={{ id: r.id, seenStatus: r.status }}
+              hidden={{ id: r.id, seenStatus: r.status, seenMessage }}
             >
               <div>
                 <Label htmlFor="rq-status">Statut</Label>
@@ -124,6 +138,21 @@ export default async function RequestPage({ params }: { params: Promise<{ id: st
                 />
               </div>
             </ActionForm>
+            {canClose && (
+              <div className="mt-4 border-t border-border pt-4">
+                <p className="mb-2 text-sm text-muted">
+                  Son dernier message n&apos;attend rien, un « merci » par exemple ? Le restaurant ne recevra rien.
+                </p>
+                <ActionForm
+                  action={closeWithoutAnswerAction}
+                  uneFois
+                  submit="Classer sans répondre"
+                  pending="Classement…"
+                  buttonClass={buttonClass("secondary")}
+                  hidden={{ id: r.id, seenMessage }}
+                />
+              </div>
+            )}
           </Card>
         </div>
         <Card className="self-start">

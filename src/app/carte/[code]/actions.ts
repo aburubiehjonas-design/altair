@@ -17,7 +17,7 @@ async function run(f: FormData, fn: typeof stampCard | typeof redeemCard, ok: st
   } catch (e) {
     if (e instanceof LoyaltyError || e instanceof PermissionDeniedError) return { status: "error", message: e.message };
     console.error("[carte]", e);
-    return { status: "error", message: "Erreur technique : rien n'a été enregistré." };
+    return { status: "error", message: "Erreur technique : rien n'a été enregistré. Réessayez dans un instant." };
   }
   revalidatePath(`/carte/${code}`);
   return { status: "success", message: ok };

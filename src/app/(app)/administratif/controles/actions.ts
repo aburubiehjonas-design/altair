@@ -28,7 +28,7 @@ function fail(e: unknown): { status: "error"; message: string } {
   if (e instanceof ZodError) return { status: "error", message: e.issues[0]?.message ?? "Saisie invalide." };
   if (e instanceof DomainError || e instanceof PermissionDeniedError) return { status: "error", message: e.message };
   console.error("[administratif contrôles]", e);
-  return { status: "error", message: "Erreur technique : rien n'a été enregistré." };
+  return { status: "error", message: "Erreur technique : rien n'a été enregistré. Réessayez dans un instant." };
 }
 
 /** Donne l'accès au dossier : QR code et lien montrés une seule fois, ou envoi par e-mail au contrôleur (bouton cliqué). */

@@ -260,7 +260,9 @@ describe("Indicateurs de ventes enrichis (FIN-SALES-002 à 005)", () => {
   it("remises : couverture partielle (lignes v1) → fiabilité faible et total sous-estimé", () => {
     const r = runWith([v2({ discountTtc: "1.00", compTtc: "0.00" }), line({})]);
     expect(r.discountsTtc).toMatchObject({ value: "1.00", reliability: "low" });
-    expect(r.discountsTtc.warnings.join(" ")).toMatch(/1 ligne \(format v1 ou colonne absente\).*sous-estimé/);
+    expect(r.discountsTtc.warnings.join(" ")).toMatch(
+      /1 ligne sans la colonne « remise_ttc » dans le fichier importé.*sous-estimé/,
+    );
     expect(r.discountRatePct.reliability).toBe("low");
   });
 

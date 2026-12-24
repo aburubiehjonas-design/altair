@@ -178,7 +178,7 @@ async function changeLoginUnscoped(
   const u = await loadUser(userId, dbx);
   await requireCurrentPassword(u, input.current, dbx);
   const email = input.email.trim().toLowerCase();
-  if (!estAdresseMail(email)) throw new AccountError("Adresse e-mail invalide.");
+  if (!estAdresseMail(email)) throw new AccountError("Adresse e-mail incomplète ou mal écrite (ex. nom@exemple.fr).");
   const username = input.username.trim().toLowerCase();
   if (username && !USERNAME_RE.test(username))
     throw new AccountError(

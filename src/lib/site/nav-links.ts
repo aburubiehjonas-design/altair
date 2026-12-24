@@ -46,6 +46,7 @@ export const GUIDE_LINKS: NavLink[] = [
 
 export const PAGES = {
   ecosysteme: { href: "/decouvrir/ecosysteme", label: "Écosystème", hint: "Tous les modules, et ceux qui arrivent" },
+  ialtair: { href: "/decouvrir/ia-ltair", label: "IA.LTAIR", hint: "Posez une question à votre restaurant" },
   metiers: { href: "/decouvrir/metiers", label: "Solutions par métier", hint: "Du plongeur au directeur général" },
   groupes: {
     href: "/decouvrir/groupes",

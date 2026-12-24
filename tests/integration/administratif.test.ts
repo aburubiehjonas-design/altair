@@ -316,7 +316,7 @@ describe("dossier et accès du contrôleur", () => {
 
   it("e-mail : refusé sans boîte d'envoi (aucun accès créé), mis en file avec, à l'adresse écrite", async () => {
     const before = (await listAdminShares(A.ctx, est)).length;
-    await expect(share({ email: "pas-une-adresse" })).rejects.toThrow(/e-mail invalide/);
+    await expect(share({ email: "pas-une-adresse" })).rejects.toThrow(/e-mail incomplète ou mal écrite/);
     await expect(share({ email: "controleur@exemple.test" })).rejects.toThrow(/boîte d'envoi/);
     expect((await listAdminShares(A.ctx, est)).length).toBe(before);
     await saveMailSettings(

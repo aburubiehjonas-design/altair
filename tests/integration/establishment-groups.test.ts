@@ -26,7 +26,7 @@ import { deleteEstablishment } from "@/lib/services/account/establishment-deleti
 import { deleteCompany } from "@/lib/services/account/company-deletion";
 import { eraseOrganization } from "@/lib/services/platform/platform-admin";
 import { withTenant } from "@/lib/db/tenant";
-import { makeTenant, markArchivesTaken, resetTestDatabase } from "./helpers";
+import { connectPlatformMailbox, makeTenant, markArchivesTaken, resetTestDatabase } from "./helpers";
 
 const META = { ip: "203.0.113.20", demande: "Propriétaire, e-mail du 18/12" };
 let A: Awaited<ReturnType<typeof makeTenant>>; // ALTAIR (super-administrateur)
@@ -408,5 +408,49 @@ describe("un client efface ce que le groupe ouvrait (C14-050, C14-051)", () => {
     );
     const g = (await listEstablishmentGroups(A.userId)).find((x) => x.id === groupId)!;
     expect(g).toMatchObject({ establishments: [], managers: [] });
+  });
+});
+
+describe("invitation d'un gérant (C14-057, C14-058)", () => {
+  let S: Awaited<ReturnType<typeof makeTenant>>, V: Awaited<ReturnType<typeof makeTenant>>;
+  let s1: string, v1: string, groupId: string;
+  const mails = () => db.select().from(schema.emailOutbox).where(eq(schema.emailOutbox.kind, "invitation"));
+
+  beforeAll(async () => {
+    await connectPlatformMailbox(A.org.id);
+    S = await makeTenant("Abri");
+    V = await makeTenant("Zinc");
+    const cs = await createCompany(S.ctx, { legalName: "Abri SAS" });
+    s1 = (await createEstablishment(S.ctx, { companyId: cs.id, name: "Abri" })).id;
+    const cv = await createCompany(V.ctx, { legalName: "Zinc SAS" });
+    v1 = (await createEstablishment(V.ctx, { companyId: cv.id, name: "Zinc" })).id;
+    // « Abri » vient en premier dans l'ordre alphabétique, mais ses e-mails ne partent plus.
+    await db.update(schema.organizations).set({ suspendedAt: new Date() }).where(eq(schema.organizations.id, S.org.id));
+    groupId = (await createEstablishmentGroup(A.userId, "Groupe des bars", META)).id;
+  });
+
+  it("part par un client ouvert ; aucun e-mail annoncé quand tous sont suspendus", async () => {
+    await setGroupEstablishments(A.userId, groupId, [s1], META);
+    const seul = await addGroupManager(A.userId, groupId, { name: "Gérant seul", email: "seul@exemple.test" }, META);
+    expect(seul).toMatchObject({ emailed: false, token: expect.any(String) });
+    expect(await mails()).toEqual([]);
+    await setGroupEstablishments(A.userId, groupId, [s1, v1], META);
+    const r = await addGroupManager(A.userId, groupId, { name: "Gérante", email: "gerante@exemple.test" }, META);
+    expect(r).toMatchObject({ emailed: true, organizationId: V.org.id });
+    expect((await mails()).map((m) => m.organizationId)).toEqual([V.org.id]);
+  });
+
+  it("gérant ajouté par erreur puis retiré : son lien ne permet plus d'ouvrir le compte", async () => {
+    const add = (email: string) => addGroupManager(A.userId, groupId, { name: "Erreur", email }, META);
+    const idOf = async (email: string) =>
+      (await db.select().from(schema.users).where(eq(schema.users.email, email)))[0]!.id;
+    const r = await add("erreur@exemple.test");
+    expect(await inviteLinkStatus(r.token!)).toMatchObject({ status: "ok" });
+    await removeGroupManager(A.userId, groupId, await idOf("erreur@exemple.test"), META);
+    expect((await inviteLinkStatus(r.token!)).status).not.toBe("ok");
+    // Même règle quand le groupe entier est supprimé.
+    const other = await add("autre@exemple.test");
+    await deleteEstablishmentGroup(A.userId, groupId, META);
+    expect((await inviteLinkStatus(other.token!)).status).not.toBe("ok");
   });
 });

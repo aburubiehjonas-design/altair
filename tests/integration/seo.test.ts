@@ -57,7 +57,7 @@ describe("référencement", () => {
     await expect(saveSeoProfile({ ...A.ctx, role: "viewer" }, profile())).rejects.toThrow(PermissionDeniedError);
     await expect(saveSeoProfile(B.ctx, profile())).rejects.toThrow(PermissionDeniedError);
     await expect(saveSeoProfile(A.ctx, profile({ website: "http://pas-securise.fr" }))).rejects.toThrow(/https/);
-    await expect(saveSeoProfile(A.ctx, profile({ phone: "abc" }))).rejects.toThrow(/Téléphone/);
+    await expect(saveSeoProfile(A.ctx, profile({ phone: "abc" }))).rejects.toThrow(/téléphone/);
     await saveSeoProfile(A.ctx, profile());
     const g = await getSeo(A.ctx, est, TODAY, ORIGIN);
     expect(g.profile).toMatchObject({ phone: "+33123456789", cuisines: ["française", "bistronomique"] });

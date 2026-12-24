@@ -151,7 +151,8 @@ async function helpTarget(dbx: DB, userId: string) {
   if (!z.string().uuid().safeParse(userId).success)
     throw new PlatformActionError("Compte introuvable.", { code: "introuvable" });
   const u = schema.users,
-    m = schema.memberships;
+    m = schema.memberships,
+    o = schema.organizations;
   const [row] = await dbx
     .select({
       id: u.id,
@@ -163,7 +164,9 @@ async function helpTarget(dbx: DB, userId: string) {
     })
     .from(u)
     .innerJoin(m, eq(m.userId, u.id))
-    .where(eq(u.id, userId))
+    .innerJoin(o, eq(o.id, m.organizationId))
+    // Un client supprimé garde ses rattachements : le geste s'écrivait à son journal, pas à celui du restaurant ouvert (C14-055).
+    .where(and(eq(u.id, userId), isNull(o.deletedAt), eq(o.isDemo, false)))
     .orderBy(m.createdAt)
     .limit(1);
   if (!row) throw new PlatformActionError("Compte introuvable.", { code: "introuvable" });

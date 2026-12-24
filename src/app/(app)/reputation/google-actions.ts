@@ -32,7 +32,7 @@ function fail(e: unknown): FormState {
   )
     return { status: "error", message: e.message };
   console.error("[google]", e instanceof Error ? e.name : "erreur");
-  return { status: "error", message: "Erreur technique : rien n'a été modifié." };
+  return { status: "error", message: "Erreur technique : rien n'a été modifié. Réessayez dans un instant." };
 }
 const refresh = () => revalidatePath("/reputation", "layout");
 
