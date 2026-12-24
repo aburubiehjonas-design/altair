@@ -644,6 +644,7 @@ export async function replyToOldReviews(
             ? `Mot interdit (« ${[...out.words].slice(0, 5).join(" », « ")} ») ou avis à relire. Rien n'a été publié pour ces avis.`
             : "Avis sensibles, dans une autre langue ou réponse à corriger : rien n'a été publié pour ces avis (filtre « À répondre »).",
           href: "/reputation",
+          establishmentId: e.id,
         },
       );
     }
@@ -1111,6 +1112,7 @@ async function pauseFor(dbx: DB, row: typeof A.$inferSelect, reason: string) {
         title: "Publication automatique des avis en pause",
         body: reason,
         href: "/reputation/reponses",
+        establishmentId: row.establishmentId,
       },
     );
     await writeAudit(tx, {
@@ -1382,6 +1384,7 @@ async function publishOne(
         {
           kind: "avis_alerte",
           title: "Échec de publication d'une réponse sur Google",
+          establishmentId: p.establishmentId,
           body: safeError(e),
           href: `/reputation/${p.reviewId}`,
         },

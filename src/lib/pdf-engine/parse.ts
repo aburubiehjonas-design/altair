@@ -94,24 +94,44 @@ export const hasActiveContent = (a: ActiveContent) =>
 /** Tirets longs, courts ou moins typographique, posés par les claviers de téléphone, ramenés au tiret simple. */
 export const plainDashes = (s: string) => s.replace(/[\u2010-\u2015\u2212]/g, "-");
 
+/** Nombre d'un réglage (virgule ou point) ; vide : la valeur d'origine ; illisible ou hors limites : null. Règle pure. */
+export function parseSetting(
+  v: string | undefined,
+  d: number,
+  min: number,
+  max: number,
+  whole: boolean,
+): number | null {
+  const src = (v ?? "").trim().replace(",", ".");
+  if (!src) return d;
+  const n = /^\d+(\.\d+)?$/.test(src) ? Number(src) : NaN;
+  return n >= min && n <= max && (!whole || Number.isInteger(n)) ? n : null;
+}
+
 /**
  * Plages de pages saisies par l'utilisateur (« 1-3, 5, 8-fin ») en numéros 1..total, dans l'ordre donné.
- * Rend une erreur lisible si une page n'existe pas.
+ * Aussi « 1 3 5 », « 4- » (jusqu'à la fin), « paires » et « impaires ». Rend une erreur lisible si une page n'existe pas.
  */
 export function parsePageRanges(input: string, total: number): { pages: number[] } | { error: string } {
   const src = plainDashes(input).trim().toLowerCase();
   if (!src) return { pages: Array.from({ length: total }, (_, i) => i + 1) };
   const pages: number[] = [];
-  for (const raw of src.split(/[,;]/)) {
-    const part = raw.trim().replace(/\s+/g, "");
-    if (!part) continue;
+  // Les espaces autour d'un tiret ne coupent pas une plage ; les autres séparent, comme une virgule.
+  for (const raw of src.replace(/\s*-\s*/g, "-").split(/[,;\s]+/)) {
+    if (!raw) continue;
+    const parity = /^(im)?paire?s?$/.exec(raw);
+    if (parity) {
+      for (let p = parity[1] ? 1 : 2; p <= total; p += 2) pages.push(p);
+      continue;
+    }
+    const part = raw.replace(/^(\d+)-$/, "$1-fin");
     const m = part.match(/^(\d+|fin|z)(?:-(\d+|fin|z))?$/);
-    if (!m) return { error: `« ${raw.trim()} » n'est pas une page ou une plage (exemple : 1-3, 5, 8-fin).` };
+    if (!m) return { error: `« ${raw} » n'est pas une page ou une plage (exemple : 1-3, 5, 8-fin).` };
     const num = (v: string) => (v === "fin" || v === "z" ? total : Number(v));
     const a = num(m[1]!);
     const b = m[2] ? num(m[2]) : a;
     if (a < 1 || b < 1 || a > total || b > total)
-      return { error: `Le document a ${total} page${total > 1 ? "s" : ""} : « ${raw.trim()} » n'existe pas.` };
+      return { error: `Le document a ${total} page${total > 1 ? "s" : ""} : « ${raw} » n'existe pas.` };
     const step = a <= b ? 1 : -1;
     for (let p = a; step > 0 ? p <= b : p >= b; p += step) pages.push(p);
   }

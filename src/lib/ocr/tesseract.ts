@@ -128,10 +128,11 @@ async function ocrNow(bytes: Uint8Array, mime: OcrMime): Promise<string> {
     if (/[a-z]{3}.*\d/i.test(text)) return text;
     // PDF scanné : pages en images (2 400 pixels pour le grand côté, soit ~200 dpi pour un A4), puis OCR. Taille bornée
     // quelle que soit la page déclarée par le PDF (une page de 5 m de côté à 200 dpi = 40 000 × 40 000 pixels).
+    // TIFF et non PNG : Poppler compresse le PNG au maximum, jusqu'à 16 s par page scannée.
     await run("pdftoppm", [
       "-scale-to",
       "2400",
-      "-png",
+      "-tiff",
       "-f",
       "1",
       "-l",
@@ -139,7 +140,7 @@ async function ocrNow(bytes: Uint8Array, mime: OcrMime): Promise<string> {
       src,
       join(dir, "page"),
     ]);
-    const pages = (await readdir(dir)).filter((f) => f.startsWith("page") && f.endsWith(".png")).sort();
+    const pages = (await readdir(dir)).filter((f) => f.startsWith("page") && f.endsWith(".tif")).sort();
     let out = "";
     for (const p of pages) out += `${await tesseract(join(dir, p))}\n`;
     return out;

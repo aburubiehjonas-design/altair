@@ -75,10 +75,11 @@ import {
 } from "./helpers";
 import { caviarder, parseBbox } from "./redact";
 import { inspectPdf, passwordArgs, type PdfInspection } from "./inspect";
-import { OCR_MAX_PAGES_PER_JOB, RENDER_MAX_PAGES, TARGET_SIZE_MAX_ATTEMPTS, frBytes } from "./limits";
-import { hasActiveContent, parsePageRanges, plainDashes, splitPages } from "./parse";
+import { IMAGE_MAX_PIXELS, OCR_MAX_PAGES_PER_JOB, RENDER_MAX_PAGES, TARGET_SIZE_MAX_ATTEMPTS, frBytes } from "./limits";
+import { rasterRgba, renderPage, withDpi } from "./page-raster";
+import { hasActiveContent, parsePageRanges, parseSetting, plainDashes, splitPages } from "./parse";
 import { prepareFile, preparePdf, requirePdfPermission, type InputFile, type PreparedPdf } from "./prepare";
-import { checkImage, checkPdf, listFiles, pageInk, qcVerdict, samplePages, type QcCheck } from "./qc";
+import { checkImage, checkPdf, listFiles, pageInk, qcVerdict, type QcCheck } from "./qc";
 import { verifySignatures, type SignatureReport } from "./signatures";
 import { lineDiff, type DiffLine } from "./diff";
 import { OFFICE_RUNNERS } from "./office";
@@ -88,9 +89,14 @@ import { sniffFormat, type RealFormat } from "./sniff";
 import { removeLines } from "./text-remove";
 
 const optBool = (o: Opts, k: string, d: boolean) => (o[k] === undefined ? d : o[k] === "1" || o[k] === "true");
-const optNum = (o: Opts, k: string, d: number, min: number, max: number) => {
-  const n = Number(o[k]);
-  return Number.isFinite(n) ? Math.min(max, Math.max(min, Math.round(n))) : d;
+/** Réglage chiffré : un nombre refusé est dit, jamais remplacé en silence par un autre. */
+const optNum = (o: Opts, k: string, d: number, min: number, max: number, label: string, whole = true) => {
+  const r = parseSetting(o[k], d, min, max, whole);
+  if (r === null)
+    throw new PdfEngineError(
+      `${label} : indiquez un nombre${whole ? " entier" : ""} entre ${String(min).replace(".", ",")} et ${max}.`,
+    );
+  return r;
 };
 
 function pagesOrThrow(input: string | undefined, total: number, emptyMeansAll = true): number[] {
@@ -100,14 +106,8 @@ function pagesOrThrow(input: string | undefined, total: number, emptyMeansAll = 
   return r.pages;
 }
 
-async function inkOf(dir: string, p: PreparedPdf): Promise<(number | null)[]> {
-  // Encre de chaque page de la source (rendu 24 ppp) : sert à repérer une page devenue blanche par erreur.
-  const pages = samplePages(p.info.pages, 400);
-  const ink = await pageInk(dir, p.path, pages);
-  const all: (number | null)[] = Array(p.info.pages).fill(null);
-  pages.forEach((pg, i) => (all[pg - 1] = ink[i]!));
-  return all;
-}
+/** Encre des pages de la source, mesurée par le contrôle seulement pour les pages sorties blanches. */
+const inkOf = (dir: string, p: PreparedPdf) => (pages: number[]) => pageInk(dir, p.path, pages);
 
 function zipOut(dir: string, files: { name: string; data: Uint8Array }[], name: string): Promise<Produced> {
   const used = new Set<string>();
@@ -197,7 +197,7 @@ async function diviser(dir: string, inputs: InputFile[], o: Opts): Promise<ToolR
   const p = await preparePdf(dir, 0, inputs[0]!);
   requirePdfPermission(p, "assemble");
   if (o.decoupe === "plages") return diviserPlages(dir, p, o.plages ?? "");
-  const size = optNum(o, "taille", 1, 1, 1000);
+  const size = optNum(o, "taille", 1, 1, 1000, "Pages par fichier");
   if (p.info.pages <= size)
     throw new PdfEngineError(`Le document n'a que ${pluriel(p.info.pages, "page")} : rien à diviser.`);
   await qpdfOk(dir, [p.path, `--split-pages=${size}`, join(dir, "part-%d.pdf")], "Découpe");
@@ -261,7 +261,7 @@ async function reorder(dir: string, p: PreparedPdf, pages: number[], name: strin
   const out = join(dir, "pages.pdf");
   await qpdfOk(dir, [p.path, "--pages", ".", pages.join(","), "--", out], "Pages");
   return {
-    outputs: [await pdfOut(dir, out, name, p, { pages: pages.length, pageMap: pages, sourceInk: await inkOf(dir, p) })],
+    outputs: [await pdfOut(dir, out, name, p, { pages: pages.length, pageMap: pages, sourceInk: inkOf(dir, p) })],
     notes: [note],
     engines: ["qpdf"],
   };
@@ -305,7 +305,7 @@ async function pivoter(dir: string, inputs: InputFile[], o: Opts): Promise<ToolR
   const p = await preparePdf(dir, 0, inputs[0]!);
   requirePdfPermission(p, "assemble");
   const angle = ["90", "180", "270"].includes(o.angle ?? "") ? o.angle! : "90";
-  const pages = pagesOrThrow(o.pages, p.info.pages);
+  const pages = [...new Set(pagesOrThrow(o.pages, p.info.pages))];
   const out = join(dir, "pivot.pdf");
   await qpdfOk(dir, [p.path, `--rotate=+${angle}:${pages.join(",")}`, out], "Rotation");
   return {
@@ -375,7 +375,7 @@ async function filigrane(dir: string, inputs: InputFile[], o: Opts): Promise<Too
   const p = await preparePdf(dir, 0, inputs[0]!);
   requirePdfPermission(p, "modify");
   const text = (o.texte ?? "COPIE").trim().slice(0, 60) || "COPIE";
-  const opacity = optNum(o, "opacite", 15, 5, 60) / 100;
+  const opacity = optNum(o, "opacite", 15, 5, 60, "Opacité") / 100;
   const out = await withPdfLib(dir, p, async (doc) => {
     const font = await doc.embedFont(StandardFonts.HelveticaBold);
     try {
@@ -746,7 +746,7 @@ export async function previewTextEdits(
 async function recadrer(dir: string, inputs: InputFile[], o: Opts): Promise<ToolRun> {
   const p = await preparePdf(dir, 0, inputs[0]!);
   requirePdfPermission(p, "modify");
-  const mm = optNum(o, "marge", 10, 1, 80);
+  const mm = optNum(o, "marge", 10, 1, 80, "Marge à rogner", false);
   const pts = (mm * 72) / 25.4;
   const pages = new Set(pagesOrThrow(o.pages, p.info.pages));
   const out = await withPdfLib(dir, p, (doc) => {
@@ -761,7 +761,7 @@ async function recadrer(dir: string, inputs: InputFile[], o: Opts): Promise<Tool
   return {
     outputs: [await pdfOut(dir, out, `${stem(p.name)}-recadre.pdf`, p, { pages: p.info.pages, minRetention: 0.6 })],
     notes: [
-      `${mm} mm rognés de chaque côté sur ${pluriel(pages.size, "page")}. Le contenu hors cadre reste dans le fichier (masqué) : pour l'effacer vraiment, passez par « PDF vers images » puis « Images vers PDF ».`,
+      `${String(mm).replace(".", ",")} mm rognés de chaque côté sur ${pluriel(pages.size, "page")}. Le contenu hors cadre reste dans le fichier (masqué) : pour l'effacer vraiment, passez par « PDF vers images » puis « Images vers PDF ».`,
     ],
     engines: ["pdf-lib"],
   };
@@ -818,38 +818,34 @@ async function pdfVersImage(dir: string, inputs: InputFile[], o: Opts): Promise<
   const pages = pagesOrThrow(o.pages, p.info.pages);
   if (pages.length > RENDER_MAX_PAGES)
     throw new PdfEngineError(`${pages.length} pages demandées, ${RENDER_MAX_PAGES} au plus en une fois.`);
-  const flag =
-    format === "jpeg"
-      ? ["-jpeg", "-jpegopt", "quality=90"]
-      : format === "tiff"
-        ? ["-tiff", "-tiffcompression", "lzw"]
-        : ["-png"];
-  const { loadImage, createCanvas } =
-    format === "webp" ? await import("@napi-rs/canvas") : { loadImage: null, createCanvas: null };
   const wanted = [...new Set(pages)];
+  const canvas = format === "webp" || format === "png" ? await import("@napi-rs/canvas") : null;
+  /** PNG et WebP : compressés par le canevas, dix fois plus vite que par Poppler. */
+  const drawn = async (pg: number, path: string) => {
+    const img = await renderPage(dir, p.viewPath, pg, Number(dpi), false);
+    if (!img) throw new PdfEngineError(`La page ${pg} n'a pas pu être rendue.`);
+    if (img.width * img.height > IMAGE_MAX_PIXELS)
+      throw new PdfEngineError(`La page ${pg} est trop grande pour être convertie : baissez la résolution.`);
+    const c = canvas!.createCanvas(img.width, img.height);
+    c.getContext("2d").putImageData(new canvas!.ImageData(rasterRgba(img), img.width, img.height), 0, 0);
+    await writeFile(path, format === "png" ? withDpi(await c.encode("png"), Number(dpi)) : await c.encode("webp", 88));
+  };
+  const flag = format === "jpeg" ? ["-jpeg", "-jpegopt", "quality=90"] : ["-tiff", "-tiffcompression", "lzw"];
+  const ext = format === "jpeg" ? "jpg" : format === "tiff" ? "tif" : format;
   const convert = async (pg: number, i: number): Promise<Produced> => {
     reportStep(`Page ${i + 1} sur ${wanted.length}`);
     const prefix = join(dir, `rendu-${pg}`);
-    const r = await runEngine(
-      "pdftoppm",
-      ["-q", "-r", dpi, ...flag, "-f", String(pg), "-l", String(pg), "-singlefile", p.viewPath, prefix],
-      { cwd: dir },
-    );
-    const ext = format === "jpeg" ? "jpg" : format === "tiff" ? "tif" : "png";
-    let path = `${prefix}.${ext}`;
-    if (r.code !== 0) throw new PdfEngineError(`La page ${pg} n'a pas pu être rendue.`);
-    if (format === "webp" && loadImage && createCanvas) {
-      const img = await loadImageSafe(await readFile(path)).catch(() => {
-        throw new PdfEngineError(`La page ${pg} est trop grande pour être convertie : baissez la résolution.`);
-      });
-      const c = createCanvas(img.width, img.height);
-      c.getContext("2d").drawImage(img, 0, 0);
-      path = `${prefix}.webp`;
-      await writeFile(path, await c.encode("webp", 88));
+    const path = `${prefix}.${ext}`;
+    if (canvas) await drawn(pg, path);
+    else {
+      const n = String(pg);
+      const args = ["-q", "-r", dpi, ...flag, "-f", n, "-l", n, "-singlefile", p.viewPath, prefix];
+      const r = await runEngine("pdftoppm", args, { cwd: dir });
+      if (r.code !== 0) throw new PdfEngineError(`La page ${pg} n'a pas pu être rendue.`);
     }
     const fmt: RealFormat = format;
     return {
-      name: `${stem(p.name)}-p${pg}.${format === "jpeg" ? "jpg" : format === "tiff" ? "tif" : format}`,
+      name: `${stem(p.name)}-p${pg}.${ext}`,
       path,
       mime: format === "jpeg" ? "image/jpeg" : `image/${format}`,
       checks: await checkImage(path, { format: fmt }),
@@ -859,7 +855,7 @@ async function pdfVersImage(dir: string, inputs: InputFile[], o: Opts): Promise<
   const outputs = await mapLanes(wanted, convert, dpi === "300" ? 1 : 3);
   return {
     outputs: await withZip(dir, outputs, `${stem(p.name)}-images.zip`),
-    notes: [`${pluriel(pages.length, "page")} en ${format.toUpperCase()} à ${dpi} ppp.`],
+    notes: [`${pluriel(wanted.length, "page")} en ${format.toUpperCase()} à ${dpi} ppp.`],
     engines: ["Poppler"],
   };
 }
@@ -1115,7 +1111,7 @@ async function ocrPdf(dir: string, inputs: InputFile[], o: Opts): Promise<ToolRu
   });
   const res = await pdfOut(dir, out, `${stem(p.name)}-cherchable.pdf`, p, {
     pages: p.info.pages,
-    sourceInk: await inkOf(dir, p),
+    sourceInk: inkOf(dir, p),
   });
   const after = await runEngine("pdftotext", ["-q", "-enc", "UTF-8", out, "-"], {
     cwd: dir,
@@ -1563,7 +1559,7 @@ async function compressOne(
     engines.push("Ghostscript");
     if ((await stat(g)).size < (await stat(path)).size) path = g;
   } else if (level === "cible") {
-    const target = optNum(o, "cible", 2, 1, 100) * 1024 * 1024;
+    const target = Math.round(optNum(o, "cible", 2, 0.1, 100, "Taille cible", false) * 1024 * 1024);
     const ladder = [200, 150, 110, 72].slice(0, TARGET_SIZE_MAX_ATTEMPTS - 1);
     if ((await stat(path)).size > target) {
       engines.push("Ghostscript");
@@ -1584,7 +1580,7 @@ async function compressOne(
     };
   const res = await pdfOut(dir, path, `${stem(p.name)}-compresse.pdf`, p, {
     pages: p.info.pages,
-    sourceInk: await inkOf(dir, p),
+    sourceInk: inkOf(dir, p),
   });
   res.checks.unshift({
     label: "Poids",
@@ -1592,7 +1588,7 @@ async function compressOne(
     detail: `${frBytes(before)} → ${frBytes(after)} (−${Math.round((1 - after / before) * 100)} %)`,
   });
   if (level === "cible") {
-    const target = optNum(o, "cible", 2, 1, 100) * 1024 * 1024;
+    const target = Math.round(optNum(o, "cible", 2, 0.1, 100, "Taille cible", false) * 1024 * 1024);
     if (after > target)
       res.checks.push({
         label: "Taille cible",

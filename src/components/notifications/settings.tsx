@@ -1,5 +1,5 @@
 import Link from "next/link";
-import type { AccessContext } from "@/lib/auth/permissions";
+import { hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { getPreferences } from "@/lib/services/core/notification-center";
 import { CHANNELS, topicShown } from "@/lib/notify/catalog";
 import { NIGHT_FROM, NIGHT_PREF, NIGHT_TO } from "@/lib/notify/priority";
@@ -32,7 +32,13 @@ export async function NotificationSettings({
   const p = await getPreferences(ctx);
   // RG-06 (audit Réglages, 16/12/2026) : sujets des modules ouverts seulement ; SMS caché tant qu'aucun envoi réel n'existe.
   const topics = p.categories.filter(
-    (c) => topicShown(c, (slug) => moduleVisible(slug, view)) && (!only || only.includes(c.code)),
+    (c) =>
+      topicShown(
+        c,
+        (slug) => moduleVisible(slug, view),
+        (perm) => hasPermission(ctx, perm),
+      ) &&
+      (!only || only.includes(c.code)),
   );
   const channels = CHANNELS.filter((c) => c.code !== "sms" || p.sms.real);
   const cols =

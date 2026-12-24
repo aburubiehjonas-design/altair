@@ -35,7 +35,7 @@ import {
   type ReservationStatus,
 } from "@/lib/reservations/rules";
 import { relocationTables, tableState, walkInEnd } from "@/lib/reservations/live";
-import { writeAudit } from "@/lib/services/core/audit";
+import { maskPersonalData, writeAudit } from "@/lib/services/core/audit";
 import { offerFreedPlace } from "@/lib/services/reservations/waitlist-offer";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { DomainError } from "@/lib/errors";
@@ -412,6 +412,12 @@ function servicesForDay(services: ServiceRow[], exceptions: ExceptionRow[], day:
     });
 }
 
+/**
+ * Réservation rendue à l'équipe : le jeton du lien « gérer ma réservation » permet d'annuler sans compte, il n'est jamais
+ * joint à une lecture (C13-027).
+ */
+const sansLien = <T extends { manageToken: string }>(r: T): T => ({ ...r, manageToken: "" });
+
 async function loadDayData(ctx: AccessContext, establishmentId: string, from: string, to: string, dbx: DB) {
   const r = schema.reservations;
   const [services, exceptions, rows] = await allFor(dbx, [
@@ -451,7 +457,7 @@ async function loadDayData(ctx: AccessContext, establishmentId: string, from: st
         )
         .orderBy(asc(r.day), asc(r.startsAt), asc(r.name)),
   ]);
-  return { services, exceptions, rows };
+  return { services, exceptions, rows: rows.map(sansLien) };
 }
 
 /** Rattache une réservation à un service (celui enregistré, sinon celui dont l'heure tombe dans les horaires). */
@@ -1064,10 +1070,11 @@ export async function getReservation(ctx: AccessContext, id: string, dbx: DB = d
         .where(and(eq(schema.reservations.customerId, r.customerId), eq(schema.reservations.status, "no_show")))
     : [{ n: 0 }];
   return {
-    reservation: r,
+    reservation: sansLien(r),
     tables: tables.filter((t) => !t.released || !isActive(r.status)),
     createdBy: by?.name ?? "",
-    history,
+    // Les lignes d'avant le masquage du journal portaient encore le jeton.
+    history: history.map((h) => ({ ...h, after: maskPersonalData("reservation", h.after) })),
     visits: visits[0]!.n,
     noShows: noShows[0]!.n,
   };
@@ -1347,7 +1354,7 @@ export async function searchReservations(
   const r = schema.reservations;
   const like = `%${term.replace(/[%_\\]/g, (c) => `\\${c}`)}%`;
   const phone = phoneFragment(term);
-  return dbx
+  const rows = await dbx
     .select()
     .from(r)
     .where(
@@ -1361,6 +1368,7 @@ export async function searchReservations(
     )
     .orderBy(desc(r.day), asc(r.time))
     .limit(50);
+  return rows.map(sansLien);
 }
 
 /** Clients connus (pour la saisie rapide) : recherche par nom, téléphone ou e-mail. */

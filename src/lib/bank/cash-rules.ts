@@ -96,6 +96,14 @@ const words = (s: string | null) =>
   fold(s ?? "")
     .split(/[^a-z0-9]+/)
     .filter((w) => w.length >= 3 && !["sas", "sarl", "eurl", "facture", "les", "des", "the"].includes(w));
+/** Numéro de facture entier dans le libellé : la facture « 12 » n'est pas dans « CB 1234 » (C19-064). */
+const quotes = (label: string, number: string) => {
+  const n = fold(number).trim();
+  if (!n) return false;
+  for (let i = label.indexOf(n); i >= 0; i = label.indexOf(n, i + 1))
+    if (!/[a-z0-9]/.test(label[i - 1] ?? "") && !/[a-z0-9]/.test(label[i + n.length] ?? "")) return true;
+  return false;
+};
 const daysBetween = (a: string, b: string) => Math.abs(Date.parse(a) - Date.parse(b)) / 86_400_000;
 
 /**
@@ -128,7 +136,7 @@ export function matchTransaction(
     const scored = cands
       .map((c) => {
         let s = 0;
-        if (c.number && label.includes(fold(c.number))) s += 2;
+        if (c.number && quotes(label, c.number)) s += 2;
         if (words(c.thirdParty ?? c.label).some((w) => label.includes(w))) s += 1;
         if (c.dueDate && daysBetween(c.dueDate, tx.date) <= 3) s += 1;
         return { c, s };
