@@ -12,8 +12,8 @@ import { and, eq, gte, inArray, isNotNull, isNull, lte, ne } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { expectedShift } from "@/lib/services/team/expected-shifts";
 import { allFor } from "@/lib/db/concurrency";
-import { planningMail } from "@/lib/mail/messages";
-import { addDays, fmtHours, mondayOf, workedMinutes } from "@/lib/team/planning";
+import { planningMail, planningWithdrawnMail } from "@/lib/mail/messages";
+import { addDays, fmtHours, mondayOf, shortDate, workedMinutes } from "@/lib/team/planning";
 import { NOTICE_QUIET_MINUTES, changedDays, daysLabel, weekLines, type NoticeLine } from "@/lib/team/planning-notices";
 import { dispatchNotification } from "@/lib/services/core/notification-center";
 import { enqueueMail, teamMailConfig, type MailConfig } from "@/lib/services/core/mail";
@@ -166,6 +166,43 @@ export async function sendWeekNotice(
       { kind: "planning", to: e.email, ...mail(`${o.cfg.appUrl}${href}`, o.cfg.senderName) },
       o.cfg,
     ))
+  );
+}
+
+/**
+ * Planning retiré : même chemin que sa publication (C02-086). Un salarié qui a un accès le lit dans ses notifications, même
+ * sans boîte d'envoi reliée ; sinon e-mail à l'adresse de la fiche. Renvoie true si un e-mail est parti.
+ */
+export async function sendWithdrawnNotice(
+  dbx: DB | Tx,
+  organizationId: string,
+  e: Employee,
+  o: { monday: string; cfg: MailConfig | null; place?: string | null },
+) {
+  const mail = (sender: string) =>
+    planningWithdrawnMail({
+      firstName: e.firstName,
+      monday: o.monday,
+      sunday: addDays(o.monday, 6),
+      sender,
+      place: o.place,
+    });
+  if (e.userId) {
+    const r = await dispatchNotification(dbx, organizationId, [e.userId], {
+      category: "planning",
+      title: `Planning retiré${o.place ? ` à ${o.place}` : ""} : semaine du ${shortDate(o.monday)}`,
+      body: "Les horaires reçus ne sont plus valables. La nouvelle version arrivera dès sa publication.",
+      href: `/mon-planning?date=${o.monday}`,
+      nightOk: [0, 1, 2, 3, 4, 5, 6].some((i) => nightDays(new Date()).includes(addDays(o.monday, i))),
+      email: ({ cfg: c }) => mail(c.senderName),
+    });
+    if (r.email) return true;
+    if (await hasActiveAccount(dbx, organizationId, e.userId)) return false;
+  }
+  return !!(
+    o.cfg &&
+    e.email &&
+    (await enqueueMail(dbx, organizationId, { kind: "planning", to: e.email, ...mail(o.cfg.senderName) }, o.cfg))
   );
 }
 

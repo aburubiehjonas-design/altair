@@ -26,6 +26,7 @@ import {
   isShiftColor,
   shiftColor,
   shortDate,
+  absenceCoversShift,
   addDays,
   blocksLeave,
   freeParts,
@@ -47,7 +48,6 @@ import {
   type ComplianceAlert,
   shortNoticeDays,
 } from "@/lib/team/planning";
-import { planningWithdrawnMail } from "@/lib/mail/messages";
 import { buildSessions, parisHHMM, workedMinutes as clockWorkedMinutes, type ClockKind } from "@/lib/team/clock";
 import { chooseDayMinutes } from "@/lib/team/day-hours";
 import { renderPlanningPdf } from "@/lib/team/planning-pdf";
@@ -73,9 +73,10 @@ import {
   loadWeek,
   saveNotice,
   sendWeekNotice,
+  sendWithdrawnNotice,
 } from "@/lib/services/team/planning-notices";
 import { changedDays } from "@/lib/team/planning-notices";
-import { teamMailConfig, enqueueMail } from "@/lib/services/core/mail";
+import { teamMailConfig } from "@/lib/services/core/mail";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { employeeForOthers } from "@/lib/services/team/team";
 import { assertEmployeePeriodOpen, assertPeriodOpen } from "@/lib/services/finance/period-guard";
@@ -333,18 +334,28 @@ export async function updateShift(ctx: AccessContext, id: string, input: ShiftIn
     dbx,
   );
   const validated = !!before.validatedAt;
-  // Shift validé : les nouveaux horaires deviennent ses heures réelles (absence « NV » gardée telle quelle).
+  // Shift validé : les nouveaux horaires deviennent ses heures réelles (absence « NV » gardée telle quelle). Mêmes jour,
+  // salarié et horaires (note, couleur, repas ou tag changés seuls) : les heures réelles déjà validées restent (C02-084).
+  const sameHours =
+    data.employeeId === before.employeeId &&
+    data.date === before.date &&
+    data.startTime === before.startTime &&
+    data.endTime === before.endTime &&
+    data.breakMinutes === before.breakMinutes;
   const actual =
-    validated && !before.noShow && data.employeeId
+    validated && !before.noShow && data.employeeId && !sameHours
       ? { actualStart: data.startTime, actualEnd: data.endTime, actualBreakMinutes: data.breakMinutes }
       : {};
+  // Plus de salarié, jour pas encore arrivé, ou « Pas venu » donné à quelqu'un d'autre : ce service n'est pas encore fait.
+  const notDone =
+    !data.employeeId || data.date > todayParis() || (before.noShow && data.employeeId !== before.employeeId);
   const unvalidate =
-    validated && !data.employeeId
+    validated && notDone
       ? {
           actualStart: null,
           actualEnd: null,
           actualBreakMinutes: null,
-          meals: 0,
+          ...(data.employeeId ? {} : { meals: 0 }),
           noShow: false,
           validatedAt: null,
           validatedBy: null,
@@ -730,12 +741,12 @@ export async function moveAbsences(
       ? await loadEmployeeIn(ctx, to.employeeId, from.est, dbx)
       : null;
   const employeeId = target?.id ?? from.a.employeeId;
-  if (!target && to.dayOffset === 0 && !to.copy) return { moved: 0 };
+  if (!target && to.dayOffset === 0 && !to.copy) return { moved: 0, replaced: [] as PostedAbsence[] };
   const moves = rows.map((r) => ({ old: r.a, date: addDays(r.a.date, to.dayOffset) }));
   const dates = [...rows.map((r) => r.a.date), ...moves.map((m) => m.date)].sort();
   for (const id of new Set([from.a.employeeId, employeeId]))
     await openAbsencePeriod(dbx, ctx, id, from.est, { from: dates[0]!, to: dates[dates.length - 1]! });
-  await dbx.transaction(async (tx) => {
+  return dbx.transaction(async (tx) => {
     await unSeulGeste(tx, `absences:${employeeId}`);
     if (!to.copy) await tx.delete(schema.planningAbsences).where(inArray(schema.planningAbsences.id, list));
     const replaced: PostedAbsence[] = [];
@@ -784,8 +795,8 @@ export async function moveAbsences(
         ...(replaced.length ? { replaced } : {}),
       },
     });
+    return { moved: moves.length, replaced };
   });
-  return { moved: moves.length };
 }
 
 /**
@@ -1244,7 +1255,7 @@ export async function duplicateWeek(
         const clash =
           !r ||
           !r.contractByDay[date] ||
-          r.absences.some((a) => a.date === date && a.part === "journee") ||
+          r.absences.some((a) => a.date === date && absenceCoversShift(a.part, s)) ||
           [...existing, ...toInsert.map((x) => x as typeof s)].some(
             (x) => x.employeeId === s.employeeId && x.date === date && span(x).start < sp.end && sp.start < span(x).end,
           );
@@ -1508,8 +1519,6 @@ async function notifyWithdrawn(
   team: string | null = null,
 ) {
   const cfg = await teamMailConfig(organizationId, tx);
-  if (!cfg) return 0;
-  const sunday = addDays(monday, 6);
   const { shifts, absences, emps, guests, place } = await loadWeek(tx, organizationId, establishmentId, monday);
   const concerned = [
     ...emps
@@ -1519,11 +1528,8 @@ async function notifyWithdrawn(
     ...guests.filter((e) => !guestWeek(monday, e, shifts, team ? [team] : null).empty).map((e) => ({ e, place })),
   ];
   let n = 0;
-  for (const { e, place: at } of concerned) {
-    if (!e.email) continue;
-    const m = planningWithdrawnMail({ firstName: e.firstName, monday, sunday, sender: cfg.senderName, place: at });
-    if (await enqueueMail(tx, organizationId, { kind: "planning", to: e.email, ...m }, cfg)) n++;
-  }
+  for (const { e, place: at } of concerned)
+    if (await sendWithdrawnNotice(tx, organizationId, e, { monday, cfg, place: at })) n++;
   return n;
 }
 
@@ -1602,6 +1608,8 @@ export async function whoWorks(ctx: AccessContext, establishmentIds: string[], d
         eq(schema.shifts.organizationId, ctx.organizationId),
         inArray(schema.shifts.establishmentId, establishmentIds),
         eq(schema.shifts.date, isoDate.parse(date)),
+        // Service resté au planning un jour d'absence : la personne ne travaille pas (C02-088).
+        expectedShift(),
       ),
     )
     .orderBy(asc(schema.shifts.team), asc(schema.shifts.startTime));
@@ -1747,7 +1755,8 @@ export async function validateDay(
         actualStart: sql`${schema.shifts.startTime}`,
         actualEnd: sql`${schema.shifts.endTime}`,
         actualBreakMinutes: sql`${schema.shifts.breakMinutes}`,
-        meals,
+        // Repas déjà prévus sur le shift : gardés. Le nombre choisi complète ceux qui n'en ont aucun (C02-083).
+        meals: sql`case when ${schema.shifts.meals} > 0 then ${schema.shifts.meals} else ${meals} end`,
         noShow: false,
         validatedAt: new Date(),
         validatedBy: ctx.userId,
@@ -2131,7 +2140,8 @@ export async function moveShift(
     note: s.note,
     color: s.color,
   };
-  return to.copy ? createShift(ctx, input, dbx) : updateShift(ctx, id, input, dbx);
+  // Copie : les repas prévus suivent, comme dans la copie d'une semaine (C02-082).
+  return to.copy ? createShift(ctx, { ...input, meals: s.meals }, dbx) : updateShift(ctx, id, input, dbx);
 }
 
 export const templateSchema = z
