@@ -224,7 +224,7 @@ function MonthTable({
           <thead>
             <tr className="bg-surface-2/70 text-xs text-muted">
               <th className="sticky left-0 z-10 bg-surface-2 px-3 py-1 text-left font-semibold">Semaine</th>
-              <th colSpan={2} className="border-l border-border" />
+              <td colSpan={2} className="border-l border-border" />
               {mondays.map((m) => {
                 const n = dates.filter((d) => mondayOf(d) === m).length;
                 return (
