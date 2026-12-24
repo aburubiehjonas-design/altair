@@ -1,5 +1,5 @@
-import { sql, type SQL, type SQLWrapper } from "drizzle-orm";
-import { sansAccent } from "@/lib/format/sans-accent";
+import { and, or, sql, type SQL, type SQLWrapper } from "drizzle-orm";
+import { motsCherches, sansAccent } from "@/lib/format/sans-accent";
 
 /**
  * Recherche « contient » sans tenir compte des accents ni des majuscules : « creme » trouve « Crème brûlée », « l'huile »
@@ -21,3 +21,15 @@ export const contient = (colonne: SQLWrapper, motif: string): SQL =>
  */
 export const contientCode = (colonne: SQLWrapper, motif: string): SQL =>
   sql`(${colonne} ILIKE ${sansAccent(motif)} OR (octet_length(${colonne}) <> char_length(${colonne}) AND ${contient(colonne, motif)}))`;
+
+/**
+ * Chaque mot tapé est dans une des colonnes, dans n'importe quel ordre : « café grains » trouve « Café en grains », « Lou Marinier »
+ * trouve la cliente dont le prénom et le nom sont dans deux colonnes.
+ */
+export const contientMots = (colonnes: readonly SQLWrapper[], tape: string): SQL | undefined =>
+  and(
+    ...motsCherches(tape).map((m) => {
+      const motif = `%${m.replace(/[%_\\]/g, (x) => `\\${x}`)}%`;
+      return or(...colonnes.map((c) => contient(c, motif)));
+    }),
+  );

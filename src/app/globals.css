@@ -451,6 +451,9 @@ body { padding-left: env(safe-area-inset-left); padding-right: env(safe-area-ins
 @media (max-width: 19.9rem) {
   /* Bandeau sur plusieurs lignes : il défile avec la page au lieu de couvrir l'écran. */
   header.sticky { position: relative; height: auto; min-height: calc(3.5rem + env(safe-area-inset-top)); flex-wrap: wrap; padding-bottom: 0.25rem; }
+  /* Filtres et totaux collés aux bords : ils défilent aussi, il ne restait plus de place pour la liste. */
+  main .sticky:not(th, td) { position: relative; inset: auto; }
+  :is(details > .absolute, [role="menu"]) { min-width: 0; max-width: calc(100vw - 1rem); }
   body, main { overflow-wrap: anywhere; }
   input, select, textarea { max-width: 100%; min-width: 0; }
   [role="tablist"] { flex-wrap: wrap; max-width: 100%; }
@@ -464,6 +467,8 @@ body { padding-left: env(safe-area-inset-left); padding-right: env(safe-area-ins
   main .flex:not(.overflow-x-auto, .flex-col) > .flex-1 { flex-basis: 5rem; min-width: 0; }
   /* Deux cartes côte à côte coupaient les mots et les montants (« 0,0 / 0 € ») : une seule colonne. */
   main :is(.grid-cols-2, .grid-cols-3, .grid-cols-4), main :is(dl, ol, ul, li, form *)[class*="grid-cols-["] { grid-template-columns: minmax(0, 1fr); }
+  /* Une carte sur deux colonnes en recréait une seconde, par-dessus la première (AltairPDF). */
+  main :is(.grid-cols-2, .grid-cols-3, .grid-cols-4) > [class*="col-span-"] { grid-column: auto; }
   main :is(.min-w-\[9rem\], .min-w-\[10rem\], .min-w-\[12rem\], .min-w-\[16rem\]) { min-width: 0; }
   main :is(.w-48, .w-56, .w-64), main :is(.w-48, .w-56, .w-64) svg { max-width: 100%; }
   main :has(> table) { overflow-x: auto; }

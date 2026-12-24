@@ -37,3 +37,8 @@ export function garderDansEcran(volet: HTMLElement): void {
   const dx = decalage(r.left, r.right, document.documentElement.clientWidth * pageZoom());
   if (dx) volet.style.translate = `${dx / z}px 0`;
 }
+
+/** `ref` d'un volet affiché seulement quand il est ouvert (bulle « ? », menu Mon compte) : ramené dans l'écran. */
+export const placerVolet = (volet: HTMLElement | null) => {
+  if (volet) garderDansEcran(volet);
+};

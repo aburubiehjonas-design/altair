@@ -2,6 +2,7 @@ import { PhoneTable } from "@/components/ui/phone-table";
 import type { Metadata } from "next";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
+import { coversAllEstablishments } from "@/lib/services/core/scope";
 import { listImportBatches } from "@/lib/services/finance/sales";
 import { Money, formatEUR } from "@/lib/finance";
 import { Alert, Card, CardTitle, EmptyState, PageHeader, buttonClass, tableClass } from "@/components/ui/primitives";
@@ -30,6 +31,7 @@ export default async function SalesPage({
   ]);
   const estName = new Map(scope.establishments.map((e) => [e.id, e.name]));
   const canImport = hasPermission(s.ctx, "sales.import");
+  const canForgetProfile = canImport && (await coversAllEstablishments(s.ctx));
   return (
     <>
       <PageHeader
@@ -224,7 +226,7 @@ export default async function SalesPage({
                             })
                           : "—"}
                       </td>
-                      {canImport && (
+                      {canForgetProfile && (
                         <td>
                           <ActionForm
                             action={deleteImportProfileAction}
