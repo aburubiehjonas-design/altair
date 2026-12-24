@@ -241,6 +241,16 @@ export const CATEGORIES: readonly Category[] = [
     modules: ["haccp"],
     channels: { in_app: on, email: on, push: on, sms: off },
   },
+  // Audit 360°, chantier 06 : la sécurité n'avait plus aucun rappel depuis le retrait de la page Alertes.
+  {
+    code: "securite_restaurant",
+    label: "Sécurité du restaurant",
+    description:
+      "Une fois par semaine au plus : contrôle de sécurité de plus d'un an, document unique (DUERP) à relire, action de prévention dépassée.",
+    kinds: ["securite_a_jour"],
+    modules: ["administratif"],
+    channels: { in_app: on, email: off, push: on, sms: none },
+  },
   // v0.897 (audit 360°) : une fois par étape, jamais chaque jour. L'e-mail reste au choix de la personne.
   {
     code: "papiers",

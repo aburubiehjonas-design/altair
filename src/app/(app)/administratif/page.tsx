@@ -56,7 +56,7 @@ export default async function AdministratifPage({
     several ? groupPapers(s.ctx) : null,
   ]);
   const unsigned = jobs.sheets.flatMap((x) => x.holders ?? []).filter((h) => h.state !== "signee").length;
-  // Comme la page Documents (audit du 23/12, AD-01) : les documents déposés hors des 40 pièces comptent aussi.
+  // Comme la page Documents (audit du 23/12, AD-01) : les documents déposés hors des 42 pièces comptent aussi.
   const todo = toHandle([...b.pieces, ...b.others]);
   const p = progressOf(b.pieces.map((x) => x.state));
   const controls = CONTROLS.filter((c) => concerned(c.flag, b.activity)).map((c) =>
