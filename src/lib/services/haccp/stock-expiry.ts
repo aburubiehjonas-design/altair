@@ -61,10 +61,7 @@ export const receptionExpirySchema = z.object({
     .optional()
     .nullable()
     .transform((v) => v || null)
-    .refine(
-      (v) => v === null || /^\d{4}-\d{2}-\d{2}$/.test(v),
-      "Date limite incomplète : choisissez le jour, le mois et l'année.",
-    ),
+    .refine((v) => v === null || isCalendarDay(v), "Date limite incomplète : choisissez le jour, le mois et l'année."),
   kind: z
     .enum(["dlc", "ddm"])
     .optional()

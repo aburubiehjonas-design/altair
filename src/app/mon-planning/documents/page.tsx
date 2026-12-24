@@ -11,7 +11,7 @@ import { ActionForm } from "@/components/ui/action-form";
 import { Input, Label, Select } from "@/components/ui/primitives";
 import { PhoneFileInput } from "@/components/team/phone-file-input";
 import { myEstablishmentPostings } from "@/lib/services/compliance/compliance-postings";
-import { uploadMyFileAction } from "../actions";
+import { uploadMyFileAction, withdrawMyFileAction } from "../actions";
 import { ownAttestationBlocker } from "@/lib/services/team/hr-documents";
 import { logged } from "@/lib/fallback";
 import { NotLinked } from "@/components/team/my-space/not-linked";
@@ -45,7 +45,7 @@ type File = Awaited<ReturnType<typeof myFiles>>[number];
 
 function FileRow({ f, label }: { f: File; label: string }) {
   return (
-    <li className="flex items-center gap-3 py-3">
+    <li className="flex flex-wrap items-center gap-3 py-3">
       <a href={`/fichiers/${f.id}`} target="_blank" rel="noopener" className="flex min-w-0 flex-1 items-center gap-3">
         <span aria-hidden className="grid h-10 w-9 shrink-0 place-items-center rounded-btn bg-accent-soft text-accent">
           <FileText className="h-4 w-4" />
@@ -68,6 +68,20 @@ function FileRow({ f, label }: { f: File; label: string }) {
       <a href={`/fichiers/${f.id}?dl=1`} className={btn} aria-label={`Télécharger : ${label}`} title="Télécharger">
         <Download className="h-4 w-4" aria-hidden />
       </a>
+      {f.canWithdraw && (
+        <ActionForm
+          action={withdrawMyFileAction}
+          hidden={{ id: f.id }}
+          submit="Retirer ce document"
+          confirm={{
+            title: "Retirer ce document ?",
+            message: "Il disparaît de votre fiche et votre responsable ne le verra plus.",
+            confirmLabel: "Retirer le document",
+          }}
+          className="space-y-0"
+          buttonClass="min-h-11 rounded-xl border border-border bg-surface px-3 text-xs font-semibold text-muted shadow-xs hover:border-border-strong hover:bg-surface-2 hover:text-fg"
+        />
+      )}
     </li>
   );
 }

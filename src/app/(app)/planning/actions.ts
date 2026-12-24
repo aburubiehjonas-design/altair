@@ -334,6 +334,7 @@ export async function moveAbsenceDnd(input: {
   copy?: boolean;
 }): Promise<DndResult> {
   const s = await requirePage("team.manage");
+  let warning = "";
   try {
     const r = await moveAbsences(s.ctx, (Array.isArray(input.ids) ? input.ids : []).map(String), {
       employeeId: input.employeeId ? String(input.employeeId) : undefined,
@@ -341,11 +342,12 @@ export async function moveAbsenceDnd(input: {
       copy: !!input.copy,
     });
     if (!r.moved) return { ok: true, message: "Rien à déplacer." };
+    if (r.replaced.length) warning = ` Elle remplace : ${postedAbsencesText(r.replaced)}.`;
   } catch (e) {
     return dndError(e);
   }
   revalidatePath("/planning");
-  return { ok: true, message: input.copy ? "Absence copiée." : "Absence déplacée." };
+  return { ok: true, message: `${input.copy ? "Absence copiée." : "Absence déplacée."}${warning}` };
 }
 
 /* ── Édition rapide sur la grille (petite fenêtre au clic) : pas de changement de page. ── */

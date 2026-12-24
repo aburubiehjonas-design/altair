@@ -1,3 +1,4 @@
+import { KeptSelect } from "@/components/ui/kept-select";
 import { FormPending } from "@/components/ui/form-pending";
 import type { Metadata } from "next";
 import { ownKey } from "@/lib/web/params";
@@ -306,7 +307,7 @@ export default async function InvoicePage({
             {write && cats && cats.length > 0 && (
               <CategoryForm split={d.categories.length > 1}>
                 {hidden}
-                <select
+                <KeptSelect
                   name="category"
                   aria-label="Catégorie"
                   defaultValue={d.categories[0]?.id ?? ""}
@@ -321,7 +322,7 @@ export default async function InvoicePage({
                       {c.label}
                     </option>
                   ))}
-                </select>
+                </KeptSelect>
                 <button className={btn}>Ranger</button>
               </CategoryForm>
             )}

@@ -154,7 +154,7 @@ async function transferEmployeeUnscoped(
         ),
       )) as [{ n: number }];
     const access = await dbx.transaction(async (tx) => {
-      const followed = await moveEmployee(tx, ctx, e, target.id, date);
+      const followed = await moveEmployee(tx, ctx, e, target.id, date, (m) => new TeamError(m));
       await tx
         .update(schema.employees)
         .set({ establishmentId: target.id, updatedAt: new Date() })
