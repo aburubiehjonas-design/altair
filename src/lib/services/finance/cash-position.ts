@@ -626,7 +626,13 @@ export async function cashPosition(
         collected = (collected ?? Money.zero()).add(Money.sum(custTax.map((r) => Money.of(r.tax ?? "0"))));
       let deductible: Money | null = null;
       if (synced("supplier_invoice")) {
-        const inPeriod = suppliers.filter(inP);
+        // Facture reçue deux fois : sa TVA ne se déduit qu'une fois (C19-144), comme elle ne se paie qu'une fois.
+        const twice = suppliers.filter((r) => inP(r) && duplicated(r));
+        const inPeriod = suppliers.filter((r) => inP(r) && !duplicated(r));
+        if (twice.length)
+          w.push(
+            `${pluriel(twice.length, "facture reçue deux fois", "factures reçues deux fois")} : TVA déduite une seule fois, à vérifier dans À payer.`,
+          );
         // FIN-12 : une facture sans TVA lisible n'est pas « 0 € de TVA » : elle est signalée.
         const noTax = inPeriod.filter((r) => r.tax === null || r.tax === undefined || r.tax === "").length;
         if (noTax)

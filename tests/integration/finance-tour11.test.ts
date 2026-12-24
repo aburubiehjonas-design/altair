@@ -2,6 +2,7 @@
  * Finance, onzième tour (C19-088 à 090) : accès enregistrés illisibles, biens immobilisés dans les charges fixes,
  * moyenne des simulations. Données fictives, aucun réseau.
  */
+import { addDays } from "@/lib/finance";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
@@ -208,6 +209,18 @@ describe("Simulations : mois sans chiffre d'affaires connu (C19-090)", () => {
       goods: false,
       shortMonths: ["2026-11"],
     });
+  });
+
+  it("simulations : ventes arrêtées avant la fin de la base, dites (C19-145)", async () => {
+    const co = await createCompany(A.ctx, { legalName: "Ventes en retard SAS" });
+    const e = (await createEstablishment(A.ctx, { companyId: co.id, name: "Ventes en retard" })).id;
+    const rows = ["date;reference;categorie;montant_ttc;taux_tva;couverts;mode_paiement"];
+    for (let d = "2026-08-20"; d <= "2026-11-10"; d = addDays(d, 1)) rows.push(`${d};S-${d};Cuisine;110,00;10;2;CB`);
+    const file = { establishmentId: e, fileName: "retard.csv", today: "2026-12-01", content: rows.join("\n") };
+    expect((await importSalesFile(A.ctx, file)).ok).toBe(true);
+    const b = await strategyBase(A.ctx, [e], "2026-12-01");
+    expect(b.sales!.late).toEqual([{ id: e, until: "2026-11-10", missing: 19 }]);
+    expect(b.sales!.holes).toEqual([]);
   });
 });
 
