@@ -3237,6 +3237,8 @@ export async function suggestReplacements(ctx: AccessContext, shiftId: string, d
           and(
             eq(schema.shifts.organizationId, ctx.organizationId),
             inArray(schema.shifts.employeeId, ids),
+            // Service non fait par un collègue absent un autre jour : ni heures, ni repos à respecter (C02-094).
+            expectedShift(),
             gte(schema.shifts.date, addDays(monday, -7)),
             lte(schema.shifts.date, addDays(sunday, 1)),
           ),

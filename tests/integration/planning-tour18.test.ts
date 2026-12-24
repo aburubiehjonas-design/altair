@@ -14,12 +14,15 @@ import {
   moveShift,
   setAbsence,
   setWeekPublished,
+  suggestReplacements,
   updateShift,
   validateDay,
   validateShift,
   weekPerformance,
   whoWorks,
 } from "@/lib/services/team/planning";
+import { autoPlanningProposal } from "@/lib/services/team/auto-planning";
+import { planningRealStrip } from "@/lib/services/team/planning-strip";
 import { addDays, mondayOf, shiftInstants } from "@/lib/team/planning";
 import { todayParis } from "@/lib/services/team/employee-space";
 import { makeTenant, resetTestDatabase } from "./helpers";
@@ -199,6 +202,57 @@ describe("compteurs de la semaine", () => {
     expect(chef.laborSeen).toBe(false);
     expect(chef.totals.productivity!.toFixed(2)).toBe("200.00");
     expect(chef.totals.costPct).toBeNull();
+  });
+});
+
+describe("vue Réel, planning proposé et remplaçant", () => {
+  const real = (week: string, clocked: [string, number][] = []) =>
+    planningRealStrip(A.ctx, est, week, {
+      today: todayParis(),
+      clocked: new Map(clocked.map(([k, minutes]) => [k, { minutes }])),
+    });
+
+  it("coupure validée à moitié : les heures pointées de la journée comptent (C02-091)", async () => {
+    const day = addDays(PAST, -14);
+    const midi = await shift(day);
+    await shift(day, { startTime: "18:00", endTime: "23:00" });
+    await validateShift(A.ctx, midi.id, {});
+    expect((await real(day, [[`${tom}|${day}`, 610]])).days[0]!.plannedMinutes).toBe(610);
+    // Sans pointage : seul le service validé est réel.
+    expect((await real(day)).days[0]!.plannedMinutes).toBe(300);
+  });
+
+  it("jours de fermeture sans vente ni heure : la semaine garde son total (C02-092)", async () => {
+    const week = addDays(PAST, -21);
+    const s = await shift(week);
+    await validateShift(A.ctx, s.id, {});
+    const csv = `date;reference;categorie;montant_ttc;taux_tva;couverts;mode_paiement\n${week};T2;Cuisine;1100,00;10;40;CB`;
+    await importSalesFile(A.ctx, { establishmentId: est, fileName: "w.csv", content: csv, today: todayParis() });
+    const r = await real(week);
+    expect(r.week).toMatchObject({ budget: { value: "1000.00" }, productivity: "200.00" });
+    // Un jour travaillé sans vente connue : le total reste une donnée manquante.
+    const t = await shift(addDays(week, 1));
+    await validateShift(A.ctx, t.id, {});
+    expect((await real(week)).week.productivity).toBeNull();
+  });
+
+  it("le shift d'une personne absente ne couvre pas le besoin et ne fatigue pas un remplaçant (C02-093, C02-094)", async () => {
+    const week = addDays(NEXT, 56);
+    for (let i = 1; i <= 8; i++) await shift(addDays(week, -7 * i));
+    await shift(week);
+    const before = await autoPlanningProposal(A.ctx, est, week);
+    expect(before.days[0]).toMatchObject({ existingMinutes: 300, proposedMinutes: 0 });
+    await setAbsence(A.ctx, { employeeId: tom, date: week, kind: "maladie" });
+    const after = await autoPlanningProposal(A.ctx, est, week);
+    expect(after.days[0]).toMatchObject({ existingMinutes: 0, proposedMinutes: 300 });
+    expect(after.shifts[0]!.employeeId).toBe(zoe);
+
+    // Zoé est absente le mercredi : son shift resté au planning n'est pas compté dans ses heures.
+    await shift(addDays(week, 2), { employeeId: zoe });
+    await setAbsence(A.ctx, { employeeId: zoe, date: addDays(week, 2), kind: "maladie" });
+    const open = await shift(addDays(week, 4));
+    const r = await suggestReplacements(A.ctx, open.id);
+    expect(r.suggestions.find((x) => x.id === zoe)!.weekMinutes).toBe(0);
   });
 });
 
