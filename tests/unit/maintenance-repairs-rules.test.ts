@@ -192,6 +192,8 @@ describe("tableau des coûts", () => {
     expect(shareOfRevenue("650.10", "100000.00")).toBe("0.7");
     expect(shareOfRevenue("650.10", null)).toBeNull();
     expect(shareOfRevenue("650.10", "0")).toBeNull();
+    // Une petite dépense réelle ne s'affiche pas « 0,0 % » (C06-085).
+    expect(shareOfRevenue("48", "100000")).toBe("0.05");
   });
 });
 

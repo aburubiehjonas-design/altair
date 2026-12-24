@@ -58,7 +58,7 @@ const videoFail = (e: unknown): VideoStep => {
   if (e instanceof VideoError || e instanceof SocialError || e instanceof PermissionDeniedError)
     return { ok: false, message: e.message };
   console.error("[vidéo]", e);
-  return { ok: false, message: "Erreur technique pendant l'envoi de la vidéo." };
+  return { ok: false, message: "Erreur technique : la vidéo n'est pas partie. Réessayez dans un instant." };
 };
 
 /** Vidéo (v0.637) : début d'envoi par morceaux. */
@@ -87,7 +87,8 @@ export async function putVideoPartAction(f: FormData): Promise<VideoStep> {
   const s = await requirePage("marketing.manage");
   try {
     const part = f.get("part");
-    if (!(part instanceof Blob)) return { ok: false, message: "Morceau manquant." };
+    if (!(part instanceof Blob))
+      return { ok: false, message: "Une partie de la vidéo n'est pas arrivée : envoyez-la de nouveau." };
     await putVideoPart(s.ctx, str(f, "id"), Number(str(f, "idx")), new Uint8Array(await part.arrayBuffer()));
     return { ok: true };
   } catch (e) {

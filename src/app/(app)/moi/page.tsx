@@ -24,5 +24,5 @@ export default async function MyPlanning({
     const date = sp.date && isCalendarDay(sp.date) ? `?date=${sp.date}` : "";
     redirect(sp.vue === "jour" || sp.vue === "semaine" ? `/mon-planning/equipe?${q}` : `/mon-planning${date}`);
   }
-  return <TeamPlanningScreen sp={sp} base="/moi" profileHref="/mon-planning/moi" />;
+  return <TeamPlanningScreen sp={sp} base="/moi" signHref="/mon-planning/documents" />;
 }

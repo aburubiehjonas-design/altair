@@ -110,5 +110,5 @@ export async function archiveDocumentAction(_p: FormState, f: FormData): Promise
     return fail(e);
   }
   refresh();
-  return { status: "success", message: "Document archivé." };
+  return { status: "success", message: "Document archivé. Vous pouvez le remettre en place à tout moment." };
 }

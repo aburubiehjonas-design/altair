@@ -332,7 +332,7 @@ export default async function IssuePage({
                 )}
                 {active.amountHt === null && (
                   <p className="text-xs text-warning">
-                    Montant HT non fourni par la facture : il manque dans le tableau des coûts HT.
+                    Montant HT non fourni par la facture : elle n&apos;est pas dans les coûts HT de l&apos;année.
                   </p>
                 )}
                 {canManage && (

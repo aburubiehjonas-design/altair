@@ -42,7 +42,7 @@ export async function createRhShareAction(_p: RhShareState, f: FormData): Promis
     revalidatePath("/rh/controle");
     return {
       status: "success",
-      message: "Lien créé. Il ne sera plus affiché.",
+      message: "Lien créé. Copiez-le ou faites scanner le QR code maintenant : il ne sera plus affiché.",
       link,
       qr,
       until: r.expiresAt.toLocaleString("fr-FR", { timeZone: "Europe/Paris", dateStyle: "short", timeStyle: "short" }),
@@ -61,5 +61,5 @@ export async function revokeRhShareAction(_p: RhShareState, f: FormData): Promis
     return fail(e);
   }
   revalidatePath("/rh/controle");
-  return { status: "success", message: "Lien coupé." };
+  return { status: "success", message: "Lien coupé : il ne fonctionne plus." };
 }

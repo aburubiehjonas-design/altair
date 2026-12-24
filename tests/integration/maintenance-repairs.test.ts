@@ -36,7 +36,7 @@ import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permission
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 let A: Awaited<ReturnType<typeof makeTenant>>, B: Awaited<ReturnType<typeof makeTenant>>;
-let est: string, estB: string, fridge: string, oven: string, cook: AccessContext, chef: AccessContext;
+let est: string, company: string, estB: string, fridge: string, oven: string, cook: AccessContext, chef: AccessContext;
 const now = new Date("2026-12-10T10:00:00Z");
 
 async function member(orgId: string, name: string, role: "staff" | "chef"): Promise<AccessContext> {
@@ -89,6 +89,7 @@ beforeAll(async () => {
   A = await makeTenant("Panne");
   B = await makeTenant("Voisin");
   const co = await createCompany(A.ctx, { legalName: "Panne SAS" });
+  company = co.id;
   est = (await createEstablishment(A.ctx, { companyId: co.id, name: "Brasserie" })).id;
   const coB = await createCompany(B.ctx, { legalName: "Voisin SAS" });
   estB = (await createEstablishment(B.ctx, { companyId: coB.id, name: "Autre" })).id;
@@ -308,8 +309,11 @@ describe("coûts de maintenance", () => {
   });
   it("droits et isolation", async () => {
     await expect(maintenanceCostReport(B.ctx, est, 2026, now)).rejects.toThrow();
-    const r = await maintenanceCostReport(cook, est, 2026, now);
-    expect(r.finance).toBeNull(); // le commis ne voit pas le chiffre d'affaires
+    // L'équipe ne voit aucun montant ; le chef les voit, sans le chiffre d'affaires.
+    await expect(maintenanceCostReport(cook, est, 2026, now)).rejects.toThrow(PermissionDeniedError);
+    const r = await maintenanceCostReport(chef, est, 2026, now);
+    expect(r.finance).toBeNull();
+    expect(r.shareFigure).toBeNull();
     // Audit 360° (chantier 06) : l'équipe suit la panne et son étape, sans les devis, factures ni montants.
     const [q] = await db.select().from(schema.maintenanceQuotes).limit(1);
     const seen = await issueRepairs(cook, q!.issueId);
@@ -619,5 +623,66 @@ describe("audit 360°, chantier 06, tour 3", () => {
     expect(await bell(cook.userId, "panne_rouverte")).toHaveLength(told);
     await setIssueStatus(chef, { id, status: "ouvert" });
     expect(await bell(cook.userId, "panne_rouverte")).toHaveLength(told + 1);
+  });
+});
+
+describe("audit 360°, chantier 06, tour 15", () => {
+  const quoted = async (equipmentId: string, title: string, amountHt: string) => {
+    const i = await reportIssue(A.ctx, { equipmentId, title, severity: "genant" }, null);
+    const q = await addQuote(A.ctx, { issueId: i.id, repairer: "Gaz Express", amountHt }, null, now);
+    await decideQuote(A.ctx, { id: q.id, decision: "valide" }, now);
+    return i.id;
+  };
+  it("un avoir Pennylane n'est ni rattaché, ni proposé, ni accepté comme facture (C06-081)", async () => {
+    const issue = await quoted(oven, "Brûleur éteint", "300");
+    const credit = await pennylaneInvoice(est, A.org.id, "Gaz Express", "-360", "2026-12-10", "-300");
+    expect(await autoLinkInvoices(A.org.id, est, now)).toBe(0);
+    expect((await issueRepairs(A.ctx, issue)).suggestions).toEqual([]);
+    await expect(attachInvoice(A.ctx, { issueId: issue, pennylaneRecordId: credit }, null, now)).rejects.toThrow(
+      /avoir/,
+    );
+    await pennylaneInvoice(est, A.org.id, "Gaz Express", "360", "2026-12-10", "300");
+    expect(await autoLinkInvoices(A.org.id, est, now)).toBe(1);
+  });
+  it("une facture qui va à deux pannes n'est rattachée à aucune, puis se choisit (C06-082)", async () => {
+    const one = await quoted(oven, "Thermostat du four", "700");
+    const two = await quoted(oven, "Joint du four", "710");
+    const bill = await pennylaneInvoice(est, A.org.id, "Gaz Express", "840", "2026-12-10", "700");
+    expect(await autoLinkInvoices(A.org.id, est, now)).toBe(0);
+    for (const id of [one, two]) expect((await issueRepairs(A.ctx, id)).suggestions.map((x) => x.id)).toContain(bill);
+    await attachInvoice(A.ctx, { issueId: two, pennylaneRecordId: bill }, null, now);
+    expect((await issueRepairs(A.ctx, two)).invoices).toHaveLength(1);
+  });
+  it("un HT plus grand que le TTC est refusé sur un devis et une facture (C06-083)", async () => {
+    const i = await reportIssue(A.ctx, { equipmentId: oven, title: "Porte du four", severity: "genant" }, null);
+    await expect(
+      addQuote(A.ctx, { issueId: i.id, repairer: "Gaz Express", amountHt: "120", amountTtc: "100" }, null, now),
+    ).rejects.toThrow(/dépasse/);
+    await expect(attachInvoice(A.ctx, { issueId: i.id, amountHt: "120", amountTtc: "100" }, null, now)).rejects.toThrow(
+      /dépasse/,
+    );
+    // Réparateur sans TVA : les deux montants sont égaux.
+    await addQuote(A.ctx, { issueId: i.id, repairer: "Gaz Express", amountHt: "100", amountTtc: "100" }, null, now);
+  });
+  it("une dépense connue en TTC seulement ne s'affiche jamais 0,00 € HT (C06-084)", async () => {
+    const other = await createEstablishment(A.ctx, { companyId: company, name: "Annexe" });
+    const { id: hood } = await saveEquipment(A.ctx, null, {
+      establishmentId: other.id,
+      name: "Hotte",
+      kind: "autre",
+      tempTracked: false,
+    });
+    await attachInvoice(A.ctx, { equipmentId: hood, amountTtc: "240", invoiceDate: "2026-12-01" }, null, now);
+    const r = await maintenanceCostReport(A.ctx, other.id, 2026, now);
+    expect(r.totalFigure).toMatchObject({ value: null, status: "missing" });
+    expect(r.totalFigure.warnings[0]).toContain("240,00 € TTC");
+    // Aucun devis en attente : zéro engagé, c'est une vraie valeur ; un devis en TTC seul n'est pas additionné au HT.
+    expect(r.committedFigure.value).toBe("0.00");
+    const i = await reportIssue(A.ctx, { equipmentId: hood, title: "Moteur", severity: "bloquant" }, null);
+    const q = await addQuote(A.ctx, { issueId: i.id, repairer: "Air Pur", amountTtc: "600" }, null, now);
+    await decideQuote(A.ctx, { id: q.id, decision: "valide" }, now);
+    const after = await maintenanceCostReport(A.ctx, other.id, 2026, now);
+    expect(after.committedFigure.value).toBeNull();
+    expect(after.committedFigure.warnings[0]).toContain("sans montant HT");
   });
 });

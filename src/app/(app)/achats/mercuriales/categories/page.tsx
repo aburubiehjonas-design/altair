@@ -54,7 +54,7 @@ export default async function CategoriesPage() {
         }
       />
       {!canManage ? (
-        <Alert tone="warning" title="Vous n'avez pas le droit de modifier les catégories." />
+        <Alert tone="warning" title="Votre accès ne permet pas de changer les catégories. Demandez à la direction." />
       ) : (
         <CategoriesEditor
           rows={rows}

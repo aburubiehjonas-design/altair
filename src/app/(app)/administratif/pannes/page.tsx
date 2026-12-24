@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Wrench } from "lucide-react";
+import { Euro, Wrench } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import {
@@ -95,12 +95,20 @@ export default async function IssuesPage({
       ests={scope.establishments}
       menu={can("compliance.view")}
       actions={
-        can("maintenance.report") && (
-          <Link href={`/maintenance/panne?e=${est.id}`} className={linkButton()}>
-            <Wrench className="h-4 w-4" aria-hidden />
-            Signaler une panne
-          </Link>
-        )
+        <>
+          {costs && (
+            <Link href={`/administratif/pannes/couts?e=${est.id}`} className={linkButton("secondary")}>
+              <Euro className="h-4 w-4" aria-hidden />
+              Coûts de l&apos;année
+            </Link>
+          )}
+          {can("maintenance.report") && (
+            <Link href={`/maintenance/panne?e=${est.id}`} className={linkButton()}>
+              <Wrench className="h-4 w-4" aria-hidden />
+              Signaler une panne
+            </Link>
+          )}
+        </>
       }
     >
       {quotes.length > 0 && (
