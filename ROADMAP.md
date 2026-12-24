@@ -1,6 +1,6 @@
 # Feuille de route
 
-**24/12/2026 (v0.1165)** : Google : chiffres de la fiche expliqués quand Google ne les donne plus, vues écrites sous chaque mois, rien d'effacé après une coupure.
+**24/12/2026 (v0.1142)** : Google : chiffres de la fiche expliqués quand Google ne les donne plus, vues écrites sous chaque mois, rien d'effacé après une coupure.
 
 **24/12/2026 (v0.1122)** : Google : délier un restaurant ne coupe plus les autres du même compte, accès refusé renouvelé tout de suite, actualité jamais publiée deux fois après une panne de Google.
 
