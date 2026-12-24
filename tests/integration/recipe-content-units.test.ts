@@ -1,8 +1,13 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { pool } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
-import { createProduct, setProductContent, updateProduct } from "@/lib/services/purchasing/products";
-import { getRecipe, recipeItemOptions, saveRecipe } from "@/lib/services/purchasing/recipes";
+import {
+  createProduct,
+  setProductArchived,
+  setProductContent,
+  updateProduct,
+} from "@/lib/services/purchasing/products";
+import { getRecipe, recipeItemOptions, recipesUsingItem, saveRecipe } from "@/lib/services/purchasing/recipes";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 let A: Awaited<ReturnType<typeof makeTenant>>, B: Awaited<ReturnType<typeof makeTenant>>;
@@ -120,5 +125,29 @@ describe("Fiche technique en L, cl et ml (v0.327)", () => {
       lines: [{ itemId: biere, quantity: "0.25", unit: "fût" }],
     });
     expect((await getRecipe(A.ctx, id))!.cost.totalCost!.toFixed()).toBe("2.00");
+  });
+
+  it("produit archivé : la fiche garde son nom et son coût, et dit quelles fiches l'utilisent", async () => {
+    const sel = (await createProduct(A.ctx, { name: "Sel fumé", unit: "kg", category: "food", catalogPriceHt: "10" }))
+      .id;
+    const id = (
+      await saveRecipe(A.ctx, null, {
+        name: "Saumon fumé maison",
+        course: "entree",
+        portions: "1",
+        lines: [{ itemId: sel, quantity: "100", unit: "g" }],
+      })
+    ).id;
+    expect((await recipesUsingItem(A.ctx, sel)).map((r) => r.name)).toEqual(["Saumon fumé maison"]);
+    expect(await recipesUsingItem(B.ctx, sel)).toEqual([]);
+    await setProductArchived(A.ctx, sel, true);
+    const r = (await getRecipe(A.ctx, id))!;
+    expect(r.lines[0]).toMatchObject({ name: "Sel fumé", archived: true });
+    expect(r.cost.totalCost!.toFixed()).toBe("1.00");
+    expect((await recipeItemOptions(A.ctx)).some((o) => o.id === sel)).toBe(false);
+    const kept = (await recipeItemOptions(A.ctx, undefined, [sel])).find((o) => o.id === sel);
+    expect(kept?.name).toBe("Sel fumé (archivé)");
+    expect(kept?.price).toMatch(/^10(\.0+)?$/);
+    expect((await recipeItemOptions(B.ctx, undefined, [sel])).some((o) => o.id === sel)).toBe(false);
   });
 });
