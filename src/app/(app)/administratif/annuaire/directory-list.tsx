@@ -170,17 +170,17 @@ export function DirectoryList({
           <p className="mb-2 text-sm text-muted">Il ne manque que leur numéro.</p>
           <ul className="flex flex-wrap gap-2">
             {leads.slice(0, 8).map((l) => (
-              <li key={l.name}>
+              <li key={l.name} className="max-w-full">
                 <button
                   type="button"
                   onClick={() =>
                     setDraft({ ...EMPTY_CONTACT, name: l.name, trade: l.trade, urgent: tradeOf(l.trade).urgent })
                   }
                   title={`Trouvé dans ${l.source}`}
-                  className={buttonClass("secondary", "md")}
+                  className={buttonClass("secondary", "md") + " max-w-full"}
                 >
-                  <Plus className="h-4 w-4" aria-hidden />
-                  <span className="max-w-[16rem] truncate">{l.name}</span>
+                  <Plus className="h-4 w-4 shrink-0" aria-hidden />
+                  <span className="min-w-0 max-w-[16rem] truncate">{l.name}</span>
                 </button>
               </li>
             ))}

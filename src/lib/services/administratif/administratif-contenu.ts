@@ -31,7 +31,10 @@ async function textOf(bytes: Uint8Array, mime: string | null): Promise<string> {
     text = (await readPdfSandboxed(bytes, { merged: true }).catch(logged("contenu-document-pdf", null)))?.merged ?? "";
   if (text.trim().length < MIN_TEXT && mime)
     text = `${text} ${await ocrDocument(bytes, mime as OcrMime).catch(logged("contenu-document", ""))}`;
-  return searchable(text).trim().slice(0, MAX_CONTENT);
+  // Un caractère nul (PDF mal encodé) est refusé par la base : le document bloquerait la lecture de tous les suivants.
+  return searchable(text.replace(/[\u0000-\u001f\u007f\ufffe\uffff]+/g, " "))
+    .trim()
+    .slice(0, MAX_CONTENT);
 }
 
 /** Lit les fichiers pas encore lus, ou remplacés depuis. Un fichier illisible est marqué lu : il ne revient pas en boucle. */
