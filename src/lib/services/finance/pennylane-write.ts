@@ -513,11 +513,12 @@ export class PennylaneAlreadySentError extends PennylaneError {
   }
 }
 
-/** Échec avant la création elle-même (dépôt du fichier) : aucune facture n'a pu naître, l'envoi peut être refait. */
-class NothingCreatedError extends Error {
-  constructor(readonly reason: unknown) {
-    super("Rien n'a été créé chez Pennylane");
-  }
+/**
+ * Où en est un envoi. `asked` faux : la création n'a pas encore été demandée à Pennylane (dépôt du fichier en cours), une
+ * coupure à ce moment ne peut avoir fait naître aucune facture (C19-042).
+ */
+interface CreationStep {
+  asked: boolean;
 }
 
 const FILE_UPLOADED = "pennylane.file.uploaded";
@@ -560,7 +561,7 @@ async function guardedCreate<T>(
   kind: string,
   key: string,
   dbx: DB,
-  remote: () => Promise<T>,
+  remote: (step: CreationStep) => Promise<T>,
   now: Date = new Date(),
 ): Promise<T> {
   // Audit Finance FI-08 (v0.600) : deux clics simultanés ne lisent plus tous deux « aucune tentative » : le contrôle et
@@ -603,15 +604,13 @@ async function guardedCreate<T>(
       after: { key, kind },
     });
   });
+  const step: CreationStep = { asked: true };
   try {
-    return await remote();
-  } catch (error) {
-    // C19-042 : fichier non déposé (coupure, Pennylane en panne) : la facture n'a jamais été demandée, rien à bloquer.
-    const nothing = error instanceof NothingCreatedError;
-    const e = nothing ? error.reason : error;
+    return await remote(step);
+  } catch (e) {
     const status = e instanceof PennylaneError ? e.status : null;
-    // Refus net de Pennylane (rien n'a été créé) : la tentative est close, on peut corriger et renvoyer.
-    if (nothing || (status !== null && status >= 400 && status < 500 && status !== 408))
+    // Refus net de Pennylane, ou création jamais demandée : rien n'existe, la tentative est close, on peut renvoyer.
+    if (!step.asked || (status !== null && status >= 400 && status < 500 && status !== 408))
       await writeAudit(dbx, {
         organizationId: ctx.organizationId,
         userId: ctx.userId,
@@ -922,7 +921,8 @@ export async function importInvoiceToPennylane(
     ],
     inv.file.bytes,
   );
-  const { j, id } = await guardedCreate(ctx, establishmentId, "supplier_invoice", key, dbx, async () => {
+  const { j, id } = await guardedCreate(ctx, establishmentId, "supplier_invoice", key, dbx, async (step) => {
+    step.asked = false;
     // FI-18 (v0.600) : un fichier déjà déposé chez Pennylane (import refusé puis corrigé) est réutilisé, pas redéposé.
     const fileHash = createHash("sha256").update(establishmentId).update("\0").update(inv.file.bytes).digest("hex");
     const fileId =
@@ -943,7 +943,7 @@ export async function importInvoiceToPennylane(
           return uploaded;
         } catch (e) {
           if (e instanceof PennylaneError && e.status === 403) await markReadOnly(connId, true, dbx);
-          throw new NothingCreatedError(e);
+          throw e;
         }
       })());
     const body: Record<string, unknown> = {
@@ -963,6 +963,7 @@ export async function importInvoiceToPennylane(
     if (inv.number?.trim()) body.invoice_number = inv.number.trim().slice(0, 100);
     // FI-08 : la clé de création suit la facture dans Pennylane (repérable si un envoi coupé l'a quand même créée).
     body.external_reference = `altair-${key}`;
+    step.asked = true;
     const j = await write(connId, token, "POST", "/supplier_invoices/import", body, dbx, fetcher);
     const id = String(j?.id ?? "");
     if (!/^\d+$/.test(id)) throw new PennylaneError("Pennylane n'a pas rendu la facture.");
