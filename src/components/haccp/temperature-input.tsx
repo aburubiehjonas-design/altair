@@ -1,5 +1,6 @@
 "use client";
 import type { KeyboardEvent } from "react";
+import { chiffresLatins } from "@/lib/format/nombre-saisi";
 
 /**
  * Touche « Suivant » (Entrée) du clavier : passe au champ visible suivant de la saisie (températures et actions correctives).
@@ -99,7 +100,7 @@ export function typedTemperature(
   prev: { neg: boolean; digits: string },
   defaultNeg = false,
 ): { neg: boolean; digits: string } {
-  const v = raw.trim();
+  const v = chiffresLatins(raw.trim());
   return {
     neg: /^[-−–—]/.test(v) || (prev.neg && (prev.digits === "" || defaultNeg)),
     digits: v.replace(/[^\d,.]/g, ""),
