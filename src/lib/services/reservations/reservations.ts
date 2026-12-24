@@ -1237,7 +1237,8 @@ export async function setReservationStatus(
   ctx: AccessContext,
   id: string,
   status: ReservationStatus,
-  opts: { reason?: string | null; notify?: boolean } = {},
+  /** `vu` : statut affiché au moment du geste. Le client a pu annuler depuis : « Confirmer » ne fait pas revenir sa réservation. */
+  opts: { reason?: string | null; notify?: boolean; vu?: string } = {},
   now: Date = new Date(),
   dbx: DB = defaultDb,
 ) {
@@ -1245,6 +1246,10 @@ export async function setReservationStatus(
   const r = await loadReservation(ctx, id, dbx);
   if (r.status === status)
     return { reservation: r, emailed: false, waitlistOffered: null as string | null, overbooked: [] as string[] };
+  if (opts.vu && opts.vu !== r.status)
+    throw new ReservationError(
+      `Cette réservation est maintenant « ${statusLabel(r.status)} » : rien n'est changé. Rechargez la page avant de répondre.`,
+    );
   if (!canTransition(r.status, status))
     throw new ReservationError(`Passage impossible de « ${statusLabel(r.status)} » à « ${statusLabel(status)} ».`);
   const reason = opts.reason?.trim() || null;

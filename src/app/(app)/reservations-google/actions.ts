@@ -25,7 +25,7 @@ import { refreshCardsAfterResponse } from "@/lib/web/cartes-after";
 import { todayParis } from "@/lib/web/scope";
 import type { FormState } from "@/components/ui/action-form";
 import { asForm } from "@/lib/web/action-args";
-import { champsInchanges } from "@/lib/web/saisie-fusion";
+import { champsInchanges, fusionner } from "@/lib/web/saisie-fusion";
 import { uneSeuleFois } from "@/lib/web/une-seule-fois";
 import { normalizePhone, type ReservationSource } from "@/lib/reservations/rules";
 
@@ -120,6 +120,7 @@ export async function reservationStatusAction(_p: FormState, f: FormData): Promi
   try {
     r = await setReservationStatus(s.ctx, str(f, "id"), status as (typeof ROW_STATUSES)[number], {
       notify: true,
+      vu: str(f, "vu") || undefined,
       // Motif obligatoire pour une annulation (historique) : il manquait, « Refuser » échouait toujours (C04-037).
       reason: status === "annulee" ? CANCEL_REASON : null,
     });
@@ -260,8 +261,9 @@ export async function editBookingAction(_p: FormState, f: FormData): Promise<For
   const s = await requirePage("reservations.manage");
   let r, asked;
   try {
-    const d = bookingFields(f);
     const { reservation: cur, tables } = await getReservation(s.ctx, str(f, "id"));
+    // Un collègue a pu déplacer la réservation depuis : ce que la personne n'a pas touché garde sa valeur enregistrée.
+    const d = fusionner(bookingFields(f), cur, champsInchanges(f));
     const sameSlot = cur.day === d.day && cur.time === d.time;
     asked = d.sendEmail && !(sameSlot && cur.covers === Number(d.covers));
     r = await updateReservation(s.ctx, cur.id, {

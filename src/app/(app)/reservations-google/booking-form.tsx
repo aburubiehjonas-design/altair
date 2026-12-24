@@ -2,17 +2,21 @@
 import { useState, type ReactNode } from "react";
 import { ActionForm } from "@/components/ui/action-form";
 import { Input, Label, Select } from "@/components/ui/primitives";
+import { CHAMPS_LUS, champsLus } from "@/lib/web/saisie-fusion";
 import { addBookingAction, editBookingAction, reservationStatusAction } from "./actions";
 
 export function StatusButton({
   id,
   status,
+  seen,
   label,
   confirm,
   buttonClass,
 }: {
   id: string;
   status: string;
+  /** Statut affiché : le geste est refusé s'il a changé depuis. */
+  seen: string;
   label: string;
   confirm?: string;
   buttonClass: string;
@@ -20,7 +24,7 @@ export function StatusButton({
   return (
     <ActionForm
       action={reservationStatusAction}
-      hidden={{ id, status }}
+      hidden={{ id, status, vu: seen }}
       submit={label}
       pending="…"
       className="space-y-1"
@@ -154,7 +158,22 @@ export function EditBooking({ v, today, buttonClass }: { v: BookingValues; today
       </button>
       {open && (
         <div className="w-full border-t border-border pb-2 pt-3" data-edit-booking>
-          <ActionForm action={editBookingAction} hidden={{ id: v.id }} submit="Enregistrer">
+          <ActionForm
+            action={editBookingAction}
+            hidden={{
+              id: v.id,
+              [CHAMPS_LUS]: champsLus({
+                day: v.day,
+                time: v.time,
+                covers: String(v.covers),
+                name: v.name,
+                phone: v.phone,
+                email: v.email,
+                request: v.request,
+              }),
+            }}
+            submit="Enregistrer"
+          >
             <Fields k={`rg-${v.id}`} today={today} v={v} />
             <Check name="sendEmail" on>
               Prévenir le client par e-mail si la date, l&apos;heure ou le nombre change
