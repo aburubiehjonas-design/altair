@@ -1,5 +1,7 @@
 # Feuille de route
 
+**24/12/2026 (v0.1267)** : Sécurité (audit 360°, chantier 13, tour 17) : alertes de mot de passe, d'e-mail ou de RIB changé envoyées tout de suite, même la nuit ; AltairPDF rapide même avec un fichier anormal.
+
 **24/12/2026 (v0.1198)** : HACCP, audit 360°, tour 14 : plan sanitaire validable avec une action corrective ouverte, plan du contrôleur scellé, rappel de lot et imports plus sûrs.
 
 **24/12/2026 (v0.1204)** : Marketing (audit 360°, chantier 04, tour 15) : réponses aux avis qui comprennent les négations, choix gardés pour les vidéos, textes proposés sans rien inventer.

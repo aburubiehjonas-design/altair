@@ -117,6 +117,8 @@ export interface NotificationInput {
   sms?: string | null;
   /** Ne peut pas attendre la fin de la nuit (horaires changés pour aujourd'hui ou demain matin). */
   nightOk?: boolean;
+  /** Compte modifié : l'e-mail part même si ce sujet est coupé, sinon il suffirait de le couper avant de changer le compte. */
+  emailToujours?: boolean;
   /** L'action qui prévient a déjà écarté les doublons (alerte sanitaire) : un texte identique annonce un nouvel écart. */
   sansDoublon?: boolean;
 }
@@ -306,8 +308,9 @@ export async function dispatchNotification(
   // Personnalisation des modèles retirée (v0.569, demande du porteur du 18/12/2026) : le texte par défaut part toujours ;
   // les modèles déjà enregistrés sont gardés en base mais plus utilisés.
   const tpl = (_c: TemplateChannel): Template | null => null;
+  const wantMail = (u: string) => !!n.emailToujours || want(u, "email");
   const mailByCentre = cat.channels.email.mode === "choice" && n.email !== false;
-  const needsMail = mailByCentre && people.some((p) => want(p.id, "email"));
+  const needsMail = mailByCentre && people.some((p) => wantMail(p.id));
   const cfg = needsMail ? await teamMailConfig(organizationId, dbx) : null;
   // Démonstration : rien ne part vers un téléphone (cloche seulement).
   const pushUsers = org?.isDemo && !pushLogTransport() ? [] : people.filter((p) => want(p.id, "push")).map((p) => p.id);
@@ -407,7 +410,7 @@ export async function dispatchNotification(
     }
     // E-mail (seulement si le centre le gère pour ce sujet)
     if (mailByCentre && !mailedToday.has(p.id)) {
-      if (!want(p.id, "email")) deliveries.push({ ...base, userId: p.id, channel: "email", status: "desactive" });
+      if (!wantMail(p.id)) deliveries.push({ ...base, userId: p.id, channel: "email", status: "desactive" });
       else if (!cfg)
         deliveries.push({
           ...base,
