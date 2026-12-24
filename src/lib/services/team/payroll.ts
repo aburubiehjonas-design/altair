@@ -46,7 +46,7 @@ export type PayrollRow = {
    * Jours comptés : shift validé, pointage, planning (à défaut, non confirmé). `plannedPast` : jours d'après le planning
    * déjà passés (seuls ceux-là sont « non confirmés » ; un jour à venir n'a pas encore pu être pointé, audit RH 21/12 RH-05).
    */
-  days: { validated: number; clock: number; planned: number; plannedPast: number };
+  days: { validated: number; clock: number; planned: number; plannedPast: number; firstPlannedPast?: string };
   /** Minutes prévues au planning pour les jours à venir (aujourd'hui compris), déjà dans `workedMin` (RH-05). */
   upcomingMin: number;
   /** Minutes travaillées entre 22 h et 7 h (période de nuit HCR, RH-02). */
@@ -354,8 +354,10 @@ export async function payrollMonth(ctx: AccessContext, establishmentId: string, 
           else if (worked > 0 && h.method === "planning") {
             row.days.planned++;
             if (halfAbsentShifts.size && mine.some((s) => halfAbsentShifts.has(s.id))) row.halfAbsentDays.push(day);
-            if (day < today) row.days.plannedPast++;
-            else row.upcomingMin += worked;
+            if (day < today) {
+              row.days.plannedPast++;
+              if (!row.days.firstPlannedPast || day < row.days.firstPlannedPast) row.days.firstPlannedPast = day;
+            } else row.upcomingMin += worked;
           }
           if (worked > 0) {
             row.nightMin += dayNightMinutes(mine, ev, h);
