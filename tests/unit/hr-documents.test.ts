@@ -170,7 +170,7 @@ describe("documents RH", () => {
         cdi,
       ),
     ).toEqual([
-      "Nom du représentant de l'employeur (Administration › établissement)",
+      "Nom du représentant de l'employeur (Réglages › Mes restaurants)",
       "SIRET de l'établissement ou SIREN de la société",
       "Date de naissance du salarié",
     ]);

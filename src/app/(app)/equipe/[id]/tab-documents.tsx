@@ -93,7 +93,7 @@ export async function DocumentsTab({
   // v0.298 : chaque information manquante mène à l'endroit où elle se saisit (établissement, contrat ou fiche du salarié).
   const mentions = `/administration/etablissements/${e.establishmentId}?onglet=employeur`;
   const fixOf = (m: string, contractId: string | null) => {
-    const label = m.replace(/\s*\(Administration › établissement\)/, "");
+    const label = m.replace(/\s*\(Réglages › Mes restaurants\)/, "");
     if (/Durée hebdomadaire|Rémunération du contrat/.test(m))
       return {
         label,
