@@ -123,7 +123,7 @@
 - [x] Audit 360°, chantier 16, notifications, tour 14 (v0.1184) : planning retiré annoncé partout, une alerte par semaine de planning, « au Bistrot ».
 - [x] Audit 360°, chantier 16, notifications, tour 16 (v0.1170) : abonnement du navigateur renouvelé tout seul, essai qui dit quel appareil a répondu.
 - [x] Audit 360°, chantier 16, notifications, tour 18 (v0.1212) : e-mails de rappel gardés pour 7 h, comme le téléphone.
-- [x] Audit 360°, chantier 16, notifications, tour 19 (v0.1242) : au-delà de trois e-mails gardés la nuit, un seul résumé à 7 h.
+- [x] Audit 360°, chantier 16, notifications, tour 19 (v0.1211) : au-delà de trois e-mails gardés la nuit, un seul résumé à 7 h.
 - [x] Notifications, lot 2 (v0.935) : un téléphone rattaché à toutes les sociétés de la personne, alerte ouverte dans la bonne société (migration 0311, K-901).
 - [x] IA.LTAIR, assistant de direction (v0.913, chantier 15 de l'audit 360°) : questions, comptes rendus, points anormaux, pistes de rentabilité, historique privé ; ciel 3D allégé.
 - [ ] IA.LTAIR : enrichir les tournures comprises avec les questions réelles (K-915).
