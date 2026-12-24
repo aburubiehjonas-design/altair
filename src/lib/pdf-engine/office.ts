@@ -24,6 +24,7 @@ import { checkPdf, type QcCheck } from "./qc";
 import { isImageFormat, sniffFormat } from "./sniff";
 import { PDF_MAX_FILE_BYTES, frBytes } from "./limits";
 import { printedOnly } from "./printed-cells";
+import { widenColumns } from "./column-widths";
 import { fitSheets } from "./sheet-fit";
 import { scansWithText } from "./scan-slides";
 import { uprightText } from "./upright";
@@ -68,6 +69,8 @@ const TEXT_EXT = ["csv", "txt", "md", "html", "htm"];
  */
 export function toUtf8(name: string, b: Uint8Array): Uint8Array | null {
   if (!TEXT_EXT.includes(extOf(name))) return isPlainText(b) ? b : null;
+  // Vieux fichiers de Mac et de caisses : seul un retour chariot sépare les lignes, qui se suivraient sans lui.
+  if (b.includes(13) && !b.includes(10)) b = b.map((c) => (c === 13 ? 10 : c));
   const wide = b[0] === 0xff && b[1] === 0xfe ? "utf-16le" : b[0] === 0xfe && b[1] === 0xff ? "utf-16be" : null;
   if (!wide && isPlainText(b)) return b;
   // Octets de commande : c'est un fichier binaire renommé, pas un texte.
@@ -177,21 +180,25 @@ export function csvSeparator(text: string): ";" | "," | "\t" {
 }
 
 // Profil LibreOffice : macros interdites (niveau « très élevé », exécution désactivée), liens externes jamais mis à jour.
-const REGISTRY = `<?xml version="1.0" encoding="UTF-8"?>
+const registry = (locale: string) => `<?xml version="1.0" encoding="UTF-8"?>
 <oor:items xmlns:oor="http://openoffice.org/2001/registry" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
 <item oor:path="/org.openoffice.Office.Common/Security/Scripting"><prop oor:name="MacroSecurityLevel" oor:op="fuse"><value>3</value></prop></item>
 <item oor:path="/org.openoffice.Office.Common/Security/Scripting"><prop oor:name="DisableMacrosExecution" oor:op="fuse"><value>true</value></prop></item>
 <item oor:path="/org.openoffice.Office.Common/Security/Scripting"><prop oor:name="BlockUntrustedRefererLinks" oor:op="fuse"><value>true</value></prop></item>
 <item oor:path="/org.openoffice.Office.Writer/Content/Update"><prop oor:name="Link" oor:op="fuse"><value>2</value></prop></item>
 <item oor:path="/org.openoffice.Office.Calc/Content/Update"><prop oor:name="Link" oor:op="fuse"><value>2</value></prop></item>
+<item oor:path="/org.openoffice.Setup/L10N"><prop oor:name="ooSetupSystemLocale" oor:op="fuse"><value>${locale}</value></prop></item>
 <item oor:path="/org.openoffice.Office.Common/Misc"><prop oor:name="UseOpenCL" oor:op="fuse"><value>false</value></prop></item>
 </oor:items>
 `;
 
 async function soffice(dir: string, args: string[], outDir: string): Promise<void> {
-  const profile = join(dir, "profil-lo");
+  // PDF et texte à la française, comme l'Excel de la personne : sinon 1234,5 s'imprime « 1,234.50 € ». Un classeur, lui,
+  // s'écrit à l'anglaise : en français, LibreOffice change « 0.00 € » en « 0.00,€ », et 1 200,50 € devient 1,20 €.
+  const locale = args.some((a) => a.startsWith("xlsx")) ? "en-US" : "fr-FR";
+  const profile = join(dir, `profil-${locale}`);
   await mkdir(join(profile, "user"), { recursive: true });
-  await writeFile(join(profile, "user", "registrymodifications.xcu"), REGISTRY);
+  await writeFile(join(profile, "user", "registrymodifications.xcu"), registry(locale));
   await mkdir(outDir, { recursive: true });
   const r = await runEngine(
     "soffice",
@@ -290,18 +297,53 @@ export function contentChecks(source: string, result: string, minRetention: numb
  * Classeur prêt à imprimer : feuilles trop larges ramenées à la largeur de la page, titres répétés. Un CSV ou un ancien
  * classeur passe d'abord en .xlsx ; s'il n'y a rien à régler, c'est le fichier d'origine qui est converti.
  */
-async function fittedBook(dir: string, i: number, src: string, label: string, fmt: OfficeFormat, infilter: string[]) {
+async function fittedBook(
+  dir: string,
+  i: string,
+  src: string,
+  label: string,
+  fmt: OfficeFormat,
+  infilter: string[],
+  /** Place à donner aux montants et aux dates dans les colonnes trop étroites. */
+  numberChars = 0,
+) {
   let book = src;
   if (!["xlsx", "xlsm"].includes(fmt.ext)) {
     const out = join(dir, `classeur-${i}`);
     await soffice(dir, [...infilter, "--convert-to", "xlsx:Calc MS Excel 2007 XML", src], out);
     book = await onlyFile(out, "xlsx");
   }
-  const fit = fitSheets(new Uint8Array(await readFile(book)), fmt.ext === "csv");
+  const asGiven = new Uint8Array(await readFile(book));
+  const wide = numberChars ? widenColumns(asGiven, numberChars) : null;
+  if (numberChars && !wide) return null;
+  const fit = fitSheets(wide ?? asGiven, fmt.ext === "csv") ?? (wide && { bytes: wide, fitted: 0 });
   if (!fit) return null;
   const inside = join(dir, `ajuste-${i}`);
   await mkdir(inside);
   return { path: await putInput(inside, `${label}.xlsx`, fit.bytes), fitted: fit.fitted };
+}
+
+const NARROW = "Des colonnes sont trop étroites pour leur contenu";
+/** Montants ou dates imprimés « ### ». */
+const hasHashes = (text: string) => /#{3,}/.test(text);
+
+/**
+ * Un tableau n'est pas refusé parce que ses colonnes sont trop étroites : il sort comme à l'impression dans Excel, et la
+ * personne sait quoi élargir. En dessous de la moitié du texte, c'est la conversion qui a échoué. Règle pure.
+ */
+export function sheetChecks(source: string, result: string): QcCheck[] {
+  const checks = contentChecks(source, result, 0.98);
+  const kept = !normalizedWords(source).length || wordRetention(source, result) >= 0.5;
+  const poor = checks.some((c) => c.status !== "ok") && normalizedWords(source).length > 0;
+  if (!kept || !(poor || hasHashes(result))) return checks;
+  return [
+    ...checks.map((c) => (c.status === "echec" ? { ...c, status: "attention" as const } : c)),
+    {
+      label: NARROW,
+      status: "attention",
+      detail: `${hasHashes(result) ? "des montants ou des dates s'affichent ###" : "du texte est coupé"}, comme à l'impression dans Excel. Élargissez-les dans le fichier, puis recommencez.`,
+    },
+  ];
 }
 
 /** Classeur réduit à ce qui s'imprime, pour le comparer au PDF ; null si tout s'imprime. Dit ce qui n'est pas repris. */
@@ -328,6 +370,29 @@ async function printedBook(dir: string, i: number, src: string, fmt: OfficeForma
   return putInput(inside, "imprime.xlsx", shown.bytes);
 }
 
+/** Même classeur aux colonnes larges : LibreOffice exporte les nombres comme affichés, « 1,20E+03 » s'ils manquent de place. */
+async function roomyBook(dir: string, i: number, book: string): Promise<string> {
+  const wide = /\.xls[xm]$/.test(book) ? widenColumns(new Uint8Array(await readFile(book)), 26) : null;
+  if (!wide) return book;
+  const inside = join(dir, `large-${i}`);
+  await mkdir(inside);
+  return putInput(inside, "large.xlsx", wide);
+}
+
+/** Diapositives masquées d'un .pptx : PowerPoint ne les imprime pas. Règle pure. */
+export function hiddenSlides(bytes: Uint8Array): number {
+  try {
+    const slides = unzipSync(bytes, {
+      filter: (f) => /^ppt\/slides\/slide\d+\.xml$/.test(f.name) && f.originalSize < 50 * 1024 * 1024,
+    });
+    return Object.values(slides).filter((x) =>
+      /<p:sld\s[^>]*\bshow="(0|false)"/.test(new TextDecoder().decode(x.subarray(0, 4096))),
+    ).length;
+  } catch {
+    return 0;
+  }
+}
+
 /** Corrections suivies de Word : elles s'impriment, texte supprimé compris. Règle pure. */
 export function hasTrackedChanges(bytes: Uint8Array): boolean {
   try {
@@ -349,6 +414,15 @@ async function officeVersPdf(dir: string, inputs: InputFile[], o: Record<string,
     const bytes = toUtf8(f.name, f.bytes) ?? f.bytes;
     const fmt = detectOffice(f.name, bytes);
     if (!fmt) throw new PdfEngineError(officeRefusal(f.name, f.bytes));
+    const hidden = fmt.slides ? hiddenSlides(bytes) : 0;
+    if (fmt.slides !== null && fmt.slides <= hidden)
+      throw new PdfEngineError(
+        `${f.name} : ${hidden ? "toutes les diapositives sont masquées" : "aucune diapositive"}, rien à convertir.`,
+      );
+    if (hidden)
+      notes.push(
+        `${f.name} : ${pluriel(hidden, "diapositive masquée non reprise", "diapositives masquées non reprises")}, comme à l'impression dans PowerPoint.`,
+      );
     if (fmt.macros) notes.push(`${f.name} contient des macros : elles n'ont pas été exécutées.`);
     if (fmt.family === "texte" && fmt.ext.startsWith("doc") && hasTrackedChanges(bytes))
       notes.push(
@@ -372,13 +446,12 @@ async function officeVersPdf(dir: string, inputs: InputFile[], o: Record<string,
           ]
         : [];
     const fit =
-      fmt.family === "tableur" && o.feuilles !== "origine" ? await fittedBook(dir, i, src, label, fmt, infilter) : null;
-    if (fit?.fitted)
-      notes.push(
-        `${f.name} : ${pluriel(fit.fitted, "feuille trop large ramenée", "feuilles trop larges ramenées")} à la largeur de la page.`,
-      );
+      fmt.family === "tableur" && o.feuilles !== "origine"
+        ? await fittedBook(dir, `${i}`, src, label, fmt, infilter)
+        : null;
+    let fitted = fit?.fitted ?? 0;
     await soffice(dir, [...(fit ? [] : infilter), "--convert-to", "pdf", fit?.path ?? src], out);
-    const pdf = await onlyFile(out, "pdf");
+    let pdf = await onlyFile(out, "pdf");
     // Texte de la source, exporté par LibreOffice lui-même (texte brut ou CSV de toutes les feuilles).
     let sourceText = "";
     if (fmt.family === "texte") {
@@ -393,23 +466,45 @@ async function officeVersPdf(dir: string, inputs: InputFile[], o: Record<string,
         [
           ...infilter,
           "--convert-to",
-          "csv:Text - txt - csv (StarCalc):59,34,76,1,,0,false,true,false,false,false,-1",
-          shown ?? src,
+          "csv:Text - txt - csv (StarCalc):59,34,76,1,,0,false,true,true,false,false,-1",
+          await roomyBook(dir, i, shown ?? src),
         ],
         t,
       );
       for (const c of (await readdir(t)).filter((x) => x.endsWith(".csv")))
         sourceText += (await readFile(join(t, c), "utf8")).replace(/;/g, " ") + "\n";
     }
+    let resultText = await pdfText(dir, pdf);
+    if (fmt.family === "tableur" && o.feuilles !== "origine") {
+      // Colonnes trop étroites : élargies juste ce qu'il faut, une seconde fois si une date longue ne tient toujours pas.
+      let widened = false;
+      for (const chars of [14, 26]) {
+        const cut = hasHashes(resultText) && !hasHashes(sourceText);
+        if (!cut && (widened || wordRetention(sourceText, resultText) >= 0.98)) break;
+        const wider = await fittedBook(dir, `${i}-${chars}`, src, label, fmt, infilter, chars);
+        if (!wider) break;
+        const to = join(dir, `pdf-${i}-${chars}`);
+        await soffice(dir, ["--convert-to", "pdf", wider.path], to);
+        [pdf, fitted, widened] = [await onlyFile(to, "pdf"), wider.fitted, true];
+        resultText = await pdfText(dir, pdf);
+      }
+      if (widened)
+        notes.push(
+          `${f.name} : colonnes trop étroites élargies, pour que les montants, les dates et les textes se lisent en entier.`,
+        );
+    }
+    if (fitted)
+      notes.push(
+        `${f.name} : ${pluriel(fitted, "feuille trop large ramenée", "feuilles trop larges ramenées")} à la largeur de la page.`,
+      );
     const checks = await checkPdf(dir, pdf, { textMayChange: true });
-    const resultText = await pdfText(dir, pdf);
     if (fmt.family === "presentation") {
       const pages = await pageCount(dir, pdf);
       if (fmt.slides !== null)
         checks.push({
           label: "Diapositives",
-          status: pages === fmt.slides ? "ok" : "echec",
-          detail: `${pluriel(fmt.slides, "diapositive")}, ${pluriel(pages, "page")}`,
+          status: pages === fmt.slides - hidden ? "ok" : "echec",
+          detail: `${pluriel(fmt.slides - hidden, "diapositive")}, ${pluriel(pages, "page")}`,
         });
       else
         checks.push({
@@ -417,7 +512,12 @@ async function officeVersPdf(dir: string, inputs: InputFile[], o: Record<string,
           status: "attention",
           detail: "Nombre de diapositives non lisible (ancien format).",
         });
-    } else checks.push(...contentChecks(sourceText, resultText, 0.98));
+    } else
+      checks.push(
+        ...(fmt.family === "tableur"
+          ? sheetChecks(sourceText, resultText)
+          : contentChecks(sourceText, resultText, 0.98)),
+      );
     outputs.push({ name: `${stem(f.name)}.pdf`, path: pdf, mime: MIME.pdf, checks });
   }
   notes.push(
