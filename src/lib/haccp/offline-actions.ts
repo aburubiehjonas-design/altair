@@ -13,6 +13,8 @@ export type OfflineChecklist = {
   kind: "liste";
   templateId: string;
   answers: { answer: "oui" | "non" | "na"; comment: string }[];
+  /** Points lus à l'écran (C01-083) ; absents d'une liste gardée avant la v0.1094. */
+  labels?: string[];
   comment: string;
 };
 /** HACCP-09 : mesure de refroidissement (point ou fin) faite sans réseau. */
@@ -115,6 +117,7 @@ export function checklistFromForm(
       kind: "liste",
       templateId: String(f.get("templateId") ?? ""),
       answers,
+      ...(f.has("label") ? { labels: f.getAll("label").map(String) } : {}),
       comment: String(f.get("comment") ?? "").trim(),
     },
   };

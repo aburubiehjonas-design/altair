@@ -699,6 +699,7 @@ export function ReceptionForm({
     return okNum(v.q) && new D(norm(v.q)).lt(l.quantity);
   });
   const [backorder, setBackorder] = useState(false);
+  const [visual, setVisual] = useState("");
   const [temps, setTemps] = useState<Record<string, string>>({});
   const [extra, setExtra] = useState<Record<string, Extra>>({});
   const [done, setDone] = useState<Set<string>>(() => new Set());
@@ -843,14 +844,22 @@ export function ReceptionForm({
         })}
       </ul>
       {/* Audit ChatGPT OPS-01 (v0.563) : le contrôle visuel est déclaré, jamais supposé conforme par le logiciel. */}
-      <div className="max-w-sm" data-reception-visual>
-        <Label htmlFor="r-visual">Emballages et étiquettes</Label>
-        <Select id="r-visual" name="rpk" defaultValue="">
-          <option value="">Non vérifiés</option>
-          <option value="ok">Vérifiés : intacts et lisibles</option>
-          <option value="ko">Problème constaté (emballage ou étiquette)</option>
-        </Select>
-      </div>
+      {haccp && (
+        <div className="max-w-sm" data-reception-visual>
+          <Label htmlFor="r-visual">Emballages et étiquettes</Label>
+          <Select id="r-visual" name="rpk" value={visual} onChange={(e) => setVisual(e.target.value)}>
+            <option value="">Non vérifiés</option>
+            <option value="ok">Vérifiés : intacts et lisibles</option>
+            <option value="ko">Problème constaté (emballage ou étiquette)</option>
+          </Select>
+          {visual === "ko" && (
+            <p className="mt-1.5 text-xs text-muted" role="status">
+              Un écart sera ouvert au registre HACCP et les responsables seront prévenus. Touchez le produit concerné
+              ci-dessus pour écrire ce que vous avez vu.
+            </p>
+          )}
+        </div>
+      )}
       {openLine &&
         (() => {
           const l = openLine,
@@ -1120,7 +1129,7 @@ export function ReceptionForm({
         <Button type="submit" disabled={p} className="w-full sm:w-auto" data-reception-submit>
           {p
             ? "Enregistrement…"
-            : anyGap || lines.some((l) => tooWarm(l))
+            : anyGap || visual === "ko" || lines.some((l) => tooWarm(l))
               ? "Valider la réception"
               : "Tout est conforme"}
         </Button>

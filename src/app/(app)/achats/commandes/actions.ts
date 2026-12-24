@@ -219,6 +219,7 @@ export async function receiveOrderAction(_p: OrderState, f: FormData): Promise<O
   let haccpFailed = false;
   await recordReceptionTemperatures(s.ctx, id, temps, receivedAt, undefined, {
     visual: visual === "ok" || visual === "ko" ? visual : null,
+    notes: Object.fromEntries(ids.map((lineId) => [lineId, str(f, `rn:${lineId}`)])),
   }).catch((e) => {
     console.error("[réception] températures HACCP", e);
     haccpFailed = true;

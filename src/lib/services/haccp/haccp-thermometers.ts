@@ -304,6 +304,16 @@ export async function recordThermometerCheck(
           closedBy: ctx.userId,
         })
         .where(and(eq(schema.haccpCorrectiveActions.id, ca), isNull(schema.haccpCorrectiveActions.closedAt)));
+      // C01-085 : l'écart est clos par le geste de l'équipe ; sans ce message, le responsable ne savait pas que les relevés
+      // faits avec ce thermomètre étaient à revoir.
+      const managers = await membersWith(tx, ctx.organizationId, "haccp.manage", t.establishmentId, ctx.userId);
+      await dispatchNotification(tx, ctx.organizationId, managers, {
+        category: "hygiene",
+        kind: "thermometre_a_verifier",
+        title: `Thermomètre « ${t.name} » non fiable : écart de ${fmtT(r.deviation)}`,
+        body: `${thermoActionLabel(action)}. Les températures relevées avec lui depuis sa dernière vérification sont à revoir.`,
+        href: `/haccp/thermometres?e=${t.establishmentId}`,
+      });
       if (action === "retire" || action === "remplace") {
         await tx.update(H).set({ archivedAt: now }).where(eq(H.id, t.id));
         if (action === "remplace") {
@@ -370,6 +380,51 @@ export async function cancelThermometerCheck(ctx: AccessContext, id: string, rea
       after: { reason: why },
     });
     await closeForCancelledSourceTx(tx, ctx, { source: "thermometre", sourceIds: [id], why });
+    // C01-086 : la vérification annulée avait retiré le thermomètre ; il revient dans la liste. Le neuf créé avec elle est
+    // retiré s'il n'a jamais servi.
+    if (row.action !== "retire" && row.action !== "remplace") return;
+    const [back] = await tx
+      .update(H)
+      .set({ archivedAt: null })
+      .where(
+        and(eq(H.id, row.thermometerId), eq(H.organizationId, ctx.organizationId), eq(H.archivedAt, row.checkedAt)),
+      )
+      .returning({ id: H.id, name: H.name });
+    if (!back) return;
+    let removedId: string | null = null;
+    if (row.action === "remplace") {
+      const A = schema.auditLog;
+      const [log] = await tx
+        .select({ after: A.after })
+        .from(A)
+        .where(and(eq(A.organizationId, ctx.organizationId), eq(A.action, "thermometer.check"), eq(A.entityId, id)))
+        .limit(1);
+      const newId = (log?.after as { replacementId?: string | null } | undefined)?.replacementId;
+      if (newId)
+        removedId =
+          (
+            await tx
+              .update(H)
+              .set({ archivedAt: new Date() })
+              .where(
+                and(
+                  eq(H.id, newId),
+                  eq(H.organizationId, ctx.organizationId),
+                  isNull(H.archivedAt),
+                  sql`NOT EXISTS (SELECT 1 FROM ${C} k WHERE k.thermometer_id = ${newId})`,
+                ),
+              )
+              .returning({ id: H.id })
+          )[0]?.id ?? null;
+    }
+    await writeAudit(tx, {
+      organizationId: ctx.organizationId,
+      userId: ctx.userId,
+      action: "thermometer.restore",
+      entityType: "haccp_thermometer",
+      entityId: back.id,
+      after: { name: back.name, cancelledCheckId: id, removedReplacementId: removedId },
+    });
   });
 }
 

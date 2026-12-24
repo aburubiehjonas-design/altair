@@ -506,13 +506,11 @@ export async function runHaccpLateAlerts(
     exists (select 1 from ${schema.equipment} q where q.establishment_id = "establishments"."id" and q.temp_tracked and q.archived_at is null)
     or exists (select 1 from ${schema.cleaningZones} z where z.establishment_id = "establishments"."id" and z.archived_at is null)
     or exists (select 1 from ${schema.checklistTemplates} t where t.establishment_id = "establishments"."id" and t.archived_at is null))`);
-  let sent = 0,
-    touched = 0;
-  for (const e of ests) {
+  const remind = async (e: (typeof ests)[number]): Promise<number> => {
     const r = await computeNow(dbx, e.org, e.id, now, `?e=${e.id}`);
-    if (!r.open) continue;
+    if (!r.open) return 0;
     const due = tasksToAlert(r.tasks, r.nowHHMM, r.settings.alertAfterMinutes);
-    if (!due.length) continue;
+    if (!due.length) return 0;
     const already = new Set(
       (
         await dbx
@@ -531,40 +529,57 @@ export async function runHaccpLateAlerts(
       ).map((x) => x.k),
     );
     const fresh = due.filter((t) => !already.has(t.key));
-    if (!fresh.length) continue;
-    const inserted = await dbx
-      .insert(A)
-      .values(
-        fresh.map((t) => ({
-          organizationId: e.org,
-          establishmentId: e.id,
-          day: today,
-          taskKey: t.key,
-          title: t.title,
-        })),
-      )
-      .onConflictDoNothing()
-      .returning({ k: A.taskKey });
-    const keys = new Set(inserted.map((x) => x.k));
-    const items = fresh.filter((t) => keys.has(t.key));
-    if (!items.length) continue;
-    touched++;
-    const users = await membersWith(dbx, e.org, "haccp.manage", e.id);
-    const title =
-      items.length === 1
-        ? `HACCP en retard à ${e.name} : ${items[0]!.title}`
-        : `HACCP en retard à ${e.name} : ${items.length} tâches`;
-    const body = items
-      .map((t) => (t.kind === "releve" || !t.dueBy ? t.title : `${t.title} (${t.dueBy.replace(":", " h ")})`))
-      .join(" · ");
-    await dispatchNotification(dbx, e.org, users, {
-      category: "hygiene",
-      kind: "haccp_en_retard",
-      title,
-      body,
-      href: `/haccp?e=${e.id}`,
+    if (!fresh.length) return 0;
+    // C01-087 : le rappel n'est noté « envoyé » que s'il est vraiment parti ; une panne entre les deux le perdait.
+    return dbx.transaction(async (tx) => {
+      const inserted = await tx
+        .insert(A)
+        .values(
+          fresh.map((t) => ({
+            organizationId: e.org,
+            establishmentId: e.id,
+            day: today,
+            taskKey: t.key,
+            title: t.title,
+          })),
+        )
+        .onConflictDoNothing()
+        .returning({ k: A.taskKey });
+      const keys = new Set(inserted.map((x) => x.k));
+      const items = fresh.filter((t) => keys.has(t.key));
+      if (!items.length) return 0;
+      const users = await membersWith(tx, e.org, "haccp.manage", e.id);
+      const title =
+        items.length === 1
+          ? `HACCP en retard à ${e.name} : ${items[0]!.title}`
+          : `HACCP en retard à ${e.name} : ${items.length} tâches`;
+      const body = items
+        .map((t) => (t.kind === "releve" || !t.dueBy ? t.title : `${t.title} (${t.dueBy.replace(":", " h ")})`))
+        .join(" · ");
+      await dispatchNotification(tx, e.org, users, {
+        category: "hygiene",
+        kind: "haccp_en_retard",
+        title,
+        body,
+        href: `/haccp?e=${e.id}`,
+      });
+      return items.length;
     });
-    sent += items.length;
+  };
+  let sent = 0,
+    touched = 0;
+  const failures: unknown[] = [];
+  for (const e of ests) {
+    // Une panne sur un établissement n'arrête plus les rappels des suivants ; la passe la signale à la fin et la suivante
+    // (15 minutes plus tard) recommence.
+    const n = await remind(e).catch((err: unknown) => {
+      failures.push(err);
+      return 0;
+    });
+    if (!n) continue;
+    touched++;
+    sent += n;
   }
+  if (failures.length) throw failures[0];
   return { sent, establishments: touched };
 }
