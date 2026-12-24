@@ -139,11 +139,11 @@ export default async function ConnectPage({
                   {c.source}{" "}
                   <span className="text-muted">(fiche vérifiée le {c.checkedOn.split("-").reverse().join("/")})</span>
                 </dd>
-                <dt className="text-muted">Dernière synchro</dt>
+                <dt className="text-muted">Dernière lecture</dt>
                 <dd>{item.lastSyncAt ? when(item.lastSyncAt) : "Jamais"}</dd>
                 {item.syncable && live && (
                   <>
-                    <dt className="text-muted">Prochaine synchro</dt>
+                    <dt className="text-muted">Prochaine lecture</dt>
                     <dd>{item.nextSyncAt ? when(item.nextSyncAt) : "Manuelle seulement"}</dd>
                   </>
                 )}

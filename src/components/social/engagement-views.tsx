@@ -55,7 +55,10 @@ export async function NetworkComments({ s, network, sp }: { s: Session; network:
           <Badge tone={r.toAnswer ? "warning" : "success"}>
             {r.toAnswer ? `${r.toAnswer} sans réponse` : "Tout est répondu"}
           </Badge>
-          <Link href={`/${network}/commentaires${showAll ? "" : "?tous=1"}`} className="text-accent underline">
+          <Link
+            href={`/${network}/commentaires?e=${est.id}${showAll ? "" : "&tous=1"}`}
+            className="text-accent underline"
+          >
             {showAll ? "Seulement ceux sans réponse" : "Voir aussi ceux déjà répondus"}
           </Link>
         </div>

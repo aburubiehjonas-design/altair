@@ -11,7 +11,7 @@ import { findForbiddenWords, normalizeWord } from "./words";
 
 export { findForbiddenWords } from "./words";
 import { leftoverMarkers, ratingMismatch } from "./reply-safety";
-import { insertTouch, personalTouch } from "./personal-touch";
+import { insertTouch, personalTouch, reviewPlain } from "./personal-touch";
 
 export const REVIEW_SOURCES = [
   { code: "google", label: "Google" },
@@ -527,7 +527,9 @@ export function buildReplyDraft(
   const lang = o.language,
     tone = o.tone;
   const first = firstNameOf(r.author);
-  const themes = themesOf(r.text);
+  // « une bonne table », « petit déjeuner complet » : jamais « vos remarques sur la réservation ».
+  const booking = / (?:reservation|reserve|booking) /.test(reviewPlain(r.text ?? ""));
+  const themes = themesOf(r.text).filter((t) => t !== "reservation" || booking);
   const fr = themes.map((t) => THEME_PHRASE[t]).slice(0, 3),
     en = themes.map((t) => THEME_PHRASE_EN[t]).slice(0, 3);
   const about =
@@ -837,7 +839,7 @@ export const REVIEW_THEMES = [
       "savoureux",
       "gout",
       "fade",
-      "trop sale",
+      "salee",
       "tiede",
       "repas",
       "froid",
@@ -924,19 +926,12 @@ export type ReviewTheme = (typeof REVIEW_THEMES)[number]["code"];
 export const themeLabel = (c: string) => REVIEW_THEMES.find((t) => t.code === c)?.label ?? c;
 export const isTheme = (c: string): c is ReviewTheme => REVIEW_THEMES.some((t) => t.code === c);
 
-const plain = (s: string) =>
-  ` ${s
-    .toLowerCase()
-    .normalize("NFD")
-    .replace(/[̀-ͯ]/g, "")
-    .replace(/[^a-z0-9]+/g, " ")
-    .trim()} `;
 const THEME_PATTERNS = REVIEW_THEMES.map((t) => ({ code: t.code as ReviewTheme, words: t.words.map((w) => ` ${w} `) }));
 
-/** Thèmes abordés par un texte (ordre de la liste). « trop salé » compte aussi pour la propreté (accents retirés) : limite connue. */
+/** Thèmes abordés par un texte (ordre de la liste). « trop salé » parle de la cuisine, pas de la propreté. */
 export function themesOf(text: string | null): ReviewTheme[] {
   if (!text) return [];
-  const p = plain(text);
+  const p = reviewPlain(text);
   return THEME_PATTERNS.filter((t) => t.words.some((w) => p.includes(w))).map((t) => t.code);
 }
 

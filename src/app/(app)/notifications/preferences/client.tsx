@@ -130,7 +130,8 @@ export function PushActivate({
         );
       }
     });
-  if (state === "checking") return null;
+  // Place du bouton gardée pendant la vérification : le reste de la page ne descend pas quand il arrive.
+  if (state === "checking") return <div aria-hidden className="h-10" data-push-checking />;
   return (
     <div className="space-y-2 text-sm">
       {state === "app-old" && (

@@ -55,6 +55,7 @@ import {
 } from "@/lib/web/establishment-choice";
 import { RestaurantSwitcher, type RestaurantGroup } from "@/components/shell/restaurant-switcher";
 import { Breadcrumbs } from "@/components/shell/breadcrumbs";
+import { NavCategoriesProvider } from "@/components/shell/crumb-trail";
 import {
   DayWatch,
   AppPushBridge,
@@ -518,8 +519,10 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             {storeApp && <StoreAppLinkGuard code={storeApp.code} />}
             {storeApp && <StoreAppFiles />}
             <RefusalNotice name={REFUSAL_COOKIE} value={refusal} />
-            <Breadcrumbs categories={categories} />
-            {children}
+            <NavCategoriesProvider value={categories}>
+              <Breadcrumbs />
+              {children}
+            </NavCategoriesProvider>
             {/* Audit 360° (chantier 17) : au téléphone, l'en-tête est plein ; l'aide de la page est au bout de la page. */}
             {!planningOnly && (
               <div className="mt-8 flex justify-center print:hidden sm:hidden">

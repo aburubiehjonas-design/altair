@@ -77,6 +77,7 @@ import {
   type Produced,
   type ToolRun,
 } from "./helpers";
+import { hasPhotoTraces } from "./photo-metadata";
 import { caviarder, pageList, parseBbox } from "./redact";
 import { inspectPdf, passwordArgs, type PdfInspection } from "./inspect";
 import {
@@ -87,7 +88,7 @@ import {
   TARGET_SIZE_MAX_ATTEMPTS,
   frBytes,
 } from "./limits";
-import { changedShare, rasterRgba, renderPage, renderPages, withDpi } from "./page-raster";
+import { changedShare, hasInk, rasterRgba, renderPage, renderPages, withDpi } from "./page-raster";
 import { hasActiveContent, parsePageRanges, parseSetting, plainDashes, splitPages } from "./parse";
 import { prepareFile, preparePdf, requirePdfPermission, type InputFile, type PreparedPdf } from "./prepare";
 import { checkImage, checkPdf, listFiles, pageInk, pageRuns, qcVerdict, type QcCheck } from "./qc";
@@ -424,38 +425,71 @@ async function pagesBlanches(dir: string, inputs: InputFile[], o: Opts): Promise
   };
 }
 
+const NUMBER_SIZE = 9;
+
 async function numeroter(dir: string, inputs: InputFile[], o: Opts): Promise<ToolRun> {
   const p = await preparePdf(dir, 0, inputs[0]!);
   requirePdfPermission(p, "modify");
   const pos = o.position ?? "bas-centre";
   const fmt = o.format ?? "n/t";
+  const first = optNum(o, "premier", 1, 1, 9999, "Premier numéro");
+  // Couverture ou annexe laissée sans numéro : le compte ne porte que sur les pages choisies.
+  const chosen = [...new Set(pagesOrThrow(o.pages, p.info.pages))].sort((a, b) => a - b);
+  const last = first + chosen.length - 1;
+  const covered: number[] = [];
   const out = await withPdfLib(dir, p, async (doc) => {
     const font = await doc.embedFont(StandardFonts.Helvetica);
-    const total = doc.getPageCount();
-    doc.getPages().forEach((page, i) => {
-      const label = fmt === "n" ? `${i + 1}` : fmt === "page" ? `Page ${i + 1} sur ${total}` : `${i + 1} / ${total}`;
-      const v = pageView(page);
-      const { w: width, h: height } = v.shown;
-      const size = 9;
-      const w = font.widthOfTextAtSize(label, size);
-      const x = pos === "bas-centre" ? (width - w) / 2 : width - w - 28;
-      const y = pos === "haut-droite" ? height - 24 : 18;
-      const o = v.at(x, y);
-      page.drawText(label, { x: o.x, y: o.y, size, font, color: rgb(0.25, 0.25, 0.3), rotate: degrees(v.rot) });
+    const spots = chosen.map((n, i) => {
+      const label =
+        fmt === "n" ? `${first + i}` : fmt === "page" ? `Page ${first + i} sur ${last}` : `${first + i} / ${last}`;
+      const v = pageView(doc.getPage(n - 1));
+      const w = font.widthOfTextAtSize(label, NUMBER_SIZE);
+      const x = pos === "bas-centre" ? (v.shown.w - w) / 2 : pos === "bas-gauche" ? 28 : v.shown.w - w - 28;
+      return { n, label, v, x, w, y: pos === "haut-droite" ? v.shown.h - 24 : 18 };
     });
+    // Place déjà prise par un pied de page : dit à l'utilisateur, qui choisit un autre endroit.
+    for (let from = 0; from < spots.length; from += 20) {
+      const part = spots.slice(from, from + 20);
+      const seen = await renderPages(dir, p.viewPath, pageRuns(part.map((s) => s.n)), 48, true);
+      for (const { n, v, x, y, w } of part) {
+        const page = seen.get(n);
+        const top = v.shown.h - y - NUMBER_SIZE;
+        if (page && hasInk(page, 48 / 72, { x0: x, y0: top, x1: x + w, y1: top + NUMBER_SIZE * 1.2 })) covered.push(n);
+      }
+    }
+    for (const { n, label, v, x, y } of spots) {
+      const at = v.at(x, y);
+      doc.getPage(n - 1).drawText(label, {
+        x: at.x,
+        y: at.y,
+        size: NUMBER_SIZE,
+        font,
+        color: rgb(0.25, 0.25, 0.3),
+        rotate: degrees(v.rot),
+      });
+    }
   });
   return {
     outputs: [await pdfOut(dir, out, `${stem(p.name)}-numerote.pdf`, p, { pages: p.info.pages })],
-    notes: ["Numéros ajoutés par-dessus le contenu, sans rien déplacer."],
-    engines: ["pdf-lib"],
+    notes: [
+      chosen.length === p.info.pages
+        ? "Numéros ajoutés par-dessus le contenu, sans rien déplacer."
+        : `${pluriel(chosen.length, "page numérotée", "pages numérotées")} sur ${p.info.pages}, sans rien déplacer.`,
+      ...(covered.length
+        ? [
+            `Le numéro touche un texte ou un dessin déjà présent ${covered.length > 1 ? `sur ${covered.length} pages (à partir de la page ${covered[0]})` : `à la page ${covered[0]}`} : choisissez une autre position.`,
+          ]
+        : []),
+    ],
+    engines: ["pdf-lib", "Poppler"],
   };
 }
-
 async function filigrane(dir: string, inputs: InputFile[], o: Opts): Promise<ToolRun> {
   const p = await preparePdf(dir, 0, inputs[0]!);
   requirePdfPermission(p, "modify");
   const text = (o.texte ?? "COPIE").trim().slice(0, 60) || "COPIE";
   const opacity = optNum(o, "opacite", 15, 5, 60, "Opacité") / 100;
+  const chosen = [...new Set(pagesOrThrow(o.pages, p.info.pages))];
   const out = await withPdfLib(dir, p, async (doc) => {
     const font = await doc.embedFont(StandardFonts.HelveticaBold);
     try {
@@ -463,7 +497,8 @@ async function filigrane(dir: string, inputs: InputFile[], o: Opts): Promise<Too
     } catch {
       throw new PdfEngineError("Ce texte contient des caractères que la police du filigrane ne sait pas écrire.");
     }
-    for (const page of doc.getPages()) {
+    for (const n of chosen) {
+      const page = doc.getPage(n - 1);
       const v = pageView(page);
       const { w: width, h: height } = v.shown;
       const size = Math.min(96, (Math.hypot(width, height) * 0.7) / Math.max(4, text.length * 0.6));
@@ -486,7 +521,9 @@ async function filigrane(dir: string, inputs: InputFile[], o: Opts): Promise<Too
   });
   return {
     outputs: [await pdfOut(dir, out, `${stem(p.name)}-filigrane.pdf`, p, { pages: p.info.pages, minRetention: 0.95 })],
-    notes: [`« ${text} » à ${Math.round(opacity * 100)} % d'opacité sur chaque page.`],
+    notes: [
+      `« ${text} » à ${Math.round(opacity * 100)} % d'opacité sur ${chosen.length === p.info.pages ? "chaque page" : pluriel(chosen.length, "page")}.`,
+    ],
     engines: ["pdf-lib"],
   };
 }
@@ -955,6 +992,9 @@ async function pdfVersImage(dir: string, inputs: InputFile[], o: Opts): Promise<
   };
 }
 
+/** Définition sous laquelle une image agrandie paraît floue. */
+const SHARP_DPI = 72;
+
 async function imagesVersPdf(dir: string, files: InputFile[], o: Opts): Promise<ToolRun> {
   const doc = await PDFDocument.create();
   const inputs: InputFile[] = [];
@@ -972,7 +1012,8 @@ async function imagesVersPdf(dir: string, files: InputFile[], o: Opts): Promise<
     if (a4) {
       const [W, H] = w > h ? [841.89, 595.28] : [595.28, 841.89];
       const m = 28;
-      s = Math.min((W - 2 * m) / w, (H - 2 * m) / h);
+      // Un petit logo n'est pas étiré sur toute la page : il deviendrait flou.
+      s = Math.min((W - 2 * m) / w, (H - 2 * m) / h, 72 / SHARP_DPI);
       page = doc.addPage([W, H]);
       [x, y] = [(W - w * s) / 2, (H - h * s) / 2];
     } else page = doc.addPage([w * s, h * s]);
@@ -1511,14 +1552,12 @@ async function metadataCheck(dir: string, path: string): Promise<QcCheck> {
     "/Subject",
     "/Keywords",
   ].filter((k) => info.has(k));
-  const xmp = s.includes('"/Type": "/Metadata"');
+  if (s.includes('"/Type": "/Metadata"')) left.push("XMP");
+  if (hasPhotoTraces(await readFile(path))) left.push("informations d'une photo");
   return {
     label: "Métadonnées effacées",
-    status: left.length || xmp ? "echec" : "ok",
-    detail:
-      left.length || xmp
-        ? `Restent : ${[...left, ...(xmp ? ["XMP"] : [])].join(", ")}`
-        : "Auteur, logiciel, dates, XMP",
+    status: left.length ? "echec" : "ok",
+    detail: left.length ? `Restent : ${left.join(", ")}` : "Auteur, logiciel, dates, XMP, informations des photos",
   };
 }
 
@@ -1766,13 +1805,17 @@ async function comparer(dir: string, inputs: InputFile[]): Promise<ToolRun> {
     ];
     visual.push(...part.map((x) => ({ page: x.b, ratio: changedShare(ia.get(x.a), ib.get(x.b)) })));
   }
-  const money = changed.filter((d) => /\d+[.,]\d{2}/.test(d.text));
+  const money = changed.filter((d) => /\d[.,]\d{2}/.test(d.text));
+  // Image, trait ou couleur changés sans toucher au texte : le rapport doit le dire aussi.
+  const looks = visual.filter((v) => v.ratio === null || v.ratio > 0.001).map((v) => v.page);
   const report = [
     `Comparaison : ${a.name} → ${b.name}`,
     `Pages : ${a.info.pages} → ${b.info.pages}`,
     ...(added.length ? [`Pages ajoutées : ${added.join(", ")}`] : []),
     ...(removed.length ? [`Pages retirées : ${removed.join(", ")}`] : []),
     `Lignes ajoutées : ${changed.filter((d) => d.op === "add").length}, retirées : ${changed.filter((d) => d.op === "del").length}`,
+    ...(looks.length ? [`Aspect modifié : ${pageList(looks)} de la seconde version`] : []),
+    ...(!looks.length && !changed.length && !added.length && !removed.length ? ["Aucune différence trouvée"] : []),
     "",
     ...changed.map((d) => `${d.op === "add" ? "+" : "−"} p.${d.page} ${d.text}`),
   ].join("\n");

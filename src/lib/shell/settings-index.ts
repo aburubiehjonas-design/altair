@@ -298,6 +298,7 @@ export function searchSettings(entries: readonly SettingEntry[], rawQuery: strin
 /**
  * Réglages juste après les pages du menu ; une page déjà proposée comme réglage n'est pas répétée. Si l'un des deux n'a
  * qu'une ressemblance et l'autre un vrai résultat, la ressemblance disparaît (« acompte » proposait « Mon compte »).
+ * Un réglage dont le titre est tapé en entier passe devant : « Mon compte » ouvrait d'abord « Compteurs de congés payés ».
  */
 export function withSettings(
   pages: SearchGroup | null,
@@ -307,7 +308,12 @@ export function withSettings(
   const sure = [pages, settings].some((g) => g && !g.weak);
   const [p, s] = [pages, settings].map((g) => (g && sure && g.weak ? null : g));
   if (!s) return p ? [p, ...found] : [...found];
-  const shown = new Set(s.items.map((i) => i.href));
+  // Page du menu tapée par son titre exact (« Mes restaurants ») : elle reste devant, et n'est pas répétée comme réglage.
+  const keep = p?.exact && !s.exact ? p.items[0]!.href : null;
+  const settingItems = s.items.filter((i) => i.href !== keep);
+  const shown = new Set(settingItems.map((i) => i.href));
   const left = p?.items.filter((i) => !shown.has(i.href)) ?? [];
-  return [...(p && left.length ? [{ ...p, items: left }] : []), s, ...found];
+  const others = p && left.length ? [{ ...p, items: left }] : [];
+  const rest = settingItems.length ? [{ ...s, items: settingItems }] : [];
+  return s.exact ? [...rest, ...others, ...found] : [...others, ...rest, ...found];
 }
