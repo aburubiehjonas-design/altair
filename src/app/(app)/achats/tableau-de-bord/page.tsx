@@ -1,3 +1,4 @@
+import { unitCount } from "@/lib/format/quantite";
 import type { Metadata } from "next";
 import { AutoForm } from "@/components/purchasing/auto-form";
 import Link from "next/link";
@@ -18,8 +19,6 @@ const MONTHS = ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "aoû
 const monthLabel = (iso: string) => `${MONTHS[Number(iso.slice(5, 7)) - 1]} ${iso.slice(2, 4)}`;
 const pct = (v: { toFixed: (n: number) => string } | null) =>
   v === null ? "—" : `${v.toFixed(1).replace(".", ",")} %`;
-const qty = (v: { toDecimalPlaces: (n: number) => { toString: () => string } }) =>
-  v.toDecimalPlaces(2).toString().replace(".", ",");
 const day = (d: string) => d.split("-").reverse().join("/");
 /** Largeur d'une barre en % du plus grand montant (affichage seulement). */
 const width = (v: Money, max: Money) =>
@@ -183,7 +182,7 @@ export default async function PurchaseDashboardPage({
                       {t.name}
                     </Link>
                     <span className="block text-xs text-muted">
-                      {qty(t.quantity)} {t.unit} · {t.supplierNames.join(", ")}
+                      {unitCount(t.quantity.toDecimalPlaces(2), t.unit)} · {t.supplierNames.join(", ")}
                     </span>
                     <Change previous={t.previous} change={t.change} />
                   </span>
@@ -217,9 +216,7 @@ export default async function PurchaseDashboardPage({
                         </Link>
                       </td>
                       <td className="text-sm text-muted">{t.supplierNames.join(", ")}</td>
-                      <td className="num text-right">
-                        {qty(t.quantity)} {t.unit}
-                      </td>
+                      <td className="num text-right">{unitCount(t.quantity.toDecimalPlaces(2), t.unit)}</td>
                       <td className="num text-right">{formatEUR(t.ht)}</td>
                       <td className="num text-right text-muted">{pct(monthShare(t.ht, d.month))}</td>
                       <td className="text-right">

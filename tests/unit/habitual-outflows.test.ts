@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { habitualOutflows, upcomingPurchases, type PastTx } from "@/lib/bank/habitual";
+import { habitualOutflows, readUntil, upcomingPurchases, type PastTx } from "@/lib/bank/habitual";
 import { periodToDate } from "@/lib/web/payroll-period";
 
 const NONE = new Set<string>();
@@ -101,9 +101,11 @@ describe("sorties habituelles prolongées (C19-001)", () => {
 
 describe("achats fournisseurs à venir", () => {
   // 8 semaines entières à 700 € : 100 € par jour.
-  const past = Array.from({ length: 8 }, (_, k) =>
+  const purchases = Array.from({ length: 8 }, (_, k) =>
     tx(new Date(Date.UTC(2026, 10, 30 - 7 * (k + 1))).toISOString().slice(0, 10), "-700.00", "fournisseurs"),
   );
+  // La banque est lue jusqu'à la veille.
+  const past = [tx("2026-11-29", "10.00", "ventes_cb"), ...purchases];
 
   it("rythme moyen × durée, semaine entamée au prorata", () => {
     const r = upcomingPurchases(past, [], "2026-11-30", "2026-12-09")!;
@@ -120,9 +122,70 @@ describe("achats fournisseurs à venir", () => {
   });
 
   it("moins de 4 semaines lues ou aucun achat : pas d'estimation", () => {
-    expect(upcomingPurchases(past.slice(0, 3), [], "2026-11-30", "2026-12-09")).toBeNull();
+    expect(upcomingPurchases(past.slice(0, 4), [], "2026-11-30", "2026-12-09")).toBeNull();
     expect(upcomingPurchases([], [], "2026-11-30", "2026-12-09")).toBeNull();
     expect(upcomingPurchases([since("2026-10-01")], [], "2026-11-30", "2026-12-09")).toBeNull();
+  });
+});
+
+describe("relevé en retard (C19-120)", () => {
+  it("jusqu'où la lecture va : à jour, en retard, très en retard", () => {
+    expect(readUntil(["2026-11-26"], "2026-11-30")).toBe("2026-11-30");
+    expect(readUntil(["2026-11-25", "2026-11-20"], "2026-12-05")).toBe("2026-11-26");
+    expect(readUntil(["2026-10-01"], "2026-12-05")).toBe("2026-12-05");
+    expect(readUntil(["2026-11-20", "2026-12-05"], "2026-12-05")).toBe("2026-12-05");
+    expect(readUntil([], "2026-12-05")).toBe("2026-12-05");
+  });
+
+  it("achats : les jours pas encore lus ne baissent pas le rythme", () => {
+    const past = Array.from({ length: 10 }, (_, k) =>
+      tx(new Date(Date.UTC(2026, 10, 15 - 7 * k)).toISOString().slice(0, 10), "-700.00", "fournisseurs"),
+    );
+    // Lu jusqu'au 15 novembre, regardé le 6 décembre : toujours 700 € par semaine (437,50 € avant).
+    expect(upcomingPurchases(past, [], "2026-12-06", "2026-12-12")).toMatchObject({ weekly: "700.00" });
+  });
+
+  const wages = (...rows: [string, string][]) => [
+    since("2026-08-01"),
+    ...rows.map(([d, a]) => tx(d, a, "salaires")),
+    tx("2026-12-04", "10.00", "ventes_cb"),
+  ];
+  it("salaires de novembre pas encore lus : ils ne disparaissent plus, et restent dus aujourd'hui", () => {
+    const f = habitualOutflows(
+      wages(["2026-10-05", "-4000.00"], ["2026-11-05", "-4000.00"]),
+      "2026-12-08",
+      "2027-01-31",
+      NONE,
+    );
+    expect(f.map((x) => [x.date, x.amount])).toEqual([
+      ["2026-12-08", "-4000.00"],
+      ["2027-01-05", "-4000.00"],
+    ]);
+  });
+
+  it("acompte de novembre lu, solde pas encore : la moyenne reste entière et seul le solde est dû", () => {
+    const f = habitualOutflows(
+      wages(
+        ["2026-09-15", "-1000.00"],
+        ["2026-10-05", "-3000.00"],
+        ["2026-10-15", "-1000.00"],
+        ["2026-11-05", "-3000.00"],
+        ["2026-11-15", "-1000.00"],
+      ),
+      "2026-12-08",
+      "2027-01-10",
+      NONE,
+    );
+    expect(f.map((x) => [x.date, x.amount])).toEqual([
+      ["2026-12-08", "-3000.00"],
+      ["2026-12-15", "-1000.00"],
+      ["2027-01-05", "-3000.00"],
+    ]);
+  });
+
+  it("relevé lu au-delà du mois : une sortie arrêtée reste arrêtée", () => {
+    const rows = [...wages(["2026-10-05", "-4000.00"], ["2026-11-05", "-4000.00"]), tx("2026-12-09", "5.00", null)];
+    expect(habitualOutflows(rows, "2026-12-10", "2027-01-31", NONE)).toEqual([]);
   });
 });
 

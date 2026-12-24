@@ -637,7 +637,11 @@ export async function reviewPdf(r: MonthReview, next: ObjectiveMonth, team: bool
           r.previousGrowth === null
             ? `Par rapport à ${monthName(prev.month)}`
             : `${signedPercent(r.previousGrowth)} sur ${monthName(prev.month)}`,
-        text: r.previousGrowth === null ? "Donnée manquante." : `${euros(r.totals.sales)} contre ${euros(prev.sales)}.`,
+        text: r.previousFrom
+          ? `Ventes importées à partir du ${dayLabel(r.previousFrom)} : pas de comparaison.`
+          : r.previousGrowth === null
+            ? "Donnée manquante."
+            : `${euros(r.totals.sales)} contre ${euros(prev.sales)}.`,
       },
       {
         title: r.yearGrowth === null ? "Par rapport à l'an dernier" : `${signedPercent(r.yearGrowth)} sur l'an dernier`,

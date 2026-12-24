@@ -227,7 +227,7 @@ describe("répondre à tous les anciens avis", () => {
       status: "blocked",
       lastError: expect.stringMatching(/1 ou 2 ★/),
     });
-    expect(pubs.some((p) => p.text === "Merci, à bientôt à Le Soleil.")).toBe(true);
+    expect(pubs.some((p) => p.text === "Merci, à bientôt au Soleil.")).toBe(true);
     // Deuxième appui : rien de nouveau.
     await expect(replyToOldReviews(A.ctx, est1, T0)).rejects.toThrow(/Aucun ancien avis/);
 

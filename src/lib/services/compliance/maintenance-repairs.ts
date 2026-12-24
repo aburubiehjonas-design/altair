@@ -154,13 +154,15 @@ export async function addQuote(
       note: d.note,
       documentMime: file?.mime ?? null,
       documentName: file?.name ?? null,
+      // Le fichier compte aussi (C12-034) : au téléphone, toutes les photos s'appellent « image.jpg ».
+      document: file?.bytes ?? null,
       createdBy: ctx.userId,
     };
     const deja = await dejaSaisi(tx, Q, `devis:${issue.id}`, { ...saisie, status: "a_valider" });
     if (deja) return { id: deja.id, repairer, amountHt, amountTtc, read };
     const [row] = await tx
       .insert(Q)
-      .values({ ...saisie, document: file?.bytes ?? null, extracted: extractedJson(read) })
+      .values({ ...saisie, extracted: extractedJson(read) })
       .returning({ id: Q.id });
     if (issue.status === "ouvert") await tx.update(P).set({ status: "en_cours" }).where(eq(P.id, issue.id));
     await writeAudit(tx, {
@@ -358,6 +360,8 @@ async function pennylaneCandidates(
         eq(R.organizationId, organizationId),
         eq(R.establishmentId, establishmentId),
         eq(R.kind, "supplier_invoice"),
+        // Une facture archivée ou supprimée dans Pennylane n'est plus un coût : jamais rattachée seule (C19-114).
+        sql`${R.raw}->>'archived_at' IS NULL`,
         exclude.length ? notInArray(R.id, exclude) : undefined,
       ),
     )
@@ -563,6 +567,7 @@ export async function attachInvoice(
           eq(R.organizationId, ctx.organizationId),
           eq(R.establishmentId, establishmentId),
           eq(R.kind, "supplier_invoice"),
+          sql`${R.raw}->>'archived_at' IS NULL`,
         ),
       );
     if (!r)
@@ -616,7 +621,7 @@ export async function attachInvoice(
   }
   return dbx.transaction(async (tx) => {
     // Double appui, ou deux personnes à la fois : une seule facture par panne, vérifié une fois son tour venu.
-    const { document, extracted, ...typed } = values;
+    const { extracted, ...typed } = values;
     const saisie = {
       ...typed,
       organizationId: ctx.organizationId,
@@ -637,7 +642,7 @@ export async function attachInvoice(
     }
     const [row] = await tx
       .insert(I)
-      .values({ ...saisie, document, extracted })
+      .values({ ...saisie, extracted })
       .returning({ id: I.id, amountHt: I.amountHt, amountTtc: I.amountTtc, source: I.source });
     await writeAudit(tx, {
       organizationId: ctx.organizationId,

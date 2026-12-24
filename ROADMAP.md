@@ -1,5 +1,7 @@
 # Feuille de route
 
+**24/12/2026 (v0.1161.1)** : HACCP, audit 360°, tour 12 : traces sur la petite étiquette, lots de rappel lisibles en entier, réimpression directe de 100 étiquettes.
+
 **24/12/2026 (v0.1145)** : appli Pointeuse, tour 10 : l'émargement nomme les refus et garde la saisie.
 
 **24/12/2026 (v0.1138)** : HACCP, audit 360°, tour 11 : allergènes « à vérifier » et jamais coupés sur les étiquettes, nettoyage du soir demandé au bon moment, tournées après minuit dans l'ordre.
@@ -7,6 +9,7 @@
 **24/12/2026 (v0.1140)** : AltairPDF : « PDF en Word » lit les scans et garde logos, graphiques, signatures et encadrés.
 **24/12/2026 (v0.1142)** : Google : chiffres de la fiche expliqués quand Google ne les donne plus, vues écrites sous chaque mois, rien d'effacé après une coupure.
 **24/12/2026 (v0.1143)** : Document unique (audit 360°, chantier 06, tour 9) : actions de prévention réunies et terminées en un geste, brouillon oublié rappelé.
+**24/12/2026 (v0.1146)** : Aide : avant de supprimer ou d'annuler, la question dit ce qui est perdu et ce qui reste ; 5 guides (173), réponses directes aux questions fréquentes.
 
 **24/12/2026 (v0.1122)** : Google : délier un restaurant ne coupe plus les autres du même compte, accès refusé renouvelé tout de suite, actualité jamais publiée deux fois après une panne de Google.
 
@@ -26,6 +29,11 @@
 **24/12/2026 (v0.1134)** : Sécurité (audit 360°, chantier 13, tour 10) : assistance ALTAIR mieux encadrée, liens personnels effacés des e-mails envoyés.
 
 **24/12/2026 (v0.1134)** : Sécurité (audit 360°, chantier 13, tour 9) : conversion de documents, déconnexion, formulaires et recherche publique de date renforcés.
+**24/12/2026 (v0.1159)** : Sécurité (audit 360°, chantier 13, tour 11) : motif de départ réservé à ceux qui gèrent les dossiers, messages d'erreur sans texte technique, changement de clé de chiffrement complet.
+
+**24/12/2026 (v0.1152)** : Sécurité (audit 360°, chantier 13, tour 10) : assistance ALTAIR mieux encadrée, liens personnels effacés des e-mails envoyés.
+
+**24/12/2026 (v0.1130)** : Sécurité (audit 360°, chantier 13, tour 9) : conversion de documents, déconnexion, formulaires et recherche publique de date renforcés.
 
 **24/12/2026 (v0.1091)** : HACCP, audit 360°, tour 9 : relevés, huiles et refroidissement saisis sans réseau jamais perdus.
 **24/12/2026 (v0.1095)** : Aide, audit 360°, lot 9 : 48 explications réécrites simplement, phrase d'introduction lisible en entier au téléphone.
@@ -49,6 +57,7 @@
 **24/12/2026 (v0.1041)** : AltairPDF : scans lourds et longs documents dix fois plus rapides, « Caviarder » dit les mots non trouvés, réglages impossibles refusés.
 **24/12/2026 (v0.1043)** : Aide, audit 360°, lot 6 : recherche dans l'aide des salariés, arrêt maladie expliqué, droit manquant dit clairement.
 **24/12/2026 (v0.1042)** : Aide, audit 360°, lot 5 : 18 guides de plus (153 au total), recherche réglée sur 248 questions tapées vite.
+**24/12/2026 (v0.1148)** : Achats (audit 360°, tour 10) : fichiers mieux lus (prix net, petites quantités, pertes en %, conditionnements), fiche fournisseur plus courte au téléphone.
 **24/12/2026 (v0.1116)** : Achats (audit 360°, tour 9) : pages plus courtes et plus claires au téléphone, fichier lu dès qu'il est choisi.
 **24/12/2026 (v0.1072)** : Achats (audit 360°, tour 8) : comptages, factures et bons commencés gardés sur l'appareil, sans écraser un collègue.
 **24/12/2026 (v0.1056)** : HACCP, audit 360°, tours 6 et 7 : alertes intoxication, rappels, laboratoire et sondes qui n'oublient plus rien.
@@ -110,6 +119,7 @@
 **24/12/2026 (v0.1067)** : site public (audit 360°, chantier 09, tour 7) : plan de maîtrise sanitaire, visite blanche, registre de sécurité, pannes et DUERP présentés, page introuvable avec le menu ; tour 8 : quatorze fonctions de plus et trois conseils pratiques ; tour 9 : mot de passe gardé quand le réseau coupe, contrastes renforcés de Windows.
 **24/12/2026 (v0.1093)** : site public (audit 360°, chantier 09, tour 10) : impression lisible (noir sur blanc, sans menu, réponses dépliées) et textes entiers quand on les agrandit à 200 %.
 **24/12/2026 (v0.1129)** : site public (audit 360°, chantier 09, tour 11) : page IA.LTAIR : dix-huit questions réellement posées dans l'application, les trois mentions de fiabilité et ce que l'outil ne fait pas.
+**24/12/2026 (v0.1158)** : site public (audit 360°, chantier 09, tour 12) : démonstration et inscription : l'action corrective d'un relevé hors plage est demandée, deux mots de passe différents sont signalés avant l'envoi, l'erreur d'un SIRET corrigé disparaît.
 **23/12/2026 (v0.930)** : appli Planning (Mon espace) : s'ouvre sans réseau sur le planning gardé, tient en très grand texte.
 **23/12/2026 (v0.924)** : AltairPDF : images, formulaires, notes, annuler et rétablir, PDF vers Excel, lecture d'un PDF ; une ligne corrigée quitte vraiment le fichier.
 **23/12/2026 (v0.920)** : Administration ALTAIR : page Coûts (serveur, domaine, applications, IA), consommation par restaurant, incidents du site gardés un an et signalés dans la cloche.

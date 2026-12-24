@@ -221,7 +221,7 @@ export default async function MemberAccessPage({ params }: { params: Promise<{ i
                 hidden={{ id: m.id }}
                 submit="Revenir aux accès du rôle"
                 buttonClass={small}
-                confirm="Retirer tous les réglages fins de cette personne ?"
+                confirm="Revenir aux accès du rôle ? Les accès ajoutés ou retirés un par un pour cette personne sont effacés. Il faudra les cocher à nouveau pour les remettre."
               />
             )}
           </div>

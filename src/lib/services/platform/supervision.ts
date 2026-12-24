@@ -292,11 +292,11 @@ export async function collectChecks(
       code: "connecteurs",
       label: "Connecteurs (tous les restaurants)",
       status: down.length ? "attention" : "ok",
-      detail: `${failing.length} en reprise espacée, ${pluriel(suspended.length, "suspendu")}, ${errors} en erreur.`,
+      detail: `${failing.length} en reprise espacée, ${suspended.length} en essai quotidien, ${errors} en erreur.`,
       items: down.slice(0, 10).map((c) => ({
         label: c.name,
         detail: `${CONNECTORS.find((x) => x.provider === c.provider)?.name ?? c.provider} ${
-          c.failures >= MAX_AUTO_FAILURES ? "suspendu" : c.failures > 0 ? "en reprise espacée" : "en erreur"
+          c.failures >= MAX_AUTO_FAILURES ? "en essai quotidien" : c.failures > 0 ? "en reprise espacée" : "en erreur"
         }, ${c.lastSyncAt ? `dernière lecture le ${when(c.lastSyncAt)}` : "jamais lu"}`,
         organizationId: c.id,
       })),

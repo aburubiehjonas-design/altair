@@ -115,6 +115,21 @@ describe("Faire connaître ALTAIR : adresses des réseaux", () => {
     );
     expect(normalizeSocialUrl("linkedin", "  ")).toBeNull();
   });
+  it("garde le numéro d'une page Facebook sans nom, sans le suivi (C14-064)", () => {
+    const page = "https://www.facebook.com/profile.php?id=61550000000000";
+    expect(normalizeSocialUrl("facebook", page)).toBe(page);
+    expect(normalizeSocialUrl("facebook", `${page}&locale=fr_FR#fil`)).toBe(page);
+    expect(normalizeSocialUrl("facebook", "https://www.facebook.com/profile.php?sk=about&id=61550000000000")).toBe(
+      page,
+    );
+    expect(normalizeSocialUrl("facebook", "https://www.facebook.com/people/Altair/61550000000000/?ref=x")).toBe(
+      "https://www.facebook.com/people/Altair/61550000000000",
+    );
+    expect(() => normalizeSocialUrl("facebook", "https://www.facebook.com/profile.php")).toThrow(/Facebook/);
+    expect(normalizeSocialUrl("instagram", "https://www.instagram.com/altair.paris/?igsh=abc#x")).toBe(
+      "https://www.instagram.com/altair.paris",
+    );
+  });
   it("refuse une adresse d'un autre site ou d'un autre réseau", () => {
     expect(() => normalizeSocialUrl("instagram", "https://evil.example/altair")).toThrow(/Instagram/);
     expect(() => normalizeSocialUrl("tiktok", "https://instagram.com/altair")).toThrow(/TikTok/);

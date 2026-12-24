@@ -21,6 +21,7 @@
 import { estAdresseMail } from "@/lib/format/adresse-mail";
 import { D } from "@/lib/finance";
 import { DomainError } from "@/lib/errors";
+import { INJOIGNABLE } from "@/lib/integrations/health";
 
 export class CashpadError extends DomainError {
   constructor(
@@ -109,7 +110,7 @@ async function cashpadGet(
   try {
     res = await fetcher(url, { headers: { Accept: "application/json" } });
   } catch {
-    throw new CashpadError("Cashpad ne répond pas : réessayez dans quelques minutes.");
+    throw new CashpadError("Cashpad ne répond pas : réessayez dans quelques minutes.", INJOIGNABLE);
   }
   if (res.status < 200 || res.status >= 300) throw new CashpadError(explainStatus(res.status), res.status);
   let body: unknown;

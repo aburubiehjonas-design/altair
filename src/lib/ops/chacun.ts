@@ -4,14 +4,15 @@
  * journal, les suivants sont traités, puis `conclure()` fait échouer l'étape pour que la supervision la voie.
  */
 
-/** Autant d'échecs de suite : la cause est commune (base injoignable), inutile d'essayer tous les restaurants. */
+/** Autant de restaurants différents en échec de suite : la cause est commune (base injoignable), inutile d'essayer tous les restaurants. */
 export const ECHECS_DE_SUITE_MAX = 20;
 
 export function chacun(tache: string, log: Pick<Console, "error"> = console) {
   let faits = 0,
     rates = 0,
-    deSuite = 0,
     premier: unknown = null;
+  // Restaurants et non éléments (C12-035) : vingt documents en échec chez un seul client n'arrêtent pas les autres.
+  const deSuite = new Set<string>();
   const conclure = () => {
     if (!rates) return;
     const message = premier instanceof Error ? premier.message : String(premier);
@@ -29,15 +30,16 @@ export function chacun(tache: string, log: Pick<Console, "error"> = console) {
     rater,
     /** Nombre d'échecs jusqu'ici. */
     rates: () => rates,
-    /** Traite un élément ; une erreur n'arrête pas les suivants. `quoi` : identifiant technique, jamais un nom. */
-    async essayer(quoi: string, run: () => Promise<unknown>): Promise<void> {
+    /** Traite un élément ; une erreur n'arrête pas les suivants. `quoi` : identifiant technique, jamais un nom ;
+     * `restaurant` : à donner quand un même restaurant a plusieurs éléments (salariés, documents, sondes). */
+    async essayer(quoi: string, run: () => Promise<unknown>, restaurant: string = quoi): Promise<void> {
       faits++;
       try {
         await run();
-        deSuite = 0;
+        deSuite.clear();
       } catch (e) {
         rater(quoi, e);
-        if (++deSuite >= ECHECS_DE_SUITE_MAX) conclure();
+        if (deSuite.add(restaurant).size >= ECHECS_DE_SUITE_MAX) conclure();
       }
     },
     /** À appeler à la fin : l'étape est en échec si au moins un élément l'a été. */

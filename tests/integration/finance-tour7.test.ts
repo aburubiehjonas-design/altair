@@ -238,6 +238,22 @@ describe("Cashpad : aucune clôture perdue", () => {
   });
 });
 
+describe("Tester la caisse pendant une panne (audit 360° C07-052)", () => {
+  it("panne passagère : la caisse reste reliée ; accès refusé : en erreur", async () => {
+    const est = await newEst("Panne");
+    await link(est);
+    await testCashpad(A.ctx, est, db, fake);
+    const reponse =
+      (status: number): Fetcher =>
+      async () => ({ status, text: async () => "{}" });
+    expect((await testCashpad(A.ctx, est, db, reponse(503))).ok).toBe(false);
+    expect((await testCashpad(A.ctx, est, db, () => Promise.reject(new Error("réseau")))).ok).toBe(false);
+    expect(await conn(est)).toMatchObject({ status: "connected", lastError: null });
+    expect((await testCashpad(A.ctx, est, db, reponse(401))).ok).toBe(false);
+    expect((await conn(est)).status).toBe("error");
+  });
+});
+
 describe("Relevés et factures à payer", () => {
   it("une opération déjà importée ne prend plus la facture de la nouvelle opération (C19-062)", async () => {
     const est = await newEst("Relevé");

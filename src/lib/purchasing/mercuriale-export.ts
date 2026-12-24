@@ -164,7 +164,7 @@ export function buildMercurialeExport(
         "Commandes",
       ],
       money: ["Prix HT", "Prix comparé HT"],
-      widths: [1.3, 0.9, 2.2, 1.6, 1.1, 0.8, 0.8, 0.5, 0.9, 0.4, 0.8, 0.7],
+      widths: [1.3, 0.8, 2, 1.6, 1.05, 0.75, 0.7, 0.75, 1.15, 0.7, 0.75, 0.85],
       rows: sorted.map((r) => [
         r.supplierName,
         r.offer.supplierRef,
@@ -226,7 +226,7 @@ export function buildMercurialeExport(
       "Offres",
     ],
     money: ["Meilleur prix HT", "Prix HT"],
-    widths: [2.2, 1.1, 1, 0.4, 1.4, 0.9, 0.8, 0.8, 0.5, 0.8, 0.5],
+    widths: [2.1, 1.1, 1.1, 0.65, 1.4, 0.8, 0.75, 0.75, 0.65, 0.75, 0.55],
     rows: products.map(({ best: r, count }) => [
       r.itemName,
       familyOf(r.family),

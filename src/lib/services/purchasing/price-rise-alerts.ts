@@ -5,6 +5,7 @@
  * ou l'ouvre dans sa propre messagerie et l'envoie elle-même. Lecture seule (aucune écriture, donc aucun audit).
  * Textes produits par modèle à partir des chiffres d'ALTAIR, sans service d'IA payant.
  */
+import { unitCount } from "@/lib/format/quantite";
 import { and, eq, isNull } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
@@ -61,7 +62,6 @@ const price = (v: D | string) => {
   const d = toDecimal(v).toDecimalPlaces(4);
   return (d.decimalPlaces() < 2 ? d.toFixed(2) : d.toString()).replace(".", ",");
 };
-const qty = (d: D) => d.toDecimalPlaces(1).toString().replace(".", ",");
 
 export async function priceRiseAlerts(ctx: AccessContext, today: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "purchases.view");
@@ -185,7 +185,7 @@ export async function priceRiseAlerts(ctx: AccessContext, today: string, dbx: DB
       currentPrice: price(m.current!.price),
       currentDate: m.current!.date,
       risePct: m.pct ? m.pct.toString().replace(".", ",") : null,
-      yearlyQuantity: row.quantity12m.gt(0) ? `${qty(row.quantity12m)} ${row.item.unit}` : null,
+      yearlyQuantity: row.quantity12m.gt(0) ? unitCount(row.quantity12m.toDecimalPlaces(1), row.item.unit) : null,
       competingOffer: cheaper ? { price: price(cheaper.normalized), baseLabel: cheaper.baseLabel } : null,
       restaurant: org?.name ?? "",
       signature: me?.name ?? "",

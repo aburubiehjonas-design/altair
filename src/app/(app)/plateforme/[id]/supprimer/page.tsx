@@ -49,7 +49,8 @@ export default async function DeleteClientPage({ params }: { params: Promise<{ i
             <Alert tone="danger" title={`Effacement définitif le ${dateFr(eraseOn)}`}>
               {pluriel(c.companies.length, "société")}, {pluriel(c.establishments.length, "établissement")},{" "}
               {pluriel(c.members.length, "compte")} et toutes leurs données. Dès maintenant, plus personne ne peut
-              s&apos;y connecter ; jusqu&apos;au {dateFr(eraseOn)}, vous pouvez annuler depuis sa fiche.
+              s&apos;y connecter ; jusqu&apos;au {dateFr(eraseOn)}, vous pouvez annuler depuis sa fiche. Aucun e-mail ne
+              part : prévenez vous-même le propriétaire.
             </Alert>
             <ActionForm
               action={deleteClientAction}

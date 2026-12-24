@@ -4,12 +4,18 @@
  * avec effacement des données lues. Aucune connexion n'est simulée : seuls les connecteurs réellement codés
  * (Pennylane, Gmail en envoi, clé Anthropic) ont des actions ; les autres affichent leur mode de secours.
  */
-import { and, asc, desc, eq, inArray, isNotNull, isNull, lte, ne, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, lte, ne, or, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, hasPermission, type AccessContext, type Permission } from "@/lib/auth/permissions";
 import { SALES_READING_PACKS, type PackCode } from "@/lib/modules/packs";
 import { CONNECTORS, connectorAvailability, type ConnectorDef } from "@/lib/integrations/registry";
-import { connectionHealth, isValidInterval, nextSyncAfter, type Health } from "@/lib/integrations/health";
+import {
+  MAX_AUTO_FAILURES,
+  connectionHealth,
+  isValidInterval,
+  nextSyncAfter,
+  type Health,
+} from "@/lib/integrations/health";
 import { PENNYLANE_KINDS, type Fetcher } from "@/lib/pennylane/client";
 import { listEstablishments } from "@/lib/services/account/structure";
 import { requireEstablishment } from "@/lib/services/core/scope";
@@ -437,7 +443,7 @@ export async function setAutoSync(
   if (!c?.secretEnc || c.status === "disabled")
     throw new ConnectError("Connectez d'abord ce service pour cet établissement.");
   // Activation : première lecture au prochain passage du planificateur si rien n'a été lu depuis un intervalle, sinon à l'échéance normale.
-  // L'activation relance aussi une reprise suspendue (compteur d'échecs remis à 0).
+  // L'activation relance aussi une lecture ralentie (compteur d'échecs remis à 0).
   const due = c.lastSyncAt
     ? new Date(Math.max(now.getTime(), c.lastSyncAt.getTime() + input.intervalHours * 3_600_000))
     : now;
@@ -523,8 +529,8 @@ export async function runAutoSyncs(now: Date = new Date(), dbx: DB = defaultDb, 
         isNotNull(IC.secretEnc),
         ne(IC.status, "disabled"),
         inArray(IC.provider, [...SYNCABLE_PROVIDERS]),
-        isNotNull(IC.nextSyncAt),
-        lte(IC.nextSyncAt, now),
+        // Sans date et 6 échecs : lecture arrêtée par l'ancienne règle, elle reprend (C07-051).
+        or(lte(IC.nextSyncAt, now), and(isNull(IC.nextSyncAt), gte(IC.consecutiveFailures, MAX_AUTO_FAILURES))),
       ),
     )
     .orderBy(asc(IC.nextSyncAt))

@@ -1,9 +1,11 @@
 "use client";
+import { unitCount } from "@/lib/format/quantite";
 import { useActionState, useMemo, useState } from "react";
 import { Alert, Button, Input, Label, Select } from "@/components/ui/primitives";
 import { Stepper } from "@/components/ui/stepper";
 import { IDLE } from "@/components/ui/action-form";
 import { useKeptSubmit } from "@/components/ui/kept-submit";
+import { OpenedSince } from "@/components/ui/opened-since";
 import { WEEKDAYS } from "@/lib/purchasing/order-day";
 import { frNum, isNum, normNum } from "@/lib/ui/quantity-input";
 import { saveTemplateAction } from "./actions";
@@ -63,6 +65,7 @@ export function TemplateForm({
   return (
     <form action={a} onSubmit={aSubmit} className="space-y-5">
       {id && <input type="hidden" name="id" value={id} />}
+      {id && <OpenedSince />}
       <input type="hidden" name="payload" value={payload} />
       <div className="grid gap-4 sm:grid-cols-3">
         <div>
@@ -144,7 +147,7 @@ export function TemplateForm({
               <div className="min-w-0 max-sm:basis-full sm:flex-1">
                 <p className="font-medium">{it?.name ?? "Produit archivé"}</p>
                 <p className="text-xs text-muted">
-                  {it?.packSize ? `${it.packLabel ?? "colis"} de ${frNum(it.packSize)} ${it.unit}` : it?.unit}
+                  {it?.packSize ? `${it.packLabel ?? "colis"} de ${unitCount(it.packSize, it.unit)}` : it?.unit}
                 </p>
               </div>
               <Stepper

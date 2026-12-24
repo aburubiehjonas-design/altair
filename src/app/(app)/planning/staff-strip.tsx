@@ -69,7 +69,10 @@ export function StaffStrip({ v, compact = false }: { v: PlanningView; compact?: 
       </section>
     );
   return (
-    <div className="mb-5 grid grid-cols-[9rem_1fr] items-center gap-2 text-xs" data-staff-strip>
+    <div
+      className="mb-5 grid grid-cols-[9rem_1fr] max-sm:grid-cols-[5.5rem_1fr] items-center gap-2 text-xs"
+      data-staff-strip
+    >
       <span className="font-semibold text-fg">Présents par heure</span>
       {cells}
     </div>

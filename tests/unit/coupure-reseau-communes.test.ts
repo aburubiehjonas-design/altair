@@ -1,6 +1,7 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
+import { verifierConfirmation } from "@/components/ui/password-input";
 import { periodLabel } from "@/lib/team/inspection-pack";
 import { reseauJoignable } from "@/lib/web/reseau-joignable";
 import { MESSAGE_COUPURE, sansCoupureErreur } from "@/lib/web/coupure-reseau";
@@ -122,5 +123,25 @@ describe("Coupure de réseau : Administratif, réglages, profil et pages publiqu
       expect(css, f).toContain("[data-wordmark] { forced-color-adjust: none; background: CanvasText; }");
       expect(css, f).toContain("{ border: 1px solid; }");
     }
+  });
+
+  it("mots de passe différents : signalés avant l'envoi, sans vider les champs (tour 12)", () => {
+    for (const f of ["inscription/signup-form", "reinitialiser/reset-form", "bienvenue/welcome-form"]) {
+      const code = readFileSync(`src/app/${f}.tsx`, "utf8");
+      expect(code, f).toContain("onInput={verifierConfirmation}");
+      expect(code, f).toContain("onSubmit={submit}");
+    }
+    const saisir = (password: string, confirm: string) => {
+      let message = "";
+      const champs: Record<string, unknown> = {
+        password: { value: password },
+        confirm: { value: confirm, setCustomValidity: (m: string) => (message = m) },
+      };
+      verifierConfirmation({ currentTarget: { elements: { namedItem: (n: string) => champs[n] } } } as never);
+      return message;
+    };
+    expect(saisir("Une phrase longue", "Une phrase longu")).toContain("ne correspondent pas");
+    expect(saisir("Une phrase longue", "")).toBe("");
+    expect(saisir("Une phrase longue", "Une phrase longue")).toBe("");
   });
 });

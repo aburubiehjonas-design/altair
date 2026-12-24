@@ -682,6 +682,9 @@ export async function assetSuggestions(
           eq(pr.kind, "supplier_invoice"),
           gte(pr.date, since),
           sql`${pr.categories}::text ILIKE '%immobilis%'`,
+          // Ni facture archivée dans Pennylane, ni avoir : on n'inscrit pas un bien à partir d'eux (C19-112).
+          sql`${pr.raw}->>'archived_at' IS NULL`,
+          sql`(${pr.amount} IS NULL OR ${pr.amount} >= 0)`,
         ),
       )
       .orderBy(desc(pr.date))
@@ -690,7 +693,8 @@ export async function assetSuggestions(
     .filter((x) => !linkedPl.has(x.id) && (x.categories ?? []).some((c) => /immobilis/i.test(c.label)))
     .map((x) => ({
       ...x,
-      totalHt: x.amount ? (x.tax ? Money.of(x.amount).sub(Money.of(x.tax)) : Money.of(x.amount)).toFixed() : null,
+      // Sans TVA connue, le HT est inconnu : le TTC (`amount`) ne passe jamais pour du HT (C19-112).
+      totalHt: x.amount && x.tax !== null ? Money.of(x.amount).sub(Money.of(x.tax)).toFixed() : null,
     }));
   return { purchases, pennylane };
 }

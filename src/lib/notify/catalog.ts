@@ -303,6 +303,15 @@ export const CATEGORIES: readonly Category[] = [
     modules: [],
     channels: { in_app: on, email: on, push: on, sms: off },
   },
+  // Audit 360° C07-048 : une connexion coupée ne se voyait que sur la page Connexions.
+  {
+    code: "connexions",
+    label: "Comptes reliés",
+    description: "Boîte d'envoi Gmail, caisse ou Pennylane qui ne répond plus : une fois par panne.",
+    kinds: ["connexion_coupee"],
+    needs: ["connect.manage"],
+    channels: { in_app: on, email: on, push: on, sms: none },
+  },
   {
     code: "idees",
     label: "Mes demandes à ALTAIR",
