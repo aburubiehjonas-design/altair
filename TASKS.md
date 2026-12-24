@@ -104,6 +104,8 @@
 - [x] Audit 360°, chantier 13, tour 8 (v0.1104) : limites par connexion tenues sous une rafale, tables communes en lecture seule pour les restaurants (C13-035, C13-036).
 - [x] Audit 360°, chantier 12, tours 4 et 5, code (v0.1066) : suppression d'un salarié, fusion de clients, produit archivé réimporté, saisie refaite après suppression, tâches automatiques isolées par restaurant, alertes jamais perdues.
 - [x] Audit 360°, chantier 17, Aide, lots 5 à 7 (v0.1042, v0.1043, v0.1069) : 29 guides, recherche dans Mon espace, boutons cités vérifiés sur la page du guide. Reste : essai par de vrais salariés.
+- [x] Audit 360°, chantier 03, tour 19 (v0.1377) : surcoût jamais compensé par un manque ni compté deux fois, pages plus courtes au téléphone.
+- [x] Audit 360°, chantier 03, tour 18 (v0.1410) : livraisons sans facture dans la comparaison, écarts en valeur absolue, arrondis, boutons au téléphone.
 - [x] Audit 360°, chantier 03, tour 17 (v0.1337) : cases vides et répétitions cachées au téléphone, troisième colonne entière.
 - [x] Audit 360°, chantier 03, tours 15 et 16 (v0.1309) : lecture des photos de bons de livraison, références mal lues écartées, changement de fournisseur distingué d'une hausse, montants des alertes, « Lire la suite » au téléphone, stock en tête de fiche.
 - [x] Audit 360°, chantier 03, tours 13 et 14 (v0.1259) : faux écarts de prix retirés, livraison en deux fois suivie, type de plat et TVA à l'import, coût des plats protégé, pertes par pages.

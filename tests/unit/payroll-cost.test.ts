@@ -580,7 +580,7 @@ describe("Labor cost et résultat avec la masse salariale estimée", () => {
     });
     expect(r.laborCostRatio).toMatchObject({ value: "18.00", status: "estimated", reliability: "low" });
     expect(r.laborCostRatio.formula).toMatch(
-      /charges « payroll » retenues \+ masse salariale chargée estimée.*planning publié.*à valider par l'expert-comptable/,
+      /charges « salaires et cotisations » retenues \+ masse salariale chargée estimée.*planning publié.*à valider par l'expert-comptable/,
     );
     expect(r.laborCostRatio.evidence).toContain(`masse-salariale:${E}:2026-11-02:2026-11-03`);
     expect(r.missingCategories).not.toContain("payroll");
