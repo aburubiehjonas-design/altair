@@ -182,15 +182,6 @@ function shadeOf(
   return n > total * 0.4 && light < (scan ? 200 : 250) ? color.toString(16).padStart(6, "0") : null;
 }
 
-/** Fond foncé sous un texte : la moitié la plus claire de la zone reste sombre. Règle pure. */
-export function isDark(page: Raster, scale: number, b: { x0: number; y0: number; x1: number; y1: number }): boolean {
-  const seen: number[] = [];
-  for (let y = Math.max(0, Math.round(b.y0 * scale)); y < Math.min(page.height, b.y1 * scale); y++)
-    for (let x = Math.max(0, Math.round(b.x0 * scale)); x < Math.min(page.width, b.x1 * scale); x += 2)
-      seen.push(page.data[(y * page.width + x) * page.per + (page.per === 3 ? 1 : 0)]!);
-  return seen.length > 0 && median(seen) < 110;
-}
-
 /** Couleur du papier d'une page rendue en petit ; null si elle est blanche ou sans couleur dominante. Règle pure. */
 export const paperOf = (page: Raster | undefined) =>
   page ? shadeOf(page, 1, { x0: 0, y0: 0, x1: page.width, y1: page.height }) : null;

@@ -12,6 +12,8 @@
  *
  * Chaque fichier produit passe par le contrôle qualité (`qc.ts`) avant d'être proposé.
  */
+import { shrinkImages } from "./shrink-images";
+import { carryGuide, guideOf, tagLayers, type Guide, type Part } from "./bookmarks";
 import { pluriel } from "@/lib/format/pluriel";
 import { randomBytes } from "node:crypto";
 import { open, readFile, writeFile, stat } from "node:fs/promises";
@@ -210,6 +212,13 @@ async function withZip(dir: string, outputs: Produced[], name: string): Promise<
 
 // ───────────────────────────── Organiser ─────────────────────────────
 
+const range = (p: PreparedPdf) => Array.from({ length: p.info.pages }, (_, i) => i + 1);
+
+/** Signets et liens du document `p` remis dans un fichier fait de ses pages `pages`. */
+async function keepGuide(guide: Guide | null, file: string, pages: number[]) {
+  if (guide) await carryGuide(file, [{ guide, pages }]);
+}
+
 async function fusionner(dir: string, inputs: InputFile[]): Promise<ToolRun> {
   const pdfs: PreparedPdf[] = [];
   for (const [i, f] of inputs.entries()) {
@@ -218,16 +227,42 @@ async function fusionner(dir: string, inputs: InputFile[]): Promise<ToolRun> {
     pdfs.push(p);
   }
   const out = join(dir, "fusion.pdf");
-  await qpdfOk(dir, ["--empty", "--pages", ...pdfs.map((p) => p.path), "--", out], "Fusion");
+  // qpdf ne garde pas le réglage des calques : un calque éteint par l'auteur réapparaîtrait dans la fusion.
+  const files: string[] = [];
+  for (const [i, p] of pdfs.entries()) files.push(await tagLayers(p.path, join(dir, `calques-${i}.pdf`)));
+  // Fichiers joints (XML d'une Factur-X) repris eux aussi ; un préfixe départage deux noms identiques.
+  const joined = pdfs.flatMap((p, i) =>
+    p.info.attachments.length ? ["--copy-attachments-from", p.path, `--prefix=${i + 1}-`, "--"] : [],
+  );
+  await qpdfOk(dir, ["--empty", "--pages", ...files, "--", ...joined, out], "Fusion");
   const total = pdfs.reduce((s, p) => s + p.info.pages, 0);
+  // Un signet par document, et dessous ceux qu'il avait déjà.
+  const parts: Part[] = [];
+  for (const p of pdfs)
+    parts.push({ guide: (await guideOf(p)) ?? { marks: [], names: new Map() }, pages: range(p), title: stem(p.name) });
+  const marked = await carryGuide(out, parts);
   const text = pdfs.flatMap((p) => p.textPages);
   return {
     outputs: [
       await pdfOut(dir, out, `${stem(inputs[0]!.name)}-fusion.pdf`, null, { pages: total, sourceTextPages: text }),
     ],
-    notes: [`${pdfs.length} documents, ${total} pages, dans l'ordre choisi.`],
+    notes: [
+      `${pdfs.length} documents, ${total} pages, dans l'ordre choisi.`,
+      marked
+        ? "Un signet mène au début de chaque document ; leurs propres signets sont gardés."
+        : "Document trop lourd pour y remettre les signets.",
+    ],
     engines: ["qpdf"],
   };
+}
+
+/** Découpe régulière : qpdf ne recopie pas les fichiers joints ; un morceau choisi, lui, les garde tous. */
+function leftBehind(p: PreparedPdf, kept = false): string[] {
+  const n = p.info.attachments.length;
+  if (!n) return [];
+  return kept
+    ? [`${pluriel(n, "fichier joint gardé", "fichiers joints gardés")} dans chaque morceau.`]
+    : [`${pluriel(n, "fichier joint reste", "fichiers joints restent")} dans l'original seulement.`];
 }
 
 async function diviser(dir: string, inputs: InputFile[], o: Opts): Promise<ToolRun> {
@@ -237,13 +272,17 @@ async function diviser(dir: string, inputs: InputFile[], o: Opts): Promise<ToolR
   const size = optNum(o, "taille", 1, 1, 1000, "Pages par fichier");
   if (p.info.pages <= size)
     throw new PdfEngineError(`Le document n'a que ${pluriel(p.info.pages, "page")} : rien à diviser.`);
-  await qpdfOk(dir, [p.path, `--split-pages=${size}`, join(dir, "part-%d.pdf")], "Découpe");
+  // Un calque éteint le reste dans chaque morceau.
+  const source = await tagLayers(p.path, join(dir, "calques.pdf"));
+  await qpdfOk(dir, [source, `--split-pages=${size}`, join(dir, "part-%d.pdf")], "Découpe");
   const parts = await listFiles(dir, "part-");
-  const outputs = await mapLanes(parts, (path, i) => {
+  const guide = (await guideOf(p)) ?? (source === p.path ? null : { marks: [], names: new Map() });
+  const outputs = await mapLanes(parts, async (path, i) => {
     const from = i * size + 1;
     const to = Math.min(p.info.pages, from + size - 1);
     reportStep(`Contrôle du fichier ${i + 1} sur ${parts.length}`);
     const map = Array.from({ length: to - from + 1 }, (_, k) => from + k);
+    await keepGuide(guide, path, map);
     return pdfOut(dir, path, `${stem(p.name)}-p${from}${to > from ? `-${to}` : ""}.pdf`, p, {
       pages: map.length,
       pageMap: map,
@@ -251,7 +290,7 @@ async function diviser(dir: string, inputs: InputFile[], o: Opts): Promise<ToolR
   });
   return {
     outputs: await withZip(dir, outputs, `${stem(p.name)}-pages.zip`),
-    notes: [`${parts.length} fichiers de ${size} page${size > 1 ? "s" : ""} au plus.`],
+    notes: [`${parts.length} fichiers de ${size} page${size > 1 ? "s" : ""} au plus.`, ...leftBehind(p)],
     engines: ["qpdf"],
   };
 }
@@ -267,6 +306,7 @@ async function diviserPlages(dir: string, p: PreparedPdf, plages: string): Promi
   if (parts.length > SEPARATE_FILES_MAX) throw new PdfEngineError(`${SEPARATE_FILES_MAX} morceaux au plus.`);
   const used = new Set<number>();
   const names = new Set<string>();
+  const guide = await guideOf(p);
   const outputs = await mapLanes(parts, async (part, i) => {
     reportStep(`Morceau ${i + 1} sur ${parts.length}`);
     const pages = pagesOrThrow(part, p.info.pages);
@@ -277,6 +317,7 @@ async function diviserPlages(dir: string, p: PreparedPdf, plages: string): Promi
     names.add(name);
     const out = join(dir, `morceau-${i + 1}.pdf`);
     await qpdfOk(dir, [p.path, "--pages", ".", pages.join(","), "--", out], "Découpe");
+    await keepGuide(guide, out, pages);
     return pdfOut(dir, out, `${name}.pdf`, p, { pages: pages.length, pageMap: pages });
   });
   const left = p.info.pages - used.size;
@@ -288,6 +329,7 @@ async function diviserPlages(dir: string, p: PreparedPdf, plages: string): Promi
         ? ["La virgule réunit des pages dans un même fichier ; pour plusieurs fichiers, séparez par un point-virgule."]
         : []),
       ...(left ? [`${pluriel(left, "page")} du document ${left > 1 ? "ne sont" : "n'est"} dans aucun morceau.`] : []),
+      ...leftBehind(p, true),
     ],
     engines: ["qpdf"],
   };
@@ -297,6 +339,7 @@ async function reorder(dir: string, p: PreparedPdf, pages: number[], name: strin
   requirePdfPermission(p, "assemble");
   const out = join(dir, "pages.pdf");
   await qpdfOk(dir, [p.path, "--pages", ".", pages.join(","), "--", out], "Pages");
+  await keepGuide(await guideOf(p), out, pages);
   return {
     outputs: [await pdfOut(dir, out, name, p, { pages: pages.length, pageMap: pages, sourceInk: inkOf(dir, p) })],
     notes: [note],
@@ -1438,12 +1481,26 @@ async function assainir(dir: string, inputs: InputFile[], o: Opts): Promise<Tool
   };
 }
 
+/** Entrées du dictionnaire d'informations (auteur, logiciel, dates) d'un fichier. */
+async function infoKeys(dir: string, path: string): Promise<Set<string>> {
+  const show = async (what: string) => {
+    const r = await runEngine("qpdf", [`--show-object=${what}`, path], { cwd: dir });
+    return r.stdout.toString("latin1");
+  };
+  const trailer = await show("trailer");
+  const ref = /\/Info (\d+) (\d+) R/.exec(trailer);
+  const text = ref ? await show(`${ref[1]},${ref[2]}`) : (/\/Info <<.*?>>/s.exec(trailer)?.[0] ?? "");
+  return new Set(text.match(/\/[A-Za-z]+/g));
+}
+
 async function metadataCheck(dir: string, path: string): Promise<QcCheck> {
   const j = await runEngine("qpdf", ["--json=2", "--json-key=qpdf", path], {
     cwd: dir,
     maxOutputBytes: 256 * 1024 * 1024,
   });
   const s = j.stdout.toString("utf8");
+  // Seul le dictionnaire d'informations compte : un signet porte lui aussi un « /Title », un fichier joint ses dates.
+  const info = await infoKeys(dir, path);
   const left = [
     "/Author",
     "/Creator",
@@ -1453,7 +1510,7 @@ async function metadataCheck(dir: string, path: string): Promise<QcCheck> {
     "/Title",
     "/Subject",
     "/Keywords",
-  ].filter((k) => s.includes(`"${k}"`));
+  ].filter((k) => info.has(k));
   const xmp = s.includes('"/Type": "/Metadata"');
   return {
     label: "Métadonnées effacées",
@@ -1607,19 +1664,28 @@ async function compressOne(
   );
   const engines = ["qpdf"];
   let path = lossless;
+  // Champs à remplir, fichiers joints : Ghostscript les perdrait. Seules les images sont alors allégées.
+  const fragile = p.info.formFields > 0 || p.info.attachments.length > 0;
+  const lighten = async (out: string, dpi: number, settings: string) => {
+    if (!fragile) {
+      if (!engines.includes("Ghostscript")) engines.push("Ghostscript");
+      return gsCompress(dir, p.path, out, dpi, settings);
+    }
+    const draft = `${out}.images`;
+    const done = await shrinkImages(dir, lossless, draft, dpi);
+    await qpdfOk(dir, [done ? draft : lossless, "--object-streams=generate", out], "Compression");
+  };
   if (level === "equilibre" || level === "maximal") {
     const g = join(dir, `c${i}-gs.pdf`);
-    await gsCompress(dir, p.path, g, GS_PRESET[level]!.dpi, GS_PRESET[level]!.settings);
-    engines.push("Ghostscript");
+    await lighten(g, GS_PRESET[level]!.dpi, GS_PRESET[level]!.settings);
     if ((await stat(g)).size < (await stat(path)).size) path = g;
   } else if (level === "cible") {
     const target = Math.round(optNum(o, "cible", 2, 0.1, 100, "Taille cible", false) * 1024 * 1024);
     const ladder = [200, 150, 110, 72].slice(0, TARGET_SIZE_MAX_ATTEMPTS - 1);
     if ((await stat(path)).size > target) {
-      engines.push("Ghostscript");
       for (const dpi of ladder) {
         const g = join(dir, `c${i}-${dpi}.pdf`);
-        await gsCompress(dir, p.path, g, dpi, dpi >= 150 ? "/ebook" : "/screen");
+        await lighten(g, dpi, dpi >= 150 ? "/ebook" : "/screen");
         if ((await stat(g)).size < (await stat(path)).size) path = g;
         if ((await stat(path)).size <= target) break;
       }
@@ -1650,7 +1716,15 @@ async function compressOne(
         detail: `Non atteinte : ${frBytes(after)} au mieux sans rendre le texte illisible.`,
       });
   }
-  return { out: res, note: `${p.name} : ${frBytes(before)} → ${frBytes(after)}.`, engines };
+  const kept = [
+    p.info.formFields ? "champs à remplir" : "",
+    p.info.attachments.length ? pluriel(p.info.attachments.length, "fichier joint", "fichiers joints") : "",
+  ].filter(Boolean);
+  return {
+    out: res,
+    note: `${p.name} : ${frBytes(before)} → ${frBytes(after)}.${kept.length ? ` Gardés : ${kept.join(" et ")}.` : ""}`,
+    engines,
+  };
 }
 
 async function compresser(dir: string, inputs: InputFile[], o: Opts): Promise<ToolRun> {

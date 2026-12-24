@@ -54,7 +54,10 @@ export type VisiteInput = {
   checklistTemplates: number;
   checklists: Completion;
   fryers: number;
+  /** Friteuse contrôlée depuis le plus longtemps ; null si une friteuse n'a jamais été contrôlée. */
   oilLastDays: number | null;
+  /** Son nom, s'il y a plusieurs friteuses. */
+  oilFryer?: string | null;
   traceLastDays: number | null;
   /** Entamés ou préparations dont la DLC est dépassée et qui sont peut-être encore en cuisine. */
   openedExpired: number;
@@ -63,6 +66,7 @@ export type VisiteInput = {
   correctiveOpen: number;
   correctiveOldestDays: number | null;
   pest: { contract: boolean; contractExpired: boolean; late: boolean; lastActivity: string | null };
+  /** nonConform12m : analyses non conformes de l'année qu'aucune analyse conforme n'a suivies. */
   lab: { contract: boolean; late: boolean; nonConform12m: number };
 };
 
@@ -90,7 +94,7 @@ export const severityLabel: Record<GapSeverity, string> = {
   conseil: "Conseil",
 };
 
-const pct = (c: Completion) => (c.expected ? Math.round((Math.min(c.done, c.expected) / c.expected) * 100) : 100);
+const pct = (c: Completion) => (c.expected ? Math.floor((Math.min(c.done, c.expected) * 100) / c.expected) : 100);
 const days = (n: number) => `${n} jour${n > 1 ? "s" : ""}`;
 
 /** Niveau d'après l'écart le plus grave (les conseils ne comptent pas). */
@@ -122,6 +126,8 @@ export function visiteBlanche(i: VisiteInput, q = ""): VisiteResult {
   const gaps: VisiteGap[] = [];
   const ok: VisiteOk[] = [];
   const W = i.windowDays;
+  const equipments = `${i.equipment} équipement${i.equipment > 1 ? "s" : ""}`;
+  const fryer = i.oilFryer ? ` (${i.oilFryer})` : "";
   const check = (gap: VisiteGap | null, good: VisiteOk | null) => {
     if (gap) gaps.push(gap);
     else if (good) ok.push(good);
@@ -160,7 +166,10 @@ export function visiteBlanche(i: VisiteInput, q = ""): VisiteResult {
       {
         id: "froid-releves",
         domain: "froid",
-        title: `Relevés de température tenus (${pct(i.temperatures)} %, ${i.equipment} équipement${i.equipment > 1 ? "s" : ""})`,
+        // C01-113 : sans aucun jour à juger, « 100 % » serait inventé.
+        title: i.temperatures.expected
+          ? `Relevés de température tenus (${pct(i.temperatures)} %, ${equipments})`
+          : `${equipments} en place, pas encore de jour complet à juger`,
       },
     );
   }
@@ -201,8 +210,8 @@ export function visiteBlanche(i: VisiteInput, q = ""): VisiteResult {
             severity: "majeur",
             title:
               i.oilLastDays === null
-                ? "Aucun contrôle d'huile de friture enregistré"
-                : `Dernier contrôle d'huile il y a ${days(i.oilLastDays)}`,
+                ? `Aucun contrôle d'huile de friture enregistré${fryer}`
+                : `Dernier contrôle d'huile il y a ${days(i.oilLastDays)}${fryer}`,
             why: "Une huile trop utilisée devient toxique (composés polaires au-delà de 25 %) : l'inspecteur demande la preuve des contrôles.",
             todo: "Tester l'huile de chaque friteuse avec la bandelette ou le testeur et noter le résultat.",
             href: `/haccp/huiles${q}`,
@@ -213,7 +222,7 @@ export function visiteBlanche(i: VisiteInput, q = ""): VisiteResult {
               id: "cuisson-huiles",
               domain: "cuisson",
               severity: "mineur",
-              title: `Dernier contrôle d'huile il y a ${days(i.oilLastDays)}`,
+              title: `Dernier contrôle d'huile il y a ${days(i.oilLastDays)}${fryer}`,
               why: "Un contrôle par semaine au moins montre que les huiles sont suivies.",
               todo: "Tester l'huile de chaque friteuse et noter le résultat.",
               href: `/haccp/huiles${q}`,
@@ -355,7 +364,13 @@ export function visiteBlanche(i: VisiteInput, q = ""): VisiteResult {
         },
         W,
       ),
-      { id: "nettoyage-fait", domain: "nettoyage", title: `Plan de nettoyage suivi (${pct(i.cleaning)} %)` },
+      {
+        id: "nettoyage-fait",
+        domain: "nettoyage",
+        title: i.cleaning.expected
+          ? `Plan de nettoyage suivi (${pct(i.cleaning)} %)`
+          : "Plan de nettoyage en place, pas encore de jour complet à juger",
+      },
     );
   }
 
@@ -462,11 +477,24 @@ export function visiteBlanche(i: VisiteInput, q = ""): VisiteResult {
       {
         id: "autocontroles-listes",
         domain: "autocontroles",
-        title: `Listes de contrôle remplies (${pct(i.checklists)} %)`,
+        title: i.checklists.expected
+          ? `Listes de contrôle remplies (${pct(i.checklists)} %)`
+          : "Listes de contrôle en place, pas encore de jour complet à juger",
       },
     );
   }
-  if (!i.lab.contract) {
+  if (i.lab.nonConform12m > 0) {
+    gaps.push({
+      id: "autocontroles-labo",
+      domain: "autocontroles",
+      severity: "majeur",
+      title: `${i.lab.nonConform12m} analyse${i.lab.nonConform12m > 1 ? "s" : ""} de laboratoire non conforme${i.lab.nonConform12m > 1 ? "s" : ""}, sans analyse conforme depuis`,
+      why: "Une analyse non conforme doit être suivie d'une correction et d'une nouvelle analyse.",
+      todo: "Relire le rapport, corriger la cause, et prévoir une analyse de contrôle.",
+      href: `/haccp/laboratoire${q}`,
+      cta: "Voir les analyses",
+    });
+  } else if (!i.lab.contract) {
     gaps.push({
       id: "autocontroles-labo",
       domain: "autocontroles",
@@ -476,17 +504,6 @@ export function visiteBlanche(i: VisiteInput, q = ""): VisiteResult {
       todo: "Si vous avez un laboratoire, enregistrer son contrat et ses rapports.",
       href: `/haccp/laboratoire${q}`,
       cta: "Ajouter le laboratoire",
-    });
-  } else if (i.lab.nonConform12m > 0) {
-    gaps.push({
-      id: "autocontroles-labo",
-      domain: "autocontroles",
-      severity: "majeur",
-      title: `${i.lab.nonConform12m} analyse${i.lab.nonConform12m > 1 ? "s" : ""} de laboratoire non conforme${i.lab.nonConform12m > 1 ? "s" : ""} cette année`,
-      why: "Une analyse non conforme doit être suivie d'une correction et d'une nouvelle analyse.",
-      todo: "Relire le rapport, corriger la cause, et prévoir une analyse de contrôle.",
-      href: `/haccp/laboratoire${q}`,
-      cta: "Voir les analyses",
     });
   } else if (i.lab.late) {
     gaps.push({

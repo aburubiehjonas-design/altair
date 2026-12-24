@@ -187,8 +187,9 @@ export default async function parcours({ browser, step, shot, loginAs, owner }) 
       const p = owner.page;
       await p.goto(BASE + "/connect/comptes");
       await p.locator("[data-accounts-progress]").waitFor();
-      assert.equal(await p.locator("[data-account]").count(), 9);
-      assert.equal(await p.locator('[data-account="boite_mail"]').getAttribute("data-state"), "waiting");
+      assert.equal(await p.locator("[data-account]").count(), 8);
+      // Module Boîte mail retiré : plus proposé à un restaurant qui n'en a jamais relié (C07-054).
+      assert.equal(await p.locator('[data-account="boite_mail"]').count(), 0);
       assert.equal(await p.locator('[data-account="google"]').getAttribute("data-state"), "waiting");
       assert.equal(await p.locator('[data-account="google"] [data-account-action]').count(), 0);
       assert.equal(await p.locator('[data-account="caisse"]').getAttribute("data-state"), "fallback");

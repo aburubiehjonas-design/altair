@@ -186,7 +186,7 @@ export default async function GooglePostPage({
         <div className="mb-4">
           <Alert
             tone="danger"
-            title={`Mot interdit : « ${p.blockedWords.join(" », « ")} ». Corrigez le texte (mots interdits : Réputation › Règles de réponse).`}
+            title={`Mot interdit : « ${p.blockedWords.join(" », « ")} ». Corrigez le texte (mots interdits : Réglages › Réponses aux avis).`}
           />
         </div>
       ) : null}

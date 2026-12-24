@@ -1,5 +1,15 @@
 import { D, type DecimalInput } from "@/lib/finance/decimal";
 import { COUNT_UNITS } from "./count-units";
+const CONTENT = "(?:cl|ml|cc|litres?|lt|l|kg|gr|g)";
+/** Ce qui suit un nombre sans en faire un colis : contenance, dimension, durée, degré, pourcentage. */
+const NOT_A_COUNT = `(?![\\d.]|\\s?(?:${CONTENT}|cm|mm|m|mois|ans?|jours?|heures?|h)\\b|\\s?[%°])`;
+const BEFORE = new RegExp(`(?:^|[^\\d.])(\\d{1,3})\\s?[x×*]\\s?\\d+(?:\\.\\d+)?\\s?${CONTENT}\\b`);
+const SIZES = /(?<![\d.])\d+(?:\.\d+)?(\s?)[x×*]\1\d+(?:\.\d+)?(?:\1[x×*]\1\d+(?:\.\d+)?)?(?![\d.])/g;
+const AFTER = new RegExp(`(?:^|[\\s\\d)]|\\d\\s?${CONTENT})[x×]\\s?(\\d{1,3})${NOT_A_COUNT}`);
+const BOXES =
+  "cartons?|caisses?|colis|packs?|lots?|bo[iî]tes?|sachets?|paquets?|barquettes?|plateaux?|plaques?|filets?|poches?|sacs?|seaux?|[ée]tuis?|fardeaux?|palettes?|bottes?|bacs?|cagettes?|conditionnement|vendus?";
+const OF = new RegExp(`(?:(?:^|[\\s(])(?:${BOXES})\\s+de|(?:^|\\s)par)\\s+(\\d{1,3})${NOT_A_COUNT}`);
+
 /**
  * Nombre d'unités par colis lu dans un nom de produit ou un libellé fournisseur (v0.417) : « Eau gazeuse 50clx20 » → 20,
  * « Coca 6x33cl » → 6, « Œufs x 30 » → 30. Suggestion sur la fiche produit ; appliquée à la commande seulement via namePackSize
@@ -10,23 +20,16 @@ export function packCountFromName(...names: (string | null | undefined)[]): numb
     if (!raw) continue;
     const s = raw.toLowerCase().replace(/,/g, ".");
     // « 6x33cl », « 12 x 1 l » : le nombre AVANT le x, suivi d'une contenance.
-    const before = s.match(/(?:^|[^\d.])(\d{1,3})\s?[x×*]\s?\d+(?:\.\d+)?\s?(?:cl|ml|l|g|kg)\b/);
-    if (before) {
-      const n = Number(before[1]);
-      if (n > 1) return n;
-    }
-    // « 50clx20 », « x 30 », « colis x24 » : le nombre APRÈS le x.
-    const after = s.match(/(?:^|[\s\d)a-z])[x×]\s?(\d{1,3})(?![\d.]|\s?(?:cl|ml|l|g|kg)\b)/);
-    if (after) {
-      const n = Number(after[1]);
-      if (n > 1) return n;
-    }
-    // « Caisse de 20 », « carton par 12 » (sans contenance derrière).
-    const de = s.match(/(?:^|\s)(?:de|par)\s+(\d{1,3})(?![\d.]|\s?(?:cl|ml|l|g|kg)\b)/);
-    if (de) {
-      const n = Number(de[1]);
-      if (n > 1) return n;
-    }
+    const before = BEFORE.exec(s);
+    if (before && Number(before[1]) > 1) return Number(before[1]);
+    // « Serviette 40x40 », « film 45 x 300 m » : des dimensions, jamais un colis (audit 360°, C03-116).
+    const rest = s.replace(SIZES, " ");
+    // « 50clx20 », « x 30 », « colis x24 » : le nombre APRÈS le x. Le x d'un mot (« inox 18 ») ne compte pas.
+    const after = AFTER.exec(rest);
+    if (after && Number(after[1]) > 1) return Number(after[1]);
+    // « Caisse de 20 », « carton par 12 » (sans contenance derrière) ; « jus de 3 agrumes » n'est pas un colis.
+    const de = OF.exec(rest);
+    if (de && Number(de[1]) > 1) return Number(de[1]);
   }
   return null;
 }

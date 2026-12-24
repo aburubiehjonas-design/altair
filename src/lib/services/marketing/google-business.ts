@@ -7,7 +7,7 @@
  * Déconnexion : celle du compte Google (google-account.ts), qui annule les publications, efface la publication automatique et
  * retire les avis lus chez Google dans la même transaction (google-review-cleanup, ADR-073, ADR-142).
  */
-import { and, count, desc, eq, inArray, isNotNull, isNull, like, max, or } from "drizzle-orm";
+import { and, count, desc, eq, inArray, isNotNull, isNull, like, lt, max, or, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import {
   PermissionDeniedError,
@@ -26,6 +26,7 @@ import {
   type GoogleFetcher,
   type GoogleLocation,
 } from "@/lib/google/business";
+import { RECHECK_DAYS, REPLY_NOT_VISIBLE } from "@/lib/google/moderation";
 import { reviewFingerprint } from "@/lib/reputation/rules";
 import { fetchInsights, locationId } from "@/lib/google/insights";
 import { todayParis } from "@/lib/web/scope";
@@ -448,6 +449,8 @@ export async function syncGoogleReviews(
         insightsRefresh = true;
       const inserted: { id: string; rating: number; reviewedOn: string; source: string }[] = [];
       const fresh: NewGoogleReview[] = [];
+      const answered = mapped.flatMap((g) => (g?.reply ? [g.externalId] : []));
+      await repliesBack(tx, ctx.organizationId, establishmentId, answered, now);
       for (const g of mapped) {
         if (!g) continue;
         const reply = g.reply
@@ -482,6 +485,7 @@ export async function syncGoogleReviews(
           const photoKey = (l: typeof g.photos | null) =>
             JSON.stringify((l ?? []).map((x) => [x.url, x.label, x.video]));
           const newPhotos = photoKey(g.photos) !== photoKey(same.photos);
+          if (!g.reply && same.replyText) await replyRemoved(tx, same, now);
           if (!changed && !copyReply && !newerReply && !newPhotos) continue;
           await tx
             .update(V)
@@ -689,6 +693,82 @@ export async function syncGoogleReviews(
     });
     return { ...result, error };
   }
+}
+
+/** Google peut mettre un moment à montrer une réponse : rien n'est conclu pendant la première heure. */
+const REPLY_SETTLE_MS = 3_600_000;
+
+/**
+ * Avis relu sans réponse alors qu'ALTAIR en affichait une « sur Google ». Écrite par ALTAIR : elle est dite « Plus sur Google »
+ * et reste là pour être publiée de nouveau (les 7 premiers jours, `recheckPublished` s'en charge avec le motif du refus).
+ * Écrite directement sur Google puis retirée là-bas : l'avis redevient « à répondre », le texte reste au journal.
+ */
+async function replyRemoved(tx: Tx, review: typeof V.$inferSelect, now: Date) {
+  if (review.replyOrigin !== "auto" && review.replyOrigin !== "google") return;
+  if (!review.repliedAt || now.getTime() - review.repliedAt.getTime() < REPLY_SETTLE_MS) return;
+  const R = schema.reviewPublications;
+  const [marked] = await tx
+    .update(R)
+    .set({ googleReplyState: "DELETED", lastError: REPLY_NOT_VISIBLE, updatedAt: now })
+    .where(
+      and(
+        eq(R.reviewId, review.id),
+        eq(R.organizationId, review.organizationId),
+        eq(R.status, "published"),
+        sql`${R.googleReplyState} IS DISTINCT FROM 'DELETED'`,
+        or(
+          eq(R.googleReplyState, "APPROVED"),
+          lt(R.publishedAt, new Date(now.getTime() - RECHECK_DAYS * 24 * REPLY_SETTLE_MS)),
+        ),
+      ),
+    )
+    .returning({ id: R.id });
+  const written = review.replyOrigin === "google";
+  if (written)
+    await tx
+      .update(V)
+      .set({ replyText: null, repliedAt: null, repliedBy: null, replyOrigin: null })
+      .where(and(eq(V.id, review.id), eq(V.organizationId, review.organizationId)));
+  if (marked || written)
+    await writeAudit(tx, {
+      organizationId: review.organizationId,
+      userId: null,
+      action: "review.reply_gone",
+      entityType: "review",
+      entityId: review.id,
+      before: { reply: review.replyText, origin: review.replyOrigin },
+    });
+}
+
+/** Réponse de nouveau visible chez Google : l'avertissement « Plus sur Google » est retiré. */
+async function repliesBack(tx: Tx, organizationId: string, establishmentId: string, externalIds: string[], now: Date) {
+  if (!externalIds.length) return;
+  const R = schema.reviewPublications;
+  await tx
+    .update(R)
+    .set({ googleReplyState: "APPROVED", lastError: null, updatedAt: now })
+    .where(
+      and(
+        eq(R.organizationId, organizationId),
+        eq(R.establishmentId, establishmentId),
+        eq(R.status, "published"),
+        eq(R.googleReplyState, "DELETED"),
+        inArray(
+          R.reviewId,
+          tx
+            .select({ id: V.id })
+            .from(V)
+            .where(
+              and(
+                eq(V.organizationId, organizationId),
+                eq(V.establishmentId, establishmentId),
+                eq(V.source, "google"),
+                inArray(V.externalId, externalIds),
+              ),
+            ),
+        ),
+      ),
+    );
 }
 
 async function cancelPending(tx: Tx, reviewId: string, now: Date) {
