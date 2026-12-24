@@ -7,14 +7,22 @@
 import { typedNumber } from "@/lib/format/nombre-saisi";
 import { amountInCurrentPack, orderPack } from "@/lib/purchasing/pack-count";
 import { lineQuantityText, supplierComment } from "@/lib/purchasing/order-note";
-import { earliestDelivery, hasRhythm, isDeliverable } from "@/lib/purchasing/order-day";
+import {
+  deliveryFor,
+  earliestDelivery,
+  hasRhythm,
+  isDeliverable,
+  normalizeDays,
+  stillComingFrom,
+} from "@/lib/purchasing/order-day";
 import { todayParis } from "@/lib/web/scope";
 import { orderPdfFileName } from "@/lib/purchasing/order-pdf-link";
 import { parisDate } from "@/lib/team/clock";
+import { addDays } from "@/lib/reservations/rules";
 import { francoAmount, francoOf, francoStatus, type FrancoLine } from "@/lib/purchasing/franco";
 import { orderVat } from "@/lib/purchasing/product-vat";
 import { customerRefFor } from "@/lib/services/purchasing/supplier-customer-refs";
-import { and, asc, desc, eq, inArray, isNull, ne, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, isNull, ne, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
@@ -779,12 +787,21 @@ export const receptionSchema = z.object({
 });
 export type ReceptionInput = z.input<typeof receptionSchema>;
 
+/** Un bon peut être saisi après coup, des mois après sa livraison ; à près d'un an d'écart, c'est l'année qui est fausse. */
+const MAX_DAYS_BEFORE_ORDER = 300;
+
 /** Réception : quantités et prix réellement livrés (0 = manquant). La commande est ensuite figée et entre dans le stock. */
 export async function receiveOrder(ctx: AccessContext, id: string, input: ReceptionInput, dbx: DB = defaultDb) {
   assertPermission(ctx, "purchases.manage");
   const order = await mustLoad(ctx, id, dbx, ["sent", "confirmed"]);
   const data = receptionSchema.parse(input);
   if (data.receivedDate > today()) throw new OrderError("La date de réception ne peut pas être dans le futur.");
+  // Une année ou un mois tapé de travers rangerait les quantités et les prix reçus dans une période déjà passée.
+  const ordered = parisDate(order.orderedAt ?? order.createdAt);
+  if (data.receivedDate < addDays(ordered, -MAX_DAYS_BEFORE_ORDER))
+    throw new OrderError(
+      `La commande date du ${ordered.split("-").reverse().join("/")} : vérifiez la date de réception (${data.receivedDate.split("-").reverse().join("/")}).`,
+    );
   // Audit ChatGPT OPS-12 (v0.563) : une réception antidatée dans un mois clos ne recalcule plus la consommation figée.
   await assertStockPeriodOpen(
     dbx,
@@ -926,6 +943,16 @@ async function nextOrderNumberUnchecked(tx: Tx, organizationId: string): Promise
   return `BC-${year}-${String(max + 1).padStart(4, "0")}`;
 }
 
+/** Sans date choisie, le reste arrive au prochain jour de livraison du fournisseur (le lendemain s'il n'a pas de jours). */
+async function nextDeliveryAfterUnchecked(tx: Tx, ctx: AccessContext, supplierId: string, day: string) {
+  const [s] = await tx
+    .select({ deliveryDays: schema.suppliers.deliveryDays })
+    .from(schema.suppliers)
+    .where(and(eq(schema.suppliers.id, supplierId), eq(schema.suppliers.organizationId, ctx.organizationId)));
+  const rhythm = { deliveryDays: normalizeDays(s?.deliveryDays), cutoff: null, leadTimeDays: 1 };
+  return deliveryFor(day, rhythm) ?? addDays(day, 1);
+}
+
 /**
  * Reliquat : nouveau bon « envoyée » chez le même fournisseur, au prix commandé, pour ce qui n'a pas été livré. Il ne repart
  * pas chez le fournisseur (c'est le reste de la même commande) ; il porte son propre numéro pour la réception et la facture.
@@ -944,8 +971,7 @@ async function createBackorderUnchecked(
   if (wanted && wanted < receivedDate)
     throw new OrderError("La date de livraison du reliquat ne peut pas précéder la réception.");
   const number = await nextOrderNumberUnchecked(tx, ctx.organizationId);
-  const expectedDate =
-    wanted ?? new Date(Date.parse(`${receivedDate}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
+  const expectedDate = wanted ?? (await nextDeliveryAfterUnchecked(tx, ctx, order.supplierId, receivedDate));
   const rows = rest.map(({ line: l, rest: q }, i) => {
     const packSize = l.packSize ? new D(l.packSize) : null;
     const packs = packSize && q.div(packSize).isInteger() ? q.div(packSize) : null;
@@ -1287,6 +1313,7 @@ export async function orderCatalog(ctx: AccessContext, orderId: string, dbx: DB 
         eq(schema.purchaseOrders.organizationId, ctx.organizationId),
         eq(schema.purchaseOrders.establishmentId, o.establishmentId),
         inArray(schema.purchaseOrders.status, ["sent", "confirmed"]),
+        gte(schema.purchaseOrders.expectedDate, stillComingFrom(today())),
         ne(schema.purchaseOrders.id, orderId),
       ),
     );

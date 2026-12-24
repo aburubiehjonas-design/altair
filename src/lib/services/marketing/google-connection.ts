@@ -9,7 +9,7 @@
  *   `publicConfig` = { accountName, locationName, title, address, lastSync }.
  */
 import type { GoogleInsights } from "@/lib/google/insights";
-import { and, eq, isNotNull, isNull } from "drizzle-orm";
+import { and, eq, isNotNull, isNull, ne, or, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { hasPermission, memberSubject } from "@/lib/auth/permissions";
 import { GoogleError, defaultFetcher, type GoogleFetcher } from "@/lib/google/business";
@@ -164,12 +164,21 @@ export async function accessToken(
 }
 
 async function markRevoked(organizationId: string, c: typeof C.$inferSelect, dbx: DB) {
-  if (c.status === "error" && c.lastError === REVOKED_MESSAGE) return; // déjà signalé : une seule fois
   await dbx.transaction(async (tx) => {
-    await tx
+    // Une seule fois, et seulement pour l'accès refusé : un compte relié à nouveau entre-temps n'est jamais remis en erreur.
+    const [done] = await tx
       .update(C)
       .set({ status: "error", lastError: REVOKED_MESSAGE })
-      .where(and(eq(C.id, c.id), eq(C.organizationId, organizationId)));
+      .where(
+        and(
+          eq(C.id, c.id),
+          eq(C.organizationId, organizationId),
+          eq(C.secretEnc, c.secretEnc!),
+          or(ne(C.status, "error"), sql`${C.lastError} IS DISTINCT FROM ${REVOKED_MESSAGE}`),
+        ),
+      )
+      .returning({ id: C.id });
+    if (!done) return;
     await notify(tx, organizationId, await connectManagers(tx, organizationId), {
       kind: "avis_alerte",
       title: "Google : accès retiré",

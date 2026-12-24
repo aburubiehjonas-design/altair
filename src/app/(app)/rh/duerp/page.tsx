@@ -374,9 +374,11 @@ export default async function DuerpPage({
         </Card>
       ))}
 
-      {manage && d.units.length > 0 && (
+      {manage && (
         <Card className="mb-5">
-          <CardTitle>Ajouter une unité de travail</CardTitle>
+          <CardTitle hint={d.units.length ? undefined : "Pour partir d'une page blanche, sans le modèle"}>
+            Ajouter une unité de travail
+          </CardTitle>
           <ActionForm
             action={saveUnitAction}
             hidden={{ establishmentId: d.establishment.id }}

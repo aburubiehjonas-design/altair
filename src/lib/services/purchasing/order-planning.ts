@@ -14,6 +14,7 @@ import {
   itemNeed,
   normalizeDays,
   orderDayPlan,
+  stillComingFrom,
   weekdayRevenue,
   type ItemNeed,
   type OrderDayPlan,
@@ -144,6 +145,7 @@ export async function orderPlan(
           eq(O.organizationId, ctx.organizationId),
           eq(O.establishmentId, establishmentId),
           inArray(O.status, ["sent", "confirmed"]),
+          gte(O.expectedDate, stillComingFrom(today)),
         ),
       ),
     dbx

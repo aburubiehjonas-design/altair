@@ -45,11 +45,9 @@ export async function saveSheetAction(_p: FormState, f: FormData): Promise<FormS
     };
     let saved: string;
     try {
-      const other = await changedByOther(
-        s.ctx,
-        { entityType: "job_sheet", entityId: id ?? "", action: "job_sheet.update" },
-        f,
-      );
+      const other =
+        (await changedByOther(s.ctx, { entityType: "job_sheet", entityId: id ?? "", action: "job_sheet.update" }, f)) ??
+        (await changedByOther(s.ctx, { entityType: "job_sheet", entityId: id ?? "", action: "job_sheet.import" }, f));
       if (other) return { status: "error", message: other };
       const file = f.get("file");
       if (str(f, "mode") === "pdf" && (!id || (file instanceof File && file.size))) {

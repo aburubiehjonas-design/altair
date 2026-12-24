@@ -188,6 +188,15 @@ describe("Contrôle des commandes : commande, bon de livraison, facture Pennylan
       .from(schema.emailOutbox)
       .where(and(eq(schema.emailOutbox.organizationId, A.org.id), eq(schema.emailOutbox.kind, "demande_avoir")));
     expect(m!.subject).toMatch(/^Relance : Demande d'avoir /);
+    // C19-044 : deuxième relance, la date citée reste celle de la demande, pas celle de la première relance.
+    const asked = tenDaysAgo.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" });
+    expect(m!.text).toContain(`${cr.number} du ${asked}`);
+    await remindCreditRequest(A.ctx, cr.id, "Le Bistrot");
+    const mails = await db
+      .select({ body: schema.emailOutbox.text })
+      .from(schema.emailOutbox)
+      .where(and(eq(schema.emailOutbox.organizationId, A.org.id), eq(schema.emailOutbox.kind, "demande_avoir")));
+    expect(mails.map((x) => x.body.includes(`${cr.number} du ${asked}`))).toEqual([true, true]);
     const [audit] = await db
       .select()
       .from(schema.auditLog)
