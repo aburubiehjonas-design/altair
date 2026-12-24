@@ -77,4 +77,15 @@ describe("page rechargée pendant une saisie", () => {
     for (const f of ["round-form.tsx", "checklists/fill-form.tsx", "receptions/reception-form.tsx"])
       expect(lire(`src/app/(app)/haccp/${f}`), f).toContain("data-brouillon");
   });
+
+  it("appli Commande : saisie gardée si le téléphone ferme la page, sauf les écrans qui ont leur brouillon", () => {
+    expect(lire("src/components/shell/keep-input.tsx")).toContain("(haccp|achats|fournisseurs|stocks|menus)");
+    for (const f of [
+      "achats/commandes/order-forms.tsx",
+      "achats/factures/nouvelle/invoice-form.tsx",
+      "menus/recipe-form.tsx",
+      "stocks/inventaires/[id]/count-form.tsx",
+    ])
+      expect(lire(`src/app/(app)/${f}`), f).toContain("data-brouillon");
+  });
 });

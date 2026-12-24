@@ -221,6 +221,7 @@ export function CountForm({
 
   return (
     <form
+      data-brouillon
       action={a}
       onSubmit={(e) => {
         markSent();

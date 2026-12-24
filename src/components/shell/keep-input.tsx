@@ -101,11 +101,12 @@ export function KeepInput({
         // stockage plein ou refusé : comme avant, la saisie est perdue
       }
     };
-    // Téléphone qui ferme la page pendant une photo ou un appel : aucun autre signal que « page cachée ». HACCP seulement.
+    // Téléphone qui ferme la page pendant une photo ou un appel : aucun autre signal que « page cachée ».
+    // HACCP et appli Commande.
     let cachee = false;
     const visibilite = () => {
       if (document.visibilityState === "hidden") {
-        cachee = !!touche.current && /^\/haccp(\/|$)/.test(location.pathname);
+        cachee = !!touche.current && /^\/(haccp|achats|fournisseurs|stocks|menus)(\/|$)/.test(location.pathname);
         if (cachee) garder();
       } else if (cachee) {
         cachee = false;
@@ -254,6 +255,9 @@ export function KeepInput({
       const form = trouverFormulaire(s, document);
       if (!form) return false;
       oublier();
+      // Formulaire dans une fenêtre fermée par le rechargement : elle se rouvre, sinon personne ne voit la saisie revenue.
+      const fenetre = form.closest("dialog");
+      if (fenetre && !fenetre.open) fenetre.showModal();
       remettreSaisie(form, sansDatesDeLaVeille(s, Date.now()));
       showToast("Votre saisie est retrouvée. Vérifiez-la, puis enregistrez.");
       return true;

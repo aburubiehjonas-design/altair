@@ -376,6 +376,7 @@ export function OrderEditor({
 
   return (
     <form
+      data-brouillon={draftKey ? "" : undefined}
       action={a}
       onSubmit={(e) => {
         setSent({ head, values });
@@ -820,6 +821,7 @@ export function ReceptionForm({
   };
   return (
     <form
+      data-brouillon
       action={a}
       onSubmit={(e) => {
         if (!offline.keepIfOffline(e)) aSubmit(e);
