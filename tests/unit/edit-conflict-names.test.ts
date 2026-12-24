@@ -17,7 +17,7 @@ describe("fiche modifiée par une autre personne : noms du journal", () => {
       ].map((m) => ({ type: m[1]!, action: m[2]! })),
     );
 
-  it("couvre les huit fiches", () => expect(asked).toHaveLength(8));
+  it("couvre les huit fiches (deux façons de changer une fiche de poste)", () => expect(asked).toHaveLength(9));
   it.each(asked)("$action est écrit avec le type $type", ({ type, action }) => {
     const written = services.some((s) =>
       [...s.matchAll(/writeAudit\([\s\S]*?\}\);/g)].some(
