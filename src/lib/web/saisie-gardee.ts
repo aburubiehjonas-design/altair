@@ -230,3 +230,19 @@ export function saisieEnAttente(): Saisie | null {
     return null; // stockage refusé par le navigateur
   }
 }
+
+/**
+ * Page où ramène la connexion (« suite= »). Une page ouverte avec ses paramètres (« ?e= ») y est encodée derrière
+ * `/notifications/ouvrir/` (`companyReturnPath`) : sans la relire, la saisie d'une session expirée n'était plus gardée.
+ */
+export function pageDeRetour(suite: string | null): string | null {
+  const code = /^\/notifications\/ouvrir\/[^/]+\/[^/]+\/([A-Za-z0-9_-]+)$/.exec(suite ?? "")?.[1];
+  let page = suite;
+  if (code)
+    try {
+      page = atob(code.replace(/-/g, "+").replace(/_/g, "/"));
+    } catch {
+      return null;
+    }
+  return page?.split(/[?#]/)[0] ?? null;
+}
