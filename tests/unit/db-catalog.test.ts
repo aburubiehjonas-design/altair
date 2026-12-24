@@ -56,6 +56,9 @@ describe("catalogue de la base", () => {
       ["employee_health_coverages", "kind", "text"],
       ["employee_files", "category", "text"],
       ["loyalty_cards", "code", "text"],
+      ["employees", "registry_number", "integer"],
+      ["candidates", "rating", "smallint"],
+      ["employee_skills", "level", "smallint"],
     ] as const) {
       expect(classifyColumn(t, c, ty), `${t}.${c}`).toBe("personnel");
       expect(previewShowsValue(t, c, ty), `${t}.${c}`).toBe(false);
