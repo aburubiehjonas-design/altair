@@ -195,7 +195,12 @@ async function changeClosures(
   change: (list: Closure[]) => Closure[],
 ) {
   return dbx.transaction(async (tx) => {
-    const [before] = await tx.select().from(S).where(eq(S.establishmentId, establishmentId));
+    // Ligne créée puis tenue avant la lecture (C12-053) : deux fermetures ajoutées en même temps restent toutes les deux.
+    await tx
+      .insert(S)
+      .values({ establishmentId, organizationId: ctx.organizationId, updatedBy: ctx.userId })
+      .onConflictDoNothing();
+    const [before] = await tx.select().from(S).where(eq(S.establishmentId, establishmentId)).for("update");
     const closures = change(Array.isArray(before?.closures) ? before.closures : []);
     const [row] = await tx
       .insert(S)

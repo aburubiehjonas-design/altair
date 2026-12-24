@@ -717,7 +717,8 @@ async function activeConnection(
     } catch {
       found = null; // Meta indisponible : on réessaiera au prochain passage.
     }
-    await dbx
+    // Page changée ou retirée pendant la recherche (C12-053) : l'Instagram de l'ancienne page ne la remplace pas.
+    const [encore] = await dbx
       .update(IC)
       .set({
         lastSyncAt: new Date(),
@@ -732,7 +733,9 @@ async function activeConnection(
             }
           : {}),
       })
-      .where(eq(IC.id, c.id));
+      .where(connexionInchangee(c))
+      .returning({ id: IC.id });
+    if (!encore) return null;
     if (found?.igUserId) {
       conn.igUserId = found.igUserId;
       await writeAudit(dbx, {

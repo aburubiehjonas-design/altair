@@ -184,3 +184,5 @@ Sur une seule table sans jointure, Drizzle retire le nom de la table des colonne
 - Après un appel extérieur, vérifier aussi le réglage lu avant lui (compte publicitaire, page), pas seulement la clé.
 - Un envoi extérieur qui ne doit jamais partir deux fois est noté en base avant l'appel (C12-051). Note retrouvée à la passe
   suivante : envoi interrompu, à faire vérifier par une personne, jamais à refaire seul.
+- Un réglage gardé dans une seule colonne (liste ou objet) se modifie ligne tenue : créer la ligne si besoin, la relire
+  `FOR UPDATE`, puis écrire (C12-053). Après un appel extérieur, relire la fiche avant de la compléter.
