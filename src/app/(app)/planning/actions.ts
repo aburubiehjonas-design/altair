@@ -1,4 +1,5 @@
 "use server";
+import { changedByOther } from "@/lib/services/core/edit-conflict";
 import { STARTER_SHIFTS } from "@/lib/team/starter-shifts";
 import { todayParis } from "@/lib/services/team/employee-space";
 import { deliverAfterResponse } from "@/lib/web/mail-after";
@@ -604,6 +605,12 @@ export async function addFromTemplateAction(_p: ActionState, f: FormData): Promi
 export async function saveTemplateAction(_p: ActionState, f: FormData): Promise<ActionState> {
   f = asForm(f);
   const s = await requirePage("team.manage");
+  const autre = await changedByOther(
+    s.ctx,
+    { entityType: "shift_template", entityId: str(f, "id"), action: "shift_template.update" },
+    f,
+  );
+  if (autre) return { status: "error", message: autre, fieldErrors: {} };
   try {
     await saveShiftTemplate(s.ctx, str(f, "id") || null, {
       establishmentId: str(f, "establishmentId"),

@@ -1,4 +1,5 @@
 "use server";
+import { changedByOther } from "@/lib/services/core/edit-conflict";
 import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import { ZodError } from "zod";
@@ -140,6 +141,12 @@ export async function saveServiceAction(_p: FormState, f: FormData): Promise<For
   f = asForm(f);
   const s = await requirePage("reservations.settings");
   const id = str(f, "id") || null;
+  const autre = await changedByOther(
+    s.ctx,
+    { entityType: "reservation_service", entityId: id ?? "", action: "reservation_service.update" },
+    f,
+  );
+  if (autre) return { status: "error", message: autre };
   try {
     await saveService(s.ctx, id, {
       establishmentId: str(f, "establishmentId"),
@@ -252,6 +259,12 @@ export async function addBookingAction(_p: FormState, f: FormData): Promise<Form
 export async function editBookingAction(_p: FormState, f: FormData): Promise<FormState> {
   f = asForm(f);
   const s = await requirePage("reservations.manage");
+  const autre = await changedByOther(
+    s.ctx,
+    { entityType: "reservation", entityId: str(f, "id"), action: "reservation.update" },
+    f,
+  );
+  if (autre) return { status: "error", message: autre };
   let r, asked;
   try {
     const d = bookingFields(f);

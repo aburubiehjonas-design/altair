@@ -6,7 +6,7 @@
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
-import { pdfLibCanLoad } from "@/lib/files/pdf-sandbox";
+import { openPdf } from "./open-pdf";
 import { reportStep } from "./exec";
 import { inkOf, whiten } from "./ink";
 import { rasterRgba, renderPage, type Raster } from "./page-raster";
@@ -68,8 +68,7 @@ export async function scansWithText(dir: string, p: PreparedPdf, path: string, b
   const scans = await readScans(dir, p, path, blocks);
   if (!scans.words.size) return null;
   const bytes = await readFile(scans.path);
-  if (!pdfLibCanLoad(bytes)) return null;
-  const source = await PDFDocument.load(bytes, { updateMetadata: false });
+  const source = await openPdf(bytes, { updateMetadata: false });
   const out = await PDFDocument.create();
   const [plain, bold] = [
     await out.embedFont(StandardFonts.Helvetica),
