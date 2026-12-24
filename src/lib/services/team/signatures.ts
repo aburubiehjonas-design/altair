@@ -341,6 +341,26 @@ export async function cancelSignature(ctx: AccessContext, id: string, dbx: DB = 
   });
 }
 
+/** Fiche de poste retirée : personne ne doit plus la signer ni être relancé pour elle. Droits vérifiés par l'appelant. */
+export async function cancelSheetSignatures(ctx: AccessContext, jobSheetId: string, tx: DB): Promise<number> {
+  const R = schema.signatureRequests;
+  const rows = await tx
+    .update(R)
+    .set({ status: "annule", codeHash: null, events: appendEvent(event("annulation")) })
+    .where(and(eq(R.organizationId, ctx.organizationId), eq(R.jobSheetId, jobSheetId), eq(R.status, "en_attente")))
+    .returning({ id: R.id, employeeId: R.employeeId });
+  for (const r of rows)
+    await writeAudit(tx, {
+      organizationId: ctx.organizationId,
+      userId: ctx.userId,
+      action: "signature.cancel",
+      entityType: "employee",
+      entityId: r.employeeId,
+      after: { id: r.id },
+    });
+  return rows.length;
+}
+
 /** Nouveau lien (l'ancien ne fonctionne plus), valable 14 jours. */
 export async function resendSignature(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "team.manage");
