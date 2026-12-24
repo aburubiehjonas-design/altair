@@ -1,3 +1,4 @@
+import { LienOuTexte } from "@/components/ui/lien-ou-texte";
 import { PhoneFold } from "@/components/ui/phone-fold";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -100,7 +101,7 @@ function Slots({ o }: { o: ObjectiveMonth }) {
   );
 }
 
-function Hours({ o, estId, plan }: { o: ObjectiveMonth; estId: string; plan: boolean }) {
+function Hours({ o, estId, plan, team }: { o: ObjectiveMonth; estId: string; plan: boolean; team: boolean }) {
   const monday = o.week[0]!.date;
   return (
     <section
@@ -113,9 +114,12 @@ function Hours({ o, estId, plan }: { o: ObjectiveMonth; estId: string; plan: boo
           <p className="mt-0.5 text-sm text-muted">
             {percent(o.maxPct)} des ventes hors taxes
             {o.hourly ? `, à ${cents(o.hourly)} de l'heure chargée` : ""}. Réglé dans{" "}
-            <Link href={`/rh/objectifs?e=${estId}`} className="font-semibold text-accent hover:underline">
+            <LienOuTexte
+              href={team ? `/rh/objectifs?e=${estId}` : null}
+              className="font-semibold text-accent hover:underline"
+            >
               RH › Objectifs du planning
-            </Link>
+            </LienOuTexte>
             .
           </p>
         </div>
@@ -175,9 +179,12 @@ function Hours({ o, estId, plan }: { o: ObjectiveMonth; estId: string; plan: boo
       {o.goal && o.monthHours?.hours == null && (
         <p className="border-t border-border px-4 py-3 text-sm text-muted sm:px-5">
           Heures max : donnée manquante. Il faut un contrat avec salaire et le taux de{" "}
-          <Link href={`/rh/masse-salariale?e=${estId}`} className="font-semibold text-accent hover:underline">
+          <LienOuTexte
+            href={team ? `/rh/masse-salariale?e=${estId}` : null}
+            className="font-semibold text-accent hover:underline"
+          >
             charges patronales
-          </Link>
+          </LienOuTexte>
           .
         </p>
       )}
@@ -382,7 +389,12 @@ export default async function ObjectifPage({
           </section>
           {hasPermission(s.ctx, "finance.view") && o.maxPct && (
             <PhoneFold label="Heures de planning à ne pas dépasser" className="max-sm:mt-5">
-              <Hours o={o} estId={est.id} plan={hasPermission(s.ctx, "team.manage")} />
+              <Hours
+                o={o}
+                estId={est.id}
+                plan={hasPermission(s.ctx, "team.manage")}
+                team={hasPermission(s.ctx, "team.view")}
+              />
             </PhoneFold>
           )}
           <PhoneFold label="Leviers et plan d'action" className="max-sm:mt-3">

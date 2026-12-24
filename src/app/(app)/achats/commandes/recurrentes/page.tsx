@@ -1,3 +1,4 @@
+import { LienOuTexte } from "@/components/ui/lien-ou-texte";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
@@ -50,12 +51,12 @@ export default async function OrderTemplatesPage({
               <li key={t.id} className="flex flex-wrap items-center gap-3 py-3" data-template={t.id}>
                 {/* Au téléphone, le nom prend toute la ligne et les boutons passent dessous (il tombait à 14 px de large). */}
                 <div className="min-w-0 max-sm:basis-full sm:flex-1">
-                  <Link
-                    href={`/achats/commandes/recurrentes/${t.id}`}
+                  <LienOuTexte
+                    href={canManage ? `/achats/commandes/recurrentes/${t.id}` : null}
                     className="font-semibold text-fg hover:underline"
                   >
                     {t.name}
-                  </Link>{" "}
+                  </LienOuTexte>{" "}
                   {!t.active && <Badge tone="neutral">en pause</Badge>}
                   <p className="text-xs text-muted">
                     {t.supplierName} · {t.lineCount} produit{t.lineCount > 1 ? "s" : ""} ·{" "}

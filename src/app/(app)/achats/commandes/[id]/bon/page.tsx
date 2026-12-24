@@ -23,7 +23,7 @@ export default async function PrintOrderPage({ params }: { params: Promise<{ id:
   const { order: o, supplier, lines } = data;
   const comment = supplierComment(o.comment);
   return (
-    <div className="mx-auto max-w-3xl rounded-xl border border-border bg-white p-8 text-meta text-black print:max-w-none print:border-0 print:p-0">
+    <div className="mx-auto max-w-3xl rounded-xl border border-border bg-white p-4 text-meta sm:p-8 text-black print:max-w-none print:border-0 print:p-0">
       <div className="mb-6 flex items-center justify-between print:hidden">
         <Link href={`/achats/commandes/${id}`} className="text-sm text-gray-600 hover:underline">
           ← Retour à la commande
@@ -60,30 +60,32 @@ export default async function PrintOrderPage({ params }: { params: Promise<{ id:
           <p className="font-medium">Livraison souhaitée : {day(o.expectedDate)}</p>
         </div>
       </section>
-      <table className="mt-6 w-full border-collapse">
-        <thead>
-          <tr className="border-b border-gray-400 text-left text-xs uppercase tracking-wider text-gray-600">
-            <th className="py-2">Réf.</th>
-            <th>Produit</th>
-            <th className="text-right">Quantité</th>
-            <th className="text-right">Prix HT</th>
-            <th className="text-right">Montant HT</th>
-          </tr>
-        </thead>
-        <tbody>
-          {lines.map((l) => (
-            <tr key={l.line.id} className="border-b border-gray-200">
-              <td className="py-1.5 text-gray-600">{l.supplierRef ?? ""}</td>
-              <td>{l.name}</td>
-              <td className="text-right">{lineQuantityText(l.line, l.unit)}</td>
-              <td className="text-right">
-                {formatUnitPrice(l.line.unitPriceHt)} / {l.unit}
-              </td>
-              <td className="text-right">{formatEUR(Money.of(l.line.lineHt))}</td>
+      <div role="region" aria-label="Produits" tabIndex={0} className="mt-6 overflow-x-auto print:overflow-visible">
+        <table className="w-full min-w-[34rem] border-collapse print:min-w-0">
+          <thead>
+            <tr className="border-b border-gray-400 text-left text-xs uppercase tracking-wider text-gray-600">
+              <th className="py-2">Réf.</th>
+              <th>Produit</th>
+              <th className="text-right">Quantité</th>
+              <th className="text-right">Prix HT</th>
+              <th className="text-right">Montant HT</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {lines.map((l) => (
+              <tr key={l.line.id} className="border-b border-gray-200">
+                <td className="py-1.5 text-gray-600">{l.supplierRef ?? ""}</td>
+                <td>{l.name}</td>
+                <td className="text-right">{lineQuantityText(l.line, l.unit)}</td>
+                <td className="text-right">
+                  {formatUnitPrice(l.line.unitPriceHt)} / {l.unit}
+                </td>
+                <td className="text-right">{formatEUR(Money.of(l.line.lineHt))}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
       <dl className="ml-auto mt-4 grid w-64 grid-cols-[1fr_auto] gap-y-1">
         <dt>Produits</dt>
         <dd className="text-right">{formatEUR(Money.of(o.linesHt))}</dd>
