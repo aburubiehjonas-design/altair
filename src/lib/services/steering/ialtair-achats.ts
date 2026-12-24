@@ -16,6 +16,7 @@ import {
   stockDemande,
 } from "@/lib/ialtair/filtres";
 import { correspond, motsPropres, seuilMontant } from "@/lib/ialtair/precision";
+import { normaliser } from "@/lib/ialtair/texte";
 import { chiffre, evolution, minuscule, valeur, type Bloc } from "@/lib/ialtair/reponse";
 import { listExpiryLots } from "@/lib/services/haccp/stock-expiry";
 import { allergenMatrix } from "@/lib/services/haccp/allergen-matrix";
@@ -221,6 +222,48 @@ export async function datesLimites(d: Demande): Promise<Bloc> {
   });
 }
 
+/** « Mes prix sont-ils trop bas ? » : les fiches dont le prix de vente ne garde pas la marge visée. */
+export async function prixCarte(d: Demande): Promise<Bloc> {
+  const fiches = (await listRecipes(d.ctx)).filter((x) => x.recipe.course !== "preparation");
+  const lus = fiches.flatMap(({ recipe: r, cost: c }) => {
+    const juste = c.costPerPortion
+      ? suggestedPrice(c.costPerPortion, r.targetMarginPct ?? DEFAULT_TARGET_MARGIN_PCT, r.vatRate)?.ttcRounded
+      : null;
+    return juste && r.sellingPriceTtc ? [{ nom: r.name, prix: Money.of(r.sellingPriceTtc), juste }] : [];
+  });
+  const bas = lus
+    .filter((x) => x.prix.compare(x.juste) < 0)
+    .sort((a, b) => b.juste.sub(b.prix).compare(a.juste.sub(a.prix)));
+  const reste = fiches.length - lus.length;
+  return blocChiffres("plats", d, null, {
+    titre: "Prix de la carte",
+    portee: null,
+    texte: !lus.length
+      ? "Je ne peux pas juger vos prix : il faut des fiches techniques avec un coût connu et un prix de vente."
+      : bas.length
+        ? `${pluriel(bas.length, "prix trop bas", "prix trop bas")} sur ${lus.length} pour garder la marge visée. Le plus loin : ${bas[0]!.nom}, ${formatEUR(bas[0]!.prix)} au lieu de ${formatEUR(bas[0]!.juste)} TTC.`
+        : `Vos ${lus.length} prix vérifiés gardent tous la marge visée.`,
+    chiffres: [],
+    certitude: !lus.length ? "absente" : reste ? "partielle" : "sure",
+    sources: ["Fiches techniques", "Derniers prix d'achat"],
+    ...(bas.length
+      ? {
+          tableau: {
+            colonnes: ["Plat", "Prix actuel TTC", "Prix pour la marge visée"],
+            nombres: [1, 2],
+            lignes: bas.slice(0, LIGNES_MAX).map((x) => [x.nom, formatEUR(x.prix), formatEUR(x.juste)]),
+            ...(bas.length > LIGNES_MAX ? { reste: `${bas.length - LIGNES_MAX} autres plats.` } : {}),
+          },
+        }
+      : {}),
+    aSavoir: [
+      "Je compare à votre coût des marchandises, pas aux prix des restaurants voisins.",
+      ...(reste ? [`${pluriel(reste, "fiche")} sans coût ou sans prix de vente : non vérifiées.`] : []),
+    ],
+    liens: [{ href: "/menus", label: "Voir les fiches" }],
+  });
+}
+
 /** « Combien coûte ma recette de burger ? », « à combien le vendre » : le coût de la fiche, et le prix qui tient sa marge visée. */
 export async function coutRecette(d: Demande): Promise<Bloc> {
   const fiches = (await listRecipes(d.ctx)).filter((x) => x.recipe.course !== "preparation");
@@ -292,12 +335,59 @@ export async function coutRecette(d: Demande): Promise<Bloc> {
   });
 }
 
+/**
+ * « Quels plats sont sans gluten ? » : ce que les fiches déclarent, et ce qui reste à vérifier. Aucune réponse n'affirme qu'un
+ * plat est « sans » : une fiche incomplète ou une trace en cuisine rendrait la réponse dangereuse.
+ */
+function avecAllergene(
+  d: Demande,
+  vise: (typeof ALLERGENS)[number],
+  dishes: Awaited<ReturnType<typeof allergenMatrix>>["dishes"],
+): Bloc {
+  const etat = (x: (typeof dishes)[number]) =>
+    x.contains.includes(vise.code)
+      ? "En contient"
+      : x.traces.includes(vise.code)
+        ? "Traces possibles"
+        : x.undeclared.length
+          ? "À vérifier : fiche incomplète"
+          : "Non déclaré";
+  const rang = ["Non déclaré", "À vérifier : fiche incomplète", "Traces possibles", "En contient"];
+  const lignes = dishes
+    .map((x) => ({ nom: x.name, etat: etat(x) }))
+    .sort((a, b) => rang.indexOf(a.etat) - rang.indexOf(b.etat) || a.nom.localeCompare(b.nom));
+  const n = lignes.filter((l) => l.etat === rang[0]).length;
+  return blocChiffres("allergenes", d, null, {
+    titre: `Allergène : ${vise.label}`,
+    texte: `${pluriel(n, "plat")} sur ${lignes.length} dont la fiche complète ne déclare pas « ${vise.label} ». Vérifiez en cuisine avant de répondre à un client allergique.`,
+    chiffres: [],
+    certitude: "partielle",
+    sources: ["Fiches techniques › allergènes"],
+    tableau: {
+      colonnes: ["Plat", vise.label],
+      lignes: lignes.slice(0, 40).map((l) => [l.nom, l.etat]),
+      ...(lignes.length > 40 ? { reste: `${lignes.length - 40} autres plats.` } : {}),
+    },
+    aSavoir: ["« Non déclaré » ne veut pas dire « sans » : un contact en cuisine reste possible."],
+    liens: [lienSite(d, "/haccp/allergenes", "Voir les allergènes")],
+  });
+}
+
 /** « Quels allergènes dans la blanquette ? » : jamais « sans allergène » tant qu'un ingrédient n'est pas vérifié. */
 export async function allergenes(d: Demande): Promise<Bloc> {
   const { dishes } = await allergenMatrix(d.ctx);
   const mots = motsPropres(d.texte).filter((w) => !/^(?:allerg|contien)/.test(w));
   const plats = mots.length ? dishes.filter((x) => mots.some((m) => correspond(x.name, m))) : [];
   const nom = (c: string) => ALLERGENS.find((a) => a.code === c)?.label ?? c;
+  const vise = ALLERGENS.find(
+    (a) =>
+      normaliser(a.label)
+        .split(" ")
+        .some((m) => m.length > 3 && m !== "fruits" && correspond(d.texte, m)) ||
+      (a.code === "lait" && /lactose/.test(d.texte)) ||
+      (a.code === "fruits_coque" && /(?<= |^)noix(?= |$)/.test(d.texte)),
+  );
+  if (vise && dishes.length) return avecAllergene(d, vise, dishes);
   const lus = plats.length ? plats : mots.length ? [] : dishes;
   return blocChiffres("allergenes", d, null, {
     texte: !lus.length
