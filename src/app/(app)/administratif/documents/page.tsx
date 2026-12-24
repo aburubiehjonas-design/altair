@@ -410,7 +410,7 @@ export default async function DocumentsPage({
     <AdminShell
       path="/administratif/documents"
       title="Documents"
-      description={`${pluriel(p.ready, "papier")} à jour sur les ${p.total} attendus${b.others.length ? `, plus ${pluriel(b.others.length, "autre document", "autres documents")}` : ""}. Vous êtes prévenu avant chaque échéance.`}
+      description={`${p.ready} sur ${p.total} attendus à jour${b.others.length ? `, ${pluriel(b.others.length, "autre", "autres")} en plus` : ""}. Rappel avant chaque échéance.`}
       est={est}
       ests={scope.establishments}
     >
