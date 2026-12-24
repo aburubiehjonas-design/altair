@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { FreshMarketing } from "@/components/social/fresh-marketing";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { requestNow } from "@/lib/request-now";
@@ -46,6 +47,7 @@ export default async function XiaohongshuPage({ searchParams }: { searchParams: 
   const small = `${buttonClass("secondary")} pointer-coarse:h-11`;
   return (
     <>
+      <FreshMarketing />
       <PageHeader
         title="Xiaohongshu"
         description="Le réseau des voyageurs chinois. ALTAIR prépare tout en chinois, vous appuyez sur Publier."

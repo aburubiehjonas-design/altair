@@ -63,6 +63,8 @@ export default async function ReviewPage({ params }: { params: Promise<{ id: str
   /** Déjà en route : « Publier au prochain passage » n'apporterait rien. */
   const leaving = !!pub?.nextAttemptAt && pub.nextAttemptAt.getTime() <= new Date().getTime() + 120_000;
   const rejected = pub?.status === "blocked" && pub.googleReplyState === "REJECTED";
+  /** Google ne l'a pas prise et aucun nouvel essai n'est prévu : elle ne repart que si une personne la renvoie. */
+  const stopped = pub?.status === "failed" && !pub.nextAttemptAt;
   const editable = !!pub && ["scheduled", "blocked", "failed"].includes(pub.status) && (!r.replyText || !!pub.replaces);
   /** Réponse déjà prête à publier : une seule carte pour la relire, pas un deuxième formulaire. */
   const ready = canPublish && editable;
@@ -182,23 +184,31 @@ export default async function ReviewPage({ params }: { params: Promise<{ id: str
                     : pub.status === "blocked"
                       ? `Rien n'a été publié : ${pub.blockedWords?.length ? `mot interdit (« ${pub.blockedWords.join(" », « ")} »)` : (pub.lastError ?? "réponse bloquée").replace(/\.$/, "")}. Relisez, corrigez si besoin, puis publiez.`
                       : pub.status === "failed"
-                        ? `Dernière erreur : ${(pub.lastError ?? "inconnue").replace(/\.$/, "")}.`
+                        ? `Dernière erreur : ${(pub.lastError ?? "inconnue").replace(/\.$/, "")}. ${stopped ? "Elle ne repartira pas seule." : `Nouvel essai le ${stamp(pub.nextAttemptAt!)}.`}`
                         : `Publication prévue le ${stamp(pub.nextAttemptAt ?? pub.scheduledFor ?? new Date())} (entre 8 h et 22 h).`
                 }
               >
                 {rejected
                   ? "Réponse refusée par Google"
-                  : pub.replaces
-                    ? "Modification prévue sur Google"
-                    : "Réponse prévue sur Google"}
+                  : stopped
+                    ? "Réponse non partie sur Google"
+                    : pub.replaces
+                      ? "Modification prévue sur Google"
+                      : "Réponse prévue sur Google"}
               </CardTitle>
               {manage ? (
                 <div className="space-y-3">
                   <ActionForm
                     action={editScheduledAction}
                     hidden={{ id: r.id, vue: versionTexte(pub.text) }}
-                    submit={pub.status === "blocked" ? "J'ai relu : publier" : "Enregistrer la réponse prévue"}
-                    buttonClass={pub.status === "blocked" ? primary : btn}
+                    submit={
+                      pub.status === "blocked"
+                        ? "J'ai relu : publier"
+                        : stopped
+                          ? "Renvoyer sur Google"
+                          : "Enregistrer la réponse prévue"
+                    }
+                    buttonClass={pub.status === "blocked" || stopped ? primary : btn}
                   >
                     <textarea
                       name="text"
