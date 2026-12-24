@@ -266,6 +266,9 @@ export async function mailObjectivePdf(
   return user.email;
 }
 
+/** Jours pendant lesquels un envoi attend une boîte d'envoi coupée ; ensuite la période est passée. */
+const MAIL_WAIT_DAYS = 3;
+
 /** Planificateur : envois du lundi et du 1er du mois, une seule fois par période. */
 export async function runObjectiveSendings(
   today: string,
@@ -284,9 +287,12 @@ export async function runObjectiveSendings(
     .innerJoin(O, eq(O.id, T.organizationId))
     .innerJoin(schema.establishments, eq(schema.establishments.id, T.establishmentId))
     .where(
-      or(
-        and(eq(T.weekOn, true), sql`(${T.lastWeek} IS NULL OR ${T.lastWeek} < ${monday})`),
-        and(or(eq(T.reviewOn, true), eq(T.planOn, true)), sql`(${T.lastMonth} IS NULL OR ${T.lastMonth} < ${first})`),
+      and(
+        isNull(O.deletedAt),
+        or(
+          and(eq(T.weekOn, true), sql`(${T.lastWeek} IS NULL OR ${T.lastWeek} < ${monday})`),
+          and(or(eq(T.reviewOn, true), eq(T.planOn, true)), sql`(${T.lastMonth} IS NULL OR ${T.lastMonth} < ${first})`),
+        ),
       ),
     );
   let sent = 0,
@@ -333,6 +339,9 @@ export async function runObjectiveSendings(
         const nextDay = addDays(p.start, 1);
         const late = today > nextDay || (today === nextDay && hhmm >= SEND_AT);
         if ((!sold || sold < expected) && !late) continue;
+        // Boîte d'envoi coupée (mot de passe changé, compte suspendu) : on réessaie pendant trois jours au lieu de perdre l'envoi.
+        const cfg = isDemo ? null : await activeMailConfig(t.organizationId, dbx);
+        if (!cfg && !isDemo && today <= addDays(p.start, MAIL_WAIT_DAYS)) continue;
         // La période est réservée avant l'envoi : deux passages du planificateur n'envoient jamais deux fois. Réservation et
         // e-mails vont ensemble (C12-027) : une coupure entre les deux perdait l'envoi de la semaine ou du mois.
         const r = await dbx.transaction(async (tx) => {
@@ -351,7 +360,6 @@ export async function runObjectiveSendings(
             )
             .returning({ id: T.establishmentId });
           if (!claimed.length) return { queued, ignored };
-          const cfg = isDemo ? null : await activeMailConfig(t.organizationId, tx);
           const kinds = sold ? p.kinds : p.kinds.filter((k) => k === "plan");
           if (!cfg || !kinds.length) {
             ignored++;
