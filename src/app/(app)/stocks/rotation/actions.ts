@@ -27,6 +27,6 @@ export async function saveRotationAction(_p: FormState, f: FormData): Promise<Fo
     if (e instanceof TheoreticalStockError || e instanceof PermissionDeniedError)
       return { status: "error", message: e.message };
     console.error("[stocks/rotation]", e);
-    return { status: "error", message: "Erreur technique : rien n'a été enregistré." };
+    return { status: "error", message: "Erreur technique : rien n'a été enregistré. Réessayez dans un instant." };
   }
 }

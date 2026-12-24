@@ -28,8 +28,8 @@ import { pluriel } from "@/lib/format/pluriel";
 export class LoyaltyError extends DomainError {}
 const isoDate = z
   .string()
-  .regex(/^\d{4}-\d{2}-\d{2}$/, "Date de départ invalide")
-  .refine(isCalendarDay, "Date de départ invalide");
+  .regex(/^\d{4}-\d{2}-\d{2}$/, "Date de départ incomplète : choisissez le jour, le mois et l'année.")
+  .refine(isCalendarDay, "Date de départ incomplète : choisissez le jour, le mois et l'année.");
 
 export const programSchema = z.object({
   establishmentId: z.string().uuid("Établissement obligatoire"),

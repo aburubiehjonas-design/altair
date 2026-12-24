@@ -16,7 +16,7 @@ function fail(e: unknown): FormState {
   if (e instanceof ProfitError || e instanceof PermissionDeniedError || e instanceof FinancialInputError)
     return { status: "error", message: e.message };
   console.error("[benefice]", e);
-  return { status: "error", message: "Erreur technique : rien n'a été enregistré." };
+  return { status: "error", message: "Erreur technique : rien n'a été enregistré. Réessayez dans un instant." };
 }
 
 /** Paramètres de l'impôt sur les sociétés estimé d'une société (droit « budget.manage », audit côté service). */

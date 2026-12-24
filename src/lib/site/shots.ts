@@ -37,6 +37,7 @@ export const PHONE_TWINS = [
   "haccp_tracabilite",
   "haccp_visite",
   "ialtair",
+  "ialtair_documents",
   "planning",
   "pointeuse",
   "reputation",

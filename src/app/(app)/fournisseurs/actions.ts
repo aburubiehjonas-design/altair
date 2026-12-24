@@ -101,7 +101,7 @@ export async function supplierLogoAction(_p: LogoState, f: FormData): Promise<Lo
     if (e instanceof SupplierLogoError || e instanceof PermissionDeniedError)
       return { status: "error", message: e.message };
     console.error("[fournisseurs] logo", e);
-    return { status: "error", message: "Erreur technique : logo non enregistré." };
+    return { status: "error", message: "Erreur technique : logo non enregistré. Réessayez dans un instant." };
   }
   revalidatePath("/fournisseurs", "layout");
   revalidatePath("/achats", "layout");
@@ -127,7 +127,7 @@ const importError = (e: unknown): CatalogueState => {
   if (e instanceof SupplierImportError || e instanceof PriceListError || e instanceof PermissionDeniedError)
     return { status: "error", message: e.message };
   console.error("[fournisseurs] import", e);
-  return { status: "error", message: "Erreur technique : fichier non importé." };
+  return { status: "error", message: "Erreur technique : fichier non importé. Réessayez dans un instant." };
 };
 
 /** Lit les fichiers déposés et montre ce qui sera créé ; rien n'est enregistré. */
@@ -188,7 +188,7 @@ const packageError = (e: unknown): PackageState => {
   if (e instanceof SupplierPackageError || e instanceof PermissionDeniedError)
     return { status: "error", message: e.message };
   console.error("[fournisseurs] import paquet", e);
-  return { status: "error", message: "Erreur technique : fichier non importé." };
+  return { status: "error", message: "Erreur technique : fichier non importé. Réessayez dans un instant." };
 };
 
 /** « Depuis un autre établissement ALTAIR » (v0.517) : lit le paquet et montre ce qui sera repris ; rien n'est enregistré. */
@@ -252,7 +252,7 @@ export async function saveCustomerRefsAction(_p: FormState, f: FormData): Promis
     if (e instanceof CustomerRefError || e instanceof PermissionDeniedError)
       return { status: "error", message: e.message };
     console.error("[numeros-client]", e);
-    return { status: "error", message: "Erreur technique : rien n'a été enregistré." };
+    return { status: "error", message: "Erreur technique : rien n'a été enregistré. Réessayez dans un instant." };
   }
 }
 
@@ -273,7 +273,7 @@ export async function toggleDeliveryDayAction(supplierId: string, day: number, o
   } catch (e) {
     if (e instanceof PurchaseError || e instanceof PermissionDeniedError) return { ok: false, error: e.message };
     console.error("[fournisseurs] planning", e);
-    return { ok: false, error: "Erreur technique : rien n'a été enregistré." };
+    return { ok: false, error: "Erreur technique : rien n'a été enregistré. Réessayez dans un instant." };
   }
 }
 
@@ -284,7 +284,7 @@ const deletionError = (e: unknown, what: string) => {
   if (e instanceof SupplierDeletionError || e instanceof PermissionDeniedError) return e.message;
   if (e instanceof ZodError) return e.issues[0]?.message ?? "Sélection invalide.";
   console.error(`[fournisseurs] ${what}`, e);
-  return "Erreur technique : rien n'a été supprimé.";
+  return "Erreur technique : rien n'a été supprimé. Réessayez dans un instant.";
 };
 
 /** Fenêtre de confirmation (v0.354) : ce qui sera supprimé pour les fournisseurs cochés ; rien n'est changé. */
@@ -373,6 +373,6 @@ export async function savePlanningTermsAction(
   } catch (e) {
     if (e instanceof PurchaseError || e instanceof PermissionDeniedError) return { ok: false, error: e.message };
     console.error("[fournisseurs] planning conditions", e);
-    return { ok: false, error: "Erreur technique : rien n'a été enregistré." };
+    return { ok: false, error: "Erreur technique : rien n'a été enregistré. Réessayez dans un instant." };
   }
 }

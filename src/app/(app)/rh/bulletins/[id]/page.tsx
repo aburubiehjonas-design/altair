@@ -1,3 +1,4 @@
+import { deMois } from "@/lib/home/dates";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -44,7 +45,7 @@ export default async function PayslipBatchPage({ params }: { params: Promise<{ i
     <>
       <PageHeader
         eyebrow="RH & Planning"
-        title={`Bulletins de ${monthLabel(b.period)}`}
+        title={`Bulletins ${deMois(monthLabel(b.period))}`}
         meta={`${b.fileName} · ${b.pageCount} page${b.pageCount > 1 ? "s" : ""} · ${people} salarié${people > 1 ? "s" : ""} reconnu${people > 1 ? "s" : ""}`}
         actions={
           <Link href={`/rh/bulletins?e=${b.establishmentId}`} className="text-sm font-semibold text-accent underline">
@@ -73,7 +74,7 @@ export default async function PayslipBatchPage({ params }: { params: Promise<{ i
       {editable && already.length > 0 && (
         <Alert
           tone="info"
-          title={`Déjà un bulletin de ${monthLabel(b.period)} pour : ${already.map((e) => e.name).join(", ")}.`}
+          title={`Déjà un bulletin ${deMois(monthLabel(b.period))} pour : ${already.map((e) => e.name).join(", ")}.`}
         />
       )}
       <Card className="mt-4">

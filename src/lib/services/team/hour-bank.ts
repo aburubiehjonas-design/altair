@@ -504,7 +504,7 @@ export async function addHourBankCorrection(
   dbx: DB = defaultDb,
 ) {
   assertPermission(ctx, "team.manage");
-  if (!isCalendarDay(input.date)) throw new HourBankError("Date invalide.");
+  if (!isCalendarDay(input.date)) throw new HourBankError("Date incomplète : choisissez le jour, le mois et l'année.");
   if (!Number.isInteger(input.minutes) || input.minutes === 0 || Math.abs(input.minutes) > 60000)
     throw new HourBankError("Nombre d'heures invalide (ex. +3, -1h30).");
   await employeeIn(ctx, input.establishmentId, input.employeeId, dbx);

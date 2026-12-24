@@ -50,7 +50,8 @@ describe("Brouillon d'une liste de contrôle", () => {
   });
 
   it("effacé de l'appareil à la déconnexion, comme les autres brouillons", () => {
-    expect(readFileSync("src/components/pwa/offline-planning.tsx", "utf8")).toContain("CHECKLIST_DRAFT_PREFIX]");
+    expect(readFileSync("src/lib/pwa/effacer-copies.ts", "utf8")).toContain("CHECKLIST_DRAFT_PREFIX]");
+    expect(readFileSync("src/components/pwa/offline-planning.tsx", "utf8")).toContain("effacerCopies();");
   });
 });
 

@@ -35,7 +35,7 @@ const qty = z
   .string()
   .trim()
   .transform((v) => typedNumber(v, ""))
-  .refine((v) => /^\d{1,9}(\.\d{1,4})?$/.test(v), "Quantité invalide");
+  .refine((v) => /^\d{1,9}(\.\d{1,4})?$/.test(v), "Quantité illisible (ex. 2,5).");
 
 export const orderTemplateSchema = z.object({
   establishmentId: z.string().uuid("Établissement obligatoire"),

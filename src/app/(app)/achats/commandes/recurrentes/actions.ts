@@ -22,7 +22,7 @@ function toError(e: unknown): FormState {
   if (e instanceof OrderTemplateError || e instanceof OrderError || e instanceof PermissionDeniedError)
     return { status: "error", message: e.message };
   console.error("[commandes récurrentes]", e);
-  return { status: "error", message: "Erreur technique : rien n'a été enregistré." };
+  return { status: "error", message: "Erreur technique : rien n'a été enregistré. Réessayez dans un instant." };
 }
 
 export async function saveTemplateAction(_p: FormState, f: FormData): Promise<FormState> {
@@ -35,7 +35,9 @@ export async function saveTemplateAction(_p: FormState, f: FormData): Promise<Fo
       saved = (await saveOrderTemplate(s.ctx, id, JSON.parse(String(f.get("payload") ?? "{}")) as OrderTemplateInput))
         .id;
     } catch (e) {
-      return e instanceof SyntaxError ? { status: "error", message: "Formulaire invalide." } : toError(e);
+      return e instanceof SyntaxError
+        ? { status: "error", message: "Le formulaire n'a pas pu être lu : rechargez la page, puis recommencez." }
+        : toError(e);
     }
     revalidatePath("/achats/commandes/recurrentes");
     redirect(`/achats/commandes/recurrentes/${saved}?ok=1`);

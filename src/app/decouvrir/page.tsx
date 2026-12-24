@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { sitePageMeta } from "@/lib/site/social";
+import { ClearAfterLogout } from "@/components/site/clear-after-logout";
 import { SiteLink as Link } from "@/components/site/link";
 import { ArrowRight, HeartHandshake, MonitorSmartphone, PlayCircle, RefreshCw, ShieldCheck } from "lucide-react";
 import { StoreAppsPanel, StoreBadges } from "@/components/site/stores";
@@ -30,6 +31,7 @@ export default async function SiteHome() {
   const haccp = MODULES[0]!;
   return (
     <>
+      <ClearAfterLogout />
       {/* L'introduction animée (voile marine + logo, 1,7 s) a été retirée en v0.566 : elle masquait l'accueil à chaque visite. */}
       {/* 1. Accroche */}
       <section className="ink st-night pb-10 pt-28 sm:pt-32">
@@ -223,6 +225,12 @@ export default async function SiteHome() {
         <p className="mx-auto mt-6 max-w-2xl text-center text-body leading-relaxed text-muted">
           Vos chiffres ne partent vers aucun service d&apos;intelligence artificielle. IA.LTAIR ne modifie,
           n&apos;envoie et ne paie jamais rien, et vous dit quand une donnée manque.
+        </p>
+        <p className="mt-5 text-center">
+          <Link href="/decouvrir/ia-ltair" className="st-link">
+            Tout ce que vous pouvez demander
+            <ArrowRight className="h-4 w-4" aria-hidden />
+          </Link>
         </p>
       </section>
 

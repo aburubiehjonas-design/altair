@@ -40,7 +40,7 @@ const optDay = z
   .optional()
   .nullable()
   .transform((v) => v || null)
-  .refine((v) => v === null || isCalendarDay(v), "Date invalide");
+  .refine((v) => v === null || isCalendarDay(v), "Date incomplète : choisissez le jour, le mois et l'année.");
 const parisDay = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(d);
 const addDays = (day: string, n: number) =>
   new Date(Date.parse(`${day}T12:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
@@ -82,7 +82,10 @@ export const contractSchema = z
       .optional()
       .nullable()
       .transform((v) => v || null)
-      .refine((v) => v === null || estAdresseMail(v, 160), "E-mail invalide"),
+      .refine(
+        (v) => v === null || estAdresseMail(v, 160),
+        "Adresse e-mail incomplète ou mal écrite (ex. nom@exemple.fr).",
+      ),
     startsOn: optDay,
     endsOn: optDay,
     visitsPerYear: z

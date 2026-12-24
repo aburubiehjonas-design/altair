@@ -53,11 +53,11 @@ function phoneFragment(term: string): string | null {
 }
 type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
 const isUuid = (v: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
-const hhmm = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Heure invalide (HH:MM)");
+const hhmm = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Heure incomplète : écrivez-la comme 14:30.");
 const isoDate = z
   .string()
-  .regex(/^\d{4}-\d{2}-\d{2}$/, "Date invalide")
-  .refine(isCalendarDay, "Date invalide");
+  .regex(/^\d{4}-\d{2}-\d{2}$/, "Date incomplète : choisissez le jour, le mois et l'année.")
+  .refine(isCalendarDay, "Date incomplète : choisissez le jour, le mois et l'année.");
 const optText = (max: number) =>
   z
     .string()
@@ -713,7 +713,10 @@ export const reservationSchema = z.object({
     .optional()
     .nullable()
     .transform((v) => v || null)
-    .refine((v) => v === null || z.string().email().safeParse(v).success, "Adresse e-mail invalide"),
+    .refine(
+      (v) => v === null || z.string().email().safeParse(v).success,
+      "Adresse e-mail incomplète ou mal écrite (ex. nom@exemple.fr).",
+    ),
   source: z
     .enum(RESERVATION_SOURCES.map((s) => s.code) as [ReservationSource, ...ReservationSource[]])
     .default("telephone"),

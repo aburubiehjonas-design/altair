@@ -52,7 +52,7 @@ const optDate = z
   .optional()
   .nullable()
   .transform((v) => v || null)
-  .refine((v) => v === null || isCalendarDay(v), "Date invalide");
+  .refine((v) => v === null || isCalendarDay(v), "Date incomplète : choisissez le jour, le mois et l'année.");
 const eur = (v: string | null) => (v === null ? null : `${toDecimal(v, "Montant").toFixed(2).replace(".", ",")} €`);
 const amountText = (ht: string | null, ttc: string | null) =>
   [ht && `${eur(ht)} HT`, ttc && `${eur(ttc)} TTC`].filter(Boolean).join(" · ");

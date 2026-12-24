@@ -227,7 +227,11 @@ export function parseSalesCsv(content: string, opts: { today?: string } = {}): P
       rowErrors.push({ line, column: "date", message: (e as Error).message });
     }
     if (businessDate && opts.today && businessDate > opts.today)
-      rowErrors.push({ line, column: "date", message: `date future « ${businessDate} »` });
+      rowErrors.push({
+        line,
+        column: "date",
+        message: `date future « ${businessDate.split("-").reverse().join("/")} »`,
+      });
     const ticketRef = get("reference");
     if (!ticketRef) rowErrors.push({ line, column: "reference", message: "référence obligatoire" });
     if (ticketRef.length > 120)

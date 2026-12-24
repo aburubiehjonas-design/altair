@@ -168,7 +168,7 @@ export default async function RotationPage({
           {r.rows.length} produit{r.rows.length > 1 ? "s" : ""}
         </CardTitle>
         {!r.rows.length ? (
-          <EmptyState title="Aucun produit" />
+          <EmptyState title="Aucun produit">Aucun stock n&apos;a encore été compté.</EmptyState>
         ) : (
           <div className="overflow-x-auto">
             <table className={`${tableClass} ${PHONE_CARDS_TROIS} [&_th.text-right]:text-right`}>

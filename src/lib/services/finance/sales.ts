@@ -130,7 +130,7 @@ export async function importParsedSales(
           ok: false,
           errors: dupLines.map((r) => ({
             line: r.line,
-            message: `vente déjà importée (ticket ${r.ticketRef} du ${r.businessDate})`,
+            message: `vente déjà importée (ticket ${r.ticketRef} du ${r.businessDate.split("-").reverse().join("/")})`,
           })),
           warnings: parsed.warnings,
         };
@@ -156,7 +156,7 @@ export async function importParsedSales(
               .slice(0, 50)
               .map((p) => ({
                 line: p.line,
-                message: `paiement déjà importé (ticket ${p.ticketRef} du ${p.businessDate})`,
+                message: `paiement déjà importé (ticket ${p.ticketRef} du ${p.businessDate.split("-").reverse().join("/")})`,
               })),
             warnings: parsed.warnings,
           };

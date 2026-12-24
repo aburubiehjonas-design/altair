@@ -248,7 +248,7 @@ describe("Demandes de prix à plusieurs fournisseurs", () => {
     const base = { establishmentId: est, replyBy: "2026-12-03", supplierIds: [s1] };
     await expect(
       createPriceRequest(A.ctx, { ...base, neededBy: "2026-02-31", lines: [{ itemId: vin, amount: "6" }] }, TODAY),
-    ).rejects.toThrow(/Date de livraison invalide/);
+    ).rejects.toThrow(/Date de livraison incomplète/);
     const rid = await createPriceRequest(A.ctx, { ...base, lines: [{ itemId: vin, amount: "8" }] }, TODAY);
     await sendPriceRequest(A.ctx, rid, "https://altair.test", { email: false });
     const [line] = (await getPriceRequest(A.ctx, rid)).lines;

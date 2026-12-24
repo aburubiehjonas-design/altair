@@ -29,7 +29,7 @@ describe("Identifiant de connexion", () => {
       changeLogin(A.userId, { current: "faux", email: "nouveau@test.local", username: "" }, meta),
     ).rejects.toThrow(/actuel incorrect/);
     await expect(changeLogin(A.userId, { current: PW, email: "pas-un-email", username: "" }, meta)).rejects.toThrow(
-      /e-mail invalide/i,
+      /e-mail incomplète ou mal écrite/i,
     );
     await expect(
       changeLogin(A.userId, { current: PW, email: other.toUpperCase(), username: "" }, meta),

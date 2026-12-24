@@ -70,7 +70,7 @@ export async function createAdminShare(
   if (!pieces.length) throw new AdminDossierError("Choisissez au moins une pièce.");
   const email = input.email?.trim().toLowerCase() || null;
   if (email && !z.string().email().max(200).safeParse(email).success)
-    throw new AdminDossierError("Adresse e-mail invalide.");
+    throw new AdminDossierError("Adresse e-mail incomplète ou mal écrite (ex. nom@exemple.fr).");
   const est = await requireEstablishment(ctx, input.establishmentId, dbx);
   const board = await adminBoard(ctx, est.id, { period: input.period, only: pieces, now }, dbx);
   const ready = pickPieces(board, pieces).filter((p) => p.available);

@@ -30,7 +30,11 @@ async function guard<T extends FormState>(fn: () => Promise<T>, fallback: T): Pr
   } catch (e) {
     if (e instanceof AccountError) return { ...fallback, status: "error", message: e.message };
     console.error("[profil]", e);
-    return { ...fallback, status: "error", message: "Erreur technique : rien n'a été modifié." };
+    return {
+      ...fallback,
+      status: "error",
+      message: "Erreur technique : rien n'a été modifié. Réessayez dans un instant.",
+    };
   }
 }
 
