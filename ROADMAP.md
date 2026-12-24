@@ -1,6 +1,6 @@
 # Feuille de route
 
-**24/12/2026 (v0.1265)** : Réparations (audit 360°, chantier 06, tour 15) : page des coûts de l'année, avoir jamais pris pour une facture, facture jamais rattachée au hasard entre deux pannes.
+**24/12/2026 (v0.1236)** : Réparations (audit 360°, chantier 06, tour 15) : page des coûts de l'année, avoir jamais pris pour une facture, facture jamais rattachée au hasard entre deux pannes.
 
 **24/12/2026 (v0.1245)** : Équipements et DUERP (audit 360°, chantier 06, tour 14) : périodicité prise en compte tout de suite, équipement renommé ou retiré, risque retiré par erreur remis.
 

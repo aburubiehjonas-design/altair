@@ -2,7 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
-- [x] Audit 360°, chantier 06 Sécurité, tour 15 (v0.1265) : devis, factures et coûts de réparation (C06-081 à C06-085).
+- [x] Audit 360°, chantier 06 Sécurité, tour 15 (v0.1236) : devis, factures et coûts de réparation (C06-081 à C06-085).
 - [x] Audit 360°, chantier 06 Sécurité, tour 14 (v0.1245) : équipements, entretien prévu et brouillon du DUERP (C06-077 à C06-080).
 - [x] Audit 360°, chantier 13, tour 14 (v0.1186) : journal du serveur, images du personnel et refus de l'émargement (C13-053 à C13-055).
 - [x] Audit 360°, chantier 17, Aide, lot 12 (v0.1187) : explications lisibles au doigt, 9 guides, droits des guides.
