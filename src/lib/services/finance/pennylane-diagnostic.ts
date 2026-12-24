@@ -8,7 +8,7 @@
 import { eq } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
-import { open } from "@/lib/auth/secret-box";
+import { openPennylaneToken } from "@/lib/pennylane/token";
 import { PennylaneError, pennylaneGet, type Fetcher } from "@/lib/pennylane/client";
 import {
   CHECKS,
@@ -50,7 +50,7 @@ export async function diagnosePennylane(
   const c = await connection(ctx, establishmentId, dbx);
   if (!c?.secretEnc || c.status === "disabled")
     throw new PennylaneError("Pennylane n'est pas connecté pour cet établissement.");
-  const token = open(c.secretEnc);
+  const token = openPennylaneToken(c.secretEnc);
   const results: CheckResult[] = [];
   let invoice: Record<string, unknown> | null = null;
   let invoiceFailed = false;

@@ -18,6 +18,8 @@ import {
   type BudgetBasis,
   type BudgetTargets,
   attainmentPct,
+  costOnSide,
+  type RevenueSplit,
   yearGoal,
   type Figure,
   type OperatingResult,
@@ -32,7 +34,7 @@ import { revenueSplit } from "@/lib/services/team/my-money";
 import { DomainError } from "@/lib/errors";
 import { comparisonPeriod } from "@/lib/finance/profit";
 import { yearCompareMode } from "@/lib/services/team/my-money";
-import { purchasesGap } from "@/lib/finance/purchases-check";
+import { goodsHt, purchasesGap } from "@/lib/finance/purchases-check";
 
 export class BudgetError extends DomainError {}
 
@@ -153,10 +155,35 @@ export async function budgetYearGoal(
   const end = `${year}-12-31`;
   // Aucun objectif de l'année ou année à venir : rien à comparer, le réalisé n'est pas lu.
   if (!rows.some((r) => r.revenueHt !== null) || today < from)
-    return { year, ...goal, any: rows.some((r) => r.revenueHt !== null), actual: null, attainment: null };
-  const actual = (await getOperatingResult(ctx, establishmentIds, { from, to: today < end ? today : end }, dbx))
-    .revenueHt;
-  return { year, ...goal, any: true, actual, attainment: attainmentPct(actual.value, goal.targetToDate) };
+    return {
+      year,
+      ...goal,
+      any: rows.some((r) => r.revenueHt !== null),
+      actual: null,
+      attainment: null,
+      unknownMonths: [] as string[],
+    };
+  const period = { from, to: today < end ? today : end };
+  const inputs = await loadOperatingInputs(ctx, establishmentIds, period, dbx);
+  const actual = operatingResultFromInputs(inputs, period, establishmentIds, false).revenueHt;
+  // C19-095 : un mois écoulé avec un objectif mais sans ventes connues (caisse branchée depuis) fausserait le pourcentage.
+  const unknownMonths = [
+    ...new Set(rows.filter((r) => toDecimal(r.revenueHt ?? "0", "Objectif").gt(0)).map((r) => r.month.slice(0, 7))),
+  ]
+    .filter((m) => m < period.to.slice(0, 7))
+    .sort()
+    .filter((m) => {
+      const v = operatingResultFromInputs(inputs, monthOf(first(m)), establishmentIds, false).revenueHt.value;
+      return v === null || toDecimal(v, "CA").isZero();
+    });
+  return {
+    year,
+    ...goal,
+    any: true,
+    actual,
+    unknownMonths,
+    attainment: unknownMonths.length ? null : attainmentPct(actual.value, goal.targetToDate),
+  };
 }
 
 /**
@@ -341,19 +368,8 @@ export async function budgetVsActual(
   ]);
   // C-03 (audit 21/12) : même base que Mon argent. Coût nourriture en % du CA nourriture, boissons en % du CA boissons,
   // quand la caisse range les ventes ; sinon le CA total, comme avant.
-  const onSide = (f: Figure, category: "food" | "beverage", sideHt: string | null, base: string): Figure => {
-    const amount = r.chargesByCategory.find((c) => c.category === category)?.amountHt;
-    if (!split || !sideHt || amount === undefined || f.value === null) return f;
-    const den = toDecimal(sideHt, base);
-    if (den.isZero()) return f;
-    return {
-      ...f,
-      value: toDecimal(amount, category).div(den).times(100).toDecimalPlaces(2, D.ROUND_HALF_UP).toFixed(2),
-      formula: `${f.label} HT ÷ ${base} HT × 100`,
-    };
-  };
-  const foodRatio = onSide(r.foodCostRatio, "food", split?.foodHt ?? null, "CA nourriture");
-  const drinkRatio = onSide(r.beverageCostRatio, "beverage", split?.drinksHt ?? null, "CA boissons");
+  const foodRatio = costOnSide(r, split, "food");
+  const drinkRatio = costOnSide(r, split, "beverage");
 
   // Un objectif manquant sur un établissement rend le cumul incomparable au réalisé de tous : pas d'objectif affiché.
   const complete = rows.length > 0 && rows.length === establishmentIds.length;
@@ -430,13 +446,9 @@ export async function budgetVsActual(
     ratio("laborCostPct", "Coût du personnel", r.laborCostRatio),
   ];
   // Achats bien plus bas que d'habitude = factures sans doute pas encore arrivées : les coûts « tenus » sont trompeurs.
-  const goods = (x: typeof r) => {
-    const v = x.chargesByCategory.filter((c) => c.category === "food" || c.category === "beverage");
-    return v.length ? v.reduce<D>((a, c) => a.plus(toDecimal(c.amountHt, c.category)), new D(0)).toFixed(2) : null;
-  };
   const gap = purchasesGap(
-    { purchasesHt: goods(r), revenueHt: r.revenueHt.value },
-    { purchasesHt: goods(lastYear), revenueHt: lastYear.revenueHt.value },
+    { purchasesHt: goodsHt(r.chargesByCategory), revenueHt: r.revenueHt.value },
+    { purchasesHt: goodsHt(lastYear.chargesByCategory), revenueHt: lastYear.revenueHt.value },
   );
   return {
     month,
@@ -471,7 +483,7 @@ type HistoryTotal = { revenueHt: string | null; covers: number | null } | undefi
  * Base d'un mois. Sans vente enregistrée ce mois-là, le CA HT et les couverts viennent de l'historique mensuel importé
  * des exports Cashpad (v0.657.0), s'il existe ; `revenueFrom` le dit à l'écran. Les charges restent celles d'ALTAIR.
  */
-function baseFrom(r: OperatingResult, p: Period, hist?: HistoryTotal) {
+function baseFrom(r: OperatingResult, p: Period, hist?: HistoryTotal, split: RevenueSplit | null = null) {
   const cat = (c: "food" | "beverage" | "payroll") =>
     r.chargesByCategory.find((x) => x.category === c)?.amountHt ?? null;
   const fromHistory = r.revenueHt.value === null && !!hist?.revenueHt;
@@ -483,6 +495,9 @@ function baseFrom(r: OperatingResult, p: Period, hist?: HistoryTotal) {
     food: cat("food"),
     beverage: cat("beverage"),
     payroll: cat("payroll"),
+    // C19-094 : même base que le réalisé en face (CA nourriture, CA boissons), sinon l'objectif est toujours trop bas.
+    foodRevenueHt: split?.foodHt ?? null,
+    drinksRevenueHt: split?.drinksHt ?? null,
     days: daysOf(p),
   };
 }
@@ -535,7 +550,8 @@ export async function budgetFromHistory(
   const dayWindow: Period = { from: addDaysIso(target.from, -364), to: addDaysIso(target.to, -364) };
   const [r, rd] = await resultsFor(ctx, establishmentId, [bp, dayWindow], dbx);
   const hist = await historyTotalsFor(ctx, establishmentId, [bp.from], dbx);
-  const base = baseFrom(r!, bp, hist.get(bp.from));
+  const split = await revenueSplit(ctx, [establishmentId], bp, dbx);
+  const base = baseFrom(r!, bp, hist.get(bp.from), split);
   // Un jour sans vente enregistrée (fermeture ou import manquant) n'a pas de base : jamais un objectif à 0.
   const byDay = new Map(
     rd!.dailyRevenueHt.filter((x) => !toDecimal(x.amountHt, "CA du jour").isZero()).map((x) => [x.date, x.amountHt]),
@@ -589,13 +605,14 @@ export async function applyBudgetFromHistory(
     bases.map((b) => b.from),
     dbx,
   );
+  const splits = await Promise.all(bases.map((b) => revenueSplit(ctx, [input.establishmentId], b, dbx)));
   const t = schema.monthlyBudgets;
   const written: { month: string; values: Record<string, string | number> }[] = [];
   let skipped = 0;
   await dbx.transaction(async (tx) => {
     for (const [i, month] of months.entries()) {
       const tg = targetsFromBase(
-        baseFrom(results[i]!, bases[i]!, hist.get(bases[i]!.from)),
+        baseFrom(results[i]!, bases[i]!, hist.get(bases[i]!.from), splits[i]),
         daysOf(monthOf(first(month))),
         growthPct,
       );

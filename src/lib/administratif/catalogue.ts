@@ -659,11 +659,15 @@ export const PERIOD_CHOICES = [
 export const DEFAULT_PERIOD = 3;
 
 const DOC_CODE = /^doc:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
-/** Pièces demandées par l'adresse ou un formulaire : codes connus ou documents libres, sans doublon, 60 au plus. */
-export function cleanPieces(raw: readonly string[]): string[] {
+export const MAX_PIECES = 60;
+const askedPieces = (raw: readonly string[]) => {
   const list = raw.flatMap((x) => x.split(",")).map((x) => x.trim());
-  return [...new Set(list)].filter((x) => BY_CODE.has(x) || DOC_CODE.test(x)).slice(0, 60);
-}
+  return [...new Set(list)].filter((x) => BY_CODE.has(x) || DOC_CODE.test(x));
+};
+/** Pièces demandées par l'adresse ou un formulaire : codes connus ou documents libres, sans doublon, 60 au plus. */
+export const cleanPieces = (raw: readonly string[]): string[] => askedPieces(raw).slice(0, MAX_PIECES);
+/** Pièces cochées au-delà du maximum : la page le dit, sinon le contrôleur recevrait un dossier incomplet sans que rien ne le signale. */
+export const extraPieces = (raw: readonly string[]): number => Math.max(0, askedPieces(raw).length - MAX_PIECES);
 
 export const ACTIVITY_KINDS = [
   { code: "brasserie", label: "Brasserie" },

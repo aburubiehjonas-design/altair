@@ -40,6 +40,24 @@ describe("priorité des notifications (audit 360°, chantier 16)", () => {
     expect(showsUrgent("securite", "connexion_nouvel_appareil")).toBe(false);
   });
 
+  it("« Urgent » : seulement ces alertes ; un nouveau type des sujets urgents doit être rangé ici ou dans NOT_URGENT", () => {
+    const urgent = CATEGORIES.flatMap((c) => c.kinds.filter((k) => showsUrgent(c.code, k)));
+    expect(urgent.sort()).toEqual(
+      [
+        "haccp_en_retard",
+        "huile_non_conforme",
+        "liste_controle_non_conforme",
+        "panne_signalee",
+        "rappel_fournisseur",
+        "rappel_produit",
+        "refroidissement_non_conforme",
+        "temperature_hors_plage",
+        "temperature_produit_non_conforme",
+        "tiac",
+      ].sort(),
+    );
+  });
+
   it("deux alertes différentes ne se remplacent pas, la même oui", () => {
     const a = pushTag("hygiene", "Frigo 1 hors plage", "/haccp");
     expect(pushTag("hygiene", "Frigo 1 hors plage", "/haccp")).toBe(a);

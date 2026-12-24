@@ -77,28 +77,34 @@ export function isUncategorized(label: string): boolean {
 
 /** Règles de correspondance par nom (premier motif trouvé), à partir des catégories courantes en restauration. */
 const RULES: { re: RegExp; target: CategoryTarget }[] = [
-  { re: /\b(boisson|beverage|vin|vins|biere|alcool|spiritueux|cave|soft|cafe the)\b/, target: "beverage" },
+  // C19-093 : singulier et pluriel. « Achats alimentaires et boissons » : les deux ensemble, côté nourriture.
+  { re: /\b(aliment\w*|nourriture)\b.*\bboissons?\b|\bboissons?\b.*\b(aliment\w*|nourriture)\b/, target: "food" },
   {
-    re: /\b(food|aliment|alimentaire|nourriture|matiere premiere|matieres premieres|marchandise|marchandises|viande|poisson|legume|fruits?|epicerie|cremerie|boucherie|primeur)/,
-    target: "food",
+    re: /\b(boissons?|beverages?|vins?|bieres?|champagnes?|alcools?|spiritueux|caves?|softs?|sodas?|sirops?|cafes?|thes|eaux? minerales?)\b/,
+    target: "beverage",
   },
   {
-    re: /\b(rh|salaire|salaires|paie|personnel|urssaf|cotisation|cotisations|charges sociales|interim|mutuelle|prevoyance|retraite)\b/,
+    re: /\b(food|aliment|alimentaire|nourriture|matiere premiere|matieres premieres|marchandise|marchandises|viande|poisson|legume|fruits?|epicerie|cremerie|boucherie|boulangerie|patisserie|primeur|surgele|fromage|volaille|pains?\b)/,
+    target: "food",
+  },
+  { re: /\bcotisations? (bancaires?|cartes?)\b/, target: "bank_fees" },
+  {
+    re: /\b(rh|salaire|salaires|paie|personnel|urssaf|cotisation|cotisations|charges sociales|interims?|mutuelles?|prevoyance|retraite)\b/,
     target: "payroll",
   },
   { re: /\b(loyer|loyers|bail|charges locatives|copropriete)\b/, target: "rent" },
-  { re: /\b(energie|electricite|gaz|eau|edf|engie|chauffage)\b/, target: "energy" },
+  { re: /\b(energies?|electricite|gaz|eau|edf|engie|chauffage)\b/, target: "energy" },
   { re: /\b(assurance|assurances)\b/, target: "insurance" },
   {
-    re: /\b(logiciel|logiciels|abonnement|abonnements|ptt|telecom|telephone|internet|saas|informatique|licence)\b/,
+    re: /\b(logiciel|logiciels|abonnement|abonnements|ptt|telecoms?|telephones?|telephonie|internet|hebergement|saas|informatique|licences?|caisses? enregistreuses?|materiel de caisse)\b/,
     target: "telecom_software",
   },
   {
-    re: /\b(maintenance|entretien|reparation|nettoyage|menage|petit materiel|consommable|consommables|blanchisserie|hygiene)\b/,
+    re: /\b(maintenances?|entretiens?|reparations?|nettoyages?|menage|petits? materiels?|petits? equipements?|vaisselle|verrerie|emballages?|consommable|consommables|blanchisserie|hygiene)\b/,
     target: "cleaning_maintenance",
   },
   {
-    re: /\b(comptable|comptabilite|expert comptable|juridique|avocat|honoraire|honoraires|prestataire|prestataires|conseil|notaire)\b/,
+    re: /\b(comptables?|comptabilite|experts? comptables?|juridiques?|avocats?|honoraire|honoraires|prestataire|prestataires|conseils?|notaires?)\b/,
     target: "fees",
   },
   {
@@ -110,11 +116,14 @@ const RULES: { re: RegExp; target: CategoryTarget }[] = [
     target: "franchise_royalties",
   },
   { re: /\b(frais bancaires|banque|commission|commissions|tpe|terminal de paiement|agios)\b/, target: "bank_fees" },
-  { re: /\b(marketing|publicite|communication|pub|reseaux sociaux|imprimerie)\b/, target: "marketing" },
+  { re: /\b(marketing|publicites?|communications?|pub|reseaux sociaux|imprimerie)\b/, target: "marketing" },
   { re: /\b(impot|impots|taxe|taxes|cfe|cvae)\b/, target: "taxes" },
-  { re: /\b(amende|amendes|penalite|penalites|divers|autre|autres)\b/, target: "other" },
   {
-    re: /\b(vente|ventes|chiffre d affaires|encaissement|recette|recettes|tva|virement interne|apport|emprunt|remboursement|capital|dividende|caisse)\b/,
+    re: /\b(amendes?|penalites?|(?:remboursements?|notes?) de frais|deplacements?|divers|autre|autres)\b/,
+    target: "other",
+  },
+  {
+    re: /\b(vente|ventes|chiffre d affaires|encaissements?|recettes?|tva|virements? internes?|apports?|emprunts?|remboursements?|capital|dividendes?|caisse)\b/,
     target: "ignore",
   },
 ];

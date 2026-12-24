@@ -7,6 +7,8 @@ import { pennylaneCustomers } from "@/lib/services/finance/pennylane-lists";
 import { Money, formatEUR } from "@/lib/finance";
 import { Alert, Badge, Card, EmptyState, PageHeader } from "@/components/ui/primitives";
 import { loadScope } from "../../../scope-data";
+import { NeverReadAlert } from "@/components/finance/never-read";
+import { neverReadInPennylane } from "@/lib/services/finance/pennylane";
 import { ConfirmForm } from "@/components/finance/confirm-form";
 import { saleAction } from "./actions";
 import { saleState, SALE_STATES } from "./state";
@@ -60,13 +62,15 @@ export default async function SalesInvoicesPage({
   const due = rows
     .filter((r) => r.paymentStatus === "unpaid" || r.paymentStatus === "partial")
     .reduce((a, r) => a.add(Money.of(r.remaining ?? r.amount ?? "0")), Money.zero());
+  const neverRead = await neverReadInPennylane(s.ctx, scope.establishmentIds);
+  const unknown = neverRead.length > 0 && neverRead.length === scope.establishmentIds.length;
   const pl = typeof sp.pl === "string" ? (PL[sp.pl] ?? null) : null;
   return (
     <>
       <PageHeader
         eyebrow="Finance"
         title="Factures client"
-        meta={`À encaisser : ${formatEUR(due)}`}
+        meta={unknown ? undefined : `À encaisser : ${formatEUR(due)}`}
         actions={
           write && (
             <Link
@@ -83,6 +87,12 @@ export default async function SalesInvoicesPage({
           <Alert tone={pl.ok ? "success" : "warning"} title={pl.text} />
         </div>
       )}
+      <NeverReadAlert
+        names={neverRead.map((id) => scope.establishments.find((e) => e.id === id)?.name ?? "")}
+        all={unknown}
+        what="les factures"
+        canConnect={hasPermission(s.ctx, "bank.view")}
+      />
       {rows.length ? (
         <Card className="p-0">
           <ul className="divide-y divide-border/70">
@@ -147,7 +157,7 @@ export default async function SalesInvoicesPage({
             })}
           </ul>
         </Card>
-      ) : (
+      ) : unknown ? null : (
         <EmptyState title="Aucune facture client" />
       )}
     </>

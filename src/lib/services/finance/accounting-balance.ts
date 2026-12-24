@@ -8,7 +8,7 @@
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { and, eq } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
-import { open } from "@/lib/auth/secret-box";
+import { openPennylaneToken } from "@/lib/pennylane/token";
 import { PennylaneError, type Fetcher } from "@/lib/pennylane/client";
 import { readTrialBalance } from "@/lib/pennylane/trial-balance";
 import {
@@ -131,7 +131,7 @@ async function readBalance(ctx: AccessContext, g: PennylaneCompany, p: Period, n
   const k = `${ctx.organizationId}:${g.connId}:${p.from}:${p.to}`;
   const hit = fetcher ? undefined : cache.get(k, now);
   if (hit) return hit;
-  const r = await readTrialBalance(open(g.secret), p, fetcher);
+  const r = await readTrialBalance(openPennylaneToken(g.secret), p, fetcher);
   if (r.truncated) throw new PennylaneError("Balance trop longue : lue en partie seulement.");
   if (!fetcher) cache.set(k, r.lines, now);
   return r.lines;

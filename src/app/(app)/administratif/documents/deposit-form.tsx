@@ -2,15 +2,17 @@
 import { sansCoupure } from "@/lib/web/coupure-reseau";
 import { formulaireRefuse } from "@/lib/web/poids-envoi";
 import { useActionState, useEffect, useEffectEvent, useRef, useState, useTransition } from "react";
-import { Upload } from "lucide-react";
+import { FilePlus2, Upload } from "lucide-react";
 import { IDLE, type FormState } from "@/components/ui/action-form";
 import { Alert, Input, Label, Select, buttonClass } from "@/components/ui/primitives";
 import { cn } from "@/components/ui/cn";
 import { inViewport, showToast } from "@/components/ui/toast";
 import { shrinkInputPhoto } from "@/lib/web/shrink-photo";
+import { MAX_PAGES, reunirPhotos } from "@/lib/web/photos-pdf";
 import { depositAction, readDocumentAction } from "./actions";
 
 type Piece = { code: string; label: string; many: boolean; has: boolean };
+const isPhoto = (f: File) => f.type.startsWith("image/");
 const EMPTY = { issuedOn: "", expiresOn: "" };
 
 /** Dépôt : glisser un PDF ou prendre une photo ; ALTAIR propose le nom et les dates, la personne confirme. */
@@ -35,6 +37,11 @@ export function DepositForm({
   // Plusieurs fichiers choisis d'un coup : le premier est dans le champ, les suivants attendent ici.
   const waiting = useRef<File[]>([]);
   const [left, setLeft] = useState(0);
+  // Photos des pages du document en cours, d'origine : ajouter une page refait le PDF sans perdre en netteté.
+  const [pages, setPages] = useState<File[]>([]);
+  // Plusieurs photos d'un coup : les pages d'un même papier, ou des documents différents ? Seule la personne le sait.
+  const [several, setSeveral] = useState<File[]>([]);
+  const [merging, setMerging] = useState(false);
   const live = useRef<HTMLDivElement>(null);
   const [reading, startReading] = useTransition();
   const chosen = pieces.find((p) => p.code === piece);
@@ -66,19 +73,50 @@ export function DepositForm({
       setFound(!!(known || g?.issuedOn || g?.expiresOn));
     });
   /** Met un seul fichier dans le champ (l'envoi en porte un à la fois) puis le lit. */
-  function put(f: File) {
+  function put(f: File, from: File[] = isPhoto(f) ? [f] : []) {
     if (!input.current) return;
     const dt = new DataTransfer();
     dt.items.add(f);
     input.current.files = dt.files;
-    pick(false);
+    setPages(from);
+    // Page ajoutée : le document est déjà nommé et daté, une nouvelle lecture ferait attendre et effacerait la saisie.
+    if (from.length > 1 && pages.length > 0) {
+      setWarn(null);
+      setFile(f.name);
+    } else pick(false);
   }
+  /** Réunit les photos en un seul document ; en cas d'échec, rien ne change et la raison s'affiche. */
+  const join = async (photos: File[]) => {
+    setMerging(true);
+    const done = await reunirPhotos(photos).catch(() => ({
+      probleme: "Les photos n'ont pas pu être réunies : réessayez, ou déposez-les une par une.",
+    }));
+    setMerging(false);
+    if ("probleme" in done) return setWarn(done.probleme);
+    setSeveral([]);
+    put(done.file, photos);
+  };
   const choose = (files: FileList | null) => {
-    const [first, ...rest] = Array.from(files ?? []);
+    const list = Array.from(files ?? []);
+    setWarn(null);
+    if (list.length > 1 && list.every(isPhoto)) {
+      if (input.current) input.current.value = "";
+      setFile(null);
+      setPages([]);
+      return setSeveral(list);
+    }
+    open(list);
+  };
+  const open = (list: File[]) => {
+    const [first, ...rest] = list;
+    setSeveral([]);
     waiting.current = rest;
     setLeft(rest.length);
     if (first) put(first);
-    else pick();
+    else {
+      setPages([]);
+      pick();
+    }
   };
   const loadNext = useEffectEvent(() => {
     const next = waiting.current.shift();
@@ -91,6 +129,7 @@ export function DepositForm({
     if (r.status === "success") {
       if (input.current) input.current.value = "";
       setFile(null);
+      setPages([]);
       setPiece("");
       setDates(EMPTY);
       setWarn(null);
@@ -146,9 +185,44 @@ export function DepositForm({
           aria-label="Fichier à déposer"
         />
       </label>
-      {reading && (
+      {several.length > 0 && (
+        <div
+          className="mt-3 rounded-[var(--radius-card)] border border-border bg-surface p-4"
+          role="group"
+          aria-label={`${several.length} photos choisies`}
+          data-deposit-several
+        >
+          <p className="mb-3 text-sm">
+            <span className="font-semibold">{several.length} photos choisies.</span> Est-ce le même papier ?
+          </p>
+          {warn && (
+            <div className="mb-3" role="status">
+              <Alert tone="warning" title={warn} />
+            </div>
+          )}
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              disabled={merging}
+              onClick={() => void join(several)}
+              className={buttonClass() + " h-11"}
+            >
+              Oui, un document de {several.length} pages
+            </button>
+            <button
+              type="button"
+              disabled={merging}
+              onClick={() => open(several)}
+              className={buttonClass("secondary") + " h-11"}
+            >
+              Non, {several.length} documents
+            </button>
+          </div>
+        </div>
+      )}
+      {(reading || merging) && (
         <p role="status" className="mt-2 text-sm text-muted">
-          Lecture du document…
+          {merging ? "Les photos sont réunies en un seul document…" : "Lecture du document…"}
         </p>
       )}
       {file && !reading && (
@@ -161,6 +235,24 @@ export function DepositForm({
             <div className="mb-3" role="status">
               <Alert tone="warning" title={warn} />
             </div>
+          )}
+          {pages.length > 0 && pages.length < MAX_PAGES && (
+            <label className={buttonClass("secondary", "sm") + " mb-3 min-h-11 cursor-pointer focus-within:outline"}>
+              <FilePlus2 className="h-4 w-4" aria-hidden />
+              Ajouter une page{pages.length > 1 && ` (${pages.length} déjà)`}
+              <input
+                type="file"
+                disabled={merging}
+                accept="image/jpeg,image/png,image/webp"
+                multiple
+                className="sr-only"
+                onChange={(e) => {
+                  const more = Array.from(e.target.files ?? []);
+                  e.target.value = "";
+                  if (more.length) void join([...pages, ...more]);
+                }}
+              />
+            </label>
           )}
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <div className="sm:col-span-2">
@@ -229,7 +321,7 @@ export function DepositForm({
               </fieldset>
             )}
           </div>
-          <button type="submit" disabled={pending} className={buttonClass() + " mt-4 h-11"}>
+          <button type="submit" disabled={pending || merging} className={buttonClass() + " mt-4 h-11"}>
             {pending ? "Enregistrement…" : "Enregistrer le document"}
           </button>
         </div>

@@ -65,7 +65,7 @@ export function UnsubscribeView() {
         Vous ne recevrez plus nos nouvelles par e-mail. Les e-mails liés à vos réservations (confirmation) ne sont pas
         concernés.
       </p>
-      {info.measured && (
+      {info.measured && !untracked && (
         <p className="text-sm text-muted">
           Vous aviez accepté que nous mesurions l&apos;ouverture de nos e-mails et les clics. Vous pouvez arrêter
           seulement cette mesure.

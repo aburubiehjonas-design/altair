@@ -8,7 +8,7 @@ import { TtlCache } from "@/lib/cache/ttl";
 import { cacheOubliable, oublierPartout } from "@/lib/cache/oubli-partage";
 import { db as defaultDb, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
-import { open } from "@/lib/auth/secret-box";
+import { openPennylaneToken } from "@/lib/pennylane/token";
 import { pennylaneList, type Fetcher } from "@/lib/pennylane/client";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { connection } from "@/lib/services/finance/pennylane";
@@ -40,7 +40,7 @@ async function cached<T>(
   await requireEstablishment(ctx, establishmentId, dbx);
   const c = await connection(ctx, establishmentId, dbx);
   if (!c?.secretEnc || c.status === "disabled") return null;
-  const token = open(c.secretEnc);
+  const token = openPennylaneToken(c.secretEnc);
   const key = `${what}:${establishmentId}:${hash("sha256", token).slice(0, 16)}`;
   const hit = cache.get(key);
   if (hit) return hit.value as T;
