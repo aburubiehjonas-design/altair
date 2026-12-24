@@ -1723,7 +1723,7 @@
 - [x] Tour 28 (v0.1278) : TVA d'une facture reçue deux fois déduite une seule fois, ventes manquantes dites dans Simulations (C19-144, C19-145).
 - [x] Tour 29 (v0.1317) : demandes d'avoir, stock d'un mois clôturé protégé et produit offert manquant (C19-146, C19-147).
 - [x] Tour 30 (v0.1318) : charges des jours sans vente dites dans Bénéfice et Mon argent, part des ventes sans heure (C19-148, C19-149).
-- [x] Tour 39 (v0.1431) : week-ends comparés entre eux, durée sans vente, coût d'un serveur, seuil (C19-171..174).
+- [x] Tour 39 (v0.1381) : week-ends comparés entre eux, durée sans vente, coût d'un serveur, seuil (C19-171..174).
 - [x] Tour 32 (v0.1351) : prévision après une ouverture exceptionnelle, « CA prévu » et ventes en retard dans IA.LTAIR, couverts identifiés sur les mêmes jours (C19-150 à C19-153).
 - [x] Tour 33 (v0.1351) : jour de fermeture changé depuis l'an dernier, « bénéfice prévu » d'IA.LTAIR arrêté à aujourd'hui et dit (C19-154, C19-155).
 - [x] Tour 34 (v0.1351) : commandes conseillées après une ouverture exceptionnelle, six réponses de finance d'IA.LTAIR (C19-156 à C19-161).
