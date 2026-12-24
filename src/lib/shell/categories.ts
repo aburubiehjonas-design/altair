@@ -246,6 +246,8 @@ export function administratifEntries(): NavEntry[] {
     { href: "/administratif/controles", label: "Contrôles", icon: "ShieldCheck", also: [] },
     { href: "/administratif/documents", label: "Documents", icon: "FolderOpen", also: [] },
     { href: "/administratif/affichage", label: "Affichage obligatoire", icon: "ClipboardCheck", also: [] },
+    { href: "/administratif/securite", label: "Registre de sécurité", icon: "Flame", also: [] },
+    { href: "/administratif/pannes", label: "Pannes et entretien", icon: "Wrench", also: ["/maintenance"] },
     { href: "/administratif/annuaire", label: "Annuaire", icon: "BookUser", also: [] },
     { href: "/administratif/postes", label: "Fiches de poste", icon: "IdCard", also: [] },
     { href: "/administratif/ventes", label: "Étapes de vente", icon: "ListChecks", also: [] },

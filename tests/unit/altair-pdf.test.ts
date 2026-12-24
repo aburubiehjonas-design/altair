@@ -110,6 +110,7 @@ Times-Roman                          Type 1            Standard         no  no  
   });
   it("plages de pages françaises", () => {
     expect(parsePageRanges("1-3, 5, 8-fin", 9)).toEqual({ pages: [1, 2, 3, 5, 8, 9] });
+    expect(parsePageRanges("1–2, 4—fin", 5)).toEqual({ pages: [1, 2, 4, 5] });
     expect("error" in parsePageRanges("12", 3)).toBe(true);
     expect("error" in parsePageRanges("abc", 3)).toBe(true);
   });

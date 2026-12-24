@@ -34,6 +34,7 @@ import {
   type MonthPeriod,
   type PieceView,
 } from "./administratif-board";
+import { safetyRegisterPdf } from "./administratif-registre";
 import { todayParis } from "@/lib/web/scope";
 
 export class AdminDossierError extends DomainError {}
@@ -133,6 +134,8 @@ async function modulePlan(
         ...x.visits.filter((y) => !y.cancelledAt).flatMap((y) => files(y.documents, `passage-${y.visitOn}`, read)),
       ];
     }
+    case "secu":
+      return [one("registre-de-securite.pdf", () => safetyRegisterPdf(ctx, est, today, dbx))];
     case "duerp":
       return [
         one("document-unique.pdf", async () => {

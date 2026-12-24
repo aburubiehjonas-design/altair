@@ -15,9 +15,14 @@ import {
   PDFHexString,
   PDFRadioGroup,
   PDFRawStream,
+  PDFRef,
   PDFStream,
+  PDFString,
   PDFTextField,
+  TextAlignment,
   decodePDFRawStream,
+  layoutMultilineText,
+  type PDFFont,
   type PDFImage,
   type PDFPage,
 } from "pdf-lib";
@@ -280,6 +285,30 @@ export function listImages(page: PDFPage): PageImage[] {
   });
 }
 
+/**
+ * Images rangées dans un bloc réutilisable du PDF (Form XObject) posé sur la page : visibles, mais impossibles à saisir une
+ * à une. L'éditeur le dit au lieu de les ignorer.
+ */
+export function hasBlockImages(page: PDFPage): boolean {
+  const x = xObjects(page);
+  if (!x) return false;
+  const isType = (o: PDFStream, t: string) => o.dict.get(PDFName.of("Subtype")) === PDFName.of(t);
+  const seen = new Set<PDFStream>();
+  const holds = (form: PDFStream): boolean => {
+    if (seen.has(form)) return false;
+    seen.add(form);
+    const inner = form.dict.lookupMaybe(PDFName.of("Resources"), PDFDict)?.lookupMaybe(PDFName.of("XObject"), PDFDict);
+    return !!inner?.keys().some((k) => {
+      const o = inner.lookup(k);
+      return o instanceof PDFStream && (isType(o, "Image") || (isType(o, "Form") && holds(o)));
+    });
+  };
+  return scanPlacements(contentOf(page)).items.some((p) => {
+    const o = x.lookup(PDFName.of(p.name));
+    return o instanceof PDFStream && isType(o, "Form") && holds(o);
+  });
+}
+
 /** Champs de formulaire de la page que l'on peut remplir. */
 export function listFields(doc: PDFDocument, page: PDFPage): PageField[] {
   if (!doc.catalog.lookupMaybe(PDFName.of("AcroForm"), PDFDict)) return [];
@@ -314,15 +343,76 @@ export function listFields(doc: PDFDocument, page: PDFPage): PageField[] {
     });
 }
 
-/** Remplit les champs ; un champ inconnu ou un choix absent est refusé clairement. */
-export function fillFields(doc: PDFDocument, values: { n: string; v: string }[]): void {
+/** Place offerte au texte dans chaque cadre du champ, marges comprises (mêmes règles que pdf-lib, qui écrit l'aspect). */
+function textRooms(f: PDFTextField): { width: number; height: number }[] {
+  return f.acroField.getWidgets().map((w) => {
+    const r = w.getRectangle();
+    const edge = 2 * ((w.getBorderStyle()?.getWidth() ?? 0) + 1);
+    const turned = Math.abs(w.getAppearanceCharacteristics()?.getRotation() ?? 0) % 180 === 90;
+    const [width, height] = turned ? [r.height, r.width] : [r.width, r.height];
+    return { width: width - edge, height: height - edge };
+  });
+}
+
+/** Le texte tient-il dans le cadre à cette taille ? */
+function fits(text: string, font: PDFFont, size: number, multiline: boolean, room: { width: number; height: number }) {
+  if (!multiline) return font.widthOfTextAtSize(text, size) <= room.width + 0.5;
+  const { lines } = layoutMultilineText(text, {
+    alignment: TextAlignment.Left,
+    fontSize: size,
+    font,
+    bounds: { x: 0, y: 0, ...room },
+  });
+  return lines.every((l) => l.width <= room.width + 0.5 && l.y >= -0.5);
+}
+
+/** Taille écrite dans le réglage d'aspect du champ (`/Helv 12 Tf`) ; 0 ou absente = automatique. */
+const sizeOf = (da: string | undefined) => Number(da?.match(/([\d.]+)\s+Tf/)?.[1] ?? 0);
+
+/**
+ * Remplit les champs ; un champ inconnu, verrouillé ou un choix absent est refusé clairement. Renvoie les champs dont le
+ * texte dépasse du cadre : il est bien dans le fichier, mais une partie ne se voit pas.
+ */
+export function fillFields(doc: PDFDocument, values: { n: string; v: string }[]): string[] {
   const form = doc.getForm();
+  const tight: string[] = [];
+  const restore: (() => void)[] = [];
+  // pdf-lib agrandit un texte de plusieurs lignes jusqu'à le couper, et fige la taille trouvée dans le champ. On choisit
+  // donc la taille comme les lecteurs de PDF (celle du champ, ou 12 points, réduite tant que le texte dépasse), le temps
+  // d'écrire l'aspect ; le réglage d'origine est remis ensuite.
+  const place = (f: PDFTextField, text: string) => {
+    const DA = PDFName.of("DA");
+    const holders = [f.acroField, ...f.acroField.getWidgets()];
+    for (const { dict } of holders) {
+      const before = dict.get(DA);
+      restore.push(() => (before ? dict.set(DA, before) : dict.delete(DA)));
+    }
+    const rooms = textRooms(f);
+    const font = form.getDefaultFont();
+    const multiline = f.isMultiline();
+    const all = (size: number) => rooms.every((r) => fits(text, font, size, multiline, r));
+    const set = Math.max(...holders.map((h) => sizeOf(h.getDefaultAppearance())));
+    if (set && all(set)) return;
+    // Une seule ligne en taille automatique : pdf-lib la calcule juste.
+    let size = !set && !multiline ? 4 : Math.min(set || 12, multiline ? 12 : 500);
+    while (size > 4 && !all(size)) size = Math.max(4, size - 0.5);
+    if (!all(size)) tight.push(f.getName());
+    if (!set && !multiline) return;
+    for (const h of holders) {
+      const da = h.getDefaultAppearance();
+      if (da) h.dict.set(DA, PDFString.of(da.replace(/[\d.]+(\s+Tf)/, `${size}$1`)));
+      else if (h === f.acroField) h.dict.set(DA, PDFString.of(`/Helv ${size} Tf 0 g`));
+    }
+  };
   for (const { n, v } of values) {
     const f = form.getFields().find((x) => x.getName() === n);
     if (!f) throw new PdfEngineError(`Le champ « ${n} » n'existe plus dans ce document.`);
+    if (f.isReadOnly()) throw new PdfEngineError(`Le champ « ${n} » est verrouillé par l'auteur du document.`);
     try {
-      if (f instanceof PDFTextField) f.setText(v || undefined);
-      else if (f instanceof PDFCheckBox) {
+      if (f instanceof PDFTextField) {
+        f.setText(v || undefined);
+        if (v) place(f, v);
+      } else if (f instanceof PDFCheckBox) {
         if (v) f.check();
         else f.uncheck();
       } else if (f instanceof PDFDropdown || f instanceof PDFRadioGroup) {
@@ -339,6 +429,8 @@ export function fillFields(doc: PDFDocument, values: { n: string; v: string }[])
   } catch {
     throw new PdfEngineError("Un champ contient un caractère que la police du formulaire ne sait pas écrire.");
   }
+  restore.forEach((r) => r());
+  return tight;
 }
 
 type FracBox = { x: number; y: number; w: number; h: number };
@@ -404,8 +496,8 @@ export function cutText(page: PDFPage, lines: FracBox[]): number {
   return cuts.length;
 }
 
-/** Déplace, remplace, retire ou ajoute des images sur une page. */
-export function changeImages(page: PDFPage, changes: ImageChange[]): void {
+/** Déplace, remplace, retire ou ajoute des images sur une page. Renvoie les images que la page ne montre plus. */
+export function changeImages(page: PDFPage, changes: ImageChange[]): PDFRef[] {
   const doc = page.doc;
   const bytes = contentOf(page);
   const all = imagePlacements(page, bytes);
@@ -466,12 +558,81 @@ export function changeImages(page: PDFPage, changes: ImageChange[]): void {
     latin(`\n${"Q ".repeat(depth + 1)}\n${last.join("\n")}\n`),
   ]);
   page.node.set(PDFName.of("Contents"), doc.context.register(doc.context.flateStream(body)));
-  // Une image qui n'est plus posée nulle part sur la page quitte ses ressources, donc le fichier.
-  const used = new Set(scanPlacements(body).items.map((p) => PDFName.of(p.name)));
-  for (const c of cuts) {
-    const name = PDFName.of(c.name);
-    if (!used.has(name)) x.delete(name);
+  const used = new Set(scanPlacements(body).items.map((p) => p.name));
+  return cuts.flatMap((c) => {
+    const ref = x.get(PDFName.of(c.name));
+    return !used.has(c.name) && ref instanceof PDFRef ? [ref] : [];
+  });
+}
+
+/** Page dont un bloc réutilisable se sert directement des images de la page : on ne peut rien en retirer sans risque. */
+const lendsResources = (page: PDFPage, x: PDFDict) =>
+  scanPlacements(contentOf(page)).items.some((p) => {
+    const o = x.lookup(PDFName.of(p.name));
+    return (
+      o instanceof PDFStream &&
+      o.dict.get(PDFName.of("Subtype")) === PDFName.of("Form") &&
+      !o.dict.has(PDFName.of("Resources"))
+    );
+  });
+
+/** Objets du PDF encore atteints depuis son catalogue. */
+function reachable(doc: PDFDocument): Set<PDFRef> {
+  const seen = new Set<PDFRef>();
+  const todo: unknown[] = [doc.context.trailerInfo.Root, doc.context.trailerInfo.Info];
+  while (todo.length) {
+    const o = todo.pop();
+    if (o instanceof PDFRef) {
+      if (seen.has(o)) continue;
+      seen.add(o);
+      todo.push(doc.context.lookup(o));
+    } else if (o instanceof PDFArray) todo.push(...o.asArray());
+    else if (o instanceof PDFDict) todo.push(...o.values());
+    else if (o instanceof PDFStream) todo.push(o.dict);
   }
+  return seen;
+}
+
+/**
+ * Efface du document des images que plus aucune page ne montre. Beaucoup de PDF partagent une même liste de ressources
+ * entre toutes leurs pages : y rester citée suffit à garder l'image dans le fichier. Renvoie combien y restent, parce
+ * qu'une autre page ou un bloc réutilisable s'en sert.
+ */
+export function dropImages(doc: PDFDocument, gone: PDFRef[]): number {
+  const refs = new Set(gone);
+  if (!refs.size) return 0;
+  const R = PDFName.of("Resources");
+  const X = PDFName.of("XObject");
+  const cites = (res: PDFDict | undefined) =>
+    !!res
+      ?.lookupMaybe(X, PDFDict)
+      ?.values()
+      .some((v) => refs.has(v as PDFRef));
+  const pages = doc.getPages();
+  // Liste héritée du dossier de pages : chaque page reçoit la sienne, puis le dossier ne la cite plus.
+  const inherited = new Set<PDFDict>();
+  for (const page of pages)
+    for (let up = page.node.Parent(); up; up = up.Parent()) if (cites(up.lookupMaybe(R, PDFDict))) inherited.add(up);
+  if (inherited.size)
+    for (const page of pages) {
+      const res = page.node.Resources();
+      if (res && !page.node.has(R)) page.node.set(R, res);
+    }
+  inherited.forEach((up) => up.delete(R));
+  for (const page of pages) {
+    const res = page.node.Resources();
+    if (!res || !cites(res)) continue;
+    const x = res.lookup(X, PDFDict);
+    if (lendsResources(page, x)) continue;
+    const used = new Set(scanPlacements(contentOf(page)).items.map((p) => PDFName.of(p.name)));
+    const own = x.clone();
+    for (const [name, v] of x.entries()) if (refs.has(v as PDFRef) && !used.has(name)) own.delete(name);
+    const copy = res.clone();
+    copy.set(X, own);
+    page.node.set(R, copy);
+  }
+  const left = reachable(doc);
+  return [...refs].filter((r) => left.has(r)).length;
 }
 
 /** Note (annotation PDF standard) : lisible et modifiable dans n'importe quel lecteur. */

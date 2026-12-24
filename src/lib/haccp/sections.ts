@@ -212,5 +212,7 @@ export type HaccpHubGroupCode = (typeof HACCP_REGISTER_GROUPS)[number]["code"];
 /** Chemins rattachés à l'onglet « Registres et réglages ». */
 export const HACCP_REGISTER_PATHS = [
   "/haccp/registres",
+  // Ouverte depuis « Dossier PDF » : même rubrique, sinon la page n'était rattachée à rien dans le menu.
+  "/haccp/archives",
   ...HACCP_REGISTER_GROUPS.flatMap((g) => g.items.map((i) => i.href)),
 ];

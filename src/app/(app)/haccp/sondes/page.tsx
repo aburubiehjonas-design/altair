@@ -196,13 +196,13 @@ export default async function SensorsPage({
                           </td>
                           <td data-label="État">
                             {x.archivedAt ? (
-                              <Badge>archivée</Badge>
+                              <Badge>Archivée</Badge>
                             ) : silent ? (
-                              <Badge tone="danger">muette</Badge>
+                              <Badge tone="danger">Muette</Badge>
                             ) : lastConform === false ? (
-                              <Badge tone="danger">hors plage</Badge>
+                              <Badge tone="danger">Hors plage</Badge>
                             ) : (
-                              <Badge tone="success">active</Badge>
+                              <Badge tone="success">Active</Badge>
                             )}
                           </td>
                           {canManage && (
@@ -217,7 +217,7 @@ export default async function SensorsPage({
                                   <Input
                                     name="temperature"
                                     aria-label="Température de démonstration"
-                                    placeholder="ex. 3,5"
+                                    placeholder="Ex. 3,5"
                                     className="h-11 w-24 text-sm"
                                   />
                                 </ActionForm>

@@ -59,7 +59,7 @@ function Controls({
     );
   }
   return (
-    <span className="inline-flex items-start gap-0.5" data-plan-controls={name}>
+    <span className="inline-flex items-center gap-0.5 max-sm:ml-auto" data-plan-controls={name}>
       <form action={moveCleaningAction}>
         <input type="hidden" name="kind" value={kind} />
         <input type="hidden" name="id" value={id} />
@@ -136,7 +136,7 @@ export default async function CleaningPlanPage({
             {est && (
               <Link
                 href={`/haccp/nettoyage?e=${est.id}`}
-                className="inline-flex h-10 items-center self-end rounded-btn px-3 text-sm font-semibold text-muted hover:bg-surface-2 hover:text-fg"
+                className="inline-flex h-10 items-center justify-center whitespace-nowrap rounded-btn border border-border bg-surface px-4 text-sm font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2 self-end"
               >
                 Retour au nettoyage
               </Link>
@@ -176,6 +176,7 @@ export default async function CleaningPlanPage({
               return (
                 <Card key={zone.id} className={zone.archivedAt ? "opacity-60" : undefined}>
                   <CardTitle
+                    wrap
                     action={
                       <Controls
                         kind="zone"
@@ -189,7 +190,7 @@ export default async function CleaningPlanPage({
                     }
                   >
                     {zone.name}
-                    {zone.archivedAt && <Badge className="ml-2">retirée</Badge>}
+                    {zone.archivedAt && <Badge className="ml-2">Retirée</Badge>}
                   </CardTitle>
                   <ul className="divide-y divide-border/60">
                     {tasks.map((t) => {
@@ -204,7 +205,7 @@ export default async function CleaningPlanPage({
                           <div className="min-w-0 flex-1">
                             <p className="text-sm font-medium">
                               {t.name}
-                              {t.archivedAt && <Badge className="ml-2">retiré</Badge>}
+                              {t.archivedAt && <Badge className="ml-2">Retiré</Badge>}
                             </p>
                             <p className="text-xs text-muted">
                               {cleaningFrequencyLabel(t.frequency)}
@@ -232,7 +233,10 @@ export default async function CleaningPlanPage({
               );
             })}
           </div>
-          <div className="order-first space-y-6 xl:order-none xl:self-start">
+          {/* C01-050 : sur tablette, le plan vient avant le formulaire d'ajout ; en modification, le formulaire passe en tête. */}
+          <div
+            className={`space-y-6 xl:order-none xl:self-start ${editTask || editZone ? "order-first" : "max-sm:order-first"}`}
+          >
             {editTask ? (
               <Card>
                 <CardTitle
