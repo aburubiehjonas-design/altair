@@ -136,6 +136,23 @@ describe("DUERP : modèle et brouillon", () => {
     expect(d.units.flatMap((x) => x.risks).some((x) => x.situation === "Trajets en ville")).toBe(false);
   });
 
+  it("C06-121 : un risque ajouté pendant que l'unité est retirée est refusé, jamais perdu dans une unité invisible", async () => {
+    const u = await saveDuerpUnit(A.ctx, { establishmentId: paris, name: "Terrasse d'hiver" });
+    let late: Promise<string> | undefined;
+    await db.transaction(async (tx) => {
+      await archiveDuerpUnit(A.ctx, u.id, tx as unknown as typeof db);
+      late = saveDuerpRisk(A.ctx, { unitId: u.id, hazard: "chute", situation: "Sol verglacé" }).then(
+        () => "ajouté",
+        (e: Error) => e.message,
+      );
+      // Laisse à l'ajout le temps de lire l'unité avant que le retrait soit enregistré.
+      await new Promise((r) => setTimeout(r, 300));
+    });
+    expect(await late).toBe("Unité de travail supprimée.");
+    const left = await db.select().from(schema.duerpRisks).where(eq(schema.duerpRisks.unitId, u.id));
+    expect(left.filter((r) => !r.archivedAt)).toEqual([]);
+  });
+
   it("droits et isolation : lecture seule, autre organisation, gérant hors périmètre", async () => {
     await expect(getDuerp({ ...A.ctx, role: "chef" }, paris)).rejects.toThrow(PermissionDeniedError);
     await expect(saveDuerpUnit({ ...A.ctx, role: "viewer" }, { establishmentId: paris, name: "X" })).rejects.toThrow(
