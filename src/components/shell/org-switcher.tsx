@@ -1,10 +1,11 @@
 "use client";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { pluriel } from "@/lib/format/pluriel";
 import { filterSwitchGroups, HELP_GROUP, SEARCH_FROM, type SwitchGroup } from "./org-switcher-groups";
 
 /**
  * Sélecteur de restaurant sous le logo : le choix suffit, il s'applique aussitôt. Équipe ALTAIR (v0.307) : un groupe « Aider un restaurant » liste les restaurants de la plateforme, avec une recherche quand ils sont
- * nombreux (audit admin lot 3, v0.532).
+ * nombreux (audit admin lot 3, v0.532). Au-delà de SWITCH_LIMIT restaurants, la recherche interroge le serveur (C14-041).
  */
 export function OrgSwitcher({
   action,
@@ -19,8 +20,46 @@ export function OrgSwitcher({
 }) {
   const form = useRef<HTMLFormElement>(null);
   const [query, setQuery] = useState("");
-  const helpCount = groups.find((g) => g.label === HELP_GROUP)?.options.length ?? 0;
-  const shown = filterSwitchGroups(groups, query, current);
+  const [found, setFound] = useState<{ q: string; group: SwitchGroup | null } | null>(null);
+  const [failed, setFailed] = useState(false);
+  const help = groups.find((g) => g.label === HELP_GROUP);
+  const helpCount = help?.options.length ?? 0;
+  const remote = !!help?.more;
+  const q = query.trim();
+  useEffect(() => {
+    if (!remote || !q) return;
+    const stop = new AbortController();
+    const wait = setTimeout(async () => {
+      try {
+        const r = await fetch(`/api/plateforme/restaurants?q=${encodeURIComponent(q)}`, { signal: stop.signal });
+        if (!r.ok) throw new Error(String(r.status));
+        const { group } = (await r.json()) as { group: SwitchGroup | null };
+        setFound({ q, group });
+        setFailed(false);
+      } catch {
+        if (!stop.signal.aborted) setFailed(true);
+      }
+    }, 250);
+    return () => {
+      clearTimeout(wait);
+      stop.abort();
+    };
+  }, [remote, q]);
+  const ready = remote && !!q && found?.q === q;
+  const shown = ready
+    ? [...groups.filter((g) => g !== help), ...(found.group ? [found.group] : [])]
+    : filterSwitchGroups(groups, query, current);
+  const shownHelp = shown.find((g) => g.label === HELP_GROUP);
+  const status =
+    !remote || !q
+      ? null
+      : failed
+        ? "Recherche impossible. Vérifiez la connexion, puis réessayez."
+        : !ready
+          ? "Recherche…"
+          : shownHelp
+            ? `${pluriel(shownHelp.options.length, "restaurant trouvé", "restaurants trouvés")}${shownHelp.more ? " ou plus, précisez le nom" : ""} : choisissez dans la liste.`
+            : "Aucun restaurant ne correspond.";
   return (
     <form ref={form} action={action} className="nav-extra flex min-w-0 flex-col gap-1.5 pb-1">
       {helpCount >= SEARCH_FROM && (
@@ -33,6 +72,11 @@ export function OrgSwitcher({
           data-org-switcher-search
           className="h-8 min-w-0 rounded-full border border-border bg-surface px-3.5 text-meta text-fg"
         />
+      )}
+      {remote && (
+        <p className={status ? "px-1 text-xs text-muted" : "sr-only"} role="status">
+          {status}
+        </p>
       )}
       <input type="hidden" name="back" value={back} />
       <label htmlFor="org" className="sr-only">
@@ -55,6 +99,7 @@ export function OrgSwitcher({
                   {o.label}
                 </option>
               ))}
+              {g.more && <option disabled>Autres restaurants : tapez le nom au-dessus</option>}
             </optgroup>
           ) : (
             g.options.map((o) => (

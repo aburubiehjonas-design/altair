@@ -187,13 +187,23 @@ describe("fiches de poste", () => {
     await hire("Sacha", "Sommelier", null);
     const before = await listJobSheets(A.ctx, est);
     expect(before.without.map((w) => w.position).sort()).toEqual(["Chef de rang", "Serveuse", "Sommelier"]);
-    expect((await createMissingSheets(A.ctx, est)).sort()).toEqual(["Chef de rang", "Serveur"]);
+    // Deux personnes au même instant : chaque fiche n'est créée qu'une fois (C05-033).
+    const both = await Promise.all([createMissingSheets(A.ctx, est), createMissingSheets(A.ctx, est)]);
+    expect(both.flat().sort()).toEqual(["Chef de rang", "Serveur"]);
     expect(await createMissingSheets(A.ctx, est)).toEqual([]);
     const after = await listJobSheets(A.ctx, est);
     expect(after.without.map((w) => w.position)).toEqual(["Sommelier"]);
     const s = after.sheets.find((x) => x.title === "Serveur")!;
     sheet = s.id;
     expect(s.holders).toMatchObject([{ id: serveuse, state: "a_envoyer", hasEmail: true }]);
+  });
+  it("la même fiche enregistrée deux fois au même instant : une seule est gardée (C05-033)", async () => {
+    const f = { establishmentId: est, title: "Voiturier", team: "Salle", mission: "Garer.", positions: ["Voiturier"] };
+    const done = await Promise.allSettled([saveJobSheet(A.ctx, f), saveJobSheet(A.ctx, f)]);
+    expect(done.map((d) => d.status).sort()).toEqual(["fulfilled", "rejected"]);
+    const made = (await listJobSheets(A.ctx, est)).sheets.filter((x) => x.title === "Voiturier");
+    expect(made).toHaveLength(1);
+    await archiveJobSheet(A.ctx, made[0]!.id);
   });
   it("un poste ne va qu'à une fiche, une fiche vide est refusée", async () => {
     const f = { establishmentId: est, title: "Runner", team: "Salle", mission: "Porter les plats." };

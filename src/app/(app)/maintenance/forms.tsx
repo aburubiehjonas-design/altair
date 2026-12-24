@@ -1,6 +1,7 @@
 "use client";
 import { sansCoupure } from "@/lib/web/coupure-reseau";
 import { Img } from "@/components/ui/img";
+import Link from "next/link";
 import { useActionState, useEffect, useRef, useState } from "react";
 import {
   addQuoteAction,
@@ -30,8 +31,11 @@ export function IssueForm({
   equipment,
   severities,
   selected,
+  known,
 }: {
   equipment: { id: string; name: string; location: string | null }[];
+  /** Pannes déjà en cours : montrées avant d'en signaler une deuxième pour le même équipement. */
+  known: { id: string; equipmentId: string; title: string; reported: string }[];
   severities: readonly Opt[];
   selected?: string;
 }) {
@@ -40,6 +44,7 @@ export function IssueForm({
   const [sev, setSev] = useState("genant");
   const [photo, setPhoto] = useState<Blob | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
+  const already = known.filter((k) => k.equipmentId === eq);
   const onFile = async (f?: File) => {
     if (!f) return;
     const b = await shrinkPhoto(f);
@@ -67,7 +72,7 @@ export function IssueForm({
               type="button"
               aria-pressed={eq === e.id}
               onClick={() => setEq(e.id)}
-              className={`min-h-12 rounded-xl border px-3 text-left text-sm ${eq === e.id ? "border-accent bg-accent-soft" : "border-border bg-surface hover:border-border-strong hover:bg-surface-2"}`}
+              className={`min-h-12 rounded-xl border px-3 py-2 text-left text-sm ${eq === e.id ? "border-accent bg-accent-soft" : "border-border bg-surface hover:border-border-strong hover:bg-surface-2"}`}
             >
               <span className="block font-semibold text-fg">{e.name}</span>
               {e.location && <span className="block text-xs text-muted">{e.location}</span>}
@@ -75,6 +80,25 @@ export function IssueForm({
           ))}
         </div>
       </fieldset>
+      <div aria-live="polite">
+        {already.length > 0 && (
+          <Alert tone="info" title="Déjà signalé pour cet équipement">
+            <ul data-known-issues>
+              {already.slice(0, 3).map((k) => (
+                <li key={k.id}>
+                  <Link
+                    href={`/maintenance/pannes/${k.id}`}
+                    className="inline-flex min-h-11 items-center break-words text-accent hover:underline lg:min-h-8"
+                  >
+                    {k.title}, le {k.reported}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+            Continuez seulement si c&apos;est une autre panne.
+          </Alert>
+        )}
+      </div>
       <fieldset className="min-w-0">
         <legend className="mb-1.5 text-meta font-medium text-fg">Gravité</legend>
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
