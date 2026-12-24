@@ -151,7 +151,10 @@ export const signupSchema = z.object({
     .optional()
     .nullable()
     .transform((v) => (v ?? "").trim().toLowerCase() || null)
-    .refine((v) => v === null || estAdresseMail(v), "E-mail de la société invalide."),
+    .refine(
+      (v) => v === null || estAdresseMail(v),
+      "E-mail de la société : vérifiez l'adresse, par exemple contact@monrestaurant.fr.",
+    ),
   contactPhone: z
     .string()
     .optional()

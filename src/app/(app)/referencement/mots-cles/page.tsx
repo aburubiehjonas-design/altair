@@ -1,3 +1,4 @@
+import { lienOuvrable } from "@/lib/auth/lien-ouvrable";
 import type { Metadata } from "next";
 import { Fragment } from "react";
 import Link from "next/link";
@@ -95,9 +96,11 @@ export default async function MotsClesPage({
                 {p.earned < p.total && (
                   <p className="mt-1 text-muted">
                     {p.advice}{" "}
-                    <Link href={`${p.href}?e=${est.id}`} className="text-accent underline">
-                      Ouvrir
-                    </Link>
+                    {lienOuvrable(s.ctx, p.href) && (
+                      <Link href={`${p.href}?e=${est.id}`} className="text-accent underline">
+                        Ouvrir
+                      </Link>
+                    )}
                   </p>
                 )}
               </li>

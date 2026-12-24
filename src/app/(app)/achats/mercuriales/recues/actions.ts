@@ -17,7 +17,8 @@ import { asForm } from "@/lib/web/action-args";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "");
 function fail(e: unknown): FormState {
-  if (e instanceof PermissionDeniedError) return { status: "error", message: "Accès refusé." };
+  if (e instanceof PermissionDeniedError)
+    return { status: "error", message: "Votre accès ne permet pas de le faire. Demandez à la direction." };
   if (e instanceof PriceListInboxError || e instanceof PriceImportError || e instanceof DomainError)
     return { status: "error", message: e.message };
   console.error("[mercuriales reçues]", e);
@@ -49,7 +50,7 @@ export async function disableInboxAction(_p: FormState, f: FormData): Promise<Fo
     return fail(e);
   }
   refresh();
-  return { status: "success", message: "Adresse désactivée." };
+  return { status: "success", message: "Adresse désactivée : les tarifs qui y arrivent ne sont plus lus." };
 }
 
 export async function applyPendingAction(_p: FormState, f: FormData): Promise<FormState> {

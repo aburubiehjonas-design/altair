@@ -22,7 +22,17 @@ export type DomainErrorOptions = ErrorOptions & { code?: DomainErrorCode };
  * depuis l'ouverture de la page. Un message qui explique déjà (deux-points, seconde phrase) reste tel quel.
  */
 const SEC = /^[^.:]*\bintrouvables?\b[^.:]*\.$/;
-const avecSuite = (m?: string) => (m && SEC.test(m) ? `${m} Rechargez la page : elle a changé entre-temps.` : m);
+/** « Mois invalide. », « Produit inconnu. » : même impasse, environ 160 messages (tour 17). */
+const MAL_LU = /^[^.:,;(«]*\b(invalides?|illisibles?)\.$/;
+const PAS_RECONNU = /^[^.:,;(«]*\binconnue?s?\.$/;
+/** Ajoute la marche à suivre à un message qui s'arrête au constat. */
+const avecSuite = <T extends string | undefined>(m: T): T | string => {
+  if (!m) return m;
+  if (SEC.test(m)) return `${m} Rechargez la page : elle a changé entre-temps.`;
+  if (MAL_LU.test(m)) return `${m} Vérifiez cette case, puis recommencez.`;
+  if (PAS_RECONNU.test(m)) return `${m} Rechargez la page, puis recommencez.`;
+  return m;
+};
 
 export class DomainError extends Error {
   readonly code: DomainErrorCode;
@@ -57,7 +67,7 @@ export function raisonLisible(e: unknown, panne: string): string {
   if (e instanceof DomainError) return e.message;
   // Reconnue par son nom : ce fichier sert aussi aux pages du navigateur, qui n'ont pas besoin de zod pour cela.
   if ((e as Error | null)?.name === "ZodError")
-    return (e as { issues?: { message: string }[] }).issues?.[0]?.message ?? panne;
+    return avecSuite((e as { issues?: { message: string }[] }).issues?.[0]?.message) ?? panne;
   // Refus écrits en `new Error("…")` par les lecteurs de saisie (montant, date) : jamais ceux qui en enveloppent une autre.
   if (e instanceof Error && e.constructor === Error && e.cause === undefined) return e.message;
   console.error("[panne]", e);

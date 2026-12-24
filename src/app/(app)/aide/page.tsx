@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
+import { canSearch } from "@/lib/shell/navigation";
 import { safePagePath } from "@/lib/feedback/rules";
 import { GLOSSARY, HELP_AREAS, guidesForPage, searchHelp, termsForPage } from "@/lib/help";
 import { guidesOf, lockedGuide } from "@/lib/help/access";
@@ -45,7 +46,7 @@ export default async function AidePage({
   const guides = await guidesOf(s);
   const categories = menuCategories(s);
   // Audit du 23/12 (CO-01) : la recherche suit le même droit que la loupe de l'en-tête (sinon « Accès refusé »).
-  const search = hasPermission(s.ctx, "dashboard.view");
+  const search = !s.tablet && canSearch(s.ctx);
   const ask = `/idees?${new URLSearchParams({ ...(from ? { depuis: from } : {}), type: "question", ...(q ? { sujet: q } : {}) })}`;
   return (
     <>

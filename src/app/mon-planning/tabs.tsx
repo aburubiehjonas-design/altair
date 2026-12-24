@@ -88,8 +88,8 @@ export function MyAppTabs({
                   href={t.href}
                   aria-current={active ? "page" : undefined}
                   className={cn(
-                    // Audit RH v0.632 : 6 libellés sur 390 px se touchaient (« AbsencesDocuments ») : une ligne, coupés si besoin.
-                    "relative flex h-14 flex-col items-center justify-center gap-0.5 px-0.5 text-tab font-semibold leading-tight",
+                    // Audit RH v0.632 : 6 libellés sur 390 px se touchaient (« AbsencesDocuments ») : une ligne, serrés à 320 px.
+                    "relative flex h-14 flex-col items-center justify-center gap-0.5 px-0.5 text-tab font-semibold leading-tight max-[359px]:tracking-[-0.06em]",
                     active ? "text-accent" : "text-muted hover:text-fg",
                   )}
                 >

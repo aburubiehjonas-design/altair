@@ -200,7 +200,7 @@ export default async function parcours({ browser, step, shot, owner }) {
       // Tour 4 HACCP 100/100 (v0.784) : au téléphone, le formulaire d'ajout est replié sous la liste.
       await p.click("summary:has-text('Brancher une nouvelle sonde')");
       await p.fill("#sn-name", "Sonde e2e");
-      await p.click("button:has-text('Créer la sonde et son jeton')");
+      await p.click("button:has-text('Créer la sonde et sa clé')");
       await p.getByText("Sonde « Sonde e2e » ajoutée.").waitFor();
       assert.match(await p.getByLabel("Lien à copier").inputValue(), /^alts_/);
       await p.reload();

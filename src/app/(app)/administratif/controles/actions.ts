@@ -76,7 +76,7 @@ export async function revokeDossierAction(_p: FormState, f: FormData): Promise<F
     return fail(e);
   }
   revalidatePath("/administratif/controles", "layout");
-  return { status: "success", message: "Accès coupé." };
+  return { status: "success", message: "Accès coupé : le lien ne fonctionne plus." };
 }
 
 export async function saveActivityAction(_p: FormState, f: FormData): Promise<FormState> {

@@ -18,6 +18,28 @@ describe("Messages d'erreur : la personne sait quoi faire", () => {
     expect(new DomainError(once).message).toBe(once);
   });
 
+  it("« invalide », « illisible » ou « inconnu » seul dit aussi quoi faire (tour 17)", () => {
+    expect(new DomainError("Mois invalide.").message).toBe("Mois invalide. Vérifiez cette case, puis recommencez.");
+    expect(new DomainError("Fournisseur inconnu.").message).toMatch(/Rechargez la page/);
+    const deja = "E-mail invalide : il manque le @.";
+    expect(new DomainError(deja).message).toBe(deja);
+    const deux = new DomainError("Mois invalide.").message;
+    expect(new DomainError(deux).message).toBe(deux);
+  });
+
+  it("les actions ne s'arrêtent jamais au constat ni à « vous n'avez pas le droit »", () => {
+    const seen = globSync("src/app/**/*.{ts,tsx}")
+      .filter((f) => !f.includes("/plateforme/"))
+      .flatMap((f) =>
+        [
+          ...readFileSync(f, "utf8").matchAll(
+            /(?:message|error|title)[:=] ?"(?:[^".:]*\b(?:invalide|inconnue?|illisible)\.|Vous n'avez pas le droit[^".]*\.|Accès refusé\.)"/g,
+          ),
+        ].map((m) => `${f} : ${m[0]}`),
+      );
+    expect(seen).toEqual([]);
+  });
+
   it("un compte sans établissement apprend à qui s'adresser", () => {
     const html = (title: string) => renderToStaticMarkup(createElement(EmptyState, { title }));
     expect(html("Aucun établissement accessible")).toContain("Demandez à la direction");

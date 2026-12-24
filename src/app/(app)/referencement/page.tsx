@@ -1,3 +1,4 @@
+import { lienOuvrable } from "@/lib/auth/lien-ouvrable";
 import type { Metadata } from "next";
 import { Fragment } from "react";
 import Link from "next/link";
@@ -193,14 +194,16 @@ export default async function SeoPage({
                   <CircleAlert className="mt-0.5 h-4 w-4 shrink-0 text-warning" aria-hidden />
                   <span>
                     <b>{c.label}</b> · {c.advice}
-                    {c.href && (canStructure || !c.href.startsWith("/administration")) && (
-                      <>
-                        {" "}
-                        <Link href={forEst(c.href)} className="text-accent underline underline-offset-2">
-                          Ouvrir
-                        </Link>
-                      </>
-                    )}
+                    {c.href &&
+                      lienOuvrable(s.ctx, c.href) &&
+                      (canStructure || !c.href.startsWith("/administration")) && (
+                        <>
+                          {" "}
+                          <Link href={forEst(c.href)} className="text-accent underline underline-offset-2">
+                            Ouvrir
+                          </Link>
+                        </>
+                      )}
                   </span>
                 </li>
               ))}
