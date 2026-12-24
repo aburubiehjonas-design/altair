@@ -14,6 +14,7 @@ import {
   companySwitchUrl,
   linksToCompany,
   linksToNotice,
+  pageReturnPath,
   returnTarget,
 } from "@/lib/notify/company-link";
 import { safeReturnPath } from "@/lib/auth/return-path";
@@ -302,6 +303,12 @@ describe("lien d'un e-mail pour une personne de plusieurs sociétés", () => {
     expect(safeReturnPath(alone)).toBe(alone);
     expect(alone).toMatch(/^\/notifications\/ouvrir\/-\/-\//);
     expect(returnTarget(alone.split("/").at(-1)!)).toEqual({ to: "/planning?d=2026-12-24", notice });
+    expect(pageReturnPath("/planning", "")).toBe("/planning");
+    expect(pageReturnPath("/planning", "?_rsc=abc")).toBe("/planning");
+    expect(pageReturnPath("/planning", `?x=${"a".repeat(200)}`)).toBe("/planning");
+    expect(returnTarget(pageReturnPath("/planning", "?d=2026-12-24&_rsc=a").split("/").at(-1)!).to).toBe(
+      "/planning?d=2026-12-24",
+    );
     // Plus la place pour l'alerte : la page et ses paramètres passent d'abord.
     expect(companyReturnPath(org, to, notice)).toBe(back);
     expect(companyReturnPath(org, `/x?${"a".repeat(200)}`)).toBeNull();
