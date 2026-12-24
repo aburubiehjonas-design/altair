@@ -102,6 +102,10 @@ const NO_VAT = /tva\s+non\s+applicable|293\s*B|exon[ée]r|autoliquidation/i;
 /** Déjà versé : doit manquer au net à payer. */
 const PAID = /\b(acompte|arrhes|avance|d[ée]j[àa]\s+(?:r[ée]gl|pay|vers))/i;
 
+/** Lignes d'identité d'une société, pleines de nombres qui ne sont ni des quantités ni des prix. */
+const IDENTITY = /\b(siret|siren|iban|bic|rcs|capital\s+(?:social|de)|t[ée]l(?:[ée]phone)?|fax)\b/i;
+const PHONE = /(?:\+33\s?|\b0)[1-9](?:[ .-]?\d{2}){4}\b/g;
+
 type Extra = { value: D; line: number };
 
 /**
@@ -292,11 +296,12 @@ export function checkFinancialText(text: string): FinanceReport {
     }
     // Ligne d'article : du texte puis au moins trois nombres ; on cherche quantité × prix (− remise) = montant.
     // Les dates sont retirées avant (« 12/12/2026 » n'est pas une quantité).
-    const clean = src.replace(DATE_RE, " ");
+    const clean = src.replace(DATE_RE, " ").replace(PHONE, " ");
     const nums = numbersOf(clean);
     if (nums.length < 3 || !/\p{L}{3,}/u.test(clean)) return;
     const amount = nums[nums.length - 1]!;
     const matched = matchLine(clean, nums) ?? matchBeforeVat(clean, nums);
+    if (!matched && IDENTITY.test(src)) return;
     articleAmounts.push(matched?.amount ?? amount.value);
     if (matched) {
       lines.push({
