@@ -104,6 +104,8 @@
 **24/12/2026 (v0.1177)** : Google : les réponses aux avis partent toujours (un établissement bloqué ne retient plus les autres, accès refusé = attente et une seule alerte), réponse retirée de Google signalée.
 **24/12/2026 (v0.1180)** : Pannes (audit 360°, chantier 06, tour 11) : signalement qui se corrige, saisie gardée après un refus.
 
+**24/12/2026 (v0.1380)** : AltairPDF : factures en tableau quadrillé reconnues par « Vérifier une facture », « Comparer » réduit aux lignes vraiment changées.
+
 **24/12/2026 (v0.1323)** : AltairPDF : « Caviarder » reconnaît les lettres d'autres langues (ß, ł, ø) et signale un nom écrit dans l'autre sens.
 
 **24/12/2026 (v0.1275)** : AltairPDF : noms à apostrophe noircis par « Caviarder », tableaux Excel ordinaires convertis (montants en euros, colonnes étroites), image abîmée qui ne bloque plus le serveur, liens d'un sommaire gardés après une fusion, copie d'un PDF signé signalée.
