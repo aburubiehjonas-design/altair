@@ -22,7 +22,19 @@ const fiches = async (d: Demande) => listEmployees(d.ctx, d.ids.slice(0, SITES_M
 
 /** « Combien de salariés j'ai ? » : les fiches ouvertes, par type de contrat. */
 export const effectif: Reponseur = async (d) => {
-  const tous = await fiches(d);
+  // « Combien d'apprentis » : ce type de contrat seulement.
+  const genre = /apprenti/.test(d.texte)
+    ? /apprenti/i
+    : /stagiaire/.test(d.texte)
+      ? /stage|stagiaire/i
+      : /(?<= |^)extras?(?= |$)/.test(d.texte)
+        ? /extra/i
+        : (/(?<= |^)(cdi|cdd)(?= |$)/.exec(d.texte)?.[1] ?? null);
+  const type = genre === null ? null : new RegExp(genre, "i");
+  const tous = (await fiches(d)).filter(
+    ({ contract: c }) =>
+      !type || (c && type.test(`${c.kind} ${CONTRACT_KINDS.find((k) => k.code === c.kind)?.label ?? ""}`)),
+  );
   const par = new Map<string, number>();
   for (const { contract } of tous) {
     const nom = contract
@@ -34,9 +46,11 @@ export const effectif: Reponseur = async (d) => {
     titre: "Effectif",
     texte: tous.length
       ? `${pluriel(tous.length, "personne")} dans votre équipe aujourd'hui.`
-      : "Aucune fiche de salarié n'est ouverte.",
+      : type
+        ? "Personne dans votre équipe n'a ce type de contrat."
+        : "Aucune fiche de salarié n'est ouverte.",
     chiffres: [],
-    certitude: tous.length ? "sure" : "absente",
+    certitude: tous.length || type ? "sure" : "absente",
     sources: ["Équipe › fiches ouvertes"],
     ...(par.size
       ? {
@@ -57,17 +71,34 @@ export async function echeancesRh(d: Demande): Promise<Bloc | null> {
   const sites = d.sites.slice(0, SITES_MAX);
   const items = (await Promise.all(sites.map((s) => rhWatch(d.ctx, s.id, d.today)))).flatMap((r) => r.items);
   const sejour = /sejour|autorisation de travail/.test(d.texte),
-    essai = /essai/.test(d.texte);
-  const cles = sejour ? /^(?:sejour|autorisation)-/ : essai ? /^essai-/ : /^(?:cdd|essai)-/;
+    essai = /essai/.test(d.texte),
+    signature = /sign/.test(d.texte);
+  const cles = sejour
+    ? /^(?:sejour|autorisation)-/
+    : essai
+      ? /^essai-/
+      : signature
+        ? /^signatures$/
+        : /^(?:cdd|essai)-/;
   const xs = items.filter((x) => cles.test(x.key)).sort((a, b) => (a.date ?? "9").localeCompare(b.date ?? "9"));
   const cache = sejour && !hasPermission(d.ctx, "team.sensitive");
   return blocChiffres("equipe_jour", d, null, {
-    titre: sejour ? "Titres de séjour à renouveler" : essai ? "Périodes d'essai" : "Contrats de l'équipe",
+    titre: sejour
+      ? "Titres de séjour à renouveler"
+      : essai
+        ? "Périodes d'essai"
+        : signature
+          ? "Documents à signer"
+          : "Contrats de l'équipe",
     texte: cache
       ? "Votre compte ne peut pas voir les titres de séjour."
       : xs.length
-        ? `${pluriel(xs.length, "échéance proche", "échéances proches")} dans l'équipe.`
-        : "Aucune échéance proche dans l'équipe.",
+        ? signature
+          ? "Des documents de l'équipe attendent une signature."
+          : `${pluriel(xs.length, "échéance proche", "échéances proches")} dans l'équipe.`
+        : signature
+          ? "Aucun document envoyé n'attend une signature."
+          : "Aucune échéance proche dans l'équipe.",
     chiffres: [],
     certitude: cache ? "absente" : "sure",
     sources: ["RH › à surveiller"],
