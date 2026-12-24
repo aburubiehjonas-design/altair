@@ -44,7 +44,7 @@ export const isPresenceView = (v: unknown): v is PresenceView => v === "mois" ||
  * « absence » (absence posée), « aucun » (rien ce jour-là).
  */
 export type PresenceProof =
-  "emarge" | "pointe" | "valide" | "absent" | "a_valider" | "manquant" | "a_venir" | "absence" | "aucun";
+  "emarge" | "pointe" | "valide" | "absent" | "a_valider" | "manquant" | "a_venir" | "absence" | "repos" | "aucun";
 
 export interface PresencePunch {
   id: string;
@@ -115,10 +115,20 @@ export function shiftAnchor(view: PresenceView, anchor: string, n: number): stri
   return d.toISOString().slice(0, 10);
 }
 
+/** Repos et jour férié chômé : le salarié n'était pas attendu, ce n'est pas une absence. */
+const REST_KINDS: ReadonlySet<string> = new Set([
+  "repos_hebdo",
+  "recuperation",
+  "repos_comp_nuit",
+  "recup_ferie",
+  "recup_bande",
+  "ferie",
+]);
+
 /** Classement de la preuve d'une journée (pur, testé). */
 export function dayProof(input: {
   planned: number;
-  absences: number;
+  absences: readonly string[];
   punches: PresencePunch[];
   pending: number;
   validated: boolean;
@@ -134,7 +144,8 @@ export function dayProof(input: {
   // Le salarié a pointé, sans réseau : écrire « aucun pointage » sur une feuille de contrôle serait faux (AP-101).
   if (input.pending) return "a_valider";
   if (input.planned) return input.date < input.today ? "manquant" : "a_venir";
-  if (input.absences) return "absence";
+  // Un repos n'est pas une absence : la feuille part à l'inspection du travail (C02-116).
+  if (input.absences.length) return input.absences.every((k) => REST_KINDS.has(k)) ? "repos" : "absence";
   return "aucun";
 }
 
@@ -147,6 +158,7 @@ export const PROOF_LABELS: Record<PresenceProof, string> = {
   manquant: "Prévu, aucun pointage",
   a_venir: "À venir",
   absence: "Absence posée",
+  repos: "Repos",
   aucun: "",
 };
 
@@ -334,7 +346,7 @@ export async function presenceSheet(
         validated,
         proof: dayProof({
           planned: sh.length,
-          absences: ab.length,
+          absences: ab.map((a) => a.kind),
           punches,
           pending: pending.length,
           validated,
