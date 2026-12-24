@@ -8,6 +8,8 @@
 **24/12/2026 (v0.1177)** : Google : les réponses aux avis partent toujours (un établissement bloqué ne retient plus les autres, accès refusé = attente et une seule alerte), réponse retirée de Google signalée.
 **24/12/2026 (v0.1180)** : Pannes (audit 360°, chantier 06, tour 11) : signalement qui se corrige, saisie gardée après un refus.
 
+**24/12/2026 (v0.1225)** : AltairPDF : numérotation et filigrane sur les pages choisies ; factures en colonnes, tableaux de TVA et tickets vérifiés ; petites images nettes.
+
 **24/12/2026 (v0.1183)** : AltairPDF : « Vérifier une facture » comprend remises, frais, consignes et acomptes ; « Effacer les métadonnées » accepte les PDF à signets ; calques masqués respectés.
 
 **24/12/2026 (v0.1182)** : AltairPDF : signets, fichiers joints et champs à remplir gardés ; feuilles Excel larges sur une page ; scan en PowerPoint.

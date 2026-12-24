@@ -51,6 +51,38 @@ describe("Vérifier une facture : remises, frais, consignes et acomptes ne sont 
     expect(none.says).toContain("Sans TVA : HT = TTC");
   });
 
+  it("totaux en colonnes sous leurs noms : lus, et une erreur y est vue", () => {
+    const stacked = (ttc: string) =>
+      check(`Huile 4 25,00 100,00\nTotal HT      TVA       Total TTC\n100,00 €      20,00 €   ${ttc} €`);
+    expect(stacked("120,00")).toMatchObject({ verdict: "ok", totals: { ht: "100.00", tva: "20.00", ttc: "120.00" } });
+    expect(stacked("125,00").verdict).toBe("incoherent");
+  });
+
+  it("tableau de TVA : chaque taux contrôlé, sans compter deux fois une TVA déjà écrite", () => {
+    const table = (vat: string) =>
+      check(`Huile 4 25,00 100,00\nTaux TVA   Base HT   Montant\n5,50 %   60,00   3,30\n20,00 %   40,00   ${vat}\n`);
+    expect(table("8,00").totals.vatByRate).toHaveLength(2);
+    expect(table("9,00").verdict).toBe("incoherent");
+    const twice = check(`Huile 4 25,00 100,00\nTVA 20 % 20,00\nTaux TVA   Base   Montant\n20 %  100,00  20,00\n${END}`);
+    expect(twice).toMatchObject({ verdict: "ok", totals: { tva: "20.00" } });
+  });
+
+  it("taux ou code de TVA après le montant ; lignes écrites TTC", () => {
+    expect(check(`Tomate cat 1 6,000 KG 2,35 14,10 5,5\nTotal HT 14,10\nTVA 5,5 % 0,78\nTotal TTC 14,88`).verdict).toBe(
+      "ok",
+    );
+    const menu = check("Menu 2 24,00 48,00\nCafé 2 3,00 6,00\nTotal TTC 54,00\nDont TVA 10 % 4,91\nTotal HT 49,09");
+    expect(menu.verdict).toBe("ok");
+    expect(menu.says).toContain("prix écrits TTC");
+  });
+
+  it("ticket de caisse sans total HT : la TVA est contrôlée dans le TTC", () => {
+    const till = (vat: string) => check(`Pain 3 1,40 4,20\nTotal TTC 4,20\nDont TVA 5,5 % ${vat}`);
+    expect(till("0,22").verdict).toBe("ok");
+    expect(till("0,22").says).toContain("TVA 5,5 % comprise dans le TTC");
+    expect(till("0,84").verdict).toBe("a_verifier");
+  });
+
   it("aucun calcul possible : jamais annoncé comme juste", () => {
     expect(check("Bonjour, voici le document").verdict).toBe("a_verifier");
   });
