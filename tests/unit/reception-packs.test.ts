@@ -27,4 +27,12 @@ describe("réception dans le conditionnement commandé (bug 14/12 : 90 fûts pou
       inPacks({ quantity: "4.0000", unitPriceHt: "3", unit: "pièce", packs: "4.0000", packLabel: "colis" }).size,
     ).toBeNull();
   });
+  it("carton à 20 € : aucun écart avant la première saisie, le prix commandé exact repart (C03-134)", () => {
+    const l = inPacks({ quantity: "48", unitPriceHt: "0.833333", unit: "bouteille", packs: "2", packLabel: "carton" });
+    expect(l.unitPriceHt).toBe("20");
+    expect(stockUnitPrice(l, "20")).toBe("0.833333");
+    const one = inPacks({ quantity: "5", unitPriceHt: "0.416667", unit: "pièce", packs: null, packLabel: null });
+    expect(one.unitPriceHt).toBe("0.4167");
+    expect(stockUnitPrice(one, "0.4167")).toBe("0.416667");
+  });
 });

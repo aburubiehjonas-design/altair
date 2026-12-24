@@ -6,6 +6,7 @@ import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { HaccpError } from "@/lib/haccp/errors";
 import { savePmsCcpAnswers, savePmsFamilies, savePmsSettings, validatePms } from "@/lib/services/haccp/haccp-pms";
 import { parseFamilyAnswers } from "@/lib/haccp/ccp";
+import { champsInchanges } from "@/lib/web/saisie-fusion";
 import { asForm } from "@/lib/web/action-args";
 
 export type PmsFormState = { status: "idle" | "success" | "error"; message: string | null };
@@ -22,7 +23,7 @@ export async function savePmsSettingsAction(_p: PmsFormState, f: FormData): Prom
   f = asForm(f);
   const s = await requirePage("haccp.manage");
   try {
-    await savePmsSettings(s.ctx, {
+    const input = {
       establishmentId: str(f, "establishmentId"),
       responsibleName: str(f, "responsibleName"),
       onSite: str(f, "onSite"),
@@ -31,7 +32,8 @@ export async function savePmsSettingsAction(_p: PmsFormState, f: FormData): Prom
       waterSource: str(f, "waterSource"),
       waterNote: str(f, "waterNote"),
       wasteNote: str(f, "wasteNote"),
-    } as Parameters<typeof savePmsSettings>[1]);
+    } as Parameters<typeof savePmsSettings>[1];
+    await savePmsSettings(s.ctx, input, undefined, champsInchanges(f));
   } catch (e) {
     return fail(e);
   }

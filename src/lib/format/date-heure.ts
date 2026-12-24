@@ -15,6 +15,14 @@ const ISO_DAY = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" });
 export const jourParis = (d: Date = new Date()) => ISO_DAY.format(d);
 /** Date et heure à Paris : « 28/11/2026 09:42 ». */
 export const fmtDateTime = (d: Date | string) => DATE_TIME.format(new Date(d)).replace(",", "");
+/**
+ * Étiquette saisie après coup : seul le jour est connu, rangé à midi pile (12:00:00.000 UTC). L'heure n'est pas écrite,
+ * « 13:00 » s'imprimait comme une heure relevée (C01-147).
+ */
+export const fmtLabelTime = (d: Date | string) => {
+  const t = new Date(d);
+  return t.toISOString().endsWith("T12:00:00.000Z") ? FR_DAY.format(t) : fmtDateTime(t);
+};
 export const fmtTime = (d: Date | string) => TIME.format(new Date(d));
 /** Jour à Paris : « 28/11/2026 ». */
 export const frDate = (d: Date) => (Number.isNaN(d.getTime()) ? "Invalid Date" : FR_DAY.format(d));

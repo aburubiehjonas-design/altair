@@ -13,3 +13,4 @@ export const KeepFolds = dynamic(() => import("./keep-folds").then((m) => m.Keep
 export const FloatingDetails = dynamic(() => import("./floating-details").then((m) => m.FloatingDetails), {
   ssr: false,
 });
+export const ShowReply = dynamic(() => import("./show-reply").then((m) => m.ShowReply), { ssr: false });
