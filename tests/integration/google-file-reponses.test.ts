@@ -4,7 +4,7 @@
  * réponse déjà partie n'est jamais dite « modifiée » ou « annulée ». Google n'est JAMAIS appelé (faux Google injecté).
  */
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { and, eq, like } from "drizzle-orm";
+import { and, eq, like, ne } from "drizzle-orm";
 import { db, pool, schema, type DB } from "@/lib/db/pool";
 import type { GoogleFetcher } from "@/lib/google/business";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
@@ -166,6 +166,41 @@ describe("file d'envoi des réponses", () => {
     const list = await pubs(linked);
     expect(list.filter((p) => p.attempts === 1 && p.status === "failed")).toHaveLength(1);
     expect(list.filter((p) => p.attempts === 0 && p.status === "scheduled")).toHaveLength(3);
+  });
+
+  it("corrigée pendant l'envoi de la précédente : seule la nouvelle version part (C12-055)", async () => {
+    const [, deux] = await queue(linked, 2, T0);
+    await db
+      .update(P)
+      .set({ nextAttemptAt: min(-5) })
+      .where(ne(P.reviewId, deux!));
+    const textes: string[] = [];
+    let fait = false;
+    const f: GoogleFetcher = async (url, init) => {
+      if (!fait) {
+        fait = true;
+        await editScheduledReply(A.ctx, deux!, "Nouvelle réponse corrigée", min(-1));
+      }
+      if (init.method === "PUT") textes.push(String(init.body));
+      return fake(url, init);
+    };
+    await publishDueReplies(A.ctx.organizationId, T0, db, f);
+    await publishDueReplies(A.ctx.organizationId, min(1), db, f);
+    expect(textes).toHaveLength(2);
+    expect(textes[1]).toContain("Nouvelle réponse corrigée");
+    expect((await db.select().from(V).where(eq(V.id, deux!)))[0]).toMatchObject({
+      replyText: "Nouvelle réponse corrigée",
+    });
+  });
+
+  it("annulée pendant l'appel à Google qui échoue : elle ne redevient pas « à réessayer » (C12-055)", async () => {
+    const [id] = await queue(linked, 1, T0);
+    const f: GoogleFetcher = async () => {
+      await db.update(P).set({ status: "cancelled", nextAttemptAt: null }).where(eq(P.reviewId, id!));
+      return res(500, { error: { status: "INTERNAL" } });
+    };
+    await publishDueReplies(A.ctx.organizationId, T0, db, f);
+    expect((await pubs(linked))[0]).toMatchObject({ status: "cancelled", nextAttemptAt: null });
   });
 
   it("réponse partie entre l'affichage et l'appui : jamais dite modifiée, annulée ou avancée", async () => {
