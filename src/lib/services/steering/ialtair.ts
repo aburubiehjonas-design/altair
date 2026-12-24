@@ -777,10 +777,11 @@ const LIMITES: readonly { mots: RegExp; titre: string; texte: string; lien?: { h
     lien: { href: "/banque/operations", label: "Voir les opérations" },
   },
   {
-    mots: /(?<= |^)(?:emprunts?|(?:dois|doit|devons|remboursements?|rembourse\w*) (?:\w+ ){0,3}(?:banque|credits?|prets?))(?= |$)/,
+    mots: /(?<= |^)(?:emprunts?|(?:dois|doit|devons|remboursements?|rembourse\w*) (?:\w+ ){0,3}(?:banque|credits?|prets?)|capital (?:\w+ )?restant)(?= |$)/,
     titre: "Emprunts",
     texte:
-      "ALTAIR ne connaît pas vos emprunts ni ce qu'il reste à rembourser : demandez-le à votre banque ou à votre comptable.",
+      "Je ne lis pas vos emprunts ici. Quand Pennylane est relié, ce qu'il reste à rembourser est dans Chiffres du comptable. L'échéancier exact se demande à votre banque.",
+    lien: { href: "/finance/comptable", label: "Ouvrir Chiffres du comptable" },
   },
   {
     mots: /(?<= |^)(?:imprim\w* (?:\w+ ){0,3}etiquettes?|etiquettes? (?:\w+ ){0,3}imprim\w*)(?= |$)/,
@@ -842,9 +843,18 @@ const LIMITES: readonly { mots: RegExp; titre: string; texte: string; lien?: { h
     lien: { href: "/reseaux-sociaux/statistiques", label: "Voir les statistiques" },
   },
   {
-    mots: /(?<= |^)(?:paye|payes|regle|regles) par (?:mes |les |nos |des )?clients(?= |$)|factures? (?:de |des |a |aux )?(?:mes |nos )?clients?(?= |$)/,
+    mots: /(?<= |^)(?:paye|payes|regle|regles) par (?:mes |les |nos |des )?clients(?= |$)|factures? (?:de |des |a |aux )?(?:mes |nos )?clients?(?= |$)|(?<= |^)clients? (?:\w+ ){0,3}(?:doivent|doit)(?= |$)|(?<= |^)(?:doivent|doit) (?:mes |les |nos )clients?(?= |$)/,
     titre: "Factures de vos clients",
-    texte: "Je ne lis pas les factures que vous envoyez à vos clients : elles se suivent dans Pennylane.",
+    texte:
+      "Je ne donne pas ce montant ici. La page Factures client montre ce que vos clients vous doivent encore, lu dans Pennylane.",
+    lien: { href: "/finance/factures/clients", label: "Voir les factures client" },
+  },
+  {
+    mots: /(?<= |^)(?:combien|cout\w*|paie|paye|total|prix|montant|liste|quels) (?:\w+ ){0,4}abonnements?(?= |$)/,
+    titre: "Abonnements",
+    texte:
+      "La page Abonnements additionne vos logiciels, téléphone et locations, d'après vos factures et vos charges, avec leur prochaine échéance.",
+    lien: { href: "/finance/abonnements", label: "Voir mes abonnements" },
   },
 ];
 

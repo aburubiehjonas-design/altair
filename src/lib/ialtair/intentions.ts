@@ -255,7 +255,7 @@ export const INTENTIONS: readonly Intention[] = [
       ],
       [
         15,
-        "(?:a partir de quel|quel|a quel) (?:jour|moment|date) (?:\\w+ ){0,3}(?:gagne|commence a gagner|suis rentable|couvre)(?: de l argent)?",
+        "(?:a partir de quel|quel|a quel) (?:jour|moment|date) (?:\\w+ ){0,3}(?:gagne(?! le (?:plus|moins))|commence a gagner|suis rentable|couvre)(?: de l argent)?",
       ],
       [15, "combien (?:de |d )\\w+ (?:\\w+ )?pour payer"],
       [15, "(?:coute|cout|revient) (?:d )?(?:une |la |chaque )?journee(?: d ouverture| de travail| de service)?"],

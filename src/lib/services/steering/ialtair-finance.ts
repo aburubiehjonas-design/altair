@@ -6,6 +6,7 @@ import {
   Money,
   NOT_PROVIDED,
   UNCLASSIFIED,
+  VARIABLE_CATEGORIES,
   daysInPeriod,
   figureChange,
   formatEUR,
@@ -40,7 +41,7 @@ import {
   paiementDemande,
 } from "@/lib/ialtair/precision";
 import { monthPace } from "@/lib/ialtair/regles";
-import { normaliser } from "@/lib/ialtair/texte";
+import { majuscule, normaliser } from "@/lib/ialtair/texte";
 import { avertissements, chiffre, evolution, minuscule, valeur, type Bloc, type Chiffre } from "@/lib/ialtair/reponse";
 import { listSuppliers } from "@/lib/services/purchasing/purchases";
 import { listSalesTotals } from "@/lib/services/finance/sales";
@@ -978,13 +979,21 @@ async function impot(d: Demande, p: PeriodeLue) {
     getProfitBreakdown(d.ctx, d.ids, p.period, { granularity: "month", compare: "none" }),
     getOperatingResult(d.ctx, d.ids, p.period),
   ]);
-  const { tax, profitBeforeTax } = total.line;
+  const { tax, profitBeforeTax, profitAfterTax } = total.line;
+  // « Combien il me reste après impôts ? » (C19-157) : le net d'abord, puis le calcul.
+  const net = /(?<= |^)(?:apres|net d) impots?(?= |$)/.test(d.texte) && !absent(profitAfterTax);
   return blocChiffres("resultat", d, p, {
-    titre: "Impôt sur les bénéfices estimé",
+    titre: net ? "Bénéfice après impôt estimé" : "Impôt sur les bénéfices estimé",
     texte: absent(tax)
       ? "Je ne peux pas estimer l'impôt sur les bénéfices : il manque des ventes ou des charges."
-      : `${achatsIncomplets(r) ? `${TROP_BEAU} ` : ""}Environ ${valeur(tax)} d'impôt sur les bénéfices, pour un bénéfice estimé de ${valeur(profitBeforeTax)}.`,
-    chiffres: absent(tax) ? [] : [{ figure: tax }, { figure: profitBeforeTax }],
+      : `${achatsIncomplets(r) ? `${TROP_BEAU} ` : ""}${
+          net
+            ? `Il reste environ ${valeur(profitAfterTax)} après impôt : ${valeur(profitBeforeTax)} de bénéfice estimé moins ${valeur(tax)} d'impôt sur les bénéfices.`
+            : `Environ ${valeur(tax)} d'impôt sur les bénéfices, pour un bénéfice estimé de ${valeur(profitBeforeTax)}.`
+        }`,
+    chiffres: absent(tax)
+      ? []
+      : [...(net ? [{ figure: profitAfterTax }] : []), { figure: tax }, { figure: profitBeforeTax }],
     certitude: absent(tax) ? "absente" : "partielle",
     aSavoir: [
       ...(absent(tax) ? [] : manque(r)),
@@ -1010,6 +1019,8 @@ async function resultatParMois(d: Demande): Promise<Bloc> {
   );
   const dit = (x: (typeof connus)[number]) => `${nomMois(x.m.from)} (${valeur(x.r.operatingResult)})`;
   const flous = connus.filter(({ r }) => douteux(r)).length;
+  // Un mois sans ses achats paraît toujours le meilleur : il ne gagne pas le classement (C19-158).
+  const sur = rang.find(({ r }) => !achatsIncomplets(r));
   return blocChiffres("resultat", d, p, {
     titre: "Résultat estimé, mois par mois",
     texte: !connus.length
@@ -1017,7 +1028,12 @@ async function resultatParMois(d: Demande): Promise<Bloc> {
       : pertes.length
         ? `${pertes.length > 1 ? `${pertes.length} mois en perte estimée` : "Un mois en perte estimée"} : ${pertes.map(dit).join(", ")}.`
         : `Aucun mois en perte parmi les ${connus.length} connus. Le plus faible : ${dit(rang.at(-1)!)}.`,
-    points: connus.length > 1 ? [`Meilleur mois : ${dit(rang[0]!)}.`] : [],
+    points: [
+      ...(connus.length > 1 && sur ? [`Meilleur mois : ${dit(sur)}.`] : []),
+      ...rang
+        .slice(0, sur ? rang.indexOf(sur) : 0)
+        .map((x) => `${majuscule(nomMois(x.m.from))} n'est pas classé : des achats manquent.`),
+    ],
     chiffres: [],
     certitude: !connus.length ? "absente" : flous || connus.length < lus.length ? "partielle" : "sure",
     sources: connus[0]?.r.operatingResult.sources,
@@ -1108,19 +1124,30 @@ const CHARGES_DITES: readonly (readonly [RegExp, RegExp, string])[] = [
 export const chargeDite = (texte: string) => CHARGES_DITES.find(([mot]) => mot.test(texte)) ?? null;
 
 export const charges: Reponseur = async (d) => {
-  const p = periodeDe(d, "charges");
+  const lue = periodeDe(d, "charges");
+  // « Combien me coûte le loyer par mois ? » : un mois entier, et non le début du mois en cours (C19-159).
+  const p =
+    lue.enCours &&
+    lue.nature === "mois" &&
+    /(?<= |^)(?:par mois|chaque mois|mensuel\w*)(?= |$)/.test(d.texte) &&
+    !/(?<= |^)(?:ce mois|mois en cours)(?= |$)/.test(d.texte)
+      ? lirePeriode("le mois dernier", d.today)!
+      : lue;
   const { r, avant, k } = await resultats(d, p);
   const avantPar = new Map(avant.chargesByCategory.map((x) => [x.category, x.amountHt]));
   // « Mes charges fixes » : loyer, énergie, assurances… sans les achats ni les salaires, comme la page Charges fixes.
   const fixes = /(?<= |^)(?:charges?|couts?|frais) fixes?(?= |$)/.test(d.texte);
+  // « Mes charges variables » (C19-160) : celles qui suivent les ventes, comme dans le seuil de rentabilité.
+  const variables = !fixes && /(?<= |^)(?:charges?|couts?|frais) variables?(?= |$)/.test(d.texte);
   const rows = r.chargesByCategory
-    .filter((x) => !fixes || isFixedCategory(x.category))
+    .filter((x) => (fixes ? isFixedCategory(x.category) : !variables || VARIABLE_CATEGORIES.includes(x.category)))
     .sort((a, b) => toDecimal(b.amountHt).comparedTo(toDecimal(a.amountHt)));
-  const total = fixes
-    ? Money.sum(rows.map((x) => Money.of(x.amountHt)))
-    : r.chargesHt.value === null
-      ? null
-      : Money.of(r.chargesHt.value);
+  const total =
+    fixes || variables
+      ? Money.sum(rows.map((x) => Money.of(x.amountHt)))
+      : r.chargesHt.value === null
+        ? null
+        : Money.of(r.chargesHt.value);
   // « Mes charges fixes par jour » : réparties sur les jours du calendrier.
   const fixesPar =
     fixes && total && /(?<= |^)(?:par jour|chaque jour|journalieres?)(?= |$)/.test(d.texte)
@@ -1186,14 +1213,14 @@ export const charges: Reponseur = async (d) => {
       liens: [lienPeriode(d, "/finance/charges", "Voir les charges", p)],
     });
   return blocChiffres("charges", d, p, {
-    ...(fixes ? { titre: "Charges fixes" } : {}),
+    ...(fixes ? { titre: "Charges fixes" } : variables ? { titre: "Charges variables" } : {}),
     texte: rows.length
-      ? fixes
-        ? `${fixesPar}${formatEUR(total!)} HT de charges fixes. La plus grosse : ${minuscule(rows[0]!.label)}, ${formatEUR(Money.of(rows[0]!.amountHt))}.`
+      ? fixes || variables
+        ? `${fixesPar}${formatEUR(total!)} HT de charges ${fixes ? "fixes" : "variables"}. La plus grosse : ${minuscule(rows[0]!.label)}, ${formatEUR(Money.of(rows[0]!.amountHt))}.`
         : `${parCouvert}${seule}${part}${seule || parCouvert ? "Toutes charges : " : ""}${valeur(r.chargesHt)}${seule || parCouvert ? "" : " de charges"}. La plus grosse : ${minuscule(rows[0]!.label)}, ${formatEUR(Money.of(rows[0]!.amountHt))}.`
       : "Aucune charge n'est connue sur cette période.",
-    chiffres: rows.length && !fixes ? [k("chargesHt", true)] : [],
-    ...(fixes ? { sources: r.chargesHt.sources } : {}),
+    chiffres: rows.length && !fixes && !variables ? [k("chargesHt", true)] : [],
+    ...(fixes || variables ? { sources: r.chargesHt.sources } : {}),
     certitude: rows.length ? ((douteux(r) && !fixes) || (dite && !ligne) ? "partielle" : "sure") : "absente",
     ...(rows.length
       ? {
@@ -1212,7 +1239,14 @@ export const charges: Reponseur = async (d) => {
           },
         }
       : {}),
-    aSavoir: fixes ? ["Les salaires et les achats ne sont pas comptés ici."] : manque(r),
+    aSavoir: fixes
+      ? ["Les salaires et les achats ne sont pas comptés ici."]
+      : [
+          ...(variables
+            ? ["Marchandises, commissions de carte et de plateformes, redevances : les salaires n'y sont pas."]
+            : []),
+          ...manque(r),
+        ],
     liens: [
       fixes
         ? lienPeriode(d, "/finance/charges-fixes", "Voir les charges fixes", p)

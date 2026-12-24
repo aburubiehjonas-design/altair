@@ -228,6 +228,27 @@ describe("résultat et salaires « prévus »", () => {
   });
 });
 
+describe("questions d'argent répondues à côté (C19-157 à C19-161)", () => {
+  it("dit ce qu'il reste après impôt, avant le montant de l'impôt", async () => {
+    const b = await un("combien il me reste après impôts en décembre ?");
+    expect(b.titre).toBe("Bénéfice après impôt estimé");
+    expect(b.texte).toContain("après impôt :");
+    expect((await un("combien d'impôt en décembre ?")).titre).toBe("Impôt sur les bénéfices estimé");
+  });
+  it("une charge « par mois » se lit sur un mois entier, et les charges variables sans les salaires", async () => {
+    expect((await un("combien me coûte le loyer par mois ?")).portee).toContain("novembre 2026");
+    const b = await un("mes charges variables ce mois-ci");
+    expect(b.titre).toBe("Charges variables");
+    expect(b.tableau?.lignes.map((l) => l[0]).join(" ") ?? "").not.toContain("Salaires");
+  });
+  it("envoie vers la bonne page : clients qui doivent, emprunts, abonnements", async () => {
+    const vers = async (q: string) => (await un(q)).liens?.[0]?.href;
+    expect(await vers("combien les clients me doivent ?")).toBe("/finance/factures/clients");
+    expect(await vers("quel est mon capital restant dû ?")).toBe("/finance/comptable");
+    expect(await vers("combien me coûtent mes abonnements ?")).toBe("/finance/abonnements");
+  });
+});
+
 describe("dates", () => {
   it("lit « le 22 décembre de l'an dernier » un an plus tôt, et non il y a deux jours", async () => {
     expect((await un("mon ca du 22 décembre l'an dernier")).portee).toContain("22 décembre 2025");
