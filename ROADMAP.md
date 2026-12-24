@@ -1,6 +1,6 @@
 # Feuille de route
 
-**23/12/2026 (v0.936)** : site public (audit 360°, chantier 09, tour 1) : page Administratif, captures refaites, démonstration et pages légales plus lisibles, textes faux corrigés.
+**23/12/2026 (v0.947)** : site public (audit 360°, chantier 09, tour 1) : page Administratif, captures refaites, démonstration et pages légales plus lisibles, textes faux corrigés.
 **23/12/2026 (v0.930)** : appli Planning (Mon espace) : s'ouvre sans réseau sur le planning gardé, tient en très grand texte.
 **23/12/2026 (v0.924)** : AltairPDF : images, formulaires, notes, annuler et rétablir, PDF vers Excel, lecture d'un PDF ; une ligne corrigée quitte vraiment le fichier.
 **23/12/2026 (v0.920)** : Administration ALTAIR : page Coûts (serveur, domaine, applications, IA), consommation par restaurant, incidents du site gardés un an et signalés dans la cloche.
