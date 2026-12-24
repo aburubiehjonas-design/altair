@@ -210,6 +210,26 @@ describe("papiers de tous les restaurants", () => {
     expect((await groupPapers({ ...A.ctx, establishmentIds: [est] }, { now: NOW })).map((r) => r.id)).toEqual([est]);
     await expect(groupPapers(as("staff"))).rejects.toThrow(PermissionDeniedError);
   });
+  it("sans le module HACCP, son contrat déposé et expiré compte aussi (C05-065)", async () => {
+    const O = schema.organizations;
+    const [before] = await db.select({ packs: O.modulePacks }).from(O).where(eq(O.id, A.ctx.organizationId));
+    await db
+      .update(O)
+      .set({ modulePacks: ["rh"] })
+      .where(eq(O.id, A.ctx.organizationId));
+    try {
+      const site = await place(A, "Sans HACCP");
+      await depositPiece(A.ctx, { establishmentId: site, piece: "nuis", expiresOn: "2026-01-01" }, pdf("nuis-vieux"));
+      const row = (await groupPapers(A.ctx, { now: NOW })).find((r) => r.id === site)!;
+      const b = await adminBoard(A.ctx, site, { now: NOW });
+      expect(row).toMatchObject({ expired: 1, first: { detail: "Expiré le 01/01/2026" } });
+      // Même compte que la page du restaurant, affiches et pièces RH mises à part.
+      const same = [...b.pieces, ...b.others].filter((p) => p.source === "document" && p.state === "manquant");
+      expect(row.expired + row.missing).toBe(same.length);
+    } finally {
+      await db.update(O).set({ modulePacks: before!.packs }).where(eq(O.id, A.ctx.organizationId));
+    }
+  });
 });
 
 describe("bulletins repris de RH", () => {
