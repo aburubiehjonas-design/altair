@@ -1,6 +1,6 @@
 # Feuille de route
 
-**24/12/2026 (v0.1094)** : HACCP, audit 360°, tour 8 : emballage abîmé à la livraison, thermomètre non fiable et nuisibles aggravés préviennent toujours les responsables.
+**24/12/2026 (v0.1071)** : HACCP, audit 360°, tour 8 : emballage abîmé à la livraison, thermomètre non fiable et nuisibles aggravés préviennent toujours les responsables.
 **24/12/2026 (v0.1041)** : AltairPDF : scans lourds et longs documents dix fois plus rapides, « Caviarder » dit les mots non trouvés, réglages impossibles refusés.
 **24/12/2026 (v0.1043)** : Aide, audit 360°, lot 6 : recherche dans l'aide des salariés, arrêt maladie expliqué, droit manquant dit clairement.
 **24/12/2026 (v0.1042)** : Aide, audit 360°, lot 5 : 18 guides de plus (153 au total), recherche réglée sur 248 questions tapées vite.
