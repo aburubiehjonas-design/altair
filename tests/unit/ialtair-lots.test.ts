@@ -212,6 +212,7 @@ const LOTS: readonly (readonly [string, string])[] = [
   ["combien on aura fait à la fin du mois", "prevision_ca|ca"],
   ["Noël ça va donner quoi", "prevision_ca"],
   ["la semaine prochaine sera chargée ?", "prevision_ca"],
+  ["quel jour je gagne le plus ?", "ventes_detail|ca|resultat"],
   // C19-151 : « prévu » répondait les ventes déjà faites, et « samedi » celui d'avant.
   ["quel est mon chiffre d'affaires prévu ce mois-ci ?", "prevision_ca"],
   ["quelles ventes prévues samedi ?", "prevision_ca"],
