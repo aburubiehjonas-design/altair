@@ -194,6 +194,38 @@ describe("exactitude", () => {
     expect(tous.blocs[0]!.chiffres![0]!.figure.value).toBe("10500.00");
   });
 
+  it("mon ticket moyen est un chiffre, le ticket moyen une explication", async () => {
+    expect((await poser("c'est quoi mon ticket moyen")).blocs[0]!.sujet).toBe("couverts");
+    expect((await poser("c'est quoi le ticket moyen")).blocs[0]!.sujet).toBe("definition");
+  });
+
+  it("le CA moyen par jour, et le meilleur mois sans classer celui qui n'est pas fini", async () => {
+    expect(plat((await poser("CA moyen par jour en novembre")).blocs[0]!.texte)).toMatch(
+      /^1 500,00 € HT en moyenne par jour de vente \(30 jours\)\. En tout : 45 000,00 €/,
+    );
+    const mois = (await poser("quel est mon meilleur mois de l'année")).blocs[0]!;
+    expect(plat(mois.texte)).toMatch(
+      /^Votre meilleur mois est 11\/2026 \(45 000,00 € HT\), le plus faible 09\/2026 \(200,00 € HT\)/,
+    );
+    expect(mois.tableau!.lignes.map((l) => l[0])).toEqual(["09/2026", "11/2026", "12/2026 (en cours)"]);
+  });
+
+  it("deux périodes dans une question donnent deux réponses", async () => {
+    const r = await poser("le CA du 20 novembre et du 21 décembre");
+    expect(r.blocs.map((b) => b.portee!.split(" · ")[0])).toEqual([
+      "vendredi 20 novembre 2026",
+      "lundi 21 décembre 2026",
+    ]);
+    expect((await poser("CA entre le 3 et le 5 décembre")).blocs).toHaveLength(1);
+    expect((await poser("CA et masse salariale de novembre")).blocs.map((b) => b.sujet)).toEqual(["ca", "personnel"]);
+  });
+
+  it("une charge nommée mais inconnue est dite inconnue, jamais à zéro", async () => {
+    const b = (await poser("combien je paie de loyer en novembre")).blocs[0]!;
+    expect(b.texte).toMatch(/^Aucune charge « loyer » n'est connue sur cette période\. Toutes charges : /);
+    expect(b.certitude).toBe("partielle");
+  });
+
   it("comparaison écrite dans la question", async () => {
     const r = (await poser("CA de novembre par rapport au 1er au 15 novembre")).blocs[0]!;
     expect(r.chiffres![0]!.avant!.value).toBe("22500.00");
@@ -301,7 +333,9 @@ describe("contre-audit du 23/12/2026 : jamais un total à la place de ce qui est
       expect(b.certitude, q).toBe("partielle");
       expect(b.texte, q).toContain(`« ${mot} »`);
     }
-    expect((await ca("combien d'heures supplémentaires a fait Alex")).texte).toMatch(/^Je ne compte pas les heures/);
+    expect((await ca("combien d'heures supplémentaires a fait Alex")).texte).toMatch(
+      /^Je ne trouve personne du nom de « Alex »/,
+    );
     expect((await ca("température du frigo")).aSavoir!.join(" ")).toContain("je ne lis pas les températures");
   });
 

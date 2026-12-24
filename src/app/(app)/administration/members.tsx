@@ -121,7 +121,7 @@ function ModuleRolesField({
                 {d.label}
               </p>
               <p className="mb-2 ml-[18px] text-xs text-muted">{d.hint}</p>
-              <div className="grid grid-cols-3 gap-1.5">
+              <div className="flex gap-1.5">
                 {MODULE_ROLE_LEVELS.map((l) => {
                   // Audit rôles RO-01 : un niveau qui dépasse les droits de l'appelant est grisé (le serveur le refuserait).
                   const off =
@@ -134,7 +134,7 @@ function ModuleRolesField({
                       key={l}
                       htmlFor={`${prefix}-${d.code}-${l}`}
                       title={off ? "Vous n'avez pas vous-même ces droits" : undefined}
-                      className="flex min-h-11 cursor-pointer has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-40 items-center justify-center rounded-btn border border-border bg-surface-2/60 px-2 py-1.5 text-center text-xs font-semibold leading-tight text-fg has-[:checked]:border-accent has-[:checked]:bg-accent has-[:checked]:text-white has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-accent"
+                      className="flex min-h-11 flex-auto cursor-pointer has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-40 items-center justify-center rounded-btn border border-border bg-surface-2/60 px-1 py-1.5 text-center text-xs font-semibold leading-tight text-fg has-[:checked]:border-accent has-[:checked]:bg-accent has-[:checked]:text-white has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-accent"
                     >
                       <input
                         type="radio"

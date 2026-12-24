@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import { RefreshCw } from "lucide-react";
+import { rechargerEnGardant } from "@/lib/web/saisie-gardee";
 
 /**
  * Tirer vers le bas pour actualiser (AP-19, audit applis v0.571, v0.592) : la vue web des applications des stores n'a pas
@@ -35,7 +36,7 @@ export function PullToRefresh() {
       setPull(Math.min(dist, TRIGGER + 20));
     };
     const up = () => {
-      if (start !== null && dist >= TRIGGER) window.location.reload();
+      if (start !== null && dist >= TRIGGER) rechargerEnGardant();
       else setPull(0);
       start = null;
       dist = 0;

@@ -28,9 +28,27 @@ export const sansAccent = (v: string): string =>
 export const trouve = (texte: string | null | undefined, tape: string): boolean =>
   sansAccent(texte ?? "").includes(sansAccent(tape.trim()));
 
-/** Mots tapés, sans doublon, huit au plus. */
+/**
+ * Mots tapés, sans doublon, huit au plus. Un trait d'union entre deux lettres sépare (« jean-pierre » trouve « Jean Pierre »), pas
+ * dans un numéro (« BC-2026-0012 »). Le « s » ou le « x » final d'un mot d'au moins cinq lettres est retiré : « tomates » trouve
+ * « Tomate cerise » et, comme on cherche un morceau de mot, toujours « Tomates pelées ».
+ */
 export const motsCherches = (tape: string): string[] =>
-  [...new Set(tape.trim().split(/\s+/).filter(Boolean))].slice(0, 8);
+  [
+    ...new Set(
+      tape
+        .trim()
+        .split(/\s+|(?<=\p{L})-(?=\p{L})/u)
+        .filter(Boolean)
+        .map((m) => (/^\p{L}{4,}[sx]$/iu.test(m) ? m.slice(0, -1) : m)),
+    ),
+  ].slice(0, 8);
+/** Chiffres d'un numéro de téléphone tapé, sans le début national (« 06 12 », « +33 6 12 », « +33 (0)6 12 ») ; vide pour un autre texte. */
+export const chiffresTelephone = (tape: string): string => {
+  if (!/^[\d\s.+()-]+$/.test(tape.trim())) return "";
+  const n = tape.replace(/\D/g, "").replace(/^0033/, "33").replace(/^330/, "33").replace(/^0/, "");
+  return /^33[1-9]/.test(n) && /^\s*(\+|00)/.test(tape) ? n.slice(2) : n;
+};
 
 /** Chaque mot tapé est dans `texte`, dans n'importe quel ordre (« essai mael » trouve « Maël Essai »). */
 export const trouveMots = (texte: string | null | undefined, tape: string): boolean =>

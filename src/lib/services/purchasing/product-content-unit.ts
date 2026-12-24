@@ -1,9 +1,10 @@
 import { and, eq, inArray, isNull } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
-import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
+import { assertPermission, canAccessEstablishment, type AccessContext } from "@/lib/auth/permissions";
 import { D, convertQuantity, resolveItemContent } from "@/lib/finance";
 import { isCountUnit } from "@/lib/purchasing/count-units";
 import { writeAudit } from "@/lib/services/core/audit";
+import { SharedSettingError } from "@/lib/services/core/scope";
 import { ProductError } from "@/lib/services/purchasing/products";
 
 /**
@@ -90,7 +91,7 @@ export async function convertItemToContentUnit(ctx: AccessContext, itemId: strin
       offersDone++;
     }
     const open = await tx
-      .select({ l: L })
+      .select({ l: L, establishmentId: P.establishmentId })
       .from(L)
       .innerJoin(P, eq(P.id, L.orderId))
       .where(
@@ -99,6 +100,11 @@ export async function convertItemToContentUnit(ctx: AccessContext, itemId: strin
           eq(L.itemId, item.id),
           inArray(P.status, ["draft", "sent", "confirmed"]),
         ),
+      );
+    // Quantités réécrites dans des commandes : jamais dans celles d'un restaurant que la personne ne gère pas (C13-023).
+    if (open.some((o) => !canAccessEstablishment(ctx, o.establishmentId)))
+      throw new SharedSettingError(
+        "Ce produit est dans une commande en cours d'un autre établissement : demandez à un responsable de tous les établissements.",
       );
     let linesDone = 0;
     for (const { l } of open) {

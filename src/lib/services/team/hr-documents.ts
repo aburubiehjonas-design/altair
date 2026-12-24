@@ -56,7 +56,7 @@ import {
 } from "@/lib/documents/drawn-signature";
 import { TRAME_WEEKLY_HOURS, TrameError, trameBlocks, trameDocx, trameMissing } from "@/lib/team/contract-trames";
 import { writeAudit } from "@/lib/services/core/audit";
-import { requireEstablishment } from "@/lib/services/core/scope";
+import { coversCompany, requireEstablishment, requireWholeCompany } from "@/lib/services/core/scope";
 import { trameForPosition } from "@/lib/services/team/contract-trames";
 import { DomainError } from "@/lib/errors";
 
@@ -224,10 +224,19 @@ export async function updateEmployer(
       if (x === null) delete hrSettings[k];
       else hrSettings[k] = x;
     }
-    await tx
-      .update(schema.companies)
-      .set({ hrSettings: hrSettings as NonNullable<typeof company.hrSettings> })
-      .where(eq(schema.companies.id, company.id));
+    // Les mentions valent pour toute la société ; l'adresse et le SIRET, seulement pour cet établissement (C13-022).
+    // L'URSSAF déduite de l'adresse n'est pas une saisie : elle ne compte pas comme un changement.
+    const whole = await coversCompany(ctx, company.id, tx);
+    const shown: Record<string, unknown> = { ...employer };
+    const changed = Object.entries(hr).some(
+      ([k, x]) => (x ?? "") !== (shown[k] ?? "") && !(k === "urssaf" && !company.hrSettings?.urssaf),
+    );
+    if (!whole && changed) await requireWholeCompany(ctx, company.id, tx);
+    if (whole)
+      await tx
+        .update(schema.companies)
+        .set({ hrSettings: hrSettings as NonNullable<typeof company.hrSettings> })
+        .where(eq(schema.companies.id, company.id));
     await tx
       .update(schema.establishments)
       .set({ siret, apeCode, addressLine, postalCode, city })
@@ -286,6 +295,7 @@ async function upsertEmployerMarks(
 ) {
   assertPermission(ctx, "team.manage");
   const { company, employer } = await getEmployer(ctx, establishmentId, dbx);
+  await requireWholeCompany(ctx, company.id, dbx);
   if (!employer.representativeName)
     throw new HrDocumentError("Renseignez d'abord le nom du président ou du gérant qui signe.");
   const T = schema.employerSignatures;
@@ -383,6 +393,7 @@ export async function saveEmployerStamp(
 async function clearEmployerMark(ctx: AccessContext, establishmentId: string, what: "signature" | "stamp", dbx: DB) {
   assertPermission(ctx, "team.manage");
   const { company } = await getEmployer(ctx, establishmentId, dbx);
+  await requireWholeCompany(ctx, company.id, dbx);
   const T = schema.employerSignatures;
   const mine = and(eq(T.companyId, company.id), eq(T.organizationId, ctx.organizationId));
   await dbx.transaction(async (tx) => {

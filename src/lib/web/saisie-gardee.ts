@@ -13,16 +13,47 @@ export const DELAI_REFUS_MS = 60_000;
 /** Envoi coupé par le réseau : l'écran d'erreur s'efface et demande à `KeepInput` de remettre la saisie. */
 export const SAISIE_A_REMETTRE = "altair:saisie-a-remettre";
 
-export type Champ = { name: string; type: string; value: string; checked?: boolean };
-export type Saisie = { path: string; owner: string; at: number; ids: string; bouton: string; champs: Champ[] };
+/** La page va se recharger : `KeepInput` garde d'abord la saisie commencée, et la remet ensuite. */
+export const SAISIE_A_GARDER = "altair:saisie-a-garder";
 
-type Formulaire = Pick<Saisie, "ids" | "bouton" | "champs">;
+export function rechargerEnGardant(): void {
+  window.dispatchEvent(new Event(SAISIE_A_GARDER));
+  window.location.reload();
+}
+
+export type Champ = { name: string; type: string; value: string; checked?: boolean; perime?: boolean };
+export type Saisie = {
+  path: string;
+  owner: string;
+  at: number;
+  ids: string;
+  bouton: string;
+  champs: Champ[];
+  appuis?: string[];
+  /** Dernière frappe, quand la saisie est gardée plus tard qu'elle n'a été tapée. */
+  tapeLe?: number;
+};
+
+type Formulaire = Pick<Saisie, "ids" | "bouton" | "champs" | "appuis">;
 type Element = HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement;
 const IGNORES = new Set(["hidden", "password", "file", "submit", "button", "reset", "image"]);
 const SECRET = 'input[type="password"], input[autocomplete="one-time-code"], [data-secret]';
 
 /** Un champ suivi par React n'a pas toujours de nom : son étiquette ou son texte d'aide le désigne aussi bien. */
-const nomDe = (e: Element) => e.name || e.getAttribute("aria-label") || e.getAttribute("placeholder") || "";
+const nomDe = (e: Element) =>
+  e.name ||
+  e.getAttribute("aria-label") ||
+  e.getAttribute("placeholder") ||
+  (e.hasAttribute("data-temp-input") ? "température" : "");
+
+/** Choix faits par boutons (« Cuisson », « Friteuse 2 ») : aucun champ ne les porte. Le signe ± est dans la température. */
+const boutonsChoix = (form: HTMLFormElement) =>
+  Array.from(form.querySelectorAll<HTMLButtonElement>('button[type="button"][aria-pressed]:not([data-temp-sign])'));
+const texteDe = (b: HTMLButtonElement) => b.textContent?.trim() ?? "";
+const appuisDe = (form: HTMLFormElement) =>
+  boutonsChoix(form)
+    .filter((b) => b.getAttribute("aria-pressed") === "true" && texteDe(b))
+    .map(texteDe);
 
 function champsDe(form: HTMLFormElement): Element[] {
   return Array.from(form.elements).filter(
@@ -50,6 +81,7 @@ export function lireFormulaire(form: HTMLFormElement): Formulaire {
   return {
     ids: idsDe(form),
     bouton: boutonDe(form),
+    appuis: appuisDe(form),
     champs: champsDe(form).map((e) => ({
       name: nomDe(e),
       type: e.type,
@@ -81,13 +113,37 @@ export function ressemblance(a: Cle[], b: Cle[]): number {
 
 /** Le formulaire de la saisie, seulement s'il est le seul possible sur la page : au moindre doute, rien n'est rempli. */
 export function trouverFormulaire(saisie: Formulaire, doc: Document): HTMLFormElement | null {
-  const trouves = Array.from(doc.forms).filter(
-    (f) =>
-      idsDe(f) === saisie.ids &&
-      boutonDe(f) === saisie.bouton &&
-      ressemblance(champsDe(f).map(cleDe), saisie.champs) >= 0.6,
-  );
-  return trouves.length === 1 ? trouves[0]! : null;
+  const proches = Array.from(doc.forms).filter((f) => ressemblance(champsDe(f).map(cleDe), saisie.champs) >= 0.6);
+  const trouves = proches.filter((f) => idsDe(f) === saisie.ids && boutonDe(f) === saisie.bouton);
+  if (trouves.length) return trouves.length === 1 ? trouves[0]! : null;
+  // Un choix par bouton change la fiche visée ou le texte du bouton d'envoi : `remettreSaisie` refait d'abord ce choix.
+  const appuis = saisie.appuis ?? [];
+  if (!appuis.length) return null;
+  const parChoix = proches.filter((f) => {
+    const textes = boutonsChoix(f).map(texteDe);
+    return appuis.every((a) => textes.includes(a));
+  });
+  return parChoix.length === 1 ? parChoix[0]! : null;
+}
+
+/**
+ * Refait les choix par bouton, puis remet les champs, seulement si le formulaire vise bien la même fiche. Un second passage
+ * remplit les champs apparus après un choix. Rend de quoi l'annuler.
+ */
+export function remettreSaisie(form: HTMLFormElement, saisie: Formulaire): () => void {
+  const deja = new Set(appuisDe(form));
+  const aRefaire = (saisie.appuis ?? []).filter((a) => !deja.has(a));
+  for (const a of aRefaire) {
+    boutonsChoix(form)
+      .find((b) => texteDe(b) === a)
+      ?.click();
+  }
+  const passer = () => {
+    if (form.isConnected && idsDe(form) === saisie.ids) remplir(form, saisie.champs);
+  };
+  if (!aRefaire.length) passer();
+  const minuteries = [...(aRefaire.length ? [100] : []), 300].map((ms) => setTimeout(passer, ms));
+  return () => minuteries.forEach(clearTimeout);
 }
 
 /** Remet les valeurs comme si la personne les tapait (les champs suivis par React reçoivent aussi l'événement). */
@@ -97,7 +153,7 @@ export function remplir(form: HTMLFormElement, champs: Champ[]): void {
   const k = cles(presents.map(cleDe));
   presents.forEach((e, i) => {
     const c = voulus.get(k[i]!);
-    if (!c) return;
+    if (!c || c.perime) return;
     if (c.checked !== undefined) {
       // Bouton radio : seul celui qui était choisi est touché.
       if (e.type === "radio" && e.value !== c.value) return;
@@ -112,6 +168,13 @@ export function remplir(form: HTMLFormElement, champs: Champ[]): void {
     e.dispatchEvent(new Event("input", { bubbles: true }));
     e.dispatchEvent(new Event("change", { bubbles: true }));
   });
+}
+
+const jourParis = (ms: number) => new Date(ms).toLocaleDateString("fr-CA", { timeZone: "Europe/Paris" });
+/** Saisie commencée un autre jour : ses dates étaient celles de la veille, la page rechargée propose les bonnes. */
+export function sansDatesDeLaVeille(s: Saisie, now: number): Saisie {
+  if (jourParis(s.tapeLe ?? s.at) === jourParis(now)) return s;
+  return { ...s, champs: s.champs.map((c) => (/^date/.test(c.type) ? { ...c, perime: true } : c)) };
 }
 
 /** Saisie encore valable ? (forme lisible, moins de 30 minutes) */

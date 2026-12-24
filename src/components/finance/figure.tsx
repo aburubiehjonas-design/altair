@@ -218,7 +218,10 @@ export function FigureCard({
             D&apos;où vient ce chiffre ?
           </summary>
           {/* Carte étroite (deux par ligne au téléphone) : libellé au-dessus de sa valeur, sinon le texte était coupé. */}
-          <dl className="mt-2 grid grid-cols-1 [overflow-wrap:anywhere] @min-[15rem]:grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1.5 rounded-lg bg-surface-2 p-3 text-xs leading-snug">
+          <dl
+            className="mt-2 grid grid-cols-1 [overflow-wrap:anywhere] @min-[15rem]:grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1.5 rounded-lg bg-surface-2 p-3 text-xs leading-snug"
+            style={{ hyphens: "auto", WebkitHyphens: "auto" }}
+          >
             {term && (
               <>
                 <dt className="font-semibold text-muted">En clair</dt>

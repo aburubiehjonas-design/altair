@@ -95,7 +95,9 @@ export default async function DepositPage({
                 </option>
               ))}
             </select>
-            <button className="h-10 rounded-lg border border-border px-3 text-sm font-semibold">Changer</button>
+            <button className="h-10 shrink-0 rounded-lg border border-border px-3 text-sm font-semibold">
+              Changer
+            </button>
           </form>
         )}
         {!est || suppliers === null ? (
