@@ -1,5 +1,13 @@
+import { safeReturnPath } from "@/lib/auth/return-path";
 import { describe, expect, it } from "vitest";
-import { checkGeofence, distanceMeters, formatDistance, parseCoordinate, validLatLng } from "@/lib/team/geofence";
+import {
+  checkGeofence,
+  offlinePunchBlocked,
+  distanceMeters,
+  formatDistance,
+  parseCoordinate,
+  validLatLng,
+} from "@/lib/team/geofence";
 
 // Coordonnées fictives (centre de Paris), sans lien avec un établissement réel.
 const ZONE = { lat: 48.8566, lng: 2.3522, radiusM: 150 };
@@ -55,5 +63,13 @@ describe("zone de pointage", () => {
     expect(validLatLng({ lat: 48.8, lng: 2.3 })).toBe(true);
     expect(formatDistance(87)).toBe("87 m");
     expect(formatDistance(2350)).toBe("2,4 km");
+  });
+
+  it("sans réseau et sans position : refus dit tout de suite, jamais un pointage gardé pour rien", () => {
+    expect(offlinePunchBlocked(100, null)).toMatch(/autorisez la localisation/);
+    expect(offlinePunchBlocked(100, { lat: 48.8, lng: 2.3, accuracy: 10 })).toBeNull();
+    expect(offlinePunchBlocked(null, null)).toBeNull();
+    // Après la reconnexion, le salarié revient sur l'écran où son pointage attend.
+    expect(safeReturnPath("/mon-planning/pointer")).toBe("/mon-planning/pointer");
   });
 });
