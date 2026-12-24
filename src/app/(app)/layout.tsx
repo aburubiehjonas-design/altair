@@ -126,6 +126,8 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         )}
         <main className="mx-auto max-w-[1400px] px-4 pb-24 pt-6 lg:px-8">
           <Suspense fallback={null}>
+            {/* Tour 9 : un envoi refusé vidait les formulaires de la tablette ; la saisie y revient comme au téléphone. */}
+            <KeepInput owner={`${s.user.id}:${s.org.id}:${s.tablet.operator?.employeeId ?? ""}`} />
             <KeepScroll />
             <FloatingDetails />
             <ScrollRegions />

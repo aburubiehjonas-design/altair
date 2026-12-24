@@ -32,3 +32,22 @@ describe("appli HACCP, tour 7 : registres sur tablette et téléphone couché", 
     expect(src).not.toContain("top-[calc(4rem");
   });
 });
+
+describe("appli HACCP, tour 9 : saisie gardée et listes repliées", () => {
+  it("la tablette remet la saisie après un envoi refusé, comme le téléphone", () => {
+    const src = lire("src/app/(app)/layout.tsx");
+    const tablette = src.slice(src.indexOf("if (s.tablet) {"), src.indexOf("const limited ="));
+    expect(tablette).toContain("<KeepInput owner=");
+  });
+
+  it("les photos d'une étiquette gardent leur vraie hauteur au défilement", () => {
+    expect(css).toContain("[data-phone-more][data-more-tablet] ul > li:not(li li) {");
+    expect(css).not.toMatch(/\[data-more-tablet\] ul > li \{\s*content-visibility/);
+  });
+
+  it("le plan de maîtrise sanitaire se lit en fiches au téléphone", () => {
+    const src = lire("src/app/(app)/haccp/pms/page.tsx");
+    expect(src).toContain("data-cartes");
+    expect(src).toContain("data-label={j ? b.columns[j] : undefined}");
+  });
+});
