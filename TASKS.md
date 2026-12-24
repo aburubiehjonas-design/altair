@@ -98,6 +98,7 @@
 - [x] Chantier appli Planning, tours 10 à 12 (v0.1065) : jours fériés dans Mon planning, signature des heures lues seulement, alertes qui ouvrent le bon écran, moins de lectures en base.
 - [x] Audit 360°, chantier 11, lot 1 (v0.903) : 317 pages vues dans les moteurs de Safari, Firefox et Chrome à 9 tailles, chaque commande actionnée ; Réceptions sur Safari, champ « mois », volets flottants, débordements tablette et petit téléphone.
 - [x] Audit 360°, chantier 21 Google, lot 1 (v0.899) : fiches en erreur isolées, relecture des publications chez Google, « Publier sur Google », corrections d'affichage.
+- [x] Audit 360°, chantier 21 Google, lot 11 (v0.1120) : destination du bouton « Réserver », relecture après changement de fiche.
 - [x] Audit 360°, chantier 21 Google, lots 9 et 10 (v0.1083) : jamais deux envois de la même actualité, photos, fiche modifiée sans écrasement.
 - [x] Audit 360°, chantier 21 Google, lots 7 et 8 (v0.1091) : horaires de la fiche partout, mots-clés, dates et textes des actualités.
 - [x] Audit 360°, chantier 21 Google, lot 6 (v0.1059) : chiffres 28 jours justes malgré le retard de Google, plusieurs comptes, bouton désactivé.

@@ -314,4 +314,17 @@ describe("actualités Google relues après l'envoi", () => {
     expect(await post(gone)).toMatchObject({ status: "publie", googleState: "DELETED" });
     expect(await recheckPublished(B.ctx.organizationId, NOW, db, fake)).toEqual({ checked: 0, rejected: 0, gone: 0 });
   });
+
+  it("fiche changée depuis : ses anciennes publications ne prennent pas la place des nouvelles", async () => {
+    for (let i = 0; i < 20; i++)
+      await db
+        .update(G)
+        .set({ googleName: `accounts/9/locations/99/localPosts/old${i}`, updatedAt: at("2026-12-21T11:00:00Z") })
+        .where(eq(G.id, await addPost()));
+    const fresh = await addPost();
+    postState = "LIVE";
+    expect((await recheckPublished(A.ctx.organizationId, NOW, db, fake)).checked).toBe(0);
+    expect((await recheckPublished(A.ctx.organizationId, NOW, db, fake)).checked).toBe(1);
+    expect((await post(fresh)).googleState).toBe("LIVE");
+  });
 });
