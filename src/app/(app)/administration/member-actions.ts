@@ -176,6 +176,7 @@ export async function setMemberPermissionsAction(_p: FormState, f: FormData): Pr
       undefined,
       undefined,
       str(f, "role") || undefined,
+      str(f, "shown") || undefined,
     );
     revalidatePath("/administration", "layout");
     revalidatePath(`/administration/membres/${str(f, "id")}`);
