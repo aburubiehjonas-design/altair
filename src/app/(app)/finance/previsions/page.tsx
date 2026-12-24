@@ -347,7 +347,11 @@ export default async function PrevisionsPage({
           {forecast.effects.map((e) => (
             <li key={e.establishmentId}>
               <strong>{estName(e.establishmentId)}</strong> · zone scolaire{" "}
-              {e.zone ?? <span className="text-warning">inconnue (code postal à renseigner dans Administration)</span>}
+              {e.zone ?? (
+                <span className="text-warning">
+                  inconnue (code postal à renseigner dans Réglages › Mes restaurants)
+                </span>
+              )}
               {" · "}jours fériés : {effectText(e.ferie.factor, e.ferie.samples, "2")}
               {" · "}vacances : {effectText(e.vacances.factor, e.vacances.samples, "5")}
             </li>
