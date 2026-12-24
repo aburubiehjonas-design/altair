@@ -5,6 +5,8 @@ import { createCompany, createEstablishment } from "@/lib/services/account/struc
 import { importSalesFile } from "@/lib/services/finance/sales";
 import { createExpense } from "@/lib/services/finance/expenses";
 import { budgetVsActual, budgetYear, budgetYearGoal, saveBudget } from "@/lib/services/finance/budget";
+import { myMoney } from "@/lib/services/team/my-money";
+import { purchasesGap } from "@/lib/finance/purchases-check";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
@@ -149,5 +151,48 @@ describe("budget mensuel", () => {
     await expect(budgetYear(B.ctx, est1, 2026)).rejects.toThrow();
     const b = await budgetVsActual(B.ctx, [estB], "2026-11", "2026-12-05");
     expect(b.budgeted).toBe(0);
+  });
+
+  it("C19-028 : achats manquants du mois en cours, même montant que Mon argent", async () => {
+    const [row] = await db
+      .select({ companyId: schema.establishments.companyId })
+      .from(schema.establishments)
+      .where(eq(schema.establishments.id, est1));
+    const est = (await createEstablishment(A.ctx, { companyId: row!.companyId, name: "Bistrot" })).id;
+    // 01/11/2025 : hors des mêmes jours de semaine (02/11 au 16/11/2025), mais dans les mêmes dates.
+    await importSalesFile(A.ctx, {
+      establishmentId: est,
+      fileName: "bistrot.csv",
+      content: [
+        "date;reference;categorie;montant_ttc;taux_tva;couverts",
+        "2025-11-01;B1;Cuisine;1100,00;10;10",
+        "2025-11-10;B2;Cuisine;1100,00;10;10",
+        "2026-11-09;B3;Cuisine;1100,00;10;10",
+      ].join("\n"),
+      today: "2026-11-29",
+    });
+    for (const [day, amountHt] of [
+      ["2025-11-10", "400"],
+      ["2026-11-09", "50"],
+    ] as const)
+      await createExpense(A.ctx, {
+        establishmentId: est,
+        category: "food",
+        label: "Marchandises",
+        periodStart: day,
+        periodEnd: day,
+        amountHt,
+        vatRate: "5.5",
+        dataStatus: "real_unvalidated",
+      });
+    const b = await budgetVsActual(A.ctx, [est], "2026-11", "2026-11-15");
+    // Habitude 400 ÷ 1 000 = 40 % ; mois en cours 50 ÷ 1 000 = 5 % ; il manque 35 % de 1 000 €.
+    expect(b.purchasesGap).toEqual({ currentPct: "5.0", usualPct: "40.0", missingHt: "350.00" });
+    const m = await myMoney(A.ctx, [est], { from: "2026-11-01", to: "2026-11-15" }, { granularity: "day" });
+    const pair = (y: (typeof m.years)[number]) => ({
+      purchasesHt: y.cards.find((c) => c.key === "purchases")!.amount.value,
+      revenueHt: y.cards.find((c) => c.key === "revenue")!.amount.value,
+    });
+    expect(purchasesGap(pair(m.years[0]!), pair(m.years[1]!))).toEqual(b.purchasesGap);
   });
 });

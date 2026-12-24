@@ -1,14 +1,17 @@
 /**
- * Module Administratif (v0.797, maquette validée par Jonas le 22/12/2026) : les 40 pièces d'un restaurant et les
+ * Module Administratif (v0.797, maquette validée par Jonas le 22/12/2026) : les 42 pièces d'un restaurant et les
  * 13 contrôles, en données pures. Une pièce a UNE source :
  * - « haccp », « rh », « affichage » : lue en direct dans le module qui la tient (jamais ressaisie, demande du porteur) ;
  * - « document » : fichier déposé dans Administratif › Documents.
  * Si le compte n'a pas le module HACCP ou RH, la même pièce se dépose (ligne `slot` de la liste des documents).
  *
  * Listes de travail préparées par ALTAIR, **ni officielles ni exhaustives**, à faire valider par un professionnel : aucune
- * pièce n'est présentée comme obligatoire et aucune périodicité n'est inventée.
+ * pièce n'est présentée comme obligatoire. Les rapports de sécurité (chantier 06 de l'audit 360°) sont « à vérifier » au bout
+ * d'un an sans échéance écrite : repère annuel pour l'électricité, l'extinction, l'alarme et le gaz (fréquences publiées
+ * par le GHR, arrêté du 10/10/2000 pour l'électricité) et le ramonage (fiche ERP 5e catégorie de Strasbourg, juin 2026),
+ * relus le 23/12/2026. En 5e catégorie sans sommeil l'article PE 4 admet jusqu'à 3 ans : c'est un repère, pas un manquement.
  */
-export type PieceSource = "document" | "haccp" | "rh" | "affichage";
+export type PieceSource = "document" | "haccp" | "rh" | "affichage" | "registre";
 export type ActivityFlag = "terrace" | "alcohol" | "music" | "cameras" | "fryer";
 
 export const FAMILIES = [
@@ -39,11 +42,18 @@ export interface PieceDef {
   flag?: ActivityFlag;
   /** Âge au-delà duquel la pièce est à vérifier (jours). */
   maxAgeDays?: number;
+  /** Contrôle qui revient : un rapport plus vieux que `maxAgeDays` est rappelé (accueil, cloche). */
+  recurring?: boolean;
+  /** Papier que tous les restaurants n'ont pas : absent, il est « pas concerné » et non « manquant ». */
+  optional?: string;
   /** Plusieurs fichiers attendus : un dépôt s'ajoute au lieu de remplacer. */
   many?: boolean;
   /** Données personnelles : jointe seulement avec l'accord donné sur l'écran du contrôle. */
   consent?: boolean;
 }
+
+/** Un an, plus un jour pour les années bissextiles. */
+const YEAR = 366;
 
 export const PIECES: readonly PieceDef[] = [
   // Établissement
@@ -141,6 +151,8 @@ export const PIECES: readonly PieceDef[] = [
     family: "securite",
     source: "document",
     slots: ["electricite"],
+    maxAgeDays: YEAR,
+    recurring: true,
   },
   {
     code: "gaz",
@@ -149,6 +161,8 @@ export const PIECES: readonly PieceDef[] = [
     family: "securite",
     source: "document",
     slots: ["gaz"],
+    maxAgeDays: YEAR,
+    recurring: true,
   },
   {
     code: "hotte",
@@ -157,6 +171,8 @@ export const PIECES: readonly PieceDef[] = [
     family: "securite",
     source: "document",
     slots: ["hotte"],
+    maxAgeDays: YEAR,
+    recurring: true,
   },
   {
     code: "ext",
@@ -165,6 +181,27 @@ export const PIECES: readonly PieceDef[] = [
     family: "securite",
     source: "document",
     slots: ["extincteurs"],
+    maxAgeDays: YEAR,
+    recurring: true,
+  },
+  {
+    code: "alarme",
+    label: "Alarme, éclairage de sécurité, désenfumage",
+    hint: "dernier rapport d'entretien",
+    family: "securite",
+    source: "document",
+    slots: ["alarme"],
+    maxAgeDays: YEAR,
+    recurring: true,
+  },
+  {
+    code: "avis",
+    label: "Avis de la commission de sécurité",
+    hint: "dernier procès-verbal de visite",
+    family: "securite",
+    source: "document",
+    slots: ["commission_securite"],
+    optional: "À déposer si la commission est déjà passée",
   },
   {
     code: "access",
@@ -483,7 +520,7 @@ export const CONTROLS: readonly ControlDef[] = [
     short: "Commission de sécurité",
     sub: "Incendie, installations techniques",
     icon: "Flame",
-    pieces: ["secu", "elec", "gaz", "hotte", "ext"],
+    pieces: ["secu", "elec", "gaz", "hotte", "ext", "alarme", "avis"],
     excluded: "Contrats de travail, paie et comptabilité : ce contrôle n'en a pas besoin.",
   },
   {

@@ -517,7 +517,7 @@ export default async function PrevisionsPage({
               <p className="mt-1 text-xs text-muted">{l.hint}</p>
             </div>
           ))}
-          <div className="row-span-2 flex items-end gap-2">
+          <div className="row-span-2 flex flex-wrap items-end gap-2">
             <button type="submit" className={buttonClass()}>
               Simuler
             </button>

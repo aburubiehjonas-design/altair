@@ -36,6 +36,20 @@ describe("tableaux en cartes au téléphone (C19-008)", () => {
     expect(html.match(/<tr>/g)).toHaveLength(4);
   });
 
+  it("deux groupes de lignes sans clé propre gardent des clés distinctes (C19-027)", () => {
+    const group = (g: string) =>
+      h(
+        Fragment,
+        { key: g },
+        h("tr", null, h("td", null, g), h("td", null, "1"), h("td", null, "2"), h("td", null, "3")),
+      );
+    const el = PhoneTable({ children: [FOUR, h("tbody", { key: "b" }, group("a"), group("b"))] });
+    type Node = { key: string | null; props: { children: Node[] & Node } };
+    const rows = (el as unknown as Node).props.children.props.children[1]!.props.children;
+    expect(rows).toHaveLength(2);
+    expect(new Set(rows.map((r) => r.key)).size).toBe(2);
+  });
+
   it("titre composé lu en entier", () => {
     const html = table(
       head("Jour", ["Après impôt", h("span", { key: "s" }, "(écart)")], "A", "B"),

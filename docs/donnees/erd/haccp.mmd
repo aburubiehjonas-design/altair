@@ -1,4 +1,25 @@
 erDiagram
+  accident_records {
+    uuid id PK
+    uuid organization_id FK
+    uuid establishment_id FK
+    integer record_no
+    uuid employee_id FK
+    text person_name
+    date occurred_on
+    text occurred_time
+    text place
+    text circumstances
+    text injury
+    text care
+    text caregiver
+    text witness
+    uuid created_by FK
+    timestamptz created_at
+    timestamptz cancelled_at
+    uuid cancelled_by FK
+    text cancel_reason
+  }
   alimconfiance_inspections {
     text inspection_number PK
     text siret
@@ -866,6 +887,18 @@ erDiagram
     timestamptz updated_at
     timestamptz created_at
   }
+  safety_devices {
+    uuid id PK
+    uuid organization_id FK
+    uuid establishment_id FK
+    text kind
+    text location
+    text detail
+    date installed_on
+    uuid created_by FK
+    timestamptz created_at
+    timestamptz archived_at
+  }
   task_completions {
     uuid id PK
     uuid organization_id FK
@@ -1012,6 +1045,8 @@ erDiagram
   cooling_methods ||--o{ product_temperatures : "organization_id, cooling_method_id"
   duerp_units ||--o{ duerp_risks : "organization_id, unit_id"
   duerp_units ||--o{ duerp_risks : "unit_id"
+  employees ||--o{ accident_records : "employee_id"
+  employees ||--o{ accident_records : "organization_id, employee_id"
   employees ||--o{ register_entries : "employee_id"
   employees ||--o{ register_entries : "organization_id, employee_id"
   equipment ||--o{ cooling_methods : "equipment_id"
@@ -1030,6 +1065,8 @@ erDiagram
   equipment ||--o{ temperature_readings : "organization_id, equipment_id"
   equipment ||--o{ temperature_sensors : "equipment_id"
   equipment ||--o{ temperature_sensors : "organization_id, equipment_id"
+  establishments ||--o{ accident_records : "establishment_id"
+  establishments ||--o{ accident_records : "organization_id, establishment_id"
   establishments ||--o{ allergen_pages : "establishment_id"
   establishments ||--o{ allergen_pages : "organization_id, establishment_id"
   establishments ||--o{ checklist_run_photos : "establishment_id"
@@ -1114,6 +1151,8 @@ erDiagram
   establishments ||--o{ reception_controls : "organization_id, establishment_id"
   establishments ||--o{ register_entries : "establishment_id"
   establishments ||--o{ register_entries : "organization_id, establishment_id"
+  establishments ||--o{ safety_devices : "establishment_id"
+  establishments ||--o{ safety_devices : "organization_id, establishment_id"
   establishments ||--o{ task_completions : "establishment_id"
   establishments ||--o{ task_completions : "organization_id, establishment_id"
   establishments ||--o{ task_definitions : "establishment_id"
@@ -1148,6 +1187,7 @@ erDiagram
   maintenance_issues ||--o{ maintenance_quotes : "organization_id, issue_id"
   maintenance_quotes ||--o{ maintenance_invoices : "organization_id, quote_id"
   maintenance_quotes ||--o{ maintenance_invoices : "quote_id"
+  organizations ||--o{ accident_records : "organization_id"
   organizations ||--o{ allergen_pages : "organization_id"
   organizations ||--o{ checklist_run_photos : "organization_id"
   organizations ||--o{ checklist_runs : "organization_id"
@@ -1195,6 +1235,7 @@ erDiagram
   organizations ||--o{ reception_control_photos : "organization_id"
   organizations ||--o{ reception_controls : "organization_id"
   organizations ||--o{ register_entries : "organization_id"
+  organizations ||--o{ safety_devices : "organization_id"
   organizations ||--o{ task_completions : "organization_id"
   organizations ||--o{ task_definitions : "organization_id"
   organizations ||--o{ temperature_readings : "organization_id"
@@ -1245,6 +1286,8 @@ erDiagram
   trace_labels ||--o{ kitchen_labels : "trace_label_id"
   trace_labels ||--o{ trace_label_photos : "organization_id, trace_label_id"
   trace_labels ||--o{ trace_label_photos : "trace_label_id"
+  users ||--o{ accident_records : "cancelled_by"
+  users ||--o{ accident_records : "created_by"
   users ||--o{ allergen_pages : "created_by"
   users ||--o{ checklist_runs : "cancelled_by"
   users ||--o{ checklist_runs : "recorded_by"
@@ -1304,6 +1347,7 @@ erDiagram
   users ||--o{ reception_controls : "recorded_by"
   users ||--o{ register_entries : "cancelled_by"
   users ||--o{ register_entries : "created_by"
+  users ||--o{ safety_devices : "created_by"
   users ||--o{ task_completions : "cancelled_by"
   users ||--o{ task_completions : "done_by"
   users ||--o{ task_definitions : "assignee_user_id"

@@ -1,3 +1,4 @@
+import { unitCount } from "@/lib/format/quantite";
 import { pluriel } from "@/lib/format/pluriel";
 import { trouve } from "@/lib/format/sans-accent";
 import { requireCentralPurchasingPage } from "@/lib/purchasing/central-guard";
@@ -32,7 +33,7 @@ const day = (d: string) => d.split("-").reverse().join("/");
 const daysBetween = (a: string, b: string) => Math.round((Date.parse(b) - Date.parse(a)) / 86_400_000);
 const STALE_DAYS = 90;
 /** Produits par page : 210 lignes faisaient 15 600 px au téléphone (C03-022). */
-const PAGE = 50;
+const PAGE = 30;
 
 const statusBadge = (r: StockRow) =>
   ({
@@ -69,13 +70,13 @@ function theoCell(r: StockRow) {
       </span>
     );
   const title = [
-    `Stock en continu (${formatQuantity(r.quantity!)} : dernier inventaire + entrées − pertes) − consommation théorique (${formatQuantity(t.consumed)} ${r.item.unit}) depuis l'inventaire du ${day(t.since!)}.`,
+    `Stock en continu (${formatQuantity(r.quantity!)} : dernier inventaire + entrées − pertes) − consommation théorique (${unitCount(t.consumed, r.item.unit)}) depuis l'inventaire du ${day(t.since!)}.`,
     "Estimation de gestion : ventes × fiches techniques.",
     ...t.warnings,
   ].join(" ");
   return (
     <span title={title} className={t.quantity.lt(0) ? "text-danger" : undefined}>
-      {formatQuantity(t.quantity)} {r.item.unit}
+      {unitCount(t.quantity, r.item.unit)}
       {t.warnings.length > 0 && (
         <span className="ml-1 text-xs text-warning" aria-label="Avertissement">
           !
@@ -337,7 +338,7 @@ export default async function StockPage({
                           {r.uncounted ? "Non compté" : "Donnée manquante"}
                         </span>
                       ) : (
-                        `${formatQuantity(r.quantity)} ${r.item.unit}`
+                        unitCount(r.quantity, r.item.unit)
                       )}
                     </td>
                     <td data-label="Théorique" className="num text-right" data-theoretical={r.item.name}>
@@ -349,7 +350,7 @@ export default async function StockPage({
                         : "—"}
                     </td>
                     <td data-label="À commander" className="num text-right">
-                      {r.toOrder && r.toOrder.gt(0) ? `${formatQuantity(r.toOrder)} ${r.item.unit}` : "—"}
+                      {r.toOrder && r.toOrder.gt(0) ? unitCount(r.toOrder, r.item.unit) : "—"}
                     </td>
                     <td data-label="Dernier prix HT" className="num text-right">
                       {r.price ? (

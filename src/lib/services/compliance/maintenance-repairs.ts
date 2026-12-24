@@ -7,8 +7,9 @@
 import { pluriel } from "@/lib/format/pluriel";
 import { and, desc, eq, inArray, isNotNull, isNull, notInArray, sql } from "drizzle-orm";
 import { z } from "zod";
+import { isCalendarDay } from "@/lib/format/date-heure";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
-import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
+import { PermissionDeniedError, assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { toDecimal } from "@/lib/finance";
 import type { Figure } from "@/lib/finance/data-status";
 import { DOCUMENT_MAX_BYTES, readRepairDocument, sniffDocumentMime } from "@/lib/maintenance/document-reader";
@@ -27,6 +28,7 @@ import { MaintenanceError, cost, getIssue } from "@/lib/services/compliance/main
 import { dispatchNotification, membersWith } from "@/lib/services/core/notification-center";
 import { getOperatingResult } from "@/lib/services/steering/reporting";
 import { writeAudit } from "@/lib/services/core/audit";
+import { dejaSaisi } from "@/lib/services/core/double-geste";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { motifSaisi } from "@/lib/format/motif";
 
@@ -50,7 +52,7 @@ const optDate = z
   .optional()
   .nullable()
   .transform((v) => v || null)
-  .refine((v) => v === null || /^\d{4}-\d{2}-\d{2}$/.test(v), "Date invalide");
+  .refine((v) => v === null || isCalendarDay(v), "Date invalide");
 const eur = (v: string | null) => (v === null ? null : `${toDecimal(v, "Montant").toFixed(2).replace(".", ",")} €`);
 const amountText = (ht: string | null, ttc: string | null) =>
   [ht && `${eur(ht)} HT`, ttc && `${eur(ttc)} TTC`].filter(Boolean).join(" · ");
@@ -140,24 +142,25 @@ export async function addQuote(
   const receivedOn = d.receivedOn ?? (read?.date && read.date <= today ? read.date : today);
   if (receivedOn > today) throw new MaintenanceError("Le devis ne peut pas être daté dans le futur.");
   return dbx.transaction(async (tx) => {
+    const saisie = {
+      organizationId: ctx.organizationId,
+      establishmentId: issue.establishmentId,
+      issueId: issue.id,
+      repairer,
+      quoteRef: d.quoteRef ?? read?.number ?? null,
+      receivedOn,
+      amountHt,
+      amountTtc,
+      note: d.note,
+      documentMime: file?.mime ?? null,
+      documentName: file?.name ?? null,
+      createdBy: ctx.userId,
+    };
+    const deja = await dejaSaisi(tx, Q, `devis:${issue.id}`, saisie);
+    if (deja) return { id: deja.id, repairer, amountHt, amountTtc, read };
     const [row] = await tx
       .insert(Q)
-      .values({
-        organizationId: ctx.organizationId,
-        establishmentId: issue.establishmentId,
-        issueId: issue.id,
-        repairer,
-        quoteRef: d.quoteRef ?? read?.number ?? null,
-        receivedOn,
-        amountHt,
-        amountTtc,
-        note: d.note,
-        document: file?.bytes ?? null,
-        documentMime: file?.mime ?? null,
-        documentName: file?.name ?? null,
-        extracted: extractedJson(read),
-        createdBy: ctx.userId,
-      })
+      .values({ ...saisie, document: file?.bytes ?? null, extracted: extractedJson(read) })
       .returning({ id: Q.id });
     if (issue.status === "ouvert") await tx.update(P).set({ status: "en_cours" }).where(eq(P.id, issue.id));
     await writeAudit(tx, {
@@ -692,6 +695,12 @@ const invoiceCols = {
   createdAt: I.createdAt,
 };
 
+/** Devis, factures et coûts : direction, responsables et lecture administrative, jamais un simple signalement d'équipe. */
+export const seesRepairCosts = (ctx: AccessContext) =>
+  hasPermission(ctx, "maintenance.manage") ||
+  hasPermission(ctx, "maintenance.approve") ||
+  hasPermission(ctx, "compliance.view");
+
 /** Devis, factures, propositions de factures Pennylane et étape d'une panne. */
 export async function issueRepairs(ctx: AccessContext, issueId: string, dbx: DB = defaultDb) {
   const issue = await getIssue(ctx, issueId, dbx);
@@ -749,11 +758,13 @@ export async function issueRepairs(ctx: AccessContext, issueId: string, dbx: DB 
         }));
     }
   }
+  const costs = seesRepairCosts(ctx);
   return {
     issue,
-    quotes,
-    invoices,
-    validated,
+    costs,
+    quotes: costs ? quotes : [],
+    invoices: costs ? invoices : [],
+    validated: costs ? validated : null,
     suggestions,
     ...issueStage({ status: issue.status, quotes, invoices: active.length }),
   };
@@ -805,6 +816,7 @@ export async function pendingQuotes(ctx: AccessContext, establishmentIds: string
 /** Fichier d'un devis ou d'une facture, servi seulement aux personnes qui ont accès à l'établissement. */
 export async function readRepairFile(ctx: AccessContext, what: "devis" | "facture", id: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "maintenance.view");
+  if (!seesRepairCosts(ctx)) throw new PermissionDeniedError("maintenance.manage");
   if (!isUuid(id)) throw new MaintenanceError("Document introuvable.", { code: "introuvable" });
   const T = what === "devis" ? Q : I;
   const [r] = await dbx

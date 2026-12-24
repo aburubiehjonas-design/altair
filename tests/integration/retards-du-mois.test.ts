@@ -72,6 +72,15 @@ describe("retards du mois", () => {
     expect((await latenessOfMonth(A.ctx, est, "2026-12", { now }))[0]!.noShows).toEqual(["2026-12-10"]);
   });
 
+  it("services autour de 5 h : 4 h 55 pour 5 h 30 est une avance, 5 h 20 pour 4 h 45 un retard (C02-021)", async () => {
+    const early = await shift("2025-11-04", "05:30", "12:00");
+    await validateShift(A.ctx, early.id, { actualStart: "04:55", actualEnd: "12:00", actualBreakMinutes: 0 });
+    const late = await shift("2025-11-05", "04:45", "12:00");
+    await validateShift(A.ctx, late.id, { actualStart: "05:20", actualEnd: "12:00", actualBreakMinutes: 0 });
+    const [l] = await latenessOfMonth(A.ctx, est, "2025-11", { now });
+    expect(l!.late).toEqual([{ date: "2025-11-05", planned: "04:45", arrived: "05:20", minutes: 35 }]);
+  });
+
   it("en avance ou sans pointage : pas un retard ; mois vide : rien", async () => {
     await shift("2026-12-11", "10:00", "14:00");
     await punch("2026-12-11", "in", "09:30");

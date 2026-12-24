@@ -99,7 +99,7 @@ export default async function OrderTemplatesPage({
             items={items}
             initial={{
               establishmentId: scope.establishments[0]!.id,
-              supplierId: suppliers[0]!.id,
+              supplierId: "",
               name: "",
               weekdays: [],
               lines: [],

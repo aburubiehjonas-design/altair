@@ -742,10 +742,10 @@ export async function addTransport(
   const e = await loadEmployee(ctx, employeeId, dbx);
   const d = transportSchema.parse(input);
   return dbx.transaction(async (tx) => {
-    const [row] = await tx
-      .insert(schema.employeeTransportAllowances)
-      .values({ organizationId: ctx.organizationId, employeeId: e.id, ...d, createdBy: ctx.userId })
-      .returning();
+    const saisie = { organizationId: ctx.organizationId, employeeId: e.id, ...d, createdBy: ctx.userId };
+    const deja = await dejaSaisi(tx, schema.employeeTransportAllowances, `transport:${e.id}`, saisie);
+    if (deja) return deja;
+    const [row] = await tx.insert(schema.employeeTransportAllowances).values(saisie).returning();
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
       userId: ctx.userId,

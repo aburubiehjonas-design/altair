@@ -155,4 +155,75 @@ describe("comparer les établissements (lot 6 Achats)", () => {
       .where(eq(schema.purchasingWeeklyDigests.organizationId, A.org.id));
     expect(w).toMatchObject({ weekFrom: WEEK.from, recipients: 1 });
   });
+
+  it("factures du mois manquantes : ratio matière affiché, signalé, ni classé ni en vert (C03-046)", async () => {
+    const C = await makeTenant("Factures");
+    const co = await createCompany(C.ctx, { legalName: "Factures SAS" });
+    const sup = (await createSupplier(C.ctx, { name: "Boucher Test" })).id;
+    const make = async (name: string, decemberHt: string) => {
+      const id = (await createEstablishment(C.ctx, { companyId: co.id, name })).id;
+      const [batch] = await db
+        .insert(schema.salesImportBatches)
+        .values({
+          organizationId: C.org.id,
+          establishmentId: id,
+          source: "csv",
+          fileName: "t.csv",
+          fileSha256: id,
+          rowCount: 2,
+          totalHt: "0",
+          totalTtc: "0",
+          periodFrom: "2026-11-10",
+          periodTo: "2026-12-05",
+          status: "completed",
+          importedBy: C.userId,
+        })
+        .returning();
+      await db.insert(schema.salesEntries).values(
+        ["2026-11-10", "2026-12-05"].map((d) => ({
+          organizationId: C.org.id,
+          establishmentId: id,
+          batchId: batch!.id,
+          businessDate: d,
+          ticketRef: d,
+          amountHt: "1000.00",
+          vatRate: "0.1000",
+          vatAmount: "0",
+          amountTtc: "1000.00",
+          rowHash: `${id}-${d}`,
+        })),
+      );
+      for (const [date, ht] of [
+        ["2026-11-10", "300.00"],
+        ["2026-12-05", decemberHt],
+      ] as const)
+        await createInvoice(C.ctx, {
+          establishmentId: id,
+          supplierId: sup,
+          invoiceNumber: `${name}-${date}`,
+          invoiceDate: date,
+          lines: [
+            {
+              label: "Bœuf",
+              category: "food",
+              quantity: "1",
+              unit: "kg",
+              unitPriceHt: ht,
+              vatRate: "5,5",
+              trackPrice: false,
+            },
+          ],
+        });
+      return id;
+    };
+    const late = await make("En retard", "3.00"),
+      full = await make("À jour", "310.00");
+    const c = await compareEstablishments(C.ctx, { from: "2026-12-01", to: "2026-12-07" }, "2026-12-07");
+    const row = (id: string) => c.rows.find((r) => r.establishmentId === id)!;
+    expect(row(late).figures.foodCost.value).not.toBeNull();
+    expect(row(late)).toMatchObject({ purchasesIncomplete: true, rank: null });
+    expect(row(late).figures.foodCost.warnings[0]).toMatch(/Factures d'achat/);
+    expect(row(full)).toMatchObject({ purchasesIncomplete: false, rank: 1 });
+    expect(c.flags.foodCost.size).toBe(0);
+  });
 });

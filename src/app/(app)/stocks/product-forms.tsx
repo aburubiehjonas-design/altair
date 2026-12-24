@@ -13,6 +13,7 @@ import {
   type ProductState,
 } from "./product-actions";
 import { Alert, Button, Input, Label, Select } from "@/components/ui/primitives";
+import { ProductPicker } from "@/components/purchasing/product-picker";
 import { Stepper } from "@/components/ui/stepper";
 import { ALLERGENS } from "@/lib/recipes/allergens";
 import { useKeptSubmit } from "@/components/ui/kept-submit";
@@ -402,7 +403,7 @@ export function LossForm({
 }) {
   const [s, a, p] = useActionState(sansCoupure(recordLossAction, { uneFois: true }), idle);
   const aSubmit = useKeptSubmit(s, a);
-  const [itemId, setItemId] = useState(defaults.itemId ?? items[0]?.id ?? "");
+  const [itemId, setItemId] = useState(defaults.itemId ?? "");
   const [qty, setQty] = useState("");
   if (useChanged(s) && s.status === "success") {
     setQty("");
@@ -435,13 +436,14 @@ export function LossForm({
         <Label htmlFor="l-item" required>
           Produit
         </Label>
-        <Select id="l-item" name="itemId" value={itemId} onChange={(e) => setItemId(e.target.value)}>
-          {items.map((i) => (
-            <option key={i.id} value={i.id}>
-              {i.name}
-            </option>
-          ))}
-        </Select>
+        <ProductPicker
+          id="l-item"
+          items={items.map((i) => ({ id: i.id, name: i.name }))}
+          value={itemId}
+          onChange={setItemId}
+          initial={defaults.itemId}
+          required
+        />
       </div>
       <div className="grid grid-cols-[1fr_6rem] items-end gap-3">
         <div>

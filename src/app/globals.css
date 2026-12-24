@@ -273,6 +273,8 @@ h1, h2 { font-family: var(--font-display); letter-spacing: -0.018em; text-wrap: 
 :focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; border-radius: 8px; }
 /* Clavier (audit du 23/12/2026) : un champ atteint avec Tab ne reste pas sous une barre collée en haut ou en bas de l'écran. */
 :where(a, button, input, select, textarea, summary) { scroll-margin-block: 5.5rem; }
+/* Texte à lire (pages légales, inscription) : sans chiffres de largeur fixe, qui élargissaient aussi les tirets (« Faites - vous »). */
+.texte-courant { font-feature-settings: "cv11" 1, "ss01" 1; }
 .num { font-variant-numeric: tabular-nums; }
 details > summary { list-style: none; cursor: pointer; }
 details > summary::-webkit-details-marker { display: none; }
@@ -523,6 +525,8 @@ a[data-hors-appli="texte"] { pointer-events: none; color: inherit; text-decorati
 /* Moins de texte au téléphone (audit UX du 19/12/2026, lot 4, D2) : la phrase d'en-tête d'une page tient en deux lignes au
    plus ; le titre et le contenu montent d'un écran. La phrase entière reste lue par les lecteurs d'écran. */
 @media (max-width: 639px) { [data-page-desc] { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; } }
+/* Audit 360° C07-021 : avec de gros caractères, ces explications s'affichent en entier au lieu d'être coupées. */
+@media (max-width: 19.9rem) { [data-page-desc], [data-setting-hint] { display: block; -webkit-line-clamp: none; overflow: visible; } }
 /* Au doigt, partout dans l'application (UX-12/13, audit UX v0.462) : téléphone ET tablette, quelle que soit la largeur
    (iPad paysage compris), chaque bouton, lien-bouton, champ, liste et onglet offre au moins 44 × 44 px ; cases à cocher
    agrandies. Souris inchangée. Une petite pastille garde sa taille et étend sa zone de toucher (data-touch-halo). Une grille volontairement dense s'exclut avec data-dense (ses cellules ouvrent un panneau). */
@@ -671,6 +675,8 @@ main:has([data-subnav-here]) [data-breadcrumbs] { display: none; }
   /* Pastilles et listes déroulantes longues : elles passent à la ligne ou se resserrent au lieu de sortir de la carte. */
   & > :not(thead) > tr > * :is(span, select) {
     max-width: 100%;
+  }
+  & > :not(thead) > tr > * span {
     white-space: normal !important;
   }
   & > :not(thead) > tr > :first-child,

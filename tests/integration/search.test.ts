@@ -75,6 +75,12 @@ afterAll(async () => {
 });
 
 describe("recherche globale", () => {
+  it("un caractère invisible collé dans la recherche ne casse rien", async () => {
+    const r = await globalSearch(A.ctx, "\u0000Mari\u0007nier\u0000", TODAY);
+    expect(r).toMatchObject({ q: "Mari nier", incomplete: false });
+    expect((await globalSearch(A.ctx, "\u0000Marinier", TODAY)).groups.length).toBeGreaterThan(0);
+  });
+
   it("cherche dans toutes les familles accessibles, insensible à la casse", async () => {
     expect(await keys(A.ctx, "MARIN")).toEqual([
       "clients",

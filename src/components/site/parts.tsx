@@ -3,6 +3,7 @@ import { SiteLink as Link } from "@/components/site/link";
 import type { ReactNode } from "react";
 import { ArrowRight } from "lucide-react";
 import type { Shot } from "@/lib/site/catalog";
+import { frNode } from "@/lib/site/typo";
 import { phoneVariant, shotSrcSet } from "@/lib/site/shots";
 
 /** Briques du site public : cadres d'appareils (captures réelles), en-têtes de section, appel final. */
@@ -29,7 +30,7 @@ export function Browser({
         <i />
         <i />
         <i />
-        <span>altair</span>
+        <span>altair.paris</span>
       </div>
       <Img
         src={shot.src}
@@ -116,11 +117,11 @@ export function DeviceTrio({
       <div className="st-stage-inner relative">
         <Browser shot={desktop} eager={eager} priority={priority} />
         {tablet && (
-          <div className="st-float-a absolute -bottom-10 -left-3 hidden w-[36%] sm:block lg:-left-14">
+          <div className="st-float-a absolute -bottom-10 -left-3 hidden w-[36%] sm:block xl:-left-14">
             <Tablet shot={tablet} />
           </div>
         )}
-        <div className="st-float-b absolute -bottom-8 right-1 w-[24%] min-w-[104px] sm:-bottom-14 sm:right-2 sm:w-[19%] lg:-right-8">
+        <div className="st-float-b absolute -bottom-8 right-1 w-[24%] min-w-[104px] sm:-bottom-14 sm:right-2 sm:w-[19%] xl:-right-8">
           <Phone shot={phone} />
         </div>
       </div>
@@ -130,7 +131,7 @@ export function DeviceTrio({
 
 export function Captured() {
   return (
-    <p className="mt-4 text-center text-xs text-muted">
+    <p className="mt-4 px-5 text-center text-xs text-muted">
       Captures réelles de l&apos;application, avec des données de démonstration fictives.
     </p>
   );
@@ -155,11 +156,11 @@ export function SectionHead({
         {eyebrow}
       </p>
       <h2 className="st-h2 mt-4" data-reveal style={{ "--d": "80ms" } as React.CSSProperties}>
-        {title}
+        {frNode(title)}
       </h2>
       {lead && (
         <p className="st-lead mt-5" data-reveal style={{ "--d": "160ms" } as React.CSSProperties}>
-          {lead}
+          {frNode(lead)}
         </p>
       )}
       {children}
@@ -193,10 +194,10 @@ export function PageHero({
           data-reveal
           style={{ "--d": "80ms" } as React.CSSProperties}
         >
-          {title}
+          {frNode(title)}
         </h1>
         <p className="st-lead mx-auto mt-6 max-w-2xl" data-reveal style={{ "--d": "160ms" } as React.CSSProperties}>
-          {lead}
+          {frNode(lead)}
         </p>
         {children && (
           <div

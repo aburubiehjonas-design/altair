@@ -25,6 +25,11 @@ export interface ComparisonRow {
   name: string;
   revenue: Figure;
   figures: Record<ComparisonKpi, Figure>;
+  /**
+   * Factures d'achat sans doute pas toutes arrivées (contre-audit, C03-046) : le ratio matière est trop bas. Il reste affiché,
+   * mais il n'est ni classé ni coloré « meilleur ».
+   */
+  purchasesIncomplete?: boolean;
   /** Inventaires qui encadrent l'écart de stock (null : moins de deux inventaires validés). */
   stockGapPeriod: Period | null;
 }
@@ -34,20 +39,21 @@ const val = (f: Figure | null | undefined) => (f && f.value !== null ? new D(f.v
 
 /**
  * Classement : ratio matière croissant (le plus bas d'abord), puis pertes rapportées au CA, puis écart de stock (valeur
- * absolue), puis nom. Un établissement sans ratio matière connu passe après ceux qui en ont un : il n'est ni premier ni dernier.
+ * absolue), puis nom. Un établissement sans ratio matière connu, ou aux factures sans doute incomplètes, passe après ceux qui en ont un : il n'est ni premier ni dernier.
  */
 export function rankEstablishments<T extends ComparisonRow>(rows: readonly T[]): (T & { rank: number | null })[] {
   const cmp = (a: D | null, b: D | null) =>
     a === null && b === null ? 0 : a === null ? 1 : b === null ? -1 : a.comparedTo(b);
+  const food = (r: T) => (r.purchasesIncomplete ? null : val(r.figures.foodCost));
   const sorted = [...rows].sort(
     (x, y) =>
-      cmp(val(x.figures.foodCost), val(y.figures.foodCost)) ||
+      cmp(food(x), food(y)) ||
       cmp(val(x.figures.lossRate), val(y.figures.lossRate)) ||
       cmp(val(x.figures.stockGap)?.abs() ?? null, val(y.figures.stockGap)?.abs() ?? null) ||
       x.name.localeCompare(y.name, "fr"),
   );
   let n = 0;
-  return sorted.map((r) => ({ ...r, rank: val(r.figures.foodCost) === null ? null : ++n }));
+  return sorted.map((r) => ({ ...r, rank: food(r) === null ? null : ++n }));
 }
 
 /** Montants qui dépendent de la taille du restaurant : affichés, jamais colorés « meilleur » ou « moins bon ». */
@@ -64,7 +70,8 @@ export function comparisonFlags(rows: readonly ComparisonRow[]): Record<Comparis
       continue;
     }
     // L'écart de stock se compare en valeur absolue : un écart négatif (moins consommé qu'attendu) n'est pas « meilleur ».
-    const entries = rows.map((r) => {
+    const known = k.key === "foodCost" ? rows.filter((r) => !r.purchasesIncomplete) : rows;
+    const entries = known.map((r) => {
       const f = r.figures[k.key];
       return {
         id: r.establishmentId,
@@ -117,6 +124,8 @@ export interface DigestEstablishment {
   purchases: Figure;
   previousPurchases: Figure;
   foodCost: Figure | null;
+  /** Factures sans doute pas toutes arrivées : l'e-mail le dit à côté du ratio matière. */
+  purchasesIncomplete?: boolean;
   losses: Figure | null;
   stockGap: Figure | null;
   stockGapPeriod: Period | null;
@@ -165,7 +174,9 @@ export function weeklyDigestText(d: DigestInput, firstName: string): { subject: 
   for (const e of d.establishments) {
     lines.push(`- ${e.name} : ${figureText(e.purchases)} HT${weekChange(e.purchases, e.previousPurchases)}`);
     const extra = [
-      e.foodCost ? `ratio matière ${figureText(e.foodCost)}` : null,
+      e.foodCost
+        ? `ratio matière ${figureText(e.foodCost)}${e.purchasesIncomplete ? " (factures sans doute incomplètes)" : ""}`
+        : null,
       e.losses ? `pertes déclarées ${figureText(e.losses)}` : null,
       e.stockGap
         ? `écart de stock inexpliqué ${figureText(e.stockGap)}${e.stockGapPeriod && e.stockGap.value !== null ? ` (inventaires du ${day(e.stockGapPeriod.from)} au ${day(e.stockGapPeriod.to)})` : ""}`

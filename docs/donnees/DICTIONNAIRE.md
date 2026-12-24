@@ -5,14 +5,14 @@ Fichier généré par `pnpm db:dictionnaire` (scripts/dictionnaire-donnees.ts) d
 `src/lib/db/schema/`. Colonnes « personnel » et « secret » : même classement qu'Admin ALTAIR › Base de données
 (jamais affichées en clair).
 
-319 tables, 4238 colonnes, 1434 clés étrangères, 1514 index, 589 contrôles, 141 déclencheurs.
+321 tables, 4269 colonnes, 1445 clés étrangères, 1525 index, 590 contrôles, 141 déclencheurs.
 
 | Domaine | Tables | Schéma des relations |
 |---|---|---|
 | [Comptes et sécurité](#securite) | 21 | [erd/securite.mmd](erd/securite.mmd) |
 | [Structure](#structure) | 21 | [erd/structure.mmd](erd/structure.mmd) |
 | [RH et planning](#rh) | 48 | [erd/rh.mmd](erd/rh.mmd) |
-| [HACCP et hygiène](#haccp) | 57 | [erd/haccp.mmd](erd/haccp.mmd) |
+| [HACCP et hygiène](#haccp) | 59 | [erd/haccp.mmd](erd/haccp.mmd) |
 | [Achats et stocks](#achats) | 61 | [erd/achats.mmd](erd/achats.mmd) |
 | [Finance et ventes](#finance) | 35 | [erd/finance.mmd](erd/finance.mmd) |
 | [Clients et marketing](#clients) | 52 | [erd/clients.mmd](erd/clients.mmd) |
@@ -2517,6 +2517,7 @@ Relevés, nettoyage, étiquettes, sondes, contrôles, maintenance.
 
 | Table | Rôle | Colonnes | Isolation |
 |---|---|---|---|
+| [accident_records](#t-accident_records) | Registre des accidents du travail bénins : une ligne par accident, numérotée par restaurant, jamais modifiée (annulée avec un motif). | 19 | RLS par organisation |
 | [alimconfiance_inspections](#t-alimconfiance_inspections) | Contrôles sanitaires officiels publiés par Alim'confiance (ministère de l'Agriculture, Licence Ouverte, v0.764) : relus chaque semaine pour le SIRET de chaque établissement. | 8 | commune |
 | [allergen_pages](#t-allergen_pages) | Page publique des allergènes (v0.172) : une adresse par établissement, imprimée en QR pour les clients ; désactivable. | 9 | RLS par organisation |
 | [checklist_run_photos](#t-checklist_run_photos) | Photo de preuve d'un point de liste de contrôle (v0.127) : jamais modifiée ni supprimée. | 8 | RLS par organisation |
@@ -2567,6 +2568,7 @@ Relevés, nettoyage, étiquettes, sondes, contrôles, maintenance.
 | [reception_controls](#t-reception_controls) | Contrôles à réception des livraisons : température du camion et des produits, DLC, emballage, décision. | 23 | RLS par organisation |
 | [register_entries](#t-register_entries) | Registres de conformité sans papier : EPI remis, exercices d'évacuation incendie, contrôles réglementaires réels, attestations de vigilance des fournisseurs. | 25 | RLS par organisation |
 | [regulatory_obligations](#t-regulatory_obligations) | Référentiel des obligations réglementaires (ADR-092) : donnée de référence GLOBALE de la plateforme, sans organization_id (aucune donnée de client). | 21 | commune |
+| [safety_devices](#t-safety_devices) | Moyens de secours du restaurant (registre de sécurité) : extincteurs, alarme, éclairage de sécurité… Archivés, jamais supprimés. | 10 | RLS par organisation |
 | [task_completions](#t-task_completions) | Tâche faite pour un jour donné : jamais modifiée ni supprimée, annulable avec motif. | 14 | RLS par organisation |
 | [task_definitions](#t-task_definitions) | — | 18 | RLS par organisation |
 | [temperature_readings](#t-temperature_readings) | Relevés de température : jamais modifiés ni supprimés ; une erreur s'annule avec un motif (trace). | 19 | RLS par organisation |
@@ -2574,6 +2576,40 @@ Relevés, nettoyage, étiquettes, sondes, contrôles, maintenance.
 | [thermometer_checks](#t-thermometer_checks) | Vérification d'un thermomètre dans l'eau glacée (v0.399) : valeur lue, écart à 0 °C, conforme si \|écart\| ≤ 1 °C. | 16 | RLS par organisation |
 | [trace_label_photos](#t-trace_label_photos) | Photos d'une étiquette de traçabilité (v0.249) : autant que voulu, ajoutées à tout moment. | 11 | RLS par organisation |
 | [trace_labels](#t-trace_labels) | Traçabilité : photo de l'étiquette d'un produit (lot, DLC, marque) et informations relevées. | 23 | RLS par organisation |
+
+<a id="t-accident_records"></a>
+
+### accident_records
+
+Registre des accidents du travail bénins : une ligne par accident, numérotée par restaurant, jamais modifiée (annulée avec un motif).
+
+| Colonne | Type | Vide permis | Défaut | Classe |
+|---|---|---|---|---|
+| `id` | uuid | non | `gen_random_uuid()` |  |
+| `organization_id` | uuid | non |  |  |
+| `establishment_id` | uuid | non |  |  |
+| `record_no` | integer | non |  |  |
+| `employee_id` | uuid | oui |  |  |
+| `person_name` | text | non |  |  |
+| `occurred_on` | date | non |  |  |
+| `occurred_time` | text | non |  |  |
+| `place` | text | non |  |  |
+| `circumstances` | text | non |  |  |
+| `injury` | text | non |  |  |
+| `care` | text | oui |  |  |
+| `caregiver` | text | oui |  |  |
+| `witness` | text | oui |  |  |
+| `created_by` | uuid | non |  |  |
+| `created_at` | timestamptz | non | `now()` |  |
+| `cancelled_at` | timestamptz | oui |  |  |
+| `cancelled_by` | uuid | oui |  |  |
+| `cancel_reason` | text | oui |  | personnel |
+
+Clés étrangères : `cancelled_by` → users(id), suppression aucune action ; `created_by` → users(id), suppression aucune action ; `employee_id` → employees(id), suppression mise à vide ; `establishment_id` → establishments(id), suppression en cascade ; `organization_id` → organizations(id), suppression en cascade ; `organization_id, employee_id` → employees(organization_id, id), suppression mise à vide ; `organization_id, establishment_id` → establishments(organization_id, id), suppression en cascade.
+
+Index : `accident_records_cancelled_by_fkx` `btree (cancelled_by)` ; `accident_records_created_by_fkx` `btree (created_by)` ; `accident_records_employee_idx` `btree (employee_id)` ; `accident_records_est_idx` `btree (organization_id, establishment_id, occurred_on)` ; `accident_records_no_uq` (unique) `btree (establishment_id, record_no)` ; `accident_records_pkey` (clé primaire) `btree (id)`.
+
+Contrôles : `accident_records_cancel_ck` `CHECK (((cancelled_at IS NULL) OR ((cancelled_by IS NOT NULL) AND (cancel_reason IS NOT NULL))))`.
 
 <a id="t-alimconfiance_inspections"></a>
 
@@ -3068,7 +3104,7 @@ Clés étrangères : `closed_by` → users(id), suppression aucune action ; `cre
 
 Index : `haccp_corrective_actions_closed_by_fkx` `btree (closed_by)` ; `haccp_corrective_actions_created_by_fkx` `btree (created_by)` ; `haccp_corrective_actions_dedup_uq` (unique) `btree (organization_id, dedup_key)` ; `haccp_corrective_actions_establishment_id_fk_idx` `btree (establishment_id)` ; `haccp_corrective_actions_id_org_uq` (unique) `btree (id, organization_id)` ; `haccp_corrective_actions_open_idx` `btree (organization_id, establishment_id, detected_at) WHERE (closed_at IS NULL)` ; `haccp_corrective_actions_pkey` (clé primaire) `btree (id)` ; `haccp_corrective_actions_proposed_by_fkx` `btree (proposed_by)`.
 
-Contrôles : `haccp_corrective_actions_close_ck` `CHECK ((((closed_at IS NULL) = (action_taken IS NULL)) AND ((closed_at IS NULL) = (closed_by IS NULL))))` ; `haccp_corrective_actions_proposal_ck` `CHECK ((((proposed_at IS NULL) = (proposed_action IS NULL)) AND ((proposed_at IS NULL) = (proposed_by IS NULL))))` ; `haccp_corrective_actions_source_ck` `CHECK ((source = ANY (ARRAY['sonde_hors_plage'::text, 'sonde_muette'::text, 'releves_manquants'::text, 'nettoyage_manquant'::text, 'date_limite'::text, 'manuel'::text, 'rappel_produit'::text, 'nuisibles'::text, 'releve_hors_plage'::text, 'thermometre'::text, 'reception'::text, 'laboratoire'::text, 'rappel_fournisseur'::text, 'tiac'::text, 'huile'::text, 'temperature_produit'::text, 'refroidissement'::text])))`.
+Contrôles : `haccp_corrective_actions_close_ck` `CHECK ((((closed_at IS NULL) = (action_taken IS NULL)) AND ((closed_at IS NULL) = (closed_by IS NULL))))` ; `haccp_corrective_actions_proposal_ck` `CHECK ((((proposed_at IS NULL) = (proposed_action IS NULL)) AND ((proposed_at IS NULL) = (proposed_by IS NULL))))` ; `haccp_corrective_actions_source_ck` `CHECK ((source = ANY (ARRAY['sonde_hors_plage'::text, 'sonde_muette'::text, 'releves_manquants'::text, 'nettoyage_manquant'::text, 'date_limite'::text, 'manuel'::text, 'rappel_produit'::text, 'nuisibles'::text, 'releve_hors_plage'::text, 'thermometre'::text, 'reception'::text, 'laboratoire'::text, 'rappel_fournisseur'::text, 'tiac'::text, 'huile'::text, 'temperature_produit'::text, 'refroidissement'::text, 'liste_controle'::text])))`.
 
 Déclencheurs : `haccp_corrective_actions_guard`, `haccp_corrective_actions_no_truncate`.
 
@@ -4122,6 +4158,29 @@ Index : `regulatory_obligations_code_uq` (unique) `btree (code)` ; `regulatory_o
 
 Contrôles : `regulatory_obligations_active_ck` `CHECK (((NOT active) OR ((validation_status = 'validee_par_professionnel'::text) AND (source_status = 'documentee'::text) AND (source_url IS NOT NULL) AND (verified_at IS NOT NULL))))` ; `regulatory_obligations_domain_ck` `CHECK ((domain = ANY (ARRAY['hygiene'::text, 'social'::text, 'securite'::text, 'fiscal'::text, 'affichage'::text, 'licences'::text, 'consommateurs'::text, 'environnement'::text, 'donnees_personnelles'::text])))` ; `regulatory_obligations_hr_ck` `CHECK (((hr_check IS NULL) OR (hr_check = ANY (ARRAY['work_permit'::text, 'medical_visit'::text, 'dpae'::text]))))` ; `regulatory_obligations_source_ck` `CHECK (((source_status = ANY (ARRAY['documentee'::text, 'a_documenter'::text])) AND ((source_status = 'a_documenter'::text) OR (source_reference IS NOT NULL))))` ; `regulatory_obligations_validation_ck` `CHECK (((validation_status = ANY (ARRAY['non_validee'::text, 'validee_par_professionnel'::text])) AND ((validation_status = 'non_validee'::text) OR ((validator_name IS NOT NULL) AND (validator_quality IS NOT NULL) AND (validated_on IS NOT NULL)))))`.
 
+<a id="t-safety_devices"></a>
+
+### safety_devices
+
+Moyens de secours du restaurant (registre de sécurité) : extincteurs, alarme, éclairage de sécurité… Archivés, jamais supprimés.
+
+| Colonne | Type | Vide permis | Défaut | Classe |
+|---|---|---|---|---|
+| `id` | uuid | non | `gen_random_uuid()` |  |
+| `organization_id` | uuid | non |  |  |
+| `establishment_id` | uuid | non |  |  |
+| `kind` | text | non |  |  |
+| `location` | text | non |  |  |
+| `detail` | text | oui |  |  |
+| `installed_on` | date | oui |  |  |
+| `created_by` | uuid | non |  |  |
+| `created_at` | timestamptz | non | `now()` |  |
+| `archived_at` | timestamptz | oui |  |  |
+
+Clés étrangères : `created_by` → users(id), suppression aucune action ; `establishment_id` → establishments(id), suppression en cascade ; `organization_id` → organizations(id), suppression en cascade ; `organization_id, establishment_id` → establishments(organization_id, id), suppression en cascade.
+
+Index : `safety_devices_created_by_fkx` `btree (created_by)` ; `safety_devices_est_idx` `btree (organization_id, establishment_id, kind)` ; `safety_devices_establishment_fkx` `btree (establishment_id)` ; `safety_devices_pkey` (clé primaire) `btree (id)`.
+
 <a id="t-task_completions"></a>
 
 ### task_completions
@@ -4214,7 +4273,7 @@ Relevés de température : jamais modifiés ni supprimés ; une erreur s'annule 
 
 Clés étrangères : `cancelled_by` → users(id), suppression aucune action ; `equipment_id` → equipment(id), suppression refusée ; `establishment_id` → establishments(id), suppression refusée ; `organization_id` → organizations(id), suppression en cascade ; `organization_id, equipment_id` → equipment(organization_id, id), suppression aucune action ; `organization_id, establishment_id` → establishments(organization_id, id), suppression aucune action ; `organization_id, sensor_id` → temperature_sensors(organization_id, id), suppression aucune action ; `recorded_by` → users(id), suppression aucune action ; `sensor_id` → temperature_sensors(id), suppression refusée.
 
-Index : `temperature_readings_cancelled_by_fkx` `btree (cancelled_by)` ; `temperature_readings_client_ref_uq` (unique) `btree (organization_id, client_ref) WHERE (client_ref IS NOT NULL)` ; `temperature_readings_eq_idx` `btree (equipment_id, read_at)` ; `temperature_readings_est_idx` `btree (organization_id, establishment_id, read_at)` ; `temperature_readings_establishment_id_fk_idx` `btree (establishment_id)` ; `temperature_readings_pkey` (clé primaire) `btree (id)` ; `temperature_readings_recorded_by_fkx` `btree (recorded_by)` ; `temperature_readings_sensor_idx` `btree (sensor_id, read_at)`.
+Index : `temperature_readings_cancelled_by_fkx` `btree (cancelled_by)` ; `temperature_readings_client_ref_uq` (unique) `btree (organization_id, client_ref) WHERE (client_ref IS NOT NULL)` ; `temperature_readings_eq_idx` `btree (equipment_id, read_at)` ; `temperature_readings_est_idx` `btree (organization_id, establishment_id, read_at)` ; `temperature_readings_establishment_id_fk_idx` `btree (establishment_id)` ; `temperature_readings_hors_plage_idx` `btree (equipment_id, read_at) WHERE ((NOT conform) AND (sensor_id IS NULL) AND (cancelled_at IS NULL))` ; `temperature_readings_pkey` (clé primaire) `btree (id)` ; `temperature_readings_recorded_by_fkx` `btree (recorded_by)` ; `temperature_readings_sensor_idx` `btree (sensor_id, read_at)`.
 
 Contrôles : `temperature_readings_action_ck` `CHECK ((conform OR (corrective_action IS NOT NULL) OR (sensor_id IS NOT NULL)))` ; `temperature_readings_author_ck` `CHECK (((recorded_by IS NOT NULL) OR (sensor_id IS NOT NULL)))`.
 
@@ -8723,7 +8782,7 @@ Mail, automatisations, intelligence, intégrations, documents.
 | [automation_runs](#t-automation_runs) | Journal des déclenchements : une situation n'est signalée qu'une fois par jour, par règle et par personne. | 10 | RLS par organisation |
 | [automation_settings](#t-automation_settings) | Arrêt d'urgence : tant qu'il est actif, aucune règle ne tourne. | 5 | RLS par organisation |
 | [business_document_versions](#t-business_document_versions) | Fichiers remplacés d'un document (lot 12) : le fichier en cours reste sur business_documents ; chaque remplacement y range l'ancien. | 12 | RLS par organisation |
-| [business_documents](#t-business_documents) | Documents de l'établissement et leurs échéances (lot 8, étape 2) : assurances, bail, licences, contrôles, contrats. | 26 | RLS par organisation |
+| [business_documents](#t-business_documents) | Documents de l'établissement et leurs échéances (lot 8, étape 2) : assurances, bail, licences, contrôles, contrats. | 28 | RLS par organisation |
 | [directory_contacts](#t-directory_contacts) | Annuaire de l'établissement (Administratif, v0.801) : prestataires et numéros utiles. | 18 | RLS par organisation |
 | [email_attachments](#t-email_attachments) | Pièces jointes de la file d'e-mails (PDF seulement, 5 Mo au plus) : contenu vidé après l'envoi (purgeSentAttachments). | 7 | RLS par organisation |
 | [email_outbox](#t-email_outbox) | E-mails à envoyer (notifications, invitations, signatures) : file d'attente et historique. | 17 | RLS par organisation |
@@ -9019,6 +9078,8 @@ Documents de l'établissement et leurs échéances (lot 8, étape 2) : assurance
 | `sensitivity` | text | non | `'normal'::text` |  |
 | `duplicate_of_id` | uuid | oui |  |  |
 | `checklist_code` | text | oui |  |  |
+| `content_text` | text | oui |  | personnel |
+| `content_version` | integer | oui |  |  |
 
 Clés étrangères : `created_by` → users(id), suppression aucune action ; `duplicate_of_id` → business_documents(id), suppression mise à vide ; `establishment_id` → establishments(id), suppression refusée ; `organization_id` → organizations(id), suppression en cascade ; `organization_id, duplicate_of_id` → business_documents(organization_id, id), suppression mise à vide ; `organization_id, establishment_id` → establishments(organization_id, id), suppression aucune action ; `organization_id, replaced_by_id` → business_documents(organization_id, id), suppression mise à vide ; `replaced_by_id` → business_documents(id), suppression mise à vide.
 

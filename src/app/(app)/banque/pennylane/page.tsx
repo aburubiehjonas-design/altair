@@ -1,3 +1,5 @@
+import { InvoiceLink } from "@/components/purchasing/invoice-link";
+import { isCentralPurchasing } from "@/lib/purchasing/central";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
@@ -62,6 +64,7 @@ export default async function PennylanePage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const s = await requirePage("bank.view");
+  const central = isCentralPurchasing(s.user);
   const sp = await searchParams;
   const scope = await loadScope(s.ctx, sp, { allowAll: false });
   const est = scope.establishments.find((e) => e.id === scope.selection) ?? scope.establishments[0];
@@ -323,9 +326,9 @@ export default async function PennylanePage({
                       <>
                         {" "}
                         · ALTAIR :{" "}
-                        <Link href={`/achats/factures/${r.altair.id}`} className="text-accent hover:underline">
+                        <InvoiceLink id={r.altair.id} central={central}>
                           {r.altair.supplier} n° {r.altair.number}
-                        </Link>
+                        </InvoiceLink>
                         {r.cmp === "amount_differs" ? ` (${eur(r.altair.ttc)})` : ""}
                       </>
                     ) : (
@@ -346,6 +349,14 @@ export default async function PennylanePage({
                 )}
               </li>
             ))}
+            {o.supplierRows.length > 100 && (
+              <li className="py-2 text-xs text-muted">
+                Les 100 plus récentes sont affichées, sur {o.supplierRows.length}.{" "}
+                <Link href="/finance/factures" className="font-medium text-accent hover:underline">
+                  Voir toutes les factures
+                </Link>
+              </li>
+            )}
           </ul>
         </Card>
       )}
@@ -358,12 +369,17 @@ export default async function PennylanePage({
             {o.notInPennylane.slice(0, 50).map((a) => (
               <li key={a.id} className="flex items-center gap-2 py-2">
                 <span className="w-20 shrink-0 text-xs text-muted">{d(a.date)}</span>
-                <Link href={`/achats/factures/${a.id}`} className="min-w-0 flex-1 truncate hover:text-accent">
+                <InvoiceLink id={a.id} central={central} className="min-w-0 flex-1 truncate">
                   {a.supplier} n° {a.number}
-                </Link>
+                </InvoiceLink>
                 <span className="num font-medium">{eur(a.ttc)}</span>
               </li>
             ))}
+            {o.notInPennylane.length > 50 && (
+              <li className="py-2 text-xs text-muted">
+                Les 50 plus récentes sont affichées ; il en reste {o.notInPennylane.length - 50}.
+              </li>
+            )}
           </ul>
         </Card>
       )}

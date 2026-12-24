@@ -3,7 +3,7 @@ import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import { ZodError } from "zod";
 import { requirePage } from "@/lib/auth/session";
-import { PermissionDeniedError } from "@/lib/auth/permissions";
+import { PermissionDeniedError, hasPermission } from "@/lib/auth/permissions";
 import { GoogleError } from "@/lib/google/business";
 import { publicOrigin } from "@/lib/http/public-origin";
 import { getOnlineSettings, saveOnlineSettings } from "@/lib/services/reservations/online-booking";
@@ -45,7 +45,8 @@ export async function openPageAction(_p: FormState, f: FormData): Promise<FormSt
       leadMinutes: String(cur.leadMinutes),
       days: String(cur.days),
       message: cur.message,
-      groups: cur.groups,
+      // Case montrée à ceux qui peuvent traiter ces demandes (page Groupes) ; sinon le réglage ne bouge pas.
+      groups: hasPermission(s.ctx, "quotes.manage") ? str(f, "groups") === "1" : cur.groups,
     });
   } catch (e) {
     return fail(e);

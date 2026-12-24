@@ -1,0 +1,42 @@
+/** Registre de sécurité (audit 360°, chantier 06) : règles pures, sans base de données. */
+import { TOPICS } from "./registers";
+
+export const DEVICE_KINDS = [
+  { code: "extincteur", label: "Extincteur", topic: "extincteurs" },
+  { code: "couverture", label: "Couverture anti-feu", topic: null },
+  { code: "alarme", label: "Alarme incendie", topic: "alarme" },
+  { code: "eclairage", label: "Éclairage de sécurité", topic: "eclairage_securite" },
+  { code: "desenfumage", label: "Désenfumage", topic: "alarme" },
+  { code: "coupure", label: "Coupure gaz ou électricité", topic: null },
+  { code: "secours", label: "Trousse de secours", topic: null },
+  { code: "defibrillateur", label: "Défibrillateur", topic: null },
+  { code: "autre", label: "Autre moyen de secours", topic: null },
+] as const;
+export type DeviceKind = (typeof DEVICE_KINDS)[number]["code"];
+export const deviceLabel = (c: string) => DEVICE_KINDS.find((k) => k.code === c)?.label ?? c;
+
+/** Contrôles du registre de sécurité : la dératisation et les analyses sont tenues dans HACCP. */
+const HACCP_TOPICS = ["deratisation", "analyses"];
+export const SAFETY_TOPICS = TOPICS.controle.filter((t) => !HACCP_TOPICS.includes(t.code));
+export const isSafetyTopic = (code: string) => SAFETY_TOPICS.some((t) => t.code === code);
+
+export const RESULTS = [
+  { code: "conforme", label: "Conforme" },
+  { code: "reserves", label: "Avec réserves" },
+  { code: "non_conforme", label: "Non conforme" },
+] as const;
+/** Un contrôle non conforme, ou avec des réserves, reste à reprendre jusqu'à la prochaine ligne « Conforme » du même type. */
+export const toRework = (result: string | null | undefined): result is "reserves" | "non_conforme" =>
+  result === "reserves" || result === "non_conforme";
+/** Contrôles attendus parce qu'un moyen de secours les demande (éclairage de sécurité, alarme, extincteurs). */
+export const topicsOfDevices = (kinds: readonly string[]) => [
+  ...new Set(DEVICE_KINDS.flatMap((k) => (k.topic && kinds.includes(k.code) ? [k.topic as string] : []))),
+];
+export const resultLabel = (c: string | null) => RESULTS.find((r) => r.code === c)?.label ?? null;
+
+/**
+ * Accidents bénins : conditions et contenu relus le 23/12/2026 dans le dossier « Registre des accidents du travail bénins »
+ * de l'INRS. Le registre ne remplace jamais la déclaration quand il y a un arrêt ou des soins remboursables.
+ */
+export const ACCIDENT_NOTE =
+  "Seulement pour un accident sans arrêt de travail ni soins remboursés. Sinon, déclarez-le sous 48 heures sur net-entreprises.fr. Le registre se garde 5 ans. Ce modèle est à faire valider par un professionnel.";

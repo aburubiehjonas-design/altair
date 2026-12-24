@@ -42,4 +42,10 @@ export const sealedText = customType<{ data: string; driverData: string }>({
 });
 
 /** Colonnes scellées par `sealedText` (rotation des clés et rattrapage des valeurs en clair). */
-export const SEALED_TEXT_COLUMNS = [{ table: "customers", column: "allergies" }] as const;
+export const SEALED_TEXT_COLUMNS = [
+  { table: "customers", column: "allergies" },
+  { table: "accident_records", column: "person_name" },
+  { table: "accident_records", column: "circumstances" },
+  { table: "accident_records", column: "injury" },
+  { table: "accident_records", column: "care" },
+] as const;

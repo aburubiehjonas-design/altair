@@ -246,6 +246,8 @@ export function administratifEntries(): NavEntry[] {
     { href: "/administratif/controles", label: "Contrôles", icon: "ShieldCheck", also: [] },
     { href: "/administratif/documents", label: "Documents", icon: "FolderOpen", also: [] },
     { href: "/administratif/affichage", label: "Affichage obligatoire", icon: "ClipboardCheck", also: [] },
+    { href: "/administratif/securite", label: "Registre de sécurité", icon: "Flame", also: [] },
+    { href: "/administratif/pannes", label: "Pannes et entretien", icon: "Wrench", also: ["/maintenance"] },
     { href: "/administratif/annuaire", label: "Annuaire", icon: "BookUser", also: [] },
     { href: "/administratif/postes", label: "Fiches de poste", icon: "IdCard", also: [] },
     { href: "/administratif/ventes", label: "Étapes de vente", icon: "ListChecks", also: [] },
@@ -400,7 +402,7 @@ export function purchasingEntries(modules: readonly string[], central = true, ma
         ]
       : []),
     // Tableau de bord des achats (lot Achats 1, v0.407) : semaine, mois, N-1, fournisseurs, familles, top 10.
-    e("Achats", "/achats/tableau-de-bord", "Tableau de bord", "LayoutDashboard"),
+    e("Achats", "/achats/tableau-de-bord", "Tableau de bord", "LayoutDashboard", ["/achats/budgets"]),
     e("Achats", "/achats/commandes", "Commandes", "Receipt", ["/achats/commandes-groupees"]),
     // Contrôle commande ↔ bon de livraison ↔ facture Pennylane (lot Achats 3, v0.392).
     e("Achats", "/achats/controle", "Contrôle des commandes", "ShieldCheck"),

@@ -9,6 +9,7 @@
  * textes officiels ni l'avis d'un professionnel, et le disent.
  */
 import type { ModuleSlug } from "./catalog";
+import { frDeep } from "./typo";
 
 export interface ConseilSource {
   label: string;
@@ -39,7 +40,7 @@ export interface Conseil {
   checkedOn: string;
 }
 
-export const CONSEILS: Conseil[] = [
+export const CONSEILS: Conseil[] = frDeep<Conseil[]>([
   {
     slug: "temperatures-conservation-restaurant",
     label: "Températures de conservation en restaurant",
@@ -565,7 +566,7 @@ export const CONSEILS: Conseil[] = [
     ],
     checkedOn: "2026-12-21",
   },
-];
+]);
 
 export const conseilBySlug = (slug: string) => CONSEILS.find((c) => c.slug === slug);
 export const conseilPath = (slug: string) => `/decouvrir/conseils/${slug}`;

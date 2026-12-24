@@ -580,4 +580,42 @@ describe("versions partielles des paramètres, heures entre établissements, K-1
       expect(new D(onlyA[k].value!).plus(onlyB[k].value!).toFixed(2)).toBe(r[k].value);
     }
   });
+
+  it("C19-021 : 40 h dans deux établissements de la même société = mêmes heures supplémentaires que la feuille de paie", async () => {
+    const lou = (
+      await createEmployee(A.ctx, {
+        establishmentId: estB,
+        team: "Salle",
+        firstName: "Lou",
+        birthName: "Fictif",
+        contract: {
+          kind: "cdi",
+          startDate: "2026-01-01",
+          position: "Serveur",
+          weeklyHours: "35",
+          hourlyRateGross: "15",
+        },
+      })
+    ).id;
+    // Du lundi 5 au vendredi 9 octobre, 8 h par jour : trois jours à la Brasserie, deux au Bistrot.
+    for (const [k, day] of ["05", "06", "07", "08", "09"].entries()) {
+      const s = await createShift(A.ctx, {
+        establishmentId: k < 3 ? estA : estB,
+        employeeId: lou,
+        date: `2026-10-${day}`,
+        startTime: "10:00",
+        endTime: "18:00",
+      });
+      await validateShift(A.ctx, s.id, {});
+    }
+    const oct = { from: "2026-10-01", to: "2026-10-31" };
+    const group = await getOperatingResult(A.ctx, [estA, estB], oct);
+    const onlyA = await getOperatingResult(A.ctx, [estA], oct),
+      onlyB = await getOperatingResult(A.ctx, [estB], oct);
+    const slip = (await payrollMonth(A.ctx, estB, "2026-10")).rows.find((r) => r.employee.id === lou)!;
+    expect(onlyB.payrollMethod.detail[0]!.overtime).toMatchObject({ ot10: 240, ot20: 60, ot50: 0 });
+    expect(onlyB.payrollMethod.detail[0]!.overtime).toMatchObject({ ot10: slip.split.ot10, ot20: slip.split.ot20 });
+    expect(onlyA.payrollMethod.detail[0]!.overtime).toMatchObject({ ot10: 0, ot20: 0 });
+    expect(new D(onlyA.payrollGross.value!).plus(onlyB.payrollGross.value!).toFixed(2)).toBe(group.payrollGross.value);
+  });
 });

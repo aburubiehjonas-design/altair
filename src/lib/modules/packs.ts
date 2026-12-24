@@ -288,6 +288,11 @@ const ALWAYS_OPEN = [
   "/acces-refuse",
   "/fichiers",
   "/media",
+  // Pannes : suivies dans Administratif › Pannes et entretien depuis l'audit 360° (chantier 06), pour toutes les offres.
+  "/maintenance/panne",
+  "/maintenance/pannes",
+  "/maintenance/photo",
+  "/maintenance/document",
 ];
 
 /**

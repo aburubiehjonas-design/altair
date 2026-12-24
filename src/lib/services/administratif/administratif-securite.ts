@@ -1,0 +1,235 @@
+/**
+ * Rappels de sécurité (audit 360°, chantier 06) : contrôle de sécurité dont le dernier rapport a plus d'un an, document unique
+ * (DUERP) à relire, action de prévention dépassée. Une seule liste, lue par l'accueil « À faire » et par la cloche. Un contrôle
+ * jamais déposé n'est pas rappelé : la page Contrôles le montre déjà.
+ */
+import { and, eq, gt, isNotNull, isNull, or, sql } from "drizzle-orm";
+import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
+import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
+import { PIECES } from "@/lib/administratif/catalogue";
+import { SERIES_PREFIX } from "@/lib/business-docs/checklist";
+import { canReadSensitivity } from "@/lib/business-docs/rules";
+import { viewOf } from "@/lib/modules/packs";
+import { pluriel } from "@/lib/format/pluriel";
+import type { TodoTask } from "@/lib/home/todo";
+import { requireEstablishment } from "@/lib/services/core/scope";
+import { dispatchNotification, membersWith } from "@/lib/services/core/notification-center";
+import { duerpReminders } from "@/lib/services/compliance/compliance-duerp";
+import { registerOverdue } from "./administratif-registre";
+import { todayParis } from "@/lib/web/scope";
+import { documentVerdict, loadDocs, type AdminDoc } from "./administratif-board";
+
+export interface SafetyReminder {
+  key: string;
+  label: string;
+  detail: string;
+  late: boolean;
+  date: string | null;
+  href: string;
+  action: string;
+}
+
+const fr = (iso: string) => iso.split("-").reverse().join("/");
+const slotOf = (code: string | null) =>
+  code?.startsWith(SERIES_PREFIX) ? code.slice(SERIES_PREFIX.length) : (code ?? "");
+
+/**
+ * Contrôles de sécurité à refaire (fonction pure) : dernier rapport de plus d'un an et aucune date d'expiration saisie.
+ * Un document qui porte une date d'expiration est rappelé par l'étape « échéances » du module Administratif, pas ici.
+ */
+export function oldControls(docs: readonly AdminDoc[], establishmentId: string, today: string): SafetyReminder[] {
+  const out: SafetyReminder[] = [];
+  for (const def of PIECES) {
+    if (!def.recurring) continue;
+    const mine = docs.filter((d) => def.slots.includes(slotOf(d.checklistCode)));
+    if (!mine.length || mine.some((d) => d.expiresOn)) continue;
+    const verdict = documentVerdict(def, mine, today);
+    if (verdict.state !== "verifier" || !mine.some((d) => d.fileName)) continue;
+    out.push({
+      key: `controle-${def.code}`,
+      label: `${def.label} : contrôle à refaire`,
+      detail: verdict.detail,
+      late: false,
+      date: null,
+      href: `/administratif/documents?e=${establishmentId}&piece=${def.code}#deposer`,
+      action: "Déposer",
+    });
+  }
+  return out;
+}
+
+async function remindersOf(
+  organizationId: string,
+  establishmentId: string,
+  today: string,
+  o: { rh: boolean; readable: (d: AdminDoc) => boolean },
+  dbx: DB,
+): Promise<SafetyReminder[]> {
+  const [docs, register, duerp] = await Promise.all([
+    loadDocs({ organizationId }, establishmentId, dbx),
+    registerOverdue(organizationId, establishmentId, today, dbx),
+    o.rh ? duerpReminders(organizationId, establishmentId, today, dbx) : null,
+  ]);
+  const out = oldControls(docs.filter(o.readable), establishmentId, today);
+  for (const x of register)
+    out.push({
+      key: `registre-${x.topic}`,
+      label: x.dueOn
+        ? `${x.label} : à refaire`
+        : `${x.label} : ${x.rework === "non_conforme" ? "non conforme, à reprendre" : "réserves à lever"}`,
+      detail: x.dueOn ? `prévu le ${fr(x.dueOn)}` : `contrôle du ${fr(x.performedOn)}`,
+      late: !!x.dueOn || x.rework === "non_conforme",
+      date: x.dueOn,
+      href: `/administratif/securite?e=${establishmentId}`,
+      action: "Noter",
+    });
+  const href = `/rh/duerp?e=${establishmentId}`;
+  if (duerp?.late.length)
+    out.push({
+      key: "duerp-actions",
+      label:
+        duerp.late.length > 1
+          ? `${duerp.late.length} actions de prévention en retard`
+          : "Action de prévention en retard",
+      detail: duerp.late
+        .slice(0, 2)
+        .map((x) => x.action)
+        .join(", ")
+        .slice(0, 140),
+      late: true,
+      date: duerp.late[0]!.due,
+      href,
+      action: "Voir",
+    });
+  if (duerp?.old)
+    out.push({
+      key: "duerp-relire",
+      label: "Document unique (DUERP) à relire",
+      detail: `dernière version du ${duerp.publishedOn!.split("-").reverse().join("/")}`,
+      late: false,
+      date: null,
+      href,
+      action: "Relire",
+    });
+  return out;
+}
+
+/** Rappels d'un établissement pour la personne connectée, sous forme de tâches de l'accueil (au plus 3 lignes puis un total). */
+export async function safetyTodos(
+  ctx: AccessContext,
+  establishment: { id: string; name: string },
+  o: { rh: boolean; multi: boolean; today: string },
+  dbx: DB = defaultDb,
+): Promise<TodoTask[]> {
+  assertPermission(ctx, "compliance.view");
+  await requireEstablishment(ctx, establishment.id, dbx);
+  const list = await remindersOf(
+    ctx.organizationId,
+    establishment.id,
+    o.today,
+    {
+      rh: o.rh && hasPermission(ctx, "compliance.manage"),
+      readable: (d) => hasPermission(ctx, "documents.manage") && canReadSensitivity(ctx, d.sensitivity),
+    },
+    dbx,
+  );
+  const task = (r: SafetyReminder): TodoTask => ({
+    key: `securite-${r.key}-${establishment.id}`,
+    module: "administratif",
+    level: r.late ? "urgent" : "semaine",
+    title: r.label,
+    detail: o.multi ? `${r.detail} · ${establishment.name}` : r.detail,
+    date: r.date,
+    amount: null,
+    minutes: 10,
+    href: r.href,
+    action: r.action,
+    ...(o.multi ? { place: establishment.name } : {}),
+  });
+  if (list.length <= 4) return list.map(task);
+  const rest = list.slice(3);
+  return [
+    ...list.slice(0, 3).map(task),
+    task({
+      key: "autres",
+      label: `${rest.length} autres points de sécurité à voir`,
+      detail: rest
+        .slice(0, 3)
+        .map((r) => r.label)
+        .join(", "),
+      late: rest.some((r) => r.late),
+      date: null,
+      href: `/administratif/controles/securite?e=${establishment.id}`,
+      action: "Voir",
+    }),
+  ];
+}
+
+const REMIND_EVERY_DAYS = 7;
+
+/**
+ * Planificateur : une notification par établissement et par semaine au plus, entre 9 h et 20 h. Un document
+ * « restreint » n'est jamais nommé dans la cloche.
+ */
+export async function runSafetyReminders(now: Date, hour: number, dbx: DB = defaultDb): Promise<number> {
+  if (hour < 9 || hour >= 20) return 0;
+  const today = todayParis(now);
+  const B = schema.businessDocuments,
+    R = schema.duerpRisks,
+    V = schema.duerpVersions,
+    G = schema.registerEntries,
+    E = schema.establishments,
+    D = schema.notificationDeliveries;
+  const has = (q: ReturnType<typeof sql>) => sql`exists (${q})`;
+  const ests = await dbx
+    .select({ id: E.id, org: E.organizationId, name: E.name, modulePacks: schema.organizations.modulePacks })
+    .from(E)
+    .innerJoin(schema.organizations, eq(schema.organizations.id, E.organizationId))
+    .where(
+      or(
+        has(sql`select 1 from ${B} where ${and(eq(B.establishmentId, E.id), isNull(B.archivedAt))}`),
+        has(
+          sql`select 1 from ${R} where ${and(eq(R.establishmentId, E.id), isNull(R.archivedAt), isNotNull(R.actionDue))}`,
+        ),
+        has(sql`select 1 from ${V} where ${eq(V.establishmentId, E.id)}`),
+        has(sql`select 1 from ${G} where ${and(eq(G.establishmentId, E.id), isNull(G.cancelledAt))}`),
+      ),
+    );
+  let sent = 0;
+  for (const e of ests) {
+    const title = `${e.name} : sécurité à mettre à jour`.slice(0, 200);
+    const [recent] = await dbx
+      .select({ id: D.id })
+      .from(D)
+      .where(
+        and(
+          eq(D.organizationId, e.org),
+          eq(D.category, "securite_restaurant"),
+          eq(D.title, title),
+          gt(D.createdAt, new Date(now.getTime() - REMIND_EVERY_DAYS * 86_400_000)),
+        ),
+      )
+      .limit(1);
+    if (recent) continue;
+    const list = await remindersOf(
+      e.org,
+      e.id,
+      today,
+      { rh: viewOf(e).packs.includes("rh"), readable: (d) => d.sensitivity !== "restreint" },
+      dbx,
+    );
+    if (!list.length) continue;
+    const who = await membersWith(dbx, e.org, "documents.manage", e.id);
+    if (!who.length) continue;
+    const shown = list.slice(0, 4).map((r) => `${r.label} (${r.detail.charAt(0).toLowerCase()}${r.detail.slice(1)})`);
+    await dispatchNotification(dbx, e.org, who, {
+      category: "securite_restaurant",
+      kind: "securite_a_jour",
+      title,
+      body: `${shown.join(", ")}${list.length > 4 ? ` et ${pluriel(list.length - 4, "autre")}` : ""}.`,
+      href: list.length === 1 ? list[0]!.href : `/administratif/controles/securite?e=${e.id}`,
+    });
+    sent++;
+  }
+  return sent;
+}

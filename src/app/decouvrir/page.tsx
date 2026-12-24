@@ -7,9 +7,9 @@ import { storesSentence } from "@/lib/site/stores";
 import { ModuleExplorer, RoleExplorer } from "@/components/site/explorers";
 import { explorerModules, roleModules } from "@/lib/site/explorer-data";
 import { SiteIcon } from "@/components/site/icons";
-import { Captured, DeviceTrio, FinalCta, SectionHead, delay } from "@/components/site/parts";
+import { AdaptiveShot, Captured, DeviceTrio, FinalCta, SectionHead, delay } from "@/components/site/parts";
 import { ControlCenter, EcosystemOrbit, FaqList } from "@/components/site/scenes";
-import { COMING_SOON, FAQ, MODULES, SECURITY } from "@/lib/site/catalog";
+import { COMING_SOON, HOME_FAQ, IALTAIR, MODULES, SECURITY } from "@/lib/site/catalog";
 import { siteSignupOpen } from "@/lib/site/signup";
 
 export const metadata: Metadata = sitePageMeta({
@@ -49,8 +49,8 @@ export default async function SiteHome() {
             <span className="st-grad">Zéro papier.</span>
           </h1>
           <p className="st-lead mx-auto mt-7 max-w-2xl">
-            Découvrez ALTAIR, l&apos;écosystème qui réunit l&apos;hygiène, les équipes, les achats, la communication et
-            les finances de vos établissements dans une seule plateforme, pour tous les restaurants.
+            Découvrez ALTAIR, l&apos;écosystème qui réunit l&apos;hygiène, les équipes, les achats, les papiers, la
+            communication et les finances de vos établissements dans une seule plateforme, pour tous les restaurants.
           </p>
           <div className="mt-9 flex flex-wrap items-center justify-center gap-3">
             <Link href={start.href} className="st-btn st-btn-red">
@@ -201,7 +201,31 @@ export default async function SiteHome() {
         </div>
       </section>
 
-      {/* 8. Groupes */}
+      {/* 8. IA.LTAIR (v0.948) : la question et sa vraie réponse, capturées dans l'application. */}
+      <section className="st-wrap py-16 sm:py-20" data-home-ialtair>
+        <SectionHead
+          eyebrow="IA.LTAIR"
+          title="Posez la question. Lisez la réponse."
+          lead="Écrivez comme vous parlez. ALTAIR calcule la réponse avec vos données et montre d'où vient chaque chiffre."
+        />
+        <ul className="mx-auto mt-8 flex max-w-4xl flex-wrap justify-center gap-2.5" data-reveal>
+          {IALTAIR.questions.map((q) => (
+            <li key={q} className="rounded-full border border-border bg-surface px-4 py-2 text-sm font-medium">
+              «&nbsp;{q}&nbsp;»
+            </li>
+          ))}
+        </ul>
+        <div className="mx-auto mt-10 max-w-5xl" data-reveal>
+          <AdaptiveShot shot={IALTAIR.shot} />
+        </div>
+        <Captured />
+        <p className="mx-auto mt-6 max-w-2xl text-center text-body leading-relaxed text-muted">
+          Vos chiffres ne partent vers aucun service d&apos;intelligence artificielle. IA.LTAIR ne modifie,
+          n&apos;envoie et ne paie jamais rien, et vous dit quand une donnée manque.
+        </p>
+      </section>
+
+      {/* 9. Groupes */}
       <section className="ink st-night py-16 sm:py-20">
         <div aria-hidden className="st-aurora" />
         <div aria-hidden className="st-stars" />
@@ -227,7 +251,7 @@ export default async function SiteHome() {
         </div>
       </section>
 
-      {/* 9. Démonstration. Audit total v0.700 AX-12 (v0.706, accord de Jonas le 21/12 « raccourcir l'accueil du site ») :
+      {/* 10. Démonstration. Audit total v0.700 AX-12 (v0.706, accord de Jonas le 21/12 « raccourcir l'accueil du site ») :
           le bac à sable complet vit sur /decouvrir/demonstration ; l'accueil garde l'invitation et le bouton. */}
       <section className="st-wrap py-16 sm:py-20">
         <SectionHead
@@ -243,7 +267,7 @@ export default async function SiteHome() {
         </div>
       </section>
 
-      {/* 10. Confiance */}
+      {/* 11. Confiance */}
       <section className="border-y border-border bg-bg py-16 sm:py-20">
         <div className="st-wrap">
           <SectionHead
@@ -272,11 +296,11 @@ export default async function SiteHome() {
         </div>
       </section>
 
-      {/* 11. Questions */}
+      {/* 12. Questions */}
       <section className="st-wrap py-16 sm:py-20">
         <SectionHead eyebrow="Questions fréquentes" title="Les questions que l'on nous pose." />
         <div className="mt-10" data-reveal>
-          <FaqList items={FAQ.slice(0, 5)} />
+          <FaqList items={HOME_FAQ} />
         </div>
         <div className="mt-8 flex flex-wrap justify-center gap-x-8 gap-y-3">
           <Link href="/decouvrir/faq" className="st-link">

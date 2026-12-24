@@ -1,3 +1,4 @@
+import { unitCount } from "@/lib/format/quantite";
 import { FormPending } from "@/components/ui/form-pending";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -8,7 +9,7 @@ import { hasPermission } from "@/lib/auth/permissions";
 import { getInventory, lastPricesUnchecked, listItems } from "@/lib/services/purchasing/stock";
 import { stockLevels } from "@/lib/services/purchasing/products";
 import { lateOrders } from "@/lib/services/purchasing/orders";
-import { EXPENSE_CATEGORIES, Money, formatEUR, formatQuantity, formatUnitPrice } from "@/lib/finance";
+import { EXPENSE_CATEGORIES, Money, formatEUR, formatUnitPrice } from "@/lib/finance";
 import { Alert, Badge, Button, Card, CardTitle, EmptyState, PageHeader, tableClass } from "@/components/ui/primitives";
 import { CountForm, type CountRow } from "./count-form";
 import { KeptSendLeft } from "@/components/purchasing/kept-sends";
@@ -225,9 +226,9 @@ export default async function InventoryPage({
                       <thead>
                         <tr>
                           <th>Article</th>
-                          <th>Catégorie</th>
-                          <th className="text-right">Quantité</th>
-                          <th className="text-right">Coût unitaire HT</th>
+                          <th className="max-md:hidden">Catégorie</th>
+                          <th className="text-right max-md:hidden">Quantité</th>
+                          <th className="text-right max-md:hidden">Coût unitaire HT</th>
                           <th className="text-right">Valeur HT</th>
                         </tr>
                       </thead>
@@ -236,24 +237,27 @@ export default async function InventoryPage({
                         .map((g) => (
                           <tbody key={g.code}>
                             <tr className="bg-surface-2">
-                              <th
-                                colSpan={4}
-                                className="text-left text-xs font-semibold uppercase tracking-wider text-accent"
-                              >
+                              <th className="text-left text-xs font-semibold uppercase tracking-wider text-accent">
                                 {g.label}
                               </th>
+                              <th colSpan={3} className="max-md:hidden" aria-hidden />
                               <th className="num text-right text-sm">{formatEUR(g.value)}</th>
                             </tr>
                             {lines
                               .filter((l) => inventoryGroupOf(l.category) === g.code)
                               .map((l) => (
                                 <tr key={l.line.id}>
-                                  <td>{l.name}</td>
-                                  <td className="text-xs text-muted">{catLabel(l.category)}</td>
-                                  <td className="num text-right">
-                                    {formatQuantity(l.line.quantity)} {l.unit}
+                                  <td>
+                                    {l.name}
+                                    <span className="num block text-xs text-muted md:hidden">
+                                      {unitCount(l.line.quantity, l.unit)}
+                                      {l.line.unitCost ? ` × ${formatUnitPrice(l.line.unitCost)}` : ""} ·{" "}
+                                      {catLabel(l.category)}
+                                    </span>
                                   </td>
-                                  <td className="num text-right">
+                                  <td className="text-xs text-muted max-md:hidden">{catLabel(l.category)}</td>
+                                  <td className="num text-right max-md:hidden">{unitCount(l.line.quantity, l.unit)}</td>
+                                  <td className="num text-right max-md:hidden">
                                     {l.line.unitCost ? formatUnitPrice(l.line.unitCost) : "—"}
                                   </td>
                                   <td className="num text-right">

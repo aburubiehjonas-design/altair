@@ -852,6 +852,10 @@ export const businessDocuments = pgTable(
     replacedById: uuid("replaced_by_id").references((): AnyPgColumn => businessDocuments.id, { onDelete: "set null" }),
     /** Ligne de la liste « Pièces de l'établissement » (src/lib/business-docs/checklist.ts) ; null pour un document libre. */
     checklistCode: text("checklist_code"),
+    /** Texte du fichier, sans accents ni majuscules, pour la recherche seulement (C05-016) ; jamais affiché. */
+    contentText: text("content_text"),
+    /** Version du fichier déjà lue : différente de file_version, le planificateur relit. */
+    contentVersion: integer("content_version"),
     archivedAt: timestamp("archived_at", { withTimezone: true }),
     createdBy: uuid("created_by")
       .notNull()
