@@ -2,6 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] Audit 360°, chantier 17, Aide, lot 6 (v0.1072) : recherche et 3 guides dans Mon espace, geste sans droit expliqué.
 - [x] Audit 360°, chantier 17, Aide, lot 5 (v0.1068) : 18 guides ajoutés, questions sans accent ni verbe mieux comprises.
 - [x] Audit 360°, chantier 06 Sécurité, tour 3 (v0.995) : fiche d'entretien de chaque équipement, dates d'entretien justes, intervention annulable, devis et factures sûrs en double geste.
 - [x] Notifications, tour 3 (v0.999) : compteur qui ne cache plus la cloche, activation du téléphone en haut des réglages, rapports par e-mail dans la bonne société.

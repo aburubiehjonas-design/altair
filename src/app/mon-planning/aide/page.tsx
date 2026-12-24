@@ -2,8 +2,9 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowRight, ChevronLeft } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
-import { SALARIE_GUIDES } from "@/lib/help";
+import { SALARIE_ANSWERS, SALARIE_GUIDES, searchHelp } from "@/lib/help";
 import { Fold } from "@/components/help/fold";
+import { HelpSearch } from "@/components/help/search-box";
 import { GuideSteps } from "@/components/help/steps";
 import { buttonClass } from "@/components/ui/primitives";
 
@@ -13,8 +14,18 @@ export const metadata: Metadata = { title: "Aide" };
  * Aide du salarié, dans Mon espace (audit 360° du 23/12/2026) : un compte « Mon planning » seul n'ouvre pas la page Aide
  * d'ALTAIR. Ses gestes à lui, en phrases courtes, puis à qui demander.
  */
-export default async function MyHelpPage() {
+export default async function MyHelpPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
   await requirePage("self.view");
+  const sp = await searchParams;
+  const q = (typeof sp.q === "string" ? sp.q : "").trim().slice(0, 100);
+  // Audit 360° (tour 6) : la recherche manquait ici, il fallait lire tous les titres.
+  const hits = q ? searchHelp(q, SALARIE_GUIDES, 4, SALARIE_ANSWERS) : null;
+  const guides = hits ? hits.guides : SALARIE_GUIDES;
+  const ask = `/idees?${new URLSearchParams({ depuis: "/mon-planning/aide", type: "question", ...(q ? { sujet: q } : {}) })}`;
   return (
     <div className="max-w-2xl">
       <Link
@@ -24,32 +35,46 @@ export default async function MyHelpPage() {
         <ChevronLeft className="h-4 w-4" aria-hidden /> Moi
       </Link>
       <h1 className="mb-4 text-h3 font-bold tracking-[-0.02em] text-fg">Aide</h1>
-      <section
-        className="divide-y divide-border rounded-2xl border border-border bg-surface px-4 shadow-xs"
-        data-my-help
-      >
-        {SALARIE_GUIDES.map((g) => (
-          <Fold key={g.slug} title={g.title} id={g.slug}>
-            <GuideSteps guide={g} />
-            <Link href={g.href} className={`${buttonClass("primary")} mt-4 w-full sm:w-auto`}>
-              Ouvrir « {g.open} »
-              <ArrowRight className="h-4 w-4" aria-hidden />
-            </Link>
-          </Fold>
-        ))}
-      </section>
+      <HelpSearch q={q} action="/mon-planning/aide" placeholder="Ex. poser un congé" />
+      {hits?.missing && (
+        <p
+          className="rounded-2xl border border-border bg-surface px-4 py-4 text-body text-fg shadow-xs"
+          data-help-missing
+        >
+          {hits.missing}
+        </p>
+      )}
+      {guides.length > 0 && (
+        <section
+          className="divide-y divide-border rounded-2xl border border-border bg-surface px-4 shadow-xs"
+          data-my-help
+        >
+          {guides.map((g, i) => (
+            <Fold key={`${q ? i : ""}${g.slug}`} title={g.title} id={g.slug} open={Boolean(q) && i === 0}>
+              <GuideSteps guide={g} />
+              <Link href={g.href} className={`${buttonClass("primary")} mt-4 w-full sm:w-auto`}>
+                Ouvrir « {g.open} »
+                <ArrowRight className="h-4 w-4" aria-hidden />
+              </Link>
+            </Fold>
+          ))}
+        </section>
+      )}
       <section className="mt-4 rounded-2xl border border-border bg-surface px-4 py-4 text-sm shadow-xs">
         <h2 className="mb-1 text-body font-bold text-fg">Votre question n&apos;est pas ici ?</h2>
         <p className="leading-relaxed text-muted">
+          {hits && !guides.length && !hits.missing && `Rien trouvé pour « ${q} ». `}
           Pour vos horaires, vos heures ou votre paie, demandez à votre responsable. Pour un problème dans
           l&apos;application, écrivez à ALTAIR.
         </p>
-        <Link
-          href="/idees?depuis=/mon-planning/aide&type=question"
-          className={`${buttonClass("secondary")} mt-3 w-full sm:w-auto`}
-        >
+        <Link href={ask} className={`${buttonClass("secondary")} mt-3 w-full sm:w-auto`}>
           Écrire à ALTAIR
         </Link>
+        {q && (
+          <Link href="/mon-planning/aide" className={`${buttonClass("ghost")} mt-3 w-full sm:w-auto`}>
+            Voir toute l&apos;aide
+          </Link>
+        )}
       </section>
     </div>
   );
