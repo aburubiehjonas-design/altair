@@ -2,8 +2,9 @@ import { execFileSync } from "node:child_process";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { deflateSync } from "node:zlib";
 import { createCanvas } from "@napi-rs/canvas";
-import { PDFDocument, PDFName, PDFOperator, PDFString, StandardFonts } from "pdf-lib";
+import { PDFDocument, PDFName, PDFOperator, PDFRawStream, PDFString, StandardFonts } from "pdf-lib";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { readGuide } from "@/lib/pdf-engine/bookmarks";
 import { listImages } from "@/lib/pdf-engine/page-objects";
@@ -139,4 +140,48 @@ it("comparer : le rapport nomme les pages dont seul l'aspect change, et dit quan
   };
   expect(await report(true)).toContain("Aspect modifié : page 2");
   expect(await report(false)).toContain("Aucune différence trouvée");
+});
+
+it("photos : auteur et lieu retirés par « Effacer les métadonnées », « Assainir » et « Images en PDF », même image", async () => {
+  const c = createCanvas(80, 60);
+  const g = c.getContext("2d");
+  g.fillStyle = "#c33";
+  g.fillRect(0, 0, 50, 60);
+  const plain = await c.encode("jpeg", 90);
+  const body = Buffer.from("Exif\0\0II*\0\x08\0\0\0\0\0\0\0\0\0 Artiste Paul GPS", "latin1");
+  const photo = Buffer.concat([
+    plain.subarray(0, 2),
+    Buffer.from([0xff, 0xe1, 0, body.length + 2]),
+    body,
+    plain.subarray(2),
+  ]);
+  const d = await PDFDocument.create();
+  d.addPage([200, 200]).drawImage(await d.embedJpg(new Uint8Array(photo)), { x: 0, y: 0, width: 160, height: 120 });
+  // La même photo, enveloppée dans un second codage comme le font certains logiciels.
+  const wrapped = d.context.register(
+    d.context.stream(deflateSync(photo), {
+      ...{ Type: "XObject", Subtype: "Image", Width: 80, Height: 60, BitsPerComponent: 8, ColorSpace: "DeviceRGB" },
+      Filter: ["FlateDecode", "DCTDecode"],
+    }),
+  );
+  const page = d.addPage([200, 200]);
+  page.node.setXObject(PDFName.of("Im9"), wrapped);
+  page.node.addContentStream(d.context.register(d.context.stream("q 160 0 0 120 0 0 cm /Im9 Do Q")));
+  const src = await d.save();
+  const look = (pdf: Uint8Array) => {
+    const dir = mkdtempSync(join(tmpdir(), "photo-"));
+    writeFileSync(join(dir, "a.pdf"), pdf);
+    return execFileSync("pdftoppm", ["-r", "72", join(dir, "a.pdf")]);
+  };
+  for (const tool of ["metadonnees", "assainir"]) {
+    const out = await run(tool, [src], {});
+    expect(Buffer.from(out).includes("Artiste"), tool).toBe(false);
+    const images = (await PDFDocument.load(out)).context
+      .enumerateIndirectObjects()
+      .flatMap(([, o]) => (o instanceof PDFRawStream && o.dict.get(PDFName.of("Width")) ? [o] : []));
+    expect(images.map((i) => Buffer.from(i.contents).equals(plain))).toEqual(images.map(() => true));
+    expect(look(out).equals(look(src)), tool).toBe(true);
+  }
+  const r = await runPdfTool(owner, "images-vers-pdf", [{ name: "p.jpg", bytes: new Uint8Array(photo) }], {});
+  expect(Buffer.from((await readResult(owner, r.token!, 0))!.data).includes("Artiste")).toBe(false);
 });

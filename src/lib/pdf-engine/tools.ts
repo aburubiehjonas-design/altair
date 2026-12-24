@@ -77,6 +77,7 @@ import {
   type Produced,
   type ToolRun,
 } from "./helpers";
+import { hasPhotoTraces } from "./photo-metadata";
 import { caviarder, pageList, parseBbox } from "./redact";
 import { inspectPdf, passwordArgs, type PdfInspection } from "./inspect";
 import {
@@ -1551,14 +1552,12 @@ async function metadataCheck(dir: string, path: string): Promise<QcCheck> {
     "/Subject",
     "/Keywords",
   ].filter((k) => info.has(k));
-  const xmp = s.includes('"/Type": "/Metadata"');
+  if (s.includes('"/Type": "/Metadata"')) left.push("XMP");
+  if (hasPhotoTraces(await readFile(path))) left.push("informations d'une photo");
   return {
     label: "Métadonnées effacées",
-    status: left.length || xmp ? "echec" : "ok",
-    detail:
-      left.length || xmp
-        ? `Restent : ${[...left, ...(xmp ? ["XMP"] : [])].join(", ")}`
-        : "Auteur, logiciel, dates, XMP",
+    status: left.length ? "echec" : "ok",
+    detail: left.length ? `Restent : ${left.join(", ")}` : "Auteur, logiciel, dates, XMP, informations des photos",
   };
 }
 

@@ -83,6 +83,16 @@ describe("Vérifier une facture : remises, frais, consignes et acomptes ne sont 
     expect(till("0,84").verdict).toBe("a_verifier");
   });
 
+  it("acompte écrit mais non déduit du net à payer : à vérifier", () => {
+    const bill = (net: string) =>
+      check(
+        `Huile 4 50,00 200,00\nTotal HT 200,00\nTVA 20 % 40,00\nTotal TTC 240,00\nAcompte versé 42,00\nNet à payer ${net}`,
+      );
+    expect(bill("240,00").verdict).toBe("a_verifier");
+    expect(bill("240,00").says).toContain("non déduit");
+    expect(bill("198,00").verdict).toBe("ok");
+  });
+
   it("aucun calcul possible : jamais annoncé comme juste", () => {
     expect(check("Bonjour, voici le document").verdict).toBe("a_verifier");
   });

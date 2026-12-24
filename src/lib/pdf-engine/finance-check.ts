@@ -99,6 +99,9 @@ const MORE =
   /\b(frais|port|livraison|transport|participation|[ée]co[- ]?(?:contribution|participation|taxe)|consignes?|emballages?|droits|accises?|vignette|s[ée]curit[ée]\s+sociale|timbre|gazole|surcharge)\b/i;
 const NO_VAT = /tva\s+non\s+applicable|293\s*B|exon[ée]r|autoliquidation/i;
 
+/** Déjà versé : doit manquer au net à payer. */
+const PAID = /\b(acompte|arrhes|avance|d[ée]j[àa]\s+(?:r[ée]gl|pay|vers))/i;
+
 type Extra = { value: D; line: number };
 
 /**
@@ -431,10 +434,12 @@ export function checkFinancialText(text: string): FinanceReport {
       message: `TVA par taux ${fr(vatAdded)}, total de TVA lu ${fr(vatRead)}`,
     });
   const vatSum: D | null = vat.length ? vatAdded : vatRead;
+  let inTtc: Extra[] = [];
   if (htV && ttcV && vatSum) {
     const expected = htV.plus(vatSum);
     const same = close(expected, ttcV, toDecimal("0.02"));
     const why = same ? null : explainGap(ttcV.minus(expected), extras);
+    inTtc = why ?? [];
     findings.push(
       same || why
         ? {
@@ -493,16 +498,21 @@ export function checkFinancialText(text: string): FinanceReport {
   if (ttc && dueV) {
     const same = close(dueV.value, ttcV!, toDecimal("0.02"));
     const why = same ? null : explainGap(dueV.value.minus(ttcV!), extras);
+    const paid = same
+      ? extras.find((x) => !x.value.isZero() && !inTtc.includes(x) && PAID.test(rows[x.line - 1]!))
+      : undefined;
     findings.push({
       kind: "ttc",
-      status: same || why ? "ok" : "a_verifier",
+      status: (same || why) && !paid ? "ok" : "a_verifier",
       line: dueV.line,
       source: rows[dueV.line - 1]!.trim(),
-      message: same
-        ? "Net à payer = TTC"
-        : why
-          ? `TTC et ${labels(why)} = net à payer`
-          : `Net à payer ${fr(dueV.value)}, TTC ${fr(ttcV!)} : rien sur la facture n'explique l'écart`,
+      message: paid
+        ? `Versement de ${fr(paid.value.abs())} écrit sur la facture mais non déduit du net à payer`
+        : same
+          ? "Net à payer = TTC"
+          : why
+            ? `TTC et ${labels(why)} = net à payer`
+            : `Net à payer ${fr(dueV.value)}, TTC ${fr(ttcV!)} : rien sur la facture n'explique l'écart`,
     });
   }
   if (!findings.some((f) => ["ligne", "total_ht", "tva", "ttc"].includes(f.kind)))
