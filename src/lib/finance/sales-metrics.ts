@@ -1,3 +1,4 @@
+import { memoize } from "@/lib/cache/memo";
 import { pluriel } from "@/lib/format/pluriel";
 import { D, toDecimal } from "./decimal";
 import { ExactSum } from "./exact-sum";
@@ -132,14 +133,14 @@ const CHANNEL_LABEL: Record<string, string> = {
 };
 
 /** Clé normalisée d'un libellé (familles, catégories) : sans accents, minuscules, espaces repliés. */
-export function normalizeLabelKey(s: string): string {
-  return s
+export const normalizeLabelKey = memoize((s: string): string =>
+  s
     .normalize("NFD")
     .replace(/[̀-ͯ]/g, "")
     .toLowerCase()
     .replace(/[\s_-]+/g, " ")
-    .trim();
-}
+    .trim(),
+);
 
 const pctLabel = (rate: D) => `${rate.times(100).toDecimalPlaces(2).toString().replace(".", ",")} %`;
 /** Fiabilité d'un taux de couverture (0 à 1) : 100 % élevée, 80 % ou plus moyenne, en dessous faible. Partagée avec FIN-STOCK-004. */
