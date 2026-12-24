@@ -4,7 +4,7 @@
  * transactions}, `start_date` = dernier changement vu, 4 semaines gardées) et relit Pennylane dès qu'une pièce a changé.
  * Seulement pour les connexions dont la lecture automatique est activée. Tâche planifiée du serveur, sans personne derrière.
  */
-import { and, eq, isNotNull, ne, sql } from "drizzle-orm";
+import { and, asc, eq, isNotNull, ne, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { openPennylaneToken } from "@/lib/pennylane/token";
 import { PennylaneError, pennylaneGet, type Fetcher, type PennylaneKind } from "@/lib/pennylane/client";
@@ -56,7 +56,8 @@ export async function runPennylaneChanges(now: Date = new Date(), dbx: DB = defa
         ne(IC.status, "disabled"),
       ),
     )
-    .limit(200);
+    // Toutes : avec une limite et sans ordre, les restaurants au-delà n'étaient jamais relus (C12-041).
+    .orderBy(asc(IC.id));
   let synced = 0;
   for (const c of conns) {
     const cfg = (c.publicConfig ?? {}) as Record<string, unknown>;

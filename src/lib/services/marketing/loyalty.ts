@@ -20,6 +20,7 @@ import {
 import { writeAudit } from "@/lib/services/core/audit";
 import { dejaSaisi, unSeulGeste } from "@/lib/services/core/double-geste";
 import { loadCustomer } from "@/lib/services/reservations/customers";
+import { visitNotStamped } from "@/lib/services/reservations/visits";
 import { requireEstablishment, resolveEstablishmentScope } from "@/lib/services/core/scope";
 import { DomainError } from "@/lib/errors";
 import { isCalendarDay } from "@/lib/format/date-heure";
@@ -134,6 +135,7 @@ async function counts(organizationId: string, program: Program, today: string, c
             gte(r.day, program.startsOn),
             lte(r.day, today),
             isNull(c.anonymizedAt),
+            visitNotStamped,
             onlyCustomers(r.customerId),
           ),
         )
@@ -435,6 +437,12 @@ export async function redeemRewardChecked(
     };
     const st = loyaltyState(x, p.visitsPerReward);
     if (st.available < 1) throw new LoyaltyError(`Pas encore de récompense : ${pluriel(st.toNext, "visite")} à venir.`);
+    // Bouton touché de nouveau après une coupure : la première remise était passée, une deuxième récompense partait (C04-068).
+    const remise = { organizationId: ctx.organizationId, establishmentId: v.establishmentId, customerId: v.customerId };
+    if (await dejaSaisi(tx, schema.loyaltyEvents, `fidelite:${v.customerId}`, { ...remise, kind: "recompense" }))
+      throw new LoyaltyError(
+        "Récompense déjà remise il y a moins d'une minute. Pour en remettre une deuxième, patientez une minute.",
+      );
     const [row] = await tx
       .insert(schema.loyaltyEvents)
       .values({

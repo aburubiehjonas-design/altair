@@ -18,6 +18,7 @@ import {
 import { dispatchNotification } from "@/lib/services/core/notification-center";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { createCampaign, sendCampaign, sendTest } from "@/lib/services/marketing/marketing";
+import { sendForSignature } from "@/lib/services/team/signatures";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 // Boîte ALTAIR en secours (v0.323) : un restaurant sans Gmail relié envoie ses e-mails d'équipe depuis la boîte de la plateforme.
@@ -237,5 +238,34 @@ describe("boîte ALTAIR en secours", () => {
     expect(senderLabel("  ")).toBe("Votre restaurant");
     expect(senderLabel("Le Bistrot du Coin")).toBe("Le Bistrot du Coin");
     expect(senderLabel("x".repeat(80)).length).toBe(40);
+  });
+
+  it("document à signer : la limite atteinte se dit, sans demander d'activer l'envoi (C05-044)", async () => {
+    const L = await makeTenant("Limite");
+    const rows = (n: number) =>
+      Array.from({ length: n }, () => ({
+        organizationId: L.org.id,
+        kind: "notification",
+        toEmail: "a@example.com",
+        subject: "x",
+        text: "x",
+        via: "plateforme",
+      }));
+    await db.insert(O).values(rows(PLATFORM_FALLBACK_NEW_PER_HOUR));
+    const doc = {
+      bytes: new Uint8Array([1]),
+      fileName: "x.pdf",
+      info: {
+        title: "x",
+        companyName: "x",
+        representative: "x",
+        establishmentId: L.org.id,
+        email: "a@example.com",
+        firstName: "A",
+      },
+    };
+    await expect(sendForSignature(L.ctx, L.userId, doc, { kind: "fiche_poste", label: "x" })).rejects.toThrow(
+      /Limite d'envoi d'e-mails atteinte/,
+    );
   });
 });

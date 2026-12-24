@@ -219,7 +219,7 @@ describe("fiches de poste", () => {
     await archiveJobSheet(A.ctx, made[0]!.id);
   });
   it("un poste ne va qu'à une fiche, une fiche vide est refusée", async () => {
-    const f = { establishmentId: est, title: "Runner", team: "Salle", mission: "Porter les plats." };
+    const f = { establishmentId: est, title: "Voiturier", team: "Salle", mission: "Porter les plats." };
     await expect(saveJobSheet(A.ctx, { ...f, positions: ["serveur"] })).rejects.toThrow(/déjà rattaché/);
     await expect(saveJobSheet(A.ctx, { ...f, title: "SERVEUSE" })).rejects.toThrow(/existe déjà/);
     await expect(saveJobSheet(A.ctx, { ...f, mission: "" })).rejects.toThrow(JobSheetError);
@@ -259,13 +259,44 @@ describe("fiches de poste", () => {
     expect((await saveJobSheet(A.ctx, input as never, sheet)).version).toBe(1);
     expect((await saveJobSheet(A.ctx, { ...input, mission: "Nouvelle mission." } as never, sheet)).version).toBe(2);
     expect((await getJobSheet(A.ctx, sheet)).holders).toMatchObject([{ state: "ancienne", signedVersion: 1 }]);
-    expect(await sendJobSheetToAll(A.ctx, sheet)).toEqual({ sent: 1, noMail: [] });
+    expect(await sendJobSheetToAll(A.ctx, sheet)).toEqual({ sent: 1, left: [], why: null, noMail: [] });
   });
   it("à l'embauche, la fiche part avec le contrat, une seule fois", async () => {
     const id = await hire("Alex", "Serveur", "alex@exemple.test", "2031-01-01");
     expect(await sendSheetWithContract(A.ctx, id)).toBe("Serveur");
     expect(await sendSheetWithContract(A.ctx, id)).toBeNull();
     expect(await sendSheetWithContract(A.ctx, chef).catch((e) => e)).toBeInstanceOf(SignatureError);
+  });
+  it("envoi groupé : une adresse refusée n'arrête pas les autres et ne passe pas pour envoyée (C05-044)", async () => {
+    const f = {
+      establishmentId: est,
+      title: "Voiturier",
+      team: "Salle",
+      positions: ["Voiturier"],
+      mission: "Porter les plats.",
+    };
+    const id = (await saveJobSheet(A.ctx, f)).id;
+    const [bad, good] = [
+      await hire("Abel", "Voiturier", "abel@exemple.test"),
+      await hire("Zoe", "Voiturier", "zoe@exemple.test"),
+    ];
+    await db.update(schema.employees).set({ email: "abel@exemple" }).where(eq(schema.employees.id, bad));
+    const r = await sendJobSheetToAll(A.ctx, id);
+    expect(r).toMatchObject({
+      sent: 1,
+      left: [expect.stringContaining("Abel")],
+      why: expect.stringContaining("mal écrit"),
+    });
+    const S = schema.signatureRequests;
+    expect((await db.select().from(S).where(eq(S.jobSheetId, id))).map((x) => x.employeeId)).toEqual([good]);
+    // Plus personne à qui l'envoyer sauf l'adresse refusée : l'erreur s'affiche.
+    await expect(sendJobSheetToAll(A.ctx, id)).rejects.toThrow(/mal écrit/);
+  });
+  it("deux enregistrements au même instant : deux numéros de version (C05-045)", async () => {
+    const f = { establishmentId: est, title: "Écailler", team: "Cuisine", positions: ["Écailler"], mission: "Un." };
+    const id = (await saveJobSheet(A.ctx, f)).id;
+    const made = await Promise.all(["Deux.", "Trois."].map((mission) => saveJobSheet(A.ctx, { ...f, mission }, id)));
+    expect(made.map((x) => x.version).sort()).toEqual([2, 3]);
   });
   it("PDF importé rendu tel quel ; fichier illisible refusé ; retrait", async () => {
     const f = { establishmentId: est, title: "Sommelier", team: "Salle", positions: ["Sommelier"] };

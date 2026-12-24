@@ -4,6 +4,7 @@
 
 **24/12/2026 (v0.1145)** : appli Pointeuse, tour 10 : l'émargement nomme les refus et garde la saisie.
 
+**24/12/2026 (v0.1169)** : appli Planning (Mon espace) : planning relu au retour dans l'appli, signature juste quand on tourne le téléphone, QCM interrompu qui reprend.
 **24/12/2026 (v0.1138)** : HACCP, audit 360°, tour 11 : allergènes « à vérifier » et jamais coupés sur les étiquettes, nettoyage du soir demandé au bon moment, tournées après minuit dans l'ordre.
 
 **24/12/2026 (v0.1140)** : AltairPDF : « PDF en Word » lit les scans et garde logos, graphiques, signatures et encadrés.
@@ -25,6 +26,10 @@
 **24/12/2026 (v0.1099)** : notifications : rappels de la semaine plus calmes.
 **24/12/2026 (v0.1110)** : AltairPDF : « PDF en Word » donne de vrais tableaux et paragraphes, une page posée de côté est remise droite.
 **24/12/2026 (v0.1089)** : notifications : la cloche ne compte plus les rappels déjà réglés.
+**24/12/2026 (v0.1165)** : Sécurité (audit 360°, chantier 13, tour 12) : aucune demande personnelle envoyée pendant une assistance ALTAIR, aperçu de la base sans salaire ni motif d'absence.
+
+**24/12/2026 (v0.1173)** : Sécurité (audit 360°, chantier 13, tour 11) : motif de départ réservé à ceux qui gèrent les dossiers, messages d'erreur sans texte technique, changement de clé de chiffrement complet.
+
 **24/12/2026 (v0.1130)** : Sécurité (audit 360°, chantier 13, tour 9) : conversion de documents, déconnexion, formulaires et recherche publique de date renforcés.
 **24/12/2026 (v0.1134)** : Sécurité (audit 360°, chantier 13, tour 10) : assistance ALTAIR mieux encadrée, liens personnels effacés des e-mails envoyés.
 
@@ -43,6 +48,9 @@
 **24/12/2026 (v0.1069)** : Aide, audit 360°, lot 7 : 8 guides pour les fonctions récentes, boutons cités vérifiés page par page.
 **24/12/2026 (v0.1071)** : HACCP, audit 360°, tour 8 : emballage abîmé à la livraison, thermomètre non fiable et nuisibles aggravés préviennent toujours les responsables.
 **24/12/2026 (v0.1075)** : notifications : une demande traitée par un collègue n'attend plus les autres, envoi aux grandes équipes plus rapide.
+**24/12/2026 (v0.1164)** : Marketing, audit 360° (chantier 04), tour 14 : actualités et avis Google, aucune action perdue ni arrêt sans alerte.
+**24/12/2026 (v0.1190)** : Marketing, audit 360° (chantier 04), tour 13 : dépenses de publicité, photos partagées, clients WhatsApp et résumé du mois plus justes.
+**24/12/2026 (v0.1180)** : Marketing, audit 360° (chantier 04), tour 12 : une carte tamponnée compte comme une visite, une seule fois ; récompense jamais retirée deux fois.
 **24/12/2026 (v0.1120)** : Marketing, audit 360° (chantier 04), tours 10 et 11 : le contenu envoyé ou validé est toujours celui qui a été relu, accords respectés à la fusion de fiches, effacement complet d'un client.
 **24/12/2026 (v0.1100)** : Marketing, audit 360° (chantier 04), tour 9 : carte de fidélité, désabonnement et page de réservation vus par le client.
 **24/12/2026 (v0.1076)** : Marketing, audit 360° (chantier 04), tours 7 et 8 : boutons essayés un par un, réservation annulée à remettre, réservation en ligne sans doublon et prochaine date libre.

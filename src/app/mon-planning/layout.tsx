@@ -28,6 +28,7 @@ import { accessAdmins } from "@/lib/services/account/members";
 import { AppNotIncluded } from "@/components/shell/app-not-included";
 import { logged } from "@/lib/fallback";
 import { unreadNotificationCount } from "@/lib/services/core/feedback";
+import { FreshSpace } from "@/components/team/my-space/fresh-space";
 import { NotificationBell } from "@/components/notifications/bell";
 import { WebPushKeep } from "@/components/notifications/web-push-keep";
 
@@ -159,6 +160,7 @@ export default async function MyPlanningAppLayout({ children }: { children: Reac
           <Suspense fallback={null}>
             <NavProgress />
             <DayWatch />
+            {self && <FreshSpace />}
           </Suspense>
           <OfflinePlanning savedAt={savedAt} />
           {storeApp && <StoreAppUpdate />}

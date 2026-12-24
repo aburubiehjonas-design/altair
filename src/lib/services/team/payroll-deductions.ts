@@ -20,6 +20,7 @@ import { myEmployee } from "@/lib/services/team/my-employee";
 import { dispatchNotification, membersWith, settleNotifications } from "@/lib/services/core/notification-center";
 import { assertPeriodOpen, closedMonthsIn, monthBounds, monthLabel } from "@/lib/services/finance/period-guard";
 import { DomainError } from "@/lib/errors";
+import { assertNotAssistance } from "@/lib/services/core/assistance-guard";
 
 export class PayrollDeductionError extends DomainError {}
 
@@ -150,6 +151,7 @@ export async function requestAdvance(
   input: z.input<typeof advanceRequestSchema>,
   dbx: DB = defaultDb,
 ) {
+  assertNotAssistance((m) => new PayrollDeductionError(m));
   const me = await myEmployee(ctx, dbx);
   if (!me || me.archivedAt) throw new PayrollDeductionError("Votre compte n'est relié à aucune fiche salarié.");
   const v = advanceRequestSchema.parse(input);
@@ -215,6 +217,7 @@ export async function requestAdvance(
  * journal la garde. Sans ce geste, la demande erronée bloquait toute nouvelle demande pour le même mois.
  */
 export async function cancelMyAdvance(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
+  assertNotAssistance((m) => new PayrollDeductionError(m));
   const me = await myEmployee(ctx, dbx);
   if (!me) throw new PayrollDeductionError("Votre compte n'est relié à aucune fiche salarié.");
   if (!isUuid(id)) throw new PayrollDeductionError("Demande introuvable.", { code: "introuvable" });

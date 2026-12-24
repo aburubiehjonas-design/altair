@@ -1379,7 +1379,7 @@ export async function demander(
     : [];
   const avant = dernier ? (relireReponse(dernier.tools)?.contexte ?? null) : null;
   const reponse = await repondre(ctx, question, vue, avant, now);
-  const sites = (await listEstablishments(ctx)).map((r) => r.e.id);
+  const sites = (await listEstablishments(ctx, dbx)).map((r) => r.e.id);
 
   return dbx.transaction(async (tx) => {
     const id =
