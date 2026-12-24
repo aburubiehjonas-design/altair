@@ -16,6 +16,7 @@ import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { normalizePhone } from "@/lib/reservations/rules";
 import { writeAudit } from "@/lib/services/core/audit";
+import { stampVisits, visitNotStamped } from "@/lib/services/reservations/visits";
 import { TagError, mergeTags, normalizeTags } from "@/lib/customers/tags";
 import { DomainError } from "@/lib/errors";
 
@@ -145,7 +146,9 @@ function statsQuery(ctx: AccessContext, dbx: DB, today: string) {
     .select({
       customerId: r.customerId,
       bookings: sql<number>`count(*)::int`.as("bookings"),
-      visits: sql<number>`count(*) filter (where ${r.status} in ('arrivee','terminee'))::int`.as("visits"),
+      visits: sql<number>`count(*) filter (where ${r.status} in ('arrivee','terminee') and ${visitNotStamped})::int`.as(
+        "visits",
+      ),
       covers: sql<number>`coalesce(sum(${r.covers}) filter (where ${r.status} in ('arrivee','terminee')), 0)::int`.as(
         "covers",
       ),
@@ -188,6 +191,9 @@ export async function listCustomers(
   assertPermission(ctx, "customers.view");
   const c = schema.customers;
   const st = statsQuery(ctx, dbx, opts.today);
+  const sp = stampVisits(dbx, ctx.organizationId, ctx.establishmentIds);
+  const visits = sql<number>`coalesce(${st.visits}, 0) + coalesce(${sp.n}, 0)`;
+  const lastVisit = sql<string | null>`greatest(${st.lastVisit}, ${sp.last})`;
   const term = (opts.q ?? "").trim().slice(0, 60);
   const digits = chiffresTelephone(term);
   const conds: (SQL | undefined)[] = [eq(c.organizationId, ctx.organizationId)];
@@ -207,7 +213,7 @@ export async function listCustomers(
       conds.push(eq(c.vip, true));
       break;
     case "habitues":
-      conds.push(sql`coalesce(${st.visits}, 0) >= 3`);
+      conds.push(sql`${visits} >= 3`);
       break;
     case "allergies":
       conds.push(sql`coalesce(${c.allergies}, '') <> ''`);
@@ -227,15 +233,16 @@ export async function listCustomers(
         .select({
           c,
           bookings: st.bookings,
-          visits: st.visits,
+          visits,
           noShows: st.noShows,
-          lastVisit: st.lastVisit,
+          lastVisit,
           nextBooking: st.nextBooking,
         })
         .from(c)
         .leftJoin(st, eq(st.customerId, c.id))
+        .leftJoin(sp, eq(sp.customerId, c.id))
         .where(where)
-        .orderBy(sql`${st.lastVisit} desc nulls last`, asc(c.lastName), asc(c.id));
+        .orderBy(sql`${lastVisit} desc nulls last`, asc(c.lastName), asc(c.id));
       return opts.all ? q : q.limit(CUSTOMERS_PER_PAGE).offset((page - 1) * CUSTOMERS_PER_PAGE);
     },
     () =>
@@ -243,6 +250,7 @@ export async function listCustomers(
         .select({ total: sql<number>`count(*)::int` })
         .from(c)
         .leftJoin(st, eq(st.customerId, c.id))
+        .leftJoin(sp, eq(sp.customerId, c.id))
         .where(where),
   ]);
   const total = totals[0]?.total ?? 0;
@@ -250,7 +258,7 @@ export async function listCustomers(
     rows: rows.map((r) => ({
       ...r.c,
       bookings: r.bookings ?? 0,
-      visits: r.visits ?? 0,
+      visits: r.visits,
       noShows: r.noShows ?? 0,
       lastVisit: r.lastVisit,
       nextBooking: r.nextBooking,
@@ -305,6 +313,19 @@ export async function getCustomer(ctx: AccessContext, id: string, today: string,
     .orderBy(desc(r.day), desc(r.time))
     .limit(200);
   const ids = history.map((h) => h.r.id);
+  // Visites faites sans réserver, carte tamponnée ; une réservation tamponnée ne compte qu'une fois.
+  const sp = stampVisits(dbx, ctx.organizationId, ctx.establishmentIds);
+  const [stamps] = await dbx.select({ n: sp.n, first: sp.first, last: sp.last }).from(sp).where(eq(sp.customerId, id));
+  const reserved = await dbx.$count(
+    r,
+    and(
+      eq(r.organizationId, ctx.organizationId),
+      eq(r.customerId, id),
+      inArray(r.status, ["arrivee", "terminee"]),
+      visitNotStamped,
+      scope,
+    ),
+  );
   const tables = ids.length
     ? await dbx
         .select({
@@ -331,12 +352,16 @@ export async function getCustomer(ctx: AccessContext, id: string, today: string,
     history: history.map((h) => ({ ...h.r, establishment: h.establishment, tables: labelsOf(h.r.id) })),
     stats: {
       bookings: history.length,
-      visits: done.length,
+      visits: reserved + (stamps?.n ?? 0),
       covers: done.reduce((a, h) => a + h.r.covers, 0),
       noShows: history.filter((h) => h.r.status === "no_show").length,
       cancelled: history.filter((h) => h.r.status === "annulee").length,
-      firstVisit: done.at(-1)?.r.day ?? null,
-      lastVisit: done[0]?.r.day ?? null,
+      firstVisit: [done.at(-1)?.r.day, stamps?.first].flatMap((d) => d ?? []).sort()[0] ?? null,
+      lastVisit:
+        [done[0]?.r.day, stamps?.last]
+          .flatMap((d) => d ?? [])
+          .sort()
+          .at(-1) ?? null,
       next:
         history.filter((h) => (h.r.status === "confirmee" || h.r.status === "en_attente") && h.r.day >= today).at(-1)
           ?.r ?? null,

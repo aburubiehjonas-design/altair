@@ -21,6 +21,7 @@ import {
 } from "@/lib/services/reservations/reservations";
 import { deliverAfterResponse } from "@/lib/web/mail-after";
 import { pluriel } from "@/lib/format/pluriel";
+import { refreshCardsAfterResponse } from "@/lib/web/cartes-after";
 import { todayParis } from "@/lib/web/scope";
 import type { FormState } from "@/components/ui/action-form";
 import { asForm } from "@/lib/web/action-args";
@@ -119,6 +120,9 @@ export async function reservationStatusAction(_p: FormState, f: FormData): Promi
     return fail(e);
   }
   if (r.emailed || r.waitlistOffered) deliverAfterResponse(s.ctx.organizationId);
+  // Venue notée ou corrigée : la carte de fidélité rangée dans le téléphone du client suit (C04-069).
+  const customerId = r.reservation.customerId;
+  if (customerId) refreshCardsAfterResponse(s.ctx.organizationId, customerId);
   revalidatePath(PATH);
   const warn = r.overbooked.length ? ` Attention : ${r.overbooked.join(", ")}.` : "";
   return { status: "success", message: `${r.emailed ? "Fait · e-mail envoyé au client." : "Fait."}${warn}` };

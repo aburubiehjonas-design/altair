@@ -41,6 +41,9 @@
 **24/12/2026 (v0.1069)** : Aide, audit 360°, lot 7 : 8 guides pour les fonctions récentes, boutons cités vérifiés page par page.
 **24/12/2026 (v0.1071)** : HACCP, audit 360°, tour 8 : emballage abîmé à la livraison, thermomètre non fiable et nuisibles aggravés préviennent toujours les responsables.
 **24/12/2026 (v0.1075)** : notifications : une demande traitée par un collègue n'attend plus les autres, envoi aux grandes équipes plus rapide.
+**24/12/2026 (v0.1164)** : Marketing, audit 360° (chantier 04), tour 14 : actualités et avis Google, aucune action perdue ni arrêt sans alerte.
+**24/12/2026 (v0.1190)** : Marketing, audit 360° (chantier 04), tour 13 : dépenses de publicité, photos partagées, clients WhatsApp et résumé du mois plus justes.
+**24/12/2026 (v0.1180)** : Marketing, audit 360° (chantier 04), tour 12 : une carte tamponnée compte comme une visite, une seule fois ; récompense jamais retirée deux fois.
 **24/12/2026 (v0.1120)** : Marketing, audit 360° (chantier 04), tours 10 et 11 : le contenu envoyé ou validé est toujours celui qui a été relu, accords respectés à la fusion de fiches, effacement complet d'un client.
 **24/12/2026 (v0.1100)** : Marketing, audit 360° (chantier 04), tour 9 : carte de fidélité, désabonnement et page de réservation vus par le client.
 **24/12/2026 (v0.1076)** : Marketing, audit 360° (chantier 04), tours 7 et 8 : boutons essayés un par un, réservation annulée à remettre, réservation en ligne sans doublon et prochaine date libre.

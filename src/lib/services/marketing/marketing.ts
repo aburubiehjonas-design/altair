@@ -31,6 +31,7 @@ import { CHANGE_AVANT_ENVOI, CHANGE_AVANT_SAISIE, versionCampagne } from "@/lib/
 import { requireEstablishment, resolveEstablishmentScope } from "@/lib/services/core/scope";
 import { tagSegment } from "@/lib/customers/tags";
 import { loyaltyStatesFor } from "@/lib/services/marketing/loyalty";
+import { stampVisits, visitNotStamped } from "@/lib/services/reservations/visits";
 import { pluriel } from "@/lib/format/pluriel";
 import { DomainError } from "@/lib/errors";
 import { parisDate } from "@/lib/team/clock";
@@ -54,7 +55,7 @@ export const campaignSchema = z.object({
 });
 export type CampaignInput = z.input<typeof campaignSchema>;
 
-/** Clients d'accord de l'établissement, avec leur historique de visites (réservations honorées dans cet établissement). */
+/** Clients d'accord de l'établissement, avec leur historique de visites (réservations honorées et tampons dans cet établissement). */
 async function audience(
   ctx: AccessContext,
   establishmentId: string,
@@ -68,7 +69,9 @@ async function audience(
   const st = dbx
     .select({
       customerId: r.customerId,
-      visits: sql<number>`count(*) filter (where ${r.status} in ('arrivee','terminee'))::int`.as("visits"),
+      visits: sql<number>`count(*) filter (where ${r.status} in ('arrivee','terminee') and ${visitNotStamped})::int`.as(
+        "visits",
+      ),
       firstVisit: sql<string | null>`min(${r.day}) filter (where ${r.status} in ('arrivee','terminee'))`.as(
         "first_visit",
       ),
@@ -86,8 +89,14 @@ async function audience(
     )
     .groupBy(r.customerId)
     .as("st");
-  // Une fiche sans aucune réservation (saisie à la main) n'est visible que d'une personne qui a accès à tous les établissements.
-  const anywhere = sql`exists (select 1 from ${r} where ${r.customerId} = ${c.id})`;
+  // Carte tamponnée sans réservation : c'est une visite aussi (C04-071).
+  const sp = stampVisits(dbx, ctx.organizationId, [establishmentId]);
+  const lc = schema.loyaltyCards;
+  // Client d'ici : une réservation ou une carte de fidélité dans cet établissement. Une fiche sans rien nulle part (saisie à
+  // la main) n'est visible que d'une personne qui a accès à tous les établissements.
+  const cardHere = sql`exists (select 1 from ${lc} where ${lc.customerId} = ${c.id} and ${lc.establishmentId} = ${establishmentId})`;
+  const here = sql`(${st.customerId} is not null or ${cardHere})`;
+  const anywhere = sql`(exists (select 1 from ${r} where ${r.customerId} = ${c.id}) or exists (select 1 from ${lc} where ${lc.customerId} = ${c.id}))`;
   const reach =
     channel === "email"
       ? and(eq(c.consentEmail, true), sql`coalesce(${c.email}, '') <> ''`)
@@ -102,20 +111,19 @@ async function audience(
       vip: c.vip,
       tags: c.tags,
       birthday: c.birthday,
-      visits: st.visits,
-      firstVisit: st.firstVisit,
-      lastVisit: st.lastVisit,
+      visits: sql<number>`coalesce(${st.visits}, 0) + coalesce(${sp.n}, 0)`,
+      firstVisit: sql<string | null>`least(${st.firstVisit}, ${sp.first})`,
+      lastVisit: sql<string | null>`greatest(${st.lastVisit}, ${sp.last})`,
     })
     .from(c)
     .leftJoin(st, eq(st.customerId, c.id))
+    .leftJoin(sp, eq(sp.customerId, c.id))
     .where(
       and(
         eq(c.organizationId, ctx.organizationId),
         reach,
         isNull(c.anonymizedAt),
-        ctx.establishmentIds === null
-          ? sql`(${st.customerId} is not null or not ${anywhere})`
-          : sql`${st.customerId} is not null`,
+        ctx.establishmentIds === null ? sql`(${here} or not ${anywhere})` : here,
       ),
     );
   const seen = new Set<string>();
@@ -124,7 +132,7 @@ async function audience(
   const loyaltyOf = (id: string) =>
     loyalty ? (loyalty.states.get(id) ?? { available: 0, toNext: loyalty.program.visitsPerReward }) : null;
   return rows
-    .map((x) => ({ ...x, email: (x.email ?? "").toLowerCase(), visits: x.visits ?? 0, loyalty: loyaltyOf(x.id) }))
+    .map((x) => ({ ...x, email: (x.email ?? "").toLowerCase(), loyalty: loyaltyOf(x.id) }))
     .filter((x) => {
       const key = channel === "email" ? x.email : x.phone!;
       return inSegment(segment, x, today) && !seen.has(key) && seen.add(key);

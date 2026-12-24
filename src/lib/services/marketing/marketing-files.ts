@@ -15,13 +15,14 @@ import { PHOTO_COUPEE, photoCoupee } from "@/lib/images/photo-coupee";
 import { sniffMime } from "@/lib/services/team/employee-space";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
+import { dejaSaisi } from "@/lib/services/core/double-geste";
 import { DomainError } from "@/lib/errors";
+import { isCalendarDay } from "@/lib/format/date-heure";
 
 export class MarketingFileError extends DomainError {}
 
 const F = schema.marketingFiles;
 const isUuid = (v: string) => z.string().uuid().safeParse(v).success;
-const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 export type MarketingFileRow = {
   id: string;
@@ -71,7 +72,7 @@ const addSchema = z.object({
     .optional()
     .nullable()
     .transform((v) => v || null)
-    .refine((v) => v === null || DATE_RE.test(v), "Date incomplète : choisissez le jour, le mois et l'année."),
+    .refine((v) => v === null || isCalendarDay(v), "Date incomplète : choisissez le jour, le mois et l'année."),
 });
 
 /** Largeur maximale des miniatures de la liste (audit Marketing MK-12). */
@@ -108,6 +109,18 @@ export async function addMarketingFile(
   const sha256 = createHash("sha256").update(input.bytes).digest("hex");
   const thumb = await makeThumb(input.bytes, mime);
   return dbx.transaction(async (tx) => {
+    // Dépôt renvoyé après une coupure de réseau : le fichier déjà rangé est rendu, pas de doublon (C04-086).
+    const deja = await dejaSaisi(tx, F, `fichier-marketing:${v.establishmentId}:${sha256}`, {
+      organizationId: ctx.organizationId,
+      establishmentId: v.establishmentId,
+      kind: v.kind,
+      title,
+      sha256,
+      fileDate: v.fileDate,
+      createdBy: ctx.userId,
+      archivedAt: null,
+    });
+    if (deja) return deja.id;
     const [row] = await tx
       .insert(F)
       .values({
@@ -159,7 +172,7 @@ const editSchema = z.object({
     .optional()
     .nullable()
     .transform((v) => v || null)
-    .refine((v) => v === null || DATE_RE.test(v), "Date incomplète : choisissez le jour, le mois et l'année."),
+    .refine((v) => v === null || isCalendarDay(v), "Date incomplète : choisissez le jour, le mois et l'année."),
 });
 
 /** Renomme un fichier, change son type ou sa date (le fichier lui-même ne change jamais). */
