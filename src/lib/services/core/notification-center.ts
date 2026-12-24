@@ -178,7 +178,12 @@ async function placeOf(
 }
 
 /** Parmi ces personnes, celles qui sont absentes toute la journée (congé, maladie) d'après le planning. */
-async function onLeave(dbx: DB | Tx, organizationId: string, people: readonly { id: string }[], now: Date) {
+export async function onLeave(
+  dbx: DB | Tx,
+  organizationId: string,
+  people: readonly { id: string }[],
+  now = new Date(),
+): Promise<Set<string>> {
   const A = schema.planningAbsences,
     E = schema.employees;
   const rows = await dbx
