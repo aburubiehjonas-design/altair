@@ -2,7 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
-- [x] Audit 360°, chantier 06 Sécurité, tour 26 (v0.1400) : tableaux PDF sans perte de texte, risque et unité retirée en même temps (C06-119 à C06-122).
+- [x] Audit 360°, chantier 06 Sécurité, tour 26 (v0.1389) : tableaux PDF sans perte de texte, risque et unité retirée en même temps (C06-119 à C06-122).
 - [x] Audit 360°, chantier 06 Sécurité, tour 25 (v0.1395) : rattachement des factures et coût des visites après réparation (C06-116 à C06-118).
 - [x] Administration ALTAIR, tour 27 (v0.1355) : surveillance de la base plus stricte, index comptés en entier, incidents et coûts plus justes (C14-095 à C14-100).
 - [x] Audit 360°, chantier 17, Aide, lot 27 (v0.1367) : guides alignés sur les notes 0.1315 à 0.1343.
