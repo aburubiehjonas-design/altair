@@ -200,3 +200,21 @@ export async function qpdfArgFile(dir: string, args: string[]): Promise<string> 
   await writeFile(path, args.join("\n") + "\n", { mode: 0o600 });
   return `@${path}`;
 }
+
+/**
+ * Réglages de chiffrement qpdf dans un fichier JSON (droits 600), comme `qpdfArgFile` pour rester hors de la liste des
+ * processus. En arguments simples, un mot de passe qui commence par « - » était pris pour une option et le document refusé.
+ */
+export async function qpdfEncryptFile(
+  dir: string,
+  e: { user: string; owner: string; print: string; extract: string; modify: string },
+): Promise<string> {
+  const path = join(dir, `chiffrement-${randomBytes(8).toString("hex")}.json`);
+  const encrypt = {
+    userPassword: e.user,
+    ownerPassword: e.owner,
+    "256bit": { print: e.print, extract: e.extract, modify: e.modify },
+  };
+  await writeFile(path, JSON.stringify({ encrypt }), { mode: 0o600 });
+  return `--job-json-file=${path}`;
+}
