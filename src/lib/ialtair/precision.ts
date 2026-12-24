@@ -263,7 +263,7 @@ export const ventesParServeur = (texte: string): boolean =>
   /(?<= |^)(?:vend\w*|ventes?|ca|chiffre|couverts?|ticket|meilleure?s?|encaisse\w*|rapporte\w*)(?= |$)/.test(texte);
 /** « Combien de salariés j'ai ? » : l'effectif, et non leur coût ni qui travaille un jour donné. */
 export const demandeEffectif = (texte: string): boolean =>
-  /(?<= |^)(?:effectif total|combien de (?:gens|personnes|monde) (?:\w+ ){0,2}(?:dans|compose\w*) (?:l |mon |notre |une? )?equipe|(?:combien|nombre|liste) (?:de |d |des |de mes )(?:salaries?|employes?|apprenties?|apprentis|stagiaires?|cdi|cdd|extras|personnes? dans (?:mon |l )equipe)(?= (?:j ai|ai je|on a|a t on|nous avons|y a t il|avons nous|en tout|au total|dans|en (?:cdi|cdd|apprentissage|stage|extra)|en (?:cuisine|salle)$)|$)|on est combien dans l equipe|combien (?:j ai|on a|ai je|nous avons) (?:de |d )(?:salaries?|employes?|apprenties?|apprentis|stagiaires?|cdi|cdd|extras))(?= |$)/.test(
+  /(?<= |^)(?:effectif total|combien de (?:gens|personnes|monde) (?:\w+ ){0,2}(?:dans|compose\w*) (?:l |mon |notre |une? )?equipe|(?:combien|nombre|liste) (?:de |d |des |de mes )(?:salaries?|employes?|apprenties?|apprentis|stagiaires?|cdi|cdd|temps (?:partiels?|pleins?)|extras|personnes? dans (?:mon |l )equipe)(?= (?:j ai|ai je|on a|a t on|nous avons|y a t il|avons nous|en tout|au total|dans|en (?:cdi|cdd|apprentissage|stage|extra)|en (?:cuisine|salle)$)|$)|on est combien dans l equipe|combien (?:j ai|on a|ai je|nous avons) (?:de |d )(?:salaries?|employes?|apprenties?|apprentis|stagiaires?|cdi|cdd|temps (?:partiels?|pleins?)|extras))(?= |$)/.test(
     texte,
   );
 /** « Quels contrats se terminent bientôt », « qui a un titre de séjour à renouveler » : des échéances de l'équipe. */
@@ -341,7 +341,7 @@ export const demandePertes = (texte: string): boolean =>
 export const demandeHeures = (texte: string): boolean =>
   !/(?<= |^)(?:sup\w*|complementaires?|majorees?|creuses?|ouverture|repos|couts?|coutent|coute)(?= |$)/.test(texte) &&
   (heuresDUnePersonne(texte) !== null ||
-    /(?<= |^)(?:combien d heures?|quel(?:le)?s? \w+ (?:\w+ ){0,4}(?:plus|moins) d heures?|qui (?:\w+ ){0,3}(?:plus|moins) d heures?|heures? (?:de travail|travaillees?|faites?)|(?:nombre|total) (?:d |des )heures?)(?= |$)/.test(
+    /(?<= |^)(?:combien d heures?|quel(?:le)?s? \w+ (?:\w+ ){0,4}(?:plus|moins) d heures?|qui (?:\w+ ){0,3}(?:plus|moins) d heures?|heures? (?:de travail|travaillees?|faites?)|(?:nombre|total|moyenne) (?:d |des )heures?|heures? par semaine (?:de|d|en|fait|a fait)|qui (?:\w+ ){0,3}(?:plus|moins) de \d+ ?h(?:eures?)?)(?= |$)/.test(
       texte,
     ));
 
@@ -360,7 +360,7 @@ export const demandeNettoyage = (texte: string): boolean =>
 /** « Température des frigos ce matin » : les degrés relevés, et non le nombre de contrôles oubliés ou à faire. */
 export const demandeTemperatures = (texte: string): boolean =>
   ici(
-    "temperatures?|combien de degres|(?:frigos?|congelateurs?|chambres? froides?) (?:\\w+ ){0,2}(?:sont|est) (?:\\w+ )?(?:bons?|bonnes?|ok|corrects?|dans les normes)|(?:depasse\\w*|au dessus|plus de|moins de|en dessous) (?:\\w+ ){0,2}\\d+(?:,\\d+)? (?:degres?|c)|(?:trop|assez) (?:chaude?s?|froide?s?)|(?:fait|est) combien dans (?:le|la|les) (?:frigos?|chambres?|congelateurs?)|a combien (?:est|sont) (?:le|la|les|mon|mes) (?:frigos?|chambres?|congelateurs?)",
+    "temperatures?|derniers? releves? (?:du |des |de la |de l )?(?:frigos?|congelateurs?|chambres?)|combien de degres|(?:frigos?|congelateurs?|chambres? froides?) (?:\\w+ ){0,2}(?:sont|est) (?:\\w+ )?(?:bons?|bonnes?|ok|corrects?|dans les normes)|(?:depasse\\w*|au dessus|plus de|moins de|en dessous) (?:\\w+ ){0,2}\\d+(?:,\\d+)? (?:degres?|c)|(?:trop|assez) (?:chaude?s?|froide?s?)|(?:fait|est) combien dans (?:le|la|les) (?:frigos?|chambres?|congelateurs?)|a combien (?:est|sont) (?:le|la|les|mon|mes) (?:frigos?|chambres?|congelateurs?)",
   ).test(texte) &&
   !ici("oubli\\w*|manqu\\w*|faire|faits?(?! combien)|faites?|qui|quand|limites?|normes?|reglementaires?|legales?").test(
     texte,
@@ -384,7 +384,7 @@ export const demandeParDate = (texte: string): boolean =>
 /** « Ma meilleure journée de l'année », « mon record » : une date précise, et non un jour type de la semaine. */
 export const demandeRecord = (texte: string): boolean =>
   ici(
-    "(?:meilleure|pire|(?:plus )?mauvaise|plus (?:grosse|forte|faible)) journee|(?:pire|(?:plus )?mauvais) jour (?:cette annee|ce mois|en )|(?:jour|journee) (?:la |le )(?:plus|moins) (?:faible|forte?|basse?|bonne?|mauvaise?) (?:de |du |d )(?:l annee|cette annee|mois|janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre)|record|meilleur chiffre|quel jour (?:de |du |d )(?:l annee|cette annee|mois|janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre)(?: \\w+){1,4}|(?:meilleur|pire|mauvais) jour (?:de l annee|du mois|ce mois(?: ci)?|cette annee|en (?:janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre)|de (?:20\\d\\d|\\w+))(?! semaine)",
+    "jours? records?|(?:meilleure|pire|(?:plus )?mauvaise|plus (?:grosse|forte|faible)) journee|(?:pire|(?:plus )?mauvais) jour (?:cette annee|ce mois|en )|(?:jour|journee) (?:la |le )(?:plus|moins) (?:faible|forte?|basse?|bonne?|mauvaise?) (?:de |du |d )(?:l annee|cette annee|mois|janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre)|record|meilleur chiffre|quel jour (?:de |du |d )(?:l annee|cette annee|mois|janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre)(?: \\w+){1,4}|(?:meilleur|pire|mauvais) jour (?:de l annee|du mois|ce mois(?: ci)?|cette annee|en (?:janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre)|de (?:20\\d\\d|\\w+))(?! semaine)",
   ).test(texte) && !ici("la semaine").test(texte);
 /** « Combien d'heures sup cette semaine ? » : le compte, et non la règle (« les heures sup sont payées combien »). */
 export const demandeHeuresSup = (texte: string, periode: boolean): boolean =>
@@ -402,7 +402,7 @@ export const demandeFactures = (texte: string): boolean =>
   !/(?<= |^)(?:a payer|a regler|payer|regler|impayees?|en retard|clients?|electricite|gaz|eau|echues?|echeance|manqu\w*)(?= |$)/.test(
     texte,
   ) &&
-  /^(?:(?:montre|donne|affiche|voir|liste|quelles? sont|ou sont|je veux voir)(?: moi| nous)? )?(?:toutes )?(?:les |mes |nos )?factures (?:de |du |d |en )(?!la |l )|(?<= |^)(?:dernieres?|recentes?|(?:plus )?(?:grosses?|cheres?|elevees?|petites?)|(?:combien|nombre) de factures|(?:plus|moins) de \d+|liste|recues?)(?= |$)/.test(
+  /^(?:(?:montre|donne|affiche|voir|liste|quelles? sont|ou sont|je veux voir)(?: moi| nous)? )?(?:toutes )?(?:les |mes |nos )?factures (?:de |du |d |en )(?!la |l )|(?<= |^)(?:dernieres?|recentes?|(?:plus )?(?:grosses?|cheres?|elevees?|petites?)|(?:combien|nombre) de factures|moyenn?e?s?|(?:plus|moins) de \d+|liste|recues?)(?= |$)/.test(
     texte,
   );
 /** « Factures de plus de 500 euros » : le montant écrit, et le sens. */
@@ -646,7 +646,7 @@ export const demandeProductivite = (texte: string): "heure" | "personne" | null 
 /** « Le samedi je fais mieux que le vendredi » : deux jours de la semaine comparés. */
 export const deuxJours = (texte: string): boolean =>
   ici(
-    "(?:le |les )?(?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)s? (?:\\w+ ){0,5}(?:que|ou|contre|vs|par rapport au) (?:le |les )?(?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)s?",
+    "(?:le |les )?(?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)s? (?:\\w+ ){0,5}(?:que|ou|contre|vs|par rapport (?:au|a)) (?:le |les |un )?(?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)s?",
   ).test(texte) && !ici("dernier|passe|prochain|\\d+").test(texte);
 /** « Quels produits ont baissé ? » : l'inverse des hausses. */
 export const demandeBaisses = (texte: string): boolean =>

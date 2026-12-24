@@ -49,7 +49,8 @@ describe("PDF : un morceau répété", () => {
     }).toThrow("trop lourd");
     expect(read).toBeLessThanOrEqual(DOCUMENT_MAX_BYTES);
     expect(read).toBeGreaterThan(DOCUMENT_MAX_BYTES / 2);
-  });
+    // Un demi-gigaoctet décompressé : 1 s ici, plus de 6 s sur une machine de contrôle chargée.
+  }, 60_000);
 
   it("« Caviarder » ne lit qu'une fois le fond commun à toutes les pages, et laisse la main entre deux pages", async () => {
     const doc = await repeated(20, "Contents", blank(30), 1);

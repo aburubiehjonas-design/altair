@@ -487,7 +487,8 @@ async function learnReferencesUnchecked(
     const [cur] = await tx
       .select({ extracted: schema.deliveryNoteScans.extracted })
       .from(schema.deliveryNoteScans)
-      .where(eq(schema.deliveryNoteScans.id, scanId));
+      .where(eq(schema.deliveryNoteScans.id, scanId))
+      .for("update");
     if (cur?.extracted)
       await tx
         .update(schema.deliveryNoteScans)
