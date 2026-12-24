@@ -110,6 +110,7 @@ export default async function Dashboard({
             brief={{
               urgent: { count: urgent.length, first: urgent[0]?.title ?? null },
               openShifts: briefing.team?.open ?? 0,
+              away: briefing.team?.away ?? 0,
               lateDeliveries: briefing.deliveries?.late ?? 0,
             }}
             connectHref={hasPermission(s0.ctx, "structure.manage") ? "/administration/connexions" : null}
@@ -141,7 +142,7 @@ async function FiguresBlock({
 }: {
   figures: Promise<HomeFigures | null | "error">;
   hidden: ReadonlySet<HomeItemKey>;
-  brief: Pick<BriefInput, "urgent" | "openShifts" | "lateDeliveries">;
+  brief: Pick<BriefInput, "urgent" | "openShifts" | "away" | "lateDeliveries">;
   connectHref: string | null;
 }) {
   const f = await figures;

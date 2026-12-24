@@ -154,13 +154,14 @@ describe("Accueil › En bref", () => {
     href: `/x/${key}`,
     ...over,
   });
-  const calm = { urgent: { count: 0, first: null }, openShifts: 0, lateDeliveries: 0, monthName: "décembre" };
+  const calm = { urgent: { count: 0, first: null }, openShifts: 0, away: 0, lateDeliveries: 0, monthName: "décembre" };
 
   it("trois lignes au plus, la plus grave d'abord", () => {
     const lines = homeBrief({
       ...calm,
       urgent: { count: 2, first: "Relevé en retard" },
       openShifts: 1,
+      away: 0,
       lateDeliveries: 3,
       tiles: [
         tile("resultat", { figure: fig("-1500.40"), alert: true }),
@@ -202,6 +203,10 @@ describe("Accueil › En bref", () => {
       text: "Ventes de décembre en baisse sur l'an dernier (x).",
     });
     expect(of(change("neutral", "flat")).text).toContain("même niveau");
+    expect(homeBrief({ ...calm, away: 1, tiles: [] })[0]).toMatchObject({
+      tone: "warning",
+      text: "1 personne au planning d'aujourd'hui est absente.",
+    });
     const day = homeBrief({ ...calm, urgent: { count: 1, first: "A" }, openShifts: 2, lateDeliveries: 1, tiles: [] });
     expect(day.map((l) => l.text)).toEqual([
       "Une tâche urgente : A.",

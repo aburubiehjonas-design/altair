@@ -1,4 +1,4 @@
-import { and, eq, gte, inArray, sql } from "drizzle-orm";
+import { and, eq, gte, inArray, notInArray, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import type { PackCode } from "@/lib/modules/packs";
@@ -13,7 +13,7 @@ import { addDaysIso } from "@/lib/reports/period";
  * `null` dans une partie = lecture impossible (affichée « Donnée manquante »), `undefined` = pas de droit (non affichée).
  */
 export type ServiceBriefing = {
-  team?: { midi: number; soir: number; open: number } | null;
+  team?: { midi: number; soir: number; open: number; /** Prévus mais absents. */ away: number } | null;
   deliveries?: { today: string[]; late: number } | null;
   /** Réservations du jour, seulement pour un restaurant qui en reçoit dans ALTAIR (au moins une sur 90 jours). */
   bookings?: { count: number; covers: number } | null;
@@ -36,11 +36,30 @@ export async function serviceBriefing(
     const S = schema.shifts;
     jobs.push(
       dbx
-        .select({ startTime: S.startTime, employeeId: S.employeeId })
+        .select({ startTime: S.startTime, employeeId: S.employeeId, noShow: S.noShow })
         .from(S)
         .where(and(eq(S.organizationId, ctx.organizationId), inArray(S.establishmentId, ids), eq(S.date, today)))
+        .then(async (rows) => {
+          const people = [...new Set(rows.flatMap((r) => (r.employeeId ? [r.employeeId] : [])))];
+          const A = schema.planningAbsences;
+          const off = people.length
+            ? await dbx
+                .select({ employeeId: A.employeeId, part: A.part })
+                .from(A)
+                .where(
+                  and(
+                    eq(A.organizationId, ctx.organizationId),
+                    inArray(A.employeeId, people),
+                    eq(A.date, today),
+                    // Mi-temps thérapeutique : la personne travaille. Shift posé un jour de repos : elle vient, c'est voulu.
+                    notInArray(A.kind, ["temps_partiel_therapeutique", "repos_hebdo"]),
+                  ),
+                )
+            : [];
+          return splitServices(rows, off);
+        })
         .then(
-          (rows) => void (out.team = splitServices(rows)),
+          (team) => void (out.team = team),
           () => void (out.team = null),
         ),
     );
