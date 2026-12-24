@@ -1,5 +1,6 @@
 # Feuille de route
 
+**24/12/2026 (v0.1133)** : HACCP, audit 360°, tour 10 : heure réelle des photos d’étiquettes, saisie de la tablette gardée quand le prénom expire, écarts anciens au dossier de contrôle.
 **24/12/2026 (v0.1089)** : notifications : la cloche ne compte plus les rappels déjà réglés.
 **24/12/2026 (v0.1091)** : HACCP, audit 360°, tour 9 : relevés, huiles et refroidissement saisis sans réseau jamais perdus.
 **24/12/2026 (v0.1095)** : Aide, audit 360°, lot 9 : 48 explications réécrites simplement, phrase d'introduction lisible en entier au téléphone.

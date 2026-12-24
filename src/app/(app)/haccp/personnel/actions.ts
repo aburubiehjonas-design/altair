@@ -2,7 +2,7 @@
 import { uneSeuleFois } from "@/lib/web/une-seule-fois";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { requestMeta, requirePage } from "@/lib/auth/session";
+import { requestMeta, refusPrenom, requirePage } from "@/lib/auth/session";
 import { addHygieneProof, setHygieneRenewal, signHygieneRules } from "@/lib/services/haccp/haccp-personnel";
 import type { FormState } from "@/components/ui/action-form";
 import { toHygieneError } from "../hygiene-errors";
@@ -62,6 +62,8 @@ export async function setHygieneRenewalAction(_p: FormState, f: FormData): Promi
 
 export async function signHygieneRulesAction(_p: FormState, f: FormData): Promise<FormState> {
   f = asForm(f);
+  const refus = await refusPrenom("haccp.record");
+  if (refus) return { status: "error", message: refus };
   const s = await requirePage("haccp.record");
   let name = "";
   try {
