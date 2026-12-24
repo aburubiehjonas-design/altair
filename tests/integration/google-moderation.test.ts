@@ -13,6 +13,7 @@ import { GOOGLE_ACCOUNT_PROVIDER, sealGoogleTokens } from "@/lib/services/accoun
 import { runGoogleReviews } from "@/lib/services/marketing/google-business";
 import { REPLY_NOT_VISIBLE } from "@/lib/google/moderation";
 import { recheckPublished } from "@/lib/services/marketing/google-moderation";
+import { versionTexte } from "@/lib/marketing/version-vue";
 import { canPublishReply, editScheduledReply, publishReply } from "@/lib/services/marketing/review-autopublish";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
@@ -237,6 +238,17 @@ describe("« Publier sur Google »", () => {
     // La réponse refusée n'est pas recopiée à la lecture suivante.
     await runGoogleReviews(at("2026-12-20T11:14:00Z"), db, fake);
     expect((await review("un")).replyText).toBeNull();
+    // Réponse réécrite par un collègue depuis l'ouverture de la page : jamais remplacée sans être lue.
+    await expect(
+      editScheduledReply(
+        A.ctx,
+        id,
+        "Merci pour votre visite.",
+        at("2026-12-20T11:15:00Z"),
+        undefined,
+        versionTexte("Un texte affiché plus tôt."),
+      ),
+    ).rejects.toThrow(/modifié par quelqu'un/);
     await editScheduledReply(A.ctx, id, "Merci pour votre visite.", at("2026-12-20T11:15:00Z"));
     await runGoogleReviews(at("2026-12-20T11:16:00Z"), db, fake);
     expect(puts()).toBe(1);

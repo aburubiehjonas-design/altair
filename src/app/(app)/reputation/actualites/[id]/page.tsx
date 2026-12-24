@@ -198,7 +198,8 @@ export default async function GooglePostPage({
               hidden={{ id: p.id, vue: versionActualite(p) }}
               submit="Enregistrer"
             >
-              <PostFields v={{ ...p, scheduledFor: `${p.day}T${p.time}` }} />
+              {/* Texte régénéré : le champ le reprend, sinon « Enregistrer » remettait l'ancien. */}
+              <PostFields key={versionActualite(p)} v={{ ...p, scheduledFor: `${p.day}T${p.time}` }} />
             </ActionForm>
           ) : (
             <p className="whitespace-pre-wrap text-sm" data-gpost-summary>
