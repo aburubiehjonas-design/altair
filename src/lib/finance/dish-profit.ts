@@ -52,6 +52,8 @@ export interface DishProfitResult {
     profitBeforeTax: string | null;
     profitAfterTax: string | null;
   };
+  /** C19-072 : plats au coût inconnu : dans le CA total, mais pas dans la marge ni dans le bénéfice ; null s'il n'y en a pas. */
+  uncosted: { count: number; revenueHt: string } | null;
   /** Coût matière théorique des plats chiffrés vs coût des marchandises réel de la période. */
   materialGap: { theoretical: string; actual: string | null; diff: string | null } | null;
   /** Part du CA HT de la période couverte par les plats chiffrés, en %. */
@@ -130,6 +132,10 @@ export function dishProfits(dishes: readonly DishInput[], period: ProfitLine): D
       profitBeforeTax: sum("profitBeforeTax"),
       profitAfterTax: sum("profitAfterTax"),
     },
+    uncosted:
+      costed.length < rows.length
+        ? { count: rows.length - costed.length, revenueHt: revenueAll.minus(costedRevenue).toFixed(2) }
+        : null,
     materialGap: costed.length
       ? {
           theoretical: theoretical.toFixed(2),
