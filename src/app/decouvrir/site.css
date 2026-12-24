@@ -19,6 +19,11 @@
 .st-display { font-weight: 800; letter-spacing: -0.045em; line-height: 0.98; font-size: clamp(2.3rem, min(6.2vw, 10.5vh), 5.25rem); }
 .st-h2 { font-weight: 800; letter-spacing: -0.04em; line-height: 1.02; font-size: clamp(2rem, 5.2vw, 4rem); }
 .st-h3 { font-weight: 700; letter-spacing: -0.025em; line-height: 1.1; font-size: clamp(1.35rem, 2.4vw, 1.9rem); }
+/* Très petits écrans (iPhone SE, téléphone pliant fermé) : un mot long comme « Refroidissement » se coupait en deux (tour 16). */
+@media (max-width: 345px) { .st-display { font-size: 2rem; } .st-h2 { font-size: 1.75rem; } }
+@media (max-width: 300px) { .st-display { font-size: 1.65rem; } .st-h2 { font-size: 1.55rem; } .st-tableau :is(th, td) { padding-inline: 0.5rem; font-size: 0.8125rem; } }
+/* Écran très bas (téléphone couché, zoom à 400 %) : l'en-tête fixe prenait jusqu'au quart de la hauteur, il défile avec la page. */
+@media (max-height: 340px) { .site .st-head { position: absolute; } }
 .st-lead { font-size: clamp(1.02rem, 1.5vw, 1.25rem); line-height: 1.6; color: var(--text-muted); }
 .st-eyebrow { display: inline-flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 700; letter-spacing: 0.16em; text-transform: uppercase; color: var(--accent-text); }
 .st-eyebrow::before { content: ""; width: 6px; height: 6px; border-radius: 99px; background: var(--aube); }

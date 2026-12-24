@@ -179,6 +179,7 @@ export async function marketingMonthlyReport(
     reviews,
     fiche,
     ficheMissing: googleOk && !perf,
+    ficheTooOld: googleOk && !perf && !!cfg.insights?.months[0] && month < cfg.insights.months[0].month,
     social: socialPart,
     customers,
   };

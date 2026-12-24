@@ -122,6 +122,8 @@ export interface NotificationInput {
   emailToujours?: boolean;
   /** L'action qui prévient a déjà écarté les doublons (alerte sanitaire) : un texte identique annonce un nouvel écart. */
   sansDoublon?: boolean;
+  /** Parmi les destinataires, ceux qui la gardent dans la cloche seulement (en congé, un collègue présent est prévenu : `leavePlan`). */
+  bellOnly?: readonly string[];
 }
 export interface DispatchResult {
   inApp: number;
@@ -230,6 +232,59 @@ export async function onLeave(
     .groupBy(E.userId)
     .having(sql`bool_or(${A.part} = 'journee') or count(distinct ${A.part}) = 2`);
   return new Set(rows.map((r) => r.userId!));
+}
+
+/**
+ * Congés, pour un module qui prévient ses destinataires un par un ou écrit lui-même l'e-mail (règles automatiques) :
+ * `resting` = absents qui gardent leurs alertes dans la cloche, `covering` = présents joignables. À n'appliquer qu'à ce
+ * qu'une personne de `covering` reçoit aussi. `mailed` : l'e-mail part à chaque destinataire, tous sont donc joignables.
+ */
+export async function leavePlan(
+  dbx: DB | Tx,
+  organizationId: string,
+  userIds: readonly string[],
+  category: string,
+  mailed: boolean,
+  now = new Date(),
+): Promise<{ resting: Set<string>; covering: Set<string> }> {
+  const none = { resting: new Set<string>(), covering: new Set<string>() };
+  if (userIds.length < 2) return none;
+  const away = await onLeave(
+    dbx,
+    organizationId,
+    userIds.map((id) => ({ id })),
+    now,
+  );
+  if (!away.size) return none;
+  const prefs = await dbx
+    .select()
+    .from(P)
+    .where(
+      and(
+        eq(P.organizationId, organizationId),
+        inArray(P.category, [category, LEAVE_PREF]),
+        inArray(P.userId, [...userIds]),
+      ),
+    );
+  const want = (u: string, c: Channel) =>
+    resolveEnabled(
+      category,
+      c,
+      prefs.find((p) => p.userId === u && p.category === category && p.channel === c)?.enabled,
+    );
+  const phones = new Set(
+    (
+      await dbx
+        .select({ userId: S.userId })
+        .from(S)
+        .where(and(eq(S.organizationId, organizationId), inArray(S.userId, [...userIds])))
+    ).map((s) => s.userId),
+  );
+  const covering = new Set(userIds.filter((u) => !away.has(u) && (mailed || (phones.has(u) && want(u, "push")))));
+  const resting = [...away].filter(
+    (u) => want(u, "in_app") && (prefs.find((p) => p.userId === u && p.category === LEAVE_PREF)?.enabled ?? true),
+  );
+  return covering.size ? { resting: new Set(resting), covering } : none;
 }
 
 /**
@@ -357,10 +412,9 @@ export async function dispatchNotification(
   const reachable = (u: string) => (!!cfg && want(u, "email")) || subs.some((s) => s.userId === u);
   const covered = !!leave?.size && people.some((p) => !leave.has(p.id) && reachable(p.id));
   const resting = (u: string) =>
-    covered &&
-    leave!.has(u) &&
     want(u, "in_app") &&
-    (prefs.find((p) => p.userId === u && p.category === LEAVE_PREF)?.enabled ?? true);
+    (n.bellOnly?.includes(u) ||
+      (covered && leave!.has(u) && (prefs.find((p) => p.userId === u && p.category === LEAVE_PREF)?.enabled ?? true)));
 
   const sms = activeSmsProvider();
   const base = { organizationId, category: cat.code, title };

@@ -87,3 +87,39 @@ describe("C07-026 : retirer un membre n'arrête plus une tablette sans prévenir
     expect(await stoppedDevicesOf(A.ctx, m.id)).toEqual(["Bar"]);
   });
 });
+
+describe("C13-078 : un appareil relié s'annonce", () => {
+  const avis = (userId: string, name: string) =>
+    db
+      .select()
+      .from(schema.notifications)
+      .where(
+        and(
+          eq(schema.notifications.userId, userId),
+          eq(schema.notifications.kind, "appareil_relie"),
+          eq(schema.notifications.title, `Nouvel appareil relié : ${name}`),
+        ),
+      );
+
+  it("le propriétaire et la personne qui a créé le code l'apprennent, pas les autres membres", async () => {
+    const m = await membre("relie@test.local");
+    const autre = await membre("autre@test.local");
+    await appareil(m.ctx, "Téléphone inconnu");
+    for (const id of [A.userId, m.userId]) {
+      const list = await avis(id, "Téléphone inconnu");
+      expect(list).toHaveLength(1);
+      expect(list[0]!.body).toContain("Tablette HACCP, Cuisine test");
+      expect(list[0]!.href).toBe("/haccp/appareils");
+    }
+    expect(await avis(autre.userId, "Téléphone inconnu")).toHaveLength(0);
+  });
+
+  it("le propriétaire qui relie lui-même reçoit un seul avis ; un code refusé n'en envoie aucun", async () => {
+    const { code } = await createTablet(A.ctx, { establishmentId: est, mode: "achats", name: "Réserve" });
+    await expect(pairTablet(code, new Date(), undefined, null, "haccp")).rejects.toThrow("Achats");
+    expect(await avis(A.userId, "Réserve")).toHaveLength(0);
+    await pairTablet(code);
+    await expect(pairTablet(code)).rejects.toThrow("Code inconnu ou expiré");
+    expect(await avis(A.userId, "Réserve")).toHaveLength(1);
+  });
+});

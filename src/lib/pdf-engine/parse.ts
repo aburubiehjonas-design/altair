@@ -287,3 +287,17 @@ export function missingAmounts(before: string, after: string): string[] {
  * montants, ni dans le PDF ni dans le classeur. Règle pure.
  */
 export const oneWordPerLine = (text: string) => text.split(/\s+/).filter(Boolean).join("\n");
+
+/**
+ * Texte écrit par Poppler dans ses sorties HTML et XML, sans balises ni codes (« d&apos;Or » → « d'Or »). Une seule règle pour
+ * tous les outils : l'apostrophe oubliée dans l'une d'elles laissait « O'Connor » lisible après « Caviarder ».
+ */
+const ENTITIES: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'" };
+export const plainXml = (s: string) =>
+  s
+    .replace(/<[^>]*>/g, "")
+    .replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (m, e: string) =>
+      e[0] === "#"
+        ? String.fromCodePoint(e[1] === "x" || e[1] === "X" ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10))
+        : (ENTITIES[e] ?? m),
+    );

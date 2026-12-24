@@ -55,6 +55,8 @@ export interface MonthlyReport {
   } | null;
   /** Fiche Google reliée mais mois absent du relevé Google. */
   ficheMissing: boolean;
+  /** Mois plus ancien que ce qu'ALTAIR garde du relevé Google (6 mois et le mois en cours) : il n'arrivera plus. */
+  ficheTooOld?: boolean;
   social: { published: number; failed: number } | null;
   /** `restaurants` : nombre de restaurants qui partagent ce fichier clients (il est commun à l'organisation). */
   customers: { created: number; emailConsent: number; restaurants?: number } | null;
@@ -135,7 +137,7 @@ export function reportLines(r: MonthlyReport): { title: string; lines: string[] 
         ]
       : [
           r.ficheMissing
-            ? `Vues de la fiche : ${MISSING} (mois pas encore relevé par Google)`
+            ? `Vues de la fiche : ${MISSING} (${r.ficheTooOld ? "ALTAIR garde les 6 derniers mois de Google" : "mois pas encore relevé par Google"})`
             : "Fiche Google non reliée.",
         ],
   });

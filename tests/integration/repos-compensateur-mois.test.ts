@@ -8,7 +8,7 @@ import { leaveCounters, saveLeaveSettings } from "@/lib/services/team/leave";
 import { payrollMonth } from "@/lib/services/team/payroll";
 import { createShift, validateShift } from "@/lib/services/team/planning";
 import { createEmployee } from "@/lib/services/team/team";
-import { restOnMonth } from "@/lib/services/team/rest-settings";
+import { bankCoversYear, restOnMonth } from "@/lib/services/team/rest-settings";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 let A: Awaited<ReturnType<typeof makeTenant>>;
@@ -31,9 +31,8 @@ async function week40(monday: number, month: string) {
 }
 const set = (establishmentId: string, overtimeAsRest: boolean, today: string) =>
   saveLeaveSettings(A.ctx, { establishmentId, cpUnit: "ouvrables", overtimeAsRest }, db, { today });
-const rc = async () =>
-  (await leaveCounters(A.ctx, { establishmentIds: [paris, lyon], today: TODAY })).find((r) => r.employee.id === eva)!
-    .rc;
+const rc = async (today = TODAY) =>
+  (await leaveCounters(A.ctx, { establishmentIds: [paris, lyon], today })).find((r) => r.employee.id === eva)!.rc;
 const rest = async (month: string) => {
   const p = await payrollMonth(A.ctx, paris, month);
   const row = p.rows.find((r) => r.employee.id === eva)!;
@@ -91,10 +90,35 @@ it("réglage décoché en décembre : novembre garde son repos, dans le compteur
 });
 
 it("bande d'heures activée : l'écart y est déjà compté, il ne donne pas aussi du repos", async () => {
-  await setHourBank(A.ctx, paris, true);
+  await setHourBank(A.ctx, paris, true, db, { today: "2026-12-10" });
   expect((await rc()).acquiredMin).toBe(0);
-  await setHourBank(A.ctx, paris, false);
+  await setHourBank(A.ctx, paris, false, db, { today: "2026-12-11" });
   expect((await rc()).acquiredMin).toBe(72);
+});
+
+it("C02-112 : année finie avec la bande d'heures, coupée puis réactivée ensuite, ses heures ne redonnent pas de repos", async () => {
+  const bank = (on: boolean, today: string) => setHourBank(A.ctx, paris, on, db, { today });
+  await bank(true, "2026-12-12");
+  expect((await rc("2027-02-01")).acquiredMin).toBe(0);
+  await bank(false, "2027-02-02");
+  expect((await rc("2027-02-03")).acquiredMin).toBe(0);
+  await bank(true, "2027-03-01");
+  expect((await rc("2027-03-02")).acquiredMin).toBe(0);
+});
+
+it("bande d'heures : année en cours selon le réglage du jour, année finie selon sa dernière semaine", () => {
+  const on = (date: string) => ({ date, before: false, after: true }),
+    off = (date: string) => ({ date, before: true, after: false });
+  // Activée en janvier 2027 : 2026, réglée autrement, garde son repos.
+  expect(bankCoversYear([on("2027-01-10")], 2026, "2027-02-01", true)).toBe(false);
+  expect(bankCoversYear([on("2027-01-10")], 2027, "2027-02-01", true)).toBe(true);
+  // Coupée avant la fin de l'année : ses heures ne sont plus dans la bande.
+  expect(bankCoversYear([on("2026-03-01"), off("2026-12-01")], 2026, "2027-02-01", false)).toBe(false);
+  // Coupée le vendredi 1er janvier : la semaine du Nouvel An appartient encore à 2026.
+  expect(bankCoversYear([on("2026-03-01"), off("2027-01-01")], 2026, "2027-02-01", false)).toBe(false);
+  // Activée avant la tenue du journal, coupée en 2027.
+  expect(bankCoversYear([off("2027-02-01")], 2026, "2027-03-01", false)).toBe(true);
+  expect(bankCoversYear([], 2026, "2027-03-01", true)).toBe(true);
 });
 
 it("réglage d'avant le premier changement noté au journal", () => {

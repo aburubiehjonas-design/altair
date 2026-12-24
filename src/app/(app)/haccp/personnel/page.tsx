@@ -3,6 +3,8 @@ import { PhoneFold } from "@/components/ui/phone-fold";
 import Link from "next/link";
 import { CheckCircle2, CircleAlert, GraduationCap, PenLine } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
+import { equipeDansHaccp } from "@/lib/haccp/hors-pack";
+import { viewOf } from "@/lib/modules/packs";
 import { hasPermission } from "@/lib/auth/permissions";
 import { personnelBoard } from "@/lib/services/haccp/haccp-personnel";
 import { HYGIENE_RULES, HYGIENE_TRAINING_SOURCE, newcomerSteps, trainingObligationMet } from "@/lib/haccp/personnel";
@@ -11,7 +13,7 @@ import { todayParis } from "@/lib/web/scope";
 import { Alert, Badge, Card, CardTitle, EmptyState, PageHeader, tableClass } from "@/components/ui/primitives";
 import { loadScope } from "../../scope-data";
 import { EstablishmentPicker } from "@/components/ui/establishment-picker";
-import { ProofForm, RenewalForm, SignRulesForm } from "./forms";
+import { AjouterPersonneForm, ProofForm, RetirerPersonneForm, RenewalForm, SignRulesForm } from "./forms";
 import { pluriel } from "@/lib/format/pluriel";
 
 export const metadata: Metadata = { title: "Personnel et hygiène" };
@@ -33,6 +35,8 @@ export default async function HaccpPersonnelPage({
   const est = scope.establishments.find((e) => e.id === scope.selection) ?? scope.establishments[0];
   const canRecord = hasPermission(s.ctx, "haccp.record"),
     canManage = hasPermission(s.ctx, "haccp.manage");
+  // Tour 27 : la page Équipe est fermée à un restaurant qui n'a que le HACCP ; l'équipe se tient alors ici.
+  const gereEquipe = !s.tablet && hasPermission(s.ctx, "team.manage") && equipeDansHaccp(viewOf(s.org!));
   const today = todayParis();
   const board = est ? await personnelBoard(s.ctx, est.id, today) : null;
   const q = est ? `?e=${est.id}` : "";
@@ -187,7 +191,13 @@ export default async function HaccpPersonnelPage({
           <Card>
             <CardTitle>Équipe</CardTitle>
             {!board.rows.length ? (
-              <EmptyState title="Aucun salarié">Ajoutez d&apos;abord vos salariés dans Équipe.</EmptyState>
+              <EmptyState title="Aucun salarié">
+                {gereEquipe
+                  ? "Ajoutez votre équipe ci-dessous : chacun touchera son prénom sur la tablette."
+                  : s.tablet || equipeDansHaccp(viewOf(s.org!))
+                    ? "Demandez à votre responsable d'ajouter l'équipe."
+                    : "Ajoutez d'abord vos salariés dans Équipe."}
+              </EmptyState>
             ) : (
               <div className="overflow-x-auto">
                 <table data-cartes className={tableClass}>
@@ -206,6 +216,7 @@ export default async function HaccpPersonnelPage({
                         <td>
                           <span className="font-medium">{r.name}</span>
                           <span className="block text-xs text-muted">{r.team}</span>
+                          {gereEquipe && <RetirerPersonneForm employeeId={r.employeeId} name={r.name} />}
                         </td>
                         <td data-label="Formation">
                           {r.training ? (
@@ -294,6 +305,13 @@ export default async function HaccpPersonnelPage({
               </div>
             )}
           </Card>
+
+          {gereEquipe && (
+            <Card data-ajouter-personne>
+              <CardTitle>Ajouter une personne</CardTitle>
+              <AjouterPersonneForm establishmentId={est.id} />
+            </Card>
+          )}
 
           {canManage && board.rows.length > 0 && (
             <Card>

@@ -69,7 +69,7 @@ export default async function GroupsPage() {
             Groupes de restauration
           </p>
           <h1
-            className="st-display mx-auto mt-5 max-w-5xl !text-[clamp(2.4rem,6.4vw,5rem)]"
+            className="st-display mx-auto mt-5 max-w-5xl !text-[clamp(min(10vw,2.4rem),6.4vw,5rem)]"
             data-reveal
             style={delay(80)}
           >

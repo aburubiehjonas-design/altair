@@ -253,6 +253,81 @@ describe("nuisibles", () => {
   });
 });
 
+describe("tour 17 : changement de prestataire, constat, relances", () => {
+  const at = new Date("2026-12-10T09:00:00Z");
+  const site = async (name: string) => {
+    const co = await createCompany(A.ctx, { legalName: `${name} SAS` });
+    return (await createEstablishment(A.ctx, { companyId: co.id, name })).id;
+  };
+
+  it("C01-158 : l'ancien passage garde son prestataire, l'ancien contrat reste consultable et ne se modifie plus", async () => {
+    const e = await site("Change");
+    const old = await saveContract(A.ctx, null, { establishmentId: e, providerName: "Premier", visitsPerYear: "4" });
+    await addPestDocuments(A.ctx, "contrat", old.id, [
+      { bytes: new TextEncoder().encode("%PDF-1.4 a"), name: "a.pdf" },
+    ]);
+    const { visit } = await recordVisit(A.ctx, { establishmentId: e, visitOn: "2026-10-01" }, { now: at });
+    await saveContract(A.ctx, null, { establishmentId: e, providerName: "Second", visitsPerYear: "4" });
+    const [row] = await db
+      .select({ name: schema.pestControlContracts.providerName })
+      .from(schema.pestControlVisits)
+      .innerJoin(schema.pestControlContracts, eq(schema.pestControlContracts.id, schema.pestControlVisits.contractId))
+      .where(eq(schema.pestControlVisits.id, visit.id));
+    expect(row!.name).toBe("Premier");
+    const o = await pestOverview(A.ctx, e, at);
+    expect(o.contract?.providerName).toBe("Second");
+    expect(o.formerContracts.map((x) => [x.providerName, x.documents.length, x.hasPlan])).toEqual([
+      ["Premier", 1, false],
+    ]);
+    await expect(
+      saveContract(A.ctx, old.id, { establishmentId: e, providerName: "Écran resté ouvert" }),
+    ).rejects.toThrow(/remplacé/);
+  });
+
+  it("C01-160 : un retard encore ouvert n'en ouvre pas un deuxième le mois suivant ; clos sans passage, il revient", async () => {
+    const e = await site("Relances");
+    await saveContract(A.ctx, null, {
+      establishmentId: e,
+      providerName: "Lent",
+      visitsPerYear: "12",
+      startsOn: "2026-01-01",
+    });
+    const CA = schema.haccpCorrectiveActions;
+    const gaps = () => db.select().from(CA).where(eq(CA.establishmentId, e));
+    await runPestReminders(at);
+    expect(await gaps()).toHaveLength(1);
+    await runPestReminders(new Date("2027-01-05T09:00:00Z"));
+    expect(await gaps()).toHaveLength(1);
+    await db
+      .update(CA)
+      .set({ closedAt: at, closedBy: A.ctx.userId, actionTaken: "Prestataire appelé" })
+      .where(eq(CA.establishmentId, e));
+    await runPestReminders(new Date("2027-01-06T09:00:00Z"));
+    expect(await gaps()).toHaveLength(2);
+  });
+
+  it("C01-161 : des nuisibles cochés demandent une activité, sauf si le technicien la remplit sur son lien", async () => {
+    const e = await site("Constat");
+    const v = { establishmentId: e, visitOn: "2026-12-01", pests: ["rongeurs"] };
+    await expect(recordVisit(A.ctx, v, { now: at })).rejects.toThrow(/faible ou forte/);
+    await expect(recordVisit(A.ctx, { ...v, activity: "aucune" }, { now: at })).rejects.toThrow(/corrigez/);
+    expect((await recordVisit(A.ctx, v, { now: at, withSignLink: true })).token).toBeTruthy();
+    expect((await recordVisit(A.ctx, { ...v, activity: "faible" }, { now: at })).visit.id).toBeTruthy();
+  });
+
+  it("C01-162 : un nouveau contrat qui n'a pas commencé n'est pas en retard ; C01-163 : passages du contrat à part", async () => {
+    expect(nextVisitDue("2026-01-10", "2026-12-01", 4)).toBe("2027-03-02");
+    // C01-025 : le passage fait sous l'ancien contrat compte encore quand l'échéance tombe après le renouvellement.
+    expect(nextVisitDue("2026-11-01", "2026-12-01", 4)).toBe("2027-01-31");
+    expect(nextVisitDue(null, null, 4)).toBeNull();
+    const e = await site("Compte");
+    await recordVisit(A.ctx, { establishmentId: e, visitOn: "2026-12-01", kind: "curatif" }, { now: at });
+    await recordVisit(A.ctx, { establishmentId: e, visitOn: "2026-12-02", kind: "contrat" }, { now: at });
+    const o = await pestOverview(A.ctx, e, at);
+    expect([o.last12, o.last12Contract]).toEqual([2, 1]);
+  });
+});
+
 describe("documents nuisibles (v0.249)", () => {
   const jpeg = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0, 0x10, 0x4a, 0x46, 0x49, 0x46, 0, 1]);
   const pdf = new TextEncoder().encode("%PDF-1.4 contrat");

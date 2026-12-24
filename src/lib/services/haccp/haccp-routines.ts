@@ -30,7 +30,7 @@ import type { Period } from "@/lib/finance";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { serviceDay, serviceHHMM } from "@/lib/haccp/service-time";
-import { cleaningDueBy, effectiveDueBy } from "@/lib/haccp/now";
+import { cleaningDueBy, dueBeforeCreation, effectiveDueBy } from "@/lib/haccp/now";
 import { isMoment } from "@/lib/ops/service";
 import { eveningServiceOn } from "@/lib/services/haccp/evening-service";
 import { proofPhoto } from "@/lib/services/haccp/photo-proof";
@@ -267,6 +267,16 @@ export async function archiveCleaning(
         .set({ archivedAt: archived ? new Date() : null })
         .where(eq(schema.cleaningZones.id, id))
         .returning();
+      // C01-170 : « Supprimer » une zone retire ses postes au même instant. La réactiver les rend, sinon elle revenait vide ;
+      // un poste retiré avant, à part, le reste.
+      const tasks =
+        !archived && before.archivedAt
+          ? await tx
+              .update(schema.cleaningTasks)
+              .set({ archivedAt: null })
+              .where(and(eq(schema.cleaningTasks.zoneId, id), eq(schema.cleaningTasks.archivedAt, before.archivedAt)))
+              .returning({ id: schema.cleaningTasks.id })
+          : [];
       await writeAudit(tx, {
         organizationId: ctx.organizationId,
         userId: ctx.userId,
@@ -274,7 +284,7 @@ export async function archiveCleaning(
         entityType: "cleaning_zone",
         entityId: id,
         before,
-        after: row,
+        after: tasks.length ? { ...row, tasks: tasks.map((t) => t.id) } : row,
       });
     });
     return;
@@ -501,8 +511,8 @@ export type PlanTask = typeof schema.cleaningTasks.$inferSelect & {
   due: boolean;
   late: boolean;
   doneToday: number;
-  /** Heure limite du passage attendu maintenant (fermeture pour le second passage du soir). */
-  limit: string | null;
+  /** Heure limite du passage attendu maintenant : la sienne, sinon l'heure automatique ; la fermeture pour celui du soir. */
+  limit: string;
 };
 
 /** Plan de nettoyage d'un établissement avec, pour chaque poste, le dernier passage et s'il est à faire aujourd'hui. */
@@ -579,6 +589,13 @@ export async function cleaningPlan(
     nowHHMM >= SERVICE_SPLIT &&
     tasks.some((t) => t.frequency === "service") &&
     (await eveningServiceOn(dbx, ctx.organizationId, establishmentId, today));
+  // C01-169 : un poste sans heure a son heure automatique, et un jour fermé n'a pas de retard, comme « À faire maintenant ».
+  // L'une après l'autre : le plan de maîtrise sanitaire appelle cette lecture dans sa transaction.
+  const open = await openOnDay(dbx, establishmentId, today);
+  const [settings] = await dbx
+    .select({ defaultDueBy: schema.haccpDaySettings.defaultDueBy })
+    .from(schema.haccpDaySettings)
+    .where(eq(schema.haccpDaySettings.establishmentId, establishmentId));
   const l = new Map(last.map((x) => [x.id, x])),
     c = new Map(counts.map((x) => [x.id, Number(x.n)]));
   return zones.map((zone) => ({
@@ -590,9 +607,11 @@ export async function cleaningPlan(
         const lastDoneAt = x ? new Date(x.doneAt) : null;
         const lastAt = lastDoneAt ? `${serviceDay(lastDoneAt)} ${serviceHHMM(lastDoneAt)}` : null;
         const due = !t.archivedAt && cleaningDueNow(t.frequency, lastAt, today, nowHHMM, evening);
-        const limit = eveningPassDue(t.frequency, lastAt, today, nowHHMM, evening)
-          ? cleaningDueBy({ dueBy: t.dueBy, name: t.name, evening: true })
-          : t.dueBy;
+        const limit = cleaningDueBy(
+          { dueBy: t.dueBy, name: t.name, evening: eveningPassDue(t.frequency, lastAt, today, nowHHMM, evening) },
+          settings?.defaultDueBy,
+        );
+        const since = serviceDay(t.createdAt) === today ? serviceHHMM(t.createdAt) : null;
         return {
           ...t,
           lastDoneAt,
@@ -600,7 +619,7 @@ export async function cleaningPlan(
           doneToday: c.get(t.id) ?? 0,
           due,
           limit,
-          late: due && checklistDue(limit, false, nowHHMM) === "en_retard",
+          late: open && due && !dueBeforeCreation(limit, since) && checklistDue(limit, false, nowHHMM) === "en_retard",
         };
       }),
   }));
@@ -993,7 +1012,15 @@ export async function saveChecklistTemplate(
         throw new HaccpError("Une liste de contrôle reste dans son établissement.");
       const [row] = await tx
         .update(schema.checklistTemplates)
-        .set({ name: data.name, items: data.items, dueBy: data.dueBy, ...extra })
+        .set({
+          name: data.name,
+          items: data.items,
+          dueBy: data.dueBy,
+          photoItems,
+          // C01-171 : le formulaire ne montre ni le moment ni l'équipe ; modifier un point les effaçait.
+          ...(input.moment === undefined ? {} : { moment: data.moment }),
+          ...(input.team === undefined ? {} : { team: data.team }),
+        })
         .where(eq(schema.checklistTemplates.id, id))
         .returning();
       await writeAudit(tx, {
@@ -1144,13 +1171,27 @@ export async function submitChecklist(
         clientRef,
         ...(doneAt ? { doneAt } : {}),
       })
+      .onConflictDoNothing()
       .returning();
+    if (!row) {
+      // C01-172 : les deux envois de la même liste arrivés ensemble ; le second rend la liste déjà enregistrée.
+      const [kept] = await tx
+        .select()
+        .from(schema.checklistRuns)
+        .where(
+          and(
+            eq(schema.checklistRuns.organizationId, ctx.organizationId),
+            eq(schema.checklistRuns.clientRef, clientRef!),
+          ),
+        );
+      return kept!;
+    }
     if (proofs.length)
       await tx.insert(schema.checklistRunPhotos).values(
         proofs.map((p) => ({
           organizationId: ctx.organizationId,
           establishmentId: t.establishmentId,
-          runId: row!.id,
+          runId: row.id,
           itemIndex: p.index,
           photo: p.data,
           mime: p.mime,
@@ -1161,7 +1202,7 @@ export async function submitChecklist(
       userId: ctx.userId,
       action: "checklist.submit",
       entityType: "checklist_run",
-      entityId: row!.id,
+      entityId: row.id,
       after: { ...row, photos: proofs.map((p) => p.index), ...(changed ? { listChangedSince: true } : {}) },
     });
     const refused = answers.filter((a) => a.answer === "non");
@@ -1169,16 +1210,16 @@ export async function submitChecklist(
       await openRecordedNcTx(tx, ctx, {
         establishmentId: t.establishmentId,
         source: "liste_controle",
-        sourceId: row!.id,
+        sourceId: row.id,
         title:
           refused.length === 1
             ? `${t.name} : « ${refused[0]!.label} » non conforme`
             : `${t.name} : ${refused.length} points non conformes`,
         action: refusedPointsText(refused),
-        href: `/haccp/checklists/resultats/${row!.id}`,
-        detectedAt: row!.doneAt,
+        href: `/haccp/checklists/resultats/${row.id}`,
+        detectedAt: row.doneAt,
       });
-    return row!;
+    return row;
   });
 }
 

@@ -459,6 +459,12 @@ export async function retentionOverview(ctx: AccessContext, now = new Date(), db
     dbx.select().from(S).where(eq(S.organizationId, org)),
     dbx.select().from(H).where(eq(H.organizationId, org)),
   ]);
+  const names = new Map<string, string>();
+  if (wholeAccount)
+    for (const r of RETENTION_RULES) {
+      const ids = holds.filter((h) => h.ruleKey === r.key).map((h) => h.entityId);
+      for (const x of await recordLabels(dbx, r.key, org, ids)) names.set(`${r.key}:${x.id}`, x.label);
+    }
   const rules = [];
   for (const r of RETENTION_RULES) {
     const cutoff = monthsAgo(now, r.months);
@@ -474,7 +480,12 @@ export async function retentionOverview(ctx: AccessContext, now = new Date(), db
       firstNoticeAt: st?.firstNoticeAt ?? null,
       lastRunAt: st?.lastRunAt ?? null,
       lastApplied: st?.lastApplied ?? 0,
-      holds: wholeAccount ? holds.filter((h) => h.ruleKey === r.key) : [],
+      // Le nom de la fiche gardée (C07-061) : sans lui, deux litiges ne se distinguaient pas au moment d'en libérer un.
+      holds: wholeAccount
+        ? holds
+            .filter((h) => h.ruleKey === r.key)
+            .map((h) => ({ ...h, label: names.get(`${r.key}:${h.entityId}`) ?? null }))
+        : [],
     });
   }
   return { rules, wholeAccount, canManage: wholeAccount && hasPermission(ctx, "privacy.manage") };
@@ -601,17 +612,24 @@ export async function upcomingRecords(
       ctx.organizationId,
       new Date(monthsAgo(now, rule.months).getTime() + NOTICE_WINDOW_DAYS * DAY),
     )
-  ).slice(0, 100);
+  ).slice(0, 1000);
+  return (await recordLabels(dbx, rule.key, ctx.organizationId, ids)).sort((a, b) =>
+    a.label.localeCompare(b.label, "fr"),
+  );
+}
+
+/** Libellé court des fiches d'une règle, dans l'organisation seulement. */
+async function recordLabels(dbx: DB, key: RetentionRuleKey, org: string, ids: readonly string[]) {
   if (!ids.length) return [];
   const q = labelQuery(
-    rule.key,
+    key,
     sql.join(
       ids.map((id) => sql`${id}::uuid`),
       sql`, `,
     ),
-  )!;
-  const rows = await dbx.execute<{ id: string; label: string }>(q);
-  return rows.rows.sort((a, b) => a.label.localeCompare(b.label, "fr"));
+  );
+  if (!q) return [];
+  return (await dbx.execute<{ id: string; label: string }>(sql`${q} AND organization_id = ${org}`)).rows;
 }
 
 export class RetentionError extends DomainError {}

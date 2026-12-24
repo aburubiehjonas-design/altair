@@ -19,8 +19,21 @@ export function CaptionField({
   const [text, setText] = useState(defaultValue);
   const [extra, setExtra] = useState(hashtags ?? "");
   // Comptés comme à l'enregistrement : un hashtag déjà dans la légende n'est pas ajouté une deuxième fois.
-  const tags = countHashtags(withHashtags(text, parseHashtags(extra)));
-  const over = tags > MAX_HASHTAGS;
+  const wanted = parseHashtags(extra);
+  const final = withHashtags(text, wanted);
+  const tags = countHashtags(withHashtags(text, wanted));
+  // Rien n'est coupé en silence : un texte collé trop long reste entier, et un hashtag qui ne tient pas est annoncé.
+  const extraChars = text.trim().length - MAX_CAPTION;
+  const kept = new Set((final.match(/#[\p{L}\p{N}_]+/gu) ?? []).map((t) => t.toLowerCase()));
+  const left = wanted.filter((t) => !kept.has(t.toLowerCase())).length;
+  const problem =
+    extraChars > 0
+      ? `${extraChars.toLocaleString("fr-FR")} ${extraChars > 1 ? "caractères" : "caractère"} de trop : raccourcissez la légende`
+      : tags > MAX_HASHTAGS
+        ? "Instagram refusera la publication"
+        : left > 0
+          ? `plus de place pour ${left} ${left > 1 ? "hashtags" : "hashtag"} du champ Hashtags`
+          : null;
   return (
     <div>
       <Label htmlFor="caption" required>
@@ -30,7 +43,6 @@ export function CaptionField({
         id="caption"
         name="caption"
         required
-        maxLength={MAX_CAPTION}
         value={text}
         onChange={(e) => setText(e.target.value)}
         aria-describedby="caption-count"
@@ -38,11 +50,11 @@ export function CaptionField({
       />
       <p
         id="caption-count"
-        className={`mt-1 text-xs ${over ? "font-semibold text-danger" : "text-muted"}`}
+        className={`mt-1 text-xs ${problem ? "font-semibold text-danger" : "text-muted"}`}
         data-caption-count
       >
         {text.length.toLocaleString("fr-FR")} / {MAX_CAPTION.toLocaleString("fr-FR")} caractères · {tags} /{" "}
-        {MAX_HASHTAGS} hashtags{over ? " : Instagram refusera la publication" : ""}
+        {MAX_HASHTAGS} hashtags{problem && ` : ${problem}`}
       </p>
       {hashtags !== undefined && (
         <div className="mt-3">

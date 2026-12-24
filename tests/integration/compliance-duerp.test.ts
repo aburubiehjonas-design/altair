@@ -16,6 +16,7 @@ import {
   publishDuerp,
   saveDuerpRisk,
   saveDuerpUnit,
+  type DuerpSnapshot,
 } from "@/lib/services/compliance/compliance-duerp";
 import { sosDossier } from "@/lib/services/compliance/compliance-sos";
 import { deleteEstablishment } from "@/lib/services/account/establishment-deletion";
@@ -300,5 +301,55 @@ describe("DUERP, audit 360° tour 6", () => {
     const again = risk();
     again.set("ouvertDepuis", "0");
     expect(await saveRiskAction(idle, again)).toMatchObject({ status: "success" });
+  });
+});
+
+describe("DUERP, audit 360° tour 19", () => {
+  const read = async (id: string) =>
+    (await getDuerp(A.ctx, lyon)).units.flatMap((u) => u.risks).find((r) => r.id === id)!;
+  it("enregistrer sans rien changer laisse la version publiée à jour, sans ligne au journal (C06-099)", async () => {
+    const u = await saveDuerpUnit(A.ctx, { establishmentId: lyon, name: "Unité tour 19", headcount: "3" });
+    const saisie = { unitId: u.id, hazard: "bruit", situation: "Moulin à café", gravity: "1", probability: "2" };
+    const r = await saveDuerpRisk(A.ctx, saisie);
+    await publishDuerp(A.ctx, lyon, { note: "Tour 19", authorName: "Test" });
+    const before = (await audits("duerp.risk_update")).length + (await audits("duerp.unit_update")).length;
+    await saveDuerpRisk(A.ctx, { ...saisie, id: r.id, existingMeasures: "", actionStatus: "" });
+    await saveDuerpUnit(A.ctx, { establishmentId: lyon, id: u.id, name: "Unité tour 19", headcount: 3 });
+    expect((await getDuerp(A.ctx, lyon)).state).toBe("a_jour");
+    expect((await audits("duerp.risk_update")).length + (await audits("duerp.unit_update")).length).toBe(before);
+    await saveDuerpRisk(A.ctx, { ...saisie, id: r.id, existingMeasures: "Bouchons d'oreille" });
+    expect((await getDuerp(A.ctx, lyon)).state).toBe("a_publier");
+  });
+  it("nouvelle action écrite à la place d'une action faite : suivie de nouveau (C06-101)", async () => {
+    const u = await saveDuerpUnit(A.ctx, { establishmentId: lyon, name: "Unité actions" });
+    const saisie = { unitId: u.id, hazard: "chute", situation: "Sol gras" };
+    const r = await saveDuerpRisk(A.ctx, { ...saisie, plannedAction: "Poser un tapi", actionDue: "2026-01-05" });
+    await completeDuerpAction(A.ctx, r.id);
+    // Une faute corrigée dans l'action faite ne la rouvre pas.
+    const fixed = { ...saisie, id: r.id, plannedAction: "Poser un tapis", actionStatus: "faite" };
+    expect(await saveDuerpRisk(A.ctx, { ...fixed, actionDue: "2026-01-05" })).toMatchObject({ reopened: false });
+    expect((await read(r.id)).actionStatus).toBe("faite");
+    current = A.ctx;
+    const f = new FormData();
+    for (const [k, v] of Object.entries({ ...fixed, plannedAction: "Refaire le sol", actionDue: "2026-02-01" }))
+      f.set(k, v);
+    f.set("ouvertDepuis", "0");
+    expect(await saveRiskAction({ status: "idle", message: null }, f)).toMatchObject({
+      status: "success",
+      message: expect.stringMatching(/notée « À faire »/),
+    });
+    expect(await read(r.id)).toMatchObject({ actionStatus: "a_faire", late: true });
+  });
+  it("un risque évalué n'est plus publié comme « proposé par le modèle » (C06-102)", async () => {
+    const co = await createCompany(A.ctx, { legalName: "Modèle SAS" });
+    const est = (await createEstablishment(A.ctx, { companyId: co.id, name: "Bistrot Modèle" })).id;
+    await loadDuerpTemplate(A.ctx, est);
+    const r = (await getDuerp(A.ctx, est)).units[0]!.risks[0]!;
+    const { id, unitId, hazard, situation } = r;
+    await saveDuerpRisk(A.ctx, { id, unitId, hazard, situation, gravity: 2, probability: 2 });
+    const v = await publishDuerp(A.ctx, est, { note: "Création", authorName: "Test" });
+    const risks = (v.snapshot as DuerpSnapshot).units.flatMap((u) => u.risks);
+    expect(risks.filter((x) => !x.fromTemplate).map((x) => x.situation)).toEqual([situation]);
+    expect(risks.length).toBeGreaterThan(5);
   });
 });

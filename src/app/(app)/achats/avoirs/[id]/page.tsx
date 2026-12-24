@@ -1,4 +1,5 @@
 import { AskForm } from "@/components/ui/ask-form";
+import { MotsDuTableau } from "@/components/help/mots-du-tableau";
 import { PHONE_ROWS } from "@/components/ui/phone-cards";
 import { unitCount } from "@/lib/format/quantite";
 import { FormPending } from "@/components/ui/form-pending";
@@ -31,6 +32,8 @@ import {
 } from "../credit-forms";
 import { emailCreditAction, markCreditSentAction, removeCreditPhotoAction } from "../actions";
 import { creditTone } from "../ui";
+import { AlreadyCounted } from "@/components/purchasing/already-counted";
+import { AnswerOnTop } from "@/components/ui/answer-on-top";
 import { HaccpReceptionAlert } from "@/components/purchasing/haccp-reception-alert";
 import { todayParis } from "@/lib/web/scope";
 
@@ -42,12 +45,12 @@ export default async function CreditRequestPage({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ ok?: string; haccp?: string }>;
+  searchParams: Promise<{ ok?: string; haccp?: string; compte?: string }>;
 }) {
   const s = await requirePage("purchases.view");
   const central = isCentralPurchasing(s.user);
   const { id } = await params;
-  const { ok, haccp } = await searchParams;
+  const { ok, haccp, compte } = await searchParams;
   const loaded = await unlessOtherEstablishment(getCreditRequest(s.ctx, id));
   // Demande d'un autre établissement : page expliquée, plus d'erreur technique (ACH100-07).
   if (loaded === OTHER)
@@ -92,6 +95,8 @@ export default async function CreditRequestPage({
         }
       />
       {haccp === "erreur" && <HaccpReceptionAlert />}
+      <AnswerOnTop answer={ok} />
+      {ok === "auto" && <AlreadyCounted on={compte} />}
       {ok === "auto" && (
         <div className="mb-4">
           <Alert
@@ -206,6 +211,15 @@ export default async function CreditRequestPage({
               </tbody>
             </table>
           </div>
+          {priceGaps && (
+            <MotsDuTableau
+              mots={{
+                "Prix mercuriale": "Le prix prévu par la liste de prix du fournisseur.",
+                "Prix du BL": "Le prix écrit sur le bon de livraison.",
+                "Différence HT": "Ce que le fournisseur vous a compté en trop par unité.",
+              }}
+            />
+          )}
           <dl className="mt-4 grid grid-cols-[1fr_auto] gap-y-1 text-sm">
             <dt className="font-semibold">Total demandé HT</dt>
             <dd className="num text-right font-semibold">{formatEUR(Money.of(r.totalHt))}</dd>

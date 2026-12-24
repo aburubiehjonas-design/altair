@@ -9,10 +9,10 @@ import {
   deliverOutbox,
   disconnectMail,
   retryFailedMails,
-  saveMailSettings,
   teamMailConfig,
   testMail,
 } from "@/lib/services/core/mail";
+import { connectMailbox } from "@/lib/services/account/connect";
 import type { FormState } from "@/components/ui/action-form";
 import { pluriel } from "@/lib/format/pluriel";
 import { asForm } from "@/lib/web/action-args";
@@ -33,7 +33,7 @@ export async function saveMailAction(_p: FormState, f: FormData): Promise<FormSt
   f = asForm(f);
   const s = await requirePage("connect.manage");
   try {
-    const r = await saveMailSettings(
+    const r = await connectMailbox(
       s.ctx,
       {
         address: String(f.get("address") ?? ""),
