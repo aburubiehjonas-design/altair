@@ -36,6 +36,7 @@ async function run(
     return toError(e);
   }
   revalidatePath("/maintenance", "layout");
+  revalidatePath("/administratif", "layout");
   return { status: "success", message };
 }
 
@@ -62,6 +63,7 @@ export async function reportIssueAction(_p: FormState, f: FormData): Promise<For
     return toError(e);
   }
   revalidatePath("/maintenance", "layout");
+  revalidatePath("/administratif", "layout");
   redirect(`/maintenance/pannes/${id}?ok=1`);
 }
 export async function setIssueStatusAction(_p: FormState, f: FormData): Promise<FormState> {
