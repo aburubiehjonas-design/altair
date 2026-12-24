@@ -31,6 +31,7 @@ import { isSensitive, recordSensitiveView } from "@/lib/services/compliance/sens
 import { assistanceAdmin, type PlatformAccess } from "@/lib/services/platform/platform";
 import { markAssistanceRequest } from "@/lib/web/request-meta";
 import { todayParis } from "@/lib/web/scope";
+import { VEILLE_COOKIE } from "@/lib/haccp/ecran-a-jour";
 import { REFUS_PRENOM, noteRefusal } from "@/lib/actions/refusal";
 
 const PROD = process.env.NODE_ENV === "production";
@@ -190,12 +191,13 @@ export const currentTablet = cache(async (): Promise<TabletSession | null> => {
   );
   if (tokens.length === 0) return null;
   const op = c.get(TABLET_OPERATOR_COOKIE)?.value ?? null;
+  const veille = c.get(VEILLE_COOKIE)?.value === "1";
   const path = await requestPath();
   // Plusieurs appairages (un par module) : celui dont le module ouvre la page demandée, sinon le premier valide
   // (la page est alors refusée comme avant : retour à /tablette, puis à l'accueil de son module).
   let first: TabletSession | null = null;
   for (const token of tokens) {
-    const t = await loadTabletSession(token, op);
+    const t = await loadTabletSession(token, op, undefined, undefined, !veille);
     if (!t) continue;
     if (
       tabletAllowedPath(t.device.mode, !!t.operator, path) &&
