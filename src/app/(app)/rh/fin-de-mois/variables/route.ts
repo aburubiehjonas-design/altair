@@ -47,6 +47,8 @@ export async function GET(req: Request) {
     // journalisé sous clock.view (avant le 20/12/2026, il échouait sur clock.manage).
     permission: hasPermission(s.ctx, "clock.manage") ? "clock.manage" : "clock.view",
     source: "data_export",
+    // Le nom du fichier est le même pour tous les restaurants : le suivi d'envoi lit l'établissement ici (C19-115).
+    entityId: est,
     fileName,
     disposition: "attachment",
     bytes,

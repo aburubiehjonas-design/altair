@@ -18,6 +18,7 @@ import { assertCanDeleteStructure } from "@/lib/services/account/structure-delet
 import { assertRecentExport } from "@/lib/services/account/export-archive-gate";
 import { eraseOrganization } from "@/lib/services/platform/platform-admin";
 import { DomainError } from "@/lib/errors";
+import { pluriel } from "@/lib/format/pluriel";
 
 /** Délai entre la demande et l'effacement (annulable). */
 export const CLOSURE_DAYS = 30;
@@ -159,4 +160,15 @@ export async function runAccountClosures(
     }
     return { closed, failed };
   });
+}
+
+/**
+ * Étape du planificateur. Un effacement promis qui échoue fait échouer l'étape : l'équipe ALTAIR est prévenue dans la cloche.
+ * Avant, il était retenté à chaque passe sans que personne ne le sache (C14-059).
+ */
+export async function closeDueAccounts(info: (line: string) => void, now = new Date(), dbx: DB = defaultDb) {
+  const r = await runAccountClosures(now, dbx);
+  if (r.closed) info(`comptes fermés : ${r.closed}`);
+  if (r.failed) throw new Error(`${pluriel(r.failed, "compte")} à effacer, effacement impossible`);
+  return r;
 }

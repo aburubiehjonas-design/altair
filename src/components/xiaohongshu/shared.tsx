@@ -21,15 +21,22 @@ export async function xhsScope(s: Session, sp: SP, action: string) {
   };
 }
 
-export function XhsNotLinked({ linked, name }: { linked: boolean; name: string }) {
+/** `manage` faux : compte en lecture seule, qui ne peut ni préparer ni relier. */
+export function XhsNotLinked({ linked, name, manage = true }: { linked: boolean; name: string; manage?: boolean }) {
   if (linked) return null;
   return (
     <div className="mb-4" data-xhs-not-linked>
       <Alert tone="warning" title={`${name} n'a pas encore son compte relié.`}>
-        Vous pouvez préparer, mais pas publier.{" "}
-        <Link href="/administration/connexions#cx-xiaohongshu" className="underline">
-          Relier le compte
-        </Link>
+        {manage ? (
+          <>
+            Vous pouvez préparer, mais pas publier.{" "}
+            <Link href="/administration/connexions#cx-xiaohongshu" className="underline">
+              Relier le compte
+            </Link>
+          </>
+        ) : (
+          "Rien n'est publié pour l'instant."
+        )}
       </Alert>
     </div>
   );

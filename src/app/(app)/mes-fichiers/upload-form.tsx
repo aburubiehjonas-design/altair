@@ -52,16 +52,18 @@ export function UploadForm({
     if (step) return;
     const formEl = e.currentTarget;
     const form = new FormData(formEl);
-    const files = form.getAll("files").filter((f): f is File => f instanceof File && f.size > 0);
+    const chosen = form.getAll("files").filter((f): f is File => f instanceof File && !!f.name);
+    const files = chosen.filter((f) => f.size > 0);
+    const empty = chosen.filter((f) => !f.size).map((f) => `${f.name} : fichier vide, choisissez-en un autre.`);
     const choice = String(form.get("kind") ?? "");
     const fileDate = String(form.get("fileDate") ?? "");
     setError(null);
     setDone(null);
     if (!files.length) {
-      setError("Choisissez un ou plusieurs fichiers.");
+      setError(empty.join(" ") || "Choisissez un ou plusieurs fichiers.");
       return;
     }
-    const errors: string[] = [];
+    const errors: string[] = [...empty];
     let ok = 0;
     try {
       for (const [n, file] of files.entries()) {

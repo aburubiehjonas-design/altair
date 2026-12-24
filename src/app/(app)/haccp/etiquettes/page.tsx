@@ -1,3 +1,4 @@
+import { PRINT_MAX_LABELS } from "@/lib/haccp/print-link";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Settings2 } from "lucide-react";
@@ -72,6 +73,8 @@ export default async function LabelsPage({
   const { page, pages, debut } = pageDemandee(sp.p, rows.length, PAGE_SIZE);
   const shown = rows.slice(debut, debut + PAGE_SIZE);
   const todayIds = rows.filter((r) => !r.cancelledAt && todayParis(r.producedAt) === today).map((r) => r.id);
+  // Une impression porte 100 étiquettes au plus : le bouton le dit au lieu d'en oublier en silence.
+  const reprintIds = todayIds.slice(0, PRINT_MAX_LABELS);
   return (
     <>
       <PageHeader
@@ -131,10 +134,14 @@ export default async function LabelsPage({
               action={
                 todayIds.length > 1 ? (
                   <ReprintButton
-                    ids={todayIds}
+                    ids={reprintIds}
                     copies={null}
                     format={fmtOf(rows.find((r) => r.id === todayIds[0])!.format)}
-                    label={`Réimprimer celles du jour (${todayIds.length})`}
+                    label={
+                      todayIds.length > PRINT_MAX_LABELS
+                        ? `Réimprimer les ${PRINT_MAX_LABELS} dernières du jour (sur ${todayIds.length})`
+                        : `Réimprimer celles du jour (${todayIds.length})`
+                    }
                     className="inline-flex items-center gap-1 text-meta font-medium text-accent hover:underline"
                   />
                 ) : undefined

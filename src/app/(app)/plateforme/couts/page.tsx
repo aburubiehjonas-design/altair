@@ -35,7 +35,7 @@ export default async function PlatformCostsPage() {
   const tiles: [string, Money | null, string][] = [
     ["Coût d'ALTAIR ce mois-ci", c.total, monthFr(c.month)],
     ["Par restaurant ouvert", c.perRestaurant, pluriel(c.restaurants, "restaurant")],
-    ["Sur un an à ce rythme", c.total ? c.total.mul(12) : null, "12 fois le mois en cours"],
+    ["Sur un an à ce rythme", c.yearly, "12 mois aux prix d'aujourd'hui"],
   ];
   return (
     <div className="grid gap-6" data-couts>
@@ -150,26 +150,32 @@ export default async function PlatformCostsPage() {
                   <span className="num mr-1 text-right font-semibold">
                     {formatEUR(l.monthly)} <span className="text-xs font-normal text-muted">par mois</span>
                   </span>
-                  {!l.endedOn && (
-                    <AdminDialog
-                      id={`arreter-${l.id}`}
-                      title={`Arrêter « ${l.label} »`}
-                      triggerClass={`${iconButton} pointer-coarse:h-11`}
-                      trigger="Arrêter"
+                  <AdminDialog
+                    key={l.endedOn ?? "en-cours"}
+                    id={`arreter-${l.id}`}
+                    title={l.endedOn ? `Fin de « ${l.label} »` : `Arrêter « ${l.label} »`}
+                    triggerClass={`${iconButton} pointer-coarse:h-11`}
+                    trigger={l.endedOn ? "Changer la fin" : "Arrêter"}
+                  >
+                    <ActionForm
+                      action={stopCostAction}
+                      hidden={{ id: l.id }}
+                      submit={l.endedOn ? "Enregistrer" : "Arrêter ce coût"}
+                      pending="…"
                     >
-                      <ActionForm action={stopCostAction} hidden={{ id: l.id }} submit="Arrêter ce coût" pending="…">
-                        <Label htmlFor={`fin-${l.id}`}>Dernier jour payé</Label>
-                        <Input
-                          id={`fin-${l.id}`}
-                          name="endedOn"
-                          type="date"
-                          required
-                          min={l.startedOn}
-                          defaultValue={today < l.startedOn ? l.startedOn : today}
-                        />
-                      </ActionForm>
-                    </AdminDialog>
-                  )}
+                      <Label htmlFor={`fin-${l.id}`}>
+                        {l.endedOn ? "Dernier jour payé (vide : toujours en cours)" : "Dernier jour payé"}
+                      </Label>
+                      <Input
+                        id={`fin-${l.id}`}
+                        name="endedOn"
+                        type="date"
+                        required={!l.endedOn}
+                        min={l.startedOn}
+                        defaultValue={l.endedOn ?? (today < l.startedOn ? l.startedOn : today)}
+                      />
+                    </ActionForm>
+                  </AdminDialog>
                   <ActionForm
                     action={deleteCostAction}
                     className="space-y-0"
@@ -196,7 +202,9 @@ export default async function PlatformCostsPage() {
             </p>
           </Card>
           <Card data-couts-mois>
-            <CardTitle hint="Un coût annuel est réparti en douze.">Coût par mois</CardTitle>
+            <CardTitle hint="Un coût annuel est réparti en douze, un mois entamé compte pour ses jours.">
+              Coût par mois
+            </CardTitle>
             <ul className="divide-y divide-border text-sm">
               {[...c.months]
                 .reverse()

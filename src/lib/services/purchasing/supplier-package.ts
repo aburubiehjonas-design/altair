@@ -34,6 +34,7 @@ import { LOGO_MAX_BYTES, sniffImage } from "@/lib/services/purchasing/supplier-d
 import { recordOfferPriceUnchecked } from "@/lib/services/purchasing/supplier-offers";
 import { setSupplierCustomerRefs } from "@/lib/services/purchasing/supplier-customer-refs";
 import { requireEstablishment } from "@/lib/services/core/scope";
+import { raisonLisible } from "@/lib/errors";
 import { writeAudit } from "@/lib/services/core/audit";
 
 export { SupplierPackageError };
@@ -536,7 +537,7 @@ export async function importSupplierPackage(
         out.customerRefs += r.changed;
       } catch (e) {
         const name = chosen.find((s) => s.key === k)?.name ?? "?";
-        out.skipped.push(`numéro client de ${name} (${e instanceof Error ? e.message : "refusé"})`);
+        out.skipped.push(`numéro client de ${name} (${raisonLisible(e, "refusé")})`);
       }
     }
   }

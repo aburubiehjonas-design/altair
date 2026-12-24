@@ -33,6 +33,8 @@ export interface StrategyBase {
   salesStart?: string | null;
   /** Mois (AAAA-MM) laissés hors de la moyenne, faute de chiffre d'affaires connu (C19-090). */
   missingMonths?: string[];
+  /** Ce qui manque aux charges de la base : le résultat calculé est trop beau (C19-121). */
+  gaps?: BaseGaps;
   revenueHt: string | null;
   covers: number | null;
   revenueStatus: DataStatus;
@@ -47,6 +49,32 @@ export interface StrategyBase {
 /** Même classement que le seuil de rentabilité (FIN-015) : commissions des plateformes et redevances comprises. */
 const VAR: readonly string[] = VARIABLE_CATEGORIES;
 const r2 = (x: D) => Money.of(x).round().toFixed();
+
+export interface BaseGaps {
+  /** Aucune masse salariale, aucun loyer ou aucun achat de marchandises sur toute la base. */
+  payroll: boolean;
+  rent: boolean;
+  goods: boolean;
+  /** Mois (AAAA-MM) dont les achats sont bien plus bas que d'habitude (factures sans doute pas arrivées). */
+  shortMonths: string[];
+}
+
+/** Phrase courte des charges manquantes, null si la base est complète. */
+export function baseGapsText(g: BaseGaps | undefined, monthName: (m: string) => string): string | null {
+  if (!g) return null;
+  const none = [
+    g.goods ? "aucun achat de marchandises" : null,
+    g.payroll ? "aucun salaire" : null,
+    g.rent ? "aucun loyer (si vous en payez un)" : null,
+  ].filter(Boolean);
+  const parts = [
+    none.length ? `${none.join(", ")} sur la période` : null,
+    g.shortMonths.length
+      ? `factures d'achat sans doute incomplètes en ${g.shortMonths.map(monthName).join(", ")}`
+      : null,
+  ].filter(Boolean);
+  return parts.length ? parts.join(" ; ") : null;
+}
 
 /** Moyennes mensuelles de la base (null si pas de CA). */
 export function monthlyBase(b: StrategyBase) {

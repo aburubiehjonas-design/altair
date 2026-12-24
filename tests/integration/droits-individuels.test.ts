@@ -207,6 +207,28 @@ describe("planning : ni salaire déductible, ni motif d'absence privé (C13-008,
     expect(w).not.toMatch(/scelle-/);
     expect((await personnelRegister(A.ctx, [est]))[0]!.c.hourlyRateGross).not.toBeNull();
   });
+  it("motif de départ : pour ceux qui gèrent les dossiers ; la date de fin reste visible (C13-047)", async () => {
+    const C = schema.employeeContracts;
+    const set = (endDate: string | null, endReason: string | null) =>
+      db.update(C).set({ endDate, endReason }).where(eq(C.employeeId, emp));
+    await set("2026-11-14", "licenciement");
+    try {
+      const lus = async (role: Role) => [
+        (await getWeek(as(role), est, "2026-11-10")).rows[0]!.contractByDay["2026-11-10"]!,
+        (await getEmployee(as(role), emp))!.contracts[0]!,
+        (await listEmployees(as(role), [est])).find((r) => r.employee.id === emp)!.contract!,
+        (await personnelRegister(as(role), [est]))[0]!.c,
+      ];
+      for (const role of ["chef", "controller"] as Role[])
+        for (const c of await lus(role)) expect(c).toMatchObject({ endDate: "2026-11-14", endReason: null });
+      for (const role of ["manager", "rh"] as Role[])
+        for (const c of await lus(role)) expect(c.endReason).toBe("licenciement");
+      await set("2026-11-14", "avenant");
+      for (const c of await lus("chef")) expect(c.endReason).toBe("avenant");
+    } finally {
+      await set(null, null);
+    }
+  });
   it("gérant : rien ne change", async () => {
     const w = await getWeek(as("manager"), est, "2026-11-10");
     expect(w.rows[0]!.rate!.toFixed(2)).toBe("13.00");

@@ -27,8 +27,9 @@ export async function saveSocialsAction(_p: FormState, f: FormData): Promise<For
   const a = await admin();
   const input: Partial<Record<Network, string>> = {};
   for (const n of NETWORKS) input[n.key] = String(f.get(n.key) ?? "").slice(0, 300);
+  let shown = 0;
   try {
-    await saveSocials(a.userId, input, a.meta);
+    shown = Object.keys((await saveSocials(a.userId, input, a.meta)).socials).length;
   } catch (e) {
     return fail(e);
   }
@@ -37,7 +38,9 @@ export async function saveSocialsAction(_p: FormState, f: FormData): Promise<For
   revalidatePath("/decouvrir", "layout");
   return {
     status: "success",
-    message: "Comptes enregistrés : ils apparaissent en bas du site et sont annoncés à Google.",
+    message: shown
+      ? "Comptes enregistrés : ils apparaissent en bas du site et sont annoncés à Google."
+      : "Enregistré : aucun compte n'est affiché sur le site.",
   };
 }
 
