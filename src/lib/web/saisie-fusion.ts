@@ -23,11 +23,26 @@ export function champsInchanges(f: FormData): ReadonlySet<string> {
     return new Set();
   }
   if (!lus || typeof lus !== "object" || Array.isArray(lus)) return new Set();
-  const envoye = (k: string) => {
-    const v = f.get(k);
-    return typeof v === "string" ? net(v) : "";
-  };
+  // Cases du même nom (jours de la semaine) : toutes les valeurs cochées, séparées par une virgule.
+  const envoye = (k: string) =>
+    f
+      .getAll(k)
+      .map((v) => (typeof v === "string" ? net(v) : ""))
+      .join(",");
   return new Set(Object.entries(lus).flatMap(([k, v]) => (typeof v === "string" && net(v) === envoye(k) ? [k] : [])));
+}
+
+/** Même règle sur des valeurs déjà contrôlées (nombres, oui ou non) : la valeur enregistrée est reprise telle quelle. */
+export function garder<T extends object>(
+  saisie: T,
+  enregistre: { readonly [K in keyof T]?: unknown } | null | undefined,
+  inchanges: ReadonlySet<string>,
+): T {
+  if (!enregistre) return saisie;
+  const out = { ...saisie };
+  for (const k of Object.keys(saisie) as (keyof T & string)[])
+    if (inchanges.has(k) && k in enregistre) out[k] = enregistre[k] as T[typeof k];
+  return out;
 }
 
 /** La saisie, avec la valeur enregistrée pour chaque champ non touché. */

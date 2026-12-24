@@ -52,6 +52,7 @@ import { coversCompany, requireEstablishment, requireWholeCompany } from "@/lib/
 import { TtlCache } from "@/lib/cache/ttl";
 import { todayParis } from "@/lib/web/scope";
 import { writeAudit } from "@/lib/services/core/audit";
+import { garder } from "@/lib/web/saisie-fusion";
 import { DomainError } from "@/lib/errors";
 
 export class ProfitError extends DomainError {}
@@ -121,6 +122,8 @@ export async function saveCorporateTaxSettings(
   ctx: AccessContext,
   input: z.input<typeof corporateTaxSchema>,
   dbx: DB = defaultDb,
+  /** Champs non touchés à l'écran : ils gardent la valeur enregistrée entre-temps par quelqu'un d'autre (C07-057). */
+  untouched: ReadonlySet<string> = new Set(),
 ) {
   assertPermission(ctx, "budget.manage");
   const data = corporateTaxSchema.parse(input);
@@ -152,15 +155,14 @@ export async function saveCorporateTaxSettings(
   }
   if (!allowed) throw new ProfitError("Société hors de votre périmètre.");
   await requireWholeCompany(ctx, data.companyId, dbx);
-  const tax = {
-    reducedRateEligible: data.reducedRateEligible,
-    reducedRatePct: data.reducedRatePct,
-    reducedThreshold: data.reducedThreshold,
-    normalRatePct: data.normalRatePct,
-    sourceNote: data.sourceNote,
-    updatedAt: new Date().toISOString(),
-  };
-  await dbx.transaction(async (tx) => {
+  return dbx.transaction(async (tx) => {
+    const [row] = await tx
+      .select({ tax: c.taxSettings })
+      .from(c)
+      .where(and(eq(c.id, data.companyId), eq(c.organizationId, ctx.organizationId)))
+      .for("no key update");
+    const { companyId: _c, ...saisie } = data;
+    const tax = { ...garder(saisie, row?.tax, untouched), updatedAt: new Date().toISOString() };
     await tx
       .update(c)
       .set({ taxSettings: tax })
@@ -174,8 +176,8 @@ export async function saveCorporateTaxSettings(
       before: before.tax ?? null,
       after: tax,
     });
+    return tax;
   });
-  return tax;
 }
 
 /** Revient aux valeurs par défaut (audit `company.tax_settings.reset`). */

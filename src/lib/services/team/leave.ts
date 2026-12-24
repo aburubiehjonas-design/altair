@@ -26,6 +26,7 @@ import {
   type RcWeek,
 } from "@/lib/team/leave";
 import { writeAudit } from "@/lib/services/core/audit";
+import { garder } from "@/lib/web/saisie-fusion";
 import { dejaSaisi, unSeulGeste } from "@/lib/services/core/double-geste";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { myEmployee } from "@/lib/services/team/employee-space";
@@ -366,15 +367,19 @@ export async function saveLeaveSettings(
   ctx: AccessContext,
   input: z.input<typeof leaveSettingsSchema>,
   dbx: DB = defaultDb,
+  /** Champs non touchés à l'écran : ils gardent la valeur enregistrée entre-temps par quelqu'un d'autre (C07-057). */
+  untouched: ReadonlySet<string> = new Set(),
 ) {
   assertPermission(ctx, "team.manage");
-  const v = leaveSettingsSchema.parse(input);
-  await requireEstablishment(ctx, v.establishmentId, dbx);
+  const saisie = leaveSettingsSchema.parse(input);
+  await requireEstablishment(ctx, saisie.establishmentId, dbx);
   await dbx.transaction(async (tx) => {
     const [before] = await tx
       .select()
       .from(schema.leaveSettings)
-      .where(eq(schema.leaveSettings.establishmentId, v.establishmentId));
+      .where(eq(schema.leaveSettings.establishmentId, saisie.establishmentId))
+      .for("update");
+    const v = garder(saisie, before, untouched);
     await tx
       .insert(schema.leaveSettings)
       .values({

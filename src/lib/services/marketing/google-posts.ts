@@ -73,6 +73,7 @@ import { formatOf, formatPrice, isTemplate, parseContent } from "@/lib/studio/ru
 import { renderVisualPng } from "@/lib/social/render";
 import { CHANGE_AVANT_ENVOI, CHANGE_AVANT_SAISIE, versionActualite } from "@/lib/marketing/version-vue";
 import { writeAudit } from "@/lib/services/core/audit";
+import { garder } from "@/lib/web/saisie-fusion";
 import { notify } from "@/lib/services/core/feedback";
 import { loadAccessContext } from "@/lib/services/core/access";
 import { automationState } from "@/lib/services/steering/automations";
@@ -359,21 +360,30 @@ export async function saveGooglePostSettings(
   input: GooglePostSettingsInput,
   now = new Date(),
   dbx: DB = defaultDb,
+  /** Champs non touchés à l'écran : ils gardent la valeur enregistrée entre-temps par quelqu'un d'autre (C07-057). */
+  untouched: ReadonlySet<string> = new Set(),
 ) {
   assertPermission(ctx, "reviews.manage");
   await requireEstablishment(ctx, establishmentId, dbx);
   const parsed = settingsSchema.safeParse(input);
   if (!parsed.success) throw new GooglePostError(parsed.error.issues[0]?.message ?? "Réglages invalides.");
-  const v = parsed.data;
-  const weekdays = v.weekdays.length ? v.weekdays : DEFAULT_SETTINGS.weekdays;
-  // Réglages changés : la préparation repasse dès la prochaine passe (lastGeneratedAt remis à zéro).
-  const values = { ...v, weekdays, updatedBy: ctx.userId, updatedAt: now, lastGeneratedAt: null };
+  // Le bouton et son adresse vont ensemble : l'un touché, les deux viennent de cette saisie. Le rythme de même.
+  const same = new Set(untouched);
+  for (const group of [
+    ["defaultCtaType", "defaultCtaUrl"],
+    ["scheduleMode", "weekdays", "perWeek"],
+  ])
+    if (group.some((k) => !same.has(k))) group.forEach((k) => same.delete(k));
   return dbx.transaction(async (tx) => {
     const [before] = await tx
       .select()
       .from(S)
       .where(and(eq(S.establishmentId, establishmentId), eq(S.organizationId, ctx.organizationId)))
       .for("update");
+    const v = garder(parsed.data, before, same);
+    const weekdays = v.weekdays.length ? v.weekdays : DEFAULT_SETTINGS.weekdays;
+    // Réglages changés : la préparation repasse dès la prochaine passe (lastGeneratedAt remis à zéro).
+    const values = { ...v, weekdays, updatedBy: ctx.userId, updatedAt: now, lastGeneratedAt: null };
     await tx
       .insert(S)
       .values({ establishmentId, organizationId: ctx.organizationId, ...values })

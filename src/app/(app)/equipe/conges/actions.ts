@@ -11,6 +11,7 @@ import {
   saveLeaveSettings,
 } from "@/lib/services/team/leave";
 import type { FormState } from "@/components/ui/action-form";
+import { champsInchanges } from "@/lib/web/saisie-fusion";
 import { asForm } from "@/lib/web/action-args";
 
 function fail(e: unknown): FormState {
@@ -25,11 +26,12 @@ export async function saveLeaveSettingsAction(_p: FormState, f: FormData): Promi
   f = asForm(f);
   const s = await requirePage("team.manage");
   try {
-    await saveLeaveSettings(s.ctx, {
+    const input = {
       establishmentId: str(f, "establishmentId"),
       cpUnit: str(f, "cpUnit") as "ouvrables",
       overtimeAsRest: f.get("overtimeAsRest") === "on",
-    });
+    };
+    await saveLeaveSettings(s.ctx, input, undefined, champsInchanges(f));
     revalidatePath("/equipe/conges");
     return { status: "success", message: "Réglages enregistrés : les compteurs sont recalculés." };
   } catch (e) {

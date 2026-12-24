@@ -20,6 +20,7 @@ import {
 } from "@/lib/services/marketing/google-posts";
 import type { FormState } from "@/components/ui/action-form";
 import { pluriel } from "@/lib/format/pluriel";
+import { champsInchanges } from "@/lib/web/saisie-fusion";
 import { asForm } from "@/lib/web/action-args";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "");
@@ -60,7 +61,7 @@ export async function saveGooglePostSettingsAction(_p: FormState, f: FormData): 
   const s = await requirePage("reviews.manage");
   let r: Awaited<ReturnType<typeof saveGooglePostSettings>>;
   try {
-    r = await saveGooglePostSettings(s.ctx, str(f, "establishmentId"), {
+    const input: Parameters<typeof saveGooglePostSettings>[2] = {
       enabled: on(f, "enabled"),
       scheduleMode: str(f, "scheduleMode") as "weekdays",
       weekdays: f.getAll("weekdays").map(String) as unknown as number[],
@@ -78,7 +79,8 @@ export async function saveGooglePostSettingsAction(_p: FormState, f: FormData): 
       defaultCtaType: str(f, "defaultCtaType"),
       defaultCtaUrl: str(f, "defaultCtaUrl"),
       language: (str(f, "language") || "fr") as "fr",
-    });
+    };
+    r = await saveGooglePostSettings(s.ctx, str(f, "establishmentId"), input, undefined, undefined, champsInchanges(f));
   } catch (e) {
     return fail(e);
   }

@@ -1,4 +1,5 @@
 "use client";
+import { CHAMPS_LUS, champsLus } from "@/lib/web/saisie-fusion";
 import { sansCoupure } from "@/lib/web/coupure-reseau";
 import { useActionState, useState } from "react";
 import { Alert, Badge } from "@/components/ui/primitives";
@@ -52,6 +53,16 @@ export function PmsSettingsForm({
   return (
     <form action={action} className="space-y-4" data-testid="pms-settings">
       <input type="hidden" name="establishmentId" value={establishmentId} />
+      <input
+        type="hidden"
+        name={CHAMPS_LUS}
+        value={champsLus({
+          ...settings,
+          onSite: tri(settings.onSite),
+          takeaway: tri(settings.takeaway),
+          delivery: tri(settings.delivery),
+        })}
+      />
       <label className="block text-meta font-medium text-fg">
         Responsable du plan (nom et fonction)
         <input

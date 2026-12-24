@@ -22,6 +22,7 @@ import {
   unmatchInvoice,
 } from "@/lib/services/finance/bank";
 import { MAX_STATEMENT_BYTES } from "@/lib/bank/statement";
+import { champsInchanges } from "@/lib/web/saisie-fusion";
 import { CashError, saveCashSettings } from "@/lib/services/finance/cash-position";
 import type { FormState } from "@/components/ui/action-form";
 import { pluriel } from "@/lib/format/pluriel";
@@ -284,11 +285,12 @@ export async function cashSettingsAction(_p: FormState, f: FormData): Promise<Fo
   f = asForm(f);
   const s = await requirePage("bank.manage");
   try {
-    await saveCashSettings(s.ctx, str(f, "establishmentId"), {
+    const input = {
       vatRegime: str(f, "vatRegime") as "monthly" | "quarterly" | "",
       vatDueDay: str(f, "vatDueDay"),
       alertThreshold: str(f, "alertThreshold"),
-    });
+    };
+    await saveCashSettings(s.ctx, str(f, "establishmentId"), input, undefined, champsInchanges(f));
   } catch (e) {
     return fail(e);
   }
