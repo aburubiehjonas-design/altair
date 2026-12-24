@@ -13,9 +13,9 @@ const LANDSCAPE = 740;
 /** En dessous de cette échelle, le texte ne se lit plus : la feuille prend alors deux pages de large, ou plus. */
 const SMALLEST = 0.5;
 /** Classeur décompressé en mémoire : au-delà, il est converti tel quel. */
-const MAX_UNZIPPED = 200 * 1024 * 1024;
+export const MAX_UNZIPPED = 200 * 1024 * 1024;
 
-const attr = (tag: string, name: string) => new RegExp(`\\s${name}="([^"]*)"`).exec(tag)?.[1];
+export const attr = (tag: string, name: string) => new RegExp(`\\s${name}="([^"]*)"`).exec(tag)?.[1];
 /** Première balise `name` : sa place et ses attributs. Une seule lecture, même si elle n'est jamais fermée (C13-057). */
 function firstTag(xml: string, name: string): { start: number; end: number; attrs: string; closed: boolean } | null {
   const start = new RegExp(`<${name}\\b`).exec(xml)?.index ?? -1;
@@ -25,7 +25,7 @@ function firstTag(xml: string, name: string): { start: number; end: number; attr
   return { start, end: end + 1, attrs, closed: attrs.endsWith("/") };
 }
 const attrsOf = (xml: string, name: string) => firstTag(xml, name)?.attrs ?? "";
-const plain = (s: string) =>
+export const plain = (s: string) =>
   s
     .replace(/&lt;/g, "<")
     .replace(/&gt;/g, ">")
@@ -160,7 +160,7 @@ function headRows(xml: string): number {
 /** Feuilles et liens au plus : un vrai classeur en a quelques dizaines. */
 const MAX_PARTS = 1000;
 
-const relsOf = (files: Record<string, Uint8Array>, part: string) => {
+export const relsOf = (files: Record<string, Uint8Array>, part: string) => {
   const cut = part.lastIndexOf("/");
   const rels = files[`${part.slice(0, cut)}/_rels/${part.slice(cut + 1)}.rels`];
   return [...balisesSeules(rels ? strFromU8(rels) : "", "Relationship")].slice(0, MAX_PARTS).map((t) => {

@@ -22,6 +22,7 @@ import {
   type PDFPage,
 } from "pdf-lib";
 import { PdfEngineError, runEngine } from "./exec";
+import { ensureSize } from "./geometry";
 import { renderPage, writeWorkPng } from "./page-raster";
 import { splitPages } from "./parse";
 import { streamBytes } from "./stream-bytes";
@@ -288,6 +289,7 @@ export async function exposeText(dir: string, path: string): Promise<Exposed> {
   const looks = source.map((page, i) => look(page, i, off, blocks, pictures));
   doc.catalog.delete(N("OCProperties"));
   for (const page of source) {
+    ensureSize(page);
     const { x, y, width, height } = page.getMediaBox();
     page.node.delete(N("CropBox"));
     page.setMediaBox(x - MARGIN, y - MARGIN, width + 2 * MARGIN, height + 2 * MARGIN);
