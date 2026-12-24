@@ -427,6 +427,8 @@ Toute valeur de ce chapitre est une prévision de gestion : statut « Donnée pr
 - Plusieurs établissements : somme ; un établissement sans jour de référence rend le jour « Donnée manquante ». Total de la période = somme des jours, « Donnée manquante » si un jour manque (la somme des jours connus est montrée à part) ; fourchette totale = somme des bornes (prudent, les écarts ne se compensent pas). Horizon : 92 jours au plus.
 
 - Fermeture habituelle (v0.899) : aucun jour de référence n'a de vente alors que chacun a des ventes à ±3 jours, aucune vente ce jour de semaine dans les 60 jours précédant la période et aucun couvert réservé → 0 €, signalé « Fermé d'habitude ». Sinon « Donnée manquante ».
+- Ouverture exceptionnelle (C19-152) : un seul jour vendu ne change pas le jour de fermeture, ni dans les 60 jours récents, ni parmi les jours de référence (sauf la date J − 364 elle-même). Même règle pour les ventes en retard : une seule vente ce jour de semaine en six semaines.
+- Fin de période dans IA.LTAIR (C19-153) : ventes reçues + prévision des jours passés dont les ventes ne sont pas arrivées + prévision des jours à venir, comme la tuile « Fin du mois » de l'accueil.
 
 ### FIN-CASH-001 — Trésorerie prévue (v0.899)
 

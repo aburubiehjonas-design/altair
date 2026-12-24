@@ -194,6 +194,31 @@ describe("fin de période", () => {
   });
 });
 
+describe("ventes en retard", () => {
+  it("estime les jours qui ne sont pas arrivés au lieu de finir le mois trop bas (C19-153)", async () => {
+    const site = async (nom: string, fin: number) => {
+      const T = await makeTenant(nom);
+      const co = (await createCompany(T.ctx, { legalName: `${nom} SAS` })).id;
+      const e = (await createEstablishment(T.ctx, { companyId: co, name: nom })).id;
+      const jours: string[] = [];
+      for (let t = Date.UTC(2025, 10, 20); t <= Date.UTC(2026, 11, fin); t += 86_400_000)
+        jours.push(new Date(t).toISOString().slice(0, 10));
+      await vendre(T, e, jours);
+      return un("quel est mon chiffre d'affaires prévu ce mois-ci ?", T.ctx);
+    };
+    const [ajour, retard] = [await site("Ajour", 23), await site("Retard", 18)];
+    // 31 jours à 200 € HT, que les ventes du 19 au 23 soient arrivées ou non.
+    expect(plat(ajour.texte)).toContain("Environ 6 200,00 € HT");
+    expect(ajour.points!.join(" ")).not.toContain("seulement");
+    expect(plat(retard.texte)).toContain(
+      "Environ 6 200,00 € HT à la fin de la période : 3 600,00 € déjà faits et 2 600,00 € prévus",
+    );
+    expect(plat(retard.points![0]!)).toBe(
+      "Ventes reçues jusqu'au 18/12/2026 seulement : 1 000,00 € sont estimés pour les jours qui manquent.",
+    );
+  });
+});
+
 describe("dates", () => {
   it("lit « le 22 décembre de l'an dernier » un an plus tôt, et non il y a deux jours", async () => {
     expect((await un("mon ca du 22 décembre l'an dernier")).portee).toContain("22 décembre 2025");

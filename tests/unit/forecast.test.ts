@@ -88,7 +88,13 @@ describe("FIN-FORECAST-001 : prévision du CA par jour", () => {
     expect(f.days[0]!.byEstablishment[0]!.closedByHabit).toBe(true);
     expect(f.days[0]!.revenue.warnings[0]).toContain("Aucune vente le lundi");
     expect(f.total.value).toBe("100.00");
-    expect(run({ recent: [{ establishmentId: E, date: "2026-11-30" }] }).days[0]!.revenue.value).toBeNull();
+    // Un lundi ouvert une seule fois est exceptionnel (C19-152) ; deux lundis récents : nouveau jour d'ouverture, inconnu.
+    const opened = (...dates: string[]) => dates.map((date) => ({ establishmentId: E, date }));
+    expect(run({ recent: opened("2026-11-30") }).total.value).toBe("100.00");
+    expect(run({ recent: opened("2026-11-23", "2026-11-30") }).days[0]!.revenue.value).toBeNull();
+    // Même chose l'an dernier : un autre lundi vendu ne vaut rien ici, le lundi de la même date si.
+    expect(run({ history: [...history, day("2025-12-15", "900")] }).total.value).toBe("100.00");
+    expect(run({ history: [...history, day("2025-12-08", "900")] }).total.value).toBe("1000.00");
     expect(
       run({ reservations: [{ establishmentId: E, date: "2026-12-07", covers: 4, bookings: 1 }] }).total.value,
     ).toBeNull();
