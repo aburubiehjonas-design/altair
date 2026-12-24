@@ -95,7 +95,12 @@ const moduleGrants = (d: { role: string; moduleRoles?: Record<string, string> })
 export const inviteSchema = z
   .object({
     name: z.string().trim().min(2, "Nom obligatoire").max(120),
-    email: z.string().trim().toLowerCase().email("E-mail invalide").max(200),
+    email: z
+      .string()
+      .trim()
+      .toLowerCase()
+      .email("Adresse e-mail incomplète ou mal écrite (ex. nom@exemple.fr).")
+      .max(200),
   })
   .and(memberSchema);
 

@@ -1,4 +1,5 @@
 "use server";
+import { deMois } from "@/lib/home/dates";
 import { revalidatePath } from "next/cache";
 import { ZodError } from "zod";
 import { requirePage } from "@/lib/auth/session";
@@ -43,7 +44,7 @@ async function run(
     )
       return { status: "error", message: e.message };
     console.error("[rh]", e);
-    return { status: "error", message: "Erreur technique : rien n'a été enregistré." };
+    return { status: "error", message: "Erreur technique : rien n'a été enregistré. Réessayez dans un instant." };
   }
   for (const p of paths) revalidatePath(p);
   return { status: "success", message };
@@ -145,7 +146,7 @@ export async function closeMonthAction(_p: FormState, f: FormData): Promise<Form
         month: str(f, "month"),
         note: str(f, "note"),
       });
-      return `Envoi de ${monthLabel(row.month)} enregistré (version ${row.version}).`;
+      return `Envoi ${deMois(monthLabel(row.month))} enregistré (version ${row.version}).`;
     },
     ["/rh/fin-de-mois"],
   );

@@ -19,7 +19,7 @@ function toError(e: unknown): TransferState {
   if (e instanceof PermissionDeniedError)
     return { status: "error", message: "Vous devez avoir accès aux deux établissements pour ce transfert." };
   console.error("[transferts]", e);
-  return { status: "error", message: "Erreur technique : rien n'a été enregistré." };
+  return { status: "error", message: "Erreur technique : rien n'a été enregistré. Réessayez dans un instant." };
 }
 
 export async function createTransferAction(_p: TransferState, f: FormData): Promise<TransferState> {

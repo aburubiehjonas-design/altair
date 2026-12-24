@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { requestMeta, requirePage } from "@/lib/auth/session";
 import { PlatformAccessError, PlatformActionError } from "@/lib/services/platform/platform";
-import { answerRequest } from "@/lib/services/platform/platform-feedback";
+import { answerRequest, closeWithoutAnswer } from "@/lib/services/platform/platform-feedback";
 import { deliverAfterResponse } from "@/lib/web/mail-after";
 import type { FormState } from "@/components/ui/action-form";
 import { asForm } from "@/lib/web/action-args";
@@ -23,6 +23,7 @@ export async function answerRequestAction(_p: FormState, f: FormData): Promise<F
           status: String(f.get("status") ?? "") as "recue",
           seenStatus: String(f.get("seenStatus") ?? "") as "recue",
           message: String(f.get("message") ?? ""),
+          seenMessage: String(f.get("seenMessage") ?? ""),
         },
         { ip: (await requestMeta()).ip },
       );
@@ -30,13 +31,42 @@ export async function answerRequestAction(_p: FormState, f: FormData): Promise<F
       revalidatePath("/plateforme", "layout");
       return {
         status: "success",
-        message: r.notified
-          ? "Enregistré : l'auteur est prévenu."
-          : "Enregistré. L'auteur n'a pas pu être prévenu : compte fermé, ou notifications coupées.",
+        message: r.suspended
+          ? "Enregistré. Le client est suspendu : il lira la réponse à sa réactivation."
+          : r.notified
+            ? "Enregistré : l'auteur est prévenu."
+            : "Enregistré. L'auteur n'a pas pu être prévenu : compte fermé, ou notifications coupées.",
       };
     } catch (e) {
       if (e instanceof PlatformAccessError) notFound();
-      if (e instanceof PlatformActionError) return { status: "error", message: e.message };
+      if (e instanceof PlatformActionError) {
+        // Message du restaurant arrivé entre-temps : il apparaît dans les échanges, sans perdre la réponse écrite.
+        if (e.code === "conflit") revalidatePath("/plateforme/demandes", "layout");
+        return { status: "error", message: e.message };
+      }
+      console.error("[plateforme/demandes]", e);
+      return { status: "error", message: "Erreur technique : rien n'a été enregistré." };
+    }
+  });
+}
+
+/** Message du restaurant qui n'attend rien : retiré d'« À traiter », sans rien lui envoyer. */
+export async function closeWithoutAnswerAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
+  const s = await requirePage();
+  return uneSeuleFois(f, s.user.id, async () => {
+    try {
+      await closeWithoutAnswer(s.user.id, String(f.get("id") ?? ""), String(f.get("seenMessage") ?? ""), {
+        ip: (await requestMeta()).ip,
+      });
+      revalidatePath("/plateforme", "layout");
+      return { status: "success", message: "Classé : la demande n'est plus à traiter." };
+    } catch (e) {
+      if (e instanceof PlatformAccessError) notFound();
+      if (e instanceof PlatformActionError) {
+        if (e.code === "conflit") revalidatePath("/plateforme/demandes", "layout");
+        return { status: "error", message: e.message };
+      }
       console.error("[plateforme/demandes]", e);
       return { status: "error", message: "Erreur technique : rien n'a été enregistré." };
     }

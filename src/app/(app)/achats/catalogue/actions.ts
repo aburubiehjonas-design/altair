@@ -69,7 +69,11 @@ export async function submitCartAction(_p: CartState, f: FormData): Promise<Cart
     if (e instanceof OrderError || e instanceof FinancialInputError || e instanceof PermissionDeniedError)
       return { status: "error", message: e.message, results: [] };
     console.error("[panier]", e);
-    return { status: "error", message: "Erreur technique : aucune commande n'a été créée.", results: [] };
+    return {
+      status: "error",
+      message: "Erreur technique : aucune commande n'a été créée. Réessayez dans un instant.",
+      results: [],
+    };
   }
 }
 

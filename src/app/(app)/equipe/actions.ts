@@ -52,7 +52,11 @@ function toError(e: unknown): ActionState {
   if (e instanceof TeamError || e instanceof PermissionDeniedError)
     return { status: "error", message: e.message, fieldErrors: {} };
   console.error("[equipe]", e);
-  return { status: "error", message: "Erreur technique : rien n'a été enregistré.", fieldErrors: {} };
+  return {
+    status: "error",
+    message: "Erreur technique : rien n'a été enregistré. Réessayez dans un instant.",
+    fieldErrors: {},
+  };
 }
 
 const EMPLOYEE_FIELDS = [

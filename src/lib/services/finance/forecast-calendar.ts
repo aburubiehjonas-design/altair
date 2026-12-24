@@ -36,11 +36,14 @@ export const eventSchema = z
       .nullable()
       .or(z.literal(""))
       .transform((v) => v || null),
-    fromDay: z.string().regex(DAY, "Date de début invalide").refine(isCalendarDay, "Date de début invalide"),
+    fromDay: z
+      .string()
+      .regex(DAY, "Date de début incomplète : choisissez le jour, le mois et l'année.")
+      .refine(isCalendarDay, "Date de début incomplète : choisissez le jour, le mois et l'année."),
     toDay: z
       .string()
-      .regex(DAY, "Date de fin invalide")
-      .refine(isCalendarDay, "Date de fin invalide")
+      .regex(DAY, "Date de fin incomplète : choisissez le jour, le mois et l'année.")
+      .refine(isCalendarDay, "Date de fin incomplète : choisissez le jour, le mois et l'année.")
       .optional()
       .nullable()
       .or(z.literal(""))

@@ -58,8 +58,8 @@ describe("dates de l'équipe et de la finance", () => {
   });
   it("une date impossible est refusée à chaque appel", () => {
     for (let i = 0; i < 2; i++) {
-      expect(() => addDays("pas-une-date", 1)).toThrow("Date invalide.");
-      expect(() => mondayOf("pas-une-date")).toThrow("Date invalide.");
+      expect(() => addDays("pas-une-date", 1)).toThrow("Date incomplète : choisissez le jour, le mois et l'année.");
+      expect(() => mondayOf("pas-une-date")).toThrow("Date incomplète : choisissez le jour, le mois et l'année.");
       expect(() => financeAddDays("2026-02-30", 1)).toThrow("Date inexistante");
       expect(() => daysInPeriod({ from: "2026-02-30", to: "2026-03-01" })).toThrow("Date inexistante");
     }

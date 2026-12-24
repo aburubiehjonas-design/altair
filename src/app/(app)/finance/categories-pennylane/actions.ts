@@ -30,7 +30,7 @@ export async function setCategoryTargetAction(_p: FormState, f: FormData): Promi
     if (e instanceof PennylaneCategoryError || e instanceof PermissionDeniedError)
       return { status: "error", message: e.message };
     console.error("[categories-pennylane]", e);
-    return { status: "error", message: "Erreur technique : rien n'a été enregistré." };
+    return { status: "error", message: "Erreur technique : rien n'a été enregistré. Réessayez dans un instant." };
   }
 }
 
@@ -49,7 +49,7 @@ export async function setCategorySpreadAction(_p: FormState, f: FormData): Promi
     if (e instanceof PennylaneCategoryError || e instanceof PermissionDeniedError)
       return { status: "error", message: e.message };
     console.error("[categories-pennylane]", e);
-    return { status: "error", message: "Erreur technique : rien n'a été enregistré." };
+    return { status: "error", message: "Erreur technique : rien n'a été enregistré. Réessayez dans un instant." };
   }
 }
 
@@ -73,7 +73,7 @@ export async function decideMatchAction(_p: FormState, f: FormData): Promise<For
     if (e instanceof PennylaneMatchError || e instanceof PermissionDeniedError)
       return { status: "error", message: e.message };
     console.error("[categories-pennylane]", e);
-    return { status: "error", message: "Erreur technique : rien n'a été enregistré." };
+    return { status: "error", message: "Erreur technique : rien n'a été enregistré. Réessayez dans un instant." };
   }
 }
 
@@ -89,6 +89,6 @@ export async function undoMatchAction(_p: FormState, f: FormData): Promise<FormS
     if (e instanceof PennylaneMatchError || e instanceof PermissionDeniedError)
       return { status: "error", message: e.message };
     console.error("[categories-pennylane]", e);
-    return { status: "error", message: "Erreur technique : rien n'a été enregistré." };
+    return { status: "error", message: "Erreur technique : rien n'a été enregistré. Réessayez dans un instant." };
   }
 }

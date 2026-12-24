@@ -32,7 +32,7 @@ function fail(e: unknown): FormState {
   if (e instanceof ZodError) return { status: "error", message: e.issues.map((i) => i.message).join(" · ") };
   if (e instanceof MemberError || e instanceof PermissionDeniedError) return { status: "error", message: e.message };
   console.error("[administration, membres]", e);
-  return { status: "error", message: "Erreur technique : rien n'a été enregistré." };
+  return { status: "error", message: "Erreur technique : rien n'a été enregistré. Réessayez dans un instant." };
 }
 async function origin() {
   if (process.env.APP_URL) return process.env.APP_URL.replace(/\/$/, "");

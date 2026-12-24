@@ -236,6 +236,7 @@ export type ThrottleKind =
   | "signup_resend"
   | "signup_siret"
   | "share"
+  | "booking_next_day"
   | "tablet_pair"
   | "account_password";
 /** Types comptés comme échecs par isThrottled. */

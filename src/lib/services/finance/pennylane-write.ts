@@ -206,7 +206,7 @@ export async function updateInvoiceInPennylane(
   const label = edit.label?.trim().slice(0, 2000) || null;
   if (!number) throw new PennylaneError("Numéro de facture obligatoire.", 422);
   if (!isCalendarDay(edit.date) || (edit.deadline && !isCalendarDay(edit.deadline)))
-    throw new PennylaneError("Date invalide.", 422);
+    throw new PennylaneError("Date incomplète : choisissez le jour, le mois et l'année.", 422);
   const { r, token, connId } = await target(ctx, recordId, dbx);
   const body: Record<string, unknown> = { invoice_number: number, date: edit.date, label };
   if (edit.deadline) body.deadline = edit.deadline;
@@ -863,19 +863,21 @@ export interface NewInvoice {
 
 /** Saisie d'une facture à déposer : tout est contrôlé avant le premier envoi, création du fournisseur comprise (C19-040). */
 export function checkNewInvoice(inv: Omit<NewInvoice, "file" | "supplierId" | "supplierName" | "number">) {
-  if (!isCalendarDay(inv.date) || !isCalendarDay(inv.deadline)) throw new PennylaneError("Date invalide.", 422);
+  if (!isCalendarDay(inv.date) || !isCalendarDay(inv.deadline))
+    throw new PennylaneError("Date incomplète : choisissez le jour, le mois et l'année.", 422);
   const code = pennylaneVatCode(inv.vatRate);
   if (!code) throw new PennylaneError("Taux de TVA inconnu.", 422);
-  if (!/^\d{1,7}([.,]\d{1,2})?$/.test(inv.amountTtc.trim())) throw new PennylaneError("Montant invalide.", 422);
+  if (!/^\d{1,7}([.,]\d{1,2})?$/.test(inv.amountTtc.trim()))
+    throw new PennylaneError("Montant illisible (ex. 150,50).", 422);
   const ttc = Money.of(inv.amountTtc.trim().replace(",", "."));
-  if (ttc.isZero() || ttc.isNegative()) throw new PennylaneError("Montant invalide.", 422);
+  if (ttc.isZero() || ttc.isNegative()) throw new PennylaneError("Montant illisible (ex. 150,50).", 422);
   // TTC saisi → HT et TVA par taux (arrondis au centime, TVA = TTC − HT).
   const parts: { ttc: Money; rate: string; code: string }[] = [];
   if (inv.second?.amountTtc.trim()) {
     const code2 = pennylaneVatCode(inv.second.vatRate);
     if (!code2) throw new PennylaneError("Second taux de TVA inconnu.", 422);
     if (!/^\d{1,7}([.,]\d{1,2})?$/.test(inv.second.amountTtc.trim()))
-      throw new PennylaneError("Montant invalide.", 422);
+      throw new PennylaneError("Montant illisible (ex. 150,50).", 422);
     const ttc2 = Money.of(inv.second.amountTtc.trim().replace(",", "."));
     const ttc1 = ttc.sub(ttc2);
     if (ttc2.isZero() || ttc2.isNegative() || ttc1.isZero() || ttc1.isNegative())
@@ -1282,7 +1284,7 @@ const PRICE = /^\d{1,7}([.,]\d{1,2})?$/;
 /** Saisie d'une facture client : dates et lignes contrôlées avant le premier envoi, création du client comprise (C19-040). */
 export function checkCustomerInvoice(inv: Pick<NewCustomerInvoice, "date" | "deadline" | "lines">): SaleLine[] {
   if (!isCalendarDay(inv.date) || !isCalendarDay(inv.deadline) || inv.deadline < inv.date)
-    throw new PennylaneError("Date invalide.", 422);
+    throw new PennylaneError("Date incomplète : choisissez le jour, le mois et l'année.", 422);
   const lines = inv.lines
     .map((l) => ({
       label: l.label.trim().slice(0, 200),

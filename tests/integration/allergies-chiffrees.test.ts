@@ -57,7 +57,7 @@ describe("allergies chiffrées en base", () => {
     const key = process.env.ALTAIR_ENCRYPTION_KEY;
     delete process.env.ALTAIR_ENCRYPTION_KEY;
     try {
-      expect(() => sealText("Lait", { NODE_ENV: "production" })).toThrow(/Chiffrement indisponible/);
+      expect(() => sealText("Lait", { NODE_ENV: "production" })).toThrow(/protection des données de santé est arrêtée/);
       expect(sealText("Lait", { NODE_ENV: "development" })).toBe("Lait");
     } finally {
       process.env.ALTAIR_ENCRYPTION_KEY = key;

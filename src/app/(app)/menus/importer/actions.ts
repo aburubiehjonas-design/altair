@@ -26,7 +26,7 @@ const fail = (e: unknown): RecipeImportState => {
   if (e instanceof RecipeFileError || e instanceof PermissionDeniedError)
     return { status: "error", message: e.message };
   console.error("[fiches] import", e);
-  return { status: "error", message: "Erreur technique : fichier non importé." };
+  return { status: "error", message: "Erreur technique : fichier non importé. Réessayez dans un instant." };
 };
 
 /** Lit le fichier et montre ce qui sera créé ; rien n'est enregistré. */

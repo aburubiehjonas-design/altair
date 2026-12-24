@@ -34,7 +34,7 @@ async function run(label: string, fn: () => Promise<string>): Promise<FormState>
       };
     }
     console.error(`[ventes/reglages] ${label}`, e);
-    return { status: "error", message: "Erreur technique : rien n'a été enregistré." };
+    return { status: "error", message: "Erreur technique : rien n'a été enregistré. Réessayez dans un instant." };
   }
 }
 

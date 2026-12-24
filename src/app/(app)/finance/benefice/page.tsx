@@ -13,6 +13,7 @@ import {
   PROFIT_DISCLAIMER,
   PROFIT_GRANULARITIES,
   fmtRate,
+  formatDeducted,
   formatEUR,
   isProfitCompareMode,
   isProfitGranularity,
@@ -46,8 +47,7 @@ const signed = (f: Figure) => {
 /** Montant retranché : « −x » ; un montant négatif (avoir, impôt en moins sur une perte) s'affiche « +x ». */
 const charge = (f: Figure) => {
   if (f.value === null) return <span className="text-xs text-muted">Donnée manquante</span>;
-  const m = Money.of(f.value);
-  return m.isNegative() ? `+${formatEUR(m.negate())}` : `−${formatEUR(m)}`;
+  return formatDeducted(Money.of(f.value));
 };
 
 function Delta({ cur, prev }: { cur: Figure; prev: Figure | undefined }) {

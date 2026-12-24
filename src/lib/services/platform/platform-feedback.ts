@@ -8,12 +8,14 @@ import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { contient } from "@/lib/db/contient";
 import { withoutTenant } from "@/lib/db/tenant";
-import { STATUS_CODES, statusDef, type AdminFilter, KIND_CODES } from "@/lib/feedback/rules";
+import { STATUS_CODES, cleanText, statusDef, type AdminFilter, KIND_CODES } from "@/lib/feedback/rules";
 import { feedbackAnswerMail } from "@/lib/mail/messages";
 import { CURRENT_RELEASE } from "@/lib/releases";
 import { writeAudit } from "@/lib/services/core/audit";
 import { dispatchNotification, type NotificationInput } from "@/lib/services/core/notification-center";
 import { PlatformActionError, assertPlatformAdmin } from "@/lib/services/platform/platform";
+
+type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
 
 const F = schema.feedbackItems,
   C = schema.feedbackComments,
@@ -127,8 +129,10 @@ async function getRequestUnscoped(adminUserId: string, id: string, dbx: DB = def
       userAgent: F.userAgent,
       createdAt: F.createdAt,
       hasScreenshot: sql<boolean>`${F.screenshot} is not null`,
+      replied: sql<boolean>`${F.firstResponseAt} is not null`,
       organization: O.name,
       establishment: E.name,
+      organizationSuspended: sql<boolean>`${O.suspendedAt} is not null`,
       author: U.displayName,
       authorEmail: U.email,
       authorActive: sql<boolean>`${U.disabledAt} is null and exists (select 1 from ${schema.memberships} m where m.user_id = ${F.authorId} and m.organization_id = ${F.organizationId})`,
@@ -140,11 +144,19 @@ async function getRequestUnscoped(adminUserId: string, id: string, dbx: DB = def
     .where(and(eq(F.id, id), visible));
   if (!r) throw notFoundError();
   const thread = await dbx
-    .select({ id: C.id, kind: C.kind, body: C.body, toStatus: C.toStatus, createdAt: C.createdAt, name: U.displayName })
+    .select({
+      id: C.id,
+      kind: C.kind,
+      body: C.body,
+      fromStatus: C.fromStatus,
+      toStatus: C.toStatus,
+      createdAt: C.createdAt,
+      name: U.displayName,
+    })
     .from(C)
     .leftJoin(U, eq(U.id, C.userId))
     .where(eq(C.feedbackId, id))
-    .orderBy(asc(C.createdAt));
+    .orderBy(asc(C.createdAt), asc(C.id));
   return { ...r, thread };
 }
 
@@ -162,12 +174,45 @@ const answerSchema = z.object({
   seenStatus: z.enum(STATUS_CODES, { message: "Statut inconnu" }),
   message: z
     .string()
-    .trim()
-    .max(2000, "2 000 caractères au plus")
+    .transform((v) => cleanText(v).trim())
+    .pipe(z.string().max(2000, "2 000 caractères au plus"))
     .optional()
     .nullable()
     .transform((v) => v || null),
+  /** Dernier message affiché à l'ouverture de la page (vide : aucun). */
+  seenMessage: z.string().max(60).optional(),
 });
+
+/** Demande à traiter, prise pour écriture : ni regroupée, ni d'un client supprimé entre-temps. */
+async function lockRequest(tx: Tx, id: string) {
+  const [it] = await tx
+    .select({ item: F, suspendedAt: O.suspendedAt })
+    .from(F)
+    .innerJoin(O, eq(O.id, F.organizationId))
+    .where(and(eq(F.id, id), visible))
+    .for("update", { of: F });
+  if (!it) throw notFoundError();
+  return it;
+}
+
+/**
+ * Dernier message de l'échange. Le restaurant a écrit pendant que l'administrateur lisait ou répondait : sans ce contrôle, la
+ * demande quittait « À traiter » et ce message n'était jamais lu (C14-054).
+ */
+async function assertLastMessageSeen(tx: Tx, id: string, seen: string | undefined) {
+  const [last] = await tx
+    .select({ id: C.id, kind: C.kind })
+    .from(C)
+    .where(eq(C.feedbackId, id))
+    .orderBy(desc(C.createdAt), desc(C.id))
+    .limit(1);
+  if (seen !== undefined && last?.kind === "commentaire" && last.id !== seen)
+    throw new PlatformActionError(
+      "Le restaurant a écrit un nouveau message entre-temps : il s'affiche maintenant dans les échanges. Lisez-le, puis envoyez.",
+      { code: "conflit" },
+    );
+  return last ?? null;
+}
 
 /** Répond au restaurant et/ou change le statut ; l'auteur est prévenu (cloche, e-mail, téléphone, selon ses préférences). */
 async function answerRequestUnscoped(
@@ -183,12 +228,8 @@ async function answerRequestUnscoped(
   const d = parsed.data;
   if (!z.string().uuid().safeParse(id).success) throw notFoundError();
   return dbx.transaction(async (tx) => {
-    const [it] = await tx
-      .select()
-      .from(F)
-      .where(and(eq(F.id, id), isNull(F.mergedIntoId)))
-      .for("update");
-    if (!it) throw notFoundError();
+    const { item: it, suspendedAt } = await lockRequest(tx, id);
+    await assertLastMessageSeen(tx, id, d.seenMessage);
     if (it.status !== d.seenStatus)
       throw new PlatformActionError(
         `Le statut a changé entre-temps (${statusDef(it.status).label}). Rechargez la page avant de répondre.`,
@@ -260,9 +301,48 @@ async function answerRequestUnscoped(
     return {
       organizationId: it.organizationId,
       changed,
+      suspended: !!suspendedAt,
       notified: sent.inApp + sent.email + sent.push > 0,
       email: sent.email + more.email > 0,
     };
+  });
+}
+
+/**
+ * Message du restaurant qui n'attend rien (« merci ») : retiré d'« À traiter » sans rien lui envoyer (C14-053). Avant, la seule
+ * façon de le faire était de lui écrire. Une demande qui n'a jamais eu de réponse en attend toujours une.
+ */
+async function closeWithoutAnswerUnscoped(
+  adminUserId: string,
+  id: string,
+  seenMessage: string,
+  meta: { ip: string | null } = { ip: null },
+  dbx: DB = defaultDb,
+) {
+  await assertPlatformAdmin(adminUserId, dbx);
+  if (!z.string().uuid().safeParse(id).success) throw notFoundError();
+  await dbx.transaction(async (tx) => {
+    const { item: it } = await lockRequest(tx, id);
+    const last = await assertLastMessageSeen(tx, id, seenMessage);
+    if (!it.firstResponseAt)
+      throw new PlatformActionError("Cette demande n'a pas encore eu de réponse : répondez-lui.");
+    if (last?.kind !== "commentaire") throw new PlatformActionError("Cette demande n'est plus à traiter.");
+    await tx.insert(C).values({
+      organizationId: it.organizationId,
+      feedbackId: id,
+      userId: adminUserId,
+      kind: "statut",
+      fromStatus: it.status,
+      toStatus: it.status,
+    });
+    await writeAudit(tx, {
+      organizationId: it.organizationId,
+      userId: adminUserId,
+      action: "feedback.close_without_answer",
+      entityType: "feedback",
+      entityId: id,
+      ip: meta.ip,
+    });
   });
 }
 
@@ -277,3 +357,5 @@ export const readRequestScreenshot = (...a: Parameters<typeof readRequestScreens
   withoutTenant(() => readRequestScreenshotUnscoped(...a));
 export const answerRequest = (...a: Parameters<typeof answerRequestUnscoped>) =>
   withoutTenant(() => answerRequestUnscoped(...a));
+export const closeWithoutAnswer = (...a: Parameters<typeof closeWithoutAnswerUnscoped>) =>
+  withoutTenant(() => closeWithoutAnswerUnscoped(...a));

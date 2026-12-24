@@ -69,6 +69,9 @@ export const HACCP_GUIDES: readonly HelpGuide[] = [
     open: "Nouvelle réception",
     needs: ["haccp.record"],
     words: [
+      "emballage déchiré",
+      "emballage abîmé",
+      "étiquette abîmée à la livraison",
       "refuser une livraison",
       "refuser un produit",
       "arrivée chaude",
@@ -406,7 +409,7 @@ export const HACCP_GUIDES: readonly HelpGuide[] = [
     href: "/haccp/visite-blanche",
     open: "Visite blanche",
     needs: ["haccp.view"],
-    words: ["audit", "note", "préparer le contrôle", "hygiène", "test"],
+    words: ["visite blanche", "contrôle blanc", "audit", "note", "préparer le contrôle", "hygiène", "test"],
     pages: ["/haccp/dossier", "/haccp/controle-officiel"],
   },
   {
@@ -472,6 +475,21 @@ export const HACCP_GUIDES: readonly HelpGuide[] = [
     needs: ["haccp.view", "haccp.manage"],
     words: ["sonde", "capteur", "automatique", "alerte", "connectée"],
     pages: ["/haccp/releves", "/haccp/thermometres"],
+  },
+  {
+    slug: "verifier-un-thermometre",
+    area: "haccp",
+    title: "Vérifier qu'un thermomètre est juste",
+    steps: [
+      "À côté du thermomètre, touchez « Vérifier ».",
+      "Plongez-le dans l'eau glacée comme indiqué : il doit lire environ 0 °C.",
+      "Écrivez la valeur lue : ALTAIR dit « Fiable » ou « Non fiable ».",
+      "Non fiable ? Choisissez ce que vous avez fait, puis enregistrez : le responsable est prévenu.",
+    ],
+    href: "/haccp/thermometres",
+    open: "Thermomètres",
+    needs: ["haccp.view", "haccp.record"],
+    words: ["thermomètre faux", "thermomètre juste", "étalonner", "eau glacée", "thermomètre cassé"],
   },
   {
     slug: "declarer-une-intoxication",

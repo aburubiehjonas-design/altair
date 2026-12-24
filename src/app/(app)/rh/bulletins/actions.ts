@@ -22,7 +22,7 @@ function fail(e: unknown): FormState {
   if (e instanceof PayslipBatchError || e instanceof SpaceError || e instanceof PermissionDeniedError)
     return { status: "error", message: e.message };
   console.error("[bulletins]", e);
-  return { status: "error", message: "Erreur technique : rien n'a été enregistré." };
+  return { status: "error", message: "Erreur technique : rien n'a été enregistré. Réessayez dans un instant." };
 }
 
 /** Dépôt du PDF groupé : lecture des pages puis écran de vérification. */
