@@ -13,6 +13,8 @@ const ACHAT = [
   new RegExp(`(?<= |^)${ACHETER} (?:combien |plus |beaucoup )?(?:en |pour (?:le |la |les |l )?|${DE} )(.+)$`),
   // « achats de viande », « dépenses en boissons », « budget viande »
   new RegExp(`(?<= |^)(?:achats?|depenses?|factures?|budget)(?: ht| ttc)? (?:en |${DE} )(.+)$`),
+  // « qui est mon fournisseur de viande »
+  /(?<= |^)fournisseurs? (?:de |d )(.+)$/,
   // « combien m'a coûté le poisson ce mois-ci » : les achats de la famille ; un seul produit passe par son prix.
   /(?<= |^)a(?:vait|vaient)? coute(?:nt)? (?:en )?(?:le |la |les |l )?(.+)$/,
   // « combien de viande j'ai achetée »
@@ -42,7 +44,7 @@ const premier = (motifs: readonly RegExp[], texte: string): string | null => {
   return null;
 };
 /** « dépensé en viande » donne « viande » ; `null` si la question porte sur tous les achats. */
-export const achatDemande = (texte: string) => premier(ACHAT, texte);
+export const achatDemande = (texte: string) => premier(ACHAT, texte.replace(CONTENANTS, ""));
 /** « il me reste du beurre ? » donne « beurre » ; `null` si la question porte sur tout le stock. */
 export const stockDemande = (texte: string) => premier(STOCK, texte.replace(CONTENANTS, ""));
 

@@ -5,19 +5,20 @@
 import { and, between, eq, inArray, ne } from "drizzle-orm";
 import { db, schema } from "@/lib/db/pool";
 import { assertPermission } from "@/lib/auth/permissions";
-import { Money } from "@/lib/finance";
+import { Money, formatEUR, toDecimal } from "@/lib/finance";
 import { fmtTime } from "@/lib/format/date-heure";
 import { pluriel } from "@/lib/format/pluriel";
-import { momentDemande } from "@/lib/ialtair/precision";
+import { demandeProductivite, momentDemande } from "@/lib/ialtair/precision";
 import { travailleAu } from "@/lib/ialtair/regles";
 import { lirePeriode, nomJour, type PeriodeLue } from "@/lib/ialtair/periode";
 import { chiffre, heures, valeur, type Bloc } from "@/lib/ialtair/reponse";
-import { addDaysIso, monthOf } from "@/lib/reports/period";
+import { addDaysIso, monthOf, weekOf } from "@/lib/reports/period";
 import { expectedShift } from "@/lib/services/team/expected-shifts";
-import { suggestReplacements } from "@/lib/services/team/planning";
+import { getWeek, suggestReplacements } from "@/lib/services/team/planning";
 import { listEmployees } from "@/lib/services/team/team";
 import { getOperatingResult } from "@/lib/services/steering/reporting";
 import { SITES_MAX, blocChiffres, lienSite, type Demande } from "@/lib/services/steering/ialtair-commun";
+import { ventes } from "@/lib/services/steering/ialtair-finance";
 import { joursTravailles, nomDe, nommees } from "@/lib/services/steering/ialtair-presence";
 
 const frDate = (d: string) => d.split("-").reverse().join("/");
@@ -50,6 +51,131 @@ const horaires = (d: Demande, ids: string[], qui: string[], from: string, to: st
       ),
     )
     .orderBy(S.date, S.startTime);
+
+/** Règle visée par la question, avec les codes des alertes du planning. */
+const REGLES_DITES: readonly (readonly [RegExp, RegExp, string])[] = [
+  [/48/, /48 h/, "plus de 48 h dans la semaine"],
+  [/11 ?h|quotidien/, /11 h/, "moins de 11 h de repos entre deux journées"],
+  [/pauses?/, /pause/i, "une pause trop courte"],
+  [/mineurs?/, /mineur|18 ans|16 ans/i, "un salarié mineur"],
+];
+
+/** « Quelqu'un dépasse 48 heures ? » : les alertes que le planning calcule déjà pour la semaine. */
+export async function alertesPlanning(d: Demande): Promise<Bloc> {
+  const semaine = weekOf((d.periode ?? lirePeriode("cette semaine", d.today)!).entiere.from);
+  const p: PeriodeLue = {
+    nature: "semaine",
+    period: semaine,
+    entiere: semaine,
+    enCours: false,
+    dit: "la semaine",
+    parDefaut: d.periode === null,
+  };
+  const sites = d.sites.slice(0, SITES_MAX);
+  const vues = await Promise.all(sites.map(async (s) => ({ s, w: await getWeek(d.ctx, s.id, semaine.from) })));
+  const visee = REGLES_DITES.find(([mot]) => mot.test(d.texte));
+  const toutes = vues.flatMap(({ s, w }) => {
+    const noms = new Map(w.rows.map((r) => [r.employee.id, `${r.employee.firstName} ${r.employee.lastName}`.trim()]));
+    return w.alerts.map((a) => ({ s, nom: noms.get(a.employeeId) ?? "", a }));
+  });
+  const xs = visee ? toutes.filter((x) => visee[1].test(x.a.message)) : toutes;
+  const gens = new Set(xs.map((x) => x.a.employeeId)).size;
+  const horairesPoses = vues.some(({ w }) => w.shiftCount > 0);
+  return blocChiffres("equipe_jour", d, p, {
+    titre: "Alertes du planning",
+    texte: !horairesPoses
+      ? "Aucun horaire n'est posé cette semaine-là : il n'y a rien à contrôler."
+      : xs.length
+        ? `${pluriel(xs.length, "alerte")}${visee ? ` (${visee[2]})` : ""} pour ${pluriel(gens, "personne")}.`
+        : `Aucune alerte${visee ? ` (${visee[2]})` : ""} dans le planning de cette semaine.`,
+    points:
+      !xs.length && toutes.length
+        ? [`${pluriel(toutes.length, "autre alerte est", "autres alertes sont")} dans le planning.`]
+        : [],
+    chiffres: [],
+    certitude: horairesPoses ? "sure" : "absente",
+    sources: ["Planning › contrôle des règles"],
+    ...(xs.length
+      ? {
+          tableau: {
+            colonnes: ["Personne", "Alerte"],
+            lignes: xs.slice(0, 20).map((x) => [sites.length > 1 ? `${x.s.name} : ${x.nom}` : x.nom, x.a.message]),
+            ...(xs.length > 20 ? { reste: `${xs.length - 20} autres alertes.` } : {}),
+          },
+        }
+      : {}),
+    aSavoir: ["Contrôle des horaires prévus, et non des pointages."],
+    liens: [lienSite(d, "/planning", "Voir le planning")],
+  });
+}
+
+/**
+ * « Combien de CA par heure travaillée ? » : ventes ÷ heures, sur les seuls jours où les deux sont connus. Un mois de ventes
+ * divisé par une semaine d'heures donnerait un chiffre trop beau.
+ */
+export async function productivite(d: Demande): Promise<Bloc> {
+  assertPermission(d.ctx, "clock.view");
+  assertPermission(d.ctx, "sales.view");
+  const parPersonne = demandeProductivite(d.texte) === "personne";
+  const p = d.periode ?? { ...lirePeriode("ce mois", d.today)!, parDefaut: true };
+  const ids = d.ids.slice(0, SITES_MAX);
+  const equipe = (await listEmployees(d.ctx, ids, { status: "tous" })).map((x) => x.employee);
+  const [v, joursDe] = await Promise.all([
+    ventes({ ...d, ids }, p.period),
+    joursTravailles(d, equipe, p.period.from, p.period.to),
+  ]);
+  const parJour = new Map<string, number>();
+  const gens = new Set<string>();
+  for (const e of equipe)
+    for (const j of joursDe(e.id)) {
+      if (!v.parJour.has(j.date)) continue;
+      parJour.set(j.date, (parJour.get(j.date) ?? 0) + j.minutes);
+      gens.add(e.id);
+    }
+  const jours = [...parJour.keys()];
+  const minutes = [...parJour.values()].reduce((n, m) => n + m, 0);
+  const ca = Money.sum(jours.map((j) => v.parJour.get(j)!));
+  const connu = minutes > 0;
+  const f = chiffre({
+    key: parPersonne ? "ialtair.ca_par_personne" : "ialtair.ca_par_heure",
+    label: parPersonne ? "CA HT par personne" : "CA HT par heure travaillée",
+    value: !connu
+      ? null
+      : parPersonne
+        ? ca.div(gens.size).round().toFixed()
+        : ca.mul(60).div(minutes).round().toFixed(),
+    unit: "EUR",
+    formula: parPersonne ? "CA HT ÷ personnes ayant travaillé" : "CA HT ÷ heures travaillées, les mêmes jours",
+    sources: ["Ventes importées dans ALTAIR", "Heures validées, sinon pointages, sinon planning"],
+    period: p.period,
+    isDemo: d.isDemo,
+    reliability: "medium",
+  });
+  const mille = /pour (?:faire )?(\d+)/.exec(d.texte)?.[1];
+  const besoin =
+    connu && mille && !ca.isZero()
+      ? toDecimal(mille).times(minutes).div(ca.amount).toDecimalPlaces(0).toNumber()
+      : null;
+  return blocChiffres(
+    "personnel",
+    d,
+    { ...p, enCours: false },
+    {
+      titre: parPersonne ? "Ventes par personne" : "Ventes par heure travaillée",
+      texte: !connu
+        ? "Je ne peux pas le calculer : aucun jour de cette période n'a à la fois des ventes et des heures."
+        : `${besoin === null ? "" : `Il faut environ ${heures(besoin)} de travail pour ${formatEUR(Money.of(mille!))} de ventes. `}${valeur(f)} HT ${parPersonne ? "par personne" : "par heure de travail"} : ${formatEUR(ca)} HT pour ${parPersonne ? pluriel(gens.size, "personne") : heures(minutes)}.`,
+      chiffres: connu ? [{ figure: f }] : [],
+      certitude: connu ? "partielle" : "absente",
+      aSavoir: connu
+        ? [
+            `Calculé sur ${pluriel(jours.length, "jour")} où les ventes et les heures sont connues, sur ${v.parJour.size}.`,
+          ]
+        : [],
+      liens: [lienSite(d, "/finance/masse-salariale", "Voir la masse salariale")],
+    },
+  );
+}
 
 /** « Est-ce que Yanis a pointé ce matin ? » ; `null` si la question ne nomme personne. */
 export async function pointagesDe(d: Demande): Promise<Bloc | null> {

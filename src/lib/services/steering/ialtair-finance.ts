@@ -26,10 +26,18 @@ import {
   periodeParDefaut,
   periodeTexte,
   rangJour,
+  MOIS_FR,
   type PeriodeLue,
 } from "@/lib/ialtair/periode";
 import { chezQui, fournisseursDemandes } from "@/lib/ialtair/filtres";
-import { canalDemande, demandeParDate, demandeRecord, joursHabituels, paiementDemande } from "@/lib/ialtair/precision";
+import {
+  canalDemande,
+  deuxJours,
+  demandeParDate,
+  demandeRecord,
+  joursHabituels,
+  paiementDemande,
+} from "@/lib/ialtair/precision";
 import { monthPace } from "@/lib/ialtair/regles";
 import { normaliser } from "@/lib/ialtair/texte";
 import { avertissements, chiffre, evolution, minuscule, valeur, type Bloc, type Chiffre } from "@/lib/ialtair/reponse";
@@ -278,10 +286,54 @@ async function ticketHabituel(d: Demande, { dit, rangs }: { dit: string; rangs: 
   });
 }
 
+const nomMois = (jour: string) => `${MOIS_FR[Number(jour.slice(5, 7)) - 1]} ${jour.slice(0, 4)}`;
+
+/** Les mois touchés par une période, bornés à elle. */
+function moisDe(p: PeriodeLue): Period[] {
+  const out: Period[] = [];
+  for (let from = p.period.from; from <= p.period.to;) {
+    const fin = monthOf(from).to;
+    out.push({ from, to: fin < p.period.to ? fin : p.period.to });
+    from = addDaysIso(fin, 1);
+  }
+  return out;
+}
+
+/** « L'évolution du ticket moyen sur 6 mois » : une ligne par mois, et non un seul total. */
+async function couvertsParMois(d: Demande, p: PeriodeLue): Promise<Bloc> {
+  const mois = moisDe(p).slice(-12);
+  const xs = [];
+  for (const m of mois) xs.push({ m, v: await ventes(d, m) });
+  const connus = xs.filter((x) => !absent(x.v.ticket));
+  const premier = connus[0],
+    dernier = connus.at(-1);
+  const e =
+    premier && dernier && premier !== dernier
+      ? evolution(dernier.v.ticket, premier.v.ticket, nomMois(premier.m.from))
+      : null;
+  return blocChiffres("couverts", d, p, {
+    titre: "Ticket moyen, mois par mois",
+    texte: dernier
+      ? `${valeur(dernier.v.ticket)} TTC par couvert en ${nomMois(dernier.m.from)}${e ? `, ${e}` : ""}.`
+      : "Votre caisse ne transmet pas les couverts sur ces mois : je ne peux pas suivre le ticket moyen.",
+    chiffres: [],
+    certitude: connus.length === xs.length ? "sure" : connus.length ? "partielle" : "absente",
+    sources: xs.at(-1)!.v.ca.sources,
+    tableau: {
+      colonnes: ["Mois", "Couverts", "Ticket moyen TTC"],
+      nombres: [1, 2],
+      lignes: xs.map((x) => [nomMois(x.m.from), valeur(x.v.couverts), valeur(x.v.ticket)]),
+    },
+    liens: [lienPeriode(d, "/ventes", "Voir les ventes", p)],
+  });
+}
+
 export const couverts: Reponseur = async (d) => {
   const habituels = joursHabituels(d.texte);
   if (habituels) return ticketHabituel(d, habituels);
   const p = periodeDe(d, "couverts");
+  if (/(?<= |^)(?:evolution|evolue\w*|par mois|mois par mois)(?= |$)/.test(d.texte) && moisDe(p).length > 1)
+    return couvertsParMois(d, p);
   const c = references(d, p);
   const [v, avant, an] = await Promise.all([ventes(d, p.period), ventes(d, c.avant), ventes(d, c.an)]);
   const k = (x: "couverts" | "ticket"): Chiffre => ({
@@ -434,12 +486,14 @@ export const ventesDetail: Reponseur = async (d) => {
   if (demandeParDate(d.texte)) return ventesParDate(d);
   // « Le meilleur jour de la semaine » parle d'un jour type, pas de la semaine en cours : 8 semaines entières.
   const parJour = /jours?|(?<= |^)(?:ouvr\w+|ferm\w+)(?= |$)/.test(d.texte) && !/(?:hier|aujourd|heure)/.test(d.texte);
-  if (parJour) {
+  if (parJour || deuxJours(d.texte)) {
     const texte = d.texte.replace(/(?:jours?|par jour) (?:de |dans )?la semaine/g, "jour");
     // « Le lundi vaut-il le coup d'ouvrir ? » : tous les lundis, et non celui de cette semaine.
     const ouvrir = /(?<= |^)(?:ouvr\w+|ferm\w+)(?= |$)/.test(d.texte);
     const nomme = ouvrir ? JOURS_FR.find((j) => new RegExp(`(?<= |^)${j}s?(?= |$)`).test(d.texte)) : undefined;
-    const p = (nomme ? null : lirePeriode(texte, d.today)) ?? lirePeriode("8 dernieres semaines", d.today)!;
+    const p =
+      (nomme || deuxJours(d.texte) ? null : lirePeriode(texte, d.today)) ??
+      lirePeriode("8 dernieres semaines", d.today)!;
     const v = await ventes(d, p.period);
     const sommes = JOURS_FR.map((nom, i) => {
       const xs = [...v.parJour].filter(([j]) => rangJour(j) === i).map(([, m]) => m);
@@ -449,15 +503,22 @@ export const ventesDetail: Reponseur = async (d) => {
     const dit = nomme ? connus.findIndex((s) => s.nom === nomme) : -1;
     const premier = connus[0],
       dernier = connus.at(-1);
+    // « Le samedi mieux que le vendredi ? » : ces deux jours-là, le plus fort d'abord.
+    const cites = deuxJours(d.texte)
+      ? connus.filter((s) => new RegExp(`(?<= |^)${s.nom}s?(?= |$)`).test(d.texte)).slice(0, 2)
+      : [];
     return blocChiffres("ventes_detail", d, p, {
       titre: "Ventes par jour de la semaine",
-      texte: nomme
-        ? dit < 0
-          ? `Aucune vente le ${nomme} sur ces semaines : je ne peux pas juger ce jour.`
-          : `Le ${nomme}, vous faites ${formatEUR(connus[dit]!.moyenne!)} HT en moyenne : c'est votre jour n° ${dit + 1} sur ${connus.length}.`
-        : premier && dernier && connus.length > 1
-          ? `Votre meilleur jour est le ${premier.nom} (${formatEUR(premier.moyenne!)} HT en moyenne), le plus calme le ${dernier.nom} (${formatEUR(dernier.moyenne!)} HT).`
-          : "Il n'y a pas assez de jours de vente pour comparer les jours de la semaine.",
+      texte:
+        cites.length === 2
+          ? `Le ${cites[0]!.nom} fait mieux : ${formatEUR(cites[0]!.moyenne!)} HT en moyenne, contre ${formatEUR(cites[1]!.moyenne!)} HT le ${cites[1]!.nom}.`
+          : nomme
+            ? dit < 0
+              ? `Aucune vente le ${nomme} sur ces semaines : je ne peux pas juger ce jour.`
+              : `Le ${nomme}, vous faites ${formatEUR(connus[dit]!.moyenne!)} HT en moyenne : c'est votre jour n° ${dit + 1} sur ${connus.length}.`
+            : premier && dernier && connus.length > 1
+              ? `Votre meilleur jour est le ${premier.nom} (${formatEUR(premier.moyenne!)} HT en moyenne), le plus calme le ${dernier.nom} (${formatEUR(dernier.moyenne!)} HT).`
+              : "Il n'y a pas assez de jours de vente pour comparer les jours de la semaine.",
       chiffres: [],
       certitude: nomme && dit < 0 ? "absente" : connus.length > 1 ? (ouvrir ? "partielle" : "sure") : "absente",
       sources: v.ca.sources,
@@ -481,7 +542,7 @@ export const ventesDetail: Reponseur = async (d) => {
   const m = await metriques(d, p.period);
   const choix = /heure|pointe/.test(d.texte)
     ? { b: m.byHour, nom: "heure" }
-    : /canal|canaux|emporter|sur place|uber|deliveroo/.test(d.texte)
+    : /canal|canaux|emporter|sur place|livraison|uber|deliveroo/.test(d.texte)
       ? { b: m.byChannel, nom: "canal" }
       : /categorie/.test(d.texte)
         ? { b: m.byCategory, nom: "catégorie" }
@@ -834,6 +895,7 @@ const CHARGES_DITES: readonly (readonly [RegExp, RegExp, string])[] = [
   [/(?<= |^)loyers?(?= |$)/, /loyer/, "loyer"],
   [/(?<= |^)(?:electricite|gaz|energie|edf|engie)(?= |$)/, /energie/, "énergie"],
   [/(?<= |^)assurances?(?= |$)/, /assurance/, "assurance"],
+  [/(?<= |^)comptables?(?= |$)/, /honoraire|comptab/, "comptable"],
   [/(?<= |^)(?:telephone|internet|telecom)(?= |$)/, /telecom|telephon|internet/, "téléphone"],
   [/(?<= |^)(?:publicite|pub|marketing)(?= |$)/, /marketing|publicite/, "publicité"],
   [

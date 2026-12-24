@@ -53,6 +53,14 @@ import {
   demandeFactures,
   demandeHeures,
   demandeHeuresSup,
+  demandeHuile,
+  motifAbsence,
+  compteDeCaisse,
+  motDansAvis,
+  demandeCongesEnAttente,
+  demandeProductivite,
+  demandeAlertesPlanning,
+  conditionFournisseur,
   demandePertes,
   demandePlanningFait,
   demandePointages,
@@ -147,15 +155,17 @@ const REPONSEURS: Partial<Record<IntentionId, (d: DemandeVue) => Promise<Bloc | 
   tva: finance.tva,
   paiements: finance.paiements,
   personnel: (d) =>
-    demandeCoutHoraire(d.texte)
-      ? presence.coutHoraire(d)
-      : demandeCoutMoyen(d.texte)
-        ? personne.coutMoyen(d)
-        : demandeHeuresSup(d.texte, d.periode !== null)
-          ? presence.heuresSup(d)
-          : demandeHeures(d.texte)
-            ? presence.heuresTravail(d)
-            : finance.personnel(d),
+    demandeProductivite(d.texte)
+      ? personne.productivite(d)
+      : demandeCoutHoraire(d.texte)
+        ? presence.coutHoraire(d)
+        : demandeCoutMoyen(d.texte)
+          ? personne.coutMoyen(d)
+          : demandeHeuresSup(d.texte, d.periode !== null)
+            ? presence.heuresSup(d)
+            : demandeHeures(d.texte)
+              ? presence.heuresTravail(d)
+              : finance.personnel(d),
   matiere: finance.matiere,
   prime_cost: finance.primeCost,
   // « Marge sur le café gourmand » : la fiche du plat, et non la marge de tout le restaurant.
@@ -169,15 +179,17 @@ const REPONSEURS: Partial<Record<IntentionId, (d: DemandeVue) => Promise<Bloc | 
   objectif: finance.objectif,
   seuil: finance.seuil,
   achats: (d) =>
-    demandeTvaAchats(d.texte)
-      ? achats.tvaAchats(d)
-      : demandeBudgetAchats(d.texte)
-        ? projets.budgetAchats(d)
-        : demandeListeFournisseurs(d.texte)
-          ? achats.fournisseurs(d)
-          : demandeFactures(d.texte)
-            ? achats.factures(d)
-            : terrain.achats(d),
+    conditionFournisseur(d.texte)
+      ? achats.conditions(d)
+      : demandeTvaAchats(d.texte)
+        ? achats.tvaAchats(d)
+        : demandeBudgetAchats(d.texte)
+          ? projets.budgetAchats(d)
+          : demandeListeFournisseurs(d.texte)
+            ? achats.fournisseurs(d)
+            : demandeFactures(d.texte)
+              ? achats.factures(d)
+              : terrain.achats(d),
   hausses: (d) =>
     demandeBaisses(d.texte) && !terrain.produitEnHausse(d.texte) ? achats.baisses(d) : terrain.hausses(d),
   prix_produit: terrain.prixProduit,
@@ -193,23 +205,25 @@ const REPONSEURS: Partial<Record<IntentionId, (d: DemandeVue) => Promise<Bloc | 
         ? achats.coutRecette(d)
         : terrain.plats(d),
   equipe_jour: async (d) =>
-    demandeDeparts(d.texte)
-      ? rh.departs(d)
-      : demandeRemplacant(d.texte)
-        ? personne.remplacant(d)
-        : demandeFinContrat(d.texte)
-          ? rh.finsDeContrat(d)
-          : demandeAnciennete(d.texte) || demandeNouveaux(d.texte)
-            ? rh.anciennete(d)
-            : demandePlanningFait(d.texte)
-              ? presence.planningFait(d)
-              : demandeSignatures(d.texte)
-                ? presence.signaturesPlanning(d)
-                : demandeRepos(d.texte)
-                  ? presence.repos(d)
-                  : demandeEffectif(d.texte)
-                    ? rh.effectif(d)
-                    : ((await presence.horairesDe(d)) ?? terrain.equipeJour(d)),
+    demandeAlertesPlanning(d.texte)
+      ? personne.alertesPlanning(d)
+      : demandeDeparts(d.texte)
+        ? rh.departs(d)
+        : demandeRemplacant(d.texte)
+          ? personne.remplacant(d)
+          : demandeFinContrat(d.texte)
+            ? rh.finsDeContrat(d)
+            : demandeAnciennete(d.texte) || demandeNouveaux(d.texte)
+              ? rh.anciennete(d)
+              : demandePlanningFait(d.texte)
+                ? presence.planningFait(d)
+                : demandeSignatures(d.texte)
+                  ? presence.signaturesPlanning(d)
+                  : demandeRepos(d.texte)
+                    ? presence.repos(d)
+                    : demandeEffectif(d.texte)
+                      ? rh.effectif(d)
+                      : ((await presence.horairesDe(d)) ?? terrain.equipeJour(d)),
   absences: async (d) =>
     (demandeReposDe(d.texte) ? await personne.reposDe(d) : null) ??
     (demandeRepos(d.texte) ? presence.repos(d) : demandeSoldeConges(d.texte) ? rh.soldeConges(d) : terrain.absences(d)),
@@ -225,11 +239,13 @@ const REPONSEURS: Partial<Record<IntentionId, (d: DemandeVue) => Promise<Bloc | 
       ? dehors.controleOfficiel(d)
       : demandeRappels(d.texte)
         ? hygiene.rappels(d)
-        : demandeNettoyage(d.texte)
-          ? hygiene.dernierNettoyage(d)
-          : demandeTemperatures(d.texte)
-            ? hygiene.temperatures(d)
-            : terrain.haccp(d),
+        : demandeHuile(d.texte)
+          ? hygiene.huiles(d)
+          : demandeNettoyage(d.texte)
+            ? hygiene.dernierNettoyage(d)
+            : demandeTemperatures(d.texte)
+              ? hygiene.temperatures(d)
+              : terrain.haccp(d),
   caisse,
   connexions: liaisons.connexions,
   acomptes: liaisons.acomptes,
@@ -391,6 +407,105 @@ const capacites = (ctx: AccessContext, view: ModuleView): Bloc => {
 /** Ce qu'ALTAIR ne sait pas répondre ici : le dire, plutôt qu'un chiffre voisin marqué « sûr ». */
 const LIMITES: readonly { mots: RegExp; titre: string; texte: string; lien?: { href: string; label: string } }[] = [
   {
+    mots: /(?<= |^)coute(?:nt)? (?:un|une|le|mes|les) (?:journee|dimanches?|jours?)(?= |$)(?! (?:ferie|d ouverture))/,
+    titre: "Coût d'une journée",
+    texte:
+      "Je ne donne pas le coût d'une seule journée ici. La page Bénéfice montre, jour par jour, les ventes, les achats, le personnel et les charges.",
+    lien: { href: "/finance/benefice", label: "Voir le bénéfice par jour" },
+  },
+  {
+    mots: /(?<= |^)(?:especes?|liquide|cash) (?:\w+ ){0,2}(?:deposer|remettre)(?= |$)|(?<= |^)(?:deposer|remise|remettre) (?:\w+ ){0,3}(?:especes?|liquide|cash)(?= |$)/,
+    titre: "Espèces à déposer",
+    texte:
+      "Je ne sais pas combien d'espèces attendent dans votre coffre. Je peux donner les ventes payées en espèces : demandez « Combien en espèces cette semaine ? ».",
+    lien: { href: "/ventes/caisse", label: "Voir les clôtures" },
+  },
+  {
+    mots: /(?<= |^)(?:quand|combien de temps|quel jour) (?:\w+ ){0,8}(?:credite\w*|verse\w*|recois|arrivent?) (?:\w+ ){0,4}(?:cb|cartes?|carte bancaire|tpe|combien)(?= |$)/,
+    titre: "Versement des cartes bancaires",
+    texte:
+      "Le délai dépend du contrat signé avec votre banque : je ne le connais pas. Les versements reçus se voient dans Opérations.",
+    lien: { href: "/banque/operations", label: "Voir les opérations" },
+  },
+  {
+    mots: /(?<= |^)(?:tracabilite|tracer|provenance|origine) (?:\w+ ){0,2}lots?(?= |$)|(?<= |^)lots? (?:n |numero )?\w*\d\w*(?= |$)/,
+    titre: "Traçabilité d'un lot",
+    texte: "Je ne cherche pas un lot ici. La page Traçabilité retrouve un lot, sa réception et ses photos.",
+    lien: { href: "/haccp/tracabilite", label: "Ouvrir la traçabilité" },
+  },
+  {
+    mots: /(?<= |^)(?:vues|clics|appels|itineraires|visites) (?:\w+ ){0,3}(?:fiche|google|maps)(?= |$)/,
+    titre: "Fiche Google",
+    texte: "Je ne lis pas les vues de votre fiche Google ici. Ce qui est connu est dans Référencement.",
+    lien: { href: "/referencement", label: "Ouvrir Référencement" },
+  },
+  {
+    mots: /^(?!.*(?<= |^)(?:cout\w*|revien\w*|prix)(?= |$))(?:\w+ ){0,3}recette (?:du |de la |des |de l |de |d )(?!(?:jour|midi|soir|semaine|mois|annee|hier|samedi|dimanche|lundi|mardi|mercredi|jeudi|vendredi|week|restaurant|service|caisse|\d)\w*(?= |$))[a-z]{3,}|(?<= |^)comment (?:on |je |tu )?(?:faire|fait|fais|prepare\w*|cuisine\w*) (?:un |une |le |la |les |des |du )(?:tiramisu|tarte|sauce|burger|dessert|plat|recette)\w*(?= |$)/,
+    titre: "Recette d'un plat",
+    texte:
+      "Je n'écris pas les recettes ici. Les ingrédients et les quantités de vos plats sont dans leur fiche technique.",
+    lien: { href: "/menus", label: "Ouvrir les fiches techniques" },
+  },
+  {
+    mots: /(?<= |^)combien (?:de |d )(?:portions?|assiettes?) (?:\w+ ){0,5}(?:avec|dans|pour|a partir) (?:\w+ ){0,2}\d/,
+    titre: "Nombre de portions",
+    texte:
+      "Je ne fais pas ce calcul ici : il dépend de la quantité par assiette et des pertes, écrites dans la fiche technique du plat.",
+    lien: { href: "/menus", label: "Ouvrir les fiches techniques" },
+  },
+  {
+    mots: /(?<= |^)(?:vegetarien\w*|vegan\w*|vegetalien\w*|halal|casher)(?= |$)/,
+    titre: "Plats végétariens, vegan, halal",
+    texte:
+      "Je ne sais pas quels plats conviennent à un régime : rien ne le garantit dans les fiches. Vérifiez les ingrédients de chaque fiche avant de répondre à un client.",
+    lien: { href: "/menus", label: "Ouvrir les fiches techniques" },
+  },
+  {
+    mots: /(?<= |^)(?:calori\w*|kcal|nutri ?score|valeurs? nutritionnelles?|glucides|lipides|proteines)(?= |$)/,
+    titre: "Calories",
+    texte:
+      "Je ne donne pas les valeurs nutritionnelles ici. Elles se lisent dans la fiche technique du plat, quand ses ingrédients sont renseignés.",
+    lien: { href: "/menus", label: "Ouvrir les fiches techniques" },
+  },
+  {
+    mots: /(?<= |^)ebitda(?= |$)/,
+    titre: "EBITDA",
+    texte:
+      "Je ne calcule pas l'EBITDA : il se lit dans les comptes de votre expert-comptable. Le plus proche ici est le résultat estimé, avant impôt. Demandez « Quel est mon résultat estimé ? ».",
+    lien: { href: "/finance/resultat", label: "Voir le résultat" },
+  },
+  {
+    mots: /(?<= |^)(?:taux d )?absenteisme(?= |$)/,
+    titre: "Taux d'absentéisme",
+    texte:
+      "Le taux du mois (arrêts maladie et accidents) est calculé sur la page RH. Ici, demandez « Combien de jours d'arrêt maladie ce mois-ci ? ».",
+    lien: { href: "/rh", label: "Ouvrir RH" },
+  },
+  {
+    mots: /(?<= |^)greves?(?= |$)(?! du personnel)/,
+    titre: "Grèves",
+    texte:
+      "Je ne connais pas les grèves ni les perturbations des transports : je lis vos données, la météo et les événements du quartier.",
+  },
+  {
+    mots: /^qui (?:a |ont )?(?:\w+ )?(?:offert|annule|rembourse|fait (?:une |des |la |les )?(?:remises?|annulations?))(?= |$)/,
+    titre: "Qui a fait l'opération",
+    texte:
+      "Je ne sais pas quel membre de l'équipe a fait une remise, un offert ou une annulation. Cette information est dans votre caisse. Demandez « Combien de remises ce mois-ci ? » pour le montant.",
+  },
+  {
+    mots: /(?<= |^)(?:quand|quel jour|quels jours|combien d heures?|a quelle heure|mes heures) (?:\w+ ){0,3}(?:je|me|j) (?:travaille|bosse|commence|finis|termine|reste)(?= |$)(?! (?:plus|dans|de l|pour))|(?<= |^)combien de (?:jours|heures) (?:est ce que )?(?:j ai|je|ai je) (?:travaille|bosse|fait)(?= |$)|(?<= |^)mes (?:prochains? )?(?:shifts?|horaires?)(?= |$)(?! d ouverture)|(?<= |^)mon (?:conge|absence|arret) (?:\w+ ){0,3}(?:accepte\w*|valide\w*|refuse\w*)(?= |$)/,
+    titre: "Mon planning",
+    texte: "Vos propres horaires, vos heures et la réponse à vos demandes sont dans « Mon planning ».",
+    lien: { href: "/mon-planning", label: "Ouvrir Mon planning" },
+  },
+  {
+    mots: /(?<= |^)anniversaires? (?:de |des )?(?:mes |les )?clients?(?= |$)/,
+    titre: "Anniversaires des clients",
+    texte: "Je n'écris pas les dates de naissance ici : ce sont des données personnelles.",
+    lien: { href: "/clients", label: "Ouvrir les clients" },
+  },
+  {
     mots: /(?<= |^)caisse (?:\w+ )?(?:est (?:elle |bien )?|a ete )?(?:juste|bonne|exacte|equilibree?|comptee?)(?= |$)|(?<= |^)(?:ecarts?|erreurs?|manque\w*|trou) (?:\w+ ){0,3}(?:de |dans la |en )caisse(?= |$)/,
     titre: "Compte de la caisse",
     texte:
@@ -497,7 +612,7 @@ const LIMITES: readonly { mots: RegExp; titre: string; texte: string; lien?: { h
     lien: { href: "/rh", label: "Ouvrir RH" },
   },
   {
-    mots: /(?<= |^)(?:horaires? d ouverture|(?:suis je|je suis|on est|sommes nous|est on|restaurant est(?: il)?) (?:ouverts?|fermes?)|(?:ouverts?|fermes) (?:demain|aujourd|le|ce))(?= |$)/,
+    mots: /(?<= |^)(?:horaires? d ouverture|quelle heure (?:\w+ ){0,2}(?:ferme|ouvre)(?: t)? (?:on|nous|le restaurant|le resto)|quelle heure (?:on|nous) (?:ferme|ouvre|fermons|ouvrons)|(?:suis je|je suis|on est|sommes nous|est on|restaurant est(?: il)?) (?:ouverts?|fermes?)|(?:ouverts?|fermes) (?:demain|aujourd|le|ce))(?= |$)/,
     titre: "Ouvert ou fermé",
     texte: "Je ne lis pas vos jours et heures d'ouverture ici : je ne peux pas vous dire si vous êtes ouvert.",
   },
@@ -713,10 +828,21 @@ const precise = (texte: string): boolean =>
   produitsVendus(texte).length > 0 ||
   FACETTES.some((f) => f(texte)) ||
   finance.chargeDite(texte) !== null ||
-  joursHabituels(texte) !== null ||
-  avisDemandes(texte) !== null;
+  [
+    joursHabituels,
+    avisDemandes,
+    motifAbsence,
+    conditionFournisseur,
+    compteDeCaisse,
+    demandeProductivite,
+    motDansAvis,
+  ].some((f) => f(texte) !== null) ||
+  /(?<= |^)evolution(?= |$)/.test(texte);
 /** Un angle du sujet que la question suivante ne redit pas : « combien de démissions ? », puis « et l'année dernière ? ». */
 const FACETTES = [
+  demandeAlertesPlanning,
+  demandeCongesEnAttente,
+  demandeHuile,
   demandeHeures,
   demandeDeparts,
   demandePertes,
@@ -862,6 +988,7 @@ export async function repondre(
     sesHeures ||
     demandeRepos(l.texte) ||
     demandeReposDe(l.texte) ||
+    demandeAlertesPlanning(l.texte) ||
     demandeHeuresSup(l.texte, lirePeriode(l.texte, today) !== null)
       ? null
       : regleDuTravail(l.texte, l.devine ? 0 : l.intentions.length);
