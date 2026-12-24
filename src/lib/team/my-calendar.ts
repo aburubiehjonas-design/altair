@@ -6,6 +6,7 @@
  * le fichier met à jour un shift déplacé au lieu de le doubler (Google Agenda, Apple Calendrier, Outlook).
  * Ni collègue, ni taux, ni note de la direction : les heures, l'équipe et le lieu seulement.
  */
+import { aLieu } from "@/lib/format/lieu";
 import { shiftInstants } from "@/lib/team/planning";
 
 export interface CalendarShift {
@@ -65,7 +66,7 @@ export function shiftsToIcs(
       `DTSTAMP:${utc(o.stamp)}`,
       `DTSTART:${utc(start)}`,
       `DTEND:${utc(end)}`,
-      `SUMMARY:${esc(`Travail : ${s.team}${s.tag ? ` (${s.tag})` : ""}${s.place ? ` · prêt à ${s.place}` : ""}`)}`,
+      `SUMMARY:${esc(`Travail : ${s.team}${s.tag ? ` (${s.tag})` : ""}${s.place ? ` · prêt ${aLieu(s.place)}` : ""}`)}`,
       `LOCATION:${esc(where)}`,
       `DESCRIPTION:${esc(`Shift ${s.startTime} – ${s.endTime}, planning publié. À jour au moment du téléchargement : le planning dans l'application fait foi.`)}`,
       "BEGIN:VALARM",
