@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
+import { coversAllEstablishments } from "@/lib/services/core/scope";
 import { AVAILABILITY_LABEL, VERIFICATION_LABEL, type Availability } from "@/lib/integrations/registry";
 import {
   HEALTH_HELP,
@@ -63,6 +64,7 @@ export default async function ConnectorPage({
   const { def } = d;
   const manage = hasPermission(s.ctx, "connect.manage");
   const canSync = hasPermission(s.ctx, "bank.manage");
+  const wholeAccount = await coversAllEstablishments(s.ctx);
   const erased = sp.deconnecte === "1" ? { records: num(sp.efface) ?? 0, history: num(sp.historique) ?? 0 } : null;
 
   return (
@@ -162,7 +164,7 @@ export default async function ConnectorPage({
                       )}
                     </dl>
                     <div className="mt-3 flex flex-wrap items-start gap-2">
-                      {!live && d.setupHref && manage && (
+                      {!live && d.setupHref && manage && (c.establishmentId || wholeAccount) && (
                         <Link
                           href={`${d.setupHref}${c.establishmentId ? `?e=${c.establishmentId}` : ""}`}
                           className={buttonClass("primary", "sm")}
@@ -226,7 +228,7 @@ export default async function ConnectorPage({
                         </label>
                       </ActionForm>
                     )}
-                    {live && manage && (
+                    {live && manage && (c.establishmentId || wholeAccount) && (
                       <div className="mt-3 border-t border-border pt-3">
                         <ActionForm
                           action={disconnectConnectorAction}

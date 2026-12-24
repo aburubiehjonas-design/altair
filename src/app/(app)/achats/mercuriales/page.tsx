@@ -357,6 +357,7 @@ export default async function MercurialesPage({
           families={bulkFamilies}
           categories={PRODUCT_CATEGORIES.map((c) => ({ code: c.code, label: c.label }))}
           canHide={canDelete}
+          canRemove={canDeleteShared}
           canClassify={canEditCategories}
         >
           <div className="overflow-x-auto rounded-2xl border border-border bg-surface shadow-xs" data-mercuriale={view}>
@@ -558,14 +559,16 @@ export default async function MercurialesPage({
                                   className="space-y-0"
                                 />
                               )}
-                              <ActionForm
-                                action={archiveOfferAction}
-                                submit="Supprimer"
-                                hidden={{ id: r.offer.id }}
-                                buttonClass="text-xs font-medium text-danger hover:underline"
-                                confirm={`Supprimer « ${r.offer.label ?? r.itemName} » de la mercuriale de ${r.supplierName} ? Il ne sera plus proposé chez ce fournisseur dans Commandes ; les commandes passées restent intactes.`}
-                                className="space-y-0"
-                              />
+                              {canDeleteShared && (
+                                <ActionForm
+                                  action={archiveOfferAction}
+                                  submit="Supprimer"
+                                  hidden={{ id: r.offer.id }}
+                                  buttonClass="text-xs font-medium text-danger hover:underline"
+                                  confirm={`Supprimer « ${r.offer.label ?? r.itemName} » de la mercuriale de ${r.supplierName} ? Il ne sera plus proposé chez ce fournisseur dans Commandes ; les commandes passées restent intactes.`}
+                                  className="space-y-0"
+                                />
+                              )}
                               {canDeleteShared && (
                                 <ActionForm
                                   action={deleteProductAction}

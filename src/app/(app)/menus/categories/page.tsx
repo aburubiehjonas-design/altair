@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
+import { coversAllEstablishments } from "@/lib/services/core/scope";
 import { listRecipeCategories } from "@/lib/services/purchasing/recipe-categories";
 import { RECIPE_CATEGORY_ICONS } from "@/lib/recipes/categories";
 import { Card, PageHeader } from "@/components/ui/primitives";
@@ -26,6 +27,7 @@ export default async function RecipeCategoriesPage() {
       <Card>
         <CategoryEditor
           icons={[...RECIPE_CATEGORY_ICONS]}
+          canDelete={await coversAllEstablishments(s.ctx)}
           categories={categories.map((c) => ({ id: c.id, name: c.name, icon: c.icon }))}
         />
       </Card>

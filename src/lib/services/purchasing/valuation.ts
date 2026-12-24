@@ -4,6 +4,7 @@
 import { and, eq, gt, inArray, isNull, lte, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
+import { requireAllEstablishments } from "@/lib/services/core/scope";
 import { DEFAULT_VALUATION_METHOD, isValuationMethod, type StockLot, type ValuationMethod } from "@/lib/finance";
 import { writeAudit } from "@/lib/services/core/audit";
 import { transferMovementsUnchecked } from "@/lib/services/purchasing/stock-transfer-moves";
@@ -22,6 +23,7 @@ export async function getValuationMethod(ctx: AccessContext, dbx: DB = defaultDb
 /** Change la méthode. Les inventaires déjà validés gardent la valeur figée à leur validation. */
 export async function setValuationMethod(ctx: AccessContext, method: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "structure.manage");
+  await requireAllEstablishments(ctx, dbx);
   if (!isValuationMethod(method)) throw new ValuationError("Méthode de valorisation inconnue.");
   const before = await getValuationMethod(ctx, dbx);
   if (before === method) return;
