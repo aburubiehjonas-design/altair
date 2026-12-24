@@ -1,3 +1,4 @@
+import { versionXhs } from "@/lib/marketing/version-vue";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
@@ -125,7 +126,7 @@ export default async function XiaohongshuPage({ searchParams }: { searchParams: 
                     {p.status === "a_valider" && !late && (
                       <ActionForm
                         action={approveXhsAction}
-                        hidden={{ id: p.id }}
+                        hidden={{ id: p.id, vue: versionXhs(p) }}
                         submit="Valider"
                         pending="…"
                         className="space-y-0"
