@@ -1,6 +1,6 @@
 # Feuille de route
 
-**24/12/2026 (v0.1275)** : HACCP, audit 360°, tour 16 : allergènes toujours écrits sur les étiquettes, date dépassée signalée, salariés prêtés et homonymes sur la tablette.
+**24/12/2026 (v0.1262)** : HACCP, audit 360°, tour 16 : allergènes toujours écrits sur les étiquettes, date dépassée signalée, salariés prêtés et homonymes sur la tablette.
 
 **24/12/2026 (v0.1221)** : Google : lien de réservation toujours à jour dans les actualités, réglages à plusieurs sans écrasement, fiche refusée dite « En erreur » dans Connexions.
 
