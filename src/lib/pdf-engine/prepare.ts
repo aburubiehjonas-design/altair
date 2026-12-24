@@ -57,18 +57,25 @@ export async function prepareFile(dir: string, i: number, f: InputFile): Promise
   return { name: f.name, path, format, size: f.bytes.length };
 }
 
-/** Le mot de passe fourni est-il celui du propriétaire du document, qui lève ses restrictions ? */
-export async function isOwnerPassword(dir: string, path: string, password?: string | null): Promise<boolean> {
-  if (!password) return false;
+/** Ce que ce mot de passe permet : tout changer (propriétaire), ouvrir, ou les deux quand le document n'en a qu'un. */
+export async function passwordRoles(dir: string, path: string, password?: string | null) {
+  const none = { owner: false, opens: false };
+  if (!password) return none;
   const pw = await passwordArgs(dir, password);
   const j = await runEngine("qpdf", [...pw, "--json=2", "--json-key=encrypt", path], { cwd: dir });
   try {
-    const { encrypt } = JSON.parse(j.stdout.toString("utf8")) as { encrypt?: { ownerpasswordmatched?: boolean } };
-    return Boolean(encrypt?.ownerpasswordmatched);
+    const { encrypt } = JSON.parse(j.stdout.toString("utf8")) as {
+      encrypt?: { ownerpasswordmatched?: boolean; userpasswordmatched?: boolean };
+    };
+    return { owner: Boolean(encrypt?.ownerpasswordmatched), opens: Boolean(encrypt?.userpasswordmatched) };
   } catch {
-    return false;
+    return none;
   }
 }
+
+/** Le mot de passe fourni est-il celui du propriétaire du document, qui lève ses restrictions ? */
+export const isOwnerPassword = async (dir: string, path: string, password?: string | null) =>
+  (await passwordRoles(dir, path, password)).owner;
 
 /** Écrit, vérifie et analyse un PDF ; refuse un mot de passe manquant ou faux, sans jamais deviner. */
 export async function preparePdf(dir: string, i: number, f: InputFile): Promise<PreparedPdf> {
