@@ -29,6 +29,7 @@ import {
 } from "@/lib/services/marketing/xiaohongshu";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
 import { db, pool, schema } from "@/lib/db/pool";
+import { awaitedPhotoWarning, photosAwaited } from "@/lib/services/marketing/photo-prevue";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 // Données fictives. Aucune requête réseau : le module n'appelle jamais Xiaohongshu.
@@ -136,6 +137,44 @@ describe("liaison par établissement (v0.791)", () => {
 });
 
 describe("préparer, publier, suivre", () => {
+  it("retirer une photo encore attendue prévient avant (tour 29) : tous les réseaux, seulement ce qui va paraître", async () => {
+    const id = await saveXhsPost(A.ctx, draft(), NOW);
+    const at = new Date("2026-12-23T18:00:00Z");
+    const social = (status: string) => ({
+      organizationId: A.org.id,
+      establishmentId: est,
+      source: "manuel",
+      kind: "post",
+      mediaIds: [pic],
+      networks: ["instagram"],
+      caption: status,
+      scheduledAt: at,
+      status,
+      publicToken: `jeton-${status}`,
+    });
+    await db.insert(schema.socialPosts).values([social("planifie"), social("publie"), social("annule")]);
+    const other = await photo(est, "Cuisine");
+    const n = await photosAwaited(A.ctx, [pic, other]);
+    expect([...n]).toEqual([[pic, 2]]);
+    expect(awaitedPhotoWarning(n.get(pic)!)).toMatch(/2 publications à venir/);
+    expect(awaitedPhotoWarning(1)).toMatch(/1 publication à venir/);
+    expect(awaitedPhotoWarning(0)).toBe("");
+    expect((await photosAwaited(B.ctx, [pic])).size).toBe(0);
+    expect((await photosAwaited(A.ctx, [])).size).toBe(0);
+    await expect(photosAwaited(as("viewer"), [pic])).rejects.toThrow(PermissionDeniedError);
+    await cancelXhsPost(A.ctx, id, NOW);
+    await db.delete(schema.socialPosts);
+    expect((await photosAwaited(A.ctx, [pic])).size).toBe(0);
+  });
+  it("réponse perdue puis nouvel essai (tour 28) : la même publication n'est pas ajoutée, une autre l'est", async () => {
+    const id = await saveXhsPost(A.ctx, draft(), NOW);
+    await expect(saveXhsPost(A.ctx, draft(), NOW)).rejects.toThrow(/déjà prévue/);
+    expect(await saveXhsPost(A.ctx, { ...draft(), id, time: "19:00" }, NOW)).toBe(id);
+    await saveXhsPost(A.ctx, draft({ title: "巴黎晚餐｜来坐坐吧" }), NOW);
+    expect(await db.select().from(P)).toHaveLength(2);
+    await cancelXhsPost(A.ctx, id, NOW);
+    expect(await saveXhsPost(A.ctx, draft(), NOW)).not.toBe(id);
+  });
   it("le serveur refait le contrôle", async () => {
     await expect(saveXhsPost(A.ctx, draft({ mediaIds: [] }), NOW)).rejects.toThrow(/au moins une photo/);
     await expect(saveXhsPost(A.ctx, draft({ body: "加微信 abc" }), NOW)).rejects.toThrow(/Retirez/);
@@ -195,7 +234,7 @@ describe("préparer, publier, suivre", () => {
     // Deux publications enregistrées en même temps (C12-054) : les deux noms restent.
     await Promise.all(
       ["一号菜", "二号菜", "三号菜"].map((zh, i) =>
-        saveXhsPost(A.ctx, draft({ dish: { name: `Plat numéro ${"abc"[i]}`, zh } }), NOW),
+        saveXhsPost(A.ctx, draft({ title: `${zh}｜来坐坐吧`, dish: { name: `Plat numéro ${"abc"[i]}`, zh } }), NOW),
       ),
     );
     expect(Object.values((await getXhsProfile(A.ctx, est)).dishNames)).toHaveLength(4);

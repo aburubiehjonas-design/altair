@@ -106,7 +106,9 @@ export default async function ReviewPage({ params }: { params: Promise<{ id: str
                 </a>
               )}
             </div>
-            <p className="whitespace-pre-line text-sm">{original ?? "Avis sans texte."}</p>
+            <p dir="auto" className="whitespace-pre-line text-sm">
+              {original ?? "Avis sans texte."}
+            </p>
             {!!r.photos?.length && (
               <ul className="mt-3 flex flex-wrap gap-2" data-review-photos>
                 {r.photos.map((p, i) => (
