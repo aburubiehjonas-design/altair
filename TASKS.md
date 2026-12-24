@@ -2,6 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] Audit 360°, chantier 06 Sécurité, tour 25 (v0.1395) : rattachement des factures et coût des visites après réparation (C06-116 à C06-118).
 - [x] Audit 360°, chantier 06 Sécurité, tour 24 (v0.1390) : formulaires du registre et du DUERP préparés à leur ouverture (C06-114, C06-115).
 - [x] Audit 360°, chantier 17, Aide, lot 26 (v0.1340) : guides alignés sur les notes 0.1290 à 0.1314.
 - [x] Audit 360°, chantier 06 Sécurité, tour 23 (v0.1342) : actions du document unique et moyens de secours jamais contrôlés rappelés (C06-112, C06-113).
