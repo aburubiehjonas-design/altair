@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { recordTemperatures, saveEquipment } from "@/lib/services/haccp/haccp";
@@ -135,6 +135,19 @@ describe("À faire maintenant (v0.383)", () => {
         ),
       );
     expect(audit).toHaveLength(1);
+  });
+
+  it("C01-087 : un rappel qui n'a pas pu partir n'est pas noté comme envoyé", async () => {
+    await db.execute(
+      sql`ALTER TABLE notifications ADD CONSTRAINT panne_test CHECK (kind <> 'haccp_en_retard') NOT VALID`,
+    );
+    try {
+      await expect(runHaccpLateAlerts(at("11:50"))).rejects.toThrow();
+    } finally {
+      await db.execute(sql`ALTER TABLE notifications DROP CONSTRAINT panne_test`);
+    }
+    // Le test suivant envoie ce même rappel : il n'a pas été perdu.
+    expect(await db.select().from(schema.haccpLateAlerts)).toHaveLength(0);
   });
 
   it("rappelle une seule fois au responsable une tâche en retard", async () => {

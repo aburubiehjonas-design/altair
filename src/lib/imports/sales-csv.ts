@@ -126,6 +126,13 @@ export function parseFrenchDecimal(raw: string): string {
   return s;
 }
 
+/** Nombre de couverts entier : « 2 », et « 2,0 » ou « 2.00 » des tableurs et des caisses (C19-085). null si invalide. */
+export function parseCovers(raw: string): number | null {
+  const m = /^(\d{1,5})(?:[.,]0+)?$/.exec(raw.trim());
+  const n = m ? Number(m[1]) : null;
+  return n !== null && n <= 10_000 ? n : null;
+}
+
 export function parseDate(raw: string): string {
   const s = raw.trim();
   let y: number, m: number, d: number;
@@ -265,8 +272,8 @@ export function parseSalesCsv(content: string, opts: { today?: string } = {}): P
     }
     let covers: number | null = null;
     if (get("couverts")) {
-      const c = Number(get("couverts"));
-      if (!Number.isInteger(c) || c < 0 || c > 10_000)
+      const c = parseCovers(get("couverts"));
+      if (c === null)
         rowErrors.push({ line, column: "couverts", message: `nombre de couverts invalide « ${get("couverts")} »` });
       else covers = c;
     }

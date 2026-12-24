@@ -16,7 +16,7 @@ import { writeAudit } from "@/lib/services/core/audit";
 import { dejaSaisi, unSeulGeste } from "@/lib/services/core/double-geste";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { myEmployee } from "@/lib/services/team/my-employee";
-import { dispatchNotification, membersWith } from "@/lib/services/core/notification-center";
+import { dispatchNotification, membersWith, settleNotifications } from "@/lib/services/core/notification-center";
 import { DomainError } from "@/lib/errors";
 
 export class PayrollDeductionError extends DomainError {}
@@ -167,8 +167,7 @@ export async function requestAdvance(
     await dispatchNotification(tx, ctx.organizationId, managers, {
       category: "absences",
       kind: "acompte_demande",
-      title: `Demande d'acompte : ${me.firstName} ${me.lastName}`,
-      body: `${fmtAmount(v.amount)} sur ${v.month.slice(5)}/${v.month.slice(0, 4)}`,
+      ...advanceNotice(me, v.amount, v.month),
       href: "/rh/acomptes",
       establishmentId: me.establishmentId,
       email: false,
@@ -187,6 +186,14 @@ export async function myAdvances(ctx: AccessContext, dbx: DB = defaultDb) {
     .where(and(eq(schema.payrollDeductions.employeeId, me.id), eq(schema.payrollDeductions.kind, "acompte")))
     .orderBy(desc(schema.payrollDeductions.createdAt))
     .limit(24);
+}
+
+/** Alerte d'une demande d'acompte : même texte à l'envoi et quand elle est traitée. */
+function advanceNotice(e: { firstName: string; lastName: string }, amount: string, month: string) {
+  return {
+    title: `Demande d'acompte : ${e.firstName} ${e.lastName}`,
+    body: `${fmtAmount(amount)} sur ${month.slice(5)}/${month.slice(0, 4)}`,
+  };
 }
 
 export async function decideAdvance(
@@ -223,9 +230,18 @@ export async function decideAdvance(
       after: { id, decisionNote },
     });
     const [e] = await tx
-      .select({ userId: schema.employees.userId })
+      .select({
+        userId: schema.employees.userId,
+        firstName: schema.employees.firstName,
+        lastName: schema.employees.lastName,
+      })
       .from(schema.employees)
       .where(eq(schema.employees.id, r.employeeId));
+    if (e)
+      await settleNotifications(tx, ctx.organizationId, {
+        kinds: ["acompte_demande"],
+        ...advanceNotice(e, r.amount, r.monthFrom),
+      });
     if (e?.userId)
       await dispatchNotification(tx, ctx.organizationId, [e.userId], {
         category: "absences",
