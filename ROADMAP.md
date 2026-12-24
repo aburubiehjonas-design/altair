@@ -1,6 +1,6 @@
 # Feuille de route
 
-**24/12/2026 (v0.1070)** : AltairPDF : scans lourds et longs documents dix fois plus rapides, « Caviarder » dit les mots non trouvés, réglages impossibles refusés.
+**24/12/2026 (v0.1041)** : AltairPDF : scans lourds et longs documents dix fois plus rapides, « Caviarder » dit les mots non trouvés, réglages impossibles refusés.
 **24/12/2026 (v0.1011)** : Achats (audit 360°, tours 4 et 5) : dates impossibles refusées (inventaire, facture, réception), gros imports d'inventaire sans ralentir le site, franco en litres gardé ; commandes oubliées, reste à livrer et prix à venir justes.
 **24/12/2026 (v0.1014)** : Google : fiche changée ou compte déconnecté pendant une lecture, avis réécrit par le client, alerte si l'accès s'arrête, anciens avis deux fois plus vite.
 **24/12/2026 (v0.1016)** : Registre de sécurité (audit 360°, chantier 06, tour 4) : le rapport de chaque année y entre tout seul, un défaut reste signalé jusqu'au contrôle conforme.
