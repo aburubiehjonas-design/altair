@@ -2,7 +2,7 @@
 import { revalidatePath } from "next/cache";
 import { requestMeta, requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
-import { SpaceError, uploadMyFile } from "@/lib/services/team/employee-space";
+import { SpaceError, uploadMyFile, withdrawMyFile } from "@/lib/services/team/employee-space";
 import type { FormState } from "@/components/ui/action-form";
 import { ZodError } from "zod";
 import { PayrollDeductionError, cancelMyAdvance, requestAdvance } from "@/lib/services/team/payroll-deductions";
@@ -42,6 +42,21 @@ export async function uploadMyFileAction(_p: FormState, f: FormData): Promise<Fo
     revalidatePath("/mon-planning/documents");
     return { status: "success", message: "Document envoyé à votre responsable." };
   });
+}
+
+/** Le salarié retire un document envoyé par erreur, dans les 24 heures. */
+export async function withdrawMyFileAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
+  const s = await requirePage("self.view");
+  try {
+    await withdrawMyFile(s.ctx, String(f.get("id") ?? ""));
+  } catch (e) {
+    if (e instanceof SpaceError || e instanceof PermissionDeniedError) return { status: "error", message: e.message };
+    console.error("[mon planning, dépôt]", e);
+    return { status: "error", message: "Erreur technique : le document n'a pas été retiré." };
+  }
+  revalidatePath("/mon-planning/documents");
+  return { status: "success", message: "Document retiré." };
 }
 
 /** Demande d'acompte sur salaire (v0.268), envoyée à la direction de l'établissement. */

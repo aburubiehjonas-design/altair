@@ -164,8 +164,34 @@ describe("import de l'historique HACCP", () => {
       { establishmentId: est, fileName: "tracabilite.csv", bytes: csv([TRACE_HEAD, ...TRACE_ROWS]) },
       NOW,
     );
-    expect(await searchImportedLot(A.ctx, [est], "4471")).toMatchObject([{ item: "Crème entière" }]);
-    expect(await searchImportedLot(A.ctx, [est], "%%")).toHaveLength(0);
+    expect((await searchImportedLot(A.ctx, [est], "4471")).rows).toMatchObject([{ item: "Crème entière" }]);
+    expect((await searchImportedLot(A.ctx, [est], "%%")).rows).toHaveLength(0);
+    // C01-122 : une liste coupée le dit.
+    const cut = await searchImportedLot(A.ctx, [est], "4471", db, 0);
+    expect(cut).toEqual({ rows: [], incomplete: true });
+    expect((await searchImportedLot(A.ctx, [est], "4471")).incomplete).toBe(false);
+  });
+
+  it("C01-123 : deux fichiers différents qui se recouvrent, envoyés en même temps : aucun refus, aucun doublon", async () => {
+    const co = await createCompany(A.ctx, { legalName: "Import Trois SAS" });
+    const e3 = (await createEstablishment(A.ctx, { companyId: co.id, name: "Comptoir Import" })).id;
+    const send = (rows: string[][], fileName: string) =>
+      commitHaccpImport(A.ctx, { establishmentId: e3, fileName, bytes: csv([TEMP_HEAD, ...rows]) }, NOW);
+    const r = await Promise.all([send(TEMP_ROWS, "trimestre.csv"), send(TEMP_ROWS.slice(0, 2), "mois.csv")]);
+    expect(r[0]!.added + r[1]!.added).toBe((await haccpHistory(A.ctx, [e3], "temperatures", NOV)).length);
+    expect(r[0]!.added + r[1]!.added).toBeGreaterThanOrEqual(3);
+  });
+
+  it("C01-121 : un PDF sans date lisible figure quand même au dossier", async () => {
+    const f = {
+      establishmentId: est2,
+      fileName: "nettoyage-ancien.pdf",
+      kind: "nettoyage",
+      bytes: await pdfTable("Nettoyage", ["Zone", "Fait"], [["Hotte", "oui"]]),
+    };
+    expect(await commitHaccpImport(A.ctx, f, NOW)).toMatchObject({ added: 0, already: false });
+    const files = await listHaccpImports(A.ctx, est2, { period: { from: "2026-12-01", to: "2026-12-22" } });
+    expect(files.map((x) => [x.fileName, x.periodFrom])).toEqual([["nettoyage-ancien.pdf", null]]);
   });
 
   it("rend le fichier d'origine à l'identique, à l'établissement seulement", async () => {

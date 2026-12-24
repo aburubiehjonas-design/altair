@@ -3,6 +3,7 @@ import { sansCoupure } from "@/lib/web/coupure-reseau";
 import { useActionState, useState } from "react";
 import { deleteEstablishmentAction, type DeleteState } from "./actions";
 import { Alert, Input, Label } from "@/components/ui/primitives";
+import { PasswordInput } from "@/components/ui/password-input";
 import { confirmSubmit } from "@/components/ui/confirm-dialog";
 
 const init: DeleteState = { status: "idle", message: null };
@@ -40,6 +41,12 @@ export function DeleteEstablishmentForm({ id, name, archived }: { id: string; na
           value={typed}
           onChange={(e) => setTyped(e.target.value)}
         />
+      </div>
+      <div>
+        <Label htmlFor="del-password" required>
+          Votre mot de passe
+        </Label>
+        <PasswordInput id="del-password" name="password" autoComplete="current-password" required />
       </div>
       <button
         type="submit"

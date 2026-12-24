@@ -378,6 +378,8 @@ export async function dispatchNotification(
                   message: several.has(p.id) ? [org?.name, body].filter(Boolean).join(" · ") : body,
                 }),
               );
+        // La nuit, un e-mail fait sonner le même téléphone : il attend 7 h avec le reste.
+        const wait = quietNight(p.id) ? later : null;
         const text = `${m.text}\n\n—\nChoisir les e-mails que je reçois : ${cfg.appUrl}/notifications/preferences`;
         const id = await enqueueMailId(
           dbx,
@@ -388,6 +390,7 @@ export async function dispatchNotification(
             subject: m.subject,
             text: several.has(p.id) ? linksToCompany(text, cfg.appUrl, organizationId) : text,
             alert: !n.email,
+            notBefore: wait,
           },
           cfg,
         );
@@ -397,7 +400,11 @@ export async function dispatchNotification(
           channel: "email",
           status: id ? "en_attente" : "echec",
           emailOutboxId: id,
-          payload: onceADay ? { body: "", href, kind } : null,
+          notificationId: noticeId,
+          payload:
+            onceADay || (wait && noticeId)
+              ? { body: "", href, kind, ...(wait && noticeId ? { night: true } : {}) }
+              : null,
           error: id ? null : validEmail(p.email) ? "Limite d'envoi d'e-mails atteinte pour les alertes." : BAD_ADDRESS,
         });
         if (id) res.email++;

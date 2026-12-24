@@ -23,11 +23,11 @@ import {
   PDFRawStream,
   PDFRef,
   PDFStream,
-  decodePDFRawStream,
   type PDFObject,
 } from "pdf-lib";
 import { PdfEngineError, oneJobAtATime, runEngine, withWorkDir } from "./exec";
 import { preparePdf, type InputFile } from "./prepare";
+import { streamBytes } from "./stream-bytes";
 import { pdfLibCanLoad } from "@/lib/files/pdf-sandbox";
 
 // ————————————————————————————————————————— lignes de la page —————————————————————————————————————————
@@ -539,7 +539,7 @@ function describeFont(f: PDFDict, ref: PDFRef): DocFont | null {
   const tu = f.lookup(PDFName.of("ToUnicode"));
   if (tu instanceof PDFRawStream) {
     try {
-      codes = parseToUnicode(Buffer.from(decodePDFRawStream(tu).decode()).toString("latin1"));
+      codes = parseToUnicode(Buffer.from(streamBytes(tu)).toString("latin1"));
     } catch {
       codes = null;
     }

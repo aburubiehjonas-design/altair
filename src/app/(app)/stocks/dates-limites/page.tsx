@@ -1,3 +1,4 @@
+import { KeptSelect } from "@/components/ui/kept-select";
 import { ProductPicker } from "@/components/purchasing/product-picker";
 import { PHONE_CARDS } from "@/components/ui/phone-cards";
 import { unitCount } from "@/lib/format/quantite";
@@ -203,7 +204,7 @@ export default async function ExpiryPage({
                             className="flex items-center gap-1 space-y-0"
                             buttonClass={small}
                           >
-                            <select
+                            <KeptSelect
                               name="reason"
                               aria-label={`Motif de clôture ${r.item.name}`}
                               defaultValue={r.state === "perime" ? "perte" : "ecoule"}
@@ -214,7 +215,7 @@ export default async function ExpiryPage({
                                   {c.label}
                                 </option>
                               ))}
-                            </select>
+                            </KeptSelect>
                           </ActionForm>
                           {(r.state === "perime" || r.state === "bientot") && (
                             <Link

@@ -561,7 +561,7 @@ export async function runAutoSyncs(now: Date = new Date(), dbx: DB = defaultDb, 
         .set({
           consecutiveFailures: failures,
           status: "error",
-          lastError: "Erreur technique pendant la synchronisation automatique.",
+          lastError: "Erreur technique pendant la lecture automatique.",
           nextSyncAt: nextSyncAfter(now, true, c.syncIntervalHours, failures),
         })
         // Déconnectée ou reliée autrement pendant la lecture : la personne a le dernier mot (C12-017).

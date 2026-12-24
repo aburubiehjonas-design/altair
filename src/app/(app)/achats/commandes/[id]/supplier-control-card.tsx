@@ -232,8 +232,7 @@ export function SupplierControlCard({
           )}
           {pl.state === "aucune_facture" && (
             <p className="text-sm text-muted">
-              Aucune facture de ce fournisseur trouvée dans Pennylane autour de la date de livraison (dernière
-              synchronisation).
+              Aucune facture de ce fournisseur trouvée dans Pennylane autour de la date de livraison (dernière lecture).
             </p>
           )}
           {pl.invoice && (
@@ -245,7 +244,7 @@ export function SupplierControlCard({
           {pl.state === "lignes_absentes" && (
             <p className="text-sm text-muted">
               Les lignes de cette facture n&apos;ont pas encore été lues dans Pennylane : elles le seront à la prochaine
-              synchronisation.
+              lecture.
             </p>
           )}
           {pl.match && (

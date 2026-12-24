@@ -245,8 +245,8 @@ export default async function RhAffichagesPage({
                     </div>
                     {p.applies && legal?.check && <p className="mt-1 text-xs text-warning">{legal.check}</p>}
                     {p.applies && (legal || (editable(p) && p.model.fields.length > 0)) && (
-                      <details className="mt-1">
-                        <summary className="cursor-pointer text-xs font-semibold text-accent">
+                      <details>
+                        <summary className="-mb-1 cursor-pointer py-2 text-xs font-semibold text-accent">
                           {editable(p) && p.model.fields.length ? "Sources et modifier" : "Sources"}
                         </summary>
                         {legal && (
