@@ -35,6 +35,7 @@ import { addDays, mondayOf } from "@/lib/team/planning";
 import { pluriel } from "@/lib/format/pluriel";
 import type { ReplacementSuggestion } from "@/lib/team/replacement";
 import { asForm, asText, asTexts } from "@/lib/web/action-args";
+import { postedAbsencesText } from "@/lib/team/planning";
 import { leaveHolidayWarning } from "@/lib/team/leave-holidays";
 import { DomainError } from "@/lib/errors";
 
@@ -552,7 +553,12 @@ export async function quickSetAbsence(input: {
       part: input.part ? String(input.part) : "journee",
       note: input.note ? String(input.note) : null,
     });
-    warning = leaveHolidayWarning(r.holidays);
+    warning = [
+      r.replaced.length ? `Elle remplace : ${postedAbsencesText(r.replaced)}.` : "",
+      leaveHolidayWarning(r.holidays),
+    ]
+      .filter(Boolean)
+      .join(" ");
   } catch (e) {
     return dndError(e);
   }

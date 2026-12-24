@@ -26,7 +26,7 @@ import {
   type TabletSession,
 } from "@/lib/services/account/tablets";
 import { bindTenant } from "@/lib/db/tenant";
-import { verifiedPath } from "./trusted-path";
+import { SEARCH_HEADER, verifiedPath } from "./trusted-path";
 import { isSensitive, recordSensitiveView } from "@/lib/services/compliance/sensitive-views";
 import { assistanceAdmin, type PlatformAccess } from "@/lib/services/platform/platform";
 import { markAssistanceRequest } from "@/lib/web/request-meta";
@@ -327,6 +327,17 @@ async function needsTabletPerson(t: TabletSession | null, permission: Permission
   return (await haccpPeople(t, todayParis())).length > 0;
 }
 
+/**
+ * Même contrôle que `requirePage`, pour une action qui sait rendre un message : rien n'est enregistré, l'écran demande le
+ * prénom et la page reste montée derrière (`BehindGate`). null : la personne est connue, continuer.
+ */
+export async function refusPrenom(permission: Permission): Promise<string | null> {
+  const s = await currentSession();
+  if (!s || !(await needsTabletPerson(s.tablet, permission))) return null;
+  await noteRefusal(REFUS_PRENOM);
+  return REFUS_PRENOM;
+}
+
 export async function requirePage(permission?: Permission, opts?: { horsLigne?: boolean }) {
   const s = await currentSession();
   // Tablette appairée hors de ses pages : retour à son écran plutôt qu'à la connexion.
@@ -377,7 +388,8 @@ export async function requirePage(permission?: Permission, opts?: { horsLigne?: 
     // Appli HACCP, tour 12 : sans témoin modifié, Next garde la mise en page affichée. Après 30 minutes sur la même page,
     // le prénom restait allumé et chaque envoi vidait le formulaire sans rien enregistrer ni rien dire.
     await noteRefusal(REFUS_PRENOM);
-    redirect(await requestPath());
+    // C01-092 : la même page, avec ses paramètres. « Avec le produit » revenait sur la rafale, la saisie était perdue.
+    redirect((await requestPath()) + ((await headers()).get(SEARCH_HEADER) ?? ""));
   }
   // Page protégée par un droit sensible : consultation tracée (journal des consultations, ADR-182), jamais bloquante.
   if (isSensitive(permission) && !s.tablet) {

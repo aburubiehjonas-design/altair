@@ -18,6 +18,8 @@ import { pendingCount, readQueue, writeQueue, type OfflineBatch } from "@/lib/ha
 import { useEnvoiGarde } from "@/lib/react/use-envoi-garde";
 import { notifyStored } from "@/lib/react/use-stored";
 import type { FormState } from "@/components/ui/action-form";
+import { limiteEnvoi, suiteDe } from "@/lib/haccp/offline-suite";
+import { heureParis } from "@/lib/format/heure-paris";
 import { pluriel } from "@/lib/format/pluriel";
 import { avecDelai } from "@/lib/web/coupure-reseau";
 
@@ -51,6 +53,14 @@ export function useOfflineSent(fn: () => void) {
 
 export const isOffline = () => typeof navigator !== "undefined" && navigator.onLine === false;
 
+/**
+ * Demande à l'appareil de ne pas effacer nos saisies gardées quand il manque de place (tour 18). Sans question posée :
+ * Firefox, le seul à en poser une, est laissé de côté.
+ */
+export function protegerStockage() {
+  if (!/firefox/i.test(navigator.userAgent)) void navigator.storage?.persist?.().catch(() => false);
+}
+
 /** Garde une saisie sur l'appareil ; false si le stockage est indisponible (saisie à refaire au retour du réseau). */
 /** Prénom allumé dans « Enregistré par » (tablette appairée) : il signe la saisie, même envoyée plus tard. */
 export const personOnScreen = (): string | null =>
@@ -58,9 +68,15 @@ export const personOnScreen = (): string | null =>
 
 export function keepOffline(a: OfflineAction): boolean {
   const ok = writeActions(store(), [...readActions(store()), { ...a, person: personOnScreen() }]);
-  if (ok) window.dispatchEvent(new Event(OFFLINE_CHANGED_EVENT));
+  if (ok) {
+    window.dispatchEvent(new Event(OFFLINE_CHANGED_EVENT));
+    protegerStockage();
+  }
   return ok;
 }
+
+/** Ni réseau ni place sur l'appareil : le geste n'est noté nulle part, il faut le dire. */
+export const STOCKAGE_PLEIN = "Pas de réseau et stockage de l'appareil indisponible : recommencez au retour du réseau.";
 
 /** Message d'échec technique du serveur (rien d'enregistré) : la saisie peut être gardée sur l'appareil. */
 export const TECHNICAL_FAILURE = "Erreur technique : rien n'a été enregistré.";
@@ -89,8 +105,9 @@ export function cleaningWithFallback(
   return async (prev, fd) => {
     const keep = (): FormState => {
       const a = cleaningFromForm(fd, clientRef, new Date());
-      onKept(a, !!a && keepOffline(a));
-      return { status: "idle", message: null };
+      const ok = !!a && keepOffline(a);
+      onKept(a, ok);
+      return ok ? { status: "idle", message: null } : { status: "error", message: STOCKAGE_PLEIN };
     };
     try {
       const r = await avecDelai(recordCleaningAction(prev, fd), haccpWait(fd));
@@ -179,8 +196,15 @@ export async function flushReadings(): Promise<{ sent: number; refused: string |
   return out;
 }
 
-/** Bandeau des saisies gardées sur l'appareil + envoi automatique (retour du réseau, toutes les minutes). */
-export function HaccpOfflineSync() {
+/** Un seul envoi à la fois : la page gardée derrière « Qui êtes-vous ? » a son propre bandeau, qui enverrait les mêmes saisies. */
+const envoi = { enCours: false };
+
+/**
+ * Bandeau des saisies gardées sur l'appareil + envoi automatique (retour du réseau, écran rallumé, toutes les minutes).
+ * `attente` : écran « Qui êtes-vous ? » (tour 18). Une tablette rouverte le matin y restait sans rien envoyer, et les saisies
+ * de la veille étaient refusées après 12 heures. Chaque saisie est signée par la personne notée au moment du geste.
+ */
+export function HaccpOfflineSync({ attente = false }: { attente?: boolean }) {
   const [queue, setQueue] = useState<OfflineAction[]>([]);
   const [note, setNote] = useState<string | null>(null);
   const [readings, setReadings] = useState<OfflineBatch[]>([]);
@@ -188,24 +212,32 @@ export function HaccpOfflineSync() {
   const [others, setOthers] = useState<string[]>([]);
   // La page Relevés envoie et affiche elle-même ses tournées gardées.
   const path = usePathname();
-  const onReadings = path === "/haccp/releves";
+  const onReadings = path === "/haccp/releves" && !attente;
   const offline = useSyncExternalStore(onNetwork, isOffline, () => false);
   useEffect(() => {
+    // « Qui êtes-vous ? » : les écrans préparés seraient cette même question, à la place des vrais.
+    if (attente) return;
     // Après l'affichage de la page, pour ne pas la ralentir.
     const t = window.setTimeout(() => void prepareOfflinePages().catch(() => {}), 4000);
     return () => window.clearTimeout(t);
-  }, [path, offline]);
-  const busy = useRef(false);
+  }, [path, offline, attente]);
+  /** Heure du dernier essai d'envoi (toutes les minutes), pour prévenir avant la limite. */
+  const [vuA, setVuA] = useState(0);
   const flush = useCallback(async () => {
+    setVuA(Date.now());
     setQueue(readActions(store()));
     setReadings(readQueue(store()));
-    if (busy.current || isOffline()) return;
-    busy.current = true;
+    if (envoi.enCours || isOffline()) return;
+    envoi.enCours = true;
     try {
       let sent = 0;
       const notMine: string[] = [];
+      // Une mesure pas encore reçue retient la suite du même refroidissement : la fin partait avant elle, puis la mesure
+      // était refusée (« déjà terminé »).
+      const retenues = new Set<string>();
       for (const a of readActions(store())) {
-        if (a.error) continue;
+        const suite = suiteDe(a);
+        if (a.error || (suite && retenues.has(suite))) continue;
         let r: Awaited<ReturnType<typeof syncOfflineHaccpAction>>;
         try {
           r = await avecDelai(syncOfflineHaccpAction(a, new Date().toISOString()), HACCP_WAIT_MS);
@@ -213,12 +245,15 @@ export function HaccpOfflineSync() {
           break;
         }
         if (r.other) notMine.push(a.id);
+        if (r.retry && suite) retenues.add(suite);
         if (r.other || r.retry) continue;
         writeActions(
           store(),
           readActions(store()).flatMap((x) => (x.id !== a.id ? [x] : r.ok ? [] : [{ ...x, error: r.message }])),
         );
         if (r.ok) sent++;
+        // Le nombre restant descend à vue pendant un long envoi.
+        setQueue(readActions(store()));
       }
       if (!onReadings) {
         const t = await flushReadings();
@@ -231,7 +266,7 @@ export function HaccpOfflineSync() {
         window.dispatchEvent(new Event(OFFLINE_SENT_EVENT));
       }
     } finally {
-      busy.current = false;
+      envoi.enCours = false;
       setQueue(readActions(store()));
       setReadings(readQueue(store()));
     }
@@ -242,10 +277,14 @@ export function HaccpOfflineSync() {
     const on = () => void flush();
     window.addEventListener("online", on);
     window.addEventListener(OFFLINE_CHANGED_EVENT, on);
+    // Téléphone rallumé quelques secondes : l'envoi n'attend pas la minute suivante.
+    const visible = () => document.visibilityState === "visible" && on();
+    document.addEventListener("visibilitychange", visible);
     const timer = window.setInterval(on, 60_000);
     return () => {
       window.removeEventListener("online", on);
       window.removeEventListener(OFFLINE_CHANGED_EVENT, on);
+      document.removeEventListener("visibilitychange", visible);
       window.clearInterval(timer);
     };
   }, [flush]);
@@ -255,6 +294,15 @@ export function HaccpOfflineSync() {
     failed = failedActions(queue),
     badTemps = pendingCount(temps.filter((b) => b.error));
   const foreign = others.length;
+  const limite = limiteEnvoi(
+    [
+      ...mine(queue)
+        .filter((a) => !a.error)
+        .map((a) => a.at),
+      ...temps.filter((b) => !b.error).map((b) => b.readAt),
+    ],
+    vuA,
+  );
   if (!pending && !failed.length && !badTemps && !foreign && !note) {
     if (!offline) return null;
     return (
@@ -303,6 +351,12 @@ export function HaccpOfflineSync() {
               : (note ??
                 `${pluriel(foreign, "saisie gardée")} par un autre compte de cet appareil : envoi à sa prochaine connexion.`)}
       </span>
+      {pending > 0 && limite && (
+        <span className="basis-full font-semibold text-danger" data-haccp-limite>
+          À envoyer avant {heureParis(limite)}&nbsp;: passé 12 heures, seul un responsable HACCP peut le faire.
+          Rapprochez l&apos;appareil du Wi-Fi.
+        </span>
+      )}
       <span className="flex gap-2">
         {pending > 0 && (
           <button
@@ -313,7 +367,7 @@ export function HaccpOfflineSync() {
             Envoyer
           </button>
         )}
-        {badTemps > 0 && (
+        {badTemps > 0 && !attente && (
           <Link
             href={`/haccp/releves?e=${temps.find((b) => b.error)?.establishmentId ?? ""}`}
             className="inline-flex min-h-11 items-center rounded-xl border border-border bg-surface px-3 font-semibold shadow-xs"
@@ -330,7 +384,7 @@ export function HaccpOfflineSync() {
             Réessayer
           </button>
         )}
-        {failed.length > 0 && (
+        {failed.length > 0 && !attente && (
           <button
             type="button"
             onClick={drop}
@@ -364,6 +418,7 @@ export function NowCleaningButton({
   className: string;
 }) {
   const [kept, setKept] = useState(false);
+  const [plein, setPlein] = useState(false);
   const [ref] = useState(() => crypto.randomUUID());
   // v0.896 : comme le nettoyage, « gardé sur l'appareil » s'affiche sans attendre la requête en suspens (Wi-Fi sans Internet).
   const [s, action, pending] = useEnvoiGarde(
@@ -378,6 +433,7 @@ export function NowCleaningButton({
     e.preventDefault();
     const a = cleaningFromForm(new FormData(e.currentTarget), () => ref, new Date());
     if (a && keepOffline(a)) setKept(true);
+    else setPlein(true);
   };
   if (kept)
     return (
@@ -393,9 +449,9 @@ export function NowCleaningButton({
       <button type="submit" disabled={pending} className={className}>
         {pending ? "Enregistrement…" : label}
       </button>
-      {s.status === "error" && s.message && (
+      {(plein || (s.status === "error" && s.message)) && (
         <p role="alert" className="text-sm text-danger">
-          {s.message}
+          {plein ? STOCKAGE_PLEIN : s.message}
         </p>
       )}
     </form>

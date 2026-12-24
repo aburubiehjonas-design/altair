@@ -120,6 +120,20 @@ export function settledThrough(contracts: readonly LeaveContract[], today: strin
   return settled;
 }
 
+/**
+ * Début de l'emploi sans interruption : premier contrat après le dernier départ. Un CDD suivi d'un CDI le lendemain compte
+ * depuis le CDD ; un salarié repris après une coupure repart de sa réembauche (C02-061). Null : aucun contrat commencé.
+ */
+export function employedSince(contracts: readonly LeaveContract[], today: string): string | null {
+  const settled = settledThrough(contracts, today);
+  return (
+    contracts
+      .filter((c) => cpEligible(c) && c.startDate <= today && (settled === null || c.startDate > settled))
+      .map((c) => c.startDate)
+      .sort()[0] ?? null
+  );
+}
+
 /** Valeur décomptée d'un jour de CP posé (0 pour un dimanche, ou un samedi en jours ouvrés). */
 export function cpDayValue(a: LeaveAbsence, unit: LeaveUnit): D {
   const d = dow(a.date);

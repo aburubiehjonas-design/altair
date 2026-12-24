@@ -25,6 +25,9 @@ export function serviceDayIs(col: unknown, day: unknown): SQL {
   return serviceDayBetween(col, day, day);
 }
 
+/** Premier instant de la journée de service `day` (4 h, heure de Paris). */
+export const serviceDayStart = (day: unknown): SQL => bound(day, 0);
+
 /** La colonne tombe entre les journées de service `from` et `to` incluses. */
 export function serviceDayBetween(col: unknown, from: unknown, to: unknown): SQL {
   return sql`(${col} >= ${bound(from, 0)} AND ${col} < ${bound(to, 1)})`;

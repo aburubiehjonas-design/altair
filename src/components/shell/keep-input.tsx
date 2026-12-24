@@ -175,7 +175,11 @@ export function KeepInput({
       enSuspens.current = null;
       for (let d = form.closest("details"); d; d = d.parentElement?.closest("details") ?? null) d.open = true;
       remettreSaisie(form, s);
-      const fichier = form.querySelector('input[type="file"]') ? " Un fichier joint est à choisir de nouveau." : "";
+      // Écran resté en place derrière « Qui êtes-vous ? » : ses photos y sont encore (C01-093).
+      const fichier =
+        form !== envoye.current && form.querySelector('input[type="file"]')
+          ? " Un fichier joint est à choisir de nouveau."
+          : "";
       showToast(`Votre saisie est revenue. Vérifiez-la, puis enregistrez.${fichier}`);
     };
     t = setTimeout(() => essayer(20), 50);
@@ -250,8 +254,13 @@ export function KeepInput({
       };
       t = setTimeout(() => essayer(15), 50);
     };
+    // Corrigé et renvoyé aussitôt : c'est l'envoi réussi qui vide le formulaire, l'ancienne saisie refusée ne revient pas
+    // (repas du personnel : « -1 » portion et le salarié déjà enregistré réapparaissaient).
+    const renvoi = () => finAttente();
+    document.addEventListener("submit", renvoi, true);
     window.addEventListener(SAISIE_A_REMETTRE, remettre);
     return () => {
+      document.removeEventListener("submit", renvoi, true);
       clearTimeout(t);
       finAttente();
       arreter();

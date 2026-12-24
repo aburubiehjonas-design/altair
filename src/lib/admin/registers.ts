@@ -125,6 +125,18 @@ export const TOPICS: Record<RegisterKind, Topic[]> = {
       source: `Règlement de sécurité ERP, art. EC 15${TO_VALIDATE}`,
     },
     {
+      code: "trousse_secours",
+      label: "Contenu de la trousse de secours",
+      months: null,
+      source: "Selon les dates de péremption des produits (à noter comme prochaine date)",
+    },
+    {
+      code: "defibrillateur",
+      label: "Maintenance du défibrillateur",
+      months: null,
+      source: "Selon le fabricant : date des électrodes et de la batterie (à noter comme prochaine date)",
+    },
+    {
       code: "commission_securite",
       label: "Visite de la commission de sécurité",
       months: null,

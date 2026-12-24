@@ -19,7 +19,7 @@ import {
 import { PURCHASE_UNITS, listSuppliers } from "@/lib/services/purchasing/purchases";
 import { D, EXPENSE_CATEGORIES, formatEUR, formatQuantity, formatUnitPrice } from "@/lib/finance";
 import { todayParis } from "@/lib/web/scope";
-import { Alert, Badge, Button, Card, CardTitle, PageHeader, tableClass } from "@/components/ui/primitives";
+import { Alert, Badge, Button, Card, CardTitle, PageHeader, buttonClass, tableClass } from "@/components/ui/primitives";
 import { loadScope } from "../../../scope-data";
 import { FamilyPicker, LossForm, ProductForm, SettingsForm } from "../../product-forms";
 import { archiveProductAction, convertContentUnitAction } from "../../product-actions";
@@ -90,7 +90,7 @@ export default async function ProductPage({
           .join(" · ")}
         actions={
           <div className="flex items-center gap-3">
-            <Link href={`/achats/prix/${id}`} className="text-sm text-muted hover:text-fg">
+            <Link href={`/achats/prix/${id}`} className={buttonClass("secondary", "sm")}>
               Historique des prix
             </Link>
             <Link

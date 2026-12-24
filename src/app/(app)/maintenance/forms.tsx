@@ -228,8 +228,14 @@ export function InterventionForm({
   today,
   defaultKind = "preventive",
   defaultProvider,
+  known = [],
+  registerTopics = [],
 }: {
-  equipment: { id: string; name: string }[];
+  equipment: { id: string; name: string; kind?: string }[];
+  /** Pannes en cours : une réparation notée depuis la liste ou la fiche dit laquelle elle clôt. */
+  known?: { id: string; equipmentId: string; title: string }[];
+  /** Contrôles du registre de sécurité, pour qui le tient : vide, rien n'est proposé. */
+  registerTopics?: readonly Opt[];
   kinds: readonly Opt[];
   issueId?: string;
   today: string;
@@ -239,6 +245,13 @@ export function InterventionForm({
   const [s, action, pending] = useActionState(sansCoupure(recordInterventionAction), idle);
   const actionSubmit = useKeptSubmit(s, action);
   const ref = useRef<HTMLFormElement>(null);
+  const [eq, setEq] = useState(equipment[0]?.id ?? "");
+  const [picked, setIssue] = useState("");
+  const kind = equipment.find((e) => e.id === eq)?.kind;
+  const open = issueId ? [] : known.filter((k) => k.equipmentId === eq);
+  // Une panne réparée quitte la liste : elle n'est plus choisie.
+  const issue = open.some((k) => k.id === picked) ? picked : "";
+  const topics = kind === "hotte" || kind === "securite" ? registerTopics : [];
   useEffect(() => {
     if (s.status === "success") ref.current?.reset();
   }, [s]);
@@ -252,7 +265,16 @@ export function InterventionForm({
           <Label htmlFor="in-eq" required>
             Équipement
           </Label>
-          <Select id="in-eq" name="equipmentId" required>
+          <Select
+            id="in-eq"
+            name="equipmentId"
+            required
+            value={eq}
+            onChange={(e) => {
+              setEq(e.target.value);
+              setIssue("");
+            }}
+          >
             {equipment.map((e) => (
               <option key={e.id} value={e.id}>
                 {e.name}
@@ -315,7 +337,33 @@ export function InterventionForm({
       <p className="text-xs text-muted">
         Sans date de prochain entretien, ALTAIR la calcule avec la périodicité de la fiche (sauf pour une réparation).
       </p>
-      {issueId && (
+      {open.length > 0 && (
+        <div data-intervention-issue>
+          <Label htmlFor="in-i">Panne en cours concernée</Label>
+          <Select id="in-i" name="issueId" value={issue} onChange={(e) => setIssue(e.target.value)}>
+            <option value="">Aucune</option>
+            {open.map((k) => (
+              <option key={k.id} value={k.id}>
+                {k.title}
+              </option>
+            ))}
+          </Select>
+        </div>
+      )}
+      {topics.length > 0 && (
+        <div data-intervention-register>
+          <Label htmlFor="in-t">Noter aussi au registre de sécurité</Label>
+          <Select id="in-t" name="registerTopic" key={eq} defaultValue="">
+            <option value="">Non</option>
+            {topics.map((t) => (
+              <option key={t.code} value={t.code}>
+                {t.label}
+              </option>
+            ))}
+          </Select>
+        </div>
+      )}
+      {(issueId || issue) && (
         <label className="flex min-h-11 items-center gap-2 text-sm lg:min-h-8">
           <input type="checkbox" name="resolveIssue" defaultChecked />
           La panne est réparée

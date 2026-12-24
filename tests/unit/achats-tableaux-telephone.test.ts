@@ -20,6 +20,36 @@ describe("tableaux Achats au téléphone (C03-044)", () => {
   });
 });
 
+/**
+ * Tableaux sans cartes au téléphone, relus le 24/12/2026 : trois ou quatre colonnes courtes, page à imprimer, grille des
+ * allergènes qui défile exprès, tableau caché au téléphone et remplacé par une liste.
+ */
+const VUS = [
+  "achats/avoirs/[id]/imprimer/page.tsx",
+  "achats/commandes/[id]/bon/page.tsx",
+  "achats/factures/nouvelle/invoice-form.tsx",
+  "achats/page.tsx",
+  "achats/receptions/reception-lists.tsx",
+  "achats/tableau-de-bord/page.tsx",
+  "fournisseurs/page.tsx",
+  "menus/[id]/nutrition-card.tsx",
+  "menus/allergenes/page.tsx",
+  "menus/importer/recipe-import.tsx",
+  "menus/recipe-form.tsx",
+  "stocks/inventaires/[id]/page.tsx",
+];
+
+describe("tout nouveau tableau Achats a sa version téléphone (C03-094)", () => {
+  it("un tableau sans PhoneTable ni PHONE_CARDS doit tenir dans l'écran du téléphone", () => {
+    const nus = pages.filter((f) =>
+      [...readFileSync(f, "utf8").matchAll(/<table\b[^]*?>/g)].some(
+        ([t]) => !/PHONE_(CARDS|ROWS)|table-cartes|max-md:\[&/.test(t),
+      ),
+    );
+    expect(nus.map((f) => f.slice(ROOT.length + 1)).sort()).toEqual(VUS);
+  });
+});
+
 describe("quantités et unités accordées (C03-045)", () => {
   it("« 3 bouteilles » : aucune page n'écrit la quantité et l'unité côte à côte sans les accorder", () => {
     const loose = /formatQuantity\([^`\n]*\)\} (?:\$)?\{[\w.!]*[uU]nit\}/;
