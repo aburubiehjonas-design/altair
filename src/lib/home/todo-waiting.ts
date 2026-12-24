@@ -95,7 +95,7 @@ export function fromMarketingWaiting(
   if (w.groups)
     out.push(
       line("marketing-groupes", w.groups, { one: "Groupe", many: "Groupes", end: " à valider sous 48 h" }, place, {
-        module,
+        ...own,
         level: "urgent",
         minutes: 5 * w.groups,
         detail: "à confirmer sur le site du Club",
@@ -123,7 +123,7 @@ export function fromMarketingWaiting(
   if (w.failed)
     out.push(
       line("marketing-echecs", w.failed.count, { one: "Publication", many: "Publications", end: " en échec" }, place, {
-        module,
+        ...own,
         level: "semaine",
         minutes: 5 * w.failed.count,
         detail: "à corriger ou à relancer",
