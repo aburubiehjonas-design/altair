@@ -73,6 +73,9 @@ function onOfflineSubmit(e: SubmitEvent) {
 export function OfflinePlanning({ savedAt }: { savedAt: string }) {
   const [offline, setOffline] = useState(false);
   const [copy, setCopy] = useState(false);
+  // Page relue depuis (retour dans l'appli) : ce n'est plus la copie gardée sur le téléphone.
+  const [openedAt] = useState(savedAt);
+  const fromCopy = copy && savedAt === openedAt;
   useEffect(() => {
     if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js", { scope: "/" }).catch(() => {});
     const update = () => setOffline(!navigator.onLine);
@@ -96,7 +99,7 @@ export function OfflinePlanning({ savedAt }: { savedAt: string }) {
       window.removeEventListener("submit", onOfflineSubmit, true);
     };
   }, []);
-  if (!offline && !copy) return null;
+  if (!offline && !fromCopy) return null;
   return (
     <p
       role="status"

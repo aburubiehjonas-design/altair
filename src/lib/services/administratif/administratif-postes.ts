@@ -26,7 +26,7 @@ import { DEFAULT_TEAMS } from "@/lib/team/hr";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { loadEmployer, withCompanyMarks } from "@/lib/services/team/hr-documents";
-import { sendForSignature } from "@/lib/services/team/signatures";
+import { SignatureError, sendForSignature } from "@/lib/services/team/signatures";
 import { DomainError, NotFoundError } from "@/lib/errors";
 import { todayParis } from "@/lib/web/scope";
 
@@ -247,19 +247,21 @@ export async function saveJobSheet(
   assertPermission(ctx, "compliance.manage");
   const v = jobSheetSchema.parse(input);
   const est = await requireEstablishment(ctx, v.establishmentId, dbx);
-  const before = id ? await mustSheet(ctx, id, dbx) : null;
+  const seen = id ? await mustSheet(ctx, id, dbx) : null;
   const sections = v.sections as SheetSections;
-  if (!before?.pdfName && !v.mission && !SHEET_SECTIONS.some((s) => sections[s.code]?.length))
+  if (!seen?.pdfName && !v.mission && !SHEET_SECTIONS.some((s) => sections[s.code]?.length))
     throw new JobSheetError("Écrivez au moins la mission ou une ligne.");
   const text = (s: { title: string; mission: string; sections: SheetSections }) =>
     JSON.stringify([s.title, s.mission, SHEET_SECTIONS.map((x) => s.sections[x.code] ?? [])]);
-  const changed =
-    !!before && !before.pdfName && text(before) !== text({ title: v.title, mission: v.mission, sections });
   const data = { title: v.title, team: v.team, positions: v.positions, mission: v.mission, sections };
   return dbx.transaction(async (tx) => {
-    const at = before?.establishmentId ?? est.id;
+    const at = seen?.establishmentId ?? est.id;
     await lockSheets(tx, at);
+    // Relue sous le verrou : deux textes différents ne portent jamais le même numéro de version.
+    const before = seen ? await mustSheet(ctx, seen.id, tx) : null;
     await assertFree(ctx, at, v, id, tx);
+    const changed =
+      !!before && !before.pdfName && text(before) !== text({ title: v.title, mission: v.mission, sections });
     const [row] = before
       ? await tx
           .update(J)
@@ -348,7 +350,7 @@ export async function importJobSheet(
   assertPermission(ctx, "compliance.manage");
   const v = jobSheetSchema.parse(input);
   const est = await requireEstablishment(ctx, v.establishmentId, dbx);
-  const before = id ? await mustSheet(ctx, id, dbx) : null;
+  const seen = id ? await mustSheet(ctx, id, dbx) : null;
   if (!file.bytes.length) throw new JobSheetError("Choisissez le PDF de la fiche.");
   if (file.bytes.length > MAX_SHEET_BYTES) throw new JobSheetError("Fichier trop lourd : 4,5 Mo au maximum.");
   try {
@@ -368,8 +370,10 @@ export async function importJobSheet(
     pdfName,
   };
   return dbx.transaction(async (tx) => {
-    const at = before?.establishmentId ?? est.id;
+    const at = seen?.establishmentId ?? est.id;
     await lockSheets(tx, at);
+    // Relue sous le verrou : deux textes différents ne portent jamais le même numéro de version.
+    const before = seen ? await mustSheet(ctx, seen.id, tx) : null;
     await assertFree(ctx, at, v, id, tx);
     const [row] = before
       ? await tx
@@ -544,18 +548,42 @@ export async function sendJobSheet(
   );
 }
 
+/**
+ * Envoi groupé à signer : un envoi refusé (adresse, limite d'e-mails) n'arrête pas les suivants et ne cache pas ceux qui sont
+ * partis. Rien n'est parti : l'erreur remonte telle quelle.
+ */
+export async function sendEach<T>(rows: readonly T[], nameOf: (x: T) => string, send: (x: T) => Promise<unknown>) {
+  const left: string[] = [],
+    errors: SignatureError[] = [];
+  let sent = 0;
+  for (const x of rows)
+    try {
+      await send(x);
+      sent++;
+    } catch (e) {
+      if (!(e instanceof SignatureError)) throw e;
+      errors.push(e);
+      left.push(nameOf(x));
+    }
+  if (errors[0] && !sent) throw errors[0];
+  return { sent, left, why: errors[0]?.message ?? null };
+}
+/** « Pas envoyé à Noa. Limite d'envoi… » ; vide quand tout est parti. */
+export const leftText = (r: { left: string[]; why: string | null }) =>
+  r.left.length ? ` Pas envoyé à ${r.left.join(", ")}. ${r.why}` : "";
+
 /** Envoie la fiche à tous les salariés du poste qui n'ont ni signé ni reçu la version en cours. */
 export async function sendJobSheetToAll(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "team.manage");
   const s = await getJobSheet(ctx, id, todayParis(), dbx);
   const due = (s.holders ?? []).filter((h) => h.state === "a_envoyer" || h.state === "ancienne");
   const noMail = due.filter((h) => !h.hasEmail).map((h) => h.name);
-  let sent = 0;
-  for (const h of due.filter((x) => x.hasEmail)) {
-    await sendJobSheet(ctx, id, h.id, dbx);
-    sent++;
-  }
-  return { sent, noMail };
+  const r = await sendEach(
+    due.filter((x) => x.hasEmail),
+    (h) => h.name,
+    (h) => sendJobSheet(ctx, id, h.id, dbx),
+  );
+  return { ...r, noMail };
 }
 
 /**

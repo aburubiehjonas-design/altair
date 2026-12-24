@@ -124,12 +124,11 @@ export async function signMyPeriodAction(_p: FormState, f: FormData): Promise<Fo
 export async function saveMySignatureAction(_p: FormState, f: FormData): Promise<FormState> {
   f = asForm(f);
   const s = await requirePage("self.view");
+  const drawing = f.get("drawing") ? String(f.get("drawing")) : null;
+  // « Refaire ma signature » ouvert mais cadre vide : ne pas annoncer une signature enregistrée.
+  if (f.has("drawing") && !drawing) return { status: "error", message: "Tracez votre signature dans le cadre." };
   try {
-    await saveMySignature(
-      s.ctx,
-      { drawing: f.get("drawing") ? String(f.get("drawing")) : null, initials: String(f.get("initials") ?? "") },
-      await requestMeta(),
-    );
+    await saveMySignature(s.ctx, { drawing, initials: String(f.get("initials") ?? "") }, await requestMeta());
   } catch (e) {
     if (e instanceof PlanningSignatureError || e instanceof PermissionDeniedError)
       return { status: "error", message: e.message };
@@ -140,7 +139,7 @@ export async function saveMySignatureAction(_p: FormState, f: FormData): Promise
     };
   }
   revalidatePath("/mon-planning", "layout");
-  return { status: "success", message: "Signature et paraphe enregistrés." };
+  return { status: "success", message: drawing ? "Signature et paraphe enregistrés." : "Paraphe enregistré." };
 }
 
 /** Signer un document de l'employeur avec sa signature enregistrée, depuis son compte (v0.286). */

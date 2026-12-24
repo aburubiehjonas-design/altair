@@ -3,7 +3,7 @@
  * calculés automatiquement sur les réservations rattachées aux fiches, croisés avec les ventes importées
  * (part des couverts identifiés, valeur estimée) quand la personne a le droit de voir la finance.
  */
-import { and, eq, inArray, isNull, isNotNull, lte } from "drizzle-orm";
+import { and, eq, gte, inArray, isNull, isNotNull, lte } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { Money, type Figure } from "@/lib/finance";
@@ -15,7 +15,9 @@ import {
   percentFigure,
   type FigureOpts,
 } from "@/lib/reports/closing";
-import { ANALYSIS_DAYS, analyzeClients, type CustomerStats } from "@/lib/customers/analytics";
+import { ANALYSIS_DAYS, analyzeClients, shiftDay, type CustomerStats } from "@/lib/customers/analytics";
+import { INACTIVE_DAYS } from "@/lib/marketing/rules";
+import { stampVisits } from "@/lib/services/reservations/visits";
 import { getOperatingResult } from "@/lib/services/steering/reporting";
 import { resolveEstablishmentScope } from "@/lib/services/core/scope";
 
@@ -198,7 +200,16 @@ export async function customerAnalysis(
         };
       });
   };
-  const [atRisk, top] = await Promise.all([people(a.atRisk), people(a.top)]);
+  // Venu dernièrement sans réserver, carte tamponnée : il n'est pas perdu de vue (C04-071).
+  const sp = stampVisits(dbx, ctx.organizationId, ids);
+  const lately = a.atRisk.length
+    ? await dbx
+        .select({ id: sp.customerId })
+        .from(sp)
+        .where(gte(sp.last, shiftDay(today, -INACTIVE_DAYS)))
+    : [];
+  const seen = new Set(lately.map((x) => x.id));
+  const [atRisk, top] = await Promise.all([people(a.atRisk.filter((s) => !seen.has(s.customerId))), people(a.top)]);
   const monthly = a.monthly.map((m) => {
     const mp = {
       from: `${m.month}-01` < period.from ? period.from : `${m.month}-01`,

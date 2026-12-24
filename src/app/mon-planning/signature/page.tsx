@@ -74,7 +74,9 @@ export default async function MySignaturePage() {
                       buttonClass="inline-flex h-11 w-full items-center justify-center rounded-xl bg-accent px-4 text-sm font-semibold text-white shadow-accent hover:bg-accent-strong disabled:opacity-50"
                     />
                   ) : (
-                    <p className="text-xs text-muted">Tracez d&apos;abord votre signature à gauche.</p>
+                    <p className="text-xs text-muted">
+                      Enregistrez d&apos;abord votre signature dans « Ma signature ».
+                    </p>
                   )}
                 </li>
               ))}

@@ -8,6 +8,7 @@ import { and, desc, eq, inArray, isNotNull, isNull, ne } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { requireEstablishment } from "@/lib/services/core/scope";
+import { dejaSaisi } from "@/lib/services/core/double-geste";
 import { writeAudit } from "@/lib/services/core/audit";
 import { parseEuro } from "@/lib/ops/service";
 import {
@@ -105,19 +106,31 @@ export async function createGroupCampaign(
     : new Set<string | null>();
 
   return dbx.transaction(async (tx) => {
-    const [c] = await tx
-      .insert(GC)
-      .values({
-        organizationId: ctx.organizationId,
-        title,
-        googleText,
-        socialCaption,
-        networks: socialCaption ? (input.networks ?? []) : [],
-        mediaId: socialCaption ? input.mediaId! : null,
-        scheduledAt: at,
-        createdBy: ctx.userId,
-      })
-      .returning({ id: GC.id });
+    const saisie = {
+      organizationId: ctx.organizationId,
+      title,
+      googleText,
+      socialCaption,
+      networks: socialCaption ? (input.networks ?? []) : [],
+      mediaId: socialCaption ? input.mediaId! : null,
+      scheduledAt: at,
+      createdBy: ctx.userId,
+    };
+    // Envoi refait après une coupure de réseau : mêmes textes, même heure, mêmes établissements = la campagne déjà créée.
+    const deja = await dejaSaisi(tx, GC, `campagne-groupe:${ctx.organizationId}`, saisie);
+    if (deja) {
+      const before = await tx.select().from(GS).where(eq(GS.campaignId, deja.id));
+      if (before.length === sites.length && sites.every((s) => before.some((b) => b.establishmentId === s.e.id)))
+        return {
+          id: deja.id,
+          created: before.filter((b) => b.googlePostId || b.socialPostId).length,
+          notes: sites.flatMap(({ e }) => {
+            const note = before.find((b) => b.establishmentId === e.id)!.note;
+            return note ? [`${e.name} : ${note}`] : [];
+          }),
+        };
+    }
+    const [c] = await tx.insert(GC).values(saisie).returning({ id: GC.id });
     const id = c!.id;
     const notes: string[] = [];
     let created = 0;

@@ -31,7 +31,14 @@ import { dispatchNotification, membersWith } from "@/lib/services/core/notificat
 import { hashToken } from "@/lib/services/core/auth";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { generateHrDocument, type DocOptions } from "@/lib/services/team/hr-documents";
-import { activeMailConfig, teamMailConfig, enqueueMail, type MailConfig } from "@/lib/services/core/mail";
+import {
+  activeMailConfig,
+  teamMailConfig,
+  enqueueMail,
+  mailLimitReached,
+  mailQuotaLeft,
+  type MailConfig,
+} from "@/lib/services/core/mail";
 import { openFileData, sealFileData } from "@/lib/team/file-crypt";
 import { mustChangePassword, OWN_PASSWORD_REQUIRED } from "@/lib/services/team/own-password";
 import { DomainError } from "@/lib/errors";
@@ -82,11 +89,20 @@ const norm = (s: string) =>
     .replace(/[^\p{L}]+/gu, " ")
     .trim();
 
+const MAIL_LIMIT = "Limite d'envoi d'e-mails atteinte : réessayez plus tard, ou reliez votre propre boîte.";
 async function requireMail(organizationId: string, dbx: DB): Promise<MailConfig> {
   const cfg = await teamMailConfig(organizationId, dbx);
-  if (!cfg) throw new SignatureError("Activez d'abord l'envoi d'e-mails (Équipe › E-mails et signature).");
-  return cfg;
+  if (cfg) return cfg;
+  // Boîte ALTAIR de secours pleine pour l'heure ou le jour : rien à activer, il suffit d'attendre.
+  if (await mailLimitReached(organizationId, dbx)) throw new SignatureError(MAIL_LIMIT);
+  throw new SignatureError("Activez d'abord l'envoi d'e-mails (Équipe › E-mails et signature).");
 }
+
+/** Pourquoi l'e-mail n'a pas été mis en file. */
+const refusal = async (organizationId: string, cfg: MailConfig, dbx: Parameters<typeof mailQuotaLeft>[2]) =>
+  (await mailQuotaLeft(organizationId, cfg, dbx))
+    ? "L'e-mail du salarié est mal écrit : corrigez-le sur sa fiche."
+    : MAIL_LIMIT;
 
 /** E-mail de la fiche aujourd'hui, ou null s'il a été retiré. */
 const currentEmail = (email: string | null | undefined) => email?.trim().toLowerCase() || null;
@@ -219,12 +235,14 @@ export async function sendForSignature(
       expiresAt,
       sender: cfg.senderName,
     });
-    await enqueueMail(
+    const queued = await enqueueMail(
       tx,
       ctx.organizationId,
       { kind: "signature_demande", to: email, ...m, signatureRequestId: r!.id },
       cfg,
     );
+    // Sans e-mail en file, tout s'annule : la demande n'est pas dite envoyée et le lien d'avant reste valable.
+    if (!queued) throw new SignatureError(await refusal(ctx.organizationId, cfg, tx));
     // Audit RH R-19 (v0.438) : le salarié qui a Mon planning est aussi prévenu sur son téléphone (l'e-mail est déjà parti).
     const [emp] = await tx
       .select({ userId: schema.employees.userId })
@@ -364,7 +382,15 @@ export async function resendSignature(ctx: AccessContext, id: string, dbx: DB = 
       expiresAt,
       sender: cfg.senderName,
     });
-    await enqueueMail(tx, ctx.organizationId, { kind: "signature_demande", to, ...m, signatureRequestId: r.id }, cfg);
+    if (
+      !(await enqueueMail(
+        tx,
+        ctx.organizationId,
+        { kind: "signature_demande", to, ...m, signatureRequestId: r.id },
+        cfg,
+      ))
+    )
+      throw new SignatureError(await refusal(ctx.organizationId, cfg, tx));
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
       userId: ctx.userId,

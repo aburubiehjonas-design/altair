@@ -35,7 +35,7 @@ export async function serviceBriefing(
   only?: readonly string[],
 ): Promise<ServiceBriefing> {
   const today = todayParis(now);
-  const ids = (await listEstablishments(ctx)).map((r) => r.e.id).filter((id) => !only || only.includes(id));
+  const ids = (await listEstablishments(ctx, dbx)).map((r) => r.e.id).filter((id) => !only || only.includes(id));
   const out: ServiceBriefing = {};
   if (!ids.length) return out;
   const jobs: Promise<void>[] = [];

@@ -34,6 +34,7 @@ const NO_PERMISSION: Record<string, string> = {
   "google-review-cleanup.ts":
     "appelé seulement dans la transaction de google-account et google-business, qui vérifient le droit",
   "haccp-access.ts": "compte technique d'une tablette déjà appairée par un responsable (tablettes.ts vérifie le droit)",
+  "visits.ts": "sous-requêtes de comptage (tampons, visites) ; droit et établissement vérifiés par l'appelant",
   "waitlist-offer.ts":
     "appelée seulement dans la transaction d'une annulation déjà gardée (reservations.ts, ou lien client à jeton de reservation-self-service.ts)",
   "login-devices.ts": "appareils de connexion de l'utilisateur connecté lui-même",
