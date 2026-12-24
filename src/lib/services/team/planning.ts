@@ -77,7 +77,7 @@ import {
 import { changedDays } from "@/lib/team/planning-notices";
 import { teamMailConfig, enqueueMail } from "@/lib/services/core/mail";
 import { requireEstablishment } from "@/lib/services/core/scope";
-import { employeeForOthers } from "@/lib/services/team/team";
+import { contractForOthers, employeeForOthers } from "@/lib/services/team/team";
 import { assertEmployeePeriodOpen, assertPeriodOpen } from "@/lib/services/finance/period-guard";
 import { DomainError } from "@/lib/errors";
 import { currentWorkPermit, employeeWorkPermits } from "@/lib/team/work-permits";
@@ -811,9 +811,15 @@ export async function getWeek(ctx: AccessContext, establishmentId: string, anyDa
  */
 function forViewer<W extends Awaited<ReturnType<typeof fullWeek>>>(ctx: AccessContext, w: W) {
   const paySeen = canReadPayroll(ctx);
-  const rows = w.rows.map((r) => ({ ...r, employee: employeeForOthers(ctx, r.employee) }));
+  const rows = w.rows.map((r) => ({
+    ...r,
+    employee: employeeForOthers(ctx, r.employee),
+    contract: contractForOthers(ctx, r.contract),
+    contractByDay: Object.fromEntries(
+      Object.entries(r.contractByDay).map(([d, c]) => [d, contractForOthers(ctx, c)]),
+    ) as typeof r.contractByDay,
+  }));
   if (paySeen) return { ...w, rows, paySeen };
-  const bare = <C extends object | null>(c: C): C => (c ? { ...c, hourlyRateGross: null, monthlyGross: null } : c);
   return {
     ...w,
     paySeen,
@@ -821,8 +827,6 @@ function forViewer<W extends Awaited<ReturnType<typeof fullWeek>>>(ctx: AccessCo
       ...r,
       rate: null,
       cost: null,
-      contract: bare(r.contract),
-      contractByDay: Object.fromEntries(Object.entries(r.contractByDay).map(([d, c]) => [d, bare(c)])),
     })),
   };
 }

@@ -185,6 +185,11 @@ describe("l'équipe", () => {
     expect(avant.portee).toContain("2025");
     expect(avant.texte).toContain("Aucune démission notée");
   });
+  it("tait le motif des départs à qui ne gère pas les dossiers de l'équipe (C13-047)", async () => {
+    const b = await un("combien de personnes ont démissionné", seul(["team.view"]));
+    expect(b.texte).toBe("2 contrats terminés. Les motifs sont réservés à ceux qui gèrent les dossiers de l'équipe.");
+    expect(JSON.stringify(b)).not.toMatch(/émission/);
+  });
   it("refuse les départs sans le droit de voir l'équipe, et les visites médicales sans le droit sensible", async () => {
     expect((await un("combien de personnes ont démissionné", seul(["sales.view"]))).sujet).toBe("refus");
     const v = await un("visite médicale à prévoir", seul(["team.view", "compliance.view"]));

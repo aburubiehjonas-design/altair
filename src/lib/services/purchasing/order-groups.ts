@@ -7,6 +7,7 @@
  * livraison et liste par établissement, puis total par produit. Aucun envoi automatique : e-mail prérempli à transmettre.
  * Droits : voir = purchases.view ; créer, envoyer, annuler = purchases.manage. Tous les établissements du groupe vérifiés.
  */
+import { raisonLisible } from "@/lib/errors";
 import { pluriel } from "@/lib/format/pluriel";
 import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
 import { z } from "zod";
@@ -394,7 +395,7 @@ export async function sendOrderGroup(ctx: AccessContext, id: string, today: stri
       const done = alreadySent.length + i;
       if (!done) throw e;
       throw new OrderError(
-        `${pluriel(done, "bon déjà envoyé", "bons déjà envoyés")}, ${pluriel(filled.length - i, "restant")} : ${e instanceof Error ? e.message : "erreur"}. Relancez l'envoi pour terminer.`,
+        `${pluriel(done, "bon déjà envoyé", "bons déjà envoyés")}, ${pluriel(filled.length - i, "restant")} : ${raisonLisible(e, "erreur technique")}. Relancez l'envoi pour terminer.`,
       );
     }
   }

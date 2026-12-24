@@ -86,7 +86,7 @@ import { membersWithAccess } from "@/lib/services/marketing/reputation-policy";
 import { loadImageSafe } from "@/lib/images/safe-image";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { postWarningsUnchecked } from "@/lib/services/marketing/social-insights";
-import { DomainError } from "@/lib/errors";
+import { DomainError, raisonLisible } from "@/lib/errors";
 import { readyVideo } from "@/lib/services/marketing/social-video";
 
 export class SocialError extends DomainError {}
@@ -1296,7 +1296,7 @@ export async function scheduleVideoPost(
   try {
     video = await readyVideo(ctx, input.videoId, e.id, dbx);
   } catch (err) {
-    throw new SocialError(err instanceof Error ? err.message : "Vidéo introuvable.");
+    throw new SocialError(raisonLisible(err, "Vidéo introuvable."));
   }
   const networks = networksOf(input.networks);
   const caption = checkCaption(input.caption, networks, "reel");

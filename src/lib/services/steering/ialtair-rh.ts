@@ -9,7 +9,7 @@ import { leaveBalancesFor } from "@/lib/services/team/leave";
 import { rhWatch } from "@/lib/services/team/rh-overview";
 import { lirePeriode, type PeriodeLue } from "@/lib/ialtair/periode";
 import { addDaysIso } from "@/lib/reports/period";
-import { END_REASONS, listEmployees } from "@/lib/services/team/team";
+import { END_REASONS, listEmployees, seesCivilStatus } from "@/lib/services/team/team";
 import {
   SITES_MAX,
   blocChiffres,
@@ -181,6 +181,18 @@ export const departs: Reponseur = async (d) => {
     )
     .groupBy(C.endReason);
   const total = fins.reduce((n, x) => n + x.n, 0);
+  // Dans une petite équipe, « Licenciement : 1 » désigne une personne : le motif suit le même droit que sa fiche (C13-047).
+  if (!seesCivilStatus(d.ctx))
+    return blocChiffres("equipe_jour", d, p, {
+      titre: "Départs de l'équipe",
+      texte: total
+        ? `${pluriel(total, "contrat terminé", "contrats terminés")}. Les motifs sont réservés à ceux qui gèrent les dossiers de l'équipe.`
+        : "Aucun contrat ne s'est terminé sur cette période.",
+      chiffres: [],
+      certitude: "sure",
+      sources: ["Équipe › contrats"],
+      liens: [{ href: "/equipe", label: "Ouvrir l'équipe" }],
+    });
   const demissions = fins.find((x) => x.motif === "demission")?.n ?? 0;
   const sans = fins.filter((x) => !x.motif).reduce((n, x) => n + x.n, 0);
   const vise = /demission/.test(d.texte);

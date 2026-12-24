@@ -8,7 +8,7 @@ import { typedNumber } from "@/lib/format/nombre-saisi";
 import { and, desc, eq, gte, lte } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
-import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
+import { assertPermission, canAccessEstablishment, type AccessContext } from "@/lib/auth/permissions";
 import { assertPeriod, type Period } from "@/lib/finance";
 import { writeAudit } from "@/lib/services/core/audit";
 import { dejaSaisi } from "@/lib/services/core/double-geste";
@@ -80,6 +80,22 @@ export async function listPayrollBonuses(
     .orderBy(desc(b.date));
 }
 
+async function workedAt(ctx: AccessContext, employeeId: string, establishmentId: string, dbx: DB) {
+  const S = schema.shifts;
+  const [one] = await dbx
+    .select({ id: S.id })
+    .from(S)
+    .where(
+      and(
+        eq(S.organizationId, ctx.organizationId),
+        eq(S.employeeId, employeeId),
+        eq(S.establishmentId, establishmentId),
+      ),
+    )
+    .limit(1);
+  return !!one;
+}
+
 export async function createPayrollBonus(
   ctx: AccessContext,
   input: z.input<typeof payrollBonusSchema>,
@@ -89,10 +105,12 @@ export async function createPayrollBonus(
   const data = payrollBonusSchema.parse(input);
   await requireEstablishment(ctx, data.establishmentId, dbx);
   const [emp] = await dbx
-    .select({ id: schema.employees.id })
+    .select({ id: schema.employees.id, home: schema.employees.establishmentId })
     .from(schema.employees)
     .where(and(eq(schema.employees.id, data.employeeId), eq(schema.employees.organizationId, ctx.organizationId)));
-  if (!emp) throw new PayrollBonusError("Salarié introuvable.", { code: "introuvable" });
+  // Personne d'un restaurant auquel ce compte n'a pas accès : seulement si elle a travaillé ici (prêt, mutation) (C13-048).
+  if (!emp || !(canAccessEstablishment(ctx, emp.home) || (await workedAt(ctx, emp.id, data.establishmentId, dbx))))
+    throw new PayrollBonusError("Salarié introuvable.", { code: "introuvable" });
   await assertDayOpen(dbx, ctx, data.establishmentId, data.date);
   return dbx.transaction(async (tx) => {
     const saisie = { ...data, organizationId: ctx.organizationId, createdBy: ctx.userId };

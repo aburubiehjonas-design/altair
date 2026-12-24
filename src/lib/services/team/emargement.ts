@@ -41,7 +41,7 @@ import {
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { readPhotoMode } from "@/lib/services/team/clock";
 import { unvalidateShift, validateShift } from "@/lib/services/team/planning";
-import { DomainError } from "@/lib/errors";
+import { DomainError, raisonLisible } from "@/lib/errors";
 import { isCalendarDay } from "@/lib/format/date-heure";
 
 const isoDate = z
@@ -469,7 +469,7 @@ export async function validateEmargement(ctx: AccessContext, items: z.input<type
       );
       validated++;
     } catch (e) {
-      errors.push(e instanceof Error ? e.message : "Erreur technique");
+      errors.push(raisonLisible(e, "Erreur technique"));
     }
   }
   return { validated, errors };
