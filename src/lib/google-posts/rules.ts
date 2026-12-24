@@ -603,6 +603,7 @@ export function pickSource(candidates: PostFacts[], recentSources: string[]): Po
  */
 export function photoSubject(title: string | null | undefined): string | null {
   const t = (title ?? "")
+    .slice(0, 300)
     .replace(/\.(jpe?g|png|webp|heic|heif|gif|avif)$/i, "")
     .replace(/[_]+/g, " ")
     .replace(/\s*[(\[]\d+[)\]]\s*$/, "")

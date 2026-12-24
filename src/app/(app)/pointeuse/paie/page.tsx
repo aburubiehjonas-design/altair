@@ -288,6 +288,11 @@ export default async function PayrollPage({
                                 {x}
                               </span>
                             ))}
+                          {r.halfAbsentDays.length > 0 && (
+                            <span className="block text-warning" data-paie-demi-absence>
+                              Absent une partie du service, à vérifier : {r.halfAbsentDays.map(fr).join(", ")}
+                            </span>
+                          )}
                           {r.noShows ? (
                             <span className="text-danger"> · {pluriel(r.noShows, "absence injustifiée")}</span>
                           ) : null}

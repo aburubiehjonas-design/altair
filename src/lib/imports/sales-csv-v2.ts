@@ -312,7 +312,7 @@ export function parseClockTime(raw: string): string {
 
 /** Date éventuellement suivie d'une heure (« 2026-11-02 12:31 », « 02/11/2026 12h31 », « 2026-11-02T12:31:00 »). */
 export function parseDateTime(raw: string): { date: string; time: string | null } {
-  const s = raw.trim();
+  const s = raw.trim().slice(0, 60);
   const m = /^(\S+?)(?:[ T]+(\S+))?$/.exec(s);
   if (!m || !m[2]) return { date: parseDate(s), time: null };
   return { date: parseDate(m[1]!), time: parseClockTime(m[2]) };

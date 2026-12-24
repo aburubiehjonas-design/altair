@@ -5,6 +5,7 @@
  * en scannant le QR de la carte avec son téléphone connecté. Aucun montant : des tampons et un libellé de récompense.
  */
 import { randomBytes, randomInt, timingSafeEqual } from "node:crypto";
+import { contientUnLien, surUneLigne } from "@/lib/format/saisie-publique";
 import { and, eq, gte, inArray, isNull, lt, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
@@ -96,8 +97,20 @@ export const EXISTING_CUSTOMER_MESSAGE =
 
 export const signupSchema = z
   .object({
-    firstName: z.string().trim().min(1, "Prénom obligatoire").max(60),
-    lastName: z.string().trim().min(1, "Nom obligatoire").max(80),
+    firstName: z
+      .string()
+      .trim()
+      .min(1, "Prénom obligatoire")
+      .max(60)
+      .transform(surUneLigne)
+      .refine((v) => !contientUnLien(v), "Écrivez votre prénom sans adresse de site"),
+    lastName: z
+      .string()
+      .trim()
+      .min(1, "Nom obligatoire")
+      .max(80)
+      .transform(surUneLigne)
+      .refine((v) => !contientUnLien(v), "Écrivez votre nom sans adresse de site"),
     email: z
       .string()
       .trim()

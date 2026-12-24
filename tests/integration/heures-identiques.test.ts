@@ -1,21 +1,27 @@
 /** Audit RH du 23/12 (tour 3) : les heures d'un salarié sont les mêmes sur toutes les pages et dans les exports. */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { extractText, getDocumentProxy } from "unpdf";
 import { and, eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { loadAccessContext } from "@/lib/services/core/access";
-import { grantEmployeeAccess } from "@/lib/services/team/employee-space";
+import { weekBoard } from "@/lib/services/team/clock";
+import { grantEmployeeAccess, myPlanningWeek } from "@/lib/services/team/employee-space";
 import { myMonthHours } from "@/lib/services/team/my-counters";
 import { payrollMonth } from "@/lib/services/team/payroll";
 import {
   createShift,
   cumulativeBalances,
+  getWeek,
   monthPlanningData,
+  publishedPlanningPdf,
   setAbsence,
   setWeekPublished,
   validateDay,
   validateShift,
+  weekPerformance,
 } from "@/lib/services/team/planning";
+import { myPendingSignatures, sendForSignature } from "@/lib/services/team/planning-signatures";
 import { presenceSheet } from "@/lib/services/team/presence-sheet";
 import { createEmployee } from "@/lib/services/team/team";
 import { makeTenant, resetTestDatabase } from "./helpers";
@@ -144,6 +150,18 @@ describe("mêmes heures partout", () => {
     // Le cumul de l'année, gardé en mémoire, voit l'absence tout de suite.
     expect(after.cumul).not.toBe(before.cumul);
 
+    // Semaine du planning : le service reste affiché, avec son alerte, mais ses heures ne sont plus dans « Prévu ».
+    const week = await getWeek(A.ctx, est, "2026-07-06");
+    // 35 h moins un jour d'arrêt : 28 h attendues, le même calcul que le cumul (C02-049).
+    expect(week.rows[0]).toMatchObject({ minutes: 300, dueMinutes: 28 * 60, diffMinutes: 300 - 28 * 60 });
+    expect(week.rows[0]!.shifts).toHaveLength(2);
+    expect(week.plannedMinutes).toBe(300);
+    expect(week.alerts.some((x) => x.message.includes("malgré : Arrêt maladie"))).toBe(true);
+    const perf = await weekPerformance(A.ctx, est, "2026-07-06");
+    expect(perf.days.map((d) => d.plannedMinutes).slice(0, 2)).toEqual([300, 0]);
+    const board = await weekBoard(A.ctx, est, "2026-07-06");
+    expect(board.rows[0]!.cells.map((c) => c.planned).slice(0, 2)).toEqual([300, 0]);
+
     // « Valider la journée » n'en fait pas des heures travaillées.
     const validated = async (date: string) =>
       (
@@ -157,16 +175,79 @@ describe("mêmes heures partout", () => {
     await validateDay(A.ctx, est, "2026-07-06");
     expect(await validated("2026-07-06")).toEqual([true]);
 
-    // Absence d'une demi-journée, ou repos posé d'avance : le service reste attendu.
-    await shift("2026-07-08");
-    await setAbsence(A.ctx, { employeeId: emp, date: "2026-07-08", kind: "maladie", part: "matin" });
+    // Repos posé d'avance : le service reste attendu.
     await shift("2026-07-09");
     await setAbsence(A.ctx, { employeeId: emp, date: "2026-07-09", kind: "repos_hebdo" });
-    expect((await totals()).pay).toBe(900);
+    expect((await totals()).pay).toBe(600);
 
     // Venu quand même : ses heures pointées comptent.
     await punch("2026-07-07", "in", "10:00");
     await punch("2026-07-07", "out", "14:00");
-    expect((await totals()).pay).toBe(900 + 240);
+    expect((await totals()).pay).toBe(600 + 240);
+  });
+
+  it("salarié absent : son espace, la semaine à signer et le planning imprimé suivent la même règle", async () => {
+    const add = (date: string) =>
+      createShift(A.ctx, {
+        establishmentId: est,
+        employeeId: emp,
+        date,
+        startTime: "10:00",
+        endTime: "15:00",
+        team: "Salle",
+      });
+    await add("2026-08-03");
+    await add("2026-08-04");
+    await setAbsence(A.ctx, { employeeId: emp, date: "2026-08-04", kind: "maladie" });
+    await setWeekPublished(A.ctx, est, "2026-08-03", true);
+    await sendForSignature(A.ctx, est, "semaine", "2026-08-03", [emp]);
+    const [e] = await db
+      .select({ userId: schema.employees.userId })
+      .from(schema.employees)
+      .where(eq(schema.employees.id, emp));
+    const nora = (await loadAccessContext(e!.userId!, A.org.id))!;
+
+    const mine = await myPlanningWeek(nora, "2026-08-03");
+    expect(mine.shifts.map((s) => s.date)).toEqual(["2026-08-03"]);
+    expect(mine.absences.map((a) => a.kind)).toEqual(["maladie"]);
+    expect(mine.minutes).toBe(300);
+    expect(mine.myChange).toBeNull();
+
+    const [toSign] = await myPendingSignatures(nora);
+    expect(toSign!.days.slice(0, 2).map((d) => d.text)).toEqual(["10:00 – 15:00", "Arrêt maladie"]);
+    expect(toSign!.total).toBe("5h");
+
+    // Le PDF affiché en cuisine ne dit ni la maladie, ni le service qui n'aura pas lieu.
+    const { bytes } = (await publishedPlanningPdf(A.ctx, est, "2026-08-03"))!;
+    const text = (await extractText(await getDocumentProxy(bytes), { mergePages: true })).text;
+    expect(text).toContain("Absent");
+    expect(text).not.toMatch(/maladie/i);
+    expect(text.match(/10:00-15:00/g)).toHaveLength(1);
+  });
+
+  it("absent une demi-journée : le service couvert ne compte plus, un service à cheval est à vérifier (CA02-10)", async () => {
+    const add = (date: string, startTime: string, endTime: string) =>
+      createShift(A.ctx, { establishmentId: est, employeeId: emp, date, startTime, endTime, team: "Salle" });
+    const off = (date: string, part: string) => setAbsence(A.ctx, { employeeId: emp, date, kind: "maladie", part });
+    const pay = async () => (await payrollMonth(A.ctx, est, "2026-09")).rows.find((r) => r.employee.id === emp)!;
+    // Coupure, malade le matin : seul le soir compte. Un pointage du soir ne ramène pas le midi.
+    await add("2026-09-07", "11:00", "15:00");
+    await add("2026-09-07", "18:00", "23:00");
+    await off("2026-09-07", "matin");
+    expect(await pay()).toMatchObject({ workedMin: 300, absences: { maladie: 0.5 }, halfAbsentDays: [] });
+    // Malade l'après-midi : le midi compte, le soir non.
+    await add("2026-09-08", "11:00", "15:30");
+    await add("2026-09-08", "18:00", "00:30");
+    await off("2026-09-08", "apres_midi");
+    expect((await pay()).workedMin).toBe(300 + 270);
+    // Service à cheval : compté, mais signalé ; « Valider la journée » ne le confirme pas tout seul.
+    await add("2026-09-09", "10:00", "18:00");
+    await off("2026-09-09", "apres_midi");
+    expect(await pay()).toMatchObject({ workedMin: 570 + 480, halfAbsentDays: ["2026-09-09"] });
+    await validateDay(A.ctx, est, "2026-09-09");
+    expect((await pay()).days.validated).toBe(0);
+    // Matin et après-midi absents : comme une journée entière.
+    await off("2026-09-09", "matin");
+    expect((await pay()).workedMin).toBe(570);
   });
 });

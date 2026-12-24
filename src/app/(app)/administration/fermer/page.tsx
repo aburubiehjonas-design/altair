@@ -24,7 +24,7 @@ export default async function CloseAccountPage() {
   if (!owner || s.org.isTest) {
     return (
       <>
-        <PageHeader eyebrow="Administration" title="Fermer mon compte" />
+        <PageHeader eyebrow="Réglages" title="Fermer mon compte" />
         <Alert
           tone="warning"
           title={
@@ -47,7 +47,7 @@ export default async function CloseAccountPage() {
   if (s.org.closureRequestedAt) {
     return (
       <>
-        <PageHeader eyebrow="Administration" title="Fermer mon compte" />
+        <PageHeader eyebrow="Réglages" title="Fermer mon compte" />
         <Card data-closure-pending>
           <CardTitle>Fermeture prévue le {day(closureDate(s.org.closureRequestedAt))}</CardTitle>
           <p className="mb-3 text-sm text-muted">
@@ -65,7 +65,7 @@ export default async function CloseAccountPage() {
   return (
     <>
       <PageHeader
-        eyebrow="Administration"
+        eyebrow="Réglages"
         title="Fermer mon compte"
         description={`Compte effacé dans ${CLOSURE_DAYS} jours. Vous pouvez annuler d'ici là.`}
       />

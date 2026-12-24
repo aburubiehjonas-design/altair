@@ -1,3 +1,4 @@
+import { lienOuvrable } from "@/lib/auth/lien-ouvrable";
 import { Check } from "lucide-react";
 import type { Metadata } from "next";
 import { SubmitOnChange } from "@/components/ui/submit-on-change";
@@ -217,24 +218,29 @@ export default async function RhMonthClosePage({
           </p>
         ) : (
           <ul className="space-y-2" data-checks>
-            {v.checks.map((c) => (
-              <li
-                key={c.key}
-                data-check={c.key}
-                className={cn("flex items-center gap-3 rounded-xl px-4 py-3 text-sm", TONE[c.severity].row)}
-              >
-                <span aria-hidden className={cn("h-2 w-2 shrink-0 rounded-full", TONE[c.severity].dot)} />
-                <span className="min-w-0 flex-1">
-                  <b>{c.title}</b> · {c.detail}
-                </span>
-                <Link
-                  href={c.href}
-                  className="shrink-0 rounded-full border border-border bg-surface px-3 py-1 text-xs font-semibold hover:bg-surface-2"
+            {v.checks.map((c) => {
+              const href = lienOuvrable(s.ctx, c.href);
+              return (
+                <li
+                  key={c.key}
+                  data-check={c.key}
+                  className={cn("flex items-center gap-3 rounded-xl px-4 py-3 text-sm", TONE[c.severity].row)}
                 >
-                  {c.action}
-                </Link>
-              </li>
-            ))}
+                  <span aria-hidden className={cn("h-2 w-2 shrink-0 rounded-full", TONE[c.severity].dot)} />
+                  <span className="min-w-0 flex-1">
+                    <b>{c.title}</b> · {c.detail}
+                  </span>
+                  {href && (
+                    <Link
+                      href={href}
+                      className="shrink-0 rounded-full border border-border bg-surface px-3 py-1 text-xs font-semibold hover:bg-surface-2"
+                    >
+                      {href === c.href ? c.action : "Voir"}
+                    </Link>
+                  )}
+                </li>
+              );
+            })}
           </ul>
         )}
       </section>

@@ -3,6 +3,7 @@
  * Nom affiché, copie de ses données (RGPD art. 15 et 20) et suppression du compte (art. 17).
  * Le mot de passe et l'identifiant sont dans account.ts, les appareils dans connected-devices.ts. Rien ici ne se fait pendant une assistance ALTAIR.
  */
+import { pairedBy } from "@/lib/services/account/tablets";
 import { and, asc, desc, eq, gt, isNull, ne, or } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { userColumns } from "@/lib/db/user-columns";
@@ -215,6 +216,8 @@ export async function deleteMyAccount(
           .select({ id: M.userId })
           .from(M)
           .where(and(eq(M.organizationId, m.org), or(eq(M.role, "owner"), eq(M.role, "admin")), ne(M.userId, userId)));
+        // Ses tablettes s'arrêtent avec son compte (C07-036) : le responsable l'apprend ici, pas en plein service.
+        const devices = (await pairedBy({ organizationId: m.org }, userId, tx as unknown as DB)).map((d) => d.name);
         const r = await dispatchNotification(
           tx,
           m.org,
@@ -223,7 +226,11 @@ export async function deleteMyAccount(
             category: "securite",
             kind: "compte_supprime",
             title: `${u.displayName} a supprimé son compte ALTAIR`,
-            body: "Cette personne n'a plus accès à ALTAIR. Ses relevés, signatures et sa fiche salarié sont gardés.",
+            body:
+              "Cette personne n'a plus accès à ALTAIR. Ses relevés, signatures et sa fiche salarié sont gardés." +
+              (devices.length
+                ? ` ${devices.length > 1 ? "Ces appareils qu'elle avait ajoutés se sont arrêtés" : "Cet appareil qu'elle avait ajouté s'est arrêté"} : ${devices.join(", ")}. Créez un nouveau code dans les réglages du module.`
+                : ""),
             href: "/administration/membres",
           },
         );

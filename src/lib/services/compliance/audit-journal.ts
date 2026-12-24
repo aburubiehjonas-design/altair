@@ -9,6 +9,7 @@ import { isCalendarDay } from "@/lib/format/date-heure";
 import { and, asc, desc, eq, gte, inArray, lt, or, sql, type SQL } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, canAccessEstablishment, hasPermission, type AccessContext } from "@/lib/auth/permissions";
+import { todayParis } from "@/lib/web/scope";
 import { csvDoc } from "@/lib/reports/period";
 import { isSecretField } from "@/lib/services/core/audit";
 import {
@@ -66,9 +67,12 @@ export function parseAuditFilters(sp: Record<string, string | string[] | undefin
     return v && TOKEN.test(v) ? v : null;
   };
   const page = Number.parseInt(one("page") ?? "1", 10);
+  // Dates saisies à l'envers : remises dans l'ordre, au lieu d'un journal vide (C07-032).
+  const [d1, d2] = [day("du"), day("au")];
+  const swap = d1 !== null && d2 !== null && d1 > d2;
   return {
-    from: day("du"),
-    to: day("au"),
+    from: swap ? d2 : d1,
+    to: swap ? d1 : d2,
     establishmentId: id("etablissement"),
     userId: id("auteur"),
     entityType: tok("objet"),
@@ -434,7 +438,7 @@ export async function exportAuditLogCsv(
       json(r.after),
     ]),
   );
-  const stamp = new Date().toISOString().slice(0, 10);
+  const stamp = todayParis();
   // Export plafonné : le nom du fichier le dit, pour qu'un fichier incomplet ne passe jamais pour le journal entier.
   return {
     fileName: truncated
@@ -474,7 +478,7 @@ export async function rowHistory(
   const where = and(...conditions(ctx, { entityType, entityId }));
   const pick = (order: "asc" | "desc") =>
     dbx
-      .select({ at: A.createdAt, action: A.action, userId: A.userId, who: schema.users.displayName })
+      .select({ at: A.createdAt, action: A.action, userId: A.userId, who: schema.users.displayName, source: A.source })
       .from(A)
       .leftJoin(schema.users, eq(schema.users.id, A.userId))
       .where(where)
@@ -491,9 +495,8 @@ export async function rowHistory(
     pick("asc"),
     pick("desc"),
   ]);
-  const name = (r: { who: string | null; userId: string | null }) =>
-    r.who ?? (r.userId ? "Compte supprimé" : "Système");
-  const one = (r: (typeof first)[number] | undefined) => (r ? { at: r.at, who: name(r), action: r.action } : null);
+  const one = (r: (typeof first)[number] | undefined) =>
+    r ? { at: r.at, who: auditAuthor(r), action: r.action } : null;
   return {
     events: count[0]?.n ?? 0,
     first: one(first[0]),

@@ -1,8 +1,11 @@
-import { and, eq, gte, inArray, sql } from "drizzle-orm";
+import { and, between, eq, gte, inArray, notInArray, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import type { PackCode } from "@/lib/modules/packs";
 import { listEstablishments } from "@/lib/services/account/structure";
+import { orderMailStates } from "@/lib/services/purchasing/order-mail";
+import { STALE_DAYS } from "@/lib/services/purchasing/order-catalog";
+import { needsTransmission } from "@/lib/purchasing/order-mail-state";
 import { splitServices } from "@/lib/home/briefing";
 import { todayParis } from "@/lib/web/scope";
 import { addDaysIso } from "@/lib/reports/period";
@@ -13,8 +16,12 @@ import { addDaysIso } from "@/lib/reports/period";
  * `null` dans une partie = lecture impossible (affichée « Donnée manquante »), `undefined` = pas de droit (non affichée).
  */
 export type ServiceBriefing = {
-  team?: { midi: number; soir: number; open: number } | null;
-  deliveries?: { today: string[]; late: number } | null;
+  team?: { midi: number; soir: number; open: number; /** Prévus mais absents. */ away: number } | null;
+  deliveries?: {
+    today: string[];
+    late: number;
+    /** Prévues aujourd'hui, mais jamais parties chez le fournisseur. */ unsent: number;
+  } | null;
   /** Réservations du jour, seulement pour un restaurant qui en reçoit dans ALTAIR (au moins une sur 90 jours). */
   bookings?: { count: number; covers: number } | null;
 };
@@ -36,11 +43,30 @@ export async function serviceBriefing(
     const S = schema.shifts;
     jobs.push(
       dbx
-        .select({ startTime: S.startTime, employeeId: S.employeeId })
+        .select({ startTime: S.startTime, employeeId: S.employeeId, noShow: S.noShow })
         .from(S)
         .where(and(eq(S.organizationId, ctx.organizationId), inArray(S.establishmentId, ids), eq(S.date, today)))
+        .then(async (rows) => {
+          const people = [...new Set(rows.flatMap((r) => (r.employeeId ? [r.employeeId] : [])))];
+          const A = schema.planningAbsences;
+          const off = people.length
+            ? await dbx
+                .select({ employeeId: A.employeeId, part: A.part })
+                .from(A)
+                .where(
+                  and(
+                    eq(A.organizationId, ctx.organizationId),
+                    inArray(A.employeeId, people),
+                    eq(A.date, today),
+                    // Mi-temps thérapeutique : la personne travaille. Shift posé un jour de repos : elle vient, c'est voulu.
+                    notInArray(A.kind, ["temps_partiel_therapeutique", "repos_hebdo"]),
+                  ),
+                )
+            : [];
+          return splitServices(rows, off);
+        })
         .then(
-          (rows) => void (out.team = splitServices(rows)),
+          (team) => void (out.team = team),
           () => void (out.team = null),
         ),
     );
@@ -49,7 +75,16 @@ export async function serviceBriefing(
     const O = schema.purchaseOrders;
     jobs.push(
       dbx
-        .select({ expected: O.expectedDate, supplier: schema.suppliers.name })
+        .select({
+          id: O.id,
+          status: O.status,
+          number: O.number,
+          emailedTo: O.emailedTo,
+          emailedAt: O.emailedAt,
+          emailOutboxIds: O.emailOutboxIds,
+          expected: O.expectedDate,
+          supplier: schema.suppliers.name,
+        })
         .from(O)
         .innerJoin(schema.suppliers, eq(schema.suppliers.id, O.supplierId))
         .where(
@@ -57,15 +92,23 @@ export async function serviceBriefing(
             eq(O.organizationId, ctx.organizationId),
             inArray(O.establishmentId, ids),
             inArray(O.status, ["sent", "confirmed"]),
+            // Même fenêtre que la page Réceptions : la tuile et la liste donnent le même nombre de retards.
+            between(O.expectedDate, addDaysIso(today, -STALE_DAYS), today),
           ),
         )
+        .then(async (rows) => {
+          const due = rows.filter((r) => String(r.expected) === today);
+          return { rows, due, mail: await orderMailStates(ctx, due, dbx) };
+        })
         .then(
-          (rows) => {
-            const todays = rows.filter((r) => String(r.expected) === today).map((r) => r.supplier);
-            // En retard : attendue depuis 14 jours au plus (au-delà, Achats la signale déjà comme ancienne).
-            const lateFrom = new Date(Date.parse(today) - 14 * 86_400_000).toISOString().slice(0, 10);
-            const late = rows.filter((r) => String(r.expected) < today && String(r.expected) >= lateFrom).length;
-            out.deliveries = { today: [...new Set(todays)].sort((a, b) => a.localeCompare(b, "fr")), late };
+          ({ rows, due, mail }) => {
+            const sent = due.filter((r) => !needsTransmission(mail.get(r.id)));
+            const todays = sent.map((r) => r.supplier);
+            out.deliveries = {
+              today: [...new Set(todays)].sort((a, b) => a.localeCompare(b, "fr")),
+              late: rows.length - due.length,
+              unsent: due.length - sent.length,
+            };
           },
           () => void (out.deliveries = null),
         ),
