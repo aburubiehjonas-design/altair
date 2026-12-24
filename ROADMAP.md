@@ -1,6 +1,6 @@
 # Feuille de route
 
-**24/12/2026 (v0.1411)** : Achats (audit 360°, tour 19) : montant à réclamer juste dans les écarts de livraison, contrôle et seuils plus courts au téléphone.
+**24/12/2026 (v0.1377)** : Achats (audit 360°, tour 19) : montant à réclamer juste dans les écarts de livraison, contrôle et seuils plus courts au téléphone.
 **24/12/2026 (v0.1410)** : Achats (audit 360°, tour 18) : livraisons sans facture dites dans la comparaison des restaurants, écarts de livraison et arrondis justes.
 **24/12/2026 (v0.1340)** : Aide, audit 360°, tour 26 : 6 guides, nouveautés 0.1290 à 0.1314 relues.
 **24/12/2026 (v0.1342)** : Rappels de sécurité (audit 360°, chantier 06, tour 23) : action de prévention annoncée à l'avance, moyen de secours jamais contrôlé rappelé.
