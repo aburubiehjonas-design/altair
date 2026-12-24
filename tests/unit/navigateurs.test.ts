@@ -1,10 +1,11 @@
+import { cesure } from "@/lib/format/cesure";
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Card, Input } from "@/components/ui/primitives";
-import { aRefermer, decalage } from "@/lib/web/volets-flottants";
+import { aRefermer, decalage, garderDansEcran } from "@/lib/web/volets-flottants";
 import { ModuleError } from "@/components/shell/module-error";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { MOIS, anneesProposees, moisChoisi } from "@/lib/format/mois-saisi";
@@ -175,10 +176,32 @@ describe("volets ouverts au téléphone", () => {
     expect(de("ui/hint.tsx")).toMatch(/ref=\{placerVolet\}\s+role="tooltip"/);
     expect(de("shell/account-menu.tsx")).toMatch(/ref=\{placerVolet\}\s+role="menu"/);
   });
+  it("un volet ramené dans l'écran l'est par une marge : la page ne garde pas sa largeur d'avant", () => {
+    const style: Record<string, string> = {};
+    const volet = (droite: boolean) =>
+      ({
+        style,
+        getBoundingClientRect() {
+          const m = parseFloat((droite ? style.marginRight : style.marginLeft) || "0") * (droite ? -1 : 1);
+          return { left: 134 + m, right: 390 + m };
+        },
+      }) as unknown as HTMLElement;
+    vi.stubGlobal("document", { documentElement: { clientWidth: 320 } });
+    vi.stubGlobal("getComputedStyle", () => ({ zoom: "1" }));
+    garderDansEcran(volet(false));
+    expect(style).toMatchObject({ transition: "none", marginLeft: "-78px", marginRight: "" });
+    garderDansEcran(volet(true));
+    expect(style).toMatchObject({ marginLeft: "", marginRight: "78px" });
+    vi.unstubAllGlobals();
+  });
   it("le panneau des chiffres du planning laisse voir la grille et reste au-dessus des onglets", () => {
     const code = de("planning/stats-dock.tsx");
-    expect(code).toMatch(/sticky bottom-\[var\(--tabbar-h,0px\)\][^"]*max-h-\[60dvh\]/);
+    expect(code).toMatch(
+      /sticky \[@media\(max-height:640px\)\]:static bottom-\[var\(--tabbar-h,0px\)\][^"]*max-h-\[60dvh\]/,
+    );
     expect(code).toContain('ref={body} className="min-h-0 overflow-auto"');
+    // Écran bas : il s'ouvre sous la grille, l'écran y descend.
+    expect(code).toContain("if (!open) montrer();");
   });
 });
 
@@ -196,4 +219,31 @@ it("écran bas (téléphone couché, zoom de l'ordinateur) : filtres du catalogu
     expect(colles?.length, fin).toBeGreaterThan(0);
     for (const c of colles!) expect(c).toContain("[@media(max-height:640px)]:static");
   }
+});
+
+describe("petit téléphone (320 px) : aucun mot coupé net, aucune colonne écrasée", () => {
+  const de = (fin: string) => tsx.find(({ f }) => f.endsWith(fin))!.code;
+  it("le prix d'une offre passe sous le fournisseur au lieu d'écrire son nom une lettre par ligne", () => {
+    expect(de("[id]/product-offers.tsx")).toMatch(
+      /flex-1 basis-40">\s+<p className="font-semibold">\{r\.offer\.supplier/,
+    );
+  });
+  it("les étiquettes passent à la ligne, le nom garde sa place", () => {
+    expect(de("administratif/controles/page.tsx")).toContain("flex-1 basis-40");
+    expect(de("administratif/postes/page.tsx")).toContain("flex-1 basis-40");
+    expect(de("banque/releves/page.tsx").match(/flex-1 basis-20/g)).toHaveLength(3);
+    for (const f of ["clients/nouvelle/page.tsx", "factures/deposer/page.tsx"])
+      expect(de(f)).toMatch(/h-10 shrink-0[^>]*>\s*Changer/);
+  });
+  it("« D'où vient ce chiffre ? » s'écrit sur une colonne dans une carte étroite, mots coupés avec un trait d'union", () => {
+    expect(de("finance/figure.tsx")).toMatch(
+      /<dl\s+className="mt-2 grid grid-cols-1 [^"]*@min-\[15rem\]:grid-cols-[^"]*"\s+style=\{\{ hyphens: "auto"/,
+    );
+  });
+  it("les mots longs se coupent avec un trait d'union, et le texte reste le même", () => {
+    expect(cesure("Très satisfaisant")).toBe("Très satis\u00adfaisant");
+    expect(cesure("septembre")).toBe("sep\u00adtembre");
+    expect(cesure("À corriger d'urgence")).toBe("À corriger d'ur\u00adgence");
+    expect(cesure("À améliorer")).toBe("À améliorer");
+  });
 });

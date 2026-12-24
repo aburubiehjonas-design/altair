@@ -348,7 +348,7 @@ export function PacksHome({
                       href={main.href}
                       data-pack={p.code}
                       style={toneStyle(p.code)}
-                      className="flex min-h-14 items-center gap-2.5 rounded-xl border border-border bg-surface px-3 py-2.5 text-meta font-semibold text-fg hover:border-[var(--tone)]"
+                      className="flex min-h-14 items-center gap-1.5 rounded-xl border border-border bg-surface px-2 py-2.5 sm:gap-2.5 sm:px-3 text-meta font-semibold text-fg hover:border-[var(--tone)]"
                     >
                       {body}
                     </Link>
