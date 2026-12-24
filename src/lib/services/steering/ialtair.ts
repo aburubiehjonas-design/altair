@@ -28,9 +28,13 @@ import {
 import { achatDemande, chezQui, produitDeSuite, stockDemande } from "@/lib/ialtair/filtres";
 import { peutDemander } from "@/lib/ialtair/droits";
 import {
+  demandeDlc,
   demandeEcheancesRh,
   demandeEffectif,
+  demandeCoutRecette,
+  demandeFactures,
   demandeHeures,
+  demandeHeuresSup,
   demandePertes,
   demandeRepos,
   demandeSoldeConges,
@@ -79,7 +83,12 @@ const REPONSEURS: Partial<Record<IntentionId, (d: DemandeVue) => Promise<Bloc | 
   meilleures_ventes: finance.meilleuresVentes,
   tva: finance.tva,
   paiements: finance.paiements,
-  personnel: (d) => (demandeHeures(d.texte) ? presence.heuresTravail(d) : finance.personnel(d)),
+  personnel: (d) =>
+    demandeHeuresSup(d.texte, d.periode !== null)
+      ? presence.heuresSup(d)
+      : demandeHeures(d.texte)
+        ? presence.heuresTravail(d)
+        : finance.personnel(d),
   matiere: finance.matiere,
   prime_cost: finance.primeCost,
   marge: finance.marge,
@@ -90,16 +99,21 @@ const REPONSEURS: Partial<Record<IntentionId, (d: DemandeVue) => Promise<Bloc | 
   prevision_ca: finance.prevision,
   objectif: finance.objectif,
   seuil: finance.seuil,
-  achats: terrain.achats,
+  achats: (d) => (demandeFactures(d.texte) ? achats.factures(d) : terrain.achats(d)),
   hausses: terrain.hausses,
   prix_produit: terrain.prixProduit,
   livraisons: terrain.livraisons,
   avoirs: terrain.avoirs,
-  stock: (d) => (demandePertes(d.texte) ? achats.pertes(d) : terrain.stock(d)),
+  stock: (d) =>
+    demandePertes(d.texte) ? achats.pertes(d) : demandeDlc(d.texte) ? achats.datesLimites(d) : terrain.stock(d),
   allergenes: achats.allergenes,
-  plats: terrain.plats,
-  equipe_jour: (d) =>
-    demandeRepos(d.texte) ? presence.repos(d) : demandeEffectif(d.texte) ? rh.effectif(d) : terrain.equipeJour(d),
+  plats: (d) => (demandeCoutRecette(d.texte) ? achats.coutRecette(d) : terrain.plats(d)),
+  equipe_jour: async (d) =>
+    demandeRepos(d.texte)
+      ? presence.repos(d)
+      : demandeEffectif(d.texte)
+        ? rh.effectif(d)
+        : ((await presence.horairesDe(d)) ?? terrain.equipeJour(d)),
   absences: (d) =>
     demandeRepos(d.texte) ? presence.repos(d) : demandeSoldeConges(d.texte) ? rh.soldeConges(d) : terrain.absences(d),
   retards: presence.retards,
@@ -110,7 +124,7 @@ const REPONSEURS: Partial<Record<IntentionId, (d: DemandeVue) => Promise<Bloc | 
   documents: async (d) => {
     const equipe = demandeEcheancesRh(d.texte) ? await rh.echeancesRh(d) : null;
     // Un titre de séjour n'est que dans les fiches de l'équipe ; un contrat peut aussi être un bail ou une assurance.
-    if (equipe && !/contrats?/.test(d.texte)) return equipe;
+    if (equipe && (!/contrats?/.test(d.texte) || /sign/.test(d.texte))) return equipe;
     const papiers = await terrain.documents(equipe ? { ...d, texte: `${d.texte} echeance` } : d);
     return equipe ? [equipe, papiers] : papiers;
   },
@@ -451,7 +465,10 @@ export async function repondre(
       ],
       [],
     );
-  const regle = demandeRepos(l.texte) ? null : regleDuTravail(l.texte, l.devine ? 0 : l.intentions.length);
+  const regle =
+    demandeRepos(l.texte) || demandeHeuresSup(l.texte, lirePeriode(l.texte, today) !== null)
+      ? null
+      : regleDuTravail(l.texte, l.devine ? 0 : l.intentions.length);
   if (regle) {
     const b = blocDefinition(regle, vue.view);
     // « Les heures sup d'Alex » : la règle est donnée, mais ce n'est pas le compte de cette personne.
@@ -573,12 +590,23 @@ export async function repondre(
         : l.intentions;
   const reprend = !!avant && (l.suite || !sujets.length) && (aPeriode || !!site.id || site.tous || sujets.length > 0);
   if (!sujets.length && reprend) sujets = avant!.sujets;
+  // « Le CA de samedi et de dimanche » : une réponse pour chacune des deux périodes.
+  const paire = contre || relative || /(?<= |^)entre(?= )/.test(principal) ? null : / et (.+)$/.exec(principal);
+  const seconde =
+    paire &&
+    seulementPeriode(paire[1]!) &&
+    lirePeriode(paire[1]!, today) &&
+    lirePeriode(principal.slice(0, paire.index), today)
+      ? paire[1]!
+      : null;
   const face = contre ? lirePeriode(contre, today) : null;
   const deduite = !aPeriode && !(reprend && avant!.periode) && face ? (EN_FACE[face.nature] ?? null) : null;
   const textePeriode = relative
     ? relative
     : aPeriode
-      ? principal
+      ? seconde
+        ? principal.slice(0, paire!.index)
+        : principal
       : reprend && avant!.periode
         ? avant!.periode
         : deduite;
@@ -632,72 +660,82 @@ export async function repondre(
     return passee ?? (lue && deduite ? { ...lue, parDefaut: true } : lue);
   };
   const blocs = await Promise.all(
-    sujets.map(async (id): Promise<Bloc[]> => {
-      const i = INTENTION[id];
-      // Les heures se lisent avec le droit de l'équipe ; leur coût demande celui des salaires.
-      const permis = sujetPermis(
-        ctx,
-        vue.view,
-        id === "personnel" && demandeHeures(garde ? `${l.texte} ${garde}` : l.texte) ? "absences" : id,
-      );
-      if (permis === "module")
-        return [
-          bloc({
-            sujet: "module",
-            titre: i.label,
-            texte: "Ce module n'est pas ouvert dans votre ALTAIR : je n'ai pas ces données.",
-          }),
-        ];
-      if (permis === "droit")
-        return [
-          bloc({
-            sujet: "refus",
-            titre: i.label,
-            texte: "Votre compte n'a pas accès à ces données. Demandez l'accès au propriétaire du compte ALTAIR.",
-          }),
-        ];
-      if (!sites.length && id !== "a_faire")
-        return [
-          bloc({ sujet: "erreur", titre: i.label, texte: "Aucun établissement n'est encore créé dans votre compte." }),
-        ];
-      const periode = lire(textePeriode, id);
-      try {
-        return await repondreSujet(id, {
+    sujets
+      .flatMap((id) => (seconde ? [textePeriode, seconde] : [textePeriode]).map((t) => [id, t] as const))
+      .map(async ([id, ecritPeriode]): Promise<Bloc[]> => {
+        const i = INTENTION[id];
+        // Les heures se lisent avec le droit de l'équipe ; leur coût demande celui des salaires.
+        const permis = sujetPermis(
           ctx,
-          sites,
-          ids: sites.map((s) => s.id),
-          total: tousSites.length,
-          today,
-          now,
-          texte: dansDocuments ? ecrit : garde ? `${l.texte} ${garde}` : l.texte,
-          ecrit: garde ? `${ecrit} ${garde}` : ecrit,
-          periode,
-          contre: periode ? reference(periode, contre, today) : null,
-          packs: vue.view.packs,
-          view: vue.view,
-          isDemo: vue.isDemo,
-        });
-      } catch (e) {
-        if (e instanceof PermissionDeniedError)
+          vue.view,
+          id === "personnel" &&
+            (demandeHeures(garde ? `${l.texte} ${garde}` : l.texte) ||
+              demandeHeuresSup(l.texte, lire(ecritPeriode, id) !== null))
+            ? "absences"
+            : id,
+        );
+        if (permis === "module")
+          return [
+            bloc({
+              sujet: "module",
+              titre: i.label,
+              texte: "Ce module n'est pas ouvert dans votre ALTAIR : je n'ai pas ces données.",
+            }),
+          ];
+        if (permis === "droit")
           return [
             bloc({
               sujet: "refus",
               titre: i.label,
-              texte: "Votre compte n'a pas accès à toutes les données nécessaires.",
+              texte: "Votre compte n'a pas accès à ces données. Demandez l'accès au propriétaire du compte ALTAIR.",
             }),
           ];
-        if (e instanceof DomainError) return [bloc({ sujet: "erreur", titre: i.label, texte: e.message })];
-        console.error("[ialtair]", id, e);
-        return [
-          bloc({
-            sujet: "erreur",
-            titre: i.label,
-            texte: "Le calcul n'a pas abouti. Je ne donne pas de chiffre incertain : réessayez dans un instant.",
-            liens: i.page ? [{ href: i.page, label: "Ouvrir la page" }] : [],
-          }),
-        ];
-      }
-    }),
+        if (!sites.length && id !== "a_faire")
+          return [
+            bloc({
+              sujet: "erreur",
+              titre: i.label,
+              texte: "Aucun établissement n'est encore créé dans votre compte.",
+            }),
+          ];
+        const periode = lire(ecritPeriode, id);
+        try {
+          return await repondreSujet(id, {
+            ctx,
+            sites,
+            ids: sites.map((s) => s.id),
+            total: tousSites.length,
+            today,
+            now,
+            texte: dansDocuments ? ecrit : garde ? `${l.texte} ${garde}` : l.texte,
+            ecrit: garde ? `${ecrit} ${garde}` : ecrit,
+            periode,
+            contre: periode ? reference(periode, contre, today) : null,
+            packs: vue.view.packs,
+            view: vue.view,
+            isDemo: vue.isDemo,
+          });
+        } catch (e) {
+          if (e instanceof PermissionDeniedError)
+            return [
+              bloc({
+                sujet: "refus",
+                titre: i.label,
+                texte: "Votre compte n'a pas accès à toutes les données nécessaires.",
+              }),
+            ];
+          if (e instanceof DomainError) return [bloc({ sujet: "erreur", titre: i.label, texte: e.message })];
+          console.error("[ialtair]", id, e);
+          return [
+            bloc({
+              sujet: "erreur",
+              titre: i.label,
+              texte: "Le calcul n'a pas abouti. Je ne donne pas de chiffre incertain : réessayez dans un instant.",
+              liens: i.page ? [{ href: i.page, label: "Ouvrir la page" }] : [],
+            }),
+          ];
+        }
+      }),
   );
   const suites = uniquesTexte([
     ...(garde || relative ? [] : proches()).slice(0, l.incertain ? 2 : 1),

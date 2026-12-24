@@ -11,7 +11,7 @@ import {
   previewHaccpImport,
   searchImportedLot,
 } from "@/lib/services/haccp/haccp-import";
-import { haccpHistory } from "@/lib/services/haccp/haccp-history";
+import { haccpHistory, haccpHistoryPage } from "@/lib/services/haccp/haccp-history";
 import { haccpDailyGrid } from "@/lib/services/haccp/haccp-daily";
 import { haccpPeriodSummary } from "@/lib/services/haccp/haccp-period-summary";
 import { haccpDossier } from "@/lib/services/haccp/haccp-dossier";
@@ -133,6 +133,9 @@ describe("import de l'historique HACCP", () => {
     expect(h[0]).toMatchObject({ by: "Camille", item: "Frigo bar" });
     expect(await haccpHistory(A.ctx, [est], "temperatures", NOV, "congelateur")).toHaveLength(1);
     expect(await haccpHistory(A.ctx, [est2], "temperatures", NOV)).toHaveLength(0);
+    const p2 = await haccpHistoryPage(A.ctx, [est], "temperatures", NOV, { page: "2", size: 3 });
+    expect(p2).toMatchObject({ page: 2, pages: 2, active: 4, imported: 4 });
+    expect(p2.shown.map((r) => r.id)).toEqual([h.at(-1)!.id]);
 
     const s = await haccpPeriodSummary(A.ctx.organizationId, est, NOV);
     const by = Object.fromEntries(s.counts.map((c) => [c.label, c.total]));

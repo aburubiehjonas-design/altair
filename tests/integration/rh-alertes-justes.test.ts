@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
-import { createEmployee } from "@/lib/services/team/team";
+import { addContract, createEmployee } from "@/lib/services/team/team";
 import { createShift } from "@/lib/services/team/planning";
 import { rhWatch } from "@/lib/services/team/rh-overview";
 import { serviceDay } from "@/lib/team/clock";
@@ -66,5 +66,32 @@ describe("audit RH 21/12 · RH › À faire reprend ce qui compte", () => {
       expect(keys).toContain("heures-a-confirmer");
     // Rouge d'abord.
     expect(items[0]!.severity).toBe("rouge");
+  });
+
+  it("CDD suivi d'un CDI dès le lendemain : aucune alerte « à renouveler » (C02-044)", async () => {
+    const contrat = { position: "Commis", weeklyHours: "35", hourlyRateGross: "12,5" };
+    const fin = addDays(today, 10);
+    const cdd = async (firstName: string) =>
+      (
+        await createEmployee(A.ctx, {
+          establishmentId: est,
+          team: "Cuisine",
+          firstName,
+          birthName: "Fictif",
+          contract: {
+            ...contrat,
+            kind: "cdd",
+            startDate: addDays(today, -60),
+            endDate: fin,
+            cddReason: "accroissement",
+          },
+        })
+      ).id;
+    const seul = await cdd("Alix"),
+      suivi = await cdd("Noa");
+    await addContract(A.ctx, suivi, { ...contrat, kind: "cdi", startDate: addDays(fin, 1) });
+    const keys = (await rhWatch(A.ctx, est, today)).items.map((i) => i.key);
+    expect(keys).toContain(`cdd-${seul}`);
+    expect(keys).not.toContain(`cdd-${suivi}`);
   });
 });

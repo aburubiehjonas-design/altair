@@ -28,7 +28,7 @@ import {
   tableClass,
 } from "@/components/ui/primitives";
 import { cn } from "@/components/ui/cn";
-import { addAdjustmentAction, deleteAdjustmentAction } from "../actions";
+import { addAdjustmentAction, adoptPayslipBalanceAction, deleteAdjustmentAction } from "../actions";
 import { pluriel } from "@/lib/format/pluriel";
 
 export const metadata: Metadata = { title: "Détail des congés" };
@@ -36,6 +36,15 @@ const fr = (d: string) => d.split("-").reverse().join("/");
 const MONTHS = ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."];
 const monthLabel = (m: string) => `${MONTHS[Number(m.slice(5, 7)) - 1]} ${m.slice(0, 4)}`;
 const partLabel = (p: string) => (p === "matin" ? " (matin)" : p === "apres_midi" ? " (après-midi)" : "");
+
+/** Les douze derniers mois terminés, le plus récent d'abord. */
+function payslipMonths(today: string): string[] {
+  const index = Number(today.slice(0, 4)) * 12 + Number(today.slice(5, 7)) - 1;
+  return Array.from({ length: 12 }, (_, i) => {
+    const m = index - 1 - i;
+    return `${Math.floor(m / 12)}-${String((m % 12) + 1).padStart(2, "0")}`;
+  });
+}
 
 function Stat({ label, v, hint }: { label: string; v: string; hint?: string }) {
   return (
@@ -110,6 +119,24 @@ export default async function LeaveDetailPage({ params }: { params: Promise<{ id
             <Alert tone="danger" title="Solde négatif">
               Plus de jours pris que de jours acquis : à régulariser avec le cabinet de paie (congés par anticipation ou
               retenue).
+            </Alert>
+          )}
+
+          {cp.toConfirm && (
+            <Alert tone="warning" title="Solde N-1 à confirmer">
+              {fmtDays(cp.balancePrev)} de reliquat, soit plus d&apos;une année de droits : les congés pris avant
+              l&apos;arrivée dans ALTAIR manquent sans doute.{" "}
+              {canManage && (
+                <a href="#solde-bulletin" className="font-semibold underline">
+                  Reprendre les soldes du dernier bulletin
+                </a>
+              )}
+            </Alert>
+          )}
+          {cp.settledOn && (
+            <Alert tone="info" title="Compteurs repartis de zéro à la réembauche">
+              Le contrat précédent s&apos;est terminé le {fr(cp.settledOn)} : ses congés non pris sont en principe payés
+              avec le solde de tout compte. S&apos;ils ont été conservés, ajoutez-les plus bas comme reprise.
             </Alert>
           )}
 
@@ -308,6 +335,40 @@ export default async function LeaveDetailPage({ params }: { params: Promise<{ id
               </li>
             ))}
           </ul>
+        )}
+        {canManage && cp.eligible && (
+          <div id="solde-bulletin" className="mb-5 scroll-mt-24 rounded-xl border border-border bg-surface-2/60 p-4">
+            <h3 className="text-sm font-semibold text-fg">Reprendre les soldes d&apos;un bulletin de paie</h3>
+            <p className="mb-3 mt-1 text-xs text-muted">
+              Recopiez les deux soldes de congés du bulletin, en {unit.label.toLowerCase()} : ALTAIR calcule
+              l&apos;écart.
+            </p>
+            <ActionForm
+              action={adoptPayslipBalanceAction}
+              hidden={{ employeeId: row.employee.id }}
+              submit="Reprendre ces soldes"
+              className="grid gap-3 sm:grid-cols-4 sm:items-end"
+            >
+              <div>
+                <Label htmlFor="pb-m">Mois du bulletin</Label>
+                <Select id="pb-m" name="month">
+                  {payslipMonths(today).map((m) => (
+                    <option key={m} value={m}>
+                      {monthLabel(m)}
+                    </option>
+                  ))}
+                </Select>
+              </div>
+              <div>
+                <Label htmlFor="pb-p">Solde N-1 (jours)</Label>
+                <Input id="pb-p" name="balancePrev" inputMode="decimal" placeholder="12,5" required />
+              </div>
+              <div>
+                <Label htmlFor="pb-c">Solde N (jours)</Label>
+                <Input id="pb-c" name="balanceCur" inputMode="decimal" placeholder="10" required />
+              </div>
+            </ActionForm>
+          </div>
         )}
         {canManage ? (
           <ActionForm

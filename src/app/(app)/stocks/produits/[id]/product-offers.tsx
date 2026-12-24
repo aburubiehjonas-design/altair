@@ -86,7 +86,7 @@ export function ProductOffers({
                   logo={logos.get(o.supplierId) ?? null}
                   size="sm"
                 />
-                <div className="min-w-0 flex-1">
+                <div className="min-w-0 flex-1 basis-40">
                   <p className="font-semibold">{r.offer.supplierName}</p>
                   <p className="text-xs text-muted">
                     {[o.supplierRef ? `Réf. ${o.supplierRef}` : null, o.label, o.packLabel]
@@ -94,7 +94,7 @@ export function ProductOffers({
                       .join(" · ") || "Sans référence"}
                   </p>
                 </div>
-                <div className="text-right">
+                <div className="ml-auto text-right">
                   <p className="num font-semibold">
                     {r.normalized ? `${formatUnitPrice(r.normalized)} ${per}` : "Donnée manquante"}
                   </p>

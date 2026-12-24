@@ -2,6 +2,7 @@
 import { apeExample } from "@/lib/structure/naf";
 import { useActionState } from "react";
 import { updateEmployerAction, type ActionState } from "./actions";
+import { SharedCompanyNote } from "@/components/team/shared-company-note";
 import { Alert, Button, Input, Label } from "@/components/ui/primitives";
 import { CHAMPS_LUS, champsLus } from "@/lib/web/saisie-fusion";
 import { sansCoupure } from "@/lib/web/coupure-reseau";
@@ -61,15 +62,21 @@ const FIELD_NAMES = [
   ...ORGANISMES,
 ] as const satisfies readonly (keyof V)[];
 
+/** Champs de l'établissement ; tous les autres appartiennent à la société. */
+const OWN_FIELDS = new Set<keyof V>(["siret", "apeCode", "addressLine", "postalCode", "city"]);
+
 /** `compact` (v0.286, Administration › établissement) : SIRET, APE et adresse sont dans la fiche de l'établissement juste au-dessus. */
 export function EmployerForm({
   establishmentId,
   values,
   compact = false,
+  locked = false,
 }: {
   establishmentId: string;
   values: V;
   compact?: boolean;
+  /** Mentions de la société en lecture seule : la personne ne gère pas tous ses établissements (C13-022). */
+  locked?: boolean;
 }) {
   const [s, a, p] = useActionState<ActionState, FormData>(sansCoupure(updateEmployerAction), {
     status: "idle",
@@ -77,12 +84,21 @@ export function EmployerForm({
     fieldErrors: {},
   });
   const aSubmit = useKeptSubmit(s, a);
+  // Lecture seule : les valeurs partent quand même avec le formulaire, pour que l'adresse s'enregistre sans rien effacer.
+  const fixed = (k: keyof V) => locked && !OWN_FIELDS.has(k);
   const f = (k: keyof V, label: string, props: Record<string, unknown> = {}, required = false) => (
     <div>
       <Label htmlFor={`em-${k}`} required={required}>
         {label}
       </Label>
-      <Input id={`em-${k}`} name={k} defaultValue={values[k] ?? ""} aria-invalid={!!s.fieldErrors[k]} {...props} />
+      <Input
+        id={`em-${k}`}
+        name={k}
+        defaultValue={values[k] ?? ""}
+        aria-invalid={!!s.fieldErrors[k]}
+        {...props}
+        {...(fixed(k) ? { readOnly: true, className: "bg-surface-2" } : {})}
+      />
       {s.fieldErrors[k] && <p className="mt-1 text-xs text-danger">{s.fieldErrors[k]}</p>}
     </div>
   );
@@ -97,6 +113,13 @@ export function EmployerForm({
         value={champsLus(Object.fromEntries(FIELD_NAMES.map((k) => [k, values[k]])))}
       />
       {compact && <input type="hidden" name="keepEstablishment" value="1" />}
+      {locked && (
+        <>
+          <SharedCompanyNote />
+          <input type="hidden" name="representativeCivility" value={values.representativeCivility ?? ""} />
+          <input type="hidden" name="videoSurveillance" value={values.videoSurveillance ?? ""} />
+        </>
+      )}
       <fieldset className="grid gap-4 border-0 p-0 sm:grid-cols-2">
         <legend className="float-left col-span-full w-full border-b border-border px-0 pb-2.5 text-body font-semibold text-fg">
           Signataire des documents
@@ -106,6 +129,7 @@ export function EmployerForm({
           <select
             id="em-representativeCivility"
             name="representativeCivility"
+            disabled={locked}
             defaultValue={values.representativeCivility ?? ""}
             className="h-10 w-full rounded-btn border border-border px-3 text-sm text-fg"
           >
@@ -128,13 +152,17 @@ export function EmployerForm({
             <SiretAutofill
               inputId="em-siret"
               fill={{
-                representativeName: "em-representativeName",
-                representativeTitle: "em-representativeTitle",
+                ...(locked
+                  ? {}
+                  : {
+                      representativeName: "em-representativeName",
+                      representativeTitle: "em-representativeTitle",
+                      urssaf: "em-urssaf",
+                    }),
                 apeCode: "em-apeCode",
                 addressLine: "em-addressLine",
                 postalCode: "em-postalCode",
                 city: "em-city",
-                urssaf: "em-urssaf",
               }}
             />
           </div>
@@ -187,6 +215,7 @@ export function EmployerForm({
             <select
               id="em-videoSurveillance"
               name="videoSurveillance"
+              disabled={locked}
               defaultValue={values.videoSurveillance ?? ""}
               className="h-10 w-full rounded-btn border border-border px-3 text-sm text-fg"
             >
@@ -203,9 +232,11 @@ export function EmployerForm({
           </div>
         </fieldset>
       </PhoneFold>
-      <Button type="submit" size="sm" disabled={p}>
-        {p ? "Enregistrement…" : "Enregistrer"}
-      </Button>
+      {!(locked && compact) && (
+        <Button type="submit" size="sm" disabled={p}>
+          {p ? "Enregistrement…" : "Enregistrer"}
+        </Button>
+      )}
       <div aria-live="polite">
         {s.message && <Alert tone={s.status === "success" ? "success" : "danger"} title={s.message} />}
       </div>

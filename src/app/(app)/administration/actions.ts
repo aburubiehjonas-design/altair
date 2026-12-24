@@ -15,6 +15,7 @@ import {
   sameSiretName,
 } from "@/lib/services/account/structure";
 import { parseIdccChoice } from "@/lib/structure/identifiers";
+import { SharedSettingError } from "@/lib/services/core/scope";
 import { DomainError } from "@/lib/errors";
 import { logged } from "@/lib/fallback";
 import { asForm } from "@/lib/web/action-args";
@@ -27,6 +28,7 @@ async function run<T>(fn: () => Promise<T>, ok: string | ((r: T) => string)): Pr
     revalidatePath("/", "layout");
     return { status: "success", message: typeof ok === "string" ? ok : ok(r) };
   } catch (e) {
+    if (e instanceof SharedSettingError) return { status: "error", message: e.message };
     if (e instanceof PermissionDeniedError)
       return { status: "error", message: "Vous n'avez pas le droit de faire cette modification." };
     if (e instanceof ZodError) return { status: "error", message: e.issues.map((i) => i.message).join(" · ") };
