@@ -232,7 +232,7 @@ describe("images du document", () => {
   it("image d'un bloc : remplacée à sa place, ou retirée du fichier quand plus rien ne la montre", async () => {
     const pdf = await blocks(true);
     const [red] = (await renderPage(f("a.pdf", pdf), 1)).images;
-    const green = await edit(pdf, [{ t: "image-doc", p: 1, k: 0, ...red!, i: 0 }], [await square("#0a0")]);
+    const green = await edit(pdf, [{ t: "image-doc", p: 1, ...red!, i: 0 }], [await square("#0a0")]);
     expect(await colorAt(green, ...mid(red!))).toBe("vert");
     expect(await colorAt(green, ...mid(red!), 2)).toBe("rouge");
     const off = { t: "image-doc", k: 0, x: 0, y: 0, w: 0.1, h: 0.1, d: true };

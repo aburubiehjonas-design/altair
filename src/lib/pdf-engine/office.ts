@@ -82,7 +82,7 @@ export function officeRefusal(name: string, b: Uint8Array): string {
   if (isOle(b) && has(b, "EncryptedPackage"))
     return `${name} est protégé par un mot de passe : retirez-le dans Word, Excel ou PowerPoint, puis renvoyez le fichier.`;
   if (real === "zip" && /^(doc|xls|ppt)[xm]$|^od[tsp]$/.test(extOf(name)))
-    return `${name} est abîmé ou incomplet : ouvrez-le et enregistrez-le à nouveau, ou renvoyez l'original.`;
+    return `${name} est abîmé, incomplet, ou n'est pas un vrai document Office : ouvrez-le et enregistrez-le à nouveau.`;
   return `${name} : format non reconnu d'après son contenu (Word, Excel, PowerPoint, OpenDocument, RTF, texte ou CSV).`;
 }
 

@@ -48,7 +48,7 @@ describe("refus expliqués", () => {
   it("dit pourquoi et quoi faire", () => {
     expect(officeRefusal("a.docx", ole("EncryptedPackage"))).toMatch(/mot de passe/);
     expect(detectOffice("a.xls", ole("EncryptedPackage"))).toBeNull();
-    expect(officeRefusal("a.docx", new Uint8Array([0x50, 0x4b, 3, 4, 0, 0, 0, 0, 0]))).toMatch(/abîmé ou incomplet/);
+    expect(officeRefusal("a.docx", new Uint8Array([0x50, 0x4b, 3, 4, 0, 0, 0, 0, 0]))).toMatch(/abîmé, incomplet/);
     expect(officeRefusal("a.txt", new Uint8Array())).toMatch(/vide/);
     expect(officeRefusal("a.pdf", ansi("%PDF-1.7\n"))).toMatch(/déjà un PDF/);
     expect(officeRefusal("a.png", new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))).toMatch(/image/);

@@ -581,10 +581,11 @@ function rewrite(
       ...e,
       text: e.move ? `q ${op(e.move)} /${e.image ? addObject(x, e.image.ref) : e.name} Do Q` : "",
     }));
-  const deeper = Map.groupBy(
-    edits.filter((e) => e.path.length > level),
-    (e) => e.path[level]!.start,
-  );
+  const deeper = new Map<number, Edit[]>();
+  for (const e of edits.filter((v) => v.path.length > level)) {
+    const at = e.path[level]!.start;
+    deeper.set(at, [...(deeper.get(at) ?? []), e]);
+  }
   const blocks = [...deeper.values()].map((list) => {
     const at = list[0]!.path[level]!;
     const old = x.lookup(PDFName.of(at.name), PDFStream);
