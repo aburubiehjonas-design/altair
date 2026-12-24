@@ -441,6 +441,11 @@ export const purchaseItems = pgTable(
     /** Prix catalogue HT par unité de stock, saisi à la main ; utilisé seulement en l'absence de facture. */
     catalogPriceHt: numeric("catalog_price_ht", { precision: 19, scale: 6 }),
     catalogPriceDate: date("catalog_price_date"),
+    /**
+     * Passage « au litre » ou « au kilo » (audit 360°, C03-077) : avant cet instant, prix et comptages étaient par fût, par bouteille…
+     * Ils ne sont plus lus dans la nouvelle unité. Null = unité jamais convertie.
+     */
+    unitConvertedAt: timestamp("unit_converted_at", { withTimezone: true }),
     /** Allergènes réglementaires (codes de src/lib/recipes/allergens.ts) : contient / peut contenir des traces. */
     allergens: text("allergens")
       .array()

@@ -177,7 +177,8 @@ const errText = (e: unknown) =>
   String((e as { cause?: { constraint?: string } }).cause?.constraint ?? "");
 const dupBarcode = (e: unknown) => /purchase_items_org_barcode_uq/.test(errText(e));
 const dup = (e: unknown) => /purchase_items_org_name_unit_uq|duplicate key/.test(errText(e));
-const today = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(new Date());
+const parisDay = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(d);
+const today = () => parisDay(new Date());
 
 /** Famille ramenée à une famille déjà utilisée par le compte si elle lui ressemble (v0.259 : ni faute ni doublon). */
 export async function orgFamily(
@@ -1115,7 +1116,13 @@ export async function stockLevels(
       l = lost.get(item.id) ?? new D(0);
     const tin = transferIn.get(item.id) ?? new D(0),
       tout = transferOut.get(item.id) ?? new D(0);
-    const uncounted = !!inv && !counted.has(item.id) && stockUnknown(item.id);
+    // Compté en fûts, suivi en litres depuis : ce nombre ne vaut plus rien, le produit est à recompter (C03-077).
+    const oldUnit =
+      !!inv &&
+      !!item.unitConvertedAt &&
+      parisDay(item.unitConvertedAt) <= asOf &&
+      (inv.validatedAt ?? inv.createdAt) < item.unitConvertedAt;
+    const uncounted = oldUnit || (!!inv && !counted.has(item.id) && stockUnknown(item.id));
     const base = !inv || uncounted ? null : (counted.get(item.id) ?? new D(0));
     const quantity = base === null ? null : base.plus(p).plus(tin).minus(tout).minus(l);
     const s = settings.get(item.id);
