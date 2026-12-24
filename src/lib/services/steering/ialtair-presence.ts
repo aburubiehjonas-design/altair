@@ -530,7 +530,7 @@ export async function horairesDe(d: Demande): Promise<Bloc | null> {
 }
 
 /** Jours travaillés de chacun, comme au relevé d'heures : validé, sinon pointé, sinon prévu au planning. */
-async function joursTravailles(d: Demande, equipe: readonly Fiche[], from: string, to: string) {
+export async function joursTravailles(d: Demande, equipe: readonly Fiche[], from: string, to: string) {
   const qui = equipe.map((e) => e.id);
   const S = schema.shifts,
     E = schema.clockEvents;

@@ -64,7 +64,7 @@ const frDate = (d: string) => d.split("-").reverse().join("/");
 const pct1 = (d: D) => `${d.toDecimalPlaces(1, D.ROUND_HALF_UP).toFixed(1).replace(".", ",")} %`;
 
 /** CA HT, TTC et couverts d'une période depuis les ventes : le seul droit nécessaire est « Voir les ventes ». */
-async function ventes(d: Demande, period: Period, rangs: readonly number[] | null = null) {
+export async function ventes(d: Demande, period: Period, rangs: readonly number[] | null = null) {
   const toutes = await listSalesTotals(d.ctx, d.ids, period);
   const rows = rangs ? toutes.filter((r) => rangs.includes(rangJour(r.businessDate))) : toutes;
   const base = { period, isDemo: d.isDemo, sources: ["Ventes importées dans ALTAIR (la caisse reste la référence)"] };
@@ -1177,7 +1177,7 @@ export const seuil: Reponseur = async (d) => {
   const connu = !absent(s.breakEvenRevenue);
   // « Combien dois-je vendre par jour » : la période entière du seuil, répartie sur ses jours.
   const parJour =
-    connu && (unJour || /par jour|chaque jour|quotidien/.test(d.texte))
+    connu && (unJour || /par jour|chaque jour|quotidien|journee/.test(d.texte))
       ? Money.of(s.breakEvenRevenue.value!).div(nbJours(p.period)).round()
       : null;
   return blocChiffres("seuil", d, p, {

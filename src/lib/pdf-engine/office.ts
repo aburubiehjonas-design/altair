@@ -360,12 +360,14 @@ async function reread(
   sourceText: string,
   target: "docx" | "pptx",
   tag: string,
+  /** Texte repris dans une image : présent, mais invisible à la relecture. */
+  drawn = "",
 ) {
   const back = join(dir, `relu-${tag}`);
   await soffice(dir, ["--convert-to", "pdf", file], back);
   const backPdf = await onlyFile(back, "pdf");
   const checks: QcCheck[] = [{ label: "Fichier relu", status: "ok", detail: "Ouvert à nouveau par LibreOffice" }];
-  const backText = await pdfText(dir, backPdf);
+  const backText = `${await pdfText(dir, backPdf)}\n${drawn}`;
   const backPages = await pageCount(dir, backPdf);
   checks.push({
     label: target === "pptx" ? "Diapositives" : "Pages",
@@ -408,8 +410,14 @@ export async function pdfVersOffice(
 ): Promise<Run> {
   const p = await preparePdf(dir, 0, inputs[0]!);
   requirePdfPermission(p, "copy");
-  if (!p.info.textPages.length && !p.info.textChars.some((n) => n >= 20))
-    throw new PdfEngineError("Ce PDF est scanné (aucun texte) : passez-le d'abord dans « Rendre un scan cherchable ».");
+  const scanned = !p.info.textPages.length && !p.info.textChars.some((n) => n >= 20);
+  const refuse = () => {
+    if (scanned)
+      throw new PdfEngineError(
+        `Ce PDF est scanné (aucun texte) : ${target === "docx" ? "choisissez « Facile à modifier », qui lit le texte de l'image" : "passez-le d'abord dans « Rendre un scan cherchable »"}.`,
+      );
+  };
+  if (mode !== "modifiable") refuse();
   const sourceText = p.textPages.join("\n");
   let file = "";
   let checks: QcCheck[] = [];
@@ -417,12 +425,25 @@ export async function pdfVersOffice(
   const long = target === "docx" && p.info.pages > WORD_LAYOUT_MAX_PAGES;
   if (mode === "modifiable") {
     const word = await editableWord(dir, p, stem(p.name));
-    checks = await reread(dir, word.file, p.info.pages, sourceText, "docx", "modifiable");
+    checks = await reread(
+      dir,
+      word.file,
+      p.info.pages,
+      `${sourceText}\n${word.read}`,
+      "docx",
+      "modifiable",
+      word.drawn,
+    );
     if (!failed(checks))
       return {
         outputs: [{ name: `${stem(p.name)}.docx`, path: word.file, mime: MIME.docx, checks }],
         notes: [
-          `Paragraphes${word.tables ? `, ${pluriel(word.tables, "tableau", "tableaux")}` : ""}${word.images ? `, ${pluriel(word.images, "image")}` : ""} : tout se modifie comme dans un document Word ordinaire. Les dessins (courbes, icônes tracées) ne sont pas repris ; pour garder l'aspect exact, choisissez « Même mise en page ».`,
+          `Paragraphes${word.tables ? `, ${pluriel(word.tables, "tableau", "tableaux")}` : ""}${word.images ? `, ${pluriel(word.images, "image")}` : ""}${word.drawings ? `, ${pluriel(word.drawings, "dessin repris", "dessins repris")} en image` : ""} : tout se modifie comme dans un document Word ordinaire. Pour garder l'aspect exact, choisissez « Même mise en page ».`,
+          ...(word.scans
+            ? [
+                `${pluriel(word.scans, "page scannée lue", "pages scannées lues")} par OCR : relisez le texte et les chiffres avant de vous en servir.`,
+              ]
+            : []),
           ...(word.left
             ? [`${pluriel(word.left, "image non reprise", "images non reprises")} : le document en contient trop.`]
             : []),
@@ -430,6 +451,7 @@ export async function pdfVersOffice(
         engines: ["Poppler", "LibreOffice", "qpdf"],
       };
   }
+  refuse();
   if (mode !== "texte" && !long) {
     const out = join(dir, "office");
     // LibreOffice refuse un PDF dont l'en-tête ne commence pas au premier octet : qpdf le réécrit proprement.

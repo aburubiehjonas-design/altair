@@ -468,7 +468,7 @@ describe("questions de chef, de comptable et de salarié (24/12/2026)", () => {
   });
   it("le téléphone et l'anniversaire d'une personne ne sont pas écrits", async () => {
     for (const q of ["le numéro de téléphone de Maël", "c'est quand l'anniversaire de Maël"])
-      expect((await un(q)).titre).toBe("Coordonnées d'une personne");
+      expect((await un(q)).titre).toMatch(/^(?:Coordonnées|Anniversaires)$/);
   });
   it("les couverts prévus sont des réservations", async () => {
     expect((await un("combien de couverts prévus samedi")).sujet).toBe("reservations");

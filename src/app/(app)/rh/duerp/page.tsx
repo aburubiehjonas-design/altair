@@ -20,6 +20,7 @@ import { loadScope } from "../../scope-data";
 import {
   archiveRiskAction,
   archiveUnitAction,
+  completeAction,
   loadTemplateAction,
   publishAction,
   saveRiskAction,
@@ -28,6 +29,7 @@ import {
 import { pluriel } from "@/lib/format/pluriel";
 import { OpenedSince } from "@/components/ui/opened-since";
 import { PhoneFold } from "@/components/ui/phone-fold";
+import { LongList } from "../../administratif/long-list";
 import { RhShell, pickEstablishment } from "../rh-shell";
 
 export const metadata: Metadata = { title: "DUERP" };
@@ -166,6 +168,53 @@ function RiskFields({ k, r }: { k: string; r?: Risk }) {
   );
 }
 
+/** Actions de prévention à mener, toutes unités réunies : la plus urgente d'abord, terminée en un geste. */
+function ActionsCard({ d, manage }: { d: Duerp; manage: boolean }) {
+  const open = d.units
+    .flatMap((u) => u.risks.map((r) => ({ ...r, unit: u.name })))
+    .filter((r) => r.plannedAction && r.actionStatus !== "faite")
+    .sort((a, b) => (a.actionDue ?? "9999").localeCompare(b.actionDue ?? "9999"));
+  if (!open.length) return null;
+  return (
+    <Card className="mb-5" data-duerp-actions>
+      <CardTitle hint="De la plus urgente à la plus lointaine">Actions à mener ({open.length})</CardTitle>
+      <LongList
+        first={5}
+        rows={open.map((r) => (
+          <li
+            key={r.id}
+            className="flex flex-col gap-2 py-2.5 text-sm sm:flex-row sm:items-center sm:justify-between"
+            data-duerp-action={r.plannedAction}
+          >
+            <div className="min-w-0">
+              <p className="flex flex-wrap items-center gap-x-2 gap-y-1 font-medium">
+                <span className="min-w-0 break-words">{r.plannedAction}</span>
+                {r.late && <Badge tone="danger">En retard</Badge>}
+              </p>
+              <p className="break-words text-xs text-muted">
+                {[
+                  r.unit,
+                  r.situation,
+                  r.actionOwner,
+                  r.actionDue ? `pour le ${fr(r.actionDue)}` : "sans date",
+                  actionStatusLabel(r.actionStatus).toLowerCase(),
+                ]
+                  .filter(Boolean)
+                  .join(" · ")}
+              </p>
+            </div>
+            <div className="flex shrink-0 items-center gap-2">
+              {manage && (
+                <ActionForm action={completeAction} hidden={{ id: r.id }} submit="Terminée" buttonClass={small} />
+              )}
+            </div>
+          </li>
+        ))}
+      />
+    </Card>
+  );
+}
+
 /** DUERP (§15.4) : brouillon modifiable par unité de travail, versions publiées figées. Modèle à valider par un professionnel. */
 export default async function DuerpPage({
   searchParams,
@@ -216,6 +265,8 @@ export default async function DuerpPage({
           </Card>
         ))}
       </div>
+
+      <ActionsCard d={d} manage={manage} />
 
       {!d.units.length && (
         <Card className="mb-5">
