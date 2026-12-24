@@ -1,5 +1,6 @@
 import { D, formatEUR, Money } from "@/lib/finance";
 import { DAY_LABELS, fmtHours, shortDate } from "@/lib/team/planning";
+import { MotsDuTableau } from "@/components/help/mots-du-tableau";
 import { Card, CardTitle } from "@/components/ui/primitives";
 import { BudgetForm, ValidateDayButton } from "./editors";
 import { pluriel } from "@/lib/format/pluriel";
@@ -123,6 +124,16 @@ export function HoursView({ v }: { v: PlanningView }) {
             })}
           </tbody>
         </table>
+        <MotsDuTableau
+          mots={{
+            Planifié: "Les heures prévues au planning.",
+            Réel: "Les heures vraiment faites, une fois les shifts validés.",
+            "Coût brut": "Les heures multipliées par le salaire horaire, sans les cotisations ni les primes.",
+            "€ / h":
+              "Les ventes hors taxes pour une heure travaillée. À comparer d'un jour à l'autre.",
+            "% du CA": "Sur 100 € vendus hors taxes, combien paient le salaire brut de l'équipe.",
+          }}
+        />
       </Card>
       <Card className="overflow-x-auto" tabIndex={0} role="region" aria-label="Par salarié (défilement horizontal)">
         <CardTitle>Par salarié</CardTitle>

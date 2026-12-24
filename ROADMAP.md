@@ -1,5 +1,7 @@
 # Feuille de route
 
+**24/12/2026 (v0.1297)** : Aide, audit 360°, tour 21 : « Comprendre ce tableau » sous 17 tableaux.
+
 **24/12/2026 (v0.1296)** : Aide, audit 360°, tour 20 : 11 guides sur les nouveautés récentes.
 
 **24/12/2026 (v0.1291)** : Aide, audit 360°, tour 19 : cases difficiles des fiches expliquées.

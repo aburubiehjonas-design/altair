@@ -1,3 +1,4 @@
+import { MotsDuTableau } from "@/components/help/mots-du-tableau";
 import { PhoneTable } from "@/components/ui/phone-table";
 import Link from "next/link";
 import { evolutionText } from "@/lib/finance/compare";
@@ -475,6 +476,17 @@ export default async function ProfitPage({
                     </tbody>
                   </PhoneTable>
                 </div>
+                <MotsDuTableau
+                  mots={{
+                    Marchandises: "Ce que coûtent les produits consommés ou achetés sur la période.",
+                    "Masse salariale": "Ce que coûte votre équipe, avec les cotisations payées par l'entreprise.",
+                    "Autres charges": "Le loyer, l'énergie, les assurances et les autres frais, comptés jour par jour.",
+                    "Avant impôt": "Ce qu'il reste des ventes une fois tous ces coûts retirés.",
+                    "Impôt estimé":
+                      "L'impôt sur les bénéfices, calculé avec votre taux. Aucun impôt quand il n'y a pas de bénéfice.",
+                    "Marge nette": "Sur 100 € vendus hors taxes, ce qu'il vous reste après impôt.",
+                  }}
+                />
               </PhoneFold>
             </Card>
           )}
@@ -556,6 +568,15 @@ export default async function ProfitPage({
                       </tbody>
                     </PhoneTable>
                   </div>
+                  <MotsDuTableau
+                    mots={{
+                      "Coût matière": "Le prix des ingrédients des plats vendus, d'après vos fiches techniques.",
+                      "Marge matière": "Les ventes du plat moins ses ingrédients.",
+                      "Part des charges":
+                        "La part des salaires et des autres charges que ce plat doit payer, selon son poids dans les ventes.",
+                      "Avant impôt": "Ce que le plat laisse une fois les ingrédients et sa part des charges payés.",
+                    }}
+                  />
                   {dishes.uncosted && (
                     <p className="mt-2 text-xs text-muted" data-dishes-uncosted>
                       {pluriel(dishes.uncosted.count, "plat")} sans coût matière connu :{" "}

@@ -1,3 +1,4 @@
+import { MotsDuTableau } from "@/components/help/mots-du-tableau";
 import { PHONE_CARDS } from "@/components/ui/phone-cards";
 import { unitCount } from "@/lib/format/quantite";
 import type { Metadata } from "next";
@@ -278,6 +279,18 @@ export default async function GapPage({
                 ))}
               </tbody>
             </table>
+            <MotsDuTableau
+              mots={{
+                Réel: "Ce qui est vraiment sorti du stock : stock initial + entrées − stock final.",
+                Pertes: "Ce que vous avez déclaré jeté, cassé ou perdu.",
+                Théorique: "Ce que vos ventes auraient dû consommer, d'après vos fiches techniques.",
+                "Écart inexpliqué":
+                  "Ce qui est sorti du stock sans vente ni perte déclarée. Au-dessus de 0 : portions trop généreuses, oubli, vol ou ventes pas encore importées.",
+                "Écart valorisé": "Le même écart, en euros.",
+                Rotation:
+                  "Combien de fois le stock s'est renouvelé sur la période. Entre parenthèses, le nombre de jours que dure votre stock.",
+              }}
+            />
             <Pager
               className="mt-4"
               page={page}

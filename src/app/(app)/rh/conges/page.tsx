@@ -7,6 +7,7 @@ import { cpMonthly } from "@/lib/services/team/rh-overview";
 import { cpMonthChoices, frDate, monthShort } from "@/lib/team/rh";
 import { fmtDays, isNegative } from "@/lib/team/leave";
 import { todayParis } from "@/lib/web/scope";
+import { MotsDuTableau } from "@/components/help/mots-du-tableau";
 import { Card, EmptyState, tableClass } from "@/components/ui/primitives";
 import { cn } from "@/components/ui/cn";
 import { loadScope } from "../../scope-data";
@@ -114,6 +115,13 @@ export default async function RhLeavePage({
                 ))}
               </tbody>
             </table>
+            <MotsDuTableau
+              mots={{
+                "Solde N-1": "Les jours qui restent de l'année de congés précédente. Ils sont utilisés en premier.",
+                "Posés à venir": "Les congés déjà inscrits au planning après aujourd'hui.",
+                "Solde total": "Tout ce qu'il reste à prendre, une fois les congés déjà posés retirés.",
+              }}
+            />
           </div>
         )}
       </Card>
