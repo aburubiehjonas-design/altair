@@ -13,7 +13,7 @@
  */
 import { pluriel } from "@/lib/format/pluriel";
 import { mapLimit } from "@/lib/db/concurrency";
-import { and, desc, eq, inArray, isNull } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull, notExists, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import type { PendingPriceLine } from "@/lib/db/schema/achats";
 import { withTenant, withoutTenant } from "@/lib/db/tenant";
@@ -55,7 +55,14 @@ export interface InboxMessage {
   recipients: string[];
   attachments: { fileName: string; mime: string; size: number; content: Uint8Array }[];
 }
-export type InboxFetcher = (box: { user: string; pass: string }, since: Date) => Promise<InboxMessage[]>;
+/** E-mail vu par ses seuls en-têtes, avant tout téléchargement. */
+export type InboxHeader = { messageId: string; tokens: string[] };
+/** `aLire` répond, dans l'ordre reçu, si chaque e-mail mérite d'être téléchargé. */
+export type InboxFetcher = (
+  box: { user: string; pass: string },
+  since: Date,
+  aLire: (list: InboxHeader[]) => Promise<boolean[]>,
+) => Promise<InboxMessage[]>;
 
 type Inbox = typeof schema.priceListInboxes.$inferSelect;
 
@@ -417,6 +424,41 @@ async function applyInOrg(
   });
 }
 
+/** E-mails enregistrés au plus par adresse et par 24 heures : l'adresse est donnée à des tiers, chaque pièce reste en base. */
+export const INBOX_MAILS_PER_DAY = 40;
+/** Texte d'un en-tête : la base refuse le caractère nul, l'e-mail serait alors relu à chaque passage. */
+const headerText = (s: string, max: number) => s.replaceAll("\0", "").slice(0, max);
+const storedId = (messageId: string) => headerText(messageId, 500);
+
+/** Adresses actives, parmi ces jetons, qui n'ont pas encore cet e-mail et n'ont pas atteint leur plafond du jour. */
+async function inboxesFor(messageId: string, tokens: string[], now: Date, dbx: DB) {
+  if (!tokens.length) return [];
+  const I = schema.priceListInboxes,
+    M = schema.priceListMails;
+  return dbx
+    .select()
+    .from(I)
+    .where(
+      and(
+        inArray(I.token, tokens),
+        isNull(I.disabledAt),
+        notExists(
+          dbx
+            .select({ x: sql`1` })
+            .from(M)
+            .where(and(eq(M.inboxId, I.id), eq(M.messageId, storedId(messageId)))),
+        ),
+        sql`(SELECT count(*) FROM ${M} WHERE ${M.inboxId} = ${I.id} AND ${M.createdAt} > ${new Date(now.getTime() - 86_400_000)}) < ${INBOX_MAILS_PER_DAY}`,
+      ),
+    );
+}
+
+/** Tri avant téléchargement : un e-mail déjà traité, ou d'une adresse inondée, ne coûte plus que ses en-têtes. */
+export const mailsToRead = (list: InboxHeader[], now = new Date(), dbx: DB = defaultDb): Promise<boolean[]> =>
+  withoutTenant(() =>
+    mapLimit(dbx, list, 1, async (m) => (await inboxesFor(m.messageId, m.tokens, now, dbx)).length > 0),
+  );
+
 /**
  * Traite un e-mail reçu sur une adresse de mercuriales. Idempotent : un e-mail déjà enregistré pour cette adresse est ignoré.
  * Renvoie null si aucune adresse active ne correspond, sinon le nombre de comptes mis à jour.
@@ -426,27 +468,18 @@ export async function processPriceListMail(msg: InboxMessage, now = new Date(), 
     // Sans isolation (ADR-180) : l'adresse d'un groupe alimente des établissements de plusieurs comptes clients.
     const tokens = tokensFromRecipients(msg.recipients);
     if (!tokens.length) return null;
-    const inboxes = await dbx
-      .select()
-      .from(schema.priceListInboxes)
-      .where(and(inArray(schema.priceListInboxes.token, tokens), isNull(schema.priceListInboxes.disabledAt)));
+    const inboxes = await inboxesFor(msg.messageId, tokens, now, dbx);
     let accounts = 0;
     for (const inbox of inboxes) {
-      const [dup] = await dbx
-        .select({ id: schema.priceListMails.id })
-        .from(schema.priceListMails)
-        .where(and(eq(schema.priceListMails.inboxId, inbox.id), eq(schema.priceListMails.messageId, msg.messageId)))
-        .limit(1);
-      if (dup) continue;
       const att = pickPriceListAttachment(msg.attachments);
       const header = {
         inboxId: inbox.id,
-        messageId: msg.messageId.slice(0, 500),
-        fromAddress: bareEmail(msg.from),
-        subject: msg.subject?.slice(0, 300) ?? null,
+        messageId: storedId(msg.messageId),
+        fromAddress: bareEmail(msg.from?.replaceAll("\0", "")),
+        subject: msg.subject ? headerText(msg.subject, 300) : null,
         receivedAt: msg.date,
-        fileName: att?.fileName.slice(0, 200) ?? null,
-        mime: att?.mime.slice(0, 120) ?? null,
+        fileName: att ? headerText(att.fileName, 200) : null,
+        mime: att ? headerText(att.mime, 120) : null,
         content: att ? Buffer.from(att.content) : null,
       };
       if (!att) {
@@ -567,6 +600,10 @@ async function saveOutcome(mailId: string, inbox: Inbox, out: OrgOutcome, msg: I
 
 /* ───────────── Passage planifié ───────────── */
 
+/** E-mails dont le traitement échoue : trois essais, puis ils laissent la place aux autres (oublié au redémarrage). */
+const failures = new Map<string, number>();
+const MAX_TRIES = 3;
+
 /** Lit la boîte d'ALTAIR et traite les mercuriales des derniers jours. Rien si la boîte n'est pas reliée ou sans adresse active. */
 export async function runPriceListInbox(now = new Date(), fetcher?: InboxFetcher, dbx: DB = defaultDb) {
   const active = await withoutTenant(() =>
@@ -581,12 +618,17 @@ export async function runPriceListInbox(now = new Date(), fetcher?: InboxFetcher
   if (!box) return { messages: 0, accounts: 0, skipped: "boîte non reliée" as const };
   const fetch = fetcher ?? (await import("@/lib/mail/imap-inbox")).fetchInboxMessages;
   const since = new Date(now.getTime() - INBOX_LOOKBACK_DAYS * 86_400_000);
-  const list = await fetch(box, since);
+  const list = await fetch(box, since, async (headers) => {
+    const wanted = await mailsToRead(headers, now, dbx);
+    return headers.map((h, i) => wanted[i]! && (failures.get(h.messageId) ?? 0) < MAX_TRIES);
+  });
   let messages = 0,
     accounts = 0;
   for (const m of list) {
     const r = await processPriceListMail(m, now, dbx).catch((e) => {
       console.error("[mercuriales e-mail]", m.messageId, e);
+      if (failures.size > 1000) failures.clear();
+      failures.set(m.messageId, (failures.get(m.messageId) ?? 0) + 1);
       return null;
     });
     if (r) {
