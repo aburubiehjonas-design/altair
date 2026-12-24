@@ -7,7 +7,7 @@
 import { impossibleTemperature } from "@/lib/haccp/offline-queue";
 import { shrinkInputPhoto } from "@/lib/web/shrink-photo";
 import { Img } from "@/components/ui/img";
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { ArrowLeft, Camera, Check, Ellipsis, Milk, Package, Plus, Snowflake, Trash2, X } from "lucide-react";
 import { createReceptionAction } from "../actions";
@@ -24,6 +24,7 @@ import {
   type ReceptionDraft,
 } from "@/lib/haccp/reception-draft";
 import { heureParis } from "@/lib/format/heure-paris";
+import { usePret } from "@/lib/react/use-pret";
 import { readStored, writeStored } from "@/lib/react/use-stored";
 
 const idle: FormState = { status: "idle", message: null };
@@ -113,15 +114,9 @@ type Props = {
   initial?: ReceptionInitial | null;
 };
 
-const never = () => () => {};
-
 /** Nouvelle réception : une saisie interrompue (bouton retour, appareil photo, page rechargée) est reprise là où elle en était. */
 export function ReceptionForm(p: Props) {
-  const ready = useSyncExternalStore(
-    never,
-    () => true,
-    () => false,
-  );
+  const ready = usePret();
   const [round, setRound] = useState(0);
   const key = receptionDraftKey(p.establishmentId);
   // Lu une seule fois à l'ouverture : la saisie en cours écrit ensuite dans le même brouillon.
