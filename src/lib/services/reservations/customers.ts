@@ -533,12 +533,19 @@ export async function setConsent(
       entityType: "customer",
       entityId: id,
       before: {
-        email: before.consentEmail,
-        sms: before.consentSms,
-        whatsapp: before.consentWhatsapp,
-        tracking: before.consentEmailTracking,
+        // « email » serait masqué comme une adresse : le journal ne disait plus si l'accord était donné ou retiré (C04-179).
+        consentEmail: before.consentEmail,
+        consentSms: before.consentSms,
+        consentWhatsapp: before.consentWhatsapp,
+        consentEmailTracking: before.consentEmailTracking,
       },
-      after: { email: d.email, sms: d.sms, whatsapp, tracking, source: any ? d.source : "retrait" },
+      after: {
+        consentEmail: d.email,
+        consentSms: d.sms,
+        consentWhatsapp: whatsapp,
+        consentEmailTracking: tracking,
+        source: any ? d.source : "retrait",
+      },
     });
     await withdrawElsewhere(
       tx,
@@ -558,6 +565,23 @@ export async function setConsent(
 type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
 
 /**
+ * Condition d'envoi : aucune autre fiche à la même adresse (ou au même numéro) ne porte un refus plus récent que cet accord.
+ * Couvre les retraits faits avant qu'ils soient portés sur toutes les fiches, et une fiche ajoutée après coup (C04-176).
+ * Tables nommées en toutes lettres : dans une sélection sans jointure, Drizzle écrirait la colonne seule.
+ */
+export function notRefusedElsewhere(channel: "email" | "sms" | "whatsapp") {
+  // La base garde une seule écriture par adresse et par numéro (déclencheur altair_normalize_contacts).
+  const contact = channel === "email" ? "email" : "phone";
+  const at = `consent_${channel}_at`;
+  return sql.raw(`not exists (
+  select 1 from "customers" "refus"
+  where "refus"."organization_id" = "customers"."organization_id" and "refus"."id" <> "customers"."id"
+    and "refus"."anonymized_at" is null and "refus"."${contact}" = "customers"."${contact}"
+    and not "refus"."consent_${channel}" and "refus"."consent_${channel}_source" in ('retrait', 'desabonnement')
+    and "refus"."${at}" >= coalesce("customers"."${at}", "customers"."consent_at", '-infinity'::timestamptz))`);
+}
+
+/**
  * Accord retiré : la même personne peut avoir une deuxième fiche à la même adresse ou au même numéro. Sans ce retrait, elle
  * continuait de recevoir les messages par l'autre fiche (C04-171). Le lien de désabonnement faisait déjà ainsi.
  */
@@ -569,11 +593,8 @@ async function withdrawElsewhere(
   now: Date,
 ) {
   const c = schema.customers;
-  const email = from.email?.trim().toLowerCase();
-  const phone = (from.phone ?? "").replace(/\D/g, "").slice(-9);
-  const samePhone = phone.length === 9 ? sql`right(regexp_replace(${c.phone}, '\\D', '', 'g'), 9) = ${phone}` : null;
   const all = { consentAt: now, consentSource: "retrait" as const, updatedAt: now };
-  const withdraw = async (channel: string, same: SQL, on: SQL | undefined, set: Partial<typeof c.$inferInsert>) => {
+  const withdraw = async (flag: string, same: SQL, on: SQL | undefined, set: Partial<typeof c.$inferInsert>) => {
     const rows = await tx
       .update(c)
       .set({ ...set, ...all })
@@ -588,26 +609,26 @@ async function withdrawElsewhere(
         action: "customer.consent",
         entityType: "customer",
         entityId: r.id,
-        before: { [channel]: true },
-        after: { [channel]: false, source: "retrait" },
+        before: { [flag]: true },
+        after: { [flag]: false, source: "retrait" },
       });
   };
-  if (gone.email && email)
-    await withdraw("email", sql`lower(trim(${c.email})) = ${email}`, eq(c.consentEmail, true), {
+  if (gone.email && from.email)
+    await withdraw("consentEmail", eq(c.email, from.email), eq(c.consentEmail, true), {
       consentEmail: false,
       consentEmailTracking: false,
       consentTrackingAt: now,
       consentEmailAt: now,
       consentEmailSource: "retrait",
     });
-  if (gone.sms && samePhone)
-    await withdraw("sms", samePhone, eq(c.consentSms, true), {
+  if (gone.sms && from.phone)
+    await withdraw("consentSms", eq(c.phone, from.phone), eq(c.consentSms, true), {
       consentSms: false,
       consentSmsAt: now,
       consentSmsSource: "retrait",
     });
-  if (gone.whatsapp && samePhone)
-    await withdraw("whatsapp", samePhone, eq(c.consentWhatsapp, true), {
+  if (gone.whatsapp && from.phone)
+    await withdraw("consentWhatsapp", eq(c.phone, from.phone), eq(c.consentWhatsapp, true), {
       consentWhatsapp: false,
       consentWhatsappAt: now,
       consentWhatsappSource: "retrait",

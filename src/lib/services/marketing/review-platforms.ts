@@ -35,6 +35,7 @@ import {
 } from "@/lib/services/marketing/google-connection";
 import { pagesFromLinks, recognizePage, searchUrl } from "@/lib/reputation/find-page";
 import { DomainError } from "@/lib/errors";
+import { logged } from "@/lib/fallback";
 
 export class PlatformError extends DomainError {}
 const P = schema.reviewPlatforms;
@@ -514,6 +515,19 @@ export async function resolveReviewQr(
       ? { url: google.reviewUrl!, platform: "google" as const }
       : null;
   if (!dest) return null;
+  // Compter le scan ne doit jamais empêcher le client d'arriver sur la page d'avis (C04-181).
+  await countScan(s, dest.platform, today, now, ip, dbx).catch(logged("scan du QR code d'avis", undefined));
+  return dest;
+}
+
+async function countScan(
+  s: { est: string; org: string },
+  platform: PlatformCode,
+  today: string,
+  now: Date,
+  ip: string | null,
+  dbx: DB,
+): Promise<void> {
   // Audit Marketing MK-27 (v0.583) : une même connexion ne compte qu'un nombre limité de scans (le renvoi a toujours lieu).
   if (ip) {
     const t = schema.authThrottle;
@@ -527,15 +541,14 @@ export async function resolveReviewQr(
           gte(t.createdAt, new Date(now.getTime() - QR_SCAN_WINDOW_MINUTES * 60_000)),
         ),
       );
-    if ((n?.n ?? 0) >= QR_SCAN_IP_LIMIT) return dest;
+    if ((n?.n ?? 0) >= QR_SCAN_IP_LIMIT) return;
     await dbx.insert(t).values({ ip, kind: "qr_avis" });
   }
   await dbx
     .insert(SCANS)
-    .values({ establishmentId: s.est, organizationId: s.org, day: today, platform: dest.platform, scans: 1 })
+    .values({ establishmentId: s.est, organizationId: s.org, day: today, platform, scans: 1 })
     .onConflictDoUpdate({
       target: [SCANS.establishmentId, SCANS.day, SCANS.platform],
       set: { scans: sql`${SCANS.scans} + 1` },
     });
-  return dest;
 }

@@ -55,7 +55,15 @@ describe("accord retiré : toutes les fiches de la même personne", () => {
     expect(await read(other)).toMatchObject({ consentEmail: true, consentSms: true, consentWhatsapp: true });
     expect(await read(elsewhere)).toMatchObject({ consentEmail: true, consentSms: true, consentWhatsapp: true });
     const log = await db.select().from(schema.auditLog).where(eq(schema.auditLog.entityId, twin!.id));
-    expect(log.filter((l) => (l.after as { source?: string } | null)?.source === "retrait")).toHaveLength(3);
+    const withdrawn = log.map((l) => l.after as Record<string, unknown>).filter((a) => a.source === "retrait");
+    // Le journal dit quel accord est retiré : « non », jamais une valeur masquée.
+    expect(withdrawn).toHaveLength(3);
+    expect(Object.assign({}, ...withdrawn)).toEqual({
+      consentEmail: false,
+      consentSms: false,
+      consentWhatsapp: false,
+      source: "retrait",
+    });
   });
 
   it("donner un accord sur une fiche ne le donne pas sur l'autre", async () => {
