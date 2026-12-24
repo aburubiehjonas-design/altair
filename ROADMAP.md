@@ -1,6 +1,6 @@
 # Feuille de route
 
-**24/12/2026 (v0.1086)** : AltairPDF : « PDF en Excel » suit les traits des tableaux, « Caviarder » reconnaît un numéro, une date ou un montant écrit autrement.
+**24/12/2026 (v0.1078)** : AltairPDF : « PDF en Excel » suit les traits des tableaux, « Caviarder » reconnaît un numéro, une date ou un montant écrit autrement.
 **24/12/2026 (v0.1082)** : AltairPDF : « Caviarder » lit les tampons écrits de travers, « Comparer » suit les pages ajoutées, les gestes rapides n'attendent plus les longs traitements.
 **24/12/2026 (v0.1041)** : AltairPDF : scans lourds et longs documents dix fois plus rapides, « Caviarder » dit les mots non trouvés, réglages impossibles refusés.
 **24/12/2026 (v0.1043)** : Aide, audit 360°, lot 6 : recherche dans l'aide des salariés, arrêt maladie expliqué, droit manquant dit clairement.
