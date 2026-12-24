@@ -14,7 +14,8 @@
 import { pluriel } from "@/lib/format/pluriel";
 import { mkdir, readFile, readdir, writeFile } from "node:fs/promises";
 import { basename, join } from "node:path";
-import { unzipSync } from "fflate";
+import { strFromU8, strToU8, unzipSync, zipSync } from "fflate";
+import { remplacerBalises } from "@/lib/files/balises";
 import { PdfEngineError, oneJobAtATime, runEngine, withWorkDir } from "./exec";
 import { withoutExternalLinks } from "./external-links";
 import { putInput } from "./inspect";
@@ -405,6 +406,28 @@ export function hasTrackedChanges(bytes: Uint8Array): boolean {
   }
 }
 
+/**
+ * Document Word sans ses passages masqués (Police, « Masqué »), que Word n'imprime pas ; null s'il n'en a pas. Sert au seul
+ * contrôle du PDF, qui les croyait perdus. Règle pure.
+ */
+export function withoutHiddenText(bytes: Uint8Array): Uint8Array | null {
+  const main = "word/document.xml";
+  try {
+    let size = 0;
+    const files = unzipSync(bytes, { filter: (f) => (size += f.originalSize) <= 200 * 1024 * 1024 });
+    const xml = strFromU8(files[main]!);
+    if (!xml.includes("<w:vanish")) return null;
+    // Un passage qui en contient d'autres (zone de texte) reste entier.
+    const shown = remplacerBalises(xml, "w:r", (run, open) =>
+      /<w:vanish(\s+w:val="(1|true|on)")?\s*\/>/.test(run) && !/<w:r[ >]/.test(run.slice(open.length)) ? "" : run,
+    );
+    if (shown === xml) return null;
+    return zipSync({ ...files, [main]: strToU8(shown) }, { level: 1 });
+  } catch {
+    return null;
+  }
+}
+
 async function officeVersPdf(dir: string, inputs: InputFile[], o: Record<string, string> = {}): Promise<Run> {
   const outputs: Out[] = [];
   const notes: string[] = [];
@@ -456,7 +479,11 @@ async function officeVersPdf(dir: string, inputs: InputFile[], o: Record<string,
     let sourceText = "";
     if (fmt.family === "texte") {
       const t = join(dir, `texte-${i}`);
-      await soffice(dir, ["--convert-to", "txt:Text (encoded):UTF8", src], t);
+      const shown = fmt.ext.startsWith("doc") ? withoutHiddenText(alone.bytes) : null;
+      if (shown)
+        notes.push(`${f.name} contient du texte masqué : il n'est pas dans le PDF, comme à l'impression dans Word.`);
+      const read = shown ? await putInput(inside, "visible.docx", shown) : src;
+      await soffice(dir, ["--convert-to", "txt:Text (encoded):UTF8", read], t);
       sourceText = await readFile(await onlyFile(t, "txt"), "utf8");
     } else if (fmt.family === "tableur") {
       const t = join(dir, `csv-${i}`);

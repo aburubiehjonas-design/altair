@@ -53,7 +53,7 @@ import {
 import { OCR_MAX_PAGES_PER_JOB } from "./limits";
 import { variants } from "./ocr-variants";
 import { embedPixels, rasterRgba, renderPage } from "./page-raster";
-import { normalizedWords } from "./parse";
+import { normalizedWords, plainXml } from "./parse";
 import { preparePdf, requirePdfPermission, type InputFile, type PreparedPdf } from "./prepare";
 
 type BboxWord = { x0: number; y0: number; x1: number; y1: number; text: string };
@@ -61,13 +61,6 @@ type BboxWord = { x0: number; y0: number; x1: number; y1: number; text: string }
 /** Mots (positions) d'une page, depuis `pdftotext -bbox`. Règle pure. */
 export function parseBbox(html: string): { width: number; height: number; words: BboxWord[] }[] {
   const pages: { width: number; height: number; words: BboxWord[] }[] = [];
-  const decode = (s: string) =>
-    s
-      .replace(/&lt;/g, "<")
-      .replace(/&gt;/g, ">")
-      .replace(/&quot;/g, '"')
-      .replace(/&#39;/g, "'")
-      .replace(/&amp;/g, "&");
   for (const pm of html.matchAll(/<page width="([\d.]+)" height="([\d.]+)">([\s\S]*?)<\/page>/g)) {
     const words = [
       ...pm[3]!.matchAll(
@@ -78,7 +71,7 @@ export function parseBbox(html: string): { width: number; height: number; words:
       y0: Number(w[2]),
       x1: Number(w[3]),
       y1: Number(w[4]),
-      text: decode(w[5]!),
+      text: plainXml(w[5]!),
     }));
     pages.push({ width: Number(pm[1]), height: Number(pm[2]), words });
   }
@@ -375,7 +368,15 @@ async function findTargets(dir: string, p: PreparedPdf, terms: string[]) {
       page: i + 1,
       boxes: hits.map((h) => {
         const w = words[h]!;
-        return { x0: w.x0 / shown.w, y0: w.y0 / shown.h, x1: w.x1 / shown.w, y1: w.y1 / shown.h };
+        // Accent d'une capitale (« É ») : dessiné au-dessus du cadre annoncé par la police, il dépassait du noir.
+        const over = /[À-ÖØ-ÞŒŠŽ]/.test(w.text) ? 0.25 * Math.min(w.x1 - w.x0, w.y1 - w.y0) : 0;
+        const [dx, dy] = w.x1 - w.x0 >= w.y1 - w.y0 ? [0, over] : [over, 0];
+        return {
+          x0: (w.x0 - dx) / shown.w,
+          y0: (w.y0 - dy) / shown.h,
+          x1: (w.x1 + dx) / shown.w,
+          y1: w.y1 / shown.h,
+        };
       }),
     });
   }
