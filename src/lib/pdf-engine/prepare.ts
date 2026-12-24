@@ -87,6 +87,8 @@ export async function preparePdf(dir: string, i: number, f: InputFile): Promise<
         : `${f.name} est protégé par un mot de passe d'ouverture : indiquez-le pour continuer.`,
       { reason: "mot_de_passe" },
     );
+  if (info.pages < 1)
+    throw new PdfEngineError(`${f.name} ne contient aucune page : le fichier est vide ou n'a pas été reçu en entier.`);
   if (info.pages > PDF_MAX_PAGES)
     throw new PdfEngineError(`${f.name} : ${info.pages} pages, ${PDF_MAX_PAGES} au plus en une fois.`);
   let path = file.path;

@@ -51,6 +51,7 @@ import { checkFinancialText, type FinanceReport } from "./finance-check";
 import { PdfEngineError, oneJobAtATime, qpdfArgFile, qpdfJobFile, reportStep, runEngine, withWorkDir } from "./exec";
 import { addNote, changeImages, dropImages, fillFields, type ImageChange } from "./page-objects";
 import { fullPagePlacement, pageView } from "./geometry";
+import { withFoundTable } from "./xref-rescue";
 import {
   PDF_MIME,
   assertLang,
@@ -1128,7 +1129,7 @@ async function pdfVersTexte(dir: string, inputs: InputFile[]): Promise<ToolRun> 
     {
       label: "Texte extrait",
       status: text.replace(/\s/g, "").length ? "ok" : "echec",
-      detail: `${text.length} caractères`,
+      detail: pluriel(text.replace(/\s/g, "").length, "caractère"),
     },
   ];
   if (empty)
@@ -1367,7 +1368,9 @@ async function verifierFacture(dir: string, inputs: InputFile[], o: Opts): Promi
         ? "Calculs cohérents sur ce qui a été lu."
         : report.verdict === "incoherent"
           ? "Au moins un calcul ne tombe pas juste : vérifiez avant de payer ou de saisir."
-          : "Des passages demandent une vérification humaine.",
+          : report.lines.length || report.totals.ht || report.totals.tva || report.totals.ttc
+            ? "Des passages demandent une vérification humaine."
+            : "Aucune ligne ni aucun total de facture n'a été reconnu dans ce document : rien n'a pu être vérifié.",
       "Aucun montant n'est corrigé automatiquement : la valeur lue reste celle affichée.",
     ],
     data: {
@@ -1657,6 +1660,17 @@ async function signatures(dir: string, inputs: InputFile[]): Promise<ToolRun> {
 
 // ───────────────────────────── Réparer et alléger ─────────────────────────────
 
+/** Aucune encre sur aucune page (au-delà de 50 pages, le document est tenu pour retrouvé). */
+async function onlyBlank(dir: string, path: string, pages: number): Promise<boolean> {
+  if (pages > 50) return false;
+  const ink = await pageInk(
+    dir,
+    path,
+    Array.from({ length: pages }, (_, i) => i + 1),
+  );
+  return ink.every((v) => v === 0);
+}
+
 async function staysProtected(dir: string, file: { path: string; size: number }, password?: string | null) {
   if (!(await readFile(file.path)).includes("/Encrypt")) return false;
   const info = await inspectPdf(dir, file.path, { password, size: file.size }).catch(() => null);
@@ -1664,22 +1678,39 @@ async function staysProtected(dir: string, file: { path: string; size: number },
   return !(await isOwnerPassword(dir, file.path, password));
 }
 
+/** Nombre de pages lu par qpdf, null si le fichier ne s'ouvre pas. */
+async function pagesOf(dir: string, path: string, pw: string[]): Promise<number | null> {
+  const r = await runEngine("qpdf", [...pw, "--show-npages", path], { cwd: dir });
+  return Number(r.stdout.toString("utf8").trim()) || null;
+}
+
+/** Copie que qpdf sait ouvrir grâce à sa table des objets retrouvée ; à défaut, le fichier reçu. */
+async function openable(dir: string, file: { path: string; size: number }, pw: string[]) {
+  const best = { path: file.path, size: file.size, pages: await pagesOf(dir, file.path, pw) };
+  if (best.pages) return best;
+  for (const [i, copy] of withFoundTable(await readFile(file.path)).entries()) {
+    const path = join(dir, `table-${i}.pdf`);
+    await writeFile(path, copy);
+    const pages = await pagesOf(dir, path, pw);
+    if (pages && pages > (best.pages ?? 0)) Object.assign(best, { path, size: copy.length, pages });
+  }
+  return best;
+}
+
 async function reparer(dir: string, inputs: InputFile[]): Promise<ToolRun> {
   const file = await prepareFile(dir, 0, inputs[0]!);
   if (file.format !== "pdf")
     throw new PdfEngineError("Ce fichier ne commence pas comme un PDF : il ne peut pas être réparé.");
   const pw = await passwordArgs(dir, inputs[0]!.password);
-  const declared =
-    Number(
-      (await runEngine("qpdf", [...pw, "--show-npages", file.path], { cwd: dir })).stdout.toString("utf8").trim(),
-    ) || null;
+  const source = await openable(dir, file, pw);
+  const declared = source.pages;
   const attempts: { engine: string; path: string }[] = [];
   // Un PDF aux droits limités reste protégé une fois réparé : le reconstruire ne doit pas lever ses restrictions.
-  const keep = await staysProtected(dir, file, inputs[0]!.password);
+  const keep = await staysProtected(dir, source, inputs[0]!.password);
   const q = join(dir, "repare-qpdf.pdf");
   const r1 = await runEngine(
     "qpdf",
-    [...pw, ...(keep ? [] : ["--decrypt"]), "--object-streams=generate", file.path, q],
+    [...pw, ...(keep ? [] : ["--decrypt"]), "--object-streams=generate", source.path, q],
     { cwd: dir },
   );
   if (r1.code === 0 || r1.code === 3) attempts.push({ engine: "qpdf", path: q });
@@ -1695,8 +1726,7 @@ async function reparer(dir: string, inputs: InputFile[]): Promise<ToolRun> {
   let best: { engine: string; path: string; checks: QcCheck[]; pages: number } | null = null;
   for (const a of attempts) {
     const checks = await checkPdf(dir, a.path, { pages: null, openPassword: keep ? inputs[0]!.password : null });
-    const count = await runEngine("qpdf", [...(keep ? pw : []), "--show-npages", a.path], { cwd: dir });
-    const pages = Number(count.stdout.toString("utf8").trim()) || 0;
+    const pages = (await pagesOf(dir, a.path, keep ? pw : [])) ?? 0;
     const v = qcVerdict(checks);
     const score = (v === "ok" ? 2 : v === "attention" ? 1 : 0) * 100000 + pages;
     const bestScore = best
@@ -1707,6 +1737,11 @@ async function reparer(dir: string, inputs: InputFile[]): Promise<ToolRun> {
   if (!best || qcVerdict(best.checks) === "echec")
     throw new PdfEngineError(
       "Réparation impossible : ni qpdf ni Ghostscript n'ont pu reconstruire un PDF lisible. Les données sont probablement perdues.",
+    );
+  // Ghostscript rend une page blanche même d'octets pris au hasard : ce n'est pas un document retrouvé.
+  if (!declared && (await onlyBlank(dir, best.path, best.pages)))
+    throw new PdfEngineError(
+      "Réparation impossible : aucun contenu n'a pu être retrouvé dans ce fichier. Il est vide ou n'a pas été reçu en entier ; demandez-le à nouveau.",
     );
   const partial = declared != null && best.pages < declared;
   best.checks.push({
