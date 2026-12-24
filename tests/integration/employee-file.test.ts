@@ -22,6 +22,8 @@ import {
   setManager,
 } from "@/lib/services/team/employee-file";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
+import { addDays } from "@/lib/team/planning";
+import { todayParis } from "@/lib/web/scope";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 // Données fictives uniquement.
@@ -226,7 +228,7 @@ describe("Fiche salarié : contrat, mutuelle, transport", () => {
   it("un avenant reprend la mesure du temps de travail par défaut (heures)", async () => {
     const av = await addContract(A.ctx, waiter, {
       kind: "cdi",
-      startDate: "2027-02-01",
+      startDate: addDays(todayParis(), 40), // une date écrite en dur finit par être passée (CA02-15)
       position: "Chef de rang",
       weeklyHours: "39",
       hourlyRateGross: "13",

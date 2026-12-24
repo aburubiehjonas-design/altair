@@ -28,6 +28,7 @@ export const PROOF_DOT: Record<PresenceProof, string> = {
   manquant: "bg-ko-bright",
   a_venir: "bg-stone",
   absence: "",
+  repos: "",
   aucun: "",
 };
 const SIGN_TONE = (s: PresenceSignature["status"]) =>

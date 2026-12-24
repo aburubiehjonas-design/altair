@@ -9,6 +9,7 @@ import type { PeriodeLue } from "@/lib/ialtair/periode";
 import type { Simulation } from "@/lib/ialtair/precision";
 import { evolution, valeur, type Bloc } from "@/lib/ialtair/reponse";
 import { addDaysIso } from "@/lib/reports/period";
+import { lateSalesOn } from "@/lib/services/finance/forecast";
 import { calendarForecast } from "@/lib/services/finance/forecast-calendar";
 import { budgetBoard } from "@/lib/services/purchasing/purchase-budgets";
 import {
@@ -131,6 +132,25 @@ export async function simulation(d: Demande, s: Simulation): Promise<Bloc> {
 }
 
 /**
+ * CA HT estimé des jours passés dont les ventes ne sont pas arrivées (C19-153), restaurant par restaurant, comme la tuile
+ * « Fin du mois » de l'accueil : sans lui, une caisse en retard d'une semaine annonçait un mois trop bas.
+ */
+async function joursNonRecus(d: Demande, hier: { from: string; to: string }) {
+  const retards = await lateSalesOn(d.ctx, d.ids, hier, d.today);
+  if (!retards.length) return null;
+  const debut = new Map(retards.map((r) => [r.id, [addDaysIso(r.until, 1), hier.from].sort()[1]!]));
+  const f = await calendarForecast(d.ctx, d.ids, { from: [...debut.values()].sort()[0]!, to: hier.to });
+  const jours = f.days.flatMap((j) =>
+    j.byEstablishment.filter((x) => j.date >= (debut.get(x.establishmentId) ?? d.today)).map((x) => x.central),
+  );
+  const connus = jours.filter((x) => x !== null);
+  return {
+    total: connus.length === jours.length ? Money.sum(connus.map((x) => Money.of(x))) : null,
+    depuis: retards.map((r) => r.until).sort()[0]!,
+  };
+}
+
+/**
  * « L'année sera meilleure ? » : ce qui est déjà vendu, plus la prévision jusqu'à la fin de la période, comparé à la même période
  * entière un an avant. `null` quand la période n'est pas commencée, ou finit au-delà de l'horizon des prévisions.
  */
@@ -144,26 +164,34 @@ export async function finDePeriode(d: Demande): Promise<Bloc | null> {
   const recul = (j: string) => (p.nature === "semaine" ? addDaysIso(j, -364) : unAnAvant(j));
   const an = d.contre?.entiere ?? { from: recul(from), to: recul(to) };
   const hier = { from, to: addDaysIso(d.today, -1) };
-  const [fait, avant, f] = await Promise.all([
+  const [fait, avant, f, retard] = await Promise.all([
     ventes(d, hier),
     ventes(d, an),
     calendarForecast(d.ctx, d.ids, { from: d.today, to }),
+    joursNonRecus(d, hier),
   ]);
-  if (absent(fait.ca) || absent(f.total)) return null;
+  if (absent(fait.ca) || absent(f.total) || (retard && !retard.total)) return null;
   const realise = Money.of(fait.ca.value!);
-  const total = realise.add(Money.of(f.total.value!)).round();
+  const estimes = retard?.total ?? Money.zero();
+  const prevu = Money.of(f.total.value!).add(estimes).round();
+  const total = realise.add(prevu).round();
   const entiere: PeriodeLue = { ...p, period: p.entiere, enCours: false };
   const estime = { ...fait.ca, value: total.toFixed() };
   // Un an avant à moitié vide ferait croire à une très bonne année.
   const comparable = !absent(avant.ca) && (!!d.contre || avant.jours * 10 >= fait.jours * 9);
   const e = comparable ? evolution(estime, avant.ca, d.contre?.dit ?? "un an avant") : null;
   return blocChiffres("prevision_ca", d, entiere, {
-    texte: `Environ ${formatEUR(total)} HT à la fin de la période : ${formatEUR(realise)} déjà faits et ${valeur(f.total)} prévus d'ici au ${frDate(to)}.`,
+    texte: `Environ ${formatEUR(total)} HT à la fin de la période : ${formatEUR(realise)} déjà faits et ${formatEUR(prevu)} prévus d'ici au ${frDate(to)}.`,
     points: [
+      ...(retard
+        ? [
+            `Ventes reçues jusqu'au ${frDate(retard.depuis)} seulement : ${formatEUR(estimes)} sont estimés pour les jours qui manquent.`,
+          ]
+        : []),
       ...(e ? [`CA estimé ${e} : ${valeur(avant.ca)} HT du ${frDate(an.from)} au ${frDate(an.to)}.`] : []),
       ...(f.totalLow && f.totalHigh
         ? [
-            `Fourchette : de ${formatEUR(realise.add(Money.of(f.totalLow)))} à ${formatEUR(realise.add(Money.of(f.totalHigh)))}.`,
+            `Fourchette : de ${formatEUR(realise.add(estimes).add(Money.of(f.totalLow)))} à ${formatEUR(realise.add(estimes).add(Money.of(f.totalHigh)))}.`,
           ]
         : []),
     ],

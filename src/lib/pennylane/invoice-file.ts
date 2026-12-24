@@ -139,11 +139,15 @@ export function feeFromText(text: string): string | null {
   return found ? total.toString() : null;
 }
 
+/** Texte lu au plus : plusieurs centaines de pages de facture. */
+const MAX_TEXT = 1_000_000;
+
 /** Lignes d'un texte de facture (règles des bons de livraison) ; les frais de port à part. */
 export function linesFromText(
   text: string,
   expectedNames: readonly string[] = [],
 ): { lines: PennylaneLine[]; deliveryFeeHt: string | null } {
+  text = text.slice(0, MAX_TEXT);
   const note = parseDeliveryNoteText(text, expectedNames);
   return {
     // Sans produits attendus, seules les lignes cohérentes (quantité × prix = montant) sont gardées : pas d'adresse prise pour un produit.

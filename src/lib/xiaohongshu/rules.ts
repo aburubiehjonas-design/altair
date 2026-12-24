@@ -76,10 +76,11 @@ const FR_DAY = ["lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "di
 /** Rang du jour de la semaine, 0 = lundi. */
 export const weekdayOf = (day: string) => (new Date(`${day}T12:00:00Z`).getUTCDay() + 6) % 7;
 export const zhDate = (day: string) => `${Number(day.slice(5, 7))}月${Number(day.slice(8, 10))}日`;
+/** « 24 décembre », et « 1er janvier » pour le premier du mois. */
 export const frDate = (day: string) =>
-  new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "long", timeZone: "UTC" }).format(
-    new Date(`${day}T12:00:00Z`),
-  );
+  new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "long", timeZone: "UTC" })
+    .format(new Date(`${day}T12:00:00Z`))
+    .replace(/^1(?=\s)/, "1er");
 
 /** Horaires (jour 1 = lundi) → phrases chinoise et française, jours identiques regroupés. null si aucun horaire. */
 export function hoursSentences(h: readonly { day: number; opens: string; closes: string }[]) {
@@ -118,7 +119,15 @@ export function hoursSentences(h: readonly { day: number; opens: string; closes:
 
 export type Subject =
   | { kind: "plat"; name: string; zh: string | null; price: string | null }
-  | { kind: "menu"; name: string; price: string | null; courses: number }
+  | {
+      kind: "menu";
+      name: string;
+      price: string | null;
+      courses: number;
+      /** Menu proposé sur une période (Noël, Saint-Valentin…) : les dates sont écrites. */
+      from?: string | null;
+      to?: string | null;
+    }
   | { kind: "soiree"; event: string; day: string; time: string }
   | { kind: "fermeture"; from: string; to: string }
   | { kind: "ambiance" };
@@ -180,6 +189,14 @@ export function propose(s: Subject, f: XhsFacts): Proposal {
     titleFr = `${foodFr} ${placeFr} : menu${n ? ` en ${s.courses} plats` : ""}`;
     zh.push(n ? `一顿饭吃到${n}道菜。` : "来试试我们的套餐。");
     fr.push(n ? `${s.courses} plats en un seul repas.` : "Venez essayer notre menu.");
+    const { from, to } = s;
+    if (from && to)
+      fact(
+        from === to ? `供应日期：${zhDate(from)}` : `供应日期：${zhDate(from)}至${zhDate(to)}`,
+        from === to ? `Proposé le ${frDate(from)}` : `Proposé du ${frDate(from)} au ${frDate(to)}`,
+      );
+    else if (from) fact(`供应日期：${zhDate(from)}起`, `Proposé à partir du ${frDate(from)}`);
+    else if (to) fact(`供应日期：${zhDate(to)}前（含当天）`, `Proposé jusqu'au ${frDate(to)} compris`);
     practical(s.price);
     book();
     own = [{ zh: "#套餐", fr: "menu" }];
@@ -286,6 +303,10 @@ export function checkPost(p: {
   at: Date | null;
   now: Date;
   closedDays: readonly string[];
+  /** Dernier jour où l'annonce a un sens : jour de la soirée, dernier jour de fermeture ou du menu. */
+  lastDay?: string | null;
+  /** Jour de la soirée annoncée : le restaurant doit être ouvert. */
+  eventDay?: string | null;
 }): Check[] {
   const c = (code: Check["code"], bad: boolean, ko: string, ok: string, soft = false): Check => ({
     code,
@@ -298,6 +319,8 @@ export function checkPost(p: {
   const total = len(fullText(p.body, p.tags));
   const past = !!p.at && p.at.getTime() < p.now.getTime() - 60_000;
   const closed = !!p.at && p.kind !== "fermeture" && p.closedDays.includes(parisDay(p.at));
+  const eventClosed = !!p.eventDay && p.closedDays.includes(p.eventDay);
+  const late = !!p.at && !past && !!p.lastDay && parisDay(p.at) > p.lastDay;
   return [
     c(
       "photos",
@@ -326,11 +349,22 @@ export function checkPost(p: {
       "Aucun mot excessif (« meilleur », « numéro 1 »)",
       true,
     ),
-    c("date", !p.at || past, p.at ? "Cette heure est déjà passée" : "Choisissez un jour et une heure", "Date à venir"),
+    c(
+      "date",
+      !p.at || past || late,
+      late
+        ? `Trop tard : ${p.kind === "fermeture" ? "la fermeture sera finie" : p.kind === "menu" ? "ce menu ne sera plus proposé" : "la soirée sera passée"} (${frDate(p.lastDay!)})`
+        : p.at
+          ? "Cette heure est déjà passée"
+          : "Choisissez un jour et une heure",
+      "Date à venir",
+    ),
     c(
       "ouverture",
-      closed,
-      "Le restaurant est fermé ce jour-là",
+      closed || eventClosed,
+      eventClosed
+        ? `Le restaurant est noté fermé le jour de la soirée (${frDate(p.eventDay!)})`
+        : "Le restaurant est fermé ce jour-là",
       p.kind === "fermeture" ? "Fermeture annoncée" : "Aucune fermeture connue ce jour-là",
       true,
     ),
@@ -362,7 +396,7 @@ const TOPICS: readonly [Topic, RegExp][] = [
   ["allergie", /过敏|過敏|花生|麸质|麩質|无麸|allerg|gluten|arachide|cacahu|peanut/i],
   [
     "plainte",
-    /难吃|難吃|不好吃|失望|太差|很差|太慢|态度|態度|冷的|被坑|déçue?s?|decue?s?\b|mauvais|\bfroide?s?\b|\blente?s?\b|\bsales?\b|arnaque|disappoint|terrible/i,
+    /难吃|難吃|不(?:太|怎么|怎麼|是很)?(?:好吃|喜欢|喜歡|推荐|推薦|新鲜|新鮮)|(?:没|沒)(?:有|那么|那麼|想象中)[^，。！？]{0,6}好吃|失望|太差|很差|太慢|态度|態度|冷的|被坑|déçue?s?|decue?s?\b|mauvais|\bfroide?s?\b|\blente?s?\b|\bsales?\b|arnaque|horrible|dégo[uû]t|immangeable|\bpas (?:du tout |très |vraiment |trop |si )?(?:bon(?:ne)?s?|super|excellente?s?|délicieu\w*|aimé|apprécié|frais|fraîche)(?![\p{L}])|disappoint|terrible|awful|disgusting|\bnot (?:very |that |so |really )?(?:good|great|tasty|fresh)\b|\b(?:didn|don)['’]t like\b|\bwas (?:cold|slow|rude|bad)\b/iu,
   ],
   ["resa", /预约|預約|预订|預訂|订位|訂位|订座|留位|réserv|reserv|\bbook/i],
   [
@@ -499,9 +533,13 @@ export function answerComment(comment: string, f: XhsFacts, today: string): Answ
 
 /* ──────────────── Compte et rappels ──────────────── */
 
-/** Lien de profil ou numéro Xiaohongshu → identifiant gardé ; null si ce n'est pas un profil. */
+/**
+ * Lien de profil ou numéro Xiaohongshu → identifiant gardé ; null si ce n'est pas un profil. « Partager » dans l'application
+ * copie une phrase avec le lien dedans : le lien y est repris.
+ */
 export function parseProfile(raw: string): string | null {
-  const v = raw.trim();
+  const text = raw.trim();
+  const v = /[^\x21-\x7e]/.test(text) ? (/https?:\/\/[\x21-\x7e]+/i.exec(text)?.[0] ?? text) : text;
   const m =
     /^(?:https?:\/\/)?(?:www\.)?(xiaohongshu\.com\/user\/profile\/[\w-]{4,64}|xhslink\.com\/[\w/-]{4,64})\/?(?:[?#].*)?$/i.exec(
       v,

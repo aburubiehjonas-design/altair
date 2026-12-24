@@ -14,6 +14,10 @@ import { DomainError } from "@/lib/errors";
 
 export const MAX_PRICE_LIST_BYTES = 5 * 1024 * 1024;
 export const MAX_PRICE_LIST_ROWS = 5000;
+/** Lignes lues au plus dans un CSV, lignes vides comprises. */
+export const MAX_CSV_ROWS = 20_000;
+/** Colonnes lues au plus (une année jour par jour tient largement) : celles d'après sont ignorées. */
+const MAX_COLUMNS = 800;
 
 export class PriceListError extends DomainError {}
 
@@ -62,8 +66,10 @@ export function readTable(fileName: string, bytes: Uint8Array, opts: XlsxReadOpt
     );
   if (/\.(csv|txt)$/i.test(fileName)) {
     const text = decodeText(bytes).trimEnd();
-    const parsed = Papa.parse<string[]>(text, { delimiter: guessDelimiter(text) });
-    return parsed.data.map((r) => r.map((c) => String(c ?? "")));
+    const parsed = Papa.parse<string[]>(text, { delimiter: guessDelimiter(text), preview: MAX_CSV_ROWS + 1 });
+    if (parsed.data.length > MAX_CSV_ROWS)
+      throw new PriceListError(`Trop de lignes (${MAX_CSV_ROWS} au plus) : découpez le fichier.`);
+    return parsed.data.map((r) => r.slice(0, MAX_COLUMNS).map((c) => String(c ?? "")));
   }
   throw new PriceListError("Format attendu : .xlsx (Excel) ou .csv.");
 }
@@ -268,9 +274,6 @@ function tidyNumber(v: string): string {
   if (v.length > 60 || !/^[+-]?(\d+\.?\d*|\.\d+)(e[+-]?\d{1,2})?$/i.test(v)) return v;
   return new D(v).toSignificantDigits(15).toFixed();
 }
-
-/** Colonnes lues au plus (une année jour par jour tient largement) : celles d'après sont ignorées. */
-const MAX_COLUMNS = 800;
 
 function sheetRows(
   sheet: string,

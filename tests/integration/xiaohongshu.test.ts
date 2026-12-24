@@ -234,4 +234,34 @@ describe("préparation automatique", () => {
     // Une proposition annulée ne revient pas.
     expect(await prepareXhsPosts(later(2))).toBe(0);
   });
+  it("menus : celui de Noël s'annonce dans la semaine qui précède, avec ses dates ; jamais un menu de groupe", async () => {
+    await linkXhsAccount(A.ctx, { establishmentId: est, name: "巴黎小馆", profile: PROFILE });
+    await saveXhsSettings(A.ctx, est, { autoMenus: true }, NOW);
+    const menu = (name: string, o: Partial<typeof schema.setMenus.$inferInsert>) => ({
+      organizationId: A.org.id,
+      establishmentId: est,
+      name,
+      category: "carte",
+      lines: [{ label: "Menu", description: null, unitPriceTtc: "45.00", vatRate: "10" }],
+      createdAt: later(1),
+      ...o,
+    });
+    await db
+      .insert(schema.setMenus)
+      .values([
+        menu("Menu de Noël", { availableFrom: "2026-12-24", availableTo: "2026-12-25" }),
+        menu("Menu Saint-Valentin", { availableFrom: "2027-02-14", availableTo: "2027-02-14" }),
+        menu("Menu groupe", { category: "groupe", minGuests: 20 }),
+      ]);
+    try {
+      expect(await prepareXhsPosts(later(2))).toBe(1);
+      const { waiting } = await listXhsPosts(A.ctx, est, NOW);
+      expect(waiting.map((p) => p.label)).toEqual(["Menu de Noël"]);
+      expect(waiting[0]!.french).toContain("Proposé du 24 décembre au 25 décembre");
+      // La Saint-Valentin sort à son tour, une semaine avant.
+      expect(await prepareXhsPosts(new Date("2027-02-08T09:00:00Z"))).toBe(1);
+    } finally {
+      await db.delete(schema.setMenus);
+    }
+  });
 });
