@@ -544,7 +544,7 @@ describe("bureautique (LibreOffice)", () => {
   it("refuse un faux document (archive sans contenu Office)", async () => {
     const { zipSync } = await import("fflate");
     const fake = zipSync({ "a.txt": enc("bonjour") });
-    await expect(run("office-vers-pdf", [f("faux.docx", fake)])).rejects.toThrow(/format non reconnu/);
+    await expect(run("office-vers-pdf", [f("faux.docx", fake)])).rejects.toThrow(/pas un vrai document Office/);
   });
   it("PDF en Word : texte modifiable retrouvé", async () => {
     const r = await run("pdf-vers-word", [f("a.pdf", txt)]);

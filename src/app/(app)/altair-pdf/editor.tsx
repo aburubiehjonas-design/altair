@@ -554,12 +554,7 @@ export function PdfEditor({
           <span className="ml-auto xl:hidden">{saveButton}</span>
         </div>
       </div>
-      <p className="text-sm text-muted">
-        {HINT[mode]}
-        {mode === "choisir" &&
-          r?.blockImages &&
-          " Certaines images de cette page font partie d'un bloc du document : elles ne peuvent pas être modifiées ici."}
-      </p>
+      <p className="text-sm text-muted">{HINT[mode]}</p>
       {mode === "corriger" && r && !r.lines.length && (
         <Alert
           tone="warning"

@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
 import { SEARCH_LIMIT, globalSearch, searchFamily } from "@/lib/services/core/search";
+import { searchSuggestion } from "@/lib/services/core/search-suggest";
+import { logged } from "@/lib/fallback";
 import { pluriel } from "@/lib/format/pluriel";
 import { todayParis } from "@/lib/web/scope";
 import { db } from "@/lib/db/pool";
@@ -48,6 +50,23 @@ export default async function SearchPage({
   );
   const total = groups.reduce((a, g) => a + g.items.length, 0);
   const more = groups.some((g) => g.more);
+  const suggestion =
+    // Un guide d'aide qui ressemble au mot tapé n'est pas une réponse : la proposition reste utile.
+    groups.some((g) => g.key !== help?.key) || q.length < 2 || found.incomplete
+      ? null
+      : await searchSuggestion(s.ctx, q, todayParis()).catch(logged("recherche-proposition", null));
+  const didYouMean = suggestion && (
+    <span className="mb-2 block text-base text-fg" data-search-suggestion>
+      Vouliez-vous dire{" "}
+      <Link
+        href={`/recherche?${new URLSearchParams({ q: suggestion })}`}
+        className="inline-flex min-h-11 items-center font-semibold text-accent underline underline-offset-2 sm:min-h-6"
+      >
+        {suggestion}
+      </Link>{" "}
+      ?
+    </span>
+  );
   return (
     <>
       <PageHeader
@@ -100,6 +119,7 @@ export default async function SearchPage({
         </p>
       ) : total === 0 ? (
         <EmptyState title={`Aucun résultat pour « ${q} »`}>
+          {didYouMean}
           Vérifiez l&apos;orthographe ou essayez une partie du nom. Vous pouvez aussi ouvrir un module depuis la page{" "}
           <Link href="/aide" className="font-medium text-accent underline underline-offset-2">
             Aide
@@ -108,6 +128,7 @@ export default async function SearchPage({
         </EmptyState>
       ) : (
         <>
+          {didYouMean}
           <p className="mb-3 text-meta text-muted" role="status" data-search-count>
             {more ? "Plus de " : ""}
             {pluriel(total, "résultat")} pour « {q} »{" "}

@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore
 import { flushSync } from "react-dom";
 import { notifyStored, readStored, useStored, writeStored } from "@/lib/react/use-stored";
 import { submitRoundAction } from "./actions";
-import { HACCP_WAIT_MS, flushReadings } from "./offline-sync";
+import { HACCP_WAIT_MS, flushReadings, personOnScreen } from "./offline-sync";
 import { avecDelai } from "@/lib/web/coupure-reseau";
 import { CORRECTIVE_ACTIONS } from "@/lib/haccp/corrective-text";
 import {
@@ -160,6 +160,7 @@ export function RoundForm({
   const visible = (r: RoundRow) => zone === null || (zone === "" ? !r.location?.trim() : r.location?.trim() === zone);
   return (
     <form
+      data-brouillon
       onSubmit={onSubmit}
       onInput={(e) => remember(e.currentTarget)}
       onClick={(e) => remember(e.currentTarget)}
@@ -312,7 +313,7 @@ function useOfflineQueue(establishmentId: string) {
     };
   }, [flush]);
   const keep = (b: OfflineBatch) => {
-    const q = [...readQueue(store()), b];
+    const q = [...readQueue(store()), { ...b, person: personOnScreen() }];
     if (!writeQueue(store(), q)) {
       setNotice({
         tone: "danger",

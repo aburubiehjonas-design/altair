@@ -617,6 +617,23 @@ export async function chooseHaccpPerson(
 }
 
 /**
+ * Appli HACCP, tour 12 : une saisie faite sans réseau est signée par la personne choisie au moment de la saisie, pas par
+ * celle qui l'est au retour du réseau (ou par la tablette seule : le choix expire en 30 minutes). Personne inconnue de
+ * l'établissement, ou partie depuis : la session actuelle signe, la saisie n'est jamais perdue.
+ */
+export async function offlineSignerContext(
+  t: TabletSession | null | undefined,
+  current: AccessContext,
+  employeeId: unknown,
+  dbx: DB = defaultDb,
+): Promise<AccessContext> {
+  if (!t || t.device.mode !== "haccp" || typeof employeeId !== "string" || !isUuid(employeeId)) return current;
+  if (t.operator?.employeeId === employeeId) return current;
+  const person = await haccpPersonUser(t.device, employeeId, dbx);
+  return person ? { ...current, userId: person.userId } : current;
+}
+
+/**
  * Déconnexion de l'appareil par lui-même (v0.364, demande du porteur : « pouvoir se déconnecter de chaque application ») :
  * le jeton présenté par l'appareil est effacé en base (la tablette apparaît « non appairée » dans Tablettes et téléphones
  * et se réappaire avec un nouveau code ou QR code d'un responsable). Le droit vient de la possession du jeton, comme pour

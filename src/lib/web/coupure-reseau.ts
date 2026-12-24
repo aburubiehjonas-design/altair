@@ -7,13 +7,25 @@ import { SAISIE_A_REMETTRE } from "@/lib/web/saisie-gardee";
  */
 export const MESSAGE_COUPURE = "Pas de connexion : votre saisie est gardée. Vérifiez le réseau, puis réessayez.";
 
-/** Requête qui n'a pas abouti : texte de l'erreur selon Chrome, Safari et Firefox. Jamais une panne du serveur. */
+/** Le réseau marche, mais ALTAIR redémarre (mise en ligne) : vérifier le Wi-Fi ne servirait à rien. */
+export const MESSAGE_MUET = "ALTAIR n'a pas répondu : votre saisie est gardée. Réessayez dans une minute.";
+
+/**
+ * Page d'attente du serveur (502, 504) reçue à la place de la réponse, le temps d'une mise en ligne. La saisie finissait sur
+ * un écran d'erreur, perdue (appli HACCP, tour 13). Une vraie erreur d'ALTAIR porte un `digest` : elle n'est pas concernée.
+ */
+const serveurMuet = (e: unknown): boolean =>
+  e instanceof Error && !("digest" in e) && /^An unexpected response was received from the server\.?$/i.test(e.message);
+const messageCoupure = (e: unknown) => (serveurMuet(e) ? MESSAGE_MUET : MESSAGE_COUPURE);
+
+/** Requête qui n'a pas abouti : texte de l'erreur selon Chrome, Safari et Firefox, ou serveur qui redémarre. */
 export function estCoupureReseau(e: unknown): boolean {
   return (
-    e instanceof TypeError &&
-    /^(Failed to fetch|Load failed|NetworkError when attempting to fetch resource\.?|The network connection was lost\.?|The Internet connection appears to be offline\.?)$/i.test(
-      e.message,
-    )
+    serveurMuet(e) ||
+    (e instanceof TypeError &&
+      /^(Failed to fetch|Load failed|NetworkError when attempting to fetch resource\.?|The network connection was lost\.?|The Internet connection appears to be offline\.?)$/i.test(
+        e.message,
+      ))
   );
 }
 
@@ -51,7 +63,7 @@ export const sansCoupure =
     } catch (e) {
       if (estCoupureReseau(e)) {
         if (cle) finEnvoi(cle, true);
-        return garder({ ...s, status: "error", message: MESSAGE_COUPURE });
+        return garder({ ...s, status: "error", message: messageCoupure(e) });
       }
       if (cle) finEnvoi(cle, false);
       throw e;
@@ -134,7 +146,7 @@ export const sansCoupureErreur =
     try {
       return await action(s, f);
     } catch (e) {
-      if (estCoupureReseau(e)) return { ...(garde ? garde(s, f) : s), error: MESSAGE_COUPURE };
+      if (estCoupureReseau(e)) return { ...(garde ? garde(s, f) : s), error: messageCoupure(e) };
       throw e;
     }
   };
