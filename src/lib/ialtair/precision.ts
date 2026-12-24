@@ -23,7 +23,14 @@ const VENDRE = "(?:vend|vends|vendons|vendu|vendus|vendue|vendues|servi|servis|s
 const ici = (re: string) => new RegExp(`(?<= |^)(?:${re})(?= |$)`);
 
 const PRODUIT = [
+  // « La part des boissons dans le CA », « top 3 des desserts ».
+  ici(`(?:part|poids|proportion) ${DE} ${NOM}(?= (?:dans|sur) )`),
+  ici(`top (?:\\d+ )?${DE} (?:meilleure?s? )?${NOM}`),
   ici(`combien ${DE} ${NOM}(?= .*${VENDRE}|$)`),
+  // « Combien de cafés hier », « combien de desserts par jour » : une période suffit à dire qu'on parle de ventes.
+  ici(
+    `combien ${DE} ${NOM}(?= (?:hier|avant hier|aujourd hui|ce|cette|la semaine|le mois|le week end|par jour|en moyenne)(?= |$))`,
+  ),
   ici(`${VENDRE}(?: t on| on)? (?:combien |le plus |le moins |plus |beaucoup )?${DE} ${NOM}`),
   ici(
     `(?:ca|chiffres?(?: d affaires?)?|ventes?|recettes?|couverts?|marges?(?: brutes?)?|tva|quantites?)(?: ht| ttc)? (?:${DE}|sur (?:les|le|la|l)) ${NOM}`,
@@ -64,7 +71,9 @@ export function produitsVendus(texte: string): string[] {
   return [premier, ...(autres?.slice(1) ?? []).filter((x) => x && !PAS_UN_PRODUIT.has(x.split(" ")[0]!))];
 }
 
-const DEMANDE_QUANTITE = ici(`combien ${DE} ${NOM}(?= .*${VENDRE})`);
+const DEMANDE_QUANTITE = ici(
+  `combien ${DE} ${NOM}(?= .*${VENDRE}| (?:hier|avant hier|aujourd hui|cette semaine|ce mois|la semaine|le mois|le week end)(?= |$))`,
+);
 /** « Combien de tiramisu vendus » : une question de ventes, même sans aucun mot de vente connu. */
 export const quantiteVendue = (texte: string) => DEMANDE_QUANTITE.test(texte) && produitVendu(texte) !== null;
 
@@ -183,6 +192,8 @@ const POSTE =
 const A_QUI = "(?:mon |ma |le |la |un |une |l |notre |ce |cette )?";
 const PAYE = "(?:gagne|touche|percoit|est(?: il| elle)? payee?)";
 const PERSONNE = [
+  // « Mon chef coûte combien » : une seule personne, et non les charges.
+  ici(`(?:mon|ma|notre) (${POSTE}) (?:me |nous )?coute`),
   ici(`${PAYE} ${A_QUI}(${POSTE})|(?:un |une |mon |ma |le |la |l )(${POSTE}) (?:\\w+ )?${PAYE}`),
   ici(
     `(?:salaire|paie|paye|fiche de paie|bulletin|taux horaire|remuneration|prime)s? (?:brut |net |mensuel )?(?:de|du|d) ${A_QUI}(${POSTE})`,
@@ -235,14 +246,37 @@ export const ventesParServeur = (texte: string): boolean =>
   /(?<= |^)(?:vend\w*|ventes?|ca|chiffre|couverts?|ticket|meilleure?s?|encaisse\w*|rapporte\w*)(?= |$)/.test(texte);
 /** « Combien de salariés j'ai ? » : l'effectif, et non leur coût ni qui travaille un jour donné. */
 export const demandeEffectif = (texte: string): boolean =>
-  /(?<= |^)(?:effectif total|(?:combien|nombre) (?:de |d )(?:salaries?|employes?|apprenties?|apprentis|stagiaires?|cdi|cdd|extras|personnes? dans (?:mon |l )equipe)(?= (?:j ai|ai je|on a|a t on|nous avons|y a t il|avons nous|en tout|au total|dans)|$)|on est combien dans l equipe)(?= |$)/.test(
+  /(?<= |^)(?:effectif total|(?:combien|nombre|liste) (?:de |d |des |de mes )(?:salaries?|employes?|apprenties?|apprentis|stagiaires?|cdi|cdd|extras|personnes? dans (?:mon |l )equipe)(?= (?:j ai|ai je|on a|a t on|nous avons|y a t il|avons nous|en tout|au total|dans|en (?:cdi|cdd|apprentissage|stage|extra))|$)|on est combien dans l equipe)(?= |$)/.test(
     texte,
   );
 /** « Quels contrats se terminent bientôt », « qui a un titre de séjour à renouveler » : des échéances de l'équipe. */
 export const demandeEcheancesRh = (texte: string): boolean =>
-  /(?<= |^)(?:titres? de sejour|autorisations? de travail|periodes? d essai|(?:contrats?|cdd) (?:\w+ ){0,4}(?:signes?|signer|signatures?|terminent?|finissent|finit|expirent?|fin|bientot|renouveler|echeance)|fins? de (?:cdd|contrats?))(?= |$)/.test(
+  /(?<= |^)(?:titres? de sejour|autorisations? de travail|periodes? d essai|visites? medicales?|medecine du travail|(?:signe\w*|finit|finissent|termine\w*) (?:\w+ ){0,3}(?:contrats?|cdd)|(?:contrats?|cdd) (?:\w+ ){0,4}(?:signes?|signer|signatures?|terminent?|finissent|finit|expirent?|fin|bientot|renouveler|echeance)|fins? de (?:cdd|contrats?))(?= |$)/.test(
     texte,
   );
+/** « Quand finit le contrat de Camille ? », « combien de CDD se terminent en janvier ? » : les dates de fin des contrats. */
+export const demandeFinContrat = (texte: string): boolean =>
+  ici(
+    "(?:finit|finissent|termine\\w*|expire\\w*|fin|arrete\\w*) (?:\\w+ ){0,3}(?:contrats?|cdd)|(?:contrats?|cdd) (?:\\w+ ){0,4}(?:finit|finissent|termine\\w*|expire\\w*)",
+  ).test(texte) && !ici("essai|fournisseurs?|bail|assurances?|abonnements?|signe\\w*").test(texte);
+/** « Combien de personnes ont démissionné ? » : des départs, et non des clients. */
+export const demandeDeparts = (texte: string): boolean =>
+  ici(
+    "demission\\w*|licencie\\w*|turn ?over|(?:qui|combien) (?:\\w+ ){0,5}(?:parties?|partis?|quittes?|departs?)|departs? (?:de |des |du |dans )(?:salaries?|personnel|equipe|l equipe|mes )",
+  ).test(texte);
+/** « Des produits rappelés ? » : les rappels officiels rapprochés des achats, et non le stock. */
+export const demandeRappels = (texte: string): boolean =>
+  ici(
+    "rappels? (?:de |des |du )?(?:produits?|lots?|conso\\w*|officiels?|alimentaires?)|(?:produits?|lots?) (?:\\w+ ){0,2}rappell?ee?s?",
+  ).test(texte);
+/** « Quel est le meilleur avis ? », « lis-moi les derniers avis » : le texte des avis, et non la moyenne. */
+export function avisDemandes(texte: string): "meilleur" | "pire" | "derniers" | null {
+  if (ici("(?:meilleurs?|plus beaux?) (?:\\w+ )?avis").test(texte)) return "meilleur";
+  if (ici("pires? (?:\\w+ )?avis|avis (?:le |les )?plus (?:mauvais|negatifs?|severes?)").test(texte)) return "pire";
+  return ici("(?:lis|lire|montre|affiche|voir|donne) (?:\\w+ ){0,3}avis|derniers? avis").test(texte)
+    ? "derniers"
+    : null;
+}
 /** « Combien de jours de congés reste-t-il à Camille ? » : un solde, et non les absences posées. */
 export const demandeSoldeConges = (texte: string): boolean =>
   /(?<= |^)(?:conges?|cp|vacances)(?= |$)/.test(texte) &&
@@ -280,7 +314,7 @@ export const demandeNettoyage = (texte: string): boolean =>
 /** « Température des frigos ce matin » : les degrés relevés, et non le nombre de contrôles oubliés ou à faire. */
 export const demandeTemperatures = (texte: string): boolean =>
   ici(
-    "temperatures?|combien de degres|(?:fait|est) combien dans (?:le|la|les) (?:frigos?|chambres?|congelateurs?)|a combien (?:est|sont) (?:le|la|les|mon|mes) (?:frigos?|chambres?|congelateurs?)",
+    "temperatures?|combien de degres|(?:trop|assez) (?:chaude?s?|froide?s?)|(?:fait|est) combien dans (?:le|la|les) (?:frigos?|chambres?|congelateurs?)|a combien (?:est|sont) (?:le|la|les|mon|mes) (?:frigos?|chambres?|congelateurs?)",
   ).test(texte) &&
   !ici("oubli\\w*|manqu\\w*|faire|faits?(?! combien)|faites?|qui|quand|limites?|normes?|reglementaires?|legales?").test(
     texte,
@@ -372,9 +406,15 @@ export function compteDeCaisse(texte: string): CompteCaisse | null {
 /** « Mon panier moyen le week-end » : tous les week-ends récents, et non le dernier seulement. Rang des jours, lundi = 0. */
 export function joursHabituels(texte: string): { dit: string; rangs: readonly number[] } | null {
   const m = ici(
-    "(?<!ce )(?:(?:le|les|en) )(week ends?|lundis?|mardis?|mercredis?|jeudis?|vendredis?|samedis?|dimanches?)(?! (?:dernier|passe|prochain|\\d))",
+    "(?<!ce )(?:(?:le|les|du|des|en|un|jours? de) )(week ends?|semaine(?= |$)|lundis?|mardis?|mercredis?|jeudis?|vendredis?|samedis?|dimanches?)(?! (?:dernier|passe|prochain|\\d))",
   ).exec(texte);
-  if (!m || !ici("moyen|moyenne|habitude|habituellement|en general").test(texte)) return null;
+  if (!m || !ici("moyen|moyenne|habitude|habituellement|en general|normal|normale|normalement|typique").test(texte))
+    return null;
+  // « En semaine » : du lundi au vendredi, et non la semaine en cours. « La semaine » seule reste une période.
+  if (m[1] === "semaine")
+    return /(?:en|jours? de) semaine/.test(m[0])
+      ? { dit: "en semaine (du lundi au vendredi)", rangs: [0, 1, 2, 3, 4] }
+      : null;
   const rang = "lundi mardi mercredi jeudi vendredi samedi dimanche".split(" ").indexOf(m[1]!.replace(/s$/, ""));
   return rang < 0 ? { dit: "le week-end", rangs: [5, 6] } : { dit: `le ${m[1]!.replace(/s$/, "")}`, rangs: [rang] };
 }

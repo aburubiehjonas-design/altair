@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { importSalesFile, listSalePayments, listSales, revertImport } from "@/lib/services/finance/sales";
@@ -424,4 +424,19 @@ describe("Calculs en base (TEC-001) : mêmes chiffres que le calcul ligne à lig
     // Mémoire bornée : les totaux agrégés en base ne chargent pas les lignes.
     expect(process.memoryUsage().rss - t0).toBeLessThan(200 * 1024 * 1024);
   }, 60_000);
+});
+
+describe("Horaires ajoutés au même instant", () => {
+  it("C07-047 : six services qui se chevauchent, un seul passe", async () => {
+    // Connexions déjà ouvertes : sinon la première écriture finit avant que les autres commencent.
+    await Promise.all(Array.from({ length: 6 }, () => db.execute(sql`SELECT pg_sleep(0.05)`)));
+    const tous = await Promise.allSettled(
+      ["Matin", "Aube", "Réveil", "Marché", "Croissants", "Café"].map((name) =>
+        saveServicePeriod(A.ctx, est, { name, start: "07:00", end: "10:00" }),
+      ),
+    );
+    const ok = tous.flatMap((r) => (r.status === "fulfilled" ? [r.value] : []));
+    expect(ok).toHaveLength(1);
+    await deleteServicePeriod(A.ctx, est, ok[0]!);
+  });
 });

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { versionActualite } from "@/lib/marketing/version-vue";
 import Link from "next/link";
 import { Plus, Settings } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
@@ -75,7 +76,7 @@ function PostCard({
         <div className="mt-2 flex flex-wrap gap-2">
           <ActionForm
             action={approveGooglePostAction}
-            hidden={{ id: p.id }}
+            hidden={{ id: p.id, vue: versionActualite(p) }}
             submit="Valider"
             pending="…"
             buttonClass={small}

@@ -401,6 +401,8 @@ export default async function CustomerPage({
             </p>
             {canManage && (
               <ActionForm
+                // Après une fusion, les cases reprennent les accords enregistrés : une case périmée les retirerait au prochain enregistrement.
+                key={[c.consentEmail, c.consentEmailTracking, c.consentSms, c.consentWhatsapp, c.consentSource].join()}
                 action={consentAction}
                 hidden={{ id: c.id }}
                 submit="Enregistrer les consentements"
