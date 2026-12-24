@@ -14,6 +14,7 @@ import { Alert, Card, CardTitle, Input, Label, PageHeader, Select, buttonClass }
 import { FigureCard } from "@/components/finance/figure";
 import { todayParis } from "@/lib/web/scope";
 import { loadScope } from "../../scope-data";
+import { pluriel } from "@/lib/format/pluriel";
 import { SubmitOnChange } from "@/components/ui/submit-on-change";
 
 export const metadata: Metadata = { title: "Simulations" };
@@ -116,7 +117,7 @@ export default async function SimulationsPage({
       <PageHeader
         eyebrow="ALTAIR Finance"
         title="Simulations"
-        description={`Réponses chiffrées aux grandes questions, calculées sur la moyenne mensuelle de vos 3 derniers mois complets (${fmtDay(base.period.from)} → ${fmtDay(base.period.to)}) : ventes importées, achats, charges et masse salariale estimée. Rien n'est enregistré.`}
+        description={`Réponses chiffrées aux grandes questions, calculées sur la moyenne mensuelle ${base.months > 1 ? `de vos ${base.months} derniers mois complets` : "de votre dernier mois complet"} (${fmtDay(base.period.from)} → ${fmtDay(base.period.to)}) : ventes importées, achats, charges et masse salariale estimée. Rien n'est enregistré.`}
         actions={
           scope.establishments.length > 1 ? (
             <form method="get" action="/finance/simulations" className="flex items-end gap-2">
@@ -149,6 +150,14 @@ export default async function SimulationsPage({
       {scope.error && (
         <div className="mb-4">
           <Alert tone="warning" title={scope.error} />
+        </div>
+      )}
+      {base.salesStart && (
+        <div className="mb-4" data-simulation-short-base>
+          <Alert
+            tone="info"
+            title={`Vos ventes commencent le ${fmtDay(base.salesStart)} : la moyenne porte sur ${pluriel(base.months, "mois", "mois")} au lieu de 3. Les réponses seront plus sûres avec le temps.`}
+          />
         </div>
       )}
       {base.revenueHt === null && (
@@ -187,7 +196,7 @@ export default async function SimulationsPage({
             name="charges"
             label="Charges patronales (%)"
             value={v("charges")}
-            placeholder={base.employerChargePct ?? "à renseigner"}
+            placeholder={base.employerChargePct?.replace(".", ",") ?? "à renseigner"}
             hint="vide = taux des paramètres de masse salariale"
           />
           <Field id="h-ca" name="ca" label="CA HT en plus attendu / mois" value={v("ca")} placeholder="0" />

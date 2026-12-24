@@ -65,6 +65,20 @@ export default async function parcours({ browser, step, loginAs }) {
     await box.locator('[data-quick-row="recent"]').filter({ hasText: "Équipe" }).first().waitFor();
     await box.getByRole("combobox").fill("camille");
     await box.locator('[data-quick-row="result"]').filter({ hasText: "Camille" }).first().waitFor();
+    // Audit 360° (chantier 08, tour 4) : une recherche sans résultat le dit ; la ligne choisie aux flèches reste visible.
+    await box.getByRole("combobox").fill("zzqx");
+    await box.locator("[data-quick-notice]").filter({ hasText: "Aucun résultat" }).waitFor();
+    await box.getByRole("combobox").fill("de");
+    await box.locator('[data-quick-row="result"]').first().waitFor();
+    for (let i = 0; i < 14; i++) await d.page.keyboard.press("ArrowDown");
+    assert.ok(
+      await box.locator('[role="option"][aria-selected="true"]').evaluate((o) => {
+        const row = o.getBoundingClientRect();
+        const list = o.closest("ul").getBoundingClientRect();
+        return row.top >= list.top - 1 && row.bottom <= list.bottom + 1;
+      }),
+      "ligne choisie au clavier visible",
+    );
     await box.getByRole("combobox").fill("planning");
     await box.locator('[data-quick-row="page"]').first().waitFor();
     await d.page.keyboard.press("Enter");

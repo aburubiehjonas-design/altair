@@ -9,6 +9,8 @@ import { nextThenNewest, photoPage } from "@/lib/social/photo-order";
 import { ActionForm } from "@/components/ui/action-form";
 import { Pager } from "@/components/ui/pager";
 import { Alert, Badge, Card, CardTitle, EmptyState, Input, PageHeader, Select } from "@/components/ui/primitives";
+import { GoogleReadingAlert } from "@/components/google/reading-alert";
+import { googleReadingProblems } from "@/lib/services/marketing/google-fiche";
 import { loadScope } from "../../scope-data";
 import { listingPhotos } from "@/lib/services/marketing/google-listing-photos";
 import { LISTING_CATEGORIES, LISTING_PHOTO_UNSURE, listingCategoryLabel } from "@/lib/google/listing-photos";
@@ -41,10 +43,11 @@ export default async function GooglePhotosPage({
   const scope = await loadScope(s.ctx, sp, { allowAll: false });
   if (!scope.establishments.length) return <EmptyState title="Aucun établissement accessible" />;
   const est = scope.establishments.find((e) => e.id === scope.selection) ?? scope.establishments[0]!;
-  const [lib, st, listing] = await Promise.all([
+  const [lib, st, listing, problems] = await Promise.all([
     googlePhotoLibrary(s.ctx, est.id),
     getGooglePostSettings(s.ctx, est.id),
     listingPhotos(s.ctx, est.id),
+    googleReadingProblems(s.ctx, [est.id]),
   ]);
   const publish = listing.linked && hasPermission(s.ctx, "reviews.manage");
   const manage = hasPermission(s.ctx, "marketing.manage");
@@ -72,6 +75,7 @@ export default async function GooglePhotosPage({
           ))}
         </nav>
       )}
+      <GoogleReadingAlert problems={problems} />
       {!st.srcPhotos && (
         <div className="mb-4">
           <Alert tone="warning" title="Photos désactivées dans le rythme des actualités.">

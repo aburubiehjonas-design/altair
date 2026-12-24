@@ -48,7 +48,7 @@ const optDate = z
   .optional()
   .nullable()
   .transform((v) => v || null)
-  .refine((v) => v === null || /^\d{4}-\d{2}-\d{2}$/.test(v), "Date invalide (AAAA-MM-JJ)");
+  .refine((v) => v === null || (/^\d{4}-\d{2}-\d{2}$/.test(v) && isCalendarDay(v)), "Date invalide (AAAA-MM-JJ)");
 /** Montant saisi « 1 234,56 » → « 1234.56 » (chaîne décimale, jamais de flottant). */
 const optMoney = (label: string) =>
   z
@@ -491,7 +491,8 @@ export async function disposeAsset(
   assertPermission(ctx, "purchases.manage");
   if (!isUuid(id)) throw new AssetError("Bien introuvable.", { code: "introuvable" });
   const reason = motifSaisi(input.reason);
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(input.disposedOn)) throw new AssetError("Date de sortie invalide.");
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(input.disposedOn) || !isCalendarDay(input.disposedOn))
+    throw new AssetError("Date de sortie invalide.");
   if (reason.length < 3) throw new AssetError("Indiquez le motif de la sortie (vente, rebut, fin de contrat…).");
   const fa = schema.fixedAssets;
   const [a] = await dbx
