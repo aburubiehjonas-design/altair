@@ -1,4 +1,5 @@
 "use client";
+import { dureeMinutes as dur } from "@/lib/haccp/service-time";
 import { useActionState, useEffect, useRef, useState } from "react";
 import { useChanged } from "@/lib/react/use-changed";
 import {
@@ -31,7 +32,6 @@ const hm = (d: number) =>
   new Intl.DateTimeFormat("fr-FR", { timeZone: "Europe/Paris", hour: "2-digit", minute: "2-digit" }).format(
     new Date(d),
   );
-const dur = (m: number) => (m >= 60 ? `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, "0")}` : `${m} min`);
 
 export type MethodChoice = {
   id: string;
