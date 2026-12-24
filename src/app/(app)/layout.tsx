@@ -1,3 +1,4 @@
+import { FormPending } from "@/components/ui/form-pending";
 import { serviceDay } from "@/lib/haccp/service-time";
 import "../globals.css";
 import Link from "next/link";
@@ -35,7 +36,7 @@ import { EnvoiEnAttente } from "@/components/haccp/envoi-en-attente";
 import { HaccpWhoBar, HaccpWhoGate } from "../tablette/haccp-who-bar";
 import { haccpPeople } from "@/lib/services/account/tablets";
 import { Suspense } from "react";
-import { FloatingDetails, RestaurantWatch, SessionWatch } from "@/components/shell/plus-tard";
+import { FloatingDetails, KeepFolds, RestaurantWatch, SessionWatch } from "@/components/shell/plus-tard";
 import { BackCloses } from "@/components/shell/back-closes";
 import { KeepSearch } from "@/components/shell/keep-search";
 import { KeepInput } from "@/components/shell/keep-input";
@@ -415,6 +416,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
               </Link>
             </span>
             <form action={annonceErreursLueAction} className="shrink-0">
+              <FormPending />
               <button
                 type="submit"
                 className="inline-flex min-h-6 shrink-0 items-center rounded-full border border-border bg-surface px-3 py-0.5 text-xs font-semibold pointer-coarse:min-h-11"
@@ -497,6 +499,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             <Suspense fallback={null}>
               <DayWatch />
               <KeepSearch />
+              <KeepFolds />
               <BackCloses />
               <KeepInput owner={`${s.user.id}:${s.org.id}`} />
               {/* Applis des stores : session de 30 à 90 jours, et pas d'onglet à côté pour se reconnecter. */}

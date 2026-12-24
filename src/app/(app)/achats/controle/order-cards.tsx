@@ -7,7 +7,7 @@
  * (bouton « Afficher les suivantes », rien n'est retiré) et chaque document tient sur une ligne au téléphone.
  */
 import Link from "next/link";
-import { useState } from "react";
+import { useRetrouve } from "@/lib/web/retrouve";
 import { Badge, buttonClass } from "@/components/ui/primitives";
 import { useStaged } from "@/components/ui/use-staged";
 
@@ -72,7 +72,7 @@ const DOC =
 const DOC_BODY = "max-md:text-right";
 
 export function OrderCards({ rows, canManage }: { rows: OrderControlView[]; canManage: boolean }) {
-  const [limit, setLimit] = useState(PAGE);
+  const [limit, setLimit] = useRetrouve("commandes", PAGE);
   const n = useStaged(Math.min(rows.length, limit), 20, 100);
   const rest = rows.length - limit;
   return (

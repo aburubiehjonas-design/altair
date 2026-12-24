@@ -7,6 +7,8 @@ import Link from "next/link";
 import { memo, startTransition, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { useChanged } from "@/lib/react/use-changed";
 import { parseStringList, useStored, writeStored } from "@/lib/react/use-stored";
+import { estUnRetour } from "@/lib/web/ouvre-en-haut";
+import { useRetrouve } from "@/lib/web/retrouve";
 import {
   AlertCircle,
   ArrowLeft,
@@ -161,8 +163,8 @@ export function CatalogShop({
   }, [cart]);
   const [loaded, setLoaded] = useState(false);
   const [q, setQ] = useState("");
-  const [filter, setFilter] = useState<string>("tout");
-  const [favOnly, setFavOnly] = useState(false);
+  const [filter, setFilter] = useRetrouve<string>("famille", "tout");
+  const [favOnly, setFavOnly] = useRetrouve("favoris", false);
   const [open, setOpen] = useState(false);
   const [drawer, setDrawer] = useState(false);
   const [onlySup, setOnlySup] = useState<string[]>([]);
@@ -457,16 +459,17 @@ export function CatalogShop({
     ];
   }, [base, items, families, familyImages]);
   // Pages de 50 produits (demande du porteur, 07/12) : catégorie choisie, puis Précédent · n / N · Suivant.
-  const [page, setPage] = useState(1);
+  const [page, setPage] = useRetrouve("page", 1);
   // « Tout afficher » (v0.315, demande du porteur du 10/12/2026) : tous les produits de la catégorie choisie d'un coup.
-  const [showAll, setShowAll] = useState(false);
+  const [showAll, setShowAll] = useRetrouve("tout", false);
   // « Tout afficher » par morceaux (v0.666) : les 50 premiers produits tout de suite, puis 150 de plus à chaque image, en
   // arrière-plan (transition) : 900 produits d'un coup bloquaient un téléphone lent ~1,4 s sans rien afficher.
-  const [drawn, setDrawn] = useState(PAGE);
+  const [drawn, setDrawn] = useState(() => (estUnRetour() ? Infinity : PAGE));
   // Ouverture de Commander (v0.677) : le premier dessin ne fait que les 12 premiers produits (l'écran d'un téléphone en montre
   // 5), la suite de la page arrive juste après, en arrière-plan. Avant : 50 lignes créées et mises en page avant le premier
   // affichage, ~0,3 s de plus qu'une autre page sur un téléphone lent.
-  const [opened, setOpened] = useState(false);
+  // Au retour en arrière, toute la page tout de suite : avec 12 lignes seulement, le navigateur ne pouvait pas rendre la place.
+  const [opened, setOpened] = useState(estUnRetour);
   useEffect(() => startTransition(() => setOpened(true)), []);
   if (useChanged(`${showAll}|${dq}|${df}|${onlySup}|${favOnly}`)) setDrawn(PAGE);
   useEffect(() => {
@@ -1755,7 +1758,7 @@ const ShopRow = memo(function ShopRow({
   ) : (
     <li
       key={it.itemId}
-      className="py-3.5 [contain-intrinsic-size:auto_132px] [content-visibility:auto] sm:py-5"
+      className="py-3.5 [contain-intrinsic-size:auto_139px] [content-visibility:auto] sm:py-5 sm:[contain-intrinsic-size:auto_97px] lg:[contain-intrinsic-size:auto_80px]"
       data-catalog-item={it.name}
     >
       <div className="flex gap-3 sm:gap-4">
