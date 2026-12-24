@@ -55,6 +55,7 @@ import { createFlusher } from "@/lib/notify/flusher";
 import { STORE_APPS } from "@/lib/pwa/store-apps";
 import { withoutTenant } from "@/lib/db/tenant";
 import { writeAudit } from "@/lib/services/core/audit";
+import { requireAllEstablishments } from "@/lib/services/core/scope";
 import { listUserOrganizations, loadAccessContext } from "@/lib/services/core/access";
 import {
   deliverOutbox,
@@ -1162,6 +1163,7 @@ const templateSchema = z.object({
 export async function saveTemplate(ctx: AccessContext, input: z.input<typeof templateSchema>, dbx: DB = defaultDb) {
   assertPermission(ctx, TEMPLATE_PERMISSION);
   const v = templateSchema.parse(input);
+  await requireAllEstablishments(ctx, dbx);
   if (!CATEGORIES.some((c) => c.code === v.category)) throw new NotificationError("Sujet inconnu.");
   const lim = TEMPLATE_LIMITS[v.channel];
   const subject = lim.subject ? v.subject.trim() : "";
@@ -1202,6 +1204,7 @@ export async function resetTemplate(
   dbx: DB = defaultDb,
 ) {
   assertPermission(ctx, TEMPLATE_PERMISSION);
+  await requireAllEstablishments(ctx, dbx);
   await dbx.transaction(async (tx) => {
     await tx
       .delete(T)

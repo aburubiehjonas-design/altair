@@ -45,7 +45,7 @@ import { loadAccessContext } from "@/lib/services/core/access";
 import { activeMailConfig, enqueueMail } from "@/lib/services/core/mail";
 import { dispatchNotification } from "@/lib/services/core/notification-center";
 import { writeAudit } from "@/lib/services/core/audit";
-import { requireEstablishment } from "@/lib/services/core/scope";
+import { requireAllEstablishments, requireEstablishment } from "@/lib/services/core/scope";
 import {
   RuleConditionsError,
   conditionsAllowNow,
@@ -147,6 +147,7 @@ async function checkInput(ctx: AccessContext, v: z.output<typeof ruleSchema>, db
   // Règle qui prépare un brouillon : son auteur doit lui-même pouvoir créer ce brouillon (aucune élévation de droits).
   if (isDraftAction(v.action)) assertPermission(ctx, ACTION_PERMISSION[v.action as DraftAction]);
   if (v.establishmentId) await requireEstablishment(ctx, v.establishmentId, dbx);
+  else await requireAllEstablishments(ctx, dbx);
   const ids = [...new Set(v.recipientIds)];
   const ok = await dbx
     .select({ id: schema.memberships.userId })
@@ -203,6 +204,7 @@ export async function setPaused(
   const why = reason?.trim() || null;
   if (paused && (!why || why.length < 3))
     throw new AutomationError("Indiquez en quelques mots pourquoi vous arrêtez tout.");
+  await requireAllEstablishments(ctx, dbx);
   const values = {
     paused,
     pausedReason: paused ? why : null,
