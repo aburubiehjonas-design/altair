@@ -597,6 +597,17 @@ const LIMITES: readonly { mots: RegExp; titre: string; texte: string; lien?: { h
     lien: { href: "/finance/resultat", label: "Voir le résultat" },
   },
   {
+    mots: /(?<= |^)combien (?:\w+ ){1,5}(?:consomme|consommons|utilise|utilisons)(?:nt)? (?:\w+ ){0,2}par (?:jour|semaine|mois)(?= |$)/,
+    titre: "Consommation d'un produit",
+    texte:
+      "Je ne mesure pas ce que la cuisine consomme. Je sais donner ce que vous achetez : demandez par exemple « Combien j'ai acheté de beurre ce mois-ci ? ».",
+  },
+  {
+    mots: /(?<= |^)(?:age moyen|moyenne d age)(?= |$)/,
+    titre: "Âge de l'équipe",
+    texte: "Je n'utilise pas l'âge des personnes ici : c'est une donnée personnelle, elle reste dans leur fiche.",
+  },
+  {
     mots: /(?<= |^)delais? moyens? (?:\w+ ){0,2}(?:paiement|reglement)(?= |$)|(?<= |^)(?:paye|payer|regle|regler) (?:\w+ ){0,3}fournisseurs? en combien de (?:temps|jours)(?= |$)/,
     titre: "Délai de paiement des fournisseurs",
     texte:

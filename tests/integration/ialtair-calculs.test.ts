@@ -5,6 +5,8 @@ import { PACKS, viewOf } from "@/lib/modules/packs";
 import { addDaysIso } from "@/lib/reports/period";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { createInvoice, createSupplier } from "@/lib/services/purchasing/purchases";
+import { createShift } from "@/lib/services/team/planning";
+import { createEmployee } from "@/lib/services/team/team";
 import { repondre } from "@/lib/services/steering/ialtair";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
@@ -94,6 +96,27 @@ beforeAll(async () => {
       },
     ] as never,
   });
+  // Semaine du 14 décembre : Lina 5 fois 8 h (temps plein), Tom 2 fois 8 h (24 h au contrat).
+  for (const [firstName, weeklyHours, jours] of [
+    ["Lina", "35", ["14", "15", "16", "17", "18"]],
+    ["Tom", "24", ["15", "17"]],
+  ] as const) {
+    const { id: employeeId } = await createEmployee(A.ctx, {
+      establishmentId: cafe,
+      team: "Salle",
+      firstName,
+      birthName: "Fictif",
+      contract: { kind: "cdi", startDate: "2025-11-03", position: "Serveur", weeklyHours, hourlyRateGross: "13" },
+    });
+    for (const j of jours)
+      await createShift(A.ctx, {
+        establishmentId: cafe,
+        employeeId,
+        date: `2026-12-${j}`,
+        startTime: "10:00",
+        endTime: "18:00",
+      });
+  }
 });
 afterAll(async () => {
   await pool.end();
@@ -213,6 +236,21 @@ describe("la suite de la conversation garde le calcul", () => {
     let r: Awaited<ReturnType<typeof repondre>> | null = null;
     for (const q of questions) r = await repondre(A.ctx, q, vue, r?.contexte ?? null, NOW);
     expect(plat(r!.blocs[0]!.texte)).toContain(attendu);
+  });
+});
+
+describe("équipe et achats", () => {
+  it.each([
+    ["qui a fait plus de 35 heures la semaine dernière", "1 personne avec plus de 35 h : Lina"],
+    ["qui a fait moins de 20 heures la semaine dernière", "1 personne avec moins de 20 h : Tom"],
+    ["moyenne d'heures par semaine de Lina", "10 h par semaine en moyenne. Lina"],
+    ["combien de temps partiels", "1 personne à temps partiel"],
+    ["nombre de CDI", "2 personnes en CDI"],
+    ["montant moyen d'une facture en novembre", "6 200,00 € HT par facture en moyenne, sur 1 facture"],
+  ])("« %s »", async (q, attendu) => expect((await un(q)).texte).toContain(attendu));
+
+  it("« combien de beurre je consomme par semaine » : la limite est dite, et non les ventes", async () => {
+    expect((await un("combien de beurre je consomme par semaine")).titre).toBe("Consommation d'un produit");
   });
 });
 

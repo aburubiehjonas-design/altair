@@ -511,6 +511,7 @@ export const INTENTIONS: readonly Intention[] = [
     page: "/finance/masse-salariale",
     defaut: "mois",
     motifs: [
+      [15, "qui (?:\\w+ ){0,3}(?:plus|moins) de \\d+ ?h(?:eures?)?|moyenne (?:d |des )heures?"],
       [15, "ratio (?:de |du |des )?(?:personnel|main d oeuvre|salaires?|masse salariale)"],
       [15, "heures? (?:de travail )?(?:prevues?|planifiees?)|heures? (?:\\w+ ){0,3}(?:au|dans le) planning"],
       [15, "part (?:du personnel|des salaires|de la masse salariale|de l equipe)"],
@@ -877,6 +878,7 @@ export const INTENTIONS: readonly Intention[] = [
     page: "/achats",
     defaut: "mois",
     motifs: [
+      [15, "(?:montant|prix|valeur) moyenn?e? (?:d une |des |de mes |par )factures?|factures? moyennes?"],
       [
         15,
         "^(?:(?:montre|donne|affiche|voir)(?: moi| nous)? )?(?:toutes )?(?:les |mes |nos )?factures (?:de la |chez )\\w+",
@@ -1053,6 +1055,11 @@ export const INTENTIONS: readonly Intention[] = [
     sens: "futur",
     defaut: "jour",
     motifs: [
+      [15, "combien (?:j ai|on a|ai je) de temps (?:partiels?|pleins?)"],
+      [
+        15,
+        "(?:combien|nombre) de (?:cdi|cdd|temps (?:partiels?|pleins?))(?= (?:j ai|ai je|on a|dans|en tout|au total)|$)|(?:combien|nombre) de shifts?",
+      ],
       [15, "qui (?:\\w+ ){0,3}(?:appeler|contacter|rappeler) (?:\\w+ ){0,6}(?:malade|absente?|remplacer|manque)"],
       [15, "^(?:combien|nombre) (?:de |d )(?:salaries?|employes?|personnes? dans l equipe)$"],
       [15, "combien de monde (?:en salle|en cuisine|au bar)"],
@@ -1337,6 +1344,7 @@ export const INTENTIONS: readonly Intention[] = [
     page: "/haccp",
     defaut: null,
     motifs: [
+      [15, "derniers? releves? (?:du |des |de la |de l )?(?:frigos?|congelateurs?|chambres?)"],
       [15, "^(?:la |les |mes |quelles? )?temperatures?(?! (?:dehors|exterieure?s?|demain|a paris))"],
       [15, "controles? (?:\\w+ ){0,2}(?:en retard|a faire|manque\\w*|oublie\\w*)"],
       [
@@ -1437,6 +1445,7 @@ export const INTENTIONS: readonly Intention[] = [
     page: "/",
     defaut: null,
     motifs: [
+      [15, "taches? (?:\\w+ )?en retard"],
       [15, "(?:que|quoi|ce que) (?:je |on )?(?:dois|doit) (?:je |on )?savoir"],
       [13, "to do"],
       [

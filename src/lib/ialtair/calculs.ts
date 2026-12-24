@@ -187,7 +187,9 @@ export function calculDemande(
   )
     return { genre: "familles", parClient: false, alcool };
   if (SEMAINES.test(texte)) {
-    if (!autre) return { genre: "semaines", mesure: "ca" };
+    // « Combien de beurre je consomme par semaine » ne parle pas des ventes.
+    if (!autre && !/(?<= |^)(?:consomm\w*|utilis\w*|kilos?|litres?)(?= |$)/.test(texte))
+      return { genre: "semaines", mesure: "ca" };
     if (!/(?<= |^)(?:heures?|jours?|repos|contrats?|fournisseurs?|plannings?|reservations?)(?= |$)/.test(texte)) {
       if (/(?<= |^)(?:ticket|panier)(?= |$)/.test(texte)) return { genre: "semaines", mesure: "ticket" };
       if (/(?<= |^)(?:couverts?|clients?)(?= |$)/.test(texte)) return { genre: "semaines", mesure: "couverts" };
