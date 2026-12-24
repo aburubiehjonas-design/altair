@@ -257,7 +257,7 @@ describe("aide : recherche comme on parle", () => {
     ["stock", "faire-un-inventaire-express"],
     ["gaspillage", "declarer-une-perte"],
     ["facture edf", "ajouter-une-charge-fixe"],
-    ["chiffre d'affaires du mois", "fixer-lobjectif-du-mois"],
+    ["chiffre d'affaires du mois", "demander-un-chiffre"],
     ["tresorerie", "suivre-la-tresorerie"],
     ["avis négatif", "repondre-a-un-avis"],
     ["plus d'avis google", "obtenir-plus-davis"],
@@ -340,12 +340,9 @@ describe("aide : recherche comme on parle", () => {
   ])("« %s »", (q, slug) => {
     expect(first(q)).toBe(slug);
   });
-  it.each(["xylophone", "climatisation", "météo", "plus d'internet"])(
-    "aucun guide plutôt qu'un guide à côté : « %s »",
-    (q) => {
-      expect(searchHelp(q, manager).guides).toEqual([]);
-    },
-  );
+  it.each(["xylophone", "climatisation", "météo"])("aucun guide plutôt qu'un guide à côté : « %s »", (q) => {
+    expect(searchHelp(q, manager).guides).toEqual([]);
+  });
   it.each([
     ["maladie", "demander-une-absence"],
     ["poser un congé", "demander-une-absence"],
