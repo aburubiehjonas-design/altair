@@ -124,11 +124,11 @@ export default async function PrevisionsPage({
   let leverError: string | null = null;
   let prof;
   try {
-    prof = await profitability(s.ctx, scope.establishmentIds, refPeriod, raw);
+    prof = await profitability(s.ctx, scope.establishmentIds, refPeriod, raw, undefined, today);
   } catch (e) {
     if (!(e instanceof FinancialInputError)) throw e;
     leverError = e.message;
-    prof = await profitability(s.ctx, scope.establishmentIds, refPeriod, {});
+    prof = await profitability(s.ctx, scope.establishmentIds, refPeriod, {}, undefined, today);
   }
   const { breakEven: be, simulation: sim } = prof;
   const keep = { e: scope.selection, d: start, h: String(horizon), m: month };
@@ -459,7 +459,17 @@ export default async function PrevisionsPage({
           }
         >
           Seuil de rentabilité — {monthLabel(month)}
+          {prof.inProgress ? `, du 1er au ${fmtDay(prof.period.to)}` : ""}
         </CardTitle>
+        {prof.purchasesGap && (
+          <div className="mb-3" data-purchases-gap>
+            <Alert tone="warning" title="Achats sans doute incomplets : le seuil paraît trop bas">
+              Achats de marchandises à {prof.purchasesGap.currentPct.replace(".", ",")} % du CA, contre{" "}
+              {prof.purchasesGap.usualPct.replace(".", ",")} % l&apos;an dernier sur la même période. Des factures
+              d&apos;achat ne sont sans doute pas encore arrivées.
+            </Alert>
+          </div>
+        )}
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <FigureCard figure={be.breakEvenRevenue} emphasis />
           <FigureCard figure={be.contributionMarginRate} />
@@ -474,18 +484,22 @@ export default async function PrevisionsPage({
           ) : be.reached ? (
             <>
               Point mort atteint le <strong>{fmtDay(be.breakEvenDate!)}</strong> (jour {be.breakEvenDay}) au rythme
-              moyen du mois : au-delà, chaque euro de marge sur coûts variables devient du résultat.
+              moyen {prof.inProgress ? "des jours écoulés" : "du mois"} : au-delà, chaque euro de marge sur coûts
+              variables devient du résultat.
             </>
           ) : (
             <span className="text-danger">
-              Seuil non atteint ce mois-ci : le CA HT ({formatFigure(prof.result.revenueHt)}) reste sous le seuil.
+              Seuil non atteint {prof.inProgress ? "à ce jour" : "sur ce mois"} : le CA HT (
+              {formatFigure(prof.result.revenueHt)}) reste sous le seuil.
             </span>
           )}
         </p>
       </Card>
 
       <Card className="mt-6" data-simulator>
-        <CardTitle hint={`Part du mois de ${monthLabel(month)} et applique vos hypothèses. Rien n'est enregistré.`}>
+        <CardTitle
+          hint={`Part du mois de ${monthLabel(month)}${prof.inProgress ? " à ce jour" : ""} et applique vos hypothèses. Rien n'est enregistré.`}
+        >
           Simulateur « et si »
         </CardTitle>
         {leverError && (

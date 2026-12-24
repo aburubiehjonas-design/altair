@@ -228,6 +228,61 @@ describe("alertes réglées", () => {
     expect(await unread()).toEqual(["équipe"]);
   });
 
+  it("rappel de la semaine : le nouveau remplace l'ancien, pas celui d'un autre restaurant", async () => {
+    const at = (title: string, days: number) =>
+      db.insert(N).values({
+        organizationId: org,
+        userId: A.userId,
+        kind: "entretien_a_suivre",
+        title,
+        body: `il y a ${days} jours`,
+        createdAt: new Date(Date.now() - days * 86_400_000),
+      });
+    await at("Bistrot du Port : pannes et entretien à suivre", 7);
+    await at("Bistrot du Port : pannes et entretien à suivre", 0);
+    await at("Bistrot du Parc : pannes et entretien à suivre", 7);
+    await settleSolvedAlerts();
+    const left = (await db.select().from(N)).filter((n) => !n.readAt).map((n) => `${n.title.slice(0, 15)} ${n.body}`);
+    expect(left.sort()).toEqual(["Bistrot du Parc il y a 7 jours", "Bistrot du Port il y a 0 jours"]);
+  });
+
+  it("compte Google relié de nouveau : son alerte s'éteint, celle d'un avis reste", async () => {
+    const T = schema.integrationConnections;
+    await db
+      .insert(T)
+      .values({ organizationId: org, provider: "google_account", status: "error", lastError: "Retiré" });
+    await put("avis_alerte", "/administration/connexions", "google");
+    await put("avis_alerte", `/reputation?e=${est}`, "avis");
+    await settleSolvedAlerts();
+    expect((await unread()).sort()).toEqual(["avis", "google"]);
+    await db.update(T).set({ status: "connected", lastError: null });
+    await settleSolvedAlerts();
+    expect(await unread()).toEqual(["avis"]);
+  });
+
+  it("situation à valider : réglée une fois décidée", async () => {
+    const [rule] = await db
+      .insert(schema.automationRules)
+      .values({ organizationId: org, name: "Règle", trigger: "alertes", createdBy: A.userId })
+      .returning({ id: schema.automationRules.id });
+    const T = schema.automationApprovals;
+    await db.insert(T).values({
+      organizationId: org,
+      ruleId: rule!.id,
+      approverId: A.userId,
+      day: day(0),
+      itemKey: "k",
+      title: "Situation",
+      href: "/alertes",
+    });
+    await put("automatisation_a_valider", "/automatisations/validations");
+    await settleSolvedAlerts();
+    expect(await unread()).toHaveLength(1);
+    await db.update(T).set({ status: "approved", decidedAt: new Date(), decidedBy: A.userId });
+    await settleSolvedAlerts();
+    expect(await unread()).toEqual([]);
+  });
+
   it("réglée puis de nouveau : la seconde alerte arrive, même dans les dix minutes", async () => {
     const send = () =>
       dispatchNotification(db, org, [A.userId], {

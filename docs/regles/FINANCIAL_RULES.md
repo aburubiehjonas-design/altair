@@ -437,6 +437,7 @@ Toute valeur de ce chapitre est une prévision de gestion : statut « Donnée pr
 - Sur une période passée (un mois), depuis le résultat opérationnel estimé (§7) : charges variables = achats alimentaires + boissons + frais bancaires et commissions CB ; charges fixes = toutes les autres catégories, masse salariale comprise (hypothèse de classement à valider avec l'expert-comptable, K-166).
 - Taux de marge sur coûts variables = (CA HT − variables) ÷ CA HT ; seuil = fixes ÷ taux ; marge de sécurité = (CA HT − seuil) ÷ CA HT. Taux nul ou négatif : seuil inatteignable, « Donnée manquante » avec avertissement.
 - Point mort = premier jour k de la période où k × CA HT ÷ jours ≥ seuil (rythme moyen, K-168). Seuil non atteint : pas de date.
+- Mois en cours (C19-096) : ventes et charges du 1er à aujourd'hui (charges au prorata), jamais le loyer et les salaires du mois entier face aux ventes de quelques jours. Le simulateur part de la même base. Achats de marchandises sous la moitié de la part de l'an dernier : le seuil est annoncé « sans doute trop bas » (C19-098).
 
 ### FIN-FORECAST-003 — simulateur « et si »
 - Base = résultat estimé de la période de référence. Leviers (vides = inchangés) : prix (%), couverts (%), food cost visé (% du CA HT), masse salariale (%), autres charges (€ HT signés).
@@ -458,7 +459,7 @@ Toute valeur de ce chapitre est une prévision de gestion : statut « Donnée pr
 - Contraintes : contrat en cours, aucune absence, aucun chevauchement (tous établissements), 11 h 30 par jour en salle et 11 h en cuisine, 48 h par semaine, 11 h de repos entre deux journées (dimanche précédent et lundi suivant compris), 5 jours travaillés au plus. Personne n'est proposé contre une règle qui lui est propre : disponibilités déclarées, moins de 18 ans, coupures et heures complémentaires d'un temps partiel, titre de travail (mêmes contrôles que les alertes du planning). Les shifts d'un autre établissement occupent le salarié sans couvrir le besoin d'ici. Heures au-delà du contrat signalées.
 
 ## 25. Simulations stratégiques (v0.166, `src/lib/finance/strategy.ts`)
-- Base : moyenne mensuelle des 3 derniers mois complets du résultat opérationnel estimé ; moins de 3 mois depuis la première vente : moyenne sur les seuls mois écoulés (un premier mois commencé après le 7 est écarté, sauf s'il est le seul). Variables = mêmes catégories que le seuil de rentabilité (achats alimentaires, boissons, commissions bancaires et des plateformes, redevances de franchise) ; le reste est fixe.
+- Base : moyenne mensuelle des 3 derniers mois complets du résultat opérationnel estimé ; moins de 3 mois depuis la première vente : moyenne sur les seuls mois écoulés (un premier mois commencé après le 7 est écarté, sauf s'il est le seul). Un premier ou un dernier mois sans chiffre d'affaires connu (ni caisse ni comptable) sort de la moyenne et est annoncé à l'écran ; un mois vide entre deux mois connus reste compté (fermeture) ; des mois entiers connus par le comptable avant la première vente de caisse restent comptés (C19-090). Variables = mêmes catégories que le seuil de rentabilité (achats alimentaires, boissons, commissions bancaires et des plateformes, redevances de franchise) ; le reste est fixe.
 ### FIN-STRATEGY-001 — embauche
 - Coût chargé = brut mensuel (ou taux × heures × 52 ÷ 12) × (1 + charges patronales %). Résultat après = résultat − coût + CA supplémentaire × taux de marge sur coûts variables. CA à ajouter = coût ÷ taux de marge ; couverts = CA ÷ CA moyen par couvert (arrondi au supérieur).
 ### FIN-STRATEGY-002 — deuxième restaurant
@@ -522,6 +523,7 @@ Estimations de gestion : hors charges financières et éléments exceptionnels, 
 
 ### FIN-PENNY-001 — correspondance
 - Clé = libellé normalisé (minuscules, sans accents ni ponctuation). Choix manuel de l'organisation s'il existe, sinon premier motif par nom (boissons avant alimentaire), sinon « à ranger ». « Non catégorisé » ne se range jamais (à catégoriser dans Pennylane).
+- Les pluriels courants sont reconnus (« Boissons », « Bières », « Surgelés »…) ; emballages, caisse enregistreuse, remboursements de frais et cotisation bancaire sont des dépenses, jamais des lignes ignorées ni des salaires (C19-093).
 
 ### FIN-PENNY-002 — charges du résultat
 - HT d'une facture fournisseur = `currency_amount_before_tax`, sinon `amount` − `tax` ; jamais le TTC à la place. Ventilé selon les poids des catégories (plus fort reste, au centime), parts égales sans poids.
@@ -544,12 +546,14 @@ Estimations de gestion : hors charges financières et éléments exceptionnels, 
 ### FIN-BUDGET-003 — objectif annuel (v0.899)
 - Objectif de l'année = somme des 12 objectifs mensuels de CA HT de tous les établissements choisis ; un seul mois sans objectif : « Donnée manquante ».
 - Objectif à ce jour = mois écoulés entiers + mois en cours × jours écoulés ÷ jours du mois. Atteint = réalisé estimé ÷ objectif à ce jour × 100.
+- Un mois écoulé avec un objectif mais sans chiffre d'affaires connu est nommé, et aucun pourcentage d'atteinte n'est affiché (C19-095).
 
 ### FIN-BUDGET-002 — base et évolution
 - Base : même mois de l'année précédente ou mois précédent, réalisé estimé d'ALTAIR (même moteur que le résultat). Facteur jours f = jours du mois visé ÷ jours de la base ; g = évolution choisie (−90 % à +500 %).
 - CA HT visé = CA de base × f × (1 + g) au centime ; couverts = couverts de base × f × (1 + g) arrondis à l'unité.
 - Food, beverage et labor cost visés = ratio de la base (montant de la catégorie ÷ CA HT, 2 décimales). Charges visées = (charges de base − food − beverage − personnel) × f + (food + beverage + personnel) × f × (1 + g).
 - Objectif du jour = CA HT du même jour de la semaine 364 jours plus tôt × (1 + g). Une base absente (aucune vente, aucune charge) donne « Donnée manquante » et l'enregistrement garde la valeur déjà saisie.
+- Coût nourriture et boissons visés (C19-094) : achats de la famille ÷ CA HT de la même famille, exactement le calcul du réalisé affiché en face et de l'alerte « coût nourriture élevé » ; caisse sans catégorie : CA total, des deux côtés. Un objectif repris de l'historique avant la v0.1108 garde son ancienne base (CA total) : le recalculer.
 
 ## 29. Immobilisations et dotations (FIN-008, v0.187, `src/lib/finance/depreciation.ts`, `src/lib/services/steering/reporting.ts`)
 - Chaque bien acheté inscrit au registre des immobilisations est amorti en ligne droite sur sa durée d'usage (prorata aux jours), jusqu'à sa sortie ; la dotation est rangée dans « Autres charges ». Le plan officiel reste celui de l'expert-comptable.

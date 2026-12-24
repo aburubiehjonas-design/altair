@@ -225,7 +225,7 @@ function bracket(key: string, ctx: FillContext, paraText: string): string | null
   };
   switch (norm(key)) {
     case "ville":
-      return need(em.city, "Ville de l'établissement (Administration › établissement)");
+      return need(em.city, "Ville de l'établissement (Réglages › Mes restaurants)");
     case "date":
       return frDate(ctx.today);
     case "raison sociale":
@@ -235,9 +235,9 @@ function bracket(key: string, ctx: FillContext, paraText: string): string | null
     case "n° rcs / siren":
       return need(rcsNumber(em), "SIREN de la société ou SIRET de l'établissement");
     case "nom prenom du gerant":
-      return need(em.representativeName, "Nom du représentant de l'employeur (Administration › établissement)");
+      return need(em.representativeName, "Nom du représentant de l'employeur (Réglages › Mes restaurants)");
     case "n° d'immatriculation urssaf":
-      return need(em.urssafNumber, "Numéro de cotisant URSSAF (Administration › établissement)");
+      return need(em.urssafNumber, "Numéro de cotisant URSSAF (Réglages › Mes restaurants)");
     case "date de naissance":
       return need(p.birthDate ? frDate(p.birthDate) : null, "Date de naissance du salarié");
     case "lieu de naissance":
@@ -284,7 +284,7 @@ function fillRed(text: string, ctx: FillContext, paraText: string): string {
   if (/^URSSAF \[[^\]]*\]$/.test(t)) {
     const u = ctx.em.urssaf?.trim();
     if (!u) {
-      ctx.missing.add("URSSAF de rattachement (Administration › établissement)");
+      ctx.missing.add("URSSAF de rattachement (Réglages › Mes restaurants)");
       return out(null);
     }
     return out(/^urssaf/i.test(u) ? u : `URSSAF ${u}`);

@@ -6,6 +6,7 @@ import {
   cleanPieces,
   concerned,
   controlByCode,
+  extraPieces,
   isComplete,
   progressOf,
 } from "@/lib/administratif/catalogue";
@@ -201,5 +202,14 @@ describe("longues listes par pages (C05-037)", () => {
     for (const raw of [undefined, "", "abc", "-4", "0"]) expect(pageOf(rows, raw, 30).page).toBe(1);
     expect(pageOf(rows, "99", 30).page).toBe(3);
     expect(pageOf([], "2", 30)).toEqual({ page: 1, pages: 1, rows: [] });
+  });
+});
+
+describe("dossier de plus de 60 pièces (C05-038)", () => {
+  it("les pièces laissées de côté sont comptées, sans doublon ni code inconnu", () => {
+    const docs = Array.from({ length: 63 }, (_, i) => `doc:00000000-0000-4000-8000-${String(i).padStart(12, "0")}`);
+    expect(cleanPieces(docs)).toHaveLength(60);
+    expect(extraPieces(docs)).toBe(3);
+    expect(extraPieces([...docs.slice(0, 60), docs[0]!, "inconnu"])).toBe(0);
   });
 });

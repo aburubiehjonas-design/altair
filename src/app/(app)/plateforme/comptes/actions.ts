@@ -51,7 +51,7 @@ export async function sendAccountResetLinkAction(_p: FormState, f: FormData): Pr
         : {
             status: "error",
             message:
-              "Aucun e-mail n'est parti : déjà 3 liens demandés dans l'heure, ou aucune boîte d'envoi pour ce restaurant. Son administrateur peut lui donner un lien dans Administration › Membres.",
+              "Aucun e-mail n'est parti : déjà 3 liens demandés dans l'heure, ou aucune boîte d'envoi pour ce restaurant. Son administrateur peut lui donner un lien dans Réglages › Équipe et accès.",
           };
     } catch (e) {
       return fail(e);

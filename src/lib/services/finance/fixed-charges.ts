@@ -46,8 +46,16 @@ export async function fixedChargesOfMonth(
     spreads: inputs.pennylane.spreads,
     decisions: inputs.pennylane.decisions,
   });
+  // C19-089 : la pièce d'un bien du registre des immobilisations n'est pas une charge du mois (sa dotation l'est).
+  const assetRecords = new Set(
+    inputs.assets.filter((a) => ests.has(a.establishmentId)).map((a) => a.pennylaneRecordId),
+  );
   const pennyLines = penny.lines.filter(
-    (l) => isFixedCategory(l.category) && l.periodStart <= period.to && l.periodEnd >= period.from,
+    (l) =>
+      !assetRecords.has(l.recordId) &&
+      isFixedCategory(l.category) &&
+      l.periodStart <= period.to &&
+      l.periodEnd >= period.from,
   );
   const byCat = new Map(result.chargesByCategory.map((c) => [c.category, c.amountHt] as const));
   const rows: FixedChargeRow[] = FIXED_CATEGORIES.map((category) => ({

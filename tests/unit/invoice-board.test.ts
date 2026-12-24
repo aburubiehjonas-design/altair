@@ -33,6 +33,12 @@ describe("Finance lot 1 : règles pures des factures", () => {
       ...["x", "y", "z"].map((id, i) => inv(id, { number: "F-9", date: `2026-12-0${i + 1}` })),
     ]);
     expect(Object.fromEntries(e)).toEqual({ y: "x", z: "x" });
+    // C19-091 : la facture déjà payée est l'originale ; celle qui reste à payer est signalée, même plus ancienne.
+    const p = findDuplicates([
+      inv("a", { number: "F-9", date: "2026-11-01" }),
+      inv("b", { number: "F-9", paid: true }),
+    ]);
+    expect(Object.fromEntries(p)).toEqual({ a: "b" });
   });
 
   it("frais de port injustifiés seulement si le franco en euros est atteint", () => {

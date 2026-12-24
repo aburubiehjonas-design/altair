@@ -178,7 +178,9 @@ export default async function DuerpPage({
   const est = pickEstablishment(scope.establishments, scope.selection);
   if (!est)
     return (
-      <EmptyState title="Aucun établissement">Créez d&apos;abord un établissement dans Administration.</EmptyState>
+      <EmptyState title="Aucun établissement">
+        Créez d&apos;abord un restaurant dans Réglages › Mes restaurants.
+      </EmptyState>
     );
   const d = await getDuerp(s.ctx, est.id);
   return (
