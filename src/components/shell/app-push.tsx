@@ -76,10 +76,18 @@ export function AppPushBridge({ tablette = false }: { tablette?: boolean } = {})
           });
       }),
       p.push.addListener("pushNotificationActionPerformed", (a) => {
-        const href = safeNotificationHref(
-          (a as { notification?: { data?: { href?: unknown } } }).notification?.data?.href,
-        );
-        if (href) window.location.assign(href);
+        const data = (a as { notification?: { data?: { href?: unknown; notice?: unknown } } }).notification?.data;
+        const href = safeNotificationHref(data?.href);
+        const open = () => {
+          if (href) window.location.assign(href);
+        };
+        if (typeof data?.notice !== "string") return open();
+        // Touchée = lue dans la cloche ; la page s'ouvre au bout d'une demi-seconde, même sans réponse.
+        const read = fetch(`/api/notifications/lue?n=${encodeURIComponent(data.notice)}`, {
+          method: "POST",
+          keepalive: true,
+        }).catch(() => undefined);
+        void Promise.race([read, new Promise((r) => setTimeout(r, 500))]).then(open);
       }),
     ];
     void p.push

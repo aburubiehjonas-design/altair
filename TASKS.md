@@ -5,6 +5,7 @@
 - [x] Audit 360°, chantier 17, Aide, lot 26 (v0.1340) : guides alignés sur les notes 0.1290 à 0.1314.
 - [x] Audit 360°, chantier 06 Sécurité, tour 23 (v0.1342) : actions du document unique et moyens de secours jamais contrôlés rappelés (C06-112, C06-113).
 - [x] Audit 360°, chantier 06 Sécurité, tour 22 (v0.1329) : correction d'une ligne du registre, versions d'un accident (C06-109 à C06-111).
+- [x] Audit 360°, chantier 04 Marketing, tour 21 (v0.1349) : 10 défauts de Xiaohongshu, de la carte d'avis et des réponses types (C04-146 à C04-155).
 - [x] Audit 360°, chantier 13, tour 22 (v0.1305) : code de signature envoyé par ALTAIR (C13-080).
 - [x] Audit 360°, chantier 17, Aide, lot 25 (v0.1312) : guides alignés sur les notes 0.1264 à 0.1289.
 - [x] Audit 360°, chantier 17, Aide, lot 24 (v0.1326) : raison précise des « Donnée manquante » des tableaux.
@@ -32,7 +33,8 @@
 - [x] Audit 360°, chantier 13, tour 21 (v0.1304) : appareil relié, boîte d'envoi changée, lien de mot de passe (C13-078, C13-079).
 - [x] Audit 360°, chantier 17, Aide, lot 17 (v0.1238) : messages après une action.
 - [x] Audit 360°, chantier 17, Aide, lot 16 (v0.1249) : chiffres expliqués en clair.
-- [x] Audit 360°, chantier 13, tour 30 (v0.1410) : signatures d'un PDF vérifiées avec le seul certificat du signataire, taille bornée, signatures en trop annoncées (C13-094, C13-095).
+- [x] Audit 360°, chantier 13, tour 30 (v0.1413) : signatures d'un PDF vérifiées avec le seul certificat du signataire, taille bornée, signatures en trop annoncées (C13-094, C13-095).
+- [x] Audit 360°, chantier 13, tour 26 (v0.1352) : lecteurs de documents bornés (C13-088 à C13-091).
 - [x] Audit 360°, chantier 13, tour 25 (v0.1334) : ouverture des archives par `openZip`, CSV à 1 000 colonnes au plus, e-mail illisible isolé (C13-085 à C13-087).
 - [x] Audit 360°, chantier 13, tour 24 (v0.1322) : ouverture des PDF bornée partout, une seule porte d'entrée `openPdf` (C13-084).
 - [x] Audit 360°, chantier 13, tour 23 (v0.1331) : lectures de PDF, d'Excel et de PowerPoint bornées, signature hors réseau d'une personne partie limitée à 72 h (C13-081 à C13-083).
@@ -156,6 +158,7 @@
 - [x] Audit 360°, chantier 09, site vitrine, tour 15 (v0.1297) : page introuvable avec la bonne police, logo sur les petites pages publiques, capture du planning refaite.
 - [x] Audit 360°, chantier 09, site vitrine, tour 16 (v0.1297) : titres sans mot coupé sur les très petits écrans, en-tête qui laisse la place au texte sur un téléphone couché.
 - [x] Audit 360°, chantier 09, site vitrine, tour 18 (v0.1315) : images de partage avec le logo et une phrase, questions « et si » d'IA.LTAIR, recherche et accueil présentés, ponctuation jamais seule en début de ligne.
+- [x] Audit 360°, chantier 09, site vitrine, tour 19 (v0.1347) : première connexion d'un nouvel inscrit sans bandeau technique, menu « Réglages » cité par son vrai nom ; inscription complète refaite sur petit téléphone et iPad.
 - [x] AltairPDF, audit 360° (v0.903 et v0.924) : caviardage définitif, longs traitements suivis, images, formulaires, notes, PDF vers Excel, lecture, ligne corrigée retirée du fichier. Reste : images d'un objet groupé, photos HEIC et TIFF.
 - [x] AltairPDF, durées et réglages (v0.1041) : vérification et mise en image des scans accélérées, Word de plus de 300 pages, papier gris ou granuleux, mots non trouvés annoncés.
 - [x] AltairPDF, Excel et écritures (v0.1078) : traits des tableaux lus à l'image, relevés espacés, variantes de téléphone, date et montant dans « Caviarder », documents piégés essayés.
@@ -219,6 +222,9 @@
 - [x] Audit 360°, chantier 16, notifications, tour 25 (v0.1301) : demandes des salariés calmes pendant un congé, un seul rappel de pointage pour un responsable en retard.
 - [x] Audit 360°, chantier 16, notifications, tour 26 (v0.1314) : une alerte déjà lue ne sonne plus après coup, même quand son envoi a pris du retard.
 - [x] Audit 360°, chantier 16, notifications, tour 27 (v0.1327) : horaires corrigés sur des jours passés dits dans la cloche, sans sonnerie.
+- [x] Audit 360°, chantier 16, notifications, tour 28 (v0.1354) : une alerte touchée sur le téléphone ou l'ordinateur devient lue dans la cloche.
+- [x] Audit 360°, chantier 16, notifications, tour 29 (v0.1357) : une alerte ouverte depuis son e-mail devient lue dans la cloche.
+- [x] Audit 360°, chantier 16, notifications, tour 30 (v0.1346) : alerte ouverte sans être connecté, la connexion ramène sur sa page exacte et la marque comme lue.
 - [x] Notifications, lot 2 (v0.935) : un téléphone rattaché à toutes les sociétés de la personne, alerte ouverte dans la bonne société (migration 0311, K-901).
 - [x] IA.LTAIR, assistant de direction (v0.913, chantier 15 de l'audit 360°) : questions, comptes rendus, points anormaux, pistes de rentabilité, historique privé ; ciel 3D allégé.
 - [ ] IA.LTAIR : enrichir les tournures comprises avec les questions réelles (K-915).
@@ -256,6 +262,7 @@
 - [x] Chantier appli Planning, tours 15 et 16 (v0.1127) : acompte et justificatif de transport retirables, demandes d'absence sans chevauchement.
 - [x] Chantier appli Planning, tours 13 et 14 (v0.1105) : planning de l'équipe ouvert sur aujourd'hui, choix du mot de passe à la première connexion.
 - [x] Audit 360°, chantier 11, lot 1 (v0.903) : 317 pages vues dans les moteurs de Safari, Firefox et Chrome à 9 tailles, chaque commande actionnée ; Réceptions sur Safari, champ « mois », volets flottants, débordements tablette et petit téléphone.
+- [x] Audit 360°, chantier 21 Google, lots 21 à 23 (v0.1348) : réservations à plusieurs, avis graves retenus, adresses équivalentes.
 - [x] Audit 360°, chantier 21 Google, lots 18 à 20 (v0.1310) : destination du QR code, nouvelle actualité, notes et listes d'avis, réglages à plusieurs, limite de couverts.
 - [x] Audit 360°, chantier 21 Google, lot 17 (v0.1266) : saisie liée à son restaurant, carte et lien d'avis.
 - [x] Audit 360°, chantier 21 Google, lot 16 (v0.1221) : lien de réservation des actualités, réglages à plusieurs, état des connexions, pause des publications.
@@ -1715,5 +1722,8 @@
 - [x] Tour 26 (v0.1249.4) : une vente ne paie qu'une commission de plateforme, mois clôturés et doublons protégés, ventes manquantes dites dans Masse salariale (C19-139 à 142).
 - [x] Tour 27 (v0.1278) : ventes manquantes dites dans Chiffres du comptable (C19-143).
 - [x] Tour 28 (v0.1278) : TVA d'une facture reçue deux fois déduite une seule fois, ventes manquantes dites dans Simulations (C19-144, C19-145).
-- [x] Tour 29 (v0.1335) : demandes d'avoir, stock d'un mois clôturé protégé et produit offert manquant (C19-146, C19-147).
+- [x] Tour 29 (v0.1317) : demandes d'avoir, stock d'un mois clôturé protégé et produit offert manquant (C19-146, C19-147).
 - [x] Tour 30 (v0.1318) : charges des jours sans vente dites dans Bénéfice et Mon argent, part des ventes sans heure (C19-148, C19-149).
+- [x] Tour 32 (v0.1351) : prévision après une ouverture exceptionnelle, « CA prévu » et ventes en retard dans IA.LTAIR, couverts identifiés sur les mêmes jours (C19-150 à C19-153).
+- [x] Tour 33 (v0.1351) : jour de fermeture changé depuis l'an dernier, « bénéfice prévu » d'IA.LTAIR arrêté à aujourd'hui et dit (C19-154, C19-155).
+- [x] Tour 34 (v0.1351) : commandes conseillées après une ouverture exceptionnelle, six réponses de finance d'IA.LTAIR (C19-156 à C19-161).

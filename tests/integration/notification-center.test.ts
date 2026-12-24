@@ -188,7 +188,8 @@ describe("centre de notifications", () => {
       .where(eq(schema.emailOutbox.toEmail, "sam.notif@test.local"))
       .orderBy(schema.emailOutbox.createdAt);
     expect(m!.subject).toBe("Pour Sam");
-    expect(m!.text).toBe(
+    // Le lien porte l'alerte : l'ouvrir la marque comme lue (tour 29).
+    expect(m!.text.replace(/\?avis=[0-9a-f-]{36}/, "")).toBe(
       "Lien https://altair.example/moi\n\n—\nChoisir les e-mails que je reçois : https://altair.example/notifications/preferences",
     );
     await expect(
