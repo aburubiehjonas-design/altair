@@ -672,7 +672,13 @@ export const ventesDetail: Reponseur = async (d) => {
   const rows = choix.b.rows.filter((r) => r.ht.value !== null);
   // « Non renseigné » n'est pas un service : il ne peut pas être « le plus fort ».
   const connues = rows.filter((r) => r.label !== NOT_PROVIDED && r.label !== UNCLASSIFIED);
-  const tete = [...connues].sort((a, b) => toDecimal(b.ht.value!).comparedTo(toDecimal(a.ht.value!)))[0];
+  // « Mes heures creuses » : la plus faible, et non la plus forte.
+  const creux =
+    (choix.nom === "heure" || choix.nom === "service") &&
+    /(?<= |^)(?:creu(?:x|se)s?|calmes?|faibles?|mortes?|vides?|pires?|moins)(?= |$)/.test(d.texte);
+  const classees = [...connues].sort((a, b) => toDecimal(b.ht.value!).comparedTo(toDecimal(a.ht.value!)));
+  const tete = creux ? classees.findLast((r) => toDecimal(r.ht.value!).gt(0)) : classees[0];
+  const rang = creux ? "faible" : "fort";
   // Un canal nommé (« à emporter ») reçoit son montant, pas celui du canal le plus fort.
   const canal = choix.nom === "canal" ? canalDemande(d.texte) : null;
   const duCanal = canal ? connues.find((r) => canal.libelle.test(normaliser(r.label))) : undefined;
@@ -691,8 +697,8 @@ export const ventesDetail: Reponseur = async (d) => {
         ? `Midi : ${valeur(deux.midi.ht)} HT. Soir : ${valeur(deux.soir.ht)} HT.${couvre.gte(90) ? "" : " Une partie des ventes n'a pas cette information."}`
         : tete
           ? couvre.gte(90)
-            ? `Le plus fort : ${tete.label}, ${valeur(tete.ht)} HT, soit ${valeur(tete.sharePct)} du CA.`
-            : `Parmi les ventes dont ce détail est connu, le plus fort est « ${tete.label} » : ${valeur(tete.ht)} HT. Les autres ventes n'ont pas cette information.`
+            ? `Le plus ${rang} : ${tete.label}, ${valeur(tete.ht)} HT, soit ${valeur(tete.sharePct)} du CA.`
+            : `Parmi les ventes dont ce détail est connu, le plus ${rang} est « ${tete.label} » : ${valeur(tete.ht)} HT. Les autres ventes n'ont pas cette information.`
           : `Vos ventes importées ne donnent pas le détail par ${choix.nom}.`,
     chiffres: [],
     certitude: canal && !duCanal ? "absente" : tete ? (couvre.gte(90) ? "sure" : "partielle") : "absente",
@@ -1515,7 +1521,11 @@ export const prevision: Reponseur = async (d) => {
 
 export const objectif: Reponseur = async (d) => {
   const p = periodeDe(d, "objectif");
-  const mois = p.entiere.to.slice(0, 7) > d.today.slice(0, 7) ? d.today.slice(0, 7) : p.entiere.to.slice(0, 7);
+  // Une année en cours finit plus tard : son objectif est celui du mois. « Objectif janvier » garde le mois demandé.
+  const mois =
+    p.nature !== "mois" && p.entiere.to.slice(0, 7) > d.today.slice(0, 7)
+      ? d.today.slice(0, 7)
+      : p.entiere.to.slice(0, 7);
   const b = await budgetVsActual(d.ctx, d.ids, mois, d.today);
   const lue: PeriodeLue = { ...p, nature: "mois", period: b.period, entiere: monthOf(`${mois}-01`), enCours: false };
   const l = b.lines.find((x) => x.key === "revenueHt");

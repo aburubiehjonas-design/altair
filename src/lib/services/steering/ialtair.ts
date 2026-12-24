@@ -91,6 +91,7 @@ import {
   heuresDUnePersonne,
   lieuDemande,
   motDePasseDemande,
+  limiteIgnoree,
   nonCompris,
   nonPrisEnCompte,
   paiementDemande,
@@ -441,10 +442,28 @@ const capacites = (ctx: AccessContext, view: ModuleView): Bloc => {
 /** Ce qu'ALTAIR ne sait pas répondre ici : le dire, plutôt qu'un chiffre voisin marqué « sûr ». */
 const LIMITES: readonly { mots: RegExp; titre: string; texte: string; lien?: { href: string; label: string } }[] = [
   {
+    mots: /(?<= |^)coute(?:nt)? (?:\w+ ){0,3}heures? d ouverture(?= |$)/,
+    titre: "Coût d'une heure d'ouverture",
+    texte:
+      "Je ne calcule pas ce coût : il faudrait répartir toutes vos charges sur vos heures d'ouverture. Demandez « Quelles sont mes charges fixes par jour ? » pour vous en approcher.",
+  },
+  {
     mots: /(?<= |^)registre (?:unique )?(?:du |de )?(?:personnel|l equipe|salaries)(?= |$)/,
     titre: "Registre du personnel",
     texte: "Le registre unique du personnel se télécharge depuis la page Équipe, avec une ligne par embauche.",
     lien: { href: "/equipe", label: "Ouvrir l'équipe" },
+  },
+  {
+    mots: /^(?:peux tu |tu peux )?(?:ecri(?:s|re|vez)|redige[rz]?|prepare[rz]?)(?: moi| nous)? (?:un |une |le |la |des )?(?:\w+ )?(?:messages?|mails?|emails?|sms|lettres?|annonces?|courriers?|posts?|textes?)(?= |$)/,
+    titre: "Écrire un texte",
+    texte:
+      "Je n'écris pas de message ni d'annonce : je réponds à partir des chiffres et des plannings d'ALTAIR. Je peux vous donner de quoi l'écrire, par exemple « résume-moi la semaine » ou « qui travaille samedi ? ».",
+  },
+  {
+    mots: /(?<= |^)(?:qui|quel(?:le)?s? (?:serveu\w*|salarie\w*|employe\w*)) (?:\w+ ){0,4}(?:remises?|offerts|reductions?|ristournes?)(?= |$)|(?<= |^)(?:remises?|offerts|reductions?|ristournes?) (?:\w+ ){0,2}par (?:serveu\w*|salarie\w*|employe\w*|personne)(?= |$)/,
+    titre: "Remises par personne",
+    texte:
+      "Je ne sais pas qui a fait chaque remise : je n'ai que le total. Demandez « Combien de remises ce mois-ci ? », et regardez le détail par serveur dans votre caisse.",
   },
   {
     mots: /(?<= |^)mutuelles?(?= |$)/,
@@ -1081,7 +1100,11 @@ async function repondreSujet(id: IntentionId, d: DemandeVue): Promise<Bloc[]> {
       return service ? blocs.map((b) => sansPrecision(b, [service])) : blocs;
     }
     if (lieu) return [await ventesDe(d, lieu, "endroit")];
-    if (service) return [await ventesDuService(d, service)];
+    if (service) {
+      const b = await ventesDuService(d, service),
+        borne = limiteIgnoree(d.texte, "ca");
+      return [borne ? motsInconnus(b, [borne]) : b];
+    }
   }
   if (id === "prix_produit") {
     const vente = prixDeVenteDemande(d.texte);
@@ -1098,6 +1121,12 @@ async function repondreSujet(id: IntentionId, d: DemandeVue): Promise<Bloc[]> {
   const dit = blocs[0]?.sujet;
   const ignores = nonPrisEnCompte(d.texte, dit && dit in INTENTION ? (dit as IntentionId) : id);
   if (ignores.length) return blocs.map((b, i) => (i ? b : sansPrecision(b, ignores)));
+  // Les factures appliquent la leur.
+  const limite =
+    blocs[0]?.titre === "Factures d'achat"
+      ? null
+      : limiteIgnoree(d.texte, dit && dit in INTENTION ? (dit as IntentionId) : id);
+  if (limite) return blocs.map((b, i) => (i ? b : motsInconnus(b, [limite])));
   const inconnus = nonCompris(d.texte, dit && dit in INTENTION ? (dit as IntentionId) : id, !!d.periode);
   return inconnus.length ? blocs.map((b, i) => (i ? b : motsInconnus(b, inconnus))) : blocs;
 }
@@ -1223,7 +1252,7 @@ function suiteChiffree(ecrit: string, avant: Contexte, today: string): Relance |
   return suite ? { genre: "autre", question: phraseDuCalcul(suite), sujets: [calculs.sujetDuCalcul(suite)] } : null;
 }
 /** Une suite qui a besoin de plus que le sujet d'avant : les deux dernières périodes, le produit ou la personne. */
-function suiteDe(ecrit: string, avant: Contexte): Relance | null {
+function suiteDe(ecrit: string, avant: Contexte, today: string): Relance | null {
   const a = (...ids: IntentionId[]) => ids.some((i) => avant.sujets.includes(i));
   if (
     avant.periodeAvant &&
@@ -1261,6 +1290,38 @@ function suiteDe(ecrit: string, avant: Contexte): Relance | null {
     )
   )
     return { genre: "autre", question: `${dit} represente combien du ca`, sujets: ["charges"] };
+  // « Quel plat rapporte le plus ? », puis « et le moins ? ».
+  if (/^(?:et )?(?:le |la |les )?moins$/.test(ecrit) && /(?<= |^)(?:le|la|les) plus(?= |$)/.test(dit))
+    return { genre: "autre", question: dit.replace(/(?<= |^)(le|la|les) plus(?= |$)/, "$1 moins") };
+  // « Ça vaut le coup d'ouvrir le dimanche ? », puis « et le lundi ? ».
+  const autreJour = /^(?:et )?le (lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)$/.exec(ecrit)?.[1];
+  if (autreJour && a("ventes_detail") && /(?<= |^)(?:ouvrir|fermer|ouvre|ferme)(?= |$)/.test(dit))
+    return {
+      genre: "autre",
+      question: dit.replace(/(?<= |^)(?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)s?(?= |$)/, autreJour),
+      sujets: ["ventes_detail"],
+    };
+  // « Réservations demain ? », puis « qui est en repos ? » : les mêmes jours à venir.
+  const jours = avant.periode ? lirePeriode(avant.periode, today)?.entiere : null;
+  if (
+    jours &&
+    jours.from > today &&
+    !lirePeriode(ecrit, today) &&
+    /^(?:et )?qui (?:est|sera|travaille|bosse|ne travaille) ?(?:pas|en repos|en conges?|absente?|la|present)?$/.test(
+      ecrit,
+    )
+  ) {
+    const fr = (j: string) => j.split("-").reverse().join("/");
+    const quand = jours.from === jours.to ? `le ${fr(jours.from)}` : `du ${fr(jours.from)} au ${fr(jours.to)}`;
+    return {
+      genre: "autre",
+      question: `${ecrit.replace(/^et /, "")} ${quand}`,
+      sujets: [/repos|conge|pas|absent/.test(ecrit) ? "absences" : "equipe_jour"],
+    };
+  }
+  // « CA de novembre », puis « et sans la terrasse ? ».
+  if (a("ca") && /^(?:et )?(?:sans|hors|sauf) /.test(ecrit) && compteDe(`ventes ${ecrit.replace(/^et /, "")}`, today))
+    return { genre: "autre", question: `ventes ${ecrit.replace(/^et /, "")}`, sujets: ["ca"] };
   // « Compare mes restaurants », puis « lequel gagne le plus ? ».
   if (
     a("ca", "couverts") &&
@@ -1324,7 +1385,7 @@ export async function repondre(
   // « Pourquoi ? », « c'est trop ? », « montre-les » : la question ne se comprend qu'avec la réponse d'avant.
   const rel = avant
     ? (suiteChiffree(normaliser(site.texte || brut), avant, today) ??
-      suiteDe(normaliser(site.texte || brut), avant) ??
+      suiteDe(normaliser(site.texte || brut), avant, today) ??
       relance(normaliser(site.texte || brut), avant.sujets))
     : null;
   const rang =
@@ -1896,6 +1957,12 @@ export async function repondre(
     if (!texte) return null;
     // « Combien de TVA je vais payer en janvier » : le mois qui vient, même pour un sujet qui regarde d'habitude en arrière.
     // « Combien ça coûte samedi qui vient ? », puis « et dimanche ? » : le dimanche d'après.
+    // « Objectif janvier », demandé en décembre : le mois qui vient, plus proche que celui d'il y a onze mois.
+    if (sujet === "objectif") {
+      const vient = lirePeriode(texte, today, true);
+      if (vient?.nature === "mois" && vient.entiere.from <= addDaysIso(today, 92) && !/\d{4}|dernier|passe/.test(texte))
+        return vient;
+    }
     const futur = INTENTION[sujet].sens === "futur" || AVENIR.test(l.texte) || (reprend && suiteAVenir);
     const lue = lirePeriode(texte, today, futur);
     // « Solde au 15 novembre » demandé en décembre : le mois passé, et non dans onze mois.
