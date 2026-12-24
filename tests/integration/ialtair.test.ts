@@ -204,9 +204,9 @@ describe("exactitude", () => {
       /^1 500,00 € HT en moyenne par jour de vente \(30 jours\)\. En tout : 45 000,00 €/,
     );
     const mois = (await poser("quel est mon meilleur mois de l'année")).blocs[0]!;
-    expect(plat(mois.texte)).toMatch(
-      /^Votre meilleur mois est 11\/2026 \(45 000,00 € HT\), le plus faible 09\/2026 \(200,00 € HT\)/,
-    );
+    // Les ventes commencent le 15 septembre, avec un seul jour : ce mois n'est pas « le plus faible » (C19-107).
+    expect(plat(mois.texte)).toBe("Il n'y a pas assez de mois terminés pour les comparer.");
+    expect(mois.aSavoir!.join(" ")).toContain("Vos ventes commencent le 15/09/2026");
     expect(mois.tableau!.lignes.map((l) => l[0])).toEqual(["09/2026", "11/2026", "12/2026 (en cours)"]);
   });
 

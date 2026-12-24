@@ -503,7 +503,7 @@ Estimations de gestion : hors charges financières et éléments exceptionnels, 
 - Coût des marchandises de l'heure = CA de l'heure × (coût du jour ÷ CA du jour) ; masse salariale = masse du jour × minutes de présence de l'heure ÷ minutes de présence du jour (shifts assignés, non-venus et salariés absents exclus, heures réelles si validés ; à parts égales sur les heures de vente sans présence) ; autres charges = charges du jour ÷ heures ouvertes (présence ou ventes). Répartition au centime par plus fort reste (§ allocation). Journée de 5 h à 4 h.
 
 ### FIN-FEES-001 — commissions et redevances estimées
-- Règle × ventes concernées de chaque jour. Une charge réelle du même poste remplace l'estimation des jours qu'elle couvre : si son fournisseur ou son libellé nomme une plateforme (« Uber »), elle ne remplace que la règle de cette plateforme ; sans nom connu, elle remplace toutes les règles du poste, pour ne jamais compter deux fois (`estimateFees`, C19-103).
+- Règle × ventes concernées de chaque jour. Une charge réelle du même poste remplace l'estimation des jours qu'elle couvre : si son fournisseur ou son libellé nomme une plateforme (« Uber »), elle ne remplace que la règle de cette plateforme, ou à défaut les règles qui n'en nomment aucune (« Livraison ») ; sans nom connu, elle remplace toutes les règles du poste, pour ne jamais compter deux fois (`estimateFees`, C19-103 et C19-106).
 
 ### FIN-PROFIT-004 — comparaisons
 - Même jour l'an dernier = J − 364 (même jour de semaine) ; même date = −12 mois (29/02 → 28/02) ; période précédente = même durée juste avant, ou mois précédent complet pour un mois complet. Chaque tranche est comparée à sa propre période ; l'impôt de la comparaison utilise le taux effectif de la période de comparaison.

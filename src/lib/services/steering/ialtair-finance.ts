@@ -309,7 +309,17 @@ async function ventesParMois(d: Demande): Promise<Bloc> {
   const enCours = d.today.slice(0, 7);
   const mois = [...par].map(([m, xs]) => ({ m, total: Money.sum(xs) })).sort((a, b) => a.m.localeCompare(b.m));
   const nom = (m: string) => `${m.slice(5)}/${m.slice(0, 4)}`;
-  const finis = mois.filter((x) => x.m !== enCours).sort((a, b) => b.total.compare(a.total));
+  // Caisse reliée en cours de mois : ce mois-là n'a que quelques jours, il n'est pas « le plus faible » (C19-107).
+  const premierJour = [...v.parJour.keys()].sort()[0];
+  const debut =
+    premierJour && Number(premierJour.slice(8)) > 7
+      ? (await ventes(d, { from: addDaysIso(premierJour, -60), to: addDaysIso(premierJour, -1) })).jours
+        ? null
+        : premierJour
+      : null;
+  const finis = mois
+    .filter((x) => x.m !== enCours && x.m !== debut?.slice(0, 7))
+    .sort((a, b) => b.total.compare(a.total));
   const premier = finis[0],
     dernier = finis.at(-1);
   return blocChiffres("ventes_detail", d, annee, {
@@ -330,7 +340,12 @@ async function ventesParMois(d: Demande): Promise<Bloc> {
           },
         }
       : {}),
-    aSavoir: par.has(enCours) ? ["Le mois en cours n'est pas fini : il n'est pas classé."] : [],
+    aSavoir: [
+      ...(par.has(enCours) ? ["Le mois en cours n'est pas fini : il n'est pas classé."] : []),
+      ...(debut && debut.slice(0, 7) !== enCours
+        ? [`Vos ventes commencent le ${frDate(debut)} : ce premier mois incomplet n'est pas classé.`]
+        : []),
+    ],
     liens: [lienPeriode(d, "/ventes/analyse", "Analyser les ventes", annee)],
   });
 }
@@ -712,16 +727,20 @@ export const marge: Reponseur = async (d) => {
 
 /** Impôt sur les bénéfices : l'estimation de la page Bénéfice, société par société. La TVA et la CFE n'y sont pas. */
 async function impot(d: Demande, p: PeriodeLue) {
-  const { total } = await getProfitBreakdown(d.ctx, d.ids, p.period, { granularity: "month", compare: "none" });
+  const [{ total }, r] = await Promise.all([
+    getProfitBreakdown(d.ctx, d.ids, p.period, { granularity: "month", compare: "none" }),
+    getOperatingResult(d.ctx, d.ids, p.period),
+  ]);
   const { tax, profitBeforeTax } = total.line;
   return blocChiffres("resultat", d, p, {
     titre: "Impôt sur les bénéfices estimé",
     texte: absent(tax)
       ? "Je ne peux pas estimer l'impôt sur les bénéfices : il manque des ventes ou des charges."
-      : `Environ ${valeur(tax)} d'impôt sur les bénéfices, pour un bénéfice estimé de ${valeur(profitBeforeTax)}.`,
+      : `${achatsIncomplets(r) ? `${TROP_BEAU} ` : ""}Environ ${valeur(tax)} d'impôt sur les bénéfices, pour un bénéfice estimé de ${valeur(profitBeforeTax)}.`,
     chiffres: absent(tax) ? [] : [{ figure: tax }, { figure: profitBeforeTax }],
     certitude: absent(tax) ? "absente" : "partielle",
     aSavoir: [
+      ...(absent(tax) ? [] : manque(r)),
       ...avertissements([tax], 2),
       "La TVA et les autres taxes n'y sont pas. Le montant à payer est celui de votre expert-comptable.",
     ],
@@ -1029,7 +1048,7 @@ export const prevision: Reponseur = async (d) => {
         }
       : {}),
     aSavoir: [
-      "C'est une prévision, pas un résultat : elle part des mêmes jours des semaines passées, des réservations, des jours fériés et des vacances.",
+      "C'est une prévision, pas un résultat : elle part des mêmes jours de la semaine un an plus tôt, des réservations, des jours fériés et des vacances.",
       ...(p.entiere.to > max ? [`Prévision limitée à ${FORECAST_MAX_DAYS} jours.`] : []),
     ],
     liens: [lienPeriode(d, "/finance/previsions", "Voir les prévisions", lue)],

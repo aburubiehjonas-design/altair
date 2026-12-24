@@ -121,4 +121,30 @@ describe("Commissions et redevances estimées (FIN-FEES-001)", () => {
     expect(run("Commissions plateformes")).toEqual([1, 1]);
     expect(run()).toEqual([1, 1]);
   });
+
+  it("nom de règle libre : jamais compté deux fois avec la facture (C19-106)", () => {
+    const run = (labels: string[], text: string) =>
+      estimateFees({
+        rules: labels.map((label, i) => rule({ id: `r${i}`, label, matchPayment: null })),
+        sales: [sale("2026-11-01", "100", null)],
+        real: [
+          {
+            establishmentId: "e1",
+            category: "platform_commissions",
+            periodStart: "2026-11-01",
+            periodEnd: "2026-11-30",
+            text,
+          },
+        ],
+        period: { from: "2026-11-01", to: "2026-11-01" },
+      }).detail.map((d) => d.replacedDays);
+    expect(run(["Commission Uber Eats", "Deliveroo"], "UBER BV")).toEqual([1, 0]);
+    // « Livraison » couvre toutes les plateformes : la facture d'Uber la remplace, comme avant.
+    expect(run(["Livraison"], "Uber Eats France")).toEqual([1]);
+    expect(run(["Livraison", "Uber Eats"], "Uber Eats France")).toEqual([0, 1]);
+    // « just » ne se lit pas dans « ajustement », ni « uber » dans « Huber ».
+    expect(run(["Just Eat", "Deliveroo"], "Ajustement de commissions")).toEqual([1, 1]);
+    expect(run(["Uber Eats", "Deliveroo"], "Cabinet Huber")).toEqual([1, 1]);
+    expect(run(["TheFork", "Deliveroo"], "LA FOURCHETTE SAS")).toEqual([1, 0]);
+  });
 });

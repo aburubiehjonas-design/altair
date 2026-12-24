@@ -61,15 +61,40 @@ export function saleMatchesRule(
   return true;
 }
 
-const PLATFORM_NAMES = ["uber", "deliveroo", "just eat", "thefork"];
-/** Mots qui désignent la plateforme d'une règle : nom, premier mot du nom (« uber » pour « Uber Eats »), moyen de paiement. */
-function ruleNames(rule: Pick<FeeRule, "label" | "matchPayment">): string[] {
-  const label = norm(rule.label).trim();
-  const first = label.split(/[^a-z0-9]+/)[0] ?? "";
-  const generic = ["commission", "commissions", "redevance", "redevances", "livraison", "plateforme", "franchise"];
-  return [label, generic.includes(first) ? "" : first, norm(rule.matchPayment ?? "").trim()].filter(
-    (x) => x.length >= 4,
+const PLATFORMS: readonly [string, RegExp][] = [
+  ["uber", /\buber/],
+  ["deliveroo", /\bdeliveroo/],
+  ["just eat", /\bjust[\s-]?eat/],
+  ["thefork", /\bthe[\s-]?fork|\bla[\s-]?fourchette/],
+];
+/** Plateformes connues citées dans un texte. */
+const platformsIn = (text: string) => PLATFORMS.filter(([, re]) => re.test(text)).map(([name]) => name);
+
+/**
+ * Règles remplacées par une charge réelle, parmi celles du même établissement et du même poste ; null : toutes.
+ * 1. La charge cite la plateforme d'une règle (« UBER BV » et la règle « Commission Uber Eats »), son nom ou son moyen de
+ *    paiement : ces règles seulement.
+ * 2. Elle cite une plateforme sans règle à ce nom : les règles qui ne nomment aucune plateforme (« Livraison »), qui peuvent la
+ *    compter déjà.
+ * 3. Rien de reconnu : toutes, pour ne jamais compter deux fois.
+ */
+function replacedRules(rules: readonly FeeRule[], charge: RealCharge): Set<string> | null {
+  const text = norm(charge.text ?? "");
+  const cited = platformsIn(text);
+  const own = rules
+    .filter((r) => FEE_CATEGORY[r.kind] === charge.category)
+    .filter((r) => !charge.establishmentId || charge.establishmentId === r.establishmentId)
+    .map((r) => {
+      const names = [r.label, r.matchPayment ?? ""].map((x) => norm(x).trim());
+      return { id: r.id, names, platforms: platformsIn(names.join(" ")) };
+    });
+  const matched = own.filter((r) =>
+    r.platforms.length
+      ? r.platforms.some((x) => cited.includes(x))
+      : r.names.some((n) => n.length >= 4 && text.includes(n)),
   );
+  if (matched.length) return new Set(matched.map((r) => r.id));
+  return cited.length ? new Set(own.filter((r) => !r.platforms.length).map((r) => r.id)) : null;
 }
 
 const daysInMonth = (iso: string) =>
@@ -98,22 +123,7 @@ export function estimateFees(input: {
   const expenses: ExpenseInput[] = [];
   const detail: FeeEstimateResult["detail"] = [];
   const days = eachDay(input.period);
-  /** Règles nommées par chaque charge réelle, parmi celles du même établissement et du même poste. */
-  const named = new Map<RealCharge, Set<string> | null>(
-    input.real.map((r) => {
-      const text = norm(r.text ?? "");
-      const ids = input.rules
-        .filter(
-          (x) =>
-            FEE_CATEGORY[x.kind] === r.category &&
-            (!r.establishmentId || r.establishmentId === x.establishmentId) &&
-            ruleNames(x).some((n) => text.includes(n)),
-        )
-        .map((x) => x.id);
-      // Aucune règle nommée : la charge vaut pour toutes, sauf si elle nomme une autre plateforme connue.
-      return [r, ids.length || PLATFORM_NAMES.some((n) => text.includes(n)) ? new Set(ids) : null];
-    }),
-  );
+  const replacedBy = new Map(input.real.map((r) => [r, replacedRules(input.rules, r)] as const));
   for (const rule of input.rules) {
     const cat = FEE_CATEGORY[rule.kind];
     const rate = new D(rule.ratePct).div(100);
@@ -122,7 +132,7 @@ export function estimateFees(input: {
         (r) =>
           r.category === cat &&
           (!r.establishmentId || r.establishmentId === rule.establishmentId) &&
-          (named.get(r)?.has(rule.id) ?? true) &&
+          (replacedBy.get(r)?.has(rule.id) ?? true) &&
           r.periodStart <= d &&
           r.periodEnd >= d,
       );
