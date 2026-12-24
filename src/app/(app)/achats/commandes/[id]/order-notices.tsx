@@ -27,6 +27,7 @@ export function OrderNotices({ v }: { v: OrderView }) {
     manager,
     o,
     supplier,
+    groupOpen,
   } = v;
   return (
     <>
@@ -114,9 +115,13 @@ export function OrderNotices({ v }: { v: OrderView }) {
           <Alert tone="info" title="Ce bon fait partie d'une commande groupée.">
             Il garde ses propres lignes, sa réception et sa facture ; les frais de livraison sont répartis entre les
             établissements et l&apos;envoi se fait en une fois.{" "}
-            <Link href={`/achats/commandes-groupees/${o.groupId}`} className="underline">
-              Voir la commande groupée
-            </Link>
+            {groupOpen ? (
+              <Link href={`/achats/commandes-groupees/${o.groupId}`} className="underline">
+                Voir la commande groupée
+              </Link>
+            ) : status === "draft" && canManage ? (
+              "Enregistrez vos quantités ici : une personne qui a accès à tous ces établissements enverra le tout."
+            ) : null}
           </Alert>
         </div>
       )}

@@ -229,8 +229,8 @@ export function OrderEditor({
   orderId: string;
   catalog: CatalogRow[];
   others: OtherItem[];
-  /** Bon d'une commande groupée (v0.166) : frais répartis sur le groupe, envoi depuis la commande groupée. */
-  group?: { href: string; number: string | null } | null;
+  /** Bon d'une commande groupée (v0.166) : frais répartis sur le groupe, envoi depuis la commande groupée (sans accès : `href` null). */
+  group?: { href: string | null; number: string | null } | null;
   initial: { expectedDate: string; comment: string; lines: { itemId: string; amount: string; unitPriceHt: string }[] };
   supplier: {
     name: string;
@@ -664,12 +664,14 @@ export function OrderEditor({
               Enregistrer
             </Button>
             {group ? (
-              <a
-                href={group.href}
-                className="inline-flex h-10 items-center rounded-btn border border-border bg-surface px-4 text-sm font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2"
-              >
-                Commande groupée{group.number ? ` ${group.number}` : ""} →
-              </a>
+              group.href && (
+                <a
+                  href={group.href}
+                  className="inline-flex h-10 items-center rounded-btn border border-border bg-surface px-4 text-sm font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2"
+                >
+                  Commande groupée{group.number ? ` ${group.number}` : ""} →
+                </a>
+              )
             ) : (
               <Button type="submit" name="intent" value="send" disabled={p || invalid || !filled.length}>
                 Valider la commande
