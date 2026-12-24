@@ -14,10 +14,14 @@ import {
   PermissionDeniedError,
   type AccessContext,
 } from "@/lib/auth/permissions";
+import { pluriel } from "@/lib/format/pluriel";
+import { publicHolidays } from "@/lib/forecast/calendar";
 import { DomainError, NotFoundError, isMalformedId } from "@/lib/errors";
 import { INTENTION, INTENTIONS, lireQuestion, type IntentionId } from "@/lib/ialtair/intentions";
 import {
   lirePeriode,
+  nomJour,
+  periodeTexte,
   nbJours,
   periodeImpossible,
   periodeParDefaut,
@@ -31,15 +35,21 @@ import {
   demandeDlc,
   demandeEcheancesRh,
   demandeEffectif,
+  demandeAnciennete,
   demandeCoutRecette,
   demandeFactures,
   demandeHeures,
   demandeHeuresSup,
   demandePertes,
+  demandePlanningFait,
+  demandePointages,
+  demandePrixCarte,
+  demandeSignatures,
   demandeRepos,
   demandeSoldeConges,
   documentDemande,
   canalDemande,
+  donneePersonnelle,
   heuresDUnePersonne,
   lieuDemande,
   motDePasseDemande,
@@ -65,6 +75,7 @@ import { documentsQuiParlent, ventesDe, ventesDuService } from "@/lib/services/s
 import * as terrain from "@/lib/services/steering/ialtair-terrain";
 import * as achats from "@/lib/services/steering/ialtair-achats";
 import * as rh from "@/lib/services/steering/ialtair-rh";
+import * as suivi from "@/lib/services/steering/ialtair-suivi";
 import * as presence from "@/lib/services/steering/ialtair-presence";
 import { anomalies, compteRendu, rentabilite, type DemandeVue } from "@/lib/services/steering/ialtair-synthese";
 
@@ -107,16 +118,29 @@ const REPONSEURS: Partial<Record<IntentionId, (d: DemandeVue) => Promise<Bloc | 
   stock: (d) =>
     demandePertes(d.texte) ? achats.pertes(d) : demandeDlc(d.texte) ? achats.datesLimites(d) : terrain.stock(d),
   allergenes: achats.allergenes,
-  plats: (d) => (demandeCoutRecette(d.texte) ? achats.coutRecette(d) : terrain.plats(d)),
+  plats: (d) =>
+    demandePrixCarte(d.texte)
+      ? achats.prixCarte(d)
+      : demandeCoutRecette(d.texte)
+        ? achats.coutRecette(d)
+        : terrain.plats(d),
   equipe_jour: async (d) =>
-    demandeRepos(d.texte)
-      ? presence.repos(d)
-      : demandeEffectif(d.texte)
-        ? rh.effectif(d)
-        : ((await presence.horairesDe(d)) ?? terrain.equipeJour(d)),
+    demandeAnciennete(d.texte)
+      ? rh.anciennete(d)
+      : demandePlanningFait(d.texte)
+        ? presence.planningFait(d)
+        : demandeSignatures(d.texte)
+          ? presence.signaturesPlanning(d)
+          : demandeRepos(d.texte)
+            ? presence.repos(d)
+            : demandeEffectif(d.texte)
+              ? rh.effectif(d)
+              : ((await presence.horairesDe(d)) ?? terrain.equipeJour(d)),
   absences: (d) =>
     demandeRepos(d.texte) ? presence.repos(d) : demandeSoldeConges(d.texte) ? rh.soldeConges(d) : terrain.absences(d),
-  retards: presence.retards,
+  retards: (d) => (demandePointages(d.texte) ? presence.pointagesManquants(d) : presence.retards(d)),
+  pannes: suivi.pannes,
+  clients: suivi.clients,
   reservations: presence.reservations,
   planning_propose: terrain.planningPropose,
   haccp: terrain.haccp,
@@ -168,6 +192,8 @@ const SUITES: Partial<Record<IntentionId, readonly string[]>> = {
   equipe_jour: ["Qui travaille demain ?", "Qui est absent ce mois-ci ?"],
   absences: ["Qui travaille demain ?"],
   retards: ["Qui travaille demain ?", "Et le mois dernier ?"],
+  pannes: ["Quelles sont mes plus grosses charges ?"],
+  clients: ["Combien de réservations ce week-end ?", "Quels avis attendent une réponse ?"],
   allergenes: ["Que reste-t-il à faire en HACCP aujourd'hui ?"],
   reservations: ["Et demain ?", "Qui travaille demain ?"],
   planning_propose: ["Quel CA est prévu la semaine prochaine ?", "Analyse ma masse salariale du mois"],
@@ -262,11 +288,39 @@ const capacites = (ctx: AccessContext, view: ModuleView): Bloc => {
   });
 };
 
+/** Ce qu'ALTAIR ne sait pas répondre ici : le dire, plutôt qu'un chiffre voisin marqué « sûr ». */
+const LIMITES: readonly { mots: RegExp; titre: string; texte: string; lien?: { href: string; label: string } }[] = [
+  {
+    mots: /(?<= |^)repas (?:du |des |de l )?(?:personnel|equipe|employes?|salaries?)(?= |$)/,
+    titre: "Repas du personnel",
+    texte: "Je ne compte pas les repas du personnel ici. Ils sont dans leur page, avec leur coût.",
+    lien: { href: "/menus/repas-personnel", label: "Repas du personnel" },
+  },
+  {
+    mots: /(?<= |^)(?:produits?|plats?|articles?) (?:\w+ ){0,5}(?:pas|jamais|aucun\w*) (?:\w+ )?(?:vendus?|ventes?)(?= |$)/,
+    titre: "Produits non vendus",
+    texte: "Votre caisse ne m'envoie que ce qui a été vendu : je ne peux pas dire ce qui ne l'a pas été.",
+    lien: { href: "/ventes/analyse", label: "Voir les ventes par produit" },
+  },
+  {
+    mots: /(?<= |^)(?:paye|payes|regle|regles) par (?:mes |les |nos |des )?clients(?= |$)|factures? (?:de |des |a |aux )?(?:mes |nos )?clients?(?= |$)/,
+    titre: "Factures de vos clients",
+    texte: "Je ne lis pas les factures que vous envoyez à vos clients : elles se suivent dans Pennylane.",
+  },
+];
+
 /** « CA de novembre par rapport à octobre » : la période, et celle à laquelle la comparer. */
 export function separerComparaison(texte: string): { principal: string; contre: string | null } {
   const m = /^(.*?) (?:par rapport (?:a|au|aux)|compares? (?:a|au|aux|avec)|contre|versus|vs|face (?:a|au)) (.+)$/.exec(
     texte,
   );
+  // « Le soir par rapport au midi en septembre » : deux services comparés, et non deux périodes.
+  if (
+    m &&
+    /^(?:(?:le|la|du|au) )?(?:midis?|soirs?)(?= |$)/.test(m[2]!) &&
+    /(?<= |^)(?:midis?|soirs?)(?= |$)/.test(m[1]!)
+  )
+    return { principal: texte, contre: null };
   // « par rapport au 1er au 15 octobre » : la plage a perdu son « du » dans « au ».
   if (m && m[1]) return { principal: m[1], contre: /^\d\w* (?:\w+ )?au \d/.test(m[2]!) ? `du ${m[2]!}` : m[2]! };
   const c = /^(?:compare|comparer|comparaison)(?: moi)? (.*?) (?:et|avec|a|au) (.+)$/.exec(texte);
@@ -536,6 +590,53 @@ export async function repondre(
       );
   }
 
+  if (
+    /(?<= |^)jours? feries?(?= |$)/.test(l.texte) &&
+    /^(?:combien|quels?|liste|les|y a|prochains?|quand)/.test(l.texte)
+  ) {
+    const annee = lirePeriode(l.texte, today, true) ?? null;
+    const p = annee ? annee.entiere : { from: today, to: addDaysIso(today, 365) };
+    const jours = [...new Set([p.from.slice(0, 4), p.to.slice(0, 4)])]
+      .flatMap((a) => publicHolidays(Number(a)))
+      .filter((x) => x.date >= p.from && x.date <= p.to);
+    return fin(
+      [
+        bloc({
+          sujet: "definition",
+          titre: "Jours fériés",
+          texte: jours.length
+            ? `${pluriel(jours.length, "jour férié", "jours fériés")} ${annee ? `(${periodeTexte(p)})` : "dans les 12 mois à venir"}.`
+            : `Aucun jour férié (${periodeTexte(p)}).`,
+          points: jours
+            .slice(0, 13)
+            .map((x) => `${nomJour(x.date)} ${x.date.split("-").reverse().join("/")} : ${x.label}`),
+          certitude: "sure",
+          aSavoir: ["Jours fériés de métropole. L'Alsace et la Moselle en ont deux de plus."],
+        }),
+      ],
+      [],
+    );
+  }
+  const limite = LIMITES.find((x) => x.mots.test(l.texte));
+  if (limite) {
+    const lien = limite.lien && !pathHidden(limite.lien.href, vue.view) ? [limite.lien] : [];
+    return fin([bloc({ sujet: "incompris", titre: limite.titre, texte: limite.texte, liens: lien })], []);
+  }
+  if (donneePersonnelle(l.texte))
+    return fin(
+      [
+        bloc({
+          sujet: "page",
+          titre: "Coordonnées d'une personne",
+          texte: "Je n'écris pas les données personnelles de l'équipe ici. Elles sont dans la fiche de la personne.",
+          liens:
+            hasPermission(ctx, "team.view") && !pathHidden("/equipe", vue.view)
+              ? [{ href: "/equipe", label: "Ouvrir l'équipe" }]
+              : [],
+        }),
+      ],
+      [],
+    );
   if (salaireDUnePersonne(l.texte))
     return fin(
       [
