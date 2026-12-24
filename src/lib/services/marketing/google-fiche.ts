@@ -61,7 +61,13 @@ export interface FicheKpi {
   trend: number | null;
 }
 
-export async function getGoogleFiche(ctx: AccessContext, establishmentId: string, today: string, dbx: DB = defaultDb) {
+export async function getGoogleFiche(
+  ctx: AccessContext,
+  establishmentId: string,
+  today: string,
+  dbx: DB = defaultDb,
+  now: Date = new Date(),
+) {
   assertPermission(ctx, "reviews.view");
   await requireEstablishment(ctx, establishmentId, dbx);
   const [est] = await dbx
@@ -214,6 +220,13 @@ export async function getGoogleFiche(ctx: AccessContext, establishmentId: string
     insights,
     insightsError: location ? (cfg.insightsError ?? null) : null,
     missingReason: reason,
+    /** Chiffres affichés mais plus relevés depuis un jour : la raison donnée par Google. */
+    staleReason:
+      insights && cfg.insightsError && now.getTime() - Date.parse(insights.fetchedAt) > READING_LATE_HOURS * 3_600_000
+        ? cfg.insightsError
+        : null,
+    /** Chiffres lus, mais pas les coordonnées de la fiche. */
+    infoReason: insights && !insights.info ? "Google n'a pas encore renvoyé les informations de la fiche." : reason,
     kpis,
     /** Dernier jour compté dans les chiffres de la fiche. */
     perfEnd: insights ? end : null,

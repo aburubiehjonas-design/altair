@@ -162,6 +162,23 @@ describe("Ma fiche Google", () => {
     expect(f.completeness.todo.map((t) => t.label)).toContain("Lien vers le site");
   });
 
+  it("chiffres qui ne se relèvent plus : la raison est dite après un jour, les chiffres restent", async () => {
+    const C = schema.integrationConnections;
+    const where = eq(C.establishmentId, est);
+    const [c] = await db.select().from(C).where(where);
+    const at = (iso: string) => getGoogleFiche(A.ctx, est, TODAY, db, new Date(iso));
+    expect((await at("2026-12-12T08:00:00Z")).staleReason).toBeNull();
+    await db
+      .update(C)
+      .set({ publicConfig: { ...(c!.publicConfig as object), insightsError: "Google ne répond pas." } })
+      .where(where);
+    expect((await at("2026-12-08T09:00:00Z")).staleReason).toBeNull();
+    const late = await at("2026-12-12T08:00:00Z");
+    expect(late.staleReason).toBe("Google ne répond pas.");
+    expect(late.kpis[0]!.figure.value).toBe("300");
+    await db.update(C).set({ publicConfig: c!.publicConfig }).where(where);
+  });
+
   it("avis supprimés chez Google mais encore dans ALTAIR : la note et le total de Google font foi", async () => {
     const C = schema.integrationConnections;
     const where = eq(C.establishmentId, est);
