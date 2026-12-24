@@ -228,7 +228,12 @@ export async function syncOfflineHaccpAction(item: OfflineAction, sentAt?: strin
         comment: String(p.comment ?? ""),
         offline,
       });
-    } else return { ok: false, retry: false, message: "Enregistrement hors ligne illisible." };
+    } else
+      return {
+        ok: false,
+        retry: false,
+        message: "Une saisie gardée hors connexion n'a pas pu être lue : refaites-la.",
+      };
     revalidatePath("/haccp", "layout");
     return { ok: true, retry: false, message: "Envoyé." };
   } catch (e) {

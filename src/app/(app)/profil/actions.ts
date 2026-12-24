@@ -122,7 +122,7 @@ export async function enrollAction(prev: EnrollState, f: FormData): Promise<Enro
       await cancelTotpEnrollment(s.user.id);
       return { step: "start", status: "idle", message: null };
     }
-    return { ...prev, status: "error", message: "Action inconnue." };
+    return { ...prev, status: "error", message: "Action non reconnue : rechargez la page." };
   }, prev);
 }
 

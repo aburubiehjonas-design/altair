@@ -360,7 +360,7 @@ export async function savePlanningTermsAction(
   supplierId = asText(supplierId);
   const s = await requirePage("purchases.manage");
   if (!["minOrderHt", "leadTimeDays", "orderCutoff", "orderNote"].includes(field))
-    return { ok: false, error: "Champ inconnu." };
+    return { ok: false, error: "Case non reconnue : rechargez la page, puis recommencez." };
   try {
     const input: Record<string, string | null> = { [field]: String(value ?? "").trim() || null };
     // Franco (v0.429) : l'unité choisie (€ HT, bouteilles, litres) part avec le montant.

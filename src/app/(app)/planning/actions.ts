@@ -511,7 +511,7 @@ export async function quickUnvalidateShift(id: string): Promise<DndResult> {
     return dndError(e);
   }
   revalidatePath("/planning");
-  return { ok: true, message: "Shift dévalidé : les heures pointées sont reprises." };
+  return { ok: true, message: "Validation retirée : les heures pointées sont reprises." };
 }
 
 export async function quickDeleteShift(id: string): Promise<DndResult> {

@@ -164,7 +164,7 @@ export async function cancelOrderAction(_p: OrderState, f: FormData): Promise<Or
     return toError(e);
   }
   revalidatePath("/achats", "layout");
-  return { status: "success", message: "Commande annulée." };
+  return { status: "success", message: "Commande annulée. Si le fournisseur l'avait déjà reçue, prévenez-le." };
 }
 
 export async function deleteDraftOrderAction(f: FormData): Promise<void> {
