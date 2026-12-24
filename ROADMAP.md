@@ -8,6 +8,15 @@
 **24/12/2026 (v0.1021)** : cybersécurité, tour 4 : la fiche de la société, la signature de l'employeur et l'impôt ne se changent plus depuis un seul de ses restaurants.
 **24/12/2026 (v0.1025)** : Aide, audit 360°, lot 4 : volet d'aide et bandeau du haut lisibles sur petit téléphone en très grand texte.
 **24/12/2026 (v0.1027)** : HACCP, audit 360°, tour 5 : historiques complets au-delà de 5 000 relevés, rappels anciens toujours visibles, lignes annulées lisibles.
+**24/12/2026 (v0.1031)** : Achats (audit 360°, tour 6) : budget de la semaine respecté même avec deux envois simultanés, commandes récurrentes reprises quand leur créateur est parti.
+**24/12/2026 (v0.1011)** : Achats (audit 360°, tours 4 et 5) : dates impossibles refusées (inventaire, facture, réception), gros imports d'inventaire sans ralentir le site, franco en litres gardé ; commandes oubliées, reste à livrer et prix à venir justes.
+**24/12/2026 (v0.1014)** : Google : fiche changée ou compte déconnecté pendant une lecture, avis réécrit par le client, alerte si l'accès s'arrête, anciens avis deux fois plus vite.
+**24/12/2026 (v0.1016)** : Registre de sécurité (audit 360°, chantier 06, tour 4) : le rapport de chaque année y entre tout seul, un défaut reste signalé jusqu'au contrôle conforme.
+**24/12/2026 (v0.1032)** : appli Planning (Mon espace) : planning d'un salarié prêté à un autre restaurant, sans jour annoncé libre à tort.
+**24/12/2026 (v0.1034)** : Pannes et entretien (audit 360°, chantier 06, tour 5) : l'accueil et la cloche rappellent les pannes bloquantes, les devis à valider et les entretiens en retard.
+**24/12/2026 (v0.1011)** : Achats (audit 360°, tours 4 et 5) : dates impossibles refusées (inventaire, facture, réception), gros imports d'inventaire sans ralentir le site, franco en litres gardé ; commandes oubliées, reste à livrer et prix à venir justes.
+**24/12/2026 (v0.1014)** : Google : fiche changée ou compte déconnecté pendant une lecture, avis réécrit par le client, alerte si l'accès s'arrête, anciens avis deux fois plus vite.
+**24/12/2026 (v0.1016)** : Registre de sécurité (audit 360°, chantier 06, tour 4) : le rapport de chaque année y entre tout seul, un défaut reste signalé jusqu'au contrôle conforme.
 **24/12/2026 (v0.988)** : appli Planning (Mon espace) : petit téléphone et très grand texte, justificatif de transport annuel, coordonnées vérifiées.
 **24/12/2026 (v0.994)** : cybersécurité, tour 3 : le reste des réglages communs est réservé aux personnes qui gèrent tous les restaurants, et le motif d'annulation d'un accident est chiffré.
 **24/12/2026 (v0.997)** : AltairPDF : pages courtes, affiches et images TIFF acceptées, « Diviser » et « PDF vers image » trois fois plus rapides.

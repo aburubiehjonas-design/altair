@@ -212,8 +212,16 @@ export const CATEGORIES: readonly Category[] = [
   {
     code: "maintenance",
     label: "Pannes et réparations",
-    description: "Panne signalée, devis à valider, devis validé ou refusé, facture rattachée, panne réparée.",
-    kinds: ["panne_signalee", "devis_a_valider", "devis_decide", "facture_rattachee", "panne_reparee"],
+    description:
+      "Panne signalée, devis à valider, devis validé ou refusé, facture rattachée, panne réparée, entretien en retard.",
+    kinds: [
+      "panne_signalee",
+      "devis_a_valider",
+      "devis_decide",
+      "facture_rattachee",
+      "panne_reparee",
+      "entretien_a_suivre",
+    ],
     modules: [],
     channels: { in_app: on, email: on, push: on, sms: off },
   },

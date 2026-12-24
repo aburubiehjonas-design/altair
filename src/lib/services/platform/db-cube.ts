@@ -9,6 +9,8 @@
  * v0.525 (audit admin AD-08) : les sujets « Achats commandés », « Relevés HACCP » et « Heures planifiées » sont retirés.
  * Le fondateur ne suit pas les restaurants au quotidien : le cube ne montre plus que l'activité (volumes d'usage).
  */
+import { todayParis } from "@/lib/web/scope";
+import { parisInstant } from "@/lib/reservations/rules";
 import { sql, type SQL } from "drizzle-orm";
 import { db as defaultDb, type DB } from "@/lib/db/pool";
 import { ROLE_LABEL, type Role } from "@/lib/auth/permissions";
@@ -180,7 +182,10 @@ export async function runCube(userId: string, q: CubeQuery, dbx: DB = defaultDb,
       s.dims.find((d) => d.key !== rowDim.key)!;
     const measure = s.measures.find((m) => m.key === q.mesure) ?? s.measures[0]!;
     const months = (CUBE_PERIODS as readonly number[]).includes(Number(q.mois)) ? Number(q.mois) : 6;
-    const since = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - months + 1, 1));
+    // Du 1er du mois, minuit à Paris : à l'heure universelle, les premières heures du mois manquaient.
+    const [year, monthNo] = todayParis(now).split("-").map(Number) as [number, number];
+    const firstDay = new Date(Date.UTC(year, monthNo - months, 1)).toISOString().slice(0, 10);
+    const since = parisInstant(firstDay, "00:00");
     const conds: SQL[] = [
       WHERE[s.key]!,
       sql`${s.date} >= ${since.toISOString()}::timestamptz`,
@@ -254,5 +259,5 @@ export async function exportCube(userId: string, q: CubeQuery, dbx: DB = default
       lignesExportees: c.rows.length,
     },
   });
-  return { file, name: `altair-cube-${c.subject.key}-${now.toISOString().slice(0, 10)}.xlsx` };
+  return { file, name: `altair-cube-${c.subject.key}-${todayParis(now)}.xlsx` };
 }
