@@ -33,10 +33,14 @@ const plain = (s: string) =>
     .replace(/&/g, " et ");
 
 export function normName(s: string | null | undefined): string {
-  return plain(s ?? "")
-    .replace(/[’'`]/g, " ")
-    .replace(/[^a-z0-9]+/g, " ")
-    .trim();
+  return (
+    plain(s ?? "")
+      .replace(/[’'`]/g, " ")
+      .replace(/[^a-z0-9]+/g, " ")
+      .trim()
+      // « Le St-Paul » et « Le Saint-Paul » : le même restaurant.
+      .replace(/\bst(e?)\b/g, "saint$1")
+  );
 }
 
 const ABBR: Record<string, string> = {
@@ -63,14 +67,18 @@ const ABBR: Record<string, string> = {
 };
 /** Adresse comparable : sans accents ni ponctuation, abréviations développées (« bd » → boulevard), sans « France ». */
 export function normAddress(s: string | null | undefined): string {
-  return plain(s ?? "")
-    .replace(/[’'`]/g, " ")
-    .replace(/[^a-z0-9]+/g, " ")
-    .trim()
-    .split(" ")
-    .filter((w) => w && w !== "france")
-    .map((w) => ABBR[w] ?? w)
-    .join(" ");
+  return (
+    plain(s ?? "")
+      .replace(/[’'`]/g, " ")
+      .replace(/[^a-z0-9]+/g, " ")
+      .trim()
+      .split(" ")
+      .filter((w) => w && w !== "france")
+      .map((w) => ABBR[w] ?? w)
+      .join(" ")
+      // « 12 bis » et « 12bis ».
+      .replace(/(\d) (bis|ter|quater)\b/g, "$1$2")
+  );
 }
 
 /** Téléphone comparable : chiffres seuls, +33 / 0033 ramenés à 0. */
@@ -87,6 +95,7 @@ export function normWebsite(s: string | null | undefined): string {
     .replace(/^https?:\/\//, "")
     .replace(/^www\./, "")
     .replace(/[?#].*$/, "")
+    .replace(/\/index\.(?:html?|php)$/, "")
     .replace(/\/+$/, "");
 }
 

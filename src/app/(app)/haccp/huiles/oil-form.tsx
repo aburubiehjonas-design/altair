@@ -68,7 +68,9 @@ export function OilForm({
       ref.current?.reset();
     }
   }, [s]);
-  const out = temperatureTapee(temp) > temperatureTapee(tempMax) || tauxTape(polar) > tauxTape(polarMax);
+  // Seulement pour un contrôle : « Changement d'huile » touché après une valeur haute ne demande rien (C01-189).
+  const out =
+    kind === "controle" && (temperatureTapee(temp) > temperatureTapee(tempMax) || tauxTape(polar) > tauxTape(polarMax));
   const big = "h-12 text-base";
   return (
     <form ref={ref} action={action} onSubmit={actionSubmit} className="space-y-4">

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { creerGarde, FichiersEnTropError, MAX_PAR_JOUR, RESERVE_DISQUE } from "@/lib/db/garde-fichiers";
-import { registerCsv } from "@/lib/team/register-csv";
+import { exitCell, registerCsv } from "@/lib/team/register-csv";
 
 const HEURE = 3_600_000;
 
@@ -52,5 +52,14 @@ describe("Registre du personnel en CSV", () => {
     const rows = [{ e, c, establishmentName: "Test", entryDate: "2026-01-01", lastEndDate: null, transfer: null }];
     const csv = registerCsv(rows as unknown as Parameters<typeof registerCsv>[0], false);
     expect(csv).toContain('"Durand\r=1+1"');
+  });
+
+  it("le terme d'un CDD en cours est écrit « prévue », une sortie faite ne l'est pas (C02-117)", () => {
+    const today = "2027-01-04";
+    expect(exitCell({ lastEndDate: "2027-03-05", transfer: null }, today)).toBe("05/03/2027 (prévue)");
+    expect(exitCell({ lastEndDate: "2027-01-01", transfer: null }, today)).toBe("01/01/2027");
+    expect(exitCell({ lastEndDate: "2026-12-31", transfer: "depart" }, today)).toBe("31/12/2026 (mutation)");
+    expect(exitCell({ lastEndDate: "2027-01-31", transfer: "depart" }, today)).toBe("31/01/2027 (mutation prévue)");
+    expect(exitCell({ lastEndDate: null, transfer: null }, today)).toBe("");
   });
 });

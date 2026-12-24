@@ -46,6 +46,39 @@ describe("réponses sûres", () => {
     ).toBe("en");
   });
 
+  it("contre-audit CA21-01 : retient les tournures graves, pas les phrases banales", () => {
+    const grave: [string, string][] = [
+      ["Je suis cœliaque et personne n'a su me répondre", "allergie"],
+      ["Traces de gluten alors que je suis intolérant", "allergie"],
+      ["Deux cheveux dans mon plat", "hygiene"],
+      ["J'ai trouvé un cheveu", "hygiene"],
+      ["Des rats dans la cour", "hygiene"],
+      ["Une mouche dans la soupe", "hygiene"],
+      ["Un bout de verre dans la salade", "hygiene"],
+      ["Ma mère s'est étouffée avec une arête", "malaise"],
+      ["On m'a volé mon sac", "conflit"],
+      ["Franchement c'est du vol", "conflit"],
+      ["Le serveur a tenu des propos homophobes", "conflit"],
+      ["J'ai été débité 2 fois", "facturation"],
+      ["On nous a compté le vin deux fois", "facturation"],
+    ];
+    for (const [text, code] of grave)
+      expect([text, sensitiveTopics(text).map((t) => t.code)]).toEqual([text, expect.arrayContaining([code])]);
+    for (const text of [
+      "La volaille était sèche et le service lent",
+      "Commande prise à la volée, attente trop longue",
+      "Une chaleur étouffante en terrasse",
+      "Légumes à l'étouffée sans goût",
+      "Je préfère payer deux fois plus cher ailleurs",
+      "Dessert raté, dommage",
+      "À côté des bateaux-mouches, trop bruyant",
+      "Vol-au-vent tiède, sans plus",
+      "Le vol-au-vent était froid",
+      "Plat moyen, accueil froid et cadre vieillot",
+    ])
+      expect([text, sensitiveTopics(text)]).toEqual([text, []]);
+  });
+
   it("répare une réponse publiée avec @[Prénom]", () => {
     expect(repairMarkers("Bonjour @[Prénom], merci pour votre visite.", "Paul")).toBe(
       "Bonjour Paul, merci pour votre visite.",

@@ -216,3 +216,12 @@ describe("textes longs entiers et lisibles à l'impression", () => {
     expect(await read(b)).toContain(`Présenter les boissons et le plat ${timing}`);
   });
 });
+
+it("C01-191 : une limite s'écrit en mots, la police n'a pas les signes ≤ et ≥", async () => {
+  const b = await renderPdf([{ kind: "para", text: "Congélateur : ≤ −18 °C. Maintien : ≥ 63 °C." }], {
+    title: "t",
+    author: "a",
+  });
+  const { text } = await extractText(await getDocumentProxy(b), { mergePages: true });
+  expect(text).toContain("max. -18 °C. Maintien : min. 63 °C.");
+});

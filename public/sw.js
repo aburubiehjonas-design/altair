@@ -218,10 +218,12 @@ self.addEventListener("push", (event) => {
     renotify: typeof data.tag === "string" && data.level !== "discret",
     silent: data.level === "discret",
     lang: "fr",
-    data: { href },
+    data: { href, notice: typeof data.notice === "string" ? data.notice : null },
   }));
 });
 
+/** Alerte touchée : lue dans la cloche, avec ses répétitions. */
+const lue = (id) => (id ? fetch(`/api/notifications/lue?n=${encodeURIComponent(id)}`, { method: "POST" }).catch(() => {}) : null);
 // Pages sans saisie : relues pour montrer l'alerte qui vient d'arriver.
 const LIVE_PAGES = new Set(["/notifications", "/mon-planning/notifications", "/haccp"]);
 self.addEventListener("notificationclick", (event) => {
@@ -232,6 +234,12 @@ self.addEventListener("notificationclick", (event) => {
   const via = new URL(url).pathname === "/api/notifications/ouvrir";
   const page = via ? new URL(new URL(url).searchParams.get("vers") || "/notifications", self.location.origin).pathname : new URL(url).pathname;
   event.waitUntil((async () => {
+    // Touchée = lue : la cloche de la page qui s'ouvre ne la compte plus. Une demi-seconde au plus, l'ouverture n'attend pas le réseau.
+    const read = lue(event.notification.data && event.notification.data.notice);
+    if (read) {
+      event.waitUntil(read);
+      await Promise.race([read, new Promise((r) => setTimeout(r, 500))]);
+    }
     const all = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
     const mine = all.filter((c) => new URL(c.url).origin === self.location.origin && "focus" in c);
     // Page déjà ouverte : on y revient. Sinon une nouvelle fenêtre, pour ne pas effacer une saisie en cours ailleurs.

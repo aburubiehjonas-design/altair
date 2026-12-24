@@ -19,6 +19,7 @@ import { sniffMime } from "@/lib/services/team/employee-space";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { dispatchNotification, type NotificationInput } from "@/lib/services/core/notification-center";
+import { pushTag } from "@/lib/notify/priority";
 import { DomainError } from "@/lib/errors";
 
 type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
@@ -500,6 +501,40 @@ export async function markNotificationsRead(ctx: AccessContext, ids?: readonly s
         ids ? inArray(N.id, [...ids]) : undefined,
       ),
     );
+}
+
+/**
+ * Alerte touchée sur un appareil : lue, avec ses répétitions plus anciennes (même étiquette : l'appareil n'en montrait qu'une). Elle peut venir
+ * d'une autre société de la personne que celle ouverte à l'écran : seul son destinataire compte.
+ */
+export async function markTouchedNotification(userId: string, id: string, dbx: DB = defaultDb): Promise<number> {
+  if (!isUuid(id)) return 0;
+  const N = schema.notifications;
+  return withoutTenant(async () => {
+    const [n] = await dbx
+      .select()
+      .from(N)
+      .where(and(eq(N.id, id), eq(N.userId, userId)));
+    if (!n) return 0;
+    const older = await dbx
+      .select()
+      .from(N)
+      .where(
+        and(
+          eq(N.organizationId, n.organizationId),
+          eq(N.userId, userId),
+          eq(N.kind, n.kind),
+          n.href ? eq(N.href, n.href) : isNull(N.href),
+          isNull(N.readAt),
+          // Comparée en base : une date lue ici perd ses microsecondes et l'alerte s'exclurait elle-même.
+          sql`${N.createdAt} <= (select x.created_at from ${N} x where x.id = ${id})`,
+        ),
+      );
+    const tag = (x: typeof n) => pushTag("", x.title, x.href, x.body, x.kind);
+    const ids = older.filter((x) => tag(x) === tag(n)).map((x) => x.id);
+    if (ids.length) await dbx.update(N).set({ readAt: new Date() }).where(inArray(N.id, ids));
+    return ids.length;
+  });
 }
 
 /** Supprime une ligne de MA cloche (toutes ses répétitions du jour). Renvoie le nombre effacé. */

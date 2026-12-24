@@ -35,6 +35,7 @@ import {
   type ReservationStatus,
 } from "@/lib/reservations/rules";
 import { relocationTables, tableState, walkInEnd } from "@/lib/reservations/live";
+import { unSeulGeste } from "@/lib/services/core/double-geste";
 import { maskPersonalData, writeAudit } from "@/lib/services/core/audit";
 import { offerFreedPlace } from "@/lib/services/reservations/waitlist-offer";
 import { requireEstablishment } from "@/lib/services/core/scope";
@@ -120,11 +121,18 @@ async function refuserSansLimite(tx: Pick<DB, "select">, d: Limite & { establish
     );
 }
 
-export async function saveService(ctx: AccessContext, id: string | null, input: ServiceInput, dbx: DB = defaultDb) {
+/** `inchanges` : champs que la personne n'a pas touchés, laissés tels qu'un collègue vient de les enregistrer. */
+export async function saveService(
+  ctx: AccessContext,
+  id: string | null,
+  input: ServiceInput,
+  dbx: DB = defaultDb,
+  inchanges: ReadonlySet<string> = new Set(),
+) {
   assertPermission(ctx, "reservations.settings");
-  const d = serviceSchema.parse(input);
-  await requireEstablishment(ctx, d.establishmentId, dbx);
-  const values = {
+  const saisie = serviceSchema.parse(input);
+  await requireEstablishment(ctx, saisie.establishmentId, dbx);
+  const valuesOf = (d: Omit<typeof saisie, "establishmentId">) => ({
     name: d.name,
     weekdays: [...new Set(d.weekdays)].sort(),
     firstTime: d.firstTime,
@@ -134,7 +142,7 @@ export async function saveService(ctx: AccessContext, id: string | null, input: 
     serviceCapacity: d.serviceCapacity,
     durationMinutes: d.durationMinutes,
     active: d.active,
-  };
+  });
   return dbx.transaction(async (tx) => {
     if (id) {
       if (!isUuid(id)) throw new ReservationError("Service introuvable.", { code: "introuvable" });
@@ -143,14 +151,17 @@ export async function saveService(ctx: AccessContext, id: string | null, input: 
         .from(schema.reservationServices)
         .where(
           and(eq(schema.reservationServices.id, id), eq(schema.reservationServices.organizationId, ctx.organizationId)),
-        );
-      if (!before || before.establishmentId !== d.establishmentId)
+        )
+        .for("update");
+      if (!before || before.establishmentId !== saisie.establishmentId)
         throw new ReservationError("Service introuvable.", { code: "introuvable" });
       // Un service déjà sans limite sur une page ouverte (réglage ancien) reste modifiable.
+      const garde = Object.fromEntries(Object.entries(valuesOf(before)).filter(([k]) => inchanges.has(k)));
+      const d = { ...saisie, ...garde };
       if (!sansLimite(before)) await refuserSansLimite(tx, d);
       const [row] = await tx
         .update(schema.reservationServices)
-        .set(values)
+        .set(valuesOf(d))
         .where(eq(schema.reservationServices.id, id))
         .returning();
       await writeAudit(tx, {
@@ -164,14 +175,19 @@ export async function saveService(ctx: AccessContext, id: string | null, input: 
       });
       return row!;
     }
-    await refuserSansLimite(tx, d);
+    await refuserSansLimite(tx, saisie);
     const [{ n }] = (await tx
       .select({ n: sql<number>`coalesce(max(${schema.reservationServices.sortOrder}), -1)::int + 1` })
       .from(schema.reservationServices)
-      .where(eq(schema.reservationServices.establishmentId, d.establishmentId))) as [{ n: number }];
+      .where(eq(schema.reservationServices.establishmentId, saisie.establishmentId))) as [{ n: number }];
     const [row] = await tx
       .insert(schema.reservationServices)
-      .values({ ...values, organizationId: ctx.organizationId, establishmentId: d.establishmentId, sortOrder: n })
+      .values({
+        ...valuesOf(saisie),
+        organizationId: ctx.organizationId,
+        establishmentId: saisie.establishmentId,
+        sortOrder: n,
+      })
       .returning();
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
@@ -197,38 +213,44 @@ export async function createDefaultServices(
   dbx: DB = defaultDb,
 ) {
   assertPermission(ctx, "reservations.settings");
-  if ((await listServices(ctx, establishmentId, dbx)).length) throw new ReservationError("Des services existent déjà.");
-  const all = [1, 2, 3, 4, 5, 6, 7];
-  await saveService(
-    ctx,
-    null,
-    {
-      establishmentId,
-      name: "Midi",
-      weekdays: all,
-      serviceCapacity: opts.serviceCapacity ?? null,
-      firstTime: "12:00",
-      lastTime: "14:00",
-      slotMinutes: 30,
-      durationMinutes: 90,
-    },
-    dbx,
-  );
-  await saveService(
-    ctx,
-    null,
-    {
-      establishmentId,
-      name: "Soir",
-      weekdays: all,
-      serviceCapacity: opts.serviceCapacity ?? null,
-      firstTime: "19:00",
-      lastTime: "22:00",
-      slotMinutes: 30,
-      durationMinutes: 120,
-    },
-    dbx,
-  );
+  await dbx.transaction(async (t) => {
+    const tx = t as unknown as DB;
+    // Deux personnes, ou deux appuis : Midi et Soir n'existent qu'une fois, sinon la salle se remplit deux fois.
+    await unSeulGeste(t, `services-resa:${establishmentId}`);
+    if ((await listServices(ctx, establishmentId, tx)).length)
+      throw new ReservationError("Des services existent déjà.");
+    const all = [1, 2, 3, 4, 5, 6, 7];
+    await saveService(
+      ctx,
+      null,
+      {
+        establishmentId,
+        name: "Midi",
+        weekdays: all,
+        serviceCapacity: opts.serviceCapacity ?? null,
+        firstTime: "12:00",
+        lastTime: "14:00",
+        slotMinutes: 30,
+        durationMinutes: 90,
+      },
+      tx,
+    );
+    await saveService(
+      ctx,
+      null,
+      {
+        establishmentId,
+        name: "Soir",
+        weekdays: all,
+        serviceCapacity: opts.serviceCapacity ?? null,
+        firstTime: "19:00",
+        lastTime: "22:00",
+        slotMinutes: 30,
+        durationMinutes: 120,
+      },
+      tx,
+    );
+  });
 }
 
 export const exceptionSchema = z
@@ -311,6 +333,7 @@ export async function closeDays(
   const x = schema.reservationExceptions,
     r = schema.reservations;
   return dbx.transaction(async (tx) => {
+    await unSeulGeste(tx, `fermetures-resa:${input.establishmentId}`);
     const already = new Set(
       (
         await tx
@@ -1214,7 +1237,8 @@ export async function setReservationStatus(
   ctx: AccessContext,
   id: string,
   status: ReservationStatus,
-  opts: { reason?: string | null; notify?: boolean } = {},
+  /** `vu` : statut affiché au moment du geste. Le client a pu annuler depuis : « Confirmer » ne fait pas revenir sa réservation. */
+  opts: { reason?: string | null; notify?: boolean; vu?: string } = {},
   now: Date = new Date(),
   dbx: DB = defaultDb,
 ) {
@@ -1222,6 +1246,10 @@ export async function setReservationStatus(
   const r = await loadReservation(ctx, id, dbx);
   if (r.status === status)
     return { reservation: r, emailed: false, waitlistOffered: null as string | null, overbooked: [] as string[] };
+  if (opts.vu && opts.vu !== r.status)
+    throw new ReservationError(
+      `Cette réservation est maintenant « ${statusLabel(r.status)} » : rien n'est changé. Rechargez la page avant de répondre.`,
+    );
   if (!canTransition(r.status, status))
     throw new ReservationError(`Passage impossible de « ${statusLabel(r.status)} » à « ${statusLabel(status)} ».`);
   const reason = opts.reason?.trim() || null;

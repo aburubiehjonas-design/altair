@@ -171,7 +171,7 @@ describe("Feuille de présence", () => {
     expect(presencePeriodLabel("semaine", "2026-03-01", "2026-03-07")).toBe("semaine du 1er mars 2026 au 7 mars 2026");
     const base = {
       planned: 1,
-      absences: 0,
+      absences: [],
       punches: [],
       pending: 0,
       validated: false,
@@ -193,7 +193,11 @@ describe("Feuille de présence", () => {
         punches: [{ id: "x", kind: "in", time: "10:00", source: "telephone", photo: false, signature: false }],
       }),
     ).toBe("pointe");
-    expect(dayProof({ ...base, planned: 0, absences: 1 })).toBe("absence");
+    expect(dayProof({ ...base, planned: 0, absences: ["maladie"] })).toBe("absence");
+    // C02-116 : un repos ou un férié chômé n'est pas écrit « Absence » sur la feuille.
+    expect(dayProof({ ...base, planned: 0, absences: ["repos_hebdo"] })).toBe("repos");
+    expect(dayProof({ ...base, planned: 0, absences: ["ferie"] })).toBe("repos");
+    expect(dayProof({ ...base, planned: 0, absences: ["repos_hebdo", "maladie"] })).toBe("absence");
     expect(dayProof({ ...base, pending: 1 })).toBe("a_valider");
     expect(dayProof({ ...base, pending: 1, validated: true })).toBe("valide");
   });

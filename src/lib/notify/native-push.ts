@@ -187,7 +187,10 @@ async function sendFcm(token: string, payload: PushPayload): Promise<PushOutcome
       message: {
         token,
         notification: { title: payload.title, body: payload.body },
-        data: payload.href ? { href: payload.href } : {},
+        data: {
+          ...(payload.href ? { href: payload.href } : {}),
+          ...(payload.notice ? { notice: payload.notice } : {}),
+        },
         android: {
           priority: level === "discret" ? "normal" : "high",
           ttl: "86400s",
@@ -260,6 +263,7 @@ async function sendApns(topic: string, token: string, payload: PushPayload): Pro
       ...(payload.category ? { "thread-id": payload.category } : {}),
     },
     ...(payload.href ? { href: payload.href } : {}),
+    ...(payload.notice ? { notice: payload.notice } : {}),
   });
   return new Promise<PushOutcome>((resolve) => {
     let done = false;
