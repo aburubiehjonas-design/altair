@@ -32,7 +32,7 @@
 **24/12/2026 (v0.1041)** : AltairPDF : scans lourds et longs documents dix fois plus rapides, « Caviarder » dit les mots non trouvés, réglages impossibles refusés.
 **24/12/2026 (v0.1043)** : Aide, audit 360°, lot 6 : recherche dans l'aide des salariés, arrêt maladie expliqué, droit manquant dit clairement.
 **24/12/2026 (v0.1042)** : Aide, audit 360°, lot 5 : 18 guides de plus (153 au total), recherche réglée sur 248 questions tapées vite.
-**24/12/2026 (v0.1170)** : Achats (audit 360°, tour 10) : fichiers mieux lus (prix net, petites quantités, pertes en %, conditionnements), fiche fournisseur plus courte au téléphone.
+**24/12/2026 (v0.1148)** : Achats (audit 360°, tour 10) : fichiers mieux lus (prix net, petites quantités, pertes en %, conditionnements), fiche fournisseur plus courte au téléphone.
 **24/12/2026 (v0.1116)** : Achats (audit 360°, tour 9) : pages plus courtes et plus claires au téléphone, fichier lu dès qu'il est choisi.
 **24/12/2026 (v0.1072)** : Achats (audit 360°, tour 8) : comptages, factures et bons commencés gardés sur l'appareil, sans écraser un collègue.
 **24/12/2026 (v0.1056)** : HACCP, audit 360°, tours 6 et 7 : alertes intoxication, rappels, laboratoire et sondes qui n'oublient plus rien.
