@@ -3,7 +3,6 @@ import { and, eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { savePmsSettings } from "@/lib/services/haccp/haccp-pms";
-import { saveGooglePostSettings, type GooglePostSettingsInput } from "@/lib/services/marketing/google-posts";
 import { saveCorporateTaxSettings } from "@/lib/services/finance/profit";
 import { getCashSettings, saveCashSettings } from "@/lib/services/finance/cash-position";
 import { getLeaveSettings, saveLeaveSettings } from "@/lib/services/team/leave";
@@ -39,59 +38,6 @@ describe("réglages modifiés à deux", () => {
     );
     const [r] = await db.select().from(P).where(eq(P.establishmentId, est));
     expect(r).toMatchObject({ responsibleName: "Chef", onSite: true, wasteNote: "Collecte du soir" });
-  });
-
-  it("actualités Google : le bouton et son adresse, le mode et ses jours restent ensemble", async () => {
-    const S = schema.googlePostSettings;
-    const read = async () => (await db.select().from(S).where(eq(S.establishmentId, est)))[0]!;
-    const base: GooglePostSettingsInput = {
-      enabled: false,
-      scheduleMode: "per_week",
-      weekdays: [2, 5],
-      perWeek: 2,
-      postTime: "10:00",
-      leadHours: 48,
-      srcMenu: false,
-      srcEvents: false,
-      srcHours: true,
-      srcBestSellers: true,
-      srcSeasonal: true,
-      srcReviews: true,
-      srcPhotos: true,
-      reviewMinRating: 5,
-      defaultCtaType: "",
-      defaultCtaUrl: "",
-      language: "fr",
-    };
-    const all = Object.keys(base);
-    const sauf = (...k: string[]) => new Set(all.filter((x) => !k.includes(x)));
-    await saveGooglePostSettings(A.ctx, est, base);
-    await saveGooglePostSettings(A.ctx, est, { ...base, postTime: "11:30" }, undefined, undefined, sauf("postTime"));
-    await saveGooglePostSettings(A.ctx, est, { ...base, srcPhotos: false }, undefined, undefined, sauf("srcPhotos"));
-    expect(await read()).toMatchObject({ postTime: "11:30", srcPhotos: false });
-    await saveGooglePostSettings(
-      A.ctx,
-      est,
-      { ...base, scheduleMode: "weekdays", weekdays: [1] },
-      undefined,
-      undefined,
-      sauf("scheduleMode", "weekdays"),
-    );
-    await saveGooglePostSettings(
-      A.ctx,
-      est,
-      { ...base, defaultCtaType: "BOOK", defaultCtaUrl: "https://exemple.fr" },
-      undefined,
-      undefined,
-      sauf("defaultCtaUrl"),
-    );
-    expect(await read()).toMatchObject({
-      scheduleMode: "weekdays",
-      weekdays: [1],
-      postTime: "11:30",
-      defaultCtaType: "BOOK",
-      defaultCtaUrl: "https://exemple.fr",
-    });
   });
 
   it("impôt sur les sociétés", async () => {

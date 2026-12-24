@@ -19,14 +19,6 @@ describe("Deux personnes sur la même fiche (audit 360° C07-017)", () => {
     expect([...champsInchanges(f)]).toEqual(["t"]);
   });
 
-  it("cases du même nom : toutes comptent, pas seulement la première", () => {
-    const f = form({ [CHAMPS_LUS]: champsLus({ jours: "2,5", photo: "" }) });
-    f.append("jours", "2");
-    expect(champsInchanges(f).has("jours")).toBe(false);
-    f.append("jours", "5");
-    expect([...champsInchanges(f)]).toEqual(["jours", "photo"]);
-  });
-
   it("ne garde rien d'une ancienne page ou d'un contenu illisible", () => {
     for (const raw of [undefined, "", "{", "null", "[1]", '"x"'])
       expect(champsInchanges(form(raw === undefined ? { nom: "a" } : { nom: "a", [CHAMPS_LUS]: raw })).size).toBe(0);

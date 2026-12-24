@@ -23,12 +23,10 @@ export function champsInchanges(f: FormData): ReadonlySet<string> {
     return new Set();
   }
   if (!lus || typeof lus !== "object" || Array.isArray(lus)) return new Set();
-  // Cases du même nom (jours de la semaine) : toutes les valeurs cochées, séparées par une virgule.
-  const envoye = (k: string) =>
-    f
-      .getAll(k)
-      .map((v) => (typeof v === "string" ? net(v) : ""))
-      .join(",");
+  const envoye = (k: string) => {
+    const v = f.get(k);
+    return typeof v === "string" ? net(v) : "";
+  };
   return new Set(Object.entries(lus).flatMap(([k, v]) => (typeof v === "string" && net(v) === envoye(k) ? [k] : [])));
 }
 

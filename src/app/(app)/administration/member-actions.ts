@@ -90,7 +90,7 @@ export async function updateMemberAction(_p: FormState, f: FormData): Promise<Fo
   const s = await requirePage("members.manage");
   let changed: boolean;
   try {
-    changed = await updateMember(s.ctx, str(f, "id"), scope(f));
+    changed = await updateMember(s.ctx, str(f, "id"), scope(f), undefined, str(f, "shown") || undefined);
   } catch (e) {
     return fail(e);
   }

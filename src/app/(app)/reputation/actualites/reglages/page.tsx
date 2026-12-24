@@ -17,11 +17,7 @@ import {
   Select,
 } from "@/components/ui/primitives";
 import { loadScope } from "../../../scope-data";
-import { CHAMPS_LUS, champsLus } from "@/lib/web/saisie-fusion";
 import { saveGooglePostSettingsAction, setGooglePostAutopublishAction } from "../../actualites-actions";
-
-/** Une case cochée envoie « on », une case décochée rien. */
-const coche = (v: boolean) => (v ? "on" : "");
 
 export const metadata: Metadata = { title: "Rythme des actualités Google" };
 export const dynamic = "force-dynamic";
@@ -91,26 +87,7 @@ export default async function GooglePostSettingsPage({
       {manage ? (
         <ActionForm
           action={saveGooglePostSettingsAction}
-          hidden={{
-            establishmentId: est.id,
-            [CHAMPS_LUS]: champsLus({
-              enabled: coche(st.enabled),
-              scheduleMode: st.scheduleMode,
-              weekdays: [...st.weekdays].sort().join(","),
-              perWeek: String(st.perWeek),
-              postTime: st.postTime,
-              leadHours: String(st.leadHours),
-              srcHours: coche(st.srcHours),
-              srcBestSellers: coche(st.srcBestSellers),
-              srcSeasonal: coche(st.srcSeasonal),
-              srcReviews: coche(st.srcReviews),
-              srcPhotos: coche(st.srcPhotos),
-              reviewMinRating: String(st.reviewMinRating),
-              defaultCtaType: st.defaultCtaType,
-              defaultCtaUrl: st.defaultCtaUrl,
-              language: st.language,
-            }),
-          }}
+          hidden={{ establishmentId: est.id }}
           submit="Enregistrer le rythme et les sources"
           buttonClass={primary}
         >
