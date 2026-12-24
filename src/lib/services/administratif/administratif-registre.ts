@@ -181,7 +181,7 @@ export async function registerOverdue(
       result: R.result,
       documentExpires: B.expiresOn,
       // Écrite avec un entretien qui a sa propre date : c'est l'équipement qui est rappelé, pas deux fois la même chose.
-      followed: sql<boolean>`case when ${R.sourceRef} like 'intervention:%' then exists (select 1 from ${I} join ${Q} on ${Q.id} = ${I.equipmentId} where ${I.id} = substr(${R.sourceRef}, 14)::uuid and ${I.nextDueOn} is not null and ${Q.archivedAt} is null) else false end`,
+      followed: sql<boolean>`case when ${R.sourceRef} like 'intervention:%' then exists (select 1 from ${I} join ${Q} on ${Q.id} = ${I.equipmentId} where ${I.id} = substr(${R.sourceRef}, 14)::uuid and (${I.nextDueOn} is not null or ${Q.serviceEveryMonths} is not null) and ${Q.archivedAt} is null) else false end`,
     })
     .from(R)
     .leftJoin(B, eq(B.id, R.documentId))
