@@ -546,7 +546,7 @@ a[data-hors-appli="texte"] { pointer-events: none; color: inherit; text-decorati
 
 /* Moins de texte au téléphone (audit UX du 19/12/2026, lot 4, D2) : la phrase d'en-tête d'une page tient en deux lignes au
    plus ; le titre et le contenu montent d'un écran. La phrase entière reste lue par les lecteurs d'écran. */
-@media (max-width: 639px) { [data-page-desc] { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; } }
+@media (max-width: 639px) { [data-page-desc]:not([data-ouvert]) { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; } }
 /* Audit 360° C07-021 : avec de gros caractères, ces explications s'affichent en entier au lieu d'être coupées. */
 :where([data-grand-texte]) { [data-page-desc], [data-setting-hint] { display: block; -webkit-line-clamp: none; overflow: visible; } }
 /* Au doigt, partout dans l'application (UX-12/13, audit UX v0.462) : téléphone ET tablette, quelle que soit la largeur

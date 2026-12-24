@@ -5,6 +5,7 @@ import {
   CONTROL_ORIGIN_LABEL,
   DEFAULT_PRICE_RISE,
   fmtThreshold,
+  resolvePurchaseControl,
   type PurchaseControl,
   type PurchaseControlRow,
 } from "@/lib/finance";
@@ -55,7 +56,9 @@ function Effective({ c, testId }: { c: PurchaseControl; testId: string }) {
   );
 }
 
-function Fields({ prefix, own, inherited }: { prefix: string; own: PurchaseControlRow | null; inherited: string }) {
+/** `base` : ce qui s'applique si le champ reste vide, écrit dans le champ (C03-161). */
+function Fields({ prefix, own, base }: { prefix: string; own: PurchaseControlRow | null; base: PurchaseControl }) {
+  const pct = (x: PurchaseControl["receptionTolerancePct"]) => `Si vide : ${x === null ? "0" : fmtThreshold(x)} %`;
   const v = (x: string | number | null | undefined) =>
     x === null || x === undefined ? "" : String(x).replace(".", ",");
   const customerRef = own?.requireCustomerRef === true ? "oui" : own?.requireCustomerRef === false ? "non" : "";
@@ -75,7 +78,7 @@ function Fields({ prefix, own, inherited }: { prefix: string; own: PurchaseContr
           id={`${prefix}-riseThresholdPct`}
           name="riseThresholdPct"
           inputMode="decimal"
-          placeholder={inherited}
+          placeholder={pct(base.riseThresholdPct)}
           defaultValue={v(own?.riseThresholdPct)}
         />
       </div>
@@ -85,7 +88,7 @@ function Fields({ prefix, own, inherited }: { prefix: string; own: PurchaseContr
           id={`${prefix}-riseWindowDays`}
           name="riseWindowDays"
           inputMode="numeric"
-          placeholder={inherited}
+          placeholder={`Si vide : ${base.riseWindowDays} jours`}
           defaultValue={v(own?.riseWindowDays)}
         />
       </div>
@@ -95,7 +98,7 @@ function Fields({ prefix, own, inherited }: { prefix: string; own: PurchaseContr
           id={`${prefix}-receptionTolerancePct`}
           name="receptionTolerancePct"
           inputMode="decimal"
-          placeholder={inherited}
+          placeholder={pct(base.receptionTolerancePct)}
           defaultValue={v(own?.receptionTolerancePct)}
         />
       </div>
@@ -105,14 +108,16 @@ function Fields({ prefix, own, inherited }: { prefix: string; own: PurchaseContr
           id={`${prefix}-priceTolerancePct`}
           name="priceTolerancePct"
           inputMode="decimal"
-          placeholder={inherited}
+          placeholder={pct(base.priceTolerancePct)}
           defaultValue={v(own?.priceTolerancePct)}
         />
       </div>
       <div className="sm:col-span-2">
         <Label htmlFor={`${prefix}-requireCustomerRef`}>Commande sans numéro client</Label>
         <Select id={`${prefix}-requireCustomerRef`} name="requireCustomerRef" defaultValue={customerRef}>
-          <option value="">{inherited}</option>
+          <option value="">
+            {base.requireCustomerRef ? "Non choisi : envoi bloqué" : "Non choisi : envoi possible, avec avertissement"}
+          </option>
           <option value="non">Envoyer quand même, avec un avertissement</option>
           <option value="oui">Bloquer l&apos;envoi tant que le numéro manque</option>
         </Select>
@@ -140,7 +145,6 @@ export default async function PurchaseSettingsPage({
   const shown = scope.establishments.filter((e) => scope.selection === "all" || e.id === scope.selection);
   const org = showGroup ? await getPurchaseControl(s.ctx, null) : null;
   const perEst = await Promise.all(shown.map(async (e) => ({ e, c: await getPurchaseControl(s.ctx, e.id) })));
-  const inheritedLabel = groupManager ? "valeur de tous les établissements" : "valeur par défaut";
   return (
     <>
       <PageHeader
@@ -161,7 +165,7 @@ export default async function PurchaseSettingsPage({
                 submit="Enregistrer les seuils"
                 hidden={{ establishmentId: "" }}
               >
-                <Fields prefix="pc" own={org.own} inherited="valeur par défaut" />
+                <Fields prefix="pc" own={org.own} base={resolvePurchaseControl(null, null)} />
               </ActionForm>
             )}
           </Card>
@@ -176,7 +180,7 @@ export default async function PurchaseSettingsPage({
                 submit="Enregistrer pour cet établissement"
                 hidden={{ establishmentId: e.id }}
               >
-                <Fields prefix={`pc-${e.id}`} own={c.own} inherited={inheritedLabel} />
+                <Fields prefix={`pc-${e.id}`} own={c.own} base={resolvePurchaseControl(c.organization, null)} />
               </ActionForm>
             )}
           </Card>

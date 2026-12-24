@@ -3,6 +3,7 @@ import type { ComponentProps, ReactNode } from "react";
 import { CircleAlert, CircleCheck, FlaskConical, Inbox, Info, TriangleAlert } from "lucide-react";
 import { cn } from "./cn";
 import { MonthInput } from "./month-input";
+import { PageDescription } from "./page-description";
 
 type Variant = "primary" | "secondary" | "ghost" | "danger";
 const variants: Record<Variant, string> = {
@@ -175,7 +176,7 @@ export function PageHeader({
   eyebrow?: string;
 }) {
   // Retour de Jonas (20/12) : rien d'utile ne disparaît. La phrase d'explication reste visible, en petit et discrète
-  // (deux lignes au plus sur téléphone, entière à l'ordinateur et pour les lecteurs d'écran).
+  // (deux lignes puis « Lire la suite » sur téléphone, entière à l'ordinateur et pour les lecteurs d'écran).
   return (
     // Titre et actions sur une ligne quand il y a la place ; des actions larges (filtres, dates) passent dessous au lieu
     // d'écraser le titre et sa phrase (v0.654).
@@ -183,11 +184,7 @@ export function PageHeader({
       <div className="min-w-[min(100%,18rem)] flex-1">
         <h1 className="text-xl font-semibold leading-tight tracking-[-0.02em] text-fg sm:text-2xl">{title}</h1>
         {meta && <p className="mt-1 text-sm leading-snug text-muted">{meta}</p>}
-        {description && (
-          <p data-page-desc className="mt-1 line-clamp-2 max-w-3xl text-sm leading-snug text-muted sm:line-clamp-none">
-            {description}
-          </p>
-        )}
+        {description && <PageDescription>{description}</PageDescription>}
       </div>
       {actions && <div className="flex max-w-full flex-wrap items-center gap-2">{actions}</div>}
     </div>
