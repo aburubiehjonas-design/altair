@@ -53,6 +53,13 @@ const AUTRES: readonly {
     apres: ["ca", "couverts", "resultat", "personnel", "achats"],
     question: "par restaurant",
   },
+  // « CA du mois ? », puis « et sans les livraisons ? » : les ventes livrées, et non les livraisons des fournisseurs.
+  {
+    mots: toute("(?:sans|hors) (?:la |les )?livraisons?"),
+    apres: ["ca", "couverts", "ventes_detail"],
+    question: "ca hors livraison",
+    sujets: ["ca"],
+  },
   { mots: toute("(?:une |la plus )?grandes? tables?"), apres: ["reservations"], question: "" },
   {
     mots: toute("(?:elle|elles|c) (?:est|sont) (?:deja )?(?:payee?s?|reglee?s?)"),

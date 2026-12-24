@@ -207,7 +207,7 @@ export function calculDemande(
 export const relireRaccourci = (texte: string): string =>
   texte
     .replace(
-      /^((?:le |la |les |mon |mes )?(?:ca|ventes?|chiffres?(?: d affaires)?)) (?=(?:pizzas?|desserts?|entrees?|plats?|burgers?|cocktails?|vins?|bieres?|cuisine|menus?|salades?|pates|glaces?|softs?|sodas?|viandes?|poissons?|terrasse|salle)(?= |$))/,
+      /^((?:le |la |les |mon |mes )?(?:ca|ventes?|chiffres?(?: d affaires)?)) (?=(?:pizzas?|desserts?|entrees?|plats?|burgers?|cocktails?|vins?|bieres?|cuisine|menus?|salades?|pates|glaces?|softs?|sodas?|viandes?|poissons?|terrasse|salle|comptoir|bar|etage|jardin|patio|rooftop)(?= |$))/,
       "$1 des ",
     )
     // « De plus que l'an dernier en novembre » : novembre face au même mois un an avant, et non ce mois-ci.

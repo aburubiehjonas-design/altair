@@ -90,6 +90,7 @@ import {
   heuresDUnePersonne,
   lieuDemande,
   motDePasseDemande,
+  nonCompris,
   nonPrisEnCompte,
   produitsVendus,
   quantiteVendue,
@@ -437,6 +438,20 @@ const capacites = (ctx: AccessContext, view: ModuleView): Bloc => {
 
 /** Ce qu'ALTAIR ne sait pas répondre ici : le dire, plutôt qu'un chiffre voisin marqué « sûr ». */
 const LIMITES: readonly { mots: RegExp; titre: string; texte: string; lien?: { href: string; label: string } }[] = [
+  {
+    mots: /(?<= |^)mutuelles?(?= |$)/,
+    titre: "Mutuelle",
+    texte:
+      "Je ne donne pas la mutuelle ici. L'organisme, l'affiliation ou la dispense de chaque personne sont dans sa fiche, avec les parts payées.",
+    lien: { href: "/equipe", label: "Voir l'équipe" },
+  },
+  {
+    mots: /^(?:un |j ai (?:un )?)?groupe (?:de |d )(?:\w+ )?(?:personnes?|couverts?|clients?)(?: (?:demain|samedi|dimanche|vendredi|ce soir|ce midi).*)?$/,
+    titre: "Place pour un groupe",
+    texte:
+      "Je ne calcule pas s'il reste la place pour un groupe. Je peux vous dire combien de couverts sont déjà réservés ce jour-là : « réservations de samedi soir ».",
+    lien: { href: "/reservations-google", label: "Voir les réservations" },
+  },
   {
     mots: /(?<= |^)depuis (?:que |qu )(?:j ai |on a |nous avons |je |on |le |la |les )/,
     titre: "Depuis quelle date ?",
@@ -1064,7 +1079,9 @@ async function repondreSujet(id: IntentionId, d: DemandeVue): Promise<Bloc[]> {
   // La réponse peut venir d'un autre sujet (« combien de personnes demain midi » : les réservations, lues par service).
   const dit = blocs[0]?.sujet;
   const ignores = nonPrisEnCompte(d.texte, dit && dit in INTENTION ? (dit as IntentionId) : id);
-  return ignores.length ? blocs.map((b, i) => (i ? b : sansPrecision(b, ignores))) : blocs;
+  if (ignores.length) return blocs.map((b, i) => (i ? b : sansPrecision(b, ignores)));
+  const inconnus = nonCompris(d.texte, dit && dit in INTENTION ? (dit as IntentionId) : id, !!d.periode);
+  return inconnus.length ? blocs.map((b, i) => (i ? b : motsInconnus(b, inconnus))) : blocs;
 }
 /** Sujets qui se répondent aussi pour un seul produit, avec la tournure qui le demande. */
 const MEME_QUESTION: Partial<Record<IntentionId, string>> = {
@@ -1139,6 +1156,15 @@ const sansPrecision = (b: Bloc, mots: readonly string[]): Bloc =>
     : {
         ...b,
         texte: `${b.texte} Attention : ce chiffre compte tout, je ne sais pas isoler ${mots.map((m) => `« ${m} »`).join(" ni ")}.`,
+        certitude: "partielle",
+      };
+
+const motsInconnus = (b: Bloc, mots: readonly string[]): Bloc =>
+  b.certitude === "absente"
+    ? b
+    : {
+        ...b,
+        texte: `${b.texte} Attention : je n'ai pas compris ${mots.map((m) => `« ${m} »`).join(" ni ")}, ce chiffre n'en tient pas compte.`,
         certitude: "partielle",
       };
 

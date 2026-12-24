@@ -205,7 +205,8 @@ export function produitDemande(texte: string): string | null {
   // « La viande coûte combien ? », « chez qui j'achète la farine ? » : le produit est ailleurs dans la phrase.
   const n = m
     ? null
-    : (/^(?:et )?(?:le |la |les |l )(.+?) (?:ca )?(?:coute(?:nt)?|valent|vaut|est a|sont a) combien(?= |$)/.exec(
+    : (/(?<= |^)derniere?s? (?:achats?|tarifs?|prix) (?:du |de la |de l |des |de |d )(.+)$/.exec(texte) ??
+      /^(?:et )?(?:le |la |les |l )(.+?) (?:ca )?(?:coute(?:nt)?|valent|vaut|est a|sont a) combien(?= |$)/.exec(
         texte,
       ) ??
       /(?<= |^)(?:chez qui|a qui|ou) (?:est ce que )?(?:je |j |on )(?:\w+ ){0,2}(?:achete|prends?|commande)(?: t on| je)? (?:du |de la |de l |des |le |la |les |l )(.+)$/.exec(
@@ -762,7 +763,10 @@ export const equipeJour: Reponseur = async (d) => {
 export const absences: Reponseur = async (d) => {
   const personne = await absencesDe(d);
   if (personne) return personne;
-  const p = periodeDe(d, "absences");
+  // « Qui est en congé ? » se demande pour aujourd'hui ; « qui est en congé en août » garde son mois.
+  const present =
+    /^(?:qui|combien de (?:gens|personnes|salaries)) (?:est|sont) (?:absente?s?|malades?|en (?:conges?|vacances|arret))$/;
+  const p = !d.periode && present.test(d.texte) ? lirePeriode("aujourd hui", d.today)! : periodeDe(d, "absences");
   const mois = p.entiere.from.slice(0, 7);
   const tous = await Promise.all(lus(d).map(async (s) => ({ s, r: await absencesOfPeriod(d.ctx, s.id, p.entiere) })));
   // Le motif d'une absence (maladie, accident) est une donnée de santé : réservé au droit « données sensibles ».

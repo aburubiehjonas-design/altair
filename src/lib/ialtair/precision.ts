@@ -3,7 +3,8 @@
  * un lieu (« en terrasse »), une personne (« le salaire de Camille »). Un total donné à la place, sans le dire, serait faux :
  * la réponse filtre les ventes sur ce mot, ou écrit qu'elle n'a pas pu en tenir compte.
  */
-import { VOCABULAIRE, type IntentionId } from "./intentions";
+import { JUSTES, VOCABULAIRE, type IntentionId } from "./intentions";
+import { MOTS_DE_PERIODE } from "./periode";
 import { normaliser } from "./texte";
 
 /** Fin d'un nom de produit : verbe, temps, lieu ou petit mot de liaison. */
@@ -201,6 +202,41 @@ export function nonPrisEnCompte(texte: string, sujet: IntentionId): string[] {
   return [...dits, ...conditions(texte).filter((w) => !mots.includes(w))];
 }
 
+/** Sujets chiffrés dont la réponse est la même quel que soit le mot de trop : lui seul peut dire que la question est autre. */
+const CHIFFRES = new Set<IntentionId>([
+  "ca",
+  "couverts",
+  "marge",
+  "resultat",
+  "tva",
+  "paiements",
+  "matiere",
+  "prime_cost",
+]);
+const CONNUS_DES_CHIFFRES = new Set(
+  "ht ttc sa excel variables fixes couvert ferme fermes economise economiser atteignable atteindre celui mediane pourcent pourcents croissance salaire semestre million millions glissant glissants cumul cumule cumulee gerant patron merci stp svp please bonjour bonsoir salut hello coucou quoi donc alors calcul rapide vite infos info resume point bilan stats statistique statistiques exercice comptable courant".split(
+    " ",
+  ),
+);
+/**
+ * Les mots d'une question chiffrée que rien n'a reconnus : « CA zinc ». Le total est donné, mais la réponse les cite, et ne
+ * se dit plus sûre. Un nombre laissé de côté compte aussi quand aucune période n'a été lue (« CA 2k25 »).
+ */
+export function nonCompris(texte: string, sujet: IntentionId, periodeLue: boolean): string[] {
+  if (!CHIFFRES.has(sujet)) return [];
+  const mots = texte.split(" ").filter((w) => {
+    // « CA 24 25 », « CA 2k25 » : un nombre qui touche le sujet et que rien n'a lu.
+    if (/\d/.test(w)) return !periodeLue && (/[a-z]/.test(w) || /^ca(?: \d{1,4})+$/.test(texte));
+    return (
+      w.length > 2 &&
+      ![VOCABULAIRE, JUSTES, SANS_PORTEE, PAS_UN_PRODUIT, MOTS_DE_PERIODE, CONNUS_DES_CHIFFRES].some((s) => s.has(w)) &&
+      // Une autre forme d'un mot connu (pluriel, verbe conjugué).
+      !(w.length > 4 && [...VOCABULAIRE].some((v) => v.length > 4 && (v.startsWith(w) || w.startsWith(v))))
+    );
+  });
+  return [...new Set(mots)].slice(0, 3);
+}
+
 const POSTE =
   "serveu(?:r|se)|cuisinier|cuisiniere|chef|cheffe|commis|plongeu(?:r|se)|second|barman|barmaid|manager|manageuse|employee?|salariee?|apprentie?|extra|runner|patissier|patissiere|responsable|directeur|directrice|gerant|gerante|stagiaire|alternante?";
 const A_QUI = "(?:mon |ma |le |la |un |une |l |notre |ce |cette )?";
@@ -263,7 +299,7 @@ export const ventesParServeur = (texte: string): boolean =>
   /(?<= |^)(?:vend\w*|ventes?|ca|chiffre|couverts?|ticket|meilleure?s?|encaisse\w*|rapporte\w*)(?= |$)/.test(texte);
 /** « Combien de salariés j'ai ? » : l'effectif, et non leur coût ni qui travaille un jour donné. */
 export const demandeEffectif = (texte: string): boolean =>
-  /(?<= |^)(?:effectif total|combien de (?:gens|personnes|monde) (?:\w+ ){0,2}(?:dans|compose\w*) (?:l |mon |notre |une? )?equipe|(?:combien|nombre|liste) (?:de |d |des |de mes )(?:salaries?|employes?|apprenties?|apprentis|stagiaires?|cdi|cdd|temps (?:partiels?|pleins?)|extras|personnes? dans (?:mon |l )equipe)(?= (?:j ai|ai je|on a|a t on|nous avons|y a t il|avons nous|en tout|au total|dans|en (?:cdi|cdd|apprentissage|stage|extra)|en (?:cuisine|salle)$)|$)|on est combien dans l equipe|combien (?:j ai|on a|ai je|nous avons) (?:de |d )(?:salaries?|employes?|apprenties?|apprentis|stagiaires?|cdi|cdd|temps (?:partiels?|pleins?)|extras))(?= |$)/.test(
+  /(?<= |^)(?:effectif total|combien de (?:gens|personnes|monde) (?:\w+ ){0,2}(?:dans|compose\w*) (?:l |mon |notre |une? )?equipe|(?:combien|nombre|liste) (?:de |d |des |de mes )(?:salaries?|employes?|apprenties?|apprentis|stagiaires?|cdi|cdd|temps (?:partiels?|pleins?)|extras|personnes? dans (?:mon |l )equipe)(?= (?:j ai|ai je|on a|a t on|nous avons|y a t il|avons nous|en tout|au total|dans|en (?:cdi|cdd|apprentissage|stage|extra)|en (?:cuisine|salle)$)|$)|on est combien dans l equipe|combien d extras(?! (?:\w+ ){0,2}(?:demain|hier|aujourd|soir|midi|samedi|dimanche|vendredi))|combien (?:j ai|on a|ai je|nous avons) (?:de |d )(?:salaries?|employes?|apprenties?|apprentis|stagiaires?|cdi|cdd|temps (?:partiels?|pleins?)|extras))(?= |$)/.test(
     texte,
   );
 /** « Quels contrats se terminent bientôt », « qui a un titre de séjour à renouveler » : des échéances de l'équipe. */
@@ -272,6 +308,25 @@ export const demandeEcheancesRh = (texte: string): boolean =>
   /(?<= |^)(?:titres? de sejour|autorisations? de travail|periodes? d essai|visites? medicales?|medecine du travail|(?:signe\w*|finit|finissent|termine\w*) (?:\w+ ){0,3}(?:contrats?|cdd)|(?:contrats?|cdd) (?:\w+ ){0,4}(?:signes?|signer|signatures?|terminent?|finissent|finit|expirent?|fin|bientot|renouveler|echeance)|fins? de (?:cdd|contrats?))(?= |$)/.test(
     texte,
   );
+/**
+ * « La réservation de Dupont », « la table au nom de Martin » : le nom cherché. Un jour, un service ou un nombre de personnes
+ * n'en est pas un.
+ */
+export function nomReserve(texte: string): string | null {
+  const m = ici(
+    "(?:reservations?|reserve|resa|tables?) (?:de |d |du |au nom de |au nom d |pour |a )(?:la |le |les |l )?(?:mme |mr |m |monsieur |madame |famille )?([a-z]{3,}(?: [a-z]{3,})?)",
+  ).exec(texte)?.[1];
+  const mots = (m ?? "")
+    .split(" ")
+    .filter((w) => w && ![MOTS_DE_PERIODE, PAS_UN_PRODUIT, SANS_PORTEE, VOCABULAIRE, PAS_UN_NOM].some((s) => s.has(w)));
+  return mots.length ? mots.join(" ") : null;
+}
+const PAS_UN_NOM = new Set(
+  "libre libres disponible disponibles annulee annulees confirmee confirmees groupe groupes google thefork internet ligne telephone attente terrasse bar comptoir deux trois quatre cinq six sept huit neuf dix douze quinze vingt etage venir prevue prevues".split(
+    " ",
+  ),
+);
+
 /** « Quand finit le contrat de Camille ? », « combien de CDD se terminent en janvier ? » : les dates de fin des contrats. */
 export const demandeFinContrat = (texte: string): boolean =>
   ici(
