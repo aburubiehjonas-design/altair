@@ -34,12 +34,14 @@ function Cell({ f, label, flag, sub }: { f: Figure; label: string; flag?: "best"
   const tone = flag === "best" ? "text-success font-semibold" : flag === "worst" ? "text-danger font-semibold" : "";
   return (
     <td data-label={label} className="num text-right" title={tip(f)} data-flag={flag ?? ""}>
-      {f.value === null ? (
-        <span className="text-xs text-muted">Donnée manquante</span>
-      ) : (
-        <span className={tone}>{formatFigure(f)}</span>
-      )}
-      {sub && <p className="text-xs text-muted">{sub}</p>}
+      <div className="min-w-0 max-md:text-right">
+        {f.value === null ? (
+          <span className="text-xs text-muted">Donnée manquante</span>
+        ) : (
+          <span className={tone}>{formatFigure(f)}</span>
+        )}
+        {sub && <p className="text-xs text-muted">{sub}</p>}
+      </div>
     </td>
   );
 }
@@ -129,10 +131,15 @@ export default async function CompareEstablishmentsPage({
                     </td>
                     {/* Tour 13 (v0.865) : un nom de restaurant de 80 caractères prenait 10 lignes au téléphone ; 2 au plus. */}
                     <td className="font-medium" title={r.name}>
-                      <span className="line-clamp-2 min-w-32 break-words max-md:py-1 max-md:text-base">{r.name}</span>
+                      <span className="line-clamp-2 min-w-20 break-words max-md:py-1 max-md:text-base">{r.name}</span>
                     </td>
                     <Cell label="CA HT" f={r.revenue} />
-                    <Cell label={short("foodCost")} f={r.figures.foodCost} flag={f.foodCost.get(r.establishmentId)} />
+                    <Cell
+                      label={short("foodCost")}
+                      f={r.figures.foodCost}
+                      flag={f.foodCost.get(r.establishmentId)}
+                      sub={r.purchasesIncomplete ? "factures incomplètes" : null}
+                    />
                     <Cell label={short("purchases")} f={r.figures.purchases} />
                     <Cell label={short("losses")} f={r.figures.losses} />
                     <Cell label={short("lossRate")} f={r.figures.lossRate} flag={f.lossRate.get(r.establishmentId)} />

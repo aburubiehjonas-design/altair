@@ -7,6 +7,7 @@ import { useKeptSubmit } from "@/components/ui/kept-submit";
 import { WEEKDAYS } from "@/lib/purchasing/order-day";
 import { frNum, isNum, normNum } from "@/lib/ui/quantity-input";
 import { saveTemplateAction } from "./actions";
+import { ProductPicker } from "@/components/purchasing/product-picker";
 import { sansCoupure } from "@/lib/web/coupure-reseau";
 
 type Item = { id: string; name: string; unit: string; packSize: string | null; packLabel: string | null };
@@ -68,7 +69,13 @@ export function TemplateForm({
           <Label htmlFor="t-sup" required>
             Fournisseur
           </Label>
-          <Select id="t-sup" value={head.supplierId} onChange={(e) => setHead({ ...head, supplierId: e.target.value })}>
+          <Select
+            id="t-sup"
+            required
+            value={head.supplierId}
+            onChange={(e) => setHead({ ...head, supplierId: e.target.value })}
+          >
+            <option value="">Choisir un fournisseur…</option>
             {suppliers.map((x) => (
               <option key={x.id} value={x.id}>
                 {x.name}
@@ -149,18 +156,16 @@ export function TemplateForm({
         )}
       </ul>
       <div className="flex flex-wrap items-end gap-2">
-        <div>
+        <div className="w-full max-w-md">
           <Label htmlFor="t-add">Ajouter un produit</Label>
-          <Select id="t-add" value={toAdd} onChange={(e) => setToAdd(e.target.value)} className="h-11 w-72">
-            <option value="">Choisir…</option>
-            {items
-              .filter((x) => !lines.some((l) => l.itemId === x.id))
-              .map((x) => (
-                <option key={x.id} value={x.id}>
-                  {x.name}
-                </option>
-              ))}
-          </Select>
+          <ProductPicker
+            key={lines.length}
+            id="t-add"
+            name=""
+            items={items.filter((x) => !lines.some((l) => l.itemId === x.id)).map((x) => ({ id: x.id, name: x.name }))}
+            value={toAdd}
+            onChange={setToAdd}
+          />
         </div>
         <Button
           type="button"

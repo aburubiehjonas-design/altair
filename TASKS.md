@@ -2,6 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] Audit 360° Achats, tours 2 et 3 (v0.955) : 16 tableaux en cartes au téléphone, listes par 30 ; commande groupée (minimum, références, numéro client), brouillon dont le colis a changé, transferts simultanés, recherche du produit, fournisseur jamais choisi d'avance.
 - [x] Audit 360° HACCP, C01-058 (v0.942) : fausse alerte « relevés incomplets » corrigée, écarts ouverts à tort clos avec l'explication.
 - [x] Audit 360°, chantier 06 Sécurité (v0.943) : contrôles périodiques trop anciens, rappels de sécurité, état du DUERP et lecture au téléphone.
 - [x] Audit 360°, chantier 09, site vitrine, tour 1 (v0.950) : module Administratif présenté, 17 écrans recapturés, typographie, démonstration au téléphone, sommaire des pages légales, œil sur le mot de passe à l'inscription.

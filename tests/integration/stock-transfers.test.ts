@@ -300,3 +300,19 @@ describe("Refus", () => {
     expect(preview.blockers.join(" ")).toMatch(/transferts de stock avec un autre établissement \(\d+\)/);
   });
 });
+
+describe("Transferts simultanés et transfert daté d'avant (audit 360° Achats, tour 3)", () => {
+  it("deux transferts en même temps ne sortent pas deux fois le même stock ; le stock d'aujourd'hui compte aussi", async () => {
+    const day = "2026-11-28";
+    const inStock = (await level(P, day)).quantity!;
+    expect(inStock.gt(0)).toBe(true);
+    const all = tr(inStock.toString(), { transferDate: day });
+    const both = await Promise.allSettled([createTransfer(A.ctx, all), createTransfer(A.ctx, all)]);
+    expect(both.map((r) => r.status).sort()).toEqual(["fulfilled", "rejected"]);
+    expect((await level(P, day)).quantity!.toString()).toBe("0");
+    // La veille, le stock y était encore : refusé quand même, il est sorti depuis.
+    const before = tr("1", { transferDate: "2026-11-27" });
+    await expect(createTransfer(A.ctx, before)).rejects.toThrow(/n'en reste que 0 kg aujourd'hui/);
+    await createTransfer(A.ctx, { ...before, allowBeyondStock: true });
+  });
+});

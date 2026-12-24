@@ -1,0 +1,213 @@
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { and, eq } from "drizzle-orm";
+import { db, pool, schema } from "@/lib/db/pool";
+import { createCompany, createEstablishment } from "@/lib/services/account/structure";
+import { createSupplier, setSupplierArchived } from "@/lib/services/purchasing/purchases";
+import { createProduct, saveStockSettings } from "@/lib/services/purchasing/products";
+import { createInventory, saveInventoryCounts, validateInventory } from "@/lib/services/purchasing/stock";
+import { getOrder, orderEmailText, saveOrderDraft } from "@/lib/services/purchasing/orders";
+import {
+  addGroupEstablishment,
+  createOrderGroup,
+  getOrderGroup,
+  groupEmailText,
+  sendOrderGroup,
+} from "@/lib/services/purchasing/order-groups";
+import { prepareFromTemplate, runOrderTemplates, saveOrderTemplate } from "@/lib/services/purchasing/order-templates";
+import { setSupplierCustomerRefs } from "@/lib/services/purchasing/supplier-customer-refs";
+import { savePurchaseControl } from "@/lib/services/purchasing/purchase-settings";
+import { saveOffer } from "@/lib/services/purchasing/supplier-offers";
+import { makeTenant, resetTestDatabase } from "./helpers";
+
+// Audit 360° Achats, tour 3 : commandes groupées et récurrentes. Données fictives.
+let A: Awaited<ReturnType<typeof makeTenant>>;
+let e1: string, e2: string, e3: string, habituel: string, second: string, vin: string, savon: string;
+const DAY = "2027-01-08";
+
+beforeAll(async () => {
+  await resetTestDatabase();
+  A = await makeTenant("Groupe");
+  const co = await createCompany(A.ctx, { legalName: "Groupe SAS" });
+  const est = async (name: string) => (await createEstablishment(A.ctx, { companyId: co.id, name })).id;
+  e1 = await est("Un");
+  e2 = await est("Deux");
+  e3 = await est("Trois");
+  habituel = (await createSupplier(A.ctx, { name: "Habituel" })).id;
+  second = (
+    await createSupplier(A.ctx, {
+      name: "Second",
+      minOrderHt: "100",
+      deliveryFeeMode: "fixed",
+      deliveryFeeFixed: "10",
+    })
+  ).id;
+  // Fiche au nom du fournisseur habituel, avec SA référence.
+  vin = (
+    await createProduct(A.ctx, {
+      name: "Vin blanc",
+      unit: "bouteille",
+      category: "beverage",
+      defaultSupplierId: habituel,
+      supplierRef: "HAB-1",
+      catalogPriceHt: "5",
+    })
+  ).id;
+  savon = (
+    await createProduct(A.ctx, {
+      name: "Savon",
+      unit: "pièce",
+      category: "other",
+      defaultSupplierId: second,
+      catalogPriceHt: "2",
+    })
+  ).id;
+});
+afterAll(async () => {
+  await pool.end();
+});
+
+const fill = (orderId: string, amount: string, itemId = vin) =>
+  saveOrderDraft(A.ctx, orderId, { expectedDate: DAY, lines: [{ itemId, amount, unitPriceHt: "5" }] });
+
+describe("Commande groupée", () => {
+  let gid: string;
+  const orderOf = async (e: string) =>
+    (await getOrderGroup(A.ctx, gid)).orders.find((o) => o.establishment.id === e)!.order.id;
+
+  it("minimum du fournisseur vérifié sur le total du groupe, avant le premier bon", async () => {
+    gid = (
+      await createOrderGroup(A.ctx, {
+        supplierId: second,
+        expectedDate: DAY,
+        establishmentIds: [e1, e2],
+        prefill: false,
+      })
+    ).id;
+    await fill(await orderOf(e1), "6"); // 30 €
+    await fill(await orderOf(e2), "10"); // 50 € : 80 € au total pour 100 € demandés
+    await expect(sendOrderGroup(A.ctx, gid, DAY)).rejects.toThrow(/Franco non atteint.*commande groupée 80,00.*20,00/);
+    const g = await getOrderGroup(A.ctx, gid);
+    expect([g.franco!.ok, g.franco!.missing.toString()]).toEqual([false, "20"]);
+    expect(g.group.status).toBe("draft");
+    expect(g.orders.map((o) => [o.order.status, o.order.number])).toEqual([
+      ["draft", null],
+      ["draft", null],
+    ]);
+  });
+
+  it("numéro client exigé et absent : rien ne part, l'établissement est nommé", async () => {
+    await fill(await orderOf(e2), "14"); // 30 + 70 = 100 € : minimum atteint tout juste
+    await savePurchaseControl(A.ctx, { establishmentId: e2, requireCustomerRef: "oui" } as never);
+    await expect(sendOrderGroup(A.ctx, gid, DAY)).rejects.toThrow(/Numéro client manquant.*Deux/);
+    expect((await getOrderGroup(A.ctx, gid)).orders.every((o) => o.order.status === "draft")).toBe(true);
+  });
+
+  it("e-mail : numéro client de chacun, référence du bon fournisseur, quantités accordées", async () => {
+    await setSupplierCustomerRefs(A.ctx, second, [
+      { establishmentId: e1, customerRef: "CLI-1" },
+      { establishmentId: e2, customerRef: "CLI-2" },
+    ]);
+    // Le second fournisseur n'a pas de référence connue : celle de l'habituel ne doit jamais partir chez lui.
+    expect((await getOrderGroup(A.ctx, gid)).items[0]!.supplierRef).toBeNull();
+    await saveOffer(A.ctx, {
+      itemId: vin,
+      supplierId: second,
+      supplierRef: "SEC-9",
+      label: "Vin blanc 75 cl",
+      priceHt: "5",
+      contentQuantity: "1",
+      contentUnit: "bouteille",
+    } as never);
+    await sendOrderGroup(A.ctx, gid, DAY);
+    const g = await getOrderGroup(A.ctx, gid);
+    expect(g.totals.totalHt.toFixed()).toBe("110.00"); // 30 + 70 + 10 de livraison
+    const { body } = groupEmailText(g, "Groupe SAS");
+    expect(body).toContain("Numéro client : CLI-1");
+    expect(body).toContain("Numéro client : CLI-2");
+    expect(body).toContain("- Vin blanc (réf. SEC-9) : 14 bouteilles");
+    expect(body).toContain("Total par produit :\n- Vin blanc : 20 bouteilles");
+    expect(body).not.toContain("HAB-1");
+    const one = orderEmailText((await getOrder(A.ctx, g.orders[0]!.order.id))!, "Groupe SAS").body;
+    expect(one).toContain("Notre numéro client : CLI-1");
+    expect(one).toContain("(réf. SEC-9)");
+  });
+
+  it("colis de contenances différentes : total en unités, pas une somme de cartons", async () => {
+    gid = (
+      await createOrderGroup(A.ctx, {
+        supplierId: second,
+        expectedDate: DAY,
+        establishmentIds: [e1, e2],
+        prefill: false,
+      })
+    ).id;
+    await fill(await orderOf(e1), "12");
+    await fill(await orderOf(e2), "12");
+    const pack = async (e: string, packs: string, size: string) =>
+      db
+        .update(schema.purchaseOrderLines)
+        .set({ packs, packSize: size, packLabel: "Carton" })
+        .where(eq(schema.purchaseOrderLines.orderId, await orderOf(e)));
+    await pack(e1, "2", "6");
+    await pack(e2, "2", "6");
+    let [item] = (await getOrderGroup(A.ctx, gid)).items;
+    expect([item!.packs?.toString(), item!.quantity.toString()]).toEqual(["4", "24"]);
+    await pack(e2, "1", "12");
+    [item] = (await getOrderGroup(A.ctx, gid)).items;
+    expect([item!.packs, item!.quantity.toString()]).toEqual([null, "24"]);
+  });
+
+  it("établissement ajouté : prérempli, frais recalculés, un seul bon en double tap ; produit sans prix signalé", async () => {
+    await db
+      .update(schema.purchaseItems)
+      .set({ catalogPriceDate: "2026-10-01" })
+      .where(eq(schema.purchaseItems.id, savon));
+    const inv = (await createInventory(A.ctx, { establishmentId: e3, countDate: "2026-12-01" })).id;
+    await saveInventoryCounts(A.ctx, inv, [{ itemId: savon, quantity: "1" }]);
+    await validateInventory(A.ctx, inv);
+    await saveStockSettings(A.ctx, e3, [{ itemId: savon, targetStock: "5" }]);
+    // Prix retiré depuis l'inventaire : le produit reste recommandé, sans prix.
+    await db.update(schema.purchaseItems).set({ catalogPriceHt: null }).where(eq(schema.purchaseItems.id, savon));
+    const r = await Promise.allSettled([addGroupEstablishment(A.ctx, gid, e3), addGroupEstablishment(A.ctx, gid, e3)]);
+    expect(r.map((x) => x.status).sort()).toEqual(["fulfilled", "rejected"]);
+    const g = await getOrderGroup(A.ctx, gid);
+    const added = g.orders.filter((o) => o.establishment.id === e3);
+    expect(added).toHaveLength(1);
+    expect(added[0]!.lines.map((l) => [l.name, l.line.quantity])).toEqual([["Savon", "4.0000"]]);
+    expect(added[0]!.order.comment).toMatch(/Prix inconnu, à saisir.*Savon/);
+    expect(g.totals.feeHt.toFixed()).toBe("10.00");
+  });
+});
+
+describe("Commande récurrente", () => {
+  it("double tap sur « Préparer » : un seul brouillon", async () => {
+    const { id } = await saveOrderTemplate(A.ctx, null, {
+      establishmentId: e1,
+      supplierId: habituel,
+      name: "Cave du lundi",
+      weekdays: [1, 2, 3, 4, 5, 6, 7],
+      lines: [{ itemId: vin, amount: "6" }],
+    });
+    const r = await Promise.all([prepareFromTemplate(A.ctx, id), prepareFromTemplate(A.ctx, id)]);
+    expect(new Set(r.map((x) => x.id)).size).toBe(1);
+    expect(r.filter((x) => x.created)).toHaveLength(1);
+    // La note de relecture reste sur le brouillon, elle ne part pas chez le fournisseur.
+    const o = (await getOrder(A.ctx, r[0]!.id))!;
+    expect(o.order.comment).toMatch(/à relire/);
+    expect(orderEmailText(o, "Groupe SAS").body).not.toMatch(/ALTAIR|à relire/);
+  });
+
+  it("préparation impossible : la personne est prévenue", async () => {
+    await db.update(schema.orderTemplates).set({ lastPreparedOn: null });
+    await db.delete(schema.purchaseOrders).where(eq(schema.purchaseOrders.supplierId, habituel));
+    await setSupplierArchived(A.ctx, habituel, true);
+    expect((await runOrderTemplates()).prepared).toBe(0);
+    const notes = await db
+      .select()
+      .from(schema.notifications)
+      .where(and(eq(schema.notifications.userId, A.userId), eq(schema.notifications.kind, "commande_recurrente")));
+    expect(notes.map((n) => [n.title, n.body])).toEqual([
+      ["Commande récurrente non préparée : Cave du lundi", expect.stringMatching(/Fournisseur archivé/)],
+    ]);
+  });
+});

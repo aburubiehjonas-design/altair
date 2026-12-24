@@ -1,3 +1,4 @@
+import { unitCount } from "@/lib/format/quantite";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -19,7 +20,7 @@ function kitchenQty(q: D, unit: string): string {
   if (unit === "L" && q.lt(1)) return `${formatQuantity(q.times(100).toDecimalPlaces(1, D.ROUND_HALF_UP))} cl`;
   if (unit === PORTION_UNIT)
     return `${formatQuantity(q.toDecimalPlaces(2, D.ROUND_HALF_UP))} portion${q.gt(1) ? "s" : ""}`;
-  return `${formatQuantity(q.toDecimalPlaces(3, D.ROUND_HALF_UP))} ${unit}`;
+  return unitCount(q.toDecimalPlaces(3, D.ROUND_HALF_UP), unit);
 }
 
 export default async function ProductionSheetPage({

@@ -30,7 +30,9 @@ export default async function NewCreditRequestPage({
   let supplierId =
     typeof sp.fournisseur === "string" && suppliers.some((x) => x.id === sp.fournisseur)
       ? sp.fournisseur
-      : (suppliers[0]?.id ?? "");
+      : suppliers.length === 1
+        ? suppliers[0]!.id
+        : "";
   let establishmentId = scope.selection === "all" ? (scope.establishments[0]?.id ?? "") : scope.selection;
   let purchaseOrderId: string | null = null,
     invoiceId: string | null = null,

@@ -24,6 +24,7 @@ import { loadAccessContext } from "@/lib/services/core/access";
 import { dispatchNotification } from "@/lib/services/core/notification-center";
 import { logged } from "@/lib/fallback";
 import { DomainError } from "@/lib/errors";
+import { templateNote } from "@/lib/purchasing/order-note";
 import { unpricedNote } from "@/lib/purchasing/unpriced-note";
 
 export class OrderTemplateError extends DomainError {}
@@ -239,17 +240,21 @@ export async function prepareFromTemplate(ctx: AccessContext, id: string, now = 
     deliveryFor(day, { deliveryDays: sup.deliveryDays, cutoff: sup.orderCutoff, leadTimeDays: sup.leadTimeDays }) ??
     day;
   const O = schema.purchaseOrders;
-  const [existing] = await dbx
-    .select({ id: O.id })
-    .from(O)
-    .where(
-      and(
-        eq(O.organizationId, ctx.organizationId),
-        eq(O.templateId, t.id),
-        eq(O.status, "draft"),
-        eq(O.expectedDate, expectedDate),
-      ),
-    );
+  const existingDraft = async (x: Pick<DB, "select">) =>
+    (
+      await x
+        .select({ id: O.id })
+        .from(O)
+        .where(
+          and(
+            eq(O.organizationId, ctx.organizationId),
+            eq(O.templateId, t.id),
+            eq(O.status, "draft"),
+            eq(O.expectedDate, expectedDate),
+          ),
+        )
+    )[0];
+  const existing = await existingDraft(dbx);
   if (existing) return { id: existing.id, created: false, skipped: 0 };
   const activeRows = await dbx
     .select({
@@ -279,13 +284,17 @@ export async function prepareFromTemplate(ctx: AccessContext, id: string, now = 
   if (!kept.length) throw new OrderTemplateError("Aucun produit de cette commande récurrente n'est encore actif.");
   return dbx.transaction(async (tx) => {
     const x = tx;
+    // Double tap, ou bouton pendant le passage du planificateur : le deuxième attend puis rouvre le même brouillon.
+    await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${`order-template:${t.id}`}))`);
+    const meanwhile = await existingDraft(tx);
+    if (meanwhile) return { id: meanwhile.id, created: false, skipped: 0 };
     const o = await createOrder(
       ctx,
       {
         establishmentId: t.establishmentId,
         supplierId: t.supplierId,
         expectedDate,
-        comment: `Commande récurrente « ${t.name} » (préparée par ALTAIR, à relire).`,
+        comment: templateNote(t.name),
       },
       x,
     );
@@ -387,6 +396,18 @@ export async function runOrderTemplates(now = new Date(), dbx: DB = defaultDb): 
         .update(T)
         .set({ lastPreparedOn: day })
         .where(eq(T.id, t.id))
+        .catch(logged("order-templates", undefined));
+      // Fournisseur archivé, plus aucun produit actif… : la personne l'apprend le matin même, pas au moment de la livraison.
+      await dbx
+        .transaction(async (tx) =>
+          dispatchNotification(tx, t.organizationId, [t.createdBy], {
+            category: "commandes",
+            kind: "commande_recurrente",
+            title: `Commande récurrente non préparée : ${t.name}`,
+            body: `${err instanceof DomainError ? err.message : "Une erreur technique a empêché la préparation du brouillon."} Passez la commande à la main si vous en avez besoin.`,
+            href: "/achats/commandes/recurrentes",
+          }),
+        )
         .catch(logged("order-templates", undefined));
     }
   }
