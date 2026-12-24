@@ -1,6 +1,6 @@
 # Feuille de route
 
-**25/12/2026 (v0.1447)** : Cybersécurité (audit 360°, chantier 13, tour 34) : saisie coupée effacée à la déconnexion.
+**25/12/2026 (v0.1406)** : Cybersécurité (audit 360°, chantier 13, tour 34) : saisie coupée effacée à la déconnexion.
 **24/12/2026 (v0.1367)** : Aide, audit 360°, tour 27 : 3 guides, nouveautés 0.1315 à 0.1343 relues.
 **24/12/2026 (v0.1369)** : Registre de sécurité et DUERP (audit 360°, chantier 06, tour 24) : pages trois à cinq fois plus légères, formulaires préparés à leur ouverture.
 
