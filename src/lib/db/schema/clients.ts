@@ -1703,9 +1703,9 @@ export const socialPosts = pgTable(
     publishedAt: timestamp("published_at", { withTimezone: true }),
     attempts: integer("attempts").notNull().default(0),
     lastError: text("last_error"),
-    /** Identifiants et liens rendus par Meta, par réseau. */
+    /** Identifiants et liens rendus par Meta, par réseau ; `at` : heure d'un envoi en cours, noté avant l'appel (C12-051). */
     external: jsonb("external")
-      .$type<Record<string, { id: string; permalink?: string | null }>>()
+      .$type<Record<string, { id: string; permalink?: string | null; at?: string }>>()
       .notNull()
       .default({}),
     /** Statistiques lues chez Meta, par réseau (chaînes d'entiers) ; vide tant que rien n'a été lu. */

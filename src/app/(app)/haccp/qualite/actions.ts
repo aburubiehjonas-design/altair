@@ -2,7 +2,7 @@
 import { uneSeuleFois } from "@/lib/web/une-seule-fois";
 import { revalidatePath } from "next/cache";
 import { ZodError } from "zod";
-import { requirePage } from "@/lib/auth/session";
+import { refusPrenom, requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError, type Permission } from "@/lib/auth/permissions";
 import { HaccpError } from "@/lib/haccp/errors";
 import { QualityError, recordDishCheck, setDishTarget } from "@/lib/services/compliance/dish-quality";
@@ -15,6 +15,8 @@ async function run(
   perm: Permission,
   fn: (ctx: Awaited<ReturnType<typeof requirePage>>["ctx"]) => Promise<string>,
 ): Promise<FormState> {
+  const refus = await refusPrenom(perm);
+  if (refus) return { status: "error", message: refus };
   const s = await requirePage(perm);
   let message: string;
   try {

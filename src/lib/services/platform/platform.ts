@@ -9,7 +9,7 @@
  * - Boîte d'envoi de la plateforme : seule une organisation de test (`is_test`, la société qui exploite ALTAIR) peut être choisie,
  *   et seulement si sa boîte Gmail est connectée et testée.
  */
-import { and, eq, inArray, isNull, ne, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull, ne, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { writeAudit } from "@/lib/services/core/audit";
@@ -223,6 +223,24 @@ async function listPlatformOrganizationsUnscoped(
   });
 }
 
+/**
+ * Dernière ouverture ou fermeture des inscriptions, relue au journal. La date du réglage commun change aussi avec la boîte
+ * d'envoi : elle s'affichait comme celle des inscriptions (C14-074).
+ */
+export async function signupChangedOn(adminUserId: string, dbx: DB = defaultDb): Promise<Date | null> {
+  await assertPlatformAdmin(adminUserId, dbx);
+  const l = schema.auditLog;
+  const [r] = await withoutTenant(() =>
+    dbx
+      .select({ at: l.createdAt })
+      .from(l)
+      .where(inArray(l.action, ["platform.signup_open", "platform.signup_close"]))
+      .orderBy(desc(l.createdAt))
+      .limit(1),
+  );
+  return r?.at ?? null;
+}
+
 /** Ouvre ou ferme l'inscription publique de nouveaux restaurants (/inscription). */
 async function setSignupOpenUnscoped(
   adminUserId: string,
@@ -324,6 +342,9 @@ async function setPlatformMailOrganizationUnscoped(
   await assertPlatformAdmin(adminUserId, dbx);
   return dbx.transaction(async (tx) => {
     const before = await getPlatformSettings(tx);
+    // Choix déjà en place, boîte coupée comprise : rien à refaire (C14-073).
+    if (organizationId && organizationId === before.mailOrganizationId)
+      return { mailOrganizationId: organizationId, changed: false };
     let target: string | null = null;
     if (organizationId) {
       const id = idSchema.safeParse(organizationId);

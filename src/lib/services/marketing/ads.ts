@@ -5,6 +5,7 @@
  * Google Ads : pas d'accès (l'API Google Ads demande un niveau d'accès « Explorer » puis « Basic » au projet Google Cloud,
  * avec vérification de la marque) : affiché « Non relié », jamais simulé.
  */
+import { connexionInchangee, connexionTenue } from "@/lib/services/core/sync-journal";
 import { randomBytes } from "node:crypto";
 import { and, asc, eq, gte, isNotNull, lte, notInArray } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
@@ -299,7 +300,10 @@ export async function syncAdSpend(today: string, now = new Date(), dbx: DB = def
     const { since, until } = adsReadRange(today);
     try {
       const days = await readMetaAdDays(open(c.secretEnc!), cfg.accountId, since, until, fetcher);
-      await dbx.transaction(async (tx) => {
+      const kept = await dbx.transaction(async (tx) => {
+        // Compte retiré ou remplacé pendant la lecture (C12-050) : les dépenses de l'ancien ne vont pas dans le nouveau.
+        const live = await connexionTenue(tx, c);
+        if (!live || (live.publicConfig as AdsConfig | null)?.accountId !== cfg.accountId) return false;
         // Meta ne rend que les jours où une publicité a tourné : un jour gardé qu'il ne rend plus (autre compte choisi,
         // dépense annulée) s'ajouterait à tort au total du mois.
         await tx.delete(D).where(
@@ -344,8 +348,9 @@ export async function syncAdSpend(today: string, now = new Date(), dbx: DB = def
               },
             });
         await tx.update(IC).set({ lastSyncAt: now, lastError: null }).where(eq(IC.id, c.id));
+        return true;
       });
-      out.read++;
+      if (kept) out.read++;
     } catch (err) {
       out.failed++;
       const msg = err instanceof MetaError ? err.message : "Lecture impossible pour le moment.";
@@ -353,7 +358,7 @@ export async function syncAdSpend(today: string, now = new Date(), dbx: DB = def
       await dbx
         .update(IC)
         .set({ lastError: msg, lastSyncAt: now, ...(stop ? { status: "error" as const } : {}) })
-        .where(eq(IC.id, c.id));
+        .where(connexionInchangee(c));
     }
   }
   return out;

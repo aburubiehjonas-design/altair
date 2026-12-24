@@ -160,7 +160,7 @@ function LeaveHint({ b, kind }: { b: LeaveRow | undefined; kind: string }) {
       </p>
     );
   }
-  if (kind === "recuperation" && (b.rc.enabled || b.rc.adjustmentsMin || b.rc.takenMin)) {
+  if (kind === "recuperation" && b.rc.shown) {
     return (
       <p
         className={`mt-2 text-xs ${b.rc.balanceMin < 0 ? "font-semibold text-danger" : "text-muted"}`}

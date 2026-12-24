@@ -217,7 +217,7 @@ export default async function MyHoursPage({
             </section>
           )}
 
-          {leave && (leave.cp.eligible || leave.rc.enabled || leave.rc.adjustmentsMin !== 0) && (
+          {leave && (leave.cp.eligible || leave.rc.shown) && (
             <section className={card} data-my-leave-counters>
               {leave.cp.eligible && (
                 <>
@@ -246,7 +246,7 @@ export default async function MyHoursPage({
                   </dl>
                 </>
               )}
-              {(leave.rc.enabled || leave.rc.adjustmentsMin !== 0) && (
+              {leave.rc.shown && (
                 <p className="mt-2 flex justify-between text-sm">
                   <span>Repos compensateur</span>
                   <strong className={leave.rc.balanceMin < 0 ? "text-danger" : ""}>
