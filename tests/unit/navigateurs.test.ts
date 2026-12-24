@@ -168,15 +168,23 @@ describe("texte du téléphone à 200 %", () => {
   it("la règle suit aussi le réglage de l'iPhone, qui fixe la racine en pixels", () => {
     const joue = (largeur: number, racine: number) => {
       const marque: Record<string, boolean> = {};
-      const documentElement = { toggleAttribute: (n: string, v: boolean) => (marque[n] = v) };
+      const ecoutes: (() => void)[] = [];
+      const documentElement = { clientWidth: largeur, toggleAttribute: (n: string, v: boolean) => (marque[n] = v) };
       new Function("document", "getComputedStyle", "innerWidth", "screen", "addEventListener", grandTexteScript)(
-        { documentElement, addEventListener() {} },
+        { documentElement, addEventListener: (_: string, f: () => void) => ecoutes.push(f) },
         () => ({ fontSize: `${racine}px` }),
         980,
         { width: largeur },
-        () => {},
+        (_: string, f: () => void) => ecoutes.push(f),
       );
-      return marque["data-grand-texte"];
+      // innerWidth (980 ici) gonfle quand un élément dépasse : la marque ne doit pas sauter au passage suivant.
+      const avant = marque["data-grand-texte"];
+      expect(ecoutes).toHaveLength(2);
+      for (const f of ecoutes) {
+        f();
+        expect(marque["data-grand-texte"]).toBe(avant);
+      }
+      return avant;
     };
     expect(joue(390, 25.6)).toBe(true); // iPhone, texte au maximum
     expect(joue(390, 32)).toBe(true); // police du navigateur à 200 %

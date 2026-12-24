@@ -6,5 +6,8 @@
  */
 export const GRAND_TEXTE_REM = 19.9;
 
-/** À placer après le réglage de la taille de base. Au premier passage, la largeur de l'écran borne une fenêtre pas encore mise à l'échelle. */
-export const grandTexteScript = `(function(){try{var d=document.documentElement,f=function(w){d.toggleAttribute("data-grand-texte",w<${GRAND_TEXTE_REM}*parseFloat(getComputedStyle(d).fontSize))},g=function(){f(innerWidth)};f(Math.min(innerWidth,screen.width));document.addEventListener("DOMContentLoaded",g);addEventListener("resize",g)}catch(e){}})();`;
+/**
+ * À placer après le réglage de la taille de base. Au premier passage, la largeur de l'écran borne une fenêtre pas encore mise à l'échelle ;
+ * ensuite `clientWidth`, car `innerWidth` gonfle sur téléphone dès qu'un élément dépasse et la marque sautait.
+ */
+export const grandTexteScript = `(function(){try{var d=document.documentElement,f=function(w){d.toggleAttribute("data-grand-texte",w<${GRAND_TEXTE_REM}*parseFloat(getComputedStyle(d).fontSize))},g=function(){f(d.clientWidth)};f(Math.min(innerWidth,screen.width));document.addEventListener("DOMContentLoaded",g);addEventListener("resize",g)}catch(e){}})();`;
