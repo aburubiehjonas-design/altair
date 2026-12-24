@@ -46,7 +46,6 @@ export default async function MyPlanningAppLayout({ children }: { children: Reac
   const s = await currentSession();
   const ctx = s?.ctx && !s.tablet ? s.ctx : null;
   const self = !!ctx && hasPermission(ctx, "self.view");
-  const other = ctx ? otherToolsHref(ctx) : null;
   // v0.679 (« plus rapide ») : les quatre lectures du cadre partent ensemble au lieu de l'une après l'autre.
   const [toSign, showPointer, hdrs, ownPassword, notes] = await Promise.all([
     self
@@ -65,6 +64,7 @@ export default async function MyPlanningAppLayout({ children }: { children: Reac
   // Notifications dans l'appli PLANNING (AP-04, audit applis v0.571) : le pont n'était monté que dans les pages ALTAIR.
   const ua = hdrs.get("user-agent");
   const storeApp = storeAppFromUserAgent(ua);
+  const other = ctx ? otherToolsHref(ctx, storeApp) : null;
   // AP2-07 (v0.741) : un compte sans fiche salarié ni équipe (ex. « Lecture seule ») voyait dans l'appli PLANNING « aucune
   // fiche salarié » sur chaque onglet. On lui dit que cette appli n'est pas dans son accès et laquelle est la sienne.
   if (storeApp?.code === "planning" && ctx && s && !hasPermission(ctx, "team.view")) {

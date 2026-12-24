@@ -1,3 +1,5 @@
+import { headers } from "next/headers";
+import { storeAppFromUserAgent } from "@/lib/pwa/store-apps";
 import Link from "next/link";
 import { CalendarCheck, ChevronRight, CircleHelp, LayoutGrid, Lightbulb, PenLine, UserCog } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
@@ -37,7 +39,7 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
 export default async function MyProfilePage() {
   const s = await requirePage("self.view");
   const p = await myProfile(s.ctx);
-  const other = otherToolsHref(s.ctx);
+  const other = otherToolsHref(s.ctx, storeAppFromUserAgent((await headers()).get("user-agent")));
   // Mot de passe donné par le responsable : le bandeau mène ici, sur le formulaire déjà ouvert.
   const toChoose = await mustChangePassword(s.user.id).catch(logged("mon-planning/moi", false));
   const password = (
