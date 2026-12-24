@@ -2,7 +2,7 @@
  * Publications Instagram et Facebook en échec depuis une semaine (appli MARKETING, tour 17). Avant, un échec n'était visible
  * que dans le calendrier du jour prévu : après la notification, rien ne le rappelait sur « Aujourd'hui ».
  */
-import { and, desc, eq, gte, isNotNull, or } from "drizzle-orm";
+import { and, asc, desc, eq, gte, isNotNull, or } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { requireEstablishment } from "@/lib/services/core/scope";
@@ -58,4 +58,28 @@ export function failedPostsAlert(failed: readonly Pick<FailedPost, "id" | "netwo
     text: `${n} publication${n > 1 ? "s" : ""} en échec : corriger ou relancer.`,
     href: n === 1 ? `/reseaux-sociaux/${failed[0]!.id}` : `${page}?e=${establishmentId}#en-echec`,
   };
+}
+
+/** Publications d'un restaurant qui attendent un accord, la plus proche d'abord ; celles oubliées depuis 60 jours sont laissées. */
+export async function postsToApprove(
+  ctx: AccessContext,
+  establishmentId: string,
+  now: Date = new Date(),
+  dbx: DB = defaultDb,
+) {
+  assertPermission(ctx, "marketing.view");
+  const est = await requireEstablishment(ctx, establishmentId, dbx);
+  return dbx
+    .select({ id: P.id })
+    .from(P)
+    .where(
+      and(
+        eq(P.organizationId, ctx.organizationId),
+        eq(P.establishmentId, est.id),
+        eq(P.status, "a_valider"),
+        gte(P.scheduledAt, new Date(now.getTime() - LATE_APPROVAL_DAYS * 86_400_000)),
+      ),
+    )
+    .orderBy(asc(P.scheduledAt))
+    .limit(100);
 }

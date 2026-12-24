@@ -893,6 +893,7 @@ export const GESTION_GUIDES: readonly HelpGuide[] = [
       "soirée privée",
       "groupe",
       "demande de groupe",
+      "acompte d'un groupe",
       "banquet",
       "anniversaire",
       "privatisation",

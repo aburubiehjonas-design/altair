@@ -10,7 +10,7 @@ import { searchSuggestion } from "@/lib/services/core/search-suggest";
 import { logged } from "@/lib/fallback";
 import { todayParis } from "@/lib/web/scope";
 import { searchPages } from "@/lib/search/pages";
-import { helpGroup } from "@/lib/help";
+import { helpGroup, missingAnswer } from "@/lib/help";
 import { guidesOf } from "@/lib/help/access";
 import { searchSettings, withSettings } from "@/lib/shell/settings-index";
 import { menuCategories, settingEntries } from "../menu-categories";
@@ -22,7 +22,7 @@ import { asText } from "@/lib/web/action-args";
  */
 export async function quickSearchAction(
   raw: string,
-): Promise<{ groups: SearchGroup[]; incomplete: boolean; suggestion?: string | null }> {
+): Promise<{ groups: SearchGroup[]; incomplete: boolean; suggestion?: string | null; answer?: string | null }> {
   raw = asText(raw);
   const s = await currentSession();
   if (!s?.ctx || !s.org || s.tablet || !canSearch(s.ctx)) return { groups: [], incomplete: false };
@@ -45,5 +45,5 @@ export async function quickSearchAction(
     incomplete || open.some((g) => g.key !== help?.key)
       ? null
       : await searchSuggestion(ctx, q, todayParis()).catch(logged("recherche-proposition", null));
-  return { groups: open, incomplete, suggestion };
+  return { groups: open, incomplete, suggestion, answer: missingAnswer(q) };
 }
