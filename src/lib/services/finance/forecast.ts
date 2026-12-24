@@ -4,6 +4,7 @@
  * contrôle de chaque établissement. Les réservations ne sont lues qu'en couverts agrégés par jour (aucune donnée client).
  * Règles FIN-FORECAST-001 à 004 (docs/regles/FINANCIAL_RULES.md §19, ADR dans DECISIONS.md).
  */
+import { allFor } from "@/lib/db/concurrency";
 import { and, eq, gte, inArray, isNull, lte, max, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
@@ -91,51 +92,54 @@ export async function revenueForecast(
   const r = schema.reservations,
     x = schema.reservationExceptions,
     b = schema.salesImportBatches;
-  const [org, history, recent, reserved, closures, last] = await Promise.all([
-    getOrganization(ctx, dbx),
-    dailyActuals(ctx, establishmentIds, historyWindow(period), dbx),
-    dailyActuals(ctx, establishmentIds, { from: addDays(period.from, -60), to: addDays(period.from, -1) }, dbx),
-    establishmentIds.length
-      ? dbx
-          .select({
-            establishmentId: r.establishmentId,
-            date: r.day,
-            covers: sql<string>`sum(${r.covers})::text`,
-            bookings: sql<string>`count(*)::text`,
-          })
-          .from(r)
-          .where(
-            and(
-              eq(r.organizationId, ctx.organizationId),
-              inArray(r.establishmentId, establishmentIds),
-              gte(r.day, period.from),
-              lte(r.day, period.to),
-              inArray(r.status, [...FORECAST_RESERVATION_STATUSES]),
-            ),
-          )
-          .groupBy(r.establishmentId, r.day)
-      : [],
-    establishmentIds.length
-      ? dbx
-          .select({ establishmentId: x.establishmentId, date: x.day })
-          .from(x)
-          .where(
-            and(
-              eq(x.organizationId, ctx.organizationId),
-              inArray(x.establishmentId, establishmentIds),
-              gte(x.day, period.from),
-              lte(x.day, period.to),
-              eq(x.closed, true),
-              isNull(x.serviceId),
-            ),
-          )
-      : [],
-    establishmentIds.length
-      ? dbx
-          .select({ at: max(b.createdAt) })
-          .from(b)
-          .where(and(eq(b.organizationId, ctx.organizationId), inArray(b.establishmentId, establishmentIds)))
-      : [],
+  const [org, history, recent, reserved, closures, last] = await allFor(dbx, [
+    () => getOrganization(ctx, dbx),
+    () => dailyActuals(ctx, establishmentIds, historyWindow(period), dbx),
+    () => dailyActuals(ctx, establishmentIds, { from: addDays(period.from, -60), to: addDays(period.from, -1) }, dbx),
+    () =>
+      establishmentIds.length
+        ? dbx
+            .select({
+              establishmentId: r.establishmentId,
+              date: r.day,
+              covers: sql<string>`sum(${r.covers})::text`,
+              bookings: sql<string>`count(*)::text`,
+            })
+            .from(r)
+            .where(
+              and(
+                eq(r.organizationId, ctx.organizationId),
+                inArray(r.establishmentId, establishmentIds),
+                gte(r.day, period.from),
+                lte(r.day, period.to),
+                inArray(r.status, [...FORECAST_RESERVATION_STATUSES]),
+              ),
+            )
+            .groupBy(r.establishmentId, r.day)
+        : [],
+    () =>
+      establishmentIds.length
+        ? dbx
+            .select({ establishmentId: x.establishmentId, date: x.day })
+            .from(x)
+            .where(
+              and(
+                eq(x.organizationId, ctx.organizationId),
+                inArray(x.establishmentId, establishmentIds),
+                gte(x.day, period.from),
+                lte(x.day, period.to),
+                eq(x.closed, true),
+                isNull(x.serviceId),
+              ),
+            )
+        : [],
+    () =>
+      establishmentIds.length
+        ? dbx
+            .select({ at: max(b.createdAt) })
+            .from(b)
+            .where(and(eq(b.organizationId, ctx.organizationId), inArray(b.establishmentId, establishmentIds)))
+        : [],
   ]);
   const reservations: ReservedDay[] = reserved.map((row) => ({
     establishmentId: row.establishmentId,

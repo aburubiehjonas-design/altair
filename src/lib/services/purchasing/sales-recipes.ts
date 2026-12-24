@@ -8,6 +8,7 @@
  * Droits : lecture « recipes.view » ; écriture « recipes.manage » réservée aux membres sans restriction d'établissement.
  * Les montants de vente ne sont renvoyés qu'avec « sales.view » (le chef voit libellés et quantités, pas le CA).
  */
+import { allFor, mapLimit } from "@/lib/db/concurrency";
 import { typedNumber } from "@/lib/format/nombre-saisi";
 import { pluriel } from "@/lib/format/pluriel";
 import { and, asc, eq, gte, inArray, isNotNull, lte, max, sql } from "drizzle-orm";
@@ -87,35 +88,44 @@ export async function soldQuantitiesUnchecked(
     gte(S.businessDate, from),
     lte(S.businessDate, to),
   );
-  const [rows, [tot], [sync]] = await Promise.all([
-    dbx
-      .select({
-        label: S.product,
-        code: S.productCode,
-        quantity: sql<string>`sum(${S.quantity})::text`,
-        amountHt: sql<string>`sum(${S.amountHt})::text`,
-        lines: sql<number>`count(*)::int`,
-        lastSale: sql<string>`max(${S.businessDate})::text`,
-      })
-      .from(S)
-      .where(
-        and(where, eq(S.formatVersion, 2), isNotNull(S.product), sql`btrim(${S.product}) <> ''`, isNotNull(S.quantity)),
-      )
-      .groupBy(S.product, S.productCode),
-    dbx
-      .select({ ht: sql<string>`coalesce(sum(${S.amountHt}), 0)::text`, n: sql<number>`count(*)::int` })
-      .from(S)
-      .where(where),
-    dbx
-      .select({ at: max(schema.salesImportBatches.createdAt) })
-      .from(schema.salesImportBatches)
-      .where(
-        and(
-          eq(schema.salesImportBatches.organizationId, ctx.organizationId),
-          inArray(schema.salesImportBatches.establishmentId, [...establishmentIds]),
-          eq(schema.salesImportBatches.status, "completed"),
+  const [rows, [tot], [sync]] = await allFor(dbx, [
+    () =>
+      dbx
+        .select({
+          label: S.product,
+          code: S.productCode,
+          quantity: sql<string>`sum(${S.quantity})::text`,
+          amountHt: sql<string>`sum(${S.amountHt})::text`,
+          lines: sql<number>`count(*)::int`,
+          lastSale: sql<string>`max(${S.businessDate})::text`,
+        })
+        .from(S)
+        .where(
+          and(
+            where,
+            eq(S.formatVersion, 2),
+            isNotNull(S.product),
+            sql`btrim(${S.product}) <> ''`,
+            isNotNull(S.quantity),
+          ),
+        )
+        .groupBy(S.product, S.productCode),
+    () =>
+      dbx
+        .select({ ht: sql<string>`coalesce(sum(${S.amountHt}), 0)::text`, n: sql<number>`count(*)::int` })
+        .from(S)
+        .where(where),
+    () =>
+      dbx
+        .select({ at: max(schema.salesImportBatches.createdAt) })
+        .from(schema.salesImportBatches)
+        .where(
+          and(
+            eq(schema.salesImportBatches.organizationId, ctx.organizationId),
+            inArray(schema.salesImportBatches.establishmentId, [...establishmentIds]),
+            eq(schema.salesImportBatches.status, "completed"),
+          ),
         ),
-      ),
   ]);
   return {
     sold: rows.map((r) => ({
@@ -157,10 +167,10 @@ export async function computeTheoreticalUnchecked(
   to: string,
   dbx: DB = defaultDb,
 ) {
-  const [mappings, maps, history] = await Promise.all([
-    mappingsUnchecked(ctx, dbx),
-    recipeGraphMaps(ctx, dbx),
-    mappingHistoryUnchecked(ctx, from, dbx),
+  const [mappings, maps, history] = await allFor(dbx, [
+    () => mappingsUnchecked(ctx, dbx),
+    () => recipeGraphMaps(ctx, dbx),
+    () => mappingHistoryUnchecked(ctx, from, dbx),
   ]);
   const current = new Map<string, ProductMappingInput>(
     mappings.map((m) => [m.matchKey, { recipeId: m.recipeId, portionsPerSale: m.portionsPerSale }]),
@@ -190,27 +200,25 @@ export async function computeTheoreticalUnchecked(
     from,
     to,
   );
-  const parts = await Promise.all(
-    segments.map(async (seg) => {
-      const raw = await soldQuantitiesUnchecked(ctx, establishmentIds, seg.from, seg.to, dbx);
-      // Code article (K-117) : une vente dont le code est associé suit la correspondance de ce code, même renommée en caisse.
-      const sold = raw.sold.map((x) => (x.code && byCode.has(x.code) ? { ...x, label: byCode.get(x.code)! } : x));
-      const graph = graphAsOf(maps.graph, maps.versions, seg.from);
-      return {
-        sales: { ...raw, sold },
-        theoretical: theoreticalConsumption({
-          sold,
-          totalHt: raw.totalHt,
-          lineCount: raw.lineCount,
-          mappings: mappingsAt(seg.from),
-          graph,
-          items: maps.items,
-        }),
+  const parts = await mapLimit(dbx, segments, 5, async (seg) => {
+    const raw = await soldQuantitiesUnchecked(ctx, establishmentIds, seg.from, seg.to, dbx);
+    // Code article (K-117) : une vente dont le code est associé suit la correspondance de ce code, même renommée en caisse.
+    const sold = raw.sold.map((x) => (x.code && byCode.has(x.code) ? { ...x, label: byCode.get(x.code)! } : x));
+    const graph = graphAsOf(maps.graph, maps.versions, seg.from);
+    return {
+      sales: { ...raw, sold },
+      theoretical: theoreticalConsumption({
+        sold,
+        totalHt: raw.totalHt,
+        lineCount: raw.lineCount,
+        mappings: mappingsAt(seg.from),
         graph,
-        period: seg,
-      };
-    }),
-  );
+        items: maps.items,
+      }),
+      graph,
+      period: seg,
+    };
+  });
   const theoretical = mergeTheoretical(parts.map((p) => p.theoretical));
   const sales = {
     sold: parts.flatMap((p) => p.sales.sold),

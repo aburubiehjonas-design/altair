@@ -57,7 +57,7 @@ export async function addDeviceAction(_p: PairingState, f: FormData): Promise<Pa
     const s = await requireManager(mode);
     const r = await createTablet(s.ctx, { establishmentId: str(f, "establishmentId"), mode, name: str(f, "name") });
     revalidatePath(DEVICE_PAGES[mode]);
-    return pairingState(r.code);
+    return await pairingState(r.code);
   } catch (e) {
     return { status: "error", message: errorMessage(e, "ajout") };
   }
@@ -70,7 +70,7 @@ export async function renewDeviceAction(_p: PairingState, f: FormData): Promise<
     const s = await requireManager(mode);
     const r = await renewPairingCode(s.ctx, str(f, "id"));
     revalidatePath(DEVICE_PAGES[mode]);
-    return pairingState(r.code);
+    return await pairingState(r.code);
   } catch (e) {
     return { status: "error", message: errorMessage(e, "renouvellement") };
   }

@@ -3,6 +3,7 @@
  * tout le reste vient des ventes de caisse importées, du planning, des contrats et du calendrier. Rien n'est saisi deux fois.
  * Droits : « sales.view ». Masse salariale en % : « finance.view » en plus ; montants de salaires : « team.sensitive » en plus.
  */
+import { allFor } from "@/lib/db/concurrency";
 import { and, asc, eq, gte, inArray, isNull, lt, lte, max, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
@@ -120,33 +121,35 @@ type Est = Awaited<ReturnType<typeof requireEstablishment>>;
 async function calendarNotes(ctx: AccessContext, est: Est, from: string, to: string, dbx: DB) {
   const E = schema.forecastEvents,
     X = schema.reservationExceptions;
-  const [, events, closures] = await Promise.all([
-    ensureSchoolCalendar(dbx),
-    dbx
-      .select()
-      .from(E)
-      .where(
-        and(
-          eq(E.organizationId, ctx.organizationId),
-          lte(E.fromDay, to),
-          gte(E.toDay, from),
-          or(isNull(E.establishmentId), eq(E.establishmentId, est.id)),
+  const [, events, closures] = await allFor(dbx, [
+    () => ensureSchoolCalendar(dbx),
+    () =>
+      dbx
+        .select()
+        .from(E)
+        .where(
+          and(
+            eq(E.organizationId, ctx.organizationId),
+            lte(E.fromDay, to),
+            gte(E.toDay, from),
+            or(isNull(E.establishmentId), eq(E.establishmentId, est.id)),
+          ),
+        )
+        .orderBy(asc(E.fromDay)),
+    () =>
+      dbx
+        .select({ day: X.day })
+        .from(X)
+        .where(
+          and(
+            eq(X.organizationId, ctx.organizationId),
+            eq(X.establishmentId, est.id),
+            gte(X.day, from),
+            lte(X.day, to),
+            eq(X.closed, true),
+            isNull(X.serviceId),
+          ),
         ),
-      )
-      .orderBy(asc(E.fromDay)),
-    dbx
-      .select({ day: X.day })
-      .from(X)
-      .where(
-        and(
-          eq(X.organizationId, ctx.organizationId),
-          eq(X.establishmentId, est.id),
-          gte(X.day, from),
-          lte(X.day, to),
-          eq(X.closed, true),
-          isNull(X.serviceId),
-        ),
-      ),
   ]);
   const closed = new Set(closures.map((c) => c.day));
   const department = departmentOf(est.postalCode);
@@ -178,28 +181,30 @@ async function loadMonths(ctx: AccessContext, est: Est, months: string[], today:
     to = monthPeriod(months[months.length - 1]!).to;
   const B = schema.monthlyBudgets,
     P = schema.payrollParameters;
-  const [sales, through, notes, budgets, targets] = await Promise.all([
-    dailySales(ctx, est.id, addDays(historyEnd(from, today), -HISTORY_DAYS), to, dbx),
-    lastSoldDay(ctx, est.id, today, dbx),
-    calendarNotes(ctx, est, from, to, dbx),
-    dbx
-      .select({ month: B.month, revenueHt: B.revenueHt, revenueTtc: B.revenueTtc, covers: B.covers })
-      .from(B)
-      .where(
-        and(
-          eq(B.organizationId, ctx.organizationId),
-          eq(B.establishmentId, est.id),
-          inArray(
-            B.month,
-            months.map((m) => `${m}-01`),
+  const [sales, through, notes, budgets, targets] = await allFor(dbx, [
+    () => dailySales(ctx, est.id, addDays(historyEnd(from, today), -HISTORY_DAYS), to, dbx),
+    () => lastSoldDay(ctx, est.id, today, dbx),
+    () => calendarNotes(ctx, est, from, to, dbx),
+    () =>
+      dbx
+        .select({ month: B.month, revenueHt: B.revenueHt, revenueTtc: B.revenueTtc, covers: B.covers })
+        .from(B)
+        .where(
+          and(
+            eq(B.organizationId, ctx.organizationId),
+            eq(B.establishmentId, est.id),
+            inArray(
+              B.month,
+              months.map((m) => `${m}-01`),
+            ),
           ),
         ),
-      ),
-    dbx
-      .select({ from: P.effectiveFrom, ht: P.targetMonthlySalesHt })
-      .from(P)
-      .where(and(eq(P.organizationId, ctx.organizationId), eq(P.establishmentId, est.id)))
-      .orderBy(asc(P.effectiveFrom)),
+    () =>
+      dbx
+        .select({ from: P.effectiveFrom, ht: P.targetMonthlySalesHt })
+        .from(P)
+        .where(and(eq(P.organizationId, ctx.organizationId), eq(P.establishmentId, est.id)))
+        .orderBy(asc(P.effectiveFrom)),
   ]);
   const byDay = new Map(sales.map((s) => [s.date, s]));
   const data = months.map((month): MonthData => {
@@ -252,7 +257,10 @@ async function loadMonths(ctx: AccessContext, est: Est, months: string[], today:
 
 /** D'où viennent les ventes affichées : statut le plus faible, dernier jour et dernier import. */
 async function provenance(ctx: AccessContext, est: Est, rows: readonly DaySales[], through: string | null, dbx: DB) {
-  const [org, lastImport] = await Promise.all([getOrganization(ctx, dbx), lastSalesImport(ctx, [est.id], dbx)]);
+  const [org, lastImport] = await allFor(dbx, [
+    () => getOrganization(ctx, dbx),
+    () => lastSalesImport(ctx, [est.id], dbx),
+  ]);
   return {
     status: rows.length ? weakestStatus(rows.map((r) => r.status)) : ("missing" as DataStatus),
     through,
@@ -267,9 +275,9 @@ const seesWages = (ctx: AccessContext) => seesPayroll(ctx) && hasPermission(ctx,
 /** Masse salariale à ne pas dépasser (RH › Objectifs, sinon Finance › Budget) et coût horaire moyen chargé. */
 async function payrollLimits(ctx: AccessContext, est: Est, on: string, dbx: DB) {
   if (!seesPayroll(ctx)) return null;
-  const [limit, plan] = await Promise.all([
-    laborAlertThresholds(ctx, [est.id], on, dbx),
-    hasPermission(ctx, "team.view") ? planningObjectives(ctx, est.id, on, dbx) : null,
+  const [limit, plan] = await allFor(dbx, [
+    () => laborAlertThresholds(ctx, [est.id], on, dbx),
+    () => (hasPermission(ctx, "team.view") ? planningObjectives(ctx, est.id, on, dbx) : null),
   ]);
   return { maxPct: limit.get(est.id)?.pct ?? null, hourly: plan?.rate?.loaded ?? null };
 }
@@ -331,10 +339,10 @@ export async function objectiveMonth(
   const p = monthPeriod(month);
   const before = shiftMonth(month, -1);
   const end = historyEnd(p.from, today);
-  const [{ data, through, sales }, limits, hourly] = await Promise.all([
-    loadMonths(ctx, est, [before, month], today, dbx),
-    payrollLimits(ctx, est, today > p.to ? p.to : today, dbx),
-    hourlySales(ctx, est, addDays(end, -HISTORY_DAYS), addDays(end, -1), dbx),
+  const [{ data, through, sales }, limits, hourly] = await allFor(dbx, [
+    () => loadMonths(ctx, est, [before, month], today, dbx),
+    () => payrollLimits(ctx, est, today > p.to ? p.to : today, dbx),
+    () => hourlySales(ctx, est, addDays(end, -HISTORY_DAYS), addDays(end, -1), dbx),
   ]);
   const m = data[1]!;
   const weeks = weeksOfMonth(month);
@@ -422,9 +430,9 @@ export async function weekReview(
   const from = mondayOf(anyDay),
     to = addDays(from, 6);
   const months = [...new Set([from.slice(0, 7), to.slice(0, 7)])];
-  const [{ data, through, sales }, limits] = await Promise.all([
-    loadMonths(ctx, est, months, today, dbx),
-    payrollLimits(ctx, est, to, dbx),
+  const [{ data, through, sales }, limits] = await allFor(dbx, [
+    () => loadMonths(ctx, est, months, today, dbx),
+    () => payrollLimits(ctx, est, to, dbx),
   ]);
   const week = data.flatMap((m) => m.days).filter((d) => d.date >= from && d.date <= to);
   const until = through !== null && through < to ? through : to;
@@ -528,51 +536,54 @@ async function teamFacts(ctx: AccessContext, est: Est, from: string, to: string,
     G = schema.planningSignatures,
     Q = schema.salesQuizzes,
     A = schema.salesQuizAnswers;
-  const [reviews, plannings, quiz] = await Promise.all([
-    hasPermission(ctx, "reviews.view")
-      ? dbx
-          .select({
-            all: sql<number>`count(*)::int`,
-            five: sql<number>`count(*) FILTER (WHERE ${V.rating} = 5)::int`,
-          })
-          .from(V)
-          .where(
-            and(
-              eq(V.organizationId, ctx.organizationId),
-              eq(V.establishmentId, est.id),
-              gte(V.reviewedOn, from),
-              lte(V.reviewedOn, to),
-            ),
-          )
-      : [],
-    hasPermission(ctx, "team.view")
-      ? dbx
-          .select({ sent: sql<number>`count(*)::int`, signed: sql<number>`count(${G.id})::int` })
-          .from(R)
-          .leftJoin(G, and(eq(G.employeeId, R.employeeId), eq(G.period, R.period), eq(G.weekStart, R.periodStart)))
-          .where(
-            and(
-              eq(R.organizationId, ctx.organizationId),
-              eq(R.establishmentId, est.id),
-              gte(R.periodStart, from),
-              lte(R.periodStart, to),
-            ),
-          )
-      : [],
-    hasPermission(ctx, "team.manage")
-      ? dbx
-          .select({ mark: sql<string | null>`round(avg(${A.correct}::numeric * 20 / ${A.total}), 1)::text` })
-          .from(A)
-          .innerJoin(Q, eq(Q.id, A.quizId))
-          .where(
-            and(
-              eq(A.organizationId, ctx.organizationId),
-              eq(Q.establishmentId, est.id),
-              gte(Q.day, from),
-              lte(Q.day, to),
-            ),
-          )
-      : [],
+  const [reviews, plannings, quiz] = await allFor(dbx, [
+    () =>
+      hasPermission(ctx, "reviews.view")
+        ? dbx
+            .select({
+              all: sql<number>`count(*)::int`,
+              five: sql<number>`count(*) FILTER (WHERE ${V.rating} = 5)::int`,
+            })
+            .from(V)
+            .where(
+              and(
+                eq(V.organizationId, ctx.organizationId),
+                eq(V.establishmentId, est.id),
+                gte(V.reviewedOn, from),
+                lte(V.reviewedOn, to),
+              ),
+            )
+        : [],
+    () =>
+      hasPermission(ctx, "team.view")
+        ? dbx
+            .select({ sent: sql<number>`count(*)::int`, signed: sql<number>`count(${G.id})::int` })
+            .from(R)
+            .leftJoin(G, and(eq(G.employeeId, R.employeeId), eq(G.period, R.period), eq(G.weekStart, R.periodStart)))
+            .where(
+              and(
+                eq(R.organizationId, ctx.organizationId),
+                eq(R.establishmentId, est.id),
+                gte(R.periodStart, from),
+                lte(R.periodStart, to),
+              ),
+            )
+        : [],
+    () =>
+      hasPermission(ctx, "team.manage")
+        ? dbx
+            .select({ mark: sql<string | null>`round(avg(${A.correct}::numeric * 20 / ${A.total}), 1)::text` })
+            .from(A)
+            .innerJoin(Q, eq(Q.id, A.quizId))
+            .where(
+              and(
+                eq(A.organizationId, ctx.organizationId),
+                eq(Q.establishmentId, est.id),
+                gte(Q.day, from),
+                lte(Q.day, to),
+              ),
+            )
+        : [],
   ]);
   return {
     reviews: reviews[0]?.all ? reviews[0] : null,
@@ -600,13 +611,13 @@ export async function monthReview(
   const known = upTo(m.days, until);
   const totals = totalsOf(known);
   const sold = known.filter((d) => d.sales !== null).length;
-  const [before, payroll, limits, cats, team, source] = await Promise.all([
-    until && sold ? yearBefore(ctx, est, month, until, sold, dbx) : null,
-    until && sold ? payrollActual(ctx, est, p.from, until, dbx) : null,
-    payrollLimits(ctx, est, p.to < today ? p.to : today, dbx),
-    until && sold ? categories(ctx, est, p.from, until, dbx) : [],
-    teamFacts(ctx, est, p.from, p.to, dbx),
-    provenance(ctx, est, sales, through, dbx),
+  const [before, payroll, limits, cats, team, source] = await allFor(dbx, [
+    () => (until && sold ? yearBefore(ctx, est, month, until, sold, dbx) : null),
+    () => (until && sold ? payrollActual(ctx, est, p.from, until, dbx) : null),
+    () => payrollLimits(ctx, est, p.to < today ? p.to : today, dbx),
+    () => (until && sold ? categories(ctx, est, p.from, until, dbx) : []),
+    () => teamFacts(ctx, est, p.from, p.to, dbx),
+    () => provenance(ctx, est, sales, through, dbx),
   ]);
   const average = averageCover(totals.sales, totals.covers);
   const goalAverage = m.goal?.average ?? null;
