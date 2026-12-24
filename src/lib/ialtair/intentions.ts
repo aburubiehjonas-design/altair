@@ -36,6 +36,7 @@ export type IntentionId =
   | "absences"
   | "retards"
   | "reservations"
+  | "allergenes"
   | "planning_propose"
   | "haccp"
   | "avis"
@@ -268,6 +269,10 @@ export const INTENTIONS: readonly Intention[] = [
     page: "/ventes/analyse",
     defaut: "mois",
     motifs: [
+      [
+        15,
+        "midis? (?:\\w+ ){0,3}(?:par rapport au|contre|vs|face au|que) (?:le |du )?soirs?|soirs? (?:\\w+ ){0,3}(?:par rapport au|contre|vs|face au|que) (?:le |du )?midis?",
+      ],
       [
         13,
         "(?:la |en )?terrasse (?:fait|rapporte|represente|marche)|(?:on est|c est) le plus (?:charge|calme|plein|vide)",
@@ -566,6 +571,10 @@ export const INTENTIONS: readonly Intention[] = [
     page: "/achats",
     defaut: "mois",
     motifs: [
+      [
+        15,
+        "quels? fournisseurs? (?:me |nous )?(?:coute(?:nt)?|pese(?:nt)?|prend|prennent) (?:\\w+ ){0,2}(?:plus|cher|chers)|(?:mon |mes |le |les )?(?:plus )?(?:gros|grands?|principa(?:l|ux)) fournisseurs?",
+      ],
       [14, "depenses? (?:\\w+ )?en (?:boissons?|viandes?|legumes?|poissons?|alcools?|vins?)"],
       [13, "(?:depenses?|achats?|depense) chez \\w+"],
       [11, "depenses? (?:\\w+ )?fournisseurs?"],
@@ -647,6 +656,10 @@ export const INTENTIONS: readonly Intention[] = [
     sens: "futur",
     defaut: "jour",
     motifs: [
+      [
+        15,
+        "combien (?:de |d )(?:serveu(?:rs?|ses?)|cuisiniers?|commis|plongeurs?|barmans?|salaries|employes|personnes? en (?:cuisine|salle|service))(?= (?:travaille|en |ce |cette |demain|aujourd|hier|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|j ai|ai je|on a|a t on|nous avons|y a|au total|dans))|effectif total|on est combien dans l equipe",
+      ],
       [13, "(?:a )?quelle heure (?:arrive|commence|finit|termine|vient|part) (?!le |la |les |l |ma |mon |une? )\\w+"],
       [
         12,
@@ -671,6 +684,10 @@ export const INTENTIONS: readonly Intention[] = [
       [
         15,
         `qui (?:\\w+ ){0,3}(?:off|en repos|de repos|dispo|dispos|disponibles?)|qui (?:ne |n )?(?:travaille|bosse)(?:nt|ra)? pas`,
+      ],
+      [
+        15,
+        "(?:soldes?|compteurs?) (?:de |des |d )?(?:jours? de )?(?:conges?|cp)|(?:conges?|cp) (?:\\w+ ){0,2}(?:restants?|restent?|reste)",
       ],
       [12, "absences?|absente?s?|conges?|vacances|arrets? maladie|malades?|demandes? de conges?"],
     ],
@@ -704,6 +721,15 @@ export const INTENTIONS: readonly Intention[] = [
       ],
     ],
     exemples: ["Combien de réservations ce soir ?"],
+  }),
+  def({
+    id: "allergenes",
+    label: "Allergènes",
+    droits: ["recipes.view"],
+    page: "/haccp/allergenes",
+    defaut: null,
+    motifs: [[15, "allergenes?|allergies?|allergiques?"]],
+    exemples: ["Quels allergènes dans mes plats ?"],
   }),
   def({
     id: "haccp",
@@ -989,7 +1015,7 @@ const REMPLACE: Partial<Record<IntentionId, readonly IntentionId[]>> = {
   prix_produit: ["achats", "hausses"],
   stock: ["achats"],
   planning_propose: ["equipe_jour"],
-  absences: ["equipe_jour"],
+  absences: ["equipe_jour", "tresorerie"],
 };
 
 /** Sujets reconnus dans une question normalisée, du plus sûr au moins sûr ; au plus 4. */

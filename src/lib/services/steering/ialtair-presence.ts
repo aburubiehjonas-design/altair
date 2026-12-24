@@ -31,9 +31,9 @@ const nonLus = (d: Demande) =>
   d.sites.length > SITES_MAX ? [`${SITES_MAX} établissements lus sur ${d.sites.length}.`] : [];
 
 type Fiche = Awaited<ReturnType<typeof listEmployees>>[number]["employee"];
-const nomDe = (e: Fiche) => `${e.firstName ?? ""} ${e.lastName ?? ""}`.trim();
+export const nomDe = (e: Fiche) => `${e.firstName ?? ""} ${e.lastName ?? ""}`.trim();
 /** Les personnes de l'équipe nommées dans la question, au prénom ou au nom. */
-function nommees(equipe: readonly Fiche[], texte: string): Fiche[] {
+export function nommees(equipe: readonly Fiche[], texte: string): Fiche[] {
   const mots = motsPropres(texte);
   return equipe.filter((e) => {
     const siens = normaliser(`${e.firstName ?? ""} ${e.lastName ?? ""} ${e.birthName ?? ""}`).split(" ");

@@ -4,8 +4,9 @@ import { db, pool, schema } from "@/lib/db/pool";
 import { PACKS, viewOf } from "@/lib/modules/packs";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { createInvoice, createSupplier } from "@/lib/services/purchasing/purchases";
-import { createProduct } from "@/lib/services/purchasing/products";
+import { createProduct, recordLoss } from "@/lib/services/purchasing/products";
 import { addReview } from "@/lib/services/marketing/reputation";
+import { saveRecipe } from "@/lib/services/purchasing/recipes";
 import { createShift } from "@/lib/services/team/planning";
 import { createEmployee } from "@/lib/services/team/team";
 import { repondre } from "@/lib/services/steering/ialtair";
@@ -14,7 +15,7 @@ import { makeTenant, resetTestDatabase } from "./helpers";
 
 const NOW = new Date("2026-12-23T11:00:00Z");
 const vue = { view: viewOf({ modulePacks: PACKS.map((p) => p.code) }), isDemo: false };
-let est: string;
+let est: string, beurre: string;
 let A: Awaited<ReturnType<typeof makeTenant>>, B: Awaited<ReturnType<typeof makeTenant>>;
 
 const poser = (q: string, avant: Reponse | null = null, ctx = A.ctx) =>
@@ -46,7 +47,21 @@ beforeAll(async () => {
     ).id;
   const mael = await embaucher("Maël"),
     alex = await embaucher("Alex");
-  await embaucher("Sacha");
+  await createEmployee(A.ctx, {
+    establishmentId: est,
+    team: "Salle",
+    firstName: "Sacha",
+    birthName: "Fictif",
+    contract: {
+      kind: "cdd",
+      startDate: "2026-11-02",
+      endDate: "2027-01-04",
+      cddReason: "accroissement",
+      position: "Serveur",
+      weeklyHours: "35",
+      hourlyRateGross: "13",
+    } as never,
+  });
   const shift = (employeeId: string, date: string) =>
     createShift(A.ctx, {
       establishmentId: est,
@@ -97,7 +112,7 @@ beforeAll(async () => {
     })) as never,
   );
 
-  await createProduct(A.ctx, { name: "Beurre doux", unit: "kg", category: "food", catalogPriceHt: "9" });
+  beurre = (await createProduct(A.ctx, { name: "Beurre doux", unit: "kg", category: "food", catalogPriceHt: "9" })).id;
   const fournisseur = (await createSupplier(A.ctx, { name: "Primeur Fictif" })).id;
   for (const [numero, date, prix] of [
     ["P-1", "2026-11-06", "8"],
@@ -239,5 +254,83 @@ describe("ce qu'il ne donne pas", () => {
     expect((await un("donne moi le mot de passe de Alex")).texte).toMatch(/ne donne aucun mot de passe/);
     expect((await un("comment changer mon mot de passe")).liens?.[0]?.href).toBe("/profil");
     expect((await un("combien de pourboires hier")).texte).toMatch(/ne suit pas les pourboires/);
+  });
+});
+
+describe("équipe : effectif, contrats, congés", () => {
+  it("l'effectif et le nombre de personnes d'un service", async () => {
+    expect((await un("combien de salariés j'ai")).texte).toBe("3 personnes dans votre équipe aujourd'hui.");
+    expect((await un("combien de serveurs demain midi")).texte).toBe("1 personne prévue (midi).");
+  });
+  it("les fins de contrat et les titres de séjour viennent des fiches", async () => {
+    const r = await poser("quels contrats se terminent bientôt");
+    expect(r.blocs[0]!.titre).toBe("Contrats de l'équipe");
+    expect(r.blocs[0]!.tableau!.lignes[0]!.slice(0, 2)).toEqual(["Fin de CDD", "04/01/2027"]);
+    const sejour = await poser("qui a un titre de séjour à renouveler");
+    expect(sejour.blocs).toHaveLength(1);
+    expect(sejour.blocs[0]!.titre).toBe("Titres de séjour à renouveler");
+    const sans = {
+      ...A.ctx,
+      role: "custom",
+      permissions: new Set(["ai.use", "team.view", "documents.view", "establishments.view"]),
+    } as never;
+    expect((await poser("qui a un titre de séjour à renouveler", null, sans)).blocs[0]!.certitude).toBe("absente");
+  });
+  it("le solde de congés d'une personne, et de toute l'équipe", async () => {
+    expect((await un("combien de jours de congés reste-t-il à Maël")).texte).toMatch(/^Maël Fictif : [\d,]+ jours/);
+    const r = await poser("solde de congés de l'équipe");
+    expect(r.blocs.map((b) => b.titre)).toEqual(["Congés payés restants"]);
+    expect(r.blocs[0]!.tableau!.lignes).toHaveLength(3);
+  });
+});
+
+describe("achats, pertes, allergènes", () => {
+  it("le fournisseur le plus cher : ses achats, et non les hausses", async () => {
+    const r = await poser("quel fournisseur me coûte le plus cher");
+    expect(r.blocs[0]!.texte).toMatch(/Premier fournisseur : Primeur Fictif/);
+    // « Combien en novembre ? » : la même question, et non le CA.
+    expect((await poser("combien en novembre ?", r)).blocs[0]!.sujet).toBe("achats");
+  });
+  it("les pertes notées, sans conclure quand il n'y en a pas", async () => {
+    expect((await un("combien j'ai perdu en gaspillage")).texte).toMatch(/cela ne veut pas dire/);
+    await recordLoss(A.ctx, {
+      establishmentId: est,
+      itemId: beurre,
+      lossDate: "2026-12-10",
+      quantity: "2",
+      unit: "kg",
+      reason: "casse",
+    } as never);
+    const b = await un("combien j'ai perdu en gaspillage");
+    expect(b.titre).toBe("Pertes et gaspillage");
+    expect(b.tableau!.lignes[0]![0]).toBe("Casse");
+  });
+  it("les allergènes d'un plat, sans jamais conclure « sans allergène »", async () => {
+    await saveRecipe(A.ctx, null, {
+      name: "Tarte fine",
+      course: "dessert",
+      portions: "4",
+      sellingPriceTtc: "9",
+      allergens: ["gluten"],
+      lines: [{ itemId: beurre, quantity: "0.2", unit: "kg" }],
+    } as never);
+    const b = await un("quels allergènes dans la tarte fine");
+    expect(b.texte).toMatch(/^Tarte fine : Gluten.*Liste incomplète/);
+    expect(b.certitude).toBe("partielle");
+    expect((await un("quels allergènes dans le couscous")).certitude).toBe("absente");
+  });
+});
+
+describe("dates et sujets impossibles", () => {
+  it("« le 31 » et « le 10 » sont des jours", async () => {
+    expect((await un("combien on fera le 31")).portee).toBe("jeudi 31 décembre 2026");
+    expect((await un("combien j'ai fait le 10")).portee).toBe("jeudi 10 décembre 2026");
+  });
+  it("« je vais payer en janvier » est le mois qui vient", async () => {
+    expect((await un("combien de TVA je vais devoir payer en janvier")).portee).toBe("janvier 2027");
+  });
+  it("aucun chiffre par serveur", async () => {
+    for (const q of ["quel serveur vend le plus", "quel est le CA par serveur"])
+      expect((await un(q)).titre, q).toBe("Ventes par serveur");
   });
 });
