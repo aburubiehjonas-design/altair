@@ -40,7 +40,7 @@ import {
   paiementDemande,
 } from "@/lib/ialtair/precision";
 import { monthPace } from "@/lib/ialtair/regles";
-import { normaliser } from "@/lib/ialtair/texte";
+import { majuscule, normaliser } from "@/lib/ialtair/texte";
 import { avertissements, chiffre, evolution, minuscule, valeur, type Bloc, type Chiffre } from "@/lib/ialtair/reponse";
 import { listSuppliers } from "@/lib/services/purchasing/purchases";
 import { listSalesTotals } from "@/lib/services/finance/sales";
