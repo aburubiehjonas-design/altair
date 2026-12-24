@@ -344,7 +344,11 @@ describe("aide : recherche comme on parle", () => {
     expect(searchHelp(q, manager).guides).toEqual([]);
   });
   it.each([
-    ["maladie", "demander-une-absence"],
+    ["maladie", "envoyer-mon-arret-maladie"],
+    ["annuler mon congé", "retirer-ma-demande"],
+    ["supprimer mon compte", "supprimer-mon-compte"],
+    ["je bosse samedi", "voir-mon-planning"],
+    ["combien de congés il me reste", "voir-mes-heures"],
     ["poser un congé", "demander-une-absence"],
     ["je serai en retard", "prevenir-dun-retard"],
     ["j'ai oublié de pointer", "prevenir-dun-retard"],

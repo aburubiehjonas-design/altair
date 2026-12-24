@@ -5,6 +5,7 @@
 - [x] Audit 360°, chantier 19 Finance, tour 6 (v0.1024) : charge récurrente qu'on arrête sans perdre le passé, factures payées tard ou supprimées dans Pennylane, jeton remplacé sans risque, solde illisible jamais à 0 € (C19-047 à C19-055). Reste : essai sur un vrai compte Pennylane.
 - [x] Audit 360°, chantier 03, tour 6 (v0.1031) : budget simultané, commandes récurrentes sans créateur, heure limite du fournisseur.
 - [x] Audit 360°, chantier 06 Sécurité, tour 5 (v0.1034) : rappels de pannes, de devis et d'entretien à l'accueil et dans la cloche, pannes déjà signalées montrées.
+- [x] Audit 360°, chantier 17, Aide, lot 6 (v0.1043) : recherche et 3 guides dans Mon espace, geste sans droit expliqué.
 - [x] Audit 360°, chantier 17, Aide, lot 5 (v0.1042) : 18 guides ajoutés, questions sans accent ni verbe mieux comprises.
 - [x] Audit 360°, chantier 06 Sécurité, tour 3 (v0.995) : fiche d'entretien de chaque équipement, dates d'entretien justes, intervention annulable, devis et factures sûrs en double geste.
 - [x] Notifications, tour 3 (v0.999) : compteur qui ne cache plus la cloche, activation du téléphone en haut des réglages, rapports par e-mail dans la bonne société.
