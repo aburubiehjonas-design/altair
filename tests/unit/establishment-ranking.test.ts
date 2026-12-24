@@ -129,7 +129,10 @@ describe("classement des établissements", () => {
         organizationName: "Test",
         week: P,
         link: null,
-        supplierGaps: [],
+        supplierGaps: [
+          { establishmentName: "A", supplierName: "Primeur", summary: "1 prix différent", overchargedHt: "9.00" },
+          { establishmentName: "A", supplierName: "Crèmerie", summary: "1 manquant", overchargedHt: "0.00" },
+        ],
         priceRises: [{ establishmentName: "A", itemName: "Beurre", pct: "12.5", supplier: "Crèmerie" }],
         credits: null,
         establishments: [
@@ -149,6 +152,9 @@ describe("classement des établissements", () => {
     expect(t.subject).toBe("Résumé Achats : semaine du 30/11/2026");
     expect(t.text).toContain("- A : Donnée manquante HT");
     expect(t.text).toContain("Beurre : +12,5 % chez Crèmerie");
+    // Seul le montant facturé en trop est à réclamer ; un manque non facturé n'a pas de montant (C03-172).
+    expect(t.text).toMatch(/Primeur : 1 prix différent \(9,00\s€ HT à réclamer\)/);
+    expect(t.text).toMatch(/Crèmerie : 1 manquant\n/);
     expect(t.text).toContain("AVOIRS EN ATTENTE\n- Donnée manquante.");
   });
   it("ventes en retard et écart de stock non jugé : dits dans l'e-mail (C19-124, C19-127)", () => {

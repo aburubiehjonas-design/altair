@@ -391,16 +391,18 @@ export async function compareEstablishments(ctx: AccessContext, period: Period, 
       stockGap: gap.figure,
       supplierGaps: eurFigure(
         "compare.supplier_gaps",
-        "Écarts de livraison non traités (HT)",
-        Money.sum(sg.map((g) => g.impactHt)),
+        "Écarts de livraison à réclamer (HT)",
+        Money.sum(sg.map((g) => g.overchargedHt)),
         {
           period: { from: gapPeriod.to, to: gapPeriod.to },
           status: "estimated",
           reliability: "medium",
           isDemo,
-          formula: `Σ impact HT des écarts bon de livraison ou facture ↔ commande non traités, ${COMPARISON_GAP_DAYS} derniers jours`,
+          formula: `Σ montants facturés en trop, non traités, sur les ${COMPARISON_GAP_DAYS} derniers jours (la facture, sinon le bon de livraison)`,
           sources: ["Bons de livraison lus", "Factures Pennylane rapprochées"],
-          warnings: sg.length ? [`${pluriel(sg.length, "commande concernée")}.`] : [],
+          warnings: sg.length
+            ? [`${pluriel(new Set(sg.map((g) => g.orderId)).size, "commande")} avec un écart à traiter.`]
+            : [],
         },
       ),
       pendingCredits: eurFigure("compare.pending_credits", "Avoirs en attente (HT)", pendingTotal(credits), {
@@ -501,7 +503,7 @@ export async function weeklyDigestFor(
         establishmentName: g.establishmentName,
         supplierName: g.supplierName,
         summary: g.summary,
-        impactHt: g.impactHt.toFixed(),
+        overchargedHt: g.overchargedHt.toFixed(),
       })),
       priceRises: alerts.map((r) => ({
         establishmentName: name.get(r.establishmentId) ?? "",

@@ -338,6 +338,8 @@ export function SettingsForm({
                 {!compact && (
                   <td className="py-2 pr-3 max-md:font-medium">
                     {r.name}
+                    {/* Au téléphone, l'unité est dite une fois ici et non sous chaque case (C03-175). */}
+                    <span className="ml-2 text-xs text-muted md:hidden">en {r.unit}</span>
                     {r.family && <span className="ml-2 text-xs text-muted">{r.family}</span>}
                   </td>
                 )}
@@ -351,7 +353,7 @@ export function SettingsForm({
                       className="h-8 w-24 text-right"
                       placeholder="—"
                     />
-                    <span className="text-xs text-muted">{r.unit}</span>
+                    <span className={`text-xs text-muted ${compact ? "" : "max-md:hidden"}`}>{r.unit}</span>
                   </div>
                 </td>
                 <td className="py-2" data-label="Stock cible">
@@ -364,7 +366,7 @@ export function SettingsForm({
                       className="h-8 w-24 text-right"
                       placeholder="—"
                     />
-                    <span className="text-xs text-muted">{r.unit}</span>
+                    <span className={`text-xs text-muted ${compact ? "" : "max-md:hidden"}`}>{r.unit}</span>
                   </div>
                 </td>
                 {withOverstock && (

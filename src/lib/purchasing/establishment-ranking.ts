@@ -153,7 +153,7 @@ export interface DigestInput {
   organizationName: string;
   week: Period;
   establishments: DigestEstablishment[];
-  supplierGaps: { establishmentName: string; supplierName: string; summary: string; impactHt: string }[];
+  supplierGaps: { establishmentName: string; supplierName: string; summary: string; overchargedHt: string }[];
   priceRises: { establishmentName: string; itemName: string; pct: string; supplier: string | null }[];
   credits: { count: number; totalHt: string; waitingOver7Days: number } | null;
   link: string | null;
@@ -208,8 +208,12 @@ export function weeklyDigestText(d: DigestInput, firstName: string): { subject: 
   }
   lines.push("", "ÉCARTS DE LIVRAISON À TRAITER");
   if (!d.supplierGaps.length) lines.push("- Aucun écart non traité cette semaine.");
-  for (const g of d.supplierGaps.slice(0, 8))
-    lines.push(`- ${g.establishmentName} · ${g.supplierName} : ${g.summary} (${formatEUR(Money.of(g.impactHt))} HT)`);
+  for (const g of d.supplierGaps.slice(0, 8)) {
+    const over = Money.of(g.overchargedHt);
+    lines.push(
+      `- ${g.establishmentName} · ${g.supplierName} : ${g.summary}${over.isZero() ? "" : ` (${formatEUR(over)} HT à réclamer)`}`,
+    );
+  }
   if (d.supplierGaps.length > 8) lines.push(`- et ${pluriel(d.supplierGaps.length - 8, "autre")}.`);
   lines.push("", "HAUSSES DE PRIX AU-DESSUS DE VOTRE SEUIL");
   if (!d.priceRises.length) lines.push("- Aucune hausse au-dessus du seuil.");
