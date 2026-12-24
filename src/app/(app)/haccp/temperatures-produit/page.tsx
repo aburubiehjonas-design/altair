@@ -167,7 +167,7 @@ export default async function ProductTempPage({
                           </td>
                           <td data-label="Conformité">
                             {p.conform === null ? (
-                              <Badge>non terminé</Badge>
+                              <Badge>Non terminé</Badge>
                             ) : p.conform ? (
                               <Badge tone="success">Conforme</Badge>
                             ) : (
@@ -179,7 +179,7 @@ export default async function ProductTempPage({
                             {p.comment && <p className="text-xs text-muted">{p.comment}</p>}
                             {p.cancelledAt && (
                               <p className="text-xs">
-                                <Badge>annulé</Badge> {p.cancelReason}
+                                <Badge>Annulé</Badge> {p.cancelReason}
                               </p>
                             )}
                           </td>

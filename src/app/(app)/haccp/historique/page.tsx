@@ -136,7 +136,7 @@ export default async function HaccpHistoryPage({
         ) : (
           <>
             {/* Téléphone (v0.680) : une ligne par enregistrement au lieu d'un tableau où chaque nom passe sur 4 lignes. */}
-            <PhoneMore count={shown.length} tablet>
+            <PhoneMore count={shown.length} tablet partout>
               <ul className="divide-y divide-border sm:hidden" data-history-list>
                 {shown.map((r) => (
                   <li key={r.id} className={`py-3 ${r.cancelledAt ? "opacity-50" : ""}`}>
@@ -162,7 +162,7 @@ export default async function HaccpHistoryPage({
                     {r.comment && <p className="mt-1 text-xs text-muted">{r.comment}</p>}
                     {r.cancelledAt && (
                       <p className="mt-1 text-xs">
-                        <Badge>annulé</Badge> {r.cancelReason}
+                        <Badge>Annulé</Badge> {r.cancelReason}
                       </p>
                     )}
                   </li>
@@ -205,7 +205,7 @@ export default async function HaccpHistoryPage({
                           {r.comment && <p className="mt-1 max-w-64 text-xs text-muted">{r.comment}</p>}
                           {r.cancelledAt && (
                             <p className="mt-1 text-xs">
-                              <Badge>annulé</Badge> {r.cancelReason}
+                              <Badge>Annulé</Badge> {r.cancelReason}
                             </p>
                           )}
                         </td>

@@ -591,6 +591,8 @@ export async function pestOverview(ctx: AccessContext, establishmentId: string, 
     nextDue: due,
     late: !!due && due < today,
     contractExpired: !!c?.endsOn && c.endsOn < today,
+    // C01-055 : prévenir 30 jours avant la fin, pas le lendemain.
+    contractEndsSoon: !!c?.endsOn && c.endsOn >= today && c.endsOn <= addDays(today, 30),
     last12: live.filter((x) => x.v.visitOn >= addDays(today, -365)).length,
     withActivity: live.filter((x) => x.v.activity && x.v.activity !== "aucune" && x.v.visitOn >= addDays(today, -365))
       .length,

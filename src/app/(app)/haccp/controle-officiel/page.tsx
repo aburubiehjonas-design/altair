@@ -69,10 +69,11 @@ export default async function OfficialInspectionsPage({
           </Card>
         ) : !h.checkedAt ? (
           <Card data-alimconfiance="attente">
+            {/* Jamais le message technique (« fetch failed ») à l'écran : même règle que « Rappels de produits ». */}
             <CardTitle>Première lecture en attente</CardTitle>
             <p className="text-sm text-muted">
               {h.lastError
-                ? `La source n'a pas répondu (${h.lastError}). Nouvel essai automatique dans quelques heures.`
+                ? "Alim'confiance n'a pas répondu. Nouvel essai automatique dans quelques heures."
                 : "ALTAIR lit les résultats publiés pour ce SIRET à la prochaine passe automatique (au plus quelques heures)."}
             </p>
           </Card>

@@ -218,7 +218,7 @@ export default async function HaccpPersonnelPage({
                             <Badge tone="neutral">Non formé</Badge>
                           )}
                         </td>
-                        <td data-label="Attestation">
+                        <td data-label="Attestation" data-vide={r.training ? undefined : ""}>
                           {r.training?.fileTrainingId && s.tablet ? (
                             <span className="text-xs text-muted">Enregistrée</span>
                           ) : r.training?.fileTrainingId ? (
@@ -236,7 +236,7 @@ export default async function HaccpPersonnelPage({
                             <span className="text-xs text-muted">—</span>
                           )}
                         </td>
-                        <td data-label="Rappel">
+                        <td data-label="Rappel" data-vide={r.training ? undefined : ""}>
                           {r.training ? (
                             canManage ? (
                               <details>
