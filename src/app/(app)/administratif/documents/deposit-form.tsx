@@ -6,7 +6,7 @@ import { Upload } from "lucide-react";
 import { IDLE, type FormState } from "@/components/ui/action-form";
 import { Alert, Input, Label, Select, buttonClass } from "@/components/ui/primitives";
 import { cn } from "@/components/ui/cn";
-import { showToast } from "@/components/ui/toast";
+import { inViewport, showToast } from "@/components/ui/toast";
 import { shrinkInputPhoto } from "@/lib/web/shrink-photo";
 import { depositAction, readDocumentAction } from "./actions";
 
@@ -35,6 +35,7 @@ export function DepositForm({
   // Plusieurs fichiers choisis d'un coup : le premier est dans le champ, les suivants attendent ici.
   const waiting = useRef<File[]>([]);
   const [left, setLeft] = useState(0);
+  const live = useRef<HTMLDivElement>(null);
   const [reading, startReading] = useTransition();
   const chosen = pieces.find((p) => p.code === piece);
   const pick = (first = true) =>
@@ -98,7 +99,8 @@ export function DepositForm({
   }, IDLE);
   useEffect(() => {
     if (s.status !== "success") return;
-    if (s.message) showToast(s.message);
+    // Le message du formulaire suffit s'il se voit ; il disparaît quand un autre fichier attend.
+    if (s.message && (waiting.current.length || !inViewport(live.current))) showToast(s.message);
     // Fichier suivant : après la remise à zéro du formulaire que React fait à la fin de l'envoi, sinon elle le viderait.
     loadNext();
   }, [s]);
@@ -232,7 +234,7 @@ export function DepositForm({
           </button>
         </div>
       )}
-      <div aria-live="polite" className="mt-2">
+      <div ref={live} aria-live="polite" className="mt-2">
         {s.message && !(file && s.status === "success") && (
           <Alert tone={s.status === "success" ? "success" : "danger"} title={s.message} />
         )}

@@ -7,6 +7,7 @@ import { pluriel } from "@/lib/format/pluriel";
 import { and, asc, desc, eq, inArray, isNull, or, sql } from "drizzle-orm";
 import { readableLevels } from "@/lib/business-docs/rules";
 import { contient, contientCode } from "@/lib/db/contient";
+import { contentMatches } from "@/lib/services/administratif/administratif-contenu";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { listCustomers } from "@/lib/services/reservations/customers";
@@ -274,6 +275,7 @@ export async function globalSearch(
               contient(b.party, like),
               contient(b.reference, like),
               contient(b.fileName, like),
+              q.length >= 3 ? contentMatches(q.trim().split(/\s+/)) : undefined,
             ),
           ),
         )
