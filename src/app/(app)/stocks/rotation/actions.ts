@@ -21,7 +21,7 @@ export async function saveRotationAction(_p: FormState, f: FormData): Promise<Fo
       message:
         r.overstockDays === null
           ? "Réglages enregistrés : aucun seuil de surstock, donc aucune alerte."
-          : `Réglages enregistrés : alerte au-delà de ${r.overstockDays} jours de couverture.`,
+          : `Réglages enregistrés : alerte quand un produit a plus de ${r.overstockDays} jours de stock.`,
     };
   } catch (e) {
     if (e instanceof TheoreticalStockError || e instanceof PermissionDeniedError)

@@ -417,7 +417,12 @@ export default async function PestPage({
                       />
                     </div>
                     <div>
-                      <Label htmlFor="pc-cert">N° Certibiocide</Label>
+                      <Label
+                        htmlFor="pc-cert"
+                        aide="Le numéro du certificat obligatoire pour utiliser les produits contre les rongeurs et les insectes. Demandez-le à votre prestataire."
+                      >
+                        N° Certibiocide
+                      </Label>
                       <Input
                         id="pc-cert"
                         name="certibiocideNumber"

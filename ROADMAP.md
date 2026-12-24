@@ -1,5 +1,7 @@
 # Feuille de route
 
+**24/12/2026 (v0.1270)** : Aide, audit 360°, tour 18 : une trentaine de cases difficiles expliquées par un « ? ».
+
 **24/12/2026 (v0.1262)** : Aide, audit 360°, tour 17 : les messages disent quoi faire ensuite.
 
 **24/12/2026 (v0.1249)** : Aide, audit 360°, tour 16 : une phrase simple sous chaque grand chiffre.

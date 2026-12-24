@@ -359,7 +359,12 @@ export async function CashView({
             </p>
             <ActionForm action={cashSettingsAction} hidden={{ establishmentId: est.id }} submit="Enregistrer">
               <div>
-                <Label htmlFor="c-reg">Déclaration de TVA</Label>
+                <Label
+                  htmlFor="c-reg"
+                  aide="Tous les mois, tous les trois mois ou une fois par an : votre comptable vous le dira."
+                >
+                  Déclaration de TVA
+                </Label>
                 <KeptSelect id="c-reg" name="vatRegime" defaultValue={p.settings.vatRegime ?? ""} className={sel}>
                   <option value="">Non renseignée</option>
                   {VAT_REGIMES.map((r) => (

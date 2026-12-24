@@ -64,6 +64,19 @@ const FIELD_NAMES = [
 ] as const satisfies readonly (keyof V)[];
 
 /** Champs de l'établissement ; tous les autres appartiennent à la société. */
+/** Cases difficiles : où trouver l'information. */
+const AIDES: Partial<Record<keyof V, string>> = {
+  representativeTitle: "La fonction écrite sur le Kbis : gérant, président…",
+  rcsCity: "La ville du tribunal qui a enregistré la société. Sur le Kbis, elle est après « RCS ».",
+  apeCode: "L'activité déclarée du restaurant. Il est sur l'avis de situation INSEE et sur les bulletins de paie.",
+  urssaf: "L'URSSAF de la région où est le restaurant. Son nom est en haut de ses courriers.",
+  urssafNumber: "Le numéro de compte de la société à l'URSSAF, sur ses courriers et dans l'espace en ligne.",
+  pensionFund:
+    "L'organisme qui gère la retraite complémentaire de vos salariés. Son nom est sur les bulletins de paie.",
+  welfareFund: "L'assurance qui couvre les arrêts longs, l'invalidité et le décès de vos salariés.",
+  healthInsurer: "La mutuelle d'entreprise proposée à vos salariés.",
+  occupationalHealth: "Le centre qui fait les visites médicales de vos salariés.",
+};
 const OWN_FIELDS = new Set<keyof V>(["siret", "apeCode", "addressLine", "postalCode", "city"]);
 
 /** `compact` (v0.286, Réglages › Mes restaurants) : SIRET, APE et adresse sont dans la fiche de l'établissement juste au-dessus. */
@@ -89,7 +102,7 @@ export function EmployerForm({
   const fixed = (k: keyof V) => locked && !OWN_FIELDS.has(k);
   const f = (k: keyof V, label: string, props: Record<string, unknown> = {}, required = false) => (
     <div>
-      <Label htmlFor={`em-${k}`} required={required}>
+      <Label htmlFor={`em-${k}`} required={required} aide={AIDES[k]}>
         {label}
       </Label>
       <Input
@@ -140,7 +153,7 @@ export function EmployerForm({
           </KeptSelect>
         </div>
         {f("representativeName", "Nom et prénom", { placeholder: "Ex. NOM Prénom" }, true)}
-        {f("representativeTitle", "Qualité", { placeholder: "Ex. Gérant, Président" })}
+        {f("representativeTitle", "Fonction", { placeholder: "Ex. Gérant, Président" })}
         {compact && f("rcsCity", "Ville du RCS", { placeholder: "Ex. Paris" })}
       </fieldset>
       {!compact && (

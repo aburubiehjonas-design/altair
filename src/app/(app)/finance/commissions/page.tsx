@@ -86,7 +86,12 @@ function RuleFields({
         </div>
       </div>
       <div>
-        <Label htmlFor={`fr-pay-${id}`}>Moyen de paiement contenant</Label>
+        <Label
+          htmlFor={`fr-pay-${id}`}
+          aide="Un mot du moyen de paiement tel qu'il sort de votre caisse. Avec « uber », toutes les ventes payées par « Uber Eats » comptent."
+        >
+          Moyen de paiement contenant
+        </Label>
         <Input
           id={`fr-pay-${id}`}
           name="matchPayment"
@@ -107,7 +112,12 @@ function RuleFields({
         </Select>
       </div>
       <div>
-        <Label htmlFor={`fr-fixed-${id}`}>Forfait mensuel HT</Label>
+        <Label
+          htmlFor={`fr-fixed-${id}`}
+          aide="Un montant fixe demandé chaque mois en plus du pourcentage, sans la TVA. Vide s'il n'y en a pas."
+        >
+          Forfait mensuel HT
+        </Label>
         <Input
           id={`fr-fixed-${id}`}
           name="fixedMonthlyHt"
