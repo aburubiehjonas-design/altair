@@ -1,7 +1,7 @@
+import { serviceHHMM } from "@/lib/haccp/service-time";
 import { FormPending } from "@/components/ui/form-pending";
 import type { Metadata } from "next";
 import { checklistDue } from "@/lib/haccp/rules";
-import { parisHHMM } from "@/lib/team/clock";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
@@ -88,7 +88,7 @@ export default async function ChecklistsPage({
                       </p>
                     </div>
                     {(() => {
-                      const due = checklistDue(t.dueBy, Number(doneToday) > 0, parisHHMM(new Date()));
+                      const due = checklistDue(t.dueBy, Number(doneToday) > 0, serviceHHMM(new Date()));
                       return due === "faite" ? (
                         <Badge tone="success">Faite aujourd&apos;hui</Badge>
                       ) : due === "en_retard" ? (

@@ -26,3 +26,9 @@ export const photoHeaders = (mime: string) => ({
   "X-Content-Type-Options": "nosniff",
   "Content-Disposition": "inline",
 });
+
+/**
+ * Visage ou signature d'une personne : jamais gardé par le navigateur (audit 360°, C13-054). Sur un ordinateur partagé, l'image
+ * restait lisible une heure après la déconnexion.
+ */
+export const personalPhotoHeaders = (mime: string) => ({ ...photoHeaders(mime), "Cache-Control": "private, no-store" });

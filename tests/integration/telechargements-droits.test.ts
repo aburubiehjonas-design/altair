@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 import { randomUUID } from "node:crypto";
 import { hasPermission, type AccessContext, type Permission } from "@/lib/auth/permissions";
-import { pool } from "@/lib/db/pool";
+import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { saveEquipment } from "@/lib/services/haccp/haccp";
 import { createProduct } from "@/lib/services/purchasing/products";
@@ -103,13 +103,19 @@ async function appel(f: string, ctx: AccessContext | null, id: string = randomUU
   );
   try {
     const r = await GET(new NextRequest(`http://localhost${nom(f)}?${q}`), { params: Promise.resolve(params) });
-    return { status: r.status, corps: Buffer.from(await r.arrayBuffer()), type: r.headers.get("content-type") ?? "" };
+    return {
+      status: r.status,
+      corps: Buffer.from(await r.arrayBuffer()),
+      type: r.headers.get("content-type") ?? "",
+      garde: r.headers.get("cache-control") ?? "",
+    };
   } catch (e) {
     const d = String((e as { digest?: string }).digest ?? (e as Error).message);
     return {
       status: /NEXT_REDIRECT/.test(d) ? 307 : /NOT_FOUND|404/.test(d) ? 404 : 500,
       corps: Buffer.from(d),
       type: "",
+      garde: "",
     };
   }
 }
@@ -206,5 +212,33 @@ describe("Téléchargements : qui peut prendre quoi (audits, tour 42)", () => {
       expect([x.route, x.corps.subarray(0, 5).toString()]).toEqual([x.route, "%PDF-"]);
     expect(r.find((x) => x.route === "/equipe/registre")?.corps.toString()).toContain(MARQUE);
     expect(pannes(await essaie(A.ctx, "abîmé"))).toEqual([]);
+  }, 60_000);
+  it("données du personnel : jamais gardées par le navigateur, visages et signatures compris (C13-054)", async () => {
+    const [p] = await db
+      .insert(schema.clockEvents)
+      .values({
+        organizationId: A.ctx.organizationId,
+        establishmentId: est,
+        employeeId: salarie,
+        kind: "in",
+        source: "borne",
+        createdBy: A.ctx.userId,
+        day: "2026-11-10",
+        at: new Date("2026-11-10T09:00:00Z"),
+      })
+      .returning({ id: schema.clockEvents.id });
+    const image = { eventId: p!.id, organizationId: A.ctx.organizationId, establishmentId: est, mime: "image/png" };
+    await db.insert(schema.clockEventPhotos).values({ ...image, data: Buffer.from("visage") });
+    await db.insert(schema.clockEventSignatures).values({ ...image, data: Buffer.from("trait") });
+    const r = [...(await essaie(A.ctx, salarie)), ...(await essaie(A.ctx, p!.id))].filter(
+      (x) =>
+        x.status === 200 &&
+        /^\/(equipe|planning|pointeuse|rh)\//.test(x.route) &&
+        x.route !== "/equipe/importer/modele",
+    );
+    const vues = new Set(r.map((x) => x.route));
+    expect(vues).toContain("/pointeuse/photo/[id]");
+    expect(vues).toContain("/pointeuse/signature/[id]");
+    expect(r.filter((x) => !x.garde.includes("no-store")).map((x) => x.route)).toEqual([]);
   }, 60_000);
 });
