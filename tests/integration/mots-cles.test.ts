@@ -81,7 +81,7 @@ describe("Mots-clés (v0.677)", () => {
       organizationId: A.ctx.organizationId,
       establishmentId: est,
       source: "manuel",
-      generator: "manuel",
+      generator: "humain",
       topicType: "STANDARD",
       summary: "Notre terrasse vous attend.",
       publicToken: `jeton-${day}`,
