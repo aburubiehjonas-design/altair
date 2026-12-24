@@ -4,7 +4,7 @@ import { useActionState, useEffect, useRef, type ReactNode } from "react";
 import { Alert } from "./primitives";
 import { cn } from "./cn";
 import { useKeptSubmit } from "@/components/ui/kept-submit";
-import { confirmSubmit } from "@/components/ui/confirm-dialog";
+import { confirmSubmit, type ConfirmOptions } from "@/components/ui/confirm-dialog";
 import { sansCoupure } from "@/lib/web/coupure-reseau";
 import { inViewport, showToast } from "@/components/ui/toast";
 
@@ -37,17 +37,39 @@ export function ActionForm({
   className?: string;
   buttonClass?: string;
   hidden?: Record<string, string>;
-  confirm?: string;
+  confirm?: string | ConfirmOptions;
   /** Création ou envoi : un renvoi après coupure ou un double toucher n'exécute l'action qu'une fois (`uneSeuleFois`). */
   uneFois?: boolean;
 }) {
-  const [s, a, p] = useActionState(sansCoupure(action, { uneFois }), IDLE);
+  // Accusé de réception pas encore affiché : si le formulaire disparaît avec sa ligne (« Annuler » une demande), le message
+  // partait avec lui et la personne ne savait pas si son geste avait compté.
+  // La page peut se mettre à jour juste avant ou juste après la réponse : les deux ordres sont couverts.
+  const unseen = useRef<string | null>(null);
+  const gone = useRef(false);
+  const [s, a, p] = useActionState(async (prev: FormState, f: FormData) => {
+    const r = await sansCoupure(action, { uneFois })(prev, f);
+    const done = r?.status === "success" ? r.message : null;
+    if (done && gone.current) showToast(done);
+    else unseen.current = done;
+    return r;
+  }, IDLE);
   const aSubmit = useKeptSubmit(s, a);
   const ref = useRef<HTMLFormElement>(null);
   const live = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (reset && s.status === "success") ref.current?.reset();
   }, [s, reset]);
+  useEffect(() => {
+    unseen.current = null;
+  }, [s]);
+  useEffect(() => {
+    gone.current = false;
+    return () => {
+      gone.current = true;
+      if (unseen.current) showToast(unseen.current);
+      unseen.current = null;
+    };
+  }, []);
   // Message hors de l'écran (formulaire en bas de page) : le même accusé de réception en bas de l'écran (UX-22).
   useEffect(() => {
     if (s.status === "success" && s.message && !inViewport(live.current)) showToast(s.message);

@@ -42,10 +42,14 @@ export function LeaveCount({ unit, department }: { unit: "ouvrables" | "ouvres";
     <div ref={ref} role="status">
       {ready && (
         <div className="rounded-xl bg-accent-soft px-3 py-2 text-sm text-fg" data-leave-count>
-          <p>
-            <strong>{leaveDaysText(leaveHalfDays(v, unit))}</strong>
-            {unit === "ouvrables" ? ", samedi compris, sans le dimanche." : ", sans le samedi ni le dimanche."}
-          </p>
+          {v.part !== "journee" && v.endDate !== v.startDate ? (
+            <p>Une demi-journée porte sur un seul jour : gardez la même date, ou choisissez « Toute la journée ».</p>
+          ) : (
+            <p>
+              <strong>{leaveDaysText(leaveHalfDays(v, unit))}</strong>
+              {unit === "ouvrables" ? ", samedi compris, sans le dimanche." : ", sans le samedi ni le dimanche."}
+            </p>
+          )}
           {holidays.length > 0 && (
             <p className="mt-1 text-xs text-muted">
               Dont {pluriel(holidays.length, "jour férié", "jours fériés")} ({holidays.map((h) => h.label).join(", ")})

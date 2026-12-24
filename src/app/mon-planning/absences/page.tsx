@@ -189,8 +189,13 @@ export default async function MyAbsences() {
                         action={cancelMyRequestAction}
                         hidden={{ id: r.id }}
                         submit="Annuler"
+                        confirm={{
+                          title: "Retirer cette demande ?",
+                          message: "Votre responsable ne la verra plus en attente.",
+                          confirmLabel: "Retirer la demande",
+                        }}
                         className="space-y-0"
-                        buttonClass="rounded-lg border border-border bg-surface px-2 py-0.5 text-xs font-semibold text-muted shadow-xs hover:border-border-strong hover:bg-surface-2 hover:text-fg"
+                        buttonClass="min-h-11 rounded-xl border border-border bg-surface px-3 text-xs font-semibold text-muted shadow-xs hover:border-border-strong hover:bg-surface-2 hover:text-fg"
                       />
                     )}
                   </span>
