@@ -12,6 +12,7 @@ import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, canAccessEstablishment, type AccessContext } from "@/lib/auth/permissions";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { logged } from "@/lib/fallback";
+import { unSeulGeste } from "@/lib/services/core/double-geste";
 import { writeAudit } from "@/lib/services/core/audit";
 import { SocialError, engagementConnection } from "@/lib/services/marketing/social";
 import {
@@ -213,6 +214,8 @@ export async function copyPostToEstablishments(
   while (at.getTime() < now.getTime() + 3_600_000) at = new Date(at.getTime() + day);
   const key = `copie:${p.id}`;
   return dbx.transaction(async (tx) => {
+    // Deux appuis en même temps : le second attend et voit les copies du premier (C04-087).
+    await unSeulGeste(tx, `recopie:${p.id}`);
     const done = await tx
       .select({ establishmentId: P.establishmentId })
       .from(P)

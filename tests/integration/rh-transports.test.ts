@@ -225,6 +225,27 @@ describe("Navigo et transports", () => {
     expect((await runTransportReminders(new Date("2027-01-20T09:00:00Z"), 10, db, { force: true })).sent).toBe(0);
   });
 
+  it("panne pendant la relance : signalée, refaite une heure après et pas à chaque minute, sans doublon (C12-035)", async () => {
+    const R = schema.employeeTransportRequests;
+    const sent = () => db.$count(R, eq(R.month, "2027-02"));
+    const at = (hhmm: string) => new Date(`2027-02-08T${hhmm}:00Z`);
+    await pool.query(
+      `CREATE FUNCTION panne_test() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'panne simulée'; END $$;
+       CREATE TRIGGER panne_test BEFORE INSERT ON employee_transport_requests FOR EACH ROW EXECUTE FUNCTION panne_test();`,
+    );
+    try {
+      await expect(runTransportReminders(at("09:00"), 10)).rejects.toThrow(/relances transport.*en échec/);
+    } finally {
+      await pool.query("DROP TRIGGER panne_test ON employee_transport_requests; DROP FUNCTION panne_test();");
+    }
+    expect(await sent()).toBe(0);
+    expect(await runTransportReminders(at("09:01"), 10)).toEqual({ sent: 0, establishments: 0 });
+    const r = await runTransportReminders(at("10:00"), 11);
+    expect(r.sent).toBeGreaterThan(0);
+    expect(await sent()).toBe(r.sent);
+    expect(await runTransportReminders(at("11:30"), 12)).toEqual({ sent: 0, establishments: 0 });
+  });
+
   it("le salarié retire son envoi non vérifié : la demande redevient ouverte, l'alerte du responsable tombe", async () => {
     const R = schema.employeeTransportRequests;
     const month = { coverStart: "2027-12-01", coverEnd: "2027-12-31" };

@@ -5,6 +5,17 @@ import { signHygieneRules } from "@/lib/services/haccp/haccp-personnel";
 import { punchPhone, punchPhoneOffline, punchQr } from "@/lib/services/team/clock";
 import { saveMySignature, signMyPeriod } from "@/lib/services/team/planning-signatures";
 import { refuseSignature, signDocument, signWithMySignature } from "@/lib/services/team/signatures";
+import {
+  cancelAbsenceRequest,
+  requestAbsence,
+  requestProfileCorrection,
+  updateMyContact,
+  uploadMyFile,
+} from "@/lib/services/team/employee-space";
+import { saveMyAvailability } from "@/lib/services/team/employee-file";
+import { cancelMyAdvance, requestAdvance } from "@/lib/services/team/payroll-deductions";
+import { declareNoPass, submitMyPass, withdrawMyPass } from "@/lib/services/team/transport";
+import { completeMyFile } from "@/lib/services/account/onboarding";
 
 // Audit 360° du 23/12/2026, chantier 13 (C13-042) : pendant une assistance, l'équipe ALTAIR agit sur le compte d'une
 // personne. Elle ne signe pas, ne pointe pas à sa place et ne reçoit pas ses alertes sur son propre téléphone.
@@ -27,6 +38,19 @@ const gestes: Record<string, (...a: never[]) => Promise<unknown>> = {
   punchPhoneOffline,
   savePushSubscription,
   saveNativePushSubscription,
+  // « Mon espace » : demandes et déclarations faites au nom de la personne (C13-050).
+  updateMyContact,
+  uploadMyFile,
+  requestAbsence,
+  requestProfileCorrection,
+  cancelAbsenceRequest,
+  saveMyAvailability,
+  requestAdvance,
+  cancelMyAdvance,
+  submitMyPass,
+  withdrawMyPass,
+  declareNoPass,
+  completeMyFile,
 };
 
 describe("assistance ALTAIR : gestes personnels", () => {

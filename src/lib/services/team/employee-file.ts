@@ -3,6 +3,7 @@
  * heures travaillées par mois, disponibilités, rectification d'un contrat, mutuelle, indemnités de transport, documents générés
  * rangés dans le dossier. Chaque fonction : permission, filtrage organization_id, contrôle d'établissement, audit des écritures.
  */
+import { assertNotAssistance } from "@/lib/services/core/assistance-guard";
 import { typedNumber } from "@/lib/format/nombre-saisi";
 import { and, asc, desc, eq, gte, isNull, lte, ne } from "drizzle-orm";
 import { z } from "zod";
@@ -335,6 +336,7 @@ export async function getMyAvailability(ctx: AccessContext, dbx: DB = defaultDb)
 
 /** A-15 (v0.559) : le salarié déclare lui-même ses disponibilités ; son responsable les voit sur la fiche et au planning. */
 export async function saveMyAvailability(ctx: AccessContext, days: z.input<typeof dayInput>[], dbx: DB = defaultDb) {
+  assertNotAssistance((m) => new EmployeeFileError(m));
   assertPermission(ctx, "self.view");
   const me = await myEmployee(ctx, dbx);
   if (!me || me.archivedAt) throw new EmployeeFileError("Votre compte n'est relié à aucune fiche salarié.");

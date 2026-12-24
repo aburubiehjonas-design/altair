@@ -246,7 +246,7 @@ export async function approvePostAction(_p: FormState, f: FormData): Promise<For
   return done(
     linked
       ? "Publication validée : elle partira à l'heure prévue."
-      : "Publication validée : elle partira dès qu'Instagram et Facebook seront reliés (Réglages › Connexions).",
+      : "Publication validée : reliez Instagram et Facebook (Réglages › Connexions) pour qu'elle parte. Plus de 24 h après l'heure prévue, elle ne part plus seule.",
   );
 }
 

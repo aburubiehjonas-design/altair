@@ -651,7 +651,7 @@ async function visitByToken(token: string, now: Date, dbx: DB) {
  * Réponse perdue (réseau coupé juste après l'écriture) : le technicien renvoie exactement la même signature dans le quart
  * d'heure. Elle est déjà enregistrée : il reçoit la confirmation, pas « lien plus valable », et rien n'est réécrit.
  */
-async function alreadySigned(token: string, name: string, png: Uint8Array, now: Date, dbx: DB) {
+async function alreadySigned(token: string, name: string, png: Uint8Array, now: Date, dbx: Pick<DB, "select">) {
   if (!/^[A-Za-z0-9_-]{20,64}$/.test(token)) return null;
   const [row] = await dbx
     .select({ v: V, est: schema.establishments.name })
@@ -745,7 +745,7 @@ export async function signVisit(
       .where(and(eq(V.id, row.v.id), isNull(V.signedAt)))
       .returning();
     if (!after) {
-      const deja = await alreadySigned(token, data.technicianName, png, now, dbx);
+      const deja = await alreadySigned(token, data.technicianName, png, now, tx);
       if (deja) return deja;
       throw new HaccpError("Ce passage vient d'être signé.");
     }

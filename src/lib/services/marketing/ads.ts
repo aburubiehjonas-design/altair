@@ -6,7 +6,7 @@
  * avec vérification de la marque) : affiché « Non relié », jamais simulé.
  */
 import { randomBytes } from "node:crypto";
-import { and, asc, eq, gte, isNotNull, lte } from "drizzle-orm";
+import { and, asc, eq, gte, isNotNull, lte, notInArray } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { open, seal } from "@/lib/auth/secret-box";
@@ -31,6 +31,7 @@ import {
   type MetaFlow,
 } from "@/lib/services/marketing/social";
 import { DomainError } from "@/lib/errors";
+import { todayParis } from "@/lib/web/scope";
 
 export const META_ADS_PROVIDER = "meta_ads";
 export const ADS_BACK = "/marketing-aujourdhui/publicite";
@@ -297,6 +298,23 @@ export async function syncAdSpend(today: string, now = new Date(), dbx: DB = def
     try {
       const days = await readMetaAdDays(open(c.secretEnc!), cfg.accountId, since, until, fetcher);
       await dbx.transaction(async (tx) => {
+        // Meta ne rend que les jours où une publicité a tourné : un jour gardé qu'il ne rend plus (autre compte choisi,
+        // dépense annulée) s'ajouterait à tort au total du mois.
+        await tx.delete(D).where(
+          and(
+            eq(D.organizationId, c.organizationId),
+            eq(D.establishmentId, c.establishmentId!),
+            eq(D.platform, "meta"),
+            gte(D.day, since),
+            lte(D.day, until),
+            days.length
+              ? notInArray(
+                  D.day,
+                  days.map((d) => d.day),
+                )
+              : undefined,
+          ),
+        );
         for (const d of days)
           await tx
             .insert(D)
@@ -379,9 +397,17 @@ export async function adsOverview(
       .orderBy(asc(D.day)),
   ]);
   const budgetOf = (p: string) => budgets.find((b) => b.platform === p)?.monthlyBudget ?? null;
-  const currencies = [...new Set(days.map((d) => d.currency))];
+  // Compte lu ce mois-ci sans aucun jour rendu : aucune publicité n'a tourné, la dépense est un vrai zéro.
+  const readEmpty =
+    !days.length &&
+    row?.status === "connected" &&
+    !!cfg.accountId &&
+    !row.lastError &&
+    !!row.lastSyncAt &&
+    todayParis(row.lastSyncAt) >= `${month}-01`;
+  const currencies = readEmpty ? [cfg.currency ?? "EUR"] : [...new Set(days.map((d) => d.currency))];
   const read = days.length > 0;
-  const spend = read ? Money.sum(days.map((d) => Money.of(d.spend))) : null;
+  const spend = read ? Money.sum(days.map((d) => Money.of(d.spend))) : readEmpty ? Money.zero() : null;
   const mb = budgetOf("meta");
   const comparable = spend !== null && mb !== null && currencies.length === 1 && currencies[0] === "EUR";
   const expires = cfg.tokenExpiresAt ? new Date(cfg.tokenExpiresAt) : null;
@@ -391,7 +417,11 @@ export async function adsOverview(
       accountName: cfg.accountName ?? null,
       accounts: !cfg.accountId ? (cfg.accounts ?? []).map((a) => ({ id: a.id, name: a.name })) : [],
       lastError: row?.lastError ?? null,
-      lastReadAt: read ? days.reduce((m, d) => (d.readAt > m ? d.readAt : m), days[0]!.readAt) : null,
+      lastReadAt: read
+        ? days.reduce((m, d) => (d.readAt > m ? d.readAt : m), days[0]!.readAt)
+        : readEmpty
+          ? row!.lastSyncAt
+          : null,
       tokenSoon: !!expires && expires.getTime() - now.getTime() < 7 * 86_400_000,
       spend,
       currency: currencies.length === 1 ? currencies[0]! : currencies.length ? "plusieurs" : null,

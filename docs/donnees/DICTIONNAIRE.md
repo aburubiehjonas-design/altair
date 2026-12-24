@@ -1148,7 +1148,7 @@ Demande d'absence faite par un salarié depuis son espace ; acceptée, elle pose
 | `id` | uuid | non | `gen_random_uuid()` |  |
 | `organization_id` | uuid | non |  |  |
 | `employee_id` | uuid | non |  |  |
-| `kind` | text | non |  |  |
+| `kind` | text | non |  | personnel |
 | `part` | text | non | `'journee'::text` |  |
 | `start_date` | date | non |  |  |
 | `end_date` | date | non |  |  |
@@ -1354,8 +1354,8 @@ Contrat de travail (et ses avenants : un avenant crée une nouvelle ligne liée 
 | `step` | text | oui |  |  |
 | `category` | text | non | `'employe'::text` |  |
 | `weekly_hours` | numeric(6,2) | oui |  |  |
-| `hourly_rate_gross` | numeric(12,4) | oui |  |  |
-| `monthly_gross` | numeric(19,4) | oui |  |  |
+| `hourly_rate_gross` | numeric(12,4) | oui |  | personnel |
+| `monthly_gross` | numeric(19,4) | oui |  | personnel |
 | `cdd_reason` | text | oui |  | personnel |
 | `replaced_person` | text | oui |  |  |
 | `meal_benefit` | text | oui |  |  |
@@ -1390,7 +1390,7 @@ Fichiers du salarié déposés par la direction (bulletins de paie, pièces, doc
 | `id` | uuid | non | `gen_random_uuid()` |  |
 | `organization_id` | uuid | non |  |  |
 | `employee_id` | uuid | non |  |  |
-| `category` | text | non |  |  |
+| `category` | text | non |  | personnel |
 | `title` | text | non |  |  |
 | `period` | text | oui |  |  |
 | `file_name` | text | non |  |  |
@@ -1421,10 +1421,10 @@ Mutuelle d'entreprise (v0.211) : adhésion ou dispense d'un salarié, rattachée
 | `organization_id` | uuid | non |  |  |
 | `employee_id` | uuid | non |  |  |
 | `contract_id` | uuid | oui |  |  |
-| `kind` | text | non |  |  |
+| `kind` | text | non |  | personnel |
 | `insurer` | text | oui |  |  |
-| `employer_share` | numeric(19,4) | oui |  |  |
-| `employee_share` | numeric(19,4) | oui |  |  |
+| `employer_share` | numeric(19,4) | oui |  | personnel |
+| `employee_share` | numeric(19,4) | oui |  | personnel |
 | `dispense_reason` | text | oui |  | personnel |
 | `start_date` | date | non |  |  |
 | `end_date` | date | oui |  |  |
@@ -1568,7 +1568,7 @@ Indemnités de transport mensuelles (v0.211) : abonnement transports publics, fo
 | `employee_id` | uuid | non |  |  |
 | `kind` | text | non |  |  |
 | `label` | text | oui |  |  |
-| `monthly_amount` | numeric(19,4) | non |  |  |
+| `monthly_amount` | numeric(19,4) | non |  | personnel |
 | `start_date` | date | non |  |  |
 | `end_date` | date | oui |  |  |
 | `created_by` | uuid | non |  |  |
@@ -1593,7 +1593,7 @@ Titres de transport public (audit RH du 20/12, Navigo et transports) : un abonne
 | `employee_id` | uuid | non |  |  |
 | `kind` | text | non |  |  |
 | `operator` | text | oui |  |  |
-| `amount` | numeric(19,4) | non |  |  |
+| `amount` | numeric(19,4) | non |  | personnel |
 | `cover_start` | date | non |  |  |
 | `cover_end` | date | non |  |  |
 | `employer_rate_pct` | numeric(5,2) | non | `'50'::numeric` |  |
@@ -1939,7 +1939,7 @@ Primes (v0.135, FIN-PAYROLL-014) : montant brut versé à un salarié à une dat
 | `employee_id` | uuid | non |  |  |
 | `date` | date | non |  |  |
 | `label` | text | non |  |  |
-| `amount_gross` | numeric(19,4) | non |  |  |
+| `amount_gross` | numeric(19,4) | non |  | personnel |
 | `created_by` | uuid | non |  |  |
 | `created_at` | timestamptz | non | `now()` |  |
 
@@ -1961,10 +1961,10 @@ Acomptes et saisies sur salaire (v0.267), repris dans l'export du mois pour la o
 | `organization_id` | uuid | non |  |  |
 | `establishment_id` | uuid | non |  |  |
 | `employee_id` | uuid | non |  |  |
-| `kind` | text | non |  |  |
+| `kind` | text | non |  | personnel |
 | `month_from` | text | non |  |  |
 | `month_to` | text | oui |  |  |
-| `amount` | numeric(19,4) | non |  |  |
+| `amount` | numeric(19,4) | non |  | personnel |
 | `status` | text | non | `'demande'::text` |  |
 | `creditor` | text | oui |  |  |
 | `note` | text | oui |  | personnel |
@@ -2084,7 +2084,7 @@ Journée non travaillée au planning : repos, congé, absence (une ligne par jou
 | `organization_id` | uuid | non |  |  |
 | `employee_id` | uuid | non |  |  |
 | `date` | date | non |  |  |
-| `kind` | text | non |  |  |
+| `kind` | text | non |  | personnel |
 | `part` | text | non | `'journee'::text` |  |
 | `note` | text | oui |  | personnel |
 | `created_by` | uuid | non |  |  |
@@ -7714,7 +7714,7 @@ Carte de fidélité d'un client pour un établissement (v0.571) : tampons = visi
 | `organization_id` | uuid | non |  |  |
 | `establishment_id` | uuid | non |  |  |
 | `customer_id` | uuid | non |  |  |
-| `code` | text | non |  |  |
+| `code` | text | non |  | personnel |
 | `source` | text | non |  |  |
 | `last_stamp_at` | timestamptz | oui |  |  |
 | `apple_wallet_at` | timestamptz | oui |  |  |
