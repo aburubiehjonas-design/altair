@@ -24,6 +24,8 @@ export interface PushPayload {
   /** Sujet : regroupe les notifications sur iPhone. */
   category?: string;
   level?: PushLevel;
+  /** Ligne de la cloche : marquée comme lue quand la personne touche l'alerte. */
+  notice?: string;
 }
 export type PushOutcome = { ok: true } | { ok: false; gone: boolean; error: string };
 

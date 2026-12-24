@@ -533,6 +533,25 @@ export interface ReplyDraft {
   method: "modele";
 }
 
+/** Modèle sans la phrase qui attend un mot-clé ; tel quel s'il ne resterait rien. */
+export function withoutKeywordSentence(template: string): string {
+  if (!template.includes("{motcle}")) return template;
+  const kept = template
+    .split("\n")
+    .map((l) =>
+      l.includes("{motcle}")
+        ? (l.match(/[^.!?…]+(?:[.!?…]+|$)\s*/g) ?? [l])
+            .filter((p) => !p.includes("{motcle}"))
+            .join("")
+            .trimEnd()
+        : l,
+    )
+    .join("\n")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+  return /\p{L}/u.test(kept.replace(/\{[^}]*\}/g, "")) ? kept : template;
+}
+
 /**
  * Brouillon de réponse, entièrement déterministe (modèles, sans IA) : salutation selon le ton et la langue, corps selon
  * l'action de la règle (ou modèle personnalisé), signature. `blocked` liste les mots interdits trouvés : le brouillon ne se copie
@@ -568,7 +587,8 @@ export function buildReplyDraft(
     const themePhrase =
       lang === "en" ? (en.length ? joinEn(en) : "your visit") : fr.length ? joinFr(fr) : "votre visite";
     const article = /^les?\s+\S/i.test(o.establishment.trim());
-    body = personalize(o.template, first)
+    // Sans mot-clé pour cette note, la phrase qui l'attend s'en va : « Venez pour {motcle} ! » donnait « Venez pour ! ».
+    body = personalize(kw ? o.template : withoutKeywordSentence(o.template), first)
       .replace(/(^|\s)à \{etablissement\}/g, (_, avant: string) => `${avant}${aLieu(o.establishment)}`)
       // « au {etablissement} », « de {etablissement} » : jamais « au Le Bistrot » ni « de Le Bistrot ».
       .replace(/(^|\s)(?:au|aux) \{etablissement\}/g, (m, avant: string) =>

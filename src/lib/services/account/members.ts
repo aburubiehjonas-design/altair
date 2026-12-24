@@ -159,7 +159,7 @@ const noticeDirectionAccess = (tx: Parameters<typeof noticeOwners>[0], ctx: Acce
   noticeOwners(tx, ctx.organizationId, {
     kind: "acces_direction",
     title: `Accès de direction donné à ${name}`,
-    body: "Cette personne a maintenant des droits étendus sur votre compte. Si ce n'était pas voulu, retirez cet accès dans Administration › Membres et changez votre mot de passe.",
+    body: "Cette personne a maintenant des droits étendus sur votre compte. Si ce n'était pas voulu, retirez cet accès dans Réglages › Équipe et accès, puis changez votre mot de passe.",
     href: "/administration/membres",
   });
 

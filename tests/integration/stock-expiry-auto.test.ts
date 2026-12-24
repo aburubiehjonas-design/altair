@@ -7,7 +7,7 @@ import { createInvoice, createSupplier } from "@/lib/services/purchasing/purchas
 import { createInventory, listItems, saveInventoryCounts, validateInventory } from "@/lib/services/purchasing/stock";
 import { cancelLoss, recordLoss } from "@/lib/services/purchasing/products";
 import { addExpiryLot } from "@/lib/services/haccp/stock-expiry";
-import { lotsSettledByLoss } from "@/lib/services/haccp/stock-expiry-auto";
+import { lossCloseReasons, lotsSettledByLoss } from "@/lib/services/haccp/stock-expiry-auto";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 // Données fictives uniquement.
@@ -71,6 +71,16 @@ describe("Perte « péremption » : clôture automatique des lots périmés", ()
     ]);
     expect(lotsSettledByLoss(lots, new D("50"), "2026-11-21")).toHaveLength(2);
     expect(lotsSettledByLoss(lots, new D("5"), "2026-11-09")).toEqual([]);
+  });
+
+  it("CA01-08 : un lot jeté en partie dit combien, et demande de vérifier le reste", () => {
+    const why = (kg: string) =>
+      lossCloseReasons([{ quantity: "2.000" }, { quantity: "3.000" }], new D(kg), "kg").map((x) => x.why);
+    expect(why("5")).toEqual(["jeté, perte déclarée", "jeté, perte déclarée"]);
+    expect(why("2.5")).toEqual([
+      "jeté, perte déclarée",
+      "jeté 0,5 kg sur 3 kg reçus, perte déclarée ; vérifier qu'il n'en reste pas",
+    ]);
   });
 
   it("la perte clôt les lots qu'elle solde ; son annulation les rouvre ; un autre motif ne clôt rien", async () => {

@@ -40,6 +40,8 @@ import {
   startProductTemperature,
 } from "@/lib/services/haccp/haccp-trace";
 import { cancelLabVisit, recordLabVisit, setLabResult } from "@/lib/services/haccp/lab-sampling";
+import { addDays } from "@/lib/team/planning";
+import { todayParis } from "@/lib/web/scope";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 let A: Awaited<ReturnType<typeof makeTenant>>;
@@ -324,7 +326,10 @@ describe("C01-004 : réception corrigée", () => {
       .insert(schema.purchaseItems)
       .values({ organizationId: A.ctx.organizationId, name: "Yaourt", unit: "pièce", category: "food" } as never)
       .returning();
-    const line = { itemId: item!.id, label: "Yaourt", category: "laitier" as const, quantity: "10", dlc: "2027-01-10" };
+    // Dates limites à venir quel que soit le jour où le test tourne (CA02-15).
+    const dlc = addDays(todayParis(), 17),
+      dlcFixed = addDays(todayParis(), 27);
+    const line = { itemId: item!.id, label: "Yaourt", category: "laitier" as const, quantity: "10", dlc };
     const base = { establishmentId: est, supplierName: "Crémier", decision: "accepte" as const };
     const nc = {
       decision: "accepte_reserve" as const,
@@ -361,9 +366,9 @@ describe("C01-004 : réception corrigée", () => {
     const d = await createReceptionControl(A.ctx, {
       ...base,
       ...fix(s1.id),
-      lines: [{ ...line, dlc: "2027-01-20", temperature: "4" }],
+      lines: [{ ...line, dlc: dlcFixed, temperature: "4" }],
     });
-    expect((await openLots()).map((l) => l.expiresOn)).toEqual(["2027-01-20"]);
+    expect((await openLots()).map((l) => l.expiresOn)).toEqual([dlcFixed]);
     expect(await openOf("reception")).toHaveLength(0);
     // De nouveau non conforme : un nouvel écart suivi, puis tout est clos à l'annulation.
     const e = await createReceptionControl(A.ctx, {

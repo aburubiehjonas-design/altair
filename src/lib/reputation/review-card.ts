@@ -286,7 +286,11 @@ export function layoutCard(
     let size = Math.min(W, H) * 0.062;
     const labelW = () => Math.max(...lines.map((l) => textWidth(l.label, size, SANS))) + size;
     const rows = () => lines.map((l) => ({ ...l, wrapped: wrapValue(l.value, size, W - 2 * m - labelW()) }));
-    while (size > 1.6 && rows().reduce((n, r) => n + r.wrapped.length, 0) * size * 1.45 > bottom - top) size -= 0.1;
+    // Une adresse de site d'un seul tenant ne se coupe pas : elle sortait de la carte. La taille baisse aussi pour elle.
+    const tooWide = () =>
+      rows().some((r) => r.wrapped.some((l) => textWidth(l, size, SANS) > W - 2 * m - labelW() + 0.01));
+    while (size > 1.6 && (rows().reduce((n, r) => n + r.wrapped.length, 0) * size * 1.45 > bottom - top || tooWide()))
+      size -= 0.1;
     let y = top + size;
     const lw = labelW();
     for (const r of rows()) {
@@ -469,8 +473,23 @@ export function layoutCard(
   return ops;
 }
 
+function cutWord(word: string, size: number, maxW: number): string[] {
+  const out: string[] = [];
+  let cur = "";
+  for (const ch of word) {
+    if (cur && textWidth(cur + ch, size, SANS) > maxW) {
+      out.push(cur);
+      cur = ch;
+    } else cur += ch;
+  }
+  return cur ? [...out, cur] : out;
+}
 function wrapValue(text: string, size: number, maxW: number): string[] {
-  const words = text.split(/\s+/).filter(Boolean);
+  // À la plus petite taille lisible, un mot encore plus large que la place se coupe (adresse de site très longue).
+  const words = text
+    .split(/\s+/)
+    .filter(Boolean)
+    .flatMap((w) => (size <= 1.7 ? cutWord(w, size, maxW) : [w]));
   const out: string[] = [];
   let cur = "";
   for (const w of words) {
@@ -533,6 +552,7 @@ export const COLOR_WORDS: [string, string][] = [
   ["jaune", "#f2c94c"],
   ["vert", "#2e7d4f"],
   ["violet", "#5b2a86"],
+  ["violette", "#5b2a86"],
   ["marron", "#6b4226"],
   ["bleu", "#1f5fa8"],
   ["turquoise", "#1aa3a3"],
@@ -541,13 +561,14 @@ export const COLOR_WORDS: [string, string][] = [
 function findColor(n: string): string | null {
   const h = n.match(/#([0-9a-f]{6})\b/);
   if (h) return `#${h[1]}`;
-  for (const [w, c] of COLOR_WORDS) if (new RegExp(`(^|[^a-z])${w}([^a-z]|$)`).test(n)) return c;
+  // Accords compris : « étoiles vertes », « lettres bleues », « carte grise ».
+  for (const [w, c] of COLOR_WORDS) if (new RegExp(`(^|[^a-z])${w}(?:e|s|es)?([^a-z]|$)`).test(n)) return c;
   return null;
 }
 
 const FONT_WORDS: [RegExp, PosterFont][] = [
+  [/moderne|simple|sobre|sans[ -]serif/, "moderne"],
   [/elegant|chic|raffine|classe|serif/, "elegante"],
-  [/moderne|simple|sobre/, "moderne"],
   [/classique|times/, "classique"],
   [/geometr|montserrat/, "geometrique"],
   [/condens|oswald/, "condensee"],
@@ -627,8 +648,8 @@ export function applyCardMessage(card: ReviewCard, message: string, d: CardDefau
   if (whole) return { card: c, replies: [whole], understood: true };
 
   const clauses = raw
-    // « 8,5 x 5,5 cm » : la virgule d'un nombre ne sépare pas deux consignes.
-    .split(/\s+et\s+|\s*(?:[;\n]|,(?!\d))\s*|\s+puis\s+/i)
+    // « 8,5 x 5,5 cm » : la virgule d'un nombre ne sépare pas deux consignes. « Texte blanc sur fond noir » en fait deux.
+    .split(/\s+et\s+|\s*(?:[;\n]|,(?!\d))\s*|\s+puis\s+|\s+sur\s+(?:un\s+)?(?=fond\b)/i)
     .map((s) => s.trim())
     .filter(Boolean);
   for (const clause of clauses) {

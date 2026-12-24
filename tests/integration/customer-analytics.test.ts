@@ -70,6 +70,45 @@ describe("analyse de la clientèle (service)", () => {
     expect(a.figures.value).toBeUndefined();
   });
 
+  it("couverts identifiés : les mêmes jours des deux côtés (C19-150)", async () => {
+    const [batch] = await db
+      .insert(schema.salesImportBatches)
+      .values({
+        organizationId: A.ctx.organizationId,
+        establishmentId: est,
+        source: "csv",
+        fileName: "caisse.csv",
+        fileSha256: "analyse",
+        rowCount: 1,
+        totalHt: "0",
+        totalTtc: "0",
+        periodFrom: "2026-11-01",
+        periodTo: "2026-11-01",
+        status: "completed",
+        importedBy: A.ctx.userId,
+      })
+      .returning({ id: schema.salesImportBatches.id });
+    await db.insert(schema.salesEntries).values({
+      organizationId: A.ctx.organizationId,
+      establishmentId: est,
+      batchId: batch!.id,
+      businessDate: "2026-11-01",
+      ticketRef: "T1",
+      formatVersion: 2,
+      product: "Menu",
+      quantity: "1",
+      amountHt: "200.00",
+      vatRate: "0.1000",
+      vatAmount: "20.00",
+      amountTtc: "220.00",
+      covers: 10,
+      rowHash: "analyse-1",
+    });
+    // Caisse reliée le 1er novembre : 2 couverts identifiés sur 10 ce jour-là, et non 12 couverts d'une année sur 10.
+    const a = await customerAnalysis(A.ctx, "all", TODAY);
+    expect(a.figures.identified!.value).toBe("20.0");
+  });
+
   it("droits et isolement", async () => {
     await expect(customerAnalysis({ ...A.ctx, role: "viewer" }, "all", TODAY)).rejects.toThrow(PermissionDeniedError);
     const b = await customerAnalysis(B.ctx, "all", TODAY);
