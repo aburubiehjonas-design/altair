@@ -541,7 +541,7 @@ export async function updateEmployee(ctx: AccessContext, id: string, input: Empl
     const access =
       data.establishmentId === before.establishmentId
         ? null
-        : await moveEmployee(tx, ctx, before, data.establishmentId, todayParis());
+        : await moveEmployee(tx, ctx, before, data.establishmentId, todayParis(), (m) => new TeamError(m));
     const [row] = await tx
       .update(schema.employees)
       .set({
