@@ -14,6 +14,7 @@ import { ensureSchoolCalendar } from "@/lib/services/steering/public-data";
 import { dailyActuals, revenueForecast } from "@/lib/services/finance/forecast";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { writeAudit } from "@/lib/services/core/audit";
+import { dejaSaisi } from "@/lib/services/core/double-geste";
 import { DomainError } from "@/lib/errors";
 
 export class ForecastEventError extends DomainError {}
@@ -98,10 +99,10 @@ export async function createForecastEvent(ctx: AccessContext, input: EventInput,
   if (v.establishmentId) await requireEstablishment(ctx, v.establishmentId, dbx);
   else if (ctx.establishmentIds !== null) throw new ForecastEventError("Choisissez l'établissement concerné.");
   return dbx.transaction(async (tx) => {
-    const [r] = await tx
-      .insert(E)
-      .values({ organizationId: ctx.organizationId, ...v, createdBy: ctx.userId })
-      .returning();
+    const saisie = { organizationId: ctx.organizationId, ...v, createdBy: ctx.userId };
+    const deja = await dejaSaisi(tx, E, `prevision:${ctx.organizationId}`, saisie);
+    if (deja) return deja;
+    const [r] = await tx.insert(E).values(saisie).returning();
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
       userId: ctx.userId,

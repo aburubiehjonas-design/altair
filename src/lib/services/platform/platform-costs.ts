@@ -14,6 +14,7 @@ import type { Money } from "@/lib/finance/money";
 import { PURGED_SIGNUP_NAME } from "@/lib/platform/client-filters";
 import { COST_CATEGORY_CODES, activeInMonth, costPerRestaurant, monthTotal, monthlyCost } from "@/lib/platform/costs";
 import { writeAudit } from "@/lib/services/core/audit";
+import { dejaSaisi } from "@/lib/services/core/double-geste";
 import { NOT_ACTIVITY, addMonths } from "@/lib/services/platform/data-room";
 import { PlatformActionError, assertPlatformAdmin } from "@/lib/services/platform/platform";
 import { todayParis } from "@/lib/web/scope";
@@ -139,10 +140,10 @@ export async function addPlatformCost(
     throw new PlatformActionError("Montant invalide : entre 0 et 9 999 999 €.");
   return withoutTenant(() =>
     dbx.transaction(async (tx) => {
-      const [row] = await tx
-        .insert(C)
-        .values({ ...p.data, amount, createdBy: adminUserId })
-        .returning({ id: C.id });
+      const saisie = { ...p.data, amount, createdBy: adminUserId };
+      const deja = await dejaSaisi(tx, C, "cout-altair", saisie);
+      if (deja) return { id: deja.id };
+      const [row] = await tx.insert(C).values(saisie).returning({ id: C.id });
       await writeAudit(tx, {
         organizationId: null,
         userId: adminUserId,
