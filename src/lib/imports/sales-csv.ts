@@ -16,7 +16,7 @@
  *   mode_paiement   optionnelle  ex. CB, Espèces
  */
 import { euroCents } from "@/lib/format/nombre-saisi";
-import Papa from "papaparse";
+import { parseCsvRecords } from "@/lib/imports/csv-records";
 import { createHash } from "node:crypto";
 import { D, Money, fromTTC, parseVatRate, FinancialInputError } from "@/lib/finance";
 
@@ -184,12 +184,11 @@ export function parseSalesCsv(content: string, opts: { today?: string } = {}): P
     errors.push({ line: 0, message: "Fichier trop volumineux (5 Mo maximum)." });
     return empty;
   }
-  const parsed = Papa.parse<Record<string, string>>(text, {
-    header: true,
-    skipEmptyLines: "greedy",
+  const parsed = parseCsvRecords(text, errors, {
     delimitersToGuess: [";", ",", "\t"],
     transformHeader: (h) => HEADER_ALIASES[normalizeHeader(h)] ?? `__unknown__${normalizeHeader(h)}`,
   });
+  if (!parsed) return empty;
   const delimiter = parsed.meta.delimiter || ";";
   for (const e of parsed.errors) errors.push({ line: (e.row ?? 0) + 2, message: `Structure CSV : ${e.message}` });
 

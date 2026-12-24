@@ -2,7 +2,7 @@
 import { NumberFault, numberFault } from "@/components/purchasing/number-fault";
 import { unitCount } from "@/lib/format/quantite";
 import { trouve } from "@/lib/format/sans-accent";
-import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { useChanged } from "@/lib/react/use-changed";
 import { readStored, useStored, writeStored } from "@/lib/react/use-stored";
 import { Search } from "lucide-react";
@@ -10,6 +10,8 @@ import { saveCountsAction, type StockState } from "../../actions";
 import { OfflineNotice, useOfflineQueue } from "@/components/purchasing/offline-queue";
 import { Alert, Button } from "@/components/ui/primitives";
 import { Stepper } from "@/components/ui/stepper";
+import { confirmSubmit } from "@/components/ui/confirm-dialog";
+import { countReview } from "@/lib/stock/count-review";
 import { cn } from "@/components/ui/cn";
 import { D, Money, formatEUR } from "@/lib/finance";
 import { INVENTORY_GROUPS } from "@/lib/stock/inventory-groups";
@@ -227,9 +229,16 @@ export function CountForm({
       data-brouillon
       action={a}
       onSubmit={(e) => {
-        markSent();
-        if (offline.keepIfOffline(e)) return;
-        aSubmit(e);
+        const send = (ev: FormEvent<HTMLFormElement>) => {
+          markSent();
+          if (offline.keepIfOffline(ev)) return;
+          aSubmit(ev);
+        };
+        const by = (e.nativeEvent as SubmitEvent).submitter as HTMLButtonElement | null;
+        if (by?.value !== "validate") return send(e);
+        // Valider ne se défait pas, et le bouton est sous le pouce à côté d'« Enregistrer » : on relit d'abord.
+        const message = countReview(rows.map((r) => ({ ...r, total: totalOf(r) })));
+        confirmSubmit(e, { message, confirmLabel: "Valider l'inventaire", danger: false }, send);
       }}
       className="space-y-4"
     >

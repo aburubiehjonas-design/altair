@@ -29,7 +29,13 @@ import {
   type TodoModule,
   type TodoTask,
 } from "@/lib/home/todo";
-import { fromMarketingWaiting, fromThermometers } from "@/lib/home/todo-waiting";
+import {
+  fromMarketingWaiting,
+  fromMySignatures,
+  fromPriceLists,
+  fromRecurringDrafts,
+  fromThermometers,
+} from "@/lib/home/todo-waiting";
 import { listEstablishments } from "@/lib/services/account/structure";
 import { rhWatch } from "@/lib/services/team/rh-overview";
 import { monthAlreadySent } from "@/lib/services/finance/month-close";
@@ -53,6 +59,10 @@ import { listReviews } from "@/lib/services/marketing/reputation";
 import { brokenPublishedReplies } from "@/lib/services/marketing/review-autopublish";
 import { failedPosts, failedPostsAlert, postsToApprove } from "@/lib/services/marketing/social-suivi";
 import { listGroupBookings } from "@/lib/services/marketing/group-bookings";
+import { listXhsPosts } from "@/lib/services/marketing/xiaohongshu";
+import { recurringDrafts } from "@/lib/services/purchasing/order-templates";
+import { receivedPriceLists } from "@/lib/services/purchasing/price-list-inbox";
+import { mySignatures } from "@/lib/services/team/signatures";
 import { listThermometers } from "@/lib/services/haccp/haccp-thermometers";
 
 /**
@@ -418,6 +428,26 @@ export async function homeTodo(
     );
   }
 
+  if (packs.includes("achats") && can("purchases.view") && can("purchases.manage") && can("stock.manage"))
+    jobs.push(
+      safe("achats", "recurrentes", async () =>
+        fromRecurringDrafts(
+          (await recurringDrafts(ctx, ids, today)).map((d) => ({ ...d, place: whereId(d.establishmentId) })),
+          today,
+        ),
+      ),
+    );
+  if (packs.includes("achats") && can("stock.view") && can("stock.manage"))
+    jobs.push(safe("achats", "mercuriales", async () => fromPriceLists(await receivedPriceLists(ctx))));
+
+  // Pour la personne elle-même : un gérant salarié a aussi son contrat ou son avenant à signer.
+  if (packs.includes("rh") && can("self.view"))
+    jobs.push(
+      safe("rh", "a-signer", async () =>
+        fromMySignatures((await mySignatures(ctx)).filter((r) => r.status === "en_attente" && r.expiresAt > now)),
+      ),
+    );
+
   // Marketing : la cloche et la page « Aujourd'hui » du module le disaient, l'accueil non.
   const publish = can("marketing.view") && can("marketing.manage"),
     reply = can("reviews.view") && can("reviews.manage"),
@@ -426,11 +456,12 @@ export async function homeTodo(
     for (const e of ests)
       jobs.push(
         safe("marketing", "en-attente", async () => {
-          const [failed, toApprove, broken, club] = await Promise.all([
+          const [failed, toApprove, broken, club, xhs] = await Promise.all([
             publish ? failedPosts(ctx, e.id, now) : [],
             publish ? postsToApprove(ctx, e.id, now) : [],
             reply ? brokenPublishedReplies(ctx, e.id) : [],
             groups ? listGroupBookings(ctx, e.id, today) : null,
+            publish ? listXhsPosts(ctx, e.id, now) : null,
           ]);
           const alert = failedPostsAlert(failed, e.id);
           return fromMarketingWaiting(
@@ -439,6 +470,7 @@ export async function homeTodo(
               toApprove,
               broken: broken.length,
               groups: club?.stats.toValidate ?? 0,
+              xhs: xhs?.waiting.filter((p) => p.status === "a_valider" && p.scheduledAt >= now).length ?? 0,
             },
             { id: e.id, name: where(e.name) },
           );

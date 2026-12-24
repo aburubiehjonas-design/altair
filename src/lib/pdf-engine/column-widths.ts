@@ -3,7 +3,8 @@
  * tient pas devient « ### », et un texte est coupé par la cellule voisine : illisible, et sans recours dans un PDF.
  * Élargit seulement les colonnes concernées. Règle pure.
  */
-import { strFromU8, strToU8, unzipSync, zipSync } from "fflate";
+import { strFromU8, strToU8, zipSync } from "fflate";
+import { openZip } from "@/lib/files/unzip";
 import { balises, balisesSeules, contenuDe } from "@/lib/files/balises";
 import { MAX_COLUMNS, MAX_UNZIPPED, attr, columnNumber, plain, relsOf } from "./sheet-fit";
 
@@ -118,7 +119,7 @@ export function widenColumns(book: Uint8Array, numberChars: number): Uint8Array 
   let size = 0;
   let files: Record<string, Uint8Array>;
   try {
-    files = unzipSync(book, { filter: (f) => (size += f.originalSize) <= MAX_UNZIPPED });
+    files = openZip(book, { filter: (f) => (size += f.originalSize) <= MAX_UNZIPPED });
   } catch {
     return null;
   }

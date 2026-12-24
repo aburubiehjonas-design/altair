@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { fromOpenGaps } from "@/lib/home/todo";
-import { fromMarketingWaiting, fromThermometers } from "@/lib/home/todo-waiting";
+import {
+  fromMarketingWaiting,
+  fromMySignatures,
+  fromPriceLists,
+  fromRecurringDrafts,
+  fromThermometers,
+} from "@/lib/home/todo-waiting";
 
 const now = new Date("2026-12-24T10:00:00Z");
 const old = new Date("2026-11-01T10:00:00Z");
@@ -34,6 +40,7 @@ describe("accueil « À faire » : ce que les modules annonçaient déjà (tour 
         toApprove: [{ id: "p1" }, { id: "p2" }],
         groups: 1,
         broken: 2,
+        xhs: 1,
       },
       { id: "e1", name: "Café fictif" },
     );
@@ -42,9 +49,48 @@ describe("accueil « À faire » : ce que les modules annonçaient déjà (tour 
       ["2 réponses publiées à corriger", "semaine", "/reputation/reponses?e=e1"],
       ["Publication en échec", "semaine", "/reseaux-sociaux/p9"],
       ["2 publications à valider", "semaine", "/reseaux-sociaux/p1"],
+      ["Publication Xiaohongshu à valider", "semaine", "/xiaohongshu?e=e1"],
     ]);
     expect(r[0]).toMatchObject({ detail: "à confirmer sur le site du Club · Café fictif", place: "Café fictif" });
-    expect(fromMarketingWaiting({ failed: null, toApprove: [], groups: 0, broken: 0 }, place)).toEqual([]);
+    expect(fromMarketingWaiting({ failed: null, toApprove: [], groups: 0, broken: 0, xhs: 0 }, place)).toEqual([]);
+  });
+
+  it("commande récurrente préparée : urgente si la livraison est pour demain, sinon cette semaine", () => {
+    const d = (id: string, expectedDate: string) => ({ id, supplier: "Crèmerie fictive", expectedDate, place: null });
+    const r = fromRecurringDrafts([d("a", "2026-12-31"), d("b", "2027-01-01"), d("c", "2027-01-04")], "2026-12-31");
+    expect(r.map((x) => [x.level, x.detail])).toEqual([
+      ["urgent", "préparée, pas encore commandée · livraison aujourd'hui"],
+      ["urgent", "préparée, pas encore commandée · livraison demain"],
+      ["semaine", "préparée, pas encore commandée · livraison le 04/01/2027"],
+    ]);
+    expect(r[0]).toMatchObject({
+      title: "Commande récurrente à envoyer : Crèmerie fictive",
+      href: "/achats/commandes/a",
+    });
+  });
+
+  it("mercuriales : seulement celles qui ont des prix en attente et pas encore revues", () => {
+    const m = (id: string, n: number, reviewedAt: Date | null = null) => ({
+      id,
+      supplierName: "Primeur fictif",
+      pending: Array.from({ length: n }, () => ({})),
+      reviewedAt,
+    });
+    expect(fromPriceLists([m("vide", 0), m("revue", 4, now)])).toEqual([]);
+    expect(fromPriceLists([m("vide", 0), m("r1", 2), m("revue", 4, now)])).toMatchObject([
+      {
+        title: "Mercuriale reçue à vérifier",
+        detail: "Primeur fictif · 2 lignes en attente",
+        href: "/achats/mercuriales/recues#r-r1",
+      },
+    ]);
+  });
+
+  it("document à signer par la personne elle-même", () => {
+    expect(fromMySignatures([])).toEqual([]);
+    expect(fromMySignatures([{ title: "Avenant" }])).toMatchObject([
+      { title: "Document à signer pour vous", detail: "Avenant", href: "/mon-planning/documents" },
+    ]);
   });
 
   it("produit rappelé : le responsable sait que l'équipe a déjà répondu", () => {

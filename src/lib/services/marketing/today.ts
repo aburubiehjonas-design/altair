@@ -6,7 +6,7 @@
  * (« Donnée manquante » à l'écran), jamais 0 inventé.
  */
 import { adsOverview } from "@/lib/services/marketing/ads";
-import { and, desc, eq, gt, gte, isNull, lte, sql } from "drizzle-orm";
+import { and, desc, eq, gt, gte, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { requireEstablishment } from "@/lib/services/core/scope";
@@ -21,12 +21,12 @@ import {
   orgConnection,
 } from "@/lib/services/marketing/google-connection";
 import { brokenPublishedReplies } from "@/lib/services/marketing/review-autopublish";
+import { needsPerson } from "@/lib/services/marketing/reputation";
 import { listGroupBookings } from "@/lib/services/marketing/group-bookings";
 import { getMetaStatus, listPosts, pendingApprovalCount } from "@/lib/services/marketing/social";
 import { LATE_APPROVAL_DAYS, failedPosts, failedPostsAlert } from "@/lib/services/marketing/social-suivi";
 
-const V = schema.reviews,
-  P = schema.reviewPublications;
+const V = schema.reviews;
 
 export interface TodayAlert {
   tone: "danger" | "warning";
@@ -64,35 +64,16 @@ export async function marketingToday(
       .select({ n: sql<number>`count(*)::int` })
       .from(V)
       .where(and(scope, gte(V.reviewedOn, addDaysIso(today, -6))));
-    // À relire : réponses retenues (1-2 ★, sensibles, autre langue, mot interdit), puis avis 1-2 ★ récents sans réponse ni réponse prévue.
-    const [held] = await dbx
-      .select({ n: sql<number>`count(*)::int` })
-      .from(P)
-      .where(and(eq(P.organizationId, ctx.organizationId), eq(P.establishmentId, est.id), eq(P.status, "blocked")));
-    const [lowOpen] = await dbx
+    // Même condition pour le nombre, la liste et la page Avis (« À relire ») : ils ne peuvent pas se contredire.
+    const toRead = and(scope, needsPerson(today, now));
+    const [toReviewCount] = await dbx
       .select({ n: sql<number>`count(*)::int` })
       .from(V)
-      .leftJoin(P, eq(P.reviewId, V.id))
-      .where(
-        and(
-          scope,
-          lte(V.rating, 2),
-          isNull(V.replyText),
-          gte(V.reviewedOn, addDaysIso(today, -30)),
-          sql`(${P.id} IS NULL OR ${P.status} IN ('cancelled', 'skipped'))`,
-        ),
-      );
+      .where(toRead);
     const toReview = await dbx
       .select({ id: V.id, rating: V.rating, author: V.author, text: V.text, reviewedOn: V.reviewedOn })
       .from(V)
-      .leftJoin(P, eq(P.reviewId, V.id))
-      .where(
-        and(
-          scope,
-          isNull(V.replyText),
-          sql`(${P.status} = 'blocked' OR (${V.rating} <= 2 AND ${V.reviewedOn} >= ${addDaysIso(today, -30)} AND (${P.id} IS NULL OR ${P.status} IN ('cancelled', 'skipped'))))`,
-        ),
-      )
+      .where(toRead)
       .orderBy(V.rating, desc(V.reviewedOn))
       .limit(3);
     const broken = await brokenPublishedReplies(ctx, est.id, dbx);
@@ -102,7 +83,7 @@ export async function marketingToday(
       .from(V)
       .where(and(scope, gte(V.reviewedOn, `${addDaysIso(today, -200).slice(0, 7)}-01`)))
       .groupBy(sql`1`);
-    return { all, last90, week, held, lowOpen, toReview, broken, months };
+    return { all, last90, week, toReviewCount, toReview, broken, months };
   };
   const rv = reviewsOk ? await reviewPart() : null;
 
@@ -222,7 +203,7 @@ export async function marketingToday(
     rating: rv?.all?.n ? { average: rv.all.avg, count: rv.all.n } : null,
     rating90: rv?.last90?.n ? { average: rv.last90.avg, count: rv.last90.n } : null,
     newThisWeek: rv ? (rv.week?.n ?? 0) : null,
-    toReviewCount: rv ? (rv.held?.n ?? 0) + (rv.lowOpen?.n ?? 0) : 0,
+    toReviewCount: rv ? (rv.toReviewCount?.n ?? 0) : 0,
     toReview: rv?.toReview ?? [],
     broken: rv?.broken.length ?? 0,
     trend,
