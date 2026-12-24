@@ -5,6 +5,7 @@ import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 import { FAMILIES, pieceByCode, progressOf } from "@/lib/administratif/catalogue";
 import { adminBoard, toHandle, type AdminDoc, type PieceView } from "@/lib/services/administratif/administratif-board";
+import { documentsContaining } from "@/lib/services/administratif/administratif-contenu";
 import { documentExtras, type DocumentExtra } from "@/lib/services/administratif/administratif-documents";
 import { listDocuments } from "@/lib/services/finance/business-docs";
 import { plain } from "@/lib/administratif/read-document";
@@ -378,10 +379,20 @@ export default async function DocumentsPage({
       ? (await listDocuments(s.ctx, { selection: est.id, archived: true }, todayParis())).rows
       : [];
   const archived = wanted && !target ? archives.filter((d) => d.id === wanted) : [];
-  const found = all.filter((x) =>
-    matches(x.label, x.hint, ...x.docs.flatMap((d) => [d.title, d.fileName, d.party, d.reference])),
+  const inside = words.length ? await documentsContaining(s.ctx, est.id, words) : new Set<string>();
+  const found = all.filter(
+    (x) =>
+      matches(x.label, x.hint, ...x.docs.flatMap((d) => [d.title, d.fileName, d.party, d.reference])) ||
+      x.docs.some((d) => inside.has(d.id)),
   );
-  const foundArchives = archives.filter((d) => matches(d.title, d.fileName, d.party, d.reference));
+  const foundArchives = archives.filter((d) => inside.has(d.id) || matches(d.title, d.fileName, d.party, d.reference));
+  // Pourquoi un document sort alors que son nom ne dit rien du mot cherché.
+  const byContent = [
+    ...found.flatMap((x) =>
+      matches(x.label, x.hint, ...x.docs.flatMap((d) => [d.title, d.fileName, d.party, d.reference])) ? [] : x.docs,
+    ),
+    ...foundArchives.filter((d) => !matches(d.title, d.fileName, d.party, d.reference)),
+  ].filter((d) => inside.has(d.id));
   const view = String(sp.voir ?? "tout");
   const shown = families.filter((f) => view === "tout" || f.code === view);
   const active = view === "traiter" || (sees && view === "archives") || shown.length ? view : "tout";
@@ -399,7 +410,7 @@ export default async function DocumentsPage({
     <AdminShell
       path="/administratif/documents"
       title="Documents"
-      description={`${pluriel(p.ready, "document")} à jour sur ${p.total}. Vous êtes prévenu avant chaque échéance.`}
+      description={`${p.ready} sur ${p.total} attendus à jour${b.others.length ? `, ${pluriel(b.others.length, "autre", "autres")} en plus` : ""}. Rappel avant chaque échéance.`}
       est={est}
       ests={scope.establishments}
     >
@@ -434,7 +445,7 @@ export default async function DocumentsPage({
           defaultValue={q}
           maxLength={80}
           aria-label="Rechercher un document"
-          placeholder="Nom, fichier, prestataire, référence…"
+          placeholder="Nom, prestataire, ou un mot du document…"
           className="w-full lg:max-w-md"
         />
         <button type="submit" className={buttonClass("secondary") + " shrink-0"}>
@@ -454,6 +465,11 @@ export default async function DocumentsPage({
       />
       {q ? (
         <div className="space-y-4" data-doc-results>
+          {byContent.length > 0 && (
+            <p className="text-sm text-muted" data-doc-content>
+              Mot trouvé dans le texte du fichier : {byContent.map((d) => d.title).join(", ")}.
+            </p>
+          )}
           {found.length > 0 && <Group title={`Résultats pour « ${q} »`} rows={found} {...common} />}
           {foundArchives.length > 0 && <Archives rows={foundArchives} est={est.id} manage={manage} />}
           {!found.length && !foundArchives.length && (
