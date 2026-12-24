@@ -11,7 +11,7 @@ const FIN =
   "ai|as|a|ont|avons|on|je|j|nous|vous|il|ils|est|sont|vend|vends|vendons|vendu|vendus|vendue|vendues|fait|faites|faits|encaisse|servi|servis|achete|achetes|depense|hier|avant|aujourd|demain|en|dans|au|aux|par|pour|sur|depuis|entre|du|ce|cet|cette|ces|la|le|les|l|chez|qui|que|qu|et|ou|avec|pendant|cumule|total|svp|stp|merci|contre|vs|combien|represente|rapporte|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre|dernier|derniere|derniers|dernieres|prochain|prochaine|moyen|moyenne|ht|ttc";
 /** Mots qui suivent « ventes de » sans désigner un produit. */
 const PAS_UN_PRODUIT = new Set(
-  `${FIN.replaceAll("|", " ")} restaurant resto etablissement etablissements boite affaire affaires brasserie bistrot groupe site sites tous toutes tout moi jour jours journee semaine semaines mois annee annees an ans week trimestre periode moment noel ferie feries saint reveillon midi midis soir soirs matin matins service services dejeuner diner heure heures monde gens personnes personne client clients couvert couverts table tables ticket tickets argent sous temps euro euros tva taxe taxes ca chiffre chiffres vente ventes d de des plus moins mieux baisse hausse cours detail details argent marge marges resultat achat achats mes mon ma nos notre leur sa son ses plats plat produit produits article articles carte menus equipe personnel salaire salaires charges fin debut assiettes assiette food matiere matieres affair affairs apres un une deux trois quatre cinq six sept huit neuf dix premier premiere`.split(
+  `${FIN.replaceAll("|", " ")} fois repas restaurant resto etablissement etablissements boite affaire affaires brasserie bistrot groupe site sites tous toutes tout moi jour jours journee semaine semaines mois annee annees an ans week trimestre periode moment noel ferie feries saint reveillon midi midis soir soirs matin matins service services dejeuner diner heure heures monde gens personnes personne client clients couvert couverts table tables ticket tickets argent sous temps euro euros tva taxe taxes ca chiffre chiffres vente ventes d de des plus moins mieux baisse hausse cours detail details argent marge marges resultat achat achats mes mon ma nos notre leur sa son ses plats plat produit produits article articles carte menus equipe personnel salaire salaires charges fin debut assiettes assiette food matiere matieres affair affairs apres un une deux trois quatre cinq six sept huit neuf dix premier premiere`.split(
     " ",
   ),
 );
@@ -261,7 +261,7 @@ export const demandePertes = (texte: string): boolean =>
 export const demandeHeures = (texte: string): boolean =>
   !/(?<= |^)(?:sup\w*|complementaires?|majorees?|creuses?|ouverture|repos|couts?|coutent|coute)(?= |$)/.test(texte) &&
   (heuresDUnePersonne(texte) !== null ||
-    /(?<= |^)(?:combien d heures?|qui (?:\w+ ){0,3}(?:plus|moins) d heures?|heures? (?:de travail|travaillees?|faites?)|(?:nombre|total) (?:d |des )heures?)(?= |$)/.test(
+    /(?<= |^)(?:combien d heures?|quel(?:le)?s? \w+ (?:\w+ ){0,4}(?:plus|moins) d heures?|qui (?:\w+ ){0,3}(?:plus|moins) d heures?|heures? (?:de travail|travaillees?|faites?)|(?:nombre|total) (?:d |des )heures?)(?= |$)/.test(
       texte,
     ));
 
@@ -331,7 +331,7 @@ export function seuilMontant(texte: string): { plus: boolean; montant: string } 
 
 /** « Mes prix sont-ils trop bas ? » : les plats vendus sous le prix qui garde leur marge visée. */
 export const demandePrixCarte = (texte: string): boolean =>
-  /(?<= |^)(?:mes|nos|les) prix (?:\w+ ){0,3}(?:bas|eleves|hauts|justes|corrects|bons)|(?:augmenter|revoir|monter) (?:mes|nos|les) prix(?= |$)/.test(
+  /(?<= |^)(?:mes|nos|les) prix (?:\w+ ){0,3}(?:bas|eleves|hauts|justes|corrects|bons)|(?:augmenter|revoir|monter) (?:mes|nos|les) prix|(?:plats?|desserts?|entrees?|recettes?) (?:\w+ ){0,2}(?:plus|moins) chers?(?! a (?:faire|produire|preparer))(?= |$)/.test(
     texte,
   ) && !/fournisseurs?|achats?/.test(texte);
 /** « Qui a oublié de pointer ? », « qui n'a pas pointé » : les pointages qui manquent, et non les retards. */
@@ -345,7 +345,7 @@ export const demandeSignatures = (texte: string): boolean =>
 
 /** « Combien coûte ma recette de burger ? », « à combien vendre mon burger » : le coût d'une fiche technique. */
 export const demandeCoutRecette = (texte: string): boolean =>
-  /(?<= |^)(?:(?:coute|cout|revient|prix de revient) (?:\w+ ){0,4}(?:recettes?|fiches? techniques?|plats? )|(?:recettes?|plats?) (?:\w+ ){0,4}(?:coute|revient)|(?:a combien|a quel prix) (?:\w+ ){0,3}(?:vendre|vends|vend))(?= |$)/.test(
+  /(?<= |^)(?:chers? a (?:faire|produire|preparer)|(?:coute|cout|revient|prix de revient) (?:\w+ ){0,4}(?:recettes?|fiches? techniques?|plats? )|(?:recettes?|plats?) (?:\w+ ){0,4}(?:coute|revient)|(?:a combien|a quel prix) (?:\w+ ){0,3}(?:vendre|vends|vend))(?= |$)/.test(
     texte,
   );
 

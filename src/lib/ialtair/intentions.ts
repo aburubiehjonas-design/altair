@@ -39,6 +39,8 @@ export type IntentionId =
   | "allergenes"
   | "pannes"
   | "caisse"
+  | "connexions"
+  | "acomptes"
   | "meteo"
   | "quartier"
   | "echeances"
@@ -376,6 +378,8 @@ export const INTENTIONS: readonly Intention[] = [
     page: "/finance/masse-salariale",
     defaut: "mois",
     motifs: [
+      [15, "quel(?:le)?s? \\w+ (?:\\w+ ){0,4}(?:plus|moins) d heures"],
+      [15, "salaires? (?:\\w+ )?a (?:payer|verser|sortir)|(?:payer|verser) (?:\\w+ ){0,2}salaires?"],
       [
         15,
         "(?:peux|peut|puis|dois|faut|devrais|devrait|possible|moyens?|budget)(?: \\w+){0,4} (?:embaucher|recruter)(?! un extra)",
@@ -645,6 +649,7 @@ export const INTENTIONS: readonly Intention[] = [
     page: "/menus",
     defaut: "mois",
     motifs: [
+      [15, "(?:plats?|desserts?|entrees?) (?:\\w+ ){0,2}(?:plus|moins) chers?"],
       [
         15,
         "(?:mes|nos|les) prix (?:\\w+ ){0,3}(?:trop )?(?:bas|eleves|hauts|justes|corrects|bons)|(?:augmenter|revoir|monter) (?:mes|nos|les) prix",
@@ -857,6 +862,29 @@ export const INTENTIONS: readonly Intention[] = [
     exemples: ["Combien de tickets hier ?"],
   }),
   def({
+    id: "connexions",
+    label: "Services reliés",
+    droits: ["connect.view"],
+    page: null,
+    defaut: null,
+    motifs: [
+      [
+        15,
+        "(?:pennylane|cashpad|caisse|gmail|google|comptes?|services?|logiciels?|outils?) (?:\\w+ ){0,5}(?:reliee?s?|connectee?s?|branchee?s?|synchronisee?s?|(?:marche|fonctionne)(?:nt)?(?! bien)|deconnectee?s?)|(?:derniere? )?(?:synchro(?:nisation)?s?|connexions?|liaisons?) (?:\\w+ ){0,3}(?:pennylane|cashpad|caisse|google|gmail)|(?:donnees|chiffres|pennylane|cashpad) (?:\\w+ ){0,3}a jour",
+      ],
+    ],
+    exemples: ["Est-ce que Pennylane est relié ?"],
+  }),
+  def({
+    id: "acomptes",
+    label: "Acomptes",
+    droits: ["team.sensitive"],
+    page: "/rh/acomptes",
+    defaut: null,
+    motifs: [[15, "acomptes?(?! (?:\\w+ ){0,3}(?:fournisseurs?|clients?|reservations?|is|impots?|tva))"]],
+    exemples: ["Combien d'acomptes à verser ?"],
+  }),
+  def({
     id: "meteo",
     label: "Météo",
     droits: ["team.view"],
@@ -866,7 +894,7 @@ export const INTENTIONS: readonly Intention[] = [
     motifs: [
       [
         15,
-        "meteo|quel temps(?= (?:fait|fera|faisait|va|a t il|il|pour|ce|demain|samedi|dimanche|lundi|mardi|mercredi|jeudi|vendredi))(?: \\w+){0,2}|(?:fera|faire|fait)(?: t il)? (?:beau|froid|chaud|moche)(?! (?:en|dans|au|a la|sous) )|(?:il )?(?:va )?(?:t il )?(?:pleuvoir|pleut|pleuvra|neiger|neige)",
+        "meteo|quel temps(?= (?:fait|fera|faisait|va|a t il|il|pour|ce|demain|samedi|dimanche|lundi|mardi|mercredi|jeudi|vendredi))(?: \\w+){0,2}|(?:fera|faire|fait)(?: t il)? (?:beau|froid|chaud|moche)(?! (?:en|dans|au|a la|sous) )|(?:il )?(?:va )?(?:t il )?(?:pleuvoir|pleut|pleuvra|neiger|neige)|(?:faire|fera) le plus (?:beau|chaud|froid)|ouvrir (?:la |ma |notre )?terrasse|(?:la |quand il y a de la )pluie|(?:beau|mauvais) temps",
       ],
     ],
     exemples: ["Quel temps fera-t-il samedi ?"],
@@ -1170,6 +1198,12 @@ const CERTAINS = COMPILES.flatMap(({ i, motifs }) =>
   motifs.filter((m) => m.poids >= 15).map((m) => ({ id: i.id, re: new RegExp(m.re.source) })),
 );
 
+/** « Combien on fait quand il pleut ? », « la pluie fait-elle baisser mon chiffre ? » : l'effet de la pluie sur les ventes. */
+export const demandePluieEtVentes = (texte: string): boolean =>
+  /(?<= |^)(?:pluie|pleut|pleuvait|(?:beau|mauvais) temps)(?= |$)/.test(texte) &&
+  /(?<= |^)(?:ca|chiffre|ventes?|vend\w*|couverts?|clients?|(?:on|je) fai[ts]|baisse\w*|influence\w*|impact\w*|joue)(?= |$)/.test(
+    texte,
+  );
 /** Un sujet précis rend l'autre inutile : « CA prévu demain » ne demande pas le CA déjà réalisé. */
 const REMPLACE: Partial<Record<IntentionId, readonly IntentionId[]>> = {
   reservations: ["couverts", "ca", "prevision_ca"],
@@ -1194,6 +1228,9 @@ const REMPLACE: Partial<Record<IntentionId, readonly IntentionId[]>> = {
   absences: ["equipe_jour", "tresorerie"],
   pannes: ["haccp", "stock"],
   clients: ["couverts", "ventes_detail"],
+  personnel: ["a_payer", "charges", "prix_produit"],
+  connexions: ["ca", "tresorerie", "pannes", "a_payer", "achats"],
+  acomptes: ["personnel", "absences"],
   caisse: ["ca", "couverts", "meilleures_ventes", "avoirs", "ventes_detail"],
   meteo: ["haccp", "prevision_ca"],
   quartier: ["anomalies", "prevision_ca"],
@@ -1225,6 +1262,15 @@ export function reconnaitre(texte: string): IntentionId[] {
     !/(?<= |^)(?:prix|tarifs?|chers?|fournisseurs?|hausses?)(?= |$)/.test(texte)
   )
     inutiles.add("hausses");
+  // « Mon loyer représente combien du CA » : la part est dans la réponse sur les charges.
+  if (
+    gardes.some((g) => g.id === "charges") &&
+    /(?<= |^)(?:represente\w*|part|pourcent\w*|poids|pese\w*)(?= |$)/.test(texte)
+  )
+    inutiles.add("ca");
+  // « Combien on fait quand il pleut » : une seule réponse, les ventes comparées avec et sans pluie.
+  if (gardes.some((g) => g.id === "meteo") && demandePluieEtVentes(texte))
+    for (const x of ["ca", "ventes_detail", "couverts", "anomalies", "resultat"] as const) inutiles.add(x);
   // « Que reste-t-il à faire en HACCP » : le module nommé passe devant la liste générale des tâches.
   if (gardes.some((g) => g.id !== "a_faire" && !inutiles.has(g.id))) inutiles.add("a_faire");
   return gardes

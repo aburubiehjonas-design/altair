@@ -367,7 +367,7 @@ describe("contre-audit du 23/12/2026 : jamais un total à la place de ce qui est
   it("une condition inconnue est écrite dans la réponse", async () => {
     for (const [q, mot] of [
       ["CA des clients japonais en novembre", "japonais"],
-      ["CA de novembre avec la pluie", "pluie"],
+      ["CA de novembre avec les travaux", "travaux"],
     ] as const) {
       const b = await ca(q);
       expect(b.certitude, q).toBe("partielle");

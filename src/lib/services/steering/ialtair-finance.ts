@@ -368,7 +368,7 @@ export const ventesDetail: Reponseur = async (d) => {
   if (demandeRecord(d.texte)) return record(d);
   if (demandeParDate(d.texte)) return ventesParDate(d);
   // « Le meilleur jour de la semaine » parle d'un jour type, pas de la semaine en cours : 8 semaines entières.
-  const parJour = /jours?|(?<= |^)(?:ouvr\w+|ferm\w+)(?= |$)/.test(d.texte) && !/(?:hier|aujourd)/.test(d.texte);
+  const parJour = /jours?|(?<= |^)(?:ouvr\w+|ferm\w+)(?= |$)/.test(d.texte) && !/(?:hier|aujourd|heure)/.test(d.texte);
   if (parJour) {
     const texte = d.texte.replace(/(?:jours?|par jour) (?:de |dans )?la semaine/g, "jour");
     // « Le lundi vaut-il le coup d'ouvrir ? » : tous les lundis, et non celui de cette semaine.
@@ -800,12 +800,18 @@ export const charges: Reponseur = async (d) => {
     : ligne
       ? `${ligne.label} : ${formatEUR(Money.of(ligne.amountHt))} HT${avantLigne ? `, contre ${formatEUR(Money.of(avantLigne))} la période d'avant` : ""}. `
       : `Aucune charge « ${dite[2]} » n'est connue sur cette période. `;
+  // « Mon loyer représente combien du CA » : la part, avec les ventes HT de la même période.
+  const ventesHt = ligne && r.revenueHt.value !== null ? Money.of(r.revenueHt.value) : null;
+  const part =
+    ventesHt && !ventesHt.isZero() && /(?<= |^)(?:represente\w*|part|pourcent\w*|poids|pese\w*|ca)(?= |$)/.test(d.texte)
+      ? `C'est ${pct1(Money.of(ligne!.amountHt).amount.div(ventesHt.amount).times(100))} du CA HT. `
+      : "";
   return blocChiffres("charges", d, p, {
     ...(fixes ? { titre: "Charges fixes" } : {}),
     texte: rows.length
       ? fixes
         ? `${formatEUR(total!)} HT de charges fixes. La plus grosse : ${minuscule(rows[0]!.label)}, ${formatEUR(Money.of(rows[0]!.amountHt))}.`
-        : `${parCouvert}${seule}${seule || parCouvert ? "Toutes charges : " : ""}${valeur(r.chargesHt)}${seule || parCouvert ? "" : " de charges"}. La plus grosse : ${minuscule(rows[0]!.label)}, ${formatEUR(Money.of(rows[0]!.amountHt))}.`
+        : `${parCouvert}${seule}${part}${seule || parCouvert ? "Toutes charges : " : ""}${valeur(r.chargesHt)}${seule || parCouvert ? "" : " de charges"}. La plus grosse : ${minuscule(rows[0]!.label)}, ${formatEUR(Money.of(rows[0]!.amountHt))}.`
       : "Aucune charge n'est connue sur cette période.",
     chiffres: rows.length && !fixes ? [k("chargesHt", true)] : [],
     ...(fixes ? { sources: r.chargesHt.sources } : {}),

@@ -17,7 +17,7 @@ import {
 import { pluriel } from "@/lib/format/pluriel";
 import { publicHolidays } from "@/lib/forecast/calendar";
 import { DomainError, NotFoundError, isMalformedId } from "@/lib/errors";
-import { INTENTION, INTENTIONS, lireQuestion, type IntentionId } from "@/lib/ialtair/intentions";
+import { demandePluieEtVentes, INTENTION, INTENTIONS, lireQuestion, type IntentionId } from "@/lib/ialtair/intentions";
 import {
   lirePeriode,
   nomJour,
@@ -81,6 +81,7 @@ import * as terrain from "@/lib/services/steering/ialtair-terrain";
 import * as achats from "@/lib/services/steering/ialtair-achats";
 import * as rh from "@/lib/services/steering/ialtair-rh";
 import { caisse } from "@/lib/services/steering/ialtair-caisse";
+import * as liaisons from "@/lib/services/steering/ialtair-liaisons";
 import * as hygiene from "@/lib/services/steering/ialtair-hygiene";
 import * as dehors from "@/lib/services/steering/ialtair-dehors";
 import * as suivi from "@/lib/services/steering/ialtair-suivi";
@@ -175,7 +176,9 @@ const REPONSEURS: Partial<Record<IntentionId, (d: DemandeVue) => Promise<Bloc | 
           ? hygiene.temperatures(d)
           : terrain.haccp(d),
   caisse,
-  meteo: dehors.meteo,
+  connexions: liaisons.connexions,
+  acomptes: liaisons.acomptes,
+  meteo: (d) => (demandePluieEtVentes(d.texte) && sujetOuvert(d, "ca") ? dehors.pluieEtVentes(d) : dehors.meteo(d)),
   quartier: dehors.quartier,
   echeances: dehors.echeances,
   avis: terrain.avis,
@@ -229,6 +232,8 @@ const SUITES: Partial<Record<IntentionId, readonly string[]>> = {
   pannes: ["Quelles sont mes plus grosses charges ?"],
   clients: ["Combien de réservations ce week-end ?", "Quels avis attendent une réponse ?"],
   caisse: ["Quel est mon ticket moyen ?", "Et la semaine dernière ?"],
+  connexions: ["Combien ai-je en banque ?", "Combien avons-nous fait hier ?"],
+  acomptes: ["Combien coûte le personnel ce mois-ci ?", "Qui est absent cette semaine ?"],
   meteo: ["Quel CA est prévu cette semaine ?", "Y a-t-il un événement dans le quartier ce week-end ?"],
   quartier: ["Quel temps fera-t-il samedi ?", "Quel CA est prévu cette semaine ?"],
   echeances: ["Quelles factures dois-je payer ?", "Combien ai-je en banque ?"],
@@ -348,11 +353,42 @@ const LIMITES: readonly { mots: RegExp; titre: string; texte: string; lien?: { h
     lien: { href: "/finance/commissions", label: "Ouvrir Commissions" },
   },
   {
-    mots: /(?<= |^)(?:quand|quel jour|quelle date|avant quand) (?:\w+ ){0,5}(?:salaires?|payes?|paies?|virements? des salaires)(?= |$)(?! la| le| les| l| mes)/,
+    mots: /(?<= |^)(?:quand|quel jour|quelle date|avant quand) (?:\w+ ){0,8}(?:salaires?|payes?|paies?|virements? des salaires)(?= |$)(?! la| le| les| l| mes)/,
     titre: "Date des salaires",
     texte:
       "ALTAIR ne connaît pas la date de vos virements de salaires : c'est vous qui la choisissez, au moins une fois par mois.",
     lien: { href: "/rh", label: "Ouvrir RH" },
+  },
+  {
+    mots: /(?<= |^)(?:horaires? d ouverture|(?:suis je|je suis|on est|sommes nous|est on|restaurant est(?: il)?) (?:ouverts?|fermes?)|(?:ouverts?|fermes) (?:demain|aujourd|le|ce))(?= |$)/,
+    titre: "Ouvert ou fermé",
+    texte: "Je ne lis pas vos jours et heures d'ouverture ici : je ne peux pas vous dire si vous êtes ouvert.",
+  },
+  {
+    mots: /(?<= |^)(?:combien de|nombre de) (?:tables?|places?|chaises?)(?= (?:j ai|ai je|on a|a t on|nous avons|avons nous|dans|en salle|au total|en tout|y a)|$)/,
+    titre: "Tables de la salle",
+    texte: "ALTAIR ne connaît pas le nombre de vos tables ni de vos places.",
+  },
+  {
+    mots: /(?<= |^)coute(?:nt)? (?:un |une |les |mes )?extras?(?= |$)|(?<= |^)(?:cout|prix) d un extra(?= |$)/,
+    titre: "Coût d'un extra",
+    texte:
+      "Je n'ai pas le coût d'un extra à part : il dépend du taux écrit dans son contrat. Demandez « Combien coûte une heure de travail ? » pour la moyenne de l'équipe.",
+    lien: { href: "/rh/masse-salariale", label: "Voir la masse salariale" },
+  },
+  {
+    mots: /(?<= |^)fournisseurs? (?:est |sont )?(?:le |la |les )?(?:plus|moins) chers?(?= |$)/,
+    titre: "Comparer les fournisseurs",
+    texte:
+      "Aucun fournisseur n'est le plus cher sur tout : les prix se comparent produit par produit. Demandez par exemple « Qui vend le beurre le moins cher ? ».",
+    lien: { href: "/achats/comparatif", label: "Ouvrir le comparatif" },
+  },
+  {
+    mots: /(?<= |^)(?:quand|quel jour|avant quand|quelle date|comment) (?:\w+ ){0,6}(?:heures|variables|elements?) (?:\w+ ){0,4}(?:comptable|cabinet|expert)(?= |$)/,
+    titre: "Heures pour le comptable",
+    texte:
+      "La date dépend de votre cabinet : je ne la connais pas. Les heures du mois se vérifient et s'exportent dans RH, à la page Fin de mois.",
+    lien: { href: "/rh/fin-de-mois", label: "Ouvrir Fin de mois" },
   },
   {
     mots: /(?<= |^)(?:vues|abonnes|followers|likes|portee|publications?) (?:\w+ ){0,3}(?:instagram|insta|facebook|tiktok|reseaux)(?= |$)|(?<= |^)(?:instagram|insta|facebook|tiktok) (?:\w+ ){0,3}(?:vues|abonnes|followers|likes)(?= |$)/,

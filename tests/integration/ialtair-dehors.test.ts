@@ -9,6 +9,7 @@ import { createEmployee } from "@/lib/services/team/team";
 import { saveCleaningTask, saveZone } from "@/lib/services/haccp/haccp-routines";
 import { repondre } from "@/lib/services/steering/ialtair";
 import type { Reponse } from "@/lib/ialtair/reponse";
+import { addDaysIso } from "@/lib/reports/period";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 const NOW = new Date("2026-12-23T11:00:00Z");
@@ -353,5 +354,141 @@ describe("un produit, un plat", () => {
       expect(b.certitude).toBe("absente");
     }
     expect((await un("quelle est ma marge")).sujet).toBe("marge");
+  });
+});
+
+/** Une vente fictive par jour, au montant HT voulu. */
+async function vendre(ctx: AccessContext, site: string, jours: { day: string; ht: number }[]) {
+  const base = { organizationId: ctx.organizationId, establishmentId: site };
+  const [lot] = await db
+    .insert(schema.salesImportBatches)
+    .values({
+      ...base,
+      source: "csv",
+      fileName: "pluie.csv",
+      fileSha256: "pluie",
+      rowCount: jours.length,
+      totalHt: "0",
+      totalTtc: "0",
+      periodFrom: "2026-08-01",
+      periodTo: "2026-12-22",
+      status: "completed",
+      importedBy: ctx.userId,
+    })
+    .returning({ id: schema.salesImportBatches.id });
+  await db.insert(schema.salesEntries).values(
+    jours.map((j, i) => ({
+      ...base,
+      batchId: lot!.id,
+      businessDate: j.day,
+      ticketRef: `P${i}`,
+      formatVersion: 2,
+      product: "Plat",
+      quantity: "1",
+      amountHt: `${j.ht}.00`,
+      amountTtc: `${j.ht}.00`,
+      vatAmount: "0.00",
+      covers: 1,
+      vatRate: "0.1000",
+      rowHash: `pluie-${i}`,
+    })),
+  );
+}
+
+describe("liaisons, acomptes, pluie", () => {
+  it("Pennylane non relié, puis relié, puis en erreur, sans recopier l'erreur ni la clé", async () => {
+    expect((await un("est-ce que pennylane est relié")).texte).toBe("Pennylane n'est pas relié à ALTAIR.");
+    expect((await un("est-ce que ma caisse est connectée")).texte).toBe("Aucune caisse n'est reliée à ALTAIR.");
+    await db.insert(schema.integrationConnections).values({
+      organizationId: A.ctx.organizationId,
+      establishmentId: est,
+      provider: "pennylane",
+      status: "connected",
+      secretEnc: "cle-fictive",
+      lastSyncAt: new Date("2026-12-23T08:30:00Z"),
+    });
+    const b = await un("quand pennylane a été synchronisé");
+    expect(b.texte).toMatch(/^Pennylane : en bonne santé\./);
+    expect(plat(b.points!.join(" "))).toMatch(/Dernière lecture réussie : 23 déc.*09:30/);
+    await db
+      .update(schema.integrationConnections)
+      .set({ status: "error", consecutiveFailures: 2, lastError: "refus-interne-42" })
+      .where(eq(schema.integrationConnections.organizationId, A.ctx.organizationId));
+    const e = await un("pourquoi pennylane ne marche plus");
+    expect(e.texte).toMatch(/^Pennylane : en erreur/);
+    expect(JSON.stringify(e)).not.toMatch(/refus-interne-42|cle-fictive/);
+    expect((await un("est-ce que pennylane est relié", B.ctx)).texte).toBe("Pennylane n'est pas relié à ALTAIR.");
+    expect((await un("est-ce que pennylane est relié", seul(["ai.use"] as Permission[]))).sujet).toBe("refus");
+  });
+  it("la date des salaires n'est jamais inventée", async () => {
+    expect((await un("quand est-ce que je dois payer les salaires")).titre).toBe("Date des salaires");
+    expect((await un("combien de salaires à payer ce mois-ci")).sujet).toBe("personnel");
+  });
+  it("les acomptes : comptes et montants, aucun nom", async () => {
+    const [e] = await db.select().from(schema.employees).where(eq(schema.employees.establishmentId, est));
+    const ligne = (amount: string, status: "demande" | "accepte", paidOn: string | null) => ({
+      organizationId: A.ctx.organizationId,
+      establishmentId: est,
+      employeeId: e!.id,
+      kind: "acompte",
+      monthFrom: "2026-12",
+      monthTo: "2026-12",
+      amount,
+      status,
+      paidOn,
+      createdBy: A.ctx.userId,
+    });
+    await db
+      .insert(schema.payrollDeductions)
+      .values([ligne("150", "demande", null), ligne("200.50", "accepte", "2026-12-15")]);
+    const b = await un("combien d'acomptes versés");
+    expect(plat(b.texte)).toBe("1 demande à traiter. 1 acompte versé, pour 200,50 €.");
+    expect(JSON.stringify(b)).not.toMatch(/Alex/);
+    expect((await un("qui a demandé un acompte", seul(["team.view", "ai.use"] as Permission[]))).sujet).toBe("refus");
+  });
+  it("la pluie se compare au même jour de la semaine, et se tait sans assez de jours", async () => {
+    expect((await un("est-ce que la pluie fait baisser mon chiffre")).certitude).toBe("absente");
+    const co = (await createCompany(B.ctx, { legalName: "Averse SAS" })).id;
+    const site = (await createEstablishment(B.ctx, { companyId: co, name: "Averse" })).id;
+    const place = "48.8000,2.3000";
+    await db.insert(schema.weatherPlaces).values({ place, lat: "48.8000", lng: "2.3000", department: "75" });
+    await db.update(schema.establishments).set({ weatherPlace: place }).where(eq(schema.establishments.id, site));
+    // Mardis et samedis : pluie une semaine sur deux, et surtout le samedi, qui vend cinq fois plus.
+    const jours = Array.from({ length: 16 }, (_, i) => i).flatMap((i) => [
+      { day: addDaysIso("2026-08-04", i * 7), ht: i % 4 === 0 ? 80 : 100, pluie: i % 4 === 0 },
+      { day: addDaysIso("2026-08-08", i * 7), ht: i % 2 === 0 ? 400 : 500, pluie: i % 2 === 0 },
+    ]);
+    await db.insert(schema.weatherDays).values(
+      jours.map((j) => ({
+        place,
+        day: j.day,
+        kind: "observe",
+        tMin: "10",
+        tMax: "20",
+        rainMm: j.pluie ? "4.0" : "0.0",
+      })),
+    );
+    await vendre(B.ctx, site, jours);
+    const b = await un("combien on fait quand il pleut", B.ctx);
+    expect(b.texte).toBe("Les jours de pluie, vous faites 20 % de moins que les mêmes jours secs.");
+    expect(b.certitude).toBe("partielle");
+  });
+});
+
+describe("questions du quotidien, 24/12/2026", () => {
+  it("chaque question reçoit sa réponse ou sa limite, jamais un chiffre voisin", async () => {
+    for (const [q, titre] of [
+      ["est-ce que je suis ouvert demain", "Ouvert ou fermé"],
+      ["combien de tables j'ai", "Tables de la salle"],
+      ["combien coûte un extra", "Coût d'un extra"],
+      ["quel fournisseur est le plus cher", "Comparer les fournisseurs"],
+      ["quand envoyer les heures au comptable", "Heures pour le comptable"],
+      ["quel serveur a fait le plus d'heures", "Heures de travail"],
+      ["quel est mon plat le plus cher", "Prix de la carte"],
+      ["quelle est la meilleure heure pour fermer", "Ventes par heure"],
+    ] as const)
+      expect((await un(q)).titre, q).toBe(titre);
+    expect((await poser("mon loyer représente combien du CA")).blocs.map((b) => b.sujet)).toEqual(["charges"]);
+    expect((await un("combien de repas servis hier")).texte).not.toMatch(/isoler/);
   });
 });

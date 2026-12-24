@@ -1,11 +1,13 @@
 /** Réponses d'IA.LTAIR sur ce qui vient de l'extérieur : météo, événements du quartier, dates de l'État, contrôle sanitaire. */
 import type { DeadlineKind } from "@/lib/admin/calendar";
+import { Money, formatEUR, toDecimal } from "@/lib/finance";
 import { pluriel } from "@/lib/format/pluriel";
 import { nomJour, type PeriodeLue } from "@/lib/ialtair/periode";
 import type { Bloc } from "@/lib/ialtair/reponse";
 import { pathHidden } from "@/lib/modules/packs";
 import { addDaysIso } from "@/lib/reports/period";
 import { adminCalendar } from "@/lib/services/finance/admin-calendar";
+import { listSalesTotals } from "@/lib/services/finance/sales";
 import { hygieneInspectionsFor, nearbyEventsFor } from "@/lib/services/steering/public-data";
 import { weatherForEstablishment } from "@/lib/services/steering/weather";
 import { listEstablishments } from "@/lib/services/account/structure";
@@ -60,7 +62,9 @@ export async function meteo(d: Demande): Promise<Bloc> {
         ? pluie
           ? `De la pluie ${pluriel(pluie, "jour")} sur ${new Set(lignes.map((l) => l.j)).size}.`
           : "Pas de pluie annoncée ces jours-là."
-        : "Je n'ai pas la météo de ces jours. Les prévisions vont jusqu'à dix jours environ, à l'adresse écrite sur la fiche de l'établissement.",
+        : to < d.today
+          ? "Je n'ai pas la météo relevée pour ces jours passés."
+          : "Je n'ai pas la météo de ces jours. Les prévisions vont jusqu'à dix jours environ, à l'adresse écrite sur la fiche de l'établissement.",
     chiffres: [],
     certitude: lignes.length ? (prevu ? "partielle" : "sure") : "absente",
     sources: lignes.length ? [prevu ? "Prévision MET Norway (CC BY 4.0)" : "Observations Météo-France"] : [],
@@ -75,6 +79,81 @@ export async function meteo(d: Demande): Promise<Bloc> {
       : {}),
     aSavoir: [...(prevu ? ["C'est une prévision : elle peut changer."] : []), ...nonLus(d)],
     liens: [lienSite(d, "/planning", "Voir le planning")],
+  });
+}
+
+const PLUIE_MM = "1";
+const JOURS_MIN = 6;
+/**
+ * « Combien on fait quand il pleut ? » : jours de pluie et jours secs déjà passés, comparés au même jour de la semaine et
+ * au même établissement, sinon un samedi pluvieux ferait croire que la pluie remplit la salle.
+ */
+export async function pluieEtVentes(d: Demande): Promise<Bloc> {
+  const hier = addDaysIso(d.today, -1);
+  const plage = d.periode?.entiere.from && d.periode.entiere.from < hier ? d.periode.entiere : null;
+  const from = plage?.from ?? addDaysIso(d.today, -364),
+    to = plage && plage.to < hier ? plage.to : hier;
+  const p: PeriodeLue = {
+    nature: "plage",
+    period: { from, to },
+    entiere: { from, to },
+    enCours: false,
+    dit: "les 12 derniers mois",
+    parDefaut: !plage,
+  };
+  const zero = toDecimal("0");
+  type Groupe = { pluie: ReturnType<typeof toDecimal>[]; sec: ReturnType<typeof toDecimal>[] };
+  const groupes = new Map<string, Groupe>();
+  await Promise.all(
+    lus(d).map(async (s) => {
+      const [w, ventes] = await Promise.all([
+        weatherForEstablishment(d.ctx, s.id, from, to),
+        listSalesTotals(d.ctx, [s.id], { from, to }),
+      ]);
+      const ca = new Map<string, typeof zero>();
+      for (const v of ventes) ca.set(v.businessDate, (ca.get(v.businessDate) ?? zero).plus(toDecimal(v.amountHt)));
+      for (const [jour, ht] of ca) {
+        const m = w.days.get(jour);
+        if (m?.kind !== "observe" || m.rainMm === null) continue;
+        const cle = `${s.id} ${nomJour(jour)}`;
+        const g = groupes.get(cle) ?? { pluie: [], sec: [] };
+        g[toDecimal(m.rainMm).gte(PLUIE_MM) ? "pluie" : "sec"].push(ht);
+        groupes.set(cle, g);
+      }
+    }),
+  );
+  const somme = (xs: (typeof zero)[]) => xs.reduce((n, x) => n.plus(x), zero);
+  const comparables = [...groupes.values()].filter((g) => g.pluie.length && g.sec.length);
+  const nPluie = comparables.reduce((n, g) => n + g.pluie.length, 0),
+    nSec = comparables.reduce((n, g) => n + g.sec.length, 0);
+  // Ce que ces mêmes jours auraient fait par temps sec, en moyenne.
+  const attendu = somme(comparables.map((g) => somme(g.sec).div(g.sec.length).times(g.pluie.length)));
+  const fait = somme(comparables.map((g) => somme(g.pluie)));
+  const assez = nPluie >= JOURS_MIN && nSec >= JOURS_MIN && attendu.gt(0);
+  const ecart = assez ? fait.minus(attendu).div(attendu).times(100).toDecimalPlaces(1) : zero;
+  const pct = `${ecart.abs().toString().replace(".", ",")} %`;
+  const parJour = (n: typeof zero) => formatEUR(Money.of(n.div(nPluie).toFixed(2)));
+  return blocChiffres("meteo", d, p, {
+    titre: "Pluie et chiffre d'affaires",
+    texte: assez
+      ? ecart.abs().lt(2)
+        ? "La pluie ne change presque rien à vos ventes."
+        : `Les jours de pluie, vous faites ${pct} de ${ecart.isNegative() ? "moins" : "plus"} que les mêmes jours secs.`
+      : "Je n'ai pas assez de jours avec la météo relevée et des ventes pour comparer.",
+    points: assez
+      ? [`En moyenne ${parJour(fait)} HT par jour de pluie, contre ${parJour(attendu)} HT pour les mêmes jours au sec.`]
+      : [],
+    chiffres: [],
+    certitude: assez ? "partielle" : "absente",
+    sources: ["Observations Météo-France", "Ventes importées dans ALTAIR"],
+    aSavoir: assez
+      ? [
+          `${pluriel(nPluie, "jour")} de pluie (1 mm ou plus) et ${pluriel(nSec, "jour sec", "jours secs")}, comparés au même jour de la semaine.`,
+          "D'autres raisons peuvent jouer : saison, vacances, événements.",
+          ...nonLus(d),
+        ]
+      : nonLus(d),
+    liens: [lienSite(d, "/ventes/analyse", "Analyser les ventes")],
   });
 }
 
