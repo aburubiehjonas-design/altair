@@ -141,18 +141,24 @@ export async function saveServiceAction(_p: FormState, f: FormData): Promise<For
   const s = await requirePage("reservations.settings");
   const id = str(f, "id") || null;
   try {
-    await saveService(s.ctx, id, {
-      establishmentId: str(f, "establishmentId"),
-      name: str(f, "name"),
-      weekdays: f.getAll("weekday").map(Number),
-      firstTime: str(f, "firstTime"),
-      lastTime: str(f, "lastTime"),
-      slotMinutes: str(f, "slotMinutes"),
-      slotCapacity: str(f, "slotCapacity"),
-      serviceCapacity: str(f, "serviceCapacity"),
-      durationMinutes: str(f, "durationMinutes"),
-      active: str(f, "active") !== "0",
-    } as never);
+    await saveService(
+      s.ctx,
+      id,
+      {
+        establishmentId: str(f, "establishmentId"),
+        name: str(f, "name"),
+        weekdays: f.getAll("weekday").map(Number),
+        firstTime: str(f, "firstTime"),
+        lastTime: str(f, "lastTime"),
+        slotMinutes: str(f, "slotMinutes"),
+        slotCapacity: str(f, "slotCapacity"),
+        serviceCapacity: str(f, "serviceCapacity"),
+        durationMinutes: str(f, "durationMinutes"),
+        active: str(f, "active") !== "0",
+      } as never,
+      undefined,
+      champsInchanges(f),
+    );
   } catch (e) {
     return fail(e);
   }
