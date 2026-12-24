@@ -169,7 +169,7 @@
 **24/12/2026 (v0.1129)** : site public (audit 360°, chantier 09, tour 11) : page IA.LTAIR : dix-huit questions réellement posées dans l'application, les trois mentions de fiabilité et ce que l'outil ne fait pas.
 **24/12/2026 (v0.1158)** : site public (audit 360°, chantier 09, tour 12) : démonstration et inscription : l'action corrective d'un relevé hors plage est demandée, deux mots de passe différents sont signalés avant l'envoi, l'erreur d'un SIRET corrigé disparaît.
 **24/12/2026 (v0.1215)** : site public (audit 360°, chantier 09, tour 13) : textes juridiques d'accord entre eux et avec l'application, pages légales avec le logo et un retour au site.
-**24/12/2026 (v0.1272)** : site public (audit 360°, chantier 09, tour 14) : « Nous contacter » dans le menu, le pied de page et la FAQ ; adresses courantes redirigées.
+**24/12/2026 (v0.1252)** : site public (audit 360°, chantier 09, tour 14) : « Nous contacter » dans le menu, le pied de page et la FAQ ; adresses courantes redirigées.
 **23/12/2026 (v0.930)** : appli Planning (Mon espace) : s'ouvre sans réseau sur le planning gardé, tient en très grand texte.
 **23/12/2026 (v0.924)** : AltairPDF : images, formulaires, notes, annuler et rétablir, PDF vers Excel, lecture d'un PDF ; une ligne corrigée quitte vraiment le fichier.
 **23/12/2026 (v0.920)** : Administration ALTAIR : page Coûts (serveur, domaine, applications, IA), consommation par restaurant, incidents du site gardés un an et signalés dans la cloche.
