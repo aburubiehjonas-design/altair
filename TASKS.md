@@ -2,6 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] Audit 360°, chantier 08, tour 21 (v0.1275) : mots courants trouvés, demandes non couvertes dites, bonne page en premier (C08-082 à C08-086).
 - [x] Audit 360°, chantier 08, tour 20 (v0.1260) : comptes limités à un module, pages Finance réparées, recherche ouverte, bonne page d'arrivée, plus de lien refusé (C08-076 à C08-081).
 - [x] Audit 360°, chantier 08, tours 18 et 19 (v0.1232) : la recherche comprend les phrases, prévisions de l'accueil et du planning égales à la page Prévisions (C08-073 à C08-075).
 - [x] Audit 360°, chantier 04 Marketing, tour 15 (v0.1204) : 18 défauts des textes automatiques et des liens (C04-088 à C04-105).

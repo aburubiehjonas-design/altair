@@ -21,7 +21,7 @@ export const searchKey = (v: string) =>
 
 /** Mots courants qui ne sont pas dans le titre de la page (chemin de la page → mots). */
 export const PAGE_WORDS: Record<string, readonly string[]> = {
-  "/planning": ["horaires", "shift", "emploi du temps", "jours fériés"],
+  "/planning": ["horaires", "shift", "emploi du temps", "jours fériés", "météo"],
   "/equipe": [
     "salarié",
     "employé",
@@ -43,12 +43,16 @@ export const PAGE_WORDS: Record<string, readonly string[]> = {
   "/rh/bande-heures": ["heures supplémentaires", "heures sup"],
   "/rh/fin-de-mois": ["export comptable", "envoyer les heures", "variables de paie", "heures sup"],
   "/ventes": ["chiffre d'affaires", "ca", "caisse", "ticket"],
+  "/ventes/analyse": ["plus vendu", "moins vendu", "meilleures ventes", "couverts"],
+  "/ventes/historique": ["espèces", "chèque", "carte bancaire", "moyen de paiement"],
+  "/banque/comptes": ["iban", "rib"],
   "/banque": ["banque", "tva", "solde", "compte bancaire", "virement"],
   "/menus": ["recette", "plat", "menu", "coût matière", "food cost", "marge"],
+  "/stocks/produits/nouveau": ["code barre"],
   "/stocks/ratio-matiere": ["food cost", "coût matière"],
   "/stocks/pertes": ["perte", "casse", "gaspillage"],
-  "/reputation": ["avis"],
-  "/reservations-google": ["réserver une table"],
+  "/reputation": ["avis", "avis négatif", "mauvais avis", "avis client", "note google"],
+  "/reservations-google": ["réserver une table", "couverts"],
   "/haccp/actions-correctives": ["écart", "anomalie", "non conformité"],
   "/finance/mon-argent": ["bénéfice", "résultat", "chiffre d'affaires", "ca", "marge"],
   "/finance/benefice": ["impôt", "rentabilité"],
@@ -69,7 +73,7 @@ export const PAGE_WORDS: Record<string, readonly string[]> = {
   "/haccp/equipements": ["frigo", "congélateur", "chambre froide", "équipement"],
   "/haccp/allergenes": ["allergène", "allergie"],
   "/haccp/tracabilite": ["lot", "étiquette", "traçabilité", "dlc"],
-  "/haccp/nettoyage": ["ménage", "plan de nettoyage"],
+  "/haccp/nettoyage": ["ménage", "nettoyer", "plan de nettoyage"],
   "/haccp/receptions": ["livraison", "réception"],
   "/haccp/etiquettes": ["dlc", "étiquette", "étiqueteuse", "imprimante"],
   "/haccp/temperatures-produit": ["température", "plat", "remise en température", "cuisson"],
@@ -246,7 +250,9 @@ export function matchRank(label: string, otherWords: readonly string[], q: strin
   if (starts(title)) return 0;
   if (others.some((w) => ` ${w} `.includes(` ${q} `))) return 1;
   if (others.some(starts)) return 2;
-  if (all.some((w) => w.length >= 4 && ` ${q} `.includes(` ${w} `))) return 3;
+  // Le mot de la page qui couvre le plus la phrase d'abord : « plat le plus vendu » parle des ventes, pas des fiches.
+  const cited = Math.max(0, ...all.filter((w) => w.length >= 4 && ` ${q} `.includes(` ${w} `)).map((w) => w.length));
+  if (cited) return 3.9 - (0.9 * cited) / q.length;
   // Faute de frappe : chaque mot de 4 lettres et plus de la recherche doit ressembler à un mot de la page.
   const long = words.filter((x) => x.length >= 4);
   const tokens = all.flatMap((w) => w.split(" "));
@@ -258,7 +264,8 @@ export function matchRank(label: string, otherWords: readonly string[], q: strin
  * Rang d'une page absente du menu : devant si son titre est tapé en entier, sinon après les pages du menu qui répondent
  * vraiment. « horaires » ouvre d'abord le planning, pas « Idées de publications et horaires ».
  */
-const subRank = (rank: number) => (rank < 0 || rank >= WEAK ? rank : Math.min(rank + 1.5, WEAK - 0.5));
+const subRank = (rank: number) =>
+  rank < 0 || rank >= WEAK ? rank : rank < 3 ? Math.min(rank + 1.5, 3.4) : rank + 0.05;
 
 /** Les plus proches d'abord ; une simple ressemblance ne sort que si rien de plus sûr n'existe. */
 export function bestMatches<T>(
@@ -282,8 +289,13 @@ export function searchPages(
   const found: { item: SearchGroup["items"][number]; rank: number }[] = [];
   const consider = (href: string, label: string, where: string, sub?: readonly string[]) => {
     const path = href.split("?")[0]!;
-    if (seen.has(path)) return;
     const match = matchRank(label, [...(PAGE_WORDS[path] ?? []), ...(sub ?? [])], q);
+    if (seen.has(path)) {
+      // Même page sous un autre nom, tapé en entier (« Commandes fournisseurs ») : elle garde son nom du menu, mais en tête.
+      const same = match === -1 ? found.find((f) => f.item.href === href) : null;
+      if (same) same.rank = -1;
+      return;
+    }
     if (match === null) return;
     seen.add(path);
     found.push({ item: { id: `page:${path}`, title: label, detail: where, href }, rank: sub ? subRank(match) : match });
