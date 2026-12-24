@@ -1,7 +1,8 @@
 /**
  * Recherche globale : un seul champ pour retrouver un client, un salarié, un fournisseur, un produit, une fiche technique,
  * une réservation, un devis, une demande commerciale, un document ou un ticket de caisse importé. Chaque famille n'est cherchée que si le rôle peut la
- * consulter ; tout est filtré par organisation et par établissements accessibles. Lecture seule, 6 résultats par famille.
+ * consulter ; tout est filtré par organisation et par établissements accessibles. Lecture seule, 6 résultats par famille ;
+ * une famille demandée seule (« Voir tous ») en montre jusqu'à 100, avec les mêmes droits et les mêmes règles.
  */
 import { pluriel } from "@/lib/format/pluriel";
 import { and, asc, desc, eq, inArray, isNull, or, sql } from "drizzle-orm";
@@ -20,10 +21,32 @@ import { equipmentKindLabel } from "@/lib/haccp/rules";
 import { leadHref } from "@/lib/commercial/rules";
 
 export const SEARCH_LIMIT = 6;
+/** Résultats affichés quand une seule famille est demandée (« Voir tous »). */
+export const SEARCH_FAMILY_LIMIT = 100;
+const SEARCH_FAMILIES = [
+  "clients",
+  "equipe",
+  "fournisseurs",
+  "produits",
+  "fiches",
+  "reservations",
+  "devis",
+  "commercial",
+  "documents",
+  "tickets",
+  "factures",
+  "commandes",
+  "haccp",
+] as const;
+export type SearchFamily = (typeof SEARCH_FAMILIES)[number];
+/** Famille lue dans l'adresse ; une valeur inconnue revient à la recherche complète. */
+export const searchFamily = (v: unknown): SearchFamily | null => SEARCH_FAMILIES.find((f) => f === v) ?? null;
 export type SearchGroup = {
   key: string;
   label: string;
   items: { id: string; title: string; detail: string; href: string }[];
+  /** Vrai quand la famille a plus de résultats que ceux affichés. */
+  more?: boolean;
 };
 
 /** Accents et casse ignorés (« congelateur » trouve « Congélateur »). */
@@ -61,6 +84,7 @@ export async function globalSearch(
   rawQuery: string,
   today: string,
   dbx: DB = defaultDb,
+  family: SearchFamily | null = null,
 ): Promise<{ q: string; groups: SearchGroup[]; incomplete: boolean }> {
   const q = rawQuery
     .replace(/[\s\p{Cc}]+/gu, " ")
@@ -78,14 +102,20 @@ export async function globalSearch(
           sql`, `,
         )})`
       : sql`false`;
+  const limit = family ? SEARCH_FAMILY_LIMIT : SEARCH_LIMIT;
   const tasks: Promise<SearchGroup | null>[] = [];
+  /** Un résultat de plus que ce qui est affiché : c'est ainsi qu'on sait qu'il y en a d'autres. */
+  const chercher = (key: SearchFamily, run: (max: number) => Promise<SearchGroup>) => {
+    if (!family || family === key)
+      tasks.push(run(limit + 1).then((g) => ({ ...g, items: g.items.slice(0, limit), more: g.items.length > limit })));
+  };
 
   if (can("customers.view"))
-    tasks.push(
-      listCustomers(ctx, { q, today, page: 1 }, dbx).then((r) => ({
+    chercher("clients", (max) =>
+      listCustomers(ctx, { q, today, page: 1, all: !!family }, dbx).then((r) => ({
         key: "clients",
         label: "Clients",
-        items: r.rows.slice(0, SEARCH_LIMIT).map((c) => ({
+        items: r.rows.slice(0, max).map((c) => ({
           id: c.id,
           title: [c.firstName, c.lastName].filter(Boolean).join(" "),
           detail: [c.vip ? "VIP" : "", `${pluriel(c.visits, "visite")}`, ...c.tags.slice(0, 3)]
@@ -97,11 +127,11 @@ export async function globalSearch(
     );
 
   if (can("team.view"))
-    tasks.push(
+    chercher("equipe", (max) =>
       listEmployees(ctx, ests, { status: "tous", q }, dbx).then((r) => ({
         key: "equipe",
         label: "Équipe",
-        items: r.slice(0, SEARCH_LIMIT).map((x) => ({
+        items: r.slice(0, max).map((x) => ({
           id: x.employee.id,
           title: `${x.employee.firstName} ${x.employee.lastName || x.employee.birthName}`.trim(),
           detail: [x.contract?.position, x.employee.team, x.employee.archivedAt ? "sorti(e) des effectifs" : ""]
@@ -114,13 +144,13 @@ export async function globalSearch(
 
   if (can("purchases.view")) {
     const s = schema.suppliers;
-    tasks.push(
+    chercher("fournisseurs", (max) =>
       dbx
         .select({ id: s.id, name: s.name, contact: s.contactName, archived: s.archivedAt })
         .from(s)
         .where(and(eq(s.organizationId, org), contientMots([s.name, s.contactName], q)))
         .orderBy(sql`${s.archivedAt} is not null`, asc(s.name))
-        .limit(SEARCH_LIMIT)
+        .limit(max)
         .then((rows) => ({
           key: "fournisseurs",
           label: "Fournisseurs",
@@ -142,7 +172,7 @@ export async function globalSearch(
     } catch {
       /* pas un code-barres */
     }
-    tasks.push(
+    chercher("produits", (max) =>
       dbx
         .select({ id: p.id, name: p.name, unit: p.unit, family: p.family })
         .from(p)
@@ -154,7 +184,7 @@ export async function globalSearch(
           ),
         )
         .orderBy(asc(p.name))
-        .limit(SEARCH_LIMIT)
+        .limit(max)
         .then((rows) => ({
           key: "produits",
           label: "Produits",
@@ -170,13 +200,13 @@ export async function globalSearch(
 
   if (can("recipes.view")) {
     const r = schema.recipes;
-    tasks.push(
+    chercher("fiches", (max) =>
       dbx
         .select({ id: r.id, name: r.name, course: r.course })
         .from(r)
         .where(and(eq(r.organizationId, org), isNull(r.archivedAt), contientMots([r.name], q)))
         .orderBy(asc(r.name))
-        .limit(SEARCH_LIMIT)
+        .limit(max)
         .then((rows) => ({
           key: "fiches",
           label: "Fiches techniques",
@@ -188,13 +218,13 @@ export async function globalSearch(
   if (can("reservations.view")) {
     const r = schema.reservations;
     // Réservations à venir d'abord, puis les plus récentes.
-    tasks.push(
+    chercher("reservations", (max) =>
       dbx
         .select({ id: r.id, name: r.name, day: r.day, time: r.time, covers: r.covers, status: r.status })
         .from(r)
         .where(and(eq(r.organizationId, org), estIn(r.establishmentId), contientMots([r.name], q)))
         .orderBy(sql`${r.day} < ${today}`, sql`case when ${r.day} >= ${today} then ${r.day} end asc`, desc(r.day))
-        .limit(SEARCH_LIMIT)
+        .limit(max)
         .then((rows) => ({
           key: "reservations",
           label: "Réservations",
@@ -210,7 +240,7 @@ export async function globalSearch(
 
   if (can("quotes.view")) {
     const d = schema.quotes;
-    tasks.push(
+    chercher("devis", (max) =>
       dbx
         .select({ id: d.id, number: d.number, title: d.title, client: d.clientName, company: d.clientCompany })
         .from(d)
@@ -222,7 +252,7 @@ export async function globalSearch(
           ),
         )
         .orderBy(desc(d.issuedOn))
-        .limit(SEARCH_LIMIT)
+        .limit(max)
         .then((rows) => ({
           key: "devis",
           label: "Devis",
@@ -235,7 +265,7 @@ export async function globalSearch(
         })),
     );
     const l = schema.leads;
-    tasks.push(
+    chercher("commercial", (max) =>
       dbx
         .select({ id: l.id, est: l.establishmentId, title: l.title, contact: l.contactName, company: l.company })
         .from(l)
@@ -247,7 +277,7 @@ export async function globalSearch(
           ),
         )
         .orderBy(desc(l.createdAt))
-        .limit(SEARCH_LIMIT)
+        .limit(max)
         .then((rows) => ({
           key: "commercial",
           label: "Demandes de groupe",
@@ -261,11 +291,12 @@ export async function globalSearch(
     );
   }
 
-  if (can("documents.view")) {
+  // La page Documents demande aussi « Voir la conformité » : sans ce droit, le résultat mènerait à un refus.
+  if (can("documents.view") && can("compliance.view")) {
     const b = schema.businessDocuments;
     // Un document trouvé seulement par son contenu le dit, et passe après ceux trouvés par leur fiche.
     const fiche = contientMots([b.title, b.party, b.reference, b.fileName], q);
-    tasks.push(
+    chercher("documents", (max) =>
       dbx
         .select({
           id: b.id,
@@ -286,7 +317,7 @@ export async function globalSearch(
           ),
         )
         .orderBy(sql`coalesce(${fiche}, false) desc`, asc(b.title))
-        .limit(SEARCH_LIMIT)
+        .limit(max)
         .then((rows) => ({
           key: "documents",
           label: "Documents",
@@ -309,7 +340,7 @@ export async function globalSearch(
   if (can("sales.view")) {
     // Tickets de caisse importés (v0.102) : par numéro de ticket exact ou partiel, les plus récents d'abord, un résultat par ticket.
     const e = schema.salesEntries;
-    tasks.push(
+    chercher("tickets", (max) =>
       dbx
         .select({
           est: e.establishmentId,
@@ -322,7 +353,7 @@ export async function globalSearch(
         .where(and(eq(e.organizationId, org), estIn(e.establishmentId), contientCode(e.ticketRef, like)))
         .groupBy(e.establishmentId, e.businessDate, e.ticketRef)
         .orderBy(desc(e.businessDate), asc(e.ticketRef))
-        .limit(SEARCH_LIMIT)
+        .limit(max)
         .then((rows) => ({
           key: "tickets",
           label: "Tickets de caisse",
@@ -340,7 +371,7 @@ export async function globalSearch(
     // Audit 100/100 C-12 : factures d'achat par numéro ou par fournisseur, les plus récentes d'abord.
     const P = schema.purchaseInvoices,
       S = schema.suppliers;
-    tasks.push(
+    chercher("factures", (max) =>
       dbx
         .select({ id: P.id, number: P.invoiceNumber, date: P.invoiceDate, ttc: P.totalTtc, supplier: S.name })
         .from(P)
@@ -354,7 +385,7 @@ export async function globalSearch(
           ),
         )
         .orderBy(desc(P.invoiceDate))
-        .limit(SEARCH_LIMIT)
+        .limit(max)
         .then((rows) => ({
           key: "factures",
           label: "Factures d'achat",
@@ -374,7 +405,7 @@ export async function globalSearch(
     // Bons de commande par numéro (BC-2026-0012), bon de livraison ou fournisseur, les plus récents d'abord.
     const O = schema.purchaseOrders,
       S = schema.suppliers;
-    tasks.push(
+    chercher("commandes", (max) =>
       dbx
         .select({
           id: O.id,
@@ -395,7 +426,7 @@ export async function globalSearch(
           ),
         )
         .orderBy(desc(O.expectedDate), desc(O.id))
-        .limit(SEARCH_LIMIT)
+        .limit(max)
         .then((rows) => ({
           key: "commandes",
           label: "Commandes fournisseurs",
@@ -421,7 +452,7 @@ export async function globalSearch(
     // chiffre) propose aussi la recherche de lot de la traçabilité.
     const E = schema.equipment;
     const kindLike = HACCP_KIND_WORDS.filter(([w]) => normalize(w).includes(normalize(q))).map(([, code]) => code);
-    tasks.push(
+    chercher("haccp", (max) =>
       dbx
         .select({
           id: E.id,
@@ -445,7 +476,7 @@ export async function globalSearch(
           ),
         )
         .orderBy(asc(E.name))
-        .limit(SEARCH_LIMIT)
+        .limit(max)
         .then((rows) => ({
           key: "haccp",
           label: "HACCP : équipements",
@@ -457,7 +488,7 @@ export async function globalSearch(
           })),
         })),
     );
-    if (/\d/.test(q))
+    if (!family && /\d/.test(q))
       tasks.push(
         Promise.resolve({
           key: "lots",

@@ -171,6 +171,8 @@ function matchRule(text: string | null | undefined): { icon: string; word: strin
   return found;
 }
 const match = (text: string | null | undefined) => matchRule(text)?.icon ?? null;
+/** Illustration trouvée dans un texte (nom ou famille), ou null si aucun mot n'est connu. */
+export const knownProductIcon = match;
 
 /** Seul un mot reconnu par les règles peut être cherché en photo, jamais un texte libre (ni nom de produit, ni donnée du restaurant). */
 export function isPhotoWord(word: string): boolean {

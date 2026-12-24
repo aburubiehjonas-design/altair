@@ -49,6 +49,7 @@ import {
   type AccessPart,
 } from "@/lib/team/access-parts";
 import { DomainError } from "@/lib/errors";
+import { contactInputError } from "@/lib/contact";
 import { isCalendarDay } from "@/lib/format/date-heure";
 import { departmentOf } from "@/lib/forecast/calendar";
 import { holidaysInLeave } from "@/lib/team/leave-holidays";
@@ -450,6 +451,8 @@ export async function updateMyContact(
 ) {
   const me = await requireMe(ctx, dbx);
   const v = selfContactSchema.parse(input);
+  const wrong = contactInputError(v, me);
+  if (wrong) throw new SpaceError(wrong);
   const before = {
     phone: me.phone,
     addressLine: me.addressLine,
