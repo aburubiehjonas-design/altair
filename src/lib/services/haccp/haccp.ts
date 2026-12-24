@@ -7,7 +7,7 @@ import { typedNumber } from "@/lib/format/nombre-saisi";
 import { serviceDayBetween, serviceDayIs, serviceDayOf } from "@/lib/db/service-day";
 import { serviceDay } from "@/lib/haccp/service-time";
 import { countsAsRound } from "@/lib/db/reading-rounds";
-import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, lte, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, lte, ne, sql } from "drizzle-orm";
 import { z } from "zod";
 import { isCalendarDay } from "@/lib/format/date-heure";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
@@ -40,7 +40,7 @@ import { activeAt, correctiveTextProblem, offlineCorrectiveText } from "@/lib/ha
 import { proofPhoto } from "@/lib/services/haccp/photo-proof";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { closeForCancelledSourceTx, openCorrectiveActionTx } from "@/lib/services/haccp/haccp-corrective";
-import { dispatchNotification, membersWith } from "@/lib/services/core/notification-center";
+import { dispatchNotification, membersWith, settleNotifications } from "@/lib/services/core/notification-center";
 
 import { HaccpError } from "@/lib/haccp/errors";
 import { pluriel } from "@/lib/format/pluriel";
@@ -254,6 +254,20 @@ export async function addStarterEquipment(
   });
 }
 
+/** Équipement retiré : ses pannes ne sont plus à suivre, leurs alertes s'éteignent dans la cloche (C06-107). */
+async function settleIssuesOf(tx: Parameters<Parameters<DB["transaction"]>[0]>[0], organizationId: string, id: string) {
+  const p = schema.maintenanceIssues;
+  const open = await tx
+    .select({ id: p.id })
+    .from(p)
+    .where(and(eq(p.organizationId, organizationId), eq(p.equipmentId, id), ne(p.status, "resolu")));
+  for (const x of open)
+    await settleNotifications(tx, organizationId, {
+      kinds: ["panne_signalee", "petite_panne", "devis_a_valider"],
+      href: `/maintenance/pannes/${x.id}`,
+    });
+}
+
 export async function setEquipmentArchived(ctx: AccessContext, id: string, archived: boolean, dbx: DB = defaultDb) {
   assertPermission(ctx, "haccp.manage");
   const before = await loadEquipment(ctx, id, dbx);
@@ -263,6 +277,7 @@ export async function setEquipmentArchived(ctx: AccessContext, id: string, archi
       .set({ archivedAt: archived ? new Date() : null })
       .where(eq(schema.equipment.id, id))
       .returning();
+    if (archived) await settleIssuesOf(tx, ctx.organizationId, id);
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
       userId: ctx.userId,
@@ -324,6 +339,7 @@ export async function deleteEquipment(
         .set({ archivedAt: before.archivedAt ?? new Date() })
         .where(eq(schema.equipment.id, id))
         .returning();
+      await settleIssuesOf(tx, ctx.organizationId, id);
       await writeAudit(tx, {
         organizationId: ctx.organizationId,
         userId: ctx.userId,

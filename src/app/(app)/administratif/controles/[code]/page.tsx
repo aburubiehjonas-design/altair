@@ -45,7 +45,7 @@ const FAMILY_FIRST = 15;
 const fix = (x: PieceView) =>
   x.source === "affichage"
     ? "Préparer"
-    : x.source === "document"
+    : x.source === "document" && !x.href.startsWith("/administratif/securite")
       ? x.docs.length
         ? "Renouveler"
         : "Déposer"
