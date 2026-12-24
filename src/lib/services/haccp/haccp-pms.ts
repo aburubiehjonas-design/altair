@@ -8,14 +8,21 @@
  */
 import { allFor } from "@/lib/db/concurrency";
 import { createHash } from "node:crypto";
-import { and, asc, desc, eq, isNull, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { renderPdf, type Block } from "@/lib/documents/pdf";
 import { fmtDateTime } from "@/lib/format/date-heure";
 import { HaccpError } from "@/lib/haccp/errors";
-import { buildPms, PMS_STATUS_LABEL, WATER_SOURCES, type PmsInput, type PmsSection } from "@/lib/haccp/pms";
+import {
+  buildPms,
+  PMS_RECEPTION_SUPPLIERS,
+  PMS_STATUS_LABEL,
+  WATER_SOURCES,
+  type PmsInput,
+  type PmsSection,
+} from "@/lib/haccp/pms";
 import {
   answerKey,
   buildDiagram,
@@ -43,15 +50,18 @@ const minusDays = (iso: string, n: number) =>
 /** Empreinte du contenu du plan (sans la date d'édition) : change dès qu'un réglage repris dans le plan change. */
 export function pmsFingerprint(sections: PmsSection[]): string {
   // Les compteurs d'enregistrements (section 5) bougent chaque jour : ils ne comptent pas dans l'empreinte.
+  // Les fournisseurs notés à la réception non plus : une livraison n'oblige pas à revalider le plan (C01-179).
   const stable = sections.map((s) =>
-    s.id === "enregistrements"
-      ? {
-          ...s,
-          blocks: s.blocks.filter(
-            (b) => b.kind !== "todo" && (b.kind !== "table" || b.columns[0] !== "Enregistrement"),
-          ),
-        }
-      : s,
+    s.id === "approvisionnement"
+      ? { ...s, blocks: s.blocks.filter((b) => b.kind !== "table" || b.columns[0] !== PMS_RECEPTION_SUPPLIERS) }
+      : s.id === "enregistrements"
+        ? {
+            ...s,
+            blocks: s.blocks.filter(
+              (b) => b.kind !== "todo" && (b.kind !== "table" || b.columns[0] !== "Enregistrement"),
+            ),
+          }
+        : s,
   );
   return createHash("sha256").update(JSON.stringify(stable)).digest("hex");
 }
@@ -84,10 +94,10 @@ async function loadInput(
   const PC = schema.pestControlContracts,
     LC = schema.labContracts,
     SU = schema.suppliers,
-    TS = schema.temperatureSensors;
-  const [equipment, cleaning, checklists, cooling, shelf, suppliers, [pest], [lab], sensors, summary] = await allFor(
-    dbx,
-    [
+    TS = schema.temperatureSensors,
+    RC = schema.receptionControls;
+  const [equipment, cleaning, checklists, cooling, shelf, suppliers, [pest], [lab], sensors, summary, noted] =
+    await allFor(dbx, [
       () => listEquipment(ctx, [establishmentId], {}, dbx),
       () => cleaningPlan(ctx, establishmentId, { now }, dbx),
       () => listChecklistTemplates(ctx, establishmentId, { now }, dbx),
@@ -137,8 +147,25 @@ async function loadInput(
             ),
           ),
       () => haccpPeriodSummary(ctx.organizationId, establishmentId, { from: minusDays(today, 29), to: today }, dbx),
-    ],
-  );
+      () =>
+        dbx
+          .selectDistinct({ name: RC.supplierName })
+          .from(RC)
+          .where(
+            and(
+              eq(RC.organizationId, ctx.organizationId),
+              eq(RC.establishmentId, establishmentId),
+              isNull(RC.supplierId),
+              isNull(RC.cancelledAt),
+              gte(RC.receivedAt, new Date(now.getTime() - 365 * 86_400_000)),
+            ),
+          )
+          .orderBy(asc(RC.supplierName)),
+    ]);
+  const known = new Set(suppliers.map((s) => s.name.trim().toLowerCase()));
+  const receptionSuppliers = [
+    ...new Map(noted.map((n) => [n.name.trim().toLowerCase(), n.name.trim()] as const).filter(([k]) => !known.has(k))),
+  ].map(([, name]) => name);
   const withSensor = new Set(sensors.map((s) => s.equipmentId));
   const pick = <T>(a: T | null | undefined, b: T | null | undefined) => a ?? b ?? null;
   const activity = {
@@ -202,6 +229,7 @@ async function loadInput(
       items: shelf.items.map((i) => ({ name: i.name, days: i.openedShelfLifeDays })),
     },
     suppliers,
+    receptionSuppliers,
     pest: pest
       ? {
           provider: pest.providerName,

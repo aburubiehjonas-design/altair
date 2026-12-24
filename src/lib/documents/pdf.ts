@@ -3,6 +3,7 @@
  * listes, tableaux, blocs de signature, sauts de page automatiques et pied de page « page x / y ».
  * Aucun fichier de police embarqué : les caractères hors WinAnsi sont remplacés.
  */
+import { setImmediate as auTourSuivant } from "node:timers/promises";
 import { pdfCompose, pdfFallback } from "@/lib/documents/pdf-text";
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage } from "pdf-lib";
 import { embedPngSafe } from "@/lib/images/safe-image";
@@ -82,22 +83,63 @@ export async function renderPdf(blocks: Block[], meta: PdfMeta): Promise<Uint8Ar
   const width = A4.w - M.left - M.right;
   let page: PDFPage = doc.addPage([A4.w, A4.h]);
   let y = A4.h - M.top;
+  // Appli HACCP, tour 31 : un dossier d'un an (plus de 1 000 pages) figeait le serveur 10 s pour tous les restaurants.
+  // La fabrication rend la main toutes les 10 ms : les autres pages répondent pendant ce temps.
+  let reprise = performance.now();
+  const souffler = async () => {
+    if (performance.now() - reprise < 10) return;
+    await auTourSuivant();
+    reprise = performance.now();
+  };
   const ensure = (h: number) => {
     if (y - h < M.bottom) {
       page = doc.addPage([A4.w, A4.h]);
       y = A4.h - M.top;
     }
   };
+  // Appli HACCP, tour 31 : un mot plus large que sa colonne débordait sur les colonnes voisines, illisibles sur le PDF scellé.
+  const cut = (word: string, font: PDFFont, size: number, w: number) => {
+    const parts: string[] = [];
+    let part = "";
+    for (const c of word) {
+      if (part && font.widthOfTextAtSize(part + c, size) > w) {
+        // De préférence après un tiret, un point, un « @ »… tant que la ligne reste à moitié remplie.
+        const at = Math.max(...["-", "_", "/", ".", "@", ","].map((x) => part.lastIndexOf(x))) + 1;
+        const end = at > part.length / 2 ? at : part.length;
+        parts.push(part.slice(0, end));
+        part = part.slice(end);
+      }
+      part += c;
+    }
+    return { parts, rest: part };
+  };
+  // Registres : les mêmes cellules reviennent des milliers de fois (équipement, plage, auteur), leur découpe est gardée.
+  const dejaCoupes = new Map<string, string[]>();
   const wrap = (text: string, font: PDFFont, size: number, w = width) => {
+    const cle = `${font === bold ? "b" : "r"}|${size}|${w}|${text}`;
+    let lines = dejaCoupes.get(cle);
+    if (!lines) {
+      lines = decoupe(text, font, size, w);
+      if (dejaCoupes.size < 5000) dejaCoupes.set(cle, lines);
+    }
+    return lines;
+  };
+  const decoupe = (text: string, font: PDFFont, size: number, w: number) => {
     const lines: string[] = [];
     for (const raw of clean(text).split("\n")) {
       let line = "";
       for (const word of raw.split(/ +/)) {
         const tryLine = line ? `${line} ${word}` : word;
-        if (font.widthOfTextAtSize(tryLine, size) <= w || !line) line = tryLine;
+        if (font.widthOfTextAtSize(tryLine, size) <= w) {
+          line = tryLine;
+          continue;
+        }
+        if (line) lines.push(line);
+        if (font.widthOfTextAtSize(word, size) <= w) line = word;
         else {
-          lines.push(line);
-          line = word;
+          const { parts, rest } = cut(word, font, size, w);
+          lines.push(...parts);
+          line = rest;
         }
       }
       lines.push(line);
@@ -106,7 +148,7 @@ export async function renderPdf(blocks: Block[], meta: PdfMeta): Promise<Uint8Ar
   };
   const draw = (text: string, font: PDFFont, size: number, align: "left" | "right" | "center" = "left", indent = 0) => {
     const lh = size * 1.4;
-    for (const l of wrap(text, font, size)) {
+    for (const l of wrap(text, font, size, width - indent)) {
       ensure(lh);
       const tw = font.widthOfTextAtSize(l, size);
       const x =
@@ -116,6 +158,7 @@ export async function renderPdf(blocks: Block[], meta: PdfMeta): Promise<Uint8Ar
     }
   };
   for (const b of blocks) {
+    await souffler();
     switch (b.kind) {
       case "title":
         y -= 6;
@@ -169,8 +212,10 @@ export async function renderPdf(blocks: Block[], meta: PdfMeta): Promise<Uint8Ar
           if (r.shade) page.drawRectangle({ x: M.left, y: y - r.h, width, height: r.h, color: rgb(0.93, 0.93, 0.95) });
           r.wrapped.forEach((lines, i) =>
             lines.forEach((l, k) => {
-              const tw = r.font.widthOfTextAtSize(l, size);
-              const x = b.columns[i]!.align === "right" ? xs[i]! + ws[i]! - pad - tw : xs[i]! + pad;
+              const x =
+                b.columns[i]!.align === "right"
+                  ? xs[i]! + ws[i]! - pad - r.font.widthOfTextAtSize(l, size)
+                  : xs[i]! + pad;
               page.drawText(l, { x, y: y - pad - size - k * lh + 1, size, font: r.font, color: rgb(0.08, 0.08, 0.1) });
             }),
           );
@@ -190,6 +235,7 @@ export async function renderPdf(blocks: Block[], meta: PdfMeta): Promise<Uint8Ar
         ensure(head.h + lh * 2);
         paint(head);
         for (const cells of b.rows) {
+          await souffler();
           const r = row(cells, reg, false);
           if (y - r.h < M.bottom) {
             page = doc.addPage([A4.w, A4.h]);
@@ -300,7 +346,8 @@ export async function renderPdf(blocks: Block[], meta: PdfMeta): Promise<Uint8Ar
     }
   }
   const pages = doc.getPages();
-  pages.forEach((p, i) => {
+  for (const [i, p] of pages.entries()) {
+    await souffler();
     const t = clean(`${meta.footer ? `${meta.footer} · ` : ""}Page ${i + 1} / ${pages.length}`).replaceAll("\n", " ");
     p.drawText(t, { x: M.left, y: 32, size: 8, font: reg, color: rgb(0.45, 0.45, 0.5) });
     if (meta.initials) {
@@ -313,6 +360,6 @@ export async function renderPdf(blocks: Block[], meta: PdfMeta): Promise<Uint8Ar
         color: rgb(0.08, 0.08, 0.1),
       });
     }
-  });
-  return doc.save();
+  }
+  return doc.save({ objectsPerTick: 20 });
 }

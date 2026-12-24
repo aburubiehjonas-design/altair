@@ -36,10 +36,28 @@ export interface PostFieldValues {
 }
 
 /** Champs d'une actualité Google : type, texte avec compteur (1 500 caractères), bouton d'action, événement ou offre, date de publication. */
-export function PostFields({ v, minDate }: { v: PostFieldValues; minDate?: string }) {
+export function PostFields({
+  v,
+  minDate,
+  otherLinks = [],
+}: {
+  v: PostFieldValues;
+  minDate?: string;
+  /** Liens proposés d'office aux établissements : remplacés quand l'établissement change, contrairement à un lien tapé. */
+  otherLinks?: string[];
+}) {
   const [topic, setTopic] = useState(v.topicType);
   const [text, setText] = useState(v.summary);
   const [cta, setCta] = useState(v.ctaType ?? "");
+  const [url, setUrl] = useState(v.ctaUrl ?? "");
+  const [shown, setShown] = useState(v.ctaUrl);
+  if (shown !== v.ctaUrl) {
+    setShown(v.ctaUrl);
+    if (!url || otherLinks.includes(url)) {
+      setUrl(v.ctaUrl ?? "");
+      setCta(v.ctaType ?? "");
+    }
+  }
   const over = text.length > SUMMARY_LIMIT;
   return (
     <>
@@ -102,7 +120,14 @@ export function PostFields({ v, minDate }: { v: PostFieldValues; minDate?: strin
             <Label htmlFor="ctaUrl" required>
               Adresse du bouton (https://…)
             </Label>
-            <Input id="ctaUrl" name="ctaUrl" type="url" defaultValue={v.ctaUrl ?? ""} placeholder="https://" />
+            <Input
+              id="ctaUrl"
+              name="ctaUrl"
+              type="url"
+              value={url}
+              onChange={(e) => setUrl(e.target.value)}
+              placeholder="https://"
+            />
           </div>
         )}
       </div>

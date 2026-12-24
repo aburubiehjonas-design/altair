@@ -1,4 +1,5 @@
 "use client";
+import { OpenedSince } from "@/components/ui/opened-since";
 import { UtensilsCrossed } from "lucide-react";
 import { useActionState, useState } from "react";
 import {
@@ -762,6 +763,7 @@ export function TemplateForm({
     <form action={a} onSubmit={aSubmit} className="space-y-3">
       <Hidden c={c} />
       {template && <input type="hidden" name="id" value={template.id} />}
+      {template && <OpenedSince />}
       <div className="grid gap-3 sm:grid-cols-3">
         <div>
           <Label htmlFor={`${pre}-name`} required>

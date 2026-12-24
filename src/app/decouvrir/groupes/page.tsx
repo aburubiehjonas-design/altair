@@ -1,3 +1,4 @@
+import { fr } from "@/lib/site/typo";
 import type { Metadata } from "next";
 import { sitePageMeta } from "@/lib/site/social";
 import { shotOg } from "@/lib/site/shots";
@@ -76,7 +77,7 @@ export default async function GroupsPage() {
             La puissance d&apos;un groupe. <span className="st-grad">Accessible à tous.</span>
           </h1>
           <p className="st-lead mx-auto mt-6 max-w-2xl" data-reveal style={delay(160)}>
-            Que vous ayez un restaurant ou plusieurs enseignes, ALTAIR s&apos;organise comme votre entreprise : par
+            Que vous ayez un restaurant ou plusieurs enseignes, ALTAIR s&apos;organise comme votre entreprise&nbsp;: par
             société, par établissement, par fonction.
           </p>
           <div className="mt-14">
@@ -94,7 +95,7 @@ export default async function GroupsPage() {
           {TODAY.map(([t, d], i) => (
             <li key={t} className="st-card st-spot st-tilt p-6" data-reveal style={delay((i % 4) * 80)}>
               <h3 className="font-display text-lg font-bold tracking-[-0.02em]">{t}</h3>
-              <p className="mt-2 text-sm leading-relaxed text-muted">{d}</p>
+              <p className="mt-2 text-sm leading-relaxed text-muted">{fr(d)}</p>
             </li>
           ))}
         </ul>

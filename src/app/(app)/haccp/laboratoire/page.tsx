@@ -1,3 +1,4 @@
+import { OpenedSince } from "@/components/ui/opened-since";
 import { cn } from "@/components/ui/cn";
 import type { Metadata } from "next";
 import { PhoneFileInput } from "@/components/team/phone-file-input";
@@ -400,6 +401,7 @@ function LabContractForm({
       className="mt-2"
       reset={!c}
     >
+      <OpenedSince />
       <div>
         <Label htmlFor={`${p}-name`} required>
           Laboratoire

@@ -1,10 +1,16 @@
 "use server";
+import { changedByOther } from "@/lib/services/core/edit-conflict";
 import { revalidatePath } from "next/cache";
 import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { postingByCode } from "@/lib/compliance/postings";
 import { ComplianceError } from "@/lib/services/compliance/compliance";
-import { fillPostingFields, markPostingsPosted, savePosting } from "@/lib/services/compliance/compliance-postings";
+import {
+  fillPostingFields,
+  markPostingsPosted,
+  postingRecordId,
+  savePosting,
+} from "@/lib/services/compliance/compliance-postings";
 import { todayParis } from "@/lib/web/scope";
 import type { FormState } from "@/components/ui/action-form";
 import { asForm } from "@/lib/web/action-args";
@@ -18,9 +24,16 @@ const scopeOf = (ctx: AccessContext) => ({ rh: !hasPermission(ctx, "compliance.m
 export async function saveRhPostingAction(_p: FormState, f: FormData): Promise<FormState> {
   f = asForm(f);
   const s = await requirePage();
-  const model = postingByCode(str(f, "code"));
-  const values = Object.fromEntries((model?.fields ?? []).map((x) => [x.key, str(f, `v_${x.key}`)]));
   try {
+    const fiche = await postingRecordId(s.ctx, str(f, "establishmentId"), str(f, "code"));
+    const autre = await changedByOther(
+      s.ctx,
+      { entityType: "posting_record", entityId: fiche ?? "", action: "posting.save", label: "cette affiche" },
+      f,
+    );
+    if (autre) return { status: "error", message: autre };
+    const model = postingByCode(str(f, "code"));
+    const values = Object.fromEntries((model?.fields ?? []).map((x) => [x.key, str(f, `v_${x.key}`)]));
     await savePosting(
       s.ctx,
       { establishmentId: str(f, "establishmentId"), code: str(f, "code"), values, location: str(f, "location") },

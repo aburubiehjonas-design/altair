@@ -4,7 +4,7 @@ import { and, eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
-import { saveEquipment } from "@/lib/services/haccp/haccp";
+import { createReceptionControl, saveEquipment } from "@/lib/services/haccp/haccp";
 import { createCleaningPreset } from "@/lib/services/haccp/haccp-routines";
 import { haccpPms, haccpPmsPdf, savePmsSettings, validatePms } from "@/lib/services/haccp/haccp-pms";
 import { createHaccpShare, publicHaccpSharePms } from "@/lib/services/haccp/haccp-inspector-share";
@@ -181,5 +181,21 @@ describe("validation sans responsable (v0.390)", () => {
     } finally {
       pmsState.complete = false;
     }
+  });
+});
+
+describe("plan sanitaire avec l'offre HACCP seule (C01-179)", () => {
+  it("un fournisseur noté à la main sur une réception entre dans le plan, une seule fois", async () => {
+    for (const supplierName of ["Primeur du Plan", "primeur du plan "])
+      await createReceptionControl(A.ctx, {
+        establishmentId: est,
+        supplierName,
+        decision: "accepte",
+        lines: [{ label: "Salades", category: "frais_global", temperature: "3" }],
+      } as never);
+    const p = await haccpPms(A.ctx, est);
+    const sec = p.sections.find((s) => s.id === "approvisionnement")!;
+    expect(sec.status).not.toBe("manquant");
+    expect(JSON.stringify(sec.blocks).match(/primeur du plan/gi)).toHaveLength(1);
   });
 });

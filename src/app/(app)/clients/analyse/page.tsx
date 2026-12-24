@@ -100,7 +100,11 @@ export default async function CustomerAnalysisPage({
           >
             Habitués à faire revenir
           </CardTitle>
-          {a.atRisk.length === 0 ? (
+          {a.regulars === 0 ? (
+            <EmptyState title="Pas encore d'habitué">
+              Aucun client n&apos;est encore venu 3 fois avec une réservation : la liste se remplira toute seule.
+            </EmptyState>
+          ) : a.atRisk.length === 0 ? (
             <EmptyState title="Aucun habitué perdu de vue">
               Tous les clients venus 3 fois ou plus sont revenus ces 90 derniers jours.
             </EmptyState>

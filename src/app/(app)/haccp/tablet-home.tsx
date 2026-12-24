@@ -6,12 +6,13 @@ import { traceStats } from "@/lib/services/haccp/haccp-trace";
 import { listFryers } from "@/lib/services/haccp/haccp-routines";
 import { personnelBoard } from "@/lib/services/haccp/haccp-personnel";
 import { thermometersDue } from "@/lib/services/haccp/haccp-thermometers";
+import { openSanitaryAlerts } from "@/lib/services/haccp/haccp-alerts";
 import { openRecallAlerts } from "@/lib/services/haccp/product-recalls";
 import { ModuleTiles, lateModules, unusedTiles } from "./module-tiles";
 import { NowCard } from "./now-card";
 import { OpenedCard } from "./opened-card";
 import { openedProductsWatch } from "@/lib/services/haccp/haccp-opened";
-import { RecallBanner } from "./recall-banner";
+import { RecallBanner, SanitaryAlertBanner } from "./recall-banner";
 import { MoreLinks } from "./more-links";
 import { StarterCard } from "./starter-card";
 import { haccpStarterFacts } from "@/lib/services/haccp/haccp-starter";
@@ -32,7 +33,7 @@ export async function TabletHome({
   establishmentId: string;
   establishmentName: string;
 }) {
-  const [grid, tr, recalls, staff, now, th, starter, fryers, opened] = await Promise.all([
+  const [grid, tr, recalls, staff, now, th, starter, fryers, opened, sanitary] = await Promise.all([
     haccpDailyGrid(ctx, establishmentId, { days: 1 }),
     traceStats(ctx, establishmentId),
     openRecallAlerts(ctx, establishmentId),
@@ -42,6 +43,7 @@ export async function TabletHome({
     haccpStarterFacts(ctx, establishmentId),
     listFryers(ctx, establishmentId),
     openedProductsWatch(ctx, establishmentId),
+    openSanitaryAlerts(ctx, establishmentId),
   ]);
   const showStarter = starterNeeded(starter);
   const q = `?e=${establishmentId}`;
@@ -131,6 +133,7 @@ export async function TabletHome({
       {/* Tour 5 du chantier HACCP (v0.857) : l'accueil de la tablette n'avait aucun titre principal (lecteur d'écran,
           navigation par titres). Le titre visible reste la tâche du moment. */}
       <h1 className="sr-only">HACCP · {establishmentName}</h1>
+      <SanitaryAlertBanner alerts={sanitary} query={q} large />
       <RecallBanner alerts={recalls} query={q} large />
       {/* Compte neuf (HACCP-002) : « Pour démarrer » au lieu de « Tout est à jour ». Téléphone (HACCP-001) : l'essentiel d'abord. */}
       {showStarter ? (

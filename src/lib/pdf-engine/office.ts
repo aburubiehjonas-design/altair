@@ -15,7 +15,7 @@ import { pluriel } from "@/lib/format/pluriel";
 import { mkdir, readFile, readdir, writeFile } from "node:fs/promises";
 import { basename, join } from "node:path";
 import { strFromU8, strToU8, unzipSync, zipSync } from "fflate";
-import { remplacerBalises } from "@/lib/files/balises";
+import { balisesSeules, remplacerBalises } from "@/lib/files/balises";
 import { PdfEngineError, oneJobAtATime, runEngine, withWorkDir } from "./exec";
 import { withoutExternalLinks } from "./external-links";
 import { putInput } from "./inspect";
@@ -26,7 +26,7 @@ import { isImageFormat, sniffFormat } from "./sniff";
 import { PDF_MAX_FILE_BYTES, frBytes } from "./limits";
 import { printedOnly } from "./printed-cells";
 import { widenColumns } from "./column-widths";
-import { fitSheets } from "./sheet-fit";
+import { MAX_UNZIPPED, fitSheets } from "./sheet-fit";
 import { scansWithText } from "./scan-slides";
 import { uprightText } from "./upright";
 import { editableWord } from "./word";
@@ -383,12 +383,14 @@ async function roomyBook(dir: string, i: number, book: string): Promise<string> 
 /** Diapositives masquées d'un .pptx : PowerPoint ne les imprime pas. Règle pure. */
 export function hiddenSlides(bytes: Uint8Array): number {
   try {
+    let size = 0;
     const slides = unzipSync(bytes, {
-      filter: (f) => /^ppt\/slides\/slide\d+\.xml$/.test(f.name) && f.originalSize < 50 * 1024 * 1024,
+      filter: (f) => /^ppt\/slides\/slide\d+\.xml$/.test(f.name) && (size += f.originalSize) <= MAX_UNZIPPED,
     });
-    return Object.values(slides).filter((x) =>
-      /<p:sld\s[^>]*\bshow="(0|false)"/.test(new TextDecoder().decode(x.subarray(0, 4096))),
-    ).length;
+    return Object.values(slides).filter((x) => {
+      const [root] = balisesSeules(new TextDecoder().decode(x.subarray(0, 4096)), "p:sld");
+      return /\sshow="(0|false)"/.test(root ?? "");
+    }).length;
   } catch {
     return 0;
   }

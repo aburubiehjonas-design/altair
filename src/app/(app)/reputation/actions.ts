@@ -46,7 +46,7 @@ export async function noteAction(_p: FormState, f: FormData): Promise<FormState>
   f = asForm(f);
   const s = await requirePage("reviews.manage");
   try {
-    await saveNote(s.ctx, str(f, "id"), str(f, "note"));
+    await saveNote(s.ctx, str(f, "id"), str(f, "note"), undefined, str(f, "vue"));
   } catch (e) {
     return fail(e);
   }
