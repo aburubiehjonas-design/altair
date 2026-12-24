@@ -4,6 +4,7 @@ import { SiteIcon } from "@/components/site/icons";
 import { FinalCta, PageHero, delay } from "@/components/site/parts";
 import { SECURITY } from "@/lib/site/catalog";
 import { siteSignupOpen } from "@/lib/site/signup";
+import { frShown } from "@/lib/site/typo";
 
 export const metadata: Metadata = sitePageMeta({
   title: "Sécurité, confidentialité et fiabilité d'ALTAIR",
@@ -34,7 +35,7 @@ export default async function SecurityPage() {
               </span>
               <div>
                 <h2 className="font-display text-xl font-bold tracking-[-0.02em]">{s.title}</h2>
-                <p className="mt-2 text-body leading-relaxed text-muted">{s.text}</p>
+                <p className="mt-2 text-body leading-relaxed text-muted">{frShown(s.text)}</p>
               </div>
             </li>
           ))}

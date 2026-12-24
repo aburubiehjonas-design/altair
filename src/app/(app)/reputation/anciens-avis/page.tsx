@@ -81,7 +81,13 @@ export default async function OldReviewsPreviewPage({
                   <div className="flex flex-wrap items-center gap-2 text-sm">
                     <Stars n={i.rating} />
                     <span className="font-semibold">{i.author ?? "Client"}</span>
-                    {i.hold ? <Badge tone="warning">{i.hold}</Badge> : <Badge tone="success">Prête</Badge>}
+                    {i.hold ? (
+                      <Badge tone="warning" className="whitespace-normal!">
+                        {i.hold}
+                      </Badge>
+                    ) : (
+                      <Badge tone="success">Prête</Badge>
+                    )}
                   </div>
                   {i.review && <p className="line-clamp-3 text-sm text-muted">« {i.review} »</p>}
                   <p className="whitespace-pre-line rounded-btn bg-surface-2 p-3 text-sm">{i.reply}</p>

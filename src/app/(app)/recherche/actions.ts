@@ -18,12 +18,13 @@ import { asText } from "@/lib/web/action-args";
  * Recherche rapide (Ctrl K, UX-05) : mêmes droits que la page /recherche (« dashboard.view », organisation et
  * établissements de la personne). Rien pour une tablette, un compte « Mon planning seulement » ou une session expirée.
  */
-export async function quickSearchAction(raw: string): Promise<SearchGroup[]> {
+export async function quickSearchAction(raw: string): Promise<{ groups: SearchGroup[]; incomplete: boolean }> {
   raw = asText(raw);
   const s = await currentSession();
-  if (!s?.ctx || !s.org || s.tablet || isPlanningOnly(s.ctx) || !hasPermission(s.ctx, "dashboard.view")) return [];
+  if (!s?.ctx || !s.org || s.tablet || isPlanningOnly(s.ctx) || !hasPermission(s.ctx, "dashboard.view"))
+    return { groups: [], incomplete: false };
   const ctx = s.ctx;
-  const { q, groups } = await globalSearch(ctx, typeof raw === "string" ? raw : "", todayParis());
+  const { q, groups, incomplete } = await globalSearch(ctx, typeof raw === "string" ? raw : "", todayParis());
   // Tour 2 (pages communes 100/100) : comme /recherche, les pages qui ne sont pas dans la colonne du menu (onglets RH,
   // écrans HACCP) et les mots courants (« fiche de paie », « frigo ») ; la fenêtre retire celles qu'elle montre déjà.
   const session = { ...s, ctx, org: s.org };
@@ -31,9 +32,10 @@ export async function quickSearchAction(raw: string): Promise<SearchGroup[]> {
     hasPermission(ctx, permission as Parameters<typeof hasPermission>[1]),
   );
   const help = helpGroup(q, await guidesOf(session));
-  return openSearchGroups(
+  const open = openSearchGroups(
     [...withSettings(pages, searchSettings(settingEntries(session), q), groups), ...(help ? [help] : [])],
     viewOf(s.org),
     isCentralPurchasing(s.user),
   );
+  return { groups: open, incomplete };
 }

@@ -92,7 +92,7 @@ export default async function SubscriptionsPage({
           <p className="num mt-2 text-h2 font-bold leading-none tracking-[-0.035em]">
             {totals.count ? eur(totals.yearlyHt) : "Donnée manquante"}
           </p>
-          <p className="text-xs text-muted">Coût mensuel × 12</p>
+          <p className="text-xs text-muted">Dernier montant × échéances par an</p>
         </Card>
         <Card>
           <p className="text-xs text-muted">À regarder</p>
@@ -178,7 +178,8 @@ function SubscriptionTable({ list, today, first = "Abonnement" }: { list: Row[];
               <td className="num text-right font-medium">{eur(x.monthlyHt)}</td>
               <td className="num text-right">{eur(x.yearlyHt)}</td>
               <td>
-                {fr(x.nextDate)}
+                {x.nextDate ? fr(x.nextDate) : "Aucune"}
+                {x.endsOn && <span className="block text-xs text-muted">se termine le {fr(x.endsOn)}</span>}
                 {subscriptionDueSoon(x, today) && (
                   <span className="block text-xs text-accent">dans moins de 7 jours</span>
                 )}

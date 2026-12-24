@@ -10,11 +10,15 @@ import { getOnlineSettings, saveOnlineSettings } from "@/lib/services/reservatio
 import { placeGoogleButton } from "@/lib/services/marketing/google-booking-button";
 import {
   ReservationError,
+  closeDays,
   createDefaultServices,
+  removeException,
   saveService,
   setReservationStatus,
 } from "@/lib/services/reservations/reservations";
 import { deliverAfterResponse } from "@/lib/web/mail-after";
+import { pluriel } from "@/lib/format/pluriel";
+import { todayParis } from "@/lib/web/scope";
 import type { FormState } from "@/components/ui/action-form";
 import { asForm } from "@/lib/web/action-args";
 
@@ -42,9 +46,9 @@ export async function openPageAction(_p: FormState, f: FormData): Promise<FormSt
       enabled,
       maxCovers: str(f, "maxCovers") || String(cur.maxCovers),
       autoConfirm: str(f, "autoConfirm") === "1",
-      leadMinutes: String(cur.leadMinutes),
-      days: String(cur.days),
-      message: cur.message,
+      leadMinutes: str(f, "leadMinutes") || String(cur.leadMinutes),
+      days: str(f, "days") || String(cur.days),
+      message: f.has("message") ? str(f, "message") : cur.message,
       // Case montrée à ceux qui peuvent traiter ces demandes (page Groupes) ; sinon le réglage ne bouge pas.
       groups: hasPermission(s.ctx, "quotes.manage") ? str(f, "groups") === "1" : cur.groups,
     });
@@ -89,13 +93,22 @@ export async function googleButtonAction(_p: FormState, f: FormData): Promise<Fo
   };
 }
 
-export async function confirmAction(_p: FormState, f: FormData): Promise<FormState> {
+const ROW_STATUSES = ["confirmee", "annulee", "arrivee", "no_show"] as const;
+const CANCEL_REASON = "Refusée ou annulée par le restaurant";
+
+/** Répondre à une demande, annuler, ou noter la venue du client. */
+export async function reservationStatusAction(_p: FormState, f: FormData): Promise<FormState> {
   f = asForm(f);
   const s = await requirePage("reservations.manage");
+  const status = str(f, "status");
+  if (!(ROW_STATUSES as readonly string[]).includes(status))
+    return { status: "error", message: "Action inconnue : rechargez la page." };
   let r;
   try {
-    r = await setReservationStatus(s.ctx, str(f, "id"), str(f, "status") === "annulee" ? "annulee" : "confirmee", {
+    r = await setReservationStatus(s.ctx, str(f, "id"), status as (typeof ROW_STATUSES)[number], {
       notify: true,
+      // Motif obligatoire pour une annulation (historique) : il manquait, « Refuser » échouait toujours (C04-037).
+      reason: status === "annulee" ? CANCEL_REASON : null,
     });
   } catch (e) {
     return fail(e);
@@ -128,4 +141,46 @@ export async function saveServiceAction(_p: FormState, f: FormData): Promise<For
   }
   revalidatePath(PATH);
   return { status: "success", message: id ? "Service enregistré." : "Service ajouté." };
+}
+
+/** Ferme la réservation en ligne un jour ou une période. */
+export async function closeDaysAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
+  const s = await requirePage("reservations.settings");
+  let r;
+  try {
+    r = await closeDays(
+      s.ctx,
+      {
+        establishmentId: str(f, "establishmentId"),
+        from: str(f, "from"),
+        to: str(f, "to"),
+        serviceId: str(f, "serviceId"),
+        note: str(f, "note"),
+      },
+      todayParis(),
+    );
+  } catch (e) {
+    return fail(e);
+  }
+  revalidatePath(PATH);
+  const done = r.closed ? `${pluriel(r.closed, "jour fermé", "jours fermés")} à la réservation.` : "Déjà fermé.";
+  return {
+    status: "success",
+    message: r.booked
+      ? `${done} Attention : ${pluriel(r.booked, "réservation déjà prise", "réservations déjà prises")} sur ces dates, à prévenir ou à annuler.`
+      : done,
+  };
+}
+
+export async function reopenDayAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
+  const s = await requirePage("reservations.settings");
+  try {
+    await removeException(s.ctx, str(f, "id"));
+  } catch (e) {
+    return fail(e);
+  }
+  revalidatePath(PATH);
+  return { status: "success", message: "Jour rouvert." };
 }
