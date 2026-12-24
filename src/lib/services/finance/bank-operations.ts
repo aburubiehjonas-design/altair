@@ -3,7 +3,7 @@
  * celles à justifier (`attachment_required`), factures candidates pour les justifier, factures déjà reliées
  * (GET /transactions/{id}/matched_invoices, lu en direct). Lecture seule ; les gestes passent par `pennylane-write.ts`.
  */
-import { and, count, desc, eq, sql } from "drizzle-orm";
+import { and, count, desc, eq, gte, inArray, lte, sql } from "drizzle-orm";
 import { contient } from "@/lib/db/contient";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
@@ -121,13 +121,23 @@ export async function operationDetail(ctx: AccessContext, recordId: string, dbx:
         .filter((x) => /^\d+$/.test(x.id));
       const local = refs.length
         ? await dbx
-            .select()
+            .select({
+              id: R.id,
+              kind: R.kind,
+              externalId: R.externalId,
+              thirdParty: R.thirdParty,
+              number: R.number,
+            })
             .from(R)
             .where(
               and(
                 eq(R.organizationId, ctx.organizationId),
                 eq(R.establishmentId, t.establishmentId),
-                sql`${R.kind} in ('supplier_invoice', 'customer_invoice')`,
+                inArray(R.kind, ["supplier_invoice", "customer_invoice"]),
+                inArray(
+                  R.externalId,
+                  refs.map((x) => x.id),
+                ),
               ),
             )
         : [];
@@ -152,11 +162,29 @@ export async function operationDetail(ctx: AccessContext, recordId: string, dbx:
       to = addDays(t.date, 10);
     const taken = new Set((matched ?? []).map((m) => `${m.type}_invoice:${m.id}`));
     const invs = await dbx
-      .select()
+      .select({
+        id: R.id,
+        kind: R.kind,
+        externalId: R.externalId,
+        thirdParty: R.thirdParty,
+        number: R.number,
+        date: R.date,
+        amount: R.amount,
+      })
       .from(R)
-      .where(and(eq(R.organizationId, ctx.organizationId), eq(R.establishmentId, t.establishmentId), eq(R.kind, kind)));
+      .where(
+        and(
+          eq(R.organizationId, ctx.organizationId),
+          eq(R.establishmentId, t.establishmentId),
+          eq(R.kind, kind),
+          gte(R.date, from),
+          lte(R.date, to),
+          // Facture déjà rapprochée d'un autre paiement : ne plus la proposer (C19-045).
+          sql`(${R.raw}->>'reconciled') is distinct from 'true'`,
+        ),
+      );
     candidates = invs
-      .filter((i) => i.amount && i.date && i.date >= from && i.date <= to && !taken.has(`${i.kind}:${i.externalId}`))
+      .filter((i) => i.amount && !taken.has(`${i.kind}:${i.externalId}`))
       .map((i) => {
         const a = abs(Money.of(i.amount!));
         return { i, a, gap: abs(a.sub(due)) };
