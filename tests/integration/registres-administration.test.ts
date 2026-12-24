@@ -889,6 +889,28 @@ describe("calendrier fiscal et social", () => {
   });
 });
 
+describe("exercice et impôt de la société (audit 360° C07-053)", () => {
+  it("deux personnes : chacune garde ce qu'elle a changé, un champ non touché ne revient pas en arrière", async () => {
+    const lire = async () =>
+      (
+        await db
+          .select({ s: schema.companies.calendarSettings })
+          .from(schema.companies)
+          .where(eq(schema.companies.id, company))
+      )[0]!.s;
+    const vide = { companyId: company, fiscalYearEndMonth: "", corporateTax: "", dsnDay: "" } as const;
+    await saveCalendarSettings(A.ctx, vide);
+    await Promise.all([
+      saveCalendarSettings(A.ctx, { ...vide, fiscalYearEndMonth: "6" }, db, new Set(["corporateTax", "dsnDay"])),
+      saveCalendarSettings(A.ctx, { ...vide, corporateTax: "non" }, db, new Set(["fiscalYearEndMonth", "dsnDay"])),
+    ]);
+    expect(await lire()).toEqual({ fiscalYearEndMonth: 6, corporateTax: false, dsnDay: null });
+    // Vider un champ reste possible quand la personne l'a touché.
+    await saveCalendarSettings(A.ctx, vide, db, new Set(["corporateTax", "dsnDay"]));
+    expect(await lire()).toEqual({ fiscalYearEndMonth: null, corporateTax: false, dsnDay: null });
+  });
+});
+
 describe("contrôle qualité par plat", () => {
   it("cible par plat (recipes.manage), contrôle au passe par un cuisinier, verdict et statistiques", async () => {
     await expect(setDishTarget(cook(), { recipeId: recipe, portionWeightG: "320" })).rejects.toThrow(
