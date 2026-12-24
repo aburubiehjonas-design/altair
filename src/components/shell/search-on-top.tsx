@@ -1,7 +1,6 @@
 "use client";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useEffect } from "react";
-import { zoneVisible } from "@/lib/web/reponse-visible";
 
 const CHAMPS = [
   "main input[type=search]",
@@ -16,8 +15,16 @@ const champ = (e: EventTarget | null) =>
   e instanceof HTMLInputElement && e.matches(CHAMPS) && !e.closest("dialog,[role=dialog]") ? e : null;
 const auTelephone = () => window.matchMedia("(pointer: coarse) and (max-width: 1023px)").matches;
 
+/** Place que prendra l'en-tête une fois collé en haut, même s'il est encore sous un bandeau d'information. */
+function entete(): number {
+  const h = [...document.querySelectorAll<HTMLElement>("header")]
+    .filter((e) => /^(sticky|fixed)$/.test(getComputedStyle(e).position) && !e.closest("main"))
+    .map((e) => e.offsetHeight);
+  return Math.max(0, ...h);
+}
+
 function monte(el: HTMLElement) {
-  const dy = Math.round(el.getBoundingClientRect().top - zoneVisible().haut - 12);
+  const dy = Math.round(el.getBoundingClientRect().top - entete() - 12);
   if (dy > 24) window.scrollBy({ top: dy, behavior: "instant" });
 }
 
