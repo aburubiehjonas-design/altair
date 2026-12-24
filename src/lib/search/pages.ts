@@ -20,8 +20,47 @@ export const searchKey = (v: string) =>
 
 /** Mots courants qui ne sont pas dans le titre de la page (chemin de la page → mots). */
 export const PAGE_WORDS: Record<string, readonly string[]> = {
+  "/planning": ["horaires", "shift", "emploi du temps"],
+  "/equipe": [
+    "salarié",
+    "employé",
+    "personnel",
+    "contrat",
+    "dpae",
+    "départ",
+    "démission",
+    "licenciement",
+    "solde de tout compte",
+    "mutuelle",
+    "titre de séjour",
+  ],
+  "/equipe/nouveau": ["embauche", "embaucher un salarié", "ajouter un salarié", "nouveau salarié", "dpae"],
+  "/equipe/demandes": ["demande de congé", "vacances", "congé à accepter"],
+  "/pointeuse": ["pointage", "badgeuse", "heures"],
+  "/altair-pdf": ["pdf"],
+  "/achats/receptions": ["livraison", "réception", "bon de livraison"],
+  "/rh/bande-heures": ["heures supplémentaires", "heures sup"],
+  "/rh/fin-de-mois": ["export comptable", "envoyer les heures", "variables de paie", "heures sup"],
+  "/ventes": ["chiffre d'affaires", "ca", "caisse", "ticket"],
+  "/banque": ["banque", "tva", "solde", "compte bancaire", "virement"],
+  "/menus": ["recette", "plat", "menu", "coût matière", "food cost", "marge"],
+  "/stocks/ratio-matiere": ["food cost", "coût matière"],
+  "/stocks/pertes": ["perte", "casse", "gaspillage"],
+  "/reputation": ["avis"],
+  "/reservations-google": ["réserver une table"],
+  "/haccp/actions-correctives": ["écart", "anomalie", "non conformité"],
+  "/finance/mon-argent": ["bénéfice", "résultat", "chiffre d'affaires", "ca", "marge"],
+  "/finance/benefice": ["impôt", "rentabilité"],
+  "/finance/resultat": ["bénéfice", "perte", "marge"],
+  "/finance/budget": ["objectif"],
+  "/finance/previsions": ["chiffre d'affaires prévu", "ca prévu"],
+  "/finance/simulations": ["simuler", "hausse de prix"],
+  "/finance/pre-bilan": ["bilan", "exercice comptable"],
+  "/finance/comptable": ["comptabilité", "pennylane"],
+  "/finance/commissions": ["redevance", "uber", "deliveroo"],
+  "/finance/a-payer": ["facture impayée", "facture à payer", "retard de paiement", "échéance"],
   "/finance/charges-fixes": ["loyer", "bail", "électricité", "gaz", "eau", "assurance"],
-  "/finance/masse-salariale": ["salaires", "paie", "charges patronales"],
+  "/finance/masse-salariale": ["salaires", "coût du personnel", "paie", "charges patronales"],
   "/finance/abonnements": ["logiciel", "téléphone", "abonnement"],
   "/finance/factures": ["facture", "pennylane"],
   "/achats/factures": ["facture", "fournisseur"],
@@ -126,8 +165,26 @@ export const MODULE_PAGES: Record<string, readonly { href: string; label: string
     { href: "/administratif/objectif/semaine", label: "Point de la semaine", permission: "sales.view" },
     { href: "/administratif/objectif/bilan", label: "Bilan du mois", permission: "sales.view" },
   ],
+  // Pages Finance ouvertes par les onglets ou l'accueil : « budget » et « prévisions » ne donnaient aucune page (tour 12).
+  "/finance/mon-argent": [
+    { href: "/finance/benefice", label: "Bénéfice avant et après impôt", permission: "finance.view" },
+    { href: "/finance/resultat", label: "Résultat estimé", permission: "finance.view" },
+    { href: "/finance/masse-salariale", label: "Masse salariale", permission: "finance.view" },
+    { href: "/finance/previsions", label: "Prévisions", permission: "finance.view" },
+    { href: "/finance/budget", label: "Budget mensuel", permission: "finance.view" },
+    { href: "/finance/simulations", label: "Simulations", permission: "finance.view" },
+    { href: "/finance/comptable", label: "Chiffres du comptable", permission: "accounting.view" },
+    { href: "/finance/pre-bilan", label: "Pré-bilan de l'exercice", permission: "finance.view" },
+    { href: "/finance/commissions", label: "Commissions et redevances", permission: "finance.view" },
+    { href: "/finance/abonnements", label: "Abonnements", permission: "finance.view" },
+  ],
+  "/equipe": [
+    { href: "/equipe/demandes", label: "Demandes d'absence", permission: "team.view" },
+    { href: "/equipe/nouveau", label: "Nouveau salarié", permission: "team.manage" },
+  ],
   "/rh": [
     { href: "/rh/bulletins", label: "Bulletins de paie", permission: "team.sensitive" },
+    { href: "/rh/fin-de-mois", label: "Fin de mois", permission: "team.sensitive" },
     { href: "/rh/acomptes", label: "Acomptes", permission: "team.sensitive" },
     { href: "/rh/conges", label: "Congés payés", permission: "team.view" },
     { href: "/rh/absences", label: "Absences", permission: "team.view" },
@@ -157,14 +214,48 @@ export function nearWord(a: string, b: string): boolean {
   );
 }
 
-/** La recherche (déjà passée par `searchKey`) correspond-elle à ces mots ? « near » : à une faute de frappe près. */
-export function matchWords(rawWords: readonly string[], q: string): "exact" | "near" | null {
-  const words = rawWords.map(searchKey);
-  if (words.some((w) => w.includes(q) || (q.length >= 4 && q.includes(w) && w.length >= 4))) return "exact";
+/** Petits mots qui ne disent rien de la page cherchée (« faire le planning », « demande de congé »), sans accent. */
+const SMALL_WORDS = new Set(
+  "a au aux avec d de des du en et faire l la le les ma mes mon nos notre pour sur un une voir vos votre".split(" "),
+);
+
+/** Du plus sûr au moins sûr ; à partir de `WEAK`, ce n'est qu'une ressemblance. */
+const WEAK = 4;
+
+/**
+ * Proximité entre la recherche (déjà passée par `searchKey`) et une page, null sans rapport :
+ * 0 début d'un mot du titre ; 1 mot courant entier ; 2 début d'un mot courant ; 3 la recherche contient un mot de la page
+ * (« facture altair ») ; 4 une faute de frappe près ; 5 au milieu d'un mot (« gélateur »), dès 4 lettres : « congé »
+ * proposait « Décongélation » avant « Congés payés ».
+ */
+export function matchRank(label: string, otherWords: readonly string[], q: string): number | null {
+  const title = searchKey(label);
+  const others = otherWords.map(searchKey);
+  const all = [title, ...others];
+  const typed = q.split(" ");
+  const useful = typed.filter((w) => !SMALL_WORDS.has(w));
+  const words = useful.length ? useful : typed;
+  // Tous les mots tapés commencent un mot du même texte, dans n'importe quel ordre.
+  const starts = (text: string) => words.every((w) => ` ${text}`.includes(` ${w}`));
+  if (starts(title)) return 0;
+  if (others.some((w) => ` ${w} `.includes(` ${q} `))) return 1;
+  if (others.some(starts)) return 2;
+  if (all.some((w) => w.length >= 4 && ` ${q} `.includes(` ${w} `))) return 3;
   // Faute de frappe : chaque mot de 4 lettres et plus de la recherche doit ressembler à un mot de la page.
-  const long = q.split(" ").filter((x) => x.length >= 4);
-  const tokens = words.flatMap((w) => w.split(" "));
-  return long.length > 0 && long.every((x) => tokens.some((t) => t.includes(x) || nearWord(x, t))) ? "near" : null;
+  const long = words.filter((x) => x.length >= 4);
+  const tokens = all.flatMap((w) => w.split(" "));
+  if (long.length && long.every((x) => tokens.some((t) => t.startsWith(x) || nearWord(x, t)))) return WEAK;
+  return q.length >= 4 && all.some((w) => w.includes(q)) ? WEAK + 1 : null;
+}
+
+/** Les plus proches d'abord ; une simple ressemblance ne sort que si rien de plus sûr n'existe. */
+export function bestMatches<T>(
+  list: readonly { item: T; rank: number }[],
+  limit: number,
+): { items: T[]; weak: boolean } {
+  const best = Math.min(...list.map((x) => x.rank));
+  const kept = list.filter((x) => (best < WEAK ? x.rank < WEAK : x.rank === best)).sort((a, b) => a.rank - b.rank);
+  return { items: kept.slice(0, limit).map((x) => x.item), weak: best >= WEAK };
 }
 
 export function searchPages(
@@ -176,15 +267,14 @@ export function searchPages(
   const q = searchKey(rawQuery);
   if (q.length < 2) return null;
   const seen = new Set<string>();
-  const items: SearchGroup["items"] = [];
-  const near: SearchGroup["items"] = [];
+  const found: { item: SearchGroup["items"][number]; rank: number }[] = [];
   const consider = (href: string, label: string, where: string) => {
     const path = href.split("?")[0]!;
     if (seen.has(path)) return;
-    const match = matchWords([label, ...(PAGE_WORDS[path] ?? [])], q);
-    if (!match) return;
+    const rank = matchRank(label, PAGE_WORDS[path] ?? [], q);
+    if (rank === null) return;
     seen.add(path);
-    (match === "exact" ? items : near).push({ id: `page:${path}`, title: label, detail: where, href });
+    found.push({ item: { id: `page:${path}`, title: label, detail: where, href }, rank });
   };
   for (const c of categories)
     for (const e of c.entries) {
@@ -193,6 +283,5 @@ export function searchPages(
       for (const ch of e.children ?? []) consider(ch.href, ch.label, under);
       for (const sub of MODULE_PAGES[e.href] ?? []) if (can(sub.permission)) consider(sub.href, sub.label, under);
     }
-  const all = [...items, ...near];
-  return all.length ? { key: "pages", label: "Pages", items: all.slice(0, limit) } : null;
+  return found.length ? { key: "pages", label: "Pages", ...bestMatches(found, limit) } : null;
 }

@@ -71,6 +71,7 @@ import { findForbiddenWords } from "@/lib/reputation/rules";
 import { addDaysIso, isHHMM, parisDay, parisInstant, parisTime } from "@/lib/social/rules";
 import { formatOf, formatPrice, isTemplate, parseContent } from "@/lib/studio/rules";
 import { renderVisualPng } from "@/lib/social/render";
+import { CHANGE_AVANT_ENVOI, CHANGE_AVANT_SAISIE, versionActualite } from "@/lib/marketing/version-vue";
 import { writeAudit } from "@/lib/services/core/audit";
 import { notify } from "@/lib/services/core/feedback";
 import { loadAccessContext } from "@/lib/services/core/access";
@@ -875,6 +876,7 @@ export async function updateGooglePost(
   input: GooglePostContent & { scheduledFor: string },
   now = new Date(),
   dbx: DB = defaultDb,
+  vue?: string,
 ) {
   assertPermission(ctx, "reviews.manage");
   const before = await getPostRow(ctx, id, dbx);
@@ -884,6 +886,11 @@ export async function updateGooglePost(
   const at = parseLocalDateTime(input.scheduledFor);
   if (at.getTime() !== before.scheduledFor.getTime() && at.getTime() < now.getTime() - 60_000)
     throw new GooglePostError("La date de publication est passée.");
+  if (vue && vue !== versionActualite(before)) {
+    // Même enregistrement renvoyé après une coupure de réseau : déjà fait.
+    if (versionActualite({ ...content, scheduledFor: at }) === versionActualite(before)) return;
+    throw new GooglePostError(CHANGE_AVANT_SAISIE);
+  }
   notAfterEvent(content, at);
   // Suggestion déplacée après le jour dont elle parle (fermeture, fête) : avec un nouveau texte, elle n'a plus ce jour pour
   // limite ; avec le même texte, elle expirerait en silence.
@@ -912,7 +919,14 @@ export async function updateGooglePost(
         blockedWords: null,
         updatedAt: now,
       })
-      .where(and(eq(P.id, before.id), eq(P.organizationId, ctx.organizationId), eq(P.status, before.status)))
+      .where(
+        and(
+          eq(P.id, before.id),
+          eq(P.organizationId, ctx.organizationId),
+          eq(P.status, before.status),
+          vue ? inchangee(before.updatedAt) : undefined,
+        ),
+      )
       .returning({ id: P.id });
     if (!done.length) throw new GooglePostError("L'actualité vient de changer : rechargez la page.");
     await writeAudit(tx, {
@@ -927,6 +941,9 @@ export async function updateGooglePost(
   });
 }
 
+/** Rien n'a bougé depuis la lecture `lu` (à la milliseconde : la précision des dates JavaScript). */
+const inchangee = (lu: Date) => sql`date_trunc('milliseconds', ${P.updatedAt}) = ${lu}`;
+
 async function transition(
   ctx: AccessContext,
   id: string,
@@ -936,17 +953,26 @@ async function transition(
   extra: (p: PostRow) => Partial<typeof P.$inferInsert>,
   dbx: DB,
   check?: (p: PostRow) => Promise<void>,
+  vue?: string,
 ) {
   assertPermission(ctx, "reviews.manage");
   const before = await getPostRow(ctx, id, dbx);
   if (!from.includes(before.status as GooglePostStatus))
     throw new GooglePostError("Action impossible dans l'état actuel de l'actualité.");
+  if (vue && vue !== versionActualite(before)) throw new GooglePostError(CHANGE_AVANT_ENVOI);
   if (check) await check(before);
   await dbx.transaction(async (tx) => {
     const done = await tx
       .update(P)
       .set({ status: to, updatedAt: new Date(), ...extra(before) })
-      .where(and(eq(P.id, before.id), eq(P.organizationId, ctx.organizationId), eq(P.status, before.status)))
+      .where(
+        and(
+          eq(P.id, before.id),
+          eq(P.organizationId, ctx.organizationId),
+          eq(P.status, before.status),
+          vue ? inchangee(before.updatedAt) : undefined,
+        ),
+      )
       .returning({ id: P.id });
     if (!done.length) throw new GooglePostError("L'actualité vient de changer : rechargez la page.");
     await writeAudit(tx, {
@@ -976,7 +1002,13 @@ async function recheck(ctx: AccessContext, p: PostRow, dbx: DB, now = new Date()
 }
 
 /** Valider un brouillon : il part à son créneau (ou au prochain passage si le créneau est passé). */
-export const approveGooglePost = (ctx: AccessContext, id: string, now = new Date(), dbx: DB = defaultDb) =>
+export const approveGooglePost = (
+  ctx: AccessContext,
+  id: string,
+  now = new Date(),
+  dbx: DB = defaultDb,
+  vue?: string,
+) =>
   transition(
     ctx,
     id,
@@ -992,6 +1024,7 @@ export const approveGooglePost = (ctx: AccessContext, id: string, now = new Date
     }),
     dbx,
     (p) => recheck(ctx, p, dbx, now),
+    vue,
   );
 export const cancelGooglePost = (ctx: AccessContext, id: string, now = new Date(), dbx: DB = defaultDb) =>
   transition(
@@ -1016,7 +1049,13 @@ export const retryGooglePost = (ctx: AccessContext, id: string, now = new Date()
     (p) => recheck(ctx, p, dbx, now),
   );
 /** Publier au prochain passage du planificateur (mêmes contrôles) ; un brouillon est validé au passage. */
-export const publishGooglePostNow = (ctx: AccessContext, id: string, now = new Date(), dbx: DB = defaultDb) =>
+export const publishGooglePostNow = (
+  ctx: AccessContext,
+  id: string,
+  now = new Date(),
+  dbx: DB = defaultDb,
+  vue?: string,
+) =>
   transition(
     ctx,
     id,
@@ -1026,6 +1065,7 @@ export const publishGooglePostNow = (ctx: AccessContext, id: string, now = new D
     (p) => ({ nextAttemptAt: now, ...(p.approvedBy ? {} : { approvedBy: ctx.userId, approvedAt: now }) }),
     dbx,
     (p) => recheck(ctx, p, dbx, now),
+    vue,
   );
 
 /** Retirer de Google une actualité publiée (DELETE). Rien en démonstration. */
@@ -2113,7 +2153,8 @@ async function reconcile(
       : {
           status: "echec",
           lastError: `Publication interrompue et introuvable chez Google${final ? "." : " : nouvel essai."}`,
-          nextAttemptAt: final ? null : now,
+          // Premier essai repris tout de suite ; ensuite, délai croissant comme les autres échecs.
+          nextAttemptAt: final ? null : p.attempts <= 1 ? now : retryAt(now, p.attempts),
         };
     await tx
       .update(P)
@@ -2337,7 +2378,7 @@ async function publishOne(
     }
     // Pas de réponse de Google (délai dépassé, coupure, panne) : l'actualité est peut-être créée. Elle reste « en cours »
     // et `reconcile` la cherche chez Google avant tout nouvel essai, pour ne jamais la publier deux fois.
-    if (e instanceof GoogleError && e.retryable && (e.status === null || e.status === 502 || e.status === 504)) {
+    if (e instanceof GoogleError && e.retryable && (e.status === null || [500, 502, 504].includes(e.status))) {
       await dbx
         .update(P)
         .set({

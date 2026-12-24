@@ -1,3 +1,4 @@
+import { versionActualite } from "@/lib/marketing/version-vue";
 import { Img } from "@/components/ui/img";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -77,7 +78,7 @@ export default async function GooglePostPage({
               {p.status === "brouillon" && (
                 <ActionForm
                   action={approveGooglePostAction}
-                  hidden={{ id: p.id }}
+                  hidden={{ id: p.id, vue: versionActualite(p) }}
                   submit="Valider"
                   pending="Validation…"
                   buttonClass={small}
@@ -88,7 +89,7 @@ export default async function GooglePostPage({
                 (ready.ready ? (
                   <ActionForm
                     action={publishGooglePostNowAction}
-                    hidden={{ id: p.id }}
+                    hidden={{ id: p.id, vue: versionActualite(p) }}
                     submit="Publier maintenant"
                     pending="…"
                     buttonClass={small}
@@ -193,7 +194,11 @@ export default async function GooglePostPage({
         <Card>
           <CardTitle>{editable ? "Modifier" : "Contenu"}</CardTitle>
           {editable ? (
-            <ActionForm action={updateGooglePostAction} hidden={{ id: p.id }} submit="Enregistrer">
+            <ActionForm
+              action={updateGooglePostAction}
+              hidden={{ id: p.id, vue: versionActualite(p) }}
+              submit="Enregistrer"
+            >
               <PostFields v={{ ...p, scheduledFor: `${p.day}T${p.time}` }} />
             </ActionForm>
           ) : (

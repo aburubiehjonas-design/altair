@@ -1421,7 +1421,18 @@ export async function exportCustomerData(
   const leads = await dbx
     .select()
     .from(L)
-    .where(and(eq(L.organizationId, org), eq(L.customerId, c.id)))
+    // Une demande de groupe faite en ligne n'est liée à aucune fiche : retrouvée par l'adresse e-mail du client.
+    .where(
+      and(
+        eq(L.organizationId, org),
+        or(
+          eq(L.customerId, c.id),
+          c.email
+            ? and(isNull(L.customerId), sql`lower(trim(${L.email})) = ${c.email.trim().toLowerCase()}`)
+            : undefined,
+        ),
+      ),
+    )
     .orderBy(asc(L.createdAt));
   entries.push(
     csvEntry(

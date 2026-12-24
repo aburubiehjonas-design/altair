@@ -203,6 +203,36 @@ describe("bouton « Réserver » de la fiche Google", () => {
     expect(gCalls.at(-1)).toBe("PATCH /v1/locations/10/placeActionLinks/altair");
     expect(await getGoogleButton(A.ctx, est, ORIGIN, db, fake, T0)).toMatchObject({ placed: true });
   });
+
+  it("bouton posé : la page dit où il mène vraiment (page fermée, autre plateforme choisie)", async () => {
+    const online = (enabled: boolean) =>
+      saveOnlineSettings(A.ctx, {
+        establishmentId: est,
+        enabled,
+        maxCovers: 8,
+        autoConfirm: true,
+        leadMinutes: 60,
+        days: 30,
+        message: "",
+      });
+    const state = () => getGoogleButton(A.ctx, est, ORIGIN, db, fake, T0);
+    const target = (googleTarget: string, theforkUrl: string | null) =>
+      db
+        .update(schema.bookingChannels)
+        .set({ googleTarget, theforkUrl })
+        .where(eq(schema.bookingChannels.establishmentId, est));
+    expect(await state()).toMatchObject({ placed: true, leadsTo: "altair" });
+    try {
+      await target("thefork", "https://www.thefork.fr/restaurant/essai-r1");
+      expect(await state()).toMatchObject({ placed: true, leadsTo: "thefork" });
+      await target("altair", null);
+      await online(false);
+      expect(await state()).toMatchObject({ placed: true, leadsTo: null });
+    } finally {
+      await target("altair", null);
+      await online(true);
+    }
+  });
 });
 
 describe("accords pris en réservant et réservations à venir", () => {

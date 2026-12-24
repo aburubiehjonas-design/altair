@@ -27,6 +27,7 @@ import { activeMailConfig, enqueueMail } from "@/lib/services/core/mail";
 import { hashToken } from "@/lib/services/core/auth";
 import { writeAudit } from "@/lib/services/core/audit";
 import { dejaSaisi } from "@/lib/services/core/double-geste";
+import { CHANGE_AVANT_ENVOI, CHANGE_AVANT_SAISIE, versionCampagne } from "@/lib/marketing/version-vue";
 import { requireEstablishment, resolveEstablishmentScope } from "@/lib/services/core/scope";
 import { tagSegment } from "@/lib/customers/tags";
 import { loyaltyStatesFor } from "@/lib/services/marketing/loyalty";
@@ -184,18 +185,39 @@ export async function createCampaign(ctx: AccessContext, input: CampaignInput, d
   });
 }
 
-export async function updateCampaign(ctx: AccessContext, id: string, input: CampaignInput, dbx: DB = defaultDb) {
+/** Rien n'a bougé depuis la lecture `lu` (à la milliseconde : la précision des dates JavaScript). */
+const inchangee = (lu: Date) => sql`date_trunc('milliseconds', ${schema.marketingCampaigns.updatedAt}) = ${lu}`;
+
+export async function updateCampaign(
+  ctx: AccessContext,
+  id: string,
+  input: CampaignInput,
+  dbx: DB = defaultDb,
+  vue?: string,
+) {
   assertPermission(ctx, "marketing.manage");
   const c = await load(ctx, id, dbx);
   if (c.status !== "brouillon")
     throw new CampaignError("Campagne déjà envoyée : dupliquez-la pour en préparer une nouvelle.");
   const v = campaignSchema.parse(input);
   if (v.establishmentId !== c.establishmentId) await requireEstablishment(ctx, v.establishmentId, dbx);
+  if (vue && vue !== versionCampagne(c)) {
+    // Même enregistrement renvoyé après une coupure de réseau : déjà fait.
+    if (versionCampagne(v) === versionCampagne(c)) return;
+    throw new CampaignError(CHANGE_AVANT_SAISIE);
+  }
   const [done] = await dbx
     .update(schema.marketingCampaigns)
     .set({ ...v, updatedAt: new Date() })
-    .where(and(eq(schema.marketingCampaigns.id, id), eq(schema.marketingCampaigns.status, "brouillon")))
+    .where(
+      and(
+        eq(schema.marketingCampaigns.id, id),
+        eq(schema.marketingCampaigns.status, "brouillon"),
+        vue ? inchangee(c.updatedAt) : undefined,
+      ),
+    )
     .returning({ id: schema.marketingCampaigns.id });
+  if (!done && vue && (await load(ctx, id, dbx)).status === "brouillon") throw new CampaignError(CHANGE_AVANT_SAISIE);
   if (!done) throw new CampaignError("Campagne déjà envoyée : dupliquez-la pour en préparer une nouvelle.");
   await writeAudit(dbx, {
     organizationId: ctx.organizationId,
@@ -427,10 +449,12 @@ export async function sendCampaign(
   id: string,
   today: string,
   dbx: DB = defaultDb,
+  vue?: string,
 ): Promise<{ recipients: number }> {
   assertPermission(ctx, "marketing.manage");
   const c = await load(ctx, id, dbx);
   if (c.status !== "brouillon") throw new CampaignError("Campagne déjà envoyée.");
+  if (vue && vue !== versionCampagne(c)) throw new CampaignError(CHANGE_AVANT_ENVOI);
   const [org] = await dbx
     .select({ isDemo: schema.organizations.isDemo })
     .from(schema.organizations)
@@ -445,35 +469,49 @@ export async function sendCampaign(
       `${list.length} destinataires : ${MAX_PER_CAMPAIGN} au plus par campagne (limite de Gmail). Choisissez un segment plus précis.`,
     );
   const cr = schema.campaignRecipients;
-  // Audit Marketing MK-13 (v0.583) : toute la file d'e-mails de la boîte du restaurant sur 24 h compte (confirmations de
-  // réservation, bons de commande, campagnes…), pas seulement les campagnes ; une réserve reste pour les e-mails de service.
-  const ob = schema.emailOutbox;
-  const [{ n: sentToday } = { n: 0 }] = await dbx
-    .select({ n: sql<number>`count(*)::int` })
-    .from(ob)
-    .where(
-      and(
-        eq(ob.organizationId, ctx.organizationId),
-        isNull(ob.via),
-        gte(ob.createdAt, sql`now() - interval '24 hours'`),
-      ),
-    );
-  if (sentToday + list.length > MAX_MARKETING_PER_DAY)
-    throw new CampaignError(
-      `Limite d'envoi de Gmail : ${pluriel(Math.max(0, MAX_MARKETING_PER_DAY - sentToday), "destinataire possible", "destinataires possibles")} d'ici demain (${pluriel(sentToday, "e-mail déjà parti", "e-mails déjà partis")} en 24 h, une réserve est gardée pour les confirmations), ${list.length} prévus.`,
-    );
   const [est] = await dbx
     .select({ name: schema.establishments.name })
     .from(schema.establishments)
     .where(eq(schema.establishments.id, c.establishmentId));
 
   await dbx.transaction(async (tx) => {
+    // Deux campagnes envoyées au même instant : la seconde attend, puis compte aussi les e-mails de la première.
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`campagne-envoi:${ctx.organizationId}`}))`);
+    // Exactement le texte lu plus haut : une modification au même instant n'est ni perdue ni envoyée sans relecture.
     const claimed = await tx
       .update(schema.marketingCampaigns)
       .set({ status: "envoyee", sentAt: new Date(), recipientsCount: list.length, updatedAt: new Date() })
-      .where(and(eq(schema.marketingCampaigns.id, id), eq(schema.marketingCampaigns.status, "brouillon")))
+      .where(
+        and(
+          eq(schema.marketingCampaigns.id, id),
+          eq(schema.marketingCampaigns.status, "brouillon"),
+          inchangee(c.updatedAt),
+        ),
+      )
       .returning({ id: schema.marketingCampaigns.id });
-    if (!claimed.length) throw new CampaignError("Campagne déjà envoyée.");
+    if (!claimed.length)
+      throw new CampaignError(
+        (await load(ctx, id, tx as unknown as DB)).status === "brouillon"
+          ? CHANGE_AVANT_ENVOI
+          : "Campagne déjà envoyée.",
+      );
+    // Audit Marketing MK-13 (v0.583) : toute la file d'e-mails de la boîte du restaurant sur 24 h compte (confirmations de
+    // réservation, bons de commande, campagnes…), pas seulement les campagnes ; une réserve reste pour les e-mails de service.
+    const ob = schema.emailOutbox;
+    const [{ n: sentToday } = { n: 0 }] = await tx
+      .select({ n: sql<number>`count(*)::int` })
+      .from(ob)
+      .where(
+        and(
+          eq(ob.organizationId, ctx.organizationId),
+          isNull(ob.via),
+          gte(ob.createdAt, sql`now() - interval '24 hours'`),
+        ),
+      );
+    if (sentToday + list.length > MAX_MARKETING_PER_DAY)
+      throw new CampaignError(
+        `Limite d'envoi de Gmail : ${pluriel(Math.max(0, MAX_MARKETING_PER_DAY - sentToday), "destinataire possible", "destinataires possibles")} d'ici demain (${pluriel(sentToday, "e-mail déjà parti", "e-mails déjà partis")} en 24 h, une réserve est gardée pour les confirmations), ${list.length} prévus.`,
+      );
     for (const p of list) {
       const token = randomBytes(24).toString("base64url");
       // Mesure seulement pour les clients qui l'ont acceptée (accord séparé, CNIL) : pixel + liens suivis.

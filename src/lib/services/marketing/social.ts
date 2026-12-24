@@ -79,6 +79,7 @@ import {
 import { photoSubject } from "@/lib/google-posts/rules";
 import { DAYS, DAY_LABELS, type Day, type WeekHours } from "@/lib/google/fiche-edit";
 import { renderVisualPng } from "@/lib/social/render";
+import { CHANGE_AVANT_ENVOI, CHANGE_AVANT_SAISIE, versionPublication } from "@/lib/marketing/version-vue";
 import { writeAudit } from "@/lib/services/core/audit";
 import { notify } from "@/lib/services/core/feedback";
 import { membersWithAccess } from "@/lib/services/marketing/reputation-policy";
@@ -1340,6 +1341,7 @@ export async function updatePost(
   input: { networks: string[]; caption: string; scheduledAt: string },
   now = new Date(),
   dbx: DB = defaultDb,
+  vue?: string,
 ) {
   assertPermission(ctx, "marketing.manage");
   const before = await getPostRow(ctx, id, dbx);
@@ -1350,6 +1352,11 @@ export async function updatePost(
   const at = parseLocalDateTime(input.scheduledAt);
   if (at.getTime() !== before.scheduledAt.getTime() && at.getTime() < now.getTime() - 60_000)
     throw new SocialError("La date de publication est passée.");
+  if (vue && vue !== versionPublication(before)) {
+    // Même enregistrement renvoyé après une coupure de réseau : déjà fait.
+    if (versionPublication({ ...before, networks, caption, scheduledAt: at }) === versionPublication(before)) return;
+    throw new SocialError(CHANGE_AVANT_SAISIE);
+  }
   await dbx.transaction(async (tx) => {
     const [done] = await tx
       .update(P)
@@ -1362,9 +1369,16 @@ export async function updatePost(
         lastError: null,
         updatedAt: new Date(),
       })
-      .where(and(eq(P.id, before.id), eq(P.status, before.status), eq(P.organizationId, ctx.organizationId)))
+      .where(
+        and(
+          eq(P.id, before.id),
+          eq(P.status, before.status),
+          eq(P.organizationId, ctx.organizationId),
+          vue ? inchangee(before.updatedAt) : undefined,
+        ),
+      )
       .returning({ id: P.id });
-    if (!done) throw new SocialError("Cette publication n'est plus modifiable.");
+    if (!done) throw new SocialError(vue ? CHANGE_AVANT_SAISIE : "Cette publication n'est plus modifiable.");
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
       userId: ctx.userId,
@@ -1377,6 +1391,9 @@ export async function updatePost(
   });
 }
 
+/** Rien n'a bougé depuis la lecture `lu` (à la milliseconde : la précision des dates JavaScript). */
+const inchangee = (lu: Date) => sql`date_trunc('milliseconds', ${P.updatedAt}) = ${lu}`;
+
 async function setStatus(
   ctx: AccessContext,
   id: string,
@@ -1385,16 +1402,25 @@ async function setStatus(
   action: string,
   extra: Partial<typeof P.$inferInsert>,
   dbx: DB,
+  vue?: string,
 ) {
   assertPermission(ctx, "marketing.manage");
   const before = await getPostRow(ctx, id, dbx);
   if (!from.includes(before.status as SocialStatus))
     throw new SocialError("Action impossible dans l'état actuel de la publication.");
+  if (vue && vue !== versionPublication(before)) throw new SocialError(CHANGE_AVANT_ENVOI);
   await dbx.transaction(async (tx) => {
     const done = await tx
       .update(P)
       .set({ status: to, updatedAt: new Date(), ...extra })
-      .where(and(eq(P.id, before.id), eq(P.organizationId, ctx.organizationId), eq(P.status, before.status)))
+      .where(
+        and(
+          eq(P.id, before.id),
+          eq(P.organizationId, ctx.organizationId),
+          eq(P.status, before.status),
+          vue ? inchangee(before.updatedAt) : undefined,
+        ),
+      )
       .returning({ id: P.id });
     if (!done.length) throw new SocialError("La publication vient de changer : rechargez la page.");
     await writeAudit(tx, {
@@ -1410,7 +1436,7 @@ async function setStatus(
 }
 
 /** Valide une publication générée automatiquement (mode « à valider »). */
-export const approvePost = (ctx: AccessContext, id: string, dbx: DB = defaultDb) =>
+export const approvePost = (ctx: AccessContext, id: string, dbx: DB = defaultDb, vue?: string) =>
   setStatus(
     ctx,
     id,
@@ -1419,6 +1445,7 @@ export const approvePost = (ctx: AccessContext, id: string, dbx: DB = defaultDb)
     "social.post_approve",
     { approvedBy: ctx.userId, approvedAt: new Date() },
     dbx,
+    vue,
   );
 /**
  * Annule une publication pas encore parue. Déjà en ligne sur un réseau (nouvel essai en attente sur l'autre) : seul ce qui

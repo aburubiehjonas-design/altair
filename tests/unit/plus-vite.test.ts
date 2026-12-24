@@ -59,6 +59,13 @@ describe("recherche Ctrl K : pages du menu (UX-05)", () => {
     expect(matchPages(pages, "rh equ").map((p) => p.href)).toEqual(["/equipe"]);
     expect(matchPages(pages, "plan").map((p) => p.href)).toEqual(["/planning", "/equipe"]);
     expect(matchPages(pages, "  ")).toEqual([]);
+    // Un morceau au milieu d'un mot ne passe plus à côté de la vraie page ; il sert seulement sans rien de mieux.
+    const two = [
+      { href: "/stocks/pertes", label: "Déclarations", group: "Achats" },
+      { href: "/stocks/ratio-matiere", label: "Ratio matière", group: "Achats" },
+    ];
+    expect(matchPages(two, "ratio").map((p) => p.href)).toEqual(["/stocks/ratio-matiere"]);
+    expect(matchPages(two, "claration").map((p) => p.href)).toEqual(["/stocks/pertes"]);
   });
 
   it("ne renvoie jamais un lien vers une page masquée ni, pour un restaurant, vers la centrale d'achat", () => {

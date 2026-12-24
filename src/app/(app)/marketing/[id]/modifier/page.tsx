@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { versionCampagne } from "@/lib/marketing/version-vue";
 import { notFound, redirect } from "next/navigation";
 import { requirePage } from "@/lib/auth/session";
 import { CampaignError, getCampaign, segmentCounts } from "@/lib/services/marketing/marketing";
@@ -28,7 +29,7 @@ export default async function EditCampaignPage({ params }: { params: Promise<{ i
       <Card className="max-w-3xl">
         <ActionForm
           action={updateCampaignAction}
-          hidden={{ id }}
+          hidden={{ id, vue: versionCampagne(c) }}
           submit="Enregistrer"
           pending="Enregistrement…"
           buttonClass="inline-flex h-11 items-center justify-center rounded-btn bg-accent shadow-accent hover:bg-accent-strong px-5 text-sm font-semibold text-white disabled:opacity-50"

@@ -201,6 +201,10 @@ describe("fiches clients", () => {
     await expect(createCustomer(A.ctx, { lastName: "Autre", phone: "+33611111111" })).rejects.toThrow(
       /déjà sur la fiche de Anne Lemoine/,
     );
+    // Un jour qui n'existe pas : message clair, jamais une erreur de base.
+    await expect(createCustomer(A.ctx, { lastName: "Impossible", birthday: "1980-02-31" })).rejects.toThrow(
+      /anniversaire invalide/,
+    );
     await expect(setConsent(A.ctx, id, { email: true, sms: false, source: null })).rejects.toThrow(
       /comment le client a donné son accord/,
     );

@@ -36,6 +36,13 @@ import {
   demandeEcheancesRh,
   demandeEffectif,
   demandeAnciennete,
+  avisDemandes,
+  joursHabituels,
+  demandeRecord,
+  demandeParDate,
+  demandeDeparts,
+  demandeFinContrat,
+  demandeRappels,
   demandeControleOfficiel,
   demandeNettoyage,
   demandeTemperatures,
@@ -65,7 +72,8 @@ import {
   serviceDemande,
   ventesParServeur,
 } from "@/lib/ialtair/precision";
-import { calculer, definir, regleDuTravail, type Definition } from "@/lib/ialtair/savoir";
+import { listEmployees } from "@/lib/services/team/team";
+import { calculer, definir, demandeSmic, regleDuTravail, smicDuJour, type Definition } from "@/lib/ialtair/savoir";
 import { QUESTION_MAX, normaliser } from "@/lib/ialtair/texte";
 import { enTexte, relireReponse, type Bloc, type Contexte, type Lien, type Reponse } from "@/lib/ialtair/reponse";
 import { pathHidden, type ModuleView } from "@/lib/modules/packs";
@@ -107,7 +115,9 @@ const REPONSEURS: Partial<Record<IntentionId, (d: DemandeVue) => Promise<Bloc | 
   ca: finance.ca,
   // « Combien de personnes demain midi ? » : les tables réservées, et non des ventes qui n'existent pas encore.
   couverts: (d) =>
-    d.periode && d.periode.period.from > d.today
+    d.periode &&
+    (d.periode.period.from > d.today ||
+      (d.periode.period.from === d.today && /(?<= |^)combien de tables?(?= |$)/.test(d.texte)))
       ? sujetOuvert(d, "reservations")
         ? presence.reservations(d)
         : finance.prevision(d)
@@ -150,17 +160,21 @@ const REPONSEURS: Partial<Record<IntentionId, (d: DemandeVue) => Promise<Bloc | 
         ? achats.coutRecette(d)
         : terrain.plats(d),
   equipe_jour: async (d) =>
-    demandeAnciennete(d.texte)
-      ? rh.anciennete(d)
-      : demandePlanningFait(d.texte)
-        ? presence.planningFait(d)
-        : demandeSignatures(d.texte)
-          ? presence.signaturesPlanning(d)
-          : demandeRepos(d.texte)
-            ? presence.repos(d)
-            : demandeEffectif(d.texte)
-              ? rh.effectif(d)
-              : ((await presence.horairesDe(d)) ?? terrain.equipeJour(d)),
+    demandeDeparts(d.texte)
+      ? rh.departs(d)
+      : demandeFinContrat(d.texte)
+        ? rh.finsDeContrat(d)
+        : demandeAnciennete(d.texte)
+          ? rh.anciennete(d)
+          : demandePlanningFait(d.texte)
+            ? presence.planningFait(d)
+            : demandeSignatures(d.texte)
+              ? presence.signaturesPlanning(d)
+              : demandeRepos(d.texte)
+                ? presence.repos(d)
+                : demandeEffectif(d.texte)
+                  ? rh.effectif(d)
+                  : ((await presence.horairesDe(d)) ?? terrain.equipeJour(d)),
   absences: (d) =>
     demandeRepos(d.texte) ? presence.repos(d) : demandeSoldeConges(d.texte) ? rh.soldeConges(d) : terrain.absences(d),
   retards: (d) => (demandePointages(d.texte) ? presence.pointagesManquants(d) : presence.retards(d)),
@@ -171,11 +185,13 @@ const REPONSEURS: Partial<Record<IntentionId, (d: DemandeVue) => Promise<Bloc | 
   haccp: (d) =>
     demandeControleOfficiel(d.texte)
       ? dehors.controleOfficiel(d)
-      : demandeNettoyage(d.texte)
-        ? hygiene.dernierNettoyage(d)
-        : demandeTemperatures(d.texte)
-          ? hygiene.temperatures(d)
-          : terrain.haccp(d),
+      : demandeRappels(d.texte)
+        ? hygiene.rappels(d)
+        : demandeNettoyage(d.texte)
+          ? hygiene.dernierNettoyage(d)
+          : demandeTemperatures(d.texte)
+            ? hygiene.temperatures(d)
+            : terrain.haccp(d),
   caisse,
   connexions: liaisons.connexions,
   acomptes: liaisons.acomptes,
@@ -184,6 +200,8 @@ const REPONSEURS: Partial<Record<IntentionId, (d: DemandeVue) => Promise<Bloc | 
   echeances: dehors.echeances,
   avis: terrain.avis,
   documents: async (d) => {
+    // Une période écrite (« en janvier ») ou une personne : les dates des contrats, et non les seules échéances proches.
+    if (d.periode && demandeFinContrat(d.texte) && hasPermission(d.ctx, "team.view")) return rh.finsDeContrat(d);
     const equipe = demandeEcheancesRh(d.texte) ? await rh.echeancesRh(d) : null;
     // Un titre de séjour n'est que dans les fiches de l'équipe ; un contrat peut aussi être un bail ou une assurance.
     if (equipe && (!/contrats?/.test(d.texte) || /sign/.test(d.texte))) return equipe;
@@ -366,9 +384,56 @@ const LIMITES: readonly { mots: RegExp; titre: string; texte: string; lien?: { h
     texte: "Je ne lis pas vos jours et heures d'ouverture ici : je ne peux pas vous dire si vous êtes ouvert.",
   },
   {
-    mots: /(?<= |^)(?:combien de|nombre de) (?:tables?|places?|chaises?)(?= (?:j ai|ai je|on a|a t on|nous avons|avons nous|dans|en salle|au total|en tout|y a)|$)/,
+    mots: /(?<= |^)factures? (?:\w+ ){0,3}(?:manqu\w*|oubliee?s?)(?= |$)|(?<= |^)manqu\w* (?:\w+ ){0,3}factures?(?= |$)/,
+    titre: "Factures manquantes",
+    texte:
+      "Je ne peux pas voir une facture qui n'est jamais arrivée. Demandez « Quel est mon coût matière ? » : un coût trop bas pour être vrai montre souvent des factures oubliées.",
+    lien: { href: "/achats/factures", label: "Voir les factures reçues" },
+  },
+  {
+    mots: /(?<= |^)(?:factures?|paiements?|mouvements?|operations?) (?:\w+ ){0,3}(?:rapproch\w*|justifi\w*|lettre\w*)(?= |$)/,
+    titre: "Rapprochement bancaire",
+    texte:
+      "Je ne lis pas ici quelles factures sont reliées à un paiement. La page Opérations montre celles qui attendent un justificatif, lues dans Pennylane.",
+    lien: { href: "/banque/operations", label: "Voir les opérations" },
+  },
+  {
+    mots: /(?<= |^)(?:emprunts?|(?:dois|doit|devons|remboursements?|rembourse\w*) (?:\w+ ){0,3}(?:banque|credits?|prets?))(?= |$)/,
+    titre: "Emprunts",
+    texte:
+      "ALTAIR ne connaît pas vos emprunts ni ce qu'il reste à rembourser : demandez-le à votre banque ou à votre comptable.",
+  },
+  {
+    mots: /(?<= |^)(?:imprim\w* (?:\w+ ){0,3}etiquettes?|etiquettes? (?:\w+ ){0,3}imprim\w*)(?= |$)/,
+    titre: "Étiquettes",
+    texte: "Je n'imprime rien d'ici. Les étiquettes de vos préparations se créent et s'impriment dans HACCP.",
+    lien: { href: "/haccp/etiquettes", label: "Ouvrir les étiquettes" },
+  },
+  {
+    mots: /(?<= |^)marges? (?:\w+ )?(?:sur|des|de) (?:les |mes |la |l )?(?:boissons?|alcools?|vins?|bieres?|desserts?|entrees?|plats|cocktails?|nourriture)(?= |$)/,
+    titre: "Marge d'une famille",
+    texte:
+      "Je n'ai pas la marge d'une famille entière. Demandez « Quel est mon coût matière ? », qui sépare la nourriture et les boissons, ou la marge d'un plat précis.",
+    lien: { href: "/finance/resultat", label: "Voir le résultat" },
+  },
+  {
+    mots: /(?<= |^)(?:vaut|valeur de|vendre|prix de) (?:mon |ma |notre |le )(?:restaurants?|affaire|fonds|etablissement|brasserie|commerce)(?= |$)/,
+    titre: "Valeur du restaurant",
+    texte:
+      "Je n'estime pas la valeur de votre restaurant : elle dépend du bail, du fonds et du marché. Votre expert-comptable peut la calculer.",
+  },
+  {
+    mots: /(?<= |^)(?:exporte\w*|telecharge\w*|extraire|extraction)(?= |$)/,
+    titre: "Exporter des données",
+    texte:
+      "Je réponds ici, mais je ne crée pas de fichier. Les fichiers pour votre comptable se téléchargent dans Finance.",
+    lien: { href: "/finance/comptable/exports", label: "Ouvrir les exports" },
+  },
+  {
+    mots: /(?<= |^)taux d occupation(?= |$)|(?<= |^)(?:combien de|nombre de) (?:tables?|places?|chaises?)(?= (?:j ai|ai je|on a|a t on|nous avons|avons nous|dans|en salle|au total|en tout|y a)|$)/,
     titre: "Tables de la salle",
-    texte: "ALTAIR ne connaît pas le nombre de vos tables ni de vos places.",
+    texte:
+      "ALTAIR ne connaît pas le nombre de vos tables ni de vos places : je ne peux pas calculer de taux d'occupation.",
   },
   {
     mots: /(?<= |^)coute(?:nt)? (?:un |une |les |mes )?extras?(?= |$)|(?<= |^)(?:cout|prix) d un extra(?= |$)/,
@@ -520,12 +585,27 @@ const MEME_QUESTION: Partial<Record<IntentionId, string>> = {
   stock: "stock de",
   prix_produit: "prix du",
 };
+const SUR_UNE_PERSONNE = new Set<IntentionId>(["equipe_jour", "absences", "personnel", "retards"]);
 const CHEZ_UN_FOURNISSEUR = new Set<IntentionId>(["achats", "a_payer", "livraisons"]);
 /** La question vise un produit, un endroit, un service, un canal ou un fournisseur, et non le total. */
 const precise = (texte: string): boolean =>
   [lieuDemande, serviceDemande, canalDemande, achatDemande, stockDemande, chezQui].some((f) => f(texte) !== null) ||
   produitsVendus(texte).length > 0 ||
-  demandeHeures(texte);
+  FACETTES.some((f) => f(texte)) ||
+  finance.chargeDite(texte) !== null ||
+  joursHabituels(texte) !== null ||
+  avisDemandes(texte) !== null;
+/** Un angle du sujet que la question suivante ne redit pas : « combien de démissions ? », puis « et l'année dernière ? ». */
+const FACETTES = [
+  demandeHeures,
+  demandeDeparts,
+  demandePertes,
+  demandeTemperatures,
+  demandeNettoyage,
+  demandeCoutHoraire,
+  demandeRecord,
+  demandeParDate,
+];
 /** Le chiffre donné est un total : la réponse écrit ce qu'elle n'a pas su séparer. */
 const sansPrecision = (b: Bloc, mots: readonly string[]): Bloc =>
   b.certitude === "absente"
@@ -561,7 +641,10 @@ export async function repondre(
     avant && (!l.intentions.length || l.devine)
       ? avant.periode
         ? lirePeriode(avant.periode, today, INTENTION[avant.sujets[0]!]?.sens === "futur")
-        : periodeParDefaut(INTENTION[avant.sujets[0]!]?.defaut ?? "mois", today)
+        : // Les départs se lisent sur un an : « et l'année dernière ? » n'est pas le même jour, un an avant.
+          avant.precision && demandeDeparts(avant.precision)
+          ? null
+          : periodeParDefaut(INTENTION[avant.sujets[0]!]?.defaut ?? "mois", today)
       : null;
   const relative = base && periodeRelative(l.texte, base);
   // « Et le vin ? », « et le midi ? » après une réponse : la même question, sur ce mot.
@@ -571,6 +654,31 @@ export async function repondre(
     const chez = chezQui(l.texte) !== null && avant.sujets.some((x) => CHEZ_UN_FOURNISSEUR.has(x));
     if (nom || chez || (!l.intentions.length && precise(l.texte)))
       l = { ...l, intentions: [...avant.sujets], autres: [], texte: nom ? `${MEME_QUESTION[s!]} ${nom}` : l.texte };
+  }
+  // « Combien d'heures Camille a fait ? », puis « et Yanis ? » : la même question, pour l'autre personne.
+  if (
+    avant &&
+    l.suite &&
+    !relative &&
+    (!l.intentions.length || l.devine) &&
+    avant.sujets.some((x) => SUR_UNE_PERSONNE.has(x)) &&
+    hasPermission(ctx, "team.view")
+  ) {
+    const equipe = (
+      await listEmployees(
+        ctx,
+        tousSites.map((s) => s.id),
+      )
+    ).map((x) => x.employee);
+    const dit = normaliser(brut);
+    if (presence.nommees(equipe, dit).length) {
+      // Le nom d'avant est retiré : la réponse ne porte que sur la personne qui vient d'être nommée.
+      const nom = dit.replace(/^(?:et|puis) (?:pour |de |d )?/, "");
+      const ancien = (avant.precision ?? "").split(" ").map((w) => (presence.nommees(equipe, w).length ? null : w));
+      const place = ancien.indexOf(null);
+      const texte = place < 0 ? nom : ancien.flatMap((w, i) => (i === place ? [nom] : w === null ? [] : [w])).join(" ");
+      l = { ...l, intentions: [...avant.sujets], autres: [], texte, devine: false };
+    }
   }
   const fin = (blocs: Bloc[], suites: readonly string[], contexte: Contexte | null = avant): Reponse => ({
     v: 1,
@@ -594,7 +702,7 @@ export async function repondre(
       [bloc({ sujet: "calcul", titre: calcul.titre, texte: calcul.texte, points: calcul.detail, certitude: "sure" })],
       [],
     );
-  const def = definir(l.texte);
+  const def = demandeSmic(l.texte) ? smicDuJour(today) : definir(l.texte);
   if (def) return fin([blocDefinition(def, vue.view)], []);
   if (/(?<= |^)mots? de passe(?= |$)/.test(l.texte) && !motDePasseDemande(l.texte))
     return fin(
@@ -720,7 +828,8 @@ export async function repondre(
       [],
     );
   }
-  const limite = LIMITES.find((x) => x.mots.test(l.texte));
+  // Lue aussi telle qu'elle est écrite : « exporter les ventes » a pu être corrigé en « emporter ».
+  const limite = LIMITES.find((x) => x.mots.test(l.texte) || x.mots.test(normaliser(brut)));
   if (limite) {
     const lien = limite.lien && !pathHidden(limite.lien.href, vue.view) ? [limite.lien] : [];
     return fin([bloc({ sujet: "incompris", titre: limite.titre, texte: limite.texte, liens: lien })], []);
@@ -783,7 +892,16 @@ export async function repondre(
   if (impossible) return fin([bloc({ sujet: "incompris", titre: "Date à vérifier", texte: impossible })], []);
 
   // Sujets, période et établissement ; « et la semaine dernière ? » reprend ce qui n'est pas redit.
-  const { principal, contre } = separerComparaison(l.texte);
+  const comparee = separerComparaison(l.texte);
+  const { principal } = comparee;
+  let { contre } = comparee;
+  // Un jeudi, « hier, plus que mercredi dernier ? » : le mercredi d'avant, et non hier comparé à lui-même.
+  if (contre) {
+    const a = lirePeriode(principal, today),
+      b = lirePeriode(contre, today);
+    if (a?.nature === "jour" && b?.nature === "jour" && a.period.from === b.period.from)
+      contre = addDaysIso(b.period.from, -7).split("-").reverse().join("/");
+  }
   const aPeriode = !!relative || lirePeriode(principal, today) !== null;
   let sujets: IntentionId[] = dansDocuments
     ? ["documents"]

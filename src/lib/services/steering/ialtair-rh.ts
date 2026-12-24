@@ -1,11 +1,15 @@
 /** Réponses d'IA.LTAIR sur l'équipe : effectif, fins de contrat et titres de séjour, solde de congés. Lecture seule. */
-import { hasPermission } from "@/lib/auth/permissions";
+import { and, between, eq, inArray, notInArray, sql } from "drizzle-orm";
+import { db, schema } from "@/lib/db/pool";
+import { assertPermission, hasPermission } from "@/lib/auth/permissions";
 import { pluriel } from "@/lib/format/pluriel";
 import type { Bloc } from "@/lib/ialtair/reponse";
 import { CONTRACT_KINDS } from "@/lib/team/hr";
 import { leaveBalancesFor } from "@/lib/services/team/leave";
 import { rhWatch } from "@/lib/services/team/rh-overview";
-import { listEmployees } from "@/lib/services/team/team";
+import { lirePeriode, type PeriodeLue } from "@/lib/ialtair/periode";
+import { addDaysIso } from "@/lib/reports/period";
+import { END_REASONS, listEmployees } from "@/lib/services/team/team";
 import {
   SITES_MAX,
   blocChiffres,
@@ -100,6 +104,115 @@ export const effectif: Reponseur = async (d) => {
   });
 };
 
+/** « Quand finit le contrat de Camille ? » : sa date de fin ; sans nom, les contrats qui se terminent sur la période. */
+export const finsDeContrat: Reponseur = async (d) => {
+  const tous = await fiches(d);
+  const cites = nommees(
+    tous.map((x) => x.employee),
+    d.ecrit,
+  );
+  // « Se terminent en janvier » : le mois de janvier qui vient.
+  const lue = d.periode && (lirePeriode(d.texte, d.today, true) ?? d.periode);
+  const { from, to } = lue?.entiere ?? { from: d.today, to: addDaysIso(d.today, 365) };
+  const xs = cites.length
+    ? tous.filter((x) => cites.includes(x.employee))
+    : tous.filter((x) => x.contract?.endDate && x.contract.endDate >= from && x.contract.endDate <= to);
+  const un = cites.length === 1 ? xs[0]! : null;
+  const fin = un?.contract?.endDate;
+  const lignes = xs.sort((a, b) => (a.contract?.endDate ?? "9").localeCompare(b.contract?.endDate ?? "9"));
+  return blocChiffres("equipe_jour", d, null, {
+    titre: un ? `Fin de contrat : ${nomDe(un.employee)}` : "Contrats qui se terminent",
+    texte: un
+      ? !un.contract
+        ? `Aucun contrat n'est enregistré pour ${nomDe(un.employee)}.`
+        : fin
+          ? `Le contrat de ${nomDe(un.employee)} se termine le ${frDate(fin)}.`
+          : `Le contrat de ${nomDe(un.employee)} n'a pas de date de fin.`
+      : cites.length
+        ? "Voici les contrats de ces personnes."
+        : `${xs.length ? pluriel(xs.length, "contrat se termine", "contrats se terminent") : "Aucun contrat ne se termine"} du ${frDate(from)} au ${frDate(to)}.`,
+    chiffres: [],
+    certitude: un && !un.contract ? "absente" : "sure",
+    sources: ["Équipe › contrats"],
+    ...(!un && lignes.length
+      ? {
+          tableau: {
+            colonnes: ["Personne", "Fin du contrat"],
+            lignes: lignes
+              .slice(0, LIGNES)
+              .map((x) => [nomDe(x.employee), x.contract?.endDate ? frDate(x.contract.endDate) : "Sans date de fin"]),
+            ...(lignes.length > LIGNES ? { reste: `${lignes.length - LIGNES} autres personnes.` } : {}),
+          },
+        }
+      : {}),
+    liens: [
+      un ? { href: `/equipe/${un.employee.id}`, label: "Ouvrir sa fiche" } : lienSite(d, "/equipe", "Voir l'équipe"),
+    ],
+  });
+};
+
+/** « Combien de personnes ont démissionné ? » : les contrats terminés sur la période, par motif et sans nom. */
+export const departs: Reponseur = async (d) => {
+  assertPermission(d.ctx, "team.view");
+  // Sans période dite : un an jusqu'à aujourd'hui, pour ne pas oublier un départ de ce mois-ci.
+  const an = { from: addDaysIso(d.today, -364), to: d.today };
+  const p: PeriodeLue = d.periode ?? {
+    nature: "plage",
+    period: an,
+    entiere: an,
+    enCours: false,
+    dit: "les 12 derniers mois",
+    parDefaut: true,
+  };
+  const C = schema.employeeContracts,
+    E = schema.employees;
+  const fins = await db
+    .select({ motif: C.endReason, n: sql<number>`count(*)::int` })
+    .from(C)
+    .innerJoin(E, eq(E.id, C.employeeId))
+    .where(
+      and(
+        eq(C.organizationId, d.ctx.organizationId),
+        inArray(E.establishmentId, d.ids),
+        between(C.endDate, p.period.from, p.period.to),
+        // Un avenant ou une mutation dans le groupe ferme un contrat, pas l'emploi de la personne.
+        notInArray(sql`coalesce(${C.endReason}, '')`, ["avenant", "mutation_groupe"]),
+      ),
+    )
+    .groupBy(C.endReason);
+  const total = fins.reduce((n, x) => n + x.n, 0);
+  const demissions = fins.find((x) => x.motif === "demission")?.n ?? 0;
+  const sans = fins.filter((x) => !x.motif).reduce((n, x) => n + x.n, 0);
+  const vise = /demission/.test(d.texte);
+  return blocChiffres("equipe_jour", d, p, {
+    titre: vise ? "Démissions" : "Départs de l'équipe",
+    texte: vise
+      ? `${demissions ? pluriel(demissions, "démission notée", "démissions notées") : "Aucune démission notée"}${total ? `, sur ${pluriel(total, "contrat terminé", "contrats terminés")}` : ""}${sans ? `, dont ${sans} sans motif noté` : ""}.`
+      : total
+        ? `${pluriel(total, "contrat terminé", "contrats terminés")}${demissions ? `, dont ${pluriel(demissions, "démission")}` : ""}${sans ? `${demissions ? " et" : ", dont"} ${sans} sans motif noté` : ""}.`
+        : "Aucun contrat ne s'est terminé sur cette période.",
+    chiffres: [],
+    certitude: sans ? "partielle" : "sure",
+    sources: ["Équipe › contrats"],
+    ...(total
+      ? {
+          tableau: {
+            colonnes: ["Motif", "Contrats"],
+            nombres: [1],
+            lignes: fins
+              .sort((a, b) => b.n - a.n)
+              .map((x) => [
+                END_REASONS.find((r) => r.code === x.motif)?.label ?? x.motif ?? "Motif non noté",
+                String(x.n),
+              ]),
+          },
+        }
+      : {}),
+    aSavoir: ["Je compte les fins de contrat notées dans les fiches de l'équipe."],
+    liens: [{ href: "/equipe", label: "Ouvrir l'équipe" }],
+  });
+};
+
 /** Fins de contrat, périodes d'essai et titres de séjour : les mêmes alertes que la page RH. `null` sans le droit. */
 export async function echeancesRh(d: Demande): Promise<Bloc | null> {
   if (!hasPermission(d.ctx, "team.view")) return null;
@@ -107,16 +220,19 @@ export async function echeancesRh(d: Demande): Promise<Bloc | null> {
   const items = (await Promise.all(sites.map((s) => rhWatch(d.ctx, s.id, d.today)))).flatMap((r) => r.items);
   const sejour = /sejour|autorisation de travail/.test(d.texte),
     essai = /essai/.test(d.texte),
-    signature = /sign/.test(d.texte);
+    signature = /sign/.test(d.texte),
+    visite = /visites? medicales?|medecine du travail/.test(d.texte);
   const cles = sejour
     ? /^(?:sejour|autorisation)-/
     : essai
       ? /^essai-/
       : signature
         ? /^signatures$/
-        : /^(?:cdd|essai)-/;
+        : visite
+          ? /^visites/
+          : /^(?:cdd|essai)-/;
   const xs = items.filter((x) => cles.test(x.key)).sort((a, b) => (a.date ?? "9").localeCompare(b.date ?? "9"));
-  const cache = sejour && !hasPermission(d.ctx, "team.sensitive");
+  const cache = (sejour || visite) && !hasPermission(d.ctx, "team.sensitive");
   return blocChiffres("equipe_jour", d, null, {
     titre: sejour
       ? "Titres de séjour à renouveler"
@@ -124,16 +240,22 @@ export async function echeancesRh(d: Demande): Promise<Bloc | null> {
         ? "Périodes d'essai"
         : signature
           ? "Documents à signer"
-          : "Contrats de l'équipe",
+          : visite
+            ? "Visites médicales"
+            : "Contrats de l'équipe",
     texte: cache
-      ? "Votre compte ne peut pas voir les titres de séjour."
+      ? `Votre compte ne peut pas voir les ${visite ? "visites médicales" : "titres de séjour"}.`
       : xs.length
         ? signature
           ? "Des documents de l'équipe attendent une signature."
-          : `${pluriel(xs.length, "échéance proche", "échéances proches")} dans l'équipe.`
+          : visite
+            ? "Des visites médicales sont à organiser."
+            : `${pluriel(xs.length, "échéance proche", "échéances proches")} dans l'équipe.`
         : signature
           ? "Aucun document envoyé n'attend une signature."
-          : "Aucune échéance proche dans l'équipe.",
+          : visite
+            ? "Aucune visite médicale en retard ni à prévoir dans les 30 jours."
+            : "Aucune échéance proche dans l'équipe.",
     chiffres: [],
     certitude: cache ? "absente" : "sure",
     sources: ["RH › à surveiller"],
