@@ -38,10 +38,19 @@ export async function salesPosterPdf(o: {
   const lay = (s: SalesStep, k: number) => {
     const t = clean(s.timing).replaceAll("\n", " ");
     const tw = t ? bold.widthOfTextAtSize(t, 11 * k) + 16 : 0;
-    const title = wrap(clean(s.title), bold, 17 * k, w - tw),
+    // Délai trop long pour tenir à droite du titre : il passe sur sa propre ligne, dessous.
+    const under = tw > w * 0.4 ? wrap(t, bold, 11 * k, w) : [];
+    const title = wrap(clean(s.title), bold, 17 * k, under.length ? w : w - tw),
       instruction = wrap(clean(s.instruction), reg, 12.5 * k, w),
       phrase = s.phrase ? wrap(`« ${clean(s.phrase)} »`, ital, 13 * k, w) : [];
-    return { t, title, instruction, phrase, h: (title.length * 21 + instruction.length * 16 + phrase.length * 17) * k };
+    return {
+      t: under.length ? "" : t,
+      under,
+      title,
+      instruction,
+      phrase,
+      h: (title.length * 21 + under.length * 15 + instruction.length * 16 + phrase.length * 17) * k,
+    };
   };
   const room = H - HEAD - FOOT - 24;
   // Tout tient sur une page tant que le texte reste lisible à un mètre ; sinon la suite passe sur une deuxième page.
@@ -56,7 +65,8 @@ export async function salesPosterPdf(o: {
   const frame = () => {
     page.drawRectangle({ x: 0, y: H - HEAD, width: W, height: HEAD, color: NAVY });
     text("Nos étapes de vente", M, H - 48, 28, bold, WHITE);
-    text(clean(o.establishment), M, H - 72, 13, reg, WHITE);
+    const name = clean(o.establishment).replaceAll("\n", " ");
+    text(name, M, H - 72, Math.max(7, Math.min(13, (13 * (W - 2 * M)) / reg.widthOfTextAtSize(name, 13))), reg, WHITE);
     const foot = `Version ${o.version}${o.updatedOn ? ` · ${fr(o.updatedOn)}` : ""}`;
     text(foot, W - M - reg.widthOfTextAtSize(foot, 9), 26, 9, reg, GREY);
     y = H - HEAD - 24;
@@ -75,6 +85,10 @@ export async function salesPosterPdf(o: {
     for (const t of l.title) {
       text(t, x, y - 17 * k, 17 * k, bold);
       y -= 21 * k;
+    }
+    for (const t of l.under) {
+      text(t, x, y - 11 * k, 11 * k, bold, GREY);
+      y -= 15 * k;
     }
     for (const t of l.instruction) {
       text(t, x, y - 12 * k, 12.5 * k);
