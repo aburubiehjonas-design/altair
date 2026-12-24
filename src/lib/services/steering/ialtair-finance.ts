@@ -17,6 +17,7 @@ import {
   type Period,
 } from "@/lib/finance";
 import { hasPermission } from "@/lib/auth/permissions";
+import { dureeSansVente } from "@/lib/ialtair/autonomie";
 import { pluriel } from "@/lib/format/pluriel";
 import { addDaysIso, monthOf } from "@/lib/reports/period";
 import {
@@ -67,6 +68,7 @@ import {
   blocChiffres,
   lienPeriode,
   lienSite,
+  moisEntierDe,
   periodeDe,
   references,
   type Demande,
@@ -883,10 +885,10 @@ export const paiements: Reponseur = async (d) => {
     texte:
       connu && voulu
         ? trouves.length
-          ? `${formatEUR(montant)} TTC en ${voulu.dit}${trouves.length === 1 ? `, soit ${valeur(trouves[0]!.sharePct)} des encaissements` : ""}.`
+          ? `${formatEUR(montant)} TTC en ${voulu.dit}${trouves.length === 1 && !absent(trouves[0]!.sharePct) ? `, soit ${valeur(trouves[0]!.sharePct)} des encaissements` : ""}.`
           : `Aucun encaissement en ${voulu.dit} n'est connu sur cette période.`
         : connu && tete
-          ? `Moyen le plus utilisé : ${tete.method}, ${valeur(tete.ttc)} TTC (${valeur(tete.sharePct)}).`
+          ? `Moyen le plus utilisé : ${tete.method}, ${valeur(tete.ttc)} TTC${absent(tete.sharePct) ? "" : ` (${valeur(tete.sharePct)})`}.`
           : "Vos ventes importées ne disent pas comment les clients ont payé.",
     chiffres: [],
     certitude: !connu || (voulu && !trouves.length) ? "absente" : mixte ? "partielle" : "sure",
@@ -957,17 +959,20 @@ const manque = (r: OperatingResult) => [
 ];
 const douteux = (r: OperatingResult) => r.missingCategories.length > 0 || achatsIncomplets(r);
 
-/** « Bénéfice prévu ce mois-ci ? » : le montant à ce jour n'est pas la fin du mois, et la réponse commence par le dire (C19-155). */
+/**
+ * « Bénéfice prévu ce mois-ci ? » : le montant à ce jour n'est pas la fin du mois, et la réponse commence par le dire (C19-155).
+ * De même pour « quel sera », « à la fin de l'année », « je vais finir le mois » (C19-168).
+ */
+const PLUS_TARD =
+  /(?<= |^)(?:(?<!etait |etaient |avait )(?:prevue?s?|attendue?s?|previsions?|previsionnel(?:le)?s?)|sera|seront|aurai|aurons|finirai|finirons|(?:vais|va|vas|allons|vont) (?:\w+ ){0,2}(?:finir|terminer|gagner|perdre|couter|faire|rester|degager)|(?:a|d ici) la fin (?:du mois|de l annee|de la semaine|du trimestre))(?= |$)/;
 const pasPrevu = (d: Demande, p: PeriodeLue) =>
-  !aVenir(d, p) &&
-  p.entiere.to >= d.today &&
-  /(?<= |^)(?<!etait |etaient |avait )(?:prevue?s?|attendue?s?|previsions?|previsionnel(?:le)?s?)(?= |$)/.test(d.texte)
+  !aVenir(d, p) && p.entiere.to >= d.today && PLUS_TARD.test(d.texte)
     ? "Je ne prévois que le chiffre d'affaires. À ce jour : "
     : "";
 const suite = (debut: string, phrase: string) => (debut ? `${debut}${minuscule(phrase)}` : phrase);
 
 export const personnel: Reponseur = async (d) => {
-  const p = periodeDe(d, "personnel");
+  const p = moisEntierDe(d, "personnel");
   const [{ r, avant, c, k }, seuils] = await Promise.all([
     resultats(d, p),
     laborAlertThresholds(d.ctx, d.ids, d.today),
@@ -1217,15 +1222,7 @@ const CHARGES_DITES: readonly (readonly [RegExp, RegExp, string])[] = [
 export const chargeDite = (texte: string) => CHARGES_DITES.find(([mot]) => mot.test(texte)) ?? null;
 
 export const charges: Reponseur = async (d) => {
-  const lue = periodeDe(d, "charges");
-  // « Combien me coûte le loyer par mois ? » : un mois entier, et non le début du mois en cours (C19-159).
-  const p =
-    lue.enCours &&
-    lue.nature === "mois" &&
-    /(?<= |^)(?:par mois|chaque mois|mensuel\w*)(?= |$)/.test(d.texte) &&
-    !/(?<= |^)(?:ce mois|mois en cours)(?= |$)/.test(d.texte)
-      ? lirePeriode("le mois dernier", d.today)!
-      : lue;
+  const p = moisEntierDe(d, "charges");
   const { r, avant, k } = await resultats(d, p);
   const avantPar = new Map(avant.chargesByCategory.map((x) => [x.category, x.amountHt]));
   // « Mes charges fixes » : loyer, énergie, assurances… sans les achats ni les salaires, comme la page Charges fixes.
@@ -1404,6 +1401,29 @@ async function mouvements(d: Demande): Promise<Bloc> {
   });
 }
 
+/** « Combien de temps je peux tenir sans vendre ? » (C19-174). */
+const TENIR =
+  /(?<= |^)tenir (?:\w+ ){0,4}(?:avec|sans) (?:\w+ ){0,3}(?:argent|tresorerie|vendre|ventes?|rentrees?|recettes?|clients?)(?= |$)/;
+
+/** Solde ÷ charges d'un mois hors marchandises (moyenne des 3 derniers mois entiers), établissement par établissement. */
+async function autonomie(d: Demande, soldes: readonly { id: string; nom: string; solde: string }[]) {
+  const mois = [1, 2, 3].reduce<PeriodeLue["period"][]>(
+    (xs) => [monthOf(addDaysIso(xs[0]?.from ?? `${d.today.slice(0, 7)}-01`, -1)), ...xs],
+    [],
+  );
+  return Promise.all(
+    soldes.map(async (s) => {
+      const rs = await Promise.all(mois.map((m) => getOperatingResult(d.ctx, [s.id], m)));
+      const parMois = rs.map((r) =>
+        r.chargesHt.value === null || r.payrollChargesHt.value === null
+          ? null
+          : Money.of(r.chargesHt.value).sub(Money.of(r.costOfGoods.value ?? "0")),
+      );
+      return dureeSansVente(s.nom, s.solde, parMois);
+    }),
+  );
+}
+
 export const tresorerie: Reponseur = async (d) => {
   if (MOUVEMENTS.test(d.texte) && !(d.periode && d.periode.entiere.from > d.today)) return mouvements(d);
   // La position de la page Trésorerie : Pennylane d'abord, relevés importés en secours.
@@ -1449,8 +1469,15 @@ export const tresorerie: Reponseur = async (d) => {
   const prevu = visee && ceJour.every((b) => b !== null) ? Money.sum(ceJour.map((b) => Money.of(b!))) : null;
   const alertes = connus.filter((x) => x.t.breach);
   const manquants = d.sites.length - connus.length;
+  const tenir =
+    TENIR.test(d.texte) && hasPermission(d.ctx, "finance.view")
+      ? await autonomie(
+          d,
+          connus.map((x) => ({ id: x.s.id, nom: x.s.name, solde: x.t.figures.balance.value! })),
+        )
+      : [];
   return blocChiffres("tresorerie", d, null, {
-    texte: `${valeur(solde)} en banque. ${prevu ? `Solde prévu le ${frDate(visee!)} : ${formatEUR(prevu)}.` : `Solde prévu dans ${horizon} jours : ${valeur(fin)}.`}`,
+    texte: `${tenir.length ? `${tenir.join(" ")} ` : ""}${valeur(solde)} en banque. ${prevu ? `Solde prévu le ${frDate(visee!)} : ${formatEUR(prevu)}.` : `Solde prévu dans ${horizon} jours : ${valeur(fin)}.`}`,
     points: alertes.map(
       (x) =>
         `${x.s.name} passerait sous son seuil d'alerte (${formatEUR(Money.of(x.t.threshold))}) le ${frDate(x.t.breach!.date)}.`,
@@ -1458,6 +1485,11 @@ export const tresorerie: Reponseur = async (d) => {
     chiffres: [{ figure: solde }, { figure: fin }],
     ...(manquants ? { certitude: "partielle" as const } : {}),
     aSavoir: [
+      ...(tenir.length
+        ? [
+            "Durée estimée : charges HT moyennes des 3 derniers mois entiers, sans compter les factures déjà en attente.",
+          ]
+        : []),
       ...(manquants ? [`${pluriel(manquants, "établissement")} sans solde bancaire connu.`] : []),
       ...(visee && !prevu
         ? [`Je ne prévois pas le solde au-delà de 90 jours : pas de chiffre pour le ${frDate(visee)}.`]

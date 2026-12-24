@@ -204,8 +204,8 @@ a.st-store:hover { transform: translateY(-2px); }
   }
 }
 
-/* Métiers au téléphone : la liste complète répète le choix par métier, elle ne sert que sans script. */
-@media (width < 40rem) and (scripting: enabled) {
+/* Métiers : la liste complète répète le choix par métier, elle ne sert que sans script. */
+@media screen and (scripting: enabled) {
   .st-metiers-liste {
     display: none;
   }

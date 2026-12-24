@@ -11,6 +11,7 @@ import { pathHidden, viewOf } from "@/lib/modules/packs";
 import { ServiceBriefingCard } from "@/components/home/service-briefing";
 import { serviceBriefing, type ServiceBriefing } from "@/lib/services/steering/service-briefing";
 import { PacksHome } from "./packs-home";
+import { menuCategories } from "./menu-categories";
 import { homeTodo } from "@/lib/services/steering/home-todo";
 import { parseTimeChoice } from "@/lib/home/todo";
 import { ModuleChooser } from "./module-chooser";
@@ -102,6 +103,7 @@ export default async function Dashboard({
       time={parseTimeChoice(sp.temps)}
       longDay={frDate(today, "long")}
       placeName={scope.establishments.length > 1 ? (one?.name ?? "Tous les restaurants") : null}
+      administratifHref={menuCategories(s0).find((c) => c.code === "administratif")?.href ?? null}
       canManage={canManageModules}
       manageOpen={sp.modules === "1"}
       central={isCentralPurchasing(s0.user)}

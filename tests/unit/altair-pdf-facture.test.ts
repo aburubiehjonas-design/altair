@@ -116,3 +116,34 @@ describe("Vérifier une facture : remises, frais, consignes et acomptes ne sont 
     expect(explainGap(toDecimal("3"), list)).toBeNull();
   });
 });
+
+describe("ticket de restaurant", () => {
+  const ticket = (tva: string) =>
+    [
+      "24/12/2026 13:42  Table 7",
+      "2 x Menu midi   18,90   37,80",
+      "1 x Verre vin    6,50    6,50",
+      "2 x Café         2,20    4,40",
+      "TOTAL TTC               48,70",
+      `dont TVA 10 %  42,20     ${tva}`,
+      "dont TVA 20 %   6,50     1,08",
+    ].join("\n");
+
+  it("l'heure et la table ne sont pas un article, la TVA se calcule sur des montants TTC", () => {
+    const r = checkFinancialText(ticket("3,84"));
+    expect(r.verdict).toBe("ok");
+    expect(r.lines).toHaveLength(3);
+    expect(r.findings.map((f) => f.message)).toContain("TVA 10 % = base × taux (base TTC)");
+  });
+
+  it("une TVA fausse reste signalée", () => expect(checkFinancialText(ticket("4,84")).verdict).toBe("incoherent"));
+});
+
+it("virgule perdue au scan : la bonne lecture est proposée, rien n'est corrigé", () => {
+  const r = checkFinancialText("Tomates   10   235   23,50 €\nFarine   10   240   23,50 €");
+  expect(r.findings.map((f) => [f.status, f.suggestion])).toEqual([
+    ["a_verifier", "Tomates 10 2,35 23,50 €"],
+    ["a_verifier", undefined],
+  ]);
+  expect(r.lines).toHaveLength(0);
+});

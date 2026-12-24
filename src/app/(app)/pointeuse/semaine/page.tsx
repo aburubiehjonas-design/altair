@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import type { ReactNode } from "react";
 import { frDate } from "@/lib/team/rh";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
@@ -8,6 +9,7 @@ import { weekBoard } from "@/lib/services/team/clock";
 import { fmtMinutes, serviceDay } from "@/lib/team/clock";
 import { Card, EmptyState, PageHeader, tableClass } from "@/components/ui/primitives";
 import { loadScope } from "../../scope-data";
+import { Ensuite } from "@/components/ui/ensuite";
 import { EstablishmentPicker } from "@/components/ui/establishment-picker";
 import { isCalendarDay } from "@/lib/format/date-heure";
 
@@ -27,6 +29,16 @@ const dayLabel = (d: string) =>
   new Intl.DateTimeFormat("fr-FR", { timeZone: "UTC", weekday: "short", day: "numeric" }).format(
     new Date(`${d}T12:00:00Z`),
   );
+
+/** Les premiers salariés, puis les autres juste après : un écran n'en montre pas plus. */
+function suite<T>(rows: T[], lignes: boolean, dessine: (r: T) => ReactNode) {
+  return (
+    <>
+      {rows.slice(0, 10).map(dessine)}
+      {rows.length > 10 && <Ensuite lignes={lignes}>{rows.slice(10).map(dessine)}</Ensuite>}
+    </>
+  );
+}
 
 export default async function ClockWeekPage({
   searchParams,
@@ -121,7 +133,7 @@ export default async function ClockWeekPage({
             <div className="@container">
               {/* Téléphone et tablette (v0.894) : le total d'abord, puis les sept jours, sans tableau à faire glisser. */}
               <ul className="grid items-start gap-2 @3xl:grid-cols-2 @3xl:gap-3 @5xl:hidden">
-                {w.rows.map((r) => {
+                {suite(w.rows, false, (r) => {
                   const gap = gapOf(r);
                   const missing = r.cells.filter((c) => c.worked === null && !c.running && !c.pending);
                   return (
@@ -192,7 +204,7 @@ export default async function ClockWeekPage({
                     </tr>
                   </thead>
                   <tbody>
-                    {w.rows.map((r) => {
+                    {suite(w.rows, true, (r) => {
                       return (
                         <tr key={r.employee.id}>
                           <td>

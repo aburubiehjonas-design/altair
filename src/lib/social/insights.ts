@@ -1,5 +1,5 @@
 import { D } from "@/lib/finance/decimal";
-import { deLieu } from "@/lib/format/lieu";
+import { aLieu, deLieu } from "@/lib/format/lieu";
 import { pluriel } from "@/lib/format/pluriel";
 
 /**
@@ -12,6 +12,8 @@ import { pluriel } from "@/lib/format/pluriel";
  * 3. à défaut, repère courant de la restauration : 11 h 00 (déjeuner).
  */
 export const MIN_POSTS_WITH_STATS = 8;
+/** Une heure n'est conseillée qu'avec au moins deux publications : une seule, très aimée, ne prouve pas un horaire. */
+export const MIN_POSTS_PER_HOUR = 2;
 export const WEEKDAYS = ["dimanche", "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi"] as const;
 export type BestTimeMethod = "statistiques" | "ventes" | "defaut";
 export interface BestTime {
@@ -43,10 +45,12 @@ export function bestPostingTimes(input: { posts: readonly PostStat[]; tickets: r
     return reach ? new D(xs.reduce((a, p) => a + (p.interactions ?? 0), 0)).div(reach) : null;
   };
   const bestHour = (xs: readonly PostStat[]) => {
-    let best: { hour: number; rate: D } | null = null;
+    let best: { hour: number; rate: D; posts: number } | null = null;
     for (const h of [...new Set(xs.map((p) => p.hour))].sort((a, b) => a - b)) {
-      const r = rateOf(xs.filter((p) => p.hour === h));
-      if (r && (!best || r.gt(best.rate))) best = { hour: h, rate: r };
+      const at = xs.filter((p) => p.hour === h);
+      if (at.length < MIN_POSTS_PER_HOUR) continue;
+      const r = rateOf(at);
+      if (r && (!best || r.gt(best.rate))) best = { hour: h, rate: r, posts: at.length };
     }
     return best;
   };
@@ -60,7 +64,7 @@ export function bestPostingTimes(input: { posts: readonly PostStat[]; tickets: r
         weekday: wd,
         time: hh(pick.hour),
         method: "statistiques" as const,
-        reason: `${pick.rate.times(100).toDecimalPlaces(1).toString().replace(".", ",")} % d'interactions par personne touchée à cette heure${day ? ` le ${WEEKDAYS[wd]}` : " (tous jours confondus)"}, d'après ${withStats.length} publications.`,
+        reason: `${pick.rate.times(100).toDecimalPlaces(1).toString().replace(".", ",")} % d'interactions par personne touchée à cette heure${day ? ` le ${WEEKDAYS[wd]}` : " (tous jours confondus)"}, d'après ${pick.posts} publications à cette heure (${withStats.length} mesurées en tout).`,
       };
     }
     const day = input.tickets.filter((t) => t.weekday === wd && t.tickets > 0);
@@ -113,14 +117,14 @@ export function ideaCaption(
 ): string {
   switch (idea.kind) {
     case "plat":
-      return `${idea.dish}, l'un des plats les plus demandés chez ${restaurant}.\nEt vous, vous l'avez déjà goûté ?`;
+      return `${idea.dish}, l'un des plats les plus demandés ${aLieu(restaurant)}.\nEt vous, vous l'avez déjà goûté ?`;
     case "nouveau":
       return `Nouveau à la carte ${deLieu(restaurant)} : ${idea.dish}.\nVenez le découvrir et dites-nous ce que vous en pensez.`;
     case "moment":
-      return `${idea.hint}\nRéservez votre table chez ${restaurant}.`;
+      return `${idea.hint}\nRéservez votre table ${aLieu(restaurant)}.`;
     case "avis": {
       const t = idea.text.trim().replace(/\s+/g, " ");
-      return `« ${t.length > 400 ? `${t.slice(0, 400).replace(/\s+\S*$/, "")}…` : t} »\nMerci pour cet avis 5 étoiles, à très vite chez ${restaurant}.`;
+      return `« ${t.length > 400 ? `${t.slice(0, 400).replace(/\s+\S*$/, "")}…` : t} »\nMerci pour cet avis 5 étoiles, à très vite ${aLieu(restaurant)}.`;
     }
   }
 }

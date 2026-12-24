@@ -5,7 +5,7 @@ import type { Metadata } from "next";
 import { ScopeFilter } from "@/components/shell/period-filter";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
-import { Money, comparisonPeriod, formatEUR, figureChange, type Figure, type GroupBreakdown } from "@/lib/finance";
+import { Money, comparisonPeriod, formatEURRond, figureChange, type Figure, type GroupBreakdown } from "@/lib/finance";
 import { getSalesDetail } from "@/lib/services/finance/sales-detail";
 import { SalesVolumeError } from "@/lib/services/finance/sales";
 import { previousPeriod } from "@/lib/reports/period";
@@ -609,9 +609,7 @@ export default async function SalesDetailPage({
                                 title={`${c.averageHt.label} : ${c.averageHt.value === null ? "Donnée manquante" : formatFigure(c.averageHt)} · total ${c.ht.value === null ? "—" : formatFigure(c.ht)} · ${pluriel(c.tickets.value ?? 0, "ticket")} · ${c.averageHt.formula}`}
                                 data-cell={`${w.weekday}-${h}`}
                               >
-                                {c.averageHt.value === null
-                                  ? ""
-                                  : formatEUR(Money.of(c.averageHt.value)).replace(/,\d\d/, "")}
+                                {c.averageHt.value === null ? "" : formatEURRond(Money.of(c.averageHt.value))}
                               </td>
                             );
                           })}
