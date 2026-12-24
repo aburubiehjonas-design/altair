@@ -158,18 +158,21 @@ export default async function ChecklistsPage({
                     </thead>
                     <tbody>
                       {runs.map(({ run: r, by }) => (
-                        <tr key={r.id} className={`relative hover:bg-surface-2 ${r.cancelledAt ? "opacity-50" : ""}`}>
+                        <tr key={r.id} className={`hover:bg-surface-2 ${r.cancelledAt ? "opacity-50" : ""}`}>
                           <td className="num whitespace-nowrap">
-                            {/* Tour 11 : toute la ligne s'ouvre au doigt (le lien ne faisait que 17 px de haut). */}
+                            {/* Tour 11 : lien de 44 px au doigt (17 px avant) ; pas de lien étendu à la ligne, Safari ignore « relative » sur un <tr>. */}
                             <Link
                               href={`/haccp/checklists/resultats/${r.id}`}
-                              className="hover:text-accent after:absolute after:inset-0 after:z-10"
+                              className="hover:text-accent pointer-coarse:-my-3 pointer-coarse:flex pointer-coarse:min-h-11 pointer-coarse:items-center"
                             >
                               {fmtDateTime(r.doneAt)}
                             </Link>
                           </td>
                           <td data-label="Liste de contrôle">
-                            <Link href={`/haccp/checklists/resultats/${r.id}`} className="hover:text-accent">
+                            <Link
+                              href={`/haccp/checklists/resultats/${r.id}`}
+                              className="hover:text-accent pointer-coarse:-my-3 pointer-coarse:flex pointer-coarse:min-h-11 pointer-coarse:items-center"
+                            >
                               {r.templateName}
                             </Link>
                             {r.cancelledAt && (

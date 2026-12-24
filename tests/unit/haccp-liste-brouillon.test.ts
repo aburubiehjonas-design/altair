@@ -55,9 +55,8 @@ describe("Brouillon d'une liste de contrôle", () => {
 });
 
 describe("historiques des listes et des réceptions", () => {
-  it.each(["checklists", "receptions"])("%s : toute la ligne s'ouvre au doigt", (page) => {
+  it.each(["checklists", "receptions"])("%s : les liens se touchent au doigt (44 px)", (page) => {
     const src = readFileSync(`src/app/(app)/haccp/${page}/page.tsx`, "utf8");
-    expect(src).toContain("className={`relative hover:bg-surface-2");
-    expect(src).toContain("after:absolute after:inset-0 after:z-10");
+    expect(src.match(/pointer-coarse:min-h-11/g)).toHaveLength(2);
   });
 });
