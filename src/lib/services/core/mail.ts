@@ -348,8 +348,19 @@ export async function platformInboxBox(): Promise<{ user: string; pass: string }
  * sinon null. À ne pas utiliser pour un e-mail adressé à la boîte du restaurant elle-même (cfg.address) : utiliser activeMailConfig.
  */
 export async function teamMailConfig(organizationId: string, dbx: DB | Tx = defaultDb): Promise<MailConfig | null> {
-  const own = await activeMailConfig(organizationId, dbx);
-  if (own) return own;
+  return (await activeMailConfig(organizationId, dbx)) ?? altairMailConfig(organizationId, dbx);
+}
+
+/**
+ * Boîte d'envoi d'un code personnel (C13-080) : celle d'ALTAIR d'abord, celle du restaurant si elle manque ou a atteint sa
+ * limite. Un code qui prouve l'identité d'une personne ne laisse pas de copie dans une boîte partagée.
+ */
+export async function personalMailConfig(organizationId: string, dbx: DB | Tx = defaultDb): Promise<MailConfig | null> {
+  return (await altairMailConfig(organizationId, dbx)) ?? activeMailConfig(organizationId, dbx);
+}
+
+/** Boîte ALTAIR au nom du restaurant, ou null (absente, restaurant de démonstration ou suspendu, limite atteinte). */
+async function altairMailConfig(organizationId: string, dbx: DB | Tx): Promise<MailConfig | null> {
   const [org] = await dbx
     .select({
       name: schema.organizations.name,

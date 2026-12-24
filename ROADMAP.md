@@ -49,6 +49,7 @@
 **24/12/2026 (v0.1238)** : Aide, audit 360°, tour 17 : les messages disent quoi faire ensuite.
 
 **24/12/2026 (v0.1304)** : Sécurité (audit 360°, chantier 13, tour 21) : appareil relié et boîte d'envoi changée annoncés au propriétaire, lien de mot de passe envoyé par ALTAIR.
+**24/12/2026 (v0.1305)** : Sécurité (audit 360°, chantier 13, tour 22) : code de signature du salarié envoyé par la boîte d'ALTAIR.
 
 **24/12/2026 (v0.1249)** : Aide, audit 360°, tour 16 : une phrase simple sous chaque grand chiffre.
 **24/12/2026 (v0.1241)** : Sécurité (audit 360°, chantier 13, tour 16) : un téléphone perdu ne reçoit plus de notifications après un changement de mot de passe, connexion des applis Android jamais copiée.

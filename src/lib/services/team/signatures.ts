@@ -34,6 +34,7 @@ import { requireEstablishment } from "@/lib/services/core/scope";
 import { generateHrDocument, type DocOptions } from "@/lib/services/team/hr-documents";
 import {
   activeMailConfig,
+  personalMailConfig,
   teamMailConfig,
   enqueueMail,
   mailLimitReached,
@@ -720,7 +721,7 @@ export async function sendSignatureCode(loc: Locator, meta: Meta, dbx: DB = defa
     throw new SignatureError("Trop de codes demandés : demandez un nouveau lien à votre responsable.");
   if (r.codeSentAt && Date.now() - r.codeSentAt.getTime() < 60_000)
     throw new SignatureError("Un code vient d'être envoyé : patientez une minute avant d'en demander un autre.");
-  const cfg = await teamMailConfig(r.organizationId, dbx);
+  const cfg = await personalMailConfig(r.organizationId, dbx);
   if (!cfg) throw new SignatureError("L'envoi d'e-mails est momentanément indisponible. Réessayez plus tard.");
   const code = String(randomInt(0, 1_000_000)).padStart(6, "0");
   await dbx.transaction(async (tx) => {
