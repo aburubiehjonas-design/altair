@@ -1,5 +1,6 @@
 import { FormPending } from "@/components/ui/form-pending";
 import type { Metadata } from "next";
+import { ownKey } from "@/lib/web/params";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, Download, Maximize2 } from "lucide-react";
@@ -101,7 +102,8 @@ export default async function InvoicePage({
   const r = d.record;
   const write = hasPermission(s.ctx, "pennylane.write");
   const pay = PAY[r.paymentStatus] ?? PAY.unknown!;
-  const pl = typeof sp.pl === "string" ? (PL[sp.pl] ?? null) : null;
+  const plKey = ownKey(PL, sp.pl);
+  const pl = plKey ? PL[plKey]! : null;
   const file = `/finance/factures/${r.id}/fichier`;
   const hidden = <input type="hidden" name="id" value={r.id} />;
   const cats = write ? await pennylaneCategories(s.ctx, r.establishmentId).catch(logged("factures/[id]", null)) : null;

@@ -260,17 +260,25 @@ export function cleaningDueNow(
   nowHHMM: string,
   eveningService: boolean,
 ): boolean {
-  const lastDay = lastAt ? lastAt.slice(0, 10) : null;
-  if (
-    frequency === "service" &&
-    eveningService &&
-    nowHHMM >= SERVICE_SPLIT &&
-    lastDay === today &&
-    lastAt!.slice(11, 16) < SERVICE_SPLIT
-  )
-    return true;
-  return cleaningDue(frequency, lastDay, today);
+  return (
+    eveningPassDue(frequency, lastAt, today, nowHHMM, eveningService) ||
+    cleaningDue(frequency, lastAt ? lastAt.slice(0, 10) : null, today)
+  );
 }
+
+/** Le passage du midi est fait et celui du soir est demandé (même règle que ci-dessus). */
+export const eveningPassDue = (
+  frequency: string,
+  lastAt: string | null,
+  today: string,
+  nowHHMM: string,
+  eveningService: boolean,
+): boolean =>
+  frequency === "service" &&
+  eveningService &&
+  nowHHMM >= SERVICE_SPLIT &&
+  lastAt?.slice(0, 10) === today &&
+  lastAt.slice(11, 16) < SERVICE_SPLIT;
 
 /**
  * Huile de friture : composés polaires ≤ 25 % (limite réglementaire de dégradation des huiles), température de friture ≤ 180 °C
