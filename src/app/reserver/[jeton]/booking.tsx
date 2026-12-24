@@ -1,7 +1,7 @@
 "use client";
 import { useActionState, useEffect, useState, useTransition } from "react";
 import { useChanged } from "@/lib/react/use-changed";
-import { bookAction, timesAction, type BookState } from "./actions";
+import { bookAction, nextDayAction, timesAction, type BookState } from "./actions";
 import { Button, Input, Label, Select } from "@/components/ui/primitives";
 import { useKeptSubmit } from "@/components/ui/kept-submit";
 import { estCoupureReseau, sansCoupure } from "@/lib/web/coupure-reseau";
@@ -29,17 +29,27 @@ export function PublicBooking({ token, info, via = null }: { token: string; info
   const [time, setTime] = useState("");
   const [loading, start] = useTransition();
   const [offline, setOffline] = useState(false);
+  /** Coordonnées affichées dès la première heure choisie, puis gardées : changer de date ne les efface plus. */
+  const [opened, setOpened] = useState(false);
+  const [searching, search] = useTransition();
+  const [noNext, setNoNext] = useState(false);
   const [state, action, pending] = useActionState<BookState, FormData>(sansCoupure(bookAction), {
     status: "idle",
     message: null,
   });
   const actionSubmit = useKeptSubmit(state, action);
   // Autre jour ou autre nombre de couverts : l'heure choisie n'est plus valable.
-  if (useChanged(`${day}|${covers}`)) setTime("");
+  if (useChanged(`${day}|${covers}`)) {
+    setTime("");
+    setNoNext(false);
+  }
   useEffect(() => {
+    if (state.status === "done") return;
     start(async () => {
       try {
-        setTimes(await timesAction(token, day, covers));
+        const free = await timesAction(token, day, covers);
+        setTimes(free);
+        setTime((t) => (free.some((x) => x.time === t) ? t : ""));
         setOffline(false);
       } catch (e) {
         // Coupure de réseau : on le dit au lieu d'une page d'erreur ; le choix du jour et des couverts reste.
@@ -48,7 +58,8 @@ export function PublicBooking({ token, info, via = null }: { token: string; info
         setTimes([]);
       }
     });
-  }, [token, day, covers]);
+    // Refus (heure prise entre-temps) : les heures sont relues, celles qui ne sont plus libres disparaissent.
+  }, [token, day, covers, state]);
   if (state.status === "done")
     return (
       <div role="status" className="space-y-2 text-sm" data-booking-done>
@@ -61,8 +72,20 @@ export function PublicBooking({ token, info, via = null }: { token: string; info
             ? "À bientôt ! Une confirmation vous est envoyée par e-mail si vous l'avez indiqué."
             : "Le restaurant vous confirme votre table très vite (par téléphone ou par e-mail)."}
         </p>
+        {state.manage && (
+          <p>
+            <a href={state.manage} className="inline-flex min-h-11 items-center text-accent underline" data-manage-link>
+              Voir ou annuler ma réservation
+            </a>
+          </p>
+        )}
       </div>
     );
+  const refused = state.status === "error" && (
+    <p role="alert" className="rounded-tile border border-danger/25 bg-danger/8 px-4 py-3 text-sm text-danger">
+      {state.message}
+    </p>
+  );
   const services = [...new Set((times ?? []).map((t) => t.service))];
   return (
     <form action={action} onSubmit={actionSubmit} className="space-y-4">
@@ -115,10 +138,36 @@ export function PublicBooking({ token, info, via = null }: { token: string; info
             revenez.
           </p>
         ) : !times.length ? (
-          <p className="text-sm text-muted" data-no-times>
-            Aucune disponibilité ce jour-là pour {covers} personne{covers > 1 ? "s" : ""}. Essayez une autre date ou
-            appelez le restaurant.
-          </p>
+          <div className="space-y-2 text-sm text-muted" data-no-times>
+            <p>
+              Aucune disponibilité ce jour-là pour {covers} personne{covers > 1 ? "s" : ""}. Essayez une autre date ou
+              appelez le restaurant.
+            </p>
+            {noNext ? (
+              <p role="status">Rien de libre dans le mois qui suit : appelez le restaurant.</p>
+            ) : (
+              <button
+                type="button"
+                disabled={searching}
+                onClick={() =>
+                  search(async () => {
+                    try {
+                      const next = await nextDayAction(token, day, covers);
+                      if (next) setDay(next);
+                      else setNoNext(true);
+                    } catch (e) {
+                      if (!estCoupureReseau(e)) throw e;
+                      setOffline(true);
+                    }
+                  })
+                }
+                className="inline-flex min-h-11 items-center rounded-btn border border-border bg-surface px-3 font-semibold text-fg shadow-xs hover:border-accent disabled:opacity-50"
+                data-next-day
+              >
+                {searching ? "Recherche…" : "Prochaine date libre"}
+              </button>
+            )}
+          </div>
         ) : (
           services.map((sv) => (
             <div key={sv} className="mb-2">
@@ -130,7 +179,10 @@ export function PublicBooking({ token, info, via = null }: { token: string; info
                     <button
                       key={t.time}
                       type="button"
-                      onClick={() => setTime(t.time)}
+                      onClick={() => {
+                        setTime(t.time);
+                        setOpened(true);
+                      }}
                       aria-pressed={time === t.time}
                       data-time={t.time}
                       className={`num h-11 min-w-16 rounded-btn border px-3 text-sm font-semibold ${time === t.time ? "border-accent bg-accent text-white shadow-accent" : "border-border bg-surface shadow-xs hover:border-accent"}`}
@@ -143,8 +195,9 @@ export function PublicBooking({ token, info, via = null }: { token: string; info
           ))
         )}
       </fieldset>
-      {time && (
-        <div className="space-y-3 border-t border-border pt-4">
+      {!time && !loading && refused}
+      {opened && (
+        <div className={time ? "space-y-3 border-t border-border pt-4" : "hidden"} data-contact>
           <div className="grid grid-cols-2 gap-3">
             <div>
               <Label htmlFor="bk-name" required>
@@ -200,11 +253,7 @@ export function PublicBooking({ token, info, via = null }: { token: string; info
             </a>
             .
           </p>
-          {state.status === "error" && (
-            <p role="alert" className="rounded-tile border border-danger/25 bg-danger/8 px-4 py-3 text-sm text-danger">
-              {state.message}
-            </p>
-          )}
+          {refused}
           <Button type="submit" className="w-full" disabled={pending}>
             {pending
               ? "Envoi…"
