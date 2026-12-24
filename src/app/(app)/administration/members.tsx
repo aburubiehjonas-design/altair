@@ -29,7 +29,7 @@ export type Member = {
   all: boolean;
   establishments: Est[];
   lastLoginAt: Date | null;
-  pendingInviteUntil: Date | null;
+  inviteUntil: Date | null;
   self: boolean;
   editable: boolean;
   customizable: boolean;
@@ -42,6 +42,17 @@ export type Member = {
   viaGroup: boolean;
 };
 const fr = (d: Date) => d.toLocaleString("fr-FR", { timeZone: "Europe/Paris", dateStyle: "short", timeStyle: "short" });
+
+/** Personne jamais connectée : invitation en cours avec sa date de fin, ou expirée et à renvoyer (C07-064). */
+export function InviteBadge({ until, shared }: { until: Date | null; shared: boolean }) {
+  // Compte partagé avec une autre organisation : aucun lien ne part d'ici.
+  if (!until || shared) return <Badge tone="neutral">jamais connecté</Badge>;
+  return until > new Date() ? (
+    <Badge tone="warning">invitation valable jusqu&apos;au {fr(until)}</Badge>
+  ) : (
+    <Badge tone="danger">invitation expirée, à renvoyer</Badge>
+  );
+}
 
 const DOT: Record<string, string> = {
   success: "bg-success",
@@ -377,13 +388,7 @@ export function MembersCard({
                     </Badge>
                   )}
                   {m.hidden && <Badge tone="neutral">compte d&apos;une autre organisation</Badge>}
-                  {!m.hidden &&
-                    !m.lastLoginAt &&
-                    (m.pendingInviteUntil ? (
-                      <Badge tone="warning">invitation en attente</Badge>
-                    ) : (
-                      <Badge tone="neutral">jamais connecté</Badge>
-                    ))}
+                  {!m.hidden && !m.lastLoginAt && <InviteBadge until={m.inviteUntil} shared={m.shared} />}
                 </div>
                 <p className="mt-1 text-meta leading-snug text-muted">
                   {m.email} ·{" "}
