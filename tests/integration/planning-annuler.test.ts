@@ -102,6 +102,25 @@ describe("planning : Annuler / Rétablir", () => {
     await deleteShift(A.ctx, s.id);
   });
 
+  it("C02-104 : le nom du valideur envoyé par le navigateur n'est pas cru s'il est étranger au restaurant", async () => {
+    const s = await createShift(A.ctx, {
+      establishmentId: est,
+      employeeId: eva,
+      date: MON,
+      startTime: "18:00",
+      endTime: "23:00",
+    });
+    await validateShift(A.ctx, s.id, { actualStart: "18:00", actualEnd: "23:00", actualBreakMinutes: "0", meals: "0" });
+    const [state] = await states();
+    await deleteShift(A.ctx, s.id);
+    await restoreShifts(A.ctx, est, { put: [{ ...state, validatedBy: B.ctx.userId }], remove: [] });
+    expect((await states())[0]!.validatedBy).toBe(A.ctx.userId);
+    // Heures non validées : aucun valideur.
+    await restoreShifts(A.ctx, est, { put: [{ ...state, validatedAt: null }], remove: [] });
+    expect((await states())[0]!.validatedBy).toBeNull();
+    await deleteShift(A.ctx, s.id);
+  });
+
   it("copie annulée : le shift collé est retiré, l'original reste", async () => {
     const s = await createShift(A.ctx, {
       establishmentId: est,
