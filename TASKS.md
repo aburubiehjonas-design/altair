@@ -2,7 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
-- [x] Audit 360°, chantier 08, tour 23 (v0.1298) : thermomètres, Marketing et réponse de l'équipe sur un rappel dans « À faire » (C08-090 à C08-092).
+- [x] Audit 360°, chantier 08, tour 23 (v0.1284) : thermomètres, Marketing et réponse de l'équipe sur un rappel dans « À faire » (C08-090 à C08-092).
 - [x] Audit 360°, chantier 08, tours 21 et 22 (v0.1297) : carte « Mise en place » juste selon le rôle, mots courants trouvés, demandes non couvertes dites, bonne page en premier (C08-082 à C08-089).
 - [x] Audit 360°, chantier 08, tour 20 (v0.1240) : comptes limités à un module, pages Finance réparées, recherche ouverte, bonne page d'arrivée, plus de lien refusé (C08-076 à C08-081).
 - [x] Audit 360°, chantier 17, Aide, lot 17 (v0.1238) : messages après une action.
