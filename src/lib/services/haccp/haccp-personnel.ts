@@ -27,6 +27,7 @@ import {
 import { DrawnSignatureError, parseDrawnSignature } from "@/lib/documents/drawn-signature";
 import { todayParis } from "@/lib/web/scope";
 import { MAX_FILE_BYTES, sniffMime } from "@/lib/services/team/employee-space";
+import { assertNotAssistance } from "@/lib/services/core/assistance-guard";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { isCalendarDay } from "@/lib/format/date-heure";
@@ -294,6 +295,7 @@ export async function signHygieneRules(
   meta: { ip?: string | null; userAgent?: string | null } = {},
   dbx: DB = defaultDb,
 ) {
+  assertNotAssistance((m) => new HaccpError(m));
   assertPermission(ctx, "haccp.record");
   await requireEstablishment(ctx, input.establishmentId, dbx);
   const e = await staffMember(ctx, input.establishmentId, input.employeeId, dbx);

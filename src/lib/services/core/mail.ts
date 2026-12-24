@@ -16,6 +16,7 @@ import { coversAllEstablishments, requireAllEstablishments } from "@/lib/service
 import { encryptionAvailable, open, seal } from "@/lib/auth/secret-box";
 import { writeAudit } from "@/lib/services/core/audit";
 import { connexionInchangee } from "@/lib/services/core/sync-journal";
+import { maskLinkKeys } from "@/lib/mail/liens";
 import { listHeaders, REPLY_HINT } from "@/lib/mail/messages";
 import { withoutTenant } from "@/lib/db/tenant";
 import { platformMailOrganizationId } from "@/lib/services/platform/platform-settings";
@@ -793,7 +794,7 @@ export async function deliverOutbox(
               ? { subject: "Votre code de signature", text: "(code masqué après envoi)" }
               : m.kind === "invitation" || m.kind === "inscription"
                 ? { text: SCRUBBED_TEXT }
-                : {};
+                : { text: maskLinkKeys(m.text) };
         done.add(m.id);
         await dbx
           .update(schema.emailOutbox)

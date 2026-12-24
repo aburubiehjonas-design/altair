@@ -1,5 +1,5 @@
 /** v0.907 : IA.LTAIR répond avec les chiffres des modules, dans les droits de chacun, et garde un historique privé. */
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { eq, sql } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import type { AccessContext, Permission } from "@/lib/auth/permissions";
@@ -24,6 +24,12 @@ import {
 import { valeur, type Reponse } from "@/lib/ialtair/reponse";
 import { addDaysIso } from "@/lib/reports/period";
 import { makeTenant, resetTestDatabase } from "./helpers";
+
+const assistance = vi.hoisted(() => ({ on: false }));
+vi.mock("@/lib/services/core/assistance-guard", async (original) => ({
+  ...(await original<object>()),
+  inAssistance: () => assistance.on,
+}));
 
 const TOUS = PACKS.map((p) => p.code);
 const NOW = new Date("2026-12-23T11:00:00Z");
@@ -516,6 +522,30 @@ describe("historique", () => {
       await expect(supprimerConversation(intrus, conversationId)).rejects.toThrow(/introuvable/);
     }
     await expect(lireConversation(A.ctx, "pas-un-identifiant", vue.view)).rejects.toThrow(/introuvable/);
+  });
+
+  it("assistance ALTAIR : les conversations de la personne restent privées, celles de l'assistance se suivent", async () => {
+    const prive = (await demander(A.ctx, { question: "CA d'hier" }, vue, NOW)).conversationId;
+    assistance.on = true;
+    try {
+      const aide = (await demander(A.ctx, { question: "CA de la semaine dernière" }, vue, NOW)).conversationId;
+      expect((await demander(A.ctx, { question: "et hier ?", conversationId: aide }, vue, NOW)).conversationId).toBe(
+        aide,
+      );
+      expect((await listerConversations(A.ctx)).map((x) => x.id)).toEqual([aide]);
+      expect((await lireConversation(A.ctx, aide, vue.view)).messages).toHaveLength(4);
+      await expect(lireConversation(A.ctx, prive, vue.view)).rejects.toThrow(/introuvable/);
+      await expect(demander(A.ctx, { question: "CA", conversationId: prive }, vue, NOW)).rejects.toThrow(/introuvable/);
+      await expect(supprimerConversation(A.ctx, prive)).rejects.toThrow(/introuvable/);
+      // La personne voit ce que l'assistance a demandé ; si elle continue la conversation, celle-ci devient privée.
+      assistance.on = false;
+      expect((await listerConversations(A.ctx)).map((x) => x.id)).toEqual(expect.arrayContaining([aide, prive]));
+      await demander(A.ctx, { question: "CA du mois", conversationId: aide }, vue, NOW);
+      assistance.on = true;
+      expect(await listerConversations(A.ctx)).toEqual([]);
+    } finally {
+      assistance.on = false;
+    }
   });
 
   it("droit retiré depuis : l'ancienne réponse est masquée", async () => {
