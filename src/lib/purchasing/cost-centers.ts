@@ -4,6 +4,7 @@
  * entre l'écran Commander, le panier, l'appli COMMANDE et le service qui décide si une commande part ou attend une validation.
  */
 import { Money } from "@/lib/finance";
+import { sansAccent } from "@/lib/format/sans-accent";
 
 export const COST_CENTERS = ["cuisine", "bar", "salle", "entretien"] as const;
 export type CostCenter = (typeof COST_CENTERS)[number];
@@ -19,15 +20,17 @@ export const isCostCenter = (v: unknown): v is CostCenter =>
 /** Seuil d'alerte de la jauge : orange à partir de 80 % du budget, rouge au-delà de 100 %. */
 export const BUDGET_WARNING_PCT = 80;
 
-const norm = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
-const BAR = /boisson|vin|biere|spiritueu|alcool|soft|sirop|cafe|the |thes|infusion|eau|jus|champagne|cave|bar\b/;
-const ENTRETIEN = /hygiene|entretien|nettoyage|droguerie|produits? d'?entretien|lessive|desinfect/;
-const SALLE = /art de la table|vaisselle|linge|nappe|serviette|bougie|decoration|salle|verrerie|couvert/;
+// Mots entiers : « Veau », « Agneau » et « Vinaigres » contiennent « eau » et « vin » sans être des boissons (C03-118).
+const BAR =
+  /\b(boissons?|vins?|bieres?|spiritueux|alcools?|softs?|sodas?|sirops?|cafes?|thes?|infusions?|eaux?|jus|champagnes?|caves?|bar)\b/;
+const ENTRETIEN = /\b(hygiene|entretien|nettoyage|droguerie|lessives?|desinfect\w*|menagers?)\b/;
+const SALLE =
+  /\b(arts? de la table|vaisselle|linge|nappes?|serviettes?|bougies?|decorations?|salle|verrerie|couverts?)\b/;
 
 /** Poste proposé pour une famille de produits (Boissons → bar, Hygiène et entretien → entretien…). Cuisine par défaut. */
 export function costCenterForFamily(family: string | null | undefined): CostCenter {
   if (!family) return "cuisine";
-  const f = norm(` ${family} `);
+  const f = sansAccent(family);
   if (ENTRETIEN.test(f)) return "entretien";
   if (BAR.test(f)) return "bar";
   if (SALLE.test(f)) return "salle";

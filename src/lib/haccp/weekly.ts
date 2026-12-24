@@ -27,11 +27,12 @@ export function weeklyLines(grid: DailyGrid): {
   for (const r of grid.rows) {
     let d = 0,
       e = 0,
+      extra = 0,
       any = false;
     r.cells.forEach((c, i) => {
       if (!grid.days[i]?.open) return;
       if (c.expected === null || c.expected === 0) {
-        d += c.done;
+        extra += c.done;
         return;
       }
       any = true;
@@ -39,6 +40,8 @@ export function weeklyLines(grid: DailyGrid): {
       e += c.expected;
       if (c.done < c.expected) missed.add(grid.days[i]!.day);
     });
+    // C01-108 : fait un jour où rien n'était attendu (livraison sans commande) : jamais compté contre les oublis d'un autre jour.
+    if (!any) d = extra;
     if (!any && d === 0) continue;
     lines.push({ label: r.label, done: d, expected: any ? e : null });
     if (any) {

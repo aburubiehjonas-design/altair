@@ -234,12 +234,24 @@ describe("PDF en Word : mots d'un scan", () => {
         word("xx", 3, 0, 1000, 40, 30, 5),
       ],
       0.24,
-      () => true,
+      () => ({ color: "ffffff", stem: 0.7 }),
     );
     expect(blocks).toHaveLength(1);
     const row = blocks[0]![0]!;
     expect(row.map((w) => w.text)).toEqual(["•", "Total", "11", "610,60"]);
     expect(row[3]!.x0 - row[2]!.x1).toBeLessThan(3);
     expect(zones[0]!.style.color).toBe("ffffff");
+  });
+
+  it("titre en gras et montant ordinaire d'une même ligne : deux styles", () => {
+    const { zones } = scanLayout(
+      [word("Total", 1, 100, 100, 100, 30), word("342,00", 1, 700, 100, 120, 30)],
+      0.24,
+      (b) => (b.x0 < 100 ? { color: "103868", stem: 1.4 } : { color: "000000", stem: 0.8 }),
+    );
+    expect(zones.map((z) => [z.style.bold, z.style.color])).toEqual([
+      [true, "103868"],
+      [false, "000000"],
+    ]);
   });
 });

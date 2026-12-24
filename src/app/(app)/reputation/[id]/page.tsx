@@ -57,7 +57,8 @@ export default async function ReviewPage({ params }: { params: Promise<{ id: str
   /** Avis lu sur une fiche reliée : la réponse relue (ou modifiée) part sur Google d'ici, sans copier-coller. */
   const canPublish = manage && (await canPublishReply(s.ctx, r));
   /** Réponse gardée dans ALTAIR seulement (saisie à la main) : on propose de la publier, pas de « modifier » une réponse en ligne. */
-  const online = !!r.replyText && r.replyOrigin !== "manuel";
+  const removed = pub?.status === "published" && pub.googleReplyState === "DELETED";
+  const online = !!r.replyText && r.replyOrigin !== "manuel" && !removed;
   /** Déjà en route : « Publier au prochain passage » n'apporterait rien. */
   const leaving = !!pub?.nextAttemptAt && pub.nextAttemptAt.getTime() <= new Date().getTime() + 120_000;
   const rejected = pub?.status === "blocked" && pub.googleReplyState === "REJECTED";
@@ -247,7 +248,9 @@ export default async function ReviewPage({ params }: { params: Promise<{ id: str
                   <ActionForm
                     action={publishReplyAction}
                     hidden={{ id: r.id, replaces: r.replyText ?? "" }}
-                    submit={online ? "Remplacer sur Google" : "Publier sur Google"}
+                    submit={
+                      online ? "Remplacer sur Google" : removed ? "Publier de nouveau sur Google" : "Publier sur Google"
+                    }
                     pending="Envoi…"
                     confirm={
                       online
@@ -261,7 +264,9 @@ export default async function ReviewPage({ params }: { params: Promise<{ id: str
                       <p className="text-xs text-muted">
                         {online
                           ? "Votre texte remplace la réponse en ligne dans la minute, entre 8 h et 22 h."
-                          : "Réponse gardée dans ALTAIR seulement. Publiée, elle part dans la minute, entre 8 h et 22 h."}
+                          : removed
+                            ? "Votre réponse n'est plus sur Google. Publiée de nouveau, elle part dans la minute, entre 8 h et 22 h."
+                            : "Réponse gardée dans ALTAIR seulement. Publiée, elle part dans la minute, entre 8 h et 22 h."}
                       </p>
                     ) : (
                       <p className="text-xs text-muted" data-draft-method={g.draftMethod}>
@@ -273,7 +278,7 @@ export default async function ReviewPage({ params }: { params: Promise<{ id: str
                       </p>
                     )}
                   </ActionForm>
-                  {r.replyText && !online && (
+                  {r.replyText && !online && !removed && (
                     <div className="mt-4 border-t border-border pt-4">
                       <ActionForm
                         action={replyAction}

@@ -1260,6 +1260,19 @@ export async function listFryers(ctx: AccessContext, establishmentId: string, db
     .orderBy(asc(schema.equipment.position), asc(schema.equipment.name));
 }
 
+/** Friteuses en service et leur dernier contrôle d'huile. */
+export async function fryerChecks(ctx: AccessContext, establishmentId: string, dbx: DB = defaultDb) {
+  const fryers = await listFryers(ctx, establishmentId, dbx);
+  const o = schema.oilChecks;
+  const rows = await dbx
+    .select({ id: o.equipmentId, last: sql<string>`max(${o.checkedAt})` })
+    .from(o)
+    .where(and(eq(o.organizationId, ctx.organizationId), eq(o.establishmentId, establishmentId), isNull(o.cancelledAt)))
+    .groupBy(o.equipmentId);
+  const last = new Map(rows.map((r) => [r.id, new Date(r.last)]));
+  return fryers.map((f) => ({ id: f.id, name: f.name, last: last.get(f.id) ?? null }));
+}
+
 /**
  * Contrôle d'huile. HX-18 (v0.614) : aussi saisi sans réseau (offline : heure de l'appareil et identifiant d'appareil) ;
  * un renvoi du même contrôle ne crée rien de plus et renvoie le contrôle déjà enregistré.

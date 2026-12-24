@@ -232,9 +232,10 @@ export async function echeances(d: DemandeVue): Promise<Bloc> {
     : "";
   // Un lien par établissement à régler, avec son nom dès qu'il y en a deux.
   const reglages = [...new Map(manque.map((m) => [m.href.split("#")[0]!, m.establishmentId])).entries()]
-    .filter(([h]) => h.startsWith("/banque") && !pathHidden(h.split("?")[0]!, d.view))
+    .filter(([h]) => !pathHidden(h.split("?")[0]!, d.view))
     .slice(0, 2)
     .map(([href, id], _, tous) => {
+      if (href === "/administration") return { href, label: "Régler l'exercice et l'impôt" };
       const nom = tous.length > 1 && d.sites.find((s) => s.id === id)?.name;
       return { href, label: nom ? `Régler la TVA : ${nom}` : "Régler la TVA dans Banque" };
     });
