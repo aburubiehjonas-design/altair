@@ -2,7 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
-- [x] Audit 360°, chantier 06 Sécurité, tour 18 (v0.1300) : coûts, factures et devis des pannes, registre déposé en PDF (C06-095 à C06-098).
+- [x] Audit 360°, chantier 06 Sécurité, tour 18 (v0.1269) : coûts, factures et devis des pannes, registre déposé en PDF (C06-095 à C06-098).
 - [x] Audit 360°, chantier 06 Sécurité, tour 17 (v0.1295) : pannes et rappels de sécurité (C06-088 à C06-094).
 - [x] Audit 360°, chantier 17, Aide, lot 17 (v0.1238) : messages après une action.
 - [x] Audit 360°, chantier 17, Aide, lot 16 (v0.1249) : chiffres expliqués en clair.
