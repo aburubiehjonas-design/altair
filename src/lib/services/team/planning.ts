@@ -47,7 +47,6 @@ import {
   type ComplianceAlert,
   shortNoticeDays,
 } from "@/lib/team/planning";
-import { planningWithdrawnMail } from "@/lib/mail/messages";
 import { buildSessions, parisHHMM, workedMinutes as clockWorkedMinutes, type ClockKind } from "@/lib/team/clock";
 import { chooseDayMinutes } from "@/lib/team/day-hours";
 import { renderPlanningPdf } from "@/lib/team/planning-pdf";
@@ -72,10 +71,12 @@ import {
   guestWeek,
   loadWeek,
   saveNotice,
+  replaceWeekNotice,
   sendWeekNotice,
+  sendWithdrawnNotice,
 } from "@/lib/services/team/planning-notices";
 import { changedDays } from "@/lib/team/planning-notices";
-import { teamMailConfig, enqueueMail } from "@/lib/services/core/mail";
+import { teamMailConfig } from "@/lib/services/core/mail";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { employeeForOthers } from "@/lib/services/team/team";
 import { assertEmployeePeriodOpen, assertPeriodOpen } from "@/lib/services/finance/period-guard";
@@ -1498,8 +1499,6 @@ async function notifyWithdrawn(
   team: string | null = null,
 ) {
   const cfg = await teamMailConfig(organizationId, tx);
-  if (!cfg) return 0;
-  const sunday = addDays(monday, 6);
   const { shifts, absences, emps, guests, place } = await loadWeek(tx, organizationId, establishmentId, monday);
   const concerned = [
     ...emps
@@ -1510,9 +1509,7 @@ async function notifyWithdrawn(
   ];
   let n = 0;
   for (const { e, place: at } of concerned) {
-    if (!e.email) continue;
-    const m = planningWithdrawnMail({ firstName: e.firstName, monday, sunday, sender: cfg.senderName, place: at });
-    if (await enqueueMail(tx, organizationId, { kind: "planning", to: e.email, ...m }, cfg)) n++;
+    if (await sendWithdrawnNotice(tx, organizationId, e, { monday, cfg, place: at })) n++;
   }
   return n;
 }
@@ -1549,13 +1546,14 @@ async function notifyWeek(
     if (cur.empty && !prev?.lines.length) continue;
     const days = changed && prev ? changedDays(prev.lines, cur.lines) : [];
     if (changed && prev && !days.length) continue;
+    const news = await replaceWeekNotice(tx, organizationId, e, { monday, place, days, before: prev?.changedDays });
     await saveNotice(tx, {
       organizationId,
       establishmentId,
       employeeId: e.id,
       monday,
       lines: cur.lines,
-      changedDays: days,
+      changedDays: news,
     });
     if (
       await sendWeekNotice(tx, organizationId, e, {
@@ -1563,7 +1561,7 @@ async function notifyWeek(
         lines: cur.lines,
         minutes: cur.minutes,
         changed,
-        changedDays: days,
+        changedDays: news,
         cfg,
         place,
       })

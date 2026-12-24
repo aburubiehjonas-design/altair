@@ -5,6 +5,8 @@
  * - Le planning sert de calendrier d'ouverture : un jour sans personne au planning (alors que l'établissement en a un) est réputé fermé.
  * Rien ici n'est un seuil réglementaire : « à valider par un professionnel » (K-060).
  */
+import { pluriel } from "@/lib/format/pluriel";
+import { aLieu } from "@/lib/format/lieu";
 import { serviceDayBetween, serviceDayStart } from "@/lib/db/service-day";
 import { serviceDayIs, serviceDayOf, serviceTimeOf } from "@/lib/db/service-day";
 import { serviceDay } from "@/lib/haccp/service-time";
@@ -882,12 +884,15 @@ export async function runCorrectiveReminders(
           kind: "ecart_en_retard",
           title:
             all.length === 1
-              ? `Écart ouvert ${age} à ${name} : ${all[0]!.r.title}`.slice(0, 200)
-              : `${all.length} écarts HACCP ouverts à ${name}, le plus ancien ${age}`,
-          body: all
-            .map(({ r }) => `${r.title}${r.proposed ? " (action proposée, à valider)" : ""}`)
-            .join(" · ")
-            .slice(0, 900),
+              ? `Écart ouvert ${age} ${aLieu(name)} : ${all[0]!.r.title}`.slice(0, 200)
+              : `${all.length} écarts HACCP ouverts ${aLieu(name)}, le plus ancien ${age}`,
+          // Au-delà de quatre, le compte suffit : la liste complète est sur la page.
+          body: [
+            ...all
+              .slice(0, 4)
+              .map(({ r }) => `${r.title}${r.proposed ? " (action proposée, à valider)" : ""}`.slice(0, 100)),
+            ...(all.length > 4 ? [`et ${pluriel(all.length - 4, "autre")}`] : []),
+          ].join(" · "),
           href,
         });
         sent += fresh.length;

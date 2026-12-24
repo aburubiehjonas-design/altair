@@ -3,6 +3,7 @@
  * des tournées de relevés de l'établissement, et le rappel le jour même au responsable quand une tâche a dépassé son heure.
  * Avant ce lot, un oubli n'était signalé que le lendemain (action corrective de la passe HACCP).
  */
+import { aLieu } from "@/lib/format/lieu";
 import { serviceDayIs, serviceDayOf, serviceTimeOf } from "@/lib/db/service-day";
 import { and, eq, inArray, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
@@ -571,8 +572,8 @@ export async function runHaccpLateAlerts(
         const others = all.length - 1;
         const title =
           items.length === 1
-            ? `HACCP en retard à ${e.name} : ${items[0]!.title}${others ? ` et ${others} autre${others > 1 ? "s" : ""}` : ""}`
-            : `HACCP en retard à ${e.name} : ${all.length} tâches`;
+            ? `HACCP en retard ${aLieu(e.name)} : ${items[0]!.title}${others ? ` et ${others} autre${others > 1 ? "s" : ""}` : ""}`
+            : `HACCP en retard ${aLieu(e.name)} : ${all.length} tâches`;
         const body = all
           .map((t) => (t.kind === "releve" || !t.dueBy ? t.title : `${t.title} (${t.dueBy.replace(":", " h ")})`))
           .join(" · ");
