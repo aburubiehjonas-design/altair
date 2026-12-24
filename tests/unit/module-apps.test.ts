@@ -128,5 +128,7 @@ describe("Applis séparées sur un téléphone appairé (v0.267)", () => {
     const css = readFileSync("src/app/globals.css", "utf8");
     expect(css).toContain(`--bg: ${m.theme_color};`);
     expect(m.background_color).toBe(m.theme_color);
+    const general = JSON.parse(readFileSync("public/manifest.webmanifest", "utf8"));
+    expect([general.theme_color, general.background_color]).toEqual([m.theme_color, m.theme_color]);
   });
 });
