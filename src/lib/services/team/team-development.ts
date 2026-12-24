@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, inArray, isNull, ne, sql } from "drizzle-orm";
+import { and, asc, desc, eq, getTableColumns, inArray, isNull, ne, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, hasPermission, memberSubject, type AccessContext } from "@/lib/auth/permissions";
@@ -246,13 +246,12 @@ export async function reviewerCandidates(ctx: AccessContext, dbx: DB = defaultDb
     .map(({ id, name, role }) => ({ id, name, role }));
 }
 
-/** Le compte rendu, rangé dans les documents du salarié (visible dans son espace). Retourne l'identifiant du fichier. */
-export async function shareReviewWithEmployee(ctx: AccessContext, id: string, pdf: Uint8Array, dbx: DB = defaultDb) {
-  assertPermission(ctx, "team.manage");
-  const rv = await getReview(ctx, id, dbx);
-  if (!rv) throw new TalentError("Entretien introuvable.", { code: "introuvable" });
-  if (rv.status !== "realise") throw new TalentError("Le compte rendu se remet une fois l'entretien réalisé.");
-  if (rv.fileId) return rv.fileId;
+type ReviewPdf = (r: NonNullable<Awaited<ReturnType<typeof getReview>>>) => Promise<Uint8Array>;
+
+/** Fabrique le PDF signé et le range dans les documents du salarié, dans la transaction de l'appelant (ligne déjà tenue). */
+async function filePdf(tx: Tx, ctx: AccessContext, id: string, makePdf: ReviewPdf) {
+  const t = tx as unknown as DB;
+  const rv = (await getReview(ctx, id, t))!;
   const fileId = await uploadEmployeeFile(
     ctx,
     rv.employee.id,
@@ -264,18 +263,32 @@ export async function shareReviewWithEmployee(ctx: AccessContext, id: string, pd
           120,
         ),
       fileName: `entretien-${rv.doneOn}.pdf`,
-      bytes: pdf,
+      bytes: await makePdf(rv),
     },
-    dbx,
+    t,
   );
-  await dbx.transaction(async (tx) => {
-    await tx
-      .update(schema.employeeReviews)
-      .set({ fileId, updatedAt: new Date() })
-      .where(eq(schema.employeeReviews.id, id));
-    await audit(tx, ctx, "review.share", "employee_review", id, { fileId });
-  });
+  await tx
+    .update(schema.employeeReviews)
+    .set({ fileId, updatedAt: new Date() })
+    .where(eq(schema.employeeReviews.id, id));
+  await audit(tx, ctx, "review.share", "employee_review", id, { fileId });
   return fileId;
+}
+
+/** Range le PDF d'une fiche déjà signée qui n'en a pas (PDF en panne au moment de signer, ou document retiré). */
+export async function fileSignedReview(ctx: AccessContext, id: string, makePdf: ReviewPdf, dbx: DB = defaultDb) {
+  assertPermission(ctx, "team.manage");
+  if (!(await getReview(ctx, id, dbx))) throw new TalentError("Entretien introuvable.", { code: "introuvable" });
+  const r = schema.employeeReviews;
+  return dbx.transaction(async (tx) => {
+    const [row] = await tx
+      .select({ signedAt: r.employeeSignedAt, fileId: r.fileId })
+      .from(r)
+      .where(and(eq(r.id, id), eq(r.organizationId, ctx.organizationId)))
+      .for("no key update");
+    if (!row?.signedAt) throw new TalentError("Cette fiche n'est pas encore signée.");
+    return row.fileId ?? filePdf(tx, ctx, id, makePdf);
+  });
 }
 
 /* ── Fiche d'entretien signée à l'écran (v0.389) ─────────────────────────────── */
@@ -308,9 +321,26 @@ async function loadReviewRow(ctx: AccessContext, id: string, dbx: Conn) {
     .where(and(eq(r.id, id), eq(r.organizationId, ctx.organizationId)));
   if (!row) throw new TalentError("Entretien introuvable.", { code: "introuvable" });
   const e = await loadEmployee(ctx, row.employeeId, dbx);
-  if (row.status === "annule") throw new TalentError("Cet entretien a été annulé.");
-  if (row.employeeSignedAt) throw new TalentError("Cette fiche est signée : elle ne se modifie plus.");
+  if (row.status === "annule") throw new TalentError(REVIEW_CANCELLED);
+  if (row.employeeSignedAt) throw new TalentError(REVIEW_SIGNED);
   return { row, e };
+}
+
+const REVIEW_CANCELLED = "Cet entretien a été annulé.";
+const REVIEW_SIGNED = "Cette fiche est signée : elle ne se modifie plus.";
+/** Fiche encore ouverte au moment d'écrire : ni signée ni annulée par quelqu'un d'autre depuis la lecture. */
+const stillOpen = (id: string) =>
+  and(
+    eq(schema.employeeReviews.id, id),
+    isNull(schema.employeeReviews.employeeSignedAt),
+    ne(schema.employeeReviews.status, "annule"),
+  );
+async function refusedReview(tx: Tx, id: string) {
+  const [now] = await tx
+    .select({ status: schema.employeeReviews.status })
+    .from(schema.employeeReviews)
+    .where(eq(schema.employeeReviews.id, id));
+  return new TalentError(now?.status === "annule" ? REVIEW_CANCELLED : REVIEW_SIGNED);
 }
 
 /** Commencer un entretien tout de suite : un entretien prévu aujourd'hui, mené par l'appelant. Retourne son identifiant. */
@@ -334,9 +364,9 @@ export async function saveReviewSheet(ctx: AccessContext, id: string, input: Rev
     const [u] = await tx
       .update(schema.employeeReviews)
       .set({ ...d, updatedAt: new Date() })
-      .where(and(eq(schema.employeeReviews.id, row.id), isNull(schema.employeeReviews.employeeSignedAt)))
+      .where(stillOpen(row.id))
       .returning();
-    if (!u) throw new TalentError("Cette fiche est signée : elle ne se modifie plus.");
+    if (!u) throw await refusedReview(tx, row.id);
     await audit(tx, ctx, "review.sheet.save", "employee_review", row.id, { kind: row.kind });
     return u!;
   });
@@ -364,7 +394,7 @@ export async function signReviewSheet(
   id: string,
   input: ReviewSheetInput,
   sig: { employee: Uint8Array | null; reviewer: Uint8Array | null },
-  makePdf: (r: NonNullable<Awaited<ReturnType<typeof getReview>>>) => Promise<Uint8Array>,
+  makePdf: ReviewPdf,
   today = todayParis(),
   dbx: DB = defaultDb,
 ) {
@@ -377,7 +407,8 @@ export async function signReviewSheet(
     throw new TalentError("Signature du salarié manquante : faites-la tracer dans le cadre « Le salarié ».");
   if (!sig.reviewer) throw new TalentError("Votre signature manque : tracez-la dans le cadre « Pour l'employeur ».");
   const now = new Date();
-  await dbx.transaction(async (tx) => {
+  // Signature et PDF ensemble (C12-065) : si le PDF ne se fabrique pas, rien n'est signé et la fiche se signe à nouveau.
+  return dbx.transaction(async (tx) => {
     const [done] = await tx
       .update(schema.employeeReviews)
       .set({
@@ -392,15 +423,9 @@ export async function signReviewSheet(
         reviewerSignedAt: now,
         reviewerSignedBy: ctx.userId,
       })
-      .where(
-        and(
-          eq(schema.employeeReviews.id, row.id),
-          isNull(schema.employeeReviews.employeeSignedAt),
-          ne(schema.employeeReviews.status, "annule"),
-        ),
-      )
+      .where(stillOpen(row.id))
       .returning({ id: schema.employeeReviews.id });
-    if (!done) throw new TalentError("Cette fiche est signée : elle ne se modifie plus.");
+    if (!done) throw await refusedReview(tx, row.id);
     await audit(
       tx,
       ctx,
@@ -410,9 +435,8 @@ export async function signReviewSheet(
       { kind: row.kind, doneOn: today, signedAt: now.toISOString() },
       { status: row.status },
     );
+    return filePdf(tx, ctx, row.id, makePdf);
   });
-  const rv = (await getReview(ctx, row.id, dbx))!;
-  return shareReviewWithEmployee(ctx, row.id, await makePdf(rv), dbx);
 }
 
 /**
@@ -432,9 +456,11 @@ export async function reviewBoard(
   );
   const ids = staff.map((s) => s.employee.id);
   const r = schema.employeeReviews;
+  // Sans les signatures (jusqu'à 200 Ko par fiche signée) : la liste ne les affiche pas.
+  const { employeeSignature: _e, reviewerSignature: _r, ...light } = getTableColumns(r);
   const reviews = ids.length
     ? await dbx
-        .select({ r, reviewer: schema.users.displayName })
+        .select({ r: light, reviewer: schema.users.displayName })
         .from(r)
         .leftJoin(schema.users, eq(schema.users.id, r.reviewerId))
         .where(and(eq(r.organizationId, ctx.organizationId), inArray(r.employeeId, ids)))

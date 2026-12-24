@@ -6,6 +6,8 @@ import { getReview, listTrainings } from "@/lib/services/team/team-development";
 import { frDate, reviewKindLabel } from "@/lib/team/development";
 import { todayParis } from "@/lib/web/scope";
 import { Alert, Card, CardTitle, PageHeader, buttonClass } from "@/components/ui/primitives";
+import { ActionForm } from "@/components/ui/action-form";
+import { fileInterviewPdfAction } from "../actions";
 import { SheetForm } from "./sheet-form";
 
 export const metadata: Metadata = { title: "RH · Fiche d'entretien" };
@@ -56,7 +58,16 @@ export default async function InterviewSheetPage({
       ) : signed ? (
         <Card data-review-signed>
           <CardTitle>Fiche signée</CardTitle>
-          <p className="text-sm">Rangée dans le dossier de {name}.</p>
+          {rv.fileId ? (
+            <p className="text-sm">Rangée dans le dossier de {name}.</p>
+          ) : (
+            <>
+              <p className="mb-3 text-sm">
+                Les signatures sont enregistrées, mais le PDF n&apos;est pas dans le dossier de {name}.
+              </p>
+              <ActionForm action={fileInterviewPdfAction} hidden={{ id: rv.id }} submit="Ranger le PDF signé" />
+            </>
+          )}
           {rv.fileId && (
             <a
               href={`/fichiers/${rv.fileId}`}
