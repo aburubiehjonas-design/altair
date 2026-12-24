@@ -3,6 +3,7 @@
  * Chaque fonction : permission, filtrage organization_id, contrôle d'établissement, audit pour toute écriture.
  * NIR et IBAN sont chiffrés au repos (AES-256-GCM) et ne sont lisibles qu'avec la permission team.sensitive.
  */
+import { employeeTransfers } from "@/lib/services/team/employee-homes";
 import { type TypedUnits, typedNumber } from "@/lib/format/nombre-saisi";
 import { heuresSaisies } from "@/lib/format/heures-saisies";
 import { pluriel } from "@/lib/format/pluriel";
@@ -1518,20 +1519,7 @@ export async function personnelRegister(ctx: AccessContext, establishmentIds: st
   // Audit RH v0.631 (P1-4) : le registre est tenu par établissement (L1221-13). Un salarié muté dans le même compte reste
   // au registre de l'établissement quitté, sorti la veille de sa mutation, et entre au registre du nouveau à sa date.
   // Les mutations sont relues dans le journal (`employee.transfer` : établissement avant, après, date).
-  const A = schema.auditLog;
-  const moves = (
-    await dbx
-      .select({ entityId: A.entityId, before: A.before, after: A.after, seq: A.chainSeq })
-      .from(A)
-      .where(and(eq(A.organizationId, ctx.organizationId), eq(A.action, "employee.transfer")))
-      .orderBy(asc(A.chainSeq))
-  ).flatMap((m) => {
-    const from = (m.before as { establishmentId?: string } | null)?.establishmentId;
-    const a = m.after as { establishmentId?: string; date?: string } | null;
-    return from && a?.establishmentId && a.date && m.entityId
-      ? [{ employeeId: m.entityId, from, to: a.establishmentId, date: a.date }]
-      : [];
-  });
+  const moves = await employeeTransfers(ctx.organizationId, dbx);
   const touched = [...new Set(moves.filter((m) => establishmentIds.includes(m.from)).map((m) => m.employeeId))];
   const rows = await dbx
     .select({ e: schema.employees, c: schema.employeeContracts })

@@ -7,6 +7,7 @@ import { db, pool } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { createEmployee } from "@/lib/services/team/team";
 import { createShift, setAbsence } from "@/lib/services/team/planning";
+import { moveEmployee } from "@/lib/services/team/employee-move";
 import { punch } from "@/lib/services/team/clock";
 import { acceptInvite, grantEmployeeAccess } from "@/lib/services/team/employee-space";
 import { loadAccessContext } from "@/lib/services/core/access";
@@ -304,5 +305,26 @@ describe("Feuille de présence", () => {
     expect(await state()).toBe("envoye");
     await db.execute(sql`UPDATE shifts SET end_time = '16:00' WHERE id = ${dec.id}`);
     expect(await state()).toBe("a_resigner");
+  });
+
+  it("C02-067 : après une mutation, les absences d'avant restent au restaurant quitté", async () => {
+    const [here] = (await db.execute(sql`SELECT company_id FROM establishments WHERE id = ${est}`)).rows as {
+      company_id: string;
+    }[];
+    const lyon = (await createEstablishment(A.ctx, { companyId: here!.company_id, name: "Presence Lyon" })).id;
+    const row = { id: bob, userId: null, establishmentId: est };
+    await setAbsence(A.ctx, { employeeId: bob, date: "2026-11-18", kind: "conge_paye" });
+    await db.transaction(async (tx) => {
+      await tx.execute(sql`UPDATE employees SET establishment_id = ${lyon} WHERE id = ${bob}`);
+      await moveEmployee(tx, A.ctx, row, lyon, "2026-11-16");
+    });
+    const days = async (id: string) =>
+      (await presenceSheet(A.ctx, id, "mois", "2026-11-01", NOW)).rows
+        .find((r) => r.employee.id === bob)
+        ?.days.filter((d) => d.absences.length)
+        .map((d) => d.date);
+    expect(await days(est)).toEqual(["2026-11-04"]);
+    expect(await days(lyon)).toEqual(["2026-11-18"]);
+    expect((await presenceMonths(A.ctx, lyon, ["2026-10", "2026-11"], NOW)).get(bob)).toHaveLength(1);
   });
 });

@@ -14,6 +14,7 @@ import { isCalendarDay } from "@/lib/format/date-heure";
 import { pluriel } from "@/lib/format/pluriel";
 import { and, asc, eq, gte, inArray, isNotNull, lte, or } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
+import { employeeTransfers, homeOn } from "@/lib/services/team/employee-homes";
 import { expectedShift } from "@/lib/services/team/expected-shifts";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { buildSessions, parisHHMM, serviceDay, type ClockKind } from "@/lib/team/clock";
@@ -152,6 +153,34 @@ const SIGN_LABELS: Record<MonthSignatureStatus | SignatureStatus, string> = {
   non_envoye: "Non envoyé",
 };
 
+/**
+ * Absences posées pendant que le salarié était dans cet établissement : après une mutation, celles d'avant restent à la feuille
+ * du restaurant quitté (C02-067).
+ */
+async function absencesHere(org: string, establishmentId: string, start: string, end: string, dbx: DB) {
+  const PA = schema.planningAbsences,
+    E = schema.employees;
+  const transfers = await employeeTransfers(org, dbx);
+  const left = [...new Set(transfers.filter((t) => t.from === establishmentId).map((t) => t.employeeId))];
+  const rows = await dbx
+    .select({ employeeId: PA.employeeId, date: PA.date, kind: PA.kind, part: PA.part, home: E.establishmentId })
+    .from(PA)
+    .innerJoin(E, eq(E.id, PA.employeeId))
+    .where(
+      and(
+        eq(PA.organizationId, org),
+        left.length
+          ? or(eq(E.establishmentId, establishmentId), inArray(PA.employeeId, left))
+          : eq(E.establishmentId, establishmentId),
+        gte(PA.date, start),
+        lte(PA.date, end),
+      ),
+    );
+  return rows
+    .filter((a) => homeOn(transfers, { id: a.employeeId, establishmentId: a.home }, a.date) === establishmentId)
+    .map(({ employeeId, date, kind, part }) => ({ employeeId, date, kind, part }));
+}
+
 /** Feuille de présence d'un établissement pour la vue choisie. */
 export async function presenceSheet(
   ctx: AccessContext,
@@ -170,7 +199,6 @@ export async function presenceSheet(
   const org = ctx.organizationId;
   const S = schema.shifts,
     CE = schema.clockEvents,
-    PA = schema.planningAbsences,
     E = schema.employees;
 
   const [shifts, events, allAbsences] = await Promise.all([
@@ -200,13 +228,7 @@ export async function presenceSheet(
         ),
       )
       .orderBy(asc(CE.at)),
-    dbx
-      .select({ employeeId: PA.employeeId, date: PA.date, kind: PA.kind, part: PA.part })
-      .from(PA)
-      .innerJoin(E, eq(E.id, PA.employeeId))
-      .where(
-        and(eq(PA.organizationId, org), eq(E.establishmentId, establishmentId), gte(PA.date, start), lte(PA.date, end)),
-      ),
+    absencesHere(org, establishmentId, start, end, dbx),
   ]);
   const absences = withVisibleKinds(ctx, allAbsences);
   const ids = [
@@ -360,9 +382,7 @@ export async function presenceMonths(
   const today = serviceDay(now);
   const org = ctx.organizationId;
   const S = schema.shifts,
-    CE = schema.clockEvents,
-    PA = schema.planningAbsences,
-    E = schema.employees;
+    CE = schema.clockEvents;
   const [shifts, punched, absences] = await Promise.all([
     dbx
       .select({
@@ -396,13 +416,7 @@ export async function presenceMonths(
           eq(CE.status, "ok"),
         ),
       ),
-    dbx
-      .select({ employeeId: PA.employeeId, date: PA.date })
-      .from(PA)
-      .innerJoin(E, eq(E.id, PA.employeeId))
-      .where(
-        and(eq(PA.organizationId, org), eq(E.establishmentId, establishmentId), gte(PA.date, start), lte(PA.date, end)),
-      ),
+    absencesHere(org, establishmentId, start, end, dbx),
   ]);
   const cell = (x: { employeeId: string | null; date: string }) => `${x.employeeId}|${x.date}`;
   const punchedOn = new Set(punched.map(cell));
