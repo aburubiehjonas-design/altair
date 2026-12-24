@@ -10,7 +10,7 @@ export type SyncOutcome = "success" | "partial" | "error";
 export const HEALTH_LABEL: Record<Health, string> = {
   not_configured: "Non connecté",
   disabled: "Déconnecté",
-  never_synced: "Jamais synchronisé",
+  never_synced: "Jamais lu",
   healthy: "En bonne santé",
   stale: "Données anciennes",
   failing: "En erreur, nouvel essai prévu",
@@ -21,7 +21,7 @@ export const HEALTH_HELP: Record<Health, string> = {
   disabled: "Le service a été déconnecté : accès et données lues effacés.",
   never_synced: "L'accès est enregistré mais aucune lecture n'a encore réussi.",
   healthy: "La dernière lecture a réussi et elle est récente.",
-  stale: "La dernière lecture réussie est trop ancienne : lancez une synchronisation.",
+  stale: "La dernière lecture réussie est trop ancienne : relancez la lecture.",
   failing:
     "La dernière lecture a échoué. ALTAIR réessaiera automatiquement, avec un délai qui s'allonge à chaque échec.",
   suspended:

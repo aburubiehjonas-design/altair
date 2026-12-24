@@ -67,6 +67,10 @@ const str = (v: unknown, max: number) => (typeof v === "string" && v.trim() ? v.
 const UNCERTAIN =
   "Meta n'a pas répondu à temps : la publication est peut-être déjà en ligne. Regardez sur le réseau avant de la relancer.";
 
+/** Même doute pour une réponse à un commentaire : la refaire pourrait la publier deux fois sous le même commentaire. */
+const REPLY_UNCERTAIN =
+  "Meta n'a pas répondu à temps : votre réponse est peut-être déjà en ligne. Regardez sous le commentaire avant de la renvoyer.";
+
 /** Connexion jamais établie (adresse introuvable, refus, délai de connexion) : rien n'est parti, un nouvel essai est sans risque. */
 export function neverSent(e: unknown): boolean {
   const code = ((e as { cause?: { code?: unknown } } | null)?.cause ?? (e as { code?: unknown } | null))?.code;
@@ -82,8 +86,9 @@ async function call(
   method: "GET" | "POST",
   path: string,
   params: Record<string, string>,
-  goesLive = false,
+  goesLive: boolean | string = false,
 ): Promise<Record<string, unknown>> {
+  const unsure = typeof goesLive === "string" ? goesLive : UNCERTAIN;
   const qs = new URLSearchParams(params).toString();
   const url = method === "GET" ? `${BASE}${path}${qs ? `?${qs}` : ""}` : `${BASE}${path}`;
   let res, raw;
@@ -98,7 +103,7 @@ async function call(
     });
     raw = await res.text();
   } catch (e) {
-    if (goesLive && !neverSent(e)) throw new MetaError(UNCERTAIN);
+    if (goesLive && !neverSent(e)) throw new MetaError(unsure);
     throw new MetaError("Meta injoignable (réseau).", true);
   }
   let body: Record<string, unknown> = {};
@@ -109,7 +114,7 @@ async function call(
   }
   if (res.status >= 200 && res.status < 300) return body;
   // Panne d'un relais (502, 504…) sans message de Meta : impossible de savoir si la publication est passée.
-  if (goesLive && res.status >= 500 && !body.error) throw new MetaError(UNCERTAIN);
+  if (goesLive && res.status >= 500 && !body.error) throw new MetaError(unsure);
   const err = (body.error ?? {}) as { message?: unknown; code?: unknown };
   const msg = typeof err.message === "string" ? err.message.slice(0, 200) : `HTTP ${res.status}`;
   if (res.status === 401 || err.code === 190)
@@ -589,10 +594,15 @@ export async function replyToComment(
   fetcher: MetaFetcher = defaultFetcher(),
 ): Promise<string> {
   if (!commentId(id)) throw new MetaError("Commentaire inconnu chez Meta.");
-  const b = await call(fetcher, c.token, "POST", network === "instagram" ? `/${id}/replies` : `/${id}/comments`, {
-    message,
-  });
-  if (!commentId(b.id)) throw new MetaError("Réponse Meta inattendue (réponse au commentaire).", true);
+  const b = await call(
+    fetcher,
+    c.token,
+    "POST",
+    network === "instagram" ? `/${id}/replies` : `/${id}/comments`,
+    { message },
+    REPLY_UNCERTAIN,
+  );
+  if (!commentId(b.id)) throw new MetaError(REPLY_UNCERTAIN);
   return b.id;
 }
 

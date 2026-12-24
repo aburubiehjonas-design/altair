@@ -5,6 +5,7 @@
  * Source : API Explore v2.1 de data.economie.gouv.fr, jeu « rappelconso-v2-gtin-espaces » (vérifiée le 01/12/2026,
  * INTEGRATION_REGISTRY.md). Champ identification_produits : « GTIN$lot$type de date$date$ » par produit.
  */
+import { sansAccent } from "@/lib/format/sans-accent";
 
 export const RAPPELCONSO_DATASET = "rappelconso-v2-gtin-espaces";
 export const RAPPELCONSO_API = `https://data.economie.gouv.fr/api/explore/v2.1/catalog/datasets/${RAPPELCONSO_DATASET}/records`;
@@ -164,11 +165,8 @@ const STOP = new Set([
 /** Mots significatifs (4 lettres et plus, sans accents ni mots outils). */
 export function keywords(v: string | null | undefined): Set<string> {
   const out = new Set<string>();
-  for (const w of (v ?? "")
-    .toLowerCase()
-    .normalize("NFD")
-    .replace(/[̀-ͯ]/g, "")
-    .split(/[^a-z0-9]+/)) {
+  // « Œufs » et « bœuf » : la ligature coupait le mot, qui n'était jamais comparé.
+  for (const w of sansAccent(v ?? "").split(/[^a-z0-9]+/)) {
     if (w.length >= 4 && !STOP.has(w) && !/^\d+$/.test(w))
       out.add(w.endsWith("s") && w.length > 4 ? w.slice(0, -1) : w);
   }

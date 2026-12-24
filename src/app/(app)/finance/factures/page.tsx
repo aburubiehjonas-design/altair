@@ -1,3 +1,4 @@
+import { KeptSelect } from "@/components/ui/kept-select";
 import { FormPending } from "@/components/ui/form-pending";
 import type { Metadata } from "next";
 import { ownKey } from "@/lib/web/params";
@@ -91,7 +92,7 @@ const PL_MESSAGES: Record<string, { ok: boolean; text: string }> = {
   },
   lecture_seule: {
     ok: false,
-    text: "Jeton Pennylane en lecture seule : créez un jeton « Lecture et écriture » dans Pennylane, puis collez-le dans ALTAIR.",
+    text: "Clé Pennylane en lecture seule : créez une clé « Lecture et écriture » dans Pennylane, puis collez-la dans ALTAIR.",
   },
   refusee: {
     ok: false,
@@ -171,7 +172,7 @@ function Dispute({ r, back }: { r: InvoiceRow; back: string }) {
         ) : (
           <>
             <input type="hidden" name="action" value="dispute" />
-            <select
+            <KeptSelect
               name="reason"
               defaultValue={suggested(r)}
               aria-label="Motif"
@@ -182,7 +183,7 @@ function Dispute({ r, back }: { r: InvoiceRow; back: string }) {
                   {x.label}
                 </option>
               ))}
-            </select>
+            </KeptSelect>
           </>
         )}
         <span className="basis-full text-xs text-muted">Le fournisseur sera prévenu par Pennylane.</span>

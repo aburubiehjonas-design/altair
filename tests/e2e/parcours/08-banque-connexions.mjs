@@ -125,7 +125,7 @@ export default async function parcours({ browser, step, shot, loginAs, owner }) 
       await p.goto(BASE + "/banque/pennylane");
       acceptNextConfirm(p);
       await p.getByRole("button", { name: "Déconnecter Pennylane et effacer les pièces lues" }).click();
-      await p.getByText(/Pennylane déconnecté\. Jeton effacé et \d+ pièces? lues?/).waitFor();
+      await p.getByText(/Pennylane déconnecté\. Clé effacée et \d+ pièces? lues?/).waitFor();
       await p.getByText("Déconnecté", { exact: true }).waitFor();
     },
   );
@@ -166,9 +166,9 @@ export default async function parcours({ browser, step, shot, loginAs, owner }) 
       await row.locator('select[name="enabled"]').selectOption("1");
       await row.locator('select[name="intervalHours"]').selectOption("6");
       await row.getByRole("button", { name: "Enregistrer" }).click();
-      await p.getByText("Synchronisation automatique activée (toutes les 6 h).").waitFor();
-      await row.getByRole("button", { name: "Synchroniser maintenant" }).click();
-      await p.getByText(/Synchronisation terminée/).waitFor();
+      await p.getByText("Lecture automatique activée (toutes les 6 h).").waitFor();
+      await row.getByRole("button", { name: "Lire maintenant" }).click();
+      await p.getByText(/Lecture terminée/).waitFor();
       await shot(p, "35b-connect-pennylane");
       acceptNextConfirm(p);
       await row.getByRole("button", { name: "Déconnecter et effacer les données lues" }).click();

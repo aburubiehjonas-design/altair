@@ -1,3 +1,4 @@
+import { createExpense } from "@/lib/services/finance/expenses";
 import { lateSalesOn } from "@/lib/services/finance/forecast";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { and, eq } from "drizzle-orm";
@@ -241,5 +242,22 @@ describe("comparer les établissements (lot 6 Achats)", () => {
       { id: full, until: "2026-12-05", missing: 14 },
     ]);
     expect(await lateSalesOn(C.ctx, [full], month, "2026-12-01")).toEqual([]);
+
+    // C19-129 : ni facture détaillée ni réception, mais des achats saisis en charges : la colonne suit le ratio.
+    const charges = (await createEstablishment(C.ctx, { companyId: co.id, name: "Charges" })).id;
+    await createExpense(C.ctx, {
+      establishmentId: charges,
+      category: "food",
+      label: "Marché",
+      periodStart: "2026-12-02",
+      periodEnd: "2026-12-02",
+      amountHt: "120",
+      vatRate: "5.5",
+      dataStatus: "real_unvalidated",
+    });
+    const withCharges = await compareEstablishments(C.ctx, { from: "2026-12-01", to: "2026-12-07" }, "2026-12-07");
+    const p = withCharges.rows.find((r) => r.establishmentId === charges)!.figures.purchases;
+    expect(p).toMatchObject({ value: "120.00", status: "estimated" });
+    expect(p.warnings[0]).toContain("Aucune facture détaillée");
   });
 });

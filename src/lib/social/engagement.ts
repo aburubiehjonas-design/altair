@@ -21,16 +21,19 @@ export type Place = { name: string; place: string | null };
  */
 export function adaptCaption(caption: string, from: Place, to: Place): string {
   let out = caption;
+  // Un mot remplacé est mis de côté jusqu'à la fin : « Brasserie de Lyon », nom de la cible, n'est pas relu comme la ville.
+  const done: string[] = [];
+  const keep = (v: string) => `\u0000${done.push(v) - 1}\u0000`;
   const swap = (a: string | null, b: string | null) => {
     if (!a || !b || a.trim().toLowerCase() === b.trim().toLowerCase()) return;
-    out = out.replace(wordRe(a.trim()), (_m, pre: string) => `${pre}${b.trim()}`);
+    out = out.replace(wordRe(a.trim()), (_m, pre: string) => `${pre}${keep(b.trim())}`);
     const tagA = `#${a.replace(/[^\p{L}\p{N}]/gu, "")}`,
       tagB = `#${b.replace(/[^\p{L}\p{N}]/gu, "")}`;
-    if (tagA.length > 1 && tagB.length > 1) out = out.replace(wordRe(tagA), (_m, pre: string) => `${pre}${tagB}`);
+    if (tagA.length > 1 && tagB.length > 1) out = out.replace(wordRe(tagA), (_m, pre: string) => `${pre}${keep(tagB)}`);
   };
   swap(from.name, to.name);
   swap(from.place, to.place);
-  return out;
+  return out.replace(/\u0000(\d+)\u0000/g, (_m, i: string) => done[Number(i)]!);
 }
 
 export type AccountStats = {
@@ -117,9 +120,9 @@ export function parseUsernames(raw: string, own: string | null): { ok: string[];
   for (const t of raw.split(/[\s,;]+/)) {
     const u = t
       .trim()
-      .replace(/^https?:\/\/(www\.)?instagram\.com\//i, "")
+      .replace(/^(https?:\/\/)?((www|m)\.)?instagram\.com\//i, "")
       .replace(/^@/, "")
-      .replace(/\/.*$/, "")
+      .replace(/[/?#].*$/, "")
       .toLowerCase();
     if (!u) continue;
     if (!/^[a-z0-9._]{1,30}$/.test(u)) bad.push(t.trim());

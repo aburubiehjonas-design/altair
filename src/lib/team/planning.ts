@@ -167,6 +167,12 @@ export const ABSENT_ALL_DAY_KINDS: ReadonlySet<string> = new Set(
 /** Une demande acceptée remplace un repos hebdomadaire ou une indisponibilité, jamais une autre absence déjà posée (C02-074). */
 export const blocksLeave = (existing: string, requested: string): boolean =>
   ![requested, "repos_hebdo", "indisponibilite"].includes(existing);
+/** L'absence couvre tout le service : même règle que `expectedShift` (services/team/expected-shifts.ts). */
+export const absenceCoversShift = (part: string, s: { startTime: string; endTime: string }): boolean =>
+  part === "journee" ||
+  (part === "matin"
+    ? s.startTime < "14:00" && s.endTime <= "16:00" && s.endTime > s.startTime
+    : part === "apres_midi" && s.startTime >= "14:00");
 export const overlapsPart = (a: string, b: string): boolean => a === b || a === "journee" || b === "journee";
 /** Parties de la journée encore libres pour une absence `part`, une fois retirées celles déjà prises. */
 export function freeParts<P extends "journee" | "matin" | "apres_midi">(

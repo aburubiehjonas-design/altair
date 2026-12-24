@@ -339,7 +339,7 @@ export const CATEGORIES: readonly Category[] = [
     code: "securite",
     label: "Sécurité du compte",
     description:
-      "Connexion depuis un nouvel appareil, essais de mot de passe, mot de passe, identifiant ou e-mail changé. Pour les responsables : accès d'un salarié sorti, journal d'audit, durée de conservation des données.",
+      "Connexion depuis un nouvel appareil, essais de mot de passe, mot de passe, identifiant ou e-mail changé, IBAN de votre fiche changé. Pour les responsables : accès d'un salarié sorti, journal d'audit, durée de conservation des données.",
     kinds: [
       "connexion_nouvel_appareil",
       "essais_mot_de_passe",
@@ -350,6 +350,7 @@ export const CATEGORIES: readonly Category[] = [
       "compte_mot_de_passe",
       "compte_identifiant",
       "compte_email",
+      "iban_modifie",
     ],
     channels: { in_app: { mode: "always" }, email: on, push: on, sms: off },
   },

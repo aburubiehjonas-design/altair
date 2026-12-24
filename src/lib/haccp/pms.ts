@@ -35,6 +35,8 @@ export type PmsBlock =
   | { kind: "verify"; text: string }
   /** Donnée absente : ce qui manque et où le régler. */
   | { kind: "missing"; text: string; href: string; action: string }
+  /** Vie courante à traiter (action corrective ouverte) : le plan lui-même est complet. */
+  | { kind: "todo"; text: string; href: string; action: string }
   | { kind: "list"; items: string[] }
   | { kind: "table"; columns: string[]; rows: string[][] }
   /** Consigne courte pour l'équipe qui utilise l'HACCP au quotidien. */
@@ -641,8 +643,8 @@ export function buildPms(input: PmsInput): {
     });
     if (input.corrective.open)
       b.push({
-        kind: "missing",
-        text: `${plural(input.corrective.open, "action corrective")} encore à traiter.`,
+        kind: "todo",
+        text: `${plural(input.corrective.open, "action corrective", "actions correctives")} encore à traiter.`,
         href: "/haccp/actions-correctives",
         action: "Traiter les actions",
       });
@@ -657,7 +659,12 @@ export function buildPms(input: PmsInput): {
           c.dueBy ?? "-",
         ]),
       });
-    if (input.lab)
+    if (input.lab?.endsOn && input.lab.endsOn < input.today)
+      b.push({
+        kind: "verify",
+        text: `Contrat de prélèvements laboratoire (${input.lab.provider}) terminé le ${fr(input.lab.endsOn)} : le renouveler, ou décider que des analyses ne sont plus nécessaires pour vérifier le plan.`,
+      });
+    else if (input.lab)
       b.push({
         kind: "text",
         text: `Vérification par un laboratoire : ${input.lab.provider}${input.lab.visitsPerYear ? `, ${plural(input.lab.visitsPerYear, "passage")} par an` : ""}${input.lab.endsOn ? `, contrat jusqu'au ${fr(input.lab.endsOn)}` : ""}.`,
@@ -676,7 +683,7 @@ export function buildPms(input: PmsInput): {
 
   const todo = sections.flatMap((s) =>
     s.blocks
-      .filter((x): x is Extract<PmsBlock, { kind: "missing" }> => x.kind === "missing")
+      .filter((x): x is Extract<PmsBlock, { kind: "missing" | "todo" }> => x.kind === "missing" || x.kind === "todo")
       .map((x) => ({ section: `${s.number}. ${s.title}`, text: x.text, href: x.href, action: x.action })),
   );
   const counts: Record<PmsStatus, number> = { renseigne: 0, a_valider: 0, manquant: 0 };

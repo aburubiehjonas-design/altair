@@ -60,6 +60,8 @@ export type SearchGroup = {
   more?: boolean;
   /** Vrai quand les résultats ne font que ressembler au mot tapé (faute de frappe, milieu d'un mot). */
   weak?: boolean;
+  /** Vrai quand le premier résultat porte exactement le titre tapé. */
+  exact?: boolean;
 };
 
 /** Mots du type d'équipement HACCP (colonne `kind`) pour chercher « congélateur » ou « frigo ». */
@@ -528,7 +530,7 @@ export async function globalSearch(
             id: x.id,
             title: x.name,
             detail: [equipmentKindLabel(x.kind), x.location, x.est].filter(Boolean).join(" · "),
-            href: `/haccp/equipements?e=${x.estId}`,
+            href: `/haccp/equipements?e=${x.estId}#equipement-${x.id}`,
           })),
         })),
     );

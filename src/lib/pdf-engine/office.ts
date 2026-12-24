@@ -74,7 +74,7 @@ export function toUtf8(name: string, b: Uint8Array): Uint8Array | null {
   if (!wide && (!b.length || b.some((c) => c < 32 && ![9, 10, 12, 13].includes(c)))) return null;
   const text = new TextDecoder(wide ?? "windows-1252").decode(b);
   // Une page web annonce son ancien codage : il ne correspond plus.
-  return new TextEncoder().encode(text.replace(/(<meta[^>]*charset\s*=\s*["']?)[\w-]+/gi, "$1utf-8"));
+  return new TextEncoder().encode(text.replace(/(<meta[^<>]{0,500}?charset\s{0,9}=\s{0,9}["']?)[\w-]+/gi, "$1utf-8"));
 }
 
 const has = (b: Uint8Array, word: string) => Buffer.from(b.buffer, b.byteOffset, b.length).includes(word, 0, "utf16le");

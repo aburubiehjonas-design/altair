@@ -17,7 +17,7 @@ import { and, eq, gte, inArray, isNull, lte, ne, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { Money, type Figure, type Period } from "@/lib/finance";
-import { purchasesGap } from "@/lib/finance/purchases-check";
+import { goodsHt, purchasesGap } from "@/lib/finance/purchases-check";
 import { addDaysIso } from "@/lib/social/rules";
 import { eurFigure, missingFigure } from "@/lib/reports/closing";
 import { lastWeek, previousPeriod } from "@/lib/reports/period";
@@ -141,6 +141,26 @@ async function purchasesByEstablishment(
   return out;
 }
 
+/**
+ * Sans facture détaillée ni réception, les achats de marchandises lus dans Pennylane ou saisis en charges (C19-129) : le ratio
+ * matière les comptait déjà pendant que la colonne « Achats HT » disait « Donnée manquante ». Une consommation entre deux
+ * inventaires n'est pas un achat : elle ne remplace rien.
+ */
+function purchasesOr(known: Figure, op: Awaited<ReturnType<typeof getOperatingResult>> | null): Figure {
+  if (known.value !== null || !op || op.cogsMethod.method !== "purchases") return known;
+  const amount = goodsHt(op.chargesByCategory);
+  if (amount === null) return known;
+  return eurFigure("compare.purchases", "Achats de marchandises HT", amount, {
+    period: known.period,
+    status: "estimated",
+    reliability: "medium",
+    isDemo: known.isDemo,
+    formula: "Charges « nourriture » et « boissons » de la période, comme dans Résultat",
+    sources: ["Charges lues dans Pennylane ou saisies"],
+    warnings: ["Aucune facture détaillée ni réception sur la période : montant des charges."],
+  });
+}
+
 /** Pertes déclarées valorisées par établissement (hors retours au fournisseur). Interne : droit « stock.view » vérifié. */
 async function lossesByEstablishment(
   ctx: AccessContext,
@@ -218,7 +238,7 @@ async function lastStockGap(
   asOf: string,
   isDemo: boolean,
   dbx: DB,
-): Promise<{ figure: Figure; period: Period | null }> {
+): Promise<{ figure: Figure; period: Period | null; salesIncomplete: boolean }> {
   const invs = (await validatedInventories(ctx, establishmentId, dbx)).filter((i) => i.countDate <= asOf);
   const missing = (reason: string) => ({
     figure: missingFigure("compare.stock_gap", "Écart de stock inexpliqué", "EUR", reason, {
@@ -228,6 +248,7 @@ async function lastStockGap(
       isDemo,
     }),
     period: null,
+    salesIncomplete: false,
   });
   if (invs.length < 2) return missing("Deux inventaires validés sont nécessaires pour mesurer l'écart de stock.");
   const [closing, opening] = invs as [(typeof invs)[number], (typeof invs)[number]];
@@ -235,6 +256,7 @@ async function lastStockGap(
   return {
     figure: { ...g.figures.unexplained, key: "compare.stock_gap", label: "Écart de stock inexpliqué" },
     period: { from: opening.countDate, to: closing.countDate },
+    salesIncomplete: g.salesIncomplete,
   };
 }
 
@@ -322,7 +344,8 @@ export async function compareEstablishments(ctx: AccessContext, period: Period, 
   const rows: ComparisonRow[] = [];
   for (const [i, e] of ests.entries()) {
     const { op, incomplete, foodCost: ratio } = perEst[i]!;
-    const until = lateSince.get(e.id) ?? null;
+    // Chiffre d'affaires repris au comptable (mois entier) : la caisse arrêtée ne manque pas.
+    const until = op?.revenueFromBooks === "all" ? null : (lateSince.get(e.id) ?? null);
     const revenue = op ? op.revenueHt : noRight("compare.revenue", "Chiffre d'affaires HT", "EUR", "Finance");
     // Même pourcentage que Mon argent, Budget et Résultat (C19-099) ; l'alerte « incomplet » garde la part du CA total.
     const foodCost = ratio
@@ -342,13 +365,14 @@ export async function compareEstablishments(ctx: AccessContext, period: Period, 
     const gap = perEst[i]!.gap ?? {
       figure: noRight("compare.stock_gap", "Écart de stock inexpliqué", "EUR", "Stocks"),
       period: null,
+      salesIncomplete: false,
     };
     const sg = allGaps.filter((g) => g.establishmentId === e.id);
     const credits = allCredits.filter((c) => c.req.establishmentId === e.id);
     const gapPeriod = { from: period.from, to: asOf };
     const figures: Record<ComparisonKpi, Figure> = {
       foodCost,
-      purchases: purchases.get(e.id)!,
+      purchases: purchasesOr(purchases.get(e.id)!, op),
       losses: loss,
       lossRate: shareOfRevenue("compare.loss_rate", "Pertes / CA HT", loss, revenue),
       stockGap: gap.figure,
@@ -384,6 +408,7 @@ export async function compareEstablishments(ctx: AccessContext, period: Period, 
       purchasesIncomplete: incomplete,
       salesLateSince: until,
       stockGapPeriod: gap.period,
+      stockSalesIncomplete: gap.salesIncomplete,
     });
   }
   const ranked = rankEstablishments(rows);
@@ -437,14 +462,15 @@ export async function weeklyDigestFor(
     const fresh = gap?.period && gap.period.to >= week.from ? gap : null;
     establishments.push({
       name: e.name,
-      purchases: cur.get(e.id)!,
+      purchases: purchasesOr(cur.get(e.id)!, op),
       previousPurchases: prev.get(e.id)!,
       foodCost: op ? (await withSideRatios(ctx, [e.id], week, op, dbx)).foodCostRatio : null,
       purchasesIncomplete: op ? await foodInvoicesIncomplete(ctx, e.id, week, op.foodCostRatio.value, dbx) : false,
-      salesLateSince: lateSince.get(e.id) ?? null,
+      salesLateSince: op?.revenueFromBooks === "all" ? null : (lateSince.get(e.id) ?? null),
       losses: losses?.get(e.id) ?? null,
       stockGap: fresh?.figure ?? null,
       stockGapPeriod: fresh?.period ?? null,
+      stockSalesIncomplete: fresh?.salesIncomplete ?? false,
     });
   }
   const alerts = rises.rows

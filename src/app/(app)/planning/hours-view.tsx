@@ -13,6 +13,10 @@ export function HoursView({ v }: { v: PlanningView }) {
   const reserved = <span className="text-muted">Réservé à la paie</span>;
   const t = perf.totals,
     f = perf.forecast;
+  const partial =
+    perf.salesDaysCount && perf.salesDaysCount < 7
+      ? `sur ${perf.salesDaysCount > 1 ? `les ${perf.salesDaysCount} jours` : "le jour"} dont le chiffre d'affaires est connu`
+      : "";
   const missingSales = perf.canSales ? "Aucune vente importée" : "Ventes non visibles avec votre rôle";
   return (
     <div className="space-y-6">
@@ -36,13 +40,13 @@ export function HoursView({ v }: { v: PlanningView }) {
             label: "Productivité (CA HT / heure)",
             prev: f.productivity ? eph(f.productivity) : "Donnée manquante",
             real: eph(t.productivity),
-            hint: "",
+            hint: t.productivity ? partial : "",
           },
           {
             label: "Coût brut en % du CA",
             prev: f.costPct ? pct(f.costPct) : "Donnée manquante",
-            real: pct(t.costPct),
-            hint: `coût brut estimé ${eur(t.allValidated ? t.realCost : t.plannedCost)} · chargé ${perf.loaded.coefficient ? `${eur(t.allValidated ? perf.loaded.real : perf.loaded.planned)} (charges ${perf.loaded.coefficient.replace(/\.?0+$/, "").replace(".", ",")} %, à valider par l'expert-comptable)` : "Donnée manquante : coefficient de charges à saisir dans RH › Masse salariale"}`,
+            real: !t.costPct && t.salesHt && !perf.laborSeen ? "Réservé à la paie" : pct(t.costPct),
+            hint: `${t.costPct && partial ? `${partial} · ` : ""}coût brut estimé ${eur(t.allValidated ? t.realCost : t.plannedCost)} · chargé ${perf.loaded.coefficient ? `${eur(t.allValidated ? perf.loaded.real : perf.loaded.planned)} (charges ${perf.loaded.coefficient.replace(/\.?0+$/, "").replace(".", ",")} %, à valider par l'expert-comptable)` : "Donnée manquante : coefficient de charges à saisir dans RH › Masse salariale"}`,
           },
         ].map((k) => (
           <Card key={k.label}>

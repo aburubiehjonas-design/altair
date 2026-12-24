@@ -1,3 +1,4 @@
+import { KeptSelect } from "@/components/ui/kept-select";
 import { FormPending } from "@/components/ui/form-pending";
 import type { Metadata } from "next";
 import { ownKey } from "@/lib/web/params";
@@ -61,7 +62,7 @@ const PL: Record<string, { ok: boolean; text: string }> = {
   adresse: { ok: false, text: "Adresse de l'établissement incomplète : complétez-la dans Structure, puis réessayez." },
   droit: {
     ok: false,
-    text: "Le token Pennylane n'a pas ce droit : recréez-le avec les cases de la page Finance › Pennylane.",
+    text: "La clé d'accès Pennylane n'a pas ce droit : recréez-la en suivant la page Finance › Pennylane.",
   },
   refusee: { ok: false, text: "Pennylane refuse ce changement pour cette facture." },
   erreur: {
@@ -306,7 +307,7 @@ export default async function InvoicePage({
             {write && cats && cats.length > 0 && (
               <CategoryForm split={d.categories.length > 1}>
                 {hidden}
-                <select
+                <KeptSelect
                   name="category"
                   aria-label="Catégorie"
                   defaultValue={d.categories[0]?.id ?? ""}
@@ -321,7 +322,7 @@ export default async function InvoicePage({
                       {c.label}
                     </option>
                   ))}
-                </select>
+                </KeptSelect>
                 <button className={btn}>Ranger</button>
               </CategoryForm>
             )}
