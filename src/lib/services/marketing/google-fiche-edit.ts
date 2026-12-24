@@ -4,7 +4,7 @@
  * Droits : lecture `marketing.view`, envoi `marketing.manage` ; établissement vérifié ; organisation de démonstration
  * refusée (aucun appel) ; chaque envoi audité (champs avant / après) ; seuls les champs modifiés partent chez Google.
  */
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { GoogleError, type GoogleFetcher } from "@/lib/google/business";
@@ -30,7 +30,6 @@ import {
   locationOf,
   orgConnection,
   safeError,
-  type GoogleEstConfig,
 } from "@/lib/services/marketing/google-connection";
 import { requireEstablishment } from "@/lib/services/core/scope";
 
@@ -109,12 +108,13 @@ export async function saveGoogleFiche(
   if (!patch) return { sent: [] };
   await patchFiche(token, l.location, patch, f);
   // Infos de la fiche gardées pour « Ma fiche » : relues à la prochaine synchronisation (marquées à relire).
-  const cfg = (l.conn.publicConfig ?? {}) as GoogleEstConfig;
-  if (cfg.insights)
-    await dbx
-      .update(schema.integrationConnections)
-      .set({ publicConfig: { ...cfg, insights: { ...cfg.insights, fetchedAt: new Date(0).toISOString() } } })
-      .where(eq(schema.integrationConnections.id, l.conn.id));
+  // Seul ce repère est écrit : une lecture des avis faite pendant l'échange avec Google n'est pas écrasée.
+  await dbx
+    .update(schema.integrationConnections)
+    .set({
+      publicConfig: sql`coalesce(${schema.integrationConnections.publicConfig}, '{}'::jsonb) || '{"insightsRefresh": true}'::jsonb`,
+    })
+    .where(eq(schema.integrationConnections.id, l.conn.id));
   const pick = (o: FicheEdit | FicheChanges, isCurrent: boolean) =>
     Object.fromEntries(
       patch.updateMask.map((m) => {
