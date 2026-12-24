@@ -432,7 +432,7 @@ export const GESTION_GUIDES: readonly HelpGuide[] = [
       "Touchez « Modifier la fiche », puis indiquez tous les combien de mois l'entretien revient et le dépanneur.",
       "Après chaque passage, touchez « Noter un entretien ou une réparation » : la date suivante se calcule seule.",
     ],
-    tip: "Une intervention notée par erreur s'annule avec un motif, elle ne disparaît pas.",
+    tip: "Un entretien en retard revient dans « À faire », à l'accueil, jusqu'à ce que vous le notiez.",
     href: "/administratif/pannes",
     open: "Pannes et entretien",
     needs: ["maintenance.view", "maintenance.manage"],
