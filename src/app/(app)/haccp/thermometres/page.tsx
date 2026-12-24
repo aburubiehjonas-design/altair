@@ -152,7 +152,7 @@ export default async function ThermometersPage({
                 {checks.map((c) => (
                   <li
                     key={c.id}
-                    className={`flex flex-wrap items-start gap-3 py-3 ${c.cancelledAt ? "opacity-50" : ""}`}
+                    className={`flex flex-wrap items-start gap-3 py-3 ${c.cancelledAt ? "ligne-annulee" : ""}`}
                   >
                     <div className="min-w-0 flex-1 text-sm">
                       <p className="font-medium">

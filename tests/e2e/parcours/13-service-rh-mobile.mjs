@@ -134,6 +134,21 @@ export default async function parcours({ browser, step, shot, loginAs }) {
       const large = await p.evaluate(() => document.documentElement.scrollWidth);
       assert.ok(large <= 392, `${u}, texte à 200 % : défilement horizontal (${large}px)`);
     }
+    // Audit 360°, chantier 17 : petit iPhone, texte au maximum (160 %, posé sur la page par la mise en page racine).
+    await cdp.send("Page.setFontSizes", { fontSizes: { standard: 16, fixed: 13 } });
+    await p.setViewportSize({ width: 320, height: 568 });
+    await p.addInitScript(() => {
+      const grossir = () => document.documentElement?.style.setProperty("font-size", "25.6px");
+      grossir();
+      document.addEventListener("DOMContentLoaded", grossir);
+    });
+    await p.goto(BASE + "/haccp/releves");
+    const page320 = await p.evaluate(() => document.documentElement.scrollWidth);
+    assert.ok(page320 <= 321, `petit iPhone, texte à 160 % : défilement horizontal (${page320}px)`);
+    await p.click("[data-help-trigger=line]");
+    await p.waitForSelector("[data-page-guides]");
+    const croix = await p.locator("[data-page-help] button[aria-label^=Fermer]").boundingBox();
+    assert.ok(croix.x + croix.width <= 321, "la croix du volet d'aide reste dans l'écran");
     await ctx.close();
   });
 

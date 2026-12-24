@@ -5,7 +5,7 @@ import { db, pool, schema } from "@/lib/db/pool";
 import { makeTenant, resetTestDatabase } from "./helpers";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { createEmployee } from "@/lib/services/team/team";
-import { createShift, setWeekPublished } from "@/lib/services/team/planning";
+import { createShift, setAbsence, setWeekPublished } from "@/lib/services/team/planning";
 import { grantEmployeeAccess } from "@/lib/services/team/employee-space";
 import { emargementDay, kioskBoard } from "@/lib/services/team/emargement";
 import { runMissedClockAlerts } from "@/lib/services/team/missed-clock";
@@ -214,6 +214,19 @@ describe("coupure (deux services)", () => {
       .from(schema.shifts)
       .where(and(eq(schema.shifts.organizationId, A.org.id), eq(schema.shifts.startTime, "10:00")));
     expect(marked[0]!.missedClockAlertAt).toBeNull();
+  });
+
+  it("absent toute la journée : ni rappel d'oubli, ni retard à la borne", async () => {
+    await shift(a1, omar, "18:00", "23:00");
+    await shift(a1, zoe, "18:00", "23:00");
+    await setWeekPublished(A.ctx, a1, "2026-11-30", true);
+    await setAbsence(A.ctx, { employeeId: omar, date: DAY, kind: "maladie" });
+    const z = await manual(zoe, "in", "17:55");
+    expect((await runMissedClockAlerts(at("18:20"))).sent).toBe(0);
+    await cancelEvent(A.ctx, z.id, "Erreur de personne", at("23:59"));
+    expect((await runMissedClockAlerts(at("18:25"))).sent).toBe(1);
+    const rows = (await emargementDay(A.ctx, a1, DAY, at("23:59"))).rows;
+    expect(rows.filter((r) => r.employee.id === omar)).toEqual([]);
   });
 });
 

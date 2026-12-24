@@ -5,7 +5,7 @@ import { notFound } from "next/navigation";
 import { ArrowRight, Check } from "lucide-react";
 import { SiteLink as Link } from "@/components/site/link";
 import { JsonLd } from "@/components/site/json-ld";
-import { FinalCta, PageHero } from "@/components/site/parts";
+import { AdaptiveShot, Captured, FinalCta, PageHero } from "@/components/site/parts";
 import { FaqList } from "@/components/site/scenes";
 import { moduleBySlug } from "@/lib/site/catalog";
 import { GUIDES, guideBySlug, guidePath } from "@/lib/site/guides";
@@ -20,13 +20,12 @@ export const generateStaticParams = () => GUIDES.map((g) => ({ slug: g.slug }));
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const g = guideBySlug((await params).slug);
   if (!g) return {};
-  const m = moduleBySlug(g.module)!;
   return sitePageMeta({
     title: g.metaTitle,
     description: g.metaDescription,
     path: guidePath(g.slug),
     type: "article",
-    image: shotOg(m.shots.desktop.src, m.shots.desktop.alt),
+    image: shotOg(g.shot.src, g.shot.alt),
   });
 }
 
@@ -45,12 +44,22 @@ export default async function GuidePage({ params }: Props) {
           {signupOpen ? "Créer mon compte" : "Se connecter"}
           <ArrowRight className="h-4 w-4" aria-hidden />
         </Link>
-        <Link href={`/decouvrir/modules/${m.slug}`} className="st-btn st-btn-white">
-          Découvrir le module {m.name}
+        <Link
+          href={g.allModules ? "/decouvrir/ecosysteme" : `/decouvrir/modules/${m.slug}`}
+          className="st-btn st-btn-white"
+        >
+          {g.allModules ? "Découvrir tous les modules" : `Découvrir le module ${m.name}`}
         </Link>
       </PageHero>
 
-      <article className="st-wrap py-20 sm:py-28">
+      <div className="st-wrap pt-14 sm:pt-20">
+        <div className="mx-auto max-w-4xl">
+          <AdaptiveShot shot={g.shot} />
+          <Captured />
+        </div>
+      </div>
+
+      <article className="st-wrap py-16 sm:py-20">
         <div className="mx-auto max-w-3xl space-y-14">
           {g.sections.map((s) => (
             <section key={s.h2}>
@@ -76,8 +85,11 @@ export default async function GuidePage({ params }: Props) {
           ))}
           <p className="rounded-sheet border border-border bg-surface p-6 text-body leading-relaxed text-muted shadow-xs">
             Tout le détail, avec les captures de l&apos;application :{" "}
-            <Link href={`/decouvrir/modules/${m.slug}`} className="st-link font-semibold">
-              module {m.name}
+            <Link
+              href={g.allModules ? "/decouvrir/ecosysteme" : `/decouvrir/modules/${m.slug}`}
+              className="st-link font-semibold"
+            >
+              {g.allModules ? "tous les modules" : `module ${m.name}`}
               <ArrowRight className="h-4 w-4" aria-hidden />
             </Link>
           </p>
@@ -99,9 +111,9 @@ export default async function GuidePage({ params }: Props) {
         <p className="text-center text-xs font-semibold uppercase tracking-[0.16em] text-muted">
           Autres solutions ALTAIR
         </p>
-        <ul className="mx-auto mt-6 grid max-w-5xl gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <ul className="mx-auto mt-6 flex max-w-5xl flex-wrap justify-center gap-3">
           {others.map((o) => (
-            <li key={o.slug}>
+            <li key={o.slug} className="st-voisin">
               <Link
                 href={guidePath(o.slug)}
                 className="group flex items-center justify-between rounded-2xl border border-border bg-surface p-5 font-display font-semibold text-fg shadow-xs hover:shadow-pop"

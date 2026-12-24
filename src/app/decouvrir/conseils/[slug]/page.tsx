@@ -71,13 +71,15 @@ export default async function ConseilPage({ params }: Props) {
       />
       <PageHero eyebrow="Conseils pratiques" title={c.h1} lead={c.lead} />
 
-      <article className="st-wrap py-20 sm:py-28">
-        <div className="mx-auto max-w-3xl space-y-14">
+      <article className="st-wrap py-14 sm:py-20">
+        <div className="mx-auto max-w-3xl">
           <Link href={CONSEILS_HOME} className="st-link text-sm font-semibold">
             <ArrowRight className="h-4 w-4 rotate-180" aria-hidden />
             Tous les conseils pratiques
           </Link>
-          <p className="!mt-4 text-sm text-muted">
+        </div>
+        <div className="mx-auto mt-3 max-w-3xl space-y-12">
+          <p className="text-sm text-muted">
             Sources relues le {dayFr(c.checkedOn)}. Ces repères informent : ils ne remplacent ni les textes officiels ni
             l&apos;avis d&apos;un professionnel.
           </p>
@@ -99,7 +101,7 @@ export default async function ConseilPage({ params }: Props) {
                   aria-label={`Tableau : ${s.h2}`}
                   className="mt-6 overflow-x-auto rounded-2xl border border-border bg-surface shadow-xs focus-visible:outline-2 focus-visible:outline-accent"
                 >
-                  <table className="w-full text-left text-base">
+                  <table className="st-tableau w-full text-left text-base">
                     <thead className="bg-bg">
                       <tr>
                         {s.table.head.map((h) => (
@@ -113,7 +115,7 @@ export default async function ConseilPage({ params }: Props) {
                       {s.table.rows.map(([a, b]) => (
                         <tr key={a} className="border-t border-border">
                           <td className="px-4 py-3 text-fg">{a}</td>
-                          <td className="whitespace-nowrap px-4 py-3 font-semibold text-fg">{b}</td>
+                          <td className="px-4 py-3 font-semibold text-fg sm:whitespace-nowrap">{b}</td>
                         </tr>
                       ))}
                     </tbody>
@@ -171,12 +173,12 @@ export default async function ConseilPage({ params }: Props) {
 
       <nav aria-label="À lire aussi" className="st-wrap py-20">
         <p className="text-center text-xs font-semibold uppercase tracking-[0.16em] text-muted">À lire aussi</p>
-        <ul className="mx-auto mt-6 grid max-w-5xl gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <ul className="mx-auto mt-6 flex max-w-5xl flex-wrap justify-center gap-3">
           {others.map((o) => (
-            <li key={o.slug}>
+            <li key={o.slug} className="st-voisin">
               <Link
                 href={conseilPath(o.slug)}
-                className="group flex items-center justify-between gap-3 rounded-2xl border border-border bg-surface p-5 font-display font-semibold text-fg shadow-xs hover:shadow-pop"
+                className="group flex h-full items-center justify-between gap-3 rounded-2xl border border-border bg-surface p-5 font-display font-semibold text-fg shadow-xs hover:shadow-pop"
               >
                 {o.label}
                 <ArrowRight
