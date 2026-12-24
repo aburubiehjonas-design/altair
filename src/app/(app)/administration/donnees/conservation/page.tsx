@@ -89,7 +89,8 @@ export default async function RetentionPage() {
                       className="flex flex-wrap items-center gap-3 rounded-btn bg-surface-2/60 px-3 py-2 text-sm"
                     >
                       <span>
-                        Fiche gardée : <span className="italic">{h.reason}</span>{" "}
+                        <span className="font-semibold">{h.label ?? "Fiche supprimée depuis"}</span> · gardée :{" "}
+                        <span className="italic">{h.reason}</span>{" "}
                         <span className="text-xs text-muted">(depuis le {day(h.createdAt)})</span>
                       </span>
                       {o.canManage && (
@@ -97,6 +98,11 @@ export default async function RetentionPage() {
                           action={releaseHoldAction}
                           hidden={{ holdId: h.id }}
                           submit="Ne plus la garder"
+                          confirm={{
+                            title: h.label ? `Ne plus garder « ${h.label} » ?` : "Ne plus garder cette fiche ?",
+                            message: `Elle sera ${r.action === "effacer" ? "effacée" : "anonymisée"} à la fin de sa durée de conservation, dès la nuit prochaine si cette durée est déjà passée. C'est définitif.`,
+                            confirmLabel: "Ne plus la garder",
+                          }}
                           className="space-y-0"
                           buttonClass="h-8 rounded-btn border border-border px-3 text-xs font-semibold text-fg hover:bg-surface"
                         />
