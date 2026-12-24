@@ -53,6 +53,7 @@ import {
   type ContractKind,
 } from "@/lib/team/hr";
 import { writeAudit } from "@/lib/services/core/audit";
+import { noticeIbanChange } from "@/lib/services/account/security-alerts";
 import { dejaSaisi, unSeulGeste } from "@/lib/services/core/double-geste";
 import { inAssistance } from "@/lib/services/core/assistance-guard";
 import { belowSmic } from "@/lib/team/minimum-wage";
@@ -570,6 +571,18 @@ export async function createEmployee(
     });
 }
 
+/** Ce qui est arrivé à l'IBAN : le formulaire renvoie toujours le numéro, rechiffré à chaque fois. null : rien n'a changé. */
+function ibanChange(before: string | null, next: string | null | undefined): "ajouté" | "changé" | "retiré" | null {
+  if (next === undefined || (!before && !next)) return null;
+  if (!before) return "ajouté";
+  if (!next) return "retiré";
+  try {
+    return open(before) === open(next) ? null : "changé";
+  } catch {
+    return "changé"; // ancien numéro illisible : prévenir plutôt que se taire
+  }
+}
+
 export async function updateEmployee(ctx: AccessContext, id: string, input: EmployeeInput, dbx: DB = defaultDb) {
   assertPermission(ctx, "team.manage");
   const before = await loadEmployee(ctx, id, dbx);
@@ -610,6 +623,8 @@ export async function updateEmployee(ctx: AccessContext, id: string, input: Empl
       })
       .where(eq(schema.employees.id, id))
       .returning();
+    const change = ibanChange(before.ibanEnc, iban);
+    if (change) await noticeIbanChange(tx, before, change);
     const redact = (r: typeof before) => ({
       ...r,
       socialSecurityEnc: r.socialSecurityEnc ? "[chiffré]" : null,
@@ -919,7 +934,8 @@ export async function correctContract(
           ...data,
           endDate,
           endReason: next ? c.endReason : endDate ? c.endReason : null,
-          dpaeNote,
+          // Seulement si elle change : un retour de l'URSSAF arrivé entre-temps garde sa remarque.
+          ...(dpaeNote === c.dpaeNote ? {} : { dpaeNote }),
           updatedAt: new Date(),
         })
         .where(eq(C.id, c.id))

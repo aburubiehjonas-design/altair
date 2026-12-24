@@ -3,6 +3,7 @@ import { sansCoupure } from "@/lib/web/coupure-reseau";
 import { useActionState, useState } from "react";
 import { deleteCompanyAction, type DeleteCompanyState } from "./actions";
 import { Alert, Input, Label } from "@/components/ui/primitives";
+import { PasswordInput } from "@/components/ui/password-input";
 import { confirmSubmit } from "@/components/ui/confirm-dialog";
 import { pluriel } from "@/lib/format/pluriel";
 
@@ -54,6 +55,12 @@ export function DeleteCompanyForm({
           value={typed}
           onChange={(e) => setTyped(e.target.value)}
         />
+      </div>
+      <div>
+        <Label htmlFor="del-company-password" required>
+          Votre mot de passe
+        </Label>
+        <PasswordInput id="del-company-password" name="password" autoComplete="current-password" required />
       </div>
       <button
         type="submit"

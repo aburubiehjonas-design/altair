@@ -165,3 +165,11 @@ Sur une seule table sans jointure, Drizzle retire le nom de la table des colonne
 - Une limite sans `orderBy` prend toujours les mêmes lignes : les autres ne passent jamais.
 - Ce qui a une heure (publication, message) expire : passé 24 h, la personne est prévenue et décide. Relier un compte n'envoie
   jamais d'un coup ce qui attendait depuis des mois.
+
+## 19. Lire le journal de tous les restaurants (C12-043)
+
+- Le journal compte des millions de lignes. Un filtre « commence par » (`starts_with`) le relit en entier : lire d'abord les noms
+  de gestes présents en sautant dans l'index (`actionNames` dans `platform/admin-journal.ts`), puis filtrer avec `inArray`.
+- `count(DISTINCT …)` par groupe trie toutes les lignes sur le disque : réunir d'abord les lignes semblables dans une sous-requête
+  (`GROUP BY` avec leur nombre), puis compter.
+- Mesurer avec 1 000 restaurants fictifs (`loadtest/cloner-restaurants.mjs`) et garder seulement ce qui accélère vraiment.

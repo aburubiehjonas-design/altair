@@ -2,9 +2,12 @@ import { execFileSync } from "node:child_process";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { PDFDocument, PDFName, PDFOperator, PDFString, StandardFonts } from "pdf-lib";
+import { deflateSync } from "node:zlib";
+import { createCanvas } from "@napi-rs/canvas";
+import { PDFDocument, PDFName, PDFOperator, PDFRawStream, PDFString, StandardFonts } from "pdf-lib";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { readGuide } from "@/lib/pdf-engine/bookmarks";
+import { listImages } from "@/lib/pdf-engine/page-objects";
 import { readResult } from "@/lib/pdf-engine/results";
 import { runPdfTool } from "@/lib/pdf-engine/run";
 
@@ -80,4 +83,105 @@ it("calque éteint par l'auteur : toujours éteint après une fusion et une divi
     expect(textOf(out)).toContain("Page visible 1");
     expect(textOf(out)).not.toContain("PRIX CACHE");
   }
+});
+
+it("numéros : couverture sautée, premier numéro choisi, pied de page déjà pris signalé", async () => {
+  const d = await PDFDocument.create();
+  const font = await d.embedFont(StandardFonts.Helvetica);
+  for (const n of [1, 2, 3]) {
+    const page = d.addPage([595, 842]);
+    page.drawText(`Texte ${n}`, { x: 50, y: 700, font });
+    if (n === 3) page.drawText("Pied de page de la société", { x: 220, y: 18, size: 9, font });
+  }
+  const r = await runPdfTool(owner, "numeroter", [{ name: "a.pdf", bytes: new Uint8Array(await d.save()) }], {
+    format: "page",
+    premier: "5",
+    pages: "2-3",
+  });
+  const text = textOf(new Uint8Array((await readResult(owner, r.token!, 0))!.data)).split("\f");
+  expect(text[0]).not.toContain("Page");
+  expect(text[1]).toContain("Page 5 sur 6");
+  expect(r.notes.join(" ")).toContain("2 pages numérotées sur 3");
+  expect(r.notes.join(" ")).toContain("déjà présent à la page 3");
+});
+
+it("filigrane sur une page choisie ; petite image jamais étirée", async () => {
+  const d = await PDFDocument.create();
+  for (const n of [1, 2]) d.addPage([595, 842]).drawText(`Texte ${n}`, { x: 50, y: 700 });
+  const marked = await run("filigrane", [new Uint8Array(await d.save())], { texte: "X", pages: "2" });
+  const out = await PDFDocument.load(marked);
+  const size = (i: number) => out.getPage(i).node.Contents()!.toString().length;
+  expect(size(1)).not.toBe(size(0));
+  const c = createCanvas(60, 40);
+  c.getContext("2d").fillRect(0, 0, 60, 40);
+  const r = await runPdfTool(
+    owner,
+    "images-vers-pdf",
+    [{ name: "logo.png", bytes: new Uint8Array(await c.encode("png")) }],
+    {},
+  );
+  const page = (await PDFDocument.load((await readResult(owner, r.token!, 0))!.data)).getPage(0);
+  expect(listImages(page)[0]!.w * page.getWidth()).toBeCloseTo(60, 0);
+});
+
+it("comparer : le rapport nomme les pages dont seul l'aspect change, et dit quand rien ne change", async () => {
+  const make = async (box: boolean) => {
+    const d = await PDFDocument.create();
+    for (const n of [1, 2]) {
+      const page = d.addPage([595, 842]);
+      page.drawText(`Contrat ${n}`, { x: 50, y: 700 });
+      if (box && n === 2) page.drawRectangle({ x: 300, y: 100, width: 150, height: 80 });
+    }
+    return { name: "c.pdf", bytes: new Uint8Array(await d.save()) };
+  };
+  const report = async (box: boolean) => {
+    const r = await runPdfTool(owner, "comparer", [await make(false), await make(box)], {});
+    return new TextDecoder().decode((await readResult(owner, r.token!, 0))!.data);
+  };
+  expect(await report(true)).toContain("Aspect modifié : page 2");
+  expect(await report(false)).toContain("Aucune différence trouvée");
+});
+
+it("photos : auteur et lieu retirés par « Effacer les métadonnées », « Assainir » et « Images en PDF », même image", async () => {
+  const c = createCanvas(80, 60);
+  const g = c.getContext("2d");
+  g.fillStyle = "#c33";
+  g.fillRect(0, 0, 50, 60);
+  const plain = await c.encode("jpeg", 90);
+  const body = Buffer.from("Exif\0\0II*\0\x08\0\0\0\0\0\0\0\0\0 Artiste Paul GPS", "latin1");
+  const photo = Buffer.concat([
+    plain.subarray(0, 2),
+    Buffer.from([0xff, 0xe1, 0, body.length + 2]),
+    body,
+    plain.subarray(2),
+  ]);
+  const d = await PDFDocument.create();
+  d.addPage([200, 200]).drawImage(await d.embedJpg(new Uint8Array(photo)), { x: 0, y: 0, width: 160, height: 120 });
+  // La même photo, enveloppée dans un second codage comme le font certains logiciels.
+  const wrapped = d.context.register(
+    d.context.stream(deflateSync(photo), {
+      ...{ Type: "XObject", Subtype: "Image", Width: 80, Height: 60, BitsPerComponent: 8, ColorSpace: "DeviceRGB" },
+      Filter: ["FlateDecode", "DCTDecode"],
+    }),
+  );
+  const page = d.addPage([200, 200]);
+  page.node.setXObject(PDFName.of("Im9"), wrapped);
+  page.node.addContentStream(d.context.register(d.context.stream("q 160 0 0 120 0 0 cm /Im9 Do Q")));
+  const src = await d.save();
+  const look = (pdf: Uint8Array) => {
+    const dir = mkdtempSync(join(tmpdir(), "photo-"));
+    writeFileSync(join(dir, "a.pdf"), pdf);
+    return execFileSync("pdftoppm", ["-r", "72", join(dir, "a.pdf")]);
+  };
+  for (const tool of ["metadonnees", "assainir"]) {
+    const out = await run(tool, [src], {});
+    expect(Buffer.from(out).includes("Artiste"), tool).toBe(false);
+    const images = (await PDFDocument.load(out)).context
+      .enumerateIndirectObjects()
+      .flatMap(([, o]) => (o instanceof PDFRawStream && o.dict.get(PDFName.of("Width")) ? [o] : []));
+    expect(images.map((i) => Buffer.from(i.contents).equals(plain))).toEqual(images.map(() => true));
+    expect(look(out).equals(look(src)), tool).toBe(true);
+  }
+  const r = await runPdfTool(owner, "images-vers-pdf", [{ name: "p.jpg", bytes: new Uint8Array(photo) }], {});
+  expect(Buffer.from((await readResult(owner, r.token!, 0))!.data).includes("Artiste")).toBe(false);
 });
