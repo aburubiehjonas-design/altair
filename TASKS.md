@@ -2,7 +2,7 @@
 
 ## V2 · Préparation du restaurant pilote
 
-- [x] Audit 360°, chantier 03, tours 4 et 5 (v0.986) : dates vérifiées, quantités proposées justes, import d'inventaire et validation accélérés, messages d'import lisibles.
+- [x] Audit 360°, chantier 03, tours 4 et 5 (v0.997) : dates vérifiées, quantités proposées justes, import d'inventaire et validation accélérés, messages d'import lisibles.
 - [x] Audit 360°, chantier 06 Sécurité (v0.961) : registre de sécurité, moyens de secours, accidents bénins, pannes et entretien dans Administratif.
 - [x] Audit 360°, chantier 13, tour 2 (v0.968) : actions d'écriture rejouées par rôle ; réglages et catalogue communs protégés des personnes limitées à un établissement (C13-015 à C13-017).
 - [x] Audit 360° Achats, tours 2 et 3 (v0.955) : 16 tableaux en cartes au téléphone, listes par 30 ; commande groupée (minimum, références, numéro client), brouillon dont le colis a changé, transferts simultanés, recherche du produit, fournisseur jamais choisi d'avance.
@@ -17,6 +17,7 @@
 - [x] Audit 360° chantier 10, vitesse, lot 3 (v0.914) : 11 Ko de JavaScript en moins sur chaque page, fenêtres de recherche et mesures chargées à la demande.
 - [x] Audit 360° chantier 10, vitesse, lot 2 (v0.914) : compteurs du planning gardés en mémoire avec empreinte des lignes, styles qui recalculaient toute la page ; en double rush, 4 % de pages au-dessus de 2 s au lieu de 18 à 21 %.
 - [x] Audit 360° chantier 10, vitesse, lot 1 (v0.914) : Pré-bilan, Bénéfice, Mon argent, Fin de mois, bande d'heures et planning plus rapides, contenu de 292 pages inchangé.
+- [x] Audit 360°, chantier 11, lot 7 (v0.989) : catalogue et fiche technique lisibles sur un écran bas ; boutons vérifiés au téléphone avec six autres rôles.
 - [x] Audit 360°, chantier 11, lot 6 (v0.974) : fenêtres et menus ouverts sur 304 pages (petit téléphone, téléphone couché, texte à 200 %) ; panneau des chiffres du planning borné, bulles et menus gardés dans l'écran.
 - [x] Audit 360°, chantier 11, lot 5 (v0.958) : marge des cartes en liste corrigée dans le composant commun, 317 pages mesurées au téléphone et à l'ordinateur.
 - [x] Audit 360°, chantier 11, lots 2 à 4 (v0.928) : 317 adresses × 11 rôles, restaurant vide, 45 pages jamais ouvertes ; refus d'accès expliqué au lieu d'une panne, Masse salariale pour le rôle RH ; saisie faite pendant le chargement gardée ; texte du téléphone à 200 % sans débordement ; bandeau du haut en place au défilement.
@@ -46,6 +47,7 @@
 - [x] Appli POINTEUSE, tours 1 à 8 (v0.894) : écran toujours allumé, demandes indépendantes (route `/tablette/borne`), démarrage sans réseau, refus nommés, heure d'ALTAIR, tablette retirée expliquée ; pages du responsable en cartes, service en cours, pointages gardés acceptés depuis l'émargement, téléphone et QR code par la route `/moi/pointer/envoi`.
 - [x] Chantier appli Planning, tours 1 à 3 (v0.891) : 171 écrans parcourus, Masse salariale rétablie pour le rôle RH, liens retenus hors ligne, envois jamais en double, cibles de 44 px au doigt.
 - [x] Chantier appli Planning, tours 4 à 6 (v0.930) : ouverture sans réseau sur le planning gardé (deux semaines), Wi-Fi sans internet, très grand texte, compte sans fiche salarié.
+- [x] Chantier appli Planning, tours 7 et 8 (v0.988) : petit téléphone et très grand texte, justificatif de transport annuel, coordonnées vérifiées, retrait d'une demande confirmé.
 - [x] Audit 360°, chantier 11, lot 1 (v0.903) : 317 pages vues dans les moteurs de Safari, Firefox et Chrome à 9 tailles, chaque commande actionnée ; Réceptions sur Safari, champ « mois », volets flottants, débordements tablette et petit téléphone.
 - [x] Audit 360°, chantier 21 Google, lot 1 (v0.899) : fiches en erreur isolées, relecture des publications chez Google, « Publier sur Google », corrections d'affichage.
 - [x] Audit 360°, chantier 21 Google, lot 4 (v0.978) : lecture arrêtée signalée, chiffres anciens datés, équipements et horaires, grands textes.
@@ -1417,6 +1419,7 @@
 - [x] Onglet Employeur plus court au téléphone (C07-014)
 - [x] Participations croisées au même instant refusées (C07-016, v0.926)
 - [x] Réglages : saisies de deux personnes gardées, convention collective, accès inchangé, textes entiers (C07-017 à C07-021, v0.957)
+- [x] Réglages : gestes simultanés sur un accès, invitation en double, recherche complétée (C07-022 à C07-025, v0.993)
 
 ## Mon compte, audit 360° chantier 18 (v0.908, 23/12/2026)
 - [x] Essais du mot de passe actuel limités, alertes au titulaire, liens en attente annulés

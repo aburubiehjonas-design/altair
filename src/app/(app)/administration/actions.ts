@@ -15,6 +15,7 @@ import {
   sameSiretName,
 } from "@/lib/services/account/structure";
 import { parseIdccChoice } from "@/lib/structure/identifiers";
+import { DomainError } from "@/lib/errors";
 import { logged } from "@/lib/fallback";
 import { asForm } from "@/lib/web/action-args";
 
@@ -34,7 +35,7 @@ async function run<T>(fn: () => Promise<T>, ok: string | ((r: T) => string)): Pr
       /duplicate key|holdings_pair_uq/.test(e.message + String((e as { cause?: unknown }).cause))
     )
       return { status: "error", message: "Cette participation existe déjà." };
-    if (e instanceof Error && !/^Failed query/.test(e.message)) return { status: "error", message: e.message };
+    if (e instanceof DomainError) return { status: "error", message: e.message };
     console.error("[administration]", e);
     return { status: "error", message: "Erreur technique : rien n'a été enregistré." };
   }
@@ -86,7 +87,7 @@ const siretNote = (twin: string | null) => (twin ? ` Attention : « ${twin} » p
 /** Champs communs à la création et à la modification d'un établissement (IDCC : liste courte ou « autre » + numéro). */
 function establishmentFields(f: FormData) {
   const idcc = parseIdccChoice(String(f.get("idccChoice") ?? ""), String(f.get("idccOther") ?? ""));
-  if ("error" in idcc) throw new Error(idcc.error);
+  if ("error" in idcc) throw new DomainError(idcc.error);
   return {
     name: String(f.get("name") ?? ""),
     kind: String(f.get("kind") ?? "restaurant") as "restaurant",

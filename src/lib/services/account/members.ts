@@ -374,76 +374,84 @@ export async function inviteMember(
   assertCanHandle(ctx, d.role);
   assertWithinOwnRights(ctx, grantedBy(d));
   const ests = await checkScope(ctx, d, dbx);
-  return dbx.transaction(async (tx) => {
-    // Verrou sur le compte : deux organisations ne le reprennent pas en même temps.
-    let [u] = await tx
-      .select(userColumns)
-      .from(schema.users)
-      .where(sql`lower(${schema.users.email}) = ${d.email}`)
-      .limit(1)
-      .for("no key update");
-    if (u) {
-      const [m] = await tx
-        .select({ id: schema.memberships.id })
-        .from(schema.memberships)
-        .where(and(eq(schema.memberships.userId, u.id), eq(schema.memberships.organizationId, ctx.organizationId)));
-      if (m) throw new MemberError("Cette personne est déjà membre : modifiez son rôle dans la liste.");
-      if (u.disabledAt) throw new MemberError("Ce compte est désactivé.");
-      // Compte d'une autre organisation : refusé. Compte jamais utilisé : l'organisation le reprend.
-      if (await assertAttachable(tx, u, ctx.organizationId, (msg) => new MemberError(msg))) {
-        await tx
-          .update(schema.users)
-          .set({ createdByOrganizationId: ctx.organizationId })
-          .where(eq(schema.users.id, u.id));
+  return dbx
+    .transaction(async (tx) => {
+      // Verrou sur le compte : deux organisations ne le reprennent pas en même temps.
+      let [u] = await tx
+        .select(userColumns)
+        .from(schema.users)
+        .where(sql`lower(${schema.users.email}) = ${d.email}`)
+        .limit(1)
+        .for("no key update");
+      if (u) {
+        const [m] = await tx
+          .select({ id: schema.memberships.id })
+          .from(schema.memberships)
+          .where(and(eq(schema.memberships.userId, u.id), eq(schema.memberships.organizationId, ctx.organizationId)));
+        if (m) throw new MemberError("Cette personne est déjà membre : modifiez son rôle dans la liste.");
+        if (u.disabledAt) throw new MemberError("Ce compte est désactivé.");
+        // Compte d'une autre organisation : refusé. Compte jamais utilisé : l'organisation le reprend.
+        if (await assertAttachable(tx, u, ctx.organizationId, (msg) => new MemberError(msg))) {
+          await tx
+            .update(schema.users)
+            .set({ createdByOrganizationId: ctx.organizationId })
+            .where(eq(schema.users.id, u.id));
+        }
       }
-    }
-    const created = !u;
-    if (!u)
-      u = await insertUser(tx, { email: d.email, displayName: d.name, createdByOrganizationId: ctx.organizationId });
-    const user = u!;
-    const [nm] = await tx
-      .insert(schema.memberships)
-      .values({
-        userId: user.id,
+      const created = !u;
+      if (!u)
+        u = await insertUser(tx, { email: d.email, displayName: d.name, createdByOrganizationId: ctx.organizationId });
+      const user = u!;
+      const [nm] = await tx
+        .insert(schema.memberships)
+        .values({
+          userId: user.id,
+          organizationId: ctx.organizationId,
+          role: d.role,
+          allEstablishments: d.allEstablishments,
+          permissionsAdded: moduleGrants(d),
+        })
+        .returning({ id: schema.memberships.id });
+      if (ests.length)
+        await tx
+          .insert(schema.membershipEstablishments)
+          .values(ests.map((id) => ({ membershipId: nm!.id, establishmentId: id })));
+      const invite: InviteResult =
+        created || !user.lastLoginAt
+          ? { ...(await newInvite(tx, ctx, user)), reason: null }
+          : { token: null, expiresAt: null, emailed: false, reason: "existing" };
+      await writeAudit(tx, {
         organizationId: ctx.organizationId,
-        role: d.role,
-        allEstablishments: d.allEstablishments,
-        permissionsAdded: moduleGrants(d),
-      })
-      .returning({ id: schema.memberships.id });
-    if (ests.length)
-      await tx
-        .insert(schema.membershipEstablishments)
-        .values(ests.map((id) => ({ membershipId: nm!.id, establishmentId: id })));
-    const invite: InviteResult =
-      created || !user.lastLoginAt
-        ? { ...(await newInvite(tx, ctx, user)), reason: null }
-        : { token: null, expiresAt: null, emailed: false, reason: "existing" };
-    await writeAudit(tx, {
-      organizationId: ctx.organizationId,
-      userId: ctx.userId,
-      action: "member.invite",
-      entityType: "membership",
-      entityId: nm!.id,
-      after: {
-        userId: user.id,
-        role: d.role,
-        ...(d.role === "module" ? { permissions: moduleGrants(d) } : {}),
-        allEstablishments: d.allEstablishments,
-        establishments: ests,
-        created,
-        invite: !!invite.token,
-        emailed: invite.emailed,
-        reason: invite.reason,
-      },
+        userId: ctx.userId,
+        action: "member.invite",
+        entityType: "membership",
+        entityId: nm!.id,
+        after: {
+          userId: user.id,
+          role: d.role,
+          ...(d.role === "module" ? { permissions: moduleGrants(d) } : {}),
+          allEstablishments: d.allEstablishments,
+          establishments: ests,
+          created,
+          invite: !!invite.token,
+          emailed: invite.emailed,
+          reason: invite.reason,
+        },
+      });
+      return invite;
+    })
+    .catch((e: unknown) => {
+      // Deux responsables invitent la même personne au même instant : le second l'apprend, rien n'est créé en double.
+      if (((e as { cause?: { code?: string } }).cause ?? (e as { code?: string })).code === "23505")
+        throw new MemberError("Cette personne vient d'être ajoutée : rechargez la page.");
+      throw e;
     });
-    return invite;
-  });
 }
 
-async function loadMember(ctx: AccessContext, membershipId: string, dbx: DB) {
+/** `lock` (dans une transaction) : personne d'autre ne change ni ne retire cet accès avant la fin (C07-023). */
+async function loadMember(ctx: AccessContext, membershipId: string, dbx: DB, lock = false) {
   if (!isUuid(membershipId)) throw new MemberError("Membre introuvable.", { code: "introuvable" });
-  const [m] = await dbx
+  const query = dbx
     .select({
       m: schema.memberships,
       lastLoginAt: schema.users.lastLoginAt,
@@ -453,6 +461,7 @@ async function loadMember(ctx: AccessContext, membershipId: string, dbx: DB) {
     .from(schema.memberships)
     .innerJoin(schema.users, eq(schema.users.id, schema.memberships.userId))
     .where(and(eq(schema.memberships.id, membershipId), eq(schema.memberships.organizationId, ctx.organizationId)));
+  const [m] = await (lock ? query.for("no key update", { of: schema.memberships }) : query);
   if (!m) throw new MemberError("Membre introuvable.", { code: "introuvable" });
   if (m.m.userId === ctx.userId) throw new MemberError("Vous ne pouvez pas modifier votre propre accès.");
   if (m.m.viaGroup)
@@ -491,12 +500,12 @@ export async function updateMember(
 ): Promise<boolean> {
   assertNotAssistance((m) => new MemberError(m));
   assertPermission(ctx, "members.manage");
-  const before = await loadMember(ctx, membershipId, dbx);
   const d = memberSchema.parse(input);
   assertCanHandle(ctx, d.role);
   assertWithinOwnRights(ctx, grantedBy(d));
   const ests = await checkScope(ctx, d, dbx);
   return dbx.transaction(async (tx) => {
+    const before = await loadMember(ctx, membershipId, tx, true);
     const prev = await tx
       .select({ id: schema.membershipEstablishments.establishmentId })
       .from(schema.membershipEstablishments)
@@ -623,8 +632,8 @@ export async function removeMember(ctx: AccessContext, membershipId: string, dbx
   // Audit rôles RO-05 : comme inviter ou modifier, supprimer un membre n'est pas un geste d'assistance de l'équipe ALTAIR.
   assertNotAssistance((m) => new MemberError(m));
   assertPermission(ctx, "members.manage");
-  const m = await loadMember(ctx, membershipId, dbx);
   await dbx.transaction(async (tx) => {
+    const m = await loadMember(ctx, membershipId, tx, true);
     await tx.delete(schema.memberships).where(eq(schema.memberships.id, membershipId));
     await tx
       .update(schema.accountInvites)
@@ -672,7 +681,7 @@ export async function transferOwnership(ctx: AccessContext, membershipId: string
       .from(schema.memberships)
       .innerJoin(schema.users, eq(schema.users.id, schema.memberships.userId))
       .where(and(eq(schema.memberships.id, membershipId), eq(schema.memberships.organizationId, ctx.organizationId)))
-      .for("update");
+      .for("no key update");
     if (!t) throw new MemberError("Membre introuvable.", { code: "introuvable" });
     if (t.m.userId === ctx.userId) throw new MemberError("Vous êtes déjà le propriétaire.");
     if (t.disabledAt || !t.lastLoginAt)
@@ -681,7 +690,7 @@ export async function transferOwnership(ctx: AccessContext, membershipId: string
       .select()
       .from(schema.memberships)
       .where(and(eq(schema.memberships.userId, ctx.userId), eq(schema.memberships.organizationId, ctx.organizationId)))
-      .for("update");
+      .for("no key update");
     if (!me || me.role !== "owner") throw new MemberError("Seul le propriétaire transfère la direction.");
     await tx
       .update(schema.memberships)
@@ -806,20 +815,25 @@ export async function setMemberPermissions(
   granted: readonly string[],
   dbx: DB = defaultDb,
   profile?: { code: string; label: string },
+  expectedRole?: string,
 ) {
   assertNotAssistance((m) => new MemberError(m));
   assertPermission(ctx, "members.manage");
   if (ctx.role !== "owner") throw new MemberError("Seul le propriétaire personnalise les accès d'une personne.");
-  const before = await loadMember(ctx, membershipId, dbx);
-  const role = before.m.role as Role;
-  const want = new Set(granted.filter((p) => KNOWN.has(p)));
-  const base = ROLE_PERMISSIONS[role];
-  const custom = normalizeCustom(
-    role,
-    [...want],
-    base.filter((p) => !want.has(p)),
-  );
-  await dbx.transaction(async (tx) => {
+  return dbx.transaction(async (tx) => {
+    const before = await loadMember(ctx, membershipId, tx, true);
+    const role = before.m.role as Role;
+    // Page ouverte avant un changement de rôle : ses cases décrivent l'ancien rôle et rendraient les droits retirés.
+    if (expectedRole && expectedRole !== role)
+      throw new MemberError(
+        "Le rôle de cette personne vient de changer : rechargez la page avant de régler ses accès.",
+      );
+    const want = new Set(granted.filter((p) => KNOWN.has(p)));
+    const custom = normalizeCustom(
+      role,
+      [...want],
+      ROLE_PERMISSIONS[role].filter((p) => !want.has(p)),
+    );
     await tx
       .update(schema.memberships)
       .set({ permissionsAdded: custom.added, permissionsRemoved: custom.removed })
@@ -834,8 +848,8 @@ export async function setMemberPermissions(
       before: { added: before.m.permissionsAdded, removed: before.m.permissionsRemoved },
       after: profile ? { ...custom, profile } : custom,
     });
+    return custom;
   });
-  return custom;
 }
 
 /** Applique un profil métier (MET-011) au membre : ses accès deviennent ceux du profil, modifiables ensuite case par case. */
@@ -848,12 +862,12 @@ export async function applyJobProfile(ctx: AccessContext, membershipId: string, 
     throw new MemberError(
       `Ce profil s'applique au rôle « ${ROLE_LABEL[p.role]} ». Changez d'abord le rôle de la personne.`,
     );
-  return setMemberPermissions(ctx, membershipId, profilePermissions(p), dbx, { code: p.code, label: p.label });
+  return setMemberPermissions(ctx, membershipId, profilePermissions(p), dbx, { code: p.code, label: p.label }, m.role);
 }
 
 /** Revenir aux droits du rôle, sans accès personnalisé. */
 export async function resetMemberPermissions(ctx: AccessContext, membershipId: string, dbx: DB = defaultDb) {
   assertNotAssistance((m) => new MemberError(m));
   const m = await getMemberAccess(ctx, membershipId, dbx);
-  return setMemberPermissions(ctx, membershipId, m.roleDefaults, dbx);
+  return setMemberPermissions(ctx, membershipId, m.roleDefaults, dbx, undefined, m.role);
 }
