@@ -1,4 +1,5 @@
 "use client";
+import { useHeureServeur } from "@/lib/haccp/heure-serveur";
 import { dureeMinutes } from "@/lib/haccp/service-time";
 import { useActionState, useEffect, useRef, useState } from "react";
 import { useChanged } from "@/lib/react/use-changed";
@@ -159,11 +160,7 @@ export function FinishForm({
   const [s, action, pending] = useActionState(sansCoupure(finishProductTempAction), idle);
   const actionSubmit = useKeptSubmit(s, action);
   const [temp, setTemp] = useState("");
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    const t = setInterval(() => setNow(Date.now()), 30_000);
-    return () => clearInterval(t);
-  }, []);
+  const now = useHeureServeur(30_000);
   const minutes = Math.round((now - Date.parse(startAt)) / 60_000);
   const limit = kind === "refroidissement" ? 120 : 60;
   const late = minutes > limit;

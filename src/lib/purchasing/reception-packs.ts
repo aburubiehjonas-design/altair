@@ -15,13 +15,17 @@ export type PackedLine<L extends ReceptionLineBase> = L & { size: D | null; base
 
 export function inPacks<L extends ReceptionLineBase>(l: L): PackedLine<L> {
   const packs = l.packs ? new D(l.packs) : null;
-  if (!packs || !packs.gt(0)) return { ...l, size: null, base: l };
+  // Prix montré et comparé à 4 décimales, comme dans la case « Prix reçu » : un carton à 20 € (24 × 0,833333 € = 19,999992 €)
+  // passait en « Écart » avant toute saisie.
+  const shown = (p: D) => p.toDecimalPlaces(4, D.ROUND_HALF_UP).toString();
+  const single = { ...l, unitPriceHt: shown(new D(l.unitPriceHt)), size: null, base: l };
+  if (!packs || !packs.gt(0)) return single;
   const size = new D(l.quantity).div(packs);
-  if (size.eq(1)) return { ...l, size: null, base: l };
+  if (size.eq(1)) return single;
   return {
     ...l,
     quantity: packs.toString(),
-    unitPriceHt: new D(l.unitPriceHt).times(size).toString(),
+    unitPriceHt: shown(new D(l.unitPriceHt).times(size)),
     unit: l.packLabel ?? "colis",
     size,
     base: l,
@@ -35,7 +39,7 @@ export function stockQuantity<L extends ReceptionLineBase>(l: PackedLine<L>, q: 
 
 /** Prix reçu (du colis si la ligne l'est) → prix de l'unité de stock ; inchangé = prix commandé exact. */
 export function stockUnitPrice<L extends ReceptionLineBase>(l: PackedLine<L>, p: string): string {
-  if (!l.size) return p;
   if (new D(p).eq(l.unitPriceHt)) return l.base.unitPriceHt;
+  if (!l.size) return p;
   return new D(p).div(l.size).toDecimalPlaces(6, D.ROUND_HALF_UP).toString();
 }

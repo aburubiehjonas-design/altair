@@ -1,5 +1,6 @@
 import { routeSession } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
+import { fileFailure } from "@/lib/http/file-failure";
 import { whatsappContacts } from "@/lib/services/marketing/whatsapp";
 import { contactsVcf } from "@/lib/whatsapp/rules";
 
@@ -24,6 +25,6 @@ export async function GET(req: Request) {
     });
   } catch (e) {
     if (e instanceof PermissionDeniedError) return new Response("Accès refusé", { status: 403 });
-    return new Response("Établissement introuvable", { status: 404 });
+    return fileFailure(e, "contacts WhatsApp", "Établissement introuvable");
   }
 }

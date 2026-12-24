@@ -1,5 +1,6 @@
 import { Check } from "lucide-react";
 import type { Metadata } from "next";
+import { Fragment } from "react";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
 import { getGoogleFiche, googleReadingProblems, type FicheKpi } from "@/lib/services/marketing/google-fiche";
@@ -92,8 +93,9 @@ export default async function GoogleFichePage({
   const maxKw = Math.max(1, ...f.keywords.map((k) => k.count ?? k.below ?? 0));
   const maxStar = Math.max(1, ...f.stars.map((x) => x.count));
   const m = f.month;
+  // Une saisie commencée pour un restaurant ne suit jamais vers un autre.
   return (
-    <>
+    <Fragment key={est.id}>
       <PageHeader
         eyebrow={`Marketing · Google · ${est.name}`}
         title="Ma fiche Google"
@@ -401,7 +403,7 @@ export default async function GoogleFichePage({
               )}
               <p className="mt-3 text-xs text-muted">
                 À compléter dans Google Business Profile ; voir aussi le{" "}
-                <Link href="/referencement" className="underline">
+                <Link href={`/referencement?e=${est.id}`} className="underline">
                   Référencement
                 </Link>
                 .
@@ -410,6 +412,6 @@ export default async function GoogleFichePage({
           </>
         )}
       </div>
-    </>
+    </Fragment>
   );
 }

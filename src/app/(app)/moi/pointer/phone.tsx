@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { MapPin } from "lucide-react";
 import { CLOCK_KIND_LABEL, allowedNext, type ClockKind } from "@/lib/team/clock";
+import { offlinePunchBlocked } from "@/lib/team/geofence";
 import { readStored, useStored, writeStored } from "@/lib/react/use-stored";
 import { SignaturePad } from "@/components/ui/signature-pad";
 import { SessionPerdue, demanderJson } from "@/lib/web/demande-json";
@@ -171,6 +172,14 @@ export function PhonePunch({
         );
         if (r.panne) throw new Panne();
       } catch (e) {
+        const lost = e instanceof SessionPerdue;
+        const cause = e instanceof Panne ? "ALTAIR a eu un problème" : "Pas de réseau";
+        const blocked = lost ? null : offlinePunchBlocked(zoneRadius, position);
+        if (blocked) {
+          setStep(null);
+          setResult({ ok: false, message: `${cause} et ${blocked}` });
+          return;
+        }
         // Réseau coupé, panne d'ALTAIR (ou réponse perdue) : le pointage est gardé et envoyé dès le retour du réseau.
         const id = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
         writeStored(
@@ -179,8 +188,6 @@ export function PhonePunch({
         );
         // Mémoire du téléphone pleine ou refusée (navigation privée) : jamais « gardée » quand elle ne l'est pas.
         const saved = readKept(keptKey(userId)).some((x) => x.id === id);
-        const lost = e instanceof SessionPerdue;
-        const cause = e instanceof Panne ? "ALTAIR a eu un problème" : "Pas de réseau";
         r = saved
           ? {
               ok: !lost,
@@ -285,6 +292,11 @@ export function PhonePunch({
           data-phone-result={result.ok ? "ok" : "error"}
         >
           {result.message}
+          {result.message === SESSION && (
+            <a href="/login?suite=/mon-planning/pointer" className="mt-1 flex min-h-11 items-center underline">
+              Se reconnecter
+            </a>
+          )}
         </p>
       )}
       {step && (

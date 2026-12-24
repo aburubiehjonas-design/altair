@@ -69,7 +69,10 @@ export async function requestMyAbsenceAction(_p: FormState, f: FormData): Promis
 export async function cancelMyRequestAction(_p: FormState, f: FormData): Promise<FormState> {
   f = asForm(f);
   const s = await requirePage("self.view");
-  return run(() => cancelAbsenceRequest(s.ctx, str(f, "id")), "Demande annulée.", "/mon-planning/absences");
+  const r = await run(() => cancelAbsenceRequest(s.ctx, str(f, "id")), "Demande annulée.", "/mon-planning/absences");
+  // Déjà traitée par le responsable : la page montre sa réponse à côté du refus, au lieu de rester « En attente ».
+  if (r?.status === "error") revalidatePath("/mon-planning/absences");
+  return r;
 }
 export async function updateMyContactAction(_p: FormState, f: FormData): Promise<FormState> {
   f = asForm(f);

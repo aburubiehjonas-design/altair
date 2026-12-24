@@ -9,7 +9,7 @@ import { cleanJpeg, cleanPhotos } from "./photo-metadata";
 import { loadImageSafe, readImageHeader } from "@/lib/images/safe-image";
 import { pdfLibCanLoad } from "@/lib/files/pdf-sandbox";
 import { PdfEngineError, runEngine } from "./exec";
-import { jpegOrientation } from "./geometry";
+import { ensureSize, jpegOrientation } from "./geometry";
 import { IMAGE_MAX_PIXELS, IMAGE_MAX_SIDE, RENDER_MAX_PIXELS, RENDER_MAX_SIDE, TIFF_MAX_PAGES } from "./limits";
 import { embedPixels, opaquePixels, renderPage, writeWorkPng } from "./page-raster";
 import { prepareFile, type InputFile, type PreparedPdf } from "./prepare";
@@ -44,7 +44,7 @@ export async function qpdfOk(dir: string, args: string[], what: string) {
   const r = await runEngine("qpdf", args, { cwd: dir });
   if (r.code !== 0 && r.code !== 3)
     throw new PdfEngineError(
-      `${what} : qpdf a échoué (code ${r.code}${r.stderr.trim() ? `, ${r.stderr.trim().split("\n")[0]!.slice(0, 160)}` : ""}).`,
+      `${what} impossible : ce PDF est abîmé ou écrit de façon inhabituelle. Passez-le d'abord dans « Réparer », puis recommencez.`,
     );
 }
 
@@ -111,6 +111,7 @@ export async function withPdfLib(
   } catch {
     throw new PdfEngineError("Ce PDF a une structure que l'éditeur ne sait pas lire : essayez d'abord « Réparer ».");
   }
+  doc.getPages().forEach(ensureSize);
   await edit(doc);
   const out = join(dir, `edit-${randomBytes(6).toString("hex")}.pdf`);
   await writeFile(out, await doc.save({ useObjectStreams: true }));

@@ -594,7 +594,10 @@ export async function deliveryNoteControlUnchecked(
     if (l.docQuantity !== null)
       prefill[l.expected.lineId] = {
         quantity: l.docQuantity.toDecimalPlaces(4, D.ROUND_HALF_UP).toFixed(),
-        unitPriceHt: l.docUnitPrice?.toDecimalPlaces(4, D.ROUND_HALF_UP).toFixed() ?? null,
+        // Même prix, à l'arrondi près : la réception garde le prix commandé, sans faux écart au dix-millième.
+        unitPriceHt: l.priceGap?.isZero()
+          ? null
+          : (l.docUnitPrice?.toDecimalPlaces(6, D.ROUND_HALF_UP).toFixed() ?? null),
       };
   }
   return { scan, match, prefill, number: scan.extracted.number };
@@ -885,7 +888,48 @@ export async function invoicesByOrderUnchecked(
   for (const [orderId, pl] of out)
     if (pl.invoice && owner.get(pl.invoice.id)!.orderId !== orderId)
       out.set(orderId, { state: "aucune_facture", invoice: null, match: null, how: null });
+  for (const o of orders) {
+    const whole = withBackorders(o, orders, out, data);
+    if (whole) out.set(o.id, whole);
+  }
   return out;
+}
+
+/**
+ * Commande livrée en deux fois mais facturée en une : la facture se compare à ce qui est arrivé en tout, reliquats reçus
+ * compris. Avant, le reliquat déjà livré était signalé « facturé en trop » et proposé en demande d'avoir. Null si cette
+ * lecture n'explique pas mieux la facture, ou si un reliquat a sa propre facture.
+ */
+function withBackorders(
+  o: Order,
+  orders: readonly Order[],
+  found: ReadonlyMap<string, PennylaneInvoiceMatch>,
+  data: InvoicePrefetch,
+): PennylaneInvoiceMatch | null {
+  const pl = found.get(o.id);
+  if (!pl?.invoice || !pl.match || pl.match.status !== "ecart") return null;
+  const later: Order[] = [];
+  for (let from = [o.id]; from.length;) {
+    const next = orders.filter((x) => x.backorderOfId && from.includes(x.backorderOfId) && !later.includes(x));
+    later.push(...next);
+    from = next.map((x) => x.id);
+  }
+  const arrived = later.filter((x) => x.status === "received" && !found.get(x.id)?.invoice);
+  const record = data.records.find((r) => r.id === pl.invoice.id);
+  const lines = record ? effectiveLines(record as Parameters<typeof effectiveLines>[0]) : null;
+  if (!arrived.length || !lines) return null;
+  const extra = new Map<string, D>();
+  for (const x of arrived)
+    for (const l of data.expected.lines.get(x.id) ?? [])
+      extra.set(l.line.itemId, (extra.get(l.line.itemId) ?? new D(0)).plus(l.line.receivedQuantity ?? "0"));
+  const expected = buildExpected(o, "facture", data.expected).map((e) => ({
+    ...e,
+    quantity: new D(e.quantity).plus(extra.get(e.itemId) ?? 0).toFixed(),
+  }));
+  const match = matchDocument(expected, lines, {
+    priceTolerancePct: data.expected.priceTolerance.get(o.establishmentId) ?? null,
+  });
+  return match.gapCount < pl.match.gapCount ? { ...pl, match } : null;
 }
 
 /** Facture d'une seule commande, en tenant compte des autres livraisons du même fournisseur à la même période. */

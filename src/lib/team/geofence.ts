@@ -58,7 +58,7 @@ export function checkGeofence(zone: GeoZone, pos: GeoPosition | null): GeofenceV
       distanceM: null,
       accuracyM: null,
       message:
-        "Position introuvable : autorisez la localisation pour ALTAIR dans le navigateur, ou pointez sur la borne.",
+        "Position introuvable : autorisez la localisation pour ALTAIR dans les réglages du téléphone, ou pointez sur la borne.",
     };
   }
   const accuracyM = Math.round(pos.accuracy);
@@ -82,6 +82,16 @@ export function checkGeofence(zone: GeoZone, pos: GeoPosition | null): GeofenceV
     };
   }
   return { ok: true, distanceM, accuracyM };
+}
+
+/**
+ * Pointage sans réseau dans un établissement à zone : sans position, il serait refusé des heures plus tard à l'envoi.
+ * On le dit tout de suite, tant que la personne est sur place, au lieu de le garder. null : le pointage peut être gardé.
+ */
+export function offlinePunchBlocked(zoneRadius: number | null, pos: GeoPosition | null): string | null {
+  return zoneRadius !== null && !pos
+    ? "votre position est introuvable, le pointage n'est donc pas enregistré : autorisez la localisation pour ALTAIR dans les réglages du téléphone puis réessayez, ou pointez sur la borne."
+    : null;
 }
 
 export function formatDistance(m: number): string {

@@ -41,7 +41,7 @@ export async function weeksToPublish(
     H = schema.haccpDaySettings;
   const [published, planned, closures] = await Promise.all([
     dbx
-      .select({ e: W.establishmentId, week: W.weekStart })
+      .select({ e: W.establishmentId, week: W.weekStart, teams: W.publishedTeams })
       .from(W)
       .where(
         and(
@@ -53,7 +53,7 @@ export async function weeksToPublish(
         ),
       ),
     dbx
-      .selectDistinct({ e: S.establishmentId, next: sql<boolean>`${S.date} >= ${next}` })
+      .selectDistinct({ e: S.establishmentId, team: S.team, next: sql<boolean>`${S.date} >= ${next}` })
       .from(S)
       .where(
         and(
@@ -70,12 +70,19 @@ export async function weeksToPublish(
   ]);
   const nextDue = today >= addDays(monday, 3);
   return ids.flatMap((id) => {
-    const weeks = published.filter((p) => p.e === id).map((p) => p.week);
-    if (!weeks.some((w) => w < next)) return [];
+    const mine = published.filter((p) => p.e === id);
+    if (!mine.some((p) => p.week < next)) return [];
+    // Publiée pour la salle seulement : la semaine reste à publier tant que la cuisine y a des shifts (C02-108).
+    const isDone = (monday: string, isNext: boolean) =>
+      mine.some(
+        (p) =>
+          p.week === monday &&
+          (!p.teams || planned.every((x) => x.e !== id || x.next !== isNext || p.teams!.includes(x.team))),
+      );
     const has = (isNext: boolean) => planned.some((p) => p.e === id && p.next === isNext);
     const out: WeekToPublish[] = [];
-    if (!weeks.includes(monday) && has(false)) out.push({ establishmentId: id, weekStart: monday, empty: false });
-    if (nextDue && !weeks.includes(next)) {
+    if (!isDone(monday, false) && has(false)) out.push({ establishmentId: id, weekStart: monday, empty: false });
+    if (nextDue && !isDone(next, true)) {
       const list = closures.find((c) => c.e === id)?.closures ?? [];
       const shut = Array.from({ length: 7 }, (_, i) => addDays(next, i)).every((d) => inClosure(list, d));
       if (has(true) || !shut) out.push({ establishmentId: id, weekStart: next, empty: !has(true) });

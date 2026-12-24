@@ -1,5 +1,6 @@
 import { CHAMPS_LUS, champsLus } from "@/lib/web/saisie-fusion";
 import type { Metadata } from "next";
+import { Fragment } from "react";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
@@ -70,14 +71,15 @@ export default async function ReplyRulesPage({
   const tab = (on: boolean) =>
     `inline-flex h-10 shrink-0 items-center rounded-full border px-3 text-xs font-semibold lg:h-8 ${on ? "border-accent bg-accent-soft" : "border-border bg-surface hover:border-border-strong hover:bg-surface-2"}`;
   const text = (k: string) => p.effective.levels[Number(k) as 1].template ?? "";
+  // Une saisie commencée pour un restaurant ne suit jamais vers un autre.
   return (
-    <>
+    <Fragment key={est.id}>
       <PageHeader
         eyebrow={`Marketing · Google · ${est.name}`}
         title="Réponses aux avis"
         description="Une réponse par note. ALTAIR l'adapte à chaque avis (prénom, ce que le client a aimé ou regretté) et la publie sur Google 1 heure après l'arrivée de l'avis."
         actions={
-          <Link href="/reputation" className="text-sm text-accent underline">
+          <Link href={`/reputation?e=${est.id}`} className="text-sm text-accent underline">
             Voir les avis
           </Link>
         }
@@ -258,6 +260,6 @@ export default async function ReplyRulesPage({
           </p>
         </Card>
       )}
-    </>
+    </Fragment>
   );
 }

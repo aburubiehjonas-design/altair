@@ -1,5 +1,6 @@
 import { lienOuvrable } from "@/lib/auth/lien-ouvrable";
 import type { Metadata } from "next";
+import { Fragment } from "react";
 import Link from "next/link";
 import { headers } from "next/headers";
 import { CheckCircle2, CircleAlert, ExternalLink } from "lucide-react";
@@ -32,6 +33,7 @@ import { getGoogleAttributes, getGoogleFicheEdit } from "@/lib/services/marketin
 import { formatPhone } from "@/lib/contact";
 import { PhoneFold } from "@/components/ui/phone-fold";
 import { pluriel } from "@/lib/format/pluriel";
+import { lienEtablissement } from "@/lib/web/lien-etablissement";
 
 export const metadata: Metadata = { title: "Référencement" };
 const btn =
@@ -136,14 +138,13 @@ export default async function SeoPage({
     if (o.p && o.p > 1) q.set("p", String(o.p));
     return `/referencement?${q.toString()}#sites`;
   };
-  // Lien d'un critère vers une autre page : elle s'ouvre sur ce restaurant, pas sur le premier de la liste.
-  const forEst = (to: string) => (to.startsWith("/administration") ? to : `${to}?e=${est.id}`);
   const count = (k: string) =>
     g.directories.filter((x) =>
       k === "inscrit" ? x.state === "inscrit" || x.state === "a_jour_detecte" : x.state === k,
     ).length;
+  // Une saisie commencée pour un restaurant ne suit jamais vers un autre.
   return (
-    <>
+    <Fragment key={est.id}>
       <PageHeader
         eyebrow="Marketing · Google"
         title="Référencement"
@@ -197,7 +198,10 @@ export default async function SeoPage({
                       (canStructure || !c.href.startsWith("/administration")) && (
                         <>
                           {" "}
-                          <Link href={forEst(c.href)} className="text-accent underline underline-offset-2">
+                          <Link
+                            href={lienEtablissement(c.href, est.id)}
+                            className="text-accent underline underline-offset-2"
+                          >
                             Ouvrir
                           </Link>
                         </>
@@ -610,6 +614,6 @@ export default async function SeoPage({
           </Card>
         </PhoneFold>
       </div>
-    </>
+    </Fragment>
   );
 }

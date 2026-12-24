@@ -12,6 +12,7 @@ import {
 } from "@/lib/images/safe-image";
 import { makeThumbnail } from "@/lib/files/thumb";
 import { cutText } from "@/lib/pdf-engine/page-objects";
+import { cleanPhotos } from "@/lib/pdf-engine/photo-metadata";
 import { streamBytes } from "@/lib/pdf-engine/stream-bytes";
 import { readXlsxSheets, XLSX_MAX_ENTRY_BYTES } from "@/lib/imports/price-list";
 
@@ -178,6 +179,20 @@ describe("flux d'un PDF décompressé avec un plafond (C13-058)", () => {
     // Répétition simple (RunLength) : 128 octets pour 2.
     const { s } = await flux(Buffer.alloc(200_000, Buffer.from([129, 0])), "RunLengthDecode");
     expect(() => streamBytes(s, 5 * MO)).toThrow(/trop lourd/);
+  });
+
+  it("photo emballée dans une bombe : refusée avant d'être dépliée (C13-066)", async () => {
+    const { doc, s } = await flux(bombe, ["FlateDecode", "DCTDecode"]);
+    doc.context.register(s);
+    expect(() => cleanPhotos(doc)).toThrow(/trop lourd/);
+    // Une vraie photo emballée est toujours nettoyée.
+    const photo = Buffer.from("ffd8ffe1000b457869660000475053ffd9", "hex");
+    const vraie = await flux(deflateSync(photo), ["FlateDecode", "DCTDecode"]);
+    const ref = vraie.doc.context.register(vraie.s);
+    cleanPhotos(vraie.doc);
+    const propre = vraie.doc.context.lookup(ref) as PDFRawStream;
+    expect(Buffer.from(propre.contents).toString("hex")).toBe("ffd8ffd9");
+    expect(String(propre.dict.get(PDFName.of("Filter")))).toBe("/DCTDecode");
   });
 
   it("page fabriquée : l'éditeur répond, le contenu n'est jamais ouvert en entier", async () => {

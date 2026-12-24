@@ -80,6 +80,7 @@ import {
   type MailConfig,
   ADDRESS_REFUSED,
 } from "@/lib/services/core/mail";
+import { aLieu } from "@/lib/format/lieu";
 import { DomainError } from "@/lib/errors";
 
 type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
@@ -117,6 +118,8 @@ export interface NotificationInput {
   sms?: string | null;
   /** Ne peut pas attendre la fin de la nuit (horaires changés pour aujourd'hui ou demain matin). */
   nightOk?: boolean;
+  /** Compte modifié : l'e-mail part même si ce sujet est coupé, sinon il suffirait de le couper avant de changer le compte. */
+  emailToujours?: boolean;
   /** L'action qui prévient a déjà écarté les doublons (alerte sanitaire) : un texte identique annonce un nouvel écart. */
   sansDoublon?: boolean;
 }
@@ -134,6 +137,9 @@ export interface DispatchResult {
 const REPEAT_MS = 10 * 60_000;
 /** Silence de la nuit coupé pour les tests, qui tournent à n'importe quelle heure. */
 const nightSilence = () => process.env.ALTAIR_PUSH_NIGHT !== "off";
+/** Envoi automatique décidé la nuit : 7 h, ou null pour tout de suite. */
+export const untilMorning = (kind: string, now: Date): Date | null =>
+  nightSilence() ? nightDeferral(kind, now) : null;
 
 const firstName = (name: string) => name.trim().split(/\s+/)[0] ?? name;
 const maskPhone = (p: string) => `${p.slice(0, 3)} •• •• ${p.slice(-2)}`;
@@ -171,12 +177,38 @@ async function placeOf(
   const all = await dbx.select({ id: E.id, name: E.name }).from(E).where(eq(E.organizationId, organizationId));
   const name = all.length > 1 ? all.find((e) => e.id === id)?.name : null;
   if (!name) return none;
-  const said = `${n.title} ${n.body ?? ""}`.toLowerCase().includes(name.toLowerCase());
+  // « au Bistrot » nomme déjà « Le Bistrot » : le nom n'est pas répété au début du texte.
+  const text = `${n.title} ${n.body ?? ""}`.toLowerCase();
+  const said = [name, aLieu(name)].some((x) => text.includes(x.toLowerCase()));
   return { name: said ? null : name, href: n.href ? withPlace(n.href, id) : null };
 }
 
+/**
+ * E-mail d'alerte écrit hors du centre (règle d'avis) : même silence la nuit. Heure d'envoi pour chaque personne, null pour
+ * tout de suite (journée, urgence, ou silence arrêté dans ses réglages).
+ */
+export async function nightWait(
+  dbx: DB | Tx,
+  organizationId: string,
+  kind: string,
+  now = new Date(),
+): Promise<(userId: string) => Date | null> {
+  const later = untilMorning(kind, now);
+  if (!later) return () => null;
+  const loud = await dbx
+    .select({ userId: P.userId })
+    .from(P)
+    .where(and(eq(P.organizationId, organizationId), eq(P.category, NIGHT_PREF), eq(P.enabled, false)));
+  return (userId) => (loud.some((x) => x.userId === userId) ? null : later);
+}
+
 /** Parmi ces personnes, celles qui sont absentes toute la journée (congé, maladie) d'après le planning. */
-async function onLeave(dbx: DB | Tx, organizationId: string, people: readonly { id: string }[], now: Date) {
+export async function onLeave(
+  dbx: DB | Tx,
+  organizationId: string,
+  people: readonly { id: string }[],
+  now = new Date(),
+): Promise<Set<string>> {
   const A = schema.planningAbsences,
     E = schema.employees;
   const rows = await dbx
@@ -301,13 +333,14 @@ export async function dispatchNotification(
   const saved = (u: string, c: Channel) =>
     prefs.find((p) => p.userId === u && p.category === cat.code && p.channel === c)?.enabled;
   const quietNight = (u: string) => prefs.find((p) => p.userId === u && p.category === NIGHT_PREF)?.enabled ?? true;
-  const later = nightSilence() && !n.nightOk ? nightDeferral(kind, now) : null;
+  const later = n.nightOk ? null : untilMorning(kind, now);
   const want = (u: string, c: Channel) => resolveEnabled(cat.code, c, saved(u, c));
   // Personnalisation des modèles retirée (v0.569, demande du porteur du 18/12/2026) : le texte par défaut part toujours ;
   // les modèles déjà enregistrés sont gardés en base mais plus utilisés.
   const tpl = (_c: TemplateChannel): Template | null => null;
+  const wantMail = (u: string) => !!n.emailToujours || want(u, "email");
   const mailByCentre = cat.channels.email.mode === "choice" && n.email !== false;
-  const needsMail = mailByCentre && people.some((p) => want(p.id, "email"));
+  const needsMail = mailByCentre && people.some((p) => wantMail(p.id));
   const cfg = needsMail ? await teamMailConfig(organizationId, dbx) : null;
   // Démonstration : rien ne part vers un téléphone (cloche seulement).
   const pushUsers = org?.isDemo && !pushLogTransport() ? [] : people.filter((p) => want(p.id, "push")).map((p) => p.id);
@@ -407,7 +440,7 @@ export async function dispatchNotification(
     }
     // E-mail (seulement si le centre le gère pour ce sujet)
     if (mailByCentre && !mailedToday.has(p.id)) {
-      if (!want(p.id, "email")) deliveries.push({ ...base, userId: p.id, channel: "email", status: "desactive" });
+      if (!wantMail(p.id)) deliveries.push({ ...base, userId: p.id, channel: "email", status: "desactive" });
       else if (!cfg)
         deliveries.push({
           ...base,

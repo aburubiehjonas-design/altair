@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { pool } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { createProduct } from "@/lib/services/purchasing/products";
-import { getRecipe, listRecipes, saveRecipe } from "@/lib/services/purchasing/recipes";
+import { getRecipe, listRecipes, saveRecipe, setRecipeArchived } from "@/lib/services/purchasing/recipes";
 import { importRecipes, planRecipeImport } from "@/lib/services/purchasing/recipe-import";
 import { extractRecipes } from "@/lib/imports/recipe-file";
 import { makeTenant, resetTestDatabase } from "./helpers";
@@ -77,10 +77,18 @@ describe("Import de fiches techniques (v0.325)", () => {
     const punch = (await getRecipe(A.ctx, r.created[1]!.id))!;
     // 4/70 × 14 = 0,80 ; sauce : (0,2 L × 5 + 0,1 kg × 2) = 1,20 pour 50 cl → 2 cl = 0,048 ; citron 0,10 → 0,948 → 0,95
     expect(punch.cost.totalCost!.toFixed()).toBe("0.95");
-    expect(punch.recipe.course).toBe("plat");
+    // Boisson alcoolisée reconnue au nom : TVA à 20 %, pas à 10 % (C03-145).
+    expect([punch.recipe.course, punch.recipe.vatRate]).toEqual(["boisson", "0.2000"]);
     // Ré-import : tout existe déjà, rien n'est créé deux fois.
     const again = await importRecipes(A.ctx, extractRecipes(table).recipes, { createMissing: false });
     expect(again.created).toEqual([]);
+    // Fiche archivée : le nom reste pris, l'aperçu dit pourquoi.
+    await setRecipeArchived(A.ctx, r.created[1]!.id, true);
+    const plan = await planRecipeImport(A.ctx, extractRecipes(table).recipes, false);
+    expect(plan.recipes.find((x) => x.name === "Ti-punch")!.problems.join(" ")).toContain(
+      "une fiche archivée porte ce nom",
+    );
+    await setRecipeArchived(A.ctx, r.created[1]!.id, false);
   });
 
   it("crée les produits manquants si demandé, prix à compléter", async () => {

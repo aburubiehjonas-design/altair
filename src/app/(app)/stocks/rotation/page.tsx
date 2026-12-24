@@ -13,6 +13,7 @@ import {
   Card,
   CardTitle,
   EmptyState,
+  Label,
   PageHeader,
   Select,
   buttonClass,
@@ -107,7 +108,7 @@ export default async function RotationPage({
           <p className="num mt-2 text-h2 font-bold leading-none tracking-[-0.035em]">
             {r.settings.overstockDays === null && !r.rows.some((x) => x.threshold !== null) ? "Aucun seuil" : surstock}
           </p>
-          <p className="mt-1 text-xs text-muted">Au-delà du seuil de jours de couverture</p>
+          <p className="mt-1 text-xs text-muted">Plus de jours de stock que votre réglage</p>
         </Card>
         <Card>
           <p className="text-xs text-muted">Stocks dormants</p>
@@ -128,9 +129,12 @@ export default async function RotationPage({
             className="flex flex-wrap items-end gap-3 space-y-0"
           >
             <div>
-              <label htmlFor="r-over" className="mb-1.5 block text-meta font-medium text-fg">
-                Seuil de surstock (jours de couverture)
-              </label>
+              <Label
+                htmlFor="r-over"
+                aide="Vous êtes prévenu quand le stock d'un produit dure plus longtemps que ce nombre de jours. Vide : aucune alerte."
+              >
+                Trop de stock au-delà de (jours)
+              </Label>
               <input
                 id="r-over"
                 name="overstockDays"
@@ -141,9 +145,12 @@ export default async function RotationPage({
               />
             </div>
             <div>
-              <label htmlFor="r-look" className="mb-1.5 block text-meta font-medium text-fg">
-                Fenêtre de consommation (jours)
-              </label>
+              <Label
+                htmlFor="r-look"
+                aide="ALTAIR regarde ce que vous avez utilisé sur ces jours pour dire combien de temps dure le stock."
+              >
+                Consommation calculée sur (jours)
+              </Label>
               <input
                 id="r-look"
                 name="lookbackDays"
@@ -155,8 +162,9 @@ export default async function RotationPage({
           </ActionForm>
         ) : (
           <p className="text-sm text-muted">
-            Seuil de surstock : {r.settings.overstockDays === null ? "aucun" : `${r.settings.overstockDays} jours`} ·
-            fenêtre : {r.settings.lookbackDays} jours.
+            Alerte de trop de stock :{" "}
+            {r.settings.overstockDays === null ? "aucun" : `${r.settings.overstockDays} jours`} · consommation calculée
+            sur {r.settings.lookbackDays} jours.
           </p>
         )}
       </Card>

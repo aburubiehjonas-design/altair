@@ -67,12 +67,12 @@ async function remindersOf(
   organizationId: string,
   establishmentId: string,
   today: string,
-  o: { rh: boolean; readable: (d: AdminDoc) => boolean; planDays: number },
+  o: { rh: boolean; register: boolean; readable: (d: AdminDoc) => boolean; planDays: number },
   dbx: DB,
 ): Promise<SafetyReminder[]> {
   const [docs, register, duerp] = await Promise.all([
     loadDocs({ organizationId }, establishmentId, dbx),
-    registerOverdue(organizationId, establishmentId, today, dbx, o.planDays),
+    o.register ? registerOverdue(organizationId, establishmentId, today, dbx, o.planDays) : [],
     o.rh ? duerpReminders(organizationId, establishmentId, today, dbx) : null,
   ]);
   const out = oldControls(docs.filter(o.readable), establishmentId, today);
@@ -151,6 +151,8 @@ export async function safetyTodos(
     o.today,
     {
       planDays: PLAN_DAYS,
+      // « Noter » et « Publier » demandent la gestion : une tâche que la personne ne peut pas faire n'est pas la sienne.
+      register: hasPermission(ctx, "compliance.manage"),
       rh: o.rh && hasPermission(ctx, "compliance.manage"),
       readable: (d) => hasPermission(ctx, "documents.manage") && canReadSensitivity(ctx, d.sensitivity),
     },
@@ -234,29 +236,47 @@ export async function runSafetyReminders(now: Date, hour: number, dbx: DB = defa
         )
         .limit(1);
       if (recent) return;
-      const list = await remindersOf(
-        e.org,
-        e.id,
-        today,
-        {
-          planDays: PLAN_DAYS_BELL,
-          rh: viewOf(e).packs.includes("rh"),
-          readable: (d) => d.sensitivity !== "restreint",
-        },
-        dbx,
-      );
-      if (!list.length) return;
-      const who = await membersWith(dbx, e.org, "documents.manage", e.id);
-      if (!who.length) return;
-      const shown = list.slice(0, 4).map((r) => `${r.label} (${r.detail.charAt(0).toLowerCase()}${r.detail.slice(1)})`);
-      await dispatchNotification(dbx, e.org, who, {
-        category: "securite_restaurant",
-        kind: "securite_a_jour",
-        title,
-        body: `${shown.join(", ")}${list.length > 4 ? ` et ${pluriel(list.length - 4, "autre")}` : ""}.`,
-        href: list.length === 1 ? list[0]!.href : `/administratif/controles/securite?e=${e.id}`,
-      });
-      sent++;
+      // Chacun reçoit ce qu'il peut faire, comme à l'accueil : rapports à déposer pour les documents, registre et document
+      // unique pour la conformité (C06-091). Avant, seul le droit sur les documents comptait, pour tout.
+      const [papers, safety] = await Promise.all([
+        membersWith(dbx, e.org, "documents.manage", e.id),
+        membersWith(dbx, e.org, "compliance.manage", e.id),
+      ]);
+      const both = papers.filter((u) => safety.includes(u));
+      const rh = viewOf(e).packs.includes("rh");
+      let any = false;
+      for (const [who, documents, compliance] of [
+        [both, true, true],
+        [papers.filter((u) => !both.includes(u)), true, false],
+        [safety.filter((u) => !both.includes(u)), false, true],
+      ] as const) {
+        if (!who.length) continue;
+        const list = await remindersOf(
+          e.org,
+          e.id,
+          today,
+          {
+            planDays: PLAN_DAYS_BELL,
+            rh: rh && compliance,
+            register: compliance,
+            readable: (d) => documents && d.sensitivity !== "restreint",
+          },
+          dbx,
+        );
+        if (!list.length) continue;
+        const shown = list
+          .slice(0, 4)
+          .map((r) => `${r.label} (${r.detail.charAt(0).toLowerCase()}${r.detail.slice(1)})`);
+        await dispatchNotification(dbx, e.org, who, {
+          category: "securite_restaurant",
+          kind: "securite_a_jour",
+          title,
+          body: `${shown.join(", ")}${list.length > 4 ? ` et ${pluriel(list.length - 4, "autre")}` : ""}.`,
+          href: list.length === 1 ? list[0]!.href : `/administratif/controles/securite?e=${e.id}`,
+        });
+        any = true;
+      }
+      if (any) sent++;
     });
   }
   suite.conclure();

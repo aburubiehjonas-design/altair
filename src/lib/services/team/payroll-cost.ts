@@ -135,6 +135,7 @@ const shiftCols = () => {
   return {
     establishmentId: s.establishmentId,
     employeeId: s.employeeId,
+    team: s.team,
     date: s.date,
     startTime: s.startTime,
     endTime: s.endTime,
@@ -221,7 +222,7 @@ async function payrollCostInputsUncached(
         ),
     () =>
       dbx
-        .select({ establishmentId: w.establishmentId, weekStart: w.weekStart })
+        .select({ establishmentId: w.establishmentId, weekStart: w.weekStart, teams: w.publishedTeams })
         .from(w)
         .where(
           and(
@@ -390,10 +391,11 @@ async function payrollCostInputsUncached(
     pays.set(k, pay);
     return pay;
   };
-  const published = new Set(weeks.map((x) => `${x.establishmentId}|${x.weekStart}`));
+  const published = new Map(weeks.map((x) => [`${x.establishmentId}|${x.weekStart}`, x.teams]));
+  type TeamShift = DayShift & { team: string };
   const groups = new Map<
     string,
-    { est: string; emp: string; day: string; shifts: DayShift[]; events: DayClockEvent[] }
+    { est: string; emp: string; day: string; shifts: TeamShift[]; events: DayClockEvent[] }
   >();
   const group = (est: string, emp: string, day: string) => {
     const k = `${est}|${emp}|${day}`;
@@ -407,13 +409,17 @@ async function payrollCostInputsUncached(
   const days: PayrollDayInput[] = [],
     contextDays: PayrollDayInput[] = [];
   const notes = new Map<string, PayrollNotes>();
-  const chosen = [...groups.values()].map((g) => ({
-    g,
-    h: chooseDayMinutes(g.shifts, g.events, {
-      plannedFallback: "published",
-      published: published.has(`${g.est}|${mondayOf(g.day)}`),
-    }),
-  }));
+  // Semaine publiée pour une partie des équipes : le brouillon des autres n'est pas une masse salariale prévue (C02-107).
+  const hoursOf = (g: { est: string; day: string; shifts: TeamShift[]; events: DayClockEvent[] }) => {
+    const teams = published.get(`${g.est}|${mondayOf(g.day)}`);
+    const counted =
+      teams === undefined ? [] : teams ? g.shifts.filter((s) => s.validatedAt || teams.includes(s.team)) : g.shifts;
+    const all = chooseDayMinutes(g.shifts, g.events, { plannedFallback: "published", published: counted.length > 0 });
+    if (all.method !== "planning" || counted.length === g.shifts.length) return all;
+    const kept = chooseDayMinutes(counted, g.events, { plannedFallback: "published", published: true });
+    return { ...kept, partial: all.partial, draftMinutes: all.plannedMin - kept.plannedMin };
+  };
+  const chosen = [...groups.values()].map((g) => ({ g, h: hoursOf(g) }));
   // FIN-PAYROLL-001 entre établissements : des heures validées ou pointées un jour dans un établissement priment sur le
   // planning (ni validé, ni pointé) du même salarié le même jour dans un autre (réaffectation sans déplacer le shift).
   const isReal = (h: ReturnType<typeof chooseDayMinutes>) =>

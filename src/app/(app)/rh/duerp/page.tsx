@@ -91,7 +91,9 @@ function RiskFields({ k, r }: { k: string; r?: Risk }) {
   return (
     <div className="grid gap-2 md:grid-cols-2">
       <div>
-        <Label htmlFor={`g-${k}`}>Gravité (évaluée par l&apos;établissement)</Label>
+        <Label htmlFor={`g-${k}`} aide="À quel point une personne peut se blesser si l'accident arrive.">
+          Gravité (évaluée par l&apos;établissement)
+        </Label>
         <Select id={`g-${k}`} name="gravity" defaultValue={r?.gravity ? String(r.gravity) : ""}>
           <option value="">À évaluer</option>
           {GRAVITY.map((g, i) => (
@@ -102,7 +104,9 @@ function RiskFields({ k, r }: { k: string; r?: Risk }) {
         </Select>
       </div>
       <div>
-        <Label htmlFor={`p-${k}`}>Probabilité</Label>
+        <Label htmlFor={`p-${k}`} aide="Est-ce que cet accident peut arriver souvent ou presque jamais ?">
+          Probabilité
+        </Label>
         <Select id={`p-${k}`} name="probability" defaultValue={r?.probability ? String(r.probability) : ""}>
           <option value="">À évaluer</option>
           {PROBABILITY.map((p, i) => (

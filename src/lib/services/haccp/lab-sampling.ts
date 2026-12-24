@@ -267,7 +267,8 @@ export async function setLabResult(
   const v = await loadVisit(ctx, visitId, dbx);
   const result = resultEnum.parse(input.result);
   const resultNote = optText(2000).parse(input.resultNote);
-  const changing = v.result !== "en_attente" && result !== v.result;
+  // Le commentaire fait partie du résultat rendu : il se vidait sans droit ni motif (C01-151).
+  const changing = v.result !== "en_attente" && (result !== v.result || resultNote !== v.resultNote);
   const reason = (input.correctionReason ?? "").trim();
   if (changing) {
     if (!hasPermission(ctx, "haccp.manage"))

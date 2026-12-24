@@ -20,8 +20,9 @@ export async function timesAction(token: string, day: string, covers: number) {
   try {
     return await publicTimes(String(token), String(day), Number(covers));
   } catch (e) {
+    // Panne chez nous : `null`, pour ne pas annoncer « complet » à un client alors qu'il reste des tables (C04-110).
     console.error("[réservation en ligne]", e);
-    return [];
+    return null;
   }
 }
 
@@ -39,7 +40,7 @@ export async function nextDayAction(
   } catch (e) {
     if (e instanceof PublicBookingError) return { day: null, refus: e.message };
     console.error("[réservation en ligne]", e);
-    return { day: null };
+    return { day: null, refus: "Recherche impossible pour le moment : réessayez, ou appelez le restaurant." };
   }
 }
 
@@ -47,6 +48,8 @@ export type BookState = {
   status: "idle" | "done" | "error";
   message: string | null;
   confirmed?: boolean;
+  /** Un e-mail part vraiment (adresse donnée et boîte d'envoi reliée). */
+  emailed?: boolean;
   /** Page personnelle du client (voir, annuler) : donnée aussi à celui qui n'a pas laissé d'e-mail. */
   manage?: string;
 };
@@ -81,6 +84,7 @@ export async function bookAction(_p: BookState, f: FormData): Promise<BookState>
       status: "done",
       message: null,
       confirmed: r.status === "confirmee",
+      emailed: r.emailed,
       manage: `/ma-reservation/${r.manageToken}`,
     };
   } catch (e) {

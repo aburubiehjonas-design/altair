@@ -14,7 +14,7 @@ import { loadScope } from "../../scope-data";
 import { cancelTraceAction } from "../actions";
 import { CancelForm } from "../cancel-form";
 import { EstablishmentPicker } from "@/components/ui/establishment-picker";
-import { fmtDateTime } from "@/lib/format/date-heure";
+import { fmtLabelTime } from "@/lib/format/date-heure";
 import Link from "next/link";
 import { TraceForm } from "./trace-form";
 import { TracePhotos } from "./photo-picker";
@@ -97,7 +97,7 @@ export default async function TracePage({
               {toComplete ? (
                 <>
                   <CardTitle
-                    hint={`Photographiée le ${fmtDateTime(toComplete.takenAt)} par ${toComplete.by}`}
+                    hint={`Photographiée le ${fmtLabelTime(toComplete.takenAt)} par ${toComplete.by}`}
                     action={
                       <Link
                         href={`/haccp/tracabilite?e=${est.id}`}
@@ -198,7 +198,7 @@ export default async function TracePage({
                           ))}
                         </p>
                         <p className="mt-1 text-xs text-muted">
-                          {fmtDateTime(t.takenAt)} · {t.by}
+                          {fmtLabelTime(t.takenAt)} · {t.by}
                           {t.comment && ` · ${t.comment}`}
                         </p>
                         {t.cancelledAt && (

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { Fragment } from "react";
 import Link from "next/link";
 import QRCode from "qrcode";
 import { Gift, Star } from "lucide-react";
@@ -18,6 +19,7 @@ import { QrScanner } from "@/components/scan/qr-scanner";
 import { nombre } from "@/lib/format/nombre";
 import { pickMembers } from "@/lib/loyalty/members";
 import { Pager } from "@/components/ui/pager";
+import { lienEtablissement } from "@/lib/web/lien-etablissement";
 
 export const metadata: Metadata = { title: "Fidélité" };
 const btn =
@@ -63,8 +65,9 @@ export default async function LoyaltyPage({
   const signup = p?.signupCode ? signupUrl(p.signupCode) : null;
   const qr = signup ? await QRCode.toString(signup, { type: "svg", margin: 1 }) : null;
   const wallets = [appleWalletConfig() && "Apple Wallet", googleWalletConfig() && "Google Wallet"].filter(Boolean);
+  // Une saisie commencée pour un restaurant ne suit jamais vers un autre.
   return (
-    <>
+    <Fragment key={est.id}>
       <PageHeader
         eyebrow="Marketing · Clients"
         title="Programme de fidélité"
@@ -398,7 +401,7 @@ export default async function LoyaltyPage({
             </p>
             {hasPermission(s.ctx, "marketing.manage") && (
               <Link
-                href="/marketing/nouvelle"
+                href={lienEtablissement("/marketing/nouvelle", scope.selection)}
                 className="mt-2 inline-flex min-h-11 items-center text-sm text-accent hover:underline"
               >
                 Préparer une campagne
@@ -407,6 +410,6 @@ export default async function LoyaltyPage({
           </Card>
         </div>
       </div>
-    </>
+    </Fragment>
   );
 }

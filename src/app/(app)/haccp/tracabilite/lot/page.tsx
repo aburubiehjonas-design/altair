@@ -9,7 +9,7 @@ import { closeReasonLabel } from "@/lib/services/haccp/stock-expiry";
 import { traceUsageLabel } from "@/lib/haccp/rules";
 import { Alert, Badge, Card, CardTitle, EmptyState, PageHeader, tableClass } from "@/components/ui/primitives";
 import { loadScope } from "../../../scope-data";
-import { fmtDateTime } from "@/lib/format/date-heure";
+import { fmtDateTime, fmtLabelTime } from "@/lib/format/date-heure";
 import { pluriel } from "@/lib/format/pluriel";
 
 export const metadata: Metadata = { title: "Retrouver un lot" };
@@ -111,7 +111,7 @@ export default async function LotSearchPage({
                     {r.preparations.map((x) => (
                       <tr key={x.id}>
                         <td className="whitespace-nowrap text-sm">
-                          {fmtDateTime(new Date(x.producedAt))}
+                          {fmtLabelTime(new Date(x.producedAt))}
                           <p className="text-xs text-muted">{x.establishmentName}</p>
                         </td>
                         <td data-label="Préparation">{x.productLabel}</td>

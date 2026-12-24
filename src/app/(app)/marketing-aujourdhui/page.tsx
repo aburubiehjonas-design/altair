@@ -15,6 +15,7 @@ import { Alert, Badge, Card, CardTitle, EmptyState, PageHeader } from "@/compone
 import { loadScope } from "../scope-data";
 import { EstablishmentPicker } from "@/components/ui/establishment-picker";
 import { Stars } from "@/components/ui/stars";
+import { lienEtablissement } from "@/lib/web/lien-etablissement";
 
 export const metadata: Metadata = { title: "Aujourd'hui" };
 
@@ -65,7 +66,7 @@ export default async function MarketingTodayPage({
       {t.alerts.length > 0 && (
         <div className="mb-4 space-y-2" data-today-alerts>
           {t.alerts.map((a) => (
-            <Link key={a.text} href={a.href} className="block">
+            <Link key={a.text} href={lienEtablissement((inApp && a.appHref) || a.href, est.id)} className="block">
               <Alert tone={a.tone} title={a.text} />
             </Link>
           ))}
@@ -90,7 +91,7 @@ export default async function MarketingTodayPage({
           </Link>
         )}
         {t.reviews && (
-          <Link href="/reputation?f=a_repondre" className={`${big} relative`} data-today-reply>
+          <Link href={`/reputation?f=a_repondre&${e}`} className={`${big} relative`} data-today-reply>
             {t.toReviewCount > 0 && (
               <span className="absolute right-2 top-2 grid h-5 min-w-5 place-items-center rounded-full bg-aube px-1 text-xs font-bold text-white">
                 {t.toReviewCount}
@@ -101,13 +102,13 @@ export default async function MarketingTodayPage({
           </Link>
         )}
         {t.reviews && hasPermission(s.ctx, "reviews.manage") && (
-          <Link href="/reputation/actualites/nouvelle" className={big}>
+          <Link href={`/reputation/actualites/nouvelle?${e}`} className={big}>
             <Megaphone aria-hidden className="h-6 w-6" />
             Actualité Google
           </Link>
         )}
         {t.reviews && !inApp && (
-          <Link href="/reputation/fiche" className={big}>
+          <Link href={`/reputation/fiche?${e}`} className={big}>
             <MapPin aria-hidden className="h-6 w-6" />
             Ma fiche Google
           </Link>

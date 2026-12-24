@@ -12,7 +12,12 @@ export async function POST(req: Request) {
   try {
     await unsubscribe(token);
   } catch (e) {
+    // Rien n'a été enregistré : le dire à la messagerie, au lieu de « pris en compte » alors que l'accord reste (C04-109).
     console.error("[desabonnement un clic]", e);
+    return new Response("Erreur technique : réessayez dans un instant.", {
+      status: 503,
+      headers: { ...headers, "Content-Type": "text/plain; charset=utf-8", "Retry-After": "60" },
+    });
   }
   return new Response("Désabonnement pris en compte.", {
     status: 200,

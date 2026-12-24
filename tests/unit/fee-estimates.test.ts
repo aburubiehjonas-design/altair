@@ -43,6 +43,44 @@ describe("Commissions et redevances estimées (FIN-FEES-001)", () => {
     ).toBe(false);
   });
 
+  it("une vente ne paie qu'une commission de plateforme, celle de la règle la plus précise (C19-139)", () => {
+    const uber = rule({});
+    const delivery = rule({
+      id: "r2",
+      label: "Livraison",
+      ratePct: "20",
+      matchPayment: null,
+      matchChannel: "livraison",
+    });
+    const brand = rule({ id: "r3", kind: "franchise", label: "Enseigne", ratePct: "5", matchPayment: null });
+    const sales = [
+      sale("2026-11-02", "100.00", "Uber Eats", "livraison"),
+      sale("2026-11-02", "50.00", "CB", "livraison"),
+      sale("2026-11-02", "10.00", "CB", "sur_place"),
+    ];
+    const period = { from: "2026-11-02", to: "2026-11-02" };
+    const at = (rules: FeeRule[], real: Parameters<typeof estimateFees>[0]["real"] = []) =>
+      estimateFees({ rules, sales, real, period }).detail.map((d) => [d.ruleId, d.base, d.amountHt]);
+    expect(at([delivery, uber, brand])).toEqual([
+      ["r2", "50", "10"],
+      ["r1", "100", "30"],
+      ["r3", "160", "8"],
+    ]);
+    // La règle Uber est finie ce jour-là : la livraison reprend toutes ses ventes.
+    expect(at([delivery, rule({ validTo: "2026-11-01" })])[0]).toEqual(["r2", "150", "30"]);
+    // Facture Uber reçue : ses ventes ne passent pas sous « Livraison ».
+    const invoice = {
+      category: "platform_commissions" as const,
+      periodStart: "2026-11-01",
+      periodEnd: "2026-11-30",
+      text: "UBER BV",
+    };
+    expect(at([delivery, uber], [invoice])).toEqual([
+      ["r2", "50", "10"],
+      ["r1", "0", "0"],
+    ]);
+  });
+
   it("charge du jour = ventes × taux + forfait ÷ jours du mois, statut estimé", () => {
     const r = estimateFees({
       rules: [

@@ -13,6 +13,7 @@ import { groupBy } from "@/lib/cache/memo";
 import { createHash } from "node:crypto";
 import { and, asc, desc, eq, gte, inArray, isNotNull, lte, not, or, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
+import { employeeTransfers, homeOn } from "@/lib/services/team/employee-homes";
 import { expectedShift } from "@/lib/services/team/expected-shifts";
 import { assertPermission, canAccessEstablishment, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { DrawnSignatureError, cleanInitials, initialsOf, parseDrawnSignature } from "@/lib/documents/drawn-signature";
@@ -488,7 +489,7 @@ export interface SignatureState {
 
 /** Salariés de l'établissement avec au moins un shift ou une absence sur la période. */
 async function periodEmployees(ctx: AccessContext, establishmentId: string, start: string, end: string, dbx: DB) {
-  const [sh, ab] = await Promise.all([
+  const [sh, ab, transfers] = await Promise.all([
     dbx
       .selectDistinct({ id: schema.shifts.employeeId })
       .from(schema.shifts)
@@ -502,19 +503,25 @@ async function periodEmployees(ctx: AccessContext, establishmentId: string, star
         ),
       ),
     dbx
-      .selectDistinct({ id: schema.planningAbsences.employeeId })
+      .selectDistinct({
+        id: schema.planningAbsences.employeeId,
+        date: schema.planningAbsences.date,
+        establishmentId: schema.employees.establishmentId,
+      })
       .from(schema.planningAbsences)
       .innerJoin(schema.employees, eq(schema.employees.id, schema.planningAbsences.employeeId))
       .where(
         and(
           eq(schema.planningAbsences.organizationId, ctx.organizationId),
-          eq(schema.employees.establishmentId, establishmentId),
           gte(schema.planningAbsences.date, start),
           lte(schema.planningAbsences.date, end),
         ),
       ),
+    employeeTransfers(ctx.organizationId, dbx),
   ]);
-  const ids = [...new Set([...sh.map((x) => x.id!), ...ab.map((x) => x.id)])];
+  // Une absence appartient au restaurant de rattachement ce jour-là, pas à l'actuel (C02-110).
+  const away = ab.filter((x) => homeOn(transfers, x, x.date) === establishmentId);
+  const ids = [...new Set([...sh.map((x) => x.id!), ...away.map((x) => x.id)])];
   if (!ids.length) return [];
   return dbx
     .select({

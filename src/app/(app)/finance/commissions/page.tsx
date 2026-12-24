@@ -86,7 +86,12 @@ function RuleFields({
         </div>
       </div>
       <div>
-        <Label htmlFor={`fr-pay-${id}`}>Moyen de paiement contenant</Label>
+        <Label
+          htmlFor={`fr-pay-${id}`}
+          aide="Un mot du moyen de paiement tel qu'il sort de votre caisse. Avec « uber », toutes les ventes payées par « Uber Eats » comptent."
+        >
+          Moyen de paiement contenant
+        </Label>
         <Input
           id={`fr-pay-${id}`}
           name="matchPayment"
@@ -107,7 +112,12 @@ function RuleFields({
         </Select>
       </div>
       <div>
-        <Label htmlFor={`fr-fixed-${id}`}>Forfait mensuel HT</Label>
+        <Label
+          htmlFor={`fr-fixed-${id}`}
+          aide="Un montant fixe demandé chaque mois en plus du pourcentage, sans la TVA. Vide s'il n'y en a pas."
+        >
+          Forfait mensuel HT
+        </Label>
         <Input
           id={`fr-fixed-${id}`}
           name="fixedMonthlyHt"
@@ -206,7 +216,7 @@ export default async function CommissionsPage({
                         basis: "ttc",
                         matchPayment: d.matchPayment ?? "",
                         matchChannel: d.matchChannel ?? "",
-                        validFrom: `${today.slice(0, 4)}-01-01`,
+                        validFrom: d.validFrom,
                       }}
                     >
                       <div>
@@ -225,8 +235,8 @@ export default async function CommissionsPage({
               ))}
             </ul>
             <p className="mt-2 text-xs">
-              Taux proposé : valeur courante du marché, à remplacer par celui de votre contrat. La date de début
-              proposée est le 1er janvier.
+              Taux proposé : valeur courante du marché, à remplacer par celui de votre contrat. La règle commence le 1er
+              janvier, ou après votre dernier mois clôturé.
             </p>
           </Alert>
         </div>
@@ -335,7 +345,9 @@ export default async function CommissionsPage({
           Formule : charge du jour = ventes concernées du jour × taux + forfait mensuel ÷ jours du mois. Statut : donnée
           estimée. Une facture ou une charge réelle du même poste (même établissement) remplace l&apos;estimation des
           jours qu&apos;elle couvre ; si elle nomme une plateforme (« Uber »), seule la règle de cette plateforme est
-          remplacée. Une facture d&apos;achat couvre son mois.
+          remplacée. Une facture d&apos;achat couvre son mois. Une vente ne paie qu&apos;une commission de plateforme :
+          la règle la plus précise compte (« paiement uber » avant « Livraison »). Un mois clôturé ne change plus : pour
+          un nouveau taux, donnez une date de fin à l&apos;ancienne règle et ajoutez-en une nouvelle.
         </p>
       </Card>
       {canEdit && ests.length > 0 && (

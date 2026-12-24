@@ -1,3 +1,5 @@
+"use client";
+import { useState } from "react";
 import { nombre } from "@/lib/format/nombre";
 import { MAX_SMS_LENGTH, SEGMENTS, segmentLabel } from "@/lib/marketing/rules";
 import { segmentTag } from "@/lib/customers/tags";
@@ -25,6 +27,10 @@ export function CampaignFields({
   establishments: { id: string; name: string }[];
   counts: Record<string, number> | null;
 }) {
+  const first = c?.establishmentId ?? establishments[0]?.id ?? "";
+  const [est, setEst] = useState(first);
+  // Autre établissement choisi dans la liste : les nombres affichés étaient encore ceux du premier (C04-107).
+  const shown = est === first ? counts : null;
   const seg = c?.segment ?? "accord";
   // Segments « étiquette » : ceux des clients d'accord de l'établissement, plus celui de la campagne (même s'il n'a plus personne).
   const tagSegs = [
@@ -56,7 +62,7 @@ export function CampaignFields({
         {establishments.length > 1 ? (
           <div>
             <Label htmlFor="m-est">Établissement</Label>
-            <Select id="m-est" name="establishmentId" defaultValue={c?.establishmentId ?? establishments[0]?.id}>
+            <Select id="m-est" name="establishmentId" value={est} onChange={(e) => setEst(e.target.value)}>
               {establishments.map((e) => (
                 <option key={e.id} value={e.id}>
                   {e.name}
@@ -65,7 +71,7 @@ export function CampaignFields({
             </Select>
           </div>
         ) : (
-          <input type="hidden" name="establishmentId" value={c?.establishmentId ?? establishments[0]?.id ?? ""} />
+          <input type="hidden" name="establishmentId" value={first} />
         )}
       </div>
       <fieldset>
@@ -75,6 +81,11 @@ export function CampaignFields({
             (uniquement les clients qui ont donné leur accord e-mail)
           </span>
         </legend>
+        {counts && !shown && (
+          <p className="mb-2 text-xs text-muted" data-counts-later>
+            Le nombre de clients de cet établissement s&apos;affiche après l&apos;enregistrement, avant tout envoi.
+          </p>
+        )}
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
           {options.map((s) => (
             <label
@@ -92,9 +103,9 @@ export function CampaignFields({
               <span className="min-w-0 flex-1">
                 <span className="block text-sm font-medium">
                   {s.label}
-                  {counts ? (
+                  {shown ? (
                     <span className="num ml-1 text-muted" data-segment-count={s.code}>
-                      · {nombre(counts[s.code] ?? 0)}
+                      · {nombre(shown[s.code] ?? 0)}
                     </span>
                   ) : null}
                 </span>
