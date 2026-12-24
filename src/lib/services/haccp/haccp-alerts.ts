@@ -8,7 +8,7 @@
  * Aucun envoi externe : les démarches officielles sont rappelées, l'établissement les fait lui-même.
  * Droits : haccp.record (tout salarié qui tient les registres). Filtrage organization_id + requireEstablishment.
  */
-import { and, asc, eq, gte, inArray, isNull, lt, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, isNull, lt, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
@@ -252,4 +252,85 @@ export async function startTiacSuspicion(
     return id;
   });
   return { actionId, establishmentName: est.name, witnesses, productions, steps: TIAC_STEPS };
+}
+
+export type OpenSanitaryAlert = {
+  actionId: string;
+  kind: "rappel_fournisseur" | "tiac";
+  /** Titre de l'écart, sans son préfixe : « Crème (lot L-42) » ou « repas du 24/12/2026 ». */
+  subject: string;
+  detectedAt: Date;
+};
+
+/**
+ * Alertes sanitaires encore ouvertes d'un site, pour le bandeau de l'accueil et de la tablette (appli HACCP, tour 33) :
+ * un lot signalé le matin ne se voyait que dans les actions correctives, l'équipe du soir pouvait encore le servir.
+ */
+export async function openSanitaryAlerts(
+  ctx: AccessContext,
+  establishmentId: string,
+  dbx: DB = defaultDb,
+): Promise<OpenSanitaryAlert[]> {
+  assertPermission(ctx, "haccp.view");
+  await requireEstablishment(ctx, establishmentId, dbx);
+  const CA = schema.haccpCorrectiveActions;
+  const rows = await dbx
+    .select({ actionId: CA.id, source: CA.source, title: CA.title, detectedAt: CA.detectedAt })
+    .from(CA)
+    .where(
+      and(
+        eq(CA.organizationId, ctx.organizationId),
+        eq(CA.establishmentId, establishmentId),
+        inArray(CA.source, ["rappel_fournisseur", "tiac"]),
+        isNull(CA.closedAt),
+      ),
+    )
+    .orderBy(desc(CA.detectedAt));
+  // Un complément (plus de malades) ouvre un deuxième écart pour le même repas : une seule ligne au bandeau.
+  const parSujet = new Map<string, OpenSanitaryAlert>();
+  for (const r of rows) {
+    const kind = r.source === "tiac" ? "tiac" : "rappel_fournisseur";
+    const subject = r.title.replace(/^[^:]+ : /, "");
+    const cle = `${kind}|${subject}`;
+    if (!parSujet.has(cle)) parSujet.set(cle, { actionId: r.actionId, kind, subject, detectedAt: r.detectedAt });
+  }
+  return [...parSujet.values()];
+}
+
+/**
+ * Parmi ces n° de lot, ceux qu'un rappel fournisseur encore ouvert concerne (appli HACCP, tour 34). Tous les sites de
+ * l'organisation comptent : un lot rappelé dans un restaurant l'est aussi pour l'autre, même s'il n'y était pas encore livré.
+ */
+export async function recalledLots(
+  ctx: AccessContext,
+  lots: readonly (string | null | undefined)[],
+  dbx: DB = defaultDb,
+): Promise<string[]> {
+  assertPermission(ctx, "haccp.view");
+  const demandes = [...new Set(lots.flatMap((l) => (l && lotKey(l).length >= 2 ? [l.trim()] : [])))];
+  if (!demandes.length) return [];
+  const CA = schema.haccpCorrectiveActions;
+  const rows = await dbx
+    .select({ key: CA.dedupKey, establishmentId: CA.establishmentId })
+    .from(CA)
+    .where(and(eq(CA.organizationId, ctx.organizationId), eq(CA.source, "rappel_fournisseur"), isNull(CA.closedAt)));
+  // Clé écrite par alertKeyTx : « rappel_fournisseur:<site>:<lot> », suivie de « #2 » pour un complément.
+  const rappeles = new Set(
+    rows.flatMap((r) => {
+      const k = (r.key ?? "").slice(`rappel_fournisseur:${r.establishmentId}:`.length);
+      return [k, k.replace(/#\d+$/, "")];
+    }),
+  );
+  return demandes.filter((l) => rappeles.has(lotKey(l)));
+}
+
+/** Avertissement après l'enregistrement d'un lot rappelé, ou null. Une lecture ratée ne fait pas échouer la saisie déjà faite. */
+export async function recalledLotNotice(ctx: AccessContext, lot: string, dbx: DB = defaultDb): Promise<string | null> {
+  try {
+    const [l] = await recalledLots(ctx, [lot], dbx);
+    return l ? `Attention, lot ${l} rappelé par le fournisseur : ne pas l'utiliser, le mettre à part.` : null;
+  } catch (e) {
+    console.error("[haccp] lot rappelé", e);
+    return null;
+  }
 }

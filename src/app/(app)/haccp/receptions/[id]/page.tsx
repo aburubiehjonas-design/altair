@@ -7,6 +7,7 @@ import { notFound } from "next/navigation";
 import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError, hasPermission } from "@/lib/auth/permissions";
 import { HaccpError, decisionLabel, getReceptionControl } from "@/lib/services/haccp/haccp";
+import { recalledLots } from "@/lib/services/haccp/haccp-alerts";
 import { formatTemperature, receptionCategoryLabel, receptionGoodsLabel } from "@/lib/haccp/rules";
 import { Alert, Badge, Card, CardTitle, PageHeader, buttonClass, tableClass } from "@/components/ui/primitives";
 import { PrintButton } from "@/components/ui/print-button";
@@ -35,6 +36,12 @@ export default async function ReceptionPage({
     throw e;
   }
   const c = r.control;
+  const rappeles = c.cancelledAt
+    ? []
+    : await recalledLots(
+        s.ctx,
+        r.lines.map((l) => l.lotNumber),
+      );
   return (
     <>
       <PageHeader
@@ -76,6 +83,16 @@ export default async function ReceptionPage({
                 </Link>
               </>
             )}
+          </Alert>
+        </div>
+      )}
+      {rappeles.length > 0 && (
+        <div className="mb-4" data-reception-recalled>
+          <Alert
+            tone="danger"
+            title={`${rappeles.length > 1 ? "Lots rappelés" : "Lot rappelé"} par le fournisseur : ${rappeles.join(", ")}`}
+          >
+            Ne pas utiliser, mettre à part et prévenir le responsable.
           </Alert>
         </div>
       )}
