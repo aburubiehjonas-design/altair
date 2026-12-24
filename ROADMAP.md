@@ -223,7 +223,7 @@
 **24/12/2026 (v0.1252)** : site public (audit 360°, chantier 09, tour 14) : « Nous contacter » dans le menu, le pied de page et la FAQ ; adresses courantes redirigées.
 **24/12/2026 (v0.1297)** : site public (audit 360°, chantier 09, tour 15) : page introuvable avec la bonne police, logo sur les petites pages publiques, capture du planning refaite.
 **24/12/2026 (v0.1297)** : site public (audit 360°, chantier 09, tour 16) : titres sans mot coupé sur les très petits écrans, en-tête qui laisse la place au texte sur un téléphone couché.
-**24/12/2026 (v0.1330)** : site public (audit 360°, chantier 09, tour 18) : images de partage avec le logo et une phrase, questions « et si » d'IA.LTAIR, recherche et accueil présentés, ponctuation jamais seule en début de ligne.
+**24/12/2026 (v0.1315)** : site public (audit 360°, chantier 09, tour 18) : images de partage avec le logo et une phrase, questions « et si » d'IA.LTAIR, recherche et accueil présentés, ponctuation jamais seule en début de ligne.
 **23/12/2026 (v0.930)** : appli Planning (Mon espace) : s'ouvre sans réseau sur le planning gardé, tient en très grand texte.
 **23/12/2026 (v0.924)** : AltairPDF : images, formulaires, notes, annuler et rétablir, PDF vers Excel, lecture d'un PDF ; une ligne corrigée quitte vraiment le fichier.
 **23/12/2026 (v0.920)** : Administration ALTAIR : page Coûts (serveur, domaine, applications, IA), consommation par restaurant, incidents du site gardés un an et signalés dans la cloche.
