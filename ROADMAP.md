@@ -1,6 +1,6 @@
 # Feuille de route
 
-**24/12/2026 (v0.1313)** : Achats (audit 360°, tours 15 et 16) : photos de bons de livraison penchées ou à cases lues, références confirmées par deux bons, hausses de prix plus claires, explications entières au téléphone.
+**24/12/2026 (v0.1309)** : Achats (audit 360°, tours 15 et 16) : photos de bons de livraison penchées ou à cases lues, références confirmées par deux bons, hausses de prix plus claires, explications entières au téléphone.
 **24/12/2026 (v0.1255)** : Registre de sécurité (audit 360°, chantier 06, tour 16) : accident corrigé sans tout ressaisir, moyen de secours retiré par erreur remis.
 **24/12/2026 (v0.1257)** : Cybersécurité (audit 360°, chantier 13, tour 18) : un afflux de fichiers, d'e-mails ou de réponses ne peut plus gêner les restaurants.
 
