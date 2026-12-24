@@ -27,6 +27,8 @@
 
 **24/12/2026 (v0.1145)** : appli Pointeuse, tour 10 : l'émargement nomme les refus et garde la saisie.
 
+**24/12/2026 (v0.1258)** : appli Planning (Mon espace) : postes à pourvoir dans la vue Jour de l'équipe, lien des documents à signer, petit téléphone.
+
 **24/12/2026 (v0.1197)** : appli Planning (Mon espace) : un document envoyé par erreur se retire pendant 24 heures, message sans réseau sur les anciens iPhone.
 
 **24/12/2026 (v0.1169)** : appli Planning (Mon espace) : planning relu au retour dans l'appli, signature juste quand on tourne le téléphone, QCM interrompu qui reprend.
