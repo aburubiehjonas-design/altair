@@ -53,6 +53,7 @@ import { runDbGuard, runRegistryGuardCheck } from "@/lib/services/platform/db-gu
 import { pool } from "@/lib/db/pool";
 import { prepareXhsPosts, runXhsReminders } from "@/lib/services/marketing/xiaohongshu";
 import { moduleOfferedAnywhere } from "@/lib/modules/packs";
+import { runMaintenanceReminders } from "@/lib/services/administratif/administratif-entretien";
 import { runSafetyReminders } from "@/lib/services/administratif/administratif-securite";
 import {
   generateAutoPosts,
@@ -436,6 +437,15 @@ export function schedulerSteps(now: Date): SchedulerStep[] {
       run: async () => {
         const n = await runSafetyReminders(now, parisHour(now));
         if (n) info(`rappels de sécurité : ${n} rappel(s) envoyé(s)`);
+      },
+    },
+    // Pannes et entretien (audit 360°, chantier 06, tour 5) : entretien en retard, panne qui traîne, devis à valider.
+    {
+      name: "rappels d'entretien",
+      module: "administratif",
+      run: async () => {
+        const n = await runMaintenanceReminders(now, parisHour(now));
+        if (n) info(`rappels d'entretien : ${n} rappel(s) envoyé(s)`);
       },
     },
     {

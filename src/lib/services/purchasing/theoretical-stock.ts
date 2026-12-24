@@ -214,6 +214,7 @@ export async function theoreticalGap(ctx: AccessContext, openingId: string, clos
           name: schema.purchaseItems.name,
           unit: schema.purchaseItems.unit,
           category: schema.purchaseItems.category,
+          convertedAt: schema.purchaseItems.unitConvertedAt,
         })
         .from(schema.purchaseItems)
         .where(
@@ -231,8 +232,11 @@ export async function theoreticalGap(ctx: AccessContext, openingId: string, clos
     : [new Map(), new Map()];
 
   const coverage = await coverageFigure(ctx, theo, period, {}, dbx);
+  // Unité convertie entre les deux inventaires (fûts puis litres) : les deux comptages ne se comparent pas (C03-077).
+  const countedOn = (i: { validatedAt: Date | null; createdAt: Date }) => i.validatedAt ?? i.createdAt;
   const rows: GapRow[] = items
-    .map((item) => {
+    .map(({ convertedAt, ...item }) => {
+      const unitChanged = !!convertedAt && countedOn(a.inv) < convertedAt && countedOn(b.inv) >= convertedAt;
       const al = aLines.get(item.id),
         bl = bLines.get(item.id);
       const opening = al ? new D(al.line.quantity) : new D(0),
@@ -244,6 +248,7 @@ export async function theoreticalGap(ctx: AccessContext, openingId: string, clos
       const covered = t.coveredItems.has(item.id);
       const theoretical = t.byItem === null ? null : covered ? (t.byItem.get(item.id) ?? new D(0)) : new D(0);
       const warnings: string[] = [];
+      if (unitChanged) warnings.push("Unité changée entre les deux inventaires : produit exclu des totaux.");
       if (!al) warnings.push(`Non compté le ${day(a.inv.countDate)}, compté comme 0.`);
       if (!bl)
         warnings.push(
@@ -290,7 +295,7 @@ export async function theoreticalGap(ctx: AccessContext, openingId: string, clos
         daysOfStock: turn.daysOfStock,
         reliability,
         warnings,
-        uncountedAtClose: !!al && !bl,
+        uncountedAtClose: unitChanged || (!!al && !bl),
         countedAtOpen: !!al,
         countedAtClose: !!bl,
       };

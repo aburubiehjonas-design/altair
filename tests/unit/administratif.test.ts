@@ -159,6 +159,18 @@ describe("état d'une pièce", () => {
 });
 
 describe("lecture d'un document déposé", () => {
+  it("période de garantie et année courte (C05-032)", () => {
+    const end = (t: string) => guessDocument(t, "doc").expiresOn;
+    expect(end("Attestation d'assurance. Période de validité : du 01/01/26 au 31/12/26.")).toBe("2026-12-31");
+    expect(end("Garantie valable du 1er janvier 2026 au 31 décembre 2026")).toBe("2026-12-31");
+    expect(end("Valable jusqu'au 31.03.27")).toBe("2027-03-31");
+    expect(end("Contrat qui prend fin le 30/06/2027")).toBe("2027-06-30");
+    // Ni un numéro de téléphone, ni une période sans mot qui l'annonce, ni une période à l'envers.
+    expect(end("Échéance : appelez le 01 12 26 45 67")).toBeNull();
+    expect(end("Échéance : 01.12.26.45.67")).toBeNull();
+    expect(end("Fermé du 01/08/26 au 15/08/26")).toBeNull();
+    expect(end("Validité du 31/12/26 au 01/01/26")).toBeNull();
+  });
   it("reconnaît la pièce et l'échéance écrite en toutes lettres", () => {
     expect(
       guessDocument(

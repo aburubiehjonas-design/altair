@@ -23,6 +23,7 @@ import { randomBytes } from "node:crypto";
 import { and, asc, desc, eq, inArray, isNull, ne, notInArray, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
+import { contient } from "@/lib/db/contient";
 import { withoutTenant } from "@/lib/db/tenant";
 import { hashToken } from "@/lib/services/core/auth";
 import { anonymizeAccounts } from "@/lib/services/account/account-erasure";
@@ -342,20 +343,41 @@ export type SwitchTarget = { id: string; name: string; establishments: string[];
 /**
  * Sélecteur sous le logo (v0.307) : tous les clients de la plateforme (super-administrateur seul depuis v0.525), avec leurs
  * établissements, pour passer de l'un à l'autre sans repasser par la console. Les sociétés dont l'administrateur est membre n'y sont pas (elles
- * sont déjà dans sa liste). `available` : l'assistance peut s'ouvrir (client actif, propriétaire actif).
+ * sont déjà dans sa liste). `available` : l'assistance peut s'ouvrir (client actif, propriétaire actif). `q` cherche dans le nom du
+ * client et de ses établissements ; `limit` borne la liste (C14-041 : elle part avec chaque page).
  */
-async function listSwitchTargetsUnscoped(adminUserId: string, dbx: DB = defaultDb): Promise<SwitchTarget[]> {
+async function listSwitchTargetsUnscoped(
+  adminUserId: string,
+  input: { q?: string; limit?: number } = {},
+  dbx: DB = defaultDb,
+): Promise<SwitchTarget[]> {
   await assertPlatformAdmin(adminUserId, dbx);
   const o = schema.organizations,
     m = schema.memberships,
     u = schema.users,
     e = schema.establishments;
   const mine = dbx.select({ id: m.organizationId }).from(m).where(eq(m.userId, adminUserId));
-  const orgs = await dbx
+  const q = (input.q ?? "").trim().slice(0, 100);
+  const like = `%${q.replace(/[%_\\]/g, "\\$&")}%`;
+  const query = dbx
     .select({ id: o.id, name: o.name, suspendedAt: o.suspendedAt })
     .from(o)
-    .where(and(isNull(o.deletedAt), ne(o.name, PURGED_SIGNUP_NAME), notInArray(o.id, mine)))
-    .orderBy(sql`lower(${o.name})`);
+    .where(
+      and(
+        isNull(o.deletedAt),
+        ne(o.name, PURGED_SIGNUP_NAME),
+        notInArray(o.id, mine),
+        q
+          ? or(
+              contient(o.name, like),
+              inArray(o.id, dbx.select({ id: e.organizationId }).from(e).where(contient(e.name, like))),
+            )
+          : undefined,
+      ),
+    )
+    .orderBy(sql`lower(${o.name})`, asc(o.id))
+    .$dynamic();
+  const orgs = await (input.limit ? query.limit(input.limit) : query);
   if (!orgs.length) return [];
   const ids = orgs.map((x) => x.id);
   const [ests, owners] = await Promise.all([
