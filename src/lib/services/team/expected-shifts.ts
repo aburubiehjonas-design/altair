@@ -8,22 +8,47 @@ import { sql, type SQL } from "drizzle-orm";
 import { schema } from "@/lib/db/pool";
 import { ABSENT_ALL_DAY_KINDS } from "@/lib/team/planning";
 
-/**
- * Garde un service sauf s'il n'est ni validé ni pointé et que le salarié est absent toute la journée. Un salarié venu quand
- * même (pointage non annulé) ou un service validé par le responsable compte comme avant.
- */
-export function expectedShift(): SQL {
-  const S = schema.shifts,
-    A = schema.planningAbsences,
-    C = schema.clockEvents;
-  const kinds = sql.join(
+const S = schema.shifts,
+  A = schema.planningAbsences,
+  C = schema.clockEvents;
+const absentKinds = () =>
+  sql.join(
     [...ABSENT_ALL_DAY_KINDS].map((k) => sql`${k}`),
     sql`, `,
   );
+/** Demi-journée d'un pointage d'arrivée, à l'heure de Paris : matin de 5 h à 14 h, sinon après-midi et soir. */
+const clockHalf = sql`case when (ck.at at time zone 'Europe/Paris')::time >= '05:00'
+  and (ck.at at time zone 'Europe/Paris')::time < '14:00' then 'matin' else 'apres_midi' end`;
+
+/**
+ * Garde un service sauf s'il n'est ni validé ni pointé et que le salarié est absent pendant tout ce service : absence d'une
+ * journée, matin et après-midi absents tous les deux, ou demi-journée qui couvre le service (CA02-10). « Matin » couvre un
+ * service commencé avant 14 h et fini à 16 h au plus (le midi) ; « après-midi », un service commencé à 14 h ou plus tard. Un
+ * service à cheval (10 h - 19 h) reste compté : `halfAbsent` le signale. Un salarié venu quand même (pointage non annulé)
+ * ou un service validé par le responsable compte comme avant.
+ */
+export function expectedShift(): SQL {
   // Le pointage n'est cherché que les jours d'absence : la base ne relit pas tous les pointages (mesuré sur 33 000 services).
   return sql`(${S.validatedAt} is not null
     or not exists (select 1 from ${A} pa where pa.employee_id = ${S.employeeId} and pa.date = ${S.date}
-      and pa.part = 'journee' and pa.kind in (${kinds})
+      and pa.kind in (${absentKinds()})
+      and (pa.part = 'journee'
+        or (pa.part = 'matin' and ${S.startTime} < '14:00' and ${S.endTime} <= '16:00' and ${S.endTime} > ${S.startTime})
+        or (pa.part = 'apres_midi' and ${S.startTime} >= '14:00')
+        or exists (select 1 from ${A} pb where pb.employee_id = pa.employee_id and pb.date = pa.date
+          and pb.part <> pa.part and pb.kind in (${absentKinds()})))
       and not exists (select 1 from ${C} ck where ck.employee_id = pa.employee_id and ck.day = pa.date
-        and ck.status <> 'annule')))`;
+        and ck.status <> 'annule'
+        and (pa.part = 'journee' or (ck.kind = 'in' and ${clockHalf} = pa.part)))))`;
+}
+
+/**
+ * Service non validé à cheval sur les deux demi-journées (commencé avant 14 h, fini après 16 h) un jour d'absence d'une
+ * demi-journée : ses heures sont à vérifier à la main (CA02-10).
+ */
+export function halfAbsent(): SQL {
+  return sql`(${S.validatedAt} is null and ${S.startTime} < '14:00'
+    and (${S.endTime} > '16:00' or ${S.endTime} <= ${S.startTime})
+    and exists (select 1 from ${A} pa where pa.employee_id = ${S.employeeId} and pa.date = ${S.date}
+      and pa.part <> 'journee' and pa.kind in (${absentKinds()})))`;
 }

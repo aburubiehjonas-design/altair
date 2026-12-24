@@ -175,17 +175,15 @@ describe("mêmes heures partout", () => {
     await validateDay(A.ctx, est, "2026-07-06");
     expect(await validated("2026-07-06")).toEqual([true]);
 
-    // Absence d'une demi-journée, ou repos posé d'avance : le service reste attendu.
-    await shift("2026-07-08");
-    await setAbsence(A.ctx, { employeeId: emp, date: "2026-07-08", kind: "maladie", part: "matin" });
+    // Repos posé d'avance : le service reste attendu.
     await shift("2026-07-09");
     await setAbsence(A.ctx, { employeeId: emp, date: "2026-07-09", kind: "repos_hebdo" });
-    expect((await totals()).pay).toBe(900);
+    expect((await totals()).pay).toBe(600);
 
     // Venu quand même : ses heures pointées comptent.
     await punch("2026-07-07", "in", "10:00");
     await punch("2026-07-07", "out", "14:00");
-    expect((await totals()).pay).toBe(900 + 240);
+    expect((await totals()).pay).toBe(600 + 240);
   });
 
   it("salarié absent : son espace, la semaine à signer et le planning imprimé suivent la même règle", async () => {
@@ -225,5 +223,31 @@ describe("mêmes heures partout", () => {
     expect(text).toContain("Absent");
     expect(text).not.toMatch(/maladie/i);
     expect(text.match(/10:00-15:00/g)).toHaveLength(1);
+  });
+
+  it("absent une demi-journée : le service couvert ne compte plus, un service à cheval est à vérifier (CA02-10)", async () => {
+    const add = (date: string, startTime: string, endTime: string) =>
+      createShift(A.ctx, { establishmentId: est, employeeId: emp, date, startTime, endTime, team: "Salle" });
+    const off = (date: string, part: string) => setAbsence(A.ctx, { employeeId: emp, date, kind: "maladie", part });
+    const pay = async () => (await payrollMonth(A.ctx, est, "2026-09")).rows.find((r) => r.employee.id === emp)!;
+    // Coupure, malade le matin : seul le soir compte. Un pointage du soir ne ramène pas le midi.
+    await add("2026-09-07", "11:00", "15:00");
+    await add("2026-09-07", "18:00", "23:00");
+    await off("2026-09-07", "matin");
+    expect(await pay()).toMatchObject({ workedMin: 300, absences: { maladie: 0.5 }, halfAbsentDays: [] });
+    // Malade l'après-midi : le midi compte, le soir non.
+    await add("2026-09-08", "11:00", "15:30");
+    await add("2026-09-08", "18:00", "00:30");
+    await off("2026-09-08", "apres_midi");
+    expect((await pay()).workedMin).toBe(300 + 270);
+    // Service à cheval : compté, mais signalé ; « Valider la journée » ne le confirme pas tout seul.
+    await add("2026-09-09", "10:00", "18:00");
+    await off("2026-09-09", "apres_midi");
+    expect(await pay()).toMatchObject({ workedMin: 570 + 480, halfAbsentDays: ["2026-09-09"] });
+    await validateDay(A.ctx, est, "2026-09-09");
+    expect((await pay()).days.validated).toBe(0);
+    // Matin et après-midi absents : comme une journée entière.
+    await off("2026-09-09", "matin");
+    expect((await pay()).workedMin).toBe(570);
   });
 });

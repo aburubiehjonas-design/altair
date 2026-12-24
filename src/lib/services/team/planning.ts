@@ -13,7 +13,7 @@ import { allFor } from "@/lib/db/concurrency";
 import { and, asc, eq, gte, inArray, isNull, lte, ne, not, or, sql, type SQL } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
-import { expectedShift } from "@/lib/services/team/expected-shifts";
+import { expectedShift, halfAbsent } from "@/lib/services/team/expected-shifts";
 import { assertPermission, canReadPayroll, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { D, chargeRateAt } from "@/lib/finance";
 import { contractChains, isActiveOn } from "@/lib/team/hr";
@@ -1659,8 +1659,9 @@ export async function validateDay(
           eq(schema.shifts.date, d),
           sql`${schema.shifts.employeeId} is not null`,
           sql`${schema.shifts.validatedAt} is null`,
-          // Absent toute la journée : son service n'a pas été fait (C02-045).
+          // Absent : son service n'a pas été fait (C02-045). Absent une partie du service : heures à saisir à la main.
           expectedShift(),
+          not(halfAbsent()),
           // Audit ChatGPT PEO-02 (v0.565) : un salarié qui a pointé ce jour-là se valide depuis l'émargement, avec ses
           // heures pointées (écart et motif), jamais « tel que prévu ».
           sql`not exists (select 1 from ${schema.clockEvents} ce where ce.organization_id = ${schema.shifts.organizationId}
