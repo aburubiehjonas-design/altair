@@ -1,6 +1,6 @@
 # Feuille de route
 
-**24/12/2026 (v0.1214)** : Aide, audit 360°, tour 12 : explications au survol lisibles au doigt, 9 guides.
+**24/12/2026 (v0.1187)** : Aide, audit 360°, tour 12 : explications au survol lisibles au doigt, 9 guides.
 
 **24/12/2026 (v0.1161.1)** : HACCP, audit 360°, tour 12 : traces sur la petite étiquette, lots de rappel lisibles en entier, réimpression directe de 100 étiquettes.
 
