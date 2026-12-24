@@ -42,6 +42,8 @@
 **24/12/2026 (v0.1177)** : Google : les réponses aux avis partent toujours (un établissement bloqué ne retient plus les autres, accès refusé = attente et une seule alerte), réponse retirée de Google signalée.
 **24/12/2026 (v0.1180)** : Pannes (audit 360°, chantier 06, tour 11) : signalement qui se corrige, saisie gardée après un refus.
 
+**24/12/2026 (v0.1300)** : AltairPDF : les liens d'un sommaire restent justes après une fusion ou un tri de pages, copie d'un PDF signé signalée.
+
 **24/12/2026 (v0.1290)** : AltairPDF : l'ancien mot de passe n'ouvre plus une copie dont on l'a changé, deux mots de passe identiques refusés, pages écrites en phrase ordinaire.
 
 **24/12/2026 (v0.1289)** : AltairPDF : classeurs aux feuilles masquées convertis, CSV fidèles, « Réparer » garde les restrictions, images détourées en un fichier, perte de mot de passe signalée ; « Réparer » refait les PDF protégés abîmés, pages sans format acceptées, fichiers vides refusés clairement.

@@ -23,7 +23,9 @@ import type { PreparedPdf } from "./prepare";
 /** Position dans une page : les paramètres qui suivent la page dans une destination PDF (« XYZ 0 700 null »). */
 type Spot = { page: number; view: (string | number | null)[] };
 export type Bookmark = { title: string; to: Spot | null; url?: string; open: boolean; kids: Bookmark[] };
-export type Guide = { marks: Bookmark[]; names: Map<string, Spot> };
+/** `links` : par page, la page visée par chaque annotation dans l'ordre (null : pas un lien vers une page). */
+export type Guide = { marks: Bookmark[]; names: Map<string, Spot>; links: Map<number, (Spot | null)[]> };
+export const emptyGuide = (): Guide => ({ marks: [], names: new Map(), links: new Map() });
 
 /** Au-delà, le sommaire vient d'un fichier fabriqué pour nuire. */
 const MAX_MARKS = 5000;
@@ -91,7 +93,26 @@ function targetOf(c: PDFContext, d: PDFDict, pages: Map<string, number>, names: 
   return { spot: name === null ? spotOf(c, pages, raw) : (names.get(name) ?? null), name };
 }
 
-/** Sommaire et destinations nommées d'un document. */
+const annotsOf = (doc: PDFDocument, page: number) => {
+  const list = doc.context.lookup(doc.getPage(page - 1).node.get(N("Annots")));
+  return (list instanceof PDFArray ? list.asArray() : []).map((raw) => doc.context.lookup(raw));
+};
+const isLink = (c: PDFContext, a: PDFObject | undefined): a is PDFDict =>
+  a instanceof PDFDict && c.lookup(a.get(N("Subtype"))) === N("Link");
+
+/** Liens qui visent directement une page (sommaire d'un document Word) : qpdf efface leur cible en déplaçant les pages. */
+function linksOf(doc: PDFDocument, pages: Map<string, number>): Guide["links"] {
+  const found: Guide["links"] = new Map();
+  for (let page = 1; page <= doc.getPageCount(); page++) {
+    const spots = annotsOf(doc, page).map((a) =>
+      isLink(doc.context, a) ? targetOf(doc.context, a, pages, new Map()).spot : null,
+    );
+    if (spots.some(Boolean)) found.set(page, spots);
+  }
+  return found;
+}
+
+/** Sommaire, destinations nommées et liens internes d'un document. */
 export function readGuide(doc: PDFDocument): Guide {
   const c = doc.context;
   const pages = pagesByRef(doc);
@@ -116,7 +137,7 @@ export function readGuide(doc: PDFDocument): Guide {
     return out;
   };
   const root = c.lookup(doc.catalog.get(N("Outlines")));
-  return { marks: root instanceof PDFDict ? level(root.get(N("First")), 0) : [], names };
+  return { marks: root instanceof PDFDict ? level(root.get(N("First")), 0) : [], names, links: linksOf(doc, pages) };
 }
 
 /**
@@ -223,7 +244,7 @@ export function applyLayers(doc: PDFDocument): void {
   if (all.length) doc.catalog.set(N("OCProperties"), c.obj({ OCGs: all, D: { Order: all, OFF: off } }));
 }
 
-/** Écrit le sommaire du fichier produit et rebranche les liens internes qui visaient un nom. */
+/** Écrit le sommaire du fichier produit et rebranche les liens internes sur les pages gardées. */
 export function applyGuide(doc: PDFDocument, parts: Part[]): void {
   const c = doc.context;
   const now = pagesByRef(doc);
@@ -236,13 +257,15 @@ export function applyGuide(doc: PDFDocument, parts: Part[]): void {
     const kept = keptMarks(part.guide.marks, where);
     if (part.title === undefined) marks.push(...kept);
     else marks.push({ title: part.title, to: { page: before + 1, view: ["Fit"] }, open: kept.length < 30, kids: kept });
-    for (let i = 0; i < part.pages.length && part.guide.names.size; i++) {
-      const annots = c.lookup(doc.getPage(before + i).node.get(N("Annots")));
-      for (const raw of annots instanceof PDFArray ? annots.asArray() : []) {
-        const a = c.lookup(raw);
-        if (!(a instanceof PDFDict) || c.lookup(a.get(N("Subtype"))) !== N("Link")) continue;
-        const { spot, name } = targetOf(c, a, now, part.guide.names);
-        if (name === null || !spot) continue;
+    for (const [i, from] of part.pages.entries()) {
+      const direct = part.guide.links.get(from);
+      if (!direct && !part.guide.names.size) continue;
+      const annots = annotsOf(doc, before + i + 1);
+      for (const [k, a] of annots.entries()) {
+        if (!isLink(c, a)) continue;
+        const { spot: read, name } = targetOf(c, a, now, part.guide.names);
+        const spot = name === null ? direct?.length === annots.length && direct[k] : read;
+        if (!spot) continue;
         const page = where(spot.page);
         a.delete(N("A"));
         a.delete(N("Dest"));
@@ -265,7 +288,7 @@ export async function guideOf(p: PreparedPdf): Promise<Guide | null> {
   const doc = await PDFDocument.load(bytes, { updateMetadata: false }).catch(() => null);
   if (!doc) return null;
   const guide = readGuide(doc);
-  return guide.marks.length || guide.names.size ? guide : null;
+  return guide.marks.length || guide.names.size || guide.links.size ? guide : null;
 }
 
 /** Remet sommaire et liens dans `file` (réécrit sur place). Faux si le fichier ne s'y prête pas : il reste tel quel. */

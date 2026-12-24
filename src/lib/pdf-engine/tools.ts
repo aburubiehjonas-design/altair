@@ -13,7 +13,7 @@
  * Chaque fichier produit passe par le contrôle qualité (`qc.ts`) avant d'être proposé.
  */
 import { shrinkImages } from "./shrink-images";
-import { carryGuide, guideOf, tagLayers, type Guide, type Part } from "./bookmarks";
+import { carryGuide, emptyGuide, guideOf, tagLayers, type Guide, type Part } from "./bookmarks";
 import { pluriel } from "@/lib/format/pluriel";
 import { randomBytes } from "node:crypto";
 import { open, readFile, writeFile, stat } from "node:fs/promises";
@@ -248,8 +248,7 @@ async function fusionner(dir: string, inputs: InputFile[]): Promise<ToolRun> {
   const total = pdfs.reduce((s, p) => s + p.info.pages, 0);
   // Un signet par document, et dessous ceux qu'il avait déjà.
   const parts: Part[] = [];
-  for (const p of pdfs)
-    parts.push({ guide: (await guideOf(p)) ?? { marks: [], names: new Map() }, pages: range(p), title: stem(p.name) });
+  for (const p of pdfs) parts.push({ guide: (await guideOf(p)) ?? emptyGuide(), pages: range(p), title: stem(p.name) });
   const marked = await carryGuide(out, parts);
   const text = pdfs.flatMap((p) => p.textPages);
   return {
@@ -286,7 +285,7 @@ async function diviser(dir: string, inputs: InputFile[], o: Opts): Promise<ToolR
   const source = await tagLayers(p.path, join(dir, "calques.pdf"));
   await qpdfOk(dir, [source, `--split-pages=${size}`, join(dir, "part-%d.pdf")], "Découpe");
   const parts = await listFiles(dir, "part-");
-  const guide = (await guideOf(p)) ?? (source === p.path ? null : { marks: [], names: new Map() });
+  const guide = (await guideOf(p)) ?? (source === p.path ? null : emptyGuide());
   const outputs = await mapLanes(parts, async (path, i) => {
     const from = i * size + 1;
     const to = Math.min(p.info.pages, from + size - 1);
@@ -1600,7 +1599,6 @@ async function assainir(dir: string, inputs: InputFile[], o: Opts): Promise<Tool
     outputs: [res],
     notes: [
       "Scripts, actions automatiques, multimédia" + (removeAtt ? ", pièces jointes" : "") + " et métadonnées retirés.",
-      p.info.active.signatures ? "Attention : modifier un PDF signé invalide sa signature." : "",
     ].filter(Boolean),
     engines: ["pdf-lib", "qpdf"],
   };
