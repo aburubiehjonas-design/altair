@@ -11,4 +11,11 @@ describe("police du site", () => {
   it("garde la police de secours aux mêmes proportions et le chargement en avance (réglages par défaut)", () => {
     expect(layout).not.toMatch(/adjustFontFallback: false|preload: false/);
   });
+  it("garde toute la liste des polices de secours : `variable` sur <html>, jamais `className`", () => {
+    expect(layout).toMatch(/<html[^>]*className=\{inter\.variable\}/);
+    expect(layout).not.toMatch(/\{[^}\n]*inter\.className/);
+    const css = readFileSync("src/app/globals.css", "utf8");
+    expect(css).toMatch(/--font-sans: var\(--font-inter\), "Inter", "Inter Android",[^;]*sans-serif;/);
+    expect(css.match(/@font-face \{ font-family: "Inter Android";[^}]*size-adjust/g)).toHaveLength(2);
+  });
 });

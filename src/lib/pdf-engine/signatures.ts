@@ -58,10 +58,10 @@ function checkOne(file: Buffer, latin: string, m: RegExpExecArray, index: number
   const mDate = around.match(/\/M\s*\(D:(\d{4})(\d{2})(\d{2})(\d{2})?(\d{2})?/);
   if (mDate) base.signedAt = `${mDate[1]}-${mDate[2]}-${mDate[3]}${mDate[4] ? `T${mDate[4]}:${mDate[5] ?? "00"}` : ""}`;
   if (b <= 0 || c <= a + b || c + d > file.length) return { ...base, problem: "Plage signée invalide" };
-  const hex = latin
-    .slice(a + b, c)
-    .replace(/[<>\s]/g, "")
-    .replace(/(00)+$/, "");
+  const padded = latin.slice(a + b, c).replace(/[<>\s]/g, "");
+  let size = padded.length;
+  while (padded.endsWith("00", size)) size -= 2;
+  const hex = padded.slice(0, size);
   if (!/^[0-9a-fA-F]+$/.test(hex) || hex.length < 100) return { ...base, problem: "Signature illisible" };
   const signed = Buffer.concat([file.subarray(a, a + b), file.subarray(c, c + d)]);
   try {

@@ -55,6 +55,14 @@ const REMOVED: Record<InfoField, string> = {
   reseau: "Instagram retiré",
 };
 
+const ADDED: Record<InfoField, string> = {
+  adresse: "Adresse ajoutée",
+  telephone: "Téléphone ajouté",
+  horaires: "Horaires ajoutés",
+  site: "Site ajouté",
+  reseau: "Instagram ajouté",
+};
+
 const hex = z
   .string()
   .trim()
@@ -615,7 +623,8 @@ export function applyCardMessage(card: ReviewCard, message: string, d: CardDefau
   if (whole) return { card: c, replies: [whole], understood: true };
 
   const clauses = raw
-    .split(/\s+et\s+|\s*[;,\n]\s*|\s+puis\s+/i)
+    // « 8,5 x 5,5 cm » : la virgule d'un nombre ne sépare pas deux consignes.
+    .split(/\s+et\s+|\s*(?:[;\n]|,(?!\d))\s*|\s+puis\s+/i)
     .map((s) => s.trim())
     .filter(Boolean);
   for (const clause of clauses) {
@@ -680,14 +689,14 @@ function applyClause(
     if (!d.brand)
       return {
         card: c,
-        reply: "Pas encore de charte enregistrée dans le Studio : dites par exemple « fond bleu marine ».",
+        reply: "Aucune charte enregistrée : dites par exemple « fond bleu marine ».",
       };
     c.colors = { ...c.colors, fond: d.brand.fond, texte: d.brand.texte, accent: d.brand.accent };
     return { card: c, reply: "Couleurs de votre charte appliquées." };
   }
 
   // Format.
-  const dims = n.match(/(\d{2,3}(?:[.,]\d)?)\s*(?:x|×|sur)\s*(\d{2,3}(?:[.,]\d)?)\s*(mm|cm)?/);
+  const dims = n.match(/(\d{1,3}(?:[.,]\d)?)\s*(?:mm|cm)?\s*(?:x|×|sur)\s*(\d{1,3}(?:[.,]\d)?)\s*(mm|cm)?/);
   if (dims && !/\bqr\b/.test(n)) {
     const k = dims[3] === "cm" ? 10 : 1;
     const w = Number(dims[1]!.replace(",", ".")) * k,
@@ -819,7 +828,7 @@ function applyClause(
           return { card: c, reply: `Donnez la valeur, par exemple « ${INFO_LABELS[target].toLowerCase()} : … ».` };
         c.infos[target] = value;
         c.verso = true;
-        return { card: c, reply: `${INFO_LABELS[target]} ajouté(e) au verso : ${value}.` };
+        return { card: c, reply: `${ADDED[target]} au verso : ${value}.` };
       }
       c.infos[target] = "";
       return { card: c, reply: `${REMOVED[target]} du verso.` };

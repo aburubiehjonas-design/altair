@@ -5,6 +5,7 @@ import { randomBytes } from "node:crypto";
 import { readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { basename, join } from "node:path";
 import { PDFArray, PDFDict, PDFDocument, PDFName, PDFStream, type PDFRef } from "pdf-lib";
+import { cleanJpeg, cleanPhotos } from "./photo-metadata";
 import { loadImageSafe, readImageHeader } from "@/lib/images/safe-image";
 import { pdfLibCanLoad } from "@/lib/files/pdf-sandbox";
 import { PdfEngineError, runEngine } from "./exec";
@@ -249,7 +250,7 @@ export async function embedImage(
   const img = await decodeImage(f.bytes, f.name, file.format);
   const exif = file.format === "jpeg" ? jpegOrientation(f.bytes) : 1;
   if (file.format === "jpeg" && (exif === 1 || (!upright && [3, 6, 8].includes(exif))))
-    return { image: await doc.embedJpg(f.bytes), turn: { 1: 0, 3: 180, 6: 270, 8: 90 }[exif]! };
+    return { image: await doc.embedJpg(cleanJpeg(f.bytes)), turn: { 1: 0, 3: 180, 6: 270, 8: 90 }[exif]! };
   // `decodeImage` rend déjà l'image droite. Sans transparence, les pixels sont rangés tels quels : dix fois plus vite.
   const opaque = file.format === "jpeg" ? null : await opaquePixels(img);
   if (opaque) {
@@ -368,6 +369,7 @@ export function stripMetadata(doc: PDFDocument): void {
     d.delete(PDFName.of("PieceInfo"));
     if (doc.context.lookup(d.get(PDFName.of("Metadata"))) instanceof PDFStream) d.delete(PDFName.of("Metadata"));
   }
+  cleanPhotos(doc);
   // Notes et surlignages : le nom de leur auteur et leurs dates. Le « T » d'un champ de formulaire est son nom à lui.
   for (const page of doc.getPages()) {
     const annots = doc.context.lookup(page.node.get(PDFName.of("Annots")));

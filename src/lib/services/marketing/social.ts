@@ -92,6 +92,7 @@ import { requireEstablishment } from "@/lib/services/core/scope";
 import { postWarningsUnchecked } from "@/lib/services/marketing/social-insights";
 import { DomainError, raisonLisible } from "@/lib/errors";
 import { chacun } from "@/lib/ops/chacun";
+import { logged } from "@/lib/fallback";
 import { readyVideo } from "@/lib/services/marketing/social-video";
 
 export class SocialError extends DomainError {}
@@ -240,6 +241,28 @@ export async function saveSocialSettings(
       after: v,
     });
   });
+}
+
+/**
+ * Réseaux et hashtags choisis en programmant une photo ou une vidéo, gardés pour la prochaine fois (Jonas, 18/12).
+ * `hashtags` null : le champ n'était pas à l'écran, rien n'est changé. La publication est déjà programmée : un échec ici
+ * est journalisé et n'est jamais annoncé comme un échec de la publication (qui serait alors programmée deux fois).
+ */
+export async function rememberSocialChoices(
+  ctx: AccessContext,
+  establishmentId: string,
+  networks: string[],
+  hashtags: string[] | null,
+  dbx: DB = defaultDb,
+): Promise<void> {
+  const save = async () => {
+    const cur = await getSocialSettings(ctx, establishmentId, dbx);
+    const tags = hashtags ? hashtags.join(" ") || null : cur.hashtags;
+    const key = (xs: readonly string[]) => [...new Set(xs)].sort().join();
+    if (!networks.length || (key(networks) === key(cur.networks) && tags === (cur.hashtags ?? null))) return;
+    await saveSocialSettings(ctx, establishmentId, { ...cur, networks, hashtags: tags }, dbx);
+  };
+  await save().catch(logged("réseaux sociaux, choix gardés", undefined));
 }
 
 /* ──────────────── Connexion Meta ──────────────── */

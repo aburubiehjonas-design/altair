@@ -168,6 +168,14 @@ export function planningWithdrawnMail(o: {
   };
 }
 
+/** IBAN de la fiche salarié changé par un responsable : jamais le numéro, même en partie. */
+export function ibanChangeMail(o: { firstName: string; what: string; sender: string }) {
+  return {
+    subject: `${o.what} (ALTAIR)`,
+    text: `Bonjour ${o.firstName},\n\n${o.what}. C'est sur ce compte que votre salaire est versé.\n\nSi vous l'avez demandé, il n'y a rien à faire. Sinon, prévenez tout de suite le responsable de votre restaurant, de vive voix ou par téléphone.\n\nALTAIR ne vous demandera jamais votre IBAN par e-mail.${sign(o.sender)}`,
+  };
+}
+
 export function absenceRequestMail(o: {
   employee: string;
   what: string;

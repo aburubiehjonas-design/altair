@@ -87,18 +87,23 @@ export const THEMES = [
   "privatisation",
   "groupe",
   "vegan",
-  "vegetarien",
+  "végétarien",
   "sans gluten",
   "happy hour",
-  "petit dejeuner",
-  "a emporter",
+  "petit déjeuner",
+  "à emporter",
   "livraison",
   "menu du jour",
   "anniversaire",
   "match",
 ] as const;
 
-export const themeOf = (keyword: string) => THEMES.find((t) => ` ${plain(keyword)} `.includes(` ${t} `)) ?? null;
+const THEME_RES = THEMES.map((t) => ({ t, re: new RegExp(` ${plain(t).split(" ").join("s? ")}s? `) }));
+/** Thème d'une recherche (accents, tirets et pluriels indifférents : « terrasses », « petit-déjeuner »). */
+export const themeOf = (keyword: string) => {
+  const k = ` ${plain(keyword).replace(/[^a-z0-9]+/g, " ")} `;
+  return THEME_RES.find((x) => x.re.test(k))?.t ?? null;
+};
 
 /** Tâches de la semaine, les plus utiles d'abord (7 au plus). */
 export function weeklyTasks(i: WeeklyInput): WeeklyTask[] {
