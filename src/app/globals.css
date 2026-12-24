@@ -273,6 +273,11 @@ h1, h2 { font-family: var(--font-display); letter-spacing: -0.018em; text-wrap: 
 :focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; border-radius: 8px; }
 /* Clavier (audit du 23/12/2026) : un champ atteint avec Tab ne reste pas sous une barre collée en haut ou en bas de l'écran. */
 :where(a, button, input, select, textarea, summary) { scroll-margin-block: 5.5rem; }
+/* Contrastes forcés (Windows) : les fonds disparaissent, un trait garde la forme des boutons et le nom ALTAIR reste dessiné. */
+@media (forced-colors: active) {
+  :where(button) { border: 1px solid; }
+  [data-wordmark] { forced-color-adjust: none; background: CanvasText; }
+}
 /* Texte à lire (pages légales, inscription) : sans chiffres de largeur fixe, qui élargissaient aussi les tirets (« Faites - vous »). */
 .texte-courant { font-feature-settings: "cv11" 1, "ss01" 1; }
 .num { font-variant-numeric: tabular-nums; }

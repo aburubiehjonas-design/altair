@@ -106,4 +106,12 @@ describe("Coupure de réseau : Administratif, réglages, profil et pages publiqu
     expect(prix).toContain("sansCoupure");
     expect(prix).not.toContain("<form action=");
   });
+
+  it("connexion et nouveau mot de passe : une coupure garde le mot de passe tapé, comme le dit le message", () => {
+    const hook = readFileSync("src/components/ui/kept-submit.ts", "utf8");
+    expect(hook.indexOf("estMessageCoupure(s?.error")).toBeGreaterThan(0);
+    expect(hook.indexOf("estMessageCoupure(s?.error")).toBeLessThan(hook.indexOf('el.value = ""'));
+    for (const f of ["src/app/login/login-form.tsx", "src/app/reinitialiser/reset-form.tsx"])
+      expect(readFileSync(f, "utf8"), f).toContain("onSubmit={submit}");
+  });
 });

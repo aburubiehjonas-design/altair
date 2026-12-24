@@ -1,9 +1,10 @@
 "use client";
-import { sansCoupureErreur } from "@/lib/web/coupure-reseau";
+import { estMessageCoupure, sansCoupureErreur } from "@/lib/web/coupure-reseau";
 import Link from "next/link";
-import { useActionState } from "react";
+import { useActionState, useEffect } from "react";
 import { loginAction, type LoginState } from "./actions";
 import { Button, Input, Label } from "@/components/ui/primitives";
+import { useKeptSubmit } from "@/components/ui/kept-submit";
 import { PasswordInput } from "@/components/ui/password-input";
 
 /** Connexion (refonte du 20/12/2026) : deux champs de 44 px, « Oublié ? » à côté du libellé, l'erreur sous les champs. */
@@ -12,8 +13,14 @@ export function LoginForm({ suite }: { suite?: string | null }) {
     sansCoupureErreur(loginAction, (st, f) => ({ ...st, email: String(f.get("email") ?? "") })),
     { error: null, email: "" },
   );
+  const submit = useKeptSubmit(state, action);
+  const refused = !!state.error && !estMessageCoupure(state.error);
+  // Refus : le bouton désactivé pendant l'envoi a perdu le curseur, il revient sur le mot de passe à retaper.
+  useEffect(() => {
+    if (refused) document.getElementById("password")?.focus();
+  }, [state, refused]);
   return (
-    <form action={action} className="space-y-4" noValidate>
+    <form action={action} onSubmit={submit} className="space-y-4" noValidate>
       {suite && <input type="hidden" name="suite" value={suite} />}
       <div>
         <Label htmlFor="email">E-mail ou identifiant</Label>
@@ -29,7 +36,7 @@ export function LoginForm({ suite }: { suite?: string | null }) {
           enterKeyHint="next"
           required
           defaultValue={state.email}
-          aria-invalid={!!state.error}
+          aria-invalid={refused}
           aria-describedby={state.error ? "login-error" : undefined}
           className="h-11"
         />
@@ -52,7 +59,7 @@ export function LoginForm({ suite }: { suite?: string | null }) {
           autoComplete="current-password"
           enterKeyHint="go"
           required
-          aria-invalid={!!state.error}
+          aria-invalid={refused}
           aria-describedby={state.error ? "login-error" : undefined}
         />
       </div>

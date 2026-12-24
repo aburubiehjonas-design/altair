@@ -5,6 +5,7 @@ import { useActionState, useEffect, useState } from "react";
 import { hideUrlToken, useUrlToken } from "@/lib/react/use-url-token";
 import { resetAction, resetInfoAction, type ResetState } from "./actions";
 import { Button, Input, Label } from "@/components/ui/primitives";
+import { useKeptSubmit } from "@/components/ui/kept-submit";
 import { PasswordInput } from "@/components/ui/password-input";
 
 /** Le jeton arrive dans le fragment d'URL (#jeton=…) : il n'apparaît jamais dans les journaux du serveur web. */
@@ -27,6 +28,7 @@ export function ResetForm() {
   const [state, action, pending] = useActionState<ResetState, FormData>(sansCoupureErreur(resetAction), {
     error: null,
   });
+  const submit = useKeptSubmit(state, action);
   if (info === undefined && coupure) return <CoupureLien onRetry={() => (setCoupure(false), setEssai((n) => n + 1))} />;
   if (info === undefined)
     return (
@@ -47,7 +49,7 @@ export function ResetForm() {
       </p>
     );
   return (
-    <form action={action} className="space-y-4">
+    <form action={action} onSubmit={submit} className="space-y-4">
       <input type="hidden" name="token" value={token} />
       <p className="text-center text-sm text-muted">{info.name} · vos autres appareils seront déconnectés.</p>
       <div>

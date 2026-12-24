@@ -21,6 +21,7 @@ export function AltairWordmark({ compact = false, className = "" }: { compact?: 
         <span
           role="img"
           aria-label="ALTAIR"
+          data-wordmark
           className="nav-label block h-[19px] w-[110px] shrink-0 bg-current [mask:url(/brand/altair-wordmark.svg)_center/contain_no-repeat] [-webkit-mask:url(/brand/altair-wordmark.svg)_center/contain_no-repeat]"
         />
       )}
