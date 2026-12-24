@@ -95,7 +95,7 @@ export default async function PayrollSettingsPage({
       <PageHeader
         eyebrow="ALTAIR Finance"
         title="Masse salariale"
-        description="Prévu (planning) et réel (heures validées, sinon pointées) × taux horaire brut du contrat × (1 + coefficient de charges patronales), comparés au chiffre d'affaires importé. Estimation de gestion : elle ne remplace ni les bulletins de paie (cabinet de paie ou expert-comptable) ni la comptabilité Pennylane."
+        description="Ce que coûte l'équipe, prévu au planning et réel d'après les heures validées ou pointées, comparé à vos ventes. Le calcul : heures × taux horaire brut, plus les charges patronales. C'est une estimation : les bulletins de paie et Pennylane restent la référence."
         actions={
           <form
             method="get"

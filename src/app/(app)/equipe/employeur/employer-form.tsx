@@ -65,7 +65,7 @@ const FIELD_NAMES = [
 /** Champs de l'établissement ; tous les autres appartiennent à la société. */
 const OWN_FIELDS = new Set<keyof V>(["siret", "apeCode", "addressLine", "postalCode", "city"]);
 
-/** `compact` (v0.286, Administration › établissement) : SIRET, APE et adresse sont dans la fiche de l'établissement juste au-dessus. */
+/** `compact` (v0.286, Réglages › Mes restaurants) : SIRET, APE et adresse sont dans la fiche de l'établissement juste au-dessus. */
 export function EmployerForm({
   establishmentId,
   values,

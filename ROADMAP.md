@@ -1,12 +1,17 @@
 # Feuille de route
 
+**24/12/2026 (v0.1099)** : notifications : rappels de la semaine plus calmes.
 **24/12/2026 (v0.1089)** : notifications : la cloche ne compte plus les rappels déjà réglés.
 **24/12/2026 (v0.1134)** : Sécurité (audit 360°, chantier 13, tour 9) : conversion de documents, déconnexion, formulaires et recherche publique de date renforcés.
 
 **24/12/2026 (v0.1134)** : Sécurité (audit 360°, chantier 13, tour 8) : limites de demandes en ligne tenues sous une rafale, tables communes protégées en écriture.
+**24/12/2026 (v0.1091)** : HACCP, audit 360°, tour 9 : relevés, huiles et refroidissement saisis sans réseau jamais perdus.
+**24/12/2026 (v0.1095)** : Aide, audit 360°, lot 9 : 48 explications réécrites simplement, phrase d'introduction lisible en entier au téléphone.
+**24/12/2026 (v0.1095)** : Aide, audit 360°, lot 8 : guides justes pour chaque rôle, 16 mots de plus au lexique.
 **24/12/2026 (v0.1069)** : Aide, audit 360°, lot 7 : 8 guides pour les fonctions récentes, boutons cités vérifiés page par page.
 **24/12/2026 (v0.1071)** : HACCP, audit 360°, tour 8 : emballage abîmé à la livraison, thermomètre non fiable et nuisibles aggravés préviennent toujours les responsables.
 **24/12/2026 (v0.1075)** : notifications : une demande traitée par un collègue n'attend plus les autres, envoi aux grandes équipes plus rapide.
+**24/12/2026 (v0.1100)** : Marketing, audit 360° (chantier 04), tour 9 : carte de fidélité, désabonnement et page de réservation vus par le client.
 **24/12/2026 (v0.1076)** : Marketing, audit 360° (chantier 04), tours 7 et 8 : boutons essayés un par un, réservation annulée à remettre, réservation en ligne sans doublon et prochaine date libre.
 **24/12/2026 (v0.1078)** : AltairPDF : « PDF en Excel » suit les traits des tableaux, « Caviarder » reconnaît un numéro, une date ou un montant écrit autrement.
 **24/12/2026 (v0.1082)** : AltairPDF : « Caviarder » lit les tampons écrits de travers, « Comparer » suit les pages ajoutées, les gestes rapides n'attendent plus les longs traitements.
@@ -79,6 +84,7 @@
 **24/12/2026 (v0.980)** : site public (audit 360°, chantier 09, contre-audit en ligne) : pied de page et liste des applications plus courts au téléphone, mots composés jamais coupés.
 **24/12/2026 (v0.1023)** : site public (audit 360°, chantier 09, tour 5) : vraies captures sur les pages Solutions, création de compte plus courte au téléphone, site vérifié dans Firefox et dans le moteur de Safari.
 **24/12/2026 (v0.1067)** : site public (audit 360°, chantier 09, tour 7) : plan de maîtrise sanitaire, visite blanche, registre de sécurité, pannes et DUERP présentés, page introuvable avec le menu ; tour 8 : quatorze fonctions de plus et trois conseils pratiques ; tour 9 : mot de passe gardé quand le réseau coupe, contrastes renforcés de Windows.
+**24/12/2026 (v0.1093)** : site public (audit 360°, chantier 09, tour 10) : impression lisible (noir sur blanc, sans menu, réponses dépliées) et textes entiers quand on les agrandit à 200 %.
 **23/12/2026 (v0.930)** : appli Planning (Mon espace) : s'ouvre sans réseau sur le planning gardé, tient en très grand texte.
 **23/12/2026 (v0.924)** : AltairPDF : images, formulaires, notes, annuler et rétablir, PDF vers Excel, lecture d'un PDF ; une ligne corrigée quitte vraiment le fichier.
 **23/12/2026 (v0.920)** : Administration ALTAIR : page Coûts (serveur, domaine, applications, IA), consommation par restaurant, incidents du site gardés un an et signalés dans la cloche.

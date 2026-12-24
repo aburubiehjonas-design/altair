@@ -36,6 +36,8 @@ export const STAMP_GAP_MINUTES = 120;
 /** Inscriptions par connexion : au plus 5 en 10 minutes. */
 const SIGNUP_IP_LIMIT = 5;
 const SIGNUP_WINDOW_MINUTES = 10;
+/** Même inscription renvoyée après une coupure de réseau : la carte toute neuve est rendue pendant ce délai (C04-054). */
+const RESEND_MINUTES = 15;
 
 /** Lettres et chiffres sans confusion possible (ni I, O, 0, 1). */
 const ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -161,7 +163,7 @@ export async function publicSignup(
         refus: () => new LoyaltyError("Trop de demandes : réessayez dans quelques minutes."),
       },
       dbx,
-      () => inscrire(r, d, now, dbx),
+      (rendre) => inscrire(r, d, now, dbx, rendre),
     );
   });
 }
@@ -171,11 +173,14 @@ async function inscrire(
   d: z.output<typeof signupSchema>,
   now: Date,
   dbx: DB,
+  rendre: () => Promise<void>,
 ): Promise<SignupResult> {
   const org = r.p.organizationId,
     c = schema.customers,
     lc = schema.loyaltyCards;
   return dbx.transaction(async (tx) => {
+    // Deux envois au même instant : le second attend, puis retrouve la fiche du premier (jamais deux fiches).
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`fidelite:${org}`}))`);
     const match = [
       d.email ? sql`lower(${c.email}) = ${d.email}` : undefined,
       d.phone ? eq(c.phone, d.phone) : undefined,
@@ -229,6 +234,42 @@ async function inscrire(
         after: { establishmentId: r.p.establishmentId, source: "inscription", existing: !!found },
       });
     if (!found) return { card: card.code };
+    // Demande renvoyée : tout est identique et la fiche vient d'être créée par cette même inscription.
+    if (
+      !card.created &&
+      found.createdAt.getTime() > Date.now() - RESEND_MINUTES * 60_000 &&
+      found.firstName === d.firstName &&
+      found.lastName === d.lastName &&
+      (found.email ?? null) === d.email &&
+      (found.phone ?? null) === d.phone &&
+      (await signedUpHere(tx, r.p.establishmentId, found.id))
+    ) {
+      await rendre();
+      return { card: card.code };
+    }
+    // Accord coché : ajouté à la fiche seulement si l'adresse tapée est la sienne, comme à la réservation (MKT-06).
+    if (consent && found.email?.trim().toLowerCase() === d.email && !found.consentEmail) {
+      await tx
+        .update(c)
+        .set({
+          consentEmail: true,
+          consentAt: now,
+          consentSource: "site",
+          consentEmailAt: now,
+          consentEmailSource: "site",
+          updatedAt: now,
+        })
+        .where(eq(c.id, found.id));
+      await writeAudit(tx, {
+        organizationId: org,
+        userId: null,
+        action: "customer.consent",
+        entityType: "customer",
+        entityId: found.id,
+        before: { consentEmail: false },
+        after: { consentEmail: true, source: "site" },
+      });
+    }
     // Fiche existante : un téléphone ou un e-mail tapé ne prouve pas l'identité (audit Marketing 18/12). La carte n'est
     // jamais montrée ici : son lien part à l'adresse e-mail déjà sur la fiche, sinon l'équipe l'ouvre au restaurant.
     // Même réponse dans les deux cas, pour ne pas révéler ce que contient la fiche.
@@ -249,6 +290,23 @@ async function inscrire(
       });
     return { card: null };
   });
+}
+
+/** Carte créée par une inscription libre (pas par l'équipe) et encore sans tampon. */
+async function signedUpHere(dbx: DB, establishmentId: string, customerId: string) {
+  const lc = schema.loyaltyCards;
+  const [r] = await dbx
+    .select({ id: lc.id })
+    .from(lc)
+    .where(
+      and(
+        eq(lc.establishmentId, establishmentId),
+        eq(lc.customerId, customerId),
+        eq(lc.source, "inscription"),
+        isNull(lc.lastStampAt),
+      ),
+    );
+  return !!r;
 }
 
 async function cardFor(dbx: DB, org: string, establishmentId: string, customerId: string, source: string) {

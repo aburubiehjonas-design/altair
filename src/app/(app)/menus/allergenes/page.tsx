@@ -43,7 +43,7 @@ export default async function AllergenMatrixPage({
       <PageHeader
         eyebrow="Fiches techniques"
         title="Matrice des allergènes"
-        description="Les 14 allergènes à déclaration obligatoire pour chaque plat vendu, calculés depuis vos fiches techniques (produits et sous-recettes). Une recette ou un produit changé met la matrice à jour aussitôt : imprimez-la datée pour la salle et le contrôle, ou posez le QR sur les tables."
+        description="Les 14 allergènes à déclarer pour chaque plat, calculés depuis vos fiches techniques. Une recette change ? Le tableau suit aussitôt. Imprimez-le avec sa date pour la salle et les contrôles, ou posez le QR sur les tables."
         actions={
           <div className="flex flex-wrap items-center gap-2 print:hidden">
             {est && (

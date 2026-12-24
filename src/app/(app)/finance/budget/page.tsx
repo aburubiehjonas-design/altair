@@ -263,7 +263,7 @@ export default async function BudgetPage({
 
       {single && (
         <Card className="mt-6" data-budget-history>
-          <CardTitle hint="ALTAIR part de votre historique (ventes, achats, charges, masse salariale) et applique le pourcentage choisi. Les charges variables (food, beverage, salaires) suivent le chiffre d'affaires ; les autres charges restent au niveau de la base.">
+          <CardTitle hint="ALTAIR part de vos chiffres passés et applique le pourcentage choisi. Les produits et les salaires montent avec les ventes ; les autres charges ne bougent pas.">
             Objectifs automatiques depuis l&apos;historique — {monthLabel(month)}
           </CardTitle>
           <form
@@ -360,7 +360,7 @@ export default async function BudgetPage({
                       label="Coût nourriture"
                       base={
                         preview.base.food &&
-                        `${eur(preview.base.food)}${preview.targets.foodCostPct ? ` (${pctFr(preview.targets.foodCostPct)} du CA)` : ""}`
+                        `${eur(preview.base.food)}${preview.targets.foodCostPct ? ` (${pctFr(preview.targets.foodCostPct)} du CA${preview.base.foodRevenueHt ? " nourriture" : ""})` : ""}`
                       }
                       target={preview.targets.foodCostPct && pctFr(preview.targets.foodCostPct)}
                     />
@@ -369,7 +369,7 @@ export default async function BudgetPage({
                       label="Coût boissons"
                       base={
                         preview.base.beverage &&
-                        `${eur(preview.base.beverage)}${preview.targets.beverageCostPct ? ` (${pctFr(preview.targets.beverageCostPct)} du CA)` : ""}`
+                        `${eur(preview.base.beverage)}${preview.targets.beverageCostPct ? ` (${pctFr(preview.targets.beverageCostPct)} du CA${preview.base.drinksRevenueHt ? " boissons" : ""})` : ""}`
                       }
                       target={preview.targets.beverageCostPct && pctFr(preview.targets.beverageCostPct)}
                     />
@@ -466,7 +466,7 @@ export default async function BudgetPage({
 
       {goal.any && (
         <Card className="mt-6" data-budget-goal-year={goal.year}>
-          <CardTitle hint="Somme des objectifs mensuels saisis. Le mois en cours compte au prorata des jours écoulés. Le réalisé est l'estimation d'ALTAIR.">
+          <CardTitle hint="Le total de vos objectifs du mois. Le mois en cours compte seulement les jours déjà passés. Le réalisé est l'estimation d'ALTAIR.">
             Objectif de chiffre d&apos;affaires {goal.year}
           </CardTitle>
           <dl className="grid grid-cols-2 gap-4 text-sm lg:grid-cols-4">
@@ -486,6 +486,13 @@ export default async function BudgetPage({
               </div>
             ))}
           </dl>
+          {goal.unknownMonths.length > 0 && (
+            <p className="mt-3 text-sm text-warning" data-goal-unknown>
+              Aucune vente connue en{" "}
+              {goal.unknownMonths.map((m) => MONTHS[Number(m.slice(5, 7)) - 1]!.toLowerCase()).join(", ")} : le réalisé
+              est incomplet, le pourcentage atteint n&apos;est pas calculé.
+            </p>
+          )}
           {goal.missingMonths.length > 0 && (
             <p className="mt-3 text-sm text-muted" data-goal-missing>
               Objectif à compléter :{" "}

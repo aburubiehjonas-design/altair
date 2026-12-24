@@ -120,7 +120,7 @@ export default async function OffersComparisonPage({
       <PageHeader
         eyebrow="ALTAIR Achats"
         title="Comparatif fournisseurs"
-        description="Prix de vos mercuriales comparés au kg, au litre ou à la pièce. Les économies sont une estimation de gestion à volume constant (12 derniers mois), pas un résultat comptable."
+        description="Les prix de vos fournisseurs comparés au kilo, au litre ou à la pièce. Les économies sont estimées sur ce que vous avez acheté en 12 mois : ce n'est pas un résultat comptable."
       />
 
       {scope.establishments.length > 1 && (

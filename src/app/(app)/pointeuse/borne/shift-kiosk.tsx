@@ -349,7 +349,7 @@ export function ShiftKiosk({
   };
 
   /** `at` : heure du geste, pas celle où l'on constate la coupure. */
-  const keepOffline = (f: Flow, kind: ClockKind, at: Date, signature: string) => {
+  const keepOffline = (f: Flow, kind: ClockKind, at: Date, signature: string, cause = "pas de réseau") => {
     const mealTaken = kind === "out" ? f.mealTaken : undefined;
     const q = [
       ...readQueue(),
@@ -358,14 +358,14 @@ export function ShiftKiosk({
     if (!writeQueue(q)) {
       done(f.id, {
         tone: "error",
-        text: `${f.card.name} : pas de réseau et la tablette n'a pas pu garder le pointage. Prévenez votre responsable, qui le saisira.`,
+        text: `${f.card.name} : ${cause} et la tablette n'a pas pu garder le pointage. Prévenez votre responsable, qui le saisira.`,
       });
       return;
     }
     setQueue(q);
     done(f.id, {
       tone: "offline",
-      text: `${f.card.name} : ${KEPT_TEXT[kind]} au retour du réseau et sera validé${kind === "in" || kind === "break_end" ? "e" : ""} par le responsable.`,
+      text: `${f.card.name} : ${KEPT_TEXT[kind]} dès qu'ALTAIR répondra et sera validé${kind === "in" || kind === "break_end" ? "e" : ""} par le responsable.`,
     });
   };
 
@@ -423,6 +423,10 @@ export function ShiftKiosk({
         },
         PUNCH_WAIT_MS,
       );
+      if (!r.ok && r.panne) {
+        keepOffline(flow, kind, at, signature, "ALTAIR a eu un problème");
+        return;
+      }
       if (r.ok) {
         const hello =
           kind === "in"
