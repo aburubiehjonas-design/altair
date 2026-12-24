@@ -462,6 +462,8 @@ export function OrderEditor({
               const v = values[r.itemId] ?? { amount: "", price: "" };
               const ht = lineHt(r);
               const orderUnit = r.packSize ? `${r.packLabel ?? "colis"} × ${unitCount(r.packSize, r.unit)}` : r.unit;
+              // « kg », « L » : au téléphone et sur iPad, l'unité se lit à côté du prix (« €/kg ») au lieu de prendre une ligne.
+              const shortUnit = orderUnit.length <= 2;
               const bad = v.amount !== "" && !okNum(v.amount);
               return (
                 <li
@@ -471,9 +473,9 @@ export function OrderEditor({
                   <div className="order-1 min-w-0 flex-1 basis-40 xl:order-none">
                     <span className="font-medium">{r.name}</span>
                     {r.supplierRef && <span className="ml-2 text-xs text-muted">{r.supplierRef}</span>}
-                    {r.family && <p className="text-xs text-muted">{r.family}</p>}
+                    {r.family && <p className="hidden text-xs text-muted xl:block">{r.family}</p>}
                     <p className="text-xs text-muted xl:hidden">
-                      Stock :{" "}
+                      {r.family && `${r.family} · `}Stock :{" "}
                       {r.stock === null ? (
                         "inconnu"
                       ) : (
@@ -488,15 +490,17 @@ export function OrderEditor({
                       {!new D(r.incoming).isZero() && ` · en livraison ${unitCount(r.incoming, r.unit)}`}
                       {r.suggested && (
                         <>
-                          {" "}
-                          · conseillé{" "}
-                          <button
-                            type="button"
-                            className="font-medium text-accent underline underline-offset-2"
-                            onClick={() => set(r.itemId, { amount: fmtQ(r.suggested!) })}
-                          >
-                            {fmtQ(r.suggested)} {r.packSize ? (r.packLabel ?? "colis") : r.unit}
-                          </button>
+                          {" · "}
+                          <span className="-my-3 inline-flex items-center gap-1 whitespace-nowrap">
+                            conseillé
+                            <button
+                              type="button"
+                              className="font-medium text-accent underline underline-offset-2"
+                              onClick={() => set(r.itemId, { amount: fmtQ(r.suggested!) })}
+                            >
+                              {fmtQ(r.suggested)} {r.packSize ? (r.packLabel ?? "colis") : r.unit}
+                            </button>
+                          </span>
                         </>
                       )}
                     </p>
@@ -527,7 +531,7 @@ export function OrderEditor({
                       onChange={(x) => set(r.itemId, { amount: x })}
                       invalid={bad}
                     />
-                    <p className="mt-0.5 text-xs text-muted">{orderUnit}</p>
+                    <p className={`mt-0.5 text-xs text-muted ${shortUnit ? "max-xl:hidden" : ""}`}>{orderUnit}</p>
                   </div>
                   <div className="order-4 flex grow items-center justify-end gap-1 xl:order-none xl:justify-start">
                     <Input
@@ -538,14 +542,17 @@ export function OrderEditor({
                       className="h-11 w-20! text-right xl:h-8 xl:w-24!"
                       placeholder="0,00"
                     />
-                    {r.priceSource && (
-                      <span
-                        className={`text-xs ${r.priceSource === "offre" ? "text-accent" : "text-muted"}`}
-                        title={r.priceHint ?? undefined}
-                      >
-                        {PRICE_SOURCE_TAG[r.priceSource] ?? r.priceSource}
-                      </span>
-                    )}
+                    <span className="text-xs text-muted">
+                      {shortUnit && <span className="block xl:hidden">€/{r.unit}</span>}
+                      {r.priceSource && (
+                        <span
+                          className={`text-xs ${r.priceSource === "offre" ? "text-accent" : "text-muted"}`}
+                          title={r.priceHint ?? undefined}
+                        >
+                          {PRICE_SOURCE_TAG[r.priceSource] ?? r.priceSource}
+                        </span>
+                      )}
+                    </span>
                   </div>
                   <span className="num order-2 self-start text-right text-sm font-medium empty:hidden xl:order-none xl:self-auto xl:font-normal">
                     {ht ? formatEUR(ht) : ""}

@@ -1,6 +1,6 @@
 import { FormPending } from "@/components/ui/form-pending";
 import type { Metadata } from "next";
-import { PHONE_CARDS } from "@/components/ui/phone-cards";
+import { PHONE_CARDS_TROIS } from "@/components/ui/phone-cards";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ChefHat, Copy, Pencil, UtensilsCrossed } from "lucide-react";
@@ -349,7 +349,7 @@ export default async function RecipePage({
               <p className="text-sm text-muted">Aucun ingrédient.</p>
             ) : (
               <div className="overflow-x-auto">
-                <table className={`${tableClass} ${PHONE_CARDS}`}>
+                <table className={`${tableClass} ${PHONE_CARDS_TROIS}`}>
                   <thead>
                     <tr>
                       <th>Ingrédient</th>
@@ -404,9 +404,13 @@ export default async function RecipePage({
                           )}
                         </td>
                         <td data-label="Coût" className="num text-right">
-                          {cost.lineCosts[i] ? formatEUR(cost.lineCosts[i]!.round()) : "—"}
+                          {/* Au téléphone, la part se lit à côté du coût : une ligne de moins par ingrédient. */}
+                          <span>
+                            {cost.lineCosts[i] ? formatEUR(cost.lineCosts[i]!.round()) : "—"}
+                            {shares[i] && <span className="text-xs text-muted md:hidden"> {pct(shares[i]!)}</span>}
+                          </span>
                         </td>
-                        <td data-label="Part" className="num text-right">
+                        <td className="num text-right max-md:hidden!">
                           {shares[i] ? (
                             <span className="inline-flex items-center gap-2">
                               <span className="hidden h-1.5 w-12 overflow-hidden rounded-full bg-surface-3 sm:inline-block">
