@@ -615,6 +615,9 @@ export function OrderEditor({
       <div className="sticky bottom-[var(--tabbar-h)] [@media(max-height:640px)]:static z-10 -mx-4 border-t border-border bg-surface/95 px-4 py-3 sm:-mx-6 sm:px-6 backdrop-blur">
         <Result s={s} className="mb-3" />
         {invalid && <p className="mb-2 text-xs text-danger">Une quantité ou un prix est invalide (ex. 2,5).</p>}
+        {!invalid && !filled.length && !group && (
+          <p className="mb-2 text-xs text-muted">Notez la quantité d&apos;au moins un produit pour valider.</p>
+        )}
         {progress && franco && <MinimumBar progress={progress} min={franco.min} unit={franco.unit} className="mb-3" />}
         <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
           <dl
