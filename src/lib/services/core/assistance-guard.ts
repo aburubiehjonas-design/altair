@@ -4,7 +4,8 @@ import { currentRequestMeta } from "@/lib/web/request-meta";
  * Gestes réservés au restaurant lui-même (audit admin AA-04, v0.602) : pendant une assistance ALTAIR (« Se connecter » depuis
  * l'administration), rien qui crée un accès durable ou fait sortir toutes les données — inviter un membre, changer un rôle ou des
  * droits, donner un lien de mot de passe, créer ou changer l'accès Mon planning d'un salarié, télécharger tout le compte,
- * demander sa fermeture. L'administrateur garde tout le reste pour aider (lire, corriger, régler).
+ * demander sa fermeture. Ni ce qui engage une personne ou suit son téléphone (C13-042) : signer, pointer, s'abonner à ses
+ * alertes. L'administrateur garde tout le reste pour aider (lire, corriger, régler).
  */
 export const ASSISTANCE_BLOCKED =
   "À faire par le restaurant lui-même : ce geste n'est pas possible pendant une assistance ALTAIR.";

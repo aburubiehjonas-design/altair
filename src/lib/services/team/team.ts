@@ -886,11 +886,26 @@ export async function correctContract(
     [emp.establishmentId],
     (m) => new TeamError(m),
   );
+  // DPAE déjà enregistrée pour une autre date d'embauche : la remarque du bloc DPAE le dit, jusqu'à la prochaine saisie (C02-080).
+  const frDay = (d: string) => d.split("-").reverse().join("/");
+  const dpaeNote =
+    c.dpaeStatus === "enregistree" && data.startDate !== c.startDate
+      ? `Date d'embauche corrigée après la DPAE (du ${frDay(c.startDate)} au ${frDay(data.startDate)}) : vérifiez la déclaration auprès de l'URSSAF.${c.dpaeNote ? ` ${c.dpaeNote}` : ""}`.slice(
+          0,
+          300,
+        )
+      : c.dpaeNote;
   return dbx
     .transaction(async (tx) => {
       const [row] = await tx
         .update(C)
-        .set({ ...data, endDate, endReason: next ? c.endReason : endDate ? c.endReason : null, updatedAt: new Date() })
+        .set({
+          ...data,
+          endDate,
+          endReason: next ? c.endReason : endDate ? c.endReason : null,
+          dpaeNote,
+          updatedAt: new Date(),
+        })
         .where(eq(C.id, c.id))
         .returning();
       if (prev && data.startDate !== c.startDate)
@@ -898,6 +913,23 @@ export async function correctContract(
           .update(C)
           .set({ endDate: dayBeforeIso(data.startDate), updatedAt: new Date() })
           .where(eq(C.id, prev.id));
+      // Sorti des effectifs par une fin saisie par erreur : le contrat corrigé court encore, le salarié revient (C02-081). Son
+      // accès ALTAIR et son code de pointeuse, retirés à la sortie, se redonnent depuis sa fiche.
+      if (emp.archivedAt && (c.endDate ?? "9999-12-31") < today() && (endDate ?? "9999-12-31") >= today()) {
+        await tx
+          .update(schema.employees)
+          .set({ archivedAt: null, updatedAt: new Date() })
+          .where(eq(schema.employees.id, emp.id));
+        await writeAudit(tx, {
+          organizationId: ctx.organizationId,
+          userId: ctx.userId,
+          action: "employee.restore",
+          entityType: "employee",
+          entityId: emp.id,
+          establishmentId: emp.establishmentId,
+          after: { contractId: c.id, endDate },
+        });
+      }
       await cancelPendingSignatures(tx, ctx.organizationId, c.id);
       await writeAudit(tx, {
         organizationId: ctx.organizationId,

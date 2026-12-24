@@ -26,6 +26,31 @@ const parisToday = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Pa
 const eur = (v: string | null) => (v === null ? "Donnée manquante" : formatEUR(Money.of(v)));
 const signed = (v: string | null) => (v === null ? "—" : `${v.startsWith("-") ? "" : "+"}${formatEUR(Money.of(v))}`);
 
+/** Rouvrir un mois : motif obligatoire, inscrit au journal. */
+function ReopenForm({ establishmentId, month }: { establishmentId: string; month: string }) {
+  return (
+    <ActionForm
+      action={reopenPeriodAction}
+      hidden={{ establishmentId, month }}
+      submit="Rouvrir le mois"
+      pending="…"
+      buttonClass={buttonClass("secondary", "sm")}
+      className="mt-3 flex flex-wrap items-end gap-2 space-y-0"
+    >
+      <label className="block min-w-[16rem] flex-1 text-xs">
+        Motif de la réouverture (obligatoire, inscrit au journal)
+        <Input
+          name="reason"
+          required
+          minLength={5}
+          maxLength={500}
+          placeholder="Ex. facture fournisseur de septembre reçue en décembre"
+        />
+      </label>
+    </ActionForm>
+  );
+}
+
 /** Clôture mensuelle (FIN-004) : mois figés, écritures refusées dans un mois clos, écart avec le calcul du jour toujours visible. */
 export default async function PeriodClosesPage({
   searchParams,
@@ -87,7 +112,9 @@ export default async function PeriodClosesPage({
                 <div className="mb-2 flex flex-wrap items-center gap-2">
                   <span className="font-semibold">{monthLabel(c.month)}</span>
                   <span className="text-sm text-muted">{name(c.establishmentId)}</span>
-                  {c.changed ? (
+                  {c.fromHr ? (
+                    <Badge tone="info">Verrouillé depuis RH</Badge>
+                  ) : c.changed ? (
                     <Badge tone="warning">Écart depuis la clôture</Badge>
                   ) : (
                     <Badge tone="success">Inchangé</Badge>
@@ -98,7 +125,13 @@ export default async function PeriodClosesPage({
                     {c.note ? ` · ${c.note}` : ""}
                   </span>
                 </div>
-                <div className="overflow-x-auto">
+                {c.fromHr && (
+                  <p className="mb-2 text-sm text-muted">
+                    Verrouillé depuis RH › Fin de mois : aucun chiffre n&apos;a été figé. Pour en figer, rouvrez le mois
+                    puis clôturez-le ici.
+                  </p>
+                )}
+                <div className="overflow-x-auto" hidden={c.fromHr}>
                   <PhoneTable className={tableClass}>
                     <thead>
                       <tr>
@@ -126,32 +159,33 @@ export default async function PeriodClosesPage({
                     </tbody>
                   </PhoneTable>
                 </div>
-                {canEdit && (
-                  <ActionForm
-                    action={reopenPeriodAction}
-                    hidden={{ establishmentId: c.establishmentId, month: c.month }}
-                    submit="Rouvrir le mois"
-                    pending="…"
-                    buttonClass={buttonClass("secondary", "sm")}
-                    className="mt-3 flex flex-wrap items-end gap-2 space-y-0"
-                  >
-                    <label className="block min-w-[16rem] flex-1 text-xs">
-                      Motif de la réouverture (obligatoire, inscrit au journal)
-                      <Input
-                        name="reason"
-                        required
-                        minLength={5}
-                        maxLength={500}
-                        placeholder="Ex. facture fournisseur de septembre reçue en décembre"
-                      />
-                    </label>
-                  </ActionForm>
-                )}
+                {canEdit && <ReopenForm establishmentId={c.establishmentId} month={c.month} />}
               </div>
             ))}
           </div>
         )}
       </Card>
+
+      {o.older.length > 0 && (
+        <Card className="mt-6" data-section="older-periods">
+          <CardTitle hint="Clôturés il y a plus d'un an : toujours fermés aux écritures.">
+            Mois plus anciens ({o.older.length})
+          </CardTitle>
+          <ul className="divide-y divide-border">
+            {o.older.map((c) => (
+              <li key={`${c.establishmentId}:${c.month}`} className="py-2 text-sm" data-older-month={c.month}>
+                <strong>{monthLabel(c.month)}</strong> <span className="text-muted">{name(c.establishmentId)}</span>
+                {canEdit && (
+                  <details>
+                    <summary className="cursor-pointer py-1 text-accent">Rouvrir</summary>
+                    <ReopenForm establishmentId={c.establishmentId} month={c.month} />
+                  </details>
+                )}
+              </li>
+            ))}
+          </ul>
+        </Card>
+      )}
 
       <Card className="mt-6" data-section="open-periods">
         <CardTitle hint="Mois terminés pas encore clôturés. La clôture recalcule le mois et fige ses chiffres.">

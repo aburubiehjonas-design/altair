@@ -6,7 +6,7 @@
  * - Droits : chaque sujet exige ses droits et son module ouvert, revérifiés par les services et à la relecture de l'historique.
  * - Historique : `ai_conversations` et `ai_messages`, visible par son auteur seul, effacé après 12 mois sans question.
  */
-import { and, asc, desc, eq, exists, gte, inArray, lt, sql } from "drizzle-orm";
+import { and, asc, desc, eq, exists, gte, inArray, lt, notExists, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import {
   canAccessEstablishment,
@@ -79,6 +79,7 @@ import { enTexte, relireReponse, type Bloc, type Contexte, type Lien, type Repon
 import { pathHidden, type ModuleView } from "@/lib/modules/packs";
 import { addDaysIso } from "@/lib/reports/period";
 import { listEstablishments } from "@/lib/services/account/structure";
+import { inAssistance } from "@/lib/services/core/assistance-guard";
 import { writeAudit } from "@/lib/services/core/audit";
 import { CONVERSATION_DAYS } from "@/lib/privacy/retention";
 import { todayParis } from "@/lib/web/scope";
@@ -1116,12 +1117,36 @@ const verifier = (ctx: AccessContext) => {
 };
 const aMoi = (ctx: AccessContext) => and(eq(C.organizationId, ctx.organizationId), eq(C.userId, ctx.userId));
 
+/**
+ * Pendant une assistance, l'équipe ALTAIR ne lit que les conversations ouvertes en assistance : celles de la personne
+ * restent privées, comme une conversation que la personne a reprise ensuite (C13-044).
+ */
+const ASSISTANCE = "assistance";
+const lisibles = (ctx: AccessContext, dbx: DB) =>
+  inAssistance()
+    ? and(
+        aMoi(ctx),
+        notExists(
+          dbx
+            .select({ un: sql`1` })
+            .from(M)
+            .where(
+              and(
+                eq(M.conversationId, C.id),
+                eq(M.role, "assistant"),
+                sql`NOT coalesce(${M.tools} @> ${JSON.stringify([{ name: ASSISTANCE }])}::jsonb, false)`,
+              ),
+            ),
+        ),
+      )
+    : aMoi(ctx);
+
 async function maConversation(ctx: AccessContext, id: string, dbx: DB) {
   try {
     const [c] = await dbx
       .select()
       .from(C)
-      .where(and(aMoi(ctx), eq(C.id, id)));
+      .where(and(lisibles(ctx, dbx), eq(C.id, id)));
     if (c) return c;
   } catch (e) {
     if (!isMalformedId(e)) throw e;
@@ -1221,6 +1246,7 @@ export async function demander(
         tools: [
           { name: "ialtair", input: reponse },
           { name: "sites", input: reponse.contexte?.etablissement ? [reponse.contexte.etablissement] : sites },
+          ...(inAssistance() ? [{ name: ASSISTANCE, input: true }] : []),
         ],
         model: MODELE,
         // La réponse suit toujours sa question, même enregistrées dans la même milliseconde.
@@ -1252,7 +1278,7 @@ export async function listerConversations(ctx: AccessContext, limite = 30, dbx: 
   return dbx
     .select({ id: C.id, titre: C.title, le: C.updatedAt })
     .from(C)
-    .where(and(aMoi(ctx), parRegles(dbx)))
+    .where(and(lisibles(ctx, dbx), parRegles(dbx)))
     .orderBy(desc(C.updatedAt))
     .limit(limite);
 }
