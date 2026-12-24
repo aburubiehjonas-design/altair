@@ -130,6 +130,27 @@ describe("rappels de pannes et d'entretien", () => {
     expect(await runMaintenanceReminders(later, 12)).toBe(0);
   });
 
+  it("panne prise en charge puis oubliée : rappelée après un mois, jusqu'à la réparation (C06-093)", async () => {
+    const P = schema.maintenanceIssues;
+    const id = (await reportIssue(cook, { equipmentId: hood, title: "Vibre fort", severity: "genant" }, null)).id;
+    await setIssueStatus(chef, { id, status: "en_cours" });
+    const long = async () =>
+      (await maintenanceTodos(chef, est, o)).filter((t) => t.key.startsWith("entretien-qui-dure"));
+    const since = (n: number) =>
+      db
+        .update(P)
+        .set({ reportedAt: new Date(now.getTime() - n * 86_400_000) })
+        .where(eq(P.id, id));
+    await since(28);
+    expect(await long()).toEqual([]);
+    await since(31);
+    expect(await long()).toMatchObject([
+      { title: "Panne qui dure : Hotte", level: "semaine", href: `/maintenance/pannes/${id}` },
+    ]);
+    await setIssueStatus(chef, { id, status: "resolu", resolution: "Pales équilibrées" });
+    expect(await long()).toEqual([]);
+  });
+
   it("un équipement archivé ne fait plus de rappel", async () => {
     await db.update(schema.equipment).set({ archivedAt: new Date() }).where(eq(schema.equipment.id, oven));
     expect(await maintenanceTodos(A.ctx, est, o)).toEqual([]);

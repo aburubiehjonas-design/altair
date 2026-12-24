@@ -123,6 +123,30 @@ describe("Admin ALTAIR › Base de données", () => {
     expect(await read()).toBeUndefined();
   });
 
+  it("sources : dernier résultat et tablettes des clients ouverts seulement (C14-087)", async () => {
+    const IC = schema.integrationConnections;
+    const other = await makeTenant("Brasserie");
+    await db.insert(IC).values({ organizationId: other.org.id, provider: "cashpad", status: "connected" });
+    const run = (organizationId: string, outcome: string, at: string) =>
+      db.insert(schema.integrationSyncRuns).values({
+        organizationId,
+        provider: "cashpad",
+        trigger: "auto",
+        outcome,
+        startedAt: new Date(at),
+        finishedAt: new Date(at),
+      });
+    await run(other.org.id, "success", "2026-12-20T10:00:00Z");
+    await run(client.org.id, "error", "2026-12-21T10:00:00Z");
+    const last = async () => (await dbSources(admin.userId)).connectors.find((c) => c.provider === "cashpad")?.last;
+    expect(await last()).toMatchObject({ outcome: "error" });
+    const suspend = (suspendedAt: Date | null) =>
+      db.update(schema.organizations).set({ suspendedAt }).where(eq(schema.organizations.id, client.org.id));
+    await suspend(new Date());
+    expect(await last()).toMatchObject({ outcome: "success" });
+    await suspend(null);
+  });
+
   it("la lecture se fait en transaction en lecture seule (aucune écriture possible)", async () => {
     // Même mécanisme que le service : la base refuse l'écriture.
     await expect(

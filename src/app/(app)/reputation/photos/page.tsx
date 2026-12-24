@@ -1,5 +1,6 @@
 import { Img } from "@/components/ui/img";
 import type { Metadata } from "next";
+import { Fragment } from "react";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
@@ -54,8 +55,9 @@ export default async function GooglePhotosPage({
   const { items, page, pages } = photoPage(nextThenNewest(lib.photos), sp.p);
   const tab = (on: boolean) =>
     `inline-flex h-10 shrink-0 items-center rounded-full border px-3 text-xs font-semibold lg:h-8 ${on ? "border-accent bg-accent-soft" : "border-border bg-surface hover:border-border-strong hover:bg-surface-2"}`;
+  // Une saisie commencée pour un restaurant ne suit jamais vers un autre.
   return (
-    <>
+    <Fragment key={est.id}>
       <PageHeader
         eyebrow={`Marketing · Google · ${est.name}`}
         title="Mes photos"
@@ -237,7 +239,7 @@ export default async function GooglePhotosPage({
           </ul>
         </section>
       )}
-    </>
+    </Fragment>
   );
 }
 

@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { revalidatePath } from "next/cache";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { and, eq, isNull } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
@@ -115,6 +116,10 @@ describe("Mon espace : renvoi après une coupure", () => {
     const rows = await requests();
     expect(rows).toHaveLength(1);
     expect(await cancelMyRequestAction(null as never, form({ id: rows[0]!.id }))).toMatchObject({ status: "success" });
+    // Deuxième appui sur une page restée ouverte : refus expliqué, et la page se remet à jour.
+    vi.mocked(revalidatePath).mockClear();
+    expect(await cancelMyRequestAction(null as never, form({ id: rows[0]!.id }))).toMatchObject({ status: "error" });
+    expect(revalidatePath).toHaveBeenCalledWith("/mon-planning/absences");
   });
 
   it("un document renvoyé n'est déposé qu'une fois", async () => {

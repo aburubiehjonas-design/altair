@@ -8,6 +8,8 @@ import {
   purgeOldClientMeasures,
   recordClientMeasures,
   resetClientMeasureLimits,
+  PEU_DE_MESURES,
+  verdict,
   CLIENT_MEASURE_GLOBAL_HOUR,
 } from "@/lib/services/platform/client-measures";
 import { resetTestDatabase } from "./helpers";
@@ -34,6 +36,15 @@ describe("mise en forme", () => {
     expect(cleanErrorMessage("Échec pour jean.dupont@mail.fr au 06 12 34 56 78")).toBe(
       "Échec pour <e-mail> au <nombre>",
     );
+  });
+});
+
+describe("couleur d'une mesure", () => {
+  it("ni vert ni orange tant qu'il y a trop peu de mesures (C14-084)", () => {
+    expect(verdict({ metric: "LCP", n: PEU_DE_MESURES - 1, p75: 9_000 })).toBe("neutral");
+    expect(verdict({ metric: "LCP", n: PEU_DE_MESURES - 1, p75: 100 })).toBe("neutral");
+    expect(verdict({ metric: "LCP", n: PEU_DE_MESURES, p75: 2_500 })).toBe("success");
+    expect(verdict({ metric: "LCP", n: PEU_DE_MESURES, p75: 2_501 })).toBe("warning");
   });
 });
 
