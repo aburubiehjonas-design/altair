@@ -6,6 +6,7 @@ import { PermissionDeniedError } from "@/lib/auth/permissions";
 import {
   CashpadError,
   disconnectCashpad,
+  rereadClosure,
   saveCashpadAccess,
   syncCashpad,
   testCashpad,
@@ -71,6 +72,31 @@ export async function syncCashpadAction(_p: FormState, f: FormData): Promise<For
     const r = await syncCashpad(s.ctx, str(f, "establishmentId"));
     refresh();
     return cashpadSummary(r);
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+export async function rereadClosureAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
+  const s = await requirePage("sales.import");
+  try {
+    const n = str(f, "sequentialId");
+    if (!/^\d{1,15}$/.test(n)) return { status: "error", message: "Clôture inconnue : rechargez la page." };
+    const r = await rereadClosure(s.ctx, str(f, "establishmentId"), Number(n));
+    refresh();
+    if (r.error) return { status: "error", message: r.error };
+    if (r.refused)
+      return {
+        status: "error",
+        message: `${pluriel(r.refused, "ticket toujours refusé", "tickets toujours refusés")} : la raison est écrite sur la ligne.`,
+      };
+    return {
+      status: "success",
+      message: r.tickets
+        ? `Clôture relue : ${pluriel(r.tickets, "ticket ajouté", "tickets ajoutés")} aux ventes.`
+        : "Clôture relue : rien à ajouter.",
+    };
   } catch (e) {
     return fail(e);
   }

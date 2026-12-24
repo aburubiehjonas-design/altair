@@ -1464,3 +1464,4 @@
 
 ## Finance, audit 360° chantier 19, tour 5 (v0.1015, 24/12/2026)
 - [x] Envois vers Pennylane : ni doublon de fournisseur ou de client, ni blocage après une coupure (C19-040 à C19-046)
+- [x] Tour 7 (v0.1038) : clôtures Cashpad jamais perdues et relues, relevés bancaires (sens, devise, plusieurs comptes), « À payer » (C19-056 à C19-065). Reste : essai sur une vraie caisse Cashpad et un vrai compte Pennylane.
