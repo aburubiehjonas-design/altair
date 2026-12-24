@@ -25,6 +25,7 @@ export function shotOg(src: string, alt: string) {
 export const PHONE_TWINS = [
   "achats_catalogue",
   "administratif",
+  "administratif_affichage",
   "administratif_controles",
   "administratif_securite",
   "administration",
@@ -42,6 +43,7 @@ export const PHONE_TWINS = [
   "pointeuse",
   "reputation",
   "rh",
+  "rh_fin_de_mois",
   "stocks_inventaires",
 ] as const;
 

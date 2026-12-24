@@ -1,10 +1,12 @@
+import type { ReactNode } from "react";
 import Link from "next/link";
 import { cn } from "@/components/ui/cn";
 
 export interface FilterChip {
   key: string;
   label: string;
-  count?: number | null;
+  /** Nombre, ou un élément qui le tient à jour (`null` : rien). */
+  count?: ReactNode;
   href: string;
 }
 

@@ -3,6 +3,7 @@ import { useRef, useState, useTransition, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { X } from "lucide-react";
 import { deleteNotificationAction } from "@/app/(app)/notifications/actions";
+import { tellRemoved } from "@/components/notifications/live-count";
 import { showToast } from "@/components/ui/toast";
 import { GESTE_COUPURE, envoiSansCoupure } from "@/lib/web/coupure-reseau";
 
@@ -27,6 +28,7 @@ export function NotificationLine({ ids, title, children }: { ids: string[]; titl
         const all = buttons();
         (all[at + 1] ?? all[at - 1])?.focus({ preventScroll: true });
         setGone(true);
+        tellRemoved(ids.length);
       }
     });
   return (

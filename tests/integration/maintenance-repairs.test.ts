@@ -765,4 +765,54 @@ describe("audit 360°, chantier 06, tour 15", () => {
     await decideQuote(A.ctx, { id: ok.id, decision: "valide" }, now);
     await expect(withdrawQuote(chef, { id: ok.id, reason: "trop tard" })).rejects.toThrow(/déjà été traité/);
   });
+  it("une facture tardive va à la nouvelle panne, pas à l'ancienne ; détachée, son alerte s'éteint (C06-116, C06-117)", async () => {
+    const old = await quoted(oven, "Vieille panne jamais facturée", "5000");
+    await setIssueStatus(A.ctx, { id: old, status: "resolu", resolution: "Réparée" });
+    const repaired = (iso: string) =>
+      db
+        .update(schema.maintenanceIssues)
+        .set({ resolvedAt: new Date(iso) })
+        .where(eq(schema.maintenanceIssues.id, old));
+    await repaired("2026-03-01T10:00:00Z");
+    await db
+      .update(schema.maintenanceQuotes)
+      .set({ receivedOn: "2026-02-20" })
+      .where(eq(schema.maintenanceQuotes.issueId, old));
+    const bill = await pennylaneInvoice(est, A.org.id, "Gaz Express", "6000", "2026-12-10", "5000");
+    expect(await autoLinkInvoices(A.org.id, est, now)).toBe(0);
+    expect((await issueRepairs(A.ctx, old)).suggestions.map((x) => x.id)).toContain(bill);
+    const fresh = await quoted(oven, "Nouvelle panne", "5000");
+    const [link] = (await issueRepairs(A.ctx, fresh)).invoices;
+    expect(link).toMatchObject({ auto: true, amountHt: "5000.0000" });
+
+    const alert = async () =>
+      (await bell(A.userId, "facture_rattachee")).filter((n) => n.href?.includes(fresh)).map((n) => !!n.readAt);
+    expect(await alert()).toEqual([false]);
+    await detachInvoice(A.ctx, link!.id, "Mauvaise pièce");
+    expect(await alert()).toEqual([true]);
+
+    // Réparée depuis moins de six mois : la facture arrivée après coup se rattache toujours seule.
+    await repaired("2026-08-01T10:00:00Z");
+    await pennylaneInvoice(est, A.org.id, "Gaz Express", "6060", "2026-12-09", "5050");
+    await releaseQuote(A.ctx, { id: (await issueRepairs(A.ctx, fresh)).validated!.id, reason: "Payée autrement" }, now);
+    expect(await autoLinkInvoices(A.org.id, est, now)).toBe(1);
+    expect((await issueRepairs(A.ctx, old)).invoices).toHaveLength(1);
+  });
+  it("visite notée après la réparation : reliée à la panne, comptée une seule fois avec la facture (C06-118)", async () => {
+    const e = (
+      await saveEquipment(A.ctx, null, { establishmentId: est, name: "Plonge", kind: "autre", tempTracked: false })
+    ).id;
+    const { id } = await reportIssue(A.ctx, { equipmentId: e, title: "Fuite", severity: "genant" }, null);
+    await setIssueStatus(A.ctx, { id, status: "resolu", resolution: "Joint changé" });
+    await recordIntervention(
+      A.ctx,
+      { equipmentId: e, issueId: id, performedOn: "2026-12-09", kind: "curative", description: "Joint", costHt: "120" },
+      now,
+    );
+    await attachInvoice(A.ctx, { issueId: id, repairer: "Plombier", amountHt: "120" }, null, now);
+    const { issue } = await issueRepairs(A.ctx, id);
+    expect(issue).toMatchObject({ status: "resolu", resolution: "Joint changé" });
+    expect(await listInterventions(A.ctx, est, { issueId: id })).toHaveLength(1);
+    expect((await equipmentSheet(A.ctx, e, now)).cost12Ht).toMatch(/^120(\.0+)?$/);
+  });
 });

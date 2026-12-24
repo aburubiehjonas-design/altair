@@ -133,7 +133,7 @@ export const SUB_PAGES: Partial<Record<CategoryTone, readonly SubPage[]>> = {
   marketing: [
     page("/marketing-aujourdhui/campagnes", "Campagnes du groupe", "marketing.view"),
     page("/marketing-aujourdhui/publicite", "Publicité", "marketing.view", ["google ads"]),
-    page("/marketing-aujourdhui/rapport", "Rapport marketing du mois", "marketing.view"),
+    page("/marketing-aujourdhui/rapport", "Rapport marketing du mois", "marketing.view", ["rapport mensuel"]),
     page("/marketing-aujourdhui/carte", "Scanner une carte de fidélité", "customers.manage", ["tampon"]),
     page("/marketing", "Newsletter", "marketing.view", ["emailing", "campagne"]),
     page("/marketing/nouvelle", "Nouvelle campagne", "marketing.manage", ["envoyer une newsletter"]),
@@ -143,7 +143,7 @@ export const SUB_PAGES: Partial<Record<CategoryTone, readonly SubPage[]>> = {
     page("/reputation/photos", "Photos de la fiche Google", "reviews.view"),
     page("/reputation/actualites", "Actualités Google", "reviews.view", ["post google"]),
     page("/reputation/actualites/nouvelle", "Écrire une actualité Google", "reviews.manage"),
-    page("/reputation/actualites/reglages", "Rythme des actualités Google", "reviews.view"),
+    page("/reputation/actualites/reglages", "Rythme des actualités Google", "reviews.view", ["rythme et publication"]),
     page("/reputation/reponses", "Réponses aux avis", "reviews.view"),
     page("/reputation/anciens-avis", "Anciens avis sans réponse", "reviews.manage"),
     page("/reputation/lien", "Lien et QR code d'avis", "reviews.view"),
@@ -156,6 +156,8 @@ export const SUB_PAGES: Partial<Record<CategoryTone, readonly SubPage[]>> = {
     page("/instagram/profil", "Profil Instagram", "marketing.view"),
     page("/instagram/programmer", "Programmer sur Instagram", "marketing.manage", [
       "publier sur instagram",
+      "poster une photo",
+      "publier une photo",
       "story",
       "stories",
     ]),

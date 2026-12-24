@@ -225,6 +225,13 @@ describe("résultat et salaires « prévus »", () => {
     const debut = "Je ne prévois que le chiffre d'affaires. À ce jour : résultat estimé";
     expect((await un("quel est mon bénéfice prévu ce mois-ci ?")).texte).toContain(debut);
     expect((await un("quel est mon bénéfice ce mois-ci ?")).texte).not.toContain("Je ne prévois");
+    // C19-168 : « sera », « à la fin de l'année », « je vais finir le mois ».
+    for (const q of [
+      "quel sera mon bénéfice à la fin de l'année ?",
+      "est-ce que je vais finir le mois dans le vert ?",
+      "combien je vais gagner ce mois-ci ?",
+    ])
+      expect((await un(q)).texte, q).toContain("Je ne prévois");
     expect((await un("quel était mon bénéfice prévu en novembre ?")).texte).not.toContain("Je ne prévois");
   });
 });
@@ -238,6 +245,12 @@ describe("questions d'argent répondues à côté (C19-157 à C19-161)", () => {
   });
   it("une charge « par mois » se lit sur un mois entier, et les charges variables sans les salaires", async () => {
     expect((await un("combien me coûte le loyer par mois ?")).portee).toContain("novembre 2026");
+    expect((await un("combien coûte mon équipe par mois ?")).portee).toContain("novembre 2026");
+    expect((await un("combien coûte mon équipe ce mois-ci ?")).portee).toContain("décembre 2026");
+    // C19-167 : « par an » donnait le début du mois en cours.
+    for (const q of ["combien je paie de loyer par an ?", "quel est mon bénéfice par an ?", "combien de CA par an ?"])
+      expect((await un(q)).portee, q).toContain("du 1er décembre 2025 au 30 novembre 2026");
+    expect((await un("mes charges annuelles")).portee).toContain("du 1er janvier au 23 décembre 2026");
     const b = await un("mes charges variables ce mois-ci");
     expect(b.titre).toBe("Charges variables");
     expect(b.tableau?.lignes.map((l) => l[0]).join(" ") ?? "").not.toContain("Salaires");

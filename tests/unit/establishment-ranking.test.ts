@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { Figure } from "@/lib/finance";
+import { Money, type Figure } from "@/lib/finance";
 import {
   COMPARISON_KPIS,
   comparisonFlags,
@@ -88,6 +88,14 @@ describe("classement des établissements", () => {
     expect(f.stockGap.get("A")).toBe("worst");
     expect(f.foodCost.size).toBe(0); // valeurs égales : ni meilleur ni moins bon
   });
+  it("écart de livraison : une livraison juste n'est jamais « moins bonne » qu'une livraison incomplète (C03-170)", () => {
+    const gaps = (id: string, v: string) => {
+      const r = withFood(id, "30");
+      return { ...r, figures: { ...r.figures, supplierGaps: fig(v) } };
+    };
+    const f = comparisonFlags([gaps("A", "0.00"), gaps("B", "-6.00")]).supplierGaps;
+    expect([f.get("A"), f.get("B")]).toEqual(["best", "worst"]);
+  });
   it("C03-019 : un montant d'achats ou de pertes suit la taille du restaurant, il n'est jamais « meilleur »", () => {
     const big = withFood("A", "30"),
       small = withFood("B", "30");
@@ -112,6 +120,8 @@ describe("classement des établissements", () => {
   it("évolution sur une semaine", () => {
     expect(weekChange(fig("110.00"), fig("100.00"))).toBe(" (+10 % sur une semaine)");
     expect(weekChange(fig("110.00"), fig(null))).toBe("");
+    // Factures d'une semaine contre livraisons de l'autre : pas une évolution (C03-166).
+    expect(weekChange(fig("110.00"), { ...fig("100.00"), formula: "réceptions" })).toBe("");
   });
   it("texte du résumé : Donnée manquante, jamais 0 inventé", () => {
     const t = weeklyDigestText(
@@ -119,7 +129,10 @@ describe("classement des établissements", () => {
         organizationName: "Test",
         week: P,
         link: null,
-        supplierGaps: [],
+        supplierGaps: [
+          { establishmentName: "A", supplierName: "Primeur", summary: "1 prix différent", overchargedHt: "9.00" },
+          { establishmentName: "A", supplierName: "Crèmerie", summary: "1 manquant", overchargedHt: "0.00" },
+        ],
         priceRises: [{ establishmentName: "A", itemName: "Beurre", pct: "12.5", supplier: "Crèmerie" }],
         credits: null,
         establishments: [
@@ -139,6 +152,9 @@ describe("classement des établissements", () => {
     expect(t.subject).toBe("Résumé Achats : semaine du 30/11/2026");
     expect(t.text).toContain("- A : Donnée manquante HT");
     expect(t.text).toContain("Beurre : +12,5 % chez Crèmerie");
+    // Seul le montant facturé en trop est à réclamer ; un manque non facturé n'a pas de montant (C03-172).
+    expect(t.text).toMatch(/Primeur : 1 prix différent \(9,00\s€ HT à réclamer\)/);
+    expect(t.text).toMatch(/Crèmerie : 1 manquant\n/);
     expect(t.text).toContain("AVOIRS EN ATTENTE\n- Donnée manquante.");
   });
   it("ventes en retard et écart de stock non jugé : dits dans l'e-mail (C19-124, C19-127)", () => {
@@ -156,6 +172,7 @@ describe("classement des établissements", () => {
             purchases: fig("10.00"),
             previousPurchases: fig(null),
             foodCost: fig("80.0", "percent"),
+            receivedAhead: Money.of("300"),
             salesLateSince: "2026-12-02",
             losses: null,
             stockGap: fig("900.00"),
@@ -166,6 +183,7 @@ describe("classement des établissements", () => {
       },
       "Alex",
     );
+    expect(t.text).toMatch(/10,00\s€ HT de factures, pour 300,00\s€ HT de livraisons reçues/);
     expect(t.text).toContain("ventes reçues jusqu'au 02/12/2026 seulement : ratio trop haut");
     expect(t.text).toContain("ventes incomplètes : écart sans doute trop haut");
   });

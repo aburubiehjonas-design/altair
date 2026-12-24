@@ -6,6 +6,7 @@ import { sansAccent } from "@/lib/format/sans-accent";
 import { isCalendarDay } from "@/lib/format/date-heure";
 import { addDaysIso } from "@/lib/reports/period";
 import { mondayOf } from "@/lib/team/planning";
+import { withoutPeriod } from "@/lib/search/phrase";
 import type { SearchGroup } from "@/lib/services/core/search";
 
 const MOIS = [
@@ -53,7 +54,16 @@ export function typedDay(raw: string, today: string): string | null {
   );
 }
 
-export function dayGroup(raw: string, today: string, can: (permission: string) => boolean): SearchGroup | null {
+/**
+ * Liens de la journée tapée. `phrase` est la recherche entière (tour 25) : « températures d'hier » montre d'abord les
+ * relevés. Une phrase qui parle d'autre chose (« avis d'hier ») rend le groupe `weak` : la page citée passe devant.
+ */
+export function dayGroup(
+  raw: string,
+  today: string,
+  can: (permission: string) => boolean,
+  phrase: string = raw,
+): SearchGroup | null {
   const d = typedDay(raw, today);
   if (!d) return null;
   const past = d <= today;
@@ -63,31 +73,44 @@ export function dayGroup(raw: string, today: string, can: (permission: string) =
       detail: "Finance",
       href: `/finance/mon-argent?from=${d}&to=${d}`,
       ok: past && can("finance.view") && can("sales.view"),
+      words: /\b(ventes?|vendus?|ca|chiffre|resultat|benefice|argent|recettes?|gagne)\b/,
     },
     {
       title: "Planning du jour",
       detail: "RH & Planning",
       href: `/planning?semaine=${mondayOf(d)}&vue=jour&jour=${d}`,
       ok: can("team.view"),
+      words: /\b(planning|travail\w*|equipe|horaires?|shifts?|absen\w+|repos)\b/,
     },
     {
       title: "Pointages du jour",
       detail: "RH & Planning",
       href: `/pointeuse/emargement?d=${d}`,
       ok: past && can("clock.manage"),
+      words: /\b(point\w+|emargement|heures?|retards?)\b/,
     },
     {
       title: "Relevés de température du jour",
       detail: "HACCP",
       href: `/haccp/historique?from=${d}&to=${d}`,
       ok: past && can("haccp.view"),
+      words: /\b(temperatures?|releves?|frigos?|haccp|hygiene)\b/,
     },
   ];
-  const items = links
-    .filter((l) => l.ok)
-    .map(({ title, detail, href }) => ({ id: `jour:${href}`, title, detail, href }));
+  const asked = sansAccent(phrase);
+  const cited = (l: (typeof links)[number]) => l.words.test(asked);
+  const shown = links.filter((l) => l.ok);
+  const items = [...shown.filter(cited), ...shown.filter((l) => !cited(l))].map(({ title, detail, href }) => ({
+    id: `jour:${href}`,
+    title,
+    detail,
+    href,
+  }));
   const label = new Date(`${d}T12:00:00Z`)
     .toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "UTC" })
     .replace(/ 1 /, " 1er ");
-  return items.length ? { key: "jour", label: label[0]!.toUpperCase() + label.slice(1), items } : null;
+  const elsewhere = !!withoutPeriod(phrase) && !shown.some(cited);
+  return items.length
+    ? { key: "jour", label: label[0]!.toUpperCase() + label.slice(1), items, ...(elsewhere ? { weak: true } : {}) }
+    : null;
 }

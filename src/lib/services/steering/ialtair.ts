@@ -17,7 +17,7 @@ import {
 } from "@/lib/auth/permissions";
 import { pluriel } from "@/lib/format/pluriel";
 import { publicHolidays } from "@/lib/forecast/calendar";
-import { SITES_MAX } from "@/lib/services/steering/ialtair-commun";
+import { SITES_MAX, TROP_BEAU } from "@/lib/services/steering/ialtair-commun";
 import { DomainError, NotFoundError, isMalformedId } from "@/lib/errors";
 import { demandePluieEtVentes, INTENTION, INTENTIONS, lireQuestion, type IntentionId } from "@/lib/ialtair/intentions";
 import {
@@ -115,6 +115,7 @@ import { phraseLue, remplacer } from "@/lib/ialtair/noms";
 import { QUESTION_MAX, majuscule, normaliser } from "@/lib/ialtair/texte";
 import { relance, relire, type Relance } from "@/lib/ialtair/relance";
 import { enTexte, relireReponse, type Bloc, type Contexte, type Lien, type Reponse } from "@/lib/ialtair/reponse";
+import { classerSites } from "@/lib/ialtair/classement-sites";
 import { pathHidden, type ModuleView } from "@/lib/modules/packs";
 import { addDaysIso } from "@/lib/reports/period";
 import { listEstablishments } from "@/lib/services/account/structure";
@@ -2042,9 +2043,18 @@ export async function repondre(
             (PAR_SITE.test(l.texte) || QUEL_SITE.test(l.texte))
               ? sites
               : null;
-          const lus = separes
-            ? (await Promise.all(separes.map((s) => repondreSujet(id, { ...demande, sites: [s], ids: [s.id] })))).flat()
-            : await repondreSujet(id, demande);
+          const reponses = separes
+            ? await Promise.all(separes.map((s) => repondreSujet(id, { ...demande, sites: [s], ids: [s.id] })))
+            : [await repondreSujet(id, demande)];
+          const lus =
+            separes && QUEL_SITE.test(l.texte)
+              ? classerSites(
+                  separes.map((s) => s.name),
+                  reponses,
+                  l.texte,
+                  TROP_BEAU,
+                )
+              : reponses.flat();
           return rel ? lus.map((b) => relire(b, rel.genre)) : lus;
         } catch (e) {
           if (e instanceof PermissionDeniedError)
