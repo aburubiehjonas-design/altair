@@ -115,6 +115,11 @@ Sur une seule table sans jointure, Drizzle retire le nom de la table des colonne
 - Une fenêtre qui affiche une fiche renvoie aussi ce qu'elle montrait à l'ouverture (`shiftVu`, `versionXhs`, `versionTexte`) :
   le service refuse si la fiche a changé depuis, sauf si le résultat demandé est déjà en place (renvoi après coupure). Cette valeur
   est figée à l'ouverture, comme la saisie : la page se rafraîchit derrière (C12-061).
+- Une signature et la pièce qu'elle produit s'écrivent dans la même transaction : signer d'abord puis fabriquer le PDF laisse une
+  fiche signée sans document (C12-065).
+- Créer une copie à partir d'une fiche lue (transfert, reprise) : tenir la fiche d'origine et vérifier qu'elle est encore dans
+  l'état lu avant de créer. Le verrou posé après la lecture ne fait que retarder le doublon (C12-066).
+- Un nettoyage qui liste puis efface s'arrête si la première écriture ne touche aucune ligne (C12-067).
 
 ## 12. Supprimer, fusionner, recréer (C12-022 à C12-024)
 

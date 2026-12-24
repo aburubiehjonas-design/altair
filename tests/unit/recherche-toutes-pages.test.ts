@@ -18,6 +18,7 @@ const subs = Object.values(SUB_PAGES).flat();
 /** Pages volontairement absentes de la recherche, avec la raison. */
 const LEFT_OUT: Record<string, string> = {
   "/recherche": "la recherche elle-même",
+  "/rh/entretiens": "rubrique fermée à la demande du porteur (15/12/2026), renvoie au suivi RH",
   "/idees": "même page que /ialtair",
   "/produits/credits": "mentions des photos, liées depuis les produits",
   "/rh/masse-salariale": "même sujet que /finance/masse-salariale, onglet du planning",

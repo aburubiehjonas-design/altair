@@ -797,7 +797,7 @@ export async function purgeUnverifiedSignups(now = new Date(), dbx: DB = default
           .from(schema.memberships)
           .where(eq(schema.memberships.organizationId, s.organizationId));
         if ((members?.n ?? 0) !== 1) return;
-        await tx
+        const [gone] = await tx
           .update(schema.users)
           .set({
             email: `inscription-expiree-${s.userId}@invalid.altair`,
@@ -805,7 +805,10 @@ export async function purgeUnverifiedSignups(now = new Date(), dbx: DB = default
             passwordHash: `effacé:${randomBytes(16).toString("hex")}`,
             disabledAt: now,
           })
-          .where(and(eq(schema.users.id, s.userId), eq(schema.users.emailVerificationPending, true)));
+          .where(and(eq(schema.users.id, s.userId), eq(schema.users.emailVerificationPending, true)))
+          .returning({ id: schema.users.id });
+        // Adresse confirmée depuis la liste (C12-067) : son restaurant était renommé et ses sessions fermées.
+        if (!gone) return;
         await tx
           .update(schema.accountInvites)
           .set({ usedAt: now })

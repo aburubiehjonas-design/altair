@@ -26,6 +26,7 @@ import { TeamError, endContract } from "@/lib/services/team/team";
 import { todayParis } from "@/lib/web/scope";
 import { isCalendarDay } from "@/lib/format/date-heure";
 
+type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
 const isUuid = (v: string) => z.string().uuid().safeParse(v).success;
 const isoDate = z
   .string()
@@ -115,6 +116,19 @@ async function transferTargetsUnscoped(
   );
 }
 
+const ALREADY_MOVED = "Ce transfert vient d'être fait, ou son contrat a changé : rechargez la page.";
+
+/** Tient la fiche du salarié et vérifie qu'il est toujours dans l'établissement lu : deux transferts passent l'un après l'autre. */
+async function assertStillThere(tx: Tx, e: { id: string; establishmentId: string }) {
+  const E = schema.employees;
+  const [row] = await tx
+    .select({ id: E.id })
+    .from(E)
+    .where(and(eq(E.id, e.id), eq(E.establishmentId, e.establishmentId), isNull(E.archivedAt)))
+    .for("no key update");
+  if (!row) throw new TeamError(ALREADY_MOVED);
+}
+
 async function transferEmployeeUnscoped(
   ctx: AccessContext,
   employeeId: string,
@@ -154,6 +168,7 @@ async function transferEmployeeUnscoped(
         ),
       )) as [{ n: number }];
     const access = await dbx.transaction(async (tx) => {
+      await assertStillThere(tx, e);
       const followed = await moveEmployee(tx, ctx, e, target.id, date, (m) => new TeamError(m));
       await tx
         .update(schema.employees)
@@ -196,6 +211,20 @@ async function transferEmployeeUnscoped(
   const sensitive = hasPermission(ctx, "team.sensitive") && hasPermission(tctx, "team.sensitive");
   return dbx.transaction(async (tx) => {
     const t = tx;
+    await assertStillThere(tx, e);
+    // Contrat relu sous verrou : la même demande envoyée deux fois créait deux fiches chez le nouvel employeur (C12-066).
+    const [same] = await tx
+      .select({ id: C.id })
+      .from(C)
+      .where(
+        and(
+          eq(C.id, contract.id),
+          sql`${C.endDate} is not distinct from ${contract.endDate}`,
+          sql`${C.endReason} is not distinct from ${contract.endReason}`,
+        ),
+      )
+      .for("no key update");
+    if (!same) throw new TeamError(ALREADY_MOVED);
     await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${"employees:" + target.organizationId}))`);
     const [m] = await tx
       .select({ n: max(schema.employees.registryNumber) })

@@ -201,7 +201,6 @@ export const MODULE_PAGES: Record<string, readonly { href: string; label: string
     { href: "/rh/transports", label: "Navigo et transports", permission: "team.view" },
     { href: "/rh/trames", label: "Trames de contrat", permission: "team.view" },
     { href: "/rh/objectifs", label: "Objectifs", permission: "team.view" },
-    { href: "/rh/entretiens", label: "Entretiens professionnels", permission: "team.manage" },
     { href: "/rh/duerp", label: "DUERP", permission: "compliance.view" },
   ],
 };
