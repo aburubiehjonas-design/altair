@@ -52,6 +52,13 @@ describe("classement des établissements", () => {
       ["C", null],
     ]);
   });
+  it("ventes incomplètes entre deux inventaires : écart de stock ni comparé ni coloré (C19-127)", () => {
+    const biased = { ...withFood("A", null, "900.00"), stockSalesIncomplete: true };
+    const rows = [biased, withFood("B", null, "120.00"), withFood("C", null, "40.00")];
+    const f = comparisonFlags(rows).stockGap;
+    expect([f.get("A"), f.get("B"), f.get("C")]).toEqual([undefined, "worst", "best"]);
+    expect(rankEstablishments(rows).map((x) => x.name)).toEqual(["C", "B", "A"]);
+  });
   it("factures incomplètes : ratio affiché mais ni classé ni « meilleur » (C03-046)", () => {
     const low = { ...withFood("A", "0.3"), purchasesIncomplete: true };
     const rows = [low, withFood("B", "31.5"), withFood("C", "28.0")];

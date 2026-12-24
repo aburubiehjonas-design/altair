@@ -153,7 +153,13 @@ export default async function CompareEstablishmentsPage({
                       label={short("stockGap")}
                       f={r.figures.stockGap}
                       flag={f.stockGap.get(r.establishmentId)}
-                      sub={r.stockGapPeriod ? `${day(r.stockGapPeriod.from)} → ${day(r.stockGapPeriod.to)}` : null}
+                      sub={
+                        r.stockSalesIncomplete
+                          ? "ventes incomplètes"
+                          : r.stockGapPeriod
+                            ? `${day(r.stockGapPeriod.from)} → ${day(r.stockGapPeriod.to)}`
+                            : null
+                      }
                     />
                     <Cell
                       label={short("supplierGaps")}

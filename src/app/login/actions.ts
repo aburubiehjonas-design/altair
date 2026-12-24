@@ -19,6 +19,7 @@ import {
   requestPath,
   setDeviceCookie,
   setMfaCookie,
+  oublierAppareilRetire,
   setSessionCookie,
   setPushBackCookie,
   takePushDeviceCookie,
@@ -117,6 +118,7 @@ export async function loginAction(_prev: LoginState, form: FormData): Promise<Lo
     redirect("/login/verification");
   }
   await setSessionCookie(result.token, result.expiresAt);
+  await oublierAppareilRetire();
   await checkDevice(result.userId, result.token);
   // Retour à la page demandée (icône d'un module sur l'écran d'accueil), sinon l'accueil ; dans une application des stores,
   // la page de départ de son module (jamais « / », qui n'appartient à aucune application).
@@ -150,6 +152,7 @@ export async function verifyMfaAction(_prev: MfaState, form: FormData): Promise<
   }
   await clearMfaCookie();
   await setSessionCookie(r.token, r.expiresAt);
+  await oublierAppareilRetire();
   await checkDevice(r.userId, r.token);
   redirect(
     r.usedRecoveryCode

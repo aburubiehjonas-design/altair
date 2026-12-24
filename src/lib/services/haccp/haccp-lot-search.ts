@@ -8,7 +8,7 @@
  *   présomption à vérifier (affichée comme telle), jamais présenté comme certain.
  * Lecture seule ; droits HACCP (haccp.view) ; les données du stock affichées sont celles du lot (jamais de prix).
  */
-import { trouve } from "@/lib/format/sans-accent";
+import { sansAccent, trouve } from "@/lib/format/sans-accent";
 import { and, desc, eq, gte, inArray, isNull, lt, or, sql, type SQL } from "drizzle-orm";
 import { contient } from "@/lib/db/contient";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
@@ -260,17 +260,18 @@ export async function searchLot(
     );
     for (const { ingredients, ...k } of linked) {
       if (directIds.has(k.id)) continue;
-      const names = JSON.stringify(ingredients).toLowerCase();
-      const src = sources.find(
-        (x) => x.establishmentId === k.establishmentId && names.includes(x.product.trim().toLowerCase()),
-      );
+      // Même comparaison que la requête : sans accents (« Crème » sur la livraison, « creme » sur la fiche).
+      const names = sansAccent(JSON.stringify(ingredients));
+      const ici = sources.filter((x) => x.establishmentId === k.establishmentId);
+      const src = ici.find((x) => names.includes(sansAccent(JSON.stringify(x.product.trim()).slice(1, -1))));
+      const nom = k.productLabel.toLowerCase();
       preparations.push(
         src
           ? { ...k, link: "ingredient", via: src.product }
           : {
               ...k,
               link: "production",
-              via: sources.find((x) => x.establishmentId === k.establishmentId)?.product ?? null,
+              via: ici.find((x) => x.production?.trim().toLowerCase() === nom)?.product ?? null,
             },
       );
     }
