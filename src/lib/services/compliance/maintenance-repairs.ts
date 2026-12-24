@@ -92,7 +92,37 @@ async function notifyApprovers(
   if (to.length) await dispatchNotification(tx, organizationId, to, { category: "maintenance", establishmentId, ...n });
 }
 
+/** Un devis arrive ou est retenu : la panne encore « ouverte » passe « prise en charge », et le journal le garde. */
+async function takenInCharge(tx: Tx, ctx: AccessContext, issueId: string) {
+  const [row] = await tx
+    .update(P)
+    .set({ status: "en_cours" })
+    .where(and(eq(P.id, issueId), eq(P.organizationId, ctx.organizationId), eq(P.status, "ouvert")))
+    .returning({ id: P.id });
+  if (!row) return;
+  await writeAudit(tx, {
+    organizationId: ctx.organizationId,
+    userId: ctx.userId,
+    action: "maintenance_issue.status",
+    entityType: "maintenance_issue",
+    entityId: issueId,
+    before: { status: "ouvert" },
+    after: { status: "en_cours" },
+  });
+}
+
 /* ──────────────── Devis ──────────────── */
+
+/** Motif écrit sur les devis écartés parce qu'un autre a été retenu : ils redeviennent à valider si celui-ci ne tient plus. */
+const OTHER_CHOSEN = "Autre devis retenu";
+async function hasValidQuote(tx: DB | Tx, issueId: string) {
+  const [v] = await tx
+    .select({ id: Q.id })
+    .from(Q)
+    .where(and(eq(Q.issueId, issueId), eq(Q.status, "valide")))
+    .limit(1);
+  return !!v;
+}
 
 export const quoteSchema = z.object({
   issueId: z.string().uuid("Panne invalide"),
@@ -160,11 +190,16 @@ export async function addQuote(
     };
     const deja = await dejaSaisi(tx, Q, `devis:${issue.id}`, { ...saisie, status: "a_valider" });
     if (deja) return { id: deja.id, repairer, amountHt, amountTtc, read };
+    // Page restée ouverte pendant qu'un devis était validé : celui-ci ne pourrait plus jamais être décidé.
+    if (await hasValidQuote(tx, issue.id))
+      throw new MaintenanceError(
+        "Un devis est déjà validé pour cette panne : la direction doit d'abord indiquer qu'il ne tient plus.",
+      );
     const [row] = await tx
       .insert(Q)
       .values({ ...saisie, extracted: extractedJson(read) })
       .returning({ id: Q.id });
-    if (issue.status === "ouvert") await tx.update(P).set({ status: "en_cours" }).where(eq(P.id, issue.id));
+    await takenInCharge(tx, ctx, issue.id);
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
       userId: ctx.userId,
@@ -234,11 +269,8 @@ export async function decideQuote(
     if (decision === "valide") {
       // Deux devis de la même panne validés au même moment : le second voit le premier (C12-018).
       await unSeulGeste(tx, `devis:${q.issueId}`);
-      const [already] = await tx
-        .select({ id: Q.id })
-        .from(Q)
-        .where(and(eq(Q.issueId, q.issueId), eq(Q.status, "valide")));
-      if (already) throw new MaintenanceError("Un autre devis est déjà validé pour cette panne.");
+      if (await hasValidQuote(tx, q.issueId))
+        throw new MaintenanceError("Un autre devis est déjà validé pour cette panne.");
     }
     const [row] = await tx
       .update(Q)
@@ -247,11 +279,39 @@ export async function decideQuote(
       .returning({ id: Q.id });
     if (!row) throw new MaintenanceError("Ce devis a déjà été traité.");
     if (decision === "valide") {
-      await tx
+      const others = await tx
         .update(Q)
-        .set({ status: "refuse", decidedBy: ctx.userId, decidedAt: now, decisionNote: "Autre devis retenu" })
-        .where(and(eq(Q.issueId, q.issueId), eq(Q.status, "a_valider")));
-      if (issue.status === "ouvert") await tx.update(P).set({ status: "en_cours" }).where(eq(P.id, q.issueId));
+        .set({ status: "refuse", decidedBy: ctx.userId, decidedAt: now, decisionNote: OTHER_CHOSEN })
+        .where(and(eq(Q.issueId, q.issueId), eq(Q.status, "a_valider")))
+        .returning({ id: Q.id, repairer: Q.repairer, createdBy: Q.createdBy });
+      for (const o of others) {
+        await writeAudit(tx, {
+          organizationId: ctx.organizationId,
+          userId: ctx.userId,
+          action: "maintenance_quote.reject",
+          entityType: "maintenance_quote",
+          entityId: o.id,
+          before: { status: "a_valider" },
+          after: { status: "refuse", note: OTHER_CHOSEN },
+        });
+      }
+      // Qui a apporté un devis écarté l'apprend aussi ; l'auteur du devis retenu reçoit déjà son propre message.
+      const told = new Set([ctx.userId, q.createdBy]);
+      for (const by of new Set(others.map((o) => o.createdBy))) {
+        if (told.has(by)) continue;
+        await dispatchNotification(tx, ctx.organizationId, [by], {
+          category: "maintenance",
+          kind: "devis_decide",
+          title: `Devis refusé : ${issue.equipmentName}`,
+          body: `${others
+            .filter((o) => o.createdBy === by)
+            .map((o) => o.repairer)
+            .join(", ")} · ${OTHER_CHOSEN}`,
+          establishmentId: q.establishmentId,
+          href: `/maintenance/pannes/${issue.id}`,
+        });
+      }
+      await takenInCharge(tx, ctx, q.issueId);
     }
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
@@ -286,6 +346,63 @@ export async function decideQuote(
   if (decision === "valide") await autoLinkInvoices(ctx.organizationId, q.establishmentId, now, dbx);
 }
 
+/**
+ * Un devis validé ne tient plus : validé par erreur, réparateur qui renonce, ou réparation finalement sans facture. Il est
+ * refusé avec le motif. Tant que la panne n'est pas réparée, les devis écartés à cause de lui redeviennent à valider.
+ */
+export async function releaseQuote(
+  ctx: AccessContext,
+  input: { id: string; reason: string },
+  now: Date = new Date(),
+  dbx: DB = defaultDb,
+): Promise<{ reopened: number }> {
+  assertPermission(ctx, "maintenance.approve");
+  const why = motifSaisi(input.reason).slice(0, 500);
+  if (why.length < 3) throw new MaintenanceError("Indiquez pourquoi ce devis ne tient plus.");
+  const q = await loadQuote(ctx, input.id, dbx);
+  const issue = await getIssue(ctx, q.issueId, dbx);
+  return dbx.transaction(async (tx) => {
+    await unSeulGeste(tx, `devis:${q.issueId}`);
+    await unSeulGeste(tx, `facture-panne:${q.issueId}`);
+    if (await hasInvoice(tx, q.issueId))
+      throw new MaintenanceError("Cette panne a déjà sa facture : détachez-la d'abord si ce n'est pas la bonne.");
+    const [row] = await tx
+      .update(Q)
+      .set({ status: "refuse", decidedBy: ctx.userId, decidedAt: now, decisionNote: why })
+      .where(and(eq(Q.id, q.id), eq(Q.status, "valide")))
+      .returning({ id: Q.id });
+    if (!row) throw new MaintenanceError("Ce devis n'est plus validé.");
+    const back =
+      issue.status === "resolu"
+        ? []
+        : await tx
+            .update(Q)
+            .set({ status: "a_valider", decidedBy: null, decidedAt: null, decisionNote: null })
+            .where(and(eq(Q.issueId, q.issueId), eq(Q.status, "refuse"), eq(Q.decisionNote, OTHER_CHOSEN)))
+            .returning({ id: Q.id });
+    await writeAudit(tx, {
+      organizationId: ctx.organizationId,
+      userId: ctx.userId,
+      action: "maintenance_quote.undo",
+      entityType: "maintenance_quote",
+      entityId: q.id,
+      before: { status: "valide" },
+      after: { status: "refuse", note: why, reopened: back.map((b) => b.id) },
+    });
+    if (q.createdBy !== ctx.userId) {
+      await dispatchNotification(tx, ctx.organizationId, [q.createdBy], {
+        category: "maintenance",
+        kind: "devis_decide",
+        title: `Devis abandonné : ${issue.equipmentName}`,
+        body: `${q.repairer} · ${why}`,
+        establishmentId: q.establishmentId,
+        href: `/maintenance/pannes/${issue.id}`,
+      });
+    }
+    return { reopened: back.length };
+  });
+}
+
 /* ──────────────── Factures ──────────────── */
 
 /** HT d'une facture Pennylane : montant hors taxes de la pièce, sinon somme des lignes lues ; null si inconnu (jamais déduit du TTC). */
@@ -312,7 +429,8 @@ const recordAmounts = (r: { amount: string | null; raw: unknown; lines: { lineHt
 });
 
 /** Une panne n'a qu'une facture active : relu sous verrou au moment d'écrire. */
-const ALREADY_INVOICED = "Cette panne a déjà sa facture : détachez-la d'abord pour en mettre une autre.";
+const ALREADY_INVOICED =
+  "Cette panne a déjà sa facture : détachez-la pour la remplacer. Un acompte ou un solde en plus s'ajoute depuis la fiche de l'équipement.";
 const RECORD_TAKEN = "Cette facture Pennylane est déjà rattachée à une autre panne.";
 async function hasInvoice(dbx: DB | Tx, issueId: string) {
   const [active] = await dbx
