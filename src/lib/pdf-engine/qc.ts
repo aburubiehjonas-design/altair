@@ -118,6 +118,16 @@ export interface PdfExpectations {
   textMayChange?: boolean;
 }
 
+/** Constat de qpdf dit simplement : ses messages sont en anglais et citent des fichiers du serveur. Règle pure. */
+export function structureDetail(state: "saine" | "avertissements" | "abimee", messages: string[]): string {
+  if (state === "saine") return "Vérifiée par qpdf";
+  if (messages.some((m) => /jpe?g|jpx|image/i.test(m)))
+    return "Une image du document est incomplète ou abîmée : vérifiez son affichage.";
+  return state === "abimee"
+    ? "Le fichier est abîmé : essayez « Réparer » sur l'original."
+    : "Le fichier s'ouvre, avec de petits défauts d'écriture : vérifiez son affichage.";
+}
+
 export async function checkPdf(dir: string, file: string, expect: PdfExpectations = {}): Promise<QcCheck[]> {
   const checks: QcCheck[] = [];
   let size = 0;
@@ -165,7 +175,7 @@ export async function checkPdf(dir: string, file: string, expect: PdfExpectation
   checks.push({
     label: "Structure du PDF",
     status: st.state === "saine" ? "ok" : st.state === "avertissements" ? "attention" : "echec",
-    detail: st.state === "saine" ? "Vérifiée par qpdf" : st.messages.slice(0, 3).join(" · "),
+    detail: structureDetail(st.state, st.messages),
   });
 
   const np = await runEngine("qpdf", [...pw, "--show-npages", file], { cwd: dir });

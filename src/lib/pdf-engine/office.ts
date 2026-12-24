@@ -16,9 +16,10 @@ import { basename, join } from "node:path";
 import { unzipSync } from "fflate";
 import { PdfEngineError, oneJobAtATime, runEngine, withWorkDir } from "./exec";
 import { putInput } from "./inspect";
-import { missingAmounts, normalizedWords, wordRetention } from "./parse";
+import { missingAmounts, normalizedWords, oneWordPerLine, wordRetention } from "./parse";
 import { preparePdf, requirePdfPermission, type InputFile } from "./prepare";
 import { checkPdf, type QcCheck } from "./qc";
+import { isImageFormat, sniffFormat } from "./sniff";
 import { PDF_MAX_FILE_BYTES, frBytes } from "./limits";
 
 export type OfficeFamily = "texte" | "tableur" | "presentation";
@@ -49,6 +50,40 @@ export function isPlainText(b: Uint8Array): boolean {
       return false;
     }
   }
+}
+
+const TEXT_EXT = ["csv", "txt", "md", "html", "htm"];
+
+/**
+ * Texte remis en UTF-8, ou null si ce n'en est pas un. Excel et le Bloc-notes français enregistrent souvent un CSV ou un
+ * texte en Windows-1252, et « Texte Unicode » en UTF-16 : la lecture au hasard donnerait « CrÃ¨me » ou un refus. Le nom doit
+ * annoncer un texte, sinon n'importe quel fichier serait lisible en Windows-1252. Règle pure.
+ */
+export function toUtf8(name: string, b: Uint8Array): Uint8Array | null {
+  if (!TEXT_EXT.includes(extOf(name))) return isPlainText(b) ? b : null;
+  const wide = b[0] === 0xff && b[1] === 0xfe ? "utf-16le" : b[0] === 0xfe && b[1] === 0xff ? "utf-16be" : null;
+  if (!wide && isPlainText(b)) return b;
+  // Octets de commande : c'est un fichier binaire renommé, pas un texte.
+  if (!wide && (!b.length || b.some((c) => c < 32 && ![9, 10, 12, 13].includes(c)))) return null;
+  const text = new TextDecoder(wide ?? "windows-1252").decode(b);
+  // Une page web annonce son ancien codage : il ne correspond plus.
+  return new TextEncoder().encode(text.replace(/(<meta[^>]*charset\s*=\s*["']?)[\w-]+/gi, "$1utf-8"));
+}
+
+const has = (b: Uint8Array, word: string) => Buffer.from(b.buffer, b.byteOffset, b.length).includes(word, 0, "utf16le");
+const isOle = (b: Uint8Array) => [0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1].every((v, i) => b[i] === v);
+
+/** Pourquoi un fichier n'est pas converti, et quoi faire. Règle pure. */
+export function officeRefusal(name: string, b: Uint8Array): string {
+  if (!b.length) return `${name} est vide.`;
+  const real = sniffFormat(b.subarray(0, 2048));
+  if (real === "pdf") return `${name} est déjà un PDF.`;
+  if (isImageFormat(real)) return `${name} est une image : utilisez « Images en PDF ».`;
+  if (isOle(b) && has(b, "EncryptedPackage"))
+    return `${name} est protégé par un mot de passe : retirez-le dans Word, Excel ou PowerPoint, puis renvoyez le fichier.`;
+  if (real === "zip" && /^(doc|xls|ppt)[xm]$|^od[tsp]$/.test(extOf(name)))
+    return `${name} est abîmé ou incomplet : ouvrez-le et enregistrez-le à nouveau, ou renvoyez l'original.`;
+  return `${name} : format non reconnu d'après son contenu (Word, Excel, PowerPoint, OpenDocument, RTF, texte ou CSV).`;
 }
 
 /** Format bureautique réel d'après le contenu (et l'extension pour départager). Règle pure. null = non pris en charge. */
@@ -93,9 +128,20 @@ export function detectOffice(name: string, b: Uint8Array): OfficeFormat | null {
       };
     return null;
   }
-  // Ancien format binaire Office (OLE) : doc, xls ou ppt, départagés par l'extension.
-  if ([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1].every((v, i) => b[i] === v)) {
-    const family = { doc: "texte", xls: "tableur", ppt: "presentation" }[ext] as OfficeFamily | undefined;
+  // Ancien format binaire Office (OLE) : doc, xls ou ppt, d'après l'extension, sinon d'après ce qu'il contient.
+  if (isOle(b)) {
+    const families: Record<string, OfficeFamily> = { doc: "texte", xls: "tableur", ppt: "presentation" };
+    if (has(b, "EncryptedPackage")) return null;
+    const ext = families[extOf(name)]
+      ? extOf(name)
+      : has(b, "WordDocument")
+        ? "doc"
+        : has(b, "Workbook")
+          ? "xls"
+          : has(b, "PowerPoint Document")
+            ? "ppt"
+            : "";
+    const family = families[ext];
     if (!family) return null;
     return { family, ext, label: `${ext.toUpperCase()} (ancien Office)`, macros: false, slides: null };
   }
@@ -212,12 +258,13 @@ export function contentChecks(source: string, result: string, minRetention: numb
     return checks;
   }
   const ret = wordRetention(source, result);
+  // Un mot par ligne : deux colonnes voisines (« 100 » et « 100,50 ») ne se lisent pas comme un seul montant.
   checks.push({
     label: "Texte conservé",
     status: ret >= minRetention ? "ok" : ret >= minRetention - 0.1 ? "attention" : "echec",
     detail: `${Math.floor(ret * 1000) / 10} % des mots retrouvés`.replace(".", ","),
   });
-  const lost = missingAmounts(source, result);
+  const lost = missingAmounts(oneWordPerLine(source), oneWordPerLine(result));
   checks.push(
     lost.length
       ? { label: "Montants conservés", status: "echec", detail: `Absents du résultat : ${lost.slice(0, 5).join(", ")}` }
@@ -232,17 +279,19 @@ async function officeVersPdf(dir: string, inputs: InputFile[]): Promise<Run> {
   for (const [i, f] of inputs.entries()) {
     if (f.bytes.length > PDF_MAX_FILE_BYTES)
       throw new PdfEngineError(`${f.name} : ${frBytes(f.bytes.length)}, ${frBytes(PDF_MAX_FILE_BYTES)} au plus.`);
-    const fmt = detectOffice(f.name, f.bytes);
-    if (!fmt)
-      throw new PdfEngineError(
-        `${f.name} : format non reconnu d'après son contenu (Word, Excel, PowerPoint, OpenDocument, RTF, texte ou CSV).`,
-      );
+    const bytes = toUtf8(f.name, f.bytes) ?? f.bytes;
+    const fmt = detectOffice(f.name, bytes);
+    if (!fmt) throw new PdfEngineError(officeRefusal(f.name, f.bytes));
     if (fmt.macros) notes.push(`${f.name} contient des macros : elles n'ont pas été exécutées.`);
-    const src = await putInput(dir, `source-${i}.${fmt.ext}`, f.bytes);
+    // Le nom du document : LibreOffice l'imprime en haut des feuilles d'un CSV.
+    const inside = join(dir, `entree-${i}`);
+    await mkdir(inside);
+    const label = stem(f.name).replace(/[^\p{L}\p{N} _()-]/gu, "_");
+    const src = await putInput(inside, `${label}.${fmt.ext}`, bytes);
     const out = join(dir, `pdf-${i}`);
     const infilter =
       fmt.ext === "csv"
-        ? [`--infilter=CSV:${csvSeparator(new TextDecoder().decode(f.bytes.subarray(0, 4096))).charCodeAt(0)},34,76,1`]
+        ? [`--infilter=CSV:${csvSeparator(new TextDecoder().decode(bytes.subarray(0, 4096))).charCodeAt(0)},34,76,1`]
         : [];
     await soffice(dir, [...infilter, "--convert-to", "pdf", src], out);
     const pdf = await onlyFile(out, "pdf");
