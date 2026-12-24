@@ -628,7 +628,13 @@ export function ReceptionForm({
     packs: string | null;
     packLabel: string | null;
     /** Contrôle HACCP (v0.250) : catégorie devinée et température maximale (°C) ; null = produit sans température. */
-    temp?: { category: string; label: string; max: string } | null;
+    temp?: {
+      category: string;
+      label: string;
+      max: string;
+      /** Produit non reconnu : la température est proposée, seulement s'il est frais (CA01-03). */
+      doubt?: boolean;
+    } | null;
   }[];
   /** Relever les températures (droit d'enregistrer en HACCP) : elles partent au registre des contrôles à réception. */
   haccp?: boolean;
@@ -714,7 +720,8 @@ export function ReceptionForm({
     writeStored(draftKey, JSON.stringify({ vals, temps, extra, done: [...doneIds] } satisfies ReceptionDraft));
   };
   const openLine = lines.find((l) => l.id === openId) ?? null;
-  const cold = haccp ? lines.filter((l) => l.temp) : [];
+  const cold = haccp ? lines.filter((l) => l.temp && !l.temp.doubt) : [];
+  const unsure = haccp ? lines.filter((l) => l.temp?.doubt) : [];
   /** Surgelés et glaces : la valeur saisie est négative (clavier du téléphone sans signe moins). */
   const signedTemp = (l: (typeof lines)[number], v: string) => {
     const t = v.replace(",", ".").trim();
@@ -908,7 +915,8 @@ export function ReceptionForm({
                     ? `Reçu par ${l.unit.toLowerCase()} de ${fmtQ(l.size.toString())} ${l.base.unit}, prix par ${l.unit.toLowerCase()}`
                     : `unité : ${l.unit}`}
                 </p>
-                <div className="grid grid-cols-2 gap-2.5">
+                {/* Sous 360 px, le nombre reçu n'avait plus de place entre « − » et « + » (C01-067). */}
+                <div className="grid grid-cols-1 min-[360px]:grid-cols-[2fr_3fr] gap-2.5">
                   <div className="rounded-2xl border border-border p-3">
                     <p className="text-xs font-bold uppercase tracking-wider text-muted">Quantité commandée</p>
                     <p className="num mt-1.5 text-xl font-extrabold">{unitCount(l.quantity, l.unit)}</p>
@@ -994,7 +1002,10 @@ export function ReceptionForm({
                   </p>
                 )}
                 {haccp && l.temp && (
-                  <div className="mt-3 flex items-center gap-2 text-sm" data-reception-temp={l.name}>
+                  <div className="mt-3 flex flex-wrap items-center gap-2 text-sm" data-reception-temp={l.name}>
+                    {l.temp.doubt && (
+                      <p className="basis-full text-xs text-muted">Produit non reconnu. S&apos;il est frais :</p>
+                    )}
                     <span className="text-muted" title={l.temp.label}>
                       Température (≤ {l.temp.max.replace(".", ",")} °C)
                     </span>
@@ -1080,15 +1091,22 @@ export function ReceptionForm({
             </div>
           );
         })()}
-      {cold.length > 0 && (
+      {cold.length + unsure.length > 0 && (
         <div
           className="flex flex-wrap items-end gap-3 rounded-xl border border-border bg-surface-2/60 px-4 py-3 text-sm"
           data-reception-haccp
         >
           <p className="min-w-60 flex-1 text-muted">
-            <span className="font-medium text-fg">Températures HACCP</span> : relevez celles des {cold.length} produit
-            {cold.length > 1 ? "s" : ""} frais ou surgelé{cold.length > 1 ? "s" : ""}. Elles vont directement au
-            registre des contrôles à réception.
+            <span className="font-medium text-fg">Températures HACCP</span> :{" "}
+            {cold.length > 0 &&
+              `relevez ${cold.length > 1 ? `celles des ${cold.length} produits frais ou surgelés` : "celle du produit frais ou surgelé"}. `}
+            {unsure.length > 0 && (
+              <span data-reception-doubt>
+                {unsure.length > 3 ? `${unsure.length} produits non reconnus` : unsure.map((l) => l.name).join(", ")} :
+                relevez aussi la température si c&apos;est un produit frais.{" "}
+              </span>
+            )}
+            Tout va directement au registre des contrôles à réception.
           </p>
         </div>
       )}
