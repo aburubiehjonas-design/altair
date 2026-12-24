@@ -48,10 +48,25 @@ export async function simulation(d: Demande, s: Simulation): Promise<Bloc> {
       { href: "/finance/simulations", label: "Autres simulations" },
     ],
   };
-  const sujet = s.genre === "prix" ? ("ca" as const) : ("couverts" as const);
+  const sujet = s.genre === "prix" || s.genre === "ventes" ? ("ca" as const) : ("couverts" as const);
   const rien = (texte: string) =>
     blocChiffres(sujet, d, p, { ...base, texte, chiffres: [], certitude: "absente", aSavoir: [] });
   if (absent(v.ca)) return rien("Je n'ai aucune vente sur les 4 dernières semaines : je ne peux rien simuler.");
+  if (s.genre === "ventes") {
+    const taux = new D(s.nombre);
+    return blocChiffres(sujet, d, p, {
+      ...base,
+      texte: `Avec ${pct(taux)} de ventes en ${s.sens > 0 ? "plus" : "moins"}, vous auriez fait ${formatEUR(Money.of(v.ca.value!).mul(taux).div(100).round())} HT de ${s.sens > 0 ? "plus" : "moins"} en 4 semaines.`,
+      points: [
+        s.sens > 0
+          ? "Tout n'est pas du gain : vendre plus demande plus de marchandises, et parfois plus de personnel."
+          : "Vos achats baisseraient aussi, mais votre loyer et vos charges fixes resteraient les mêmes.",
+      ],
+      chiffres: [{ figure: v.ca }],
+      certitude: "partielle",
+      aSavoir: ["C'est un calcul sur les 4 dernières semaines, pas une prévision."],
+    });
+  }
   if (s.genre === "prix") {
     const taux = new D(s.nombre).times(s.sens);
     const effet = Money.of(v.ca.value!).mul(taux).div(100).round();

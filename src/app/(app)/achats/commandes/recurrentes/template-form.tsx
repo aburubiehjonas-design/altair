@@ -182,6 +182,9 @@ export function TemplateForm({
           onChoose={(itemId) => setLines((x) => [...x, { itemId, amount: "1" }])}
         />
       </div>
+      {invalid && (
+        <p className="text-xs text-danger">Une quantité est vide ou invalide (ex. 2,5) : corrigez-la ci-dessus.</p>
+      )}
       <Button type="submit" disabled={p || invalid}>
         {p ? "Enregistrement…" : "Enregistrer la commande récurrente"}
       </Button>
