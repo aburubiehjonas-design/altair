@@ -21,7 +21,8 @@ export function TabletTabs() {
     <nav
       aria-label="Navigation de la tablette"
       data-tablet-tabs
-      className="print:hidden fixed inset-x-0 bottom-0 z-30 border-t border-border bg-surface/95 pb-[env(safe-area-inset-bottom)] backdrop-blur"
+      // Clavier ouvert sur un téléphone couché : il reste 150 px, les onglets en prenaient la moitié.
+      className="print:hidden [@media(max-height:300px)]:hidden fixed inset-x-0 bottom-0 z-30 border-t border-border bg-surface/95 pb-[env(safe-area-inset-bottom)] backdrop-blur"
     >
       <ul className="mx-auto grid max-w-3xl grid-cols-4">
         {TABS.map((t) => (

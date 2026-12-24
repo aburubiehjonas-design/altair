@@ -255,7 +255,7 @@ export function CleaningForm({ establishmentId, zones }: { establishmentId: stri
           Audit design D-12 (v0.754) : tant qu'aucun poste n'est coché, le bouton gris reste en bas de la liste au lieu de
           flotter par-dessus les postes ; il colle au bas de l'écran dès qu'il y a quelque chose à valider. */}
       <div
-        className={`space-y-2 ${checked.size || offlineMsg || photoMsg || s.message ? "sticky bottom-[calc(var(--tabbar-h)+0.5rem)] z-10 lg:bottom-[calc(var(--tabbar-h)+1rem)]" : ""}`}
+        className={`space-y-2 ${checked.size || offlineMsg || photoMsg || s.message ? "sticky [@media(max-height:520px)]:static bottom-[calc(var(--tabbar-h)+0.5rem)] z-10 lg:bottom-[calc(var(--tabbar-h)+1rem)]" : ""}`}
       >
         <div aria-live="polite" className="rounded-tile bg-surface empty:hidden">
           {photoMsg && <Alert tone="warning" title={photoMsg} />}

@@ -242,9 +242,10 @@ export function RoundForm({
         ))}
       </ul>
       {/* Audit applis AP2-06 (v0.741) : les messages collés en bas reposent sur un fond plein ; le texte des cartes ne passe
-          plus au travers (les fonds teintés d'Alert sont transparents à 92 %). */}
+          plus au travers (les fonds teintés d'Alert sont transparents à 92 %).
+          Tour 17 : téléphone couché ou clavier ouvert, la barre reste au bout de la liste ; collée, elle cachait les champs. */}
       <div
-        className="sticky bottom-[calc(var(--tabbar-h)+0.5rem)] z-10 space-y-2 lg:bottom-[calc(var(--tabbar-h)+1rem)]"
+        className="sticky [@media(max-height:520px)]:static bottom-[calc(var(--tabbar-h)+0.5rem)] z-10 space-y-2 lg:bottom-[calc(var(--tabbar-h)+1rem)]"
         data-round-sticky
       >
         <div aria-live="polite" className="rounded-tile bg-surface empty:hidden">
