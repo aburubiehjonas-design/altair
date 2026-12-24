@@ -14,7 +14,9 @@ describe("Phrase d'explication d'une page (C03-160)", () => {
   });
   it("la règle de style générale ne recoupe pas le texte une fois déplié", () => {
     const css = readFileSync("src/app/globals.css", "utf8");
-    expect(css).toMatch(/\[data-page-desc\]:not\(\[data-ouvert\]\) \{ display: -webkit-box/);
+    expect(css).toContain(
+      "[data-page-desc][data-ouvert] { display: block; -webkit-line-clamp: none; overflow: visible; }",
+    );
   });
   it("sans explication, rien de plus sous le titre", () => {
     expect(renderToStaticMarkup(createElement(PageHeader, { title: "Stock" }))).not.toContain("data-page-desc");
