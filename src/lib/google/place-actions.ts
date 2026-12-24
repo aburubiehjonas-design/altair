@@ -119,15 +119,19 @@ export async function updateBookingLink(
   return m;
 }
 
-/** Ce qu'il faut faire pour que la fiche mène à `ours` : rien, modifier un lien du restaurant, ou en créer un. */
+/** Ce qu'il faut faire pour que la fiche mène à `ours` : rien, modifier un lien du restaurant, en créer un, ou le réactiver chez Google. */
 export function planBookingLink(
   links: readonly BookingLink[],
   ours: string,
   knownName: string | null,
-): { kind: "ok"; link: BookingLink } | { kind: "update"; link: BookingLink } | { kind: "create" } {
+):
+  | { kind: "ok"; link: BookingLink }
+  | { kind: "update"; link: BookingLink }
+  | { kind: "locked"; link: BookingLink }
+  | { kind: "create" } {
   const same = links.find((l) => l.uri === ours);
   // Désactivé sur Google : « déjà posé » serait faux, il est remis en service.
-  if (same?.disabled && same.editable) return { kind: "update", link: same };
+  if (same?.disabled) return { kind: same.editable ? "update" : "locked", link: same };
   if (same) return same.preferred || !same.editable ? { kind: "ok", link: same } : { kind: "update", link: same };
   const mine = knownName ? links.find((l) => l.name === knownName && l.editable) : null;
   if (mine) return { kind: "update", link: mine };

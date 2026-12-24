@@ -6,6 +6,7 @@ import { useActionState, useEffect, useRef, useState } from "react";
 import {
   addQuoteAction,
   attachInvoiceAction,
+  correctIssueAction,
   decideQuoteAction,
   detachInvoiceAction,
   recordInterventionAction,
@@ -17,6 +18,7 @@ import { Alert, Button, Input, Label, Select } from "@/components/ui/primitives"
 import type { FormState } from "@/components/ui/action-form";
 import { shrinkPhoto } from "@/lib/web/shrink-photo";
 import { useKeptSubmit } from "@/components/ui/kept-submit";
+import { OpenedSince } from "@/components/ui/opened-since";
 
 const idle: FormState = { status: "idle", message: null };
 const big = "h-12 text-base";
@@ -60,8 +62,9 @@ export function IssueForm({
     if (photo) fd.set("photo", photo, "panne.jpg");
     dispatch(fd);
   };
+  const onSubmit = useKeptSubmit(s, submit);
   return (
-    <form action={submit} className="space-y-4">
+    <form action={submit} onSubmit={onSubmit} className="space-y-4">
       <input type="hidden" name="equipmentId" value={eq} />
       <input type="hidden" name="severity" value={sev} />
       <fieldset className="min-w-0">
@@ -182,6 +185,89 @@ export function IssueForm({
   );
 }
 
+/** Mauvais équipement, gravité ou texte : le signalement se corrige sans marquer la panne « réparée ». */
+export function CorrectIssueForm({
+  issue,
+  equipment,
+  severities,
+}: {
+  issue: { id: string; equipmentId: string; title: string; description: string | null; severity: string };
+  /** Vide : la panne a déjà un devis, une facture ou une intervention, son équipement ne change plus. */
+  equipment: { id: string; name: string }[];
+  severities: readonly Opt[];
+}) {
+  const [s, action, pending] = useActionState(sansCoupure(correctIssueAction), idle);
+  const [open, setOpen] = useState(false);
+  const actionSubmit = useKeptSubmit(s, action);
+  if (!open)
+    return (
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        className="min-h-11 text-xs font-medium text-muted hover:text-fg lg:min-h-8"
+      >
+        Corriger le signalement
+      </button>
+    );
+  return (
+    <form action={action} onSubmit={actionSubmit} className="space-y-3" data-correct-issue>
+      <OpenedSince />
+      <input type="hidden" name="id" value={issue.id} />
+      {equipment.length > 1 ? (
+        <div>
+          <Label htmlFor="ci-e">Équipement</Label>
+          {/* `key` : après l'enregistrement, la liste repart de la nouvelle valeur (sinon un second envoi remettait l'ancienne). */}
+          <Select key={issue.equipmentId} id="ci-e" name="equipmentId" defaultValue={issue.equipmentId}>
+            {equipment.map((e) => (
+              <option key={e.id} value={e.id}>
+                {e.name}
+              </option>
+            ))}
+          </Select>
+        </div>
+      ) : (
+        <input type="hidden" name="equipmentId" value={issue.equipmentId} />
+      )}
+      <div>
+        <Label htmlFor="ci-s">Gravité</Label>
+        <Select key={issue.severity} id="ci-s" name="severity" defaultValue={issue.severity}>
+          {severities.map((x) => (
+            <option key={x.code} value={x.code}>
+              {x.label}
+            </option>
+          ))}
+        </Select>
+      </div>
+      <div>
+        <Label htmlFor="ci-t" required>
+          Ce qui ne va pas
+        </Label>
+        <Input id="ci-t" name="title" required minLength={3} maxLength={160} defaultValue={issue.title} />
+      </div>
+      <div>
+        <Label htmlFor="ci-d">Détails</Label>
+        <textarea
+          id="ci-d"
+          name="description"
+          maxLength={2000}
+          rows={3}
+          defaultValue={issue.description ?? ""}
+          className="w-full rounded-btn border border-border px-3 py-2 text-base text-fg shadow-xs"
+        />
+      </div>
+      <div className="flex flex-wrap gap-2">
+        <Button type="submit" disabled={pending}>
+          Enregistrer la correction
+        </Button>
+        <Button type="button" variant="ghost" onClick={() => setOpen(false)}>
+          Fermer
+        </Button>
+      </div>
+      <Msg s={s} />
+    </form>
+  );
+}
+
 export function IssueStatusForm({ id, status }: { id: string; status: string }) {
   const [s, action, pending] = useActionState(sansCoupure(setIssueStatusAction), idle);
   const actionSubmit = useKeptSubmit(s, action);
@@ -213,7 +299,7 @@ export function IssueStatusForm({ id, status }: { id: string; status: string }) 
           <input type="hidden" name="id" value={id} />
           <input type="hidden" name="status" value="ouvert" />
           <button type="submit" disabled={pending} className="min-h-11 text-xs text-muted hover:text-danger lg:min-h-8">
-            Réouvrir la panne
+            Rouvrir la panne
           </button>
         </form>
       )}
@@ -392,12 +478,13 @@ export function QuoteForm({
   defaultRepairer?: string | null;
 }) {
   const [s, action, pending] = useActionState(sansCoupure(addQuoteAction), idle);
+  const actionSubmit = useKeptSubmit(s, action);
   const ref = useRef<HTMLFormElement>(null);
   useEffect(() => {
     if (s.status === "success") ref.current?.reset();
   }, [s]);
   return (
-    <form ref={ref} action={action} className="space-y-3" data-quote-form>
+    <form ref={ref} action={action} onSubmit={actionSubmit} className="space-y-3" data-quote-form>
       <input type="hidden" name="issueId" value={issueId} />
       <div>
         <Label htmlFor="qf-doc">Devis (PDF ou photo)</Label>
@@ -449,12 +536,13 @@ export function QuoteForm({
 /** Valider ou refuser un devis (direction). */
 export function DecideQuoteForm({ id }: { id: string }) {
   const [s, action, pending] = useActionState(sansCoupure(decideQuoteAction), idle);
+  const actionSubmit = useKeptSubmit(s, action);
   const [refusing, setRefusing] = useState(false);
   return (
     <div className="space-y-2" data-decide-quote>
       {!refusing ? (
         <div className="flex flex-wrap gap-2">
-          <form action={action}>
+          <form action={action} onSubmit={actionSubmit}>
             <input type="hidden" name="id" value={id} />
             <input type="hidden" name="decision" value="valide" />
             <Button type="submit" disabled={pending}>
@@ -466,7 +554,7 @@ export function DecideQuoteForm({ id }: { id: string }) {
           </Button>
         </div>
       ) : (
-        <form action={action} className="space-y-2">
+        <form action={action} onSubmit={actionSubmit} className="space-y-2">
           <input type="hidden" name="id" value={id} />
           <input type="hidden" name="decision" value="refuse" />
           <Label htmlFor={`dq-${id}`} required>
@@ -498,6 +586,7 @@ export function DecideQuoteForm({ id }: { id: string }) {
 /** Devis validé par erreur, réparateur qui renonce, ou aucune facture à attendre (direction). */
 export function ReleaseQuoteForm({ id, repaired }: { id: string; repaired: boolean }) {
   const [s, action, pending] = useActionState(sansCoupure(releaseQuoteAction), idle);
+  const actionSubmit = useKeptSubmit(s, action);
   const [open, setOpen] = useState(false);
   if (!open)
     return (
@@ -510,7 +599,7 @@ export function ReleaseQuoteForm({ id, repaired }: { id: string; repaired: boole
       </button>
     );
   return (
-    <form action={action} className="mt-2 space-y-2" data-release-quote>
+    <form action={action} onSubmit={actionSubmit} className="mt-2 space-y-2" data-release-quote>
       <input type="hidden" name="id" value={id} />
       <Label htmlFor={`rq-${id}`} required>
         Pourquoi ?
@@ -572,12 +661,13 @@ export function InvoiceForm({
   withKind?: boolean;
 }) {
   const [s, action, pending] = useActionState(sansCoupure(attachInvoiceAction), idle);
+  const actionSubmit = useKeptSubmit(s, action);
   const ref = useRef<HTMLFormElement>(null);
   useEffect(() => {
     if (s.status === "success") ref.current?.reset();
   }, [s]);
   return (
-    <form ref={ref} action={action} className="space-y-3" data-invoice-form>
+    <form ref={ref} action={action} onSubmit={actionSubmit} className="space-y-3" data-invoice-form>
       {issueId && <input type="hidden" name="issueId" value={issueId} />}
       {equipmentId && <input type="hidden" name="equipmentId" value={equipmentId} />}
       <div>
@@ -636,6 +726,7 @@ export function InvoiceForm({
 
 export function DetachInvoiceForm({ id }: { id: string }) {
   const [s, action, pending] = useActionState(sansCoupure(detachInvoiceAction), idle);
+  const actionSubmit = useKeptSubmit(s, action);
   const [open, setOpen] = useState(false);
   if (!open)
     return (
@@ -648,7 +739,7 @@ export function DetachInvoiceForm({ id }: { id: string }) {
       </button>
     );
   return (
-    <form action={action} className="flex flex-wrap items-end gap-2">
+    <form action={action} onSubmit={actionSubmit} className="flex flex-wrap items-end gap-2">
       <input type="hidden" name="id" value={id} />
       <div className="min-w-0 flex-1">
         <Label htmlFor={`di-${id}`} required>

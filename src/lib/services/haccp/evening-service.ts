@@ -24,3 +24,26 @@ export async function eveningServiceOn(
     .limit(1);
   return !!row;
 }
+
+/** Les jours de la période (bornes comprises) qui ont eu un service du soir, même règle. */
+export async function eveningServiceDays(
+  dbx: DB,
+  organizationId: string,
+  establishmentId: string,
+  from: string,
+  to: string,
+): Promise<Set<string>> {
+  const SH = schema.shifts;
+  const rows = await dbx
+    .selectDistinct({ day: sql<string>`${SH.date}::text` })
+    .from(SH)
+    .where(
+      and(
+        eq(SH.organizationId, organizationId),
+        eq(SH.establishmentId, establishmentId),
+        sql`${SH.date} BETWEEN ${from}::date AND ${to}::date`,
+        sql`(${SH.endTime} > '18:00' OR ${SH.endTime} < ${SH.startTime})`,
+      ),
+    );
+  return new Set(rows.map((r) => r.day));
+}

@@ -172,7 +172,7 @@ export default async function PreBilanPage({
                   ? "Vos sociétés n'ont pas le même mois de clôture : année civile affichée, choisissez un établissement pour voir son exercice."
                   : data.fiscalEnd.known
                     ? `Exercice clos fin ${CLOSING[data.fiscalEnd.month - 1]} ${year}.`
-                    : "Exercice supposé civil (1er janvier – 31 décembre)."
+                    : "Exercice supposé civil (1er janvier – 31 décembre) : réglez le mois de clôture dans Réglages › Mes restaurants."
               } ${data.finished ? "Année complète." : `À date : du ${frDate(data.period.from)} au ${frDate(data.period.to)}, comparé à la même période de ${year - 1}.`}`}
             >
               Compte de résultat estimé {year}

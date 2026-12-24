@@ -103,9 +103,17 @@ function SheetForm({ e }: { e: Sheet["equipment"] }) {
 }
 
 /** Fiche d'un équipement (audit 360°, chantier 06, tour 3) : prochain entretien, dépanneur à appeler, pannes, interventions, factures. */
-export default async function EquipmentPage({ params }: { params: Promise<{ id: string }> }) {
+export default async function EquipmentPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
   const s = await requirePage("maintenance.view");
   const { id } = await params;
+  // « Noter » depuis l'accueil : le formulaire est déjà ouvert.
+  const noting = (await searchParams).noter === "1";
   const sheet = await equipmentSheet(s.ctx, id).catch((e) => {
     if (e instanceof MaintenanceError || e instanceof PermissionDeniedError) notFound();
     throw e;
@@ -205,7 +213,7 @@ export default async function EquipmentPage({ params }: { params: Promise<{ id: 
             )}
           </Card>
 
-          <Card className="min-w-0">
+          <Card id="interventions" className="min-w-0 scroll-mt-24">
             <CardTitle>Interventions</CardTitle>
             {sheet.interventions.length ? (
               <InterventionList rows={sheet.interventions} costs={costs} manage={manage} />
@@ -213,7 +221,7 @@ export default async function EquipmentPage({ params }: { params: Promise<{ id: 
               <p className="text-sm text-muted">Aucune intervention enregistrée.</p>
             )}
             {manage && (
-              <details className="mt-2">
+              <details className="mt-2" open={noting}>
                 <summary className={opener}>Noter un entretien ou une réparation</summary>
                 <InterventionForm
                   equipment={[{ id: e.id, name: e.name, kind: e.kind }]}

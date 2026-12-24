@@ -112,7 +112,6 @@ describe("comptes à relier", () => {
       banque: "waiting",
       google: "waiting",
       email: "ready",
-      boite_mail: "waiting",
       reseaux: "waiting",
       reservations: "waiting",
     });
