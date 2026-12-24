@@ -32,7 +32,7 @@ export const PMS_STATUS_LABEL: Record<PmsStatus, string> = {
 export type PmsBlock =
   | { kind: "text"; text: string }
   /** Texte type proposé par ALTAIR, à relire et adopter par le responsable. */
-  | { kind: "verify"; text: string }
+  | { kind: "verify"; text: string; href?: string; action?: string }
   /** Donnée absente : ce qui manque et où le régler. */
   | { kind: "missing"; text: string; href: string; action: string }
   /** Vie courante à traiter (action corrective ouverte) : le plan lui-même est complet. */
@@ -100,6 +100,8 @@ export type PmsInput = {
     items: { name: string; days: number | null }[];
   };
   suppliers: { name: string; siret: string | null; family: string | null }[];
+  /** Fournisseurs écrits à la main sur les contrôles à réception des 12 derniers mois, sans fiche (C01-179). */
+  receptionSuppliers?: string[];
   pest: { provider: string; certibiocide: string | null; visitsPerYear: number | null; endsOn: string | null } | null;
   lab: { provider: string; visitsPerYear: number | null; endsOn: string | null } | null;
   /** Enregistrements des 30 derniers jours (annulés exclus). */
@@ -111,6 +113,8 @@ export type PmsInput = {
 };
 
 const fr = (iso: string) => iso.slice(0, 10).split("-").reverse().join("/");
+/** Titre du tableau des fournisseurs notés à la réception : il suit les livraisons, hors empreinte du plan. */
+export const PMS_RECEPTION_SUPPLIERS = "Fournisseur noté à la réception";
 const yesNo = (v: boolean | null | undefined) => (v === null || v === undefined ? null : v);
 const plural = (n: number, one: string, many = `${one}s`) => `${n.toLocaleString("fr-FR")} ${n > 1 ? many : one}`;
 const freqLabel = (c: string) => CLEANING_FREQUENCIES.find((f) => f.code === c)?.label ?? c;
@@ -363,14 +367,19 @@ export function buildPms(input: PmsInput): {
   // 2.5 Eau et déchets
   {
     const b: PmsBlock[] = [];
+    const other = p?.waterSource === "autre";
     const w = waterSourceLabel(p?.waterSource);
-    if (!w)
+    // « Autre (préciser) » sans précision ne dit rien au contrôleur (C01-180).
+    if (!w || (other && !p?.waterNote))
       b.push({
         kind: "missing",
-        text: "Origine de l'eau utilisée non renseignée.",
+        text: other
+          ? "Origine de l'eau : « Autre » choisi, sans dire laquelle."
+          : "Origine de l'eau utilisée non renseignée.",
         href: "/haccp/pms#reglages",
         action: "Indiquer l'origine de l'eau",
       });
+    else if (other) b.push({ kind: "text", text: `Eau : ${p!.waterNote}.` });
     else b.push({ kind: "text", text: `Eau : ${w}${p?.waterNote ? ` (${p.waterNote})` : ""}.` });
     if (p?.waterSource && p.waterSource !== "reseau_public")
       b.push({
@@ -395,19 +404,21 @@ export function buildPms(input: PmsInput): {
   // 2.6 Approvisionnement et réception
   {
     const b: PmsBlock[] = [];
-    if (!input.suppliers.length)
+    const noted = input.receptionSuppliers ?? [];
+    if (!input.suppliers.length && !noted.length)
       b.push({
         kind: "missing",
-        text: "Aucun fournisseur enregistré (ils s'ajoutent dans Fournisseurs ou lors d'une réception).",
-        href: "/fournisseurs",
-        action: "Ajouter les fournisseurs",
+        text: "Aucun fournisseur enregistré : il s'ajoute au premier contrôle à réception.",
+        href: "/haccp/receptions",
+        action: "Noter une réception",
       });
-    else
+    if (input.suppliers.length)
       b.push({
         kind: "table",
         columns: ["Fournisseur", "Famille", "SIRET"],
         rows: input.suppliers.map((s) => [s.name, s.family ?? "-", s.siret ?? "Donnée manquante"]),
       });
+    if (noted.length) b.push({ kind: "table", columns: [PMS_RECEPTION_SUPPLIERS], rows: noted.map((n) => [n]) });
     b.push({
       kind: "text",
       text: `Contrôle à réception, pour chaque livraison : bon de livraison, état des emballages, température des produits frais (${receptionMax("frais_global")} au plus ; viande hachée ${receptionMax("viande_hachee")} au plus, arrêté du 21 décembre 2009) et des surgelés (${receptionMax("surgele")} au plus). Un produit non conforme est refusé ou isolé, et le fournisseur prévenu.`,
@@ -509,6 +520,14 @@ export function buildPms(input: PmsInput): {
       columns: ["Étape", "Danger", "Mesure de maîtrise", "Limite", "Surveillance (ALTAIR)", "Action corrective"],
       rows,
     });
+    // HX-06 : diagramme de fabrication par famille de production et classement de chaque étape (arbre de décision).
+    const fam = resolveFamilies(
+      input.method?.families ?? null,
+      deduceFamilies({
+        equipmentKinds: input.equipment.map((x) => x.kind),
+        coolingMethods: input.coolingMethods.length,
+      }),
+    );
     if (input.coolingMethods.length)
       b.push({
         kind: "table",
@@ -520,21 +539,21 @@ export function buildPms(input: PmsInput): {
           m.maxQuantityKg ? `${m.maxQuantityKg.replace(".", ",")} kg` : "-",
         ]),
       });
-    else
+    else if (fam.codes.includes("liaison_froide"))
       b.push({
         kind: "missing",
         text: "Aucune méthode de refroidissement rapide réglée (cellule, bain glacé).",
         href: "/haccp/refroidissement",
         action: "Régler une méthode",
       });
-    // HX-06 : diagramme de fabrication par famille de production et classement de chaque étape (arbre de décision).
-    const fam = resolveFamilies(
-      input.method?.families ?? null,
-      deduceFamilies({
-        equipmentKinds: input.equipment.map((x) => x.kind),
-        coolingMethods: input.coolingMethods.length,
-      }),
-    );
+    // Rien n'est cuit à l'avance puis refroidi : le plan ne peut pas exiger une méthode (C01-179).
+    else
+      b.push({
+        kind: "verify",
+        text: "Aucune méthode de refroidissement rapide réglée : à confirmer si rien n'est cuit à l'avance puis refroidi. Sinon, régler la méthode (cellule, bain glacé).",
+        href: "/haccp/refroidissement",
+        action: "Régler une méthode",
+      });
     b.push({
       kind: "text",
       text: `Familles de production${fam.deduced ? " (déduites des réglages)" : ""} et points critiques. Dangers : B biologique, C chimique, P physique, A allergène. Arbre de décision : Q1 ${CCP_QUESTIONS[0]} Q2 ${CCP_QUESTIONS[1]} Q3 ${CCP_QUESTIONS[2]} Q4 ${CCP_QUESTIONS[3]} Q1 non ou Q3 non : BPH ; Q2 oui ou Q4 non : CCP ; Q4 oui : PRPo.`,
@@ -582,17 +601,12 @@ export function buildPms(input: PmsInput): {
         columns: ["Préparation", "Conservation après fabrication", "Conditions"],
         rows: withDays.map((r) => [r.name, `J+${r.days}`, r.storageNote ?? "-"]),
       });
-    if (!input.shelfLife.recipes.length)
+    // Une durée laissée vide est demandée à chaque étiquette (écran « Durées de conservation ») : elle ne bloque pas le
+    // plan. Aucun nombre dans la phrase, sinon chaque nouvelle fiche ferait revalider (C01-179).
+    if (!withDays.length || missingDays)
       b.push({
-        kind: "missing",
-        text: "Aucune fiche technique : les durées de conservation des préparations ne peuvent pas être listées.",
-        href: "/haccp/etiquettes/conservation",
-        action: "Régler les durées",
-      });
-    else if (missingDays)
-      b.push({
-        kind: "missing",
-        text: `${plural(missingDays, "préparation")} sans durée de conservation.`,
+        kind: "verify",
+        text: `${withDays.length ? "Les autres préparations n'ont pas de durée enregistrée" : "Aucune durée de conservation enregistrée"} : l'équipe la décide et l'écrit sur chaque étiquette DLC.`,
         href: "/haccp/etiquettes/conservation",
         action: "Régler les durées",
       });

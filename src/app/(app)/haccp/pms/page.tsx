@@ -35,6 +35,15 @@ function BlockView({ b, ctx }: { b: PmsBlock; ctx: PermissionSubject }) {
             À valider
           </Badge>
           {b.text}
+          {b.href && b.action && (
+            <Link
+              href={b.href}
+              data-pms-fix
+              className="mt-2 flex min-h-11 w-fit items-center rounded-xl border border-accent/40 bg-surface px-4 text-sm font-semibold text-accent touch-manipulation hover:border-accent"
+            >
+              {b.action}
+            </Link>
+          )}
         </p>
       );
     case "missing":
