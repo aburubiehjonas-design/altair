@@ -1,3 +1,4 @@
+import { findDuplicates } from "@/lib/pennylane/duplicates";
 import { allFor } from "@/lib/db/concurrency";
 import { cache } from "react";
 import { pluriel } from "@/lib/format/pluriel";
@@ -538,6 +539,18 @@ function prepareInputs(inp: OperatingInputs, ests: ReadonlySet<string>) {
     .filter((p) => !assetRecords.has(p.invoiceId.split(":")[1] ?? ""))
     .map((p) => ({ ...p, status: "real_unvalidated" as DataStatus, source: "pennylane" as const }));
   const allPurchases = [...purchases, ...pennyPurchases];
+  // Facture Pennylane reçue deux fois : Pennylane fait foi, rien n'est retiré, mais la charge comptée deux fois est dite
+  // (C19-119). Le montant de chaque part suit sa période.
+  const billed = [
+    ...penny.lines.map((l) => ({ id: l.recordId, from: l.periodStart, to: l.periodEnd, ht: l.amountHt })),
+    ...penny.purchases.map((p) => ({ id: p.invoiceId.split(":")[1] ?? "", from: p.date, to: p.date, ht: p.amountHt })),
+  ].filter((x) => !assetRecords.has(x.id) && !Money.of(x.ht).isNegative());
+  const billedIds = new Set(billed.map((x) => x.id));
+  const twice = findDuplicates(
+    inp.pennylane.invoices
+      .filter((x) => billedIds.has(x.id))
+      .map((x) => ({ ...x, supplier: x.thirdParty, paid: x.raw.payment_status === "fully_paid" })),
+  );
   const pi = inp.payrollInputs;
   return {
     assets,
@@ -550,6 +563,7 @@ function prepareInputs(inp: OperatingInputs, ests: ReadonlySet<string>) {
     assetNearTwins,
     allPurchases,
     pennyPurchases,
+    billedTwice: billed.filter((x) => twice.has(x.id)),
     expenses: inp.expenses.filter((e) => !e.establishmentId || ests.has(e.establishmentId)),
     sales: inp.sales.filter((s) => ests.has(s.establishmentId)),
     payroll: {
@@ -582,7 +596,7 @@ export function operatingResultFromInputs(
     inp,
     establishmentIds,
   );
-  const { assetNearTwins, allPurchases, pennyPurchases, sales } = prepared;
+  const { assetNearTwins, allPurchases, pennyPurchases, billedTwice, sales } = prepared;
   const touches = (a: string, b: string) => a <= period.to && b >= period.from;
   const pennyLines = penny.lines.filter((l) => touches(l.periodStart, l.periodEnd) && !assetRecords.has(l.recordId));
   // Les achats de marchandises Pennylane remplacent aussi une saisie du même poste sur les jours qu'ils couvrent.
@@ -654,6 +668,21 @@ export function operatingResultFromInputs(
       replaced.replaced.filter((e) => touches(e.periodStart, e.periodEnd)).length,
     ),
   ];
+  const doubled = billedTwice.filter((x) => touches(x.from, x.to));
+  if (doubled.length) {
+    const n = new Set(doubled.map((x) => x.id)).size;
+    extraWarnings.push(
+      `${pluriel(n, "facture Pennylane reçue deux fois", "factures Pennylane reçues deux fois")} (même fournisseur, même numéro, ${Money.sum(
+        doubled.map((x) => Money.of(x.ht).mul(prorataFactor({ from: x.from, to: x.to }, period))),
+      )
+        .round()
+        .toFixed()
+        .replace(
+          ".",
+          ",",
+        )} € HT) : la charge est comptée deux fois. Vérifiez dans Finance › Factures, puis supprimez le double dans Pennylane.`,
+    );
+  }
   const pennyCogs = pennyPurchases.filter((p) => p.date >= period.from && p.date <= period.to);
   if (pennyCogs.length)
     extraWarnings.push(
