@@ -41,7 +41,7 @@ describe("contrôle de la chaîne chaque nuit", () => {
     expect(none.left).toBeGreaterThanOrEqual(2);
     const next = await runAuditChainChecks(now, { hour: 3 });
     expect(none.platformOk).toBeNull();
-    expect(next).toMatchObject({ checked: none.left, left: 0, platformOk: true });
+    expect(next).toMatchObject({ checked: none.left, left: 0, failed: 0, platformOk: true, platform: "intact" });
   });
 
   it("les lignes non chaînées se cherchent par leur index, sans relire tout le journal", async () => {
@@ -59,7 +59,9 @@ describe("contrôle de la chaîne chaque nuit", () => {
       checked: 0,
       broken: 0,
       left: 0,
+      failed: 0,
       platformOk: null,
+      platform: null,
     });
     const r = await runAuditChainChecks(now, { hour: 3 });
     expect(r.broken).toBe(0);

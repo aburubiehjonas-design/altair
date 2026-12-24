@@ -10,9 +10,13 @@ const ALERT_ON_ATTENTION = new Set(["disque", "memoire", "garde_base", "taille_b
 export const INCIDENT_QUIET_HOURS = 24;
 export const INCIDENT_KEEP_DAYS = 365;
 
+/** Préfixe des tâches faites une seule fois par jour, relevées une par une (C12-028). */
+const QUOTIDIEN = "quotidien:";
+
 const bad = (s: string): s is "attention" | "panne" => s === "attention" || s === "panne";
 export const mustAlert = (c: Pick<Seen, "code" | "status">) =>
-  c.status === "panne" || (c.status === "attention" && ALERT_ON_ATTENTION.has(c.code));
+  c.status === "panne" ||
+  (c.status === "attention" && (ALERT_ON_ATTENTION.has(c.code) || c.code.startsWith(QUOTIDIEN)));
 
 /** Message d'erreur sans donnée d'un restaurant : une requête refusée cite ses valeurs, une adresse peut s'y trouver. */
 export const safeTaskError = (e: string) =>
@@ -30,6 +34,21 @@ export const tasksCheck = (failed: readonly { name: string; error: string }[]): 
     ? `En échec : ${failed.map((f) => `${f.name} (${safeTaskError(f.error)})`).join(" ; ")}`
     : "Toutes les tâches ont tourné.",
 });
+
+/**
+ * Tâche faite une seule fois par jour (journal, durées de conservation, taux légaux) : la passe suivante ne la refait pas, donc
+ * un échec ne se répéterait jamais et la cloche, qui attend deux échecs de suite, ne sonnerait pas. Ici elle sonne tout de
+ * suite, et l'incident reste ouvert jusqu'à la prochaine fois où la tâche a vraiment tourné sans erreur.
+ */
+export const dailyChecks = (failed: readonly { name: string; error: string }[], done: readonly string[]): Seen[] => [
+  ...failed.map((f) => ({
+    code: `${QUOTIDIEN}${f.name}`,
+    label: `Tâche du jour : ${f.name}`,
+    status: "attention",
+    detail: safeTaskError(f.error),
+  })),
+  ...done.map((name) => ({ code: `${QUOTIDIEN}${name}`, label: name, status: "ok", detail: "" })),
+];
 
 /**
  * Compare les contrôles aux incidents en cours. Un contrôle « non mesuré » ne change rien : on ne sait pas. L'incident garde

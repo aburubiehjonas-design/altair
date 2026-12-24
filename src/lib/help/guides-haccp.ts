@@ -539,8 +539,8 @@ export const HACCP_GUIDES: readonly HelpGuide[] = [
     title: "Suivre la formation hygiène de l'équipe",
     steps: [
       "Chaque salarié touche son nom, lit les règles d'hygiène et signe.",
-      "Ouvrez « Ajouter une attestation » pour ranger un certificat de formation.",
-      "Choisissez le salarié et la date, prenez la photo, puis enregistrez.",
+      "Un responsable range les certificats de formation dans « Ajouter une attestation ».",
+      "Il choisit le salarié et la date, prend la photo, puis enregistre.",
     ],
     tip: "La loi demande au moins une personne formée à l'hygiène par restaurant.",
     href: "/haccp/personnel",

@@ -232,7 +232,7 @@ export const CATEGORIES: readonly Category[] = [
     code: "maintenance",
     label: "Pannes et réparations",
     description:
-      "Panne signalée (une petite panne attend le matin), devis à valider, devis validé ou refusé, facture rattachée, panne réparée ou rouverte, entretien en retard.",
+      "Panne signalée (une petite panne attend le matin), devis à valider, devis validé ou refusé, facture rattachée, panne réparée ou rouverte, entretien à prévoir ou en retard.",
     kinds: [
       "panne_signalee",
       "petite_panne",

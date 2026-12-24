@@ -17,7 +17,7 @@ import { serviceDay, serviceHHMM } from "@/lib/haccp/service-time";
 import { writeAudit } from "@/lib/services/core/audit";
 import { openOnDay } from "@/lib/services/haccp/haccp-corrective";
 import { countsAsRound } from "@/lib/db/reading-rounds";
-import { dispatchNotification, membersWith } from "@/lib/services/core/notification-center";
+import { dispatchNotification, membersWith, settleNotifications } from "@/lib/services/core/notification-center";
 import { requireEstablishment } from "@/lib/services/core/scope";
 
 const S = schema.haccpDaySettings;
@@ -515,7 +515,16 @@ export async function runHaccpLateAlerts(
       const r = await computeNow(dbx, e.org, e.id, now, `?e=${e.id}`);
       if (!r.open) return;
       const due = tasksToAlert(r.tasks, r.nowHHMM, r.settings.alertAfterMinutes);
-      if (!due.length) return;
+      if (!due.length) {
+        // Tâches rattrapées : le rappel du jour n'est plus « non lu ». Celui d'un jour passé reste, rien ne l'a rattrapé.
+        if (!r.tasks.some((t) => t.state === "en_retard"))
+          await settleNotifications(dbx, e.org, {
+            kinds: ["haccp_en_retard"],
+            href: `/haccp?e=${e.id}`,
+            serviceDay: today,
+          });
+        return;
+      }
       const already = new Set(
         (
           await dbx

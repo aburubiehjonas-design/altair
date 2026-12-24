@@ -6,11 +6,11 @@ import Link from "next/link";
 import { CheckCircle2, FileSpreadsheet, Upload, X } from "lucide-react";
 import { importCatalogueAction, previewCatalogueAction, type CatalogueState } from "../actions";
 import { Alert, Badge, Button } from "@/components/ui/primitives";
+import { formatUnitPrice } from "@/lib/finance/format";
 import { cn } from "@/components/ui/cn";
 import { envoiSansCoupure, MESSAGE_COUPURE } from "@/lib/web/coupure-reseau";
 
-const eur = (v: string | null) =>
-  v === null || /^0+(\.0+)?$/.test(v) ? "—" : `${v.replace(/\.00$/, "").replace(".", ",")} €`;
+const eur = (v: string | null) => (v === null || /^0+(\.0+)?$/.test(v) ? "—" : formatUnitPrice(v));
 
 /**
  * Import des fournisseurs et de leurs articles (v0.216) : déposer jusqu'à cinq fichiers (export des fournisseurs, des articles, planning fournisseurs v0.225,
