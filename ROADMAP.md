@@ -1,6 +1,6 @@
 # Feuille de route
 
-**24/12/2026 (v0.968)** : Achats (audit 360°, tour 4) : dates impossibles refusées (inventaire, facture, réception), gros imports d'inventaire sans ralentir le site, franco en litres gardé.
+**24/12/2026 (v0.986)** : Achats (audit 360°, tour 4) : dates impossibles refusées (inventaire, facture, réception), gros imports d'inventaire sans ralentir le site, franco en litres gardé.
 **24/12/2026 (v0.955)** : Achats (audit 360°, tours 2 et 3) : tableaux lisibles au téléphone sans glisser, historique des prix par 30 avec recherche, comparatif entier sur tablette ; commandes groupées, transferts, pertes et brouillons sans erreur de quantité ni de référence.
 **24/12/2026 (v0.962)** : AltairPDF, contre-audit de l'éditeur : champs sur plusieurs lignes lisibles, image retirée effacée même quand les pages la partagent, lecture juste au téléphone.
 
