@@ -6,14 +6,32 @@
  */
 import type { Raster } from "./page-raster";
 import { numeric, toRows, type Grid, type GridRow, type PlacedWord, type Row } from "./rows";
+import type { Panel } from "./drawings";
 import { ruledTables, type Rules } from "./ruled";
 import { columnOf, columnsOf, rowGroups } from "./tables";
 import type { Align, Item, Para, Picture, Run, Table, TableCell } from "./docx";
 
 export type Style = Omit<Run, "text">;
 export type StyledZone = { x0: number; y0: number; x1: number; y1: number; style: Style };
-export type PlacedImage = { x: number; y: number; w: number; h: number; bytes: Uint8Array; ext: Picture["ext"] };
-export type WordPage = { w: number; h: number; blocks: PlacedWord[][][]; zones: StyledZone[]; images: PlacedImage[] };
+export type PlacedImage = {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  bytes: Uint8Array;
+  ext: Picture["ext"];
+  alt?: string;
+};
+export type WordPage = {
+  w: number;
+  h: number;
+  blocks: PlacedWord[][][];
+  zones: StyledZone[];
+  images: PlacedImage[];
+  panels?: Panel[];
+  /** Page lue par OCR. */
+  scan?: boolean;
+};
 
 const attr = (s: string, k: string) => Number(new RegExp(`\\b${k}="(-?[\\d.]+)"`).exec(s)?.[1] ?? NaN);
 const plain = (s: string) =>
@@ -139,7 +157,12 @@ const sameStyle = (a: Style, b: Style) =>
   a.link === b.link;
 
 /** Couleur dominante d'une zone de la page, null si elle est blanche ou presque. */
-function shadeOf(page: Raster | undefined, scale: number, b: { x0: number; y0: number; x1: number; y1: number }) {
+function shadeOf(
+  page: Raster | undefined,
+  scale: number,
+  b: { x0: number; y0: number; x1: number; y1: number },
+  scan = false,
+) {
   if (!page || page.per !== 3) return null;
   const count = new Map<number, number>();
   const [x0, x1] = [Math.max(0, Math.ceil(b.x0 * scale)), Math.min(page.width - 1, Math.floor(b.x1 * scale))];
@@ -148,13 +171,24 @@ function shadeOf(page: Raster | undefined, scale: number, b: { x0: number; y0: n
   for (let y = y0; y <= y1; y++)
     for (let x = x0; x <= x1; x += 2) {
       const i = (y * page.width + x) * 3;
-      const c = (page.data[i]! << 16) | (page.data[i + 1]! << 8) | page.data[i + 2]!;
+      let c = (page.data[i]! << 16) | (page.data[i + 1]! << 8) | page.data[i + 2]!;
+      // Le papier d'un scan n'est jamais uni : teintes regroupées seize par seize.
+      if (scan) c = (c & 0xf0f0f0) | 0x080808;
       count.set(c, (count.get(c) ?? 0) + 1);
       total++;
     }
   const [color, n] = [...count].sort((a, b) => b[1] - a[1])[0] ?? [0xffffff, 0];
   const light = Math.min(color >> 16, (color >> 8) & 255, color & 255);
-  return n > total * 0.4 && light < 250 ? color.toString(16).padStart(6, "0") : null;
+  return n > total * 0.4 && light < (scan ? 200 : 250) ? color.toString(16).padStart(6, "0") : null;
+}
+
+/** Fond foncé sous un texte : la moitié la plus claire de la zone reste sombre. Règle pure. */
+export function isDark(page: Raster, scale: number, b: { x0: number; y0: number; x1: number; y1: number }): boolean {
+  const seen: number[] = [];
+  for (let y = Math.max(0, Math.round(b.y0 * scale)); y < Math.min(page.height, b.y1 * scale); y++)
+    for (let x = Math.max(0, Math.round(b.x0 * scale)); x < Math.min(page.width, b.x1 * scale); x += 2)
+      seen.push(page.data[(y * page.width + x) * page.per + (page.per === 3 ? 1 : 0)]!);
+  return seen.length > 0 && median(seen) < 110;
 }
 
 /** Couleur du papier d'une page rendue en petit ; null si elle est blanche ou sans couleur dominante. Règle pure. */
@@ -192,7 +226,7 @@ export function pageItems(
   const styles = new Map(words.map((w) => [w, styleAt(w)]));
   const usual = median(words.map((w) => styles.get(w)!.size));
   const shade = (b: { x0: number; y0: number; x1: number; y1: number }) => {
-    const color = shadeOf(raster?.image, raster?.scale ?? 1, b);
+    const color = shadeOf(raster?.image, raster?.scale ?? 1, b, page.scan);
     return color === raster?.paper ? null : color;
   };
 
@@ -320,7 +354,12 @@ export function pageItems(
       // 1,5 point : la marge intérieure des cases.
       const left = align === "left" ? Math.max(0, box.x0 - from - 1.5) : 0;
       const right = align === "right" ? Math.max(0, to - box.x1 - 1.5) : 0;
-      return { ...p, align, first: 0, before, left, right };
+      // Une ligne seule le reste : un rien de largeur en plus évite « 1 » puis « 234,50 » en dessous.
+      const spare =
+        lines.length === 1
+          ? { left: align === "right" ? -4 : left, right: align === "left" ? -4 : right }
+          : { left, right };
+      return { ...p, align, first: 0, before, ...spare };
     });
   };
   const tableOf = (g: Grid, borders: boolean): Table => {
@@ -362,13 +401,13 @@ export function pageItems(
   };
 
   type Placed = { y0: number; y1: number; x0: number; x1: number; item: Item };
-  const grids = [...(rules ? ruledTables(words, rules) : []).map((g) => ({ g, borders: true }))];
+  const grids = (rules ? ruledTables(words, rules) : []).map((g) => ({ g: narrow(g), borders: true }));
   const taken = new Set(grids.flatMap(({ g }) => [...g.words]));
   grids.push(
     ...looseTables(
       words.filter((w) => !taken.has(w)),
       page.w - margin.right,
-    ).map((g) => ({ g, borders: false })),
+    ).map((g) => ({ g: narrow(g), borders: false })),
   );
   for (const { g } of grids) for (const w of g.words) taken.add(w);
 
@@ -406,6 +445,7 @@ export function pageItems(
     const item: Picture = {
       kind: "image",
       bytes: m.bytes,
+      alt: m.alt,
       ext: m.ext,
       w: m.w * fit,
       h: m.h * fit,
@@ -463,6 +503,58 @@ export function pageItems(
     };
     insert({ x0: start, x1: end, y0: top, y1, item: table });
   }
+  for (const f of page.panels ?? []) {
+    const held = placed.filter((o) => cx(o) > f.x0 && cx(o) < f.x1 && cy(o) > f.y0 && cy(o) < f.y1);
+    const lone = held.every((o, i) => o.item.kind !== "table" && (!i || o.y0 > held[i - 1]!.y1 - 3));
+    const only = held.length === 1 ? held[0]!.item : null;
+    if (only?.kind === "table" && !only.borders && only.rows.length === 1 && f.shade) {
+      // Logo et titre côte à côte sur un bandeau.
+      const [row, top] = [only.rows[0]!, held[0]!.y0 - f.y0];
+      row.height = f.y1 - f.y0;
+      row.cells = row.cells.map((c) => ({
+        ...c,
+        shade: f.shade,
+        content: c.content.map((x, i) => ({
+          ...x,
+          before: i ? x.before : x.before + top,
+          ...(x.kind === "para" ? { shade: null } : {}),
+        })),
+      }));
+      Object.assign(held[0]!, { y0: f.y0, y1: f.y1 });
+      continue;
+    }
+    // Le cadre de toute une page, ou d'un tableau, n'est pas un encadré.
+    if (!held.length || !lone || f.y1 - f.y0 > page.h * 0.6) continue;
+    let low = f.y0;
+    const content = held.map((o) => {
+      const item = o.item as Para | Picture;
+      const spare = item.kind === "para" ? Math.max(0, item.line - (o.y1 - o.y0)) / 2 : 0;
+      const before = Math.max(0, o.y0 - low - spare);
+      low = o.y1;
+      const [left, right] =
+        item.align === "center" ? [0, 0] : [Math.max(0, o.x0 - f.x0 - 1.5), Math.max(0, f.x1 - o.x1 - 1.5)];
+      if (item.kind === "image") return { ...item, before, left: item.align === "left" ? left : 0 };
+      const first = Math.min(0, item.first);
+      return {
+        ...item,
+        ...{ before, first, shade: null, left: left - first },
+        right: item.align === "both" || item.align === "right" ? right : 0,
+      };
+    });
+    const at = placed.indexOf(held[0]!);
+    for (const o of held) placed.splice(placed.indexOf(o), 1);
+    placed.splice(at, 0, {
+      ...f,
+      item: {
+        kind: "table",
+        left: Math.max(0, f.x0 - margin.left),
+        cols: [f.x1 - f.x0],
+        rows: [{ height: f.y1 - f.y0, cells: [{ span: 1, down: null, content, shade: f.shade }] }],
+        borders: f.framed,
+        before: 0,
+      },
+    });
+  }
   // L'espace d'origine entre deux éléments, sauf quand la lecture remonte (colonne suivante).
   let bottom = margin.top;
   for (const p of placed) {
@@ -472,6 +564,18 @@ export function pageItems(
     bottom = p.y1;
   }
   return placed.map((p) => p.item);
+}
+
+/** Word refuse d'ouvrir un tableau de plus de 63 colonnes : les dernières se partagent la même. */
+function narrow(g: Grid): Grid {
+  const last = 62;
+  if (g.xs.length <= last + 2) return g;
+  const rows = g.rows.map((r): GridRow => {
+    const kept = r.cells.filter((c) => c.col < last).map((c) => ({ ...c, span: Math.min(c.span, last - c.col) }));
+    const words = r.cells.filter((c) => c.col >= last).flatMap((c) => c.words);
+    return { ...r, cells: [...kept, { col: last, span: 1, start: true, words }] };
+  });
+  return { ...g, xs: [...g.xs.slice(0, last + 1), g.xs.at(-1)!], rows };
 }
 
 /** Suites de lignes à plusieurs cases d'un groupe : une ligne de prose les sépare, un intitulé court non. */

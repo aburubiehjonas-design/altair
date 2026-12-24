@@ -9,7 +9,7 @@
  * - Le brouillon reste modifiable ; publier fige un instantané numéroté (duerp_versions, ajout seul en base) : l'historique
  *   demandé au §15.4 est donc conservé tel qu'il a été publié.
  */
-import { and, asc, desc, eq, gt, isNull, lt, ne, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, isNull, lt, max, ne, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
@@ -40,6 +40,7 @@ const U = schema.duerpUnits,
   V = schema.duerpVersions;
 const isUuid = (v: string) => z.string().uuid().safeParse(v).success;
 const fr = (iso: string) => iso.split("-").reverse().join("/");
+const daysBetween = (from: string, to: string) => (Date.parse(to) - Date.parse(from)) / 86_400_000;
 
 const text = (max: number, label: string) => z.string().trim().max(max, `${label} : ${max} caractères au maximum`);
 const optText = (max: number, label: string) =>
@@ -165,9 +166,15 @@ export async function duerpChangedSince(
   return units.length + risks.length > 0;
 }
 
-/** Ce qu'il faut rappeler sur le DUERP (accueil, cloche) : actions dépassées et version de plus d'un an. L'appelant a vérifié les droits. */
+/** Un brouillon se finit en plusieurs fois : on ne le rappelle qu'après une semaine sans y toucher. */
+const DRAFT_QUIET_DAYS = 7;
+
+/**
+ * Ce qu'il faut rappeler sur le DUERP (accueil, cloche) : actions dépassées, version de plus d'un an, brouillon laissé sans
+ * publication (`draft` : jamais publié, ou changements oubliés). L'appelant a vérifié les droits.
+ */
 export async function duerpReminders(organizationId: string, establishmentId: string, today: string, dbx: DB) {
-  const [[last], open] = await Promise.all([
+  const [[last], open, [work]] = await Promise.all([
     dbx
       .select({ at: V.publishedAt })
       .from(V)
@@ -187,9 +194,18 @@ export async function duerpReminders(organizationId: string, establishmentId: st
         ),
       )
       .orderBy(asc(R.actionDue)),
+    // Lignes retirées comprises : retirer un risque est aussi un changement à publier.
+    dbx
+      .select({ kept: sql<number>`count(*) filter (where ${R.archivedAt} is null)::int`, touched: max(R.updatedAt) })
+      .from(R)
+      .where(and(eq(R.organizationId, organizationId), eq(R.establishmentId, establishmentId))),
   ]);
   const publishedOn = last ? todayParis(last.at) : null;
-  return { publishedOn, old: duerpState(publishedOn, false, today) === "a_relire", late: open };
+  const old = duerpState(publishedOn, false, today) === "a_relire";
+  const touched = work?.kept ? work.touched : null;
+  const left = !!touched && daysBetween(todayParis(touched), today) >= DRAFT_QUIET_DAYS;
+  const draft = !left ? null : !last ? ("jamais" as const) : touched > last.at && !old ? ("modifie" as const) : null;
+  return { publishedOn, old, late: open, draft };
 }
 
 /* ───────────── Écriture ───────────── */
@@ -386,6 +402,31 @@ export async function saveDuerpRisk(
     const [row] = await tx.insert(R).values(saisie).returning();
     await audit(tx, ctx, "duerp.risk_create", "duerp_risk", row!.id, null, v);
     return row!;
+  });
+}
+
+/** Action de prévention terminée, en un geste depuis la liste des actions : le reste du risque ne change pas. */
+export async function completeDuerpAction(ctx: AccessContext, id: string, dbx: DB = defaultDb) {
+  assertPermission(ctx, "compliance.manage");
+  return dbx.transaction(async (tx) => {
+    const r = await loadRisk(ctx, id, tx);
+    if (!r.plannedAction) throw new ComplianceError("Ce risque n'a pas d'action prévue.");
+    const [row] = await tx
+      .update(R)
+      .set({ actionStatus: "faite", updatedAt: new Date() })
+      .where(and(eq(R.id, r.id), eq(R.organizationId, ctx.organizationId), ne(R.actionStatus, "faite")))
+      .returning({ id: R.id });
+    // Déjà terminée (double appui, deux personnes) : rien à refaire ni à journaliser.
+    if (row)
+      await audit(
+        tx,
+        ctx,
+        "duerp.risk_update",
+        "duerp_risk",
+        r.id,
+        { actionStatus: r.actionStatus },
+        { actionStatus: "faite" },
+      );
   });
 }
 

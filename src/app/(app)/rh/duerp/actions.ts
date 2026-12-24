@@ -7,6 +7,7 @@ import { ComplianceError } from "@/lib/services/compliance/compliance";
 import {
   archiveDuerpRisk,
   archiveDuerpUnit,
+  completeDuerpAction,
   loadDuerpTemplate,
   publishDuerp,
   saveDuerpRisk,
@@ -112,6 +113,17 @@ export async function archiveRiskAction(_p: FormState, f: FormData): Promise<For
   try {
     await archiveDuerpRisk(s.ctx, str(f, "id"));
     return ok("Risque retiré du brouillon.");
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+export async function completeAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
+  const s = await requirePage("compliance.manage");
+  try {
+    await completeDuerpAction(s.ctx, str(f, "id"));
+    return ok("Action terminée. Publiez une nouvelle version pour la montrer en cas de contrôle.");
   } catch (e) {
     return fail(e);
   }

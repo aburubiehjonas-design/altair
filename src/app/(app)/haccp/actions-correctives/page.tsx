@@ -70,7 +70,7 @@ export default async function CorrectivePage({
         <EmptyState title="Aucun établissement accessible" />
       ) : (
         <div className="grid grid-cols-1 gap-6 xl:grid-cols-[1.6fr_1fr]">
-          <div className="space-y-4">
+          <div id="registre" className="scroll-mt-20 space-y-4">
             <div className="flex gap-2">
               {tab("ouvertes", counts.ouvertes ? `À traiter (${counts.ouvertes})` : "À traiter")}
               {tab("closes", counts.closes ? `Closes (${counts.closes})` : "Closes")}
@@ -239,7 +239,7 @@ export default async function CorrectivePage({
                   e: est.id,
                   ...(status === "closes" ? { vue: "closes" } : {}),
                   ...(n > 1 ? { p: String(n) } : {}),
-                })}`
+                })}#registre`
               }
             />
           </div>

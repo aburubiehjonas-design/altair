@@ -33,6 +33,8 @@ export type Picture = {
   kind: "image";
   bytes: Uint8Array;
   ext: "png" | "jpg";
+  /** Ce qui est écrit dans l'image : lu à voix haute, et retrouvé par la recherche. */
+  alt?: string;
   w: number;
   h: number;
   align: Align;
@@ -68,6 +70,9 @@ const NS =
 const HEAD = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n';
 const REL = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
 
+/** Word s'arrête à 22 pouces : une affiche est réduite à cette taille, textes compris. */
+const PAGE_MOST = 1584;
+
 /** Texte sûr en XML : les caractères de commande, interdits, sont retirés. */
 const esc = (s: string) =>
   s
@@ -76,14 +81,15 @@ const esc = (s: string) =>
     .replace(/</g, "&lt;")
     .replace(/>/g, "&gt;")
     .replace(/"/g, "&quot;");
-/** Points en vingtièmes de point, l'unité de Word. */
-const tw = (pt: number) => Math.round(pt * 20);
-const emu = (pt: number) => Math.round(pt * 12700);
 
 /** Seuls un site ou une adresse e-mail deviennent un lien : jamais un fichier ni un programme. */
 export const safeLink = (href: string | undefined) => (href && /^(https?:\/\/|mailto:)/i.test(href) ? href : undefined);
 
 export function docx(sections: Section[], title: string, paper: string | null = null): Uint8Array {
+  let k = 1;
+  /** Points en vingtièmes de point, l'unité de Word. */
+  const tw = (pt: number) => Math.round(pt * k * 20);
+  const emu = (pt: number) => Math.round(pt * k * 12700);
   const files: Zippable = {};
   const rels: string[] = [`<Relationship Id="rS" Type="${REL}/styles" Target="styles.xml"/>`];
   const links = new Map<string, string>();
@@ -106,7 +112,7 @@ export function docx(sections: Section[], title: string, paper: string | null = 
       r.bold ? "<w:b/>" : "",
       r.italic ? "<w:i/>" : "",
       `<w:color w:val="${r.color}"/>`,
-      `<w:sz w:val="${Math.max(2, Math.round(r.size * 2))}"/>`,
+      `<w:sz w:val="${Math.max(2, Math.round(r.size * k * 2))}"/>`,
     ].join("");
     const xml = `<w:r><w:rPr>${props}</w:rPr><w:t xml:space="preserve">${esc(r.text)}</w:t></w:r>`;
     const href = safeLink(r.link);
@@ -128,7 +134,7 @@ export function docx(sections: Section[], title: string, paper: string | null = 
     const id = `rI${/\d+/.exec(name)![0]}`;
     const n = ++drawings;
     const size = `cx="${emu(m.w)}" cy="${emu(m.h)}"`;
-    return `<w:p><w:pPr>${extra}<w:spacing w:before="${tw(m.before)}" w:after="0"/><w:ind w:left="${tw(m.left)}"/><w:jc w:val="${m.align}"/></w:pPr><w:r><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0"><wp:extent ${size}/><wp:docPr id="${n}" name="Image ${n}"/><a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic><pic:nvPicPr><pic:cNvPr id="${n}" name="${name}"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="${id}"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext ${size}/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p>`;
+    return `<w:p><w:pPr>${extra}<w:spacing w:before="${tw(m.before)}" w:after="0"/><w:ind w:left="${tw(m.left)}"/><w:jc w:val="${m.align}"/></w:pPr><w:r><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0"><wp:extent ${size}/><wp:docPr id="${n}" name="Image ${n}"${m.alt ? ` descr="${esc(m.alt)}"` : ""}/><a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic><pic:nvPicPr><pic:cNvPr id="${n}" name="${name}"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="${id}"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext ${size}/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p>`;
   };
   /** Paragraphe vide et minuscule : Word en demande un après un tableau, et avant lui pour changer de page. */
   const gap = (height: number, extra = "") =>
@@ -157,6 +163,7 @@ export function docx(sections: Section[], title: string, paper: string | null = 
   const body: string[] = [];
   sections.forEach((s, si) => {
     const { margin: m } = s;
+    k = Math.min(1, PAGE_MOST / Math.max(s.w, s.h));
     const props = `<w:sectPr><w:pgSz w:w="${tw(s.w)}" w:h="${tw(s.h)}"${s.w > s.h ? ' w:orient="landscape"' : ""}/><w:pgMar w:top="${tw(m.top)}" w:right="${tw(m.right)}" w:bottom="${tw(m.bottom)}" w:left="${tw(m.left)}" w:header="0" w:footer="0" w:gutter="0"/></w:sectPr>`;
     s.pages.forEach((items, pi) => {
       const fresh = pi ? "<w:pageBreakBefore/>" : "";

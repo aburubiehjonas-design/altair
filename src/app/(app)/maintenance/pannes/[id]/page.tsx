@@ -355,7 +355,7 @@ export default async function IssuePage({
                 )}
                 {canManage && (
                   <details className="rounded-xl border border-border bg-surface-2/60 p-4">
-                    <summary className="cursor-pointer text-sm font-semibold text-accent">
+                    <summary className="flex min-h-11 cursor-pointer items-center text-sm font-semibold text-accent lg:min-h-8">
                       Déposer ou saisir la facture
                     </summary>
                     <div className="mt-3">
