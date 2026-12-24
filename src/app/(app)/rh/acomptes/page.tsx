@@ -183,7 +183,7 @@ export default async function RhAdvancesPage({
                             action={markAdvancePaidAction}
                             hidden={{ id: d.id, undo: "1" }}
                             submit="Annuler le versement"
-                            confirm="Annuler le versement ?"
+                            confirm="Annuler le versement ? L'acompte reste accepté et redevient « à verser ». Sa date de versement est effacée."
                             buttonClass={`${btn} text-muted`}
                           />
                         </span>

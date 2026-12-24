@@ -158,7 +158,7 @@ export default async function PresencePage({
             action={copyPresenceAction}
             hidden={{ to: est.id }}
             submit="Copier dans cet établissement"
-            confirm={`Remplacer les informations cochées de ${est.name} ?`}
+            confirm={`Remplacer les informations cochées de ${est.name} ? Ce qui y était écrit est perdu. Rien ne change sur Google ni sur Facebook.`}
             buttonClass={`${btn} bg-accent text-white shadow-accent hover:bg-accent-strong`}
           >
             <div className="mb-3 max-w-sm">

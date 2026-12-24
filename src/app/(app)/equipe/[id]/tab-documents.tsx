@@ -236,7 +236,7 @@ export async function DocumentsTab({
                               hidden={{ id: x.id, employeeId: e.id }}
                               submit="Annuler"
                               pending="…"
-                              confirm="Annuler cette demande de signature ?"
+                              confirm="Annuler cette demande de signature ? Le lien envoyé au salarié ne fonctionnera plus. Vous pourrez refaire une demande."
                               className="space-y-1"
                               buttonClass={small}
                             />
@@ -291,7 +291,11 @@ export async function DocumentsTab({
                             action={deleteFileAction}
                             hidden={{ fileId: f.id, employeeId: e.id }}
                             submit="Supprimer"
-                            confirm="Supprimer ce fichier ?"
+                            confirm={
+                              sig
+                                ? "Supprimer ce document signé ? Il disparaît du dossier et ne peut pas être récupéré ici. Gardez d'abord une copie de l'exemplaire signé."
+                                : "Supprimer ce fichier ? Il disparaît du dossier et ne peut pas être récupéré. Téléchargez-le avant si vous en avez encore besoin."
+                            }
                             className="space-y-1"
                             buttonClass={small}
                           />
@@ -414,7 +418,7 @@ export async function DocumentsTab({
                           action={deleteFileAction}
                           hidden={{ fileId: f.id, employeeId: e.id }}
                           submit="Supprimer"
-                          confirm="Supprimer ce bulletin ?"
+                          confirm="Supprimer ce bulletin ? Il disparaît du dossier et ne peut pas être récupéré : le salarié ne pourra plus l'ouvrir dans ALTAIR."
                           className="space-y-1"
                           buttonClass={small}
                         />

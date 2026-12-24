@@ -227,7 +227,7 @@ export default async function SensorsPage({
                                   action={rotateSensorAction}
                                   hidden={{ id: x.id }}
                                   submit="Nouveau jeton"
-                                  confirm="L'ancien jeton cessera de fonctionner. Continuer ?"
+                                  confirm="Créer un nouveau jeton ? L'ancien cesse aussitôt de fonctionner : la sonde n'enverra plus de température tant que le nouveau n'y sera pas réglé."
                                   buttonClass="min-h-11 rounded-btn border border-border bg-surface px-3 text-sm font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2"
                                 />
                               )}
@@ -235,6 +235,11 @@ export default async function SensorsPage({
                                 action={archiveSensorAction}
                                 hidden={{ id: x.id, archived: x.archivedAt ? "0" : "1" }}
                                 submit={x.archivedAt ? "Réactiver" : "Archiver"}
+                                confirm={
+                                  x.archivedAt
+                                    ? undefined
+                                    : "Archiver cette sonde ? Ses températures ne seront plus enregistrées. Les relevés déjà faits sont gardés et vous pourrez la réactiver."
+                                }
                                 buttonClass="min-h-11 rounded-btn px-3 text-sm font-semibold text-muted hover:bg-surface-2 hover:text-fg"
                               />
                             </td>

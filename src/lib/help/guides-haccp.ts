@@ -473,7 +473,16 @@ export const HACCP_GUIDES: readonly HelpGuide[] = [
     href: "/haccp/sondes",
     open: "Sondes de température",
     needs: ["haccp.view", "haccp.manage"],
-    words: ["sonde", "capteur", "automatique", "alerte", "connectée"],
+    words: [
+      "nouveau jeton",
+      "jeton de la sonde",
+      "sonde en panne",
+      "sonde",
+      "capteur",
+      "automatique",
+      "alerte",
+      "connectée",
+    ],
     pages: ["/haccp/releves", "/haccp/thermometres"],
   },
   {
