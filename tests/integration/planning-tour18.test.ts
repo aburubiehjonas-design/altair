@@ -23,7 +23,7 @@ import {
   whoWorks,
 } from "@/lib/services/team/planning";
 import { autoPlanningProposal } from "@/lib/services/team/auto-planning";
-import { planningRealStrip } from "@/lib/services/team/planning-strip";
+import { planningMonthTotals, planningRealStrip } from "@/lib/services/team/planning-strip";
 import { addDays, mondayOf, shiftInstants } from "@/lib/team/planning";
 import { loadAccessContext } from "@/lib/services/core/access";
 import { myMonthHours } from "@/lib/services/team/my-counters";
@@ -237,6 +237,23 @@ describe("vue Réel, planning proposé et remplaçant", () => {
     const t = await shift(addDays(week, 1));
     await validateShift(A.ctx, t.id, {});
     expect((await real(week)).week.productivity).toBeNull();
+  });
+
+  it("objectifs au mois : les jours de fermeture ne vident pas le total réel (C02-092)", async () => {
+    const [e] = await db.select().from(schema.establishments).where(eq(schema.establishments.id, est));
+    const est2 = (await createEstablishment(A.ctx, { companyId: e!.companyId, name: "Tour 18 bis" })).id;
+    const s = await createShift(A.ctx, {
+      establishmentId: est2,
+      employeeId: zoe,
+      date: addDays(PAST, 3),
+      startTime: "18:00",
+      endTime: "23:00",
+    });
+    await validateShift(A.ctx, s.id, {});
+    const csv = `date;reference;categorie;montant_ttc;taux_tva;couverts;mode_paiement\n${s.date};M1;Cuisine;1100,00;10;40;CB`;
+    await importSalesFile(A.ctx, { establishmentId: est2, fileName: "m.csv", content: csv, today: todayParis() });
+    const t = await planningMonthTotals(A.ctx, est2, PAST, { mode: "reel", today: todayParis() });
+    expect(t.cell).toMatchObject({ budget: { value: "1000.00" }, plannedMinutes: 300, productivity: "200.00" });
   });
 
   it("le shift d'une personne absente ne couvre pas le besoin et ne fatigue pas un remplaçant (C02-093, C02-094)", async () => {
