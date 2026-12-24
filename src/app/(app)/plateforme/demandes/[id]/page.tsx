@@ -97,6 +97,7 @@ export default async function RequestPage({ params }: { params: Promise<{ id: st
             <ActionForm
               key={`${r.status}-${r.thread.length}`}
               action={answerRequestAction}
+              uneFois
               submit="Envoyer et prévenir"
               pending="Envoi…"
               hidden={{ id: r.id, seenStatus: r.status }}

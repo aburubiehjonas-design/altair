@@ -1,4 +1,5 @@
 import { Input } from "@/components/ui/primitives";
+import { HORS_SIGNATURE } from "@/lib/web/coupure-reseau";
 
 /** Champ du code à 6 chiffres de l'application d'authentification, redemandé avant un geste grave (audit admin AA-07). */
 export function AdminCodeField({ id, className }: { id: string; className?: string }) {
@@ -7,6 +8,7 @@ export function AdminCodeField({ id, className }: { id: string; className?: stri
       <label htmlFor={id} className="mb-1 block text-xs font-medium text-muted">
         Code de votre application d&apos;authentification
       </label>
+      <input type="hidden" name={HORS_SIGNATURE} value="code" />
       <Input
         id={id}
         name="code"

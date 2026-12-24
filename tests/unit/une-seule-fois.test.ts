@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CLE_ENVOI, sansCoupure, signatureSaisie } from "@/lib/web/coupure-reseau";
+import { CLE_ENVOI, HORS_SIGNATURE, sansCoupure, signatureSaisie } from "@/lib/web/coupure-reseau";
 
 // Le côté serveur est testé avec la base : tests/integration/envois-uniques.test.ts.
 // Chantier 5, tour 7 : trois envois rapprochés créaient trois contacts ; un renvoi après coupure, un doublon.
@@ -48,5 +48,16 @@ describe("une seule exécution par envoi", () => {
     expect(avec(1)).toBe(avec(2));
     // Une vraie photo compte toujours : deux photos différentes font deux envois.
     expect(avec(1, ["a"], "a.jpg")).not.toBe(avec(2, ["a"], "a.jpg"));
+  });
+
+  it("code à usage unique : retapé après une coupure, c'est toujours le même envoi (C14-043)", () => {
+    const avec = (code: string, nom = "x") => {
+      const f = saisie(nom);
+      f.set(HORS_SIGNATURE, "code");
+      f.set("code", code);
+      return signatureSaisie(f);
+    };
+    expect(avec("111111")).toBe(avec("222222"));
+    expect(avec("111111")).not.toBe(avec("111111", "y"));
   });
 });

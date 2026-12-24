@@ -146,6 +146,7 @@ export default async function PlatformAccountsPage({
                     >
                       <ActionForm
                         action={sendAccountResetLinkAction}
+                        uneFois
                         hidden={{ userId: a.id }}
                         submit="Envoyer le lien"
                         pending="Envoi…"
