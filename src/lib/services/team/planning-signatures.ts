@@ -91,7 +91,7 @@ async function periodContent(dbx: DB, organizationId: string, employeeId: string
 }
 
 interface PeriodContent {
-  shifts: ShiftLike[];
+  shifts: (ShiftLike & { id: string })[];
   absences: AbsenceLike[];
   hash: string;
 }
@@ -113,6 +113,7 @@ async function contentLoader(
     ? await Promise.all([
         dbx
           .select({
+            id: schema.shifts.id,
             employeeId: schema.shifts.employeeId,
             date: schema.shifts.date,
             startTime: schema.shifts.startTime,

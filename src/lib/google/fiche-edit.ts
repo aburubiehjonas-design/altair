@@ -285,10 +285,10 @@ export function mapFicheEdit(o: Record<string, unknown>): FicheEdit {
         // Fermeture qui finit le lendemain : deux jours, sinon le second serait rouvert à l'enregistrement.
         return date.length === 10 && end === addDay(date)
           ? [
-              { ...day, date },
-              { ...day, date: end },
+              { date, ...day },
+              { date: end, ...day },
             ]
-          : [{ ...day, date }];
+          : [{ date, ...day }];
       })
       .sort((a, b) => a.date.localeCompare(b.date)),
     labels: (Array.isArray(o.labels) ? (o.labels as unknown[]) : []).map(str).filter(Boolean),
