@@ -12,7 +12,7 @@
  * - Arrêt d'urgence des automatisations, organisation de démonstration : rien n'est publié. 5 essais au plus.
  * - Audit de chaque essai de publication (au nom de la personne qui a activé la publication automatique).
  */
-import { and, desc, eq, gte, inArray, isNotNull, isNull, lt, lte, or, sql } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, isNotNull, isNull, lt, lte, ne, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import {
@@ -26,7 +26,6 @@ import {
   GoogleError,
   REPLY_MAX_BYTES,
   getReview as googleGetReview,
-  listReviews,
   starRating,
   updateReply,
   type GoogleFetcher,
@@ -75,6 +74,7 @@ import {
   type Tx,
 } from "@/lib/services/marketing/google-connection";
 import { DomainError } from "@/lib/errors";
+import { REVIEW_GONE, isReviewDeleted } from "@/lib/google/moderation";
 import { parisInstant } from "@/lib/social/rules";
 import { parisDate } from "@/lib/team/clock";
 
@@ -82,6 +82,7 @@ export class AutopublishError extends DomainError {}
 const A = schema.reviewAutopublish,
   P = schema.reviewPublications,
   V = schema.reviews;
+export { REVIEW_GONE };
 export { AUTOPUBLISH_CONFIRMATION, MAX_ATTEMPTS, RETRY_DELAYS_MIN, PUBLISH_HOURS };
 export const LEVEL_KEYS: LevelKey[] = ["5", "4", "3", "2", "1"];
 /**
@@ -523,7 +524,15 @@ export async function oldReviewsState(ctx: AccessContext, establishmentId: strin
   const counts = await dbx
     .select({ status: P.status, n: sql<number>`count(*)::int` })
     .from(P)
-    .where(and(eq(P.organizationId, ctx.organizationId), eq(P.establishmentId, e.id), isNotNull(P.requestedBy)))
+    .where(
+      and(
+        eq(P.organizationId, ctx.organizationId),
+        eq(P.establishmentId, e.id),
+        isNotNull(P.requestedBy),
+        // Échec définitif : plus rien n'est « en cours d'envoi », l'avis est déjà compté sans réponse.
+        or(ne(P.status, "failed"), isNotNull(P.nextAttemptAt)),
+      ),
+    )
     .groupBy(P.status);
   const by = Object.fromEntries(counts.map((c) => [c.status, c.n])) as Record<string, number>;
   const [last] = await dbx
@@ -594,6 +603,7 @@ export async function replyToOldReviews(
         blockedWords: d.blocked.length ? d.blocked : null,
         lastError: blocked ? holdReason(d) : null,
         requestedBy: ctx.userId,
+        replaces: null,
         publishedAt: null,
         googleReplyState: null,
         updatedAt: now,
@@ -787,12 +797,6 @@ export function inPublishWindow(t: Date): Date {
   return parisInstant(day, `${String(PUBLISH_HOURS.from).padStart(2, "0")}:00`);
 }
 
-/**
- * Avis supprimé chez Google (v0.654.3) : Google répond 404 sur l'avis alors que la fiche répond normalement. L'avis et sa
- * réponse ne sont plus en ligne : rien à corriger, la réponse sort de la liste « à corriger ».
- */
-export const REVIEW_GONE =
-  "Avis supprimé chez Google (par son auteur ou par Google) : la réponse n'est plus en ligne, rien à corriger.";
 /** Ancien message d'un 404 (avant v0.654.3) : ne distinguait pas l'avis supprimé de la fiche introuvable. */
 const LEGACY_NOT_FOUND = "Établissement introuvable chez Google ou fiche non vérifiée.";
 
@@ -913,6 +917,10 @@ async function alertBlocked(
 /* ───────── Publication (planificateur) ───────── */
 
 type Pub = typeof P.$inferSelect;
+/** Réponses au plus par organisation et par passe d'une minute (2 appels Google chacune, quota de 300 par minute). */
+const PASS_MAX = 100;
+/** Accès refusé par Google sur la fiche : les réponses attendent, nouvel essai dans une heure. */
+const NO_ACCESS_RETRY_MINUTES = 60;
 export interface PublishResult {
   published: number;
   failed: number;
@@ -1014,47 +1022,48 @@ export async function publishDueReplies(
         gte(P.attempts, MAX_ATTEMPTS),
       ),
     );
-  const due = await dbx
-    .select()
-    .from(P)
-    .where(
-      and(
-        eq(P.organizationId, organizationId),
-        inArray(P.status, ["scheduled", "failed"]),
-        lte(P.nextAttemptAt, now),
-        lt(P.attempts, MAX_ATTEMPTS),
-      ),
-    )
-    .orderBy(P.nextAttemptAt)
-    .limit(100);
-  if (!due.length) return res;
-  const byEst = new Map<string, Pub[]>();
-  for (const p of due) byEst.set(p.establishmentId, [...(byEst.get(p.establishmentId) ?? []), p]);
+  const isDue = and(
+    eq(P.organizationId, organizationId),
+    inArray(P.status, ["scheduled", "failed"]),
+    lte(P.nextAttemptAt, now),
+    lt(P.attempts, MAX_ATTEMPTS),
+  );
+  const waiting = await dbx.selectDistinct({ id: P.establishmentId }).from(P).where(isDue);
+  if (!waiting.length || !isConnected(await orgConnection(organizationId, dbx))) return res;
+  /**
+   * Seulement les établissements qui peuvent publier, chacun avec sa part de la passe : des réponses en attente d'une fiche
+   * déliée ou d'une publication automatique en pause prenaient toutes les places, et celles des autres ne partaient jamais.
+   */
+  const open: { id: string; row: typeof A.$inferSelect | null }[] = [];
+  for (const { id } of waiting) {
+    if (!locationOf(await establishmentConnection(organizationId, id, dbx))) continue;
+    const row = await settingsRow(organizationId, id, dbx);
+    open.push({ id, row: row && !row.pausedReason ? row : null });
+  }
+  const share = Math.max(10, Math.floor(PASS_MAX / Math.max(1, open.length)));
   let token: string | null = null;
   const requesters = new Map<string, AccessContext | null>();
-  for (const [establishmentId, pubs] of byEst) {
-    if (
-      !isConnected(await orgConnection(organizationId, dbx)) ||
-      !locationOf(await establishmentConnection(organizationId, establishmentId, dbx))
-    )
-      continue;
+  for (const { id: establishmentId, row } of open) {
+    const pubs = await dbx
+      .select()
+      .from(P)
+      .where(and(isDue, eq(P.establishmentId, establishmentId), row ? undefined : isNotNull(P.requestedBy)))
+      .orderBy(P.nextAttemptAt)
+      .limit(share);
     // Publication automatique des nouveaux avis : réglage de l'établissement et droits de la personne qui l'a activée.
     const auto = pubs.filter((p) => !p.requestedBy);
     const bulk = pubs.filter((p) => p.requestedBy);
     let autoCtx: AccessContext | null = null,
       levels: AutopublishLevels | null = null;
-    if (auto.length) {
-      const row = await settingsRow(organizationId, establishmentId, dbx);
-      if (row && !row.pausedReason) {
-        autoCtx = await enablerContext(row, dbx);
-        if (!autoCtx)
-          await pauseFor(
-            dbx,
-            row,
-            "La personne qui a activé la publication automatique n'a plus les droits sur les avis de cet établissement : réactivez-la.",
-          );
-        else levels = levelsOf(row);
-      }
+    if (auto.length && row) {
+      autoCtx = await enablerContext(row, dbx);
+      if (!autoCtx)
+        await pauseFor(
+          dbx,
+          row,
+          "La personne qui a activé la publication automatique n'a plus les droits sur les avis de cet établissement : réactivez-la.",
+        );
+      else levels = levelsOf(row);
     }
     const work: { p: Pub; ctx: AccessContext; levels: AutopublishLevels | null }[] = [];
     if (autoCtx && levels) for (const p of auto) work.push({ p, ctx: autoCtx, levels });
@@ -1089,6 +1098,15 @@ export async function publishDueReplies(
       if (r === "stop") {
         res.paused = true;
         return res;
+      }
+      // Google limite le débit, refuse l'accès ou ne répond plus : insister ferait échouer toutes les réponses suivantes.
+      if (r === "google_down") {
+        res.failed++;
+        return res;
+      }
+      if (r === "no_access") {
+        res.failed++;
+        break;
       }
       if (r) res[r]++;
     }
@@ -1126,11 +1144,14 @@ async function pauseFor(dbx: DB, row: typeof A.$inferSelect, reason: string) {
   });
 }
 
-/** Un essai de publication. Renvoie le compteur à incrémenter, null (rien fait) ou "stop" (arrêt d'urgence). */
 /** Modification non envoyée : la réponse en ligne n'est plus celle que la personne avait relue. */
 export const REPLY_CHANGED =
   "La réponse a changé sur Google entre-temps : votre modification n'a pas été envoyée. Relisez la version en ligne.";
 
+/**
+ * Un essai de publication. Renvoie le compteur à incrémenter, null (rien fait), "stop" (arrêt d'urgence), "google_down"
+ * (panne commune à tout le compte : la passe s'arrête) ou "no_access" (accès refusé : cet établissement attend).
+ */
 async function publishOne(
   p: Pub,
   ctx: AccessContext,
@@ -1139,7 +1160,7 @@ async function publishOne(
   now: Date,
   dbx: DB,
   f?: GoogleFetcher,
-): Promise<"published" | "failed" | "skipped" | "blocked" | "stop" | null> {
+): Promise<"published" | "failed" | "skipped" | "blocked" | "stop" | "google_down" | "no_access" | null> {
   // Réservation atomique, arrêt d'urgence relu dans la même transaction.
   const claimed = await dbx.transaction(async (tx) => {
     const [st] = await tx
@@ -1286,10 +1307,7 @@ async function publishOne(
     } catch (e) {
       if (!(e instanceof GoogleError) || e.status !== 404) throw e;
       // 404 sur l'avis : la fiche répond-elle ? Oui → l'avis a été supprimé chez Google, rien à publier ni à corriger.
-      const location = review.externalName.replace(/\/reviews\/[^/]+$/, "");
-      try {
-        await listReviews(token, location, { since: now }, f);
-      } catch {
+      if (!(await isReviewDeleted(token, review.externalName, now, f))) {
         throw new GoogleError(
           "Fiche Google introuvable ou non vérifiée : vérifiez la connexion dans Réglages › Connexions.",
           404,
@@ -1371,6 +1389,10 @@ async function publishOne(
     );
     return "published";
   } catch (e) {
+    if (e instanceof GoogleError && e.code === "no_access") {
+      await deferAll(p, attempts, safeError(e), now, dbx);
+      return "no_access";
+    }
     const retry = e instanceof GoogleError ? e.retryable : true;
     const final = !retry || attempts >= MAX_ATTEMPTS;
     const next = final ? null : new Date(now.getTime() + (RETRY_DELAYS_MIN[attempts - 1] ?? 720) * 60_000);
@@ -1390,8 +1412,72 @@ async function publishOne(
         },
       );
     }
-    return "failed";
+    const down = e instanceof GoogleError && e.retryable && (e.status === null || e.status < 500);
+    return down ? "google_down" : "failed";
   }
+}
+
+/**
+ * Accès refusé par Google (droits de la fiche ou API fermée) : ce n'est la faute d'aucune réponse. Aucune n'est abandonnée ;
+ * toutes celles de l'établissement attendent une heure, et une seule alerte part (avant : un échec définitif et une alerte par
+ * réponse, soit des centaines pour « Répondre à tous les anciens avis »).
+ */
+async function deferAll(p: Pub, attempts: number, message: string, now: Date, dbx: DB) {
+  const next = new Date(now.getTime() + NO_ACCESS_RETRY_MINUTES * 60_000);
+  await dbx.transaction(async (tx) => {
+    // Déjà en attente pour la même raison : l'alerte est partie, une réponse ajoutée entre-temps n'en envoie pas une autre.
+    const [told] = await tx
+      .select({ id: P.id })
+      .from(P)
+      .where(
+        and(
+          eq(P.organizationId, p.organizationId),
+          eq(P.establishmentId, p.establishmentId),
+          inArray(P.status, ["scheduled", "failed", "publishing"]),
+          isNotNull(P.nextAttemptAt),
+          eq(P.lastError, message),
+        ),
+      )
+      .limit(1);
+    await tx
+      .update(P)
+      .set({ status: "failed", attempts: attempts - 1, lastError: message, nextAttemptAt: next, updatedAt: now })
+      .where(and(eq(P.id, p.id), eq(P.status, "publishing")));
+    const others = await tx
+      .update(P)
+      .set({ lastError: message, nextAttemptAt: next, updatedAt: now })
+      .where(
+        and(
+          eq(P.organizationId, p.organizationId),
+          eq(P.establishmentId, p.establishmentId),
+          inArray(P.status, ["scheduled", "failed"]),
+          lte(P.nextAttemptAt, now),
+        ),
+      )
+      .returning({ id: P.id });
+    if (told) return;
+    const people = await reviewRecipients(tx, p.organizationId, p.establishmentId, ALERT_ROLES);
+    await notify(
+      tx,
+      p.organizationId,
+      people.map((x) => x.id),
+      {
+        kind: "avis_alerte",
+        title: "Réponses aux avis en attente : accès refusé par Google",
+        establishmentId: p.establishmentId,
+        body: `${message} Rien n'est perdu : ALTAIR réessaie toutes les heures.`,
+        href: "/reputation",
+      },
+    );
+    await writeAudit(tx, {
+      organizationId: p.organizationId,
+      userId: null,
+      action: "review.autopublish_waiting",
+      entityType: "establishment",
+      entityId: p.establishmentId,
+      after: { waiting: others.length + 1, error: message },
+    });
+  });
 }
 
 /* ───────── Actions d'une personne sur une publication ───────── */
@@ -1408,6 +1494,8 @@ async function loadPublication(ctx: AccessContext, reviewId: string, dbx: DB) {
   return p;
 }
 const EDITABLE = ["scheduled", "blocked", "failed"];
+/** La réponse est partie entre l'affichage et l'appui : dire « modifiée » ou « annulée » serait faux. */
+export const ALREADY_LEFT = "Cette réponse est en train de partir ou déjà partie : rechargez la page.";
 /** Même réponse, aux espaces de bord et aux retours à la ligne près. */
 const sameReply = (a: string, b: string) => {
   const n = (t: string) => t.replace(/\r\n?/g, "\n").trim();
@@ -1444,7 +1532,7 @@ export async function editScheduledReply(
   const t = await checkReplyText(ctx, p.establishmentId, text, dbx);
   const when = p.scheduledFor && p.scheduledFor > now ? p.scheduledFor : now;
   await dbx.transaction(async (tx) => {
-    await tx
+    const [done] = await tx
       .update(P)
       .set({
         text: t,
@@ -1458,7 +1546,9 @@ export async function editScheduledReply(
         requestedBy: ctx.userId,
         updatedAt: now,
       })
-      .where(and(eq(P.id, p.id), inArray(P.status, EDITABLE)));
+      .where(and(eq(P.id, p.id), inArray(P.status, EDITABLE)))
+      .returning({ id: P.id });
+    if (!done) throw new AutopublishError(ALREADY_LEFT);
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
       userId: ctx.userId,
@@ -1520,7 +1610,15 @@ export async function publishReply(
         : "La réponse en ligne a changé : rechargez la page.",
     );
   const t = await checkReplyText(ctx, r.establishmentId, text, dbx);
-  if (r.replyText && sameReply(r.replyText, t)) throw new AutopublishError("Cette réponse est déjà en ligne.");
+  if (r.replyText && sameReply(r.replyText, t)) {
+    // Retirée directement chez Google : la même réponse peut être publiée de nouveau.
+    const [last] = await dbx
+      .select({ state: P.googleReplyState })
+      .from(P)
+      .where(and(eq(P.reviewId, reviewId), eq(P.organizationId, ctx.organizationId)));
+    if (r.replyOrigin !== "manuel" && last?.state !== "DELETED")
+      throw new AutopublishError("Cette réponse est déjà en ligne.");
+  }
   const values = {
     status: "scheduled",
     rating: r.rating,
@@ -1565,7 +1663,7 @@ export async function cancelScheduledReply(
   const p = await loadPublication(ctx, reviewId, dbx);
   if (!EDITABLE.includes(p.status)) throw new AutopublishError("Cette publication ne peut plus être annulée.");
   await dbx.transaction(async (tx) => {
-    await tx
+    const [done] = await tx
       .update(P)
       .set({
         status: "cancelled",
@@ -1574,7 +1672,9 @@ export async function cancelScheduledReply(
         replaces: null,
         updatedAt: now,
       })
-      .where(and(eq(P.id, p.id), inArray(P.status, EDITABLE)));
+      .where(and(eq(P.id, p.id), inArray(P.status, EDITABLE)))
+      .returning({ id: P.id });
+    if (!done) throw new AutopublishError(ALREADY_LEFT);
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
       userId: ctx.userId,
@@ -1591,10 +1691,12 @@ export async function publishNow(ctx: AccessContext, reviewId: string, now: Date
   const p = await loadPublication(ctx, reviewId, dbx);
   if (p.status !== "scheduled") throw new AutopublishError("Seule une réponse prévue peut être avancée.");
   await dbx.transaction(async (tx) => {
-    await tx
+    const [done] = await tx
       .update(P)
       .set({ nextAttemptAt: now, updatedAt: now })
-      .where(and(eq(P.id, p.id), eq(P.status, "scheduled")));
+      .where(and(eq(P.id, p.id), eq(P.status, "scheduled")))
+      .returning({ id: P.id });
+    if (!done) throw new AutopublishError(ALREADY_LEFT);
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
       userId: ctx.userId,
