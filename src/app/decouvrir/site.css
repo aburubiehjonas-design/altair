@@ -203,6 +203,58 @@ a.st-store:hover { transform: translateY(-2px); }
   }
 }
 
+/* Page d'un module au téléphone (tour 21) : elle faisait jusqu'à 16 écrans. Les fonctions tiennent dans une seule carte,
+   les écrans de l'application se glissent du doigt, le suivant dépasse pour le montrer. */
+@media (width < 40rem) {
+  .st-serre {
+    padding-block: 4rem;
+  }
+  .st-fonctions {
+    gap: 0;
+    margin-top: 2rem;
+    overflow: hidden;
+    border: 1px solid var(--color-border);
+    border-radius: 1.5rem;
+    background: var(--color-surface);
+  }
+  .st-fonctions > li {
+    display: grid;
+    grid-template-columns: 1.75rem 1fr;
+    padding: 1rem 1.25rem;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+  }
+  .st-fonctions > li + li {
+    border-top: 1px solid var(--color-border);
+  }
+  .st-fonctions > li > :is(h3, p) {
+    grid-column: 2;
+    margin-top: 0;
+  }
+  .st-fonctions > li > span {
+    line-height: 1.75rem;
+  }
+  .st-ecrans {
+    display: flex;
+    gap: 1rem;
+    margin-inline: -1.25rem;
+    padding-inline: 1.25rem;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    scroll-padding-inline: 1.25rem;
+    scrollbar-width: none;
+  }
+  .st-ecrans > * {
+    flex: 0 0 82%;
+    align-content: space-between;
+    gap: 1.5rem;
+    margin: 0;
+    padding-bottom: 2.5rem;
+    scroll-snap-align: start;
+  }
+}
+
 /* Métiers : la liste complète répète le choix par métier, elle ne sert que sans script. */
 @media screen and (scripting: enabled) {
   .st-metiers-liste {
