@@ -21,6 +21,7 @@ import { createInventory, saveInventoryCounts, validateInventory } from "@/lib/s
 import {
   PriceRequestError,
   addPriceRequestSupplier,
+  ANSWERS_PER_DAY,
   answerPriceRequest,
   awardPriceRequest,
   cancelPriceRequest,
@@ -146,6 +147,10 @@ describe("Demandes de prix à plusieurs fournisseurs", () => {
     );
     await answerPriceRequest(t1, { name: "Marc Un", prices: { [lc!.id]: "2,00", [lb!.id]: "18" } });
     expect((await publicPriceRequest(t1)).lines.map((l) => l.unitPriceHt)).toEqual(["2.000000", "18.000000"]);
+    // C13-072 : corrigée dans la foulée, la réponse change sans alerter de nouveau ; au plafond du jour, elle est refusée.
+    const again = { name: "Marc Un", prices: { [lc!.id]: "2,00", [lb!.id]: "18" } };
+    for (let i = 1; i < ANSWERS_PER_DAY; i++) await answerPriceRequest(t1, again);
+    await expect(answerPriceRequest(t1, again)).rejects.toThrow(/trop de fois/);
     await recordPriceAnswer(A.ctx, id, s2, { [lc!.id]: "1,80", [lb!.id]: "" });
     await expect(recordPriceAnswer(A.ctx, id, s3, { [lc!.id]: "1" })).rejects.toThrow(/non consulté/);
     await expect(publicPriceRequest("faux")).rejects.toThrow(/plus valable/);
@@ -155,6 +160,7 @@ describe("Demandes de prix à plusieurs fournisseurs", () => {
       .where(
         and(eq(schema.notifications.organizationId, A.org.id), eq(schema.notifications.kind, "demande_prix_reponse")),
       );
+    expect(bell).toHaveLength(1);
     expect(bell[0]).toMatchObject({
       userId: A.userId,
       title: "Grossiste Un a répondu à la demande de prix DP-2026-0001",
