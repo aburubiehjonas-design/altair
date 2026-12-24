@@ -100,7 +100,9 @@ export default async function OrderGroupsPage({
         ))}
       <Card>
         {!groups.length ? (
-          <EmptyState title="Aucune commande groupée" />
+          <EmptyState title="Aucune commande groupée">
+            Vos commandes groupées apparaîtront ici, avec leur avancement.
+          </EmptyState>
         ) : (
           <div className="overflow-x-auto">
             <table className={`${tableClass} ${PHONE_CARDS}`}>

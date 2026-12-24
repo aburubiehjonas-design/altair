@@ -102,7 +102,13 @@ export default async function MovementsPage({
           title={
             q ? `Aucune opération pour « ${q} »` : filter === "a_justifier" ? "Rien à justifier" : "Aucune opération"
           }
-        />
+        >
+          {q
+            ? "Essayez un seul mot du libellé, ou regardez « Toutes »."
+            : filter === "a_justifier"
+              ? "Toutes les opérations qui demandent une facture en ont une."
+              : "Les opérations arrivent de Pennylane à la prochaine lecture."}
+        </EmptyState>
       )}
       <Pager
         className="mt-4"

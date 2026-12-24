@@ -418,7 +418,9 @@ export default async function ItemPricePage({ params }: { params: Promise<{ item
       <Card>
         <CardTitle>Relevés</CardTitle>
         {!pts.length ? (
-          <EmptyState title="Aucun achat de cet article" />
+          <EmptyState title="Aucun achat de cet article">
+            Son prix apparaîtra ici dès la première facture ou réception qui le contient.
+          </EmptyState>
         ) : (
           <div className="overflow-x-auto">
             <table className={`${tableClass} ${PHONE_CARDS}`}>
