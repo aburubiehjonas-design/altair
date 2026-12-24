@@ -77,7 +77,7 @@ export default async function AdsPage({
 
       <div className="grid gap-4 md:grid-cols-2">
         <Card data-ads-meta={m.state}>
-          <CardTitle hint="Autorisation Meta « ads_read » seule : lecture des dépenses et résultats, relus toutes les 6 heures.">
+          <CardTitle hint="ALTAIR a seulement le droit de lire chez Meta : dépenses et résultats, relus toutes les 6 heures.">
             Meta (Facebook et Instagram)
           </CardTitle>
           {m.state === "absent" && (

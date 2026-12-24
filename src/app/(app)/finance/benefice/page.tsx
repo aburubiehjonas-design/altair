@@ -47,6 +47,7 @@ const signed = (f: Figure) => {
 const charge = (f: Figure) => {
   if (f.value === null) return <span className="text-xs text-muted">Donnée manquante</span>;
   const m = Money.of(f.value);
+  if (m.round().isZero()) return formatEUR(m); // jamais « −0,00 € »
   return m.isNegative() ? `+${formatEUR(m.negate())}` : `−${formatEUR(m)}`;
 };
 
