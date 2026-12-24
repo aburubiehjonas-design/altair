@@ -16,6 +16,7 @@ import {
   CreditRequestError,
   addCreditPhoto,
   createCreditRequest,
+  creditLineAmount,
   creditRequestEmailText,
   getCreditRequest,
   suggestionsFromOrder,
@@ -57,7 +58,10 @@ export async function autoCreditFromReception(ctx: AccessContext, orderId: strin
       ),
     )
     .limit(1);
-  const lines = backorder ? s.suggestions.filter((x) => x.reason !== "manquant") : s.suggestions;
+  // Produit offert ou commandé sans prix : rien à réclamer, et cette ligne à 0 € faisait refuser toute la demande (C19-147).
+  const lines = s.suggestions.filter(
+    (x) => !(backorder && x.reason === "manquant") && !creditLineAmount(x.quantity, x.unitPriceHt).isZero(),
+  );
   if (!lines.length) return null;
   const C = schema.creditRequests;
   const [existing] = await dbx
