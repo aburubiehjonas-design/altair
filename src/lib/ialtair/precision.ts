@@ -658,7 +658,7 @@ export function simulationDemandee(texte: string): Simulation | null {
 /** « Combien me coûte un salarié en moyenne ? » : par personne, et non le total. */
 export const demandeCoutMoyen = (texte: string): boolean =>
   ici(
-    "(?:coute|cout|couts|coutent|revient) (?:\\w+ ){0,3}(?:un|une|d un|d une|par|chaque) (?:salarie|employe|personne|serveur|serveuse|cuisinier|commis|plongeur|barman|runner|manager) (?:\\w+ ){0,2}(?:en moyenne|moyen)|cout moyen (?:d un |par |de mes |des )(?:salaries?|employes?|personnes?)",
+    "(?:coute|cout|couts|coutent|revient) (?:\\w+ ){0,3}(?:un|une|d un|d une|par|chaque) (?:salarie|employe|personne|serveur|serveuse|cuisinier|commis|plongeur|barman|runner|manager) (?:\\w+ ){0,2}(?:en moyenne|moyen|par mois|mensuel\\w*)|cout moyen (?:d un |par |de mes |des )(?:salaries?|employes?|personnes?)",
   ).test(texte);
 /** « Est-ce que je dépasse mon budget ? », « mon budget achats » : les budgets d'achat, et non le total acheté. */
 export const demandeBudgetAchats = (texte: string): boolean =>
