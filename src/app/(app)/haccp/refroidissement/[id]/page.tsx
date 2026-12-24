@@ -55,7 +55,7 @@ export default async function CoolingDetailPage({
         actions={
           <Link
             href={`/haccp/refroidissement?e=${p.establishmentId}`}
-            className="inline-flex h-10 items-center rounded-btn border border-border bg-surface px-3 text-sm font-semibold text-fg shadow-xs hover:bg-surface-2"
+            className="inline-flex h-10 items-center justify-center whitespace-nowrap rounded-btn border border-border bg-surface px-4 text-sm font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2"
           >
             Retour au registre
           </Link>
@@ -104,7 +104,7 @@ export default async function CoolingDetailPage({
                       {x.note ?? "Point intermédiaire"}
                       {x.cancelledAt && (
                         <span className="block text-xs">
-                          <Badge>annulée</Badge> {x.cancelReason}
+                          <Badge>Annulée</Badge> {x.cancelReason}
                         </span>
                       )}
                     </td>
@@ -150,10 +150,10 @@ export default async function CoolingDetailPage({
               <dd>
                 {p.cancelledAt ? (
                   <>
-                    <Badge>annulé</Badge> {p.cancelReason}
+                    <Badge>Annulé</Badge> {p.cancelReason}
                   </>
                 ) : p.conform === null ? (
-                  <Badge>en cours</Badge>
+                  <Badge>En cours</Badge>
                 ) : p.conform ? (
                   <Badge tone="success">Conforme</Badge>
                 ) : (

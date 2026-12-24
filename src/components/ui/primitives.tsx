@@ -36,9 +36,20 @@ export function Card({ className, ...props }: ComponentProps<"section">) {
   );
 }
 
-export function CardTitle({ children, hint, action }: { children: ReactNode; hint?: ReactNode; action?: ReactNode }) {
+export function CardTitle({
+  children,
+  hint,
+  action,
+  wrap,
+}: {
+  children: ReactNode;
+  hint?: ReactNode;
+  action?: ReactNode;
+  /** Au téléphone, l'action passe sous un titre trop long au lieu de le couper au milieu d'un mot. */
+  wrap?: boolean;
+}) {
   return (
-    <header className="mb-3 flex items-start justify-between gap-3">
+    <header className={cn("mb-3 flex items-start justify-between gap-3", wrap && "max-sm:flex-wrap max-sm:gap-y-1")}>
       <div className="min-w-0">
         {/* Audit design D-03 (v0.752) : titre de carte à 17 px, au-dessus du texte courant (15 px) qu'il annonce. */}
         <h2 className="text-lead font-semibold leading-snug tracking-[-0.01em] text-fg">{children}</h2>

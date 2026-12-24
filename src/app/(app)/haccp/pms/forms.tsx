@@ -58,7 +58,7 @@ export function PmsSettingsForm({
           name="responsibleName"
           maxLength={120}
           defaultValue={settings.responsibleName ?? ""}
-          placeholder="Ex. : chef de cuisine"
+          placeholder="Ex. chef de cuisine"
           className={`${input} mt-1.5 font-normal`}
         />
       </label>
@@ -84,7 +84,7 @@ export function PmsSettingsForm({
           name="waterNote"
           maxLength={300}
           defaultValue={settings.waterNote ?? ""}
-          placeholder="Ex. : adoucisseur entretenu par…"
+          placeholder="Ex. adoucisseur entretenu par…"
           className={`${input} mt-1.5 font-normal`}
         />
       </label>
@@ -95,7 +95,7 @@ export function PmsSettingsForm({
           maxLength={600}
           rows={3}
           defaultValue={settings.wasteNote ?? ""}
-          placeholder="Ex. : poubelles à pédale, local poubelles en cour, collecte de la ville chaque soir, huiles usagées reprises par un collecteur."
+          placeholder="Ex. poubelles à pédale, local poubelles en cour, collecte de la ville chaque soir, huiles usagées reprises par un collecteur."
           className={`${area} mt-1.5 font-normal`}
         />
       </label>

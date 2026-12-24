@@ -111,8 +111,8 @@ const ShelfRow = memo(function ShelfRow({
             defaultValue={storageNote ?? ""}
             maxLength={120}
             aria-label={`Consigne de conservation de ${name}`}
-            placeholder="ex. Entre 0 et 3 °C"
-            className="h-10 w-48 rounded-btn border border-border px-3 text-fg"
+            placeholder="Ex. entre 0 et 3 °C"
+            className="h-10 w-48 max-sm:flex-auto rounded-btn border border-border px-3 text-fg"
           />
         )}
         <button

@@ -74,6 +74,8 @@
     line-height: 1.25rem;
     color: var(--muted);
   }
+  /* Case sans objet (attestation d'une personne pas encore formée) : le tiret ne prend pas une ligne de la fiche. */
+  table[data-cartes] tbody > tr > td[data-vide],
   table[data-cartes] tbody > tr > td:empty {
     display: none;
   }
@@ -131,16 +133,23 @@
 /* Registres très longs de l'appli HACCP : même repli sur tablette (PhoneMore tablet). Dépliées, les lignes hors de l'écran ne
    sont dessinées qu'en arrivant dessus (« Afficher les 350 suivantes » figeait l'écran sur un téléphone modeste) ; la ligne
    dont l'annulation est ouverte est toujours dessinée, sinon son formulaire serait coupé. */
-[data-phone-more][data-more-tablet] ul > li {
+[data-phone-more="open"][data-more-tablet] ul > li {
   content-visibility: auto;
   contain-intrinsic-size: auto 150px;
 }
-[data-phone-more][data-more-tablet] ul > li:has(details[open]) {
+[data-phone-more="open"][data-more-tablet] ul > li:has(details[open]) {
   content-visibility: visible;
 }
 @media screen and (max-width: 1199.98px) {
   [data-phone-more="closed"][data-more-tablet] ul > li:nth-child(n + 21),
   [data-phone-more="closed"][data-more-tablet] tbody > tr:nth-child(n + 21) {
+    display: none;
+  }
+}
+/* PhoneMore partout : registres de plus de cent lignes, repliés aussi à l'ordinateur. L'impression garde tout. */
+@media screen {
+  [data-phone-more="closed"][data-more-partout] ul > li:nth-child(n + 21),
+  [data-phone-more="closed"][data-more-partout] tbody > tr:nth-child(n + 21) {
     display: none;
   }
 }

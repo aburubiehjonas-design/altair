@@ -115,7 +115,7 @@ export default async function EquipmentPage({
                             {e.location ? ` · ${e.location}` : ""}
                             {e.foodCategory ? ` · ${receptionCategoryLabel(e.foodCategory)}` : ""}
                           </p>
-                          {e.archivedAt && <Badge>retiré</Badge>}
+                          {e.archivedAt && <Badge>Retiré</Badge>}
                         </td>
                         <td data-label="Plage (repère)" className="whitespace-nowrap text-sm">
                           {e.tempTracked ? (

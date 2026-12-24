@@ -109,7 +109,7 @@ export default async function CleaningPage({
             ) : (
               <>
                 {/* Appli HACCP, tour 2 : une ligne par nettoyage au téléphone (« Fait par » était hors de l'écran). */}
-                <PhoneMore count={history.length} tablet>
+                <PhoneMore count={history.length} tablet partout>
                   <ul className="divide-y divide-border sm:hidden" data-cleaning-list>
                     {history.map(({ record: r, task, zone, by, hasPhoto }) => (
                       <li key={r.id} className={`py-3 ${r.cancelledAt ? "opacity-50" : ""}`}>
@@ -120,7 +120,7 @@ export default async function CleaningPage({
                         <p className="text-xs text-muted">{[zone, by, r.comment].filter(Boolean).join(" · ")}</p>
                         {r.cancelledAt && (
                           <p className="text-xs">
-                            <Badge>annulé</Badge> {r.cancelReason}
+                            <Badge>Annulé</Badge> {r.cancelReason}
                           </p>
                         )}
                         <div className="flex items-start justify-between gap-3">
@@ -178,7 +178,7 @@ export default async function CleaningPage({
                               </p>
                               {r.cancelledAt && (
                                 <p className="text-xs">
-                                  <Badge>annulé</Badge> {r.cancelReason}
+                                  <Badge>Annulé</Badge> {r.cancelReason}
                                 </p>
                               )}
                             </td>

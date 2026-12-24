@@ -103,7 +103,7 @@ export default async function ReceptionsPage({
                       </td>
                       <td data-label="Décision">
                         {c.cancelledAt ? (
-                          <Badge>{c.cancelReason?.startsWith("Corrigé") ? "corrigé" : "annulé"}</Badge>
+                          <Badge>{c.cancelReason?.startsWith("Corrigé") ? "Corrigé" : "Annulé"}</Badge>
                         ) : (
                           <Badge
                             tone={c.decision === "accepte" ? "success" : c.decision === "refuse" ? "danger" : "warning"}
