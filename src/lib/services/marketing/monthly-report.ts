@@ -175,6 +175,7 @@ export async function marketingMonthlyReport(
   return {
     establishment: est.name,
     month,
+    inProgress: month === todayParis().slice(0, 7),
     bookings: att ? { bySource: att.bySource, total: att.total, clicks: att.clicks } : null,
     reviews,
     fiche,

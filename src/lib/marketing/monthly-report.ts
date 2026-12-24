@@ -32,6 +32,8 @@ export const monthTitle = (month: string) => `${monthLabel(month)} ${month.slice
 export interface MonthlyReport {
   establishment: string;
   month: string;
+  /** Mois en cours : jamais comparé en pourcentage à un mois entier. */
+  inProgress?: boolean;
   reviews: {
     count: number;
     previous: number;
@@ -94,11 +96,13 @@ export function reportLines(r: MonthlyReport): { title: string; lines: string[] 
   const out: { title: string; lines: string[] }[] = [];
   if (r.reviews) {
     const v = r.reviews;
-    const diff = v.previous ? Math.round(((v.count - v.previous) / v.previous) * 100) : null;
+    const diff = v.previous && !r.inProgress ? Math.round(((v.count - v.previous) / v.previous) * 100) : null;
     out.push({
       title: "Avis",
       lines: [
-        `${plural(v.count, "avis reçu", "avis reçus")}${diff !== null ? ` (${diff >= 0 ? "+" : ""}${diff} % par rapport au mois d'avant, ${v.previous})` : ""}`,
+        `${plural(v.count, "avis reçu", "avis reçus")}${diff !== null ? ` (${diff >= 0 ? "+" : ""}${diff} % par rapport au mois d'avant, ${v.previous})` : ""}${
+          r.inProgress && v.previous ? ` pour l'instant (${v.previous} sur tout le mois d'avant)` : ""
+        }`,
         `Note moyenne du mois : ${v.average ? v.average.replace(".", ",") + " / 5" : MISSING}`,
         `Réponses : ${v.replied} sur ${v.count}`,
         `Avis 1 ou 2 étoiles : ${v.low}`,
