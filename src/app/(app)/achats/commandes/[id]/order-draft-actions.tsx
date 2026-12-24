@@ -7,7 +7,7 @@ import { feeRule } from "@/lib/services/purchasing/orders";
 import { todayParis } from "@/lib/web/scope";
 import { Button, Card, CardTitle } from "@/components/ui/primitives";
 import { RECEPTION_CATEGORIES } from "@/lib/haccp/rules";
-import { guessReceptionCategory } from "@/lib/haccp/reception-category";
+import { guessReceptionCategory, receptionTemperatureDoubt } from "@/lib/haccp/reception-category";
 import { OrderEditor, ReceptionForm } from "../order-forms";
 import { deleteDraftOrderAction } from "../actions";
 import { SupplierControlCard } from "./supplier-control-card";
@@ -88,9 +88,9 @@ export function OrderDraftActions({ v }: { v: OrderView }) {
             deliveryNoteNumber={bl?.number ?? null}
             haccp={hasPermission(s.ctx, "haccp.record")}
             lines={lines.map((l) => {
-              const cat = RECEPTION_CATEGORIES.find(
-                (c) => c.code === guessReceptionCategory(l.name, l.family, l.category),
-              );
+              const doubt = receptionTemperatureDoubt(l.name, l.family, l.category);
+              const code = doubt ? "frais_global" : guessReceptionCategory(l.name, l.family, l.category);
+              const cat = RECEPTION_CATEGORIES.find((c) => c.code === code);
               return {
                 id: l.line.id,
                 name: l.name,
@@ -99,7 +99,7 @@ export function OrderDraftActions({ v }: { v: OrderView }) {
                 unitPriceHt: l.line.unitPriceHt,
                 packs: l.line.packs,
                 packLabel: l.line.packLabel,
-                temp: cat?.max != null ? { category: cat.code, label: cat.label, max: cat.max } : null,
+                temp: cat?.max != null ? { category: cat.code, label: cat.label, max: cat.max, doubt } : null,
               };
             })}
           />

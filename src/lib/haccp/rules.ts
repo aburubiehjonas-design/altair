@@ -133,15 +133,15 @@ const COLD_STRICT: readonly { category: "viande_hachee" | "poisson"; re: RegExp 
   { category: "viande_hachee", re: /\bhache(e|s|es)?\b|\bchair a saucisse|\btartares?\b/ },
   {
     category: "poisson",
-    re: /\b(poissons?|saumons?|cabillauds?|morues?|thons?|dorades?|daurades?|merlus?|merlans?|colins?|lieus?|eglefins?|haddocks?|lottes?|baudroies?|rougets?|raies?|turbots?|barbues?|limandes?|carrelets?|plies?|soles?|maquereaux?|sardines?|harengs?|anchois|truites?|omble|sandres?|brochets?|espadons?|bars?|loups?|mulets?|saint[- ]pierre|crevettes?|gambas|moules?|palourdes?|coques?|bulots?|bigorneaux?|huitres?|langoustines?|langoustes?|homards?|crabes?|tourteaux?|araignees? de mer|ecrevisses?|saint[- ]jacques|petoncles?|calamars?|encornets?|seiches?|poulpes?|pieuvres?|crustaces?|coquillages?)\b/,
+    re: /\b(poissons?|saumons?|cabillauds?|morues?|thons?|dorades?|daurades?|merlus?|merlans?|colins?|lieus?|eglefins?|haddocks?|lottes?|baudroies?|rougets?|raies?|turbots?|barbues?|limandes?|carrelets?|plies?|soles?|maquereaux?|sardines?|harengs?|anchois|truites?|omble|sandres?|brochets?|espadons?|bars?|loups?|mulets?|anguilles?|congres?|eperlans?|saint[- ]pierre|crevettes?|gambas|moules?|palourdes?|coques?|bulots?|bigorneaux?|couteaux? (vivants?|de mer|frais)|oursins?|huitres?|langoustines?|langoustes?|homards?|crabes?|tourteaux?|araignees? de mer|ecrevisses?|saint[- ]jacques|petoncles?|calamars?|encornets?|seiches?|poulpes?|pieuvres?|crustaces?|coquillages?)\b/,
   },
 ];
 /** Même nom, mais produit qui ne se garde pas à 2 °C : surgelé, conserve, sec, sauce, ou autre chose qu'un poisson. */
 const NOT_FRESH =
-  /surgel|congel|\bconserves?\b|\bboites?\b|\bbocal|\bbocaux\b|\bappertise|\bfume(e|s|es)?\b|\bseche(e|s|es)?\b|\ba l.huile\b|\bau naturel\b|\bsauce\b|\bfumet\b|\barome\b|\bterrines?\b|\brillettes?\b|\bmoules? a\b|\bmoules? (silicone|inox|papier|gateau|tarte)|\bcoques? (de|en|macaron|meringue|noix)|\bsoupes?\b|\bbouillons?\b|\bbisques?\b|\boeufs? de\b|\bpane(e|s|es)?\b|\bfromager\b|\bde boeuf merlan|\bmerlan de boeuf/;
+  /surgel|congel|\bconserves?\b|\bboites?\b|\bbocal|\bbocaux\b|\bappertise|\bfume(e|s|es)?\b|\bseche(e|s|es)?\b|\ba l.huile\b|\bau naturel\b|\bsauce\b|\bfumet\b|\barome\b|\bterrines?\b|\brillettes?\b|\bmoules? a\b|\bmoules? (silicone|inox|papier|gateau|tarte)|\bcoques? (de|en|macaron|meringue|noix)|\bsoupes?\b|\bbouillons?\b|\bbisques?\b|\boeufs? de\b|\bpane(e|s|es)?\b|\bfromager\b|\beponges?\b|\bde boeuf merlan|\bmerlan de boeuf/;
 /** « Persil haché », « ail haché », « Tartare ail et fines herbes » : hachés, mais pas de la viande. */
 const NOT_MEAT =
-  /\b(ail|persil|oignons?|echalotes?|ciboulette|coriandre|basilic|herbes?|epinards?|legumes?|tomates?|champignons?|olives?|noix|noisettes?|amandes?|pistaches?|vegetal(e|es)?|vegetariens?|saumons?|thons?|dorades?|daurades?|bars?)\b/;
+  /\b(ail|persil|oignons?|echalotes?|ciboulette|coriandre|basilic|herbes?|epinards?|legumes?|tomates?|champignons?|olives?|noix|noisettes?|amandes?|pistaches?|algues?|betteraves?|avocats?|vegetal(e|es)?|vegetariens?|saumons?|thons?|dorades?|daurades?|bars?)\b/;
 const plainName = (n: string) =>
   n
     .toLowerCase()
