@@ -6,7 +6,7 @@
  * réglementaire général dont la référence est citée. Aucun chiffre d'utilisateurs, aucun avis client, aucun nom de
  * restaurant. ALTAIR ne revendique aucune certification. Les modules masqués restent « Bientôt ».
  */
-import type { ModuleSlug } from "./catalog";
+import type { ModuleSlug, Shot } from "./catalog";
 import { frDeep } from "./typo";
 
 export interface Guide {
@@ -20,6 +20,10 @@ export interface Guide {
   h1: string;
   lead: string;
   module: ModuleSlug;
+  /** Capture montrée sous le titre (ordinateur ; sa jumelle téléphone prend le relais sur petit écran). */
+  shot: Shot;
+  /** Page générale : le second bouton mène à tous les modules, pas à un seul. */
+  allModules?: boolean;
   sections: { h2: string; paragraphs: string[]; bullets?: string[] }[];
   faq: { q: string; a: string }[];
 }
@@ -29,6 +33,11 @@ export const GUIDES: Guide[] = frDeep<Guide[]>([
     slug: "logiciel-restaurant",
     label: "Logiciel de restaurant tout-en-un",
     module: "haccp",
+    shot: {
+      src: "/site/finance-d.webp",
+      alt: "Mon argent dans ALTAIR : chiffre d'affaires, bénéfice avant et après impôt",
+    },
+    allModules: true,
     metaTitle: "Logiciel de restaurant tout-en-un : HACCP, planning",
     metaDescription:
       "Logiciel de restaurant tout-en-un : HACCP, planning, pointeuse, commandes, inventaires, fiches techniques et avis Google, sur ordinateur, tablette et téléphone.",
@@ -90,6 +99,7 @@ export const GUIDES: Guide[] = frDeep<Guide[]>([
     slug: "logiciel-haccp-restaurant",
     label: "Logiciel HACCP",
     module: "haccp",
+    shot: { src: "/site/haccp_releves-d.webp", alt: "Saisie des relevés de température par équipement" },
     metaTitle: "Logiciel HACCP pour restaurant, sur tablette",
     metaDescription:
       "HACCP sur tablette : températures, refroidissement, réceptions, nettoyage, traçabilité par photo et dossier prêt pour le contrôle sanitaire.",
@@ -150,6 +160,10 @@ export const GUIDES: Guide[] = frDeep<Guide[]>([
     slug: "planning-restaurant",
     label: "Planning restaurant",
     module: "rh-planning",
+    shot: {
+      src: "/site/planning-d.webp",
+      alt: "Planning de la semaine dans ALTAIR : shifts par salarié, cuisine et salle",
+    },
     metaTitle: "Planning restaurant : semaine, signature, export",
     metaDescription:
       "Planning de restaurant : semaine par glisser-déposer, repères HCR, publication et signature sur téléphone, export mensuel pour le comptable.",
@@ -200,6 +214,7 @@ export const GUIDES: Guide[] = frDeep<Guide[]>([
     slug: "pointeuse-restaurant",
     label: "Pointeuse restaurant",
     module: "rh-planning",
+    shot: { src: "/site/pointeuse-d.webp", alt: "Pointeuse : heures prévues, pointées et écarts" },
     metaTitle: "Pointeuse restaurant sur tablette",
     metaDescription:
       "Pointeuse sur la tablette du restaurant, sans code à retenir : chaque pointage garde l'heure et une signature (photo au choix), comparés au planning.",
@@ -246,6 +261,7 @@ export const GUIDES: Guide[] = frDeep<Guide[]>([
     slug: "commande-fournisseurs-restaurant",
     label: "Commandes fournisseurs",
     module: "achats",
+    shot: { src: "/site/achats_catalogue-d.webp", alt: "Commander dans ALTAIR : catalogue des produits et panier" },
     metaTitle: "Commandes fournisseurs du restaurant, sur téléphone",
     metaDescription:
       "Commandes fournisseurs sur téléphone ou tablette : franco, bon de commande PDF par e-mail, réception contrôlée, avoirs et inventaire chiffré.",
@@ -296,6 +312,10 @@ export const GUIDES: Guide[] = frDeep<Guide[]>([
     slug: "fiches-techniques-restaurant",
     label: "Fiches techniques et coût matière",
     module: "achats",
+    shot: {
+      src: "/site/fiches_techniques-d.webp",
+      alt: "Fiche technique d'un plat : coût par portion, coût nourriture, ingrédients et allergènes",
+    },
     metaTitle: "Fiches techniques : coût par portion et allergènes",
     metaDescription:
       "Fiches techniques : coût par portion calculé sur vos vrais prix d'achat, allergènes, photo du dressage, grammes, litres et centilitres.",

@@ -174,7 +174,7 @@ export default async function CleaningPlanPage({
               const zi = active.findIndex((z) => z.zone.id === zone.id);
               const live = tasks.filter((t) => !t.archivedAt);
               return (
-                <Card key={zone.id} className={zone.archivedAt ? "opacity-60" : undefined}>
+                <Card key={zone.id} className={zone.archivedAt ? "ligne-annulee" : undefined}>
                   <CardTitle
                     wrap
                     action={
@@ -200,7 +200,7 @@ export default async function CleaningPlanPage({
                           key={t.id}
                           // Tour 3 (HACCP 100/100) : au téléphone, les boutons passent sous le nom au lieu de le serrer
                           // sur un tiers de la largeur (page de 3 800 px).
-                          className={`flex flex-col gap-1 py-2.5 first:pt-0 last:pb-0 sm:flex-row sm:items-center sm:justify-between sm:gap-3 ${t.archivedAt ? "opacity-50" : ""}`}
+                          className={`flex flex-col gap-1 py-2.5 first:pt-0 last:pb-0 sm:flex-row sm:items-center sm:justify-between sm:gap-3 ${t.archivedAt ? "ligne-annulee" : ""}`}
                         >
                           <div className="min-w-0 flex-1">
                             <p className="text-sm font-medium">

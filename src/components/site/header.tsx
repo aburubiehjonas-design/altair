@@ -233,7 +233,7 @@ export function SiteHeader({
                     </li>
                   </ul>
                 </div>
-                <div className="rounded-3xl border border-white/10 bg-white/4 p-6">
+                <div className="self-start rounded-3xl border border-white/10 bg-white/4 p-6">
                   <p className="text-xs font-semibold uppercase tracking-[0.16em] text-white/50">Bientôt</p>
                   <ul className="mt-4 flex flex-wrap gap-2">
                     {COMING_SOON.map((c) => (

@@ -36,6 +36,7 @@ Part imputée = montant HT × jours de chevauchement ÷ jours de la période de 
 - Chaque échéance passe ensuite par le prorata FIN-ALLOC-001 (jours calendaires, K-007) : un loyer mensuel de 3 000 € (échéance du 1er au 30 juin) compte 1 500 € sur 15 jours de juin.
 - Échéance coupée par la date de fin : montant × jours couverts ÷ jours de l'échéance, transmis au moteur à pleine précision de calcul (40 chiffres significatifs, aucun arrondi intermédiaire à 4 décimales) ; seul l'arrondi final au centime reste.
 - Double comptage (K-020) : une charge « achats alimentaires » ou « boissons » recoupe les factures d'Achats ; la saisie affiche un avertissement, renforcé quand des factures de la même catégorie existent sur la période, et le résultat estimé exclut la charge suspecte tant que l'utilisateur ne l'a pas gardée (FIN-RESULT-002, §7 bis).
+- Arrêt (C19-047) : `stopExpense` pose ou change le dernier jour compté (`recurrence_until`). Les échéances passées restent comptées, l'échéance en cours est réduite au prorata des jours. Seuls les jours dont le montant change doivent être dans des mois ouverts : une charge qui traverse un mois clôturé peut donc être arrêtée après ce mois. Montant révisé : arrêter l'ancienne charge la veille, puis saisir la nouvelle.
 
 ## 7. Résultat opérationnel estimé
 - CA HT = Σ HT des ventes de la période (lots importés).

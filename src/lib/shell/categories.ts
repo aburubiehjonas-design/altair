@@ -182,6 +182,8 @@ export function categoriesFor(
     centralPurchasing?: boolean;
     platformConsole?: boolean;
     purchasingManage?: boolean;
+    /** Droit « Pannes et entretien » (vrai par défaut). */
+    maintenance?: boolean;
     reglages?: ReglagesAccess;
   } = {},
 ): NavCategory[] {
@@ -218,7 +220,7 @@ export function categoriesFor(
           continue;
         }
         if (slug === "administratif") {
-          entries.push(...administratifEntries());
+          entries.push(...administratifEntries(opts.maintenance !== false));
           continue;
         }
         entries.push({
@@ -240,8 +242,8 @@ export function categoriesFor(
 }
 
 /** Menu Administratif (v0.797, maquette validée le 22/12/2026). */
-export function administratifEntries(): NavEntry[] {
-  return [
+export function administratifEntries(maintenance = true): NavEntry[] {
+  const all: NavEntry[] = [
     { href: "/administratif", label: "Vue d'ensemble", icon: "LayoutDashboard", also: [], exact: true },
     { href: "/administratif/controles", label: "Contrôles", icon: "ShieldCheck", also: [] },
     { href: "/administratif/documents", label: "Documents", icon: "FolderOpen", also: [] },
@@ -253,6 +255,8 @@ export function administratifEntries(): NavEntry[] {
     { href: "/administratif/ventes", label: "Étapes de vente", icon: "ListChecks", also: [] },
     { href: "/administratif/objectif", label: "Objectif et analyses", icon: "Target", also: [] },
   ];
+  // « Pannes et entretien » a son propre droit : pas de lien vers un refus (audit 360° C07-028).
+  return maintenance ? all : all.filter((e) => e.href !== "/administratif/pannes");
 }
 
 /** Droits qui ouvrent les entrées du menu Réglages (audit Réglages RG-09, lot 2). */

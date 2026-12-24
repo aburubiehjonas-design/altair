@@ -513,7 +513,7 @@ export async function deleteEstablishment(
       );
     await assertRecentExport(ctx.organizationId, tx); // REG-013 : archive téléchargée avant tout effacement
     // Verrou : deux suppressions de la même organisation passent l'une après l'autre.
-    await tx.execute(sql`SELECT id FROM organizations WHERE id = ${ctx.organizationId} FOR UPDATE`);
+    await tx.execute(sql`SELECT id FROM organizations WHERE id = ${ctx.organizationId} FOR NO KEY UPDATE`);
     // HX-22 : registres HACCP figés en PDF (lecture seule) avant l'effacement ; impossible = rien n'est effacé.
     const haccpArchives = await archiveHaccpBeforePurge(tx as unknown as DB, ctx, [e.id]);
     const { counts, blockers } = await purgeScope(
