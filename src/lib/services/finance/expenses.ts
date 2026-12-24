@@ -28,6 +28,7 @@ import {
   type Period,
   type Recurrence,
 } from "@/lib/finance";
+import { LectureGardee, empreinteDe } from "@/lib/cache/empreinte";
 import { writeAudit } from "@/lib/services/core/audit";
 import { dejaSaisi } from "@/lib/services/core/double-geste";
 import { requireEstablishment } from "@/lib/services/core/scope";
@@ -329,8 +330,36 @@ export async function queryPurchaseLines(
   establishmentIds: string[],
   period: Period,
   dbx: DB,
-): Promise<CogsPurchaseInput[]> {
+): Promise<readonly CogsPurchaseInput[]> {
   if (!establishmentIds.length) return [];
+  // Une longue période (exercice, pré-bilan) n'est relue que si une facture, une ligne ou un fournisseur a changé.
+  if (dbx !== defaultDb || addDays(period.from, KEPT_FROM_DAYS) > period.to)
+    return purchaseLinesUncached(ctx, establishmentIds, period, dbx);
+  const org = ctx.organizationId,
+    ids = [...establishmentIds].sort();
+  return KEPT_LINES.lire(
+    `${org}|${ids.join(",")}|${period.from}|${period.to}`,
+    () =>
+      empreinteDe(
+        dbx,
+        [schema.purchaseInvoices, schema.purchaseInvoiceLines, schema.suppliers].map((table) => ({
+          table,
+          where: eq(table.organizationId, org),
+        })),
+      ),
+    () => purchaseLinesUncached(ctx, ids, period, dbx),
+  );
+}
+
+const KEPT_FROM_DAYS = 60;
+const KEPT_LINES = new LectureGardee<readonly CogsPurchaseInput[]>((v) => v.length, 60_000);
+
+async function purchaseLinesUncached(
+  ctx: AccessContext,
+  establishmentIds: string[],
+  period: Period,
+  dbx: DB,
+): Promise<CogsPurchaseInput[]> {
   const i = schema.purchaseInvoices,
     l = schema.purchaseInvoiceLines;
   const rows = await dbx
