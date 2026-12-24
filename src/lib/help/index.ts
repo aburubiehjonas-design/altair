@@ -77,6 +77,8 @@ const EMPTY = new Set(
   ).split(" "),
 );
 
+const ASKING = ["combien", "pourquoi"];
+
 const keyed = (o: Record<string, string>) =>
   new Map(
     Object.entries(o).flatMap(([to, from]) =>
@@ -190,7 +192,11 @@ export function searchHelp(
   limit = 8,
   answers: readonly Answer[] = NOT_IN_ALTAIR,
 ): HelpHits {
-  const all = searchKey(raw).split(" ").filter(Boolean);
+  // « cmbien je dois » : ces petits mots disent la question, on les relit même mal tapés.
+  const all = searchKey(raw)
+    .split(" ")
+    .filter(Boolean)
+    .map((x) => ASKING.find((w) => x !== w && x.length > 5 && nearWord(x, w)) ?? x);
   const useful = [...new Set(all.filter((x) => !EMPTY.has(x)))].slice(0, 20);
   if (useful.join("").length < 2) {
     // « je dois combien ? » : que des petits mots, mais une expression connue d'un guide.

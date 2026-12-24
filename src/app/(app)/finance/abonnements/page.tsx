@@ -37,7 +37,7 @@ export default async function SubscriptionsPage({
       <PageHeader
         eyebrow="ALTAIR Finance"
         title="Abonnements"
-        description="Logiciels, téléphone, location de matériel… : tout ce que vous payez à intervalle régulier, repéré automatiquement dans les factures d'achat (Pennylane compris) et les charges des 26 derniers mois. Rien à saisir. Le loyer, les assurances, les salaires et les impôts sont listés à part, hors du total. Coûts estimés, la comptabilité officielle reste Pennylane."
+        description="Ce que vous payez régulièrement : logiciels, téléphone, location de matériel. ALTAIR le trouve seul dans vos factures et vos charges des 26 derniers mois. Loyer, assurances, salaires et impôts sont listés à part, hors du total. Ces coûts sont estimés : la comptabilité officielle reste Pennylane."
         actions={
           scope.establishments.length > 1 ? (
             <form method="get" action="/finance/abonnements" className="flex items-end gap-2">

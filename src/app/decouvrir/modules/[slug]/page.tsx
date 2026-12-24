@@ -255,7 +255,7 @@ export default async function ModulePage({ params }: Props) {
               <li key={o.slug}>
                 <Link
                   href={`/decouvrir/modules/${o.slug}`}
-                  className="st-card st-spot st-tilt flex h-full items-center gap-4 p-5"
+                  className="st-card st-spot st-tilt st-ligne flex h-full items-center gap-4 p-5"
                 >
                   <span
                     className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl text-white"

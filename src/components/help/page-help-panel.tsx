@@ -8,7 +8,7 @@ import { buttonClass } from "@/components/ui/primitives";
 import { HELP_OPEN, helpHref } from "./open";
 import { GuideSteps, TermText } from "./steps";
 
-type State = { path: string; content: PageHelpContent | null; failed: boolean };
+type State = { path: string; intro: string; content: PageHelpContent | null; failed: boolean };
 
 /**
  * Volet d'aide de la page ouverte (audit 360° du 23/12/2026) : les gestes de cette page, étape par étape, et ses mots
@@ -36,10 +36,12 @@ export function PageHelpPanel({ tablet = false }: { tablet?: boolean }) {
       }
       heading.current?.focus();
       setSlug(null);
-      setState({ path, content: null, failed: false });
+      // La phrase d'en-tête, coupée à deux lignes au téléphone (et masquée sur tablette HACCP), se lit ici en entier.
+      const intro = document.querySelector("[data-page-desc]")?.textContent?.trim() ?? "";
+      setState({ path, intro, content: null, failed: false });
       pageHelpAction(path).then(
-        (content) => setState((s) => (s?.path === path ? { path, content, failed: false } : s)),
-        () => setState((s) => (s?.path === path ? { path, content: null, failed: true } : s)),
+        (content) => setState((s) => (s?.path === path ? { ...s, content } : s)),
+        () => setState((s) => (s?.path === path ? { ...s, failed: true } : s)),
       );
     };
     window.addEventListener(HELP_OPEN, onOpen);
@@ -135,6 +137,11 @@ export function PageHelpPanel({ tablet = false }: { tablet?: boolean }) {
                 >
                   Voir l&apos;aide de la nouvelle page
                 </button>
+              )}
+              {state.intro && !moved && (
+                <p className="mb-3 text-sm leading-relaxed text-fg" data-page-intro>
+                  {state.intro}
+                </p>
               )}
               {state.content.guides.length > 0 && (
                 <ul className="-mx-2" data-page-guides>
