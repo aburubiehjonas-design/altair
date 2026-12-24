@@ -1585,4 +1585,4 @@
 - [x] Tour 17 (v0.1155) : facture reçue deux fois comptée une fois en trésorerie et dite dans le résultat, caisse importée en retard, pièces archivées écartées, suivi de paie par restaurant, absents hors de « qui travaille » (C19-112 à C19-119)
 - [x] Tour 18 (v0.1192) : relevé bancaire en retard sans effet sur le rythme prévu, simulations qui disent les charges absentes, alertes de coût sur les jours vendus seulement, avertissements d'import comptés (C19-120 à C19-123)
 - [x] Tour 19 (v0.1217) : ventes en retard dites dans Résultat et Mon argent, restaurant en retard ni classé ni « moins bon », prix sans quantité à l'import (C19-124 à C19-126)
-- [x] Tour 20 (v0.1224) : écart de stock non jugé quand des ventes manquent, trous de ventes signalés, achats lus en charges affichés dans la comparaison des restaurants (C19-127 à C19-129).
+- [x] Tour 20 (v0.1200) : écart de stock non jugé quand des ventes manquent, trous de ventes signalés, achats lus en charges affichés dans la comparaison des restaurants (C19-127 à C19-129).
