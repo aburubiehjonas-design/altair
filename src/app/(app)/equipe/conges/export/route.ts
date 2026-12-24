@@ -59,7 +59,7 @@ export async function GET(req: Request) {
             n(r.cp.projected),
           ]
         : Array(9).fill("")),
-      r.rc.enabled || r.rc.adjustmentsMin || r.rc.takenMin ? csvNum((r.rc.balanceMin / 60).toFixed(2)) : "",
+      r.rc.shown ? csvNum((r.rc.balanceMin / 60).toFixed(2)) : "",
     ].join(";"),
   );
   const body =

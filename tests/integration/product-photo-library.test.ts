@@ -110,8 +110,19 @@ describe("gestion de la photothèque (v0.440)", () => {
     let folders = await listLibraryFolders(ADMIN.userId);
     expect(folders.find((f) => f.folder === "boissons")).toMatchObject({ label: "Boissons sans alcool", count: 2 });
     expect(await deleteLibraryFolder(ADMIN.userId, boissons, "epicerie")).toBe(2);
+    // Page restée ouverte : la catégorie supprimée ne réapparaît pas toute seule (C14-080).
+    const gone = /n'existe plus/;
+    await expect(moveLibraryPhotos(ADMIN.userId, ids, boissons)).rejects.toThrow(gone);
+    await expect(deleteLibraryFolder(ADMIN.userId, "cremerie", boissons)).rejects.toThrow(gone);
+    await expect(
+      updateLibraryPhoto(ADMIN.userId, ids[0]!, { name: "sirop menthe", aliases: "", folder: boissons }),
+    ).rejects.toThrow(gone);
+    await expect(
+      addLibraryProduct(ADMIN.userId, { name: "Limonade", folder: boissons, bytes: testPng(62, 60) }),
+    ).rejects.toThrow(gone);
     folders = await listLibraryFolders(ADMIN.userId);
     expect(folders.some((f) => f.folder === "boissons")).toBe(false);
+    expect(folders.some((f) => f.folder === "cremerie")).toBe(true);
     expect((await listLibrary(ADMIN.userId)).filter((p) => p.folder === "epicerie").length).toBe(2);
   });
 
@@ -136,6 +147,16 @@ describe("gestion de la photothèque (v0.440)", () => {
     await expect(
       addLibraryProduct(ADMIN.userId, { name: "pommes de terre", folder: "", bytes: testPng(72, 72) }),
     ).rejects.toThrow(/déjà/);
+    // Une nouvelle photo « Patate » conviendrait aux mêmes produits : aucune des deux ne s'afficherait plus (C14-077).
+    const zip = await addLibraryPhotos(ADMIN.userId, [{ file: "LOT/legumes/patate.webp", bytes: testPng(73, 73) }]);
+    expect(zip.added).toEqual([]);
+    expect(zip.duplicates[0]!.reason).toMatch(/autre nom de la photo « Pomme de terre »/);
+    expect((await itemDisplayPhotos(A.ctx, [p1])).get(p1)).toBe(`lib:${pdt.id}`);
+    // Au-delà de 20 autres noms : refusé et dit, au lieu d'être coupé en silence.
+    const trop = Array.from({ length: 21 }, (_, i) => `variete${String.fromCharCode(97 + i)}${i}`).join(", ");
+    await expect(
+      updateLibraryPhoto(ADMIN.userId, pdt.id, { name: "Pomme de terre", aliases: trop, folder: "legumes" }),
+    ).rejects.toThrow(/20 autres noms au plus/);
   });
 
   it("produits sans photo de tous les comptes, les plus fréquents d'abord ; suppression en lot", async () => {

@@ -437,6 +437,8 @@ export async function reviewPass(
         .update(P)
         .set({ review: "refuse", refusalReason: reason, reviewedBy: ctx.userId, reviewedAt: new Date() })
         .where(eq(P.id, p.id));
+      // Refusé, il ne répond plus à la demande : le salarié est de nouveau relancé (C02-105).
+      await reopenRequests(tx, p);
       await writeAudit(tx, {
         organizationId: ctx.organizationId,
         userId: ctx.userId,
@@ -922,6 +924,40 @@ export async function submitMyPass(
 }
 
 /**
+ * Titre retiré ou refusé : la demande de justificatif à laquelle il répondait redevient ouverte, sauf si un autre titre couvre
+ * les mêmes dates. Renvoie ces autres titres. À appeler une fois le titre supprimé ou marqué refusé.
+ */
+async function reopenRequests(
+  tx: Pick<DB, "select" | "update">,
+  p: { employeeId: string; coverStart: string; coverEnd: string },
+) {
+  const others = await tx
+    .select({ review: P.review })
+    .from(P)
+    .where(
+      and(
+        eq(P.employeeId, p.employeeId),
+        ne(P.review, "refuse"),
+        lte(P.coverStart, p.coverEnd),
+        gte(P.coverEnd, p.coverStart),
+      ),
+    );
+  if (!others.length)
+    await tx
+      .update(R)
+      .set({ answer: null, answeredAt: null })
+      .where(
+        and(
+          eq(R.employeeId, p.employeeId),
+          eq(R.answer, "depose"),
+          gte(R.month, p.coverStart.slice(0, 7)),
+          lte(R.month, p.coverEnd.slice(0, 7)),
+        ),
+      );
+  return others;
+}
+
+/**
  * Le salarié retire son propre envoi tant qu'il n'est pas vérifié (prix, dates ou photo erronés). Même règle que
  * `deletePass` : le fichier reste au dossier. La demande de justificatif à laquelle il répondait redevient ouverte.
  */
@@ -943,29 +979,7 @@ export async function withdrawMyPass(ctx: AccessContext, passId: string, dbx: DB
       )
       .returning();
     if (!p) throw new TransportError("Seul un justificatif en vérification peut être retiré.");
-    const others = await tx
-      .select({ review: P.review })
-      .from(P)
-      .where(
-        and(
-          eq(P.employeeId, e.id),
-          ne(P.review, "refuse"),
-          lte(P.coverStart, p.coverEnd),
-          gte(P.coverEnd, p.coverStart),
-        ),
-      );
-    if (!others.length)
-      await tx
-        .update(R)
-        .set({ answer: null, answeredAt: null })
-        .where(
-          and(
-            eq(R.employeeId, e.id),
-            eq(R.answer, "depose"),
-            gte(R.month, p.coverStart.slice(0, 7)),
-            lte(R.month, p.coverEnd.slice(0, 7)),
-          ),
-        );
+    const others = await reopenRequests(tx, p);
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
       userId: ctx.userId,

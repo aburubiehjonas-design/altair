@@ -323,7 +323,8 @@ function ReceptionFields({
     truckTemperature: "",
     goods,
     declaredConform: declared,
-    problem: problem.trim() || (tooHot ? autoProblem : ""),
+    // Un problème écrit puis abandonné (« Conforme » touché ensuite) ne part pas avec une livraison conforme.
+    problem: nonConform ? problem.trim() || (tooHot ? autoProblem : "") : "",
     decision: nonConform ? decision || "accepte_reserve" : "accepte",
     correctiveAction: nonConform ? correctiveAction : "",
     comment,
