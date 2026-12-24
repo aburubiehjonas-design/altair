@@ -8,9 +8,10 @@
  */
 import { sansAccent } from "@/lib/format/sans-accent";
 import { randomBytes, randomInt, timingSafeEqual } from "node:crypto";
-import { and, desc, eq, gt, lt, sql } from "drizzle-orm";
+import { and, desc, eq, gt, lt, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
+import { organisationOuverte } from "@/lib/services/core/access";
 import { chacun } from "@/lib/ops/chacun";
 import { assertPermission, PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
 import { HR_DOC_LABELS, type HrDocKind } from "@/lib/team/documents";
@@ -585,7 +586,16 @@ async function resolve(loc: Locator, dbx: DB): Promise<Row> {
     [r] = await dbx
       .select()
       .from(schema.signatureRequests)
-      .where(eq(schema.signatureRequests.tokenHash, hashToken(loc.token)))
+      .where(
+        and(
+          eq(schema.signatureRequests.tokenHash, hashToken(loc.token)),
+          // Société fermée : plus rien à signer. Un document déjà signé reste lisible par la personne qui l'a signé.
+          or(
+            eq(schema.signatureRequests.status, "signe"),
+            organisationOuverte(schema.signatureRequests.organizationId),
+          ),
+        ),
+      )
       .limit(1);
     if (!r) throw new SignatureError("Ce lien n'est plus valable. Demandez-en un nouveau à votre responsable.");
   } else {

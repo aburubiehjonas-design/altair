@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { MESSAGE_COUPURE, MESSAGE_MUET, estCoupureReseau, sansCoupure } from "@/lib/web/coupure-reseau";
-import { sansDatesDeLaVeille, type Saisie } from "@/lib/web/saisie-gardee";
+import { gardeSiCachee, sansDatesDeLaVeille, type Saisie } from "@/lib/web/saisie-gardee";
 
 const lire = (p: string) => readFileSync(p, "utf8");
 const muet = () => new Error("An unexpected response was received from the server.");
@@ -76,5 +76,17 @@ describe("page rechargée pendant une saisie", () => {
   it("les écrans qui ont leur propre brouillon ne sont pas remis deux fois", () => {
     for (const f of ["round-form.tsx", "checklists/fill-form.tsx", "receptions/reception-form.tsx"])
       expect(lire(`src/app/(app)/haccp/${f}`), f).toContain("data-brouillon");
+  });
+
+  it("appli Commande : saisie gardée si le téléphone ferme la page, sauf les écrans qui ont leur brouillon", () => {
+    for (const p of ["/achats/panier", "/fournisseurs/nouveau", "/stocks", "/menus/fiches"])
+      expect(gardeSiCachee(p), p).toBe(true);
+    for (const f of [
+      "achats/commandes/order-forms.tsx",
+      "achats/factures/nouvelle/invoice-form.tsx",
+      "menus/recipe-form.tsx",
+      "stocks/inventaires/[id]/count-form.tsx",
+    ])
+      expect(lire(`src/app/(app)/${f}`), f).toContain("data-brouillon");
   });
 });

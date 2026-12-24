@@ -62,6 +62,7 @@
     right: 0;
   }
   table[data-cartes] tbody > tr > td[data-label] {
+    overflow-wrap: anywhere;
     position: relative;
     padding-left: 8.25rem;
   }

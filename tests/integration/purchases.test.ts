@@ -220,6 +220,8 @@ describe("Factures d'achat", () => {
     });
     const t = (await listTrackedItems(A.ctx)).find((i) => i.name === "Tomates grappe")!;
     expect(t.last.price).toBe("2.500000");
+    expect(t.previous).toEqual({ date: "2026-11-05", price: "2.350000" });
+    expect(t.purchases).toBe(2);
     expect(t.changePct).toBe("6.4");
     const h = await priceHistory(A.ctx, t.itemId);
     expect(h?.points.map((p) => p.unitPriceHt)).toEqual(["2.350000", "2.500000"]);

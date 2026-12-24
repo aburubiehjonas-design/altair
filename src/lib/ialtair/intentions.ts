@@ -257,6 +257,10 @@ export const INTENTIONS: readonly Intention[] = [
     motifs: [
       [
         15,
+        "compare\\w* (?:\\w+ ){0,2}(?:restaurants?|etablissements?|sites?|adresses?)|quel(?:le)? (?:est (?:le |mon )?(?:meilleur )?)?(?:restaurant|etablissement|site|adresse)(?: (?:marche|fait|vend|rapporte|tourne|est))?(?: (?:le |la )?(?:mieux|plus|moins|meilleure?))?",
+      ],
+      [
+        15,
         "part (?:des |du |de la |de l |de |d )(?:mes |nos )?(?:boissons?|alcools?|vins?|bieres?|desserts?|entrees?|plats|cocktails?|cafes?|pizzas?|menus?)",
       ],
       [
@@ -320,6 +324,16 @@ export const INTENTIONS: readonly Intention[] = [
     motifs: [
       [
         15,
+        "(?:le |les )?(?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)s? (?:\\w+ ){0,5}(?:que|ou|contre|vs|par rapport au) (?:le |les )(?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)s?",
+      ],
+      [15, "meilleur chiffre"],
+      [15, "(?:ventes?|ca|chiffre(?: d affaires)?|vendu|fait) (?:en |a |de |par |sur )(?:livraisons?|emporter|place)"],
+      [
+        15,
+        "quel jour (?:de |du |d )(?:l annee|mois|janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre) (?:\\w+ ){0,3}(?:pire|meilleur|plus)",
+      ],
+      [
+        15,
         "(?:si )?(?:je |on |nous )ferm\\w* (?:le |les |tous les )?(?:lundis?|mardis?|mercredis?|jeudis?|vendredis?|samedis?|dimanches?)",
       ],
       [
@@ -369,6 +383,10 @@ export const INTENTIONS: readonly Intention[] = [
     page: "/ventes/analyse",
     defaut: "mois",
     motifs: [
+      [
+        15,
+        "(?:plats?|desserts?|entrees?|boissons?|vins?|produits?) (?:\\w+ ){0,2}(?:le |la )?(?:plus|mieux|moins(?: bien)?) (?:marche|sorti|vendu|parti|plu)",
+      ],
       [
         12,
         "(?:classement|palmares) (?:des|de mes|de nos) (?:plats?|ventes?|produits?)|(?:se vend|se vendent) (?:bien|mal)",
@@ -422,6 +440,10 @@ export const INTENTIONS: readonly Intention[] = [
     page: "/finance/masse-salariale",
     defaut: "mois",
     motifs: [
+      [
+        15,
+        "productivite(?: par heure)?|(?:ca|chiffre(?: d affaires)?|ventes?|euros?|fait on) (?:\\w+ ){0,2}par (?:heures? (?:travaillee?s?|de travail)|salarie|employe|tete)|heures? de travail pour (?:faire )?\\d+(?: euros?)?(?: (?:de |d )?(?:ventes?|ca|chiffre))?",
+      ],
       [
         15,
         "(?:coute|cout|couts|coutent|revient) (?:\\w+ ){0,3}(?:un|une|d un|d une|par|chaque) (?:salarie|employe|personne|serveur|serveuse|cuisinier|commis|plongeur|barman|runner|manager) (?:\\w+ ){0,2}(?:en moyenne|moyen)",
@@ -526,6 +548,11 @@ export const INTENTIONS: readonly Intention[] = [
     page: "/finance/charges",
     defaut: "mois",
     motifs: [
+      [15, "factures? (?:de |d )?(?:l )?(?:edf|engie|electricite|gaz|telephone|internet|assurance)|(?:edf|engie)"],
+      [
+        15,
+        "(?:assurances?|comptables?|expert comptable|telephone|internet|entretien|menage) (?:\\w+ ){0,3}(?:coute(?:nt)?|revien(?:t|nent))|(?:coute(?:nt)?|revient|payer?|paye) (?:\\w+ ){0,3}(?:assurances?|comptables?|expert comptable|telephone|internet)|taux de charges?",
+      ],
       [
         15,
         "(?:frais|commissions?|couts?) (?:de |du |des |de la )?(?:bancaires?|banque|carte bleue|cartes? bancaires?|cb|tpe)|(?:prend|prennent|coute|coutent) (?:la |le |ma |mon |les |mes )?(?:banque|cartes? (?:bleues?|bancaires?)|cb|tpe|terminal)",
@@ -551,6 +578,10 @@ export const INTENTIONS: readonly Intention[] = [
     defaut: null,
     sens: "futur",
     motifs: [
+      [
+        15,
+        "(?:va|vont|devrait) (?:me |nous )?(?:il )?(?:me |nous )?rester (?:a |en )?(?:la |le )?fin|(?:va|vont) (?:t il )?(?:me |nous )?rester (?:en banque|sur le compte)",
+      ],
       [
         15,
         "(?:etre|suis|serai|sera|serons|finir) a sec|(?:manquer|court|plus) d argent|tenir (?:\\w+ ){0,4}(?:avec|sans) (?:\\w+ ){0,3}(?:argent|tresorerie|ventes?|rentrees?)",
@@ -619,6 +650,7 @@ export const INTENTIONS: readonly Intention[] = [
     defaut: null,
     sens: "futur",
     motifs: [
+      [15, "produits? (?:\\w+ ){0,3}(?:livrees?|livres?)"],
       [13, "livreurs?"],
       [
         11,
@@ -647,6 +679,11 @@ export const INTENTIONS: readonly Intention[] = [
     page: "/stocks",
     defaut: null,
     motifs: [
+      [
+        15,
+        "perdu (?:\\w+ ){0,2}(?:marchandises?|nourriture|produits?)|(?:marchandises?|nourriture|produits?) (?:\\w+ ){0,3}perdue?s?",
+      ],
+      [15, "(?:point|etat|bilan|inventaire) (?:\\w+ ){0,1}(?:sur |de |des |du )?(?:les |mes |nos |le |mon )?stocks?"],
       [15, "(?:dois|doit|faut|faudrait)(?: je| t on| il| on)? (?:\\w+ )?jeter"],
       [15, "(?:perime|perimes|perimer|periment|perimera|perimeront)(?: bientot| demain| aujourd hui| cette semaine)?"],
       [15, "(?:quoi|que|qu est ce que|qu est ce qu|ce que|ce qu) (?:\\w+ ){0,5}(?:re)?commander"],
@@ -691,6 +728,23 @@ export const INTENTIONS: readonly Intention[] = [
     page: "/achats",
     defaut: "mois",
     motifs: [
+      [
+        15,
+        "fournisseurs? (?:de |d )(?:viandes?|poissons?|legumes?|fruits?|boissons?|vins?|bieres?|fromages?|pains?|volailles?|surgeles?|cafe|epicerie)",
+      ],
+      [
+        15,
+        "(?:delais?|conditions?) (?:de )?(?:paiement|reglement)(?! (?:\\w+ ){0,3}clients?)|minimums? (?:de |d )?commande|franco|montant (?:minimum|minimal) (?:\\w+ ){0,2}commande|commande (?:minimum|minimale)",
+      ],
+      [
+        15,
+        "(?:quand|avant quelle heure|a quelle heure|quel jour|jusqu a quand) (?:\\w+ ){0,5}(?:passer (?:ma |la |une |mes )?commandes?|commander)|heures? limites? (?:de |pour )(?:commande|commander)",
+      ],
+      [
+        15,
+        "(?:quels?|qui) (?:\\w+ ){0,2}livre(?:nt)? (?:le |les |du |en )?(?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|week end)s?|jours? de livraison",
+      ],
+      [15, `achats? ${BOUGE}`],
       [
         15,
         "(?:peux|peut|puis)(?: je| on)? (?:encore )?(?:depenser|acheter|commander) (?:\\w+ ){0,3}(?:achats?|cette semaine)",
@@ -741,6 +795,9 @@ export const INTENTIONS: readonly Intention[] = [
     page: "/menus",
     defaut: "mois",
     motifs: [
+      [15, "coute(?:nt)? (?:\\w+ ){1,5}a (?:faire|produire|preparer)"],
+      [15, "plats? (?:\\w+ ){0,3}(?:mettre|mets|met) en avant|quels? (?:plats? )?(?:mettre|pousser) en avant"],
+      [15, "(?:cout|prix de revient) (?:d |de )(?:une |la )?portions?"],
       [15, "(?:plats?|desserts?|entrees?) (?:\\w+ ){0,2}(?:plus|moins) chers?"],
       [
         15,
@@ -791,6 +848,10 @@ export const INTENTIONS: readonly Intention[] = [
     motifs: [
       [
         15,
+        "combien de (?:personnes|monde|gens|salaries|serveurs|cuisiniers) (?:\\w+ ){0,3}(?:mettre|prevoir|planifier|falloir)",
+      ],
+      [
+        15,
         "(?:mettre|prevoir|faut|faudrait|besoin|renforcer) (?:\\w+ ){0,3}(?:plus|moins|davantage) de (?:monde|personnel|serveurs?|cuisiniers?|gens|bras)",
       ],
       [15, "(?:heures?|shifts?|horaires?|services?) (?:\\w+ ){0,3}(?:a|reste a) planifier"],
@@ -822,6 +883,11 @@ export const INTENTIONS: readonly Intention[] = [
     sens: "futur",
     defaut: "jour",
     motifs: [
+      [15, "combien de (?:gens|personnes|monde) (?:\\w+ ){0,2}(?:dans|compose\\w*) (?:l |mon |notre )?equipe"],
+      [
+        15,
+        "(?:qui|quelqu un|combien de (?:personnes|salaries|gens)|un salarie|des salaries|un mineur|des mineurs) (?:\\w+ ){0,6}(?:48 ?h(?:eures)?|11 ?h(?:eures)?|35 ?h(?:eures)? de repos|heures de repos|pauses?|repos quotidien|repos hebdomadaire)|alertes? (?:du |de |au |sur le |dans le )planning|planning (?:\\w+ ){0,3}(?:legal|conforme|en regle|respecte)",
+      ],
       [
         15,
         "combien (?:j ai|on a|ai je|nous avons) (?:de |d )(?:salaries?|employes?|apprenties?|apprentis|stagiaires?|cdi|cdd|extras)",
@@ -899,6 +965,7 @@ export const INTENTIONS: readonly Intention[] = [
     page: "/pointeuse",
     defaut: "mois",
     motifs: [
+      [15, "qui (?:\\w+ ){0,6}(?:souvent|le plus|toujours) (?:\\w+ )?en retard"],
       [
         15,
         "(?!(?:qui|on|j|personne|monde)(?= ))[a-z]{3,} (?:a|ont)(?: t (?:il|elle|ils|elles))? (?:bien |deja )?pointe",
@@ -968,6 +1035,7 @@ export const INTENTIONS: readonly Intention[] = [
     page: "/clients",
     defaut: null,
     motifs: [
+      [15, "clients? (?:sont |est |ont ete )?(?:deja )?revenus?|clients? vips?|vips?"],
       [15, "plus (?:gros|grosse|grands?|bons?) clients?"],
       [
         15,
@@ -983,6 +1051,7 @@ export const INTENTIONS: readonly Intention[] = [
     page: "/ventes/tickets",
     defaut: "mois",
     motifs: [
+      [15, "ventes? annulees?"],
       [
         15,
         "(?:combien|nombre|total) (?:de |d )(?:(?:tickets?|additions?)(?! (?:moyen|resto|restaurants?|pour))|(?:articles?|produits?)(?: \\w+){0,2} vendu(?:e?s)?)|(?:combien |quelles? |mes |les |des )?(?:de |d )?(?:remises?|annulations?|ristournes?|gestes? commercia(?:l|ux))(?! (?:\\w+ ){0,3}(?:fournisseurs?|livraisons?|reservations?|metro))|tickets? annules?|combien d offerts",
@@ -1069,6 +1138,12 @@ export const INTENTIONS: readonly Intention[] = [
     page: "/haccp",
     defaut: null,
     motifs: [
+      [13, "controles? (?:\\w+ ){0,4}(?:faits?|finis?|termines?|oublies?|rates?)"],
+      [
+        15,
+        "huiles? (?:de |des |du )?(?:friture|friteuses?)|(?:changer|changement|filtrer|change\\w*|filtre\\w*) (?:\\w+ ){0,2}(?:huiles?|friteuses?)",
+      ],
+      [15, "(?:frigos?|chambres? froides?|congelateurs?|vitrines?|temperatures?) (?:\\w+ ){0,3}depasse\\w*"],
       [15, "(?:frigos?|chambres?|congelateurs?|vitrines?) (?:\\w+ ){0,4}(?:trop|assez) (?:chaude?s?|froide?s?)"],
       [
         15,
@@ -1094,6 +1169,7 @@ export const INTENTIONS: readonly Intention[] = [
     page: "/reputation",
     defaut: null,
     motifs: [
+      [15, "(?:avis|commentaires?) (?:\\w+ ){0,3}(?:parlent?|citent?|mentionnent?|evoquent?)"],
       [15, "(?:meilleurs?|pires?) (?:\\w+ )?avis"],
       [
         11,
@@ -1113,6 +1189,10 @@ export const INTENTIONS: readonly Intention[] = [
     page: "/administratif",
     defaut: null,
     motifs: [
+      [
+        15,
+        "(?:ou est|ou trouver|ou se trouve|trouve moi|retrouve\\w*) (?:mon |ma |mes |le |la |les |l )?(?:bail|kbis|assurance|licence|contrat d assurance|attestation\\w*)|commission de securite",
+      ],
       [15, "(?:pas |non |encore )?signe\\w* (?:\\w+ ){0,2}contrats?|contrats? (?:\\w+ ){0,3}signe\\w*"],
       [15, "visites? medicales?|medecine du travail"],
       [15, "periodes? d essai|titres? de sejour|autorisations? de travail"],
@@ -1173,7 +1253,7 @@ export const INTENTIONS: readonly Intention[] = [
     motifs: [
       [
         3,
-        "^(?:bonjour|bonsoir|salut|coucou|hello|merci|merci beaucoup|super|parfait|ok|d accord|au revoir)(?: ialtair| ia ltair| altair)?$",
+        "^(?:bonjour|bonsoir|salut|coucou|hello|merci|merci beaucoup|super|parfait|ok|ok merci|d accord|au revoir|non|non merci|autre chose|rien|c est bon|c est tout|laisse tomber)(?: ialtair| ia ltair| altair)?$",
       ],
     ],
     exemples: [],

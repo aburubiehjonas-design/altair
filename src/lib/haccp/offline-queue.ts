@@ -80,3 +80,19 @@ export function impossibleTemperature(raw: string): boolean {
   const n = Number(v);
   return n < -60 || n > 300;
 }
+
+/**
+ * Température en cours de frappe, pour l'aide à l'écran seulement (le serveur recalcule la conformité en Decimal) : l'unité
+ * tapée est acceptée comme au serveur (« 190 °C »). NaN si la valeur est illisible ou impossible : l'écran le dit au lieu de
+ * réclamer une action corrective pour une faute de frappe (tour 20).
+ */
+export function temperatureTapee(raw: string): number {
+  const v = raw.trim().replace(/\s*°\s*C?$/i, "");
+  return impossibleTemperature(v) ? NaN : Number(v.replace("−", "-").replace(",", "."));
+}
+
+/** Même règle pour un taux (« 26 % ») : NaN s'il est illisible ou au-dessus de 100. */
+export function tauxTape(raw: string): number {
+  const v = raw.trim().replace(/\s*%$/, "").replace(",", ".");
+  return /^\d{1,3}(\.\d{1,2})?$/.test(v) && Number(v) <= 100 ? Number(v) : NaN;
+}
