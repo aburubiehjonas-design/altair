@@ -8,6 +8,7 @@
  * archivé et invisible partout ailleurs. Un fournisseur sans aucun historique est effacé entièrement.
  * Les produits restent (fiches techniques, inventaires) : seul leur prix chez ce fournisseur disparaît.
  */
+import { allFor } from "@/lib/db/concurrency";
 import { and, count, eq, inArray, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { AnyPgColumn, PgTable } from "drizzle-orm/pg-core";
@@ -131,11 +132,11 @@ async function buildPreview(
         .groupBy(schema.supplierOfferPrices.offerId)
     : [];
   const offerSupplier = new Map(offerRows.map((o) => [o.id, o.supplierId]));
-  const [changes, refs, templates, logos] = await Promise.all([
-    countBy(dbx, schema.catalogPriceChanges, ids),
-    countBy(dbx, schema.supplierCustomerRefs, ids),
-    countBy(dbx, schema.orderTemplates, ids),
-    countBy(dbx, schema.supplierLogos, ids),
+  const [changes, refs, templates, logos] = await allFor(dbx, [
+    () => countBy(dbx, schema.catalogPriceChanges, ids),
+    () => countBy(dbx, schema.supplierCustomerRefs, ids),
+    () => countBy(dbx, schema.orderTemplates, ids),
+    () => countBy(dbx, schema.supplierLogos, ids),
   ]);
   const history = new Map<string, number>();
   for (const t of HISTORY())

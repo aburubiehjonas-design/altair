@@ -3,6 +3,7 @@
  * Lecture : « finance.view » ; événements : « budget.manage » (écritures auditées). Filtrage par organisation et contrôle de
  * chaque établissement. Jours fériés et vacances scolaires sont calculés sans appel réseau (src/lib/forecast/calendar.ts).
  */
+import { allFor } from "@/lib/db/concurrency";
 import { and, asc, eq, gte, inArray, isNull, lte, or } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
@@ -181,16 +182,17 @@ export async function calendarForecast(
   dbx: DB = defaultDb,
 ): Promise<AdjustedForecast & { events: Awaited<ReturnType<typeof listForecastEvents>> }> {
   assertPermission(ctx, "finance.view");
-  const [forecast, zones, events, history] = await Promise.all([
-    revenueForecast(ctx, establishmentIds, period, dbx),
-    establishmentZones(ctx, establishmentIds, dbx),
-    listForecastEvents(ctx, establishmentIds, period, dbx),
-    dailyActuals(
-      ctx,
-      establishmentIds,
-      { from: addDays(period.from, -EFFECT_HISTORY_DAYS), to: addDays(period.from, -1) },
-      dbx,
-    ),
+  const [forecast, zones, events, history] = await allFor(dbx, [
+    () => revenueForecast(ctx, establishmentIds, period, dbx),
+    () => establishmentZones(ctx, establishmentIds, dbx),
+    () => listForecastEvents(ctx, establishmentIds, period, dbx),
+    () =>
+      dailyActuals(
+        ctx,
+        establishmentIds,
+        { from: addDays(period.from, -EFFECT_HISTORY_DAYS), to: addDays(period.from, -1) },
+        dbx,
+      ),
   ]);
   const cal: CalendarEvent[] = events.map((e) => ({
     id: e.id,

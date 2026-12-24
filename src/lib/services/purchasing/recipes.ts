@@ -2,6 +2,7 @@
  * ALTAIR Menus : fiches techniques, coût matière, versions, plan de production. Sorti de stock.ts (ARC-23, v0.621),
  * code inchangé. Chaque fonction : permission, filtrage organization_id, audit pour toute écriture.
  */
+import { allFor } from "@/lib/db/concurrency";
 import { typedNumber } from "@/lib/format/nombre-saisi";
 import { YIELD_UNIT_CODES } from "@/lib/db/value-lists";
 import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
@@ -202,9 +203,9 @@ const ITEM_UNIT_COLS = {
 };
 
 export async function recipeGraphMaps(ctx: AccessContext, dbx: DB = defaultDb) {
-  const [graph, versions] = await Promise.all([
-    loadRecipeGraphUnchecked(ctx, dbx),
-    loadRecipeVersionsUnchecked(ctx, dbx),
+  const [graph, versions] = await allFor(dbx, [
+    () => loadRecipeGraphUnchecked(ctx, dbx),
+    () => loadRecipeVersionsUnchecked(ctx, dbx),
   ]);
   const items = await dbx
     .select(ITEM_UNIT_COLS)
