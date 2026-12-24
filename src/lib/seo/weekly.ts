@@ -13,6 +13,7 @@ export interface WeeklyKeyword {
 }
 export interface WeeklyInput {
   name: string;
+  city?: string | null;
   description: string | null;
   /** Recherches Google du dernier mois complet (vide = pas encore relevées). */
   keywords: readonly WeeklyKeyword[];
@@ -44,13 +45,21 @@ export function isoWeek(day: string): string {
   return `${year}-W${String(week).padStart(2, "0")}`;
 }
 
+/** Mots de métier présents dans beaucoup de noms : seuls, ils ne désignent pas ce restaurant. */
+const COMMON_WORDS = new Set(
+  "restaurant resto bistrot bistro brasserie cafe cafeteria pizzeria pizza creperie auberge taverne trattoria osteria table maison cuisine comptoir cantine cave grill rotisserie boulangerie salon food burger sushi chez dans pour avec les des".split(
+    " ",
+  ),
+);
 /** Recherche sur le nom du restaurant (« lion d'argent paris ») : déjà gagnée, rien à faire. */
-export function isBranded(keyword: string, name: string): boolean {
+export function isBranded(keyword: string, name: string, city: string | null = null): boolean {
   const k = ` ${normName(keyword)} `;
-  return normName(name)
+  const place = new Set(normName(city).split(" "));
+  const own = normName(name)
     .split(" ")
-    .filter((w) => w.length >= 4)
-    .some((w) => k.includes(` ${w} `));
+    .filter((w) => w.length >= 4 && !COMMON_WORDS.has(w) && !place.has(w));
+  // Nom fait seulement de mots courants (« Brasserie de Lyon ») : il faut le nom entier, sinon « brasserie lyon » serait perdue.
+  return own.length ? own.some((w) => k.includes(` ${w} `)) : k.includes(` ${normName(name)} `);
 }
 
 const DAY_WORDS: Record<string, Day> = {
@@ -95,7 +104,7 @@ export const themeOf = (keyword: string) => THEMES.find((t) => ` ${plain(keyword
 export function weeklyTasks(i: WeeklyInput): WeeklyTask[] {
   const out: WeeklyTask[] = [];
   const desc = ` ${plain(i.description ?? "")} `.replace(/[^a-z0-9]+/g, " ");
-  const generic = i.keywords.filter((k) => !isBranded(k.keyword, i.name));
+  const generic = i.keywords.filter((k) => !isBranded(k.keyword, i.name, i.city));
   // 1. Recherches fréquentes absentes de la description (2 au plus).
   for (const k of generic
     .filter(
@@ -112,7 +121,7 @@ export function weeklyTasks(i: WeeklyInput): WeeklyTask[] {
       label: `Ajouter « ${k.keyword} » à la description`,
       detail:
         k.count != null
-          ? `${k.count} recherches le mois dernier`
+          ? `${k.count} recherches en un mois`
           : k.below != null
             ? `moins de ${k.below} recherches`
             : undefined,

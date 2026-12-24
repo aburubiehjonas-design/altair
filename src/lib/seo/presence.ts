@@ -111,6 +111,14 @@ export interface PresenceInput {
   sites: readonly { code: string; label: string; check: "ok" | "a_corriger" | "a_verifier"; url: string }[];
 }
 
+/** Horaires : seulement les jours qui diffèrent (la ligne complète a un segment par jour, du lundi au dimanche). */
+function onlyDays(line: string | null, days?: readonly Day[]): string {
+  const parts = (line ?? "").split(" · ");
+  return days?.length && parts.length === DAYS.length
+    ? parts.filter((_, i) => days.includes(DAYS[i]!)).join(" · ")
+    : (line ?? "");
+}
+
 function napIssues(platform: PresencePlatform, fields: FieldCompare[], href: string): PresenceIssue[] {
   const name = PLATFORM_LABELS[platform];
   return fields
@@ -125,7 +133,7 @@ function napIssues(platform: PresencePlatform, fields: FieldCompare[], href: str
           : `${FIELD_LABELS[f.field]} absent${ACCORD[f.field][0]} de ${name}`,
       advice:
         f.state === "different"
-          ? `${name} affiche « ${f.site ?? ""} » au lieu de « ${f.reference ?? ""} ».`
+          ? `${name} affiche « ${onlyDays(f.site, f.days)} » au lieu de « ${onlyDays(f.reference, f.days)} ».`
           : `Ajoutez-${ACCORD[f.field][1]} : « ${f.reference ?? ""} ».`,
       weight: FIELD_WEIGHT[f.field],
       href,

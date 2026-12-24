@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
   anonymizeReviewExcerpt,
+  closuresToAnnounce,
   easterDay,
+  factLines,
+  isDay,
   parseAiSuggestion,
   pickSource,
   postProblems,
@@ -174,5 +177,60 @@ describe("Actualités Google : moments de l'année", () => {
     expect(seasonalMoments("2026-12-30").map((m) => m.code)).toContain("epiphanie-2027");
     expect(seasonalMoments("2026-05-25").map((m) => m.code)).toContain("fete-des-meres-2026"); // dernier dimanche de mai : 31/05
     expect(seasonalMoments("2026-10-10")).toEqual([]);
+  });
+});
+
+describe("audit 360°, lot 8 : dates et textes justes", () => {
+  const est = { name: "Le Bistrot", city: "Lyon", today: "2027-02-01" };
+  const row = (id: string, day: string, serviceId: string | null = null) => ({
+    id,
+    day,
+    serviceId,
+    service: serviceId ? "Midi" : null,
+  });
+
+  it("date impossible refusée", () => {
+    for (const d of ["2026-02-31", "2026-13-01", "2026-04-31", "2027-02-29", "2026-00-10", "2026-01-00", "2026-01-32"])
+      expect(isDay(d), d).toBe(false);
+    expect(isDay("2028-02-29")).toBe(true);
+    expect(isDay("2026-12-31")).toBe(true);
+  });
+
+  it("fermeture de plusieurs jours : une seule annonce, par service, jamais redite", () => {
+    const rows = [row("b", "2026-08-11"), row("a", "2026-08-10"), row("c", "2026-08-12"), row("m", "2026-08-11", "s1")];
+    const g = closuresToAnnounce(rows, new Set());
+    expect(g).toHaveLength(2);
+    expect(g[0]).toMatchObject({ ids: ["a", "b", "c"], from: "2026-08-10", to: "2026-08-12", serviceId: null });
+    expect(closuresToAnnounce(rows, new Set(["b"])).map((x) => x.ids)).toEqual([["m"]]);
+    expect(closuresToAnnounce([row("a", "2026-08-10"), row("d", "2026-08-12")], new Set())).toHaveLength(2);
+  });
+
+  it("textes de fermeture : période, service nommé, raison interne jamais publiée", () => {
+    const f = { source: "horaires" as const, key: "a", day: "2027-02-10", closed: true, note: "dégât des eaux" };
+    expect(templateDraft({ ...f, until: "2027-02-14" }, est).summary).toMatch(
+      /fermé du mercredi 10 février au dimanche 14 février/,
+    );
+    const lunch = templateDraft({ ...f, closed: false, service: "Midi" }, est).summary;
+    expect(lunch).toMatch(/service « Midi » sera exceptionnellement fermé le mercredi 10 février/);
+    for (const x of [f, { ...f, closed: false }]) {
+      expect(templateDraft(x, est).summary).not.toMatch(/dégât/i);
+      expect(factLines(x, est).join()).not.toMatch(/dégât/i);
+    }
+  });
+
+  it("fête : « c'est aujourd'hui » si l'actualité paraît le jour même, « approche » avant", () => {
+    const f = {
+      source: "saison" as const,
+      key: "chandeleur-2027",
+      moment: { code: "chandeleur-2027", label: "la Chandeleur", day: "2027-02-02", hint: "Crêpes." },
+    };
+    expect(templateDraft(f, { ...est, publishDay: "2027-02-02" }).summary).toMatch(/Chandeleur, c'est aujourd'hui/);
+    expect(templateDraft(f, est).summary).toMatch(/approche/);
+  });
+
+  it("fête des mères : repoussée en juin quand le dernier dimanche de mai est la Pentecôte", () => {
+    const day = (from: string) => seasonalMoments(from).find((m) => m.code.startsWith("fete-des-meres"))?.day;
+    expect(day("2026-05-25")).toBe("2026-05-31");
+    expect(day("2034-05-25")).toBe("2034-06-04");
   });
 });
