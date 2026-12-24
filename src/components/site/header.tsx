@@ -6,7 +6,7 @@ import { useChanged } from "@/lib/react/use-changed";
 import { ArrowRight, ChevronDown, Menu, X } from "lucide-react";
 import { AltairWordmark } from "@/components/brand/logo";
 import type { SiteModule } from "@/lib/site/catalog";
-import { GUIDE_LINKS, PAGES, SITE_HOME } from "@/lib/site/nav-links";
+import { CONTACT, GUIDE_LINKS, PAGES, SITE_HOME } from "@/lib/site/nav-links";
 import { SiteIcon } from "./icons";
 
 /** Ce que le menu montre d'un module : le catalogue complet reste sur le serveur (il pesait 40 Ko dans chaque page). */
@@ -111,13 +111,17 @@ export function SiteHeader({
       onPointerLeave={(e) => e.pointerType === "mouse" && hoverClose()}
       onBlur={(e) => {
         // Au clavier, sortir de l'en-tête referme le menu (il restait ouvert par-dessus la page).
-        if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget)) setOpen(null);
+        // Même règle pour le tiroir du téléphone : le focus partait sur la page cachée dessous.
+        if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget)) {
+          setOpen(null);
+          setDrawer(false);
+        }
       }}
     >
       {/* Le flou est porté par un calque à part : posé sur l'en-tête, il enfermerait le tiroir « fixed » dans ses 64 px. */}
       <div
         aria-hidden
-        className={`pointer-events-none absolute inset-0 border-b transition-[background-color,box-shadow,border-color,opacity] duration-300 ${solid ? "border-white/10 bg-night/85 shadow-[0_10px_40px_-20px_rgb(0_0_0/0.7)] backdrop-blur-xl" : "border-transparent"}`}
+        className={`pointer-events-none absolute inset-0 border-b transition-[background-color,box-shadow,border-color,opacity] duration-300 ${drawer ? "border-white/10 bg-night" : solid ? "border-white/10 bg-night/85 shadow-[0_10px_40px_-20px_rgb(0_0_0/0.7)] backdrop-blur-xl" : "border-transparent"}`}
       />
       <div className="st-wrap relative flex h-16 items-center gap-4">
         <Link href={SITE_HOME} aria-label="ALTAIR, accueil du site" className="flex min-h-11 shrink-0 items-center">
@@ -278,7 +282,7 @@ export function SiteHeader({
             <DrawerGroup title="Solutions" links={[...GUIDE_LINKS, PAGES.metiers, PAGES.groupes, PAGES.pourquoi]} />
             <DrawerGroup
               title="En savoir plus"
-              links={[PAGES.demonstration, PAGES.conseils, PAGES.securite, PAGES.faq]}
+              links={[PAGES.demonstration, PAGES.conseils, PAGES.securite, PAGES.faq, CONTACT]}
             />
             <div className="grid gap-3 pb-10 pt-2">
               <Link href={cta.href} className="st-btn st-btn-red">

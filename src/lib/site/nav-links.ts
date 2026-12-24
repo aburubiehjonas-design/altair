@@ -67,3 +67,6 @@ export const PAGES = {
     hint: "Hygiène, équipe, achats : les règles expliquées",
   },
 } as const satisfies Record<string, NavLink>;
+
+/** Écrire ou téléphoner à ALTAIR : page publique, hors du plan de /decouvrir (elle sert aussi aux applications des stores). */
+export const CONTACT = { href: "/assistance", label: "Nous contacter" } as const satisfies NavLink;
