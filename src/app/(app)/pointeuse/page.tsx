@@ -47,6 +47,8 @@ export default async function ClockDayPage({
   const stateLabel = (st: keyof typeof CLOCK_STATE_LABEL) =>
     st === "absent" && day < today ? "Pas pointé" : CLOCK_STATE_LABEL[st];
   const canManage = hasPermission(s.ctx, "clock.manage");
+  // La borne se pose sur la tablette : le comptable la voyait et tombait sur « Accès refusé ».
+  const canKiosk = hasPermission(s.ctx, "clock.kiosk");
   const b = est ? await dayBoard(s.ctx, est.id, day) : null;
   const label = new Intl.DateTimeFormat("fr-FR", {
     timeZone: "UTC",
@@ -136,12 +138,14 @@ export default async function ClockDayPage({
                 Lendemain →
               </Link>
             )}
-            <Link
-              href={`/pointeuse/borne?e=${est.id}`}
-              className="ml-auto inline-flex h-10 shrink-0 items-center rounded-btn bg-accent px-3 font-semibold text-white shadow-accent hover:bg-accent-strong"
-            >
-              Ouvrir la borne
-            </Link>
+            {canKiosk && (
+              <Link
+                href={`/pointeuse/borne?e=${est.id}`}
+                className="ml-auto inline-flex h-10 shrink-0 items-center rounded-btn bg-accent px-3 font-semibold text-white shadow-accent hover:bg-accent-strong"
+              >
+                Ouvrir la borne
+              </Link>
+            )}
           </div>
           {/* Trois chiffres côte à côte, même sur téléphone (v0.365) : avant, trois grandes cartes empilées. */}
           <div className="grid grid-cols-3 gap-2 sm:gap-4">
@@ -164,7 +168,7 @@ export default async function ClockDayPage({
             <EmptyState
               title="Personne n'est prévu ni n'a pointé ce jour-là"
               action={
-                canManage ? (
+                canManage && canKiosk ? (
                   <Link href={`/pointeuse/borne?e=${est.id}`} className="text-sm text-accent hover:underline">
                     Ouvrir la borne
                   </Link>

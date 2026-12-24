@@ -262,13 +262,15 @@ export default async function MarketingTodayPage({
             </Card>
           )}
 
-          <Link
-            href={`/marketing-aujourdhui/publicite?${e}`}
-            className="mb-4 flex min-h-11 items-center rounded-card border border-border bg-surface px-4 text-sm font-medium hover:bg-surface-2"
-            data-today-ads
-          >
-            Publicité : dépenses lues et budget prévu
-          </Link>
+          {hasPermission(s.ctx, "marketing.view") && (
+            <Link
+              href={`/marketing-aujourdhui/publicite?${e}`}
+              className="mb-4 flex min-h-11 items-center rounded-card border border-border bg-surface px-4 text-sm font-medium hover:bg-surface-2"
+              data-today-ads
+            >
+              Publicité : dépenses lues et budget prévu
+            </Link>
+          )}
           {scope.establishments.length > 1 && (
             <Link
               href="/marketing-aujourdhui/campagnes"
