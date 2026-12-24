@@ -1,5 +1,7 @@
 # Feuille de route
 
+**25/12/2026 (v0.1462)** : Achats (audit 360°, tour 22) : une commande récurrente n'est plus préparée deux fois pour la même livraison.
+
 **24/12/2026 (v0.1461)** : Achats (audit 360°, tour 21) : une demande d'avoir signale ce que la facture arrivée ensuite ne compte pas.
 
 **24/12/2026 (v0.1460)** : Achats (audit 360°, tour 20) : demandes d'avoir proposées au centime, sans rien réclamer deux fois ni de non facturé.
