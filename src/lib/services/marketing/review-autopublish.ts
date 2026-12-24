@@ -1014,39 +1014,30 @@ export async function publishDueReplies(
         gte(P.attempts, MAX_ATTEMPTS),
       ),
     );
-  // Une file par établissement (C12-041) : avec une seule file de 100, les réponses d'un établissement en pause ou plus
-  // relié à Google, qui n'en sortent pas, empêchaient celles des autres établissements de partir.
-  const isDue = and(
-    eq(P.organizationId, organizationId),
-    inArray(P.status, ["scheduled", "failed"]),
-    lte(P.nextAttemptAt, now),
-    lt(P.attempts, MAX_ATTEMPTS),
-  );
-  const places = await dbx
-    .select({ establishmentId: P.establishmentId })
+  const due = await dbx
+    .select()
     .from(P)
-    .where(isDue)
-    .groupBy(P.establishmentId)
-    .orderBy(sql`min(${P.nextAttemptAt})`);
+    .where(
+      and(
+        eq(P.organizationId, organizationId),
+        inArray(P.status, ["scheduled", "failed"]),
+        lte(P.nextAttemptAt, now),
+        lt(P.attempts, MAX_ATTEMPTS),
+      ),
+    )
+    .orderBy(P.nextAttemptAt)
+    .limit(100);
+  if (!due.length) return res;
+  const byEst = new Map<string, Pub[]>();
+  for (const p of due) byEst.set(p.establishmentId, [...(byEst.get(p.establishmentId) ?? []), p]);
   let token: string | null = null;
   const requesters = new Map<string, AccessContext | null>();
-  for (const { establishmentId } of places) {
+  for (const [establishmentId, pubs] of byEst) {
     if (
       !isConnected(await orgConnection(organizationId, dbx)) ||
       !locationOf(await establishmentConnection(organizationId, establishmentId, dbx))
     )
       continue;
-    // Réponses automatiques en pause : laissées en place, sans prendre les places de celles demandées par une personne.
-    const [on] = await dbx
-      .select({ id: A.establishmentId })
-      .from(A)
-      .where(and(eq(A.organizationId, organizationId), eq(A.establishmentId, establishmentId), isNull(A.pausedReason)));
-    const pubs = await dbx
-      .select()
-      .from(P)
-      .where(and(isDue, eq(P.establishmentId, establishmentId), on ? undefined : isNotNull(P.requestedBy)))
-      .orderBy(P.nextAttemptAt)
-      .limit(100);
     // Publication automatique des nouveaux avis : réglage de l'établissement et droits de la personne qui l'a activée.
     const auto = pubs.filter((p) => !p.requestedBy);
     const bulk = pubs.filter((p) => p.requestedBy);
