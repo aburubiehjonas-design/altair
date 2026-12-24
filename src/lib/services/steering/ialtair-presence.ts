@@ -2,20 +2,23 @@
 import { and, between, eq, inArray, ne, sql } from "drizzle-orm";
 import { db, schema } from "@/lib/db/pool";
 import { expectedShift } from "@/lib/services/team/expected-shifts";
-import { assertPermission } from "@/lib/auth/permissions";
+import { assertPermission, hasPermission } from "@/lib/auth/permissions";
 import { pluriel } from "@/lib/format/pluriel";
 import { heuresDUnePersonne, motsPropres, momentDemande, serviceDemande } from "@/lib/ialtair/precision";
 import { normaliser } from "@/lib/ialtair/texte";
-import type { PeriodeLue } from "@/lib/ialtair/periode";
-import { heures } from "@/lib/ialtair/reponse";
+import { lirePeriode, nomJour, type PeriodeLue } from "@/lib/ialtair/periode";
+import { heures, minuscule, type Bloc } from "@/lib/ialtair/reponse";
 import { COUNTED_STATUSES, statusLabel } from "@/lib/reservations/rules";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { latenessOfMonth } from "@/lib/services/team/lateness";
 import { whoWorks } from "@/lib/services/team/planning";
 import { absencesOfPeriod } from "@/lib/services/team/rh-overview";
 import { listEmployees } from "@/lib/services/team/team";
+import { absenceLabel } from "@/lib/team/planning";
+import { splitBeyondContract } from "@/lib/team/payroll";
+import { weekMinutes } from "@/lib/services/team/transport";
 import { timesheetDays } from "@/lib/team/timesheet";
-import { addDaysIso } from "@/lib/reports/period";
+import { addDaysIso, weekOf } from "@/lib/reports/period";
 import {
   LIGNES_MAX,
   SITES_MAX,
@@ -39,6 +42,78 @@ export function nommees(equipe: readonly Fiche[], texte: string): Fiche[] {
   return equipe.filter((e) => {
     const siens = normaliser(`${e.firstName ?? ""} ${e.lastName ?? ""} ${e.birthName ?? ""}`).split(" ");
     return mots.some((m) => siens.includes(m));
+  });
+}
+
+/** « Quand est-ce que Lou est en congé ? » : les dates de cette personne, sur les douze mois à venir sans autre période. */
+export async function absencesDe(d: Demande): Promise<Bloc | null> {
+  const cites = nommees(
+    (await listEmployees(d.ctx, d.ids)).map((x) => x.employee),
+    d.ecrit,
+  );
+  if (!cites.length) return null;
+  const venir = { from: d.today, to: addDaysIso(d.today, 365) };
+  const p: PeriodeLue = d.periode
+    ? { ...d.periode, period: d.periode.entiere, enCours: false }
+    : {
+        nature: "plage",
+        period: venir,
+        entiere: venir,
+        enCours: false,
+        dit: "les douze mois à venir",
+        parDefaut: false,
+      };
+  const A = schema.planningAbsences;
+  const jours = await db
+    .select({ employeeId: A.employeeId, date: A.date, kind: A.kind, part: A.part })
+    .from(A)
+    .where(
+      and(
+        eq(A.organizationId, d.ctx.organizationId),
+        inArray(
+          A.employeeId,
+          cites.map((e) => e.id),
+        ),
+        between(A.date, p.period.from, p.period.to),
+        ne(A.kind, "repos_hebdo"),
+      ),
+    )
+    .orderBy(A.employeeId, A.date);
+  // Le motif (maladie, accident) est une donnée de santé : réservé au droit « données sensibles ».
+  const sensible = hasPermission(d.ctx, "team.sensitive");
+  const suites: { id: string; du: string; au: string; motif: string; demi: boolean }[] = [];
+  for (const j of jours) {
+    const motif = sensible ? absenceLabel(j.kind) : "Absence";
+    const demi = j.part !== "journee";
+    const x = suites.at(-1);
+    if (x && x.id === j.employeeId && x.motif === motif && !x.demi && !demi && addDaysIso(x.au, 1) === j.date)
+      x.au = j.date;
+    else suites.push({ id: j.employeeId, du: j.date, au: j.date, motif, demi });
+  }
+  const nom = (id: string) => nomDe(cites.find((e) => e.id === id)!);
+  const dates = (x: (typeof suites)[number]) =>
+    x.du === x.au ? `le ${frDate(x.du)}${x.demi ? " (demi-journée)" : ""}` : `du ${frDate(x.du)} au ${frDate(x.au)}`;
+  const premiere = suites[0];
+  return blocChiffres("absences", d, p, {
+    titre: `Absences : ${cites.map(nomDe).join(", ")}`,
+    texte: !premiere
+      ? `Aucune absence notée pour ${cites.map(nomDe).join(", ")} sur cette période.`
+      : suites.length === 1
+        ? `${nom(premiere.id)} : ${minuscule(premiere.motif)} ${dates(premiere)}.`
+        : `${pluriel(suites.length, "absence notée", "absences notées")}.`,
+    chiffres: [],
+    certitude: "sure",
+    sources: ["Planning › absences"],
+    ...(suites.length > 1
+      ? {
+          tableau: {
+            colonnes: ["Dates", "Motif", "Personne"],
+            lignes: suites.slice(0, 20).map((x) => [dates(x), x.motif, nom(x.id)]),
+            ...(suites.length > 20 ? { reste: `${suites.length - 20} autres absences.` } : {}),
+          },
+        }
+      : {}),
+    liens: [{ href: `/rh/absences?mois=${p.period.from.slice(0, 7)}`, label: "Voir les absences" }],
   });
 }
 
@@ -190,33 +265,68 @@ export const repos: Reponseur = async (d) => {
   });
 };
 
-/** « Combien d'heures a fait Alex ? » : la règle du relevé d'heures (validé, sinon pointage, sinon planning). */
-export const heuresTravail: Reponseur = async (d) => {
-  const lue = periodeDe(d, "personnel");
-  // Aucune comparaison ici : la note habituelle « comparé à la même durée » serait fausse.
-  const p: PeriodeLue = { ...lue, enCours: false };
-  const { from, to } = p.period;
-  const nom = heuresDUnePersonne(d.texte);
+/** « Camille travaille quand cette semaine ? » : ses horaires de la période ; `null` si personne n'est nommé. */
+export async function horairesDe(d: Demande): Promise<Bloc | null> {
   const ids = d.ids.slice(0, SITES_MAX);
-  const tous = (await listEmployees(d.ctx, ids, { status: "tous" })).map((x) => x.employee);
-  const cites = nommees(tous, d.ecrit);
-  const equipe = cites.length || nom ? cites : tous;
-  const base = {
-    titre: "Heures de travail",
+  const cites = nommees(
+    (await listEmployees(d.ctx, ids)).map((x) => x.employee),
+    d.ecrit,
+  );
+  if (!cites.length) return null;
+  const semaine = lirePeriode("cette semaine", d.today)!;
+  const lue = d.periode ?? { ...semaine, parDefaut: true };
+  const p: PeriodeLue = { ...lue, period: lue.entiere, enCours: false };
+  const { from, to } = p.entiere;
+  const S = schema.shifts;
+  const rows = await db
+    .select()
+    .from(S)
+    .where(
+      and(
+        eq(S.organizationId, d.ctx.organizationId),
+        inArray(
+          S.employeeId,
+          cites.map((e) => e.id),
+        ),
+        inArray(S.establishmentId, ids),
+        between(S.date, from, to),
+        eq(S.noShow, false),
+        expectedShift(),
+      ),
+    )
+    .orderBy(S.date, S.startTime);
+  const noms = cites.map(nomDe);
+  return blocChiffres("equipe_jour", d, p, {
+    titre: `Horaires : ${noms.join(", ")}`,
+    texte: rows.length
+      ? rows.length === 1
+        ? `${nomDe(cites.find((e) => e.id === rows[0]!.employeeId)!)} travaille le ${frDate(rows[0]!.date)} de ${rows[0]!.startTime.slice(0, 5)} à ${rows[0]!.endTime.slice(0, 5)}.`
+        : `${pluriel(rows.length, "horaire prévu", "horaires prévus")}.`
+      : `Aucun horaire prévu pour ${noms.join(", ")} sur cette période.`,
     chiffres: [],
-    liens: [
-      equipe.length === 1
-        ? { href: `/equipe/${equipe[0]!.id}`, label: "Ouvrir sa fiche" }
-        : lienSite(d, "/pointeuse/emargement", "Voir l'émargement"),
-    ],
-  };
-  if (nom && !equipe.length)
-    return blocChiffres("absences", d, p, {
-      ...base,
-      texte: `Je ne trouve personne du nom de « ${nom[0]!.toUpperCase()}${nom.slice(1)} » dans votre équipe.`,
-      certitude: "absente",
-      liens: [{ href: "/equipe", label: "Ouvrir l'équipe" }],
-    });
+    certitude: "sure",
+    sources: ["Planning"],
+    ...(rows.length > 1
+      ? {
+          tableau: {
+            colonnes: ["Jour", "Horaires", "Personne"],
+            lignes: rows
+              .slice(0, 40)
+              .map((r) => [
+                `${nomJour(r.date)} ${frDate(r.date)}`,
+                `${r.startTime.slice(0, 5)} à ${r.endTime.slice(0, 5)}`,
+                nomDe(cites.find((e) => e.id === r.employeeId)!),
+              ]),
+            ...(rows.length > 40 ? { reste: `${rows.length - 40} autres horaires.` } : {}),
+          },
+        }
+      : {}),
+    liens: [lienSite(d, "/planning", "Voir le planning")],
+  });
+}
+
+/** Jours travaillés de chacun, comme au relevé d'heures : validé, sinon pointé, sinon prévu au planning. */
+async function joursTravailles(d: Demande, equipe: readonly Fiche[], from: string, to: string) {
   const qui = equipe.map((e) => e.id);
   const S = schema.shifts,
     E = schema.clockEvents;
@@ -246,21 +356,146 @@ export const heuresTravail: Reponseur = async (d) => {
           ),
       ])
     : [[], []];
+  return (id: string) => {
+    const mesShifts = shifts.filter((s) => s.employeeId === id),
+      mesPointages = events.filter((x) => x.employeeId === id);
+    return moisDe(from, to)
+      .flatMap((m) =>
+        timesheetDays(
+          m,
+          mesShifts.filter((s) => s.date.startsWith(m)),
+          mesPointages.filter((x) => x.day.startsWith(m)),
+          [],
+        ),
+      )
+      .filter((j) => j.minutes > 0);
+  };
+}
+
+/**
+ * « Combien d'heures sup cette semaine ? » : par semaine entière (lundi au dimanche), au-delà de 35 h et du contrat, avec la
+ * règle du calcul de paie (`splitBeyondContract`). Une semaine est comptée dans la période où elle finit.
+ */
+export const heuresSup: Reponseur = async (d) => {
+  const lue = d.periode ?? { ...lirePeriode("ce mois ci", d.today)!, parDefaut: true };
+  const { from, to } = lue.period;
+  const p: PeriodeLue = { ...lue, enCours: false };
+  const lundi = (j: string) => weekOf(j).from;
+  const finie = (l: string) => {
+    const dimanche = addDaysIso(l, 6);
+    return dimanche >= from && (dimanche <= to || (lue.enCours && dimanche <= lue.entiere.to));
+  };
+  const tous = await listEmployees(d.ctx, d.ids.slice(0, SITES_MAX), { status: "tous" });
+  const cites = nommees(
+    tous.map((x) => x.employee),
+    d.ecrit,
+  );
+  const nom = heuresDUnePersonne(d.texte);
+  const base = {
+    titre: "Heures supplémentaires",
+    chiffres: [],
+    liens: [lienSite(d, "/pointeuse/emargement", "Voir l'émargement")],
+  };
+  if (nom && !cites.length)
+    return blocChiffres("absences", d, p, {
+      ...base,
+      texte: `Je ne trouve personne du nom de « ${nom[0]!.toUpperCase()}${nom.slice(1)} » dans votre équipe.`,
+      certitude: "absente",
+    });
+  const equipe = tous.filter((x) => !cites.length || cites.includes(x.employee));
+  const joursDe = await joursTravailles(
+    d,
+    equipe.map((x) => x.employee),
+    lundi(from),
+    to,
+  );
+  let planning = 0,
+    connues = 0;
+  const lignes = equipe
+    .map(({ employee: e, contract }) => {
+      const contrat = weekMinutes(contract?.weeklyHours ?? null);
+      const semaines = new Map<string, number>();
+      for (const j of joursDe(e.id)) {
+        const l = lundi(j.date);
+        if (!finie(l)) continue;
+        connues += 1;
+        if (j.method === "planning") planning += 1;
+        semaines.set(l, (semaines.get(l) ?? 0) + j.minutes);
+      }
+      const minutes = [...semaines.values()].reduce((n, m) => {
+        const s = splitBeyondContract(m, contrat);
+        return n + s.ot10 + s.ot20 + s.ot50;
+      }, 0);
+      return { nom: nomDe(e), minutes };
+    })
+    .filter((l) => l.minutes > 0)
+    .sort((a, b) => b.minutes - a.minutes);
+  const total = lignes.reduce((n, l) => n + l.minutes, 0);
+  const qui = cites.length ? ` pour ${cites.map(nomDe).join(", ")}` : "";
+  return blocChiffres("absences", d, p, {
+    ...base,
+    texte: !connues
+      ? `Aucune heure pointée, validée ou prévue${qui} sur cette période.`
+      : !lignes.length
+        ? `Aucune heure supplémentaire${qui} sur cette période.`
+        : lignes.length === 1
+          ? `${lignes[0]!.nom} : ${heures(total)} supplémentaires.`
+          : `${heures(total)} supplémentaires en tout. Le plus : ${lignes[0]!.nom}, ${heures(lignes[0]!.minutes)}.`,
+    certitude: !connues ? "absente" : planning || lue.enCours ? "partielle" : "sure",
+    sources: ["Heures validées, sinon pointages, sinon planning"],
+    ...(lignes.length > 1
+      ? {
+          tableau: {
+            colonnes: ["Personne", "Heures sup"],
+            nombres: [1],
+            lignes: lignes.slice(0, 40).map((l) => [l.nom, heures(l.minutes)]),
+            ...(lignes.length > 40 ? { reste: `${lignes.length - 40} autres personnes.` } : {}),
+          },
+        }
+      : {}),
+    aSavoir: [
+      "Heures au-delà de 35 h et du contrat, par semaine du lundi au dimanche. Une semaine compte dans la période où elle finit.",
+      ...(lue.enCours ? [`Compté jusqu'au ${frDate(to)} : la période n'est pas finie.`] : []),
+      ...(planning
+        ? [`${pluriel(planning, "journée comptée", "journées comptées")} d'après le planning, faute de pointage.`]
+        : []),
+      ...nonLus(d),
+    ],
+  });
+};
+
+/** « Combien d'heures a fait Alex ? » : la règle du relevé d'heures (validé, sinon pointage, sinon planning). */
+export const heuresTravail: Reponseur = async (d) => {
+  const lue = periodeDe(d, "personnel");
+  // Aucune comparaison ici : la note habituelle « comparé à la même durée » serait fausse.
+  const p: PeriodeLue = { ...lue, enCours: false };
+  const { from, to } = p.period;
+  const nom = heuresDUnePersonne(d.texte);
+  const ids = d.ids.slice(0, SITES_MAX);
+  const tous = (await listEmployees(d.ctx, ids, { status: "tous" })).map((x) => x.employee);
+  const cites = nommees(tous, d.ecrit);
+  const equipe = cites.length || nom ? cites : tous;
+  const base = {
+    titre: "Heures de travail",
+    chiffres: [],
+    liens: [
+      equipe.length === 1
+        ? { href: `/equipe/${equipe[0]!.id}`, label: "Ouvrir sa fiche" }
+        : lienSite(d, "/pointeuse/emargement", "Voir l'émargement"),
+    ],
+  };
+  if (nom && !equipe.length)
+    return blocChiffres("absences", d, p, {
+      ...base,
+      texte: `Je ne trouve personne du nom de « ${nom[0]!.toUpperCase()}${nom.slice(1)} » dans votre équipe.`,
+      certitude: "absente",
+      liens: [{ href: "/equipe", label: "Ouvrir l'équipe" }],
+    });
+  const joursDe = await joursTravailles(d, equipe, from, to);
   let planning = 0;
   const lignes = equipe
     .map((e) => {
-      const mesShifts = shifts.filter((s) => s.employeeId === e.id),
-        mesPointages = events.filter((x) => x.employeeId === e.id);
-      const jours = moisDe(from, to)
-        .flatMap((m) =>
-          timesheetDays(
-            m,
-            mesShifts.filter((s) => s.date.startsWith(m)),
-            mesPointages.filter((x) => x.day.startsWith(m)),
-            [],
-          ),
-        )
-        .filter((j) => j.minutes > 0);
+      const jours = joursDe(e.id);
       planning += jours.filter((j) => j.method === "planning").length;
       return {
         nom: nomDe(e),

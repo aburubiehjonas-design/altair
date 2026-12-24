@@ -87,7 +87,7 @@ export function SetupCard({ steps, establishmentName }: { steps: SetupStep[]; es
           Voir toutes les étapes
           <ChevronDown className="h-4 w-4 transition-transform group-open:rotate-180" aria-hidden />
         </summary>
-        <div className="mt-2 grid gap-4 md:grid-cols-[repeat(auto-fit,minmax(15rem,1fr))]">
+        <div className="mt-2 grid gap-4 md:grid-cols-[repeat(auto-fit,minmax(min(15rem,100%),1fr))]">
           {modules.map((m) => {
             const list = steps.filter((s) => s.module === m);
             const I = ICON[m];

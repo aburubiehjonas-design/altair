@@ -351,7 +351,7 @@ export function LabelForm({
         ref={dialog}
         aria-label="Vérifier et imprimer"
         onClose={() => setPicked(null)}
-        className="m-auto w-[min(560px,calc(100vw-1rem))] rounded-3xl border border-border bg-surface p-0 text-fg shadow-float backdrop:bg-fg/30 backdrop:backdrop-blur-sm"
+        className="m-auto w-[min(560px,calc(100vw-2rem))] rounded-3xl border border-border bg-surface p-0 text-fg shadow-float backdrop:bg-fg/30 backdrop:backdrop-blur-sm"
         onClick={(e) => {
           if (e.target === dialog.current) dialog.current?.close();
         }}

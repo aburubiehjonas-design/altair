@@ -40,6 +40,21 @@ export function offlineTime(o: OfflineMark, now: Date, canManage = false): Date 
   return checkDeclaredTime(new Date(v.at), now, canManage);
 }
 
+/** En dessous, l'horloge de l'appareil est tenue pour juste. */
+const CLOCK_TOLERANCE_MS = 2 * 60_000;
+
+/**
+ * Appli HACCP, tour 12 : tablette mal réglée. L'appareil envoie aussi l'heure qu'il croit être au moment de l'envoi : l'écart
+ * avec le serveur corrige l'heure de la saisie. Avant, une horloge en avance faisait refuser les relevés faits sans réseau,
+ * une horloge en retard les datait mal au registre. Sans cette heure (ancienne version de la page), rien ne change.
+ */
+export function correctedDeviceTime(at: string, sentAt: string | null | undefined, now: Date): string {
+  const saisie = Date.parse(at),
+    envoi = Date.parse(sentAt ?? "");
+  if (!(envoi >= saisie) || Math.abs(now.getTime() - envoi) <= CLOCK_TOLERANCE_MS) return at;
+  return new Date(now.getTime() - (envoi - saisie)).toISOString();
+}
+
 /** Minutes entre l'heure déclarée et l'heure de réception (0 si reçu à l'heure ou avant). */
 export function lateMinutes(declaredAt: Date | string, receivedAt: Date | string): number {
   const d = new Date(receivedAt).getTime() - new Date(declaredAt).getTime();

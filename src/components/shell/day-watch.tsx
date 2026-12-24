@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
 import { CalendarClock } from "lucide-react";
+import { rechargerEnGardant } from "@/lib/web/saisie-gardee";
 
 const jourParis = () => new Date().toLocaleDateString("fr-CA", { timeZone: "Europe/Paris" });
 /** Pas de rechargement sous les doigts de quelqu'un : une minute sans aucun geste. */
@@ -82,7 +83,7 @@ export function DayWatch() {
         </p>
         <button
           type="button"
-          onClick={() => location.reload()}
+          onClick={rechargerEnGardant}
           className="inline-flex min-h-11 items-center rounded-btn border border-border bg-surface px-4 font-semibold"
         >
           Recharger la page

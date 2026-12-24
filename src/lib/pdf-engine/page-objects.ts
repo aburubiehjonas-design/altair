@@ -224,15 +224,80 @@ function contentOf(page: PDFPage): Uint8Array {
   return out;
 }
 
-const xObjects = (page: PDFPage) => page.node.Resources()?.lookupMaybe(PDFName.of("XObject"), PDFDict);
+const X = PDFName.of("XObject");
+const R = PDFName.of("Resources");
+const isType = (o: unknown, t: string): o is PDFStream =>
+  o instanceof PDFStream && o.dict.get(PDFName.of("Subtype")) === PDFName.of(t);
 
-function imagePlacements(page: PDFPage, bytes: Uint8Array): Placement[] {
-  const x = xObjects(page);
-  if (!x) return [];
-  return scanPlacements(bytes).items.filter((p) => {
-    const o = x.lookup(PDFName.of(p.name));
-    return o instanceof PDFStream && o.dict.get(PDFName.of("Subtype")) === PDFName.of("Image") && !!invert(p.ctm);
-  });
+/** Contenu d'un bloc réutilisable du PDF (Form XObject) ; vide s'il est illisible. */
+function blockContent(o: PDFStream): Uint8Array {
+  try {
+    return o instanceof PDFRawStream ? decodePDFRawStream(o).decode() : o.getContents();
+  } catch {
+    return new Uint8Array();
+  }
+}
+
+type Rect = { x: number; y: number; w: number; h: number };
+
+/** Image posée sur la page, directement ou dans un bloc. `ctm` : repère de la page, blocs compris. */
+interface Spot extends Placement {
+  /** Blocs traversés, du plus grand au plus petit ; vide si l'image est posée directement sur la page. */
+  path: Placement[];
+  /** Cadre des blocs dans la page : ce qui en sort ne s'affiche pas. */
+  room: Rect | null;
+}
+
+const MAX_BLOCK_DEPTH = 5;
+const MAX_BLOCKS = 500;
+
+/** Cadre d'un rectangle une fois passé dans un repère. */
+const framed = (m: Matrix, x0 = 0, y0 = 0, x1 = 1, y1 = 1): Rect => {
+  const at = (x: number, y: number) => mul([1, 0, 0, 1, x, y], m).slice(4) as [number, number];
+  return bounds([at(x0, y0), at(x1, y0), at(x0, y1), at(x1, y1)]);
+};
+const overlap = (a: Rect, b: Rect): Rect => {
+  const [x, y] = [Math.max(a.x, b.x), Math.max(a.y, b.y)];
+  return { x, y, w: Math.min(a.x + a.w, b.x + b.w) - x, h: Math.min(a.y + a.h, b.y + b.h) - y };
+};
+
+/** Images de la page : d'abord celles posées directement, puis celles rangées dans des blocs, toujours dans le même ordre. */
+function imageSpots(page: PDFPage, bytes: Uint8Array): Spot[] {
+  const own: Spot[] = [];
+  const inner: Spot[] = [];
+  const scans = new Map<PDFStream, Placement[]>();
+  let blocks = 0;
+  const visit = (items: Placement[], res: PDFDict | undefined, base: Matrix, up: Omit<Spot, keyof Placement>) => {
+    const x = res?.lookupMaybe(X, PDFDict);
+    if (!x) return;
+    for (const p of items) {
+      const o = x.lookup(PDFName.of(p.name));
+      const ctm = mul(p.ctm, base);
+      if (isType(o, "Image")) {
+        const seen = up.room && overlap(framed(ctm), up.room);
+        if (!invert(ctm) || (seen && (seen.w <= 0 || seen.h <= 0))) continue;
+        const clipped = p.clipped || up.path.some((b) => b.clipped);
+        (up.path.length ? inner : own).push({ ...p, ctm, clipped, ...up });
+      } else if (isType(o, "Form") && up.path.length < MAX_BLOCK_DEPTH && blocks++ < MAX_BLOCKS) {
+        const list = (key: string) =>
+          o.dict
+            .lookupMaybe(PDFName.of(key), PDFArray)
+            ?.asArray()
+            .map((v) => Number(String(page.doc.context.lookup(v)))) ?? [];
+        const m = list("Matrix");
+        const inside = m.length === 6 && m.every(Number.isFinite) ? mul(m as Matrix, ctm) : ctm;
+        const b = list("BBox");
+        const box = b.length === 4 && b.every(Number.isFinite) ? framed(inside, b[0], b[1], b[2], b[3]) : null;
+        if (!scans.has(o)) scans.set(o, scanPlacements(blockContent(o)).items);
+        visit(scans.get(o)!, o.dict.lookupMaybe(R, PDFDict) ?? res, inside, {
+          path: [...up.path, p],
+          room: box && up.room ? overlap(box, up.room) : (box ?? up.room),
+        });
+      }
+    }
+  };
+  visit(scanPlacements(bytes).items, page.node.Resources(), ID, { path: [], room: null });
+  return [...own, ...inner];
 }
 
 /** Point du PDF → fraction de la page affichée (inverse de `toPdfPoint`). Règle pure. */
@@ -273,7 +338,7 @@ const bounds = (pts: [number, number][]) => {
 /** Images de la page que l'on peut déplacer, remplacer ou retirer, avec leur cadre affiché. */
 export function listImages(page: PDFPage): PageImage[] {
   const { box, rot } = pageView(page);
-  return imagePlacements(page, contentOf(page)).flatMap(({ ctm }, k) => {
+  return imageSpots(page, contentOf(page)).flatMap(({ ctm }, k) => {
     const corner = (u: number, v: number) => {
       const [x, y] = mul([1, 0, 0, 1, u, v], ctm).slice(4) as [number, number];
       return toShownPoint(x, y, box, rot);
@@ -282,30 +347,6 @@ export function listImages(page: PDFPage): PageImage[] {
     // Traits et points faits d'une image, ou image hors de la page : rien à saisir à l'écran.
     if (b.w < 0.01 || b.h < 0.01 || b.x > 0.99 || b.y > 0.99 || b.x + b.w < 0.01 || b.y + b.h < 0.01) return [];
     return [{ k, ...b }];
-  });
-}
-
-/**
- * Images rangées dans un bloc réutilisable du PDF (Form XObject) posé sur la page : visibles, mais impossibles à saisir une
- * à une. L'éditeur le dit au lieu de les ignorer.
- */
-export function hasBlockImages(page: PDFPage): boolean {
-  const x = xObjects(page);
-  if (!x) return false;
-  const isType = (o: PDFStream, t: string) => o.dict.get(PDFName.of("Subtype")) === PDFName.of(t);
-  const seen = new Set<PDFStream>();
-  const holds = (form: PDFStream): boolean => {
-    if (seen.has(form)) return false;
-    seen.add(form);
-    const inner = form.dict.lookupMaybe(PDFName.of("Resources"), PDFDict)?.lookupMaybe(PDFName.of("XObject"), PDFDict);
-    return !!inner?.keys().some((k) => {
-      const o = inner.lookup(k);
-      return o instanceof PDFStream && (isType(o, "Image") || (isType(o, "Form") && holds(o)));
-    });
-  };
-  return scanPlacements(contentOf(page)).items.some((p) => {
-    const o = x.lookup(PDFName.of(p.name));
-    return o instanceof PDFStream && isType(o, "Form") && holds(o);
   });
 }
 
@@ -496,46 +537,123 @@ export function cutText(page: PDFPage, lines: FracBox[]): number {
   return cuts.length;
 }
 
-/** Déplace, remplace, retire ou ajoute des images sur une page. Renvoie les images que la page ne montre plus. */
+/** Pose d'image à réécrire : nouveau repère, ou null pour la retirer. */
+interface Edit extends Pick<Spot, "name" | "start" | "end" | "path"> {
+  /** À appliquer avant le repère en place. */
+  move: Matrix | null;
+  image?: PDFImage;
+}
+
+/** Nom libre pour un objet, ajouté à une liste d'objets. */
+function addObject(x: PDFDict, ref: PDFRef): string {
+  for (let n = 0; ; n++) {
+    const name = PDFName.of(`Alt${n}`);
+    if (x.has(name)) continue;
+    x.set(name, ref);
+    return `Alt${n}`;
+  }
+}
+
+/** Liste d'objets recopiée : elle est souvent partagée entre plusieurs pages, qui ne doivent pas changer. */
+function ownResources(doc: PDFDocument, from: PDFDict | undefined): { res: PDFDict; x: PDFDict } {
+  const res = from?.clone() ?? doc.context.obj({});
+  const x = res.lookupMaybe(X, PDFDict)?.clone() ?? doc.context.obj({});
+  res.set(X, x);
+  return { res, x };
+}
+
+/**
+ * Contenu (page ou bloc) avec ses images réécrites. Un bloc peut servir à plusieurs endroits : celui qui change est recopié
+ * pour cette pose, l'original reste tel quel ailleurs. `gone` reçoit les objets qui ne sont plus montrés ici.
+ */
+function rewrite(
+  doc: PDFDocument,
+  bytes: Uint8Array,
+  own: ReturnType<typeof ownResources>,
+  edits: Edit[],
+  level: number,
+  gone: PDFRef[],
+) {
+  const { res, x } = own;
+  const cuts = edits
+    .filter((e) => e.path.length === level)
+    .map((e) => ({
+      ...e,
+      text: e.move ? `q ${op(e.move)} /${e.image ? addObject(x, e.image.ref) : e.name} Do Q` : "",
+    }));
+  const deeper = new Map<number, Edit[]>();
+  for (const e of edits.filter((v) => v.path.length > level)) {
+    const at = e.path[level]!.start;
+    deeper.set(at, [...(deeper.get(at) ?? []), e]);
+  }
+  const blocks = [...deeper.values()].map((list) => {
+    const at = list[0]!.path[level]!;
+    const old = x.lookup(PDFName.of(at.name), PDFStream);
+    const inner = ownResources(doc, old.dict.lookupMaybe(R, PDFDict) ?? res);
+    const copy = doc.context.flateStream(rewrite(doc, blockContent(old), inner, list, level + 1, gone));
+    for (const [k, v] of old.dict.entries())
+      if (!["/Length", "/Filter", "/DecodeParms", "/StructParent", "/StructParents"].includes(k.toString()))
+        copy.dict.set(k, v);
+    copy.dict.set(R, inner.res);
+    return { name: at.name, start: at.start, end: at.end, text: `/${addObject(x, doc.context.register(copy))} Do` };
+  });
+  const out = replaceParts(bytes, [...cuts, ...blocks]);
+  const used = new Set(scanPlacements(out).items.map((p) => p.name));
+  // Un bloc sans liste d'objets se sert dans celle-ci : on n'y retire alors rien.
+  const lent = x.keys().some((k) => {
+    const o = x.lookup(k);
+    return isType(o, "Form") && !o.dict.has(R);
+  });
+  for (const { name } of [...cuts, ...blocks]) {
+    const key = PDFName.of(name);
+    const ref = x.get(key);
+    if (used.has(name) || !(ref instanceof PDFRef)) continue;
+    gone.push(ref);
+    if (!lent) x.delete(key);
+  }
+  return out;
+}
+
+/**
+ * Déplace, remplace, retire ou ajoute des images sur une page. Renvoie les images, et les blocs qui les contenaient, que
+ * la page ne montre plus.
+ */
 export function changeImages(page: PDFPage, changes: ImageChange[]): PDFRef[] {
   const doc = page.doc;
   const bytes = contentOf(page);
-  const all = imagePlacements(page, bytes);
+  const all = imageSpots(page, bytes);
   const { box, rot, shown } = pageView(page);
-  // Ressources recopiées : elles sont souvent partagées entre plusieurs pages, qui ne doivent pas changer.
-  const res = page.node.Resources()?.clone() ?? doc.context.obj({});
-  const x = res.lookupMaybe(PDFName.of("XObject"), PDFDict)?.clone() ?? doc.context.obj({});
-  res.set(PDFName.of("XObject"), x);
-  page.node.set(PDFName.of("Resources"), res);
-  let fresh = 0;
-  const add = (image: PDFImage) => {
-    let name = "";
-    do name = `Alt${fresh++}`;
-    while (x.has(PDFName.of(name)));
-    x.set(PDFName.of(name), image.ref);
-    return name;
+  const before = page.node.Resources();
+  const own = ownResources(doc, before);
+  page.node.set(R, own.res);
+  const edits: Edit[] = [];
+  const last: { m: Matrix; ref: PDFRef }[] = [];
+  /** Objet nommé `p.name` là où l'image est posée (liste de la page ou du dernier bloc). */
+  const refOf = (p: Spot): PDFRef | null => {
+    let res = before;
+    for (const b of p.path) {
+      const o = res?.lookupMaybe(X, PDFDict)?.lookup(PDFName.of(b.name));
+      if (isType(o, "Form")) res = o.dict.lookupMaybe(R, PDFDict) ?? res;
+    }
+    const ref = res?.lookupMaybe(X, PDFDict)?.get(PDFName.of(p.name));
+    return ref instanceof PDFRef ? ref : null;
   };
-  const cuts: { name: string; start: number; end: number; text: string }[] = [];
-  const last: string[] = [];
   for (const c of changes) {
     if (c.k === null) {
-      if (c.image) last.push(`q ${op(uprightIn(page, c))} /${add(c.image)} Do Q`);
+      if (c.image) last.push({ m: uprightIn(page, c), ref: c.image.ref });
       continue;
     }
     const p = all[c.k];
     if (!p) throw new PdfEngineError("Une image a changé de place dans le document : rouvrez-le.");
+    const at = { name: p.name, start: p.start, end: p.end, path: p.path };
     if (c.remove) {
-      cuts.push({ ...p, text: "" });
+      edits.push({ ...at, move: null });
       continue;
     }
     let target: Matrix;
     if (c.image) target = uprightIn(page, containBox(c, c.image, shown));
     else {
-      const corner = (u: number, v: number) => {
-        const m = mul([1, 0, 0, 1, u, v], p.ctm);
-        return [m[4], m[5]] as [number, number];
-      };
-      const from = bounds([corner(0, 0), corner(1, 0), corner(0, 1), corner(1, 1)]);
+      const from = framed(p.ctm);
       const [a, b] = [toPdfPoint(c.x, c.y, box, rot), toPdfPoint(c.x + c.w, c.y + c.h, box, rot)];
       const to = bounds([
         [a.x, a.y],
@@ -544,25 +662,29 @@ export function changeImages(page: PDFPage, changes: ImageChange[]): PDFRef[] {
       const [sx, sy] = [to.w / from.w, to.h / from.h];
       target = mul(p.ctm, [sx, 0, 0, sy, to.x - from.x * sx, to.y - from.y * sy]);
     }
-    const name = c.image ? add(c.image) : p.name;
-    if (p.clipped) {
-      // Sous un découpage, l'image déplacée serait rognée : elle est reposée à la fin, par-dessus la page.
-      cuts.push({ ...p, text: "" });
-      last.push(`q ${op(target)} /${name} Do Q`);
-    } else cuts.push({ ...p, text: `q ${op(mul(target, invert(p.ctm)!))} /${name} Do Q` });
+    const t = framed(target);
+    const seen = p.room ? overlap(t, p.room) : t;
+    const cropped = p.clipped || seen.w < t.w - 1 || seen.h < t.h - 1;
+    const ref = c.image?.ref ?? refOf(p);
+    if (cropped && ref) {
+      // Sous un découpage ou hors de son bloc, l'image serait rognée : elle est reposée à la fin, par-dessus la page.
+      edits.push({ ...at, move: null });
+      last.push({ m: target, ref });
+    } else edits.push({ ...at, move: mul(target, invert(p.ctm)!), image: c.image });
   }
   const { depth } = scanPlacements(bytes);
+  const gone: PDFRef[] = [];
+  const main = rewrite(doc, bytes, own, edits, 0, gone);
   const body = Buffer.concat([
     latin("q\n"),
-    replaceParts(bytes, cuts),
-    latin(`\n${"Q ".repeat(depth + 1)}\n${last.join("\n")}\n`),
+    main,
+    latin(
+      `\n${"Q ".repeat(depth + 1)}\n${last.map((l) => `q ${op(l.m)} /${addObject(own.x, l.ref)} Do Q`).join("\n")}\n`,
+    ),
   ]);
   page.node.set(PDFName.of("Contents"), doc.context.register(doc.context.flateStream(body)));
-  const used = new Set(scanPlacements(body).items.map((p) => p.name));
-  return cuts.flatMap((c) => {
-    const ref = x.get(PDFName.of(c.name));
-    return !used.has(c.name) && ref instanceof PDFRef ? [ref] : [];
-  });
+  const kept = new Set(last.map((l) => l.ref));
+  return gone.filter((ref) => !kept.has(ref));
 }
 
 /** Page dont un bloc réutilisable se sert directement des images de la page : on ne peut rien en retirer sans risque. */
@@ -601,8 +723,6 @@ function reachable(doc: PDFDocument): Set<PDFRef> {
 export function dropImages(doc: PDFDocument, gone: PDFRef[]): number {
   const refs = new Set(gone);
   if (!refs.size) return 0;
-  const R = PDFName.of("Resources");
-  const X = PDFName.of("XObject");
   const cites = (res: PDFDict | undefined) =>
     !!res
       ?.lookupMaybe(X, PDFDict)
@@ -632,7 +752,7 @@ export function dropImages(doc: PDFDocument, gone: PDFRef[]): number {
     page.node.set(R, copy);
   }
   const left = reachable(doc);
-  return [...refs].filter((r) => left.has(r)).length;
+  return [...refs].filter((r) => left.has(r) && isType(doc.context.lookup(r), "Image")).length;
 }
 
 /** Note (annotation PDF standard) : lisible et modifiable dans n'importe quel lecteur. */

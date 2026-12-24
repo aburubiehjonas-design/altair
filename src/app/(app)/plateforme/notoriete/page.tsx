@@ -47,7 +47,7 @@ export default async function NotorieteGooglePage() {
     a.doneOn ?? (a.auto === "socials" ? (hasSocials ? "auto" : undefined) : promo.done[a.id]);
   const todo = GOOGLE_ACTIONS.filter((a) => !doneOf(a)).length;
   return (
-    <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_380px]">
+    <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_24rem]">
       <div className="grid gap-6">
         <Card data-promo-actions>
           <CardTitle

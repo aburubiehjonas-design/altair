@@ -115,7 +115,7 @@ export function ServiceBriefingCard({
       <h2 id="accueil-jour" className="mb-2 text-lead font-semibold text-fg">
         Aujourd&apos;hui
       </h2>
-      <ul className="grid grid-cols-[repeat(auto-fit,minmax(max(8rem,40%),1fr))] gap-2.5 lg:grid-cols-[repeat(auto-fit,minmax(12rem,1fr))]">
+      <ul className="grid grid-cols-[repeat(auto-fit,minmax(max(8rem,40%),1fr))] gap-2.5 lg:grid-cols-[repeat(auto-fit,minmax(min(12rem,100%),1fr))]">
         {tiles.map((t) => {
           const body = (
             <>

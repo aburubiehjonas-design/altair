@@ -45,7 +45,7 @@ import {
   operatingResultFromInputs,
   type OperatingInputs,
 } from "@/lib/services/steering/reporting";
-import { requireEstablishment } from "@/lib/services/core/scope";
+import { coversCompany, requireEstablishment, requireWholeCompany } from "@/lib/services/core/scope";
 import { TtlCache } from "@/lib/cache/ttl";
 import { todayParis } from "@/lib/web/scope";
 import { writeAudit } from "@/lib/services/core/audit";
@@ -148,6 +148,7 @@ export async function saveCorporateTaxSettings(
     }
   }
   if (!allowed) throw new ProfitError("Société hors de votre périmètre.");
+  await requireWholeCompany(ctx, data.companyId, dbx);
   const tax = {
     reducedRateEligible: data.reducedRateEligible,
     reducedRatePct: data.reducedRatePct,
@@ -202,6 +203,7 @@ export async function resetCorporateTaxSettings(ctx: AccessContext, companyId: s
     }
   }
   if (!allowed) throw new ProfitError("Société hors de votre périmètre.");
+  await requireWholeCompany(ctx, companyId, dbx);
   await dbx.transaction(async (tx) => {
     await tx
       .update(c)
@@ -225,6 +227,8 @@ export interface CompanyTax {
   companyId: string;
   companyName: string;
   establishmentIds: string[];
+  /** Droit de changer les paramètres : la personne voit tous les établissements de la société (C13-022). */
+  canEdit: boolean;
   current: EffectiveTaxRate;
   previous: EffectiveTaxRate | null;
 }
@@ -245,7 +249,6 @@ export interface ProfitBreakdown {
   total: ProfitRow;
   taxes: CompanyTax[];
   hourly: HourlyView | null;
-  canEditTax: boolean;
 }
 
 /** Taux d'impôt des exercices déjà passés (comparaison N-1), 10 minutes (v0.572). */
@@ -416,10 +419,13 @@ export async function getProfitBreakdown(
     ratesFor(viewPeriod.to),
     compWindow && comparePeriod ? ratesFor(comparePeriod.to) : null,
   ]);
+  const mayTax = hasPermission(ctx, "budget.manage");
+  const editable = await Promise.all(groups.map(async (g) => mayTax && (await coversCompany(ctx, g.companyId, dbx))));
   const taxes: CompanyTax[] = groups.map((g, i) => ({
     companyId: g.companyId,
     companyName: g.companyName,
     establishmentIds: g.establishmentIds,
+    canEdit: editable[i]!,
     current: curRates[i]!,
     previous: prevRates ? prevRates[i]! : null,
   }));
@@ -490,7 +496,6 @@ export async function getProfitBreakdown(
     total,
     taxes,
     hourly,
-    canEditTax: hasPermission(ctx, "budget.manage"),
   };
 }
 
