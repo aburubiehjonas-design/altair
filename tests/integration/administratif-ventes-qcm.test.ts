@@ -251,6 +251,27 @@ describe("QCM", () => {
     await db.insert(schema.planningWeeks).values({ ...org, weekStart: "2027-01-25", publishedAt: at });
     expect((await myQuizStatus(A.ctx, at))?.state).toBe("ouvert");
     expect((await myQuizStatus(A.ctx, new Date("2027-01-25T15:00:00Z")))?.state).toBe("attente");
+    // C02-111 : brouillon de son équipe, puis absence posée le jour même.
+    const week = and(eq(schema.planningWeeks.establishmentId, est), eq(schema.planningWeeks.weekStart, "2027-01-25"));
+    await db
+      .update(schema.planningWeeks)
+      .set({ publishedTeams: ["Cuisine"] })
+      .where(week);
+    expect((await myQuizStatus(A.ctx, at))?.state).toBe("attente");
+    await db.update(schema.planningWeeks).set({ publishedTeams: null }).where(week);
+    const [sick] = await db
+      .insert(schema.planningAbsences)
+      .values({
+        organizationId: org.organizationId,
+        employeeId: lina,
+        date: "2027-01-25",
+        kind: "maladie",
+        createdBy: A.ctx.userId,
+      } as never)
+      .returning();
+    expect((await myQuizStatus(A.ctx, at))?.state).toBe("attente");
+    await db.delete(schema.planningAbsences).where(eq(schema.planningAbsences.id, sick!.id));
+    expect((await myQuizStatus(A.ctx, at))?.state).toBe("ouvert");
   });
   it("arrêté : plus rien dans Mon espace ; notes effacées après 12 mois", async () => {
     await saveQuizSettings(A.ctx, est, settings, false);

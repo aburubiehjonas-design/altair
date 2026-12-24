@@ -1,4 +1,4 @@
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq, exists, inArray, or, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import {
@@ -30,8 +30,18 @@ async function guard(ctx: AccessContext, establishmentIds: string[], dbx: DB) {
   for (const id of establishmentIds) await requireEstablishment(ctx, id, dbx);
 }
 
-async function employeesOf(ctx: AccessContext, establishmentIds: string[], dbx: DB) {
+/**
+ * Salariés de ces restaurants, et ceux qui y ont travaillé pendant la période sans y être rattachés (prêtés, ou transférés
+ * depuis) : ils comptent pour le restaurant où ils ont servi (C02-109).
+ */
+async function employeesOf(
+  ctx: AccessContext,
+  establishmentIds: string[],
+  worked: readonly { establishmentId: string; employeeId: string }[],
+  dbx: DB,
+) {
   const E = schema.employees;
+  const ids = [...new Set(worked.map((w) => w.employeeId))];
   const rows = await dbx
     .select({
       id: E.id,
@@ -42,8 +52,23 @@ async function employeesOf(ctx: AccessContext, establishmentIds: string[], dbx: 
       archivedAt: E.archivedAt,
     })
     .from(E)
-    .where(and(eq(E.organizationId, ctx.organizationId), inArray(E.establishmentId, establishmentIds)));
-  return rows.map((e) => ({
+    .where(
+      and(
+        eq(E.organizationId, ctx.organizationId),
+        or(inArray(E.establishmentId, establishmentIds), ids.length ? inArray(E.id, ids) : undefined),
+      ),
+    );
+  const placesOf = new Map<string, Set<string>>();
+  for (const w of worked) placesOf.set(w.employeeId, (placesOf.get(w.employeeId) ?? new Set()).add(w.establishmentId));
+  const all = rows.flatMap((e) =>
+    [
+      ...new Set([
+        ...(establishmentIds.includes(e.establishmentId) ? [e.establishmentId] : []),
+        ...(placesOf.get(e.id) ?? []),
+      ]),
+    ].map((establishmentId) => ({ ...e, establishmentId })),
+  );
+  return all.map((e) => ({
     id: e.id,
     establishmentId: e.establishmentId,
     firstName: e.firstName,
@@ -61,17 +86,27 @@ export async function getServerProductivity(
   await guard(ctx, establishmentIds, dbx);
   if (!establishmentIds.length) return { rows: [], employees: [], isDemo: false };
   const L = schema.salesServerLinks;
-  const [org, sales, stored, employees, payroll, lastSyncAt] = await Promise.all([
+  const [org, sales, stored, payroll, lastSyncAt] = await Promise.all([
     getOrganization(ctx, dbx),
     listSales(ctx, establishmentIds, period, dbx),
     dbx
       .select()
       .from(L)
       .where(and(eq(L.organizationId, ctx.organizationId), inArray(L.establishmentId, establishmentIds))),
-    employeesOf(ctx, establishmentIds, dbx),
     payrollCostInputs(ctx, establishmentIds, period, dbx),
     lastSalesImport(ctx, establishmentIds, dbx),
   ]);
+  const employees = await employeesOf(
+    ctx,
+    establishmentIds,
+    [
+      ...payroll.days,
+      ...stored.flatMap((l) =>
+        l.employeeId ? [{ establishmentId: l.establishmentId, employeeId: l.employeeId }] : [],
+      ),
+    ],
+    dbx,
+  );
   const lines = sales.map(toLine);
   const servers = new Map<string, { establishmentId: string; label: string }>();
   for (const l of lines) {
@@ -113,7 +148,23 @@ export async function setServerLink(
   const key = normalizeLabelKey(label);
   if (!key) throw new ServerLinkError("Nom de serveur vide.");
   if (input.employeeId && input.employeeId !== "auto") {
-    const E = schema.employees;
+    const E = schema.employees,
+      S = schema.shifts,
+      C = schema.clockEvents;
+    // Prêté ou transféré : accepté s'il a un service ou un pointage dans ce restaurant.
+    const servedHere = (T: typeof S | typeof C) =>
+      exists(
+        dbx
+          .select({ one: sql`1` })
+          .from(T)
+          .where(
+            and(
+              eq(T.organizationId, ctx.organizationId),
+              eq(T.establishmentId, input.establishmentId),
+              eq(T.employeeId, input.employeeId!),
+            ),
+          ),
+      );
     const [e] = await dbx
       .select({ id: E.id })
       .from(E)
@@ -121,7 +172,7 @@ export async function setServerLink(
         and(
           eq(E.id, input.employeeId),
           eq(E.organizationId, ctx.organizationId),
-          eq(E.establishmentId, input.establishmentId),
+          or(eq(E.establishmentId, input.establishmentId), servedHere(S), servedHere(C)),
         ),
       );
     if (!e) throw new ServerLinkError("Salarié introuvable dans cet établissement.", { code: "introuvable" });
