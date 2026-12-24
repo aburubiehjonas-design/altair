@@ -5,11 +5,15 @@ import { D, Money, formatEUR, toDecimal } from "@/lib/finance";
 import { assertPermission, hasPermission } from "@/lib/auth/permissions";
 import { absencesDe } from "@/lib/services/steering/ialtair-presence";
 import { pluriel } from "@/lib/format/pluriel";
+import { normaliser } from "@/lib/ialtair/texte";
 import { weekOf } from "@/lib/reports/period";
 import { lirePeriode, nbJours, nomJour, type PeriodeLue } from "@/lib/ialtair/periode";
 import { chiffre, evolution, heures, minuscule, type Bloc, type Constat } from "@/lib/ialtair/reponse";
 import {
   avisDemandes,
+  demandeCongesEnAttente,
+  motDansAvis,
+  motifAbsence,
   correspond,
   lieuDemande,
   momentDemande,
@@ -196,6 +200,8 @@ export function produitDemande(texte: string): string | null {
   const brut = m?.[1] ?? m?.[2] ?? m?.[3];
   if (!brut) return null;
   const net = brut
+    .replace(/^(?:kilos?|kg|litres?|pieces?|bouteilles?|prix) (?:de |du |d |des |de la |de l )/, "")
+    .replace(/ (?:depuis|sur|au cours)(?= |$).*$/, "")
     .replace(
       / (?:(?:a|ont) t (?:il|elle|ils|elles)|a (?:augmente|baisse|monte)|augmente|baisse|monte|est (?:en hausse|en baisse|stable)|evolution|chez|cette|ce|hier|il y a|l an|l annee|en (?:20\d\d|janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre)|au mois|la semaine|le mois|en ce moment|aujourd hui|actuellement|au kilo|le kilo|maintenant).*$/,
       "",
@@ -575,21 +581,74 @@ export const absences: Reponseur = async (d) => {
   const tous = await Promise.all(lus(d).map(async (s) => ({ s, r: await absencesOfPeriod(d.ctx, s.id, p.entiere) })));
   // Le motif d'une absence (maladie, accident) est une donnée de santé : réservé au droit « données sensibles ».
   const motif = hasPermission(d.ctx, "team.sensitive");
+  const vise = motifAbsence(d.texte);
+  if (vise && !motif)
+    return blocChiffres("absences", d, p, {
+      titre: `Absences : ${vise.dit}`,
+      texte: "Votre compte ne voit pas le motif des absences : c'est une donnée personnelle.",
+      chiffres: [],
+      certitude: "absente",
+      liens: [{ href: `/rh/absences?mois=${mois}`, label: "Voir les absences" }],
+    });
+  const demies = (l: { total: number; byKind: Record<string, number> }) =>
+    vise ? vise.codes.reduce((n, c) => n + (l.byKind[c] ?? 0), 0) : l.total;
   const lignes = tous.flatMap(({ s, r }) =>
-    r.lines.map((l) => [
-      avecSite(d, s.name, l.name),
-      `${nb(new D(l.total).div(2))} j`,
-      motif ? Object.keys(l.byKind).map(absenceLabel).join(", ") : "Absence",
-    ]),
+    r.lines
+      .filter((l) => demies(l) > 0)
+      .map((l) => [
+        avecSite(d, s.name, l.name),
+        `${nb(new D(demies(l)).div(2))} j`,
+        motif
+          ? Object.keys(l.byKind)
+              .filter((k) => !vise || vise.codes.includes(k))
+              .map(absenceLabel)
+              .join(", ")
+          : "Absence",
+      ]),
   );
-  const demandes = tous.reduce((n, x) => n + x.r.pending.length, 0);
+  const jours = new D(tous.reduce((n, x) => n + x.r.lines.reduce((m, l) => m + demies(l), 0), 0)).div(2);
+  const enAttente = tous.flatMap(({ s, r }) => r.pending.map((x) => ({ s, ...x })));
+  const demandes = enAttente.length;
+  if (demandeCongesEnAttente(d.texte))
+    return blocChiffres("absences", d, null, {
+      titre: "Demandes d'absence",
+      texte: demandes
+        ? `${pluriel(demandes, "demande attend", "demandes attendent")} votre réponse.`
+        : "Aucune demande n'attend votre réponse.",
+      chiffres: [],
+      certitude: "sure",
+      sources: ["RH › absences et demandes"],
+      ...(demandes
+        ? {
+            tableau: {
+              colonnes: ["Personne", "Du", "Au", "Motif"],
+              lignes: enAttente
+                .slice(0, 20)
+                .map((x) => [
+                  avecSite(d, x.s.name, x.name),
+                  frDate(x.startDate),
+                  frDate(x.endDate),
+                  motif ? absenceLabel(x.kind) : "Absence",
+                ]),
+              ...(demandes > 20 ? { reste: `${demandes - 20} autres demandes.` } : {}),
+            },
+          }
+        : {}),
+      aSavoir: nonLus(d),
+      liens: [{ href: "/equipe/demandes", label: demandes ? "Répondre aux demandes" : "Voir les demandes" }],
+    });
   // La période entière, jours à venir compris : une absence prévue vendredi compte dans « cette semaine ».
   const lue: PeriodeLue = { ...p, period: p.entiere, enCours: false, parDefaut: false };
   const unJour = p.entiere.from === p.entiere.to;
   return blocChiffres("absences", d, lue, {
-    texte: lignes.length
-      ? `${pluriel(lignes.length, "personne absente", "personnes absentes")} ${unJour ? `le ${frDate(p.entiere.from)}` : "au moins une demi-journée sur la période"}.`
-      : `Aucune absence notée ${unJour ? `le ${frDate(p.entiere.from)}` : "sur cette période"}.`,
+    ...(vise ? { titre: `Absences : ${vise.dit}` } : {}),
+    texte: vise
+      ? lignes.length
+        ? `${nb(jours)} ${jours.gte(2) ? "jours" : "jour"} (${vise.dit}), ${pluriel(lignes.length, "personne")}.`
+        : `Aucune absence de ce motif (${vise.dit}) sur cette période.`
+      : lignes.length
+        ? `${pluriel(lignes.length, "personne absente", "personnes absentes")} ${unJour ? `le ${frDate(p.entiere.from)}` : "au moins une demi-journée sur la période"}.`
+        : `Aucune absence notée ${unJour ? `le ${frDate(p.entiere.from)}` : "sur cette période"}.`,
     points: demandes
       ? [`${pluriel(demandes, "demande d'absence attend", "demandes d'absence attendent")} votre réponse.`]
       : [],
@@ -840,7 +899,58 @@ async function haccpBilan(d: Demande, p: PeriodeLue): Promise<Bloc> {
   });
 }
 
+/** « Quels avis parlent du bruit ? » : les avis dont le texte contient ce mot. */
+async function avisQuiParlent(d: Demande, mot: string): Promise<Bloc> {
+  assertPermission(d.ctx, "reviews.view");
+  const V = schema.reviews;
+  const lusAvis = await db
+    .select({ note: V.rating, texte: V.text, le: V.reviewedOn })
+    .from(V)
+    .where(
+      and(
+        eq(V.organizationId, d.ctx.organizationId),
+        inArray(V.establishmentId, d.ids),
+        sql`coalesce(${V.text}, '') <> ''`,
+        ...(d.periode ? [between(V.reviewedOn, d.periode.entiere.from, d.periode.entiere.to)] : []),
+      ),
+    )
+    .orderBy(desc(V.reviewedOn))
+    .limit(3000);
+  // « Bruit » se lit aussi dans « bruyant » : les quatre premières lettres d'un mot long suffisent.
+  const racine = mot.length > 5 ? mot.slice(0, -2) : mot.replace(/[sx]$/, "");
+  const cites = lusAvis.filter((x) =>
+    normaliser(x.texte!)
+      .split(" ")
+      .some((w) => w.startsWith(racine)),
+  );
+  return blocChiffres("avis", d, null, {
+    titre: `Avis qui parlent de « ${mot} »`,
+    texte: cites.length
+      ? `${pluriel(cites.length, "avis contient", "avis contiennent")} ce mot, sur ${lusAvis.length} avec un texte.`
+      : `Aucun avis ne contient le mot « ${mot} », sur ${lusAvis.length} avec un texte.`,
+    chiffres: [],
+    certitude: "partielle",
+    sources: ["Avis reçus dans Réputation"],
+    ...(cites.length
+      ? {
+          tableau: {
+            colonnes: ["Note", "Date", "Avis"],
+            lignes: cites.slice(0, 5).map((x) => {
+              const t = x.texte!.replace(/\s+/g, " ").trim();
+              return [`${x.note} sur 5`, frDate(x.le), t.length > 220 ? `${t.slice(0, 219).trimEnd()}…` : t];
+            }),
+            ...(cites.length > 5 ? { reste: `${cites.length - 5} autres avis.` } : {}),
+          },
+        }
+      : {}),
+    aSavoir: ["Je cherche ce mot exact : un avis qui dit la même chose autrement n'est pas compté."],
+    liens: [{ href: "/reputation", label: "Voir les avis" }],
+  });
+}
+
 export const avis: Reponseur = async (d) => {
+  const mot = motDansAvis(d.texte);
+  if (mot) return avisQuiParlent(d, mot);
   const r = await listReviews(d.ctx, { selection: d.sites.length === 1 ? d.sites[0]!.id : "all" }, d.today);
   const s = r.stats;
   const note = (v: { toString(): string } | null) =>
@@ -991,7 +1101,7 @@ async function echeances(d: Demande): Promise<Bloc> {
 }
 
 const DOCUMENT_NOMME =
-  /(?<= |^)(assurances?|bail|licences?|kbis|extincteurs?|hotte|ramonage|deratisation|sacem|duerp|terrasse|gaz|electricite)(?= |$)/;
+  /(?<= |^)(assurances?|bail|licences?|kbis|extincteurs?|hotte|ramonage|securite|deratisation|sacem|duerp|terrasse|gaz|electricite)(?= |$)/;
 export const documents: Reponseur = async (d) => {
   if (
     /renouvel|expir|perime|echeances?|arrive(?:nt)? a (?:terme|echeance)/.test(d.texte) &&

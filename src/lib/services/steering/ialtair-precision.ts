@@ -143,7 +143,9 @@ export async function ventesDe(d: Demande, mot: string, par: "article" | "endroi
   const complet = ici.lignes.every((x) => correspond(x.groupe, mot));
   const sansPrix = rangs.filter((r) => r.ht.isZero()).length;
   const reparties = par === "article" && demandeProduitParJour(d.texte) ? await repartiesParJour(d, p, mot) : null;
-  const classe = par === "article" && /(?:plus|moins|mieux|bien) (?:vend|command|demand)|se vend|marche/.test(d.texte);
+  const classe =
+    par === "article" &&
+    /(?:plus|moins|mieux|bien) (?:vend|command|demand)|se vend|marche|(?:^| )(?:top|meilleure?s?) /.test(d.texte);
   return blocChiffres("ca", d, p, {
     titre: `Ventes : ${mot}`,
     texte: `${vendus && par === "article" ? `${valeur(vendus)} vendus, ` : ""}${valeur(ca)} HT, soit ${formatEUR(somme(ici.lignes, "amountTtc"))} TTC.${classe && rangs.length > 1 ? ` ${moins ? "En bas de la liste" : "En tête"} : ${rangs[0]!.nom}.` : ""}${reparties ? ` ${reparties.texte}` : ""}`,

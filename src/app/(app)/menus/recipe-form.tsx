@@ -319,7 +319,7 @@ export function RecipeForm({
   );
 
   return (
-    <form action={action} onSubmit={actionSubmit} className="space-y-8">
+    <form data-brouillon={draftKey ? "" : undefined} action={action} onSubmit={actionSubmit} className="space-y-8">
       {found && (
         <Alert
           tone="warning"

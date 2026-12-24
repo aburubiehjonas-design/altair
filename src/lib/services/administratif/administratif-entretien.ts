@@ -1,10 +1,10 @@
 /**
  * Rappels de pannes et d'entretien (audit 360°, chantier 06, tour 5) : panne bloquante, panne que personne n'a prise en
- * charge, devis à valider, entretien dont la date est passée. Une seule liste, lue par l'accueil « À faire » et par la cloche.
+ * charge, devis à valider, facture attendue après une réparation, entretien dont la date est passée. Une seule liste, lue par l'accueil « À faire » et par la cloche.
  * Les pannes d'un équipement archivé ne sont plus rappelées.
  */
 import { chacun } from "@/lib/ops/chacun";
-import { and, asc, eq, gt, isNull, ne, sql } from "drizzle-orm";
+import { and, asc, eq, gt, isNull, lte, ne, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import type { TodoTask } from "@/lib/home/todo";
@@ -24,9 +24,11 @@ const REMIND_EVERY_DAYS = 7;
 /** Un réparateur se réserve à l'avance : un mois avant à l'accueil, deux semaines avant dans la cloche. */
 const PLAN_DAYS = 30;
 const PLAN_DAYS_BELL = 14;
+/** Un réparateur envoie sa facture après coup : elle n'est réclamée que deux semaines après la réparation. */
+const INVOICE_DAYS = 14;
 
 export interface MaintenanceReminder {
-  key: "bloquantes" | "a-prendre" | "devis" | "entretiens" | "a-prevoir";
+  key: "bloquantes" | "a-prendre" | "devis" | "factures" | "entretiens" | "a-prevoir";
   title: string;
   detail: string;
   late: boolean;
@@ -46,7 +48,8 @@ async function remindersOf(
   dbx: DB,
 ): Promise<MaintenanceReminder[]> {
   const old = (d: Date) => !o.before || d <= o.before;
-  const [issues, quotes, services] = await Promise.all([
+  const repairedBefore = new Date(Date.parse(`${today}T12:00:00Z`) - INVOICE_DAYS * DAY);
+  const [issues, quotes, unbilled, services] = await Promise.all([
     o.follow
       ? dbx
           .select({
@@ -85,6 +88,25 @@ async function remindersOf(
             ),
           )
           .orderBy(asc(Q.createdAt))
+      : [],
+    o.follow
+      ? dbx
+          .select({ id: P.id, at: P.resolvedAt, repairer: Q.repairer, equipment: E.name })
+          .from(Q)
+          .innerJoin(P, eq(P.id, Q.issueId))
+          .innerJoin(E, eq(E.id, P.equipmentId))
+          .where(
+            and(
+              eq(Q.organizationId, organizationId),
+              eq(Q.establishmentId, establishmentId),
+              eq(Q.status, "valide"),
+              eq(P.status, "resolu"),
+              lte(P.resolvedAt, repairedBefore),
+              isNull(E.archivedAt),
+              sql`not exists (select 1 from maintenance_invoices mi where mi.issue_id = ${P.id} and mi.cancelled_at is null)`,
+            ),
+          )
+          .orderBy(asc(P.resolvedAt))
       : [],
     o.follow ? servicesToPlan(organizationId, establishmentId, today, o.before ? PLAN_DAYS_BELL : PLAN_DAYS, dbx) : [],
   ]);
@@ -143,6 +165,17 @@ async function remindersOf(
     "pannes avec un devis à valider",
     { late: false, date: null, action: "Décider" },
   );
+  add(
+    "factures",
+    unbilled.map((u) => ({
+      equipment: u.equipment,
+      detail: `${u.repairer}, réparée le ${fr(todayParis(u.at!))}`,
+      href: `/maintenance/pannes/${u.id}`,
+    })),
+    "Facture de réparation attendue",
+    "factures de réparation attendues",
+    { late: false, date: null, action: "Déposer" },
+  );
   for (const late of [true, false]) {
     const mine = services.filter((s) => s.late === late);
     add(
@@ -160,7 +193,7 @@ async function remindersOf(
   return out;
 }
 
-/** Tâches de l'accueil : pannes et entretiens pour qui les suit, devis pour qui les valide. Cinq lignes au plus. */
+/** Tâches de l'accueil : pannes et entretiens pour qui les suit, devis pour qui les valide. Six lignes au plus. */
 export async function maintenanceTodos(
   ctx: AccessContext,
   establishment: { id: string; name: string },

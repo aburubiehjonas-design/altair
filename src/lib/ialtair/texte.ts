@@ -17,28 +17,48 @@ const ABREGES: Record<string, string> = {
   qd: "quand",
   pr: "pour",
   tx: "taux",
+  koi: "quoi",
+  kel: "quel",
+  kelle: "quelle",
+  kels: "quels",
+  ki: "qui",
+  "2main": "demain",
+  dmain: "demain",
+  dier: "d hier",
+  jai: "j ai",
+  jveux: "je veux",
+  jvoudrais: "je voudrais",
+  cmb: "combien",
+  cbien: "combien",
+  bcp: "beaucoup",
+  chifre: "chiffre",
 };
 
 /** « Où en est l'œuf ? » → « ou en est l oeuf ». Les séparateurs des dates (15/11) et des nombres (12,5) sont gardés. */
 export function normaliser(v: string): string {
-  return v
-    .slice(0, QUESTION_MAX)
-    .replace(/œ/gi, "oe")
-    .replace(/æ/gi, "ae")
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .toLowerCase()
-    .replace(/\bc\.\s?a\.?(?=\W|$)/g, "ca")
-    .replace(/(\d)[\s\u202f\u00a0](?=\d{3}(?!\d))/g, "$1")
-    .replace(/(\d)([.,/])(?=\d)/g, (_m, a: string, sep: string) => `${a}${sep === "/" ? "/" : ","}`)
-    .replace(/[^a-z0-9/,%€]+/g, " ")
-    .replace(/,(?!\d)/g, " ")
-    .replace(/(^|[^\d])[/,]+/g, "$1 ")
-    .replace(/\/(?!\d)/g, " ")
-    .split(" ")
-    .filter(Boolean)
-    .map((w) => (Object.hasOwn(ABREGES, w) ? ABREGES[w]! : w))
-    .join(" ");
+  return (
+    v
+      .slice(0, QUESTION_MAX)
+      .replace(/œ/gi, "oe")
+      .replace(/æ/gi, "ae")
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .toLowerCase()
+      // « Le plat le + vendu » : le signe remplace le mot. Un calcul (« 5 + 3 ») garde le sien.
+      .replace(/(?<=\b(?:le|la|les|de|en) ?)\+(?= ?[a-z])/g, " plus ")
+      .replace(/\bc\.\s?a\.?(?=\W|$)/g, "ca")
+      .replace(/(\d)[\s\u202f\u00a0](?=\d{3}(?!\d))/g, "$1")
+      .replace(/(\d)([.,/])(?=\d)/g, (_m, a: string, sep: string) => `${a}${sep === "/" ? "/" : ","}`)
+      .replace(/[^a-z0-9/,%€]+/g, " ")
+      .replace(/,(?!\d)/g, " ")
+      .replace(/(^|[^\d])[/,]+/g, "$1 ")
+      .replace(/\/(?!\d)/g, " ")
+      .split(" ")
+      .filter(Boolean)
+      .map((w) => (Object.hasOwn(ABREGES, w) ? ABREGES[w]! : w))
+      .join(" ")
+      .replace(/(?<= |^)carte bancaire(?= (?:j|on|je|de|d|tu|ca|il|nous|coute|reste) )/, "combien")
+  );
 }
 
 const FORMES = ["s", "x", "e", "es", "r", "z", "nt"] as const;

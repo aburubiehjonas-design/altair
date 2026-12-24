@@ -11,7 +11,7 @@ const FIN =
   "ai|as|a|ont|avons|on|je|j|nous|vous|il|ils|est|sont|vend|vends|vendons|vendu|vendus|vendue|vendues|fait|faites|faits|encaisse|servi|servis|achete|achetes|depense|hier|avant|aujourd|demain|en|dans|au|aux|par|pour|sur|depuis|entre|du|ce|cet|cette|ces|la|le|les|l|chez|qui|que|qu|et|ou|avec|pendant|cumule|total|svp|stp|merci|contre|vs|combien|represente|rapporte|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre|dernier|derniere|derniers|dernieres|prochain|prochaine|moyen|moyenne|ht|ttc";
 /** Mots qui suivent « ventes de » sans désigner un produit. */
 const PAS_UN_PRODUIT = new Set(
-  `${FIN.replaceAll("|", " ")} fois repas restaurant resto etablissement etablissements boite affaire affaires brasserie bistrot groupe site sites tous toutes tout moi jour jours journee semaine semaines mois annee annees an ans week trimestre periode moment noel ferie feries saint reveillon midi midis soir soirs matin matins service services dejeuner diner heure heures monde gens personnes personne client clients couvert couverts table tables ticket tickets argent sous temps euro euros tva taxe taxes ca chiffre chiffres vente ventes d de des plus moins mieux baisse hausse cours detail details argent marge marges resultat achat achats mes mon ma nos notre leur sa son ses plats plat produit produits article articles carte menus equipe personnel salaire salaires charges fin debut assiettes assiette food matiere matieres affair affairs apres un une deux trois quatre cinq six sept huit neuf dix premier premiere`.split(
+  `${FIN.replaceAll("|", " ")} fois habitude repas restaurant resto etablissement etablissements boite affaire affaires brasserie bistrot groupe site sites tous toutes tout moi jour jours journee semaine semaines mois annee annees an ans week trimestre periode moment noel ferie feries saint reveillon midi midis soir soirs matin matins service services dejeuner diner heure heures monde gens personnes personne client clients couvert couverts table tables ticket tickets argent sous temps euro euros tva taxe taxes ca chiffre chiffres vente ventes d de des plus moins mieux baisse hausse cours detail details argent marge marges resultat achat achats mes mon ma nos notre leur sa son ses plats plat produit produits article articles carte menus equipe personnel salaire salaires charges fin debut assiettes assiette food matiere matieres affair affairs apres un une deux trois quatre cinq six sept huit neuf dix premier premiere`.split(
     " ",
   ),
 );
@@ -160,7 +160,7 @@ const TOTAUX = new Set<IntentionId>([
 ]);
 /** Mots de liaison et tournures parlées : ils ne précisent rien. */
 const SANS_PORTEE = new Set(
-  "ne pas ni si oui non se sa son ses leur leurs lui eux elle elles tu te toi vos votre etre suis es sommes etais etait ete etaient sera serait avoir avait avaient aura aurait aurai eu faire fera ferai peu peux peut pouvez peuvent puis pourrais voudrais voulais veux veut dois doit faut savoir sais dire dis donne donner montre montrer affiche afficher calcule calculer regarde voir vois quel quelle quels quelles quoi quand comment pourquoi ou comme meme aussi alors donc car mais bien tres trop beaucoup assez environ exactement vraiment juste deja encore toujours jamais plutot seulement actuel actuelle actuellement estimatif estime tout toute petit petite grand grande gros grosse grosses bon bonne mauvais mauvaise nouveau nouvelle normal normale important importante genre truc chose choses fois part taux ratio niveau montant somme nombre valeur prix global globale general generale propre reel reelle exact exacte precis precise rapport compare comparer comparaison evolution an ans hui ialtair altair chez ca c d l m n s t y qu jusqu lorsque est ce cela ceci celui celle parce moment debut milieu veille lendemain passe passee passes futur futurs prochains prochaines suivant suivante precedent precedente ouvert ouvre ouverture ferme fermeture resto restos bistro business activite direct ligne gagne gagner gagnes perd perds rentable rentables rentre rentrer depuis vers jusque sans".split(
+  "habitude habituellement ne pas ni si oui non se sa son ses leur leurs lui eux elle elles tu te toi vos votre etre suis es sommes etais etait ete etaient sera serait avoir avait avaient aura aurait aurai eu faire fera ferai peu peux peut pouvez peuvent puis pourrais voudrais voulais veux veut dois doit faut savoir sais dire dis donne donner montre montrer affiche afficher calcule calculer regarde voir vois quel quelle quels quelles quoi quand comment pourquoi ou comme meme aussi alors donc car mais bien tres trop beaucoup assez environ exactement vraiment juste deja encore toujours jamais plutot seulement actuel actuelle actuellement estimatif estime tout toute petit petite grand grande gros grosse grosses bon bonne mauvais mauvaise nouveau nouvelle normal normale important importante genre truc chose choses fois part taux ratio niveau montant somme nombre valeur prix global globale general generale propre reel reelle exact exacte precis precise rapport compare comparer comparaison evolution an ans hui ialtair altair chez ca c d l m n s t y qu jusqu lorsque est ce cela ceci celui celle parce moment debut milieu veille lendemain passe passee passes futur futurs prochains prochaines suivant suivante precedent precedente ouvert ouvre ouverture ferme fermeture resto restos bistro business activite direct ligne gagne gagner gagnes perd perds rentable rentables rentre rentrer depuis vers jusque sans".split(
     " ",
   ),
 );
@@ -247,7 +247,7 @@ export const ventesParServeur = (texte: string): boolean =>
   /(?<= |^)(?:vend\w*|ventes?|ca|chiffre|couverts?|ticket|meilleure?s?|encaisse\w*|rapporte\w*)(?= |$)/.test(texte);
 /** « Combien de salariés j'ai ? » : l'effectif, et non leur coût ni qui travaille un jour donné. */
 export const demandeEffectif = (texte: string): boolean =>
-  /(?<= |^)(?:effectif total|(?:combien|nombre|liste) (?:de |d |des |de mes )(?:salaries?|employes?|apprenties?|apprentis|stagiaires?|cdi|cdd|extras|personnes? dans (?:mon |l )equipe)(?= (?:j ai|ai je|on a|a t on|nous avons|y a t il|avons nous|en tout|au total|dans|en (?:cdi|cdd|apprentissage|stage|extra))|$)|on est combien dans l equipe|combien (?:j ai|on a|ai je|nous avons) (?:de |d )(?:salaries?|employes?|apprenties?|apprentis|stagiaires?|cdi|cdd|extras))(?= |$)/.test(
+  /(?<= |^)(?:effectif total|combien de (?:gens|personnes|monde) (?:\w+ ){0,2}(?:dans|compose\w*) (?:l |mon |notre |une? )?equipe|(?:combien|nombre|liste) (?:de |d |des |de mes )(?:salaries?|employes?|apprenties?|apprentis|stagiaires?|cdi|cdd|extras|personnes? dans (?:mon |l )equipe)(?= (?:j ai|ai je|on a|a t on|nous avons|y a t il|avons nous|en tout|au total|dans|en (?:cdi|cdd|apprentissage|stage|extra))|$)|on est combien dans l equipe|combien (?:j ai|on a|ai je|nous avons) (?:de |d )(?:salaries?|employes?|apprenties?|apprentis|stagiaires?|cdi|cdd|extras))(?= |$)/.test(
     texte,
   );
 /** « Quels contrats se terminent bientôt », « qui a un titre de séjour à renouveler » : des échéances de l'équipe. */
@@ -278,6 +278,30 @@ export function avisDemandes(texte: string): "meilleur" | "pire" | "derniers" | 
     ? "derniers"
     : null;
 }
+/** « Quels avis parlent du bruit ? » : le mot cherché dans le texte des avis. */
+export const motDansAvis = (texte: string): string | null =>
+  ici(
+    "(?:avis|commentaires?|clients?) (?:\\w+ ){0,3}(?:parlent?|citent?|mentionnent?|evoquent?|plaignent) (?:de la |de l |du |des |de |d |les? |la |l )?([a-z]{3,})",
+  ).exec(texte)?.[1] ?? null;
+/** « Qui a demandé des congés ? », « des demandes en attente » : ce qui attend une réponse, et non les absences posées. */
+export const demandeCongesEnAttente = (texte: string): boolean =>
+  ici(
+    "demandes? (?:de |d )?(?:conges?|absences?|vacances)|(?:qui|combien) (?:\\w+ ){0,3}demandee?s? (?:\\w+ ){0,3}(?:conges?|vacances|absences?)|conges? (?:\\w+ ){0,2}(?:en attente|a valider)",
+  ).test(texte);
+/** « Combien de jours d'arrêt maladie » : un motif précis, et non toutes les absences. */
+const MOTIFS_ABSENCE = [
+  ["injustifiees?", "absence injustifiée", ["absence_injustifiee"]],
+  ["maladies?|malades?", "maladie", ["maladie", "maladie_pro"]],
+  ["accidents?", "accident du travail ou de trajet", ["accident_travail", "accident_trajet"]],
+  ["conges? payes?|cp", "congé payé", ["conge_paye"]],
+  ["sans solde", "congé sans solde", ["sans_solde"]],
+] as const;
+export function motifAbsence(texte: string): { dit: string; codes: readonly string[] } | null {
+  const m = MOTIFS_ABSENCE.find(([re]) => ici(re).test(texte));
+  return m ? { dit: m[1], codes: m[2] } : null;
+}
+/** « Quand changer l'huile de friteuse ? » : les contrôles d'huile. */
+export const demandeHuile = (texte: string): boolean => ici("huiles?|friteuses?").test(texte);
 /** « Combien de jours de congés reste-t-il à Camille ? » : un solde, et non les absences posées. */
 export const demandeSoldeConges = (texte: string): boolean =>
   /(?<= |^)(?:conges?|cp|vacances)(?= |$)/.test(texte) &&
@@ -288,7 +312,7 @@ export const demandeDlc = (texte: string): boolean =>
   !/(?<= |^)(?:contrats?|documents?|assurances?|permis|papiers?)(?= |$)/.test(texte);
 /** « Combien j'ai perdu en gaspillage ? » */
 export const demandePertes = (texte: string): boolean =>
-  /(?<= |^)(?:gaspill\w*|(?:perds?|perdons|jette|jetons) (?:on )?le plus|produits? (?:\w+ ){0,2}(?:perds?|perdons|perdus?)|(?:les |mes |des |nos |de )pertes?(?! d argent)|casse|jete(?!r)\w*)(?= |$)/.test(
+  /(?<= |^)(?:gaspill\w*|(?:perds?|perdons|jette|jetons) (?:on )?le plus|produits? (?:\w+ ){0,2}(?:perds?|perdons|perdus?)|perdu combien d(?:e)? (?!l |temps|argent|clients?)\w+|perdu (?:\w+ ){0,2}(?:marchandises?|nourriture|produits?)|(?:les |mes |des |nos |de )pertes?(?! d argent)|casse|jete(?!r)\w*)(?= |$)/.test(
     texte,
   );
 
@@ -315,7 +339,7 @@ export const demandeNettoyage = (texte: string): boolean =>
 /** « Température des frigos ce matin » : les degrés relevés, et non le nombre de contrôles oubliés ou à faire. */
 export const demandeTemperatures = (texte: string): boolean =>
   ici(
-    "temperatures?|combien de degres|(?:trop|assez) (?:chaude?s?|froide?s?)|(?:fait|est) combien dans (?:le|la|les) (?:frigos?|chambres?|congelateurs?)|a combien (?:est|sont) (?:le|la|les|mon|mes) (?:frigos?|chambres?|congelateurs?)",
+    "temperatures?|combien de degres|(?:depasse\\w*|au dessus|plus de|moins de|en dessous) (?:\\w+ ){0,2}\\d+(?:,\\d+)? (?:degres?|c)|(?:trop|assez) (?:chaude?s?|froide?s?)|(?:fait|est) combien dans (?:le|la|les) (?:frigos?|chambres?|congelateurs?)|a combien (?:est|sont) (?:le|la|les|mon|mes) (?:frigos?|chambres?|congelateurs?)",
   ).test(texte) &&
   !ici("oubli\\w*|manqu\\w*|faire|faits?(?! combien)|faites?|qui|quand|limites?|normes?|reglementaires?|legales?").test(
     texte,
@@ -339,7 +363,7 @@ export const demandeParDate = (texte: string): boolean =>
 /** « Ma meilleure journée de l'année », « mon record » : une date précise, et non un jour type de la semaine. */
 export const demandeRecord = (texte: string): boolean =>
   ici(
-    "(?:meilleure|pire|plus (?:grosse|forte|faible)) journee|record|meilleur jour (?:de l annee|du mois|de (?:20\\d\\d|\\w+))(?! semaine)",
+    "(?:meilleure|pire|plus (?:grosse|forte|faible)) journee|record|meilleur chiffre|quel jour (?:de |du |d )(?:l annee|cette annee|mois|janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre)(?: \\w+){1,4}|meilleur jour (?:de l annee|du mois|de (?:20\\d\\d|\\w+))(?! semaine)",
   ).test(texte) && !ici("la semaine").test(texte);
 /** « Combien d'heures sup cette semaine ? » : le compte, et non la règle (« les heures sup sont payées combien »). */
 export const demandeHeuresSup = (texte: string, periode: boolean): boolean =>
@@ -382,7 +406,7 @@ export const demandeSignatures = (texte: string): boolean =>
 
 /** « Combien coûte ma recette de burger ? », « à combien vendre mon burger » : le coût d'une fiche technique. */
 export const demandeCoutRecette = (texte: string): boolean =>
-  /(?<= |^)(?:chers? a (?:faire|produire|preparer)|(?:coute|cout|revient|prix de revient) (?:\w+ ){0,4}(?:recettes?|fiches? techniques?|plats? )|(?:recettes?|plats?) (?:\w+ ){0,4}(?:coute|revient)|(?:a combien|a quel prix) (?:\w+ ){0,3}(?:vendre|vends|vend))(?= |$)/.test(
+  /(?<= |^)(?:chers? a (?:faire|produire|preparer)|coute(?:nt)? (?:\w+ ){1,5}a (?:faire|produire|preparer)|(?:coute|cout|revient|prix de revient) (?:\w+ ){0,4}(?:recettes?|portions?|fiches? techniques?|plats? )|(?:recettes?|plats?) (?:\w+ ){0,4}(?:coute|revient)|(?:a combien|a quel prix) (?:\w+ ){0,3}(?:vendre|vends|vend))(?= |$)/.test(
     texte,
   );
 
@@ -402,7 +426,11 @@ export function compteDeCaisse(texte: string): CompteCaisse | null {
     return "tickets";
   if (ici("(?:combien|nombre|total) (?:de |d )(?:articles?|produits?)(?: \\w+){0,2} vendu(?:e?s)?").test(texte))
     return "articles";
-  if (ici("annulations?|tickets? annules?|remboursements? (?:\\w+ ){0,2}(?:clients?|caisse)").test(texte))
+  if (
+    ici("ventes? annulees?|annulations?|tickets? annules?|remboursements? (?:\\w+ ){0,2}(?:clients?|caisse)").test(
+      texte,
+    )
+  )
     return "annulations";
   return ici("remises?|reductions?|ristournes?|offerts|gestes? commercia(?:l|ux)").test(texte) ? "remises" : null;
 }
@@ -520,6 +548,48 @@ export const demandeListeFournisseurs = (texte: string): boolean =>
   ici(
     "liste (?:de |des )?(?:mes |les |nos )?fournisseurs|combien (?:de |d )fournisseurs|quels sont (?:mes |nos |les )?fournisseurs(?= |$)(?! (?:qui|les plus))",
   ).test(texte);
+/** « Quel fournisseur livre le samedi ? », « minimum de commande chez Metro », « délai de paiement » : ses conditions. */
+export function conditionFournisseur(texte: string): "jours" | "minimum" | "delai" | "limite" | null {
+  if (ici("(?:delais?|conditions?) (?:de )?(?:paiement|reglement)(?! (?:\\w+ ){0,3}clients?)").test(texte))
+    return "delai";
+  if (
+    ici(
+      "minimums? (?:de |d )?commande|franco|montant (?:minimum|minimal)|commande (?:minimum|minimale)|minimum chez",
+    ).test(texte)
+  )
+    return "minimum";
+  if (
+    ici(
+      "(?:quand|avant quelle heure|a quelle heure|quel jour|jusqu a quand) (?:\\w+ ){0,5}(?:passer (?:ma |la |une |mes )?commandes?|commander)|heures? limites? (?:de |pour )(?:commande|commander)",
+    ).test(texte)
+  )
+    return "limite";
+  return ici(
+    "(?:quels?|qui) (?:\\w+ ){0,2}livre(?:nt)? (?:le |les |du |en )?(?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|week end)s?|jours? de livraison",
+  ).test(texte)
+    ? "jours"
+    : null;
+}
+/** « Quelqu'un dépasse 48 heures ? », « qui n'a pas eu ses 11 heures de repos ? » : les alertes du planning, et non la règle. */
+export const demandeAlertesPlanning = (texte: string): boolean =>
+  !ici("droit|legal\\w*|maximum|peut(?: on)?|puis je|autorise\\w*|interdit").test(texte) &&
+  ici(
+    "(?:qui|quelqu un|combien de (?:personnes|salaries|gens)|un salarie|des salaries|un mineur|des mineurs) (?:\\w+ ){0,6}(?:48 ?h(?:eures)?|11 ?h(?:eures)?|35 ?h(?:eures)? de repos|heures de repos|pauses?|repos quotidien|repos hebdomadaire)|alertes? (?:du |de |au |sur le |dans le )planning|planning (?:\\w+ ){0,3}(?:legal|conforme|en regle|respecte)",
+  ).test(texte);
+/** « Combien de CA par heure travaillée ? », « ma productivité » : les ventes rapportées aux heures ou aux personnes. */
+export const demandeProductivite = (texte: string): "heure" | "personne" | null =>
+  ici(
+    "(?:ca|chiffre(?: d affaires)?|ventes?|euros?|fait on|fait|productivite) (?:\\w+ ){0,2}par (?:heures? (?:travaillee?s?|de travail)|heure)|heures? de travail pour (?:faire )?\\d+|productivite",
+  ).test(texte) && !ici("par (?:salarie|employe|personne|tete)").test(texte)
+    ? "heure"
+    : ici("(?:ca|chiffre(?: d affaires)?|ventes?|productivite) (?:\\w+ ){0,2}par (?:salarie|employe|tete)").test(texte)
+      ? "personne"
+      : null;
+/** « Le samedi je fais mieux que le vendredi » : deux jours de la semaine comparés. */
+export const deuxJours = (texte: string): boolean =>
+  ici(
+    "(?:le |les )?(?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)s? (?:\\w+ ){0,5}(?:que|ou|contre|vs|par rapport au) (?:le |les )?(?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)s?",
+  ).test(texte) && !ici("dernier|passe|prochain|\\d+").test(texte);
 /** « Quels produits ont baissé ? » : l'inverse des hausses. */
 export const demandeBaisses = (texte: string): boolean =>
   ici("baisse\\w*").test(texte) && !ici("augmente\\w*|hausses?|monte\\w*").test(texte);

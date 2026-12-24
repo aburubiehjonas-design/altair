@@ -14,7 +14,7 @@ export const DELAI_REFUS_MS = 60_000;
 export const SAISIE_A_REMETTRE = "altair:saisie-a-remettre";
 
 /** Écrans où l'on rédige au téléphone : l'appareil photo ou une autre appli peut faire fermer la page par le système. */
-const GARDE_SI_CACHEE = /^\/(haccp|instagram|facebook|reputation)(\/|$)/;
+const GARDE_SI_CACHEE = /^\/(haccp|achats|fournisseurs|stocks|menus|instagram|facebook|reputation)(\/|$)/;
 /** Écrans où un texte commencé attend aussi un retour en arrière (onglet du bas touché par erreur). */
 const GARDE_SI_QUITTEE = /^\/(instagram|facebook|reputation)(\/|$)/;
 export const gardeSiCachee = (path: string) => GARDE_SI_CACHEE.test(path);

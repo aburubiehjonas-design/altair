@@ -2,14 +2,15 @@
 import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import { storeAppFromUserAgent } from "@/lib/pwa/store-apps";
-import { requirePage, setPushDeviceCookie, takePushBack } from "@/lib/auth/session";
+import { readPushDeviceCookie, requirePage, setPushDeviceCookie, takePushBack } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import {
   NotificationError,
   keepPushDevice,
+  pushNeedsRenewal,
   removePushSubscription,
+  replacePushSubscription,
   saveNativePushSubscription,
-  savePushSubscription,
   sendTestNotification,
   setNotificationPhone,
   setPreference,
@@ -60,12 +61,17 @@ export async function testNotificationAction(_p: FormState): Promise<FormState> 
     const r = await sendTestNotification(s.ctx);
     const parts = [
       r.inApp && "cloche",
-      r.email && "e-mail (en file)",
-      r.push && `notification sur ${r.push} appareil${r.push > 1 ? "s" : ""} (arrive dans la minute)`,
+      r.email && "e-mail (arrive dans la minute)",
+      ...r.devices.filter((d) => d.ok).map((d) => d.label),
       r.sms && "SMS simulé",
     ].filter(Boolean);
-    return `Essai envoyé : ${parts.join(", ") || "aucun canal actif"}.`;
-  }, "/notifications/historique");
+    const refused = [
+      ...r.devices.filter((d) => !d.ok).map((d) => `${d.label} : ${d.error ?? "pas de réponse"}`),
+      r.mailError && `E-mail : ${r.mailError}`,
+    ].filter((x): x is string => !!x);
+    const said = `Essai envoyé : ${parts.join(", ") || "aucun canal actif"}.`;
+    return refused.length ? `${said} Non parti : ${refused.join(" ; ").replace(/\.$/, "")}.` : said;
+  }, "/notifications/preferences");
 }
 
 export async function pushPublicKeyAction(): Promise<string | null> {
@@ -81,7 +87,7 @@ export async function savePushAction(sub: {
   const s = await requirePage();
   return guard(async () => {
     // Retenu sur ce navigateur : la déconnexion le retire, comme dans les applications des stores (APP-05).
-    await setPushDeviceCookie(await savePushSubscription(s.ctx, sub));
+    await setPushDeviceCookie(await replacePushSubscription(s.ctx, sub, await readPushDeviceCookie()));
     return "Cet appareil recevra les notifications.";
   }, "/notifications/preferences");
 }
@@ -89,25 +95,31 @@ export async function savePushAction(sub: {
 /**
  * Navigateur déjà abonné, à l'ouverture d'ALTAIR (audit 360°, chantier 16) : retiré par la déconnexion de cette personne, il
  * lui est remis. Jamais remis après « Retirer », ni donné à une autre personne connectée sur cet ordinateur.
+ * Rend la clé d'envoi quand ce navigateur doit prendre un abonnement neuf : le sien a changé ou s'est éteint tout seul.
  */
-export async function keepWebPushAction(sub: {
-  endpoint: string;
-  keys: { p256dh: string; auth: string };
-  label: string;
-}): Promise<void> {
+export async function keepWebPushAction(
+  sub: { endpoint: string; keys: { p256dh: string; auth: string }; label: string } | null,
+): Promise<string | null> {
   const s = await requirePage();
-  if (s.assistance) return;
+  if (s.assistance) return null;
   try {
+    const renew = async () =>
+      (await pushNeedsRenewal(s.ctx, await readPushDeviceCookie(), sub ? asText(sub.endpoint) : null))
+        ? ((await pushKeys())?.publicKey ?? null)
+        : null;
+    if (!sub) return await renew();
     const id = await keepPushDevice(
       s.ctx,
       { endpoint: asText(sub?.endpoint), keys: sub?.keys, label: asText(sub?.label) },
       await takePushBack(s.user.id),
     );
-    if (id) await setPushDeviceCookie(id);
+    if (!id) return await renew();
+    await setPushDeviceCookie(id);
   } catch (e) {
     if (!(e instanceof NotificationError) && (e as { name?: string }).name !== "ZodError")
       console.error("[notifications navigateur]", e);
   }
+  return null;
 }
 
 /**

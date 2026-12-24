@@ -12,7 +12,7 @@
  * - **Ratio** : masse salariale chargée ÷ CA HT importé, sur les jours complets qui ont les deux.
  * Aucun flottant ; arrondi au centime sur les totaux seulement. Ce n'est ni une paie ni une écriture comptable.
  */
-import { memoize } from "@/lib/cache/memo";
+import { groupBy, memoize } from "@/lib/cache/memo";
 import { pluriel } from "@/lib/format/pluriel";
 import { D, toDecimal } from "./decimal";
 import { Money } from "./money";
@@ -234,7 +234,9 @@ export function computePayrollTracking(input: PayrollTrackingInput): PayrollTrac
     for (const r of set)
       if (r.contractWeeklyMinutes !== undefined && r.minutes > 0) {
         const k = `${r.employeeId}|${mondayKey(r.date)}`;
-        groups.set(k, [...(groups.get(k) ?? []), r]);
+        const g = groups.get(k);
+        if (g) g.push(r);
+        else groups.set(k, [r]);
       }
     for (const [key, rows] of groups) {
       rows.sort((a, b) =>
@@ -273,28 +275,39 @@ export function computePayrollTracking(input: PayrollTrackingInput): PayrollTrac
   const leaveFactor = new D(1).plus(
     toDecimal(input.paidLeavePct ?? PAID_LEAVE_PROVISION_PCT, "provision de congés payés").div(100),
   );
+  // Coût d'une ligne, calculé une seule fois : elle entre ensuite dans le jour, la semaine, l'équipe, le poste et les totaux.
+  const costs = new Map<TrackingRow, { gross: D; loaded: D | null }>();
+  const costOf = (r: TrackingRow, rate: string) => {
+    const hit = costs.get(r);
+    if (hit) return hit;
+    // FIN-06 : même règle que la masse salariale estimée (Mon argent, Bénéfice), provision de congés payés comprise.
+    const gross = toDecimal(rate, "taux horaire")
+      .times(r.minutes)
+      .div(60)
+      .times(factor.get(r) ?? 1)
+      .times(leaveFactor);
+    const pct = chargeRateAt(input.versions, r.establishmentId, r.date)?.employerChargePct;
+    const loaded = pct
+      ? gross.times(new D(1).plus(toDecimal(pct, "coefficient de charges patronales").div(100)))
+      : null;
+    const cost = { gross, loaded };
+    costs.set(r, cost);
+    return cost;
+  };
   const add = (a: Acc, r: TrackingRow) => {
     a.minutes += r.minutes;
     if (r.rate === null) {
       a.missing += r.minutes;
       return;
     }
-    // FIN-06 : même règle que la masse salariale estimée (Mon argent, Bénéfice), provision de congés payés comprise.
-    const g = toDecimal(r.rate, "taux horaire")
-      .times(r.minutes)
-      .div(60)
-      .times(factor.get(r) ?? 1)
-      .times(leaveFactor);
-    a.gross = a.gross.plus(g);
+    const c = costOf(r, r.rate);
+    a.gross = a.gross.plus(c.gross);
     a.valued += r.minutes;
-    const v = chargeRateAt(input.versions, r.establishmentId, r.date);
-    if (!v?.employerChargePct) {
+    if (!c.loaded) {
       a.noCoef += r.minutes;
       return;
     }
-    a.loaded = a.loaded.plus(
-      g.times(new D(1).plus(toDecimal(v.employerChargePct, "coefficient de charges patronales").div(100))),
-    );
+    a.loaded = a.loaded.plus(c.loaded);
   };
 
   const extras = (input.extras ?? []).filter((x) => inWin(x.date) && new D(x.gross).gt(0));
@@ -317,7 +330,10 @@ export function computePayrollTracking(input: PayrollTrackingInput): PayrollTrac
   // Jour par jour.
   const actualKeys = new Set(actual.map((r) => `${r.employeeId}|${r.date}`));
   // C19-075 : le réel est connu personne par personne. Un seul pointage (ou une prime) ne rend pas toute la journée comparable.
-  const known = (r: TrackingRow) => actualKeys.has(`${r.employeeId}|${r.date}`);
+  const knownRows = new Set<TrackingRow>(planned.filter((r) => actualKeys.has(`${r.employeeId}|${r.date}`)));
+  const known = (r: TrackingRow) => knownRows.has(r);
+  const plannedOn = groupBy(planned, (r) => r.date),
+    actualOn = groupBy(actual, (r) => r.date);
   const workedDates = new Set(actual.map((r) => r.date));
   const actualDates = new Set([...workedDates, ...extras.filter((x) => x.date <= today).map((x) => x.date)]);
   const sales = input.salesByDay;
@@ -326,12 +342,11 @@ export function computePayrollTracking(input: PayrollTrackingInput): PayrollTrac
     const p = acc(),
       a = acc();
     let unconfirmed = 0;
-    for (const r of planned)
-      if (r.date === date) {
-        add(p, r);
-        if (date <= today && !actualKeys.has(`${r.employeeId}|${date}`)) unconfirmed += r.minutes;
-      }
-    for (const r of actual) if (r.date === date) add(a, r);
+    for (const r of plannedOn.get(date) ?? []) {
+      add(p, r);
+      if (date <= today && !known(r)) unconfirmed += r.minutes;
+    }
+    for (const r of actualOn.get(date) ?? []) add(a, r);
     for (const x of extras)
       if (x.date === date) {
         addExtra(p, x);

@@ -1298,15 +1298,19 @@ export async function listTrackedItems(ctx: AccessContext, dbx: DB = defaultDb) 
       from pennylane_item_prices p
       where p.organization_id = ${ctx.organizationId} ${within(sql`p.establishment_id`)}
     ), ordre as (
-      select *, count(*) over (partition by item_id)::int as n,
-        row_number() over (partition by item_id order by date desc, rang desc, created_at desc) as pos
+      -- Le relevé précédent est la ligne suivante du même tri : le chercher par une seconde lecture des relevés coûtait
+      -- (articles × relevés), 80 ms pour 95 articles et 13 000 livraisons.
+      select item_id, date, price, supplier, count(*) over (partition by item_id)::int as n,
+        row_number() over du_plus_recent as pos,
+        lead(date) over du_plus_recent as previous_date,
+        lead(price) over du_plus_recent as previous_price
       from releves
+      window du_plus_recent as (partition by item_id order by date desc, rang desc, created_at desc)
     )
     select i.id as item_id, i.name, i.unit, i.category, a.n, a.date::text as date, a.price::text as price, a.supplier,
-      b.date::text as previous_date, b.price::text as previous_price
+      a.previous_date::text as previous_date, a.previous_price::text as previous_price
     from ordre a
     join purchase_items i on i.id = a.item_id and i.organization_id = ${ctx.organizationId} and i.archived_at is null
-    left join ordre b on b.item_id = a.item_id and b.pos = 2
     where a.pos = 1
     order by i.name`);
   return r.rows.map((x) => ({
