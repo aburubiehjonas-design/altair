@@ -123,4 +123,10 @@ describe("Applis séparées sur un téléphone appairé (v0.267)", () => {
     expect(tabletOwnsPath("achats", "/haccp")).toBe(false);
     expect(tabletOwnsPath("pointeuse", "/pointeuse")).toBe(true);
   });
+  it("la barre du téléphone a la couleur de l'en-tête, pas l'ivoire de l'ancien design (appli Planning, tour 36)", () => {
+    const m = moduleManifest(MODULE_APPS[0]!);
+    const css = readFileSync("src/app/globals.css", "utf8");
+    expect(css).toContain(`--bg: ${m.theme_color};`);
+    expect(m.background_color).toBe(m.theme_color);
+  });
 });
