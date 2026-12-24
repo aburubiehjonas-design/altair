@@ -10,7 +10,8 @@ import { collectStream, zipStream, type ZipEntry } from "@/lib/files/zip";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { adminBoard, lastMonths } from "@/lib/services/administratif/administratif-board";
 import { depositPiece, setDocumentDates } from "@/lib/services/administratif/administratif-documents";
-import { adminDossier, printableDossier } from "@/lib/services/administratif/administratif-dossier";
+import { POST as openPiece } from "@/app/controle/pieces/route";
+import { adminDossier, opensAsPdf, printableDossier } from "@/lib/services/administratif/administratif-dossier";
 import {
   createAdminShare,
   listAdminShares,
@@ -277,6 +278,33 @@ describe("dossier et accès du contrôleur", () => {
           : [],
       );
     expect(sizes.sort()).toEqual(["20x40", "40x20"]);
+  });
+
+  it("le contrôleur ouvre une pièce de plusieurs fichiers en un seul PDF, le dossier entier reste un ZIP (C05-060)", async () => {
+    const place = (
+      await createEstablishment(A.ctx, {
+        companyId: (await createCompany(A.ctx, { legalName: "Plusieurs SAS" })).id,
+        name: "Bistrot Plusieurs",
+      })
+    ).id;
+    for (const fileName of ["loyer.pdf", "energie.pdf"])
+      await depositPiece(
+        A.ctx,
+        { establishmentId: place, piece: "fact" },
+        { fileName, bytes: new Uint8Array([...realPdf, ...new TextEncoder().encode(`\n% ${fileName}\n`)]) },
+      );
+    const { token } = await share({ establishmentId: place, pieces: ["fact"] });
+    const ask = (more: Record<string, string>) =>
+      openPiece(
+        new Request(`${ORIGIN}/controle/pieces`, { method: "POST", body: new URLSearchParams({ token, ...more }) }),
+      );
+    const one = await ask({ piece: "fact" });
+    expect(one.headers.get("content-type")).toBe("application/pdf");
+    expect(one.headers.get("content-disposition")).toMatch(/^inline;.*\.pdf/);
+    expect((await PDFDocument.load(await one.arrayBuffer())).getPageCount()).toBe(2);
+    expect((await ask({})).headers.get("content-type")).toBe("application/zip");
+    // Un tableau CSV n'a pas de page : la pièce reste en ZIP, rien n'est caché.
+    expect(opensAsPdf({ files: ["01/registre.pdf", "01/registre.csv"], given: [] })).toBe(false);
   });
 
   it("le contrôleur voit seulement les pièces disponibles ; ouvertures comptées ; coupure immédiate", async () => {

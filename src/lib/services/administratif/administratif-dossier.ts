@@ -392,6 +392,16 @@ const PRINT_REFUSAL = {
   illisible: "",
 };
 const MAX_PRINT = 60 * 1024 * 1024;
+/**
+ * Une pièce de plusieurs fichiers s'ouvre d'un geste en un seul PDF, lisible sur le téléphone du contrôleur. Un tableau CSV n'a
+ * pas de page et un dossier trop lourd ne se réunit pas : la pièce part alors en ZIP, rien n'est caché.
+ */
+export const opensAsPdf = (out: { files: readonly string[]; given: readonly PieceView[] }) =>
+  out.files.every((f) => /\.(pdf|jpe?g|png|webp)$/i.test(f) || !/\.[a-z0-9]{2,5}$/i.test(f)) &&
+  out.given.reduce(
+    (a, p) => a + p.docs.reduce((n, d) => n + (d.size ?? 0), 0) + p.payslips.reduce((n, f) => n + f.size, 0),
+    0,
+  ) <= MAX_PRINT;
 /** Tout le dossier en un seul PDF à imprimer : PDF et photos à la suite ; un fichier illisible est cité à sa place. */
 export async function printableDossier(entries: AsyncIterable<ZipEntry>, title: string): Promise<Uint8Array> {
   const out = await PDFDocument.create();
