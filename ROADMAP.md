@@ -1,5 +1,7 @@
 # Feuille de route
 
+**24/12/2026 (v0.1374)** : Marketing (audit 360°, chantier 04, tour 21) : Xiaohongshu (réponses, dates, menus), carte d'avis à imprimer et réponses types.
+
 **24/12/2026 (v0.1312)** : Aide, audit 360°, tour 25 : 13 guides et une trentaine de questions sur les nouveautés 0.1264 à 0.1289.
 
 **24/12/2026 (v0.1326)** : Aide, audit 360°, tour 24 : raison précise d'un chiffre absent dans une trentaine de tableaux.
