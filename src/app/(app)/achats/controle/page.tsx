@@ -199,7 +199,10 @@ export default async function OrderControlPage({
       )}
 
       <Card>
-        <AutoForm className="mb-4 flex flex-wrap items-end gap-2" label="Filtrer les commandes">
+        <AutoForm
+          className="mb-4 flex flex-wrap items-end gap-2 max-sm:grid max-sm:grid-cols-2"
+          label="Filtrer les commandes"
+        >
           {multi && (
             <div>
               <label htmlFor="c-e" className="mb-1.5 block text-meta font-medium text-fg">
@@ -241,7 +244,7 @@ export default async function OrderControlPage({
             <Input id="c-to" type="date" name="to" defaultValue={period.to} className="h-9 text-meta" />
           </div>
           {statut && <input type="hidden" name="statut" value={statut} />}
-          <button className={buttonClass("secondary", "sm") + " h-9"}>Afficher</button>
+          <button className={buttonClass("secondary", "sm") + " h-9 max-sm:col-span-2"}>Afficher</button>
         </AutoForm>
         {scope.error && <p className="mb-3 text-sm text-danger">{scope.error}</p>}
         <nav className="mb-4 flex flex-wrap gap-1.5" aria-label="Statut du contrôle">

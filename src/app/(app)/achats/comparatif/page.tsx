@@ -1,4 +1,4 @@
-import { PHONE_CARDS } from "@/components/ui/phone-cards";
+import { PHONE_CARDS, PHONE_CARDS_TROIS } from "@/components/ui/phone-cards";
 import { unitCount } from "@/lib/format/quantite";
 import type { Metadata } from "next";
 import { AutoForm } from "@/components/purchasing/auto-form";
@@ -185,7 +185,7 @@ export default async function OffersComparisonPage({
             <>
               <div className="overflow-x-auto">
                 <table
-                  className={`${tableClass} ${PHONE_CARDS} md:max-xl:[&_td]:px-1.5 md:max-xl:[&_th]:px-1.5`}
+                  className={`${tableClass} ${PHONE_CARDS_TROIS} md:max-xl:[&_td]:px-1.5 md:max-xl:[&_th]:px-1.5`}
                   data-comparatif-fournisseurs
                 >
                   <thead>
@@ -264,8 +264,8 @@ export default async function OffersComparisonPage({
                           >
                             {r.saving.amount.gt(0) ? eur0(r.saving.amount) : <span className="text-success">0 €</span>}
                           </td>
-                          <td data-label="Livraison">
-                            <div className="space-y-1 text-xs text-muted max-md:text-right min-w-40">
+                          <td data-label="Livraison" className="case-large">
+                            <div className="space-y-1 text-xs text-muted min-w-40">
                               <p>Frais : {fee ?? "donnée manquante"}</p>
                               <p>
                                 Franco :{" "}
@@ -274,7 +274,7 @@ export default async function OffersComparisonPage({
                                 </span>
                               </p>
                               <span
-                                className="flex gap-0.5 max-md:justify-end"
+                                className="flex gap-0.5"
                                 aria-label={
                                   sup.deliveryDays.length
                                     ? `Livre : ${sup.deliveryDays.map((d) => ["lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche"][d - 1]).join(", ")}`

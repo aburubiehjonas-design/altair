@@ -24,7 +24,7 @@ import {
   tableClass,
 } from "@/components/ui/primitives";
 import { Pager } from "@/components/ui/pager";
-import { PHONE_CARDS } from "@/components/ui/phone-cards";
+import { PHONE_CARDS_TROIS } from "@/components/ui/phone-cards";
 import { FigureCard } from "@/components/finance/figure";
 import { loadScope } from "../scope-data";
 
@@ -292,7 +292,7 @@ export default async function StockPage({
           <p className="py-6 text-center text-sm text-muted">Aucun produit ne correspond aux filtres.</p>
         ) : (
           <div className="overflow-x-auto">
-            <table className={`${tableClass} ${PHONE_CARDS} md:max-xl:[&_td]:px-1.5 md:max-xl:[&_th]:px-1.5`}>
+            <table className={`${tableClass} ${PHONE_CARDS_TROIS} md:max-xl:[&_td]:px-1.5 md:max-xl:[&_th]:px-1.5`}>
               <thead>
                 <tr>
                   <th>Produit</th>
@@ -313,7 +313,7 @@ export default async function StockPage({
               <tbody>
                 {shown.map((r) => (
                   <tr key={r.item.id}>
-                    <td>
+                    <td className="case-large -order-2">
                       <span className="flex items-start gap-3">
                         <ProductThumb
                           src={productImage(r.item.name, r.item.family, r.item.category, own.get(r.item.id))}
@@ -388,7 +388,7 @@ export default async function StockPage({
                         <span className="text-xs text-muted">Donnée manquante</span>
                       )}
                     </td>
-                    <td data-label="État">
+                    <td data-label="État" className="-order-1">
                       {statusBadge(r)}
                       {r.levelSource === "theorique" && (
                         <span

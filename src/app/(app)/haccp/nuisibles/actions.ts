@@ -2,7 +2,7 @@
 import { uneSeuleFois } from "@/lib/web/une-seule-fois";
 import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
-import { requirePage } from "@/lib/auth/session";
+import { refusPrenom, requirePage } from "@/lib/auth/session";
 import {
   addPestDocuments,
   checkPestFiles,
@@ -62,6 +62,8 @@ export async function saveContractAction(_p: FormState, f: FormData): Promise<Fo
 
 export async function recordVisitAction(_p: FormState, f: FormData): Promise<FormState> {
   f = asForm(f);
+  const refus = await refusPrenom("haccp.record");
+  if (refus) return { status: "error", message: refus };
   const s = await requirePage("haccp.record");
   return uneSeuleFois(f, s.ctx.userId, async () => {
     const withSignLink = f.get("signLink") === "1";
@@ -102,6 +104,8 @@ export async function recordVisitAction(_p: FormState, f: FormData): Promise<For
 
 export async function renewSignLinkAction(_p: FormState, f: FormData): Promise<FormState> {
   f = asForm(f);
+  const refus = await refusPrenom("haccp.record");
+  if (refus) return { status: "error", message: refus };
   const s = await requirePage("haccp.record");
   let token: string;
   try {
@@ -152,6 +156,8 @@ export async function addPestDocAction(_p: FormState, f: FormData): Promise<Form
 
 export async function removePestDocAction(_p: FormState, f: FormData): Promise<FormState> {
   f = asForm(f);
+  const refus = await refusPrenom("haccp.record");
+  if (refus) return { status: "error", message: refus };
   const s = await requirePage("haccp.record");
   try {
     await removePestDocument(s.ctx, str(f, "id"));

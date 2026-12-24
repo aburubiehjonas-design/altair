@@ -175,6 +175,40 @@ describe("coupure (deux services)", () => {
     expect([of(soir.id).actualStart, of(soir.id).actualEnd]).toEqual(["18:00", "22:50"]);
   });
 
+  it("report : garde les repas prévus et celui coché au départ, et un service refusé n'arrête pas les autres", async () => {
+    const S = schema.shifts;
+    const omarMidi = await shift(a1, omar, "10:00", "15:00");
+    const omarSoir = await shift(a1, omar, "18:00", "23:00");
+    const zoeMidi = await shift(a1, zoe, "10:00", "15:00");
+    await db.update(S).set({ meals: 2 }).where(eq(S.id, zoeMidi.id));
+    // Omar : le midi, arrivée et départ à la même minute (refusé) ; le soir, repas coché en partant.
+    await manual(omar, "in", "10:00");
+    const leaves = (when: Date, mealTaken: boolean | null) =>
+      db.insert(schema.clockEvents).values({
+        organizationId: A.org.id,
+        establishmentId: a1,
+        employeeId: omar,
+        kind: "out",
+        at: when,
+        day: DAY,
+        source: "borne",
+        status: "ok",
+        createdBy: A.ctx.userId,
+        mealTaken,
+      });
+    await leaves(new Date(at("10:00").getTime() + 30_000), null);
+    await manual(omar, "in", "18:00");
+    await leaves(at("23:00"), true);
+    await manual(zoe, "in", "10:00");
+    await manual(zoe, "out", "15:00");
+    const r = await applyToPlanning(A.ctx, a1, DAY, at("23:59"));
+    expect(r.applied).toBe(2);
+    expect(r.skipped).toEqual([expect.stringMatching(/^Omar .* : Heures réelles/)]);
+    const got = new Map((await db.select().from(S)).map((s) => [s.id, s]));
+    expect(got.get(omarMidi.id)!.validatedAt).toBeNull();
+    expect([omarSoir.id, zoeMidi.id].map((id) => got.get(id)!.meals)).toEqual([1, 2]);
+  });
+
   it("report : un départ sans arrivée ou une période à cheval sur deux services n'est jamais reporté", async () => {
     await shift(a1, omar, "10:00", "15:00");
     await shift(a1, omar, "18:00", "23:00");
