@@ -5,11 +5,19 @@ import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { DomainError } from "@/lib/errors";
 import { saveEquipment, type EquipmentInput } from "@/lib/services/haccp/haccp";
+import { saveEquipmentDetails } from "@/lib/services/compliance/maintenance";
 import type { FormState } from "@/components/ui/action-form";
 import { asForm } from "@/lib/web/action-args";
 import { uneSeuleFois } from "@/lib/web/une-seule-fois";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "");
+
+function refus(e: unknown): FormState {
+  if (e instanceof ZodError) return { status: "error", message: e.issues[0]?.message ?? "Saisie invalide." };
+  if (e instanceof DomainError || e instanceof PermissionDeniedError) return { status: "error", message: e.message };
+  console.error("[équipement]", e);
+  return { status: "error", message: "Erreur technique : rien n'a été enregistré." };
+}
 
 /** Équipement sans relevé de température (hotte, four, lave-vaisselle…), le même que dans HACCP › Équipements. */
 export async function addEquipmentAction(_p: FormState, f: FormData): Promise<FormState> {
@@ -25,13 +33,32 @@ export async function addEquipmentAction(_p: FormState, f: FormData): Promise<Fo
         tempTracked: false,
       });
     } catch (e) {
-      if (e instanceof ZodError) return { status: "error", message: e.issues[0]?.message ?? "Saisie invalide." };
-      if (e instanceof DomainError || e instanceof PermissionDeniedError)
-        return { status: "error", message: e.message };
-      console.error("[équipement]", e);
-      return { status: "error", message: "Erreur technique : rien n'a été enregistré." };
+      return refus(e);
     }
     revalidatePath("/administratif", "layout");
     return { status: "success", message: "Équipement ajouté." };
   });
+}
+
+/** Fiche d'entretien d'un équipement : périodicité, dépanneur, garantie. */
+export async function saveSheetAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
+  const s = await requirePage("maintenance.manage");
+  try {
+    await saveEquipmentDetails(s.ctx, str(f, "id"), {
+      serviceEveryMonths: str(f, "serviceEveryMonths"),
+      servicePartner: str(f, "servicePartner"),
+      servicePhone: str(f, "servicePhone"),
+      installedOn: str(f, "installedOn"),
+      warrantyUntil: str(f, "warrantyUntil"),
+      brand: str(f, "brand"),
+      model: str(f, "model"),
+      serialNumber: str(f, "serialNumber"),
+      purchasePriceHt: str(f, "purchasePriceHt"),
+    });
+  } catch (e) {
+    return refus(e);
+  }
+  revalidatePath("/administratif", "layout");
+  return { status: "success", message: "Fiche enregistrée." };
 }

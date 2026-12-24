@@ -49,7 +49,13 @@ afterAll(async () => {
 
 describe("DUERP : modèle et brouillon", () => {
   it("modèle restaurant : unités et dangers proposés, aucune cotation ni mesure présumée ; un seul chargement", async () => {
-    const r = await loadDuerpTemplate(A.ctx, paris);
+    // Double appui : le modèle se charge une seule fois, le second essai reçoit un message clair.
+    const both = await Promise.allSettled([loadDuerpTemplate(A.ctx, paris), loadDuerpTemplate(A.ctx, paris)]);
+    const ok = both.flatMap((x) => (x.status === "fulfilled" ? [x.value] : []));
+    const ko = both.flatMap((x) => (x.status === "rejected" ? [x.reason] : []));
+    expect([ok.length, ko.length]).toEqual([1, 1]);
+    expect(ko[0]).toBeInstanceOf(ComplianceError);
+    const r = ok[0]!;
     expect(r.units).toBe(DUERP_TEMPLATE.length);
     const d = await getDuerp(A.ctx, paris);
     expect(d.units.map((u) => u.name)).toEqual(DUERP_TEMPLATE.map((t) => t.unit));

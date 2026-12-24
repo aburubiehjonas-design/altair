@@ -2,6 +2,7 @@
 import { revalidatePath } from "next/cache";
 import { requirePage } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
+import { SharedSettingError } from "@/lib/services/core/scope";
 import { PRODUCT_CATEGORIES } from "@/lib/stock/inventory-groups";
 import { SupplierOfferError, bulkOffers, type OfferBulkOp } from "@/lib/services/purchasing/supplier-offers";
 import { asOptionalText, asTexts } from "@/lib/web/action-args";
@@ -50,7 +51,10 @@ export async function bulkOffersAction(
     if (e instanceof SupplierOfferError || e instanceof PermissionDeniedError)
       return {
         ok: false,
-        error: e instanceof PermissionDeniedError ? "Vous n'avez pas le droit de faire cette modification." : e.message,
+        error:
+          e instanceof PermissionDeniedError && !(e instanceof SharedSettingError)
+            ? "Vous n'avez pas le droit de faire cette modification."
+            : e.message,
       };
     console.error("[mercuriales] action en lot", e);
     return { ok: false, error: "Modification impossible pour le moment. Réessayez." };

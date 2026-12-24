@@ -4,6 +4,7 @@ import Link from "next/link";
 import { ArrowRight, ClipboardList } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
+import { coversAllEstablishments } from "@/lib/services/core/scope";
 import { consumptionBetween, listInventories, listItems, StockError } from "@/lib/services/purchasing/stock";
 import { ModalButton } from "@/components/ui/modal-button";
 import { EXPENSE_CATEGORIES, Money, formatEUR, valuationLabel } from "@/lib/finance";
@@ -58,7 +59,7 @@ export default async function StocksPage({
     if (scope.selection !== "all") p.set("e", scope.selection);
     return `/stocks/inventaires${p.size ? `?${p}` : ""}`;
   };
-  const canSetMethod = hasPermission(s.ctx, "structure.manage");
+  const canSetMethod = hasPermission(s.ctx, "structure.manage") && (await coversAllEstablishments(s.ctx));
   const method = await getValuationMethod(s.ctx);
   const a = typeof sp.debut === "string" ? sp.debut : validated[1]?.inv.id;
   const b = typeof sp.fin === "string" ? sp.fin : validated[0]?.inv.id;

@@ -49,6 +49,7 @@ import {
 import { NIGHT_PREF, nightDeferral, pushLevel, pushTag } from "@/lib/notify/priority";
 import { devicesForHref } from "@/lib/notify/devices";
 import { linksToCompany } from "@/lib/notify/company-link";
+import { inSeveralCompanies } from "@/lib/services/core/company-mail";
 import { companyHref } from "@/lib/notify/notification-href";
 import { createFlusher } from "@/lib/notify/flusher";
 import { STORE_APPS } from "@/lib/pwa/store-apps";
@@ -229,25 +230,13 @@ export async function dispatchNotification(
   const sms = activeSmsProvider();
   const base = { organizationId, category: cat.code, title };
 
-  // Personnes de plusieurs sociétés : les liens de leur e-mail ouvrent la société de l'alerte.
-  const M = schema.memberships;
-  const several = new Set(
-    cfg
-      ? (
-          await dbx
-            .select({ userId: M.userId })
-            .from(M)
-            .where(
-              inArray(
-                M.userId,
-                people.map((p) => p.id),
-              ),
-            )
-            .groupBy(M.userId)
-            .having(sql`count(*) > 1`)
-        ).map((r) => r.userId)
-      : [],
-  );
+  // Leurs liens d'e-mail ouvrent la société de l'alerte.
+  const several = cfg
+    ? await inSeveralCompanies(
+        dbx,
+        people.map((p) => p.id),
+      )
+    : new Set<string>();
 
   for (const p of people) {
     if (repeated.has(p.id)) continue;

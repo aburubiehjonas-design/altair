@@ -229,8 +229,8 @@ export default async function MyDocuments() {
       <section className="mb-6" data-generate>
         <h2 className="mb-1 text-body font-bold text-fg">À générer</h2>
         <ul className="divide-y divide-border rounded-2xl border border-border bg-surface px-4 shadow-xs">
-          <li className="flex items-center gap-3 py-3">
-            <span className="flex-1 text-sm font-semibold text-fg">
+          <li className="flex flex-wrap items-center gap-3 py-3">
+            <span className="min-w-[8rem] flex-1 text-sm font-semibold text-fg">
               Attestation employeur{" "}
               <span
                 className="block text-xs font-normal text-muted"
@@ -250,8 +250,8 @@ export default async function MyDocuments() {
             )}
           </li>
           {left && (
-            <li className="flex items-center gap-3 py-3">
-              <span className="flex-1 text-sm font-semibold text-fg">Certificat de travail</span>
+            <li className="flex flex-wrap items-center gap-3 py-3">
+              <span className="min-w-[8rem] flex-1 text-sm font-semibold text-fg">Certificat de travail</span>
               <a href="/moi/document?type=certificat" target="_blank" rel="noopener" className={gen}>
                 Générer
               </a>

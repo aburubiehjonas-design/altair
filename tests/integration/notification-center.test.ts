@@ -31,6 +31,7 @@ import { sentNativeLog } from "@/lib/notify/native-push";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
 import { makeTenant, resetTestDatabase } from "./helpers";
 import { withTenant } from "@/lib/db/tenant";
+import { textForMember } from "@/lib/services/core/company-mail";
 import { companyKey } from "@/lib/notify/company-link";
 
 let A: Awaited<ReturnType<typeof makeTenant>>;
@@ -156,10 +157,16 @@ describe("centre de notifications", () => {
     expect(await text()).toBe(
       `Voir https://altair.example/mon-planning?date=2026-12-21&${soc}\n\n—\nChoisir les e-mails que je reçois : https://altair.example/notifications/preferences?${soc}`,
     );
+    // Rapports et analyses envoyés hors du centre : même règle, à un membre seulement.
+    const report = { text: "Voir https://altair.example/haccp", appUrl: "https://altair.example" };
+    const written = (to: string) => withTenant(A.org.id, () => textForMember(db, A.org.id, { ...report, to }));
+    expect(await written("Sam.Notif@test.local")).toBe(`${report.text}?${soc}`);
+    expect(await written("fournisseur@test.local")).toBe(report.text);
     await db
       .delete(schema.memberships)
       .where(and(eq(schema.memberships.organizationId, B.org.id), eq(schema.memberships.userId, staff.userId)));
     await db.delete(schema.emailOutbox);
+    expect(await written("sam.notif@test.local")).toBe(report.text);
   });
 
   it("e-mail : modèle par défaut, contenu du module, puis modèle de l'organisation qui l'emporte", async () => {

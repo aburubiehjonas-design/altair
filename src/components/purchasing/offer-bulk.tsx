@@ -29,6 +29,7 @@ export function OfferBulkSelection({
   families,
   categories,
   canHide,
+  canRemove,
   canClassify,
   children,
 }: {
@@ -37,6 +38,7 @@ export function OfferBulkSelection({
   families: string[];
   categories: { code: string; label: string }[];
   canHide: boolean;
+  canRemove: boolean;
   canClassify: boolean;
   children: ReactNode;
 }) {
@@ -214,7 +216,7 @@ export function OfferBulkSelection({
                   </Button>
                 </>
               )}
-              {canHide && (
+              {canRemove && (
                 <Button
                   type="button"
                   variant="danger"

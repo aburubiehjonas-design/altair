@@ -111,7 +111,7 @@ export default async function MyAbsences() {
             pending="Envoi…"
             reset
             className="space-y-3"
-            buttonClass="inline-flex h-11 w-full items-center justify-center rounded-xl bg-accent px-4 text-sm font-semibold text-white shadow-accent hover:bg-accent-strong disabled:opacity-50"
+            buttonClass="inline-flex min-h-11 w-full py-1.5 items-center justify-center rounded-xl bg-accent px-4 text-sm font-semibold text-white shadow-accent hover:bg-accent-strong disabled:opacity-50"
           >
             <div className="grid grid-cols-2 gap-3">
               {/* R2-03 (v0.776) : type et durée sur toute la largeur du téléphone (« Toute la journée » était coupé). */}
@@ -189,8 +189,13 @@ export default async function MyAbsences() {
                         action={cancelMyRequestAction}
                         hidden={{ id: r.id }}
                         submit="Annuler"
+                        confirm={{
+                          title: "Retirer cette demande ?",
+                          message: "Votre responsable ne la verra plus en attente.",
+                          confirmLabel: "Retirer la demande",
+                        }}
                         className="space-y-0"
-                        buttonClass="rounded-lg border border-border bg-surface px-2 py-0.5 text-xs font-semibold text-muted shadow-xs hover:border-border-strong hover:bg-surface-2 hover:text-fg"
+                        buttonClass="min-h-11 rounded-xl border border-border bg-surface px-3 text-xs font-semibold text-muted shadow-xs hover:border-border-strong hover:bg-surface-2 hover:text-fg"
                       />
                     )}
                   </span>

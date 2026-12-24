@@ -6,6 +6,7 @@ import { notFound } from "next/navigation";
 import { ChefHat, Copy, Pencil, UtensilsCrossed } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
+import { coversAllEstablishments } from "@/lib/services/core/scope";
 import {
   COURSES,
   DEFAULT_TARGET_MARGIN_PCT,
@@ -67,6 +68,7 @@ export default async function RecipePage({
   if (!data) notFound();
   const { recipe: r, lines, cost, shares, allergens, usedBy } = data;
   const canManage = hasPermission(s.ctx, "recipes.manage");
+  const canArchive = canManage && (await coversAllEstablishments(s.ctx));
   // v0.764 : valeurs nutritionnelles (Ciqual) ; choix de l'aliment d'un ingrédient par ?ciqual=<produit>&q=<texte>.
   const canChooseFood = hasPermission(s.ctx, "stock.manage");
   const choosing = canChooseFood && typeof sp.ciqual === "string" ? sp.ciqual : null;
@@ -113,14 +115,16 @@ export default async function RecipePage({
           <Card>
             <CardTitle
               action={
-                <form action={archiveRecipeAction}>
-                  <FormPending />
-                  <input type="hidden" name="id" value={r.id} />
-                  <input type="hidden" name="archived" value={r.archivedAt ? "0" : "1"} />
-                  <Button type="submit" variant="secondary" size="sm">
-                    {r.archivedAt ? "Restaurer la fiche" : "Archiver la fiche"}
-                  </Button>
-                </form>
+                !canArchive && !r.archivedAt ? undefined : (
+                  <form action={archiveRecipeAction}>
+                    <FormPending />
+                    <input type="hidden" name="id" value={r.id} />
+                    <input type="hidden" name="archived" value={r.archivedAt ? "0" : "1"} />
+                    <Button type="submit" variant="secondary" size="sm">
+                      {r.archivedAt ? "Restaurer la fiche" : "Archiver la fiche"}
+                    </Button>
+                  </form>
+                )
               }
             >
               Composition et prix

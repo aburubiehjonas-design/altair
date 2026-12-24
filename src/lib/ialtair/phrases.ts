@@ -1306,6 +1306,24 @@ export const PHRASES: Partial<Record<IntentionId | "rien", string>> = {
     combien d absents
     des arrets maladie
   `,
+  retards: `
+    qui est en retard aujourd hui
+    qui est arrive en retard cette semaine
+    qui n a pas pointe ce matin
+    qui a oublie de pointer
+    les retards de l equipe ce mois ci
+    mes serveurs arrivent ils en retard
+    y a t il eu des retards au travail hier
+  `,
+  reservations: `
+    combien de reservations samedi
+    combien de reservations ce soir
+    on a des reservations demain midi
+    combien de clients ont reserve pour ce soir
+    combien de tables reservees demain
+    qui a reserve ce soir
+    combien de couverts reserves samedi
+  `,
   haccp: `
     si l inspecteur vient demain on est pret
     qu est ce qui n a pas ete nettoye

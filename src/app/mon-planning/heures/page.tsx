@@ -131,7 +131,7 @@ export default async function MyHoursPage({
               <li key={w.monday}>
                 <Link
                   href={`/mon-planning?date=${w.monday}`}
-                  className="flex min-h-11 items-center justify-between gap-2 py-2 hover:text-accent"
+                  className="flex min-h-11 flex-wrap items-center justify-between gap-x-2 py-2 hover:text-accent"
                 >
                   <span>
                     {w.label}{" "}
