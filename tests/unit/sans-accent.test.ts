@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { sansAccent, trouve } from "@/lib/format/sans-accent";
+import { chiffresTelephone, motsCherches, sansAccent, trouve, trouveMots } from "@/lib/format/sans-accent";
+import { FRESH_MS, retourTardif } from "@/lib/home/fresh";
+import { montantCherche } from "@/lib/services/core/search";
 
 describe("recherche sans accent", () => {
   it("accents, majuscules, ligatures et apostrophes ignorés", () => {
@@ -8,5 +10,30 @@ describe("recherche sans accent", () => {
     expect(trouve("Bœuf haché", "boeuf hache")).toBe(true);
     expect(trouve("Creme", "crème")).toBe(true);
     expect(trouve(null, "x")).toBe(false);
+  });
+});
+
+describe("recherche comme on tape (audit 360°, chantier 08, tour 6)", () => {
+  it("pluriel et trait d'union ignorés, numéros laissés entiers", () => {
+    expect(trouveMots("Tomate cerise", "tomates cerises")).toBe(true);
+    expect(trouveMots("Tomates pelées", "tomate")).toBe(true);
+    expect(trouveMots("Gâteau", "gâteaux")).toBe(true);
+    expect(trouveMots("Jean Pierre", "jean-pierre")).toBe(true);
+    expect(motsCherches("BC-2026-0012 noix riz")).toEqual(["BC-2026-0012", "noix", "riz"]);
+  });
+
+  it("un téléphone se tape de toutes les façons", () => {
+    for (const v of ["06 12 34", "+33 6 12 34", "+33 (0)6 12 34", "0033 6.12.34"])
+      expect(chiffresTelephone(v)).toBe("61234");
+    expect(chiffresTelephone("lot 12")).toBe("");
+  });
+
+  it("un montant demande ses centimes", () => {
+    expect(["1 593,95", "1593.95 €", "185,26"].map(montantCherche)).toEqual(["1593.95", "1593.95", "185.26"]);
+    expect(["185", "23/12", "lot 1,20", "1,234"].map(montantCherche)).toEqual([null, null, null, null]);
+  });
+
+  it("l'accueil se relit au retour après dix minutes, pas avant", () => {
+    expect([retourTardif(0, FRESH_MS - 1), retourTardif(0, FRESH_MS)]).toEqual([false, true]);
   });
 });
