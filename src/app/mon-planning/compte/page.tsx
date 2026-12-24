@@ -1,5 +1,4 @@
 import { photoUrl } from "@/components/shell/avatar";
-import Link from "next/link";
 import { AtSign, KeyRound } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { getSecurityStatus } from "@/lib/services/account/account";
@@ -8,6 +7,7 @@ import { listDevices } from "@/lib/services/account/connected-devices";
 import { SettingsDisclosure, SettingsGroup, SettingsPage } from "@/components/ui/settings-list";
 import { LoginForm, PasswordForm } from "@/app/(app)/profil/forms";
 import { LogoutButton, MyDataGroup, NameRow, PhotoRow, DevicesRow } from "@/app/(app)/profil/compte-lignes";
+import { BackLink } from "@/components/team/my-space/back-link";
 
 export const metadata = { title: "Mon compte" };
 
@@ -21,12 +21,7 @@ export default async function MyAccountPage() {
   ]);
   return (
     <>
-      <Link
-        href="/mon-planning/moi"
-        className="inline-flex min-h-11 items-center text-sm font-semibold text-accent hover:underline"
-      >
-        ← Moi
-      </Link>
+      <BackLink href="/mon-planning/moi">Moi</BackLink>
       <h1 className="mb-4 text-h3 font-bold tracking-[-0.02em] text-fg">Mon compte</h1>
       <SettingsPage>
         <SettingsGroup title="Connexion">
