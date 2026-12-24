@@ -86,9 +86,10 @@ export const riskSchema = z
       .optional()
       .transform((v) => v || null),
   })
-  .refine((r) => !r.actionStatus || r.plannedAction, {
-    message: "Un état d'action demande une action prévue",
-    path: ["actionStatus"],
+  // Sans action, le responsable et l'échéance ne s'affichaient nulle part et ne rappelaient rien (C06-045).
+  .refine((r) => r.plannedAction || (!r.actionStatus && !r.actionOwner && !r.actionDue), {
+    message: "Décrivez l'action prévue, ou videz le responsable, l'échéance et l'état",
+    path: ["plannedAction"],
   })
   .transform((r) => ({ ...r, actionStatus: r.plannedAction ? (r.actionStatus ?? "a_faire") : null }));
 export type UnitInput = z.input<typeof unitSchema>;
@@ -121,7 +122,7 @@ export async function getDuerp(ctx: AccessContext, establishmentId: string, dbx:
     .where(and(eq(V.organizationId, ctx.organizationId), eq(V.establishmentId, est.id)))
     .orderBy(desc(V.versionNo));
   const last = versions[0] ?? null;
-  const changed = last ? await changedSince(ctx.organizationId, est.id, last.publishedAt, dbx) : false;
+  const changed = last ? await duerpChangedSince(ctx.organizationId, est.id, last.publishedAt, dbx) : false;
   const withPriority = (r: (typeof risks)[number]) => ({
     ...r,
     ...riskPriority(r.gravity, r.probability),
@@ -148,7 +149,12 @@ export async function getDuerp(ctx: AccessContext, establishmentId: string, dbx:
 }
 
 /** Une unité ou un risque ajouté, modifié ou retiré après la dernière version publiée ? */
-async function changedSince(organizationId: string, establishmentId: string, at: Date, dbx: DB): Promise<boolean> {
+export async function duerpChangedSince(
+  organizationId: string,
+  establishmentId: string,
+  at: Date,
+  dbx: DB,
+): Promise<boolean> {
   const after = (t: typeof U | typeof R) =>
     dbx
       .select({ id: t.id })

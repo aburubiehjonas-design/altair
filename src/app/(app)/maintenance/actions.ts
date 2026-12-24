@@ -106,8 +106,8 @@ export async function recordInterventionAction(_p: FormState, f: FormData): Prom
 export async function cancelInterventionAction(_p: FormState, f: FormData): Promise<FormState> {
   f = asForm(f);
   return run("maintenance.manage", async (ctx) => {
-    await cancelIntervention(ctx, str(f, "id"), str(f, "reason"));
-    return "Intervention annulée. Elle reste visible avec le motif.";
+    const { reopened } = await cancelIntervention(ctx, str(f, "id"), str(f, "reason"));
+    return `Intervention annulée. Elle reste visible avec le motif.${reopened ? " La panne qu'elle réparait est rouverte." : ""}`;
   });
 }
 

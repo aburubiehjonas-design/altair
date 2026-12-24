@@ -28,13 +28,13 @@ import { addMonths, monthEnd, monthStart, type PieceCheck } from "@/lib/team/ins
 import { canReadPayslips, listPayslips, type PayslipFile } from "@/lib/services/administratif/administratif-paie";
 import { canReadPurchases, listPurchases, type PurchaseRow } from "@/lib/services/administratif/administratif-achats";
 import { requireEstablishment } from "@/lib/services/core/scope";
-import { registerDigest } from "./administratif-registre";
+import { registerDigest, registerOverdue } from "./administratif-registre";
 import { haccpPms } from "@/lib/services/haccp/haccp-pms";
 import { haccpPeriodSummary } from "@/lib/services/haccp/haccp-period-summary";
 import { personnelBoard } from "@/lib/services/haccp/haccp-personnel";
 import { pestOverview } from "@/lib/services/haccp/pest-control";
 import { listPostings } from "@/lib/services/compliance/compliance-postings";
-import { getDuerpVersion } from "@/lib/services/compliance/compliance-duerp";
+import { duerpChangedSince, getDuerpVersion } from "@/lib/services/compliance/compliance-duerp";
 import { rhInspectionCheck, type PackRow } from "@/lib/services/team/rh-inspection";
 import { todayParis } from "@/lib/web/scope";
 
@@ -339,7 +339,7 @@ export async function adminBoard(
 
   const haccp = modules.haccp && can.haccp;
   const rhNeeded = modules.rh && can.team && need(...Object.keys(RH_CODES));
-  const [pms, records, staff, pest, team, duerp, postings, payslips, purchases, register] = await Promise.all([
+  const [pms, records, staff, pest, team, duerp, postings, payslips, purchases, register, reopen] = await Promise.all([
     haccp && need("pms") ? haccpPms(ctx, est.id, now, dbx) : null,
     haccp && need("rel") ? haccpPeriodSummary(ctx.organizationId, est.id, days, dbx) : null,
     haccp && need("hyg") ? personnelBoard(ctx, est.id, today, dbx) : null,
@@ -350,7 +350,10 @@ export async function adminBoard(
     modules.rh && need("paie") ? listPayslips(ctx, est.id, period, dbx) : [],
     modules.achats && need("fact") ? listPurchases(ctx, est.id, days, dbx) : [],
     need("secu") ? registerDigest(ctx.organizationId, est.id, dbx) : null,
+    need("secu") ? registerOverdue(ctx.organizationId, est.id, today, dbx) : [],
   ]);
+
+  const duerpChanged = duerp ? await duerpChangedSince(ctx.organizationId, est.id, duerp.publishedAt, dbx) : false;
 
   const liveVerdict = (d: PieceDef): Verdict => {
     if (d.source === "affichage") {
@@ -400,6 +403,7 @@ export async function adminBoard(
       case "duerp": {
         if (!duerp) return v("manquant", "Aucune version publiée");
         const on = todayParis(duerp.publishedAt);
+        if (duerpChanged) return v("verifier", `Modifié depuis la version du ${fr(on)}, à publier`);
         return (Date.parse(today) - Date.parse(on)) / 86_400_000 > 366
           ? v("verifier", `Version du ${fr(on)}, à relire`)
           : v("pret", `Version du ${fr(on)}`);
@@ -434,7 +438,16 @@ export async function adminBoard(
     let verdict: Verdict;
     if (!concerned(d.flag, activity) && !docs.length) verdict = v("na", "Pas concerné d'après votre activité");
     else if (isLive) verdict = liveVerdict(d);
-    else if (kept) verdict = v("pret", `Tenu dans ALTAIR, dernière ligne du ${fr(register!.last!)}`);
+    else if (kept)
+      // Audit 360°, C06-042 : un contrôle non conforme ou en retard n'est jamais annoncé « Prêt » avant une visite.
+      verdict = reopen.length
+        ? v(
+            "verifier",
+            reopen.length > 1
+              ? `${reopen.length} contrôles à refaire ou à reprendre`
+              : `${reopen[0]!.label} : ${reopen[0]!.dueOn ? "à refaire" : reopen[0]!.rework === "non_conforme" ? "non conforme" : "réserves à lever"}`,
+          )
+        : v("pret", `Tenu dans ALTAIR, dernière ligne du ${fr(register!.last!)}`);
     else if (!can.docs || (mine.length && !docs.length)) verdict = RESERVED;
     else verdict = documentVerdict(d, docs, today);
     const mineSlips = d.code === "paie" ? payslips : [];

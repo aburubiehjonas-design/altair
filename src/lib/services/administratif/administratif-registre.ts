@@ -29,6 +29,8 @@ import { requireEstablishment } from "@/lib/services/core/scope";
 import { parisTime } from "@/lib/ops/rules";
 import { todayParis } from "@/lib/web/scope";
 import { listRegister } from "@/lib/services/compliance/registers";
+import { duerpReminders } from "@/lib/services/compliance/compliance-duerp";
+import { viewOf } from "@/lib/modules/packs";
 
 export class SafetyError extends DomainError {}
 const D = schema.safetyDevices,
@@ -110,7 +112,30 @@ export async function safetyRegister(
     if (e.documentId) opened.add(e.documentId);
     return { ...e, file };
   });
-  return { entries: shown, due, devices, accidents };
+  return {
+    entries: shown,
+    due,
+    devices,
+    accidents,
+    duerpBefore: await duerpBeforeAccident(ctx, establishmentId, accidents, today, dbx),
+  };
+}
+
+/** Accident noté depuis la dernière version du DUERP : date de cette version, pour proposer de le relire (C06-047). */
+async function duerpBeforeAccident(
+  ctx: AccessContext,
+  establishmentId: string,
+  accidents: { occurredOn: string; cancelledAt: Date | null }[] | null,
+  today: string,
+  dbx: DB,
+): Promise<string | null> {
+  const last = accidents?.reduce((a, x) => (!x.cancelledAt && x.occurredOn > a ? x.occurredOn : a), "");
+  if (!last) return null;
+  const O = schema.organizations;
+  const [org] = await dbx.select({ modulePacks: O.modulePacks }).from(O).where(eq(O.id, ctx.organizationId));
+  if (!viewOf(org ?? { modulePacks: null }).packs.includes("rh")) return null;
+  const { publishedOn } = await duerpReminders(ctx.organizationId, establishmentId, today, dbx);
+  return publishedOn && last > publishedOn ? publishedOn : null;
 }
 export type SafetyRegister = Awaited<ReturnType<typeof safetyRegister>>;
 
