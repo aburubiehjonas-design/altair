@@ -84,6 +84,16 @@ beforeAll(async () => {
         amount: "-900.00",
         raw: {},
       },
+      {
+        // Même montant, déjà couvert par une autre facture : jamais proposé (C19-045).
+        ...base,
+        kind: "transaction",
+        externalId: "9903",
+        label: "PRLV AUTRE",
+        date: "2026-12-04",
+        amount: "-120.00",
+        raw: { outstanding_balance: "0.0" },
+      },
     ])
     .returning();
   [inv, tx, far] = [rows[0]!.id, rows[1]!.id, rows[2]!.id];
@@ -128,6 +138,8 @@ describe("Finance › la facture comme dans Pennylane (v0.540)", () => {
     calls.length = 0;
     await markToBePaidInPennylane(A.ctx, inv, db, fake);
     await matchTransactionInPennylane(A.ctx, inv, tx, db, fake);
+    const [op] = await db.select().from(schema.pennylaneRecords).where(eq(schema.pennylaneRecords.id, tx));
+    expect(op!.raw).toMatchObject({ attachment_required: false });
     expect(calls).toEqual([
       { method: "PUT", path: "/supplier_invoices/4601/payment_status", body: { payment_status: "to_be_paid" } },
       { method: "POST", path: "/supplier_invoices/4601/matched_transactions", body: { transaction_id: 9901 } },

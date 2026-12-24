@@ -7,7 +7,14 @@
 import { db as defaultDb, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { open } from "@/lib/auth/secret-box";
-import { PennylaneError, pennylaneGet, pennylaneWrite, safeFileUrl, type Fetcher } from "@/lib/pennylane/client";
+import {
+  PennylaneError,
+  pennylaneGet,
+  pennylaneList,
+  pennylaneWrite,
+  safeFileUrl,
+  type Fetcher,
+} from "@/lib/pennylane/client";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { writeAudit } from "@/lib/services/core/audit";
 import { connection } from "@/lib/services/finance/pennylane";
@@ -42,8 +49,8 @@ export async function listJournals(
 ): Promise<Journal[] | null> {
   const token = await tokenFor(ctx, establishmentId, dbx);
   if (!token) return null;
-  const body = (await pennylaneGet(token, "/journals", { limit: "100" }, fetcher)) as { items?: unknown };
-  return (Array.isArray(body?.items) ? (body.items as Record<string, unknown>[]) : [])
+  const { items } = await pennylaneList(token, "/journals", fetcher);
+  return items
     .map((o) => ({
       id: str(o.id) ?? "",
       code: (str(o.code) ?? "").slice(0, 10),
@@ -102,11 +109,12 @@ export async function listLedgerEntries(
 export interface LedgerLine {
   account: string | null;
   label: string;
-  debit: string;
-  credit: string;
+  /** null : montant absent ou illisible chez Pennylane (« Donnée manquante », jamais 0). */
+  debit: string | null;
+  credit: string | null;
 }
 
-/** Lignes d'une écriture (compte, libellé, débit, crédit). */
+/** Toutes les lignes d'une écriture (compte, libellé, débit, crédit) : au-delà de 100, les pages suivantes sont lues aussi. */
 export async function ledgerEntryLines(
   ctx: AccessContext,
   establishmentId: string,
@@ -117,16 +125,9 @@ export async function ledgerEntryLines(
   if (!/^\d+$/.test(entryId)) return null;
   const token = await tokenFor(ctx, establishmentId, dbx);
   if (!token) return null;
-  const body = (await pennylaneGet(
-    token,
-    `/ledger_entries/${entryId}/ledger_entry_lines`,
-    { limit: "100" },
-    fetcher,
-  )) as {
-    items?: unknown;
-  };
-  const amount = (v: unknown) => (typeof v === "string" && /^-?\d+(\.\d+)?$/.test(v) ? v : "0.00");
-  return (Array.isArray(body?.items) ? (body.items as Record<string, unknown>[]) : []).map((o) => ({
+  const { items } = await pennylaneList(token, `/ledger_entries/${entryId}/ledger_entry_lines`, fetcher);
+  const amount = (v: unknown) => (typeof v === "string" && /^-?\d+(\.\d+)?$/.test(v) ? v : null);
+  return items.map((o) => ({
     account: str((o.ledger_account as Record<string, unknown> | null)?.number),
     label: (str(o.label) ?? "").slice(0, 200),
     debit: amount(o.debit),

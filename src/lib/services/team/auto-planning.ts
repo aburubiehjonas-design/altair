@@ -11,6 +11,7 @@ import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/
 import { D } from "@/lib/finance";
 import { isActiveOn } from "@/lib/team/hr";
 import { addDays, mondayOf, weekDates } from "@/lib/team/planning";
+import { permitCheck } from "@/lib/services/team/planning";
 import { AUTO_HISTORY_WEEKS, proposePlanning, type AutoPlanningResult } from "@/lib/team/auto-planning";
 import { calendarForecast } from "@/lib/services/finance/forecast-calendar";
 import { requireEstablishment } from "@/lib/services/core/scope";
@@ -107,7 +108,7 @@ export async function autoPlanningProposal(
       .orderBy(sql`${schema.payrollParameters.effectiveFrom} desc`),
   ]);
   const empIds = employees.map((e) => e.id);
-  const [contracts, absences, otherShifts] = empIds.length
+  const [contracts, absences, otherShifts, availability, nextDay] = empIds.length
     ? await Promise.all([
         dbx
           .select()
@@ -138,8 +139,21 @@ export async function autoPlanningProposal(
               sql`${S.establishmentId} <> ${establishmentId}`,
             ),
           ),
+        dbx
+          .select()
+          .from(schema.employeeAvailabilities)
+          .where(
+            and(
+              eq(schema.employeeAvailabilities.organizationId, org),
+              inArray(schema.employeeAvailabilities.employeeId, empIds),
+            ),
+          ),
+        dbx
+          .select()
+          .from(S)
+          .where(and(eq(S.organizationId, org), inArray(S.employeeId, empIds), eq(S.date, addDays(sunday, 1)))),
       ])
-    : [[], [], []];
+    : [[], [], [], [], []];
 
   // Ventes prévues : budget saisi > prévision corrigée du calendrier > rien.
   const source: Record<string, "budget" | "prevision" | "aucune"> = {};
@@ -212,15 +226,25 @@ export async function autoPlanningProposal(
           .filter((k) => activeDays.some((d) => isActiveOn(k, d)))
           .sort((a, b) => (a.startDate < b.startDate ? -1 : 1))
           .at(-1);
+        const contractMinutes = c?.weeklyHours ? Number(new D(c.weeklyHours).times(60).toFixed(0)) : null;
         return {
           id: e.id,
           name: `${e.firstName} ${e.lastName}`.trim(),
           team: e.team,
           activeDays,
-          contractMinutes: c?.weeklyHours ? Number(new D(c.weeklyHours).times(60).toFixed(0)) : null,
+          contractMinutes,
+          checks: {
+            birthDate: e.birthDate,
+            partTime: contractMinutes !== null && contractMinutes < 35 * 60,
+            contractMinutes,
+            workPermitExpiry: permitCheck(e),
+            availability: availability.filter((a) => a.employeeId === e.id),
+          },
         };
       }),
-    existing: [...existing, ...otherShifts.filter((s) => s.date >= monday)],
+    existing,
+    elsewhere: otherShifts.filter((s) => s.date >= monday),
+    nextDay,
     previousDay: [...previousDay, ...otherShifts.filter((s) => s.date < monday)],
     absences: absences.map((a) => ({ employeeId: a.employeeId, date: a.date, kind: a.kind, part: a.part })),
   });

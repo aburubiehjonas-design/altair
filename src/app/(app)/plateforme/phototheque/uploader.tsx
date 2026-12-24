@@ -4,7 +4,12 @@ import { unzip } from "fflate";
 import { FileArchive } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { Alert, buttonClass } from "@/components/ui/primitives";
-import { PHOTO_LOT_BATCH_BYTES, isLotImage } from "@/lib/services/purchasing/product-photo-lot-rules";
+import {
+  LIBRARY_PHOTO_MAX_BYTES,
+  LIBRARY_PHOTO_TOO_HEAVY,
+  isLotImage,
+  photoBatches,
+} from "@/lib/services/purchasing/product-photo-lot-rules";
 import { addLibraryPhotosAction } from "./actions";
 
 const MIME: Record<string, string> = { webp: "image/webp", png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg" };
@@ -26,42 +31,39 @@ export function LibraryUploader() {
     setDone(null);
     setBusy("Lecture du ZIP…");
     const imgs: { path: string; bytes: Uint8Array }[] = [];
+    const failed: { file: string; reason: string }[] = [];
+    // Une image trop lourde n'est ni décompressée ni envoyée, mais elle est toujours citée dans le résultat.
+    const lightEnough = (path: string, size: number) => {
+      if (size <= LIBRARY_PHOTO_MAX_BYTES) return true;
+      failed.push({ file: path, reason: LIBRARY_PHOTO_TOO_HEAVY });
+      return false;
+    };
     try {
       for (const f of Array.from(list)) {
         const buf = new Uint8Array(await f.arrayBuffer());
         if (/\.zip$/i.test(f.name)) {
           const entries = await new Promise<Record<string, Uint8Array>>((ok, ko) =>
-            unzip(buf, { filter: (e) => isLotImage(e.name) && e.originalSize <= 2 * 1024 * 1024 }, (err, r) =>
+            unzip(buf, { filter: (e) => isLotImage(e.name) && lightEnough(e.name, e.originalSize) }, (err, r) =>
               err ? ko(err) : ok(r),
             ),
           );
           for (const [path, bytes] of Object.entries(entries)) imgs.push({ path, bytes });
-        } else if (isLotImage(f.name)) imgs.push({ path: f.name, bytes: buf });
+        } else if (isLotImage(f.name) && lightEnough(f.name, buf.length)) imgs.push({ path: f.name, bytes: buf });
       }
     } catch {
       setBusy(null);
       setError("Ce fichier ne s'ouvre pas : déposez un ZIP d'images WebP, JPEG ou PNG.");
       return;
     }
-    if (!imgs.length) {
+    if (!imgs.length && !failed.length) {
       setBusy(null);
       setError("Aucune image WebP, JPEG ou PNG dans ce fichier.");
       return;
     }
     imgs.sort((a, b) => a.path.localeCompare(b.path, "fr"));
-    const batches: (typeof imgs)[] = [[]];
-    let size = 0;
-    for (const i of imgs) {
-      if (size + i.bytes.length > PHOTO_LOT_BATCH_BYTES && batches.at(-1)!.length) {
-        batches.push([]);
-        size = 0;
-      }
-      batches.at(-1)!.push(i);
-      size += i.bytes.length;
-    }
+    const batches = photoBatches(imgs);
     let added = 0;
-    const duplicates: { file: string; reason: string }[] = [],
-      failed: { file: string; reason: string }[] = [];
+    const duplicates: { file: string; reason: string }[] = [];
     for (const [n, batch] of batches.entries()) {
       setBusy(`Ajout à la photothèque… envoi ${n + 1} sur ${batches.length} (${imgs.length} images)`);
       const fd = new FormData();
@@ -125,6 +127,7 @@ export function LibraryUploader() {
                     {f.file.split("/").pop()} : {f.reason}
                   </li>
                 ))}
+                {done.failed.length > 20 && <li>et {done.failed.length - 20} autres images non ajoutées.</li>}
               </ul>
             ) : null}
           </Alert>

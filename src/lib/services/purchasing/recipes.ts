@@ -27,6 +27,7 @@ import {
   type RecipeVersionInput,
 } from "@/lib/finance";
 import { mergeAllergens, normalizeAllergens } from "@/lib/recipes/allergens";
+import { isCalendarDay } from "@/lib/format/date-heure";
 import { writeAudit } from "@/lib/services/core/audit";
 import { productionList } from "@/lib/recipes/production";
 import { assertRecipeCategory } from "@/lib/services/purchasing/recipe-categories";
@@ -41,7 +42,6 @@ import {
   qtyStr,
   type PriceSource,
 } from "@/lib/services/purchasing/stock";
-import { isCalendarDay } from "@/lib/format/date-heure";
 
 /* ───────────── Fiches techniques ───────────── */
 

@@ -2,7 +2,7 @@
 import { Img } from "@/components/ui/img";
 import { useEffect, useRef, useState, useTransition, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
-import { FolderInput, FolderPlus, ImagePlus, Pencil, Plus, Trash2, X } from "lucide-react";
+import { FolderInput, FolderPlus, ImagePlus, Pencil, Plus, Search, Trash2, X } from "lucide-react";
 import { Alert, Badge, Card, CardTitle, EmptyState, Input, Select, buttonClass } from "@/components/ui/primitives";
 import { shrinkPhoto } from "@/lib/web/shrink-photo";
 import {
@@ -15,6 +15,7 @@ import {
   updateLibraryPhotoAction,
   type LibraryManageState,
 } from "./actions";
+import { photoMatchesSearch } from "@/lib/services/purchasing/product-photo-lot-rules";
 import { askConfirm } from "@/components/ui/confirm-dialog";
 
 export type ManagedPhoto = { id: string; name: string; folder: string; aliases: string[] };
@@ -101,7 +102,12 @@ export function LibraryManager({
   missing: { total: number; covered: number; top: MissingRow[] };
 }) {
   const router = useRouter();
-  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [checked, setSelected] = useState<Set<string>>(new Set());
+  // Une photo supprimée depuis sa fiche ne reste pas comptée parmi les cochées.
+  const selected = new Set(photos.filter((p) => checked.has(p.id)).map((p) => p.id));
+  const [search, setSearch] = useState("");
+  const searching = search.trim() !== "";
+  const shown = searching ? photos.filter((p) => photoMatchesSearch(p, search)) : photos;
   const [open, setOpen] = useState<Open>(null);
   const [msg, setMsg] = useState<LibraryManageState | null>(null);
   const [pending, start] = useTransition();
@@ -180,18 +186,38 @@ export function LibraryManager({
         >
           <FolderPlus className="h-4 w-4" aria-hidden /> Catégorie
         </button>
+        {photos.length > 0 && (
+          <label className="flex min-h-10 min-w-0 basis-full items-center gap-2 rounded-btn border border-border bg-surface px-3 focus-within:border-accent sm:max-w-sm sm:flex-1 sm:basis-auto">
+            <Search className="h-4 w-4 shrink-0 text-muted" aria-hidden />
+            <span className="sr-only">Rechercher une photo</span>
+            <input
+              type="search"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              maxLength={100}
+              placeholder="Rechercher une photo"
+              className="h-10 min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted"
+              data-library-recherche
+            />
+          </label>
+        )}
       </div>
       <div aria-live="polite" className="mb-4 empty:hidden">
         {msg && !open && <Alert tone={msg.ok ? "success" : "danger"} title={msg.message} />}
+        {searching && (
+          <p className="text-sm text-muted">
+            {shown.length ? `${shown.length} photo${shown.length > 1 ? "s" : ""}` : "Aucune photo à ce nom."}
+          </p>
+        )}
       </div>
 
       {!photos.length && !folders.length ? (
         <EmptyState title="Photothèque vide">Ajoutez un ZIP de photos ou un premier produit.</EmptyState>
       ) : (
         allFolders
-          .filter((f) => f.folder !== "" || photos.some((p) => p.folder === ""))
+          .filter((f) => (f.folder !== "" && !searching) || shown.some((p) => p.folder === f.folder))
           .map((f) => {
-            const list = photos.filter((p) => p.folder === f.folder);
+            const list = shown.filter((p) => p.folder === f.folder);
             const allOn = list.length > 0 && list.every((p) => selected.has(p.id));
             return (
               <Card key={f.folder} className="mb-4" data-library-folder={f.folder}>
@@ -294,7 +320,7 @@ export function LibraryManager({
           })
       )}
 
-      {missing.top.length > 0 && (
+      {!searching && missing.top.length > 0 && (
         <Card className="mb-4" data-library-missing>
           <CardTitle
             hint={`${missing.covered} produit${missing.covered > 1 ? "s" : ""} sur ${missing.total} ont déjà une photo dans les comptes. Les plus fréquents sans photo :`}
@@ -326,7 +352,7 @@ export function LibraryManager({
 
       {selected.size > 0 && (
         <div
-          className="sticky bottom-4 z-20 mx-auto flex w-fit max-w-full flex-wrap items-center gap-2 rounded-2xl border border-border bg-surface px-4 py-3 shadow-float"
+          className="sticky bottom-[calc(var(--tabbar-h)+0.5rem)] z-20 lg:bottom-4 mx-auto flex w-fit max-w-full flex-wrap items-center gap-2 rounded-2xl border border-border bg-surface px-4 py-3 shadow-float"
           data-library-bar
         >
           <span className="text-sm font-semibold">
