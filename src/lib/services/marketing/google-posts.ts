@@ -15,6 +15,7 @@
  *   rien n'est envoyé ; l'actualité reste « planifiée, en attente d'accès » sans consommer d'essai.
  * Droits : `reviews.view` (voir), `reviews.manage` (régler, rédiger, valider, publier). Chaque écriture est auditée.
  */
+import { chacun } from "@/lib/ops/chacun";
 import { PHOTO_LIBRARY_MAX } from "@/lib/social/photo-order";
 import { randomBytes } from "node:crypto";
 import { focusKeyword } from "@/lib/seo/keyword-plan";
@@ -1650,28 +1651,19 @@ export function outdatedFacts(
  * échec (y compris en attente d'accès Google) dont le créneau est dépassé de plus de MAX_LATE_HOURS, ou dont le jour des faits est
  * passé : « expirée » aussi, avec une alerte (rien n'est publié en retard le jour où l'accès revient).
  */
-export async function expireGoogleDrafts(now = new Date(), dbx: DB = defaultDb): Promise<number> {
-  const rows = await dbx
-    .update(P)
-    .set({ status: "expire", nextAttemptAt: null, lastError: "Créneau passé sans validation.", updatedAt: now })
-    .where(and(eq(P.status, "brouillon"), isNull(P.lastError), lt(P.scheduledFor, now)))
-    .returning({ id: P.id, organizationId: P.organizationId });
-  for (const r of rows)
-    await writeAudit(dbx, {
-      organizationId: r.organizationId,
-      userId: null,
-      action: "google_post.expire",
-      entityType: "google_post",
-      entityId: r.id,
-      after: { status: "expire" },
-    });
+export async function expireGoogleDrafts(
+  now = new Date(),
+  dbx: DB = defaultDb,
+  suite?: ReturnType<typeof chacun>,
+): Promise<number> {
   const today = parisDay(now);
-  const late = await dbx
+  const rows = await dbx
     .select({
       id: P.id,
       organizationId: P.organizationId,
       establishmentId: P.establishmentId,
       status: P.status,
+      lastError: P.lastError,
       scheduledFor: P.scheduledFor,
       facts: P.facts,
       eventEndDate: P.eventEndDate,
@@ -1679,53 +1671,79 @@ export async function expireGoogleDrafts(now = new Date(), dbx: DB = defaultDb):
     })
     .from(P)
     .where(and(inArray(P.status, ["planifie", "echec", "brouillon", "bloque"]), lt(P.scheduledFor, now)));
-  const byEst = new Map<string, { organizationId: string; n: number }>();
-  let expiredLate = 0;
-  for (const p of late) {
+  const byEst = new Map<
+    string,
+    { id: string; organizationId: string; from: string; motif: string; reason: string }[]
+  >();
+  for (const p of rows) {
     const tooLate = now.getTime() - p.scheduledFor.getTime() > MAX_LATE_HOURS * 3_600_000;
-    if (!tooLate && !outdatedFacts(p, today)) continue;
-    const reason = tooLate
-      ? `Non publiée dans les ${MAX_LATE_HOURS} h suivant son créneau : expirée pour ne pas publier un contenu périmé.`
-      : "Le jour de cette actualité est passé : expirée pour ne pas publier un contenu périmé.";
-    const done = await dbx.transaction(async (tx) => {
-      const [u] = await tx
-        .update(P)
-        .set({ status: "expire", nextAttemptAt: null, lastError: reason, updatedAt: now })
-        .where(and(eq(P.id, p.id), eq(P.status, p.status)))
-        .returning({ id: P.id });
-      if (u)
-        await writeAudit(tx, {
-          organizationId: p.organizationId,
-          userId: null,
-          action: "google_post.expire",
-          entityType: "google_post",
-          entityId: p.id,
-          after: { status: "expire", from: p.status, reason: tooLate ? "late" : "outdated" },
-        });
-      return !!u;
+    const unread = p.status === "brouillon" && p.lastError === null;
+    if (!unread && !tooLate && !outdatedFacts(p, today)) continue;
+    const list = byEst.get(p.establishmentId) ?? [];
+    list.push({
+      id: p.id,
+      organizationId: p.organizationId,
+      from: p.status,
+      motif: unread ? "unvalidated" : tooLate ? "late" : "outdated",
+      reason: unread
+        ? "Créneau passé sans validation."
+        : tooLate
+          ? `Non publiée dans les ${MAX_LATE_HOURS} h suivant son créneau : expirée pour ne pas publier un contenu périmé.`
+          : "Le jour de cette actualité est passé : expirée pour ne pas publier un contenu périmé.",
     });
-    if (!done) continue;
-    expiredLate++;
-    // Rendue à une personne, déjà prévenue : Google n'y est pour rien, pas de seconde alerte.
-    if (p.status === "brouillon" || p.status === "bloque") continue;
-    const e = byEst.get(p.establishmentId) ?? { organizationId: p.organizationId, n: 0 };
-    byEst.set(p.establishmentId, { ...e, n: e.n + 1 });
+    byEst.set(p.establishmentId, list);
   }
-  for (const [establishmentId, { organizationId, n }] of byEst) {
-    try {
-      await alert(
-        dbx,
-        organizationId,
-        establishmentId,
-        `${n} actualité${n > 1 ? "s" : ""} Google non publiée${n > 1 ? "s" : ""} à temps`,
-        "Google n'a pas pu les recevoir à leur heure (accès en attente ou erreur) : elles ont expiré pour ne pas publier un contenu périmé.",
-        "/reputation/actualites",
-      );
-    } catch (err) {
-      console.error("[actualités Google] alerte d'expiration", err);
-    }
-  }
-  return rows.length + expiredLate;
+  // Un établissement à la fois, avec son journal et son alerte (C12-048) : si l'un des trois échoue, rien n'est écrit et la
+  // passe suivante recommence ; les autres établissements continuent.
+  const passe = suite ?? chacun("actualités Google en retard");
+  let expired = 0;
+  for (const [establishmentId, list] of byEst)
+    await passe.essayer(`établissement ${establishmentId}`, async () => {
+      const done = await dbx.transaction(async (tx) => {
+        const { organizationId } = list[0]!;
+        let n = 0,
+          toTell = 0;
+        for (const p of list) {
+          const [u] = await tx
+            .update(P)
+            .set({ status: "expire", nextAttemptAt: null, lastError: p.reason, updatedAt: now })
+            .where(
+              and(
+                eq(P.id, p.id),
+                eq(P.status, p.from),
+                lt(P.scheduledFor, now),
+                p.motif === "unvalidated" ? isNull(P.lastError) : undefined,
+              ),
+            )
+            .returning({ id: P.id });
+          if (!u) continue;
+          n++;
+          await writeAudit(tx, {
+            organizationId,
+            userId: null,
+            action: "google_post.expire",
+            entityType: "google_post",
+            entityId: p.id,
+            after: { status: "expire", from: p.from, reason: p.motif },
+          });
+          // Rendue à une personne, déjà prévenue : Google n'y est pour rien, pas de seconde alerte.
+          if (p.from !== "brouillon" && p.from !== "bloque") toTell++;
+        }
+        if (toTell)
+          await alert(
+            tx,
+            organizationId,
+            establishmentId,
+            `${toTell} actualité${toTell > 1 ? "s" : ""} Google non publiée${toTell > 1 ? "s" : ""} à temps`,
+            "Google n'a pas pu les recevoir à leur heure (accès en attente ou erreur) : elles ont expiré pour ne pas publier un contenu périmé.",
+            "/reputation/actualites",
+          );
+        return n;
+      });
+      expired += done;
+    });
+  if (!suite) passe.conclure();
+  return expired;
 }
 
 /**
@@ -2482,8 +2500,11 @@ export async function runGooglePosts(
   dbx: DB = defaultDb,
   f?: GoogleFetcher,
 ) {
-  const expired = await expireGoogleDrafts(now, dbx);
+  // Son échec est signalé à la fin : il n'empêche ni la préparation ni la publication des autres restaurants (C12-048).
+  const retard = chacun("actualités Google en retard");
+  const expired = await expireGoogleDrafts(now, dbx, retard);
   const generated = await generateGooglePostDrafts(now, dbx);
   const pub = await publishDueGooglePosts(now, appUrl, dbx, f);
+  retard.conclure();
   return { expired, generated, ...pub };
 }

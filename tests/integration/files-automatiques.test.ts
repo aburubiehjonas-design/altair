@@ -12,6 +12,8 @@ import {
   runSocialPublisher,
   saveMetaConnection,
 } from "@/lib/services/marketing/social";
+import { expireGoogleDrafts } from "@/lib/services/marketing/google-posts";
+import type { MetaFetcher } from "@/lib/social/meta";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 /**
@@ -103,6 +105,110 @@ describe("publications Instagram et Facebook en retard", () => {
     expect(await runSocialPublisher(NOW, URL_SITE)).toMatchObject({ published: 1, expired: 1 });
     expect(await read(validee!)).toMatchObject({ status: "publie" });
     expect(await read(moitie!)).toMatchObject({ status: "partiel", external: { facebook: { id: "1" } } });
+  });
+});
+
+describe("geste ou panne pendant la passe (C12-046 à C12-048)", () => {
+  const meta =
+    (pendant: (message: string) => Promise<unknown>, envoyes: string[]): MetaFetcher =>
+    async (url, init) => {
+      const texte = decodeURIComponent(`${url} ${String(init.body ?? "")}`.replaceAll("+", " "));
+      if (init.method === "POST") envoyes.push(texte);
+      await pendant(texte);
+      return { status: 200, text: async () => JSON.stringify({ id: "4242", post_id: "4242" }) };
+    };
+
+  it("annulée ou corrigée pendant l'envoi de la précédente : son état actuel l'emporte", async () => {
+    const [un, annulee, corrigee] = await add(
+      post(B, relie, { caption: "Première", scheduledAt: ago(3) }),
+      post(B, relie, { caption: "Annulée", scheduledAt: ago(2) }),
+      post(B, relie, { caption: "Ancien texte", scheduledAt: ago(1) }),
+    );
+    const envoyes: string[] = [];
+    let fait = false;
+    const f = meta(async () => {
+      if (fait) return;
+      fait = true;
+      await db.update(P).set({ status: "annule" }).where(eq(P.id, annulee!));
+      await db.update(P).set({ caption: "Nouveau texte" }).where(eq(P.id, corrigee!));
+    }, envoyes);
+    expect(await runSocialPublisher(NOW, URL_SITE, db, f)).toMatchObject({ published: 2 });
+    expect(await read(un!)).toMatchObject({ status: "publie" });
+    expect(await read(annulee!)).toMatchObject({ status: "annule", external: {} });
+    expect(envoyes.join("\n")).not.toContain("Annulée");
+    expect(envoyes.join("\n")).toContain("Nouveau texte");
+    expect(envoyes.join("\n")).not.toContain("Ancien texte");
+  });
+
+  it("annulée entre Facebook et Instagram : le second n'est pas envoyé, le premier reste noté", async () => {
+    await db
+      .update(IC)
+      .set({
+        publicConfig: { pageId: "123456789", pageName: "P", igUserId: "777", igUsername: "p", tokenHint: "xxxx" },
+      })
+      .where(eq(IC.establishmentId, relie));
+    const [id] = await add(post(B, relie, { networks: ["facebook", "instagram"] }));
+    const envoyes: string[] = [];
+    const f = meta(() => db.update(P).set({ status: "annule" }).where(eq(P.id, id!)), envoyes);
+    await runSocialPublisher(NOW, URL_SITE, db, f);
+    expect(await read(id!)).toMatchObject({ status: "partiel", external: { facebook: { id: "4242" } } });
+    expect(envoyes.some((e) => e.includes("/777/"))).toBe(false);
+  });
+
+  const enPanne = async (table: string, condition: string, run: () => Promise<unknown>) => {
+    await pool.query(
+      `CREATE FUNCTION panne_test() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN IF ${condition} THEN RAISE EXCEPTION 'panne simulée'; END IF; RETURN NEW; END $$;
+       CREATE TRIGGER panne_test BEFORE INSERT ON ${table} FOR EACH ROW EXECUTE FUNCTION panne_test();`,
+    );
+    try {
+      await run();
+    } finally {
+      await pool.query(`DROP TRIGGER panne_test ON ${table}; DROP FUNCTION panne_test();`);
+    }
+  };
+
+  it("vieille de 40 jours, passage en échec impossible à écrire : elle ne part pas quand même", async () => {
+    const [id] = await add(post(B, relie, { scheduledAt: ago(24 * 40), updatedAt: ago(24 * 40) }));
+    await enPanne("audit_log", "NEW.action = 'social.post_expire'", () =>
+      expect(runSocialPublisher(NOW, URL_SITE)).rejects.toThrow(/en retard/),
+    );
+    expect(await read(id!)).toMatchObject({ status: "planifie", external: {} });
+  });
+
+  it("actualité Google expirée : son alerte n'est jamais perdue, et l'autre restaurant continue", async () => {
+    const G = schema.googlePosts;
+    const actu = (t: typeof A, establishmentId: string) => ({
+      organizationId: t.ctx.organizationId,
+      establishmentId,
+      summary: "Actualité fictive",
+      source: "manuel",
+      generator: "modele",
+      publicToken: randomUUID(),
+      status: "planifie",
+      scheduledFor: ago(30),
+    });
+    const [chezA, chezB] = (
+      await db
+        .insert(G)
+        .values([actu(A, sansMeta), actu(B, relie)])
+        .returning({ id: G.id })
+    ).map((r) => r.id);
+    const etat = async (id: string) => (await db.select().from(G).where(eq(G.id, id)))[0]!.status;
+    const cloche = () =>
+      db.$count(
+        schema.notifications,
+        and(
+          eq(schema.notifications.organizationId, A.ctx.organizationId),
+          like(schema.notifications.title, "%Google non publi%"),
+        ),
+      );
+    await enPanne("notifications", `NEW.organization_id = '${A.ctx.organizationId}'`, () =>
+      expect(expireGoogleDrafts(NOW)).rejects.toThrow(/1 sur 2 en échec/),
+    );
+    expect([await etat(chezA!), await etat(chezB!)]).toEqual(["planifie", "expire"]);
+    expect(await expireGoogleDrafts(NOW)).toBe(1);
+    expect(await etat(chezA!)).toBe("expire");
+    expect(await cloche()).toBe(1);
   });
 });
 
