@@ -3,13 +3,18 @@
  * tous les clients, du plus récent au plus ancien ; et la liste des administrateurs ALTAIR. Lecture seule : le journal
  * d'audit est en ajout seul et chaîné. Super-administrateur seulement, lu hors cloisonnement (withoutTenant).
  */
-import { and, asc, desc, eq, inArray, sql, type SQL } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, or, sql, type SQL } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { contient } from "@/lib/db/contient";
 import { withoutTenant } from "@/lib/db/tenant";
 import { describeAction } from "@/lib/compliance/journal-labels";
-import { ADMIN_JOURNAL_PREFIXES, adminJournalDetail, type AdminJournalKind } from "@/lib/platform/admin-journal";
+import {
+  ADMIN_JOURNAL_OTHERS,
+  ADMIN_JOURNAL_PREFIXES,
+  adminJournalDetail,
+  type AdminJournalKind,
+} from "@/lib/platform/admin-journal";
 import { assertPlatformAdmin } from "@/lib/services/platform/platform";
 
 export const ADMIN_JOURNAL_PER_PAGE = 30;
@@ -29,6 +34,13 @@ const startsWith = (prefixes: readonly string[]) =>
     sql` OR `,
   )})`;
 
+/** Mêmes gestes faits par un restaurant dans son propre compte : l'adresse d'un établissement n'est pas un geste d'ALTAIR. */
+const others = (actions: readonly string[]) =>
+  and(
+    inArray(schema.auditLog.action, [...actions]),
+    sql`(${schema.auditLog.action} = 'feedback.answer' OR ${schema.auditLog.entityType} = 'establishment_group')`,
+  )!;
+
 export async function adminJournal(
   adminUserId: string,
   input: { kind?: AdminJournalKind; q?: string; page?: number } = {},
@@ -39,11 +51,15 @@ export async function adminJournal(
     const l = schema.auditLog,
       o = schema.organizations,
       u = schema.users;
-    const conds: SQL[] = [sql`starts_with(${l.action}, 'platform.')`];
+    const conds: SQL[] = [];
     const kind = input.kind ?? "actions";
     // Ouvrir une page de la base de données s'écrit aussi au journal : rangé à part, pour ne pas noyer les vrais gestes.
-    if (kind === "actions") conds.push(sql`NOT ${startsWith(ADMIN_JOURNAL_PREFIXES.consultations)}`);
-    else conds.push(startsWith(ADMIN_JOURNAL_PREFIXES[kind]));
+    const autres = kind === "actions" ? Object.values(ADMIN_JOURNAL_OTHERS).flat() : ADMIN_JOURNAL_OTHERS[kind];
+    const famille =
+      kind === "actions"
+        ? sql`(starts_with(${l.action}, 'platform.') AND NOT ${startsWith(ADMIN_JOURNAL_PREFIXES.consultations)})`
+        : startsWith(ADMIN_JOURNAL_PREFIXES[kind]);
+    conds.push(autres ? or(famille, others(autres))! : famille);
     const q = (input.q ?? "").trim().slice(0, 100);
     if (q) {
       const like = `%${q.replace(/[%_\\]/g, "\\$&")}%`;
@@ -85,7 +101,11 @@ export async function adminJournal(
     // Le journal d'un groupe ne garde que son identifiant : son nom est relu, pour que la ligne se comprenne seule.
     const g = schema.establishmentGroups;
     const groupIds = rows
-      .filter((r) => r.action.startsWith("platform.group_") && z.string().uuid().safeParse(r.entityId).success)
+      .filter(
+        (r) =>
+          (r.action.startsWith("platform.group_") || r.action.startsWith("price_list_inbox.")) &&
+          z.string().uuid().safeParse(r.entityId).success,
+      )
       .map((r) => r.entityId!);
     const groups = groupIds.length
       ? await dbx.select({ id: g.id, name: g.name }).from(g).where(inArray(g.id, groupIds))
