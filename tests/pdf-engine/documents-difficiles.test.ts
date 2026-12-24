@@ -212,7 +212,7 @@ describe("documents longs et lourds", () => {
     }
   }, 60_000);
   it("PDF vers Word de plus de 300 pages : texte suivi, au lieu d'un échec après cinq minutes", async () => {
-    const r = await run("pdf-vers-word", "long.pdf", await C.textPdf(301));
+    const r = await run("pdf-vers-word", "long.pdf", await C.textPdf(301), { rendu: "identique" });
     expect(r.notes.join(" ")).toMatch(/Plus de 300 pages : texte modifiable/);
     expect((await out(r)).subarray(0, 2).toString()).toBe("PK");
   }, 90_000);

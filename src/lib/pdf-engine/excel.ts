@@ -13,7 +13,8 @@ import { preparePdf, requirePdfPermission, type InputFile } from "./prepare";
 import type { QcCheck } from "./qc";
 import { parseBbox } from "./redact";
 import { renderPages, type Raster } from "./page-raster";
-import { RULES_DPI, findRules, type Rule, type Rules } from "./ruled";
+import { RULES_DPI, pageRules, type Rules } from "./ruled";
+import { uprightText } from "./upright";
 import { pageGrid, readAmount, type PlacedWord } from "./tables";
 
 const toCell = (text: string): BookCell | null => {
@@ -53,15 +54,14 @@ function rulesFor(
 ): Rules | undefined {
   if (!page || !words.length || (scanned && !scan)) return undefined;
   const { width, height } = scan ?? { width: (page.width * 72) / RULES_DPI, height: (page.height * 72) / RULES_DPI };
-  const tall = words.map((w) => w.y1 - w.y0).sort((a, b) => a - b)[Math.floor(words.length / 2)]!;
-  const { across, down } = findRules(page, Math.max(8, (tall / height) * page.height));
-  const fit = (r: Rule, thick: number, long: number) => ({ at: r.at * thick, from: r.from * long, to: r.to * long });
-  return { across: across.map((r) => fit(r, height, width)), down: down.map((r) => fit(r, width, height)) };
+  return pageRules(words, page, width, height);
 }
 
 export async function pdfVersExcel(dir: string, inputs: InputFile[], o: Opts): Promise<ToolRun> {
-  const p = await preparePdf(dir, 0, inputs[0]!);
-  requirePdfPermission(p, "copy");
+  const source = await preparePdf(dir, 0, inputs[0]!);
+  requirePdfPermission(source, "copy");
+  const upright = await uprightText(dir, source.viewPath);
+  const p = { ...source, viewPath: upright.path };
   const bbox = await runEngine("pdftotext", ["-q", "-bbox", "-enc", "UTF-8", p.viewPath, "-"], {
     cwd: dir,
     maxOutputBytes: 256 * 1024 * 1024,
