@@ -32,6 +32,7 @@ import { getGoogleAttributes, getGoogleFicheEdit } from "@/lib/services/marketin
 import { formatPhone } from "@/lib/contact";
 import { PhoneFold } from "@/components/ui/phone-fold";
 import { pluriel } from "@/lib/format/pluriel";
+import { lienEtablissement } from "@/lib/web/lien-etablissement";
 
 export const metadata: Metadata = { title: "Référencement" };
 const btn =
@@ -136,8 +137,6 @@ export default async function SeoPage({
     if (o.p && o.p > 1) q.set("p", String(o.p));
     return `/referencement?${q.toString()}#sites`;
   };
-  // Lien d'un critère vers une autre page : elle s'ouvre sur ce restaurant, pas sur le premier de la liste.
-  const forEst = (to: string) => (to.startsWith("/administration") ? to : `${to}?e=${est.id}`);
   const count = (k: string) =>
     g.directories.filter((x) =>
       k === "inscrit" ? x.state === "inscrit" || x.state === "a_jour_detecte" : x.state === k,
@@ -197,7 +196,10 @@ export default async function SeoPage({
                       (canStructure || !c.href.startsWith("/administration")) && (
                         <>
                           {" "}
-                          <Link href={forEst(c.href)} className="text-accent underline underline-offset-2">
+                          <Link
+                            href={lienEtablissement(c.href, est.id)}
+                            className="text-accent underline underline-offset-2"
+                          >
                             Ouvrir
                           </Link>
                         </>

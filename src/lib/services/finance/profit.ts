@@ -252,6 +252,8 @@ export interface ProfitBreakdown {
   total: ProfitRow;
   taxes: CompanyTax[];
   hourly: HourlyView | null;
+  /** Tout le chiffre d'affaires vient du comptable : aucune vente de caisse n'est attendue (C19-138). */
+  revenueFromBooks: boolean;
 }
 
 /** Taux d'impôt des exercices déjà passés (comparaison N-1), 10 minutes (v0.572). */
@@ -502,6 +504,9 @@ export async function getProfitBreakdown(
     total,
     taxes,
     hourly,
+    revenueFromBooks:
+      operatingResultFromInputs(cur, viewPeriod, establishmentIds, false, { amountOnly: true }).revenueFromBooks ===
+      "all",
   };
 }
 

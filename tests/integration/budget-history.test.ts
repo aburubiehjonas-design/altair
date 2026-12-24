@@ -15,6 +15,7 @@ import {
 import { withSideRatios } from "@/lib/services/team/my-money";
 import { getOperatingResult } from "@/lib/services/steering/reporting";
 import { compareEstablishments } from "@/lib/services/account/establishment-comparison";
+import { seuil } from "@/lib/services/steering/ialtair-finance";
 import { computedSituations } from "@/lib/services/steering/automation-triggers";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { makeTenant, resetTestDatabase } from "./helpers";
@@ -208,10 +209,14 @@ describe("objectifs automatiques depuis l'historique", () => {
 
   it("seuil de rentabilité d'un mois en cours : charges et ventes des jours écoulés (C19-096)", async () => {
     const month = { from: "2025-12-01", to: "2025-12-31" };
-    const p = await profitability(A.ctx, [est], month, {}, db, "2025-12-10");
+    const p = await profitability(A.ctx, [est], month, {}, db, "2025-12-11");
     expect(p).toMatchObject({ inProgress: true, period: { from: "2025-12-01", to: "2025-12-10" } });
     // Loyer 900 × 10 ÷ 31.
     expect(p.breakEven.fixedCharges.value).toBe("290.32");
+    // C19-132 : le 1er du mois, la seule journée connue est celle qui commence.
+    expect((await profitability(A.ctx, [est], month, {}, db, "2025-12-01")).period.to).toBe("2025-12-01");
+    // Dernier jour du mois : la journée en cours n'est pas encore comptée.
+    expect((await profitability(A.ctx, [est], month, {}, db, "2025-12-31")).period.to).toBe("2025-12-30");
     const past = await profitability(A.ctx, [est], month, {}, db, "2026-01-05");
     expect(past).toMatchObject({ inProgress: false, period: month });
     expect(past.breakEven.fixedCharges.value).toBe("900.00");
@@ -248,5 +253,23 @@ describe("objectifs automatiques depuis l'historique", () => {
       });
     const p = await profitability(A.ctx, [e3], { from: "2026-10-01", to: "2026-10-31" }, {}, db, "2026-11-29");
     expect(p.purchasesGap).toEqual({ currentPct: "2.0", usualPct: "30.0", missingHt: "280.00" });
+    // C19-132 : dernière vente le 6, le mois n'est pas complet.
+    expect(p.salesLate).toMatchObject([{ id: e3, until: "2026-10-06" }]);
+    // Même avertissement dans la réponse d'IA.LTAIR.
+    const bloc = await seuil({
+      ctx: A.ctx,
+      sites: [{ id: e3, name: "Retard" }],
+      ids: [e3],
+      total: 1,
+      today: "2026-10-20",
+      now: new Date("2026-10-20T10:00:00Z"),
+      texte: "seuil de rentabilite",
+      ecrit: "seuil de rentabilite",
+      periode: null,
+      contre: null,
+      packs: [],
+      isDemo: false,
+    });
+    expect(JSON.stringify(bloc)).toContain("Ventes pas toutes reçues (dernière journée le");
   });
 });

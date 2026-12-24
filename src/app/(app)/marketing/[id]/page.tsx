@@ -43,6 +43,8 @@ export default async function CampaignPage({ params }: { params: Promise<{ id: s
   const mail = manage ? await activeMailConfig(s.ctx.organizationId) : null;
   const ret = await campaignReturn(s.ctx, c, todayParis());
   const hid = { id: c.id };
+  // Au-delà de la limite, le service refuse : pas de bouton qui échoue à coup sûr (C04-114).
+  const tooMany = (c.audienceCount ?? 0) > MAX_PER_CAMPAIGN;
   return (
     <>
       <PageHeader
@@ -201,11 +203,16 @@ export default async function CampaignPage({ params }: { params: Promise<{ id: s
               {s.org.isDemo && (
                 <Alert tone="info" title="Organisation de démonstration : aucun e-mail n'est envoyé à des clients." />
               )}
-              {c.audienceCount! > MAX_PER_CAMPAIGN && (
+              {tooMany && (
                 <Alert
                   tone="warning"
-                  title={`${MAX_PER_CAMPAIGN} destinataires au plus par campagne (limite de Gmail) : choisissez un segment plus précis.`}
-                />
+                  title={`${MAX_PER_CAMPAIGN} destinataires au plus par campagne (limite de Gmail) : l'envoi est bloqué.`}
+                >
+                  <Link href={`/marketing/${c.id}/modifier`} className="underline">
+                    Choisissez des destinataires plus précis
+                  </Link>
+                  .
+                </Alert>
               )}
               <ActionForm
                 action={testCampaignAction}
@@ -225,7 +232,7 @@ export default async function CampaignPage({ params }: { params: Promise<{ id: s
                   </Link>{" "}
                   ou recueillez l&apos;accord de vos clients.
                 </p>
-              ) : (
+              ) : tooMany ? null : (
                 <ActionForm
                   action={sendCampaignAction}
                   hidden={{ ...hid, vue: versionCampagne(c) }}

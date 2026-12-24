@@ -863,6 +863,7 @@ export async function uploadMyFile(
 
 /** Le salarié retire un document qu'il vient d'envoyer (mauvaise photo, mauvais fichier), dans les 24 heures. */
 export async function withdrawMyFile(ctx: AccessContext, fileId: string, dbx: DB = defaultDb) {
+  assertNotAssistance((m) => new SpaceError(m));
   const me = await requireMe(ctx, dbx);
   if (!isUuid(fileId)) throw new SpaceError("Document introuvable.", { code: "introuvable" });
   const F = schema.employeeFiles;
