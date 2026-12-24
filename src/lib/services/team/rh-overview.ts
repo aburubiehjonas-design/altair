@@ -37,6 +37,22 @@ const fullName = (e: Employee) => `${e.firstName} ${e.lastName || e.birthName}`.
 /** Contrat (ou avenant) en vigueur à `day` : le plus récent qui le couvre. */
 const currentOf = (own: Contract[], day: string) =>
   own.filter((c) => isActiveOn(c, day)).sort((a, b) => (a.startDate < b.startDate ? 1 : -1))[0] ?? null;
+/**
+ * Prochaine embauche des 30 jours sans DPAE. Un salarié encore sous contrat compte aussi s'il part puis revient (CDD fini, puis
+ * nouveau contrat après une coupure, C02-077) : avant, l'alerte n'arrivait que le jour de son retour, donc trop tard.
+ */
+const nextHireWithoutDpae = (own: Contract[], today: string) => {
+  const next = own
+    .filter(
+      (c) =>
+        !c.amendsId &&
+        c.startDate > today &&
+        c.startDate <= addDays(today, 30) &&
+        !currentOf(own, addDays(c.startDate, -1)),
+    )
+    .sort((a, b) => (a.startDate < b.startDate ? -1 : 1))[0];
+  return next && !next.dpaeStatus && !["stage", "dirigeant"].includes(next.kind) ? next : null;
+};
 /** Contrat d'origine (racine des avenants). */
 function rootOf(own: Contract[], c: Contract) {
   let cur = c;
@@ -297,7 +313,8 @@ export async function rhWatch(
       },
       hiredOn: root.startDate,
       dpaeMissing:
-        !root.dpaeStatus && !["stage", "dirigeant"].includes(root.kind) && root.startDate >= addDays(today, -90),
+        (!root.dpaeStatus && !["stage", "dirigeant"].includes(root.kind) && root.startDate >= addDays(today, -90)) ||
+        nextHireWithoutDpae(own, today) !== null,
       workPermitExpiry: sensitive ? e.workPermitExpiry : null,
       workPermitPending: sensitive && workPermitPending(e.workPermits ?? [], today),
       medicalVisitDate: sensitive ? e.medicalVisitDate : null,
@@ -319,10 +336,8 @@ export async function rhWatch(
   for (const e of emps) {
     const own = contracts.filter((c) => c.employeeId === e.id);
     if (currentOf(own, today)) continue;
-    const next = own
-      .filter((c) => !c.amendsId && c.startDate > today && c.startDate <= addDays(today, 30))
-      .sort((a, b) => (a.startDate < b.startDate ? -1 : 1))[0];
-    if (next && !next.dpaeStatus && !["stage", "dirigeant"].includes(next.kind))
+    const next = nextHireWithoutDpae(own, today);
+    if (next)
       list.push({
         id: e.id,
         name: fullName(e),

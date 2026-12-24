@@ -43,6 +43,39 @@ export function expectedShift(): SQL {
 }
 
 /**
+ * Colonnes du service écrites avec le nom de la table : lues dans un `select` sur une seule table, drizzle l'enlève, et
+ * « employee_id » désignerait alors l'absence elle-même (toujours vrai).
+ */
+const COL = {
+  who: sql.raw(`"shifts"."employee_id"`),
+  day: sql.raw(`"shifts"."date"`),
+  from: sql.raw(`"shifts"."start_time"`),
+  to: sql.raw(`"shifts"."end_time"`),
+};
+/** Le salarié n'est pas attendu au début de ce service : journée, matin (service commencé avant 14 h) ou après-midi (C02-075). */
+export function awayAtStart(): SQL<boolean> {
+  return sql<boolean>`exists (select 1 from ${A} pa where pa.employee_id = ${COL.who} and pa.date = ${COL.day}
+    and pa.kind in (${absentKinds()})
+    and (pa.part = 'journee' or (pa.part = 'matin' and ${COL.from} < '14:00')
+      or (pa.part = 'apres_midi' and ${COL.from} >= '14:00')))`;
+}
+
+/** Absence posée qui couvre tout le service, autre qu'une absence injustifiée : « Pas venu » n'est pas une faute (C02-076). */
+export function excusedShift(): SQL<boolean> {
+  const kinds = sql.join(
+    [...ABSENT_ALL_DAY_KINDS].filter((k) => k !== "absence_injustifiee").map((k) => sql`${k}`),
+    sql`, `,
+  );
+  return sql<boolean>`exists (select 1 from ${A} pa where pa.employee_id = ${COL.who} and pa.date = ${COL.day}
+    and pa.kind in (${kinds})
+    and (pa.part = 'journee'
+      or (pa.part = 'matin' and ${COL.from} < '14:00' and ${COL.to} <= '16:00' and ${COL.to} > ${COL.from})
+      or (pa.part = 'apres_midi' and ${COL.from} >= '14:00')
+      or exists (select 1 from ${A} pb where pb.employee_id = pa.employee_id and pb.date = pa.date
+        and pb.part <> pa.part and pb.kind in (${kinds}))))`;
+}
+
+/**
  * Service non validé à cheval sur les deux demi-journées (commencé avant 14 h, fini après 16 h) un jour d'absence d'une
  * demi-journée : ses heures sont à vérifier à la main (CA02-10).
  */
