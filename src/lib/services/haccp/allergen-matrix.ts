@@ -8,6 +8,7 @@
 import { randomBytes } from "node:crypto";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
+import { organisationOuverte } from "@/lib/services/core/access";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { mergeAllergens, type AllergenCode } from "@/lib/recipes/allergens";
 import { COURSES, loadRecipeGraphUnchecked } from "@/lib/services/purchasing/recipes";
@@ -268,7 +269,7 @@ export async function publicAllergenMenu(token: string, dbx: DB = defaultDb) {
     .select({ page: P, name: schema.establishments.name, city: schema.establishments.city })
     .from(P)
     .innerJoin(schema.establishments, eq(schema.establishments.id, P.establishmentId))
-    .where(and(eq(P.token, token), eq(P.enabled, true)));
+    .where(and(eq(P.token, token), eq(P.enabled, true), organisationOuverte(P.organizationId)));
   if (!row) return null;
   const { dishes, updatedAt } = await publicDishesCached(row.page.organizationId, dbx);
   const hidden = new Set(row.page.hiddenRecipeIds ?? []);

@@ -56,6 +56,7 @@ const invoice = (over: Record<string, unknown> = {}) => ({
   vatRate: "0.2",
   ...over,
 });
+let recordIds = 5000;
 async function record(raw: Record<string, unknown>, categories: unknown = null, label: string | null = null) {
   const [r] = await db
     .insert(schema.pennylaneRecords)
@@ -63,7 +64,7 @@ async function record(raw: Record<string, unknown>, categories: unknown = null, 
       organizationId: A.org.id,
       establishmentId: est,
       kind: "supplier_invoice",
-      externalId: String(5000 + Math.floor(Math.random() * 1000)),
+      externalId: String(++recordIds),
       number: "F-9",
       label,
       thirdParty: "Marée",

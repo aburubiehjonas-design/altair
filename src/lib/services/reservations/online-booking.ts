@@ -14,6 +14,7 @@ import { and, eq, gt, inArray, isNull, like, sql } from "drizzle-orm";
 import { z } from "zod";
 import { isLinkPlacement, linkPlacementLabel, linkPlacementSource } from "@/lib/reservations/channels";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
+import { organisationOuverte } from "@/lib/services/core/access";
 import { assertPermission, hasPermission, memberSubject, type AccessContext } from "@/lib/auth/permissions";
 import { addDays, normalizePhone, parisInstant, toMinutes } from "@/lib/reservations/rules";
 import { groupRequestedMail, reservationRequestedMail } from "@/lib/mail/messages";
@@ -160,7 +161,7 @@ async function loadPublic(token: string, dbx: DB) {
     .select({ s: t, e: schema.establishments })
     .from(t)
     .innerJoin(schema.establishments, eq(schema.establishments.id, t.establishmentId))
-    .where(eq(t.onlineToken, token))
+    .where(and(eq(t.onlineToken, token), organisationOuverte(t.organizationId)))
     .limit(1);
   if (!r || !r.s.onlineEnabled || !r.s.onlineBy) return null;
   // Le compte qui a ouvert la page doit toujours pouvoir prendre des réservations, sinon la page se ferme d'elle-même.
