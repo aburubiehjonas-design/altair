@@ -236,6 +236,28 @@ export type Segment = { text: string; bold: boolean };
 const fold = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
 /**
+ * Mots entiers qui citent l'allergène. Le début du nom suffisait : « Sauce laitue » passait pour citer le lait, et
+ * « Salade de fruits » les fruits à coque, sans que l'allergène soit écrit (C01-149).
+ */
+const NAMED: Record<string, RegExp> = {
+  gluten: /\bgluten\b/,
+  crustaces: /\bcrustaces?\b/,
+  oeufs: /\boeufs?\b/,
+  poissons: /\bpoissons?\b/,
+  arachides: /\barachides?\b/,
+  soja: /\bsoja\b/,
+  lait: /\blait\b/,
+  fruits_coque: /\bfruits? a coques?\b/,
+  celeri: /\bceleris?\b/,
+  moutarde: /\bmoutardes?\b/,
+  sesame: /\bsesames?\b/,
+  sulfites: /\bsulfites?\b/,
+  lupin: /\blupins?\b/,
+  mollusques: /\bmollusques?\b/,
+};
+const names = (ingredient: string, allergen: string) => !!NAMED[allergen]?.test(fold(ingredient).replace(/œ/g, "oe"));
+
+/**
  * Texte INCO en segments : un ingrédient allergène est en gras ; si son nom ne cite pas l'allergène, celui-ci est ajouté en gras
  * entre parenthèses (ex. « Crème fraîche (**lait**) »). Les sous-ingrédients suivent entre parenthèses.
  */
@@ -248,7 +270,7 @@ export function compositionSegments(list: readonly KitchenLabelIngredient[]): Se
   };
   list.forEach((x, i) => {
     if (i > 0) push(", ", false);
-    const missing = x.allergens.filter((a) => !fold(x.name).includes(fold(allergenLabel(a)).split(" ")[0]!));
+    const missing = x.allergens.filter((a) => !names(x.name, a));
     push(x.name, x.allergens.length > 0);
     if (missing.length) {
       push(" (", false);
