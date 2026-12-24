@@ -5,7 +5,7 @@ Fichier généré par `pnpm db:dictionnaire` (scripts/dictionnaire-donnees.ts) d
 `src/lib/db/schema/`. Colonnes « personnel » et « secret » : même classement qu'Admin ALTAIR › Base de données
 (jamais affichées en clair).
 
-319 tables, 4238 colonnes, 1434 clés étrangères, 1513 index, 589 contrôles, 141 déclencheurs.
+319 tables, 4238 colonnes, 1434 clés étrangères, 1514 index, 589 contrôles, 141 déclencheurs.
 
 | Domaine | Tables | Schéma des relations |
 |---|---|---|
@@ -349,7 +349,7 @@ Appareils activés pour les notifications push (Web Push) : un par navigateur et
 
 Clés étrangères : `organization_id` → organizations(id), suppression en cascade ; `user_id` → users(id), suppression en cascade.
 
-Index : `push_subscriptions_endpoint_uq` (unique) `btree (endpoint)` ; `push_subscriptions_id_org_uq` (unique) `btree (id, organization_id)` ; `push_subscriptions_pkey` (clé primaire) `btree (id)` ; `push_subscriptions_user_id_fkx` `btree (user_id)` ; `push_subscriptions_user_idx` `btree (organization_id, user_id)`.
+Index : `push_subscriptions_endpoint_idx` `btree (endpoint)` ; `push_subscriptions_id_org_uq` (unique) `btree (id, organization_id)` ; `push_subscriptions_org_endpoint_uq` (unique) `btree (organization_id, endpoint)` ; `push_subscriptions_pkey` (clé primaire) `btree (id)` ; `push_subscriptions_user_id_fkx` `btree (user_id)` ; `push_subscriptions_user_idx` `btree (organization_id, user_id)`.
 
 <a id="t-recovery_codes"></a>
 

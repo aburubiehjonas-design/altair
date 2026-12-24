@@ -65,6 +65,8 @@ const NIGHT_OK = new Set([
   "temperature_hors_plage",
   "temperature_produit_non_conforme",
   "refroidissement_non_conforme",
+  "rappel_fournisseur",
+  "tiac",
   "panne_signalee",
   "essais_mot_de_passe",
   "connexion_nouvel_appareil",
