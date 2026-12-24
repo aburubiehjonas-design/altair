@@ -48,6 +48,7 @@
 **24/12/2026 (v0.1249)** : Aide, audit 360°, tour 16 : une phrase simple sous chaque grand chiffre.
 **24/12/2026 (v0.1241)** : Sécurité (audit 360°, chantier 13, tour 16) : un téléphone perdu ne reçoit plus de notifications après un changement de mot de passe, connexion des applis Android jamais copiée.
 **24/12/2026 (v0.1288)** : Sécurité (audit 360°, chantier 13, tour 20) : un classeur Excel anormal ne ralentit plus la conversion en PDF.
+**24/12/2026 (v0.1295)** : Sécurité (audit 360°, chantier 13, tour 19) : le propriétaire est prévenu d'un accès de direction donné, et tout de suite pour chaque décision grave.
 
 **24/12/2026 (v0.1243)** : Sécurité (audit 360°, chantier 13, tour 17) : alertes de mot de passe, d'e-mail ou de RIB changé envoyées tout de suite, même la nuit ; AltairPDF rapide même avec un fichier anormal.
 **24/12/2026 (v0.1248)** : Marketing (audit 360°, chantier 04, tour 17) : les pages du client n'annoncent un e-mail que s'il part, et une panne n'est plus présentée comme une absence.
@@ -220,8 +221,8 @@
 **24/12/2026 (v0.1158)** : site public (audit 360°, chantier 09, tour 12) : démonstration et inscription : l'action corrective d'un relevé hors plage est demandée, deux mots de passe différents sont signalés avant l'envoi, l'erreur d'un SIRET corrigé disparaît.
 **24/12/2026 (v0.1215)** : site public (audit 360°, chantier 09, tour 13) : textes juridiques d'accord entre eux et avec l'application, pages légales avec le logo et un retour au site.
 **24/12/2026 (v0.1252)** : site public (audit 360°, chantier 09, tour 14) : « Nous contacter » dans le menu, le pied de page et la FAQ ; adresses courantes redirigées.
-**24/12/2026 (v0.1299)** : site public (audit 360°, chantier 09, tour 15) : page introuvable avec la bonne police, logo sur les petites pages publiques, capture du planning refaite.
-**24/12/2026 (v0.1299)** : site public (audit 360°, chantier 09, tour 16) : titres sans mot coupé sur les très petits écrans, en-tête qui laisse la place au texte sur un téléphone couché.
+**24/12/2026 (v0.1297)** : site public (audit 360°, chantier 09, tour 15) : page introuvable avec la bonne police, logo sur les petites pages publiques, capture du planning refaite.
+**24/12/2026 (v0.1297)** : site public (audit 360°, chantier 09, tour 16) : titres sans mot coupé sur les très petits écrans, en-tête qui laisse la place au texte sur un téléphone couché.
 **24/12/2026 (v0.1330)** : site public (audit 360°, chantier 09, tour 18) : images de partage avec le logo et une phrase, questions « et si » d'IA.LTAIR, recherche et accueil présentés, ponctuation jamais seule en début de ligne.
 **23/12/2026 (v0.930)** : appli Planning (Mon espace) : s'ouvre sans réseau sur le planning gardé, tient en très grand texte.
 **23/12/2026 (v0.924)** : AltairPDF : images, formulaires, notes, annuler et rétablir, PDF vers Excel, lecture d'un PDF ; une ligne corrigée quitte vraiment le fichier.

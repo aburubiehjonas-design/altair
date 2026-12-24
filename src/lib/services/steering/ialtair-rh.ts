@@ -3,6 +3,7 @@ import { and, between, eq, inArray, notInArray, sql } from "drizzle-orm";
 import { db, schema } from "@/lib/db/pool";
 import { assertPermission, hasPermission } from "@/lib/auth/permissions";
 import { demandeNouveaux } from "@/lib/ialtair/precision";
+import { toDecimal } from "@/lib/finance";
 import { pluriel } from "@/lib/format/pluriel";
 import { normaliser } from "@/lib/ialtair/texte";
 import type { Bloc } from "@/lib/ialtair/reponse";
@@ -78,12 +79,16 @@ export const effectif: Reponseur = async (d) => {
   const type = genre === null ? null : new RegExp(genre, "i");
   // « Et en cuisine ? » : l'équipe écrite sur la fiche.
   const equipe = /(?<= |^)en (cuisine|salle)(?= |$)/.exec(d.texte)?.[1] ?? null;
+  // « Combien de temps partiels » : moins de 35 h au contrat.
+  const partiel = /(?<= |^)temps partiels?(?= |$)/.test(d.texte),
+    plein = /(?<= |^)temps pleins?(?= |$)/.test(d.texte);
   const tous = (await fiches(d)).filter(
     ({ employee, contract: c }) =>
+      (!(partiel || plein) || (!!c?.weeklyHours && toDecimal(c.weeklyHours).lt(35) === partiel)) &&
       (!equipe || normaliser(employee.team ?? "").includes(equipe)) &&
       (!type || (c && type.test(`${c.kind} ${CONTRACT_KINDS.find((k) => k.code === c.kind)?.label ?? ""}`))),
   );
-  const precision = `${typeof genre === "string" && /^cd[id]$/.test(genre) ? ` en ${genre.toUpperCase()}` : ""}${equipe ? ` en ${equipe}` : ""}`;
+  const precision = `${typeof genre === "string" && /^cd[id]$/.test(genre) ? ` en ${genre.toUpperCase()}` : ""}${partiel ? " à temps partiel" : plein ? " à temps plein" : ""}${equipe ? ` en ${equipe}` : ""}`;
   const par = new Map<string, number>();
   for (const { contract } of tous) {
     const nom = contract
@@ -95,13 +100,13 @@ export const effectif: Reponseur = async (d) => {
     titre: "Effectif",
     texte: tous.length
       ? `${pluriel(tous.length, "personne")}${precision} dans votre équipe aujourd'hui.`
-      : type || equipe
-        ? equipe
+      : type || equipe || partiel || plein
+        ? equipe || partiel || plein
           ? `Personne n'est noté${precision} dans votre équipe.`
           : "Personne dans votre équipe n'a ce type de contrat."
         : "Aucune fiche de salarié n'est ouverte.",
     chiffres: [],
-    certitude: tous.length || type || equipe ? "sure" : "absente",
+    certitude: tous.length || type || equipe || partiel || plein ? "sure" : "absente",
     sources: ["Équipe › fiches ouvertes"],
     ...(par.size
       ? {

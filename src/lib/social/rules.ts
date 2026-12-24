@@ -174,14 +174,18 @@ export function parseHashtags(raw: string | null | undefined): string[] {
 
 export const countHashtags = (caption: string) => (caption.match(/#[\p{L}\p{N}_]+/gu) ?? []).length;
 
-/** Ajoute les hashtags de l'établissement absents de la légende, sans dépasser les limites d'Instagram. */
+/**
+ * Ajoute les hashtags de l'établissement absents de la légende, autant qu'il en tient dans les limites d'Instagram. La
+ * légende n'est jamais coupée : trop longue, elle est refusée par `captionProblems` et la personne choisit quoi enlever.
+ */
 export function withHashtags(caption: string, tags: string[]): string {
   const base = caption.trim();
   const present = new Set((base.match(/#[\p{L}\p{N}_]+/gu) ?? []).map((t) => t.toLowerCase()));
   const room = MAX_HASHTAGS - present.size;
   const add = tags.filter((t) => !present.has(t.toLowerCase())).slice(0, Math.max(0, room));
-  const out = add.length ? `${base}\n\n${add.join(" ")}` : base;
-  return out.length <= MAX_CAPTION ? out : base.slice(0, MAX_CAPTION);
+  const joined = () => (add.length ? `${base}\n\n${add.join(" ")}` : base);
+  while (add.length && joined().length > MAX_CAPTION) add.pop();
+  return joined();
 }
 
 /** Problèmes bloquants d'une légende (vide, trop longue, trop de hashtags pour Instagram). */

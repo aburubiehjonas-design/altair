@@ -6,6 +6,7 @@ import { PageHeader } from "@/components/ui/primitives";
 import { cn } from "@/components/ui/cn";
 import { SubNav } from "@/components/shell/sub-nav";
 import { RegisterSubPages } from "@/components/shell/sub-pages";
+import { RestaurantLink } from "@/components/ui/restaurant-link";
 
 export type RhTab =
   | "surveiller"
@@ -126,7 +127,7 @@ export async function RhShell({
           ests.length > 1 ? (
             <div className="flex flex-wrap gap-1.5">
               {ests.map((x) => (
-                <Link
+                <RestaurantLink
                   key={x.id}
                   href={`${TABS.find((t) => t.key === active)?.href ?? "/rh"}?e=${x.id}`}
                   className={cn(
@@ -137,7 +138,7 @@ export async function RhShell({
                   )}
                 >
                   {x.name}
-                </Link>
+                </RestaurantLink>
               ))}
             </div>
           ) : undefined

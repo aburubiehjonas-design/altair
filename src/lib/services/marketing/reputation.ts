@@ -452,6 +452,18 @@ export async function importReviews(
   });
 }
 
+const REPLY_MAX = 5000;
+const NOTE_MAX = 2000;
+/** Texte trop long : refusé avec ce qu'il y a à enlever. Avant, la fin était coupée et l'écran disait « enregistrée ». */
+function withinLimit(text: string, max: number, what: string): string {
+  const t = text.trim();
+  if (t.length > max)
+    throw new ReviewError(
+      `${what} trop longue : ${t.length.toLocaleString("fr-FR")} caractères, ${max.toLocaleString("fr-FR")} au plus. Rien n'est enregistré, raccourcissez-la.`,
+    );
+  return t;
+}
+
 /** Réponse publiée sur la plateforme (copiée depuis ALTAIR) : on la garde avec sa date. Vide = réponse retirée. */
 export async function saveReply(
   ctx: AccessContext,
@@ -462,8 +474,11 @@ export async function saveReply(
 ) {
   assertPermission(ctx, "reviews.manage");
   const before = await load(ctx, id, dbx);
-  const text = replyText.trim().slice(0, 5000);
+  const text = withinLimit(replyText, REPLY_MAX, "Réponse");
   if (text && text.length < 5) throw new ReviewError("Réponse trop courte.");
+  // Rien à retirer : l'écran répondait « Réponse retirée » à une personne qui avait oublié d'écrire.
+  if (!text && !before.repliedAt && !before.replyText)
+    throw new ReviewError("La réponse est vide : écrivez-la avant de l'enregistrer.");
   if (text) {
     const words = (await reputationPolicyFor(ctx, [before.establishmentId], dbx)).get(
       before.establishmentId,
@@ -524,10 +539,11 @@ export async function saveReply(
 export async function saveNote(ctx: AccessContext, id: string, note: string, dbx: DB = defaultDb) {
   assertPermission(ctx, "reviews.manage");
   await load(ctx, id, dbx);
+  const text = withinLimit(note, NOTE_MAX, "Note");
   await dbx.transaction(async (tx) => {
     await tx
       .update(V)
-      .set({ internalNote: note.trim().slice(0, 2000) || null })
+      .set({ internalNote: text || null })
       .where(eq(V.id, id));
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
