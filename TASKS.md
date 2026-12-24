@@ -17,7 +17,7 @@
 - [x] Audit 360°, chantier 06 Sécurité, tour 12 (v0.1203) : une liste modifiée ne revient plus à l'ancien choix après l'enregistrement.
 - [x] Audit 360°, chantier 06 Sécurité, tour 10 (v0.1175) : devis validé abandonné avec un motif, auteurs des devis écartés prévenus, facture attendue rappelée.
 - [x] Audit 360°, chantier 06 Sécurité, tour 11 (v0.1180) : signalement de panne corrigé, page ancienne sans effet sur une panne réparée, saisie gardée après un refus.
-- [x] Audit 360°, chantier 06 Sécurité, tour 10 (v0.1195) : devis validé abandonné avec un motif, auteurs des devis écartés prévenus, facture attendue rappelée.
+- [x] Audit 360°, chantier 06 Sécurité, tour 10 (v0.1205) : devis validé abandonné avec un motif, auteurs des devis écartés prévenus, facture attendue rappelée.
 - [x] Audit 360°, chantier 06 Sécurité, tour 9 (v0.1143) : actions du document unique réunies, brouillon jamais publié rappelé.
 - [x] Audit 360°, chantier 13, tour 11 (v0.1159) : changement de clé complet, messages d'erreur sans texte technique, motif de départ et primes selon les droits (C13-045 à C13-048).
 - [x] Audit 360°, chantier 13, tour 10 (v0.1152) : assistance ALTAIR sans signature, pointage ni notifications à la place du client, conversations IA.LTAIR privées, liens personnels effacés des e-mails envoyés (C13-041 à C13-044).
