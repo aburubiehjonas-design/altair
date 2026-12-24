@@ -384,11 +384,16 @@ describe("Tablettes de l'établissement", () => {
     const signer = await offlineSignerContext(withLea, withLea.ctx, tom);
     expect(signer.userId).toBe(byTom);
     expect(signer.permissions).toEqual(withLea.ctx.permissions);
-    // Parti depuis, ou d'un autre établissement : l'appareil signe, jamais un collègue (C01-156).
-    expect((await offlineSignerContext(withLea, withLea.ctx, lyon)).userId).toBe(t.ctx.userId);
-    // Identifiant abîmé ou compte sans tablette : la session actuelle signe.
-    for (const id of ["abîmé", null, undefined])
-      expect((await offlineSignerContext(withLea, withLea.ctx, id)).userId).toBe(withLea.ctx.userId);
+    // Salarié d'un autre établissement, identifiant abîmé, personne : la tablette signe, jamais Léa (tour 28).
+    for (const id of [lyon, "abîmé", null])
+      expect((await offlineSignerContext(withLea, withLea.ctx, id)).userId).toBe(t.ctx.userId);
+    // Saisie d'avant le tour 12 (prénom pas noté) ou compte sans tablette : la session actuelle signe.
+    expect((await offlineSignerContext(withLea, withLea.ctx, undefined)).userId).toBe(withLea.ctx.userId);
+    // Tom a quitté l'équipe avant le retour du réseau : son relevé reste signé Tom, mais il ne peut plus être choisi.
+    await db.update(schema.employees).set({ archivedAt: new Date() }).where(eq(schema.employees.id, tom));
+    expect((await offlineSignerContext(withLea, withLea.ctx, tom)).userId).toBe(byTom);
+    await expect(chooseHaccpPerson(t, tom, at(22))).rejects.toThrow(TabletError);
+    await db.update(schema.employees).set({ archivedAt: null }).where(eq(schema.employees.id, tom));
     expect(await offlineSignerContext(null, A.ctx, tom)).toBe(A.ctx);
     // « Personne » : plus de nom.
     await chooseHaccpPerson(t, null, at(23));

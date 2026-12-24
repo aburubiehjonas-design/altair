@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore
 import { flushSync } from "react-dom";
 import { notifyStored, readStored, useStored, writeStored } from "@/lib/react/use-stored";
 import { submitRoundAction } from "./actions";
-import { HACCP_WAIT_MS, flushReadings, personOnScreen, protegerStockage } from "./offline-sync";
+import { HACCP_WAIT_MS, flushReadings, personOnScreen, protegerStockage, useRepriseEnvoi } from "./offline-sync";
 import { avecDelai } from "@/lib/web/coupure-reseau";
 import { CORRECTIVE_ACTIONS, correctiveTextProblem } from "@/lib/haccp/corrective-text";
 import {
@@ -332,19 +332,23 @@ function useOfflineQueue(establishmentId: string) {
     }
   };
   const [others, setOthers] = useState<string[]>([]);
-  const flush = useCallback(async () => {
-    if (typeof navigator !== "undefined" && navigator.onLine === false) return;
-    const r = await flushReadings();
-    setOthers(r.others);
-    if (r.refused) setNotice({ tone: "danger", text: `Relevé hors ligne refusé : ${r.refused}` });
-    else if (r.sent)
-      setNotice({
-        tone: "success",
-        text: `${pluriel(r.sent, "relevé saisi hors ligne envoyé", "relevés saisis hors ligne envoyés")}.`,
-      });
-  }, []);
+  const reprise = useRepriseEnvoi();
+  const flush = useCallback(
+    async function envoyer() {
+      if (typeof navigator !== "undefined" && navigator.onLine === false) return;
+      const r = await flushReadings();
+      setOthers(r.others);
+      reprise(r.coupe, r.sent, () => void envoyer());
+      if (r.refused) setNotice({ tone: "danger", text: `Relevé hors ligne refusé : ${r.refused}` });
+      else if (r.sent)
+        setNotice({
+          tone: "success",
+          text: `${pluriel(r.sent, "relevé saisi hors ligne envoyé", "relevés saisis hors ligne envoyés")}.`,
+        });
+    },
+    [reprise],
+  );
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- envoi des relevés gardés hors ligne dès l'ouverture (système externe : réseau)
     void flush();
     const on = () => void flush();
     window.addEventListener("online", on);

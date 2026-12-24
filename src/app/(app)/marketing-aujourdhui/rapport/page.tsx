@@ -8,6 +8,7 @@ import { todayParis } from "@/lib/web/scope";
 import { MONTH_RE, monthTitle, previousMonth, reportLines } from "@/lib/marketing/monthly-report";
 import { marketingMonthlyReport, monthlyReportSetting } from "@/lib/services/marketing/monthly-report";
 import { ActionForm } from "@/components/ui/action-form";
+import { EstablishmentPicker } from "@/components/ui/establishment-picker";
 import { PrintButton } from "@/components/ui/print-button";
 import { Card, CardTitle, EmptyState, PageHeader } from "@/components/ui/primitives";
 import { loadScope } from "../../scope-data";
@@ -61,7 +62,17 @@ export default async function MonthlyReportPage({
         eyebrow={`Marketing · ${est.name}`}
         title={`Rapport ${deMois(monthTitle(month))}`}
         description={month === current ? "Mois en cours : les chiffres ne sont pas définitifs." : undefined}
-        actions={<PrintButton />}
+        actions={
+          <>
+            <EstablishmentPicker
+              action="/marketing-aujourdhui/rapport"
+              establishments={scope.establishments}
+              selected={est.id}
+              keep={{ mois: month }}
+            />
+            <PrintButton />
+          </>
+        }
       />
       <nav className="mb-4 flex flex-wrap gap-2 print:hidden" aria-label="Choisir le mois">
         <Link href={nav(previousMonth(month))} className={link}>

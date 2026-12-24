@@ -8,11 +8,14 @@ export function EstablishmentPicker({
   action,
   establishments,
   selected,
+  keep,
 }: {
   action: string;
   establishments: { id: string; name: string }[];
   selected: string;
+  /** Réglages de la page à garder en changeant d'établissement (ex. le mois affiché). */
+  keep?: Record<string, string>;
 }) {
   if (establishments.length < 2) return null;
-  return <EstablishmentSelect action={action} establishments={establishments} selected={selected} />;
+  return <EstablishmentSelect action={action} establishments={establishments} selected={selected} keep={keep} />;
 }

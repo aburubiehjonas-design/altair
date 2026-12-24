@@ -12,6 +12,7 @@ import { ArrowDownRight, ArrowUpRight, ChevronRight, Minus } from "lucide-react"
 import { cn } from "@/components/ui/cn";
 import { fmtMinutes } from "@/lib/team/clock";
 import { plainFigure } from "@/lib/help/figure-terms";
+import { pourquoiManque } from "@/lib/help/manques";
 import { pluriel } from "@/lib/format/pluriel";
 
 const STATUS_TONE: Record<DataStatus, "success" | "info" | "warning" | "accent" | "neutral" | "danger"> = {
@@ -140,6 +141,8 @@ export function FigureCard({
 }) {
   const negative = figure.value?.startsWith("-");
   const plain = plainFigure(figure.label);
+  // Chiffre absent : la raison se lit d'abord, avant le détail du calcul (tour 22 de l'aide).
+  const reason = figure.value === null ? pourquoiManque(figure) : null;
   return (
     <article
       className={cn(
@@ -173,6 +176,7 @@ export function FigureCard({
           figure.value === null ? "" : negative ? "text-danger" : "text-fg",
         )}
         data-value
+        data-manque={reason ?? undefined}
       >
         {figure.value === null ? "Donnée manquante" : formatFigure(figure)}
         {share && share.value !== null && (
@@ -215,8 +219,9 @@ export function FigureCard({
         <details className="group @container border-t border-border pt-2.5 text-xs text-muted">
           <summary className="inline-flex select-none items-center gap-1 rounded font-medium text-accent hover:underline">
             <ChevronRight className="h-3.5 w-3.5 transition-transform group-open:rotate-90" aria-hidden />
-            D&apos;où vient ce chiffre ?
+            {reason ? "Pourquoi ce chiffre manque ?" : "D'où vient ce chiffre ?"}
           </summary>
+          {reason && <p className="mt-2 text-sm font-medium leading-snug text-fg">{reason}</p>}
           {/* La phrase simple d'abord, sur toute la largeur : c'est elle que cherche un débutant (tour 16 de l'aide). */}
           {plain && (
             <p className="mt-2 text-sm leading-snug text-fg" data-figure-plain>
@@ -289,7 +294,12 @@ export function FigureInline({
   if (figure.value === null)
     return (
       // Tour 18 (v0.887) : interligne serré, sinon « Donnée manquante » sur 2 lignes prend l'interligne d'un grand chiffre.
-      <span className="inline-block text-xs leading-tight text-muted" title={title} data-figure={figure.key}>
+      <span
+        className="inline-block text-xs leading-tight text-muted"
+        title={title}
+        data-figure={figure.key}
+        data-manque={pourquoiManque(figure)}
+      >
         Donnée manquante
       </span>
     );

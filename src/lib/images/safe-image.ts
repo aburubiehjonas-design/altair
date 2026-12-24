@@ -122,8 +122,38 @@ export function safePngForPdf(b: Uint8Array): boolean {
   );
 }
 
-/** `doc.embedPng(bytes)` seulement pour un PNG sûr ; sinon UnsafeImageError (rien n'est décodé). */
+const DRAWN_CHUNKS = new Set(["IHDR", "PLTE", "tRNS", "IDAT"]);
+
+/**
+ * PNG réduit à ce qui se dessine, si son image se déplie jusqu'au bout ; null s'il est coupé ou abîmé. Le décodeur de
+ * pdf-lib tourne sans fin sur un PNG incomplet (envoi interrompu) : le serveur entier ne répondait plus.
+ */
+export async function completePng(b: Uint8Array): Promise<Uint8Array | null> {
+  const head = readImageHeader(b);
+  if (head?.mime !== "image/png") return null;
+  const view = new DataView(b.buffer, b.byteOffset, b.byteLength);
+  const parts: Uint8Array[] = [b.subarray(0, 8)];
+  const packed: Uint8Array[] = [];
+  for (let at = 8; ;) {
+    if (at + 12 > b.length) return null;
+    const end = at + 12 + view.getUint32(at);
+    if (end > b.length) return null;
+    const type = String.fromCharCode(...b.subarray(at + 4, at + 8));
+    if (DRAWN_CHUNKS.has(type) || type === "IEND") parts.push(b.subarray(at, end));
+    if (type === "IDAT") packed.push(b.subarray(at + 8, end - 4));
+    if (type === "IEND") break;
+    at = end;
+  }
+  const [{ inflate }, { promisify }] = await Promise.all([import("node:zlib"), import("node:util")]);
+  // Au plus 8 octets par point ; le double laisse la place aux images entrelacées.
+  const maxOutputLength = (head.width * 8 + 1) * head.height * 2 + 1024;
+  const whole = await promisify(inflate)(Buffer.concat(packed), { maxOutputLength }).catch(() => null);
+  return whole ? Buffer.concat(parts) : null;
+}
+
+/** `doc.embedPng(bytes)` seulement pour un PNG sûr et complet ; sinon UnsafeImageError (rien n'est décodé). */
 export async function embedPngSafe(doc: PDFDocument, b: Uint8Array): Promise<PDFImage> {
-  if (!safePngForPdf(b)) throw new UnsafeImageError();
-  return doc.embedPng(b);
+  const png = safePngForPdf(b) ? await completePng(b) : null;
+  if (!png) throw new UnsafeImageError();
+  return doc.embedPng(png);
 }
