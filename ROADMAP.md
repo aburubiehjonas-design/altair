@@ -15,6 +15,9 @@
 **24/12/2026 (v0.1032)** : appli Planning (Mon espace) : planning d'un salarié prêté à un autre restaurant, sans jour annoncé libre à tort.
 **24/12/2026 (v0.1034)** : Pannes et entretien (audit 360°, chantier 06, tour 5) : l'accueil et la cloche rappellent les pannes bloquantes, les devis à valider et les entretiens en retard.
 **24/12/2026 (v0.1042)** : Aide, audit 360°, lot 5 : 18 guides de plus (153 au total), recherche réglée sur 248 questions tapées vite.
+**24/12/2026 (v0.1051)** : notifications : chacun ne règle que les sujets qui le concernent, et les pannes peuvent se couper.
+**24/12/2026 (v0.1050)** : notifications : un seul résumé au matin au lieu de plusieurs sonneries, liens ouverts sur le bon restaurant.
+**24/12/2026 (v0.1049)** : notifications : chaque alerte dit de quel restaurant il s'agit, et deux alertes différentes ne se cachent plus.
 **24/12/2026 (v0.1011)** : Achats (audit 360°, tours 4 et 5) : dates impossibles refusées (inventaire, facture, réception), gros imports d'inventaire sans ralentir le site, franco en litres gardé ; commandes oubliées, reste à livrer et prix à venir justes.
 **24/12/2026 (v0.1014)** : Google : fiche changée ou compte déconnecté pendant une lecture, avis réécrit par le client, alerte si l'accès s'arrête, anciens avis deux fois plus vite.
 **24/12/2026 (v0.1016)** : Registre de sécurité (audit 360°, chantier 06, tour 4) : le rapport de chaque année y entre tout seul, un défaut reste signalé jusqu'au contrôle conforme.

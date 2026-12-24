@@ -597,6 +597,7 @@ async function notifyApproval(
     kind,
     title,
     body: detail,
+    establishmentId: o.establishmentId,
     href: `/achats/commandes/${o.id}`,
   });
 }
