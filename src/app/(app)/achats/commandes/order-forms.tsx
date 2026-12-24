@@ -25,6 +25,7 @@ import { Stepper } from "@/components/ui/stepper";
 import { D, Money, deliveryFee, formatEUR, formatUnitPrice, type DeliveryFeeRule } from "@/lib/finance";
 import { frNum, isNum, normNum } from "@/lib/ui/quantity-input";
 import { useKeptSubmit } from "@/components/ui/kept-submit";
+import { OpenedSince } from "@/components/ui/opened-since";
 import { useEnvoiGarde } from "@/lib/react/use-envoi-garde";
 import { useStored, writeStored } from "@/lib/react/use-stored";
 import { PhotoButtons } from "@/components/purchasing/photo-buttons";
@@ -39,9 +40,14 @@ import { ReceptionMoment } from "./reception-moment";
 import { MinimumBar } from "@/components/purchasing/minimum-bar";
 
 const idle: OrderState = { status: "idle", message: null };
-const Result = ({ s }: { s: OrderState }) => (
+/** `className` : marge quand le message est posé dans la barre collée en bas (invisible sinon, sous toute la liste). */
+const Result = ({ s, className }: { s: OrderState; className?: string }) => (
   <div aria-live="polite">
-    {s.message && <Alert tone={s.status === "success" ? "success" : "danger"} title={s.message} />}
+    {s.message && (
+      <div className={className}>
+        <Alert tone={s.status === "success" ? "success" : "danger"} title={s.message} />
+      </div>
+    )}
   </div>
 );
 const norm = normNum;
@@ -391,6 +397,7 @@ export function OrderEditor({
       )}
       <input type="hidden" name="id" value={orderId} />
       <input type="hidden" name="payload" value={payload} />
+      <OpenedSince />
       <div className="grid gap-4 sm:grid-cols-[12rem_1fr]">
         <div>
           <Label htmlFor="e-date" required>
@@ -598,6 +605,8 @@ export function OrderEditor({
       )}
       {/* Écran bas (petit téléphone, paysage) : la barre prenait la moitié de l'écran et cachait les produits ; elle suit la page. */}
       <div className="sticky bottom-[var(--tabbar-h)] [@media(max-height:640px)]:static z-10 -mx-4 border-t border-border bg-surface/95 px-4 py-3 sm:-mx-6 sm:px-6 backdrop-blur">
+        <Result s={s} className="mb-3" />
+        {invalid && <p className="mb-2 text-xs text-danger">Une quantité ou un prix est invalide (ex. 2,5).</p>}
         {progress && franco && <MinimumBar progress={progress} min={franco.min} unit={franco.unit} className="mb-3" />}
         <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
           <dl
@@ -668,8 +677,6 @@ export function OrderEditor({
           </div>
         </div>
       </div>
-      {invalid && <p className="text-xs text-danger">Une quantité ou un prix est invalide (ex. 2,5).</p>}
-      <Result s={s} />
     </form>
   );
 }
@@ -1194,30 +1201,32 @@ export function ReceptionForm({
         </div>
       )}
       {/* Écran bas (petit téléphone, paysage) : la barre prenait la moitié de l'écran et cachait les produits ; elle suit la page. */}
-      <div className="sticky bottom-[var(--tabbar-h)] [@media(max-height:640px)]:static z-10 -mx-4 flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-t border-border bg-surface/95 px-4 py-3 sm:-mx-6 sm:px-6 backdrop-blur">
-        <p className="text-sm">
-          Livré : <span className="num font-semibold">{formatEUR(total)}</span> HT{" "}
-          <span className="text-muted">· commandé {formatEUR(ordered)}</span>
-          {!total.equals(ordered) && (
-            <Badge tone="warning" className="ml-2">
-              écart {formatEUR(total.sub(ordered))}
-            </Badge>
-          )}
-        </p>
-        <Button type="submit" disabled={p} className="w-full sm:w-auto" data-reception-submit>
-          {p
-            ? "Enregistrement…"
-            : anyGap || visual === "ko" || lines.some((l) => tooWarm(l))
-              ? "Valider la réception"
-              : "Tout est conforme"}
-        </Button>
+      <div className="sticky bottom-[var(--tabbar-h)] [@media(max-height:640px)]:static z-10 -mx-4 border-t border-border bg-surface/95 px-4 py-3 sm:-mx-6 sm:px-6 backdrop-blur">
+        <Result s={s} className="mb-3" />
+        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+          <p className="text-sm">
+            Livré : <span className="num font-semibold">{formatEUR(total)}</span> HT{" "}
+            <span className="text-muted">· commandé {formatEUR(ordered)}</span>
+            {!total.equals(ordered) && (
+              <Badge tone="warning" className="ml-2">
+                écart {formatEUR(total.sub(ordered))}
+              </Badge>
+            )}
+          </p>
+          <Button type="submit" disabled={p} className="w-full sm:w-auto" data-reception-submit>
+            {p
+              ? "Enregistrement…"
+              : anyGap || visual === "ko" || lines.some((l) => tooWarm(l))
+                ? "Valider la réception"
+                : "Tout est conforme"}
+          </Button>
+        </div>
       </div>
       <p className="text-xs text-muted">
         Mettez 0 pour un produit non livré (ou la quantité réellement reçue pour une livraison partielle). La réception
         entre dans le stock et fige la commande. Date limite et n° de lot sont facultatifs : renseignés, ils alimentent
         l&apos;alerte de péremption (Inventaire › Dates limites).
       </p>
-      <Result s={s} />
     </form>
   );
 }

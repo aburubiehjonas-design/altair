@@ -15,6 +15,7 @@ import {
 } from "@/lib/services/purchasing/order-templates";
 import type { FormState } from "@/components/ui/action-form";
 import { asForm } from "@/lib/web/action-args";
+import { changedByOther } from "@/lib/services/core/edit-conflict";
 
 function toError(e: unknown): FormState {
   if (e instanceof ZodError)
@@ -32,6 +33,17 @@ export async function saveTemplateAction(_p: FormState, f: FormData): Promise<Fo
     const id = String(f.get("id") ?? "") || null;
     let saved: string;
     try {
+      const other = await changedByOther(
+        s.ctx,
+        {
+          entityType: "order_template",
+          entityId: id ?? "",
+          action: "order_template.update",
+          label: "cette commande récurrente",
+        },
+        f,
+      );
+      if (other) return { status: "error", message: other };
       saved = (await saveOrderTemplate(s.ctx, id, JSON.parse(String(f.get("payload") ?? "{}")) as OrderTemplateInput))
         .id;
     } catch (e) {
