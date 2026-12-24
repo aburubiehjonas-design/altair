@@ -110,6 +110,32 @@ export function addMonths(iso: string, months: number): string {
   return target.toISOString().slice(0, 10);
 }
 
+/**
+ * Prochain entretien d'un équipement : la date la plus proche parmi celles laissées par le dernier passage de chaque type.
+ * Un contrôle noté pour 2028 ne cache donc pas un entretien prévu dans deux mois. Une date déjà honorée ne compte plus :
+ * un entretien ou un contrôle a été fait ce jour-là ou après. Sans date notée par un entretien ou un contrôle, la
+ * périodicité de la fiche s'applique depuis le dernier d'entre eux (une réparation ne remplace pas un entretien), sinon
+ * depuis la mise en service.
+ */
+export function nextServiceOn(
+  /** Interventions non annulées, la plus récente d'abord. */
+  done: readonly { kind: string; performedOn: string; nextDueOn: string | null }[],
+  sheet: { serviceEveryMonths: number | null; installedOn: string | null },
+): string | null {
+  const lastService = done.find((x) => x.kind !== "curative")?.performedOn ?? null;
+  const dates: string[] = [];
+  let planned = false;
+  for (const { code } of INTERVENTION_KINDS) {
+    const due = done.find((x) => x.kind === code)?.nextDueOn;
+    if (!due || (lastService && lastService >= due)) continue;
+    dates.push(due);
+    if (code !== "curative") planned = true;
+  }
+  const base = lastService ?? sheet.installedOn;
+  if (!planned && sheet.serviceEveryMonths && base) dates.push(addMonths(base, sheet.serviceEveryMonths));
+  return dates.sort()[0] ?? null;
+}
+
 /** Seuil : réparations des 12 derniers mois ≥ 50 % du prix d'achat → envisager le remplacement. */
 export const REPLACE_RATIO_PCT = 50;
 

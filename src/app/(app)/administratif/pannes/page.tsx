@@ -143,31 +143,32 @@ export default async function IssuesPage({
           <PhoneFold label={pluriel(equipment.length, "équipement")}>
             <LongList
               rows={planned.map((r) => (
-                <li
-                  key={r.equipment.id}
-                  className="flex items-center justify-between gap-3 py-2.5 text-sm"
-                  data-equipment={r.equipment.name}
-                >
-                  <div className="min-w-0">
-                    <p className="break-words font-medium">{r.equipment.name}</p>
-                    <p className="text-xs text-muted first-letter:uppercase">
-                      {[
-                        r.equipment.location,
-                        r.lastServiceOn ? `dernier passage le ${fr(r.lastServiceOn)}` : "aucun passage noté",
-                        costs && r.cost12Ht && `${formatEUR(Money.of(r.cost12Ht))} HT sur 12 mois`,
-                      ]
-                        .filter(Boolean)
-                        .join(" · ")}
-                    </p>
-                  </div>
-                  {r.nextDue ? (
-                    <Badge tone={r.due === "overdue" ? "danger" : r.due === "soon" ? "warning" : "neutral"}>
-                      {r.due === "overdue" ? "En retard, " : ""}
-                      {fr(r.nextDue)}
-                    </Badge>
-                  ) : (
-                    <span className="shrink-0 text-xs text-muted">Non prévu</span>
-                  )}
+                <li key={r.equipment.id} data-equipment={r.equipment.name}>
+                  <Link
+                    href={`/administratif/pannes/${r.equipment.id}`}
+                    className="flex min-h-14 items-center justify-between gap-3 py-2.5 text-sm hover:text-accent"
+                  >
+                    <span className="min-w-0">
+                      <span className="block break-words font-medium">{r.equipment.name}</span>
+                      <span className="block text-xs text-muted first-letter:uppercase">
+                        {[
+                          r.equipment.location,
+                          r.lastServiceOn ? `dernier passage le ${fr(r.lastServiceOn)}` : "aucun passage noté",
+                          costs && r.cost12Ht && `${formatEUR(Money.of(r.cost12Ht))} HT sur 12 mois`,
+                        ]
+                          .filter(Boolean)
+                          .join(" · ")}
+                      </span>
+                    </span>
+                    {r.nextDue ? (
+                      <Badge tone={r.due === "overdue" ? "danger" : r.due === "soon" ? "warning" : "neutral"}>
+                        {r.due === "overdue" ? "En retard, " : ""}
+                        {fr(r.nextDue)}
+                      </Badge>
+                    ) : (
+                      <span className="shrink-0 text-xs text-muted">Non prévu</span>
+                    )}
+                  </Link>
                 </li>
               ))}
             />
