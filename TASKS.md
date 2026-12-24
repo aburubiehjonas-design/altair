@@ -10,7 +10,7 @@
 - [x] Audit 360°, chantier 03, tour 8 (v0.1072) : saisies commencées gardées sur l'appareil, inventaire à plusieurs, frais en %, dates de livraison.
 - [x] Notifications, tours 7 et 8 (v0.1075) : envoi à une grande équipe dix fois plus rapide, demande déjà traitée qui n'est plus « non lue » chez les autres responsables.
 - [x] Audit 360°, chantier 17, Aide, lot 8 (v0.1085) : guides vérifiés avec 9 rôles, lexique à 52 mots.
-- [x] Audit 360°, chantier 12, tour 7 (v0.1131) : effacements de nuit regroupés, lectures d'une transaction l'une après l'autre, coupures dites dans AltairPDF.
+- [x] Audit 360°, chantier 12, tour 7 (v0.1114) : effacements de nuit regroupés, lectures d'une transaction l'une après l'autre, coupures dites dans AltairPDF.
 - [x] Audit 360°, chantier 12, tour 6 (v0.1090) : échecs des tâches de nuit signalés tout de suite, effacements séparés.
 - [x] Audit 360°, chantier 12, tours 4 et 5, code (v0.1066) : suppression d'un salarié, fusion de clients, produit archivé réimporté, saisie refaite après suppression, tâches automatiques isolées par restaurant, alertes jamais perdues.
 - [x] Audit 360°, chantier 17, Aide, lots 5 à 7 (v0.1042, v0.1043, v0.1069) : 29 guides, recherche dans Mon espace, boutons cités vérifiés sur la page du guide. Reste : essai par de vrais salariés.
