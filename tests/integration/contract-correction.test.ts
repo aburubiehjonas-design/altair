@@ -218,3 +218,28 @@ describe("l'équipe suit le poste du contrat en cours (v0.291)", () => {
     await endContract(A.ctx, av.id, { endDate: "2098-05-31", endReason: "demission" });
   });
 });
+
+describe("DPAE enregistrée pendant la correction (C12-045)", () => {
+  it("la remarque de la DPAE est gardée, et la date changée demande de vérifier la déclaration", async () => {
+    const autre = await createEmployee(A.ctx, {
+      establishmentId: est,
+      team: "Salle",
+      firstName: "Noa",
+      birthName: "Fictif",
+      contract: { ...base, startDate: "2027-04-02" },
+    });
+    const [c] = await contractsOf(autre.id);
+    let correction: Promise<unknown> | null = null;
+    await db.transaction(async (tx) => {
+      await tx
+        .update(C)
+        .set({ dpaeStatus: "enregistree", dpaeDeclaredOn: "2027-03-20", dpaeNote: "Accusé reçu" })
+        .where(eq(C.id, c!.id));
+      correction = correctContract(A.ctx, c!.id, { ...base, startDate: "2027-04-01", reason: "mauvaise date" });
+      await new Promise((r) => setTimeout(r, 300));
+    });
+    await correction;
+    const [apres] = await contractsOf(autre.id);
+    expect(apres!.dpaeNote).toMatch(/vérifiez la déclaration auprès de l'URSSAF.*Accusé reçu/);
+  });
+});

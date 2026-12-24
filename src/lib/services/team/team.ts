@@ -927,25 +927,31 @@ export async function correctContract(
     [emp.establishmentId],
     (m) => new TeamError(m),
   );
-  // DPAE déjà enregistrée pour une autre date d'embauche : la remarque du bloc DPAE le dit, jusqu'à la prochaine saisie (C02-080).
-  const frDay = (d: string) => d.split("-").reverse().join("/");
-  const dpaeNote =
-    c.dpaeStatus === "enregistree" && data.startDate !== c.startDate
-      ? `Date d'embauche corrigée après la DPAE (du ${frDay(c.startDate)} au ${frDay(data.startDate)}) : vérifiez la déclaration auprès de l'URSSAF.${c.dpaeNote ? ` ${c.dpaeNote}` : ""}`.slice(
-          0,
-          300,
-        )
-      : c.dpaeNote;
   return dbx
     .transaction(async (tx) => {
+      // Contrat relu et tenu ici : la DPAE a pu être enregistrée depuis l'ouverture (C12-045).
+      const [live] = await tx
+        .select({ dpaeStatus: C.dpaeStatus, dpaeNote: C.dpaeNote })
+        .from(C)
+        .where(eq(C.id, c.id))
+        .for("no key update");
+      if (!live) throw new TeamError("Contrat introuvable.", { code: "introuvable" });
+      // DPAE déjà enregistrée pour une autre date d'embauche : la remarque du bloc DPAE le dit, jusqu'à la prochaine saisie (C02-080).
+      const frDay = (d: string) => d.split("-").reverse().join("/");
+      const dpaeNote =
+        live.dpaeStatus === "enregistree" && data.startDate !== c.startDate
+          ? `Date d'embauche corrigée après la DPAE (du ${frDay(c.startDate)} au ${frDay(data.startDate)}) : vérifiez la déclaration auprès de l'URSSAF.${live.dpaeNote ? ` ${live.dpaeNote}` : ""}`.slice(
+              0,
+              300,
+            )
+          : live.dpaeNote;
       const [row] = await tx
         .update(C)
         .set({
           ...data,
           endDate,
           endReason: next ? c.endReason : endDate ? c.endReason : null,
-          // Seulement si elle change : un retour de l'URSSAF arrivé entre-temps garde sa remarque.
-          ...(dpaeNote === c.dpaeNote ? {} : { dpaeNote }),
+          dpaeNote,
           updatedAt: new Date(),
         })
         .where(eq(C.id, c.id))
