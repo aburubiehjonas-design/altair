@@ -308,6 +308,9 @@ export function KeepInput({
       oublier();
       // Téléphone lent : la personne écrit déjà dans le formulaire, son nouveau texte passe avant l'ancien.
       if (touche.current?.form === form) return true;
+      // Formulaire dans une fenêtre fermée par le rechargement : elle se rouvre, sinon personne ne voit la saisie revenue.
+      const fenetre = form.closest("dialog");
+      if (fenetre && !fenetre.open) fenetre.showModal();
       remettreSaisie(form, sansDatesDeLaVeille(s, Date.now()));
       showToast("Votre saisie est retrouvée. Vérifiez-la, puis enregistrez.");
       return true;
