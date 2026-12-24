@@ -271,7 +271,7 @@ export default async function GoogleFichePage({
                     <span className="mr-1 inline-block h-2.5 w-2.5 rounded-sm bg-accent/45 align-middle" />
                     Recherche Google
                   </span>
-                  <span>Mois en cours : jusqu&apos;au {frDate(f.perfEnd!)}.</span>
+                  <span>Dernier mois : jusqu&apos;au {frDate(f.perfEnd!)}.</span>
                 </p>
               </>
             )}
@@ -281,15 +281,14 @@ export default async function GoogleFichePage({
               hint={
                 f.keywordsMonth
                   ? `Recherches de ${mLong(f.keywordsMonth)} qui ont affiché votre fiche. Google masque le chiffre exact sous un seuil (« moins de … »).`
-                  : "Recherches du mois dernier qui ont affiché votre fiche."
+                  : "Recherches qui ont affiché votre fiche."
               }
             >
               Ce que les gens tapent
             </CardTitle>
             {!f.keywords.length ? (
               <p className="text-sm text-muted">
-                Donnée manquante :{" "}
-                {f.insights ? "Google n'a pas renvoyé de recherches pour le mois dernier." : f.missingReason}
+                Donnée manquante : {f.insights ? "Google n'a pas renvoyé de recherches." : f.missingReason}
               </p>
             ) : (
               <ul className="space-y-2">

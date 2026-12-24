@@ -30,6 +30,11 @@ describe("liens « Réserver une table » de la fiche Google", () => {
     const m = (o: Partial<Record<string, unknown>>) => mapBookingLink(link(o))!;
     expect(planBookingLink([m({ isPreferred: true })], ours, null).kind).toBe("ok");
     expect(planBookingLink([m({ isPreferred: false })], ours, null).kind).toBe("update");
+    // Lien ALTAIR désactivé : le bouton n'est pas affiché, il faut le remettre, pas répondre « déjà posé ».
+    expect(planBookingLink([m({ isPreferred: true, isDisabled: true })], ours, null).kind).toBe("update");
+    expect(planBookingLink([m({ isPreferred: true, isDisabled: true, isEditable: false })], ours, null).kind).toBe(
+      "ok",
+    );
     expect(planBookingLink([m({ uri: "https://old.example/r" })], ours, "locations/42/placeActionLinks/7").kind).toBe(
       "update",
     );
@@ -72,7 +77,7 @@ describe("liens « Réserver une table » de la fiche Google", () => {
     });
     expect(calls[2]).toMatchObject({
       m: "PATCH",
-      url: "https://mybusinessplaceactions.googleapis.com/v1/locations/42/placeActionLinks/7?updateMask=uri,isPreferred",
+      url: "https://mybusinessplaceactions.googleapis.com/v1/locations/42/placeActionLinks/7?updateMask=uri,isPreferred,isDisabled",
     });
   });
   it("explique l'API non activée", async () => {

@@ -12,7 +12,7 @@ import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import { countFigure, missingFigure, percentFigure, type FigureOpts } from "@/lib/reports/closing";
 import type { Figure } from "@/lib/finance";
-import { addMonths, type GoogleInsights, type PerfTotals } from "@/lib/google/insights";
+import { addMonths, insightsEnd, type GoogleInsights, type PerfTotals } from "@/lib/google/insights";
 import {
   addDaysIso,
   ficheCompleteness,
@@ -31,7 +31,6 @@ import {
   orgConnection,
   type GoogleEstConfig,
 } from "@/lib/services/marketing/google-connection";
-import { todayParis } from "@/lib/web/scope";
 import { requireEstablishment } from "@/lib/services/core/scope";
 
 const V = schema.reviews;
@@ -87,8 +86,8 @@ export async function getGoogleFiche(ctx: AccessContext, establishmentId: string
   const insights: GoogleInsights | null = location ? (cfg.insights ?? null) : null;
 
   // Performance (28 jours glissants, fin = veille) ; absent = « Donnée manquante ».
-  // Les chiffres s'arrêtent la veille de leur relevé, pas d'aujourd'hui : un relevé ancien n'est jamais daté d'hier.
-  const end = addDaysIso(insights ? todayParis(new Date(insights.fetchedAt)) : today, -1);
+  // Les chiffres s'arrêtent au dernier jour compté par Google : un relevé ancien n'est jamais daté d'hier.
+  const end = insights ? insightsEnd(insights) : addDaysIso(today, -1);
   const perfPeriod = insights ? { from: addDaysIso(end, -27), to: end } : { from: addDaysIso(today, -28), to: end };
   const reason = !connected
     ? "Compte Google non relié (Connexion Google)."

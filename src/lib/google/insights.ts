@@ -78,7 +78,9 @@ export interface FicheInfo {
 }
 export interface GoogleInsights {
   fetchedAt: string;
-  /** Jour par jour sur 28 jours glissants (fin = veille) et les 28 jours d'avant, pour l'évolution. */
+  /** Dernier jour que Google avait déjà compté (2 à 3 jours de retard) ; absent des relevés d'avant la v0.1023. */
+  through?: string;
+  /** Jour par jour sur 28 jours glissants (fin = `through`) et les 28 jours d'avant, pour l'évolution. */
   last28: PerfTotals;
   prev28: PerfTotals;
   months: MonthPerf[];
@@ -213,7 +215,7 @@ export async function fetchSearchKeywords(
         below: v.threshold !== undefined ? num(v.threshold) : null,
       };
     })
-    .filter((k) => k.keyword)
+    .filter((k) => k.keyword && (k.count !== null || k.below !== null))
     .sort((p, q2) => (q2.count ?? q2.below ?? 0) - (p.count ?? p.below ?? 0))
     .slice(0, limit);
 }
@@ -287,9 +289,10 @@ export async function fetchFicheInfo(
 
 /**
  * Instantané complet pour l'onglet Ma fiche : 28 derniers jours (et les 28 d'avant), 6 derniers mois complets + mois en
- * cours, recherches du dernier mois complet, infos de la fiche. `today` : jour de Paris (les données de Google ont 2 à 3
- * jours de retard ; la période se termine la veille).
+ * cours, recherches du dernier mois publié, infos de la fiche. `today` : jour de Paris. Les données de Google ont 2 à 3 jours
+ * de retard : la période se termine au dernier jour compté, sinon ces jours vides feraient croire à une baisse.
  */
+const MAX_LAG_DAYS = 7;
 export async function fetchInsights(
   token: string,
   locationName: string,
@@ -300,12 +303,15 @@ export async function fetchInsights(
 ): Promise<GoogleInsights> {
   const end = addDays(today, -1);
   const first = `${addMonths(today.slice(0, 7), -6)}-01`;
-  const start = [first, addDays(end, -55)].sort()[0]!;
+  const start = [first, addDays(end, -55 - MAX_LAG_DAYS)].sort()[0]!;
   const daily = await fetchDailyMetrics(token, locationName, start, end, f);
   const last28 = emptyTotals(),
     prev28 = emptyTotals();
-  const l28 = addDays(end, -27),
-    p28 = addDays(end, -55);
+  // Google ne distingue pas « zéro » et « pas encore compté » : après une semaine sans rien, ce sont de vrais zéros.
+  const lastSeen = daily.reduce((m, d) => (d.value > 0 && d.date > m && d.date <= end ? d.date : m), "");
+  const through = lastSeen >= addDays(end, -MAX_LAG_DAYS) ? lastSeen : end;
+  const l28 = addDays(through, -27),
+    p28 = addDays(through, -55);
   const byMonth = new Map<string, MonthPerf>();
   for (const d of daily) {
     if (d.date >= l28) addMetric(last28, d.metric, d.value);
@@ -321,21 +327,25 @@ export async function fetchInsights(
     }
   }
   const months: MonthPerf[] = [];
-  for (let m = first.slice(0, 7); m <= today.slice(0, 7); m = addMonths(m, 1))
+  for (let m = first.slice(0, 7); m <= through.slice(0, 7); m = addMonths(m, 1))
     months.push(byMonth.get(m) ?? { month: m, ...emptyTotals() });
   const kwMonth = addMonths(today.slice(0, 7), -1);
   const keywordHistory = await keywordHistoryFor(token, locationName, kwMonth, prev, f);
-  const latest = keywordHistory.find((m) => m.month === kwMonth);
+  // Les premiers jours du mois, Google n'a pas encore publié le mois fini : le mois d'avant reste affiché, avec son nom.
+  const latest = keywordHistory.filter((m) => m.keywords.length).at(-1);
   const keywords = (latest?.keywords ?? []).slice(0, 10);
-  const info = await fetchFicheInfo(token, locationName, f).catch(logged("insights", null));
-  if (info) info.links = await fetchProfileLinks(token, locationName, f).catch(logged("insights", []));
+  const read = await fetchFicheInfo(token, locationName, f).catch(logged("insights", null));
+  // Une coupure passagère n'efface pas la fiche déjà lue (horaires de la page publique, coordonnées).
+  const info = read ?? prev?.info ?? null;
+  if (read) read.links = await fetchProfileLinks(token, locationName, f).catch(logged("insights", []));
   return {
     fetchedAt: now.toISOString(),
+    through,
     last28,
     prev28,
     months,
     keywords,
-    keywordsMonth: keywords.length ? kwMonth : null,
+    keywordsMonth: latest?.month ?? null,
     keywordHistory,
     info,
   };
@@ -399,6 +409,11 @@ export async function fetchProfileLinks(
     .filter((u): u is string => !!u);
   return [...new Set(uris)].slice(0, 50);
 }
+
+/** Dernier jour compté dans les chiffres d'un relevé (à défaut, la veille du relevé). */
+export const insightsEnd = (i: Pick<GoogleInsights, "through" | "fetchedAt">) =>
+  i.through ??
+  addDays(new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(new Date(i.fetchedAt)), -1);
 
 export function addMonths(month: string, n: number): string {
   const [y, m] = month.split("-").map(Number);
