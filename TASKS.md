@@ -174,6 +174,7 @@
 - [x] Audit 360°, chantier 16, notifications, tour 24 (v0.1296) : document renvoyé à signer dit sur le téléphone, demande expirée éteinte.
 - [x] Audit 360°, chantier 16, notifications, tour 25 (v0.1301) : demandes des salariés calmes pendant un congé, un seul rappel de pointage pour un responsable en retard.
 - [x] Audit 360°, chantier 16, notifications, tour 26 (v0.1314) : une alerte déjà lue ne sonne plus après coup, même quand son envoi a pris du retard.
+- [x] Audit 360°, chantier 16, notifications, tour 27 (v0.1317) : horaires corrigés sur des jours passés dits dans la cloche, sans sonnerie.
 - [x] Notifications, lot 2 (v0.935) : un téléphone rattaché à toutes les sociétés de la personne, alerte ouverte dans la bonne société (migration 0311, K-901).
 - [x] IA.LTAIR, assistant de direction (v0.913, chantier 15 de l'audit 360°) : questions, comptes rendus, points anormaux, pistes de rentabilité, historique privé ; ciel 3D allégé.
 - [ ] IA.LTAIR : enrichir les tournures comprises avec les questions réelles (K-915).

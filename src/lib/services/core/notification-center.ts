@@ -488,7 +488,7 @@ export async function dispatchNotification(
             userId: p.id,
             channel,
             status: "desactive",
-            error: "Absence : gardée dans la cloche.",
+            error: n.bellOnly?.includes(p.id) ? "Gardée dans la cloche." : "Absence : gardée dans la cloche.",
           });
       continue;
     }
