@@ -18,6 +18,7 @@ import {
   decideQuote,
   detachInvoice,
   releaseQuote,
+  withdrawQuote,
 } from "@/lib/services/compliance/maintenance-repairs";
 import { Money, formatEUR } from "@/lib/finance";
 import type { FormState } from "@/components/ui/action-form";
@@ -102,6 +103,8 @@ export async function setIssueStatusAction(_p: FormState, f: FormData): Promise<
       status: str(f, "status"),
       resolution: str(f, "resolution"),
     });
+    if ("kept" in r && r.kept)
+      return `Cette panne était déjà marquée réparée. Le premier texte est gardé : ${r.kept.slice(0, 200)}`;
     return r.status === "resolu"
       ? "Panne marquée réparée."
       : r.status === "en_cours"
@@ -186,6 +189,13 @@ export async function releaseQuoteAction(_p: FormState, f: FormData): Promise<Fo
     return reopened
       ? `Devis abandonné. ${reopened > 1 ? `Les ${reopened} autres devis sont` : "L'autre devis est"} de nouveau à valider.`
       : "Devis abandonné.";
+  });
+}
+export async function withdrawQuoteAction(_p: FormState, f: FormData): Promise<FormState> {
+  f = asForm(f);
+  return run("maintenance.manage", async (ctx) => {
+    await withdrawQuote(ctx, { id: str(f, "id"), reason: str(f, "reason") });
+    return "Devis retiré. Vous pouvez en ajouter un autre.";
   });
 }
 export async function attachInvoiceAction(_p: FormState, f: FormData): Promise<FormState> {

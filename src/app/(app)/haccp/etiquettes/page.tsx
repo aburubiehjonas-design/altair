@@ -4,6 +4,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Settings2 } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
+import { sansFicheTechnique } from "@/lib/haccp/hors-pack";
+import { viewOf } from "@/lib/modules/packs";
 import { hasPermission } from "@/lib/auth/permissions";
 import { labelChoices, labelPreparers, listKitchenLabels } from "@/lib/services/haccp/kitchen-labels";
 import { getHaccpDaySettings } from "@/lib/services/haccp/haccp-now";
@@ -25,7 +27,7 @@ import { pageDemandee } from "@/lib/format/pagination";
 import { loadScope } from "../../scope-data";
 import { CancelForm } from "../cancel-form";
 import { EstablishmentPicker } from "@/components/ui/establishment-picker";
-import { fmtDateTime } from "@/lib/format/date-heure";
+import { fmtLabelTime } from "@/lib/format/date-heure";
 import { LabelForm } from "./label-form";
 import { ReprintButton } from "./reprint-button";
 import { cancelLabelAction } from "./actions";
@@ -116,6 +118,7 @@ export default async function LabelsPage({
                 recipes={choices.recipes}
                 items={choices.items}
                 canManage={canManage}
+                sansFiche={sansFicheTechnique(viewOf(s.org!), !!s.tablet)}
                 today={today}
                 preparers={preparers}
                 me={s.tablet ? null : s.user.displayName}
@@ -210,7 +213,7 @@ export default async function LabelsPage({
                             </p>
                           )}
                           <p className="text-xs text-muted">
-                            {fmtDateTime(r.producedAt)} · {r.by} · {labelFormat(r.format).label.split(" · ")[0]} ×{" "}
+                            {fmtLabelTime(r.producedAt)} · {r.by} · {labelFormat(r.format).label.split(" · ")[0]} ×{" "}
                             {r.copies}
                           </p>
                           {r.cancelledAt && <p className="text-xs text-danger">Annulée&nbsp;: {r.cancelReason}</p>}

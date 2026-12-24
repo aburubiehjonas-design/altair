@@ -599,7 +599,7 @@ export function computePayrollEstimate(input: PayrollEstimateInput): PayrollEsti
               "Masse salariale estimée entièrement remplacée par des charges « salaires et cotisations » saisies sur la période.",
             ]
           : [
-              "Aucune heure valorisable sur la période (ni shift validé, ni pointage, ni planning publié avec un taux).",
+              "Aucune heure de travail avec un salaire horaire sur la période.",
               ...warnings.filter((w) => w !== PAYROLL_NOT_INCLUDED),
             ],
     };
@@ -750,7 +750,7 @@ export function computePayrollEstimate(input: PayrollEstimateInput): PayrollEsti
           ),
           PAYROLL_ESTIMATE_DISCLAIMER,
         ]
-      : ["Aucune heure valorisable sur la période (ni shift validé, ni pointage, ni planning publié avec un taux)."],
+      : ["Aucune heure de travail avec un salaire horaire sur la période."],
   };
   const loadedHt: Figure = {
     ...base,

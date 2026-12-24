@@ -1,5 +1,5 @@
 "use client";
-import { useActionState } from "react";
+import { useActionState, type ReactNode } from "react";
 import type { FormState } from "@/components/ui/action-form";
 import { LazyDetails } from "@/components/ui/lazy-details";
 import { useKeptSubmit } from "@/components/ui/kept-submit";
@@ -15,7 +15,7 @@ export function CancelForm({
 }: {
   id: string;
   action: (s: FormState, f: FormData) => Promise<FormState>;
-  label?: string;
+  label?: ReactNode;
 }) {
   const [s, a, p] = useActionState(sansCoupure(action), idle);
   const aSubmit = useKeptSubmit(s, a);

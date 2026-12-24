@@ -724,7 +724,7 @@ export function computeOperatingResult(input: OperatingResultInput): OperatingRe
           ? `Masse salariale chargée estimée injectée : ${payrollMethodLabel}`
           : pay.hasGross
             ? COEFFICIENT_MISSING_RESULT
-            : "Aucune heure valorisable (ni shift validé, ni pointage, ni planning publié avec un taux)."
+            : "Aucune heure de travail avec un salaire horaire."
         : "Masse salariale non calculée.",
       detail: pay?.byEstablishment ?? [],
     },

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  MAX_CAPTION,
   captionProblems,
   cleanStats,
   closureEventContent,
@@ -59,6 +60,12 @@ describe("légendes", () => {
     expect(withHashtags("Bonjour #cafe", ["#cafe", "#paris"])).toBe("Bonjour #cafe\n\n#paris");
     const full = Array.from({ length: 30 }, (_, i) => `#t${i}`).join(" ");
     expect(withHashtags(full, ["#paris"])).toBe(full);
+    // Tour 19 de l'appli MARKETING : autant de hashtags qu'il en tient, et jamais une légende coupée en silence.
+    const presque = "a".repeat(MAX_CAPTION - 10);
+    expect(withHashtags(presque, ["#paris", "#restaurant"])).toBe(`${presque}\n\n#paris`);
+    const long = "a".repeat(MAX_CAPTION + 5);
+    expect(withHashtags(long, ["#paris"])).toBe(long);
+    expect(captionProblems(long, ["instagram"]).join(" ")).toMatch(/trop longue/);
     expect(countHashtags("#été #café_noir x#y")).toBe(3);
   });
   it("problèmes bloquants : vide, trop longue, trop de hashtags pour Instagram seulement", () => {
@@ -215,6 +222,30 @@ describe("client Meta (requêtes simulées)", () => {
         throw Object.assign(new Error("fetch failed"), { cause: { code: "ECONNREFUSED" } });
       }),
     ).rejects.toMatchObject({ retryable: true });
+    // Refus d'Instagram dits en français (appli MARKETING, tour 20) ; nouvel essai seulement quand il peut réussir.
+    const refus = async (code: number, error_subcode?: number) =>
+      (await send(reply(() => [400, { error: { message: "English text", code, error_subcode } }])).catch(
+        (e: unknown) => e,
+      )) as MetaError;
+    for (const [code, retry] of [
+      [36000, false],
+      [36003, false],
+      [352, false],
+      [25, false],
+      [9004, true],
+      [9007, true],
+    ] as const) {
+      const e = await refus(code);
+      expect(e.message, String(code)).not.toMatch(/English/);
+      expect(e.retryable, String(code)).toBe(retry);
+    }
+    expect(await refus(4)).toMatchObject({ retryable: true });
+    expect(await refus(4, 2207051)).toMatchObject({ retryable: false, message: expect.stringMatching(/spam/) });
+    // Panne pendant la mise en ligne : peut-être parue, jamais relancée toute seule.
+    expect(await refus(-1)).toMatchObject({
+      retryable: false,
+      message: expect.stringMatching(/peut-être déjà en ligne/),
+    });
     // Aucune réponse claire à l'envoi qui met en ligne (v0.866) : jamais relancé tout seul, la publication est peut-être parue.
     await expect(send(reply(() => [503, {}]))).rejects.toMatchObject({ retryable: false });
     await expect(

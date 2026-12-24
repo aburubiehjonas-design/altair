@@ -3,6 +3,7 @@
  * du téléchargement (HACCP scellé, RH, affiches, DUERP, documents déposés). Rien n'est recopié ni gardé.
  * Droits de l'auteur du lien ou de l'utilisateur ; chaque dossier est audité et chaque fichier sensible tracé avant l'envoi.
  */
+import { embedPngSafe } from "@/lib/images/safe-image";
 import { decodeImage, uprightCanvas } from "@/lib/pdf-engine/helpers";
 import { jpegOrientation } from "@/lib/pdf-engine/geometry";
 import { and, eq } from "drizzle-orm";
@@ -423,12 +424,15 @@ export async function printableDossier(entries: AsyncIterable<ZipEntry>, title: 
       const format = IMAGE_FORMAT[mime];
       if (format) {
         // Photo de téléphone : son sens est écrit à côté des pixels, un PDF l'ignore. On la redresse avant de l'imprimer.
-        const asIs = format === "png" || (format === "jpeg" && jpegOrientation(e.bytes) === 1);
-        const img = asIs
-          ? await (format === "png" ? out.embedPng(e.bytes) : out.embedJpg(e.bytes))
-          : await out.embedJpg(
-              await (await uprightCanvas(await decodeImage(e.bytes, e.name, format), 1)).encode("jpeg", 90),
-            );
+        // Un PNG géant ou incomplet passe par la même voie : posé tel quel, il bloquerait le serveur.
+        const png = format === "png" ? await embedPngSafe(out, e.bytes).catch(logged("dossier.image", null)) : null;
+        const img =
+          png ??
+          (format === "jpeg" && jpegOrientation(e.bytes) === 1
+            ? await out.embedJpg(e.bytes)
+            : await out.embedJpg(
+                await (await uprightCanvas(await decodeImage(e.bytes, e.name, format), 1)).encode("jpeg", 90),
+              ));
         const page = out.addPage([595, 842]);
         const s = img.scaleToFit(535, 782);
         page.drawImage(img, { x: (595 - s.width) / 2, y: (842 - s.height) / 2, width: s.width, height: s.height });

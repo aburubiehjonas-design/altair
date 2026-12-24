@@ -246,13 +246,22 @@ export default async function AccountsPage({
               >
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <div>
-                    <Label htmlFor="r-kw" required>
+                    <Label
+                      htmlFor="r-kw"
+                      required
+                      aide="Un mot qui revient dans le texte de l'opération sur votre relevé. Avec « METRO », toutes les opérations de Metro sont rangées seules."
+                    >
                       Mot du libellé
                     </Label>
                     <Input id="r-kw" name="keyword" required minLength={2} maxLength={60} placeholder="Ex. METRO" />
                   </div>
                   <div>
-                    <Label htmlFor="r-dir">Sens</Label>
+                    <Label
+                      htmlFor="r-dir"
+                      aide="Sorties : l'argent que vous payez. Entrées : l'argent que vous recevez."
+                    >
+                      Sens
+                    </Label>
                     <select id="r-dir" name="direction" className={sel}>
                       <option value="any">Les deux</option>
                       <option value="out">Sorties</option>

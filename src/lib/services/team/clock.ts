@@ -1210,6 +1210,66 @@ export async function approveEvent(ctx: AccessContext, id: string, now: Date = n
 }
 
 /**
+ * Accepte d'un coup les pointages hors ligne d'une journée (AP-107). Une soirée sans réseau en laissait plusieurs dizaines à
+ * accepter un par un. Renvoie aussi les salariés dont les heures du jour étaient déjà validées : elles n'ont pas changé.
+ */
+export async function approveDay(
+  ctx: AccessContext,
+  establishmentId: string,
+  day: string,
+  now: Date = new Date(),
+  dbx: DB = defaultDb,
+) {
+  assertPermission(ctx, "clock.manage");
+  await requireEstablishment(ctx, establishmentId, dbx);
+  const d = isoDate.parse(day);
+  await assertPeriodOpen(dbx, ctx.organizationId, establishmentId, d, (m) => new ClockError(m));
+  const CE = schema.clockEvents,
+    S = schema.shifts,
+    E = schema.employees;
+  const rows = await dbx.transaction(async (tx) => {
+    const done = await tx
+      .update(CE)
+      .set({ status: "ok", reviewedBy: ctx.userId, reviewedAt: now })
+      .where(
+        and(
+          eq(CE.organizationId, ctx.organizationId),
+          eq(CE.establishmentId, establishmentId),
+          eq(CE.day, d),
+          eq(CE.status, "a_valider"),
+        ),
+      )
+      .returning();
+    for (const row of done)
+      await writeAudit(tx, {
+        organizationId: ctx.organizationId,
+        userId: ctx.userId,
+        action: "clock.approve",
+        entityType: "clock_event",
+        entityId: row.id,
+        before: { ...row, status: "a_valider", reviewedBy: null, reviewedAt: null },
+        after: row,
+      });
+    return done;
+  });
+  if (!rows.length) throw new ClockError("Aucun pointage n'attend votre accord pour cette journée.");
+  const already = await dbx
+    .selectDistinct({ id: E.id, firstName: E.firstName, lastName: E.lastName, birthName: E.birthName })
+    .from(S)
+    .innerJoin(E, eq(E.id, S.employeeId))
+    .where(
+      and(
+        eq(S.organizationId, ctx.organizationId),
+        eq(S.establishmentId, establishmentId),
+        eq(S.date, d),
+        isNotNull(S.validatedAt),
+        inArray(E.id, [...new Set(rows.map((r) => r.employeeId))]),
+      ),
+    );
+  return { approved: rows.length, alreadyValidated: already.map(fullName) };
+}
+
+/**
  * Reporte les heures pointées dans le planning (heures réelles) pour les shifts non validés de la journée.
  * Un salarié n'est reporté que si sa journée est complète : toutes les périodes terminées, aucun pointage à valider ni
  * incohérence. Coupure : chaque service reçoit ses périodes ; un service jamais pointé reste à valider à la main.

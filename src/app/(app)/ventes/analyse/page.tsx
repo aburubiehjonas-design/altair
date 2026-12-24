@@ -1,3 +1,4 @@
+import { MotsDuTableau } from "@/components/help/mots-du-tableau";
 import { PhoneTable } from "@/components/ui/phone-table";
 import type { Metadata } from "next";
 import { ScopeFilter } from "@/components/shell/period-filter";
@@ -182,6 +183,13 @@ function GroupTable({
               ))}
             </tbody>
           </PhoneTable>
+          <MotsDuTableau
+            mots={{
+              Part: "Sur 100 € de ventes hors taxes, combien viennent de cette ligne.",
+              "Ticket moyen TTC": "Ce que rapporte un ticket en moyenne, taxes comprises.",
+              "Articles / ticket": "Combien d'articles sont vendus sur un ticket, en moyenne.",
+            }}
+          />
           <Coverage f={g.coverage} />
         </div>
       )}
@@ -523,6 +531,14 @@ export default async function SalesDetailPage({
                     ))}
                   </tbody>
                 </PhoneTable>
+                <MotsDuTableau
+                  mots={{
+                    Part: "Sur 100 € de ventes hors taxes, combien viennent de ce produit.",
+                    Présence: "Sur 100 tickets, combien contiennent ce produit.",
+                    "Offerts TTC":
+                      "La valeur, au prix de la carte, de ce qui a été offert. Elle n'est pas comptée dans les ventes.",
+                  }}
+                />
               </div>
             )}
             <Coverage f={d.products.coverage} />
@@ -685,6 +701,14 @@ export default async function SalesDetailPage({
                         ))}
                       </tbody>
                     </PhoneTable>
+                    <MotsDuTableau
+                      mots={{
+                        "Services occupés":
+                          "Le nombre de services (par exemple midi ou soir) où cette table a servi au moins une fois.",
+                        Rotation:
+                          "Le nombre de tickets par service sur cette table. 2 veut dire que la table a servi deux fois dans le service.",
+                      }}
+                    />
                     <Coverage f={d.tables.coverage} />
                   </div>
                 )}

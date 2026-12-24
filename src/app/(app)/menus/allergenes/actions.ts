@@ -39,6 +39,8 @@ export async function setAllergenPageDishesAction(_p: FormState, f: FormData): P
       s.ctx,
       String(f.get("establishmentId") ?? ""),
       f.getAll("plat").map((v) => String(v)),
+      undefined,
+      f.getAll("liste").map((v) => String(v)),
     );
   } catch (e) {
     if (e instanceof PermissionDeniedError || e instanceof AllergenPageError)

@@ -15,7 +15,7 @@ import { openSearchGroups } from "@/lib/search/visible";
 import { searchPages } from "@/lib/search/pages";
 import { isQuestion } from "@/lib/search/phrase";
 import { peutDemander } from "@/lib/ialtair/droits";
-import { helpGroup } from "@/lib/help";
+import { helpGroup, missingAnswer } from "@/lib/help";
 import { guidesOf } from "@/lib/help/access";
 import { searchSettings, withSettings } from "@/lib/shell/settings-index";
 import { menuCategories, settingEntries } from "../menu-categories";
@@ -72,6 +72,7 @@ export default async function SearchPage({
       ?
     </span>
   );
+  const missing = family ? null : missingAnswer(q);
   // « Combien j'ai vendu hier ? » : la recherche ouvre une page, IA.LTAIR donne le chiffre.
   const ask = !family && isQuestion(q) && !s.tablet && peutDemander(s.ctx) && (
     <p className="mb-3">
@@ -127,6 +128,11 @@ export default async function SearchPage({
         </div>
       )}
       {ask}
+      {missing && (
+        <div className="mb-4" data-search-missing>
+          <Alert tone="info" title={missing} />
+        </div>
+      )}
       {q.length < 2 ? (
         <p className="text-sm text-muted">
           Tapez au moins 2 caractères, ou ouvrez un module depuis la page{" "}
@@ -135,7 +141,7 @@ export default async function SearchPage({
           </Link>
           .
         </p>
-      ) : total === 0 ? (
+      ) : total === 0 && missing ? null : total === 0 ? (
         <EmptyState title={`Aucun résultat pour « ${q} »`}>
           {didYouMean}
           Vérifiez l&apos;orthographe ou essayez une partie du nom. Vous pouvez aussi ouvrir un module depuis la page{" "}

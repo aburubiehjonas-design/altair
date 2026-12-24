@@ -673,7 +673,7 @@ export async function replyToOldReviews(
           body: out.words.size
             ? `Mot interdit (« ${[...out.words].slice(0, 5).join(" », « ")} ») ou avis à relire. Rien n'a été publié pour ces avis.`
             : "Avis sensibles, dans une autre langue ou réponse à corriger : rien n'a été publié pour ces avis (filtre « À répondre »).",
-          href: "/reputation",
+          href: "/reputation?f=a_repondre",
           establishmentId: e.id,
         },
       );
@@ -1197,6 +1197,9 @@ async function publishOne(
           inArray(P.status, ["scheduled", "failed"]),
           lte(P.nextAttemptAt, now),
           lt(P.attempts, MAX_ATTEMPTS),
+          // Corrigée depuis la lecture du début de passe (C12-055) : l'ancien texte ne part pas, la nouvelle version attend
+          // la passe suivante (une minute), avec les droits de la personne qui l'a corrigée.
+          sql`date_trunc('milliseconds', ${P.updatedAt}) = ${p.updatedAt}`,
         ),
       )
       .returning();
@@ -1210,9 +1213,9 @@ async function publishOne(
     extra: Partial<Pub> = {},
     review: Partial<typeof V.$inferSelect> | null = null,
     replacing: string | null = null,
-  ) => {
-    await dbx.transaction(async (tx) => {
-      await tx
+  ) =>
+    dbx.transaction(async (tx) => {
+      const [done] = await tx
         .update(P)
         .set({
           status,
@@ -1220,7 +1223,10 @@ async function publishOne(
           ...(["published", "skipped", "cancelled"].includes(status) ? { replaces: null } : {}),
           ...extra,
         })
-        .where(eq(P.id, p.id));
+        // Annulée pendant l'appel (fiche Google changée, C12-055) : elle le reste, sauf si elle est vraiment en ligne.
+        .where(and(eq(P.id, p.id), status === "published" ? undefined : eq(P.status, "publishing")))
+        .returning({ id: P.id });
+      if (!done) return false;
       // Jamais d'écrasement d'une réponse déjà enregistrée dans ALTAIR (saisie à la main pendant la publication, par exemple).
       if (review)
         await tx
@@ -1241,8 +1247,8 @@ async function publishOne(
         entityId: p.reviewId,
         after: { status, attempts, error: extra.lastError ?? null, blockedWords: extra.blockedWords ?? null },
       });
+      return true;
     });
-  };
   const [review] = await dbx
     .select()
     .from(V)
@@ -1416,8 +1422,8 @@ async function publishOne(
     const retry = e instanceof GoogleError ? e.retryable : true;
     const final = !retry || attempts >= MAX_ATTEMPTS;
     const next = final ? null : new Date(now.getTime() + (RETRY_DELAYS_MIN[attempts - 1] ?? 720) * 60_000);
-    await finish("failed", { lastError: safeError(e), nextAttemptAt: next });
-    if (final) {
+    const kept = await finish("failed", { lastError: safeError(e), nextAttemptAt: next });
+    if (final && kept) {
       const people = await reviewRecipients(dbx, p.organizationId, p.establishmentId, ALERT_ROLES);
       await notify(
         dbx,

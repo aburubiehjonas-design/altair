@@ -1,4 +1,5 @@
 import { deMois } from "@/lib/home/dates";
+import { MotsDuTableau } from "@/components/help/mots-du-tableau";
 import { PhoneTable } from "@/components/ui/phone-table";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -321,6 +322,15 @@ export default async function PrevisionsPage({
             </tbody>
           </PhoneTable>
         </div>
+        <MotsDuTableau
+          mots={{
+            "Sans calendrier":
+              "La prévision avant de tenir compte des jours fériés, des vacances et de vos événements. « = » : rien ne change ce jour-là.",
+            Fourchette: "Le résultat le plus bas et le plus haut auxquels vous attendre.",
+            Réservé: "Les couverts déjà réservés pour ce jour.",
+            Base: "Le nombre de jours de l'an dernier qui ont servi au calcul. Plus il y en a, plus la prévision est solide.",
+          }}
+        />
         <p className="mt-2 text-xs text-muted">
           {FORECAST_DISCLAIMER} Les non-venues ne sont pas déduites ; la météo n&apos;est pas encore prise en compte.
           Survolez la colonne « Calendrier » pour le détail de la correction.

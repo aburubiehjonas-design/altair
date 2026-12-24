@@ -2,20 +2,38 @@
 
 ## V2 · Préparation du restaurant pilote
 
+- [x] Audit 360°, chantier 06 Sécurité, tour 18 (v0.1269) : coûts, factures et devis des pannes, registre déposé en PDF (C06-095 à C06-098).
+- [x] Audit 360°, chantier 06 Sécurité, tour 19 (v0.1287) : document unique, échéances du registre, équipement à ajouter depuis une panne (C06-099 à C06-103).
+- [x] Audit 360°, chantier 06 Sécurité, tour 18 (v0.1300) : coûts, factures et devis des pannes, registre déposé en PDF (C06-095 à C06-098).
+- [x] Audit 360°, chantier 06 Sécurité, tour 17 (v0.1295) : pannes et rappels de sécurité (C06-088 à C06-094).
+- [x] Audit 360°, chantier 17, Aide, lot 21 (v0.1277) : colonnes difficiles expliquées sous 17 tableaux.
+- [x] Audit 360°, chantier 17, Aide, lot 22 (v0.1281) : « Donnée manquante » expliquée, avec le geste.
+- [x] Audit 360°, chantier 17, Aide, lot 21 (v0.1297) : colonnes difficiles expliquées sous 17 tableaux.
+- [x] Audit 360°, chantier 17, Aide, lot 20 (v0.1296) : 11 guides, nouveautés 0.1190 à 0.1242 relues.
+- [x] Audit 360°, chantier 17, Aide, lot 19 (v0.1291) : cases des fiches de détail expliquées.
+- [x] Audit 360°, chantier 17, Aide, lot 18 (v0.1270) : cases difficiles expliquées.
+- [x] Audit 360°, chantier 04 Marketing, tour 19 (v0.1280) : 12 défauts des newsletters, commentaires, campagnes du groupe et rapport (C04-124 à C04-135).
+- [x] Audit 360°, chantier 08, tour 23 (v0.1284) : thermomètres, Marketing et réponse de l'équipe sur un rappel dans « À faire » (C08-090 à C08-092).
+- [x] Audit 360°, chantier 08, tours 21 et 22 (v0.1297) : carte « Mise en place » juste selon le rôle, mots courants trouvés, demandes non couvertes dites, bonne page en premier (C08-082 à C08-089).
+- [x] Audit 360°, chantier 08, tour 20 (v0.1240) : comptes limités à un module, pages Finance réparées, recherche ouverte, bonne page d'arrivée, plus de lien refusé (C08-076 à C08-081).
 - [x] Audit 360°, chantier 17, Aide, lot 17 (v0.1238) : messages après une action.
 - [x] Audit 360°, chantier 17, Aide, lot 16 (v0.1249) : chiffres expliqués en clair.
+- [x] Audit 360°, chantier 13, tour 20 (v0.1288) : lecture bornée des classeurs à imprimer (C13-077).
+- [x] Audit 360°, chantier 13, tour 19 (v0.1295) : décisions graves annoncées au propriétaire, même la nuit, export complet et accès de direction compris (C13-075, C13-076).
 - [x] Audit 360°, chantier 13, tour 17 (v0.1243) : alertes de compte modifié jamais retardées ni coupées, factures et photos anormales bornées dans AltairPDF, document d'un salarié protégé pendant une assistance (C13-065 à C13-069).
 - [x] Audit 360°, chantier 04 Marketing, tour 17 (v0.1248) : 8 défauts des pages ouvertes au client et de la fidélité (C04-116 à C04-123).
 - [x] Audit 360°, chantier 04 Marketing, tour 16 (v0.1260) : 10 défauts des pages publiques, des liens et des formulaires (C04-106 à C04-115).
 - [x] Audit 360°, chantier 06 Sécurité, tour 16 (v0.1255) : accidents corrigés, moyens de secours remis (C06-086, C06-087).
+- [x] Audit 360°, chantier 13, tour 18 (v0.1257) : plafonds sur les fichiers, la boîte des mercuriales, les liens des fournisseurs et les cartes de fidélité (C13-070 à C13-074).
+- [x] Audit 360°, chantier 17, Aide, lot 19 (v0.1273) : cases des fiches de détail expliquées.
+- [x] Audit 360°, chantier 17, Aide, lot 18 (v0.1270) : cases difficiles expliquées.
+- [x] Audit 360°, chantier 17, Aide, lot 17 (v0.1238) : messages après une action.
 - [x] Audit 360°, chantier 04 Marketing, tour 15 (v0.1204) : 18 défauts des textes automatiques et des liens (C04-088 à C04-105).
 - [x] Audit 360°, chantier 08, tour 17 (v0.1206) : toutes les pages se trouvent par la recherche, titre exact en premier (C08-070 à C08-072).
 - [x] Audit 360°, chantier 17, Aide, lot 14 (v0.1208) : jargon remplacé, lexique à 66 mots.
 - [x] Audit 360°, chantier 06 Sécurité, tour 13 (v0.1212) : registre de sécurité, accidents et publication du DUERP (C06-072 à C06-076).
 - [x] Audit 360°, chantier 17, Aide, lot 15 (v0.1214) : listes vides expliquées, 3 guides, recherche.
 - [x] Audit 360°, chantier 17, Aide, lot 16 (v0.1226) : chiffres expliqués en clair.
-- [x] Audit 360°, chantier 17, Aide, lot 15 (v0.1237) : listes vides expliquées, 3 guides, recherche.
-- [x] Audit 360°, chantier 17, Aide, lot 14 (v0.1236) : jargon remplacé, lexique à 66 mots.
 - [x] Audit 360°, chantier 08, tours 18 et 19 (v0.1219) : la recherche comprend les phrases, prévisions de l'accueil et du planning égales à la page Prévisions (C08-073 à C08-075).
 - [x] Audit 360°, chantier 08, tour 17 (v0.1229) : toutes les pages se trouvent par la recherche, titre exact en premier (C08-070 à C08-072).
 - [x] Audit 360°, chantier 06 Sécurité, tour 14 (v0.1228) : équipements, entretien prévu et brouillon du DUERP (C06-077 à C06-080).
@@ -31,6 +49,7 @@
 - [x] Audit 360°, chantier 13, tour 14 (v0.1186) : journal du serveur, images du personnel et refus de l'émargement (C13-053 à C13-055).
 - [x] Audit 360°, chantier 17, Aide, lot 12 (v0.1187) : explications lisibles au doigt, 9 guides, droits des guides.
 - [x] Appli Pointeuse, tour 11 (v0.1190) : pointages sans réseau visibles sur la feuille de présence, refus gardés au téléphone (AP-101, AP-102).
+- [x] Audit 360°, chantier 14, tour 23 (v0.1265) : nom d'utilisateur affiché, vitesse grise sous 10 mesures, demandes par client nommées, sources des clients ouverts seulement (C14-083 à C14-087).
 - [x] Audit 360°, chantier 14, tour 19 (v0.1191) : demandes triées par attente, client sans propriétaire actif, compte en fermeture réactivé, recherche du journal par groupe (C14-067 à C14-071).
 - [x] Audit 360°, chantier 17, Aide, lot 13 (v0.1195) : 19 guides, un par page fixe, raison des boutons gris.
 - [x] Audit 360°, chantier 17, Aide, lot 12 (v0.1214) : explications lisibles au doigt, 9 guides, droits des guides.
@@ -59,6 +78,7 @@
 - [x] Audit 360°, chantier 13, tour 8 (v0.1104) : limites par connexion tenues sous une rafale, tables communes en lecture seule pour les restaurants (C13-035, C13-036).
 - [x] Audit 360°, chantier 12, tours 4 et 5, code (v0.1066) : suppression d'un salarié, fusion de clients, produit archivé réimporté, saisie refaite après suppression, tâches automatiques isolées par restaurant, alertes jamais perdues.
 - [x] Audit 360°, chantier 17, Aide, lots 5 à 7 (v0.1042, v0.1043, v0.1069) : 29 guides, recherche dans Mon espace, boutons cités vérifiés sur la page du guide. Reste : essai par de vrais salariés.
+- [x] Audit 360°, chantier 03, tours 13 et 14 (v0.1259) : faux écarts de prix retirés, livraison en deux fois suivie, type de plat et TVA à l'import, coût des plats protégé, pertes par pages.
 - [x] Audit 360°, chantier 03, tour 12 (v0.1225) : commande groupée et réception fiabilisées, reliquats hors des habitudes, note du fournisseur juste après un passage au litre.
 - [x] Audit 360°, chantier 03, tour 11 (v0.1178) : colis, contenances, familles, mise en place et rapprochement des bons fiabilisés ; pages plus courtes au téléphone.
 - [x] Audit 360°, chantier 03, tour 10 (v0.1148) : lecture des mercuriales, inventaires, fiches, fournisseurs, bons et factures fiabilisée ; unités accordées.
@@ -111,10 +131,13 @@
 - [x] Audit 360°, chantier 09, site vitrine, tour 12 (v0.1158) : démonstration et inscription : l'action corrective d'un relevé hors plage est demandée, deux mots de passe différents sont signalés avant l'envoi, l'erreur d'un SIRET corrigé disparaît.
 - [x] Audit 360°, chantier 09, site vitrine, tour 13 (v0.1215) : textes juridiques d'accord entre eux et avec l'application, pages légales avec le logo et un retour au site.
 - [x] Audit 360°, chantier 09, site vitrine, tour 14 (v0.1252) : « Nous contacter » dans le menu, le pied de page et la FAQ ; adresses courantes redirigées.
+- [x] Audit 360°, chantier 09, site vitrine, tour 15 (v0.1297) : page introuvable avec la bonne police, logo sur les petites pages publiques, capture du planning refaite.
+- [x] Audit 360°, chantier 09, site vitrine, tour 16 (v0.1297) : titres sans mot coupé sur les très petits écrans, en-tête qui laisse la place au texte sur un téléphone couché.
 - [x] AltairPDF, audit 360° (v0.903 et v0.924) : caviardage définitif, longs traitements suivis, images, formulaires, notes, PDF vers Excel, lecture, ligne corrigée retirée du fichier. Reste : images d'un objet groupé, photos HEIC et TIFF.
 - [x] AltairPDF, durées et réglages (v0.1041) : vérification et mise en image des scans accélérées, Word de plus de 300 pages, papier gris ou granuleux, mots non trouvés annoncés.
 - [x] AltairPDF, Excel et écritures (v0.1078) : traits des tableaux lus à l'image, relevés espacés, variantes de téléphone, date et montant dans « Caviarder », documents piégés essayés.
 - [x] AltairPDF, Word modifiable (v0.1110) : tableaux, paragraphes, titres et images, pages remises droites.
+- [x] AltairPDF, tableaux, images et sommaires (v0.1275) : montants à la française, colonnes élargies, diapositives masquées dites, PNG incomplets sans blocage, liens internes gardés, signature perdue dite.
 - [x] AltairPDF, protections et Excel (v0.1253) : restrictions gardées par « Réparer », mot de passe perdu signalé, feuilles masquées, CSV, images détourées, totaux de facture en colonne ; « Réparer » refait les PDF protégés abîmés, pages sans format acceptées, fichiers vides refusés clairement.
 - [x] AltairPDF, numérotation et tickets (v0.1209) : pages et premier numéro au choix, place déjà prise signalée, totaux en colonnes, tableaux de TVA, prix TTC, changements d'aspect dans le rapport de « Comparer ».
 - [x] AltairPDF, écritures de droite à gauche (v0.1216) : « Caviarder », Word et Excel ; mot sans place trouvée signalé ; plans A0 ; téléphone et SIRET hors des lignes d'article.
@@ -129,6 +152,8 @@
 - [x] Audit 360° chantier 10, vitesse, lot 3 (v0.914) : 11 Ko de JavaScript en moins sur chaque page, fenêtres de recherche et mesures chargées à la demande.
 - [x] Audit 360° chantier 10, vitesse, lot 2 (v0.914) : compteurs du planning gardés en mémoire avec empreinte des lignes, styles qui recalculaient toute la page ; en double rush, 4 % de pages au-dessus de 2 s au lieu de 18 à 21 %.
 - [x] Audit 360° chantier 10, vitesse, lot 1 (v0.914) : Pré-bilan, Bénéfice, Mon argent, Fin de mois, bande d'heures et planning plus rapides, contenu de 292 pages inchangé.
+- [x] Audit 360°, chantier 11, lot 21 (v0.1294) : changer de restaurant garde la période, l'onglet et le filtre (429 filtres essayés sur 543 pages).
+- [x] Audit 360°, chantier 11, lot 19 (v0.1260) : au téléphone, la réponse d'un formulaire n'est plus cachée sous la barre du bas (329 formulaires envoyés, 11 réponses cachées avant, 0 après).
 - [x] Audit 360°, chantier 11, lots 16 à 18 (v0.1229) : ce qu'on ouvre est toujours à l'écran ; au retour en arrière, listes déroulées, favoris, replis et position retrouvés ; trois boutons montrent qu'ils attendent.
 - [x] Audit 360°, chantier 11, lot 15 (v0.1185) : chaque page s'ouvre par le haut, fiche de poste d'un autre restaurant introuvable, raccourcis clavier sans erreur.
 - [x] Audit 360°, chantier 11, lot 14 (v0.1151) : textes d'un seul tenant repliés, pas de bouton d'envoi en lecture seule, onglets nommés par contrôle.
@@ -162,8 +187,9 @@
 - [x] Audit 360°, chantier 16, notifications, tour 18 (v0.1199) : e-mails de rappel gardés pour 7 h, comme le téléphone.
 - [x] Audit 360°, chantier 16, notifications, tour 18 (v0.1212) : e-mails de rappel gardés pour 7 h, comme le téléphone.
 - [x] Audit 360°, chantier 16, notifications, tour 19 (v0.1211) : au-delà de trois e-mails gardés la nuit, un seul résumé à 7 h.
-- [x] Audit 360°, chantier 16, notifications, tour 19 (v0.1211) : au-delà de trois e-mails gardés la nuit, un seul résumé à 7 h.
 - [x] Audit 360°, chantier 16, notifications, tour 21 (v0.1249) : commande récurrente signalée à un autre responsable si son créateur est en congé.
+- [x] Audit 360°, chantier 16, notifications, tour 22 (v0.1294) : e-mails d'avis client et d'avis de paiement gardés pour 7 h.
+- [x] Audit 360°, chantier 16, notifications, tour 23 (v0.1271) : relance de signature sur le téléphone aussi, « au Bistrot » dans les alertes de livraison.
 - [x] Notifications, lot 2 (v0.935) : un téléphone rattaché à toutes les sociétés de la personne, alerte ouverte dans la bonne société (migration 0311, K-901).
 - [x] IA.LTAIR, assistant de direction (v0.913, chantier 15 de l'audit 360°) : questions, comptes rendus, points anormaux, pistes de rentabilité, historique privé ; ciel 3D allégé.
 - [ ] IA.LTAIR : enrichir les tournures comprises avec les questions réelles (K-915).
@@ -194,9 +220,13 @@
 - [x] Chantier appli Planning, tours 17 et 18 (v0.1169) : planning relu au retour dans l'appli, signature juste quand on tourne le téléphone, QCM interrompu qui reprend.
 - [x] Chantier appli Planning, tour 19 (v0.1197) : retrait d'un document envoyé par erreur pendant 24 heures, message sans réseau sur iOS 15.
 - [x] Chantier appli Planning, tours 20 à 22 (v0.1242) : semaine en liste sur tablette, menu défilant à l'horizontale, postes à pourvoir dans la vue Jour, lien des documents à signer, onglets et champs entiers à 320 px.
+- [x] Chantier appli Planning, tours 23 et 24 (v0.1267) : pointage sans réseau ni position refusé tout de suite, reconnexion depuis Pointer, demande d'absence lisible sur tablette, exemplaire signé jamais retirable.
+- [x] Chantier appli Planning, tours 23 et 24 (v0.1292) : pointage sans réseau ni position refusé tout de suite, reconnexion depuis Pointer, demande d'absence lisible sur tablette, exemplaire signé jamais retirable.
+- [x] Chantier appli Planning, tours 25 et 26 (v0.1289) : titres lisibles dans Mes documents sur téléphone, bande d'heures et cadre de signature entiers sur tablette.
 - [x] Chantier appli Planning, tours 15 et 16 (v0.1127) : acompte et justificatif de transport retirables, demandes d'absence sans chevauchement.
 - [x] Chantier appli Planning, tours 13 et 14 (v0.1105) : planning de l'équipe ouvert sur aujourd'hui, choix du mot de passe à la première connexion.
 - [x] Audit 360°, chantier 11, lot 1 (v0.903) : 317 pages vues dans les moteurs de Safari, Firefox et Chrome à 9 tailles, chaque commande actionnée ; Réceptions sur Safari, champ « mois », volets flottants, débordements tablette et petit téléphone.
+- [x] Audit 360°, chantier 21 Google, lot 17 (v0.1266) : saisie liée à son restaurant, carte et lien d'avis.
 - [x] Audit 360°, chantier 21 Google, lot 16 (v0.1221) : lien de réservation des actualités, réglages à plusieurs, état des connexions, pause des publications.
 - [x] Audit 360°, chantier 21 Google, lot 15 (v0.1238) : référencement complété par la fiche Google, fausses différences, copie entre restaurants, score des mots-clés.
 - [x] Audit 360°, chantier 21 Google, lot 14 (v0.1177) : file d'envoi des réponses aux avis, réponses retirées de Google, bouton « Réserver » verrouillé, confirmation avant de changer de fiche.
@@ -1593,6 +1623,9 @@
 - [x] Réglages : lecture reprise seule après une longue panne, « Tester » sans coupure (C07-051 et C07-052, v0.1147)
 - [x] Réglages : exercice et impôt de la société de nouveau réglables, consignes vers des menus disparus corrigées (C07-053 et C07-054, v0.1179)
 - [x] Réglages : propriétaire prévenu d'une fermeture, d'une suppression ou d'un transfert, rappel avant l'effacement, anciens membres effacés (C07-055 et C07-056, v0.1223)
+- [x] Réglages : quatre réglages modifiés à deux sans perte, propriétaire prévenu d'une archive complète (C07-057 et C07-058, v0.1261)
+- [x] Réglages : page d'accès restée ouverte refusée si l'accès a changé, personne prévenue (C07-059 et C07-060, v0.1261)
+- [x] Réglages : fiches gardées nommées et libérées avec confirmation, archive complète rangée en français (C07-061 et C07-062, v0.1296)
 
 ## Mon compte, audit 360° chantier 18 (v0.908, 23/12/2026)
 - [x] Essais du mot de passe actuel limités, alertes au titulaire, liens en attente annulés
@@ -1643,10 +1676,10 @@
 - [x] Tour 20 (v0.1200) : écart de stock non jugé quand des ventes manquent, trous de ventes signalés, achats lus en charges affichés dans la comparaison des restaurants (C19-127 à C19-129).
 - [x] Tour 20 (v0.1224) : écart de stock non jugé quand des ventes manquent, trous de ventes signalés, achats lus en charges affichés dans la comparaison des restaurants (C19-127 à C19-129).
 - [x] Tour 21 (v0.1210) : budget et objectif annuel comparés sur les journées terminées, pas de faux retard quand des ventes manquent (C19-130, C19-131).
-- [x] Tour 19 (v0.1188) : ventes en retard dites dans Résultat et Mon argent, restaurant en retard ni classé ni « moins bon », prix sans quantité à l'import (C19-124 à C19-126)
 - [x] Tour 22 (v0.1267) : seuil de rentabilité arrêté à hier, ventes manquantes dites dans Prévisions et Charges fixes (C19-132, C19-133).
 - [x] Tour 23 (v0.1268) : congés HACCP dans l'objectif et les commandes, bilan du mois comparé aux mêmes jours de semaine (C19-134 à C19-136).
 - [x] Tour 24 (v0.1246) : ventes manquantes dites avant de clôturer un mois (C19-137).
-- [x] Tour 24 (v0.1269) : ventes manquantes dites avant de clôturer un mois (C19-137).
-- [x] Tour 25 (v0.1276) : ventes manquantes dites dans Bénéfice, Pré-bilan et les fichiers de Mon argent (C19-138).
+- [x] Tour 25 (v0.1249.3) : ventes manquantes dites dans Bénéfice, Pré-bilan et les fichiers de Mon argent (C19-138).
 - [x] Tour 26 (v0.1249.4) : une vente ne paie qu'une commission de plateforme, mois clôturés et doublons protégés, ventes manquantes dites dans Masse salariale (C19-139 à 142).
+- [x] Tour 27 (v0.1278) : ventes manquantes dites dans Chiffres du comptable (C19-143).
+- [x] Tour 28 (v0.1278) : TVA d'une facture reçue deux fois déduite une seule fois, ventes manquantes dites dans Simulations (C19-144, C19-145).

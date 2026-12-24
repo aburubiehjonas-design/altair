@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { headers } from "next/headers";
 import { buttonClass } from "@/components/ui/primitives";
+import { AltairWordmark } from "@/components/brand/logo";
 import { storeAppFromUserAgent } from "@/lib/pwa/store-apps";
 
 export const metadata = { title: "Page d'un autre module" };
@@ -14,8 +15,9 @@ export default async function OutsideApp() {
   return (
     <main className="grid min-h-dvh place-items-center px-4 text-center">
       <div className="max-w-md">
-        <p className="text-xs font-semibold uppercase tracking-[0.2em] text-muted">{app ? app.storeName : "ALTAIR"}</p>
-        <h1 className="mt-2 text-xl font-semibold">Cette page appartient à un autre module.</h1>
+        <AltairWordmark className="mb-6 justify-center" />
+        {app && <p className="mb-2 text-xs font-semibold uppercase tracking-[0.2em] text-muted">{app.storeName}</p>}
+        <h1 className="text-xl font-semibold">Cette page appartient à un autre module.</h1>
         <p className="mt-2 text-sm text-muted">
           {app ? (
             <>

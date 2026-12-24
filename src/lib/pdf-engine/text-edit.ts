@@ -26,6 +26,7 @@ import {
   type PDFObject,
 } from "pdf-lib";
 import { PdfEngineError, oneJobAtATime, runEngine, withWorkDir } from "./exec";
+import { plainXml } from "./parse";
 import { preparePdf, type InputFile } from "./prepare";
 import { streamBytes } from "./stream-bytes";
 import { pdfLibCanLoad } from "@/lib/files/pdf-sandbox";
@@ -56,16 +57,6 @@ export type Align = "g" | "c" | "d";
 const ZOOM = 3;
 const LINES_MAX = 2000;
 
-const ENTITIES: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'" };
-const unescapeXml = (s: string) =>
-  s
-    .replace(/<[^>]*>/g, "")
-    .replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (m, e: string) =>
-      e[0] === "#"
-        ? String.fromCodePoint(e[1] === "x" || e[1] === "X" ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10))
-        : (ENTITIES[e] ?? m),
-    );
-
 /** Lit la sortie `pdftohtml -xml -zoom 3` d'une page. Règle pure. */
 export function parsePdftohtmlXml(xml: string): { width: number; height: number; lines: TextLine[] } {
   const page = /<page\b[^>]*\bheight="([\d.]+)"[^>]*\bwidth="([\d.]+)"/.exec(xml);
@@ -75,14 +66,13 @@ export function parsePdftohtmlXml(xml: string): { width: number; height: number;
   const specs = new Map<string, { size: number; family: string; color: string }>();
   for (const m of xml.matchAll(/<fontspec\b([^>]*)\/>/g)) {
     const a = attrs(m[1]!);
-    if (a.id)
-      specs.set(a.id, { size: Number(a.size), family: unescapeXml(a.family ?? ""), color: a.color ?? "#000000" });
+    if (a.id) specs.set(a.id, { size: Number(a.size), family: plainXml(a.family ?? ""), color: a.color ?? "#000000" });
   }
   const lines: TextLine[] = [];
   for (const m of xml.matchAll(/<text\b([^>]*)>([\s\S]*?)<\/text>/g)) {
     const a = attrs(m[1]!);
     const spec = specs.get(a.font ?? "");
-    const text = unescapeXml(m[2]!).replace(/\s+/g, " ").trim();
+    const text = plainXml(m[2]!).replace(/\s+/g, " ").trim();
     const [top, left, w, h] = [a.top, a.left, a.width, a.height].map(Number) as [number, number, number, number];
     if (!spec || !text || !(w > 0) || !(h > 0) || !width || !height) continue;
     lines.push({
@@ -124,7 +114,7 @@ export function parseBboxWords(html: string, landscape: boolean): Word[] {
       y0: Number(a.yMin) / H,
       x1: Number(a.xMax) / W,
       y1: Number(a.yMax) / H,
-      t: unescapeXml(m[2]!),
+      t: plainXml(m[2]!),
     });
   }
   return out;

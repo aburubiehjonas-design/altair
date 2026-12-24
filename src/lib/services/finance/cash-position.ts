@@ -47,6 +47,7 @@ import {
 } from "@/lib/bank/supplier-credits";
 import { addDays } from "@/lib/reservations/rules";
 import { writeAudit } from "@/lib/services/core/audit";
+import { garder } from "@/lib/web/saisie-fusion";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { getPennylaneSettings } from "@/lib/services/finance/pennylane";
 import { listAccounts, listPlanItems, listRules, statementHistory } from "@/lib/services/finance/bank";
@@ -107,19 +108,35 @@ export async function saveCashSettings(
   establishmentId: string,
   input: z.input<typeof cashSettingsSchema>,
   dbx: DB = defaultDb,
+  /** Champs non touchés à l'écran : ils gardent la valeur enregistrée entre-temps par quelqu'un d'autre (C07-057). */
+  untouched: ReadonlySet<string> = new Set(),
 ) {
   assertPermission(ctx, "bank.manage");
   await requireEstablishment(ctx, establishmentId, dbx);
   const d = cashSettingsSchema.parse(input);
-  const before = await getCashSettings(ctx, establishmentId, dbx);
-  const values = {
-    vatRegime: d.vatRegime,
-    vatDueDay: d.vatRegime ? d.vatDueDay : null,
-    alertThreshold: d.alertThreshold,
-    updatedBy: ctx.userId,
-    updatedAt: new Date(),
-  };
+  // Régime et jour de TVA vont ensemble : l'un touché, les deux viennent de cette saisie.
+  const same = new Set(untouched);
+  if (!same.has("vatRegime") || !same.has("vatDueDay")) ["vatRegime", "vatDueDay"].forEach((k) => same.delete(k));
   await dbx.transaction(async (tx) => {
+    await tx
+      .select({ id: schema.treasurySettings.establishmentId })
+      .from(schema.treasurySettings)
+      .where(
+        and(
+          eq(schema.treasurySettings.organizationId, ctx.organizationId),
+          eq(schema.treasurySettings.establishmentId, establishmentId),
+        ),
+      )
+      .for("update");
+    const before = await getCashSettings(ctx, establishmentId, tx as unknown as DB);
+    const kept = garder(d, before.updatedAt ? before : null, same);
+    const values = {
+      vatRegime: kept.vatRegime,
+      vatDueDay: kept.vatRegime ? kept.vatDueDay : null,
+      alertThreshold: kept.alertThreshold,
+      updatedBy: ctx.userId,
+      updatedAt: new Date(),
+    };
     await tx
       .insert(schema.treasurySettings)
       .values({ organizationId: ctx.organizationId, establishmentId, ...values })
@@ -626,7 +643,13 @@ export async function cashPosition(
         collected = (collected ?? Money.zero()).add(Money.sum(custTax.map((r) => Money.of(r.tax ?? "0"))));
       let deductible: Money | null = null;
       if (synced("supplier_invoice")) {
-        const inPeriod = suppliers.filter(inP);
+        // Facture reçue deux fois : sa TVA ne se déduit qu'une fois (C19-144), comme elle ne se paie qu'une fois.
+        const twice = suppliers.filter((r) => inP(r) && duplicated(r));
+        const inPeriod = suppliers.filter((r) => inP(r) && !duplicated(r));
+        if (twice.length)
+          w.push(
+            `${pluriel(twice.length, "facture reçue deux fois", "factures reçues deux fois")} : TVA déduite une seule fois, à vérifier dans À payer.`,
+          );
         // FIN-12 : une facture sans TVA lisible n'est pas « 0 € de TVA » : elle est signalée.
         const noTax = inPeriod.filter((r) => r.tax === null || r.tax === undefined || r.tax === "").length;
         if (noTax)

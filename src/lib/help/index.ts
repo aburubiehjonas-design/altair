@@ -133,7 +133,8 @@ const once = <T extends object>(x: T, make: (x: T) => Indexed): Indexed => {
 function wordScore(x: string, d: Indexed): number {
   const whole = WHOLE.has(x);
   const start = (list: readonly string[]) => x.length >= 3 && !whole && list.some((y) => y.startsWith(x));
-  const near = (list: readonly string[]) => !whole && list.some((y) => nearWord(x, y));
+  // Même première lettre : « acompte » n'est pas une faute de frappe pour « compte » (C08-085).
+  const near = (list: readonly string[]) => !whole && list.some((y) => y[0] === x[0] && nearWord(x, y));
   if (d.title.includes(x)) return 10;
   if (d.words.includes(x)) return 9;
   if (start(d.title)) return 8;
@@ -235,6 +236,8 @@ export const SALARIE_ANSWERS: readonly Answer[] = [
   },
   ...NOT_IN_ALTAIR,
 ];
+/** Demande qu'ALTAIR ne couvre pas (« pourboire ») : la recherche générale le dit aussi, au lieu de « Aucun résultat ». */
+export const missingAnswer = (q: string): string | null => missingFor(` ${searchKey(q)} `, NOT_IN_ALTAIR);
 const missingFor = (asked: string, answers: readonly Answer[]) =>
   answers.find((m) => m.words.some((w) => asked.includes(` ${searchKey(w)} `)))?.text ?? null;
 

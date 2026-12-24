@@ -4,11 +4,13 @@
 import Link from "next/link";
 import { hasPermission } from "@/lib/auth/permissions";
 import type { requirePage } from "@/lib/auth/session";
+import { pluriel } from "@/lib/format/pluriel";
 import { requestNow } from "@/lib/request-now";
 import { parisDay, parisTime, type SocialNetwork } from "@/lib/social/rules";
 import { getMetaStatus } from "@/lib/services/marketing/social";
 import {
   COMMENT_POSTS_DAYS,
+  COMMENT_POSTS_MAX,
   getCompetitorBenchmark,
   getCompetitors,
   listRecentComments,
@@ -52,9 +54,12 @@ export async function NetworkComments({ s, network, sp }: { s: Session; network:
       )}
       {r && (
         <div className="mb-4 flex flex-wrap items-center gap-3 text-sm" data-comments-summary>
-          <Badge tone={r.toAnswer ? "warning" : "success"}>
-            {r.toAnswer ? `${r.toAnswer} sans réponse` : "Tout est répondu"}
-          </Badge>
+          {/* Une lecture ratée n'est pas « tout est répondu » (C04-125). */}
+          {(r.toAnswer > 0 || !r.error) && (
+            <Badge tone={r.toAnswer ? "warning" : "success"}>
+              {r.toAnswer ? `${r.toAnswer} sans réponse` : "Tout est répondu"}
+            </Badge>
+          )}
           <Link
             href={`/${network}/commentaires?e=${est.id}${showAll ? "" : "&tous=1"}`}
             className="text-accent underline"
@@ -62,6 +67,12 @@ export async function NetworkComments({ s, network, sp }: { s: Session; network:
             {showAll ? "Seulement ceux sans réponse" : "Voir aussi ceux déjà répondus"}
           </Link>
         </div>
+      )}
+      {r && r.notRead > 0 && (
+        <p className="mb-4 text-xs text-muted" data-comments-limit>
+          Commentaires lus sous vos {COMMENT_POSTS_MAX} dernières publications ; {pluriel(r.notRead, "plus ancienne")}{" "}
+          {r.notRead > 1 ? "sont" : "est"} à regarder directement sur {LABEL[network]}.
+        </p>
       )}
       {r && r.posts.every((p) => p.comments.length === 0) && !r.error && (
         <EmptyState title="Aucun commentaire récent">
@@ -172,7 +183,38 @@ export async function InstagramCompare({ s, sp }: { s: Session; sp: SP }) {
       )}
       {rows.length > 0 && (
         <Card className="mb-4" data-compare-table>
-          <div className="overflow-x-auto" role="region" aria-label="Comptes comparés" tabIndex={0}>
+          {/* Au téléphone, une carte par compte : le tableau de six colonnes défilait sur le côté (C04-129). */}
+          <ul className="divide-y divide-border sm:hidden" data-compare-cards>
+            {rows.map((r) => (
+              <li key={r.username} className="py-3 text-sm">
+                <p className="break-words font-semibold">
+                  @{r.username}
+                  {r.mine ? " (vous)" : ""}
+                </p>
+                {"error" in r ? (
+                  <p className="mt-1 text-muted">{r.error}</p>
+                ) : (
+                  <dl className="mt-2 grid grid-cols-2 gap-x-3 gap-y-2">
+                    {(
+                      [
+                        ["Abonnés", fmt(r.followers)],
+                        ["Publications / semaine", r.perWeek ?? dash],
+                        ["J'aime moyens", fmt(r.avgLikes)],
+                        ["Commentaires moyens", fmt(r.avgComments)],
+                        ["Réactions / 1 000 abonnés", fmt(r.engagementPerThousand)],
+                      ] as const
+                    ).map(([k, v]) => (
+                      <div key={k} className="min-w-0">
+                        <dt className="text-xs text-muted">{k}</dt>
+                        <dd className="num font-semibold">{v}</dd>
+                      </div>
+                    ))}
+                  </dl>
+                )}
+              </li>
+            ))}
+          </ul>
+          <div className="hidden overflow-x-auto sm:block" role="region" aria-label="Comptes comparés" tabIndex={0}>
             <table className={tableClass}>
               <thead>
                 <tr>

@@ -39,6 +39,8 @@ describe("CSS du site public séparée de celle de l'application", () => {
     const css = readFileSync(join(APP, "not-found.css"), "utf8");
     expect(css).not.toMatch(/@import|@source|@tailwind/);
     expect(css.length).toBeLessThan(4000);
+    // Seule feuille de cette page : sans police écrite ici, le navigateur prenait la sienne, à empattements (tour 15).
+    expect(css).toMatch(/font-family: var\(--font-inter\)[^;]*sans-serif/);
   });
 
   it("le site public charge sa feuille allégée avant site.css", () => {

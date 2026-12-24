@@ -116,6 +116,14 @@ describe("Finance › Chiffres du comptable (SIG)", () => {
     expect(v.compare.find((c) => c.key === "payroll")!.altair).toBeNull(); // aucune estimation : Donnée manquante, jamais 0
   });
 
+  it("ventes pas toutes reçues dans ALTAIR : dites à côté de l'écart, restaurants comparés seulement (C19-143)", async () => {
+    const v = await accountingView(A.ctx, [e1, e2, e3], NOV, { fetcher: fake, today: "2026-12-01" });
+    expect(v.sales.late.map((l) => [l.id, l.until, l.missing >= 2])).toEqual([[e1, "2026-11-10", true]]);
+    // Période finie le jour de la dernière vente : rien ne manque.
+    const ok = { from: "2026-11-10", to: "2026-11-10" };
+    expect((await accountingView(A.ctx, [e1], ok, { fetcher: fake, today: "2026-12-01" })).sales.late).toEqual([]);
+  });
+
   it("les salaires du comptable ne se comparent jamais à eux-mêmes (C19-079)", async () => {
     const IC = schema.integrationConnections;
     const [c1] = await db.select().from(IC).where(eq(IC.establishmentId, e1));

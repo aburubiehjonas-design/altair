@@ -209,7 +209,7 @@ describe("Bon de livraison photographié", () => {
     const lineOf = (n: string) => o.lines.find((l) => l.name === n)!.line.id;
     expect(c.prefill).toEqual({
       [lineOf("Tomates grappe")]: { quantity: "10", unitPriceHt: "2.9" },
-      [lineOf("Salade batavia")]: { quantity: "10", unitPriceHt: "0.95" },
+      [lineOf("Salade batavia")]: { quantity: "10", unitPriceHt: null },
       [lineOf("Citrons")]: { quantity: "0", unitPriceHt: null },
     });
     expect(c.number).toBe("BL-4521");

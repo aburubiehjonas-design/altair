@@ -14,12 +14,19 @@ import {
   serviceDay,
   type ClockKind,
 } from "@/lib/team/clock";
+import { MotsDuTableau } from "@/components/help/mots-du-tableau";
 import { ActionForm } from "@/components/ui/action-form";
 import { Alert, Badge, Card, EmptyState, PageHeader, tableClass } from "@/components/ui/primitives";
 import { loadScope } from "../scope-data";
 import { CancelForm } from "../haccp/cancel-form";
 import { EstablishmentPicker } from "@/components/ui/establishment-picker";
-import { applyPlanningAction, approveEventAction, cancelEventAction, manualEventAction } from "./actions";
+import {
+  applyPlanningAction,
+  approveDayAction,
+  approveEventAction,
+  cancelEventAction,
+  manualEventAction,
+} from "./actions";
 import { isCalendarDay } from "@/lib/format/date-heure";
 
 export const metadata: Metadata = { title: "Pointeuse" };
@@ -47,9 +54,12 @@ export default async function ClockDayPage({
   const stateLabel = (st: keyof typeof CLOCK_STATE_LABEL) =>
     st === "absent" && day < today ? "Pas pointé" : CLOCK_STATE_LABEL[st];
   const canManage = hasPermission(s.ctx, "clock.manage");
+  // Reporter écrit dans le planning : sans ce droit, le bouton ne pouvait que refuser.
+  const canApply = canManage && hasPermission(s.ctx, "team.manage");
   // La borne se pose sur la tablette : le comptable la voyait et tombait sur « Accès refusé ».
   const canKiosk = hasPermission(s.ctx, "clock.kiosk");
   const b = est ? await dayBoard(s.ctx, est.id, day) : null;
+  const waiting = b?.rows.reduce((t, r) => t + r.pending, 0) ?? 0;
   const label = new Intl.DateTimeFormat("fr-FR", {
     timeZone: "UTC",
     weekday: "long",
@@ -164,6 +174,24 @@ export default async function ClockDayPage({
               </Card>
             ))}
           </div>
+          {canManage && waiting > 1 && (
+            <Alert tone="warning" title={`${waiting} pointages faits hors ligne attendent votre accord`}>
+              Ils ne comptent pas encore. Validez-les un par un ci-dessous, ou tous ensemble.
+              <ActionForm
+                action={approveDayAction}
+                hidden={{ establishmentId: est.id, day }}
+                submit={`Accepter les ${waiting}`}
+                pending="Un instant…"
+                confirm={{
+                  message:
+                    "Accepter tous les pointages faits hors ligne ce jour-là ? Ils compteront dans les heures. Chacun reste visible et peut être annulé avec un motif.",
+                  confirmLabel: "Accepter",
+                  danger: false,
+                }}
+                buttonClass="mt-2 inline-flex min-h-10 items-center rounded-btn border border-border bg-surface px-4 text-sm font-semibold text-fg shadow-xs hover:border-border-strong hover:bg-surface-2 pointer-coarse:min-h-12"
+              />
+            </Alert>
+          )}
           {!b.rows.length ? (
             <EmptyState
               title="Personne n'est prévu ni n'a pointé ce jour-là"
@@ -300,23 +328,33 @@ export default async function ClockDayPage({
                   </li>
                 ))}
               </ul>
+              <MotsDuTableau
+                mots={{
+                  Prévu: "L'horaire inscrit au planning.",
+                  Pointé: "Le temps vraiment travaillé, d'après les pointages.",
+                  Écart:
+                    "Le temps pointé moins le temps prévu. « + » : la personne a travaillé plus longtemps que prévu.",
+                }}
+              />
             </div>
           )}
           {canManage && (
             <div className="grid gap-6 lg:grid-cols-2">
-              <Card>
-                <h2 className="mb-1 text-lead font-semibold leading-snug text-fg">Reporter dans le planning</h2>
-                <p className="mb-3 text-xs text-muted">
-                  Valide les shifts de la journée avec les heures pointées (arrivée, départ, pauses). Les journées
-                  incomplètes ou avec un pointage à valider restent à faire à la main dans le planning.
-                </p>
-                <ActionForm
-                  action={applyPlanningAction}
-                  hidden={{ establishmentId: est.id, day }}
-                  submit="Reporter les heures pointées"
-                  pending="Report…"
-                />
-              </Card>
+              {canApply && (
+                <Card>
+                  <h2 className="mb-1 text-lead font-semibold leading-snug text-fg">Reporter dans le planning</h2>
+                  <p className="mb-3 text-xs text-muted">
+                    Valide les shifts de la journée avec les heures pointées (arrivée, départ, pauses). Les journées
+                    incomplètes ou avec un pointage à valider restent à faire à la main dans le planning.
+                  </p>
+                  <ActionForm
+                    action={applyPlanningAction}
+                    hidden={{ establishmentId: est.id, day }}
+                    submit="Reporter les heures pointées"
+                    pending="Report…"
+                  />
+                </Card>
+              )}
               <Card>
                 <h2 className="mb-1 text-lead font-semibold leading-snug text-fg">Ajouter un pointage oublié</h2>
                 <p className="mb-3 text-xs text-muted">
@@ -334,8 +372,13 @@ export default async function ClockDayPage({
                         name="employeeId"
                         required
                         aria-label="Salarié"
+                        defaultValue=""
                         className="h-10 rounded-btn border border-border px-3 text-sm text-fg"
                       >
+                        {/* Sans choix par défaut : le premier de la liste recevait le pointage d'un autre. */}
+                        <option value="" disabled>
+                          Choisir le salarié
+                        </option>
                         {b.employees.map((e) => (
                           <option key={e.id} value={e.id}>
                             {e.name}

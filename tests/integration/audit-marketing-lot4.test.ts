@@ -20,6 +20,7 @@ import {
   unregisterWalletDevice,
   walletPassBySerial,
   walletSerialsForDevice,
+  WALLET_MAX_DEVICES,
 } from "@/lib/services/marketing/loyalty-cards";
 import { createCustomer, setConsent } from "@/lib/services/reservations/customers";
 import { createDefaultServices, createReservation } from "@/lib/services/reservations/reservations";
@@ -133,6 +134,21 @@ describe("audit Marketing lot 4 (v0.584)", () => {
     expect(await walletSerialsForDevice(DEVICE, PASS, null)).toBeNull();
     const [card] = await db.select().from(schema.loyaltyCards).where(eq(schema.loyaltyCards.id, serial));
     expect(card!.appleWalletAt).not.toBeNull();
+  });
+
+  it("C13-070 : une carte garde les appareils les plus récents, jamais une liste sans fin", async () => {
+    const auth = `ApplePass ${(await appleWalletUpdates(code))!.authenticationToken}`;
+    const R = schema.loyaltyWalletRegistrations;
+    for (let i = 0; i < WALLET_MAX_DEVICES + 3; i++) {
+      const a = { deviceLibraryId: `appareil-${i}`, passTypeId: PASS, serial, pushToken: PUSH, authorization: auth };
+      expect(await registerWalletDevice(a)).toBe(201);
+      await new Promise((r) => setTimeout(r, 2));
+    }
+    const kept = (await db.select().from(R).where(eq(R.cardId, serial))).map((r) => r.deviceLibraryId);
+    expect(kept).toHaveLength(WALLET_MAX_DEVICES);
+    expect(kept).toContain(`appareil-${WALLET_MAX_DEVICES + 2}`);
+    expect(kept).not.toContain("appareil-0");
+    await db.delete(R);
   });
 
   it("MK-08 : notification APNs en HTTP/2 avec le certificat de la carte, sujet = Pass Type ID, contenu {}", async () => {

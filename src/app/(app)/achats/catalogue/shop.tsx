@@ -1,4 +1,5 @@
 "use client";
+import { pluriel } from "@/lib/format/pluriel";
 import { trouve } from "@/lib/format/sans-accent";
 import { unitCount } from "@/lib/format/quantite";
 import { DialogKeyboard } from "@/components/ui/dialog-keyboard";
@@ -1009,7 +1010,7 @@ export function CatalogShop({
                               className="min-h-11 shrink-0 px-2 font-semibold text-accent touch-manipulation"
                               onClick={() => setLine(it.itemId, g.s.id, proposedFor(it, g.s.id))}
                             >
-                              Ajouter
+                              Ajouter<span className="sr-only"> {it.name}</span>
                             </button>
                           </li>
                         ))}
@@ -1226,6 +1227,10 @@ export function CatalogShop({
 
   return (
     <div className="pb-28 lg:pb-8" data-catalog>
+      {/* Lecteur d'écran : le panier change plus bas dans la page, sans rien annoncer. */}
+      <p role="status" className="sr-only" data-cart-said>
+        {cart.length ? `Panier : ${pluriel(cart.length, "produit")}, ${formatEUR(total)} hors taxes` : ""}
+      </p>
       <nav
         aria-label="Commande"
         className="-mx-1 mb-3 flex gap-1 overflow-x-auto border-b border-border lg:hidden"
@@ -1694,7 +1699,10 @@ const ShopRow = memo(function ShopRow({
       <button
         type="button"
         aria-label={`Retirer un ${it.name}`}
-        onClick={() => act.setLine(it.itemId, line.supplierId, step(line.amount, -1))}
+        onClick={(e) => {
+          followFocus(e.currentTarget, "[data-add]");
+          act.setLine(it.itemId, line.supplierId, step(line.amount, -1));
+        }}
         className="grid h-12 w-12 place-items-center rounded-2xl border border-border bg-surface touch-manipulation"
       >
         <Minus className="h-5 w-5" />
@@ -1712,12 +1720,17 @@ const ShopRow = memo(function ShopRow({
   ) : (
     <button
       type="button"
-      onClick={() => act.add(it, chosen)}
+      onClick={(e) => {
+        followFocus(e.currentTarget, "[data-stepper] button:last-of-type");
+        act.add(it, chosen);
+      }}
       className="inline-flex h-12 items-center gap-2 rounded-2xl border border-border bg-surface px-5 text-base font-semibold shadow-xs touch-manipulation hover:border-border-strong"
       data-add
     >
       <Plus className="h-5 w-5" aria-hidden />
-      Ajouter
+      <span>
+        Ajouter<span className="sr-only"> {it.name}</span>
+      </span>
     </button>
   );
   const heart = (
@@ -1795,6 +1808,17 @@ const ShopRow = memo(function ShopRow({
     </li>
   );
 });
+
+/**
+ * « Ajouter » laisse sa place aux boutons − / + (et l'inverse à zéro) : le bouton touché disparaît, et le lecteur d'écran ou
+ * le clavier repartait du haut de la page (appli Commande, tour 33). Le bouton qui le remplace prend la suite.
+ */
+function followFocus(from: HTMLElement, next: string) {
+  const row = from.closest("[data-catalog-item]");
+  setTimeout(() => {
+    if (!from.isConnected) row?.querySelector<HTMLElement>(next)?.focus({ preventScroll: true });
+  }, 60);
+}
 
 function SupplierDrawer({
   suppliers,

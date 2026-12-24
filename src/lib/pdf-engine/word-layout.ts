@@ -7,6 +7,7 @@
 import type { Raster } from "./page-raster";
 import { readablePlaces } from "./right-to-left";
 import { numeric, toRows, type Grid, type GridRow, type PlacedWord, type Row } from "./rows";
+import { plainXml } from "./parse";
 import type { Panel } from "./drawings";
 import { ruledTables, type Rules } from "./ruled";
 import { columnOf, columnsOf, rowGroups } from "./tables";
@@ -35,15 +36,6 @@ export type WordPage = {
 };
 
 const attr = (s: string, k: string) => Number(new RegExp(`\\b${k}="(-?[\\d.]+)"`).exec(s)?.[1] ?? NaN);
-const plain = (s: string) =>
-  s
-    .replace(/<[^>]+>/g, "")
-    .replace(/&lt;/g, "<")
-    .replace(/&gt;/g, ">")
-    .replace(/&quot;/g, '"')
-    .replace(/&apos;/g, "'")
-    .replace(/&#(\d+);/g, (_, n: string) => String.fromCodePoint(Number(n)))
-    .replace(/&amp;/g, "&");
 
 /** Pages de `pdftotext -bbox-layout` : blocs, lignes et mots, dans l'ordre de lecture. */
 export function parseLayout(html: string): { w: number; h: number; blocks: PlacedWord[][][] }[] {
@@ -67,7 +59,7 @@ export function parseLayout(html: string): { w: number; h: number; blocks: Place
                   y0: attr(m[1]!, "yMin"),
                   x1: attr(m[1]!, "xMax"),
                   y1: attr(m[1]!, "yMax"),
-                  text: plain(m[2]!),
+                  text: plainXml(m[2]!),
                 })),
               ),
             )
@@ -106,7 +98,7 @@ export function parseStyles(xml: string, zoom: number): StyledZone[][] {
     .slice(1)
     .map((page) => {
       for (const m of page.matchAll(/<fontspec id="(\d+)" size="(-?[\d.]+)" family="([^"]*)" color="#([0-9a-f]{6})"/gi))
-        fonts.set(m[1]!, { ...fontOf(plain(m[3]!)), size: Number(m[2]) / zoom, color: m[4]!.toLowerCase() });
+        fonts.set(m[1]!, { ...fontOf(plainXml(m[3]!)), size: Number(m[2]) / zoom, color: m[4]!.toLowerCase() });
       const box = (s: string) => {
         const [x, y, w, h] = ["left", "top", "width", "height"].map((k) => attr(s, k) / zoom) as [
           number,
@@ -122,7 +114,7 @@ export function parseStyles(xml: string, zoom: number): StyledZone[][] {
         if (!style) continue;
         const { x, y, w, h } = box(m[1]!);
         const link = /<a href="([^"]*)"/.exec(m[2]!)?.[1];
-        zones.push({ x0: x, y0: y, x1: x + w, y1: y + h, style: link ? { ...style, link: plain(link) } : style });
+        zones.push({ x0: x, y0: y, x1: x + w, y1: y + h, style: link ? { ...style, link: plainXml(link) } : style });
       }
       return zones;
     });

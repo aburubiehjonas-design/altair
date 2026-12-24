@@ -91,6 +91,8 @@ export const reviewCardSchema = z.object({
 export type ReviewCard = z.infer<typeof reviewCardSchema>;
 
 export const DEFAULT_PHRASE = "Votre avis compte ! Scannez pour nous laisser un mot sur Google.";
+/** QR code « équilibré » : il mène parfois ailleurs que chez Google, la carte ne le nomme donc pas. */
+export const BALANCED_PHRASE = "Votre avis compte ! Scannez pour nous laisser un mot.";
 export const DEFAULT_CARD_COLORS = { fond: "#0c3974", texte: "#ffffff", accent: "#e8b931", verso: "#ffffff" };
 
 /** Valeurs de départ, tirées de l'établissement (nom, adresse) et de sa charte Studio si elle existe. */
@@ -131,6 +133,8 @@ export function defaultCard(d: CardDefaults): ReviewCard {
       horaires: "",
       site: (d.site ?? "")
         .replace(/^https?:\/\/(www\.)?/, "")
+        // Marqueurs de suivi des liens posés sur Google : rien à faire sur une carte imprimée.
+        .replace(/[?&](utm_|gclid|y_source).*$/, "")
         .replace(/\/$/, "")
         .slice(0, 80),
       reseau: (d.reseau ?? "").slice(0, 60),

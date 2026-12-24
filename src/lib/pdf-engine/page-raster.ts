@@ -112,14 +112,23 @@ export function hasInk(page: Raster, scale: number, b: { x0: number; y0: number;
   return high - low > 60;
 }
 
-/** Points d'une image décodée si aucun n'est transparent, sinon null. */
-export async function opaquePixels(img: Image): Promise<Uint8ClampedArray | null> {
+/** Points d'une image décodée (quatre octets chacun). */
+export async function pixelsOf(img: Image): Promise<Uint8ClampedArray> {
   const { createCanvas } = await import("@napi-rs/canvas");
   const g = createCanvas(img.width, img.height).getContext("2d");
   g.drawImage(img, 0, 0);
-  const { data } = g.getImageData(0, 0, img.width, img.height);
-  for (let i = 3; i < data.length; i += 4) if (data[i] !== 255) return null;
-  return data;
+  return g.getImageData(0, 0, img.width, img.height).data;
+}
+
+/** Transparence d'une image, un octet par point ; null si tout est opaque. Règle pure. */
+export function alphaOf(rgba: Uint8ClampedArray): Uint8Array | null {
+  let seen = false;
+  const alpha = new Uint8Array(rgba.length / 4);
+  for (let i = 3, o = 0; i < rgba.length; i += 4, o++) {
+    alpha[o] = rgba[i]!;
+    seen ||= rgba[i] !== 255;
+  }
+  return seen ? alpha : null;
 }
 
 function chunk(type: string, data: Uint8Array): Buffer {
@@ -171,7 +180,7 @@ export function packPixels(rgba: Uint8ClampedArray): { gray: boolean; data: Uint
   return { gray, data };
 }
 
-/** Range l'image dans le document, sans perte. */
+/** Range l'image dans le document, sans perte, avec sa transparence (`SMask`) si elle en a une. */
 export async function embedPixels(
   doc: PDFDocument,
   rgba: Uint8ClampedArray,
@@ -179,14 +188,20 @@ export async function embedPixels(
   height: number,
 ): Promise<PDFRef> {
   const { gray, data } = packPixels(rgba);
-  const dict = doc.context.obj({
-    Type: "XObject",
-    Subtype: "Image",
-    Width: width,
-    Height: height,
-    BitsPerComponent: 8,
-    ColorSpace: gray ? "DeviceGray" : "DeviceRGB",
-    Filter: "FlateDecode",
-  });
-  return doc.context.register(PDFRawStream.of(dict, await pack(data)));
+  const store = async (bytes: Uint8Array, space: string, more = {}) => {
+    const dict = doc.context.obj({
+      Type: "XObject",
+      Subtype: "Image",
+      Width: width,
+      Height: height,
+      BitsPerComponent: 8,
+      ColorSpace: space,
+      Filter: "FlateDecode",
+      ...more,
+    });
+    return doc.context.register(PDFRawStream.of(dict, await pack(bytes)));
+  };
+  const alpha = alphaOf(rgba);
+  const mask = alpha ? { SMask: await store(alpha, "DeviceGray") } : {};
+  return store(data, gray ? "DeviceGray" : "DeviceRGB", mask);
 }

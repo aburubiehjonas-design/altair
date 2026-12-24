@@ -36,7 +36,7 @@ import { EnvoiEnAttente } from "@/components/haccp/envoi-en-attente";
 import { HaccpWhoBar, HaccpWhoGate } from "../tablette/haccp-who-bar";
 import { haccpPeople } from "@/lib/services/account/tablets";
 import { Suspense } from "react";
-import { FloatingDetails, KeepFolds, RestaurantWatch, SessionWatch } from "@/components/shell/plus-tard";
+import { FloatingDetails, KeepFolds, RestaurantWatch, SessionWatch, ShowReply } from "@/components/shell/plus-tard";
 import { BackCloses } from "@/components/shell/back-closes";
 import { KeepSearch } from "@/components/shell/keep-search";
 import { KeepInput } from "@/components/shell/keep-input";
@@ -171,6 +171,15 @@ export default async function AppLayout({ children }: { children: React.ReactNod
               </div>
               <HaccpWhoGate people={people} back={back} late={late} />
             </>
+          )}
+          {s.tablet.device.mode === "haccp" && people.length === 0 && (
+            <p
+              className="mb-4 rounded-2xl border border-warning/30 bg-warning/8 px-4 py-3 text-sm font-medium"
+              data-haccp-sans-equipe
+            >
+              Aucun prénom enregistré&nbsp;: vos saisies ne disent pas qui les a faites. Le responsable ajoute
+              l&apos;équipe dans Personnel et hygiène.
+            </p>
           )}
           <BehindGate closed={needPerson}>{children}</BehindGate>
         </main>
@@ -501,6 +510,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
               <DayWatch />
               <KeepSearch />
               <KeepFolds />
+              <ShowReply />
               <BackCloses />
               <KeepInput owner={`${s.user.id}:${s.org.id}`} />
               {/* Applis des stores : session de 30 à 90 jours, et pas d'onglet à côté pour se reconnecter. */}

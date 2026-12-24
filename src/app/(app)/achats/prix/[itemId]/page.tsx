@@ -123,7 +123,7 @@ export default async function ItemPricePage({ params }: { params: Promise<{ item
       <div className="mb-6 grid gap-4 lg:grid-cols-[2fr_1fr]">
         <Card>
           <CardTitle
-            hint={`Fenêtre ${rises.control.riseWindowDays} jours, seuil ${fmtThreshold(threshold)} % (réglage de l'organisation)`}
+            hint={`Prix comparés sur ${rises.control.riseWindowDays} jours, seuil ${fmtThreshold(threshold)} % (réglage de l'organisation)`}
           >
             Hausse et impact annuel
           </CardTitle>
@@ -377,14 +377,18 @@ export default async function ItemPricePage({ params }: { params: Promise<{ item
                   <Input id="of-price" name="priceHt" inputMode="decimal" required />
                 </div>
                 <div>
-                  <Label htmlFor="of-qty" required>
-                    Contenu
+                  <Label
+                    htmlFor="of-qty"
+                    required
+                    aide="La quantité achetée à ce prix. Pour un sac de 25 kg, écrivez 25 puis choisissez kg."
+                  >
+                    Quantité pour ce prix
                   </Label>
                   <Input id="of-qty" name="contentQuantity" inputMode="decimal" defaultValue="1" required />
                 </div>
                 <div>
-                  <Label htmlFor="of-unit" required>
-                    Unité du contenu
+                  <Label htmlFor="of-unit" required aide="L'unité de cette quantité : kilo, litre ou pièce.">
+                    Unité
                   </Label>
                   <Select id="of-unit" name="contentUnit" defaultValue={h.item.unit}>
                     {PURCHASE_UNITS.map((u) => (

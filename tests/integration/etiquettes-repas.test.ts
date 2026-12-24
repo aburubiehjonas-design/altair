@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { eq, inArray, sql } from "drizzle-orm";
-import { kitchenLabels, purchaseItems } from "@/lib/db/schema";
+import { kitchenLabels, purchaseItems, shifts } from "@/lib/db/schema";
 import { db, pool } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { createInvoice, createSupplier } from "@/lib/services/purchasing/purchases";
@@ -404,5 +404,68 @@ describe("repas du personnel", () => {
       "Max",
     ]);
     await expect(staffMealRecap(B.ctx, est, "2026-12")).rejects.toThrow(PermissionDeniedError);
+  });
+
+  it("C01-165 : un salarié prêté par un autre restaurant est proposé le jour où il est au planning ici", async () => {
+    const autre = (
+      await createEstablishment(A.ctx, {
+        companyId: (await createCompany(A.ctx, { legalName: "Prêt SAS" })).id,
+        name: "Annexe",
+      })
+    ).id;
+    const zoe = (
+      await createEmployee(A.ctx, {
+        establishmentId: autre,
+        team: "Cuisine",
+        firstName: "Zoé",
+        birthName: "Fictive",
+        contract: {
+          kind: "cdi",
+          startDate: "2026-01-01",
+          position: "Commis",
+          weeklyHours: "35",
+          hourlyRateGross: "12",
+        },
+      })
+    ).id;
+    await db.insert(shifts).values({
+      organizationId: A.ctx.organizationId,
+      establishmentId: est,
+      employeeId: zoe,
+      date: "2026-12-03",
+      startTime: "09:00",
+      endTime: "15:00",
+      team: "Cuisine",
+      createdBy: A.ctx.userId,
+    });
+    const names = async (day: string) =>
+      (await mealBeneficiaryChoices(chef, est, day)).map((p) => [p.firstName, p.working]);
+    expect(await names("2026-12-03")).toEqual([
+      ["Zoé", true],
+      ["Eva", false],
+      ["Max", false],
+    ]);
+    expect((await names("2026-12-04")).map(([n]) => n)).toEqual(["Eva", "Max"]);
+  });
+});
+
+describe("étiquettes saisies après coup et durées mémorisées (tour 16)", () => {
+  const base = { establishmentId: "", kind: "ouverture" as const, preparedBy: "Max F." };
+  it("une durée trop longue à mémoriser est expliquée, l'étiquette seule passe (C01-148)", async () => {
+    const o = { ...base, establishmentId: est, itemId: creme, days: 75 };
+    await expect(printKitchenLabel(chef, { ...o, remember: true }, NOW)).rejects.toThrow(/60 jours au plus/);
+    expect((await printKitchenLabel(chef, o, NOW)).passed).toBe(false);
+    await expect(
+      printKitchenLabel(chef, { ...o, kind: "decongelation", days: 45, remember: true }, NOW),
+    ).rejects.toThrow(/30 jours au plus/);
+  });
+  it("un jour passé : date dépassée signalée, aucune heure imprimée (C01-147, C01-150)", async () => {
+    const r = await printKitchenLabel(
+      chef,
+      { ...base, establishmentId: est, productLabel: "Fond brun", day: "2026-11-26", days: 2 },
+      NOW,
+    );
+    expect(r).toMatchObject({ dlc: "2026-11-28", passed: true });
+    expect((await labelsForPrint(chef, [r.id])).labels[0]!.producedAt).toBe("26/11/2026");
   });
 });

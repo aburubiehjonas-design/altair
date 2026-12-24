@@ -1,5 +1,6 @@
 import { Img } from "@/components/ui/img";
 import type { Metadata } from "next";
+import { Fragment } from "react";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
@@ -21,6 +22,7 @@ import {
   sendToListingAction,
 } from "./actions";
 import { GooglePhotoUpload } from "./upload";
+import { RestaurantLink } from "@/components/ui/restaurant-link";
 
 export const metadata: Metadata = { title: "Mes photos pour Google" };
 export const dynamic = "force-dynamic";
@@ -54,8 +56,9 @@ export default async function GooglePhotosPage({
   const { items, page, pages } = photoPage(nextThenNewest(lib.photos), sp.p);
   const tab = (on: boolean) =>
     `inline-flex h-10 shrink-0 items-center rounded-full border px-3 text-xs font-semibold lg:h-8 ${on ? "border-accent bg-accent-soft" : "border-border bg-surface hover:border-border-strong hover:bg-surface-2"}`;
+  // Une saisie commencée pour un restaurant ne suit jamais vers un autre.
   return (
-    <>
+    <Fragment key={est.id}>
       <PageHeader
         eyebrow={`Marketing · Google · ${est.name}`}
         title="Mes photos"
@@ -64,14 +67,14 @@ export default async function GooglePhotosPage({
       {scope.establishments.length > 1 && (
         <nav aria-label="Établissement" className="-mx-4 mb-4 flex gap-2 overflow-x-auto px-4 lg:mx-0 lg:px-0">
           {scope.establishments.map((e) => (
-            <Link
+            <RestaurantLink
               key={e.id}
               href={`/reputation/photos?e=${e.id}`}
               aria-current={e.id === est.id ? "page" : undefined}
               className={tab(e.id === est.id)}
             >
               {e.name}
-            </Link>
+            </RestaurantLink>
           ))}
         </nav>
       )}
@@ -237,7 +240,7 @@ export default async function GooglePhotosPage({
           </ul>
         </section>
       )}
-    </>
+    </Fragment>
   );
 }
 

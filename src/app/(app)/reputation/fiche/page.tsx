@@ -1,5 +1,6 @@
 import { Check } from "lucide-react";
 import type { Metadata } from "next";
+import { Fragment } from "react";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
 import { getGoogleFiche, googleReadingProblems, type FicheKpi } from "@/lib/services/marketing/google-fiche";
@@ -9,6 +10,7 @@ import { Alert, Card, CardTitle, EmptyState, PageHeader } from "@/components/ui/
 import { GoogleReadingAlert } from "@/components/google/reading-alert";
 import { loadScope } from "../../scope-data";
 import { nombre } from "@/lib/format/nombre";
+import { RestaurantLink } from "@/components/ui/restaurant-link";
 
 export const metadata: Metadata = { title: "Ma fiche Google" };
 export const dynamic = "force-dynamic";
@@ -92,8 +94,9 @@ export default async function GoogleFichePage({
   const maxKw = Math.max(1, ...f.keywords.map((k) => k.count ?? k.below ?? 0));
   const maxStar = Math.max(1, ...f.stars.map((x) => x.count));
   const m = f.month;
+  // Une saisie commencée pour un restaurant ne suit jamais vers un autre.
   return (
-    <>
+    <Fragment key={est.id}>
       <PageHeader
         eyebrow={`Marketing · Google · ${est.name}`}
         title="Ma fiche Google"
@@ -102,14 +105,14 @@ export default async function GoogleFichePage({
       {scope.establishments.length > 1 && (
         <nav aria-label="Établissement" className="-mx-4 mb-4 flex gap-2 overflow-x-auto px-4 lg:mx-0 lg:px-0">
           {scope.establishments.map((e) => (
-            <Link
+            <RestaurantLink
               key={e.id}
               href={`/reputation/fiche?e=${e.id}`}
               aria-current={e.id === est.id ? "page" : undefined}
               className={tab(e.id === est.id)}
             >
               {e.name}
-            </Link>
+            </RestaurantLink>
           ))}
         </nav>
       )}
@@ -410,6 +413,6 @@ export default async function GoogleFichePage({
           </>
         )}
       </div>
-    </>
+    </Fragment>
   );
 }

@@ -12,6 +12,7 @@ import { FigureCard } from "@/components/finance/figure";
 import { ActionForm } from "@/components/ui/action-form";
 import { Alert, Badge, Card, Input, Label, PageHeader, tableClass } from "@/components/ui/primitives";
 import { EstablishmentPicker } from "@/components/ui/establishment-picker";
+import { CHAMPS_LUS, champsLus } from "@/lib/web/saisie-fusion";
 import { cashSettingsAction } from "./actions";
 import { TreasuryChart } from "./chart";
 import { pluriel } from "@/lib/format/pluriel";
@@ -357,9 +358,25 @@ export async function CashView({
               Seule information à donner une fois : le régime de TVA et son jour d&apos;échéance dépendent de votre
               dossier, ALTAIR ne les devine pas. Demandez-les à votre expert-comptable.
             </p>
-            <ActionForm action={cashSettingsAction} hidden={{ establishmentId: est.id }} submit="Enregistrer">
+            <ActionForm
+              action={cashSettingsAction}
+              hidden={{
+                establishmentId: est.id,
+                [CHAMPS_LUS]: champsLus({
+                  vatRegime: p.settings.vatRegime,
+                  vatDueDay: String(p.settings.vatDueDay ?? ""),
+                  alertThreshold: p.settings.alertThreshold ? Money.of(p.settings.alertThreshold).toFixed() : "",
+                }),
+              }}
+              submit="Enregistrer"
+            >
               <div>
-                <Label htmlFor="c-reg">Déclaration de TVA</Label>
+                <Label
+                  htmlFor="c-reg"
+                  aide="Tous les mois, tous les trois mois ou une fois par an : votre comptable vous le dira."
+                >
+                  Déclaration de TVA
+                </Label>
                 <KeptSelect id="c-reg" name="vatRegime" defaultValue={p.settings.vatRegime ?? ""} className={sel}>
                   <option value="">Non renseignée</option>
                   {VAT_REGIMES.map((r) => (

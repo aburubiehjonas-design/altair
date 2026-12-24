@@ -1,7 +1,7 @@
 /**
  * Décisions graves sur le compte (audit 360° C07-055, 24/12/2026) : fermeture demandée ou annulée, restaurant ou société
- * effacé, direction transférée. Avant, rien ne partait : une session laissée ouverte suffisait pour programmer l'effacement de
- * tout le compte, et le propriétaire ne l'apprenait qu'en rouvrant ALTAIR. Il reçoit maintenant la cloche, l'e-mail et le
+ * effacé, direction transférée, archive complète téléchargée, accès de direction donné (C13-076). Avant, rien ne partait :
+ * une session laissée ouverte suffisait pour programmer l'effacement de tout le compte, et le propriétaire ne l'apprenait qu'en rouvrant ALTAIR. Il reçoit maintenant la cloche, l'e-mail et le
  * téléphone (sujet « Sécurité du compte »), dans la transaction de la décision.
  */
 import { and, eq, isNull } from "drizzle-orm";
@@ -49,6 +49,8 @@ export async function noticeOwners(
     ...n,
     // Fermeture demandée, annulée puis redemandée dans la foulée : chaque décision s'annonce.
     sansDoublon: true,
+    // Sinon il suffirait de couper le sujet avant d'agir (C13-075).
+    emailToujours: true,
     email: ({ firstName, link, cfg }) => ({
       subject: `${n.title} (ALTAIR)`,
       text: [`Bonjour ${firstName},`, "", n.body, "", ...(link ? [link, ""] : []), cfg.senderName].join("\n"),

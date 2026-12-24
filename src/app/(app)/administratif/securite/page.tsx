@@ -154,7 +154,7 @@ function EntryForm({ kind, est, today }: { kind: "controle" | "exercice_incendie
           </>
         )}
         <Field id={`${k}-next`} label="Prochaine date (sinon proposée)">
-          <Input id={`${k}-next`} name="nextDueOn" type="date" min={today} />
+          <Input id={`${k}-next`} name="nextDueOn" type="date" />
         </Field>
         <Field id={`${k}-obs`} label="Observations" wide>
           <textarea id={`${k}-obs`} name="observations" rows={2} maxLength={2000} className={area} />

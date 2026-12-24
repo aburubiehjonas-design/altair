@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { requirePage } from "@/lib/auth/session";
+import { sansFicheTechnique } from "@/lib/haccp/hors-pack";
+import { pathHidden, viewOf } from "@/lib/modules/packs";
 import { hasPermission } from "@/lib/auth/permissions";
 import { haccpAllergens } from "@/lib/services/haccp/allergen-matrix";
 import { dishesToComplete } from "@/lib/haccp/allergens";
@@ -44,8 +46,8 @@ export default async function HaccpAllergensPage({
       <PageHeader eyebrow="ALTAIR HACCP" title="Allergènes" description="Touchez ce que le client ne mange pas." />
       {!dishes.length ? (
         <EmptyState title="Aucun plat à la carte">
-          Donnez un prix de vente à vos fiches techniques.
-          {canFix && (
+          {sansFicheTechnique(viewOf(s.org!), !!s.tablet)}
+          {canFix && !pathHidden("/menus", viewOf(s.org!)) && (
             <>
               {" "}
               <Link href="/menus" className="text-accent underline underline-offset-2">

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { Fragment } from "react";
 import Link from "next/link";
 import QRCode from "qrcode";
 import { Gift, Star } from "lucide-react";
@@ -19,6 +20,7 @@ import { nombre } from "@/lib/format/nombre";
 import { pickMembers } from "@/lib/loyalty/members";
 import { Pager } from "@/components/ui/pager";
 import { lienEtablissement } from "@/lib/web/lien-etablissement";
+import { RestaurantLink } from "@/components/ui/restaurant-link";
 
 export const metadata: Metadata = { title: "Fidélité" };
 const btn =
@@ -64,8 +66,9 @@ export default async function LoyaltyPage({
   const signup = p?.signupCode ? signupUrl(p.signupCode) : null;
   const qr = signup ? await QRCode.toString(signup, { type: "svg", margin: 1 }) : null;
   const wallets = [appleWalletConfig() && "Apple Wallet", googleWalletConfig() && "Google Wallet"].filter(Boolean);
+  // Une saisie commencée pour un restaurant ne suit jamais vers un autre.
   return (
-    <>
+    <Fragment key={est.id}>
       <PageHeader
         eyebrow="Marketing · Clients"
         title="Programme de fidélité"
@@ -74,13 +77,13 @@ export default async function LoyaltyPage({
       {scope.establishments.length > 1 && (
         <nav aria-label="Établissement" className="mb-4 flex flex-wrap gap-2">
           {scope.establishments.map((e) => (
-            <Link
+            <RestaurantLink
               key={e.id}
               href={`/clients/fidelite?e=${e.id}`}
               className={`inline-flex h-11 shrink-0 items-center gap-1.5 rounded-full border px-3.5 text-sm touch-manipulation lg:h-8 ${e.id === est.id ? "border-accent/40 bg-accent-soft font-semibold text-accent" : "border-border bg-surface font-medium text-muted hover:bg-surface-2 hover:text-fg"}`}
             >
               {e.name}
-            </Link>
+            </RestaurantLink>
           ))}
         </nav>
       )}
@@ -408,6 +411,6 @@ export default async function LoyaltyPage({
           </Card>
         </div>
       </div>
-    </>
+    </Fragment>
   );
 }

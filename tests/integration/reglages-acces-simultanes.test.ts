@@ -4,7 +4,9 @@ import { db, pool, schema } from "@/lib/db/pool";
 import { ROLE_PERMISSIONS } from "@/lib/auth/permissions";
 import {
   MemberError,
+  accessFingerprint,
   inviteMember,
+  listMembers,
   removeMember,
   setMemberPermissions,
   transferOwnership,
@@ -99,5 +101,74 @@ describe("C07-024 : même invitation envoyée par deux responsables", () => {
     );
     expect(r.filter((x) => x.status === "fulfilled")).toHaveLength(1);
     for (const x of r) if (x.status === "rejected") expect(x.reason).toBeInstanceOf(MemberError);
+  });
+});
+
+const empreinte = async (id: string) => {
+  const m = (await listMembers(A.ctx)).find((x) => x.id === id)!;
+  return accessFingerprint({
+    role: m.role,
+    all: m.all,
+    establishmentIds: m.establishments.map((e) => e.id),
+    added: m.permissionsAdded,
+    removed: m.permissionsRemoved,
+  });
+};
+const avis = async (userId: string) =>
+  (await db.select().from(schema.notifications).where(eq(schema.notifications.userId, userId))).filter(
+    (n) => n.kind === "acces_change",
+  );
+
+describe("C07-059 : page d'accès restée ouverte pendant qu'un autre responsable change l'accès", () => {
+  it("l'ancien accès n'est pas rendu, et la page à jour enregistre normalement", async () => {
+    const m = await invite("ouverte@test.local");
+    const vue = await empreinte(m.id);
+    await updateMember(A.ctx, m.id, { role: "viewer", allEstablishments: true });
+    await expect(
+      updateMember(A.ctx, m.id, { role: "director", allEstablishments: true }, undefined, vue),
+    ).rejects.toThrow(/rechargez/);
+    expect(await role(m.id)).toBe("viewer");
+    await updateMember(A.ctx, m.id, { role: "director", allEstablishments: true }, undefined, await empreinte(m.id));
+    expect(await role(m.id)).toBe("director");
+  });
+
+  it("un droit réglé un par un entre-temps compte aussi ; l'ordre des listes ne compte pas", async () => {
+    const m = await invite("fin@test.local");
+    const vue = await empreinte(m.id);
+    await setMemberPermissions(A.ctx, m.id, ROLE_PERMISSIONS.director.slice(1));
+    await expect(
+      updateMember(A.ctx, m.id, { role: "viewer", allEstablishments: true }, undefined, vue),
+    ).rejects.toThrow(/rechargez/);
+    const a = { role: "viewer", all: false, added: null, removed: [] };
+    expect(accessFingerprint({ ...a, establishmentIds: ["1", "2"] })).toBe(
+      accessFingerprint({ ...a, establishmentIds: ["2", "1"] }),
+    );
+  });
+});
+
+describe("C07-060 : la personne sait que son accès a changé", () => {
+  it("un avis au changement de rôle, aucun quand rien ne change, aucun à la première invitation", async () => {
+    const m = await invite("avisee@test.local");
+    expect(await avis(m.userId)).toHaveLength(0);
+    await updateMember(A.ctx, m.id, { role: "viewer", allEstablishments: true });
+    await updateMember(A.ctx, m.id, { role: "viewer", allEstablishments: true });
+    const [un, ...reste] = await avis(m.userId);
+    expect(reste).toHaveLength(0);
+    expect(un!.title).toBe("Vos accès ont changé");
+    expect(un!.body).toContain("pour tous les restaurants");
+  });
+
+  it("une personne retirée puis reprise, dont le compte sert encore, est prévenue", async () => {
+    const m = await invite("reprise@test.local");
+    await removeMember(A.ctx, m.id);
+    await inviteMember(A.ctx, {
+      name: "Personne",
+      email: "reprise@test.local",
+      role: "viewer",
+      allEstablishments: true,
+    });
+    const recus = await avis(m.userId);
+    expect(recus.map((n) => n.title)).toEqual(["Un accès vous est ouvert"]);
+    expect(recus[0]!.body).toContain("mot de passe habituel");
   });
 });

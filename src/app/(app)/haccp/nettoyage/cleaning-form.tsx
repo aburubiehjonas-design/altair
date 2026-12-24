@@ -174,7 +174,7 @@ export function CleaningForm({ establishmentId, zones }: { establishmentId: stri
                         <span className="block font-medium text-fg">
                           {t.name}
                           {t.late && (
-                            <span className="ml-2 rounded-full bg-danger/12 px-2 py-0.5 text-xs font-semibold text-danger">
+                            <span className="ml-2 whitespace-nowrap rounded-full bg-danger/12 px-2 py-0.5 text-xs font-semibold text-danger">
                               En retard
                             </span>
                           )}

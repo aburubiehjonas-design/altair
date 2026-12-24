@@ -181,6 +181,8 @@ export type RecallProduct = {
   barcode?: string | null;
   lot?: string | null;
   when?: string | null;
+  /** Moment exact où le produit est entré ou a été ouvert ici ; absent pour le catalogue. */
+  at?: Date | null;
 };
 export type RecallMatch = {
   strength: "certain" | "probable" | "a_verifier";
@@ -242,6 +244,22 @@ export function matchRecall(
     reasons: [...new Set(products2.map((h) => `${h.p.name} : ${h.why}`))].slice(0, 8),
     products: products2.map((h) => h.p).slice(0, 20),
   };
+}
+
+/**
+ * Produits d'un lot rappelé arrivés ou ouverts après `closedAt` (C01-167) : un rappel clos « produit non présent » restait
+ * muet quand le lot en cause était livré ensuite. Seul le n° de lot compte : la même marque livrée chaque jour ne rouvre rien.
+ */
+export function recalledLotsSince(
+  recall: Pick<ParsedRecall, "lots">,
+  products: readonly RecallProduct[],
+  closedAt: Date,
+): RecallProduct[] {
+  const lots = new Set(recall.lots);
+  return products.filter((p) => {
+    const l = normalizeLot(p.lot);
+    return !!l && lots.has(l) && !!p.at && p.at > closedAt;
+  });
 }
 
 export const STRENGTH_LABEL: Record<RecallMatch["strength"], string> = {
