@@ -1918,6 +1918,14 @@ export async function weekPerformance(
   const realCost = days.some((d) => d.realCost)
     ? sum(days.filter((d) => d.validatedCount).map((d) => d.realCost))
     : null;
+  // Semaine en cours : seulement les heures et le coût des jours dont le CA est connu. Trois jours de ventes divisés par sept
+  // jours d'heures donnaient une productivité trop basse et un coût trop lourd (C02-090).
+  const salesMinutes = salesDays.reduce((n, d) => n + (d.allValidated ? (d.realMinutes ?? 0) : d.plannedMinutes), 0);
+  // Une partie de la semaine peut ne tenir qu'à une personne : son taux se lirait, réservé à la paie ou à la finance.
+  const salesCost =
+    salesDays.length && (laborSeen || days.every((d) => d.salesHt || !d.shiftCount))
+      ? sum(salesDays.map((d) => (d.allValidated ? d.realCost : d.plannedCost)))
+      : null;
   const allValidated = days.every((d) => d.shiftCount === 0 || d.allValidated) && days.some((d) => d.shiftCount);
   const hoursBudgetMin = w.budget.hoursBudget ? Number(w.budget.hoursBudget.times(60).toFixed(0)) : null;
   // Coût chargé estimé (K-038) : coût brut du jour × (1 + coefficient de charges patronales en vigueur ce jour-là),
@@ -1986,8 +1994,8 @@ export async function weekPerformance(
       realCost,
       salesHt,
       meals: w.rows.reduce((n, r) => n + r.meals, 0),
-      productivity: productivity(salesHt, allValidated ? realMinutes : plannedMinutes),
-      costPct: costPct(allValidated ? realCost : plannedCost, salesHt),
+      productivity: productivity(salesHt, salesMinutes),
+      costPct: costPct(salesCost, salesHt),
     },
     forecast: {
       salesHt: w.budget.salesForecastHt,
@@ -3042,7 +3050,7 @@ async function yearDoneUncached(ctx: AccessContext, ids: string[], from: string,
               ids.map((i) => sql`${i}::uuid`),
               sql`, `,
             )})
-            and date >= ${from}::date and date <= ${to}::date
+            and date >= ${from}::date and date <= ${to}::date and ${expectedShift()}
           group by 1, 2, 3)
         select p.employee_id as "employeeId", to_char(p.day, 'YYYY-MM-DD') as "day", p.punches as "punches",
           coalesce(s.shifts, '[]'::json) as "shifts"

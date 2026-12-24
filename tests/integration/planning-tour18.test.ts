@@ -2,10 +2,13 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { and, eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
+import type { Permission } from "@/lib/auth/permissions";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
+import { importSalesFile } from "@/lib/services/finance/sales";
 import { createEmployee } from "@/lib/services/team/team";
 import {
   createShift,
+  cumulativeBalances,
   duplicateWeek,
   moveAbsences,
   moveShift,
@@ -14,9 +17,10 @@ import {
   updateShift,
   validateDay,
   validateShift,
+  weekPerformance,
   whoWorks,
 } from "@/lib/services/team/planning";
-import { addDays, mondayOf } from "@/lib/team/planning";
+import { addDays, mondayOf, shiftInstants } from "@/lib/team/planning";
 import { todayParis } from "@/lib/services/team/employee-space";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
@@ -144,6 +148,57 @@ describe("absences", () => {
     await shift(day, { employeeId: zoe });
     await setAbsence(A.ctx, { employeeId: tom, date: day, kind: "maladie" });
     expect((await whoWorks(A.ctx, [est], day)).map((r) => r.s.employeeId)).toEqual([zoe]);
+  });
+});
+
+describe("compteurs de la semaine", () => {
+  it("cumul : la matinée d'absence n'est pas retirée des heures pointées le soir (C02-089)", async () => {
+    const week = addDays(PAST, 7);
+    const balance = async () => (await cumulativeBalances(A.ctx, est, week)).get(zoe)!.minutes;
+    await shift(addDays(week, 1), { employeeId: zoe });
+    const evening = await shift(addDays(week, 1), { employeeId: zoe, startTime: "18:00", endTime: "23:00" });
+    await setAbsence(A.ctx, { employeeId: zoe, date: addDays(week, 1), kind: "maladie", part: "matin" });
+    const planned = await balance();
+    await db.insert(schema.clockEvents).values(
+      (["in", "out"] as const).map((kind) => ({
+        organizationId: A.ctx.organizationId,
+        establishmentId: est,
+        employeeId: zoe,
+        kind,
+        at: shiftInstants(evening.date, "18:00", "23:30")[kind === "in" ? "start" : "end"],
+        day: evening.date,
+        source: "borne",
+        status: "ok",
+        createdBy: A.ctx.userId,
+      })),
+    );
+    // Prévu 5 h le soir, pointé 5 h 30.
+    expect((await balance()) - planned).toBe(30);
+  });
+
+  it("semaine en cours : productivité et coût sur les seuls jours dont le CA est connu (C02-090)", async () => {
+    const week = addDays(PAST, -7);
+    for (const i of [0, 1, 2]) await shift(addDays(week, i));
+    const csv = `date;reference;categorie;montant_ttc;taux_tva;couverts;mode_paiement\n${week};T1;Cuisine;1100,00;10;40;CB`;
+    const r = await importSalesFile(A.ctx, {
+      establishmentId: est,
+      fileName: "v.csv",
+      content: csv,
+      today: todayParis(),
+    });
+    expect(r.ok).toBe(true);
+    const t = (await weekPerformance(A.ctx, est, week)).totals;
+    expect(t.productivity!.toFixed(2)).toBe("200.00"); // 1 000 € HT ÷ 5 h, et non ÷ 15 h
+    expect(t.costPct!.toString()).toBe("6.5"); // 5 h × 13 €
+    // Un seul jour connu donnerait le taux d'une personne : rien sans la lecture de la paie.
+    const chef = await weekPerformance(
+      { ...A.ctx, role: "chef", permissions: new Set<Permission>(["team.view", "sales.view"]) },
+      est,
+      week,
+    );
+    expect(chef.laborSeen).toBe(false);
+    expect(chef.totals.productivity!.toFixed(2)).toBe("200.00");
+    expect(chef.totals.costPct).toBeNull();
   });
 });
 
