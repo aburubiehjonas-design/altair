@@ -20,6 +20,7 @@ import {
 } from "@/lib/services/finance/bank";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { dashboardTiles } from "@/lib/services/steering/dashboard";
+import { addDays } from "@/lib/reservations/rules";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 let A: Awaited<ReturnType<typeof makeTenant>>, B: Awaited<ReturnType<typeof makeTenant>>;
@@ -188,5 +189,34 @@ describe("banque", () => {
     expect(staff.bank).toBeNull();
     const none = await dashboardTiles(A.ctx, [], "all", "2026-12-07");
     expect(none).toEqual({ activity: null, bank: null, bookings: null, reviews: null });
+  });
+
+  it("relevé en retard : ventes, achats et salaires gardent leur rythme (C19-120)", async () => {
+    const co = await createCompany(B.ctx, { legalName: "Relevé en retard SAS" });
+    const e = (await createEstablishment(B.ctx, { companyId: co.id, name: "En retard" })).id;
+    await createDefaultRules(B.ctx);
+    const account = await saveAccount(B.ctx, null, {
+      establishmentId: e,
+      name: "Compte",
+      openingBalance: "10000",
+      openingDate: "2026-08-01",
+    });
+    const fr = (d: string) => d.split("-").reverse().join("/");
+    const rows: string[] = [];
+    // 100 € de cartes par jour du 1er août au 20 novembre, salaires le 28 ; relevé suivant pas encore importé.
+    for (let d = "2026-08-01"; d <= "2026-11-20"; d = addDays(d, 1)) {
+      rows.push(`${fr(d)};REMISE CARTE ${d.replaceAll("-", "")};100,00;`);
+      if (d.endsWith("-28")) rows.push(`${fr(d)};VIR SALAIRES;-900,00;`);
+    }
+    expect((await importStatement(B.ctx, { accountId: account.id, fileName: "r.csv", content: csv(rows) })).ok).toBe(
+      true,
+    );
+    const t = await treasury(B.ctx, e, "2026-12-10", 30);
+    if (!t.hasData) throw new Error("données attendues");
+    expect(t.salesTotal).toBe("3000.00"); // 30 jours × 100 €
+    expect(t.salesNote).toContain("Dernière opération lue le 20/11/2026.");
+    // Novembre pas lu : août à octobre servent de repère, les salaires de décembre sont comptés.
+    expect(t.habitualTotal).toBe("-900.00");
+    expect(t.missingOutflows).not.toContain("Salaires");
   });
 });

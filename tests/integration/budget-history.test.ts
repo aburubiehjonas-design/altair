@@ -150,6 +150,7 @@ describe("objectifs automatiques depuis l'historique", () => {
         "date;reference;categorie;montant_ttc;taux_tva;couverts",
         ...day("2025-10-07"),
         ...day("2026-10-06"),
+        "2026-10-31;Z;Cuisine;0,00;10;0",
       ].join("\n"),
       today: "2026-11-29",
     });
@@ -184,8 +185,9 @@ describe("objectifs automatiques depuis l'historique", () => {
           A.ctx,
           { trigger: "food_cost", params: thresholdPct ? { thresholdPct } : {} },
           [e2],
-          "2026-10-31",
-          new Date("2026-10-31T12:00:00Z"),
+          // Les 5 premiers jours, l'alerte parle du mois terminé (C19-122).
+          "2026-11-02",
+          new Date("2026-11-02T12:00:00Z"),
         )
       ).items.map((i) => i.title);
     expect(await alert()).toEqual([]);

@@ -9,6 +9,13 @@ import { Money, formatEUR } from "@/lib/finance/money";
 import { useKeptSubmit } from "@/components/ui/kept-submit";
 import { pluriel } from "@/lib/format/pluriel";
 
+const SHOWN_WARNINGS = 10;
+/** Les avertissements au-delà des 10 affichés sont comptés, jamais cachés (C19-123). */
+const MoreWarnings = ({ count }: { count: number }) =>
+  count > SHOWN_WARNINGS ? (
+    <li>et {pluriel(count - SHOWN_WARNINGS, "autre avertissement", "autres avertissements")}.</li>
+  ) : null;
+
 export function ImportForm({
   establishments,
   defaultEstablishment,
@@ -74,11 +81,12 @@ export function ImportForm({
             {formatEUR(Money.of(state.totals.vat))}. Statut : donnée réelle non validée.
             {state.warnings.length > 0 && (
               <ul className="mt-2 list-disc pl-5 text-xs">
-                {state.warnings.slice(0, 10).map((w, i) => (
+                {state.warnings.slice(0, SHOWN_WARNINGS).map((w, i) => (
                   <li key={i}>
-                    Ligne {w.line} : {w.message}
+                    {w.line > 0 ? `Ligne ${w.line}` : "Fichier"} : {w.message}
                   </li>
                 ))}
+                <MoreWarnings count={state.warnings.length} />
               </ul>
             )}
           </Alert>
@@ -117,12 +125,13 @@ export function ImportForm({
             )}
             {state.warnings.length > 0 && (
               <ul className="mt-2 list-disc pl-5 text-xs" data-testid="import-warnings">
-                {state.warnings.slice(0, 10).map((w, i) => (
+                {state.warnings.slice(0, SHOWN_WARNINGS).map((w, i) => (
                   <li key={i}>
                     Avertissement {w.line > 0 ? `ligne ${w.line}` : "fichier"}
                     {w.column ? ` (${w.column})` : ""} : {w.message}
                   </li>
                 ))}
+                <MoreWarnings count={state.warnings.length} />
               </ul>
             )}
           </Alert>

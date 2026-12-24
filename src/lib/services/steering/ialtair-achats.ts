@@ -130,16 +130,22 @@ export async function factures(d: Demande): Promise<Bloc> {
       ? periodeDe(d, "achats")
       : { nature: "plage", period: an, entiere: an, enCours: false, dit: "les douze derniers mois", parDefaut: false };
   const borne = seuilMontant(d.texte);
+  const petite = /(?<= |^)petites?(?= |$)/.test(d.texte);
+  const grosse = /(?<= |^)(?:grosses?|cheres?|elevees?)(?= |$)/.test(d.texte);
+  // Un avoir diminue le total des achats ; il n'est jamais « la plus grosse facture » ni « la dernière » (C19-110).
+  const estAvoir = (x: { inv: { kind: string } }) => x.inv.kind === "credit_note";
+  const sansAvoirs = recente || grosse || petite || !!borne;
   const lues = (await listInvoices(d.ctx, d.ids, p.period)).filter(
     (x) =>
+      !(sansAvoirs && estAvoir(x)) &&
       (!demandes.size || demandes.has(x.supplierName)) &&
       (!borne ||
         (borne.plus
           ? Money.of(x.inv.totalTtc).compare(Money.of(borne.montant)) > 0
           : Money.of(x.inv.totalTtc).compare(Money.of(borne.montant)) < 0)),
   );
-  const petite = /(?<= |^)petites?(?= |$)/.test(d.texte);
-  const grosse = /(?<= |^)(?:grosses?|cheres?|elevees?)(?= |$)/.test(d.texte);
+  const avoirs = lues.filter(estAvoir).length;
+  const montantDe = (x: (typeof lues)[number], cle: "totalHt" | "totalTtc") => signed(x.inv.kind, x.inv[cle]);
   if (grosse || petite)
     lues.sort((a, b) => Money.of(b.inv.totalTtc).compare(Money.of(a.inv.totalTtc)) * (petite ? -1 : 1));
   const une = lues[0];
@@ -153,7 +159,7 @@ export async function factures(d: Demande): Promise<Bloc> {
       ? `Aucune facture d'achat${montant}${chez} sur cette période.`
       : recente || grosse || petite
         ? `${recente ? "La plus récente" : petite ? "La plus petite" : "La plus grosse"} : ${decrire(une)}.`
-        : `${pluriel(lues.length, "facture")}${montant}${chez}, pour ${formatEUR(Money.sum(lues.map((x) => Money.of(x.inv.totalHt))))} HT.`,
+        : `${pluriel(lues.length - avoirs, "facture")}${montant}${avoirs ? ` et ${pluriel(avoirs, "avoir")}` : ""}${chez}, pour ${formatEUR(Money.sum(lues.map((x) => montantDe(x, "totalHt"))))} HT${avoirs ? ", avoirs déduits" : ""}.`,
     chiffres: [],
     certitude: une ? "sure" : "absente",
     sources: ["Achats › factures"],
@@ -165,10 +171,10 @@ export async function factures(d: Demande): Promise<Bloc> {
             lignes: lues
               .slice(0, LIGNES_MAX)
               .map((x) => [
-                x.supplierName,
+                estAvoir(x) ? `${x.supplierName} (avoir)` : x.supplierName,
                 frDate(x.inv.invoiceDate),
-                formatEUR(Money.of(x.inv.totalHt)),
-                formatEUR(Money.of(x.inv.totalTtc)),
+                formatEUR(montantDe(x, "totalHt")),
+                formatEUR(montantDe(x, "totalTtc")),
               ]),
             ...(lues.length > LIGNES_MAX ? { reste: `${lues.length - LIGNES_MAX} autres factures.` } : {}),
           },
@@ -587,7 +593,9 @@ export async function achatsFiltres(d: Demande, f: Filtre): Promise<Bloc> {
   const rangs = [...parNom]
     .map(([nom, xs]) => ({ nom, xs, ht: somme(xs) }))
     .sort((a, b) => b.ht.compare(a.ht) || a.nom.localeCompare(b.nom, "fr"));
-  const factures = new Set(ici.lignes.map((l) => l.invoiceId)).size;
+  const pieces = (avoir: boolean) =>
+    new Set(ici.lignes.filter((l) => (l.kind === "credit_note") === avoir).map((l) => l.invoiceId)).size;
+  const [factures, avoirs] = [pieces(false), pieces(true)];
   const e = evolution(total, prec, minuscule(c.avantDit));
   const quantite = (xs: readonly Ligne[]) =>
     new Set(xs.map((l) => l.unit)).size === 1
@@ -599,7 +607,7 @@ export async function achatsFiltres(d: Demande, f: Filtre): Promise<Bloc> {
   const part = somme(ici.tout);
   return blocChiffres("achats", d, p, {
     ...base,
-    texte: `${valeur(total)} HT ${f.mot ? `d'achats ${dit}` : `d'achats chez ${chez}`}, en ${pluriel(factures, "facture")}.`,
+    texte: `${valeur(total)} HT ${f.mot ? `d'achats ${dit}` : `d'achats chez ${chez}`}, en ${pluriel(factures, "facture")}${avoirs ? ` et ${pluriel(avoirs, "avoir")}` : ""}.`,
     points: [
       ...(part.amount.gt(0)
         ? [

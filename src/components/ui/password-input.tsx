@@ -1,5 +1,5 @@
 "use client";
-import { useState, type ComponentProps } from "react";
+import { useState, type ComponentProps, type FormEvent } from "react";
 import { Eye, EyeOff } from "lucide-react";
 import { Input } from "./primitives";
 
@@ -22,4 +22,15 @@ export function PasswordInput({ className, ...props }: Omit<ComponentProps<"inpu
       </button>
     </div>
   );
+}
+
+/**
+ * À poser en `onInput` sur un formulaire « Mot de passe » + « Confirmation » : deux saisies différentes sont signalées par
+ * le navigateur avant l'envoi, sur le bon champ, sans vider les mots de passe (audit 360°, chantier 09, tour 12).
+ */
+export function verifierConfirmation(e: FormEvent<HTMLFormElement>) {
+  const champ = (nom: string) => e.currentTarget.elements.namedItem(nom) as HTMLInputElement | null;
+  const confirm = champ("confirm");
+  const different = !!confirm?.value && confirm.value !== champ("password")?.value;
+  confirm?.setCustomValidity(different ? "Les deux mots de passe ne correspondent pas." : "");
 }

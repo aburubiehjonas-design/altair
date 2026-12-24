@@ -42,6 +42,7 @@ import { contractKindLabel } from "@/lib/team/hr";
 import { DomainError } from "@/lib/errors";
 import { isCalendarDay } from "@/lib/format/date-heure";
 import { todayParis } from "@/lib/web/scope";
+import { assertNotAssistance } from "@/lib/services/core/assistance-guard";
 
 export class TransportError extends DomainError {}
 
@@ -857,6 +858,7 @@ export async function submitMyPass(
   extractedHolder?: string | null,
   dbx: DB = defaultDb,
 ) {
+  assertNotAssistance((m) => new TransportError(m));
   const e = await me(ctx, dbx);
   if (e.archivedAt)
     throw new TransportError("Votre fiche n'est plus active : remettez le justificatif à votre responsable.");
@@ -924,6 +926,7 @@ export async function submitMyPass(
  * `deletePass` : le fichier reste au dossier. La demande de justificatif à laquelle il répondait redevient ouverte.
  */
 export async function withdrawMyPass(ctx: AccessContext, passId: string, dbx: DB = defaultDb) {
+  assertNotAssistance((m) => new TransportError(m));
   if (!UUID.test(passId)) throw new TransportError("Justificatif introuvable.");
   const e = await me(ctx, dbx);
   await dbx.transaction(async (tx) => {
@@ -987,6 +990,7 @@ const passNotice = (
 
 /** « Je n'ai plus d'abonnement » : plus de demande pour ce mois et les suivants, jusqu'au prochain dépôt. */
 export async function declareNoPass(ctx: AccessContext, month: string, dbx: DB = defaultDb) {
+  assertNotAssistance((m) => new TransportError(m));
   if (!MONTH.test(month)) throw new TransportError("Mois invalide.");
   const e = await me(ctx, dbx);
   await dbx.transaction(async (tx) => {

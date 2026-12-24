@@ -148,8 +148,8 @@ export default async function PlatformClientPage({ params }: { params: Promise<{
           <p className="mt-1.5 flex flex-wrap items-center gap-1.5 text-sm text-muted">
             {c.suspendedAt ? <Badge tone="danger">Suspendu</Badge> : <Badge tone="success">Actif</Badge>}
             {c.eraseOn && (
-              <Badge tone="danger" data-suppression-prevue>
-                Effacé le {dateFr(c.eraseOn)}
+              <Badge tone="danger" className="whitespace-normal">
+                {c.closureByClient ? "Fermeture demandée par le client, effacé le" : "Effacé le"} {dateFr(c.eraseOn)}
               </Badge>
             )}
             {c.isTest && <Badge tone="info">Compte ALTAIR</Badge>}
@@ -514,9 +514,13 @@ export default async function PlatformClientPage({ params }: { params: Promise<{
                 <ActionForm
                   action={cancelClientDeletionAction}
                   hidden={{ organizationId: c.id }}
-                  submit="Annuler la suppression"
+                  submit={c.closureByClient ? "Annuler la fermeture demandée" : "Annuler la suppression"}
                   pending="…"
-                  confirm={`Annuler la suppression de « ${c.name} » ? Rien n'a été effacé.`}
+                  confirm={
+                    c.closureByClient
+                      ? `« ${c.name} » a demandé lui-même la fermeture de son compte. L'annuler seulement s'il vous l'a demandé : son compte et ses données seront gardés.`
+                      : `Annuler la suppression de « ${c.name} » ? Rien n'a été effacé.`
+                  }
                   buttonClass={sideButton}
                 />
               )}

@@ -442,6 +442,36 @@ describe("équipe et HACCP : seulement ce qui est demandé", () => {
     expect(await heures("qui travaille samedi midi ?")).toEqual(["10:00 à 14:30"]);
     expect(await heures("qui est en cuisine samedi soir ?")).toEqual(["17:00 à 23:00"]);
     expect(await heures("qui travaille samedi ?")).toHaveLength(3);
+    // C19-118 : une personne en congé garde son horaire au planning, elle ne travaille pas pour autant.
+    const [conge] = await db
+      .insert(schema.employees)
+      .values({
+        organizationId: A.ctx.organizationId,
+        establishmentId: bistrot,
+        registryNumber: 9001,
+        team: "Salle",
+        firstName: "Zoé",
+        birthName: "Congé",
+        lastName: "Congé",
+      })
+      .returning({ id: schema.employees.id });
+    const [garde] = await db
+      .insert(schema.shifts)
+      .values({ ...horaire("Salle", "11:00", "15:00"), employeeId: conge!.id })
+      .returning({ id: schema.shifts.id });
+    expect(await heures("qui travaille samedi ?")).toHaveLength(4);
+    await db.insert(schema.planningAbsences).values({
+      organizationId: A.ctx.organizationId,
+      employeeId: conge!.id,
+      date: "2026-12-26",
+      kind: "conge_paye",
+      part: "journee",
+      createdBy: A.ctx.userId!,
+    });
+    expect(await heures("qui travaille samedi ?")).toHaveLength(3);
+    await db.delete(schema.planningAbsences).where(eq(schema.planningAbsences.employeeId, conge!.id));
+    await db.delete(schema.shifts).where(eq(schema.shifts.id, garde!.id));
+    await db.delete(schema.employees).where(eq(schema.employees.id, conge!.id));
     expect((await poser("qui travaille samedi matin en cuisine")).blocs[0]!.texte).toBe(
       "Aucun horaire prévu (matin, cuisine). Sur toute la journée : 3 horaires.",
     );

@@ -102,24 +102,24 @@ describe("campagnes de groupe", () => {
   });
 
   it("crée une version à valider par établissement, et dit honnêtement ce qui manque", async () => {
-    const r = await createGroupCampaign(
-      A.ctx,
-      {
-        title: "Saint-Valentin",
-        googleText: "Menu en amoureux chez {etablissement} à {ville}.",
-        socialCaption: "Saint-Valentin chez {etablissement} ❤️",
-        networks: ["instagram", "facebook"],
-        mediaId: photo,
-        scheduledAt: AT,
-        sites: [
-          { establishmentId: lyon, budget: "120,50" },
-          { establishmentId: paris, budget: "80" },
-          { establishmentId: sansVille },
-        ],
-      },
-      NOW,
-    );
+    const input = {
+      title: "Saint-Valentin",
+      googleText: "Menu en amoureux chez {etablissement} à {ville}.",
+      socialCaption: "Saint-Valentin chez {etablissement} ❤️",
+      networks: ["instagram", "facebook"],
+      mediaId: photo,
+      scheduledAt: AT,
+      sites: [
+        { establishmentId: lyon, budget: "120,50" },
+        { establishmentId: paris, budget: "80" },
+        { establishmentId: sansVille },
+      ],
+    };
+    const r = await createGroupCampaign(A.ctx, input, NOW);
     id = r.id;
+    // Réseau coupé pendant la réponse, bouton touché de nouveau : la même campagne est rendue, rien n'est créé en double.
+    expect(await createGroupCampaign(A.ctx, input, NOW)).toEqual(r);
+    expect(await db.select().from(schema.groupCampaigns)).toHaveLength(1);
     expect(r.created).toBe(2);
     expect(r.notes.join("\n")).toMatch(/La Brasserie : Instagram \/ Facebook non relié/);
     expect(r.notes.join("\n")).toMatch(/Le Comptoir : Google : Ville inconnue/);

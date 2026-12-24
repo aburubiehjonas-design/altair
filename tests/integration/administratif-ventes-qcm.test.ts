@@ -136,8 +136,8 @@ describe("QCM", () => {
       { address: "resto@gmail.com", senderName: "Bistrot Ventes", appPassword: "abcdabcdabcdabcd" },
       "https://altair.exemple.test",
     );
-    expect(await sendQuizNotes(A.ctx, est)).toEqual({ sent: 2, noMail: [] });
-    expect(await sendQuizNotes(A.ctx, est)).toEqual({ sent: 0, noMail: [] });
+    expect(await sendQuizNotes(A.ctx, est)).toMatchObject({ sent: 2, left: [], noMail: [] });
+    expect(await sendQuizNotes(A.ctx, est)).toMatchObject({ sent: 0, left: [], noMail: [] });
     expect((await myQuizStatus(A.ctx, NOON))?.state).toBe("note");
     await db
       .update(schema.signatureRequests)

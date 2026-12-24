@@ -76,7 +76,7 @@ export async function homeSetup(
   /** Restaurant choisi dans l'en-tête : un deuxième restaurant a aussi sa mise en place. Le premier du compte sinon. */
   chosen: string | null = null,
 ): Promise<HomeSetup | null> {
-  const ests = await listEstablishments(ctx);
+  const ests = await listEstablishments(ctx, dbx);
   const first = (ests.find((r) => r.e.id === chosen) ?? ests[0])?.e;
   if (!first) return null;
   const id = first.id;

@@ -4,7 +4,8 @@
  * - Génération automatique (désactivée par défaut, par établissement) : menu du jour enregistré dans le Studio, nouveaux
  *   visuels Événement, fermetures exceptionnelles du calendrier des réservations, beaux avis clients.
  * - Publication par l'API Graph de Meta, seulement si la connexion de l'établissement est vérifiée. Sans accès Meta
- *   (cas actuel), rien n'est publié : la publication reste « planifiée, en attente d'accès ».
+ *   (cas actuel), rien n'est publié : la publication reste « planifiée, en attente d'accès » pendant 24 h, puis passe en
+ *   échec : elle ne part jamais avec des jours de retard.
  * - Statistiques lues chez Meta (Figures ; « Donnée manquante » tant que rien n'est lu).
  * Droits : `marketing.view` (voir), `marketing.manage` (programmer, valider, régler), `connect.manage` (connexion Meta).
  * Aucune publication pour une organisation de démonstration ou suspendue.
@@ -12,7 +13,7 @@
 import { estAdresseMail } from "@/lib/format/adresse-mail";
 import { PHOTO_LIBRARY_MAX } from "@/lib/social/photo-order";
 import { randomBytes } from "node:crypto";
-import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, lte, lt, ne, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, exists, gte, inArray, isNotNull, isNull, lte, lt, ne, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
@@ -86,7 +87,7 @@ import { membersWithAccess } from "@/lib/services/marketing/reputation-policy";
 import { loadImageSafe } from "@/lib/images/safe-image";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { postWarningsUnchecked } from "@/lib/services/marketing/social-insights";
-import { DomainError } from "@/lib/errors";
+import { DomainError, raisonLisible } from "@/lib/errors";
 import { chacun } from "@/lib/ops/chacun";
 import { readyVideo } from "@/lib/services/marketing/social-video";
 
@@ -1292,7 +1293,7 @@ export async function scheduleVideoPost(
   try {
     video = await readyVideo(ctx, input.videoId, e.id, dbx);
   } catch (err) {
-    throw new SocialError(err instanceof Error ? err.message : "Vidéo introuvable.");
+    throw new SocialError(raisonLisible(err, "Vidéo introuvable."));
   }
   const networks = networksOf(input.networks);
   const caption = checkCaption(input.caption, networks, "reel");
@@ -1993,7 +1994,7 @@ export async function socialPhotoLibrary(ctx: AccessContext, establishmentId: st
 /* ──────────────── Publication et statistiques (planificateur) ──────────────── */
 
 /** Personnes à prévenir : celles qui gèrent le marketing de cet établissement (droits personnels compris). */
-const marketingManagers = async (organizationId: string, establishmentId: string, dbx: DB) =>
+const marketingManagers = async (organizationId: string, establishmentId: string, dbx: DB | Tx) =>
   (await membersWithAccess(dbx, organizationId, establishmentId))
     .filter((m) => m.access && hasPermission(m.subject, "marketing.manage"))
     .map((m) => m.id);
@@ -2004,10 +2005,69 @@ const publishWait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 export const AWAITING_ACCESS =
   "En attente d'accès Meta : rien n'est publié tant que l'application Meta n'est pas validée et reliée.";
 
+/** Au-delà, une publication restée en attente n'est plus envoyée d'elle-même (même règle que les actualités Google). */
+export const MAX_LATE_HOURS = 24;
+export const TOO_LATE = `Non parue dans les ${MAX_LATE_HOURS} h suivant l'heure prévue : ALTAIR ne l'enverra pas en retard. Changez sa date, ou demandez un nouvel essai pour la publier maintenant.`;
+/** Envois par passe ; une publication en attente (accès, image) ne compte pas : elle ne retient jamais les suivantes. */
+const SENDS_PER_PASS = 50;
+
+/**
+ * Publications restées en attente plus de 24 h (C12-040) : le jour où Meta était relié, toutes partaient d'un coup, même
+ * vieilles de plusieurs mois. Elles passent en échec, avec une notification par établissement ; rien n'est effacé. Une
+ * publication validée, modifiée ou relancée depuis moins de 24 h garde sa chance.
+ */
+async function expireLatePosts(now: Date, dbx: DB) {
+  const O = schema.organizations;
+  const before = new Date(now.getTime() - MAX_LATE_HOURS * 3_600_000);
+  const late = and(eq(P.status, "planifie"), lt(P.scheduledAt, before), lt(P.updatedAt, before));
+  const places = await dbx
+    .selectDistinct({ organizationId: P.organizationId, establishmentId: P.establishmentId })
+    .from(P)
+    .innerJoin(O, eq(O.id, P.organizationId))
+    .where(and(late, eq(O.isDemo, false), isNull(O.suspendedAt)));
+  let expired = 0;
+  const suite = chacun("publications en retard");
+  for (const e of places)
+    await suite.essayer(`établissement ${e.establishmentId}`, () =>
+      dbx.transaction(async (tx) => {
+        const rows = await tx
+          .update(P)
+          .set({
+            // Déjà parue sur un réseau : « publiée en partie », comme après les essais épuisés.
+            status: sql`CASE WHEN ${P.external} ?| ${P.networks} THEN 'partiel' ELSE 'echec' END`,
+            lastError: TOO_LATE,
+            updatedAt: now,
+          })
+          .where(and(late, eq(P.organizationId, e.organizationId), eq(P.establishmentId, e.establishmentId)))
+          .returning({ id: P.id, status: P.status });
+        if (!rows.length) return;
+        for (const r of rows)
+          await writeAudit(tx, {
+            organizationId: e.organizationId,
+            userId: null,
+            action: "social.post_expire",
+            entityType: "social_post",
+            entityId: r.id,
+            after: { status: r.status, reason: "late" },
+          });
+        await notify(tx, e.organizationId, await marketingManagers(e.organizationId, e.establishmentId, tx), {
+          kind: "social_echec",
+          establishmentId: e.establishmentId,
+          title: rows.length > 1 ? `${rows.length} publications non parues à temps` : "Publication non parue à temps",
+          body: "L'heure prévue est passée depuis plus d'un jour : rien n'est envoyé en retard. Changez la date ou demandez un nouvel essai.",
+          href: rows.length > 1 ? "/reseaux-sociaux" : `/reseaux-sociaux/${rows[0]!.id}`,
+        });
+        expired += rows.length;
+      }),
+    );
+  return { expired, suite };
+}
+
 /**
  * Publie les publications planifiées dont l'heure est passée. Sans connexion Meta vérifiée : rien n'est envoyé, la
  * publication reste planifiée avec la mention « en attente d'accès ». Erreur passagère : nouvel essai à la passe
- * suivante, jusqu'à 3 essais. Un réseau déjà publié n'est jamais republié.
+ * suivante, jusqu'à 3 essais. Un réseau déjà publié n'est jamais republié. Toujours en attente après 24 h : elle ne part
+ * plus d'elle-même (`expireLatePosts`).
  */
 export async function runSocialPublisher(
   now = new Date(),
@@ -2016,6 +2076,7 @@ export async function runSocialPublisher(
   fetcher?: MetaFetcher,
 ) {
   const O = schema.organizations;
+  const late = await expireLatePosts(now, dbx);
   const due = await dbx
     .select({
       id: P.id,
@@ -2045,9 +2106,8 @@ export async function runSocialPublisher(
         lt(P.attempts, MAX_ATTEMPTS),
       ),
     )
-    .orderBy(asc(P.scheduledAt))
-    .limit(50);
-  const out = { published: 0, waiting: 0, failed: 0 };
+    .orderBy(asc(P.scheduledAt));
+  const out = { published: 0, waiting: 0, failed: 0, expired: late.expired };
   const publier = async (p: (typeof due)[number]) => {
     const conn = await activeConnection(p.organizationId, p.establishmentId, dbx);
     const wait = async (msg: string) => {
@@ -2179,8 +2239,14 @@ export async function runSocialPublisher(
   };
   // Une publication en échec inattendu ne retient pas celles des autres restaurants (C12-038).
   const suite = chacun("publications");
-  for (const p of due) await suite.essayer(`publication ${p.id}`, () => publier(p), p.establishmentId);
+  let faites = 0;
+  for (const p of due) {
+    if (faites - out.waiting >= SENDS_PER_PASS) break;
+    await suite.essayer(`publication ${p.id}`, () => publier(p), p.establishmentId);
+    faites++;
+  }
   suite.conclure();
+  late.suite.conclure();
   return out;
 }
 
@@ -2204,8 +2270,24 @@ export async function refreshSocialStats(
         inArray(P.status, ["publie", "partiel"]),
         gte(P.publishedAt, new Date(now.getTime() - 30 * 86_400_000)),
         sql`(${P.statsAt} IS NULL OR ${P.statsAt} < ${new Date(now.getTime() - 6 * 3_600_000)})`,
+        // Meta débranché : rien à relire, et ces publications prenaient les 50 places de chaque passe (C12-041).
+        exists(
+          dbx
+            .select({ un: sql`1` })
+            .from(IC)
+            .where(
+              and(
+                eq(IC.organizationId, P.organizationId),
+                eq(IC.establishmentId, P.establishmentId),
+                eq(IC.provider, META_PROVIDER),
+                eq(IC.status, "connected"),
+                isNotNull(IC.secretEnc),
+              ),
+            ),
+        ),
       ),
     )
+    .orderBy(sql`${P.statsAt} ASC NULLS FIRST`, asc(P.id))
     .limit(50);
   let n = 0;
   for (const r of rows) {

@@ -1,3 +1,4 @@
+import { raisonLisible } from "@/lib/errors";
 import { routeSession } from "@/lib/auth/session";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { myCalendarShifts } from "@/lib/services/team/employee-space";
@@ -23,7 +24,7 @@ export async function GET() {
     });
   } catch (e) {
     if (e instanceof PermissionDeniedError) return new Response("Accès refusé", { status: 403 });
-    return new Response(e instanceof Error ? e.message : "Erreur", {
+    return new Response(raisonLisible(e, "Erreur technique : réessayez dans un instant."), {
       status: 422,
       headers: { "Content-Type": "text/plain; charset=utf-8" },
     });

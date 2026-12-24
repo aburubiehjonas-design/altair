@@ -13,6 +13,7 @@ import {
   Timer,
   Truck,
 } from "lucide-react";
+import { CORRECTIVE_ACTIONS } from "@/lib/haccp/corrective-text";
 import { formatEuros } from "@/lib/site/format";
 import { pluriel } from "@/lib/format/pluriel";
 
@@ -131,11 +132,17 @@ const CLEAN = [
 ];
 const deg = (t: number) => `${t < 0 ? "−" : ""}${Math.trunc(Math.abs(t) / 10)},${Math.abs(t) % 10} °C`;
 
+/** Trois des actions proposées par l'application pour un relevé hors plage (mêmes mots). */
+const ACTIONS = CORRECTIVE_ACTIONS.filter((a) => /^(?:Porte|Produits transférés|Technicien)/.test(a));
+
 function HaccpDemo() {
   const [temps, setTemps] = useState<Record<string, number>>(() =>
     Object.fromEntries(EQUIP.map((e) => [e.id, e.start])),
   );
   const [saved, setSaved] = useState<Record<string, boolean>>({});
+  // Relevé hors plage : l'application demande ce qui a été fait avant d'enregistrer, la démonstration aussi.
+  const [asked, setAsked] = useState<Record<string, boolean>>({});
+  const [actions, setActions] = useState<Record<string, string>>({});
   const [clean, setClean] = useState<boolean[]>(CLEAN.map(() => false));
   const done = Object.values(saved).filter(Boolean).length + clean.filter(Boolean).length;
   const total = EQUIP.length + CLEAN.length;
@@ -192,7 +199,12 @@ function HaccpDemo() {
                     >
                       <Minus className="h-4 w-4" aria-hidden />
                     </button>
-                    <output className="num w-[84px] text-center font-display text-lg font-bold">{deg(t)}</output>
+                    <output
+                      style={{ width: "min(84px, 21vw)" }}
+                      className="num text-center font-display text-lg font-bold"
+                    >
+                      {deg(t)}
+                    </output>
                     <button
                       type="button"
                       disabled={isSaved}
@@ -206,23 +218,43 @@ function HaccpDemo() {
                 </div>
                 <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
                   <p className={`text-xs font-semibold ${ok ? "text-success" : "text-danger"}`}>
-                    {ok ? "Dans la plage" : "Hors plage : une action corrective sera demandée"}
+                    {ok ? "Dans la plage" : isSaved ? `Hors plage · ${actions[e.id]}` : "Hors plage"}
                   </p>
                   {isSaved ? (
                     <span className="inline-flex items-center gap-1 text-xs font-semibold text-success">
                       <Check className="h-3.5 w-3.5" aria-hidden />
                       Enregistré, horodaté
                     </span>
-                  ) : (
+                  ) : !ok && asked[e.id] ? null : (
                     <button
                       type="button"
-                      onClick={() => setSaved({ ...saved, [e.id]: true })}
+                      onClick={() => (ok ? setSaved({ ...saved, [e.id]: true }) : setAsked({ ...asked, [e.id]: true }))}
                       className="h-9 rounded-full bg-accent px-4 text-xs font-semibold text-white"
                     >
                       Enregistrer
                     </button>
                   )}
                 </div>
+                {!ok && !isSaved && asked[e.id] && (
+                  <fieldset className="mt-3" data-demo-action>
+                    <legend className="text-sm font-semibold">Qu&apos;avez-vous fait ?</legend>
+                    <div className="mt-2 grid gap-2">
+                      {ACTIONS.map((a) => (
+                        <button
+                          key={a}
+                          type="button"
+                          onClick={() => {
+                            setActions({ ...actions, [e.id]: a });
+                            setSaved({ ...saved, [e.id]: true });
+                          }}
+                          className="rounded-2xl border border-border-strong px-4 py-2 text-left text-sm font-semibold"
+                        >
+                          {a}
+                        </button>
+                      ))}
+                    </div>
+                  </fieldset>
+                )}
               </li>
             );
           })}

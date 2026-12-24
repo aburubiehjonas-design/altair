@@ -60,6 +60,8 @@ describe("rapport marketing du mois", () => {
 
   it("envoi : seulement sur demande, à la personne, un mois une fois, droit marketing.manage pour activer", async () => {
     await expect(setMonthlyReport(as("viewer"), est, true)).rejects.toThrow(PermissionDeniedError);
+    // Aucune adresse d'envoi : l'écran doit le dire, rien ne partirait.
+    expect((await setMonthlyReport(A.ctx, est, false)).mailReady).toBe(false);
     const mails = () =>
       db.select().from(schema.emailOutbox).where(eq(schema.emailOutbox.organizationId, A.ctx.organizationId));
     await db.insert(schema.integrationConnections).values({
@@ -69,6 +71,15 @@ describe("rapport marketing du mois", () => {
       secretEnc: seal("abcdabcdabcdabcd"),
       publicConfig: { address: "comptoir@example.com", senderName: "Le Mois", appUrl: "http://localhost:3000" },
     });
+    // L'écran annonce ce qui va vraiment se passer : le mois écoulé part tout de suite, sauf le 1er avant 8 h.
+    expect(await setMonthlyReport(A.ctx, est, true, new Date("2026-12-15T10:00:00Z"))).toEqual({
+      mailReady: true,
+      sendsNow: "2026-11",
+    });
+    expect(await setMonthlyReport(A.ctx, est, true, new Date("2026-12-01T06:00:00Z"))).toMatchObject({
+      sendsNow: null,
+    });
+    await setMonthlyReport(A.ctx, est, false);
     // Pas demandé : rien ne part.
     expect(await runMonthlyMarketingReports("2026-12-01", "09:00", "http://localhost:3000")).toEqual({
       sent: 0,

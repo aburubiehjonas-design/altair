@@ -258,6 +258,7 @@ export async function rentabilite(d: DemandeVue): Promise<Bloc> {
   // Sans période dite, le dernier mois terminé : ses factures et ses salaires sont connus, ceux du mois en cours rarement.
   const p = d.periode ?? { ...lirePeriode("mois dernier", d.today)!, parDefaut: true };
   const rates: string[] = [];
+  let incomplets = false;
   const jours = nbJours(p.period);
   const gain = (key: string, label: string, m: Money, formula: string, sources: string[]) =>
     chiffre({
@@ -281,6 +282,7 @@ export async function rentabilite(d: DemandeVue): Promise<Bloc> {
       if (r.revenueHt.value === null) return [];
       const perso = d.ids.length === 1 ? seuils.get(d.ids[0]!) : undefined;
       const ca = Money.of(r.revenueHt.value);
+      incomplets = achatsIncomplets(r);
       const out: Constat[] = [];
       const ecart = (
         f: Figure,
@@ -408,13 +410,14 @@ export async function rentabilite(d: DemandeVue): Promise<Bloc> {
   const ecarts = xs.filter((x) => x.ton === "attention").length;
   return blocChiffres("rentabilite", d, p, {
     texte: xs.length
-      ? `${pluriel(xs.length, "piste")}${ecarts ? `, dont ${pluriel(ecarts, "coût")} au-dessus du repère` : ". Vos coûts connus sont dans les repères"}.`
+      ? `${pluriel(xs.length, "piste")}${ecarts ? `, dont ${pluriel(ecarts, "coût")} au-dessus du repère` : incomplets ? "" : ". Vos coûts connus sont dans les repères"}.`
       : "Je n'ai pas trouvé de piste chiffrable avec les données de cette période.",
     chiffres: [],
     certitude: xs.length ? "partielle" : "absente",
     constats: xs,
     sources: ["Ventes, achats, fiches techniques et salaires enregistrés dans ALTAIR"],
     aSavoir: [
+      ...(incomplets ? [ACHATS_INCOMPLETS] : []),
       ...(xs.length
         ? [
             "Ce sont des estimations : les montants ne s'additionnent pas, et un prix plus haut peut faire baisser les ventes.",
@@ -431,11 +434,14 @@ export async function compteRendu(d: DemandeVue): Promise<Bloc[]> {
   const p = periodeDe(d, "compte_rendu");
   const c = references(d, p);
   const avecPeriode: DemandeVue = { ...d, periode: { ...p, parDefaut: false } };
-  const [r, avant, an] = await Promise.all([
+  const [r, avant, an, seuils] = await Promise.all([
     getOperatingResult(d.ctx, d.ids, p.period).then((x) => withSideRatios(d.ctx, d.ids, p.period, x)),
     getOperatingResult(d.ctx, d.ids, c.avant),
     getOperatingResult(d.ctx, d.ids, c.an),
+    laborAlertThresholds(d.ctx, d.ids, d.today),
   ]);
+  // Le seuil choisi par la personne passe avant le repère du métier, comme dans les autres réponses (C19-111).
+  const perso = d.ids.length === 1 ? seuils.get(d.ids[0]!) : undefined;
   const k = (
     cle: "revenueHt" | "averageTicketTtc" | "operatingResult" | "costOfGoods" | "payrollChargesHt" | "covers",
     baisseBonne = false,
@@ -457,10 +463,12 @@ export async function compteRendu(d: DemandeVue): Promise<Bloc[]> {
     points: [
       e ? `Ventes ${e}.` : null,
       e2 ? `Ventes ${e2}.` : null,
-      absent(r.laborCostRatio) ? null : `Personnel : ${valeur(r.laborCostRatio)} du CA HT (repère courant : 35 %).`,
+      absent(r.laborCostRatio)
+        ? null
+        : `Personnel : ${valeur(r.laborCostRatio)} du CA HT (${perso ? `votre seuil : ${pct(toDecimal(perso.pct))}` : `repère courant : ${pct(BENCHMARKS.laborPct)}`}).`,
       absent(r.foodCostRatio) || trop
         ? null
-        : `Nourriture : ${valeur(r.foodCostRatio)} ${r.foodOnSide ? "des ventes de nourriture" : "du CA HT"} (repère courant : 30 %).`,
+        : `Nourriture : ${valeur(r.foodCostRatio)} ${r.foodOnSide ? "des ventes de nourriture" : "du CA HT"} (repère courant : ${pct(BENCHMARKS.materialPct)}).`,
     ].filter((x) => x !== null),
     chiffres: [
       k("revenueHt"),
