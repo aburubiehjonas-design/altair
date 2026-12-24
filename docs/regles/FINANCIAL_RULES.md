@@ -237,6 +237,7 @@ Estimation de gestion : elle ne remplace ni les bulletins de paie (cabinet de pa
 - Jours manquants = jours clos après la dernière vente reçue, jusqu'à la fin de la période, hors fermeture hebdomadaire habituelle, jours fériés et fermetures notées. Des ventes reçues après la période : fermeture, rien ne manque.
 - Résultat et Mon argent : avertissement à partir de 2 jours manquants. Comparaison des établissements et résumé du lundi : au-delà d'un cinquième des jours clos de la période, les ratios restent affichés mais ne sont ni classés ni colorés.
 
+- Seuil de rentabilité (C19-132) : mois en cours arrêté à hier ; ventes en retard dites, et « seuil non atteint » n'est plus en rouge. Charges fixes porte le même avertissement que Résultat (C19-133).
 - Trou au milieu des ventes (C19-128) : au moins 3 jours d'ouverture habituels de suite sans vente, avec des ventes avant et après. Dit comme une information (fermeture possible), aucun chiffre corrigé. Rien n'est dit quand tout le chiffre d'affaires vient du comptable.
 - Écart de stock (C19-127) : les jours d'ouverture sans vente entre les deux inventaires sont dits et rendent l'écart « fiabilité faible ». Au-delà d'un cinquième des jours, l'écart reste affiché mais ne déclenche plus d'alerte et n'est plus comparé.
 

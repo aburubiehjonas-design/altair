@@ -1283,7 +1283,7 @@ export const seuil: Reponseur = async (d) => {
   // Les charges se comptent au mois : le seuil d'un seul jour est celui du mois, réparti sur ses jours.
   const unJour = d.periode?.nature === "jour";
   const p = unJour ? { ...periodeParDefaut("mois", d.today), parDefaut: false } : periodeDe(d, "seuil");
-  const { breakEven: s, result } = await profitability(d.ctx, d.ids, p.period, {});
+  const { breakEven: s, result, salesLate } = await profitability(d.ctx, d.ids, p.period, {}, undefined, d.today);
   const connu = !absent(s.breakEvenRevenue);
   // « Combien dois-je vendre par jour » : la période entière du seuil, répartie sur ses jours.
   const parJour =
@@ -1301,6 +1301,11 @@ export const seuil: Reponseur = async (d) => {
     certitude: connu ? "partielle" : "absente",
     aSavoir: [
       ...manque(result),
+      ...(salesLate.length
+        ? [
+            `Ventes pas toutes reçues (dernière journée le ${frDate(salesLate.map((x) => x.until).sort()[0]!)}) : le seuil est peut-être déjà atteint.`,
+          ]
+        : []),
       "Marchandises et commissions suivent les ventes ; loyer, énergie et salaires sont comptés comme fixes.",
     ],
     liens: [lienPeriode(d, "/finance/previsions", "Voir le calcul", p)],
