@@ -8,6 +8,7 @@
 - [x] Audit 360°, chantier 17, Aide, lot 20 (v0.1296) : 11 guides, nouveautés 0.1190 à 0.1242 relues.
 - [x] Audit 360°, chantier 17, Aide, lot 19 (v0.1291) : cases des fiches de détail expliquées.
 - [x] Audit 360°, chantier 17, Aide, lot 18 (v0.1270) : cases difficiles expliquées.
+- [x] Audit 360°, chantier 04 Marketing, tour 19 (v0.1280) : 12 défauts des newsletters, commentaires, campagnes du groupe et rapport (C04-124 à C04-135).
 - [x] Audit 360°, chantier 17, Aide, lot 17 (v0.1238) : messages après une action.
 - [x] Audit 360°, chantier 17, Aide, lot 16 (v0.1249) : chiffres expliqués en clair.
 - [x] Audit 360°, chantier 13, tour 17 (v0.1243) : alertes de compte modifié jamais retardées ni coupées, factures et photos anormales bornées dans AltairPDF, document d'un salarié protégé pendant une assistance (C13-065 à C13-069).

@@ -25,7 +25,15 @@ import {
   type MetaFetcher,
   type SocialComment,
 } from "@/lib/social/meta";
-import { captionProblems, isNetwork, type SocialNetwork } from "@/lib/social/rules";
+import {
+  addDaysIso,
+  captionProblems,
+  isNetwork,
+  parisDay,
+  parisInstant,
+  parisTime,
+  type SocialNetwork,
+} from "@/lib/social/rules";
 import { placeName } from "@/lib/google-posts/rules";
 import {
   COMPETITORS_MAX,
@@ -74,7 +82,7 @@ export async function listRecentComments(
   const c = await engagementConnection(ctx.organizationId, e.id, dbx, fetcher);
   if (!c) return null;
   const since = new Date(now.getTime() - COMMENT_POSTS_DAYS * 86_400_000);
-  const posts = await dbx
+  const found = await dbx
     .select({ id: P.id, caption: P.caption, kind: P.kind, external: P.external, publishedAt: P.publishedAt })
     .from(P)
     .where(
@@ -87,7 +95,16 @@ export async function listRecentComments(
       ),
     )
     .orderBy(desc(P.publishedAt))
-    .limit(COMMENT_POSTS_MAX);
+    .limit(200);
+  // Les publications de l'autre réseau ne prennent pas la place de celles qu'on lit ici.
+  const readable = found.filter((p) =>
+    (["instagram", "facebook"] as const).some(
+      (n) => (!network || network === n) && p.external[n]?.id && (n === "facebook" || c.conn.igUserId),
+    ),
+  );
+  const posts = readable.slice(0, COMMENT_POSTS_MAX);
+  // Publications plus anciennes de la période, non lues : l'écran le dit au lieu d'annoncer « tout est répondu ».
+  const notRead = readable.length - posts.length;
   const out: PostComments[] = [];
   let error: string | null = null;
   for (const p of posts) {
@@ -108,11 +125,16 @@ export async function listRecentComments(
       } catch (err) {
         if (!(err instanceof MetaError)) throw err;
         error = missingPermission(err) ? RELINK : err.message;
-        if (missingPermission(err)) return { posts: out, error, toAnswer: 0 };
+        if (missingPermission(err)) return { posts: out, error, toAnswer: 0, notRead };
       }
     }
   }
-  return { posts: out, error, toAnswer: out.reduce((a, p) => a + p.comments.filter((x) => !x.answered).length, 0) };
+  return {
+    posts: out,
+    error,
+    toAnswer: out.reduce((a, p) => a + p.comments.filter((x) => !x.answered).length, 0),
+    notRead,
+  };
 }
 
 /** Réponse publique à un commentaire d'une publication de l'établissement, écrite par la personne connectée. */
@@ -209,9 +231,10 @@ export async function copyPostToEstablishments(
     .where(and(eq(E.organizationId, ctx.organizationId), inArray(E.id, [src.id, ...targets])));
   const byId = new Map(ests.map((x) => [x.id, x]));
   const from = byId.get(src.id)!;
-  const day = 86_400_000;
+  // Même heure de Paris, aussi quand le changement d'heure est passé entre-temps (ajouter 24 h décalait d'une heure).
   let at = p.scheduledAt;
-  while (at.getTime() < now.getTime() + 3_600_000) at = new Date(at.getTime() + day);
+  for (let d = parisDay(now); at.getTime() < now.getTime() + 3_600_000; d = addDaysIso(d, 1))
+    at = parisInstant(d, parisTime(p.scheduledAt));
   const key = `copie:${p.id}`;
   return dbx.transaction(async (tx) => {
     // Deux appuis en même temps : le second attend et voit les copies du premier (C04-087).
@@ -327,10 +350,12 @@ export async function getCompetitorBenchmark(
   const names = await getCompetitors(ctx, e.id, dbx);
   if (!c.conn.igUserId)
     return { own: null, others: [], findings: [], error: "Aucun compte Instagram professionnel relié à la page." };
-  let own: AccountStats | null = null;
+  let own: AccountStats | null = null,
+    error: string | null = null;
   try {
     const me = c.igUsername ?? (await instagramProfile(c.conn, fetcher)).username;
     if (me) own = accountStats(await discoverAccount(c.conn, me, fetcher));
+    else error = "Votre compte Instagram n'a pas pu être lu : la comparaison se fait sans lui.";
   } catch (err) {
     if (missingPermission(err))
       return {
@@ -340,6 +365,7 @@ export async function getCompetitorBenchmark(
         error: "Meta n'autorise pas encore la comparaison : reliez de nouveau la page dans Réglages › Connexions.",
       };
     if (!(err instanceof MetaError)) throw err;
+    error = `Votre compte Instagram n'a pas pu être lu : ${err.message}`;
   }
   const others: Benchmark["others"] = [];
   for (const n of names) {
@@ -351,7 +377,7 @@ export async function getCompetitorBenchmark(
     }
   }
   const ok = others.filter((o): o is AccountStats => !("error" in o));
-  return { own, others, findings: own ? compareAccounts(own, ok) : [], error: null };
+  return { own, others, findings: own ? compareAccounts(own, ok) : [], error };
 }
 
 /** Établissements vers lesquels recopier (accessibles, hors celui d'origine). */
