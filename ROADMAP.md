@@ -1,6 +1,12 @@
 # Feuille de route
 
+**24/12/2026 (v0.1145)** : appli Pointeuse, tour 10 : l'émargement nomme les refus et garde la saisie.
+
 **24/12/2026 (v0.1138)** : HACCP, audit 360°, tour 11 : allergènes « à vérifier » et jamais coupés sur les étiquettes, nettoyage du soir demandé au bon moment, tournées après minuit dans l'ordre.
+
+**24/12/2026 (v0.1140)** : AltairPDF : « PDF en Word » lit les scans et garde logos, graphiques, signatures et encadrés.
+**24/12/2026 (v0.1142)** : Google : chiffres de la fiche expliqués quand Google ne les donne plus, vues écrites sous chaque mois, rien d'effacé après une coupure.
+**24/12/2026 (v0.1143)** : Document unique (audit 360°, chantier 06, tour 9) : actions de prévention réunies et terminées en un geste, brouillon oublié rappelé.
 
 **24/12/2026 (v0.1122)** : Google : délier un restaurant ne coupe plus les autres du même compte, accès refusé renouvelé tout de suite, actualité jamais publiée deux fois après une panne de Google.
 

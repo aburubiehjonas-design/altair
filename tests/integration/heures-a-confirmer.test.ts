@@ -107,10 +107,15 @@ describe("heures à confirmer", () => {
   it("mêmes nombres et même ordre que la préparation de paie", async () => {
     const attendu = (await payrollMonth(A.ctx, est, "2026-11")).rows
       .filter((r) => r.days.plannedPast || r.pendingClock)
-      .map((r) => ({ name: r.employee.name, plannedPast: r.days.plannedPast, pendingClock: r.pendingClock }));
-    expect(attendu).toEqual([
-      { name: "Zoé Fictif", plannedPast: 2, pendingClock: 0 },
-      { name: "Ali Fictif", plannedPast: 1, pendingClock: 1 },
+      .map((r) => ({
+        name: r.employee.name,
+        plannedPast: r.days.plannedPast,
+        pendingClock: r.pendingClock,
+        firstPlannedPast: r.days.firstPlannedPast,
+      }));
+    expect(attendu.map(({ firstPlannedPast, ...r }) => ({ ...r, jour: Boolean(firstPlannedPast) }))).toEqual([
+      { name: "Zoé Fictif", plannedPast: 2, pendingClock: 0, jour: true },
+      { name: "Ali Fictif", plannedPast: 1, pendingClock: 1, jour: true },
     ]);
     expect(await payrollToConfirm(A.ctx, est, "2026-11")).toEqual(attendu);
     expect(await payrollToConfirm(A.ctx, est, "2026-08")).toEqual([]);

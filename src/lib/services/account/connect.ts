@@ -6,7 +6,8 @@
  */
 import { and, asc, desc, eq, inArray, isNotNull, isNull, lte, ne, or, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
-import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
+import { assertPermission, hasPermission, type AccessContext, type Permission } from "@/lib/auth/permissions";
+import { SALES_READING_PACKS, type PackCode } from "@/lib/modules/packs";
 import { CONNECTORS, connectorAvailability, type ConnectorDef } from "@/lib/integrations/registry";
 import { connectionHealth, isValidInterval, nextSyncAfter, type Health } from "@/lib/integrations/health";
 import { PENNYLANE_KINDS, type Fetcher } from "@/lib/pennylane/client";
@@ -19,6 +20,7 @@ import {
   runPennylaneSync,
   syncPennylane,
 } from "@/lib/services/finance/pennylane";
+import { GOOGLE_LISTING_PROVIDER } from "@/lib/services/marketing/google-review-cleanup";
 import { MAIL_PROVIDER, disconnectMail } from "@/lib/services/core/mail";
 import { AI_PROVIDER, removeAiKey } from "@/lib/services/steering/ai-budget";
 import { GOOGLE_ACCOUNT_PROVIDER, disconnectGoogleAccount } from "@/lib/services/account/google-account";
@@ -185,6 +187,77 @@ async function visibleConnections(ctx: AccessContext, dbx: DB, provider?: string
     .select()
     .from(IC)
     .where(and(eq(IC.organizationId, ctx.organizationId), provider ? eq(IC.provider, provider) : undefined, scope));
+}
+
+/** Comptes suivis par l'accueil : ce qui s'arrête quand ils ne répondent plus, et qui les voit dans Réglages › Connexions. */
+const HOME_WATCH: readonly {
+  key: string;
+  providers: readonly string[];
+  name: string;
+  stops: string;
+  right: Permission;
+  packs: readonly PackCode[];
+}[] = [
+  {
+    key: "pennylane",
+    providers: [PENNYLANE_PROVIDER],
+    name: "Pennylane",
+    stops: "les factures ne sont plus mises à jour",
+    right: "bank.view",
+    packs: ["finance"],
+  },
+  {
+    key: "cashpad",
+    providers: [CASHPAD_PROVIDER],
+    name: "La caisse Cashpad",
+    stops: "les ventes ne sont plus mises à jour",
+    right: "sales.view",
+    packs: SALES_READING_PACKS,
+  },
+  {
+    key: "google",
+    providers: [GOOGLE_ACCOUNT_PROVIDER, GOOGLE_LISTING_PROVIDER],
+    name: "Google",
+    stops: "les avis et la fiche ne sont plus mis à jour",
+    right: "reviews.view",
+    packs: ["marketing"],
+  },
+  {
+    key: "meta",
+    providers: ["meta"],
+    name: "Facebook et Instagram",
+    stops: "les publications ne partent plus",
+    right: "marketing.view",
+    packs: ["marketing"],
+  },
+];
+/** Une lecture automatique ratée se reprend seule : elle n'est signalée qu'au troisième échec de suite. */
+const FAILURES_BEFORE_HOME = 3;
+
+/** Comptes reliés qui ne répondent plus, une ligne par service, pour les restaurants demandés (accueil « À faire »). */
+export async function brokenConnections(
+  ctx: AccessContext,
+  establishmentIds: readonly string[],
+  packs: readonly PackCode[],
+  dbx: DB = defaultDb,
+): Promise<{ key: string; name: string; stops: string; places: string[] }[]> {
+  assertPermission(ctx, "connect.manage");
+  const watched = HOME_WATCH.filter((w) => hasPermission(ctx, w.right) && w.packs.some((p) => packs.includes(p)));
+  if (!watched.length) return [];
+  const down = (await visibleConnections(ctx, dbx)).filter(
+    (r) =>
+      r.secretEnc &&
+      r.status !== "disabled" &&
+      (r.establishmentId === null || establishmentIds.includes(r.establishmentId)) &&
+      (r.autoSync ? r.consecutiveFailures >= FAILURES_BEFORE_HOME : r.status === "error"),
+  );
+  if (!down.length) return [];
+  const names = new Map((await listEstablishments(ctx, dbx)).map((r) => [r.e.id, r.e.name]));
+  return watched.flatMap(({ key, providers, name, stops }) => {
+    const mine = down.filter((r) => providers.includes(r.provider));
+    const places = mine.flatMap((r) => (r.establishmentId ? [names.get(r.establishmentId) ?? ""] : [])).filter(Boolean);
+    return mine.length ? [{ key, name, stops, places: [...new Set(places)] }] : [];
+  });
 }
 
 /** Catalogue : chaque connecteur avec sa disponibilité (registre) et la santé réelle de ses connexions. */
