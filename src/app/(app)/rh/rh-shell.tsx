@@ -54,9 +54,6 @@ const TABS: {
   { key: "trames", href: "/rh/trames", label: "Trames de contrat" },
 ];
 
-/** Pages sans onglet : la pastille d'un autre restaurant y reste, au lieu de ramener à « À faire ». */
-const HORS_ONGLETS: Partial<Record<RhTab, string>> = { entretiens: "/rh/entretiens" };
-
 /** Les groupes d'onglets (v0.431, audit R-04 ; « Contrats » v0.663, trames de l'établissement). */
 const GROUPS: { key: string; label: string; keys: RhTab[] }[] = [
   { key: "faire", label: "À faire", keys: ["surveiller"] },
@@ -132,7 +129,7 @@ export async function RhShell({
               {ests.map((x) => (
                 <RestaurantLink
                   key={x.id}
-                  href={`${TABS.find((t) => t.key === active)?.href ?? HORS_ONGLETS[active] ?? "/rh"}?e=${x.id}`}
+                  href={`${TABS.find((t) => t.key === active)?.href ?? "/rh"}?e=${x.id}`}
                   aria-current={x.id === est.id ? "true" : undefined}
                   className={cn(
                     "inline-flex h-11 shrink-0 items-center gap-1.5 rounded-full border px-3.5 text-sm touch-manipulation lg:h-8 font-semibold",

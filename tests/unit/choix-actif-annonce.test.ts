@@ -36,7 +36,4 @@ describe("le choix actif est annoncé, pas seulement coloré", () => {
     );
     expect(muets.join("\n")).toBe("");
   });
-  it("entretiens RH : choisir un autre restaurant y reste", () => {
-    expect(readFileSync("src/app/(app)/rh/rh-shell.tsx", "utf8")).toContain('entretiens: "/rh/entretiens"');
-  });
 });
