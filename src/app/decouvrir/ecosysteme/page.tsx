@@ -159,9 +159,9 @@ export default async function EcosystemPage() {
             }
             lead="Ces modules ne sont pas encore ouverts aux membres. Quand ils le seront, ils arriveront dans votre compte, sans rien réinstaller."
           />
-          <ul className="mx-auto mt-14 grid max-w-5xl gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          <ul className="mx-auto mt-14 grid max-w-3xl gap-3 sm:grid-cols-2">
             {COMING_SOON.map((c, i) => (
-              <li key={c.name} className="st-glass rounded-3xl p-6" data-reveal style={delay((i % 3) * 90)}>
+              <li key={c.name} className="st-glass rounded-3xl p-6" data-reveal style={delay((i % 2) * 90)}>
                 <p className="flex items-center justify-between font-display text-lg font-semibold">
                   {c.name}
                   <span className="rounded-full border border-white/20 px-2.5 py-0.5 text-xs font-bold uppercase tracking-[0.1em] text-white/70">

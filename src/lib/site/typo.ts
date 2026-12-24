@@ -5,7 +5,12 @@ import { Children, cloneElement, isValidElement, type ReactElement, type ReactNo
  * sa ligne par « : » ou laisser un guillemet seul sur un petit téléphone.
  */
 const NBSP = "\u00a0";
-export const fr = (s: string): string => s.replace(/ ([:;?!»])/g, `${NBSP}$1`).replace(/« /g, `«${NBSP}`);
+export const fr = (s: string): string =>
+  s
+    .replace(/ ([:;?!»])/g, `${NBSP}$1`)
+    .replace(/« /g, `«${NBSP}`)
+    // Un nombre ne se sépare jamais de son unité (« 1,5 cm », « 11 h »).
+    .replace(/(\d) (?=(?:h|cm|mg|kg|°C|%|€)(?!\p{L}))/gu, `$1${NBSP}`);
 
 /** Applique `fr` à tous les textes d'un contenu (objets et listes), sans changer sa forme. */
 export function frDeep<T>(v: T): T {

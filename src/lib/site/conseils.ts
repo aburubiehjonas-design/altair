@@ -62,6 +62,7 @@ export const CONSEILS: Conseil[] = frDeep<Conseil[]>([
           head: ["Denrée", "Température maximale"],
           rows: [
             ["Viandes hachées et viandes séparées mécaniquement", "+2 °C"],
+            ["Poissons et produits de la pêche frais ou décongelés, crustacés et coquillages cuits", "+2 °C"],
             ["Abats d'ongulés domestiques et de gibier", "+3 °C"],
             ["Plats cuisinés à l'avance, conservés au froid", "+3 °C"],
             ["Préparations de viande, volailles, lapins, ovoproduits, lait cru", "+4 °C"],
@@ -565,6 +566,229 @@ export const CONSEILS: Conseil[] = frDeep<Conseil[]>([
       { label: "Code du travail, articles L1221-13 et D1221-23 (registre unique du personnel)" },
     ],
     checkedOn: "2026-12-21",
+  },
+  {
+    slug: "controle-hygiene-restaurant",
+    label: "Préparer un contrôle d'hygiène",
+    module: "haccp",
+    metaTitle: "Contrôle d'hygiène au restaurant : s'y préparer",
+    metaDescription:
+      "Les documents que l'inspecteur demande, les quatre niveaux d'Alim'confiance et ce qu'ils entraînent : comment préparer un contrôle d'hygiène au restaurant.",
+    h1: "Contrôle d'hygiène : être prêt tous les jours, pas la veille.",
+    lead: "L'inspecteur peut venir sans prévenir, pendant vos heures d'ouverture. Voici ce qu'il regarde, les papiers qu'il demande et ce que devient le résultat.",
+    altair:
+      "La visite blanche d'ALTAIR relit vos 30 derniers jours et montre ce qu'il reste à corriger. Le jour venu, un accès en lecture seule donne tout votre historique à l'inspecteur.",
+    sections: [
+      {
+        h2: "Les documents à avoir sous la main",
+        paragraphs: [
+          "Rangez-les au même endroit, dans un classeur ou un dossier numérique que l'inspecteur peut parcourir facilement.",
+        ],
+        bullets: [
+          "L'attestation de formation à l'hygiène : une personne formée au moins par établissement de restauration commerciale.",
+          "Le plan de nettoyage et de désinfection, zone par zone, avec les produits et la fréquence.",
+          "Le plan de lutte contre les nuisibles, avec le contrat et les passages du prestataire.",
+          "Les relevés de température des enceintes froides, des refroidissements et des remises en température.",
+          "Les contrôles à la réception : température, état, quantités, dates limites.",
+          "Le suivi des huiles de friture et l'entretien des hottes.",
+          "L'origine des viandes, et les coordonnées de vos fournisseurs.",
+          "Ce que vous avez fait à chaque anomalie : produit jeté, frigo réparé, livraison refusée.",
+        ],
+      },
+      {
+        h2: "Les quatre niveaux d'Alim'confiance",
+        paragraphs: [
+          "Le résultat est publié sur le site Alim'confiance et y reste un an à partir du contrôle. L'afficher sur votre devanture n'est pas obligatoire.",
+        ],
+        table: {
+          head: ["Niveau publié", "Ce que cela veut dire"],
+          rows: [
+            ["Très satisfaisant", "Conforme, ou petits défauts seulement"],
+            ["Satisfaisant", "Un avertissement, sans sanction"],
+            ["À améliorer", "Une mise en demeure : des corrections à faire dans un délai fixé"],
+            [
+              "À corriger de manière urgente",
+              "Un risque pour le client : sanction, qui peut aller jusqu'à la fermeture",
+            ],
+          ],
+        },
+      },
+      {
+        h2: "Trois habitudes qui évitent la mauvaise surprise",
+        paragraphs: [],
+        bullets: [
+          "Faites votre propre visite une fois par mois, avec les yeux d'un inspecteur : frigos, dates, sols, plonge, réserve, toilettes.",
+          "Écrivez l'action menée à chaque écart. Un écart noté et corrigé rassure plus qu'une feuille sans aucun défaut.",
+          "Montrez à deux personnes au moins où se trouve le dossier : vous ne serez pas toujours là.",
+        ],
+      },
+    ],
+    faq: [
+      {
+        q: "Un contrôle d'hygiène est-il annoncé ?",
+        a: "Pas forcément. Il peut avoir lieu sans préavis pendant les heures d'ouverture, ou être programmé.",
+      },
+      {
+        q: "Qui doit être formé à l'hygiène dans un restaurant ?",
+        a: "En restauration commerciale, au moins une personne de l'établissement doit avoir suivi la formation de 14 heures. Un professionnel qui a au moins trois ans d'expérience comme gestionnaire ou exploitant en est dispensé. Toutes les personnes qui manipulent des aliments doivent aussi recevoir des instructions d'hygiène.",
+      },
+    ],
+    sources: [
+      {
+        label:
+          "Service-Public, « Où consulter les résultats des contrôles sanitaires des établissements alimentaires ? »",
+        url: "https://www.service-public.gouv.fr/particuliers/vosdroits/F34201",
+      },
+      {
+        label: "Justice.fr, « Règles d'hygiène dans la restauration et les commerces alimentaires »",
+        url: "https://www.justice.fr/fiche/regles-hygiene-restauration-commerces-alimentaires",
+      },
+      {
+        label: "L'Hôtellerie Restauration, « Documents obligatoires en cas de contrôle »",
+        url: "https://www.lhotellerie-restauration.fr/sos-experts/documents-obligatoires-en-cas-de-controle",
+      },
+      { label: "Décret n° 2016-1750 du 15 décembre 2016 (publication des résultats des contrôles)" },
+    ],
+    checkedOn: "2026-12-24",
+  },
+  {
+    slug: "affichage-obligatoire-restaurant",
+    label: "Affichage obligatoire en restaurant",
+    module: "administratif",
+    metaTitle: "Affichage obligatoire en restaurant : la liste",
+    metaDescription:
+      "Carte et horaires, prix des boissons, origine des viandes, allergènes, licence, espace sans tabac, eau potable : ce qu'un restaurant doit afficher.",
+    h1: "Affichage obligatoire : la liste, dehors et dedans.",
+    lead: "Un restaurant doit informer ses clients sur les prix, les produits et la loi. Voici la liste, rangée par endroit, pour faire le tour de la salle en dix minutes.",
+    altair:
+      "Le module Administratif d'ALTAIR remplit vos affiches avec les informations de votre établissement, les imprime et note ce qui est déjà au mur.",
+    sections: [
+      {
+        h2: "À l'extérieur",
+        paragraphs: [],
+        bullets: [
+          "Les menus ou la carte du jour, pendant tout le service : au moins à partir de 11 h 30 pour le déjeuner et de 18 h pour le dîner.",
+          "Les prix des boissons et plats les plus servis, au comptoir et en salle, en lettres d'au moins 1,5 cm.",
+          "Les horaires d'un menu qui n'est servi qu'à certaines heures.",
+          "Le panneau « espace sans tabac », visible avant d'entrer.",
+        ],
+      },
+      {
+        h2: "À l'intérieur",
+        paragraphs: [],
+        bullets: [
+          "Une carte identique à celle de l'extérieur. Un QR code seul ne suffit pas.",
+          "La mention « prix service compris » quand un service est perçu, et si la boisson est comprise ou non dans les menus.",
+          "La mention que l'eau potable est offerte à qui la demande.",
+          "L'étalage de boissons sans alcool, avec au moins dix bouteilles, si vous vendez des boissons.",
+          "Le panneau qui indique votre licence, l'affiche sur la protection des mineurs et l'ivresse publique si vous servez de l'alcool.",
+          "Les panneaux « espace sans tabac », à chaque entrée et dans la salle.",
+        ],
+      },
+      {
+        h2: "Sur la carte ou un document à disposition",
+        paragraphs: [],
+        bullets: [
+          "Le pays d'origine des viandes de bœuf, de porc, de mouton et de volaille.",
+          "Les allergènes de chaque plat, par écrit.",
+          "Pour les vins : la contenance, la provenance et le prix taxes comprises.",
+          "La mention « fait maison », seulement pour les plats qui le sont vraiment.",
+        ],
+      },
+      {
+        h2: "Et pour vos salariés",
+        paragraphs: [
+          "L'affichage destiné à l'équipe est une autre liste : inspection du travail, médecine du travail, consignes en cas d'incendie, horaires, convention collective. Placez-le dans un lieu où chacun passe, comme le vestiaire ou l'entrée du personnel.",
+        ],
+      },
+    ],
+    faq: [
+      {
+        q: "Peut-on remplacer la carte par un QR code ?",
+        a: "Non, pas entièrement. D'après la répression des fraudes, un professionnel ne peut pas utiliser uniquement un QR code pour ses affichages obligatoires.",
+      },
+      {
+        q: "Faut-il afficher l'origine de toutes les viandes ?",
+        a: "Le bœuf, le porc, le mouton et la volaille sont concernés. L'origine s'écrit sur la carte ou sur une affichette visible des clients.",
+      },
+    ],
+    sources: [
+      {
+        label: "Service-Public, « Réglementation dans un bar ou un restaurant »",
+        url: "https://www.service-public.gouv.fr/particuliers/vosdroits/F22387",
+      },
+      {
+        label: "DGCCRF, « Restaurants : droits et obligations des professionnels »",
+        url: "https://www.economie.gouv.fr/dgccrf/les-fiches-pratiques/restaurants-droits-et-obligations-des-professionnels",
+      },
+      { label: "Arrêté du 27 mars 1987 (affichage des prix) et décret n° 2002-1465 (origine des viandes)" },
+    ],
+    checkedOn: "2026-12-24",
+  },
+  {
+    slug: "allergenes-restaurant",
+    label: "Allergènes en restaurant",
+    module: "achats",
+    metaTitle: "Allergènes en restaurant : les 14 à déclarer",
+    metaDescription:
+      "La liste des 14 allergènes, l'information écrite que chaque restaurant doit donner à ses clients et une méthode simple pour la tenir à jour.",
+    h1: "Allergènes : les 14 à déclarer, par écrit.",
+    lead: "Un client doit pouvoir savoir, sans avoir à insister, ce que contient son assiette. Voici la liste, la règle et une méthode qui tient dans le temps.",
+    altair:
+      "Les fiches techniques d'ALTAIR portent les allergènes de chaque produit. Le tableau de la carte se met à jour avec vos recettes, s'imprime daté ou s'ouvre par QR code.",
+    sections: [
+      {
+        h2: "Les 14 allergènes",
+        paragraphs: ["La liste est fixée par le règlement européen n° 1169/2011, dit « INCO » :"],
+        bullets: [
+          "Céréales contenant du gluten : blé, seigle, orge, avoine, épeautre, kamut.",
+          "Crustacés, mollusques et poissons.",
+          "Œufs, et lait (y compris le lactose).",
+          "Arachides, soja et lupin.",
+          "Fruits à coque : amandes, noisettes, noix, noix de cajou, pistaches…",
+          "Céleri, moutarde et graines de sésame.",
+          "Anhydride sulfureux et sulfites, à plus de 10 mg par kilo ou par litre : pensez au vin.",
+        ],
+      },
+      {
+        h2: "Ce que la règle demande",
+        paragraphs: [
+          "L'information est écrite. Elle figure sur la carte, ou dans un autre document que le client peut consulter librement ; dans ce cas, un écrit doit lui dire que ce document existe. Répondre à l'oral ne suffit pas.",
+          "Elle est précise : pour chaque plat, on dit quel allergène il contient. Des logos conviennent si leur sens est expliqué de façon visible.",
+          "Elle est à jour : une recette ou un fournisseur qui change, et la ligne du plat change avec.",
+        ],
+      },
+      {
+        h2: "Une méthode qui tient",
+        paragraphs: [],
+        bullets: [
+          "Partez des produits, pas des plats : lisez l'étiquette de chaque produit une fois, et notez ses allergènes.",
+          "Reliez chaque plat à ses produits, sans oublier les sauces, les fonds et les préparations.",
+          "Relisez la fiche quand un fournisseur remplace un produit par un autre.",
+          "Datez le tableau, et dites à l'équipe de salle où il se trouve.",
+          "En cas d'allergie signalée, prévenez la cuisine et évitez les ustensiles partagés : la liste ne dit rien des traces laissées sur un plan de travail.",
+        ],
+      },
+    ],
+    faq: [
+      {
+        q: "Peut-on donner les allergènes à l'oral ?",
+        a: "Non, pas seulement. L'information doit exister par écrit, sur la carte ou dans un document librement accessible aux clients.",
+      },
+      {
+        q: "Faut-il signaler un plat sans allergène ?",
+        a: "Non. Un plat dont vous êtes certain qu'il n'en contient aucun peut ne pas figurer dans le document. Tant que vous n'avez pas vérifié chaque produit, ne le présentez pas comme sans allergène.",
+      },
+    ],
+    sources: [
+      { label: "Règlement (UE) n° 1169/2011 (INCO), annexe II" },
+      { label: "Décret n° 2015-447 du 17 avril 2015 (denrées non préemballées)" },
+      {
+        label: "Préfecture des Hauts-de-Seine (DDPP), « Allergènes alimentaires »",
+        url: "https://www.hauts-de-seine.gouv.fr/contenu/telechargement/23858/169754/file/Allerg%C3%A8nes%20alimentaires%20X.pdf",
+      },
+    ],
+    checkedOn: "2026-12-24",
   },
 ]);
 

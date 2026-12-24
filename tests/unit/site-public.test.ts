@@ -54,6 +54,57 @@ describe("site public : contenu", () => {
     for (const n of ["Réservations", "Service du jour", "Documents", "Automatisations"]) expect(names).not.toContain(n);
     expect(SITE_TEXT).not.toContain("plan de salle");
   });
+  it("le site annonce les écrans ouverts depuis la v0.961 et ne promet plus « bientôt » ce qui est en service", () => {
+    // Pannes et entretien vit dans Administratif depuis la v0.961 : le module « Maintenance » n'est donc plus à venir.
+    expect(COMING_SOON.map((c) => c.name)).not.toContain("Maintenance");
+    const pages: Record<string, [string, string][]> = {
+      "rh-planning": [
+        ["Planning proposé", "planning/proposition"],
+        ["Bulletins de paie", "rh/bulletins"],
+        ["Équipe importée d'un fichier", "equipe/importer"],
+      ],
+      achats: [
+        ["Allergènes de la carte", "menus/allergenes"],
+        ["Mise en place", "menus/mise-en-place"],
+        ["Prix comparés et hausses", "achats/comparatif"],
+        ["Commande groupée", "achats/commandes-groupees"],
+      ],
+      marketing: [
+        ["Votre page de réservation", "reservations-google"],
+        ["QR code pour les avis", "reputation/lien"],
+        ["Rapport du mois", "marketing-aujourdhui/rapport"],
+      ],
+      finance: [
+        ["Prévisions", "finance/previsions"],
+        ["Simulations", "finance/simulations"],
+        ["Pré-bilan de l'année", "finance/pre-bilan"],
+        ["Abonnements repérés", "finance/abonnements"],
+      ],
+      haccp: [
+        ["Plan de maîtrise sanitaire", "haccp/pms"],
+        ["Visite blanche", "haccp/visite-blanche"],
+        ["Contrôles officiels", "haccp/controle-officiel"],
+      ],
+      administratif: [
+        ["Registre de sécurité", "administratif/securite"],
+        ["Pannes et entretien", "administratif/pannes"],
+        ["Document unique des risques", "rh/duerp"],
+      ],
+    };
+    for (const [slug, list] of Object.entries(pages))
+      for (const [title, page] of list) {
+        expect(moduleBySlug(slug)!.features.map((f) => f.title)).toContain(title);
+        expect(existsSync(join("src/app/(app)", page, "page.tsx")), page).toBe(true);
+      }
+  });
+  it("une adresse inconnue du site garde le menu et propose les modules, sans être indexée", () => {
+    const page = readFileSync("src/app/decouvrir/[...inconnue]/page.tsx", "utf8");
+    expect(page).toContain("notFound()");
+    expect(page).toContain("index: false");
+    for (const [, to] of page.matchAll(/: "(\/decouvrir\/[a-z]+)"/g))
+      expect(existsSync(join("src/app", to!, "page.tsx")), to).toBe(true);
+    expect(readFileSync("src/app/decouvrir/not-found.tsx", "utf8")).toContain('href="/decouvrir/ecosysteme"');
+  });
   it("chaque capture, icône d'application et page citée existe", () => {
     for (const m of MODULES)
       for (const s of [m.shots.desktop, m.shots.phone, ...(m.shots.tablet ? [m.shots.tablet] : []), ...m.shots.extra]) {

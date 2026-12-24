@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { MODULES } from "@/lib/site/catalog";
 import { CONSEILS, conseilPath } from "@/lib/site/conseils";
 import { GUIDES } from "@/lib/site/guides";
+import { fr } from "@/lib/site/typo";
 import { ALL_SITE_PATHS } from "@/lib/site/nav";
 import sitemap from "@/app/sitemap";
 
@@ -28,6 +29,25 @@ describe("site public : conseils pratiques", () => {
       expect(c.checkedOn).toMatch(/^\d{4}-\d{2}-\d{2}$/);
       for (const s of c.sources) if (s.url) expect(s.url).toMatch(/^https:\/\//);
     }
+  });
+
+  it("chaque module qui a des règles à expliquer a son article, dont le poisson frais au tableau des températures", () => {
+    for (const m of ["haccp", "rh-planning", "achats", "administratif"])
+      expect(
+        CONSEILS.some((c) => c.module === m),
+        m,
+      ).toBe(true);
+    const rows = CONSEILS[0]!.sections[0]!.table!.rows;
+    expect(rows.some(([k, v]) => /pêche frais/.test(k) && v.includes("2"))).toBe(true);
+  });
+
+  it("un nombre reste collé à son unité", () => {
+    expect(fr("au moins 1,5 cm, 11 h 30 et +2 °C")).toBe("au moins 1,5\u00a0cm, 11\u00a0h 30 et +2\u00a0°C");
+    expect(fr("3 heures")).toBe("3 heures");
+  });
+
+  it("« À lire aussi » reste court au téléphone", () => {
+    expect(readFileSync("src/app/decouvrir/conseils/[slug]/page.tsx", "utf8")).toContain(".slice(0, 6)");
   });
 
   it("chaque article est au plan du site, une seule fois", () => {

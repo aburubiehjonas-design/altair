@@ -72,6 +72,7 @@ export const MODULES: SiteModule[] = frDeep<SiteModule[]>([
         shot("haccp_releves", "d", "Saisie des relevés de température par équipement"),
         shot("haccp_nettoyage", "d", "Plan de nettoyage du jour, poste par poste"),
         shot("haccp_tracabilite", "d", "Traçabilité : photo de l'étiquette, lot, date limite et allergènes"),
+        shot("haccp_visite", "d", "Visite blanche : ce qu'un inspecteur remarquerait, et où le corriger"),
       ],
     },
     problems: [
@@ -105,6 +106,18 @@ export const MODULES: SiteModule[] = frDeep<SiteModule[]>([
       {
         title: "Historique et dossier de contrôle",
         text: "Recherche par jour, export, et un accès en lecture seule à remettre à l'inspecteur par lien ou QR code.",
+      },
+      {
+        title: "Plan de maîtrise sanitaire",
+        text: "ALTAIR l'écrit à partir de vos réglages : équipements, nettoyage, fournisseurs. Vous le relisez, vous le validez, et chaque version reste datée.",
+      },
+      {
+        title: "Visite blanche",
+        text: "Votre contrôle d'hygiène avant le vrai : ALTAIR relit vos 30 derniers jours, dit ce qu'un inspecteur remarquerait et où le corriger.",
+      },
+      {
+        title: "Contrôles officiels",
+        text: "Le résultat publié par l'État sur Alim'confiance est lu chaque semaine à partir de votre SIRET, sans rien modifier.",
       },
       {
         title: "Enregistrements inaltérables",
@@ -187,6 +200,10 @@ export const MODULES: SiteModule[] = frDeep<SiteModule[]>([
         text: "Glissez un shift pour le déplacer ou le dupliquer. Repos, absences et notes du jour sur la même grille. Une vue du mois montre les heures et les absences de chacun.",
       },
       {
+        title: "Planning proposé",
+        text: "ALTAIR prépare une semaine à partir de l'activité attendue, des horaires habituels, des contrats et des absences. Vous relisez, vous ajustez, vous publiez.",
+      },
+      {
         title: "Repères de la convention HCR",
         text: "ALTAIR signale les repos et amplitudes à surveiller. Il informe, il ne vous bloque pas.",
       },
@@ -207,6 +224,14 @@ export const MODULES: SiteModule[] = frDeep<SiteModule[]>([
       {
         title: "Export mensuel pour le comptable",
         text: "Heures, absences et variables du mois dans un document clair, prêt à transmettre.",
+      },
+      {
+        title: "Bulletins de paie",
+        text: "Vous déposez le PDF du cabinet : chaque salarié retrouve le sien dans son espace. Ceux qui manquent sont signalés.",
+      },
+      {
+        title: "Équipe importée d'un fichier",
+        text: "Votre liste de salariés arrive depuis un tableau : ALTAIR reconnaît les colonnes, montre un aperçu, puis crée les fiches.",
       },
       {
         title: "Application Mon planning",
@@ -283,7 +308,23 @@ export const MODULES: SiteModule[] = frDeep<SiteModule[]>([
         title: "Fiches techniques",
         text: "Composez un plat à partir de vos produits : coût par portion, allergènes et photo du dressage.",
       },
+      {
+        title: "Allergènes de la carte",
+        text: "Les 14 allergènes de chaque plat, calculés depuis vos fiches. Le tableau s'imprime daté ou s'ouvre par QR code sur les tables.",
+      },
+      {
+        title: "Mise en place",
+        text: "Vous indiquez les couverts prévus par plat : les préparations à faire et les produits à sortir se calculent.",
+      },
       { title: "Commandes récurrentes", text: "La commande du mardi se prépare seule ; vous n'avez qu'à vérifier." },
+      {
+        title: "Prix comparés et hausses",
+        text: "Vos fournisseurs côte à côte, au kilo, au litre ou à la pièce. Une hausse ressort avec les plats qu'elle touche.",
+      },
+      {
+        title: "Commande groupée",
+        text: "Une seule commande pour plusieurs établissements : un bon pour chacun et les frais de livraison partagés.",
+      },
       {
         title: "Votre catalogue importé",
         text: "Vos fournisseurs, produits, références et jours de livraison s'importent depuis un fichier : pas de ressaisie, et le catalogue reste propre à votre restaurant.",
@@ -348,6 +389,18 @@ export const MODULES: SiteModule[] = frDeep<SiteModule[]>([
       {
         title: "Instagram et Facebook",
         text: "Une fois votre page reliée : vos publications et leurs statistiques depuis ALTAIR.",
+      },
+      {
+        title: "Votre page de réservation",
+        text: "Une adresse à mettre sur votre site, vos réseaux et Google. Vous réglez les horaires, les couverts et les jours fermés ; le client reçoit sa confirmation par e-mail.",
+      },
+      {
+        title: "QR code pour les avis",
+        text: "Le lien « laisser un avis » de votre fiche Google devient un QR code à imprimer pour la salle ou l'addition.",
+      },
+      {
+        title: "Rapport du mois",
+        text: "Avis, réponses et publications du mois, comparés au mois d'avant, sur une page à lire ou à imprimer.",
       },
       {
         title: "Clients et newsletter",
@@ -427,6 +480,22 @@ export const MODULES: SiteModule[] = frDeep<SiteModule[]>([
         title: "Trésorerie et charges fixes",
         text: "Le solde lu dans Pennylane, et le bail, l'énergie ou l'assurance reconnus tout seuls ; vous complétez seulement ce qui manque.",
       },
+      {
+        title: "Prévisions",
+        text: "Le chiffre d'affaires attendu jour par jour, avec les jours fériés, les vacances et les couverts déjà réservés. C'est une prévision, jamais un résultat.",
+      },
+      {
+        title: "Simulations",
+        text: "Puis-je embaucher ? Ouvrir un deuxième restaurant ? Comment gagner plus chaque mois ? La réponse se calcule sur la moyenne de vos trois derniers mois.",
+      },
+      {
+        title: "Pré-bilan de l'année",
+        text: "L'année en cours présentée comme chez l'expert-comptable, avec l'année d'avant, pour préparer votre rendez-vous. Le bilan officiel reste le sien.",
+      },
+      {
+        title: "Abonnements repérés",
+        text: "Logiciels, téléphone, location de matériel : ce qui revient régulièrement dans vos factures est listé, avec les hausses.",
+      },
     ],
     useCases: [
       { who: "Le lundi matin", text: "Le gérant regarde ce qu'il reste après impôt sur le mois en cours." },
@@ -439,7 +508,7 @@ export const MODULES: SiteModule[] = frDeep<SiteModule[]>([
   },
   {
     // Audit 360°, chantier 09 : module en service depuis la v0.797 et ouvert à tous les comptes, absent du site jusque-là.
-    // Chaque phrase décrit un écran vérifié dans l'application (Contrôles, Documents, Affichage, Annuaire, Fiches de poste,
+    // Chaque phrase décrit un écran vérifié dans l'application (Contrôles, Documents, Affichage, Registre de sécurité, Pannes, DUERP, Annuaire, Fiches de poste,
     // Étapes de vente, Objectif et analyses). Les listes de papiers aident : elles ne remplacent pas un professionnel.
     slug: "administratif",
     name: "Administratif",
@@ -449,7 +518,7 @@ export const MODULES: SiteModule[] = frDeep<SiteModule[]>([
     tagline: "Un contrôle ? Vos papiers sont prêts.",
     seoTitle: "Documents et contrôles du restaurant",
     seoDescription:
-      "Bail, licence, assurances, rapports : les papiers du restaurant avec leurs échéances, et un dossier par contrôle (URSSAF, hygiène) à donner par QR code.",
+      "Papiers du restaurant et échéances, registre de sécurité, pannes : un dossier par contrôle (URSSAF, hygiène) à donner par QR code.",
     title: "Tous les papiers du restaurant, rangés par contrôle.",
     intro:
       "Bail, licence, assurances, rapports de vérification : chaque document a sa place et son échéance. Quand un contrôleur arrive, vous choisissez son contrôle et ALTAIR sort les papiers utiles. Ceux de l'HACCP et de la RH sont lus dans leur module, jamais déposés deux fois.",
@@ -464,12 +533,17 @@ export const MODULES: SiteModule[] = frDeep<SiteModule[]>([
           "Un dossier par contrôle : URSSAF, inspection du travail, hygiène, sécurité",
         ),
         shot("administratif_affichage", "d", "Affichage obligatoire : ce qui doit être au mur, prêt à imprimer"),
+        shot(
+          "administratif_securite",
+          "d",
+          "Registre de sécurité : contrôles, exercices et moyens de secours, avec les prochaines dates",
+        ),
       ],
     },
     problems: [
       "Une licence ou une assurance qui expire sans prévenir.",
       "Des papiers cherchés pendant que le contrôleur attend.",
-      "Des affiches obligatoires oubliées ou périmées.",
+      "Une panne racontée dix fois, et jamais suivie.",
     ],
     features: [
       {
@@ -487,6 +561,18 @@ export const MODULES: SiteModule[] = frDeep<SiteModule[]>([
       {
         title: "Affichage obligatoire",
         text: "Les affiches se remplissent avec les informations de votre établissement. Vous imprimez, vous notez ce qui est au mur.",
+      },
+      {
+        title: "Registre de sécurité",
+        text: "Contrôles, exercices d'évacuation, extincteurs et alarmes : une ligne par geste. ALTAIR dit ce qui est à refaire et prépare le PDF pour la commission.",
+      },
+      {
+        title: "Pannes et entretien",
+        text: "Une panne se signale au téléphone avec une photo, puis se suit jusqu'à la facture. Les prochains entretiens sont au même endroit.",
+      },
+      {
+        title: "Document unique des risques",
+        text: "Le DUERP part d'un modèle pour la restauration ou de vos propres postes de travail. Vous évaluez, vous publiez, et ALTAIR rappelle quand le relire.",
       },
       {
         title: "Annuaire et fiches de poste",
@@ -594,7 +680,6 @@ export const moduleBySlug = (slug: string) => MODULES.find((m) => m.slug === slu
 /** Modules existants mais pas encore ouverts aux membres : toujours présentés avec « Bientôt ». */
 export const COMING_SOON: { name: string; text: string }[] = [
   { name: "Pilotage", text: "Tableau de bord, alertes et rapports programmés." },
-  { name: "Maintenance", text: "Équipements, pannes et interventions." },
   { name: "Caisse", text: "La liaison avec votre caisse, pour un chiffre d'affaires lu tout seul." },
 ];
 
@@ -640,7 +725,7 @@ export const FAQ: { q: string; a: string }[] = frDeep([
   },
   {
     q: "Quels modules sont disponibles aujourd'hui ?",
-    a: "HACCP, RH & Planning (planning, pointeuse, équipe, congés, contrats), Achats (commandes, réceptions, inventaires, fiches techniques), Marketing (avis et fiche Google, Instagram et Facebook, Mes fichiers, AltairPDF, newsletter), Administratif (documents, dossiers de contrôle, affichage obligatoire) et Finance (factures Pennylane reliées aux commandes, ce qu'il faut payer, trésorerie et bénéfice, avec votre compte Pennylane), avec la gestion de plusieurs sociétés et établissements. Les autres modules portent la mention « Bientôt ».",
+    a: "HACCP, RH & Planning (planning, pointeuse, équipe, congés, contrats), Achats (commandes, réceptions, inventaires, fiches techniques), Marketing (avis et fiche Google, Instagram et Facebook, Mes fichiers, AltairPDF, newsletter), Administratif (documents, dossiers de contrôle, affichage obligatoire, registre de sécurité, pannes et entretien) et Finance (factures Pennylane reliées aux commandes, ce qu'il faut payer, trésorerie et bénéfice, avec votre compte Pennylane), avec la gestion de plusieurs sociétés et établissements. Les autres modules portent la mention « Bientôt ».",
   },
   {
     q: "Que veut dire « Bientôt » ?",

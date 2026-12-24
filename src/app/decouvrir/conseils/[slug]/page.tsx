@@ -55,7 +55,10 @@ export default async function ConseilPage({ params }: Props) {
   if (!c) notFound();
   const m = moduleBySlug(c.module)!;
   const signupOpen = await siteSignupOpen();
-  const others = CONSEILS.filter((x) => x.slug !== c.slug);
+  // Six au plus, ceux du même module d'abord : au téléphone, onze liens faisaient un écran et demi.
+  const others = CONSEILS.filter((x) => x.slug !== c.slug)
+    .sort((a, b) => Number(b.module === c.module) - Number(a.module === c.module))
+    .slice(0, 6);
   const path = conseilPath(c.slug);
   return (
     <>
