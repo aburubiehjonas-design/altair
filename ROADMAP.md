@@ -1,6 +1,6 @@
 # Feuille de route
 
-**24/12/2026 (v0.997)** : Achats (audit 360°, tours 4 et 5) : dates impossibles refusées (inventaire, facture, réception), gros imports d'inventaire sans ralentir le site, franco en litres gardé ; commandes oubliées, reste à livrer et prix à venir justes.
+**24/12/2026 (v0.1011)** : Achats (audit 360°, tours 4 et 5) : dates impossibles refusées (inventaire, facture, réception), gros imports d'inventaire sans ralentir le site, franco en litres gardé ; commandes oubliées, reste à livrer et prix à venir justes.
 **24/12/2026 (v0.988)** : appli Planning (Mon espace) : petit téléphone et très grand texte, justificatif de transport annuel, coordonnées vérifiées.
 **24/12/2026 (v0.968)** : cybersécurité, tour 2 : une personne limitée à un restaurant ne change ni ne supprime plus ce qui sert à tous les restaurants du compte.
 **24/12/2026 (v0.978)** : Google : une lecture arrêtée est signalée sur les pages, chiffres datés de leur vrai jour, équipements non touchés jamais renvoyés.
