@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { requirePage } from "@/lib/auth/session";
-import { myPhoneClock } from "@/lib/services/team/clock";
+import { phoneClockOpen } from "@/lib/services/team/clock";
 import { PunchScreen } from "@/components/team/my-space/punch-screen";
 
 export const metadata: Metadata = { title: "Pointer" };
@@ -21,11 +21,7 @@ export default async function MySpacePunch({
   const sp = await searchParams;
   const fromQr = typeof sp.b === "string" && typeof sp.t === "string";
   if (!fromQr) {
-    const phone = await myPhoneClock(s.ctx).then(
-      (spots) => spots.some((p) => p.phoneEnabled),
-      () => true,
-    );
-    if (!phone) redirect("/mon-planning");
+    if (!(await phoneClockOpen(s.ctx).catch(() => true))) redirect("/mon-planning");
   }
   return <PunchScreen sp={sp} homeHref="/mon-planning" />;
 }

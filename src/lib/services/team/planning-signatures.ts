@@ -262,6 +262,8 @@ export interface PendingSignature {
   upToDate: boolean;
   days: { date: string; text: string }[];
   total: string;
+  /** Empreinte des horaires montrés : renvoyée à la signature, pour ne jamais signer autre chose que ce qui a été lu. */
+  hash: string;
 }
 
 /** Périodes envoyées à signer au salarié connecté (les plus récentes d'abord), ses horaires et l'état de sa signature. */
@@ -282,8 +284,13 @@ export async function myPendingSignatures(ctx: AccessContext, dbx: DB = defaultD
         .where(and(eq(P.organizationId, ctx.organizationId), eq(P.employeeId, e.id)))
     : [];
   const out: PendingSignature[] = [];
+  if (!reqs.length) return out;
+  // Toutes les périodes en 2 requêtes : cette liste est lue à chaque ouverture de Mon planning.
+  const from = reqs.reduce((d, r) => (r.periodStart < d ? r.periodStart : d), reqs[0]!.periodStart);
+  const to = reqs.reduce((d, r) => (r.periodEnd > d ? r.periodEnd : d), reqs[0]!.periodEnd);
+  const content = await contentLoader(dbx, ctx.organizationId, [e.id], from, to);
   for (const r of reqs) {
-    const c = await periodContent(dbx, ctx.organizationId, e.id, r.periodStart, r.periodEnd);
+    const c = await content(e.id, r.periodStart, r.periodEnd);
     const sig = sigs.find((s) => s.period === r.period && s.start === r.periodStart);
     const byDay = new Map<string, string[]>();
     for (const s of c.shifts)
@@ -291,7 +298,11 @@ export async function myPendingSignatures(ctx: AccessContext, dbx: DB = defaultD
         ...(byDay.get(s.date) ?? []),
         `${s.startTime.slice(0, 5)} – ${s.endTime.slice(0, 5)}${s.breakMinutes ? ` (pause ${s.breakMinutes} min)` : ""}`,
       ]);
-    for (const a of c.absences) byDay.set(a.date, [...(byDay.get(a.date) ?? []), absenceLabel(a.kind)]);
+    for (const a of c.absences)
+      byDay.set(a.date, [
+        ...(byDay.get(a.date) ?? []),
+        `${absenceLabel(a.kind)}${a.part === "matin" ? " (matin)" : a.part === "apres_midi" ? " (après-midi)" : ""}`,
+      ]);
     const days: { date: string; text: string }[] = [];
     for (let d = r.periodStart; d <= r.periodEnd; d = addDays(d, 1))
       days.push({ date: d, text: byDay.get(d)?.join(", ") ?? "Repos" });
@@ -303,6 +314,7 @@ export async function myPendingSignatures(ctx: AccessContext, dbx: DB = defaultD
       sentAt: r.sentAt,
       signedAt: sig?.signedAt ?? null,
       upToDate: !!sig && sig.hash === c.hash,
+      hash: c.hash,
       days,
       total: fmtHours(c.shifts.reduce((t, s) => t + workedMinutes(s), 0)),
     });
@@ -321,6 +333,8 @@ export async function signMyPeriod(
   drawing: string | null,
   meta: Meta = {},
   dbx: DB = defaultDb,
+  /** Empreinte des horaires lus par le salarié : si le planning a changé depuis, rien n'est signé. */
+  seenHash?: string | null,
 ) {
   const period = asPeriod(periodIn);
   const e = await me(ctx, dbx);
@@ -360,6 +374,10 @@ export async function signMyPeriod(
     png = drawn;
   }
   const { hash } = await periodContent(dbx, ctx.organizationId, e.id, b.start, b.end);
+  if (seenHash && seenHash !== hash)
+    throw new PlanningSignatureError(
+      "Vos horaires viennent d'être modifiés : rien n'est signé. Relisez-les ci-dessus, puis signez.",
+    );
   const ip = meta.ip?.slice(0, 64) ?? null,
     userAgent = meta.userAgent?.slice(0, 300) ?? null;
   const T = schema.planningSignatures;

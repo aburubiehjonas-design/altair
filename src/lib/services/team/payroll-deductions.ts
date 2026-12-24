@@ -8,28 +8,19 @@
  */
 import { typedNumber } from "@/lib/format/nombre-saisi";
 import { isCalendarDay } from "@/lib/format/date-heure";
-import { and, asc, desc, eq, gte, inArray, isNull, lte, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, isNull, lte, or } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, canAccessEstablishment, type AccessContext } from "@/lib/auth/permissions";
 import { writeAudit } from "@/lib/services/core/audit";
 import { dejaSaisi, unSeulGeste } from "@/lib/services/core/double-geste";
 import { requireEstablishment } from "@/lib/services/core/scope";
+import { myEmployee } from "@/lib/services/team/my-employee";
 import { dispatchNotification, membersWith } from "@/lib/services/core/notification-center";
 import { DomainError } from "@/lib/errors";
 
 export class PayrollDeductionError extends DomainError {}
 
-/** Fiche salarié du compte connecté (même règle que l'espace salarié, sans dépendance circulaire avec le planning). */
-async function myEmployee(ctx: AccessContext, dbx: DB) {
-  assertPermission(ctx, "self.view");
-  const rows = await dbx
-    .select()
-    .from(schema.employees)
-    .where(and(eq(schema.employees.organizationId, ctx.organizationId), eq(schema.employees.userId, ctx.userId)))
-    .orderBy(sql`${schema.employees.archivedAt} IS NULL DESC`, desc(schema.employees.createdAt));
-  return rows[0] ?? null;
-}
 const isUuid = (v: string) => z.string().uuid().safeParse(v).success;
 const month = z.string().regex(/^(19|20|21)\d{2}-(0[1-9]|1[0-2])$/, "Mois au format AAAA-MM");
 const amount = z

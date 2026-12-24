@@ -114,6 +114,17 @@ export async function runMissedClockAlerts(
     .select({ id: schema.establishments.id, name: schema.establishments.name })
     .from(schema.establishments)
     .where(inArray(schema.establishments.id, ests));
+  // Pointage au téléphone ouvert dans ce restaurant : le rappel mène droit à l'écran « Pointer » de Mon espace.
+  const byPhone = new Set(
+    (
+      await dbx
+        .select({ e: schema.clockQrSettings.establishmentId })
+        .from(schema.clockQrSettings)
+        .where(
+          and(inArray(schema.clockQrSettings.establishmentId, ests), eq(schema.clockQrSettings.phoneEnabled, true)),
+        )
+    ).map((r) => r.e),
+  );
   let sent = 0;
   const touched = new Set<string>();
   const failures: unknown[] = [];
@@ -149,8 +160,8 @@ export async function runMissedClockAlerts(
           category: "planning",
           kind: "oubli_pointage",
           title: `Pensez à pointer : votre shift a commencé à ${hm(s.start)}`,
-          body: `${estName} : aucun pointage pour l'instant. Pointez sur la borne, ou prévenez votre responsable.`,
-          href: "/mon-planning",
+          body: `${estName} : aucun pointage pour l'instant. ${byPhone.has(est) ? "Pointez avec votre téléphone ou sur la borne" : "Pointez sur la borne"}, ou prévenez votre responsable.`,
+          href: byPhone.has(est) ? "/mon-planning/pointer" : "/mon-planning",
           email: false,
         });
       }

@@ -213,6 +213,32 @@ describe("Notifications", () => {
     const [ans] = await outbox("absence_reponse");
     expect(ans!.toEmail).toBe("lea@test.local");
     expect(ans!.text).toContain("Effectif complet");
+    expect(ans!.text).toContain("/mon-planning/absences");
+    expect(ans!.text).not.toContain("/moi/profil");
+
+    // Alertes d'absence coupées par la salariée : son choix est respecté, même à l'adresse de sa fiche.
+    const P = schema.notificationPreferences;
+    await db.insert(P).values(
+      (["in_app", "email", "push"] as const).map((channel) => ({
+        organizationId: A.org.id,
+        userId: empCtx.userId,
+        category: "absences",
+        channel,
+        enabled: false,
+      })),
+    );
+    const muted = await requestAbsence(empCtx, { kind: "conge_paye", startDate: future(40), endDate: future(41) });
+    await decideAbsenceRequest(A.ctx, muted, true);
+    expect(await outbox("absence_reponse")).toHaveLength(1);
+    await db.delete(P).where(eq(P.userId, empCtx.userId));
+    // Accès retiré : la réponse part à l'adresse de la fiche, avec un lien qui ouvre bien ses absences.
+    const last = await requestAbsence(empCtx, { kind: "conge_paye", startDate: future(50), endDate: future(51) });
+    await db.update(schema.users).set({ disabledAt: new Date() }).where(eq(schema.users.id, empCtx.userId));
+    await decideAbsenceRequest(A.ctx, last, true);
+    await db.update(schema.users).set({ disabledAt: null }).where(eq(schema.users.id, empCtx.userId));
+    const byFile = await outbox("absence_reponse");
+    expect(byFile).toHaveLength(2);
+    for (const m of byFile) expect(m.text).toContain("/mon-planning/absences");
 
     const d = await deliverOutbox(A.org.id);
     expect(d.failed).toBe(0);

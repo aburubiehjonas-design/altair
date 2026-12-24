@@ -11,11 +11,22 @@ const btn =
  * Signature d'une période (v0.272). Première fois : le salarié trace sa signature, gardée ensuite.
  * Les fois suivantes : sa signature gardée est affichée et il signe d'un bouton.
  */
-export function SignPeriodForm({ period, start, onFile }: { period: string; start: string; onFile: string | null }) {
+export function SignPeriodForm({
+  period,
+  start,
+  hash,
+  onFile,
+}: {
+  period: string;
+  start: string;
+  /** Empreinte des horaires affichés au-dessus. */
+  hash: string;
+  onFile: string | null;
+}) {
   return (
     <ActionForm
       action={signMyPeriodAction}
-      hidden={{ periode: period, debut: start }}
+      hidden={{ periode: period, debut: start, empreinte: hash }}
       submit="Je signe mes horaires"
       pending="Signature…"
       className="space-y-3"
