@@ -220,6 +220,10 @@ describe("Clôture mensuelle des périodes (FIN-004)", () => {
     expect(sep.drift.costOfGoods).toBe("-1000.00");
     expect(o.open.some((m) => m.month === "2026-09")).toBe(false);
     expect(o.open.some((m) => m.month === "2026-11")).toBe(true);
+    // Un an plus tard, le mois reste fermé : il doit rester visible pour être rouvert (C19-102).
+    const later = await periodCloseOverview(A.ctx, [est], "2027-12-02");
+    expect(later.closed.some((c) => c.month === "2026-09")).toBe(false);
+    expect(later.older).toContainEqual({ establishmentId: est, month: "2026-09" });
   });
 });
 

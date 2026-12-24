@@ -500,7 +500,10 @@ Estimations de gestion : hors charges financières et éléments exceptionnels, 
 
 ### FIN-PROFIT-003 — détail à l'heure
 - CA HT de l'heure = ventes dont l'heure tombe dans l'heure ; ventes sans heure comptées dans le jour seulement (signalé).
-- Coût des marchandises de l'heure = CA de l'heure × (coût du jour ÷ CA du jour) ; masse salariale = masse du jour × minutes de présence de l'heure ÷ minutes de présence du jour (shifts assignés, non-venus exclus, heures réelles si validés ; à parts égales sur les heures de vente sans présence) ; autres charges = charges du jour ÷ heures ouvertes (présence ou ventes). Répartition au centime par plus fort reste (§ allocation). Journée de 5 h à 4 h.
+- Coût des marchandises de l'heure = CA de l'heure × (coût du jour ÷ CA du jour) ; masse salariale = masse du jour × minutes de présence de l'heure ÷ minutes de présence du jour (shifts assignés, non-venus et salariés absents exclus, heures réelles si validés ; à parts égales sur les heures de vente sans présence) ; autres charges = charges du jour ÷ heures ouvertes (présence ou ventes). Répartition au centime par plus fort reste (§ allocation). Journée de 5 h à 4 h.
+
+### FIN-FEES-001 — commissions et redevances estimées
+- Règle × ventes concernées de chaque jour. Une charge réelle du même poste remplace l'estimation des jours qu'elle couvre : si son fournisseur ou son libellé nomme une plateforme (« Uber »), elle ne remplace que la règle de cette plateforme, ou à défaut les règles qui n'en nomment aucune (« Livraison ») ; sans nom connu, elle remplace toutes les règles du poste, pour ne jamais compter deux fois (`estimateFees`, C19-103 et C19-106).
 
 ### FIN-PROFIT-004 — comparaisons
 - Même jour l'an dernier = J − 364 (même jour de semaine) ; même date = −12 mois (29/02 → 28/02) ; période précédente = même durée juste avant, ou mois précédent complet pour un mois complet. Chaque tranche est comparée à sa propre période ; l'impôt de la comparaison utilise le taux effectif de la période de comparaison.
@@ -553,7 +556,7 @@ Estimations de gestion : hors charges financières et éléments exceptionnels, 
 - CA HT visé = CA de base × f × (1 + g) au centime ; couverts = couverts de base × f × (1 + g) arrondis à l'unité.
 - Food, beverage et labor cost visés = ratio de la base (montant de la catégorie ÷ CA HT, 2 décimales). Charges visées = (charges de base − food − beverage − personnel) × f + (food + beverage + personnel) × f × (1 + g).
 - Objectif du jour = CA HT du même jour de la semaine 364 jours plus tôt × (1 + g). Une base absente (aucune vente, aucune charge) donne « Donnée manquante » et l'enregistrement garde la valeur déjà saisie.
-- Coût nourriture et boissons visés (C19-094) : achats de la famille ÷ CA HT de la même famille, exactement le calcul du réalisé affiché en face et de l'alerte « coût nourriture élevé » ; caisse sans catégorie : CA total, des deux côtés. Un objectif repris de l'historique avant la v0.1108 garde son ancienne base (CA total) : le recalculer.
+- Coût nourriture et boissons visés (C19-094) : achats de la famille ÷ CA HT de la même famille, exactement le calcul du réalisé affiché en face et de l'alerte « coût nourriture élevé » ; caisse sans catégorie : CA total, des deux côtés. Un objectif repris de l'historique avant la v0.1102 garde son ancienne base (CA total) : le recalculer. Même pourcentage dans Résultat, le comparatif des restaurants, le résumé des achats et IA.LTAIR (`withSideRatios`, C19-099) ; l'écart en euros annoncé par IA.LTAIR se calcule sur le CA nourriture.
 
 ## 29. Immobilisations et dotations (FIN-008, v0.187, `src/lib/finance/depreciation.ts`, `src/lib/services/steering/reporting.ts`)
 - Chaque bien acheté inscrit au registre des immobilisations est amorti en ligne droite sur sa durée d'usage (prorata aux jours), jusqu'à sa sortie ; la dotation est rangée dans « Autres charges ». Le plan officiel reste celui de l'expert-comptable.

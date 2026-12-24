@@ -15,6 +15,8 @@ import {
   checklistDue,
   OIL_CHECK_KINDS,
   cleaningDue,
+  cleaningDueNow,
+  eveningPassDue,
   freshness,
   oilConform,
   parsePercent,
@@ -27,7 +29,9 @@ import type { Period } from "@/lib/finance";
 import { writeAudit } from "@/lib/services/core/audit";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { serviceDay, serviceHHMM } from "@/lib/haccp/service-time";
+import { cleaningDueBy } from "@/lib/haccp/now";
 import { isMoment } from "@/lib/ops/service";
+import { eveningServiceOn } from "@/lib/services/haccp/evening-service";
 import { proofPhoto } from "@/lib/services/haccp/photo-proof";
 
 import { offlineTime, type OfflineMark } from "@/lib/haccp/offline-time";
@@ -496,6 +500,8 @@ export type PlanTask = typeof schema.cleaningTasks.$inferSelect & {
   due: boolean;
   late: boolean;
   doneToday: number;
+  /** Heure limite du passage attendu maintenant (fermeture pour le second passage du soir). */
+  limit: string | null;
 };
 
 /** Plan de nettoyage d'un établissement avec, pour chaque poste, le dernier passage et s'il est à faire aujourd'hui. */
@@ -566,6 +572,12 @@ export async function cleaningPlan(
         )
         .groupBy(r.taskId)
     : [];
+  // C01-100 : même règle que « À faire maintenant ». La page disait « Tout est à jour » le soir, quand l'accueil demandait le
+  // second passage des postes « après chaque service ».
+  const evening =
+    nowHHMM >= SERVICE_SPLIT &&
+    tasks.some((t) => t.frequency === "service") &&
+    (await eveningServiceOn(dbx, ctx.organizationId, establishmentId, today));
   const l = new Map(last.map((x) => [x.id, x])),
     c = new Map(counts.map((x) => [x.id, Number(x.n)]));
   return zones.map((zone) => ({
@@ -575,14 +587,19 @@ export async function cleaningPlan(
       .map((t): PlanTask => {
         const x = l.get(t.id);
         const lastDoneAt = x ? new Date(x.doneAt) : null;
-        const due = !t.archivedAt && cleaningDue(t.frequency, lastDoneAt ? serviceDay(lastDoneAt) : null, today);
+        const lastAt = lastDoneAt ? `${serviceDay(lastDoneAt)} ${serviceHHMM(lastDoneAt)}` : null;
+        const due = !t.archivedAt && cleaningDueNow(t.frequency, lastAt, today, nowHHMM, evening);
+        const limit = eveningPassDue(t.frequency, lastAt, today, nowHHMM, evening)
+          ? cleaningDueBy({ dueBy: t.dueBy, name: t.name, evening: true })
+          : t.dueBy;
         return {
           ...t,
           lastDoneAt,
           lastBy: x?.by ?? null,
           doneToday: c.get(t.id) ?? 0,
           due,
-          late: due && checklistDue(t.dueBy, false, nowHHMM) === "en_retard",
+          limit,
+          late: due && checklistDue(limit, false, nowHHMM) === "en_retard",
         };
       }),
   }));
@@ -1448,7 +1465,7 @@ export async function routineStats(
       freshness: tasks.length || cl ? freshness(cl, now) : "missing",
       dueToday: tasks.filter((t) => t.due).length,
       tasks: tasks.length,
-      lateToday: tasks.filter((t) => t.late).map((t) => `${t.name} (avant ${t.dueBy})`),
+      lateToday: tasks.filter((t) => t.late).map((t) => `${t.name} (avant ${t.limit})`),
     },
     checklists: {
       last: rl,

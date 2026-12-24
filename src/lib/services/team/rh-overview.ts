@@ -9,7 +9,7 @@ import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { expectedShift } from "@/lib/services/team/expected-shifts";
 import { assertPermission, canReadPayroll, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { getWeek } from "@/lib/services/team/planning";
-import { payrollMonth } from "@/lib/services/team/payroll";
+import { payrollToConfirm } from "@/lib/services/team/payroll";
 import { workPermitPending } from "@/lib/team/work-permits";
 import { allFor, isTransaction } from "@/lib/db/concurrency";
 import { isActiveOn } from "@/lib/team/hr";
@@ -37,6 +37,22 @@ const fullName = (e: Employee) => `${e.firstName} ${e.lastName || e.birthName}`.
 /** Contrat (ou avenant) en vigueur à `day` : le plus récent qui le couvre. */
 const currentOf = (own: Contract[], day: string) =>
   own.filter((c) => isActiveOn(c, day)).sort((a, b) => (a.startDate < b.startDate ? 1 : -1))[0] ?? null;
+/**
+ * Prochaine embauche des 30 jours sans DPAE. Un salarié encore sous contrat compte aussi s'il part puis revient (CDD fini, puis
+ * nouveau contrat après une coupure, C02-077) : avant, l'alerte n'arrivait que le jour de son retour, donc trop tard.
+ */
+const nextHireWithoutDpae = (own: Contract[], today: string) => {
+  const next = own
+    .filter(
+      (c) =>
+        !c.amendsId &&
+        c.startDate > today &&
+        c.startDate <= addDays(today, 30) &&
+        !currentOf(own, addDays(c.startDate, -1)),
+    )
+    .sort((a, b) => (a.startDate < b.startDate ? -1 : 1))[0];
+  return next && !next.dpaeStatus && !["stage", "dirigeant"].includes(next.kind) ? next : null;
+};
 /** Contrat d'origine (racine des avenants). */
 function rootOf(own: Contract[], c: Contract) {
   let cur = c;
@@ -297,7 +313,8 @@ export async function rhWatch(
       },
       hiredOn: root.startDate,
       dpaeMissing:
-        !root.dpaeStatus && !["stage", "dirigeant"].includes(root.kind) && root.startDate >= addDays(today, -90),
+        (!root.dpaeStatus && !["stage", "dirigeant"].includes(root.kind) && root.startDate >= addDays(today, -90)) ||
+        nextHireWithoutDpae(own, today) !== null,
       workPermitExpiry: sensitive ? e.workPermitExpiry : null,
       workPermitPending: sensitive && workPermitPending(e.workPermits ?? [], today),
       medicalVisitDate: sensitive ? e.medicalVisitDate : null,
@@ -319,10 +336,8 @@ export async function rhWatch(
   for (const e of emps) {
     const own = contracts.filter((c) => c.employeeId === e.id);
     if (currentOf(own, today)) continue;
-    const next = own
-      .filter((c) => !c.amendsId && c.startDate > today && c.startDate <= addDays(today, 30))
-      .sort((a, b) => (a.startDate < b.startDate ? -1 : 1))[0];
-    if (next && !next.dpaeStatus && !["stage", "dirigeant"].includes(next.kind))
+    const next = nextHireWithoutDpae(own, today);
+    if (next)
       list.push({
         id: e.id,
         name: fullName(e),
@@ -365,10 +380,11 @@ async function planningAndHoursItems(
 ): Promise<WatchItem[]> {
   const out: WatchItem[] = [];
   const e = `?e=${establishmentId}`;
-  // Semaine et mois lus ensemble (la fiche de paie du mois n'est lue que si l'on peut la voir, comme avant).
+  // Semaine et mois lus ensemble (les heures du mois ne sont lues que si l'on peut voir la paie, comme avant).
   const [week, p] = await allFor(dbx, [
     () => getWeek(ctx, establishmentId, today, dbx),
-    () => (canReadPayroll(ctx) ? payrollMonth(ctx, establishmentId, today.slice(0, 7), dbx) : Promise.resolve(null)),
+    () =>
+      canReadPayroll(ctx) ? payrollToConfirm(ctx, establishmentId, today.slice(0, 7), dbx) : Promise.resolve(null),
   ] as const);
   const danger = week.alerts.filter((a) => a.level === "danger").length;
   if (week.alerts.length)
@@ -381,8 +397,8 @@ async function planningAndHoursItems(
       action: "Planning",
     });
   if (!p) return out;
-  const unconfirmed = p.rows.filter((r) => r.days.plannedPast > 0);
-  const days = unconfirmed.reduce((t, r) => t + r.days.plannedPast, 0);
+  const unconfirmed = p.filter((r) => r.plannedPast > 0);
+  const days = unconfirmed.reduce((t, r) => t + r.plannedPast, 0);
   if (days)
     out.push({
       key: "heures-a-confirmer",
@@ -390,12 +406,12 @@ async function planningAndHoursItems(
       title: "Heures à confirmer",
       detail: `${days} journée${days > 1 ? "s" : ""} passée${days > 1 ? "s" : ""} sans shift validé ni pointage (${unconfirmed
         .slice(0, 4)
-        .map((r) => r.employee.name)
+        .map((r) => r.name)
         .join(", ")}${unconfirmed.length > 4 ? "…" : ""})`,
       href: `/pointeuse/emargement${e}`,
       action: "Émargement",
     });
-  const pending = p.rows.reduce((t, r) => t + r.pendingClock, 0);
+  const pending = p.reduce((t, r) => t + r.pendingClock, 0);
   if (pending)
     out.push({
       key: "pointages-a-valider",
