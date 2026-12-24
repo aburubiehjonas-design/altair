@@ -1093,6 +1093,21 @@ export async function endContract(
   const endDate = isoDate.parse(input.endDate);
   if (!END_REASONS.some((r) => r.code === input.endReason)) throw new TeamError("Motif de fin obligatoire.");
   if (endDate < c.startDate) throw new TeamError("La fin précède le début du contrat.");
+  // Un avenant à venir continuait seul après la fin de son contrat, ou se superposait à lui : salarié jamais sorti des
+  // effectifs, ou deux contrats le même jour (C02-037).
+  const others = (
+    await dbx.select().from(schema.employeeContracts).where(eq(schema.employeeContracts.employeeId, c.employeeId))
+  ).filter((x) => x.id !== c.id);
+  const amendment = others.find((x) => x.amendsId === c.id);
+  if (amendment)
+    throw new TeamError(
+      `Un avenant prend effet le ${amendment.startDate.split("-").reverse().join("/")} : si le salarié part avant, supprimez d'abord cet avenant ; sinon, terminez l'avenant.`,
+    );
+  const clash = others.find((x) => x.startDate > c.startDate && x.startDate <= endDate);
+  if (clash)
+    throw new TeamError(
+      `Un autre contrat commence le ${clash.startDate.split("-").reverse().join("/")} : la fin doit être avant cette date.`,
+    );
   // Mois clos : la nouvelle fin ne peut pas retirer ou ajouter des jours payés dans un mois clôturé.
   const [lo, hi] = [endDate, c.endDate ?? "9999-12-31"].sort() as [string, string];
   if (lo !== hi)

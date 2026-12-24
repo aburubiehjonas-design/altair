@@ -8,6 +8,7 @@ import {
   correctContract,
   createEmployee,
   deleteContract,
+  endContract,
   recordDpae,
 } from "@/lib/services/team/team";
 import { PermissionDeniedError, type AccessContext } from "@/lib/auth/permissions";
@@ -173,5 +174,23 @@ describe("l'équipe suit le poste du contrat en cours (v0.291)", () => {
     expect(await team()).toBe("Plonge");
     await syncTeamsFromContracts("2099-01-01", { organizationId: A.org.id, daily: true });
     expect(await team()).toBe("Bar");
+  });
+
+  it("C02-037 : fin refusée tant qu'un avenant suit, ou si elle recouvre le contrat suivant", async () => {
+    const id = (
+      await createEmployee(A.ctx, { establishmentId: est, team: "Salle", firstName: "Fin", birthName: "Avenant" })
+    ).id;
+    const root = await addContract(A.ctx, id, { ...base, startDate: "2098-01-05" });
+    const av = await addContract(A.ctx, id, { ...base, startDate: "2098-03-01", amendsId: root.id });
+    for (const endDate of ["2098-02-10", "2098-04-30"])
+      await expect(endContract(A.ctx, root.id, { endDate, endReason: "demission" })).rejects.toThrow(
+        /avenant prend effet le 01\/03\/2098/,
+      );
+    await endContract(A.ctx, av.id, { endDate: "2098-04-30", endReason: "demission" });
+    await addContract(A.ctx, id, { ...base, startDate: "2098-06-01" });
+    await expect(endContract(A.ctx, av.id, { endDate: "2098-06-01", endReason: "demission" })).rejects.toThrow(
+      /autre contrat commence le 01\/06\/2098/,
+    );
+    await endContract(A.ctx, av.id, { endDate: "2098-05-31", endReason: "demission" });
   });
 });

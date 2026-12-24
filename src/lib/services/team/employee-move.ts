@@ -3,6 +3,7 @@
  * fiche change d'établissement, par « Transférer » comme par la liste « Établissement » de la fiche.
  * - son accès d'équipe à ALTAIR, limité à son établissement ;
  * - ses acomptes et saisies à partir du mois de la mutation, ses primes à partir du jour ;
+ * - ses documents en attente de signature ;
  * - la mention au journal (`employee.transfer`), d'où le registre du personnel tire la sortie d'un côté et l'entrée de l'autre.
  * À appeler dans la transaction qui change la fiche, droits et établissements déjà vérifiés par l'appelant.
  */
@@ -77,6 +78,19 @@ export async function moveEmployee(
       ),
     )
     .returning({ id: B.id });
+  // Un document en attente de signature suit aussi : sinon le nouveau restaurant ne peut ni le relancer ni l'annuler (C02-038).
+  const S = schema.signatureRequests;
+  await tx
+    .update(S)
+    .set({ establishmentId: to })
+    .where(
+      and(
+        eq(S.organizationId, ctx.organizationId),
+        eq(S.employeeId, e.id),
+        eq(S.establishmentId, from),
+        eq(S.status, "en_attente"),
+      ),
+    );
   await writeAudit(tx, {
     organizationId: ctx.organizationId,
     userId: ctx.userId,
