@@ -28,6 +28,7 @@ import {
   type ColumnClass,
   type DomainKey,
 } from "@/lib/platform/db-catalog";
+import { PURGED_SIGNUP_NAME } from "@/lib/platform/client-filters";
 import { DomainError } from "@/lib/errors";
 
 export class DbExplorerError extends DomainError {}
@@ -461,7 +462,7 @@ export async function dbActivity(
     );
     const orgs = await rows<{ id: string; name: string }>(
       tx,
-      sql`SELECT id, name FROM organizations WHERE is_demo = false ORDER BY name LIMIT 500`,
+      sql`SELECT id, name FROM organizations WHERE is_demo = false AND name <> ${PURGED_SIGNUP_NAME} ORDER BY name LIMIT 500`,
     );
     const chains = await rows<{ org: string | null; ok: boolean; at: Date }>(
       tx,

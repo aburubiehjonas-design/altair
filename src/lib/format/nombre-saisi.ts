@@ -23,7 +23,7 @@ export const euroCents = (raw: string): string =>
 export function typedNumber(raw: string, units: TypedUnits = "€"): string {
   let s = raw.trim();
   if (s.length > NOMBRE_MAX) return s;
-  s = s.replace(/[−–]/g, "-");
+  s = s.replace(/[−–—]/g, "-");
   if (units.includes("€")) {
     s = euroCents(s)
       .replace(/^(-?)\s*€\s*/, "$1")

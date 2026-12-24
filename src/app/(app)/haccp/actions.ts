@@ -14,6 +14,7 @@ import {
   cancelReceptionControl,
   createReceptionControl,
   recordTemperatures,
+  addStarterEquipment,
   saveEquipment,
   setEquipmentArchived,
   deleteEquipment,
@@ -49,7 +50,7 @@ import {
   recordTrace,
   startProductTemperature,
 } from "@/lib/services/haccp/haccp-trace";
-import { EQUIPMENT_KINDS, productTempKindLabel } from "@/lib/haccp/rules";
+import { productTempKindLabel } from "@/lib/haccp/rules";
 import { STARTER_EQUIPMENT } from "@/lib/haccp/starter";
 import {
   markOpenToday,
@@ -61,6 +62,7 @@ import {
 } from "@/lib/services/haccp/haccp-now";
 import type { FormState } from "@/components/ui/action-form";
 import { todayParis } from "@/lib/web/scope";
+import { LISTE_MODIFIEE } from "@/lib/haccp/checklist-draft";
 import type { OfflineAction } from "@/lib/haccp/offline-actions";
 import { photoTakenAt } from "@/lib/haccp/burst-photos";
 import { correctedDeviceTime } from "@/lib/haccp/offline-time";
@@ -299,21 +301,7 @@ export async function addStarterEquipmentAction(_p: FormState, f: FormData): Pro
     const picked = STARTER_EQUIPMENT.filter((x) => codes.has(x.code));
     if (!picked.length) return { status: "error", message: "Cochez au moins un équipement." };
     try {
-      for (const x of picked) {
-        const k = EQUIPMENT_KINDS.find((e) => e.code === x.kind)!;
-        await saveEquipment(s.ctx, null, {
-          establishmentId,
-          name: x.name,
-          kind: x.kind,
-          location: x.location,
-          tempTracked: true,
-          tempMin: k.min ?? "",
-          tempMax: k.max ?? "",
-          readingsPerDay: "2",
-          foodCategory: null,
-          thresholdReason: "",
-        });
-      }
+      await addStarterEquipment(s.ctx, establishmentId, picked);
     } catch (e) {
       return toError(e);
     }
@@ -582,7 +570,10 @@ export async function submitChecklistAction(_p: FormState, f: FormData): Promise
       )
     ).id;
   } catch (e) {
-    return toError(e);
+    const refus = toError(e);
+    // La page revient avec les points actuels, et le brouillon y remet les réponses (tour 24).
+    if (refus.message === LISTE_MODIFIEE) revalidatePath("/haccp/checklists", "layout");
+    return refus;
   }
   revalidatePath("/haccp", "layout");
   revalidatePath("/service", "layout");
@@ -689,6 +680,8 @@ export async function readTraceLabelAction(
   f: FormData,
 ): Promise<{ lot: string | null; dlc: string | null; dateKind: "dlc" | "ddm" | null }> {
   f = asForm(f);
+  // Prénom expiré : la lecture est abandonnée, les photos déjà prises restent à l'écran.
+  if (await refusPrenom("haccp.record")) return { lot: null, dlc: null, dateKind: null };
   const s = await requirePage("haccp.record");
   try {
     return await readTraceLabel(
@@ -705,6 +698,8 @@ export async function readTraceLabelAction(
 /** H-16 : produit retrouvé par son code-barres (traçabilité). */
 export async function traceItemByBarcodeAction(code: string): Promise<{ name: string | null; message: string }> {
   code = asText(code);
+  const refus = await refusPrenom("haccp.record");
+  if (refus) return { name: null, message: refus };
   const s = await requirePage("haccp.record");
   const r = await traceItemByBarcode(s.ctx, String(code ?? ""));
   if (r.error) return { name: null, message: r.error };

@@ -65,7 +65,7 @@ export default async function NewSheetPage({
             {SHEET_TEMPLATES.map((x) => (
               <li key={x.code}>
                 <Link
-                  href={`/administratif/postes/nouvelle${q}&modele=${x.code}`}
+                  href={`/administratif/postes/nouvelle${q}&modele=${x.code}#fiche`}
                   aria-current={x.code === t?.code ? "true" : undefined}
                   className={cn(linkButton(), x.code === t?.code && "border-accent text-accent")}
                 >
@@ -76,6 +76,7 @@ export default async function NewSheetPage({
           </ul>
         </Card>
       )}
+      <div id="fiche" />
       <SheetForm
         key={`${est.id}-${one("mode")}-${t?.code ?? ""}-${copy?.id ?? ""}-${position}`}
         draft={draft}

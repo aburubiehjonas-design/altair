@@ -140,7 +140,7 @@ export function TeamRows({ v, team }: { v: PlanningView; team: string }) {
                         Cumul {signed(b.minutes)}
                       </span>
                     ) : null}
-                    {rc?.enabled && (
+                    {rc?.shown && (
                       <span title="Solde de repos compensateur" data-rc>
                         RC {signed(rc.balanceMin)}
                       </span>

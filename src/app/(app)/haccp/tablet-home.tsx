@@ -9,6 +9,8 @@ import { thermometersDue } from "@/lib/services/haccp/haccp-thermometers";
 import { openRecallAlerts } from "@/lib/services/haccp/product-recalls";
 import { ModuleTiles, lateModules, unusedTiles } from "./module-tiles";
 import { NowCard } from "./now-card";
+import { OpenedCard } from "./opened-card";
+import { openedProductsWatch } from "@/lib/services/haccp/haccp-opened";
 import { RecallBanner } from "./recall-banner";
 import { MoreLinks } from "./more-links";
 import { StarterCard } from "./starter-card";
@@ -30,7 +32,7 @@ export async function TabletHome({
   establishmentId: string;
   establishmentName: string;
 }) {
-  const [grid, tr, recalls, staff, now, th, starter, fryers] = await Promise.all([
+  const [grid, tr, recalls, staff, now, th, starter, fryers, opened] = await Promise.all([
     haccpDailyGrid(ctx, establishmentId, { days: 1 }),
     traceStats(ctx, establishmentId),
     openRecallAlerts(ctx, establishmentId),
@@ -39,6 +41,7 @@ export async function TabletHome({
     thermometersDue(ctx, establishmentId),
     haccpStarterFacts(ctx, establishmentId),
     listFryers(ctx, establishmentId),
+    openedProductsWatch(ctx, establishmentId),
   ]);
   const showStarter = starterNeeded(starter);
   const q = `?e=${establishmentId}`;
@@ -136,6 +139,8 @@ export async function TabletHome({
         <NowCard now={now} establishmentId={establishmentId} canRecord={hasPermission(ctx, "haccp.record")} />
       )}
       <ModuleTiles grid={grid} query={q} large hide={unusedTiles(grid, fryers.length)} late={lateModules(now.tasks)} />
+      {/* C01-134 : la cuisine jette les produits périmés, et la tablette ne les montrait pas. */}
+      <OpenedCard opened={opened} />
       <MoreLinks items={more} large label="Plus" />
     </div>
   );

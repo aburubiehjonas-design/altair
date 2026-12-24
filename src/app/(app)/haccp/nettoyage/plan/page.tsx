@@ -61,6 +61,7 @@ function Controls({
   return (
     <span className="inline-flex items-center gap-0.5 max-sm:ml-auto" data-plan-controls={name}>
       <form action={moveCleaningAction}>
+        <FormPending />
         <input type="hidden" name="kind" value={kind} />
         <input type="hidden" name="id" value={id} />
         <input type="hidden" name="dir" value="up" />
@@ -69,6 +70,7 @@ function Controls({
         </button>
       </form>
       <form action={moveCleaningAction}>
+        <FormPending />
         <input type="hidden" name="kind" value={kind} />
         <input type="hidden" name="id" value={id} />
         <input type="hidden" name="dir" value="down" />
