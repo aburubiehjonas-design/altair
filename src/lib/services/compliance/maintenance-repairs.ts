@@ -25,7 +25,7 @@ import {
   type CostLine,
   type MatchCandidate,
 } from "@/lib/maintenance/rules";
-import { MaintenanceError, cost, getIssue } from "@/lib/services/compliance/maintenance";
+import { MaintenanceError, billedVisit, cost, getIssue } from "@/lib/services/compliance/maintenance";
 import { dispatchNotification, membersWith, settleNotifications } from "@/lib/services/core/notification-center";
 import { getOperatingResult } from "@/lib/services/steering/reporting";
 import { writeAudit } from "@/lib/services/core/audit";
@@ -337,16 +337,7 @@ export async function decideQuote(
       before: { status: q.status },
       after: { status: decision, note },
     });
-    const [waiting] = await tx
-      .select({ id: Q.id })
-      .from(Q)
-      .where(and(eq(Q.issueId, q.issueId), eq(Q.status, "a_valider")))
-      .limit(1);
-    if (!waiting)
-      await settleNotifications(tx, ctx.organizationId, {
-        kinds: ["devis_a_valider"],
-        href: `/maintenance/pannes/${q.issueId}`,
-      });
+    await settleQuotes(tx, ctx.organizationId, q.issueId);
     if (q.createdBy !== ctx.userId) {
       await dispatchNotification(tx, ctx.organizationId, [q.createdBy], {
         category: "maintenance",
@@ -419,6 +410,56 @@ export async function releaseQuote(
     }
     return { reopened: back.length };
   });
+}
+
+/**
+ * Devis saisi avec une erreur : qui suit la panne le retire avant la décision, puis en remet un juste. Il reste visible avec le
+ * motif (C06-097). Avant, seule la direction pouvait l'écarter, en le « refusant ».
+ */
+export async function withdrawQuote(
+  ctx: AccessContext,
+  input: { id: string; reason: string },
+  now: Date = new Date(),
+  dbx: DB = defaultDb,
+) {
+  assertPermission(ctx, "maintenance.manage");
+  const why = motifSaisi(input.reason).slice(0, 480);
+  if (why.length < 3) throw new MaintenanceError("Indiquez pourquoi ce devis est retiré.");
+  const q = await loadQuote(ctx, input.id, dbx);
+  const note = `Retiré : ${why}`;
+  await dbx.transaction(async (tx) => {
+    await unSeulGeste(tx, `devis:${q.issueId}`);
+    const [row] = await tx
+      .update(Q)
+      .set({ status: "refuse", decidedBy: ctx.userId, decidedAt: now, decisionNote: note })
+      .where(and(eq(Q.id, q.id), eq(Q.status, "a_valider")))
+      .returning({ id: Q.id });
+    if (!row) throw new MaintenanceError("Ce devis a déjà été traité.");
+    await writeAudit(tx, {
+      organizationId: ctx.organizationId,
+      userId: ctx.userId,
+      action: "maintenance_quote.withdraw",
+      entityType: "maintenance_quote",
+      entityId: q.id,
+      before: { status: "a_valider" },
+      after: { status: "refuse", note },
+    });
+    await settleQuotes(tx, ctx.organizationId, q.issueId);
+  });
+}
+
+/** Plus aucun devis à décider pour cette panne : l'alerte « Devis à valider » s'éteint. */
+async function settleQuotes(tx: Tx, organizationId: string, issueId: string) {
+  const [waiting] = await tx
+    .select({ id: Q.id })
+    .from(Q)
+    .where(and(eq(Q.issueId, issueId), eq(Q.status, "a_valider")))
+    .limit(1);
+  if (!waiting)
+    await settleNotifications(tx, organizationId, {
+      kinds: ["devis_a_valider"],
+      href: `/maintenance/pannes/${issueId}`,
+    });
 }
 
 /* ──────────────── Factures ──────────────── */
@@ -509,6 +550,53 @@ async function pennylaneCandidates(
 }
 
 /**
+ * Factures déjà rattachées, relues dans Pennylane : un montant complété ou corrigé suit (le HT arrive souvent avec les lignes,
+ * après la première lecture) ; une pièce archivée ou supprimée n'est plus une dépense et se détache, avec le motif (C06-096).
+ */
+async function followPennylane(organizationId: string, establishmentId: string, dbx: DB) {
+  const rows = await dbx
+    .select({
+      id: I.id,
+      issueId: I.issueId,
+      amountHt: I.amountHt,
+      amountTtc: I.amountTtc,
+      amount: R.amount,
+      raw: R.raw,
+      lines: R.lines,
+      gone: sql<boolean>`${R.raw}->>'archived_at' IS NOT NULL`,
+    })
+    .from(I)
+    .innerJoin(R, eq(R.id, I.pennylaneRecordId))
+    .where(and(eq(I.organizationId, organizationId), eq(I.establishmentId, establishmentId), isNull(I.cancelledAt)));
+  const same = (a: string | null, b: string | null) =>
+    a === null || b === null ? a === b : toDecimal(a, "Montant").eq(toDecimal(b, "Montant"));
+  for (const r of rows) {
+    const now = recordAmounts(r);
+    // Un montant qui n'est plus lisible n'efface pas celui qui est connu.
+    const next = { amountHt: now.amountHt ?? r.amountHt, amountTtc: now.amountTtc ?? r.amountTtc };
+    if (!r.gone && same(next.amountHt, r.amountHt) && same(next.amountTtc, r.amountTtc)) continue;
+    const reason = "Facture archivée ou supprimée dans Pennylane";
+    await dbx.transaction(async (tx) => {
+      const [row] = await tx
+        .update(I)
+        .set(r.gone ? { cancelledAt: new Date(), cancelReason: reason } : next)
+        .where(and(eq(I.id, r.id), isNull(I.cancelledAt)))
+        .returning({ id: I.id });
+      if (!row) return;
+      await writeAudit(tx, {
+        organizationId,
+        userId: null,
+        action: r.gone ? "maintenance_invoice.detach" : "maintenance_invoice.update",
+        entityType: "maintenance_invoice",
+        entityId: r.id,
+        before: r.gone ? null : { amountHt: r.amountHt, amountTtc: r.amountTtc },
+        after: r.gone ? { reason } : next,
+      });
+    });
+  }
+}
+
+/**
  * Rattachement automatique (après chaque lecture Pennylane et à la validation d'un devis) : pour chaque panne de
  * l'établissement dont un devis est validé et qui n'a pas encore de facture, la facture Pennylane du même réparateur
  * dont le montant colle au devis (à 10 % près) est rattachée, seulement s'il n'y en a qu'une et qu'elle ne va qu'à une
@@ -520,6 +608,7 @@ export async function autoLinkInvoices(
   now: Date = new Date(),
   dbx: DB = defaultDb,
 ): Promise<number> {
+  await followPennylane(organizationId, establishmentId, dbx);
   const open = await dbx
     .select({
       quoteId: Q.id,
@@ -1030,7 +1119,7 @@ export async function readRepairFile(ctx: AccessContext, what: "devis" | "factur
 
 /* ──────────────── Coûts ──────────────── */
 
-/** Lignes de coût : factures actives, puis interventions chiffrées dont la panne n'a pas de facture (la facture fait foi). */
+/** Lignes de coût : factures actives, puis interventions chiffrées sans facture (la facture fait foi). */
 export async function costLines(
   ctx: AccessContext,
   establishmentId: string,
@@ -1082,7 +1171,7 @@ export async function costLines(
           isNull(iv.cancelledAt),
           isNotNull(iv.costHt),
           sql`${iv.performedOn} BETWEEN ${from}::date AND ${to}::date`,
-          sql`(${iv.issueId} IS NULL OR NOT EXISTS (SELECT 1 FROM maintenance_invoices mi WHERE mi.issue_id = ${iv.issueId} AND mi.cancelled_at IS NULL))`,
+          sql`NOT ${billedVisit(sql`maintenance_interventions`)}`,
         ),
       ),
   ]);

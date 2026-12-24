@@ -19,7 +19,7 @@ import {
 } from "@/lib/finance";
 import { chooseDayMinutes, type DayClockEvent, type DayShift } from "@/lib/team/day-hours";
 import { isActiveOn } from "@/lib/team/hr";
-import { addDays, hourlyRateWithMethod, mondayOf, workedMinutes } from "@/lib/team/planning";
+import { addDays, hourlyRateWithMethod, mondayOf, publishedForTeam, workedMinutes } from "@/lib/team/planning";
 import { laborAlertThresholds } from "@/lib/services/team/payroll-cost";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { DomainError } from "@/lib/errors";
@@ -77,7 +77,7 @@ export async function getPayrollTracking(
         ),
       ),
     dbx
-      .select({ weekStart: w.weekStart, publishedAt: w.publishedAt })
+      .select({ weekStart: w.weekStart, publishedAt: w.publishedAt, publishedTeams: w.publishedTeams })
       .from(w)
       .where(
         and(
@@ -234,7 +234,7 @@ export async function getPayrollTracking(
       : [];
   });
 
-  const published = new Set(weeks.filter((x) => x.publishedAt).map((x) => x.weekStart));
+  const weekOf = new Map(weeks.map((x) => [x.weekStart, x]));
   const teamOf = new Map(people.map((x) => [x.id, x.team]));
   // Un même contrat couvre des dizaines de lignes : son taux horaire n'est calculé qu'une fois.
   type Contract = (typeof contracts)[number];
@@ -268,7 +268,7 @@ export async function getPayrollTracking(
     rate: rateOn(x.employeeId!, x.date),
     contractWeeklyMinutes: weeklyOn(x.employeeId!, x.date),
     startTime: x.startTime,
-    published: published.has(mondayOf(x.date)),
+    published: publishedForTeam(weekOf.get(mondayOf(x.date)), x.team),
     position: contractOn(x.employeeId!, x.date)?.position ?? null,
   }));
 

@@ -62,6 +62,13 @@ const nextConfig: NextConfig = {
         { source: p, destination: "/mes-fichiers", permanent: false },
         { source: `${p}/:path*`, destination: "/mes-fichiers", permanent: false },
       ]),
+      // Adresses tapées à la main ou devinées par un visiteur (audit 360°, chantier 09, tour 14) : la bonne page, pas une erreur.
+      ...Object.entries({
+        "/contact": "/assistance",
+        "/connexion": "/login",
+        "/demo": "/decouvrir/demonstration",
+        "/faq": "/decouvrir/faq",
+      }).map(([source, destination]) => ({ source, destination, permanent: false })),
       // Affichage obligatoire déplacé de RH vers Administratif (v0.797).
       { source: "/rh/affichages", destination: "/administratif/affichage", permanent: false },
       { source: "/rh/affichages/:path*", destination: "/administratif/affichage/:path*", permanent: false },

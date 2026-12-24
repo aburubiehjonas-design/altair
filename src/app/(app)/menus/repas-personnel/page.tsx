@@ -290,7 +290,17 @@ export default async function StaffMealsPage({
                           </p>
                           {r.cancelledAt && <p className="text-xs text-danger">Annulé : {r.cancelReason}</p>}
                         </div>
-                        {canRecord && !r.cancelledAt && <CancelForm id={r.id} action={cancelStaffMealAction} />}
+                        {canRecord && !r.cancelledAt && (
+                          <CancelForm
+                            id={r.id}
+                            action={cancelStaffMealAction}
+                            label={
+                              <span>
+                                Annuler<span className="sr-only"> le repas du {frDay(r.mealDate)}</span>
+                              </span>
+                            }
+                          />
+                        )}
                       </li>
                     ))}
                   </ul>

@@ -5,7 +5,7 @@
  * Chaque fonction : permission, filtrage organization_id, contrôle d'établissement, audit pour toute écriture.
  */
 import { pluriel } from "@/lib/format/pluriel";
-import { and, eq, gte, inArray, lte, max, min, sql } from "drizzle-orm";
+import { and, eq, gte, inArray, isNull, lte, max, min, sql } from "drizzle-orm";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
 import { assertPermission, type AccessContext } from "@/lib/auth/permissions";
 import {
@@ -106,6 +106,31 @@ export async function theoreticalFor(
   await requireEstablishment(ctx, establishmentId, dbx);
   const r = await computeTheoreticalUnchecked(ctx, [establishmentId], from, to, dbx);
   return { ...r, coverage: await coverageFigure(ctx, r, { from, to }, {}, dbx) };
+}
+
+/**
+ * Repas du personnel saisis depuis les fiches. Ils ne sortent pas du stock théorique (K-298 : le plat peut déjà passer en offert
+ * dans la caisse), mais l'écart « inexpliqué » le dit : sans cela, il faisait penser à du gaspillage ou à un vol.
+ */
+async function staffMealsNote(ctx: AccessContext, establishmentId: string, period: Period, dbx: DB): Promise<string[]> {
+  const M = schema.staffMeals;
+  const [r] = await dbx
+    .select({ n: sql<number>`count(*)::int`, cost: sql<string>`coalesce(sum(${M.totalCost}), 0)::text` })
+    .from(M)
+    .where(
+      and(
+        eq(M.organizationId, ctx.organizationId),
+        eq(M.establishmentId, establishmentId),
+        gte(M.mealDate, period.from),
+        lte(M.mealDate, period.to),
+        isNull(M.cancelledAt),
+      ),
+    );
+  if (!r?.n) return [];
+  const cost = Money.of(r.cost);
+  return [
+    `${pluriel(r.n, "repas du personnel servi", "repas du personnel servis")} sur la période${cost.isZero() ? "" : ` (${formatEUR(cost)} de coût matière)`} : non déduit${r.n > 1 ? "s" : ""}, ${r.n > 1 ? "ils expliquent" : "il explique"} une partie de l'écart si la caisse ne ${r.n > 1 ? "les" : "l'"} a pas enregistré${r.n > 1 ? "s" : ""}.`,
+  ];
 }
 
 /* ───────────── Écart théorique / réel (FIN-STOCK-006) ───────────── */
@@ -355,6 +380,7 @@ export async function theoreticalGap(ctx: AccessContext, openingId: string, clos
     };
   };
   const isDemo = await orgIsDemo(ctx, dbx);
+  const staffMeals = await staffMealsNote(ctx, est, period, dbx);
   const rel = weakest([coverage.reliability, ...rows.map((r) => r.reliability)]);
   const label = valuationLabel(method);
   const sources = [
@@ -448,6 +474,7 @@ export async function theoreticalGap(ctx: AccessContext, openingId: string, clos
         ...emptyWarn,
         ...(noSales ? ["Aucune vente importée sur la période."] : noCovWarn),
         "Positif = plus consommé qu'attendu (portions, gaspillage non déclaré, vol, ventes non importées).",
+        ...staffMeals,
         ...unvaluedWarn(unexT.unvalued),
       ],
     ),
@@ -539,8 +566,8 @@ export async function saveRotationSettings(
 ) {
   assertPermission(ctx, "stock.manage");
   await requireEstablishment(ctx, establishmentId, dbx);
-  const overstockDays = intIn(input.overstockDays, 1, 365, "Seuil de surstock");
-  const lookbackDays = intIn(input.lookbackDays, 7, 365, "Fenêtre de consommation") ?? DEFAULT_LOOKBACK_DAYS;
+  const overstockDays = intIn(input.overstockDays, 1, 365, "Trop de stock au-delà de");
+  const lookbackDays = intIn(input.lookbackDays, 7, 365, "Consommation calculée sur") ?? DEFAULT_LOOKBACK_DAYS;
   const R = schema.stockRotationSettings;
   const before = await rotationSettingsUnchecked(ctx, establishmentId, dbx);
   await dbx.transaction(async (tx) => {
@@ -693,7 +720,7 @@ export async function stockRotation(
     if (staleDays) warnings.push(`Dernières ventes importées le ${day(lastV2!)} : fenêtre arrêtée à cette date.`);
     if (daysBetween(from, to) + 1 < settings.lookbackDays)
       warnings.push(
-        `Fenêtre raccourcie aux ventes importées : ${daysBetween(from, to) + 1} jours au lieu de ${settings.lookbackDays}.`,
+        `Consommation calculée sur les ventes importées seulement : ${daysBetween(from, to) + 1} jours au lieu de ${settings.lookbackDays}.`,
       );
   }
   const stale = staleDays !== null && staleDays > SALES_STALE_DAYS;

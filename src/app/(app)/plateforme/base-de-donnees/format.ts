@@ -14,3 +14,12 @@ export function bytes(n: number): string {
 }
 export const READ_ONLY_NOTE =
   "Lecture seule (la base refuse toute écriture depuis ces pages) · données personnelles jamais affichées · chaque fiche ouverte est inscrite au journal.";
+/** Canal d'une écriture du journal, en clair (Sources et Qui a fait quoi). */
+export const CHANNEL: Record<string, string> = {
+  web: "Site (saisie ou clic)",
+  systeme: "Automatique (planificateur, synchronisations)",
+  assistance: "Assistance ALTAIR",
+  tablette: "Tablette",
+  api: "API",
+  import: "Import",
+};

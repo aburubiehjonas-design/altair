@@ -122,7 +122,12 @@ export function OilForm({
             />
           </div>
           <div>
-            <Label htmlFor="oil-p">Composés polaires (%)</Label>
+            <Label
+              htmlFor="oil-p"
+              aide="Le chiffre affiché par le testeur d'huile. Au-delà de 25 %, l'huile doit être changée. Sans testeur, laissez vide."
+            >
+              Composés polaires (%)
+            </Label>
             <Input
               id="oil-p"
               name="polarPct"

@@ -23,6 +23,7 @@ import { preparePdf, requirePdfPermission, type InputFile } from "./prepare";
 import { checkPdf, type QcCheck } from "./qc";
 import { isImageFormat, sniffFormat } from "./sniff";
 import { PDF_MAX_FILE_BYTES, frBytes } from "./limits";
+import { printedOnly } from "./printed-cells";
 import { fitSheets } from "./sheet-fit";
 import { scansWithText } from "./scan-slides";
 import { uprightText } from "./upright";
@@ -163,6 +164,9 @@ export function detectOffice(name: string, b: Uint8Array): OfficeFormat | null {
   return null;
 }
 
+/** Colonnes lues comme du texte : « 0045 », « 12,50 » et « 03/04/2026 » restent écrits comme dans le fichier. */
+const CSV_AS_WRITTEN = Array.from({ length: 200 }, (_, i) => `${i + 1}/2`).join("/");
+
 /** Séparateur d'un CSV d'après sa première ligne (point-virgule en France). Règle pure. */
 export function csvSeparator(text: string): ";" | "," | "\t" {
   const first = text.split(/\r?\n/, 1)[0] ?? "";
@@ -300,6 +304,42 @@ async function fittedBook(dir: string, i: number, src: string, label: string, fm
   return { path: await putInput(inside, `${label}.xlsx`, fit.bytes), fitted: fit.fitted };
 }
 
+/** Classeur réduit à ce qui s'imprime, pour le comparer au PDF ; null si tout s'imprime. Dit ce qui n'est pas repris. */
+async function printedBook(dir: string, i: number, src: string, fmt: OfficeFormat, name: string, notes: string[]) {
+  // Un .xlsx se lit tel quel ; il n'est réécrit par LibreOffice (valeurs calculées) que s'il cache quelque chose.
+  if (["xlsx", "xlsm"].includes(fmt.ext) && !printedOnly(new Uint8Array(await readFile(src)))) return null;
+  const out = join(dir, `complet-${i}`);
+  await soffice(dir, ["--convert-to", "xlsx:Calc MS Excel 2007 XML", src], out);
+  const shown = printedOnly(new Uint8Array(await readFile(await onlyFile(out, "xlsx"))));
+  if (!shown) return null;
+  if (shown.sheets.length)
+    notes.push(
+      `${name} : ${pluriel(shown.sheets.length, "feuille masquée non reprise", "feuilles masquées non reprises")} (${shown.sheets
+        .slice(0, 5)
+        .map((s) => `« ${s} »`)
+        .join(", ")}).`,
+    );
+  if (shown.cells)
+    notes.push(
+      `${name} : des lignes ou colonnes masquées, ou hors de la zone d'impression, ne sont pas dans le PDF, comme à l'impression dans Excel.`,
+    );
+  const inside = join(dir, `imprime-${i}`);
+  await mkdir(inside);
+  return putInput(inside, "imprime.xlsx", shown.bytes);
+}
+
+/** Corrections suivies de Word : elles s'impriment, texte supprimé compris. Règle pure. */
+export function hasTrackedChanges(bytes: Uint8Array): boolean {
+  try {
+    const doc = unzipSync(bytes, {
+      filter: (f) => f.name === "word/document.xml" && f.originalSize < 200 * 1024 * 1024,
+    });
+    return /<w:(ins|del|moveFrom)\s/.test(new TextDecoder().decode(doc["word/document.xml"]));
+  } catch {
+    return false;
+  }
+}
+
 async function officeVersPdf(dir: string, inputs: InputFile[], o: Record<string, string> = {}): Promise<Run> {
   const outputs: Out[] = [];
   const notes: string[] = [];
@@ -310,6 +350,10 @@ async function officeVersPdf(dir: string, inputs: InputFile[], o: Record<string,
     const fmt = detectOffice(f.name, bytes);
     if (!fmt) throw new PdfEngineError(officeRefusal(f.name, f.bytes));
     if (fmt.macros) notes.push(`${f.name} contient des macros : elles n'ont pas été exécutées.`);
+    if (fmt.family === "texte" && fmt.ext.startsWith("doc") && hasTrackedChanges(bytes))
+      notes.push(
+        `${f.name} contient des corrections suivies : le PDF les montre, texte supprimé compris. Pour les cacher, acceptez-les dans Word (Révision, « Accepter toutes les modifications »), puis recommencez.`,
+      );
     // Le nom du document : LibreOffice l'imprime en haut des feuilles d'un CSV.
     const inside = join(dir, `entree-${i}`);
     await mkdir(inside);
@@ -323,7 +367,9 @@ async function officeVersPdf(dir: string, inputs: InputFile[], o: Record<string,
     const out = join(dir, `pdf-${i}`);
     const infilter =
       fmt.ext === "csv"
-        ? [`--infilter=CSV:${csvSeparator(new TextDecoder().decode(bytes.subarray(0, 4096))).charCodeAt(0)},34,76,1`]
+        ? [
+            `--infilter=CSV:${csvSeparator(new TextDecoder().decode(bytes.subarray(0, 4096))).charCodeAt(0)},34,76,1,${CSV_AS_WRITTEN}`,
+          ]
         : [];
     const fit =
       fmt.family === "tableur" && o.feuilles !== "origine" ? await fittedBook(dir, i, src, label, fmt, infilter) : null;
@@ -341,13 +387,14 @@ async function officeVersPdf(dir: string, inputs: InputFile[], o: Record<string,
       sourceText = await readFile(await onlyFile(t, "txt"), "utf8");
     } else if (fmt.family === "tableur") {
       const t = join(dir, `csv-${i}`);
+      const shown = fmt.ext === "csv" ? null : await printedBook(dir, i, src, fmt, f.name, notes);
       await soffice(
         dir,
         [
           ...infilter,
           "--convert-to",
           "csv:Text - txt - csv (StarCalc):59,34,76,1,,0,false,true,false,false,false,-1",
-          src,
+          shown ?? src,
         ],
         t,
       );

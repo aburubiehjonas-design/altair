@@ -2,7 +2,7 @@ import { HaccpReceptionAlert } from "@/components/purchasing/haccp-reception-ale
 import Link from "next/link";
 import { hasPermission } from "@/lib/auth/permissions";
 import { ORDER_STATUS_LABELS, type OrderStatus } from "@/lib/services/purchasing/orders";
-import { D } from "@/lib/finance";
+import { Money, formatEUR } from "@/lib/finance";
 import { Alert } from "@/components/ui/primitives";
 import { ApprovalActions } from "@/components/purchasing/approval-actions";
 import { RowHistory } from "@/components/ui/row-history";
@@ -106,7 +106,7 @@ export function OrderNotices({ v }: { v: OrderView }) {
         <div className="mb-4">
           <Alert
             tone="success"
-            title={`Réception enregistrée : ${new D(o.receivedHt).toFixed(2).replace(".", ",")} € HT livrés. Le stock est à jour.`}
+            title={`Réception enregistrée : ${formatEUR(Money.of(o.receivedHt))} HT livrés. Le stock est à jour.`}
           />
         </div>
       )}

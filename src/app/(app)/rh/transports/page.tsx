@@ -400,7 +400,12 @@ export default async function RhTransportsPage({
                 <Input id="t-end" name="coverEnd" type="date" required />
               </div>
               <div>
-                <Label htmlFor="t-rate">Pris en charge (%)</Label>
+                <Label
+                  htmlFor="t-rate"
+                  aide="La part de l'abonnement de transport en commun que le restaurant rembourse : au moins 50 %, c'est la loi."
+                >
+                  Pris en charge (%)
+                </Label>
                 <Input id="t-rate" name="rate" defaultValue="50" inputMode="decimal" />
               </div>
               <div className="md:col-span-2">

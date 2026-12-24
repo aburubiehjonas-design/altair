@@ -94,9 +94,9 @@ export const purchaseControlSchema = z.object({
     .union([z.string(), z.number(), z.null()])
     .optional()
     .transform((v) => (v === undefined || v === null || String(v).trim() === "" ? null : String(v).trim()))
-    .refine((v) => v === null || /^\d{1,3}$/.test(v), "Fenêtre : nombre de jours entier")
+    .refine((v) => v === null || /^\d{1,3}$/.test(v), "Prix comparés sur : un nombre de jours entier")
     .transform((v) => (v === null ? null : Number.parseInt(v, 10)))
-    .refine((v) => v === null || (v >= 7 && v <= 365), "Fenêtre : entre 7 et 365 jours"),
+    .refine((v) => v === null || (v >= 7 && v <= 365), "Prix comparés sur : entre 7 et 365 jours"),
   receptionTolerancePct: pctField("Tolérance de réception", 50, true),
   priceTolerancePct: pctField("Tolérance d'écart de prix", 20, true),
   /** Case à cocher : « oui » bloque, « non » n'avertit que, vide = hériter. */

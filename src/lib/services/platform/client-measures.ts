@@ -171,6 +171,11 @@ export const GOOD_P75: Record<Exclude<ClientMetric, "error">, number> = {
   TTFB: 800,
 };
 
+/** En dessous, une seule visite lente suffit à faire basculer la valeur : montrée sans vert ni orange (C14-084). */
+export const PEU_DE_MESURES = 10;
+export const verdict = (v: Pick<ClientMeasureRow, "metric" | "n" | "p75">): "neutral" | "success" | "warning" =>
+  v.n < PEU_DE_MESURES ? "neutral" : v.p75 <= GOOD_P75[v.metric] ? "success" : "warning";
+
 /** 75e centile par écran, plateforme et mesure sur `days` jours, et erreurs les plus fréquentes. */
 export async function clientMeasuresReport(days = 7, now: Date = new Date(), dbx: DB = defaultDb) {
   const since = new Date(now.getTime() - days * 86_400_000);

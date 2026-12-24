@@ -357,7 +357,9 @@ export async function importJobSheet(
     // Relu dès maintenant : un PDF protégé ou abîmé bloquerait au moment de signer.
     await PDFDocument.load(file.bytes);
   } catch {
-    throw new JobSheetError("Ce fichier n'est pas un PDF lisible, ou il est protégé par un mot de passe.");
+    throw new JobSheetError(
+      "Ce PDF est abîmé ou protégé, il ne peut pas être signé. Ouvrez-le, faites « Imprimer » puis « Enregistrer en PDF », et importez cette copie.",
+    );
   }
   const pdfName = file.fileName.replace(/[\\/:*?"<>|\u0000-\u001f]/g, "_").slice(-120) || "fiche-de-poste.pdf";
   const data = {

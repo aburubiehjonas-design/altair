@@ -7,7 +7,15 @@ import { createCompany, createEstablishment } from "@/lib/services/account/struc
 import { depositPiece } from "@/lib/services/administratif/administratif-documents";
 import { adminBoard } from "@/lib/services/administratif/administratif-board";
 import { runSafetyReminders, safetyTodos } from "@/lib/services/administratif/administratif-securite";
-import { loadDuerpTemplate, getDuerp, saveDuerpRisk } from "@/lib/services/compliance/compliance-duerp";
+import {
+  duerpReminders,
+  getDuerp,
+  loadDuerpTemplate,
+  publishDuerp,
+  saveDuerpRisk,
+} from "@/lib/services/compliance/compliance-duerp";
+import { createUser } from "@/lib/services/core/auth";
+import { todayParis } from "@/lib/web/scope";
 import { homeTodo } from "@/lib/services/steering/home-todo";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
@@ -88,7 +96,36 @@ describe("rappels de sécurité", () => {
     expect(await safetyTodos(B.ctx, estB, o)).toEqual([]);
   });
 
+  it("unité du document unique modifiée après la publication, puis oubliée : à publier (C06-092)", async () => {
+    const org = A.ctx.organizationId;
+    const state = () => duerpReminders(org, est.id, T, db).then((r) => r.draft);
+    const at = (d: string) => new Date(`${d}T10:00:00Z`);
+    await db.update(schema.duerpRisks).set({ updatedAt: at("2026-11-01") });
+    await db.update(schema.duerpUnits).set({ updatedAt: at("2026-11-01") });
+    await publishDuerp(A.ctx, est.id, { note: "Création", authorName: "Test" });
+    // `published_at` est ajout seul en base : la lecture se fait plus tard que la version, au lieu de la vieillir.
+    const [unit] = await db.select().from(schema.duerpUnits).where(eq(schema.duerpUnits.establishmentId, est.id));
+    expect(await state()).toBeNull();
+    const [v] = await db.select().from(schema.duerpVersions).where(eq(schema.duerpVersions.establishmentId, est.id));
+    const touched = new Date(v!.publishedAt.getTime() + 86_400_000);
+    await db.update(schema.duerpUnits).set({ updatedAt: touched }).where(eq(schema.duerpUnits.id, unit!.id));
+    const after = todayParis(new Date(touched.getTime() + 8 * 86_400_000));
+    expect((await duerpReminders(org, est.id, after, db)).draft).toBe("modifie");
+    await db
+      .update(schema.duerpUnits)
+      .set({ updatedAt: at("2026-11-01") })
+      .where(eq(schema.duerpUnits.id, unit!.id));
+  });
+
   it("cloche : une seule notification par semaine, jamais la nuit", async () => {
+    const accountant = await createUser({
+      email: "compta@test.local",
+      displayName: "Compta",
+      password: "MotDePasse-123",
+    });
+    await db
+      .insert(schema.memberships)
+      .values({ userId: accountant, organizationId: A.ctx.organizationId, role: "accountant" });
     expect(await runSafetyReminders(now, 3)).toBe(0);
     expect(await runSafetyReminders(now, 11)).toBe(1);
     const first = await sent();
@@ -101,8 +138,13 @@ describe("rappels de sécurité", () => {
         and(
           eq(schema.notifications.organizationId, A.ctx.organizationId),
           eq(schema.notifications.kind, "securite_a_jour"),
+          eq(schema.notifications.userId, A.ctx.userId),
         ),
       );
+    // Le comptable dépose des documents mais ne tient pas la sécurité : il ne reçoit que ce qu'il peut faire (C06-091).
+    const [other] = await db.select().from(schema.notifications).where(eq(schema.notifications.userId, accountant));
+    expect(other!.body).not.toContain("tapis antidérapant");
+    expect(other!.href).toContain("/administratif/documents");
     expect(bell!.body).toContain("tapis antidérapant");
     expect(bell!.href).toBe(`/administratif/controles/securite?e=${est.id}`);
     expect(await runSafetyReminders(now, 12)).toBe(0);
