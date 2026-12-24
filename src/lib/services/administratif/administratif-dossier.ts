@@ -20,6 +20,7 @@ import { siteUrl } from "@/lib/site/url";
 import { readPayslip } from "@/lib/services/administratif/administratif-paie";
 import { purchasesPdf } from "@/lib/services/administratif/administratif-achats";
 import { fileSensitivity } from "@/lib/team/file-rules";
+import { printCopy } from "@/lib/pdf-engine/print-copy";
 import { writeAudit } from "@/lib/services/core/audit";
 import { personnelBoard, hygieneProofFile } from "@/lib/services/haccp/haccp-personnel";
 import { sealedHaccpDossier, sealedHaccpPms } from "@/lib/services/haccp/haccp-seal";
@@ -384,6 +385,11 @@ const IMAGE_FORMAT: Record<string, "jpeg" | "png" | "webp" | undefined> = {
   "image/png": "png",
   "image/webp": "webp",
 };
+const PRINT_REFUSAL = {
+  mot_de_passe: " (mot de passe demandé)",
+  impression_interdite: " (impression interdite par son auteur)",
+  illisible: "",
+};
 const MAX_PRINT = 60 * 1024 * 1024;
 /** Tout le dossier en un seul PDF à imprimer : PDF et photos à la suite ; un fichier illisible est cité à sa place. */
 export async function printableDossier(entries: AsyncIterable<ZipEntry>, title: string): Promise<Uint8Array> {
@@ -418,12 +424,30 @@ export async function printableDossier(entries: AsyncIterable<ZipEntry>, title: 
         continue;
       }
     } catch {
-      // Fichier protégé ou abîmé : cité ci-dessous, le reste s'imprime.
+      // Fichier protégé ou abîmé : tenté en images ci-dessous, sinon cité ; le reste s'imprime.
     }
+    // Attestation officielle protégée contre la modification (URSSAF, assureur…) : lisible et imprimable, donc imprimée.
+    const copy = mime === MIME.pdf ? await printCopy(e.bytes).catch(() => null) : null;
+    if (copy && "pages" in copy) {
+      for (const jpeg of copy.pages) {
+        const img = await out.embedJpg(jpeg);
+        const size: [number, number] = img.width > img.height ? [842, 595] : [595, 842];
+        const page = out.addPage(size);
+        const s = img.scaleToFit(...size);
+        page.drawImage(img, {
+          x: (size[0] - s.width) / 2,
+          y: (size[1] - s.height) / 2,
+          width: s.width,
+          height: s.height,
+        });
+      }
+      continue;
+    }
+    const why = copy && "refus" in copy ? PRINT_REFUSAL[copy.refus] : "";
     out
       .addPage([595, 842])
       .drawText(
-        pdfText(`À imprimer à part : ${e.name.split("/").pop()}`, new Set(font.getCharacterSet())).slice(0, 90),
+        pdfText(`À imprimer à part${why} : ${e.name.split("/").pop()}`, new Set(font.getCharacterSet())).slice(0, 90),
         { x: 40, y: 780, size: 11, font },
       );
   }
