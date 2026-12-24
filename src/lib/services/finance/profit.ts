@@ -9,6 +9,7 @@ import { typedNumber } from "@/lib/format/nombre-saisi";
 import { and, eq, inArray, lt, max } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
+import { expectedShift } from "@/lib/services/team/expected-shifts";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import {
   D,
@@ -528,7 +529,13 @@ async function hourlyFor(
       })
       .from(s)
       .where(
-        and(eq(s.organizationId, ctx.organizationId), inArray(s.establishmentId, establishmentIds), eq(s.date, date)),
+        and(
+          eq(s.organizationId, ctx.organizationId),
+          inArray(s.establishmentId, establishmentIds),
+          eq(s.date, date),
+          // Salarié absent : son service reste au planning, mais sa paie n'est pas dans la journée (C19-105).
+          expectedShift(),
+        ),
       ),
   ]);
   const byHour: Money[] = Array.from({ length: 24 }, () => Money.zero());

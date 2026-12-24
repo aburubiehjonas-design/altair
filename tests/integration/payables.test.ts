@@ -1,11 +1,12 @@
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { Client } from "pg";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import { createSupplier } from "@/lib/services/purchasing/purchases";
 import { createProduct } from "@/lib/services/purchasing/products";
 import { createOrder, getOrder, receiveOrder, saveOrderDraft, sendOrder } from "@/lib/services/purchasing/orders";
-import { payables, setPayDecision } from "@/lib/services/finance/payables";
+import { isOverdue, overduePayables, payables, setPayDecision } from "@/lib/services/finance/payables";
 import { PermissionDeniedError } from "@/lib/auth/permissions";
 import { addDays } from "@/lib/finance";
 import { makeTenant, resetTestDatabase } from "./helpers";
@@ -113,7 +114,29 @@ afterAll(async () => {
   await pool.end();
 });
 
+/** Nombre de lectures des commandes : le contrôle des factures en fait, pas la liste seule. */
+async function lecturesCommandes(f: () => Promise<unknown>) {
+  const spy = vi.spyOn(Client.prototype, "query");
+  await f();
+  const n = spy.mock.calls
+    .map(([q]) => (typeof q === "string" ? q : ((q as unknown as { text?: string })?.text ?? "")))
+    .filter((t) => t.includes('from "purchase_orders"')).length;
+  spy.mockRestore();
+  return n;
+}
+
 describe("Finance › À payer", () => {
+  it("accueil : même liste en retard que « À payer », sans contrôler les commandes si aucune n'est à juger", async () => {
+    // Avant, pendant et après les échéances : l'écart reste retenu, EDF passe en retard, le paiement programmé jamais.
+    for (const jour of [addDays(TODAY, -5), TODAY, addDays(TODAY, 4), addDays(TODAY, 30)])
+      expect(await overduePayables(A.ctx, [est], jour), jour).toEqual(
+        (await payables(A.ctx, [est], jour)).filter(isOverdue),
+      );
+    expect((await overduePayables(A.ctx, [est], addDays(TODAY, 30))).map((p) => p.number)).toEqual(["EDF-1"]);
+    expect(await lecturesCommandes(() => overduePayables(A.ctx, [est], addDays(TODAY, -5)))).toBe(0);
+    expect(await lecturesCommandes(() => overduePayables(A.ctx, [est], TODAY))).toBeGreaterThan(0);
+  });
+
   it("par échéance, écart proposé « Ne pas payer », paiement programmé dans Pennylane affiché ; payé exclu", async () => {
     const list = await payables(A.ctx, [est], TODAY);
     expect(list.map((p) => p.number)).toEqual(["MD-1", "EDF-1", "LOY-1"]);

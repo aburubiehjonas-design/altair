@@ -125,7 +125,7 @@ export function nightDeferral(kind: string, now: Date): Date | null {
 }
 
 /** Rappels qui donnent la liste complète de ce qui reste à faire : le nouveau prend la place du précédent (et sonne). */
-const FULL_LIST = new Set(["haccp_en_retard", "ecart_en_retard"]);
+export const FULL_LIST: ReadonlySet<string> = new Set(["haccp_en_retard", "ecart_en_retard"]);
 
 /**
  * Étiquette de remplacement sur le téléphone : la même alerte envoyée deux fois n'occupe qu'une place, deux alertes

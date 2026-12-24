@@ -2,6 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
+import { createEmployee } from "@/lib/services/team/team";
 import { createExpense } from "@/lib/services/finance/expenses";
 import { importSalesFile } from "@/lib/services/finance/sales";
 import { getOperatingResult } from "@/lib/services/steering/reporting";
@@ -237,5 +238,53 @@ describe("Vue Bénéfice (FIN-PROFIT-001 à 004)", () => {
     await expect(
       getProfitBreakdown(W.ctx, [], { from: "2026-12-01", to: "2026-12-02" }, { granularity: "day", compare: "none" }),
     ).rejects.toBeInstanceOf(PermissionDeniedError);
+  });
+
+  it("à l'heure : le service d'un salarié absent ne reçoit aucune charge (C19-105)", async () => {
+    const id = (
+      await createEmployee(A.ctx, {
+        establishmentId: est,
+        team: "Salle",
+        firstName: "Léa",
+        birthName: "Fictive",
+        contract: {
+          kind: "cdi",
+          position: "Serveur",
+          weeklyHours: "35",
+          hourlyRateGross: "13",
+          startDate: "2026-11-02",
+        },
+      })
+    ).id;
+    await db.insert(schema.shifts).values({
+      organizationId: A.org.id,
+      establishmentId: est,
+      employeeId: id,
+      team: "Salle",
+      date: "2026-12-01",
+      startTime: "08:00",
+      endTime: "10:00",
+      breakMinutes: 0,
+      createdBy: A.ctx.userId,
+    });
+    const hours = async () =>
+      (
+        await getProfitBreakdown(
+          A.ctx,
+          [est],
+          { from: "2026-12-01", to: "2026-12-01" },
+          { granularity: "hour", compare: "none", hourDate: "2026-12-01" },
+        )
+      ).hourly!.current.rows.map((x) => x.hour);
+    expect(await hours()).toEqual([8, 9, 12, 20]);
+    await db.insert(schema.planningAbsences).values({
+      organizationId: A.org.id,
+      employeeId: id,
+      date: "2026-12-01",
+      kind: "maladie",
+      part: "journee",
+      createdBy: A.ctx.userId,
+    });
+    expect(await hours()).toEqual([12, 20]);
   });
 });

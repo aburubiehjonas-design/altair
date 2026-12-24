@@ -405,6 +405,26 @@ export async function cancelTrace(ctx: AccessContext, id: string, reason: string
       .where(and(eq(schema.traceLabels.id, id), isNull(schema.traceLabels.cancelledAt)))
       .returning({ id: schema.traceLabels.id });
     if (!done) throw new HaccpError("Cet enregistrement est déjà annulé.");
+    // C01-097 : l'étiquette de cuisine du même lot suit. Elle restait valable et s'imprimait encore.
+    const K = schema.kitchenLabels;
+    const linked = await tx
+      .update(K)
+      .set({
+        cancelledAt: new Date(),
+        cancelledBy: ctx.userId,
+        cancelReason: `Annulée depuis la traçabilité : ${why}`.slice(0, 300),
+      })
+      .where(and(eq(K.organizationId, ctx.organizationId), eq(K.traceLabelId, id), isNull(K.cancelledAt)))
+      .returning({ id: K.id, lotNumber: K.lotNumber });
+    for (const k of linked)
+      await writeAudit(tx, {
+        organizationId: ctx.organizationId,
+        userId: ctx.userId,
+        action: "kitchen_label.cancel",
+        entityType: "kitchen_label",
+        entityId: k.id,
+        after: { reason: why, lotNumber: k.lotNumber, traceLabelId: id },
+      });
     await writeAudit(tx, {
       organizationId: ctx.organizationId,
       userId: ctx.userId,
