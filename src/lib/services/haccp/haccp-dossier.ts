@@ -298,7 +298,9 @@ export async function haccpDossier(
       ],
       rows: counts.map((c) => [
         c.label,
-        c.cancelled ? `${c.n} (+ ${c.cancelled} annulé${c.cancelled > 1 ? "s" : ""})` : String(c.n),
+        c.cancelled
+          ? `${c.n.toLocaleString("fr-FR")} (+ ${c.cancelled} annulé${c.cancelled > 1 ? "s" : ""})`
+          : c.n.toLocaleString("fr-FR"),
         ["Nettoyage", "Décongélations", "Plats témoins"].includes(c.label) || c.label.startsWith("Traçabilité")
           ? "-"
           : String(c.nc),

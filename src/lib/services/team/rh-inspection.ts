@@ -23,7 +23,7 @@ import { renderPdf, type Block } from "@/lib/documents/pdf";
 import { safeZipName, type ZipEntry } from "@/lib/files/zip";
 import { categoryLabel, contractChains, contractKindLabel } from "@/lib/team/hr";
 import { fileSensitivity } from "@/lib/team/file-rules";
-import { internRows, isIntern, registerCsv } from "@/lib/team/register-csv";
+import { exitCell, internRows, isIntern, registerCsv } from "@/lib/team/register-csv";
 import { currentWorkPermit, employeeWorkPermits } from "@/lib/team/work-permits";
 import {
   PACK_DISCLAIMER,
@@ -305,7 +305,7 @@ async function registerPdf(
           .join(" · "),
         contractKindLabel(r.c.kind),
         fr(r.entryDate),
-        fr(r.lastEndDate),
+        exitCell(r, today),
         permitHidden
           ? "Non communiqué"
           : [r.e.workPermitType, r.e.workPermitNumber, r.e.workPermitExpiry ? `fin ${fr(r.e.workPermitExpiry)}` : ""]
@@ -411,7 +411,10 @@ async function summaryPdf(
     // Suivi interne : jamais dans le dossier remis au contrôleur.
     const gaps = c.gaps;
     blocks.push(
-      { kind: "heading", text: `Suivi interne : ${c.summary.pct} % des pièces prêtes` },
+      {
+        kind: "heading",
+        text: `Suivi interne, à ne pas remettre au contrôleur : ${c.summary.pct} % des pièces prêtes`,
+      },
       gaps.length
         ? {
             kind: "table",
@@ -487,7 +490,7 @@ export async function rhInspectionDossier(
     const rCsv = safeZipName(["01 Registre du personnel", `registre-unique-du-personnel-${today}.csv`], used);
     generated.push({
       name: rCsv,
-      bytes: new TextEncoder().encode(registerCsv(register, !sensitive, !seesCivilStatus(ctx))),
+      bytes: new TextEncoder().encode(registerCsv(register, !sensitive, !seesCivilStatus(ctx), today)),
       compress: true,
     });
     included.push(

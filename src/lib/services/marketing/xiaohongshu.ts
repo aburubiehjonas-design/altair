@@ -296,11 +296,15 @@ export async function getXhsFacts(
 }
 
 type SetMenu = typeof schema.setMenus.$inferSelect;
-const menuSubject = (m: Pick<SetMenu, "name" | "lines" | "courses">): Subject => ({
+const menuSubject = (
+  m: Pick<SetMenu, "name" | "lines" | "courses" | "availableFrom" | "availableTo">,
+): Extract<Subject, { kind: "menu" }> => ({
   kind: "menu",
   name: m.name,
   price: m.lines.length === 1 ? m.lines[0]!.unitPriceTtc : null,
   courses: m.courses.length,
+  from: m.availableFrom,
+  to: m.availableTo,
 });
 
 /** Tout ce que l'écran « Préparer » propose : plats et menus avec leur prix, photos (jamais utilisées d'abord), faits. */
@@ -324,7 +328,7 @@ export async function xhsComposer(ctx: AccessContext, establishmentId: string, n
     profile,
     facts,
     dishes: dishes.map((d) => ({ ...d, zh: dishInChinese(d.name, profile.dishNames) })),
-    menus: menus.map((m) => ({ id: m.id, subject: menuSubject(m) as Extract<Subject, { kind: "menu" }> })),
+    menus: menus.map((m) => ({ id: m.id, subject: menuSubject(m) })),
     photos: photos.map((p) => ({
       id: p.id,
       title: photoSubject(p.title),
@@ -973,6 +977,10 @@ async function prepareFor(f: typeof F.$inferSelect, now: Date, dbx: DB): Promise
   if (f.autoMenus && f.autoSince && fallback) {
     for (const m of await activeMenus(org, est, today, dbx)) {
       if (m.createdAt < f.autoSince || known.has(`menu|${m.id}`)) continue;
+      // Un menu réservé aux groupes n'est pas une offre pour tout le monde.
+      if (m.category === "groupe" || (m.minGuests ?? 1) > 2) continue;
+      // Menu de Noël saisi en octobre : annoncé dans la semaine qui précède, pas deux mois trop tôt.
+      if (m.availableFrom && m.availableFrom > addDaysIso(today, 7)) continue;
       const day = freeDay(m.availableTo ?? undefined);
       const own = queue.find((q) => q.recipeId && m.recipeIds.includes(q.recipeId));
       if (day) await add("menu", m.id, menuSubject(m), [own?.id ?? fallback], day, "11:00");

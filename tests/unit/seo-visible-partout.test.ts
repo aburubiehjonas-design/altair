@@ -29,6 +29,12 @@ describe("Visible partout : cohérence des infos", () => {
     expect(normPhone("+33 (0)1 23 45 67 89")).toBe("0123456789");
     expect(normPhone("0033 1 23 45 67 89")).toBe("0123456789");
     expect(normName("Au Sacré-Cœur & Co")).toBe(normName("Au Sacre Coeur et Co"));
+    // Contre-audit CA21-02 : écritures différentes, même restaurant.
+    expect(normName("Le St-Paul")).toBe(normName("Le Saint Paul"));
+    expect(normName("Ste Anne")).toBe(normName("Sainte-Anne"));
+    expect(normName("Le Steak")).toBe("le steak");
+    expect(normAddress("12 bis rue X, 75001 Paris")).toBe(normAddress("12bis r X 75001 Paris"));
+    expect(normWebsite("https://bistrot.fr/index.html")).toBe(normWebsite("https://www.bistrot.fr/"));
     expect(normWebsite("https://www.bistrot.fr/?utm_source=gmb")).toBe(normWebsite("http://bistrot.fr"));
   });
 

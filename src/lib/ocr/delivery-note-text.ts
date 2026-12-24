@@ -141,6 +141,10 @@ interface Columns {
   /** Commandé puis livré : la quantité reçue est la dernière. */
   lastCount: boolean;
 }
+/** Une ligne de produit tient en quelques dizaines de signes ; au-delà, ce n'est pas une ligne de tableau. */
+const MAX_LINE = 1000;
+/** Essais « quantité × prix = montant » au plus pour un document : un vrai bon en demande quelques milliers. */
+const MAX_TRIES = 200_000;
 const NO_COLUMNS: Columns = { priceOnly: false, lastCount: false };
 function columnsOf(rows: readonly string[]): Columns {
   const head = rows
@@ -158,7 +162,13 @@ function columnsOf(rows: readonly string[]): Columns {
 const COUNT_HEAD = /\b(qte|qtes|quantite|quantites|qty|livre|livree|colis|cde|poids)\b/;
 
 /** Ligne lue ; `deduced` : quantité illisible, retrouvée par montant ÷ prix (gardée seulement pour un produit attendu). */
-function readProductLine(raw: string, cols: Columns = NO_COLUMNS): { line: TextNoteLine; deduced: boolean } | null {
+function readProductLine(
+  raw: string,
+  cols: Columns = NO_COLUMNS,
+  /** Essais encore permis dans le document. */
+  left = { tries: MAX_TRIES },
+): { line: TextNoteLine; deduced: boolean } | null {
+  if (raw.length > MAX_LINE) return null;
   // Deux espaces ou plus séparent deux colonnes : gardés sous forme de tabulation. Réunis en un seul espace, « 2   128,00 »
   // (deux fûts à 128 €) devenait 2 128 fûts (C03-151).
   const line = raw
@@ -272,6 +282,7 @@ function readProductLine(raw: string, cols: Columns = NO_COLUMNS): { line: TextN
   outer: for (let k = nums.length - 1; k >= 2; k--)
     for (let j = k - 1; j >= 1; j--)
       for (let i = j - 1; i >= 0; i--) {
+        if (--left.tries < 0) break outer;
         if (!nums[i]!.v.gt(0) || !priced(j, k)) continue;
         const gross = nums[i]!.v.times(nums[j]!.v);
         // Remise imprimée entre le prix et le montant (« 5   14,40   10 %   64,80 ») : le prix retenu est le prix net (C03-153).
@@ -429,8 +440,9 @@ export function parseDeliveryNoteText(text: string, expectedNames: readonly stri
       )
       ?.slice(0, 150) ?? null;
   const columns = columnsOf(rows);
+  const left = { tries: MAX_TRIES };
   const read = rows.flatMap((raw) => {
-    const p = readProductLine(raw, columns);
+    const p = readProductLine(raw, columns, left);
     return p ? [{ raw, ...p, line: { ...p.line, label: repairLabel(p.line.label, expectedNames) } }] : [];
   });
   const hasPrices = read.some((p) => p.line.unitPriceHt !== null && !p.deduced);

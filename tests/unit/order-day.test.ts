@@ -142,6 +142,9 @@ describe("quantité à commander", () => {
     expect(forecastConsumption(new D(16), new D(8000), days, byW, new Set())!.toString()).toBe("8");
     expect(forecastConsumption(new D(16), new D(8000), days, byW, new Set(["2026-12-05"]))!.toString()).toBe("2");
     expect(forecastConsumption(new D(16), new D(0), days, byW, new Set())).toBeNull();
+    // Un seul dimanche ouvert face à trois lundis : ouverture exceptionnelle, rien à commander pour les suivants (C19-156).
+    const sunday = [...hist, { date: "2026-11-09", amountHt: "1000" }, { date: "2026-11-22", amountHt: "900" }];
+    expect(weekdayRevenue(sunday).get(7)!.toString()).toBe("0");
   });
 });
 
