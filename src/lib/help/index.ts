@@ -73,7 +73,7 @@ export function termsForPage(path: string, limit = 6): GlossaryTerm[] {
 /** Mots vides d'une question tapée comme on parle : « comment je fais pour ajouter un frigo ? ». */
 const EMPTY = new Set(
   searchKey(
-    "a ai au aujourd aux avec c ca ce ces cette chez comment d dan de demain combien des do doi dois du elle en est et etre faire fai fait faut il ils j je l la le les leur m ma me mes mettre mon n ne nou nous on ou par pas plus pour pourquoi quand que quel quelle qui quoi s sa se samedi dimanche lundi mardi mercredi jeudi vendredi ses si soir son sont suis sui sur t te trop tu un une utiliser veut veux vou vous y",
+    "a ai au aujourd aux avec c ca ce ces cette chez comment d dan de demain depuis combien des do doi dois du elle en est hier et etre faire fai fait faut il ils j je l la le les leur m ma me mes mettre mon n ne nou nous on ou par pas plus pour pourquoi quand que quel quelle qui quoi s sa se samedi dimanche lundi mardi mercredi jeudi vendredi ses si soir son sont suis sui sur t te trop tu un une utiliser veut veux vou vous y",
   ).split(" "),
 );
 
@@ -90,7 +90,7 @@ const keyed = (o: Record<string, string>) =>
 const ALIASES = keyed({
   collègue: "associé associée manager directeur directrice gérant gérante responsable patron",
   salarié:
-    "employé employée serveur serveuse cuisinier cuisinière plongeur plongeuse barman barmaid commis chef équipier équipière personnel saisonnier",
+    "employé employée serveur serveuse cuisinier cuisinière plongeur plongeuse barman barmaid commis chef équipier équipière personnel saisonnier apprenti apprentie stagiaire",
   pointage: "badger badgé badgeage pointé",
   marchandise: "poisson viande légume fruit boisson vin bière pain café épicerie",
   départ: "virer viré licencier licencié démissionner démissionne partir parti part",
@@ -102,12 +102,12 @@ const ALIASES = keyed({
 /** Verbes passe-partout : ils départagent deux guides, mais ne suffisent pas à en choisir un. */
 const VERBS = new Set(
   searchKey(
-    "ajouter créer supprimer enlever retirer effacer changer modifier corriger voir trouver chercher poser noter envoyer imprimer mettre donner demander lancer ouvrir activer enregistrer gérer suivre avoir obtenir savoir marche marquer inscrire",
+    "ajouter créer supprimer enlever retirer effacer changer modifier corriger voir trouver chercher poser noter envoyer imprimer mettre donner demander lancer ouvrir activer enregistrer gérer suivre avoir obtenir savoir marche marquer inscrire client cuisine nouveau nouvelle",
   ).split(" "),
 );
 
-/** Mots complets sans guide, début ou voisins d'un autre (« prime » n'est pas « primeur », « météo » n'est pas « métro ») : jamais complétés. */
-const WHOLE = new Set(["prime", "meteo"]);
+/** Mots pris en entier : début ou voisins d'un autre (« prime » n'est pas « primeur », « météo » n'est pas « métro ») : jamais complétés. */
+const WHOLE = new Set(["prime", "meteo", "retard"]);
 
 type Indexed = { title: string[]; words: string[]; body: string[]; phrases: string[] };
 const indexed = (title: string, words: readonly string[], body = ""): Indexed => ({
@@ -131,17 +131,36 @@ function wordScore(x: string, d: Indexed): number {
   return d.body.includes(x) ? 2 : 0;
 }
 
-export type HelpHits = { guides: HelpGuide[]; terms: GlossaryTerm[] };
+export type HelpHits = {
+  guides: HelpGuide[];
+  terms: GlossaryTerm[];
+  /** Ce qu'ALTAIR ne fait pas, dit franchement. */ missing: string | null;
+};
+
+/** Demandes fréquentes qu'ALTAIR ne couvre pas : on le dit, au lieu de laisser chercher (contre-audit CA17-04). */
+const NOT_IN_ALTAIR: readonly { words: string; text: string }[] = [
+  { words: "pourboire", text: "ALTAIR ne gère pas les pourboires. Voyez avec votre comptable comment les déclarer." },
+  { words: "langue anglais espagnol traduire traduction", text: "ALTAIR existe seulement en français pour l'instant." },
+  {
+    words: "ticket-restaurant titre-restaurant ticket-restaurant ticket-resto tickets-resto titres-restaurant",
+    text: "ALTAIR ne gère pas les titres-restaurant. Voyez avec votre comptable.",
+  },
+];
+const missingFor = (asked: string) =>
+  NOT_IN_ALTAIR.find((m) => m.words.split(" ").some((w) => asked.includes(` ${searchKey(w)} `)))?.text ?? null;
 
 /** Recherche dans l'aide : accents, pluriels, fautes de frappe, mots de tous les jours et phrases entières acceptés. */
 export function searchHelp(raw: string, guides: readonly HelpGuide[], limit = 8): HelpHits {
   const all = searchKey(raw).split(" ").filter(Boolean);
   const useful = [...new Set(all.filter((x) => !EMPTY.has(x)))].slice(0, 20);
-  if (!useful.length || useful.join("").length < 2) return { guides: [], terms: [] };
+  if (!useful.length || useful.join("").length < 2) return { guides: [], terms: [], missing: null };
   const solid = useful.filter((x) => !VERBS.has(x));
   const main = solid.length ? solid : useful;
   const verbs = solid.length ? useful.filter((x) => VERBS.has(x)) : [];
   const asked = ` ${all.join(" ")} `;
+  const missing = missingFor(asked);
+  // La réponse est « non » : pas de guide voisin à côté.
+  if (missing) return { guides: [], terms: [], missing };
   const rank = <T>(items: readonly T[], of: (x: T) => Indexed): T[] => {
     const docs = items.map(of);
     const scores = main.map((x) => {
@@ -179,6 +198,7 @@ export function searchHelp(raw: string, guides: readonly HelpGuide[], limit = 8)
   return {
     guides: rank(guides, (g) => indexed(g.title, g.words, g.steps.join(" "))),
     terms: rank(GLOSSARY, (t) => indexed(t.term, t.words)).slice(0, 4),
+    missing,
   };
 }
 
