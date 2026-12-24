@@ -26,6 +26,7 @@ import {
   saveUnitAction,
 } from "./actions";
 import { pluriel } from "@/lib/format/pluriel";
+import { OpenedSince } from "@/components/ui/opened-since";
 import { PhoneFold } from "@/components/ui/phone-fold";
 import { RhShell, pickEstablishment } from "../rh-shell";
 
@@ -293,6 +294,7 @@ export default async function DuerpPage({
                             submit="Enregistrer"
                             className="rounded-xl border border-border bg-surface-2/60 p-4"
                           >
+                            <OpenedSince />
                             <RiskFields k={r.id} r={r} />
                           </ActionForm>
                           <ActionForm
@@ -335,6 +337,7 @@ export default async function DuerpPage({
                       className="rounded-xl border border-border bg-surface-2/60 p-4"
                       buttonClass={small}
                     >
+                      <OpenedSince />
                       <div>
                         <Label htmlFor={`un-${u.id}`} required>
                           Nom

@@ -55,7 +55,7 @@ export default async function GroupsPage({
         </>
       }
     >
-      <ActionForm action={createGroupAction} submit="Créer" pending="Création…">
+      <ActionForm uneFois action={createGroupAction} submit="Créer" pending="Création…">
         <div>
           <Label htmlFor="grp-name" required>
             Nom du groupe

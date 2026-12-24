@@ -250,7 +250,11 @@ describe("signature du planning par semaine ou par mois (v0.272)", () => {
     // Première signature : tracé obligatoire, puis gardé.
     expect(await S.mySignatureOnFile(linaCtx)).toBeNull();
     await expect(S.signMyPeriod(linaCtx, "semaine", monday, null, meta)).rejects.toThrow(/Tracez/);
-    await S.signMyPeriod(linaCtx, "semaine", monday, PNG, meta);
+    // Horaires changés depuis l'ouverture de la page : rien n'est signé (appli Planning, tour 10).
+    await expect(S.signMyPeriod(linaCtx, "semaine", monday, PNG, meta, undefined, "ancienne")).rejects.toThrow(
+      /viennent d'être modifiés/,
+    );
+    await S.signMyPeriod(linaCtx, "semaine", monday, PNG, meta, undefined, pending[0]!.hash);
     expect(await S.mySignatureOnFile(linaCtx)).not.toBeNull();
     st = await S.weekSignatures(A.ctx, est, monday);
     expect(st.get(lina)!.status).toBe("signe");

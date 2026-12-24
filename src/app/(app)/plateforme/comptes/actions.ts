@@ -6,6 +6,7 @@ import { sendAccountResetLink, unlockAccount } from "@/lib/services/platform/pla
 import { PlatformAccessError, PlatformActionError, isPlatformAdmin } from "@/lib/services/platform/platform";
 import type { FormState } from "@/components/ui/action-form";
 import { asForm } from "@/lib/web/action-args";
+import { uneSeuleFois } from "@/lib/web/une-seule-fois";
 import { deliverAfterResponse } from "@/lib/web/mail-after";
 
 async function admin() {
@@ -41,17 +42,19 @@ export async function unlockAccountAction(_p: FormState, f: FormData): Promise<F
 export async function sendAccountResetLinkAction(_p: FormState, f: FormData): Promise<FormState> {
   f = asForm(f);
   const a = await admin();
-  try {
-    const r = await sendAccountResetLink(a.userId, String(f.get("userId") ?? ""), a.meta);
-    if (r.mailOrganizationId) deliverAfterResponse(r.mailOrganizationId);
-    return r.sent
-      ? { status: "success", message: "Lien envoyé à la personne par e-mail. Il est valable 1 heure." }
-      : {
-          status: "error",
-          message:
-            "Aucun e-mail n'est parti : déjà 3 liens demandés dans l'heure, ou aucune boîte d'envoi pour ce restaurant. Son administrateur peut lui donner un lien dans Réglages › Équipe et accès.",
-        };
-  } catch (e) {
-    return fail(e);
-  }
+  return uneSeuleFois(f, a.userId, async () => {
+    try {
+      const r = await sendAccountResetLink(a.userId, String(f.get("userId") ?? ""), a.meta);
+      if (r.mailOrganizationId) deliverAfterResponse(r.mailOrganizationId);
+      return r.sent
+        ? { status: "success", message: "Lien envoyé à la personne par e-mail. Il est valable 1 heure." }
+        : {
+            status: "error",
+            message:
+              "Aucun e-mail n'est parti : déjà 3 liens demandés dans l'heure, ou aucune boîte d'envoi pour ce restaurant. Son administrateur peut lui donner un lien dans Réglages › Équipe et accès.",
+          };
+    } catch (e) {
+      return fail(e);
+    }
+  });
 }

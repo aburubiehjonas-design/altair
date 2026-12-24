@@ -658,6 +658,32 @@ export async function refreshApple(cardId: string, dbx: DB = defaultDb, push = p
   }
 }
 
+/**
+ * Visites changées ailleurs que par la carte (fusion de fiches) : chaque carte du client se met à jour dans son téléphone.
+ * Jamais bloquant : la fusion est déjà enregistrée.
+ */
+export async function refreshCustomerCards(
+  organizationId: string,
+  customerId: string,
+  today: string,
+  dbx: DB = defaultDb,
+) {
+  const lc = schema.loyaltyCards;
+  try {
+    const cards = await dbx
+      .select({ id: lc.id, code: lc.code })
+      .from(lc)
+      .where(and(eq(lc.organizationId, organizationId), eq(lc.customerId, customerId)));
+    for (const c of cards) {
+      const card = await publicCard(c.code, today, dbx);
+      if (card) await refreshGoogle(card);
+      await refreshApple(c.id, dbx);
+    }
+  } catch (e) {
+    console.error("[cartes de fidélité]", e);
+  }
+}
+
 /* ───────────── Statistiques (KPI) ───────────── */
 
 export interface CardKpis {

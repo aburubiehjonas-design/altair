@@ -14,7 +14,7 @@ import { listEstablishments } from "@/lib/services/account/structure";
 import { purchaseControlForUnchecked } from "@/lib/services/purchasing/purchase-settings";
 import { pickOffer, recordOfferPriceUnchecked } from "@/lib/services/purchasing/supplier-offers";
 import { guessProductSheet } from "@/lib/purchasing/product-images";
-import { PURCHASE_UNITS } from "@/lib/services/purchasing/purchases";
+import { PURCHASE_UNITS, restoreArchivedItemUnchecked } from "@/lib/services/purchasing/purchases";
 import { DomainError } from "@/lib/errors";
 import { isCalendarDay } from "@/lib/format/date-heure";
 
@@ -575,7 +575,8 @@ const createSchema = z
 /**
  * Produits d'une mercuriale absents d'ALTAIR (v0.206, demande du porteur : « tout se place automatiquement ») : chaque ligne
  * cochée à l'aperçu devient une fiche produit (famille, catégorie devinées d'après le nom ; fournisseur habituel = ce fournisseur ;
- * référence du fichier). Un produit déjà présent avec le même nom et la même unité est repris, jamais dupliqué.
+ * référence du fichier). Un produit déjà présent avec le même nom et la même unité est repris, jamais dupliqué ;
+ * archivé, il est réactivé (C12-024).
  * Renvoie les lignes de prix à appliquer ensuite avec `applyPriceList`.
  */
 export async function createItemsFromPriceList(
@@ -590,6 +591,7 @@ export async function createItemsFromPriceList(
   const rows = createSchema.parse(input);
   const out: { itemId: string; priceHt: string; ref: string | null }[] = [];
   let created = 0,
+    restored = 0,
     repaired = 0;
   await dbx.transaction(async (tx) => {
     for (const r of rows) {
@@ -607,6 +609,10 @@ export async function createItemsFromPriceList(
           ),
         );
       let id = same.find((x) => x.unit === r.unit)?.id;
+      if (!id) {
+        id = (await restoreArchivedItemUnchecked(tx, ctx, r.name, r.unit)) ?? undefined;
+        if (id) restored++;
+      }
       // Même produit déjà importé avec une mauvaise unité (« pièce » au lieu de kg, v0.225) : corrigé s'il n'a encore aucun historique.
       // Jamais un produit déjà repris dans ce même import (un autre fournisseur le vend dans une autre unité : deux fiches).
       if (!id && same.length === 1 && !touched.has(same[0]!.id) && !(await itemHasHistory(tx, same[0]!.id))) {
@@ -673,7 +679,7 @@ export async function createItemsFromPriceList(
       if (!out.some((o) => o.itemId === id)) out.push({ itemId: id, priceHt: r.priceHt, ref: r.ref?.trim() || null });
     }
   });
-  return { created, repaired, lines: out };
+  return { created, restored, repaired, lines: out };
 }
 
 /** Le produit a-t-il déjà servi (facture, commande, inventaire, fiche technique, perte, avoir, transfert, demande de prix) ? */

@@ -137,7 +137,10 @@ export async function createExpense(ctx: AccessContext, input: z.input<typeof ex
   };
   const [row] = await dbx.transaction(async (tx) => {
     // Une charge envoyée deux fois compterait double dans le bénéfice.
-    const deja = await dejaSaisi(tx, schema.expenseEntries, `charge:${data.establishmentId}`, saisie);
+    const deja = await dejaSaisi(tx, schema.expenseEntries, `charge:${data.establishmentId}`, {
+      ...saisie,
+      deletedAt: null,
+    });
     if (deja) return [deja];
     const r = await tx.insert(schema.expenseEntries).values(saisie).returning();
     await writeAudit(tx, {

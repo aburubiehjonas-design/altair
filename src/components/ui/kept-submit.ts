@@ -1,7 +1,7 @@
 "use client";
 import { startTransition, useEffect, useRef, type FormEvent } from "react";
 import { showToast } from "@/components/ui/toast";
-import { MESSAGE_COUPURE } from "@/lib/web/coupure-reseau";
+import { MESSAGE_COUPURE, estMessageCoupure } from "@/lib/web/coupure-reseau";
 
 /**
  * Envoi d'un formulaire à une action serveur sans la remise à zéro automatique de React :
@@ -19,10 +19,13 @@ export function useKeptSubmit(state: unknown, dispatch: (fd: FormData) => void, 
     }
     const f = form.current;
     if (!f) return;
-    if ((state as { status?: string } | null)?.status === "success") {
+    const s = state as { status?: string; error?: string | null; message?: string | null } | null;
+    if (s?.status === "success") {
       f.reset();
       return;
     }
+    // Coupure : le message dit « votre saisie est gardée », le mot de passe aussi (il n'a pas quitté la page).
+    if (estMessageCoupure(s?.error ?? s?.message)) return;
     // Erreur : la saisie reste, sauf les secrets (mots de passe, codes à usage unique, codes PIN, jetons d'API).
     f.querySelectorAll<HTMLInputElement>(
       'input[type="password"], input[autocomplete="one-time-code"], input[data-secret]',

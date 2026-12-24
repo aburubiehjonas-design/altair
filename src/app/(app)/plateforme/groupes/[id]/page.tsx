@@ -222,6 +222,7 @@ export default async function GroupPage({ params }: { params: Promise<{ id: stri
             ) : (
               <ActionForm
                 action={addGroupManagerAction}
+                uneFois
                 hidden={{ groupId: g.id }}
                 submit="Ajouter"
                 pending="Ajout…"
