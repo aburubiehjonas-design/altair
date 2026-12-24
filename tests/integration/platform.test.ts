@@ -76,6 +76,7 @@ describe("console de la plateforme : accès", () => {
       "emailVerified",
       "establishments",
       "groups",
+      "hasActiveOwner",
       "hasPlatformAdmin",
       "id",
       "kind",
@@ -101,6 +102,16 @@ describe("console de la plateforme : accès", () => {
     });
     expect(by.get(demo!.id)).toMatchObject({ kind: "demo", activeMembers: 0, lastLoginAt: null });
     await db.delete(schema.organizations).where(eq(schema.organizations.id, demo!.id));
+  });
+
+  it("sans propriétaire actif, « Se connecter » n'est pas proposé (C14-068)", async () => {
+    const one = async () => (await listPlatformOrganizations(A.userId)).find((o) => o.id === R.org.id)!;
+    expect((await one()).hasActiveOwner).toBe(true);
+    await db.update(schema.users).set({ disabledAt: new Date() }).where(eq(schema.users.id, R.userId));
+    expect((await one()).hasActiveOwner).toBe(false);
+    await db.update(schema.users).set({ disabledAt: null }).where(eq(schema.users.id, R.userId));
+    // Le propriétaire est un administrateur ALTAIR : son compte ne s'ouvre jamais en assistance.
+    expect((await listPlatformOrganizations(A.userId)).find((o) => o.id === A.org.id)!.hasActiveOwner).toBe(false);
   });
 
   it("inscription publique : adresse confirmée ou non", async () => {
