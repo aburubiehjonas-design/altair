@@ -58,7 +58,9 @@ export default async function OilsPage({
             ) : undefined
           }
         >
-          Les bacs à huile sont des équipements de type «&nbsp;Friteuse&nbsp;».
+          {canManage
+            ? "Les bacs à huile sont des équipements de type « Friteuse »."
+            : "Demandez à votre responsable d'ajouter la friteuse dans Équipements."}
         </EmptyState>
       ) : (
         <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.8fr)]">

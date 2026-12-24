@@ -1,3 +1,4 @@
+import { MotsDuTableau } from "@/components/help/mots-du-tableau";
 import { PHONE_CARDS, PHONE_CARDS_TROIS } from "@/components/ui/phone-cards";
 import { unitCount } from "@/lib/format/quantite";
 import type { Metadata } from "next";
@@ -503,6 +504,16 @@ export default async function OffersComparisonPage({
                   </tbody>
                 </table>
               </div>
+              <MotsDuTableau
+                mots={{
+                  "2e offre": "Le meilleur prix chez un autre fournisseur que le moins cher.",
+                  "Vous payez": "Le dernier prix que vous avez payé pour ce produit.",
+                  Écart:
+                    "De combien votre dernier prix dépasse le meilleur prix. 0 % : vous payez déjà le meilleur prix.",
+                  "Économie possible":
+                    "Ce que vous auriez gagné sur vos achats des 12 derniers mois en payant le meilleur prix. C'est une estimation.",
+                }}
+              />
               <Pager
                 className="mt-4"
                 page={page}

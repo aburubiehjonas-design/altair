@@ -21,6 +21,7 @@ import { typedNumber } from "@/lib/format/nombre-saisi";
 import { D, toDecimal } from "./decimal";
 import { VARIABLE_CATEGORIES } from "./forecast";
 import { Money } from "./money";
+import type { LateSales, SalesHole } from "@/lib/home/late-sales";
 import type { Figure, Period, Reliability, DataStatus } from "./data-status";
 
 export const STRATEGY_DISCLAIMER =
@@ -35,6 +36,8 @@ export interface StrategyBase {
   missingMonths?: string[];
   /** Ce qui manque aux charges de la base : le résultat calculé est trop beau (C19-121). */
   gaps?: BaseGaps;
+  /** Ventes pas toutes reçues sur la base : le chiffre d'affaires est trop bas, le résultat aussi (C19-145). */
+  sales?: { late: LateSales[]; holes: SalesHole[] };
   revenueHt: string | null;
   covers: number | null;
   revenueStatus: DataStatus;

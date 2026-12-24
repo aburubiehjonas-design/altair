@@ -190,7 +190,7 @@ export function PageHero({
           {eyebrow}
         </p>
         <h1
-          className="st-display mx-auto mt-5 max-w-5xl !text-[clamp(2.4rem,6.4vw,5rem)]"
+          className="st-display mx-auto mt-5 max-w-5xl !text-[clamp(min(10vw,2.4rem),6.4vw,5rem)]"
           data-reveal
           style={{ "--d": "80ms" } as React.CSSProperties}
         >

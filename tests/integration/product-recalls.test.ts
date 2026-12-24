@@ -153,6 +153,33 @@ describe("veille RappelConso", () => {
     expect(o.mine.find((x) => x.action?.id === a!.id)?.action?.closedAt).toBeTruthy();
     expect((await openRecallAlerts(A.ctx, est)).map((x) => x.actionId)).not.toContain(a!.id);
   });
+  it("C01-167 : le lot rappelé livré après la clôture ouvre un nouvel écart, une seule fois", async () => {
+    const [comte] = (await recallOverview(A.ctx, est, { days: 365 })).mine.filter((x) => /Comté/.test(x.label));
+    if (!comte!.action!.closedAt)
+      await closeCorrectiveAction(A.ctx, comte!.action!.id, "Stock vérifié : lot non présent");
+    expect((await checkRecallsNow(A.ctx, est, now)).opened).toBe(0);
+    const recu = (lotNumber: string) =>
+      recordTrace(
+        A.ctx,
+        {
+          establishmentId: est,
+          productLabel: "Comté 18 mois",
+          brand: "Fromagerie Dupont",
+          usage: "reception",
+          lotNumber,
+        },
+        null,
+      );
+    // Même marque, autre lot : rien à rouvrir.
+    await recu("L9999");
+    expect((await checkRecallsNow(A.ctx, est, now)).opened).toBe(0);
+    await recu("L2401");
+    expect((await checkRecallsNow(A.ctx, est, now)).opened).toBe(1);
+    expect((await checkRecallsNow(A.ctx, est, now)).opened).toBe(0);
+    const both = (await recallOverview(A.ctx, est, { days: 365 })).mine.filter((x) => x.id === comte!.id);
+    expect(both.map((x) => !!x.action!.closedAt)).toEqual([false, true]);
+    expect(both[0]!.action!.detail).toMatch(/après la clôture.*lot L2401/);
+  });
   it("note l'erreur sans rien casser quand la source est injoignable", async () => {
     const down = (async () => new Response("", { status: 503 })) as typeof fetch;
     const r = await runRecallWatch(now, { fetchImpl: down, force: true });

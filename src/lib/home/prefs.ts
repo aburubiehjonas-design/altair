@@ -4,6 +4,7 @@
  * n'est pas masquable : un retard HACCP ou une échéance légale ne doit pas pouvoir disparaître de l'écran.
  */
 export const HOME_BLOCKS = [
+  { key: "mise-en-place", label: "Mise en place" },
   { key: "bref", label: "En bref" },
   { key: "chiffres", label: "Chiffres clés" },
   { key: "jour", label: "Aujourd'hui" },

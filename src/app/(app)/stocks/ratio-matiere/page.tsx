@@ -1,3 +1,4 @@
+import { MotsDuTableau } from "@/components/help/mots-du-tableau";
 import { PHONE_CARDS } from "@/components/ui/phone-cards";
 import { unitCount } from "@/lib/format/quantite";
 import type { Metadata } from "next";
@@ -217,6 +218,15 @@ export default async function FoodCostPage({
             </tbody>
           </table>
         </div>
+        <MotsDuTableau
+          mots={{
+            "= Réel": "Ce que vous avez vraiment consommé, en euros : stock du début + entrées − stock de la fin.",
+            "dont pertes": "La part de cette consommation déclarée jetée, cassée ou perdue.",
+            Théorique: "Ce que vos ventes auraient dû consommer, d'après vos fiches techniques.",
+            "Écart inexpliqué":
+              "Ce qui a été consommé sans vente ni perte déclarée. C'est l'argent à chercher en premier.",
+          }}
+        />
         <p className="mt-3 text-xs text-muted">
           Réel = début + entrées − fin, au coût de l&apos;inventaire de fin. Estimation de gestion, Pennylane reste la
           comptabilité officielle.

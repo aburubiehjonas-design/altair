@@ -1,4 +1,5 @@
 import { AskForm } from "@/components/ui/ask-form";
+import { MotsDuTableau } from "@/components/help/mots-du-tableau";
 import { PHONE_ROWS } from "@/components/ui/phone-cards";
 import { unitCount } from "@/lib/format/quantite";
 import { FormPending } from "@/components/ui/form-pending";
@@ -206,6 +207,15 @@ export default async function CreditRequestPage({
               </tbody>
             </table>
           </div>
+          {priceGaps && (
+            <MotsDuTableau
+              mots={{
+                "Prix mercuriale": "Le prix prévu par la liste de prix du fournisseur.",
+                "Prix du BL": "Le prix écrit sur le bon de livraison.",
+                "Différence HT": "Ce que le fournisseur vous a compté en trop par unité.",
+              }}
+            />
+          )}
           <dl className="mt-4 grid grid-cols-[1fr_auto] gap-y-1 text-sm">
             <dt className="font-semibold">Total demandé HT</dt>
             <dd className="num text-right font-semibold">{formatEUR(Money.of(r.totalHt))}</dd>

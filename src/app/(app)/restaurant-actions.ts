@@ -3,7 +3,7 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { requirePage } from "@/lib/auth/session";
 import { listEstablishments } from "@/lib/services/account/structure";
-import { switchBack } from "@/lib/web/switch-back";
+import { backWithView, switchBack } from "@/lib/web/switch-back";
 import { ESTABLISHMENT_COOKIE } from "@/lib/web/establishment-choice";
 import { switchOrganizationAction } from "./actions";
 import { asForm } from "@/lib/web/action-args";
@@ -35,6 +35,6 @@ export async function switchRestaurantAction(form: FormData) {
     path: "/",
     maxAge: 60 * 60 * 24 * 365,
   });
-  // `switchBack` retire les paramètres : l'adresse n'impose plus l'ancien établissement.
-  redirect(back);
+  // L'adresse n'impose plus l'ancien établissement ; la période, l'onglet et le filtre affichés sont gardés.
+  redirect(backWithView(back, form.get("vue")));
 }

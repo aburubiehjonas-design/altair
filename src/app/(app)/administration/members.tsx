@@ -324,13 +324,15 @@ export function MembersCard({
               allowedLevels={allowedLevels}
             />
             {/* RG-17 : un salarié a son accès depuis sa fiche Équipe (planning, bulletins, absences). */}
-            <p className="text-xs text-muted">
-              Pour un salarié, ouvrez plutôt son accès depuis sa fiche :{" "}
-              <Link href="/equipe" className="font-semibold text-accent underline" data-team-link>
-                Ouvrir l&apos;Équipe
-              </Link>
-              .
-            </p>
+            {packs.includes("rh") && (
+              <p className="text-xs text-muted">
+                Pour un salarié, ouvrez plutôt son accès depuis sa fiche :{" "}
+                <Link href="/equipe" className="font-semibold text-accent underline" data-team-link>
+                  Ouvrir l&apos;Équipe
+                </Link>
+                .
+              </p>
+            )}
           </ActionForm>
         </div>
       </details>

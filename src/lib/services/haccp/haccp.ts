@@ -39,7 +39,11 @@ import { writeAudit } from "@/lib/services/core/audit";
 import { activeAt, correctiveTextProblem, offlineCorrectiveText } from "@/lib/haccp/corrective-text";
 import { proofPhoto } from "@/lib/services/haccp/photo-proof";
 import { requireEstablishment } from "@/lib/services/core/scope";
-import { closeForCancelledSourceTx, openCorrectiveActionTx } from "@/lib/services/haccp/haccp-corrective";
+import {
+  closeForCancelledSourceTx,
+  closeForSettledLotsTx,
+  openCorrectiveActionTx,
+} from "@/lib/services/haccp/haccp-corrective";
 import { dispatchNotification, membersWith, settleNotifications } from "@/lib/services/core/notification-center";
 
 import { HaccpError } from "@/lib/haccp/errors";
@@ -1355,6 +1359,8 @@ async function controlOwnLots(tx: DB, ctx: AccessContext, controlId: string) {
 
 /** Contrôle annulé ou corrigé : ses lots mal saisis sortent des dates limites (motif « erreur »), jamais supprimés. */
 async function closeOwnLots(tx: DB, ctx: AccessContext, lots: (typeof schema.stockExpiryLots.$inferSelect)[]) {
+  const ids = lots.map((l) => l.id);
+  await closeForSettledLotsTx(tx, ctx, ids, "contrôle à réception annulé ou corrigé");
   const L = schema.stockExpiryLots;
   for (const before of lots) {
     const [after] = await tx

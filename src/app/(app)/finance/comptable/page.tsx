@@ -11,6 +11,7 @@ import { Alert, Card, CardTitle, PageHeader, tableClass } from "@/components/ui/
 import { FigureCard } from "@/components/finance/figure";
 import { ScopeFilter } from "@/components/shell/period-filter";
 import { loadScope } from "../../scope-data";
+import { lateSalesNotice, salesHolesNotice } from "@/lib/home/late-sales";
 import { pluriel } from "@/lib/format/pluriel";
 
 export const metadata: Metadata = { title: "Chiffres du comptable" };
@@ -74,6 +75,9 @@ export default async function AccountantPage({
   const v: AccountingView | null = scope.error
     ? null
     : await accountingView(s.ctx, scope.establishmentIds, scope.period);
+  const names = new Map(scope.establishments.map((e) => [e.id, e.name]));
+  const holes = v && salesHolesNotice(v.sales.holes, names);
+  const missing = [v && lateSalesNotice(v.sales.late, names), holes && `Aucune vente : ${holes}`].filter(Boolean);
   const y1 = v ? yearLabel(v.previousPeriod) : "",
     y2 = v ? yearLabel(v.previousPeriod2) : "";
   const card = (key: keyof Sig, label: string, emphasis = false) =>
@@ -202,6 +206,15 @@ export default async function AccountantPage({
                   </tbody>
                 </PhoneTable>
               </div>
+              {missing.length > 0 && (
+                <p className="mt-2 text-sm" data-missing-sales>
+                  <strong className="text-warning">Ventes pas toutes reçues dans ALTAIR.</strong> {missing.join(" ")}{" "}
+                  Une partie de l&apos;écart peut venir de là.{" "}
+                  <Link className="font-medium text-accent hover:underline" href="/ventes">
+                    Importer les ventes
+                  </Link>
+                </p>
+              )}
               {v.sharedBooks > 0 && (
                 <p className="mt-2 text-sm" data-shared-books>
                   La comptabilité lue comprend aussi {pluriel(v.sharedBooks, "autre restaurant", "autres restaurants")}{" "}

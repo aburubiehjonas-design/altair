@@ -79,6 +79,18 @@ describe("Accueil › Mise en place", () => {
     expect((await homeSetup(staff, ["haccp", "rh", "achats"]))?.steps ?? []).toEqual([]);
   });
 
+  it("chaque rôle ne voit que les étapes qu'il peut faire ou lire", async () => {
+    const as = async (role: "manager" | "accountant" | "purchasing") =>
+      (await homeSetup({ ...A.ctx, role }, ["haccp", "rh", "achats"]))?.steps.map((x) => x.key) ?? [];
+    // Le gérant ne lit pas la fiche employeur : l'étape n'est pas montrée, au lieu d'être cochée à tort.
+    const manager = await as("manager");
+    expect(manager).toContain("rh-salaries");
+    expect(manager).not.toContain("rh-employeur");
+    // Le comptable gère les factures d'achat ; on ne lui demande pas de passer la première commande.
+    expect(await as("accountant")).toEqual([]);
+    expect(await as("purchasing")).toEqual(["achats-fournisseurs", "achats-prix", "achats-commande"]);
+  });
+
   it("deuxième restaurant choisi dans l'en-tête : sa propre mise en place, pas celle du premier", async () => {
     const co = await createCompany(A.ctx, { legalName: "Second SAS" });
     const second = (await createEstablishment(A.ctx, { companyId: co.id, name: "Le Second" })).id;

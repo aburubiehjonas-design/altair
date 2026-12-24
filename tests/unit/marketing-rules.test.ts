@@ -1,12 +1,27 @@
 import { describe, expect, it } from "vitest";
-import { campaignText, daysToBirthday, inSegment, personalize } from "@/lib/marketing/rules";
+import { CAMPAIGN_TEMPLATES, campaignText, daysToBirthday, inSegment, personalize } from "@/lib/marketing/rules";
 
 const base = { vip: false, birthday: null, visits: 0, firstVisit: null, lastVisit: null };
 describe("règles des campagnes", () => {
   it("personnalisation {prénom}", () => {
     expect(personalize("Bonjour {prénom},", "Claire")).toBe("Bonjour Claire,");
     expect(personalize("Bonjour {prénom},", null)).toBe("Bonjour,");
-    expect(personalize("{Prenom}, à bientôt", "  ")).toBe(", à bientôt");
+    expect(personalize("{Prenom}, à bientôt", "  ")).toBe("À bientôt");
+    // C04-124 : jamais d'objet qui commence par une virgule, ni de virgule doublée.
+    expect(personalize("{prénom}, vous nous manquez", null)).toBe("Vous nous manquez");
+    expect(personalize("{prénom} ! Votre table vous attend", null)).toBe("Votre table vous attend");
+    expect(personalize("Bonjour.\n{prénom}, venez", null)).toBe("Bonjour.\nVenez");
+    expect(personalize("Merci. {prénom}, venez", null)).toBe("Merci. Venez");
+    expect(personalize("Bonjour, {prénom}, comment allez-vous ?", null)).toBe("Bonjour, comment allez-vous ?");
+    expect(personalize("À très vite, {prénom}", null)).toBe("À très vite");
+    expect(personalize("Et vous, {prénom} ?", null)).toBe("Et vous ?");
+    expect(personalize("{prénom}", "$& Léa")).toBe("$& Léa");
+    for (const t of CAMPAIGN_TEMPLATES)
+      for (const x of [t.subject, t.body, t.sms]) {
+        const v = personalize(x, null);
+        expect(v).toMatch(/^\p{Lu}/u);
+        expect(v).not.toMatch(/\{|,,|^,| ,/);
+      }
   });
   it("pied de page : établissement et lien de désabonnement", () => {
     const t = campaignText("Bonjour {prénom},\n\nNouvelle carte.\n", "Léa", {

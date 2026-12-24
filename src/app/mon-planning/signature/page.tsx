@@ -40,7 +40,7 @@ export default async function MySignaturePage() {
       <p className="mb-4 text-sm text-muted">
         Tracée une fois, elle sert au planning et à tous vos documents (contrats, avenants…).
       </p>
-      <div className="grid gap-4 md:grid-cols-2 md:items-start">
+      <div className="grid gap-4 xl:grid-cols-2 xl:items-start">
         <section className={card} data-ma-signature>
           <MySignatureForm
             // Signature enregistrée ou refaite : le cadre à tracer laisse la place à la nouvelle signature.

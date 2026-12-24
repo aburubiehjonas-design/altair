@@ -3,6 +3,7 @@
  * du téléchargement (HACCP scellé, RH, affiches, DUERP, documents déposés). Rien n'est recopié ni gardé.
  * Droits de l'auteur du lien ou de l'utilisateur ; chaque dossier est audité et chaque fichier sensible tracé avant l'envoi.
  */
+import { embedPngSafe } from "@/lib/images/safe-image";
 import { decodeImage, uprightCanvas } from "@/lib/pdf-engine/helpers";
 import { jpegOrientation } from "@/lib/pdf-engine/geometry";
 import { and, eq } from "drizzle-orm";
@@ -394,6 +395,16 @@ const PRINT_REFUSAL = {
   illisible: "",
 };
 const MAX_PRINT = 60 * 1024 * 1024;
+/**
+ * Une pièce de plusieurs fichiers s'ouvre d'un geste en un seul PDF, lisible sur le téléphone du contrôleur. Un tableau CSV n'a
+ * pas de page et un dossier trop lourd ne se réunit pas : la pièce part alors en ZIP, rien n'est caché.
+ */
+export const opensAsPdf = (out: { files: readonly string[]; given: readonly PieceView[] }) =>
+  out.files.every((f) => /\.(pdf|jpe?g|png|webp)$/i.test(f) || !/\.[a-z0-9]{2,5}$/i.test(f)) &&
+  out.given.reduce(
+    (a, p) => a + p.docs.reduce((n, d) => n + (d.size ?? 0), 0) + p.payslips.reduce((n, f) => n + f.size, 0),
+    0,
+  ) <= MAX_PRINT;
 /** Tout le dossier en un seul PDF à imprimer : PDF et photos à la suite ; un fichier illisible est cité à sa place. */
 export async function printableDossier(entries: AsyncIterable<ZipEntry>, title: string): Promise<Uint8Array> {
   const out = await PDFDocument.create();
@@ -415,12 +426,15 @@ export async function printableDossier(entries: AsyncIterable<ZipEntry>, title: 
       const format = IMAGE_FORMAT[mime];
       if (format) {
         // Photo de téléphone : son sens est écrit à côté des pixels, un PDF l'ignore. On la redresse avant de l'imprimer.
-        const asIs = format === "png" || (format === "jpeg" && jpegOrientation(e.bytes) === 1);
-        const img = asIs
-          ? await (format === "png" ? out.embedPng(e.bytes) : out.embedJpg(e.bytes))
-          : await out.embedJpg(
-              await (await uprightCanvas(await decodeImage(e.bytes, e.name, format), 1)).encode("jpeg", 90),
-            );
+        // Un PNG géant ou incomplet passe par la même voie : posé tel quel, il bloquerait le serveur.
+        const png = format === "png" ? await embedPngSafe(out, e.bytes).catch(logged("dossier.image", null)) : null;
+        const img =
+          png ??
+          (format === "jpeg" && jpegOrientation(e.bytes) === 1
+            ? await out.embedJpg(e.bytes)
+            : await out.embedJpg(
+                await (await uprightCanvas(await decodeImage(e.bytes, e.name, format), 1)).encode("jpeg", 90),
+              ));
         const page = out.addPage([595, 842]);
         const s = img.scaleToFit(535, 782);
         page.drawImage(img, { x: (595 - s.width) / 2, y: (842 - s.height) / 2, width: s.width, height: s.height });

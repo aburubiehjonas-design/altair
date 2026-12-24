@@ -119,6 +119,7 @@ export default async function LossesPage({
           selected={scope.selection}
           from={scope.period.from}
           to={scope.period.to}
+          hidden={motif ? { motif } : undefined}
         />
         <p className="text-sm text-muted">
           Valeur HT de l&apos;onglet :{" "}
