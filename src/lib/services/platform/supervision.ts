@@ -227,8 +227,8 @@ export async function collectChecks(
     // Seule l'annonce de la suspension part d'un client suspendu : bloquée, elle se signale aussi.
     const mailActive = or(active, and(isNull(org.deletedAt), eq(O.kind, SUSPENSION_KIND)));
     const daysAgo = (n: number) => new Date(now.getTime() - n * 86_400_000);
-    const [late] = await dbx
-      .select({ n: count() })
+    const lateBy = await dbx
+      .select({ id: org.id, name: org.name, n: count(), first: sql<string>`min(${O.createdAt})` })
       .from(O)
       .innerJoin(org, eq(org.id, O.organizationId))
       .where(
@@ -238,7 +238,10 @@ export async function collectChecks(
           lt(O.createdAt, new Date(now.getTime() - OUTBOX_LATE_MINUTES * 60_000)),
           gt(O.createdAt, daysAgo(STALE_DAYS)),
         ),
-      );
+      )
+      .groupBy(org.id, org.name)
+      .orderBy(sql`count(*) DESC`, org.name);
+    const late = lateBy.reduce((n, r) => n + r.n, 0);
     // Échecs définitifs : quelqu'un n'a pas reçu son e-mail. Rangés par restaurant (C14-011 : comptés mais sans alerte).
     // Un e-mail abandonné au bout de 7 jours compte aussi, le jour de son abandon : il disparaissait sans être signalé (C14-046).
     const failedBy = await dbx
@@ -261,13 +264,21 @@ export async function collectChecks(
     checks.push({
       code: "emails",
       label: "E-mails",
-      status: (late?.n ?? 0) > 0 || failed > 0 ? "attention" : "ok",
-      detail: `${late?.n ?? 0} en file depuis plus d'une heure, ${failed} en échec définitif sur 24 h.`,
-      items: failedBy.slice(0, 10).map((r) => ({
-        label: r.name,
-        detail: `${pluriel(r.n, "e-mail")} non envoyé${r.n > 1 ? "s" : ""}, dernier le ${when(new Date(r.last))}`,
-        organizationId: r.id,
-      })),
+      status: late > 0 || failed > 0 ? "attention" : "ok",
+      detail: `${late} en file depuis plus d'une heure, ${failed} en échec définitif sur 24 h.`,
+      // Les e-mails qui attendent sont nommés aussi : l'alerte s'affichait sans dire chez quel restaurant (C14-075).
+      items: [
+        ...failedBy.map((r) => ({
+          label: r.name,
+          detail: `${pluriel(r.n, "e-mail")} non envoyé${r.n > 1 ? "s" : ""}, dernier le ${when(new Date(r.last))}`,
+          organizationId: r.id,
+        })),
+        ...lateBy.map((r) => ({
+          label: r.name,
+          detail: `${pluriel(r.n, "e-mail")} en attente depuis le ${when(new Date(r.first))}`,
+          organizationId: r.id,
+        })),
+      ].slice(0, 10),
     });
     // Connecteurs : une connexion compte une fois, dans son état le plus grave (elle était comptée deux fois). Ni un compte
     // débranché exprès, ni un client suspendu : personne ne peut les rebrancher, l'alerte ne s'éteignait jamais (C14-046).

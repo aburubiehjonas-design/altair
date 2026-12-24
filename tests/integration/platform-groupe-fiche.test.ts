@@ -87,6 +87,20 @@ describe("groupe depuis la fiche client (AD-18)", () => {
     ).rejects.toThrow(/introuvable/);
   });
 
+  it("page restée ouverte : seuls ses propres changements s'appliquent (C14-072)", async () => {
+    await setGroupEstablishments(A.userId, groupId, [x1], META);
+    // Ajouté depuis la fiche du client pendant que la page du groupe montrait x1 seul.
+    await setEstablishmentInGroup(A.userId, groupId, x2, true, META);
+    await setGroupEstablishments(A.userId, groupId, [x1], { ...META, seen: [x1] });
+    expect(await members()).toEqual([x1, x2].sort());
+    // Retiré ailleurs, encore coché ici : reste retiré. Décoché ici : retiré.
+    await setEstablishmentInGroup(A.userId, groupId, x1, false, META);
+    await setGroupEstablishments(A.userId, groupId, [x1, x2], { ...META, seen: [x1, x2] });
+    expect(await members()).toEqual([x2]);
+    await setGroupEstablishments(A.userId, groupId, [x1], { ...META, seen: [x2] });
+    expect(await members()).toEqual([x1]);
+  });
+
   it("gestes simultanés : rien ne se perd, les accès du gérant suivent, un seul groupe par nom", async () => {
     await setGroupEstablishments(A.userId, groupId, [], META);
     await Promise.all([x1, x2].map((e) => setEstablishmentInGroup(A.userId, groupId, e, true, META)));
