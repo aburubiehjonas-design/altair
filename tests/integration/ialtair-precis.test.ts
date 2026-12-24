@@ -6,6 +6,8 @@ import { createCompany, createEstablishment } from "@/lib/services/account/struc
 import { createInvoice, createSupplier } from "@/lib/services/purchasing/purchases";
 import { createProduct } from "@/lib/services/purchasing/products";
 import { createInventory, saveInventoryCounts, validateInventory } from "@/lib/services/purchasing/stock";
+import { createExpense } from "@/lib/services/finance/expenses";
+import { savePayrollParameters } from "@/lib/services/team/payroll-cost";
 import { createEmployee } from "@/lib/services/team/team";
 import { repondre } from "@/lib/services/steering/ialtair";
 import type { Reponse } from "@/lib/ialtair/reponse";
@@ -279,5 +281,54 @@ describe("meilleur mois", () => {
   it("des mois complets restent classés", async () => {
     const b = (await poser("quel est mon meilleur mois de l'année")).blocs[0]!;
     expect(lisible(b.texte)).toMatch(/^Votre meilleur mois est \d{2}\/2026 \([\d ,]+ € HT\), le plus faible /);
+  });
+});
+
+describe("factures et repères", () => {
+  it("un avoir diminue le total et n'est jamais la plus grosse facture (C19-110)", async () => {
+    const id = (await createSupplier(A.ctx, { name: "Boucherie Fictive" })).id;
+    const piece = (kind: "invoice" | "credit_note", numero: string, prix: string) =>
+      createInvoice(A.ctx, {
+        establishmentId: est,
+        supplierId: id,
+        kind,
+        invoiceNumber: numero,
+        invoiceDate: "2026-10-06",
+        lines: [
+          { label: "Bœuf", quantity: "1", unit: "kg", unitPriceHt: prix, vatRate: "5,5", category: "food" },
+        ] as never,
+      });
+    await piece("invoice", "B-1", "100");
+    await piece("credit_note", "B-2", "300");
+    await piece("invoice", "B-3", "500");
+    const b = (await poser("les factures de plus de 1 euro chez Boucherie Fictive en octobre")).blocs[0]!;
+    expect(lisible(b.texte)).toContain("2 factures");
+    const grosse = (await poser("ma plus petite facture chez Boucherie Fictive en octobre")).blocs[0]!;
+    expect(lisible(grosse.texte)).toContain("100,00 € HT");
+    const tout = (await poser("la liste des factures de la Boucherie Fictive en octobre")).blocs[0]!;
+    expect(lisible(tout.texte)).toBe("2 factures et 1 avoir chez Boucherie Fictive, pour 300,00 € HT, avoirs déduits.");
+    expect(tout.tableau!.lignes.map((x) => lisible(x[2]!)).sort()).toEqual(["100,00 €", "500,00 €", "−300,00 €"]);
+  });
+
+  it("le compte rendu cite le seuil de l'établissement (C19-111)", async () => {
+    await savePayrollParameters(A.ctx, {
+      establishmentId: est,
+      effectiveFrom: "2026-01-01",
+      employerChargePct: "40",
+      laborAlertPct: "27,5",
+    });
+    await createExpense(A.ctx, {
+      establishmentId: est,
+      category: "payroll",
+      label: "Salaires fictifs",
+      periodStart: "2026-11-01",
+      periodEnd: "2026-11-30",
+      amountHt: "1800",
+      vatRate: "0",
+      dataStatus: "real_unvalidated",
+    });
+    const r = await poser("compte rendu de novembre");
+    const points = r.blocs[0]!.points!.join(" ");
+    expect(points).toMatch(/Personnel : .* du CA HT \(votre seuil : 27,5 %\)/);
   });
 });

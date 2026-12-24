@@ -23,7 +23,7 @@ import {
 } from "@/lib/services/team/team";
 import { contractKindLabel, hcrPosition, HCR_POSITIONS } from "@/lib/team/hr";
 import { requireEstablishment } from "@/lib/services/core/scope";
-import { ZodError, type z } from "zod";
+import type { z } from "zod";
 import {
   EMPLOYEE_FIELDS,
   SUPPLIER_FIELDS,
@@ -41,7 +41,7 @@ import {
 
 type SupplierInput = z.input<typeof supplierSchema>;
 import { writeAudit } from "@/lib/services/core/audit";
-import { DomainError } from "@/lib/errors";
+import { DomainError, raisonLisible } from "@/lib/errors";
 
 export class AutofillError extends DomainError {}
 export type CourseCode = (typeof COURSES)[number]["code"];
@@ -257,10 +257,7 @@ export async function createSuppliersFromPennylane(ctx: AccessContext, keys: str
 export type ImportLine = { line: number; label: string; status: "new" | "duplicate" | "error"; message: string | null };
 export type ImportReport = { lines: ImportLine[]; created: number; dryRun: boolean; columns: Record<string, string> };
 
-const firstIssue = (e: unknown) => {
-  if (e instanceof ZodError) return e.issues[0]?.message ?? "Ligne invalide";
-  return e instanceof Error ? e.message : "Ligne invalide";
-};
+const firstIssue = (e: unknown) => raisonLisible(e, "Ligne invalide");
 
 /**
  * Salariés depuis un fichier (export du logiciel de paie, tableur). Aperçu (dryRun) puis création, tout ou rien.

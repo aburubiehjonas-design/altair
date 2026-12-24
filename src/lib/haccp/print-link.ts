@@ -11,6 +11,8 @@
  */
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 
+/** Étiquettes au plus dans une impression. */
+export const PRINT_MAX_LABELS = 100;
 export const PRINT_LINK_TTL_MS = 10 * 60_000;
 
 const FALLBACK = Symbol.for("altair.print-link.secret");
@@ -40,7 +42,7 @@ export function createPrintToken(
 ): string {
   const payload: PrintLinkPayload = {
     org: p.org,
-    ids: p.ids.slice(0, 100),
+    ids: p.ids.slice(0, PRINT_MAX_LABELS),
     exp: now.getTime() + PRINT_LINK_TTL_MS,
     copies: p.copies ?? null,
   };
@@ -54,7 +56,8 @@ export function readPrintToken(
   now: Date = new Date(),
   env?: Record<string, string | undefined>,
 ): PrintLinkPayload | null {
-  const m = /^([A-Za-z0-9_-]{10,4000})\.([A-Za-z0-9_-]{43})$/.exec(token);
+  // C01-103 : 100 étiquettes font environ 5 300 caractères ; à 4 000, le lien était refusé dès la 75e.
+  const m = /^([A-Za-z0-9_-]{10,6000})\.([A-Za-z0-9_-]{43})$/.exec(token);
   if (!m) return null;
   const want = Buffer.from(sign(m[1]!, env)),
     got = Buffer.from(m[2]!);

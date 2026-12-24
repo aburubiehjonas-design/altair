@@ -6,6 +6,8 @@ import { useRouter } from "next/navigation";
 import { useActionState, useEffect, useState } from "react";
 import { hideUrlToken, useUrlToken } from "@/lib/react/use-url-token";
 import { acceptInviteAction, inviteInfoAction, type WelcomeState } from "./actions";
+import { useKeptSubmit } from "@/components/ui/kept-submit";
+import { PasswordInput, verifierConfirmation } from "@/components/ui/password-input";
 import { Button, Input, Label, buttonClass } from "@/components/ui/primitives";
 
 type LinkStatus = Awaited<ReturnType<typeof inviteInfoAction>>;
@@ -57,6 +59,7 @@ export function WelcomeForm() {
   const [state, action, pending] = useActionState<WelcomeState, FormData>(sansCoupureErreur(acceptInviteAction), {
     error: null,
   });
+  const submit = useKeptSubmit(state, action);
   if (urlToken === null) return <DeadLink status="missing" />;
   if (loaded === undefined && coupure)
     return <CoupureLien onRetry={() => (setCoupure(false), setEssai((n) => n + 1))} />;
@@ -69,7 +72,7 @@ export function WelcomeForm() {
   if (loaded.status !== "ok") return <DeadLink status={loaded.status} />;
   const info = loaded.info;
   return (
-    <form action={action} className="space-y-4">
+    <form action={action} onSubmit={submit} onInput={verifierConfirmation} className="space-y-4">
       <input type="hidden" name="token" value={token} />
       <p className="text-sm">
         Bonjour <strong>{info.name}</strong>, choisissez votre mot de passe pour accéder à l&apos;espace de{" "}
@@ -83,13 +86,13 @@ export function WelcomeForm() {
         <Label htmlFor="password" required>
           Mot de passe (12 caractères minimum)
         </Label>
-        <Input id="password" name="password" type="password" required minLength={12} autoComplete="new-password" />
+        <PasswordInput id="password" name="password" required minLength={12} autoComplete="new-password" />
       </div>
       <div>
         <Label htmlFor="confirm" required>
           Confirmer le mot de passe
         </Label>
-        <Input id="confirm" name="confirm" type="password" required autoComplete="new-password" />
+        <PasswordInput id="confirm" name="confirm" required autoComplete="new-password" />
       </div>
       {state.error && (
         <p

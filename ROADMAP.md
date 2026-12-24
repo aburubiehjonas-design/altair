@@ -1,5 +1,7 @@
 # Feuille de route
 
+**24/12/2026 (v0.1161.1)** : HACCP, audit 360°, tour 12 : traces sur la petite étiquette, lots de rappel lisibles en entier, réimpression directe de 100 étiquettes.
+
 **24/12/2026 (v0.1145)** : appli Pointeuse, tour 10 : l'émargement nomme les refus et garde la saisie.
 
 **24/12/2026 (v0.1138)** : HACCP, audit 360°, tour 11 : allergènes « à vérifier » et jamais coupés sur les étiquettes, nettoyage du soir demandé au bon moment, tournées après minuit dans l'ordre.
@@ -27,6 +29,11 @@
 **24/12/2026 (v0.1134)** : Sécurité (audit 360°, chantier 13, tour 10) : assistance ALTAIR mieux encadrée, liens personnels effacés des e-mails envoyés.
 
 **24/12/2026 (v0.1134)** : Sécurité (audit 360°, chantier 13, tour 9) : conversion de documents, déconnexion, formulaires et recherche publique de date renforcés.
+**24/12/2026 (v0.1159)** : Sécurité (audit 360°, chantier 13, tour 11) : motif de départ réservé à ceux qui gèrent les dossiers, messages d'erreur sans texte technique, changement de clé de chiffrement complet.
+
+**24/12/2026 (v0.1152)** : Sécurité (audit 360°, chantier 13, tour 10) : assistance ALTAIR mieux encadrée, liens personnels effacés des e-mails envoyés.
+
+**24/12/2026 (v0.1130)** : Sécurité (audit 360°, chantier 13, tour 9) : conversion de documents, déconnexion, formulaires et recherche publique de date renforcés.
 
 **24/12/2026 (v0.1091)** : HACCP, audit 360°, tour 9 : relevés, huiles et refroidissement saisis sans réseau jamais perdus.
 **24/12/2026 (v0.1095)** : Aide, audit 360°, lot 9 : 48 explications réécrites simplement, phrase d'introduction lisible en entier au téléphone.
@@ -112,6 +119,7 @@
 **24/12/2026 (v0.1067)** : site public (audit 360°, chantier 09, tour 7) : plan de maîtrise sanitaire, visite blanche, registre de sécurité, pannes et DUERP présentés, page introuvable avec le menu ; tour 8 : quatorze fonctions de plus et trois conseils pratiques ; tour 9 : mot de passe gardé quand le réseau coupe, contrastes renforcés de Windows.
 **24/12/2026 (v0.1093)** : site public (audit 360°, chantier 09, tour 10) : impression lisible (noir sur blanc, sans menu, réponses dépliées) et textes entiers quand on les agrandit à 200 %.
 **24/12/2026 (v0.1129)** : site public (audit 360°, chantier 09, tour 11) : page IA.LTAIR : dix-huit questions réellement posées dans l'application, les trois mentions de fiabilité et ce que l'outil ne fait pas.
+**24/12/2026 (v0.1158)** : site public (audit 360°, chantier 09, tour 12) : démonstration et inscription : l'action corrective d'un relevé hors plage est demandée, deux mots de passe différents sont signalés avant l'envoi, l'erreur d'un SIRET corrigé disparaît.
 **23/12/2026 (v0.930)** : appli Planning (Mon espace) : s'ouvre sans réseau sur le planning gardé, tient en très grand texte.
 **23/12/2026 (v0.924)** : AltairPDF : images, formulaires, notes, annuler et rétablir, PDF vers Excel, lecture d'un PDF ; une ligne corrigée quitte vraiment le fichier.
 **23/12/2026 (v0.920)** : Administration ALTAIR : page Coûts (serveur, domaine, applications, IA), consommation par restaurant, incidents du site gardés un an et signalés dans la cloche.

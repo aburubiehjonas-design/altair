@@ -75,6 +75,7 @@ import {
   mailLimitReached,
   teamMailConfig,
   type MailConfig,
+  ADDRESS_REFUSED,
 } from "@/lib/services/core/mail";
 import { DomainError } from "@/lib/errors";
 
@@ -384,11 +385,7 @@ export async function dispatchNotification(
           status: id ? "en_attente" : "echec",
           emailOutboxId: id,
           payload: onceADay ? { body: "", href, kind } : null,
-          error: id
-            ? null
-            : z.string().email().safeParse(p.email.trim()).success
-              ? "Limite d'envoi d'e-mails atteinte pour les alertes."
-              : "Adresse e-mail incomplète ou mal écrite (ex. nom@exemple.fr).",
+          error: id ? null : validEmail(p.email) ? "Limite d'envoi d'e-mails atteinte pour les alertes." : BAD_ADDRESS,
         });
         if (id) res.email++;
       }
@@ -533,6 +530,8 @@ export async function pushKeys(dbx: DB | Tx = defaultDb): Promise<PushKeys | nul
 }
 
 export const PUSH_RETRY_MIN = [1, 5, 30] as const;
+const BAD_ADDRESS = "Adresse e-mail incomplète ou mal écrite (ex. nom@exemple.fr).";
+const validEmail = (email: string) => z.string().email().safeParse(email.trim()).success;
 const PUSH_MAX_ATTEMPTS = PUSH_RETRY_MIN.length + 1;
 /** Une notification push non partie après 24 h n'a plus d'intérêt (durée de vie donnée au service de notification). */
 const PUSH_EXPIRY_MS = 24 * 3600_000;
@@ -641,7 +640,15 @@ async function deliverOnePush(
   if (out.gone || attempts >= PUSH_MAX_ATTEMPTS) {
     await dbx
       .update(D)
-      .set({ status: "echec", attempts, error: out.error, payload: null, nextAttemptAt: null })
+      .set({
+        status: "echec",
+        attempts,
+        error: out.error,
+        payload: null,
+        nextAttemptAt: null,
+        // L'appareil est retiré : son nom reste ici, pour que les réglages disent lequel ne reçoit plus rien.
+        ...(out.gone ? { target: s.label } : {}),
+      })
       .where(eq(D.id, d.id));
     if (out.gone) await dbx.delete(S).where(eq(S.id, s.id));
     return "echec";
@@ -893,13 +900,19 @@ export async function purgeOldNotifications(now = new Date(), dbx: DB = defaultD
 
 /* ──────────────── Préférences (chaque personne pour elle-même) ──────────────── */
 
+/** Un appareil retiré est signalé deux semaines dans les réglages de la personne. */
+const LOST_DEVICE_DAYS = 14;
+
 export async function getPreferences(ctx: AccessContext, dbx: DB = defaultDb) {
-  const [prefs, [me], subs, cfg, mailLimit, [mailFailure]] = await Promise.all([
+  const [prefs, [me], subs, cfg, mailLimit, [lastMail], gone] = await Promise.all([
     dbx
       .select()
       .from(P)
       .where(and(eq(P.organizationId, ctx.organizationId), eq(P.userId, ctx.userId))),
-    dbx.select({ phone: schema.users.notificationPhone }).from(schema.users).where(eq(schema.users.id, ctx.userId)),
+    dbx
+      .select({ phone: schema.users.notificationPhone, email: schema.users.email })
+      .from(schema.users)
+      .where(eq(schema.users.id, ctx.userId)),
     dbx
       .select({
         id: S.id,
@@ -915,29 +928,51 @@ export async function getPreferences(ctx: AccessContext, dbx: DB = defaultDb) {
     // alors que les e-mails partaient par la boîte ALTAIR.
     teamMailConfig(ctx.organizationId, dbx),
     mailLimitReached(ctx.organizationId, dbx),
-    // Dernier e-mail de notification définitivement refusé depuis 7 jours, pour cette personne.
+    // Dernier e-mail de notification parti ou refusé depuis 7 jours, pour cette personne : un refus suivi d'un envoi réussi
+    // ne se montre plus. Une adresse mal écrite n'entre jamais dans la file : la ligne d'envoi le dit seule.
     dbx
-      .select({ title: D.title, at: D.createdAt })
+      .select({
+        title: D.title,
+        at: D.createdAt,
+        to: schema.emailOutbox.toEmail,
+        failed: sql<boolean>`${schema.emailOutbox.status} IS DISTINCT FROM 'envoye'`,
+        reason: sql<string | null>`coalesce(${schema.emailOutbox.lastError}, ${D.error})`,
+      })
       .from(D)
-      .innerJoin(schema.emailOutbox, eq(schema.emailOutbox.id, D.emailOutboxId))
+      .leftJoin(schema.emailOutbox, eq(schema.emailOutbox.id, D.emailOutboxId))
       .where(
         and(
           eq(D.organizationId, ctx.organizationId),
           eq(D.userId, ctx.userId),
           eq(D.channel, "email"),
-          eq(schema.emailOutbox.status, "echec"),
+          or(inArray(schema.emailOutbox.status, ["echec", "envoye"]), eq(D.error, BAD_ADDRESS)),
           gte(D.createdAt, new Date(Date.now() - 7 * 86_400_000)),
         ),
       )
       .orderBy(desc(D.createdAt))
       .limit(1),
+    // Appareils retirés parce qu'ils ne répondent plus (application désinstallée, notifications coupées).
+    dbx
+      .selectDistinctOn([D.target], { label: D.target, at: D.createdAt })
+      .from(D)
+      .where(
+        and(
+          eq(D.organizationId, ctx.organizationId),
+          eq(D.userId, ctx.userId),
+          eq(D.channel, "push"),
+          eq(D.status, "echec"),
+          isNotNull(D.target),
+          gte(D.createdAt, new Date(Date.now() - LOST_DEVICE_DAYS * 86_400_000)),
+        ),
+      )
+      .orderBy(D.target, desc(D.createdAt)),
   ]);
   const sms = activeSmsProvider();
   // Lot 3 de l'audit Achats (A-19) : pour chaque appareil, le dernier refus d'envoi plus récent que le dernier envoi réussi
   // (jeton périmé, clé absente…), pour voir d'un coup d'œil si le téléphone reçoit vraiment.
   const errors = subs.length
     ? await dbx
-        .select({ sub: D.pushSubscriptionId, error: D.error, at: D.createdAt })
+        .selectDistinctOn([D.pushSubscriptionId], { sub: D.pushSubscriptionId, error: D.error, at: D.createdAt })
         .from(D)
         .where(
           and(
@@ -952,9 +987,17 @@ export async function getPreferences(ctx: AccessContext, dbx: DB = defaultDb) {
             ne(D.status, "desactive"),
           ),
         )
-        .orderBy(desc(D.createdAt))
-        .limit(50)
+        .orderBy(D.pushSubscriptionId, desc(D.createdAt))
     : [];
+  // Refus d'une adresse changée depuis : réglé.
+  const badAddress = lastMail?.reason === ADDRESS_REFUSED || lastMail?.reason === BAD_ADDRESS;
+  const sameAddress = lastMail?.to
+    ? lastMail.to.trim().toLowerCase() === me?.email.trim().toLowerCase()
+    : !validEmail(me?.email ?? "");
+  const mailFailure =
+    lastMail?.failed && (!badAddress || sameAddress)
+      ? { title: lastMail.title, at: lastMail.at, address: badAddress ? (me?.email ?? null) : null }
+      : null;
   const ready = nativePushReady();
   const deviceIssue = (d: (typeof subs)[number]): string | null => {
     const target = isNativeEndpoint(d.endpoint) ? parseNativeEndpoint(d.endpoint) : null;
@@ -992,7 +1035,11 @@ export async function getPreferences(ctx: AccessContext, dbx: DB = defaultDb) {
     })),
     mailActive: !!cfg,
     mailLimit,
-    mailFailure: mailFailure ?? null,
+    mailFailure,
+    // Réactivé depuis (même nom, inscrit après) : plus rien à signaler.
+    lostDevices: gone
+      .filter((g) => !subs.some((d) => d.label === g.label && d.createdAt > g.at))
+      .map((g) => ({ label: g.label!, at: g.at })),
     quietNight: prefs.find((p) => p.category === NIGHT_PREF && p.channel === "push")?.enabled ?? true,
     pushAvailable: encryptionAvailable(),
     sms: { provider: sms.label, real: sms.real },

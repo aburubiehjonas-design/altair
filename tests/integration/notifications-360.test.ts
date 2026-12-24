@@ -23,6 +23,7 @@ import {
   nothingToRead,
   unreadNotificationCount,
 } from "@/lib/services/core/feedback";
+import * as push from "@/lib/notify/push";
 import { sentPushLog } from "@/lib/notify/push";
 import type { AccessContext } from "@/lib/auth/permissions";
 import { makeTenant, resetTestDatabase } from "./helpers";
@@ -390,5 +391,107 @@ describe("lecture, pages et suppression", () => {
       .where(and(eq(N.userId, staff.userId), eq(N.title, "Note 1")));
     expect(await purgeOldNotifications()).toBe(1);
     expect((await listNotifications(staff)).total).toBe(1);
+  });
+});
+
+describe("envoi qui échoue : la personne sait quoi faire (tour 15)", () => {
+  const mail = async (o: { status: string; to: string; lastError?: string; title: string; at: string }) => {
+    const [m] = await db
+      .insert(schema.emailOutbox)
+      .values({
+        organizationId: A.org.id,
+        kind: "annonce",
+        toEmail: o.to,
+        subject: o.title,
+        text: "x",
+        status: o.status,
+        lastError: o.lastError ?? null,
+      })
+      .returning({ id: schema.emailOutbox.id });
+    await db.insert(D).values({
+      organizationId: A.org.id,
+      userId: staff.userId,
+      category: "hygiene",
+      channel: "email",
+      status: "en_attente",
+      title: o.title,
+      emailOutboxId: m!.id,
+      createdAt: new Date(o.at),
+    });
+  };
+  const ago = (h: number) => new Date(Date.now() - h * 3_600_000).toISOString();
+  const failure = async () => (await getPreferences(staff)).mailFailure;
+
+  it("un appareil qui ne répond plus est nommé dans les réglages, jusqu'à sa réactivation", async () => {
+    await savePushSubscription(staff, web("mort"));
+    const spy = vi.spyOn(push, "sendPush").mockResolvedValue({ ok: false, gone: true, error: "Appareil désinscrit." });
+    await alert("Frigo trop chaud");
+    expect(await deliverPendingPush()).toEqual({ sent: 0, failed: 1 });
+    spy.mockRestore();
+    const p = await getPreferences(staff);
+    expect(p.devices).toEqual([]);
+    expect(p.lostDevices.map((d) => d.label)).toEqual(["Chrome sur Windows"]);
+    // Jamais montré à quelqu'un d'autre.
+    expect((await getPreferences(A.ctx)).lostDevices).toEqual([]);
+    await savePushSubscription(staff, web("neuf"));
+    expect((await getPreferences(staff)).lostDevices).toEqual([]);
+  });
+  it("un appareil retiré par la personne n'est pas signalé", async () => {
+    const id = await savePushSubscription(staff, web("retire"));
+    await removePushSubscription(staff, id);
+    expect((await getPreferences(staff)).lostDevices).toEqual([]);
+  });
+  it("beaucoup de refus sur un appareil ne cachent pas ceux d'un autre", async () => {
+    const a = await savePushSubscription(staff, web("a"));
+    const b = await savePushSubscription(staff, web("b"));
+    const row = (sub: string, h: number) => ({
+      organizationId: A.org.id,
+      userId: staff.userId,
+      category: "hygiene",
+      channel: "push",
+      status: "echec",
+      title: "t",
+      pushSubscriptionId: sub,
+      error: "Service de notification : erreur 500",
+      createdAt: new Date(ago(h)),
+    });
+    await db.insert(D).values([row(b, 9), ...Array.from({ length: 60 }, () => row(a, 1))]);
+    const issues = (await getPreferences(staff)).devices.map((d) => d.issue);
+    expect(issues).toHaveLength(2);
+    expect(issues.every((i) => i?.includes("erreur 500"))).toBe(true);
+  });
+  it("adresse refusée : montrée avec l'adresse, plus rien une fois corrigée ou après un envoi réussi", async () => {
+    const lastError = "Adresse du destinataire refusée par Gmail.";
+    await mail({ status: "echec", to: "sam.360@test.local", lastError, title: "Refusé", at: ago(5) });
+    expect(await failure()).toMatchObject({ title: "Refusé", address: "sam.360@test.local" });
+    await mail({ status: "envoye", to: "sam.360@test.local", title: "Reçu", at: ago(4) });
+    expect(await failure()).toBeNull();
+    await mail({ status: "echec", to: "ancienne@test.local", lastError, title: "Ancienne", at: ago(3) });
+    expect(await failure()).toBeNull();
+  });
+  it("autre cause que l'adresse : dite sans accuser l'adresse", async () => {
+    await mail({
+      status: "echec",
+      to: "sam.360@test.local",
+      lastError: "Impossible de joindre",
+      title: "P",
+      at: ago(1),
+    });
+    expect(await failure()).toMatchObject({ title: "P", address: null });
+  });
+  it("adresse mal écrite, jamais mise en file : montrée aussi", async () => {
+    await db.update(schema.users).set({ email: "sam.360@test" }).where(eq(schema.users.id, staff.userId));
+    await db.insert(D).values({
+      organizationId: A.org.id,
+      userId: staff.userId,
+      category: "hygiene",
+      channel: "email",
+      status: "echec",
+      title: "Mal écrite",
+      error: "Adresse e-mail incomplète ou mal écrite (ex. nom@exemple.fr).",
+    });
+    expect(await failure()).toMatchObject({ title: "Mal écrite", address: "sam.360@test" });
+    await db.update(schema.users).set({ email: "sam.360@test.local" }).where(eq(schema.users.id, staff.userId));
+    expect(await failure()).toBeNull();
   });
 });

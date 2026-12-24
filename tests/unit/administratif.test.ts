@@ -150,6 +150,12 @@ describe("état d'une pièce", () => {
     expect(v([doc({ issuedOn: "2026-08-01" })], 92).state).toBe("verifier");
     expect(v([doc({ issuedOn: "2026-12-01" })], 92).state).toBe("pret");
   });
+  it("plusieurs fichiers : la date la plus proche s'affiche, échéance ou préavis (C05-041)", () => {
+    const soon = doc({ id: "a", title: "Assurance", expiresOn: "2026-12-25" });
+    const later = doc({ id: "b", title: "Contrat", expiresOn: "2027-06-30", noticeOn: "2027-01-12" });
+    expect(documentVerdict({}, [later, soon], T)).toMatchObject({ detail: "Expire le 25/12/2026", days: 3 });
+    expect(documentVerdict({}, [later], T).detail).toContain("12/01/2027");
+  });
   it("équipe : sans salarié, sans objet", () => {
     expect(teamVerdict([], ["dpae"]).state).toBe("na");
   });
