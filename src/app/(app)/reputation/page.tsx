@@ -16,6 +16,8 @@ import { oldReviewsState, publicationsFor } from "@/lib/services/marketing/revie
 import { todayParis } from "@/lib/web/scope";
 import { Pager } from "@/components/ui/pager";
 import { Badge, Card, CardTitle, EmptyState, PageHeader } from "@/components/ui/primitives";
+import { GoogleReadingAlert } from "@/components/google/reading-alert";
+import { googleReadingProblems } from "@/lib/services/marketing/google-fiche";
 import { loadScope } from "../scope-data";
 import { splitTranslation } from "@/lib/google/moderation";
 import { GoogleReplyBadge, frDay } from "./ui";
@@ -58,7 +60,7 @@ export default async function ReputationPage({
   const showAll = sp.p === "tout";
   // Plafond : un numéro de page géant (« ?p=99999999999999999999 ») dépassait la base (erreur 500, tour 8 Marketing).
   const askedPage = Math.min(1_000_000, Math.max(1, Number.parseInt(typeof sp.p === "string" ? sp.p : "1", 10) || 1));
-  const [{ rows, total, stats, themes, themeTrend, isDemo }, monthly, cmp] = await Promise.all([
+  const [{ rows, total, stats, themes, themeTrend, isDemo }, monthly, cmp, problems] = await Promise.all([
     listReviews(
       s.ctx,
       { selection: scope.selection, filter, theme, page: askedPage, perPage, all: showAll, statistics: !inApp },
@@ -68,6 +70,7 @@ export default async function ReputationPage({
     !inApp && scope.selection === "all" && scope.establishments.length > 1
       ? reputationComparison(s.ctx, { selection: scope.selection, preset: "12m" }, today)
       : Promise.resolve(null),
+    googleReadingProblems(s.ctx, scope.selection === "all" ? scope.establishments.map((e) => e.id) : [scope.selection]),
   ]);
   const pages = Math.max(1, Math.ceil(total / perPage));
   const page = Math.min(pages, askedPage);
@@ -105,6 +108,7 @@ export default async function ReputationPage({
           )
         }
       />
+      <GoogleReadingAlert problems={problems} />
       {!inApp && (
         <>
           <h2 className="sr-only">Chiffres clés</h2>
@@ -263,7 +267,11 @@ export default async function ReputationPage({
                   ? `${rows.length < total ? `${nombre(rows.length)} avis sur ${nombre(total)}` : `${nombre(total)} avis`}`
                   : `Avis ${nombre((page - 1) * perPage + 1)} à ${nombre((page - 1) * perPage + rows.length)} sur ${nombre(total)}`}
               </p>
-              <nav aria-label="Avis affichés" className="ml-auto flex items-center gap-1 text-xs" data-per-page>
+              <nav
+                aria-label="Avis affichés"
+                className="ml-auto flex flex-wrap items-center gap-1 text-xs"
+                data-per-page
+              >
                 <span className="mr-1 text-muted">Afficher</span>
                 {PER_PAGE_CHOICES.map((n) => (
                   <Link

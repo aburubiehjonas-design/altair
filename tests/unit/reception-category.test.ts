@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { guessReceptionCategory } from "@/lib/haccp/reception-category";
+import { guessReceptionCategory, receptionTemperatureDoubt } from "@/lib/haccp/reception-category";
 
 describe("catégorie de contrôle à réception devinée (v0.250)", () => {
   it("par le nom, puis par la famille ; surgelé l'emporte ; ambiant sinon", () => {
@@ -34,5 +34,32 @@ describe("catégorie de contrôle à réception devinée (v0.250)", () => {
   it("une conserve reste sans température même dans la famille « Marée », et la famille rattrape un nom inconnu", () => {
     expect(guessReceptionCategory("Thon en boîte", "Marée")).toBe("ambiant");
     expect(guessReceptionCategory("Arrivage du jour", "Marée")).toBe("poisson");
+  });
+
+  // Contre-audit CA01-03 et CA01-04.
+  it.each([
+    ["viande", ["Boudin noir", "Andouillette", "Knacks", "Pâté en croûte", "Mortadelle", "Terrine de campagne"]],
+    ["frais", ["Surimi", "Anguille fumée", "Escargots", "Cuisses de grenouille", "Tartare d'algues"]],
+    ["poisson", ["Couteaux vivants", "Anguille"]],
+    ["laitier", ["Saint-Nectaire", "Cantal", "Tartare ail et fines herbes"]],
+    ["ambiant", ["Éponge raie", "Couteau d'office", "Pâte à tartiner", "Tomates grappe", "Escargots en conserve"]],
+  ])("sans famille, %s : %j", (attendu, noms) => {
+    for (const n of noms) expect(guessReceptionCategory(n), n).toBe(attendu);
+  });
+  it("un aliment inconnu est signalé, jamais ce qui est connu sans froid", () => {
+    for (const n of ["Produit du chef", "Spécialité artisanale", "Echine confite"])
+      expect(receptionTemperatureDoubt(n, null, "food"), n).toBe(true);
+    for (const n of [
+      "Farine T55",
+      "Tomates grappe",
+      "Coca-Cola",
+      "Thon en boîte",
+      "Lait UHT",
+      "Saumon frais",
+      "Éponge raie",
+    ])
+      expect(receptionTemperatureDoubt(n), n).toBe(false);
+    expect(receptionTemperatureDoubt("Produit du chef", "Épicerie")).toBe(false);
+    expect(receptionTemperatureDoubt("Produit inconnu", null, "cleaning_maintenance")).toBe(false);
   });
 });

@@ -39,8 +39,11 @@ import { payables } from "@/lib/services/finance/payables";
 import { dueDocuments } from "@/lib/services/finance/business-docs";
 import { listReviews } from "@/lib/services/marketing/reputation";
 
-/** Au-delà, l'accueil ne parcourt pas tous les établissements un par un (les pages des modules restent complètes). */
-const MAX_ESTABLISHMENTS = 6;
+/**
+ * Au-delà, l'accueil ne parcourt pas tous les établissements un par un (équipe, HACCP, sécurité) et le dit. Commandes,
+ * avoirs, validations et factures à payer se lisent toujours pour tous, en une seule requête.
+ */
+export const MAX_ESTABLISHMENTS = 24;
 const MODULE_ORDER: readonly TodoModule[] = ["haccp", "rh", "achats", "finance", "administratif", "marketing"];
 
 export interface HomeTodo {
@@ -48,7 +51,7 @@ export interface HomeTodo {
   byModule: Record<TodoModule, number>;
   today: string;
   moment: DayMoment;
-  /** Établissements parcourus par l'accueil et total du compte (au-delà de 6, l'accueil le dit). */
+  /** Établissements parcourus par l'accueil et total du compte (au-delà de 24, l'accueil le dit). */
   sites: { read: number; total: number };
   /** Modules réellement lus pour cette personne, et ceux dont une lecture a échoué. */
   covered: TodoModule[];
@@ -67,9 +70,9 @@ export async function homeTodo(
   const today = todayParis(now);
   const allEsts = (await listEstablishments(ctx)).filter((r) => !only || only.includes(r.e.id));
   const ests = allEsts.slice(0, MAX_ESTABLISHMENTS).map((r) => ({ id: r.e.id, name: r.e.name }));
-  const multi = ests.length > 1;
+  const multi = allEsts.length > 1;
   const where = (name: string) => (multi ? name : null);
-  const ids = ests.map((e) => e.id);
+  const ids = allEsts.map((r) => r.e.id);
   const can = (p: Parameters<typeof hasPermission>[1]) => hasPermission(ctx, p);
   const jobs: Promise<TodoTask[]>[] = [];
   const covered = new Set<TodoModule>(),

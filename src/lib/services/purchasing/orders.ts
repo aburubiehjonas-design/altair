@@ -768,7 +768,7 @@ export const receptionSchema = z.object({
     .optional()
     .nullable()
     .transform((v) => v || null)
-    .refine((v) => v === null || /^\d{4}-\d{2}-\d{2}$/.test(v), "Date du reliquat invalide"),
+    .refine((v) => v === null || isCalendarDay(v), "Date du reliquat invalide"),
 });
 export type ReceptionInput = z.input<typeof receptionSchema>;
 

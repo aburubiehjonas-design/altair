@@ -3,7 +3,7 @@ import { ChevronLeft } from "lucide-react";
 import { requirePage } from "@/lib/auth/session";
 import { myEmployee } from "@/lib/services/team/employee-space";
 import { myTransport } from "@/lib/services/team/transport";
-import { PASS_KINDS, monthLast, monthName } from "@/lib/team/transport";
+import { DEFAULT_PASS_KIND, PASS_KINDS, monthLast, monthName } from "@/lib/team/transport";
 import { todayParis } from "@/lib/web/scope";
 import { ActionForm } from "@/components/ui/action-form";
 import { Input, Label, Select } from "@/components/ui/primitives";
@@ -56,7 +56,14 @@ export default async function MyTransport() {
       )}
       <section className={card} data-transport-upload>
         <h2 className="mb-2 text-body font-bold text-fg">Déposer un justificatif</h2>
-        <ActionForm action={submitMyPassAction} submit="Envoyer" uneFois reset className="space-y-3">
+        <ActionForm
+          action={submitMyPassAction}
+          hidden={{ defaultMonth: month }}
+          submit="Envoyer"
+          uneFois
+          reset
+          className="space-y-3"
+        >
           <div>
             <Label htmlFor="p-file" required>
               Photo ou PDF
@@ -67,7 +74,7 @@ export default async function MyTransport() {
             <Label htmlFor="p-kind" required>
               Abonnement
             </Label>
-            <Select id="p-kind" name="kind" defaultValue="navigo_mois">
+            <Select id="p-kind" name="kind" defaultValue={DEFAULT_PASS_KIND}>
               {PASS_KINDS.map((k) => (
                 <option key={k.code} value={k.code}>
                   {k.label}

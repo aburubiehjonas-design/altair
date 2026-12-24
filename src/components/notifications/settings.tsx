@@ -78,7 +78,7 @@ export async function NotificationSettings({
             <li
               key={c.code}
               data-pref-topic={c.code}
-              className={`grid gap-x-3 gap-y-1 px-4 py-3 @2xl:items-center ${channels.length === 4 ? "grid-cols-2" : "grid-cols-3"} ${cols}`}
+              className={`grid gap-x-3 gap-y-1 px-4 py-3 @2xl:items-center ${channels.length === 4 ? "grid-cols-2" : "grid-cols-3"} @max-[15rem]:grid-cols-1 ${cols}`}
             >
               <div className="col-span-full @2xl:col-span-1">
                 <p className="text-sm font-semibold text-fg">{c.label}</p>

@@ -5,7 +5,7 @@ import { SignaturePad } from "@/components/ui/signature-pad";
 import { signMyPeriodAction } from "./actions";
 
 const btn =
-  "inline-flex h-11 w-full items-center justify-center rounded-full bg-accent px-5 text-sm font-semibold text-white shadow-accent hover:bg-accent-strong disabled:opacity-50";
+  "inline-flex min-h-11 w-full py-1.5 items-center justify-center rounded-full bg-accent px-5 text-sm font-semibold text-white shadow-accent hover:bg-accent-strong disabled:opacity-50";
 
 /**
  * Signature d'une période (v0.272). Première fois : le salarié trace sa signature, gardée ensuite.

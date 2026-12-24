@@ -1,5 +1,6 @@
 "use client";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
+import { flushSync } from "react-dom";
 import { notifyStored, readStored, useStored, writeStored } from "@/lib/react/use-stored";
 import { submitRoundAction } from "./actions";
 import { HACCP_WAIT_MS, flushReadings } from "./offline-sync";
@@ -17,7 +18,7 @@ import {
 import { readRoundDraft, roundDraftFromForm, roundDraftKey, type RoundDraft } from "@/lib/haccp/round-draft";
 import { heureParis } from "@/lib/format/heure-paris";
 import { Alert } from "@/components/ui/primitives";
-import { TemperatureInput, signedTemperature } from "@/components/haccp/temperature-input";
+import { TemperatureInput, champSuivant, signedTemperature } from "@/components/haccp/temperature-input";
 import { pluriel } from "@/lib/format/pluriel";
 
 /** Sonde connectée active reliée à l'équipement (dernière mesure reçue, telle qu'envoyée). */
@@ -368,9 +369,16 @@ function Row({
   const out =
     mode === "manuel" && !Number.isNaN(t) && ((r.min !== null && t < num(r.min)) || (r.max !== null && t > num(r.max)));
   const done = r.todayCount >= r.expected;
+  // Relevés du jour déjà faits et conformes : la carte se replie, le reste à faire se voit d'un coup d'œil. Un relevé hors
+  // plage reste ouvert (à contrôler de nouveau), une saisie en cours aussi. Les champs repliés restent dans le formulaire.
+  const [redo, setRedo] = useState(false);
+  const folded = done && r.lastConform === true && mode === "manuel" && !redo && !value && !draft;
+  const card = useRef<HTMLLIElement>(null);
   return (
     <li
+      ref={card}
       hidden={hidden && !out}
+      data-round-fait={folded ? "" : undefined}
       className={`rounded-2xl border bg-surface p-4 shadow-xs ${out ? "border-danger" : "border-border"}`}
     >
       <input type="hidden" name="equipmentId" value={r.id} />
@@ -398,10 +406,23 @@ function Row({
           "Aucun relevé : donnée manquante"
         )}
       </p>
+      {folded && (
+        <button
+          type="button"
+          aria-label={`Refaire un relevé ${r.name}`}
+          onClick={() => {
+            flushSync(() => setRedo(true));
+            card.current?.querySelector<HTMLInputElement>("[data-temp-input]")?.focus();
+          }}
+          className="-mb-2.5 mt-0.5 inline-flex min-h-11 touch-manipulation items-center text-sm font-semibold text-accent hover:underline"
+        >
+          Refaire un relevé
+        </button>
+      )}
       <div
         role="radiogroup"
         aria-label={`Mode de relevé ${r.name}`}
-        className="mt-3 grid grid-cols-2 gap-1 rounded-xl bg-surface-2 p-1"
+        className={`mt-3 grid-cols-2 gap-1 rounded-xl bg-surface-2 p-1 ${folded ? "hidden" : "grid"}`}
       >
         {(
           [
@@ -462,7 +483,7 @@ function Row({
           )}
         </div>
       )}
-      <div className="mt-3 flex items-center gap-2" hidden={mode === "sonde"}>
+      <div className="mt-3 flex items-center gap-2" hidden={mode === "sonde" || folded}>
         <TemperatureInput
           neg={neg}
           digits={digits}
@@ -491,13 +512,16 @@ function Row({
             list="haccp-actions"
             required
             defaultValue={draft?.a}
+            enterKeyHint="next"
+            onKeyDown={champSuivant}
+            data-temp-suite
             aria-label={`Action corrective ${r.name}`}
             placeholder="Action corrective (obligatoire)"
             className="h-12 w-full rounded-xl border border-danger px-3 text-sm text-fg"
           />
         </div>
       )}
-      <details className="mt-2" open={draft?.c ? true : undefined}>
+      <details className="mt-2" hidden={folded} open={draft?.c ? true : undefined}>
         <summary className="inline-flex min-h-8 cursor-pointer items-center text-xs text-muted">
           Ajouter un commentaire
         </summary>
@@ -506,6 +530,8 @@ function Row({
           defaultValue={draft?.c}
           aria-label={`Commentaire ${r.name}`}
           maxLength={500}
+          enterKeyHint="next"
+          onKeyDown={champSuivant}
           className="mt-2 h-10 w-full rounded-btn border border-border px-3 text-sm text-fg"
         />
       </details>

@@ -26,6 +26,13 @@ describe("Finance lot 1 : règles pures des factures", () => {
       inv("f", { supplier: "EDF", number: "F-12", date: "2026-12-03" }),
     ]);
     expect(Object.fromEntries(d)).toEqual({ b: "a" });
+    // « - » n'est pas un numéro ; trois exemplaires renvoient tous au premier.
+    const e = findDuplicates([
+      inv("a", { number: "-" }),
+      inv("b", { number: "--" }),
+      ...["x", "y", "z"].map((id, i) => inv(id, { number: "F-9", date: `2026-12-0${i + 1}` })),
+    ]);
+    expect(Object.fromEntries(e)).toEqual({ y: "x", z: "x" });
   });
 
   it("frais de port injustifiés seulement si le franco en euros est atteint", () => {

@@ -107,4 +107,20 @@ describe("fiche Google modifiable (v0.304)", () => {
     expect(() => buildFichePatch(cur, { description: "x".repeat(751) })).toThrow(/750/);
     expect(buildFichePatch({ ...cur, hours: emptyWeek(), hasHours: false }, { hours: emptyWeek() })).toBeNull();
   });
+
+  it("ouverture de plus de 24 h d'affilée : une plage par jour, aucun jour perdu", () => {
+    const w = fromGoogleHours({
+      periods: [
+        { openDay: "SATURDAY", openTime: { hours: 8 }, closeDay: "MONDAY", closeTime: { hours: 20 } },
+        { openDay: "WEDNESDAY", openTime: { hours: 18 }, closeDay: "THURSDAY", closeTime: { hours: 2 } },
+        { openDay: "THURSDAY", openTime: { hours: 18 }, closeDay: "FRIDAY", closeTime: {} },
+      ],
+    });
+    expect(w.SATURDAY).toEqual([{ open: "08:00", close: "00:00" }]);
+    expect(w.SUNDAY).toEqual([{ open: "00:00", close: "00:00" }]);
+    expect(w.MONDAY).toEqual([{ open: "00:00", close: "20:00" }]);
+    expect(w.WEDNESDAY).toEqual([{ open: "18:00", close: "02:00" }]);
+    expect(w.THURSDAY).toEqual([{ open: "18:00", close: "00:00" }]);
+    expect(w.FRIDAY).toEqual([]);
+  });
 });

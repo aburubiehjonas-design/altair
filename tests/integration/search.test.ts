@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { eq } from "drizzle-orm";
 import { db, pool, schema } from "@/lib/db/pool";
 import { createCompany, createEstablishment } from "@/lib/services/account/structure";
 import * as customers from "@/lib/services/reservations/customers";
@@ -7,7 +8,7 @@ import { createEmployee } from "@/lib/services/team/team";
 import { createSupplier } from "@/lib/services/purchasing/purchases";
 import { createLead } from "@/lib/services/marketing/commercial";
 import { createDefaultServices, createReservation } from "@/lib/services/reservations/reservations";
-import { globalSearch, likePattern } from "@/lib/services/core/search";
+import { globalSearch, searchFamily, type SearchFamily, likePattern } from "@/lib/services/core/search";
 import { makeTenant, resetTestDatabase } from "./helpers";
 
 // Données fictives uniquement.
@@ -108,6 +109,65 @@ describe("recherche globale", () => {
     expect(await keys(A.ctx, "agrumes bar")).toEqual(["fiches"]);
     // Tous les mots sont exigés.
     expect(await keys(A.ctx, "sel agrumes")).toEqual([]);
+  });
+
+  it("plus de six résultats : six affichés, « Voir tous » les montre ; six exactement : rien à voir de plus", async () => {
+    const item = (name: string) => ({
+      organizationId: B.org.id,
+      name,
+      unit: "kg" as const,
+      category: "food" as const,
+    });
+    const tomates = async (family: SearchFamily | null = null) =>
+      (await globalSearch(B.ctx, "tomate", TODAY, db, family)).groups;
+    await db.insert(schema.purchaseItems).values([1, 2, 3, 4, 5, 6].map((n) => item(`Tomate ${n}`)));
+    expect(await tomates()).toMatchObject([{ key: "produits", items: { length: 6 }, more: false }]);
+    await db.insert(schema.purchaseItems).values(item("Tomate 7"));
+    expect(await tomates()).toMatchObject([{ key: "produits", items: { length: 6 }, more: true }]);
+    expect(await tomates("produits")).toMatchObject([{ key: "produits", items: { length: 7 }, more: false }]);
+    expect(await tomates("equipe")).toEqual([]);
+  });
+
+  it("« Voir tous » garde les droits et refuse une famille inventée", async () => {
+    expect((await globalSearch({ ...A.ctx, role: "purchasing" }, "marinier", TODAY, db, "equipe")).groups).toEqual([]);
+    expect(searchFamily("produits")).toBe("produits");
+    expect([searchFamily("salaires"), searchFamily(["produits"]), searchFamily(undefined)]).toEqual([null, null, null]);
+  });
+
+  it("documents : pas de résultat sans le droit d'ouvrir la page Documents", async () => {
+    await db.insert(schema.businessDocuments).values({
+      organizationId: A.org.id,
+      establishmentId: est,
+      category: "autre",
+      title: "Bail",
+      createdBy: A.ctx.userId,
+    });
+    expect(await keys(A.ctx, "bail")).toContain("documents");
+    expect(await keys({ ...A.ctx, role: "purchasing" }, "bail")).not.toContain("documents");
+  });
+
+  it("un bon de commande par numéro ou fournisseur, selon le droit et le périmètre", async () => {
+    const [sup] = await db.select().from(schema.suppliers).where(eq(schema.suppliers.organizationId, A.org.id));
+    await db.insert(schema.purchaseOrders).values({
+      organizationId: A.org.id,
+      establishmentId: est2,
+      supplierId: sup!.id,
+      number: "BC-2026-0042",
+      status: "sent",
+      expectedDate: "2026-12-03",
+      totalHt: "120.5",
+      createdBy: A.ctx.userId,
+    });
+    const found = async (ctx: typeof A.ctx, q: string) =>
+      (await globalSearch(ctx, q, TODAY)).groups.find((g) => g.key === "commandes")?.items ?? [];
+    expect((await found(A.ctx, "bc-2026-0042"))[0]).toMatchObject({
+      title: "Commande BC-2026-0042",
+      detail: expect.stringMatching(/^Marée Marinier · envoyée · livraison 03\/12\/2026 · 120,50\s€ HT$/),
+    });
+    expect(await found(A.ctx, "0042 marée")).toHaveLength(1);
+    expect(await found({ ...A.ctx, role: "manager", establishmentIds: [est] }, "0042")).toEqual([]);
+    expect(await found(B.ctx, "0042")).toEqual([]);
+    await db.delete(schema.purchaseOrders).where(eq(schema.purchaseOrders.organizationId, A.org.id));
   });
 
   it("un document trouvé par son contenu le dit, et passe après ceux trouvés par leur titre", async () => {

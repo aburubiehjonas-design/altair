@@ -6,6 +6,7 @@ import { serviceDayBetween, serviceDayIs, serviceDayOf, serviceTimeOf } from "@/
 import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
+import { refusedPointsText } from "@/lib/haccp/automation";
 import { assertPermission, hasPermission, type AccessContext } from "@/lib/auth/permissions";
 import { HaccpError } from "@/lib/haccp/errors";
 import {
@@ -1101,7 +1102,7 @@ export async function submitChecklist(
           refused.length === 1
             ? `${t.name} : « ${refused[0]!.label} » non conforme`
             : `${t.name} : ${refused.length} points non conformes`,
-        action: refused.map((a) => (refused.length > 1 ? `${a.label} : ${a.comment}` : a.comment)).join(" ; "),
+        action: refusedPointsText(refused),
         href: `/haccp/checklists/resultats/${row!.id}`,
         detectedAt: row!.doneAt,
       });

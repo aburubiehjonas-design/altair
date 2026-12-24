@@ -1,3 +1,4 @@
+import { PHONE_ROWS } from "@/components/ui/phone-cards";
 import Link from "next/link";
 import { RefreshCw, Upload } from "lucide-react";
 import type { AccessContext } from "@/lib/auth/permissions";
@@ -262,9 +263,7 @@ export async function CashView({
           {p.txs.length ? (
             <div className="overflow-x-auto">
               {/* Téléphone : une fiche par opération, montant visible sans glisser (audit du 23/12, tour 7). */}
-              <table
-                className={`${tableClass} md:min-w-[640px] max-md:block max-md:w-full max-md:[&_tbody]:block max-md:[&_tbody_tr]:block max-md:[&_tbody_tr]:py-2 max-md:[&_td]:flex max-md:[&_td]:max-w-none max-md:[&_td]:justify-between max-md:[&_td]:gap-3 max-md:[&_td]:py-0.5 max-md:[&_td[data-label]]:before:text-xs max-md:[&_td[data-label]]:before:text-muted max-md:[&_td[data-label]]:before:content-[attr(data-label)] max-md:[&_thead]:sr-only`}
-              >
+              <table className={`${tableClass} md:min-w-[640px] ${PHONE_ROWS}`}>
                 <thead>
                   <tr className="text-left text-xs text-muted">
                     <th className="py-1.5 pr-2 font-medium">Date</th>
