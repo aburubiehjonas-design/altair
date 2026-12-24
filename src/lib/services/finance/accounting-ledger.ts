@@ -152,7 +152,7 @@ export async function requestExport(
   // Toute la comptabilité d'un coup : réservé à qui voit les documents restreints (audit sécurité N-09).
   assertPermission(ctx, EXPORT_PERMISSION);
   const token = await tokenFor(ctx, establishmentId, dbx);
-  if (!token) throw new PennylaneError("Pennylane n'est pas connecté pour cet établissement.");
+  if (!token) throw new PennylaneError("Pennylane n'est pas connecté pour cet établissement.", null, "introuvable");
   const j = (await pennylaneWrite(
     token,
     "POST",

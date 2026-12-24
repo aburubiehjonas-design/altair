@@ -961,6 +961,7 @@ export async function requestAbsence(
       title: `Demande d'absence : ${me.firstName} ${me.lastName}`,
       body: what,
       href: "/equipe/demandes",
+      establishmentId: me.establishmentId,
       email: false,
     });
     const cfg = await activeMailConfig(ctx.organizationId, tx);

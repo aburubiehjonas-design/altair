@@ -598,14 +598,26 @@ export async function signatureView(loc: Locator, meta: Meta, dbx: DB = defaultD
     email: maskEmail(r.signerEmail),
     status: r.expiresAt < new Date() && r.status === "en_attente" ? "expire" : r.status,
     signedAt: r.signedAt,
+    copyClosed: linkClosed(loc, r),
     expiresAt: r.expiresAt,
     codeSent: !!r.codeHash && !!r.codeExpiresAt && r.codeExpiresAt > new Date(),
   };
 }
 
+/**
+ * L'exemplaire signé (salaire, adresse) s'ouvre par le lien reçu pendant 14 jours après la signature, puis seulement avec
+ * son compte (C13-024) : il a été envoyé en pièce jointe, et un vieil e-mail transféré ne donne plus le contrat.
+ */
+const linkClosed = (loc: Locator, r: Row, now = Date.now()) =>
+  "token" in loc && r.status === "signe" && now - (r.signedAt?.getTime() ?? 0) > LINK_DAYS * 86_400_000;
+
 /** Document à lire (ou exemplaire signé). */
 export async function signatureDocument(loc: Locator, meta: Meta, dbx: DB = defaultDb) {
   const r = await resolve(loc, dbx);
+  if (linkClosed(loc, r))
+    throw new SignatureError(
+      "Ce lien a expiré. Votre exemplaire signé vous a été envoyé par e-mail ; il est aussi dans Mon espace.",
+    );
   if (r.status === "signe" && r.signedPdf)
     return { bytes: new Uint8Array(openFileData(r.signedPdf)), fileName: r.fileName.replace(/\.pdf$/, "-signe.pdf") };
   assertOpen(r);
