@@ -1,4 +1,5 @@
 "use server";
+import { champsInchanges } from "@/lib/web/saisie-fusion";
 import { uneSeuleFois } from "@/lib/web/une-seule-fois";
 import { revalidatePath } from "next/cache";
 import { ZodError } from "zod";
@@ -62,11 +63,17 @@ export async function updateCompanyAction(_p: AdminState, f: FormData): Promise<
   const s = await requirePage("structure.manage");
   return run(
     () =>
-      updateCompany(s.ctx, String(f.get("companyId") ?? ""), {
-        ...companyFields(f),
-        // Une page ouverte avant ce champ ne l'envoie pas : l'information reste alors inchangée.
-        ...(f.has("holdingField") ? { isHolding: f.get("isHolding") === "on" } : {}),
-      }),
+      updateCompany(
+        s.ctx,
+        String(f.get("companyId") ?? ""),
+        {
+          ...companyFields(f),
+          // Une page ouverte avant ce champ ne l'envoie pas : l'information reste alors inchangée.
+          ...(f.has("holdingField") ? { isHolding: f.get("isHolding") === "on" } : {}),
+        },
+        undefined,
+        champsInchanges(f),
+      ),
     "Fiche de la société enregistrée.",
   );
 }
@@ -94,6 +101,12 @@ function establishmentFields(f: FormData) {
   };
 }
 
+/** La convention tient en deux champs (liste, puis numéro « autre ») : elle est inchangée si aucun des deux n'a bougé. */
+function establishmentUntouched(f: FormData): ReadonlySet<string> {
+  const same = champsInchanges(f);
+  return same.has("idccChoice") && same.has("idccOther") ? new Set([...same, "idcc"]) : same;
+}
+
 export async function createEstablishmentAction(_p: AdminState, f: FormData): Promise<AdminState> {
   f = asForm(f);
   const s = await requirePage("structure.manage");
@@ -116,7 +129,13 @@ export async function updateEstablishmentAction(_p: AdminState, f: FormData): Pr
     async () =>
       siretTwin(
         s.ctx,
-        await updateEstablishment(s.ctx, String(f.get("establishmentId") ?? ""), establishmentFields(f)),
+        await updateEstablishment(
+          s.ctx,
+          String(f.get("establishmentId") ?? ""),
+          establishmentFields(f),
+          undefined,
+          establishmentUntouched(f),
+        ),
       ),
     (twin) => `Fiche de l'établissement enregistrée.${siretNote(twin)}`,
   );
