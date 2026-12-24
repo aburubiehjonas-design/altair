@@ -8,14 +8,18 @@ import {
   SITES_MAX,
   avecNomsProches,
   blocChiffres,
+  estAlcool,
   lienPeriode,
   periodeDe,
   references,
   type Demande,
 } from "@/lib/services/steering/ialtair-commun";
+import { CHANNEL_LABELS } from "@/lib/finance/sales-detail";
+import { salesSide } from "@/lib/finance/my-money";
+import { addDaysIso, monthOf, weekOf } from "@/lib/reports/period";
 import { pluriel } from "@/lib/format/pluriel";
-import { correspond, demandeProduitParJour } from "@/lib/ialtair/precision";
-import { nomJour, rangJour, type PeriodeLue } from "@/lib/ialtair/periode";
+import { canalDemande, correspond, demandeProduitParJour, serviceDemande } from "@/lib/ialtair/precision";
+import { lirePeriode, nomJour, rangJour, type PeriodeLue } from "@/lib/ialtair/periode";
 import { chiffre, evolution, minuscule, valeur, type Bloc } from "@/lib/ialtair/reponse";
 import { remplacer } from "@/lib/ialtair/noms";
 import { normaliser } from "@/lib/ialtair/texte";
@@ -88,6 +92,161 @@ async function repartiesParJour(d: Demande, p: PeriodeLue, mot: string) {
       ...(jours.length > 62 ? { reste: `${jours.length - 62} autres jours.` } : {}),
     },
   };
+}
+
+/** « CA hors boissons », « les ventes sans la terrasse » : le total moins cette part, si la caisse la donne. */
+export async function ventesHors(d: Demande, mot: string): Promise<Bloc> {
+  const p = periodeDe(d, "ca");
+  const service = serviceDemande(mot);
+  const articles = await salesGrouped(d.ctx, d.ids, p.period, "article");
+  const total = somme(articles, "amountHt");
+  const est: (x: Ligne) => boolean = /^boissons?$/.test(mot)
+    ? (x) => salesSide(x.groupe) === "drinks"
+    : /^alcools?$/.test(mot)
+      ? (x) => estAlcool(x.groupe)
+      : /^(?:nourriture|cuisine)$/.test(mot)
+        ? (x) => salesSide(x.groupe) === "food"
+        : (x) => correspond(x.nom, mot) || correspond(x.groupe, mot);
+  let sansEndroit = false;
+  let retirees = service ? [] : articles.filter(est);
+  if (!retirees.length && !service) {
+    // La caisse dit « livraison », sans la plateforme : « hors Uber Eats » ne peut pas retirer toutes les livraisons.
+    const canal = /uber|deliveroo/.test(mot) ? null : canalDemande(mot);
+    const endroits = (await salesGrouped(d.ctx, d.ids, p.period, "endroit")).map((x) => ({
+      ...x,
+      groupe: x.groupe && (CHANNEL_LABELS[x.groupe] ?? x.groupe),
+    }));
+    retirees = endroits.filter((x) => (canal ? canal.libelle.test(normaliser(x.groupe ?? "")) : est(x)));
+    sansEndroit = endroits.some((x) => (canal ? !x.groupe : !x.nom));
+  }
+  if (!retirees.length)
+    return {
+      ...introuvable(d, p, mot, articles.length ? total : null),
+      titre: `Ventes hors ${mot}`,
+      ...(articles.length
+        ? {
+            texte: service
+              ? `Je ne sais pas retirer un service du total : toutes les ventes n'ont pas leur heure. Demandez « CA du ${service === "midi" ? "soir" : "midi"} ».`
+              : `Je ne peux pas retirer « ${mot} » : aucune vente de la période ne porte ce nom.`,
+          }
+        : {}),
+    };
+  const retire = somme(retirees, "amountHt");
+  const ca = chiffre({
+    key: "ialtair.ventes_hors",
+    label: `CA HT hors « ${mot} »`,
+    value: total.sub(retire).toFixed(),
+    unit: "EUR",
+    formula: `Somme des ventes HT moins celles de « ${mot} »`,
+    sources: SOURCES,
+    period: p.period,
+    isDemo: d.isDemo,
+    reliability: "high",
+  });
+  const noms = [...new Set(retirees.map((x) => x.groupe ?? x.nom ?? "Sans nom"))];
+  return blocChiffres("ca", d, p, {
+    titre: `Ventes hors ${mot}`,
+    texte: `${valeur(ca)} HT hors « ${mot} », soit ${formatEUR(somme(articles, "amountTtc").sub(somme(retirees, "amountTtc")))} TTC.`,
+    points: [`Retiré : ${formatEUR(retire)} HT, sur ${formatEUR(total)} HT au total.`],
+    chiffres: [{ figure: ca }],
+    certitude: sansEndroit ? "partielle" : "sure",
+    aSavoir: [
+      ...(p.parDefaut ? [`Pas de période dans votre question : j'ai pris ${p.dit}.`] : []),
+      ...(sansEndroit
+        ? ["Des ventes n'ont pas cette information dans votre caisse : elles restent dans le total."]
+        : []),
+      `Retiré d'après votre caisse : ${noms.slice(0, 6).join(", ")}${noms.length > 6 ? "…" : ""}.`,
+    ],
+    liens: [lienPeriode(d, "/ventes/analyse", "Analyser les ventes", p)],
+  });
+}
+
+/** « Combien de burgers par semaine ? » : la quantité vendue, semaine par semaine ou mois par mois, et sa moyenne. */
+export async function rythmeDeVente(d: Demande, mot: string, par: "semaine" | "mois"): Promise<Bloc> {
+  const lue = periodeDe(d, "ca");
+  const bornes = (j: string) => (par === "semaine" ? weekOf(j) : monthOf(j));
+  const entiere = (q: PeriodeLue, j: string) => bornes(j).from >= q.period.from && bornes(j).to <= q.period.to;
+  // Il faut au moins une semaine ou un mois entier.
+  const habituelle = {
+    ...lirePeriode(par === "semaine" ? "8 dernieres semaines" : "6 derniers mois", d.today)!,
+    parDefaut: true,
+  };
+  const p = d.periode && addDaysIso(lue.period.from, par === "semaine" ? 13 : 45) <= lue.period.to ? lue : habituelle;
+  const toutes = await salesGroupedByDay(d.ctx, d.ids, p.period);
+  const siennes = toutes.filter((x) => correspond(x.nom, mot) || correspond(x.groupe, mot));
+  if (!siennes.length) {
+    const b = introuvable(d, p, mot, toutes.length ? Money.sum(toutes.map((x) => Money.of(x.amountHt))) : null);
+    return {
+      ...b,
+      points: [],
+      aSavoir: [
+        "Je compte ce qui est vendu, pas ce que la cuisine consomme. Pour un produit acheté : « Combien j'ai acheté de beurre ce mois-ci ? ».",
+      ],
+    };
+  }
+  const morceaux = [
+    ...new Set(
+      toutes
+        .map((x) => x.jour)
+        .filter((j) => entiere(p, j))
+        .map((j) => bornes(j).from),
+    ),
+  ]
+    .sort()
+    .map((from) => {
+      const xs = siennes.filter((x) => bornes(x.jour).from === from);
+      return {
+        from,
+        n: xs.every((x) => x.quantity !== null)
+          ? xs.reduce((s, x) => s.plus(toDecimal(x.quantity!)), toDecimal("0"))
+          : null,
+        ht: Money.sum(xs.map((x) => Money.of(x.amountHt))),
+      };
+    });
+  const connus = morceaux.length > 0 && morceaux.every((x) => x.n);
+  const moyenne = connus
+    ? morceaux
+        .reduce((s, x) => s.plus(x.n!), toDecimal("0"))
+        .div(morceaux.length)
+        .toDecimalPlaces(0)
+        .toString()
+    : null;
+  const fr = (j: string) => j.split("-").reverse().join("/");
+  return blocChiffres("ca", d, p, {
+    titre: `Ventes par ${par} : ${mot}`,
+    texte: moyenne
+      ? `Environ ${moyenne} par ${par}, soit ${formatEUR(
+          Money.sum(morceaux.map((x) => x.ht))
+            .div(morceaux.length)
+            .round(),
+        )} HT, sur ${pluriel(morceaux.length, par === "semaine" ? "semaine entière" : "mois entier", par === "semaine" ? "semaines entières" : "mois entiers")}.`
+      : morceaux.length
+        ? "Votre caisse n'envoie pas toutes les quantités de ce produit : je ne peux pas les compter."
+        : `Il n'y a pas ${par === "semaine" ? "de semaine entière" : "de mois entier"} sur cette période.`,
+    chiffres: [],
+    certitude: moyenne ? "sure" : "absente",
+    sources: SOURCES,
+    ...(morceaux.length
+      ? {
+          tableau: {
+            colonnes: [par === "semaine" ? "Semaine du" : "Mois", "Quantité", "CA HT"],
+            nombres: [1, 2],
+            lignes: morceaux
+              .slice(-26)
+              .map((x) => [
+                par === "semaine" ? fr(x.from) : fr(x.from).slice(3),
+                x.n ? x.n.toString().replace(".", ",") : "Donnée manquante",
+                formatEUR(x.ht),
+              ]),
+          },
+        }
+      : {}),
+    aSavoir: [
+      ...(p.parDefaut ? [`J'ai pris ${p.dit}.`] : []),
+      `Compté : les ventes dont le nom ou la famille contient « ${mot} » dans votre caisse.`,
+    ],
+    liens: [lienPeriode(d, "/ventes/analyse", "Analyser les ventes", p)],
+  });
 }
 
 /** Ventes d'un produit, d'une famille ou d'un endroit, nommés comme dans la caisse. */

@@ -151,16 +151,19 @@ export function FinishForm({
   kind,
   startAt,
   establishmentId,
+  depart,
 }: {
   id: string;
   kind: string;
   startAt: string;
   establishmentId: string;
+  /** Heure du serveur à la préparation de la page (voir useHeureServeur). */
+  depart: number;
 }) {
   const [s, action, pending] = useActionState(sansCoupure(finishProductTempAction), idle);
   const actionSubmit = useKeptSubmit(s, action);
   const [temp, setTemp] = useState("");
-  const now = useHeureServeur(30_000);
+  const now = useHeureServeur(30_000, depart);
   const minutes = Math.round((now - Date.parse(startAt)) / 60_000);
   const limit = kind === "refroidissement" ? 120 : 60;
   const late = minutes > limit;

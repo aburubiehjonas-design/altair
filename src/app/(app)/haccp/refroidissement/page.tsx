@@ -187,6 +187,7 @@ export default async function CoolingPage({
                               .map((x) => x.trim())
                               .filter(Boolean)
                               .slice(0, 8)}
+                            depart={now.getTime()}
                           />
                         ) : (
                           <p className="text-xs text-muted">En attente des mesures.</p>

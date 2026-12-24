@@ -41,6 +41,13 @@ export function contactInputError(
     return "Code postal : vérifiez-le (ex. 75011).";
   if (phoneWrong(v.emergencyPhone, before.emergencyPhone))
     return "Téléphone de la personne à prévenir incomplet : 10 chiffres, ou l'indicatif du pays (ex. +32…).";
+  // Le téléphone remplit parfois ce champ tout seul avec le numéro de son propriétaire.
+  if (
+    v.emergencyPhone &&
+    normalizePhoneLikeDb(v.emergencyPhone) === normalizePhoneLikeDb(v.phone ?? before.phone) &&
+    normalizePhoneLikeDb(v.emergencyPhone) !== normalizePhoneLikeDb(before.emergencyPhone)
+  )
+    return "Personne à prévenir : c'est votre propre numéro. Indiquez celui de la personne à appeler.";
   return null;
 }
 

@@ -24,10 +24,14 @@ const QUERY_CHARS = 400;
 export type SlowQuery = { query: string; calls: number; totalMs: number; meanMs: number; maxMs: number; rows: number };
 
 export type DbSpeed = {
-  /** Depuis quand PostgreSQL compte (redémarrage ou remise à zéro des statistiques). */
+  /** Dernière remise à zéro des statistiques, sinon dernier démarrage de PostgreSQL. */
   statsSince: Date | null;
+  /** Faux sans remise à zéro connue : un arrêt normal garde les compteurs, qui remontent donc au moins à cette date. */
+  statsExact: boolean;
   /** Part des blocs lus en mémoire plutôt que sur le disque, en pour cent (null si rien lu). */
   cacheHitPct: number | null;
+  /** Nombre et poids de tous les index jamais lus ; la liste ne garde que les plus lourds. */
+  unusedTotal: { count: number; bytes: number };
   unusedIndexes: { table: string; index: string; bytes: number }[];
   seqScans: { table: string; seqScans: number; rowsRead: number; liveRows: number }[];
   deadRows: { table: string; dead: number; live: number; lastVacuum: Date | null }[];
@@ -48,16 +52,17 @@ const toQuery = (r: RawQuery): SlowQuery => ({
 export async function dbSpeed(userId: string, dbx: DB = defaultDb): Promise<DbSpeed> {
   await assertDbAdmin(userId, dbx);
   return readOnly(dbx, async (tx) => {
-    const [since] = await rows<{ at: Date | null; hit: string | null }>(
+    const [since] = await rows<{ at: Date | null; exact: boolean; hit: string | null }>(
       tx,
-      sql`SELECT coalesce(stats_reset, pg_postmaster_start_time()) AS at,
+      sql`SELECT coalesce(stats_reset, pg_postmaster_start_time()) AS at, stats_reset IS NOT NULL AS exact,
         round(100.0 * blks_hit / nullif(blks_hit + blks_read, 0), 2) AS hit
       FROM pg_stat_database WHERE datname = current_database()`,
     );
-    // Index ni primaires ni uniques (ceux-là protègent une règle) jamais lus depuis le début du comptage.
-    const unused = await rows<{ t: string; i: string; b: string }>(
+    // Index ni primaires ni uniques (ceux-là protègent une règle) jamais lus depuis le début du comptage : comptés tous, les plus lourds listés.
+    const unused = await rows<{ t: string; i: string; b: string; n: string; total: string }>(
       tx,
-      sql`SELECT s.relname AS t, s.indexrelname AS i, pg_relation_size(s.indexrelid)::bigint AS b
+      sql`SELECT s.relname AS t, s.indexrelname AS i, pg_relation_size(s.indexrelid)::bigint AS b,
+        count(*) OVER () AS n, sum(pg_relation_size(s.indexrelid)) OVER ()::bigint AS total
       FROM pg_stat_user_indexes s JOIN pg_index x ON x.indexrelid = s.indexrelid
       WHERE s.schemaname = 'public' AND s.idx_scan = 0 AND NOT x.indisprimary AND NOT x.indisunique
       ORDER BY pg_relation_size(s.indexrelid) DESC, s.relname LIMIT 50`,
@@ -102,7 +107,9 @@ export async function dbSpeed(userId: string, dbx: DB = defaultDb): Promise<DbSp
     }
     return {
       statsSince: since?.at ? new Date(since.at) : null,
+      statsExact: since?.exact ?? false,
       cacheHitPct: since?.hit == null ? null : Number(since.hit),
+      unusedTotal: { count: Number(unused[0]?.n ?? 0), bytes: Number(unused[0]?.total ?? 0) },
       unusedIndexes: unused.map((r) => ({ table: r.t, index: r.i, bytes: Number(r.b) })),
       seqScans: seq.map((r) => ({
         table: r.t,

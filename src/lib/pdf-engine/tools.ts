@@ -1165,6 +1165,8 @@ interface ReadResult {
   nativePages: number[];
   ocrPages: number[];
   meanConf: number | null;
+  /** Texte de chaque page (natif, ou lu par OCR), et le PDF d'où il vient. */
+  pdf?: { path: string; pages: string[] };
 }
 
 /** Texte d'un PDF ou d'une image : texte natif quand il existe, OCR seulement sur les pages qui n'en ont pas. */
@@ -1217,6 +1219,7 @@ async function readDocument(dir: string, f: InputFile, lang: string): Promise<Re
     nativePages: p.info.textPages,
     ocrPages: toOcr,
     meanConf: mean(words),
+    pdf: { path: p.viewPath, pages: texts },
   };
 }
 
@@ -1366,10 +1369,31 @@ async function ocrPdf(dir: string, inputs: InputFile[], o: Opts): Promise<ToolRu
   };
 }
 
+/** Lignes et totaux compris dans une facture : de deux lectures, la plus complète est gardée. */
+const understood = ({ lines, totals }: FinanceReport) =>
+  lines.length + [totals.ht, totals.tva, totals.ttc].filter(Boolean).length;
+
+/**
+ * Le même document lu rangée par rangée : le texte ordinaire donne les cases d'un tableau quadrillé l'une sous l'autre, et
+ * plus aucune ligne de facture ne s'y reconnaît. Les pages scannées gardent leur lecture OCR.
+ */
+async function textByRows(dir: string, r: ReadResult): Promise<string> {
+  if (!r.pdf || !r.nativePages.length) return "";
+  const t = await runEngine("pdftotext", ["-q", "-layout", "-enc", "UTF-8", r.pdf.path, "-"], {
+    cwd: dir,
+    maxOutputBytes: 128 * 1024 * 1024,
+  });
+  const rows = t.stdout.toString("utf8").split("\f");
+  return r.pdf.pages.map((page, i) => (r.ocrPages.includes(i + 1) ? page : (rows[i] ?? page))).join("\n");
+}
+
 async function verifierFacture(dir: string, inputs: InputFile[], o: Opts): Promise<ToolRun> {
   const r = await readDocument(dir, inputs[0]!, o.lang || "fra+eng");
-  const text = r.text.replace(/\f/g, "");
-  const report: FinanceReport = checkFinancialText(text);
+  let text = r.text.replace(/\f/g, "");
+  let report: FinanceReport = checkFinancialText(text);
+  const byRows = await textByRows(dir, r);
+  const other = byRows ? checkFinancialText(byRows) : report;
+  if (understood(other) > understood(report)) [text, report] = [byRows, other];
   const doubtful = r.words.filter((w) => w.conf < LOW_CONFIDENCE && /\d/.test(w.text));
   return {
     outputs: [],
