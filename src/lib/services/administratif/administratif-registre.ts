@@ -223,6 +223,58 @@ export async function registerOverdue(
   });
 }
 
+/**
+ * Moyens de secours installés depuis plus longtemps que la périodicité de leur contrôle, sans aucun contrôle au registre : la
+ * page disait « Jamais noté » mais rien ne le rappelait (C06-113). Sans date d'installation, rien n'est supposé.
+ */
+export async function devicesNeverChecked(organizationId: string, establishmentId: string, today: string, dbx: DB) {
+  const devices = await dbx
+    .select({ kind: D.kind, installedOn: D.installedOn })
+    .from(D)
+    .where(
+      and(
+        eq(D.organizationId, organizationId),
+        eq(D.establishmentId, establishmentId),
+        isNull(D.archivedAt),
+        isNotNull(D.installedOn),
+      ),
+    )
+    .orderBy(asc(D.installedOn));
+  const found = topicsOfDevices(devices.map((d) => d.kind)).flatMap((topic) => {
+    const first = devices.find((d) => topicsOfDevices([d.kind]).includes(topic))!;
+    const due = proposedNextDue("controle", topic, first.installedOn!);
+    return due && due < today
+      ? [
+          {
+            topic,
+            device: first.kind,
+            installedOn: first.installedOn!,
+            checklistCode: topicOf("controle", topic)?.checklistCode,
+          },
+        ]
+      : [];
+  });
+  if (!found.length) return [];
+  const noted = await dbx
+    .selectDistinct({ topic: R.topic })
+    .from(R)
+    .where(
+      and(
+        eq(R.organizationId, organizationId),
+        eq(R.establishmentId, establishmentId),
+        eq(R.kind, "controle"),
+        inArray(
+          R.topic,
+          found.map((x) => x.topic),
+        ),
+        isNull(R.cancelledAt),
+      ),
+    );
+  return found
+    .filter((x) => !noted.some((n) => n.topic === x.topic))
+    .map((x) => ({ ...x, label: labelOf("controle", x.topic) }));
+}
+
 /* ───────────── Moyens de secours ───────────── */
 
 const deviceSchema = z.object({

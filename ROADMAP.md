@@ -1,5 +1,7 @@
 # Feuille de route
 
+**24/12/2026 (v0.1330)** : Rappels de sécurité (audit 360°, chantier 06, tour 23) : action de prévention annoncée à l'avance, moyen de secours jamais contrôlé rappelé.
+
 **24/12/2026 (v0.1320)** : Registre de sécurité (audit 360°, chantier 06, tour 22) : ligne corrigée sans tout ressaisir, accident jamais compté deux fois.
 
 **24/12/2026 (v0.1315)** : Dossier de sécurité (audit 360°, chantier 06, tour 21) : registre déposé et registre ALTAIR remis ensemble, alertes d'un équipement retiré éteintes.
