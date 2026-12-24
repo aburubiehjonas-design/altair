@@ -454,7 +454,7 @@ export function OrderEditor({
             {drawn.map((r) => {
               const v = values[r.itemId] ?? { amount: "", price: "" };
               const ht = lineHt(r);
-              const orderUnit = r.packSize ? `${r.packLabel ?? "colis"} × ${fmtQ(r.packSize)} ${r.unit}` : r.unit;
+              const orderUnit = r.packSize ? `${r.packLabel ?? "colis"} × ${unitCount(r.packSize, r.unit)}` : r.unit;
               const bad = v.amount !== "" && !okNum(v.amount);
               return (
                 <li
@@ -475,10 +475,10 @@ export function OrderEditor({
                             r.status === "rupture" ? "text-danger" : r.status === "sous_minimum" ? "text-warning" : ""
                           }
                         >
-                          {fmtQ(r.stock)} {r.unit}
+                          {unitCount(r.stock, r.unit)}
                         </span>
                       )}
-                      {!new D(r.incoming).isZero() && ` · en livraison ${fmtQ(r.incoming)} ${r.unit}`}
+                      {!new D(r.incoming).isZero() && ` · en livraison ${unitCount(r.incoming, r.unit)}`}
                       {r.suggested && (
                         <>
                           {" "}
@@ -503,12 +503,12 @@ export function OrderEditor({
                           r.status === "rupture" ? "text-danger" : r.status === "sous_minimum" ? "text-warning" : ""
                         }
                       >
-                        {fmtQ(r.stock)} {r.unit}
+                        {unitCount(r.stock, r.unit)}
                       </span>
                     )}
                   </span>
                   <span className="num hidden text-right text-muted xl:block">
-                    {new D(r.incoming).isZero() ? "—" : `${fmtQ(r.incoming)} ${r.unit}`}
+                    {new D(r.incoming).isZero() ? "—" : unitCount(r.incoming, r.unit)}
                   </span>
                   <span className="num hidden text-right xl:block">
                     {r.suggested ? `${fmtQ(r.suggested)} ${r.packSize ? (r.packLabel ?? "colis") : r.unit}` : "—"}
@@ -967,7 +967,7 @@ export function ReceptionForm({
                 <h3 className="text-lg font-bold">{l.name}</h3>
                 <p className="mb-4 text-xs text-muted">
                   {l.size
-                    ? `Reçu par ${l.unit.toLowerCase()} de ${fmtQ(l.size.toString())} ${l.base.unit}, prix par ${l.unit.toLowerCase()}`
+                    ? `Reçu par ${l.unit.toLowerCase()} de ${unitCount(l.size.toString(), l.base.unit)}, prix par ${l.unit.toLowerCase()}`
                     : `unité : ${l.unit}`}
                 </p>
                 {/* Sous 360 px, le nombre reçu n'avait plus de place entre « − » et « + » (C01-067). */}

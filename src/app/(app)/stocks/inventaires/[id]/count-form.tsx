@@ -1,4 +1,5 @@
 "use client";
+import { unitCount } from "@/lib/format/quantite";
 import { trouve } from "@/lib/format/sans-accent";
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useChanged } from "@/lib/react/use-changed";
@@ -21,7 +22,7 @@ import {
   type CountEntry as Entry,
 } from "@/lib/stock/count-draft";
 import { BarcodeScan } from "@/components/stock/barcode-scan";
-import { frNum, isNum, normNum, packTotal, splitPacks } from "@/lib/ui/quantity-input";
+import { isNum, normNum, packTotal, splitPacks } from "@/lib/ui/quantity-input";
 import { useKeptSubmit } from "@/components/ui/kept-submit";
 import { useEnvoiGarde } from "@/lib/react/use-envoi-garde";
 
@@ -467,7 +468,7 @@ const CountLine = memo(function CountLine({
   const ref = r.expected ?? r.theoretical;
   // Pas d'écart contre un théorique inconnu ou nul (stock jamais suivi) : il n'aurait aucun sens (A-08).
   const gap = total !== null && ref != null && !new D(ref).isZero() ? total.minus(ref) : null;
-  const pack = r.packSize ? `${r.packLabel ?? "Colis"} de ${frNum(r.packSize)} ${r.unit}` : null;
+  const pack = r.packSize ? `${r.packLabel ?? "Colis"} de ${unitCount(r.packSize, r.unit)}` : null;
   return (
     <li
       className={cn(
@@ -482,22 +483,20 @@ const CountLine = memo(function CountLine({
         {/* Séparateur « · » seulement ENTRE deux informations (avant : « · aucun prix » quand rien ne précédait). */}
         <p className="mt-0.5 text-xs text-muted">
           {r.theoretical !== null && !new D(r.theoretical).isZero() && (
-            <span className={AFTER_DOT}>
-              Théorique : {frNum(r.theoretical)} {r.unit}
-            </span>
+            <span className={AFTER_DOT}>Théorique : {unitCount(r.theoretical, r.unit)}</span>
           )}
           {r.expected != null && (
             <span
               className={AFTER_DOT}
               title="Stock théorique moins la consommation des ventes de caisse d'après les fiches (estimation)"
             >
-              attendu selon les ventes : {frNum(r.expected)} {r.unit}
+              attendu selon les ventes : {unitCount(r.expected, r.unit)}
             </span>
           )}
           {gap !== null && !gap.isZero() && (
             <span className={cn(AFTER_DOT, "font-medium", gap.lt(0) ? "text-warning" : "text-info")}>
               écart {gap.gt(0) ? "+" : "−"}
-              {frNum(gap.abs())} {r.unit}
+              {unitCount(gap.abs(), r.unit)}
             </span>
           )}
           <span className={AFTER_DOT} data-count-price>
@@ -527,11 +526,7 @@ const CountLine = memo(function CountLine({
             invalid={invalid && entry.units !== "" && !isNum(entry.units)}
           />
         </div>
-        {pack && total !== null && (
-          <p className="num pb-3 text-xs text-muted lg:pb-2">
-            = {frNum(total)} {r.unit}
-          </p>
-        )}
+        {pack && total !== null && <p className="num pb-3 text-xs text-muted lg:pb-2">= {unitCount(total, r.unit)}</p>}
       </div>
     </li>
   );
