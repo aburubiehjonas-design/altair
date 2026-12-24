@@ -164,6 +164,37 @@ export const ABSENT_ALL_DAY_KINDS: ReadonlySet<string> = new Set(
       ].includes(c),
   ),
 );
+/** Une demande acceptée remplace un repos hebdomadaire ou une indisponibilité, jamais une autre absence déjà posée (C02-074). */
+export const blocksLeave = (existing: string, requested: string): boolean =>
+  ![requested, "repos_hebdo", "indisponibilite"].includes(existing);
+export const overlapsPart = (a: string, b: string): boolean => a === b || a === "journee" || b === "journee";
+/** Parties de la journée encore libres pour une absence `part`, une fois retirées celles déjà prises. */
+export function freeParts<P extends "journee" | "matin" | "apres_midi">(
+  part: P,
+  taken: readonly string[],
+): ("journee" | "matin" | "apres_midi")[] {
+  if (!taken.length) return [part];
+  const halves = part === "journee" ? (["matin", "apres_midi"] as const) : [part];
+  return halves.filter((h) => !taken.some((x) => overlapsPart(x, h)));
+}
+
+/** « Arrêt maladie du 12/01 au 14/01, Jour férié chômé le 25/12 » : jours qui se suivent et même motif regroupés. */
+export function postedAbsencesText(rows: readonly { date: string; kind: string; part: string }[]): string {
+  const groups: { kind: string; part: string; from: string; to: string }[] = [];
+  for (const r of [...rows].sort((a, b) => a.date.localeCompare(b.date))) {
+    const g = groups.at(-1);
+    if (g && g.kind === r.kind && g.part === r.part && addDays(g.to, 1) === r.date) g.to = r.date;
+    else groups.push({ kind: r.kind, part: r.part, from: r.date, to: r.date });
+  }
+  const d = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
+  return groups
+    .map(
+      (g) =>
+        `${absenceLabel(g.kind)} ${g.from === g.to ? `le ${d(g.from)}` : `du ${d(g.from)} au ${d(g.to)}`}${g.part === "matin" ? " (matin)" : g.part === "apres_midi" ? " (après-midi)" : ""}`,
+    )
+    .join(", ");
+}
+
 /**
  * Absences qui dispensent des heures du contrat dans le compteur (toutes sauf le repos hebdomadaire, l'indisponibilité et
  * l'absence injustifiée ; ni la récupération bande d'heures, v0.241). Payées ou non (sans solde, grève, mise à pied en font

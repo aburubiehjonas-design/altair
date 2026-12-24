@@ -132,7 +132,7 @@ const short = (iso: string) => `${WEEKDAYS[isoWeekday(iso)]} ${iso.slice(8, 10)}
 export function timesheetBlocks(
   month: string,
   days: readonly TimesheetDay[],
-  info: { contractLabel: string | null },
+  info: { contractLabel: string | null; /** Mois en cours : dernier jour repris. */ until?: string | null },
 ): Block[] {
   const t = timesheetTotals(days);
   const rows = days
@@ -148,6 +148,14 @@ export function timesheetBlocks(
   return [
     { kind: "heading", text: `HEURES DU MOIS DE ${monthLabel(month).toUpperCase()}` },
     ...(info.contractLabel ? [{ kind: "para" as const, text: `Contrat : ${info.contractLabel}` }] : []),
+    ...(info.until
+      ? [
+          {
+            kind: "para" as const,
+            text: `Mois en cours : relevé arrêté au ${info.until.split("-").reverse().join("/")}. Les jours suivants n'y figurent pas.`,
+          },
+        ]
+      : []),
     rows.length
       ? {
           kind: "table",

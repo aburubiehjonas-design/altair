@@ -4,6 +4,7 @@
  * shift créé est audité. Ventes du jour : ventes budgétées saisies au planning, sinon prévision corrigée du calendrier
  * (droit « finance.view »), sinon heures habituelles.
  */
+import { allFor } from "@/lib/db/concurrency";
 import { and, asc, eq, gte, inArray, lte, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db as defaultDb, schema, type DB } from "@/lib/db/pool";
@@ -46,112 +47,126 @@ export async function autoPlanningProposal(
     histTo = addDays(monday, -1);
   const org = ctx.organizationId;
   const S = schema.shifts;
-  const [history, existing, previousDay, employees, dayBudgets, params] = await Promise.all([
-    dbx
-      .select()
-      .from(S)
-      .where(
-        and(
-          eq(S.organizationId, org),
-          eq(S.establishmentId, establishmentId),
-          gte(S.date, histFrom),
-          lte(S.date, histTo),
+  const [history, existing, previousDay, employees, dayBudgets, params] = await allFor(dbx, [
+    () =>
+      dbx
+        .select()
+        .from(S)
+        .where(
+          and(
+            eq(S.organizationId, org),
+            eq(S.establishmentId, establishmentId),
+            gte(S.date, histFrom),
+            lte(S.date, histTo),
+          ),
         ),
-      ),
-    dbx
-      .select()
-      .from(S)
-      .where(
-        and(
-          eq(S.organizationId, org),
-          eq(S.establishmentId, establishmentId),
-          gte(S.date, monday),
-          lte(S.date, sunday),
+    () =>
+      dbx
+        .select()
+        .from(S)
+        .where(
+          and(
+            eq(S.organizationId, org),
+            eq(S.establishmentId, establishmentId),
+            gte(S.date, monday),
+            lte(S.date, sunday),
+          ),
+        )
+        .orderBy(asc(S.date), asc(S.startTime)),
+    () =>
+      dbx
+        .select()
+        .from(S)
+        .where(and(eq(S.organizationId, org), eq(S.date, addDays(monday, -1)))),
+    () =>
+      dbx
+        .select()
+        .from(schema.employees)
+        .where(
+          and(
+            eq(schema.employees.organizationId, org),
+            eq(schema.employees.establishmentId, establishmentId),
+            sql`${schema.employees.archivedAt} is null`,
+          ),
         ),
-      )
-      .orderBy(asc(S.date), asc(S.startTime)),
-    dbx
-      .select()
-      .from(S)
-      .where(and(eq(S.organizationId, org), eq(S.date, addDays(monday, -1)))),
-    dbx
-      .select()
-      .from(schema.employees)
-      .where(
-        and(
-          eq(schema.employees.organizationId, org),
-          eq(schema.employees.establishmentId, establishmentId),
-          sql`${schema.employees.archivedAt} is null`,
+    () =>
+      dbx
+        .select()
+        .from(schema.planningDayBudgets)
+        .where(
+          and(
+            eq(schema.planningDayBudgets.organizationId, org),
+            eq(schema.planningDayBudgets.establishmentId, establishmentId),
+            gte(schema.planningDayBudgets.date, monday),
+            lte(schema.planningDayBudgets.date, sunday),
+          ),
         ),
-      ),
-    dbx
-      .select()
-      .from(schema.planningDayBudgets)
-      .where(
-        and(
-          eq(schema.planningDayBudgets.organizationId, org),
-          eq(schema.planningDayBudgets.establishmentId, establishmentId),
-          gte(schema.planningDayBudgets.date, monday),
-          lte(schema.planningDayBudgets.date, sunday),
-        ),
-      ),
-    dbx
-      .select()
-      .from(schema.payrollParameters)
-      .where(
-        and(
-          eq(schema.payrollParameters.organizationId, org),
-          eq(schema.payrollParameters.establishmentId, establishmentId),
-          lte(schema.payrollParameters.effectiveFrom, sunday),
-        ),
-      )
-      .orderBy(sql`${schema.payrollParameters.effectiveFrom} desc`),
+    () =>
+      dbx
+        .select()
+        .from(schema.payrollParameters)
+        .where(
+          and(
+            eq(schema.payrollParameters.organizationId, org),
+            eq(schema.payrollParameters.establishmentId, establishmentId),
+            lte(schema.payrollParameters.effectiveFrom, sunday),
+          ),
+        )
+        .orderBy(sql`${schema.payrollParameters.effectiveFrom} desc`),
   ]);
   const empIds = employees.map((e) => e.id);
   const [contracts, absences, otherShifts, availability, nextDay] = empIds.length
-    ? await Promise.all([
-        dbx
-          .select()
-          .from(schema.employeeContracts)
-          .where(
-            and(eq(schema.employeeContracts.organizationId, org), inArray(schema.employeeContracts.employeeId, empIds)),
-          ),
-        dbx
-          .select()
-          .from(schema.planningAbsences)
-          .where(
-            and(
-              inArray(schema.planningAbsences.employeeId, empIds),
-              gte(schema.planningAbsences.date, monday),
-              lte(schema.planningAbsences.date, sunday),
+    ? await allFor(dbx, [
+        () =>
+          dbx
+            .select()
+            .from(schema.employeeContracts)
+            .where(
+              and(
+                eq(schema.employeeContracts.organizationId, org),
+                inArray(schema.employeeContracts.employeeId, empIds),
+              ),
             ),
-          ),
+        () =>
+          dbx
+            .select()
+            .from(schema.planningAbsences)
+            .where(
+              and(
+                inArray(schema.planningAbsences.employeeId, empIds),
+                gte(schema.planningAbsences.date, monday),
+                lte(schema.planningAbsences.date, sunday),
+              ),
+            ),
         // Shifts des mêmes salariés dans un autre établissement (aucun chevauchement possible).
-        dbx
-          .select()
-          .from(S)
-          .where(
-            and(
-              eq(S.organizationId, org),
-              inArray(S.employeeId, empIds),
-              gte(S.date, addDays(monday, -1)),
-              lte(S.date, sunday),
-              sql`${S.establishmentId} <> ${establishmentId}`,
+        () =>
+          dbx
+            .select()
+            .from(S)
+            .where(
+              and(
+                eq(S.organizationId, org),
+                inArray(S.employeeId, empIds),
+                gte(S.date, addDays(monday, -1)),
+                lte(S.date, sunday),
+                sql`${S.establishmentId} <> ${establishmentId}`,
+              ),
             ),
-          ),
-        dbx
-          .select()
-          .from(schema.employeeAvailabilities)
-          .where(
-            and(
-              eq(schema.employeeAvailabilities.organizationId, org),
-              inArray(schema.employeeAvailabilities.employeeId, empIds),
+        () =>
+          dbx
+            .select()
+            .from(schema.employeeAvailabilities)
+            .where(
+              and(
+                eq(schema.employeeAvailabilities.organizationId, org),
+                inArray(schema.employeeAvailabilities.employeeId, empIds),
+              ),
             ),
-          ),
-        dbx
-          .select()
-          .from(S)
-          .where(and(eq(S.organizationId, org), inArray(S.employeeId, empIds), eq(S.date, addDays(sunday, 1)))),
+        () =>
+          dbx
+            .select()
+            .from(S)
+            .where(and(eq(S.organizationId, org), inArray(S.employeeId, empIds), eq(S.date, addDays(sunday, 1)))),
       ])
     : [[], [], [], [], []];
 

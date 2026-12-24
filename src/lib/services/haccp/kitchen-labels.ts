@@ -6,6 +6,7 @@
  * Droits : haccp.record pour imprimer (comptes cuisine compris, sans accès aux coûts), haccp.manage pour annuler et régler
  * les durées de conservation. Filtrage organization_id, établissement contrôlé, audit de chaque écriture.
  */
+import { allFor } from "@/lib/db/concurrency";
 import { and, asc, desc, eq, gte, inArray, isNull, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { isCalendarDay } from "@/lib/format/date-heure";
@@ -86,45 +87,48 @@ async function labelSourcesUnchecked(ctx: AccessContext, dbx: DB) {
   const R = schema.recipes,
     RL = schema.recipeLines,
     I = schema.purchaseItems;
-  const [recipes, lines, items] = await Promise.all([
-    dbx
-      .select({
-        id: R.id,
-        name: R.name,
-        course: R.course,
-        allergens: R.allergens,
-        traces: R.allergenTraces,
-        shelfLifeDays: R.shelfLifeDays,
-        storageNote: R.storageNote,
-        archivedAt: R.archivedAt,
-      })
-      .from(R)
-      .where(eq(R.organizationId, ctx.organizationId)),
-    dbx
-      .select({
-        recipeId: RL.recipeId,
-        itemId: RL.itemId,
-        subRecipeId: RL.subRecipeId,
-        quantity: RL.quantity,
-        unit: RL.unit,
-        position: RL.position,
-      })
-      .from(RL)
-      .where(eq(RL.organizationId, ctx.organizationId))
-      .orderBy(asc(RL.position)),
-    dbx
-      .select({
-        id: I.id,
-        name: I.name,
-        unit: I.unit,
-        allergens: I.allergens,
-        traces: I.allergenTraces,
-        openedShelfLifeDays: I.openedShelfLifeDays,
-        thawedShelfLifeDays: I.thawedShelfLifeDays,
-        archivedAt: I.archivedAt,
-      })
-      .from(I)
-      .where(eq(I.organizationId, ctx.organizationId)),
+  const [recipes, lines, items] = await allFor(dbx, [
+    () =>
+      dbx
+        .select({
+          id: R.id,
+          name: R.name,
+          course: R.course,
+          allergens: R.allergens,
+          traces: R.allergenTraces,
+          shelfLifeDays: R.shelfLifeDays,
+          storageNote: R.storageNote,
+          archivedAt: R.archivedAt,
+        })
+        .from(R)
+        .where(eq(R.organizationId, ctx.organizationId)),
+    () =>
+      dbx
+        .select({
+          recipeId: RL.recipeId,
+          itemId: RL.itemId,
+          subRecipeId: RL.subRecipeId,
+          quantity: RL.quantity,
+          unit: RL.unit,
+          position: RL.position,
+        })
+        .from(RL)
+        .where(eq(RL.organizationId, ctx.organizationId))
+        .orderBy(asc(RL.position)),
+    () =>
+      dbx
+        .select({
+          id: I.id,
+          name: I.name,
+          unit: I.unit,
+          allergens: I.allergens,
+          traces: I.allergenTraces,
+          openedShelfLifeDays: I.openedShelfLifeDays,
+          thawedShelfLifeDays: I.thawedShelfLifeDays,
+          archivedAt: I.archivedAt,
+        })
+        .from(I)
+        .where(eq(I.organizationId, ctx.organizationId)),
   ]);
   const itemMap = new Map(items.map((i) => [i.id, i]));
   const raw = new Map(recipes.map((r) => [r.id, { ...r, lines: lines.filter((l) => l.recipeId === r.id) }]));

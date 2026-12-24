@@ -16,6 +16,7 @@ import { dejaSaisi } from "@/lib/services/core/double-geste";
 import { requireEstablishment } from "@/lib/services/core/scope";
 import { listEmployees } from "@/lib/services/team/team";
 import { uploadEmployeeFile } from "@/lib/services/team/employee-space";
+import { employedSince } from "@/lib/team/leave";
 import { DomainError } from "@/lib/errors";
 import { isCalendarDay } from "@/lib/format/date-heure";
 
@@ -439,6 +440,13 @@ export async function reviewBoard(
         .where(and(eq(r.organizationId, ctx.organizationId), inArray(r.employeeId, ids)))
         .orderBy(desc(sql`coalesce(${r.doneOn}, ${r.scheduledOn})`))
     : [];
+  const K = schema.employeeContracts;
+  const contracts = ids.length
+    ? await dbx
+        .select()
+        .from(K)
+        .where(and(eq(K.organizationId, ctx.organizationId), inArray(K.employeeId, ids)))
+    : [];
   const [anyAnnual] = await dbx
     .select({ id: r.id })
     .from(r)
@@ -453,7 +461,10 @@ export async function reviewBoard(
       hiredOn: s.hiredOn,
       position: s.contract?.position ?? null,
       due: reviewsDue(
-        s.hiredOn,
+        employedSince(
+          contracts.filter((c) => c.employeeId === s.employee.id),
+          today,
+        ) ?? s.hiredOn,
         own.map((x) => x.r),
         today,
         { withAnnual },

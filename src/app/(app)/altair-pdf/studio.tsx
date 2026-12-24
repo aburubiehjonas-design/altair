@@ -735,14 +735,18 @@ function ToolPanel({
   const checkFont = useCallback(
     async (line: { font: string; text: string }, text: string) => {
       if (!firstUpload) return "Rechargez le fichier.";
-      const r = await checkTextEditAction({
-        uploadId: firstUpload,
-        password: opts.password,
-        font: line.font,
-        original: line.text,
-        text,
-      });
-      return r.ok ? r.verdict : r.message;
+      try {
+        const r = await checkTextEditAction({
+          uploadId: firstUpload,
+          password: opts.password,
+          font: line.font,
+          original: line.text,
+          text,
+        });
+        return r.ok ? r.verdict : r.message;
+      } catch {
+        return "Police non vérifiée : vérifiez votre connexion.";
+      }
     },
     [firstUpload, opts.password],
   );
@@ -750,14 +754,18 @@ function ToolPanel({
     async (page: number, list: Edit[]) => {
       if (!firstUpload) return { error: "Rechargez le fichier." };
       const packed = packImages(list, images);
-      const r = await previewTextEditsAction({
-        uploadId: firstUpload,
-        password: opts.password,
-        page,
-        modifs: JSON.stringify(packed.edits),
-        imageIds: packed.images.map((m) => m.uploadId),
-      });
-      return r.ok ? { image: r.image } : { error: r.message };
+      try {
+        const r = await previewTextEditsAction({
+          uploadId: firstUpload,
+          password: opts.password,
+          page,
+          modifs: JSON.stringify(packed.edits),
+          imageIds: packed.images.map((m) => m.uploadId),
+        });
+        return r.ok ? { image: r.image } : { error: r.message };
+      } catch {
+        return { error: "Aperçu interrompu : vérifiez votre connexion." };
+      }
     },
     [firstUpload, opts.password, images],
   );

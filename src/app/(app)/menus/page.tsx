@@ -14,6 +14,7 @@ import { Badge, Card, EmptyState, PageHeader, buttonClass, tableClass } from "@/
 import { cn } from "@/components/ui/cn";
 import { ModuleHeader } from "@/components/purchasing/module-header";
 import { productImage } from "@/lib/purchasing/product-images";
+import { RecipeSearch } from "./recipe-search";
 import { recipePhotos } from "@/lib/services/marketing/media";
 
 export const metadata: Metadata = { title: "Fiches techniques" };
@@ -120,6 +121,13 @@ export default async function MenusPage({
     </nav>
   );
 
+  // Toutes les catégories, même quand une seule est affichée. Sous une dizaine de fiches, la liste tient à l'écran.
+  const search = recipes.length > 8 && (
+    <RecipeSearch
+      options={groups.flatMap((g) => g.rows.map((r) => ({ value: r.recipe.id, name: r.recipe.name, hint: g.name })))}
+    />
+  );
+
   const groupTitle = (g: Group) => (
     <h2 className="mb-3 mt-6 flex items-center gap-2.5 text-lg font-bold first:mt-0" data-recipe-group={g.name}>
       <CategoryIcon icon={g.icon} className="h-7 w-7" />
@@ -163,6 +171,7 @@ export default async function MenusPage({
               Archivées
             </Link>
           </div>
+          {search}
           {strip}
           {!recipes.length ? (
             <EmptyState
@@ -288,6 +297,7 @@ export default async function MenusPage({
           addHref={canManage ? "/menus/nouvelle" : undefined}
           addLabel="Nouvelle fiche"
         />
+        {search}
         {strip}
         {canManage && (
           <Link href="/menus/importer" className="mb-3 inline-flex text-sm font-medium text-accent">
@@ -307,7 +317,7 @@ export default async function MenusPage({
           />
         ) : (
           shown.map((g) => (
-            <section key={g.id}>
+            <section key={g.id} className="mt-6 first:mt-0">
               {groupTitle(g)}
               <ul className="grid grid-cols-2 gap-3 md:grid-cols-3">
                 {g.rows.map(({ recipe: r, cost, lines }) => {
