@@ -214,7 +214,7 @@ describe("petit téléphone (320 px) : aucun mot coupé net, aucune colonne écr
       expect(de(f)).toMatch(/h-10 shrink-0[^>]*>\s*Changer/);
   });
   it("« D'où vient ce chiffre ? » s'écrit sur une colonne au téléphone, rien n'est coupé à droite", () => {
-    expect(de("finance/figure.tsx")).toMatch(/<dl className="mt-2 grid gap[^"]*sm:grid-cols-\[auto_1fr\]/);
+    expect(de("finance/figure.tsx")).toMatch(/<dl\s+className="mt-2 grid gap[^"]*sm:grid-cols-\[auto_1fr\]/);
   });
   it("les mots longs se coupent avec un trait d'union, et le texte reste le même", () => {
     expect(cesure("Très satisfaisant")).toBe("Très satis\u00adfaisant");

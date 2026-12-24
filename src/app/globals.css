@@ -381,8 +381,6 @@ button:not(:disabled), [role="button"], summary, label[for] { cursor: pointer; }
 .lift { transition: border-color 140ms ease, background-color 140ms ease; }
 @media (hover: hover) { .lift:hover { border-color: var(--border-strong); } }
 
-/* Halo et quadrillage décoratifs retirés (refonte du 20/12/2026, « pas de dégradés gratuits ») : classes gardées vides. */
-.halo { background-image: none; }
 
 /* ── Menu latéral (design v4) : colonne ivoire 212 px (−20 % le 05/12/2026, demande du porteur), repliable en rail d'icônes (data-nav sur <html>) ─── */
 :root { --ease-out-soft: cubic-bezier(0.22, 1, 0.36, 1); --nav-w: 212px; --tabbar-h: calc(3.75rem + env(safe-area-inset-bottom)); }

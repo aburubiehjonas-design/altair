@@ -121,7 +121,7 @@ export default async function InvoicePage({
           <Alert tone={pl.ok ? "success" : "warning"} title={pl.text} />
         </div>
       )}
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_380px]">
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_24rem]">
         <Card className="min-w-0 p-2" data-section="invoice-file">
           {d.hasFile ? (
             <>
