@@ -110,6 +110,9 @@ export async function chooseHaccpPersonAction(f: FormData): Promise<void> {
       maxAge: 12 * 3600,
     });
   else await clearTabletOperatorCookie();
+  // Tour 12 : le témoin modifié suffit à rafraîchir la page ouverte. La redirection la recréait et vidait le formulaire en
+  // cours ; elle ne sert plus qu'au bouton touché avant le chargement du JavaScript.
+  if ((await headers()).get("next-action")) return;
   const back = String(f.get("back") ?? "/haccp");
   redirect(back.startsWith("/haccp") ? back : "/haccp");
 }

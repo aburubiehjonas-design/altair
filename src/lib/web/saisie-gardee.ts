@@ -14,15 +14,36 @@ export const DELAI_REFUS_MS = 60_000;
 export const SAISIE_A_REMETTRE = "altair:saisie-a-remettre";
 
 export type Champ = { name: string; type: string; value: string; checked?: boolean };
-export type Saisie = { path: string; owner: string; at: number; ids: string; bouton: string; champs: Champ[] };
+export type Saisie = {
+  path: string;
+  owner: string;
+  at: number;
+  ids: string;
+  bouton: string;
+  champs: Champ[];
+  appuis?: string[];
+};
 
-type Formulaire = Pick<Saisie, "ids" | "bouton" | "champs">;
+type Formulaire = Pick<Saisie, "ids" | "bouton" | "champs" | "appuis">;
 type Element = HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement;
 const IGNORES = new Set(["hidden", "password", "file", "submit", "button", "reset", "image"]);
 const SECRET = 'input[type="password"], input[autocomplete="one-time-code"], [data-secret]';
 
 /** Un champ suivi par React n'a pas toujours de nom : son étiquette ou son texte d'aide le désigne aussi bien. */
-const nomDe = (e: Element) => e.name || e.getAttribute("aria-label") || e.getAttribute("placeholder") || "";
+const nomDe = (e: Element) =>
+  e.name ||
+  e.getAttribute("aria-label") ||
+  e.getAttribute("placeholder") ||
+  (e.hasAttribute("data-temp-input") ? "température" : "");
+
+/** Choix faits par boutons (« Cuisson », « Friteuse 2 ») : aucun champ ne les porte. Le signe ± est dans la température. */
+const boutonsChoix = (form: HTMLFormElement) =>
+  Array.from(form.querySelectorAll<HTMLButtonElement>('button[type="button"][aria-pressed]:not([data-temp-sign])'));
+const texteDe = (b: HTMLButtonElement) => b.textContent?.trim() ?? "";
+const appuisDe = (form: HTMLFormElement) =>
+  boutonsChoix(form)
+    .filter((b) => b.getAttribute("aria-pressed") === "true" && texteDe(b))
+    .map(texteDe);
 
 function champsDe(form: HTMLFormElement): Element[] {
   return Array.from(form.elements).filter(
@@ -50,6 +71,7 @@ export function lireFormulaire(form: HTMLFormElement): Formulaire {
   return {
     ids: idsDe(form),
     bouton: boutonDe(form),
+    appuis: appuisDe(form),
     champs: champsDe(form).map((e) => ({
       name: nomDe(e),
       type: e.type,
@@ -81,13 +103,37 @@ export function ressemblance(a: Cle[], b: Cle[]): number {
 
 /** Le formulaire de la saisie, seulement s'il est le seul possible sur la page : au moindre doute, rien n'est rempli. */
 export function trouverFormulaire(saisie: Formulaire, doc: Document): HTMLFormElement | null {
-  const trouves = Array.from(doc.forms).filter(
-    (f) =>
-      idsDe(f) === saisie.ids &&
-      boutonDe(f) === saisie.bouton &&
-      ressemblance(champsDe(f).map(cleDe), saisie.champs) >= 0.6,
-  );
-  return trouves.length === 1 ? trouves[0]! : null;
+  const proches = Array.from(doc.forms).filter((f) => ressemblance(champsDe(f).map(cleDe), saisie.champs) >= 0.6);
+  const trouves = proches.filter((f) => idsDe(f) === saisie.ids && boutonDe(f) === saisie.bouton);
+  if (trouves.length) return trouves.length === 1 ? trouves[0]! : null;
+  // Un choix par bouton change la fiche visée ou le texte du bouton d'envoi : `remettreSaisie` refait d'abord ce choix.
+  const appuis = saisie.appuis ?? [];
+  if (!appuis.length) return null;
+  const parChoix = proches.filter((f) => {
+    const textes = boutonsChoix(f).map(texteDe);
+    return appuis.every((a) => textes.includes(a));
+  });
+  return parChoix.length === 1 ? parChoix[0]! : null;
+}
+
+/**
+ * Refait les choix par bouton, puis remet les champs, seulement si le formulaire vise bien la même fiche. Un second passage
+ * remplit les champs apparus après un choix. Rend de quoi l'annuler.
+ */
+export function remettreSaisie(form: HTMLFormElement, saisie: Formulaire): () => void {
+  const deja = new Set(appuisDe(form));
+  const aRefaire = (saisie.appuis ?? []).filter((a) => !deja.has(a));
+  for (const a of aRefaire) {
+    boutonsChoix(form)
+      .find((b) => texteDe(b) === a)
+      ?.click();
+  }
+  const passer = () => {
+    if (form.isConnected && idsDe(form) === saisie.ids) remplir(form, saisie.champs);
+  };
+  if (!aRefaire.length) passer();
+  const minuteries = [...(aRefaire.length ? [100] : []), 300].map((ms) => setTimeout(passer, ms));
+  return () => minuteries.forEach(clearTimeout);
 }
 
 /** Remet les valeurs comme si la personne les tapait (les champs suivis par React reçoivent aussi l'événement). */
